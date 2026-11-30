@@ -286,24 +286,19 @@ export function trimTrailingContent(blocks: unknown[]): unknown[] {
 
 function trimBlockEnd(block: unknown): unknown {
 	if (!block || typeof block !== "object") return block;
-	const b = block as { content?: unknown; children?: unknown[] };
-	let changed = false;
-	let children = b.children;
-	if (Array.isArray(children) && children.length > 0) {
-		children = trimTrailingContent(children);
-		// A block whose children all vanished owns the trailing edge again.
+	const b = block as { type?: string; content?: unknown; children?: unknown[] };
+	let out = block;
+	if (Array.isArray(b.children) && b.children.length > 0) {
+		const children = trimTrailingContent(b.children);
 		if (children.length > 0) return { ...b, children };
-		changed = true;
+		// A block whose children all vanished owns the trailing edge again.
+		out = { ...b, children };
 	}
-	let content = b.content;
-	if (Array.isArray(content)) {
-		const trimmed = trimInlineEnd(content);
-		if (trimmed !== content) {
-			content = trimmed;
-			changed = true;
-		}
+	if (!TEXT_BLOCK_TYPES.has(b.type ?? "") || !Array.isArray(b.content)) {
+		return out;
 	}
-	return changed ? { ...b, children, content } : block;
+	const content = trimInlineEnd(b.content);
+	return content === b.content ? out : { ...(out as object), content };
 }
 
 function trimInlineEnd(content: unknown[]): unknown[] {
@@ -331,9 +326,9 @@ function trimInlineEnd(content: unknown[]): unknown[] {
 }
 
 /**
- * Block types whose inline content is plain text. Only these can be dropped
- * when their content array is empty: custom blocks such as `mermaid` or
- * `annotationCard` are normalized with `content: []` on load and must survive.
+ * Block types whose inline content is plain text. Only these can ever be
+ * dropped as empty: custom blocks such as `mermaid` or `annotationCard` are
+ * normalized with `content: []` on load and must survive whatever they hold.
  */
 const TEXT_BLOCK_TYPES = new Set([
 	"paragraph",
@@ -350,8 +345,8 @@ function isEmptyTextBlock(block: unknown): boolean {
 	if (!block || typeof block !== "object") return false;
 	const b = block as { type?: string; content?: unknown; children?: unknown[] };
 	if (Array.isArray(b.children) && b.children.length > 0) return false;
+	if (!TEXT_BLOCK_TYPES.has(b.type ?? "")) return false;
 	if (!Array.isArray(b.content)) return false;
-	if (b.content.length === 0) return TEXT_BLOCK_TYPES.has(b.type ?? "");
 	return b.content.every((item) => {
 		const inline = item as { type?: string; text?: string } | null;
 		return (

@@ -258,6 +258,11 @@ describe("trimTrailingContent", () => {
 		expect(trimTrailingContent([mermaid])).toEqual([mermaid]);
 	});
 
+	it("keeps a custom block even when its content is only whitespace", () => {
+		const custom = { type: "annotationCard", props: {}, content: [text(" ")] };
+		expect(trimTrailingContent([custom])).toEqual([custom]);
+	});
+
 	it("trims inside the last nested child", () => {
 		const out = trimTrailingContent([
 			{
