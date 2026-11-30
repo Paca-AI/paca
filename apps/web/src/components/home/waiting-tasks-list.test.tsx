@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -214,6 +214,33 @@ describe("WaitingTasksList", () => {
 		expect(
 			screen.getByText("More waiting tasks are not shown"),
 		).toBeInTheDocument();
+	});
+
+	it("toggles a column from the column picker and persists it", async () => {
+		mocks.listWaitingTasksMock.mockResolvedValue({
+			items: [
+				makeTask({ id: "task-a1", project_id: "proj-a", title: "A task" }),
+			],
+			page_size: 10,
+			has_more: false,
+		});
+
+		renderWidget();
+
+		const group = await screen.findByTestId("list-group-proj-a");
+		expect(group.dataset.visibleFields).toBe("status,waiting");
+
+		// The picker's label must live inside a DropdownMenuGroup (Base UI
+		// error #31), so simply opening it used to throw.
+		await userEvent.click(screen.getByText("Columns"));
+		await userEvent.click(await screen.findByText("Type"));
+
+		await waitFor(() =>
+			expect(group.dataset.visibleFields).toBe("status,waiting,type"),
+		);
+		expect(localStorage.getItem("home.waitingTasks.fields")).toBe(
+			JSON.stringify(["status", "waiting", "type"]),
+		);
 	});
 
 	it("passes the default visible columns to the list and persists a count change", async () => {

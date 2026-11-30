@@ -10,6 +10,7 @@ import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
+	DropdownMenuGroup,
 	DropdownMenuLabel,
 	DropdownMenuRadioGroup,
 	DropdownMenuRadioItem,
@@ -236,24 +237,26 @@ export function WaitingTasksList() {
 							{t("home.waitingTasks.columns")}
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
-							<DropdownMenuLabel>
-								{t("home.waitingTasks.columns")}
-							</DropdownMenuLabel>
-							{ALL_FIELDS.map((field) => (
-								<DropdownMenuCheckboxItem
-									key={field}
-									checked={visibleFields.includes(field)}
-									onCheckedChange={(checked) => {
-										const next = checked
-											? [...visibleFields, field]
-											: visibleFields.filter((f) => f !== field);
-										// Never allow an empty list — the rows would be bare.
-										if (next.length > 0) persistFields(next);
-									}}
-								>
-									{headerLabels[field]}
-								</DropdownMenuCheckboxItem>
-							))}
+							<DropdownMenuGroup>
+								<DropdownMenuLabel>
+									{t("home.waitingTasks.columns")}
+								</DropdownMenuLabel>
+								{ALL_FIELDS.map((field) => (
+									<DropdownMenuCheckboxItem
+										key={field}
+										checked={visibleFields.includes(field)}
+										onCheckedChange={(checked) => {
+											const next = checked
+												? [...visibleFields, field]
+												: visibleFields.filter((f) => f !== field);
+											// Never allow an empty list — the rows would be bare.
+											if (next.length > 0) persistFields(next);
+										}}
+									>
+										{headerLabels[field]}
+									</DropdownMenuCheckboxItem>
+								))}
+							</DropdownMenuGroup>
 						</DropdownMenuContent>
 					</DropdownMenu>
 					<DropdownMenu>
