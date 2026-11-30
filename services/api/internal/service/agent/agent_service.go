@@ -314,6 +314,9 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 		CreatedBy:        in.CreatedBy,
 		CreatedAt:        now,
 		UpdatedAt:        now,
+
+		AssignedCommentTrigger:       in.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: clampAssignedCommentWindow(in.AssignedCommentWindowMinutes),
 	}
 
 	switch agentType {
@@ -620,6 +623,7 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 		}
 		a.ParallelismLimit = v
 	}
+	applyAssignedCommentPatch(a, in)
 	if in.DefaultEnvironmentID != nil {
 		envID, err := s.validateDefaultEnvironment(ctx, projectID, *in.DefaultEnvironmentID, a.AgentScope)
 		if err != nil {
@@ -792,6 +796,9 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 		CreatedBy:        in.CreatedBy,
 		CreatedAt:        now,
 		UpdatedAt:        now,
+
+		AssignedCommentTrigger:       in.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: clampAssignedCommentWindow(in.AssignedCommentWindowMinutes),
 	}
 
 	if agentType == agentdom.AgentTypeACP {
@@ -984,6 +991,7 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		}
 		a.ParallelismLimit = v
 	}
+	applyAssignedCommentPatch(a, in)
 	if err := validateParallelismLimit(a); err != nil {
 		return nil, err
 	}
@@ -3154,6 +3162,30 @@ func effectiveParallelismLimit(agent *agentdom.Agent) int {
 // particular AgentType and DefaultEnvironmentID) has already been resolved
 // to its final value, so this sees exactly the combination that would be
 // persisted.
+// clampAssignedCommentWindow keeps an assigned-comment window inside
+// [0, agentdom.AssignedCommentWindowCap] — see
+// agentdom.Agent.AssignedCommentWindowMinutes.
+func clampAssignedCommentWindow(v int) int {
+	if v < 0 {
+		return 0
+	}
+	if v > agentdom.AssignedCommentWindowCap {
+		return agentdom.AssignedCommentWindowCap
+	}
+	return v
+}
+
+// applyAssignedCommentPatch copies the assigned-comment settings of in onto
+// a, leaving each untouched when its pointer is nil.
+func applyAssignedCommentPatch(a *agentdom.Agent, in agentdom.UpdateAgentInput) {
+	if in.AssignedCommentTrigger != nil {
+		a.AssignedCommentTrigger = *in.AssignedCommentTrigger
+	}
+	if in.AssignedCommentWindowMinutes != nil {
+		a.AssignedCommentWindowMinutes = clampAssignedCommentWindow(*in.AssignedCommentWindowMinutes)
+	}
+}
+
 func validateParallelismLimit(a *agentdom.Agent) error {
 	if a.ParallelismLimit > 1 && requiresSerialDispatch(a) {
 		return agentdom.ErrParallelismLimitRequiresIsolatedSandbox

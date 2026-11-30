@@ -79,6 +79,11 @@ type AgentResponse struct {
 	MCPServers      []AgentMCPServerResponse `json:"mcp_servers,omitempty"`
 	Skills          []AgentSkillResponse     `json:"skills,omitempty"`
 	EnvVars         []AgentEnvVarResponse    `json:"env_vars,omitempty"`
+
+	// AssignedCommentTrigger/AssignedCommentWindowMinutes — see
+	// agentdom.Agent's fields of the same names.
+	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
+	AssignedCommentWindowMinutes int  `json:"assigned_comment_window_minutes"`
 }
 
 // ChattableAgentResponse is what any signed-in caller may see of a global
@@ -167,6 +172,12 @@ type CreateAgentRequest struct {
 	DefaultFolderID *uuid.UUID `json:"default_folder_id"`
 	// RoleIDs are the roles the new agent holds in the project (at least one).
 	RoleIDs []uuid.UUID `json:"role_ids"`
+
+	// AssignedCommentTrigger: off by default. AssignedCommentWindowMinutes:
+	// omitted defaults to agentdom.DefaultAssignedCommentWindowMinutes, 0
+	// means immediate. See agentdom.Agent's fields of the same names.
+	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
+	AssignedCommentWindowMinutes *int `json:"assigned_comment_window_minutes"`
 }
 
 // UpdateAgentRequest is the body for PATCH /projects/:projectId/agents/:agentId
@@ -208,6 +219,11 @@ type UpdateAgentRequest struct {
 	// DefaultEnvironmentID above — see agentdom.UpdateAgentInput.
 	// DefaultFolderID's doc comment. Ignored for global-scope agents.
 	DefaultFolderID *uuid.UUID `json:"default_folder_id"`
+
+	// AssignedCommentTrigger/AssignedCommentWindowMinutes: nil means
+	// unchanged.
+	AssignedCommentTrigger       *bool `json:"assigned_comment_trigger"`
+	AssignedCommentWindowMinutes *int  `json:"assigned_comment_window_minutes"`
 }
 
 // CreateGlobalAgentRequest is the body for POST /admin/agents. Mirrors
@@ -235,6 +251,19 @@ type CreateGlobalAgentRequest struct {
 	GitCommitterEmail string   `json:"git_committer_email"`
 	DockerEnabled     bool     `json:"docker_enabled"`
 	ParallelismLimit  int      `json:"parallelism_limit"`
+
+	// See CreateAgentRequest's fields of the same names.
+	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
+	AssignedCommentWindowMinutes *int `json:"assigned_comment_window_minutes"`
+}
+
+// AssignedCommentWindowOrDefault returns the window a create request asked
+// for, or the default when it left the field out.
+func AssignedCommentWindowOrDefault(v *int) int {
+	if v == nil {
+		return agentdom.DefaultAssignedCommentWindowMinutes
+	}
+	return *v
 }
 
 // GenerateACPBridgeTokenResponse is the body returned for POST
@@ -308,6 +337,9 @@ func AgentFromEntity(a *agentdom.Agent) AgentResponse {
 		CreatedBy:            a.CreatedBy,
 		CreatedAt:            a.CreatedAt,
 		UpdatedAt:            a.UpdatedAt,
+
+		AssignedCommentTrigger:       a.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: a.AssignedCommentWindowMinutes,
 	}
 	if a.ProjectID != uuid.Nil {
 		id := a.ProjectID

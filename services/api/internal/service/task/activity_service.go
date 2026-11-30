@@ -38,6 +38,23 @@ type agentCommentTrigger interface {
 	TriggerCommentMention(ctx context.Context, projectID, agentID, taskID, commentID, triggeredByMemberID uuid.UUID, message string) (*agentdom.AgentConversation, error)
 }
 
+// agentLookup reads an agent's settings; only
+// agentdom.Agent.AssignedCommentTrigger and AssignedCommentWindowMinutes are
+// consulted here.
+type agentLookup interface {
+	FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
+}
+
+// memberByIDLookup resolves a task assignee (a project_members id) to its
+// member record, to tell agent assignees from people.
+type memberByIDLookup interface {
+	FindMemberByID(ctx context.Context, memberID uuid.UUID) (*projectdom.ProjectMember, error)
+}
+
+// pendingCommentTriggerLimit bounds how many due batches one
+// FireDuePendingCommentTriggers call starts.
+const pendingCommentTriggerLimit = 100
+
 // taskComments configures activitysvc's comment handling for tasks.
 var taskComments = activitysvc.CommentKind{
 	EntityType:           events.EntityTask,
@@ -61,26 +78,32 @@ type ActivitySvc struct {
 	memberRepo      memberLookup
 	notificationSvc notificationdom.Service
 	agentTrigger    agentCommentTrigger
+	// agents, members and pendingComments back the assigned-comment
+	// trigger (see WithAssignedCommentTriggers); all nil when it is off.
+	agents          agentLookup
+	members         memberByIDLookup
+	pendingComments agentdom.PendingCommentTriggerRepository
+	now             func() time.Time
 }
 
 // NewActivityService returns an ActivitySvc over act. taskRepo verifies a
 // task belongs to the caller's authorized project; memberRepo resolves
 // @-mentioned agents.
 func NewActivityService(act *activitysvc.Service, taskRepo taskLookup, memberRepo memberLookup) *ActivitySvc {
-	return &ActivitySvc{act: act, taskRepo: taskRepo, memberRepo: memberRepo}
+	return &ActivitySvc{act: act, taskRepo: taskRepo, memberRepo: memberRepo, now: time.Now}
 }
 
-// taskInProject returns nil when taskID resolves to a task in projectID, and
-// notFoundErr otherwise.
-func (s *ActivitySvc) taskInProject(ctx context.Context, projectID, taskID uuid.UUID, notFoundErr error) error {
+// taskInProject returns the task when taskID resolves to a task in
+// projectID, and notFoundErr otherwise.
+func (s *ActivitySvc) taskInProject(ctx context.Context, projectID, taskID uuid.UUID, notFoundErr error) (*taskdom.Task, error) {
 	t, err := s.taskRepo.FindTaskByID(ctx, taskID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if t.ProjectID != projectID {
-		return notFoundErr
+		return nil, notFoundErr
 	}
-	return nil
+	return t, nil
 }
 
 // WithNotificationService attaches a notification service used to dispatch
@@ -94,6 +117,25 @@ func (s *ActivitySvc) WithNotificationService(svc notificationdom.Service) *Acti
 // an agent is @-mentioned in a task comment.
 func (s *ActivitySvc) WithAgentTrigger(trigger agentCommentTrigger) *ActivitySvc {
 	s.agentTrigger = trigger
+	return s
+}
+
+// WithAssignedCommentTriggers turns on the assigned-comment trigger: a
+// comment by a person on a task starts a conversation for every assigned
+// agent that opted in (agentdom.Agent.AssignedCommentTrigger), either at
+// once or, with a window, batched through pending. Needs WithAgentTrigger
+// as well to actually start anything.
+func (s *ActivitySvc) WithAssignedCommentTriggers(agents agentLookup, members memberByIDLookup, pending agentdom.PendingCommentTriggerRepository) *ActivitySvc {
+	s.agents = agents
+	s.members = members
+	s.pendingComments = pending
+	return s
+}
+
+// WithClock overrides the clock the assigned-comment window is measured
+// with (tests).
+func (s *ActivitySvc) WithClock(now func() time.Time) *ActivitySvc {
+	s.now = now
 	return s
 }
 
@@ -147,7 +189,7 @@ func (s *ActivitySvc) RecordSystemComment(ctx context.Context, in taskdom.Record
 
 // ListActivities returns one page of a task's activities, newest first.
 func (s *ActivitySvc) ListActivities(ctx context.Context, projectID, taskID uuid.UUID, cursor *string, limit int) ([]*taskdom.Activity, *string, error) {
-	if err := s.taskInProject(ctx, projectID, taskID, taskdom.ErrTaskNotFound); err != nil {
+	if _, err := s.taskInProject(ctx, projectID, taskID, taskdom.ErrTaskNotFound); err != nil {
 		return nil, nil, err
 	}
 	items, next, err := s.act.ListForEntity(ctx, events.EntityTask, taskID, cursor, limit)
@@ -164,7 +206,8 @@ func (s *ActivitySvc) ListActivities(ctx context.Context, projectID, taskID uuid
 // AddComment creates a comment on the task, then notifies @-mentioned users
 // and triggers @-mentioned agents.
 func (s *ActivitySvc) AddComment(ctx context.Context, in taskdom.AddCommentInput) (*taskdom.Activity, error) {
-	if err := s.taskInProject(ctx, in.ProjectID, in.TaskID, taskdom.ErrTaskNotFound); err != nil {
+	task, err := s.taskInProject(ctx, in.ProjectID, in.TaskID, taskdom.ErrTaskNotFound)
+	if err != nil {
 		return nil, err
 	}
 	a, member, err := s.act.AddComment(ctx, taskComments, activitysvc.CommentInput{
@@ -179,15 +222,20 @@ func (s *ActivitySvc) AddComment(ctx context.Context, in taskdom.AddCommentInput
 	// Mentions linked from plain text by the activity service are only in
 	// the stored content, not in the caller's input.
 	in.Content = a.Content
-	s.handleMentions(ctx, in, a.ID, member)
+	mentioned := s.handleMentions(ctx, in, a.ID, member)
+	s.handleAssignedAgents(ctx, in, a.ID, member, task, mentioned)
 	return toTaskActivity(a), nil
 }
 
 // handleMentions notifies @-mentioned humans and starts a conversation for
 // each @-mentioned agent. Best-effort: the comment is already posted.
-func (s *ActivitySvc) handleMentions(ctx context.Context, in taskdom.AddCommentInput, commentID uuid.UUID, member *projectdom.ProjectMember) {
+// Returns the ids of the agents it handled (triggered or deliberately
+// skipped), so handleAssignedAgents never starts a second conversation for
+// a mention.
+func (s *ActivitySvc) handleMentions(ctx context.Context, in taskdom.AddCommentInput, commentID uuid.UUID, member *projectdom.ProjectMember) map[uuid.UUID]bool {
+	mentioned := map[uuid.UUID]bool{}
 	if s.notificationSvc == nil && s.agentTrigger == nil {
-		return
+		return mentioned
 	}
 	commentText := extractTextFromBlocks(in.Content)
 	notify := func(mentionedUserID *uuid.UUID) {
@@ -211,7 +259,7 @@ func (s *ActivitySvc) handleMentions(ctx context.Context, in taskdom.AddCommentI
 	teamMentions := mentionpkg.ExtractTeamMentionsFromBlocks(in.Content)
 	if len(teamMentions) == 0 {
 		notify(nil)
-		return
+		return mentioned
 	}
 	for _, m := range teamMentions {
 		mentionedID, err := uuid.Parse(m.ID)
@@ -221,10 +269,12 @@ func (s *ActivitySvc) handleMentions(ctx context.Context, in taskdom.AddCommentI
 		// The web UI embeds agent_id (not user_id) as an agent mention's id,
 		// so try it as an agent member first.
 		if s.agentTrigger != nil && s.triggerMentionedAgent(ctx, in, commentID, member, mentionedID, commentText) {
+			mentioned[mentionedID] = true
 			continue
 		}
 		notify(&mentionedID)
 	}
+	return mentioned
 }
 
 // triggerMentionedAgent starts a conversation when mentionedID is an agent
@@ -243,13 +293,21 @@ func (s *ActivitySvc) triggerMentionedAgent(ctx context.Context, in taskdom.AddC
 		slog.WarnContext(ctx, "comment mention skipped: agent mentioned itself", "project_id", in.ProjectID, "agent_id", *agentMember.AgentID, "task_id", in.TaskID)
 		return true
 	}
-	agentID := *agentMember.AgentID
-	conv, err := s.agentTrigger.TriggerCommentMention(ctx, in.ProjectID, agentID, in.TaskID, commentID, member.ID, commentText)
+	s.startCommentConversation(ctx, in.ProjectID, *agentMember.AgentID, in.TaskID, commentID, member.ID, commentText)
+	return true
+}
+
+// startCommentConversation starts a comment_mention conversation for
+// agentID on the task and records the session start on the task's
+// timeline. Best-effort: a failure is logged, never returned, since the
+// comment that caused it is already posted.
+func (s *ActivitySvc) startCommentConversation(ctx context.Context, projectID, agentID, taskID, commentID, actorMemberID uuid.UUID, message string) {
+	conv, err := s.agentTrigger.TriggerCommentMention(ctx, projectID, agentID, taskID, commentID, actorMemberID, message)
 	if err != nil {
 		// The comment still succeeds — this is visibility only. Without it a
-		// denied trigger (the mentioner may not use the agent or its
-		// environment) is indistinguishable from the mention doing nothing.
-		slog.WarnContext(ctx, "comment mention trigger failed", "error", err, "project_id", in.ProjectID, "agent_id", agentID, "task_id", in.TaskID)
+		// denied trigger (the commenter may not use the agent or its
+		// environment) is indistinguishable from the comment doing nothing.
+		slog.WarnContext(ctx, "comment trigger failed", "error", err, "project_id", projectID, "agent_id", agentID, "task_id", taskID)
 	}
 	if conv != nil {
 		content, _ := json.Marshal(map[string]any{
@@ -257,15 +315,98 @@ func (s *ActivitySvc) triggerMentionedAgent(ctx context.Context, in taskdom.AddC
 			"agent_id":        agentID.String(),
 		})
 		_ = s.RecordActivity(ctx, taskdom.RecordActivityInput{
-			TaskID:       in.TaskID,
-			ProjectID:    in.ProjectID,
+			TaskID:       taskID,
+			ProjectID:    projectID,
 			ActorID:      &agentID,
 			Origin:       taskdom.OriginAgent,
 			ActivityType: taskdom.ActivityTypeAgentSessionStarted,
 			Content:      content,
 		})
 	}
-	return true
+}
+
+// handleAssignedAgents gives every agent assigned to the task, and opted in
+// through agentdom.Agent.AssignedCommentTrigger, the comment a person just
+// posted: at once when the agent's window is 0, otherwise batched into the
+// agent's pending row for the task, which FireDuePendingCommentTriggers
+// turns into one conversation once the window elapses. Agents the mention
+// path already handled, agents commenting themselves, and comments by
+// agents are skipped, so a reply can never retrigger its own author.
+// Best-effort, like handleMentions.
+func (s *ActivitySvc) handleAssignedAgents(ctx context.Context, in taskdom.AddCommentInput, commentID uuid.UUID, member *projectdom.ProjectMember, task *taskdom.Task, mentioned map[uuid.UUID]bool) {
+	if s.agentTrigger == nil || s.agents == nil || s.members == nil || s.pendingComments == nil {
+		return
+	}
+	if member == nil || member.IsAgent() || task == nil || len(task.AssigneeIDs) == 0 {
+		return
+	}
+	commentText := extractTextFromBlocks(in.Content)
+	for _, assigneeID := range task.AssigneeIDs {
+		if assigneeID == member.ID {
+			continue
+		}
+		assignee, err := s.members.FindMemberByID(ctx, assigneeID)
+		if err != nil || !assignee.IsAgent() || assignee.AgentID == nil {
+			continue
+		}
+		agentID := *assignee.AgentID
+		if mentioned[agentID] {
+			continue
+		}
+		agent, err := s.agents.FindAgentByID(ctx, agentID)
+		if err != nil {
+			slog.WarnContext(ctx, "assigned comment trigger: load agent", "error", err, "project_id", in.ProjectID, "agent_id", agentID, "task_id", in.TaskID)
+			continue
+		}
+		if !agent.AssignedCommentTrigger {
+			continue
+		}
+		if agent.AssignedCommentWindowMinutes <= 0 {
+			s.startCommentConversation(ctx, in.ProjectID, agentID, in.TaskID, commentID, member.ID, commentText)
+			continue
+		}
+		err = s.pendingComments.Append(ctx, &agentdom.PendingCommentTrigger{
+			AgentID:        agentID,
+			TaskID:         in.TaskID,
+			ProjectID:      in.ProjectID,
+			ActorMemberID:  member.ID,
+			FirstCommentID: commentID,
+			LastCommentID:  commentID,
+			CommentCount:   1,
+			Message:        commentText,
+			FireAt:         s.now().Add(time.Duration(agent.AssignedCommentWindowMinutes) * time.Minute),
+		})
+		if err != nil {
+			slog.WarnContext(ctx, "assigned comment trigger: queue comment", "error", err, "project_id", in.ProjectID, "agent_id", agentID, "task_id", in.TaskID)
+		}
+	}
+}
+
+// FireDuePendingCommentTriggers starts one conversation per pending
+// assigned-comment batch whose window has elapsed, and removes the batch.
+// Returns how many batches it fired. Called by
+// worker.AssignedCommentScheduler, which holds a leader lock so two
+// replicas never fire the same batch.
+func (s *ActivitySvc) FireDuePendingCommentTriggers(ctx context.Context) (int, error) {
+	if s.agentTrigger == nil || s.pendingComments == nil {
+		return 0, nil
+	}
+	due, err := s.pendingComments.ListDue(ctx, s.now(), pendingCommentTriggerLimit)
+	if err != nil {
+		return 0, err
+	}
+	fired := 0
+	for _, p := range due {
+		// Removed before starting, so a trigger that fails (the commenter
+		// may no longer be allowed to use the agent) is logged once rather
+		// than retried every tick; the mention path is best-effort too.
+		if err := s.pendingComments.Delete(ctx, p.AgentID, p.TaskID); err != nil {
+			return fired, err
+		}
+		s.startCommentConversation(ctx, p.ProjectID, p.AgentID, p.TaskID, p.LastCommentID, p.ActorMemberID, p.Message)
+		fired++
+	}
+	return fired, nil
 }
 
 // UpdateComment edits the content of an existing comment.

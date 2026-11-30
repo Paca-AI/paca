@@ -137,6 +137,15 @@ When a comment body contains `@<agent-handle>`, the API publishes an `agent.comm
 
 The agent responds directly in the comment thread.
 
+#### Comments on assigned tasks (opt-in)
+
+Being assigned to a task does not, by itself, make an agent see later comments on it: only the @mention above does. An agent can opt in with the per-agent setting `assigned_comment_trigger` (off by default). When it is on, a comment by a *person* on a task the agent is assigned to starts the same `comment_mention` conversation as an @mention would, with these rules:
+
+- Comments by agents or automations never count, so an agent's own reply cannot retrigger it.
+- A comment that already @mentions the agent triggers through the mention path only, never twice.
+- `assigned_comment_window_minutes` (default 2, 0 for immediate) batches further comments on the same task: the first comment fixes when the conversation starts, later comments during the window are appended to its message, and `worker.AssignedCommentScheduler` starts one conversation carrying all of them once the window elapses (`agent_pending_comment_triggers`, one row per agent and task).
+- The conversation is authorized as the last person who commented, and queues behind the agent's `parallelism_limit` like any other trigger.
+
 ### 3. Direct Chat
 
 A dedicated chat API allows users to send messages to an agent member. Internally this publishes an `agent.chat.message` event and opens (or resumes) a persistent conversation per agent per user.

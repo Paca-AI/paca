@@ -178,6 +178,19 @@ type Agent struct {
 	MCPServers []*AgentMCPServer
 	Skills     []*AgentSkill
 	EnvVars    []*AgentEnvironmentVariable
+
+	// AssignedCommentTrigger, off by default, makes a comment by a person on
+	// a task this agent is assigned to start a comment_mention conversation
+	// for it, as if the agent had been @-mentioned. Comments by agents or
+	// automations never count, so an agent's own reply cannot retrigger it,
+	// and a comment that already @-mentions the agent triggers through the
+	// mention path alone. See https://github.com/Paca-AI/paca/issues/841.
+	AssignedCommentTrigger bool
+	// AssignedCommentWindowMinutes is how long, after the first such
+	// comment on a task, further comments on it are collected into the
+	// same conversation (see PendingCommentTrigger). 0 starts the
+	// conversation immediately. Clamped to [0, AssignedCommentWindowCap].
+	AssignedCommentWindowMinutes int
 }
 
 // AgentType values.

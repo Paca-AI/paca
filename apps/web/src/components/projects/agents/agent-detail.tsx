@@ -188,6 +188,12 @@ function OverviewTab({
 	const [parallelismLimit, setParallelismLimit] = useState(
 		agent.parallelism_limit,
 	);
+	const [assignedCommentTrigger, setAssignedCommentTrigger] = useState(
+		agent.assigned_comment_trigger,
+	);
+	const [assignedCommentWindow, setAssignedCommentWindow] = useState(
+		agent.assigned_comment_window_minutes,
+	);
 	const [defaultEnvironmentId, setDefaultEnvironmentIdState] = useState(
 		agent.default_environment_id ?? "",
 	);
@@ -281,6 +287,8 @@ function OverviewTab({
 		name !== agent.name ||
 		description !== agent.description ||
 		effectiveParallelismLimit !== agent.parallelism_limit ||
+		assignedCommentTrigger !== agent.assigned_comment_trigger ||
+		assignedCommentWindow !== agent.assigned_comment_window_minutes ||
 		(isAcp
 			? acpProviderSelect !== (agent.acp_provider ?? "claude-code") ||
 				acpCommandParts.join(" ") !== (agent.acp_command ?? []).join(" ") ||
@@ -310,6 +318,8 @@ function OverviewTab({
 				name: name.trim(),
 				description: description.trim(),
 				parallelism_limit: effectiveParallelismLimit,
+				assigned_comment_trigger: assignedCommentTrigger,
+				assigned_comment_window_minutes: assignedCommentWindow,
 				...(isAcp
 					? {
 							acp_provider: acpProviderSelect,
@@ -430,6 +440,47 @@ function OverviewTab({
 						? t("agents.detail.overview.parallelismLimitFixedHint")
 						: t("agents.detail.overview.parallelismLimitHint")}
 				</p>
+			</div>
+
+			<div className="space-y-3">
+				<div className="flex items-center justify-between gap-3">
+					<div>
+						<p className="text-sm font-medium">
+							{t("agents.detail.overview.assignedCommentTriggerLabel")}
+						</p>
+						<p className="text-xs text-muted-foreground">
+							{t("agents.detail.overview.assignedCommentTriggerHint")}
+						</p>
+					</div>
+					<Switch
+						checked={assignedCommentTrigger}
+						onCheckedChange={setAssignedCommentTrigger}
+						disabled={!canWrite}
+					/>
+				</div>
+				{assignedCommentTrigger && (
+					<div className="space-y-1.5">
+						<Label>
+							{t("agents.detail.overview.assignedCommentWindowLabel")}
+						</Label>
+						<Input
+							type="number"
+							min={0}
+							max={1440}
+							className="w-24"
+							value={assignedCommentWindow}
+							onChange={(e) =>
+								setAssignedCommentWindow(
+									Math.min(1440, Math.max(0, Number(e.target.value) || 0)),
+								)
+							}
+							disabled={!canWrite}
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("agents.detail.overview.assignedCommentWindowHint")}
+						</p>
+					</div>
+				)}
 			</div>
 
 			<Separator />

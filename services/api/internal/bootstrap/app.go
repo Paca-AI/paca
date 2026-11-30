@@ -86,6 +86,7 @@ type App struct {
 	changeReconciler       *worker.ChangeReconciler
 	docHashBackfill        *worker.DocHashBackfill
 	waitScheduler          *worker.WaitScheduler
+	commentScheduler       *worker.AssignedCommentScheduler
 	gitRouter              *gitsvc.Router
 	stopGitRouter          context.CancelFunc
 	log                    *slog.Logger
@@ -293,7 +294,8 @@ func New(cfg *config.Config) (*App, error) {
 	userService.WithPasswordPolicy(mfaService)
 	activityService := tasksvc.NewActivityService(activityLog, taskRepo, projectRepo).
 		WithNotificationService(notificationService).
-		WithAgentTrigger(triggerGate)
+		WithAgentTrigger(triggerGate).
+		WithAssignedCommentTriggers(agentRepo, projectRepo, pgRepo.NewCommentTriggerRepository(db))
 	// Retries realtime announcements the creating request could not make. Only
 	// meaningful with a publisher; without Valkey there is no realtime channel.
 	var deliveryDispatcher *worker.NotificationDeliveryDispatcher
@@ -318,6 +320,7 @@ func New(cfg *config.Config) (*App, error) {
 	dueDateScheduler := worker.NewDueDateScheduler(redisClient, automationConsumer, log)
 	cronScheduler := worker.NewCronScheduler(redisClient, automationConsumer, log)
 	waitScheduler := worker.NewWaitScheduler(redisClient, automationConsumer, log)
+	commentScheduler := worker.NewAssignedCommentScheduler(redisClient, activityService, log)
 	changeReconciler := newChangeReconciler(db, publisher, taskRepo, sprintRepo, log)
 	// Fills the content hash on documents written before the column existed.
 	docHashBackfill := worker.NewDocHashBackfill(docRepo, log)
@@ -714,7 +717,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, commentScheduler: commentScheduler, gitRouter: gitRouter, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -772,6 +775,7 @@ func (a *App) Run() error {
 	}
 	a.docHashBackfill.Start(context.Background())
 	a.waitScheduler.Start(context.Background())
+	a.commentScheduler.Start(context.Background())
 	gitCtx, stop := context.WithCancel(context.Background())
 	a.stopGitRouter = stop
 	go a.gitRouter.Run(gitCtx, 0)
@@ -805,6 +809,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	}
 	a.docHashBackfill.Stop()
 	a.waitScheduler.Stop()
+	a.commentScheduler.Stop()
 	if a.stopGitRouter != nil {
 		a.stopGitRouter()
 	}
