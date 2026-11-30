@@ -47,8 +47,13 @@ type PendingCommentTriggerRepository interface {
 	// stream of comments cannot postpone the conversation forever.
 	Append(ctx context.Context, p *PendingCommentTrigger) error
 	// ListDue returns up to limit rows whose FireAt is not after now, oldest
-	// first. Rows are not deleted on read; see Delete.
+	// first. Rows are not deleted on read; see Claim.
 	ListDue(ctx context.Context, now time.Time, limit int) ([]*PendingCommentTrigger, error)
-	// Delete removes the (agentID, taskID) row, if any.
-	Delete(ctx context.Context, agentID, taskID uuid.UUID) error
+	// Claim atomically removes the (agentID, taskID) row, but only while its
+	// LastCommentID is still lastCommentID — the one the caller read through
+	// ListDue. It reports false, leaving the row in place, when a comment
+	// was appended since (the row then carries text the caller has not
+	// seen) or when the row is already gone (another replica claimed it).
+	// So a batch is fired at most once and never loses a late comment.
+	Claim(ctx context.Context, agentID, taskID, lastCommentID uuid.UUID) (bool, error)
 }

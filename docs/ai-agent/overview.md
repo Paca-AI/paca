@@ -141,9 +141,11 @@ The agent responds directly in the comment thread.
 
 Being assigned to a task does not, by itself, make an agent see later comments on it: only the @mention above does. An agent can opt in with the per-agent setting `assigned_comment_trigger` (off by default). When it is on, a comment by a *person* on a task the agent is assigned to starts the same `comment_mention` conversation as an @mention would, with these rules:
 
-- Comments by agents or automations never count, so an agent's own reply cannot retrigger it.
+- Only comments by people count. Comments by agents, service accounts or automations never do, so an agent's own reply cannot retrigger it.
 - A comment that already @mentions the agent triggers through the mention path only, never twice.
 - `assigned_comment_window_minutes` (default 2, 0 for immediate) batches further comments on the same task: the first comment fixes when the conversation starts, later comments during the window are appended to its message, and `worker.AssignedCommentScheduler` starts one conversation carrying all of them once the window elapses (`agent_pending_comment_triggers`, one row per agent and task).
+- A batch is re-checked when its window elapses: if the setting was turned off or the agent is no longer assigned to the task, the batch is dropped without a conversation.
+- A comment that arrives while the scheduler is processing its batch is never lost: the batch is claimed atomically against the last comment the scheduler read, and is left for the next tick when that changed.
 - The conversation is authorized as the last person who commented, and queues behind the agent's `parallelism_limit` like any other trigger.
 
 ### 3. Direct Chat

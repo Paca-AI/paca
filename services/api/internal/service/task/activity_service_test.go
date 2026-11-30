@@ -137,6 +137,9 @@ func (f *fakeMemberByID) FindMemberByID(_ context.Context, id uuid.UUID) (*proje
 // with the same append semantics as the Postgres one.
 type fakePendingComments struct {
 	rows map[[2]uuid.UUID]*agentdom.PendingCommentTrigger
+	// afterListDue, when set, runs once right after ListDue took its
+	// snapshot: the moment a concurrent comment would land.
+	afterListDue func()
 }
 
 func newFakePendingComments() *fakePendingComments {
@@ -165,12 +168,21 @@ func (f *fakePendingComments) ListDue(_ context.Context, now time.Time, limit in
 			out = append(out, &cp)
 		}
 	}
+	if hook := f.afterListDue; hook != nil {
+		f.afterListDue = nil
+		hook()
+	}
 	return out, nil
 }
 
-func (f *fakePendingComments) Delete(_ context.Context, agentID, taskID uuid.UUID) error {
-	delete(f.rows, [2]uuid.UUID{agentID, taskID})
-	return nil
+func (f *fakePendingComments) Claim(_ context.Context, agentID, taskID, lastCommentID uuid.UUID) (bool, error) {
+	key := [2]uuid.UUID{agentID, taskID}
+	row, ok := f.rows[key]
+	if !ok || row.LastCommentID != lastCommentID {
+		return false, nil
+	}
+	delete(f.rows, key)
+	return true, nil
 }
 
 func textCommentContent(text string) json.RawMessage {
@@ -188,6 +200,9 @@ type assignedCommentFixture struct {
 	svc       *tasksvc.ActivitySvc
 	trigger   *fakeAgentTrigger
 	pending   *fakePendingComments
+	agent     *agentdom.Agent                         // the assigned agent's settings
+	task      *taskdom.Task                           // the task commented on
+	byUser    map[uuid.UUID]*projectdom.ProjectMember // comment authors by account id
 	taskID    uuid.UUID
 	projectID uuid.UUID
 	humanID   uuid.UUID // account id of the commenting person
@@ -210,13 +225,16 @@ func newAssignedCommentFixture(t *testing.T, agent *agentdom.Agent) *assignedCom
 	humanMemberID := uuid.New()
 	agentMemberID := uuid.New()
 	agent.ID = f.agentID
-	repo.tasks[f.taskID] = &taskdom.Task{ID: f.taskID, ProjectID: f.projectID, AssigneeIDs: []uuid.UUID{agentMemberID, humanMemberID}}
+	f.agent = agent
+	f.task = &taskdom.Task{ID: f.taskID, ProjectID: f.projectID, AssigneeIDs: []uuid.UUID{agentMemberID, humanMemberID}}
+	repo.tasks[f.taskID] = f.task
 	human := &projectdom.ProjectMember{ID: humanMemberID, MemberType: "human"}
 	agentMember := &projectdom.ProjectMember{ID: agentMemberID, MemberType: "agent", AgentID: &f.agentID}
-	memberRepo := &fakeCommentMemberRepo{membersByUser: map[uuid.UUID]*projectdom.ProjectMember{
+	f.byUser = map[uuid.UUID]*projectdom.ProjectMember{
 		f.humanID: human,
 		f.agentID: agentMember,
-	}}
+	}
+	memberRepo := &fakeCommentMemberRepo{membersByUser: f.byUser}
 	byID := &fakeMemberByID{members: map[uuid.UUID]*projectdom.ProjectMember{
 		humanMemberID: human,
 		agentMemberID: agentMember,
@@ -647,13 +665,13 @@ func TestActivitySvc_AddComment_AssignedAgent_Window_BatchesAndFires(t *testing.
 
 	// Still inside the window: nothing fires.
 	f.now = f.now.Add(60 * time.Second)
-	if n, err := f.svc.FireDuePendingCommentTriggers(context.Background()); err != nil || n != 0 {
+	if n, err := f.svc.FireDuePendingCommentTriggers(context.Background(), nil); err != nil || n != 0 {
 		t.Fatalf("expected nothing due yet, got n=%d err=%v", n, err)
 	}
 
 	// Window elapsed: one conversation carrying both comments, row gone.
 	f.now = f.now.Add(60 * time.Second)
-	n, err := f.svc.FireDuePendingCommentTriggers(context.Background())
+	n, err := f.svc.FireDuePendingCommentTriggers(context.Background(), nil)
 	if err != nil || n != 1 {
 		t.Fatalf("expected one batch fired, got n=%d err=%v", n, err)
 	}
@@ -665,5 +683,91 @@ func TestActivitySvc_AddComment_AssignedAgent_Window_BatchesAndFires(t *testing.
 	}
 	if len(f.pending.rows) != 0 {
 		t.Errorf("expected the fired row to be deleted, got %d rows", len(f.pending.rows))
+	}
+}
+
+func TestActivitySvc_AddComment_AssignedAgent_CommentByServiceAccount_DoesNothing(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
+	botID := uuid.New()
+	f.byUser[botID] = &projectdom.ProjectMember{ID: uuid.New(), MemberType: "service_account"}
+
+	// A bot posting through an API key is not a person.
+	f.comment(t, botID, textCommentContent("build finished"))
+
+	if len(f.trigger.calls) != 0 || len(f.pending.rows) != 0 {
+		t.Errorf("expected no trigger and nothing queued, got calls=%v rows=%d", f.trigger.calls, len(f.pending.rows))
+	}
+}
+
+func TestActivitySvc_FireDue_CommentArrivingMidRun_IsKeptForNextRun(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
+	f.comment(t, f.humanID, textCommentContent("first"))
+	f.now = f.now.Add(3 * time.Minute)
+	// A second comment lands after the due rows were read but before the
+	// batch is claimed: it must not be deleted unseen.
+	f.pending.afterListDue = func() { f.comment(t, f.humanID, textCommentContent("late")) }
+
+	n, err := f.svc.FireDuePendingCommentTriggers(context.Background(), nil)
+	if err != nil || n != 0 {
+		t.Fatalf("expected the batch to be left alone, got n=%d err=%v", n, err)
+	}
+	if len(f.trigger.calls) != 0 || len(f.pending.rows) != 1 {
+		t.Fatalf("expected no trigger and the row kept, got calls=%v rows=%d", f.trigger.calls, len(f.pending.rows))
+	}
+
+	n, err = f.svc.FireDuePendingCommentTriggers(context.Background(), nil)
+	if err != nil || n != 1 {
+		t.Fatalf("expected the batch fired on the next run, got n=%d err=%v", n, err)
+	}
+	if len(f.trigger.messages) != 1 || f.trigger.messages[0] != "first\n\nlate" {
+		t.Errorf("expected both comments in one conversation, got %q", f.trigger.messages)
+	}
+	if len(f.pending.rows) != 0 {
+		t.Errorf("expected the fired row to be gone, got %d rows", len(f.pending.rows))
+	}
+}
+
+func TestActivitySvc_FireDue_SettingTurnedOffDuringWindow_DropsBatch(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
+	f.comment(t, f.humanID, textCommentContent("hello"))
+	f.agent.AssignedCommentTrigger = false
+	f.now = f.now.Add(3 * time.Minute)
+
+	n, err := f.svc.FireDuePendingCommentTriggers(context.Background(), nil)
+	if err != nil || n != 0 {
+		t.Fatalf("expected nothing fired, got n=%d err=%v", n, err)
+	}
+	if len(f.trigger.calls) != 0 || len(f.pending.rows) != 0 {
+		t.Errorf("expected no trigger and the batch dropped, got calls=%v rows=%d", f.trigger.calls, len(f.pending.rows))
+	}
+}
+
+func TestActivitySvc_FireDue_AgentUnassignedDuringWindow_DropsBatch(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
+	f.comment(t, f.humanID, textCommentContent("hello"))
+	f.task.AssigneeIDs = f.task.AssigneeIDs[1:] // drops the agent, keeps the person
+	f.now = f.now.Add(3 * time.Minute)
+
+	n, err := f.svc.FireDuePendingCommentTriggers(context.Background(), nil)
+	if err != nil || n != 0 {
+		t.Fatalf("expected nothing fired, got n=%d err=%v", n, err)
+	}
+	if len(f.trigger.calls) != 0 || len(f.pending.rows) != 0 {
+		t.Errorf("expected no trigger and the batch dropped, got calls=%v rows=%d", f.trigger.calls, len(f.pending.rows))
+	}
+}
+
+func TestActivitySvc_FireDue_StopsWhenProceedReportsFalse(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
+	f.comment(t, f.humanID, textCommentContent("hello"))
+	f.now = f.now.Add(3 * time.Minute)
+
+	// The scheduler lost its leader lock: nothing may be claimed or fired.
+	n, err := f.svc.FireDuePendingCommentTriggers(context.Background(), func() bool { return false })
+	if err != nil || n != 0 {
+		t.Fatalf("expected nothing fired, got n=%d err=%v", n, err)
+	}
+	if len(f.trigger.calls) != 0 || len(f.pending.rows) != 1 {
+		t.Errorf("expected no trigger and the row kept, got calls=%v rows=%d", f.trigger.calls, len(f.pending.rows))
 	}
 }

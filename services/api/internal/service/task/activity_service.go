@@ -3,6 +3,7 @@ package tasksvc
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
@@ -54,6 +55,10 @@ type memberByIDLookup interface {
 // pendingCommentTriggerLimit bounds how many due batches one
 // FireDuePendingCommentTriggers call starts.
 const pendingCommentTriggerLimit = 100
+
+// memberTypeHuman is projectdom.ProjectMember.MemberType for a person, as
+// opposed to "agent" and "service_account".
+const memberTypeHuman = "human"
 
 // taskComments configures activitysvc's comment handling for tasks.
 var taskComments = activitysvc.CommentKind{
@@ -337,7 +342,9 @@ func (s *ActivitySvc) handleAssignedAgents(ctx context.Context, in taskdom.AddCo
 	if s.agentTrigger == nil || s.agents == nil || s.members == nil || s.pendingComments == nil {
 		return
 	}
-	if member == nil || member.IsAgent() || task == nil || len(task.AssigneeIDs) == 0 {
+	// Only a person's comment counts: an agent or a service account (a bot
+	// posting through an API key) must never start a conversation this way.
+	if member == nil || member.MemberType != memberTypeHuman || task == nil || len(task.AssigneeIDs) == 0 {
 		return
 	}
 	commentText := extractTextFromBlocks(in.Content)
@@ -384,11 +391,19 @@ func (s *ActivitySvc) handleAssignedAgents(ctx context.Context, in taskdom.AddCo
 
 // FireDuePendingCommentTriggers starts one conversation per pending
 // assigned-comment batch whose window has elapsed, and removes the batch.
-// Returns how many batches it fired. Called by
-// worker.AssignedCommentScheduler, which holds a leader lock so two
-// replicas never fire the same batch.
-func (s *ActivitySvc) FireDuePendingCommentTriggers(ctx context.Context) (int, error) {
-	if s.agentTrigger == nil || s.pendingComments == nil {
+// Returns how many conversations it started. Called by
+// worker.AssignedCommentScheduler under a leader lock; proceed, when not
+// nil, is asked before each batch and stops the run when it reports false
+// (the scheduler renews its lock there, and stops once it has lost it).
+//
+// Each batch is claimed atomically against the comment it was read with
+// (see agentdom.PendingCommentTriggerRepository.Claim), so a comment that
+// arrives while this runs is never dropped — its batch is left for the next
+// call — and a batch is fired at most once even if two replicas overlap.
+// A batch whose agent has since turned the setting off, or is no longer
+// assigned to the task, is claimed and dropped without a conversation.
+func (s *ActivitySvc) FireDuePendingCommentTriggers(ctx context.Context, proceed func() bool) (int, error) {
+	if s.agentTrigger == nil || s.agents == nil || s.members == nil || s.pendingComments == nil {
 		return 0, nil
 	}
 	due, err := s.pendingComments.ListDue(ctx, s.now(), pendingCommentTriggerLimit)
@@ -397,16 +412,67 @@ func (s *ActivitySvc) FireDuePendingCommentTriggers(ctx context.Context) (int, e
 	}
 	fired := 0
 	for _, p := range due {
-		// Removed before starting, so a trigger that fails (the commenter
-		// may no longer be allowed to use the agent) is logged once rather
-		// than retried every tick; the mention path is best-effort too.
-		if err := s.pendingComments.Delete(ctx, p.AgentID, p.TaskID); err != nil {
+		if proceed != nil && !proceed() {
+			return fired, nil
+		}
+		wanted, err := s.pendingCommentStillWanted(ctx, p)
+		if err != nil {
+			// Left in place and retried on the next call.
+			slog.WarnContext(ctx, "assigned comment trigger: re-check batch", "error", err, "project_id", p.ProjectID, "agent_id", p.AgentID, "task_id", p.TaskID)
+			continue
+		}
+		claimed, err := s.pendingComments.Claim(ctx, p.AgentID, p.TaskID, p.LastCommentID)
+		if err != nil {
 			return fired, err
 		}
+		if !claimed || !wanted {
+			continue
+		}
+		// Claimed before starting, so a trigger that fails (the commenter
+		// may no longer be allowed to use the agent) is logged once rather
+		// than retried every tick; the mention path is best-effort too.
 		s.startCommentConversation(ctx, p.ProjectID, p.AgentID, p.TaskID, p.LastCommentID, p.ActorMemberID, p.Message)
 		fired++
 	}
 	return fired, nil
+}
+
+// pendingCommentStillWanted reports whether p's agent still has the
+// assigned-comment trigger on and is still assigned to p's task: both can
+// change during the window, and a batch queued under the old state must not
+// start a conversation hours later. A missing agent or task counts as not
+// wanted; any other lookup failure is returned so the batch is retried.
+func (s *ActivitySvc) pendingCommentStillWanted(ctx context.Context, p *agentdom.PendingCommentTrigger) (bool, error) {
+	agent, err := s.agents.FindAgentByID(ctx, p.AgentID)
+	if errors.Is(err, agentdom.ErrAgentNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !agent.AssignedCommentTrigger {
+		return false, nil
+	}
+	task, err := s.taskRepo.FindTaskByID(ctx, p.TaskID)
+	if errors.Is(err, taskdom.ErrTaskNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, assigneeID := range task.AssigneeIDs {
+		assignee, err := s.members.FindMemberByID(ctx, assigneeID)
+		if errors.Is(err, projectdom.ErrMemberNotFound) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if assignee.IsAgent() && assignee.AgentID != nil && *assignee.AgentID == p.AgentID {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // UpdateComment edits the content of an existing comment.

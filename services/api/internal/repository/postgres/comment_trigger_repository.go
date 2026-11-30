@@ -76,12 +76,20 @@ func (r *CommentTriggerRepository) ListDue(ctx context.Context, now time.Time, l
 	return out, nil
 }
 
-// Delete implements agentdom.PendingCommentTriggerRepository.
-func (r *CommentTriggerRepository) Delete(ctx context.Context, agentID, taskID uuid.UUID) error {
-	_, err := r.db.ExecContext(ctx,
-		`DELETE FROM agent_pending_comment_triggers WHERE agent_id = $1 AND task_id = $2`,
-		agentID.String(), taskID.String())
-	return err
+// Claim implements agentdom.PendingCommentTriggerRepository.
+func (r *CommentTriggerRepository) Claim(ctx context.Context, agentID, taskID, lastCommentID uuid.UUID) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM agent_pending_comment_triggers
+		 WHERE agent_id = $1 AND task_id = $2 AND last_comment_id = $3`,
+		agentID.String(), taskID.String(), lastCommentID.String())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 func pendingCommentTriggerFromRecord(row pendingCommentTriggerRecord) (*agentdom.PendingCommentTrigger, error) {

@@ -22,14 +22,17 @@ const (
 // assigned-comment batch whose window has elapsed; satisfied by
 // tasksvc.ActivitySvc.
 type assignedCommentFirer interface {
-	FireDuePendingCommentTriggers(ctx context.Context) (int, error)
+	FireDuePendingCommentTriggers(ctx context.Context, proceed func() bool) (int, error)
 }
 
 // AssignedCommentScheduler periodically fires the assigned-comment batches
 // (agent_pending_comment_triggers, see agentdom.PendingCommentTrigger)
 // whose window has elapsed. Same leader-lock/ticker shape as WaitScheduler,
-// with the same per-acquisition token: ListDue does not delete on read, so
-// without the lock two replicas could both fire the same batch.
+// including the per-acquisition token renewed before every batch: a tick
+// can start many conversations and outlive the lock's TTL, and a holder
+// that lost the lock must stop instead of racing the replica that took it.
+// The lock only keeps replicas from doing the same work twice; what makes a
+// batch fire at most once is the firer's atomic claim of each row.
 type AssignedCommentScheduler struct {
 	client    *redis.Client
 	firer     assignedCommentFirer
@@ -116,7 +119,17 @@ func (s *AssignedCommentScheduler) tick(ctx context.Context) {
 		}
 	}()
 
-	fired, err := s.firer.FireDuePendingCommentTriggers(ctx)
+	fired, err := s.firer.FireDuePendingCommentTriggers(ctx, func() bool {
+		n, err := renewLockScript.Run(ctx, s.client, []string{s.leaderKey}, token, (s.interval * 2).Milliseconds()).Int()
+		if err != nil {
+			s.log.Warn("assigned comment scheduler: renew leader lock", "err", err)
+			return false
+		}
+		if n == 0 {
+			s.log.Warn("assigned comment scheduler: lost leader lock mid-tick, stopping early")
+		}
+		return n != 0
+	})
 	if err != nil {
 		s.log.Error("assigned comment scheduler: fire due batches", "fired", fired, "err", err)
 		return
