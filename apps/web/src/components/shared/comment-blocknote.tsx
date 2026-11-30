@@ -55,7 +55,7 @@ export const CommentEditor = forwardRef<
 	useImperativeHandle(ref, () => ({
 		getBlocks: () => {
 			const blocks = editor.document as unknown[];
-			return stripTrailingEmptyBlocks(blocks);
+			return trimTrailingContent(blocks);
 		},
 		focus: () => editor.focus(),
 		clear: () => {
@@ -99,11 +99,8 @@ export function CommentDisplay({ blocks }: CommentDisplayProps) {
 	});
 
 	useEffect(() => {
-		if (blocks && blocks.length > 0) {
-			editor.replaceBlocks(editor.document, blocks as PartialBlock[]);
-		} else {
-			editor.replaceBlocks(editor.document, []);
-		}
+		const display = trimTrailingContent(blocks ?? []);
+		editor.replaceBlocks(editor.document, display as PartialBlock[]);
 	}, [blocks, editor]);
 
 	return (
@@ -257,18 +254,110 @@ export function convertAnnotationLinks(blocks: unknown[]): unknown[] {
 	return changed ? out : blocks;
 }
 
-function stripTrailingEmptyBlocks(blocks: unknown[]): unknown[] {
-	if (!Array.isArray(blocks) || blocks.length === 0) return blocks;
-	const lastBlock = blocks[blocks.length - 1] as { content?: unknown[] };
-	if (hasContent(lastBlock)) return blocks;
-	return blocks.slice(0, -1);
+/**
+ * Normalizes the end of a block array before it is saved or displayed:
+ * drops every trailing block that holds nothing but whitespace, and trims
+ * trailing whitespace (including line breaks) from the last text run of the
+ * last remaining block. The editor renders text with `white-space: pre-wrap`,
+ * so a space or empty paragraph left at the end otherwise shows up as a
+ * visible gap after the content.
+ *
+ * Only built-in text blocks are ever considered empty; blocks without text
+ * content (images, files, mermaid, annotation cards, tables) are always kept.
+ * Only a trailing *text* inline is trimmed, so a mention or link at the end
+ * of a block, and the space between a mention and the text that follows it,
+ * are left untouched. Nested children are trimmed the same way, so the fix
+ * also reaches the last item of a nested list.
+ */
+export function trimTrailingContent(blocks: unknown[]): unknown[] {
+	if (!Array.isArray(blocks)) return blocks;
+	const out = blocks.slice();
+	while (out.length > 0) {
+		const last = trimBlockEnd(out[out.length - 1]);
+		if (isEmptyTextBlock(last)) {
+			out.pop();
+			continue;
+		}
+		out[out.length - 1] = last;
+		break;
+	}
+	return out;
 }
 
-function hasContent(block: { content?: unknown[] }): boolean {
-	if (!block.content || !Array.isArray(block.content)) return false;
-	for (const item of block.content) {
-		const inline = item as { text?: string } | null;
-		if (inline?.text && inline.text.trim() !== "") return true;
+function trimBlockEnd(block: unknown): unknown {
+	if (!block || typeof block !== "object") return block;
+	const b = block as { content?: unknown; children?: unknown[] };
+	let changed = false;
+	let children = b.children;
+	if (Array.isArray(children) && children.length > 0) {
+		children = trimTrailingContent(children);
+		// A block whose children all vanished owns the trailing edge again.
+		if (children.length > 0) return { ...b, children };
+		changed = true;
 	}
-	return false;
+	let content = b.content;
+	if (Array.isArray(content)) {
+		const trimmed = trimInlineEnd(content);
+		if (trimmed !== content) {
+			content = trimmed;
+			changed = true;
+		}
+	}
+	return changed ? { ...b, children, content } : block;
+}
+
+function trimInlineEnd(content: unknown[]): unknown[] {
+	const out = content.slice();
+	let changed = false;
+	while (out.length > 0) {
+		const inline = out[out.length - 1] as {
+			type?: string;
+			text?: string;
+		} | null;
+		if (inline?.type !== "text" || typeof inline.text !== "string") break;
+		const text = inline.text.trimEnd();
+		if (text === "") {
+			out.pop();
+			changed = true;
+			continue;
+		}
+		if (text !== inline.text) {
+			out[out.length - 1] = { ...inline, text };
+			changed = true;
+		}
+		break;
+	}
+	return changed ? out : content;
+}
+
+/**
+ * Block types whose inline content is plain text. Only these can be dropped
+ * when their content array is empty: custom blocks such as `mermaid` or
+ * `annotationCard` are normalized with `content: []` on load and must survive.
+ */
+const TEXT_BLOCK_TYPES = new Set([
+	"paragraph",
+	"heading",
+	"quote",
+	"bulletListItem",
+	"numberedListItem",
+	"checkListItem",
+	"toggleListItem",
+	"codeBlock",
+]);
+
+function isEmptyTextBlock(block: unknown): boolean {
+	if (!block || typeof block !== "object") return false;
+	const b = block as { type?: string; content?: unknown; children?: unknown[] };
+	if (Array.isArray(b.children) && b.children.length > 0) return false;
+	if (!Array.isArray(b.content)) return false;
+	if (b.content.length === 0) return TEXT_BLOCK_TYPES.has(b.type ?? "");
+	return b.content.every((item) => {
+		const inline = item as { type?: string; text?: string } | null;
+		return (
+			inline?.type === "text" &&
+			typeof inline.text === "string" &&
+			inline.text.trim() === ""
+		);
+	});
 }

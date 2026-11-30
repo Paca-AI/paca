@@ -13,7 +13,10 @@ import {
 import { createAnnotationPasteHandler } from "@/components/shared/blocknote-annotation-paste-handler";
 import { CustomSideMenu } from "@/components/shared/blocknote-custom-side-menu";
 import { customSchema } from "@/components/shared/blocknote-schema";
-import { normalizeBlockContent } from "@/components/shared/comment-blocknote";
+import {
+	normalizeBlockContent,
+	trimTrailingContent,
+} from "@/components/shared/comment-blocknote";
 import { MentionSuggestionMenus } from "@/components/shared/mention-suggestion-menus";
 import { useCollabSession } from "@/hooks/use-collab-session";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
@@ -250,14 +253,9 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 
 		const save = useCallback(() => {
 			if (!editable || !dirtyRef.current) return;
-			const blocks = editor.document;
-			const isEmpty =
-				blocks.length === 1 &&
-				blocks[0].type === "paragraph" &&
-				Array.isArray(blocks[0].content) &&
-				blocks[0].content.length === 0;
-
-			const value: unknown[] | null = isEmpty ? null : (blocks as unknown[]);
+			const blocks = trimTrailingContent(editor.document as unknown[]);
+			// Empty once trailing whitespace-only blocks are dropped.
+			const value: unknown[] | null = blocks.length === 0 ? null : blocks;
 			const cleanedValue = cleanBlocks(value);
 			const valueStr = cleanedValue ? JSON.stringify(cleanedValue) : null;
 			if (valueStr !== lastSavedRef.current) {

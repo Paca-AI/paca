@@ -3,6 +3,7 @@ import {
 	convertAnnotationLinks,
 	convertMermaidCodeBlocks,
 	normalizeBlockContent,
+	trimTrailingContent,
 } from "./comment-blocknote";
 
 describe("normalizeBlockContent", () => {
@@ -187,5 +188,117 @@ describe("convertAnnotationLinks", () => {
 	it("tolerates malformed / non-object entries", () => {
 		const input = [null, "x", 42, { type: "paragraph" }];
 		expect(convertAnnotationLinks(input)).toBe(input);
+	});
+});
+
+describe("trimTrailingContent", () => {
+	const paragraph = (...content: unknown[]) => ({
+		type: "paragraph",
+		props: { textColor: "default" },
+		content,
+		children: [],
+	});
+	const text = (t: string) => ({ type: "text", text: t, styles: {} });
+	const mention = {
+		type: "mention",
+		props: { id: "u1", label: "Mac Mini Coder" },
+	};
+
+	it("trims trailing whitespace from the last text run", () => {
+		const out = trimTrailingContent([paragraph(text("y ahora? "))]);
+		expect(out).toEqual([paragraph(text("y ahora?"))]);
+	});
+
+	it("drops every trailing empty paragraph, not just one", () => {
+		const out = trimTrailingContent([
+			paragraph(text("hola")),
+			paragraph(),
+			paragraph(text("  ")),
+			paragraph(),
+		]);
+		expect(out).toEqual([paragraph(text("hola"))]);
+	});
+
+	it("keeps the space between a mention and the text after it", () => {
+		const out = trimTrailingContent([paragraph(mention, text(" y ahora? "))]);
+		expect(out).toEqual([paragraph(mention, text(" y ahora?"))]);
+	});
+
+	it("leaves a block that ends with a mention untouched", () => {
+		const input = [paragraph(text("hola "), mention)];
+		expect(trimTrailingContent(input)).toEqual(input);
+	});
+
+	it("drops a whitespace-only trailing run and trims the one before it", () => {
+		const out = trimTrailingContent([paragraph(text("hola "), text("  "))]);
+		expect(out).toEqual([paragraph(text("hola"))]);
+	});
+
+	it("removes a trailing line break left by shift+enter", () => {
+		const out = trimTrailingContent([paragraph(text("hola\n"))]);
+		expect(out).toEqual([paragraph(text("hola"))]);
+	});
+
+	it("keeps blocks without inline content at the end", () => {
+		const image = { type: "image", props: { url: "x.png" }, children: [] };
+		const out = trimTrailingContent([
+			paragraph(text("ver:")),
+			image,
+			paragraph(),
+		]);
+		expect(out).toEqual([paragraph(text("ver:")), image]);
+	});
+
+	it("keeps a mermaid block that was normalized with an empty content array", () => {
+		const mermaid = {
+			type: "mermaid",
+			props: { code: "graph TD" },
+			content: [],
+		};
+		expect(trimTrailingContent([mermaid])).toEqual([mermaid]);
+	});
+
+	it("trims inside the last nested child", () => {
+		const out = trimTrailingContent([
+			{
+				type: "bulletListItem",
+				content: [text("padre")],
+				children: [paragraph(text("hijo ")), paragraph()],
+			},
+		]);
+		expect(out).toEqual([
+			{
+				type: "bulletListItem",
+				content: [text("padre")],
+				children: [paragraph(text("hijo"))],
+			},
+		]);
+	});
+
+	it("trims the parent once all its children were empty", () => {
+		const out = trimTrailingContent([
+			{
+				type: "bulletListItem",
+				content: [text("padre ")],
+				children: [paragraph()],
+			},
+		]);
+		expect(out).toEqual([
+			{ type: "bulletListItem", content: [text("padre")], children: [] },
+		]);
+	});
+
+	it("returns an empty array when everything is whitespace", () => {
+		expect(trimTrailingContent([paragraph(), paragraph(text(" "))])).toEqual(
+			[],
+		);
+	});
+
+	it("returns the same elements when nothing needs trimming", () => {
+		const first = paragraph(text("a"));
+		const last = paragraph(text("b"));
+		const out = trimTrailingContent([first, last]);
+		expect(out[0]).toBe(first);
+		expect(out[1]).toBe(last);
 	});
 });
