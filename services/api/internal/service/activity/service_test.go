@@ -91,7 +91,13 @@ func TestAddComment_StoresAndPublishes(t *testing.T) {
 
 func TestAddComment_InvalidContent(t *testing.T) {
 	svc, _, _ := newService()
-	for _, c := range []string{``, `[]`, `null`, `"text"`, `{"text":"  "}`} {
+	// The last two are block arrays the web editor cannot render: every block
+	// type is resolved against its schema, so an HTML tag name crashes the
+	// whole task view instead of failing one comment.
+	for _, c := range []string{``, `[]`, `null`, `"text"`, `{"text":"  "}`,
+		`[{"type":"p","content":[{"type":"text","text":"hi"}]}]`,
+		`[{"type":"paragraph","children":[{"type":"p"}]}]`,
+	} {
 		_, _, err := svc.AddComment(context.Background(), testKind, activitysvc.CommentInput{
 			ProjectID: uuid.New(), EntityID: uuid.New(), ActorID: uuid.New(), Content: json.RawMessage(c),
 		})

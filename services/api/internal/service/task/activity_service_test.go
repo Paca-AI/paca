@@ -110,6 +110,7 @@ func (f *fakeAgentTrigger) TriggerCommentMention(_ context.Context, _, agentID, 
 func teamMentionContent(mentionedID uuid.UUID) json.RawMessage {
 	blocks := []map[string]any{
 		{
+			"type": "paragraph",
 			"content": []map[string]any{
 				{
 					"type": "teamMention",

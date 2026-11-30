@@ -13,6 +13,7 @@ import (
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
 	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/pkg/blocknote"
 )
 
 const defaultPageSize = 50
@@ -314,16 +315,16 @@ func actorOrigin(ctx context.Context) events.Origin {
 }
 
 // IsCommentContentValid reports whether content is a non-empty BlockNote
-// blocks array or legacy {"text": "..."} object — the only shapes the web UI
-// can render.
+// blocks array with block types the web UI can render, or a legacy
+// {"text": "..."} object — the only shapes it can render.
 func IsCommentContentValid(content json.RawMessage) bool {
 	trimmed := strings.TrimSpace(string(content))
 	if trimmed == "" || trimmed == "[]" || trimmed == "null" {
 		return false
 	}
-	var arr []any
+	var arr []json.RawMessage
 	if json.Unmarshal([]byte(trimmed), &arr) == nil {
-		return true
+		return blocknote.Validate(content) == nil
 	}
 	var legacy struct {
 		Text string `json:"text"`
