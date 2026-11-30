@@ -191,7 +191,7 @@ func (r *ConversationRepository) InsertEvent(ctx context.Context, id, conversati
 		VALUES
 			($1, $2, $3, $4, $5, $6::jsonb, $7)
 		ON CONFLICT DO NOTHING
-	`, id, conversationID, eventType, eventSource, eventIndex, string(payload), createdAt)
+	`, id, conversationID, eventType, eventSource, eventIndex, string(jsonbSafeEventPayload(payload)), createdAt)
 	if err != nil {
 		return fmt.Errorf("postgres: insert event for conversation %s: %w", conversationID, err)
 	}

@@ -2181,7 +2181,7 @@ func conversationEventToRecord(e *agentdom.AgentConversationEvent) (agentConvers
 		EventIndex:     e.EventIndex,
 		EventType:      e.EventType,
 		EventSource:    e.EventSource,
-		Payload:        payload,
+		Payload:        jsonbSafeEventPayload(payload),
 		CreatedAt:      e.CreatedAt,
 	}, nil
 }
