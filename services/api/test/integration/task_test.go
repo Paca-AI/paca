@@ -3262,6 +3262,53 @@ func TestActivities_AddComment_StringContentReturns400(t *testing.T) {
 	}
 }
 
+// TestActivities_AddComment_UnknownBlockTypeReturns400 guards the crash that a
+// block type outside the web editor's schema causes: the editor resolves every
+// block type against that schema while rendering, so one such comment takes the
+// whole task view down (`undefined is not an object (evaluating
+// 't.nodes[e.type].isInGroup')`) instead of failing on its own.
+func TestActivities_AddComment_UnknownBlockTypeReturns400(t *testing.T) {
+	taskRepo := newFakeTaskRepoIT()
+	projectID := uuid.New()
+	store := &projectPermStore{
+		projectPerms: map[uuid.UUID][]iam.Action{
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+		},
+	}
+	r := buildTaskTestRouter(taskRepo, store)
+	tok := issueTaskToken(t, uuid.NewString())
+
+	w := serve(r, authedJSONReq(t.Context(), http.MethodPost,
+		fmt.Sprintf("/api/v1/projects/%s/tasks", projectID), tok,
+		map[string]any{"title": "Activity Test Task"},
+	))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create task: expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	taskID := taskIDFrom(t, "task", w.Body.Bytes())
+
+	for name, blocks := range map[string]any{
+		"html tag as block type": []map[string]any{
+			{"type": "p", "content": []map[string]any{{"type": "text", "text": "hi"}}},
+		},
+		"nested block with unknown type": []map[string]any{
+			{"type": "paragraph", "children": []map[string]any{{"type": "p"}}},
+		},
+	} {
+		w = serve(r, authedJSONReq(t.Context(), http.MethodPost,
+			fmt.Sprintf("/api/v1/projects/%s/tasks/%s/activities/comments", projectID, taskID), tok,
+			map[string]any{"content": blocks},
+		))
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: expected 400, got %d: %s", name, w.Code, w.Body.String())
+			continue
+		}
+		if code := decodeErrorCode(t, w); code != "ACTIVITY_COMMENT_CONTENT_INVALID" {
+			t.Errorf("%s: expected ACTIVITY_COMMENT_CONTENT_INVALID, got %q", name, code)
+		}
+	}
+}
+
 func TestActivities_AddComment_RequiresAuth(t *testing.T) {
 	taskRepo := newFakeTaskRepoIT()
 	projectID := uuid.New()

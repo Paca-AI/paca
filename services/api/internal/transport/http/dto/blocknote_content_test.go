@@ -54,3 +54,19 @@ func TestValidateBlockNoteContent_RejectsBlockMissingType(t *testing.T) {
 		t.Fatal("expected a block without a type field to be rejected")
 	}
 }
+
+func TestValidateBlockNoteContent_RejectsUnknownBlockType(t *testing.T) {
+	// An HTML tag name sent as the block type: the shape the web app crashed
+	// on (`t.nodes[e.type].isInGroup` on an undefined node type).
+	raw := json.RawMessage(`[{"type":"p","content":[{"type":"text","text":"hi"}]}]`)
+	if err := dto.ValidateBlockNoteContent(raw); err == nil {
+		t.Fatal("expected a block with an unknown type to be rejected")
+	}
+}
+
+func TestValidateBlockNoteContent_RejectsUnknownNestedBlockType(t *testing.T) {
+	raw := json.RawMessage(`[{"type":"paragraph","children":[{"type":"p"}]}]`)
+	if err := dto.ValidateBlockNoteContent(raw); err == nil {
+		t.Fatal("expected a nested block with an unknown type to be rejected")
+	}
+}
