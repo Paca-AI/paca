@@ -19,8 +19,8 @@ const DefaultAssignedCommentWindowMinutes = 2
 // PendingCommentTrigger is one (agent, task) pair's batch of comments
 // collected during Agent.AssignedCommentWindowMinutes, waiting to start a
 // single comment_mention conversation once FireAt passes. Only comments by
-// people land here (see tasksvc.ActivitySvc's assigned-comment handling);
-// an agent's own replies never retrigger it.
+// people land here (see tasksvc.ActivitySvc.HandleAssignedComment); an
+// agent's own replies never retrigger it.
 type PendingCommentTrigger struct {
 	AgentID   uuid.UUID
 	TaskID    uuid.UUID
@@ -44,7 +44,9 @@ type PendingCommentTriggerRepository interface {
 	// row with p as-is, or, when one already exists, appends p.Message to
 	// its message, bumps its count, and moves LastCommentID and
 	// ActorMemberID to p's. FireAt is fixed by the first comment so a steady
-	// stream of comments cannot postpone the conversation forever.
+	// stream of comments cannot postpone the conversation forever. A comment
+	// the row already ends with is ignored, so the same comment delivered
+	// twice in a row is recorded once.
 	Append(ctx context.Context, p *PendingCommentTrigger) error
 	// ListDue returns up to limit rows whose FireAt is not after now, oldest
 	// first. Rows are not deleted on read; see Claim.
@@ -54,6 +56,7 @@ type PendingCommentTriggerRepository interface {
 	// ListDue. It reports false, leaving the row in place, when a comment
 	// was appended since (the row then carries text the caller has not
 	// seen) or when the row is already gone (another replica claimed it).
-	// So a batch is fired at most once and never loses a late comment.
+	// So a batch is fired at most once, with no lock between the replicas
+	// that read it, and never loses a late comment.
 	Claim(ctx context.Context, agentID, taskID, lastCommentID uuid.UUID) (bool, error)
 }

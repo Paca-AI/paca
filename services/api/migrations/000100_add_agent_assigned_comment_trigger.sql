@@ -15,7 +15,7 @@
 --   * agent_pending_comment_triggers — the comments collected during that
 --     window, one row per (agent, task). The first comment fixes fire_at;
 --     later comments on the same task append their text and bump the
---     count. worker.AssignedCommentScheduler fires the due rows.
+--     count. worker.AssignedCommentConsumer fills and fires the rows.
 --
 -- IF NOT EXISTS throughout so this migration is safe to re-run.
 

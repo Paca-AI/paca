@@ -80,13 +80,13 @@ type App struct {
 	taskAutoAssignConsumer *worker.TaskAutoAssignConsumer
 	agentQueueConsumer     *worker.AgentQueueConsumer
 	questionConsumer       *worker.QuestionNotificationConsumer
+	commentConsumer        *worker.AssignedCommentConsumer
 	dueDateScheduler       *worker.DueDateScheduler
 	fileTrashPurger        *worker.FileTrashPurger
 	cronScheduler          *worker.CronScheduler
 	changeReconciler       *worker.ChangeReconciler
 	docHashBackfill        *worker.DocHashBackfill
 	waitScheduler          *worker.WaitScheduler
-	commentScheduler       *worker.AssignedCommentScheduler
 	gitRouter              *gitsvc.Router
 	stopGitRouter          context.CancelFunc
 	log                    *slog.Logger
@@ -320,7 +320,6 @@ func New(cfg *config.Config) (*App, error) {
 	dueDateScheduler := worker.NewDueDateScheduler(redisClient, automationConsumer, log)
 	cronScheduler := worker.NewCronScheduler(redisClient, automationConsumer, log)
 	waitScheduler := worker.NewWaitScheduler(redisClient, automationConsumer, log)
-	commentScheduler := worker.NewAssignedCommentScheduler(redisClient, activityService, log)
 	changeReconciler := newChangeReconciler(db, publisher, taskRepo, sprintRepo, log)
 	// Fills the content hash on documents written before the column existed.
 	docHashBackfill := worker.NewDocHashBackfill(docRepo, log)
@@ -549,6 +548,11 @@ func New(cfg *config.Config) (*App, error) {
 	// stream, so no agent-facing API is involved.
 	questionConsumer := worker.NewQuestionNotificationConsumer(redisClient, agentRepo, projectRepo, notificationService, log)
 
+	// Lets an agent that opted in react to comments on the tasks it is
+	// assigned to without being @-mentioned — detected from the activity
+	// stream, so the request that posts a comment does none of it.
+	commentConsumer := worker.NewAssignedCommentConsumer(redisClient, activityService, log)
+
 	// Forward every recorded activity (task created/updated/deleted, comments,
 	// links, etc.) to subscribed plugins. ActivitySvc appends to the
 	// StreamPluginEvents Valkey stream; this consumer reads it back and
@@ -717,7 +721,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, commentScheduler: commentScheduler, gitRouter: gitRouter, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, commentConsumer: commentConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -767,6 +771,7 @@ func (a *App) Run() error {
 	a.taskAutoAssignConsumer.Start(context.Background())
 	a.agentQueueConsumer.Start(context.Background())
 	a.questionConsumer.Start(context.Background())
+	a.commentConsumer.Start(context.Background())
 	a.dueDateScheduler.Start(context.Background())
 	a.fileTrashPurger.Start(context.Background())
 	a.cronScheduler.Start(context.Background())
@@ -775,7 +780,6 @@ func (a *App) Run() error {
 	}
 	a.docHashBackfill.Start(context.Background())
 	a.waitScheduler.Start(context.Background())
-	a.commentScheduler.Start(context.Background())
 	gitCtx, stop := context.WithCancel(context.Background())
 	a.stopGitRouter = stop
 	go a.gitRouter.Run(gitCtx, 0)
@@ -801,6 +805,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.taskAutoAssignConsumer.Stop()
 	a.agentQueueConsumer.Stop()
 	a.questionConsumer.Stop()
+	a.commentConsumer.Stop()
 	a.dueDateScheduler.Stop()
 	a.fileTrashPurger.Stop()
 	a.cronScheduler.Stop()
@@ -809,7 +814,6 @@ func (a *App) Shutdown(ctx context.Context) error {
 	}
 	a.docHashBackfill.Stop()
 	a.waitScheduler.Stop()
-	a.commentScheduler.Stop()
 	if a.stopGitRouter != nil {
 		a.stopGitRouter()
 	}

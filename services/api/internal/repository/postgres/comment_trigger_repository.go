@@ -46,7 +46,8 @@ func (r *CommentTriggerRepository) Append(ctx context.Context, p *agentdom.Pendi
 		  actor_member_id = EXCLUDED.actor_member_id,
 		  last_comment_id = EXCLUDED.last_comment_id,
 		  comment_count   = agent_pending_comment_triggers.comment_count + 1,
-		  message         = agent_pending_comment_triggers.message || E'\n\n' || EXCLUDED.message`,
+		  message         = agent_pending_comment_triggers.message || E'\n\n' || EXCLUDED.message
+		WHERE agent_pending_comment_triggers.last_comment_id <> EXCLUDED.last_comment_id`,
 		p.AgentID.String(), p.TaskID.String(), p.ProjectID.String(), p.ActorMemberID.String(),
 		p.LastCommentID.String(), p.Message, p.FireAt,
 	)
