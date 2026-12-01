@@ -295,6 +295,49 @@ describe("markdownToBlocknote", () => {
 		}
 	});
 
+	it.each([
+		"Close the <store> on <day> please.",
+		"Returns Promise<string> to the caller.",
+		"<details>x</details> end",
+		"GET https://example.com/orders/<id>",
+		"www.example.com/<store>/orders",
+		"[report](<project>/report.md)",
+		"<!-- note --> Keep this sentence.",
+	])("keeps text in angle brackets: %s", (markdown) => {
+		const shown = (blocks: any[]) =>
+			blocks
+				.flatMap((b) => b.content)
+				.map((c) => (c.type === "link" ? c.content[0].text : c.text))
+				.join("");
+		const blocks = markdownToBlocknote(markdown);
+		expect(shown(blocks)).toBe(markdown);
+		expect(shown(markdownToBlocknote(blocknoteToMarkdown(blocks)))).toBe(
+			markdown,
+		);
+	});
+
+	it("leaves code and <https://…> links as they are", () => {
+		const [p] = markdownToBlocknote("Run `a <b>` at <https://example.com>");
+		expect(p.content).toMatchObject([
+			{ text: "Run " },
+			{ text: "a <b>", styles: { code: true } },
+			{ text: " at " },
+			{ type: "link", href: "https://example.com" },
+		]);
+		const [code] = markdownToBlocknote("```\n<store>\n```");
+		expect(code).toMatchObject({
+			type: "codeBlock",
+			content: [{ text: "<store>" }],
+		});
+	});
+
+	it("keeps a <https://…> link after a byte order mark", () => {
+		const [p] = markdownToBlocknote("\uFEFF<https://example.com>");
+		expect(p.content).toMatchObject([
+			{ type: "link", href: "https://example.com" },
+		]);
+	});
+
 	it("returns empty array for whitespace-only string", () => {
 		expect(markdownToBlocknote("   ")).toEqual([]);
 	});
