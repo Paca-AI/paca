@@ -29,7 +29,10 @@ import {
 	FilePanelScopeContext,
 } from "@/components/shared/blocknote-file-panel";
 import { customSchema } from "@/components/shared/blocknote-schema";
-import { normalizeBlockContent } from "@/components/shared/comment-blocknote";
+import {
+	normalizeBlockContent,
+	trimTrailingContent,
+} from "@/components/shared/comment-blocknote";
 import { MentionSuggestionMenus } from "@/components/shared/mention-suggestion-menus";
 import { Button } from "@/components/ui/button";
 import {
@@ -316,15 +319,9 @@ function DescriptionSectionInner({
 	const save = useCallback(() => {
 		if (!canEdit || !pendingRef.current) return;
 		pendingRef.current = false;
-		const blocks = editor.document;
-		// Consider empty when there is only one empty paragraph block
-		const isEmpty =
-			blocks.length === 1 &&
-			blocks[0].type === "paragraph" &&
-			Array.isArray(blocks[0].content) &&
-			blocks[0].content.length === 0;
-
-		const value: unknown[] | null = isEmpty ? null : (blocks as unknown[]);
+		const blocks = trimTrailingContent(editor.document as unknown[]);
+		// Empty once trailing whitespace-only blocks are dropped.
+		const value: unknown[] | null = blocks.length === 0 ? null : blocks;
 		const cleanedValue = cleanBlocks(value);
 		const valueStr = cleanedValue ? JSON.stringify(cleanedValue) : null;
 		if (valueStr !== lastSavedRef.current) {
