@@ -252,6 +252,50 @@ describe("images in a pull mirror", () => {
 			expect(Object.keys(state().assets[ID])).toEqual([ASSET]);
 		});
 
+		it("a file merged with the change lets the image go", async () => {
+			fs.writeFileSync(file(), read().replace("# Plan", "# Plan, edited here"));
+			expect(await pull()).toBe(0);
+			expect(read()).toBe(
+				`# Plan, edited here\n\n![Diagram](${ASSET})\n\nText.\n`,
+			);
+			expect(fs.existsSync(path.join(mirror, SECOND))).toBe(false);
+			expect(Object.keys(state().assets[ID])).toEqual([ASSET]);
+		});
+
+		it("a file left conflicted that still names the image keeps it", async () => {
+			fs.writeFileSync(
+				file(),
+				read().replace("![Second]", "![Second, annotated here]"),
+			);
+
+			expect(await pull()).toBe(2);
+
+			expect(read()).toContain(`![Second, annotated here](${SECOND})`);
+			expect(fs.readFileSync(path.join(mirror, SECOND))).toEqual(PNG(2));
+			expect(Object.keys(state().assets[ID]).sort()).toEqual(
+				[ASSET, SECOND].sort(),
+			);
+		});
+
+		it("a new image of the same name does not write over a file changed here", async () => {
+			fs.writeFileSync(path.join(mirror, SECOND), "retouched");
+			const again = await upload("second.png", PNG(3));
+			server.edit(ID, (b) => {
+				b.push(...storedBlocks(`![Again](${again})\n`));
+			});
+
+			expect(await pull(true)).toBe(0);
+
+			expect(fs.readFileSync(path.join(mirror, SECOND), "utf8")).toBe(
+				"retouched",
+			);
+			const kept = Object.keys(state().assets[ID]).filter((k) => k !== ASSET);
+			expect(kept).toHaveLength(1);
+			expect(kept[0]).not.toBe(SECOND);
+			expect(read()).toContain(`![Again](${kept[0]})`);
+			expect(fs.readFileSync(path.join(mirror, kept[0]))).toEqual(PNG(3));
+		});
+
 		it("the last image going takes the folder and the state key with it", async () => {
 			await pull();
 			server.edit(ID, (b) => {

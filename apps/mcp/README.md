@@ -804,7 +804,8 @@ pull keeps its URIs until it does (a new `--dir` gets all of them).
 `.paca-sync.json` records each path's file id and sha256 under `assets`; a push
 of the mirror file maps the path back to the same file, uploading nothing.
 An image the document no longer shows is removed from `.paca-assets` on the
-pull that brings that change, unless its bytes were changed here.
+pull that brings that change, unless its bytes were changed here or the mirror
+file still names it (a file pull kept or left conflicted).
 
 A mirror file can also show a new local image (`![New](pics/new.png)`, a path
 relative to the file): `push` uploads it to the document, records it, and

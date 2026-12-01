@@ -390,28 +390,27 @@ async function pullLocked(
 	}
 
 	// Images the mirror keeps as local files (see PullState.assets); a
-	// document that is gone takes its entry with it, and a fetched document
-	// keeps only the images it still shows. With `images`, the images of
-	// each fetched document that are not kept yet get a path.
+	// document that is gone takes its entry with it. With `images`, the
+	// images of each fetched document that are not kept yet get a path.
+	// (The images a document stopped showing are let go further down,
+	// once its mirror file is in place.)
 	const assets: Record<string, DocAssets> = {};
 	for (const [id, a] of Object.entries(prev?.assets ?? {}))
 		if (meta.has(id) && a && typeof a === "object") assets[id] = { ...a };
-	for (const id of ids) {
-		const d = fetched.get(id);
-		if (!d || !needContent.has(id)) continue;
-		const content = d.content as any[] | null;
-		let kept = shownAssets(assets[id] ?? {}, content, opts.projectId, id);
-		if (opts.images)
-			kept = await nameNewAssets(
+	if (opts.images) {
+		for (const id of ids) {
+			const d = fetched.get(id);
+			if (!d || !needContent.has(id)) continue;
+			const named = await nameNewAssets(
 				client,
 				opts.projectId,
 				id,
-				content,
-				kept,
+				d.content as any[] | null,
+				assets[id] ?? {},
 				lines,
 			);
-		if (Object.keys(kept).length) assets[id] = kept;
-		else delete assets[id];
+			if (Object.keys(named).length) assets[id] = named;
+		}
 	}
 
 	// The Markdown each fetched document will be written as. An image the
@@ -915,6 +914,31 @@ async function pullLocked(
 		if (p.remote_copy && next[id]?.remote_copy?.file !== p.remote_copy.file)
 			await removeRemoteCopy(root, p.remote_copy);
 
+	// An image a fetched document no longer shows leaves the mirror, unless
+	// the file this pull left in place still names it (a file kept or left
+	// conflicted, say): then its entry and its file stay with that file.
+	for (const id of ids) {
+		const d = fetched.get(id);
+		const map = assets[id];
+		const file = next[id]?.file;
+		if (!d || !needContent.has(id) || !map || !file) continue;
+		const shown = shownAssets(
+			map,
+			d.content as any[] | null,
+			opts.projectId,
+			id,
+		);
+		if (Object.keys(shown).length === Object.keys(map).length) continue;
+		const text = await readText(path.resolve(root, file)).catch(() => null);
+		const kept = Object.fromEntries(
+			Object.entries(map).filter(
+				([rel]) => rel in shown || text?.includes(rel),
+			),
+		);
+		if (Object.keys(kept).length) assets[id] = kept;
+		else delete assets[id];
+	}
+
 	const state: PullState = {
 		project: opts.projectId,
 		cursor: feed.cursor,
@@ -1037,8 +1061,9 @@ async function nameNewAssets(
  *   other bytes was edited here and is left alone.
  * - The images of a document that is gone (not `live`) are removed, unless
  *   its file was kept (an orphan).
- * - An image the document no longer shows is removed, unless its bytes
- *   were changed here.
+ * - An image that left `assets` (the document stopped showing it and the
+ *   mirror file no longer names it) is removed, unless its bytes were
+ *   changed here.
  *
  * Returns how many files it downloaded. A failed download is reported in
  * `lines` and tried again by the next pull.
