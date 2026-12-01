@@ -16,6 +16,57 @@ import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 import { type UploadInput, uploadFile } from "./upload.js";
 
+/** A document file larger than the caller asked to read. `bytes` is its
+ *  size when the storage said it up front. */
+export class FileTooLargeError extends Error {
+	constructor(
+		readonly fileName: string,
+		readonly bytes?: number,
+	) {
+		super(`${fileName} is larger than the limit`);
+		this.name = "FileTooLargeError";
+	}
+}
+
+/** The body of `response`, read no further than `maxBytes`. */
+async function readUpTo(
+	response: Response,
+	maxBytes: number,
+	fileName: string,
+): Promise<Uint8Array> {
+	const declared = Number(response.headers?.get("content-length"));
+	const reader = response.body?.getReader();
+	if (declared > maxBytes) {
+		await reader?.cancel().catch(() => {});
+		throw new FileTooLargeError(fileName, declared);
+	}
+	if (!reader) {
+		const data = new Uint8Array(await response.arrayBuffer());
+		if (data.byteLength > maxBytes)
+			throw new FileTooLargeError(fileName, data.byteLength);
+		return data;
+	}
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > maxBytes) {
+			await reader.cancel().catch(() => {});
+			throw new FileTooLargeError(fileName);
+		}
+		chunks.push(value);
+	}
+	const data = new Uint8Array(total);
+	let at = 0;
+	for (const c of chunks) {
+		data.set(c, at);
+		at += c.byteLength;
+	}
+	return data;
+}
+
 /** An error answer from the Paca API, with its status, code and details. */
 export class PacaAPIError extends Error {
 	constructor(
@@ -530,12 +581,14 @@ export class PacaAPIDocClient {
 	 * that only reaches Paca's internal hostnames cannot download. The URL
 	 * is a credential for 15 minutes and is never returned or put in an
 	 * error. `fileName` is the name the file was uploaded under, taken from
-	 * the URL's path.
+	 * the URL's path. With `maxBytes`, a larger file is not read into memory:
+	 * it fails with FileTooLargeError.
 	 */
 	async downloadDocFile(
 		projectId: string,
 		docId: string,
 		fileId: string,
+		maxBytes?: number,
 	): Promise<{ data: Uint8Array; contentType?: string; fileName: string }> {
 		const url = await this.getDocFileDownloadURL(projectId, docId, fileId);
 		if (!url) throw new Error(`No download URL for document file ${fileId}.`);
@@ -552,10 +605,14 @@ export class PacaAPIDocClient {
 				`Downloading document file ${fileId} from object storage failed: ${response.status} ${response.statusText}`,
 			);
 		}
+		const fileName = fileNameFromUrl(url);
 		return {
-			data: new Uint8Array(await response.arrayBuffer()),
+			data:
+				maxBytes === undefined
+					? new Uint8Array(await response.arrayBuffer())
+					: await readUpTo(response, maxBytes, fileName),
 			contentType: response.headers.get("content-type") ?? undefined,
-			fileName: fileNameFromUrl(url),
+			fileName,
 		};
 	}
 

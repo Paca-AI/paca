@@ -211,6 +211,59 @@ describe("images in a pull mirror", () => {
 		expect(state().assets).toBeUndefined();
 	});
 
+	describe("an image removed from the document in Paca", () => {
+		const SECOND = `.paca-assets/${ID}/second.png`;
+		beforeEach(async () => {
+			const second = await upload("second.png", PNG(2));
+			server.edit(ID, (b) => {
+				b.push(...storedBlocks(`![Second](${second})\n`));
+			});
+			await pull(true);
+			server.edit(ID, (b) => {
+				b.pop();
+			});
+			server.client.downloadDocFile.mockClear();
+			lines = [];
+		});
+
+		it("leaves the mirror: its line, its file and its entry", async () => {
+			expect(await pull()).toBe(0);
+
+			expect(read()).toBe(`# Plan\n\n![Diagram](${ASSET})\n\nText.\n`);
+			expect(fs.existsSync(path.join(mirror, SECOND))).toBe(false);
+			expect(fs.existsSync(path.join(mirror, ASSET))).toBe(true);
+			expect(Object.keys(state().assets[ID])).toEqual([ASSET]);
+			expect(server.client.downloadDocFile).not.toHaveBeenCalled();
+		});
+
+		it("is not fetched again by a later pull", async () => {
+			await pull();
+			expect(await pull(true)).toBe(0);
+			expect(fs.existsSync(path.join(mirror, SECOND))).toBe(false);
+			expect(server.client.downloadDocFile).not.toHaveBeenCalled();
+		});
+
+		it("keeps a file whose bytes were changed here", async () => {
+			fs.writeFileSync(path.join(mirror, SECOND), "retouched");
+			expect(await pull()).toBe(0);
+			expect(fs.readFileSync(path.join(mirror, SECOND), "utf8")).toBe(
+				"retouched",
+			);
+			expect(Object.keys(state().assets[ID])).toEqual([ASSET]);
+		});
+
+		it("the last image going takes the folder and the state key with it", async () => {
+			await pull();
+			server.edit(ID, (b) => {
+				b.splice(1, 1);
+			});
+			expect(await pull()).toBe(0);
+			expect(read()).toBe("# Plan\n\nText.\n");
+			expect(fs.existsSync(path.join(mirror, ".paca-assets"))).toBe(false);
+			expect(state().assets).toBeUndefined();
+		});
+	});
+
 	it("an image file that went missing is downloaded again", async () => {
 		await pull(true);
 		fs.rmSync(path.join(mirror, ASSET));

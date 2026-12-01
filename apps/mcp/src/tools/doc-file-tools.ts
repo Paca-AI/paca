@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIDocClient } from "../api/index.js";
+import { FileTooLargeError, type PacaAPIDocClient } from "../api/index.js";
 import { assertAllowedPath } from "../utils/allowed-paths.js";
 import {
 	docFileUri,
@@ -266,11 +266,20 @@ export async function handleDocFileTool(
 			const a = DocFileRefSchema.parse(args);
 			const ref = fileRef(a);
 			if (typeof ref === "string") return text(ref, true);
-			const file = await docClient.downloadDocFile(
-				a.projectId,
-				ref.docId,
-				ref.fileId,
-			);
+			const limit = formatFileSize(MAX_IMAGE_BYTES);
+			const file = await docClient
+				.downloadDocFile(a.projectId, ref.docId, ref.fileId, MAX_IMAGE_BYTES)
+				.catch((err) => {
+					if (err instanceof FileTooLargeError) return err;
+					throw err;
+				});
+			if (file instanceof FileTooLargeError)
+				return text(
+					file.bytes
+						? `"${file.fileName || ref.fileId}" is ${formatFileSize(file.bytes)}, which exceeds the ${limit} limit for returning images inline.`
+						: `"${file.fileName || ref.fileId}" exceeds the ${limit} limit for returning images inline.`,
+					true,
+				);
 			const type = (file.contentType ?? "").split(";")[0].trim().toLowerCase();
 			const mimeType = IMAGE_TYPES.has(type)
 				? type
@@ -279,11 +288,6 @@ export async function handleDocFileTool(
 			if (!IMAGE_TYPES.has(mimeType))
 				return text(
 					`"${file.fileName || ref.fileId}" (${type || "unknown type"}, ${size}) is not an image this tool can return (PNG, JPEG, GIF, WebP).`,
-					true,
-				);
-			if (file.data.byteLength > MAX_IMAGE_BYTES)
-				return text(
-					`"${file.fileName || ref.fileId}" is ${size}, which exceeds the ${formatFileSize(MAX_IMAGE_BYTES)} limit for returning images inline.`,
 					true,
 				);
 			return {

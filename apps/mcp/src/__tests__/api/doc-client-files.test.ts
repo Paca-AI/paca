@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIDocClient, PacaAPIError } from "../../api/doc-client.js";
+import {
+	FileTooLargeError,
+	PacaAPIDocClient,
+	PacaAPIError,
+} from "../../api/doc-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 const FILES = "https://api.example.com/api/v1/projects/p1/docs/d1/files";
@@ -284,6 +288,96 @@ describe("PacaAPIDocClient document files", () => {
 			expect(err.message).toContain("403");
 			expect(err.message).not.toContain("X-Amz-Signature");
 			expect(err.message).not.toContain("files.example.com");
+		});
+
+		const signedUrl = () =>
+			Promise.resolve({
+				ok: true,
+				status: 200,
+				json: async () => ({ success: true, data: { url: SIGNED } }),
+			});
+		const download = (maxBytes: number) =>
+			new PacaAPIDocClient(CONFIG)
+				.downloadDocFile("p1", "d1", "f1", maxBytes)
+				.catch((e) => e);
+
+		it("with a limit, a file the storage says is larger is refused unread", async () => {
+			const cancel = vi.fn().mockResolvedValue(undefined);
+			const read = vi.fn();
+			fetchMock.mockImplementation((url: string) =>
+				url === SIGNED
+					? Promise.resolve({
+							ok: true,
+							status: 200,
+							headers: new Headers({ "content-length": "11" }),
+							body: { getReader: () => ({ read, cancel }) },
+						})
+					: signedUrl(),
+			);
+
+			const err = await download(10);
+
+			expect(err).toBeInstanceOf(FileTooLargeError);
+			expect(err.fileName).toBe("My Diagram.png");
+			expect(err.bytes).toBe(11);
+			expect(read).not.toHaveBeenCalled();
+			expect(cancel).toHaveBeenCalled();
+		});
+
+		it("with a limit and no declared size, reading stops once the limit is passed", async () => {
+			const chunks = [new Uint8Array(6), new Uint8Array(6), new Uint8Array(6)];
+			const cancel = vi.fn().mockResolvedValue(undefined);
+			const read = vi.fn(async () => {
+				const value = chunks.shift();
+				return value ? { done: false, value } : { done: true };
+			});
+			fetchMock.mockImplementation((url: string) =>
+				url === SIGNED
+					? Promise.resolve({
+							ok: true,
+							status: 200,
+							headers: new Headers(),
+							body: { getReader: () => ({ read, cancel }) },
+						})
+					: signedUrl(),
+			);
+
+			const err = await download(10);
+
+			expect(err).toBeInstanceOf(FileTooLargeError);
+			expect(err.bytes).toBeUndefined();
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(cancel).toHaveBeenCalled();
+		});
+
+		it("with a limit, a file within it is returned whole", async () => {
+			const chunks = [new Uint8Array([1, 2]), new Uint8Array([3])];
+			fetchMock.mockImplementation((url: string) =>
+				url === SIGNED
+					? Promise.resolve({
+							ok: true,
+							status: 200,
+							headers: new Headers({
+								"content-type": "image/png",
+								"content-length": "3",
+							}),
+							body: {
+								getReader: () => ({
+									read: async () => {
+										const value = chunks.shift();
+										return value ? { done: false, value } : { done: true };
+									},
+									cancel: vi.fn(),
+								}),
+							},
+						})
+					: signedUrl(),
+			);
+
+			const got = await download(3);
+
+			expect(Array.from(got.data)).toEqual([1, 2, 3]);
+			expect(got.contentType).toBe("image/png");
 		});
 	});
 });

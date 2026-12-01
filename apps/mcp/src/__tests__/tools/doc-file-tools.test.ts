@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FileTooLargeError } from "../../api/doc-client.js";
 import {
 	DOC_FILE_TOOL_NAMES,
 	getDocFileTools,
@@ -235,7 +236,12 @@ describe("document file tools", () => {
 				{ projectId: "p1", uri: "docfile://p1/d1/f1" },
 				client,
 			);
-			expect(client.downloadDocFile).toHaveBeenCalledWith("p1", "d1", "f1");
+			expect(client.downloadDocFile).toHaveBeenCalledWith(
+				"p1",
+				"d1",
+				"f1",
+				5 * 1024 * 1024,
+			);
 			expect(res.content).toEqual([
 				{ type: "image", data: PNG.toString("base64"), mimeType: "image/png" },
 			]);
@@ -248,7 +254,12 @@ describe("document file tools", () => {
 				{ projectId: "p1", docId: "d9", fileId: "f9" },
 				client,
 			);
-			expect(client.downloadDocFile).toHaveBeenCalledWith("p1", "d9", "f9");
+			expect(client.downloadDocFile).toHaveBeenCalledWith(
+				"p1",
+				"d9",
+				"f9",
+				5 * 1024 * 1024,
+			);
 		});
 
 		it("refuses a URI of another project, a malformed one, and no reference", async () => {
@@ -280,12 +291,11 @@ describe("document file tools", () => {
 			expect(a.isError).toBe(true);
 			expect(text(a)).toContain("is not an image this tool can return");
 
+			// The client stops at the limit it is given instead of reading on.
 			const big = makeClient({
-				downloadDocFile: vi.fn().mockResolvedValue({
-					data: new Uint8Array(5 * 1024 * 1024 + 1),
-					contentType: "image/png",
-					fileName: "big.png",
-				}),
+				downloadDocFile: vi
+					.fn()
+					.mockRejectedValue(new FileTooLargeError("big.png", 7 * 1024 * 1024)),
 			});
 			const b = await handleDocFileTool(
 				"read_doc_file",
@@ -293,7 +303,24 @@ describe("document file tools", () => {
 				big,
 			);
 			expect(b.isError).toBe(true);
-			expect(text(b)).toContain("exceeds the");
+			expect(text(b)).toBe(
+				'"big.png" is 7 MB, which exceeds the 5 MB limit for returning images inline.',
+			);
+
+			const unsized = makeClient({
+				downloadDocFile: vi
+					.fn()
+					.mockRejectedValue(new FileTooLargeError("big.png")),
+			});
+			const c = await handleDocFileTool(
+				"read_doc_file",
+				{ projectId: "p1", uri: "docfile://p1/d1/f1" },
+				unsized,
+			);
+			expect(c.isError).toBe(true);
+			expect(text(c)).toBe(
+				'"big.png" exceeds the 5 MB limit for returning images inline.',
+			);
 		});
 	});
 

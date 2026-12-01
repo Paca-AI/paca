@@ -390,25 +390,28 @@ async function pullLocked(
 	}
 
 	// Images the mirror keeps as local files (see PullState.assets); a
-	// document that is gone takes its entry with it. With `images`, the
-	// images of each fetched document that are not kept yet get a path.
+	// document that is gone takes its entry with it, and a fetched document
+	// keeps only the images it still shows. With `images`, the images of
+	// each fetched document that are not kept yet get a path.
 	const assets: Record<string, DocAssets> = {};
 	for (const [id, a] of Object.entries(prev?.assets ?? {}))
 		if (meta.has(id) && a && typeof a === "object") assets[id] = { ...a };
-	if (opts.images) {
-		for (const id of ids) {
-			const d = fetched.get(id);
-			if (!d || !needContent.has(id)) continue;
-			const named = await nameNewAssets(
+	for (const id of ids) {
+		const d = fetched.get(id);
+		if (!d || !needContent.has(id)) continue;
+		const content = d.content as any[] | null;
+		let kept = shownAssets(assets[id] ?? {}, content, opts.projectId, id);
+		if (opts.images)
+			kept = await nameNewAssets(
 				client,
 				opts.projectId,
 				id,
-				d.content as any[] | null,
-				assets[id] ?? {},
+				content,
+				kept,
 				lines,
 			);
-			if (Object.keys(named).length) assets[id] = named;
-		}
+		if (Object.keys(kept).length) assets[id] = kept;
+		else delete assets[id];
 	}
 
 	// The Markdown each fetched document will be written as. An image the
@@ -936,6 +939,7 @@ async function pullLocked(
 			prevDocs,
 			assets,
 			prev?.assets ?? {},
+			(id) => meta.has(id),
 			lines,
 		);
 		if (downloaded) await writeJSON(statePath, state);
@@ -954,6 +958,24 @@ async function pullLocked(
 	io.out(parts.length ? parts.join(", ") : "up to date");
 	for (const l of lines) io.out(l);
 	return kept || conflicted ? EXIT.conflict : EXIT.ok;
+}
+
+/** The entries of `known` whose file the document still shows. */
+function shownAssets(
+	known: DocAssets,
+	content: any[] | null,
+	projectId: string,
+	id: string,
+): DocAssets {
+	const shown = new Set<string>();
+	for (const block of imageBlocks(content)) {
+		const ref = parseDocFileUri(block.props.url);
+		if (ref && ref.projectId === projectId && ref.docId === id)
+			shown.add(ref.fileId);
+	}
+	return Object.fromEntries(
+		Object.entries(known).filter(([, a]) => shown.has(a?.file_id)),
+	);
 }
 
 /**
@@ -1013,8 +1035,10 @@ async function nameNewAssets(
  * - A file that is missing, or was never fetched (no sha256 recorded), is
  *   downloaded; its sha256 is recorded in `assets`. One that is there with
  *   other bytes was edited here and is left alone.
- * - The images of a document that is gone are removed, unless its file was
- *   kept (an orphan).
+ * - The images of a document that is gone (not `live`) are removed, unless
+ *   its file was kept (an orphan).
+ * - An image the document no longer shows is removed, unless its bytes
+ *   were changed here.
  *
  * Returns how many files it downloaded. A failed download is reported in
  * `lines` and tried again by the next pull.
@@ -1027,6 +1051,7 @@ async function syncAssetFiles(
 	prevDocs: Record<string, PullDocState>,
 	assets: Record<string, DocAssets>,
 	prevAssets: Record<string, DocAssets>,
+	live: (id: string) => boolean,
 	lines: string[],
 ): Promise<number> {
 	const dirOf = (file: string, id: string) =>
@@ -1036,10 +1061,24 @@ async function syncAssetFiles(
 		await fs.rm(abs, { recursive: true, force: true });
 		await pruneEmpty(root, path.dirname(abs));
 	};
-	for (const id of Object.keys(prevAssets)) {
+	for (const [id, old] of Object.entries(prevAssets)) {
 		const was = prevDocs[id];
-		if (!SAFE_ID.test(id) || !was || assets[id] || docs[id]?.orphan) continue;
-		await drop(dirOf(was.file, id));
+		if (!SAFE_ID.test(id) || !was || docs[id]?.orphan) continue;
+		if (!live(id)) {
+			await drop(dirOf(was.file, id));
+			continue;
+		}
+		const prefix = `${ASSETS_DIR}/${id}/`;
+		for (const [rel, asset] of Object.entries(old ?? {})) {
+			if (assets[id]?.[rel] || !rel.startsWith(prefix)) continue;
+			const name = rel.slice(prefix.length);
+			if (!name || name.includes("/") || name.startsWith(".")) continue;
+			const abs = await safePath(root, `${dirOf(was.file, id)}/${name}`);
+			const data = await fs.readFile(abs).catch(() => null);
+			if (!data || !asset?.sha256 || sha256(data) !== asset.sha256) continue;
+			await fs.rm(abs, { force: true });
+			await pruneEmpty(root, path.dirname(abs));
+		}
 	}
 	let downloaded = 0;
 	for (const [id, map] of Object.entries(assets)) {

@@ -256,7 +256,7 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The MCP server provides **81 tools** across **16 categories** for comprehensive project management.
+The MCP server provides **84 tools** across **16 categories** for comprehensive project management.
 
 
 > **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
@@ -803,6 +803,8 @@ documents that pull writes, so a document that did not change since the last
 pull keeps its URIs until it does (a new `--dir` gets all of them).
 `.paca-sync.json` records each path's file id and sha256 under `assets`; a push
 of the mirror file maps the path back to the same file, uploading nothing.
+An image the document no longer shows is removed from `.paca-assets` on the
+pull that brings that change, unless its bytes were changed here.
 
 A mirror file can also show a new local image (`![New](pics/new.png)`, a path
 relative to the file): `push` uploads it to the document, records it, and
