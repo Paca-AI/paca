@@ -32,6 +32,11 @@ import {
 	handleDocActivityTool,
 } from "./doc-activity-tools.js";
 import {
+	DOC_FILE_TOOL_NAMES,
+	getDocFileTools,
+	handleDocFileTool,
+} from "./doc-file-tools.js";
+import {
 	DOC_MIRROR_TOOL_NAMES,
 	getDocMirrorTools,
 	handleDocMirrorTool,
@@ -94,6 +99,7 @@ export function getAllTools(): Tool[] {
 		...getAutomationTools(),
 		...getDocActivityTools(),
 		...getDocMirrorTools(),
+		...getDocFileTools(),
 		...getRepoTools(),
 		...getWorkspaceTools(),
 		...getGitTools(),
@@ -186,6 +192,11 @@ export async function handleToolCall(
 		// Document mirror tools (pull_docs, push_docs)
 		if (DOC_MIRROR_TOOL_NAMES.has(name)) {
 			return handleDocMirrorTool(name, args, clients.docClient);
+		}
+
+		// Document file tools (upload_doc_file, read_doc_file, delete_doc_file)
+		if (DOC_FILE_TOOL_NAMES.has(name)) {
+			return handleDocFileTool(name, args, clients.docClient);
 		}
 
 		// Search tools

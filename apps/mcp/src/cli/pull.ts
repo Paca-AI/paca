@@ -14,6 +14,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { PacaAPIDocClient } from "../api/doc-client.js";
 import type { Document } from "../types/index.js";
+import {
+	type DocAssets,
+	fileNameFromUrl,
+	imageBlocks,
+	localizeImages,
+	parseDocFileUri,
+} from "../utils/doc-files.js";
 import { blocknoteToMarkdown } from "../utils/index.js";
 import { normaliseMarkdown } from "../utils/md-normalise.js";
 import {
@@ -46,6 +53,7 @@ import {
 	removeRemoteCopy,
 	sha256,
 	TOO_OLD,
+	UnreachableError,
 	WRITE_TMP_RE,
 	writeFileAtomic,
 	writeJSON,
@@ -57,14 +65,29 @@ export interface PullOptions {
 	dir: string;
 	/** Overwrite mirror files that were edited locally. */
 	force: boolean;
+	/** Download the images of the documents pulled next to their mirror
+	 *  file, and name them by that local path in the Markdown. Off, an
+	 *  image stays the `docfile://` URI Paca stores. */
+	images?: boolean;
 	/** Runs git for the merge (tests replace it). */
 	git?: GitRunner;
 }
 
 export type PullClient = Pick<PacaAPIDocClient, "getChanges" | "batchGet"> &
 	/** For a merge whose base copy is gone: the snapshot of the version the
-	 *  file was pulled at. */
-	Partial<Pick<PacaAPIDocClient, "listSnapshots" | "getSnapshot">>;
+	 *  file was pulled at. For `images`: the files of a document. */
+	Partial<
+		Pick<
+			PacaAPIDocClient,
+			| "listSnapshots"
+			| "getSnapshot"
+			| "getDocFileDownloadURL"
+			| "downloadDocFile"
+		>
+	>;
+
+/** The folder, next to a mirror file, pull keeps a document's images in. */
+const ASSETS_DIR = ".paca-assets";
 
 const BATCH = 100;
 /** Ids are used as file names (base copies), so only plain ids are taken. */
@@ -366,12 +389,43 @@ async function pullLocked(
 			);
 	}
 
-	// The Markdown each fetched document will be written as.
+	// Images the mirror keeps as local files (see PullState.assets); a
+	// document that is gone takes its entry with it. With `images`, the
+	// images of each fetched document that are not kept yet get a path.
+	const assets: Record<string, DocAssets> = {};
+	for (const [id, a] of Object.entries(prev?.assets ?? {}))
+		if (meta.has(id) && a && typeof a === "object") assets[id] = { ...a };
+	if (opts.images) {
+		for (const id of ids) {
+			const d = fetched.get(id);
+			if (!d || !needContent.has(id)) continue;
+			const named = await nameNewAssets(
+				client,
+				opts.projectId,
+				id,
+				d.content as any[] | null,
+				assets[id] ?? {},
+				lines,
+			);
+			if (Object.keys(named).length) assets[id] = named;
+		}
+	}
+
+	// The Markdown each fetched document will be written as. An image the
+	// mirror keeps as a local file is named by its path, so the file, its
+	// base copy and a merge all see the same text.
 	const markdownOf = new Map<string, string>();
 	for (const id of ids) {
 		const d = fetched.get(id);
 		if (d && needContent.has(id))
-			markdownOf.set(id, blocknoteToMarkdown(d.content as any[] | null));
+			markdownOf.set(
+				id,
+				blocknoteToMarkdown(
+					Array.isArray(d.content)
+						? localizeImages(d.content, assets[id], id)
+						: (d.content as any[] | null),
+				),
+			);
 	}
 
 	const vacated: string[] = [];
@@ -503,8 +557,7 @@ async function pullLocked(
 			const leaving = new Set(base.vacating ?? []);
 			for (const m of moves)
 				leaving.add(path.relative(root, path.dirname(m.entry.orig)));
-			for (const id of toRemove)
-				leaving.add(path.dirname(prevDocs[id].file));
+			for (const id of toRemove) leaving.add(path.dirname(prevDocs[id].file));
 			leaving.delete("");
 			leaving.delete(".");
 			interim = { ...base, dirs, docs };
@@ -865,11 +918,32 @@ async function pullLocked(
 		folders,
 		dirs,
 		docs: next,
+		...(Object.keys(assets).length ? { assets } : {}),
 	};
 	const newText = `${JSON.stringify(state, null, 2)}\n`;
 	if (newText !== stateText) await writeJSON(statePath, state);
 
+	// The image files, once the documents are in place: a failure here
+	// leaves the mirror files as written, and the next pull fetches what
+	// is missing.
+	let downloaded = 0;
+	if (Object.keys(assets).length || prev?.assets) {
+		downloaded = await syncAssetFiles(
+			root,
+			client,
+			opts.projectId,
+			next,
+			prevDocs,
+			assets,
+			prev?.assets ?? {},
+			lines,
+		);
+		if (downloaded) await writeJSON(statePath, state);
+	}
+
 	const parts: string[] = [];
+	if (downloaded)
+		parts.push(`${downloaded} image${downloaded === 1 ? "" : "s"} downloaded`);
 	if (updated) parts.push(`${updated} updated`);
 	if (moved) parts.push(`${moved} moved`);
 	if (removedCount) parts.push(`${removedCount} removed`);
@@ -880,6 +954,130 @@ async function pullLocked(
 	io.out(parts.length ? parts.join(", ") : "up to date");
 	for (const l of lines) io.out(l);
 	return kept || conflicted ? EXIT.conflict : EXIT.ok;
+}
+
+/**
+ * `known` plus a path for each image of the document that is one of its
+ * own files (a `docfile://` URI) and is not kept yet:
+ * `.paca-assets/<doc id>/<file name>`, relative to the mirror file. The
+ * path does not depend on the document's title or folder, so the Markdown
+ * stays the same when the document is renamed or moved; the name is the one
+ * the file was uploaded under. An image whose name cannot be read (the file
+ * is gone, say) is reported and keeps its URI.
+ */
+async function nameNewAssets(
+	client: PullClient,
+	projectId: string,
+	id: string,
+	content: any[] | null,
+	known: DocAssets,
+	lines: string[],
+): Promise<DocAssets> {
+	const out: DocAssets = { ...known };
+	const kept = new Set(Object.values(out).map((a) => a.file_id));
+	for (const block of imageBlocks(content)) {
+		const ref = parseDocFileUri(block.props.url);
+		if (!ref || ref.projectId !== projectId || ref.docId !== id) continue;
+		if (kept.has(ref.fileId) || !SAFE_ID.test(ref.fileId)) continue;
+		const getUrl = client.getDocFileDownloadURL?.bind(client);
+		let url: string;
+		try {
+			if (!getUrl) throw new Error("this client cannot read document files");
+			url = await call(() => getUrl(projectId, id, ref.fileId));
+		} catch (err) {
+			if (err instanceof UnreachableError) throw err;
+			lines.push(
+				`could not look up the image ${ref.fileId} of ${id}; it keeps its docfile URI: ${(err as Error).message}`,
+			);
+			continue;
+		}
+		// Only characters that need no escaping in Markdown or on any file
+		// system; the id in front keeps two files of one name apart.
+		const base =
+			fileNameFromUrl(url).replace(/[^A-Za-z0-9._-]/g, "_") || ref.fileId;
+		const safe = base.replace(/^\.+/, "") || ref.fileId;
+		let rel = `${ASSETS_DIR}/${id}/${safe}`;
+		if (out[rel]) rel = `${ASSETS_DIR}/${id}/${ref.fileId.slice(0, 8)}-${safe}`;
+		out[rel] = { file_id: ref.fileId, sha256: "" };
+		kept.add(ref.fileId);
+	}
+	return out;
+}
+
+/**
+ * Puts the image files where the mirror files name them. Only files under
+ * `.paca-assets/<doc id>/` are pull's: a path a push recorded (an image
+ * the user keeps wherever they like) is never written or removed.
+ *
+ * - A document that moved to another folder takes its images along.
+ * - A file that is missing, or was never fetched (no sha256 recorded), is
+ *   downloaded; its sha256 is recorded in `assets`. One that is there with
+ *   other bytes was edited here and is left alone.
+ * - The images of a document that is gone are removed, unless its file was
+ *   kept (an orphan).
+ *
+ * Returns how many files it downloaded. A failed download is reported in
+ * `lines` and tried again by the next pull.
+ */
+async function syncAssetFiles(
+	root: string,
+	client: PullClient,
+	projectId: string,
+	docs: Record<string, PullDocState>,
+	prevDocs: Record<string, PullDocState>,
+	assets: Record<string, DocAssets>,
+	prevAssets: Record<string, DocAssets>,
+	lines: string[],
+): Promise<number> {
+	const dirOf = (file: string, id: string) =>
+		path.posix.join(path.posix.dirname(file), ASSETS_DIR, id);
+	const drop = async (rel: string) => {
+		const abs = await safePath(root, rel);
+		await fs.rm(abs, { recursive: true, force: true });
+		await pruneEmpty(root, path.dirname(abs));
+	};
+	for (const id of Object.keys(prevAssets)) {
+		const was = prevDocs[id];
+		if (!SAFE_ID.test(id) || !was || assets[id] || docs[id]?.orphan) continue;
+		await drop(dirOf(was.file, id));
+	}
+	let downloaded = 0;
+	for (const [id, map] of Object.entries(assets)) {
+		const entry = docs[id];
+		if (!SAFE_ID.test(id) || !entry || entry.orphan) continue;
+		const dir = dirOf(entry.file, id);
+		const was = prevDocs[id];
+		if (was && dirOf(was.file, id) !== dir) {
+			const from = await safePath(root, dirOf(was.file, id));
+			const to = await safePath(root, dir, { mkdir: true });
+			if ((await exists(from)) && !(await exists(to))) {
+				await fs.rename(from, to);
+				await pruneEmpty(root, path.dirname(from));
+			}
+		}
+		const prefix = `${ASSETS_DIR}/${id}/`;
+		for (const [rel, asset] of Object.entries(map)) {
+			const name = rel.startsWith(prefix) ? rel.slice(prefix.length) : "";
+			if (!name || name.includes("/") || name.startsWith(".")) continue;
+			const abs = await safePath(root, `${dir}/${name}`, { mkdir: true });
+			if (asset.sha256 && (await exists(abs))) continue;
+			const download = client.downloadDocFile?.bind(client);
+			try {
+				if (!download)
+					throw new Error("this client cannot read document files");
+				const file = await call(() => download(projectId, id, asset.file_id));
+				await writeFileAtomic(abs, file.data);
+				asset.sha256 = sha256(Buffer.from(file.data));
+				downloaded++;
+			} catch (err) {
+				if (err instanceof UnreachableError) throw err;
+				lines.push(
+					`could not download ${entry.file}'s image ${name}: ${(err as Error).message}; pull again to fetch it`,
+				);
+			}
+		}
+	}
+	return downloaded;
 }
 
 /** Drops what an entry says about a newer version waiting to be merged

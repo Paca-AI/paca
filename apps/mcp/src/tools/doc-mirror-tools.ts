@@ -1,5 +1,4 @@
 import { promises as fs } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -12,12 +11,16 @@ import {
 	PULL_STATE_FILE,
 	UnreachableError,
 } from "../cli/state.js";
+import { assertAllowedPath, realish } from "../utils/allowed-paths.js";
 import { formatToolError } from "../utils/index.js";
+
+export { assertAllowedPath };
 
 const PullDocsSchema = z.object({
 	projectId: z.string(),
 	dir: z.string().min(1).optional().default(".paca/docs"),
 	force: z.boolean().optional().default(false),
+	images: z.boolean().optional().default(false),
 });
 
 const PushDocsSchema = z.object({
@@ -29,61 +32,13 @@ const PushDocsSchema = z.object({
 	lock: z.boolean().optional().default(false),
 	force: z.boolean().optional().default(false),
 	dryRun: z.boolean().optional().default(false),
+	pruneImages: z.boolean().optional().default(false),
 });
 
 /** Result of a tool call. */
 interface ToolResult {
 	content: { type: "text"; text: string }[];
 	isError: boolean;
-}
-
-/** Folders the tools may read from and write to: the server's working
- *  directory, the system temp folder, and any in PACA_MCP_FILE_ROOTS
- *  (path-delimiter separated). Keeps a prompt-injected agent from pushing
- *  e.g. ~/.ssh files into a document or mirroring into arbitrary folders. */
-function allowedRoots(): string[] {
-	const extra = (process.env.PACA_MCP_FILE_ROOTS ?? "")
-		.split(path.delimiter)
-		.filter(Boolean);
-	// "/tmp" is the folder the tool help and skills name; on macOS and Windows
-	// it is not os.tmpdir(), so admit it where it exists.
-	const posixTmp = process.platform === "win32" ? [] : ["/tmp"];
-	return [process.cwd(), os.tmpdir(), ...posixTmp, ...extra].map((r) =>
-		path.resolve(r),
-	);
-}
-
-/** realpath of the nearest existing ancestor, plus the not-yet-created rest. */
-async function realish(abs: string): Promise<string> {
-	const rest: string[] = [];
-	let cur = abs;
-	for (;;) {
-		try {
-			return path.join(await fs.realpath(cur), ...rest);
-		} catch {
-			const parent = path.dirname(cur);
-			if (parent === cur) return abs;
-			rest.unshift(path.basename(cur));
-			cur = parent;
-		}
-	}
-}
-
-/** Throws unless `target` (resolved against the cwd, symlinks followed) is
- *  inside an allowed root. */
-export async function assertAllowedPath(
-	target: string,
-	what: string,
-): Promise<void> {
-	const real = await realish(path.resolve(target));
-	for (const root of allowedRoots()) {
-		const r = await realish(root);
-		const rel = path.relative(r, real);
-		if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) return;
-	}
-	throw new Error(
-		`${what} "${target}" is outside the folders the Paca MCP server may use (its working directory, the system temp folder ${os.tmpdir()}, /tmp, or PACA_MCP_FILE_ROOTS).`,
-	);
 }
 
 /** True when `dir` does not exist yet or already holds a pull mirror. */
@@ -125,6 +80,7 @@ export function getDocMirrorTools(): Tool[] {
 				"(a conflict leaves conflict markers in the file and is reported). " +
 				"Files are written relative to the working directory of the Paca MCP server, and only inside that directory, the system temp folder or PACA_MCP_FILE_ROOTS. " +
 				"Prefer a temporary folder outside the repository (e.g. dir '/tmp/paca-docs'); the mirror folder gets its own .gitignore so it is never committed. " +
+				"An image in a document is written as ![name](docfile://...); with images: true the images of the documents this pull writes are downloaded next to each file (.paca-assets/<document id>/) and named by that local path instead. " +
 				"To send an edited file back, use push_docs on the file.",
 			inputSchema: {
 				type: "object",
@@ -144,6 +100,11 @@ export function getDocMirrorTools(): Tool[] {
 						description:
 							"Replace every mirror file with Paca's version, discarding edits made locally. Default false.",
 					},
+					images: {
+						type: "boolean",
+						description:
+							"Download the images of the documents this pull writes next to their files, and name them by that local path in the Markdown. Default false (images stay docfile:// URIs).",
+					},
 				},
 				required: ["projectId"],
 			},
@@ -156,6 +117,7 @@ export function getDocMirrorTools(): Tool[] {
 				"(path, lock and force do not apply; on a conflict, run pull_docs, resolve, then push again). " +
 				"Any other file is written to the document at `path` (default Plans/<file name>, or Specifications/<name> under a specs folder) as a managed copy. " +
 				"The file is read relative to the working directory of the Paca MCP server, and must be inside that directory, the system temp folder or PACA_MCP_FILE_ROOTS. " +
+				"Local images the Markdown shows on a line of their own (![alt](png/a.png), a path relative to the file) are uploaded to the document and shown there; the file itself is not changed, the same image is not uploaded twice, and the images must be inside those same folders. " +
 				"Pushing a file that is not a pull mirror file records its sync state in .paca/push.json at the file's Git root. Use dryRun to see what would change.",
 			inputSchema: {
 				type: "object",
@@ -194,7 +156,13 @@ export function getDocMirrorTools(): Tool[] {
 					},
 					dryRun: {
 						type: "boolean",
-						description: "Show what would change without writing.",
+						description:
+							"Show what would change, and which images would be uploaded, without writing.",
+					},
+					pruneImages: {
+						type: "boolean",
+						description:
+							"Delete from Paca the images an earlier push of this file uploaded and the file no longer shows. Default false (they are kept).",
 					},
 				},
 				required: ["projectId", "file"],
@@ -262,7 +230,7 @@ export async function handleDocMirrorTool(
 	} = {},
 ): Promise<ToolResult> {
 	if (toolName === "pull_docs") {
-		const { projectId, dir, force } = PullDocsSchema.parse(args);
+		const { projectId, dir, force, images } = PullDocsSchema.parse(args);
 		await assertAllowedPath(dir, "dir");
 		if ((await realish(path.resolve(dir))) === (await realish(process.cwd())))
 			throw new Error(
@@ -272,7 +240,12 @@ export async function handleDocMirrorTool(
 		// a caller's own folder is left alone.
 		const ownsFolder = await isMirrorOrNew(dir);
 		const res = await runCommand(
-			(io) => (deps.pull ?? runPull)({ projectId, dir, force }, docClient, io),
+			(io) =>
+				(deps.pull ?? runPull)(
+					{ projectId, dir, force, ...(images ? { images } : {}) },
+					docClient,
+					io,
+				),
 			{
 				ok: `Pulled documents to ${dir}.`,
 				conflict: `Pulled documents to ${dir}, but some files need attention: a file edited locally was kept or has conflict markers. Resolve the markers in those files. Only if the local edits are not needed, pull again with force: that DISCARDS them and takes Paca's version.`,
@@ -297,6 +270,7 @@ export async function handleDocMirrorTool(
 		if (a.path) opts.path = a.path;
 		if (a.note !== undefined) opts.note = a.note;
 		if (a.task) opts.task = a.task;
+		if (a.pruneImages) opts.pruneImages = true;
 		return runCommand((io) => (deps.push ?? runPush)(opts, docClient, io), {
 			ok: a.dryRun ? "Dry run done; nothing was written." : `Pushed ${a.file}.`,
 			conflict: `Did not push ${a.file}: Paca changed since the last sync, or the pulled file needs a pull first. Follow the guidance below (a command-line flag such as --force is the force argument, and pull is pull_docs), then push again.`,
