@@ -360,6 +360,9 @@ func (h *AgentHandler) CreateAgent(w http.ResponseWriter, r *http.Request) {
 		DefaultFolderID:      req.DefaultFolderID,
 		RoleIDs:              req.RoleIDs,
 		CreatedBy:            &callerID,
+
+		AssignedCommentTrigger:       req.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: dto.AssignedCommentWindowOrDefault(req.AssignedCommentWindowMinutes),
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -410,6 +413,9 @@ func (h *AgentHandler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		DockerEnabled:        req.DockerEnabled,
 		DefaultEnvironmentID: req.DefaultEnvironmentID,
 		DefaultFolderID:      req.DefaultFolderID,
+
+		AssignedCommentTrigger:       req.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: req.AssignedCommentWindowMinutes,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -559,6 +565,9 @@ func (h *AgentHandler) CreateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		GitCommitterEmail: req.GitCommitterEmail,
 		DockerEnabled:     req.DockerEnabled,
 		CreatedBy:         &callerID,
+
+		AssignedCommentTrigger:       req.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: dto.AssignedCommentWindowOrDefault(req.AssignedCommentWindowMinutes),
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -598,6 +607,9 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		GitCommitterName:  req.GitCommitterName,
 		GitCommitterEmail: req.GitCommitterEmail,
 		DockerEnabled:     req.DockerEnabled,
+
+		AssignedCommentTrigger:       req.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: req.AssignedCommentWindowMinutes,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)

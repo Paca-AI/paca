@@ -227,6 +227,12 @@ export interface Agent {
 	// against the same working directory. A trigger that would exceed it is
 	// queued instead (see AgentConversation.status "queued").
 	parallelism_limit: number;
+	// Off by default. When on, a comment by a person on a task this agent is
+	// assigned to starts a conversation for it without an @-mention; the
+	// window (minutes) batches further comments on that task into the same
+	// conversation, 0 means immediately.
+	assigned_comment_trigger: boolean;
+	assigned_comment_window_minutes: number;
 	// Static environment this agent attaches to by default when starting a
 	// new conversation, instead of the ephemeral per-conversation sandbox —
 	// see environment-api.ts / environment-detail.tsx. Null for a global
@@ -408,6 +414,8 @@ export async function createAgent(
 		git_committer_email?: string;
 		docker_enabled?: boolean;
 		parallelism_limit?: number;
+		assigned_comment_trigger?: boolean;
+		assigned_comment_window_minutes?: number;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 		role_ids: string[];
@@ -444,6 +452,8 @@ export async function updateAgent(
 		git_committer_email?: string;
 		docker_enabled?: boolean;
 		parallelism_limit?: number;
+		assigned_comment_trigger?: boolean;
+		assigned_comment_window_minutes?: number;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 	},
@@ -498,6 +508,8 @@ export interface CreateGlobalAgentPayload {
 	git_committer_email?: string;
 	docker_enabled?: boolean;
 	parallelism_limit?: number;
+	assigned_comment_trigger?: boolean;
+	assigned_comment_window_minutes?: number;
 	// Always omitted in practice — a global agent has no project to default
 	// an environment from, and the UI never shows this field at global scope
 	// (see agent-detail.tsx's OverviewTab). Kept here only for type parity
@@ -537,6 +549,8 @@ export interface UpdateGlobalAgentPayload {
 	git_committer_email?: string;
 	docker_enabled?: boolean;
 	parallelism_limit?: number;
+	assigned_comment_trigger?: boolean;
+	assigned_comment_window_minutes?: number;
 	// See CreateGlobalAgentPayload.default_environment_id above — unused at
 	// global scope, kept only for DTO type parity.
 	default_environment_id?: string | null;

@@ -73,6 +73,11 @@ type agentRecord struct {
 	UpdatedAt       time.Time  `db:"updated_at"`
 	DeletedAt       *time.Time `db:"deleted_at"`
 	MemberID        *string    `db:"member_id"` // populated when joining with project_members
+
+	// AssignedCommentTrigger/AssignedCommentWindowMinutes — see
+	// agentdom.Agent's fields of the same names (migration 000100).
+	AssignedCommentTrigger       bool `db:"assigned_comment_trigger"`
+	AssignedCommentWindowMinutes int  `db:"assigned_comment_window_minutes"`
 }
 
 type agentMCPServerRecord struct {
@@ -193,6 +198,7 @@ const agentSelectColsBase = `a.id, a.project_id,
 	EXISTS (SELECT 1 FROM api_keys k WHERE k.account_id = a.id AND k.name = 'MCP key' AND k.revoked_at IS NULL) AS has_mcp_api_key,
 	a.system_prompt,
 	a.max_iterations, a.timeout_minutes, a.parallelism_limit,
+	a.assigned_comment_trigger, a.assigned_comment_window_minutes,
 	a.git_committer_name, a.git_committer_email, a.docker_enabled, a.default_environment_id, a.default_folder_id, ac.created_by, ac.created_at, ac.updated_at, ac.deleted_at,
 	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description`
 
@@ -586,8 +592,8 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 		  max_iterations, timeout_minutes, parallelism_limit,
 		  git_committer_name, git_committer_email, docker_enabled, default_environment_id, default_folder_id,
 		  cli_provider, cli_model, cli_auth_mode, cli_api_key_secret, cli_login_verified_at,
-		  acp_model, acp_effort)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
+		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
 		rec.ID, rec.ProjectID, rec.Handle, rec.AgentType,
 		rec.LLMProvider, rec.LLMModel, rec.LLMAPIKeySecret, rec.LLMBaseURL,
 		rec.ACPProvider, rec.ACPCommand,
@@ -595,7 +601,7 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 		rec.MaxIterations, rec.TimeoutMinutes, rec.ParallelismLimit,
 		rec.GitCommitterName, rec.GitCommitterEmail, rec.DockerEnabled, rec.DefaultEnvironmentID, rec.DefaultFolderID,
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
-		rec.ACPModel, rec.ACPEffort,
+		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes,
 	)
 	return err
 }
@@ -621,8 +627,9 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			  git_committer_name=$10, git_committer_email=$11, docker_enabled=$12,
 			  default_environment_id=$13, default_folder_id=$14,
 			  cli_provider=$15, cli_model=$16, cli_auth_mode=$17, parallelism_limit=$18,
-			  acp_model=$19, acp_effort=$20
-			WHERE id=$21`,
+			  acp_model=$19, acp_effort=$20,
+			  assigned_comment_trigger=$21, assigned_comment_window_minutes=$22
+			WHERE id=$23`,
 			a.Handle, a.LLMProvider, a.LLMModel, a.LLMBaseURL,
 			rec.ACPProvider, rec.ACPCommand,
 			a.SystemPrompt,
@@ -630,7 +637,8 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			a.GitCommitterName, a.GitCommitterEmail, a.DockerEnabled,
 			rec.DefaultEnvironmentID, rec.DefaultFolderID,
 			rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, a.ParallelismLimit,
-			rec.ACPModel, rec.ACPEffort, a.ID.String(),
+			rec.ACPModel, rec.ACPEffort,
+			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes, a.ID.String(),
 		)
 		if err != nil {
 			return err
@@ -1851,6 +1859,9 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 		CreatedAt:          row.CreatedAt,
 		UpdatedAt:          row.UpdatedAt,
 		DeletedAt:          row.DeletedAt,
+
+		AssignedCommentTrigger:       row.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: row.AssignedCommentWindowMinutes,
 	}
 	if row.ACPBridgeTokenHash != nil {
 		a.ACPBridgeTokenHash = *row.ACPBridgeTokenHash
@@ -1934,6 +1945,9 @@ func agentToRecord(a *agentdom.Agent) (agentRecord, error) {
 		DockerEnabled:      a.DockerEnabled,
 		CreatedAt:          a.CreatedAt,
 		UpdatedAt:          a.UpdatedAt,
+
+		AssignedCommentTrigger:       a.AssignedCommentTrigger,
+		AssignedCommentWindowMinutes: a.AssignedCommentWindowMinutes,
 	}
 	if a.CreatedBy != nil {
 		s := a.CreatedBy.String()

@@ -278,6 +278,12 @@ type CreateAgentInput struct {
 	// attached together with its membership.
 	RoleIDs   []uuid.UUID
 	CreatedBy *uuid.UUID
+
+	// AssignedCommentTrigger/AssignedCommentWindowMinutes — see the Agent
+	// fields of the same names. A window of 0 means immediate (the HTTP DTO
+	// defaults an omitted window).
+	AssignedCommentTrigger       bool
+	AssignedCommentWindowMinutes int
 }
 
 // CreateGlobalAgentInput carries fields required to create a global agent.
@@ -306,6 +312,10 @@ type CreateGlobalAgentInput struct {
 	DockerEnabled     bool
 	ParallelismLimit  int
 	CreatedBy         *uuid.UUID
+
+	// See CreateAgentInput's fields of the same names.
+	AssignedCommentTrigger       bool
+	AssignedCommentWindowMinutes int
 }
 
 // UpdateAgentInput carries mutable agent fields.
@@ -355,6 +365,11 @@ type UpdateAgentInput struct {
 	// see agentsvc.Service.UpdateAgent. Ignored by UpdateGlobalAgent, same
 	// as DefaultEnvironmentID.
 	DefaultFolderID *uuid.UUID
+
+	// AssignedCommentTrigger/AssignedCommentWindowMinutes: nil means
+	// unchanged. See Agent's fields of the same names.
+	AssignedCommentTrigger       *bool
+	AssignedCommentWindowMinutes *int
 }
 
 // AddMCPServerInput carries fields to add an MCP server.
