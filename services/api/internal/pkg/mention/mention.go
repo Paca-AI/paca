@@ -30,7 +30,8 @@ type Mention struct {
 
 // Block represents a single BlockNote block.
 type Block struct {
-	Content []InlineContent `json:"content"`
+	Content  json.RawMessage `json:"content"`
+	Children []Block         `json:"children"`
 }
 
 // InlineContent represents an inline content item in a BlockNote block.
@@ -47,14 +48,24 @@ func ExtractMentionsFromBlocks(raw json.RawMessage) []Mention {
 		return nil
 	}
 
-	var mentions []Mention
+	return extractFromBlocks(blocks, nil)
+}
+
+// extractFromBlocks appends the mentions found in blocks and their nested
+// children. A block whose content isn't inline content (a table's rows) is
+// skipped rather than failing the whole document.
+func extractFromBlocks(blocks []Block, mentions []Mention) []Mention {
 	for _, block := range blocks {
-		for _, content := range block.Content {
-			mention := extractFromInlineContent(content)
-			if mention != nil {
-				mentions = append(mentions, *mention)
+		var inline []InlineContent
+		if json.Unmarshal(block.Content, &inline) == nil {
+			for _, content := range inline {
+				mention := extractFromInlineContent(content)
+				if mention != nil {
+					mentions = append(mentions, *mention)
+				}
 			}
 		}
+		mentions = extractFromBlocks(block.Children, mentions)
 	}
 	return mentions
 }
