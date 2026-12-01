@@ -167,8 +167,12 @@ function MermaidBlockView({
 		if (editing) taRef.current?.focus();
 	}, [editing]);
 
+	// BlockNote renders this block as a flex item of .bn-block-content (a row
+	// flex container). A flex item's min-width defaults to auto, so without
+	// w-full min-w-0 the block grows to the diagram's natural width and the
+	// editor clips it instead of MermaidDiagram's overflow-x-auto scrolling.
 	return (
-		<div className="my-1 rounded-lg border border-border/60 bg-muted/20 p-2">
+		<div className="my-1 w-full min-w-0 rounded-lg border border-border/60 bg-muted/20 p-2">
 			<MermaidDiagram code={code} blockId={blockId} />
 			{editable && (
 				<>
