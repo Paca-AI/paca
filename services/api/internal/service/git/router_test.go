@@ -754,3 +754,24 @@ func TestRouter_AnOpenedIssueBodyAddressesTheResponderLikeAComment(t *testing.T)
 		t.Fatalf("%s %s", st, reason)
 	}
 }
+
+func TestTruncate_NeverCutsARuneInHalf(t *testing.T) {
+	cases := map[string]struct {
+		in   string
+		n    int
+		want string
+	}{
+		"short enough":    {"abc", 5, "abc"},
+		"inside é":        {"héllo", 2, "h"},
+		"right after é":   {"héllo", 3, "hé"},
+		"inside a kanji":  {"日本語", 4, "日"},
+		"inside an emoji": {"👍👍", 5, "👍"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := truncate(tc.in, tc.n); got != tc.want {
+				t.Fatalf("truncate(%q, %d) = %q, want %q", tc.in, tc.n, got, tc.want)
+			}
+		})
+	}
+}
