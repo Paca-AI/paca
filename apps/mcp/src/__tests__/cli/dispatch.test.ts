@@ -55,6 +55,24 @@ describe("runCli", () => {
 		expect(typeof client.getChanges).toBe("function");
 	});
 
+	it("--images asks pull to download images, --prune-images asks push to delete stale ones", async () => {
+		const pull = vi.fn().mockResolvedValue(0);
+		const push = vi.fn().mockResolvedValue(0);
+		const o = io();
+		await runCli(["pull", "--project", "p1", "--images"], ENV, o.io, { pull });
+		await runCli(
+			["push", "plan.md", "--project", "p1", "--prune-images"],
+			ENV,
+			o.io,
+			{ push },
+		);
+		expect(pull.mock.calls[0][0]).toMatchObject({ images: true });
+		expect(push.mock.calls[0][0]).toMatchObject({ pruneImages: true });
+		// Not passed, neither is set: the defaults stay what they were.
+		await runCli(["push", "plan.md", "--project", "p1"], ENV, o.io, { push });
+		expect(push.mock.calls[1][0].pruneImages).toBeUndefined();
+	});
+
 	it("pull defaults to PACA_PROJECT_ID and .paca/docs", async () => {
 		const pull = vi.fn().mockResolvedValue(2);
 		expect(await runCli(["pull"], ENV, io().io, { pull })).toBe(2);

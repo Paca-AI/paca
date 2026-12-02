@@ -704,7 +704,8 @@ export function getFilesystemDocTools(): Tool[] {
 				"For a long document, read part of it: outline: true lists the headings with their line numbers, " +
 				"section returns one heading's part, lines returns a line range. Those replies number each line; " +
 				"the numbers are lines of the full Markdown, the same ones grep_docs reports. " +
-				"The header carries the document's ETag.",
+				"The header carries the document's ETag. " +
+				"An image in the document is a line ![name](docfile://…): a file that belongs to the document; read_doc_file returns it as an image.",
 			inputSchema: {
 				type: "object",
 				properties: {

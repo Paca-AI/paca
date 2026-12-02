@@ -256,7 +256,7 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The MCP server provides **81 tools** across **16 categories** for comprehensive project management.
+The MCP server provides **84 tools** across **16 categories** for comprehensive project management.
 
 
 > **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
@@ -284,7 +284,7 @@ The MCP server provides **81 tools** across **16 categories** for comprehensive 
 - `delete_sprint` - Delete a sprint
 - `complete_sprint` - Mark a sprint as completed
 
-### 📄 Document Management (9 tools)
+### 📄 Document Management (12 tools)
 - `list_docs` - List one folder of the docs tree (paged), or with `viewId` the notes of a note view with their `docId`
 - `read_doc` - Read a document as Markdown by path or `docId` (whole, outline, one section or a line range)
 - `grep_docs` - Find lines across documents, literal or regex, with context
@@ -292,7 +292,10 @@ The MCP server provides **81 tools** across **16 categories** for comprehensive 
 - `write_doc` - Create or update a document by path, or with `viewId` the one document of a note view
 - `delete_doc` - Delete a document or folder by path, or a document (such as a note) by `docId`
 - `move_doc` - Move or rename a document or folder
-- `pull_docs` / `push_docs` - Mirror a project's documents to Markdown files and push file changes back
+- `pull_docs` / `push_docs` - Mirror a project's documents to Markdown files and push file changes back; `push_docs` uploads the local images a file shows, `pull_docs` with `images: true` downloads a document's images next to its file
+- `upload_doc_file` - Upload a local file (an image) to a document; returns its `docfile://` URI and a Markdown line that shows it
+- `read_doc_file` - Return an image of a document (PNG, JPEG, GIF, WebP up to 5 MB) as a viewable image
+- `delete_doc_file` - Delete a file of a document
 
 A note view holds one document (a note) instead of a folder of them: it is not part of the docs tree, so no path reaches it. A second document in the same view is refused (`DOC_NOTE_VIEW_TAKEN`).
 
@@ -410,16 +413,16 @@ document change feed and by-path routes; an older server answers "this Paca
 server is too old for pull/push".
 
 ```bash
-npx @paca-ai/paca-mcp pull [--project <id>] [--dir .paca/docs] [--force]
-npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <id>] [--note "…"] [--task PACA-88] [--lock] [--force] [--dry-run]
+npx @paca-ai/paca-mcp pull [--project <id>] [--dir .paca/docs] [--force] [--images]
+npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <id>] [--note "…"] [--task PACA-88] [--lock] [--force] [--dry-run] [--prune-images]
 ```
 
 The server also has a `pull_docs` tool (`projectId`, optional `dir`, optional
-`force`) that runs the same `pull`, so an agent asked to "pull docs" needs no
+`force`, optional `images`) that runs the same `pull`, so an agent asked to "pull docs" needs no
 shell. It writes into `dir` (default `.paca/docs`) relative to the server's
 working directory and returns the command's output; prefer a temporary `dir` outside the repository, and git-ignore the folder if it is inside one; a conflict is reported but
 is not a tool error. A matching `push_docs` tool (`projectId`, `file`, optional
-`path`, `note`, `task`, `lock`, `force`, `dryRun`) runs `push`; a conflict tells
+`path`, `note`, `task`, `lock`, `force`, `dryRun`, `pruneImages`) runs `push`; a conflict tells
 the caller to run `pull_docs` and push again.
 
 Both tools only read and write inside the server's working directory, the system
@@ -742,6 +745,84 @@ when the file has no uncommitted changes.
 | 1 | Error (bad arguments, server error, server too old) |
 | 2 | Conflict: the Paca copy changed since the last push or pull; `pull` merged with conflict markers or kept a file edited here that it could not merge; or `push` refused a mirror file until a pull settles it (an interrupted pull left it unfinished, or the version it was edited from is not known) |
 | 3 | The server could not be reached; nothing was recorded |
+
+## Images in documents
+
+A Paca document shows an image through an image block whose URL is
+`docfile://<project>/<document>/<file>`: a file that belongs to the document,
+which the web editor resolves to a short-lived download URL when it draws it.
+`read_doc` and `pull` write that block as `![name](docfile://…)`.
+
+**From a repository file.** `push` (and the `push_docs` tool) uploads the local
+images a Markdown file shows and puts their `docfile://` URIs in the document:
+
+```markdown
+# Wireframes
+
+![P1](png/P1.png)
+
+![W12](png/W12.png)
+```
+
+```bash
+npx @paca-ai/paca-mcp push docs/wireframes-visual/index.md --path "Design/Wireframes"
+```
+
+- An image is a line of its own, `![alt](path)`, with a path relative to the
+  Markdown file (or absolute). `http(s):`, `data:` and `docfile:` targets are
+  left as they are. An image inside a sentence is dropped by the Markdown
+  conversion, as before, and is not uploaded; reference-style images
+  (`![alt][ref]`) are not read.
+- The Markdown file is never rewritten: it keeps `png/P1.png`, so it still
+  reads on GitHub and in an editor.
+- The same bytes are not uploaded twice. `.paca/push.json` records each image's
+  sha256 and file id next to the document's; a second push of an unchanged file
+  prints `unchanged` and sends nothing, and an image whose bytes changed is
+  uploaded again.
+- A new document is written twice in one push: first with a line of text in
+  place of each image (a file can only belong to a document that exists), then,
+  with `If-Match`, with the images.
+- A missing or empty image, or one outside the current directory, the system
+  temp folder and `PACA_MCP_FILE_ROOTS`, stops the push before anything is
+  sent, naming the image and its line.
+- `--dry-run` lists the images that would be uploaded and the ones already in
+  Paca.
+- An image an earlier push uploaded and the file no longer shows stays in Paca,
+  and the push says so; `--prune-images` (`pruneImages`) deletes those.
+- Paca's API sets no size limit on a document file, so `push` sets none either.
+  Each image is read into memory to be hashed and sent.
+
+**In a pull mirror.** `pull --images` (`images: true`) downloads the images of
+the documents it writes to `.paca-assets/<document id>/<file name>` next to each
+mirror file and names them by that path in the Markdown, so the file shows its
+images in any Markdown viewer. The path does not depend on the document's title
+or folder: a renamed document keeps its Markdown, and a moved one takes its
+images along. Without the option nothing changes: images stay `docfile://` URIs
+and existing mirrors are written byte for byte as before. It applies to the
+documents that pull writes, so a document that did not change since the last
+pull keeps its URIs until it does (a new `--dir` gets all of them).
+`.paca-sync.json` records each path's file id and sha256 under `assets`; a push
+of the mirror file maps the path back to the same file, uploading nothing.
+An image the document no longer shows is removed from `.paca-assets` on the
+pull that brings that change, unless its bytes were changed here or the mirror
+file still names it (a file pull kept or left conflicted).
+
+A mirror file can also show a new local image (`![New](pics/new.png)`, a path
+relative to the file): `push` uploads it to the document, records it, and
+leaves the line as written. Replacing such an image's bytes without changing
+its Markdown line is not picked up from a mirror file; give the new image
+another name.
+
+**One image at a time.** `upload_doc_file` uploads a local file to a document
+(`docId` or `path`) and returns its URI and a ready Markdown line to put in the
+document with `write_doc`, `edit_doc` or `push_docs` (`insertMarkdown: true`
+appends it for you). `read_doc_file` returns an image to the agent, and
+`delete_doc_file` removes one.
+
+Uploads and downloads go to the storage's public address
+(`STORAGE_PUBLIC_URL`), not through the Paca API, so the machine running the
+command or the server must be able to reach it. Presigned URLs are credentials
+for 15 minutes and are never printed.
 
 ## Markdown/BlockNote Conversion
 

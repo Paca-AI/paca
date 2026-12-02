@@ -27,7 +27,7 @@ This document lists all MCP tools implemented for the Paca API server.
 - `delete_sprint` - Delete a sprint
 - `complete_sprint` - Mark a sprint as completed
 
-### 4. Documents (9 tools)
+### 4. Documents (12 tools)
 - `list_docs` - List one folder of the docs tree (paged), or with `viewId` the notes of a note view with their `docId`
 - `read_doc` - Read a document as Markdown by path or `docId` (whole, outline, one section or a line range)
 - `grep_docs` - Find lines across documents, literal or regex, with context
@@ -35,7 +35,12 @@ This document lists all MCP tools implemented for the Paca API server.
 - `write_doc` - Create or update a document by path, or with `viewId` the one document of a note view
 - `delete_doc` - Delete a document or folder by path, or a document (such as a note) by `docId`
 - `move_doc` - Move or rename a document or folder
-- `pull_docs` / `push_docs` - Mirror a project's documents to Markdown files and push file changes back
+- `pull_docs` / `push_docs` - Mirror a project's documents to Markdown files and push file changes back; `push_docs` uploads the local images a file shows, `pull_docs` with `images: true` downloads a document's images next to its file
+- `upload_doc_file` - Upload a local file (an image) to a document; returns its `docfile://` URI and a Markdown line that shows it
+- `read_doc_file` - Return an image of a document (PNG, JPEG, GIF, WebP up to 5 MB) as a viewable image
+- `delete_doc_file` - Delete a file of a document
+
+An image in a document is an image block whose URL is `docfile://<project>/<document>/<file>`; `read_doc` shows it as `![name](docfile://…)`. The file belongs to that document, so the URI only works inside it. There is no API route that lists a document's files, so there is no `list_doc_files`: the files in use are the image lines `read_doc` returns.
 
 A note view holds one document (a note) instead of a folder of them: it is not part of the docs tree, so no path reaches it. A second document in the same view is refused (`DOC_NOTE_VIEW_TAKEN`).
 
@@ -141,7 +146,7 @@ Available when a Git provider is installed. Credentials are minted per command f
 
 ## Statistics
 
-- **Total Tools**: 81 MCP tools
+- **Total Tools**: 84 MCP tools
 - **Categories**: 16 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
@@ -226,6 +231,12 @@ Available when a Git provider is installed. Credentials are minted per command f
 - GET /api/v1/projects/:projectId/tasks/:taskId/attachments/:attachmentId/download-url
 - GET /api/v1/projects/:projectId/tasks/:taskId/attachments/:attachmentId/content
 - DELETE /api/v1/projects/:projectId/tasks/:taskId/attachments/:attachmentId
+
+### Document Files
+- POST /api/v1/projects/:projectId/docs/:docId/files/initiate-upload
+- POST /api/v1/projects/:projectId/docs/:docId/files/complete-upload
+- GET /api/v1/projects/:projectId/docs/:docId/files/:fileId/download-url
+- DELETE /api/v1/projects/:projectId/docs/:docId/files/:fileId
 
 ### Document Folders
 - GET /api/v1/projects/:projectId/docs/folders

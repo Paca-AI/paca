@@ -11,8 +11,20 @@ import {
 } from "../api/doc-client.js";
 import { type Block, SpliceError, spliceMarkdown } from "../tools/doc-edit.js";
 import type { DocSource } from "../types/index.js";
-import { blocknoteToMarkdown } from "../utils/index.js";
+import {
+	type DocAssets,
+	imageBlocks,
+	localizeImages,
+} from "../utils/doc-files.js";
+import { blocknoteToMarkdown, formatFileSize } from "../utils/index.js";
 import { fencedLines } from "../utils/md-normalise.js";
+import {
+	type LocalImage,
+	LocalImageError,
+	readLocalImages,
+	uploadImages,
+	withDocFileUris,
+} from "./doc-images.js";
 import { isPullMarker } from "./merge.js";
 import { nameKey } from "./mirror-paths.js";
 import { releaseLock, takeLock } from "./pull.js";
@@ -36,7 +48,7 @@ import {
 
 export type MirrorPushClient = Pick<
 	PacaAPIDocClient,
-	"batchGet" | "patchDocument"
+	"batchGet" | "patchDocument" | "uploadDocFile"
 >;
 
 /** Ids pull accepts (they name the base copies). */
@@ -300,7 +312,11 @@ async function pushLocked(
 		return EXIT.error;
 	}
 
-	const blocks = (doc.content ?? []) as Block[];
+	// The stored blocks as the file shows them: an image the mirror keeps
+	// as a local file is named by its path there, so it is compared as the
+	// file has it. It goes back to its docfile URI in what is sent.
+	const assets: DocAssets = state.assets?.[id] ?? {};
+	const blocks = localizeImages((doc.content ?? []) as Block[], assets, id);
 	const recorded = entry.content_hash;
 	const moved = !recorded || doc.content_hash !== recorded;
 	let spliced: ReturnType<typeof spliceMarkdown> | null = null;
@@ -318,7 +334,11 @@ async function pushLocked(
 	 *  that says "edited locally", and a stop before the file is rewritten
 	 *  leaves a file that differs from the state: either way the next push
 	 *  finds the server already holds the file, and records it again. */
-	const record = async (hash: string | null, markdown: string) => {
+	const record = async (
+		hash: string | null,
+		markdown: string,
+		nextAssets: DocAssets = assets,
+	) => {
 		await writeFileAtomic(basePath, markdown);
 		const next: PullDocState = {
 			...entry,
@@ -331,6 +351,13 @@ async function pushLocked(
 		delete next.conflict;
 		delete next.remote_copy;
 		state.docs[id] = next;
+		if (nextAssets !== assets) {
+			const all = { ...state.assets };
+			if (Object.keys(nextAssets).length) all[id] = nextAssets;
+			else delete all[id];
+			if (Object.keys(all).length) state.assets = all;
+			else delete state.assets;
+		}
 		await writeJSON(statePath, state);
 		await removeRemoteCopy(root, entry.remote_copy);
 		if (text !== markdown) {
@@ -376,16 +403,77 @@ async function pushLocked(
 		return EXIT.error;
 	}
 
+	// The local image files the edited file shows: new ones are uploaded to
+	// the document. One the mirror already knows may be gone from disk; it
+	// is in Paca already.
+	let images: LocalImage[];
+	try {
+		images = await readLocalImages(
+			spliced.blocks,
+			file,
+			text,
+			(url) => url in assets,
+		);
+	} catch (err) {
+		if (!(err instanceof LocalImageError)) throw err;
+		io.err(`${label}: ${err.message}`);
+		return EXIT.error;
+	}
+
 	const n = spliced.changed;
 	const blocksSaid = `${n} block${n === 1 ? "" : "s"}`;
 	if (opts.dryRun) {
 		io.out(
 			`${label}: ${blocksSaid} would change in ${entry.title} (nothing sent)`,
 		);
+		for (const image of images)
+			io.out(
+				`  image ${image.url} (${formatFileSize(image.data.byteLength)}): ${assets[image.url]?.sha256 === image.sha256 ? "already uploaded, reused" : "would be uploaded"}`,
+			);
 		return EXIT.ok;
 	}
 
-	const input: PatchDocumentInput = { content: spliced.blocks };
+	let nextAssets = assets;
+	let content = spliced.blocks;
+	let uploads = 0;
+	const shown = new Set(
+		imageBlocks(spliced.blocks).map((b) => b.props.url as string),
+	);
+	if (images.length || Object.keys(assets).some((url) => !shown.has(url))) {
+		let records: DocAssets;
+		try {
+			const up = await call(() =>
+				uploadImages(client, opts.projectId, id, images, assets, (i) => i.url),
+			);
+			records = up.records;
+			uploads = up.uploaded.length;
+		} catch (err) {
+			if (!(err instanceof PacaAPIError)) throw err;
+			if (err.status === 404) {
+				io.err(
+					`conflict: ${entry.title} is no longer in Paca (deleted, or you can no longer read it); pull to update the mirror`,
+				);
+				return EXIT.conflict;
+			}
+			io.err(`could not upload the images of ${label}: ${err.message}`);
+			return EXIT.error;
+		}
+		// What the file still shows: its images, and the known ones whose
+		// file is gone from disk.
+		nextAssets = {};
+		for (const [url, a] of Object.entries({ ...assets, ...records }))
+			if (shown.has(url)) nextAssets[url] = a;
+	}
+	if (Object.keys(nextAssets).length)
+		content = withDocFileUris(
+			spliced.blocks,
+			opts.projectId,
+			id,
+			nextAssets,
+			(url) => url,
+		);
+
+	const input: PatchDocumentInput = { content };
 	if (opts.note) input.note = opts.note;
 	if (opts.client) input.client = opts.client.slice(0, 200);
 	if (opts.task) input.task = opts.task;
@@ -420,10 +508,12 @@ async function pushLocked(
 		return EXIT.error;
 	}
 	io.out(`updated ${entry.title} from ${label} (${blocksSaid} changed)`);
+	if (uploads) io.out(`  uploaded ${uploads} image${uploads === 1 ? "" : "s"}`);
 	if (
 		await record(
 			written.doc?.content_hash ?? null,
 			blocknoteToMarkdown(spliced.blocks),
+			nextAssets,
 		)
 	)
 		io.out(`normalised ${label}`);

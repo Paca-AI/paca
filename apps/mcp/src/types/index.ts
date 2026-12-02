@@ -656,6 +656,9 @@ export interface AttachmentFile {
 	created_at: string;
 }
 
+/** A file that belongs to a document (an image in it, say). */
+export type DocFile = AttachmentFile;
+
 export interface Attachment {
 	id: string;
 	task_id: string;

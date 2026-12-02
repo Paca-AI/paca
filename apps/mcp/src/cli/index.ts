@@ -7,17 +7,27 @@ import { type CliIO, EXIT, UnreachableError } from "./state.js";
 export const USAGE = `Usage:
   npx @paca-ai/paca-mcp                 start the MCP server (stdio)
   npx @paca-ai/paca-mcp pull [--project <id>] [--dir .paca/docs] [--force]
+      [--images]
       Mirror the project's documents to Markdown files in --dir.
       A file edited here is merged with the changes made in Paca.
       --force replaces every mirror file with Paca's version, discarding
       edits made here (including files pull kept or left conflicted).
+      --images downloads the images of the documents this pull writes to
+      .paca-assets/<document id>/ next to each file, and names them by
+      that path in the Markdown instead of their docfile:// URI.
   npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <id>]
       [--note "..."] [--task PACA-88] [--lock] [--force] [--dry-run]
+      [--prune-images]
       Write a repository file to the document at --path (default
       Plans/<file name>, or Specifications/<name> under a specs folder).
       A file in a pull mirror is pushed back to the document it was
       pulled from, as an edit of only the blocks it changes (--path,
       --lock and --force do not apply; on a conflict, pull, then push).
+      An image the file shows from a local path (![alt](png/a.png)) is
+      uploaded to the document; the file itself is not changed. Images
+      must be inside the current directory, the system temp folder or
+      PACA_MCP_FILE_ROOTS. --prune-images deletes from Paca the images an
+      earlier push uploaded and the file no longer shows.
 
 Environment: PACA_API_KEY (required), PACA_API_URL (default
 http://localhost:8080), PACA_PROJECT_ID (or --project), PACA_CLIENT (client
@@ -84,6 +94,7 @@ export async function runCli(
 					projectId,
 					dir: values.dir || ".paca/docs",
 					force: values.force === true,
+					...(values.images === true ? { images: true } : {}),
 				},
 				client,
 				io,
@@ -111,6 +122,7 @@ export async function runCli(
 			if (values.path) opts.path = values.path;
 			if (values.note !== undefined) opts.note = values.note;
 			if (values.task) opts.task = values.task;
+			if (values["prune-images"] === true) opts.pruneImages = true;
 			return await (deps.push ?? runPush)(opts, client, io);
 		}
 		io.err(`unknown command: ${command}`);
@@ -140,6 +152,7 @@ const PUSH_ONLY = {
 	task: { type: "string" },
 	lock: { type: "boolean" },
 	"dry-run": { type: "boolean" },
+	"prune-images": { type: "boolean" },
 } as const;
 
 function parse(command: string | undefined, args: string[]) {
@@ -150,7 +163,7 @@ function parse(command: string | undefined, args: string[]) {
 		options:
 			command === "push"
 				? { ...COMMON, ...PUSH_ONLY }
-				: { ...COMMON, dir: { type: "string" } },
+				: { ...COMMON, dir: { type: "string" }, images: { type: "boolean" } },
 	});
 	return {
 		values: values as {
@@ -162,6 +175,8 @@ function parse(command: string | undefined, args: string[]) {
 			task?: string;
 			lock?: boolean;
 			"dry-run"?: boolean;
+			images?: boolean;
+			"prune-images"?: boolean;
 		},
 		positionals,
 	};

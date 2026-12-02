@@ -143,6 +143,35 @@ describe("handleDocMirrorTool pull_docs", () => {
 		);
 	});
 
+	it("passes images and pruneImages through, and says local images are uploaded", async () => {
+		const pull = vi.fn(async () => EXIT.ok);
+		const push = vi.fn(async () => EXIT.ok);
+		await handleDocMirrorTool(
+			"pull_docs",
+			{ projectId: "p1", dir: "docs-mirror", images: true },
+			client,
+			{ pull },
+		);
+		await handleDocMirrorTool(
+			"push_docs",
+			{ projectId: "p1", file: "a.md", pruneImages: true },
+			client,
+			{ push },
+		);
+		expect(pull).toHaveBeenCalledWith(
+			{ projectId: "p1", dir: "docs-mirror", force: false, images: true },
+			client,
+			expect.anything(),
+		);
+		expect(push.mock.calls[0][0]).toMatchObject({ pruneImages: true });
+
+		const tools = getDocMirrorTools();
+		const describe = (name: string) =>
+			tools.find((t) => t.name === name)?.description as string;
+		expect(describe("push_docs")).toContain("are uploaded to the document");
+		expect(describe("pull_docs")).toContain("images: true");
+	});
+
 	it("reports a conflict without marking the call as an error", async () => {
 		const res = await handleDocMirrorTool(
 			"pull_docs",

@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { basename, extname } from "node:path";
+import { basename } from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { PacaAPIViewsClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
+import { guessContentType } from "../utils/doc-files.js";
 import { formatFileSize, formatList } from "../utils/index.js";
 
 const ListTaskAttachmentsSchema = z.object({
@@ -19,45 +20,6 @@ const UploadTaskAttachmentSchema = z.object({
 	fileName: z.string().optional(),
 	contentType: z.string().optional(),
 });
-
-// Minimal extension → MIME map for inferring content_type when the caller
-// doesn't pass one. Kept small and dependency-free; anything unknown falls back
-// to application/octet-stream (a valid, if generic, content type).
-const EXT_CONTENT_TYPES: Record<string, string> = {
-	txt: "text/plain",
-	md: "text/markdown",
-	csv: "text/csv",
-	log: "text/plain",
-	json: "application/json",
-	xml: "application/xml",
-	yml: "application/yaml",
-	yaml: "application/yaml",
-	html: "text/html",
-	htm: "text/html",
-	css: "text/css",
-	js: "text/javascript",
-	pdf: "application/pdf",
-	png: "image/png",
-	jpg: "image/jpeg",
-	jpeg: "image/jpeg",
-	gif: "image/gif",
-	webp: "image/webp",
-	svg: "image/svg+xml",
-	zip: "application/zip",
-	gz: "application/gzip",
-	tar: "application/x-tar",
-	doc: "application/msword",
-	docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-	xls: "application/vnd.ms-excel",
-	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-	ppt: "application/vnd.ms-powerpoint",
-	pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-};
-
-function guessContentType(fileName: string): string {
-	const ext = extname(fileName).slice(1).toLowerCase();
-	return EXT_CONTENT_TYPES[ext] ?? "application/octet-stream";
-}
 
 const GetAttachmentDownloadURLSchema = z.object({
 	projectId: z.string(),

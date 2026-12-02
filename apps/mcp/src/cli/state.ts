@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { DocAsset, DocAssets } from "../utils/doc-files.js";
 
 /** Output for a command: one line at a time. */
 export interface CliIO {
@@ -64,7 +65,7 @@ export const WRITE_TMP_RE = /^\.paca-tmp-w-[0-9a-f]{16}$/;
  *  so a reader never sees half of it. */
 export async function writeFileAtomic(
 	file: string,
-	data: string,
+	data: string | Uint8Array,
 ): Promise<void> {
 	await fs.mkdir(path.dirname(file), { recursive: true });
 	const tmp = path.join(
@@ -197,6 +198,10 @@ export interface PullState {
 	/** Folders (mirror-relative) a pull was moving files out of when it
 	 *  stopped: the next pull removes the ones left empty. */
 	vacating?: string[];
+	/** By document id: the images its mirror file names by a local path
+	 *  (a file pull downloaded next to it, or one push uploaded from it)
+	 *  instead of their `docfile://` URI. */
+	assets?: Record<string, DocAssets>;
 }
 
 export const PULL_STATE_FILE = ".paca-sync.json";
@@ -242,6 +247,9 @@ export interface PushFileState {
 	doc_id?: string;
 	file_sha256: string;
 	etag?: string;
+	/** The local images uploaded to `doc_id`, by their path in the
+	 *  repository ("/" separated). The same bytes are not uploaded again. */
+	images?: Record<string, DocAsset>;
 }
 
 /** Keyed by the repository-relative file path. */

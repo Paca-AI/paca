@@ -1,5 +1,6 @@
 import type {
 	CreateFolderInput,
+	DocFile,
 	DocSource,
 	Document,
 	DocumentActivity,
@@ -10,8 +11,61 @@ import type {
 	SuccessEnvelope,
 	UpdateFolderInput,
 } from "../types/index.js";
+import { fileNameFromUrl } from "../utils/doc-files.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
+import { type UploadInput, uploadFile } from "./upload.js";
+
+/** A document file larger than the caller asked to read. `bytes` is its
+ *  size when the storage said it up front. */
+export class FileTooLargeError extends Error {
+	constructor(
+		readonly fileName: string,
+		readonly bytes?: number,
+	) {
+		super(`${fileName} is larger than the limit`);
+		this.name = "FileTooLargeError";
+	}
+}
+
+/** The body of `response`, read no further than `maxBytes`. */
+async function readUpTo(
+	response: Response,
+	maxBytes: number,
+	fileName: string,
+): Promise<Uint8Array> {
+	const declared = Number(response.headers?.get("content-length"));
+	const reader = response.body?.getReader();
+	if (declared > maxBytes) {
+		await reader?.cancel().catch(() => {});
+		throw new FileTooLargeError(fileName, declared);
+	}
+	if (!reader) {
+		const data = new Uint8Array(await response.arrayBuffer());
+		if (data.byteLength > maxBytes)
+			throw new FileTooLargeError(fileName, data.byteLength);
+		return data;
+	}
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > maxBytes) {
+			await reader.cancel().catch(() => {});
+			throw new FileTooLargeError(fileName);
+		}
+		chunks.push(value);
+	}
+	const data = new Uint8Array(total);
+	let at = 0;
+	for (const c of chunks) {
+		data.set(c, at);
+		at += c.byteLength;
+	}
+	return data;
+}
 
 /** An error answer from the Paca API, with its status, code and details. */
 export class PacaAPIError extends Error {
@@ -502,6 +556,65 @@ export class PacaAPIDocClient {
 	}
 
 	// ==================== Document Files ====================
+
+	/** Uploads a file that belongs to the document, such as an image shown
+	 *  in it (see uploadFile for the flow and for which host the bytes are
+	 *  sent to). The document refers to it as `docfile://` (docFileUri). */
+	async uploadDocFile(
+		projectId: string,
+		docId: string,
+		input: UploadInput,
+	): Promise<DocFile> {
+		// send, not post: a document that is gone (a 404) must be told
+		// apart from any other failure.
+		return uploadFile(
+			async (path, body) => (await this.send("POST", path, body)).data,
+			`/api/v1/projects/${projectId}/docs/${docId}/files`,
+			input,
+		);
+	}
+
+	/**
+	 * Downloads a document file's bytes. There is no API route that streams
+	 * them, so this fetches the presigned URL the API hands out, which
+	 * points at the storage's public host (STORAGE_PUBLIC_URL): a server
+	 * that only reaches Paca's internal hostnames cannot download. The URL
+	 * is a credential for 15 minutes and is never returned or put in an
+	 * error. `fileName` is the name the file was uploaded under, taken from
+	 * the URL's path. With `maxBytes`, a larger file is not read into memory:
+	 * it fails with FileTooLargeError.
+	 */
+	async downloadDocFile(
+		projectId: string,
+		docId: string,
+		fileId: string,
+		maxBytes?: number,
+	): Promise<{ data: Uint8Array; contentType?: string; fileName: string }> {
+		const url = await this.getDocFileDownloadURL(projectId, docId, fileId);
+		if (!url) throw new Error(`No download URL for document file ${fileId}.`);
+		let response: Response;
+		try {
+			response = await fetch(url);
+		} catch (err) {
+			throw new Error(
+				`Downloading document file ${fileId} from object storage failed: ${(err as Error).message}`,
+			);
+		}
+		if (!response.ok) {
+			throw new Error(
+				`Downloading document file ${fileId} from object storage failed: ${response.status} ${response.statusText}`,
+			);
+		}
+		const fileName = fileNameFromUrl(url);
+		return {
+			data:
+				maxBytes === undefined
+					? new Uint8Array(await response.arrayBuffer())
+					: await readUpTo(response, maxBytes, fileName),
+			contentType: response.headers.get("content-type") ?? undefined,
+			fileName,
+		};
+	}
 
 	async getDocFileDownloadURL(
 		projectId: string,
