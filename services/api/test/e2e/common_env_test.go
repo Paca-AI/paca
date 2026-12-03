@@ -459,7 +459,7 @@ func TestMain(m *testing.M) {
 	// as intended.
 	rustfsC, err := testcontainers.GenericContainer(bgCtx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Image: "rustfs/rustfs:1.0.0-rc.6",
+			Image: "rustfs/rustfs:1.0.7",
 			Env: map[string]string{
 				"RUSTFS_ACCESS_KEY": "rustfsadmin",
 				"RUSTFS_SECRET_KEY": "rustfsadmin",

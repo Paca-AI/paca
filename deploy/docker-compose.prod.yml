@@ -220,7 +220,7 @@ services:
   # pulled. Still runs even under --scale rustfs=0 (AWS S3 deployments) — a
   # harmless no-op chown on a volume nothing else ends up using.
   rustfs-init:
-    image: rustfs/rustfs:1.0.0-rc.6
+    image: rustfs/rustfs:1.0.7
     user: root
     entrypoint: ["/bin/sh", "-c", "chown -R 10001:10001 /data/rustfs0"]
     volumes:
@@ -229,7 +229,7 @@ services:
   # ── RustFS (S3-compatible object store) ─────────────────────────────────────
   # Suppress with --scale rustfs=0 when using AWS S3.
   rustfs:
-    image: rustfs/rustfs:1.0.0-rc.6
+    image: rustfs/rustfs:1.0.7
     restart: unless-stopped
     depends_on:
       rustfs-init:
