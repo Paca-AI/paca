@@ -1769,7 +1769,6 @@
 		"links": {
 			"title": "关联任务",
 			"addButton": "添加关联",
-			"openTask": "打开任务",
 			"removeLink": "移除关联",
 			"empty": "暂无关联任务",
 			"errors": {
@@ -1778,8 +1777,18 @@
 				"crossProject": "只能关联同一项目内的任务。",
 				"createFailed": "添加关联失败，请重试。",
 				"notFound": "该关联已被移除。",
-				"deleteFailed": "移除关联失败，请重试。"
-			}
+				"deleteFailed": "移除关联失败，请重试。",
+				"updateFailed": "无法更新关联任务，请重试。"
+			},
+			"types": {
+				"blocks": "阻塞",
+				"isBlockedBy": "被阻塞于",
+				"relatesTo": "关联",
+				"duplicates": "重复",
+				"isDuplicatedBy": "被重复"
+			},
+			"loadMore": "加载更多链接",
+			"loadingMore": "正在加载更多…"
 		},
 		"attachments": {
 			"title": "附件",

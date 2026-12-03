@@ -3,36 +3,60 @@ import {
 	useMutation,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { ExternalLink, Link2, Plus, Trash2 } from "lucide-react";
+import { Ban, Copy, Link2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
+import { Spinner } from "@/components/ui/spinner";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import {
 	createTaskLink,
 	type DisplayLinkType,
 	deleteTaskLink,
-	LINK_TYPE_LABELS,
 	projectTaskLinksKey,
 	type TaskLink,
 	taskLinksQueryOptions,
+	updateTask,
 } from "@/lib/interaction-api";
 import { notifyError } from "@/lib/notify";
+import type { TaskStatus, TaskType } from "@/lib/project-api";
+import { cn } from "@/lib/utils";
 import {
 	AddTaskLinkModal,
 	type AddTaskLinkPayload,
 } from "./add-task-link-modal";
+import { SubtaskRow } from "./subtask-row";
 
 interface TaskLinksSectionProps {
 	projectId: string;
 	taskId: string;
 	taskIdPrefix?: string;
 	canEdit?: boolean;
+	statuses: TaskStatus[];
+	taskTypes?: TaskType[];
+	/** Types a linked task may be switched between (not Epic or Subtask) */
+	normalTaskTypes?: TaskType[];
 	onNavigateToTask?: (taskId: string) => void;
 }
 
 // Groups links by their display type label
 type GroupedLinks = Record<string, TaskLink[]>;
+
+const LINK_TYPE_LABEL_KEYS = {
+	blocks: "taskDetail.links.types.blocks",
+	is_blocked_by: "taskDetail.links.types.isBlockedBy",
+	relates_to: "taskDetail.links.types.relatesTo",
+	duplicates: "taskDetail.links.types.duplicates",
+	is_duplicated_by: "taskDetail.links.types.isDuplicatedBy",
+} as const satisfies Record<DisplayLinkType, string>;
+
+const LINK_TYPE_ICONS = {
+	blocks: { Icon: Ban, className: "" },
+	// The one relationship that holds this task up, so it stands out.
+	is_blocked_by: { Icon: Ban, className: "text-amber-600 dark:text-amber-500" },
+	relates_to: { Icon: Link2, className: "" },
+	duplicates: { Icon: Copy, className: "" },
+	is_duplicated_by: { Icon: Copy, className: "" },
+} as const satisfies Record<DisplayLinkType, unknown>;
 
 const DISPLAY_ORDER: DisplayLinkType[] = [
 	"blocks",
@@ -57,6 +81,9 @@ export function TaskLinksSection({
 	taskId,
 	taskIdPrefix = "",
 	canEdit = true,
+	statuses,
+	taskTypes = [],
+	normalTaskTypes = [],
 	onNavigateToTask,
 }: TaskLinksSectionProps) {
 	const { t } = useTranslation("projects");
@@ -122,6 +149,22 @@ export function TaskLinksSection({
 		},
 	});
 
+	const updateMutation = useMutation({
+		mutationFn: ({
+			linkedTaskId,
+			payload,
+		}: {
+			linkedTaskId: string;
+			payload: Parameters<typeof updateTask>[2];
+		}) => updateTask(projectId, linkedTaskId, payload),
+		// Prefix: refreshes these rows along with the linked task everywhere else.
+		onSuccess: () =>
+			qc.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] }),
+		onError: (err: unknown) => {
+			notifyError(err, t("taskDetail.links.errors.updateFailed"));
+		},
+	});
+
 	function handleAdd(payload: AddTaskLinkPayload) {
 		setModalOpen(false);
 		createMutation.mutate(payload);
@@ -132,105 +175,99 @@ export function TaskLinksSection({
 
 	return (
 		<div className="space-y-3">
-			<div className="flex items-center justify-between">
-				<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground flex items-center gap-2">
-					<span>{t("taskDetail.links.title")}</span>
-					<div className="flex-1 h-px bg-linear-to-r from-border/40 to-transparent" />
-				</h3>
-				{canEdit && (
-					<button
-						type="button"
-						onClick={() => {
-							setModalOpen(true);
-						}}
-						className="flex items-center gap-1.5 rounded-lg bg-primary/8 text-primary/80 hover:bg-primary/15 hover:text-primary px-2.5 py-1.5 text-xs font-semibold transition-all duration-150"
-					>
-						<Plus className="size-3" />
-						{t("taskDetail.links.addButton")}
-					</button>
-				)}
-			</div>
+			<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground flex items-center gap-2">
+				<span>{t("taskDetail.links.title")}</span>
+				<div className="flex-1 h-px bg-linear-to-r from-border/40 to-transparent" />
+			</h3>
 
-			{orderedKeys.length > 0 && (
-				<div className="space-y-3">
-					{orderedKeys.map((displayType) => (
-						<div key={displayType}>
-							<p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/90 mb-1.5 px-0.5">
-								{LINK_TYPE_LABELS[displayType as DisplayLinkType]}
-							</p>
-							<div className="rounded-xl border border-border/50 bg-card/50 divide-y divide-border/50 overflow-hidden">
+			{(links.length > 0 || canEdit) && (
+				<div className="rounded-xl border border-border/50 bg-card/50 divide-y divide-border/50 overflow-hidden">
+					{orderedKeys.map((displayType) => {
+						const { Icon, className } = LINK_TYPE_ICONS[displayType];
+						return (
+							<div key={displayType}>
+								<p
+									className={cn(
+										"flex items-center gap-1.5 px-3.5 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground",
+										className,
+									)}
+								>
+									<Icon aria-hidden="true" className="size-3" />
+									{t(LINK_TYPE_LABEL_KEYS[displayType])}
+								</p>
 								{grouped[displayType].map((link) => {
 									const linkedTask = link.linked_task;
-									const prefix = taskIdPrefix
-										? `${taskIdPrefix}-${linkedTask.task_number}`
-										: `#${linkedTask.task_number}`;
+									const isNormalType = normalTaskTypes.some(
+										(tt) => tt.id === linkedTask.task_type_id,
+									);
 									return (
-										<div
+										<SubtaskRow
 											key={link.id}
-											className="flex items-center gap-3 px-4 py-2.5 group"
-										>
-											<Link2 className="size-3 text-muted-foreground/90 shrink-0" />
-											<span className="shrink-0 text-xs font-mono text-muted-foreground/90">
-												{prefix}
-											</span>
-											{/* biome-ignore lint/a11y/useSemanticElements: span for styling and truncation */}
-											<span
-												role="button"
-												tabIndex={onNavigateToTask ? 0 : -1}
-												className={`flex-1 text-sm text-foreground truncate ${
-													onNavigateToTask
-														? "cursor-pointer hover:text-primary transition-colors duration-100"
-														: ""
-												}`}
-												onClick={() => onNavigateToTask?.(linkedTask.id)}
-												onKeyDown={(e) => {
-													if (e.key === "Enter" || e.key === " ") {
-														e.preventDefault();
-														onNavigateToTask?.(linkedTask.id);
-													}
-												}}
-											>
-												{linkedTask.title}
-											</span>
-											<div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-												{onNavigateToTask && (
-													<button
-														type="button"
-														onClick={() => onNavigateToTask(linkedTask.id)}
-														className="size-6 rounded flex items-center justify-center text-muted-foreground/90 hover:text-foreground hover:bg-muted/30 transition-all duration-100"
-														title={t("taskDetail.links.openTask")}
-													>
-														<ExternalLink className="size-3" />
-													</button>
-												)}
-												{canEdit && (
+											task={{ ...linkedTask, project_id: projectId }}
+											taskIdPrefix={taskIdPrefix}
+											statuses={statuses}
+											taskTypes={isNormalType ? normalTaskTypes : taskTypes}
+											showTypeField
+											canEdit={canEdit}
+											canEditType={isNormalType}
+											onUpdate={(linkedTaskId, payload) =>
+												updateMutation.mutate({ linkedTaskId, payload })
+											}
+											onClick={
+												onNavigateToTask
+													? () => onNavigateToTask(linkedTask.id)
+													: undefined
+											}
+											actions={
+												canEdit && (
 													<button
 														type="button"
 														onClick={() => deleteMutation.mutate(link.id)}
-														className="size-6 rounded flex items-center justify-center text-muted-foreground/90 hover:text-destructive hover:bg-destructive/10 transition-all duration-100"
+														className="size-6 rounded flex items-center justify-center text-muted-foreground/90 hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-150"
 														title={t("taskDetail.links.removeLink")}
+														aria-label={t("taskDetail.links.removeLink")}
 													>
 														<Trash2 className="size-3" />
 													</button>
-												)}
-											</div>
-										</div>
+												)
+											}
+										/>
 									);
 								})}
 							</div>
-						</div>
-					))}
+						);
+					})}
+					{linksQuery.hasNextPage && (
+						<button
+							type="button"
+							onClick={() => void linksQuery.fetchNextPage()}
+							disabled={linksQuery.isFetchingNextPage}
+							className="flex w-full items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-muted-foreground/90 hover:text-primary hover:bg-primary/5 transition-all duration-150 disabled:opacity-50"
+						>
+							{linksQuery.isFetchingNextPage ? (
+								<>
+									<Spinner aria-hidden="true" className="size-3" />
+									{t("taskDetail.links.loadingMore")}
+								</>
+							) : (
+								t("taskDetail.links.loadMore")
+							)}
+						</button>
+					)}
+					{canEdit && (
+						<button
+							type="button"
+							onClick={() => setModalOpen(true)}
+							className="flex items-center gap-1.5 px-4 py-2.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/30 transition-all duration-150 w-full"
+						>
+							<Plus className="size-3" />
+							{t("taskDetail.links.addButton")}
+						</button>
+					)}
 				</div>
 			)}
 
-			<LoadMoreSentinel
-				hasMore={!!linksQuery.hasNextPage}
-				isLoadingMore={linksQuery.isFetchingNextPage}
-				isError={linksQuery.isFetchNextPageError}
-				onLoadMore={() => void linksQuery.fetchNextPage()}
-			/>
-
-			{orderedKeys.length === 0 && (
+			{!canEdit && links.length === 0 && (
 				<div className="flex items-center gap-3 px-1 py-3 text-muted-foreground/90">
 					<Link2 className="size-4 opacity-70" />
 					<p className="text-sm italic">{t("taskDetail.links.empty")}</p>

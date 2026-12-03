@@ -1768,8 +1768,7 @@
 		},
 		"links": {
 			"title": "Linked Tasks",
-			"addButton": "Add Link",
-			"openTask": "Open task",
+			"addButton": "Add link",
 			"removeLink": "Remove link",
 			"empty": "No linked tasks",
 			"errors": {
@@ -1778,8 +1777,18 @@
 				"crossProject": "Tasks can only be linked within the same project.",
 				"createFailed": "Failed to add the link. Please try again.",
 				"notFound": "This link was already removed.",
-				"deleteFailed": "Failed to remove the link. Please try again."
-			}
+				"deleteFailed": "Failed to remove the link. Please try again.",
+				"updateFailed": "Failed to update the linked task. Please try again."
+			},
+			"types": {
+				"blocks": "blocks",
+				"isBlockedBy": "is blocked by",
+				"relatesTo": "relates to",
+				"duplicates": "duplicates",
+				"isDuplicatedBy": "is duplicated by"
+			},
+			"loadMore": "Load more links",
+			"loadingMore": "Loading more…"
 		},
 		"attachments": {
 			"title": "Attachments",

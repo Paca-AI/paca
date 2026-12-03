@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	DropdownMenu,
@@ -24,14 +25,31 @@ type SubtaskUpdatePayload = Partial<{
 	importance: number;
 }>;
 
+/** The task fields a row shows; a linked task's summary carries just these. */
+export type SubtaskRowTask = Pick<
+	Task,
+	| "id"
+	| "project_id"
+	| "task_number"
+	| "title"
+	| "status_id"
+	| "task_type_id"
+	| "assignee_ids"
+	| "importance"
+>;
+
 interface SubtaskRowProps {
-	task: Task;
+	task: SubtaskRowTask;
 	taskIdPrefix?: string;
 	statuses: TaskStatus[];
 	taskTypes?: TaskType[];
-	/** Show the Type field (used for epic's task list) */
+	/** Show the task's type */
 	showTypeField?: boolean;
 	canEdit?: boolean;
+	/** Whether the type can be changed; defaults to whenever the row is editable */
+	canEditType?: boolean;
+	/** Trailing row controls, e.g. removing a link */
+	actions?: ReactNode;
 	onUpdate?: (taskId: string, payload: SubtaskUpdatePayload) => void;
 	onClick?: () => void;
 }
@@ -43,6 +61,8 @@ export function SubtaskRow({
 	taskTypes = [],
 	showTypeField = false,
 	canEdit = true,
+	canEditType = true,
+	actions,
 	onUpdate,
 	onClick,
 }: SubtaskRowProps) {
@@ -63,21 +83,11 @@ export function SubtaskRow({
 		<div
 			onClick={onClick}
 			className={cn(
-				"group flex items-center gap-2.5 px-3.5 py-2 transition-colors duration-150 border-b border-border/50 last:border-0",
+				"@container group flex min-h-11 items-center gap-2.5 pl-3.5 pr-2.5 py-2 transition-colors duration-150 border-b border-border/50 last:border-0",
 				onClick ? "cursor-pointer hover:bg-muted/30" : "hover:bg-muted/20",
 			)}
 		>
-			{/* Task ID */}
-			<span className="w-16 shrink-0 font-[JetBrains_Mono,monospace] text-xs font-semibold text-muted-foreground/90 tracking-wide truncate">
-				{displayId}
-			</span>
-
-			{/* Title */}
-			<span className="flex-1 text-sm font-medium text-foreground truncate min-w-0">
-				{task.title}
-			</span>
-
-			{/* Type — only in epic's task list */}
+			{/* Type, as a leading icon */}
 			{showTypeField && (
 				// biome-ignore lint/a11y/noStaticElementInteractions: cell container stops propagation; inner controls are the interactive elements
 				<div
@@ -88,33 +98,31 @@ export function SubtaskRow({
 					<TaskTypeSelector
 						taskTypes={taskTypes}
 						value={task.task_type_id}
-						canEdit={canEditField && taskTypes.length > 0}
+						canEdit={canEditField && canEditType && taskTypes.length > 0}
 						onChange={(id) => onUpdate?.(task.id, { task_type_id: id })}
-						align="end"
+						align="start"
+						iconOnly
 					/>
 				</div>
 			)}
 
-			{/* Assignee */}
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: cell container stops propagation; inner controls are the interactive elements */}
-			<div
-				className="shrink-0 flex items-center justify-center"
-				onClick={(e) => e.stopPropagation()}
-				onKeyDown={(e) => e.stopPropagation()}
+			{/* Task ID */}
+			<span className="w-16 @max-lg:w-14 shrink-0 font-[JetBrains_Mono,monospace] text-xs font-semibold text-muted-foreground/90 tracking-wide truncate">
+				{displayId}
+			</span>
+
+			{/* Title */}
+			<span
+				className="flex-1 text-sm font-medium text-foreground truncate min-w-0"
+				title={task.title}
 			>
-				<AssigneePicker
-					projectId={task.project_id}
-					assigneeIds={task.assignee_ids ?? []}
-					canEdit={canEditField}
-					align="end"
-					onChange={(patch) => onUpdate?.(task.id, patch)}
-				/>
-			</div>
+				{task.title}
+			</span>
 
 			{/* Priority */}
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: cell container stops propagation; inner controls are the interactive elements */}
 			<div
-				className="shrink-0 w-16 flex items-center"
+				className="shrink-0 w-20 @max-lg:w-4 flex items-center"
 				onClick={(e) => e.stopPropagation()}
 				onKeyDown={(e) => e.stopPropagation()}
 			>
@@ -128,7 +136,7 @@ export function SubtaskRow({
 										style={{ background: priority.color }}
 									/>
 									<span
-										className="text-xs font-medium truncate"
+										className="text-xs font-medium truncate @max-lg:sr-only"
 										style={{ color: priority.color }}
 									>
 										{t(priority.labelKey)}
@@ -168,7 +176,7 @@ export function SubtaskRow({
 							style={{ background: priority.color }}
 						/>
 						<span
-							className="text-xs font-medium truncate"
+							className="text-xs font-medium truncate @max-lg:sr-only"
 							style={{ color: priority.color }}
 						>
 							{t(priority.labelKey)}
@@ -182,7 +190,7 @@ export function SubtaskRow({
 			{/* Status */}
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: cell container stops propagation; inner controls are the interactive elements */}
 			<div
-				className="shrink-0 w-24 flex items-center"
+				className="shrink-0 w-28 @max-lg:w-24 flex items-center"
 				onClick={(e) => e.stopPropagation()}
 				onKeyDown={(e) => e.stopPropagation()}
 			>
@@ -232,6 +240,32 @@ export function SubtaskRow({
 				) : (
 					<span className="text-xs text-muted-foreground/90">—</span>
 				)}
+			</div>
+
+			{/* Assignee */}
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: cell container stops propagation; inner controls are the interactive elements */}
+			<div
+				className="shrink-0 w-20 @max-lg:w-12 flex items-center justify-end"
+				onClick={(e) => e.stopPropagation()}
+				onKeyDown={(e) => e.stopPropagation()}
+			>
+				<AssigneePicker
+					projectId={task.project_id}
+					assigneeIds={task.assignee_ids ?? []}
+					canEdit={canEditField}
+					align="end"
+					onChange={(patch) => onUpdate?.(task.id, patch)}
+				/>
+			</div>
+
+			{/* Always reserved, so columns line up between rows with and without actions */}
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: cell container stops propagation; inner controls are the interactive elements */}
+			<div
+				className="shrink-0 w-6 flex items-center justify-center"
+				onClick={(e) => e.stopPropagation()}
+				onKeyDown={(e) => e.stopPropagation()}
+			>
+				{actions}
 			</div>
 		</div>
 	);

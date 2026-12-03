@@ -1769,7 +1769,6 @@
 		"links": {
 			"title": "関連タスク",
 			"addButton": "リンクを追加",
-			"openTask": "タスクを開く",
 			"removeLink": "リンクを削除",
 			"empty": "関連タスクはありません",
 			"errors": {
@@ -1778,8 +1777,18 @@
 				"crossProject": "タスクは同じプロジェクト内でのみリンクできます。",
 				"createFailed": "リンクの追加に失敗しました。もう一度お試しください。",
 				"notFound": "このリンクは既に削除されています。",
-				"deleteFailed": "リンクの削除に失敗しました。もう一度お試しください。"
-			}
+				"deleteFailed": "リンクの削除に失敗しました。もう一度お試しください。",
+				"updateFailed": "リンクされたタスクを更新できませんでした。もう一度お試しください。"
+			},
+			"types": {
+				"blocks": "ブロックしている",
+				"isBlockedBy": "ブロックされている",
+				"relatesTo": "関連する",
+				"duplicates": "重複している",
+				"isDuplicatedBy": "重複されている"
+			},
+			"loadMore": "リンクをさらに読み込む",
+			"loadingMore": "読み込み中…"
 		},
 		"attachments": {
 			"title": "添付ファイル",

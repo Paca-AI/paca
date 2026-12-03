@@ -33,11 +33,12 @@ type taskLinkWithTaskRow struct {
 	CreatedBy    *string   `db:"created_by"`
 	CreatedAt    time.Time `db:"created_at"`
 	// linked task columns (the "other" side of the link)
-	LinkedTaskID       string  `db:"linked_task_id"`
-	LinkedTaskNumber   int64   `db:"linked_task_number"`
-	LinkedTaskTitle    string  `db:"linked_task_title"`
-	LinkedTaskStatusID *string `db:"linked_task_status_id"`
-	LinkedTaskTypeID   *string `db:"linked_task_type_id"`
+	LinkedTaskID         string  `db:"linked_task_id"`
+	LinkedTaskNumber     int64   `db:"linked_task_number"`
+	LinkedTaskTitle      string  `db:"linked_task_title"`
+	LinkedTaskStatusID   *string `db:"linked_task_status_id"`
+	LinkedTaskTypeID     *string `db:"linked_task_type_id"`
+	LinkedTaskImportance int     `db:"linked_task_importance"`
 	// perspective: "source" means the queried task is the source, "target" means it's the target
 	Perspective string `db:"perspective"`
 }
@@ -65,6 +66,7 @@ const taskLinkSelect = `
 		    linked.title        AS linked_task_title,
 		    linked.status_id    AS linked_task_status_id,
 		    linked.task_type_id AS linked_task_type_id,
+		    linked.importance   AS linked_task_importance,
 		    CASE WHEN tl.source_task_id = $1 THEN 'source' ELSE 'target' END AS perspective
 		FROM task_links tl
 		JOIN tasks linked ON linked.id = CASE
@@ -116,7 +118,13 @@ func (r *TaskLinkRepository) ListTaskLinks(ctx context.Context, taskID uuid.UUID
 		rows = rows[:limit]
 	}
 	links, err := taskLinksFromRows(rows)
-	return links, hasMore, total, err
+	if err != nil {
+		return nil, false, 0, err
+	}
+	if err := r.attachLinkedAssigneeIDs(ctx, links); err != nil {
+		return nil, false, 0, err
+	}
+	return links, hasMore, total, nil
 }
 
 // ListAllTaskLinks returns every link where taskID is either source or target,
@@ -126,7 +134,35 @@ func (r *TaskLinkRepository) ListAllTaskLinks(ctx context.Context, taskID uuid.U
 	if err := r.db.SelectContext(ctx, &rows, taskLinkSelect+` ORDER BY tl.created_at ASC, tl.id ASC`, taskID.String()); err != nil {
 		return nil, err
 	}
-	return taskLinksFromRows(rows)
+	links, err := taskLinksFromRows(rows)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.attachLinkedAssigneeIDs(ctx, links); err != nil {
+		return nil, err
+	}
+	return links, nil
+}
+
+// attachLinkedAssigneeIDs batch-loads the assignees of the linked tasks.
+func (r *TaskLinkRepository) attachLinkedAssigneeIDs(ctx context.Context, links []*taskdom.TaskLink) error {
+	// Two links may point at the same task, so load each id once.
+	unique := make(map[uuid.UUID]*taskdom.Task, len(links))
+	list := make([]*taskdom.Task, 0, len(links))
+	for _, l := range links {
+		if _, ok := unique[l.LinkedTask.ID]; !ok {
+			t := &taskdom.Task{ID: l.LinkedTask.ID}
+			unique[t.ID] = t
+			list = append(list, t)
+		}
+	}
+	if err := NewTaskRepository(r.db).attachAssigneeIDs(ctx, list); err != nil {
+		return err
+	}
+	for _, l := range links {
+		l.LinkedTask.AssigneeIDs = unique[l.LinkedTask.ID].AssigneeIDs
+	}
+	return nil
 }
 
 // ListProjectTaskLinks returns one page of the project's links of linkType
@@ -370,6 +406,7 @@ func (row *taskLinkWithTaskRow) toDomain() (*taskdom.TaskLink, error) {
 		Title:      row.LinkedTaskTitle,
 		StatusID:   linkedStatusID,
 		TaskTypeID: linkedTypeID,
+		Importance: row.LinkedTaskImportance,
 	}
 
 	// Compute the display label from the queried task's perspective.
