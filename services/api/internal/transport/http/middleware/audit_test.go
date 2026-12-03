@@ -156,6 +156,31 @@ func TestAudit_OversizedOrNonJSONBodyIsNotKept(t *testing.T) {
 	}
 }
 
+// A group middleware that refuses before the route's handler is reached
+// leaves chi with only the wildcard pattern; the entry must still name what
+// was attempted.
+func TestAudit_NamesTheActionWhenRefusedBeforeRouting(t *testing.T) {
+	rec := &fakeAuditRecorder{}
+	r := chi.NewRouter()
+	r.Route("/api/v1/admin", func(r chi.Router) {
+		r.Use(Audit(rec))
+		r.Use(func(http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+		})
+		r.Put("/users/{userId}/roles", readBodyOK)
+	})
+	id := uuid.New().String()
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "/api/v1/admin/users/"+id+"/roles", nil))
+
+	if len(rec.entries) != 1 {
+		t.Fatalf("expected 1 entry, got %d", len(rec.entries))
+	}
+	e := rec.entries[0]
+	if e.Action != "users.roles:replace" || e.Route != "/api/v1/admin/users/{id}/roles" || e.Outcome != auditdom.OutcomeDenied {
+		t.Fatalf("got action %q route %q outcome %s", e.Action, e.Route, e.Outcome)
+	}
+}
+
 func TestAuditResource(t *testing.T) {
 	cases := map[string]string{
 		"/api/v1/admin/users/{userId}/roles":                                 "users.roles",

@@ -98,8 +98,12 @@ func Audit(rec AuditRecorder) func(http.Handler) http.Handler {
 					entry.TargetID = truncate(rctx.URLParams.Values[n-1], 200)
 				}
 			}
-			if entry.Route == "" {
-				entry.Route = r.URL.Path
+			// A middleware that refuses the request before routing reaches a
+			// handler (RequireFreshPassword, say) leaves only the group's
+			// wildcard pattern. Fall back to the path itself, with ids
+			// collapsed, so the entry still says what was attempted.
+			if entry.Route == "" || strings.Contains(entry.Route, "*") {
+				entry.Route = auditPathPattern(r.URL.Path)
 			}
 			entry.Resource = AuditResource(entry.Route)
 			entry.Action = entry.Resource + ":" + auditVerb(r.Method)
@@ -143,6 +147,23 @@ func AuditResource(route string) string {
 		return "unknown"
 	}
 	return strings.Join(parts, ".")
+}
+
+// auditIDSegment matches a path segment that is an id rather than a name: a
+// UUID or a number.
+var auditIDSegment = regexp.MustCompile(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]+)$`)
+
+// auditPathPattern turns a concrete path into a pattern-like one by replacing
+// id segments with "{id}", so AuditResource sees the same shape it gets from
+// a matched route.
+func auditPathPattern(path string) string {
+	segs := strings.Split(path, "/")
+	for i, seg := range segs {
+		if auditIDSegment.MatchString(seg) {
+			segs[i] = "{id}"
+		}
+	}
+	return strings.Join(segs, "/")
 }
 
 func auditVerb(method string) string {
