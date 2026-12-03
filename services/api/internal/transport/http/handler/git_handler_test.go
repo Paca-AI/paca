@@ -787,3 +787,23 @@ func TestGitHandler_ListAvailableRepositories_Errors(t *testing.T) {
 		t.Fatalf("forbidden: %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestProviderDetail_NeverCutsARuneInHalf(t *testing.T) {
+	cases := map[string]struct {
+		msg  string
+		want string
+	}{
+		"empty":          {"  ", ""},
+		"short enough":   {"head branch not found", ": head branch not found"},
+		"ascii over cap": {strings.Repeat("a", 301), ": " + strings.Repeat("a", 300) + "…"},
+		"é across cap":   {strings.Repeat("a", 299) + "éé", ": " + strings.Repeat("a", 299) + "é…"},
+		"emoji over cap": {strings.Repeat("👍", 301), ": " + strings.Repeat("👍", 300) + "…"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := providerDetail(&gitprovider.Error{Message: tc.msg}); got != tc.want {
+				t.Fatalf("providerDetail(%q) = %q, want %q", tc.msg, got, tc.want)
+			}
+		})
+	}
+}
