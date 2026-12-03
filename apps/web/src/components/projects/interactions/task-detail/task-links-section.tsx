@@ -33,7 +33,7 @@ interface TaskLinksSectionProps {
 	canEdit?: boolean;
 	statuses: TaskStatus[];
 	taskTypes?: TaskType[];
-	/** Types a linked task may be switched between (not Epic or Subtask) */
+	/** Types a linked task may be switched between (all but Epic) */
 	normalTaskTypes?: TaskType[];
 	onNavigateToTask?: (taskId: string) => void;
 }
@@ -197,8 +197,8 @@ export function TaskLinksSection({
 								</p>
 								{grouped[displayType].map((link) => {
 									const linkedTask = link.linked_task;
-									// An Epic's or Subtask's type is tied to its place
-									// in the hierarchy; only normal or missing ones change.
+									// Epic is the one type tied to the task's place in the
+									// hierarchy; normal or missing types can change.
 									const typeEditable =
 										!linkedTask.task_type_id ||
 										normalTaskTypes.some(
