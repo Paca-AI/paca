@@ -1512,6 +1512,11 @@
 				"button": "Exportar projeto",
 				"inProgress": "Exportando…"
 			}
+		},
+		"blockingLinks": {
+			"title": "Concluir primeiro as tarefas bloqueadoras",
+			"description": "Uma tarefa não pode ir para um status concluído enquanto uma tarefa que a bloqueia ainda estiver aberta. Vale para o quadro, os detalhes da tarefa, as automações e a API.",
+			"updateFailed": "Não foi possível atualizar esta configuração."
 		}
 	},
 	"taskStatuses": {
@@ -1778,7 +1783,8 @@
 				"createFailed": "Falha ao adicionar o vínculo. Tente novamente.",
 				"notFound": "Este vínculo já havia sido removido.",
 				"deleteFailed": "Falha ao remover o vínculo. Tente novamente.",
-				"updateFailed": "Falha ao atualizar a tarefa vinculada. Tente novamente."
+				"updateFailed": "Falha ao atualizar a tarefa vinculada. Tente novamente.",
+				"cycle": "Essas tarefas bloqueariam umas às outras em ciclo."
 			},
 			"types": {
 				"blocks": "bloqueia",

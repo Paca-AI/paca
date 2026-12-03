@@ -125,6 +125,10 @@ export function TaskLinksSection({
 				notifyError(err, t("taskDetail.links.errors.crossProject"));
 				return;
 			}
+			if (code === ApiErrorCode.TaskLinkCycle) {
+				notifyError(err, t("taskDetail.links.errors.cycle"));
+				return;
+			}
 			notifyError(err, t("taskDetail.links.errors.createFailed"));
 		},
 	});

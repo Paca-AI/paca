@@ -41,7 +41,19 @@ type TaskLinkRepository interface {
 	// in the same transaction with both task rows locked, so concurrent
 	// attempts to link the same pair of tasks serialize instead of racing
 	// past the duplicate check.
+	//
+	// For a blocks link it also refuses (with ErrTaskLinkCycle) a link that
+	// would close a loop of blocks links; that check runs under a per-project
+	// lock so concurrent requests cannot together form a cycle.
 	CreateTaskLinkIfNotExists(ctx context.Context, l *TaskLink) (created bool, err error)
+	// ListOpenBlockerNumbers returns the task numbers of live tasks that block
+	// taskID (blocks links targeting it) and are not in a done-category
+	// status, ascending.
+	ListOpenBlockerNumbers(ctx context.Context, taskID uuid.UUID) ([]int64, error)
+	// ProjectEnforcesBlockingLinks reports whether the project has opted in to
+	// refusing completion of tasks with open blockers (projects.settings key
+	// "enforce_blocking_links"). Off by default.
+	ProjectEnforcesBlockingLinks(ctx context.Context, projectID uuid.UUID) (bool, error)
 	// DeleteTaskLink removes the link identified by id.
 	DeleteTaskLink(ctx context.Context, id uuid.UUID) error
 }

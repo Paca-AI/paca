@@ -1512,6 +1512,11 @@
 				"button": "Exporter le projet",
 				"inProgress": "Export en cours…"
 			}
+		},
+		"blockingLinks": {
+			"title": "Terminer d'abord les tâches bloquantes",
+			"description": "Une tâche ne peut pas passer à un statut terminé tant qu'une tâche qui la bloque est encore ouverte. S'applique au tableau, aux détails de la tâche, aux automatisations et à l'API.",
+			"updateFailed": "Impossible de mettre à jour ce paramètre."
 		}
 	},
 	"taskStatuses": {
@@ -1778,7 +1783,8 @@
 				"createFailed": "Échec de l'ajout du lien. Veuillez réessayer.",
 				"notFound": "Ce lien a déjà été supprimé.",
 				"deleteFailed": "Échec de la suppression du lien. Veuillez réessayer.",
-				"updateFailed": "Impossible de mettre à jour la tâche liée. Veuillez réessayer."
+				"updateFailed": "Impossible de mettre à jour la tâche liée. Veuillez réessayer.",
+				"cycle": "Ces tâches se bloqueraient mutuellement en boucle."
 			},
 			"types": {
 				"blocks": "bloque",

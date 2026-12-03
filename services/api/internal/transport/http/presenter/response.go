@@ -141,6 +141,15 @@ func Error(w http.ResponseWriter, r *http.Request, err error) {
 			}
 		}
 	}
+	// A refused completion names the open blockers, e.g. "12,15".
+	var blocked *taskdom.BlockedByOpenTasksError
+	if details == nil && errors.As(err, &blocked) {
+		nums := make([]string, len(blocked.TaskNumbers))
+		for i, n := range blocked.TaskNumbers {
+			nums[i] = strconv.FormatInt(n, 10)
+		}
+		details = map[string]string{"blocking_task_numbers": strings.Join(nums, ",")}
+	}
 	var fieldErr *agentdom.FieldNotSupportedError
 	if details == nil && errors.As(err, &fieldErr) {
 		details = map[string]string{"fields": strings.Join(fieldErr.Fields, ",")}
@@ -306,6 +315,10 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeTaskCannotBeOwnParent
 	case errors.Is(err, taskdom.ErrTaskParentCycleDetected):
 		return http.StatusBadRequest, apierr.CodeTaskParentCycleDetected
+	case errors.Is(err, taskdom.ErrTaskLinkCycle):
+		return http.StatusConflict, apierr.CodeTaskLinkCycle
+	case errors.Is(err, taskdom.ErrTaskBlockedByOpenTasks):
+		return http.StatusConflict, apierr.CodeTaskBlockedByOpenTasks
 	case errors.Is(err, taskdom.ErrTaskAssignmentModeInvalid):
 		return http.StatusBadRequest, apierr.CodeTaskAssignmentModeInvalid
 	case errors.Is(err, taskdom.ErrTypeNotFound):
@@ -803,6 +816,8 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeViewIsLastView,
 		apierr.CodeSprintAlreadyComplete,
 		apierr.CodeTaskLinkDuplicate,
+		apierr.CodeTaskLinkCycle,
+		apierr.CodeTaskBlockedByOpenTasks,
 		apierr.CodeCustomFieldKeyTaken,
 		apierr.CodeTaskTypeNameReserved,
 		apierr.CodeTaskStatusInUseByAutomation:

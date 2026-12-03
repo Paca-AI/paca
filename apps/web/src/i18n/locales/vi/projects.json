@@ -1512,6 +1512,11 @@
 				"button": "Xuất dự án",
 				"inProgress": "Đang xuất…"
 			}
+		},
+		"blockingLinks": {
+			"title": "Hoàn thành công việc chặn trước",
+			"description": "Không thể chuyển một công việc sang trạng thái hoàn thành khi công việc chặn nó vẫn còn mở. Áp dụng cho bảng, chi tiết công việc, tự động hóa và API.",
+			"updateFailed": "Không thể cập nhật cài đặt này."
 		}
 	},
 	"taskStatuses": {
@@ -1778,7 +1783,8 @@
 				"createFailed": "Không thể thêm liên kết. Vui lòng thử lại.",
 				"notFound": "Liên kết này đã bị gỡ bỏ.",
 				"deleteFailed": "Không thể gỡ liên kết. Vui lòng thử lại.",
-				"updateFailed": "Không thể cập nhật công việc liên kết. Vui lòng thử lại."
+				"updateFailed": "Không thể cập nhật công việc liên kết. Vui lòng thử lại.",
+				"cycle": "Các công việc này sẽ chặn lẫn nhau thành vòng lặp."
 			},
 			"types": {
 				"blocks": "chặn",

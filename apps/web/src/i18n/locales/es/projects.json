@@ -1512,6 +1512,11 @@
 				"button": "Exportar proyecto",
 				"inProgress": "Exportando…"
 			}
+		},
+		"blockingLinks": {
+			"title": "Terminar primero las tareas bloqueantes",
+			"description": "Una tarea no puede pasar a un estado de completada mientras una tarea que la bloquea siga abierta. Se aplica al tablero, los detalles de la tarea, las automatizaciones y la API.",
+			"updateFailed": "No se pudo actualizar este ajuste."
 		}
 	},
 	"taskStatuses": {
@@ -1778,7 +1783,8 @@
 				"createFailed": "No se pudo añadir el vínculo. Inténtalo de nuevo.",
 				"notFound": "Este vínculo ya se había eliminado.",
 				"deleteFailed": "No se pudo eliminar el vínculo. Inténtalo de nuevo.",
-				"updateFailed": "No se pudo actualizar la tarea enlazada. Inténtalo de nuevo."
+				"updateFailed": "No se pudo actualizar la tarea enlazada. Inténtalo de nuevo.",
+				"cycle": "Estas tareas se bloquearían entre sí en un ciclo."
 			},
 			"types": {
 				"blocks": "bloquea",

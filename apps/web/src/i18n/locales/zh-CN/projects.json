@@ -1512,6 +1512,11 @@
 				"button": "导出项目",
 				"inProgress": "正在导出…"
 			}
+		},
+		"blockingLinks": {
+			"title": "先完成阻塞任务",
+			"description": "当阻塞它的任务仍未完成时，任务无法移入已完成状态。适用于看板、任务详情、自动化和 API。",
+			"updateFailed": "无法更新此设置。"
 		}
 	},
 	"taskStatuses": {
@@ -1778,7 +1783,8 @@
 				"createFailed": "添加关联失败，请重试。",
 				"notFound": "该关联已被移除。",
 				"deleteFailed": "移除关联失败，请重试。",
-				"updateFailed": "无法更新关联任务，请重试。"
+				"updateFailed": "无法更新关联任务，请重试。",
+				"cycle": "这些任务将循环互相阻塞。"
 			},
 			"types": {
 				"blocks": "阻塞",

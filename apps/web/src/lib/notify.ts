@@ -1,8 +1,36 @@
 import { toast } from "@/components/ui/toast";
 import i18n from "@/i18n";
-import { getApiErrorMessage, isForbiddenError } from "@/lib/api-error";
+import {
+	ApiErrorCode,
+	getApiErrorCode,
+	getApiErrorDetails,
+	getApiErrorMessage,
+	isForbiddenError,
+} from "@/lib/api-error";
 import { draftFromError, openIssue } from "@/lib/feedback";
 import { isFeedbackEnabledCached } from "@/lib/settings-api";
+
+/**
+ * A translated description for API errors whose server message would
+ * otherwise show in English wherever the error surfaces (board drag, status
+ * picker, automation), or null to fall back to the server's message.
+ */
+function localizedErrorDescription(error: unknown): string | null {
+	const code = getApiErrorCode(error);
+	if (code === ApiErrorCode.TaskBlockedByOpenTasks) {
+		const numbers = getApiErrorDetails(error)?.blocking_task_numbers ?? "";
+		const list = numbers
+			.split(",")
+			.filter(Boolean)
+			.map((n) => `#${n}`)
+			.join(", ");
+		return i18n.t("common.errors.taskBlockedByOpenTasks", { tasks: list });
+	}
+	if (code === ApiErrorCode.TaskLinkCycle) {
+		return i18n.t("common.errors.taskLinkCycle");
+	}
+	return null;
+}
 
 /**
  * Error toast. When there is an underlying `error` it also offers a
@@ -32,7 +60,9 @@ export function showErrorToast({
 		description !== undefined
 			? description || undefined
 			: error !== undefined
-				? (getApiErrorMessage(error) ?? undefined)
+				? (localizedErrorDescription(error) ??
+					getApiErrorMessage(error) ??
+					undefined)
 				: undefined;
 	toast.add({
 		type: "error",
