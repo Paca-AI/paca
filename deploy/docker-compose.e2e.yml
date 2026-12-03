@@ -206,7 +206,7 @@ services:
   # before rustfs starts; it reuses the same image so nothing extra is
   # pulled.
   rustfs-init:
-    image: rustfs/rustfs:1.0.0-rc.6
+    image: rustfs/rustfs:1.0.7
     user: root
     entrypoint: ["/bin/sh", "-c", "chown -R 10001:10001 /data/rustfs0"]
     volumes:
@@ -214,7 +214,7 @@ services:
 
   # RustFS — S3-compatible object store for E2E tests.
   rustfs:
-    image: rustfs/rustfs:1.0.0-rc.6
+    image: rustfs/rustfs:1.0.7
     restart: unless-stopped
     depends_on:
       rustfs-init:

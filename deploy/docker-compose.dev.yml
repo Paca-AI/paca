@@ -285,7 +285,7 @@ services:
   # pulled, and only ever needs to run once per volume (a no-op chown on
   # every later `up` after that).
   rustfs-init:
-    image: rustfs/rustfs:1.0.0-rc.6
+    image: rustfs/rustfs:1.0.7
     user: root
     entrypoint: ["/bin/sh", "-c", "chown -R 10001:10001 /data/rustfs0"]
     volumes:
@@ -294,7 +294,7 @@ services:
   # RustFS — S3-compatible object store for development.
   # Swap for AWS S3 in production by updating STORAGE_* env vars in the API service.
   rustfs:
-    image: rustfs/rustfs:1.0.0-rc.6
+    image: rustfs/rustfs:1.0.7
     depends_on:
       rustfs-init:
         condition: service_completed_successfully

@@ -20,7 +20,7 @@ sources:
 # alongside the "image" note above when upgrading RustFS.
 dependencies:
   - name: rustfs
-    version: "1.0.0-rc.6"
+    version: "1.0.7"
     repository: https://charts.rustfs.com
     condition: rustfs.enabled
   # Off by default — only needed on clusters whose default StorageClass is
