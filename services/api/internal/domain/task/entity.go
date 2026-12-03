@@ -197,7 +197,8 @@ type LinkedTaskSummary struct {
 	StatusID   *uuid.UUID
 	TaskTypeID *uuid.UUID
 	Importance int
-	// AssigneeIDs is ordered by assignment time and never nil on read.
+	// AssigneeIDs is ordered by assignment time. Only the paged link listing
+	// loads it.
 	AssigneeIDs []uuid.UUID
 }
 

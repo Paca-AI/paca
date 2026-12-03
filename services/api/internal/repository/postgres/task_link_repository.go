@@ -128,20 +128,14 @@ func (r *TaskLinkRepository) ListTaskLinks(ctx context.Context, taskID uuid.UUID
 }
 
 // ListAllTaskLinks returns every link where taskID is either source or target,
-// oldest first. Not exposed over the API.
+// oldest first. Not exposed over the API, so the linked tasks' assignees are
+// not loaded.
 func (r *TaskLinkRepository) ListAllTaskLinks(ctx context.Context, taskID uuid.UUID) ([]*taskdom.TaskLink, error) {
 	var rows []taskLinkWithTaskRow
 	if err := r.db.SelectContext(ctx, &rows, taskLinkSelect+` ORDER BY tl.created_at ASC, tl.id ASC`, taskID.String()); err != nil {
 		return nil, err
 	}
-	links, err := taskLinksFromRows(rows)
-	if err != nil {
-		return nil, err
-	}
-	if err := r.attachLinkedAssigneeIDs(ctx, links); err != nil {
-		return nil, err
-	}
-	return links, nil
+	return taskLinksFromRows(rows)
 }
 
 // attachLinkedAssigneeIDs batch-loads the assignees of the linked tasks.

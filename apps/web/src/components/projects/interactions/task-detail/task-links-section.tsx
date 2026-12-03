@@ -197,19 +197,23 @@ export function TaskLinksSection({
 								</p>
 								{grouped[displayType].map((link) => {
 									const linkedTask = link.linked_task;
-									const isNormalType = normalTaskTypes.some(
-										(tt) => tt.id === linkedTask.task_type_id,
-									);
+									// An Epic's or Subtask's type is tied to its place
+									// in the hierarchy; only normal or missing ones change.
+									const typeEditable =
+										!linkedTask.task_type_id ||
+										normalTaskTypes.some(
+											(tt) => tt.id === linkedTask.task_type_id,
+										);
 									return (
 										<SubtaskRow
 											key={link.id}
 											task={{ ...linkedTask, project_id: projectId }}
 											taskIdPrefix={taskIdPrefix}
 											statuses={statuses}
-											taskTypes={isNormalType ? normalTaskTypes : taskTypes}
+											taskTypes={typeEditable ? normalTaskTypes : taskTypes}
 											showTypeField
 											canEdit={canEdit}
-											canEditType={isNormalType}
+											canEditType={typeEditable}
 											onUpdate={(linkedTaskId, payload) =>
 												updateMutation.mutate({ linkedTaskId, payload })
 											}

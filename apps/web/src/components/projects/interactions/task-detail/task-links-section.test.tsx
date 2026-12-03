@@ -8,6 +8,7 @@ import {
 	listTaskLinks,
 	type TaskLink,
 } from "@/lib/interaction-api";
+import type { TaskType } from "@/lib/project-api";
 import { TaskLinksSection } from "./task-links-section";
 
 vi.mock("@/lib/interaction-api", async (importOriginal) => {
@@ -42,7 +43,11 @@ const link: TaskLink = {
 };
 
 function renderSection(
-	props: { canEdit?: boolean; onNavigateToTask?: (id: string) => void } = {},
+	props: {
+		canEdit?: boolean;
+		normalTaskTypes?: TaskType[];
+		onNavigateToTask?: (id: string) => void;
+	} = {},
 ) {
 	const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return render(
@@ -78,6 +83,28 @@ describe("TaskLinksSection", () => {
 		expect(screen.getByText("is blocked by")).toBeInTheDocument();
 		expect(screen.getByText("PRJ-7")).toBeInTheDocument();
 		expect(onNavigateToTask).toHaveBeenCalledWith("t2");
+	});
+
+	it("opens a linked task from the keyboard", async () => {
+		const onNavigateToTask = vi.fn();
+		renderSection({ onNavigateToTask });
+
+		(await screen.findByRole("button", { name: "Ship the API" })).focus();
+		await userEvent.keyboard("{Enter}");
+
+		expect(onNavigateToTask).toHaveBeenCalledExactlyOnceWith("t2");
+	});
+
+	it("lets an untyped linked task be given a normal type", async () => {
+		renderSection({
+			normalTaskTypes: [{ id: "y1", name: "Chore" } as TaskType],
+		});
+
+		await userEvent.click(
+			await screen.findByRole("button", { name: "No Type" }),
+		);
+
+		expect(await screen.findByText("Chore")).toBeInTheDocument();
 	});
 
 	it("removes a link without opening the task", async () => {

@@ -59,6 +59,7 @@ vi.mock("@tanstack/react-query", async () => {
 			setQueryData: mocks.setQueryData,
 			setQueriesData: mocks.setQueriesData,
 			removeQueries: mocks.removeQueries,
+			getQueryCache: () => ({ findAll: () => [] }),
 		}),
 	};
 });

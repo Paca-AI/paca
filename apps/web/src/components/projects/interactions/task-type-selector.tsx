@@ -45,7 +45,8 @@ export function TaskTypeSelector({
 			}
 		: undefined;
 
-	const label = taskType?.name ?? t("board.taskTypeSelector.noType");
+	// Spelled out: the dash a badge shows would not name an icon.
+	const label = taskType?.name ?? t("viewUtils.groups.noType");
 	const badgeClass = cn(
 		"inline-flex items-center rounded-md text-xs font-bold leading-tight tracking-wide border truncate max-w-full",
 		iconOnly ? "size-6 shrink-0 justify-center" : "gap-1.5 px-2 py-0.5",

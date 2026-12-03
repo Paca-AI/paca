@@ -111,13 +111,24 @@ export function SubtaskRow({
 				{displayId}
 			</span>
 
-			{/* Title */}
-			<span
-				className="flex-1 text-sm font-medium text-foreground truncate min-w-0"
-				title={task.title}
-			>
-				{task.title}
-			</span>
+			{/* Title. A button when the row opens the task, so the keyboard can too:
+			    its click bubbles to the row's handler. */}
+			{onClick ? (
+				<button
+					type="button"
+					className="flex-1 min-w-0 truncate rounded-sm text-left text-sm font-medium text-foreground cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+					title={task.title}
+				>
+					{task.title}
+				</button>
+			) : (
+				<span
+					className="flex-1 text-sm font-medium text-foreground truncate min-w-0"
+					title={task.title}
+				>
+					{task.title}
+				</span>
+			)}
 
 			{/* Priority */}
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: cell container stops propagation; inner controls are the interactive elements */}
