@@ -43,6 +43,7 @@ const PREVIEW_LOCALES = {
 	fr: "en-US",
 	ru: "en-US",
 	"pt-BR": "en-US",
+	ka: "en-US",
 } as const;
 
 /**
