@@ -1769,7 +1769,6 @@
 		"links": {
 			"title": "Tarefas vinculadas",
 			"addButton": "Adicionar vínculo",
-			"openTask": "Abrir tarefa",
 			"removeLink": "Remover vínculo",
 			"empty": "Nenhuma tarefa vinculada",
 			"errors": {
@@ -1778,8 +1777,18 @@
 				"crossProject": "As tarefas só podem ser vinculadas dentro do mesmo projeto.",
 				"createFailed": "Falha ao adicionar o vínculo. Tente novamente.",
 				"notFound": "Este vínculo já havia sido removido.",
-				"deleteFailed": "Falha ao remover o vínculo. Tente novamente."
-			}
+				"deleteFailed": "Falha ao remover o vínculo. Tente novamente.",
+				"updateFailed": "Falha ao atualizar a tarefa vinculada. Tente novamente."
+			},
+			"types": {
+				"blocks": "bloqueia",
+				"isBlockedBy": "está bloqueada por",
+				"relatesTo": "relaciona-se com",
+				"duplicates": "duplica",
+				"isDuplicatedBy": "é duplicada por"
+			},
+			"loadMore": "Carregar mais links",
+			"loadingMore": "Carregando mais…"
 		},
 		"attachments": {
 			"title": "Anexos",

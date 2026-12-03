@@ -13,6 +13,7 @@ function route(
 		setQueryData: vi.fn(),
 		setQueriesData: vi.fn(),
 		removeQueries: vi.fn(),
+		getQueryCache: () => ({ findAll: () => [] }),
 	} as unknown as QueryClient;
 	const rule = routeProjectEvent(
 		{ queryClient, projectId: "p" },

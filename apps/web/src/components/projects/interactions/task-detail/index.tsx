@@ -497,6 +497,9 @@ export function TaskDetailModal({
 								taskId={task.id}
 								taskIdPrefix={taskIdPrefix}
 								canEdit={canEdit}
+								statuses={statuses}
+								taskTypes={taskTypes}
+								normalTaskTypes={normalTaskTypes}
 								onNavigateToTask={navigateToTask}
 							/>
 						)}

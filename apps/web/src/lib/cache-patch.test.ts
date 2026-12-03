@@ -42,7 +42,7 @@ function event(
 let qc: QueryClient;
 type InvalidateArg = {
 	refetchType?: string;
-	predicate?: (q: { queryKey: unknown[] }) => boolean;
+	predicate?: (q: { queryKey: readonly unknown[] }) => boolean;
 };
 let calls: InvalidateArg[] = [];
 
@@ -241,6 +241,37 @@ describe("applyTaskChange: created and deleted", () => {
 			{ a: 1 },
 		]);
 		expect(list?.items.map((t) => t.id)).toEqual([T2]);
+	});
+});
+
+describe("applyTaskChange: other tasks' links", () => {
+	const linksKey = ["projects", P, "tasks", T2, "links"];
+	const seed = (over: Record<string, unknown> = {}) =>
+		qc.setQueryData(linksKey, {
+			pages: [{ items: [{ id: "l1", linked_task: task(over) }] }],
+			pageParams: [undefined],
+		});
+	const refreshed = () => {
+		const query = qc.getQueryCache().find({ queryKey: linksKey });
+		return calls.some((c) => !!query && c.predicate?.(query) === true);
+	};
+
+	it("refetches links whose copy of the task is out of date", () => {
+		seed();
+		applyTaskChange(qc, P, event("task.updated", task({ status_id: "s2" })));
+		expect(refreshed()).toBe(true);
+	});
+
+	it("leaves links alone when nothing they show changed", () => {
+		seed();
+		applyTaskChange(qc, P, event("task.updated", task({ story_points: 3 })));
+		expect(refreshed()).toBe(false);
+	});
+
+	it("refetches links to a deleted task", () => {
+		seed();
+		applyTaskChange(qc, P, event("task.deleted", undefined));
+		expect(refreshed()).toBe(true);
 	});
 });
 

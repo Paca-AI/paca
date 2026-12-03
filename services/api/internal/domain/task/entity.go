@@ -196,6 +196,10 @@ type LinkedTaskSummary struct {
 	Title      string
 	StatusID   *uuid.UUID
 	TaskTypeID *uuid.UUID
+	Importance int
+	// AssigneeIDs is ordered by assignment time. Only the paged link listing
+	// loads it.
+	AssigneeIDs []uuid.UUID
 }
 
 // Task is the core work item aggregate.

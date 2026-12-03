@@ -1769,7 +1769,6 @@
 		"links": {
 			"title": "Nhiệm vụ liên kết",
 			"addButton": "Thêm liên kết",
-			"openTask": "Mở nhiệm vụ",
 			"removeLink": "Gỡ liên kết",
 			"empty": "Không có nhiệm vụ liên kết",
 			"errors": {
@@ -1778,8 +1777,18 @@
 				"crossProject": "Chỉ có thể liên kết các nhiệm vụ trong cùng một dự án.",
 				"createFailed": "Không thể thêm liên kết. Vui lòng thử lại.",
 				"notFound": "Liên kết này đã bị gỡ bỏ.",
-				"deleteFailed": "Không thể gỡ liên kết. Vui lòng thử lại."
-			}
+				"deleteFailed": "Không thể gỡ liên kết. Vui lòng thử lại.",
+				"updateFailed": "Không thể cập nhật công việc liên kết. Vui lòng thử lại."
+			},
+			"types": {
+				"blocks": "chặn",
+				"isBlockedBy": "bị chặn bởi",
+				"relatesTo": "liên quan đến",
+				"duplicates": "trùng lặp với",
+				"isDuplicatedBy": "bị trùng lặp bởi"
+			},
+			"loadMore": "Tải thêm liên kết",
+			"loadingMore": "Đang tải thêm…"
 		},
 		"attachments": {
 			"title": "Tệp đính kèm",

@@ -50,7 +50,7 @@ func TestTaskLinkRepository_ListTaskLinks_Pages(t *testing.T) {
 		}
 		for _, l := range page {
 			got = append(got, l.ID)
-			if l.LinkedTask == nil || l.DisplayLinkType == "" {
+			if l.LinkedTask == nil || l.LinkedTask.AssigneeIDs == nil || l.DisplayLinkType == "" {
 				t.Fatalf("link must carry its linked task and display type: %+v", l)
 			}
 		}

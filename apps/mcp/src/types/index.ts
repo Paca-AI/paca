@@ -813,6 +813,8 @@ export interface LinkedTaskSummary {
 	title: string;
 	status_id?: string | null;
 	task_type_id?: string | null;
+	importance: number;
+	assignee_ids: string[];
 }
 
 export interface TaskLink {

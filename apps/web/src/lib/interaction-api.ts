@@ -1376,6 +1376,8 @@ export interface LinkedTaskSummary {
 	title: string;
 	status_id?: string | null;
 	task_type_id?: string | null;
+	importance: number;
+	assignee_ids: string[];
 }
 
 export interface TaskLink {
@@ -1388,14 +1390,6 @@ export interface TaskLink {
 	created_by?: string | null;
 	created_at: string;
 }
-
-export const LINK_TYPE_LABELS: Record<DisplayLinkType, string> = {
-	blocks: "blocks",
-	is_blocked_by: "is blocked by",
-	relates_to: "relates to",
-	duplicates: "duplicates",
-	is_duplicated_by: "is duplicated by",
-};
 
 export const TASK_LINKS_PAGE_SIZE = 30;
 

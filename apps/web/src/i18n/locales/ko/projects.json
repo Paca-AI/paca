@@ -1769,7 +1769,6 @@
 		"links": {
 			"title": "연결된 작업",
 			"addButton": "링크 추가",
-			"openTask": "작업 열기",
 			"removeLink": "링크 제거",
 			"empty": "연결된 작업이 없습니다",
 			"errors": {
@@ -1778,8 +1777,18 @@
 				"crossProject": "같은 프로젝트 내의 작업끼리만 연결할 수 있습니다.",
 				"createFailed": "링크를 추가하지 못했습니다. 다시 시도해 주세요.",
 				"notFound": "이 링크는 이미 제거되었습니다.",
-				"deleteFailed": "링크를 제거하지 못했습니다. 다시 시도해 주세요."
-			}
+				"deleteFailed": "링크를 제거하지 못했습니다. 다시 시도해 주세요.",
+				"updateFailed": "연결된 작업을 업데이트하지 못했습니다. 다시 시도해 주세요."
+			},
+			"types": {
+				"blocks": "차단함",
+				"isBlockedBy": "차단됨",
+				"relatesTo": "관련됨",
+				"duplicates": "중복함",
+				"isDuplicatedBy": "중복됨"
+			},
+			"loadMore": "링크 더 불러오기",
+			"loadingMore": "더 불러오는 중…"
 		},
 		"attachments": {
 			"title": "첨부 파일",

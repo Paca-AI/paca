@@ -14,7 +14,7 @@
 // A change without a snapshot (an automation, a worker, an older server) is
 // "unhandled": the caller falls back to invalidating, as before.
 
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { isOwnOp } from "./client-ops";
 import type { RealtimeEvent } from "./socket-client";
 
@@ -188,6 +188,60 @@ export function refreshTaskSubQueries(
 	});
 }
 
+// The fields of a task that another task's links show.
+const LINKED_TASK_FIELDS = [
+	"title",
+	"status_id",
+	"task_type_id",
+	"importance",
+	"assignee_ids",
+] as const;
+
+// Refetches the cached link lists (of other tasks) whose copy of this task is
+// out of date: any copy when it was deleted. The copies carry no version, so
+// they are refetched rather than patched.
+function refreshLinksShowing(
+	queryClient: QueryClient,
+	projectId: string,
+	taskId: string,
+	snapshot: Record<string, unknown> | null,
+	own: boolean,
+): void {
+	const outdated = (link: unknown) => {
+		if (!isRecord(link) || !isRecord(link.linked_task)) return false;
+		const copy = link.linked_task;
+		if (copy.id !== taskId) return false;
+		return (
+			!snapshot ||
+			LINKED_TASK_FIELDS.some(
+				(f) =>
+					JSON.stringify(copy[f] ?? null) !==
+					JSON.stringify(snapshot[f] ?? null),
+			)
+		);
+	};
+	const filter = {
+		predicate: (q: Query) => {
+			const key = q.queryKey;
+			if (key[0] !== "projects" || key[1] !== projectId) return false;
+			if (key[2] !== "tasks" || key[4] !== "links") return false;
+			const data = q.state.data;
+			if (!isRecord(data) || !Array.isArray(data.pages)) return false;
+			return data.pages.some(
+				(page) =>
+					isRecord(page) &&
+					Array.isArray(page.items) &&
+					page.items.some(outdated),
+			);
+		},
+	};
+	if (queryClient.getQueryCache().findAll(filter).length === 0) return;
+	void queryClient.invalidateQueries({
+		...filter,
+		refetchType: own ? "none" : "active",
+	});
+}
+
 /** Applies a task.created / task.updated / task.deleted change. */
 export function applyTaskChange(
 	queryClient: QueryClient,
@@ -219,6 +273,7 @@ export function applyTaskChange(
 		);
 		// Totals, paging cursors and parents' subtask counts.
 		refetchLists();
+		refreshLinksShowing(queryClient, projectId, taskId, null, own);
 		return "patched";
 	}
 
@@ -235,6 +290,7 @@ export function applyTaskChange(
 	}
 
 	if (event.type === "task.updated") {
+		refreshLinksShowing(queryClient, projectId, taskId, entity, own);
 		// Patch every cached copy that is older than the snapshot; remember
 		// whether any copy was there and whether any was news to it.
 		let seen = 0;

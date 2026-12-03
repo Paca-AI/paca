@@ -635,6 +635,9 @@ type LinkedTaskSummaryResponse struct {
 	Title      string     `json:"title"`
 	StatusID   *uuid.UUID `json:"status_id,omitempty"`
 	TaskTypeID *uuid.UUID `json:"task_type_id,omitempty"`
+	Importance int        `json:"importance"`
+	// AssigneeIDs is always an array, empty when nobody is assigned.
+	AssigneeIDs []uuid.UUID `json:"assignee_ids"`
 }
 
 // TaskLinkResponse is the public representation of a task link.
@@ -664,11 +667,13 @@ func TaskLinkFromEntity(l *taskdom.TaskLink) TaskLinkResponse {
 	}
 	if l.LinkedTask != nil {
 		resp.LinkedTask = LinkedTaskSummaryResponse{
-			ID:         l.LinkedTask.ID,
-			TaskNumber: l.LinkedTask.TaskNumber,
-			Title:      l.LinkedTask.Title,
-			StatusID:   l.LinkedTask.StatusID,
-			TaskTypeID: l.LinkedTask.TaskTypeID,
+			ID:          l.LinkedTask.ID,
+			TaskNumber:  l.LinkedTask.TaskNumber,
+			Title:       l.LinkedTask.Title,
+			StatusID:    l.LinkedTask.StatusID,
+			TaskTypeID:  l.LinkedTask.TaskTypeID,
+			Importance:  l.LinkedTask.Importance,
+			AssigneeIDs: append([]uuid.UUID{}, l.LinkedTask.AssigneeIDs...),
 		}
 	}
 	return resp

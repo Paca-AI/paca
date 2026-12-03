@@ -73,11 +73,13 @@ func (s *Service) CreateTaskLink(ctx context.Context, in taskdom.CreateTaskLinkI
 
 	// Populate the linked task summary for the response.
 	link.LinkedTask = &taskdom.LinkedTaskSummary{
-		ID:         target.ID,
-		TaskNumber: target.TaskNumber,
-		Title:      target.Title,
-		StatusID:   target.StatusID,
-		TaskTypeID: target.TaskTypeID,
+		ID:          target.ID,
+		TaskNumber:  target.TaskNumber,
+		Title:       target.Title,
+		StatusID:    target.StatusID,
+		TaskTypeID:  target.TaskTypeID,
+		Importance:  target.Importance,
+		AssigneeIDs: target.AssigneeIDs,
 	}
 	link.DisplayLinkType = string(in.LinkType)
 	return link, nil

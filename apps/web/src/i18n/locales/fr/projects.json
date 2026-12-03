@@ -1769,7 +1769,6 @@
 		"links": {
 			"title": "Tâches liées",
 			"addButton": "Ajouter un lien",
-			"openTask": "Ouvrir la tâche",
 			"removeLink": "Retirer le lien",
 			"empty": "Aucune tâche liée",
 			"errors": {
@@ -1778,8 +1777,18 @@
 				"crossProject": "Les tâches ne peuvent être liées qu'au sein du même projet.",
 				"createFailed": "Échec de l'ajout du lien. Veuillez réessayer.",
 				"notFound": "Ce lien a déjà été supprimé.",
-				"deleteFailed": "Échec de la suppression du lien. Veuillez réessayer."
-			}
+				"deleteFailed": "Échec de la suppression du lien. Veuillez réessayer.",
+				"updateFailed": "Impossible de mettre à jour la tâche liée. Veuillez réessayer."
+			},
+			"types": {
+				"blocks": "bloque",
+				"isBlockedBy": "est bloquée par",
+				"relatesTo": "est liée à",
+				"duplicates": "duplique",
+				"isDuplicatedBy": "est dupliquée par"
+			},
+			"loadMore": "Charger plus de liens",
+			"loadingMore": "Chargement…"
 		},
 		"attachments": {
 			"title": "Pièces jointes",
