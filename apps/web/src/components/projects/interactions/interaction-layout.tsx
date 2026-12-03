@@ -6,7 +6,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Spinner } from "@/components/ui/spinner";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import { notifyError } from "@/lib/notify";
@@ -123,6 +123,7 @@ import { TaskDetailModal } from "./task-detail-modal";
 import { resolveSubtaskMode } from "./use-subtask-expansion";
 import { UNASSIGNED_FILTER_ID, ViewSettingsPanel } from "./view-settings-panel";
 import {
+	areColumnQueriesLoading,
 	type EpicsPagination,
 	getColumnGroupDefs,
 	getDefaultInitialPageSize,
@@ -133,6 +134,7 @@ import {
 	peopleFromTasks,
 	resolveSelectedTask,
 	shouldClearColumnExtras,
+	syncTaskIdSearchParam,
 	type TaskFieldUpdate,
 	type ViewContext,
 } from "./view-utils";
@@ -307,28 +309,6 @@ function combineColumnQueries(
 	}));
 }
 
-/** Sets `?taskId=` on the current URL without triggering a route navigation. */
-function setTaskIdSearchParam(taskId: string) {
-	try {
-		const url = new URL(window.location.href);
-		url.searchParams.set("taskId", taskId);
-		window.history.pushState({}, "", url.toString());
-	} catch {
-		/* ignore */
-	}
-}
-
-/** Removes `?taskId=` from the current URL without triggering a route navigation. */
-function clearTaskIdSearchParam() {
-	try {
-		const url = new URL(window.location.href);
-		url.searchParams.delete("taskId");
-		window.history.pushState({}, "", url.toString());
-	} catch {
-		/* ignore */
-	}
-}
-
 export function InteractionLayout({
 	projectId,
 	interactionKey,
@@ -346,6 +326,7 @@ export function InteractionLayout({
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
 	const navigate = useNavigate();
+	const router = useRouter({ warn: false });
 
 	const { data: project } = useQuery(projectQueryOptions(projectId));
 	const taskIdPrefix = project?.task_id_prefix ?? "";
@@ -1442,16 +1423,35 @@ export function InteractionLayout({
 	// showing the previous page's tasks. Driving the full-list skeleton off
 	// `isLoading` therefore replaced the whole list with a skeleton on every
 	// "load more" and every background refetch of an expanded column. Check
-	// for the absence of data instead: with `keepPreviousData` in place that
-	// only happens on a column's genuine first fetch (disabled/noop columns
-	// are excluded via fetchStatus, since they'll never fetch).
+	// for the absence of data instead, and once the current view/filter scope
+	// has loaded, don't tear down the mounted board/list when a new column
+	// starts fetching (e.g. a task edit introducing a new tag/assignee column
+	// or loading more sprint columns), which would reset scroll to top-left.
+	const colScopeKey = `${activeViewId}|${columnBy}|${colBaseOptsKey}`;
+	const [loadedColScopeKey, setLoadedColScopeKey] = useState<string | null>(
+		null,
+	);
+	const colQueriesLoading = colQueriesEnabled
+		? areColumnQueriesLoading(columnQueries, loadedColScopeKey === colScopeKey)
+		: false;
+	const hasFinishedCurrentColScope =
+		colQueriesEnabled &&
+		columnQueries.length > 0 &&
+		!columnQueries.some(
+			(q) => q.data === undefined && q.fetchStatus !== "idle",
+		) &&
+		columnQueries.some((q) => q.data !== undefined);
+	useEffect(() => {
+		if (hasFinishedCurrentColScope && loadedColScopeKey !== colScopeKey) {
+			setLoadedColScopeKey(colScopeKey);
+		}
+	}, [hasFinishedCurrentColScope, loadedColScopeKey, colScopeKey]);
+
 	const tasksLoading =
 		viewsQuery.isLoading ||
 		apiColumnsPending ||
 		(colQueriesEnabled
-			? columnQueries.some(
-					(q) => q.data === undefined && q.fetchStatus !== "idle",
-				)
+			? colQueriesLoading
 			: fallbackQuery.data === undefined &&
 				fallbackQuery.fetchStatus !== "idle");
 
@@ -1577,13 +1577,13 @@ export function InteractionLayout({
 		if (!selectedTaskId || !selectedTaskConfirmedMissing) return;
 		if (tasks.some((t) => t.id === selectedTaskId)) return;
 		setSelectedTaskId(null);
-		clearTaskIdSearchParam();
-	}, [selectedTaskId, selectedTaskConfirmedMissing, tasks]);
+		syncTaskIdSearchParam(null, router?.history);
+	}, [selectedTaskId, selectedTaskConfirmedMissing, tasks, router]);
 
 	const handleTaskClick = (task: Task) => {
 		setSelectedTaskId(task.id);
 		onTaskClick?.(task);
-		setTaskIdSearchParam(task.id);
+		syncTaskIdSearchParam(task.id, router?.history);
 	};
 
 	const updateStatusMutation = useMutation({
@@ -2522,7 +2522,7 @@ export function InteractionLayout({
 				onOpenChange={(v) => {
 					if (!v) {
 						setSelectedTaskId(null);
-						clearTaskIdSearchParam();
+						syncTaskIdSearchParam(null, router?.history);
 					}
 				}}
 				projectId={projectId}

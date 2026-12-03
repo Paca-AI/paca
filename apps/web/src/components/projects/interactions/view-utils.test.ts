@@ -12,6 +12,7 @@ import type {
 } from "@/lib/interaction-api";
 import type { TaskStatus } from "@/lib/project-api";
 import {
+	areColumnQueriesLoading,
 	buildDynamicGroupDefs,
 	defaultCreateStatusId,
 	getColumnGroupDefs,
@@ -353,5 +354,35 @@ describe("defaultCreateStatusId", () => {
 
 	it("returns an empty string for no statuses", () => {
 		expect(defaultCreateStatusId([])).toBe("");
+	});
+});
+
+describe("areColumnQueriesLoading", () => {
+	const loaded = { data: makeResult(), fetchStatus: "idle" };
+	const fetching = { data: undefined, fetchStatus: "fetching" };
+	const idleEmpty = { data: undefined, fetchStatus: "idle" };
+
+	it("returns true during the initial load while any column is still fetching", () => {
+		expect(areColumnQueriesLoading([loaded, fetching], false)).toBe(true);
+		expect(areColumnQueriesLoading([fetching, fetching], false)).toBe(true);
+	});
+
+	it("returns false once all columns have resolved or are idle", () => {
+		expect(areColumnQueriesLoading([loaded, loaded], false)).toBe(false);
+		expect(areColumnQueriesLoading([idleEmpty], false)).toBe(false);
+	});
+
+	it("keeps the board mounted when a new column starts fetching after the scope has loaded (regression: #642)", () => {
+		// Editing a task (e.g. adding a new tag/assignee/custom-field value) or
+		// loading more sprint columns adds a new column query while existing
+		// columns already hold data. Unmounting BoardView for a skeleton here
+		// resets horizontal and vertical scroll position back to top-left.
+		expect(areColumnQueriesLoading([loaded, loaded, fetching], true)).toBe(
+			false,
+		);
+	});
+
+	it("still shows the skeleton if every column loses its data (e.g. cache reset)", () => {
+		expect(areColumnQueriesLoading([fetching, fetching], true)).toBe(true);
 	});
 });

@@ -761,3 +761,74 @@ export function keepPreviousDataOnPageSizeChangeOnly(
 			: undefined;
 	};
 }
+
+// ── Task modal URL sync (without triggering router scroll restoration) ───────
+
+/**
+ * Updates or clears `?taskId=` in the browser URL without triggering a
+ * TanStack Router navigation or scroll restoration.
+ *
+ * `@tanstack/history` patches both `window.history.pushState` and
+ * `window.history.replaceState` to notify the router on every call. Using
+ * `window.history.pushState({}, ...)` both triggered a route load and wiped
+ * `__TSR_key` from `history.state`, causing TanStack Router's scroll
+ * restoration to fall back to bare `location.href` and snap the board back to
+ * a stale cached scroll position (often top-left) when closing a task modal.
+ *
+ * Setting `history._ignoreSubscribers` around `replaceState` while preserving
+ * `window.history.state` updates the address bar silently without firing
+ * router listeners or pushing duplicate history entries.
+ */
+export function syncTaskIdSearchParam(
+	taskId: string | null,
+	history?: { _ignoreSubscribers?: boolean },
+): void {
+	try {
+		const url = new URL(window.location.href);
+		if (taskId) url.searchParams.set("taskId", taskId);
+		else url.searchParams.delete("taskId");
+		if (history) {
+			const prev = history._ignoreSubscribers;
+			history._ignoreSubscribers = true;
+			try {
+				window.history.replaceState(window.history.state, "", url.toString());
+			} finally {
+				history._ignoreSubscribers = prev;
+			}
+		} else {
+			window.history.replaceState(window.history.state, "", url.toString());
+		}
+	} catch {
+		/* ignore */
+	}
+}
+
+// ── Per-column loading skeleton gate ─────────────────────────────────────────
+
+/**
+ * Whether per-column task queries should display the full-view loading
+ * skeleton.
+ *
+ * On the first load of a view/filter scope (`hasLoadedCurrentScope === false`),
+ * wait until every column has resolved so the board does not flash empty
+ * columns. Once that scope has loaded, adding a new column (e.g. editing a
+ * task to introduce a new tag/assignee/custom-field column, or loading more
+ * sprint columns) must not unmount the mounted `<BoardView>` / `<ListView>`
+ * back to a skeleton, which would reset horizontal and vertical scroll
+ * positions to top-left. If every column loses its data (e.g. a cache reset),
+ * fall back to showing the skeleton.
+ */
+export function areColumnQueriesLoading(
+	columnQueries: ReadonlyArray<{
+		data: unknown;
+		fetchStatus: string;
+	}>,
+	hasLoadedCurrentScope: boolean,
+): boolean {
+	const anyPending = columnQueries.some(
+		(q) => q.data === undefined && q.fetchStatus !== "idle",
+	);
+	if (!anyPending) return false;
+	if (!hasLoadedCurrentScope) return true;
+	return !columnQueries.some((q) => q.data !== undefined);
+}
