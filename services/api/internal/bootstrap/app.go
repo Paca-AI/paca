@@ -138,6 +138,7 @@ func New(cfg *config.Config) (*App, error) {
 	activityRecorder := activitysvc.NewRecorder(publisher)
 	activityLog := activitysvc.New(pgRepo.NewActivityRepository(db), projectRepo, activityRecorder)
 	notificationRepo := pgRepo.NewNotificationRepository(db)
+	auditRepo := pgRepo.NewAuditRepository(db)
 	sprintRepo := pgRepo.NewSprintRepository(db)
 	viewRepo := pgRepo.NewViewRepository(db)
 	attachmentRepo := pgRepo.NewAttachmentRepository(db)
@@ -693,6 +694,8 @@ func New(cfg *config.Config) (*App, error) {
 		Notification:       handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
 		Push:               handler.NewPushHandler(pushService),
 		NotificationHealth: handler.NewNotificationHealthHandler(notificationhealthsvc.New(notificationRepo, worker.NewStreamInspector(redisClient))),
+		AuditRecorder:      auditRepo,
+		Audit:              handler.NewAuditHandler(auditRepo),
 		APIKey:             handler.NewAPIKeyHandler(apiKeyService),
 		ServiceAccount:     handler.NewServiceAccountHandler(serviceAccountService, apiKeyService).WithAvatarService(attachmentService),
 		Skills:             handler.NewSkillsHandler(pluginService, pluginStore),

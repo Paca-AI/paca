@@ -518,7 +518,9 @@
 			"branding": "Marca",
 			"sso": "Inicio de sesión único",
 			"security": "Seguridad de acceso",
-			"notifications": "Entrega de notificaciones"
+			"notifications": "Entrega de notificaciones",
+			"oversight": "Supervisión",
+			"audit": "Registro de auditoría"
 		},
 		"security": {
 			"roles": {
@@ -588,6 +590,54 @@
 			"streams": "Procesos en segundo plano",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Comprobado a las {{time}}"
+		},
+		"audit": {
+			"title": "Registro de auditoría",
+			"description": "Cada intento de cambiar usuarios, roles, ajustes, política de inicio de sesión o plugins: quién, qué, cuándo y si se permitió. Las entradas no se pueden editar ni eliminar.",
+			"export": "Exportar CSV",
+			"exportFailed": "No se pudo exportar el registro de auditoría.",
+			"loadFailed": "No se pudo cargar el registro de auditoría.",
+			"empty": "Ninguna entrada coincide con estos filtros.",
+			"loadMore": "Cargar más",
+			"details": "Mostrar detalles",
+			"unknownActor": "Desconocido",
+			"filters": {
+				"area": "Área",
+				"outcome": "Resultado",
+				"from": "Desde",
+				"to": "Hasta",
+				"all": "Todos"
+			},
+			"columns": {
+				"when": "Cuándo",
+				"who": "Quién",
+				"action": "Acción",
+				"outcome": "Resultado"
+			},
+			"outcomes": {
+				"success": "Correcto",
+				"denied": "Denegado",
+				"failed": "Fallido"
+			},
+			"fields": {
+				"target": "Objetivo",
+				"request": "Solicitud",
+				"signedInWith": "Sesión iniciada como",
+				"ip": "Dirección IP",
+				"requestId": "ID de solicitud"
+			},
+			"areas": {
+				"users": "Usuarios",
+				"roles": "Roles",
+				"service-accounts": "Cuentas de servicio",
+				"agents": "Agentes",
+				"settings": "Ajustes",
+				"auth-security": "Seguridad de inicio de sesión",
+				"sso": "Inicio de sesión único",
+				"plugins": "Plugins",
+				"plugin-extension-settings": "Disposición de plugins",
+				"audit-log": "Exportaciones del registro"
+			}
 		}
 	},
 	"serviceAccounts": {
