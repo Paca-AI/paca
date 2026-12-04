@@ -651,6 +651,7 @@
 			},
 			"chatSession": "Чат-сессия",
 			"taskSession": "Сессия задачи",
+			"task": "Задача",
 			"pr": "PR",
 			"connect": "Подключиться",
 			"conversationEnded": "Этот диалог завершён.",
@@ -2216,6 +2217,7 @@
 		"usageTitle": "{{tokens}} токенов · {{cost}}",
 		"prOpened": "PR открыт",
 		"moreActions": "Дополнительные действия",
+		"openTask": "Открыть задачу",
 		"rename": {
 			"menuLabel": "Переименовать",
 			"dialogTitle": "Переименовать разговор",

@@ -645,6 +645,7 @@
 			},
 			"chatSession": "聊天会话",
 			"taskSession": "任务会话",
+			"task": "任务",
 			"pr": "PR",
 			"connect": "连接",
 			"conversationEnded": "此对话已结束。",
@@ -2198,6 +2199,7 @@
 		"usageTitle": "{{tokens}} 个令牌 · {{cost}}",
 		"prOpened": "PR 已创建",
 		"moreActions": "更多操作",
+		"openTask": "打开任务",
 		"rename": {
 			"menuLabel": "重命名",
 			"dialogTitle": "重命名对话",

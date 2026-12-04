@@ -645,6 +645,7 @@
 			},
 			"chatSession": "Phiên trò chuyện",
 			"taskSession": "Phiên nhiệm vụ",
+			"task": "Công việc",
 			"pr": "PR",
 			"connect": "Kết nối",
 			"conversationEnded": "Cuộc trò chuyện này đã kết thúc.",
@@ -2198,6 +2199,7 @@
 		"usageTitle": "{{tokens}} token · {{cost}}",
 		"prOpened": "PR đã mở",
 		"moreActions": "Thao tác khác",
+		"openTask": "Mở công việc",
 		"rename": {
 			"menuLabel": "Đổi tên",
 			"dialogTitle": "Đổi tên cuộc trò chuyện",

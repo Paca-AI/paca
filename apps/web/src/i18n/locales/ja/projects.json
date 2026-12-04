@@ -645,6 +645,7 @@
 			},
 			"chatSession": "チャットセッション",
 			"taskSession": "タスクセッション",
+			"task": "タスク",
 			"pr": "PR",
 			"connect": "接続",
 			"conversationEnded": "この会話は終了しました。",
@@ -2198,6 +2199,7 @@
 		"usageTitle": "{{tokens}}トークン · {{cost}}",
 		"prOpened": "PRを作成しました",
 		"moreActions": "その他の操作",
+		"openTask": "タスクを開く",
 		"rename": {
 			"menuLabel": "名前を変更",
 			"dialogTitle": "会話の名前を変更",

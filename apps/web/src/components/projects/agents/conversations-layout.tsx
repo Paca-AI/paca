@@ -15,6 +15,7 @@ import {
 	ArrowLeft,
 	Clock,
 	Coins,
+	Hash,
 	MessageSquare,
 	MoreVertical,
 	Pencil,
@@ -209,6 +210,16 @@ function ConversationListItem({
 					</span>
 				</div>
 			</Link>
+			{projectId && conv.task_id && (
+				<Link
+					to="/projects/$projectId/tasks/$taskId"
+					params={{ projectId, taskId: conv.task_id }}
+					className="-mt-2.5 mb-2 ml-11 flex w-fit items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
+				>
+					<Hash className="size-3" />
+					{t("conversationsPage.openTask")}
+				</Link>
+			)}
 			{canManage && (
 				<DropdownMenu>
 					<DropdownMenuTrigger

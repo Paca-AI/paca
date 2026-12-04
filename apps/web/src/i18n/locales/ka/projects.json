@@ -645,6 +645,7 @@
 			},
 			"chatSession": "ჩატის სესია",
 			"taskSession": "ამოცანის სესია",
+			"task": "ამოცანა",
 			"pr": "PR",
 			"connect": "დაკავშირება",
 			"conversationEnded": "ეს საუბარი დასრულდა.",
@@ -2198,6 +2199,7 @@
 		"usageTitle": "{{tokens}} ტოკენი · {{cost}}",
 		"prOpened": "PR გაიხსნა",
 		"moreActions": "სხვა მოქმედებები",
+		"openTask": "ამოცანის გახსნა",
 		"rename": {
 			"menuLabel": "გადარქმევა",
 			"dialogTitle": "საუბრის სახელის გადარქმევა",

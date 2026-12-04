@@ -38,9 +38,20 @@ vi.mock("@tanstack/react-router", async () => {
 		Link: ({
 			children,
 			to,
+			params,
 			...rest
-		}: ComponentProps<"a"> & Record<string, unknown>) => (
-			<a href={typeof to === "string" ? to : undefined} {...rest}>
+		}: ComponentProps<"a"> & {
+			to?: unknown;
+			params?: Record<string, string>;
+		}) => (
+			<a
+				href={
+					typeof to === "string"
+						? to.replace(/\$(\w+)/g, (_, name) => params?.[name] ?? "")
+						: undefined
+				}
+				{...rest}
+			>
 				{children}
 			</a>
 		),
@@ -210,6 +221,29 @@ describe("ConversationsLayout", () => {
 			expect(
 				await screen.findByRole("button", { name: "More actions" }),
 			).toBeInTheDocument();
+		});
+	});
+
+	describe("task link", () => {
+		it("links a conversation started from a task to that task", async () => {
+			conversationItemsRef.current = [
+				fakeConversation({ trigger_type: "task_assigned", task_id: "task-9" }),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			expect(
+				await screen.findByRole("link", { name: "Open task" }),
+			).toHaveAttribute("href", "/projects/proj-1/tasks/task-9");
+		});
+
+		it("shows no task link for a conversation without a task", async () => {
+			conversationItemsRef.current = [
+				fakeConversation({ title: "Plain chat" }),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			await screen.findByText("Plain chat");
+			expect(
+				screen.queryByRole("link", { name: "Open task" }),
+			).not.toBeInTheDocument();
 		});
 	});
 });

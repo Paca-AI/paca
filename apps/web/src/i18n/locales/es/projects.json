@@ -645,6 +645,7 @@
 			},
 			"chatSession": "Sesión de chat",
 			"taskSession": "Sesión de tarea",
+			"task": "Tarea",
 			"pr": "PR",
 			"connect": "Conectar",
 			"conversationEnded": "Esta conversación ha finalizado.",
@@ -2198,6 +2199,7 @@
 		"usageTitle": "{{tokens}} tokens · {{cost}}",
 		"prOpened": "PR abierto",
 		"moreActions": "Más acciones",
+		"openTask": "Abrir tarea",
 		"rename": {
 			"menuLabel": "Cambiar nombre",
 			"dialogTitle": "Cambiar nombre de la conversación",
