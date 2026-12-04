@@ -225,25 +225,51 @@ describe("ConversationsLayout", () => {
 	});
 
 	describe("task link", () => {
-		it("links a conversation started from a task to that task", async () => {
+		it("turns the trigger label into a link to the task", async () => {
 			conversationItemsRef.current = [
-				fakeConversation({ trigger_type: "task_assigned", task_id: "task-9" }),
+				fakeConversation({
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
 			];
 			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
-			expect(
-				await screen.findByRole("link", { name: "Open task" }),
-			).toHaveAttribute("href", "/projects/proj-1/tasks/task-9");
+			const link = await screen.findByRole("link", { name: "Task" });
+			expect(link).toHaveAttribute("href", "/projects/proj-1/tasks/task-9");
+			expect(link).toHaveAttribute("title", "Open task");
 		});
 
-		it("shows no task link for a conversation without a task", async () => {
+		it("keeps the trigger label as plain text for a conversation without a task", async () => {
 			conversationItemsRef.current = [
 				fakeConversation({ title: "Plain chat" }),
 			];
 			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
 			await screen.findByText("Plain chat");
+			expect(screen.getByText("Chat")).not.toHaveAttribute("href");
+			expect(screen.queryByTitle("Open task")).not.toBeInTheDocument();
+		});
+
+		it("keeps the conversation and the task as separate links, not nested", async () => {
+			conversationItemsRef.current = [
+				fakeConversation({
+					title: "Fix the login bug",
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			const conversation = await screen.findByRole("link", {
+				name: "Fix the login bug",
+			});
+			expect(conversation).toHaveAttribute(
+				"href",
+				"/projects/proj-1/conversations/conv-1",
+			);
+			expect(conversation.querySelector("a")).toBeNull();
 			expect(
-				screen.queryByRole("link", { name: "Open task" }),
-			).not.toBeInTheDocument();
+				screen.getByRole("link", { name: "Task" }).closest("a a"),
+			).toBeNull();
 		});
 	});
 });
