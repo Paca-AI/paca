@@ -2259,6 +2259,12 @@
 				"filterBy": "{{name}} で絞り込み",
 				"clear": "クリア"
 			},
+			"quickFilters": {
+				"label": "クイックフィルター",
+				"type": "タイプ",
+				"status": "ステータス",
+				"clear": "フィルターをクリア"
+			},
 			"pluginNotAvailable": "プラグインを利用できません",
 			"columnsTruncated": "最初の{{max}}列のみ表示されています。一部のタスクはどの列にも表示されません。フィルターで絞り込むと残りを確認できます。",
 			"viewErrors": {

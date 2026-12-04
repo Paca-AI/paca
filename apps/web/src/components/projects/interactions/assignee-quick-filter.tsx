@@ -13,13 +13,14 @@ interface AssigneeQuickFilterProps {
 	/** Member ids currently filtered on; empty means no quick filter. */
 	selectedIds: string[];
 	onToggle: (memberId: string) => void;
-	onClear: () => void;
+	/** Shows the strip's own Clear button; left out when a parent clears it. */
+	onClear?: () => void;
 }
 
 /**
- * A row of member avatars that filters the board by assignee on click. Several
- * can be active at once (tasks assigned to any of them). It is a transient
- * quick filter: it lives in page state and never touches the saved view config.
+ * A row of member avatars that filters the tasks by assignee on click. Several
+ * can be active at once (tasks assigned to any of them). It is a quick filter:
+ * the selection belongs to its parent and never touches the saved view config.
  */
 export function AssigneeQuickFilter({
 	projectId,
@@ -64,7 +65,7 @@ export function AssigneeQuickFilter({
 					);
 				})}
 			</div>
-			{selectedIds.length > 0 && (
+			{onClear && selectedIds.length > 0 && (
 				<button
 					type="button"
 					onClick={onClear}

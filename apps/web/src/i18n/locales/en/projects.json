@@ -2259,6 +2259,12 @@
 				"filterBy": "Filter by {{name}}",
 				"clear": "Clear"
 			},
+			"quickFilters": {
+				"label": "Quick filters",
+				"type": "Type",
+				"status": "Status",
+				"clear": "Clear filters"
+			},
 			"pluginNotAvailable": "Plugin not available",
 			"columnsTruncated": "Only the first {{max}} columns are shown; some tasks are not in any column. Narrow the view with a filter to see the rest.",
 			"viewErrors": {

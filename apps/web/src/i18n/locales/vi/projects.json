@@ -2259,6 +2259,12 @@
 				"filterBy": "Lọc theo {{name}}",
 				"clear": "Xóa"
 			},
+			"quickFilters": {
+				"label": "Bộ lọc nhanh",
+				"type": "Loại",
+				"status": "Trạng thái",
+				"clear": "Xóa bộ lọc"
+			},
 			"pluginNotAvailable": "Plugin không khả dụng",
 			"columnsTruncated": "Chỉ hiển thị {{max}} cột đầu tiên; một số tác vụ không nằm trong cột nào. Hãy thu hẹp chế độ xem bằng bộ lọc để xem phần còn lại.",
 			"viewErrors": {

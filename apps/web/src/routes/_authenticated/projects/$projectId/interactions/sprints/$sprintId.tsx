@@ -9,6 +9,7 @@ import { AlertCircle, CheckCircle2, Pencil, Play, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InteractionLayout } from "@/components/projects/interactions/interaction-layout";
+import { parseInteractionSearch } from "@/components/projects/interactions/quick-filters";
 import { SprintFormModal } from "@/components/projects/interactions/sprint-form-modal";
 import { SprintStatusBadge } from "@/components/projects/interactions/sprint-status-badge";
 import { StartSprintModal } from "@/components/projects/interactions/start-sprint-modal";
@@ -58,6 +59,7 @@ const MOVE_TO_BACKLOG = "__backlog__";
 export const Route = createFileRoute(
 	"/_authenticated/projects/$projectId/interactions/sprints/$sprintId",
 )({
+	validateSearch: parseInteractionSearch,
 	loader: async ({
 		context: { queryClient },
 		params: { projectId, sprintId },
