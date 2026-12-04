@@ -384,6 +384,8 @@ const (
 
 	// CodeAgentNotFound indicates the requested agent does not exist.
 	CodeAgentNotFound Code = "AGENT_NOT_FOUND"
+	// CodeAgentProjectNotAllowed indicates the agent's project allowlist excludes the project.
+	CodeAgentProjectNotAllowed Code = "AGENT_PROJECT_NOT_ALLOWED"
 	// CodeAgentHandleTaken indicates the handle is already in use.
 	CodeAgentHandleTaken Code = "AGENT_HANDLE_TAKEN"
 	// CodeAgentHandleInvalid indicates the handle is empty or malformed.

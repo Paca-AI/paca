@@ -466,7 +466,14 @@
 				"cliLoginNoEnvironment": "У этого агента не задано окружение — сначала выберите его выше.",
 				"descriptionLabel": "Описание",
 				"descriptionPlaceholder": "Для чего предназначен этот агент?",
-				"descriptionHint": "Отображается для Jev при выборе агента для обработки чата или назначения задачи в режиме Авто. Провайдер и модель добавляются автоматически."
+				"descriptionHint": "Отображается для Jev при выборе агента для обработки чата или назначения задачи в режиме Авто. Провайдер и модель добавляются автоматически.",
+				"restrictProjectsLabel": "Ограничить выбранными проектами",
+				"restrictProjectsHint": "Если включено, агента можно добавлять и запускать только в выбранных проектах.",
+				"allowedProjectsSelected_one": "Выбрано проектов: {{count}}",
+				"allowedProjectsSelected_few": "Выбрано проектов: {{count}}",
+				"allowedProjectsSelected_many": "Выбрано проектов: {{count}}",
+				"allowedProjectsSelected_other": "Выбрано проектов: {{count}}",
+				"loadMoreProjects": "Загрузить ещё проекты"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} сервер настроен",

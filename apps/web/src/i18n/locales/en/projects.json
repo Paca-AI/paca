@@ -466,7 +466,12 @@
 				"cliLoginNotAuthenticated": "Not authenticated yet — log in via the terminal, then verify again.",
 				"cliLoginVerifyFailed": "Couldn't check login status. Please try again.",
 				"cliLoginLastVerified": "Last verified {{date}}.",
-				"cliLoginNoEnvironment": "This agent has no environment set — pick one above first."
+				"cliLoginNoEnvironment": "This agent has no environment set — pick one above first.",
+				"restrictProjectsLabel": "Restrict to specific projects",
+				"restrictProjectsHint": "When on, the agent can only be added to, and run in, the selected projects.",
+				"allowedProjectsSelected_one": "{{count}} project selected",
+				"allowedProjectsSelected_other": "{{count}} projects selected",
+				"loadMoreProjects": "Load more projects"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} server configured",

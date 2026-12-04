@@ -239,7 +239,7 @@ function AddMemberDialog({
 		isFetchingNextPage: isFetchingMoreAgents,
 		isFetchNextPageError: isMoreAgentsError,
 	} = useInfiniteQuery({
-		...chattableAgentsInfiniteQueryOptions(debouncedAgentSearch),
+		...chattableAgentsInfiniteQueryOptions(debouncedAgentSearch, projectId),
 		enabled: open && mode === "agent",
 		placeholderData: keepPreviousData,
 	});

@@ -466,7 +466,11 @@
 				"cliLoginNoEnvironment": "该智能体尚未设置环境 — 请先在上方选择一个环境。",
 				"descriptionLabel": "描述",
 				"descriptionPlaceholder": "此代理的用途是什么？",
-				"descriptionHint": "在自动模式下，当 Jev 决定由哪个代理处理聊天或是否为其分配任务时会显示此内容。提供商和模型会自动添加。"
+				"descriptionHint": "在自动模式下，当 Jev 决定由哪个代理处理聊天或是否为其分配任务时会显示此内容。提供商和模型会自动添加。",
+				"restrictProjectsLabel": "仅限特定项目",
+				"restrictProjectsHint": "开启后，该智能体只能添加到所选项目并在其中运行。",
+				"allowedProjectsSelected_other": "已选择 {{count}} 个项目",
+				"loadMoreProjects": "加载更多项目"
 			},
 			"mcp": {
 				"serverCount_one": "已配置 {{count}} 个服务器",

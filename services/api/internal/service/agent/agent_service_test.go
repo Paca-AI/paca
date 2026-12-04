@@ -69,6 +69,7 @@ func findAgentByIDReturning(agentType string) func(context.Context, uuid.UUID) (
 }
 
 type mockAgentRepo struct {
+	setAllowedProjectIDs                 func(ctx context.Context, agentID uuid.UUID, ids *[]uuid.UUID) error
 	findAgentByID                        func(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
 	findVisibleAgentInProject            func(ctx context.Context, projectID, agentID uuid.UUID) (*agentdom.Agent, error)
 	findAgentByHandle                    func(ctx context.Context, projectID uuid.UUID, handle string) (*agentdom.Agent, error)
@@ -202,6 +203,13 @@ func (m *mockAgentRepo) CreateAgentWithMembership(ctx context.Context, agent *ag
 func (m *mockAgentRepo) UpdateAgent(ctx context.Context, agent *agentdom.Agent) error {
 	if m.updateAgent != nil {
 		return m.updateAgent(ctx, agent)
+	}
+	return nil
+}
+
+func (m *mockAgentRepo) SetAllowedProjectIDs(ctx context.Context, agentID uuid.UUID, ids *[]uuid.UUID) error {
+	if m.setAllowedProjectIDs != nil {
+		return m.setAllowedProjectIDs(ctx, agentID, ids)
 	}
 	return nil
 }

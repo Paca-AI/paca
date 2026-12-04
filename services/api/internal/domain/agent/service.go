@@ -292,6 +292,8 @@ type CreateAgentInput struct {
 // invited into a project). A new global agent has no global role either: it
 // gets the default role and is given others through PUT /admin/agents/{agentId}/roles.
 type CreateGlobalAgentInput struct {
+	// AllowedProjectIDs: see Agent.AllowedProjectIDs.
+	AllowedProjectIDs *[]uuid.UUID
 	Name              string
 	Handle            string
 	Description       string
@@ -318,19 +320,27 @@ type CreateGlobalAgentInput struct {
 	AssignedCommentWindowMinutes int
 }
 
+// ProjectAllowlist is a requested value for Agent.AllowedProjectIDs.
+type ProjectAllowlist struct {
+	IDs *[]uuid.UUID // nil: unrestricted
+}
+
 // UpdateAgentInput carries mutable agent fields.
 type UpdateAgentInput struct {
-	Name        *string
-	Handle      *string
-	Description *string
-	LLMProvider *string
-	LLMModel    *string
-	LLMAPIKey   *string
-	LLMBaseURL  *string
-	ACPProvider *string
-	ACPCommand  []string
-	ACPModel    *string
-	ACPEffort   *string
+	// AllowedProjectIDs: nil means unchanged. Only honoured by
+	// UpdateGlobalAgent, so project-level routes can never change it.
+	AllowedProjectIDs *ProjectAllowlist
+	Name              *string
+	Handle            *string
+	Description       *string
+	LLMProvider       *string
+	LLMModel          *string
+	LLMAPIKey         *string
+	LLMBaseURL        *string
+	ACPProvider       *string
+	ACPCommand        []string
+	ACPModel          *string
+	ACPEffort         *string
 	// CLIProvider/CLIModel/CLIAuthMode/CLIAPIKey mirror CreateAgentInput's
 	// fields — nil means "unchanged" (same convention as every other
 	// pointer field here); only meaningful for an existing provider_cli

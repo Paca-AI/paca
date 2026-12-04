@@ -466,7 +466,11 @@
 				"cliLoginNoEnvironment": "このエージェントには環境が設定されていません — まず上で環境を選択してください。",
 				"descriptionLabel": "説明",
 				"descriptionPlaceholder": "このエージェントの用途は？",
-				"descriptionHint": "自動モードで、どのエージェントがチャットを担当するか、またはタスクを割り当てるかをJevが判断する際に表示されます。プロバイダーとモデルは自動的に追加されます。"
+				"descriptionHint": "自動モードで、どのエージェントがチャットを担当するか、またはタスクを割り当てるかをJevが判断する際に表示されます。プロバイダーとモデルは自動的に追加されます。",
+				"restrictProjectsLabel": "特定のプロジェクトに制限",
+				"restrictProjectsHint": "オンの場合、エージェントは選択したプロジェクトにのみ追加でき、そこでのみ実行されます。",
+				"allowedProjectsSelected_other": "{{count}} 件のプロジェクトを選択中",
+				"loadMoreProjects": "プロジェクトをさらに読み込む"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}}件のサーバーを設定済み",

@@ -466,7 +466,11 @@
 				"cliLoginNoEnvironment": "Agent này chưa có môi trường nào được đặt — hãy chọn một môi trường ở trên trước.",
 				"descriptionLabel": "Mô tả",
 				"descriptionPlaceholder": "Tác nhân này dùng để làm gì?",
-				"descriptionHint": "Hiển thị cho Jev khi quyết định tác nhân nào sẽ xử lý cuộc trò chuyện, hoặc có nên giao nhiệm vụ cho tác nhân đó hay không, ở chế độ Tự động. Nhà cung cấp và mô hình được thêm tự động."
+				"descriptionHint": "Hiển thị cho Jev khi quyết định tác nhân nào sẽ xử lý cuộc trò chuyện, hoặc có nên giao nhiệm vụ cho tác nhân đó hay không, ở chế độ Tự động. Nhà cung cấp và mô hình được thêm tự động.",
+				"restrictProjectsLabel": "Giới hạn trong các dự án cụ thể",
+				"restrictProjectsHint": "Khi bật, agent chỉ có thể được thêm vào và chạy trong các dự án đã chọn.",
+				"allowedProjectsSelected_other": "Đã chọn {{count}} dự án",
+				"loadMoreProjects": "Tải thêm dự án"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} máy chủ đã cấu hình",

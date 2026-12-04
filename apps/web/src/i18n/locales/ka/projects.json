@@ -466,7 +466,12 @@
 				"cliLoginNotAuthenticated": "ჯერ არ არის ავთენტიფიცირებული — შედით ტერმინალიდან, შემდეგ კვლავ შეამოწმეთ.",
 				"cliLoginVerifyFailed": "შესვლის სტატუსის შემოწმება ვერ მოხერხდა. სცადეთ ხელახლა.",
 				"cliLoginLastVerified": "ბოლოს შემოწმდა {{date}}.",
-				"cliLoginNoEnvironment": "ამ აგენტს გარემო არ აქვს მითითებული — ჯერ აირჩიეთ ის ზემოთ."
+				"cliLoginNoEnvironment": "ამ აგენტს გარემო არ აქვს მითითებული — ჯერ აირჩიეთ ის ზემოთ.",
+				"restrictProjectsLabel": "კონკრეტულ პროექტებზე შეზღუდვა",
+				"restrictProjectsHint": "ჩართვისას აგენტის დამატება და გაშვება მხოლოდ არჩეულ პროექტებში შეიძლება.",
+				"allowedProjectsSelected_one": "არჩეულია {{count}} პროექტი",
+				"allowedProjectsSelected_other": "არჩეულია {{count}} პროექტი",
+				"loadMoreProjects": "მეტი პროექტის ჩატვირთვა"
 			},
 			"mcp": {
 				"serverCount_one": "კონფიგურირებულია {{count}} სერვერი",

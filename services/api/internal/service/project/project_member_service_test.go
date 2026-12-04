@@ -465,3 +465,38 @@ func TestAddMember_RejectsServiceAccountAlreadyAMember(t *testing.T) {
 	})
 	assert.ErrorIs(t, err, projectdom.ErrMemberAlreadyAdded)
 }
+
+func TestAddMember_AgentProjectAllowlist(t *testing.T) {
+	projectID, agentID, roleID := uuid.New(), uuid.New(), uuid.New()
+	repo := &memberServiceRepoMock{
+		findByID: func(_ context.Context, id uuid.UUID) (*projectdom.Project, error) {
+			return &projectdom.Project{ID: id}, nil
+		},
+	}
+	for name, allowed := range map[string][]uuid.UUID{"none": {}, "other project": {uuid.New()}} {
+		agents := &memberServiceAgentLookupMock{
+			findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+				return &agentdom.Agent{ID: id, AgentScope: agentdom.AgentScopeGlobal, AllowedProjectIDs: &allowed}, nil
+			},
+		}
+		_, err := New(repo, nil, agents).AddMember(context.Background(), projectID,
+			projectdom.AddMemberInput{AgentID: &agentID, RoleIDs: []uuid.UUID{roleID}})
+		assert.ErrorIs(t, err, agentdom.ErrProjectNotAllowed, name)
+	}
+}
+
+func TestAddMember_RejectsAgentAccountAsUser(t *testing.T) {
+	repo := &memberServiceRepoMock{
+		findByID: func(_ context.Context, id uuid.UUID) (*projectdom.Project, error) {
+			return &projectdom.Project{ID: id}, nil
+		},
+	}
+	agents := &memberServiceAgentLookupMock{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id, AgentScope: agentdom.AgentScopeGlobal}, nil
+		},
+	}
+	_, err := New(repo, nil, agents).AddMember(context.Background(), uuid.New(),
+		projectdom.AddMemberInput{UserID: uuid.New(), RoleIDs: []uuid.UUID{uuid.New()}})
+	assert.ErrorIs(t, err, projectdom.ErrAgentNotInvitable)
+}
