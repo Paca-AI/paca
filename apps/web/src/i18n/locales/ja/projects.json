@@ -2263,6 +2263,9 @@
 				"label": "クイックフィルター",
 				"type": "タイプ",
 				"status": "ステータス",
+				"epic": "エピック",
+				"noEpic": "エピックなし",
+				"loadMoreEpics": "エピックをさらに読み込む",
 				"clear": "フィルターをクリア"
 			},
 			"pluginNotAvailable": "プラグインを利用できません",

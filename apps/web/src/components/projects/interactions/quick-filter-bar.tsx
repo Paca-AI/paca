@@ -6,12 +6,20 @@ import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { TaskStatus, TaskType } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
 import { AssigneeQuickFilter } from "./assignee-quick-filter";
-import { hasQuickFilters, type QuickFilters, toggleId } from "./quick-filters";
+import {
+	hasQuickFilters,
+	NO_EPIC_FILTER_ID,
+	type QuickFilters,
+	toggleId,
+} from "./quick-filters";
+import type { EpicsPagination } from "./view-utils";
 
 interface QuickFilterBarProps {
 	projectId: string;
@@ -26,11 +34,15 @@ interface QuickFilterBarProps {
 	taskTypes: TaskType[];
 	/** The statuses to offer; the menu is left out below two. */
 	statuses: TaskStatus[];
+	/** The epics loaded so far; the menu is left out when there are none. */
+	epics?: { id: string; title: string }[];
+	/** Loads further pages of epics from inside the menu. */
+	epicsPagination?: EpicsPagination;
 }
 
 /**
  * The quick filters above a backlog, sprint or timeline view: assignee, task
- * type and status. They narrow what the active view shows without changing its
+ * type, status and epic. They narrow what the active view shows without changing its
  * saved filters.
  */
 export function QuickFilterBar({
@@ -41,6 +53,8 @@ export function QuickFilterBar({
 	showAssignees,
 	taskTypes,
 	statuses,
+	epics = [],
+	epicsPagination,
 }: QuickFilterBarProps) {
 	const { t } = useTranslation("projects");
 
@@ -101,6 +115,31 @@ export function QuickFilterBar({
 					}))}
 				/>
 			)}
+			{epics.length > 0 && (
+				<QuickFilterMenu
+					label={t("layout.shell.quickFilters.epic")}
+					selectedIds={filters.epicIds}
+					onToggle={(id) =>
+						onChange({ epicIds: toggleId(filters.epicIds, id) })
+					}
+					options={[
+						{
+							id: NO_EPIC_FILTER_ID,
+							label: t("layout.shell.quickFilters.noEpic"),
+						},
+						...epics.map((epic) => ({ id: epic.id, label: epic.title })),
+					]}
+					loadMore={
+						epicsPagination?.hasMore
+							? {
+									label: t("layout.shell.quickFilters.loadMoreEpics"),
+									disabled: epicsPagination.isLoadingMore,
+									onClick: epicsPagination.onLoadMore,
+								}
+							: undefined
+					}
+				/>
+			)}
 			{hasQuickFilters(filters) && (
 				<button
 					type="button"
@@ -135,11 +174,14 @@ function QuickFilterMenu({
 	options,
 	selectedIds,
 	onToggle,
+	loadMore,
 }: {
 	label: string;
 	options: QuickFilterOption[];
 	selectedIds: string[];
 	onToggle: (id: string) => void;
+	/** A last entry that fetches more options and keeps the menu open. */
+	loadMore?: { label: string; disabled: boolean; onClick: () => void };
 }) {
 	const active = selectedIds.length > 0;
 	return (
@@ -175,6 +217,19 @@ function QuickFilterMenu({
 						<span className="truncate">{option.label}</span>
 					</DropdownMenuCheckboxItem>
 				))}
+				{loadMore && (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							closeOnClick={false}
+							disabled={loadMore.disabled}
+							onClick={loadMore.onClick}
+							className="text-xs text-muted-foreground"
+						>
+							{loadMore.label}
+						</DropdownMenuItem>
+					</>
+				)}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

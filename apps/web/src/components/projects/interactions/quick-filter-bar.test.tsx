@@ -127,6 +127,44 @@ describe("QuickFilterBar", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("offers the epics, with an entry for tasks under no epic", async () => {
+		const { onChange } = renderBar({
+			epics: [
+				{ id: "e1", title: "Checkout redesign" },
+				{ id: "e2", title: "Search improvements" },
+			],
+			filters: withFilters({ epicIds: ["e1"] }),
+		});
+		fireEvent.click(screen.getByRole("button", { name: /^Epic/ }));
+		expect(
+			await screen.findByRole("menuitemcheckbox", {
+				name: "Checkout redesign",
+			}),
+		).toHaveAttribute("aria-checked", "true");
+		fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "No epic" }));
+		expect(onChange).toHaveBeenCalledWith({ epicIds: ["e1", "none"] });
+	});
+
+	it("loads more epics from inside the menu", async () => {
+		const onLoadMore = vi.fn();
+		renderBar({
+			epics: [{ id: "e1", title: "Checkout redesign" }],
+			epicsPagination: { hasMore: true, isLoadingMore: false, onLoadMore },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Epic" }));
+		fireEvent.click(
+			await screen.findByRole("menuitem", { name: "Load more epics" }),
+		);
+		expect(onLoadMore).toHaveBeenCalledTimes(1);
+	});
+
+	it("has no epic menu while no epic is loaded", () => {
+		renderBar();
+		expect(
+			screen.queryByRole("button", { name: "Epic" }),
+		).not.toBeInTheDocument();
+	});
+
 	it("leaves out the assignees when the view groups by them", () => {
 		renderBar({ showAssignees: false });
 		expect(

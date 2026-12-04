@@ -2263,6 +2263,9 @@
 				"label": "빠른 필터",
 				"type": "유형",
 				"status": "상태",
+				"epic": "에픽",
+				"noEpic": "에픽 없음",
+				"loadMoreEpics": "에픽 더 불러오기",
 				"clear": "필터 지우기"
 			},
 			"pluginNotAvailable": "플러그인을 사용할 수 없습니다",

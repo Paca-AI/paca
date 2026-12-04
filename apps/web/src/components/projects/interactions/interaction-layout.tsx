@@ -120,6 +120,7 @@ import { QuickFilterBar } from "./quick-filter-bar";
 import {
 	EMPTY_QUICK_FILTERS,
 	filterConfigOf,
+	NO_EPIC_FILTER_ID,
 	type QuickFilters,
 	quickFiltersFromSearch,
 	quickFiltersToSearch,
@@ -686,6 +687,7 @@ export function InteractionLayout({
 		assignee: assigneeParam,
 		type: typeParam,
 		status: statusParam,
+		epic: epicParam,
 	} = useSearch({ strict: false });
 	const urlQuickFilters = useMemo(
 		() =>
@@ -693,8 +695,9 @@ export function InteractionLayout({
 				assignee: assigneeParam,
 				type: typeParam,
 				status: statusParam,
+				epic: epicParam,
 			}),
-		[assigneeParam, typeParam, statusParam],
+		[assigneeParam, typeParam, statusParam, epicParam],
 	);
 	const setQuickFilters = useStableCallback((next: QuickFilters) => {
 		void navigate({
@@ -757,6 +760,8 @@ export function InteractionLayout({
 	// groups, and the group picks the value, so the matching filter is left out.
 	const quickAssigneesShown = columnBy !== "assignee";
 	const quickTaskTypesShown = columnBy !== "type";
+	// The timeline lists the epics themselves, which sit under no epic.
+	const quickEpicsShown = context !== "timeline";
 	const quickFilters = useMemo((): QuickFilters => {
 		if (!showQuickFilters) return EMPTY_QUICK_FILTERS;
 		return {
@@ -775,11 +780,17 @@ export function InteractionLayout({
 				urlQuickFilters.statusIds,
 				statuses.length > 0 ? quickStatusOptions.map((s) => s.id) : undefined,
 			),
+			// Epics load a page at a time, so a link's epic ids cannot be checked
+			// against the full list; an unknown one simply matches no task.
+			epicIds: quickEpicsShown
+				? urlQuickFilters.epicIds
+				: EMPTY_QUICK_FILTERS.epicIds,
 		};
 	}, [
 		showQuickFilters,
 		quickAssigneesShown,
 		quickTaskTypesShown,
+		quickEpicsShown,
 		urlQuickFilters,
 		taskTypes.length,
 		quickTaskTypeOptions,
@@ -822,6 +833,10 @@ export function InteractionLayout({
 			assignee_ids = quickFilters.assigneeIds;
 			assignee_null = undefined;
 		}
+
+		const quickEpicIds = quickFilters.epicIds.filter(
+			(id) => id !== NO_EPIC_FILTER_ID,
+		);
 
 		const task_type_ids =
 			quickFilters.taskTypeIds.length > 0
@@ -895,6 +910,8 @@ export function InteractionLayout({
 					: viewStatusIds,
 			assignee_ids,
 			assignee_null,
+			epic_ids: quickEpicIds.length > 0 ? quickEpicIds : undefined,
+			epic_null: quickFilters.epicIds.includes(NO_EPIC_FILTER_ID) || undefined,
 			task_type_ids,
 			custom_field_filters,
 			start_date_after: activeViewConfig?.filters?.start_date?.after,
@@ -946,6 +963,8 @@ export function InteractionLayout({
 			assigneeNull:
 				columnBy !== "assignee" ? apiFilters.assignee_null : undefined,
 			taskTypeIds: columnBy !== "type" ? apiFilters.task_type_ids : undefined,
+			epicIds: apiFilters.epic_ids,
+			epicNull: apiFilters.epic_null,
 			excludeSubtasks: excludeSubtasks || undefined,
 			pageSize: initialColPageSize,
 			sumField: activeViewConfig?.field_sum,
@@ -1071,6 +1090,9 @@ export function InteractionLayout({
 			cursor: _cursor,
 			parentTaskId: _parentTaskId,
 			excludeSubtasks: _excludeSubtasks,
+			// A row's subtasks are under its epic too; the row already matched.
+			epicIds: _epicIds,
+			epicNull: _epicNull,
 			...rest
 		} = colBaseOpts;
 		return {
@@ -1167,6 +1189,8 @@ export function InteractionLayout({
 			assigneeIds: apiFilters.assignee_ids,
 			assigneeNull: apiFilters.assignee_null,
 			taskTypeIds: apiFilters.task_type_ids,
+			epicIds: apiFilters.epic_ids,
+			epicNull: apiFilters.epic_null,
 			excludeSubtasks: excludeSubtasks || undefined,
 			sortBy: activeViewConfig?.sort_by,
 			viewId: effectiveViewId,
@@ -2401,6 +2425,8 @@ export function InteractionLayout({
 					showAssignees={quickAssigneesShown}
 					taskTypes={quickTaskTypesShown ? quickTaskTypeOptions : []}
 					statuses={quickStatusOptions}
+					epics={quickEpicsShown ? epicTasks : undefined}
+					epicsPagination={epicsPagination}
 				/>
 			)}
 

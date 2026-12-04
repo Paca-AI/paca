@@ -2263,6 +2263,9 @@
 				"label": "快速筛选",
 				"type": "类型",
 				"status": "状态",
+				"epic": "史诗",
+				"noEpic": "无史诗",
+				"loadMoreEpics": "加载更多史诗",
 				"clear": "清除筛选"
 			},
 			"pluginNotAvailable": "插件不可用",

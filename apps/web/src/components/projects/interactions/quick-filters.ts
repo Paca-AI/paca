@@ -9,7 +9,12 @@ export interface QuickFilters {
 	assigneeIds: string[];
 	taskTypeIds: string[];
 	statusIds: string[];
+	/** Epic ids, and NO_EPIC_FILTER_ID for the tasks under no epic. */
+	epicIds: string[];
 }
+
+/** The value of the `epic` param that stands for "under no epic". */
+export const NO_EPIC_FILTER_ID = "none";
 
 /** The search params the quick filters are kept in, each a comma-separated
  *  list of ids. An absent param means no filter on that field. */
@@ -17,6 +22,7 @@ export interface QuickFilterSearch {
 	assignee?: string;
 	type?: string;
 	status?: string;
+	epic?: string;
 }
 
 const NO_IDS: string[] = [];
@@ -25,6 +31,7 @@ export const EMPTY_QUICK_FILTERS: QuickFilters = {
 	assigneeIds: NO_IDS,
 	taskTypeIds: NO_IDS,
 	statusIds: NO_IDS,
+	epicIds: NO_IDS,
 };
 
 function idsParam(value: unknown): string | undefined {
@@ -64,6 +71,7 @@ export function parseInteractionSearch(
 		assignee: idsParam(search.assignee),
 		type: idsParam(search.type),
 		status: idsParam(search.status),
+		epic: idsParam(search.epic),
 		taskId: typeof search.taskId === "string" ? search.taskId : undefined,
 	};
 }
@@ -75,6 +83,7 @@ export function quickFiltersFromSearch(
 		assigneeIds: parseIds(search.assignee),
 		taskTypeIds: parseIds(search.type),
 		statusIds: parseIds(search.status),
+		epicIds: parseIds(search.epic),
 	};
 }
 
@@ -84,6 +93,7 @@ export function quickFiltersToSearch(filters: QuickFilters): QuickFilterSearch {
 		assignee: param(filters.assigneeIds),
 		type: param(filters.taskTypeIds),
 		status: param(filters.statusIds),
+		epic: param(filters.epicIds),
 	};
 }
 
@@ -91,7 +101,8 @@ export function hasQuickFilters(filters: QuickFilters): boolean {
 	return (
 		filters.assigneeIds.length > 0 ||
 		filters.taskTypeIds.length > 0 ||
-		filters.statusIds.length > 0
+		filters.statusIds.length > 0 ||
+		filters.epicIds.length > 0
 	);
 }
 

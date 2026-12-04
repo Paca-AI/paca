@@ -2263,6 +2263,9 @@
 				"label": "Filtres rapides",
 				"type": "Type",
 				"status": "Statut",
+				"epic": "Epic",
+				"noEpic": "Aucun epic",
+				"loadMoreEpics": "Charger plus d'epics",
 				"clear": "Effacer les filtres"
 			},
 			"pluginNotAvailable": "Plugin non disponible",

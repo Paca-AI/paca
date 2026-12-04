@@ -2263,6 +2263,9 @@
 				"label": "Bộ lọc nhanh",
 				"type": "Loại",
 				"status": "Trạng thái",
+				"epic": "Epic",
+				"noEpic": "Không có Epic",
+				"loadMoreEpics": "Tải thêm Epic",
 				"clear": "Xóa bộ lọc"
 			},
 			"pluginNotAvailable": "Plugin không khả dụng",

@@ -2263,6 +2263,9 @@
 				"label": "Filtros rápidos",
 				"type": "Tipo",
 				"status": "Estado",
+				"epic": "Épica",
+				"noEpic": "Sin épica",
+				"loadMoreEpics": "Cargar más épicas",
 				"clear": "Borrar filtros"
 			},
 			"pluginNotAvailable": "Plugin no disponible",

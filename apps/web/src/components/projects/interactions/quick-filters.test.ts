@@ -4,6 +4,7 @@ import {
 	EMPTY_QUICK_FILTERS,
 	filterConfigOf,
 	hasQuickFilters,
+	NO_EPIC_FILTER_ID,
 	parseInteractionSearch,
 	quickFiltersFromSearch,
 	quickFiltersToSearch,
@@ -18,12 +19,14 @@ describe("parseInteractionSearch", () => {
 				assignee: "m1,m2",
 				type: "t1",
 				status: "s1,s2",
+				epic: "none,e1",
 				taskId: "task-1",
 			}),
 		).toEqual({
 			assignee: "m1,m2",
 			type: "t1",
 			status: "s1,s2",
+			epic: "none,e1",
 			taskId: "task-1",
 		});
 	});
@@ -35,6 +38,7 @@ describe("parseInteractionSearch", () => {
 			assignee: undefined,
 			type: undefined,
 			status: undefined,
+			epic: undefined,
 			taskId: undefined,
 		});
 	});
@@ -56,12 +60,14 @@ describe("quickFiltersFromSearch / quickFiltersToSearch", () => {
 			assigneeIds: ["m1", "m2"],
 			taskTypeIds: ["t1"],
 			statusIds: [],
+			epicIds: [NO_EPIC_FILTER_ID, "e1"],
 		};
 		const search = quickFiltersToSearch(filters);
 		expect(search).toEqual({
 			assignee: "m1,m2",
 			type: "t1",
 			status: undefined,
+			epic: "none,e1",
 		});
 		expect(quickFiltersFromSearch(search)).toEqual(filters);
 	});
