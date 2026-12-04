@@ -297,6 +297,58 @@ describe("PacaAPIClient – deleteProject", () => {
 // Task methods
 // ---------------------------------------------------------------------------
 
+describe("PacaAPIClient – listProjectActivities", () => {
+	it("sends only paging when there are no filters", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listProjectActivities("proj-1", {
+			entityTypes: [],
+			search: "",
+		});
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/activities?page_size=50",
+		);
+	});
+
+	it("sends every filter under its API name, encoded", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listProjectActivities("proj-1", {
+			entityTypes: ["task", "doc"],
+			actorIds: ["m1", "m2"],
+			origins: ["user", "agent"],
+			activityTypes: ["task.updated", "comment"],
+			createdAfter: "2026-01-01T09:00:00+08:00",
+			createdBefore: "2026-02-01",
+			search: "a&b c",
+			cursor: "x+y=",
+			pageSize: 10,
+		});
+		const url = new URL((fetch as any).mock.calls[0][0]);
+		expect(url.pathname).toBe("/api/v1/projects/proj-1/activities");
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			entity_type: "task,doc",
+			actor_id: "m1,m2",
+			origin: "user,agent",
+			activity_type: "task.updated,comment",
+			created_after: "2026-01-01T09:00:00+08:00",
+			created_before: "2026-02-01",
+			search: "a&b c",
+			cursor: "x+y=",
+			page_size: "10",
+		});
+	});
+
+	it("returns the items and the next cursor", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({ items: [{ id: "a1" }], page_size: 50, next_cursor: "n" }),
+		);
+		expect(await makeClient().listProjectActivities("proj-1")).toEqual({
+			items: [{ id: "a1" }],
+			nextCursor: "n",
+		});
+	});
+});
+
 describe("PacaAPIClient – listTasks", () => {
 	it("calls the correct endpoint without filters", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));

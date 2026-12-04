@@ -9,6 +9,8 @@ import type {
 	GitRepository,
 	PacaConfig,
 	Project,
+	ProjectActivity,
+	ProjectActivityFilters,
 	Sprint,
 	SuccessEnvelope,
 	Task,
@@ -160,6 +162,34 @@ export class PacaAPIClient {
 
 	async deleteProject(projectId: string): Promise<void> {
 		await this.delete(`/api/v1/projects/${projectId}`);
+	}
+
+	/** One page of the project's activity log, newest first. */
+	async listProjectActivities(
+		projectId: string,
+		options: ProjectActivityFilters & PageOptions = {},
+	): Promise<Page<ProjectActivity>> {
+		const params = new URLSearchParams();
+		const set = (key: string, value?: string) => {
+			if (value) params.set(key, value);
+		};
+		set("entity_type", options.entityTypes?.join(","));
+		set("actor_id", options.actorIds?.join(","));
+		set("origin", options.origins?.join(","));
+		set("activity_type", options.activityTypes?.join(","));
+		set("created_after", options.createdAfter);
+		set("created_before", options.createdBefore);
+		set("search", options.search);
+
+		const query = params.toString();
+		return toPage<ProjectActivity>(
+			await this.get(
+				withPaging(
+					`/api/v1/projects/${projectId}/activities${query ? `?${query}` : ""}`,
+					options,
+				),
+			),
+		);
 	}
 
 	// ==================== Task Methods ====================

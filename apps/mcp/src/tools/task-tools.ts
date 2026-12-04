@@ -85,7 +85,9 @@ Parent Task: ${task.parent_task_id || "None"}
 Importance: ${task.importance}
 Story Points: ${task.story_points ?? "None"}
 Tags: ${task.tags && task.tags.length > 0 ? task.tags.join(", ") : "None"}
-Due Date: ${task.due_date || "None"}`;
+Due Date: ${task.due_date || "None"}
+Created: ${task.created_at}
+Updated: ${task.updated_at}`;
 }
 
 /**

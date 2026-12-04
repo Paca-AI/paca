@@ -153,6 +153,22 @@ describe("handleTaskTool – list_tasks", () => {
 		expect(result.content[0].text).toContain("Tasks (1 returned");
 	});
 
+	it("shows when each task was created and last updated", async () => {
+		const result = await handleTaskTool(
+			"list_tasks",
+			{ projectId: "p1" },
+			makeApiClient({
+				listTasks: vi.fn().mockResolvedValue({
+					items: [{ ...task, updated_at: "2024-02-03T04:05:06Z" }],
+					nextCursor: null,
+				}),
+			}),
+		);
+		expect(result.content[0].text).toMatch(
+			/^Created: 2024-01-01T00:00:00Z\nUpdated: 2024-02-03T04:05:06Z$/m,
+		);
+	});
+
 	it("adds pagination hint when nextCursor is present", async () => {
 		const client = makeApiClient({
 			listTasks: vi
