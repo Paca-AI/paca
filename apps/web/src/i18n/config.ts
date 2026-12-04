@@ -13,6 +13,7 @@ export const SUPPORTED_LANGUAGES = [
 	"fr",
 	"ru",
 	"pt-BR",
+	"ka",
 ] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
@@ -27,6 +28,7 @@ export const LOCALE_LABELS: Record<SupportedLanguage, string> = {
 	fr: "Français",
 	ru: "Русский",
 	"pt-BR": "Português (Brasil)",
+	ka: "ქართული",
 };
 
 export const LOCALE_STORAGE_KEY = "locale";
