@@ -293,9 +293,39 @@ func (r *Registry) Unregister(ctx context.Context, agentID uuid.UUID, projectID 
 
 // Heartbeat refreshes agentID's presence TTL — called on each "ping" from
 // the daemon.
+//
+// If the key has already expired (a ping arrived more than presenceTTL after
+// the previous one — e.g. queued behind a large event frame on a slow link),
+// EXPIRE is a no-op on the missing key, and nothing else would ever set it
+// again while this connection lives: the agent would read as offline, and
+// every dispatch fail, until the daemon happened to reconnect. So when this
+// process still holds a registered connection for agentID, restore the key.
+// A heartbeat for an agent with no registered connection here never creates
+// presence.
 func (r *Registry) Heartbeat(ctx context.Context, agentID uuid.UUID) error {
-	if err := r.redis.Expire(ctx, presenceKey(agentID), presenceTTL).Err(); err != nil {
+	refreshed, err := r.redis.Expire(ctx, presenceKey(agentID), presenceTTL).Result()
+	if err != nil {
 		return fmt.Errorf("acpbridge: refresh presence for agent %s: %w", agentID, err)
+	}
+	if refreshed {
+		return nil
+	}
+
+	r.mu.Lock()
+	_, connected := r.connections[agentID]
+	r.mu.Unlock()
+	if !connected {
+		return nil
+	}
+
+	// NX: never overwrite a key a concurrent Register has just set.
+	restored, err := r.redis.SetNX(ctx, presenceKey(agentID), "1", presenceTTL).Result()
+	if err != nil {
+		return fmt.Errorf("acpbridge: restore presence for agent %s: %w", agentID, err)
+	}
+	if restored {
+		r.log.Warn("acpbridge: presence lapsed while the bridge was connected; restored",
+			"agent_id", agentID)
 	}
 	return nil
 }

@@ -455,3 +455,81 @@ func TestHeartbeat_UnregisteredAgentDoesNotError(t *testing.T) {
 		t.Fatalf("Heartbeat: %v", err)
 	}
 }
+
+// A ping that arrives after presenceTTL has run out (a slow network, or a
+// ping queued behind a large event frame) finds no presence key. EXPIRE on a
+// missing key is a no-op, so without a restore the agent would read as
+// offline for the rest of the connection's lifetime — every dispatch failing
+// with "Local ACP bridge is not connected" while the WebSocket and its pings
+// stay healthy — until the daemon happens to reconnect.
+func TestHeartbeat_RestoresPresenceThatLapsedWhileConnected(t *testing.T) {
+	r, client := newTestRegistry(t)
+	ctx := context.Background()
+	agentID := uuid.New()
+
+	if _, err := r.Register(ctx, agentID, nil, newFakeConn()); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	// What the key's TTL running out leaves behind.
+	if err := client.Del(ctx, presenceKey(agentID)).Err(); err != nil {
+		t.Fatalf("Del: %v", err)
+	}
+	if online, _ := r.IsOnline(ctx, agentID); online {
+		t.Fatal("precondition: IsOnline = true after the presence key was removed")
+	}
+
+	if err := r.Heartbeat(ctx, agentID); err != nil {
+		t.Fatalf("Heartbeat: %v", err)
+	}
+
+	online, err := r.IsOnline(ctx, agentID)
+	if err != nil {
+		t.Fatalf("IsOnline: %v", err)
+	}
+	if !online {
+		t.Fatal("IsOnline = false after a heartbeat from a still-registered connection")
+	}
+	ttl, err := client.TTL(ctx, presenceKey(agentID)).Result()
+	if err != nil {
+		t.Fatalf("TTL: %v", err)
+	}
+	if ttl <= 0 || ttl > presenceTTL {
+		t.Errorf("restored presence TTL = %v, want within (0, %v]", ttl, presenceTTL)
+	}
+}
+
+func TestHeartbeat_DoesNotCreatePresenceForAnUnregisteredAgent(t *testing.T) {
+	r, _ := newTestRegistry(t)
+	ctx := context.Background()
+	agentID := uuid.New()
+
+	if err := r.Heartbeat(ctx, agentID); err != nil {
+		t.Fatalf("Heartbeat: %v", err)
+	}
+	online, err := r.IsOnline(ctx, agentID)
+	if err != nil {
+		t.Fatalf("IsOnline: %v", err)
+	}
+	if online {
+		t.Error("IsOnline = true after a heartbeat for an agent with no registered connection")
+	}
+}
+
+func TestHeartbeat_DoesNotRestorePresenceAfterUnregister(t *testing.T) {
+	r, _ := newTestRegistry(t)
+	ctx := context.Background()
+	agentID := uuid.New()
+
+	sessionID, err := r.Register(ctx, agentID, nil, newFakeConn())
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	r.Unregister(ctx, agentID, nil, sessionID)
+
+	if err := r.Heartbeat(ctx, agentID); err != nil {
+		t.Fatalf("Heartbeat: %v", err)
+	}
+	if online, _ := r.IsOnline(ctx, agentID); online {
+		t.Error("IsOnline = true after a heartbeat that raced the connection's own Unregister")
+	}
+}
