@@ -300,3 +300,25 @@ func TestAnalystTemplateBehaviour(t *testing.T) {
 		}
 	}
 }
+
+// Analyst's Deny statements must not reach tasks outside refinement: a member
+// holding Editor and Analyst keeps Editor's write access to assigned and
+// planned tasks.
+func TestAnalystDoesNotRestrictEditor(t *testing.T) {
+	pid := uuid.New()
+	var grants []iam.Grant
+	for _, r := range defaultroles.Instantiate(pid) {
+		if r.Name == "Analyst" || r.Name == "Editor" {
+			grants = append(grants, iam.Grant{RoleID: r.Name, ProjectID: pid.String(), Policy: parse(t, r)})
+		}
+	}
+	res := "project/" + pid.String() + "/task/t1"
+	attrs := map[string][]string{
+		"task.status_category": {"in_progress"},
+		"task.assignee_id":     {uuid.NewString()},
+		"task.sprint_id":       {uuid.NewString()},
+	}
+	if !iam.Evaluate(grants, iam.Request{Action: "tasks:write", Resource: res, Attrs: attrs}).Allowed {
+		t.Error("Editor+Analyst cannot write an assigned task in a sprint")
+	}
+}
