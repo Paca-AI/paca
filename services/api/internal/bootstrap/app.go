@@ -429,12 +429,15 @@ func New(cfg *config.Config) (*App, error) {
 	// embedded in the user.created event payload every subscriber receives.
 	passwordSetTokenIssuer := pluginrt.PasswordSetTokenIssuerFunc(userService.IssuePasswordSetToken)
 
-	fetchPrivateHosts, rejectedHosts := netguard.NewPrivateHosts(cfg.Plugins.FetchPrivateHosts)
+	fetchPrivateHosts, rejectedHosts := netguard.NewPrivateHosts(
+		cfg.Plugins.FetchPrivateHosts,
+		netguard.WithAllowCGNAT(cfg.Plugins.FetchAllowCGNAT),
+	)
 	for _, entry := range rejectedHosts {
 		log.Warn("PLUGIN_FETCH_PRIVATE_HOSTS: ignoring entry, only exact ASCII hostnames are accepted (punycode for international names, no leading or trailing dot)", "entry", entry)
 	}
 	if !fetchPrivateHosts.Empty() {
-		log.Warn("paca.fetch may reach private network addresses for these hosts", "hosts", fetchPrivateHosts.Names())
+		log.Warn("paca.fetch may reach private network addresses for these hosts", "hosts", fetchPrivateHosts.Names(), "allow_cgnat", cfg.Plugins.FetchAllowCGNAT)
 	}
 
 	jevPrivateHosts, rejectedJevHosts := netguard.NewPrivateHosts(cfg.Jev.PrivateHosts)

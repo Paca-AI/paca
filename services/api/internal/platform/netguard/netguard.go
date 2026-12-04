@@ -225,15 +225,39 @@ func WithAllowedPrivateHosts(ctx context.Context, allowed *PrivateHosts) context
 }
 
 // PrivateHosts is an operator-managed set of exact hostnames that may resolve
-// to private network addresses. Only RFC 1918 and unique local (fc00::/7)
-// addresses become reachable, and only for these names. Everything else
-// IsPrivateOrInternalIP flags stays blocked even for a listed host: loopback,
-// link-local, CGNAT (cloud metadata lives there too), unspecified, multicast,
-// and IPv6 transition literals, whatever IPv4 address they carry.
+// to private network addresses. By default only RFC 1918 and unique local
+// (fc00::/7) addresses become reachable, and only for these names. Passing
+// WithAllowCGNAT(true) also permits CGNAT addresses (100.64.0.0/10, e.g.
+// Tailscale) for listed names. Everything else IsPrivateOrInternalIP flags
+// stays blocked even for a listed host: loopback, link-local, unspecified,
+// multicast, and IPv6 transition literals, whatever IPv4 address they carry.
 //
 // A nil *PrivateHosts is valid and is the empty set.
 type PrivateHosts struct {
-	names map[string]struct{}
+	names      map[string]struct{}
+	allowCGNAT bool
+}
+
+// PrivateHostsOption configures optional behavior on a PrivateHosts set.
+type PrivateHostsOption func(*PrivateHosts)
+
+// WithAllowCGNAT allows hosts in the set to resolve to CGNAT addresses
+// (100.64.0.0/10, RFC 6598), such as Tailscale IPs. Off by default because
+// some cloud metadata endpoints also live in this range.
+func WithAllowCGNAT(allow bool) PrivateHostsOption {
+	return func(p *PrivateHosts) {
+		p.allowCGNAT = allow
+	}
+}
+
+var cgnatNet = func() *net.IPNet {
+	_, ipNet, _ := net.ParseCIDR("100.64.0.0/10")
+	return ipNet
+}()
+
+func isCGNAT(ip net.IP) bool {
+	ip4 := ip.To4()
+	return ip4 != nil && cgnatNet.Contains(ip4)
 }
 
 // NewPrivateHosts builds the set from raw entries and returns those it refused:
@@ -246,7 +270,7 @@ type PrivateHosts struct {
 // than rewritten: an internationalized name has to be listed in punycode. The
 // set then holds exactly the names that are matched, and Names logs them as
 // the dialer will see them.
-func NewPrivateHosts(entries []string) (*PrivateHosts, []string) {
+func NewPrivateHosts(entries []string, opts ...PrivateHostsOption) (*PrivateHosts, []string) {
 	names := make(map[string]struct{}, len(entries))
 	var rejected []string
 	for _, entry := range entries {
@@ -261,7 +285,13 @@ func NewPrivateHosts(entries []string) (*PrivateHosts, []string) {
 		}
 		names[name] = struct{}{}
 	}
-	return &PrivateHosts{names: names}, rejected
+	p := &PrivateHosts{names: names}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(p)
+		}
+	}
+	return p, rejected
 }
 
 // CanonicalHost returns host in the form net/http dials it, lowercased. Like
@@ -325,11 +355,18 @@ func (p *PrivateHosts) Contains(host string) bool {
 
 // Blocks reports whether connecting to ip for host must be refused:
 // IsPrivateOrInternalIP, minus the exception this set grants. net.IP.IsPrivate
-// covers exactly the ranges the exception is for, and it is false for IPv6
-// transition literals, so an embedded address never qualifies.
+// covers RFC 1918 and fc00::/7, and isCGNAT covers 100.64.0.0/10 when
+// WithAllowCGNAT(true) is enabled. Both are false for IPv6 transition literals,
+// so an embedded address never qualifies.
 func (p *PrivateHosts) Blocks(host string, ip net.IP) bool {
 	if !IsPrivateOrInternalIP(ip) {
 		return false
 	}
-	return !p.Contains(host) || !ip.IsPrivate()
+	if !p.Contains(host) {
+		return true
+	}
+	if ip.IsPrivate() {
+		return false
+	}
+	return !p.allowCGNAT || !isCGNAT(ip)
 }
