@@ -72,18 +72,44 @@ describe("handleProjectActivityTool – arguments", () => {
 		{ projectId: "p1", entityTypes: ["banana"] },
 		{ projectId: "p1", origins: ["banana"] },
 		{ projectId: "p1", pageSize: 101 },
-	])("rejects invalid arguments %j", async (args) => {
+	])("returns an error result for invalid arguments %j", async (args) => {
 		const client = makeClient();
-		await expect(
-			handleProjectActivityTool("list_project_activities", args, client),
-		).rejects.toThrow();
+		const result = await handleProjectActivityTool(
+			"list_project_activities",
+			args,
+			client,
+		);
+		expect(result.isError).toBe(true);
+		expect(result.content[0].text).toContain("Error: Invalid arguments:");
 		expect(client.listProjectActivities).not.toHaveBeenCalled();
 	});
 
-	it("throws for an unknown tool", async () => {
-		await expect(
-			handleProjectActivityTool("nope", {}, makeClient()),
-		).rejects.toThrow("Unknown project activity tool: nope");
+	it("returns an error result when the API call fails", async () => {
+		const client = {
+			listProjectActivities: vi
+				.fn()
+				.mockRejectedValue(new Error("invalid created_after (HTTP 400)")),
+		} as any;
+		expect(
+			await handleProjectActivityTool(
+				"list_project_activities",
+				{ projectId: "p1", createdAfter: "yesterday" },
+				client,
+			),
+		).toEqual({
+			content: [
+				{ type: "text", text: "Error: invalid created_after (HTTP 400)" },
+			],
+			isError: true,
+		});
+	});
+
+	it("returns an error result for an unknown tool", async () => {
+		const result = await handleProjectActivityTool("nope", {}, makeClient());
+		expect(result.isError).toBe(true);
+		expect(result.content[0].text).toBe(
+			"Error: Unknown project activity tool: nope",
+		);
 	});
 });
 

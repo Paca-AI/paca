@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { PacaAPIClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
 import type { ProjectActivity } from "../types/index.js";
-import { blocknoteToMarkdown } from "../utils/index.js";
+import { blocknoteToMarkdown, formatToolError } from "../utils/index.js";
 
 /** Values the API accepts; keep in sync with projectActivityEntityTypes and
  *  projectActivityOrigins in services/api's project_activity_handler.go. */
@@ -189,32 +189,41 @@ ${summary ? `Summary: ${summary}\n` : ""}Created: ${activity.created_at}`;
 }
 
 /**
- * Handles project activity log tool calls.
+ * Handles project activity log tool calls. Errors become a normal tool result
+ * here, because handleToolCall's try/catch does not see async rejections.
  */
 export async function handleProjectActivityTool(
 	toolName: string,
 	args: any,
 	client: PacaAPIClient,
 ): Promise<any> {
-	switch (toolName) {
-		case "list_project_activities": {
-			const { projectId, ...options } = ListProjectActivitiesSchema.parse(args);
-			const page = await client.listProjectActivities(projectId, options);
-			const body =
-				page.items.length > 0
-					? page.items.map(formatProjectActivity).join("\n\n---\n\n")
-					: "No activities found.";
-			return {
-				content: [
-					{
-						type: "text",
-						text: `Project Activities (newest first):\n\n${body}${moreNotice(page, "list_project_activities")}`,
-					},
-				],
-			};
-		}
+	try {
+		switch (toolName) {
+			case "list_project_activities": {
+				const { projectId, ...options } =
+					ListProjectActivitiesSchema.parse(args);
+				const page = await client.listProjectActivities(projectId, options);
+				const body =
+					page.items.length > 0
+						? page.items.map(formatProjectActivity).join("\n\n---\n\n")
+						: "No activities found.";
+				return {
+					content: [
+						{
+							type: "text",
+							text: `Project Activities (newest first):\n\n${body}${moreNotice(page, "list_project_activities")}`,
+						},
+					],
+				};
+			}
 
-		default:
-			throw new Error(`Unknown project activity tool: ${toolName}`);
+			default:
+				throw new Error(`Unknown project activity tool: ${toolName}`);
+		}
+	} catch (error) {
+		return {
+			content: [{ type: "text", text: `Error: ${formatToolError(error)}` }],
+			isError: true,
+		};
 	}
 }

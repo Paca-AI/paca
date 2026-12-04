@@ -256,7 +256,7 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The MCP server provides **84 tools** across **16 categories** for comprehensive project management.
+The MCP server provides **85 tools** across **16 categories** for comprehensive project management.
 
 
 > **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_project_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
