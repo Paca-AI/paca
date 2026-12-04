@@ -451,7 +451,7 @@ func TestEvict_UnregisteredAgentIsANoOp(t *testing.T) {
 
 func TestHeartbeat_UnregisteredAgentDoesNotError(t *testing.T) {
 	r, _ := newTestRegistry(t)
-	if err := r.Heartbeat(context.Background(), uuid.New()); err != nil {
+	if err := r.Heartbeat(context.Background(), uuid.New(), ""); err != nil {
 		t.Fatalf("Heartbeat: %v", err)
 	}
 }
@@ -467,7 +467,8 @@ func TestHeartbeat_RestoresPresenceThatLapsedWhileConnected(t *testing.T) {
 	ctx := context.Background()
 	agentID := uuid.New()
 
-	if _, err := r.Register(ctx, agentID, nil, newFakeConn()); err != nil {
+	sessionID, err := r.Register(ctx, agentID, nil, newFakeConn())
+	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	// What the key's TTL running out leaves behind.
@@ -478,7 +479,7 @@ func TestHeartbeat_RestoresPresenceThatLapsedWhileConnected(t *testing.T) {
 		t.Fatal("precondition: IsOnline = true after the presence key was removed")
 	}
 
-	if err := r.Heartbeat(ctx, agentID); err != nil {
+	if err := r.Heartbeat(ctx, agentID, sessionID); err != nil {
 		t.Fatalf("Heartbeat: %v", err)
 	}
 
@@ -503,7 +504,7 @@ func TestHeartbeat_DoesNotCreatePresenceForAnUnregisteredAgent(t *testing.T) {
 	ctx := context.Background()
 	agentID := uuid.New()
 
-	if err := r.Heartbeat(ctx, agentID); err != nil {
+	if err := r.Heartbeat(ctx, agentID, uuid.New().String()); err != nil {
 		t.Fatalf("Heartbeat: %v", err)
 	}
 	online, err := r.IsOnline(ctx, agentID)
@@ -526,10 +527,49 @@ func TestHeartbeat_DoesNotRestorePresenceAfterUnregister(t *testing.T) {
 	}
 	r.Unregister(ctx, agentID, nil, sessionID)
 
-	if err := r.Heartbeat(ctx, agentID); err != nil {
+	if err := r.Heartbeat(ctx, agentID, sessionID); err != nil {
 		t.Fatalf("Heartbeat: %v", err)
 	}
 	if online, _ := r.IsOnline(ctx, agentID); online {
-		t.Error("IsOnline = true after a heartbeat that raced the connection's own Unregister")
+		t.Error("IsOnline = true after a heartbeat from a connection that has already unregistered")
+	}
+}
+
+// A connection that a reconnect has replaced can still deliver one last ping
+// (read just before Register closed its socket). That ping must not restore
+// presence: the entry it would vouch for belongs to the newer connection,
+// which may disconnect, and Unregister's DEL, before the restore's SETNX —
+// leaving the agent "online" with no bridge behind it. Only the connection
+// that owns the entry may restore presence; its own pings and its own
+// Unregister run on one goroutine, so they can't interleave.
+func TestHeartbeat_FromSupersededSessionDoesNotRestorePresence(t *testing.T) {
+	r, client := newTestRegistry(t)
+	ctx := context.Background()
+	agentID := uuid.New()
+
+	oldSessionID, err := r.Register(ctx, agentID, nil, newFakeConn())
+	if err != nil {
+		t.Fatalf("Register (old): %v", err)
+	}
+	newSessionID, err := r.Register(ctx, agentID, nil, newFakeConn())
+	if err != nil {
+		t.Fatalf("Register (new): %v", err)
+	}
+	if err := client.Del(ctx, presenceKey(agentID)).Err(); err != nil {
+		t.Fatalf("Del: %v", err)
+	}
+
+	if err := r.Heartbeat(ctx, agentID, oldSessionID); err != nil {
+		t.Fatalf("Heartbeat (old session): %v", err)
+	}
+	if online, _ := r.IsOnline(ctx, agentID); online {
+		t.Fatal("IsOnline = true after a heartbeat from a superseded session")
+	}
+
+	if err := r.Heartbeat(ctx, agentID, newSessionID); err != nil {
+		t.Fatalf("Heartbeat (new session): %v", err)
+	}
+	if online, _ := r.IsOnline(ctx, agentID); !online {
+		t.Error("IsOnline = false after a heartbeat from the current session")
 	}
 }
