@@ -1,12 +1,28 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const team = vi.hoisted(() => ({
+	members: [] as { id: string; username: string; full_name: string }[],
+	total: 0,
+}));
 
 vi.mock("@/hooks/use-member-search", () => ({
 	useMemberSearch: () => ({
-		members: [
-			{ id: "m1", username: "ana", full_name: "Ana Ruiz" },
-			{ id: "m2", username: "leo", full_name: "Leo Paz" },
-		],
+		members: team.members,
+		query: "",
+		onQueryChange: () => {},
+		hasMore: false,
+		isLoadingMore: false,
+		onLoadMore: () => {},
+	}),
+}));
+
+vi.mock("@/lib/project-api", async (original) => ({
+	...(await original<typeof import("@/lib/project-api")>()),
+	projectMemberTotalQueryOptions: () => ({
+		queryKey: ["member-total", team.total],
+		queryFn: async () => team.total,
 	}),
 }));
 
@@ -46,16 +62,18 @@ function renderBar(
 	const onChange = vi.fn();
 	const onClear = vi.fn();
 	render(
-		<QuickFilterBar
-			projectId="p1"
-			filters={EMPTY_QUICK_FILTERS}
-			onChange={onChange}
-			onClear={onClear}
-			showAssignees
-			taskTypes={taskTypes}
-			statuses={statuses}
-			{...overrides}
-		/>,
+		<QueryClientProvider client={new QueryClient()}>
+			<QuickFilterBar
+				projectId="p1"
+				filters={EMPTY_QUICK_FILTERS}
+				onChange={onChange}
+				onClear={onClear}
+				showAssignees
+				taskTypes={taskTypes}
+				statuses={statuses}
+				{...overrides}
+			/>
+		</QueryClientProvider>,
 	);
 	return { onChange, onClear };
 }
@@ -65,7 +83,73 @@ const withFilters = (patch: Partial<QuickFilters>): QuickFilters => ({
 	...patch,
 });
 
+const member = (n: number) => ({
+	id: `m${n}`,
+	username: `user${n}`,
+	full_name: `Member ${n}`,
+});
+
 describe("QuickFilterBar", () => {
+	beforeEach(() => {
+		team.members = [
+			{ id: "m1", username: "ana", full_name: "Ana Ruiz" },
+			{ id: "m2", username: "leo", full_name: "Leo Paz" },
+		];
+		team.total = 2;
+	});
+
+	it("filters on tasks assigned to nobody", () => {
+		const { onChange } = renderBar({
+			filters: withFilters({ assigneeIds: ["m1"] }),
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Unassigned" }));
+		expect(onChange).toHaveBeenCalledWith({
+			assigneeIds: ["m1", "unassigned"],
+		});
+	});
+
+	it("shows every member of a team of up to five, with no overflow button", () => {
+		team.members = [1, 2, 3, 4, 5].map(member);
+		team.total = 5;
+		renderBar();
+		expect(screen.getAllByRole("button", { name: /^Filter by/ })).toHaveLength(
+			5,
+		);
+		expect(
+			screen.queryByRole("button", { name: /more$/ }),
+		).not.toBeInTheDocument();
+	});
+
+	it("shows five avatars of a larger team and the rest behind a +N button", async () => {
+		team.members = [1, 2, 3, 4, 5, 6, 7, 8].map(member);
+		team.total = 12;
+		const { onChange } = renderBar();
+		expect(screen.getAllByRole("button", { name: /^Filter by/ })).toHaveLength(
+			5,
+		);
+		const more = await screen.findByRole("button", { name: "Show 7 more" });
+		expect(more).toHaveTextContent("+7");
+		fireEvent.click(more);
+		fireEvent.click(await screen.findByText("Member 8"));
+		expect(onChange).toHaveBeenCalledWith({ assigneeIds: ["m8"] });
+	});
+
+	it("brings a selected member from the list into the strip", () => {
+		team.members = [1, 2, 3, 4, 5, 6, 7, 8].map(member);
+		team.total = 8;
+		renderBar({ filters: withFilters({ assigneeIds: ["m2", "m8"] }) });
+		const names = screen
+			.getAllByRole("button", { name: /^Filter by/ })
+			.map((b) => b.getAttribute("aria-label"));
+		expect(names).toEqual([
+			"Filter by Member 1",
+			"Filter by Member 2",
+			"Filter by Member 3",
+			"Filter by Member 4",
+			"Filter by Member 8",
+		]);
+	});
+
 	it("offers assignees, types and statuses", () => {
 		renderBar();
 		expect(
@@ -73,6 +157,12 @@ describe("QuickFilterBar", () => {
 		).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Type" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Status" })).toBeInTheDocument();
+	});
+
+	it("names an assignee in a tooltip when their avatar is hovered or focused", async () => {
+		renderBar();
+		fireEvent.focus(screen.getByRole("button", { name: "Filter by Ana Ruiz" }));
+		expect(await screen.findByText("Ana Ruiz")).toBeInTheDocument();
 	});
 
 	it("toggles an assignee from the avatar strip", () => {

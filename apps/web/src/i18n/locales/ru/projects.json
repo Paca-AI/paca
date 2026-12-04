@@ -2275,6 +2275,8 @@
 			"assigneeQuickFilter": {
 				"label": "Фильтр по исполнителю",
 				"filterBy": "Фильтр: {{name}}",
+				"unassigned": "Не назначено",
+				"more": "Показать ещё {{count}}",
 				"clear": "Сбросить"
 			},
 			"quickFilters": {

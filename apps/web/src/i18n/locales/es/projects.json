@@ -2257,6 +2257,8 @@
 			"assigneeQuickFilter": {
 				"label": "Filtrar por asignado",
 				"filterBy": "Filtrar por {{name}}",
+				"unassigned": "Sin asignar",
+				"more": "Ver {{count}} más",
 				"clear": "Borrar"
 			},
 			"quickFilters": {

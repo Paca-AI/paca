@@ -2257,6 +2257,8 @@
 			"assigneeQuickFilter": {
 				"label": "ფილტრი შემსრულებლით",
 				"filterBy": "ფილტრი: {{name}}",
+				"unassigned": "შემსრულებლის გარეშე",
+				"more": "კიდევ {{count}}-ის ჩვენება",
 				"clear": "გასუფთავება"
 			},
 			"quickFilters": {

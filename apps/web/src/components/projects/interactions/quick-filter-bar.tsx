@@ -205,7 +205,7 @@ function QuickFilterMenu({
 			<DropdownMenuContent
 				align="start"
 				sideOffset={4}
-				className="max-h-72 min-w-44 overflow-y-auto"
+				className="max-h-72 w-auto min-w-44 max-w-80 overflow-y-auto"
 			>
 				{options.map((option) => (
 					<DropdownMenuCheckboxItem

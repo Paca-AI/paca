@@ -6,12 +6,16 @@ import type { FilterConfig } from "@/lib/interaction-api";
  * are never written to the view config.
  */
 export interface QuickFilters {
+	/** Member ids, and UNASSIGNED_ASSIGNEE_ID for tasks assigned to nobody. */
 	assigneeIds: string[];
 	taskTypeIds: string[];
 	statusIds: string[];
 	/** Epic ids, and NO_EPIC_FILTER_ID for the tasks under no epic. */
 	epicIds: string[];
 }
+
+/** The value of the `assignee` param that stands for "assigned to nobody". */
+export const UNASSIGNED_ASSIGNEE_ID = "unassigned";
 
 /** The value of the `epic` param that stands for "under no epic". */
 export const NO_EPIC_FILTER_ID = "none";

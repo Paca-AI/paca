@@ -2257,6 +2257,8 @@
 			"assigneeQuickFilter": {
 				"label": "担当者で絞り込み",
 				"filterBy": "{{name}} で絞り込み",
+				"unassigned": "未割り当て",
+				"more": "他{{count}}人を表示",
 				"clear": "クリア"
 			},
 			"quickFilters": {

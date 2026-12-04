@@ -125,6 +125,7 @@ import {
 	quickFiltersFromSearch,
 	quickFiltersToSearch,
 	selectedAmong,
+	UNASSIGNED_ASSIGNEE_ID,
 } from "./quick-filters";
 import { RenameViewDialog } from "./rename-view-dialog";
 import type { SprintFormPayload } from "./sprint-form-modal";
@@ -830,8 +831,12 @@ export function InteractionLayout({
 		}
 		// The quick filter replaces the view's assignee filter while on.
 		if (quickFilters.assigneeIds.length > 0) {
-			assignee_ids = quickFilters.assigneeIds;
-			assignee_null = undefined;
+			const memberIds = quickFilters.assigneeIds.filter(
+				(id) => id !== UNASSIGNED_ASSIGNEE_ID,
+			);
+			assignee_ids = memberIds.length > 0 ? memberIds : undefined;
+			assignee_null =
+				quickFilters.assigneeIds.includes(UNASSIGNED_ASSIGNEE_ID) || undefined;
 		}
 
 		const quickEpicIds = quickFilters.epicIds.filter(
