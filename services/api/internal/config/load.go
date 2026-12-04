@@ -156,6 +156,11 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config: STORAGE_USE_SSL: %w", err)
 	}
 
+	pluginFetchAllowCGNAT, err := strconv.ParseBool(env("PLUGIN_FETCH_ALLOW_CGNAT", "false"))
+	if err != nil {
+		return nil, fmt.Errorf("config: PLUGIN_FETCH_ALLOW_CGNAT: %w", err)
+	}
+
 	// Required even though it authenticates only a handful of internal
 	// ai-agent routes: ai-agent's own INTERNAL_API_KEY is a required,
 	// non-empty pydantic field (see services/ai-agent/src/config.py), so an
@@ -237,6 +242,7 @@ func Load() (*Config, error) {
 			MarketplaceCatalogURL: env("PLUGINS_MARKETPLACE_CATALOG_URL", "https://raw.githubusercontent.com/Paca-AI/paca-plugins/master/catalog/plugins.json"),
 			MarketplaceTimeout:    marketplaceTimeout,
 			FetchPrivateHosts:     parseCommaList(env("PLUGIN_FETCH_PRIVATE_HOSTS", "")),
+			FetchAllowCGNAT:       pluginFetchAllowCGNAT,
 			Limits: PluginLimitsConfig{
 				MaxCallDuration:     pluginMaxCallDuration,
 				MaxMemoryPages:      pluginMaxMemoryPages,

@@ -197,6 +197,32 @@ func TestLoad_PluginFetchPrivateHosts(t *testing.T) {
 	}
 }
 
+func TestLoad_PluginFetchAllowCGNAT(t *testing.T) {
+	setLoadDefaults(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Plugins.FetchAllowCGNAT {
+		t.Fatal("expected PLUGIN_FETCH_ALLOW_CGNAT to default to false")
+	}
+
+	t.Setenv("PLUGIN_FETCH_ALLOW_CGNAT", "true")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !cfg.Plugins.FetchAllowCGNAT {
+		t.Fatal("expected PLUGIN_FETCH_ALLOW_CGNAT=true to set FetchAllowCGNAT")
+	}
+
+	t.Setenv("PLUGIN_FETCH_ALLOW_CGNAT", "not-a-bool")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected bool parse error for invalid PLUGIN_FETCH_ALLOW_CGNAT")
+	}
+}
+
 func TestLoad_JevPrivateHosts(t *testing.T) {
 	setLoadDefaults(t)
 

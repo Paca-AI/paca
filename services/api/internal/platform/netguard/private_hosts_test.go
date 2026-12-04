@@ -136,6 +136,46 @@ func TestPrivateHostsBlocks(t *testing.T) {
 	}
 }
 
+func TestPrivateHostsBlocks_AllowCGNAT(t *testing.T) {
+	hosts, rejected := NewPrivateHosts([]string{"gitlab.internal"}, WithAllowCGNAT(true))
+	if len(rejected) != 0 {
+		t.Fatalf("unexpected rejected entries: %v", rejected)
+	}
+
+	cases := []struct {
+		name string
+		host string
+		ip   string
+		want bool
+	}{
+		{"listed, cgnat start", "gitlab.internal", "100.64.0.1", false},
+		{"listed, cgnat tailscale", "gitlab.internal", "100.100.100.100", false},
+		{"listed, cgnat end", "gitlab.internal", "100.127.255.254", false},
+		{"listed, ipv4-mapped cgnat", "gitlab.internal", "::ffff:100.64.0.1", false},
+		{"listed, rfc1918 still allowed", "gitlab.internal", "10.0.0.5", false},
+
+		{"unlisted, cgnat still blocked", "other.internal", "100.64.0.1", true},
+
+		{"listed, loopback still blocked", "gitlab.internal", "127.0.0.1", true},
+		{"listed, cloud metadata still blocked", "gitlab.internal", "169.254.169.254", true},
+		{"listed, link-local still blocked", "gitlab.internal", "169.254.0.1", true},
+		{"listed, 6to4 cgnat still blocked", "gitlab.internal", "2002:6440:1::", true},
+		{"listed, nat64 cgnat still blocked", "gitlab.internal", "64:ff9b::6440:1", true},
+		{"listed, ipv4-compatible cgnat still blocked", "gitlab.internal", "::100.64.0.1", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ip := net.ParseIP(c.ip)
+			if ip == nil {
+				t.Fatalf("failed to parse test IP %q", c.ip)
+			}
+			if got := hosts.Blocks(c.host, ip); got != c.want {
+				t.Errorf("Blocks(%q, %s) = %v, want %v", c.host, c.ip, got, c.want)
+			}
+		})
+	}
+}
+
 // TestPrivateHostsBlocks_EmptySetMatchesGuard pins "empty means unchanged":
 // with no hosts configured the decision is exactly IsPrivateOrInternalIP.
 func TestPrivateHostsBlocks_EmptySetMatchesGuard(t *testing.T) {

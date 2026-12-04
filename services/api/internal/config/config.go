@@ -213,6 +213,12 @@ type PluginsConfig struct {
 	// (PLUGIN_FETCH_PRIVATE_HOSTS). Empty by default.
 	FetchPrivateHosts []string
 
+	// FetchAllowCGNAT allows hosts in FetchPrivateHosts to resolve to CGNAT
+	// addresses (100.64.0.0/10, e.g. Tailscale) for paca.fetch
+	// (PLUGIN_FETCH_ALLOW_CGNAT). False by default because some cloud metadata
+	// endpoints also live in this range.
+	FetchAllowCGNAT bool
+
 	// Limits holds resource limits enforced on plugin WASM execution.
 	Limits PluginLimitsConfig
 }
