@@ -83,6 +83,7 @@ type App struct {
 	commentConsumer        *worker.AssignedCommentConsumer
 	dueDateScheduler       *worker.DueDateScheduler
 	fileTrashPurger        *worker.FileTrashPurger
+	automationRunPurger    *worker.AutomationRunPurger // nil unless AUTOMATION_RUN_RETENTION_DAYS is set
 	cronScheduler          *worker.CronScheduler
 	changeReconciler       *worker.ChangeReconciler
 	docHashBackfill        *worker.DocHashBackfill
@@ -318,6 +319,11 @@ func New(cfg *config.Config) (*App, error) {
 	taskAutofillConsumer := worker.NewTaskAutofillConsumer(redisClient, taskService, taskRepo, projectService, activityService, encryptor, log)
 	taskAutoAssignConsumer := worker.NewTaskAutoAssignConsumer(redisClient, taskService, projectRepo, projectService, activityService, encryptor, log)
 	dueDateScheduler := worker.NewDueDateScheduler(redisClient, automationConsumer, log)
+	// Run history is kept forever unless the operator sets a retention.
+	var automationRunPurger *worker.AutomationRunPurger
+	if days := cfg.Automation.RunRetentionDays; days > 0 {
+		automationRunPurger = worker.NewAutomationRunPurger(redisClient, rawAutomationRepo, time.Duration(days)*24*time.Hour, log)
+	}
 	cronScheduler := worker.NewCronScheduler(redisClient, automationConsumer, log)
 	waitScheduler := worker.NewWaitScheduler(redisClient, automationConsumer, log)
 	changeReconciler := newChangeReconciler(db, publisher, taskRepo, sprintRepo, log)
@@ -724,7 +730,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, commentConsumer: commentConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, commentConsumer: commentConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, automationRunPurger: automationRunPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -777,6 +783,9 @@ func (a *App) Run() error {
 	a.commentConsumer.Start(context.Background())
 	a.dueDateScheduler.Start(context.Background())
 	a.fileTrashPurger.Start(context.Background())
+	if a.automationRunPurger != nil {
+		a.automationRunPurger.Start(context.Background())
+	}
 	a.cronScheduler.Start(context.Background())
 	if a.changeReconciler != nil {
 		a.changeReconciler.Start(context.Background())
@@ -811,6 +820,9 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.commentConsumer.Stop()
 	a.dueDateScheduler.Stop()
 	a.fileTrashPurger.Stop()
+	if a.automationRunPurger != nil {
+		a.automationRunPurger.Stop()
+	}
 	a.cronScheduler.Stop()
 	if a.changeReconciler != nil {
 		a.changeReconciler.Stop()

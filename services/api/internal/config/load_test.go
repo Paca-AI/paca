@@ -138,6 +138,50 @@ func TestLoad_Success(t *testing.T) {
 	}
 }
 
+func TestLoad_AutomationRunRetention(t *testing.T) {
+	setRequired := func(t *testing.T) {
+		t.Helper()
+		for k, v := range map[string]string{
+			"JWT_SECRET": "secret", "DATABASE_URL": "postgres://test", "REDIS_URL": "redis://localhost:6379/0",
+			"ADMIN_USERNAME": "admin", "ADMIN_PASSWORD": "password",
+			"STORAGE_ACCESS_KEY_ID": "access-key", "STORAGE_SECRET_ACCESS_KEY": "secret-key",
+			"AI_AGENT_INTERNAL_KEY": "internal-key",
+		} {
+			t.Setenv(k, v)
+		}
+	}
+	t.Run("defaults to keeping run history forever", func(t *testing.T) {
+		setRequired(t)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.Automation.RunRetentionDays != 0 {
+			t.Fatalf("RunRetentionDays = %d, want 0", cfg.Automation.RunRetentionDays)
+		}
+	})
+	t.Run("reads the configured number of days", func(t *testing.T) {
+		setRequired(t)
+		t.Setenv("AUTOMATION_RUN_RETENTION_DAYS", "180")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.Automation.RunRetentionDays != 180 {
+			t.Fatalf("RunRetentionDays = %d, want 180", cfg.Automation.RunRetentionDays)
+		}
+	})
+	for _, bad := range []string{"-1", "ninety", "1.5"} {
+		t.Run("rejects "+bad, func(t *testing.T) {
+			setRequired(t)
+			t.Setenv("AUTOMATION_RUN_RETENTION_DAYS", bad)
+			if _, err := Load(); err == nil {
+				t.Fatalf("Load() accepted AUTOMATION_RUN_RETENTION_DAYS=%q", bad)
+			}
+		})
+	}
+}
+
 func TestLoad_MissingRequired(t *testing.T) {
 	t.Setenv("JWT_SECRET", "")
 	t.Setenv("DATABASE_URL", "")
