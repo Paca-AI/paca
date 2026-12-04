@@ -526,6 +526,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAgentHandleInvalid
 	case errors.Is(err, agentdom.ErrAgentNameInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentNameInvalid
+	case errors.Is(err, agentdom.ErrProjectNotAllowed):
+		return http.StatusForbidden, apierr.CodeAgentProjectNotAllowed
 	case errors.Is(err, agentdom.ErrAgentTypeInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentTypeInvalid
 	case errors.Is(err, agentdom.ErrACPProviderInvalid):
@@ -873,6 +875,8 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAgentChatSessionNotFound,
 		apierr.CodeAgentEnvVarNotFound:
 		return http.StatusNotFound
+	case apierr.CodeAgentProjectNotAllowed:
+		return http.StatusForbidden
 	case apierr.CodeAgentHandleTaken,
 		apierr.CodeAgentConversationNotRunning,
 		apierr.CodeAgentConversationAlreadyStopped,

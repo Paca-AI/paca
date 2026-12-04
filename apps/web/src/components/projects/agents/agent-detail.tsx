@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AllowedProjectsField } from "@/components/projects/agents/allowed-projects-field";
 import {
 	DefaultEnvironmentSelect,
 	DefaultFolderSelect,
@@ -194,6 +195,13 @@ function OverviewTab({
 	const [assignedCommentWindow, setAssignedCommentWindow] = useState(
 		agent.assigned_comment_window_minutes,
 	);
+	const savedAllowedProjects = agent.allowed_project_ids ?? null;
+	const [allowedProjects, setAllowedProjects] = useState(savedAllowedProjects);
+	// Order is irrelevant; null (unrestricted) differs from an empty list.
+	const allowlistChanged =
+		!projectId &&
+		JSON.stringify(allowedProjects && [...allowedProjects].sort()) !==
+			JSON.stringify(savedAllowedProjects && [...savedAllowedProjects].sort());
 	const [defaultEnvironmentId, setDefaultEnvironmentIdState] = useState(
 		agent.default_environment_id ?? "",
 	);
@@ -284,6 +292,7 @@ function OverviewTab({
 		: parallelismLimit;
 
 	const isDirty =
+		allowlistChanged ||
 		name !== agent.name ||
 		description !== agent.description ||
 		effectiveParallelismLimit !== agent.parallelism_limit ||
@@ -359,7 +368,12 @@ function OverviewTab({
 			};
 			return projectId
 				? updateAgent(projectId, agent.id, payload)
-				: updateGlobalAgent(agent.id, payload);
+				: updateGlobalAgent(agent.id, {
+						...payload,
+						...(allowlistChanged
+							? { allowed_project_ids: allowedProjects }
+							: {}),
+					});
 		},
 		onSuccess: (updated) => {
 			invalidateAgentDirectory(projectId ?? null);
@@ -482,6 +496,14 @@ function OverviewTab({
 					</div>
 				)}
 			</div>
+
+			{!projectId && agent.agent_scope === "global" && (
+				<AllowedProjectsField
+					value={allowedProjects}
+					onChange={setAllowedProjects}
+					disabled={!canWrite}
+				/>
+			)}
 
 			<Separator />
 

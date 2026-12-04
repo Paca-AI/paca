@@ -466,7 +466,13 @@
 				"cliLoginNoEnvironment": "Cet agent n'a aucun environnement défini — choisissez-en un ci-dessus d'abord.",
 				"descriptionLabel": "Description",
 				"descriptionPlaceholder": "À quoi sert cet agent ?",
-				"descriptionHint": "Affiché à Jev lorsqu'il décide quel agent doit gérer une discussion, ou s'il faut lui assigner une tâche, en mode Automatique. Le fournisseur et le modèle sont ajoutés automatiquement."
+				"descriptionHint": "Affiché à Jev lorsqu'il décide quel agent doit gérer une discussion, ou s'il faut lui assigner une tâche, en mode Automatique. Le fournisseur et le modèle sont ajoutés automatiquement.",
+				"restrictProjectsLabel": "Limiter à certains projets",
+				"restrictProjectsHint": "Si activé, l’agent ne peut être ajouté et exécuté que dans les projets sélectionnés.",
+				"allowedProjectsSelected_one": "{{count}} projet sélectionné",
+				"allowedProjectsSelected_many": "{{count}} projets sélectionnés",
+				"allowedProjectsSelected_other": "{{count}} projets sélectionnés",
+				"loadMoreProjects": "Charger plus de projets"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} serveur configuré",

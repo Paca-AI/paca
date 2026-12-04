@@ -784,18 +784,20 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 
 	now := time.Now()
 	a := &agentdom.Agent{
-		ID:               uuid.New(),
-		AgentScope:       agentdom.AgentScopeGlobal,
-		Name:             name,
-		Handle:           handle,
-		Description:      strings.TrimSpace(in.Description),
-		AgentType:        agentType,
-		MaxIterations:    in.MaxIterations,
-		TimeoutMinutes:   in.TimeoutMinutes,
-		ParallelismLimit: in.ParallelismLimit,
-		CreatedBy:        in.CreatedBy,
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		ID:         uuid.New(),
+		AgentScope: agentdom.AgentScopeGlobal,
+
+		AllowedProjectIDs: in.AllowedProjectIDs,
+		Name:              name,
+		Handle:            handle,
+		Description:       strings.TrimSpace(in.Description),
+		AgentType:         agentType,
+		MaxIterations:     in.MaxIterations,
+		TimeoutMinutes:    in.TimeoutMinutes,
+		ParallelismLimit:  in.ParallelismLimit,
+		CreatedBy:         in.CreatedBy,
+		CreatedAt:         now,
+		UpdatedAt:         now,
 
 		AssignedCommentTrigger:       in.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: clampAssignedCommentWindow(in.AssignedCommentWindowMinutes),
@@ -999,6 +1001,12 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 
 	if err := s.repo.UpdateAgent(ctx, a); err != nil {
 		return nil, err
+	}
+	if in.AllowedProjectIDs != nil {
+		if err := s.repo.SetAllowedProjectIDs(ctx, a.ID, in.AllowedProjectIDs.IDs); err != nil {
+			return nil, err
+		}
+		a.AllowedProjectIDs = in.AllowedProjectIDs.IDs
 	}
 	// See UpdateAgent's identical catch-up call for why.
 	if a.ParallelismLimit > oldParallelismLimit {
@@ -1878,6 +1886,9 @@ func (s *Service) SendConversationMessage(ctx context.Context, projectID, conver
 	if err != nil {
 		return err
 	}
+	if !agent.AllowsProject(projectID) {
+		return agentdom.ErrProjectNotAllowed
+	}
 	if agent.AgentType == agentdom.AgentTypeACP || c.EnvironmentID != nil {
 		return s.resumeConversationMessage(ctx, projectID, c, message, memberID, contextItems, onBusy)
 	}
@@ -2229,6 +2240,9 @@ func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memb
 	// no existing one yet to be "busy"), so the capacity check applies
 	// unconditionally here — decided once, before anything is persisted, so
 	// an "ask" rejection leaves no chat session or conversation behind.
+	if err := s.requireProjectAllowed(ctx, projectID, agentID); err != nil {
+		return nil, nil, err
+	}
 	dispatchNow, err := s.checkDispatchCapacity(ctx, agentID, envID, resolvedFolderID, onBusy)
 	if err != nil {
 		return nil, nil, err
@@ -2410,6 +2424,9 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 	// and inject into someone else's session).
 	if session.MemberID != memberID {
 		return nil, agentdom.ErrChatSessionNotFound
+	}
+	if err := s.requireProjectAllowed(ctx, projectID, agentID); err != nil {
+		return nil, err
 	}
 	latest, err := s.repo.FindLatestConversationByChatSession(ctx, sessionID)
 	if err != nil {
@@ -2770,6 +2787,9 @@ func (s *Service) ListChatMessages(ctx context.Context, sessionID, memberID uuid
 // -------------------------------------------------------------------------
 
 func (s *Service) createConversation(ctx context.Context, projectID, agentID uuid.UUID, memberID *uuid.UUID, template agentdom.AgentConversation) (*agentdom.AgentConversation, error) {
+	if err := s.requireProjectAllowed(ctx, projectID, agentID); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	conv := &agentdom.AgentConversation{
 		ID:                  uuid.New(),
@@ -2798,6 +2818,21 @@ func (s *Service) createConversation(ctx context.Context, projectID, agentID uui
 		return nil, err
 	}
 	return conv, nil
+}
+
+// requireProjectAllowed fails with agentdom.ErrProjectNotAllowed when the
+// agent's project allowlist excludes projectID. Checked wherever a turn
+// starts, because an agent invited before its allowlist was narrowed is still
+// a member of the project.
+func (s *Service) requireProjectAllowed(ctx context.Context, projectID, agentID uuid.UUID) error {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
+		return err
+	}
+	if !agent.AllowsProject(projectID) {
+		return agentdom.ErrProjectNotAllowed
+	}
+	return nil
 }
 
 // createGlobalConversation is createConversation's global-chat sibling:
@@ -3572,6 +3607,33 @@ func (s *Service) dispatchPendingTrigger(ctx context.Context, pending *agentdom.
 	// resolution before its own ClaimConversationStatus call — a claim that
 	// then failed resolution would otherwise be stuck at "running" with
 	// nothing ever published to move it along.
+	// The allowlist may have been narrowed while this sat in the queue: fail
+	// the conversation and drop the trigger.
+	if conv.ProjectID != uuid.Nil {
+		err := s.requireProjectAllowed(ctx, conv.ProjectID, pending.AgentID)
+		if errors.Is(err, agentdom.ErrProjectNotAllowed) {
+			claimed, claimErr := s.repo.ClaimConversationStatus(ctx, conv.ID,
+				string(agentdom.ConversationStatusQueued), string(agentdom.ConversationStatusFailed))
+			if claimErr != nil {
+				return false, false, claimErr
+			}
+			if claimed {
+				// Best-effort, mirrors stopConversation's identical publish:
+				// tells worker.AutomationConsumer this conversation reached a
+				// terminal status, so a trigger_ai_agent graph walk waiting on
+				// it doesn't stay paused forever just because this one failed
+				// via the narrowed allowlist instead of an explicit stop.
+				_ = s.publisher.AppendFlat(ctx, events.StreamAgentConversationStatus, map[string]any{
+					"conversation_id": conv.ID.String(),
+					"status":          string(agentdom.ConversationStatusFailed),
+				})
+			}
+			return false, false, nil
+		}
+		if err != nil {
+			return false, false, err
+		}
+	}
 	envID, workdir, err := s.resolveWorkdirForConversation(ctx, conv.ProjectID, conv)
 	if err != nil {
 		return false, false, err
