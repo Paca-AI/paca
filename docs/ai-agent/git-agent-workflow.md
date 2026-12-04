@@ -253,7 +253,7 @@ The synchronous part is cheap; routing happens off the request, so a slow agent 
 | Trigger | Source | Default | Provider requirement |
 |---|---|---|---|
 | **Mention** | `addressed[].via = mention` on a comment, review body or subject body | on | `triggers ∋ mention` |
-| **Own-CR feedback** | a human review or comment on a CR an agent opened through Paca (no mention needed) | on | `own_cr_feedback` |
+| **Own-CR feedback** | a review or comment by anyone but the owning agent on a CR an agent opened through Paca (no mention needed; review bots count) | on | `own_cr_feedback` |
 | **Own-CR CI failure** | a failing check on the head commit of an agent's open CR | on | `ci_failure` |
 | **Review requested** | `kind = review_request` addressed to the identity | on | `review_request` |
 | **Assigned** | `kind = assignment` addressed to the identity | on | `assignment` |
@@ -277,8 +277,8 @@ A worker claims inbox events at least ten seconds old (`FOR UPDATE SKIP LOCKED`;
 **Guards**, applied to every decision:
 
 * The project's automation can be **paused**.
-* **Bots never start runs**, except CI results on an agent's own CR.
-* The actor needs the project's minimum repository permission (default `write`). Others are ignored silently, so there is no way to probe the system. CI results and auto-review of a same-repository CR need no actor permission.
+* **Bots never start runs**, except CI results and review feedback on an agent's own CR. Paca's own posts never wake the agent they were posted for: the comment index names the poster, and the attribution footer covers what it does not index (inline review comments) and comments that come back with a human author (token identities).
+* The actor needs the project's minimum repository permission (default `write`). Others are ignored silently, so there is no way to probe the system. CI results, review-bot feedback and auto-review of a same-repository CR need no actor permission; a person's own-CR feedback still needs it.
 * The agent must have the trigger switched on.
 * **One unfinished run per agent and subject.** An event received before the running run started is already covered (the run reads the whole thread). A later one waits and then starts its own run. A unique database index backs this up when two workers race.
 * An event that waits more than 30 minutes is dropped.
