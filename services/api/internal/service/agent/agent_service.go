@@ -3612,9 +3612,23 @@ func (s *Service) dispatchPendingTrigger(ctx context.Context, pending *agentdom.
 	if conv.ProjectID != uuid.Nil {
 		err := s.requireProjectAllowed(ctx, conv.ProjectID, pending.AgentID)
 		if errors.Is(err, agentdom.ErrProjectNotAllowed) {
-			_, err = s.repo.ClaimConversationStatus(ctx, conv.ID,
+			claimed, claimErr := s.repo.ClaimConversationStatus(ctx, conv.ID,
 				string(agentdom.ConversationStatusQueued), string(agentdom.ConversationStatusFailed))
-			return false, false, err
+			if claimErr != nil {
+				return false, false, claimErr
+			}
+			if claimed {
+				// Best-effort, mirrors stopConversation's identical publish:
+				// tells worker.AutomationConsumer this conversation reached a
+				// terminal status, so a trigger_ai_agent graph walk waiting on
+				// it doesn't stay paused forever just because this one failed
+				// via the narrowed allowlist instead of an explicit stop.
+				_ = s.publisher.AppendFlat(ctx, events.StreamAgentConversationStatus, map[string]any{
+					"conversation_id": conv.ID.String(),
+					"status":          string(agentdom.ConversationStatusFailed),
+				})
+			}
+			return false, false, nil
 		}
 		if err != nil {
 			return false, false, err
