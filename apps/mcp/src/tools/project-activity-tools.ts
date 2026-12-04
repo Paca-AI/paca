@@ -31,6 +31,15 @@ const ORIGINS = [
 /** Longest single value, and longest whole summary, of one entry. */
 const MAX_VALUE_LENGTH = 80;
 const MAX_SUMMARY_LENGTH = 300;
+/** Blocks of rich text read per value. Converting whole documents is slow, and
+ *  only the start is shown. */
+const MAX_BLOCKS = 10;
+
+/** Names for an actor who is no longer known, by origin. */
+const UNKNOWN_ACTORS: Record<string, string> = {
+	user: "Unknown user",
+	agent: "Unknown agent",
+};
 
 const ListProjectActivitiesSchema = z.object({
 	projectId: z.string(),
@@ -110,11 +119,38 @@ export function getProjectActivityTools(): Tool[] {
 
 function shorten(text: string, max: number): string {
 	const line = text.replace(/\s+/g, " ").trim();
-	return line.length > max ? `${line.slice(0, max)}…` : line;
+	// By character, so that an emoji is never cut in half.
+	const chars = Array.from(line);
+	return chars.length > max ? `${chars.slice(0, max).join("")}…` : line;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The text inside a value, at any depth. */
+function plainText(value: unknown): string {
+	if (Array.isArray(value)) {
+		return value.map(plainText).filter(Boolean).join(" ");
+	}
+	if (!isRecord(value)) return "";
+	if (typeof value.text === "string") return value.text;
+	return plainText([value.content, value.rows, value.cells, value.children]);
+}
+
+/** Rich text (BlockNote blocks) as short Markdown. Content the converter
+ *  rejects becomes plain text, so one bad entry cannot fail the whole page. */
+function formatRichText(content: ProjectActivity["content"], max: number) {
+	const cut = Array.isArray(content) && content.length > MAX_BLOCKS;
+	const shown = cut ? content.slice(0, MAX_BLOCKS) : content;
+	let text: string;
+	try {
+		text = blocknoteToMarkdown(shown);
+	} catch {
+		text = plainText(shown) || JSON.stringify(shown);
+	}
+	const short = shorten(text, max);
+	return cut && !short.endsWith("…") ? `${short}…` : short;
 }
 
 /** One value as short plain text. Rich text (an array of BlockNote blocks)
@@ -125,9 +161,7 @@ function formatValue(value: unknown): string {
 	if (Array.isArray(value)) {
 		if (value.length === 0) return "None";
 		if (value.every((v) => isRecord(v) && typeof v.type === "string")) {
-			return (
-				shorten(blocknoteToMarkdown(value), MAX_VALUE_LENGTH) || "(no text)"
-			);
+			return formatRichText(value, MAX_VALUE_LENGTH) || "(no text)";
 		}
 		if (value.every((v) => typeof v !== "object")) {
 			return shorten(value.join(", "), MAX_VALUE_LENGTH);
@@ -137,20 +171,29 @@ function formatValue(value: unknown): string {
 }
 
 /** A change is `{ field, old, new }` on tasks and docs, and just the field's
- *  name on projects and members. */
+ *  name on projects and members. Custom field changes have no values. */
 function formatChange(change: unknown): string {
-	if (isRecord(change) && typeof change.field === "string") {
-		return `${change.field}: ${formatValue(change.old)} → ${formatValue(change.new)}`;
+	if (!isRecord(change) || typeof change.field !== "string") {
+		return formatValue(change);
 	}
-	return formatValue(change);
+	const before = change.old ?? null;
+	const after = change.new ?? null;
+	if (before === null && after === null) return change.field;
+
+	const from = formatValue(before);
+	const to = formatValue(after);
+	// Long values can differ only after the part that is shown.
+	return from === to
+		? `${change.field}: edited`
+		: `${change.field}: ${from} → ${to}`;
 }
 
 /** Summarises an entry's content, whose shape depends on its activity type.
  *  Empty when there is nothing worth showing. */
-function summarize(activity: ProjectActivity): string {
+function summarize(activity: ProjectActivity, title: string): string {
 	const { content } = activity;
 	if (activity.activity_type === "comment") {
-		return shorten(blocknoteToMarkdown(content), MAX_SUMMARY_LENGTH);
+		return formatRichText(content, MAX_SUMMARY_LENGTH);
 	}
 	if (!isRecord(content)) return "";
 
@@ -162,8 +205,7 @@ function summarize(activity: ProjectActivity): string {
 		}
 		// Skip blanks and what the entry already says elsewhere.
 		if (value === null || value === "" || key === "project_id") continue;
-		if (value === activity.entity_id || value === activity.entity_title)
-			continue;
+		if (value === activity.entity_id || value === title) continue;
 		parts.push(`${key}: ${formatValue(value)}`);
 	}
 	return shorten(parts.join("; "), MAX_SUMMARY_LENGTH);
@@ -174,11 +216,15 @@ function formatProjectActivity(activity: ProjectActivity): string {
 	const recordedName = typeof content.name === "string" ? content.name : "";
 	const title = activity.entity_title || recordedName || "(untitled)";
 	const deleted = activity.entity_deleted ? " (deleted)" : "";
-	const actorName = activity.actor_name || activity.actor_username || "System";
+	const actorName =
+		activity.actor_name ||
+		activity.actor_username ||
+		UNKNOWN_ACTORS[activity.origin] ||
+		"System";
 	const actor = activity.actor_id
 		? `${actorName} (${activity.actor_id})`
 		: actorName;
-	const summary = summarize(activity);
+	const summary = summarize(activity, title);
 
 	return `[${activity.entity_type}] ${title}${deleted}
 Entity ID: ${activity.entity_id || "None"}

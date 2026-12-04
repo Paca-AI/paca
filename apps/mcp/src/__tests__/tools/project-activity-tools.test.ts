@@ -244,6 +244,103 @@ Created: 2026-01-02T03:04:05Z`);
 			content: { name: "Sprint 4" },
 		});
 		expect(text).toContain("[sprint] Sprint 4 (deleted)");
+		expect(text).not.toContain("Summary:");
+	});
+
+	it("still shows the page when one entry's rich text cannot be converted", async () => {
+		const mention = { type: "teamMention", props: { id: "m1", name: "Bob" } };
+		const inTable = [
+			{
+				type: "table",
+				content: {
+					type: "tableContent",
+					rows: [
+						{ cells: [[{ type: "text", text: "Ask", styles: {} }, mention]] },
+					],
+				},
+			},
+		];
+		const result = await handleProjectActivityTool(
+			"list_project_activities",
+			{ projectId: "p1" },
+			makeClient([
+				{ ...activity, activity_type: "comment", content: inTable },
+				{ ...activity, content: { nodes: [{ type: "trigger" }] } },
+				activity,
+			]),
+		);
+		expect(result.isError).toBeUndefined();
+		const text = result.content[0].text;
+		expect(text).toContain("Summary: Ask\n");
+		expect(text).toContain('Summary: nodes: [{"type":"trigger"}]\n');
+		expect(text).toContain("Summary: status: Todo → Done\n");
+	});
+
+	it("shows only the field name when a change has no values", async () => {
+		const text = await textFor({
+			content: {
+				changes: [
+					{ field: "custom_fields", old: null, new: null },
+					{ field: "custom_fields" },
+				],
+			},
+		});
+		expect(text).toContain("Summary: custom_fields; custom_fields\n");
+	});
+
+	it("says edited when the shown parts of a change are the same", async () => {
+		const blocks = (end: string) =>
+			[...Array(20).fill("same"), end].map((text) => ({
+				type: "paragraph",
+				content: [{ type: "text", text, styles: {} }],
+			}));
+		const text = await textFor({
+			content: {
+				changes: [
+					{ field: "content", old: blocks("old"), new: blocks("new") },
+					{
+						field: "title",
+						old: `${"x".repeat(90)}a`,
+						new: `${"x".repeat(90)}b`,
+					},
+				],
+			},
+		});
+		expect(text).toContain("Summary: content: edited; title: edited\n");
+	});
+
+	it("marks rich text as cut when it has more blocks than are read", async () => {
+		const text = await textFor({
+			activity_type: "comment",
+			content: Array.from({ length: 11 }, (_, i) => ({
+				type: "paragraph",
+				content: [{ type: "text", text: `p${i}`, styles: {} }],
+			})),
+		});
+		expect(text).toContain("Summary: p0 p1 p2 p3 p4 p5 p6 p7 p8 p9…\n");
+	});
+
+	it("never cuts an emoji in half", async () => {
+		const text = await textFor({
+			content: {
+				changes: [{ field: "title", old: `${"x".repeat(79)}😀more`, new: "y" }],
+			},
+		});
+		expect(text).toContain(`title: ${"x".repeat(79)}😀… → y`);
+	});
+
+	it.each([
+		["user", "Unknown user"],
+		["agent", "Unknown agent"],
+		["automation", "System"],
+	])("names a missing %s actor %s", async (origin, name) => {
+		const text = await textFor({
+			actor_id: undefined,
+			actor_name: "",
+			actor_username: "",
+			origin,
+		});
+		expect(text).toContain(`Actor: ${name}\n`);
 	});
 
 	it("shows System when an entry has no actor", async () => {
