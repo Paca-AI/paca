@@ -276,9 +276,19 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 
 	var wanted []decision
 	add := func(a AgentRef, t gitdom.TriggerKind) { wanted = append(wanted, decision{agent: a, trigger: t}) }
-	// A comment Paca recorded as the agent's own must never wake that agent:
-	// that is how two bots would otherwise answer each other forever.
-	isOwn := func(a AgentRef) bool { return botFeedback && r.postedByAgent(ctx, repo, ev, a.ID) }
+	// Never wake an agent with Paca's own post. The comment index names the
+	// agent behind a comment Paca indexed; the footer covers the rest — inline
+	// review comments, status and automation notes, and posts made through a
+	// token, which come back from the platform with a human author.
+	selfPost := func(a AgentRef) bool {
+		if r.postedByAgent(ctx, repo, ev, a.ID) {
+			return true
+		}
+		credit, paca := pacaPoster(ev.Text)
+		// A footer that credits another agent is that agent's hand-off, not a
+		// loop; Paca's own note asks nobody for anything.
+		return paca && (credit == "" || strings.EqualFold(credit, a.Name))
+	}
 
 	endpointAgent, err := r.endpointAgent(ctx, in.EndpointKey)
 	if err != nil {
@@ -305,7 +315,7 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 				out.ignore("addressed, but the project has no responder agent")
 				return nil, nil
 			}
-			if isOwn(a) {
+			if selfPost(a) {
 				out.ignore("%s posted this comment itself", a.Handle)
 				return nil, nil
 			}
@@ -328,7 +338,7 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 			out.ignore("not addressed to an agent and not on an agent's pull request")
 			return nil, nil
 		}
-		if isOwn(*owner) {
+		if selfPost(*owner) {
 			out.ignore("%s posted this comment itself", owner.Handle)
 			return nil, nil
 		}

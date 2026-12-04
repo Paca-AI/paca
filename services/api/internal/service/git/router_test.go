@@ -410,7 +410,7 @@ func TestRouter_FeedbackOnAnAgentsOwnPullRequestNeedsNoMention(t *testing.T) {
 
 func TestRouter_ReviewBotFeedbackOnAnAgentsOwnPullRequest(t *testing.T) {
 	fx := newRouterFx(t)
-	for _, n := range []string{"9", "10", "11"} {
+	for _, n := range []string{"9", "10", "11", "12"} {
 		_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: n, State: "open", HeadSHA: "sha1", OpenedByAgentID: &fx.dev.ID})
 	}
 	// A review bot is a bot with no collaborator permission: its inline comment
@@ -444,10 +444,45 @@ func TestRouter_ReviewBotFeedbackOnAnAgentsOwnPullRequest(t *testing.T) {
 		t.Fatalf("the owner must not wake itself: %+v", fx.starter.calls)
 	}
 
+	// An inline review comment Paca never indexed is still its author's: the
+	// footer it carries is what stops the agent waking itself run after run.
+	inline := fromBot
+	inline.ID, inline.Subject, inline.Location = "", prSubject("11"), &gitprovider.Location{Path: "main.tf", Line: 9, CommentID: "c-inline"}
+	inline.Text = "Fixed in 3fade40.\n\n---\n<sub>Posted by **Dev** via [Paca](https://paca.example/projects/p/conversations/c)</sub>"
+	ownInline := fx.feed(inline)
+	fx.tick()
+	if st, reason := fx.status(ownInline); st != gitdom.InboxIgnored || !strings.Contains(reason, "itself") {
+		t.Fatalf("%s %s", st, reason)
+	}
+	if len(fx.starter.calls) != 1 {
+		t.Fatalf("an own inline review comment must not wake the owner: %+v", fx.starter.calls)
+	}
+
+	// Another Paca agent's comment is a hand-off, so it still wakes the owner.
+	handoff := inline
+	handoff.ID, handoff.Subject = "", prSubject("12")
+	handoff.Text = "The cap is not applied here.\n\n---\n<sub>Posted by **Reviewer** via Paca</sub>"
+	handoffIn := fx.feed(handoff)
+	fx.tick()
+	if st, reason := fx.status(handoffIn); st != gitdom.InboxRouted || len(fx.starter.calls) != 2 {
+		t.Fatalf("%s %s calls=%+v", st, reason, fx.starter.calls)
+	}
+
+	// Paca's own automation note asks no agent for anything.
+	_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: "13", State: "open", OpenedByAgentID: &fx.dev.ID})
+	note := fromBot
+	note.ID, note.Subject = "", prSubject("13")
+	note.Text = "Linked to PE-1.\n\n---\n<sub>Posted by a Paca automation</sub>"
+	noteIn := fx.feed(note)
+	fx.tick()
+	if st, reason := fx.status(noteIn); st != gitdom.InboxIgnored || !strings.Contains(reason, "itself") {
+		t.Fatalf("%s %s", st, reason)
+	}
+
 	// A review bot on a pull request no agent opened is still nobody's work.
-	_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: "12", State: "open"})
+	_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: "14", State: "open"})
 	unowned := fromBot
-	unowned.ID, unowned.Subject = "", prSubject("12")
+	unowned.ID, unowned.Subject = "", prSubject("14")
 	none := fx.feed(unowned)
 	fx.tick()
 	if st, reason := fx.status(none); st != gitdom.InboxIgnored || !strings.Contains(reason, "not addressed") {
