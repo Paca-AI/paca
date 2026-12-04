@@ -155,8 +155,10 @@ function ConversationListItem({
 					: "border-transparent hover:border-border hover:bg-accent/30",
 			)}
 		>
-			<Link
-				to={href}
+			{/* The conversation link is stretched over the whole item (its ::after
+			    covers the card) instead of wrapping it, so the task link below can
+			    sit inside the item without nesting one anchor in another. */}
+			<div
 				className={cn(
 					"flex flex-col gap-1.5 px-3 py-2.5 text-left",
 					canManage && "pr-8",
@@ -171,9 +173,12 @@ function ConversationListItem({
 						shape="rounded"
 						className="shrink-0"
 					/>
-					<span className="text-sm font-medium truncate flex-1">
+					<Link
+						to={href}
+						className="text-sm font-medium truncate flex-1 after:absolute after:inset-0 after:rounded-lg"
+					>
 						{displayName}
-					</span>
+					</Link>
 					<Badge
 						variant="outline"
 						className={cn("text-[10px] font-semibold shrink-0", statusColor)}
@@ -182,12 +187,28 @@ function ConversationListItem({
 					</Badge>
 				</div>
 				<div className="flex items-center gap-1.5 text-xs text-muted-foreground pl-8">
-					<span className="truncate">{triggerLabel}</span>
+					{projectId && conv.task_id ? (
+						<Link
+							to="/projects/$projectId/tasks/$taskId"
+							params={{ projectId, taskId: conv.task_id }}
+							title={t("conversationsPage.openTask")}
+							className="relative z-10 truncate underline-offset-2 hover:underline"
+						>
+							{triggerLabel}
+						</Link>
+					) : (
+						<span className="truncate">{triggerLabel}</span>
+					)}
 					{conv.total_tokens > 0 && (
 						<>
 							<span className="text-muted-foreground/90">·</span>
-							<span
-								className="flex items-center gap-1 shrink-0"
+							{/* Above the stretched link so its tooltip still shows; a link
+							    itself so a click here still opens the conversation, kept
+							    in the row's muted color. */}
+							<Link
+								to={href}
+								tabIndex={-1}
+								className="relative z-10 flex items-center gap-1 shrink-0 text-muted-foreground"
 								title={t("conversationsPage.usageTitle", {
 									tokens: conv.total_tokens.toLocaleString(),
 									cost:
@@ -200,7 +221,7 @@ function ConversationListItem({
 								{formatCompactTokens(conv.total_tokens)}
 								{conv.cost_usd != null &&
 									` · ${formatUsageCost(conv.cost_usd)}`}
-							</span>
+							</Link>
 						</>
 					)}
 					<span className="ml-auto shrink-0 flex items-center gap-1">
@@ -208,7 +229,7 @@ function ConversationListItem({
 						{new Date(conv.created_at).toLocaleDateString()}
 					</span>
 				</div>
-			</Link>
+			</div>
 			{canManage && (
 				<DropdownMenu>
 					<DropdownMenuTrigger

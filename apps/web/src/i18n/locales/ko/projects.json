@@ -645,6 +645,7 @@
 			},
 			"chatSession": "채팅 세션",
 			"taskSession": "작업 세션",
+			"task": "작업",
 			"pr": "PR",
 			"connect": "연결",
 			"conversationEnded": "이 대화가 종료되었습니다.",
@@ -2198,6 +2199,7 @@
 		"usageTitle": "{{tokens}} 토큰 · {{cost}}",
 		"prOpened": "PR 열림",
 		"moreActions": "더 보기",
+		"openTask": "작업 열기",
 		"rename": {
 			"menuLabel": "이름 변경",
 			"dialogTitle": "대화 이름 변경",

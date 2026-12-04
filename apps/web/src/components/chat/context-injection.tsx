@@ -1,6 +1,11 @@
 "use client";
 
-import { useParams } from "@tanstack/react-router";
+import {
+	Link,
+	type LinkOptions,
+	linkOptions,
+	useParams,
+} from "@tanstack/react-router";
 import {
 	Check,
 	FileText,
@@ -122,18 +127,96 @@ function RemovableContextItemLabel({ item }: { item: ContextItem }) {
  * message and renders this. No remove buttons, no "+" trigger.
  */
 export function ContextItemReadOnlyRow({ items }: { items: ContextItem[] }) {
+	const { projectId } = useParams({ strict: false });
 	if (items.length === 0) return null;
 	return (
 		<div className="col-span-full col-start-1 row-start-1 flex w-full flex-wrap items-center justify-end gap-1.5">
 			{items.map((item) => (
-				<span
+				<ContextItemBadge
 					key={contextItemKey(item.type, item.id)}
-					className="inline-flex items-center gap-1 rounded-md border border-border/50 bg-muted/50 px-2 py-0.5 text-xs font-medium"
-				>
-					<ContextItemLabel item={item} />
-				</span>
+					item={item}
+					projectId={item.projectId ?? projectId}
+				/>
 			))}
 		</div>
+	);
+}
+
+const CONTEXT_BADGE_CLASS =
+	"inline-flex items-center gap-1 rounded-md border border-border/50 bg-muted/50 px-2 py-0.5 text-xs font-medium";
+
+/**
+ * The page a context item opens, or null when it has none to link to. An
+ * annotation's page is addressed by its environment and port forward too,
+ * which a context item doesn't carry; and every type except a conversation
+ * only has a page inside a project.
+ */
+function contextItemLink(
+	item: ContextItem,
+	projectId: string | undefined,
+): LinkOptions | null {
+	if (!projectId) {
+		return item.type === "conversation"
+			? linkOptions({
+					to: "/conversations/$conversationId",
+					params: { conversationId: item.id },
+				})
+			: null;
+	}
+	switch (item.type) {
+		case "task":
+			return linkOptions({
+				to: "/projects/$projectId/tasks/$taskId",
+				params: { projectId, taskId: item.id },
+			});
+		case "doc":
+			return linkOptions({
+				to: "/projects/$projectId/docs/$docId",
+				params: { projectId, docId: item.id },
+			});
+		case "conversation":
+			return linkOptions({
+				to: "/projects/$projectId/conversations/$conversationId",
+				params: { projectId, conversationId: item.id },
+			});
+		case "automation":
+			return linkOptions({
+				to: "/projects/$projectId/automation/$automationId",
+				params: { projectId, automationId: item.id },
+			});
+		case "annotation":
+			return null;
+	}
+}
+
+/** One badge of the read-only row: a link to the item's page when it has
+ *  one, plain text otherwise. */
+function ContextItemBadge({
+	item,
+	projectId,
+}: {
+	item: ContextItem;
+	projectId: string | undefined;
+}) {
+	const link = contextItemLink(item, projectId);
+	if (!link) {
+		return (
+			<span className={CONTEXT_BADGE_CLASS}>
+				<ContextItemLabel item={item} />
+			</span>
+		);
+	}
+	return (
+		<Link
+			{...link}
+			title={item.title}
+			className={cn(
+				CONTEXT_BADGE_CLASS,
+				"transition-colors hover:border-border hover:bg-muted",
+			)}
+		>
+			<ContextItemLabel item={item} />
+		</Link>
 	);
 }
 

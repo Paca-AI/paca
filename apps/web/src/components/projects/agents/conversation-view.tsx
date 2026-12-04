@@ -6,6 +6,7 @@ import {
 	ExternalLink,
 	GitBranch,
 	GitPullRequest,
+	Hash,
 	Square,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -41,6 +42,7 @@ import {
 import { useAgentDirectory } from "@/lib/agent-directory";
 import { isForbiddenError } from "@/lib/api-error";
 import { useContextInjectionStore } from "@/lib/context-injection-store";
+import { taskQueryOptions } from "@/lib/interaction-api";
 import { cn } from "@/lib/utils";
 import { useAgentBusyPrompt } from "./agent-busy-dialog";
 import { ConversationErrorBox } from "./conversation-error-box";
@@ -54,6 +56,38 @@ import {
 import { LoadOlderEvents, TailFollowIndicator } from "./event-window-controls";
 import { useConversationEventWindow } from "./use-conversation-event-window";
 import { useOptimisticUserMessage } from "./use-optimistic-user-message";
+
+// ── Task link ─────────────────────────────────────────────────────────────────
+
+/**
+ * Link to the task a conversation was started from, labelled with the task's
+ * title once it has loaded. A task the viewer can't read (deleted since, or
+ * no permission) gets no link.
+ */
+export function ConversationTaskLink({
+	projectId,
+	taskId,
+}: {
+	projectId: string;
+	taskId: string;
+}) {
+	const { t } = useTranslation("projects");
+	const { data: task, isError } = useQuery(taskQueryOptions(projectId, taskId));
+	if (isError) return null;
+	return (
+		<Link
+			to="/projects/$projectId/tasks/$taskId"
+			params={{ projectId, taskId }}
+			title={task?.title}
+			className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+		>
+			<Hash className="size-3 shrink-0" />
+			<span className="truncate">
+				{task?.title ?? t("agents.conversationView.task")}
+			</span>
+		</Link>
+	);
+}
 
 // ── Controls ──────────────────────────────────────────────────────────────────
 
@@ -550,6 +584,12 @@ export function ConversationView({
 							? t("agents.conversationView.chatSession")
 							: t("agents.conversationView.taskSession")}
 					</span>
+					{projectId && conversation.task_id && (
+						<ConversationTaskLink
+							projectId={projectId}
+							taskId={conversation.task_id}
+						/>
+					)}
 					<Badge
 						variant="outline"
 						className={cn("text-xs font-semibold shrink-0", statusColor)}
