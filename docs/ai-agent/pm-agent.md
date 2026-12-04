@@ -120,9 +120,12 @@ Allow:
 
 Deny, so a draft never reaches developer agents before a human approves it:
 
-- `tasks:write` on `project/PROJECT_ID/task/*` when the task has an assignee
-  (`{"StringLike": {"task.assignee_id": ["*"]}}`) or a sprint
-  (`{"StringLike": {"task.sprint_id": ["*"]}}`). The Analyst cannot create a
+- `tasks:write` on `project/PROJECT_ID/task/*` when the task is in a
+  refinement-category status (`{"In": {"task.status_category": ["refinement"]}}`)
+  and has an assignee (`{"StringLike": {"task.assignee_id": ["*"]}}`) or a
+  sprint (`{"StringLike": {"task.sprint_id": ["*"]}}`). The refinement scope
+  keeps the Deny from restricting other roles (such as Editor) on tasks outside
+  Refinement. The Analyst cannot create a
   draft with either, set either on a draft, or edit a draft a human has
   assigned or planned (that draft is now the human's).
 

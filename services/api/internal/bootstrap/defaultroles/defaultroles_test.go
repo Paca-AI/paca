@@ -314,7 +314,7 @@ func TestAnalystDoesNotRestrictEditor(t *testing.T) {
 	}
 	res := "project/" + pid.String() + "/task/t1"
 	attrs := map[string][]string{
-		"task.status_category": {"in_progress"},
+		"task.status_category": {"inprogress"},
 		"task.assignee_id":     {uuid.NewString()},
 		"task.sprint_id":       {uuid.NewString()},
 	}
