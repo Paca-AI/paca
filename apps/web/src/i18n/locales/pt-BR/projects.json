@@ -2265,7 +2265,18 @@
 			"assigneeQuickFilter": {
 				"label": "Filtrar por responsável",
 				"filterBy": "Filtrar por {{name}}",
+				"unassigned": "Sem responsável",
+				"more": "Mostrar mais {{count}}",
 				"clear": "Limpar"
+			},
+			"quickFilters": {
+				"label": "Filtros rápidos",
+				"type": "Tipo",
+				"status": "Status",
+				"epic": "Épico",
+				"noEpic": "Sem épico",
+				"loadMoreEpics": "Carregar mais épicos",
+				"clear": "Limpar filtros"
 			},
 			"pluginNotAvailable": "Plugin não disponível",
 			"columnsTruncated": "Somente as primeiras {{max}} colunas são exibidas; algumas tarefas não estão em nenhuma coluna. Restrinja a visualização com um filtro para ver o restante.",

@@ -2,11 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { InteractionLayout } from "@/components/projects/interactions/interaction-layout";
+import { parseInteractionSearch } from "@/components/projects/interactions/quick-filters";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 
 export const Route = createFileRoute(
 	"/_authenticated/projects/$projectId/interactions/backlog",
 )({
+	validateSearch: parseInteractionSearch,
 	component: BacklogPage,
 });
 

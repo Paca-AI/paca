@@ -785,3 +785,100 @@ func TestTaskRepository_CountTasks_ExcludeSubtasks(t *testing.T) {
 		t.Fatalf("ExcludeSubtasks want 7 (epic, parent, in-epic, untyped-parent, orphan, cross, sprinted-child), got %d", got)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Epic filter: descendants of an epic, and tasks under no epic
+// ---------------------------------------------------------------------------
+
+func TestApplyTaskFilter_EpicIDsWalkDescendantsWithinDepth(t *testing.T) {
+	epic1, epic2 := uuid.New(), uuid.New()
+	b := newQueryBuilder()
+	applyTaskFilter(b, taskdom.TaskFilter{EpicIDs: []uuid.UUID{epic1, epic2}})
+
+	if len(b.whereClauses) != 1 {
+		t.Fatalf("whereClauses = %+v, want a single epic clause", b.whereClauses)
+	}
+	clause := b.whereClauses[0]
+	for _, want := range []string{
+		"tasks.id IN (",
+		"WITH RECURSIVE epic_tree",
+		"c.parent_task_id IN ($1,$2)",
+		"et.depth < $3",
+	} {
+		if !strings.Contains(clause, want) {
+			t.Fatalf("clause missing %q:\n%s", want, clause)
+		}
+	}
+	wantArgs := []interface{}{epic1.String(), epic2.String(), taskdom.DefaultEpicDepth}
+	if !reflect.DeepEqual(b.args, wantArgs) {
+		t.Fatalf("args = %+v, want %+v", b.args, wantArgs)
+	}
+}
+
+func TestApplyTaskFilter_EpicDepthIsCapped(t *testing.T) {
+	for _, tc := range []struct{ in, want int }{
+		{0, taskdom.DefaultEpicDepth},
+		{-2, taskdom.DefaultEpicDepth},
+		{1, 1},
+		{taskdom.MaxEpicDepth, taskdom.MaxEpicDepth},
+		{taskdom.MaxEpicDepth + 10, taskdom.MaxEpicDepth},
+	} {
+		b := newQueryBuilder()
+		applyTaskFilter(b, taskdom.TaskFilter{EpicNull: true, EpicDepth: tc.in})
+		if !reflect.DeepEqual(b.args, []interface{}{tc.want}) {
+			t.Fatalf("depth %d: args = %+v, want [%d]", tc.in, b.args, tc.want)
+		}
+	}
+}
+
+func TestApplyTaskFilter_EpicNullMatchesTasksUnderNoEpic(t *testing.T) {
+	b := newQueryBuilder()
+	applyTaskFilter(b, taskdom.TaskFilter{EpicNull: true})
+
+	if len(b.whereClauses) != 1 {
+		t.Fatalf("whereClauses = %+v, want a single epic clause", b.whereClauses)
+	}
+	clause := b.whereClauses[0]
+	for _, want := range []string{
+		"NOT EXISTS (",
+		"WITH RECURSIVE ancestors",
+		"p.id = tasks.parent_task_id",
+		"a.depth < $1",
+		"att.is_system AND att.name = 'Epic'",
+	} {
+		if !strings.Contains(clause, want) {
+			t.Fatalf("clause missing %q:\n%s", want, clause)
+		}
+	}
+}
+
+func TestApplyTaskFilter_EpicIDsOrNullCombinesWithSprint(t *testing.T) {
+	sprintID, epicID := uuid.New(), uuid.New()
+	b := newQueryBuilder()
+	applyTaskFilter(b, taskdom.TaskFilter{
+		SprintIDs: []uuid.UUID{sprintID},
+		EpicIDs:   []uuid.UUID{epicID},
+		EpicNull:  true,
+		EpicDepth: 2,
+	})
+
+	if len(b.whereClauses) != 2 || b.whereClauses[0] != "sprint_id IN ($1)" {
+		t.Fatalf("whereClauses = %+v, want the sprint clause then one epic clause", b.whereClauses)
+	}
+	clause := b.whereClauses[1]
+	if !strings.HasPrefix(clause, "(tasks.id IN (") || !strings.Contains(clause, ") OR NOT EXISTS (") || !strings.HasSuffix(clause, ")") {
+		t.Fatalf("epic clause should OR both conditions inside one group:\n%s", clause)
+	}
+	wantArgs := []interface{}{sprintID.String(), epicID.String(), 2, 2}
+	if !reflect.DeepEqual(b.args, wantArgs) {
+		t.Fatalf("args = %+v, want %+v", b.args, wantArgs)
+	}
+}
+
+func TestApplyTaskFilter_NoEpicFilterAddsNothing(t *testing.T) {
+	b := newQueryBuilder()
+	applyTaskFilter(b, taskdom.TaskFilter{EpicDepth: 4})
+	if len(b.whereClauses) != 0 || len(b.args) != 0 {
+		t.Fatalf("expected no clauses or args, got %+v / %+v", b.whereClauses, b.args)
+	}
+}

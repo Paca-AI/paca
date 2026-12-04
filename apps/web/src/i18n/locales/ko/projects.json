@@ -2263,7 +2263,18 @@
 			"assigneeQuickFilter": {
 				"label": "담당자로 필터링",
 				"filterBy": "{{name}}(으)로 필터링",
+				"unassigned": "담당자 없음",
+				"more": "{{count}}명 더 보기",
 				"clear": "지우기"
+			},
+			"quickFilters": {
+				"label": "빠른 필터",
+				"type": "유형",
+				"status": "상태",
+				"epic": "에픽",
+				"noEpic": "에픽 없음",
+				"loadMoreEpics": "에픽 더 불러오기",
+				"clear": "필터 지우기"
 			},
 			"pluginNotAvailable": "플러그인을 사용할 수 없습니다",
 			"columnsTruncated": "처음 {{max}}개 열만 표시됩니다. 일부 작업은 어느 열에도 표시되지 않습니다. 필터로 보기를 좁혀 나머지를 확인하세요.",

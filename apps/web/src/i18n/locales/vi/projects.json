@@ -2263,7 +2263,18 @@
 			"assigneeQuickFilter": {
 				"label": "Lọc theo người được giao",
 				"filterBy": "Lọc theo {{name}}",
+				"unassigned": "Chưa giao",
+				"more": "Hiện thêm {{count}}",
 				"clear": "Xóa"
+			},
+			"quickFilters": {
+				"label": "Bộ lọc nhanh",
+				"type": "Loại",
+				"status": "Trạng thái",
+				"epic": "Epic",
+				"noEpic": "Không có Epic",
+				"loadMoreEpics": "Tải thêm Epic",
+				"clear": "Xóa bộ lọc"
 			},
 			"pluginNotAvailable": "Plugin không khả dụng",
 			"columnsTruncated": "Chỉ hiển thị {{max}} cột đầu tiên; một số tác vụ không nằm trong cột nào. Hãy thu hẹp chế độ xem bằng bộ lọc để xem phần còn lại.",

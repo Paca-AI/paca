@@ -2265,7 +2265,18 @@
 			"assigneeQuickFilter": {
 				"label": "Filtrer par assigné",
 				"filterBy": "Filtrer par {{name}}",
+				"unassigned": "Non attribué",
+				"more": "Afficher {{count}} de plus",
 				"clear": "Effacer"
+			},
+			"quickFilters": {
+				"label": "Filtres rapides",
+				"type": "Type",
+				"status": "Statut",
+				"epic": "Epic",
+				"noEpic": "Aucun epic",
+				"loadMoreEpics": "Charger plus d'epics",
+				"clear": "Effacer les filtres"
 			},
 			"pluginNotAvailable": "Plugin non disponible",
 			"columnsTruncated": "Seules les {{max}} premières colonnes sont affichées ; certaines tâches ne figurent dans aucune colonne. Affinez la vue avec un filtre pour voir le reste.",

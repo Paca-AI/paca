@@ -2263,7 +2263,18 @@
 			"assigneeQuickFilter": {
 				"label": "担当者で絞り込み",
 				"filterBy": "{{name}} で絞り込み",
+				"unassigned": "未割り当て",
+				"more": "他{{count}}人を表示",
 				"clear": "クリア"
+			},
+			"quickFilters": {
+				"label": "クイックフィルター",
+				"type": "タイプ",
+				"status": "ステータス",
+				"epic": "エピック",
+				"noEpic": "エピックなし",
+				"loadMoreEpics": "エピックをさらに読み込む",
+				"clear": "フィルターをクリア"
 			},
 			"pluginNotAvailable": "プラグインを利用できません",
 			"columnsTruncated": "最初の{{max}}列のみ表示されています。一部のタスクはどの列にも表示されません。フィルターで絞り込むと残りを確認できます。",

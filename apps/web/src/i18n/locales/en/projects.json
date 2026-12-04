@@ -2264,7 +2264,18 @@
 			"assigneeQuickFilter": {
 				"label": "Filter by assignee",
 				"filterBy": "Filter by {{name}}",
+				"unassigned": "Unassigned",
+				"more": "Show {{count}} more",
 				"clear": "Clear"
+			},
+			"quickFilters": {
+				"label": "Quick filters",
+				"type": "Type",
+				"status": "Status",
+				"epic": "Epic",
+				"noEpic": "No epic",
+				"loadMoreEpics": "Load more epics",
+				"clear": "Clear filters"
 			},
 			"pluginNotAvailable": "Plugin not available",
 			"columnsTruncated": "Only the first {{max}} columns are shown; some tasks are not in any column. Narrow the view with a filter to see the rest.",

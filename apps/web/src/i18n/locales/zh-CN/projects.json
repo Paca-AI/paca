@@ -2263,7 +2263,18 @@
 			"assigneeQuickFilter": {
 				"label": "按负责人筛选",
 				"filterBy": "按 {{name}} 筛选",
+				"unassigned": "未分配",
+				"more": "再显示 {{count}} 人",
 				"clear": "清除"
+			},
+			"quickFilters": {
+				"label": "快速筛选",
+				"type": "类型",
+				"status": "状态",
+				"epic": "史诗",
+				"noEpic": "无史诗",
+				"loadMoreEpics": "加载更多史诗",
+				"clear": "清除筛选"
 			},
 			"pluginNotAvailable": "插件不可用",
 			"columnsTruncated": "仅显示前 {{max}} 列；部分任务不在任何列中。请使用筛选器缩小视图范围以查看其余任务。",

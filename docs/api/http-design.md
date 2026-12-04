@@ -1269,6 +1269,9 @@ Query parameters:
 | `view_id` | – | UUID of a view; enriches each task with its manual position in that view |
 | `include` | – | `assignees`, `reporter` or both (comma-separated): embed the people behind `assignee_ids` / `reporter_id` in each task as `assignees` / `reporter` |
 | `exclude_subtasks` | `false` | When `true`, omit tasks whose parent is a live, non-Epic task in the same sprint (or both in the backlog); they are listed under that parent instead. Tasks that only belong to an Epic, or whose parent is in another sprint, stay. Ignored when `parent_task_id` is set |
+| `epic_ids` | – | Comma-separated task ids. Keep the tasks that descend from any of them through `parent_task_id`, at most `epic_depth` levels down; the epics themselves are not returned. Unlike `parent_task_id`, it combines with `sprint_id` / `sprint_ids` and every other filter |
+| `epic_id` | – | A single task id, or `null` for the tasks with no Epic among their ancestors within `epic_depth` levels. `epic_id=null` together with `epic_ids` keeps a task matching either |
+| `epic_depth` | `3` | Levels of the hierarchy the epic filters walk, from 1 to 5: 1 is an epic's direct children, 2 adds their subtasks, and so on |
 | `exclude_system_types` | `false` | When `true`, omit tasks whose type has `is_system = true` (Epic, Subtask) |
 | `scheduled_from` | – | `YYYY-MM-DD`, inclusive. Keep the tasks placed on this day or later (see `scheduled_by`): with both dates, a task whose span from start to due date reaches it |
 | `scheduled_to` | – | `YYYY-MM-DD`, inclusive. Keep the tasks placed on this day or earlier; with `scheduled_from` it is a window, and a task spanning the whole window matches even when neither of its dates is inside. Must not be before `scheduled_from` |
