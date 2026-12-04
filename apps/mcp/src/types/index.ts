@@ -681,6 +681,38 @@ export interface UploadSession {
 	};
 }
 
+// ==================== Project Activity Log ====================
+
+export interface ProjectActivity {
+	id: string;
+	entity_type: string;
+	entity_id?: string | null;
+	/** Current title; may be empty once the entity is gone. */
+	entity_title: string;
+	entity_deleted: boolean;
+	/** Project member ID; absent for system entries. */
+	actor_id?: string | null;
+	actor_name: string;
+	actor_username: string;
+	origin: string;
+	/** The event topic, e.g. "task.updated", or "comment". */
+	activity_type: string;
+	/** Shape depends on activity_type. */
+	content: Record<string, unknown> | unknown[] | null;
+	created_at: string;
+}
+
+export interface ProjectActivityFilters {
+	entityTypes?: string[];
+	/** Project member IDs. */
+	actorIds?: string[];
+	origins?: string[];
+	activityTypes?: string[];
+	createdAfter?: string;
+	createdBefore?: string;
+	search?: string;
+}
+
 // ==================== Task Activities & Comments ====================
 
 export interface TaskActivity {

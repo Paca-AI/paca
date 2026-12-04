@@ -149,9 +149,9 @@ console.log("Projects:", result.content);
 
 ## Available Tools
 
-The Paca MCP server provides **81 tools** across **16 categories**:
+The Paca MCP server provides **82 tools** across **16 categories**:
 
-- 📁 **Project Management** (5 tools): Create, read, update, delete projects
+- 📁 **Project Management** (6 tools): Create, read, update, delete projects and read a project's activity log
 - ✅ **Task Management** (6 tools): Full task lifecycle management
 - 🏃 **Sprint Management** (6 tools): Complete sprint workflow
 - 📄 **Document Management** (5 tools): Document CRUD operations
