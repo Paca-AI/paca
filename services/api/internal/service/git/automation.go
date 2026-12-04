@@ -584,11 +584,12 @@ func pacaPoster(text string) (string, bool) {
 		return "", true
 	case strings.HasSuffix(tail, "via Paca</sub>"):
 		credit = strings.TrimSuffix(strings.TrimPrefix(tail, "<sub>Posted by "), "via Paca</sub>")
-	case strings.Contains(tail, "via [Paca]("):
-		credit = tail[:strings.Index(tail, " via [Paca](")]
-		credit = strings.TrimPrefix(credit, "<sub>Posted by ")
 	default:
-		return "", false
+		via := strings.Index(tail, " via [Paca](")
+		if via < 0 {
+			return "", false
+		}
+		credit = strings.TrimPrefix(tail[:via], "<sub>Posted by ")
 	}
 	credit = strings.Trim(credit, "* ")
 	if credit == "an agent" {
