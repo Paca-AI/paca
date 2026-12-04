@@ -285,9 +285,26 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 			return true
 		}
 		credit, paca := pacaPoster(ev.Text)
-		// A footer that credits another agent is that agent's hand-off, not a
-		// loop; Paca's own note asks nobody for anything.
-		return paca && (credit == "" || strings.EqualFold(credit, a.Name))
+		if !paca {
+			return false
+		}
+		// Paca's own note asks nobody for anything.
+		if credit == "" {
+			return true
+		}
+		// A footer crediting another agent is that agent's hand-off, not a loop.
+		if !strings.EqualFold(credit, a.Name) {
+			return false
+		}
+		// Display names are not unique, so the footer only settles it when no
+		// other project agent carries the same name; otherwise it fails open and
+		// a same-named agent's hand-off is not swallowed.
+		for _, other := range agents {
+			if other.ID != a.ID && strings.EqualFold(other.Name, a.Name) {
+				return false
+			}
+		}
+		return true
 	}
 
 	endpointAgent, err := r.endpointAgent(ctx, in.EndpointKey)

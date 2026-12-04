@@ -490,6 +490,22 @@ func TestRouter_ReviewBotFeedbackOnAnAgentsOwnPullRequest(t *testing.T) {
 	}
 }
 
+func TestRouter_SameNamedAgentsAreNotConflatedByTheFooter(t *testing.T) {
+	fx := newRouterFx(t)
+	_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: "9", State: "open", HeadSHA: "sha1", OpenedByAgentID: &fx.dev.ID})
+	// Names are not unique: with a second agent called "Dev" the footer cannot
+	// say whose post this is, so it must not swallow the hand-off.
+	fx.dir.agents = append(fx.dir.agents, AgentRef{ID: uuid.New(), Handle: "dev2", Name: fx.dev.Name})
+	in := fx.feed(gitprovider.Event{Kind: gitprovider.EventComment, Action: "created",
+		Actor:   gitprovider.Actor{Login: "review-bot[bot]", Kind: gitprovider.ActorBot},
+		Text:    "The cap is still not applied here.\n\n---\n<sub>Posted by **Dev** via Paca</sub>",
+		Subject: prSubject("9"), Location: &gitprovider.Location{CommentID: "c-dup"}})
+	fx.tick()
+	if st, reason := fx.status(in); st != gitdom.InboxRouted {
+		t.Fatalf("%s %s", st, reason)
+	}
+}
+
 func checkFailure(sha string) gitprovider.Event {
 	return gitprovider.Event{Kind: gitprovider.EventCheck, Action: "completed", Actor: gitprovider.Actor{Login: "github-actions[bot]", Kind: gitprovider.ActorBot},
 		Check: &gitprovider.CheckInfo{Name: "ci/test", Conclusion: "failure", SHA: sha}, Subject: prSubject("9")}
