@@ -65,6 +65,11 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config: AUTH_RATE_LIMIT_PER_MINUTE must be a non-negative integer, got %q", env("AUTH_RATE_LIMIT_PER_MINUTE", "20"))
 	}
 
+	runRetentionDays, err := strconv.Atoi(env("AUTOMATION_RUN_RETENTION_DAYS", "0"))
+	if err != nil || runRetentionDays < 0 {
+		return nil, fmt.Errorf("config: AUTOMATION_RUN_RETENTION_DAYS must be a non-negative integer, got %q", env("AUTOMATION_RUN_RETENTION_DAYS", "0"))
+	}
+
 	// Collect all missing required keys before returning so the caller sees
 	// every problem in a single error rather than one failure at a time.
 	var errs []error
@@ -222,6 +227,7 @@ func Load() (*Config, error) {
 			SecretAccessKey: storageSecretKey,
 			UseSSL:          storageUseSSL,
 		},
+		Automation: AutomationConfig{RunRetentionDays: runRetentionDays},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).
