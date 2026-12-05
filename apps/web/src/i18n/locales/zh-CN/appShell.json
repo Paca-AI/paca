@@ -17,6 +17,7 @@
 	},
 	"nav": {
 		"home": "首页",
+		"myWork": "我的工作",
 		"administration": "系统管理",
 		"globalRoles": "全局角色",
 		"users": "用户",

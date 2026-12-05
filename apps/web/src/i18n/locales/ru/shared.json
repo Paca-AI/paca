@@ -96,6 +96,19 @@
 			"trendLabel_many": "{{label}} за последние {{count}} дней",
 			"trendLabel_other": "{{label}} за последние {{count}} дня"
 		},
+		"myWork": {
+			"title": "Моя работа",
+			"subtitle": "Всё, что назначено вам, во всех проектах, по сроку",
+			"groups": {
+				"overdue": "Просрочено",
+				"today": "Сегодня",
+				"thisWeek": "На этой неделе",
+				"later": "Позже",
+				"noDate": "Без срока"
+			},
+			"projectFilterLabel": "Фильтр по проекту",
+			"allProjects": "Все проекты"
+		},
 		"myTasks": {
 			"title": "Мои задачи",
 			"subtitle": "Открытые задачи, назначенные вам, по всем проектам",

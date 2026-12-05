@@ -88,6 +88,19 @@
 			"trendLabel_one": "{{label}} trong {{count}} ngày qua",
 			"trendLabel_other": "{{label}} trong {{count}} ngày qua"
 		},
+		"myWork": {
+			"title": "Công việc của tôi",
+			"subtitle": "Mọi việc được giao cho bạn, ở tất cả dự án, theo hạn chót",
+			"groups": {
+				"overdue": "Quá hạn",
+				"today": "Hôm nay",
+				"thisWeek": "Tuần này",
+				"later": "Sau này",
+				"noDate": "Không có hạn"
+			},
+			"projectFilterLabel": "Lọc theo dự án",
+			"allProjects": "Tất cả dự án"
+		},
 		"myTasks": {
 			"title": "Nhiệm vụ của tôi",
 			"subtitle": "Nhiệm vụ đang mở được giao cho bạn, trên tất cả dự án",
