@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -45,7 +46,7 @@ func (s *Service) Create(ctx context.Context, in apikeydom.CreateInput) (*apikey
 	if name == "" {
 		return nil, "", apikeydom.ErrNameInvalid
 	}
-	if len(name) > maxNameLen {
+	if utf8.RuneCountInString(name) > maxNameLen {
 		return nil, "", apikeydom.ErrNameTooLong
 	}
 

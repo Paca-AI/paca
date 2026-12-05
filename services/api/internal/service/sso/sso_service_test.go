@@ -783,3 +783,24 @@ func TestBlockedProviderIP(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateProvider_DisplayNameLimitCountsCharacters(t *testing.T) {
+	svc, _, _ := newTestService(t, newFakeUsers())
+	in := ssodom.ProviderInput{Slug: "corp", IssuerURL: "https://idp.example", ClientID: "c"}
+
+	// 100 characters but 300 bytes: within the documented 1-100 characters.
+	in.DisplayName = strings.Repeat("界", 100)
+	p, err := svc.CreateProvider(context.Background(), in)
+	if err != nil {
+		t.Fatalf("100-character display name rejected: %v", err)
+	}
+	if p.DisplayName != in.DisplayName {
+		t.Fatalf("display name = %q, want %q", p.DisplayName, in.DisplayName)
+	}
+
+	in.Slug = "corp-two"
+	in.DisplayName = strings.Repeat("界", 101)
+	if _, err := svc.CreateProvider(context.Background(), in); !errors.Is(err, ssodom.ErrInvalidProvider) {
+		t.Fatalf("101-character display name: err = %v, want ErrInvalidProvider", err)
+	}
+}
