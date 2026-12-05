@@ -390,6 +390,10 @@ func toFloat(v any) (float64, bool) {
 		return n, true
 	case int:
 		return float64(n), true
+	case string:
+		// The web form stores a number input's value as text, as in compareInt.
+		f, err := strconv.ParseFloat(strings.TrimSpace(n), 64)
+		return f, err == nil
 	default:
 		return 0, false
 	}
