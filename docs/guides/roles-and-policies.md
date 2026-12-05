@@ -112,6 +112,7 @@ Shape: `{ operator: { key: value-or-list } }`.
 | `StringEquals` | the attribute equals one of the values |
 | `StringNotEquals` | the attribute equals none of the values |
 | `StringLike` | the attribute matches a value, where `*` is any run of characters and `?` one character |
+| `StringNotLike` | the attribute matches none of the values, with the same wildcards as `StringLike` |
 | `In` / `NotIn` | the attribute is / is not in the list |
 | `Bool` | the attribute equals `true` or `false` |
 

@@ -177,10 +177,11 @@ Shape: `"conditions": { "<operator>": { "<key>": <value or list> } }`. Every con
 | `StringEquals` | the attribute equals one of the values |
 | `StringNotEquals` | the attribute equals none of the values |
 | `StringLike` | the attribute matches a value (`*` any run of characters, `?` one character) |
+| `StringNotLike` | the attribute matches none of the values (same wildcards as `StringLike`) |
 | `In` / `NotIn` | the attribute is / is not in the list |
 | `Bool` | the attribute equals `true` or `false` |
 
-Positive operators match if **any** value of a multi-valued attribute matches; negated ones (`StringNotEquals`, `NotIn`) only if **none** does. A missing attribute makes positive operators false and negated ones true. An unknown operator never grants, and in a `Deny` it always applies.
+Positive operators match if **any** value of a multi-valued attribute matches; negated ones (`StringNotEquals`, `StringNotLike`, `NotIn`) only if **none** does. A missing attribute makes positive operators false and negated ones true. An unknown operator never grants, and in a `Deny` it always applies.
 
 Condition keys are *declared attributes* (`GET /roles/attribute-schema`). A key tied to a resource kind must fit at least one resource of its statement, otherwise the policy is rejected.
 
@@ -226,7 +227,7 @@ Paca ships these roles. Startup creates any that is missing and **never overwrit
 | `USER` | Platform, system, **default** | `users:read` on the platform roots. Every new user and new global agent starts with the default role. |
 | `Admin` | Project, system | `projects:read` on the project and `*` on `project/<id>/*`. |
 | `Editor` | Project | `projects:read` on the project; read/write on agents, annotations (including resolve), conversations, docs, environments (including connect), sprints, tasks, views and workflows, plus `project.members:read`, on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
-| `Analyst` | Project | For PM / business-analyst agents. `projects:read` on the project; read on agents, annotations, conversations, docs, environments, `git:read`, `project.members:read`, sprints, tasks, views and workflows on `project/<id>/*`; write on conversations and docs; `tasks:write` on the project (to create tasks) and on `project/<id>/task/*` only while `task.status_category` is `refinement`; Deny `tasks:write` on any task with an assignee or a sprint; `roles:read` on `project/<id>/role/*`. It drafts tasks in Refinement but cannot move them out, assign them or plan them into a sprint. |
+| `Analyst` | Project | For PM / business-analyst agents. `projects:read` on the project; read on agents, annotations, conversations, docs, environments, `git:read`, `project.members:read`, sprints, tasks, views and workflows on `project/<id>/*`; write on conversations and docs; `tasks:write` on the project (to create tasks) and on `project/<id>/task/*` only while `task.status_category` is `refinement` and the task has no assignee and no sprint; `roles:read` on `project/<id>/role/*`. It drafts tasks in Refinement but cannot move them out, assign them or plan them into a sprint. |
 | `Viewer` | Project | `projects:read` on the project; read on agents, annotations, conversations, docs, environments, sprints, tasks, views, workflows and `project.members:read` on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
 
 Every new project gets its own `Admin`, `Analyst`, `Editor` and `Viewer` (the real project id replaces the placeholder). The creator is attached as `Admin`.

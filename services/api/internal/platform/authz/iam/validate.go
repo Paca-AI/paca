@@ -8,7 +8,7 @@ import (
 
 // ConditionOperators is the single list of supported operators; knownOperator
 // in eval.go derives from it and a test checks evalOp implements each name.
-var ConditionOperators = []string{"StringEquals", "StringNotEquals", "StringLike", "In", "NotIn", "Bool"}
+var ConditionOperators = []string{"StringEquals", "StringNotEquals", "StringLike", "StringNotLike", "In", "NotIn", "Bool"}
 
 const maxStatements = 100
 
