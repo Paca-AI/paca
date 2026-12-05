@@ -14,6 +14,9 @@ var (
 	// ErrInvalidCursor reports a malformed pagination cursor.
 	ErrInvalidCursor = errors.New("sprint: invalid cursor")
 
+	// ErrSprintDateRangeInvalid means the sprint would end before it starts.
+	ErrSprintDateRangeInvalid = errors.New("sprint: end date is before start date")
+
 	ErrViewNotFound             = errors.New("sprint view: not found")
 	ErrViewNameInvalid          = errors.New("sprint view: name is empty or invalid")
 	ErrViewTypeInvalid          = errors.New("sprint view: invalid view type")

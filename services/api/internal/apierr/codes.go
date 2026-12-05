@@ -159,6 +159,8 @@ const (
 	CodeSprintNameInvalid Code = "SPRINT_NAME_INVALID"
 	// CodeSprintStatusInvalid indicates an invalid sprint status value.
 	CodeSprintStatusInvalid Code = "SPRINT_STATUS_INVALID"
+	// CodeSprintDateRangeInvalid indicates a sprint end date before its start date.
+	CodeSprintDateRangeInvalid Code = "SPRINT_DATE_RANGE_INVALID"
 	// CodeSprintAlreadyComplete indicates the sprint is already completed.
 	CodeSprintAlreadyComplete Code = "SPRINT_ALREADY_COMPLETE"
 

@@ -1794,6 +1794,7 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `SPRINT_NOT_FOUND` | 404 | Sprint with the given ID does not exist. |
 | `SPRINT_NAME_INVALID` | 400 | Sprint name is empty or invalid. |
 | `SPRINT_STATUS_INVALID` | 400 | Sprint status value is not one of the allowed values. |
+| `SPRINT_DATE_RANGE_INVALID` | 400 | Sprint end date is before its start date. |
 | `VIEW_NOT_FOUND` | 404 | Sprint view with the given ID does not exist. |
 | `VIEW_NAME_INVALID` | 400 | View name is empty or invalid. |
 | `VIEW_TYPE_INVALID` | 400 | View type is not one of `board`, `table`, `gantt`, `calendar`, `plugin`, or `note`. |

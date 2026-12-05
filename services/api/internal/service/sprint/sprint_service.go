@@ -150,6 +150,9 @@ func (s *Service) CreateSprint(ctx context.Context, in sprintdom.CreateSprintInp
 	if !sprintdom.ValidSprintStatuses[status] {
 		return nil, sprintdom.ErrSprintStatusInvalid
 	}
+	if endsBeforeStart(in.StartDate, in.EndDate) {
+		return nil, sprintdom.ErrSprintDateRangeInvalid
+	}
 
 	now := time.Now()
 	sp := &sprintdom.Sprint{
@@ -197,6 +200,11 @@ func (s *Service) UpdateSprint(ctx context.Context, projectID, id uuid.UUID, in 
 		}
 		if in.EndDate != nil {
 			sp.EndDate = *in.EndDate
+		}
+		// Checked only when a date changes, so a sprint saved reversed before this
+		// check can still be renamed or have its status changed.
+		if (in.StartDate != nil || in.EndDate != nil) && endsBeforeStart(sp.StartDate, sp.EndDate) {
+			return sprintdom.ErrSprintDateRangeInvalid
 		}
 		if in.Goal != nil {
 			sp.Goal = *in.Goal
@@ -283,4 +291,10 @@ func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, i
 	s.record(ctx, events.TopicSprintCompleted, sp)
 	s.publishSprintActivity(ctx, "sprint_completed", sp)
 	return sp, nil
+}
+
+// endsBeforeStart reports whether both dates are set and end is earlier than
+// start. A sprint may end on the day it starts.
+func endsBeforeStart(start, end *time.Time) bool {
+	return start != nil && end != nil && end.Before(*start)
 }
