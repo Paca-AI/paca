@@ -7,7 +7,9 @@
 -- (StringNotLike is true when the attribute is absent), and the two Denies go.
 --
 -- Only statements still identical to the shipped ones are touched, so edits
--- made by admins are kept. Like every migration here this is one-way.
+-- made by admins are kept. The Denies are removed only from roles whose
+-- RefineDrafts is still the shipped one (and so gets the replacement guard);
+-- a role with an edited RefineDrafts keeps its Denies. Like every migration here this is one-way.
 
 BEGIN;
 
@@ -26,6 +28,9 @@ UPDATE roles r
        ), '[]'::jsonb))
  WHERE r.name = 'Analyst'
    AND r.project_id IS NOT NULL
-   AND jsonb_typeof(r.policy->'statements') = 'array';
+   AND jsonb_typeof(r.policy->'statements') = 'array'
+   AND EXISTS (
+        SELECT 1 FROM jsonb_array_elements(r.policy->'statements') AS c(stmt)
+         WHERE c.stmt = replace('{"sid":"RefineDrafts","effect":"Allow","actions":["tasks:write"],"resources":["project/PROJECT_ID/task/*"],"conditions":{"In":{"task.status_category":["refinement"]}}}', 'PROJECT_ID', r.project_id::text)::jsonb);
 
 COMMIT;
