@@ -77,6 +77,13 @@ describe("extractPlainText / buildSnippet", () => {
 		expect(s.endsWith("…")).toBe(true);
 		expect(buildSnippet("nothing", "zzz")).toBe("");
 	});
+
+	it("keeps the excerpt on the match when earlier text changes length on lowercasing", () => {
+		// "İ" lowercases to two UTF-16 units, which shifts indexes taken from the
+		// lowercased copy of the text.
+		const text = `${"İ".repeat(120)} needle ${"x".repeat(100)}`;
+		expect(buildSnippet(text, "needle")).toContain("needle");
+	});
 });
 
 describe("search_docs", () => {
