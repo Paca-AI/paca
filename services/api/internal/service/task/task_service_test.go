@@ -608,6 +608,23 @@ func TestUpdateTaskType_OK(t *testing.T) {
 	}
 }
 
+// TestUpdateTaskType_RenameToReservedName: CreateTaskType refuses "Epic",
+// which only the project's system type may use; renaming a custom type to it
+// must be refused the same way, or the project ends up with two "Epic" types.
+func TestUpdateTaskType_RenameToReservedName(t *testing.T) {
+	ctx := context.Background()
+	svc := tasksvc.New(newFakeTaskRepo())
+	existing, err := svc.CreateTaskType(ctx, taskdom.CreateTaskTypeInput{ProjectID: uuid.New(), Name: "Feature"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = svc.UpdateTaskType(ctx, existing.ProjectID, existing.ID, taskdom.UpdateTaskTypeInput{Name: "  Epic  "})
+	if !errors.Is(err, taskdom.ErrTypeNameReserved) {
+		t.Fatalf("expected ErrTypeNameReserved, got %v", err)
+	}
+}
+
 // TestUpdateTaskType_OmittedFieldsUnchanged guards against regressing to
 // unconditionally overwriting Icon/Color/Description on every PATCH, even
 // when the request omits them (nil outer pointer = absent, not "clear").

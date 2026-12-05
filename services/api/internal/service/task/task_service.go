@@ -138,6 +138,10 @@ func (s *Service) UpdateTaskType(ctx context.Context, projectID, id uuid.UUID, i
 	}
 
 	if name := strings.TrimSpace(in.Name); name != "" {
+		// Same rule as CreateTaskType: only the system type may be named "Epic".
+		if reservedSystemTypeNames[name] {
+			return nil, taskdom.ErrTypeNameReserved
+		}
 		t.Name = name
 	}
 	if in.Icon != nil {
