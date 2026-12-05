@@ -5,6 +5,8 @@
 		"selected": "{{count}}개 선택됨",
 		"setStatus": "상태 설정…",
 		"setImportance": "중요도 설정…",
+		"setAssignee": "담당자 지정…",
+		"unassigned": "미지정",
 		"dueDate": "마감일",
 		"clearDueDate": "마감일 지우기",
 		"clearSelection": "선택 해제"

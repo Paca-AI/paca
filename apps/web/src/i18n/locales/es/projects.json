@@ -5,6 +5,8 @@
 		"selected": "Seleccionadas: {{count}}",
 		"setStatus": "Establecer estado…",
 		"setImportance": "Establecer importancia…",
+		"setAssignee": "Asignar a…",
+		"unassigned": "Sin asignar",
 		"dueDate": "Fecha de vencimiento",
 		"clearDueDate": "Quitar fecha de vencimiento",
 		"clearSelection": "Borrar selección"

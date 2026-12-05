@@ -5,6 +5,8 @@
 		"selected": "{{count}} selected",
 		"setStatus": "Set status…",
 		"setImportance": "Set importance…",
+		"setAssignee": "Assign to…",
+		"unassigned": "Unassigned",
 		"dueDate": "Due date",
 		"clearDueDate": "Clear due date",
 		"clearSelection": "Clear selection"

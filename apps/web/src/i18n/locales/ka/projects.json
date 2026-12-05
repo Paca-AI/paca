@@ -5,6 +5,8 @@
 		"selected": "მონიშნულია: {{count}}",
 		"setStatus": "სტატუსის დაყენება…",
 		"setImportance": "მნიშვნელოვნების დაყენება…",
+		"setAssignee": "შემსრულებლის დანიშვნა…",
+		"unassigned": "შემსრულებლის გარეშე",
 		"dueDate": "ვადა",
 		"clearDueDate": "ვადის მოხსნა",
 		"clearSelection": "მონიშვნის გაუქმება"

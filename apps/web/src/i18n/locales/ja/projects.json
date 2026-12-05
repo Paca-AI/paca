@@ -5,6 +5,8 @@
 		"selected": "{{count}} 件選択中",
 		"setStatus": "ステータスを設定…",
 		"setImportance": "重要度を設定…",
+		"setAssignee": "担当者を設定…",
+		"unassigned": "未割り当て",
 		"dueDate": "期限",
 		"clearDueDate": "期限をクリア",
 		"clearSelection": "選択を解除"

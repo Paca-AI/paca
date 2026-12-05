@@ -5,6 +5,8 @@
 		"selected": "Đã chọn: {{count}}",
 		"setStatus": "Đặt trạng thái…",
 		"setImportance": "Đặt mức quan trọng…",
+		"setAssignee": "Giao cho…",
+		"unassigned": "Chưa giao",
 		"dueDate": "Hạn chót",
 		"clearDueDate": "Xóa hạn chót",
 		"clearSelection": "Bỏ chọn"

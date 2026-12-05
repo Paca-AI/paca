@@ -5,6 +5,8 @@
 		"selected": "Выбрано: {{count}}",
 		"setStatus": "Установить статус…",
 		"setImportance": "Установить важность…",
+		"setAssignee": "Назначить…",
+		"unassigned": "Без исполнителя",
 		"dueDate": "Срок",
 		"clearDueDate": "Убрать срок",
 		"clearSelection": "Снять выделение"

@@ -313,6 +313,7 @@ export function ListView({
 			{bulkEnabled && onUpdateTaskField && (
 				<BulkActionBar
 					statuses={statuses}
+					members={members}
 					onUpdateTaskField={onUpdateTaskField}
 				/>
 			)}

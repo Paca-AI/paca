@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TaskStatus } from "@/lib/project-api";
+import type { ProjectMember, TaskStatus } from "@/lib/project-api";
 import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { BulkActionBar } from "./bulk-action-bar";
 
@@ -107,5 +107,51 @@ describe("BulkActionBar", () => {
 		);
 		expect(useTaskSelectionStore.getState().count).toBe(0);
 		expect(onUpdate).not.toHaveBeenCalled();
+	});
+
+	it("assigns every ticked task to a person, or to nobody, and never offers agents", async () => {
+		const onUpdate = vi.fn();
+		const members = [
+			{ id: "m-ana", full_name: "Ana", username: "ana" },
+			{
+				id: "m-bot",
+				full_name: "Helper",
+				username: "bot",
+				member_type: "agent",
+			},
+			{ id: "m-gio", full_name: "", username: "gio", member_type: "human" },
+		] as unknown as ProjectMember[];
+		select("t1", "t2");
+		const { rerender } = render(
+			<BulkActionBar
+				statuses={statuses}
+				members={members}
+				onUpdateTaskField={onUpdate}
+			/>,
+		);
+		const assign = screen.getByRole("combobox", { name: /assign to/i });
+		expect(
+			Array.from(assign.querySelectorAll("option")).map((o) => o.textContent),
+		).toEqual(["Assign to…", "Unassigned", "Ana", "gio"]);
+
+		await userEvent.selectOptions(assign, "Ana");
+		expect(onUpdate.mock.calls).toEqual([
+			["t1", { assignee_ids: ["m-ana"] }],
+			["t2", { assignee_ids: ["m-ana"] }],
+		]);
+
+		select("t3");
+		rerender(
+			<BulkActionBar
+				statuses={statuses}
+				members={members}
+				onUpdateTaskField={onUpdate}
+			/>,
+		);
+		await userEvent.selectOptions(
+			screen.getByRole("combobox", { name: /assign to/i }),
+			"Unassigned",
+		);
+		expect(onUpdate).toHaveBeenLastCalledWith("t3", { assignee_ids: [] });
 	});
 });

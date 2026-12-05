@@ -6,10 +6,12 @@ import {
 	NativeSelect,
 	NativeSelectOption,
 } from "@/components/ui/native-select";
-import type { TaskStatus } from "@/lib/project-api";
+import type { ProjectMember, TaskStatus } from "@/lib/project-api";
 import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { IMPORTANCE_BUCKET_VALUES, PRIORITY_LEVELS } from "./priority";
 import type { TaskFieldUpdate } from "./view-utils";
+
+const UNASSIGNED = "__unassigned";
 
 /**
  * The bar that appears at the bottom of the table view while rows are
@@ -19,9 +21,14 @@ import type { TaskFieldUpdate } from "./view-utils";
  */
 export function BulkActionBar({
 	statuses,
+	members = [],
 	onUpdateTaskField,
 }: {
 	statuses: TaskStatus[];
+	/** People offered under "Assign to". Agents are left out on purpose:
+	 *  assigning a task to one starts it working, and a bulk change should
+	 *  not start a batch of agent runs by accident. */
+	members?: ProjectMember[];
 	onUpdateTaskField: (taskId: string, update: TaskFieldUpdate) => void;
 }) {
 	const { t } = useTranslation("projects");
@@ -38,6 +45,10 @@ export function BulkActionBar({
 	}, [count, clear]);
 
 	if (count === 0) return null;
+
+	const people = members.filter(
+		(m) => !m.member_type || m.member_type === "human",
+	);
 
 	const apply = (update: TaskFieldUpdate) => {
 		for (const taskId of Object.keys(
@@ -95,6 +106,31 @@ export function BulkActionBar({
 					</NativeSelectOption>
 				))}
 			</NativeSelect>
+			{people.length > 0 && (
+				<NativeSelect
+					size="sm"
+					aria-label={t("bulkEdit.setAssignee")}
+					value=""
+					onChange={(e) => {
+						if (e.target.value === UNASSIGNED) apply({ assignee_ids: [] });
+						else if (e.target.value) {
+							apply({ assignee_ids: [e.target.value] });
+						}
+					}}
+				>
+					<NativeSelectOption value="">
+						{t("bulkEdit.setAssignee")}
+					</NativeSelectOption>
+					<NativeSelectOption value={UNASSIGNED}>
+						{t("bulkEdit.unassigned")}
+					</NativeSelectOption>
+					{people.map((member) => (
+						<NativeSelectOption key={member.id} value={member.id}>
+							{member.full_name || member.username}
+						</NativeSelectOption>
+					))}
+				</NativeSelect>
+			)}
 			<label className="flex items-center gap-1.5 text-sm text-muted-foreground">
 				{t("bulkEdit.dueDate")}
 				<input
