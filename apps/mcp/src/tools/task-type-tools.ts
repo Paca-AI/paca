@@ -19,9 +19,9 @@ const UpdateTaskTypeSchema = z.object({
 	projectId: z.string(),
 	typeId: z.string(),
 	name: z.string().optional(),
-	icon: z.string().optional(),
-	color: z.string().optional(),
-	description: z.string().optional(),
+	icon: z.string().nullable().optional(),
+	color: z.string().nullable().optional(),
+	description: z.string().nullable().optional(),
 });
 
 const DeleteTaskTypeSchema = z.object({
@@ -136,16 +136,16 @@ export function getTaskTypeTools(): Tool[] {
 						description: "The new name of the task type",
 					},
 					icon: {
-						type: "string",
-						description: "The new icon",
+						type: ["string", "null"],
+						description: "The new icon. Set to null to clear it.",
 					},
 					color: {
-						type: "string",
-						description: "The new color",
+						type: ["string", "null"],
+						description: "The new color. Set to null to clear it.",
 					},
 					description: {
-						type: "string",
-						description: "The new description",
+						type: ["string", "null"],
+						description: "The new description. Set to null to clear it.",
 					},
 				},
 				required: ["projectId", "typeId"],
