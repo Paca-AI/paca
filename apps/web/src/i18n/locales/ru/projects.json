@@ -1,4 +1,14 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "Массовые действия",
+		"selectTask": "Выбрать: {{title}}",
+		"selected": "Выбрано: {{count}}",
+		"setStatus": "Установить статус…",
+		"setImportance": "Установить важность…",
+		"dueDate": "Срок",
+		"clearDueDate": "Убрать срок",
+		"clearSelection": "Снять выделение"
+	},
 	"project": {
 		"notFound": "Проект не найден или доступ запрещён.",
 		"settingsPage": {

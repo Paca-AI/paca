@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { useStableValue } from "@/hooks/use-stable-value";
@@ -15,7 +15,8 @@ import type {
 	TaskStatus,
 	TaskType,
 } from "@/lib/project-api";
-
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
+import { BulkActionBar } from "./bulk-action-bar";
 import { ListGroup } from "./list-group";
 import type { SprintFormPayload } from "./sprint-form-modal";
 import {
@@ -296,8 +297,25 @@ export function ListView({
 		onCollapseChange?.(next);
 	};
 
+	// Rows show their bulk checkbox only while an editable table is mounted;
+	// a selection never outlives the view or project it was made in.
+	const bulkEnabled = !!canEdit && !!onUpdateTaskField;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: projectId and viewKey are the reset triggers
+	useEffect(() => {
+		if (!bulkEnabled) return;
+		const store = useTaskSelectionStore.getState();
+		store.setEnabled(true);
+		return () => useTaskSelectionStore.getState().setEnabled(false);
+	}, [bulkEnabled, projectId, viewKey]);
+
 	return (
 		<div className="flex flex-col overflow-auto">
+			{bulkEnabled && onUpdateTaskField && (
+				<BulkActionBar
+					statuses={statuses}
+					onUpdateTaskField={onUpdateTaskField}
+				/>
+			)}
 			{effectiveGroupDefs.map((grp, idx) => {
 				const groupTasks = getGroupTasks(grp.key);
 				const status = isStatusGrouping

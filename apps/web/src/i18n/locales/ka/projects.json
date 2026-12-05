@@ -1,4 +1,14 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "ერთიანი მოქმედებები",
+		"selectTask": "მონიშვნა: {{title}}",
+		"selected": "მონიშნულია: {{count}}",
+		"setStatus": "სტატუსის დაყენება…",
+		"setImportance": "მნიშვნელოვნების დაყენება…",
+		"dueDate": "ვადა",
+		"clearDueDate": "ვადის მოხსნა",
+		"clearSelection": "მონიშვნის გაუქმება"
+	},
 	"project": {
 		"notFound": "პროექტი ვერ მოიძებნა ან წვდომა აკრძალულია.",
 		"settingsPage": {
