@@ -152,8 +152,11 @@ export class PacaAPIExtendedClient {
 		);
 	}
 
-	async removeProjectMember(projectId: string, userId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/members/${userId}`);
+	async removeProjectMember(
+		projectId: string,
+		memberId: string,
+	): Promise<void> {
+		await this.delete(`/api/v1/projects/${projectId}/members/${memberId}`);
 	}
 
 	// ==================== Project Roles ====================

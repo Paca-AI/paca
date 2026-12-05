@@ -68,6 +68,24 @@ describe("getProjectMemberTools", () => {
 	it("returns 5 member tools", () => {
 		expect(getProjectMemberTools()).toHaveLength(5);
 	});
+
+	// The API routes these by the project member's own id (PATCH/DELETE
+	// /members/{memberId}), which differs from the user id; a user id is never
+	// found, so the tools must ask for the Member ID that list_project_members shows.
+	it.each([
+		"update_project_member_role",
+		"remove_project_member",
+	])("%s asks for the member ID, not the user ID", (toolName) => {
+		const tool = getProjectMemberTools().find((t) => t.name === toolName);
+		const props = tool?.inputSchema.properties as Record<
+			string,
+			{ description: string }
+		>;
+		expect(tool?.inputSchema.required).toContain("memberId");
+		expect(props).not.toHaveProperty("userId");
+		expect(props.memberId.description).toMatch(/Member ID/);
+		expect(props.memberId.description).toMatch(/not the User ID/);
+	});
 });
 
 describe("getProjectRoleTools", () => {
@@ -195,14 +213,14 @@ describe("handleProjectMemberTool – get_my_project_permissions", () => {
 // ---------------------------------------------------------------------------
 
 describe("handleProjectMemberTool – update_project_member_role", () => {
-	it("calls client.updateProjectMemberRole with userId and mapped input", async () => {
+	it("calls client.updateProjectMemberRole with memberId and mapped input", async () => {
 		const client = makeClient();
 		await handleProjectMemberTool(
 			"update_project_member_role",
-			{ projectId: "p1", userId: "u1", roleIds: ["r2"] },
+			{ projectId: "p1", memberId: "m1", roleIds: ["r2"] },
 			client,
 		);
-		expect(client.updateProjectMemberRole).toHaveBeenCalledWith("p1", "u1", {
+		expect(client.updateProjectMemberRole).toHaveBeenCalledWith("p1", "m1", {
 			role_ids: ["r2"],
 		});
 	});
@@ -210,7 +228,7 @@ describe("handleProjectMemberTool – update_project_member_role", () => {
 	it("includes 'updated successfully' in response", async () => {
 		const result = await handleProjectMemberTool(
 			"update_project_member_role",
-			{ projectId: "p1", userId: "u1", roleIds: ["r2"] },
+			{ projectId: "p1", memberId: "m1", roleIds: ["r2"] },
 			makeClient(),
 		);
 		expect(result.content[0].text).toContain("updated successfully");
@@ -222,24 +240,24 @@ describe("handleProjectMemberTool – update_project_member_role", () => {
 // ---------------------------------------------------------------------------
 
 describe("handleProjectMemberTool – remove_project_member", () => {
-	it("calls client.removeProjectMember with projectId and userId", async () => {
+	it("calls client.removeProjectMember with projectId and memberId", async () => {
 		const client = makeClient();
 		await handleProjectMemberTool(
 			"remove_project_member",
-			{ projectId: "p1", userId: "u1" },
+			{ projectId: "p1", memberId: "m1" },
 			client,
 		);
-		expect(client.removeProjectMember).toHaveBeenCalledWith("p1", "u1");
+		expect(client.removeProjectMember).toHaveBeenCalledWith("p1", "m1");
 	});
 
 	it("includes 'removed successfully' in response", async () => {
 		const result = await handleProjectMemberTool(
 			"remove_project_member",
-			{ projectId: "p1", userId: "u1" },
+			{ projectId: "p1", memberId: "m1" },
 			makeClient(),
 		);
 		expect(result.content[0].text).toContain("removed successfully");
-		expect(result.content[0].text).toContain("u1");
+		expect(result.content[0].text).toContain("m1");
 	});
 });
 
@@ -397,5 +415,29 @@ describe("handleProjectMemberTool – unknown tool", () => {
 		await expect(
 			handleProjectMemberTool("unknown", {}, makeClient()),
 		).rejects.toThrow();
+	});
+});
+
+describe("member tools pass the member ID to the client", () => {
+	it("update_project_member_role sends memberId", async () => {
+		const client = makeClient();
+		await handleProjectMemberTool(
+			"update_project_member_role",
+			{ projectId: "p1", memberId: "m1", roleIds: ["r2"] },
+			client,
+		);
+		expect(client.updateProjectMemberRole).toHaveBeenCalledWith("p1", "m1", {
+			role_ids: ["r2"],
+		});
+	});
+
+	it("remove_project_member sends memberId", async () => {
+		const client = makeClient();
+		await handleProjectMemberTool(
+			"remove_project_member",
+			{ projectId: "p1", memberId: "m1" },
+			client,
+		);
+		expect(client.removeProjectMember).toHaveBeenCalledWith("p1", "m1");
 	});
 });
