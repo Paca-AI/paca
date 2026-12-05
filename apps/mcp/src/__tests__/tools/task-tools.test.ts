@@ -404,6 +404,7 @@ describe("handleTaskTool – create_task", () => {
 				tags: ["bug"],
 				startDate: "2024-01-01",
 				dueDate: "2024-01-15",
+				customFields: { severity: "critical", effort: 3 },
 			},
 			client,
 		);
@@ -421,6 +422,7 @@ describe("handleTaskTool – create_task", () => {
 			tags: ["bug"],
 			start_date: "2024-01-01",
 			due_date: "2024-01-15",
+			custom_fields: { severity: "critical", effort: 3 },
 		});
 	});
 
@@ -449,7 +451,13 @@ describe("handleTaskTool – update_task", () => {
 		const client = makeApiClient();
 		await handleTaskTool(
 			"update_task",
-			{ projectId: "p1", taskId: "t1", title: "Renamed", statusId: "done" },
+			{
+				projectId: "p1",
+				taskId: "t1",
+				title: "Renamed",
+				statusId: "done",
+				customFields: { severity: "high" },
+			},
 			client,
 		);
 		expect(client.updateTask).toHaveBeenCalledWith("p1", "t1", {
@@ -465,6 +473,7 @@ describe("handleTaskTool – update_task", () => {
 			tags: undefined,
 			start_date: undefined,
 			due_date: undefined,
+			custom_fields: { severity: "high" },
 		});
 	});
 
