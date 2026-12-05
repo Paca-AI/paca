@@ -86,6 +86,13 @@ import type {
 } from "@/lib/project-api";
 import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
 
+/** IANA zones the browser knows, offered as suggestions for a cron trigger's
+ * time zone; the API validates whatever is typed. */
+const TIME_ZONES: string[] =
+	typeof Intl.supportedValuesOf === "function"
+		? Intl.supportedValuesOf("timeZone")
+		: [];
+
 interface AutomationNodeConfigPanelProps {
 	node: AutomationNode;
 	projectId: string;
@@ -1109,6 +1116,7 @@ function TriggerConfigForm({
 	const [cronExpression, setCronExpression] = useState(
 		config.cron_expression ?? "",
 	);
+	const [cronTimezone, setCronTimezone] = useState(config.timezone ?? "");
 	// predecessor_done's watched tasks are added through TargetTaskPicker (a
 	// searched, paged list); only the already-watched ones are loaded, by id,
 	// to label their badges.
@@ -1359,6 +1367,32 @@ function TriggerConfigForm({
 					</p>
 				</div>
 				<div className="space-y-1.5">
+					<Label htmlFor="cron-timezone">
+						{t("automation.nodeConfig.trigger.cronTimezoneLabel")}
+					</Label>
+					<Input
+						id="cron-timezone"
+						list="cron-timezone-options"
+						value={cronTimezone}
+						onChange={(e) => setCronTimezone(e.target.value)}
+						placeholder={t(
+							"automation.nodeConfig.trigger.cronTimezonePlaceholder",
+						)}
+						disabled={!canEdit}
+					/>
+					<datalist id="cron-timezone-options">
+						{TIME_ZONES.map((zone) => (
+							<option key={zone} value={zone} />
+						))}
+					</datalist>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.trigger.cronTimezoneHint")}
+					</p>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.trigger.cronVariablesHint")}
+					</p>
+				</div>
+				<div className="space-y-1.5">
 					<Label>{t("automation.nodeConfig.trigger.targetTaskLabel")}</Label>
 					<TargetTaskPicker
 						projectId={projectId}
@@ -1377,6 +1411,7 @@ function TriggerConfigForm({
 						onClick={() =>
 							onSave({
 								cron_expression: cronExpression.trim(),
+								timezone: cronTimezone.trim() || undefined,
 								target_task_id: targetTaskId.trim() || undefined,
 							})
 						}

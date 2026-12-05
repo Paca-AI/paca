@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/robfig/cron/v3"
 
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
@@ -131,7 +130,7 @@ func (s *CronScheduler) tick(ctx context.Context) {
 		if err := json.Unmarshal(cand.Node.Config, &cfg); err != nil || cfg.CronExpression == "" {
 			continue // misconfigured node — same defensive skip as predecessor_done
 		}
-		schedule, err := cron.ParseStandard(cfg.CronExpression)
+		schedule, loc, err := automationdom.ParseCron(cfg.CronExpression, cfg.Timezone)
 		if err != nil {
 			s.log.Warn("cron scheduler: invalid cron expression", "node_id", cand.Node.ID, "err", err)
 			continue
@@ -183,7 +182,8 @@ func (s *CronScheduler) tick(ctx context.Context) {
 				continue
 			}
 		}
-		if err := s.consumer.executeRun(ctx, automation.ProjectID, cand.Node, targetTask); err != nil {
+		// The occurrence that fired, in the trigger's zone, as {{event.*}}.
+		if err := s.consumer.executeRunWithEvent(ctx, automation.ProjectID, cand.Node, targetTask, automationdom.ScheduledEventVars(next, loc)); err != nil {
 			s.log.Error("cron scheduler: run failed", "node_id", cand.Node.ID, "err", err)
 		}
 	}
