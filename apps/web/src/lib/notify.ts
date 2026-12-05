@@ -11,11 +11,13 @@ import { draftFromError, openIssue } from "@/lib/feedback";
 import { isFeedbackEnabledCached } from "@/lib/settings-api";
 
 /**
- * A translated description for API errors whose server message would
- * otherwise show in English wherever the error surfaces (board drag, status
- * picker, automation), or null to fall back to the server's message.
+ * The translated message for a request the server refused because of a
+ * workflow rule (a task still blocked by an open one, a dependency loop), or
+ * null for any other error. These are expected outcomes, not faults: the
+ * toast says what the rule is instead of "Something went wrong" and offers no
+ * bug report.
  */
-function localizedErrorDescription(error: unknown): string | null {
+function ruleRefusalMessage(error: unknown): string | null {
 	const code = getApiErrorCode(error);
 	if (code === ApiErrorCode.TaskBlockedByOpenTasks) {
 		const numbers = getApiErrorDetails(error)?.blocking_task_numbers ?? "";
@@ -36,10 +38,12 @@ function localizedErrorDescription(error: unknown): string | null {
  * Error toast. When there is an underlying `error` it also offers a
  * "Report this issue" button that opens a pre-filled GitHub issue (same
  * feature as the error screens) — unless an admin turned feedback off, or the
- * error is a 403, which is an access decision rather than a bug.
+ * error is a 403 or a workflow-rule refusal, which are decisions rather than
+ * bugs.
  *
  * `title` is the translated headline; `description` defaults to the server's
- * message, if any.
+ * message, if any. A workflow-rule refusal without a `title` is shown as the
+ * headline itself.
  */
 export function showErrorToast({
 	title,
@@ -50,23 +54,27 @@ export function showErrorToast({
 	description?: string;
 	error?: unknown;
 }): void {
+	const refusal = error !== undefined ? ruleRefusalMessage(error) : null;
 	const canReport =
 		error !== undefined &&
+		refusal === null &&
 		isFeedbackEnabledCached() &&
 		!isForbiddenError(error);
 	// An explicit empty description suppresses the server message (used when
 	// the title already is that message).
-	const detail =
-		description !== undefined
-			? description || undefined
-			: error !== undefined
-				? (localizedErrorDescription(error) ??
-					getApiErrorMessage(error) ??
-					undefined)
-				: undefined;
+	let detail: string | undefined;
+	if (description !== undefined) {
+		detail = description || undefined;
+	} else if (refusal !== null) {
+		// With no caller headline the refusal is the headline, so it is not
+		// repeated underneath.
+		detail = title !== undefined ? refusal : undefined;
+	} else if (error !== undefined) {
+		detail = getApiErrorMessage(error) ?? undefined;
+	}
 	toast.add({
 		type: "error",
-		title: title ?? i18n.t("common.somethingWentWrong"),
+		title: title ?? refusal ?? i18n.t("common.somethingWentWrong"),
 		description: detail,
 		timeout: 8000,
 		...(canReport
