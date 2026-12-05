@@ -20,6 +20,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/google/uuid"
@@ -269,7 +270,7 @@ func applyInput(p *ssodom.Provider, in ssodom.ProviderInput) error {
 		return fmt.Errorf("%w: slug must be 1-40 lowercase letters, digits or dashes", ssodom.ErrInvalidProvider)
 	}
 	name := strings.TrimSpace(in.DisplayName)
-	if name == "" || len(name) > 100 {
+	if name == "" || utf8.RuneCountInString(name) > 100 {
 		return fmt.Errorf("%w: display name must be 1-100 characters", ssodom.ErrInvalidProvider)
 	}
 	// The issuer is an opaque identifier compared exactly against the IdP's
