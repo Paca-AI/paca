@@ -207,6 +207,8 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `POST` | `/api/v1/projects/:projectId/tasks/:taskId/github/branches` | Access token (fresh) + `tasks:write` | Create a new git branch in the linked repository from an optional source branch (defaults to `default_branch`). |
 | `POST` | `/api/v1/github/webhook` | No (HMAC signature verified) | Receive GitHub webhook events (push, pull_request, check_run, etc.). Signature is verified with the per-repo HMAC-SHA256 secret. Always responds `204`. |
 
+**Blocking links.** A `blocks` link that would close a loop (A blocks B … blocks A) is refused with `409 TASK_LINK_CYCLE`; the check runs under a per-project lock, so concurrent requests cannot form a cycle together. When the project setting `settings.enforce_blocking_links` is `true` (off by default), moving a task into a done-category status while a task that blocks it is still open is refused with `409 TASK_BLOCKED_BY_OPEN_TASKS`, and `error_details.blocking_task_numbers` lists the open blockers (for example `"12,15"`). The check sits in the task update path, so it applies equally to the API, the board, automations and MCP. Other status moves are never checked.
+
 > **"fresh" access token**: an access token whose `must_change_password` claim is `false`. If the claim is `true`, the request is rejected with `403 AUTH_PASSWORD_CHANGE_REQUIRED` and the user must call `PATCH /api/v1/users/me/password` first.
 
 ## Current Request and Response Contracts

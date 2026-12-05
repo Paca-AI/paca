@@ -259,6 +259,16 @@ func (r *TaskLinkRepository) CreateTaskLinkIfNotExists(ctx context.Context, l *t
 			return nil
 		}
 
+		if l.LinkType == taskdom.LinkTypeBlocks {
+			cycle, err := blocksCycleTx(ctx, tx, l.SourceTaskID, l.TargetTaskID)
+			if err != nil {
+				return fmt.Errorf("task link repo: check cycle: %w", err)
+			}
+			if cycle {
+				return taskdom.ErrTaskLinkCycle
+			}
+		}
+
 		var createdBy *string
 		if l.CreatedBy != nil {
 			s := l.CreatedBy.String()
@@ -418,4 +428,73 @@ func (row *taskLinkWithTaskRow) toDomain() (*taskdom.TaskLink, error) {
 	}
 
 	return link, nil
+}
+
+// blocksCycleTx reports whether adding "source blocks target" would close a
+// loop, i.e. source is already reachable from target along blocks links
+// between live tasks. It first takes a transaction-scoped advisory lock keyed
+// on the project, so two concurrent requests that would only form a cycle
+// together (A blocks B, B blocks A, or a longer ring) serialize and the
+// second one sees the first one's link. The row locks taken by the caller
+// cover only the two tasks being linked, which is not enough for rings of
+// three or more.
+func blocksCycleTx(ctx context.Context, tx *sqlx.Tx, sourceID, targetID uuid.UUID) (bool, error) {
+	if _, err := tx.ExecContext(ctx, `
+		SELECT pg_advisory_xact_lock(hashtextextended('paca.task_links.blocks:' || project_id::text, 0))
+		FROM tasks WHERE id = $1`, sourceID.String()); err != nil {
+		return false, fmt.Errorf("lock project blocks links: %w", err)
+	}
+	var cycle bool
+	err := tx.GetContext(ctx, &cycle, `
+		WITH RECURSIVE reach(id) AS (
+			SELECT $1::uuid
+			UNION
+			SELECT l.target_task_id
+			FROM task_links l
+			JOIN reach r ON l.source_task_id = r.id
+			JOIN tasks t ON t.id = l.target_task_id AND t.deleted_at IS NULL
+			WHERE l.link_type = 'blocks'
+		)
+		SELECT EXISTS (SELECT 1 FROM reach WHERE id = $2::uuid)`,
+		targetID.String(), sourceID.String())
+	if err != nil {
+		return false, err
+	}
+	return cycle, nil
+}
+
+// ListOpenBlockerNumbers returns the task numbers of live tasks that block
+// taskID and are not in a done-category status. A blocker with no status
+// counts as open.
+func (r *TaskLinkRepository) ListOpenBlockerNumbers(ctx context.Context, taskID uuid.UUID) ([]int64, error) {
+	numbers := []int64{}
+	err := r.db.SelectContext(ctx, &numbers, `
+		SELECT t.task_number
+		FROM task_links l
+		JOIN tasks t ON t.id = l.source_task_id AND t.deleted_at IS NULL
+		LEFT JOIN task_statuses s ON s.id = t.status_id
+		WHERE l.target_task_id = $1
+		  AND l.link_type = 'blocks'
+		  AND (s.category IS NULL OR s.category <> 'done')
+		ORDER BY t.task_number`, taskID.String())
+	if err != nil {
+		return nil, fmt.Errorf("task link repo: list open blockers: %w", err)
+	}
+	return numbers, nil
+}
+
+// ProjectEnforcesBlockingLinks reads projects.settings->'enforce_blocking_links'.
+// Anything other than JSON true (missing key, false, a string) means off.
+func (r *TaskLinkRepository) ProjectEnforcesBlockingLinks(ctx context.Context, projectID uuid.UUID) (bool, error) {
+	var on bool
+	err := r.db.GetContext(ctx, &on, `
+		SELECT COALESCE(settings->'enforce_blocking_links' = 'true'::jsonb, false)
+		FROM projects WHERE id = $1`, projectID.String())
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("task link repo: read project setting: %w", err)
+	}
+	return on, nil
 }

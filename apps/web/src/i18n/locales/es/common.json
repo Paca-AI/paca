@@ -80,7 +80,11 @@
 				"generic": "Elemento"
 			}
 		},
-		"copyFailed": "No se pudo copiar al portapapeles"
+		"copyFailed": "No se pudo copiar al portapapeles",
+		"errors": {
+			"taskBlockedByOpenTasks": "Aún no se puede completar esta tarea: la bloquea {{tasks}}, que sigue abierta.",
+			"taskLinkCycle": "Esto crearía un ciclo de dependencias: las tareas se bloquearían entre sí."
+		}
 	},
 	"dialog": {
 		"closeLabel": "Cerrar",

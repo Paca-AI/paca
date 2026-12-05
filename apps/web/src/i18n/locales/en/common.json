@@ -80,7 +80,11 @@
 				"generic": "Item"
 			}
 		},
-		"copyFailed": "Couldn't copy to the clipboard"
+		"copyFailed": "Couldn't copy to the clipboard",
+		"errors": {
+			"taskBlockedByOpenTasks": "Can't complete this task yet: blocked by {{tasks}}, which is still open.",
+			"taskLinkCycle": "This would create a dependency loop: the tasks would block each other."
+		}
 	},
 	"dialog": {
 		"closeLabel": "Close",
