@@ -108,6 +108,33 @@ func TestConditionLeaf_Evaluate_CustomField(t *testing.T) {
 	}
 }
 
+// The condition editor stores a custom field's comparison value as the text
+// of its input, so "5" must compare as the number 5, as compareInt does.
+func TestConditionLeaf_Evaluate_CustomFieldNumberCompareTakesText(t *testing.T) {
+	task := &taskdom.Task{CustomFields: map[string]any{"estimate": float64(10)}}
+	cases := []struct {
+		op    Operator
+		value any
+		want  bool
+	}{
+		{OpGreaterThan, "5", true},
+		{OpGreaterThan, " 5 ", true},
+		{OpGreaterThan, "50", false},
+		{OpLessThan, "50", true},
+		{OpLessThan, "5", false},
+		{OpLessThan, "2.5e1", true},
+		{OpGreaterThan, "abc", false},
+		{OpLessThan, "abc", false},
+		{OpGreaterThan, 5.0, true},
+	}
+	for _, c := range cases {
+		l := &ConditionLeaf{Field: FieldCustomField, FieldKey: "estimate", Operator: c.op, Value: c.value}
+		if got := l.Evaluate(task, nil); got != c.want {
+			t.Errorf("estimate=10 %s %q: got %v, want %v", c.op, c.value, got, c.want)
+		}
+	}
+}
+
 // Dates travel over the wire as RFC 3339 strings everywhere else in this
 // API (see compareTimePtr's doc comment) — the automation config panel's
 // start_date/due_date pickers must send that shape, not a bare
@@ -151,6 +178,30 @@ func TestConditionLeaf_Evaluate_DueDateIsEmpty(t *testing.T) {
 	set := &taskdom.Task{DueDate: &due}
 	if leaf(FieldDueDate, OpIsEmpty, nil).Evaluate(set, nil) {
 		t.Fatal("expected is_empty false when due_date is set")
+	}
+}
+
+func TestConditionLeaf_Evaluate_StoryPointsIsEmpty(t *testing.T) {
+	unset := &taskdom.Task{StoryPoints: nil}
+	if !leaf(FieldStoryPoints, OpIsEmpty, nil).Evaluate(unset, nil) {
+		t.Fatal("expected is_empty true for nil story_points")
+	}
+	if leaf(FieldStoryPoints, OpIsNotEmpty, nil).Evaluate(unset, nil) {
+		t.Fatal("expected is_not_empty false for nil story_points")
+	}
+	if leaf(FieldStoryPoints, OpEquals, 3.0).Evaluate(unset, nil) {
+		t.Fatal("expected equals false (and no panic) for nil story_points")
+	}
+
+	// Zero points is a value someone set, not an empty field.
+	for _, points := range []int{0, 5} {
+		set := &taskdom.Task{StoryPoints: &points}
+		if !leaf(FieldStoryPoints, OpIsNotEmpty, nil).Evaluate(set, nil) {
+			t.Fatalf("expected is_not_empty true when story_points=%d", points)
+		}
+		if leaf(FieldStoryPoints, OpIsEmpty, nil).Evaluate(set, nil) {
+			t.Fatalf("expected is_empty false when story_points=%d", points)
+		}
 	}
 }
 

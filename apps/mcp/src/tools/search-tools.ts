@@ -76,7 +76,7 @@ export function getSearchTools(): Tool[] {
 						description: "Only return tasks in this status ID.",
 					},
 					sprintId: {
-						type: "string",
+						type: ["string", "null"],
 						description:
 							"Only return tasks in this sprint ID. Pass null to search only the backlog.",
 					},
@@ -117,10 +117,15 @@ export function extractPlainText(blocks: unknown): string {
 
 /** Excerpt around the first case-insensitive occurrence of query, or "". */
 export function buildSnippet(text: string, query: string): string {
-	const idx = text.toLowerCase().indexOf(query.toLowerCase());
-	if (idx < 0) return "";
+	// Search the original text: lowercasing can change its length (e.g. "İ"),
+	// which would shift an index taken from the lowercased copy.
+	const m = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").exec(
+		text,
+	);
+	if (!m) return "";
+	const idx = m.index;
 	const start = Math.max(0, idx - SNIPPET_RADIUS);
-	const end = Math.min(text.length, idx + query.length + SNIPPET_RADIUS);
+	const end = Math.min(text.length, idx + m[0].length + SNIPPET_RADIUS);
 	const body = text.slice(start, end).split(/\s+/).filter(Boolean).join(" ");
 	return `${start > 0 ? "…" : ""}${body}${end < text.length ? "…" : ""}`;
 }

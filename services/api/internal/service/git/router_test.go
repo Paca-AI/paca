@@ -46,6 +46,14 @@ func (s *routerStore) LatestIndexedForSubject(context.Context, uuid.UUID, string
 	}
 	return nil, gitdom.ErrNotFound
 }
+func (s *routerStore) FindIndexedComment(_ context.Context, _ uuid.UUID, id string) (*gitdom.IndexedComment, error) {
+	for _, c := range s.indexed {
+		if c.CommentID == id {
+			return c, nil
+		}
+	}
+	return nil, gitdom.ErrNotFound
+}
 func (s *routerStore) FindAgentForIdentity(context.Context, uuid.UUID) (uuid.UUID, bool, error) {
 	if s.identityAgent != nil {
 		return *s.identityAgent, true, nil
@@ -396,6 +404,104 @@ func TestRouter_FeedbackOnAnAgentsOwnPullRequestNeedsNoMention(t *testing.T) {
 	other := fx.feed(gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human("alice"), Text: "hm", Subject: prSubject("10")})
 	fx.tick()
 	if st, reason := fx.status(other); st != gitdom.InboxIgnored || !strings.Contains(reason, "not addressed") {
+		t.Fatalf("%s %s", st, reason)
+	}
+}
+
+func TestRouter_ReviewBotFeedbackOnAnAgentsOwnPullRequest(t *testing.T) {
+	fx := newRouterFx(t)
+	for _, n := range []string{"9", "10", "11", "12"} {
+		_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: n, State: "open", HeadSHA: "sha1", OpenedByAgentID: &fx.dev.ID})
+	}
+	// A review bot is a bot with no collaborator permission: its inline comment
+	// still reaches the agent that owns the pull request.
+	fromBot := gitprovider.Event{Kind: gitprovider.EventComment, Action: "created",
+		Actor:   gitprovider.Actor{Login: "copilot-pull-request-reviewer[bot]", Kind: gitprovider.ActorBot},
+		Text:    "This leaks the token.",
+		Subject: prSubject("9"), Location: &gitprovider.Location{Path: "main.tf", Line: 3, CommentID: "c-bot"}}
+	in := fx.feed(fromBot)
+	fx.tick()
+	if st, reason := fx.status(in); st != gitdom.InboxRouted {
+		t.Fatalf("%s %s", st, reason)
+	}
+	if got := fx.starter.calls[0].agent; got != fx.dev.ID || fx.rs.runs[0].Trigger != gitdom.TriggerOwnCRFeedback {
+		t.Fatalf("started %v, run %+v", got, fx.rs.runs[0])
+	}
+	if !strings.Contains(fx.starter.calls[0].message, "This leaks the token.") {
+		t.Fatalf("prompt lacks the finding:\n%s", fx.starter.calls[0].message)
+	}
+
+	// The owner's own comment, recorded in Paca's index, starts nothing.
+	fx.st.indexed = []*gitdom.IndexedComment{{CommentID: "c-own", AgentID: &fx.dev.ID}}
+	own := fromBot
+	own.ID, own.Subject, own.Location = "", prSubject("10"), &gitprovider.Location{CommentID: "c-own"}
+	again := fx.feed(own)
+	fx.tick()
+	if st, reason := fx.status(again); st != gitdom.InboxIgnored || !strings.Contains(reason, "itself") {
+		t.Fatalf("%s %s", st, reason)
+	}
+	if len(fx.starter.calls) != 1 {
+		t.Fatalf("the owner must not wake itself: %+v", fx.starter.calls)
+	}
+
+	// An inline review comment Paca never indexed is still its author's: the
+	// footer it carries is what stops the agent waking itself run after run.
+	inline := fromBot
+	inline.ID, inline.Subject, inline.Location = "", prSubject("11"), &gitprovider.Location{Path: "main.tf", Line: 9, CommentID: "c-inline"}
+	inline.Text = "Fixed in 3fade40.\n\n---\n<sub>Posted by **Dev** via [Paca](https://paca.example/projects/p/conversations/c)</sub>"
+	ownInline := fx.feed(inline)
+	fx.tick()
+	if st, reason := fx.status(ownInline); st != gitdom.InboxIgnored || !strings.Contains(reason, "itself") {
+		t.Fatalf("%s %s", st, reason)
+	}
+	if len(fx.starter.calls) != 1 {
+		t.Fatalf("an own inline review comment must not wake the owner: %+v", fx.starter.calls)
+	}
+
+	// Another Paca agent's comment is a hand-off, so it still wakes the owner.
+	handoff := inline
+	handoff.ID, handoff.Subject = "", prSubject("12")
+	handoff.Text = "The cap is not applied here.\n\n---\n<sub>Posted by **Reviewer** via Paca</sub>"
+	handoffIn := fx.feed(handoff)
+	fx.tick()
+	if st, reason := fx.status(handoffIn); st != gitdom.InboxRouted || len(fx.starter.calls) != 2 {
+		t.Fatalf("%s %s calls=%+v", st, reason, fx.starter.calls)
+	}
+
+	// Paca's own automation note asks no agent for anything.
+	_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: "13", State: "open", OpenedByAgentID: &fx.dev.ID})
+	note := fromBot
+	note.ID, note.Subject = "", prSubject("13")
+	note.Text = "Linked to PE-1.\n\n---\n<sub>Posted by a Paca automation</sub>"
+	noteIn := fx.feed(note)
+	fx.tick()
+	if st, reason := fx.status(noteIn); st != gitdom.InboxIgnored || !strings.Contains(reason, "itself") {
+		t.Fatalf("%s %s", st, reason)
+	}
+
+	// A review bot on a pull request no agent opened is still nobody's work.
+	_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: "14", State: "open"})
+	unowned := fromBot
+	unowned.ID, unowned.Subject = "", prSubject("14")
+	none := fx.feed(unowned)
+	fx.tick()
+	if st, reason := fx.status(none); st != gitdom.InboxIgnored || !strings.Contains(reason, "not addressed") {
+		t.Fatalf("%s %s", st, reason)
+	}
+}
+
+func TestRouter_SameNamedAgentsAreNotConflatedByTheFooter(t *testing.T) {
+	fx := newRouterFx(t)
+	_, _ = fx.st.UpsertChangeRequest(context.Background(), &gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: "9", State: "open", HeadSHA: "sha1", OpenedByAgentID: &fx.dev.ID})
+	// Names are not unique: with a second agent called "Dev" the footer cannot
+	// say whose post this is, so it must not swallow the hand-off.
+	fx.dir.agents = append(fx.dir.agents, AgentRef{ID: uuid.New(), Handle: "dev2", Name: fx.dev.Name})
+	in := fx.feed(gitprovider.Event{Kind: gitprovider.EventComment, Action: "created",
+		Actor:   gitprovider.Actor{Login: "review-bot[bot]", Kind: gitprovider.ActorBot},
+		Text:    "The cap is still not applied here.\n\n---\n<sub>Posted by **Dev** via Paca</sub>",
+		Subject: prSubject("9"), Location: &gitprovider.Location{CommentID: "c-dup"}})
+	fx.tick()
+	if st, reason := fx.status(in); st != gitdom.InboxRouted {
 		t.Fatalf("%s %s", st, reason)
 	}
 }

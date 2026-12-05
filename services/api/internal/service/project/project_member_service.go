@@ -69,6 +69,16 @@ func (s *Service) AddMember(ctx context.Context, projectID uuid.UUID, in project
 		return s.addServiceAccountMember(ctx, projectID, *in.ServiceAccountID, in)
 	}
 
+	// user_id is an account id, so it could name an agent: that must go
+	// through the agent invite and its checks, not around them.
+	if s.agents != nil {
+		if _, err := s.agents.FindAgentByID(ctx, in.UserID); err == nil {
+			return nil, projectdom.ErrAgentNotInvitable
+		} else if !errors.Is(err, agentdom.ErrAgentNotFound) {
+			return nil, err
+		}
+	}
+
 	_, err := s.repo.FindMember(ctx, projectID, in.UserID)
 	if err == nil {
 		return nil, projectdom.ErrMemberAlreadyAdded
@@ -148,6 +158,9 @@ func (s *Service) addAgentMember(ctx context.Context, projectID, agentID uuid.UU
 	}
 	if agent.AgentScope != agentdom.AgentScopeGlobal {
 		return nil, projectdom.ErrAgentNotInvitable
+	}
+	if !agent.AllowsProject(projectID) {
+		return nil, agentdom.ErrProjectNotAllowed
 	}
 
 	if _, err := s.repo.FindMember(ctx, projectID, agentID); err == nil {

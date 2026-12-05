@@ -131,6 +131,8 @@ spec:
             {{- end }}
             - name: PLUGIN_FETCH_PRIVATE_HOSTS
               value: {{ .Values.api.plugins.fetchPrivateHosts | quote }}
+            - name: PLUGIN_FETCH_ALLOW_CGNAT
+              value: {{ .Values.api.plugins.fetchAllowCGNAT | quote }}
             - name: JEV_PRIVATE_HOSTS
               value: {{ .Values.api.jev.privateHosts | quote }}
             {{- if .Values.agentRunner.enabled }}

@@ -932,3 +932,90 @@ func TestE2ETaskSearch_CustomFieldUseInSearch(t *testing.T) {
 		}
 	})
 }
+
+// ---------------------------------------------------------------------------
+// Epic filter — descendants of an epic, and tasks under no epic
+// ---------------------------------------------------------------------------
+
+func TestE2ETaskFilters_Epic(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	seedTaskMemberUser(t, env, "epic-filter-user", "epicfilterpass1")
+	client, token := taskMemberLogin(t, env, "epic-filter-user", "epicfilterpass1")
+	projID := createProjectForTasksViaAPI(t, env, client, token)
+	sprintID := createSprintViaAPI(t, env, client, token, projID, "Epic filter sprint")
+
+	epicTypeID := ""
+	for _, tt := range listTaskTypesViaAPI(t, env, client, token, projID) {
+		if tt["name"] == "Epic" && tt["is_system"] == true {
+			epicTypeID = idOf(tt)
+		}
+	}
+	if epicTypeID == "" {
+		t.Fatal("project has no system Epic task type")
+	}
+
+	create := func(title string, extra map[string]any) string {
+		body := map[string]any{"title": title}
+		for k, v := range extra {
+			body[k] = v
+		}
+		return idOf(createTaskViaAPIWithBody(t, env, client, token, projID, body))
+	}
+	epicA := create("Epic A", map[string]any{"task_type_id": epicTypeID})
+	epicB := create("Epic B", map[string]any{"task_type_id": epicTypeID})
+	// Epic A: a story in the sprint, with a chain of subtasks in the backlog
+	// that reaches four levels below the epic.
+	storyA := create("Story A", map[string]any{"parent_task_id": epicA, "sprint_id": sprintID})
+	level2 := create("Level 2", map[string]any{"parent_task_id": storyA})
+	level3 := create("Level 3", map[string]any{"parent_task_id": level2})
+	level4 := create("Level 4", map[string]any{"parent_task_id": level3})
+	storyB := create("Story B", map[string]any{"parent_task_id": epicB})
+	loose := create("Loose", nil)
+	looseChild := create("Loose child", map[string]any{"parent_task_id": loose})
+
+	list := func(q url.Values) []string {
+		q.Set("page_size", "100")
+		return itemIDs(listTasksPage(t, env, client, token, projID, q))
+	}
+	expect := func(t *testing.T, got, want []string) {
+		t.Helper()
+		if !idsEqualSet(got, want) {
+			t.Fatalf("expected %v, got %v", want, got)
+		}
+	}
+
+	t.Run("epic_ids_returns_descendants_three_levels_deep_by_default", func(t *testing.T) {
+		expect(t, list(url.Values{"epic_ids": {epicA}}), []string{storyA, level2, level3})
+	})
+
+	t.Run("epic_depth_narrows_and_widens_the_walk", func(t *testing.T) {
+		expect(t, list(url.Values{"epic_ids": {epicA}, "epic_depth": {"1"}}), []string{storyA})
+		expect(t, list(url.Values{"epic_ids": {epicA}, "epic_depth": {"4"}}), []string{storyA, level2, level3, level4})
+	})
+
+	t.Run("several_epics_match_any", func(t *testing.T) {
+		expect(t, list(url.Values{"epic_ids": {epicA + "," + epicB}}), []string{storyA, level2, level3, storyB})
+	})
+
+	t.Run("combines_with_the_sprint_filter", func(t *testing.T) {
+		expect(t, list(url.Values{"epic_ids": {epicA}, "sprint_id": {sprintID}}), []string{storyA})
+		expect(t, list(url.Values{"epic_ids": {epicA}, "sprint_id": {"null"}}), []string{level2, level3})
+	})
+
+	t.Run("epic_id_null_returns_tasks_under_no_epic", func(t *testing.T) {
+		// Level 4 has no Epic within three levels above it; one level more finds Epic A.
+		expect(t, list(url.Values{"epic_id": {"null"}}), []string{epicA, epicB, loose, looseChild, level4})
+		expect(t, list(url.Values{"epic_id": {"null"}, "epic_depth": {"4"}}), []string{epicA, epicB, loose, looseChild})
+	})
+
+	t.Run("epic_id_null_with_epic_ids_matches_either", func(t *testing.T) {
+		expect(t, list(url.Values{"epic_id": {"null"}, "epic_ids": {epicB}}), []string{epicA, epicB, loose, looseChild, level4, storyB})
+	})
+
+	t.Run("rejects_invalid_values", func(t *testing.T) {
+		getTasksExpectBadRequest(t, env, client, token, projID, "epic_ids=not-a-uuid")
+		getTasksExpectBadRequest(t, env, client, token, projID, "epic_ids="+epicA+"&epic_depth=0")
+		getTasksExpectBadRequest(t, env, client, token, projID, "epic_ids="+epicA+"&epic_depth=6")
+	})
+}

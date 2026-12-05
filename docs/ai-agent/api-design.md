@@ -19,6 +19,8 @@ List the agents visible in a project, ordered by name and cursor-paginated: the 
 
 The two global listings differ in what they return. `GET /api/v1/admin/agents` needs `agents:read` and returns each agent's full configuration. `GET /api/v1/agents` is open to every signed-in caller, so that anyone can pick a global agent to chat with or invite into a project, and returns only `id`, `agent_scope`, `name`, `handle`, `description`, `avatar_url`, `avatar_thumb_url`, `agent_type`, `llm_provider`, `acp_provider` and `cli_provider`.
 
+**Project allowlist.** `POST /api/v1/admin/agents` and `PATCH /api/v1/admin/agents/:agentId` accept `allowed_project_ids`: a list of project ids, or `null` for unrestricted (on `PATCH`, omit it to leave it unchanged). Only the `/admin/agents` responses include it, and the project-level agent routes cannot change it. `GET /api/v1/agents?allowed_in_project=<projectId>` returns only agents that may be invited into that project. Inviting or running an excluded agent fails with `403 AGENT_PROJECT_NOT_ALLOWED`.
+
 **Response:**
 ```json
 {

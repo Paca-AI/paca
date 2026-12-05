@@ -336,6 +336,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeSprintNameInvalid
 	case errors.Is(err, sprintdom.ErrSprintStatusInvalid):
 		return http.StatusBadRequest, apierr.CodeSprintStatusInvalid
+	case errors.Is(err, sprintdom.ErrSprintDateRangeInvalid):
+		return http.StatusBadRequest, apierr.CodeSprintDateRangeInvalid
 	case errors.Is(err, sprintdom.ErrSprintAlreadyComplete):
 		return http.StatusConflict, apierr.CodeSprintAlreadyComplete
 	case errors.Is(err, sprintdom.ErrViewNotFound):
@@ -526,6 +528,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAgentHandleInvalid
 	case errors.Is(err, agentdom.ErrAgentNameInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentNameInvalid
+	case errors.Is(err, agentdom.ErrProjectNotAllowed):
+		return http.StatusForbidden, apierr.CodeAgentProjectNotAllowed
 	case errors.Is(err, agentdom.ErrAgentTypeInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentTypeInvalid
 	case errors.Is(err, agentdom.ErrACPProviderInvalid):
@@ -873,6 +877,8 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAgentChatSessionNotFound,
 		apierr.CodeAgentEnvVarNotFound:
 		return http.StatusNotFound
+	case apierr.CodeAgentProjectNotAllowed:
+		return http.StatusForbidden
 	case apierr.CodeAgentHandleTaken,
 		apierr.CodeAgentConversationNotRunning,
 		apierr.CodeAgentConversationAlreadyStopped,

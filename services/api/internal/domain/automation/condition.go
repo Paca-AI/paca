@@ -157,8 +157,13 @@ func (l *ConditionLeaf) Evaluate(task *taskdom.Task, sprint *sprintdom.Sprint) b
 	case FieldTitle:
 		return compareAny(task.Title, l.Operator, l.Value)
 	case FieldStoryPoints:
-		if task.StoryPoints == nil {
-			return l.Operator == OpIsEmpty
+		switch {
+		case l.Operator == OpIsEmpty:
+			return task.StoryPoints == nil
+		case l.Operator == OpIsNotEmpty:
+			return task.StoryPoints != nil
+		case task.StoryPoints == nil:
+			return false
 		}
 		return compareInt(*task.StoryPoints, l.Operator, l.Value)
 	case FieldSprint:
@@ -385,6 +390,10 @@ func toFloat(v any) (float64, bool) {
 		return n, true
 	case int:
 		return float64(n), true
+	case string:
+		// The web form stores a number input's value as text, as in compareInt.
+		f, err := strconv.ParseFloat(strings.TrimSpace(n), 64)
+		return f, err == nil
 	default:
 		return 0, false
 	}

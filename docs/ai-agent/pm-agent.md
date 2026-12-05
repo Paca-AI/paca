@@ -118,13 +118,13 @@ Allow:
   The project-level grant also passes the other project-level `tasks:write`
   gates (bulk positions, which re-checks each task; annotations).
 
-Deny, so a draft never reaches developer agents before a human approves it:
-
-- `tasks:write` on `project/PROJECT_ID/task/*` when the task has an assignee
-  (`{"StringLike": {"task.assignee_id": ["*"]}}`) or a sprint
-  (`{"StringLike": {"task.sprint_id": ["*"]}}`). The Analyst cannot create a
-  draft with either, set either on a draft, or edit a draft a human has
-  assigned or planned (that draft is now the human's).
+The refinement `tasks:write` statement also carries
+`{"StringNotLike": {"task.assignee_id": ["*"], "task.sprint_id": ["*"]}}`, so a
+draft never reaches developer agents before a human approves it. The Analyst
+cannot create a draft with an assignee or sprint, set either on a draft, or
+edit a draft a human has assigned or planned (that draft is now the human's).
+The Analyst has no Deny statement, so it never overrides another role such as
+Editor.
 
 Auto-assign (`worker/task_auto_assign_consumer.go`) also skips tasks in a
 refinement-category status. A draft left in assignment mode "auto" is assigned

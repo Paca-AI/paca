@@ -4,12 +4,13 @@ This document lists all MCP tools implemented for the Paca API server.
 
 ## Tool Categories
 
-### 1. Projects (5 tools)
+### 1. Projects (6 tools)
 - `list_projects` - List accessible projects (paged)
 - `get_project` - Get details of a specific project
 - `create_project` - Create a new project
 - `update_project` - Update an existing project
 - `delete_project` - Delete a project
+- `list_project_activities` - List what changed across a project (newest first, one page per call), filtered by entity type, actor, origin, activity type, time or text
 
 ### 2. Tasks (6 tools)
 - `list_tasks` - List all tasks in a project
@@ -146,7 +147,7 @@ Available when a Git provider is installed. Credentials are minted per command f
 
 ## Statistics
 
-- **Total Tools**: 84 MCP tools
+- **Total Tools**: 85 MCP tools
 - **Categories**: 16 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
@@ -158,6 +159,7 @@ Available when a Git provider is installed. Credentials are minted per command f
 - GET /api/v1/projects/:projectId
 - PATCH /api/v1/projects/:projectId
 - DELETE /api/v1/projects/:projectId
+- GET /api/v1/projects/:projectId/activities
 
 ### Tasks
 - GET /api/v1/projects/:projectId/tasks

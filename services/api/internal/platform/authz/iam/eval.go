@@ -127,19 +127,23 @@ func evalOp(op string, got []string, want ValueList) (ok, known bool) {
 	case "StringNotEquals", "NotIn":
 		return !anyValue(got, func(v string) bool { return slices.Contains(want, v) }), true
 	case "StringLike":
-		return anyValue(got, func(v string) bool {
-			for _, w := range want {
-				if globMatch(w, v) {
-					return true
-				}
-			}
-			return false
-		}), true
+		return anyValue(got, func(v string) bool { return globAny(want, v) }), true
+	case "StringNotLike":
+		return !anyValue(got, func(v string) bool { return globAny(want, v) }), true
 	case "Bool":
 		return len(want) == 1 && anyValue(got, func(v string) bool { return v == want[0] }), true
 	default:
 		return false, false
 	}
+}
+
+func globAny(patterns ValueList, v string) bool {
+	for _, w := range patterns {
+		if globMatch(w, v) {
+			return true
+		}
+	}
+	return false
 }
 
 func anyValue(vals []string, pred func(string) bool) bool {

@@ -47,6 +47,13 @@ describe("getSearchTools", () => {
 			expect(t.inputSchema.required).toEqual(["projectId", "query"]);
 		}
 	});
+
+	it("lets search_tasks take a null sprintId, as its description says", () => {
+		// "Pass null to search only the backlog" only works if the schema allows null.
+		const searchTasks = getSearchTools().find((t) => t.name === "search_tasks");
+		const sprintId = (searchTasks?.inputSchema.properties as any).sprintId;
+		expect(sprintId.type).toEqual(["string", "null"]);
+	});
 });
 
 describe("extractPlainText / buildSnippet", () => {
@@ -69,6 +76,13 @@ describe("extractPlainText / buildSnippet", () => {
 		expect(s.startsWith("…")).toBe(true);
 		expect(s.endsWith("…")).toBe(true);
 		expect(buildSnippet("nothing", "zzz")).toBe("");
+	});
+
+	it("keeps the excerpt on the match when earlier text changes length on lowercasing", () => {
+		// "İ" lowercases to two UTF-16 units, which shifts indexes taken from the
+		// lowercased copy of the text.
+		const text = `${"İ".repeat(120)} needle ${"x".repeat(100)}`;
+		expect(buildSnippet(text, "needle")).toContain("needle");
 	});
 });
 

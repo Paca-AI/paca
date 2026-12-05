@@ -1,7 +1,7 @@
 @iam @conditions
 Feature: Every condition operator, enforced
   A statement can narrow an Allow or a Deny with conditions on declared
-  attributes. Operators are StringEquals, StringNotEquals, StringLike, In, NotIn
+  attributes. Operators are StringEquals, StringNotEquals, StringLike, StringNotLike, In, NotIn
   and Bool; all conditions of a statement must hold. A positive operator is true
   when any value of the attribute matches, a negated one only when none does,
   and an attribute the resource does not have makes positive operators false and

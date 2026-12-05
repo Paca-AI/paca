@@ -1,0 +1,6 @@
+{
+	"pluginLoadFailedPrefix": "პლაგინი",
+	"pluginLoadFailedSuffix": "ვერ ჩაიტვირთა",
+	"pluginNoPermissionTitle": "ამ გვერდის ნახვის უფლება არ გაქვთ",
+	"pluginNoPermissionDescription": "სთხოვეთ პროექტის მფლობელს ან ადმინისტრატორს, მოგცეთ წვდომა {{pluginName}}-ზე."
+}

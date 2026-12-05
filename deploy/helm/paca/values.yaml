@@ -289,6 +289,10 @@ api:
     # e.g. a self-hosted GitLab inside the cluster's network. Empty blocks all
     # private addresses. See docs/plugins/backend-plugin-system.md.
     fetchPrivateHosts: ""
+    # Allow hosts in fetchPrivateHosts to resolve to CGNAT addresses
+    # (100.64.0.0/10, e.g. Tailscale). Off by default because some cloud
+    # metadata endpoints also live in this range.
+    fetchAllowCGNAT: false
     persistence:
       enabled: true
       accessMode: ReadWriteMany

@@ -78,6 +78,8 @@ type agentRecord struct {
 	// agentdom.Agent's fields of the same names (migration 000100).
 	AssignedCommentTrigger       bool `db:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes int  `db:"assigned_comment_window_minutes"`
+
+	AllowedProjectIDs []byte `db:"allowed_project_ids"`
 }
 
 type agentMCPServerRecord struct {
@@ -200,7 +202,7 @@ const agentSelectColsBase = `a.id, a.project_id,
 	a.max_iterations, a.timeout_minutes, a.parallelism_limit,
 	a.assigned_comment_trigger, a.assigned_comment_window_minutes,
 	a.git_committer_name, a.git_committer_email, a.docker_enabled, a.default_environment_id, a.default_folder_id, ac.created_by, ac.created_at, ac.updated_at, ac.deleted_at,
-	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description`
+	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description, a.allowed_project_ids`
 
 // agentFrom is the FROM clause of every agent read: the extension row joined
 // to its account.
@@ -269,6 +271,9 @@ func agentFilterSQL(f agentdom.AgentFilter, sink *argList) string {
 			ids[i] = id.String()
 		}
 		q += ` AND a.id = ANY(` + sink.addArg(ids) + `::uuid[])`
+	}
+	if f.AllowedInProject != nil {
+		q += ` AND (a.allowed_project_ids IS NULL OR a.allowed_project_ids @> to_jsonb(` + sink.addArg(f.AllowedInProject.String()) + `::text))`
 	}
 	return q
 }
@@ -579,6 +584,10 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 	if err != nil {
 		return err
 	}
+	allowlist, err := allowlistJSON(a.AllowedProjectIDs)
+	if err != nil {
+		return err
+	}
 	if err := insertAccount(ctx, tx, accountInsert{
 		ID: a.ID, Kind: accountdom.KindAgent, Name: a.Name, Description: a.Description,
 		AvatarKey: a.AvatarKey, ThumbKey: a.AvatarThumbKey, CreatedBy: a.CreatedBy,
@@ -592,8 +601,8 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 		  max_iterations, timeout_minutes, parallelism_limit,
 		  git_committer_name, git_committer_email, docker_enabled, default_environment_id, default_folder_id,
 		  cli_provider, cli_model, cli_auth_mode, cli_api_key_secret, cli_login_verified_at,
-		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
+		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes, allowed_project_ids)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29::jsonb)`,
 		rec.ID, rec.ProjectID, rec.Handle, rec.AgentType,
 		rec.LLMProvider, rec.LLMModel, rec.LLMAPIKeySecret, rec.LLMBaseURL,
 		rec.ACPProvider, rec.ACPCommand,
@@ -601,7 +610,7 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 		rec.MaxIterations, rec.TimeoutMinutes, rec.ParallelismLimit,
 		rec.GitCommitterName, rec.GitCommitterEmail, rec.DockerEnabled, rec.DefaultEnvironmentID, rec.DefaultFolderID,
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
-		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes,
+		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes, allowlist,
 	)
 	return err
 }
@@ -658,6 +667,31 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 		}
 		return err
 	})
+}
+
+// allowlistJSON encodes a project allowlist for agents.allowed_project_ids;
+// nil (unrestricted) is stored as NULL.
+func allowlistJSON(ids *[]uuid.UUID) (any, error) {
+	if ids == nil {
+		return nil, nil
+	}
+	b, err := json.Marshal(append([]uuid.UUID{}, *ids...))
+	if err != nil {
+		return nil, err
+	}
+	return string(b), nil
+}
+
+// SetAllowedProjectIDs replaces a global agent's project allowlist.
+func (r *AgentRepository) SetAllowedProjectIDs(ctx context.Context, agentID uuid.UUID, ids *[]uuid.UUID) error {
+	v, err := allowlistJSON(ids)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.ExecContext(ctx,
+		`UPDATE agents SET allowed_project_ids=$1::jsonb WHERE id=$2 AND project_id IS NULL`,
+		v, agentID.String())
+	return err
 }
 
 // SoftDeleteAgent marks the agent's account deleted.
@@ -1862,6 +1896,12 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 
 		AssignedCommentTrigger:       row.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: row.AssignedCommentWindowMinutes,
+	}
+	if row.AllowedProjectIDs != nil {
+		// A list that cannot be read must fail, never read as unrestricted.
+		if err := json.Unmarshal(row.AllowedProjectIDs, &a.AllowedProjectIDs); err != nil {
+			return nil, fmt.Errorf("agent %s: allowed_project_ids: %w", row.ID, err)
+		}
 	}
 	if row.ACPBridgeTokenHash != nil {
 		a.ACPBridgeTokenHash = *row.ACPBridgeTokenHash

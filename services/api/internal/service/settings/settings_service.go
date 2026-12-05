@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -203,7 +204,7 @@ func normalizeBrandName(n *string) (*string, error) {
 	if trimmed == "" {
 		return nil, nil
 	}
-	if len(trimmed) > maxBrandNameLength {
+	if utf8.RuneCountInString(trimmed) > maxBrandNameLength {
 		return nil, settingsdom.ErrBrandNameTooLong
 	}
 	return &trimmed, nil

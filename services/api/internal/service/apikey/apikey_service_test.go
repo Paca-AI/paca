@@ -298,3 +298,23 @@ func TestAuthenticate_AgentKey_CarriesAccountKind(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func TestCreate_NameLimitCountsCharacters(t *testing.T) {
+	svc := apikeysvc.New(&stubRepo{})
+
+	// 100 characters but 300 bytes: within the 100-character limit.
+	if _, _, err := svc.Create(context.Background(), apikeydom.CreateInput{
+		AccountID: uuid.New(),
+		Name:      strings.Repeat("界", 100),
+	}); err != nil {
+		t.Fatalf("100-character name rejected: %v", err)
+	}
+
+	_, _, err := svc.Create(context.Background(), apikeydom.CreateInput{
+		AccountID: uuid.New(),
+		Name:      strings.Repeat("界", 101),
+	})
+	if !errors.Is(err, apikeydom.ErrNameTooLong) {
+		t.Errorf("101-character name: expected ErrNameTooLong, got %v", err)
+	}
+}

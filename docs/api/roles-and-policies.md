@@ -32,7 +32,7 @@ All paths are under `/api/v1`. Every route needs an access token with a fresh pa
 }
 ```
 
-- `policy` is the policy document itself (never a permission map). `statements[].effect` is `Allow` or `Deny`; `actions` are `domain:verb` strings (`*` and `domain:*` allowed); `resources` are path patterns; `conditions` is `{ operator: { key: value | [values] } }` with operators `StringEquals`, `StringNotEquals`, `StringLike`, `In`, `NotIn`, `Bool`. Unknown fields are rejected.
+- `policy` is the policy document itself (never a permission map). `statements[].effect` is `Allow` or `Deny`; `actions` are `domain:verb` strings (`*` and `domain:*` allowed); `resources` are path patterns; `conditions` is `{ operator: { key: value | [values] } }` with operators `StringEquals`, `StringNotEquals`, `StringLike`, `StringNotLike`, `In`, `NotIn`, `Bool`. Unknown fields are rejected.
 - `project_id` is the owning project, or `null` for a platform role.
 - `is_system` roles (`SUPER_ADMIN`, `ADMIN`, `USER`, each project's `Admin`) can be edited but not deleted (`409 ROLE_IS_SYSTEM` on delete). Startup seeding creates missing system roles but never overwrites an existing role's policy or description.
 - A role with a `project_id` (created on `/projects/:projectId/roles`) may only name resources inside its own project: `project/<projectId>` or `project/<projectId>/...`. `POST /projects/:projectId/roles`, `PUT /projects/:projectId/roles/:roleId` and `POST /projects/:projectId/roles/validate` reject anything else (`*`, `project/*`, another project, `user/*`) with `422 ROLE_POLICY_INVALID` and an issue at `statements[i].resources[j]`. A platform role (`/admin/roles`) may name any resource, including specific projects (`project/<id>/*`) or all of them (`project/*`).

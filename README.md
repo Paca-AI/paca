@@ -430,7 +430,7 @@ The server exposes tools across these categories:
 | Task Types & Statuses | `list_task_types`, `create_task_type`, `list_task_statuses`, + more |
 | Views & Custom Fields | `list_views`, `create_view`, `list_custom_fields`, `create_custom_field`, + more |
 | Attachments | `list_task_attachments`, `get_attachment_download_url`, `delete_task_attachment` |
-| Activity & Comments | `list_task_activities`, `add_task_comment`, `update_task_comment`, `delete_task_comment` |
+| Activity & Comments | `list_project_activities`, `list_task_activities`, `add_task_comment`, `update_task_comment`, `delete_task_comment` |
 | Plugin tools | Installed plugins can register additional tools at runtime |
 
 For a complete reference and advanced configuration (agent-mode, plugin tools, programmatic usage), see [docs/guides/mcp-server-setup.md](docs/guides/mcp-server-setup.md).

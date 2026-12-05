@@ -672,6 +672,29 @@ func (h *TaskHandler) parseTaskFilter(r *http.Request, projectID uuid.UUID) (tas
 		filter.ParentTaskID = &id
 	}
 	filter.ExcludeSubtasks = filter.ParentTaskID == nil && r.URL.Query().Get("exclude_subtasks") == "true"
+	if raw := r.URL.Query().Get("epic_id"); raw != "" {
+		if strings.EqualFold(strings.TrimSpace(raw), "null") {
+			filter.EpicNull = true
+		} else {
+			id, err := uuid.Parse(raw)
+			if err != nil {
+				return filter, apierr.New(apierr.CodeBadRequest, "invalid epic_id")
+			}
+			filter.EpicIDs = []uuid.UUID{id}
+		}
+	}
+	if ids, err := parseQueryUUIDs(r.URL.Query().Get("epic_ids")); err != nil {
+		return filter, apierr.New(apierr.CodeBadRequest, "invalid epic_ids")
+	} else if len(ids) > 0 {
+		filter.EpicIDs = ids
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("epic_depth")); raw != "" {
+		depth, err := strconv.Atoi(raw)
+		if err != nil || depth < 1 || depth > taskdom.MaxEpicDepth {
+			return filter, apierr.New(apierr.CodeBadRequest, fmt.Sprintf("invalid epic_depth: must be between 1 and %d", taskdom.MaxEpicDepth))
+		}
+		filter.EpicDepth = depth
+	}
 	if raw := strings.TrimSpace(r.URL.Query().Get("search")); raw != "" {
 		filter.Search = &raw
 		filter.SearchContent = r.URL.Query().Get("search_content") == "true"
@@ -852,6 +875,10 @@ func (h *TaskHandler) ListTaskColumns(w http.ResponseWriter, r *http.Request) {
 //   - task_type_ids=<uuid,uuid>
 //   - parent_task_id=<uuid>
 //   - exclude_subtasks=true (omit tasks whose parent is a non-Epic task in the same sprint; ignored with parent_task_id)
+//   - epic_ids=<uuid,uuid> (tasks under any of these epics, however deep up
+//     to epic_depth; combines with the sprint filters) and/or epic_id=null
+//     (tasks under no epic)
+//   - epic_depth=<1-5> (levels of subtasks the epic filters walk; default 3)
 //   - search=<text> (matches title or "#<task_number>", case-insensitive)
 //   - search_content=true (with search: also match description text)
 //   - custom_field_filters=<json> (object keyed by custom field key; see

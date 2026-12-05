@@ -15,7 +15,11 @@ import (
 	"github.com/Paca-AI/api/migrations"
 )
 
-const refinementAnalystMigrationFile = "000082_add_refinement_status_and_analyst_role.sql"
+const (
+	refinementAnalystMigrationFile = "000082_add_refinement_status_and_analyst_role.sql"
+	// 000103 replaces the Deny statements 000082 inserted with RefineDrafts conditions; fresh installs get both.
+	analystDenyScopeMigrationFile = "000103_analyst_refine_unassigned_unplanned_drafts.sql"
+)
 
 // Migration 000082 gives every existing project a Refinement status (unless it
 // already has a refinement-category one) and the Analyst role, and is safe to
@@ -26,6 +30,11 @@ func TestRefinementAnalystMigration(t *testing.T) {
 		t.Fatalf("migrate to 000081: %v", err)
 	}
 	migrationSQL, err := fs.ReadFile(migrations.FS, refinementAnalystMigrationFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	scopeSQL, err := fs.ReadFile(migrations.FS, analystDenyScopeMigrationFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +105,9 @@ func TestRefinementAnalystMigration(t *testing.T) {
 	for run := 1; run <= 2; run++ {
 		if _, err := db.ExecContext(t.Context(), string(migrationSQL)); err != nil {
 			t.Fatalf("run %d: apply %s: %v", run, refinementAnalystMigrationFile, err)
+		}
+		if _, err := db.ExecContext(t.Context(), string(scopeSQL)); err != nil {
+			t.Fatalf("run %d: apply %s: %v", run, analystDenyScopeMigrationFile, err)
 		}
 		if got := statuses(a); !reflect.DeepEqual(got, wantA) {
 			t.Errorf("run %d: project A statuses = %v, want %v", run, got, wantA)

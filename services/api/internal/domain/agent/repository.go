@@ -19,6 +19,9 @@ type Repository interface {
 
 // AgentFilter narrows an agent listing. Zero values match everything.
 type AgentFilter struct {
+	// AllowedInProject, when set, keeps only agents whose allowlist permits
+	// that project.
+	AllowedInProject *uuid.UUID
 	// Scope keeps only agents of that AgentScope ("project" or "global").
 	// Only meaningful when listing a project's agents.
 	Scope AgentScope
@@ -51,6 +54,10 @@ type AgentRepository interface {
 	FindVisibleAgentInProject(ctx context.Context, projectID, agentID uuid.UUID) (*Agent, error)
 	FindAgentByHandle(ctx context.Context, projectID uuid.UUID, handle string) (*Agent, error)
 	CreateAgent(ctx context.Context, a *Agent) error
+	// SetAllowedProjectIDs replaces a global agent's project allowlist (nil:
+	// unrestricted). It is deliberately not part of UpdateAgent, which
+	// project-level routes also reach.
+	SetAllowedProjectIDs(ctx context.Context, agentID uuid.UUID, ids *[]uuid.UUID) error
 	UpdateAgent(ctx context.Context, a *Agent) error
 	SoftDeleteAgent(ctx context.Context, id uuid.UUID) error
 	// SetMemberID sets the project_members.id for an agent after it has been added.
