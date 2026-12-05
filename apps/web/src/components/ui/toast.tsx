@@ -180,12 +180,16 @@ function ToastList() {
 		<Toast key={toastItem.id} toast={toastItem}>
 			<ToastContent>
 				<ToastIcon type={toastItem.type} />
+				{/* The action sits under the text, not beside it: the toast is
+				    narrow, and a long action label (most translations of
+				    "Report this issue") squeezed the message into a column a
+				    word wide. */}
 				<div className="flex min-w-0 flex-1 flex-col gap-1">
 					<ToastTitle />
 					<ToastDescription />
+					<ToastAction className="mt-1 self-start" />
 				</div>
-				<ToastAction />
-				<ToastClose />
+				<ToastClose className="self-start" />
 			</ToastContent>
 		</Toast>
 	));
