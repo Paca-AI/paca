@@ -108,6 +108,33 @@ func TestConditionLeaf_Evaluate_CustomField(t *testing.T) {
 	}
 }
 
+// The condition editor stores a custom field's comparison value as the text
+// of its input, so "5" must compare as the number 5, as compareInt does.
+func TestConditionLeaf_Evaluate_CustomFieldNumberCompareTakesText(t *testing.T) {
+	task := &taskdom.Task{CustomFields: map[string]any{"estimate": float64(10)}}
+	cases := []struct {
+		op    Operator
+		value any
+		want  bool
+	}{
+		{OpGreaterThan, "5", true},
+		{OpGreaterThan, " 5 ", true},
+		{OpGreaterThan, "50", false},
+		{OpLessThan, "50", true},
+		{OpLessThan, "5", false},
+		{OpLessThan, "2.5e1", true},
+		{OpGreaterThan, "abc", false},
+		{OpLessThan, "abc", false},
+		{OpGreaterThan, 5.0, true},
+	}
+	for _, c := range cases {
+		l := &ConditionLeaf{Field: FieldCustomField, FieldKey: "estimate", Operator: c.op, Value: c.value}
+		if got := l.Evaluate(task, nil); got != c.want {
+			t.Errorf("estimate=10 %s %q: got %v, want %v", c.op, c.value, got, c.want)
+		}
+	}
+}
+
 // Dates travel over the wire as RFC 3339 strings everywhere else in this
 // API (see compareTimePtr's doc comment) — the automation config panel's
 // start_date/due_date pickers must send that shape, not a bare
