@@ -2152,12 +2152,12 @@
 		"taskRow": {
 			"columnHeaders": {
 				"type": "ტიპი",
-				"importance": "მნიშვნელოვნება",
+				"importance": "მნიშვნ.",
 				"storyPoints": "ქულები",
 				"status": "სტატუსი",
-				"assignee": "შემსრულებელი",
+				"assignee": "შემსრ.",
 				"reporter": "ავტორი",
-				"startDate": "დაწყების თარიღი",
+				"startDate": "დაწყება",
 				"dueDate": "ვადა",
 				"epic": "ეპიკი",
 				"created": "შექმნილია",
