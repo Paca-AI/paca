@@ -157,8 +157,13 @@ func (l *ConditionLeaf) Evaluate(task *taskdom.Task, sprint *sprintdom.Sprint) b
 	case FieldTitle:
 		return compareAny(task.Title, l.Operator, l.Value)
 	case FieldStoryPoints:
-		if task.StoryPoints == nil {
-			return l.Operator == OpIsEmpty
+		switch {
+		case l.Operator == OpIsEmpty:
+			return task.StoryPoints == nil
+		case l.Operator == OpIsNotEmpty:
+			return task.StoryPoints != nil
+		case task.StoryPoints == nil:
+			return false
 		}
 		return compareInt(*task.StoryPoints, l.Operator, l.Value)
 	case FieldSprint:
