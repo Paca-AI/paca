@@ -91,10 +91,11 @@ Gate rule: project-wide actions are first checked on the project (`project/<id>`
 | `StringEquals` | equals one of the values |
 | `StringNotEquals` | equals none of the values |
 | `StringLike` | matches a value; `*` = any run of characters, `?` = one character |
+| `StringNotLike` | matches none of the values (same wildcards) |
 | `In` / `NotIn` | is / is not in the list |
 | `Bool` | equals `"true"` or `"false"` (exactly one value) |
 
-Values are strings (a single string or a list). An operand must not be empty. Multi-valued attributes: positive operators hold when ANY value matches, negated ones only when NONE does. **A missing attribute makes positive operators false and negated operators (StringNotEquals, NotIn) true.**
+Values are strings (a single string or a list). An operand must not be empty. Multi-valued attributes: positive operators hold when ANY value matches, negated ones only when NONE does. **A missing attribute makes positive operators false and negated operators (StringNotEquals, StringNotLike, NotIn) true.**
 
 Attribute keys. A key tied to one resource kind only works in a statement whose `resources` cover that kind (e.g. `task.*` needs `project/<id>/task/*` or a broader `project/<id>/*`); otherwise the save fails.
 

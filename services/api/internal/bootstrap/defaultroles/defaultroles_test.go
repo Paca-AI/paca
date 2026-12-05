@@ -273,12 +273,18 @@ func TestAnalystTemplateBehaviour(t *testing.T) {
 		t.Fatal("no Analyst template")
 	}
 	cat := func(c string) map[string][]string { return map[string][]string{"task.status_category": {c}} }
+	with := func(m map[string][]string, k, v string) map[string][]string {
+		m[k] = []string{v}
+		return m
+	}
 	cases := []struct {
 		name, action, resource string
 		attrs                  map[string][]string
 		want                   bool
 	}{
 		{"write refinement task", "tasks:write", project + "/task/t1", cat("refinement"), true},
+		{"write assigned refinement task", "tasks:write", project + "/task/t1", with(cat("refinement"), "task.assignee_id", uuid.NewString()), false},
+		{"write planned refinement task", "tasks:write", project + "/task/t1", with(cat("refinement"), "task.sprint_id", uuid.NewString()), false},
 		{"write backlog task", "tasks:write", project + "/task/t1", cat("backlog"), false},
 		{"write task without category", "tasks:write", project + "/task/t1", nil, false},
 		{"task create gate", "tasks:write", project, nil, true},
@@ -301,9 +307,8 @@ func TestAnalystTemplateBehaviour(t *testing.T) {
 	}
 }
 
-// Analyst's Deny statements must not reach tasks outside refinement: a member
-// holding Editor and Analyst keeps Editor's write access to assigned and
-// planned tasks.
+// Analyst has no Deny statements, so a member holding Editor and Analyst keeps
+// Editor's write access to assigned and planned tasks, refinement ones included.
 func TestAnalystDoesNotRestrictEditor(t *testing.T) {
 	pid := uuid.New()
 	var grants []iam.Grant
@@ -313,12 +318,14 @@ func TestAnalystDoesNotRestrictEditor(t *testing.T) {
 		}
 	}
 	res := "project/" + pid.String() + "/task/t1"
-	attrs := map[string][]string{
-		"task.status_category": {"inprogress"},
-		"task.assignee_id":     {uuid.NewString()},
-		"task.sprint_id":       {uuid.NewString()},
-	}
-	if !iam.Evaluate(grants, iam.Request{Action: "tasks:write", Resource: res, Attrs: attrs}).Allowed {
-		t.Error("Editor+Analyst cannot write an assigned task in a sprint")
+	for _, category := range []string{"inprogress", "refinement"} {
+		attrs := map[string][]string{
+			"task.status_category": {category},
+			"task.assignee_id":     {uuid.NewString()},
+			"task.sprint_id":       {uuid.NewString()},
+		}
+		if !iam.Evaluate(grants, iam.Request{Action: "tasks:write", Resource: res, Attrs: attrs}).Allowed {
+			t.Errorf("Editor+Analyst cannot write an assigned %s task in a sprint", category)
+		}
 	}
 }

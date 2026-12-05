@@ -42,26 +42,9 @@
       "effect": "Allow",
       "actions": ["tasks:write"],
       "resources": ["project/PROJECT_ID/task/*"],
-      "conditions": { "In": { "task.status_category": ["refinement"] } }
-    },
-    {
-      "sid": "LeaveDraftsUnassigned",
-      "effect": "Deny",
-      "actions": ["tasks:write"],
-      "resources": ["project/PROJECT_ID/task/*"],
       "conditions": {
         "In": { "task.status_category": ["refinement"] },
-        "StringLike": { "task.assignee_id": ["*"] }
-      }
-    },
-    {
-      "sid": "LeaveDraftsUnplanned",
-      "effect": "Deny",
-      "actions": ["tasks:write"],
-      "resources": ["project/PROJECT_ID/task/*"],
-      "conditions": {
-        "In": { "task.status_category": ["refinement"] },
-        "StringLike": { "task.sprint_id": ["*"] }
+        "StringNotLike": { "task.assignee_id": ["*"], "task.sprint_id": ["*"] }
       }
     },
     {

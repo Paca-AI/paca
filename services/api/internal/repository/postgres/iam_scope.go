@@ -216,16 +216,22 @@ func condSQL(n *iam.Node, cols scopeColumns, sink argSink) (string, error) {
 			return "NOT " + positive, nil
 		}
 		return positive, nil
-	case "StringLike":
+	case "StringLike", "StringNotLike":
 		likes := make([]string, len(vals))
 		for i, v := range vals {
 			likes[i] = globToLike(v)
 		}
 		p := sink.addArg(likes) + "::text[]"
+		var positive string
 		if attr.scalar != "" {
-			return fmt.Sprintf("COALESCE((%s)::text LIKE ANY(%s), FALSE)", attr.scalar, p), nil
+			positive = fmt.Sprintf("COALESCE((%s)::text LIKE ANY(%s), FALSE)", attr.scalar, p)
+		} else {
+			positive = fmt.Sprintf("EXISTS (SELECT 1 FROM unnest(%s) AS v WHERE v LIKE ANY(%s))", attr.multi, p)
 		}
-		return fmt.Sprintf("EXISTS (SELECT 1 FROM unnest(%s) AS v WHERE v LIKE ANY(%s))", attr.multi, p), nil
+		if n.Op == "StringNotLike" {
+			return "NOT " + positive, nil
+		}
+		return positive, nil
 	case "Bool":
 		if len(vals) != 1 {
 			return "FALSE", nil

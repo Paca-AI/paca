@@ -17,8 +17,8 @@ import (
 
 const (
 	refinementAnalystMigrationFile = "000082_add_refinement_status_and_analyst_role.sql"
-	// 000103 scopes the Deny statements 000082 inserted; fresh installs get both.
-	analystDenyScopeMigrationFile = "000103_scope_analyst_deny_to_refinement.sql"
+	// 000103 replaces the Deny statements 000082 inserted with RefineDrafts conditions; fresh installs get both.
+	analystDenyScopeMigrationFile = "000103_analyst_refine_unassigned_unplanned_drafts.sql"
 )
 
 // Migration 000082 gives every existing project a Refinement status (unless it
