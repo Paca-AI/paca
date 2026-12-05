@@ -518,7 +518,9 @@
 			"branding": "ブランディング",
 			"sso": "シングルサインオン",
 			"security": "ログインセキュリティ",
-			"notifications": "通知の配信"
+			"notifications": "通知の配信",
+			"oversight": "監査",
+			"audit": "監査ログ"
 		},
 		"security": {
 			"roles": {
@@ -588,6 +590,54 @@
 			"streams": "バックグラウンド処理",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "{{time}} に確認"
+		},
+		"audit": {
+			"title": "監査ログ",
+			"description": "ユーザー、ロール、設定、サインインポリシー、プラグインを変更しようとしたすべての操作を記録します：誰が、何を、いつ、許可されたかどうか。エントリは編集も削除もできません。",
+			"export": "CSV をエクスポート",
+			"exportFailed": "監査ログをエクスポートできませんでした。",
+			"loadFailed": "監査ログを読み込めませんでした。",
+			"empty": "条件に一致するエントリはありません。",
+			"loadMore": "さらに読み込む",
+			"details": "詳細を表示",
+			"unknownActor": "不明",
+			"filters": {
+				"area": "領域",
+				"outcome": "結果",
+				"from": "開始日",
+				"to": "終了日",
+				"all": "すべて"
+			},
+			"columns": {
+				"when": "日時",
+				"who": "実行者",
+				"action": "操作",
+				"outcome": "結果"
+			},
+			"outcomes": {
+				"success": "成功",
+				"denied": "拒否",
+				"failed": "失敗"
+			},
+			"fields": {
+				"target": "対象",
+				"request": "リクエスト",
+				"signedInWith": "サインイン方法",
+				"ip": "IP アドレス",
+				"requestId": "リクエスト ID"
+			},
+			"areas": {
+				"users": "ユーザー",
+				"roles": "ロール",
+				"service-accounts": "サービスアカウント",
+				"agents": "エージェント",
+				"settings": "設定",
+				"auth-security": "ログインセキュリティ",
+				"sso": "シングルサインオン",
+				"plugins": "プラグイン",
+				"plugin-extension-settings": "プラグインの配置",
+				"audit-log": "監査ログのエクスポート"
+			}
 		}
 	},
 	"serviceAccounts": {
