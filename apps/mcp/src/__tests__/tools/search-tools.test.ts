@@ -47,6 +47,13 @@ describe("getSearchTools", () => {
 			expect(t.inputSchema.required).toEqual(["projectId", "query"]);
 		}
 	});
+
+	it("lets search_tasks take a null sprintId, as its description says", () => {
+		// "Pass null to search only the backlog" only works if the schema allows null.
+		const searchTasks = getSearchTools().find((t) => t.name === "search_tasks");
+		const sprintId = (searchTasks?.inputSchema.properties as any).sprintId;
+		expect(sprintId.type).toEqual(["string", "null"]);
+	});
 });
 
 describe("extractPlainText / buildSnippet", () => {

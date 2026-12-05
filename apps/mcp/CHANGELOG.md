@@ -7,6 +7,7 @@ The package version follows the main Paca repository release and is published on
 ## [Unreleased]
 
 ### Fixed
+- `list_tasks` and `search_tasks` accept `sprintId: null`, which their descriptions already offered for listing or searching only the backlog; the API and the handlers accepted it, but the advertised tool schema said `string`, so clients that validate arguments rejected it. Same fix `update_task` got in [#597](https://github.com/Paca-AI/paca/issues/597).
 - Text in angle brackets outside code, such as `<store>` or the `<string>` in `Promise<string>`, is kept when tasks, documents and comments are saved; it was deleted without an error. HTML tags and comments now show as typed ([#844](https://github.com/Paca-AI/paca/issues/844)).
 - Plugin MCP tools load when the Paca host resolves to a private IP (LAN or split-horizon DNS deployment). The `https://` SSRF guard now trusts the configured `PACA_GATEWAY_URL` / `PACA_API_URL` host (hostname and port), as the `http://` branch already did; every plugin's path-only `remoteEntryUrl` resolves against that host and was rejected with `resolves to private/internal IP`, so `bdd_*`, `checklist_*`, `dashboard_*` and `time_logging_*` tools never appeared.
 - A checklist item next to a blank line is parsed without a space before its text (`write_doc` and `push` stored `" task"` for `* [ ] task` in a loose list).

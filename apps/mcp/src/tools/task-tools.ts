@@ -118,7 +118,7 @@ export function getTaskTools(): Tool[] {
 							"Number of tasks to return per page (1–200, default 20). Use smaller values for faster responses when you only need a few tasks.",
 					},
 					sprintId: {
-						type: "string",
+						type: ["string", "null"],
 						description:
 							"Filter tasks by sprint ID. Pass null to list backlog tasks.",
 					},
