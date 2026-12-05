@@ -154,6 +154,30 @@ func TestConditionLeaf_Evaluate_DueDateIsEmpty(t *testing.T) {
 	}
 }
 
+func TestConditionLeaf_Evaluate_StoryPointsIsEmpty(t *testing.T) {
+	unset := &taskdom.Task{StoryPoints: nil}
+	if !leaf(FieldStoryPoints, OpIsEmpty, nil).Evaluate(unset, nil) {
+		t.Fatal("expected is_empty true for nil story_points")
+	}
+	if leaf(FieldStoryPoints, OpIsNotEmpty, nil).Evaluate(unset, nil) {
+		t.Fatal("expected is_not_empty false for nil story_points")
+	}
+	if leaf(FieldStoryPoints, OpEquals, 3.0).Evaluate(unset, nil) {
+		t.Fatal("expected equals false (and no panic) for nil story_points")
+	}
+
+	// Zero points is a value someone set, not an empty field.
+	for _, points := range []int{0, 5} {
+		set := &taskdom.Task{StoryPoints: &points}
+		if !leaf(FieldStoryPoints, OpIsNotEmpty, nil).Evaluate(set, nil) {
+			t.Fatalf("expected is_not_empty true when story_points=%d", points)
+		}
+		if leaf(FieldStoryPoints, OpIsEmpty, nil).Evaluate(set, nil) {
+			t.Fatalf("expected is_empty false when story_points=%d", points)
+		}
+	}
+}
+
 // TestConditionLeaf_Evaluate_DateFieldRejectsNonRFC3339Value guards against
 // the exact regression this once had: a bare "YYYY-MM-DD" value (what a
 // native <input type="date"> produces) must not silently match — it isn't
