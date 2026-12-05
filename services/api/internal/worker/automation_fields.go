@@ -54,7 +54,7 @@ func (c *AutomationConsumer) materializeFields(ctx context.Context, walkTask, cu
 	sort.Strings(keys)
 	var parent *taskdom.Task
 	parentLoaded := false
-	now := time.Now()
+	now := dynamicNow(time.Now(), vars)
 	for _, key := range keys {
 		dv := in.Dynamic[key]
 		if !automationdom.DynamicFields[key] {
@@ -219,6 +219,25 @@ func setDynamicField(out *automationdom.TaskFieldUpdate, key string, dv automati
 
 func incompatible(key, srcField string) error {
 	return fmt.Errorf("dynamic value: cannot set %s from %s", key, srcField)
+}
+
+// dynamicNow is the "now" a dynamic date counts from. For a run started by a
+// cron trigger with a time zone it is today's calendar date in that zone, as
+// a date pinned to UTC midnight like every stored task date: a schedule that
+// fires at 01:00 in Tbilisi is already on the next day there while UTC is
+// still on the previous one, and "now + 3 days" must count from the day the
+// people the task is for are on. Every other run keeps the server's clock.
+func dynamicNow(now time.Time, vars map[string]string) time.Time {
+	name := vars["event."+automationdom.ScheduledTimezoneVar]
+	if name == "" || name == "Local" {
+		return now
+	}
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return now
+	}
+	y, m, d := now.In(loc).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
 func shiftDays(t time.Time, days *int) time.Time {

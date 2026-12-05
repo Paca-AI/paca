@@ -71,10 +71,11 @@ func TestScheduledEventVars_AreInTheTriggersZone(t *testing.T) {
 	occurrence := time.Date(2026, 12, 6, 21, 30, 0, 0, time.UTC)
 	vars := ScheduledEventVars(occurrence, tbilisi)
 	want := map[string]string{
-		"scheduled_at":      "2026-12-07T01:30:00+04:00",
-		"scheduled_date":    "2026-12-07",
-		"scheduled_time":    "01:30",
-		"scheduled_weekday": "Monday",
+		"scheduled_at":       "2026-12-07T01:30:00+04:00",
+		"scheduled_date":     "2026-12-07",
+		"scheduled_time":     "01:30",
+		"scheduled_weekday":  "Monday",
+		"scheduled_timezone": "Asia/Tbilisi",
 	}
 	for k, v := range want {
 		if vars[k] != v {

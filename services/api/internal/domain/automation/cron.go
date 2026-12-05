@@ -42,6 +42,10 @@ func ParseCron(expression, timezone string) (cron.Schedule, *time.Location, erro
 	return schedule, loc, nil
 }
 
+// ScheduledTimezoneVar is the event var holding the IANA name of a cron
+// trigger's zone ("Local" when the trigger sets none).
+const ScheduledTimezoneVar = "scheduled_timezone"
+
 // ScheduledEventVars are the {{event.*}} placeholders a cron-triggered run
 // gets: the occurrence that fired, in the trigger's own time zone. They let a
 // recurring automation give each run's work a distinct name, e.g.
@@ -56,5 +60,8 @@ func ScheduledEventVars(occurrence time.Time, loc *time.Location) map[string]str
 		"scheduled_date":    at.Format("2006-01-02"),
 		"scheduled_time":    at.Format("15:04"),
 		"scheduled_weekday": at.Weekday().String(),
+		// The zone's name, so a later step can compute "today" where the
+		// schedule lives (see the worker's dynamic "now" dates).
+		ScheduledTimezoneVar: loc.String(),
 	}
 }
