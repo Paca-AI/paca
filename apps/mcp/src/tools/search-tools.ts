@@ -76,7 +76,7 @@ export function getSearchTools(): Tool[] {
 						description: "Only return tasks in this status ID.",
 					},
 					sprintId: {
-						type: "string",
+						type: ["string", "null"],
 						description:
 							"Only return tasks in this sprint ID. Pass null to search only the backlog.",
 					},

@@ -77,6 +77,13 @@ describe("getTaskTools", () => {
 			expect(names).toContain(n);
 		}
 	});
+
+	it("lets list_tasks take a null sprintId, as its description says", () => {
+		// "Pass null to list backlog tasks" only works if the schema allows null.
+		const listTasks = getTaskTools().find((t) => t.name === "list_tasks");
+		const sprintId = (listTasks?.inputSchema.properties as any).sprintId;
+		expect(sprintId.type).toEqual(["string", "null"]);
+	});
 });
 
 // ---------------------------------------------------------------------------
