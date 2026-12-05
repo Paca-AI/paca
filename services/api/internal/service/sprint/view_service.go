@@ -672,6 +672,9 @@ func (s *ViewService) validateAndReorder(ctx context.Context, existing []*sprint
 		if _, ok := existingSet[id]; !ok {
 			return sprintdom.ErrViewReorderInvalid
 		}
+		// Removing each ID once also rejects a repeat: with the lengths equal,
+		// a repeated ID means another view was left out and keeps a stale position.
+		delete(existingSet, id)
 		items = append(items, sprintdom.ViewReorderItem{ID: id, Position: float64(i)})
 	}
 	return s.repo.ReorderViews(ctx, items)

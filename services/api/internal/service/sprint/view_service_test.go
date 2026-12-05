@@ -966,6 +966,22 @@ func TestViewService_ReorderViews_UnknownID(t *testing.T) {
 	}
 }
 
+// TestViewService_ReorderViews_DuplicateID: [A, A] has the right length and
+// only known IDs, but leaves B out, so B would keep a stale position.
+func TestViewService_ReorderViews_DuplicateID(t *testing.T) {
+	ctx := context.Background()
+	svc := sprintsvc.NewViewService(newFakeViewRepo(), permissiveSprintRepo{}, permissiveTaskRepo{}, nil)
+
+	sprintID := uuid.New()
+	v1, _ := svc.CreateView(ctx, sprintdom.CreateViewInput{SprintID: uuidPtr(sprintID), Name: "A", ViewType: sprintdom.ViewTypeTable, ViewContext: sprintdom.ViewContextSprint})
+	_, _ = svc.CreateView(ctx, sprintdom.CreateViewInput{SprintID: uuidPtr(sprintID), Name: "B", ViewType: sprintdom.ViewTypeTable, ViewContext: sprintdom.ViewContextSprint})
+
+	err := svc.ReorderViews(ctx, uuid.Nil, sprintID, []uuid.UUID{v1.ID, v1.ID})
+	if err != sprintdom.ErrViewReorderInvalid {
+		t.Errorf("expected ErrViewReorderInvalid, got %v", err)
+	}
+}
+
 func TestViewService_ReorderViews_EmptyList(t *testing.T) {
 	ctx := context.Background()
 	svc := sprintsvc.NewViewService(newFakeViewRepo(), permissiveSprintRepo{}, permissiveTaskRepo{}, nil)
