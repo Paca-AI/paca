@@ -1,6 +1,9 @@
 package agentdom
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidateContextItems_Valid(t *testing.T) {
 	items := []ContextItemRef{
@@ -73,5 +76,18 @@ func TestValidateContextItems_TitleAtLimit(t *testing.T) {
 	items := []ContextItemRef{{Type: ContextItemTask, ID: "t1", Title: string(title)}}
 	if err := ValidateContextItems(items); err != nil {
 		t.Errorf("expected a title at exactly MaxContextItemTitleLength to pass, got: %v", err)
+	}
+}
+
+func TestValidateContextItems_TitleLimitCountsCharacters(t *testing.T) {
+	// 500 characters but 1000 bytes: within the 500-character limit.
+	atLimit := []ContextItemRef{{Type: ContextItemTask, ID: "t1", Title: strings.Repeat("é", MaxContextItemTitleLength)}}
+	if err := ValidateContextItems(atLimit); err != nil {
+		t.Errorf("expected a %d-character title to pass, got: %v", MaxContextItemTitleLength, err)
+	}
+
+	overLimit := []ContextItemRef{{Type: ContextItemTask, ID: "t1", Title: strings.Repeat("é", MaxContextItemTitleLength+1)}}
+	if err := ValidateContextItems(overLimit); err == nil {
+		t.Errorf("expected an error for a %d-character title", MaxContextItemTitleLength+1)
 	}
 }
