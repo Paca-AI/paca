@@ -466,7 +466,11 @@
 				"cliLoginNoEnvironment": "このエージェントには環境が設定されていません — まず上で環境を選択してください。",
 				"descriptionLabel": "説明",
 				"descriptionPlaceholder": "このエージェントの用途は？",
-				"descriptionHint": "自動モードで、どのエージェントがチャットを担当するか、またはタスクを割り当てるかをJevが判断する際に表示されます。プロバイダーとモデルは自動的に追加されます。"
+				"descriptionHint": "自動モードで、どのエージェントがチャットを担当するか、またはタスクを割り当てるかをJevが判断する際に表示されます。プロバイダーとモデルは自動的に追加されます。",
+				"restrictProjectsLabel": "特定のプロジェクトに制限",
+				"restrictProjectsHint": "オンの場合、エージェントは選択したプロジェクトにのみ追加でき、そこでのみ実行されます。",
+				"allowedProjectsSelected_other": "{{count}} 件のプロジェクトを選択中",
+				"loadMoreProjects": "プロジェクトをさらに読み込む"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}}件のサーバーを設定済み",
@@ -645,6 +649,7 @@
 			},
 			"chatSession": "チャットセッション",
 			"taskSession": "タスクセッション",
+			"task": "タスク",
 			"pr": "PR",
 			"connect": "接続",
 			"conversationEnded": "この会話は終了しました。",
@@ -2204,6 +2209,7 @@
 		"usageTitle": "{{tokens}}トークン · {{cost}}",
 		"prOpened": "PRを作成しました",
 		"moreActions": "その他の操作",
+		"openTask": "タスクを開く",
 		"rename": {
 			"menuLabel": "名前を変更",
 			"dialogTitle": "会話の名前を変更",
@@ -2263,7 +2269,18 @@
 			"assigneeQuickFilter": {
 				"label": "担当者で絞り込み",
 				"filterBy": "{{name}} で絞り込み",
+				"unassigned": "未割り当て",
+				"more": "他{{count}}人を表示",
 				"clear": "クリア"
+			},
+			"quickFilters": {
+				"label": "クイックフィルター",
+				"type": "タイプ",
+				"status": "ステータス",
+				"epic": "エピック",
+				"noEpic": "エピックなし",
+				"loadMoreEpics": "エピックをさらに読み込む",
+				"clear": "フィルターをクリア"
 			},
 			"pluginNotAvailable": "プラグインを利用できません",
 			"columnsTruncated": "最初の{{max}}列のみ表示されています。一部のタスクはどの列にも表示されません。フィルターで絞り込むと残りを確認できます。",

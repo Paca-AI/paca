@@ -159,6 +159,8 @@ const (
 	CodeSprintNameInvalid Code = "SPRINT_NAME_INVALID"
 	// CodeSprintStatusInvalid indicates an invalid sprint status value.
 	CodeSprintStatusInvalid Code = "SPRINT_STATUS_INVALID"
+	// CodeSprintDateRangeInvalid indicates a sprint end date before its start date.
+	CodeSprintDateRangeInvalid Code = "SPRINT_DATE_RANGE_INVALID"
 	// CodeSprintAlreadyComplete indicates the sprint is already completed.
 	CodeSprintAlreadyComplete Code = "SPRINT_ALREADY_COMPLETE"
 
@@ -389,6 +391,8 @@ const (
 
 	// CodeAgentNotFound indicates the requested agent does not exist.
 	CodeAgentNotFound Code = "AGENT_NOT_FOUND"
+	// CodeAgentProjectNotAllowed indicates the agent's project allowlist excludes the project.
+	CodeAgentProjectNotAllowed Code = "AGENT_PROJECT_NOT_ALLOWED"
 	// CodeAgentHandleTaken indicates the handle is already in use.
 	CodeAgentHandleTaken Code = "AGENT_HANDLE_TAKEN"
 	// CodeAgentHandleInvalid indicates the handle is empty or malformed.

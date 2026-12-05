@@ -77,6 +77,13 @@ describe("getTaskTools", () => {
 			expect(names).toContain(n);
 		}
 	});
+
+	it("lets list_tasks take a null sprintId, as its description says", () => {
+		// "Pass null to list backlog tasks" only works if the schema allows null.
+		const listTasks = getTaskTools().find((t) => t.name === "list_tasks");
+		const sprintId = (listTasks?.inputSchema.properties as any).sprintId;
+		expect(sprintId.type).toEqual(["string", "null"]);
+	});
 });
 
 // ---------------------------------------------------------------------------
@@ -151,6 +158,22 @@ describe("handleTaskTool – list_tasks", () => {
 			makeApiClient(),
 		);
 		expect(result.content[0].text).toContain("Tasks (1 returned");
+	});
+
+	it("shows when each task was created and last updated", async () => {
+		const result = await handleTaskTool(
+			"list_tasks",
+			{ projectId: "p1" },
+			makeApiClient({
+				listTasks: vi.fn().mockResolvedValue({
+					items: [{ ...task, updated_at: "2024-02-03T04:05:06Z" }],
+					nextCursor: null,
+				}),
+			}),
+		);
+		expect(result.content[0].text).toMatch(
+			/^Created: 2024-01-01T00:00:00Z\nUpdated: 2024-02-03T04:05:06Z$/m,
+		);
 	});
 
 	it("adds pagination hint when nextCursor is present", async () => {

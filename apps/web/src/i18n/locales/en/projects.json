@@ -466,7 +466,12 @@
 				"cliLoginNotAuthenticated": "Not authenticated yet — log in via the terminal, then verify again.",
 				"cliLoginVerifyFailed": "Couldn't check login status. Please try again.",
 				"cliLoginLastVerified": "Last verified {{date}}.",
-				"cliLoginNoEnvironment": "This agent has no environment set — pick one above first."
+				"cliLoginNoEnvironment": "This agent has no environment set — pick one above first.",
+				"restrictProjectsLabel": "Restrict to specific projects",
+				"restrictProjectsHint": "When on, the agent can only be added to, and run in, the selected projects.",
+				"allowedProjectsSelected_one": "{{count}} project selected",
+				"allowedProjectsSelected_other": "{{count}} projects selected",
+				"loadMoreProjects": "Load more projects"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} server configured",
@@ -645,6 +650,7 @@
 			},
 			"chatSession": "Chat session",
 			"taskSession": "Task session",
+			"task": "Task",
 			"pr": "PR",
 			"connect": "Connect",
 			"conversationEnded": "This conversation has ended.",
@@ -2204,6 +2210,7 @@
 		"usageTitle": "{{tokens}} tokens · {{cost}}",
 		"prOpened": "PR opened",
 		"moreActions": "More actions",
+		"openTask": "Open task",
 		"rename": {
 			"menuLabel": "Rename",
 			"dialogTitle": "Rename conversation",
@@ -2263,7 +2270,18 @@
 			"assigneeQuickFilter": {
 				"label": "Filter by assignee",
 				"filterBy": "Filter by {{name}}",
+				"unassigned": "Unassigned",
+				"more": "Show {{count}} more",
 				"clear": "Clear"
+			},
+			"quickFilters": {
+				"label": "Quick filters",
+				"type": "Type",
+				"status": "Status",
+				"epic": "Epic",
+				"noEpic": "No epic",
+				"loadMoreEpics": "Load more epics",
+				"clear": "Clear filters"
 			},
 			"pluginNotAvailable": "Plugin not available",
 			"columnsTruncated": "Only the first {{max}} columns are shown; some tasks are not in any column. Narrow the view with a filter to see the rest.",

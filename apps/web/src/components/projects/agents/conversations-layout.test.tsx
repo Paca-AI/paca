@@ -38,9 +38,20 @@ vi.mock("@tanstack/react-router", async () => {
 		Link: ({
 			children,
 			to,
+			params,
 			...rest
-		}: ComponentProps<"a"> & Record<string, unknown>) => (
-			<a href={typeof to === "string" ? to : undefined} {...rest}>
+		}: ComponentProps<"a"> & {
+			to?: unknown;
+			params?: Record<string, string>;
+		}) => (
+			<a
+				href={
+					typeof to === "string"
+						? to.replace(/\$(\w+)/g, (_, name) => params?.[name] ?? "")
+						: undefined
+				}
+				{...rest}
+			>
 				{children}
 			</a>
 		),
@@ -210,6 +221,55 @@ describe("ConversationsLayout", () => {
 			expect(
 				await screen.findByRole("button", { name: "More actions" }),
 			).toBeInTheDocument();
+		});
+	});
+
+	describe("task link", () => {
+		it("turns the trigger label into a link to the task", async () => {
+			conversationItemsRef.current = [
+				fakeConversation({
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			const link = await screen.findByRole("link", { name: "Task" });
+			expect(link).toHaveAttribute("href", "/projects/proj-1/tasks/task-9");
+			expect(link).toHaveAttribute("title", "Open task");
+		});
+
+		it("keeps the trigger label as plain text for a conversation without a task", async () => {
+			conversationItemsRef.current = [
+				fakeConversation({ title: "Plain chat" }),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			await screen.findByText("Plain chat");
+			expect(screen.getByText("Chat")).not.toHaveAttribute("href");
+			expect(screen.queryByTitle("Open task")).not.toBeInTheDocument();
+		});
+
+		it("keeps the conversation and the task as separate links, not nested", async () => {
+			conversationItemsRef.current = [
+				fakeConversation({
+					title: "Fix the login bug",
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			const conversation = await screen.findByRole("link", {
+				name: "Fix the login bug",
+			});
+			expect(conversation).toHaveAttribute(
+				"href",
+				"/projects/proj-1/conversations/conv-1",
+			);
+			expect(conversation.querySelector("a")).toBeNull();
+			expect(
+				screen.getByRole("link", { name: "Task" }).closest("a a"),
+			).toBeNull();
 		});
 	});
 });

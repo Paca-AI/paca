@@ -793,3 +793,69 @@ func TestCompleteSprint_MoveToSprintWrongProject_ReturnsNotFound(t *testing.T) {
 func (r *fakeTaskRepo) ListGroupColumns(_ context.Context, _ uuid.UUID, _ taskdom.TaskFilter, _, _ string) ([]taskdom.GroupColumn, error) {
 	return nil, nil
 }
+
+func TestCreateSprint_EndBeforeStart(t *testing.T) {
+	ctx := context.Background()
+	svc := sprintsvc.New(newFakeSprintRepo(), newFakeTaskRepo(), nil)
+	start := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	_, err := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{
+		ProjectID: uuid.New(), Name: "Reversed", StartDate: &start, EndDate: &end,
+	})
+	if !errors.Is(err, sprintdom.ErrSprintDateRangeInvalid) {
+		t.Fatalf("expected ErrSprintDateRangeInvalid, got %v", err)
+	}
+
+	// A one-day sprint ends on the day it starts.
+	if _, err := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{
+		ProjectID: uuid.New(), Name: "One day", StartDate: &start, EndDate: &start,
+	}); err != nil {
+		t.Fatalf("same start and end rejected: %v", err)
+	}
+}
+
+func TestUpdateSprint_EndBeforeStoredStart(t *testing.T) {
+	ctx := context.Background()
+	svc := sprintsvc.New(newFakeSprintRepo(), newFakeTaskRepo(), nil)
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	sp, err := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{
+		ProjectID: uuid.New(), Name: "S", StartDate: &start, EndDate: &end,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Only end_date is sent; it is checked against the stored start date.
+	early := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	earlyPtr := &early
+	if _, err := svc.UpdateSprint(ctx, sp.ProjectID, sp.ID, sprintdom.UpdateSprintInput{EndDate: &earlyPtr}); !errors.Is(err, sprintdom.ErrSprintDateRangeInvalid) {
+		t.Fatalf("end before stored start: expected ErrSprintDateRangeInvalid, got %v", err)
+	}
+
+	late := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	latePtr := &late
+	if _, err := svc.UpdateSprint(ctx, sp.ProjectID, sp.ID, sprintdom.UpdateSprintInput{StartDate: &latePtr}); !errors.Is(err, sprintdom.ErrSprintDateRangeInvalid) {
+		t.Fatalf("start after stored end: expected ErrSprintDateRangeInvalid, got %v", err)
+	}
+}
+
+func TestUpdateSprint_RenameKeepsWorkingOnAReversedSprint(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeSprintRepo()
+	svc := sprintsvc.New(repo, newFakeTaskRepo(), nil)
+	sp, err := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{ProjectID: uuid.New(), Name: "Old"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A sprint saved before the check existed may already end before it starts.
+	start := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	repo.sprints[sp.ID].StartDate, repo.sprints[sp.ID].EndDate = &start, &end
+
+	updated, err := svc.UpdateSprint(ctx, sp.ProjectID, sp.ID, sprintdom.UpdateSprintInput{Name: "Renamed"})
+	if err != nil || updated.Name != "Renamed" {
+		t.Fatalf("a rename that leaves the dates alone must apply: %v %v", updated, err)
+	}
+}

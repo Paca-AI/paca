@@ -466,7 +466,11 @@
 				"cliLoginNoEnvironment": "该智能体尚未设置环境 — 请先在上方选择一个环境。",
 				"descriptionLabel": "描述",
 				"descriptionPlaceholder": "此代理的用途是什么？",
-				"descriptionHint": "在自动模式下，当 Jev 决定由哪个代理处理聊天或是否为其分配任务时会显示此内容。提供商和模型会自动添加。"
+				"descriptionHint": "在自动模式下，当 Jev 决定由哪个代理处理聊天或是否为其分配任务时会显示此内容。提供商和模型会自动添加。",
+				"restrictProjectsLabel": "仅限特定项目",
+				"restrictProjectsHint": "开启后，该智能体只能添加到所选项目并在其中运行。",
+				"allowedProjectsSelected_other": "已选择 {{count}} 个项目",
+				"loadMoreProjects": "加载更多项目"
 			},
 			"mcp": {
 				"serverCount_one": "已配置 {{count}} 个服务器",
@@ -645,6 +649,7 @@
 			},
 			"chatSession": "聊天会话",
 			"taskSession": "任务会话",
+			"task": "任务",
 			"pr": "PR",
 			"connect": "连接",
 			"conversationEnded": "此对话已结束。",
@@ -2204,6 +2209,7 @@
 		"usageTitle": "{{tokens}} 个令牌 · {{cost}}",
 		"prOpened": "PR 已创建",
 		"moreActions": "更多操作",
+		"openTask": "打开任务",
 		"rename": {
 			"menuLabel": "重命名",
 			"dialogTitle": "重命名对话",
@@ -2263,7 +2269,18 @@
 			"assigneeQuickFilter": {
 				"label": "按负责人筛选",
 				"filterBy": "按 {{name}} 筛选",
+				"unassigned": "未分配",
+				"more": "再显示 {{count}} 人",
 				"clear": "清除"
+			},
+			"quickFilters": {
+				"label": "快速筛选",
+				"type": "类型",
+				"status": "状态",
+				"epic": "史诗",
+				"noEpic": "无史诗",
+				"loadMoreEpics": "加载更多史诗",
+				"clear": "清除筛选"
 			},
 			"pluginNotAvailable": "插件不可用",
 			"columnsTruncated": "仅显示前 {{max}} 列；部分任务不在任何列中。请使用筛选器缩小视图范围以查看其余任务。",

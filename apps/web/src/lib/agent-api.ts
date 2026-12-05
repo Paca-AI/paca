@@ -180,6 +180,8 @@ export type AgentScope = "project" | "global";
 
 export interface Agent {
 	id: string;
+	// Global agents, from the /admin/agents endpoints only. null: unrestricted.
+	allowed_project_ids?: string[] | null;
 	// Null for a global-scope agent.
 	project_id?: string | null;
 	agent_scope: AgentScope;
@@ -346,6 +348,8 @@ export interface AgentListOptions {
 	search?: string;
 	/** Only these agents (at most AGENTS_MAX_IDS) — a batch lookup. */
 	ids?: string[];
+	/** GET /agents only: agents whose project allowlist permits this project. */
+	allowedInProject?: string;
 	cursor?: string;
 	pageSize?: number;
 }
@@ -358,6 +362,7 @@ function agentListParams(
 	};
 	if (opts.search?.trim()) params.search = opts.search.trim();
 	if (opts.ids?.length) params.ids = opts.ids.join(",");
+	if (opts.allowedInProject) params.allowed_in_project = opts.allowedInProject;
 	if (opts.cursor) params.cursor = opts.cursor;
 	return params;
 }
@@ -533,6 +538,8 @@ export async function createGlobalAgent(
 }
 
 export interface UpdateGlobalAgentPayload {
+	// Omit to leave unchanged; null lifts the restriction.
+	allowed_project_ids?: string[] | null;
 	name?: string;
 	handle?: string;
 	description?: string;
@@ -1778,11 +1785,21 @@ export const globalAgentsInfiniteQueryOptions = (search = "") =>
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 	});
 
-export const chattableAgentsInfiniteQueryOptions = (search = "") =>
+/** allowedInProject narrows the list to agents whose project allowlist permits
+ *  that project — for the invite picker. */
+export const chattableAgentsInfiniteQueryOptions = (
+	search = "",
+	allowedInProject?: string,
+) =>
 	infiniteQueryOptions({
-		queryKey: [...globalAgentsKey, "chattable", search] as const,
+		queryKey: [
+			...globalAgentsKey,
+			"chattable",
+			search,
+			allowedInProject ?? null,
+		] as const,
 		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
-			listChattableAgents({ search, cursor: pageParam }),
+			listChattableAgents({ search, cursor: pageParam, allowedInProject }),
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 	});

@@ -51,6 +51,10 @@ import {
 	getProjectRoleTools,
 	handleProjectMemberTool,
 } from "./member-tools.js";
+import {
+	getProjectActivityTools,
+	handleProjectActivityTool,
+} from "./project-activity-tools.js";
 import { getProjectTools, handleProjectTool } from "./project-tools.js";
 import { getRepoTools, handleRepoTool } from "./repo-tools.js";
 import { getSearchTools, handleSearchTool } from "./search-tools.js";
@@ -83,6 +87,7 @@ import {
 export function getAllTools(): Tool[] {
 	return [
 		...getProjectTools(),
+		...getProjectActivityTools(),
 		...getTaskTools(),
 		...getSprintTools(),
 		...getFilesystemDocTools(),
@@ -138,6 +143,11 @@ export async function handleToolCall(
 			name === "delete_project"
 		) {
 			return handleProjectTool(name, args, clients.apiClient);
+		}
+
+		// Project activity log tool
+		if (name === "list_project_activities") {
+			return handleProjectActivityTool(name, args, clients.apiClient);
 		}
 
 		// Task tools

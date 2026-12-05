@@ -71,7 +71,7 @@ Claude Desktop provides the most seamless integration with the Paca MCP server.
 
 **Usage in Claude Desktop:**
 
-Once configured, Claude will automatically have access to all 81 Paca tools. You can ask Claude to:
+Once configured, Claude will automatically have access to all 85 Paca tools. You can ask Claude to:
 
 - "List all projects in my Paca workspace"
 - "Create a new task for user authentication"
@@ -149,9 +149,9 @@ console.log("Projects:", result.content);
 
 ## Available Tools
 
-The Paca MCP server provides **81 tools** across **16 categories**:
+The Paca MCP server provides **85 tools** across **16 categories**:
 
-- 📁 **Project Management** (5 tools): Create, read, update, delete projects
+- 📁 **Project Management** (6 tools): Create, read, update, delete projects and read a project's activity log
 - ✅ **Task Management** (6 tools): Full task lifecycle management
 - 🏃 **Sprint Management** (6 tools): Complete sprint workflow
 - 📄 **Document Management** (5 tools): Document CRUD operations

@@ -3,6 +3,7 @@ package agentdom
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,9 +31,13 @@ type Agent struct {
 	// acting with no project context. Only populated for AgentScopeGlobal
 	// agents (by ListGlobalAgents, FindAgentByID and CreateGlobalAgent); empty
 	// means no platform-wide permissions.
-	Roles  []roledom.Summary
-	Name   string
-	Handle string
+	Roles []roledom.Summary
+	// AllowedProjectIDs restricts which projects a global agent may be
+	// invited into and run in. nil means unrestricted; an empty list means no
+	// project at all. Ignored for project-scoped agents.
+	AllowedProjectIDs *[]uuid.UUID
+	Name              string
+	Handle            string
 	// Description is free text describing what this agent is for. Shown to
 	// Jev (the AI decision API, see internal/platform/jev) as the criteria
 	// description when deciding which agent should handle a chat in Auto
@@ -585,4 +590,13 @@ type AgentChatSession struct {
 	LastMessageAt  *time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+}
+
+// AllowsProject reports whether the agent may be used in projectID, see
+// Agent.AllowedProjectIDs.
+func (a *Agent) AllowsProject(projectID uuid.UUID) bool {
+	if a.AgentScope != AgentScopeGlobal || a.AllowedProjectIDs == nil {
+		return true
+	}
+	return slices.Contains(*a.AllowedProjectIDs, projectID)
 }

@@ -172,6 +172,15 @@ func (h *AgentHandler) toAgentResponse(ctx context.Context, ag *agentdom.Agent) 
 	return resp
 }
 
+// toGlobalAgentResponse is toAgentResponse plus the fields only the
+// /admin/agents endpoints show.
+func (h *AgentHandler) toGlobalAgentResponse(ctx context.Context, ag *agentdom.Agent) dto.AgentResponse {
+	resp := h.toAgentResponse(ctx, ag)
+	// Marshalling a UUID slice cannot fail; nil encodes as null.
+	resp.AllowedProjectIDs, _ = json.Marshal(ag.AllowedProjectIDs)
+	return resp
+}
+
 // toChattableAgentResponse is toAgentResponse for the reduced view any
 // signed-in caller may read.
 func (h *AgentHandler) toChattableAgentResponse(ctx context.Context, ag *agentdom.Agent) dto.ChattableAgentResponse {
@@ -194,6 +203,13 @@ func parseAgentListParams(r *http.Request) (filter agentdom.AgentFilter, cursor 
 	filter.Search = strings.TrimSpace(q.Get("search"))
 	if filter.IDs, err = parseIDsParam(r); err != nil {
 		return filter, nil, 0, err
+	}
+	if v := q.Get("allowed_in_project"); v != "" {
+		id, perr := uuid.Parse(v)
+		if perr != nil {
+			return filter, nil, 0, apierr.New(apierr.CodeBadRequest, "allowed_in_project must be a project id")
+		}
+		filter.AllowedInProject = &id
 	}
 	cursor = parseCursorParam(r)
 	pageSize, err = parsePageSize(r, 30, 100)
@@ -449,7 +465,7 @@ func (h *AgentHandler) DeleteAgent(w http.ResponseWriter, r *http.Request) {
 // the global agents with their full configuration, ordered by name (see
 // parseAgentListParams for search/ids/page_size/cursor).
 func (h *AgentHandler) ListGlobalAgents(w http.ResponseWriter, r *http.Request) {
-	listGlobalAgentPage(h, w, r, h.toAgentResponse)
+	listGlobalAgentPage(h, w, r, h.toGlobalAgentResponse)
 }
 
 // ListChattableAgents handles GET /agents — the same page of global agents as
@@ -497,7 +513,7 @@ func (h *AgentHandler) GetGlobalAgent(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+	presenter.OK(w, r, h.toGlobalAgentResponse(r.Context(), a))
 }
 
 // CreateGlobalAgent handles POST /admin/agents.
@@ -565,6 +581,7 @@ func (h *AgentHandler) CreateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		GitCommitterEmail: req.GitCommitterEmail,
 		DockerEnabled:     req.DockerEnabled,
 		CreatedBy:         &callerID,
+		AllowedProjectIDs: req.AllowedProjectIDs,
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: dto.AssignedCommentWindowOrDefault(req.AssignedCommentWindowMinutes),
@@ -573,7 +590,7 @@ func (h *AgentHandler) CreateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, h.toAgentResponse(r.Context(), a))
+	presenter.Created(w, r, h.toGlobalAgentResponse(r.Context(), a))
 }
 
 // UpdateGlobalAgent handles PATCH /admin/agents/:agentId.
@@ -588,7 +605,13 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		presenter.Error(w, r, err)
 		return
 	}
+	allowlist, err := req.ProjectAllowlist()
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "allowed_project_ids must be null or a list of project ids"))
+		return
+	}
 	a, err := h.svc.UpdateGlobalAgent(r.Context(), agentID, agentdom.UpdateAgentInput{
+		AllowedProjectIDs: allowlist,
 		Name:              req.Name,
 		Handle:            req.Handle,
 		Description:       req.Description,
@@ -615,7 +638,7 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+	presenter.OK(w, r, h.toGlobalAgentResponse(r.Context(), a))
 }
 
 // DeleteGlobalAgent handles DELETE /admin/agents/:agentId.

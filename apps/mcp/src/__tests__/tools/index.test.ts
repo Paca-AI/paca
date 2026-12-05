@@ -10,6 +10,12 @@ vi.mock("../../tools/project-tools.js", () => ({
 		.fn()
 		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
 }));
+vi.mock("../../tools/project-activity-tools.js", () => ({
+	getProjectActivityTools: vi.fn(() => [{ name: "list_project_activities" }]),
+	handleProjectActivityTool: vi
+		.fn()
+		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
+}));
 vi.mock("../../tools/task-tools.js", () => ({
 	getTaskTools: vi.fn(() => [
 		{ name: "list_tasks" },
@@ -154,6 +160,7 @@ import { handleDocMirrorTool } from "../../tools/doc-mirror-tools.js";
 import { handleFilesystemDocTool } from "../../tools/filesystem-doc-tools.js";
 import { getAllTools, handleToolCall } from "../../tools/index.js";
 import { handleProjectMemberTool } from "../../tools/member-tools.js";
+import { handleProjectActivityTool } from "../../tools/project-activity-tools.js";
 import { handleProjectTool } from "../../tools/project-tools.js";
 import { handleRepoTool } from "../../tools/repo-tools.js";
 import { handleSearchTool } from "../../tools/search-tools.js";
@@ -193,6 +200,7 @@ describe("getAllTools", () => {
 	it("includes tools from every domain module", () => {
 		const names = getAllTools().map((t) => t.name);
 		expect(names).toContain("list_projects");
+		expect(names).toContain("list_project_activities");
 		expect(names).toContain("list_tasks");
 		expect(names).toContain("list_sprints");
 		expect(names).toContain("list_docs");
@@ -231,6 +239,20 @@ describe("handleToolCall – project tool routing", () => {
 		expect(handleProjectTool).toHaveBeenCalledWith(
 			"get_project",
 			{ project_id: "p1" },
+			stubClients.apiClient,
+		);
+	});
+});
+
+describe("handleToolCall – project activity routing", () => {
+	it("routes list_project_activities to handleProjectActivityTool", async () => {
+		await handleToolCall(
+			makeRequest("list_project_activities", { projectId: "p1" }),
+			stubClients,
+		);
+		expect(handleProjectActivityTool).toHaveBeenCalledWith(
+			"list_project_activities",
+			{ projectId: "p1" },
 			stubClients.apiClient,
 		);
 	});

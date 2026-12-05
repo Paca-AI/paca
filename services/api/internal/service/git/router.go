@@ -264,15 +264,48 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 		byID[a.ID] = a
 	}
 
-	// Loop prevention: bots never start runs, except CI reporting on a pull
-	// request an agent owns (a check is a bot by nature).
-	if ev.Actor.Kind == gitprovider.ActorBot && ev.Kind != gitprovider.EventCheck {
+	// Loop prevention: bots never start runs, except reporting on a pull
+	// request an agent owns — a check is a bot by nature, and so is every
+	// review bot, so review feedback reaches the owner it reviews for.
+	botFeedback := ev.Actor.Kind == gitprovider.ActorBot &&
+		(ev.Kind == gitprovider.EventComment || ev.Kind == gitprovider.EventReview)
+	if ev.Actor.Kind == gitprovider.ActorBot && ev.Kind != gitprovider.EventCheck && !botFeedback {
 		out.ignore("event caused by a bot")
 		return nil, nil
 	}
 
 	var wanted []decision
 	add := func(a AgentRef, t gitdom.TriggerKind) { wanted = append(wanted, decision{agent: a, trigger: t}) }
+	// Never wake an agent with Paca's own post. The comment index names the
+	// agent behind a comment Paca indexed; the footer covers the rest — inline
+	// review comments, status and automation notes, and posts made through a
+	// token, which come back from the platform with a human author.
+	selfPost := func(a AgentRef) bool {
+		if r.postedByAgent(ctx, repo, ev, a.ID) {
+			return true
+		}
+		credit, paca := pacaPoster(ev.Text)
+		if !paca {
+			return false
+		}
+		// Paca's own note asks nobody for anything.
+		if credit == "" {
+			return true
+		}
+		// A footer crediting another agent is that agent's hand-off, not a loop.
+		if !strings.EqualFold(credit, a.Name) {
+			return false
+		}
+		// Display names are not unique, so the footer only settles it when no
+		// other project agent carries the same name; otherwise it fails open and
+		// a same-named agent's hand-off is not swallowed.
+		for _, other := range agents {
+			if other.ID != a.ID && strings.EqualFold(other.Name, a.Name) {
+				return false
+			}
+		}
+		return true
+	}
 
 	endpointAgent, err := r.endpointAgent(ctx, in.EndpointKey)
 	if err != nil {
@@ -299,6 +332,10 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 				out.ignore("addressed, but the project has no responder agent")
 				return nil, nil
 			}
+			if selfPost(a) {
+				out.ignore("%s posted this comment itself", a.Handle)
+				return nil, nil
+			}
 			add(a, trigger)
 			break
 		}
@@ -316,6 +353,10 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 		}
 		if owner == nil {
 			out.ignore("not addressed to an agent and not on an agent's pull request")
+			return nil, nil
+		}
+		if selfPost(*owner) {
+			out.ignore("%s posted this comment itself", owner.Handle)
 			return nil, nil
 		}
 		add(*owner, gitdom.TriggerOwnCRFeedback)
@@ -444,9 +485,10 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 		enabled = append(enabled, d)
 	}
 
-	// Who may start a run: a person with enough access. CI reporting on an
-	// agent's own pull request and a reviewer agent on a same-repository pull
-	// request are exempt; a fork's author is not.
+	// Who may start a run: a person with enough access. CI reporting and a
+	// reviewer bot's feedback on an agent's own pull request are exempt — a
+	// bot is never a collaborator; a reviewer agent on a same-repository pull
+	// request is too; a fork's author is not.
 	var permitted []decision
 	for _, d := range enabled {
 		need := gitprovider.Permission(settings.MinActorPermission)
@@ -454,6 +496,7 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 			need = gitprovider.Permission(gitdom.DefaultMinActorPermission)
 		}
 		exempt := d.trigger == gitdom.TriggerCIFailure ||
+			(botFeedback && d.trigger == gitdom.TriggerOwnCRFeedback) ||
 			(d.trigger == gitdom.TriggerAutoReview && (ev.Subject == nil || ev.Subject.Head == nil || !ev.Subject.Head.FromFork))
 		if !exempt {
 			perm, err := r.actorPermission(ctx, repo, d.agent, ev)
@@ -568,6 +611,22 @@ func (r *Router) labelTarget(ctx context.Context, repo *gitdom.Repository, label
 		}
 	}
 	return AgentRef{}, false, nil
+}
+
+// postedByAgent reports whether Paca recorded this comment as one the agent
+// posted, so a bot's own comment never wakes it again.
+func (r *Router) postedByAgent(ctx context.Context, repo *gitdom.Repository, ev *gitprovider.Event, agentID uuid.UUID) bool {
+	if ev.Location == nil || ev.Location.CommentID == "" {
+		return false
+	}
+	ic, err := r.svc.store.FindIndexedComment(ctx, repo.ID, ev.Location.CommentID)
+	if err != nil {
+		if !errors.Is(err, gitdom.ErrNotFound) {
+			r.log.Warn("git router: read comment index", "comment", ev.Location.CommentID, "error", err)
+		}
+		return false
+	}
+	return ic.AgentID != nil && *ic.AgentID == agentID
 }
 
 // crOwner is the agent that opened the pull request through Paca.

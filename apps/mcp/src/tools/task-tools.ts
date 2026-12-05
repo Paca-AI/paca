@@ -85,7 +85,9 @@ Parent Task: ${task.parent_task_id || "None"}
 Importance: ${task.importance}
 Story Points: ${task.story_points ?? "None"}
 Tags: ${task.tags && task.tags.length > 0 ? task.tags.join(", ") : "None"}
-Due Date: ${task.due_date || "None"}`;
+Due Date: ${task.due_date || "None"}
+Created: ${task.created_at}
+Updated: ${task.updated_at}`;
 }
 
 /**
@@ -116,7 +118,7 @@ export function getTaskTools(): Tool[] {
 							"Number of tasks to return per page (1–200, default 20). Use smaller values for faster responses when you only need a few tasks.",
 					},
 					sprintId: {
-						type: "string",
+						type: ["string", "null"],
 						description:
 							"Filter tasks by sprint ID. Pass null to list backlog tasks.",
 					},

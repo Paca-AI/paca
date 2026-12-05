@@ -101,11 +101,13 @@ export function getSprintTools(): Tool[] {
 					},
 					startDate: {
 						type: "string",
-						description: "The start date (ISO 8601 format)",
+						description:
+							"The start date as an RFC 3339 timestamp, e.g. 2026-10-31T00:00:00Z (a date-only value is rejected).",
 					},
 					endDate: {
 						type: "string",
-						description: "The end date (ISO 8601 format)",
+						description:
+							"The end date as an RFC 3339 timestamp, e.g. 2026-11-14T00:00:00Z (a date-only value is rejected).",
 					},
 					goal: {
 						type: ["string", "null"],
@@ -137,11 +139,13 @@ export function getSprintTools(): Tool[] {
 					},
 					startDate: {
 						type: "string",
-						description: "The new start date (ISO 8601 format)",
+						description:
+							"The new start date as an RFC 3339 timestamp, e.g. 2026-10-31T00:00:00Z (a date-only value is rejected).",
 					},
 					endDate: {
 						type: "string",
-						description: "The new end date (ISO 8601 format)",
+						description:
+							"The new end date as an RFC 3339 timestamp, e.g. 2026-11-14T00:00:00Z (a date-only value is rejected).",
 					},
 					goal: {
 						type: ["string", "null"],

@@ -268,6 +268,7 @@ services:
       # Requests per minute per client IP on each login/password/SSO endpoint
       # (refresh gets 3x). 0 disables.
       AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
+      AUTOMATION_RUN_RETENTION_DAYS: ${AUTOMATION_RUN_RETENTION_DAYS:-0}
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required — set it in your .env file}
@@ -295,6 +296,7 @@ services:
       PLUGINS_MCP_DIR: /plugins-mcp
       PLUGINS_SKILLS_DIR: /plugins-skills
       PLUGIN_FETCH_PRIVATE_HOSTS: ${PLUGIN_FETCH_PRIVATE_HOSTS:-}
+      PLUGIN_FETCH_ALLOW_CGNAT: ${PLUGIN_FETCH_ALLOW_CGNAT:-false}
       JEV_PRIVATE_HOSTS: ${JEV_PRIVATE_HOSTS:-}
       # Where the API calls into agent-runner's internal-only routes
       # (/agent-bridge/status, /agent-bridge/disconnect, /llm/models). The

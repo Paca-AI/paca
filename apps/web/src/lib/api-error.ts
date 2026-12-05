@@ -204,6 +204,9 @@ export const ApiErrorCode = {
 	// can't start: see conversation-to-thread-messages.ts.
 	AgentDefaultEnvironmentRequiredForCLIProvider:
 		"AGENT_DEFAULT_ENVIRONMENT_REQUIRED_FOR_CLI_PROVIDER",
+	// Sent when inviting or running a global agent in a project its own
+	// allowlist excludes — see allowed-projects-field.tsx.
+	AgentProjectNotAllowed: "AGENT_PROJECT_NOT_ALLOWED",
 	// Sent from AddSkill when the skill name collides with one of Paca's own
 	// internal scaffolding names, or is malformed ("."/".."/contains a path
 	// separator) — see agent-detail.tsx's AddSkillDialog.

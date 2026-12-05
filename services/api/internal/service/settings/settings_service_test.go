@@ -430,3 +430,22 @@ func TestUpdateSettings_FeedbackEnabled(t *testing.T) {
 		t.Fatal("FeedbackEnabled = false after enabling")
 	}
 }
+
+func TestUpdateSettings_BrandName_LimitCountsCharacters(t *testing.T) {
+	svc := settingssvc.New(newFakeSettingsRepo(&settingsdom.WorkspaceSettings{}))
+	// 100 characters but 300 bytes: within the 100-character limit.
+	atLimit := strings.Repeat("界", 100)
+
+	ws, err := svc.UpdateSettings(context.Background(), &atLimit, nil, nil, nil, uuid.New())
+	if err != nil {
+		t.Fatalf("100-character name rejected: %v", err)
+	}
+	if ws.BrandName == nil || *ws.BrandName != atLimit {
+		t.Errorf("expected BrandName %q, got %v", atLimit, ws.BrandName)
+	}
+
+	overLimit := strings.Repeat("界", 101)
+	if _, err := svc.UpdateSettings(context.Background(), &overLimit, nil, nil, nil, uuid.New()); !errors.Is(err, settingsdom.ErrBrandNameTooLong) {
+		t.Fatalf("101-character name: expected ErrBrandNameTooLong, got %v", err)
+	}
+}

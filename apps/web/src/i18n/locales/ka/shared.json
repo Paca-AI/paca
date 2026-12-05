@@ -1,0 +1,248 @@
+{
+	"activityPane": {
+		"resize": "აქტივობის პანელის ზომის შეცვლა",
+		"title": "აქტივობა",
+		"actions": "ჩანაწერის მოქმედებები",
+		"empty": "აქტივობა ჯერ არ არის",
+		"emptyComments": "კომენტარები ჯერ არ არის",
+		"showAllActivity": "მთელი აქტივობის ჩვენება",
+		"filter": {
+			"label": "აქტივობის ფილტრი",
+			"comments": "კომენტარები",
+			"all": "მთელი აქტივობა"
+		},
+		"editingComment": "კომენტარის რედაქტირება...",
+		"cancel": "გაუქმება",
+		"sendHint": "⌘↵ გასაგზავნად",
+		"systemActor": "სისტემა",
+		"editing": "რედაქტირება",
+		"edit": "რედაქტირება",
+		"delete": "წაშლა",
+		"viewDiff": "განსხვავების ნახვა",
+		"revert": "დაბრუნება",
+		"errors": {
+			"revertFailed": "დაბრუნება ვერ მოხერხდა. სცადეთ ხელახლა."
+		}
+	},
+	"contentDiff": {
+		"emptyLine": "(ცარიელი ხაზი)",
+		"noDifferences": "ტექსტში განსხვავება არ არის",
+		"diffTooLarge": "განსხვავება ძალიან დიდია გადახედვისთვის ({{lines}} ხაზი)",
+		"collapsedLines": "დამალულია {{count}} უცვლელი ხაზი",
+		"changeDiff": "ცვლილების განსხვავება",
+		"removed": "წაშლილი",
+		"added": "დამატებული"
+	},
+	"home": {
+		"updateBanner": {
+			"title": "ხელმისაწვდომია განახლება",
+			"upstream": "Paca-მ გამოუშვა {{version}}.",
+			"fork": "ხელმისაწვდომია თქვენი ვერსია {{version}}.",
+			"current": "თქვენ იყენებთ {{version}}-ს.",
+			"viewRelease": "რელიზის ნახვა",
+			"dismiss": "დახურვა"
+		},
+		"greeting": {
+			"morning": "დილა მშვიდობისა",
+			"afternoon": "შუადღე მშვიდობისა",
+			"evening": "საღამო მშვიდობისა",
+			"fallbackName": "მეგობარო"
+		},
+		"summary": {
+			"noneAssigned": "თქვენზე არაფერია მინიჭებული",
+			"assigned_one": "თქვენზე მინიჭებულია {{formatted}} ამოცანა",
+			"assigned_other": "თქვენზე მინიჭებულია {{formatted}} ამოცანა",
+			"overdue_one": "{{count}} ვადაგადაცილებული",
+			"overdue_other": "{{count}} ვადაგადაცილებული",
+			"dueThisWeek_one": "{{count}} ვადით ამ კვირაში",
+			"dueThisWeek_other": "{{count}} ვადით ამ კვირაში"
+		},
+		"hero": {
+			"subtitleEmpty": "თქვენი სამუშაო სივრცე მზადაა. შექმენით პროექტი, მოიწვიეთ გუნდი და დაიწყეთ მუშაობა.",
+			"newProject": "ახალი პროექტი"
+		},
+		"stats": {
+			"projects": {
+				"label": "პროექტები",
+				"subEmpty": "პროექტები ჯერ არ არის",
+				"subActive": "{{count}} აქტიური"
+			},
+			"openTasks": {
+				"label": "ღია ამოცანები",
+				"sub": "ყველა პროექტში",
+				"subAssigned_one": "{{formatted}} მინიჭებულია თქვენზე",
+				"subAssigned_other": "{{formatted}} მინიჭებულია თქვენზე"
+			},
+			"teamMembers": {
+				"label": "გუნდის წევრები",
+				"sub": "თქვენი ჩათვლით"
+			},
+			"aiAgents": {
+				"label": "AI აგენტები",
+				"sub": "არცერთი არ არის კონფიგურირებული",
+				"subActive": "{{count}} კონფიგურირებული",
+				"setUp": "დაყენება"
+			},
+			"delta": "{{value}} ამ კვირაში",
+			"noChange": "ამ კვირაში ცვლილება არ არის",
+			"trendLabel_one": "{{label}} ბოლო დღის განმავლობაში",
+			"trendLabel_other": "{{label}} ბოლო {{count}} დღის განმავლობაში"
+		},
+		"myTasks": {
+			"title": "ჩემი ამოცანები",
+			"subtitle": "თქვენზე მინიჭებული ღია ამოცანები ყველა პროექტში",
+			"emptyTitle": "ყველაფერი შესრულებულია",
+			"emptyDescription": "ამჟამად თქვენზე ღია ამოცანები არ არის მინიჭებული.",
+			"loadError": "თქვენი ამოცანები ვერ ჩაიტვირთა. სცადეთ ხელახლა.",
+			"loadMore": "მეტის ჩატვირთვა",
+			"loading": "იტვირთება…",
+			"filterLabel": "ფილტრი სტატუსით",
+			"filterAll": "ყველა"
+		},
+		"dueSoon": {
+			"title": "ვადა ახლოვდება",
+			"subtitle_one": "თქვენი ამოცანები, რომელთა ვადაც მომდევნო დღეში იწურება",
+			"subtitle_other": "თქვენი ამოცანები, რომელთა ვადაც მომდევნო {{count}} დღეში იწურება",
+			"empty": "თქვენს ამოცანებს ვადა მალე არ ეწურება.",
+			"overdue_one": "{{count}} დღით ვადაგადაცილებული",
+			"overdue_other": "{{count}} დღით ვადაგადაცილებული",
+			"today": "ვადა დღეს",
+			"tomorrow": "ვადა ხვალ",
+			"inDays_one": "ვადა {{count}} დღეში",
+			"inDays_other": "ვადა {{count}} დღეში"
+		},
+		"waitingTasks": {
+			"title": "მოლოდინში მყოფი ამოცანები",
+			"description": "ღია ამოცანები ყველაზე ძველი აქტივობით, ყველა თქვენს პროექტში",
+			"subtitle": "დალაგებულია ბოლო აქტივობით",
+			"columns": "სვეტები",
+			"showCount": "ჩვენება: {{count}}",
+			"emptyTitle": "არაფერი არ არის გაჭედილი",
+			"emptyDescription": "ამჟამად არცერთი ღია ამოცანა არავის ელოდება.",
+			"loadError": "მოლოდინში მყოფი ამოცანები ვერ ჩაიტვირთა. სცადეთ ხელახლა.",
+			"moreHidden": "მოლოდინში მყოფი სხვა ამოცანები არ ჩანს"
+		},
+		"projectsSection": {
+			"title": "პროექტები",
+			"countInWorkspace_one": "{{count}} პროექტი თქვენს სამუშაო სივრცეში",
+			"countInWorkspace_other": "{{count}} პროექტი თქვენს სამუშაო სივრცეში",
+			"newShort": "ახალი",
+			"newProjectCard": "ახალი პროექტი",
+			"loadMore": "მეტი პროექტის ჩატვირთვა",
+			"loadingMore": "იტვირთება…"
+		},
+		"projectCard": {
+			"noDescription": "აღწერა არ არის"
+		},
+		"gettingStarted": {
+			"title": "დაწყება",
+			"progress": "{{completed}} / {{total}}",
+			"subtitle": "შეასრულეთ ეს ნაბიჯები, რომ Paca-ს ყველა შესაძლებლობა გამოიყენოთ.",
+			"steps": {
+				"createProject": {
+					"title": "შექმენით პირველი პროექტი",
+					"description": "მოაწყვეთ scrumban დაფა გუნდის სამუშაოს სამართავად."
+				},
+				"inviteTeam": {
+					"title": "მოიწვიეთ გუნდი",
+					"description": "დაამატეთ თანამშრომლები და მიანიჭეთ როლები."
+				},
+				"configureAgent": {
+					"title": "დააკონფიგურირეთ AI აგენტი",
+					"description": "დააკავშირეთ AI, რომ ამოცანები დამოუკიდებლად შეასრულოს."
+				},
+				"runSprint": {
+					"title": "ჩაატარეთ პირველი სპრინტი",
+					"description": "გაატარეთ ამოცანები ციკლში: დაგეგმვა → მოქმედება → შემოწმება → მორგება."
+				}
+			}
+		},
+		"quickActions": {
+			"title": "სწრაფი მოქმედებები",
+			"newProject": {
+				"label": "ახალი პროექტი",
+				"description": "scrumban დაფის შექმნა"
+			},
+			"inviteTeam": {
+				"label": "გუნდის მოწვევა",
+				"description": "წევრების ან აგენტების დამატება"
+			},
+			"addAiAgent": {
+				"label": "AI აგენტის დამატება",
+				"description": "ავტომატიზაციის კონფიგურაცია"
+			}
+		},
+		"about": {
+			"title": "როგორ მუშაობს Paca",
+			"descriptionLead": "გააერთიანეთ ადამიანის შემოქმედებითობა და AI-ის სისწრაფე საერთო scrumban დაფაზე. ამოცანები გადის ციკლს",
+			"workflow": "დაგეგმვა → მოქმედება → შემოწმება → მორგება",
+			"descriptionTrail": "სრული გამჭვირვალობით — ვინ გააკეთა რა, ადამიანმა თუ AI-მ.",
+			"openSource": "ღია კოდი · Apache-2.0"
+		},
+		"createDialog": {
+			"title": "ახალი პროექტი",
+			"description": "შექმენით scrumban სამუშაო სივრცე თქვენი გუნდისთვის. წევრების მოწვევა და პარამეტრების დაყენება შექმნის შემდეგ შეგიძლიათ.",
+			"nameLabel": "პროექტის სახელი *",
+			"namePlaceholder": "მაგ. Platform v3",
+			"prefixLabel": "ამოცანის ID-ის პრეფიქსი",
+			"prefixHint": "(მაგ. PACA)",
+			"prefixPlaceholder": "PROJ",
+			"prefixExampleLead": "ამოცანები მოინიშნება ასე:",
+			"descriptionLabel": "აღწერა",
+			"optionalHint": "(არასავალდებულო)",
+			"descriptionPlaceholder": "რას ეხება ეს პროექტი?",
+			"cancel": "გაუქმება",
+			"submit": "პროექტის შექმნა",
+			"errors": {
+				"nameRequired": "პროექტის სახელი სავალდებულოა.",
+				"nameTaken": "ამ სახელის პროექტი უკვე არსებობს.",
+				"nameInvalid": "პროექტის სახელი ცარიელი ან არასწორია.",
+				"prefixTaken": "ეს პრეფიქსი უკვე გამოიყენება სხვა პროექტში.",
+				"prefixInvalid": "პრეფიქსი უნდა იყოს 1–10 ლათინური მთავრული ასო ან ციფრი (მაგ. PACA).",
+				"generic": "შეცდომა მოხდა. სცადეთ ხელახლა."
+			}
+		},
+		"legacyPluginsBanner": {
+			"title_one": "პლაგინს განახლება სჭირდება",
+			"title_other": "პლაგინებს განახლება სჭირდებათ",
+			"description_one": "{{names}} ჯერ კიდევ იყენებს ძველ requirePermissions უფლებების მოდელს. ის კვლავ მუშაობს, მაგრამ მისი ხელახლა დაყენება ან განახლება შეუძლებელია, სანამ ავტორი არ გამოაქვეყნებს requireActions-ზე გადასულ ვერსიას.",
+			"description_other": "{{names}} ჯერ კიდევ იყენებენ ძველ requirePermissions უფლებების მოდელს. ისინი კვლავ მუშაობენ, მაგრამ მათი ხელახლა დაყენება ან განახლება შეუძლებელია, სანამ ავტორები არ გამოაქვეყნებენ requireActions-ზე გადასულ ვერსიებს.",
+			"manage": "პლაგინების მართვა",
+			"dismiss": "დახურვა"
+		}
+	},
+	"roleChange": {
+		"adding": "ემატება",
+		"removing": "იშლება",
+		"noChanges": "ცვლილებები ჯერ არ არის. ზემოთ მონიშნეთ ან მოხსენით როლები."
+	},
+	"roleBadge": {
+		"fullAccess": "სრული წვდომა",
+		"builtIn": "ჩაშენებული",
+		"default": "ნაგულისხმევი",
+		"current": "მიმდინარე",
+		"noDescription": "აღწერა არ არის",
+		"noRoles": "როლები არ არის",
+		"showMore": "მეტი როლის ჩვენება (+{{count}})",
+		"allRoles": "ყველა როლი ({{count}})"
+	},
+	"roleSelect": {
+		"searchLabel": "როლების ძიება",
+		"searchPlaceholder": "როლების ძიება…",
+		"clearSearch": "ძიების გასუფთავება",
+		"noMatch": "„{{query}}“-ის შესაბამისი როლები არ არის",
+		"selectedCount": "არჩეული: {{count}}",
+		"minOne": "საჭიროა მინიმუმ ერთი როლი.",
+		"clear": "გასუფთავება",
+		"placeholder": "აირჩიეთ როლები"
+	},
+	"askQuestion": {
+		"otherPlaceholder": "ან ჩაწერეთ საკუთარი პასუხი…",
+		"submit": "პასუხის გაგზავნა",
+		"answered": "თქვენი პასუხი: {{answer}}"
+	},
+	"paneResize": {
+		"sidebar": "გვერდითი პანელის ზომის შეცვლა",
+		"taskColumn": "ამოცანების სვეტის ზომის შეცვლა"
+	}
+}

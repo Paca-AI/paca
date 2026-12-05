@@ -19,13 +19,17 @@ import (
 // global-scope agent (AgentScope == "global"); Roles lists the platform roles
 // attached to a global-scope agent (omitted for project agents).
 type AgentResponse struct {
-	ID         uuid.UUID             `json:"id"`
-	ProjectID  *uuid.UUID            `json:"project_id,omitempty"`
-	AgentScope string                `json:"agent_scope"`
-	Roles      []RoleSummaryResponse `json:"roles,omitempty"`
-	MemberID   *uuid.UUID            `json:"member_id,omitempty"`
-	Name       string                `json:"name"`
-	Handle     string                `json:"handle"`
+	// AllowedProjectIDs is set only by the /admin/agents endpoints, so that
+	// project members never learn which other projects an agent serves. null
+	// there means unrestricted.
+	AllowedProjectIDs json.RawMessage       `json:"allowed_project_ids,omitempty"`
+	ID                uuid.UUID             `json:"id"`
+	ProjectID         *uuid.UUID            `json:"project_id,omitempty"`
+	AgentScope        string                `json:"agent_scope"`
+	Roles             []RoleSummaryResponse `json:"roles,omitempty"`
+	MemberID          *uuid.UUID            `json:"member_id,omitempty"`
+	Name              string                `json:"name"`
+	Handle            string                `json:"handle"`
 	// Description is shown to Jev (the AI decision API) when picking which
 	// agent should handle a chat in Auto mode, or whether to assign it a
 	// task — see agentdom.Agent.ComposeJevDescription.
@@ -183,17 +187,21 @@ type CreateAgentRequest struct {
 // UpdateAgentRequest is the body for PATCH /projects/:projectId/agents/:agentId
 // and PATCH /admin/agents/:agentId.
 type UpdateAgentRequest struct {
-	Name        *string  `json:"name"`
-	Handle      *string  `json:"handle"`
-	Description *string  `json:"description"`
-	LLMProvider *string  `json:"llm_provider"`
-	LLMModel    *string  `json:"llm_model"`
-	LLMAPIKey   *string  `json:"llm_api_key"`
-	LLMBaseURL  *string  `json:"llm_base_url"`
-	ACPProvider *string  `json:"acp_provider"`
-	ACPCommand  []string `json:"acp_command"`
-	ACPModel    *string  `json:"acp_model"`
-	ACPEffort   *string  `json:"acp_effort"`
+	// AllowedProjectIDs (global agents only): omit to leave unchanged, null
+	// for unrestricted, or a list of project ids. Raw so that omitted and
+	// null stay distinct.
+	AllowedProjectIDs json.RawMessage `json:"allowed_project_ids"`
+	Name              *string         `json:"name"`
+	Handle            *string         `json:"handle"`
+	Description       *string         `json:"description"`
+	LLMProvider       *string         `json:"llm_provider"`
+	LLMModel          *string         `json:"llm_model"`
+	LLMAPIKey         *string         `json:"llm_api_key"`
+	LLMBaseURL        *string         `json:"llm_base_url"`
+	ACPProvider       *string         `json:"acp_provider"`
+	ACPCommand        []string        `json:"acp_command"`
+	ACPModel          *string         `json:"acp_model"`
+	ACPEffort         *string         `json:"acp_effort"`
 	// CLIProvider/CLIModel/CLIAuthMode/CLIAPIKey: nil means "unchanged",
 	// same convention as every other pointer field here — only meaningful
 	// for an existing provider_cli agent.
@@ -232,25 +240,27 @@ type UpdateAgentRequest struct {
 // A new global agent starts with the default role; change its roles with
 // PUT /admin/agents/:agentId/roles.
 type CreateGlobalAgentRequest struct {
-	Name              string   `json:"name" binding:"required"`
-	Handle            string   `json:"handle" binding:"required"`
-	Description       string   `json:"description"`
-	AgentType         string   `json:"agent_type"`
-	LLMProvider       string   `json:"llm_provider"`
-	LLMModel          string   `json:"llm_model"`
-	LLMAPIKey         string   `json:"llm_api_key"`
-	LLMBaseURL        string   `json:"llm_base_url"`
-	ACPProvider       string   `json:"acp_provider"`
-	ACPCommand        []string `json:"acp_command"`
-	ACPModel          string   `json:"acp_model"`
-	ACPEffort         string   `json:"acp_effort"`
-	SystemPrompt      string   `json:"system_prompt"`
-	MaxIterations     int      `json:"max_iterations"`
-	TimeoutMinutes    int      `json:"timeout_minutes"`
-	GitCommitterName  string   `json:"git_committer_name"`
-	GitCommitterEmail string   `json:"git_committer_email"`
-	DockerEnabled     bool     `json:"docker_enabled"`
-	ParallelismLimit  int      `json:"parallelism_limit"`
+	// AllowedProjectIDs: omit or null for unrestricted, [] for none.
+	AllowedProjectIDs *[]uuid.UUID `json:"allowed_project_ids"`
+	Name              string       `json:"name" binding:"required"`
+	Handle            string       `json:"handle" binding:"required"`
+	Description       string       `json:"description"`
+	AgentType         string       `json:"agent_type"`
+	LLMProvider       string       `json:"llm_provider"`
+	LLMModel          string       `json:"llm_model"`
+	LLMAPIKey         string       `json:"llm_api_key"`
+	LLMBaseURL        string       `json:"llm_base_url"`
+	ACPProvider       string       `json:"acp_provider"`
+	ACPCommand        []string     `json:"acp_command"`
+	ACPModel          string       `json:"acp_model"`
+	ACPEffort         string       `json:"acp_effort"`
+	SystemPrompt      string       `json:"system_prompt"`
+	MaxIterations     int          `json:"max_iterations"`
+	TimeoutMinutes    int          `json:"timeout_minutes"`
+	GitCommitterName  string       `json:"git_committer_name"`
+	GitCommitterEmail string       `json:"git_committer_email"`
+	DockerEnabled     bool         `json:"docker_enabled"`
+	ParallelismLimit  int          `json:"parallelism_limit"`
 
 	// See CreateAgentRequest's fields of the same names.
 	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
@@ -836,4 +846,17 @@ func roleSummaries(a *agentdom.Agent) []RoleSummaryResponse {
 		return nil
 	}
 	return RoleSummariesFromEntities(a.Roles)
+}
+
+// ProjectAllowlist decodes UpdateAgentRequest.AllowedProjectIDs; nil when the
+// request left it out.
+func (r UpdateAgentRequest) ProjectAllowlist() (*agentdom.ProjectAllowlist, error) {
+	if len(r.AllowedProjectIDs) == 0 {
+		return nil, nil
+	}
+	var list agentdom.ProjectAllowlist
+	if err := json.Unmarshal(r.AllowedProjectIDs, &list.IDs); err != nil {
+		return nil, err
+	}
+	return &list, nil
 }

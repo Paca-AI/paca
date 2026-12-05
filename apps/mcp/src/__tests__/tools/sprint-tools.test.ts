@@ -40,6 +40,24 @@ describe("getSprintTools", () => {
 	it("returns 6 tools", () => {
 		expect(getSprintTools()).toHaveLength(6);
 	});
+
+	// The API decodes sprint dates as RFC 3339 timestamps, so a date-only value such as
+	// "2026-12-01" (valid ISO 8601) is rejected. The descriptions must ask for a timestamp.
+	it.each([
+		"create_sprint",
+		"update_sprint",
+	])("%s asks for RFC 3339 timestamps, not ISO 8601 dates", (toolName) => {
+		const tool = getSprintTools().find((t) => t.name === toolName);
+		const props = tool?.inputSchema.properties as Record<
+			string,
+			{ description: string }
+		>;
+		for (const field of ["startDate", "endDate"]) {
+			expect(props[field].description).toMatch(/RFC 3339 timestamp/);
+			expect(props[field].description).toMatch(/date-only value is rejected/);
+			expect(props[field].description).not.toMatch(/ISO 8601/);
+		}
+	});
 });
 
 // ---------------------------------------------------------------------------

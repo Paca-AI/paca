@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600&family=Be+Vietnam+Pro:wght@300;400;500;600;700;800;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600&family=Be+Vietnam+Pro:wght@300;400;500;600;700;800;900&family=Noto+Sans+Georgian:wght@300;400;500;600;700;800&display=swap");
 @import "tailwindcss";
 @import "shadcn/tailwind.css";
 @import "tw-animate-css";
@@ -322,6 +322,13 @@ pre code {
 html[lang="vi"] {
 	--font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
 	--font-display: "Be Vietnam Pro", ui-sans-serif, sans-serif;
+}
+
+/* Syne and DM Sans have no Georgian (Mkhedruli) glyphs. */
+html[lang="ka"] {
+	--font-sans:
+		"Noto Sans Georgian", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+	--font-display: "Noto Sans Georgian", "Syne", ui-sans-serif, sans-serif;
 }
 
 .island-shell {

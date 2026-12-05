@@ -1,0 +1,133 @@
+{
+	"language": {
+		"label": "ენა",
+		"toggleTooltip": "ენა: {{language}} — დააწკაპეთ შესაცვლელად"
+	},
+	"brand": {
+		"logoAlt": "Paca-ს ლოგო"
+	},
+	"theme": {
+		"label": "თემა",
+		"light": "ღია",
+		"dark": "მუქი",
+		"auto": "ავტო",
+		"cycleTooltip": "თემა: {{mode}} — დააწკაპეთ გადასართავად",
+		"modeAutoTooltip": "თემის რეჟიმი: ავტო (სისტემური). დააწკაპეთ ღია რეჟიმზე გადასართავად.",
+		"modeTooltip": "თემის რეჟიმი: {{mode}}. დააწკაპეთ რეჟიმის შესაცვლელად."
+	},
+	"nav": {
+		"home": "მთავარი",
+		"administration": "ადმინისტრირება",
+		"globalRoles": "გლობალური როლები",
+		"users": "მომხმარებლები",
+		"plugins": "პლაგინები",
+		"allProjects": "ყველა პროექტი",
+		"project": "პროექტი",
+		"agents": "აგენტები",
+		"environments": "გარემოები",
+		"conversations": "საუბრები",
+		"automation": "ავტომატიზაცია",
+		"team": "გუნდი",
+		"settings": "პარამეტრები",
+		"changelog": "სიახლეები",
+		"activity": "აქტივობა",
+		"serviceAccounts": "სერვისული ანგარიშები"
+	},
+	"projectSwitcher": {
+		"projects": "პროექტები",
+		"yourProjects": "თქვენი პროექტები",
+		"noProjectsYet": "პროექტები ჯერ არ არის",
+		"newProject": "ახალი პროექტი",
+		"loadingMore": "იტვირთება კიდევ…"
+	},
+	"interactions": {
+		"title": "ინტერაქციები",
+		"timeline": "ვადების ხაზი",
+		"productBacklog": "პროდუქტის ბექლოგი",
+		"plannedSprints": "სპრინტების მონახაზები",
+		"completedSprints": "დასრულებული სპრინტები"
+	},
+	"docs": {
+		"documentation": "დოკუმენტაცია",
+		"noDocumentsYet": "დოკუმენტები ჯერ არ არის",
+		"emptyFolder": "ცარიელი საქაღალდე",
+		"add": "დამატება",
+		"newDocument": "ახალი დოკუმენტი",
+		"newFolder": "ახალი საქაღალდე",
+		"newFolderDefaultName": "ახალი საქაღალდე",
+		"newSubfolder": "ახალი ქვესაქაღალდე",
+		"rename": "გადარქმევა",
+		"delete": "წაშლა",
+		"untitled": "უსათაურო",
+		"errors": {
+			"titleInvalid": "ეს სათაური არასწორია.",
+			"folderNameInvalid": "საქაღალდის ეს სახელი არასწორია.",
+			"renameFailed": "გადარქმევა ვერ მოხერხდა. სცადეთ ხელახლა.",
+			"moveIntoSelf": "საქაღალდეს ვერ გადაიტანთ საკუთარ თავში ან მის ქვესაქაღალდეში.",
+			"moveFailed": "ელემენტი ვერ გადაიტანა. სცადეთ ხელახლა."
+		},
+		"moveToTop": "ზედა დონეზე გადატანა"
+	},
+	"notifications": {
+		"title": "შეტყობინებები",
+		"empty": "შეტყობინებები ჯერ არ არის",
+		"loadingMore": "იტვირთება…",
+		"markAllAsRead": "ყველას წაკითხულად მონიშვნა",
+		"muteSound": "შეტყობინების ხმის გათიშვა",
+		"unmuteSound": "შეტყობინების ხმის ჩართვა",
+		"text": {
+			"assigned": "{{actor}}-მა შემსრულებლად დაგნიშნათ ამოცანაზე #{{taskNumber}} — {{taskTitle}}",
+			"mentioned": "{{actor}}-მა მოგიხსენიათ #{{taskNumber}}-ში — {{taskTitle}}",
+			"question": "{{actor}}-მა შეკითხვა დაგისვათ: {{title}}",
+			"mentionedInDoc": "{{actor}}-მა მოგიხსენიათ დოკუმენტში {{title}}",
+			"automation": "ავტომატიზაცია: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+		},
+		"untitledConversation": "უსათაურო საუბარი",
+		"globalChat": "საერთო ჩატი",
+		"untitledDocument": "უსათაურო დოკუმენტი",
+		"markRead": "წაკითხულად მონიშვნა",
+		"settings": "შეტყობინებების პარამეტრები",
+		"caughtUp": "ყველაფერი ნანახი გაქვთ",
+		"loadError": "შეტყობინებები ვერ ჩაიტვირთა.",
+		"retry": "ხელახლა ცდა",
+		"dndOn": "რეჟიმი „არ შემაწუხოთ“ ჩართულია",
+		"filter": {
+			"label": "ჩვენება",
+			"all": "ყველა",
+			"unread": "წაუკითხავი"
+		},
+		"group": {
+			"today": "დღეს",
+			"yesterday": "გუშინ",
+			"earlier": "ადრე"
+		},
+		"push": {
+			"prompt": "მიიღეთ შეტყობინებები მაშინაც, როცა Paca დახურულია.",
+			"enable": "ჩართვა",
+			"dismiss": "ახლა არა"
+		}
+	},
+	"userMenu": {
+		"signIn": "შესვლა",
+		"myProfile": "ანგარიში",
+		"apiKeys": "API გასაღებები",
+		"logOut": "გასვლა",
+		"loggingOut": "გასვლა მიმდინარეობს…",
+		"sendFeedback": "უკუკავშირის გაგზავნა"
+	},
+	"search": {
+		"button": "ძიება",
+		"dialogTitle": "ძიება",
+		"dialogDescription": "მოძებნეთ პროექტები, ამოცანები და ადამიანები, რომლებზეც წვდომა გაქვთ.",
+		"inputPlaceholder": "პროექტების, ამოცანების, ადამიანების ძიება…",
+		"hint": "აკრიფეთ თქვენი პროექტების, ამოცანებისა და კოლეგების მოსაძებნად. ამოცანის კოდი, მაგ. ABC-12, პირდაპირ ამოცანაზე გადაგიყვანთ.",
+		"searching": "იძებნება…",
+		"empty": "„{{query}}“-ზე შედეგები არ არის",
+		"error": "ძიება ვერ მოხერხდა. სცადეთ ხელახლა.",
+		"groups": {
+			"projects": "პროექტები",
+			"tasks": "ამოცანები",
+			"people": "ადამიანები"
+		}
+	}
+}

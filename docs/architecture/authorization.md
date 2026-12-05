@@ -85,7 +85,7 @@ A statement on `*` or a platform root applies at platform level. A *named* actio
 
 ### Conditions
 
-Operators: `StringEquals`, `StringNotEquals`, `StringLike` (`*` any run, `?` one character), `In`, `NotIn`, `Bool`. All conditions of a statement must hold (AND).
+Operators: `StringEquals`, `StringNotEquals`, `StringLike` (`*` any run, `?` one character), `StringNotLike`, `In`, `NotIn`, `Bool`. All conditions of a statement must hold (AND).
 
 Keys are *declared attributes*, validated on save against the attribute schema (`iam.AttributeSchema`, `GET /roles/attribute-schema`):
 
@@ -102,7 +102,7 @@ Keys are *declared attributes*, validated on save against the attribute schema (
 | `conversation.environment_id` | conversation | no |
 | `conversation.agent_id` (the agent a project conversation belongs to; global chats are authorized as `agent/<id>` and have no conversation attributes) | conversation | no |
 
-A key bound to a resource kind must fit at least one of the statement's resources, otherwise the policy is rejected. A positive operator matches if any value matches; a negated one (`StringNotEquals`, `NotIn`) only if no value matches; an absent attribute makes positive operators false and negated ones true. Attributes are loaded lazily, only when a statement references them (`iam.AttributeLoader`, registered per kind in `repository/postgres/iam_attribute_loaders.go`).
+A key bound to a resource kind must fit at least one of the statement's resources, otherwise the policy is rejected. A positive operator matches if any value matches; a negated one (`StringNotEquals`, `StringNotLike`, `NotIn`) only if no value matches; an absent attribute makes positive operators false and negated ones true. Attributes are loaded lazily, only when a statement references them (`iam.AttributeLoader`, registered per kind in `repository/postgres/iam_attribute_loaders.go`).
 
 Creates and moves are judged on the attributes the request carries: `AuthorizeCreate` evaluates the new resource with the request's attributes (a role limited to Sprint 5 cannot create a task with no sprint), and `AuthorizeChange` requires an update to be allowed both before and after the change (moving a task to another sprint, a document to another folder).
 
