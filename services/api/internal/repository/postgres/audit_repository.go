@@ -89,7 +89,9 @@ func (r *AuditRepository) List(ctx context.Context, f auditdom.Filter, after *au
 		// A resource filter also matches its sub-resources: "users" covers
 		// "users.roles" and "users.mfa".
 		n := arg(f.Resource)
-		where = append(where, "(l.resource = "+n+" OR l.resource LIKE "+n+" || '.%')")
+		// starts_with, not LIKE: the value is a literal prefix, so "%" and
+		// "_" in it must not act as wildcards.
+		where = append(where, "(l.resource = "+n+" OR starts_with(l.resource, "+n+" || '.'))")
 	}
 	if f.Outcome != "" {
 		where = append(where, "l.outcome = "+arg(string(f.Outcome)))

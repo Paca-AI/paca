@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
@@ -32,6 +33,13 @@ const (
 	auditWriteTimeout = 5 * time.Second
 	// auditRedacted replaces a secret-looking value.
 	auditRedacted = "[redacted]"
+
+	// Bounds for the client-supplied strings kept with an entry.
+	auditMaxUserAgent = 512
+	auditMaxRequestID = 128
+	auditMaxTargetID  = 200
+	auditMaxRoute     = 512
+	auditMaxIP        = 64
 )
 
 // auditSecretKey matches JSON keys whose values must never reach the log:
@@ -80,9 +88,9 @@ func Audit(rec AuditRecorder) func(http.Handler) http.Handler {
 				HTTPMethod: r.Method,
 				Status:     status,
 				Outcome:    auditdom.OutcomeForStatus(status),
-				IP:         ClientIP(r),
-				UserAgent:  truncate(r.UserAgent(), 512),
-				RequestID:  httpx.RequestIDFromContext(r.Context()),
+				IP:         auditText(ClientIP(r), auditMaxIP),
+				UserAgent:  auditText(r.UserAgent(), auditMaxUserAgent),
+				RequestID:  auditText(httpx.RequestIDFromContext(r.Context()), auditMaxRequestID),
 			}
 			if p, ok := PrincipalFrom(r); ok {
 				id := p.AccountID
@@ -95,7 +103,7 @@ func Audit(rec AuditRecorder) func(http.Handler) http.Handler {
 			if rctx := chi.RouteContext(r.Context()); rctx != nil {
 				entry.Route = rctx.RoutePattern()
 				if n := len(rctx.URLParams.Values); n > 0 {
-					entry.TargetID = truncate(rctx.URLParams.Values[n-1], 200)
+					entry.TargetID = auditText(rctx.URLParams.Values[n-1], auditMaxTargetID)
 				}
 			}
 			// A middleware that refuses the request before routing reaches a
@@ -105,6 +113,7 @@ func Audit(rec AuditRecorder) func(http.Handler) http.Handler {
 			if entry.Route == "" || strings.Contains(entry.Route, "*") {
 				entry.Route = auditPathPattern(r.URL.Path)
 			}
+			entry.Route = auditText(entry.Route, auditMaxRoute)
 			entry.Resource = AuditResource(entry.Route)
 			entry.Action = entry.Resource + ":" + auditVerb(r.Method)
 			if body != nil {
@@ -200,29 +209,52 @@ func redactAuditBody(raw []byte, redactValue bool) json.RawMessage {
 	return out
 }
 
+// redactAuditValue also drops NUL characters from keys and string values:
+// JSON allows "\u0000" but a Postgres jsonb column refuses it, and an entry
+// must never be lost to what the caller put in the body.
 func redactAuditValue(v any, redactValue bool) any {
 	switch t := v.(type) {
 	case map[string]any:
+		out := make(map[string]any, len(t))
 		for k, val := range t {
-			if auditSecretKey.MatchString(k) || (redactValue && strings.EqualFold(k, "value")) {
-				t[k] = auditRedacted
+			key := stripNUL(k)
+			if auditSecretKey.MatchString(key) || (redactValue && strings.EqualFold(key, "value")) {
+				out[key] = auditRedacted
 				continue
 			}
-			t[k] = redactAuditValue(val, redactValue)
+			out[key] = redactAuditValue(val, redactValue)
 		}
-		return t
+		return out
 	case []any:
 		for i := range t {
 			t[i] = redactAuditValue(t[i], redactValue)
 		}
 		return t
+	case string:
+		return stripNUL(t)
 	}
 	return v
 }
 
-func truncate(s string, n int) string {
-	if len(s) <= n {
+func stripNUL(s string) string {
+	if strings.IndexByte(s, 0) < 0 {
 		return s
 	}
-	return s[:n]
+	return strings.ReplaceAll(s, "\x00", "")
+}
+
+// auditText makes a client-supplied string safe to store in a TEXT column:
+// valid UTF-8, no NUL, and at most limit bytes, cut on a rune boundary. Headers
+// and URL parameters can carry arbitrary bytes, and Postgres refuses an insert
+// that holds an invalid sequence, which would lose the whole entry.
+func auditText(s string, limit int) string {
+	s = stripNUL(strings.ToValidUTF8(s, "\uFFFD"))
+	if len(s) <= limit {
+		return s
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }

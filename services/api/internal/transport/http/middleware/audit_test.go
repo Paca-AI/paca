@@ -8,12 +8,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	accountdom "github.com/Paca-AI/api/internal/domain/account"
 	auditdom "github.com/Paca-AI/api/internal/domain/audit"
+	"github.com/Paca-AI/api/internal/transport/http/httpx"
 )
 
 type fakeAuditRecorder struct {
@@ -58,7 +60,7 @@ func TestAudit_RecordsSuccessfulChange(t *testing.T) {
 	actor, target := uuid.New(), uuid.New()
 	h := auditRouter(rec, actor, passGuard, readBodyOK)
 
-	req := httptest.NewRequest(http.MethodPut, "/api/v1/admin/users/"+target.String()+"/roles",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/admin/users/"+target.String()+"/roles",
 		strings.NewReader(`{"role_ids":["r1"],"password":"hunter2","nested":{"client_secret":"s","keep":1}}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "test-agent")
@@ -98,7 +100,7 @@ func TestAudit_RecordsRefusedAttempt(t *testing.T) {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
 	}
 	h := auditRouter(rec, uuid.New(), deny, readBodyOK)
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "/api/v1/admin/users/u1/roles", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/admin/users/u1/roles", nil))
 
 	if len(rec.entries) != 1 || rec.entries[0].Outcome != auditdom.OutcomeDenied || rec.entries[0].Status != http.StatusForbidden {
 		t.Fatalf("a 403 from a route guard must be recorded as denied, got %+v", rec.entries)
@@ -108,7 +110,7 @@ func TestAudit_RecordsRefusedAttempt(t *testing.T) {
 func TestAudit_SkipsReads(t *testing.T) {
 	rec := &fakeAuditRecorder{}
 	h := auditRouter(rec, uuid.New(), passGuard, readBodyOK)
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/admin/users/u1/roles", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/admin/users/u1/roles", nil))
 	if len(rec.entries) != 0 {
 		t.Fatalf("GET must not be audited, got %d entries", len(rec.entries))
 	}
@@ -117,7 +119,7 @@ func TestAudit_SkipsReads(t *testing.T) {
 func TestAudit_RedactsEnvVarValue(t *testing.T) {
 	rec := &fakeAuditRecorder{}
 	h := auditRouter(rec, uuid.New(), passGuard, readBodyOK)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/agents/a1/env-vars", strings.NewReader(`{"name":"DB_URL","value":"postgres://secret"}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/admin/agents/a1/env-vars", strings.NewReader(`{"name":"DB_URL","value":"postgres://secret"}`))
 	req.Header.Set("Content-Type", "application/json")
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
@@ -131,7 +133,7 @@ func TestAudit_RecorderFailureDoesNotFailTheRequest(t *testing.T) {
 	rec := &fakeAuditRecorder{err: errors.New("db down")}
 	h := auditRouter(rec, uuid.New(), passGuard, readBodyOK)
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/api/v1/admin/users/u1/roles", nil))
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/admin/users/u1/roles", nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("the response is already written; got %d", w.Code)
 	}
@@ -141,11 +143,11 @@ func TestAudit_OversizedOrNonJSONBodyIsNotKept(t *testing.T) {
 	rec := &fakeAuditRecorder{}
 	h := auditRouter(rec, uuid.New(), passGuard, readBodyOK)
 
-	big := httptest.NewRequest(http.MethodPut, "/api/v1/admin/users/u1/roles", strings.NewReader(`{"a":"`+strings.Repeat("x", auditMaxBody)+`"}`))
+	big := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/admin/users/u1/roles", strings.NewReader(`{"a":"`+strings.Repeat("x", auditMaxBody)+`"}`))
 	big.Header.Set("Content-Type", "application/json")
 	h.ServeHTTP(httptest.NewRecorder(), big)
 
-	form := httptest.NewRequest(http.MethodPut, "/api/v1/admin/users/u1/roles", strings.NewReader("a=b"))
+	form := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/admin/users/u1/roles", strings.NewReader("a=b"))
 	form.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	h.ServeHTTP(httptest.NewRecorder(), form)
 
@@ -170,7 +172,7 @@ func TestAudit_NamesTheActionWhenRefusedBeforeRouting(t *testing.T) {
 		r.Put("/users/{userId}/roles", readBodyOK)
 	})
 	id := uuid.New().String()
-	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPut, "/api/v1/admin/users/"+id+"/roles", nil))
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/admin/users/"+id+"/roles", nil))
 
 	if len(rec.entries) != 1 {
 		t.Fatalf("expected 1 entry, got %d", len(rec.entries))
@@ -192,6 +194,65 @@ func TestAuditResource(t *testing.T) {
 	for route, want := range cases {
 		if got := AuditResource(route); got != want {
 			t.Errorf("AuditResource(%q) = %q, want %q", route, got, want)
+		}
+	}
+}
+
+func TestAudit_ClientInputCannotBreakTheEntry(t *testing.T) {
+	rec := &fakeAuditRecorder{}
+	h := auditRouter(rec, uuid.New(), passGuard, readBodyOK)
+
+	// %FF is not UTF-8 once decoded, the user agent is cut inside "€", the
+	// request id is oversized and the body carries NULs in a key and a value.
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/admin/users/%FFabc/roles",
+		strings.NewReader(`{"na\u0000me":"a\u0000b","list":["x\u0000"],"pass\u0000word":"hunter2"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", strings.Repeat("A", auditMaxUserAgent-1)+"€")
+	req = req.WithContext(httpx.WithRequestID(req.Context(), strings.Repeat("r", 4000)+"\xff"))
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	if len(rec.entries) != 1 {
+		t.Fatalf("expected 1 entry, got %d", len(rec.entries))
+	}
+	e := rec.entries[0]
+	for name, v := range map[string]string{"user agent": e.UserAgent, "request id": e.RequestID,
+		"target": e.TargetID, "route": e.Route, "ip": e.IP, "request": string(e.Request)} {
+		if !utf8.ValidString(v) || strings.ContainsRune(v, 0) || strings.Contains(v, `\u0000`) {
+			t.Errorf("%s is not safe to store: %q", name, v)
+		}
+	}
+	if len(e.UserAgent) != auditMaxUserAgent-1 {
+		t.Errorf("user agent length = %d, want the cut before the split rune", len(e.UserAgent))
+	}
+	if len(e.RequestID) != auditMaxRequestID {
+		t.Errorf("request id length = %d, want %d", len(e.RequestID), auditMaxRequestID)
+	}
+	if e.TargetID != "\uFFFDabc" {
+		t.Errorf("target = %q", e.TargetID)
+	}
+	if strings.Contains(string(e.Request), "hunter2") {
+		t.Errorf("a secret behind a NUL-split key leaked: %s", e.Request)
+	}
+	if !strings.Contains(string(e.Request), `"name":"ab"`) || !strings.Contains(string(e.Request), `"list":["x"]`) {
+		t.Errorf("request = %s", e.Request)
+	}
+}
+
+func TestAuditText(t *testing.T) {
+	for _, tc := range []struct {
+		in    string
+		limit int
+		want  string
+	}{
+		{"plain", 10, "plain"},
+		{"abc€", 4, "abc"},
+		{"abc€", 6, "abc€"},
+		{"a\x00b", 10, "ab"},
+		{"a\xffb", 10, "a\uFFFDb"},
+		{"", 5, ""},
+	} {
+		if got := auditText(tc.in, tc.limit); got != tc.want {
+			t.Errorf("auditText(%q, %d) = %q, want %q", tc.in, tc.limit, got, tc.want)
 		}
 	}
 }

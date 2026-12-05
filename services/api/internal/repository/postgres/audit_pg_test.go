@@ -87,6 +87,13 @@ func TestAuditLog_ListFiltersAndPages(t *testing.T) {
 	if n := count(auditdom.Filter{Resource: "users"}); n != 2 {
 		t.Errorf("resource filter: %d, want 2", n)
 	}
+	// The value is a literal prefix: "%" and "_" are not wildcards.
+	if n := count(auditdom.Filter{Resource: "user_"}); n != 0 {
+		t.Errorf(`resource "user_" matched %d rows, want 0`, n)
+	}
+	if n := count(auditdom.Filter{Resource: "%"}); n != 0 {
+		t.Errorf(`resource "%%" matched %d rows, want 0`, n)
+	}
 	if n := count(auditdom.Filter{Outcome: auditdom.OutcomeDenied}); n != 1 {
 		t.Errorf("outcome filter: %d, want 1", n)
 	}

@@ -107,25 +107,43 @@ func (h *AuditHandler) Export(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="audit-log.csv"`)
 	w.WriteHeader(http.StatusOK)
+	// The BOM makes Excel open the file as UTF-8, like the project export.
+	_, _ = w.Write([]byte(auditCSVBOM))
 	cw := csv.NewWriter(w)
 	_ = cw.Write([]string{"occurred_at", "actor_name", "actor_account_id", "actor_kind", "auth_method", "action",
 		"target_id", "outcome", "status", "http_method", "route", "ip", "request_id", "request"})
 	for _, e := range all {
-		actor := ""
-		if e.ActorAccountID != nil {
-			actor = e.ActorAccountID.String()
-		}
-		_ = cw.Write([]string{
-			e.OccurredAt.UTC().Format(time.RFC3339), csvSafe(e.ActorName), actor, e.ActorKind, e.AuthMethod, e.Action,
-			csvSafe(e.TargetID), string(e.Outcome), strconv.Itoa(e.Status), e.HTTPMethod, e.Route, e.IP, e.RequestID,
-			csvSafe(string(e.Request)),
-		})
+		_ = cw.Write(auditCSVRow(e))
 	}
 	cw.Flush()
 }
 
-// csvSafe neutralises a cell a spreadsheet would run as a formula: names and
-// request bodies are user-supplied text.
+// auditCSVBOM is the UTF-8 byte order mark.
+const auditCSVBOM = "\xef\xbb\xbf"
+
+// auditCSVRow renders one entry. Every cell goes through csvSafe, not only
+// the ones known to be caller-supplied today: the request id, route, target
+// and body all come from the client, and a column added later must not be
+// able to miss the protection.
+func auditCSVRow(e *auditdom.Entry) []string {
+	actor := ""
+	if e.ActorAccountID != nil {
+		actor = e.ActorAccountID.String()
+	}
+	row := []string{
+		e.OccurredAt.UTC().Format(time.RFC3339), e.ActorName, actor, e.ActorKind, e.AuthMethod, e.Action,
+		e.TargetID, string(e.Outcome), strconv.Itoa(e.Status), e.HTTPMethod, e.Route, e.IP, e.RequestID,
+		string(e.Request),
+	}
+	for i := range row {
+		row[i] = csvSafe(row[i])
+	}
+	return row
+}
+
+// csvSafe neutralises a cell a spreadsheet would run as a formula (CSV
+// injection): one starting with = + - @, or with a tab or CR that some apps
+// strip before checking. A leading apostrophe makes it plain text.
 func csvSafe(s string) string {
 	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
 		return "'" + s

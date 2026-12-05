@@ -133,6 +133,8 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `PUT` | `/api/v1/admin/users/:userId/roles` | Access token (fresh) + `roles:assign` | Replace the user's platform-wide roles with `role_ids`. The only route that changes a user's roles. Root-equivalent. |
 | `GET` | `/api/v1/admin/agents/:agentId/roles` | Access token (fresh) + `roles:read` + `agents:read` | A global agent's roles. |
 | `PUT` | `/api/v1/admin/agents/:agentId/roles` | Access token (fresh) + `agents:write` + `roles:assign` | Replace a global agent's roles with `role_ids`. The only route that sets them. Root-equivalent. |
+| `GET` | `/api/v1/admin/audit-log` | Access token (fresh) + `settings.security:write` | One page of the administrative audit log, newest first, with actor, resource, outcome and time filters. See [audit-log.md](audit-log.md). |
+| `POST` | `/api/v1/admin/audit-log/export` | Access token (fresh) + `settings.security:write` | The filtered audit log as CSV (at most 10,000 rows). A `POST` so the export is itself recorded. |
 | `GET` | `/api/v1/roles/actions`, `/api/v1/roles/attribute-schema` | Access token (fresh) | Action catalogue and condition-attribute schema for the role editor. |
 | `POST` | `/api/v1/roles/validate`, `/api/v1/roles/simulate` | Access token (fresh); `simulate` naming a `principal` also needs `roles:read` | Validate a policy; evaluate a request against it. |
 | `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. |
