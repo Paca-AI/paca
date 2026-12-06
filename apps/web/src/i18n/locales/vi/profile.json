@@ -123,11 +123,19 @@
 		"profile": "Hồ sơ",
 		"security": "Bảo mật",
 		"apiKeys": "Khóa API",
-		"preferences": "Thông báo"
+		"preferences": "Tùy chọn"
 	},
 	"preferences": {
-		"title": "Thông báo",
-		"subtitle": "Chọn cách bạn muốn nhận thông báo.",
+		"title": "Tùy chọn",
+		"subtitle": "Chọn cách Paca hiển thị tham chiếu công việc và gửi thông báo.",
+		"taskReferences": {
+			"title": "Tham chiếu công việc",
+			"link": "Liên kết",
+			"preview": "Liên kết có bản xem trước",
+			"chip": "Nhãn trong dòng",
+			"loading": "Đang tải công việc…",
+			"unavailable": "Không thể xem công việc"
+		},
 		"push": {
 			"title": "Thông báo đẩy",
 			"description": "Nhận thông báo trên trình duyệt khi có việc cần bạn xử lý, ngay cả khi Paca không mở.",

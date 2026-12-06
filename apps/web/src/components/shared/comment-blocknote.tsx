@@ -10,6 +10,8 @@ import { matchAnnotationLinkOnly } from "@/lib/annotation-link";
 import { createAnnotationPasteHandler } from "./blocknote-annotation-paste-handler";
 import { CustomSideMenu } from "./blocknote-custom-side-menu";
 import { customSchema } from "./blocknote-schema";
+import { TaskReferenceExtension } from "./blocknote-task-reference-decorations";
+import { TaskReferenceView } from "./blocknote-task-references";
 import { MentionSuggestionMenus } from "./mention-suggestion-menus";
 
 export interface CommentEditorHandle {
@@ -95,6 +97,7 @@ export function CommentDisplay({ blocks }: CommentDisplayProps) {
 
 	const editor = useCreateBlockNote({
 		schema: customSchema,
+		extensions: [TaskReferenceExtension],
 		trailingBlock: false,
 	});
 
@@ -104,13 +107,15 @@ export function CommentDisplay({ blocks }: CommentDisplayProps) {
 	}, [blocks, editor]);
 
 	return (
-		<BlockNoteView
-			editor={editor}
-			editable={false}
-			theme={resolvedMode}
-			className="bn-comment-display"
-			sideMenu={false}
-		/>
+		<TaskReferenceView editor={editor}>
+			<BlockNoteView
+				editor={editor}
+				editable={false}
+				theme={resolvedMode}
+				className="bn-comment-display"
+				sideMenu={false}
+			/>
+		</TaskReferenceView>
 	);
 }
 

@@ -123,11 +123,19 @@
 		"profile": "プロフィール",
 		"security": "セキュリティ",
 		"apiKeys": "API キー",
-		"preferences": "通知"
+		"preferences": "環境設定"
 	},
 	"preferences": {
-		"title": "通知",
-		"subtitle": "通知の受け取り方を選択します。",
+		"title": "環境設定",
+		"subtitle": "タスク参照の表示方法と通知の受け取り方を選択します。",
+		"taskReferences": {
+			"title": "タスク参照",
+			"link": "リンク",
+			"preview": "プレビュー付きリンク",
+			"chip": "インラインチップ",
+			"loading": "タスクを読み込み中…",
+			"unavailable": "タスクを表示できません"
+		},
 		"push": {
 			"title": "プッシュ通知",
 			"description": "Paca を開いていないときでも、対応が必要なことがあればブラウザ通知でお知らせします。",

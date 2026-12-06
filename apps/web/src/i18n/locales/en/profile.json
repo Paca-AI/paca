@@ -123,11 +123,19 @@
 		"profile": "Profile",
 		"security": "Security",
 		"apiKeys": "API keys",
-		"preferences": "Notifications"
+		"preferences": "Preferences"
 	},
 	"preferences": {
-		"title": "Notifications",
-		"subtitle": "Choose how you want to be notified.",
+		"title": "Preferences",
+		"subtitle": "Choose how Paca displays task references and sends notifications.",
+		"taskReferences": {
+			"title": "Task references",
+			"link": "Link",
+			"preview": "Link with preview",
+			"chip": "Inline chip",
+			"loading": "Loading task…",
+			"unavailable": "Task unavailable"
+		},
 		"push": {
 			"title": "Push notifications",
 			"description": "Get a browser notification when something needs you, even when Paca isn't open.",

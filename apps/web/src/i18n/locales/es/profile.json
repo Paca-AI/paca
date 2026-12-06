@@ -123,11 +123,19 @@
 		"profile": "Perfil",
 		"security": "Seguridad",
 		"apiKeys": "Claves de API",
-		"preferences": "Notificaciones"
+		"preferences": "Preferencias"
 	},
 	"preferences": {
-		"title": "Notificaciones",
-		"subtitle": "Elige cómo quieres recibir avisos.",
+		"title": "Preferencias",
+		"subtitle": "Elige cómo muestra Paca las referencias a tareas y cómo te envía avisos.",
+		"taskReferences": {
+			"title": "Referencias a tareas",
+			"link": "Enlace",
+			"preview": "Enlace con vista previa",
+			"chip": "Ficha en línea",
+			"loading": "Cargando tarea…",
+			"unavailable": "Tarea no disponible"
+		},
 		"push": {
 			"title": "Notificaciones push",
 			"description": "Recibe una notificación del navegador cuando algo requiera tu atención, incluso con Paca cerrado.",
