@@ -137,6 +137,7 @@ export interface CreateTaskInput {
 	tags?: string[];
 	start_date?: string | null;
 	due_date?: string | null;
+	custom_fields?: Record<string, unknown>;
 }
 
 export interface UpdateTaskInput {
