@@ -1,4 +1,16 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "Actions groupées",
+		"selectTask": "Sélectionner {{title}}",
+		"selected": "Sélection : {{count}}",
+		"setStatus": "Définir le statut…",
+		"setImportance": "Définir l'importance…",
+		"setAssignee": "Attribuer à…",
+		"unassigned": "Non attribuée",
+		"dueDate": "Échéance",
+		"clearDueDate": "Retirer l'échéance",
+		"clearSelection": "Effacer la sélection"
+	},
 	"project": {
 		"notFound": "Projet introuvable ou accès refusé.",
 		"settingsPage": {

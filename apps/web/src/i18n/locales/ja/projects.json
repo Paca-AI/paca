@@ -1,4 +1,16 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "一括操作",
+		"selectTask": "{{title}} を選択",
+		"selected": "{{count}} 件選択中",
+		"setStatus": "ステータスを設定…",
+		"setImportance": "重要度を設定…",
+		"setAssignee": "担当者を設定…",
+		"unassigned": "未割り当て",
+		"dueDate": "期限",
+		"clearDueDate": "期限をクリア",
+		"clearSelection": "選択を解除"
+	},
 	"project": {
 		"notFound": "プロジェクトが見つからないか、アクセスが拒否されました。",
 		"settingsPage": {

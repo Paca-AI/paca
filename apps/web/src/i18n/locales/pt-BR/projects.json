@@ -1,4 +1,16 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "Ações em lote",
+		"selectTask": "Selecionar {{title}}",
+		"selected": "Selecionadas: {{count}}",
+		"setStatus": "Definir status…",
+		"setImportance": "Definir importância…",
+		"setAssignee": "Atribuir a…",
+		"unassigned": "Sem responsável",
+		"dueDate": "Data de vencimento",
+		"clearDueDate": "Remover data de vencimento",
+		"clearSelection": "Limpar seleção"
+	},
 	"project": {
 		"notFound": "Projeto não encontrado ou acesso negado.",
 		"settingsPage": {
