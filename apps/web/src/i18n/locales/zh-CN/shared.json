@@ -88,6 +88,19 @@
 			"trendLabel_one": "过去 {{count}} 天的{{label}}",
 			"trendLabel_other": "过去 {{count}} 天的{{label}}"
 		},
+		"myWork": {
+			"title": "我的工作",
+			"subtitle": "所有项目中分配给您的事项，按截止日期排列",
+			"groups": {
+				"overdue": "已逾期",
+				"today": "今天",
+				"thisWeek": "本周",
+				"later": "以后",
+				"noDate": "无截止日期"
+			},
+			"projectFilterLabel": "按项目筛选",
+			"allProjects": "所有项目"
+		},
 		"myTasks": {
 			"title": "我的任务",
 			"subtitle": "分配给你的未完成任务，覆盖所有项目",

@@ -88,6 +88,19 @@
 			"trendLabel_one": "{{label}} over the last day",
 			"trendLabel_other": "{{label}} over the last {{count}} days"
 		},
+		"myWork": {
+			"title": "My work",
+			"subtitle": "Everything assigned to you, across all projects, by due date",
+			"groups": {
+				"overdue": "Overdue",
+				"today": "Today",
+				"thisWeek": "This week",
+				"later": "Later",
+				"noDate": "No due date"
+			},
+			"projectFilterLabel": "Filter by project",
+			"allProjects": "All projects"
+		},
 		"myTasks": {
 			"title": "My Tasks",
 			"subtitle": "Open tasks assigned to you, across all projects",
