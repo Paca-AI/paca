@@ -1643,14 +1643,30 @@ func (r *TaskRepository) CountOpenTasksByProjects(ctx context.Context, projectID
 // task in the project, sorted alphabetically. tags is stored as a JSONB
 // array of strings (see the tags column's containment filter above in
 // applyTaskFilter), so jsonb_array_elements_text unnests it for DISTINCT.
+//
+// The caller's IAM task scope, when the handler attached one to ctx, narrows
+// the tasks the tags are read from; with none attached (the auto-fill worker)
+// every task in the project counts.
 func (r *TaskRepository) ListDistinctTags(ctx context.Context, projectID uuid.UUID) ([]string, error) {
+	b := newQueryBuilder()
+	pidP := b.placeholder()
+	b.args = append(b.args, projectID.String())
+	if none, err := applyTaskScope(ctx, b); err != nil {
+		return nil, err
+	} else if none {
+		return []string{}, nil
+	}
+	where := "project_id = " + pidP + " AND deleted_at IS NULL"
+	if len(b.whereClauses) > 0 {
+		where += " AND " + strings.Join(b.whereClauses, " AND ")
+	}
 	var tags []string
 	query := `
 		SELECT DISTINCT tag
 		FROM tasks, LATERAL jsonb_array_elements_text(tags) AS tag
-		WHERE project_id = $1 AND deleted_at IS NULL
+		WHERE ` + where + `
 		ORDER BY tag ASC`
-	if err := r.db.SelectContext(ctx, &tags, query, projectID.String()); err != nil {
+	if err := r.db.SelectContext(ctx, &tags, query, b.args...); err != nil {
 		return nil, fmt.Errorf("task repo: list distinct tags: %w", err)
 	}
 	return tags, nil

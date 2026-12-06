@@ -868,7 +868,7 @@ func (h *TaskHandler) ListTaskColumns(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListTags handles GET /projects/:projectId/tasks/tags. It returns every
-// distinct tag used by a non-deleted task in the project, sorted
+// distinct tag used by a non-deleted task the caller may read, sorted
 // alphabetically, so clients can offer existing tags when editing a task or
 // building a tag filter instead of free-typing new ones.
 func (h *TaskHandler) ListTags(w http.ResponseWriter, r *http.Request) {
@@ -877,7 +877,12 @@ func (h *TaskHandler) ListTags(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
-	tags, err := h.svc.ListDistinctTags(r.Context(), projectID)
+	scopeCtx, err := scopedContext(r, h.listScoper, iam.ActionTasksRead, projectID, "task")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	tags, err := h.svc.ListDistinctTags(scopeCtx, projectID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
