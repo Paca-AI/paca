@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
 // groupFx seeds a project whose tasks vary along every group-by dimension.
@@ -192,5 +193,24 @@ func TestListGroupColumns(t *testing.T) {
 	}
 	if _, err := f.repo.ListGroupColumns(ctx, f.p, taskdom.TaskFilter{}, "status", ""); err == nil {
 		t.Error("status has fixed columns; want an error")
+	}
+}
+
+func TestListDistinctTags_HonoursTaskScope(t *testing.T) {
+	f := newGroupFx(t)
+	bg := context.Background()
+	got, err := f.repo.ListDistinctTags(bg, f.p)
+	if err != nil || !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatalf("unscoped: %v, %v", got, err)
+	}
+	// Only task 3 (tagged "b") is readable: tags of other tasks stay hidden.
+	only3 := iam.WithScope(bg, "task", &iam.Node{Kind: iam.NodeCond, Key: "resource.id", Op: "In", Values: iam.ValueList{f.ids[3].String()}})
+	got, err = f.repo.ListDistinctTags(only3, f.p)
+	if err != nil || !reflect.DeepEqual(got, []string{"b"}) {
+		t.Fatalf("scoped to task 3: %v, %v", got, err)
+	}
+	got, err = f.repo.ListDistinctTags(iam.WithScope(bg, "task", iam.False()), f.p)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("deny-all: %v, %v", got, err)
 	}
 }

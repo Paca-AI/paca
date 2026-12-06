@@ -13,6 +13,7 @@ import (
 	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
 )
@@ -152,6 +153,55 @@ func TestListTaskPositions_AttachesTaskScopeForTheRepository(t *testing.T) {
 				t.Fatalf("status = %d (want %d), service called = %v (want %v): %s", rec.Code, c.wantStatus, svc.called, c.wantCalled, rec.Body)
 			}
 			// The positions name tasks, so the TASK read scope applies, not the view's.
+			if c.scoper.gotAction != "tasks:read" || c.scoper.gotKind != "task" || c.scoper.gotProject != projectID.String() {
+				t.Fatalf("scoper asked %+v", c.scoper)
+			}
+			if c.wantCalled && (!svc.hasIt || svc.scope != c.wantNode) {
+				t.Fatalf("service saw scope %+v (attached=%v)", svc.scope, svc.hasIt)
+			}
+		})
+	}
+}
+
+// scopeRecordingTaskSvc records the task scope ListDistinctTags is called with.
+type scopeRecordingTaskSvc struct {
+	taskdom.Service
+	called bool
+	scope  *iam.Node
+	hasIt  bool
+}
+
+func (s *scopeRecordingTaskSvc) ListDistinctTags(ctx context.Context, _ uuid.UUID) ([]string, error) {
+	s.called = true
+	s.scope, s.hasIt = iam.ScopeFrom(ctx, "task")
+	return nil, nil
+}
+
+func TestListTags_AttachesTaskScopeForTheRepository(t *testing.T) {
+	userID, projectID := uuid.New(), uuid.New()
+	onlyS5 := &iam.Node{Kind: iam.NodeCond, Key: "task.sprint_id", Op: "In", Values: iam.ValueList{"s5"}}
+	for _, c := range []struct {
+		name       string
+		scoper     *fakeScoper
+		wantStatus int
+		wantCalled bool
+		wantNode   *iam.Node
+	}{
+		{"scope is handed to the service", &fakeScoper{node: onlyS5}, http.StatusOK, true, onlyS5},
+		{"deny-all scope is handed over too", &fakeScoper{node: iam.False()}, http.StatusOK, true, iam.False()},
+		{"authorizer error fails closed before querying", &fakeScoper{err: errors.New("db down")}, http.StatusInternalServerError, false, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			svc := &scopeRecordingTaskSvc{}
+			h := handler.NewTaskHandler(svc, nil, nil, handler.WithTaskListScoper(c.scoper))
+			r := chi.NewRouter()
+			r.Use(claimsMiddleware(userID.String()))
+			r.Get("/projects/{projectId}/tasks/tags", h.ListTags)
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/projects/"+projectID.String()+"/tasks/tags", nil))
+			if rec.Code != c.wantStatus || svc.called != c.wantCalled {
+				t.Fatalf("status = %d (want %d), service called = %v (want %v): %s", rec.Code, c.wantStatus, svc.called, c.wantCalled, rec.Body)
+			}
 			if c.scoper.gotAction != "tasks:read" || c.scoper.gotKind != "task" || c.scoper.gotProject != projectID.String() {
 				t.Fatalf("scoper asked %+v", c.scoper)
 			}

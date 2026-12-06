@@ -39,6 +39,7 @@ type fakeTaskSvc struct {
 	lastAssignedMemberIDs []uuid.UUID
 	lastWaitingProjectIDs []uuid.UUID
 	lastColumnsBy         string
+	tags                  []string
 }
 
 func newFakeTaskSvc() *fakeTaskSvc {
@@ -161,7 +162,7 @@ func (f *fakeTaskSvc) SumTaskField(_ context.Context, projectID uuid.UUID, _ tas
 }
 
 func (f *fakeTaskSvc) ListDistinctTags(_ context.Context, _ uuid.UUID) ([]string, error) {
-	return nil, nil
+	return f.tags, nil
 }
 
 func (f *fakeTaskSvc) ListAssignedTasks(_ context.Context, memberIDs []uuid.UUID, limit int, _ *string) ([]*taskdom.Task, bool, error) {
@@ -569,6 +570,7 @@ func buildTaskHandlerRouterWithActivity(svc *fakeTaskSvc, actSvc *fakeActivitySv
 		r.Get("/tasks", h.ListTasks)
 		r.Get("/tasks/count", h.CountTasks)
 		r.Get("/tasks/columns", h.ListTaskColumns)
+		r.Get("/tasks/tags", h.ListTags)
 		r.Post("/tasks", h.CreateTask)
 		r.Get("/tasks/by-number/{taskNumber}", h.GetTaskByNumber)
 		r.Get("/tasks/{taskId}", h.GetTask)
@@ -2402,6 +2404,24 @@ func TestTaskHandler_ListTasks_ParsesGroup(t *testing.T) {
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("%s: expected 400, got %d: %s", q, w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestTaskHandler_ListTags(t *testing.T) {
+	svc := newFakeTaskSvc()
+	r := buildTaskHandlerRouter(svc)
+	projectID := uuid.New()
+	url := fmt.Sprintf("/projects/%s/tasks/tags", projectID)
+
+	w := doTaskRequest(r, http.MethodGet, url, nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"items":[]`) {
+		t.Fatalf("empty: got %d %s", w.Code, w.Body.String())
+	}
+
+	svc.tags = []string{"api", "bug"}
+	w = doTaskRequest(r, http.MethodGet, url, nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"items":["api","bug"]`) {
+		t.Fatalf("got %d %s", w.Code, w.Body.String())
 	}
 }
 

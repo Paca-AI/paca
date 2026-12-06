@@ -9,6 +9,7 @@ import type {
 } from "@/lib/interaction-api";
 import type { CustomFieldDefinition } from "@/lib/project-api";
 import { cn } from "@/lib/utils";
+import { TagSuggestions } from "./tag-suggestions";
 import { ChipField } from "./task-detail/property-field/chip-field";
 
 /*
@@ -78,9 +79,11 @@ export function idsToFilterConfig(ids: string[]): FilterConfig | undefined {
 // ── Tags filter ────────────────────────────────────────────────────────────────
 
 export function TagsFilterSection({
+	projectId,
 	tags,
 	onChange,
 }: {
+	projectId: string;
 	tags: string[];
 	onChange: (tags: string[]) => void;
 }) {
@@ -128,6 +131,12 @@ export function TagsFilterSection({
 						}}
 					/>
 				</form>
+				<TagSuggestions
+					projectId={projectId}
+					selected={tags}
+					query={input}
+					onPick={handleAdd}
+				/>
 			</ChipField>
 		</div>
 	);

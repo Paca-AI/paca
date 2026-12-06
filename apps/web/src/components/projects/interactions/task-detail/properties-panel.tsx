@@ -265,6 +265,7 @@ export function PropertiesPanel({
 					mode="tags"
 					tags={task.tags ?? []}
 					onTagsChange={(tags) => onUpdate?.({ tags })}
+					projectId={task.project_id}
 					canEdit={canEdit}
 				/>
 

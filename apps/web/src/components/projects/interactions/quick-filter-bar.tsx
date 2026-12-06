@@ -1,4 +1,5 @@
-import { ChevronDown, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getTaskTypeIconComponent } from "@/components/projects/task-types/task-type-icons";
@@ -15,7 +16,10 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { useSprintSearch } from "@/hooks/use-sprint-search";
-import type { CustomFieldFilterConfig } from "@/lib/interaction-api";
+import {
+	type CustomFieldFilterConfig,
+	projectTagsQueryOptions,
+} from "@/lib/interaction-api";
 import type {
 	CustomFieldDefinition,
 	TaskStatus,
@@ -183,15 +187,11 @@ export function QuickFilterBar({
 				);
 			case "tags":
 				return (
-					<QuickFilterPopover
-						label={t("layout.shell.quickFilters.tags")}
-						count={filters.tags.length}
-					>
-						<TagsEditor
-							tags={filters.tags}
-							onChange={(tags) => onChange({ tags })}
-						/>
-					</QuickFilterPopover>
+					<TagsQuickFilterMenu
+						projectId={projectId}
+						selectedTags={filters.tags}
+						onToggle={(tag) => onChange({ tags: toggleId(filters.tags, tag) })}
+					/>
 				);
 			case "start_date":
 			case "due_date": {
@@ -436,60 +436,47 @@ function SprintQuickFilterMenu({
 	);
 }
 
-/** Tags are free text: type one and press Enter; the tasks carrying any of them match. */
-function TagsEditor({
-	tags,
-	onChange,
+/** The project's existing tags as a searchable checklist; tasks carrying any checked tag match. */
+function TagsQuickFilterMenu({
+	projectId,
+	selectedTags,
+	onToggle,
 }: {
-	tags: string[];
-	onChange: (tags: string[]) => void;
+	projectId: string;
+	selectedTags: string[];
+	onToggle: (tag: string) => void;
 }) {
 	const { t } = useTranslation("projects");
-	const [input, setInput] = useState("");
-	const add = () => {
-		const tag = input.trim();
-		if (tag && !tags.includes(tag)) onChange([...tags, tag]);
-		setInput("");
-	};
+	const [open, setOpen] = useState(false);
+	const { data: projectTags = [] } = useQuery({
+		...projectTagsQueryOptions(projectId),
+		enabled: open,
+	});
+	// A tag saved in the view stays listed (and removable) even once no task uses it.
+	const tags = [
+		...selectedTags.filter((tag) => !projectTags.includes(tag)),
+		...projectTags,
+	];
 	return (
-		<div className="flex flex-col gap-2 px-3 pb-3">
-			<input
-				// biome-ignore lint/a11y/noAutofocus: the popover opens to type in it
-				autoFocus
-				type="text"
-				value={input}
-				onChange={(e) => setInput(e.target.value)}
-				onKeyDown={(e) => {
-					if (e.key === "Enter") {
-						e.preventDefault();
-						add();
-					}
-				}}
-				placeholder={t("layout.viewSettings.tagsFilter.addTagPlaceholder")}
-				aria-label={t("layout.viewSettings.tagsFilter.addTagPlaceholder")}
-				className="w-full rounded-lg border border-border/50 bg-muted/25 px-2.5 py-1.5 text-xs placeholder:text-muted-foreground/90 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
-			/>
-			{tags.length > 0 && (
-				<div className="flex flex-wrap gap-1.5">
-					{tags.map((tag) => (
-						<span
-							key={tag}
-							className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 py-0.5 pr-1 pl-2.5 text-xs font-medium"
-						>
-							{tag}
-							<button
-								type="button"
-								aria-label={tag}
-								onClick={() => onChange(tags.filter((x) => x !== tag))}
-								className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-							>
-								<X className="size-3" />
-							</button>
-						</span>
-					))}
-				</div>
-			)}
-		</div>
+		<Popover open={open} onOpenChange={setOpen}>
+			<PopoverTrigger className={triggerClass(selectedTags.length > 0)}>
+				<QuickFilterTrigger
+					label={t("layout.shell.quickFilters.tags")}
+					count={selectedTags.length}
+				/>
+			</PopoverTrigger>
+			<PopoverContent className={cn("w-56", panelClass)} align="start">
+				<SearchableList
+					items={tags.map((tag) => ({
+						key: tag,
+						label: tag,
+						selected: selectedTags.includes(tag),
+						onSelect: () => onToggle(tag),
+						content: <span className="flex-1 truncate text-left">{tag}</span>,
+					}))}
+				/>
+			</PopoverContent>
+		</Popover>
 	);
 }
 

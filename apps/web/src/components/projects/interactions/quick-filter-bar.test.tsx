@@ -68,6 +68,14 @@ vi.mock("@/lib/project-api", async (original) => ({
 	}),
 }));
 
+vi.mock("@/lib/interaction-api", async (original) => ({
+	...(await original<typeof import("@/lib/interaction-api")>()),
+	projectTagsQueryOptions: () => ({
+		queryKey: ["project-tags"],
+		queryFn: async () => ["backend", "urgent"],
+	}),
+}));
+
 import type {
 	CustomFieldDefinition,
 	TaskStatus,
@@ -378,17 +386,15 @@ describe("QuickFilterBar fields", () => {
 		expect(onChange).toHaveBeenCalledWith({ priorities: ["4", "3"] });
 	});
 
-	it("adds a tag typed in and removes one picked", async () => {
+	it("toggles tags picked from the project's existing tags", async () => {
 		const { onChange } = renderBar({
 			fields: ["tags"],
 			filters: withFilters({ tags: ["urgent"] }),
 		});
 		fireEvent.click(screen.getByRole("button", { name: /^Tags/ }));
-		const input = await screen.findByRole("textbox");
-		fireEvent.change(input, { target: { value: "backend" } });
-		fireEvent.keyDown(input, { key: "Enter" });
+		fireEvent.click(await screen.findByRole("option", { name: "backend" }));
 		expect(onChange).toHaveBeenCalledWith({ tags: ["urgent", "backend"] });
-		fireEvent.click(screen.getByRole("button", { name: "urgent" }));
+		fireEvent.click(screen.getByRole("option", { name: "urgent" }));
 		expect(onChange).toHaveBeenLastCalledWith({ tags: [] });
 	});
 
