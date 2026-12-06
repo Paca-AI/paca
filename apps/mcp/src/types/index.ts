@@ -450,9 +450,9 @@ export interface CreateTaskTypeInput {
 
 export interface UpdateTaskTypeInput {
 	name?: string;
-	icon?: string;
-	color?: string;
-	description?: string;
+	icon?: string | null;
+	color?: string | null;
+	description?: string | null;
 }
 
 // ==================== Task Statuses ====================
