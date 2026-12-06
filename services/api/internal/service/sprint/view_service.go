@@ -529,7 +529,41 @@ func normalizeViewConfig(cfg sprintdom.ViewConfig) sprintdom.ViewConfig {
 	if !sprintdom.ValidCalendarDateFields[cfg.CalendarDateField] {
 		cfg.CalendarDateField = ""
 	}
+	cfg.QuickFilters = normalizeQuickFilters(cfg.QuickFilters)
 	return cfg
+}
+
+// maxQuickFilters caps how many fields a view's quick filter bar can list.
+const maxQuickFilters = 50
+
+// normalizeQuickFilters drops blank and repeated keys (keeping the first, so
+// the saved order holds) and caps the list. The keys themselves are not
+// checked against the project's fields: a custom field can be deleted later,
+// and the client ignores keys it no longer knows.
+func normalizeQuickFilters(keys []string) []string {
+	if len(keys) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(keys))
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		k = strings.TrimSpace(k)
+		if k == "" || len(k) > 100 {
+			continue
+		}
+		if _, dup := seen[k]; dup {
+			continue
+		}
+		seen[k] = struct{}{}
+		out = append(out, k)
+		if len(out) == maxQuickFilters {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // mergeViewConfig returns the effective config for a view: each field of
@@ -592,6 +626,9 @@ func mergeViewConfig(shared, override sprintdom.ViewConfig) sprintdom.ViewConfig
 	if override.CalendarDateField != "" {
 		out.CalendarDateField = override.CalendarDateField
 	}
+	if len(override.QuickFilters) > 0 {
+		out.QuickFilters = override.QuickFilters
+	}
 	// out.PluginID / out.PluginComponent intentionally left at shared's value.
 	return out
 }
@@ -647,6 +684,9 @@ func diffViewConfig(shared, desired sprintdom.ViewConfig) sprintdom.ViewConfig {
 	}
 	if desired.CalendarDateField != shared.CalendarDateField {
 		out.CalendarDateField = desired.CalendarDateField
+	}
+	if !reflect.DeepEqual(desired.QuickFilters, shared.QuickFilters) {
+		out.QuickFilters = desired.QuickFilters
 	}
 	return out
 }

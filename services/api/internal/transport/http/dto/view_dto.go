@@ -71,6 +71,9 @@ type ViewConfigDTO struct {
 	// CalendarDateField is "start_and_due", "start_date" or "due_date";
 	// empty means "start_and_due".
 	CalendarDateField string `json:"calendar_date_field,omitempty"`
+	// QuickFilters lists the fields shown in the quick filter bar, in order
+	// (see sprintdom.ViewConfig.QuickFilters); empty means the client's default.
+	QuickFilters []string `json:"quick_filters,omitempty"`
 	// PluginManifestID is the reverse-DNS plugin manifest identifier
 	// (for example "com.paca.bdd").
 	PluginManifestID string `json:"plugin_manifest_id,omitempty"`
@@ -118,6 +121,7 @@ func viewConfigToDTO(cfg sprintdom.ViewConfig) ViewConfigDTO {
 		GanttDependencies: cfg.GanttDependencies,
 		CalendarMode:      cfg.CalendarMode,
 		CalendarDateField: cfg.CalendarDateField,
+		QuickFilters:      cfg.QuickFilters,
 		PluginManifestID:  cfg.PluginID,
 		PluginComponent:   cfg.PluginComponent,
 	}
@@ -169,6 +173,7 @@ func toViewConfig(d *ViewConfigDTO) sprintdom.ViewConfig {
 		GanttDependencies: d.GanttDependencies,
 		CalendarMode:      d.CalendarMode,
 		CalendarDateField: d.CalendarDateField,
+		QuickFilters:      d.QuickFilters,
 		PluginID:          d.PluginManifestID,
 		PluginComponent:   d.PluginComponent,
 	}

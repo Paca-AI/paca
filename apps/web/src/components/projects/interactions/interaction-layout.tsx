@@ -60,7 +60,6 @@ import {
 	bulkMoveViewTaskPositions,
 	type CalendarMode,
 	type ChildTaskFilters,
-	type CustomFieldFilterQuery,
 	clearMyViewConfig,
 	createSprint,
 	createTask,
@@ -118,6 +117,11 @@ import { NoteView } from "./note-view";
 import { getImportanceBucketBounds } from "./priority";
 import { QuickFilterBar } from "./quick-filter-bar";
 import {
+	customFieldKeyOf,
+	resolveQuickFilterFields,
+	visibleQuickFilters,
+} from "./quick-filter-fields";
+import {
 	EMPTY_QUICK_FILTERS,
 	filterConfigOf,
 	NO_EPIC_FILTER_ID,
@@ -142,6 +146,7 @@ import {
 	hasApiColumns,
 	keepPreviousDataOnPageSizeChangeOnly,
 	peopleFromTasks,
+	resolveCustomFieldFilters,
 	resolveSelectedTask,
 	shouldClearColumnExtras,
 	syncTaskIdSearchParam,
@@ -689,6 +694,13 @@ export function InteractionLayout({
 		type: typeParam,
 		status: statusParam,
 		epic: epicParam,
+		sprint: sprintParam,
+		priority: priorityParam,
+		tags: tagsParam,
+		start: startParam,
+		due: dueParam,
+		points: pointsParam,
+		cf: customParam,
 	} = useSearch({ strict: false });
 	const urlQuickFilters = useMemo(
 		() =>
@@ -697,8 +709,27 @@ export function InteractionLayout({
 				type: typeParam,
 				status: statusParam,
 				epic: epicParam,
+				sprint: sprintParam,
+				priority: priorityParam,
+				tags: tagsParam,
+				start: startParam,
+				due: dueParam,
+				points: pointsParam,
+				cf: customParam,
 			}),
-		[assigneeParam, typeParam, statusParam, epicParam],
+		[
+			assigneeParam,
+			typeParam,
+			statusParam,
+			epicParam,
+			sprintParam,
+			priorityParam,
+			tagsParam,
+			startParam,
+			dueParam,
+			pointsParam,
+			customParam,
+		],
 	);
 	const setQuickFilters = useStableCallback((next: QuickFilters) => {
 		void navigate({
@@ -757,41 +788,48 @@ export function InteractionLayout({
 				.sort((a, b) => a.position - b.position),
 		[statuses, viewStatusIds],
 	);
-	// A view grouped by assignee or type already splits that field across its
-	// groups, and the group picks the value, so the matching filter is left out.
-	const quickAssigneesShown = columnBy !== "assignee";
-	const quickTaskTypesShown = columnBy !== "type";
-	// The timeline lists the epics themselves, which sit under no epic.
-	const quickEpicsShown = context !== "timeline";
+	// The fields the bar lists: the view's own choice, less the ones its
+	// grouping makes pointless. A view grouped by assignee or type already splits
+	// that field across its groups, and the group picks the value; the timeline
+	// lists the epics themselves, which sit under no epic; and a sprint page
+	// already is one sprint.
+	const quickFieldKeys = useMemo(
+		() =>
+			resolveQuickFilterFields(activeViewConfig?.quick_filters).filter(
+				(key) => {
+					if (key === "assignee") return columnBy !== "assignee";
+					if (key === "type") return columnBy !== "type";
+					if (key === "epic") return context !== "timeline";
+					if (key === "sprint") return context !== "sprint";
+					const customKey = customFieldKeyOf(key);
+					return customKey === null || columnBy !== customKey;
+				},
+			),
+		[activeViewConfig?.quick_filters, columnBy, context],
+	);
 	const quickFilters = useMemo((): QuickFilters => {
 		if (!showQuickFilters) return EMPTY_QUICK_FILTERS;
-		return {
-			assigneeIds: quickAssigneesShown
-				? urlQuickFilters.assigneeIds
-				: EMPTY_QUICK_FILTERS.assigneeIds,
-			taskTypeIds: quickTaskTypesShown
-				? selectedAmong(
-						urlQuickFilters.taskTypeIds,
-						taskTypes.length > 0
-							? quickTaskTypeOptions.map((tt) => tt.id)
-							: undefined,
-					)
-				: EMPTY_QUICK_FILTERS.taskTypeIds,
-			statusIds: selectedAmong(
-				urlQuickFilters.statusIds,
-				statuses.length > 0 ? quickStatusOptions.map((s) => s.id) : undefined,
-			),
-			// Epics load a page at a time, so a link's epic ids cannot be checked
-			// against the full list; an unknown one simply matches no task.
-			epicIds: quickEpicsShown
-				? urlQuickFilters.epicIds
-				: EMPTY_QUICK_FILTERS.epicIds,
-		};
+		return visibleQuickFilters(
+			{
+				...urlQuickFilters,
+				taskTypeIds: selectedAmong(
+					urlQuickFilters.taskTypeIds,
+					taskTypes.length > 0
+						? quickTaskTypeOptions.map((tt) => tt.id)
+						: undefined,
+				),
+				statusIds: selectedAmong(
+					urlQuickFilters.statusIds,
+					statuses.length > 0 ? quickStatusOptions.map((s) => s.id) : undefined,
+				),
+				// Epics load a page at a time, so a link's epic ids cannot be checked
+				// against the full list; an unknown one simply matches no task.
+			},
+			quickFieldKeys,
+		);
 	}, [
 		showQuickFilters,
-		quickAssigneesShown,
-		quickTaskTypesShown,
-		quickEpicsShown,
+		quickFieldKeys,
 		urlQuickFilters,
 		taskTypes.length,
 		quickTaskTypeOptions,
@@ -848,43 +886,26 @@ export function InteractionLayout({
 				? quickFilters.taskTypeIds
 				: viewTaskTypeIds;
 
-		let custom_field_filters:
-			| Record<string, CustomFieldFilterQuery>
-			| undefined;
-		const cfFilterConfig = activeViewConfig?.filters?.custom_fields;
-		if (cfFilterConfig) {
-			const resolved: Record<string, CustomFieldFilterQuery> = {};
-			for (const cf of customFields) {
-				const f = cfFilterConfig[cf.field_key];
-				if (!f) continue;
-				if (cf.field_type === "select" || cf.field_type === "multi_select") {
-					if (!f.selector) continue;
-					const values = resolveFilterConfig(
-						f.selector,
-						cf.options.map((o) => o.value),
-					);
-					if (values.length > 0) resolved[cf.field_key] = { values };
-				} else if (cf.field_type === "boolean") {
-					if (!f.selector) continue;
-					const values = resolveFilterConfig(f.selector, ["true", "false"]);
-					if (values.length > 0) resolved[cf.field_key] = { values };
-				} else if (cf.field_type === "number") {
-					if (f.min == null && f.max == null) continue;
-					resolved[cf.field_key] = { min: f.min, max: f.max };
-				} else if (cf.field_type === "date") {
-					if (!f.after && !f.before) continue;
-					resolved[cf.field_key] = { after: f.after, before: f.before };
-				} else {
-					// text / url / long_text
-					if (!f.contains) continue;
-					resolved[cf.field_key] = { contains: f.contains };
-				}
-			}
-			if (Object.keys(resolved).length > 0) custom_field_filters = resolved;
-		}
+		const viewCustomFilters = resolveCustomFieldFilters(
+			activeViewConfig?.filters?.custom_fields,
+			customFields,
+		);
+		const quickCustomFilters = resolveCustomFieldFilters(
+			quickFilters.custom,
+			customFields,
+		);
+		// A quick filter on a custom field replaces the view's filter on that field.
+		const custom_field_filters =
+			viewCustomFilters || quickCustomFilters
+				? { ...viewCustomFilters, ...quickCustomFilters }
+				: undefined;
 
 		let importance_ranges: { min: number; max: number }[] | undefined;
-		const importanceBuckets = activeViewConfig?.filters?.importance;
+		// A quick filter on a field replaces the view's own filter on it.
+		const importanceBuckets =
+			quickFilters.priorities.length > 0
+				? quickFilters.priorities.map(Number)
+				: activeViewConfig?.filters?.importance;
 		if (importanceBuckets && importanceBuckets.length > 0) {
 			importance_ranges = importanceBuckets.map((bucket) =>
 				getImportanceBucketBounds(bucket),
@@ -892,23 +913,42 @@ export function InteractionLayout({
 		}
 
 		const tags =
-			activeViewConfig?.filters?.tags &&
-			activeViewConfig.filters.tags.length > 0
-				? activeViewConfig.filters.tags
-				: undefined;
+			quickFilters.tags.length > 0
+				? quickFilters.tags
+				: activeViewConfig?.filters?.tags &&
+						activeViewConfig.filters.tags.length > 0
+					? activeViewConfig.filters.tags
+					: undefined;
+		const startDate =
+			quickFilters.startDate.after || quickFilters.startDate.before
+				? quickFilters.startDate
+				: activeViewConfig?.filters?.start_date;
+		const dueDate =
+			quickFilters.dueDate.after || quickFilters.dueDate.before
+				? quickFilters.dueDate
+				: activeViewConfig?.filters?.due_date;
+		const storyPoints =
+			quickFilters.storyPoints.min != null ||
+			quickFilters.storyPoints.max != null
+				? quickFilters.storyPoints
+				: activeViewConfig?.filters?.story_points;
+		const viewSprintIds =
+			activeViewConfig?.filters !== undefined
+				? activeViewConfig.filters.sprints
+					? resolveFilterConfig(
+							activeViewConfig.filters.sprints,
+							sprints.map((s) => s.id),
+						)
+					: undefined
+				: sprintId
+					? [sprintId]
+					: undefined;
 
 		return {
 			sprint_ids:
-				activeViewConfig?.filters !== undefined
-					? activeViewConfig.filters.sprints
-						? resolveFilterConfig(
-								activeViewConfig.filters.sprints,
-								sprints.map((s) => s.id),
-							)
-						: undefined
-					: sprintId
-						? [sprintId]
-						: undefined,
+				quickFilters.sprintIds.length > 0
+					? quickFilters.sprintIds
+					: viewSprintIds,
 			status_ids:
 				quickFilters.statusIds.length > 0
 					? quickFilters.statusIds
@@ -919,12 +959,12 @@ export function InteractionLayout({
 			epic_null: quickFilters.epicIds.includes(NO_EPIC_FILTER_ID) || undefined,
 			task_type_ids,
 			custom_field_filters,
-			start_date_after: activeViewConfig?.filters?.start_date?.after,
-			start_date_before: activeViewConfig?.filters?.start_date?.before,
-			due_date_after: activeViewConfig?.filters?.due_date?.after,
-			due_date_before: activeViewConfig?.filters?.due_date?.before,
-			story_points_min: activeViewConfig?.filters?.story_points?.min,
-			story_points_max: activeViewConfig?.filters?.story_points?.max,
+			start_date_after: startDate?.after,
+			start_date_before: startDate?.before,
+			due_date_after: dueDate?.after,
+			due_date_before: dueDate?.before,
+			story_points_min: storyPoints?.min,
+			story_points_max: storyPoints?.max,
 			importance_ranges,
 			tags,
 		};
@@ -2433,11 +2473,13 @@ export function InteractionLayout({
 						setQuickFilters({ ...urlQuickFilters, ...patch })
 					}
 					onClear={() => setQuickFilters(EMPTY_QUICK_FILTERS)}
-					showAssignees={quickAssigneesShown}
-					taskTypes={quickTaskTypesShown ? quickTaskTypeOptions : []}
+					fields={quickFieldKeys}
+					taskTypes={quickTaskTypeOptions}
 					statuses={quickStatusOptions}
-					epics={quickEpicsShown ? epicTasks : undefined}
+					epics={epicTasks}
+					epicTypeId={epicType?.id}
 					epicsPagination={epicsPagination}
+					customFields={customFields}
 				/>
 			)}
 

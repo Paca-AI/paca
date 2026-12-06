@@ -2281,7 +2281,14 @@
 				"epic": "Epic",
 				"noEpic": "No epic",
 				"loadMoreEpics": "Load more epics",
-				"clear": "Clear filters"
+				"clear": "Clear filters",
+				"assignee": "Assignee",
+				"sprint": "Sprint",
+				"priority": "Priority",
+				"tags": "Tags",
+				"startDate": "Start Date",
+				"dueDate": "Due Date",
+				"storyPoints": "Story Points"
 			},
 			"pluginNotAvailable": "Plugin not available",
 			"columnsTruncated": "Only the first {{max}} columns are shown; some tasks are not in any column. Narrow the view with a filter to see the rest.",
@@ -2374,7 +2381,10 @@
 			"unsavedTitle": "Discard unsaved changes?",
 			"unsavedDescription": "You changed this view’s settings but haven’t saved them. Save them, or discard to go back to the last saved settings.",
 			"keepEditing": "Keep editing",
-			"discard": "Discard"
+			"discard": "Discard",
+			"quickFiltersTab": "Quick filters",
+			"quickFiltersHelp": "Choose the fields shown in the quick filter bar above this view, and drag to reorder them.",
+			"quickFiltersDefault": "Use default fields"
 		},
 		"gantt": {
 			"taskColumnLabel": "Task",

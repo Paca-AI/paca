@@ -11,7 +11,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 // single character is broad enough to be worth avoiding.
 const MIN_SEARCH_LENGTH = 2;
 
-interface UseEpicSearchResult {
+export interface UseEpicSearchResult {
 	search: string;
 	setSearch: (value: string) => void;
 	/** True once the user has typed a query of at least MIN_SEARCH_LENGTH —

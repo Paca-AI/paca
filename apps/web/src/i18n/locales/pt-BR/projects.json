@@ -2282,7 +2282,14 @@
 				"epic": "Épico",
 				"noEpic": "Sem épico",
 				"loadMoreEpics": "Carregar mais épicos",
-				"clear": "Limpar filtros"
+				"clear": "Limpar filtros",
+				"assignee": "Responsável",
+				"sprint": "Sprint",
+				"priority": "Prioridade",
+				"tags": "Tags",
+				"startDate": "Data de início",
+				"dueDate": "Data de entrega",
+				"storyPoints": "Story Points"
 			},
 			"pluginNotAvailable": "Plugin não disponível",
 			"columnsTruncated": "Somente as primeiras {{max}} colunas são exibidas; algumas tarefas não estão em nenhuma coluna. Restrinja a visualização com um filtro para ver o restante.",
@@ -2375,7 +2382,10 @@
 			"unsavedTitle": "Descartar alterações não salvas?",
 			"unsavedDescription": "Você alterou as configurações desta visualização, mas não as salvou. Salve-as ou descarte para voltar às últimas configurações salvas.",
 			"keepEditing": "Continuar editando",
-			"discard": "Descartar"
+			"discard": "Descartar",
+			"quickFiltersTab": "Filtros rápidos",
+			"quickFiltersHelp": "Escolha os campos exibidos na barra de filtros rápidos acima desta visualização e arraste para reordená-los.",
+			"quickFiltersDefault": "Usar campos padrão"
 		},
 		"gantt": {
 			"taskColumnLabel": "Tarefa",
