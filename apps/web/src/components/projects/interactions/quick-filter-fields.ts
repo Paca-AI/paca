@@ -48,6 +48,54 @@ export function resolveQuickFilterFields(
 	return saved && saved.length > 0 ? saved : [...DEFAULT_QUICK_FILTER_FIELDS];
 }
 
+/** What decides which of a view's quick filter fields are worth offering. */
+export interface QuickFilterAvailability {
+	/** The view's `column_by`. */
+	columnBy: string;
+	/** The page the view is on. */
+	context: "sprint" | "backlog" | "timeline" | string;
+	/**
+	 * The keys of the project's custom fields, once they are loaded. Left unset
+	 * while loading, so a saved custom field is not mistaken for a deleted one.
+	 */
+	customFieldKeys?: readonly string[];
+}
+
+/**
+ * The fields the bar actually offers: the view's own choice (or the default
+ * set), less the ones that would do nothing here.
+ *  - A view grouped by assignee, type, sprint or a custom field already splits
+ *    that field across its groups, and the group picks the value.
+ *  - The timeline lists the epics themselves, which sit under no epic.
+ *  - A sprint page already is one sprint.
+ *  - A custom field that has since been deleted has nothing to filter on.
+ * When none of the saved fields is left (say the view saved only a custom field
+ * that was then deleted) the default set stands in, so the bar is never empty.
+ */
+export function availableQuickFilterFields(
+	saved: string[] | undefined,
+	{ columnBy, context, customFieldKeys }: QuickFilterAvailability,
+): string[] {
+	const usable = (key: string): boolean => {
+		switch (key) {
+			case "assignee":
+			case "type":
+			case "sprint":
+				return columnBy !== key && !(key === "sprint" && context === "sprint");
+			case "epic":
+				return context !== "timeline";
+			default: {
+				const fieldKey = customFieldKeyOf(key);
+				if (fieldKey === null) return true;
+				if (columnBy === fieldKey) return false;
+				return !customFieldKeys || customFieldKeys.includes(fieldKey);
+			}
+		}
+	};
+	const shown = resolveQuickFilterFields(saved).filter(usable);
+	return shown.length > 0 ? shown : DEFAULT_QUICK_FILTER_FIELDS.filter(usable);
+}
+
 /** Every field the settings can add to the bar, with its label. */
 export function quickFilterFieldOptions(
 	customFields: CustomFieldDefinition[],

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CustomFieldDefinition } from "@/lib/project-api";
 import {
+	availableQuickFilterFields,
 	customFieldKeyOf,
 	customQuickFilterKey,
 	DEFAULT_QUICK_FILTER_FIELDS,
@@ -116,5 +117,103 @@ describe("visibleQuickFilters", () => {
 
 	it("yields no filters when none of the picked fields is listed", () => {
 		expect(visibleQuickFilters(everything, [])).toEqual(EMPTY_QUICK_FILTERS);
+	});
+});
+
+describe("availableQuickFilterFields", () => {
+	const backlog = { columnBy: "status", context: "backlog" };
+	const everything = [
+		"assignee",
+		"type",
+		"status",
+		"epic",
+		"sprint",
+		"priority",
+		"cf:team",
+	];
+
+	it("offers the view's fields in their saved order", () => {
+		expect(availableQuickFilterFields(["tags", "status"], backlog)).toEqual([
+			"tags",
+			"status",
+		]);
+	});
+
+	it("offers the default set to a view that saved none", () => {
+		expect(availableQuickFilterFields(undefined, backlog)).toEqual([
+			...DEFAULT_QUICK_FILTER_FIELDS,
+		]);
+	});
+
+	it.each([
+		"assignee",
+		"type",
+		"sprint",
+	])("leaves out %s when the view is grouped by it", (columnBy) => {
+		expect(
+			availableQuickFilterFields(everything, { ...backlog, columnBy }),
+		).not.toContain(columnBy);
+	});
+
+	it("leaves out the custom field the view is grouped by", () => {
+		expect(
+			availableQuickFilterFields(everything, { ...backlog, columnBy: "team" }),
+		).not.toContain("cf:team");
+	});
+
+	it("keeps sprint on the backlog and the timeline, but not on a sprint page", () => {
+		expect(availableQuickFilterFields(everything, backlog)).toContain("sprint");
+		expect(
+			availableQuickFilterFields(everything, {
+				columnBy: "status",
+				context: "timeline",
+			}),
+		).toContain("sprint");
+		expect(
+			availableQuickFilterFields(everything, {
+				columnBy: "status",
+				context: "sprint",
+			}),
+		).not.toContain("sprint");
+	});
+
+	it("leaves out epic on the timeline", () => {
+		expect(
+			availableQuickFilterFields(everything, {
+				columnBy: "status",
+				context: "timeline",
+			}),
+		).not.toContain("epic");
+	});
+
+	it("leaves out a custom field the project no longer has", () => {
+		expect(
+			availableQuickFilterFields(["status", "cf:gone"], {
+				...backlog,
+				customFieldKeys: ["team"],
+			}),
+		).toEqual(["status"]);
+	});
+
+	it("keeps a custom field while the project's fields are still loading", () => {
+		expect(availableQuickFilterFields(["cf:team"], backlog)).toEqual([
+			"cf:team",
+		]);
+	});
+
+	it("falls back to the default set when nothing the view saved is left", () => {
+		expect(
+			availableQuickFilterFields(["cf:gone"], {
+				...backlog,
+				customFieldKeys: [],
+			}),
+		).toEqual([...DEFAULT_QUICK_FILTER_FIELDS]);
+		// Even when the grouping then hides one of the default fields.
+		expect(
+			availableQuickFilterFields(["sprint"], {
+				columnBy: "assignee",
+				context: "sprint",
+			}),
+		).toEqual(["type", "status", "epic"]);
 	});
 });

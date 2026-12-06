@@ -47,6 +47,10 @@ Feature: Quick filters — a configurable bar above Backlog, Sprint and Timeline
       When the user clicks "Use default fields" on the "Quick filters" tab
       Then the view's saved list is cleared and the bar offers "Type" and "Status" again
 
+    Scenario: A bar saved with only a deleted custom field shows the defaults
+      Given the view's personal config lists only a custom field that no longer exists
+      Then the bar offers "Type" and "Status"
+
     Scenario: The bar lists the fields in the order the view saved
       Given the view's personal config lists "status" then "type"
       Then the bar shows "Status" before "Type"
@@ -86,9 +90,15 @@ Feature: Quick filters — a configurable bar above Backlog, Sprint and Timeline
       Then only "QF_C" is listed
 
     Scenario: Sprint
-      Given the project has a sprint "QF_SPRINT"
-      When the user opens the "Sprint" dropdown
-      Then "QF_SPRINT" is offered
+      Given the view is grouped by status
+      And the project has a sprint "QF_SPRINT" holding the task "QF_IN_SPRINT"
+      When the user picks "QF_SPRINT" in the "Sprint" dropdown
+      Then only "QF_IN_SPRINT" is listed
+
+    Scenario: Sprint is not offered on a view grouped by sprint
+      Given the view is grouped by sprint, as the default backlog table is
+      And the view's personal config lists "sprint" and "status"
+      Then the bar offers "Status" but not "Sprint"
 
     Scenario: Several fields narrow together, and Clear filters resets them all
       When the user picks "Critical" in "Priority" and "Backend" in "Component"

@@ -117,8 +117,7 @@ import { NoteView } from "./note-view";
 import { getImportanceBucketBounds } from "./priority";
 import { QuickFilterBar } from "./quick-filter-bar";
 import {
-	customFieldKeyOf,
-	resolveQuickFilterFields,
+	availableQuickFilterFields,
 	visibleQuickFilters,
 } from "./quick-filter-fields";
 import {
@@ -399,7 +398,7 @@ export function InteractionLayout({
 		},
 		[defaultPageTaskTypeIds, context, sprintId],
 	);
-	const { data: customFields = [] } = useQuery(
+	const { data: customFields = [], isSuccess: customFieldsLoaded } = useQuery(
 		customFieldsQueryOptions(projectId),
 	);
 
@@ -789,23 +788,23 @@ export function InteractionLayout({
 		[statuses, viewStatusIds],
 	);
 	// The fields the bar lists: the view's own choice, less the ones its
-	// grouping makes pointless. A view grouped by assignee or type already splits
-	// that field across its groups, and the group picks the value; the timeline
-	// lists the epics themselves, which sit under no epic; and a sprint page
-	// already is one sprint.
+	// grouping or page makes pointless (see availableQuickFilterFields).
 	const quickFieldKeys = useMemo(
 		() =>
-			resolveQuickFilterFields(activeViewConfig?.quick_filters).filter(
-				(key) => {
-					if (key === "assignee") return columnBy !== "assignee";
-					if (key === "type") return columnBy !== "type";
-					if (key === "epic") return context !== "timeline";
-					if (key === "sprint") return context !== "sprint";
-					const customKey = customFieldKeyOf(key);
-					return customKey === null || columnBy !== customKey;
-				},
-			),
-		[activeViewConfig?.quick_filters, columnBy, context],
+			availableQuickFilterFields(activeViewConfig?.quick_filters, {
+				columnBy,
+				context,
+				customFieldKeys: customFieldsLoaded
+					? customFields.map((cf) => cf.field_key)
+					: undefined,
+			}),
+		[
+			activeViewConfig?.quick_filters,
+			columnBy,
+			context,
+			customFields,
+			customFieldsLoaded,
+		],
 	);
 	const quickFilters = useMemo((): QuickFilters => {
 		if (!showQuickFilters) return EMPTY_QUICK_FILTERS;

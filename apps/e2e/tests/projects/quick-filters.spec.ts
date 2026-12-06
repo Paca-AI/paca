@@ -308,8 +308,13 @@ test.describe("Choosing the quick filter fields", () => {
 		await expect(barButton(page, "Priority")).toBeVisible();
 		await expect(barButton(page, "Component")).toBeVisible();
 
+		await expect
+			.poll(
+				async () =>
+					(await backlogView(request, seed.projectId)).is_personalized,
+			)
+			.toBe(true);
 		const saved = await backlogView(request, seed.projectId);
-		expect(saved.is_personalized).toBe(true);
 		expect(saved.config.quick_filters).toEqual([
 			"assignee",
 			"type",
@@ -358,6 +363,18 @@ test.describe("Choosing the quick filter fields", () => {
 		).toBeHidden();
 		await expect(barButton(page, "Type")).toBeVisible();
 		await expect(barButton(page, "Tags")).toHaveCount(0);
+	});
+
+	test("A bar saved with only a deleted custom field falls back to the defaults", async ({
+		page,
+		request,
+	}) => {
+		await savePersonalConfig(request, seed.projectId, seed.viewId, {
+			quick_filters: ["cf:deleted_long_ago"],
+		});
+		await gotoBacklog(page, seed.projectId);
+		await expect(barButton(page, "Type")).toBeVisible();
+		await expect(barButton(page, "Status")).toBeVisible();
 	});
 
 	test("The bar lists the fields in the order the view saved", async ({
@@ -470,15 +487,50 @@ test.describe("Filtering with the quick filter bar", () => {
 		await expectListed(page, [seed.titles.c], all);
 	});
 
-	test("Sprint offers the project's sprints", async ({ page, request }) => {
-		const sprintName = `QF_SPRINT_${RUN_ID}`;
-		await postJson(request, `/projects/${seed.projectId}/sprints`, {
-			name: sprintName,
-			status: "planned",
+	test("Sprint narrows the list to the picked sprint's tasks", async ({
+		page,
+		request,
+	}) => {
+		// The default backlog is grouped by sprint, where the groups already are
+		// the sprints (see the next test), so group by status here.
+		await savePersonalConfig(request, seed.projectId, seed.viewId, {
+			column_by: "status",
+			quick_filters: ALL_FIELDS,
 		});
-		await page.reload();
+		const sprintName = `QF_SPRINT_${RUN_ID}`;
+		const sprint = await postJson<{ id: string }>(
+			request,
+			`/projects/${seed.projectId}/sprints`,
+			{ name: sprintName, status: "active" },
+		);
+		const inSprint = `QF_IN_SPRINT_${RUN_ID}`;
+		await createTask(request, seed.projectId, {
+			title: inSprint,
+			sprint_id: sprint.id,
+		});
+		const everything = [...all, inSprint];
+		await gotoBacklog(page, seed.projectId);
+		await expectListed(page, everything, everything);
+
 		await barButton(page, "Sprint").click();
-		await expect(option(page, sprintName)).toBeVisible();
+		await option(page, sprintName).click();
+		await expectListed(page, [inSprint], everything);
+		await expect(page).toHaveURL(/sprint=/);
+		await expect(barButton(page, /^Sprint/)).toHaveText("Sprint1");
+	});
+
+	test("Sprint is not offered on a view grouped by sprint", async ({
+		page,
+		request,
+	}) => {
+		// Each group is a sprint, so a sprint filter would have nothing to narrow.
+		await savePersonalConfig(request, seed.projectId, seed.viewId, {
+			column_by: "sprint",
+			quick_filters: ["sprint", "status"],
+		});
+		await gotoBacklog(page, seed.projectId);
+		await expect(barButton(page, "Status")).toBeVisible();
+		await expect(barButton(page, "Sprint")).toHaveCount(0);
 	});
 
 	test("Several fields narrow together, and Clear filters resets them all", async ({
