@@ -238,6 +238,13 @@ export interface ViewConfig {
 	page_size?: number;
 	/** Saved number of tasks to fetch on the first load of this view, independent of page_size. Unset falls back to the layout's default. */
 	initial_page_size?: number;
+	/**
+	 * The fields offered in the quick filter bar above the view, in order: a
+	 * built-in key ("assignee", "type", "status", "epic", "sprint", "priority",
+	 * "tags", "start_date", "due_date", "story_points") or "cf:<field_key>" for a
+	 * custom field. Unset falls back to assignee, type, status and epic.
+	 */
+	quick_filters?: string[];
 	/** Populated only for plugin views (view_type = "plugin") */
 	plugin_manifest_id?: string;
 	plugin_component?: string;

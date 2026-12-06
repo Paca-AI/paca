@@ -291,6 +291,12 @@ type ViewConfig struct {
 	// view: "start_and_due" (also the meaning of empty), "start_date" or
 	// "due_date".
 	CalendarDateField string `json:"calendar_date_field,omitempty"`
+	// QuickFilters lists the fields offered in the quick filter bar above the
+	// view, in display order: a built-in key ("assignee", "type", "status",
+	// "epic", "sprint", "priority", "tags", "start_date", "due_date",
+	// "story_points") or "cf:<field_key>" for a custom field. Empty means the
+	// client's default set.
+	QuickFilters []string `json:"quick_filters,omitempty"`
 	// Plugin view fields (only set when view_type = "plugin")
 	// PluginID stores the plugin manifest identifier (reverse-DNS), not the
 	// plugin UUID used by plugin-extension-settings APIs.

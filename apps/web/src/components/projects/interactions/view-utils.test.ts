@@ -21,6 +21,7 @@ import {
 	hasApiColumns,
 	isAutoAssignPending,
 	keepPreviousDataOnPageSizeChangeOnly,
+	resolveCustomFieldFilters,
 	resolveSelectedTask,
 	shouldClearColumnExtras,
 } from "./view-utils";
@@ -384,5 +385,59 @@ describe("areColumnQueriesLoading", () => {
 
 	it("still shows the skeleton if every column loses its data (e.g. cache reset)", () => {
 		expect(areColumnQueriesLoading([fetching, fetching], true)).toBe(true);
+	});
+});
+
+describe("resolveCustomFieldFilters", () => {
+	const def = (
+		field_key: string,
+		field_type: string,
+		options: { value: string }[] = [],
+	) => ({ field_key, field_type, options }) as never;
+	const fields = [
+		def("team", "select", [{ value: "core" }, { value: "web" }]),
+		def("shipped", "boolean"),
+		def("budget", "number"),
+		def("review", "date"),
+		def("note", "text"),
+	];
+
+	it("turns a selector into its values, whatever the field type", () => {
+		expect(
+			resolveCustomFieldFilters(
+				{
+					team: { selector: { all: false, items: { core: true } } },
+					shipped: { selector: { all: false, items: { true: true } } },
+				},
+				fields,
+			),
+		).toEqual({ team: { values: ["core"] }, shipped: { values: ["true"] } });
+	});
+
+	it("keeps ranges and text as they are", () => {
+		expect(
+			resolveCustomFieldFilters(
+				{
+					budget: { min: 5 },
+					review: { before: "2026-01-01" },
+					note: { contains: "x" },
+				},
+				fields,
+			),
+		).toEqual({
+			budget: { min: 5, max: undefined },
+			review: { after: undefined, before: "2026-01-01" },
+			note: { contains: "x" },
+		});
+	});
+
+	it("leaves out empty filters and fields that no longer exist", () => {
+		expect(
+			resolveCustomFieldFilters(
+				{ team: {}, budget: {}, gone: { contains: "x" } },
+				fields,
+			),
+		).toBeUndefined();
+		expect(resolveCustomFieldFilters(undefined, fields)).toBeUndefined();
 	});
 });

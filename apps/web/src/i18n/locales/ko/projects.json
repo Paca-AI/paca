@@ -2280,7 +2280,14 @@
 				"epic": "에픽",
 				"noEpic": "에픽 없음",
 				"loadMoreEpics": "에픽 더 불러오기",
-				"clear": "필터 지우기"
+				"clear": "필터 지우기",
+				"assignee": "담당자",
+				"sprint": "스프린트",
+				"priority": "우선순위",
+				"tags": "태그",
+				"startDate": "시작일",
+				"dueDate": "마감일",
+				"storyPoints": "스토리 포인트"
 			},
 			"pluginNotAvailable": "플러그인을 사용할 수 없습니다",
 			"columnsTruncated": "처음 {{max}}개 열만 표시됩니다. 일부 작업은 어느 열에도 표시되지 않습니다. 필터로 보기를 좁혀 나머지를 확인하세요.",
@@ -2373,7 +2380,10 @@
 			"unsavedTitle": "저장되지 않은 변경을 취소할까요?",
 			"unsavedDescription": "이 보기의 설정을 변경했지만 저장하지 않았습니다. 저장하거나, 취소하여 마지막으로 저장한 설정으로 돌아가세요.",
 			"keepEditing": "계속 편집",
-			"discard": "취소"
+			"discard": "취소",
+			"quickFiltersTab": "빠른 필터",
+			"quickFiltersHelp": "이 보기 위의 빠른 필터 막대에 표시할 필드를 선택하고, 드래그하여 순서를 바꿀 수 있습니다.",
+			"quickFiltersDefault": "기본 필드 사용"
 		},
 		"gantt": {
 			"taskColumnLabel": "작업",

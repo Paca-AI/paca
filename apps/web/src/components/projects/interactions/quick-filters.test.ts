@@ -57,19 +57,64 @@ describe("parseInteractionSearch", () => {
 describe("quickFiltersFromSearch / quickFiltersToSearch", () => {
 	it("round-trips a selection", () => {
 		const filters = {
+			...EMPTY_QUICK_FILTERS,
 			assigneeIds: ["m1", "m2"],
 			taskTypeIds: ["t1"],
-			statusIds: [],
 			epicIds: [NO_EPIC_FILTER_ID, "e1"],
 		};
 		const search = quickFiltersToSearch(filters);
-		expect(search).toEqual({
+		expect(search).toMatchObject({
 			assignee: "m1,m2",
 			type: "t1",
 			status: undefined,
 			epic: "none,e1",
 		});
 		expect(quickFiltersFromSearch(search)).toEqual(filters);
+	});
+
+	it("round-trips every other field", () => {
+		const filters = {
+			...EMPTY_QUICK_FILTERS,
+			sprintIds: ["sp1", "sp2"],
+			priorities: ["3", "4"],
+			tags: ["needs, review", "urgent"],
+			startDate: { after: "2026-01-01", before: "2026-01-31" },
+			dueDate: { before: "2026-03-01" },
+			storyPoints: { min: 2, max: 8 },
+			custom: {
+				team: { selector: filterConfigOf(["core", "web"]) },
+				budget: { min: 10 },
+				due: { after: "2026-05-01" },
+				note: { contains: "api" },
+			},
+		};
+		const search = quickFiltersToSearch(filters);
+		expect(search).toMatchObject({
+			sprint: "sp1,sp2",
+			priority: "3,4",
+			tags: ["needs, review", "urgent"],
+			start: "2026-01-01~2026-01-31",
+			due: "~2026-03-01",
+			points: "2~8",
+			cf: {
+				team: { values: ["core", "web"] },
+				budget: { min: 10 },
+				due: { after: "2026-05-01" },
+				note: { contains: "api" },
+			},
+		});
+		expect(quickFiltersFromSearch(search)).toEqual(filters);
+	});
+
+	it("reports a range or a custom filter as active", () => {
+		expect(hasQuickFilters(quickFiltersFromSearch({ points: "~5" }))).toBe(
+			true,
+		);
+		expect(
+			hasQuickFilters(
+				quickFiltersFromSearch({ cf: { team: { contains: "x" } } }),
+			),
+		).toBe(true);
 	});
 
 	it("reads an empty search as no filters", () => {
@@ -82,6 +127,50 @@ describe("quickFiltersFromSearch / quickFiltersToSearch", () => {
 		expect(hasQuickFilters(quickFiltersFromSearch({ status: "s1" }))).toBe(
 			true,
 		);
+	});
+});
+
+describe("parseInteractionSearch (more fields)", () => {
+	it("keeps the sprint, priority, tags, ranges and custom fields", () => {
+		expect(
+			parseInteractionSearch({
+				sprint: "sp1",
+				priority: "3,4",
+				tags: ["a", " b ", "a", ""],
+				start: "2026-01-01~",
+				due: "~2026-02-01",
+				points: "1~5",
+				cf: { team: { values: ["core"], min: "3" }, empty: {}, bad: 7 },
+			}),
+		).toMatchObject({
+			sprint: "sp1",
+			priority: "3,4",
+			tags: ["a", "b"],
+			start: "2026-01-01~",
+			due: "~2026-02-01",
+			points: "1~5",
+			cf: { team: { values: ["core"], min: 3 } },
+		});
+	});
+
+	it("drops malformed values", () => {
+		const parsed = parseInteractionSearch({
+			tags: "not-a-list",
+			start: "~",
+			points: 5,
+			cf: ["x"],
+		});
+		expect(parsed.tags).toBeUndefined();
+		expect(parsed.start).toBeUndefined();
+		expect(parsed.points).toBeUndefined();
+		expect(parsed.cf).toBeUndefined();
+	});
+
+	it("ignores a number range bound that is not a number", () => {
+		expect(quickFiltersFromSearch({ points: "abc~7" }).storyPoints).toEqual({
+			min: undefined,
+			max: 7,
+		});
 	});
 });
 

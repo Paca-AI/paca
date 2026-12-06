@@ -2280,7 +2280,14 @@
 				"epic": "史诗",
 				"noEpic": "无史诗",
 				"loadMoreEpics": "加载更多史诗",
-				"clear": "清除筛选"
+				"clear": "清除筛选",
+				"assignee": "负责人",
+				"sprint": "冲刺",
+				"priority": "优先级",
+				"tags": "标签",
+				"startDate": "开始日期",
+				"dueDate": "截止日期",
+				"storyPoints": "故事点"
 			},
 			"pluginNotAvailable": "插件不可用",
 			"columnsTruncated": "仅显示前 {{max}} 列；部分任务不在任何列中。请使用筛选器缩小视图范围以查看其余任务。",
@@ -2373,7 +2380,10 @@
 			"unsavedTitle": "放弃未保存的更改？",
 			"unsavedDescription": "你修改了此视图的设置但尚未保存。请保存，或放弃以恢复到上次保存的设置。",
 			"keepEditing": "继续编辑",
-			"discard": "放弃"
+			"discard": "放弃",
+			"quickFiltersTab": "快速筛选",
+			"quickFiltersHelp": "选择在此视图上方的快速筛选栏中显示的字段，并拖动以重新排序。",
+			"quickFiltersDefault": "使用默认字段"
 		},
 		"gantt": {
 			"taskColumnLabel": "任务",

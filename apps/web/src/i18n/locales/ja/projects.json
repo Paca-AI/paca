@@ -2280,7 +2280,14 @@
 				"epic": "エピック",
 				"noEpic": "エピックなし",
 				"loadMoreEpics": "エピックをさらに読み込む",
-				"clear": "フィルターをクリア"
+				"clear": "フィルターをクリア",
+				"assignee": "担当者",
+				"sprint": "スプリント",
+				"priority": "優先度",
+				"tags": "タグ",
+				"startDate": "開始日",
+				"dueDate": "期日",
+				"storyPoints": "ストーリーポイント"
 			},
 			"pluginNotAvailable": "プラグインを利用できません",
 			"columnsTruncated": "最初の{{max}}列のみ表示されています。一部のタスクはどの列にも表示されません。フィルターで絞り込むと残りを確認できます。",
@@ -2373,7 +2380,10 @@
 			"unsavedTitle": "未保存の変更を破棄しますか？",
 			"unsavedDescription": "このビューの設定を変更しましたが、保存されていません。保存するか、破棄して最後に保存した設定に戻してください。",
 			"keepEditing": "編集を続ける",
-			"discard": "破棄"
+			"discard": "破棄",
+			"quickFiltersTab": "クイックフィルター",
+			"quickFiltersHelp": "このビューの上のクイックフィルターバーに表示するフィールドを選択し、ドラッグして並べ替えます。",
+			"quickFiltersDefault": "既定のフィールドを使用"
 		},
 		"gantt": {
 			"taskColumnLabel": "タスク",

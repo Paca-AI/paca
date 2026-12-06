@@ -2280,7 +2280,14 @@
 				"epic": "Epic",
 				"noEpic": "Không có Epic",
 				"loadMoreEpics": "Tải thêm Epic",
-				"clear": "Xóa bộ lọc"
+				"clear": "Xóa bộ lọc",
+				"assignee": "Người được giao",
+				"sprint": "Sprint",
+				"priority": "Độ ưu tiên",
+				"tags": "Thẻ",
+				"startDate": "Ngày bắt đầu",
+				"dueDate": "Ngày đến hạn",
+				"storyPoints": "Story Points"
 			},
 			"pluginNotAvailable": "Plugin không khả dụng",
 			"columnsTruncated": "Chỉ hiển thị {{max}} cột đầu tiên; một số tác vụ không nằm trong cột nào. Hãy thu hẹp chế độ xem bằng bộ lọc để xem phần còn lại.",
@@ -2373,7 +2380,10 @@
 			"unsavedTitle": "Hủy các thay đổi chưa lưu?",
 			"unsavedDescription": "Bạn đã thay đổi cài đặt của chế độ xem này nhưng chưa lưu. Hãy lưu, hoặc hủy để quay lại cài đặt đã lưu gần nhất.",
 			"keepEditing": "Tiếp tục chỉnh sửa",
-			"discard": "Hủy bỏ"
+			"discard": "Hủy bỏ",
+			"quickFiltersTab": "Bộ lọc nhanh",
+			"quickFiltersHelp": "Chọn các trường hiển thị trong thanh bộ lọc nhanh phía trên chế độ xem này và kéo để sắp xếp lại.",
+			"quickFiltersDefault": "Dùng trường mặc định"
 		},
 		"gantt": {
 			"taskColumnLabel": "Nhiệm vụ",
