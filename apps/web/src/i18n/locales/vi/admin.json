@@ -518,7 +518,9 @@
 			"branding": "Thương hiệu",
 			"sso": "Đăng nhập một lần (SSO)",
 			"security": "Bảo mật đăng nhập",
-			"notifications": "Gửi thông báo"
+			"notifications": "Gửi thông báo",
+			"oversight": "Giám sát",
+			"audit": "Nhật ký kiểm toán"
 		},
 		"security": {
 			"roles": {
@@ -588,6 +590,54 @@
 			"streams": "Tiến trình nền",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Kiểm tra lúc {{time}}"
+		},
+		"audit": {
+			"title": "Nhật ký kiểm toán",
+			"description": "Mọi lần cố gắng thay đổi người dùng, vai trò, cài đặt, chính sách đăng nhập hoặc plugin: ai, cái gì, khi nào và có được phép hay không. Không thể sửa hay xóa các mục.",
+			"export": "Xuất CSV",
+			"exportFailed": "Không thể xuất nhật ký kiểm toán.",
+			"loadFailed": "Không thể tải nhật ký kiểm toán.",
+			"empty": "Không có mục nào khớp với bộ lọc.",
+			"loadMore": "Tải thêm",
+			"details": "Xem chi tiết",
+			"unknownActor": "Không rõ",
+			"filters": {
+				"area": "Khu vực",
+				"outcome": "Kết quả",
+				"from": "Từ",
+				"to": "Đến",
+				"all": "Tất cả"
+			},
+			"columns": {
+				"when": "Thời điểm",
+				"who": "Người thực hiện",
+				"action": "Hành động",
+				"outcome": "Kết quả"
+			},
+			"outcomes": {
+				"success": "Thành công",
+				"denied": "Bị từ chối",
+				"failed": "Thất bại"
+			},
+			"fields": {
+				"target": "Đối tượng",
+				"request": "Yêu cầu",
+				"signedInWith": "Đăng nhập bằng",
+				"ip": "Địa chỉ IP",
+				"requestId": "ID yêu cầu"
+			},
+			"areas": {
+				"users": "Người dùng",
+				"roles": "Vai trò",
+				"service-accounts": "Tài khoản dịch vụ",
+				"agents": "Agent",
+				"settings": "Cài đặt",
+				"auth-security": "Bảo mật đăng nhập",
+				"sso": "Đăng nhập một lần",
+				"plugins": "Plugin",
+				"plugin-extension-settings": "Bố cục plugin",
+				"audit-log": "Xuất nhật ký"
+			}
 		}
 	},
 	"serviceAccounts": {
