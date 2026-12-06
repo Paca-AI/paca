@@ -228,7 +228,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.relayMessages(r.Context(), conn, agentID)
+	s.relayMessages(r.Context(), conn, agentID, sessionID)
 
 	s.Registry.Unregister(context.WithoutCancel(r.Context()), agentID, cfg.ProjectID, sessionID)
 	s.Log.Info("acpbridge: bridge disconnected", "agent_id", agentID)
@@ -237,7 +237,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 // relayMessages reads event/turn_status/ping messages from the daemon until
 // the connection closes — mirrors bridge_ws's `while True: ... receive_json()`
 // loop.
-func (s *Server) relayMessages(ctx context.Context, conn *websocket.Conn, agentID uuid.UUID) {
+func (s *Server) relayMessages(ctx context.Context, conn *websocket.Conn, agentID uuid.UUID, sessionID string) {
 	for {
 		var msg map[string]any
 		if err := wsjson.Read(ctx, conn, &msg); err != nil {
@@ -253,7 +253,7 @@ func (s *Server) relayMessages(ctx context.Context, conn *websocket.Conn, agentI
 		case "turn_status":
 			s.handleTurnStatusMessage(ctx, agentID, msg)
 		case "ping":
-			if err := s.Registry.Heartbeat(ctx, agentID); err != nil {
+			if err := s.Registry.Heartbeat(ctx, agentID, sessionID); err != nil {
 				s.Log.Warn("acpbridge: failed to refresh heartbeat", "agent_id", agentID, "error", err)
 			}
 			if err := wsjson.Write(ctx, conn, map[string]string{"type": "pong"}); err != nil {
