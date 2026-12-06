@@ -867,6 +867,27 @@ func (h *TaskHandler) ListTaskColumns(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, map[string]any{"columns": out, "truncated": truncated})
 }
 
+// ListTags handles GET /projects/:projectId/tasks/tags. It returns every
+// distinct tag used by a non-deleted task in the project, sorted
+// alphabetically, so clients can offer existing tags when editing a task or
+// building a tag filter instead of free-typing new ones.
+func (h *TaskHandler) ListTags(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	tags, err := h.svc.ListDistinctTags(r.Context(), projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if tags == nil {
+		tags = []string{}
+	}
+	presenter.OK(w, r, map[string]any{"items": tags})
+}
+
 // ListTasks handles GET /projects/:projectId/tasks.
 // Supported filter query params:
 //   - sprint_id=<uuid>|null or sprint_ids=<uuid,uuid>

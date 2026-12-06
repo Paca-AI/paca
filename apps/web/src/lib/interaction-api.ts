@@ -783,6 +783,22 @@ function buildTaskQueryParams(opts: ListTasksOptions = {}) {
 	return params;
 }
 
+/** Every distinct tag used by a task in the project, alphabetically — the
+ *  pool a tag picker offers so people reuse existing tags. */
+export async function listProjectTags(projectId: string): Promise<string[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: string[] }>
+	>(`/projects/${projectId}/tasks/tags`);
+	return data.data.items;
+}
+
+export const projectTagsQueryOptions = (projectId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "task-tags"],
+		queryFn: () => listProjectTags(projectId),
+		staleTime: 30 * 1000,
+	});
+
 /** The columns of a group-by dimension whose columns come from the data (tags,
  *  assignees, reporters, free-valued custom fields), narrowed by the same
  *  filters as the task list. The "no value" column always exists and is not

@@ -1631,6 +1631,7 @@ export function ViewSettingsPanel({
 								defaultOpen={filterTags.length > 0}
 							>
 								<TagsFilterSection
+									projectId={projectId}
 									tags={filterTags}
 									onChange={(tags) =>
 										updateFilters({

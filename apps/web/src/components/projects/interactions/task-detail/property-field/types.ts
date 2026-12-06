@@ -74,6 +74,8 @@ export interface PropertyFieldProps {
 
 	tags?: string[];
 	onTagsChange?: (tags: string[]) => void;
+	/** Lets the tags editor suggest the project's existing tags. */
+	projectId?: string;
 
 	displayValue?: ReactNode;
 	linkValue?: string;
