@@ -1928,7 +1928,13 @@ export function InteractionLayout({
 						queryKey: ["projects", projectId, "sprints"],
 					});
 				})
-				.catch(console.error);
+				.catch((err: unknown) => {
+					// A bare promise, so the mutation cache's global toast never
+					// sees it: without this a refused move (a task still blocked
+					// by an open one, say) looks like a drag that did nothing.
+					console.error(err);
+					notifyError(err);
+				});
 		},
 		[projectId, qc, tasksListQueryKey],
 	);

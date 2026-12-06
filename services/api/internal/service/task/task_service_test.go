@@ -31,10 +31,12 @@ type fakeTaskRepo struct {
 	statuses             map[uuid.UUID]*taskdom.TaskStatus
 	tasks                map[uuid.UUID]*taskdom.Task
 	customFields         map[uuid.UUID]*taskdom.CustomFieldDefinition
-	counters             map[uuid.UUID]int64 // project-scoped task number counters
-	findDefaultTypeErr   error               // injected error for FindDefaultTaskType
-	findDefaultStatusErr error               // injected error for FindDefaultTaskStatus
-	setDefaultStatusErr  error               // injected error for SetDefaultTaskStatus
+	counters             map[uuid.UUID]int64   // project-scoped task number counters
+	findDefaultTypeErr   error                 // injected error for FindDefaultTaskType
+	findDefaultStatusErr error                 // injected error for FindDefaultTaskStatus
+	setDefaultStatusErr  error                 // injected error for SetDefaultTaskStatus
+	enforceBlocking      map[uuid.UUID]bool    // project -> enforce_blocking_links
+	openBlockers         map[uuid.UUID][]int64 // task -> open blocker task numbers
 }
 
 // taskMatchesSearch mirrors the postgres repo's title / "#<task_number>" ILIKE
@@ -2262,6 +2264,18 @@ func (r *fakeTaskRepo) CreateTaskLinkIfNotExists(_ context.Context, _ *taskdom.T
 }
 
 func (r *fakeTaskRepo) DeleteTaskLink(_ context.Context, _ uuid.UUID) error { return nil }
+
+func (r *fakeTaskRepo) ListOpenBlockerNumbers(_ context.Context, taskID uuid.UUID) ([]int64, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.openBlockers[taskID], nil
+}
+
+func (r *fakeTaskRepo) ProjectEnforcesBlockingLinks(_ context.Context, projectID uuid.UUID) (bool, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.enforceBlocking[projectID], nil
+}
 
 // ---------------------------------------------------------------------------
 // Task Number tests

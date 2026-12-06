@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BlockingLinksSetting } from "@/components/projects/settings/BlockingLinksSetting";
 import { CustomFieldsSettings } from "@/components/projects/settings/CustomFieldsSettings";
 import { DangerZone } from "@/components/projects/settings/DangerZone";
 import { ExportSettings } from "@/components/projects/settings/ExportSettings";
@@ -307,7 +308,16 @@ function SettingsPage() {
 						</div>
 
 						{activeSection === "general" && (
-							<GeneralSettings projectId={projectId} canEdit={canEditProject} />
+							<>
+								<GeneralSettings
+									projectId={projectId}
+									canEdit={canEditProject}
+								/>
+								<BlockingLinksSetting
+									projectId={projectId}
+									canEdit={canEditProject}
+								/>
+							</>
 						)}
 						{activeSection === "roles" && (
 							<RolesSettings

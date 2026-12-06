@@ -80,7 +80,11 @@
 				"generic": "项目"
 			}
 		},
-		"copyFailed": "无法复制到剪贴板"
+		"copyFailed": "无法复制到剪贴板",
+		"errors": {
+			"taskBlockedByOpenTasks": "暂时无法完成此任务：它被仍未完成的 {{tasks}} 阻塞。",
+			"taskLinkCycle": "这会形成依赖循环：这些任务将互相阻塞。"
+		}
 	},
 	"dialog": {
 		"closeLabel": "关闭",

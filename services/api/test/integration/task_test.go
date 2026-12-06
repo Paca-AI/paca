@@ -727,6 +727,14 @@ func (r *fakeTaskRepo) DeleteTaskLink(_ context.Context, _ uuid.UUID) error {
 	return nil
 }
 
+func (r *fakeTaskRepo) ListOpenBlockerNumbers(_ context.Context, _ uuid.UUID) ([]int64, error) {
+	return nil, nil
+}
+
+func (r *fakeTaskRepo) ProjectEnforcesBlockingLinks(_ context.Context, _ uuid.UUID) (bool, error) {
+	return false, nil
+}
+
 func (r *fakeTaskRepo) ListAssignedTasks(_ context.Context, _ []uuid.UUID, _ int, _ *string) ([]*taskdom.Task, bool, error) {
 	return nil, false, nil
 }

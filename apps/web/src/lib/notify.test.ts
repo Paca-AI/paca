@@ -67,4 +67,37 @@ describe("error toasts", () => {
 		showErrorToast({ title: "Name is taken", description: "", error: err });
 		expect(lastToast().description).toBeUndefined();
 	});
+
+	it("shows a workflow-rule refusal as the headline, without a bug report", () => {
+		const blocked = {
+			response: {
+				status: 409,
+				data: {
+					error: "task is blocked",
+					error_code: "TASK_BLOCKED_BY_OPEN_TASKS",
+					error_details: { blocking_task_numbers: "3,7" },
+				},
+			},
+		};
+		notifyError(blocked);
+		let t = lastToast();
+		expect(t.title).toContain("#3, #7");
+		expect(t.title).not.toBe("Something went wrong");
+		expect(t.description).toBeUndefined();
+		expect(t.actionProps).toBeUndefined();
+
+		// A caller's own headline keeps the refusal as the detail.
+		notifyError(blocked, "Could not move the task");
+		t = lastToast();
+		expect(t.title).toBe("Could not move the task");
+		expect(t.description).toContain("#3, #7");
+		expect(t.actionProps).toBeUndefined();
+
+		notifyError({
+			response: { status: 409, data: { error_code: "TASK_LINK_CYCLE" } },
+		});
+		t = lastToast();
+		expect(t.title).toMatch(/loop/i);
+		expect(t.actionProps).toBeUndefined();
+	});
 });

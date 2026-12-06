@@ -80,7 +80,11 @@
 				"generic": "項目"
 			}
 		},
-		"copyFailed": "クリップボードにコピーできませんでした"
+		"copyFailed": "クリップボードにコピーできませんでした",
+		"errors": {
+			"taskBlockedByOpenTasks": "このタスクはまだ完了できません：未完了の {{tasks}} にブロックされています。",
+			"taskLinkCycle": "依存関係がループになります：タスクが互いにブロックし合います。"
+		}
 	},
 	"dialog": {
 		"closeLabel": "閉じる",
