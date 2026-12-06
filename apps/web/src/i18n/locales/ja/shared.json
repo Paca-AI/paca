@@ -88,6 +88,19 @@
 			"trendLabel_one": "過去{{count}}日間の{{label}}",
 			"trendLabel_other": "過去{{count}}日間の{{label}}"
 		},
+		"myWork": {
+			"title": "マイワーク",
+			"subtitle": "すべてのプロジェクトであなたに割り当てられた作業を期限順に表示します",
+			"groups": {
+				"overdue": "期限切れ",
+				"today": "今日",
+				"thisWeek": "今週",
+				"later": "それ以降",
+				"noDate": "期限なし"
+			},
+			"projectFilterLabel": "プロジェクトで絞り込む",
+			"allProjects": "すべてのプロジェクト"
+		},
 		"myTasks": {
 			"title": "自分のタスク",
 			"subtitle": "全プロジェクトで自分に割り当てられた未完了タスク",

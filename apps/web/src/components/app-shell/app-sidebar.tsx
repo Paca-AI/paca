@@ -29,6 +29,7 @@ import {
 	GanttChart,
 	Home,
 	KanbanSquare,
+	ListChecks,
 	Lock,
 	MessageSquare,
 	Monitor,
@@ -2334,6 +2335,11 @@ export function AppSidebar() {
 								<SidebarGroupContent>
 									<SidebarMenu>
 										<NavItem to="/home" icon={Home} label={t("nav.home")} />
+										<NavItem
+											to="/my-work"
+											icon={ListChecks}
+											label={t("nav.myWork")}
+										/>
 										<NavItem
 											to="/conversations"
 											icon={MessageSquare}

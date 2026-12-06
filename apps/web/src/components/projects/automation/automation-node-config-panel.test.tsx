@@ -260,3 +260,62 @@ describe("new actions", () => {
 		});
 	});
 });
+
+describe("cron trigger", () => {
+	function renderCron(config: Record<string, unknown>) {
+		const onSave = vi.fn();
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<AutomationNodeConfigPanel
+					node={
+						{
+							id: "c1",
+							automation_id: "a1",
+							kind: "trigger",
+							type: "cron",
+							config,
+							pos_x: 0,
+							pos_y: 0,
+						} as unknown as AutomationNode
+					}
+					projectId="p1"
+					automationId="a1"
+					statuses={[]}
+					customFields={[]}
+					taskTypes={[]}
+					canEdit
+					onSave={onSave}
+					onClose={vi.fn()}
+					onRemove={vi.fn()}
+				/>
+			</QueryClientProvider>,
+		);
+		return onSave;
+	}
+
+	it("saves the time zone with the expression", async () => {
+		const onSave = renderCron({ cron_expression: "0 10 * * 1" });
+		await userEvent.type(screen.getByLabelText(/time zone/i), "Asia/Tbilisi");
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave.mock.calls[0][0]).toMatchObject({
+			cron_expression: "0 10 * * 1",
+			timezone: "Asia/Tbilisi",
+		});
+	});
+
+	it("shows a stored time zone and sends none when it is cleared", async () => {
+		const onSave = renderCron({
+			cron_expression: "0 10 * * 1",
+			timezone: "Europe/Berlin",
+		});
+		const zone = screen.getByLabelText(/time zone/i) as HTMLInputElement;
+		expect(zone.value).toBe("Europe/Berlin");
+		// The placeholders are shown literally, not swallowed as i18n variables.
+		expect(
+			screen.getByText(/\{\{event\.scheduled_date\}\}, \{\{event/),
+		).toBeTruthy();
+		await userEvent.clear(zone);
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave.mock.calls[0][0].timezone).toBeUndefined();
+	});
+});

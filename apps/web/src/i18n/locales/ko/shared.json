@@ -88,6 +88,19 @@
 			"trendLabel_one": "최근 {{count}}일간 {{label}}",
 			"trendLabel_other": "최근 {{count}}일간 {{label}}"
 		},
+		"myWork": {
+			"title": "내 작업",
+			"subtitle": "모든 프로젝트에서 나에게 할당된 작업을 마감일순으로 보여줍니다",
+			"groups": {
+				"overdue": "기한 초과",
+				"today": "오늘",
+				"thisWeek": "이번 주",
+				"later": "나중에",
+				"noDate": "마감일 없음"
+			},
+			"projectFilterLabel": "프로젝트별 필터",
+			"allProjects": "모든 프로젝트"
+		},
 		"myTasks": {
 			"title": "내 작업",
 			"subtitle": "모든 프로젝트에서 나에게 할당된 열린 작업",

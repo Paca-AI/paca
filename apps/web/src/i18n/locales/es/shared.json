@@ -88,6 +88,19 @@
 			"trendLabel_one": "{{label}} en el último día",
 			"trendLabel_other": "{{label}} en los últimos {{count}} días"
 		},
+		"myWork": {
+			"title": "Mi trabajo",
+			"subtitle": "Todo lo asignado a usted, en todos los proyectos, por fecha de vencimiento",
+			"groups": {
+				"overdue": "Vencidas",
+				"today": "Hoy",
+				"thisWeek": "Esta semana",
+				"later": "Más adelante",
+				"noDate": "Sin fecha de vencimiento"
+			},
+			"projectFilterLabel": "Filtrar por proyecto",
+			"allProjects": "Todos los proyectos"
+		},
 		"myTasks": {
 			"title": "Mis tareas",
 			"subtitle": "Tareas abiertas asignadas a ti, en todos los proyectos",

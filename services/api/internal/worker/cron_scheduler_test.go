@@ -237,3 +237,40 @@ func TestCronScheduler_Tick_ReleasesLockAfterProcessingSoTheNextTickCanFire(t *t
 		t.Fatalf("expected the lock to be released after each tick so the next tick can also fire, got %d fires", len(repo.recordFireCalls))
 	}
 }
+
+func TestCronScheduler_Tick_HonoursTheTriggersTimezone(t *testing.T) {
+	tbilisi, err := time.LoadLocation("Asia/Tbilisi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetTaskID := uuid.New()
+	// "At this exact minute of the day, in Tbilisi", anchored two minutes
+	// ago: due now. Read as UTC the same expression would be four hours away.
+	now := time.Now().In(tbilisi)
+	expr := time.Date(0, 1, 1, now.Hour(), now.Minute(), 0, 0, time.UTC).Format("4 15") + " * * *"
+	mk := func(tz string) *automationdom.Node {
+		n := newCronNode(expr, targetTaskID, time.Now().Add(-2*time.Minute))
+		cfg, _ := json.Marshal(automationdom.TriggerConfig{CronExpression: expr, Timezone: tz, TargetTaskID: &targetTaskID})
+		n.Config = cfg
+		return n
+	}
+	for _, tc := range []struct {
+		name  string
+		tz    string
+		fires int
+	}{
+		{"in the configured zone it is due", "Asia/Tbilisi", 1},
+		{"an unknown zone never fires", "Mars/Olympus", 0},
+	} {
+		repo := &fakeCronRepo{
+			candidates: []automationdom.CronCandidate{{Node: mk(tc.tz)}},
+			automation: &automationdom.Automation{ID: uuid.New(), ProjectID: uuid.New(), Status: automationdom.StatusActive},
+		}
+		scheduler, client := newTestCronScheduler(t, repo, &fakeCronTaskReader{task: &taskdom.Task{ID: targetTaskID}})
+		scheduler.tick(context.Background())
+		_ = client.Close()
+		if len(repo.recordFireCalls) != tc.fires {
+			t.Errorf("%s: %d fires, want %d", tc.name, len(repo.recordFireCalls), tc.fires)
+		}
+	}
+}
