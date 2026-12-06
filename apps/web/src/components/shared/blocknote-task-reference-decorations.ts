@@ -95,8 +95,7 @@ function decorate(
 								role: "link",
 								"aria-keyshortcuts": "Control+Enter Meta+Enter",
 							}
-						: { nodeName: "a", href: `/${key}` }),
-					tabindex: "0",
+						: { nodeName: "a", href: `/${key}`, tabindex: "0" }),
 					"data-task-reference": key,
 					class: `${appearance} ${
 						presentation.editable
