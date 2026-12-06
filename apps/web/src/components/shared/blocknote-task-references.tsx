@@ -7,10 +7,10 @@ import {
 	useEffect,
 	useId,
 	useMemo,
+	useRef,
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { useTranslation } from "react-i18next";
 import { HoverCard, HoverCardContent } from "@/components/ui/hover-card";
 import { useTaskReferenceMode } from "@/hooks/use-task-reference-mode";
 import { type Task, taskByKeyQueryOptions } from "@/lib/interaction-api";
@@ -20,17 +20,14 @@ import { taskReferencePluginKey } from "./blocknote-task-reference-decorations";
 
 const emptyKeys: string[] = [];
 
-function referenceAnchor(target: EventTarget | null) {
+function referenceElement(target: EventTarget | null) {
 	return target instanceof Element
-		? target.closest<HTMLAnchorElement>("a[data-task-reference]")
+		? target.closest<HTMLElement>("[data-task-reference]")
 		: null;
 }
 
 function combineTasks(results: UseQueryResult<Task>[]) {
-	return results.map(({ data, isError }) => ({
-		task: isError ? undefined : data,
-		isError,
-	}));
+	return results.map(({ data, isError }) => (isError ? undefined : data));
 }
 
 function combineStatuses(results: UseQueryResult<TaskStatus[]>[]) {
@@ -44,23 +41,23 @@ interface TaskReferenceViewProps {
 		typeof customSchema.styleSchema
 	>;
 	children: ReactNode;
+	editable?: boolean;
 	onNavigate?: () => void;
 }
 
 export function TaskReferenceView({
 	editor,
 	children,
+	editable = false,
 	onNavigate,
 }: TaskReferenceViewProps) {
 	const { mode } = useTaskReferenceMode();
-	const { t } = useTranslation("profile");
 	const navigate = useNavigate();
 	const previewId = useId();
-	const [hovered, setHovered] = useState<HTMLAnchorElement | null>(null);
-	const [focused, setFocused] = useState<HTMLAnchorElement | null>(null);
-	const [delayedHover, setDelayedHover] = useState<HTMLAnchorElement | null>(
-		null,
-	);
+	const wrapper = useRef<HTMLDivElement>(null);
+	const [hovered, setHovered] = useState<HTMLElement | null>(null);
+	const [focused, setFocused] = useState<HTMLElement | null>(null);
+	const [delayedHover, setDelayedHover] = useState<HTMLElement | null>(null);
 	useEffect(() => {
 		if (mode !== "preview" || !hovered) return;
 		const timer = window.setTimeout(() => setDelayedHover(hovered), 250);
@@ -84,89 +81,158 @@ export function TaskReferenceView({
 		[editor],
 	);
 	const keys = useSyncExternalStore(subscribe, readKeys, () => emptyKeys);
-	const activeKeys =
-		mode === "chip" ? keys : previewKey ? [previewKey] : emptyKeys;
+	const [settledKeys, setSettledKeys] = useState(keys);
+	useEffect(() => {
+		if (!editable) return;
+		const timer = window.setTimeout(() => setSettledKeys(keys), 300);
+		return () => window.clearTimeout(timer);
+	}, [editable, keys]);
+	const lookupKeys = editable ? settledKeys : keys;
+	// The short-link lookup checks both existence and access. A token such as
+	// UTF-8 keeps rendering as text unless it resolves to an accessible task.
 	const tasks = useQueries({
-		queries: activeKeys.map(taskByKeyQueryOptions),
+		queries: lookupKeys.map(taskByKeyQueryOptions),
 		combine: combineTasks,
 	});
+	const verifiedTasks = useMemo(
+		() =>
+			new Map(
+				lookupKeys.flatMap((key, index) => {
+					const task = tasks[index];
+					return task ? [[key, task] as const] : [];
+				}),
+			),
+		[lookupKeys, tasks],
+	);
+	const previewTask = previewKey ? verifiedTasks.get(previewKey) : undefined;
 	const projectIds = useMemo(
 		() => [
 			...new Set(
-				tasks.flatMap(({ task }) => (task?.status_id ? [task.project_id] : [])),
+				(mode === "chip" ? [...verifiedTasks.values()] : [previewTask]).flatMap(
+					(task) => (task?.status_id ? [task.project_id] : []),
+				),
 			),
 		],
-		[tasks],
+		[mode, previewTask, verifiedTasks],
 	);
 	const statuses = useQueries({
 		queries: projectIds.map(taskStatusesQueryOptions),
 		combine: combineStatuses,
 	});
-	const taskStatuses = useMemo(
-		() =>
-			tasks.map(({ task }) => {
-				if (!task?.status_id) return undefined;
-				return statuses[projectIds.indexOf(task.project_id)]?.find(
-					(status) => status.id === task.status_id,
-				);
-			}),
-		[tasks, statuses, projectIds],
+	const findStatus = useCallback(
+		(task: Task) =>
+			statuses[projectIds.indexOf(task.project_id)]?.find(
+				(status) => status.id === task.status_id,
+			),
+		[statuses, projectIds],
 	);
-	const details = useMemo(() => {
-		if (mode !== "chip") return {};
-		return Object.fromEntries(
-			keys.flatMap((key, index) => {
-				const task = tasks[index]?.task;
-				const status = taskStatuses[index];
-				return task
-					? [[key, status ? `${task.title} · ${status.name}` : task.title]]
-					: [];
-			}),
-		);
-	}, [keys, mode, tasks, taskStatuses]);
+	const previewStatus = previewTask && findStatus(previewTask);
+	const links = useMemo(
+		() =>
+			new Map(
+				[...verifiedTasks].map(([key, task]) => {
+					if (mode !== "chip") return [key, ""];
+					const status = findStatus(task);
+					return [key, status ? `${task.title} · ${status.name}` : task.title];
+				}),
+			),
+		[mode, verifiedTasks, findStatus],
+	);
 
 	useEffect(() => {
 		const view = editor.prosemirrorView;
 		if (view)
 			view.dispatch(
-				view.state.tr.setMeta(taskReferencePluginKey, { mode, details }),
+				view.state.tr.setMeta(taskReferencePluginKey, {
+					mode,
+					editable,
+					links,
+				}),
 			);
-	}, [editor, mode, details]);
+	}, [editor, mode, editable, links]);
 
 	useEffect(() => {
-		if (!anchor || !previewKey) return;
+		const element = wrapper.current;
+		if (!editable || !element) return;
+		const updateModifier = (event: KeyboardEvent) => {
+			element.toggleAttribute(
+				"data-task-reference-modifier",
+				event.ctrlKey || event.metaKey,
+			);
+		};
+		const clearModifier = () =>
+			element.removeAttribute("data-task-reference-modifier");
+		window.addEventListener("keydown", updateModifier, true);
+		window.addEventListener("keyup", updateModifier, true);
+		window.addEventListener("blur", clearModifier);
+		return () => {
+			clearModifier();
+			window.removeEventListener("keydown", updateModifier, true);
+			window.removeEventListener("keyup", updateModifier, true);
+			window.removeEventListener("blur", clearModifier);
+		};
+	}, [editable]);
+
+	useEffect(() => {
+		if (!anchor || !previewTask) return;
 		anchor.setAttribute("aria-describedby", previewId);
 		return () => anchor.removeAttribute("aria-describedby");
-	}, [anchor, previewKey, previewId]);
+	}, [anchor, previewTask, previewId]);
+
+	function openTask(taskKey: string, newTab: boolean) {
+		onNavigate?.();
+		if (newTab) window.open(`/${taskKey}`, "_blank", "noopener");
+		else void navigate({ to: "/$taskKey", params: { taskKey } });
+	}
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: delegate events from the links rendered by ProseMirror
 		<div
+			ref={wrapper}
 			onPointerOver={(event) => {
+				if (editable)
+					event.currentTarget.toggleAttribute(
+						"data-task-reference-modifier",
+						event.ctrlKey || event.metaKey,
+					);
 				if (mode === "preview" && event.pointerType !== "touch")
-					setHovered(referenceAnchor(event.target));
+					setHovered(referenceElement(event.target));
 			}}
 			onPointerOut={(event) => {
 				if (
-					referenceAnchor(event.target) !== referenceAnchor(event.relatedTarget)
+					referenceElement(event.target) !==
+					referenceElement(event.relatedTarget)
 				) {
 					setHovered(null);
 					setDelayedHover(null);
 				}
 			}}
-			onFocus={(event) => setFocused(referenceAnchor(event.target))}
+			onFocus={(event) => setFocused(referenceElement(event.target))}
 			onBlur={(event) => {
-				const next = referenceAnchor(event.relatedTarget);
+				const next = referenceElement(event.relatedTarget);
 				setFocused(event.currentTarget.contains(next) ? next : null);
 			}}
 			onKeyDownCapture={(event) => {
-				// Keep the anchor's native keyboard behavior even inside an
-				// editable task description, where BlockNote handles Enter and Tab.
-				if (
-					referenceAnchor(event.target) &&
-					(event.key === "Enter" || event.key === "Tab")
-				) {
-					event.stopPropagation();
+				if (editable && event.key === "Enter") {
+					const modified = event.ctrlKey || event.metaKey;
+					const { selection } = editor.prosemirrorState;
+					const runs = taskReferencePluginKey.getState(
+						editor.prosemirrorState,
+					)?.ranges;
+					const atCaret =
+						modified &&
+						selection.empty &&
+						runs?.find(
+							({ from, to }) => from <= selection.from && selection.from <= to,
+						);
+					const key =
+						referenceElement(event.target)?.dataset.taskReference ||
+						(atCaret ? atCaret.key : undefined);
+					if (key && links.has(key)) {
+						event.preventDefault();
+						event.stopPropagation();
+						openTask(key, modified);
+					}
 				}
 				if (event.key === "Escape" && previewKey) {
 					event.stopPropagation();
@@ -175,15 +241,19 @@ export function TaskReferenceView({
 					setDelayedHover(null);
 				}
 			}}
-			onMouseDownCapture={(event) => {
-				// Use the browser's selection and the click handler below for these
-				// anchors. The editor's link mark opens links itself on mouseup.
-				if (referenceAnchor(event.target)) event.stopPropagation();
-			}}
 			onClickCapture={(event) => {
-				const link = referenceAnchor(event.target);
+				const link = referenceElement(event.target);
 				const taskKey = link?.dataset.taskReference;
 				if (!link || !taskKey || event.defaultPrevented) return;
+				const modified = event.metaKey || event.ctrlKey;
+				if (editable) {
+					if (modified) {
+						event.preventDefault();
+						openTask(taskKey, true);
+					}
+					return;
+				}
+				if (modified || event.shiftKey || event.altKey) return;
 				const selection = window.getSelection();
 				if (
 					event.detail &&
@@ -194,43 +264,28 @@ export function TaskReferenceView({
 					event.preventDefault();
 					return;
 				}
-				onNavigate?.();
-				if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-					return;
 				event.preventDefault();
-				void navigate({ to: "/$taskKey", params: { taskKey } });
+				openTask(taskKey, false);
 			}}
 		>
 			{children}
-			{anchor && previewKey && (
+			{anchor && previewTask && (
 				<HoverCard open>
 					<HoverCardContent anchor={anchor} id={previewId} role="tooltip">
 						<div className="space-y-1">
 							<div className="text-xs text-muted-foreground">{previewKey}</div>
-							{tasks[0]?.task ? (
-								<>
-									<div className="wrap-break-word font-medium">
-										{tasks[0].task.title}
-									</div>
-									{taskStatuses[0] && (
-										<div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-											<span
-												className="size-2 rounded-full bg-muted-foreground"
-												style={{
-													backgroundColor: taskStatuses[0].color ?? undefined,
-												}}
-											/>
-											{taskStatuses[0].name}
-										</div>
-									)}
-								</>
-							) : (
-								<div role="status">
-									{t(
-										tasks[0]?.isError
-											? "preferences.taskReferences.unavailable"
-											: "preferences.taskReferences.loading",
-									)}
+							<div className="wrap-break-word font-medium">
+								{previewTask.title}
+							</div>
+							{previewStatus && (
+								<div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+									<span
+										className="size-2 rounded-full bg-muted-foreground"
+										style={{
+											backgroundColor: previewStatus.color ?? undefined,
+										}}
+									/>
+									{previewStatus.name}
 								</div>
 							)}
 						</div>

@@ -460,7 +460,7 @@ function DescriptionSectionInner({
 				onKeyDown={handleKeyDown}
 				onClickCapture={handleMediaClick}
 			>
-				<TaskReferenceView editor={editor} onNavigate={save}>
+				<TaskReferenceView editor={editor} editable={canEdit} onNavigate={save}>
 					<BlockNoteView
 						editor={editor}
 						editable={canEdit}

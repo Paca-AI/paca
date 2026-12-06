@@ -123,19 +123,17 @@
 		"profile": "个人资料",
 		"security": "安全",
 		"apiKeys": "API 密钥",
-		"preferences": "偏好设置"
+		"preferences": "通知"
+	},
+	"taskReferences": {
+		"title": "任务引用",
+		"link": "链接",
+		"preview": "带预览的链接",
+		"chip": "行内标签"
 	},
 	"preferences": {
-		"title": "偏好设置",
-		"subtitle": "选择 Paca 显示任务引用和发送通知的方式。",
-		"taskReferences": {
-			"title": "任务引用",
-			"link": "链接",
-			"preview": "带预览的链接",
-			"chip": "行内标签",
-			"loading": "正在加载任务…",
-			"unavailable": "任务不可用"
-		},
+		"title": "通知",
+		"subtitle": "选择接收通知的方式。",
 		"push": {
 			"title": "推送通知",
 			"description": "即使未打开 Paca，有事需要你处理时也会收到浏览器通知。",

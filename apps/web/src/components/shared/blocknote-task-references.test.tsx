@@ -54,7 +54,10 @@ function ModeControls() {
 	);
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+	navigate.mockClear();
+});
 
 describe("automatic task references", () => {
 	it("keeps a key spanning different styles as plain text", () => {
@@ -75,7 +78,7 @@ describe("automatic task references", () => {
 		expect(screen.getByRole("paragraph")).toHaveTextContent("PACA-42");
 	});
 
-	it("opens a cross-project link and only fetches preview details when focused", async () => {
+	it("verifies a cross-project link and only fetches its status when focused", async () => {
 		const get = vi
 			.spyOn(apiClient.instance, "get")
 			.mockImplementation(async (path) => ({
@@ -94,9 +97,9 @@ describe("automatic task references", () => {
 		renderAsReader(
 			<CommentDisplay blocks={textToBlocks("Depends on PACA-42.")} />,
 		);
-		const link = screen.getByRole("link", { name: "PACA-42" });
+		const link = await screen.findByRole("link", { name: "PACA-42" });
 		expect(link).toHaveAttribute("href", "/PACA-42");
-		expect(get).not.toHaveBeenCalled();
+		expect(get).toHaveBeenCalledExactlyOnceWith("/tasks/by-key/PACA-42");
 		act(() => link.focus());
 		expect(await screen.findByText("Fix signup form")).toBeInTheDocument();
 		expect(await screen.findByText("In progress")).toBeInTheDocument();
@@ -108,17 +111,20 @@ describe("automatic task references", () => {
 		});
 	});
 
-	it("shows a generic unavailable preview on hover when the lookup fails", async () => {
+	it("keeps unverified keys and lookalike text as plain text", async () => {
 		const get = vi
 			.spyOn(apiClient.instance, "get")
 			.mockRejectedValue(new Error("forbidden"));
-		renderAsReader(<CommentDisplay blocks={textToBlocks("See PRIVATE-12.")} />);
-		const link = screen.getByRole("link", { name: "PRIVATE-12" });
-		fireEvent.pointerOver(link, { pointerType: "mouse" });
-		expect(await screen.findByText("Task unavailable")).toBeInTheDocument();
-		expect(get).toHaveBeenCalledExactlyOnceWith("/tasks/by-key/PRIVATE-12");
-		fireEvent.pointerOut(link);
-		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+		renderAsReader(
+			<CommentDisplay
+				blocks={textToBlocks("PRIVATE-12, COVID-19, UTF-8, Q1-2027.")}
+			/>,
+		);
+		await waitFor(() => expect(get).toHaveBeenCalledTimes(4));
+		expect(screen.queryByRole("link")).not.toBeInTheDocument();
+		expect(screen.getByRole("paragraph")).toHaveTextContent(
+			"PRIVATE-12, COVID-19, UTF-8, Q1-2027.",
+		);
 	});
 
 	it("switches modes without rewriting editable or saved content, and ignores code and links", async () => {
@@ -126,15 +132,14 @@ describe("automatic task references", () => {
 			.spyOn(apiClient.instance, "get")
 			.mockImplementation(async (path) => ({
 				data: {
-					data:
-						path === "/tasks/by-key/PACA-42"
-							? {
-									id: "task-42",
-									project_id: "target-project",
-									title: "Fix signup form",
-									status_id: "pending",
-								}
-							: { items: [{ id: "pending", name: "In progress" }] },
+					data: path.startsWith("/tasks/by-key/")
+						? {
+								id: "task-42",
+								project_id: "target-project",
+								title: "Fix signup form",
+								status_id: "pending",
+							}
+						: { items: [{ id: "pending", name: "In progress" }] },
 				},
 			}));
 		const editorRef = {
@@ -165,7 +170,7 @@ describe("automatic task references", () => {
 			editorRef.replaceParagraph = (text) =>
 				editor.updateBlock(editor.document[0], { content: text });
 			return (
-				<TaskReferenceView editor={editor}>
+				<TaskReferenceView editor={editor} editable>
 					<BlockNoteView editor={editor} />
 				</TaskReferenceView>
 			);
@@ -178,10 +183,20 @@ describe("automatic task references", () => {
 		);
 		const snapshot = editorRef.read();
 		fireEvent.click(screen.getByRole("button", { name: "Link mode" }));
-		const link = screen.getByRole("link", { name: "PACA-42" });
+		const link = await screen.findByRole("link", { name: "PACA-42" });
 		act(() => link.focus());
-		expect(get).not.toHaveBeenCalled();
+		expect(get).toHaveBeenCalledExactlyOnceWith("/tasks/by-key/PACA-42");
 		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+		const open = vi.spyOn(window, "open").mockImplementation(() => null);
+		fireEvent.click(link);
+		expect(navigate).not.toHaveBeenCalled();
+		expect(open).not.toHaveBeenCalled();
+		fireEvent.click(link, { ctrlKey: true });
+		expect(open).toHaveBeenCalledExactlyOnceWith(
+			"/PACA-42",
+			"_blank",
+			"noopener",
+		);
 		expect(screen.getByRole("link", { name: "PACA-60" })).toHaveAttribute(
 			"href",
 			"https://example.com",
@@ -213,9 +228,9 @@ describe("automatic task references", () => {
 		expect(editorRef.read()).toBe(snapshot);
 		fireEvent.click(screen.getByRole("button", { name: "Link mode" }));
 		act(() => editorRef.replaceParagraph("See WEB-19."));
-		expect(screen.getByRole("link", { name: "WEB-19" })).toHaveAttribute(
-			"href",
-			"/WEB-19",
+		expect(await screen.findByRole("link", { name: "WEB-19" })).toHaveAttribute(
+			"data-task-reference",
+			"WEB-19",
 		);
 		expect(
 			screen.queryByRole("link", { name: /PACA-42/ }),

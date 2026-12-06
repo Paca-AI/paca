@@ -16,7 +16,8 @@ interface TaskReferenceRange {
 
 interface TaskReferencePresentation {
 	mode: TaskReferenceMode;
-	details: Readonly<Record<string, string>>;
+	editable: boolean;
+	links: ReadonlyMap<string, string>;
 }
 
 interface TaskReferenceState {
@@ -77,22 +78,37 @@ function decorate(
 ) {
 	return DecorationSet.create(
 		doc,
-		refs.map(({ from, to, key }) => {
-			const details = presentation.details[key];
-			return Decoration.inline(from, to, {
-				nodeName: "a",
-				href: `/${key}`,
-				tabindex: "0",
-				"data-task-reference": key,
-				class:
-					presentation.mode === "chip"
-						? "rounded bg-muted px-1 text-primary after:content-[attr(data-task-reference-details)]"
-						: "text-primary underline underline-offset-2",
-				...(details && {
-					"data-task-reference-details": ` · ${details}`,
-					"aria-label": `${key} · ${details}`,
+		refs.flatMap(({ from, to, key }) => {
+			const details = presentation.links.get(key);
+			if (details === undefined) return [];
+			const appearance =
+				presentation.mode === "chip"
+					? "rounded bg-muted px-1 text-primary after:content-[attr(data-task-reference-details)]"
+					: "text-primary underline underline-offset-2";
+			return [
+				Decoration.inline(from, to, {
+					// ProseMirror treats an <a> as a native link on mouseup. Keep
+					// normal caret placement in the editor and handle activation here.
+					...(presentation.editable
+						? {
+								nodeName: "span",
+								role: "link",
+								"aria-keyshortcuts": "Control+Enter Meta+Enter",
+							}
+						: { nodeName: "a", href: `/${key}` }),
+					tabindex: "0",
+					"data-task-reference": key,
+					class: `${appearance} ${
+						presentation.editable
+							? "cursor-text [[data-task-reference-modifier]_&]:cursor-pointer"
+							: "cursor-pointer"
+					}`,
+					...(details && {
+						"data-task-reference-details": ` · ${details}`,
+						"aria-label": `${key} · ${details}`,
+					}),
 				}),
-			});
+			];
 		}),
 	);
 }
@@ -109,7 +125,11 @@ export const TaskReferenceExtension = createExtension({
 			state: {
 				init: (_, state) => {
 					const ranges = findReferences(state.doc);
-					const presentation = { mode: defaultTaskReferenceMode, details: {} };
+					const presentation = {
+						mode: defaultTaskReferenceMode,
+						editable: false,
+						links: new Map<string, string>(),
+					};
 					return {
 						ranges,
 						keys: [...new Set(ranges.map(({ key }) => key))],
@@ -125,9 +145,14 @@ export const TaskReferenceExtension = createExtension({
 					const ranges = tr.docChanged
 						? findReferences(tr.doc)
 						: previous.ranges;
-					const keys = tr.docChanged
+					const nextKeys = tr.docChanged
 						? [...new Set(ranges.map(({ key }) => key))]
 						: previous.keys;
+					const keys =
+						nextKeys.length === previous.keys.length &&
+						nextKeys.every((key, index) => key === previous.keys[index])
+							? previous.keys
+							: nextKeys;
 					const presentation = next ?? previous.presentation;
 					return {
 						ranges,
