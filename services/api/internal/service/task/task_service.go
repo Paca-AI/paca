@@ -138,6 +138,10 @@ func (s *Service) UpdateTaskType(ctx context.Context, projectID, id uuid.UUID, i
 	}
 
 	if name := strings.TrimSpace(in.Name); name != "" {
+		// Same rule as CreateTaskType: only the system type may be named "Epic".
+		if reservedSystemTypeNames[name] {
+			return nil, taskdom.ErrTypeNameReserved
+		}
 		t.Name = name
 	}
 	if in.Icon != nil {
@@ -607,6 +611,40 @@ func (s *Service) UpdateTaskAtomic(ctx context.Context, projectID, id uuid.UUID,
 	})
 }
 
+// checkBlockersBeforeDone refuses moving t into a done-category status while
+// a task that blocks it is still open, in projects that opted in via the
+// "enforce_blocking_links" project setting. Moves that don't change the
+// status, or that target a non-done status, are never checked, so reopening
+// or shuffling a blocked task is always allowed. Every status write (HTTP,
+// board drag, automation update_task, MCP) goes through applyTaskUpdate, so
+// this one check covers all of them.
+func (s *Service) checkBlockersBeforeDone(ctx context.Context, t *taskdom.Task, next *uuid.UUID) error {
+	if next == nil || (t.StatusID != nil && *t.StatusID == *next) {
+		return nil
+	}
+	// The project setting is read first so projects that haven't opted in
+	// pay no extra status lookup and see no change in behaviour at all.
+	enforced, err := s.repo.ProjectEnforcesBlockingLinks(ctx, t.ProjectID)
+	if err != nil || !enforced {
+		return err
+	}
+	status, err := s.repo.FindTaskStatusByID(ctx, *next)
+	if err != nil {
+		return err
+	}
+	if status.Category != taskdom.StatusCategoryDone {
+		return nil
+	}
+	open, err := s.repo.ListOpenBlockerNumbers(ctx, t.ID)
+	if err != nil {
+		return err
+	}
+	if len(open) > 0 {
+		return &taskdom.BlockedByOpenTasksError{TaskNumbers: open}
+	}
+	return nil
+}
+
 // applyTaskUpdate validates in against t's current state and this task's
 // project (parent-cycle/epic-parent constraints) and mutates t in place —
 // shared by UpdateTask and UpdateTaskAtomic so both apply identical
@@ -649,6 +687,9 @@ func (s *Service) applyTaskUpdate(ctx context.Context, t *taskdom.Task, in taskd
 		fields = append(fields, taskdom.TaskFieldTaskType)
 	}
 	if in.StatusID != nil {
+		if err := s.checkBlockersBeforeDone(ctx, t, *in.StatusID); err != nil {
+			return nil, err
+		}
 		t.StatusID = *in.StatusID
 		fields = append(fields, taskdom.TaskFieldStatus)
 	}

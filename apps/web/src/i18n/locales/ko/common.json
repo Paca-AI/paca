@@ -80,7 +80,11 @@
 				"generic": "항목"
 			}
 		},
-		"copyFailed": "클립보드에 복사하지 못했습니다"
+		"copyFailed": "클립보드에 복사하지 못했습니다",
+		"errors": {
+			"taskBlockedByOpenTasks": "아직 이 작업을 완료할 수 없습니다: 열려 있는 {{tasks}}에 의해 차단되어 있습니다.",
+			"taskLinkCycle": "종속성 순환이 생깁니다: 작업들이 서로를 차단하게 됩니다."
+		}
 	},
 	"dialog": {
 		"closeLabel": "닫기",
