@@ -14,7 +14,6 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"github.com/robfig/cron/v3"
 
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
@@ -795,8 +794,13 @@ func (s *Service) validateTriggerConfig(ctx context.Context, projectID uuid.UUID
 		}
 	}
 	if t == automationdom.TriggerCron {
+		if cfg.Timezone != "" {
+			if _, err := time.LoadLocation(cfg.Timezone); err != nil {
+				return fmt.Errorf("%w: unknown timezone %q", automationdom.ErrNodeConfigInvalid, cfg.Timezone)
+			}
+		}
 		if cfg.CronExpression != "" {
-			if _, err := cron.ParseStandard(cfg.CronExpression); err != nil {
+			if _, _, err := automationdom.ParseCron(cfg.CronExpression, cfg.Timezone); err != nil {
 				return fmt.Errorf("%w: invalid cron_expression: %v", automationdom.ErrNodeConfigInvalid, err)
 			}
 		} else if strict {

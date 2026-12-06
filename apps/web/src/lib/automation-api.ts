@@ -245,8 +245,11 @@ export interface TriggerConfig {
 	 * explicit fixed task for the graph to run against. */
 	target_task_id?: string;
 	/** cron: a standard 5-field cron expression (minute hour day-of-month
-	 * month day-of-week), evaluated in UTC. */
+	 * month day-of-week), evaluated in `timezone`. */
 	cron_expression?: string;
+	/** cron: IANA time zone the expression is evaluated in, e.g.
+	 * "Asia/Tbilisi". Omitted means the server's zone (UTC). */
+	timezone?: string;
 	/** Narrows any of the four sprint_* trigger types to firing only for
 	 * this one sprint. Omitted means "any sprint in the project". */
 	sprint_id?: string;

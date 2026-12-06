@@ -447,8 +447,13 @@ type TriggerConfig struct {
 	TargetTaskID *uuid.UUID `json:"target_task_id,omitempty"`
 	// CronExpression configures TriggerCron: a standard 5-field cron
 	// expression (minute hour day-of-month month day-of-week), parsed via
-	// robfig/cron's ParseStandard and evaluated in UTC.
+	// robfig/cron's ParseStandard and evaluated in Timezone (see ParseCron).
 	CronExpression string `json:"cron_expression,omitempty"`
+	// Timezone configures TriggerCron: the IANA time zone (e.g.
+	// "Asia/Tbilisi") CronExpression is evaluated in, so "0 10 * * 1" means
+	// 10:00 on Monday there, across daylight-saving changes. Empty keeps the
+	// historical behaviour: the server's zone, UTC in the official images.
+	Timezone string `json:"timezone,omitempty"`
 	// Field configures TriggerFieldChanged: one of ValidChangedFields. A
 	// "custom_fields" change fires for any custom field (the recorded change
 	// does not say which one was edited).
