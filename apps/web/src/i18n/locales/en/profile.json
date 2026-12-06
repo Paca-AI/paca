@@ -125,6 +125,12 @@
 		"apiKeys": "API keys",
 		"preferences": "Notifications"
 	},
+	"taskReferences": {
+		"title": "Task references",
+		"link": "Link",
+		"preview": "Link with preview",
+		"chip": "Inline chip"
+	},
 	"preferences": {
 		"title": "Notifications",
 		"subtitle": "Choose how you want to be notified.",

@@ -125,6 +125,12 @@
 		"apiKeys": "Clés d'API",
 		"preferences": "Notifications"
 	},
+	"taskReferences": {
+		"title": "Références aux tâches",
+		"link": "Lien",
+		"preview": "Lien avec aperçu",
+		"chip": "Badge dans le texte"
+	},
 	"preferences": {
 		"title": "Notifications",
 		"subtitle": "Choisissez comment être informé.",

@@ -125,6 +125,12 @@
 		"apiKeys": "API 密钥",
 		"preferences": "通知"
 	},
+	"taskReferences": {
+		"title": "任务引用",
+		"link": "链接",
+		"preview": "带预览的链接",
+		"chip": "行内标签"
+	},
 	"preferences": {
 		"title": "通知",
 		"subtitle": "选择接收通知的方式。",

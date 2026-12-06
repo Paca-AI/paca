@@ -16,8 +16,16 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+	taskReferenceModes,
+	useTaskReferenceMode,
+} from "@/hooks/use-task-reference-mode";
 import { apiClient } from "@/lib/api-client";
 import type { SuccessEnvelope } from "@/lib/api-error";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
@@ -51,6 +59,7 @@ function ProfilePage() {
 	const { t } = useTranslation("profile");
 	const queryClient = useQueryClient();
 	const { data: user } = useQuery(currentUserQueryOptions);
+	const { mode, setMode } = useTaskReferenceMode();
 
 	const [editing, setEditing] = useState(false);
 	const [fullName, setFullName] = useState(user?.full_name ?? "");
@@ -278,6 +287,31 @@ function ProfilePage() {
 						</Button>
 					)}
 				</CardFooter>
+			</Card>
+			<Card>
+				<CardHeader>
+					<CardTitle id="task-reference-display">
+						{t("taskReferences.title")}
+					</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<NativeSelect
+						aria-labelledby="task-reference-display"
+						value={mode}
+						onChange={(event) => {
+							const next = taskReferenceModes.find(
+								(value) => value === event.target.value,
+							);
+							if (next) setMode(next);
+						}}
+					>
+						{taskReferenceModes.map((value) => (
+							<NativeSelectOption key={value} value={value}>
+								{t(`taskReferences.${value}`)}
+							</NativeSelectOption>
+						))}
+					</NativeSelect>
+				</CardContent>
 			</Card>
 		</div>
 	);

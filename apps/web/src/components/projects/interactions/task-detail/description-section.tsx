@@ -29,6 +29,8 @@ import {
 	FilePanelScopeContext,
 } from "@/components/shared/blocknote-file-panel";
 import { customSchema } from "@/components/shared/blocknote-schema";
+import { TaskReferenceExtension } from "@/components/shared/blocknote-task-reference-decorations";
+import { TaskReferenceView } from "@/components/shared/blocknote-task-references";
 import {
 	normalizeBlockContent,
 	trimTrailingContent,
@@ -204,6 +206,7 @@ function DescriptionSectionInner({
 	const editor = useCreateBlockNote(
 		{
 			schema: customSchema,
+			extensions: [TaskReferenceExtension],
 			...(collab && {
 				collaboration: {
 					fragment: collab.fragment,
@@ -457,27 +460,29 @@ function DescriptionSectionInner({
 				onKeyDown={handleKeyDown}
 				onClickCapture={handleMediaClick}
 			>
-				<BlockNoteView
-					editor={editor}
-					editable={canEdit}
-					onChange={handleChange}
-					theme={resolvedMode}
-					className="bn-shadcn"
-					sideMenu={false}
-					// MentionSuggestionMenus below provides the "/" menu (with the
-					// extra items); leaving BlockNote's own on made two menus open
-					// on top of each other.
-					slashMenu={false}
-					filePanel={false}
-				>
-					<SideMenuController sideMenu={CustomSideMenu} />
-					<FilePanelScopeContext.Provider value={filePanelScope}>
-						<FilePanelController filePanel={FileBlockPanel} />
-					</FilePanelScopeContext.Provider>
-					{canEdit && (
-						<MentionSuggestionMenus editor={editor} projectId={projectId} />
-					)}
-				</BlockNoteView>
+				<TaskReferenceView editor={editor} editable={canEdit} onNavigate={save}>
+					<BlockNoteView
+						editor={editor}
+						editable={canEdit}
+						onChange={handleChange}
+						theme={resolvedMode}
+						className="bn-shadcn"
+						sideMenu={false}
+						// MentionSuggestionMenus below provides the "/" menu (with the
+						// extra items); leaving BlockNote's own on made two menus open
+						// on top of each other.
+						slashMenu={false}
+						filePanel={false}
+					>
+						<SideMenuController sideMenu={CustomSideMenu} />
+						<FilePanelScopeContext.Provider value={filePanelScope}>
+							<FilePanelController filePanel={FileBlockPanel} />
+						</FilePanelScopeContext.Provider>
+						{canEdit && (
+							<MentionSuggestionMenus editor={editor} projectId={projectId} />
+						)}
+					</BlockNoteView>
+				</TaskReferenceView>
 			</div>
 
 			{preview && (

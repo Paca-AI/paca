@@ -125,6 +125,12 @@
 		"apiKeys": "API 키",
 		"preferences": "알림"
 	},
+	"taskReferences": {
+		"title": "작업 참조",
+		"link": "링크",
+		"preview": "미리보기가 있는 링크",
+		"chip": "인라인 칩"
+	},
 	"preferences": {
 		"title": "알림",
 		"subtitle": "알림을 받는 방식을 선택하세요.",

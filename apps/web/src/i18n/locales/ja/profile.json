@@ -125,6 +125,12 @@
 		"apiKeys": "API キー",
 		"preferences": "通知"
 	},
+	"taskReferences": {
+		"title": "タスク参照",
+		"link": "リンク",
+		"preview": "プレビュー付きリンク",
+		"chip": "インラインチップ"
+	},
 	"preferences": {
 		"title": "通知",
 		"subtitle": "通知の受け取り方を選択します。",
