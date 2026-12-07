@@ -10,7 +10,7 @@
     {
       "name": "ADMIN",
       "kind": "platform",
-      "description": "Runs the workspace: users, projects, agents, plugins and settings. Can see roles but not define or assign them.",
+      "description": "Full access to the workspace and every project, except managing users, workspace roles, service accounts, SSO and security settings, which it can only view or not at all.",
       "policy": "policies/admin.json",
       "system": true
     },

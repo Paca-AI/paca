@@ -2,31 +2,58 @@
   "version": "2026-10-01",
   "statements": [
     {
-      "sid": "Workspace",
+      "sid": "AllProjects",
       "effect": "Allow",
-      "actions": [
-        "agents:*",
-        "plugins:*",
-        "projects:*",
-        "roles:read",
-        "settings:write",
-        "users:*"
-      ],
-      "resources": [
-        "user", "user/*",
-        "role", "role/*",
-        "plugin", "plugin/*",
-        "settings",
-        "sso",
-        "agent", "agent/*",
-        "project"
-      ]
+      "actions": ["*"],
+      "resources": ["project", "project/*"]
+    },
+    {
+      "sid": "GlobalAgents",
+      "effect": "Allow",
+      "actions": ["*"],
+      "resources": ["agent", "agent/*"]
+    },
+    {
+      "sid": "Plugins",
+      "effect": "Allow",
+      "actions": ["*"],
+      "resources": ["plugin", "plugin/*"]
+    },
+    {
+      "sid": "WorkspaceSettings",
+      "effect": "Allow",
+      "actions": ["*"],
+      "resources": ["settings"]
+    },
+    {
+      "sid": "GitIdentities",
+      "effect": "Allow",
+      "actions": ["*"],
+      "resources": ["git_identity", "git_identity/*"]
     },
     {
       "sid": "GeneralFiles",
       "effect": "Allow",
-      "actions": ["files:read", "files:write"],
-      "resources": ["file/*"]
+      "actions": ["*"],
+      "resources": ["file", "file/*"]
+    },
+    {
+      "sid": "ReadUsers",
+      "effect": "Allow",
+      "actions": ["users:read"],
+      "resources": ["user", "user/*"]
+    },
+    {
+      "sid": "ReadServiceAccounts",
+      "effect": "Allow",
+      "actions": ["service_accounts:read"],
+      "resources": ["service_account", "service_account/*"]
+    },
+    {
+      "sid": "ReadRoles",
+      "effect": "Allow",
+      "actions": ["roles:read"],
+      "resources": ["role", "role/*", "user/*", "agent/*", "service_account/*"]
     }
   ]
 }
