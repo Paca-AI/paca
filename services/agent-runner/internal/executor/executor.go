@@ -468,12 +468,15 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 		apiKeyEnvVar:     apiKey,
 	}
 	if cfg.LLMBaseURL != "" {
-		// Only meaningful for the openai-routed fallback path (see
-		// resolveProviderEnv) — OPENAI_HOST is the env var confirmed
-		// against a real goose serve in the protocol spike. A custom base
-		// URL for a *named* provider (e.g. a private Anthropic-compatible
-		// gateway) isn't wired here; extend this once that case is real.
-		containerEnv["OPENAI_HOST"] = cfg.LLMBaseURL
+		// OPENAI_HOST is the env var confirmed against a real goose serve
+		// in the protocol spike for the openai-routed fallback path.
+		// Goose's anthropic provider reads its own ANTHROPIC_HOST instead,
+		// so a self-hosted Anthropic-compatible endpoint needs that one.
+		if gooseProvider == "anthropic" {
+			containerEnv["ANTHROPIC_HOST"] = cfg.LLMBaseURL
+		} else {
+			containerEnv["OPENAI_HOST"] = cfg.LLMBaseURL
+		}
 	}
 
 	for _, ev := range cfg.EnvVars {
