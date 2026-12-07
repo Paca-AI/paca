@@ -79,6 +79,23 @@ export function BulkActionBar({
 		pagesLoaded,
 	]);
 	const people = team.data?.pages.flatMap((page) => page.items) ?? [];
+	// The list can fall short of the team: the first page failed, a later
+	// one did, or the team is larger than the cap. Say so in the list rather
+	// than let someone conclude a teammate is not in the project; opening the
+	// list again retries a failed load.
+	const firstPageFailed = team.isError;
+	const nextPageFailed = team.isFetchNextPageError;
+	const teamIncomplete =
+		firstPageFailed ||
+		nextPageFailed ||
+		(team.hasNextPage && pagesLoaded >= MAX_MEMBER_PAGES);
+	// Taken off the result first: checking its error flags narrows `team`
+	// to a variant TypeScript then refuses to call these on.
+	const { refetch: refetchTeam, fetchNextPage: fetchNextTeamPage } = team;
+	const retryTeam = () => {
+		if (firstPageFailed) void refetchTeam();
+		else if (nextPageFailed) void fetchNextTeamPage();
+	};
 
 	useEffect(() => {
 		if (count === 0) return;
@@ -173,6 +190,7 @@ export function BulkActionBar({
 				aria-label={t("bulkEdit.setAssignee")}
 				value=""
 				disabled={busy}
+				onFocus={retryTeam}
 				onChange={(e) => {
 					if (e.target.value === UNASSIGNED) void apply({ assignee_ids: [] });
 					else if (e.target.value) {
@@ -191,6 +209,11 @@ export function BulkActionBar({
 						{member.full_name || member.username}
 					</NativeSelectOption>
 				))}
+				{teamIncomplete ? (
+					<NativeSelectOption value="" disabled>
+						{t("bulkEdit.assigneeListIncomplete")}
+					</NativeSelectOption>
+				) : null}
 			</NativeSelect>
 			<label className="flex items-center gap-1.5 text-sm text-muted-foreground">
 				{t("bulkEdit.dueDate")}

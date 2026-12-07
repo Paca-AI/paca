@@ -7,6 +7,7 @@
 		"setImportance": "Đặt mức quan trọng…",
 		"setAssignee": "Giao cho…",
 		"unassigned": "Chưa giao",
+		"assigneeListIncomplete": "Không tải được tất cả mọi người",
 		"partialFailure": "Không thể thay đổi {{failed}} trên {{total}}",
 		"dueDate": "Hạn chót",
 		"clearDueDate": "Xóa hạn chót",

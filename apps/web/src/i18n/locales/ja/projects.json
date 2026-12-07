@@ -7,6 +7,7 @@
 		"setImportance": "重要度を設定…",
 		"setAssignee": "担当者を設定…",
 		"unassigned": "未割り当て",
+		"assigneeListIncomplete": "全員を読み込めませんでした",
 		"partialFailure": "{{total}} 件中 {{failed}} 件を変更できませんでした",
 		"dueDate": "期限",
 		"clearDueDate": "期限をクリア",

@@ -238,6 +238,36 @@ describe("BulkActionBar", () => {
 		expect(onBulkUpdate).toHaveBeenLastCalledWith(["t3"], { assignee_ids: [] });
 	});
 
+	it("says when the team list is incomplete and retries when the list is opened again", async () => {
+		api.listProjectMembers
+			.mockRejectedValueOnce(new Error("offline"))
+			.mockResolvedValue({
+				items: [{ id: "m-ana", full_name: "Ana", username: "ana" }],
+				next_cursor: null,
+			});
+		select("t1");
+		renderBar();
+		const assign = screen.getByRole("combobox", { name: /assign to/i });
+		const labels = () =>
+			Array.from(assign.querySelectorAll("option")).map((o) => o.textContent);
+		await waitFor(() =>
+			expect(labels()).toEqual([
+				"Assign to…",
+				"Unassigned",
+				"Not everyone could be loaded",
+			]),
+		);
+		const notice = assign.querySelector(
+			"option:last-child",
+		) as HTMLOptionElement;
+		expect(notice.disabled).toBe(true);
+
+		fireEvent.focus(assign);
+		await waitFor(() =>
+			expect(labels()).toEqual(["Assign to…", "Unassigned", "Ana"]),
+		);
+	});
+
 	it("clears the selection on Escape and with the close button, changing nothing", async () => {
 		select("t1");
 		const onBulkUpdate = renderBar();
