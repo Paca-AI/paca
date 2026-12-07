@@ -110,14 +110,11 @@ function SettingsPage() {
 	const { hasPermission } = usePermissions();
 	const { hasProjectPermission } = useProjectPermissions(projectId);
 
-	const canDelete =
-		hasPermission("projects:delete") || hasProjectPermission("projects:delete");
+	const canDelete = hasProjectPermission("projects:delete");
 	const canEditProject = canEditProjectSettings(
-		hasPermission("projects:write"),
 		hasProjectPermission("projects:write"),
 	);
-	const canManageRoles =
-		hasPermission("roles:write") || hasProjectPermission("roles:write");
+	const canManageRoles = hasProjectPermission("roles:write");
 	// Each schema area has its own write permission, independent of
 	// tasks.write (which only governs editing a task's own content) — see
 	// authz.PermissionProjectSettingsTaskTypesWrite's doc comment on the Go
