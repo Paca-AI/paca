@@ -7,6 +7,7 @@
 		"setImportance": "중요도 설정…",
 		"setAssignee": "담당자 지정…",
 		"unassigned": "미지정",
+		"partialFailure": "{{total}}개 중 {{failed}}개를 변경하지 못했습니다",
 		"dueDate": "마감일",
 		"clearDueDate": "마감일 지우기",
 		"clearSelection": "선택 해제"

@@ -7,6 +7,7 @@
 		"setImportance": "Đặt mức quan trọng…",
 		"setAssignee": "Giao cho…",
 		"unassigned": "Chưa giao",
+		"partialFailure": "Không thể thay đổi {{failed}} trên {{total}}",
 		"dueDate": "Hạn chót",
 		"clearDueDate": "Xóa hạn chót",
 		"clearSelection": "Bỏ chọn"

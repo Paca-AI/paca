@@ -1,39 +1,84 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
 	NativeSelect,
 	NativeSelectOption,
 } from "@/components/ui/native-select";
-import type { ProjectMember, TaskStatus } from "@/lib/project-api";
+import { Spinner } from "@/components/ui/spinner";
+import { showErrorToast } from "@/lib/notify";
+import {
+	projectMembersInfiniteQueryOptions,
+	type TaskStatus,
+} from "@/lib/project-api";
 import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { IMPORTANCE_BUCKET_VALUES, PRIORITY_LEVELS } from "./priority";
 import type { TaskFieldUpdate } from "./view-utils";
 
 const UNASSIGNED = "__unassigned";
+/** Pages of the team loaded for "Assign to" before it stops (20 a page). */
+const MAX_MEMBER_PAGES = 25;
+
+/** A task a bulk change could not be applied to, and why. */
+export interface BulkUpdateFailure {
+	taskId: string;
+	error: unknown;
+}
 
 /**
  * The bar that appears at the bottom of the table view while rows are
- * ticked. Picking a value applies it to every ticked task through the same
- * per-task update the row's own inline controls use, then clears the
- * selection. Escape clears it too.
+ * ticked. Picking a value applies it to every ticked task and waits for the
+ * results: when all succeed the selection is cleared; when some are refused
+ * (a task blocked by an open one, say) those stay ticked and a toast says how
+ * many failed and why, so a partial failure never looks like success. Escape
+ * clears the selection.
  */
 export function BulkActionBar({
+	projectId,
 	statuses,
-	members = [],
-	onUpdateTaskField,
+	onBulkUpdate,
 }: {
+	projectId: string;
 	statuses: TaskStatus[];
-	/** People offered under "Assign to". Agents are left out on purpose:
-	 *  assigning a task to one starts it working, and a bulk change should
-	 *  not start a batch of agent runs by accident. */
-	members?: ProjectMember[];
-	onUpdateTaskField: (taskId: string, update: TaskFieldUpdate) => void;
+	/** Applies `update` to each task and resolves with the ones that failed. */
+	onBulkUpdate: (
+		taskIds: string[],
+		update: TaskFieldUpdate,
+	) => Promise<BulkUpdateFailure[]>;
 }) {
 	const { t } = useTranslation("projects");
 	const count = useTaskSelectionStore((s) => s.count);
 	const clear = useTaskSelectionStore((s) => s.clear);
+	const [busy, setBusy] = useState(false);
+
+	// The whole project team, not just the people who already hold a task in
+	// the loaded view. Agents are left out on purpose: assigning a task to one
+	// starts it working, and a bulk change should not start a batch of agent
+	// runs by accident. Loaded only once something is ticked.
+	const team = useInfiniteQuery({
+		...projectMembersInfiniteQueryOptions(projectId, { memberType: "human" }),
+		enabled: count > 0,
+	});
+	const pagesLoaded = team.data?.pages.length ?? 0;
+	useEffect(() => {
+		if (
+			team.hasNextPage &&
+			!team.isFetchingNextPage &&
+			!team.isFetchNextPageError &&
+			pagesLoaded < MAX_MEMBER_PAGES
+		) {
+			void team.fetchNextPage();
+		}
+	}, [
+		team.hasNextPage,
+		team.isFetchingNextPage,
+		team.isFetchNextPageError,
+		team.fetchNextPage,
+		pagesLoaded,
+	]);
+	const people = team.data?.pages.flatMap((page) => page.items) ?? [];
 
 	useEffect(() => {
 		if (count === 0) return;
@@ -46,34 +91,50 @@ export function BulkActionBar({
 
 	if (count === 0) return null;
 
-	const people = members.filter(
-		(m) => !m.member_type || m.member_type === "human",
-	);
-
-	const apply = (update: TaskFieldUpdate) => {
-		for (const taskId of Object.keys(
-			useTaskSelectionStore.getState().selected,
-		)) {
-			onUpdateTaskField(taskId, update);
+	const apply = async (update: TaskFieldUpdate) => {
+		const taskIds = Object.keys(useTaskSelectionStore.getState().selected);
+		setBusy(true);
+		try {
+			const failures = await onBulkUpdate(taskIds, update);
+			if (failures.length === 0) {
+				clear();
+				return;
+			}
+			// Keep exactly the tasks that did not change ticked, so they can
+			// be fixed and retried.
+			useTaskSelectionStore
+				.getState()
+				.setSelected(failures.map((f) => f.taskId));
+			showErrorToast({
+				title: t("bulkEdit.partialFailure", {
+					failed: failures.length,
+					total: taskIds.length,
+				}),
+				error: failures[0].error,
+			});
+		} finally {
+			setBusy(false);
 		}
-		clear();
 	};
 
 	return (
 		<div
 			role="toolbar"
 			aria-label={t("bulkEdit.toolbarLabel")}
+			aria-busy={busy}
 			className="fixed inset-x-4 bottom-20 z-50 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border bg-popover px-3 py-2 text-popover-foreground shadow-lg"
 		>
-			<span className="px-1 text-sm font-medium tabular-nums">
+			<span className="flex items-center gap-1.5 px-1 text-sm font-medium tabular-nums">
+				{busy ? <Spinner aria-hidden="true" className="size-3.5" /> : null}
 				{t("bulkEdit.selected", { count })}
 			</span>
 			<NativeSelect
 				size="sm"
 				aria-label={t("bulkEdit.setStatus")}
 				value=""
+				disabled={busy}
 				onChange={(e) => {
-					if (e.target.value) apply({ status_id: e.target.value });
+					if (e.target.value) void apply({ status_id: e.target.value });
 				}}
 			>
 				<NativeSelectOption value="">
@@ -89,9 +150,10 @@ export function BulkActionBar({
 				size="sm"
 				aria-label={t("bulkEdit.setImportance")}
 				value=""
+				disabled={busy}
 				onChange={(e) => {
 					if (e.target.value !== "") {
-						apply({
+						void apply({
 							importance: IMPORTANCE_BUCKET_VALUES[Number(e.target.value)],
 						});
 					}
@@ -106,39 +168,39 @@ export function BulkActionBar({
 					</NativeSelectOption>
 				))}
 			</NativeSelect>
-			{people.length > 0 && (
-				<NativeSelect
-					size="sm"
-					aria-label={t("bulkEdit.setAssignee")}
-					value=""
-					onChange={(e) => {
-						if (e.target.value === UNASSIGNED) apply({ assignee_ids: [] });
-						else if (e.target.value) {
-							apply({ assignee_ids: [e.target.value] });
-						}
-					}}
-				>
-					<NativeSelectOption value="">
-						{t("bulkEdit.setAssignee")}
+			<NativeSelect
+				size="sm"
+				aria-label={t("bulkEdit.setAssignee")}
+				value=""
+				disabled={busy}
+				onChange={(e) => {
+					if (e.target.value === UNASSIGNED) void apply({ assignee_ids: [] });
+					else if (e.target.value) {
+						void apply({ assignee_ids: [e.target.value] });
+					}
+				}}
+			>
+				<NativeSelectOption value="">
+					{t("bulkEdit.setAssignee")}
+				</NativeSelectOption>
+				<NativeSelectOption value={UNASSIGNED}>
+					{t("bulkEdit.unassigned")}
+				</NativeSelectOption>
+				{people.map((member) => (
+					<NativeSelectOption key={member.id} value={member.id}>
+						{member.full_name || member.username}
 					</NativeSelectOption>
-					<NativeSelectOption value={UNASSIGNED}>
-						{t("bulkEdit.unassigned")}
-					</NativeSelectOption>
-					{people.map((member) => (
-						<NativeSelectOption key={member.id} value={member.id}>
-							{member.full_name || member.username}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
-			)}
+				))}
+			</NativeSelect>
 			<label className="flex items-center gap-1.5 text-sm text-muted-foreground">
 				{t("bulkEdit.dueDate")}
 				<input
 					type="date"
-					className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm text-foreground"
+					disabled={busy}
+					className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm text-foreground disabled:opacity-50"
 					onChange={(e) => {
 						if (e.target.value) {
-							apply({ due_date: `${e.target.value}T00:00:00Z` });
+							void apply({ due_date: `${e.target.value}T00:00:00Z` });
 						}
 					}}
 				/>
@@ -146,7 +208,8 @@ export function BulkActionBar({
 			<Button
 				variant="ghost"
 				size="sm"
-				onClick={() => apply({ due_date: null })}
+				disabled={busy}
+				onClick={() => void apply({ due_date: null })}
 			>
 				{t("bulkEdit.clearDueDate")}
 			</Button>

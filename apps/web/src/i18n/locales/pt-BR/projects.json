@@ -7,6 +7,7 @@
 		"setImportance": "Definir importância…",
 		"setAssignee": "Atribuir a…",
 		"unassigned": "Sem responsável",
+		"partialFailure": "{{failed}} de {{total}} não puderam ser alteradas",
 		"dueDate": "Data de vencimento",
 		"clearDueDate": "Remover data de vencimento",
 		"clearSelection": "Limpar seleção"

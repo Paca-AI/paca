@@ -7,6 +7,7 @@
 		"setImportance": "Установить важность…",
 		"setAssignee": "Назначить…",
 		"unassigned": "Без исполнителя",
+		"partialFailure": "Не удалось изменить {{failed}} из {{total}}",
 		"dueDate": "Срок",
 		"clearDueDate": "Убрать срок",
 		"clearSelection": "Снять выделение"

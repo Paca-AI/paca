@@ -7,6 +7,7 @@
 		"setImportance": "Set importance…",
 		"setAssignee": "Assign to…",
 		"unassigned": "Unassigned",
+		"partialFailure": "{{failed}} of {{total}} could not be changed",
 		"dueDate": "Due date",
 		"clearDueDate": "Clear due date",
 		"clearSelection": "Clear selection"

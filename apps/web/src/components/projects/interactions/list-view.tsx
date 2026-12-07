@@ -16,7 +16,7 @@ import type {
 	TaskType,
 } from "@/lib/project-api";
 import { useTaskSelectionStore } from "@/lib/task-selection-store";
-import { BulkActionBar } from "./bulk-action-bar";
+import { BulkActionBar, type BulkUpdateFailure } from "./bulk-action-bar";
 import { ListGroup } from "./list-group";
 import type { SprintFormPayload } from "./sprint-form-modal";
 import {
@@ -66,6 +66,12 @@ export interface ListViewProps {
 	canEdit?: boolean;
 	sortBy?: string;
 	onUpdateTaskField?: (taskId: string, update: TaskFieldUpdate) => void;
+	/** Applies one change to many tasks and resolves with the ones that
+	 *  failed. Rows get a checkbox and the bulk bar appears only when set. */
+	onBulkUpdateTasks?: (
+		taskIds: string[],
+		update: TaskFieldUpdate,
+	) => Promise<BulkUpdateFailure[]>;
 	sprints?: Sprint[];
 	/** Load-more state for the sprint groups when columns are by sprint. */
 	sprintsPagination?: {
@@ -126,6 +132,7 @@ export function ListView({
 	canEdit,
 	sortBy,
 	onUpdateTaskField,
+	onBulkUpdateTasks,
 	sprints,
 	sprintsPagination,
 	onStartSprint,
@@ -299,7 +306,7 @@ export function ListView({
 
 	// Rows show their bulk checkbox only while an editable table is mounted;
 	// a selection never outlives the view or project it was made in.
-	const bulkEnabled = !!canEdit && !!onUpdateTaskField;
+	const bulkEnabled = !!canEdit && !!onUpdateTaskField && !!onBulkUpdateTasks;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: projectId and viewKey are the reset triggers
 	useEffect(() => {
 		if (!bulkEnabled) return;
@@ -310,11 +317,11 @@ export function ListView({
 
 	return (
 		<div className="flex flex-col overflow-auto">
-			{bulkEnabled && onUpdateTaskField && (
+			{bulkEnabled && onBulkUpdateTasks && (
 				<BulkActionBar
+					projectId={projectId}
 					statuses={statuses}
-					members={members}
-					onUpdateTaskField={onUpdateTaskField}
+					onBulkUpdate={onBulkUpdateTasks}
 				/>
 			)}
 			{effectiveGroupDefs.map((grp, idx) => {

@@ -15,6 +15,8 @@ interface TaskSelectionState {
 	count: number;
 	setEnabled: (enabled: boolean) => void;
 	toggle: (taskId: string) => void;
+	/** Replace the selection, e.g. with the tasks a bulk change failed on. */
+	setSelected: (taskIds: string[]) => void;
 	clear: () => void;
 }
 
@@ -32,6 +34,11 @@ export const useTaskSelectionStore = create<TaskSelectionState>((set) => ({
 			if (selected[taskId]) delete selected[taskId];
 			else selected[taskId] = true;
 			return { selected, count: Object.keys(selected).length };
+		}),
+	setSelected: (taskIds) =>
+		set({
+			selected: Object.fromEntries(taskIds.map((id) => [id, true as const])),
+			count: new Set(taskIds).size,
 		}),
 	clear: () => set({ selected: {}, count: 0 }),
 }));
