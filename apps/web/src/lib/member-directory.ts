@@ -23,16 +23,21 @@ export class MemberDirectory extends IdDirectory<ProjectMember> {
 	}
 
 	/** Records members embedded in another resource (a task's assignees and
-	 *  reporter). Embeds come without roles, so a member already known keeps
-	 *  the roles it has: taking the embed as it is would swap the record back
-	 *  and forth with every page of members (the assignee quick filter lists
-	 *  the team), and each swap re-renders every card and row showing one. */
+	 *  reporter). The API strips roles and description from embeds, so a member
+	 *  already known keeps the ones it has: taking the embed as it is would
+	 *  swap the record back and forth with every page of members (the assignee
+	 *  quick filter lists the team), and each swap re-renders every card and
+	 *  row showing one. */
 	seedEmbedded(members: ProjectMember[]): void {
 		this.seed(
 			members.map((m) => {
-				if (m.roles?.length) return m;
 				const known = this.peek(m.id);
-				return known?.roles?.length ? { ...m, roles: known.roles } : m;
+				if (!known) return m;
+				return {
+					...m,
+					roles: m.roles?.length ? m.roles : known.roles,
+					description: m.description || known.description,
+				};
 			}),
 		);
 	}

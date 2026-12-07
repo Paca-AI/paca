@@ -174,28 +174,33 @@ describe("MemberDirectory", () => {
 		expect(dir.get("m1")?.full_name).toBe("Alice B");
 	});
 
-	it("keeps a known member's roles when a task embed (which has none) re-seeds it", () => {
+	it("keeps a known member's roles and description when a task embed (which has neither) re-seeds it", () => {
 		const dir = new MemberDirectory("p");
 		const listener = vi.fn();
 		dir.subscribe(listener);
 		const roles = [{ id: "r1", name: "Admin" }];
+		const description = "Owns the billing service";
+		// What the API embeds in a task: no roles, description blanked.
+		const embed = (over: Partial<projectApi.ProjectMember> = {}) =>
+			member({ roles: [], description: "", ...over });
 
-		dir.seed([member({ roles })]);
+		dir.seed([member({ roles, description })]);
 		expect(listener).toHaveBeenCalledTimes(1);
 		const full = dir.get("m1");
 
 		// Pages of tasks and pages of members keep arriving in turn.
-		dir.seedEmbedded([member({ roles: [] })]);
-		dir.seed([member({ roles })]);
-		dir.seedEmbedded([member({ roles: [] })]);
+		dir.seedEmbedded([embed()]);
+		dir.seed([member({ roles, description })]);
+		dir.seedEmbedded([embed()]);
 		expect(listener).toHaveBeenCalledTimes(1);
 		expect(dir.get("m1")).toBe(full);
 
 		// What an embed does carry still goes through.
-		dir.seedEmbedded([member({ roles: [], full_name: "Alice B" })]);
+		dir.seedEmbedded([embed({ full_name: "Alice B" })]);
 		expect(listener).toHaveBeenCalledTimes(2);
 		expect(dir.get("m1")?.full_name).toBe("Alice B");
 		expect(dir.get("m1")?.roles).toEqual(roles);
+		expect(dir.get("m1")?.description).toBe(description);
 
 		// A member not known yet is taken as embedded.
 		dir.seedEmbedded([member({ id: "m2", user_id: "u2", roles: [] })]);
