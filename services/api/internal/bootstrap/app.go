@@ -636,6 +636,7 @@ func New(cfg *config.Config) (*App, error) {
 		APIKeyAuth:          apiKeyService,
 		IAM:                 authorizer,
 		AgentEnvironments:   httpmw.AgentRepoLookups{Repo: agentRepo},
+		AgentScopes:         httpmw.AgentRepoLookups{Repo: agentRepo},
 		MemberPrincipals:    httpmw.MemberRepoLookup{Repo: projectRepo},
 		ChangeHeads:         publisher,
 		TaskNumbers:         taskRepo,

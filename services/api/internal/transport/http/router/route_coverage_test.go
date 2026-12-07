@@ -58,6 +58,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		TokenManager:        jwttoken.New("test-secret", 15*time.Minute, 24*time.Hour),
 		IAM:                 iamAuth,
 		AgentEnvironments:   noEnvironment{},
+		AgentScopes:         noEnvironment{},
 		Conversations:       noConversations{},
 		FileAreas:           noFileAreas{},
 		TaskNumbers:         noTaskNumbers{},
@@ -434,6 +435,10 @@ func (noTaskNumbers) FindTaskByKey(context.Context, string, int64) (*taskdom.Tas
 
 func (noEnvironment) DefaultEnvironmentID(context.Context, uuid.UUID, uuid.UUID) (*uuid.UUID, error) {
 	return nil, nil
+}
+
+func (noEnvironment) IsGlobalAgent(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
 }
 
 func (noEnvironment) SessionEnvironmentID(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*uuid.UUID, error) {
