@@ -470,7 +470,7 @@ func TestE2EPluginRuntime_APICall_AuthnRoute_RequiresToken(t *testing.T) {
 	assertStatus(t, resp, http.StatusUnauthorized)
 }
 
-func TestE2EPluginRuntime_APICall_UnmatchedPath_PluginReturns404(t *testing.T) {
+func TestE2EPluginRuntime_APICall_UnmatchedPath_HostReturns404(t *testing.T) {
 	t.Parallel()
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	token := p.issueAdminToken(t)
@@ -482,6 +482,7 @@ func TestE2EPluginRuntime_APICall_UnmatchedPath_PluginReturns404(t *testing.T) {
 	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.paca.rt-nomatch/does-not-exist", "", nil)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusNotFound)
+	assertErrorCode(t, resp, "PLUGIN_NOT_FOUND")
 }
 
 // ---------------------------------------------------------------------------

@@ -35,16 +35,12 @@ func TestRouteMiddlewares_NilVsEmpty(t *testing.T) {
 		}
 	})
 
-	// A nil *route* (no manifest entry matched this request's method+path at
-	// all) must NOT hit the authenticated-only default meant for a declared-but-
-	// unprotected route: that default started requiring auth, which would
-	// make an unmatched path 401 instead of reaching the plugin's own WASM
-	// router to 404 it — i.e. you'd need to log in just to learn a path
-	// doesn't exist. See TestE2EPluginRuntime_APICall_UnmatchedPath_PluginReturns404.
-	t.Run("nil route (unmatched path) applies no middleware", func(t *testing.T) {
+	// A nil route is never expected (ProxyRequest 404s unmatched paths), but
+	// must fail closed rather than apply no policy.
+	t.Run("nil route fails closed", func(t *testing.T) {
 		got := h.routeMiddlewares(nil)
-		if got != nil {
-			t.Fatalf("expected no middleware for an unmatched path, got %#v", got)
+		if len(got) != 2 || got[0].Name != "authn" || got[1].Name != "requireFreshPassword" {
+			t.Fatalf("expected authenticated-only default for a nil route, got %#v", got)
 		}
 	})
 }
@@ -77,5 +73,30 @@ func TestMatchPluginRoute_KeepsManifestOrderOnSpecificityTie(t *testing.T) {
 	}
 	if got.Path != "/items/:id" {
 		t.Fatalf("expected first route on tie, got %q", got.Path)
+	}
+}
+
+// A project-prefixed variant of a gated global route must not match any
+// declared route (GHSA-rpcg-5h3x-p743): ProxyRequest 404s it at the host.
+func TestMatchPluginRoute_ProjectPrefixedGlobalRouteDoesNotMatch(t *testing.T) {
+	routes := []plugindom.PluginRoute{{Method: "GET", Path: "/admin/config"}}
+	if got, _ := matchPluginRoute(routes, "GET", "/admin/config"); got == nil {
+		t.Fatal("canonical path must match")
+	}
+	if got, _ := matchPluginRoute(routes, "GET", "/projects/arbitrary/admin/config"); got != nil {
+		t.Fatalf("prefixed path must not match, got %#v", got)
+	}
+}
+
+func TestStripProjectPrefix(t *testing.T) {
+	for in, want := range map[string]string{"/projects/x/admin/config": "/admin/config", "projects/x/a": "/a"} {
+		if got, ok := stripProjectPrefix(in); !ok || got != want {
+			t.Errorf("%q: got %q,%v want %q", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"/admin/config", "/projects/x", "/projects"} {
+		if _, ok := stripProjectPrefix(in); ok {
+			t.Errorf("%q should not strip", in)
+		}
 	}
 }
