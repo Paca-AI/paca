@@ -218,7 +218,7 @@ A project's Roles page lists the project's own roles plus the workspace roles al
 
 ## Built-in roles
 
-Paca ships these roles. Startup creates any that is missing and **never overwrites** an existing role's policy or description, so your edits survive restarts and upgrades. Built-in roles are **editable** by anyone allowed to write roles but **cannot be deleted** (`409 ROLE_IS_SYSTEM`).
+Paca ships these roles. Startup creates any that is missing and **resets** an existing one to the shipped policy and description whenever they differ, so the built-in roles always match the release. Built-in roles are **editable** by anyone allowed to write roles, but an edit lasts only until the next restart: for a custom policy, create a role with another name. They **cannot be deleted** (`409 ROLE_IS_SYSTEM`).
 
 | Role | Kind | Policy |
 |---|---|---|
@@ -294,7 +294,7 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 5. A project-scoped attachment only ever acts inside its project.
 6. A project-owned role may name only its own project; a template (`project/*` only) attaches per project only.
 7. Conditions use declared attributes; all must hold; missing attribute: positive false, negated true.
-8. Built-in roles are editable, not deletable; seeding never overwrites your edits.
+8. Built-in roles are editable, not deletable; startup resets them to the shipped policy, so put custom policies in a role with another name.
 9. You cannot save a role granting what you do not hold; assigning a role needs `roles:assign` on that role's resource (PassRole style), and the last full-access holder cannot be removed.
 10. Use Simulate (`POST /roles/simulate`) before you save a policy you are unsure about.
 

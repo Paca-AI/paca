@@ -60,19 +60,19 @@ Feature: The edges of the authorization model
       Given full access with a Deny of tasks:read on project 2
       Then opening a task of project 2, with its activities, links and attachments, answers 403
 
-  Rule: The built-in ADMIN role runs the workspace but not the roles
+  Rule: The built-in ADMIN role runs the workspace and every project, but not users or roles
 
     Background:
       Given the user already has a stored authenticated admin session
 
-    Scenario: ADMIN manages users, agents and plugins and reads roles
+    Scenario: ADMIN manages agents and plugins and reads users and roles
       Given a user holding only ADMIN
-      Then it lists users, roles, agents and plugins and creates a user
-      But creating or editing a role, assigning SUPER_ADMIN and changing the default role answer 403
+      Then it lists users, roles, agents and plugins
+      But creating a user, creating or editing a role, assigning SUPER_ADMIN and changing the default role answer 403
 
-    Scenario: ADMIN reads every project but holds no role inside one
+    Scenario: ADMIN has full access inside every project
       Then it lists and opens a project it is not a member of
-      But listing or opening its tasks, and creating a task or a sprint there, answer 403
+      And it lists and opens its tasks, and creates a task and a sprint there
 
   Rule: Access ends when the membership or the account does
 
