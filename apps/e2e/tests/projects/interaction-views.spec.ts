@@ -1042,6 +1042,10 @@ test.describe('Filtering and searching tasks within a view', () => {
 
     await signIn(page);
     await navigateToBacklog(page, projectId);
+    // Both listed first: otherwise "BETA2 hidden" below holds before the list
+    // has loaded, and the debounced search lands after the clear instead.
+    await expect(page.getByText(`${TEST_PROJECT_PREFIX}ALPHA2_TASK`)).toBeVisible();
+    await expect(page.getByText(`${TEST_PROJECT_PREFIX}BETA2_TASK`)).toBeVisible();
 
     // Open search and filter
     await page.getByRole('button', { name: /^Search tasks/ }).click();
@@ -1155,7 +1159,8 @@ test.describe('View settings panel', () => {
     await page.getByRole('button', { name: 'Save only for me' }).click();
 
     // The settings panel should close
-    await expect(page.getByRole('button', { name: 'Save only for me' })).not.toBeVisible({ timeout: 5_000 });
+    // Wait for the panel to close (the save has landed), not just for the button to turn into "Saving…".
+    await expect(page.getByText('View settings', { exact: true })).not.toBeVisible({ timeout: 5_000 });
 
     // After reopening, the saved setting should persist
     await openSettings(page);
@@ -1211,7 +1216,8 @@ test.describe('View settings panel', () => {
     await openSettings(page);
     await chooseOption(page, 'Sort by', 'Importance');
     await page.getByRole('button', { name: 'Save only for me' }).click();
-    await expect(page.getByRole('button', { name: 'Save only for me' })).not.toBeVisible({ timeout: 5_000 });
+    // Wait for the panel to close (the save has landed), not just for the button to turn into "Saving…".
+    await expect(page.getByText('View settings', { exact: true })).not.toBeVisible({ timeout: 5_000 });
 
     // Switch to MyTable view — it was never configured so its sort should still be the default
     await page.getByRole('button', { name: 'MyTable', exact: true }).click();

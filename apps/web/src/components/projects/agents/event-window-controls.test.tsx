@@ -22,10 +22,12 @@ import { TailFollowIndicator } from "./event-window-controls";
 function Harness({
 	initialFollowing = true,
 	newBelow = 0,
+	tailKey,
 	expose,
 }: {
 	initialFollowing?: boolean;
 	newBelow?: number;
+	tailKey?: string;
 	expose: (api: { jump: () => void; following: () => boolean }) => void;
 }) {
 	const [following, setFollowing] = useState(initialFollowing);
@@ -43,6 +45,7 @@ function Harness({
 				setFollowing={setFollowing}
 				jumpToLatest={jump}
 				jumpCount={jumpCount}
+				tailKey={tailKey}
 			/>
 		</>
 	);
@@ -86,5 +89,25 @@ describe("TailFollowIndicator", () => {
 		render(<Harness initialFollowing={false} newBelow={2} expose={() => {}} />);
 		act(() => screen.getByRole("button").click());
 		expect(viewport.state.scrollToBottom).toHaveBeenCalledTimes(1);
+	});
+
+	it("stays at the tail when a message arrives while the reader is there", () => {
+		const { rerender } = render(<Harness tailKey="1" expose={() => {}} />);
+		rerender(<Harness tailKey="2" expose={() => {}} />);
+		expect(viewport.state.scrollToBottom).toHaveBeenCalledTimes(1);
+		expect(viewport.state.scrollToBottom).toHaveBeenCalledWith({
+			behavior: "auto",
+		});
+	});
+
+	it("leaves a reader of older messages where they are when a message arrives", () => {
+		viewport.state.isAtBottom = false;
+		const { rerender } = render(
+			<Harness initialFollowing={false} tailKey="1" expose={() => {}} />,
+		);
+		rerender(
+			<Harness initialFollowing={false} tailKey="2" expose={() => {}} />,
+		);
+		expect(viewport.state.scrollToBottom).not.toHaveBeenCalled();
 	});
 });

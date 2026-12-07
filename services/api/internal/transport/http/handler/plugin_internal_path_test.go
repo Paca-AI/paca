@@ -24,7 +24,13 @@ func TestProxyRequest_InternalRoutesAreNotReachableFromOutside(t *testing.T) {
 			return []*plugindom.Plugin{{
 				Name: "test.plugin", Enabled: true,
 				Manifest: plugindom.PluginManifest{Backend: &plugindom.BackendManifest{
-					Routes: []plugindom.PluginRoute{{Method: http.MethodPost, Path: "/echo", Middlewares: []plugindom.PluginRouteMiddleware{}}},
+					// The gitignore/_github routes are declared on purpose: an
+					// undeclared path now 404s before the internal-route guard.
+					Routes: []plugindom.PluginRoute{
+						{Method: http.MethodPost, Path: "/echo", Middlewares: []plugindom.PluginRouteMiddleware{}},
+						{Method: http.MethodPost, Path: "/projects/:projectId/gitignore", Middlewares: []plugindom.PluginRouteMiddleware{}},
+						{Method: http.MethodPost, Path: "/_github/hooks", Middlewares: []plugindom.PluginRouteMiddleware{}},
+					},
 				}},
 			}}, nil
 		},
@@ -69,6 +75,52 @@ func TestProxyRequest_InternalRoutesAreNotReachableFromOutside(t *testing.T) {
 	} {
 		if w := do(http.MethodPost, target); strings.Contains(w.Body.String(), "plugin route not found") {
 			t.Errorf("%s was refused by the internal-route guard: %d %s", target, w.Code, w.Body.String())
+		}
+	}
+}
+
+// GHSA-rpcg-5h3x-p743: a path matching no declared route is refused at the host
+// before the plugin runtime is reached, including project-prefixed variants of
+// a gated global route and spellings the SDK might normalise.
+func TestProxyRequest_UnmatchedAndShadowingPathsAreRefusedAtHost(t *testing.T) {
+	svc := &mockPluginSvc{
+		listPlugins: func(_ context.Context) ([]*plugindom.Plugin, error) {
+			return []*plugindom.Plugin{{
+				Name: "test.plugin", Enabled: true,
+				Manifest: plugindom.PluginManifest{Backend: &plugindom.BackendManifest{
+					Routes: []plugindom.PluginRoute{
+						{Method: http.MethodGet, Path: "/admin/config", Middlewares: []plugindom.PluginRouteMiddleware{{Name: "authn"}}},
+						{Method: http.MethodGet, Path: "/projects/:projectId/*rest", Middlewares: []plugindom.PluginRouteMiddleware{}},
+					},
+				}},
+			}}, nil
+		},
+	}
+	rt := pluginrt.NewRuntime(nil, pluginrt.HostServices{}, pluginrt.ResourceLimits{MaxCallDuration: time.Second, MaxRequestBodyBytes: 4096},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	r := newPluginProxyRouter(svc, rt)
+
+	for _, target := range []string{
+		"/plugins/test.plugin/nope",                     // matches nothing
+		"/plugins/test.plugin/admin/config/",            // trailing slash still canonical -> must not be refused here
+		"/plugins/test.plugin/admin//config",            // empty segment
+		"/plugins/test.plugin/admin%2Fconfig",           // encoded separator
+		"/plugins/test.plugin/x/../admin/config/extra",  // traversal + extra segment
+		"/plugins/test.plugin/projects/p1/admin/config", // shadows gated route via catch-all
+		"/plugins/test.plugin/Projects/p1/admin/config", // case variant
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil))
+		if target == "/plugins/test.plugin/admin/config/" {
+			// The harness has no token manager, so authn errors (500); the point
+			// is that the canonical route is dispatched, not 404ed.
+			if w.Code == http.StatusNotFound {
+				t.Errorf("%s: canonical route was refused with 404", target)
+			}
+			continue
+		}
+		if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "PLUGIN_NOT_FOUND") {
+			t.Errorf("%s: got %d %s, want 404 PLUGIN_NOT_FOUND", target, w.Code, w.Body.String())
 		}
 	}
 }

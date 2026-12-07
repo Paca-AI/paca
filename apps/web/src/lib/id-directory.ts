@@ -78,6 +78,12 @@ export class IdDirectory<T> {
 		return entry?.item ?? undefined;
 	}
 
+	/** The cached record for `id`, without looking it up when it is missing
+	 *  or stale. */
+	protected peek(id: string): T | undefined {
+		return this.entries.get(id)?.item ?? undefined;
+	}
+
 	/** Records items already fetched elsewhere (a picker page, an embedded
 	 *  list) so they needn't be asked for again. */
 	seed(items: T[]): void {
@@ -145,6 +151,12 @@ export class IdDirectory<T> {
 	}
 
 	private async fetchChunk(chunk: string[]): Promise<void> {
+		// Subscribers are told only when `get` now answers differently for some
+		// id. Every subscriber (each card and row showing a member) re-renders
+		// on a notification, and opening a task triggers a lookup per member it
+		// shows: notifying after a lookup that confirmed what was cached, or
+		// found nothing, would redraw the whole board each time.
+		let changed = false;
 		try {
 			const items = await this.fetchBatch(chunk);
 			const now = Date.now();
@@ -152,19 +164,23 @@ export class IdDirectory<T> {
 			const found = new Set<string>();
 			for (const item of items) {
 				for (const key of this.keysOf(item)) if (key) found.add(key);
-				this.store(item, now, requested);
+				if (this.store(item, now, requested)) changed = true;
 			}
 			for (const id of chunk) {
-				if (!found.has(id))
-					this.entries.set(id, { item: null, at: now, itemAt: now });
+				if (found.has(id)) continue;
+				// An unknown id read as undefined already; one that resolved
+				// before now reads as gone.
+				if (this.entries.get(id)?.item != null) changed = true;
+				this.entries.set(id, { item: null, at: now, itemAt: now });
 			}
 			for (const id of chunk) this.failedAt.delete(id);
 		} catch {
+			// `get` keeps answering from what was cached, so nothing to redraw.
 			const now = Date.now();
 			for (const id of chunk) this.failedAt.set(id, now);
 		} finally {
 			for (const id of chunk) this.inflight.delete(id);
-			this.bump();
+			if (changed) this.bump();
 		}
 	}
 

@@ -329,3 +329,56 @@ func TestGuardsIAM_AgentCaller_ProjectGate(t *testing.T) {
 		})
 	}
 }
+
+// scopeLookup reports every agent as global or project-owned.
+type scopeLookup struct{ global bool }
+
+func (s scopeLookup) IsGlobalAgent(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return s.global, nil
+}
+
+// AgentManage: a role scoped to one project can configure the agents that
+// project owns, but a global agent invited into it needs a workspace-level
+// grant on agent/{agentId} (GHSA-4g24-wfv6-mqg9).
+func TestGuardsIAM_AgentManage(t *testing.T) {
+	p := uuid.NewString()
+	projectAgents := projectRole(p, allow([]string{"agents:read", "agents:write"}, "project/"+p+"/*"))
+	workspaceAgents := platformRole(allow([]string{"agents:read", "agents:write"}, "agent/*"))
+
+	run := func(t *testing.T, global bool, grants ...iam.Grant) int {
+		t.Helper()
+		g := newGuards(Deps{
+			IAM:         newTestIAM(&iamUserStore{grants: grants}),
+			AgentScopes: scopeLookup{global: global},
+		})
+		tokens := jwttoken.New("test-secret", 15*time.Minute, 24*time.Hour)
+		r := chi.NewRouter()
+		r.With(httpmw.OptionalAuthn(tokens), g.AgentManage(iam.ActionAgentsWrite)).
+			Patch("/projects/{projectId}/agents/{agentId}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPatch,
+			"/projects/"+p+"/agents/"+uuid.NewString(), nil)
+		req.Header.Set("Authorization", "Bearer "+issueAccessTokenForRouterTests(t))
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	cases := []struct {
+		name   string
+		global bool
+		grants []iam.Grant
+		want   int
+	}{
+		{"project role manages a project-owned agent", false, []iam.Grant{projectAgents}, http.StatusNoContent},
+		{"project role cannot manage a global agent", true, []iam.Grant{projectAgents}, http.StatusForbidden},
+		{"workspace agents:write manages a global agent", true, []iam.Grant{workspaceAgents}, http.StatusNoContent},
+		{"star holder manages a global agent", true, []iam.Grant{platformRole(allow([]string{"*"}, "*"))}, http.StatusNoContent},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := run(t, tc.global, tc.grants...); got != tc.want {
+				t.Errorf("got %d, want %d", got, tc.want)
+			}
+		})
+	}
+}

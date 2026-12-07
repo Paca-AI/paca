@@ -401,6 +401,24 @@ func TestValidateTriggerConfig_Cron_ValidExpressionPassesNonStrict(t *testing.T)
 	}
 }
 
+func TestValidateTriggerConfig_Cron_Timezone(t *testing.T) {
+	svc := &Service{}
+	ok, _ := json.Marshal(automationdom.TriggerConfig{CronExpression: "0 10 * * 1", Timezone: "Asia/Tbilisi"})
+	if err := svc.validateTriggerConfig(context.TODO(), uuid.Nil, automationdom.TriggerCron, ok, true); err != nil {
+		t.Fatalf("expected a valid IANA time zone to pass, got %v", err)
+	}
+	for name, cfg := range map[string]automationdom.TriggerConfig{
+		"unknown zone":             {CronExpression: "0 10 * * 1", Timezone: "Mars/Olympus"},
+		"unknown zone, no expr":    {Timezone: "Mars/Olympus"},
+		"zone given in two places": {CronExpression: "CRON_TZ=UTC 0 10 * * 1", Timezone: "Asia/Tbilisi"},
+	} {
+		raw, _ := json.Marshal(cfg)
+		if err := svc.validateTriggerConfig(context.TODO(), uuid.Nil, automationdom.TriggerCron, raw, false); err == nil {
+			t.Errorf("%s: expected a validation error", name)
+		}
+	}
+}
+
 func TestValidateTriggerConfig_APITrigger_TargetTaskIDOptionalInBothModes(t *testing.T) {
 	svc := &Service{}
 	if err := svc.validateTriggerConfig(context.TODO(), uuid.Nil, automationdom.TriggerAPITrigger, json.RawMessage(`{}`), true); err != nil {

@@ -17,6 +17,7 @@
 	},
 	"nav": {
 		"home": "홈",
+		"myWork": "내 작업",
 		"administration": "관리",
 		"globalRoles": "전역 역할",
 		"users": "사용자",

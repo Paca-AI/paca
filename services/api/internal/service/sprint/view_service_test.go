@@ -4,6 +4,8 @@ package sprintsvc_test
 import (
 	"context"
 	"errors"
+	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -961,6 +963,22 @@ func TestViewService_ReorderViews_UnknownID(t *testing.T) {
 	v1, _ := svc.CreateView(ctx, sprintdom.CreateViewInput{SprintID: uuidPtr(sprintID), Name: "A", ViewType: sprintdom.ViewTypeTable, ViewContext: sprintdom.ViewContextSprint})
 
 	err := svc.ReorderViews(ctx, uuid.Nil, sprintID, []uuid.UUID{v1.ID, uuid.New()})
+	if err != sprintdom.ErrViewReorderInvalid {
+		t.Errorf("expected ErrViewReorderInvalid, got %v", err)
+	}
+}
+
+// TestViewService_ReorderViews_DuplicateID: [A, A] has the right length and
+// only known IDs, but leaves B out, so B would keep a stale position.
+func TestViewService_ReorderViews_DuplicateID(t *testing.T) {
+	ctx := context.Background()
+	svc := sprintsvc.NewViewService(newFakeViewRepo(), permissiveSprintRepo{}, permissiveTaskRepo{}, nil)
+
+	sprintID := uuid.New()
+	v1, _ := svc.CreateView(ctx, sprintdom.CreateViewInput{SprintID: uuidPtr(sprintID), Name: "A", ViewType: sprintdom.ViewTypeTable, ViewContext: sprintdom.ViewContextSprint})
+	_, _ = svc.CreateView(ctx, sprintdom.CreateViewInput{SprintID: uuidPtr(sprintID), Name: "B", ViewType: sprintdom.ViewTypeTable, ViewContext: sprintdom.ViewContextSprint})
+
+	err := svc.ReorderViews(ctx, uuid.Nil, sprintID, []uuid.UUID{v1.ID, v1.ID})
 	if err != sprintdom.ErrViewReorderInvalid {
 		t.Errorf("expected ErrViewReorderInvalid, got %v", err)
 	}
@@ -1942,5 +1960,77 @@ func TestViewService_UpdateView_NoteTypeCannotChange(t *testing.T) {
 	}
 	if got.Name != name || got.ViewType != sprintdom.ViewTypeNote {
 		t.Fatalf("renamed view = %q/%q, want %q/note", got.Name, got.ViewType, name)
+	}
+}
+
+func TestViewService_QuickFilters_Normalized(t *testing.T) {
+	ctx := context.Background()
+	svc := sprintsvc.NewViewService(newFakeViewRepo(), permissiveSprintRepo{}, permissiveTaskRepo{}, nil)
+	projectID := uuid.New()
+
+	for _, tc := range []struct {
+		name     string
+		in, want []string
+	}{
+		{"keeps order", []string{"status", "cf:team", "assignee"}, []string{"status", "cf:team", "assignee"}},
+		{"drops blanks and repeats", []string{" status ", "", "status", "epic"}, []string{"status", "epic"}},
+		{"drops over-long keys", []string{strings.Repeat("x", 101), "type"}, []string{"type"}},
+		{"unset stays unset", nil, nil},
+	} {
+		v, err := svc.CreateView(ctx, sprintdom.CreateViewInput{
+			ProjectID:   projectID,
+			Name:        tc.name,
+			ViewType:    sprintdom.ViewTypeTable,
+			ViewContext: sprintdom.ViewContextBacklog,
+			Config:      sprintdom.ViewConfig{QuickFilters: tc.in},
+		})
+		if err != nil {
+			t.Fatalf("%s: create: %v", tc.name, err)
+		}
+		if !reflect.DeepEqual(v.Config.QuickFilters, tc.want) {
+			t.Errorf("%s: stored %v, want %v", tc.name, v.Config.QuickFilters, tc.want)
+		}
+	}
+}
+
+func TestViewService_QuickFilters_IsPersonal(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeViewRepo()
+	svc := sprintsvc.NewViewService(repo, permissiveSprintRepo{}, permissiveTaskRepo{}, nil)
+	projectID := uuid.New()
+	shared := sprintdom.ViewConfig{QuickFilters: []string{"status", "type"}}
+	view := seedProjectView(t, svc, projectID, shared)
+	userA, userB := uuid.New(), uuid.New()
+
+	// Saving exactly the shared list stores no override.
+	if _, err := svc.SetUserViewConfig(ctx, projectID, view.ID, userA, shared); err != nil {
+		t.Fatalf("SetUserViewConfig(shared): %v", err)
+	}
+	overrides, err := repo.GetUserViewConfigs(ctx, userA, []uuid.UUID{view.ID})
+	if err != nil {
+		t.Fatalf("GetUserViewConfigs: %v", err)
+	}
+	if got, ok := overrides[view.ID]; ok && len(got.QuickFilters) > 0 {
+		t.Fatalf("unchanged quick filters stored an override: %+v", got)
+	}
+
+	// A different list is personal: userA sees it, userB keeps the shared one.
+	want := []string{"cf:team", "status"}
+	if _, err := svc.SetUserViewConfig(ctx, projectID, view.ID, userA, sprintdom.ViewConfig{QuickFilters: want}); err != nil {
+		t.Fatalf("SetUserViewConfig: %v", err)
+	}
+	mine := []*sprintdom.SprintView{{ID: view.ID, ProjectID: projectID, Config: shared}}
+	if err := svc.OverlayUserConfigs(ctx, userA, mine); err != nil {
+		t.Fatalf("OverlayUserConfigs(userA): %v", err)
+	}
+	if !reflect.DeepEqual(mine[0].Config.QuickFilters, want) {
+		t.Errorf("userA sees %v, want %v", mine[0].Config.QuickFilters, want)
+	}
+	theirs := []*sprintdom.SprintView{{ID: view.ID, ProjectID: projectID, Config: shared}}
+	if err := svc.OverlayUserConfigs(ctx, userB, theirs); err != nil {
+		t.Fatalf("OverlayUserConfigs(userB): %v", err)
+	}
+	if !reflect.DeepEqual(theirs[0].Config.QuickFilters, shared.QuickFilters) {
+		t.Errorf("userB sees %v, want the shared %v", theirs[0].Config.QuickFilters, shared.QuickFilters)
 	}
 }

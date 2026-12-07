@@ -449,11 +449,15 @@ export function ListGroup({
 			{visibleFields.map((fk) => {
 				const col = getRowColConfig(fk, customFields, t);
 				return (
+					// Columns have fixed widths and labels vary a lot by language:
+					// a long one is cut with an ellipsis (full text in the tooltip)
+					// instead of running over the next column's header.
 					<div
 						key={fk}
+						title={col.headerLabel}
 						className={cn(
 							col.className,
-							"text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground/90",
+							"truncate text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground/90",
 							col.responsive ? "hidden sm:block" : "",
 						)}
 					>

@@ -31,10 +31,12 @@ type fakeTaskRepo struct {
 	statuses             map[uuid.UUID]*taskdom.TaskStatus
 	tasks                map[uuid.UUID]*taskdom.Task
 	customFields         map[uuid.UUID]*taskdom.CustomFieldDefinition
-	counters             map[uuid.UUID]int64 // project-scoped task number counters
-	findDefaultTypeErr   error               // injected error for FindDefaultTaskType
-	findDefaultStatusErr error               // injected error for FindDefaultTaskStatus
-	setDefaultStatusErr  error               // injected error for SetDefaultTaskStatus
+	counters             map[uuid.UUID]int64   // project-scoped task number counters
+	findDefaultTypeErr   error                 // injected error for FindDefaultTaskType
+	findDefaultStatusErr error                 // injected error for FindDefaultTaskStatus
+	setDefaultStatusErr  error                 // injected error for SetDefaultTaskStatus
+	enforceBlocking      map[uuid.UUID]bool    // project -> enforce_blocking_links
+	openBlockers         map[uuid.UUID][]int64 // task -> open blocker task numbers
 }
 
 // taskMatchesSearch mirrors the postgres repo's title / "#<task_number>" ILIKE
@@ -605,6 +607,23 @@ func TestUpdateTaskType_OK(t *testing.T) {
 	}
 	if updated.Name != "Feature Request" {
 		t.Errorf("expected Name=Feature Request, got %q", updated.Name)
+	}
+}
+
+// TestUpdateTaskType_RenameToReservedName: CreateTaskType refuses "Epic",
+// which only the project's system type may use; renaming a custom type to it
+// must be refused the same way, or the project ends up with two "Epic" types.
+func TestUpdateTaskType_RenameToReservedName(t *testing.T) {
+	ctx := context.Background()
+	svc := tasksvc.New(newFakeTaskRepo())
+	existing, err := svc.CreateTaskType(ctx, taskdom.CreateTaskTypeInput{ProjectID: uuid.New(), Name: "Feature"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = svc.UpdateTaskType(ctx, existing.ProjectID, existing.ID, taskdom.UpdateTaskTypeInput{Name: "  Epic  "})
+	if !errors.Is(err, taskdom.ErrTypeNameReserved) {
+		t.Fatalf("expected ErrTypeNameReserved, got %v", err)
 	}
 }
 
@@ -2262,6 +2281,18 @@ func (r *fakeTaskRepo) CreateTaskLinkIfNotExists(_ context.Context, _ *taskdom.T
 }
 
 func (r *fakeTaskRepo) DeleteTaskLink(_ context.Context, _ uuid.UUID) error { return nil }
+
+func (r *fakeTaskRepo) ListOpenBlockerNumbers(_ context.Context, taskID uuid.UUID) ([]int64, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.openBlockers[taskID], nil
+}
+
+func (r *fakeTaskRepo) ProjectEnforcesBlockingLinks(_ context.Context, projectID uuid.UUID) (bool, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.enforceBlocking[projectID], nil
+}
 
 // ---------------------------------------------------------------------------
 // Task Number tests

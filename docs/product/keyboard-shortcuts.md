@@ -153,6 +153,13 @@ Listed in the `Mod+/` help dialog under its own "Description & docs" group
 way `general.sidebar`/`general.close` are listed despite not going through
 `matchShortcut` either.
 
+In read-only task descriptions and in task or document comments, use `Tab`
+to focus a task reference and `Enter` to open it. In an editable description,
+`Mod`+click or `Mod+Enter` with the caret in the key opens the task in a new
+tab. In the default preview mode, `Escape` dismisses a preview. In
+**Account → Profile → Task references**, choose **Link**, **Link with preview**,
+or **Inline chip** for the current browser.
+
 ## Discoverability
 
 1. **`Mod+/` help dialog** (`components/shortcuts/shortcut-help-dialog.tsx`) —

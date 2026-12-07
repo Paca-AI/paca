@@ -39,6 +39,7 @@ type fakeTaskSvc struct {
 	lastAssignedMemberIDs []uuid.UUID
 	lastWaitingProjectIDs []uuid.UUID
 	lastColumnsBy         string
+	tags                  []string
 }
 
 func newFakeTaskSvc() *fakeTaskSvc {
@@ -161,7 +162,7 @@ func (f *fakeTaskSvc) SumTaskField(_ context.Context, projectID uuid.UUID, _ tas
 }
 
 func (f *fakeTaskSvc) ListDistinctTags(_ context.Context, _ uuid.UUID) ([]string, error) {
-	return nil, nil
+	return f.tags, nil
 }
 
 func (f *fakeTaskSvc) ListAssignedTasks(_ context.Context, memberIDs []uuid.UUID, limit int, _ *string) ([]*taskdom.Task, bool, error) {
@@ -569,6 +570,7 @@ func buildTaskHandlerRouterWithActivity(svc *fakeTaskSvc, actSvc *fakeActivitySv
 		r.Get("/tasks", h.ListTasks)
 		r.Get("/tasks/count", h.CountTasks)
 		r.Get("/tasks/columns", h.ListTaskColumns)
+		r.Get("/tasks/tags", h.ListTags)
 		r.Post("/tasks", h.CreateTask)
 		r.Get("/tasks/by-number/{taskNumber}", h.GetTaskByNumber)
 		r.Get("/tasks/{taskId}", h.GetTask)
@@ -1296,6 +1298,52 @@ func TestTaskHandler_ListAssignedToMe_ResolvesMemberIDsAcrossProjects(t *testing
 		if !want[id] {
 			t.Errorf("unexpected member id resolved: %s", id)
 		}
+	}
+}
+
+// A project deleted between listing the caller's projects and reading its
+// members drops out of the list instead of failing the whole request.
+func TestTaskHandler_ListAssignedToMe_SkipsProjectDeletedMidRequest(t *testing.T) {
+	userID := uuid.New()
+	kept := &projectdom.Project{ID: uuid.New(), Name: "Kept"}
+	gone := &projectdom.Project{ID: uuid.New(), Name: "Gone"}
+	memberInKept := uuid.New()
+
+	projectSvc := &mockProjectSvc{
+		listAccessible: func(context.Context, uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+			return []*projectdom.Project{kept, gone}, 2, nil
+		},
+		listAllMembers: func(_ context.Context, projectID uuid.UUID) ([]*projectdom.ProjectMember, error) {
+			if projectID == gone.ID {
+				return nil, projectdom.ErrNotFound
+			}
+			return []*projectdom.ProjectMember{
+				{ID: memberInKept, ProjectID: kept.ID, AccountID: userID},
+			}, nil
+		},
+	}
+	taskSvc := newFakeTaskSvc()
+	_, _ = taskSvc.CreateTask(context.Background(), taskdom.CreateTaskInput{
+		ProjectID: kept.ID, Title: "Mine", AssigneeIDs: []uuid.UUID{memberInKept},
+	})
+
+	r := buildAssignedToMeRouter(taskSvc, projectSvc, userID)
+	w := doTaskRequest(r, http.MethodGet, "/users/me/tasks", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var env struct {
+		Data struct {
+			Items []struct {
+				Title string `json:"title"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(env.Data.Items) != 1 || env.Data.Items[0].Title != "Mine" {
+		t.Fatalf("expected only the kept project's task, got %+v", env.Data.Items)
 	}
 }
 
@@ -2402,6 +2450,24 @@ func TestTaskHandler_ListTasks_ParsesGroup(t *testing.T) {
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("%s: expected 400, got %d: %s", q, w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestTaskHandler_ListTags(t *testing.T) {
+	svc := newFakeTaskSvc()
+	r := buildTaskHandlerRouter(svc)
+	projectID := uuid.New()
+	url := fmt.Sprintf("/projects/%s/tasks/tags", projectID)
+
+	w := doTaskRequest(r, http.MethodGet, url, nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"items":[]`) {
+		t.Fatalf("empty: got %d %s", w.Code, w.Body.String())
+	}
+
+	svc.tags = []string{"api", "bug"}
+	w = doTaskRequest(r, http.MethodGet, url, nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"items":["api","bug"]`) {
+		t.Fatalf("got %d %s", w.Code, w.Body.String())
 	}
 }
 

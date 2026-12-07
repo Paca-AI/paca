@@ -17,6 +17,7 @@
 	},
 	"nav": {
 		"home": "Início",
+		"myWork": "Meu trabalho",
 		"administration": "Administração",
 		"globalRoles": "Funções Globais",
 		"users": "Usuários",

@@ -125,6 +125,12 @@
 		"apiKeys": "Khóa API",
 		"preferences": "Thông báo"
 	},
+	"taskReferences": {
+		"title": "Tham chiếu công việc",
+		"link": "Liên kết",
+		"preview": "Liên kết có bản xem trước",
+		"chip": "Nhãn trong dòng"
+	},
 	"preferences": {
 		"title": "Thông báo",
 		"subtitle": "Chọn cách bạn muốn nhận thông báo.",

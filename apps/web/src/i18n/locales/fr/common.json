@@ -80,7 +80,11 @@
 				"generic": "Élément"
 			}
 		},
-		"copyFailed": "Impossible de copier dans le presse-papiers"
+		"copyFailed": "Impossible de copier dans le presse-papiers",
+		"errors": {
+			"taskBlockedByOpenTasks": "Impossible de terminer cette tâche : elle est bloquée par {{tasks}}, encore ouverte.",
+			"taskLinkCycle": "Cela créerait une boucle de dépendances : les tâches se bloqueraient mutuellement."
+		}
 	},
 	"dialog": {
 		"closeLabel": "Fermer",

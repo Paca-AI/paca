@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TagSuggestions } from "../../tag-suggestions";
 import { ChipField } from "./chip-field";
 
 export function TagsEditor({
 	tags = [],
 	canEdit,
 	onChange,
+	projectId,
 }: {
+	projectId?: string;
 	tags: string[];
 	canEdit: boolean;
 	onChange?: (tags: string[]) => void;
@@ -57,6 +60,12 @@ export function TagsEditor({
 					}}
 				/>
 			</form>
+			<TagSuggestions
+				projectId={projectId}
+				selected={tags}
+				query={input}
+				onPick={handleAdd}
+			/>
 		</ChipField>
 	);
 }

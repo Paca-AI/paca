@@ -21,13 +21,13 @@ const GetMyProjectPermissionsSchema = z.object({
 
 const UpdateProjectMemberRoleSchema = z.object({
 	projectId: z.string(),
-	userId: z.string(),
+	memberId: z.string(),
 	roleIds: z.array(z.string()).min(1),
 });
 
 const RemoveProjectMemberSchema = z.object({
 	projectId: z.string(),
-	userId: z.string(),
+	memberId: z.string(),
 });
 
 const ListProjectRolesSchema = z.object({
@@ -146,10 +146,10 @@ export function getProjectMemberTools(): Tool[] {
 						description:
 							"The technical UUID of the project (e.g., '550e8400-e29b-41d4-a716-446655440000'). Use list_projects to get the project ID. Do NOT use the project name.",
 					},
-					userId: {
+					memberId: {
 						type: "string",
 						description:
-							"The technical UUID of the user (e.g., '550e8400-e29b-41d4-a716-446655440000'). Use list_project_members to get user IDs.",
+							"The project member's ID: the 'Member ID' field that list_project_members shows, not the User ID.",
 					},
 					roleIds: {
 						type: "array",
@@ -158,7 +158,7 @@ export function getProjectMemberTools(): Tool[] {
 							"The technical UUIDs of the roles the member should hold (replaces the current set). Use list_project_roles to get the role IDs.",
 					},
 				},
-				required: ["projectId", "userId", "roleIds"],
+				required: ["projectId", "memberId", "roleIds"],
 			},
 		},
 		{
@@ -172,13 +172,13 @@ export function getProjectMemberTools(): Tool[] {
 						description:
 							"The technical UUID of the project (e.g., '550e8400-e29b-41d4-a716-446655440000'). Use list_projects to get the project ID. Do NOT use the project name.",
 					},
-					userId: {
+					memberId: {
 						type: "string",
 						description:
-							"The technical UUID of the user to remove (e.g., '550e8400-e29b-41d4-a716-446655440000'). Use list_project_members to get user IDs.",
+							"The ID of the project member to remove: the 'Member ID' field that list_project_members shows, not the User ID.",
 					},
 				},
-				required: ["projectId", "userId"],
+				required: ["projectId", "memberId"],
 			},
 		},
 	];
@@ -408,9 +408,9 @@ export async function handleProjectMemberTool(
 		}
 
 		case "update_project_member_role": {
-			const { projectId, userId, roleIds } =
+			const { projectId, memberId, roleIds } =
 				UpdateProjectMemberRoleSchema.parse(args);
-			const roles = await client.updateProjectMemberRole(projectId, userId, {
+			const roles = await client.updateProjectMemberRole(projectId, memberId, {
 				role_ids: roleIds,
 			});
 			return {
@@ -424,13 +424,13 @@ export async function handleProjectMemberTool(
 		}
 
 		case "remove_project_member": {
-			const { projectId, userId } = RemoveProjectMemberSchema.parse(args);
-			await client.removeProjectMember(projectId, userId);
+			const { projectId, memberId } = RemoveProjectMemberSchema.parse(args);
+			await client.removeProjectMember(projectId, memberId);
 			return {
 				content: [
 					{
 						type: "text",
-						text: `Member ${userId} removed successfully`,
+						text: `Member ${memberId} removed successfully`,
 					},
 				],
 			};

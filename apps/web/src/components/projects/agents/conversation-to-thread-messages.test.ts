@@ -10,6 +10,7 @@ import {
 	eventsToThreadMessages,
 	hasEnvironmentReadyEvent,
 	isEnvironmentReady,
+	threadTailKey,
 } from "./conversation-to-thread-messages";
 
 let nextIndex = 0;
@@ -1473,5 +1474,30 @@ describe("chatSessionApiErrorMessage", () => {
 		expect(chatSessionApiErrorMessage(withStatus(500, "db down"))).toBeNull();
 		expect(chatSessionApiErrorMessage(new Error("Network Error"))).toBeNull();
 		expect(chatSessionApiErrorMessage(withStatus(400))).toBeNull();
+	});
+});
+
+describe("threadTailKey", () => {
+	it("changes while a reply streams into the same text part", () => {
+		const events = [userMessage("hi"), agentMessageChunk("Hello")];
+		const before = eventsToThreadMessages(events, true);
+		const after = eventsToThreadMessages(
+			[...events, agentMessageChunk(", how can I help?")],
+			true,
+		);
+		// Same message, same single part: only the text grew.
+		expect(after).toHaveLength(before.length);
+		expect(after.at(-1)?.content).toHaveLength(
+			before.at(-1)?.content.length ?? -1,
+		);
+		expect(threadTailKey(after)).not.toBe(threadTailKey(before));
+	});
+
+	it("stays the same when nothing about the newest message changed", () => {
+		const events = [userMessage("hi"), agentMessageChunk("Hello")];
+		expect(threadTailKey(eventsToThreadMessages(events, true))).toBe(
+			threadTailKey(eventsToThreadMessages([...events], true)),
+		);
+		expect(threadTailKey([])).toBe("");
 	});
 });

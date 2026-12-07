@@ -2,7 +2,7 @@
 // seed: tests/seed.spec.ts
 
 import { allowPolicy, ensureLoginForm } from '../helpers/e2e-api';
-import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
+import { test, expect, type Page, type APIRequestContext, type Locator } from '@playwright/test';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost';
 const USERNAME = process.env.E2E_USERNAME ?? 'admin';
@@ -11,6 +11,17 @@ const PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-admin-password';
 const TEST_ROLE_PREFIX = 'E2E_GR_';
 
 // Each permission is a switch named by its label.
+/**
+ * Resolves once a just-opened dialog has moved focus into itself. It does so
+ * after its open animation; a field filled before that (WebKit) has its text
+ * typed into whichever field the dialog then focuses, the role name.
+ */
+async function dialogFocused(dialog: Locator) {
+  await expect
+    .poll(() => dialog.evaluate((el) => el.contains(document.activeElement)))
+    .toBe(true);
+}
+
 function permSwitch(page: Page, label: string) {
   return page.getByRole('switch', { name: label, exact: true });
 }
@@ -245,6 +256,7 @@ test.describe('Global Roles Management', () => {
 
       await page.getByRole('button', { name: 'New Role' }).click();
       const dialog = page.getByRole('dialog', { name: 'Create Role' });
+      await dialogFocused(dialog);
       await dialog.getByRole('textbox', { name: 'Role Name' }).fill(roleName);
       await dialog.getByRole('textbox', { name: 'Description' }).fill(description);
       await permSwitch(page, 'Read Users').click();
@@ -260,6 +272,7 @@ test.describe('Global Roles Management', () => {
       await row.hover();
       await row.getByRole('button', { name: 'Edit role' }).click();
       const edit = page.getByRole('dialog', { name: 'Edit Role' });
+      await dialogFocused(edit);
       await expect(edit.getByRole('textbox', { name: 'Description' })).toHaveValue(description);
       await edit.getByRole('textbox', { name: 'Description' }).fill('Now with a new description');
       await edit.getByRole('button', { name: 'Save changes' }).click();

@@ -1529,6 +1529,11 @@
 				"button": "프로젝트 내보내기",
 				"inProgress": "내보내는 중…"
 			}
+		},
+		"blockingLinks": {
+			"title": "차단 작업 먼저 완료",
+			"description": "차단하는 작업이 아직 열려 있으면 작업을 완료 상태로 옮길 수 없습니다. 보드, 작업 상세, 자동화, API에 적용됩니다.",
+			"updateFailed": "이 설정을 업데이트하지 못했습니다."
 		}
 	},
 	"taskStatuses": {
@@ -1795,7 +1800,8 @@
 				"createFailed": "링크를 추가하지 못했습니다. 다시 시도해 주세요.",
 				"notFound": "이 링크는 이미 제거되었습니다.",
 				"deleteFailed": "링크를 제거하지 못했습니다. 다시 시도해 주세요.",
-				"updateFailed": "연결된 작업을 업데이트하지 못했습니다. 다시 시도해 주세요."
+				"updateFailed": "연결된 작업을 업데이트하지 못했습니다. 다시 시도해 주세요.",
+				"cycle": "이 작업들은 순환하며 서로를 차단하게 됩니다."
 			},
 			"types": {
 				"blocks": "차단함",
@@ -2286,7 +2292,14 @@
 				"epic": "에픽",
 				"noEpic": "에픽 없음",
 				"loadMoreEpics": "에픽 더 불러오기",
-				"clear": "필터 지우기"
+				"clear": "필터 지우기",
+				"assignee": "담당자",
+				"sprint": "스프린트",
+				"priority": "우선순위",
+				"tags": "태그",
+				"startDate": "시작일",
+				"dueDate": "마감일",
+				"storyPoints": "스토리 포인트"
 			},
 			"pluginNotAvailable": "플러그인을 사용할 수 없습니다",
 			"columnsTruncated": "처음 {{max}}개 열만 표시됩니다. 일부 작업은 어느 열에도 표시되지 않습니다. 필터로 보기를 좁혀 나머지를 확인하세요.",
@@ -2379,7 +2392,10 @@
 			"unsavedTitle": "저장되지 않은 변경을 취소할까요?",
 			"unsavedDescription": "이 보기의 설정을 변경했지만 저장하지 않았습니다. 저장하거나, 취소하여 마지막으로 저장한 설정으로 돌아가세요.",
 			"keepEditing": "계속 편집",
-			"discard": "취소"
+			"discard": "취소",
+			"quickFiltersTab": "빠른 필터",
+			"quickFiltersHelp": "이 보기 위의 빠른 필터 막대에 표시할 필드를 선택하고, 드래그하여 순서를 바꿀 수 있습니다.",
+			"quickFiltersDefault": "기본 필드 사용"
 		},
 		"gantt": {
 			"taskColumnLabel": "작업",
@@ -2743,7 +2759,11 @@
 				"clearTargetTask": "대상 태스크 지우기",
 				"cronExpressionLabel": "Cron 표현식",
 				"cronExpressionPlaceholder": "*/15 * * * *",
-				"cronExpressionHint": "표준 5필드 Cron (분 시 일 월 요일), UTC 기준으로 평가됩니다",
+				"cronExpressionHint": "표준 5필드 Cron (분 시 일 월 요일), 아래 시간대 기준으로 평가됩니다",
+				"cronTimezoneLabel": "시간대",
+				"cronTimezonePlaceholder": "UTC",
+				"cronTimezoneHint": "일정은 이 시간대 기준으로 해석됩니다(예: Asia/Seoul). 비워 두면 UTC입니다.",
+				"cronVariablesHint": "이 실행의 액션에서 {{event.scheduled_date}}, {{event.scheduled_time}}, {{event.scheduled_weekday}}를 사용할 수 있습니다. 예: 제목이 “주간 보고서 {{event.scheduled_date}}”인 작업.",
 				"cronTargetTaskHint": "예약된 실행마다 이 자동화가 실행되는 대상 태스크입니다. API 호출 또는 AI 에이전트 실행 액션에만 연결하려면 비워 두세요 (해당 액션들은 태스크가 필요하지 않습니다).",
 				"apiTriggerTargetTaskHint": "아래 웹훅이 호출될 때마다 이 자동화가 실행되는 대상 태스크입니다. API 호출 또는 AI 에이전트 실행 액션에만 연결하려면 비워 두세요 (해당 액션들은 태스크가 필요하지 않습니다).",
 				"webhookUrlLabel": "웹훅 URL",

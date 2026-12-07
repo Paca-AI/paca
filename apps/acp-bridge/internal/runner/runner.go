@@ -123,6 +123,12 @@ type conversationState struct {
 	// doesn't inherit a stale cost from an earlier one.
 	turnCostUSD *float64
 
+	// turnProducedOutput tracks whether the current turn emitted any visible
+	// agent output (reply/thought text, tool calls, plans). Metadata-only
+	// updates (available_commands_update, usage_update, etc.) do not set this.
+	// Guarded by mu.
+	turnProducedOutput bool
+
 	// outbound is this conversation's own local queue of not-yet-delivered
 	// bridge messages (events and turn_status), drained in order by a
 	// single dedicated forwardEvents goroutine — see ensureOutbound's doc
@@ -419,6 +425,7 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 
 	state.mu.Lock()
 	state.turnCostUSD = nil
+	state.turnProducedOutput = false
 	state.mu.Unlock()
 
 	client, sessionID, err := r.ensureSession(ctx, state, conversationID, projectID)
@@ -478,7 +485,14 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 		r.reportFinishedIfRequested(state, conversationID, projectID)
 		return
 	}
-	r.reportStatus(state, conversationID, projectID, "finished", "")
+	state.mu.Lock()
+	producedOutput := state.turnProducedOutput
+	state.mu.Unlock()
+	errMsg := ""
+	if !producedOutput {
+		errMsg = "I wasn't able to generate a reply for this message. This can happen if the agent returned early without output or the LLM provider was rate-limited, out of credits, or had a temporary outage. Please try again in a moment."
+	}
+	r.reportStatus(state, conversationID, projectID, "finished", errMsg)
 }
 
 // reportFinishedIfRequested reports "finished" for a turn that unwound because
@@ -713,6 +727,20 @@ func (r *Runner) evictIdle(now time.Time) {
 	}
 }
 
+// isMetadataUpdate reports whether an ACP update kind is session metadata
+// rather than agent-produced turn output.
+func isMetadataUpdate(kind string) bool {
+	switch kind {
+	case "available_commands_update",
+		"current_mode_update",
+		"config_option_update",
+		"session_info_update":
+		return true
+	default:
+		return false
+	}
+}
+
 // handleUpdate is the ACP client's onUpdate callback for one conversation.
 // Text-bearing kinds are paragraph-buffered (see chunkBuffer); everything
 // else is forwarded as its own event, flushing any pending text first so
@@ -724,6 +752,11 @@ func (r *Runner) evictIdle(now time.Time) {
 func (r *Runner) handleUpdate(state *conversationState, conversationID, projectID string, u acpclient.Update) {
 	if u.Kind == "agent_message_chunk" || u.Kind == "agent_thought_chunk" {
 		text := extractChunkText(u.Raw)
+		if text != "" {
+			state.mu.Lock()
+			state.turnProducedOutput = true
+			state.mu.Unlock()
+		}
 		state.chunks.append(u.Kind, text)
 		if strings.Contains(text, "\n\n") {
 			r.flushChunks(state, conversationID, projectID)
@@ -740,6 +773,11 @@ func (r *Runner) handleUpdate(state *conversationState, conversationID, projectI
 		// text the way every other update kind below does).
 		r.recordUsageUpdate(state, u.Raw)
 		return
+	}
+	if !isMetadataUpdate(u.Kind) {
+		state.mu.Lock()
+		state.turnProducedOutput = true
+		state.mu.Unlock()
 	}
 	r.flushChunks(state, conversationID, projectID)
 	r.emitEvent(state, conversationID, projectID, u.Kind, "agent", u.Raw)

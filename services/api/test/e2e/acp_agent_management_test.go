@@ -171,6 +171,7 @@ func newAgentAPIServer(t *testing.T, env *e2eEnv, aiAgentURL, aiAgentInternalKey
 		Health:              handler.NewHealthHandler(),
 		Agent:               agentHandler,
 		AgentEnvironments:   httpmw.AgentRepoLookups{Repo: env.agentRepo},
+		AgentScopes:         httpmw.AgentRepoLookups{Repo: env.agentRepo},
 		SessionEnvironments: httpmw.AgentRepoLookups{Repo: env.agentRepo},
 		Log:                 slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})

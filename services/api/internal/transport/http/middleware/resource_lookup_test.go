@@ -208,3 +208,52 @@ func TestRoleResourceResolvers(t *testing.T) {
 		})
 	}
 }
+
+type fakeScopeLookup struct {
+	global bool
+	err    error
+}
+
+func (f fakeScopeLookup) IsGlobalAgent(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return f.global, f.err
+}
+
+func TestProjectAgentManageResource(t *testing.T) {
+	projectID, agentID := uuid.New(), uuid.New()
+	pattern := "/projects/{projectId}/agents/{agentId}"
+	path := "/projects/" + projectID.String() + "/agents/" + agentID.String()
+	resolve := func(lookup AgentScopeLookup) (string, error) {
+		var got string
+		var gotErr error
+		r := chi.NewRouter()
+		r.Get(pattern, func(_ http.ResponseWriter, req *http.Request) {
+			got, gotErr = ProjectAgentManageResource(lookup, "projectId", "agentId")(req)
+		})
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		return got, gotErr
+	}
+
+	t.Run("project agent resolves under the project", func(t *testing.T) {
+		got, err := resolve(fakeScopeLookup{})
+		if err != nil || got != "project/"+projectID.String()+"/agent/"+agentID.String() {
+			t.Fatalf("got %q, %v", got, err)
+		}
+	})
+	t.Run("global agent resolves to the platform agent resource", func(t *testing.T) {
+		got, err := resolve(fakeScopeLookup{global: true})
+		if err != nil || got != "agent/"+agentID.String() {
+			t.Fatalf("got %q, %v", got, err)
+		}
+	})
+	t.Run("agent not visible keeps the project resource", func(t *testing.T) {
+		got, err := resolve(fakeScopeLookup{err: agentdom.ErrAgentNotFound})
+		if err != nil || got != "project/"+projectID.String()+"/agent/"+agentID.String() {
+			t.Fatalf("got %q, %v", got, err)
+		}
+	})
+	t.Run("lookup failure denies", func(t *testing.T) {
+		if _, err := resolve(fakeScopeLookup{err: errors.New("db down")}); err == nil {
+			t.Fatal("want error")
+		}
+	})
+}

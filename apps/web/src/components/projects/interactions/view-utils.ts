@@ -1,5 +1,7 @@
 import type { TFunction } from "i18next";
 import {
+	type CustomFieldFilterConfig,
+	type CustomFieldFilterQuery,
 	type FilterConfig,
 	type ListTasksOptions,
 	resolveFilterConfig,
@@ -586,6 +588,47 @@ export function buildAllFieldOptions(
 		...BUILTIN_FIELDS.map((b) => ({ key: b.key, label: t(b.labelKey) })),
 		...custom,
 	];
+}
+
+/**
+ * Resolves custom field filters (as a view saves them, or as the quick filter
+ * holds them) into the shape the task query takes: a select-like field's
+ * selector becomes an explicit list of values, and a field whose filter is
+ * empty or whose definition is gone is left out. Undefined when nothing is left.
+ */
+export function resolveCustomFieldFilters(
+	filters: Record<string, CustomFieldFilterConfig> | undefined,
+	customFields: CustomFieldDefinition[],
+): Record<string, CustomFieldFilterQuery> | undefined {
+	if (!filters) return undefined;
+	const resolved: Record<string, CustomFieldFilterQuery> = {};
+	for (const cf of customFields) {
+		const f = filters[cf.field_key];
+		if (!f) continue;
+		if (cf.field_type === "select" || cf.field_type === "multi_select") {
+			if (!f.selector) continue;
+			const values = resolveFilterConfig(
+				f.selector,
+				cf.options.map((o) => o.value),
+			);
+			if (values.length > 0) resolved[cf.field_key] = { values };
+		} else if (cf.field_type === "boolean") {
+			if (!f.selector) continue;
+			const values = resolveFilterConfig(f.selector, ["true", "false"]);
+			if (values.length > 0) resolved[cf.field_key] = { values };
+		} else if (cf.field_type === "number") {
+			if (f.min == null && f.max == null) continue;
+			resolved[cf.field_key] = { min: f.min, max: f.max };
+		} else if (cf.field_type === "date") {
+			if (!f.after && !f.before) continue;
+			resolved[cf.field_key] = { after: f.after, before: f.before };
+		} else {
+			// text / url / long_text
+			if (!f.contains) continue;
+			resolved[cf.field_key] = { contains: f.contains };
+		}
+	}
+	return Object.keys(resolved).length > 0 ? resolved : undefined;
 }
 
 // ── Task update payload builder for column drag ───────────────────────────────

@@ -1530,6 +1530,11 @@
 				"button": "Export project",
 				"inProgress": "Exporting…"
 			}
+		},
+		"blockingLinks": {
+			"title": "Finish blocking tasks first",
+			"description": "A task can't be moved to a done status while a task that blocks it is still open. Applies to the board, task details, automations and the API.",
+			"updateFailed": "Couldn't update this setting."
 		}
 	},
 	"taskStatuses": {
@@ -1796,7 +1801,8 @@
 				"createFailed": "Failed to add the link. Please try again.",
 				"notFound": "This link was already removed.",
 				"deleteFailed": "Failed to remove the link. Please try again.",
-				"updateFailed": "Failed to update the linked task. Please try again."
+				"updateFailed": "Failed to update the linked task. Please try again.",
+				"cycle": "These tasks would block each other in a loop."
 			},
 			"types": {
 				"blocks": "blocks",
@@ -2287,7 +2293,14 @@
 				"epic": "Epic",
 				"noEpic": "No epic",
 				"loadMoreEpics": "Load more epics",
-				"clear": "Clear filters"
+				"clear": "Clear filters",
+				"assignee": "Assignee",
+				"sprint": "Sprint",
+				"priority": "Priority",
+				"tags": "Tags",
+				"startDate": "Start Date",
+				"dueDate": "Due Date",
+				"storyPoints": "Story Points"
 			},
 			"pluginNotAvailable": "Plugin not available",
 			"columnsTruncated": "Only the first {{max}} columns are shown; some tasks are not in any column. Narrow the view with a filter to see the rest.",
@@ -2380,7 +2393,10 @@
 			"unsavedTitle": "Discard unsaved changes?",
 			"unsavedDescription": "You changed this view’s settings but haven’t saved them. Save them, or discard to go back to the last saved settings.",
 			"keepEditing": "Keep editing",
-			"discard": "Discard"
+			"discard": "Discard",
+			"quickFiltersTab": "Quick filters",
+			"quickFiltersHelp": "Choose the fields shown in the quick filter bar above this view, and drag to reorder them.",
+			"quickFiltersDefault": "Use default fields"
 		},
 		"gantt": {
 			"taskColumnLabel": "Task",
@@ -2748,7 +2764,11 @@
 				"clearTargetTask": "Clear target task",
 				"cronExpressionLabel": "Cron expression",
 				"cronExpressionPlaceholder": "*/15 * * * *",
-				"cronExpressionHint": "Standard 5-field cron (minute hour day-of-month month day-of-week), evaluated in UTC",
+				"cronExpressionHint": "Standard 5-field cron (minute hour day-of-month month day-of-week), evaluated in the time zone below",
+				"cronTimezoneLabel": "Time zone",
+				"cronTimezonePlaceholder": "UTC",
+				"cronTimezoneHint": "The schedule is read in this time zone, for example Europe/Berlin. Leave empty for UTC.",
+				"cronVariablesHint": "Actions in this run can use {{event.scheduled_date}}, {{event.scheduled_time}} and {{event.scheduled_weekday}}, for example a task titled “Weekly report {{event.scheduled_date}}”.",
 				"cronTargetTaskHint": "The task this automation runs against on every scheduled fire. Leave unset if this should only reach a Call API or Trigger AI agent action, which don't need a task.",
 				"apiTriggerTargetTaskHint": "The task this automation runs against whenever the webhook below is called. Leave unset if this should only reach a Call API or Trigger AI agent action, which don't need a task.",
 				"webhookUrlLabel": "Webhook URL",

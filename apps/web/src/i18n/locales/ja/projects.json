@@ -1529,6 +1529,11 @@
 				"button": "プロジェクトをエクスポート",
 				"inProgress": "エクスポート中…"
 			}
+		},
+		"blockingLinks": {
+			"title": "ブロック中のタスクを先に完了",
+			"description": "ブロックしているタスクが未完了の間は、タスクを完了ステータスに移動できません。ボード、タスク詳細、自動化、API に適用されます。",
+			"updateFailed": "この設定を更新できませんでした。"
 		}
 	},
 	"taskStatuses": {
@@ -1795,7 +1800,8 @@
 				"createFailed": "リンクの追加に失敗しました。もう一度お試しください。",
 				"notFound": "このリンクは既に削除されています。",
 				"deleteFailed": "リンクの削除に失敗しました。もう一度お試しください。",
-				"updateFailed": "リンクされたタスクを更新できませんでした。もう一度お試しください。"
+				"updateFailed": "リンクされたタスクを更新できませんでした。もう一度お試しください。",
+				"cycle": "これらのタスクは互いにループでブロックし合います。"
 			},
 			"types": {
 				"blocks": "ブロックしている",
@@ -2286,7 +2292,14 @@
 				"epic": "エピック",
 				"noEpic": "エピックなし",
 				"loadMoreEpics": "エピックをさらに読み込む",
-				"clear": "フィルターをクリア"
+				"clear": "フィルターをクリア",
+				"assignee": "担当者",
+				"sprint": "スプリント",
+				"priority": "優先度",
+				"tags": "タグ",
+				"startDate": "開始日",
+				"dueDate": "期日",
+				"storyPoints": "ストーリーポイント"
 			},
 			"pluginNotAvailable": "プラグインを利用できません",
 			"columnsTruncated": "最初の{{max}}列のみ表示されています。一部のタスクはどの列にも表示されません。フィルターで絞り込むと残りを確認できます。",
@@ -2379,7 +2392,10 @@
 			"unsavedTitle": "未保存の変更を破棄しますか？",
 			"unsavedDescription": "このビューの設定を変更しましたが、保存されていません。保存するか、破棄して最後に保存した設定に戻してください。",
 			"keepEditing": "編集を続ける",
-			"discard": "破棄"
+			"discard": "破棄",
+			"quickFiltersTab": "クイックフィルター",
+			"quickFiltersHelp": "このビューの上のクイックフィルターバーに表示するフィールドを選択し、ドラッグして並べ替えます。",
+			"quickFiltersDefault": "既定のフィールドを使用"
 		},
 		"gantt": {
 			"taskColumnLabel": "タスク",
@@ -2743,7 +2759,11 @@
 				"clearTargetTask": "対象タスクをクリア",
 				"cronExpressionLabel": "Cron式",
 				"cronExpressionPlaceholder": "*/15 * * * *",
-				"cronExpressionHint": "標準の5フィールドCron形式（分 時 日 月 曜日）。UTCで評価されます",
+				"cronExpressionHint": "標準の5フィールドCron形式（分 時 日 月 曜日）。下のタイムゾーンで評価されます",
+				"cronTimezoneLabel": "タイムゾーン",
+				"cronTimezonePlaceholder": "UTC",
+				"cronTimezoneHint": "スケジュールはこのタイムゾーンで解釈されます（例: Asia/Tokyo）。空欄の場合はUTCです。",
+				"cronVariablesHint": "この実行のアクションでは {{event.scheduled_date}}、{{event.scheduled_time}}、{{event.scheduled_weekday}} を使用できます。例: タイトル「週次レポート {{event.scheduled_date}}」のタスク。",
 				"cronTargetTaskHint": "スケジュールされた発火のたびにこの自動化が実行対象とするタスク。「API呼び出し」または「AIエージェントを起動」アクションのみに到達させたい場合は未設定のままにしてください（これらはタスクを必要としません）。",
 				"apiTriggerTargetTaskHint": "下記のWebhookが呼び出されるたびにこの自動化が実行対象とするタスク。「API呼び出し」または「AIエージェントを起動」アクションのみに到達させたい場合は未設定のままにしてください（これらはタスクを必要としません）。",
 				"webhookUrlLabel": "Webhook URL",

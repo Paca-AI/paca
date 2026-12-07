@@ -41,6 +41,13 @@ var (
 	ErrTaskLinkDuplicate    = errors.New("task link: this relationship already exists")
 	ErrTaskLinkTypeInvalid  = errors.New("task link: invalid link type")
 	ErrTaskLinkCrossProject = errors.New("task link: cannot link tasks from different projects")
+	// ErrTaskLinkCycle reports that a blocks link would close a loop
+	// (A blocks B ... blocks A), which no order of work could satisfy.
+	ErrTaskLinkCycle = errors.New("task link: this blocks link would create a dependency cycle")
+	// ErrTaskBlockedByOpenTasks reports an attempt to move a task into a done
+	// status while a task that blocks it is still open, in a project that
+	// enforces blocking links (see BlockedByOpenTasksError for the details).
+	ErrTaskBlockedByOpenTasks = errors.New("task: cannot be completed while blocking tasks are open")
 
 	// Activity / comment errors.
 	ErrActivityNotFound      = errors.New("activity: not found")
@@ -53,3 +60,14 @@ var (
 	// there is no member to attribute the comment to.
 	ErrCommentActorUnidentified = errors.New("activity: request has no identifiable project member")
 )
+
+// BlockedByOpenTasksError is returned (wrapping ErrTaskBlockedByOpenTasks)
+// when completing a task is refused; TaskNumbers lists the open blockers.
+type BlockedByOpenTasksError struct {
+	TaskNumbers []int64
+}
+
+func (e *BlockedByOpenTasksError) Error() string { return ErrTaskBlockedByOpenTasks.Error() }
+
+// Unwrap makes errors.Is(err, ErrTaskBlockedByOpenTasks) match.
+func (e *BlockedByOpenTasksError) Unwrap() error { return ErrTaskBlockedByOpenTasks }

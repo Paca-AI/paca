@@ -355,3 +355,39 @@ describe("handleTaskTypeTool – unknown tool", () => {
 		).rejects.toThrow();
 	});
 });
+
+// The API reads icon, color and description as optional nullable strings: an
+// explicit null clears the stored value. The tool must offer and forward null.
+describe("handleTaskTypeTool – update_task_type clears fields with null", () => {
+	it("advertises icon, color and description as nullable", () => {
+		const tool = getTaskTypeTools().find((t) => t.name === "update_task_type");
+		const props = tool?.inputSchema.properties as Record<
+			string,
+			{ type: unknown; description: string }
+		>;
+		for (const field of ["icon", "color", "description"]) {
+			expect(props[field].type).toEqual(["string", "null"]);
+			expect(props[field].description).toMatch(/null to clear/);
+		}
+	});
+
+	it("forwards null to the client", async () => {
+		const client = makeClient();
+		await handleTaskTypeTool(
+			"update_task_type",
+			{
+				projectId: "p1",
+				typeId: "ty1",
+				icon: null,
+				color: null,
+				description: null,
+			},
+			client,
+		);
+		expect(client.updateTaskType).toHaveBeenCalledWith(
+			"p1",
+			"ty1",
+			expect.objectContaining({ icon: null, color: null, description: null }),
+		);
+	});
+});

@@ -1,12 +1,4 @@
-import {
-	ArrowRight,
-	Check,
-	ExternalLink,
-	Layers,
-	Plus,
-	Search,
-	X,
-} from "lucide-react";
+import { ArrowRight, Check, ExternalLink, Layers, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,7 +8,6 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Spinner } from "@/components/ui/spinner";
 import { useJevEnabled } from "@/hooks/use-jev-enabled";
 import type { Task } from "@/lib/interaction-api";
 import {
@@ -27,6 +18,7 @@ import {
 } from "@/lib/project-api";
 import { getTaskTypeIconComponent } from "../../task-types/task-type-icons";
 import { AssigneePicker } from "../assignee-picker";
+import { EpicIcon, EpicPickerList } from "../epic-picker-list";
 import type { PriorityMeta } from "../priority";
 import {
 	getImportanceBucket,
@@ -38,11 +30,7 @@ import { ReporterPicker } from "../reporter-picker";
 import { SprintPicker } from "../sprint-picker";
 import { TaskTypeSelector } from "../task-type-selector";
 import { useEpicSearch } from "../use-epic-search";
-import {
-	createEpicScrollHandler,
-	type EpicsPagination,
-	isAutoAssignPending,
-} from "../view-utils";
+import { type EpicsPagination, isAutoAssignPending } from "../view-utils";
 import { AddFieldDialog } from "./add-field-dialog";
 import { FieldRow } from "./primitives";
 import type { SelectOption } from "./property-field";
@@ -116,14 +104,7 @@ export function PropertiesPanel({
 	const [addFieldOpen, setAddFieldOpen] = useState(false);
 	const [epicMenuOpen, setEpicMenuOpen] = useState(false);
 	const epicTypeId = findEpicType(taskTypes)?.id;
-	const {
-		search: epicSearch,
-		setSearch: setEpicSearch,
-		isSearching: isEpicSearching,
-		results: epicSearchResults,
-		isLoading: epicSearchLoading,
-		pagination: epicSearchPagination,
-	} = useEpicSearch(task.project_id, epicTypeId, epicMenuOpen);
+	const epicSearch = useEpicSearch(task.project_id, epicTypeId, epicMenuOpen);
 
 	useEffect(() => {
 		setLocalCustomFields(initialCustomFields);
@@ -284,6 +265,7 @@ export function PropertiesPanel({
 					mode="tags"
 					tags={task.tags ?? []}
 					onTagsChange={(tags) => onUpdate?.({ tags })}
+					projectId={task.project_id}
 					canEdit={canEdit}
 				/>
 
@@ -326,12 +308,9 @@ export function PropertiesPanel({
 						const otherEpics = epicTasks.filter(
 							(e) => e.id !== task.parent_task_id,
 						);
-						const displayedEpics = isEpicSearching
-							? epicSearchResults.filter((e) => e.id !== task.parent_task_id)
+						const displayedEpics = epicSearch.isSearching
+							? epicSearch.results.filter((e) => e.id !== task.parent_task_id)
 							: otherEpics;
-						const activeEpicsPagination = isEpicSearching
-							? epicSearchPagination
-							: epicsPagination;
 						const hasActions =
 							(epic && onNavigateToTask) || (!!task.parent_task_id && canEdit);
 						return (
@@ -373,64 +352,21 @@ export function PropertiesPanel({
 											</DropdownMenuItem>
 										)}
 										{hasActions && <DropdownMenuSeparator />}
-										<div className="px-1 pb-1">
-											<div className="relative">
-												<Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/90" />
-												<input
-													type="text"
-													value={epicSearch}
-													onChange={(e) => setEpicSearch(e.target.value)}
-													onKeyDown={(e) => {
-														// Let Escape still close the menu; swallow everything
-														// else so typing doesn't trigger the menu's own arrow-key
-														// navigation / type-ahead item selection.
-														if (e.key !== "Escape") e.stopPropagation();
-													}}
-													placeholder={t("epicPicker.searchPlaceholder")}
-													className="w-full rounded-lg border border-border/50 bg-muted/25 py-1.5 pr-2 pl-8 text-sm placeholder:text-muted-foreground/90 transition-all duration-150 focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
-												/>
-											</div>
-										</div>
-										<div
-											className="max-h-56 overflow-y-auto"
-											onScroll={createEpicScrollHandler(activeEpicsPagination)}
+										<EpicPickerList
+											search={epicSearch}
+											pagination={epicsPagination}
+											isEmpty={displayedEpics.length === 0}
 										>
-											{isEpicSearching && epicSearchLoading ? (
-												<div className="flex items-center justify-center py-4">
-													<Spinner
-														aria-hidden="true"
-														className="text-muted-foreground/90"
-													/>
-												</div>
-											) : (
-												<>
-													{displayedEpics.map((e) => (
-														<DropdownMenuItem
-															key={e.id}
-															onClick={() =>
-																onUpdate?.({ parent_task_id: e.id })
-															}
-														>
-															<Layers className="size-3.5 mr-2 shrink-0 text-violet-500/80" />
-															<span className="truncate">{e.title}</span>
-														</DropdownMenuItem>
-													))}
-													{displayedEpics.length === 0 && (
-														<p className="px-2 py-4 text-center text-xs text-muted-foreground/90">
-															{isEpicSearching
-																? t("epicPicker.noEpicsFound")
-																: t("epicPicker.noEpicsYet")}
-														</p>
-													)}
-												</>
-											)}
-											{activeEpicsPagination?.isLoadingMore && (
-												<div className="flex items-center justify-center gap-1.5 py-2 text-xs text-muted-foreground/90">
-													<Spinner aria-hidden="true" className="size-3" />
-													{t("epicPicker.loadingMore")}
-												</div>
-											)}
-										</div>
+											{displayedEpics.map((e) => (
+												<DropdownMenuItem
+													key={e.id}
+													onClick={() => onUpdate?.({ parent_task_id: e.id })}
+												>
+													<EpicIcon />
+													<span className="truncate">{e.title}</span>
+												</DropdownMenuItem>
+											))}
+										</EpicPickerList>
 									</DropdownMenuContent>
 								</DropdownMenu>
 							</FieldRow>

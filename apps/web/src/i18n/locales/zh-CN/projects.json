@@ -1529,6 +1529,11 @@
 				"button": "导出项目",
 				"inProgress": "正在导出…"
 			}
+		},
+		"blockingLinks": {
+			"title": "先完成阻塞任务",
+			"description": "当阻塞它的任务仍未完成时，任务无法移入已完成状态。适用于看板、任务详情、自动化和 API。",
+			"updateFailed": "无法更新此设置。"
 		}
 	},
 	"taskStatuses": {
@@ -1795,7 +1800,8 @@
 				"createFailed": "添加关联失败，请重试。",
 				"notFound": "该关联已被移除。",
 				"deleteFailed": "移除关联失败，请重试。",
-				"updateFailed": "无法更新关联任务，请重试。"
+				"updateFailed": "无法更新关联任务，请重试。",
+				"cycle": "这些任务将循环互相阻塞。"
 			},
 			"types": {
 				"blocks": "阻塞",
@@ -2286,7 +2292,14 @@
 				"epic": "史诗",
 				"noEpic": "无史诗",
 				"loadMoreEpics": "加载更多史诗",
-				"clear": "清除筛选"
+				"clear": "清除筛选",
+				"assignee": "负责人",
+				"sprint": "冲刺",
+				"priority": "优先级",
+				"tags": "标签",
+				"startDate": "开始日期",
+				"dueDate": "截止日期",
+				"storyPoints": "故事点"
 			},
 			"pluginNotAvailable": "插件不可用",
 			"columnsTruncated": "仅显示前 {{max}} 列；部分任务不在任何列中。请使用筛选器缩小视图范围以查看其余任务。",
@@ -2379,7 +2392,10 @@
 			"unsavedTitle": "放弃未保存的更改？",
 			"unsavedDescription": "你修改了此视图的设置但尚未保存。请保存，或放弃以恢复到上次保存的设置。",
 			"keepEditing": "继续编辑",
-			"discard": "放弃"
+			"discard": "放弃",
+			"quickFiltersTab": "快速筛选",
+			"quickFiltersHelp": "选择在此视图上方的快速筛选栏中显示的字段，并拖动以重新排序。",
+			"quickFiltersDefault": "使用默认字段"
 		},
 		"gantt": {
 			"taskColumnLabel": "任务",
@@ -2743,7 +2759,11 @@
 				"clearTargetTask": "清除目标任务",
 				"cronExpressionLabel": "Cron 表达式",
 				"cronExpressionPlaceholder": "*/15 * * * *",
-				"cronExpressionHint": "标准 5 段式 Cron（分 时 日 月 星期），按 UTC 计算",
+				"cronExpressionHint": "标准 5 段式 Cron（分 时 日 月 星期），按下方时区计算",
+				"cronTimezoneLabel": "时区",
+				"cronTimezonePlaceholder": "UTC",
+				"cronTimezoneHint": "计划按此时区解读，例如 Asia/Shanghai。留空则为 UTC。",
+				"cronVariablesHint": "本次运行的动作可以使用 {{event.scheduled_date}}、{{event.scheduled_time}} 和 {{event.scheduled_weekday}}，例如标题为“周报 {{event.scheduled_date}}”的任务。",
 				"cronTargetTaskHint": "每次按计划触发时，该自动化所作用的任务。如果只需连接到不需要任务的“调用 API”或“触发 AI 代理”操作，可以留空。",
 				"apiTriggerTargetTaskHint": "每次调用下方 Webhook 时，该自动化所作用的任务。如果只需连接到不需要任务的“调用 API”或“触发 AI 代理”操作，可以留空。",
 				"webhookUrlLabel": "Webhook 地址",

@@ -238,6 +238,13 @@ export interface ViewConfig {
 	page_size?: number;
 	/** Saved number of tasks to fetch on the first load of this view, independent of page_size. Unset falls back to the layout's default. */
 	initial_page_size?: number;
+	/**
+	 * The fields offered in the quick filter bar above the view, in order: a
+	 * built-in key ("assignee", "type", "status", "epic", "sprint", "priority",
+	 * "tags", "start_date", "due_date", "story_points") or "cf:<field_key>" for a
+	 * custom field. Unset falls back to assignee, type, status and epic.
+	 */
+	quick_filters?: string[];
 	/** Populated only for plugin views (view_type = "plugin") */
 	plugin_manifest_id?: string;
 	plugin_component?: string;
@@ -697,7 +704,7 @@ function seedTaskPeople(tasks: Task[]): void {
 		else byProject.set(t.project_id, people);
 	}
 	for (const [projectId, people] of byProject) {
-		getMemberDirectory(projectId).seed(people);
+		getMemberDirectory(projectId).seedEmbedded(people);
 	}
 }
 
@@ -775,6 +782,22 @@ function buildTaskQueryParams(opts: ListTasksOptions = {}) {
 	}
 	return params;
 }
+
+/** Every distinct tag used by a task in the project, alphabetically — the
+ *  pool a tag picker offers so people reuse existing tags. */
+export async function listProjectTags(projectId: string): Promise<string[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: string[] }>
+	>(`/projects/${projectId}/tasks/tags`);
+	return data.data.items;
+}
+
+export const projectTagsQueryOptions = (projectId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "task-tags"],
+		queryFn: () => listProjectTags(projectId),
+		staleTime: 30 * 1000,
+	});
 
 /** The columns of a group-by dimension whose columns come from the data (tags,
  *  assignees, reporters, free-valued custom fields), narrowed by the same

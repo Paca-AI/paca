@@ -50,7 +50,6 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import { useMemberSearch } from "@/hooks/use-member-search";
 import { useSprintSearch } from "@/hooks/use-sprint-search";
 import type {
@@ -63,7 +62,6 @@ import type {
 } from "@/lib/interaction-api";
 import { useMemberDirectory } from "@/lib/member-directory";
 import {
-	type CustomFieldDefinition,
 	customFieldsQueryOptions,
 	STATUS_CATEGORIES,
 	STATUS_CATEGORY_LABELS,
@@ -77,8 +75,21 @@ import { memberAvatar } from "@/lib/provider-logos";
 import { useSprintDirectory } from "@/lib/sprint-directory";
 import { cn } from "@/lib/utils";
 import { resolveCalendarDateField } from "./calendar-scale";
+import {
+	CheckRow,
+	CustomFieldFilterSection,
+	customFieldFilterCount,
+	filterConfigToIds,
+	idsToFilterConfig,
+	RangeFilterInput,
+	TagsFilterSection,
+} from "./filter-editors";
 import { PRIORITY_LEVELS } from "./priority";
-import { ChipField } from "./task-detail/property-field/chip-field";
+import {
+	DEFAULT_QUICK_FILTER_FIELDS,
+	quickFilterFieldOptions,
+	resolveQuickFilterFields,
+} from "./quick-filter-fields";
 import { resolveSubtaskMode } from "./use-subtask-expansion";
 import {
 	buildAllFieldOptions,
@@ -131,6 +142,25 @@ export function pickCalendarDateField(
 		"start_and_due"
 		? undefined
 		: "start_and_due";
+}
+
+/**
+ * The value to store for the chosen quick filter fields. The default set is the
+ * unset value, but when the team default is something else it has to be stored
+ * explicitly, or a personal "default fields" could never override it.
+ */
+export function pickQuickFilterFields(
+	chosen: string[],
+	shared: ViewConfig | undefined,
+): ViewConfig["quick_filters"] {
+	const isDefault =
+		chosen.length === DEFAULT_QUICK_FILTER_FIELDS.length &&
+		chosen.every((key, i) => key === DEFAULT_QUICK_FILTER_FIELDS[i]);
+	if (!isDefault) return chosen;
+	return resolveQuickFilterFields(shared?.quick_filters).join() ===
+		DEFAULT_QUICK_FILTER_FIELDS.join()
+		? undefined
+		: chosen;
 }
 
 // ── Category visual config ────────────────────────────────────────────────────
@@ -221,60 +251,19 @@ function FilterPill({
 	);
 }
 
-// ── Checklist row ─────────────────────────────────────────────────────────────
-
-function CheckRow({
-	id,
-	label,
-	checked,
-	onChange,
-	indeterminate,
-	bold,
-	dot,
-	icon,
-}: {
-	id: string;
-	label: string;
-	checked: boolean;
-	onChange: () => void;
-	indeterminate?: boolean;
-	bold?: boolean;
-	dot?: React.ReactNode;
-	icon?: React.ReactNode;
-}) {
-	return (
-		<label
-			htmlFor={`check-${id}`}
-			className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-muted/40"
-		>
-			<Checkbox
-				id={`check-${id}`}
-				indeterminate={!!indeterminate}
-				checked={checked}
-				onCheckedChange={() => onChange()}
-			/>
-			{dot}
-			{icon}
-			<span className={cn("truncate", bold && "font-semibold")}>{label}</span>
-		</label>
-	);
-}
-
 // ── Field picker ──────────────────────────────────────────────────────────────
 
 interface FieldPickerProps {
+	/** The keys that are on, in order. */
 	visibleFields: string[];
-	customFields: CustomFieldDefinition[];
+	/** Every key that can be on, with its label. */
+	options: { key: string; label: string }[];
 	onChange: (fields: string[]) => void;
 }
 
-function FieldPicker({
-	visibleFields,
-	customFields,
-	onChange,
-}: FieldPickerProps) {
-	const { t } = useTranslation("projects");
-	const allFields = buildAllFieldOptions(customFields, t);
+/** A checklist of fields: the ones that are on can be dragged into order. */
+function FieldPicker({ visibleFields, options, onChange }: FieldPickerProps) {
+	const allFields = options;
 	const dragRef = useRef<string | null>(null);
 
 	const toggle = (key: string) => {
@@ -663,25 +652,6 @@ function AssigneeFilterSection({
 	);
 }
 
-// ── FilterConfig helpers ──────────────────────────────────────────────────────
-
-function filterConfigToIds(config: FilterConfig | undefined): string[] {
-	if (!config || config.all) return [];
-	return Object.entries(config.items ?? {})
-		.filter(
-			([, v]) =>
-				v === true || (typeof v === "object" && (v as FilterConfig).all),
-		)
-		.map(([k]) => k);
-}
-
-function idsToFilterConfig(ids: string[]): FilterConfig | undefined {
-	if (ids.length === 0) return undefined;
-	const items: Record<string, FilterEntry> = {};
-	for (const id of ids) items[id] = true;
-	return { all: false, items };
-}
-
 function taskTypeConfigToUI(config: FilterConfig | undefined): {
 	allNormal: boolean;
 	selectedIds: string[];
@@ -880,280 +850,6 @@ function ImportanceFilterSection({
 	);
 }
 
-// ── Tags filter ────────────────────────────────────────────────────────────────
-
-function TagsFilterSection({
-	tags,
-	onChange,
-}: {
-	tags: string[];
-	onChange: (tags: string[]) => void;
-}) {
-	const { t } = useTranslation("projects");
-	const [input, setInput] = useState("");
-
-	function handleAdd(tag: string) {
-		const trimmed = tag.trim();
-		if (!trimmed || tags.includes(trimmed)) return;
-		onChange([...tags, trimmed]);
-		setInput("");
-	}
-
-	function handleRemove(tag: string) {
-		onChange(tags.filter((x) => x !== tag));
-	}
-
-	return (
-		<div className="px-3 pb-3">
-			<ChipField
-				chips={tags.map((tag) => ({ key: tag, label: tag }))}
-				onRemoveChip={handleRemove}
-				canEdit
-				addLabel={t("layout.viewSettings.tagsFilter.addTag")}
-			>
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						handleAdd(input);
-					}}
-				>
-					<input
-						// biome-ignore lint/a11y/noAutofocus: intentional for popover
-						autoFocus
-						type="text"
-						value={input}
-						onChange={(e) => setInput(e.target.value)}
-						placeholder={t("layout.viewSettings.tagsFilter.addTagPlaceholder")}
-						className="w-full rounded-lg border border-border/50 bg-muted/25 px-3 py-2 text-sm placeholder:text-muted-foreground/90 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all duration-150"
-						onKeyDown={(e) => {
-							if (e.key === "Enter") {
-								e.preventDefault();
-								handleAdd(input);
-							}
-						}}
-					/>
-				</form>
-			</ChipField>
-		</div>
-	);
-}
-
-// ── Custom field filters ──────────────────────────────────────────────────────
-
-function customFieldFilterCount(
-	f: CustomFieldFilterConfig | undefined,
-): number {
-	if (!f) return 0;
-	if (f.selector) return filterConfigToIds(f.selector).length;
-	if (f.min != null || f.max != null) return 1;
-	if (f.after || f.before) return 1;
-	if (f.contains) return 1;
-	return 0;
-}
-
-function CustomFieldSelectorFilter({
-	options,
-	selectedIds,
-	onChange,
-	noOptionsLabel,
-}: {
-	options: { key: string; label: string }[];
-	selectedIds: string[];
-	onChange: (ids: string[]) => void;
-	noOptionsLabel: string;
-}) {
-	const { t } = useTranslation("projects");
-	const isAll = selectedIds.length === 0;
-
-	if (options.length === 0) {
-		return (
-			<p className="px-3 pb-2 text-xs text-muted-foreground/90">
-				{noOptionsLabel}
-			</p>
-		);
-	}
-
-	const toggle = (key: string) => {
-		if (selectedIds.includes(key))
-			onChange(selectedIds.filter((x) => x !== key));
-		else onChange([...selectedIds, key]);
-	};
-
-	return (
-		<div className="px-1 pb-3 space-y-0.5">
-			<CheckRow
-				id="cf-all"
-				label={t("layout.viewSettings.customFieldFilter.allValues")}
-				checked={isAll}
-				bold
-				onChange={() => onChange([])}
-			/>
-			{options.map((o) => (
-				<CheckRow
-					key={o.key}
-					id={`cf-${o.key}`}
-					label={o.label}
-					checked={selectedIds.includes(o.key)}
-					onChange={() => toggle(o.key)}
-				/>
-			))}
-		</div>
-	);
-}
-
-function RangeFilterInput({
-	kind,
-	min,
-	max,
-	onChange,
-}: {
-	kind: "number" | "date";
-	min?: string;
-	max?: string;
-	onChange: (min: string | undefined, max: string | undefined) => void;
-}) {
-	const { t } = useTranslation("projects");
-	return (
-		<div className="px-3 pb-3 flex items-center gap-2">
-			<input
-				type={kind === "number" ? "number" : "date"}
-				value={min ?? ""}
-				onChange={(e) => onChange(e.target.value || undefined, max)}
-				placeholder={t("layout.viewSettings.customFieldFilter.min")}
-				className="w-full min-w-0 rounded-md border border-border/50 bg-background px-2 py-1 text-xs outline-none transition-all hover:border-border/50 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
-			/>
-			<span className="shrink-0 text-xs text-muted-foreground/90">–</span>
-			<input
-				type={kind === "number" ? "number" : "date"}
-				value={max ?? ""}
-				onChange={(e) => onChange(min, e.target.value || undefined)}
-				placeholder={t("layout.viewSettings.customFieldFilter.max")}
-				className="w-full min-w-0 rounded-md border border-border/50 bg-background px-2 py-1 text-xs outline-none transition-all hover:border-border/50 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
-			/>
-		</div>
-	);
-}
-
-function CustomFieldContainsFilter({
-	value,
-	onChange,
-}: {
-	value?: string;
-	onChange: (v: string | undefined) => void;
-}) {
-	const { t } = useTranslation("projects");
-	const [localValue, setLocalValue] = useState(value ?? "");
-	const debouncedOnChange = useDebouncedCallback(onChange, 300);
-
-	useEffect(() => {
-		setLocalValue(value ?? "");
-	}, [value]);
-
-	return (
-		<div className="px-3 pb-3">
-			<input
-				type="text"
-				value={localValue}
-				onChange={(e) => {
-					setLocalValue(e.target.value);
-					debouncedOnChange(e.target.value || undefined);
-				}}
-				placeholder={t(
-					"layout.viewSettings.customFieldFilter.containsPlaceholder",
-				)}
-				className="w-full min-w-0 rounded-md border border-border/50 bg-background px-2 py-1 text-xs outline-none transition-all hover:border-border/50 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
-			/>
-		</div>
-	);
-}
-
-function CustomFieldFilterSection({
-	cf,
-	value,
-	onChange,
-}: {
-	cf: CustomFieldDefinition;
-	value: CustomFieldFilterConfig | undefined;
-	onChange: (next: CustomFieldFilterConfig | undefined) => void;
-}) {
-	const { t } = useTranslation("projects");
-
-	if (cf.field_type === "select" || cf.field_type === "multi_select") {
-		const selectedIds = filterConfigToIds(value?.selector);
-		return (
-			<CustomFieldSelectorFilter
-				options={cf.options.map((opt) => ({
-					key: opt.value,
-					label: opt.value,
-				}))}
-				selectedIds={selectedIds}
-				noOptionsLabel={t("layout.viewSettings.customFieldFilter.noOptions")}
-				onChange={(ids) => {
-					const selector = idsToFilterConfig(ids);
-					onChange(selector ? { selector } : undefined);
-				}}
-			/>
-		);
-	}
-
-	if (cf.field_type === "boolean") {
-		const selectedIds = filterConfigToIds(value?.selector);
-		return (
-			<CustomFieldSelectorFilter
-				options={[
-					{ key: "true", label: t("viewUtils.groups.yes") },
-					{ key: "false", label: t("viewUtils.groups.no") },
-				]}
-				selectedIds={selectedIds}
-				noOptionsLabel=""
-				onChange={(ids) => {
-					const selector = idsToFilterConfig(ids);
-					onChange(selector ? { selector } : undefined);
-				}}
-			/>
-		);
-	}
-
-	if (cf.field_type === "number") {
-		return (
-			<RangeFilterInput
-				kind="number"
-				min={value?.min != null ? String(value.min) : undefined}
-				max={value?.max != null ? String(value.max) : undefined}
-				onChange={(min, max) => {
-					const next: CustomFieldFilterConfig = {
-						min: min !== undefined ? Number(min) : undefined,
-						max: max !== undefined ? Number(max) : undefined,
-					};
-					onChange(next.min == null && next.max == null ? undefined : next);
-				}}
-			/>
-		);
-	}
-
-	if (cf.field_type === "date") {
-		return (
-			<RangeFilterInput
-				kind="date"
-				min={value?.after}
-				max={value?.before}
-				onChange={(after, before) => {
-					const next: CustomFieldFilterConfig = { after, before };
-					onChange(!next.after && !next.before ? undefined : next);
-				}}
-			/>
-		);
-	}
-
-	// text / url / long_text
-	return (
-		<CustomFieldContainsFilter
-			value={value?.contains}
-			onChange={(contains) => onChange(contains ? { contains } : undefined)}
-		/>
-	);
-}
-
 // ── Collapsible filter group ──────────────────────────────────────────────────
 
 function CollapsibleFilter({
@@ -1192,7 +888,7 @@ function CollapsibleFilter({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-type SettingsTab = "display" | "fields" | "filters";
+type SettingsTab = "display" | "fields" | "filters" | "quickFilters";
 
 interface ViewSettingsPanelProps {
 	projectId: string;
@@ -1375,6 +1071,11 @@ export function ViewSettingsPanel({
 	const fieldSumOpts = buildFieldSumOptions(customFields, t);
 
 	const isCalendar = view?.layout === "Calendar";
+	// Notes and plugins list no tasks, so they have no quick filter bar.
+	const hasQuickFilterBar =
+		view?.layout !== "Plugin" && view?.layout !== "Note";
+	const quickFilterFields = resolveQuickFilterFields(draft.quick_filters);
+	const quickFilterOpts = quickFilterFieldOptions(customFields, t);
 	const sortByValue = draft.sort_by ?? "manual";
 	// Mirrors the runtime defaults in interaction-layout.tsx (see
 	// PAGE_SIZE_DEFAULTS in view-utils.ts).
@@ -1481,6 +1182,11 @@ export function ViewSettingsPanel({
 								{!isCalendar && (
 									<TabsTrigger value="fields" className="flex-none px-3">
 										{t("layout.viewSettings.fieldsLabel")}
+									</TabsTrigger>
+								)}
+								{hasQuickFilterBar && (
+									<TabsTrigger value="quickFilters" className="flex-none px-3">
+										{t("layout.viewSettings.quickFiltersTab")}
 									</TabsTrigger>
 								)}
 								<TabsTrigger value="filters" className="flex-none px-3">
@@ -1699,10 +1405,56 @@ export function ViewSettingsPanel({
 							</p>
 							<FieldPicker
 								visibleFields={visibleFields}
-								customFields={customFields}
+								options={allFieldOpts}
 								onChange={(fields) => update({ fields })}
 							/>
 						</TabsContent>
+
+						{/* ── Quick filters ───────────────────────────────────── */}
+						{hasQuickFilterBar && (
+							<TabsContent
+								value="quickFilters"
+								className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+							>
+								<p className="mb-2 px-1 text-xs text-muted-foreground">
+									{t("layout.viewSettings.quickFiltersHelp")}
+								</p>
+								<FieldPicker
+									visibleFields={quickFilterFields}
+									options={quickFilterOpts}
+									onChange={(fields) => {
+										// The bar always lists something: with none picked it would
+										// fall back to the default set, so the last one stays on.
+										if (fields.length === 0) return;
+										update({
+											quick_filters: pickQuickFilterFields(
+												fields,
+												view?.shared_config,
+											),
+										});
+									}}
+								/>
+								{draft.quick_filters && draft.quick_filters.length > 0 && (
+									<div className="mt-2 flex justify-end">
+										<Button
+											type="button"
+											variant="ghost"
+											size="xs"
+											onClick={() =>
+												update({
+													quick_filters: pickQuickFilterFields(
+														[...DEFAULT_QUICK_FILTER_FIELDS],
+														view?.shared_config,
+													),
+												})
+											}
+										>
+											{t("layout.viewSettings.quickFiltersDefault")}
+										</Button>
+									</div>
+								)}
+							</TabsContent>
+						)}
 
 						{/* ── Filters ─────────────────────────────────────────── */}
 						<TabsContent
@@ -1879,6 +1631,7 @@ export function ViewSettingsPanel({
 								defaultOpen={filterTags.length > 0}
 							>
 								<TagsFilterSection
+									projectId={projectId}
 									tags={filterTags}
 									onChange={(tags) =>
 										updateFilters({

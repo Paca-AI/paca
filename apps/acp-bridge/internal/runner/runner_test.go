@@ -439,6 +439,18 @@ func runFakeACPAgent(behavior string) {
 					"result": map[string]any{"stopReason": "cancelled"}})
 				continue
 			}
+			if behavior == "empty_end_turn" {
+				write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{
+					"sessionId": "sess-1",
+					"update": map[string]any{
+						"sessionUpdate":     "available_commands_update",
+						"availableCommands": []any{},
+					},
+				}})
+				write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID),
+					"result": map[string]any{"stopReason": "end_turn"}})
+				continue
+			}
 			if behavior == "usage" {
 				write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{
 					"sessionId": "sess-1",
@@ -849,6 +861,9 @@ func TestEndToEndPauseReportsFinished(t *testing.T) {
 	if msg["conversation_id"] != "conv-1" {
 		t.Fatalf("finished status for %v, want conv-1", msg["conversation_id"])
 	}
+	if errMsg, ok := msg["error_message"]; ok && errMsg != "" {
+		t.Fatalf("unexpected error_message on paused turn: %v", errMsg)
+	}
 	waitForTurnEnd(t, state)
 }
 
@@ -925,5 +940,80 @@ func TestInterruptStopSupersedesPause(t *testing.T) {
 	state.mu.Unlock()
 	if finishRequested {
 		t.Fatal("stop_turn after pause_turn left the turn finish-requested; it would report finished over stopped")
+	}
+}
+
+func TestHandleUpdateTracksTurnProducedOutput(t *testing.T) {
+	r, _ := newTestRunner(t)
+	state := &conversationState{chunks: newChunkBuffer()}
+
+	r.handleUpdate(state, "conv-1", "proj-1", acpclient.Update{
+		SessionID: "sess-1",
+		Kind:      "available_commands_update",
+		Raw:       json.RawMessage(`{"sessionUpdate":"available_commands_update","availableCommands":[]}`),
+	})
+	r.handleUpdate(state, "conv-1", "proj-1", acpclient.Update{
+		SessionID: "sess-1",
+		Kind:      "usage_update",
+		Raw:       json.RawMessage(`{"sessionUpdate":"usage_update","used":10,"size":100}`),
+	})
+	r.handleUpdate(state, "conv-1", "proj-1", acpclient.Update{
+		SessionID: "sess-1",
+		Kind:      "agent_message_chunk",
+		Raw:       json.RawMessage(`{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":""}}`),
+	})
+
+	state.mu.Lock()
+	produced := state.turnProducedOutput
+	state.mu.Unlock()
+	if produced {
+		t.Fatal("metadata updates and empty chunks must not mark turnProducedOutput")
+	}
+
+	r.handleUpdate(state, "conv-1", "proj-1", acpclient.Update{
+		SessionID: "sess-1",
+		Kind:      "agent_message_chunk",
+		Raw:       json.RawMessage(`{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"hello"}}`),
+	})
+	state.mu.Lock()
+	produced = state.turnProducedOutput
+	state.mu.Unlock()
+	if !produced {
+		t.Fatal("non-empty agent_message_chunk should mark turnProducedOutput")
+	}
+}
+
+func TestEndToEndEmptyEndTurnReportsErrorMessage(t *testing.T) {
+	setFakeAgentEnv(t, "empty_end_turn")
+	r, sent := newTestRunner(t)
+	t.Cleanup(func() {
+		r.mu.Lock()
+		for _, state := range r.conversations {
+			state.mu.Lock()
+			if state.client != nil {
+				_ = state.client.Close()
+			}
+			state.mu.Unlock()
+		}
+		r.mu.Unlock()
+	})
+	r.mu.Lock()
+	r.conversations["conv-empty"] = &conversationState{
+		chunks:      newChunkBuffer(),
+		acpProvider: "custom",
+		command:     []string{os.Args[0]},
+	}
+	r.mu.Unlock()
+
+	r.StartTurn(context.Background(), map[string]any{
+		"conversation_id": "conv-empty",
+		"project_id":      "proj-1",
+		"message":         "hello",
+	})
+
+	statusMsg := waitForStatus(t, sent, "finished")
+	errMsg, _ := statusMsg["error_message"].(string)
+	if errMsg == "" {
+		t.Fatalf("expected non-empty error_message when turn finishes with no output, got %+v", statusMsg)
 	}
 }

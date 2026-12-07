@@ -253,6 +253,11 @@ const (
 	CodeTaskLinkNotFound Code = "TASK_LINK_NOT_FOUND"
 	// CodeTaskLinkSelf indicates an attempt to link a task to itself.
 	CodeTaskLinkSelf Code = "TASK_LINK_CANNOT_LINK_TO_SELF"
+	// CodeTaskLinkCycle indicates a blocks link would create a dependency cycle.
+	CodeTaskLinkCycle Code = "TASK_LINK_CYCLE"
+	// CodeTaskBlockedByOpenTasks indicates a task cannot move to a done status
+	// while tasks that block it are open (project setting enforce_blocking_links).
+	CodeTaskBlockedByOpenTasks Code = "TASK_BLOCKED_BY_OPEN_TASKS"
 	// CodeTaskLinkDuplicate indicates the relationship already exists.
 	CodeTaskLinkDuplicate Code = "TASK_LINK_ALREADY_EXISTS"
 	// CodeTaskLinkCrossProject indicates an attempt to link tasks from different projects.

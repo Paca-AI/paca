@@ -867,6 +867,32 @@ func (h *TaskHandler) ListTaskColumns(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, map[string]any{"columns": out, "truncated": truncated})
 }
 
+// ListTags handles GET /projects/:projectId/tasks/tags. It returns every
+// distinct tag used by a non-deleted task the caller may read, sorted
+// alphabetically, so clients can offer existing tags when editing a task or
+// building a tag filter instead of free-typing new ones.
+func (h *TaskHandler) ListTags(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	scopeCtx, err := scopedContext(r, h.listScoper, iam.ActionTasksRead, projectID, "task")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	tags, err := h.svc.ListDistinctTags(scopeCtx, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if tags == nil {
+		tags = []string{}
+	}
+	presenter.OK(w, r, map[string]any{"items": tags})
+}
+
 // ListTasks handles GET /projects/:projectId/tasks.
 // Supported filter query params:
 //   - sprint_id=<uuid>|null or sprint_ids=<uuid,uuid>
@@ -1086,6 +1112,11 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 		projectID := p.ID
 		g.Go(func() error {
 			members, listErr := h.projectSvc.ListAllMembers(gctx, projectID)
+			if errors.Is(listErr, projectdom.ErrNotFound) {
+				// Deleted since ListAccessible: it has no tasks to list, and
+				// one project going away must not fail the caller's whole list.
+				return nil
+			}
 			if listErr != nil {
 				return listErr
 			}
