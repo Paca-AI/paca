@@ -610,6 +610,15 @@ func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	route, pathParams := matchPluginRoute(found.Manifest.Backend.Routes, r.Method, subPath)
+	// Fail closed: a path with no manifest route carries no auth policy, so it
+	// must never reach the plugin's WASM router. The plugin SDK normalises
+	// paths (e.g. strips a leading /projects/{id}) and retries its own route
+	// match, which would let a project-prefixed variant of a gated global route
+	// (/projects/x/admin/config) skip the policy of /admin/config.
+	if route == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodePluginNotFound, "plugin route not found"))
+		return
+	}
 	var mwOK bool
 	r, mwOK = h.applyPluginRouteMiddlewares(w, r, found.ID.String(), route, pathParams)
 	if !mwOK {
@@ -922,17 +931,9 @@ func (h *PluginHandler) applyPluginRouteMiddlewares(w http.ResponseWriter, r *ht
 
 func (h *PluginHandler) routeMiddlewares(route *plugindom.PluginRoute) []plugindom.PluginRouteMiddleware {
 	if route == nil {
-		// No declared route matched this request's method+path at all — this
-		// isn't "a route that forgot to declare middlewares" (the case the
-		// authenticated-only default below exists for), it's not a route. Apply no
-		// host middleware and let it reach the plugin's own WASM router
-		// unauthenticated, same as before this request's method+path was
-		// known to be unmatched — that router is what turns it into a 404
-		// (see matchPluginRoute's caller). Requiring auth just to learn that
-		// a path doesn't exist would be a behavior change with no security
-		// upside: nothing declared is reachable through a path with no
-		// matching route.
-		return nil
+		// Unreachable from ProxyRequest, which rejects unmatched paths before
+		// dispatch. Fail closed (authenticated-only) if that ever changes.
+		return []plugindom.PluginRouteMiddleware{{Name: "authn"}, {Name: "requireFreshPassword"}}
 	}
 
 	// Distinguish omitted (nil) vs explicit empty list:

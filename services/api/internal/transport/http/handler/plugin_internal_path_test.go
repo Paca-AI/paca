@@ -24,7 +24,11 @@ func TestProxyRequest_InternalRoutesAreNotReachableFromOutside(t *testing.T) {
 			return []*plugindom.Plugin{{
 				Name: "test.plugin", Enabled: true,
 				Manifest: plugindom.PluginManifest{Backend: &plugindom.BackendManifest{
-					Routes: []plugindom.PluginRoute{{Method: http.MethodPost, Path: "/echo", Middlewares: []plugindom.PluginRouteMiddleware{}}},
+					Routes: []plugindom.PluginRoute{
+						{Method: http.MethodPost, Path: "/echo", Middlewares: []plugindom.PluginRouteMiddleware{}},
+						{Method: http.MethodPost, Path: "/projects/:projectId/gitignore", Middlewares: []plugindom.PluginRouteMiddleware{}},
+						{Method: http.MethodPost, Path: "/_github/hooks", Middlewares: []plugindom.PluginRouteMiddleware{}},
+					},
 				}},
 			}}, nil
 		},
