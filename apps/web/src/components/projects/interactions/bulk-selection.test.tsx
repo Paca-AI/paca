@@ -52,7 +52,14 @@ const statuses = [
 
 const tasks = [makeTask("a", 1), makeTask("b", 2), makeTask("c", 3)];
 
-function renderBoard(onOpen = vi.fn()) {
+function renderBoard(
+	onOpen = vi.fn(),
+	{
+		items = tasks,
+		epicTypeId,
+		epics = [],
+	}: { items?: Task[]; epicTypeId?: string; epics?: Task[] } = {},
+) {
 	const qc = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
@@ -69,11 +76,12 @@ function renderBoard(onOpen = vi.fn()) {
 					scope="board-1"
 					statuses={statuses}
 					taskTypes={[]}
+					epicTypeId={epicTypeId}
 					sprints={[]}
-					epics={[]}
+					epics={epics}
 					tasksListQueryKey={["projects", "proj-1", "tasks"]}
 				>
-					{tasks.map((task) => (
+					{items.map((task) => (
 						<TaskCard
 							key={task.id}
 							task={task}
@@ -178,6 +186,53 @@ describe("bulk selection on the board", () => {
 			expect(bulkDeleteTasks).toHaveBeenCalledWith("proj-1", ["a", "b"]),
 		);
 		await waitFor(() => expect(selectedIds()).toEqual(["b"]));
+	});
+
+	describe("epic", () => {
+		const epicType = "type-epic";
+		const roadmap = {
+			...makeTask("roadmap", 9),
+			title: "Roadmap",
+			task_type_id: epicType,
+		};
+		const epicTask = {
+			...makeTask("e", 4),
+			title: "Task e",
+			task_type_id: epicType,
+		};
+		const renderWithEpics = () => {
+			vi.mocked(bulkUpdateTasks).mockResolvedValue({ updated: [], failed: [] });
+			// The view can create no epics (taskTypes is empty), as in Table and
+			// Board: the epic type still comes from the project's full list.
+			renderBoard(vi.fn(), {
+				items: [tasks[0], epicTask],
+				epicTypeId: epicType,
+				epics: [roadmap],
+			});
+			fireEvent.click(card("Task a"), { ctrlKey: true });
+			fireEvent.click(card("Task e"), { ctrlKey: true });
+			fireEvent.click(screen.getByRole("button", { name: "Epic" }));
+		};
+
+		it("setting an epic leaves the selected epics out", async () => {
+			renderWithEpics();
+			fireEvent.click(await screen.findByRole("menuitem", { name: /Roadmap/ }));
+			await waitFor(() =>
+				expect(bulkUpdateTasks).toHaveBeenCalledWith("proj-1", ["a"], {
+					parent_task_id: "roadmap",
+				}),
+			);
+		});
+
+		it("clearing the epic applies to epics too", async () => {
+			renderWithEpics();
+			fireEvent.click(await screen.findByRole("menuitem", { name: "No epic" }));
+			await waitFor(() =>
+				expect(bulkUpdateTasks).toHaveBeenCalledWith("proj-1", ["a", "e"], {
+					parent_task_id: null,
+				}),
+			);
+		});
 	});
 
 	it("Escape clears the selection", () => {

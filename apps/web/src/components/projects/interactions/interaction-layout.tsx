@@ -2522,6 +2522,7 @@ export function InteractionLayout({
 					}
 					statuses={statuses}
 					taskTypes={creatableTaskTypes}
+					epicTypeId={epicType?.id}
 					sprints={sprints}
 					epics={displayEpics}
 					epicsPagination={epicsPagination}

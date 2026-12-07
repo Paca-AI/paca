@@ -24,11 +24,7 @@ import {
 	type Task,
 } from "@/lib/interaction-api";
 import { notifyError } from "@/lib/notify";
-import {
-	findEpicType,
-	type TaskStatus,
-	type TaskType,
-} from "@/lib/project-api";
+import type { TaskStatus, TaskType } from "@/lib/project-api";
 import { BulkActionBar } from "./bulk-action-bar";
 import {
 	type BulkTaskActions,
@@ -77,7 +73,12 @@ interface BulkTaskProviderProps {
 	 *  Null for views without multi-select (Calendar, Notes, plugins). */
 	scope: string | null;
 	statuses: TaskStatus[];
+	/** The types the Type action offers: the ones this view can create. */
 	taskTypes: TaskType[];
+	/** The project's epic type, from all its types: the epic action and the
+	 *  rule that an epic cannot belong to an epic depend on it, whichever
+	 *  types the view can create. */
+	epicTypeId?: string;
 	sprints: Sprint[];
 	epics: Task[];
 	epicsPagination?: EpicsPagination;
@@ -101,6 +102,7 @@ export function BulkTaskProvider({
 	scope,
 	statuses,
 	taskTypes,
+	epicTypeId,
 	sprints,
 	epics,
 	epicsPagination,
@@ -169,10 +171,9 @@ export function BulkTaskProvider({
 			if (targets.length === 0) return;
 			let tasks = targets;
 			let skippedEpics = 0;
-			// An epic cannot belong to another epic: leave epics out of an epic
-			// change rather than have each one fail.
-			if (changes.parent_task_id !== undefined) {
-				const epicTypeId = findEpicType(taskTypes)?.id;
+			// An epic cannot belong to another epic: leave epics out of setting
+			// an epic rather than have each one fail. Clearing it applies to all.
+			if (changes.parent_task_id) {
 				tasks = targets.filter(
 					(task) =>
 						task.id !== changes.parent_task_id &&
@@ -300,6 +301,7 @@ export function BulkTaskProvider({
 					projectId={projectId}
 					statuses={statuses}
 					taskTypes={taskTypes}
+					epicTypeId={epicTypeId}
 					sprints={sprints}
 					epics={epics}
 					epicsPagination={epicsPagination}

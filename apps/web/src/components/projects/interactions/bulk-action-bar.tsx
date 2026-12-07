@@ -23,11 +23,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useMemberSearch } from "@/hooks/use-member-search";
 import type { BulkTaskChanges, Sprint, Task } from "@/lib/interaction-api";
-import {
-	findEpicType,
-	type TaskStatus,
-	type TaskType,
-} from "@/lib/project-api";
+import type { TaskStatus, TaskType } from "@/lib/project-api";
 import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
 import { cn } from "@/lib/utils";
 import { useBulkTaskActions } from "./bulk-task-actions";
@@ -41,6 +37,7 @@ interface BulkActionBarProps {
 	projectId: string;
 	statuses: TaskStatus[];
 	taskTypes: TaskType[];
+	epicTypeId?: string;
 	sprints: Sprint[];
 	epics: Task[];
 	epicsPagination?: EpicsPagination;
@@ -92,6 +89,7 @@ export function BulkActionBar({
 	projectId,
 	statuses,
 	taskTypes,
+	epicTypeId,
 	sprints,
 	epics,
 	epicsPagination,
@@ -106,7 +104,6 @@ export function BulkActionBar({
 	const [assigneeMode, setAssigneeMode] = useState<"add" | "replace">("add");
 	const memberSearch = useMemberSearch(projectId, assigneeOpen);
 	const [epicOpen, setEpicOpen] = useState(false);
-	const epicTypeId = findEpicType(taskTypes)?.id;
 	const epicSearch = useEpicSearch(projectId, epicTypeId, epicOpen);
 	const shownEpics = epicSearch.isSearching ? epicSearch.results : epics;
 

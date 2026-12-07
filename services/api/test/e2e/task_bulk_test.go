@@ -104,6 +104,24 @@ func TestE2ETaskBulk_UpdateAssigneesAndDelete(t *testing.T) {
 		}
 	})
 
+	// Unassigning by hand stops auto-assign, as a single unassign does: an
+	// auto task left in auto mode with no assignees would be reassigned.
+	t.Run("replace turns auto-assign off", func(t *testing.T) {
+		auto := createTaskViaAPIWithBody(t, env, client, token, projID, map[string]any{
+			"title": "bulk auto", "assignment_mode": "auto",
+		})
+		autoID, _ := auto["id"].(string)
+		if auto["assignment_mode"] != "auto" {
+			t.Fatalf("created task assignment_mode = %v, want auto", auto["assignment_mode"])
+		}
+		bulkTasksOK(t, env, client, token, projID, "bulk-update", map[string]any{
+			"task_ids": []string{autoID}, "assignee_ids": []string{},
+		})
+		if got := getTaskViaAPI(t, env, client, token, projID, autoID)["assignment_mode"]; got != "manual" {
+			t.Errorf("assignment_mode after bulk unassign = %v, want manual", got)
+		}
+	})
+
 	t.Run("a task that fails is reported, the others still change", func(t *testing.T) {
 		data := bulkTasksOK(t, env, client, token, projID, "bulk-update", map[string]any{
 			"task_ids": []string{a, b}, "parent_task_id": a,
