@@ -2755,7 +2755,7 @@
 				"cronTimezonePlaceholder": "UTC",
 				"cronTimezoneHint": "La planification est lue dans ce fuseau horaire, par exemple Europe/Paris. Laissez vide pour UTC.",
 				"cronVariablesHint": "Les actions de cette exécution peuvent utiliser {{event.scheduled_date}}, {{event.scheduled_time}} et {{event.scheduled_weekday}}, par exemple une tâche intitulée « Rapport hebdomadaire {{event.scheduled_date}} ».",
-				"cronTargetTaskHint": "La tâche sur laquelle porte cette automatisation à chaque déclenchement programmé. Laissez vide si cela ne doit atteindre qu'une action Appeler l'API ou Déclencher l'agent IA, qui n'ont pas besoin de tâche.",
+				"cronTargetTaskHint": "La tâche sur laquelle porte cette automatisation à chaque déclenchement programmé. Laissez vide pour créer une nouvelle tâche de premier niveau avec une action Créer une sous-tâche, ou pour n'atteindre qu'une action Appeler l'API ou Déclencher l'agent IA, qui n'ont pas besoin de tâche.",
 				"apiTriggerTargetTaskHint": "La tâche sur laquelle porte cette automatisation à chaque appel du webhook ci-dessous. Laissez vide si cela ne doit atteindre qu'une action Appeler l'API ou Déclencher l'agent IA, qui n'ont pas besoin de tâche.",
 				"webhookUrlLabel": "URL du webhook",
 				"webhookTokenLabel": "Jeton du webhook",
@@ -2880,6 +2880,7 @@
 				"selectPluginPlaceholder": "Sélectionner une condition de plugin…",
 				"addCustomField": "Ajouter un champ personnalisé…",
 				"createTaskHint": "Crée une nouvelle tâche enfant de la tâche sélectionnée ci-dessous. Ajoutez les champs souhaités : chacun peut être fixe ou copié depuis la tâche déclencheuse ou son parent. Si le parent a déjà une sous-tâche avec exactement ce titre, rien n'est créé.",
+				"createTaskStandaloneHint": "Lorsque l'exécution n'a pas de tâche (une planification sans tâche cible), ceci crée à la place une tâche de premier niveau dans le projet, à chaque exécution, et les étapes suivantes travaillent sur cette nouvelle tâche.",
 				"createTitlePlaceholder": "{{task.title}} - Revue",
 				"descriptionLabel": "Description",
 				"ops": {

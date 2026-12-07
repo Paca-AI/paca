@@ -3597,6 +3597,11 @@ function ActionConfigForm({
 				)}{" "}
 				{t("automation.nodeConfig.action.variablesHint")}
 			</p>
+			{isCreate && (
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.action.createTaskStandaloneHint")}
+				</p>
+			)}
 			{canEdit && addableFields.length > 0 && (
 				<Select
 					value=""

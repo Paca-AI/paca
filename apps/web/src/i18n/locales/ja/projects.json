@@ -2752,7 +2752,7 @@
 				"cronTimezonePlaceholder": "UTC",
 				"cronTimezoneHint": "スケジュールはこのタイムゾーンで解釈されます（例: Asia/Tokyo）。空欄の場合はUTCです。",
 				"cronVariablesHint": "この実行のアクションでは {{event.scheduled_date}}、{{event.scheduled_time}}、{{event.scheduled_weekday}} を使用できます。例: タイトル「週次レポート {{event.scheduled_date}}」のタスク。",
-				"cronTargetTaskHint": "スケジュールされた発火のたびにこの自動化が実行対象とするタスク。「API呼び出し」または「AIエージェントを起動」アクションのみに到達させたい場合は未設定のままにしてください（これらはタスクを必要としません）。",
+				"cronTargetTaskHint": "スケジュールされた実行のたびに、この自動化が対象とするタスク。「サブタスクを作成」アクションで新しい最上位タスクを作成する場合、またはタスクを必要としない「APIを呼び出す」「AIエージェントを起動」アクションだけに到達させる場合は、未設定のままにします。",
 				"apiTriggerTargetTaskHint": "下記のWebhookが呼び出されるたびにこの自動化が実行対象とするタスク。「API呼び出し」または「AIエージェントを起動」アクションのみに到達させたい場合は未設定のままにしてください（これらはタスクを必要としません）。",
 				"webhookUrlLabel": "Webhook URL",
 				"webhookTokenLabel": "Webhookトークン",
@@ -2877,6 +2877,7 @@
 				"selectPluginPlaceholder": "プラグイン条件を選択…",
 				"addCustomField": "カスタムフィールドを追加…",
 				"createTaskHint": "下で選択したタスクの子として新しいタスクを作成します。必要なフィールドを追加でき、それぞれ固定値、または起動したタスクやその親からのコピーにできます。親にまったく同じタイトルのサブタスクが既にある場合は作成されません。",
+				"createTaskStandaloneHint": "実行にタスクがない場合（対象タスクのないスケジュール）、代わりに実行のたびにプロジェクトへ最上位タスクを作成し、以降のステップはその新しいタスクに対して動作します。",
 				"createTitlePlaceholder": "{{task.title}} - レビュー",
 				"descriptionLabel": "説明",
 				"ops": {

@@ -1512,6 +1512,11 @@ func (s *Service) validateTaskReachability(nodes []*automationdom.Node, edges []
 			if automationdom.NodeRequiresTask(target.Kind, target.Type) {
 				return automationdom.ErrEdgeRequiresTargetTask
 			}
+			if automationdom.NodeProvidesTask(target.Kind, target.Type) {
+				// The run has a task from here on (the one just created), so
+				// whatever follows may require one.
+				continue
+			}
 			queue = append(queue, outgoing[id]...)
 		}
 	}

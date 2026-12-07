@@ -2757,7 +2757,7 @@
 				"cronTimezonePlaceholder": "UTC",
 				"cronTimezoneHint": "The schedule is read in this time zone, for example Europe/Berlin. Leave empty for UTC.",
 				"cronVariablesHint": "Actions in this run can use {{event.scheduled_date}}, {{event.scheduled_time}} and {{event.scheduled_weekday}}, for example a task titled “Weekly report {{event.scheduled_date}}”.",
-				"cronTargetTaskHint": "The task this automation runs against on every scheduled fire. Leave unset if this should only reach a Call API or Trigger AI agent action, which don't need a task.",
+				"cronTargetTaskHint": "The task this automation runs against on every scheduled fire. Leave unset to create a new top-level task with a Create subtask action, or to reach only a Call API or Trigger AI agent action, which don't need a task.",
 				"apiTriggerTargetTaskHint": "The task this automation runs against whenever the webhook below is called. Leave unset if this should only reach a Call API or Trigger AI agent action, which don't need a task.",
 				"webhookUrlLabel": "Webhook URL",
 				"webhookTokenLabel": "Webhook token",
@@ -2907,6 +2907,7 @@
 				"selectPluginPlaceholder": "Select a plugin condition…",
 				"addCustomField": "Add custom field…",
 				"createTaskHint": "Creates a new task as a child of the task selected below. Add any fields you want it to have — each can be a fixed value or copied from the triggering task or its parent. If the parent already has a subtask with exactly this title, nothing is created.",
+				"createTaskStandaloneHint": "When the run has no task (a schedule with no target task), this creates a top-level task in the project instead, every time it runs, and the steps after it work on that new task.",
 				"createTitlePlaceholder": "{{task.title}} - Review",
 				"descriptionLabel": "Description",
 				"ops": {

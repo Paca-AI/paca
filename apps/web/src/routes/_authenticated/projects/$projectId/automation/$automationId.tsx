@@ -213,15 +213,27 @@ function AutomationBuilderPage() {
 	// client-side too so a bad drag never round-trips to the server just to
 	// be rejected. A trigger with no target_task_id (predecessor_done, cron,
 	// api_trigger) has no task for the whole run, so every condition and
-	// every action except call_api and trigger_ai_agent (which fires a
+	// every action except call_api, trigger_ai_agent (which fires a
 	// standalone message at the agent instead of assigning a task when
-	// there's none) is off-limits downstream from it.
+	// there's none) and create_task (which then creates a top-level task) is
+	// off-limits downstream from it, until a create_task gives the run one.
 	function nodeRequiresTask(node: AutomationNode): boolean {
 		if (node.kind === "condition") return true;
 		if (node.kind === "action") {
-			return node.type !== "call_api" && node.type !== "trigger_ai_agent";
+			return (
+				node.type !== "call_api" &&
+				node.type !== "trigger_ai_agent" &&
+				node.type !== "create_task"
+			);
 		}
 		return false;
+	}
+
+	// Mirrors the backend's NodeProvidesTask: with no task in the run,
+	// create_task makes a top-level task and the run works on it from there,
+	// so the nodes after it may require a task.
+	function nodeProvidesTask(node: AutomationNode): boolean {
+		return node.kind === "action" && node.type === "create_task";
 	}
 
 	function isTaskLessTrigger(node: AutomationNode): boolean {
@@ -261,6 +273,7 @@ function AutomationBuilderPage() {
 				const node = nodesById.get(id);
 				if (!node) continue;
 				if (nodeRequiresTask(node)) return true;
+				if (nodeProvidesTask(node)) continue;
 				queue.push(...(outgoing.get(id) ?? []));
 			}
 		}

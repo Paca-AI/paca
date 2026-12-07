@@ -2755,7 +2755,7 @@
 				"cronTimezonePlaceholder": "UTC",
 				"cronTimezoneHint": "La programación se interpreta en esta zona horaria, por ejemplo Europe/Madrid. Déjelo vacío para UTC.",
 				"cronVariablesHint": "Las acciones de esta ejecución pueden usar {{event.scheduled_date}}, {{event.scheduled_time}} y {{event.scheduled_weekday}}, por ejemplo una tarea titulada «Informe semanal {{event.scheduled_date}}».",
-				"cronTargetTaskHint": "La tarea sobre la que actúa esta automatización en cada disparo programado. Déjalo sin definir si esto solo debe llegar a una acción de Llamar API o Activar agente de IA, que no necesitan una tarea.",
+				"cronTargetTaskHint": "La tarea sobre la que se ejecuta esta automatización en cada activación programada. Déjelo vacío para crear una nueva tarea de nivel superior con una acción Crear subtarea, o para llegar solo a una acción Llamar a la API o Activar agente de IA, que no necesitan una tarea.",
 				"apiTriggerTargetTaskHint": "La tarea sobre la que actúa esta automatización cada vez que se llama al webhook de abajo. Déjalo sin definir si esto solo debe llegar a una acción de Llamar API o Activar agente de IA, que no necesitan una tarea.",
 				"webhookUrlLabel": "URL del webhook",
 				"webhookTokenLabel": "Token del webhook",
@@ -2880,6 +2880,7 @@
 				"selectPluginPlaceholder": "Selecciona una condición de plugin…",
 				"addCustomField": "Añadir campo personalizado…",
 				"createTaskHint": "Crea una tarea nueva como hija de la tarea seleccionada abajo. Añade los campos que quieras: cada uno puede ser un valor fijo o copiarse de la tarea que activó la automatización o de su padre. Si el padre ya tiene una subtarea con exactamente este título, no se crea nada.",
+				"createTaskStandaloneHint": "Cuando la ejecución no tiene tarea (una programación sin tarea objetivo), esto crea en su lugar una tarea de nivel superior en el proyecto, cada vez que se ejecuta, y los pasos siguientes trabajan sobre esa nueva tarea.",
 				"createTitlePlaceholder": "{{task.title}} - Revisión",
 				"descriptionLabel": "Descripción",
 				"ops": {

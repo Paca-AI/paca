@@ -2752,7 +2752,7 @@
 				"cronTimezonePlaceholder": "UTC",
 				"cronTimezoneHint": "计划按此时区解读，例如 Asia/Shanghai。留空则为 UTC。",
 				"cronVariablesHint": "本次运行的动作可以使用 {{event.scheduled_date}}、{{event.scheduled_time}} 和 {{event.scheduled_weekday}}，例如标题为“周报 {{event.scheduled_date}}”的任务。",
-				"cronTargetTaskHint": "每次按计划触发时，该自动化所作用的任务。如果只需连接到不需要任务的“调用 API”或“触发 AI 代理”操作，可以留空。",
+				"cronTargetTaskHint": "此自动化在每次定时触发时所针对的任务。留空可通过“创建子任务”动作新建一个顶级任务，或仅到达不需要任务的“调用 API”或“触发 AI 代理”动作。",
 				"apiTriggerTargetTaskHint": "每次调用下方 Webhook 时，该自动化所作用的任务。如果只需连接到不需要任务的“调用 API”或“触发 AI 代理”操作，可以留空。",
 				"webhookUrlLabel": "Webhook 地址",
 				"webhookTokenLabel": "Webhook 令牌",
@@ -2877,6 +2877,7 @@
 				"selectPluginPlaceholder": "选择插件条件…",
 				"addCustomField": "添加自定义字段…",
 				"createTaskHint": "在下方所选任务下创建一个新的子任务。可添加任意字段，每个字段可以是固定值，也可以从触发任务或其父任务复制。如果父任务已有标题完全相同的子任务，则不会创建。",
+				"createTaskStandaloneHint": "当运行没有任务时（没有目标任务的定时计划），此动作会在每次运行时在项目中创建一个顶级任务，其后的步骤将针对这个新任务执行。",
 				"createTitlePlaceholder": "{{task.title}} - 评审",
 				"descriptionLabel": "描述",
 				"ops": {

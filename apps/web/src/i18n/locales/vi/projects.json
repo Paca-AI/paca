@@ -2752,7 +2752,7 @@
 				"cronTimezonePlaceholder": "UTC",
 				"cronTimezoneHint": "Lịch được hiểu theo múi giờ này, ví dụ Asia/Ho_Chi_Minh. Để trống nếu dùng UTC.",
 				"cronVariablesHint": "Các hành động trong lần chạy này có thể dùng {{event.scheduled_date}}, {{event.scheduled_time}} và {{event.scheduled_weekday}}, ví dụ một công việc có tiêu đề “Báo cáo tuần {{event.scheduled_date}}”.",
-				"cronTargetTaskHint": "Công việc mà tự động hóa này tác động mỗi khi kích hoạt theo lịch. Để trống nếu chỉ nên kết nối tới hành động Gọi API hoặc Kích hoạt tác nhân AI, vốn không cần công việc.",
+				"cronTargetTaskHint": "Công việc mà tự động hóa này chạy trên đó ở mỗi lần kích hoạt theo lịch. Để trống để tạo một công việc cấp cao nhất mới bằng hành động Tạo công việc con, hoặc để chỉ đi tới hành động Gọi API hay Kích hoạt tác nhân AI, vốn không cần công việc.",
 				"apiTriggerTargetTaskHint": "Công việc mà tự động hóa này tác động mỗi khi webhook bên dưới được gọi. Để trống nếu chỉ nên kết nối tới hành động Gọi API hoặc Kích hoạt tác nhân AI, vốn không cần công việc.",
 				"webhookUrlLabel": "URL webhook",
 				"webhookTokenLabel": "Token webhook",
@@ -2877,6 +2877,7 @@
 				"selectPluginPlaceholder": "Chọn điều kiện plugin…",
 				"addCustomField": "Thêm trường tùy chỉnh…",
 				"createTaskHint": "Tạo một công việc mới là con của công việc được chọn bên dưới. Thêm các trường bạn muốn: mỗi trường có thể là giá trị cố định hoặc sao chép từ công việc kích hoạt hay công việc cha của nó. Nếu công việc cha đã có công việc con với đúng tiêu đề này thì sẽ không tạo thêm.",
+				"createTaskStandaloneHint": "Khi lần chạy không có công việc (lịch không có công việc đích), hành động này sẽ tạo một công việc cấp cao nhất trong dự án ở mỗi lần chạy, và các bước sau đó làm việc trên công việc mới ấy.",
 				"createTitlePlaceholder": "{{task.title}} - Review",
 				"descriptionLabel": "Mô tả",
 				"ops": {

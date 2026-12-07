@@ -563,6 +563,27 @@ func TestValidateTaskReachability_TaskLessTriggerToNonCallAPIAction_Rejected(t *
 	}
 }
 
+func TestValidateTaskReachability_TaskLessTriggerThroughCreateTask(t *testing.T) {
+	trigger := taskLessTriggerNode(t, automationdom.TriggerCron)
+	create := newNode(automationdom.KindAction, string(automationdom.ActionCreateTask), "{}")
+	comment := newNode(automationdom.KindAction, string(automationdom.ActionAddComment), "{}")
+	condition := newNode(automationdom.KindCondition, automationdom.ConditionNodeType, "{}")
+	nodes := []*automationdom.Node{trigger, create, comment, condition}
+
+	// create_task itself needs no task, and gives the run one: what follows
+	// it may require a task.
+	edges := []*automationdom.Edge{newEdge(trigger.ID, create.ID), newEdge(create.ID, comment.ID), newEdge(comment.ID, condition.ID)}
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err != nil {
+		t.Fatalf("expected cron -> create_task -> add_comment -> condition to be valid, got %v", err)
+	}
+
+	// The same node reached without passing through create_task is still refused.
+	edges = append(edges, newEdge(trigger.ID, comment.ID))
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err == nil {
+		t.Fatal("expected a direct edge from the task-less trigger to add_comment to be rejected")
+	}
+}
+
 func TestValidateTaskReachability_TransitiveThroughCallAPI_Rejected(t *testing.T) {
 	trigger := taskLessTriggerNode(t, automationdom.TriggerCron)
 	callAPI := newNode(automationdom.KindAction, string(automationdom.ActionCallAPI), "{}")

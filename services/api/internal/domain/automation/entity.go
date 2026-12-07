@@ -264,7 +264,9 @@ var ValidBuiltinActionTypes = map[ActionType]bool{
 // agentsvc.TriggerTaskAssigned) or, with no task, as a standalone message
 // (see applyDirectAgentMessage and agentsvc.TriggerDirectMessage) — so it
 // works either way, and neither path touches the task's assignee. wait just
-// pauses the walk for a duration, no task touched either. update_sprint/
+// pauses the walk for a duration, no task touched either. create_task makes
+// a child of the task in context when there is one and a top-level task when
+// there is none (see NodeProvidesTask). update_sprint/
 // complete_sprint resolve their own sprint from context (see
 // ActionUpdateSprint's doc comment) rather than strictly requiring a task —
 // they can run from a Sprint-triggered walk with no task at all. A
@@ -287,7 +289,7 @@ func NodeRequiresTask(kind Kind, nodeType string) bool {
 		return true
 	case KindAction:
 		switch ActionType(nodeType) {
-		case ActionCallAPI, ActionTriggerAIAgent, ActionWait, ActionUpdateSprint, ActionCompleteSprint:
+		case ActionCallAPI, ActionTriggerAIAgent, ActionWait, ActionUpdateSprint, ActionCompleteSprint, ActionCreateTask:
 			return false
 		default:
 			return true
@@ -295,6 +297,16 @@ func NodeRequiresTask(kind Kind, nodeType string) bool {
 	default:
 		return false
 	}
+}
+
+// NodeProvidesTask reports whether a node gives a task-less run a task to
+// work on: create_task, which with no task in context creates a top-level
+// task in the project instead of a child (a schedule creating recurring
+// work, say) and makes it the run's task from there on. So the nodes after
+// it may be ones that require a task: validateTaskReachability stops
+// descending at such a node, and the worker's walk adopts the created task.
+func NodeProvidesTask(kind Kind, nodeType string) bool {
+	return kind == KindAction && ActionType(nodeType) == ActionCreateTask
 }
 
 // Automation is the aggregate root: a named automation graph within a project.
@@ -706,8 +718,10 @@ var ValidLinkActionTypes = map[string]bool{
 	"is_duplicated_by": true,
 }
 
-// TaskCreate is the payload for ActionCreateTask. The created task is always
-// a child of the action's resolved target task, in the same project. It
+// TaskCreate is the payload for ActionCreateTask. The created task is a child
+// of the action's resolved target task, in the same project; in a run with no
+// task at all (a cron or api_trigger with no target task) it is a top-level
+// task instead, and Link and task/parent dynamic sources have nothing to read. It
 // carries every field a task can be created with — the same set as
 // TaskFieldUpdate minus ParentTaskID (fixed to the target) — and only Title is
 // required; any field left unset falls back to the task service's own defaults
