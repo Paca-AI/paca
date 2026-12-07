@@ -1513,12 +1513,36 @@ func (s *Service) validateTaskReachability(nodes []*automationdom.Node, edges []
 				return automationdom.ErrEdgeRequiresTargetTask
 			}
 			if automationdom.NodeProvidesTask(target.Kind, target.Type) {
+				if err := taskLessCreateIssue(target.Config); err != nil {
+					return err
+				}
 				// The run has a task from here on (the one just created), so
 				// whatever follows may require one.
 				continue
 			}
 			queue = append(queue, outgoing[id]...)
 		}
+	}
+	return nil
+}
+
+// taskLessCreateIssue reports why a create_task node cannot run in a run that
+// has no task: it names a parent relative to a task the run does not have, or
+// asks for a link to a parent there will not be. An explicit parent ("other")
+// is fine, and so is no target at all (a top-level task). Refusing these when
+// the graph is saved turns what would be a failure on every run into an
+// editing error.
+func taskLessCreateIssue(raw json.RawMessage) error {
+	var cfg automationdom.ActionConfig
+	if len(raw) == 0 || json.Unmarshal(raw, &cfg) != nil {
+		return nil // an undecodable config is validateActionConfig's to report
+	}
+	explicitParent := cfg.Target != nil && cfg.Target.Kind == automationdom.TaskTargetOther
+	if cfg.Target != nil && cfg.Target.Kind != "" && cfg.Target.Kind != automationdom.TaskTargetSelf && !explicitParent {
+		return fmt.Errorf("%w: create_task targets %q, but the trigger has no target task for that to be relative to", automationdom.ErrNodeConfigInvalid, cfg.Target.Kind)
+	}
+	if cfg.Create != nil && cfg.Create.Link != "" && !explicitParent {
+		return fmt.Errorf("%w: create_task links the new task to its parent, but the trigger has no target task to be the parent", automationdom.ErrNodeConfigInvalid)
 	}
 	return nil
 }

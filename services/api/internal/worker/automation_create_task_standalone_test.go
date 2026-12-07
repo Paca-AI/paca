@@ -80,14 +80,32 @@ func TestRunAction_CreateTaskWithoutATask(t *testing.T) {
 		t.Fatalf("created task not stored as a top-level task: %+v", reader.byID)
 	}
 
+	// An explicit parent resolves without a walk task: the new task is its child.
+	explicit := &taskdom.Task{ID: uuid.New(), Title: "Routines"}
+	reader.byID[explicit.ID] = explicit
+	applied, detail, err = c.runAction(context.Background(), uuid.New(),
+		node(automationdom.ActionConfig{
+			Create: &automationdom.TaskCreate{Title: "Under an explicit parent"},
+			Target: &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther, OtherTaskID: &explicit.ID},
+		}), nil, nil, nil, "auto", uuid.New())
+	if err != nil || !applied || len(creator.created) != 2 {
+		t.Fatalf("explicit parent: applied %v, err %v, %d created", applied, err, len(creator.created))
+	}
+	if p := creator.created[1].ParentTaskID; p == nil || *p != explicit.ID {
+		t.Fatalf("expected a child of the explicit parent, got parent %v", p)
+	}
+	if json.Unmarshal(detail, &out) != nil || out[createdTaskDetailKey] == "" {
+		t.Fatalf("detail = %s", detail)
+	}
+
 	// A target relative to a task cannot be resolved without one.
 	_, _, err = c.runAction(context.Background(), uuid.New(),
 		node(automationdom.ActionConfig{
 			Create: &automationdom.TaskCreate{Title: "X"},
 			Target: &automationdom.TaskTarget{Kind: automationdom.TaskTargetChildren},
 		}), nil, nil, nil, "auto", uuid.New())
-	if err == nil || len(creator.created) != 1 {
-		t.Fatalf("expected a target error and no second task, got err %v, %d created", err, len(creator.created))
+	if err == nil || len(creator.created) != 2 {
+		t.Fatalf("expected a target error and no further task, got err %v, %d created", err, len(creator.created))
 	}
 }
 

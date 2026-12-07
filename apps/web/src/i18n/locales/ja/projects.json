@@ -2650,7 +2650,7 @@
 		"builder": {
 			"toggleActiveLabel": "この自動化の有効/無効を切り替える",
 			"genericError": "問題が発生しました。もう一度お試しください。",
-			"taskLessTriggerConnectionError": "このトリガーには対象タスクが設定されていないため、「API呼び出し」または「AIエージェントを起動」アクションにしか接続できません — 条件やその他のアクションは実行対象となるタスクが必要です。",
+			"taskLessTriggerConnectionError": "このトリガーには対象タスクが設定されていないため、「サブタスクを作成」「APIを呼び出す」「AIエージェントを起動」アクションにのみ接続できます。条件とその他すべてのアクションにはタスクが必要です。実行にタスクを与える「サブタスクを作成」アクションの後に配置してください。",
 			"collapseSidebar": "パネルを折りたたむ",
 			"expandSidebar": "パネルを展開する",
 			"tabGraph": "グラフ",
@@ -2753,7 +2753,7 @@
 				"cronTimezoneHint": "スケジュールはこのタイムゾーンで解釈されます（例: Asia/Tokyo）。空欄の場合はUTCです。",
 				"cronVariablesHint": "この実行のアクションでは {{event.scheduled_date}}、{{event.scheduled_time}}、{{event.scheduled_weekday}} を使用できます。例: タイトル「週次レポート {{event.scheduled_date}}」のタスク。",
 				"cronTargetTaskHint": "スケジュールされた実行のたびに、この自動化が対象とするタスク。「サブタスクを作成」アクションで新しい最上位タスクを作成する場合、またはタスクを必要としない「APIを呼び出す」「AIエージェントを起動」アクションだけに到達させる場合は、未設定のままにします。",
-				"apiTriggerTargetTaskHint": "下記のWebhookが呼び出されるたびにこの自動化が実行対象とするタスク。「API呼び出し」または「AIエージェントを起動」アクションのみに到達させたい場合は未設定のままにしてください（これらはタスクを必要としません）。",
+				"apiTriggerTargetTaskHint": "下のWebhookが呼び出されるたびに、この自動化が対象とするタスク。「サブタスクを作成」アクションで新しい最上位タスクを作成する場合、またはタスクを必要としない「APIを呼び出す」「AIエージェントを起動」アクションだけに到達させる場合は、未設定のままにします。",
 				"webhookUrlLabel": "Webhook URL",
 				"webhookTokenLabel": "Webhookトークン",
 				"generateTokenButton": "トークンを生成",

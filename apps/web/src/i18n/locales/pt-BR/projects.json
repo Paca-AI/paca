@@ -2653,7 +2653,7 @@
 		"builder": {
 			"toggleActiveLabel": "Ativar ou desativar esta automação",
 			"genericError": "Algo deu errado. Tente novamente.",
-			"taskLessTriggerConnectionError": "Este gatilho não tem uma tarefa alvo definida, então só pode se conectar a uma ação Chamar API ou Acionar agente de IA — condições e as demais ações precisam de uma tarefa para agir.",
+			"taskLessTriggerConnectionError": "Este gatilho não tem tarefa de destino, então só pode se conectar a uma ação Criar subtarefa, Chamar API ou Acionar agente de IA. Condições e todas as outras ações precisam de uma tarefa: coloque-as depois de uma ação Criar subtarefa, que dá uma à execução.",
 			"collapseSidebar": "Recolher painel",
 			"expandSidebar": "Expandir painel",
 			"tabGraph": "Gráfico",
@@ -2756,7 +2756,7 @@
 				"cronTimezoneHint": "O agendamento é interpretado neste fuso horário, por exemplo America/Sao_Paulo. Deixe vazio para UTC.",
 				"cronVariablesHint": "As ações desta execução podem usar {{event.scheduled_date}}, {{event.scheduled_time}} e {{event.scheduled_weekday}}, por exemplo uma tarefa com o título “Relatório semanal {{event.scheduled_date}}”.",
 				"cronTargetTaskHint": "A tarefa sobre a qual esta automação é executada a cada disparo agendado. Deixe vazio para criar uma nova tarefa de nível superior com uma ação Criar subtarefa, ou para alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de tarefa.",
-				"apiTriggerTargetTaskHint": "A tarefa em que esta automação atua sempre que o webhook abaixo é chamado. Deixe em branco se isso deve alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de uma tarefa.",
+				"apiTriggerTargetTaskHint": "A tarefa sobre a qual esta automação é executada sempre que o webhook abaixo é chamado. Deixe vazio para criar uma nova tarefa de nível superior com uma ação Criar subtarefa, ou para alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de tarefa.",
 				"webhookUrlLabel": "URL do webhook",
 				"webhookTokenLabel": "Token do webhook",
 				"generateTokenButton": "Gerar token",

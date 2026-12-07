@@ -2653,7 +2653,7 @@
 		"builder": {
 			"toggleActiveLabel": "Alternar si esta automatización está activa",
 			"genericError": "Algo salió mal. Inténtalo de nuevo.",
-			"taskLessTriggerConnectionError": "Este disparador no tiene una tarea objetivo definida, por lo que solo puede conectarse a una acción de Llamar API o Activar agente de IA — las condiciones y el resto de las acciones necesitan una tarea sobre la que actuar.",
+			"taskLessTriggerConnectionError": "Este disparador no tiene tarea objetivo, así que solo puede conectarse a una acción Crear subtarea, Llamar a la API o Activar agente de IA. Las condiciones y todas las demás acciones necesitan una tarea: colóquelas después de una acción Crear subtarea, que le da una a la ejecución.",
 			"collapseSidebar": "Contraer panel",
 			"expandSidebar": "Expandir panel",
 			"tabGraph": "Gráfico",
@@ -2756,7 +2756,7 @@
 				"cronTimezoneHint": "La programación se interpreta en esta zona horaria, por ejemplo Europe/Madrid. Déjelo vacío para UTC.",
 				"cronVariablesHint": "Las acciones de esta ejecución pueden usar {{event.scheduled_date}}, {{event.scheduled_time}} y {{event.scheduled_weekday}}, por ejemplo una tarea titulada «Informe semanal {{event.scheduled_date}}».",
 				"cronTargetTaskHint": "La tarea sobre la que se ejecuta esta automatización en cada activación programada. Déjelo vacío para crear una nueva tarea de nivel superior con una acción Crear subtarea, o para llegar solo a una acción Llamar a la API o Activar agente de IA, que no necesitan una tarea.",
-				"apiTriggerTargetTaskHint": "La tarea sobre la que actúa esta automatización cada vez que se llama al webhook de abajo. Déjalo sin definir si esto solo debe llegar a una acción de Llamar API o Activar agente de IA, que no necesitan una tarea.",
+				"apiTriggerTargetTaskHint": "La tarea sobre la que se ejecuta esta automatización cada vez que se llama al webhook de abajo. Déjelo vacío para crear una nueva tarea de nivel superior con una acción Crear subtarea, o para llegar solo a una acción Llamar a la API o Activar agente de IA, que no necesitan una tarea.",
 				"webhookUrlLabel": "URL del webhook",
 				"webhookTokenLabel": "Token del webhook",
 				"generateTokenButton": "Generar token",

@@ -2653,7 +2653,7 @@
 		"builder": {
 			"toggleActiveLabel": "Activer ou désactiver cette automatisation",
 			"genericError": "Une erreur est survenue. Veuillez réessayer.",
-			"taskLessTriggerConnectionError": "Ce déclencheur n'a pas de tâche cible définie ; il ne peut donc se connecter qu'à une action Appeler l'API ou Déclencher l'agent IA — les conditions et les autres actions ont besoin d'une tâche pour s'exécuter.",
+			"taskLessTriggerConnectionError": "Ce déclencheur n'a pas de tâche cible ; il ne peut donc se connecter qu'à une action Créer une sous-tâche, Appeler l'API ou Déclencher l'agent IA. Les conditions et toutes les autres actions ont besoin d'une tâche : placez-les après une action Créer une sous-tâche, qui en donne une à l'exécution.",
 			"collapseSidebar": "Réduire le panneau",
 			"expandSidebar": "Déployer le panneau",
 			"tabGraph": "Graphe",
@@ -2756,7 +2756,7 @@
 				"cronTimezoneHint": "La planification est lue dans ce fuseau horaire, par exemple Europe/Paris. Laissez vide pour UTC.",
 				"cronVariablesHint": "Les actions de cette exécution peuvent utiliser {{event.scheduled_date}}, {{event.scheduled_time}} et {{event.scheduled_weekday}}, par exemple une tâche intitulée « Rapport hebdomadaire {{event.scheduled_date}} ».",
 				"cronTargetTaskHint": "La tâche sur laquelle porte cette automatisation à chaque déclenchement programmé. Laissez vide pour créer une nouvelle tâche de premier niveau avec une action Créer une sous-tâche, ou pour n'atteindre qu'une action Appeler l'API ou Déclencher l'agent IA, qui n'ont pas besoin de tâche.",
-				"apiTriggerTargetTaskHint": "La tâche sur laquelle porte cette automatisation à chaque appel du webhook ci-dessous. Laissez vide si cela ne doit atteindre qu'une action Appeler l'API ou Déclencher l'agent IA, qui n'ont pas besoin de tâche.",
+				"apiTriggerTargetTaskHint": "La tâche sur laquelle porte cette automatisation chaque fois que le webhook ci-dessous est appelé. Laissez vide pour créer une nouvelle tâche de premier niveau avec une action Créer une sous-tâche, ou pour n'atteindre qu'une action Appeler l'API ou Déclencher l'agent IA, qui n'ont pas besoin de tâche.",
 				"webhookUrlLabel": "URL du webhook",
 				"webhookTokenLabel": "Jeton du webhook",
 				"generateTokenButton": "Générer un jeton",

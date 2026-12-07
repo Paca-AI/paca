@@ -2652,7 +2652,7 @@
 		"builder": {
 			"toggleActiveLabel": "Toggle whether this automation is active",
 			"genericError": "Something went wrong. Please try again.",
-			"taskLessTriggerConnectionError": "This trigger has no target task set, so it can only connect to a Call API or Trigger AI agent action — conditions and every other action need a task to run against.",
+			"taskLessTriggerConnectionError": "This trigger has no target task set, so it can only connect to a Create subtask, Call API or Trigger AI agent action. Conditions and every other action need a task to run against: put them after a Create subtask action, which gives the run one.",
 			"collapseSidebar": "Collapse panel",
 			"expandSidebar": "Expand panel",
 			"tabGraph": "Graph",
@@ -2758,7 +2758,7 @@
 				"cronTimezoneHint": "The schedule is read in this time zone, for example Europe/Berlin. Leave empty for UTC.",
 				"cronVariablesHint": "Actions in this run can use {{event.scheduled_date}}, {{event.scheduled_time}} and {{event.scheduled_weekday}}, for example a task titled “Weekly report {{event.scheduled_date}}”.",
 				"cronTargetTaskHint": "The task this automation runs against on every scheduled fire. Leave unset to create a new top-level task with a Create subtask action, or to reach only a Call API or Trigger AI agent action, which don't need a task.",
-				"apiTriggerTargetTaskHint": "The task this automation runs against whenever the webhook below is called. Leave unset if this should only reach a Call API or Trigger AI agent action, which don't need a task.",
+				"apiTriggerTargetTaskHint": "The task this automation runs against whenever the webhook below is called. Leave unset to create a new top-level task with a Create subtask action, or to reach only a Call API or Trigger AI agent action, which don't need a task.",
 				"webhookUrlLabel": "Webhook URL",
 				"webhookTokenLabel": "Webhook token",
 				"generateTokenButton": "Generate token",

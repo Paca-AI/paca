@@ -2650,7 +2650,7 @@
 		"builder": {
 			"toggleActiveLabel": "이 자동화의 활성 상태를 전환",
 			"genericError": "문제가 발생했습니다. 다시 시도해 주세요.",
-			"taskLessTriggerConnectionError": "이 트리거에는 대상 태스크가 설정되어 있지 않아 API 호출 또는 AI 에이전트 실행 액션에만 연결할 수 있습니다 — 조건과 그 외 액션은 실행할 태스크가 필요합니다.",
+			"taskLessTriggerConnectionError": "이 트리거에는 대상 작업이 설정되어 있지 않아 「하위 작업 만들기」, 「API 호출」 또는 「AI 에이전트 트리거」 액션에만 연결할 수 있습니다. 조건과 그 밖의 모든 액션에는 작업이 필요합니다. 실행에 작업을 제공하는 「하위 작업 만들기」 액션 뒤에 배치하세요.",
 			"collapseSidebar": "패널 접기",
 			"expandSidebar": "패널 펼치기",
 			"tabGraph": "그래프",
@@ -2753,7 +2753,7 @@
 				"cronTimezoneHint": "일정은 이 시간대 기준으로 해석됩니다(예: Asia/Seoul). 비워 두면 UTC입니다.",
 				"cronVariablesHint": "이 실행의 액션에서 {{event.scheduled_date}}, {{event.scheduled_time}}, {{event.scheduled_weekday}}를 사용할 수 있습니다. 예: 제목이 “주간 보고서 {{event.scheduled_date}}”인 작업.",
 				"cronTargetTaskHint": "예약된 실행마다 이 자동화가 대상으로 삼는 작업입니다. 「하위 작업 만들기」 액션으로 새 최상위 작업을 만들거나, 작업이 필요 없는 「API 호출」 또는 「AI 에이전트 트리거」 액션에만 도달하게 하려면 비워 두세요.",
-				"apiTriggerTargetTaskHint": "아래 웹훅이 호출될 때마다 이 자동화가 실행되는 대상 태스크입니다. API 호출 또는 AI 에이전트 실행 액션에만 연결하려면 비워 두세요 (해당 액션들은 태스크가 필요하지 않습니다).",
+				"apiTriggerTargetTaskHint": "아래 웹훅이 호출될 때마다 이 자동화가 대상으로 삼는 작업입니다. 「하위 작업 만들기」 액션으로 새 최상위 작업을 만들거나, 작업이 필요 없는 「API 호출」 또는 「AI 에이전트 트리거」 액션에만 도달하게 하려면 비워 두세요.",
 				"webhookUrlLabel": "웹훅 URL",
 				"webhookTokenLabel": "웹훅 토큰",
 				"generateTokenButton": "토큰 생성",

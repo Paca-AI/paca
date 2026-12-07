@@ -2197,10 +2197,24 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 	// task): a top-level task in the project. Its id goes into the step's
 	// detail, where walkAction picks it up as the run's task for what follows.
 	if actionType == automationdom.ActionCreateTask && task == nil {
-		if cfg.Target != nil && cfg.Target.Kind != "" && cfg.Target.Kind != automationdom.TaskTargetSelf {
+		// An explicit parent ("other" with a task id) resolves without a
+		// walk task: the new task is its child, de-duplicated by title as
+		// usual. Every other target is relative to a task the run does not
+		// have; validateTaskReachability refuses those when the graph is
+		// saved, so reaching one here means the graph changed underneath.
+		var parent *taskdom.Task
+		if cfg.Target != nil && cfg.Target.Kind == automationdom.TaskTargetOther {
+			targets, err := c.resolveTargetTasks(ctx, projectID, nil, cfg.Target)
+			if err != nil {
+				return false, nil, fmt.Errorf("create_task: %w", err)
+			}
+			if len(targets) == 1 {
+				parent = targets[0]
+			}
+		} else if cfg.Target != nil && cfg.Target.Kind != "" && cfg.Target.Kind != automationdom.TaskTargetSelf {
 			return false, nil, fmt.Errorf("create_task: target %q requires a task to resolve relative to, but the run has none", cfg.Target.Kind)
 		}
-		created, err := c.createTaskFromConfig(ctx, projectID, nil, nil, cfg.Create, automationName, vars)
+		created, err := c.createTaskFromConfig(ctx, projectID, nil, parent, cfg.Create, automationName, vars)
 		if err != nil || created == nil {
 			return false, nil, err
 		}

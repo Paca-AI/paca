@@ -227,8 +227,9 @@ const (
 	// plain status-field update wouldn't get.
 	ActionUpdateSprint ActionType = "update_sprint"
 	// ActionCreateTask creates a new task as a child of the resolved target
-	// task (the walk's task by default). ActionConfig.Create carries its
-	// fields; Title supports {{variable}} templates such as {{task.title}}.
+	// task (the walk's task by default), or a top-level task when the run
+	// has no task at all (see NodeProvidesTask). ActionConfig.Create carries
+	// its fields; Title supports {{variable}} templates such as {{task.title}}.
 	ActionCreateTask ActionType = "create_task"
 	// ActionAddComment posts an automation-authored comment on the target
 	// task. ActionNotify sends an in-app notification to members.
