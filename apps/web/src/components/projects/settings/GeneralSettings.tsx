@@ -71,6 +71,10 @@ export function GeneralSettings({
 				setPrefixError(t("settings.general.errors.prefixInvalid"));
 				return;
 			}
+			if (code === ApiErrorCode.Forbidden) {
+				setError(t("settings.general.noPermission"));
+				return;
+			}
 			setError(t("settings.general.errors.updateFailed"));
 		},
 	});
