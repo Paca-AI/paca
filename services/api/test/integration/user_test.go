@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
@@ -25,18 +26,24 @@ import (
 
 // integrationAdminID is the subject issueAdminToken signs for. It is not a row
 // in fakeUserRepo (so it never shows up in user listings); rolePermissionStore
-// simply treats it as a user holding the built-in ADMIN role.
+// treats it as a user holding SUPER_ADMIN, the built-in role that manages
+// users (ADMIN may only read them).
 var integrationAdminID = uuid.MustParse("aaaaaaaa-0000-0000-0000-000000000001")
 
-// builtinRoleActions is what each built-in platform role holds after
-// migration 000064 (the legacy SUPER_ADMIN / ADMIN / USER seeds, converted).
-var builtinRoleActions = map[string][]iam.Action{
-	"SUPER_ADMIN": {actionAll},
-	// ADMIN may see the roles but not define or attach them (roles:write /
-	// roles:assign are root-equivalent), and holds no SSO configuration.
-	"ADMIN": {"users:*", iam.ActionRolesRead, "projects:*", iam.ActionSettingsWrite, "agents:*", "plugins:*"},
-	"USER":  {iam.ActionUsersRead},
-}
+// builtinRolePolicies are the built-in platform roles' policies exactly as the
+// API ships them (bootstrap/defaultroles), so these tests cannot drift from
+// the real roles.
+var builtinRolePolicies = func() map[string]*iam.Policy {
+	out := map[string]*iam.Policy{}
+	for _, r := range defaultroles.Platform() {
+		p, err := iam.ParsePolicy(r.Policy)
+		if err != nil {
+			panic("parse shipped role " + r.Name + ": " + err.Error())
+		}
+		out[r.Name] = p
+	}
+	return out
+}()
 
 // rolePermissionStore attaches to each user the built-in platform role their
 // user row names — never a name carried in a token. The users service reads
@@ -54,11 +61,15 @@ func (s *rolePermissionStore) ListGrants(ctx context.Context, p iam.Principal) (
 	}
 	role := ""
 	if userID == integrationAdminID {
-		role = "ADMIN"
+		role = defaultroles.SuperAdmin
 	} else if u, err := s.repo.FindByID(ctx, userID); err == nil {
 		role = u.RoleClaim()
 	}
-	return platformGrant(builtinRoleActions[role]), nil
+	policy, ok := builtinRolePolicies[role]
+	if !ok {
+		return nil, nil
+	}
+	return []iam.Grant{{RoleID: role, Policy: policy}}, nil
 }
 
 func buildUserTestRouter(repo *fakeUserRepo) http.Handler {
@@ -81,11 +92,11 @@ func buildUserTestRouter(repo *fakeUserRepo) http.Handler {
 
 // issueAdminToken issues a JWT for an admin user to authenticate admin routes.
 // The subject is integrationAdminID: what the token may do comes from the
-// ADMIN role rolePermissionStore resolves for it, not from the role claim.
+// SUPER_ADMIN role rolePermissionStore resolves for it, not from the role claim.
 func issueAdminToken(t *testing.T) string {
 	t.Helper()
 	tm := jwttoken.New(testSecret, 15*time.Minute, 168*time.Hour)
-	tok, err := tm.IssueAccess(integrationAdminID.String(), "admin-user", "ADMIN", "fam-admin", false)
+	tok, err := tm.IssueAccess(integrationAdminID.String(), "admin-user", defaultroles.SuperAdmin, "fam-admin", false)
 	if err != nil {
 		t.Fatalf("issue admin token: %v", err)
 	}
@@ -232,8 +243,9 @@ func TestGetMyGlobalPermissions_Unauthorized(t *testing.T) {
 // to the "*" wildcard, which satisfied every check anywhere — project-scoped
 // ones included. /users/me/global-permissions now lists the caller's
 // effective platform-level IAM actions, computed by the same engine that
-// enforces them: ADMIN's are exactly what its role holds — no root-equivalent
-// roles:write / roles:assign / settings.sso:write.
+// enforces them: ADMIN's are exactly what its shipped role holds — reading
+// users and roles but not managing them, and none of the root-equivalent
+// actions.
 func TestGetMyGlobalPermissions_AdminRoleDoesNotIncludeWildcard(t *testing.T) {
 	repo := newFakeUserRepo()
 	hash, err := bcrypt.GenerateFromPassword([]byte("secret123"), bcrypt.MinCost)
@@ -300,24 +312,29 @@ func TestGetMyGlobalPermissions_AdminRoleDoesNotIncludeWildcard(t *testing.T) {
 	}
 
 	for _, want := range []iam.Action{
-		iam.ActionUsersRead, iam.ActionUsersWrite, iam.ActionUsersDelete,
-		iam.ActionRolesRead,
-		iam.ActionProjectsRead, iam.ActionProjectsCreate,
+		iam.ActionUsersRead, iam.ActionRolesRead, iam.ActionServiceAccountsRead,
+		iam.ActionProjectsRead, iam.ActionProjectsCreate, iam.ActionProjectsWrite, iam.ActionProjectsDelete,
 		iam.ActionSettingsWrite,
 		iam.ActionAgentsRead, iam.ActionAgentsWrite,
 		iam.ActionPluginsRead, iam.ActionPluginsWrite,
+		iam.ActionGitIdentitiesManage, iam.ActionFilesRead, iam.ActionFilesWrite,
 	} {
 		if !got[string(want)] {
 			t.Errorf("expected admin actions to include %q, got %v", want, env.Data.Actions)
 		}
 	}
 
-	// ADMIN may see the roles but not define or hand them out: either would
-	// let it give itself the wildcard. Nor may it configure SSO.
+	// ADMIN may see users and roles but not manage them: role writes and
+	// assignment would let it give itself the wildcard, and user writes reset
+	// passwords. Nor may it hold the other root-equivalent actions.
 	for _, unwanted := range []iam.Action{
+		iam.ActionUsersWrite,
+		iam.ActionUsersDelete,
 		iam.ActionRolesWrite,
 		iam.ActionRolesAssign,
+		iam.ActionServiceAccountsWrite,
 		iam.ActionSettingsSSOWrite,
+		iam.ActionSettingsSecurityWrite,
 	} {
 		if got[string(unwanted)] {
 			t.Errorf("expected admin actions to NOT include the root-equivalent %q, got %v", unwanted, env.Data.Actions)

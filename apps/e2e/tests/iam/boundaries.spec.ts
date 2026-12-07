@@ -514,7 +514,7 @@ test.describe("Workspace grants do not reach into projects", () => {
 
 // ─── The built-in ADMIN role ─────────────────────────────────────────────────
 
-test.describe("The built-in ADMIN role runs the workspace but not the roles", () => {
+test.describe("The built-in ADMIN role runs the workspace and every project, but not users or roles", () => {
 	test.beforeEach(async ({ request, context }) => {
 		await authRequest(request);
 		await cleanup(request);
@@ -526,7 +526,7 @@ test.describe("The built-in ADMIN role runs the workspace but not the roles", ()
 		await cleanup(request);
 	});
 
-	test("It manages users, projects, agents and plugins and reads roles, but cannot write or assign them", async ({
+	test("It manages projects, agents and plugins and reads users and roles, but cannot write or assign them", async ({
 		request,
 		playwright,
 	}) => {
@@ -555,6 +555,7 @@ test.describe("The built-in ADMIN role runs the workspace but not the roles", ()
 				(await api.get(`${API_URL}/admin/plugins/marketplace`)).status(),
 			).toBe(200);
 
+			// Users can be read, never created: user management is SUPER_ADMIN's.
 			const created = await api.post(`${API_URL}/admin/users`, {
 				data: {
 					username: name("BYADMIN"),
@@ -562,7 +563,7 @@ test.describe("The built-in ADMIN role runs the workspace but not the roles", ()
 					password: "TempPassword123!",
 				},
 			});
-			expect(created.status(), await created.text()).toBeLessThan(300);
+			expect(created.status(), await created.text()).toBe(403);
 
 			// Roles can be read, never defined or handed out.
 			const newRole = await api.post(`${API_URL}/admin/roles`, {
@@ -592,12 +593,12 @@ test.describe("The built-in ADMIN role runs the workspace but not the roles", ()
 		});
 	});
 
-	test("It reads every project but holds no role inside one", async ({
+	test("It has full access inside every project", async ({
 		request,
 		playwright,
 	}) => {
 		const projectId = await createProject(request, name("ADMINPROJECT"));
-		const taskId = await createTask(request, projectId, "Not for ADMIN");
+		const taskId = await createTask(request, projectId, "Seen by ADMIN");
 		const username = await userWithWorkspaceRole(
 			request,
 			playwright,
@@ -609,33 +610,28 @@ test.describe("The built-in ADMIN role runs the workspace but not the roles", ()
 				await api.get(`${API_URL}/projects`),
 			);
 			expect(list.items.map((p) => p.id)).toContain(projectId);
-			// It opens the project itself, but nothing inside it: lists and
-			// by-id reads of the project's content answer 403 alike.
+			// ADMIN is not a member, yet the project and everything inside it are
+			// open to it: its "*" on project/* is like each project's own Admin.
 			expect((await api.get(`${API_URL}/projects/${projectId}`)).status()).toBe(
 				200,
 			);
-			expect((await listTasks(api, projectId)).status).toBe(403);
+			expect((await listTasks(api, projectId)).status).toBe(200);
 			expect(
 				(
 					await api.get(`${API_URL}/projects/${projectId}/tasks/${taskId}`)
 				).status(),
-			).toBe(403);
-			// Writing inside a project is not something projects:* on the project
-			// collection grants.
-			expect(
-				(
-					await api.post(`${API_URL}/projects/${projectId}/tasks`, {
-						data: { title: "Nope" },
-					})
-				).status(),
-			).toBe(403);
-			expect(
-				(
-					await api.post(`${API_URL}/projects/${projectId}/sprints`, {
-						data: { name: "Nope" },
-					})
-				).status(),
-			).toBe(403);
+			).toBe(200);
+			const task = await api.post(`${API_URL}/projects/${projectId}/tasks`, {
+				data: { title: "By ADMIN" },
+			});
+			expect(task.status(), await task.text()).toBeLessThan(300);
+			const sprint = await api.post(
+				`${API_URL}/projects/${projectId}/sprints`,
+				{
+					data: { name: "By ADMIN" },
+				},
+			);
+			expect(sprint.status(), await sprint.text()).toBeLessThan(300);
 		});
 	});
 });

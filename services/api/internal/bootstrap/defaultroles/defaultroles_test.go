@@ -92,35 +92,96 @@ func TestPlatformRoles(t *testing.T) {
 		t.Errorf("SUPER_ADMIN must be one Allow of * on *, got %+v", sa.Statements)
 	}
 
-	// Only SUPER_ADMIN holds "*"; no named global role reaches project/*
-	// (GHSA-hjcj-373w-vq8m).
-	for _, name := range []string{defaultroles.Admin, defaultroles.User} {
-		p := parse(t, byName[name])
-		for _, s := range p.Statements {
-			if slices.Contains(s.Actions, "*") {
-				t.Errorf("%s holds *", name)
-			}
-			for _, res := range s.Resources {
-				if res == "*" || strings.HasPrefix(res, "project/") {
-					t.Errorf("%s names resource %q; named global roles never reach into projects", name, res)
-				}
+	// USER never reaches a project, and holds "*" nowhere.
+	user0 := parse(t, byName[defaultroles.User])
+	for _, s := range user0.Statements {
+		if slices.Contains(s.Actions, "*") {
+			t.Error("USER holds *")
+		}
+		for _, res := range s.Resources {
+			if res == "*" || strings.HasPrefix(res, "project/") {
+				t.Errorf("USER names resource %q", res)
 			}
 		}
-		if allows(p, "projects:read", "project/"+uuid.NewString()) {
-			t.Errorf("%s reaches a project resource", name)
+	}
+	if allows(user0, "projects:read", "project/"+uuid.NewString()) {
+		t.Error("USER reaches a project resource")
+	}
+
+	// ADMIN holds everything except managing users and workspace roles, and
+	// except the root-equivalent workspace actions (SSO, security settings,
+	// service-account writes), any of which would undo those two exclusions.
+	// It is built from Allow statements only: a Deny would also bind someone
+	// who holds ADMIN together with SUPER_ADMIN. A named action on a platform
+	// root never opens a project (GHSA-hjcj-373w-vq8m): ADMIN reaches projects
+	// only through the explicit AllProjects statement.
+	type stmt struct {
+		actions, resources []string
+	}
+	admin := parse(t, byName[defaultroles.Admin])
+	got := map[string]stmt{}
+	for _, s := range admin.Statements {
+		if s.Effect != iam.EffectAllow || len(s.Conditions) != 0 {
+			t.Errorf("ADMIN statement %s must be an unconditional Allow", s.Sid)
+		}
+		got[s.Sid] = stmt{s.Actions, s.Resources}
+	}
+	all := []string{"*"}
+	want := map[string]stmt{
+		"AllProjects":         {all, []string{"project", "project/*"}},
+		"GlobalAgents":        {all, []string{"agent", "agent/*"}},
+		"Plugins":             {all, []string{"plugin", "plugin/*"}},
+		"WorkspaceSettings":   {all, []string{"settings"}},
+		"GitIdentities":       {all, []string{"git_identity", "git_identity/*"}},
+		"GeneralFiles":        {all, []string{"file", "file/*"}},
+		"ReadUsers":           {[]string{"users:read"}, []string{"user", "user/*"}},
+		"ReadServiceAccounts": {[]string{"service_accounts:read"}, []string{"service_account", "service_account/*"}},
+		"ReadRoles":           {[]string{"roles:read"}, []string{"role", "role/*", "user/*", "agent/*", "service_account/*"}},
+	}
+	if len(got) != len(want) {
+		t.Errorf("ADMIN statements = %v, want %v", got, want)
+	}
+	for sid, w := range want {
+		g, ok := got[sid]
+		if !ok || !slices.Equal(g.actions, w.actions) || !slices.Equal(g.resources, w.resources) {
+			t.Errorf("ADMIN %s = %+v, want %+v", sid, g, w)
 		}
 	}
 
-	// The legacy ADMIN held users.*, global_roles.read, projects.*,
-	// settings.write, agents.* and plugins.* — and deliberately not
-	// global_roles.write/assign or settings.sso.write.
-	admin := parse(t, byName[defaultroles.Admin])
-	if got, want := actionsOf(admin), []string{"agents:*", "files:read", "files:write", "plugins:*", "projects:*", "roles:read", "settings:write", "users:*"}; !slices.Equal(got, want) {
-		t.Errorf("ADMIN actions = %v, want %v", got, want)
+	// Every workspace-level action is allowed on its platform resource except
+	// these; nothing else is held back.
+	withheld := []iam.Action{
+		iam.ActionUsersWrite, iam.ActionUsersDelete,
+		iam.ActionRolesWrite, iam.ActionRolesAssign,
+		iam.ActionServiceAccountsWrite,
+		iam.ActionSettingsSSOWrite, iam.ActionSettingsSecurityWrite,
 	}
-	for _, a := range []string{"roles:write", "roles:assign", "settings.sso:write"} {
-		if allows(admin, a, "role/x") || allows(admin, a, "sso") || allows(admin, a, "user/x") {
-			t.Errorf("ADMIN must not allow %s", a)
+	for _, a := range iam.BuiltinActions() {
+		if iam.PlatformRootFor(string(a)) == "" {
+			continue
+		}
+		res := strings.Replace(iam.PlatformResource(a), "*", uuid.NewString(), 1)
+		if got, want := allows(admin, string(a), res), !slices.Contains(withheld, a); got != want {
+			t.Errorf("ADMIN %s on %s = %v, want %v", a, res, got, want)
+		}
+	}
+
+	// Inside projects ADMIN is like each project's own Admin role, including
+	// the project's roles and members.
+	pid := "project/" + uuid.NewString()
+	for _, c := range []struct{ action, resource string }{
+		{"projects:write", pid},
+		{"projects:delete", pid},
+		{"project.members:write", pid},
+		{"roles:write", pid + "/role/" + uuid.NewString()},
+		{"roles:assign", pid + "/role/" + uuid.NewString()},
+		{"tasks:write", pid + "/task/" + uuid.NewString()},
+		{"environments:connect", pid + "/environment/" + uuid.NewString()},
+		{"roles:read", "user/" + uuid.NewString()},
+		{"roles:read", "agent/" + uuid.NewString()},
+	} {
+		if !allows(admin, c.action, c.resource) {
+			t.Errorf("ADMIN must allow %s on %s", c.action, c.resource)
 		}
 	}
 

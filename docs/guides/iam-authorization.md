@@ -218,12 +218,12 @@ A project's Roles page lists the project's own roles plus the workspace roles al
 
 ## Built-in roles
 
-Paca ships these roles. Startup creates any that is missing and **never overwrites** an existing role's policy or description, so your edits survive restarts and upgrades. Built-in roles are **editable** by anyone allowed to write roles but **cannot be deleted** (`409 ROLE_IS_SYSTEM`).
+Paca ships these roles. Startup creates any that is missing and **resets** an existing one to the shipped policy and description whenever they differ, so the built-in roles always match the release. Built-in roles are **editable** by anyone allowed to write roles, but an edit lasts only until the next restart: for a custom policy, create a role with another name. They **cannot be deleted** (`409 ROLE_IS_SYSTEM`).
 
 | Role | Kind | Policy |
 |---|---|---|
 | `SUPER_ADMIN` | Platform, system | `*` on `*`. The only role seeded with the root-equivalent actions. |
-| `ADMIN` | Platform, system | Runs the workspace: `agents:*`, `plugins:*`, `projects:*`, `users:*`, `settings:write` and `roles:read`, on the platform roots (`user`, `user/*`, `role`, `role/*`, `plugin`, `plugin/*`, `settings`, `sso`, `agent`, `agent/*`, `project`). It can read roles but not define or assign them. `users:*` includes `users:write`, which can reset any password, so grant `ADMIN` with that in mind. |
+| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities and general files; read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It cannot create, edit or delete users, define or assign workspace roles, or hold the root-equivalent `service_accounts:write`, `settings.sso:write` and `settings.security:write`, any of which would undo those limits; those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
 | `USER` | Platform, system, **default** | `users:read` on the platform roots. Every new user and new global agent starts with the default role. |
 | `Admin` | Project, system | `projects:read` on the project and `*` on `project/<id>/*`. |
 | `Editor` | Project | `projects:read` on the project; read/write on agents, annotations (including resolve), conversations, docs, environments (including connect), sprints, tasks, views and workflows, plus `project.members:read`, on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
@@ -294,7 +294,7 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 5. A project-scoped attachment only ever acts inside its project.
 6. A project-owned role may name only its own project; a template (`project/*` only) attaches per project only.
 7. Conditions use declared attributes; all must hold; missing attribute: positive false, negated true.
-8. Built-in roles are editable, not deletable; seeding never overwrites your edits.
+8. Built-in roles are editable, not deletable; startup resets them to the shipped policy, so put custom policies in a role with another name.
 9. You cannot save a role granting what you do not hold; assigning a role needs `roles:assign` on that role's resource (PassRole style), and the last full-access holder cannot be removed.
 10. Use Simulate (`POST /roles/simulate`) before you save a policy you are unsure about.
 
