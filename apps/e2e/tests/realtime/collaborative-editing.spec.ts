@@ -11,6 +11,7 @@ import {
 	type APIRequestContext,
 	type Browser,
 	expect,
+	type Locator,
 	type Page,
 	test,
 } from "@playwright/test";
@@ -106,18 +107,49 @@ const KEY_DOC_START = IS_MAC ? "Meta+ArrowUp" : "Control+Home";
 const KEY_DOC_END = IS_MAC ? "Meta+ArrowDown" : "Control+End";
 const KEY_LINE_END = IS_MAC ? "Meta+ArrowRight" : "End";
 
+/**
+ * Clicks `block`, then presses `key` until the caret sits at the block's start
+ * or end. A key pressed once is not enough: on WebKit the click places its own
+ * caret after the key has run, and the text then lands mid-word.
+ */
+async function caretToEdge(
+	page: Page,
+	block: Locator,
+	edge: "start" | "end",
+	key: string,
+) {
+	await block.click();
+	await expect(async () => {
+		await page.keyboard.press(key);
+		const atEdge = await block.evaluate((el, edge) => {
+			const sel = window.getSelection();
+			if (!sel?.rangeCount || !sel.isCollapsed) return false;
+			if (!sel.focusNode || !el.contains(sel.focusNode)) return false;
+			const rest = document.createRange();
+			if (edge === "end") {
+				rest.setStart(sel.focusNode, sel.focusOffset);
+				rest.setEnd(el, el.childNodes.length);
+			} else {
+				rest.setStart(el, 0);
+				rest.setEnd(sel.focusNode, sel.focusOffset);
+			}
+			return rest.toString().length === 0;
+		}, edge);
+		expect(atEdge).toBe(true);
+	}).toPass({ timeout: 5_000 });
+}
+
 /** Types at the end of the editor's last paragraph. */
 async function typeAtEnd(page: Page, text: string) {
-	const editor = editorOf(page);
-	await editor.locator(".bn-block-content").last().click();
-	await page.keyboard.press(KEY_DOC_END);
+	const block = editorOf(page).locator(".bn-block-content").last();
+	await caretToEdge(page, block, "end", KEY_DOC_END);
 	await page.keyboard.type(text);
 }
 
 /** Types at the start of the editor's first paragraph. */
 async function typeAtStart(page: Page, text: string) {
-	await editorOf(page).locator(".bn-block-content").first().click();
-	await page.keyboard.press(KEY_DOC_START);
+	const block = editorOf(page).locator(".bn-block-content").first();
+	await caretToEdge(page, block, "start", KEY_DOC_START);
 	await page.keyboard.type(text);
 }
 
@@ -143,8 +175,8 @@ async function holdSaves(page: Page) {
 
 /** Types at the end of the editor's n-th block (0-based). */
 async function typeInBlock(page: Page, n: number, text: string) {
-	await editorOf(page).locator(".bn-block-content").nth(n).click();
-	await page.keyboard.press(KEY_LINE_END);
+	const block = editorOf(page).locator(".bn-block-content").nth(n);
+	await caretToEdge(page, block, "end", KEY_LINE_END);
 	await page.keyboard.type(text);
 }
 

@@ -12,6 +12,25 @@ import { router } from "./router";
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Root element not found");
 
+// A lazy chunk or its stylesheet that fails to load (a transient network
+// error, or a tab still holding the previous deploy's chunk names) would leave
+// the page on "Something went wrong" until the user retries. Reload once to
+// fetch the current ones; not again within a minute, so a chunk that keeps
+// failing shows the error instead of reloading in a loop.
+const PRELOAD_RELOAD_KEY = "paca:preload-error-reload-at";
+window.addEventListener("vite:preloadError", (event) => {
+	try {
+		const last = Number(sessionStorage.getItem(PRELOAD_RELOAD_KEY) ?? 0);
+		if (Date.now() - last < 60_000) return;
+		sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
+	} catch {
+		// No sessionStorage: no way to tell a first failure from a loop.
+		return;
+	}
+	event.preventDefault();
+	window.location.reload();
+});
+
 // Kick off "who am I" and "branding" as early as physically possible. Both
 // are needed for the very first render — the former by _authenticated's
 // beforeLoad guard, the latter by BrandingEffects at the root — but without

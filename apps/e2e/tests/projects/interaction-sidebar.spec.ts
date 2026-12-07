@@ -175,6 +175,11 @@ function sidebarEntry(page: Page, name: string): Locator {
  * DataTransfer object — matching what our onDragStart handlers set.
  */
 async function dragElementTo(page: Page, source: Locator, target: Locator): Promise<void> {
+  // Mouse events land on screen coordinates: a source that sits at the bottom
+  // edge (below the view header and quick filter bar) would be pressed
+  // off-screen, which WebKit ignores. The sidebar target stays put.
+  await source.scrollIntoViewIfNeeded();
+  await target.scrollIntoViewIfNeeded();
   const sourceBB = await source.boundingBox();
   const targetBB = await target.boundingBox();
   if (!sourceBB || !targetBB) throw new Error('Could not obtain bounding boxes for drag');
@@ -190,6 +195,12 @@ async function dragElementTo(page: Page, source: Locator, target: Locator): Prom
   await page.mouse.move(startX + 5, startY, { steps: 3 });
   // Sweep to the target in fine steps so dragover fires on every element along the path
   await page.mouse.move(endX, endY, { steps: 40 });
+  // WebKit fires dragover on its own timer, not per mouse move: releasing right
+  // away drops on whatever it last reported (short of the target, which then
+  // never accepted the drop). Hover on the target until it has.
+  await page.mouse.move(endX + 1, endY, { steps: 2 });
+  await page.waitForTimeout(150);
+  await page.mouse.move(endX, endY, { steps: 2 });
   await page.mouse.up();
 }
 

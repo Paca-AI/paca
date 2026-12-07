@@ -19,7 +19,7 @@ import {
 	RESTRICTED_PASSWORD,
 	signIn,
 } from "../helpers/e2e-api";
-import { putPolicy, rawLogin, restorePolicy } from "../helpers/mfa";
+import { enforcePolicy, rawLogin, restorePolicy } from "../helpers/mfa";
 import { addVirtualAuthenticator } from "../helpers/passkey";
 
 const PREFIX = "E2E_PASSKEY_";
@@ -226,7 +226,7 @@ test.describe("When policy requires two-step verification", () => {
 			fullName: username,
 			roles: [role],
 		});
-		const saved = await putPolicy(request, {
+		const saved = await enforcePolicy(request, {
 			privileged_roles: [role],
 			require_mfa: true,
 			ip_allow_list: [],

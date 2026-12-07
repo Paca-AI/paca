@@ -221,6 +221,15 @@ function listItem(page: Page, text: string): Locator {
 	return page.getByRole("link", { name: new RegExp(escapeRegExp(text)) });
 }
 
+/** The whole list card around an item's link. The conversation link holds only
+ *  the name (it is stretched over the card), so the status badge, trigger
+ *  label and "More actions" button sit beside it, in the card. */
+function listCard(page: Page, text: string): Locator {
+	return listItem(page, text).locator(
+		"xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' group ')][1]",
+	);
+}
+
 function composerInput(page: Page): Locator {
 	return page.getByRole("textbox", { name: "Message input" });
 }
@@ -242,7 +251,7 @@ async function openItemMenu(
 	itemText: string,
 	action: "Rename" | "Delete",
 ): Promise<void> {
-	const item = listItem(page, itemText).locator("..");
+	const item = listCard(page, itemText);
 	await item.hover();
 	await item.getByRole("button", { name: "More actions" }).click();
 	await page.getByRole("menuitem", { name: action, exact: true }).click();
@@ -333,7 +342,7 @@ test.describe("Project-scoped conversations list", () => {
 
 		await page.goto(projectConversationsUrl(projectId));
 
-		const item = listItem(page, agent.name);
+		const item = listCard(page, agent.name);
 		await expect(item).toBeVisible();
 		await expect(item).toContainText("Chat");
 		await expect(item).toContainText(
@@ -359,7 +368,7 @@ test.describe("Project-scoped conversations list", () => {
 
 		await page.goto(projectConversationsUrl(projectId));
 
-		await expect(listItem(page, agent.name)).toContainText("Task");
+		await expect(listCard(page, agent.name)).toContainText("Task");
 	});
 
 	test("A conversation triggered by an automation with no human actor is labelled Automation", async ({
@@ -381,7 +390,7 @@ test.describe("Project-scoped conversations list", () => {
 
 		await page.goto(projectConversationsUrl(projectId));
 
-		await expect(listItem(page, agent.name)).toContainText("Automation");
+		await expect(listCard(page, agent.name)).toContainText("Automation");
 	});
 
 	test("Filtering the list by agent narrows the visible conversations", async ({
@@ -530,7 +539,9 @@ test.describe("Conversations permissions in a project", () => {
 			page.getByRole("button", { name: "New conversation" }),
 		).toHaveCount(0);
 		await expect(
-			item.locator("..").getByRole("button", { name: "More actions" }),
+			listCard(page, "E2E_CONV_PERM_SHARED").getByRole("button", {
+				name: "More actions",
+			}),
 		).toHaveCount(0);
 	});
 

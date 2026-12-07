@@ -280,6 +280,37 @@ function toThreadMessage(
 	};
 }
 
+/** How far a message part has grown: streamed chunks are appended to the last
+ *  text or reasoning part instead of adding a part, and a tool call fills in
+ *  its arguments and result in place. */
+function partSize(part: unknown): number {
+	if (!part || typeof part !== "object") return 0;
+	const p = part as { text?: unknown; argsText?: unknown; result?: unknown };
+	let size = 0;
+	if (typeof p.text === "string") size += p.text.length;
+	if (typeof p.argsText === "string") size += p.argsText.length;
+	if (p.result !== undefined) size += 1;
+	return size;
+}
+
+/**
+ * A key that changes whenever the newest message changes: a message added, its
+ * status flipping, or its reply growing. The part count alone is not enough,
+ * since a streaming reply grows inside its last part. The conversation view
+ * re-pins to the tail on every change while the reader is at the bottom.
+ */
+export function threadTailKey(messages: readonly ChatMessage[]): string {
+	const last = messages.at(-1);
+	if (!last) return "";
+	return [
+		messages.length,
+		last.id,
+		last.content.length,
+		partSize(last.content.at(-1)),
+		last.status ?? "",
+	].join(":");
+}
+
 /**
  * Whether the *current* turn's environment is ready — services/agent-runner
  * persists an `environment_ready` marker right before every session/prompt

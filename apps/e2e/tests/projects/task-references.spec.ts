@@ -1,13 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { AUTH_FILE } from "../../playwright.config";
 import {
 	API_URL,
 	authRequest,
 	createProject,
 	newRunId,
+	signIn,
 } from "../helpers/e2e-api";
-
-test.use({ storageState: AUTH_FILE });
 
 const blocks = (text: string) => [
 	{ type: "paragraph", content: [{ type: "text", text, styles: {} }] },
@@ -18,6 +16,9 @@ test("edits descriptions normally and deliberately opens verified task reference
 	context,
 	request,
 }) => {
+	// Signs in afresh: the session global-setup saved is long gone (or revoked)
+	// by the time this spec runs late in the suite.
+	await signIn(page);
 	await authRequest(request);
 	const projectId = await createProject(request, `E2E_REFS_${newRunId()}`);
 	const tasksUrl = `${API_URL}/projects/${projectId}/tasks`;
