@@ -1301,6 +1301,52 @@ func TestTaskHandler_ListAssignedToMe_ResolvesMemberIDsAcrossProjects(t *testing
 	}
 }
 
+// A project deleted between listing the caller's projects and reading its
+// members drops out of the list instead of failing the whole request.
+func TestTaskHandler_ListAssignedToMe_SkipsProjectDeletedMidRequest(t *testing.T) {
+	userID := uuid.New()
+	kept := &projectdom.Project{ID: uuid.New(), Name: "Kept"}
+	gone := &projectdom.Project{ID: uuid.New(), Name: "Gone"}
+	memberInKept := uuid.New()
+
+	projectSvc := &mockProjectSvc{
+		listAccessible: func(context.Context, uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+			return []*projectdom.Project{kept, gone}, 2, nil
+		},
+		listAllMembers: func(_ context.Context, projectID uuid.UUID) ([]*projectdom.ProjectMember, error) {
+			if projectID == gone.ID {
+				return nil, projectdom.ErrNotFound
+			}
+			return []*projectdom.ProjectMember{
+				{ID: memberInKept, ProjectID: kept.ID, AccountID: userID},
+			}, nil
+		},
+	}
+	taskSvc := newFakeTaskSvc()
+	_, _ = taskSvc.CreateTask(context.Background(), taskdom.CreateTaskInput{
+		ProjectID: kept.ID, Title: "Mine", AssigneeIDs: []uuid.UUID{memberInKept},
+	})
+
+	r := buildAssignedToMeRouter(taskSvc, projectSvc, userID)
+	w := doTaskRequest(r, http.MethodGet, "/users/me/tasks", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var env struct {
+		Data struct {
+			Items []struct {
+				Title string `json:"title"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(env.Data.Items) != 1 || env.Data.Items[0].Title != "Mine" {
+		t.Fatalf("expected only the kept project's task, got %+v", env.Data.Items)
+	}
+}
+
 func TestTaskHandler_ListAssignedToMe_NoProjectsReturnsEmptyList(t *testing.T) {
 	userID := uuid.New()
 	projectSvc := &mockProjectSvc{

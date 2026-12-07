@@ -69,6 +69,55 @@ describe("MemberDirectory", () => {
 		expect(listener).toHaveBeenCalled();
 	});
 
+	it("does not notify subscribers when a lookup changes nothing they read", async () => {
+		const spy = vi
+			.spyOn(projectApi, "listProjectMembers")
+			.mockResolvedValue(page([member({})]));
+		const dir = new MemberDirectory("p");
+		dir.seed([member({})]);
+		const listener = vi.fn();
+		dir.subscribe(listener);
+
+		// Not a member: `get` answered undefined before the lookup and still does.
+		spy.mockResolvedValueOnce(page([]));
+		dir.get("gone");
+		await vi.runAllTimersAsync();
+		// A lookup that only confirms the cached record (here: asked for by its
+		// other id, which the seed already stored).
+		spy.mockResolvedValueOnce(page([member({})]));
+		dir.get("stale-alias");
+		await vi.runAllTimersAsync();
+		// A failed lookup.
+		spy.mockRejectedValueOnce(new Error("boom"));
+		dir.get("down");
+		await vi.runAllTimersAsync();
+
+		expect(spy).toHaveBeenCalledTimes(3);
+		expect(listener).not.toHaveBeenCalled();
+	});
+
+	it("notifies subscribers when a member they could read is gone", async () => {
+		vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+		const spy = vi
+			.spyOn(projectApi, "listProjectMembers")
+			.mockResolvedValue(page([member({})]));
+		const dir = new MemberDirectory("p");
+		dir.get("m1");
+		await vi.runAllTimersAsync();
+		expect(dir.get("m1")?.username).toBe("alice");
+
+		const listener = vi.fn();
+		dir.subscribe(listener);
+		spy.mockResolvedValue(page([]));
+		// Past the freshness window, the next read looks it up again.
+		vi.setSystemTime(new Date("2026-01-01T00:06:00Z"));
+		dir.get("m1");
+		await vi.runAllTimersAsync();
+
+		expect(listener).toHaveBeenCalledTimes(1);
+		expect(dir.get("m1")).toBeUndefined();
+	});
+
 	it("retries failed lookups only after the retry delay", async () => {
 		const spy = vi
 			.spyOn(projectApi, "listProjectMembers")
@@ -123,6 +172,34 @@ describe("MemberDirectory", () => {
 		dir.seed([{ ...signed("ccc"), full_name: "Alice B" }]);
 		expect(listener).toHaveBeenCalledTimes(2);
 		expect(dir.get("m1")?.full_name).toBe("Alice B");
+	});
+
+	it("keeps a known member's roles when a task embed (which has none) re-seeds it", () => {
+		const dir = new MemberDirectory("p");
+		const listener = vi.fn();
+		dir.subscribe(listener);
+		const roles = [{ id: "r1", name: "Admin" }];
+
+		dir.seed([member({ roles })]);
+		expect(listener).toHaveBeenCalledTimes(1);
+		const full = dir.get("m1");
+
+		// Pages of tasks and pages of members keep arriving in turn.
+		dir.seedEmbedded([member({ roles: [] })]);
+		dir.seed([member({ roles })]);
+		dir.seedEmbedded([member({ roles: [] })]);
+		expect(listener).toHaveBeenCalledTimes(1);
+		expect(dir.get("m1")).toBe(full);
+
+		// What an embed does carry still goes through.
+		dir.seedEmbedded([member({ roles: [], full_name: "Alice B" })]);
+		expect(listener).toHaveBeenCalledTimes(2);
+		expect(dir.get("m1")?.full_name).toBe("Alice B");
+		expect(dir.get("m1")?.roles).toEqual(roles);
+
+		// A member not known yet is taken as embedded.
+		dir.seedEmbedded([member({ id: "m2", user_id: "u2", roles: [] })]);
+		expect(dir.get("m2")?.roles).toEqual([]);
 	});
 
 	it("takes a re-signed avatar URL once the kept one is old", () => {

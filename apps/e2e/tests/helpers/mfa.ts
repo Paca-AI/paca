@@ -1,5 +1,14 @@
 import { createHmac } from "node:crypto";
 import {
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
 	type APIRequest,
 	type APIRequestContext,
 	type APIResponse,
@@ -138,7 +147,11 @@ export const DEFAULT_POLICY: Policy = {
 	ip_allow_list: [],
 };
 
-/** Admin-only: replaces the instance login policy. */
+/**
+ * Admin-only: sends a login policy without taking the policy lock. Use it only
+ * for writes that are expected to be refused (400/403), which change nothing;
+ * a test that really changes the policy uses `enforcePolicy`.
+ */
 export async function putPolicy(
 	admin: APIRequestContext,
 	policy: Policy,
@@ -146,10 +159,74 @@ export async function putPolicy(
 	return admin.put(`${API_URL}/admin/auth-security`, { data: policy });
 }
 
-/** Puts the instance policy back to its install default (nothing enforced). */
+// The login policy is instance-wide, and spec files run on parallel workers
+// (separate processes), so two tests that each enforce their own policy would
+// overwrite each other's. A directory created with mkdir is an atomic
+// cross-process lock: the worker that enforces a policy holds it until it calls
+// `restorePolicy`.
+const POLICY_LOCK = join(tmpdir(), "paca-e2e-login-policy.lock");
+const POLICY_LOCK_STALE_MS = 120_000;
+let holdsPolicyLock = false;
+
+function lockIsStale(): boolean {
+	try {
+		const pid = Number(readFileSync(join(POLICY_LOCK, "pid"), "utf8"));
+		if (pid) {
+			try {
+				process.kill(pid, 0);
+			} catch {
+				return true; // its holder is gone (a crashed or killed run)
+			}
+		}
+		return Date.now() - statSync(POLICY_LOCK).mtimeMs > POLICY_LOCK_STALE_MS;
+	} catch {
+		return false; // being created or removed right now: just retry
+	}
+}
+
+async function acquirePolicyLock(): Promise<void> {
+	if (holdsPolicyLock) return;
+	for (;;) {
+		try {
+			mkdirSync(POLICY_LOCK);
+			writeFileSync(join(POLICY_LOCK, "pid"), String(process.pid));
+			holdsPolicyLock = true;
+			return;
+		} catch (err) {
+			if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+			if (lockIsStale()) rmSync(POLICY_LOCK, { recursive: true, force: true });
+			else await new Promise((resolve) => setTimeout(resolve, 200));
+		}
+	}
+}
+
+/**
+ * Enforces `policy` on the instance for the rest of this test. Waits until no
+ * other worker is enforcing one; the caller must `restorePolicy` afterwards
+ * (in an afterEach or a finally) to hand it back.
+ */
+export async function enforcePolicy(
+	admin: APIRequestContext,
+	policy: Policy,
+): Promise<APIResponse> {
+	await acquirePolicyLock();
+	return putPolicy(admin, policy);
+}
+
+/**
+ * Puts the instance policy back to its install default (nothing enforced) and
+ * releases the lock. Does nothing unless this worker enforced a policy, so it
+ * never resets a policy another worker's test is relying on.
+ */
 export async function restorePolicy(admin: APIRequestContext): Promise<void> {
-	await authRequest(admin);
-	await putPolicy(admin, DEFAULT_POLICY);
+	if (!holdsPolicyLock) return;
+	try {
+		await authRequest(admin);
+		await putPolicy(admin, DEFAULT_POLICY);
+	} finally {
+		rmSync(POLICY_LOCK, { recursive: true, force: true });
+		holdsPolicyLock = false;
+	}
 }
 
 export async function setUserCidrs(
