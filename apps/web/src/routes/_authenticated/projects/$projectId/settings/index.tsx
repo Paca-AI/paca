@@ -29,6 +29,7 @@ import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { RemoteComponent } from "@/lib/plugins/loader";
 import { usePluginRegistry } from "@/lib/plugins/registry";
 import { projectQueryOptions } from "@/lib/project-api";
+import { canEditProjectSettings } from "@/lib/project-settings-permissions";
 import {
 	pluginSectionId,
 	resolveSectionFromHash,
@@ -111,8 +112,10 @@ function SettingsPage() {
 
 	const canDelete =
 		hasPermission("projects:delete") || hasProjectPermission("projects:delete");
-	const canEditProject =
-		hasPermission("projects:write") || hasProjectPermission("projects:write");
+	const canEditProject = canEditProjectSettings(
+		hasPermission("projects:write"),
+		hasProjectPermission("projects:write"),
+	);
 	const canManageRoles =
 		hasPermission("roles:write") || hasProjectPermission("roles:write");
 	// Each schema area has its own write permission, independent of
