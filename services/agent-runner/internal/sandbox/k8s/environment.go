@@ -596,7 +596,7 @@ func infraEnvKeysFor(cfg sandbox.EnvironmentConfig, existing map[string]string) 
 	if cfg.Env["GOOSE_PROVIDER"] == "" || cfg.Env["GOOSE_PROVIDER"] != existing["GOOSE_PROVIDER"] {
 		return pacaInfraEnvKeys
 	}
-	keys := append(append([]string(nil), pacaInfraEnvKeys...), "GOOSE_MODEL", "OPENAI_HOST")
+	keys := append(append([]string(nil), pacaInfraEnvKeys...), "GOOSE_MODEL", "OPENAI_HOST", "ANTHROPIC_HOST")
 	if cfg.LLMKeyEnvVar != "" {
 		keys = append(keys, cfg.LLMKeyEnvVar)
 	}

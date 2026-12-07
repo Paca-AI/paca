@@ -117,6 +117,29 @@ func TestResolveProviderEnv_NewDirectProvidersResolveToThemselves(t *testing.T) 
 	}
 }
 
+func TestResolveProviderHostEnv(t *testing.T) {
+	cases := []struct {
+		name        string
+		llmProvider string
+		baseURL     string
+		wantEnvVar  string
+	}{
+		{name: "anthropic", llmProvider: "Anthropic", baseURL: "https://anthropic.example", wantEnvVar: "ANTHROPIC_HOST"},
+		{name: "openai", llmProvider: "openai", baseURL: "https://openai.example", wantEnvVar: "OPENAI_HOST"},
+		{name: "unknown fallback", llmProvider: "custom-provider", baseURL: "https://gateway.example", wantEnvVar: "OPENAI_HOST"},
+		{name: "empty base URL", llmProvider: "anthropic", wantEnvVar: ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			envVar, value := resolveProviderHostEnv(c.llmProvider, c.baseURL)
+			if envVar != c.wantEnvVar || value != c.baseURL {
+				t.Errorf("resolveProviderHostEnv(%q, %q) = (%q, %q), want (%q, %q)",
+					c.llmProvider, c.baseURL, envVar, value, c.wantEnvVar, c.baseURL)
+			}
+		})
+	}
+}
+
 // TestResolveCLIProviderEnv_SetsISSandbox is a regression test for a live
 // incident: GOOSE_MODE=auto makes Goose's claude-code provider spawn
 // `claude` with --dangerously-skip-permissions (see

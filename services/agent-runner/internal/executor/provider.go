@@ -171,6 +171,20 @@ func resolveProviderEnv(llmProvider string) (gooseProvider, apiKeyEnvVar string)
 	return provider, envVar
 }
 
+// resolveProviderHostEnv maps a custom base URL to Goose's provider host
+// environment variable. Anthropic uses its dedicated host variable; every
+// other provider uses the OpenAI-compatible host override. An empty base URL
+// does not add a host override.
+func resolveProviderHostEnv(llmProvider, baseURL string) (envVar, value string) {
+	if baseURL == "" {
+		return "", ""
+	}
+	if strings.EqualFold(llmProvider, "anthropic") {
+		return "ANTHROPIC_HOST", baseURL
+	}
+	return "OPENAI_HOST", baseURL
+}
+
 // gooseCLIProviderID translates a Paca cli_provider value onto the
 // GOOSE_PROVIDER id Goose actually spawns for it, for the two cases where
 // they diverge — the CLI-providers counterpart to gooseProviderID above.

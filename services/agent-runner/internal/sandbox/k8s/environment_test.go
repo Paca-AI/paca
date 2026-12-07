@@ -880,6 +880,37 @@ func TestEnsureEnvironmentInfraEnv_RefreshesSameProviderLLMKeys(t *testing.T) {
 	}
 }
 
+// TestEnsureEnvironmentInfraEnv_RefreshesAnthropicHost exercises provider-specific
+// host reconciliation and removal for an existing static environment.
+func TestEnsureEnvironmentInfraEnv_RefreshesAnthropicHost(t *testing.T) {
+	const name = "paca-env-env7"
+	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, []corev1.EnvVar{
+		{Name: "GOOSE_PROVIDER", Value: "anthropic"},
+		{Name: "ANTHROPIC_HOST", Value: "https://old.example"},
+	}))
+	cfg := sandbox.EnvironmentConfig{
+		Env: map[string]string{
+			"GOOSE_PROVIDER":    "anthropic",
+			"ANTHROPIC_HOST":    "https://new.example",
+			"ANTHROPIC_API_KEY": "sk-new",
+		},
+		LLMKeyEnvVar: "ANTHROPIC_API_KEY",
+	}
+	if err := m.ensureEnvironmentInfraEnv(context.Background(), name, cfg); err != nil {
+		t.Fatalf("ensureEnvironmentInfraEnv refresh: %v", err)
+	}
+	if got := envMapOf(t, m, name)["ANTHROPIC_HOST"]; got != "https://new.example" {
+		t.Errorf("deployment env[ANTHROPIC_HOST] = %q, want https://new.example", got)
+	}
+	delete(cfg.Env, "ANTHROPIC_HOST")
+	if err := m.ensureEnvironmentInfraEnv(context.Background(), name, cfg); err != nil {
+		t.Fatalf("ensureEnvironmentInfraEnv remove: %v", err)
+	}
+	if _, ok := envMapOf(t, m, name)["ANTHROPIC_HOST"]; ok {
+		t.Error("deployment env[ANTHROPIC_HOST] remains after host removal")
+	}
+}
+
 // TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers is the
 // other half of the gate: a model id, key var and base URL belonging to a
 // different provider than the one the Pod is frozen to are meaningless

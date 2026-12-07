@@ -444,7 +444,7 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 // buildAgentContainerEnv resolves the container-level environment
 // variables derived from cfg's LLM/env-var configuration —
 // GOOSE_PROVIDER/GOOSE_MODEL/the provider's own API key env var,
-// OPENAI_HOST for a custom base URL, and every one of cfg.EnvVars,
+// the provider-specific custom base URL, and every one of cfg.EnvVars,
 // decrypted. Shared between coldStart (a fresh disposable sandbox, applied
 // once) and coldStartEnvironment (re-applied on every StartEnvironment
 // call against a static environment's already-running container — see
@@ -467,13 +467,8 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 		"GOOSE_MODEL":    cfg.LLMModel,
 		apiKeyEnvVar:     apiKey,
 	}
-	if cfg.LLMBaseURL != "" {
-		// Only meaningful for the openai-routed fallback path (see
-		// resolveProviderEnv) — OPENAI_HOST is the env var confirmed
-		// against a real goose serve in the protocol spike. A custom base
-		// URL for a *named* provider (e.g. a private Anthropic-compatible
-		// gateway) isn't wired here; extend this once that case is real.
-		containerEnv["OPENAI_HOST"] = cfg.LLMBaseURL
+	if envVar, value := resolveProviderHostEnv(cfg.LLMProvider, cfg.LLMBaseURL); envVar != "" {
+		containerEnv[envVar] = value
 	}
 
 	for _, ev := range cfg.EnvVars {
