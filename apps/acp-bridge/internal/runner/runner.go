@@ -506,14 +506,7 @@ func (r *Runner) reportFinishedIfRequested(state *conversationState, conversatio
 	requested := state.finishRequested
 	state.mu.Unlock()
 	if requested {
-		state.mu.Lock()
-		producedOutput := state.turnProducedOutput
-		state.mu.Unlock()
-		errMsg := ""
-		if !producedOutput {
-			errMsg = "I wasn't able to generate a reply for this message. This can happen if the agent returned early without output or the LLM provider was rate-limited, out of credits, or had a temporary outage. Please try again in a moment."
-		}
-		r.reportStatus(state, conversationID, projectID, "finished", errMsg)
+		r.reportStatus(state, conversationID, projectID, "finished", "")
 	}
 	return requested
 }
@@ -734,14 +727,8 @@ func (r *Runner) evictIdle(now time.Time) {
 	}
 }
 
-// handleUpdate is the ACP client's onUpdate callback for one conversation.
-// Text-bearing kinds are paragraph-buffered (see chunkBuffer); everything
-// else is forwarded as its own event, flushing any pending text first so
-// the persisted order matches the order things actually happened in. Called
-// synchronously on the ACP client's own stdout-reading goroutine (see
-// acpclient.Spawn's doc comment), so everything reachable from here enqueues
-// onto state.outbound (see ensureOutbound) rather than ever calling
-// bridge.SendFunc directly.
+// isMetadataUpdate reports whether an ACP update kind is session metadata
+// rather than agent-produced turn output.
 func isMetadataUpdate(kind string) bool {
 	switch kind {
 	case "available_commands_update",
@@ -754,6 +741,14 @@ func isMetadataUpdate(kind string) bool {
 	}
 }
 
+// handleUpdate is the ACP client's onUpdate callback for one conversation.
+// Text-bearing kinds are paragraph-buffered (see chunkBuffer); everything
+// else is forwarded as its own event, flushing any pending text first so
+// the persisted order matches the order things actually happened in. Called
+// synchronously on the ACP client's own stdout-reading goroutine (see
+// acpclient.Spawn's doc comment), so everything reachable from here enqueues
+// onto state.outbound (see ensureOutbound) rather than ever calling
+// bridge.SendFunc directly.
 func (r *Runner) handleUpdate(state *conversationState, conversationID, projectID string, u acpclient.Update) {
 	if u.Kind == "agent_message_chunk" || u.Kind == "agent_thought_chunk" {
 		text := extractChunkText(u.Raw)

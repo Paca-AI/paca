@@ -861,6 +861,9 @@ func TestEndToEndPauseReportsFinished(t *testing.T) {
 	if msg["conversation_id"] != "conv-1" {
 		t.Fatalf("finished status for %v, want conv-1", msg["conversation_id"])
 	}
+	if errMsg, ok := msg["error_message"]; ok && errMsg != "" {
+		t.Fatalf("unexpected error_message on paused turn: %v", errMsg)
+	}
 	waitForTurnEnd(t, state)
 }
 
