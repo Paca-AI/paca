@@ -1024,6 +1024,68 @@ export async function deleteTask(
 	await apiClient.instance.delete(`/projects/${projectId}/tasks/${taskId}`);
 }
 
+/** How many tasks one bulk request may name (the API's limit). */
+export const MAX_BULK_TASKS = 500;
+
+/** One change applied to every task of a bulk update. `assignee_ids`
+ *  replaces each task's assignees; `add_assignee_ids` adds to them. */
+export type BulkTaskChanges = Partial<{
+	status_id: string | null;
+	sprint_id: string | null;
+	task_type_id: string | null;
+	parent_task_id: string | null;
+	importance: number;
+	story_points: number | null;
+	assignee_ids: string[];
+	add_assignee_ids: string[];
+	custom_fields: Record<string, unknown>;
+	start_date: string | null;
+	due_date: string | null;
+}>;
+
+/** A task a bulk request did not change, with the error a single request
+ *  for it would have answered. */
+export interface BulkTaskFailure {
+	task_id: string;
+	error_code: string;
+	error: string;
+	error_details?: Record<string, string>;
+}
+
+export interface BulkUpdateResult {
+	updated: Task[];
+	failed: BulkTaskFailure[];
+}
+
+export interface BulkDeleteResult {
+	deleted: string[];
+	failed: BulkTaskFailure[];
+}
+
+export async function bulkUpdateTasks(
+	projectId: string,
+	taskIds: string[],
+	changes: BulkTaskChanges,
+): Promise<BulkUpdateResult> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<BulkUpdateResult>
+	>(`/projects/${projectId}/tasks/bulk-update`, {
+		task_ids: taskIds,
+		...changes,
+	});
+	return data.data;
+}
+
+export async function bulkDeleteTasks(
+	projectId: string,
+	taskIds: string[],
+): Promise<BulkDeleteResult> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<BulkDeleteResult>
+	>(`/projects/${projectId}/tasks/bulk-delete`, { task_ids: taskIds });
+	return data.data;
+}
+
 export const SUBTASKS_PAGE_SIZE = 50;
 
 export async function listSubtasks(

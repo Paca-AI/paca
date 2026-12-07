@@ -404,6 +404,7 @@ func (noFileAreas) FileNodeArea(context.Context, uuid.UUID) (string, bool, error
 // sits after the route's action gate and authorizes what the request names.
 func isAttrsGate(resource string) bool {
 	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems ||
+		resource == resTaskBulkChange || resource == resTaskBulkItems ||
 		resource == resViewAttrs || resource == resViewReorderItems || resource == resDocView ||
 		resource == resFileDocsArea
 }
@@ -912,6 +913,78 @@ func TestBulkTaskPositionsAuthorizeEveryNamedTask(t *testing.T) {
 	} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodPut,
 			"/api/v1/projects/"+project+"/views/"+view+"/task-positions", strings.NewReader(c.body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		rt.handler.ServeHTTP(rec, req)
+		if rec.Code != c.want {
+			t.Errorf("%s: got %d, want %d", name, rec.Code, c.want)
+		}
+	}
+}
+
+// The bulk task routes name their tasks in task_ids: each carries the gate that
+// authorizes every named task (and, for an update, the attributes it sets).
+var taskBulkGates = map[string]string{
+	"POST /api/v1/projects/{projectId}/tasks/bulk-update": resTaskBulkChange,
+	"POST /api/v1/projects/{projectId}/tasks/bulk-delete": resTaskBulkItems,
+}
+
+func TestRouteCoverage_TaskBulkGates(t *testing.T) {
+	seen := map[string]bool{}
+	for _, rt := range walkGates(t, coverageDeps(newTestIAM(&iamUserStore{}))) {
+		var got []string
+		for _, g := range rt.gates {
+			if g.resource == resTaskBulkChange || g.resource == resTaskBulkItems {
+				got = append(got, g.resource)
+			}
+		}
+		want, ok := taskBulkGates[rt.key()]
+		switch {
+		case ok && (len(got) != 1 || got[0] != want):
+			t.Errorf("%s: bulk task gates %v, want [%s]", rt.key(), got, want)
+		case !ok && len(got) > 0:
+			t.Errorf("%s: unexpected bulk task gate %v", rt.key(), got)
+		}
+		if ok {
+			seen[rt.key()] = true
+		}
+	}
+	for k := range taskBulkGates {
+		if !seen[k] {
+			t.Errorf("%q is not a registered route", k)
+		}
+	}
+}
+
+// A bulk delete names its tasks in task_ids: one Deny refuses the whole request.
+func TestBulkTaskDeleteAuthorizesEveryNamedTask(t *testing.T) {
+	token := issueAccessTokenForRouterTests(t)
+	project, blocked, other := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	grants := []iam.Grant{projectRole(project,
+		allow([]string{"tasks:write"}, "project/"+project, "project/"+project+"/task/*"),
+		deny([]string{"tasks:write"}, "project/"+project+"/task/"+blocked),
+	)}
+	var rt *routeGates
+	routes := walkGates(t, coverageDeps(newTestIAM(&iamUserStore{grants: grants})))
+	for i := range routes {
+		if routes[i].key() == "POST /api/v1/projects/{projectId}/tasks/bulk-delete" {
+			rt = &routes[i]
+		}
+	}
+	if rt == nil {
+		t.Fatal("bulk-delete route is not registered")
+	}
+	for name, c := range map[string]struct {
+		body string
+		want int
+	}{
+		"allowed task":      {`{"task_ids":["` + other + `"]}`, http.StatusNoContent},
+		"denied task":       {`{"task_ids":["` + blocked + `"]}`, http.StatusForbidden},
+		"denied among many": {`{"task_ids":["` + other + `","` + blocked + `"]}`, http.StatusForbidden},
+	} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+			"/api/v1/projects/"+project+"/tasks/bulk-delete", strings.NewReader(c.body))
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()

@@ -104,8 +104,14 @@ const (
 	// resTaskPositionItems: a bulk task-position write names its tasks in the
 	// body, and each one is authorized individually.
 	resTaskPositionItems = "tasks named in the items of a bulk task-position update"
-	resEnvironment       = "project/{projectId}/environment/{environmentId}"
-	resPlatform          = "platform-root"
+	// resTaskBulkChange: a bulk task update names its tasks in task_ids, and
+	// each one is authorized as a single update would be, attributes included.
+	resTaskBulkChange = "tasks named in task_ids of a bulk task update, with the attributes it sets"
+	// resTaskBulkItems: a bulk task delete names its tasks in task_ids, and
+	// each one is authorized individually.
+	resTaskBulkItems = "tasks named in task_ids of a bulk task delete"
+	resEnvironment   = "project/{projectId}/environment/{environmentId}"
+	resPlatform      = "platform-root"
 	// resChatEnvironment / resSessionEnvironment name the environment a chat
 	// runs in, resolved from the request (see ChatEnvironment/SessionEnvironment).
 	resChatEnvironment    = "project/{projectId}/environment/{environmentId from body, else the agent's default}"
@@ -189,6 +195,20 @@ func (g guards) TaskChange() func(http.Handler) http.Handler {
 // a bulk task-position update. Declare it after the route's action gate.
 func (g guards) TaskPositionItems() func(http.Handler) http.Handler {
 	return markGate(resTaskPositionItems, httpmw.RequireItemTasks(g.iam, iam.ActionTasksWrite, "projectId"))
+}
+
+// TaskBulkChange authorizes tasks:write on every task named in task_ids of a
+// bulk update, and the sprint, status, type and assignees the body sets on
+// each, before and after, as TaskChange does for one task. Declare it after
+// the route's action gate.
+func (g guards) TaskBulkChange() func(http.Handler) http.Handler {
+	return markGate(resTaskBulkChange, httpmw.RequireBulkTasks(g.iam, iam.ActionTasksWrite, "projectId", g.members, true))
+}
+
+// TaskBulkItems authorizes tasks:write on every task named in task_ids of a
+// bulk delete. Declare it after the route's action gate.
+func (g guards) TaskBulkItems() func(http.Handler) http.Handler {
+	return markGate(resTaskBulkItems, httpmw.RequireBulkTasks(g.iam, iam.ActionTasksWrite, "projectId", nil, false))
 }
 
 // ViewCreate authorizes creating a view in the sprint its query names

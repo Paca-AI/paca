@@ -44,11 +44,19 @@ import { useHoveredTaskStore } from "@/lib/shortcuts/hovered-task-store";
 import { timeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
 import { AssigneePicker } from "./assignee-picker";
+import { useBulkTaskActions } from "./bulk-task-actions";
 import {
 	getPriority,
 	IMPORTANCE_BUCKET_VALUES,
 	PRIORITY_LEVELS,
 } from "./priority";
+import { TaskSelectionCheckbox } from "./selection-checkbox";
+import {
+	preventShiftTextSelection,
+	SELECTABLE_TASK_ATTR,
+	selectOnClick,
+	useIsTaskSelected,
+} from "./task-selection";
 import { TaskTypeSelector } from "./task-type-selector";
 import { useEpicSearch } from "./use-epic-search";
 import {
@@ -235,6 +243,14 @@ export function TaskRow({
 	const isAutoAssign = isAutoAssignPending(task);
 	const [isHovered, setIsHovered] = useState(false);
 	const [epicOpen, setEpicOpen] = useState(false);
+	// Rows inside a view with bulk actions can be selected (not on touch
+	// screens, which have no modifier keys or hover).
+	const bulk = useBulkTaskActions();
+	const selectable = !!bulk?.canEdit && !isMobile;
+	const isSelected = useIsTaskSelected(task.id);
+	const taskLabel = taskIdPrefix
+		? `${taskIdPrefix}-${task.task_number}`
+		: `#${task.task_number}`;
 	const epicTypeId = findEpicType(taskTypes)?.id;
 	const {
 		search: epicSearch,
@@ -822,7 +838,13 @@ export function TaskRow({
 		// biome-ignore lint/a11y/noStaticElementInteractions: draggable list row with click; converting to button breaks drag-and-drop
 		// biome-ignore lint/a11y/useKeyWithClickEvents: drag-and-drop row; keyboard nav handled by parent
 		<div
-			onClick={onClick}
+			{...(selectable ? { [SELECTABLE_TASK_ATTR]: task.id } : {})}
+			data-selected={isSelected || undefined}
+			onClick={(e) => {
+				if (selectable && selectOnClick(e, task)) return;
+				onClick?.();
+			}}
+			onMouseDown={selectable ? preventShiftTextSelection : undefined}
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 			className={cn(
@@ -832,6 +854,7 @@ export function TaskRow({
 				"hover:bg-muted/30 transition-colors duration-150 border-b border-dashed border-border/30",
 				isDragging && "opacity-40 bg-muted/20",
 				depth > 0 && "bg-muted/10",
+				isSelected && "bg-primary/[0.07] hover:bg-primary/10",
 			)}
 			style={
 				depth > 0
@@ -850,6 +873,7 @@ export function TaskRow({
 					}}
 				/>
 			)}
+			{selectable && <TaskSelectionCheckbox task={task} label={taskLabel} />}
 			{subtasks &&
 				(subtaskCount > 0 ? (
 					<button

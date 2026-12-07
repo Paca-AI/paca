@@ -91,6 +91,39 @@ func Accepted(w http.ResponseWriter, r *http.Request, data any) {
 // a JSON error envelope.  If err is an *apierr.Error, its code is used
 // directly; otherwise the code is derived from known domain sentinel errors.
 func Error(w http.ResponseWriter, r *http.Request, err error) {
+	f := describeError(r, err)
+	if f.retryAfter != "" {
+		w.Header().Set("Retry-After", f.retryAfter)
+	}
+	httpx.WriteJSON(w, f.status, envelope{
+		Success:      false,
+		ErrorCode:    string(f.code),
+		Error:        f.message,
+		ErrorDetails: f.details,
+		Issues:       f.issues,
+		RequestID:    httpx.RequestIDFromContext(r.Context()),
+	})
+}
+
+// ErrorFields is what Error would answer for err, for a response that reports
+// several outcomes in one body (a bulk request's per-item failures): the error
+// code, the public message and the structured details.
+func ErrorFields(r *http.Request, err error) (code, message string, details map[string]string) {
+	f := describeError(r, err)
+	return string(f.code), f.message, f.details
+}
+
+// errorDescription is what an error envelope says about one error.
+type errorDescription struct {
+	status     int
+	code       apierr.Code
+	message    string
+	details    map[string]string
+	issues     []apierr.Issue
+	retryAfter string
+}
+
+func describeError(r *http.Request, err error) errorDescription {
 	// Resolve *apierr.Error once: it both settles the status/code (mirroring
 	// statusAndCodeFor's own precedence) and carries any structured Details,
 	// so a second errors.As walk isn't needed below.
@@ -113,11 +146,12 @@ func Error(w http.ResponseWriter, r *http.Request, err error) {
 
 	var details map[string]string
 	var issues []apierr.Issue
+	var retryAfter string
 	var locked *mfadom.LockedError
 	if errors.As(err, &locked) {
 		secs := int(locked.RetryAfter.Seconds()) + 1
 		details = map[string]string{"retry_after_seconds": strconv.Itoa(secs)}
-		w.Header().Set("Retry-After", strconv.Itoa(secs))
+		retryAfter = strconv.Itoa(secs)
 	}
 	if apiErr != nil {
 		details = apiErr.Details
@@ -161,14 +195,10 @@ func Error(w http.ResponseWriter, r *http.Request, err error) {
 		details = map[string]string{"provider_message": detailed.Detail}
 	}
 
-	httpx.WriteJSON(w, status, envelope{
-		Success:      false,
-		ErrorCode:    string(code),
-		Error:        publicMsg,
-		ErrorDetails: details,
-		Issues:       issues,
-		RequestID:    httpx.RequestIDFromContext(r.Context()),
-	})
+	return errorDescription{
+		status: status, code: code, message: publicMsg,
+		details: details, issues: issues, retryAfter: retryAfter,
+	}
 }
 
 // statusAndCodeFor returns the HTTP status and apierr.Code for err.
