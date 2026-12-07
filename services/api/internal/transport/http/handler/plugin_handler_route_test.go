@@ -87,3 +87,16 @@ func TestMatchPluginRoute_ProjectPrefixedGlobalRouteDoesNotMatch(t *testing.T) {
 		t.Fatalf("prefixed path must not match, got %#v", got)
 	}
 }
+
+func TestStripProjectPrefix(t *testing.T) {
+	for in, want := range map[string]string{"/projects/x/admin/config": "/admin/config", "projects/x/a": "/a"} {
+		if got, ok := stripProjectPrefix(in); !ok || got != want {
+			t.Errorf("%q: got %q,%v want %q", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"/admin/config", "/projects/x", "/projects"} {
+		if _, ok := stripProjectPrefix(in); ok {
+			t.Errorf("%q should not strip", in)
+		}
+	}
+}

@@ -619,6 +619,16 @@ func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, apierr.New(apierr.CodePluginNotFound, "plugin route not found"))
 		return
 	}
+	// The SDK retries with a leading /projects/{id} stripped. If the prefixed
+	// path matched one declared route (e.g. a catch-all) but its stripped form
+	// is a different declared route, the plugin would run that second route
+	// under the first one's policy. Refuse the ambiguity at the host.
+	if rest, ok := stripProjectPrefix(subPath); ok {
+		if stripped, _ := matchPluginRoute(found.Manifest.Backend.Routes, r.Method, rest); stripped != nil && stripped != route {
+			presenter.Error(w, r, apierr.New(apierr.CodePluginNotFound, "plugin route not found"))
+			return
+		}
+	}
 	var mwOK bool
 	r, mwOK = h.applyPluginRouteMiddlewares(w, r, found.ID.String(), route, pathParams)
 	if !mwOK {
@@ -929,10 +939,21 @@ func (h *PluginHandler) applyPluginRouteMiddlewares(w http.ResponseWriter, r *ht
 	return r, true
 }
 
+// stripProjectPrefix mirrors the plugin SDK's normalisation: a leading
+// /projects/{id} is removed and the remainder (with a leading slash) returned.
+func stripProjectPrefix(path string) (string, bool) {
+	segs := splitPathSegments(path)
+	if len(segs) < 3 || !strings.EqualFold(segs[0], "projects") {
+		return "", false
+	}
+	return "/" + strings.Join(segs[2:], "/"), true
+}
+
 func (h *PluginHandler) routeMiddlewares(route *plugindom.PluginRoute) []plugindom.PluginRouteMiddleware {
 	if route == nil {
 		// Unreachable from ProxyRequest, which rejects unmatched paths before
 		// dispatch. Fail closed (authenticated-only) if that ever changes.
+		// Deliberately kept: removing it would reopen GHSA-rpcg-5h3x-p743.
 		return []plugindom.PluginRouteMiddleware{{Name: "authn"}, {Name: "requireFreshPassword"}}
 	}
 
