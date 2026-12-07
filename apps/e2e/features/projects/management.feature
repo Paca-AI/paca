@@ -173,9 +173,10 @@ Feature: Project management
       And the user clicks "Save changes"
       Then a validation error should indicate the project name is already taken
 
-    Scenario: Settings General is accessible to users with "Write Projects" global permission
+    Scenario: Settings General remains read-only with only "Write Projects" global permission
       Given the user has the "Write Projects" global permission
-      Then the "General" settings tab and its fields should be visible and editable
+      And the user does not have the "Edit Project" project role in "E2E_SETTINGS_PROJECT"
+      Then the "General" settings section should be read-only or inaccessible
 
     Scenario: Settings General is accessible to users with project-scoped "Edit Project" permission
       Given the user does not have the "Write Projects" global permission
@@ -232,9 +233,10 @@ Feature: Project management
       And the user clicks "Cancel"
       Then the project "E2E_DELETE_PROJECT" should still appear on the home page
 
-    Scenario: "Delete project" button is accessible with "Delete Projects" global permission
+    Scenario: "Delete project" button is not accessible with only "Delete Projects" global permission
       Given the user has the "Delete Projects" global permission
-      Then the "Delete project" button should be visible in Danger Zone
+      And the user does not have the "Delete Project" project role in "E2E_DELETE_PROJECT"
+      Then the "Delete project" button should not be visible in Danger Zone
 
     Scenario: "Delete project" button is accessible with project-scoped "Delete Project" permission
       Given the user does not have the "Delete Projects" global permission
