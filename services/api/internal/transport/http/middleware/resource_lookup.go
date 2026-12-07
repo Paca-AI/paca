@@ -238,8 +238,57 @@ func ConversationResource(lookup ConversationLookup, idParam string) ResourceRes
 	}
 }
 
+// AgentScopeLookup tells whether an agent visible in a project is a global
+// agent: agentdom.ErrAgentNotFound when the agent is not visible in it.
+type AgentScopeLookup interface {
+	IsGlobalAgent(ctx context.Context, projectID, agentID uuid.UUID) (bool, error)
+}
+
+// ProjectAgentManageResource names the resource that configuring the agent in
+// the URL is authorized on: "project/<P>/agent/<A>" for an agent the project
+// owns, but "agent/<A>" (the platform-level resource the /admin/agents routes
+// use) for a global agent. A global agent is one shared row and credential set
+// across every project it is invited into, so a project-scoped grant must not
+// reach its configuration, credentials or deletion (GHSA-4g24-wfv6-mqg9).
+// An agent that is not visible in the project resolves to the project
+// resource, as before, so the handler answers 404.
+func ProjectAgentManageResource(lookup AgentScopeLookup, projectParam, agentParam string) ResourceResolver {
+	projectChild := ProjectChildResource(projectParam, "agent", agentParam)
+	return func(r *http.Request) (string, error) {
+		res, err := projectChild(r)
+		if err != nil {
+			return "", err
+		}
+		if lookup == nil {
+			return "", apierr.New(apierr.CodeInternalError, "authorization not configured")
+		}
+		projectID, _ := urlUUID(r, projectParam, "project")
+		agentID, _ := urlUUID(r, agentParam, "agent")
+		global, err := lookup.IsGlobalAgent(r.Context(), uuid.MustParse(projectID), uuid.MustParse(agentID))
+		if errors.Is(err, agentdom.ErrAgentNotFound) {
+			return res, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if global {
+			return "agent/" + agentID, nil
+		}
+		return res, nil
+	}
+}
+
 // AgentRepoLookups implements both lookups over the agent repository.
 type AgentRepoLookups struct{ Repo agentdom.Repository }
+
+// IsGlobalAgent implements AgentScopeLookup.
+func (l AgentRepoLookups) IsGlobalAgent(ctx context.Context, projectID, agentID uuid.UUID) (bool, error) {
+	a, err := l.Repo.FindVisibleAgentInProject(ctx, projectID, agentID)
+	if err != nil {
+		return false, err
+	}
+	return a.AgentScope == agentdom.AgentScopeGlobal, nil
+}
 
 // DefaultEnvironmentID implements AgentEnvironmentLookup.
 func (l AgentRepoLookups) DefaultEnvironmentID(ctx context.Context, projectID, agentID uuid.UUID) (*uuid.UUID, error) {

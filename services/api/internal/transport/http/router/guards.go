@@ -30,9 +30,11 @@ import (
 // tell, from the route table alone, that a route is gated and on which
 // resource.
 type guards struct {
-	iam        *iam.Authorizer
-	agentEnvs  httpmw.AgentEnvironmentLookup
-	sessionEnv httpmw.SessionEnvironmentLookup
+	iam       *iam.Authorizer
+	agentEnvs httpmw.AgentEnvironmentLookup
+	// agentScopes tells whether a project agent is a global one.
+	agentScopes httpmw.AgentScopeLookup
+	sessionEnv  httpmw.SessionEnvironmentLookup
 	// roleAttachments backs the assignment gates (which roles a request adds
 	// and removes).
 	roleAttachments httpmw.RoleAttachmentLookup
@@ -48,7 +50,7 @@ type guards struct {
 
 func newGuards(deps Deps) guards {
 	return guards{
-		iam: deps.IAM, agentEnvs: deps.AgentEnvironments,
+		iam: deps.IAM, agentEnvs: deps.AgentEnvironments, agentScopes: deps.AgentScopes,
 		sessionEnv: deps.SessionEnvironments, roleAttachments: deps.RoleAttachments, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, fileAreas: deps.FileAreas,
 	}
 }
@@ -264,6 +266,17 @@ func (g guards) Environment(actions ...iam.Action) func(http.Handler) http.Handl
 // on the agent and agent-scoped roles apply.
 func (g guards) AgentUse(actions ...iam.Action) func(http.Handler) http.Handler {
 	return markGate(resAgent, g.actions(httpmw.ProjectChildResource("projectId", "agent", "agentId"), actions))
+}
+
+// AgentManage requires the actions to configure one project agent: its
+// settings, credentials, MCP servers, skills, env vars, avatar, git setup and
+// deletion. Like AgentUse for an agent the project owns, but a global agent
+// invited into the project is authorized on "agent/{agentId}" — the resource
+// of the /admin/agents routes — so only a workspace-level grant manages it,
+// never one scoped to a single project it happens to be invited into
+// (GHSA-4g24-wfv6-mqg9).
+func (g guards) AgentManage(actions ...iam.Action) func(http.Handler) http.Handler {
+	return markGate(resAgent, g.actions(httpmw.ProjectAgentManageResource(g.agentScopes, "projectId", "agentId"), actions))
 }
 
 // ChatEnvironment requires environments:read on the environment a new chat
