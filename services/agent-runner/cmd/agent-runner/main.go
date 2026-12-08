@@ -200,8 +200,18 @@ func run(log *slog.Logger) error {
 	go runHTTPServer(ctx, httpServer, log)
 	go envCommandConsumer.Run(ctx)
 	consumer.Run(ctx)
+	// Give turns the shutdown just cut off a bounded window to record their
+	// "runner_shutdown" status (handler.recordShutdownInterruption) before
+	// exiting. Kept under the 10s `docker stop` default grace period.
+	if !consumer.WaitForInFlight(shutdownDrainTimeout) {
+		log.Warn("agent-runner: shutting down with turns still in flight; startup reconciliation will fail them as orphaned")
+	}
 	return nil
 }
+
+// shutdownDrainTimeout bounds how long shutdown waits for in-flight turns to
+// record how they ended — see messaging.Consumer.WaitForInFlight.
+const shutdownDrainTimeout = 8 * time.Second
 
 // newSandboxBackend builds the sandbox.FullBackend settings.SandboxBackend
 // selects — dockersandbox.Manager (one Docker container per conversation,
@@ -792,7 +802,7 @@ func reconcileRunningConversationsOnStartup(
 		if !shouldReapRunningConversation(conv, live, now) {
 			continue
 		}
-		failed, err := convRepo.FailIfNotTerminal(ctx, conv.ID, orphanedConversationMessage)
+		failed, err := convRepo.FailIfNotTerminal(ctx, conv.ID, orphanedConversationMessage, agent.InterruptOrphaned)
 		if err != nil {
 			log.Warn("agent-runner: failed to mark orphaned conversation failed", "conversation_id", conv.ID, "error", err)
 			continue

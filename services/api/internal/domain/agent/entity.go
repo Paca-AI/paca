@@ -487,8 +487,16 @@ type AgentConversation struct {
 	TotalTokens  int64
 	CostUSD      *float64
 	ErrorMessage *string
-	RepoPluginID *uuid.UUID
-	PRUrl        *string
+	// InterruptReason is set by agent-runner when a turn ends without
+	// completing (one of the InterruptReason* values) and cleared by its
+	// next status write, the same way ErrorMessage is. nil means the
+	// conversation was not interrupted.
+	InterruptReason *string
+	// RetryOfConversationID is set on a conversation created by
+	// RetryConversation, naming the conversation it re-runs.
+	RetryOfConversationID *uuid.UUID
+	RepoPluginID          *uuid.UUID
+	PRUrl                 *string
 	// Title is nil until either goose names the underlying ACP session
 	// itself (agent-runner's best-effort copy — see
 	// docs/ai-agent/agent-runner-service.md) or the user renames the
@@ -601,3 +609,18 @@ func (a *Agent) AllowsProject(projectID uuid.UUID) bool {
 	}
 	return slices.Contains(*a.AllowedProjectIDs, projectID)
 }
+
+// Interrupt reasons agent-runner records in agent_conversations.interrupt_reason
+// (see migration 000105_add_conversation_interrupt_reason_and_retry.sql for
+// what each one means).
+const (
+	InterruptReasonRunnerShutdown     = "runner_shutdown"
+	InterruptReasonOrphaned           = "orphaned"
+	InterruptReasonTimeout            = "timeout"
+	InterruptReasonMaxToolCalls       = "max_tool_calls"
+	InterruptReasonProviderRateLimit  = "provider_rate_limit"
+	InterruptReasonProviderCredits    = "provider_credits"
+	InterruptReasonSandboxStartFailed = "sandbox_start_failed"
+	InterruptReasonBridgeOffline      = "bridge_offline"
+	InterruptReasonError              = "error"
+)

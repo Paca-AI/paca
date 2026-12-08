@@ -183,7 +183,8 @@ export function ConversationFilters({
 		((filters.agentIds?.length ?? 0) ? 1 : 0) +
 		((filters.statuses?.length ?? 0) ? 1 : 0) +
 		((filters.triggerTypes?.length ?? 0) ? 1 : 0) +
-		(filters.createdAfter || filters.createdBefore ? 1 : 0);
+		(filters.createdAfter || filters.createdBefore ? 1 : 0) +
+		(filters.interrupted ? 1 : 0);
 	const hasAnyActive = activeFilterCount > 0 || !!filters.search;
 
 	const toggle = <T extends string>(
@@ -303,6 +304,18 @@ export function ConversationFilters({
 										)}
 									/>
 								))}
+								<div className="my-0.5 border-t border-border/30" />
+								<CheckListRow
+									label={t("conversationsPage.filters.interruptedOnly")}
+									checked={filters.interrupted ?? false}
+									onChange={() =>
+										onFiltersChange({
+											...filters,
+											interrupted: filters.interrupted ? undefined : true,
+										})
+									}
+									dotClassName="bg-amber-500"
+								/>
 							</div>
 						</section>
 

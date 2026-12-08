@@ -191,6 +191,17 @@ type ConversationRepository interface {
 	// the full reasoning.
 	ClaimQueuedForDispatch(ctx context.Context, conversationID, agentID uuid.UUID, limit int) (claimed, atCapacity bool, err error)
 	UpdateConversation(ctx context.Context, c *AgentConversation) error
+	// SaveConversationTrigger records the trigger a non-interactive
+	// conversation was dispatched with (its stream topic and flat payload),
+	// so RetryConversation can replay it later.
+	SaveConversationTrigger(ctx context.Context, id uuid.UUID, topic string, payload map[string]string) error
+	// FindConversationTrigger returns what SaveConversationTrigger stored;
+	// ok is false when nothing was stored (conversations dispatched before
+	// migration 000105, and chat conversations, which never store one).
+	FindConversationTrigger(ctx context.Context, id uuid.UUID) (topic string, payload map[string]string, ok bool, err error)
+	// HasActiveRetry reports whether a retry of conversationID is still
+	// queued or running, so a second retry request doesn't start a duplicate.
+	HasActiveRetry(ctx context.Context, conversationID uuid.UUID) (bool, error)
 	// ListConversationEvents returns one page of a conversation's events per
 	// window (see ConversationEventWindow), plus the conversation's current
 	// total event count.
@@ -294,7 +305,10 @@ type ListConversationsFilter struct {
 	// Search matches conversations that have at least one event whose
 	// extracted text (see agent_conversation_event_search_text in migration
 	// 000028) contains this text.
-	Search      *string
+	Search *string
+	// Interrupted, when true, restricts the listing to conversations whose
+	// last turn was interrupted (interrupt_reason IS NOT NULL).
+	Interrupted bool
 	CursorAfter *string // opaque base64 cursor; when set, resumes after this conversation
 }
 

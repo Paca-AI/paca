@@ -674,7 +674,20 @@
 			"noOutput": "Agent không tạo ra kết quả nào.",
 			"loadingOlder": "Đang tải…",
 			"newBelow_one": "{{count}} tin nhắn mới",
-			"newBelow_other": "{{count}} tin nhắn mới"
+			"newBelow_other": "{{count}} tin nhắn mới",
+			"retry": "Thử lại",
+			"retryOf": "Lần thử lại của một lần chạy trước",
+			"interruptReasons": {
+				"runner_shutdown": "Runner đã tắt",
+				"orphaned": "Mất runner",
+				"timeout": "Hết thời gian",
+				"max_tool_calls": "Giới hạn lệnh gọi công cụ",
+				"provider_rate_limit": "Giới hạn tốc độ",
+				"provider_credits": "Hết tín dụng",
+				"sandbox_start_failed": "Không khởi động được sandbox",
+				"bridge_offline": "Bridge ngoại tuyến",
+				"error": "Lỗi"
+			}
 		},
 		"busyDialog": {
 			"title": "Agent đang bận",
@@ -2251,7 +2264,8 @@
 			"searchPlaceholder": "Tìm kiếm tin nhắn…",
 			"dateFrom": "Từ ngày",
 			"dateTo": "Đến ngày",
-			"clearAll": "Xóa bộ lọc"
+			"clearAll": "Xóa bộ lọc",
+			"interruptedOnly": "Chỉ các lần chạy bị gián đoạn"
 		},
 		"list": {
 			"noPermission": {

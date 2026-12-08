@@ -127,6 +127,30 @@ type mockAgentRepo struct {
 	dequeueOldestPendingTrigger          func(ctx context.Context, agentID uuid.UUID) (*agentdom.PendingTrigger, error)
 	dequeueOldestPendingTriggerForFolder func(ctx context.Context, environmentID uuid.UUID, folderID *uuid.UUID) (*agentdom.PendingTrigger, error)
 	deletePendingTriggerByConvID         func(ctx context.Context, conversationID uuid.UUID) (bool, error)
+	saveConversationTrigger              func(ctx context.Context, id uuid.UUID, topic string, payload map[string]string) error
+	findConversationTrigger              func(ctx context.Context, id uuid.UUID) (string, map[string]string, bool, error)
+	hasActiveRetry                       func(ctx context.Context, conversationID uuid.UUID) (bool, error)
+}
+
+func (m *mockAgentRepo) SaveConversationTrigger(ctx context.Context, id uuid.UUID, topic string, payload map[string]string) error {
+	if m.saveConversationTrigger != nil {
+		return m.saveConversationTrigger(ctx, id, topic, payload)
+	}
+	return nil
+}
+
+func (m *mockAgentRepo) FindConversationTrigger(ctx context.Context, id uuid.UUID) (string, map[string]string, bool, error) {
+	if m.findConversationTrigger != nil {
+		return m.findConversationTrigger(ctx, id)
+	}
+	return "", nil, false, nil
+}
+
+func (m *mockAgentRepo) HasActiveRetry(ctx context.Context, conversationID uuid.UUID) (bool, error) {
+	if m.hasActiveRetry != nil {
+		return m.hasActiveRetry(ctx, conversationID)
+	}
+	return false, nil
 }
 
 func (m *mockAgentRepo) ListAgents(ctx context.Context, projectID uuid.UUID, filter agentdom.AgentFilter, cursor *string, limit int) ([]*agentdom.Agent, bool, error) {

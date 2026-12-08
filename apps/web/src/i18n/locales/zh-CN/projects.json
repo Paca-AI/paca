@@ -674,7 +674,20 @@
 			"noOutput": "代理未生成任何输出。",
 			"loadingOlder": "加载中…",
 			"newBelow_one": "{{count}} 条新消息",
-			"newBelow_other": "{{count}} 条新消息"
+			"newBelow_other": "{{count}} 条新消息",
+			"retry": "重试",
+			"retryOf": "之前运行的重试",
+			"interruptReasons": {
+				"runner_shutdown": "Runner 已关闭",
+				"orphaned": "Runner 丢失",
+				"timeout": "超时",
+				"max_tool_calls": "工具调用次数上限",
+				"provider_rate_limit": "速率限制",
+				"provider_credits": "额度不足",
+				"sandbox_start_failed": "沙箱启动失败",
+				"bridge_offline": "Bridge 离线",
+				"error": "错误"
+			}
 		},
 		"busyDialog": {
 			"title": "代理正忙",
@@ -2251,7 +2264,8 @@
 			"searchPlaceholder": "搜索消息…",
 			"dateFrom": "起始日期",
 			"dateTo": "结束日期",
-			"clearAll": "清除筛选"
+			"clearAll": "清除筛选",
+			"interruptedOnly": "仅显示中断的运行"
 		},
 		"list": {
 			"noPermission": {

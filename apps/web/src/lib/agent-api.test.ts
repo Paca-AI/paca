@@ -23,9 +23,11 @@ vi.mock("./api-client", () => ({
 }));
 
 import {
+	type AgentConversation,
 	addGlobalEnvVar,
 	addGlobalMCPServer,
 	addGlobalSkill,
+	canRetryConversation,
 	createGlobalAgent,
 	deleteGlobalAgent,
 	deleteGlobalEnvVar,
@@ -48,6 +50,7 @@ import {
 	listGlobalMCPServers,
 	listGlobalSkills,
 	pauseGlobalConversation,
+	retryConversation,
 	sendChatMessage,
 	sendConversationMessage,
 	sendGlobalChatMessage,
@@ -222,6 +225,62 @@ describe("agent-api", () => {
 			const params = paramsOf();
 			expect(params.cursor).toBe("opaque-cursor");
 			expect(params.page_size).toBe(50);
+		});
+
+		it("sends interrupted=true only when the interrupted filter is on", async () => {
+			mockGet.mockResolvedValue(emptyPage());
+			await listConversations(PROJECT_ID, { interrupted: true });
+			expect(paramsOf().interrupted).toBe("true");
+
+			mockGet.mockClear();
+			mockGet.mockResolvedValue(emptyPage());
+			await listConversations(PROJECT_ID, { interrupted: false });
+			expect(paramsOf().interrupted).toBeUndefined();
+		});
+	});
+
+	describe("retryConversation", () => {
+		it("posts to the retry endpoint and returns the new conversation", async () => {
+			const next = { id: "conv-new", retry_of_conversation_id: "conv-1" };
+			mockPost.mockResolvedValue({ data: { success: true, data: next } });
+
+			const result = await retryConversation(PROJECT_ID, "conv-1");
+
+			expect(mockPost).toHaveBeenCalledWith(
+				`/projects/${PROJECT_ID}/conversations/conv-1/retry`,
+			);
+			expect(result).toEqual(next);
+		});
+	});
+
+	describe("canRetryConversation", () => {
+		const conv = (over: Partial<AgentConversation>): AgentConversation =>
+			({
+				trigger_type: "task_assigned",
+				status: "failed",
+				...over,
+			}) as AgentConversation;
+
+		it("allows failed and stopped non-chat runs", () => {
+			expect(canRetryConversation(conv({ status: "failed" }))).toBe(true);
+			expect(canRetryConversation(conv({ status: "stopped" }))).toBe(true);
+			expect(
+				canRetryConversation(conv({ trigger_type: "automation_message" })),
+			).toBe(true);
+		});
+
+		it("refuses chats and runs that did not fail or stop", () => {
+			expect(canRetryConversation(conv({ trigger_type: "chat_message" }))).toBe(
+				false,
+			);
+			for (const status of [
+				"queued",
+				"running",
+				"paused",
+				"finished",
+			] as const) {
+				expect(canRetryConversation(conv({ status }))).toBe(false);
+			}
 		});
 	});
 

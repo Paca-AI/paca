@@ -675,7 +675,20 @@
 			"noOutput": "The agent did not produce any output.",
 			"loadingOlder": "Loading…",
 			"newBelow_one": "{{count}} new message",
-			"newBelow_other": "{{count}} new messages"
+			"newBelow_other": "{{count}} new messages",
+			"retry": "Retry",
+			"retryOf": "Retry of an earlier run",
+			"interruptReasons": {
+				"runner_shutdown": "Runner shut down",
+				"orphaned": "Runner lost",
+				"timeout": "Timed out",
+				"max_tool_calls": "Tool-call limit",
+				"provider_rate_limit": "Rate limited",
+				"provider_credits": "Out of credits",
+				"sandbox_start_failed": "Sandbox failed to start",
+				"bridge_offline": "Bridge offline",
+				"error": "Error"
+			}
 		},
 		"busyDialog": {
 			"title": "Agent is busy",
@@ -2252,7 +2265,8 @@
 			"searchPlaceholder": "Search messages…",
 			"dateFrom": "From",
 			"dateTo": "To",
-			"clearAll": "Clear filters"
+			"clearAll": "Clear filters",
+			"interruptedOnly": "Only interrupted runs"
 		},
 		"list": {
 			"noPermission": {

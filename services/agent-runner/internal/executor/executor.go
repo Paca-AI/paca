@@ -5,6 +5,7 @@ package executor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path"
@@ -28,6 +29,20 @@ import (
 // cycles in 20 seconds with no backoff — so "unconfigured" must fail safe
 // to a bounded default, not to unlimited.
 const defaultMaxToolCalls = 50
+
+// ErrSandboxStart matches (via errors.Is) a Run error caused by the
+// per-conversation sandbox, or the static environment a conversation is
+// attached to, failing to start. The handler records it as the
+// "sandbox_start_failed" interrupt reason.
+var ErrSandboxStart = errors.New("executor: sandbox did not start")
+
+// sandboxStartError marks err as a sandbox start failure without changing
+// its message, which is shown to the user as the conversation's error.
+type sandboxStartError struct{ error }
+
+func (e sandboxStartError) Unwrap() error { return e.error }
+
+func (sandboxStartError) Is(target error) bool { return target == ErrSandboxStart }
 
 // defaultTimeoutMinutes bounds a turn when an agent has no TimeoutMinutes
 // configured (<= 0) — matches the agents table's own DB default
@@ -388,7 +403,7 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 		DockerEnabled:     cfg.DockerEnabled,
 	})
 	if err != nil {
-		return nil, nil, "", fmt.Errorf("executor: start sandbox: %w", err)
+		return nil, nil, "", sandboxStartError{fmt.Errorf("executor: start sandbox: %w", err)}
 	}
 
 	// Written before Initialize/NewSession, not after — Goose's own skills
@@ -821,7 +836,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 			e.log.Warn("executor: failed to record environment error status",
 				"environment_id", environmentID, "error", updErr)
 		}
-		return nil, "", "", fmt.Errorf("executor: start environment %s: %w", environmentID, err)
+		return nil, "", "", sandboxStartError{fmt.Errorf("executor: start environment %s: %w", environmentID, err)}
 	}
 
 	// handle.BackendRef only differs from *env.BackendRef when the docker

@@ -674,7 +674,20 @@
 			"noOutput": "에이전트가 출력을 생성하지 않았습니다.",
 			"loadingOlder": "불러오는 중…",
 			"newBelow_one": "새 메시지 {{count}}개",
-			"newBelow_other": "새 메시지 {{count}}개"
+			"newBelow_other": "새 메시지 {{count}}개",
+			"retry": "다시 시도",
+			"retryOf": "이전 실행의 재시도",
+			"interruptReasons": {
+				"runner_shutdown": "러너 종료",
+				"orphaned": "러너 유실",
+				"timeout": "시간 초과",
+				"max_tool_calls": "도구 호출 한도",
+				"provider_rate_limit": "속도 제한",
+				"provider_credits": "크레딧 부족",
+				"sandbox_start_failed": "샌드박스 시작 실패",
+				"bridge_offline": "브리지 오프라인",
+				"error": "오류"
+			}
 		},
 		"busyDialog": {
 			"title": "에이전트가 사용 중입니다",
@@ -2251,7 +2264,8 @@
 			"searchPlaceholder": "메시지 검색…",
 			"dateFrom": "시작일",
 			"dateTo": "종료일",
-			"clearAll": "필터 초기화"
+			"clearAll": "필터 초기화",
+			"interruptedOnly": "중단된 실행만"
 		},
 		"list": {
 			"noPermission": {

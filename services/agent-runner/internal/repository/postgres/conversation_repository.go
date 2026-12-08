@@ -32,10 +32,20 @@ func NewConversationRepository(db *sqlx.DB) *ConversationRepository {
 // classified, retryable provider error — see acp.ClassifyProviderError),
 // so the next turn's "running" transition must actually clear it, not just
 // every status besides "failed" happening to never have set one before.
+//
+// It clears interrupt_reason the same way; use UpdateStatusInterrupted to
+// record one.
 func (r *ConversationRepository) UpdateStatus(ctx context.Context, id uuid.UUID, status string, errorMessage *string) error {
+	return r.UpdateStatusInterrupted(ctx, id, status, errorMessage, "")
+}
+
+// UpdateStatusInterrupted is UpdateStatus for a turn that ended without
+// completing: it also records why, as one of the agent.Interrupt* values
+// (stored in interrupt_reason). An empty interruptReason stores NULL.
+func (r *ConversationRepository) UpdateStatusInterrupted(ctx context.Context, id uuid.UUID, status string, errorMessage *string, interruptReason string) error {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE agent_conversations SET status = $1, error_message = $2, updated_at = now() WHERE id = $3`,
-		status, errorMessage, id)
+		`UPDATE agent_conversations SET status = $1, error_message = $2, interrupt_reason = NULLIF($3, ''), updated_at = now() WHERE id = $4`,
+		status, errorMessage, interruptReason, id)
 	if err != nil {
 		return fmt.Errorf("postgres: update conversation %s status: %w", id, err)
 	}
@@ -85,13 +95,14 @@ func (r *ConversationRepository) ListRunningConversations(ctx context.Context) (
 // paused (an idle conversation waiting for the user, not a stuck turn).
 // Race-safe against a legitimate terminal status landing concurrently —
 // see the Python docstring this mirrors for the watchdog use case this
-// exists for.
-func (r *ConversationRepository) FailIfNotTerminal(ctx context.Context, id uuid.UUID, errorMessage string) (bool, error) {
+// exists for. interruptReason is recorded in interrupt_reason (one of the
+// agent.Interrupt* values).
+func (r *ConversationRepository) FailIfNotTerminal(ctx context.Context, id uuid.UUID, errorMessage, interruptReason string) (bool, error) {
 	result, err := r.db.ExecContext(ctx, `
 		UPDATE agent_conversations
-		SET status = 'failed', error_message = $1, updated_at = now()
-		WHERE id = $2 AND status NOT IN ('finished', 'failed', 'stopped', 'paused')
-	`, errorMessage, id)
+		SET status = 'failed', error_message = $1, interrupt_reason = NULLIF($2, ''), updated_at = now()
+		WHERE id = $3 AND status NOT IN ('finished', 'failed', 'stopped', 'paused')
+	`, errorMessage, interruptReason, id)
 	if err != nil {
 		return false, fmt.Errorf("postgres: fail-if-not-terminal conversation %s: %w", id, err)
 	}

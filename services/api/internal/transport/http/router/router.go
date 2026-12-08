@@ -1206,6 +1206,9 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/events", deps.Conversation.ListConversationEvents)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/stop", deps.Conversation.StopConversation)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/pause", deps.Conversation.PauseConversation)
+						// Write, like stop/pause: a retry dispatches a real
+						// agent turn.
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/retry", deps.Conversation.RetryConversation)
 						// Heartbeat deliberately stays Read: it's a passive
 						// "I'm still watching this" keep-alive (see
 						// Service.Heartbeat's doc comment) fired by any open tab,

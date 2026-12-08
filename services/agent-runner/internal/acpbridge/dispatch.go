@@ -120,7 +120,7 @@ func (d *Dispatcher) DispatchTrigger(ctx context.Context, trigger agent.Trigger,
 
 func (d *Dispatcher) failOffline(ctx context.Context, trigger agent.Trigger) error {
 	errMsg := offlineMessage
-	if err := d.ConvRepo.UpdateStatus(ctx, trigger.ConversationID, "failed", &errMsg); err != nil {
+	if err := d.ConvRepo.UpdateStatusInterrupted(ctx, trigger.ConversationID, "failed", &errMsg, agent.InterruptBridgeOffline); err != nil {
 		return err
 	}
 	d.publishQueueStatus(ctx, trigger.ConversationID, "failed")
@@ -153,7 +153,7 @@ func (d *Dispatcher) watchdog(conversationID, projectID uuid.UUID, timeout time.
 	if !d.dispatchGen.CompareAndDelete(conversationID, gen) {
 		return
 	}
-	failed, err := d.ConvRepo.FailIfNotTerminal(ctx, conversationID, timeoutMessage)
+	failed, err := d.ConvRepo.FailIfNotTerminal(ctx, conversationID, timeoutMessage, agent.InterruptTimeout)
 	if err != nil {
 		d.Log.Warn("acpbridge: watchdog failed to check/update conversation status",
 			"conversation_id", conversationID, "error", err)

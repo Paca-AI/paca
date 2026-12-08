@@ -2808,11 +2808,12 @@ func (s *Service) createConversation(ctx context.Context, projectID, agentID uui
 		// template here just means resolution turned up nothing (no
 		// default set, or no environmentSvc wired up), not that this
 		// trigger type opted out.
-		EnvironmentID:       template.EnvironmentID,
-		EnvironmentFolderID: template.EnvironmentFolderID,
-		Status:              string(agentdom.ConversationStatusQueued),
-		CreatedAt:           now,
-		UpdatedAt:           now,
+		EnvironmentID:         template.EnvironmentID,
+		EnvironmentFolderID:   template.EnvironmentFolderID,
+		RetryOfConversationID: template.RetryOfConversationID,
+		Status:                string(agentdom.ConversationStatusQueued),
+		CreatedAt:             now,
+		UpdatedAt:             now,
 	}
 	if err := s.repo.CreateConversation(ctx, conv); err != nil {
 		return nil, err
@@ -3116,7 +3117,7 @@ func (s *Service) TriggerDescriptionWrite(ctx context.Context, projectID, agentI
 		"task_id":         taskID.String(),
 		"actor_member_id": triggeredByMemberID.String(),
 		"trigger_type":    "description_write",
-		"message":         "Please write a clear and detailed description for this task.",
+		"message":         descriptionWriteMessage,
 		"repo_plugin_ids": strings.Join(repoPluginIDs, ","),
 	}
 	if envID != nil {
@@ -3125,6 +3126,148 @@ func (s *Service) TriggerDescriptionWrite(ctx context.Context, projectID, agentI
 	}
 	_ = s.dispatchOrEnqueue(ctx, agentID, conv.ID, events.TopicAgentDescriptionWrite, payload, envID, resolvedFolderID)
 	return conv, nil
+}
+
+// descriptionWriteMessage is the fixed instruction a description_write
+// trigger carries.
+const descriptionWriteMessage = "Please write a clear and detailed description for this task."
+
+// RetryConversation implements agentdom.Service.RetryConversation — see its
+// doc comment.
+//
+// A retry replays the original trigger: same agent, trigger type, task,
+// comment and message, so the agent gets exactly the instructions the
+// interrupted run got. The parts that can have changed since are resolved
+// again: the agent's environment/folder (and its workdir), and the
+// installed Git provider plugins. The payload's actor_member_id stays the
+// original one (the commenter of a comment_mention, say), since it is part
+// of what the agent is asked to do; the member who asked for the retry is
+// recorded as the new conversation's TriggeredByMemberID.
+func (s *Service) RetryConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) (*agentdom.AgentConversation, error) {
+	orig, err := s.GetConversation(ctx, projectID, conversationID, memberID)
+	if err != nil {
+		return nil, err
+	}
+	// Chats are continued in place by replying (SendConversationMessage /
+	// SendChatMessage), never re-run as a fresh conversation.
+	if orig.TriggerType == "chat_message" {
+		return nil, agentdom.ErrConversationNotRetryable
+	}
+	switch agentdom.ConversationStatus(orig.Status) {
+	case agentdom.ConversationStatusFailed, agentdom.ConversationStatusStopped:
+	default:
+		return nil, agentdom.ErrConversationNotRetryable
+	}
+
+	topic, payload, ok, err := s.repo.FindConversationTrigger(ctx, orig.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		topic, payload, ok = legacyRetryTrigger(orig)
+		if !ok {
+			return nil, agentdom.ErrConversationNotRetryable
+		}
+	}
+
+	active, err := s.repo.HasActiveRetry(ctx, orig.ID)
+	if err != nil {
+		return nil, err
+	}
+	if active {
+		return nil, agentdom.ErrConversationRetryInProgress
+	}
+
+	if _, err := s.repo.FindAgentByID(ctx, orig.AgentID); err != nil {
+		return nil, err
+	}
+
+	repoPlugins := s.gatherRepoPlugins(ctx)
+	repoPluginIDs := make([]string, 0, len(repoPlugins))
+	for _, p := range repoPlugins {
+		repoPluginIDs = append(repoPluginIDs, p.Name)
+	}
+	var repoPluginID *uuid.UUID
+	if len(repoPlugins) > 0 {
+		id := repoPlugins[0].ID
+		repoPluginID = &id
+	}
+
+	envID, folderID, workdir, err := s.resolveConversationEnvironment(ctx, projectID, orig.AgentID, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var triggeredBy *uuid.UUID
+	if memberID != uuid.Nil {
+		triggeredBy = &memberID
+	}
+	origID := orig.ID
+	conv, err := s.createConversation(ctx, projectID, orig.AgentID, triggeredBy, agentdom.AgentConversation{
+		TriggerType:           orig.TriggerType,
+		TaskID:                orig.TaskID,
+		CommentID:             orig.CommentID,
+		RepoPluginID:          repoPluginID,
+		EnvironmentID:         envID,
+		EnvironmentFolderID:   folderID,
+		RetryOfConversationID: &origID,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	next := make(map[string]any, len(payload)+3)
+	for k, v := range payload {
+		next[k] = v
+	}
+	next["conversation_id"] = conv.ID.String()
+	next["repo_plugin_ids"] = strings.Join(repoPluginIDs, ",")
+	delete(next, "environment_id")
+	delete(next, "workdir")
+	if envID != nil {
+		next["environment_id"] = envID.String()
+		next["workdir"] = workdir
+	}
+	// Same contract as every trigger constructor's own dispatchOrEnqueue
+	// call: the conversation exists either way, and a dispatch failure
+	// leaves it queued for the parallelism queue to pick up.
+	_ = s.dispatchOrEnqueue(ctx, orig.AgentID, conv.ID, topic, next, envID, folderID)
+	return conv, nil
+}
+
+// legacyRetryTrigger rebuilds the trigger of a conversation dispatched
+// before triggers were stored (migration 000105), where the conversation
+// row alone has everything needed: task_assigned (whose optional automation
+// note is lost; it is only a hint about which status closes the step) and
+// description_write (whose message is fixed). comment_mention and
+// automation_message carry a message that was never stored, so those can't
+// be rebuilt.
+func legacyRetryTrigger(c *agentdom.AgentConversation) (string, map[string]string, bool) {
+	if c.TaskID == nil {
+		return "", nil, false
+	}
+	payload := map[string]string{
+		"project_id":   c.ProjectID.String(),
+		"agent_id":     c.AgentID.String(),
+		"task_id":      c.TaskID.String(),
+		"trigger_type": c.TriggerType,
+	}
+	switch c.TriggerType {
+	case "task_assigned":
+		payload["message"] = ""
+		if c.TriggeredByMemberID != nil {
+			payload["actor_member_id"] = c.TriggeredByMemberID.String()
+		}
+		return events.TopicAgentTaskAssigned, payload, true
+	case "description_write":
+		if c.TriggeredByMemberID == nil {
+			return "", nil, false
+		}
+		payload["message"] = descriptionWriteMessage
+		payload["actor_member_id"] = c.TriggeredByMemberID.String()
+		return events.TopicAgentDescriptionWrite, payload, true
+	}
+	return "", nil, false
 }
 
 func (s *Service) publishTrigger(ctx context.Context, topic string, payload map[string]any) error {
@@ -3877,7 +4020,13 @@ func (s *Service) AdvanceFolderQueue(ctx context.Context, environmentID uuid.UUI
 // checkDispatchCapacity so a shared folder blocks dispatch the same way an
 // agent-at-capacity does, and recorded on the PendingTrigger if this ends
 // up queued (see deliverTrigger's doc comment).
+//
+// It also stores the trigger on the conversation (SaveConversationTrigger)
+// so RetryConversation can replay it. Best-effort: a failure to store it
+// only means this conversation can't be retried later, which must not stop
+// it from running now.
 func (s *Service) dispatchOrEnqueue(ctx context.Context, agentID, convID uuid.UUID, topic string, payload map[string]any, envID, folderID *uuid.UUID) error {
+	_ = s.repo.SaveConversationTrigger(ctx, convID, topic, flattenPayload(payload))
 	dispatchNow, err := s.checkDispatchCapacity(ctx, agentID, envID, folderID, agentdom.OnBusyQueue)
 	if err != nil {
 		return err

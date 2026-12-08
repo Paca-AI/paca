@@ -676,7 +676,20 @@
 			"noOutput": "O agente não produziu nenhuma saída.",
 			"loadingOlder": "Carregando…",
 			"newBelow_one": "{{count}} nova mensagem",
-			"newBelow_other": "{{count}} novas mensagens"
+			"newBelow_other": "{{count}} novas mensagens",
+			"retry": "Tentar novamente",
+			"retryOf": "Nova tentativa de uma execução anterior",
+			"interruptReasons": {
+				"runner_shutdown": "Runner encerrado",
+				"orphaned": "Runner perdido",
+				"timeout": "Tempo esgotado",
+				"max_tool_calls": "Limite de chamadas de ferramentas",
+				"provider_rate_limit": "Limite de taxa",
+				"provider_credits": "Sem créditos",
+				"sandbox_start_failed": "Falha ao iniciar o sandbox",
+				"bridge_offline": "Bridge offline",
+				"error": "Erro"
+			}
 		},
 		"busyDialog": {
 			"title": "O agente está ocupado",
@@ -2253,7 +2266,8 @@
 			"searchPlaceholder": "Pesquisar mensagens…",
 			"dateFrom": "De",
 			"dateTo": "Até",
-			"clearAll": "Limpar filtros"
+			"clearAll": "Limpar filtros",
+			"interruptedOnly": "Somente execuções interrompidas"
 		},
 		"list": {
 			"noPermission": {

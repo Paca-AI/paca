@@ -17,6 +17,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/google/uuid"
 
+	"github.com/Paca-AI/agent-runner/internal/agent"
 	"github.com/Paca-AI/agent-runner/internal/messaging"
 	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
@@ -378,7 +379,13 @@ func (s *Server) handleTurnStatusMessage(ctx context.Context, agentID uuid.UUID,
 	if m, ok := msg["error_message"].(string); ok && m != "" {
 		errMsg = &m
 	}
-	if err := s.ConvRepo.UpdateStatus(ctx, convID, statusStr, errMsg); err != nil {
+	// The bridge reports no cause beyond its error text, so a failed turn is
+	// recorded as a generic interruption; any other status clears it.
+	var interruptReason string
+	if statusStr == "failed" {
+		interruptReason = agent.InterruptError
+	}
+	if err := s.ConvRepo.UpdateStatusInterrupted(ctx, convID, statusStr, errMsg, interruptReason); err != nil {
 		s.Log.Warn("acpbridge: failed to record turn_status", "conversation_id", convID, "error", err)
 		return
 	}

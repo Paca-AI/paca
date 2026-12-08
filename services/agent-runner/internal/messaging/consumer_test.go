@@ -297,3 +297,24 @@ func waitOrFail(t *testing.T, ch <-chan struct{}, what string) {
 		t.Fatalf("timed out waiting for %s to run", what)
 	}
 }
+
+func TestConsumer_WaitForInFlight(t *testing.T) {
+	c := &Consumer{}
+
+	if !c.WaitForInFlight(10 * time.Millisecond) {
+		t.Fatal("with nothing in flight, WaitForInFlight must return true at once")
+	}
+
+	c.inFlight.Add(1)
+	if c.WaitForInFlight(20 * time.Millisecond) {
+		t.Fatal("WaitForInFlight returned true while a trigger was still in flight")
+	}
+
+	go func() {
+		time.Sleep(10 * time.Millisecond)
+		c.inFlight.Done()
+	}()
+	if !c.WaitForInFlight(time.Second) {
+		t.Fatal("WaitForInFlight timed out although the in-flight trigger finished")
+	}
+}

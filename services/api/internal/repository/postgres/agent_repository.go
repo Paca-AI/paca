@@ -142,6 +142,8 @@ type agentConversationRecord struct {
 	TotalTokens         int64      `db:"total_tokens"`
 	CostUSD             *float64   `db:"cost_usd"`
 	ErrorMessage        *string    `db:"error_message"`
+	InterruptReason     *string    `db:"interrupt_reason"`
+	RetryOfConvID       *string    `db:"retry_of_conversation_id"`
 	RepoPluginID        *string    `db:"repo_plugin_id"`
 	PRUrl               *string    `db:"pr_url"`
 	Title               *string    `db:"title"`
@@ -1140,7 +1142,7 @@ const conversationCols = `id, agent_id, project_id, trigger_type, task_id, comme
 	(SELECT (e.payload->>'cost_usd')::numeric FROM agent_conversation_events e
 	 WHERE e.conversation_id = agent_conversations.id AND e.event_type = 'turn_usage' AND e.payload ? 'cost_usd'
 	 ORDER BY e.event_index DESC LIMIT 1) AS cost_usd,
-	error_message,
+	error_message, interrupt_reason, retry_of_conversation_id,
 	repo_plugin_id, pr_url,
 	title, title_set_by_user, deleted_at,
 	started_at, finished_at, created_at, updated_at`
@@ -1223,6 +1225,9 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 				"EXISTS (SELECT 1 FROM agent_conversation_events e WHERE e.conversation_id = agent_conversations.id "+
 					"AND to_tsvector('simple', agent_conversation_event_search_text(e.payload)) @@ plainto_tsquery('simple', "+p+"))")
 		}
+	}
+	if in.Interrupted {
+		b.whereClauses = append(b.whereClauses, "interrupt_reason IS NOT NULL")
 	}
 	if in.CursorAfter != nil {
 		cur, err := agentdom.DecodeConversationCursor(*in.CursorAfter)
@@ -1314,12 +1319,12 @@ func (r *AgentRepository) CreateConversation(ctx context.Context, c *agentdom.Ag
 		INSERT INTO agent_conversations (id, agent_id, project_id, trigger_type, task_id, comment_id, chat_session_id,
 		  triggered_by_member_id, actor_account_id, status, environment_id, environment_folder_id, error_message,
 		  repo_plugin_id, pr_url,
-		  started_at, finished_at, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+		  started_at, finished_at, created_at, updated_at, retry_of_conversation_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
 		rec.ID, rec.AgentID, rec.ProjectID, rec.TriggerType, rec.TaskID, rec.CommentID, rec.ChatSessionID,
 		rec.TriggeredByMemberID, rec.ActorAccountID, rec.Status, rec.EnvironmentID, rec.EnvironmentFolderID, rec.ErrorMessage,
 		rec.RepoPluginID, rec.PRUrl,
-		rec.StartedAt, rec.FinishedAt, rec.CreatedAt, rec.UpdatedAt,
+		rec.StartedAt, rec.FinishedAt, rec.CreatedAt, rec.UpdatedAt, rec.RetryOfConvID,
 	)
 	return err
 }
@@ -1358,8 +1363,12 @@ func (r *AgentRepository) ClaimConversationStatus(ctx context.Context, id uuid.U
 	// FindLatestConversationByChatSession's own filter — a deleted
 	// conversation must never be claimed back out of a terminal status by
 	// any caller, present or future.
+	//
+	// interrupt_reason is cleared: a resumed conversation (a reply to a chat
+	// left paused by a provider error, say) is no longer interrupted, even
+	// while it waits in the queue before agent-runner's own status write.
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE agent_conversations SET status=$1, updated_at=$2 WHERE id=$3 AND status=$4 AND deleted_at IS NULL`,
+		`UPDATE agent_conversations SET status=$1, interrupt_reason=NULL, updated_at=$2 WHERE id=$3 AND status=$4 AND deleted_at IS NULL`,
 		toStatus, time.Now(), id.String(), fromStatus,
 	)
 	if err != nil {
@@ -1478,6 +1487,56 @@ func (r *AgentRepository) UpdateConversation(ctx context.Context, c *agentdom.Ag
 		rec.StartedAt, rec.FinishedAt, rec.UpdatedAt, rec.ID,
 	)
 	return err
+}
+
+// SaveConversationTrigger stores the trigger a conversation was dispatched
+// with — see agentdom.Repository.SaveConversationTrigger.
+func (r *AgentRepository) SaveConversationTrigger(ctx context.Context, id uuid.UUID, topic string, payload map[string]string) error {
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.ExecContext(ctx,
+		`UPDATE agent_conversations SET trigger_topic=$1, trigger_payload=$2 WHERE id=$3`,
+		topic, b, id.String())
+	return err
+}
+
+// FindConversationTrigger returns what SaveConversationTrigger stored — see
+// agentdom.Repository.FindConversationTrigger.
+func (r *AgentRepository) FindConversationTrigger(ctx context.Context, id uuid.UUID) (string, map[string]string, bool, error) {
+	var row struct {
+		Topic   *string `db:"trigger_topic"`
+		Payload []byte  `db:"trigger_payload"`
+	}
+	err := r.db.GetContext(ctx, &row,
+		`SELECT trigger_topic, trigger_payload FROM agent_conversations WHERE id = $1`, id.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil, false, agentdom.ErrConversationNotFound
+		}
+		return "", nil, false, err
+	}
+	if row.Topic == nil || len(row.Payload) == 0 {
+		return "", nil, false, nil
+	}
+	var payload map[string]string
+	if err := json.Unmarshal(row.Payload, &payload); err != nil {
+		return "", nil, false, err
+	}
+	return *row.Topic, payload, true, nil
+}
+
+// HasActiveRetry reports whether a retry of conversationID is still queued
+// or running — see agentdom.Repository.HasActiveRetry.
+func (r *AgentRepository) HasActiveRetry(ctx context.Context, conversationID uuid.UUID) (bool, error) {
+	var exists bool
+	err := r.db.GetContext(ctx, &exists, `
+		SELECT EXISTS (
+			SELECT 1 FROM agent_conversations
+			WHERE retry_of_conversation_id = $1 AND status IN ('queued', 'running') AND deleted_at IS NULL
+		)`, conversationID.String())
+	return exists, err
 }
 
 // ListConversationEvents returns one keyset-paginated page of a
@@ -2103,26 +2162,27 @@ func envVarFromRecord(rec agentEnvVarRecord) *agentdom.AgentEnvironmentVariable 
 
 func conversationFromRecord(rec agentConversationRecord) *agentdom.AgentConversation {
 	c := &agentdom.AgentConversation{
-		ID:             mustParseUUID(rec.ID),
-		AgentID:        mustParseUUID(rec.AgentID),
-		ProjectID:      uuidFromNullable(rec.ProjectID),
-		TriggerType:    rec.TriggerType,
-		Audience:       agentdom.ConversationAudience(rec.Audience),
-		Status:         rec.Status,
-		IterationCount: int(rec.IterationCount),
-		InputTokens:    rec.InputTokens,
-		OutputTokens:   rec.OutputTokens,
-		TotalTokens:    rec.TotalTokens,
-		CostUSD:        rec.CostUSD,
-		ErrorMessage:   rec.ErrorMessage,
-		PRUrl:          rec.PRUrl,
-		Title:          rec.Title,
-		TitleSetByUser: rec.TitleSetByUser,
-		DeletedAt:      rec.DeletedAt,
-		StartedAt:      rec.StartedAt,
-		FinishedAt:     rec.FinishedAt,
-		CreatedAt:      rec.CreatedAt,
-		UpdatedAt:      rec.UpdatedAt,
+		ID:              mustParseUUID(rec.ID),
+		AgentID:         mustParseUUID(rec.AgentID),
+		ProjectID:       uuidFromNullable(rec.ProjectID),
+		TriggerType:     rec.TriggerType,
+		Audience:        agentdom.ConversationAudience(rec.Audience),
+		Status:          rec.Status,
+		IterationCount:  int(rec.IterationCount),
+		InputTokens:     rec.InputTokens,
+		OutputTokens:    rec.OutputTokens,
+		TotalTokens:     rec.TotalTokens,
+		CostUSD:         rec.CostUSD,
+		ErrorMessage:    rec.ErrorMessage,
+		InterruptReason: rec.InterruptReason,
+		PRUrl:           rec.PRUrl,
+		Title:           rec.Title,
+		TitleSetByUser:  rec.TitleSetByUser,
+		DeletedAt:       rec.DeletedAt,
+		StartedAt:       rec.StartedAt,
+		FinishedAt:      rec.FinishedAt,
+		CreatedAt:       rec.CreatedAt,
+		UpdatedAt:       rec.UpdatedAt,
 	}
 	if rec.TaskID != nil {
 		id := mustParseUUID(*rec.TaskID)
@@ -2155,6 +2215,10 @@ func conversationFromRecord(rec agentConversationRecord) *agentdom.AgentConversa
 	if rec.EnvironmentFolderID != nil {
 		id := mustParseUUID(*rec.EnvironmentFolderID)
 		c.EnvironmentFolderID = &id
+	}
+	if rec.RetryOfConvID != nil {
+		id := mustParseUUID(*rec.RetryOfConvID)
+		c.RetryOfConversationID = &id
 	}
 	return c
 }
@@ -2204,6 +2268,10 @@ func conversationToRecord(c *agentdom.AgentConversation) agentConversationRecord
 	if c.EnvironmentFolderID != nil {
 		s := c.EnvironmentFolderID.String()
 		rec.EnvironmentFolderID = &s
+	}
+	if c.RetryOfConversationID != nil {
+		s := c.RetryOfConversationID.String()
+		rec.RetryOfConvID = &s
 	}
 	return rec
 }
