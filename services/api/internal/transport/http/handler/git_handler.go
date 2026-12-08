@@ -137,9 +137,9 @@ func (h *GitHandler) failWithProviderMessage(w http.ResponseWriter, r *http.Requ
 	apiErr := providerError(err)
 	var pe *gitprovider.Error
 	// Every provider code carries its message (a validation or unsupported
-	// answer is exactly where the fixed text is wrong), except internal ones,
-	// which stay opaque.
-	if !errors.As(err, &pe) || pe.Code != gitprovider.CodeInternal {
+	// answer is exactly where the fixed text is wrong), except messages tied to
+	// provider internals or signature verification, which stay opaque.
+	if !errors.As(err, &pe) || pe.Code != gitprovider.CodeInternal && pe.Code != gitprovider.CodeInvalidSignature {
 		var ae *apierr.Error
 		if errors.As(apiErr, &ae) {
 			apiErr = withProviderMessage(ae, err)
@@ -455,7 +455,7 @@ func (h *GitHandler) begin(w http.ResponseWriter, r *http.Request, in gitsvc.Set
 	}
 	step, err := h.svc.BeginIdentitySetup(r.Context(), in)
 	if err != nil {
-		h.fail(w, r, err)
+		h.failWithProviderMessage(w, r, err)
 		return
 	}
 	presenter.Created(w, r, dto.GitSetupStepFromProvider(step))

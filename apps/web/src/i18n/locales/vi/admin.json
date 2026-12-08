@@ -752,6 +752,7 @@
 			"nameHelp": "Tên bot hiển thị trên nền tảng. Để trống để dùng mặc định.",
 			"org": "Tổ chức (tùy chọn)",
 			"orgHelp": "Để trống để tạo dưới tài khoản của chính bạn.",
+			"githubOrgHelp": "Nhập tên đăng nhập của tổ chức GitHub từ URL, ví dụ acme-corp. Để trống để tạo dưới tài khoản của chính bạn.",
 			"start": "Tiếp tục đến {{host}}",
 			"submitToken": "Lưu",
 			"public": "Cho phép cài đặt trên tài khoản khác (ứng dụng công khai)",
