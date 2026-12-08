@@ -28,6 +28,7 @@ import {
 	type GitProvider,
 	type GitSetupStep,
 	gitErrorKey,
+	gitProviderMessage,
 	gitQueriesKey,
 	projectGitSettingsPath,
 	rememberGitFlow,
@@ -36,6 +37,9 @@ import { ChoiceCard } from "./git-ui";
 
 /** Who may use a connection: one project, or every project. */
 type Visibility = "project" | "workspace";
+
+const githubOrganizationPattern =
+	/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 
 interface GitSetupDialogProps {
 	provider: GitProvider;
@@ -95,6 +99,7 @@ export function GitSetupDialog({
 	const [org, setOrg] = useState("");
 	const [isPublic, setIsPublic] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [errorDetail, setErrorDetail] = useState<string | null>(null);
 	const [tokenStep, setTokenStep] = useState<GitSetupStep | null>(null);
 	const [tokenValues, setTokenValues] = useState<Record<string, string>>({});
 
@@ -140,6 +145,7 @@ export function GitSetupDialog({
 		},
 		onError: (err: unknown) => {
 			setError(t(`git.errors.${gitErrorKey(err)}` as never));
+			setErrorDetail(gitProviderMessage(err));
 		},
 	});
 
@@ -156,11 +162,16 @@ export function GitSetupDialog({
 		},
 		onError: (err: unknown) => {
 			setError(t(`git.errors.${gitErrorKey(err)}` as never));
+			setErrorDetail(gitProviderMessage(err));
 		},
 	});
 
 	const busy = start.isPending || submitToken.isPending;
 	const canStart = !project || project.canProject || project.canWorkspace;
+	const organizationInvalid =
+		provider.id === "com.paca.github" &&
+		org.trim() !== "" &&
+		!githubOrganizationPattern.test(org.trim());
 	const title = t("git.setup.dialogTitle", {
 		provider: provider.display_name,
 		host,
@@ -180,6 +191,7 @@ export function GitSetupDialog({
 			onOpenChange={(next) => {
 				if (!next) {
 					setError(null);
+					setErrorDetail(null);
 					setTokenStep(null);
 					setTokenValues({});
 				}
@@ -192,6 +204,8 @@ export function GitSetupDialog({
 					onSubmit={(e) => {
 						e.preventDefault();
 						setError(null);
+						setErrorDetail(null);
+						if (organizationInvalid) return;
 						if (tokenStep) submitToken.mutate();
 						else start.mutate();
 					}}
@@ -320,10 +334,26 @@ export function GitSetupDialog({
 										<Input
 											id="git-setup-org"
 											value={org}
+											aria-describedby="git-setup-org-help"
+											aria-invalid={organizationInvalid || undefined}
+											maxLength={
+												provider.id === "com.paca.github" ? 39 : undefined
+											}
 											onChange={(e) => setOrg(e.target.value)}
 										/>
-										<p className="text-xs text-muted-foreground">
-											{t("git.setup.orgHelp")}
+										<p
+											id="git-setup-org-help"
+											className={
+												organizationInvalid
+													? "text-xs text-destructive"
+													: "text-xs text-muted-foreground"
+											}
+										>
+											{t(
+												provider.id === "com.paca.github"
+													? "git.setup.githubOrgHelp"
+													: "git.setup.orgHelp",
+											)}
 										</p>
 									</div>
 									<div className="flex items-start gap-3">
@@ -349,10 +379,17 @@ export function GitSetupDialog({
 					{error ? (
 						<div
 							role="alert"
-							className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+							className="flex flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm"
 						>
-							<span className="shrink-0">⚠</span>
-							<span>{error}</span>
+							<div className="flex items-center gap-2 text-destructive">
+								<span className="shrink-0">⚠</span>
+								<span>{error}</span>
+							</div>
+							{errorDetail ? (
+								<p className="break-words text-xs text-muted-foreground">
+									{errorDetail}
+								</p>
+							) : null}
 						</div>
 					) : null}
 
@@ -364,7 +401,10 @@ export function GitSetupDialog({
 						>
 							{t("git.cancel")}
 						</DialogClose>
-						<Button type="submit" disabled={busy || !canStart}>
+						<Button
+							type="submit"
+							disabled={busy || !canStart || organizationInvalid}
+						>
 							{busy ? <Spinner aria-hidden="true" /> : null}
 							{tokenStep
 								? t("git.setup.submitToken")

@@ -214,6 +214,14 @@ func errCode(rec *httptest.ResponseRecorder) string {
 	return env.ErrorCode
 }
 
+func errorDetails(rec *httptest.ResponseRecorder) map[string]string {
+	var env struct {
+		ErrorDetails map[string]string `json:"error_details"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &env)
+	return env.ErrorDetails
+}
+
 func TestGitHandler_LinkListUnlink(t *testing.T) {
 	actor, project := uuid.New(), uuid.New()
 	f := &fakeGitSvc{}
@@ -421,6 +429,16 @@ func TestGitHandler_SetupErrors(t *testing.T) {
 		if rec.Code != c.status || errCode(rec) != c.code {
 			t.Errorf("%v: %d %s, want %d %s", c.err, rec.Code, errCode(rec), c.status, c.code)
 		}
+	}
+	providerErr := &gitprovider.Error{Code: gitprovider.CodeValidation, Message: "owner_org is not a valid GitHub organization name"}
+	rec := serveGit(t, &fakeGitSvc{err: providerErr}, "POST", "/git/identities/setup", `{"provider_id":"com.paca.github"}`, &actor)
+	if rec.Code != 400 || errorDetails(rec)["provider_message"] != providerErr.Message {
+		t.Fatalf("provider detail: %d %s", rec.Code, rec.Body)
+	}
+	internalErr := &gitprovider.Error{Code: gitprovider.CodeInvalidSignature, Message: "secret signature detail"}
+	rec = serveGit(t, &fakeGitSvc{err: internalErr}, "POST", "/git/identities/setup", `{"provider_id":"com.paca.github"}`, &actor)
+	if strings.Contains(rec.Body.String(), internalErr.Message) || strings.Contains(rec.Body.String(), "error_details") {
+		t.Fatalf("signature detail leaked: %d %s", rec.Code, rec.Body)
 	}
 }
 
