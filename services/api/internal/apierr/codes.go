@@ -431,6 +431,12 @@ const (
 	CodeAgentConversationAlreadyStopped Code = "AGENT_CONVERSATION_ALREADY_STOPPED"
 	// CodeAgentConversationBusy indicates a chat reply was sent while the agent is still responding to the previous one.
 	CodeAgentConversationBusy Code = "AGENT_CONVERSATION_BUSY"
+	// CodeAgentConversationNotRetryable indicates the conversation can't be
+	// retried: a chat, one not failed/stopped, or one with no stored trigger.
+	CodeAgentConversationNotRetryable Code = "AGENT_CONVERSATION_NOT_RETRYABLE"
+	// CodeAgentConversationRetryInProgress indicates an earlier retry of the
+	// conversation is still queued or running.
+	CodeAgentConversationRetryInProgress Code = "AGENT_CONVERSATION_RETRY_IN_PROGRESS"
 	// CodeAgentParallelismLimitReached indicates a new chat message would
 	// exceed the agent's parallelism_limit of simultaneously running
 	// conversations. Carries Details["running"]/["limit"] (see

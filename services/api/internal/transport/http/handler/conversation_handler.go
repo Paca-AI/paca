@@ -106,6 +106,8 @@ func (h *ConversationHandler) WithMemberRepo(repo projectdom.MemberRepository) *
 //   - trigger_type=<type>|<type,type,...>   filter by one or more trigger types
 //   - created_after=<YYYY-MM-DD|RFC3339>     conversations created on/after this date/instant
 //   - created_before=<YYYY-MM-DD|RFC3339>   conversations created on/before this date/instant
+//   - interrupted=true                      only conversations whose last turn was
+//     interrupted (interrupt_reason is set)
 //   - search=<text>                         matches conversations with an event
 //     containing this text (see agent_conversation_event_search_text)
 //   - cursor=<opaque>, page_size=<1-200>    keyset pagination (see next_cursor in response)
@@ -157,6 +159,13 @@ func parseConversationListQuery(r *http.Request) (agentdom.ListConversationsFilt
 	}
 	if search := strings.TrimSpace(r.URL.Query().Get("search")); search != "" {
 		filter.Search = &search
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("interrupted")); raw != "" {
+		interrupted, err := strconv.ParseBool(raw)
+		if err != nil {
+			return agentdom.ListConversationsFilter{}, 0, apierr.New(apierr.CodeBadRequest, "invalid interrupted: "+raw)
+		}
+		filter.Interrupted = interrupted
 	}
 	if cursorRaw := r.URL.Query().Get("cursor"); cursorRaw != "" {
 		filter.CursorAfter = &cursorRaw
@@ -535,6 +544,33 @@ func (h *ConversationHandler) StopConversation(w http.ResponseWriter, r *http.Re
 		return
 	}
 	presenter.OK(w, r, map[string]any{"message": "conversation stopped"})
+}
+
+// RetryConversation handles POST /projects/:projectId/conversations/:conversationId/retry.
+// It re-runs a failed or stopped non-chat conversation as a new conversation
+// and returns that new conversation (201).
+func (h *ConversationHandler) RetryConversation(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	conv, err := h.svc.RetryConversation(r.Context(), projectID, convID, memberID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.ConversationFromEntity(conv))
 }
 
 // PauseConversation handles POST /projects/:projectId/conversations/:conversationId/pause.

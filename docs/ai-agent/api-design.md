@@ -327,6 +327,24 @@ List conversations for the project, cursor-paginated (not offset-based).
 
 **Query params:** `?status=running&agent_id=<uuid>&cursor=<opaque>&page_size=20`
 
+Add `interrupted=true` to list only conversations whose last turn was interrupted (see `interrupt_reason` below).
+
+A conversation carries `interrupt_reason` when its last turn ended without completing, and `retry_of_conversation_id` when it was created by the retry endpoint below. `interrupt_reason` is one of:
+
+| Value | Meaning |
+|---|---|
+| `runner_shutdown` | agent-runner was shut down (deploy, node drain) mid-turn |
+| `orphaned` | agent-runner died mid-turn; its startup reconciliation found no live sandbox |
+| `timeout` | the turn hit the agent's timeout |
+| `max_tool_calls` | the turn hit the agent's tool-call cap |
+| `provider_rate_limit` | the LLM provider rate-limited the run |
+| `provider_credits` | the LLM provider account is out of credits or quota |
+| `sandbox_start_failed` | the sandbox or attached environment could not be started |
+| `bridge_offline` | an `acp` agent's local bridge was not connected |
+| `error` | any other failure |
+
+It is cleared as soon as the conversation runs again.
+
 **Response:**
 ```json
 {
@@ -405,6 +423,18 @@ Interrupt the in-flight turn without tearing anything down — for `llm` agents 
 Permanently stop a conversation. For `llm` agents this also destroys the container; for `acp` agents a `stop_turn` message is forwarded to the bridge instead.
 
 **Response:** `200 OK` `{"message": "conversation stopped"}`
+
+---
+
+### `POST /api/v1/projects/:projectId/conversations/:conversationId/retry`
+
+Re-run a `failed` or `stopped` conversation that was not a chat (`task_assigned`, `comment_mention`, `description_write`, `automation_message`). Creates a new conversation with the same agent, trigger, task and message, links it through `retry_of_conversation_id`, and dispatches it through the agent's parallelism queue. The agent's environment and the installed Git provider plugins are resolved again. Requires `conversations:write`, like stop and pause.
+
+Chats are continued by sending a message instead. Conversations created before trigger storage was added can be retried only for `task_assigned` and `description_write`.
+
+**Response:** `201 Created` with the new conversation.
+
+**Errors:** `409 AGENT_CONVERSATION_NOT_RETRYABLE` (a chat, not failed/stopped, or no trigger to replay); `409 AGENT_CONVERSATION_RETRY_IN_PROGRESS` (an earlier retry is still queued or running).
 
 ---
 

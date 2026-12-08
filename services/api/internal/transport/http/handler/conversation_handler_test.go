@@ -43,6 +43,7 @@ func newConversationRouter(svc agentdom.Service) chi.Router {
 		r.Get("/{conversationId}/events", h.ListConversationEvents)
 		r.Patch("/{conversationId}", h.UpdateConversation)
 		r.Delete("/{conversationId}", h.DeleteConversation)
+		r.Post("/{conversationId}/retry", h.RetryConversation)
 	})
 	return r
 }
@@ -1409,5 +1410,107 @@ func TestGetConversationEventsForAgent_UnknownConversationNotFound(t *testing.T)
 	}
 	if eventsCalled {
 		t.Error("ListConversationEvents must not be called when the agent doesn't own the conversation")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Interrupted runs and retry
+// ---------------------------------------------------------------------------
+
+func TestListConversations_InterruptedFilter(t *testing.T) {
+	reason := agentdom.InterruptReasonTimeout
+	var gotFilter agentdom.ListConversationsFilter
+	svc := &mockAgentSvc{
+		listConversations: func(_ context.Context, filter agentdom.ListConversationsFilter, _ int) ([]*agentdom.AgentConversation, bool, error) {
+			gotFilter = filter
+			return []*agentdom.AgentConversation{{
+				ID: uuid.New(), Status: "failed", InterruptReason: &reason, CreatedAt: fixedTime(),
+			}}, false, nil
+		},
+	}
+	rec, resp := doListConversations(t, svc, uuid.New().String(), "interrupted=true")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !gotFilter.Interrupted {
+		t.Error("interrupted=true did not reach the filter")
+	}
+	if len(resp.Data.Items) != 1 || resp.Data.Items[0]["interrupt_reason"] != "timeout" {
+		t.Errorf("items = %v, want one with interrupt_reason \"timeout\"", resp.Data.Items)
+	}
+}
+
+func TestListConversations_InvalidInterruptedRejected(t *testing.T) {
+	svc := &mockAgentSvc{
+		listConversations: func(_ context.Context, _ agentdom.ListConversationsFilter, _ int) ([]*agentdom.AgentConversation, bool, error) {
+			t.Fatal("service should not be called for an invalid interrupted filter")
+			return nil, false, nil
+		},
+	}
+	rec, _ := doListConversations(t, svc, uuid.New().String(), "interrupted=maybe")
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func doRetryConversation(t *testing.T, svc agentdom.Service, projectID, convID uuid.UUID) (*httptest.ResponseRecorder, map[string]any) {
+	t.Helper()
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost,
+		"/projects/"+projectID.String()+"/conversations/"+convID.String()+"/retry", nil)
+	rec := httptest.NewRecorder()
+	newConversationRouter(svc).ServeHTTP(rec, req)
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode response body %q: %v", rec.Body.String(), err)
+	}
+	return rec, body
+}
+
+func TestRetryConversation_CreatesANewConversation(t *testing.T) {
+	projectID, convID := uuid.New(), uuid.New()
+	var gotProject, gotConv uuid.UUID
+	svc := &mockAgentSvc{
+		retryConversation: func(_ context.Context, p, c, _ uuid.UUID) (*agentdom.AgentConversation, error) {
+			gotProject, gotConv = p, c
+			return &agentdom.AgentConversation{
+				ID: uuid.New(), ProjectID: p, Status: "queued", RetryOfConversationID: &c, CreatedAt: fixedTime(),
+			}, nil
+		},
+	}
+	rec, body := doRetryConversation(t, svc, projectID, convID)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if gotProject != projectID || gotConv != convID {
+		t.Errorf("service called with project %s conversation %s, want %s %s", gotProject, gotConv, projectID, convID)
+	}
+	data, _ := body["data"].(map[string]any)
+	if data["retry_of_conversation_id"] != convID.String() {
+		t.Errorf("retry_of_conversation_id = %v, want %s", data["retry_of_conversation_id"], convID)
+	}
+}
+
+func TestRetryConversation_Conflicts(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		code string
+	}{
+		{agentdom.ErrConversationNotRetryable, "AGENT_CONVERSATION_NOT_RETRYABLE"},
+		{agentdom.ErrConversationRetryInProgress, "AGENT_CONVERSATION_RETRY_IN_PROGRESS"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			svc := &mockAgentSvc{
+				retryConversation: func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*agentdom.AgentConversation, error) {
+					return nil, tc.err
+				},
+			}
+			rec, body := doRetryConversation(t, svc, uuid.New(), uuid.New())
+			if rec.Code != http.StatusConflict {
+				t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if body["error_code"] != tc.code {
+				t.Errorf("error_code = %v, want %s", body["error_code"], tc.code)
+			}
+		})
 	}
 }

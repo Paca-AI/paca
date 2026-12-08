@@ -32,6 +32,7 @@ import (
 // ---------------------------------------------------------------------------
 
 type mockAgentSvc struct {
+	retryConversation             func(ctx context.Context, projectID, conversationID, memberID uuid.UUID) (*agentdom.AgentConversation, error)
 	sendChatMessage               func(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID) (*agentdom.AgentConversation, error)
 	getAgent                      func(ctx context.Context, projectID, agentID uuid.UUID) (*agentdom.Agent, error)
 	createAgent                   func(ctx context.Context, projectID uuid.UUID, in agentdom.CreateAgentInput) (*agentdom.Agent, error)
@@ -168,6 +169,12 @@ func (m *mockAgentSvc) ListConversationEvents(ctx context.Context, conversationI
 }
 func (m *mockAgentSvc) StopConversation(_ context.Context, _, _, _ uuid.UUID) error  { return nil }
 func (m *mockAgentSvc) PauseConversation(_ context.Context, _, _, _ uuid.UUID) error { return nil }
+func (m *mockAgentSvc) RetryConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) (*agentdom.AgentConversation, error) {
+	if m.retryConversation != nil {
+		return m.retryConversation(ctx, projectID, conversationID, memberID)
+	}
+	return &agentdom.AgentConversation{ID: uuid.New(), ProjectID: projectID, RetryOfConversationID: &conversationID}, nil
+}
 func (m *mockAgentSvc) UpdateConversationTitle(ctx context.Context, projectID, conversationID, memberID uuid.UUID, title string) (*agentdom.AgentConversation, error) {
 	if m.updateConversationTitle != nil {
 		return m.updateConversationTitle(ctx, projectID, conversationID, memberID, title)

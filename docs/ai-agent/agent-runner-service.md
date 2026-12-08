@@ -14,6 +14,7 @@ It replaced `services/ai-agent` (Python, OpenHands SDK), which has been fully re
 - [Repository Access](#repository-access)
 - [Skills & MCP Server Injection](#skills--mcp-server-injection)
 - [Pause / Resume / Stop / Heartbeat](#pause--resume--stop--heartbeat)
+- [Interrupted Turns](#interrupted-turns)
 - [HTTP Surface](#http-surface)
 - [Environment Variables](#environment-variables)
 
@@ -155,6 +156,27 @@ There is no REST equivalent to `services/ai-agent`'s `/conversations/:id/pause` 
 - **In-flight turn**: `internal/registry.Conversations` is a process-local map of `conversation_id` → the running turn's `context.CancelFunc`, plus which of `stop`/`pause` was requested — read back by the goroutine actually running that turn once its context is cancelled, to decide whether to tear the sandbox down (`stop`) or hand it to `chatsandbox.Registry` to keep alive (`pause`). `Register` returns an ownership token that `Unregister` must present back; this exists specifically so a turn only ever clears the registry entry it itself created, not a newer turn's — belt-and-suspenders alongside the per-`conversation_id` serialization described above.
 - **Paused chat sandbox**: `internal/chatsandbox.Registry` holds live `*acp.Client`s (already past `initialize`) for chat conversations between turns. A `chat_message` trigger for a conversation already in this registry resumes the same container instead of cold-starting a new one. `agent.heartbeat` extends its idle deadline; a background reaper (`cmd/agent-runner/main.go`) tears down any entry that's gone idle past `CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES` and isn't currently mid-turn. `agent.stop` for a conversation with no in-flight turn checks this registry directly and tears the sandbox down if found there. `Handler.TeardownPausedChatSandbox` — the shared teardown path both the reaper and `agent.stop` call — re-checks `InFlight.IsRegistered` immediately before popping the sandbox, so a turn that started resuming the same conversation in the meantime (registered before it ever reads the sandbox — see `Handle`'s own comment on that ordering) isn't torn down out from under it.
 - **Multi-replica note** (same limitation `services/ai-agent` had): both registries above are process-local. In a multi-replica deployment, a control message is only actionable on whichever replica actually holds that conversation's turn/sandbox — nothing here routes it to the right one.
+
+---
+
+## Interrupted Turns
+
+When a turn ends without completing, agent-runner records why in `agent_conversations.interrupt_reason`, next to `error_message`. Every status write sets both, so the next turn's `running` clears them again. The values (`internal/agent/interrupt.go`, enforced by a CHECK constraint in `services/api`'s migration 000105):
+
+| Reason | Where it is set |
+|---|---|
+| `timeout` | the turn hit `TimeoutMinutes` (`context.DeadlineExceeded`), or an `acp` turn's watchdog fired |
+| `max_tool_calls` | the turn hit `MaxIterations` (`acp.ErrMaxToolCalls`) |
+| `provider_rate_limit`, `provider_credits` | `acp.ClassifyProviderError` matched the provider error |
+| `sandbox_start_failed` | the sandbox or the attached environment did not start (`executor.ErrSandboxStart`) |
+| `bridge_offline` | an `acp` agent's bridge was not connected at dispatch |
+| `runner_shutdown` | this process received SIGTERM mid-turn |
+| `orphaned` | startup reconciliation found a `running` conversation with no live sandbox |
+| `error` | anything else, including a failed `turn_status` from an `acp` bridge |
+
+**Shutdown.** On SIGTERM the process context, which every turn derives from, is cancelled. `Handle` checks for that before its other failure branches and records `failed` + `runner_shutdown` on a detached context (bounded to 5 s), publishes the terminal status so services/api advances the agent's queue, and only then tears the sandbox down. `main` waits up to 8 s for in-flight triggers (`Consumer.WaitForInFlight`) before exiting, inside the 10 s `docker stop` default. A turn that can't finish in that window stays `running` and is failed as `orphaned` by the next process's startup reconciliation.
+
+A `failed` or `stopped` non-chat conversation can be re-run with services/api's `POST /projects/:projectId/conversations/:conversationId/retry`, which replays the trigger stored on the conversation at dispatch time.
 
 ---
 

@@ -125,7 +125,7 @@ func TestACPPauseTurn(t *testing.T) {
 	}
 
 	// The dispatch watchdog must leave a finished conversation alone...
-	failed, err := convRepo.FailIfNotTerminal(ctx, convID, "ACP turn timed out")
+	failed, err := convRepo.FailIfNotTerminal(ctx, convID, "ACP turn timed out", agent.InterruptTimeout)
 	if err != nil {
 		t.Fatalf("FailIfNotTerminal: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestACPPauseTurn(t *testing.T) {
 	if err := convRepo.UpdateStatus(ctx, convID, "running", nil); err != nil {
 		t.Fatal(err)
 	}
-	failed, err = convRepo.FailIfNotTerminal(ctx, convID, "ACP turn timed out")
+	failed, err = convRepo.FailIfNotTerminal(ctx, convID, "ACP turn timed out", agent.InterruptTimeout)
 	if err != nil || !failed {
 		t.Fatalf("watchdog on running conversation: failed=%v err=%v, want true", failed, err)
 	}

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -58,6 +59,10 @@ type Consumer struct {
 	consumerName   string
 	sem            chan struct{}
 	convLocks      *convlock.Locks
+	// inFlight counts trigger goroutines started by dispatch, so shutdown
+	// can give them a bounded chance to record how their turn ended (see
+	// WaitForInFlight).
+	inFlight sync.WaitGroup
 }
 
 // NewConsumer builds a Consumer that reads paca:agent:triggers via a
@@ -202,7 +207,31 @@ func (c *Consumer) dispatch(ctx context.Context, msg redis.XMessage) {
 		go c.processControl(ctx, msg, controlType)
 		return
 	}
-	go c.processTrigger(ctx, msg)
+	c.inFlight.Add(1)
+	go func() {
+		defer c.inFlight.Done()
+		c.processTrigger(ctx, msg)
+	}()
+}
+
+// WaitForInFlight waits until every trigger goroutine Run started has
+// returned, or timeout elapses, and reports whether they all returned. Run
+// itself still returns as soon as its context is cancelled (see its doc
+// comment); calling this afterwards lets a turn that the shutdown cut off
+// record its "runner_shutdown" status before the process exits. Turns that
+// take longer are left to the next process's startup reconciliation.
+func (c *Consumer) WaitForInFlight(timeout time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		c.inFlight.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
 }
 
 // ack acknowledges msg, logging (not returning) a failure to do so — used

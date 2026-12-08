@@ -578,6 +578,12 @@ type AgentConversationResponse struct {
 	TotalTokens         int64      `json:"total_tokens"`
 	CostUSD             *float64   `json:"cost_usd,omitempty"`
 	ErrorMessage        *string    `json:"error_message,omitempty"`
+	// InterruptReason is set when the conversation's last turn ended without
+	// completing — see agentdom.AgentConversation.InterruptReason.
+	InterruptReason *string `json:"interrupt_reason,omitempty"`
+	// RetryOfConversationID names the conversation this one re-runs (see
+	// POST /conversations/:id/retry).
+	RetryOfConversationID *uuid.UUID `json:"retry_of_conversation_id,omitempty"`
 	// BranchName was dropped along with agent_conversations.branch_name
 	// (migration 000042_add_environments.sql) — that column
 	// encoded 1-conversation-owns-1-container, a shape static environments
@@ -643,28 +649,30 @@ type UpdateConversationTitleRequest struct {
 // ConversationFromEntity maps an AgentConversation entity to its DTO.
 func ConversationFromEntity(c *agentdom.AgentConversation) AgentConversationResponse {
 	resp := AgentConversationResponse{
-		ID:                  c.ID,
-		AgentID:             c.AgentID,
-		TriggerType:         c.TriggerType,
-		TaskID:              c.TaskID,
-		ChatSessionID:       c.ChatSessionID,
-		TriggeredByMemberID: c.TriggeredByMemberID,
-		ActorAccountID:      c.ActorAccountID,
-		Status:              c.Status,
-		IterationCount:      c.IterationCount,
-		InputTokens:         c.InputTokens,
-		OutputTokens:        c.OutputTokens,
-		TotalTokens:         c.TotalTokens,
-		CostUSD:             c.CostUSD,
-		ErrorMessage:        c.ErrorMessage,
-		PRUrl:               c.PRUrl,
-		Title:               c.Title,
-		StartedAt:           c.StartedAt,
-		FinishedAt:          c.FinishedAt,
-		CreatedAt:           c.CreatedAt,
-		AgentName:           c.AgentName,
-		AgentHandle:         c.AgentHandle,
-		EnvironmentID:       c.EnvironmentID,
+		ID:                    c.ID,
+		AgentID:               c.AgentID,
+		TriggerType:           c.TriggerType,
+		TaskID:                c.TaskID,
+		ChatSessionID:         c.ChatSessionID,
+		TriggeredByMemberID:   c.TriggeredByMemberID,
+		ActorAccountID:        c.ActorAccountID,
+		Status:                c.Status,
+		IterationCount:        c.IterationCount,
+		InputTokens:           c.InputTokens,
+		OutputTokens:          c.OutputTokens,
+		TotalTokens:           c.TotalTokens,
+		CostUSD:               c.CostUSD,
+		ErrorMessage:          c.ErrorMessage,
+		InterruptReason:       c.InterruptReason,
+		RetryOfConversationID: c.RetryOfConversationID,
+		PRUrl:                 c.PRUrl,
+		Title:                 c.Title,
+		StartedAt:             c.StartedAt,
+		FinishedAt:            c.FinishedAt,
+		CreatedAt:             c.CreatedAt,
+		AgentName:             c.AgentName,
+		AgentHandle:           c.AgentHandle,
+		EnvironmentID:         c.EnvironmentID,
 	}
 	if c.ProjectID != uuid.Nil {
 		id := c.ProjectID

@@ -137,6 +137,14 @@ var (
 	// ErrConversationBusy is returned when a chat reply is sent while the
 	// session's current conversation is still mid-turn (status "running").
 	ErrConversationBusy = errors.New("agent is still responding to the previous message")
+	// ErrConversationNotRetryable is returned by RetryConversation for a
+	// conversation that can't be re-run: a chat (continue it by replying
+	// instead), one that hasn't ended in failed/stopped, or one with no
+	// stored trigger to replay.
+	ErrConversationNotRetryable = errors.New("conversation cannot be retried")
+	// ErrConversationRetryInProgress is returned by RetryConversation when an
+	// earlier retry of the same conversation is still queued or running.
+	ErrConversationRetryInProgress = errors.New("a retry of this conversation is already queued or running")
 	// ErrConversationInvalidCursor is returned when a client-supplied
 	// pagination cursor fails to decode.
 	ErrConversationInvalidCursor = errors.New("invalid pagination cursor")

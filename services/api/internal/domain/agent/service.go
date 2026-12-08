@@ -146,6 +146,13 @@ type ConversationService interface {
 	// PauseConversation interrupts the in-flight turn only — the sandbox
 	// stays alive and the conversation can be replied to again once it pauses.
 	PauseConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) error
+	// RetryConversation re-runs a failed or stopped non-chat conversation:
+	// it creates a new conversation (RetryOfConversationID = conversationID)
+	// with the same agent and trigger, and dispatches it through the agent's
+	// normal parallelism queue. memberID gates visibility (see
+	// GetConversation) and is recorded as the new conversation's
+	// TriggeredByMemberID.
+	RetryConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) (*AgentConversation, error)
 	// UpdateConversationTitle renames a conversation, returning the updated
 	// row. Once set this way, agent-runner's own best-effort copy of
 	// goose's session title never overwrites it again (see
