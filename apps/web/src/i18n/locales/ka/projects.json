@@ -675,7 +675,20 @@
 			"noOutput": "აგენტმა შედეგი არ დააბრუნა.",
 			"loadingOlder": "იტვირთება…",
 			"newBelow_one": "{{count}} ახალი შეტყობინება",
-			"newBelow_other": "{{count}} ახალი შეტყობინება"
+			"newBelow_other": "{{count}} ახალი შეტყობინება",
+			"retry": "ხელახლა ცდა",
+			"retryOf": "წინა გაშვების ხელახალი ცდა",
+			"interruptReasons": {
+				"runner_shutdown": "Runner გაჩერდა",
+				"orphaned": "Runner დაიკარგა",
+				"timeout": "დრო ამოიწურა",
+				"max_tool_calls": "ხელსაწყოს გამოძახებების ლიმიტი",
+				"provider_rate_limit": "სიჩქარის ლიმიტი",
+				"provider_credits": "კრედიტი ამოიწურა",
+				"sandbox_start_failed": "Sandbox ვერ გაეშვა",
+				"bridge_offline": "Bridge გათიშულია",
+				"error": "შეცდომა"
+			}
 		},
 		"busyDialog": {
 			"title": "აგენტი დაკავებულია",
@@ -2252,7 +2265,8 @@
 			"searchPlaceholder": "შეტყობინებების ძიება…",
 			"dateFrom": "დან",
 			"dateTo": "მდე",
-			"clearAll": "ფილტრების გასუფთავება"
+			"clearAll": "ფილტრების გასუფთავება",
+			"interruptedOnly": "მხოლოდ შეწყვეტილი გაშვებები"
 		},
 		"list": {
 			"noPermission": {

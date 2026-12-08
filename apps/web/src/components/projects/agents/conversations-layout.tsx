@@ -71,6 +71,7 @@ import { formatCompactTokens, formatUsageCost } from "@/lib/format-usage";
 import { agentAvatar } from "@/lib/provider-logos";
 import { cn } from "@/lib/utils";
 import { ConversationFilters } from "./conversation-filters";
+import { InterruptReasonLabel } from "./interrupt-reason-label";
 
 // Shared between the project-scoped Conversations page
 // (routes/_authenticated/projects/$projectId/conversations.tsx) and the
@@ -198,6 +199,16 @@ function ConversationListItem({
 						</Link>
 					) : (
 						<span className="truncate">{triggerLabel}</span>
+					)}
+					{conv.interrupt_reason && (
+						<>
+							<span className="text-muted-foreground/90">·</span>
+							<InterruptReasonLabel
+								reason={conv.interrupt_reason}
+								errorMessage={conv.error_message}
+								className="relative z-10"
+							/>
+						</>
 					)}
 					{conv.total_tokens > 0 && (
 						<>

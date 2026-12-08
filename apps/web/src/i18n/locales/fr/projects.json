@@ -676,7 +676,20 @@
 			"noOutput": "L'agent n'a produit aucun résultat.",
 			"loadingOlder": "Chargement…",
 			"newBelow_one": "{{count}} nouveau message",
-			"newBelow_other": "{{count}} nouveaux messages"
+			"newBelow_other": "{{count}} nouveaux messages",
+			"retry": "Réessayer",
+			"retryOf": "Nouvel essai d'une exécution précédente",
+			"interruptReasons": {
+				"runner_shutdown": "Runner arrêté",
+				"orphaned": "Runner perdu",
+				"timeout": "Délai dépassé",
+				"max_tool_calls": "Limite d'appels d'outils",
+				"provider_rate_limit": "Limite de débit",
+				"provider_credits": "Crédits épuisés",
+				"sandbox_start_failed": "Échec du démarrage du sandbox",
+				"bridge_offline": "Bridge hors ligne",
+				"error": "Erreur"
+			}
 		},
 		"busyDialog": {
 			"title": "L'agent est occupé",
@@ -2253,7 +2266,8 @@
 			"searchPlaceholder": "Rechercher des messages…",
 			"dateFrom": "Du",
 			"dateTo": "Au",
-			"clearAll": "Effacer les filtres"
+			"clearAll": "Effacer les filtres",
+			"interruptedOnly": "Seulement les exécutions interrompues"
 		},
 		"list": {
 			"noPermission": {

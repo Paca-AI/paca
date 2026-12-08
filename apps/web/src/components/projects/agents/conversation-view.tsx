@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	AlertTriangle,
 	Bot,
@@ -7,6 +7,8 @@ import {
 	GitBranch,
 	GitPullRequest,
 	Hash,
+	History,
+	RotateCcw,
 	Square,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -25,6 +27,7 @@ import {
 	CONVERSATION_RECONCILE_INTERVAL_MS,
 	CONVERSATION_STATUS_COLORS,
 	CONVERSATION_STATUS_LABELS,
+	canRetryConversation,
 	conversationEventWindowKey,
 	conversationQueryOptions,
 	globalConversationQueryOptions,
@@ -32,6 +35,7 @@ import {
 	heartbeatGlobalConversation,
 	pauseConversation,
 	pauseGlobalConversation,
+	retryConversation,
 	sendChatMessage,
 	sendConversationMessage,
 	sendGlobalChatMessage,
@@ -55,6 +59,7 @@ import {
 	threadTailKey,
 } from "./conversation-to-thread-messages";
 import { LoadOlderEvents, TailFollowIndicator } from "./event-window-controls";
+import { InterruptReasonLabel } from "./interrupt-reason-label";
 import { useConversationEventWindow } from "./use-conversation-event-window";
 import { useOptimisticUserMessage } from "./use-optimistic-user-message";
 
@@ -92,7 +97,7 @@ export function ConversationTaskLink({
 
 // ── Controls ──────────────────────────────────────────────────────────────────
 
-function ConversationControls({
+export function ConversationControls({
 	projectId,
 	conversation,
 	isACP,
@@ -136,6 +141,27 @@ function ConversationControls({
 		onSuccess: invalidate,
 	});
 
+	// Retry re-runs a failed or stopped task/comment/automation run as a new
+	// conversation and opens it. Project conversations only: the endpoint is
+	// project-scoped, and global conversations are always chats, which are
+	// continued by replying instead.
+	const navigate = useNavigate();
+	const retryMut = useMutation({
+		meta: { success: "started", subject: "conversation" },
+		mutationFn: () => retryConversation(projectId as string, conversation.id),
+		onSuccess: (next) => {
+			invalidate();
+			if (projectId) {
+				navigate({
+					to: "/projects/$projectId/conversations/$conversationId",
+					params: { projectId, conversationId: next.id },
+				});
+			}
+		},
+	});
+	const showRetry =
+		!!projectId && canControl && canRetryConversation(conversation);
+
 	// assistant-ui's own composer shows a Cancel button while running, but
 	// only for chat conversations — its composer is hidden entirely for
 	// task/comment-triggered ones (see `isDisabled` below), which would
@@ -158,25 +184,48 @@ function ConversationControls({
 		conversation.status === "finished" ||
 		conversation.status === "failed" ||
 		conversation.status === "stopped";
-	if (isTerminal || isACP || conversation.environment_id || !canControl)
-		return null;
+	const showStop = !(
+		isTerminal ||
+		isACP ||
+		conversation.environment_id ||
+		!canControl
+	);
+	if (!showStop && !showRetry) return null;
 
 	return (
 		<div className="flex items-center gap-2">
-			<Button
-				size="sm"
-				variant="outline"
-				className="h-7 text-xs gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10"
-				onClick={() => stopMut.mutate()}
-				disabled={stopMut.isPending}
-			>
-				{stopMut.isPending ? (
-					<Spinner aria-hidden="true" className="size-3" />
-				) : (
-					<Square className="size-3" />
-				)}
-				{t("agents.conversationView.stop")}
-			</Button>
+			{showRetry && (
+				<Button
+					size="sm"
+					variant="outline"
+					className="h-7 text-xs gap-1.5"
+					onClick={() => retryMut.mutate()}
+					disabled={retryMut.isPending}
+				>
+					{retryMut.isPending ? (
+						<Spinner aria-hidden="true" className="size-3" />
+					) : (
+						<RotateCcw className="size-3" />
+					)}
+					{t("agents.conversationView.retry")}
+				</Button>
+			)}
+			{showStop && (
+				<Button
+					size="sm"
+					variant="outline"
+					className="h-7 text-xs gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+					onClick={() => stopMut.mutate()}
+					disabled={stopMut.isPending}
+				>
+					{stopMut.isPending ? (
+						<Spinner aria-hidden="true" className="size-3" />
+					) : (
+						<Square className="size-3" />
+					)}
+					{t("agents.conversationView.stop")}
+				</Button>
+			)}
 		</div>
 	);
 }
@@ -568,6 +617,14 @@ export function ConversationView({
 							t("agents.conversationView.noOutput")}
 					</p>
 				</div>
+				{!isError && (
+					<ConversationControls
+						projectId={projectId}
+						conversation={conversation}
+						isACP={isACP}
+						canControl={canControl}
+					/>
+				)}
 			</div>
 		);
 	}
@@ -598,6 +655,26 @@ export function ConversationView({
 					>
 						{statusLabel}
 					</Badge>
+					{conversation.interrupt_reason && (
+						<InterruptReasonLabel
+							reason={conversation.interrupt_reason}
+							errorMessage={conversation.error_message}
+							className="text-xs"
+						/>
+					)}
+					{projectId && conversation.retry_of_conversation_id && (
+						<Link
+							to="/projects/$projectId/conversations/$conversationId"
+							params={{
+								projectId,
+								conversationId: conversation.retry_of_conversation_id,
+							}}
+							className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+						>
+							<History className="size-3" aria-hidden="true" />
+							{t("agents.conversationView.retryOf")}
+						</Link>
+					)}
 				</div>
 
 				<div className="flex items-center gap-3 shrink-0">

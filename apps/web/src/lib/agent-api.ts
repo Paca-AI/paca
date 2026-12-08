@@ -267,6 +267,22 @@ export type ConversationTriggerType =
 	| "description_write"
 	| "automation_message";
 
+/**
+ * Why a conversation's last turn ended without completing — set by
+ * agent-runner and cleared once the conversation runs again. See
+ * docs/ai-agent/api-design.md for what each value means.
+ */
+export type ConversationInterruptReason =
+	| "runner_shutdown"
+	| "orphaned"
+	| "timeout"
+	| "max_tool_calls"
+	| "provider_rate_limit"
+	| "provider_credits"
+	| "sandbox_start_failed"
+	| "bridge_offline"
+	| "error";
+
 export interface AgentConversation {
 	id: string;
 	agent_id: string;
@@ -286,6 +302,10 @@ export interface AgentConversation {
 	total_tokens: number;
 	cost_usd?: number | null;
 	error_message?: string | null;
+	interrupt_reason?: ConversationInterruptReason | null;
+	// Set on a conversation created by retryConversation, naming the one it
+	// re-runs.
+	retry_of_conversation_id?: string | null;
 	branch_name?: string | null;
 	pr_url?: string | null;
 	// Null until either goose names the underlying ACP session itself
@@ -1335,6 +1355,8 @@ export interface ListConversationsOptions {
 	createdBefore?: string;
 	/** Free-text search matched server-side against conversation event content. */
 	search?: string;
+	/** Only conversations whose last turn was interrupted (interrupt_reason set). */
+	interrupted?: boolean;
 	cursor?: string;
 	pageSize?: number;
 }
@@ -1371,6 +1393,7 @@ function buildConversationQueryParams(opts: ListConversationsOptions = {}) {
 	if (opts.createdBefore)
 		params.created_before = localDateExclusiveEndISO(opts.createdBefore);
 	if (opts.search?.trim()) params.search = opts.search.trim();
+	if (opts.interrupted) params.interrupted = "true";
 	return params;
 }
 
@@ -1431,6 +1454,31 @@ export async function stopConversation(
 		SuccessEnvelope<AgentConversation>
 	>(`/projects/${projectId}/conversations/${conversationId}/stop`);
 	return data.data;
+}
+
+// retryConversation re-runs a failed or stopped non-chat conversation as a
+// new conversation (same agent, trigger, task and message) and returns it.
+// See canRetryConversation for which conversations qualify.
+export async function retryConversation(
+	projectId: string,
+	conversationId: string,
+): Promise<AgentConversation> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<AgentConversation>
+	>(`/projects/${projectId}/conversations/${conversationId}/retry`);
+	return data.data;
+}
+
+/**
+ * Whether retryConversation accepts conv: a run that ended failed or
+ * stopped and wasn't a chat (chats are continued by replying instead).
+ * The server can still refuse an old run whose trigger it never stored.
+ */
+export function canRetryConversation(conv: AgentConversation): boolean {
+	return (
+		conv.trigger_type !== "chat_message" &&
+		(conv.status === "failed" || conv.status === "stopped")
+	);
 }
 
 // pauseConversation interrupts the in-flight turn only — the sandbox stays

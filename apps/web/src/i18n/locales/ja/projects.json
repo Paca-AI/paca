@@ -674,7 +674,20 @@
 			"noOutput": "エージェントは出力を生成しませんでした。",
 			"loadingOlder": "読み込み中…",
 			"newBelow_one": "新着メッセージ{{count}}件",
-			"newBelow_other": "新着メッセージ{{count}}件"
+			"newBelow_other": "新着メッセージ{{count}}件",
+			"retry": "再試行",
+			"retryOf": "以前の実行の再試行",
+			"interruptReasons": {
+				"runner_shutdown": "ランナー停止",
+				"orphaned": "ランナー消失",
+				"timeout": "タイムアウト",
+				"max_tool_calls": "ツール呼び出し上限",
+				"provider_rate_limit": "レート制限",
+				"provider_credits": "クレジット不足",
+				"sandbox_start_failed": "サンドボックス起動失敗",
+				"bridge_offline": "ブリッジ未接続",
+				"error": "エラー"
+			}
 		},
 		"busyDialog": {
 			"title": "エージェントは対応中です",
@@ -2251,7 +2264,8 @@
 			"searchPlaceholder": "メッセージを検索…",
 			"dateFrom": "開始日",
 			"dateTo": "終了日",
-			"clearAll": "フィルターをクリア"
+			"clearAll": "フィルターをクリア",
+			"interruptedOnly": "中断された実行のみ"
 		},
 		"list": {
 			"noPermission": {

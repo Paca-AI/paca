@@ -685,7 +685,20 @@
 			"newBelow_one": "{{count}} новое сообщение",
 			"newBelow_few": "{{count}} новых сообщения",
 			"newBelow_many": "{{count}} новых сообщений",
-			"newBelow_other": "{{count}} новых сообщения"
+			"newBelow_other": "{{count}} новых сообщения",
+			"retry": "Повторить",
+			"retryOf": "Повтор предыдущего запуска",
+			"interruptReasons": {
+				"runner_shutdown": "Runner остановлен",
+				"orphaned": "Runner потерян",
+				"timeout": "Время истекло",
+				"max_tool_calls": "Лимит вызовов инструментов",
+				"provider_rate_limit": "Ограничение частоты",
+				"provider_credits": "Нет кредитов",
+				"sandbox_start_failed": "Песочница не запустилась",
+				"bridge_offline": "Bridge не подключён",
+				"error": "Ошибка"
+			}
 		},
 		"busyDialog": {
 			"title": "Агент занят",
@@ -2272,7 +2285,8 @@
 			"searchPlaceholder": "Поиск сообщений…",
 			"dateFrom": "С",
 			"dateTo": "По",
-			"clearAll": "Сбросить фильтры"
+			"clearAll": "Сбросить фильтры",
+			"interruptedOnly": "Только прерванные запуски"
 		},
 		"list": {
 			"noPermission": {
