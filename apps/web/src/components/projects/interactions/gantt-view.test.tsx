@@ -242,7 +242,7 @@ describe("GanttView group header", () => {
 			.getByText("Alpha")
 			.closest(".sticky") as HTMLElement;
 		const handle = screen.getByTestId("gantt-task-column-resize-handle");
-		const header = handle.parentElement as HTMLElement;
+		const header = screen.getByText("Task").closest(".sticky") as HTMLElement;
 		const initialWidth = taskColumn.style.width;
 
 		expect(pinned).toHaveClass("sticky", "left-0");
