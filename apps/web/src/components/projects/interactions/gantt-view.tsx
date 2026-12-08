@@ -999,7 +999,7 @@ export function GanttView({
 				 */}
 				<div
 					ref={bodyRef}
-					className="relative"
+					className="relative min-h-full"
 					style={{ minWidth: leftColW + chartWidth }}
 				>
 					{/* ── Sticky timeline header ───────────────────────────── */}
@@ -1021,14 +1021,6 @@ export function GanttView({
 							<span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground/90">
 								{t("layout.gantt.taskColumnLabel")}
 							</span>
-							<PaneResizeHandle
-								config={GANTT_TASK_PANE}
-								pane={taskPane}
-								label={tShared("paneResize.taskColumn")}
-								edge="right"
-								showGrip
-								testId="gantt-task-column-resize-handle"
-							/>
 						</div>
 
 						{/* Scale: a coarse band above one cell per step */}
@@ -1244,6 +1236,27 @@ export function GanttView({
 								/>
 							</div>
 						)}
+
+					{/* ── Full-height sticky resize handle along task column edge ── */}
+					<div
+						className="pointer-events-none absolute inset-0 z-30"
+						data-testid="gantt-task-column-resize-overlay"
+					>
+						<div
+							className="sticky left-0 h-full"
+							style={{ width: leftColW }}
+						>
+							<PaneResizeHandle
+								config={GANTT_TASK_PANE}
+								pane={taskPane}
+								label={tShared("paneResize.taskColumn")}
+								edge="right"
+								showGrip
+								className="pointer-events-auto"
+								testId="gantt-task-column-resize-handle"
+							/>
+						</div>
+					</div>
 				</div>
 			</div>
 		</div>
