@@ -41,6 +41,7 @@ import {
 } from "@/lib/project-api";
 import { memberAvatar } from "@/lib/provider-logos";
 import { useHoveredTaskStore } from "@/lib/shortcuts/hovered-task-store";
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { timeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
 import { AssigneePicker } from "./assignee-picker";
@@ -235,6 +236,14 @@ export function TaskRow({
 	const isAutoAssign = isAutoAssignPending(task);
 	const [isHovered, setIsHovered] = useState(false);
 	const [epicOpen, setEpicOpen] = useState(false);
+	// Bulk selection (see task-selection-store): only where a bulk bar is
+	// mounted, and only for rows the viewer can edit.
+	const selectable = useTaskSelectionStore(
+		(st) => st.enabled && !!canEdit && !!onUpdateTaskField,
+	);
+	const isSelected = useTaskSelectionStore((st) => !!st.selected[task.id]);
+	const anySelected = useTaskSelectionStore((st) => st.count > 0);
+	const toggleSelected = useTaskSelectionStore((st) => st.toggle);
 	const epicTypeId = findEpicType(taskTypes)?.id;
 	const {
 		search: epicSearch,
@@ -832,6 +841,7 @@ export function TaskRow({
 				"hover:bg-muted/30 transition-colors duration-150 border-b border-dashed border-border/30",
 				isDragging && "opacity-40 bg-muted/20",
 				depth > 0 && "bg-muted/10",
+				isSelected && "bg-primary/5",
 			)}
 			style={
 				depth > 0
@@ -841,6 +851,24 @@ export function TaskRow({
 					: undefined
 			}
 		>
+			{selectable && (
+				// In the row's left padding, so ticking never shifts the columns.
+				// Hidden until the row is hovered or focused, or a selection exists.
+				<input
+					type="checkbox"
+					aria-label={t("bulkEdit.selectTask", { title: task.title })}
+					checked={isSelected}
+					onChange={() => toggleSelected(task.id)}
+					onClick={(e) => e.stopPropagation()}
+					onKeyDown={(e) => e.stopPropagation()}
+					className={cn(
+						"absolute left-0.5 top-1/2 size-3.5 -translate-y-1/2 cursor-pointer accent-primary",
+						!isSelected &&
+							!anySelected &&
+							"opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+					)}
+				/>
+			)}
 			{depth > 0 && (
 				<span
 					aria-hidden

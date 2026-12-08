@@ -1,4 +1,18 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "Actions groupées",
+		"selectTask": "Sélectionner {{title}}",
+		"selected": "Sélection : {{count}}",
+		"setStatus": "Définir le statut…",
+		"setImportance": "Définir l'importance…",
+		"setAssignee": "Attribuer à…",
+		"unassigned": "Non attribuée",
+		"assigneeListIncomplete": "Tout le monde n'a pas pu être chargé",
+		"partialFailure": "{{failed}} sur {{total}} n'ont pas pu être modifiées",
+		"dueDate": "Échéance",
+		"clearDueDate": "Retirer l'échéance",
+		"clearSelection": "Effacer la sélection"
+	},
 	"project": {
 		"notFound": "Projet introuvable ou accès refusé.",
 		"settingsPage": {

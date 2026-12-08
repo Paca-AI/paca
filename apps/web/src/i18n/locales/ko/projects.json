@@ -1,4 +1,18 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "일괄 작업",
+		"selectTask": "{{title}} 선택",
+		"selected": "{{count}}개 선택됨",
+		"setStatus": "상태 설정…",
+		"setImportance": "중요도 설정…",
+		"setAssignee": "담당자 지정…",
+		"unassigned": "미지정",
+		"assigneeListIncomplete": "모든 구성원을 불러오지 못했습니다",
+		"partialFailure": "{{total}}개 중 {{failed}}개를 변경하지 못했습니다",
+		"dueDate": "마감일",
+		"clearDueDate": "마감일 지우기",
+		"clearSelection": "선택 해제"
+	},
 	"project": {
 		"notFound": "프로젝트를 찾을 수 없거나 접근 권한이 없습니다.",
 		"settingsPage": {

@@ -1,4 +1,18 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "批量操作",
+		"selectTask": "选择 {{title}}",
+		"selected": "已选择 {{count}} 项",
+		"setStatus": "设置状态…",
+		"setImportance": "设置重要程度…",
+		"setAssignee": "分配给…",
+		"unassigned": "未分配",
+		"assigneeListIncomplete": "未能加载所有成员",
+		"partialFailure": "{{total}} 项中有 {{failed}} 项无法更改",
+		"dueDate": "截止日期",
+		"clearDueDate": "清除截止日期",
+		"clearSelection": "清除选择"
+	},
 	"project": {
 		"notFound": "未找到项目或访问被拒绝。",
 		"settingsPage": {

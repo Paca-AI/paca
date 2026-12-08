@@ -1978,6 +1978,34 @@ export function InteractionLayout({
 		[projectId, qc, tasksListQueryKey],
 	);
 
+	// Table bulk bar: the same change on many tasks. Unlike a single move it
+	// waits for every result and hands back the tasks that failed, so the bar
+	// can keep them ticked and say so. A few at a time, not all at once.
+	const handleBulkUpdateTasks = useCallback(
+		async (taskIds: string[], update: TaskFieldUpdate) => {
+			const failures: { taskId: string; error: unknown }[] = [];
+			const queue = [...taskIds];
+			const worker = async () => {
+				for (let id = queue.shift(); id; id = queue.shift()) {
+					try {
+						const updated = await updateTask(projectId, id, update);
+						qc.setQueryData(["projects", projectId, "tasks", id], updated);
+					} catch (error) {
+						failures.push({ taskId: id, error });
+					}
+				}
+			};
+			await Promise.all(Array.from({ length: 4 }, worker));
+			void qc.invalidateQueries({ queryKey: tasksListQueryKey });
+			void qc.invalidateQueries({
+				queryKey: ["projects", projectId, "sprints"],
+			});
+			// In the order the tasks were given, whatever order they finished in.
+			return taskIds.flatMap((id) => failures.filter((f) => f.taskId === id));
+		},
+		[projectId, qc, tasksListQueryKey],
+	);
+
 	// Gantt and Calendar: saves the dates of a dragged task. Unlike a column
 	// move it resolves or rejects, so the view can drop its optimistic dates
 	// and offer an undo.
@@ -2662,6 +2690,7 @@ export function InteractionLayout({
 						canEdit={canEdit}
 						sortBy={activeViewConfig?.sort_by}
 						onUpdateTaskField={canEdit ? handleMoveToColumn : undefined}
+						onBulkUpdateTasks={canEdit ? handleBulkUpdateTasks : undefined}
 						onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
 						sprints={context === "backlog" ? sprints : undefined}
 						sprintsPagination={

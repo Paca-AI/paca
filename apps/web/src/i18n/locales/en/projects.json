@@ -1,4 +1,18 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "Bulk actions",
+		"selectTask": "Select {{title}}",
+		"selected": "{{count}} selected",
+		"setStatus": "Set status…",
+		"setImportance": "Set importance…",
+		"setAssignee": "Assign to…",
+		"unassigned": "Unassigned",
+		"assigneeListIncomplete": "Not everyone could be loaded",
+		"partialFailure": "{{failed}} of {{total}} could not be changed",
+		"dueDate": "Due date",
+		"clearDueDate": "Clear due date",
+		"clearSelection": "Clear selection"
+	},
 	"project": {
 		"notFound": "Project not found or access denied.",
 		"settingsPage": {

@@ -1,4 +1,18 @@
 {
+	"bulkEdit": {
+		"toolbarLabel": "Acciones en lote",
+		"selectTask": "Seleccionar {{title}}",
+		"selected": "Seleccionadas: {{count}}",
+		"setStatus": "Establecer estado…",
+		"setImportance": "Establecer importancia…",
+		"setAssignee": "Asignar a…",
+		"unassigned": "Sin asignar",
+		"assigneeListIncomplete": "No se pudo cargar a todos",
+		"partialFailure": "{{failed}} de {{total}} no se pudieron cambiar",
+		"dueDate": "Fecha de vencimiento",
+		"clearDueDate": "Quitar fecha de vencimiento",
+		"clearSelection": "Borrar selección"
+	},
 	"project": {
 		"notFound": "Proyecto no encontrado o acceso denegado.",
 		"settingsPage": {
