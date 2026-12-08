@@ -188,6 +188,7 @@ func (s *Service) Subscribe(ctx context.Context, accountID uuid.UUID, in notific
 	if len(ua) > maxUserAgent {
 		ua = ua[:maxUserAgent]
 	}
+	ua = strings.ToValidUTF8(ua, "")
 	if err := s.evictOldest(ctx, accountID, in.Endpoint); err != nil {
 		return err
 	}
