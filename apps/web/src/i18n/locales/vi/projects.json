@@ -3038,7 +3038,16 @@
 				"skipped": "Đã bỏ qua (đã áp dụng)"
 			},
 			"startedAt": "Bắt đầu {{time}}",
-			"viewSteps": "Xem các bước"
+			"viewSteps": "Xem các bước",
+			"stepDetails": {
+				"error": "Lỗi",
+				"output": "Đầu ra",
+				"input": "Đầu vào",
+				"skipReason": "Lý do bỏ qua",
+				"executedAt": "Thực thi lúc {{time}}",
+				"showDetails": "Hiển thị chi tiết bước",
+				"hideDetails": "Ẩn chi tiết bước"
+			}
 		},
 		"dependencyMap": {
 			"title": "Bản đồ phụ thuộc",

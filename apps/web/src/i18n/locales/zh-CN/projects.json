@@ -3038,7 +3038,16 @@
 				"skipped": "已跳过（已应用）"
 			},
 			"startedAt": "开始于 {{time}}",
-			"viewSteps": "查看步骤"
+			"viewSteps": "查看步骤",
+			"stepDetails": {
+				"error": "错误",
+				"output": "输出",
+				"input": "输入",
+				"skipReason": "跳过原因",
+				"executedAt": "执行时间：{{time}}",
+				"showDetails": "显示步骤详情",
+				"hideDetails": "隐藏步骤详情"
+			}
 		},
 		"dependencyMap": {
 			"title": "依赖关系图",

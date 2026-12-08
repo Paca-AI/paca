@@ -3064,7 +3064,16 @@
 				"skipped": "Пропущено (уже применено)"
 			},
 			"startedAt": "Запущено {{time}}",
-			"viewSteps": "Просмотреть шаги"
+			"viewSteps": "Просмотреть шаги",
+			"stepDetails": {
+				"error": "Ошибка",
+				"output": "Вывод",
+				"input": "Ввод",
+				"skipReason": "Причина пропуска",
+				"executedAt": "Выполнено: {{time}}",
+				"showDetails": "Показать детали шага",
+				"hideDetails": "Скрыть детали шага"
+			}
 		},
 		"dependencyMap": {
 			"title": "Карта зависимостей",

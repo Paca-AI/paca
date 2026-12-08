@@ -3038,7 +3038,16 @@
 				"skipped": "건너뜀 (이미 적용됨)"
 			},
 			"startedAt": "{{time}}에 시작됨",
-			"viewSteps": "단계 보기"
+			"viewSteps": "단계 보기",
+			"stepDetails": {
+				"error": "오류",
+				"output": "출력",
+				"input": "입력",
+				"skipReason": "건너뜀 사유",
+				"executedAt": "실행 시각: {{time}}",
+				"showDetails": "단계 세부 정보 표시",
+				"hideDetails": "단계 세부 정보 숨기기"
+			}
 		},
 		"dependencyMap": {
 			"title": "종속성 맵",

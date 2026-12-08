@@ -3041,7 +3041,16 @@
 				"skipped": "Ignorado (já aplicado)"
 			},
 			"startedAt": "Iniciado {{time}}",
-			"viewSteps": "Ver etapas"
+			"viewSteps": "Ver etapas",
+			"stepDetails": {
+				"error": "Erro",
+				"output": "Saída",
+				"input": "Entrada",
+				"skipReason": "Motivo ignorado",
+				"executedAt": "Executado em {{time}}",
+				"showDetails": "Mostrar detalhes da etapa",
+				"hideDetails": "Ocultar detalhes da etapa"
+			}
 		},
 		"dependencyMap": {
 			"title": "Mapa de dependências",

@@ -3041,7 +3041,16 @@
 				"skipped": "Omitido (ya aplicado)"
 			},
 			"startedAt": "Iniciado {{time}}",
-			"viewSteps": "Ver pasos"
+			"viewSteps": "Ver pasos",
+			"stepDetails": {
+				"error": "Error",
+				"output": "Salida",
+				"input": "Entrada",
+				"skipReason": "Motivo de omisión",
+				"executedAt": "Ejecutado el {{time}}",
+				"showDetails": "Mostrar detalles del paso",
+				"hideDetails": "Ocultar detalles del paso"
+			}
 		},
 		"dependencyMap": {
 			"title": "Mapa de dependencias",

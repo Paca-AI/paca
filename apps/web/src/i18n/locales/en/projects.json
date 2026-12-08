@@ -3043,7 +3043,16 @@
 				"skipped": "Skipped (already applied)"
 			},
 			"startedAt": "Started {{time}}",
-			"viewSteps": "View steps"
+			"viewSteps": "View steps",
+			"stepDetails": {
+				"error": "Error",
+				"output": "Output",
+				"input": "Input",
+				"skipReason": "Skip reason",
+				"executedAt": "Executed at {{time}}",
+				"showDetails": "Show step details",
+				"hideDetails": "Hide step details"
+			}
 		},
 		"dependencyMap": {
 			"title": "Dependency map",
