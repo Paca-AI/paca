@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AutomationRun, AutomationRunStep } from "@/lib/automation-api";
 import {
 	AutomationRunHistoryPanel,
+	formatStepError,
 	formatStepSnapshot,
 } from "./automation-run-history-panel";
 
@@ -107,6 +108,21 @@ describe("formatStepSnapshot", () => {
 	});
 });
 
+describe("formatStepError", () => {
+	it("redacts echoed credentials and truncates oversized upstream error bodies", () => {
+		const err = formatStepError(
+			'call_api: unexpected status 401: {"token":"secret-abc"} Bearer top-secret-xyz',
+		);
+		expect(err).not.toContain("secret-abc");
+		expect(err).not.toContain("top-secret-xyz");
+		expect(err).toContain("[REDACTED]");
+
+		const huge = formatStepError(`call_api: unexpected status 500: ${"e".repeat(1500)}`);
+		expect(huge).toContain("… (truncated)");
+		expect(huge?.length).toBeLessThan(1100);
+	});
+});
+
 describe("AutomationRunHistoryPanel step details", () => {
 	it("shows error, sanitized input/output, and skip reason for expanded run steps", async () => {
 		const steps: AutomationRunStep[] = [
@@ -133,7 +149,7 @@ describe("AutomationRunHistoryPanel step details", () => {
 				id: "step-skip",
 				node_id: "node-skip",
 				status: "skipped",
-				output_snapshot: { reason: "Target status already matches" },
+				output_snapshot: { applied: false },
 				executed_at: "2026-12-08T10:00:03Z",
 			}),
 		];
@@ -170,9 +186,14 @@ describe("AutomationRunHistoryPanel step details", () => {
 		expect(okStepRow.textContent).not.toContain("secret-123");
 		expect(okStepRow.textContent).toContain('"status": 200');
 
-		// Skipped step shows its skip reason when expanded
+		// Skipped step with backend {"applied": false} shows its skip explanation when expanded
 		const skipStepRow = screen.getByTestId("run-step-step-skip");
 		fireEvent.click(skipStepRow.querySelector("button") as HTMLButtonElement);
-		expect(skipStepRow.textContent).toContain("Target status already matches");
+		expect(skipStepRow.textContent).toContain("Skipped (already applied)");
+
+		// Step toggle buttons preserve the visible step label as their accessible name
+		expect(
+			screen.getByRole("button", { name: "Label:node-call-ok" }),
+		).toBeInTheDocument();
 	});
 });

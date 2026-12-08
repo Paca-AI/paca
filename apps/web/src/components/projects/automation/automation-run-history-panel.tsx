@@ -14,6 +14,7 @@ import {
 	type AutomationRunStep,
 	automationRunStepsQueryOptions,
 } from "@/lib/automation-api";
+import { formatDate } from "@/lib/format-date";
 import { timeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
 
@@ -45,11 +46,15 @@ const STEP_STATUS_ICON = {
 
 const MAX_STRING_LENGTH = 500;
 const MAX_SNAPSHOT_CHARS = 2000;
+const MAX_ERROR_CHARS = 1000;
 const MAX_DEPTH = 6;
 
 const SENSITIVE_KEY_PATTERN =
 	/(^|[_-])(authorization|proxy-authorization|cookie|set-cookie|api[-_]?key|secret|password|passwd|pwd|private[-_]?key|credential|access[-_]?token|refresh[-_]?token|bearer|token)($|[_-])/i;
 const SENSITIVE_VALUE_PATTERN = /^(Bearer|Basic)\s+\S+/i;
+const INLINE_AUTH_PATTERN = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi;
+const INLINE_SECRET_KV_PATTERN =
+	/("(?:authorization|proxy-authorization|cookie|set-cookie|api[-_]?key|secret|password|passwd|pwd|private[-_]?key|credential|access[-_]?token|refresh[-_]?token|token)"\s*:\s*)"[^"]*"/gi;
 
 function isSensitiveKey(key: string): boolean {
 	return SENSITIVE_KEY_PATTERN.test(key);
@@ -105,9 +110,29 @@ export function formatStepSnapshot(
 	return formatted;
 }
 
-function extractSkipReason(step: AutomationRunStep): string | null {
+/**
+ * Sanitizes and truncates a step error message so echoed upstream response
+ * bodies cannot leak credentials or overflow the panel.
+ */
+export function formatStepError(error: string | undefined): string | null {
+	const trimmed = error?.trim();
+	if (!trimmed) return null;
+	const redacted = trimmed
+		.replace(INLINE_AUTH_PATTERN, "$1 [REDACTED]")
+		.replace(INLINE_SECRET_KV_PATTERN, '$1"[REDACTED]"');
+	if (redacted.length > MAX_ERROR_CHARS) {
+		return `${redacted.slice(0, MAX_ERROR_CHARS)}… (truncated)`;
+	}
+	return redacted;
+}
+
+function extractSkipReason(
+	step: AutomationRunStep,
+	defaultSkippedLabel: string,
+): string | null {
 	if (step.status !== "skipped") return null;
-	if (step.error?.trim()) return step.error.trim();
+	const errorText = formatStepError(step.error);
+	if (errorText) return errorText;
 	const out = step.output_snapshot;
 	if (!out) return null;
 	for (const key of ["reason", "skip_reason", "message"]) {
@@ -116,13 +141,16 @@ function extractSkipReason(step: AutomationRunStep): string | null {
 			return val.trim();
 		}
 	}
+	if (out.applied === false) {
+		return defaultSkippedLabel;
+	}
 	return null;
 }
 
 function formatExecutedAt(iso: string): string {
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return iso;
-	return d.toLocaleString();
+	return (
+		formatDate(iso, { dateStyle: "medium", timeStyle: "medium" }) || iso
+	);
 }
 
 export function AutomationRunHistoryPanel({
@@ -248,8 +276,12 @@ function RunStepRow({
 
 	const formattedInput = formatStepSnapshot(step.input_snapshot);
 	const formattedOutput = formatStepSnapshot(step.output_snapshot);
-	const skipReason = extractSkipReason(step);
-	const errorMessage = step.status !== "skipped" ? step.error?.trim() : null;
+	const skipReason = extractSkipReason(
+		step,
+		t("automation.runHistory.stepStatus.skipped"),
+	);
+	const errorMessage =
+		step.status !== "skipped" ? formatStepError(step.error) : null;
 	const hasExpandableDetails = Boolean(
 		errorMessage || skipReason || formattedInput || formattedOutput,
 	);
@@ -263,11 +295,6 @@ function RunStepRow({
 						type="button"
 						onClick={() => setExpanded((prev) => !prev)}
 						aria-expanded={expanded}
-						aria-label={
-							expanded
-								? t("automation.runHistory.stepDetails.hideDetails")
-								: t("automation.runHistory.stepDetails.showDetails")
-						}
 						className="flex flex-1 min-w-0 items-center gap-2 text-left hover:text-foreground"
 					>
 						{expanded ? (
@@ -325,7 +352,7 @@ function RunStepRow({
 							<div className="text-[10px] font-semibold uppercase tracking-wide text-destructive mb-0.5">
 								{t("automation.runHistory.stepDetails.error")}
 							</div>
-							<pre className="font-mono text-[11px] text-destructive whitespace-pre-wrap break-words">
+							<pre className="max-h-48 overflow-auto font-mono text-[11px] text-destructive whitespace-pre-wrap break-words">
 								{errorMessage}
 							</pre>
 						</div>
