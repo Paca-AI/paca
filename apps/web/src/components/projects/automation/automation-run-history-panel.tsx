@@ -132,6 +132,7 @@ function RunSteps({
 	nodeLabel: (nodeId: string) => string;
 }) {
 	const { t } = useTranslation("projects");
+	const { t: tCommon } = useTranslation("common");
 	const { data: steps = [], isLoading } = useQuery(
 		automationRunStepsQueryOptions(projectId, automationId, runId),
 	);
@@ -145,24 +146,113 @@ function RunSteps({
 			{steps.map((step) => {
 				const Icon = STEP_STATUS_ICON[step.status];
 				return (
-					<div key={step.id} className="flex items-center gap-2 px-3 py-2">
-						<Icon
-							className={cn(
-								"size-3 shrink-0",
-								step.status === "completed" && "text-success",
-								step.status === "failed" && "text-destructive",
-								step.status === "skipped" && "text-muted-foreground",
-							)}
+					<div key={step.id} className="space-y-1.5 px-3 py-2">
+						<div className="flex items-center gap-2">
+							<Icon
+								className={cn(
+									"size-3 shrink-0",
+									step.status === "completed" && "text-success",
+									step.status === "failed" && "text-destructive",
+									step.status === "skipped" && "text-muted-foreground",
+								)}
+							/>
+							<span className="text-xs flex-1 truncate">
+								{nodeLabel(step.node_id)}
+							</span>
+							<time
+								dateTime={step.executed_at}
+								title={new Date(step.executed_at).toLocaleString()}
+								className="text-[10px] text-muted-foreground"
+							>
+								{t("automation.runHistory.step.executedAt", {
+									time: timeAgo(step.executed_at, tCommon),
+								})}
+							</time>
+							<span className="text-[10px] font-mono text-muted-foreground">
+								{t(`automation.runHistory.stepStatus.${step.status}`)}
+							</span>
+						</div>
+						{step.error && (
+							<p className="whitespace-pre-wrap break-words text-xs text-destructive">
+								{step.error}
+							</p>
+						)}
+						<StepSnapshot
+							label={t("automation.runHistory.step.output")}
+							snapshot={step.output_snapshot}
 						/>
-						<span className="text-xs flex-1 truncate">
-							{nodeLabel(step.node_id)}
-						</span>
-						<span className="text-[10px] font-mono text-muted-foreground">
-							{t(`automation.runHistory.stepStatus.${step.status}`)}
-						</span>
+						<StepSnapshot
+							label={t("automation.runHistory.step.input")}
+							snapshot={step.input_snapshot}
+						/>
 					</div>
 				);
 			})}
 		</div>
 	);
+}
+
+function StepSnapshot({
+	label,
+	snapshot,
+}: {
+	label: string;
+	snapshot: Record<string, unknown> | null;
+}) {
+	const { t } = useTranslation("projects");
+	if (!snapshot || Object.keys(snapshot).length === 0) {
+		return null;
+	}
+	const { text, truncated } = formatStepSnapshot(snapshot);
+	return (
+		<details className="text-xs">
+			<summary className="cursor-pointer text-muted-foreground">
+				{label}
+			</summary>
+			<pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-muted/50 p-2 font-mono text-[10px]">
+				{text}
+			</pre>
+			{truncated && (
+				<p className="mt-1 text-[10px] text-muted-foreground">
+					{t("automation.runHistory.step.truncated", {
+						limit: STEP_SNAPSHOT_CHARACTER_LIMIT,
+					})}
+				</p>
+			)}
+		</details>
+	);
+}
+
+export const STEP_SNAPSHOT_CHARACTER_LIMIT = 2000;
+const REDACTED_VALUE = "[redacted]";
+const SENSITIVE_KEY =
+	/authorization|cookie|password|passwd|secret|token|credential|api[-_]?key|private[-_]?key/i;
+
+export function redactStepSnapshot(value: unknown): unknown {
+	if (Array.isArray(value)) {
+		return value.map(redactStepSnapshot);
+	}
+	if (value !== null && typeof value === "object") {
+		return Object.fromEntries(
+			Object.entries(value).map(([key, entry]) => [
+				key,
+				SENSITIVE_KEY.test(key) ? REDACTED_VALUE : redactStepSnapshot(entry),
+			]),
+		);
+	}
+	return value;
+}
+
+export function formatStepSnapshot(snapshot: Record<string, unknown>): {
+	text: string;
+	truncated: boolean;
+} {
+	const text = JSON.stringify(redactStepSnapshot(snapshot), null, 2);
+	if (text.length <= STEP_SNAPSHOT_CHARACTER_LIMIT) {
+		return { text, truncated: false };
+	}
+	return {
+		text: `${text.slice(0, STEP_SNAPSHOT_CHARACTER_LIMIT)}…`,
+		truncated: true,
+	};
 }

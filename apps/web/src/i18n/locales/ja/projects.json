@@ -3038,7 +3038,13 @@
 				"skipped": "スキップ（適用済み）"
 			},
 			"startedAt": "{{time}}に開始",
-			"viewSteps": "ステップを表示"
+			"viewSteps": "ステップを表示",
+			"step": {
+				"executedAt": "{{time}}に実行",
+				"output": "出力",
+				"input": "入力",
+				"truncated": "最初の{{limit}}文字を表示しています"
+			}
 		},
 		"dependencyMap": {
 			"title": "依存関係マップ",

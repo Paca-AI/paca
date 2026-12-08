@@ -3038,7 +3038,13 @@
 				"skipped": "Đã bỏ qua (đã áp dụng)"
 			},
 			"startedAt": "Bắt đầu {{time}}",
-			"viewSteps": "Xem các bước"
+			"viewSteps": "Xem các bước",
+			"step": {
+				"executedAt": "Đã chạy {{time}}",
+				"output": "Đầu ra",
+				"input": "Đầu vào",
+				"truncated": "Đang hiển thị {{limit}} ký tự đầu tiên"
+			}
 		},
 		"dependencyMap": {
 			"title": "Bản đồ phụ thuộc",

@@ -3043,7 +3043,13 @@
 				"skipped": "Skipped (already applied)"
 			},
 			"startedAt": "Started {{time}}",
-			"viewSteps": "View steps"
+			"viewSteps": "View steps",
+			"step": {
+				"executedAt": "Ran {{time}}",
+				"output": "Output",
+				"input": "Input",
+				"truncated": "Showing the first {{limit}} characters"
+			}
 		},
 		"dependencyMap": {
 			"title": "Dependency map",
