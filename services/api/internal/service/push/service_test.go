@@ -308,6 +308,31 @@ func TestSubscribe_EvictsOldestPastTheCap(t *testing.T) {
 	}
 }
 
+func TestSubscribe_StoresAValidUTF8UserAgent(t *testing.T) {
+	cases := map[string]struct {
+		ua   string
+		want string
+	}{
+		"short enough":          {"Mozilla/5.0", "Mozilla/5.0"},
+		"cap inside é":          {strings.Repeat("a", maxUserAgent-1) + "é", strings.Repeat("a", maxUserAgent-1)},
+		"cap inside an emoji":   {strings.Repeat("a", maxUserAgent-2) + "👍", strings.Repeat("a", maxUserAgent-2)},
+		"invalid byte in input": {"Mozilla\xff/5.0", "Mozilla/5.0"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo := newFakePushRepo()
+			in := validInput()
+			in.UserAgent = tc.ua
+			if err := New(repo, "").Subscribe(context.Background(), uuid.New(), in); err != nil {
+				t.Fatal(err)
+			}
+			if got := repo.subs[0].UserAgent; got != tc.want {
+				t.Fatalf("stored user agent = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSend_KeyMismatchDeletesTheSubscription(t *testing.T) {
 	svc, repo, acct := serviceWithSubs(t, "https://push.example/stale")
 	svc.subscriberDefault = false
