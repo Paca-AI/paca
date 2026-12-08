@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "@/lib/interaction-api";
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { toBulkChanges } from "./bulk-task-actions";
 import {
 	idsBetween,
 	SELECTABLE_TASK_ATTR,
 	selectionIncluding,
-	useTaskSelection,
 } from "./task-selection";
 
 vi.mock("@/lib/shortcuts/keymap", () => ({ isMacPlatform: () => false }));
@@ -21,51 +21,46 @@ const task = (id: string, overrides: Partial<Task> = {}): Task =>
 	}) as Task;
 
 beforeEach(() => {
-	useTaskSelection.getState().setScope(null);
-	useTaskSelection.getState().setScope("view-1");
+	useTaskSelectionStore.getState().setScope(null);
+	useTaskSelectionStore.getState().setScope("view-1");
 });
 
-describe("useTaskSelection", () => {
+describe("useTaskSelectionStore", () => {
 	it("toggles a task and anchors ranges on it", () => {
-		const s = useTaskSelection.getState();
+		const s = useTaskSelectionStore.getState();
 		s.toggle(task("a"));
-		expect([...useTaskSelection.getState().selected.keys()]).toEqual(["a"]);
-		expect(useTaskSelection.getState().anchorId).toBe("a");
+		expect([...useTaskSelectionStore.getState().selected.keys()]).toEqual([
+			"a",
+		]);
+		expect(useTaskSelectionStore.getState().anchorId).toBe("a");
 		s.toggle(task("a"));
-		expect(useTaskSelection.getState().selected.size).toBe(0);
+		expect(useTaskSelectionStore.getState().selected.size).toBe(0);
 	});
 
 	it("clears when the scope (view) changes, not when it is set again", () => {
-		const s = useTaskSelection.getState();
+		const s = useTaskSelectionStore.getState();
 		s.add([task("a"), task("b")]);
 		s.setScope("view-1");
-		expect(useTaskSelection.getState().selected.size).toBe(2);
+		expect(useTaskSelectionStore.getState().selected.size).toBe(2);
 		s.setScope("view-2");
-		expect(useTaskSelection.getState().selected.size).toBe(0);
+		expect(useTaskSelectionStore.getState().selected.size).toBe(0);
 	});
 
 	it("removes tasks and drops an anchor that is no longer selected", () => {
-		const s = useTaskSelection.getState();
+		const s = useTaskSelectionStore.getState();
 		s.toggle(task("a"));
 		s.add([task("b")]);
 		s.remove(["a"]);
-		expect([...useTaskSelection.getState().selected.keys()]).toEqual(["b"]);
-		expect(useTaskSelection.getState().anchorId).toBeNull();
-	});
-
-	it("refreshes the snapshots of selected tasks only", () => {
-		const s = useTaskSelection.getState();
-		s.add([task("a")]);
-		s.refresh([task("a", { title: "new" }), task("z")]);
-		const { selected } = useTaskSelection.getState();
-		expect(selected.get("a")?.title).toBe("new");
-		expect(selected.has("z")).toBe(false);
+		expect([...useTaskSelectionStore.getState().selected.keys()]).toEqual([
+			"b",
+		]);
+		expect(useTaskSelectionStore.getState().anchorId).toBeNull();
 	});
 });
 
 describe("selectionIncluding", () => {
 	it("is the whole selection only for one of two or more selected tasks", () => {
-		const s = useTaskSelection.getState();
+		const s = useTaskSelectionStore.getState();
 		s.add([task("a")]);
 		expect(selectionIncluding("a")).toBeNull();
 		s.add([task("b")]);

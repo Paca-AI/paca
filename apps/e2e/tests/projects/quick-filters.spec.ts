@@ -8,7 +8,6 @@ import {
 	type Page,
 	test,
 } from "@playwright/test";
-import { AUTH_FILE } from "../../playwright.config";
 import {
 	API_URL,
 	authRequest,
@@ -16,9 +15,8 @@ import {
 	cleanupProjectsByPrefix,
 	createProject,
 	newRunId,
+	signIn,
 } from "../helpers/e2e-api";
-
-test.use({ storageState: AUTH_FILE });
 
 const PREFIX = "E2E_QF_";
 const RUN_ID = newRunId();
@@ -244,6 +242,12 @@ const ALL_FIELDS = [
 	"cf:notes",
 ];
 
+// Each test signs in afresh: the session global-setup saved is long gone (or
+// revoked) by the time this spec runs late in the suite.
+test.beforeEach(async ({ page }) => {
+	await signIn(page);
+});
+
 test.afterAll(async ({ request }) => {
 	await cleanupProjectsByPrefix(request, PREFIX);
 });
@@ -301,9 +305,9 @@ test.describe("Choosing the quick filter fields", () => {
 		await fieldCheckbox(page, "Priority").check();
 		await fieldCheckbox(page, "Component").check();
 		await page.getByRole("button", { name: "Save only for me" }).click();
-		await expect(
-			page.getByRole("button", { name: "Save only for me" }),
-		).toBeHidden();
+		// The panel closes once the save has landed (the button alone turns into
+		// "Saving…" straight away).
+		await expect(page.getByText("View settings", { exact: true })).toBeHidden();
 
 		await expect(barButton(page, "Priority")).toBeVisible();
 		await expect(barButton(page, "Component")).toBeVisible();
@@ -446,10 +450,10 @@ test.describe("Filtering with the quick filter bar", () => {
 	});
 
 	test("Tags", async ({ page }) => {
+		// The menu lists the project's tags in use; picking one filters by it.
 		await barButton(page, "Tags").click();
-		const input = page.getByPlaceholder(/tag/i);
-		await input.fill("urgent");
-		await input.press("Enter");
+		await expect(option(page, "later")).toBeVisible();
+		await option(page, "urgent").click();
 		await expectListed(page, [seed.titles.a], all);
 		await expect(barButton(page, /^Tags/)).toHaveText("Tags1");
 	});

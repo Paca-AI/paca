@@ -248,9 +248,6 @@ export function TaskRow({
 	const bulk = useBulkTaskActions();
 	const selectable = !!bulk?.canEdit && !isMobile;
 	const isSelected = useIsTaskSelected(task.id);
-	const taskLabel = taskIdPrefix
-		? `${taskIdPrefix}-${task.task_number}`
-		: `#${task.task_number}`;
 	const epicTypeId = findEpicType(taskTypes)?.id;
 	const {
 		search: epicSearch,
@@ -873,7 +870,14 @@ export function TaskRow({
 					}}
 				/>
 			)}
-			{selectable && <TaskSelectionCheckbox task={task} label={taskLabel} />}
+			{selectable && (
+				// In the row's left padding, so ticking never shifts the columns.
+				<TaskSelectionCheckbox
+					task={task}
+					className="absolute left-0.5 top-1/2 -translate-y-1/2"
+					checkboxClassName="size-3.5"
+				/>
+			)}
 			{subtasks &&
 				(subtaskCount > 0 ? (
 					<button

@@ -752,6 +752,7 @@
 			"nameHelp": "Nom sous lequel le bot apparaît sur la plateforme. Laissez vide pour utiliser la valeur par défaut.",
 			"org": "Organisation (facultatif)",
 			"orgHelp": "Laissez vide pour la créer sous votre propre compte.",
+			"githubOrgHelp": "Saisissez l’identifiant de l’organisation GitHub depuis son URL, par exemple acme-corp. Laissez vide pour la créer sous votre propre compte.",
 			"start": "Continuer vers {{host}}",
 			"submitToken": "Enregistrer",
 			"public": "Autoriser l'installation sur d'autres comptes (app publique)",

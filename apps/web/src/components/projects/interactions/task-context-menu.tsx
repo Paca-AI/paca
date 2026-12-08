@@ -161,7 +161,7 @@ export function TaskContextMenu({
 				{targets && (
 					<ContextMenuGroup>
 						<ContextMenuLabel>
-							{t("bulk.menuTitle", { count: targets.length })}
+							{t("bulkEdit.menuTitle", { count: targets.length })}
 						</ContextMenuLabel>
 					</ContextMenuGroup>
 				)}
@@ -229,7 +229,7 @@ export function TaskContextMenu({
 					>
 						<ContextMenuSubTrigger>
 							{targets
-								? t("bulk.addAssignee")
+								? t("bulkEdit.addAssignee")
 								: t("board.taskContextMenu.assignee")}
 						</ContextMenuSubTrigger>
 						<ContextMenuSubContent className="w-56 p-1.5">
@@ -266,7 +266,7 @@ export function TaskContextMenu({
 								<User className="size-3.5 opacity-60" />
 								<span className="flex-1 truncate">
 									{targets
-										? t("bulk.unassignAll")
+										? t("bulkEdit.unassignAll")
 										: t("board.taskContextMenu.unassigned")}
 								</span>
 								{(targets
@@ -509,7 +509,7 @@ export function TaskContextMenu({
 				<ContextMenuItem onClick={copyId}>
 					<Copy className="size-3.5" />
 					{targets
-						? t("bulk.copyIds", { count: targets.length })
+						? t("bulkEdit.copyIds", { count: targets.length })
 						: t("board.taskContextMenu.copyId", { id: taskLabel })}
 				</ContextMenuItem>
 				{!targets && (
@@ -528,7 +528,7 @@ export function TaskContextMenu({
 						>
 							<Trash2 className="size-3.5" />
 							{targets
-								? t("bulk.deleteCount", { count: targets.length })
+								? t("bulkEdit.deleteCount", { count: targets.length })
 								: t("board.taskContextMenu.delete")}
 							<ContextMenuShortcut>
 								<KbdChord

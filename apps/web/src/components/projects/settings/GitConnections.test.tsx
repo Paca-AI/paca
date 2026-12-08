@@ -273,6 +273,52 @@ describe("GitConnections", () => {
 		);
 	});
 
+	it("blocks an invalid GitHub organization login", async () => {
+		const user = userEvent.setup();
+		renderConnections();
+		await user.click(await screen.findByRole("button", { name: "Add GitHub" }));
+		await user.type(
+			screen.getByLabelText("Organization (optional)"),
+			"Acme Corporation",
+		);
+		expect(
+			screen.getByRole("button", { name: /Continue to github.com/ }),
+		).toBeDisabled();
+		expect(screen.getByText(/organization login from its URL/i)).toHaveClass(
+			"text-destructive",
+		);
+		expect(screen.getByLabelText("Organization (optional)")).toHaveAttribute(
+			"aria-describedby",
+			"git-setup-org-help",
+		);
+		expect(h.post).not.toHaveBeenCalled();
+	});
+
+	it("shows the provider reason when App setup is rejected", async () => {
+		const user = userEvent.setup();
+		h.post.mockRejectedValue({
+			response: {
+				data: {
+					error_code: "BAD_REQUEST",
+					error_details: {
+						provider_message:
+							"owner_org is not a valid GitHub organization name",
+					},
+				},
+			},
+		});
+		renderConnections();
+		await user.click(await screen.findByRole("button", { name: "Add GitHub" }));
+		await user.click(
+			screen.getByRole("button", { name: /Continue to github.com/ }),
+		);
+		const alert = await screen.findByRole("alert");
+		expect(alert).toHaveTextContent("Something went wrong. Please try again.");
+		expect(alert).toHaveTextContent(
+			"owner_org is not a valid GitHub organization name",
+		);
+	});
+
 	it("remembers a project connection's flow so the callback completes the right one", async () => {
 		const user = userEvent.setup();
 		h.post.mockResolvedValue({

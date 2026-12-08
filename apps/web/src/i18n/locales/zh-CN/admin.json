@@ -752,6 +752,7 @@
 			"nameHelp": "机器人在平台上的显示名称。留空则使用默认值。",
 			"org": "组织（可选）",
 			"orgHelp": "留空则在你自己的账户下创建。",
+			"githubOrgHelp": "请输入 URL 中的 GitHub 组织登录名，例如 acme-corp。留空则在你自己的账户下创建。",
 			"start": "继续前往 {{host}}",
 			"submitToken": "保存",
 			"public": "允许安装到其他账户（公开应用）",

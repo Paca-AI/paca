@@ -76,7 +76,10 @@ export const TailFollowIndicator: FC<{
 	jumpToLatest: () => void;
 	/** Increments on every jumpToLatest(). */
 	jumpCount: number;
-}> = ({ newBelow, setFollowing, jumpToLatest, jumpCount }) => {
+	/** Changes whenever the newest message changes (a message added, a reply
+	 *  growing). */
+	tailKey?: string;
+}> = ({ newBelow, setFollowing, jumpToLatest, jumpCount, tailKey }) => {
 	const { t } = useTranslation("projects");
 	// `end` is "there is more below", i.e. NOT at the bottom.
 	const isAtBottom = !useMessageScrollerScrollable().end;
@@ -110,6 +113,22 @@ export const TailFollowIndicator: FC<{
 			for (const t of timers) window.clearTimeout(t);
 		};
 	}, [jumpCount, scrollToEnd]);
+
+	// A reader at the tail stays there as messages arrive. The scroller's
+	// auto-follow does this on its own, but on WebKit it misses some (the
+	// sender's message and the reply, landing a second after a send), and the
+	// re-pins above only cover the moment of the jump. The ref holds where the
+	// viewport was before the new message: the scroller measures it afterwards.
+	const atBottomRef = useRef(isAtBottom);
+	useEffect(() => {
+		atBottomRef.current = isAtBottom;
+	}, [isAtBottom]);
+	const lastTailRef = useRef(tailKey);
+	useEffect(() => {
+		if (lastTailRef.current === tailKey) return;
+		lastTailRef.current = tailKey;
+		if (atBottomRef.current) scrollToEnd({ behavior: "auto" });
+	}, [tailKey, scrollToEnd]);
 
 	const show = newBelow > 0 && !isAtBottom;
 	if (!show) return null;

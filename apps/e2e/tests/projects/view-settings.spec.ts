@@ -322,7 +322,9 @@ const openFieldPicker = async (page: Page) => {
 const saveForEveryoneAndWaitClosed = async (page: Page) => {
 	await saveDropdownTrigger(page).click();
 	await saveForEveryoneButton(page).click();
-	await expect(saveOnlyForMeButton(page)).toBeHidden();
+	// The panel closes once the save's requests are done. The button itself
+	// reads "Saving…" meanwhile, so waiting for it to hide returns too early.
+	await expect(panelTitle(page)).toBeHidden();
 };
 
 // ===========================================================================
@@ -961,7 +963,7 @@ test.describe("Personal vs shared view settings — views.write holder", () => {
 		await openSettings(page);
 		await selectDropdownOption(page, "Sort by", "Title");
 		await saveOnlyForMeButton(page).click();
-		await expect(saveOnlyForMeButton(page)).toBeHidden();
+		await expect(panelTitle(page)).toBeHidden();
 
 		const view = await getBacklogView(request, projectId);
 		expect(view.shared_config.sort_by).toEqual(before.shared_config.sort_by);
@@ -985,7 +987,7 @@ test.describe("Personal vs shared view settings — views.write holder", () => {
 		await openSettings(page);
 		await selectDropdownOption(page, "Sort by", "Title");
 		await saveOnlyForMeButton(page).click();
-		await expect(saveOnlyForMeButton(page)).toBeHidden();
+		await expect(panelTitle(page)).toBeHidden();
 
 		const viewer = await viewerApiContext();
 		try {
@@ -1102,7 +1104,7 @@ test.describe("Personal view settings — member without views.write", () => {
 		await openSettings(page);
 		await selectDropdownOption(page, "Sort by", "Title");
 		await plainSaveButton(page).click();
-		await expect(plainSaveButton(page)).toBeHidden();
+		await expect(panelTitle(page)).toBeHidden();
 
 		// The admin's view of the same view is unchanged.
 		const adminView = await getBacklogView(request, projectId);

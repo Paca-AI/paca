@@ -8,9 +8,10 @@ import {
 	type Task,
 } from "@/lib/interaction-api";
 import type { TaskStatus } from "@/lib/project-api";
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { BulkTaskProvider } from "./bulk-task-provider";
 import { TaskCard } from "./task-card";
-import { SELECTION_ROOT_ATTR, useTaskSelection } from "./task-selection";
+import { SELECTION_ROOT_ATTR } from "./task-selection";
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/shortcuts/keymap", async (orig) => ({
@@ -101,14 +102,14 @@ function renderBoard(
 
 const card = (title: string) =>
 	screen.getByText(title).closest("[data-task-id]") as HTMLElement;
-const selectedIds = () => [...useTaskSelection.getState().selected.keys()];
+const selectedIds = () => [...useTaskSelectionStore.getState().selected.keys()];
 
 describe("bulk selection on the board", () => {
 	beforeEach(() => {
 		vi.mocked(bulkUpdateTasks).mockReset();
 		vi.mocked(bulkDeleteTasks).mockReset();
 	});
-	afterEach(() => useTaskSelection.getState().setScope(null));
+	afterEach(() => useTaskSelectionStore.getState().setScope(null));
 
 	it("Ctrl-click toggles, Shift-click selects a range, a plain click opens", () => {
 		const { onOpen } = renderBoard();
@@ -128,7 +129,7 @@ describe("bulk selection on the board", () => {
 
 	it("the checkbox selects without opening the task", () => {
 		const { onOpen } = renderBoard();
-		fireEvent.click(screen.getByRole("checkbox", { name: "Select PRJ-2" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Select Task b" }));
 		expect(selectedIds()).toEqual(["b"]);
 		expect(onOpen).not.toHaveBeenCalled();
 	});
@@ -154,12 +155,8 @@ describe("bulk selection on the board", () => {
 				status_id: "done",
 			}),
 		);
-		// The selection stays, with the updated copies.
-		await waitFor(() =>
-			expect(useTaskSelection.getState().selected.get("a")?.status_id).toBe(
-				"done",
-			),
-		);
+		// Every task changed, so the selection is cleared.
+		await waitFor(() => expect(selectedIds()).toEqual([]));
 	});
 
 	it("deletes the selection after confirming, and drops deleted tasks from it", async () => {

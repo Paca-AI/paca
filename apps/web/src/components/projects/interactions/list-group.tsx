@@ -453,9 +453,15 @@ export function ListGroup({
 	// ── Column-header row ─────────────────────────────────────────────────────
 
 	const columnHeaders = (
-		<div className="group/selectable flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3">
+		<div className="group/selectable relative flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3">
 			{selectable && (
-				<GroupSelectionCheckbox tasks={tasks} groupLabel={groupDef.label} />
+				// In the left padding, lined up with the rows' checkboxes.
+				<GroupSelectionCheckbox
+					tasks={tasks}
+					groupLabel={groupDef.label}
+					className="absolute left-0.5 top-1/2 -translate-y-1/2"
+					checkboxClassName="size-3.5"
+				/>
 			)}
 			{isDraggable && !isMobile && <div className="w-3 shrink-0" />}
 			<div className="w-14 shrink-0 sm:w-20 text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground/90">
@@ -515,7 +521,7 @@ export function ListGroup({
 				}
 				if (selectable) {
 					setSelectionDragImage(e, task.id, (count) =>
-						t("bulk.dragging", { count }),
+						t("bulkEdit.dragging", { count }),
 					);
 				}
 				setDraggingId(task.id);

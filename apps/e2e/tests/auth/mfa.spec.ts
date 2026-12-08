@@ -29,11 +29,11 @@ import {
 } from "../helpers/e2e-api";
 import {
 	DEFAULT_POLICY,
+	enforcePolicy,
 	enrollMfa,
 	errorCode,
 	freshCode,
 	type PlaywrightLike,
-	putPolicy,
 	rawLogin,
 	restorePolicy,
 	setUserCidrs,
@@ -377,7 +377,7 @@ test.describe("IP allow-lists", () => {
 		expect(own.status()).toBe(400);
 		expect(await errorCode(own)).toBe("SELF_LOCKOUT");
 
-		const instance = await putPolicy(request, {
+		const instance = await enforcePolicy(request, {
 			...DEFAULT_POLICY,
 			ip_allow_list: ["192.0.2.0/24"],
 		});
@@ -399,7 +399,7 @@ test.describe("Requiring two-step verification", () => {
 		]);
 		const bystander = await newUser(request, playwright, "BYSTANDER");
 
-		const saved = await putPolicy(request, {
+		const saved = await enforcePolicy(request, {
 			privileged_roles: [roleName],
 			require_mfa: true,
 			ip_allow_list: [],
@@ -649,7 +649,7 @@ test.describe("In the browser", () => {
 		const { username } = await newUser(request, playwright, "FORCED", [
 			roleName,
 		]);
-		const saved = await putPolicy(request, {
+		const saved = await enforcePolicy(request, {
 			privileged_roles: [roleName],
 			require_mfa: true,
 			ip_allow_list: [],

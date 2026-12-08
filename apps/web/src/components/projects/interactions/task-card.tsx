@@ -709,7 +709,7 @@ export function TaskCard({
 				onDragStart?.(e);
 				if (selectable) {
 					setSelectionDragImage(e, task.id, (count) =>
-						t("bulk.dragging", { count }),
+						t("bulkEdit.dragging", { count }),
 					);
 				}
 			}}
@@ -733,11 +733,6 @@ export function TaskCard({
 			{selectable && (
 				<TaskSelectionCheckbox
 					task={task}
-					label={
-						taskIdPrefix
-							? `${taskIdPrefix}-${task.task_number}`
-							: `#${task.task_number}`
-					}
 					className="absolute top-2.5 right-2.5 z-10"
 				/>
 			)}

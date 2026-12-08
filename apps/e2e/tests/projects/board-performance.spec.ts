@@ -180,17 +180,36 @@ async function serveReSignedAvatars(page: Page) {
 			),
 		});
 	});
+	const reSign = (
+		people: { avatar_url?: string; avatar_thumb_url?: string }[],
+	) => {
+		const sig = `sig${++signature}`;
+		const url = `${new URL(page.url()).origin}/e2e-avatar.png?X-Amz-Date=${sig}&X-Amz-Signature=${sig}`;
+		for (const person of people) {
+			person.avatar_url = url;
+			person.avatar_thumb_url = url;
+		}
+	};
 	await page.route(/\/projects\/[^/]+\/tasks\?/, async (route) => {
 		const response = await route.fetch();
 		const body = await response.json();
-		const sig = `sig${++signature}`;
-		const url = `${new URL(page.url()).origin}/e2e-avatar.png?X-Amz-Date=${sig}&X-Amz-Signature=${sig}`;
-		for (const task of body?.data?.items ?? []) {
-			for (const person of [...(task.assignees ?? []), task.reporter ?? {}]) {
-				person.avatar_url = url;
-				person.avatar_thumb_url = url;
-			}
-		}
+		reSign(
+			(body?.data?.items ?? []).flatMap(
+				(task: { assignees?: object[]; reporter?: object }) => [
+					...(task.assignees ?? []),
+					task.reporter ?? {},
+				],
+			),
+		);
+		await route.fulfill({ response, json: body });
+	});
+	// The members list (the assignee quick filter's team list) carries the same
+	// avatars, signed afresh too: a members page and a tasks page that disagree
+	// about a member's avatar would not happen against the real API.
+	await page.route(/\/projects\/[^/]+\/members(\?|$)/, async (route) => {
+		const response = await route.fetch();
+		const body = await response.json();
+		reSign(body?.data?.items ?? []);
 		await route.fulfill({ response, json: body });
 	});
 	return avatarFetches;

@@ -25,12 +25,12 @@ import {
 } from "@/lib/interaction-api";
 import { notifyError } from "@/lib/notify";
 import type { TaskStatus, TaskType } from "@/lib/project-api";
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { BulkActionBar } from "./bulk-action-bar";
 import {
 	type BulkTaskActions,
 	BulkTaskActionsContext,
 } from "./bulk-task-actions";
-import { useTaskSelection } from "./task-selection";
 import type { EpicsPagination } from "./view-utils";
 
 /** Tasks waiting for the bulk delete confirmation. A store rather than
@@ -112,15 +112,17 @@ export function BulkTaskProvider({
 }: BulkTaskProviderProps) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
-	const hasSelection = useTaskSelection((s) => s.selected.size > 0);
-	const setScope = useTaskSelection((s) => s.setScope);
+	const hasSelection = useTaskSelectionStore((s) => s.selected.size > 0);
+	const setScope = useTaskSelectionStore((s) => s.setScope);
 	const pendingDelete = useBulkDeleteRequest((s) => s.tasks);
 	const [isDeleting, setIsDeleting] = useState(false);
+	// Bulk updates still running: the bar's controls wait for them.
+	const [pendingUpdates, setPendingUpdates] = useState(0);
 
 	useEffect(() => {
 		setScope(scope);
 	}, [scope, setScope]);
-	useEffect(() => () => useTaskSelection.getState().setScope(null), []);
+	useEffect(() => () => useTaskSelectionStore.getState().setScope(null), []);
 
 	// Escape clears the selection, unless a dialog or menu is open (Escape
 	// closes that instead) or the key goes to a text field.
@@ -130,7 +132,7 @@ export function BulkTaskProvider({
 			if (e.key !== "Escape" || e.defaultPrevented) return;
 			if (isEditableTarget(e.target)) return;
 			if (document.querySelector('[role="dialog"], [role="menu"]')) return;
-			useTaskSelection.getState().clear();
+			useTaskSelectionStore.getState().clear();
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
@@ -154,7 +156,7 @@ export function BulkTaskProvider({
 			}
 			return [...byReason.entries()]
 				.map(([reason, ids]) =>
-					t("bulk.failedLine", { tasks: ids.join(", "), reason }),
+					t("bulkEdit.failedLine", { tasks: ids.join(", "), reason }),
 				)
 				.join("\n");
 		},
@@ -181,7 +183,7 @@ export function BulkTaskProvider({
 				);
 				skippedEpics = targets.length - tasks.length;
 				if (tasks.length === 0) {
-					toast.add({ type: "info", title: t("bulk.onlyEpics") });
+					toast.add({ type: "info", title: t("bulkEdit.onlyEpics") });
 					return;
 				}
 			}
@@ -189,6 +191,7 @@ export function BulkTaskProvider({
 			const byId = new Map(tasks.map((task) => [task.id, task]));
 			const updated: Task[] = [];
 			const failed: BulkTaskFailure[] = [];
+			setPendingUpdates((n) => n + 1);
 			try {
 				for (const part of chunks(tasks, MAX_BULK_TASKS)) {
 					const res = await bulkUpdateTasks(
@@ -202,10 +205,14 @@ export function BulkTaskProvider({
 			} catch (err) {
 				notifyError(err);
 			} finally {
+				setPendingUpdates((n) => n - 1);
 				for (const task of updated) {
 					qc.setQueryData(["projects", projectId, "tasks", task.id], task);
 				}
-				useTaskSelection.getState().refresh(updated);
+				// The tasks that changed leave the selection; the ones that did
+				// not (refused, or left out) stay selected to fix and retry. When
+				// everything changed the selection is empty.
+				useTaskSelectionStore.getState().remove(updated.map((task) => task.id));
 				refreshAfterChange();
 			}
 			if (updated.length === 0 && failed.length === 0) return;
@@ -213,12 +220,12 @@ export function BulkTaskProvider({
 			const notes: string[] = [];
 			if (failed.length > 0) notes.push(describeFailures(failed, byId));
 			if (skippedEpics > 0) {
-				notes.push(t("bulk.epicsSkipped", { count: skippedEpics }));
+				notes.push(t("bulkEdit.epicsSkipped", { count: skippedEpics }));
 			}
 			if (failed.length > 0) {
 				toast.add({
 					type: "error",
-					title: t("bulk.updatedPartial", {
+					title: t("bulkEdit.updatedPartial", {
 						updated: updated.length,
 						total: tasks.length,
 					}),
@@ -228,7 +235,7 @@ export function BulkTaskProvider({
 			} else {
 				toast.add({
 					type: "success",
-					title: t("bulk.updated", { count: updated.length }),
+					title: t("bulkEdit.updated", { count: updated.length }),
 					description: notes.join("\n") || undefined,
 				});
 			}
@@ -257,7 +264,7 @@ export function BulkTaskProvider({
 			setIsDeleting(false);
 			useBulkDeleteRequest.getState().set(null);
 			if (deleted.length > 0) {
-				useTaskSelection.getState().remove(deleted);
+				useTaskSelectionStore.getState().remove(deleted);
 				onTasksDeleted?.(deleted);
 			}
 			refreshAfterChange();
@@ -265,7 +272,7 @@ export function BulkTaskProvider({
 		if (failed.length > 0) {
 			toast.add({
 				type: "error",
-				title: t("bulk.deletedPartial", {
+				title: t("bulkEdit.deletedPartial", {
 					deleted: deleted.length,
 					total: tasks.length,
 				}),
@@ -275,7 +282,7 @@ export function BulkTaskProvider({
 		} else if (deleted.length > 0) {
 			toast.add({
 				type: "success",
-				title: t("bulk.deleted", { count: deleted.length }),
+				title: t("bulkEdit.deleted", { count: deleted.length }),
 			});
 		}
 	});
@@ -302,6 +309,7 @@ export function BulkTaskProvider({
 					statuses={statuses}
 					taskTypes={taskTypes}
 					epicTypeId={epicTypeId}
+					busy={pendingUpdates > 0}
 					sprints={sprints}
 					epics={epics}
 					epicsPagination={epicsPagination}
@@ -316,10 +324,10 @@ export function BulkTaskProvider({
 				<DialogContent className="max-w-sm">
 					<DialogHeader>
 						<DialogTitle>
-							{t("bulk.deleteDialog.title", { count: deleteCount })}
+							{t("bulkEdit.deleteDialog.title", { count: deleteCount })}
 						</DialogTitle>
 						<DialogDescription>
-							{t("bulk.deleteDialog.description", { count: deleteCount })}
+							{t("bulkEdit.deleteDialog.description", { count: deleteCount })}
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
@@ -328,7 +336,7 @@ export function BulkTaskProvider({
 							onClick={() => useBulkDeleteRequest.getState().set(null)}
 							disabled={isDeleting}
 						>
-							{t("bulk.deleteDialog.cancel")}
+							{t("bulkEdit.deleteDialog.cancel")}
 						</Button>
 						<Button
 							variant="destructive"
@@ -338,7 +346,7 @@ export function BulkTaskProvider({
 							{isDeleting ? (
 								<Spinner aria-hidden="true" />
 							) : (
-								t("bulk.deleteDialog.delete", { count: deleteCount })
+								t("bulkEdit.deleteDialog.delete", { count: deleteCount })
 							)}
 						</Button>
 					</DialogFooter>

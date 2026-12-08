@@ -184,9 +184,11 @@ async function chooseSubtaskMode(page: Page, option: string): Promise<void> {
 	await settingRow(page, "Subtasks").click();
 	await page.getByRole("option", { name: option, exact: true }).last().click();
 	await page.getByRole("button", { name: "Save only for me" }).click();
-	await expect(
-		page.getByRole("button", { name: "Save only for me" }),
-	).not.toBeVisible({ timeout: 5_000 });
+	// The button turns into "Saving…" the moment the save starts; the panel
+	// closes only once it has landed, so wait for that before acting on the view.
+	await expect(page.getByText("View settings", { exact: true })).toBeHidden({
+		timeout: 5_000,
+	});
 }
 
 test.beforeEach(async ({ request }) => {

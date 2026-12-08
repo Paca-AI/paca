@@ -32,6 +32,7 @@ import type {
 	TaskStatus,
 	TaskType,
 } from "@/lib/project-api";
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { cn } from "@/lib/utils";
 import { AddTaskRow } from "./add-task-row";
 import { AssigneePicker } from "./assignee-picker";
@@ -67,7 +68,6 @@ import {
 	SELECTABLE_TASK_ATTR,
 	selectOnClick,
 	setSelectionDragImage,
-	useTaskSelection,
 } from "./task-selection";
 import {
 	resolveSubtaskMode,
@@ -259,7 +259,7 @@ export function GanttView({
 	const bulk = useBulkTaskActions();
 	const selectable = !!bulk?.canEdit && !isMobile;
 	const applyToSelection = useApplyToSelection();
-	const selectedIds = useTaskSelection((s) => s.selected);
+	const selectedIds = useTaskSelectionStore((s) => s.selected);
 	const jevEnabled = useJevEnabled(projectId);
 	// Same "Fields" setting as the Table and Board: assignees show unless the
 	// view's field list leaves them out.
@@ -776,9 +776,6 @@ export function GanttView({
 		const count = task.subtask_count ?? 0;
 		const isOpen = expansion.isExpanded(task.id);
 		const isSelected = selectable && selectedIds.has(task.id);
-		const taskLabel = taskIdPrefix
-			? `${taskIdPrefix}-${task.task_number}`
-			: `#${task.task_number}`;
 		const row = (
 			// biome-ignore lint/a11y/useSemanticElements: the chevron is a real button and cannot nest inside one
 			<div
@@ -823,13 +820,7 @@ export function GanttView({
 					)}
 					style={{ width: leftColW, paddingLeft: 16 + depth * 16 }}
 				>
-					{selectable && (
-						<TaskSelectionCheckbox
-							task={task}
-							label={taskLabel}
-							className="mr-1"
-						/>
-					)}
+					{selectable && <TaskSelectionCheckbox task={task} className="mr-1" />}
 					{nestable &&
 						(count > 0 ? (
 							<button
@@ -960,7 +951,7 @@ export function GanttView({
 						e.dataTransfer.setData("text/plain", task.id);
 						if (selectable) {
 							setSelectionDragImage(e, task.id, (count) =>
-								t("bulk.dragging", { count }),
+								t("bulkEdit.dragging", { count }),
 							);
 						}
 						// Defer: empty groups render while dragging, and changing the

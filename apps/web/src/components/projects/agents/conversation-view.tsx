@@ -52,6 +52,7 @@ import {
 	chatSessionApiErrorMessage,
 	eventsToThreadMessages,
 	isEnvironmentReady,
+	threadTailKey,
 } from "./conversation-to-thread-messages";
 import { LoadOlderEvents, TailFollowIndicator } from "./event-window-controls";
 import { useConversationEventWindow } from "./use-conversation-event-window";
@@ -299,6 +300,7 @@ export function ConversationView({
 		() => eventsToThreadMessages(optimistic.events, isRunning),
 		[optimistic.events, isRunning],
 	);
+	const tailKey = threadTailKey(messages);
 
 	const invalidate = (id: string = conversationId) => {
 		if (projectId) {
@@ -666,6 +668,7 @@ export function ConversationView({
 								setFollowing={setFollowing}
 								jumpToLatest={jumpToLatest}
 								jumpCount={jumpCount}
+								tailKey={tailKey}
 							/>
 						</>
 					}

@@ -1113,6 +1113,11 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 		projectID := p.ID
 		g.Go(func() error {
 			members, listErr := h.projectSvc.ListAllMembers(gctx, projectID)
+			if errors.Is(listErr, projectdom.ErrNotFound) {
+				// Deleted since ListAccessible: it has no tasks to list, and
+				// one project going away must not fail the caller's whole list.
+				return nil
+			}
 			if listErr != nil {
 				return listErr
 			}

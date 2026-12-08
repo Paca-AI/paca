@@ -1,13 +1,15 @@
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Task } from "@/lib/interaction-api";
-import { cn } from "@/lib/utils";
 import {
 	rememberSelectableTask,
+	useTaskSelectionStore,
+} from "@/lib/task-selection-store";
+import { cn } from "@/lib/utils";
+import {
 	selectFromCheckbox,
 	useHasSelection,
 	useIsTaskSelected,
-	useTaskSelection,
 } from "./task-selection";
 
 /** Swallows events so checking a box never opens, drags or right-clicks the
@@ -22,13 +24,12 @@ const stop = (e: React.SyntheticEvent) => e.stopPropagation();
  */
 export function TaskSelectionCheckbox({
 	task,
-	label,
 	className,
+	checkboxClassName,
 }: {
 	task: Task;
-	/** The task's display id, for the accessible name. */
-	label: string;
 	className?: string;
+	checkboxClassName?: string;
 }) {
 	const { t } = useTranslation("projects");
 	const checked = useIsTaskSelected(task.id);
@@ -60,8 +61,9 @@ export function TaskSelectionCheckbox({
 			}}
 		>
 			<Checkbox
+				className={checkboxClassName}
 				checked={checked}
-				aria-label={t("bulk.selectTask", { id: label })}
+				aria-label={t("bulkEdit.selectTask", { title: task.title })}
 				onCheckedChange={(_, details) => {
 					const ev = details.event as MouseEvent | KeyboardEvent | undefined;
 					selectFromCheckbox(
@@ -84,13 +86,15 @@ export function GroupSelectionCheckbox({
 	tasks,
 	groupLabel,
 	className,
+	checkboxClassName,
 }: {
 	tasks: Task[];
 	groupLabel: string;
 	className?: string;
+	checkboxClassName?: string;
 }) {
 	const { t } = useTranslation("projects");
-	const selectedCount = useTaskSelection((s) => {
+	const selectedCount = useTaskSelectionStore((s) => {
 		let n = 0;
 		for (const task of tasks) if (s.selected.has(task.id)) n++;
 		return n;
@@ -114,11 +118,12 @@ export function GroupSelectionCheckbox({
 			onMouseDown={stop}
 		>
 			<Checkbox
+				className={checkboxClassName}
 				checked={all}
 				indeterminate={selectedCount > 0 && !all}
-				aria-label={t("bulk.selectGroup", { group: groupLabel })}
+				aria-label={t("bulkEdit.selectGroup", { group: groupLabel })}
 				onCheckedChange={() => {
-					const state = useTaskSelection.getState();
+					const state = useTaskSelectionStore.getState();
 					if (all) state.remove(tasks.map((task) => task.id));
 					else {
 						for (const task of tasks) rememberSelectableTask(task);

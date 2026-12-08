@@ -704,7 +704,7 @@ function seedTaskPeople(tasks: Task[]): void {
 		else byProject.set(t.project_id, people);
 	}
 	for (const [projectId, people] of byProject) {
-		getMemberDirectory(projectId).seed(people);
+		getMemberDirectory(projectId).seedEmbedded(people);
 	}
 }
 
