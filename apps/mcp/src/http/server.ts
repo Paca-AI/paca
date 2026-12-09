@@ -21,6 +21,8 @@ export interface HttpServerOptions {
 	 * Origin accepted; unset, every request carrying an Origin is refused.
 	 */
 	publicURL?: string;
+	/** How long the API may take to check a key before the caller gets 502. Default 5000. */
+	verifyTimeoutMs?: number;
 	/** Receives one JSON log line at a time. Default: stderr. */
 	log?: (line: string) => void;
 }
@@ -182,7 +184,11 @@ export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 			return sendError(res, 400, "Expected an initialize request");
 		}
 
-		const verdict = await verifyKey(options.baseURL, apiKey);
+		const verdict = await verifyKey(
+			options.baseURL,
+			apiKey,
+			options.verifyTimeoutMs ?? 5000,
+		);
 		if (verdict === "invalid") {
 			return authFailed(res, requestId, "rejected by the API");
 		}
@@ -305,10 +311,12 @@ function bearerToken(req: IncomingMessage): string | undefined {
 async function verifyKey(
 	baseURL: string,
 	apiKey: string,
+	timeoutMs: number,
 ): Promise<"ok" | "invalid" | "not-a-user" | "unavailable"> {
 	try {
 		const res = await fetch(`${baseURL}/api/v1/users/me`, {
 			headers: { "X-API-Key": apiKey },
+			signal: AbortSignal.timeout(timeoutMs),
 		});
 		await res.body?.cancel();
 		if (res.ok) return "ok";

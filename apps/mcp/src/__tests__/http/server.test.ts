@@ -244,6 +244,27 @@ describe("paca-mcp serve-http", () => {
 		expect(await res.text()).toContain("only user API keys");
 	});
 
+	it("answers 502 when the API does not answer the key check in time", async () => {
+		// An API that accepts the connection and never answers, except by
+		// honouring the request's abort signal.
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(
+				(_input: RequestInfo | URL, init?: RequestInit) =>
+					new Promise((_resolve, reject) => {
+						init?.signal?.addEventListener("abort", () =>
+							reject(init.signal?.reason),
+						);
+					}),
+			),
+		);
+		const at = await listen({ verifyTimeoutMs: 50 });
+
+		const res = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+
+		expect(res.status).toBe(502);
+	});
+
 	it("rejects a token in the query string with 400, without reading it", async () => {
 		const res = await post(
 			{ Authorization: `Bearer ${KEY_A}` },
