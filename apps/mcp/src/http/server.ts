@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import {
 	createServer as createNodeServer,
 	type IncomingMessage,
@@ -12,6 +12,19 @@ import { createServer } from "../server.js";
 export interface HttpServerOptions {
 	baseURL: string;
 	gatewayURL?: string;
+	/** A session unused for this long is closed. Default 1800 (30 minutes). */
+	idleSeconds?: number;
+	/** Most sessions one API key may hold open at once. Default 10. */
+	maxSessionsPerKey?: number;
+}
+
+interface Session {
+	transport: StreamableHTTPServerTransport;
+	/** SHA-256 of the API key that opened the session; the key itself is not kept. */
+	keyHash: Buffer;
+	lastSeen: number;
+	/** Requests in flight, including open SSE streams. */
+	active: number;
 }
 
 // An initialize request is small; anything bigger is refused before parsing.
@@ -24,15 +37,42 @@ const MAX_INIT_BODY_BYTES = 1024 * 1024;
  * runs as the caller and the API's permission checks stay the only authority.
  */
 export function createHttpServer(options: HttpServerOptions): Server {
-	const sessions = new Map<string, StreamableHTTPServerTransport>();
+	const idleMs = (options.idleSeconds ?? 1800) * 1000;
+	const maxPerKey = options.maxSessionsPerKey ?? 10;
+	const sessions = new Map<string, Session>();
+	// Open plus still-opening sessions per key hash, so concurrent
+	// initialize requests can't race past the cap.
+	const openPerKey = new Map<string, number>();
 
-	return createNodeServer((req, res) => {
+	const httpServer = createNodeServer((req, res) => {
 		handle(req, res).catch((error) => {
 			console.error("[paca-mcp http] request failed:", error);
 			if (!res.headersSent) sendError(res, 500, "Internal server error");
 			else res.end();
 		});
 	});
+	// ponytail: a session may outlive idleSeconds by up to one sweep interval.
+	const sweep = setInterval(
+		() => {
+			for (const session of sessions.values()) {
+				if (isIdle(session)) void session.transport.close();
+			}
+		},
+		Math.min(idleMs, 60_000),
+	);
+	sweep.unref();
+	httpServer.on("close", () => clearInterval(sweep));
+	return httpServer;
+
+	function isIdle(session: Session) {
+		return session.active === 0 && Date.now() - session.lastSeen > idleMs;
+	}
+
+	function release(hash: string) {
+		const left = (openPerKey.get(hash) ?? 1) - 1;
+		if (left > 0) openPerKey.set(hash, left);
+		else openPerKey.delete(hash);
+	}
 
 	async function handle(req: IncomingMessage, res: ServerResponse) {
 		const url = new URL(req.url ?? "/", "http://localhost");
@@ -45,12 +85,22 @@ export function createHttpServer(options: HttpServerOptions): Server {
 
 		const apiKey = bearerToken(req);
 		if (!apiKey) return unauthorized(res);
+		const keyHash = sha256(apiKey);
 
 		const sessionId = req.headers["mcp-session-id"];
 		if (typeof sessionId === "string") {
-			const transport = sessions.get(sessionId);
-			if (!transport) return sendError(res, 404, "Session not found");
-			return transport.handleRequest(req, res);
+			const session = sessions.get(sessionId);
+			// A session ID alone is not a credential: presented with any key
+			// but the one that opened it, the session does not exist.
+			if (!session || !timingSafeEqual(session.keyHash, keyHash)) {
+				return sendError(res, 404, "Session not found");
+			}
+			session.active++;
+			res.on("close", () => {
+				session.active--;
+				session.lastSeen = Date.now();
+			});
+			return session.transport.handleRequest(req, res);
 		}
 
 		// No session yet: only an initialize request may open one. Check that
@@ -67,25 +117,48 @@ export function createHttpServer(options: HttpServerOptions): Server {
 			return sendError(res, 502, "Could not reach the Paca API");
 		}
 
-		const server = await createServer({
-			apiKey,
-			baseURL: options.baseURL,
-			gatewayURL: options.gatewayURL,
-			remote: true,
-		});
+		const hash = keyHash.toString("hex");
+		const open = openPerKey.get(hash) ?? 0;
+		if (open >= maxPerKey) {
+			return sendError(res, 429, "Too many open sessions for this key");
+		}
+		openPerKey.set(hash, open + 1);
+
+		let server: Awaited<ReturnType<typeof createServer>>;
+		try {
+			server = await createServer({
+				apiKey,
+				baseURL: options.baseURL,
+				gatewayURL: options.gatewayURL,
+				remote: true,
+			});
+		} catch (error) {
+			release(hash);
+			throw error;
+		}
 		const transport = new StreamableHTTPServerTransport({
 			sessionIdGenerator: () => randomUUID(),
 			onsessioninitialized: (id) => {
-				sessions.set(id, transport);
+				sessions.set(id, {
+					transport,
+					keyHash,
+					lastSeen: Date.now(),
+					active: 0,
+				});
 			},
 		});
 		transport.onclose = () => {
-			if (transport.sessionId) sessions.delete(transport.sessionId);
+			if (transport.sessionId && sessions.delete(transport.sessionId)) {
+				release(hash);
+			}
 		};
 		await server.connect(transport);
 		await transport.handleRequest(req, res, body);
 		// A rejected initialize never opens a session; don't keep its server.
-		if (!transport.sessionId) await server.close();
+		if (!transport.sessionId) {
+			release(hash);
+			await server.close();
+		}
 	}
 }
 
@@ -102,15 +175,31 @@ export async function serveHttp(
 		throw new Error("PACA_MCP_HTTP_PORT must be a port number");
 	}
 	const host = env.PACA_MCP_HTTP_HOST || "127.0.0.1";
+	const idleSeconds = Number(env.PACA_MCP_SESSION_IDLE_SECONDS ?? "1800");
+	if (!(idleSeconds > 0)) {
+		throw new Error("PACA_MCP_SESSION_IDLE_SECONDS must be a positive number");
+	}
+	const maxSessionsPerKey = Number(env.PACA_MCP_MAX_SESSIONS_PER_KEY ?? "10");
+	if (!Number.isInteger(maxSessionsPerKey) || maxSessionsPerKey < 1) {
+		throw new Error(
+			"PACA_MCP_MAX_SESSIONS_PER_KEY must be a whole number of 1 or more",
+		);
+	}
 	const server = createHttpServer({
 		baseURL: env.PACA_API_URL || "http://localhost:8080",
 		gatewayURL: env.PACA_GATEWAY_URL || undefined,
+		idleSeconds,
+		maxSessionsPerKey,
 	});
 	await new Promise<void>((resolve, reject) => {
 		server.once("error", reject);
 		server.listen(port, host, resolve);
 	});
 	return server;
+}
+
+function sha256(value: string): Buffer {
+	return createHash("sha256").update(value).digest();
 }
 
 function bearerToken(req: IncomingMessage): string | undefined {

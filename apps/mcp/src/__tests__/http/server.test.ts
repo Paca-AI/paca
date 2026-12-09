@@ -58,34 +58,79 @@ function fakeApi(input: RequestInfo | URL, init?: RequestInit) {
 	return Promise.resolve(json(404, { success: false }));
 }
 
-let server: ReturnType<typeof createHttpServer>;
+let servers: ReturnType<typeof createHttpServer>[];
 let base: string;
+
+async function listen(
+	options: Partial<Parameters<typeof createHttpServer>[0]> = {},
+): Promise<string> {
+	const server = createHttpServer({ baseURL: API, ...options });
+	servers.push(server);
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
 
 beforeEach(async () => {
 	apiCalls = [];
 	validKeys = new Set([KEY_A, KEY_B]);
 	vi.stubGlobal("fetch", vi.fn(fakeApi));
 	vi.spyOn(console, "error").mockImplementation(() => {});
-	server = createHttpServer({ baseURL: API });
-	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-	base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	servers = [];
+	base = await listen();
 });
 
 afterEach(async () => {
-	server.closeAllConnections();
-	await new Promise((resolve) => server.close(resolve));
+	vi.useRealTimers();
+	for (const server of servers) {
+		server.closeAllConnections();
+		await new Promise((resolve) => server.close(resolve));
+	}
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 
-async function connect(key: string): Promise<Client> {
+// Idle expiry runs on setInterval and Date.now; faking just those keeps the
+// expiry tests deterministic while sockets keep their real timers.
+function fakeClock() {
+	vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+}
+
+async function elapse(ms: number) {
+	await vi.advanceTimersByTimeAsync(ms);
+	await new Promise((resolve) => setImmediate(resolve));
+}
+
+async function connect(key: string, at = base): Promise<Client> {
 	const client = new Client({ name: "test", version: "0" });
 	await client.connect(
-		new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+		new StreamableHTTPClientTransport(new URL(`${at}/mcp`), {
 			requestInit: { headers: { Authorization: `Bearer ${key}` } },
 		}),
 	);
 	return client;
+}
+
+async function openQuietSession(at: string): Promise<string> {
+	const res = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+	return res.headers.get("mcp-session-id") ?? "";
+}
+
+function sessionOf(client: Client): string {
+	return (client.transport as StreamableHTTPClientTransport).sessionId ?? "";
+}
+
+function listToolsIn(sessionId: string, key: string, at = base) {
+	return realFetch(`${at}/mcp`, {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			Accept: "application/json, text/event-stream",
+			"Mcp-Protocol-Version": "2025-06-18",
+			"Mcp-Session-Id": sessionId,
+			Authorization: `Bearer ${key}`,
+		},
+		body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+	});
 }
 
 function initializeBody() {
@@ -101,8 +146,8 @@ function initializeBody() {
 	});
 }
 
-function post(headers: Record<string, string>, path = "/mcp") {
-	return realFetch(`${base}${path}`, {
+function post(headers: Record<string, string>, path = "/mcp", at = base) {
+	return realFetch(`${at}${path}`, {
 		method: "POST",
 		headers: {
 			"Content-Type": "application/json",
@@ -230,6 +275,160 @@ describe("paca-mcp serve-http", () => {
 	});
 });
 
+describe("sessions", () => {
+	it("serves a session to the key that opened it", async () => {
+		const client = await connect(KEY_A);
+
+		const res = await listToolsIn(sessionOf(client), KEY_A);
+
+		expect(res.status).toBe(200);
+		await client.close();
+	});
+
+	it("answers 404 when a session ID is presented with another valid key", async () => {
+		const client = await connect(KEY_A);
+		apiCalls = [];
+
+		const res = await listToolsIn(sessionOf(client), KEY_B);
+
+		expect(res.status).toBe(404);
+		expect(apiCalls).toHaveLength(0);
+		await client.close();
+	});
+
+	it("expires a session once its client has gone quiet", async () => {
+		fakeClock();
+		const at = await listen({ idleSeconds: 0.2 });
+		// A raw initialize opens a session with no stream: a client gone quiet.
+		const id = await openQuietSession(at);
+
+		await elapse(500);
+		const res = await listToolsIn(id, KEY_A, at);
+
+		expect(res.status).toBe(404);
+	});
+
+	it("caps the sessions one key may hold open, and frees a slot on DELETE", async () => {
+		const at = await listen({ maxSessionsPerKey: 2 });
+		const first = await connect(KEY_A, at);
+		const second = await connect(KEY_A, at);
+
+		const third = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+		const otherKey = await connect(KEY_B, at);
+		await (first.transport as StreamableHTTPClientTransport).terminateSession();
+		const afterDelete = await connect(KEY_A, at);
+
+		expect(third.status).toBe(429);
+		expect(sessionOf(otherKey)).not.toBe("");
+		expect(sessionOf(afterDelete)).not.toBe("");
+		await Promise.all([second.close(), otherKey.close(), afterDelete.close()]);
+	});
+
+	it("counts sessions that are still opening against the cap", async () => {
+		const at = await listen({ maxSessionsPerKey: 1 });
+
+		const results = await Promise.all(
+			Array.from({ length: 3 }, () =>
+				post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at),
+			),
+		);
+
+		expect(results.map((r) => r.status).sort()).toEqual([200, 429, 429]);
+	});
+
+	it("frees an idle session's slot without any further request to it", async () => {
+		fakeClock();
+		const at = await listen({ idleSeconds: 0.2, maxSessionsPerKey: 1 });
+		await openQuietSession(at);
+
+		await elapse(500);
+		const next = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+
+		expect(next.status).toBe(200);
+	});
+
+	it("does not expire a session while it holds a stream open", async () => {
+		fakeClock();
+		const at = await listen({ idleSeconds: 0.2 });
+		const init = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+		const id = init.headers.get("mcp-session-id") ?? "";
+		const controller = new AbortController();
+		const stream = await realFetch(`${at}/mcp`, {
+			headers: {
+				Accept: "text/event-stream",
+				"Mcp-Protocol-Version": "2025-06-18",
+				"Mcp-Session-Id": id,
+				Authorization: `Bearer ${KEY_A}`,
+			},
+			signal: controller.signal,
+		});
+
+		await elapse(500);
+		const res = await listToolsIn(id, KEY_A, at);
+
+		expect(stream.status).toBe(200);
+		expect(res.status).toBe(200);
+		controller.abort();
+	});
+
+	it("starts the idle clock when the stream closes, then expires the session", async () => {
+		// Sweeps run every idleSeconds (1 s here): at 1 s the stream is still
+		// open; at 2 s the session has been quiet for only 0.8 s.
+		fakeClock();
+		const at = await listen({ idleSeconds: 1 });
+		const id = await openQuietSession(at);
+		const controller = new AbortController();
+		await realFetch(`${at}/mcp`, {
+			headers: {
+				Accept: "text/event-stream",
+				"Mcp-Protocol-Version": "2025-06-18",
+				"Mcp-Session-Id": id,
+				Authorization: `Bearer ${KEY_A}`,
+			},
+			signal: controller.signal,
+		});
+		await elapse(1200);
+		controller.abort();
+		// Let the server see the close (a late close only keeps it alive longer).
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		await elapse(1100);
+		const res = await listToolsIn(id, KEY_A, at);
+		await elapse(2000);
+		const later = await listToolsIn(id, KEY_A, at);
+
+		expect(res.status).toBe(200);
+		expect(later.status).toBe(404);
+	});
+
+	it("gives back the slot of an initialize the transport rejects", async () => {
+		const at = await listen({ maxSessionsPerKey: 1 });
+
+		const rejected = await post(
+			{ Authorization: `Bearer ${KEY_A}`, Accept: "text/plain" },
+			"/mcp",
+			at,
+		);
+		const next = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+
+		expect(rejected.status).toBe(406);
+		expect(next.status).toBe(200);
+	});
+
+	it("ends a session on DELETE", async () => {
+		const client = await connect(KEY_A);
+		const id = sessionOf(client);
+
+		await (
+			client.transport as StreamableHTTPClientTransport
+		).terminateSession();
+		const res = await listToolsIn(id, KEY_A);
+
+		expect(res.status).toBe(404);
+		await client.close();
+	});
+});
+
 describe("serveHttp (the serve-http command)", () => {
 	it("listens on PACA_MCP_HTTP_PORT and talks to PACA_API_URL, ignoring PACA_API_KEY", async () => {
 		const http = await serveHttp({
@@ -255,6 +454,49 @@ describe("serveHttp (the serve-http command)", () => {
 
 		expect(apiCalls.length).toBeGreaterThan(0);
 		expect(apiCalls.every((c) => c.key === KEY_B)).toBe(true);
+	});
+
+	it("reads the session cap from PACA_MCP_MAX_SESSIONS_PER_KEY", async () => {
+		const http = await serveHttp({
+			PACA_MCP_HTTP_PORT: "0",
+			PACA_API_URL: API,
+			PACA_MCP_MAX_SESSIONS_PER_KEY: "1",
+		});
+		servers.push(http);
+		const at = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
+		const client = await connect(KEY_A, at);
+
+		const res = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+
+		expect(res.status).toBe(429);
+		await client.close();
+	});
+
+	it("reads the idle timeout from PACA_MCP_SESSION_IDLE_SECONDS", async () => {
+		fakeClock();
+		const http = await serveHttp({
+			PACA_MCP_HTTP_PORT: "0",
+			PACA_API_URL: API,
+			PACA_MCP_SESSION_IDLE_SECONDS: "0.2",
+		});
+		servers.push(http);
+		const at = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
+		const id = await openQuietSession(at);
+
+		await elapse(500);
+
+		expect((await listToolsIn(id, KEY_A, at)).status).toBe(404);
+	});
+
+	it.each([
+		["PACA_MCP_SESSION_IDLE_SECONDS", "soon"],
+		["PACA_MCP_SESSION_IDLE_SECONDS", "0"],
+		["PACA_MCP_MAX_SESSIONS_PER_KEY", "0"],
+		["PACA_MCP_MAX_SESSIONS_PER_KEY", "1.5"],
+	])("refuses %s=%s", async (name, value) => {
+		await expect(
+			serveHttp({ PACA_MCP_HTTP_PORT: "0", [name]: value }),
+		).rejects.toThrow(name);
 	});
 
 	it("refuses a port that is not a number", async () => {
