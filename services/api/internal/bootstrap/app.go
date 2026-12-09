@@ -722,6 +722,7 @@ func New(cfg *config.Config) (*App, error) {
 
 	if cfg.OAuth.Enabled {
 		deps.OAuthMetadata = handler.NewOAuthMetadataHandler(cfg.Server.PublicURL)
+		deps.OAuthRegister = handler.NewOAuthRegisterHandler(pgRepo.NewOAuthClientRepository(db), cfg.OAuth.RedirectURIAllowlist)
 	}
 
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)

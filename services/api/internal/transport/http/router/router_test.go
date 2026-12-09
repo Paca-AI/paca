@@ -545,3 +545,38 @@ func TestOAuthDiscoveryMountedOnlyWhenEnabled(t *testing.T) {
 		}
 	}
 }
+
+// Dynamic Client Registration is mounted only with OAUTH_ENABLED (a non-nil
+// handler) and shares the auth rate limit, because it is public.
+func TestOAuthRegisterMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
+	register := func(deps Deps) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
+		req.RemoteAddr = "203.0.113.9:1234"
+		New(deps).ServeHTTP(rec, req)
+		return rec.Code
+	}
+	off := coverageDeps(newTestIAM(&iamUserStore{}))
+	off.OAuthRegister = nil
+	if code := register(off); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+		t.Errorf("disabled: POST /oauth/register = %d, want 404/405", code)
+	}
+
+	on := coverageDeps(newTestIAM(&iamUserStore{}))
+	on.AuthRateLimit = 1
+	r := New(on)
+	codes := make([]int, 2)
+	for i := range codes {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
+		req.RemoteAddr = "203.0.113.9:1234"
+		r.ServeHTTP(rec, req)
+		codes[i] = rec.Code
+	}
+	if codes[0] != http.StatusBadRequest {
+		t.Errorf("enabled: first POST /oauth/register = %d, want 400 (no redirect_uris)", codes[0])
+	}
+	if codes[1] != http.StatusTooManyRequests {
+		t.Errorf("enabled: second POST /oauth/register = %d, want 429", codes[1])
+	}
+}

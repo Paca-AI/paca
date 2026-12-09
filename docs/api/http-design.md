@@ -50,7 +50,15 @@ These documents are served at the API root, not under `/api`, because RFC 9728 a
 | `GET` | `/.well-known/oauth-protected-resource` (and `/.well-known/oauth-protected-resource/mcp`) | RFC 9728 metadata: `resource`, `authorization_servers`, `scopes_supported` (`mcp`, `offline_access`), `bearer_methods_supported` (`header`). |
 | `GET` | `/.well-known/oauth-authorization-server` | RFC 8414 metadata: the issuer; the `/oauth/authorize`, `/oauth/token`, `/oauth/register` and `/oauth/revoke` endpoints; `code` response type only; `authorization_code` and `refresh_token` grants; PKCE `S256` only. |
 
-The endpoints the metadata names are being added in later changes.
+The protocol endpoints live under `/oauth/`. Implemented so far:
+
+| Method | Path | Function |
+|---|---|---|
+| `POST` | `/oauth/register` | Dynamic Client Registration (RFC 7591). Public, rate-limited like login (`AUTH_RATE_LIMIT_PER_MINUTE`), JSON body of at most 16 KiB. `redirect_uris` (1 to 10) must each be an exact entry of `OAUTH_REDIRECT_URI_ALLOWLIST` or a loopback `http`/`https` URI; no fragment, wildcard or userinfo. `grant_types` ⊆ {`authorization_code`, `refresh_token`} and must include `authorization_code`; `response_types` is `["code"]`; `token_endpoint_auth_method` is `none`, `client_secret_basic` (the RFC 7591 default) or `client_secret_post`; `scope` ⊆ {`mcp`, `offline_access`} (default both). Answers 201 with `client_id`, and for a confidential client a `client_secret` shown only this once (stored as a bcrypt hash). Errors are 400 `{"error":"invalid_redirect_uri"|"invalid_client_metadata","error_description":…}`. |
+
+`OAUTH_REDIRECT_URI_ALLOWLIST` is a comma-separated list of exact redirect URIs; it defaults to the Claude connector callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`). Loopback redirect URIs are always allowed.
+
+The other endpoints the metadata names are being added in later changes.
 
 ### Identifier strategy
 

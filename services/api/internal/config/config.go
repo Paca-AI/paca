@@ -53,6 +53,11 @@ type OAuthConfig struct {
 	// Enabled mounts the OAuth endpoints. Off by default: the feature stays
 	// unreleased until it is complete. Configure via OAUTH_ENABLED.
 	Enabled bool
+	// RedirectURIAllowlist is the exact non-loopback redirect URIs a client
+	// may register (loopback URIs are always allowed). Configure via
+	// OAUTH_REDIRECT_URI_ALLOWLIST (comma-separated); defaults to the Claude
+	// connector callbacks.
+	RedirectURIAllowlist []string
 }
 
 // AutomationConfig holds operational settings for the automation engine.

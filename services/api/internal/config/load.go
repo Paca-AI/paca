@@ -241,7 +241,11 @@ func Load() (*Config, error) {
 			UseSSL:          storageUseSSL,
 		},
 		Automation: AutomationConfig{RunRetentionDays: runRetentionDays},
-		OAuth:      OAuthConfig{Enabled: oauthEnabled},
+		OAuth: OAuthConfig{
+			Enabled: oauthEnabled,
+			RedirectURIAllowlist: parseCommaList(env("OAUTH_REDIRECT_URI_ALLOWLIST",
+				"https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback")),
+		},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).

@@ -47,6 +47,10 @@ var openRouteGroups = []struct {
 			"GET /.well-known/oauth-protected-resource",
 			"GET /.well-known/oauth-protected-resource/mcp",
 			"GET /.well-known/oauth-authorization-server",
+			// OAuth Dynamic Client Registration (RFC 7591): an MCP client
+			// registers before any user is involved. Bounded by the redirect
+			// URI allow-list and the auth rate limit, not by the caller.
+			"POST /oauth/register",
 		},
 	},
 	{
@@ -210,6 +214,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Automation:         handler.NewAutomationHandler(nil),
 		Settings:           handler.NewSettingsHandler(nil),
 		OAuthMetadata:      handler.NewOAuthMetadataHandler("https://paca.example.com"),
+		OAuthRegister:      handler.NewOAuthRegisterHandler(nil, nil),
 		Log:                log,
 	})
 	routes, ok := router.(chi.Routes)

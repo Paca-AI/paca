@@ -466,6 +466,29 @@ func TestLoad_OAuth(t *testing.T) {
 			}
 		})
 	}
+	t.Run("redirect allow-list defaults to the Claude connector callbacks", func(t *testing.T) {
+		setRequired(t)
+		t.Setenv("OAUTH_REDIRECT_URI_ALLOWLIST", "")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		want := "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"
+		if got := strings.Join(cfg.OAuth.RedirectURIAllowlist, ","); got != want {
+			t.Fatalf("RedirectURIAllowlist = %q, want %q", got, want)
+		}
+	})
+	t.Run("redirect allow-list is configurable", func(t *testing.T) {
+		setRequired(t)
+		t.Setenv("OAUTH_REDIRECT_URI_ALLOWLIST", " https://a.example/cb , https://b.example/cb,")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got := strings.Join(cfg.OAuth.RedirectURIAllowlist, ","); got != "https://a.example/cb,https://b.example/cb" {
+			t.Fatalf("RedirectURIAllowlist = %q", got)
+		}
+	})
 	t.Run("rejects an unparseable OAUTH_ENABLED", func(t *testing.T) {
 		setRequired(t)
 		t.Setenv("OAUTH_ENABLED", "yes please")

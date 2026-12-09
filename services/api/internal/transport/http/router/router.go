@@ -91,6 +91,9 @@ type Deps struct {
 	// OAuthMetadata serves the OAuth discovery documents for remote MCP;
 	// optional: nil (OAUTH_ENABLED=false) mounts none of the OAuth routes.
 	OAuthMetadata *handler.OAuthMetadataHandler
+	// OAuthRegister serves Dynamic Client Registration; optional like
+	// OAuthMetadata.
+	OAuthRegister *handler.OAuthRegisterHandler
 	Log           *slog.Logger
 	// CORSAllowedOrigins is the CORS allow-list — see corsMiddleware. A nil
 	// or empty slice (the zero value, so every existing caller of this
@@ -118,6 +121,18 @@ func New(deps Deps) http.Handler {
 	// Lets a sign-in or refresh record where it came from (see domainauth.ClientInfo).
 	r.Use(httpmw.WithClientInfo)
 
+	// Per-client-IP rate limits for public auth endpoints; each call builds
+	// its own budget.
+	authLimitWith := func(perMinute int, onLimited http.Handler) func(http.Handler) http.Handler {
+		if perMinute <= 0 {
+			return func(next http.Handler) http.Handler { return next }
+		}
+		return httpmw.RateLimit(perMinute, time.Minute, onLimited)
+	}
+	authLimit := func(perMinute int) func(http.Handler) http.Handler {
+		return authLimitWith(perMinute, nil)
+	}
+
 	// OAuth discovery for remote MCP clients — public, at the root because
 	// RFC 9728 and RFC 8414 fix the well-known paths. The protected-resource
 	// document is also served path-suffixed for the /mcp resource, the first
@@ -126,6 +141,11 @@ func New(deps Deps) http.Handler {
 		r.Get("/.well-known/oauth-protected-resource", deps.OAuthMetadata.ProtectedResource)
 		r.Get("/.well-known/oauth-protected-resource/mcp", deps.OAuthMetadata.ProtectedResource)
 		r.Get("/.well-known/oauth-authorization-server", deps.OAuthMetadata.AuthorizationServer)
+	}
+	// OAuth protocol endpoints live under /oauth/ (one gateway prefix).
+	// Registration is public (RFC 7591), so it is rate-limited like login.
+	if deps.OAuthRegister != nil {
+		r.With(authLimit(deps.AuthRateLimit)).Post("/oauth/register", deps.OAuthRegister.Register)
 	}
 
 	r.Route("/api", func(r chi.Router) {
@@ -159,16 +179,7 @@ func New(deps Deps) http.Handler {
 			// Auth. Every public endpoint here is rate-limited per client IP
 			// (password guessing, token-set brute force, and SSO login
 			// filling Redis with sign-in attempts). Each endpoint has its own
-			// budget so refreshes can't starve logins.
-			authLimitWith := func(perMinute int, onLimited http.Handler) func(http.Handler) http.Handler {
-				if perMinute <= 0 {
-					return func(next http.Handler) http.Handler { return next }
-				}
-				return httpmw.RateLimit(perMinute, time.Minute, onLimited)
-			}
-			authLimit := func(perMinute int) func(http.Handler) http.Handler {
-				return authLimitWith(perMinute, nil)
-			}
+			// budget so refreshes can't starve logins (see authLimit above).
 			r.Route("/auth", func(r chi.Router) {
 				r.With(authLimit(deps.AuthRateLimit)).Post("/login", deps.Auth.Login)
 				r.With(authLimit(deps.AuthRateLimit)).Post("/mfa/verify", deps.Auth.VerifyMFA)
