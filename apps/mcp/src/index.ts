@@ -31,6 +31,11 @@ async function main() {
 		const { serveHttp } = await import("./http/server.js");
 		const server = await serveHttp();
 		console.error(`Paca MCP listening on ${JSON.stringify(server.address())}`);
+		for (const signal of ["SIGINT", "SIGTERM"] as const) {
+			process.once(signal, () => {
+				void server.shutdown().then(() => process.exit(0));
+			});
+		}
 		return;
 	}
 	if (process.argv.includes("--help") || process.argv.includes("-h")) {

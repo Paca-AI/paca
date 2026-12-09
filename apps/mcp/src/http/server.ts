@@ -16,7 +16,19 @@ export interface HttpServerOptions {
 	idleSeconds?: number;
 	/** Most sessions one API key may hold open at once. Default 10. */
 	maxSessionsPerKey?: number;
+	/**
+	 * The URL clients reach this server at. Its origin is the only browser
+	 * Origin accepted; unset, every request carrying an Origin is refused.
+	 */
+	publicURL?: string;
+	/** Receives one JSON log line at a time. Default: stderr. */
+	log?: (line: string) => void;
 }
+
+export type PacaHttpServer = Server & {
+	/** Stops accepting connections, ends every session, then resolves. */
+	shutdown(): Promise<void>;
+};
 
 interface Session {
 	transport: StreamableHTTPServerTransport;
@@ -36,17 +48,46 @@ const MAX_INIT_BODY_BYTES = 1024 * 1024;
  * session gets its own createServer() built from that key, so every API call
  * runs as the caller and the API's permission checks stay the only authority.
  */
-export function createHttpServer(options: HttpServerOptions): Server {
+export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 	const idleMs = (options.idleSeconds ?? 1800) * 1000;
 	const maxPerKey = options.maxSessionsPerKey ?? 10;
 	const sessions = new Map<string, Session>();
 	// Open plus still-opening sessions per key hash, so concurrent
 	// initialize requests can't race past the cap.
 	const openPerKey = new Map<string, number>();
+	const log = options.log ?? ((line: string) => console.error(line));
+	const allowedOrigin = options.publicURL
+		? new URL(options.publicURL).origin
+		: undefined;
 
+	// Log lines carry the request ID, method, path (never the query string),
+	// status and latency. No credential is ever passed to log().
 	const httpServer = createNodeServer((req, res) => {
-		handle(req, res).catch((error) => {
-			console.error("[paca-mcp http] request failed:", error);
+		const requestId = randomUUID();
+		const started = performance.now();
+		const url = parseURL(req.url);
+		res.setHeader("X-Request-Id", requestId);
+		res.on("close", () => {
+			log(
+				JSON.stringify({
+					msg: "request",
+					request_id: requestId,
+					method: req.method,
+					path: url?.pathname,
+					status: res.statusCode,
+					duration_ms: Math.round(performance.now() - started),
+				}),
+			);
+		});
+		if (!url) return sendError(res, 400, "Bad request URL");
+		handle(req, res, url, requestId).catch((error) => {
+			log(
+				JSON.stringify({
+					msg: "request failed",
+					request_id: requestId,
+					error: error instanceof Error ? error.message : String(error),
+				}),
+			);
 			if (!res.headersSent) sendError(res, 500, "Internal server error");
 			else res.end();
 		});
@@ -62,7 +103,23 @@ export function createHttpServer(options: HttpServerOptions): Server {
 	);
 	sweep.unref();
 	httpServer.on("close", () => clearInterval(sweep));
-	return httpServer;
+	return Object.assign(httpServer, {
+		async shutdown() {
+			const closed = new Promise((resolve) => httpServer.close(resolve));
+			// Ending the sessions ends their SSE streams, which would otherwise
+			// hold close() open forever.
+			await Promise.all(
+				[...sessions.values()].map((session) => session.transport.close()),
+			);
+			httpServer.closeIdleConnections();
+			await closed;
+		},
+	});
+
+	function authFailed(res: ServerResponse, requestId: string, reason: string) {
+		log(JSON.stringify({ msg: "auth failed", request_id: requestId, reason }));
+		unauthorized(res);
+	}
 
 	function isIdle(session: Session) {
 		return session.active === 0 && Date.now() - session.lastSeen > idleMs;
@@ -74,9 +131,23 @@ export function createHttpServer(options: HttpServerOptions): Server {
 		else openPerKey.delete(hash);
 	}
 
-	async function handle(req: IncomingMessage, res: ServerResponse) {
-		const url = new URL(req.url ?? "/", "http://localhost");
+	async function handle(
+		req: IncomingMessage,
+		res: ServerResponse,
+		url: URL,
+		requestId: string,
+	) {
+		if (url.pathname === "/mcp/healthz" && req.method === "GET") {
+			res.writeHead(200, { "Content-Type": "application/json" });
+			return res.end(JSON.stringify({ status: "ok" }));
+		}
 		if (url.pathname !== "/mcp") return sendError(res, 404, "Not found");
+		// Against DNS rebinding (MCP spec): a browser always sends Origin, so
+		// only the configured public origin may call from one.
+		const origin = req.headers.origin;
+		if (origin !== undefined && origin !== allowedOrigin) {
+			return sendError(res, 403, "Origin not allowed");
+		}
 		// Credentials only travel in the Authorization header: a query string
 		// ends up in proxy and access logs, so it is refused and never read.
 		if (url.search) {
@@ -84,7 +155,7 @@ export function createHttpServer(options: HttpServerOptions): Server {
 		}
 
 		const apiKey = bearerToken(req);
-		if (!apiKey) return unauthorized(res);
+		if (!apiKey) return authFailed(res, requestId, "no Bearer credential");
 		const keyHash = sha256(apiKey);
 
 		const sessionId = req.headers["mcp-session-id"];
@@ -112,7 +183,9 @@ export function createHttpServer(options: HttpServerOptions): Server {
 		}
 
 		const verdict = await verifyKey(options.baseURL, apiKey);
-		if (verdict === "invalid") return unauthorized(res);
+		if (verdict === "invalid") {
+			return authFailed(res, requestId, "rejected by the API");
+		}
 		if (verdict === "unavailable") {
 			return sendError(res, 502, "Could not reach the Paca API");
 		}
@@ -169,7 +242,7 @@ export function createHttpServer(options: HttpServerOptions): Server {
  */
 export async function serveHttp(
 	env: NodeJS.ProcessEnv = process.env,
-): Promise<Server> {
+): Promise<PacaHttpServer> {
 	const port = Number(env.PACA_MCP_HTTP_PORT ?? "3100");
 	if (!Number.isInteger(port) || port < 0 || port > 65535) {
 		throw new Error("PACA_MCP_HTTP_PORT must be a port number");
@@ -190,12 +263,21 @@ export async function serveHttp(
 		gatewayURL: env.PACA_GATEWAY_URL || undefined,
 		idleSeconds,
 		maxSessionsPerKey,
+		publicURL: env.PACA_MCP_PUBLIC_URL || undefined,
 	});
 	await new Promise<void>((resolve, reject) => {
 		server.once("error", reject);
 		server.listen(port, host, resolve);
 	});
 	return server;
+}
+
+function parseURL(raw = "/"): URL | undefined {
+	try {
+		return new URL(raw, "http://localhost");
+	} catch {
+		return undefined;
+	}
 }
 
 function sha256(value: string): Buffer {

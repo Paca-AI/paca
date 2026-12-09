@@ -1,4 +1,4 @@
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect as connectSocket } from "node:net";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -429,6 +429,160 @@ describe("sessions", () => {
 	});
 });
 
+describe("origin", () => {
+	it("accepts the Origin of PACA_MCP_PUBLIC_URL", async () => {
+		const at = await listen({ publicURL: "https://mcp.example.com/mcp" });
+
+		const res = await post(
+			{ Authorization: `Bearer ${KEY_A}`, Origin: "https://mcp.example.com" },
+			"/mcp",
+			at,
+		);
+
+		expect(res.status).toBe(200);
+	});
+
+	it("refuses any other Origin with 403 before reading credentials", async () => {
+		const at = await listen({ publicURL: "https://mcp.example.com" });
+
+		const res = await post(
+			{ Authorization: `Bearer ${KEY_A}`, Origin: "https://evil.example" },
+			"/mcp",
+			at,
+		);
+
+		expect(res.status).toBe(403);
+		expect(apiCalls).toHaveLength(0);
+	});
+
+	it("refuses every browser Origin when no public URL is configured", async () => {
+		const res = await post({
+			Authorization: `Bearer ${KEY_A}`,
+			Origin: "http://127.0.0.1",
+		});
+
+		expect(res.status).toBe(403);
+	});
+
+	it("accepts requests with no Origin (non-browser clients)", async () => {
+		const at = await listen({ publicURL: "https://mcp.example.com" });
+
+		const res = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+
+		expect(res.status).toBe(200);
+	});
+});
+
+describe("operations", () => {
+	it("answers GET /mcp/healthz without credentials", async () => {
+		const res = await realFetch(`${base}/mcp/healthz`);
+
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({ status: "ok" });
+		expect(apiCalls).toHaveLength(0);
+	});
+
+	it("logs one line per request with its ID, status and latency", async () => {
+		const lines: string[] = [];
+		const at = await listen({ log: (line) => lines.push(line) });
+
+		const res = await post({}, "/mcp", at);
+		await vi.waitFor(() => expect(lines.length).toBeGreaterThan(0));
+
+		const id = res.headers.get("x-request-id");
+		const entry = lines
+			.map((line) => JSON.parse(line))
+			.find((e) => e.msg === "request");
+		expect(id).toMatch(/^[0-9a-f-]{36}$/);
+		expect(entry).toMatchObject({
+			request_id: id,
+			method: "POST",
+			path: "/mcp",
+			status: 401,
+		});
+		expect(typeof entry.duration_ms).toBe("number");
+	});
+
+	it("logs a failed authentication with its reason", async () => {
+		const lines: string[] = [];
+		const at = await listen({ log: (line) => lines.push(line) });
+
+		const res = await post({ Authorization: "Bearer wrong-key" }, "/mcp", at);
+		await vi.waitFor(() => expect(lines.length).toBeGreaterThan(1));
+
+		const entry = lines
+			.map((line) => JSON.parse(line))
+			.find((e) => e.msg === "auth failed");
+		expect(entry).toMatchObject({
+			request_id: res.headers.get("x-request-id"),
+			reason: "rejected by the API",
+		});
+	});
+
+	it("never writes a credential to the log", async () => {
+		const lines: string[] = [];
+		const at = await listen({ log: (line) => lines.push(line) });
+		const client = await connect(KEY_A, at);
+		await client.callTool({
+			name: "get_project",
+			arguments: { projectId: PROJECT_A },
+		});
+		await listToolsIn(sessionOf(client), KEY_B, at);
+		await post({ Authorization: "Bearer wrong-key" }, "/mcp", at);
+		await post({ Authorization: `Bearer ${KEY_B}` }, `/mcp?token=${KEY_B}`, at);
+		await post({ Authorization: `ApiKey ${KEY_A}` }, "/mcp", at);
+		await client.close();
+
+		await vi.waitFor(() => expect(lines.length).toBeGreaterThan(6));
+		const all = lines.join("\n");
+		expect(all).not.toContain(KEY_A);
+		expect(all).not.toContain(KEY_B);
+		expect(all).not.toContain("wrong-key");
+		expect(all).not.toContain("token=");
+	});
+
+	it("answers 400 to a request line it cannot parse, and keeps serving", async () => {
+		const port = Number(new URL(base).port);
+		const reply = await new Promise<string>((resolve) => {
+			const socket = connectSocket(port, "127.0.0.1", () => {
+				socket.write("GET http://[bad/mcp HTTP/1.1\r\nHost: x\r\n\r\n");
+			});
+			let data = "";
+			socket.on("data", (chunk) => {
+				data += chunk;
+				socket.end();
+			});
+			socket.on("close", () => resolve(data));
+		});
+
+		expect(reply).toMatch(/^HTTP\/1\.1 400/);
+		expect((await realFetch(`${base}/mcp/healthz`)).status).toBe(200);
+	});
+
+	it("shuts down gracefully while clients hold streams open", async () => {
+		const server = createHttpServer({ baseURL: API });
+		await new Promise<void>((resolve) =>
+			server.listen(0, "127.0.0.1", resolve),
+		);
+		const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+		const id = await openQuietSession(at);
+		const stream = await realFetch(`${at}/mcp`, {
+			headers: {
+				Accept: "text/event-stream",
+				"Mcp-Protocol-Version": "2025-06-18",
+				"Mcp-Session-Id": id,
+				Authorization: `Bearer ${KEY_A}`,
+			},
+		});
+
+		await server.shutdown();
+
+		expect(stream.status).toBe(200);
+		expect(server.listening).toBe(false);
+		await stream.body?.cancel();
+	}, 3000);
+});
+
 describe("serveHttp (the serve-http command)", () => {
 	it("listens on PACA_MCP_HTTP_PORT and talks to PACA_API_URL, ignoring PACA_API_KEY", async () => {
 		const http = await serveHttp({
@@ -497,6 +651,24 @@ describe("serveHttp (the serve-http command)", () => {
 		await expect(
 			serveHttp({ PACA_MCP_HTTP_PORT: "0", [name]: value }),
 		).rejects.toThrow(name);
+	});
+
+	it("reads the allowed Origin from PACA_MCP_PUBLIC_URL", async () => {
+		const http = await serveHttp({
+			PACA_MCP_HTTP_PORT: "0",
+			PACA_API_URL: API,
+			PACA_MCP_PUBLIC_URL: "https://mcp.example.com",
+		});
+		servers.push(http);
+		const at = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
+
+		const res = await post(
+			{ Authorization: `Bearer ${KEY_A}`, Origin: "https://mcp.example.com" },
+			"/mcp",
+			at,
+		);
+
+		expect(res.status).toBe(200);
 	});
 
 	it("refuses a port that is not a number", async () => {
