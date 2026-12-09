@@ -163,6 +163,13 @@ function ConversationTaskTriggerLink({
 		.map((id) => getMember(id))
 		.filter((m) => !!m)
 		.map((m) => m.full_name || m.username);
+	// Empty while the names load and for a task whose assignees were all
+	// removed from the project (the task keeps their ids): the line then shows
+	// the status alone, with no separator left dangling.
+	const assigneeText =
+		(task?.assignee_ids ?? []).length === 0
+			? t("taskDetail.common.unassigned")
+			: assigneeNames.join(", ");
 	const prefix = project?.task_id_prefix;
 	const taskKey =
 		task && task.task_number > 0
@@ -198,26 +205,26 @@ function ConversationTaskTriggerLink({
 								)}
 								<span className="line-clamp-2">{task.title}</span>
 							</span>
-							<span className="flex min-w-0 items-center gap-1.5 opacity-80">
-								{status && (
-									<>
-										<span
-											aria-hidden
-											className="size-2 shrink-0 rounded-full"
-											style={{
-												backgroundColor: status.color ?? "currentColor",
-											}}
-										/>
-										<span className="shrink-0">{status.name}</span>
-										<span aria-hidden>·</span>
-									</>
-								)}
-								<span className="truncate">
-									{(task.assignee_ids ?? []).length === 0
-										? t("taskDetail.common.unassigned")
-										: assigneeNames.join(", ")}
+							{(status || assigneeText) && (
+								<span className="flex min-w-0 items-center gap-1.5 opacity-80">
+									{status && (
+										<>
+											<span
+												aria-hidden
+												className="size-2 shrink-0 rounded-full"
+												style={{
+													backgroundColor: status.color ?? "currentColor",
+												}}
+											/>
+											<span className="shrink-0">{status.name}</span>
+										</>
+									)}
+									{status && assigneeText && <span aria-hidden>·</span>}
+									{assigneeText && (
+										<span className="truncate">{assigneeText}</span>
+									)}
 								</span>
-							</span>
+							)}
 						</span>
 					) : (
 						t("conversationsPage.openTask")

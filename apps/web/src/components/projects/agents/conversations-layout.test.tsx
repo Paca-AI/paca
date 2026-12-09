@@ -318,6 +318,28 @@ describe("ConversationsLayout", () => {
 			expect(await screen.findByText("Unassigned")).toBeInTheDocument();
 		});
 
+		it("shows the status alone when none of the task's assignees can be resolved", async () => {
+			mockGetTask.mockResolvedValue({
+				id: "task-9",
+				task_number: 12,
+				title: "Fix the login redirect",
+				status_id: "status-doing",
+				assignee_ids: ["member-gone"],
+			});
+			conversationItemsRef.current = [
+				fakeConversation({
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			fireEvent.focus(await screen.findByRole("link", { name: "Task" }));
+			const status = await screen.findByText("In Progress");
+			expect(status.parentElement).toHaveTextContent(/^In Progress$/);
+			expect(screen.queryByText("Unassigned")).not.toBeInTheDocument();
+		});
+
 		it("falls back to a generic tooltip when the task cannot be read", async () => {
 			mockGetTask.mockRejectedValueOnce(new Error("forbidden"));
 			conversationItemsRef.current = [
