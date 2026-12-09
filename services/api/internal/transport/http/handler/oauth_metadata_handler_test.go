@@ -58,10 +58,10 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 
 	want := map[string]any{
 		"issuer":                                     "https://paca.example.com",
-		"authorization_endpoint":                     "https://paca.example.com/authorize",
-		"token_endpoint":                             "https://paca.example.com/token",
-		"registration_endpoint":                      "https://paca.example.com/register",
-		"revocation_endpoint":                        "https://paca.example.com/revoke",
+		"authorization_endpoint":                     "https://paca.example.com/oauth/authorize",
+		"token_endpoint":                             "https://paca.example.com/oauth/token",
+		"registration_endpoint":                      "https://paca.example.com/oauth/register",
+		"revocation_endpoint":                        "https://paca.example.com/oauth/revoke",
 		"response_types_supported":                   []string{"code"},
 		"response_modes_supported":                   []string{"query"},
 		"grant_types_supported":                      []string{"authorization_code", "refresh_token"},

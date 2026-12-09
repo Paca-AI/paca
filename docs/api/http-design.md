@@ -48,7 +48,7 @@ These documents are served at the API root, not under `/api`, because RFC 9728 a
 | Method | Path | Function |
 |---|---|---|
 | `GET` | `/.well-known/oauth-protected-resource` (and `/.well-known/oauth-protected-resource/mcp`) | RFC 9728 metadata: `resource`, `authorization_servers`, `scopes_supported` (`mcp`, `offline_access`), `bearer_methods_supported` (`header`). |
-| `GET` | `/.well-known/oauth-authorization-server` | RFC 8414 metadata: the issuer; the `/authorize`, `/token`, `/register` and `/revoke` endpoints; `code` response type only; `authorization_code` and `refresh_token` grants; PKCE `S256` only. |
+| `GET` | `/.well-known/oauth-authorization-server` | RFC 8414 metadata: the issuer; the `/oauth/authorize`, `/oauth/token`, `/oauth/register` and `/oauth/revoke` endpoints; `code` response type only; `authorization_code` and `refresh_token` grants; PKCE `S256` only. |
 
 The endpoints the metadata names are being added in later changes.
 

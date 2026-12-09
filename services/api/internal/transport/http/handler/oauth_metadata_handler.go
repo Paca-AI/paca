@@ -20,7 +20,8 @@ type OAuthMetadataHandler struct {
 // clients reach Paca at (config validates it when OAuth is enabled).
 func NewOAuthMetadataHandler(publicURL string) *OAuthMetadataHandler {
 	issuer := strings.TrimRight(publicURL, "/")
-	// Only what the server implements: Authorization Code + PKCE S256,
+	// The protocol endpoints live under /oauth/ (one gateway prefix); only
+	// what the server implements is advertised: Authorization Code + PKCE S256,
 	// refresh rotation, revocation and Dynamic Client Registration.
 	authMethods := []string{"none", "client_secret_basic", "client_secret_post"}
 	scopes := []string{"mcp", "offline_access"}
@@ -33,10 +34,10 @@ func NewOAuthMetadataHandler(publicURL string) *OAuthMetadataHandler {
 	})
 	as, _ := json.Marshal(map[string]any{
 		"issuer":                                     issuer,
-		"authorization_endpoint":                     issuer + "/authorize",
-		"token_endpoint":                             issuer + "/token",
-		"registration_endpoint":                      issuer + "/register",
-		"revocation_endpoint":                        issuer + "/revoke",
+		"authorization_endpoint":                     issuer + "/oauth/authorize",
+		"token_endpoint":                             issuer + "/oauth/token",
+		"registration_endpoint":                      issuer + "/oauth/register",
+		"revocation_endpoint":                        issuer + "/oauth/revoke",
 		"response_types_supported":                   []string{"code"},
 		"response_modes_supported":                   []string{"query"},
 		"grant_types_supported":                      []string{"authorization_code", "refresh_token"},
