@@ -1,6 +1,7 @@
 import {
 	useInfiniteQuery,
 	useMutation,
+	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import {
@@ -45,6 +46,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useGlobalAgentRealtime } from "@/hooks/use-global-agent-realtime";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
@@ -68,6 +75,12 @@ import {
 import { useAgentDirectory } from "@/lib/agent-directory";
 import { getApiErrorMessage, isForbiddenError } from "@/lib/api-error";
 import { formatCompactTokens, formatUsageCost } from "@/lib/format-usage";
+import { taskQueryOptions } from "@/lib/interaction-api";
+import { useMemberDirectory } from "@/lib/member-directory";
+import {
+	projectQueryOptions,
+	taskStatusesQueryOptions,
+} from "@/lib/project-api";
 import { agentAvatar } from "@/lib/provider-logos";
 import { cn } from "@/lib/utils";
 import { ConversationFilters } from "./conversation-filters";
@@ -111,6 +124,109 @@ export function conversationTriggerLabel(
 }
 
 // ── List item ─────────────────────────────────────────────────────────────────
+
+/**
+ * The trigger label of a conversation started from a task, as a link to that
+ * task. Its tooltip says which task it is: key, title, status and assignees.
+ * The task is fetched when the tooltip first opens, not with the list: the
+ * list response carries only the task's id, and a request per row would load
+ * every task up front.
+ */
+function ConversationTaskTriggerLink({
+	projectId,
+	taskId,
+	label,
+}: {
+	projectId: string;
+	taskId: string;
+	label: string;
+}) {
+	const { t } = useTranslation("projects");
+	const [open, setOpen] = useState(false);
+	const { data: task } = useQuery({
+		...taskQueryOptions(projectId, taskId),
+		enabled: open,
+	});
+	const { data: project } = useQuery({
+		...projectQueryOptions(projectId),
+		enabled: open,
+	});
+	const { data: statuses } = useQuery({
+		...taskStatusesQueryOptions(projectId),
+		enabled: open,
+	});
+	const getMember = useMemberDirectory(projectId);
+	const status = statuses?.find((s) => s.id === task?.status_id);
+	// Names resolve as the directory loads them; an id it cannot resolve
+	// (a removed member) is left out.
+	const assigneeNames = (task?.assignee_ids ?? [])
+		.map((id) => getMember(id))
+		.filter((m) => !!m)
+		.map((m) => m.full_name || m.username);
+	const prefix = project?.task_id_prefix;
+	const taskKey =
+		task && task.task_number > 0
+			? prefix
+				? `${prefix}-${task.task_number}`
+				: `#${task.task_number}`
+			: null;
+
+	return (
+		<TooltipProvider delay={200}>
+			<Tooltip open={open} onOpenChange={setOpen}>
+				<TooltipTrigger
+					render={
+						<Link
+							to="/projects/$projectId/tasks/$taskId"
+							params={{ projectId, taskId }}
+							className="relative z-10 truncate underline-offset-2 hover:underline"
+						/>
+					}
+				>
+					{label}
+				</TooltipTrigger>
+				<TooltipContent side="bottom" align="start">
+					{/* Until the task loads, or when it cannot be read (deleted, or
+					    no permission), the tooltip only says what the link does. */}
+					{task ? (
+						<span className="flex min-w-0 flex-col gap-1">
+							<span className="flex min-w-0 items-baseline gap-1.5">
+								{taskKey && (
+									<span className="shrink-0 font-mono opacity-70">
+										{taskKey}
+									</span>
+								)}
+								<span className="line-clamp-2">{task.title}</span>
+							</span>
+							<span className="flex min-w-0 items-center gap-1.5 opacity-80">
+								{status && (
+									<>
+										<span
+											aria-hidden
+											className="size-2 shrink-0 rounded-full"
+											style={{
+												backgroundColor: status.color ?? "currentColor",
+											}}
+										/>
+										<span className="shrink-0">{status.name}</span>
+										<span aria-hidden>·</span>
+									</>
+								)}
+								<span className="truncate">
+									{(task.assignee_ids ?? []).length === 0
+										? t("taskDetail.common.unassigned")
+										: assigneeNames.join(", ")}
+								</span>
+							</span>
+						</span>
+					) : (
+						t("conversationsPage.openTask")
+					)}
+				</TooltipContent>
+			</Tooltip>
+		</TooltipProvider>
+	);
+}
 
 function ConversationListItem({
 	conv,
@@ -189,14 +305,11 @@ function ConversationListItem({
 				</div>
 				<div className="flex items-center gap-1.5 text-xs text-muted-foreground pl-8">
 					{projectId && conv.task_id ? (
-						<Link
-							to="/projects/$projectId/tasks/$taskId"
-							params={{ projectId, taskId: conv.task_id }}
-							title={t("conversationsPage.openTask")}
-							className="relative z-10 truncate underline-offset-2 hover:underline"
-						>
-							{triggerLabel}
-						</Link>
+						<ConversationTaskTriggerLink
+							projectId={projectId}
+							taskId={conv.task_id}
+							label={triggerLabel}
+						/>
 					) : (
 						<span className="truncate">{triggerLabel}</span>
 					)}
