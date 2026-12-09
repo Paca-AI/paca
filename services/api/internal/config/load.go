@@ -76,6 +76,19 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: OAUTH_ENABLED: %w", err)
 	}
+	oauthAccessTTL, err := parsePositiveDuration("OAUTH_ACCESS_TOKEN_TTL", "1h")
+	if err != nil {
+		return nil, err
+	}
+	oauthRefreshTTL, err := parsePositiveDuration("OAUTH_REFRESH_TOKEN_TTL", "720h")
+	if err != nil {
+		return nil, err
+	}
+	oauthSecret := []byte(env("OAUTH_HMAC_SECRET", ""))
+	var oauthPrevious [][]byte
+	for _, s := range parseCommaList(env("OAUTH_HMAC_SECRET_PREVIOUS", "")) {
+		oauthPrevious = append(oauthPrevious, []byte(s))
+	}
 
 	// Collect all missing required keys before returning so the caller sees
 	// every problem in a single error rather than one failure at a time.
@@ -188,6 +201,16 @@ func Load() (*Config, error) {
 		if err := validateOAuthIssuer(env("PUBLIC_URL", "")); err != nil {
 			errs = append(errs, err)
 		}
+		// fosite's HMAC strategy needs at least 32 bytes. The messages name
+		// the variable and the length, never the value.
+		if len(oauthSecret) < minOAuthSecretLen {
+			errs = append(errs, fmt.Errorf("config: OAUTH_ENABLED requires OAUTH_HMAC_SECRET of at least %d bytes, got %d", minOAuthSecretLen, len(oauthSecret)))
+		}
+		for i, prev := range oauthPrevious {
+			if len(prev) < minOAuthSecretLen {
+				errs = append(errs, fmt.Errorf("config: OAUTH_HMAC_SECRET_PREVIOUS entry %d must be at least %d bytes, got %d", i+1, minOAuthSecretLen, len(prev)))
+			}
+		}
 	}
 
 	if len(errs) > 0 {
@@ -245,6 +268,10 @@ func Load() (*Config, error) {
 			Enabled: oauthEnabled,
 			RedirectURIAllowlist: parseCommaList(env("OAUTH_REDIRECT_URI_ALLOWLIST",
 				"https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback")),
+			HMACSecret:         oauthSecret,
+			HMACSecretPrevious: oauthPrevious,
+			AccessTokenTTL:     oauthAccessTTL,
+			RefreshTokenTTL:    oauthRefreshTTL,
 		},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
@@ -312,6 +339,20 @@ func env(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// minOAuthSecretLen is the shortest HMAC secret fosite accepts
+// (token/hmac/hmacsha.go, minimumSecretLength).
+const minOAuthSecretLen = 32
+
+// parsePositiveDuration reads the duration env var key (fallback def) and
+// requires it to be greater than zero.
+func parsePositiveDuration(key, def string) (time.Duration, error) {
+	d, err := time.ParseDuration(env(key, def))
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("config: %s must be a positive duration, got %q", key, env(key, def))
+	}
+	return d, nil
 }
 
 // validateOAuthIssuer checks that PUBLIC_URL can serve as the OAuth issuer:

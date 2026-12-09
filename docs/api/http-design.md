@@ -58,6 +58,8 @@ The protocol endpoints live under `/oauth/`. Implemented so far:
 
 `OAUTH_REDIRECT_URI_ALLOWLIST` is a comma-separated list of exact redirect URIs; it defaults to the Claude connector callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`). Loopback redirect URIs are always allowed.
 
+Tokens are signed with `OAUTH_HMAC_SECRET`, which is required when `OAUTH_ENABLED=true` and must be at least 32 bytes (for example `openssl rand -base64 48`); startup fails otherwise. `OAUTH_HMAC_SECRET_PREVIOUS` (comma-separated, each at least 32 bytes) lists retired secrets that are still accepted, for rotation. Lifetimes: `OAUTH_ACCESS_TOKEN_TTL` (default `1h`) and `OAUTH_REFRESH_TOKEN_TTL` (default `720h`); authorization codes live 5 minutes.
+
 The other endpoints the metadata names are being added in later changes.
 
 ### Identifier strategy

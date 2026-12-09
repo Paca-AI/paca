@@ -58,6 +58,19 @@ type OAuthConfig struct {
 	// OAUTH_REDIRECT_URI_ALLOWLIST (comma-separated); defaults to the Claude
 	// connector callbacks.
 	RedirectURIAllowlist []string
+	// HMACSecret signs and verifies every OAuth token, code and refresh token
+	// (fosite's HMAC-SHA512/256 strategy). Required when Enabled, at least 32
+	// bytes. Configure via OAUTH_HMAC_SECRET.
+	HMACSecret []byte
+	// HMACSecretPrevious are retired secrets still accepted when verifying,
+	// so the secret can be rotated without signing everyone out. Configure via
+	// OAUTH_HMAC_SECRET_PREVIOUS (comma-separated, each at least 32 bytes).
+	HMACSecretPrevious [][]byte
+	// AccessTokenTTL and RefreshTokenTTL are the token lifetimes. Configure
+	// via OAUTH_ACCESS_TOKEN_TTL (default 1h) and OAUTH_REFRESH_TOKEN_TTL
+	// (default 720h).
+	AccessTokenTTL  time.Duration
+	RefreshTokenTTL time.Duration
 }
 
 // AutomationConfig holds operational settings for the automation engine.

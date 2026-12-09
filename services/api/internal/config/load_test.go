@@ -445,6 +445,7 @@ func TestLoad_OAuth(t *testing.T) {
 			setRequired(t)
 			t.Setenv("OAUTH_ENABLED", "true")
 			t.Setenv("PUBLIC_URL", ok)
+			t.Setenv("OAUTH_HMAC_SECRET", strings.Repeat("s", 32))
 			cfg, err := Load()
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -489,6 +490,94 @@ func TestLoad_OAuth(t *testing.T) {
 			t.Fatalf("RedirectURIAllowlist = %q", got)
 		}
 	})
+	// fosite's HMAC strategy refuses secrets under 32 bytes when it signs a
+	// token; fail at startup instead of on the first /oauth/token call.
+	enabled := func(t *testing.T) {
+		t.Helper()
+		setRequired(t)
+		t.Setenv("OAUTH_ENABLED", "true")
+		t.Setenv("PUBLIC_URL", "https://paca.example.com")
+	}
+	t.Run("HMAC secret is not required while disabled", func(t *testing.T) {
+		setRequired(t)
+		t.Setenv("OAUTH_ENABLED", "false")
+		t.Setenv("OAUTH_HMAC_SECRET", "")
+		if _, err := Load(); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
+	t.Run("enabled refuses a missing HMAC secret", func(t *testing.T) {
+		enabled(t)
+		t.Setenv("OAUTH_HMAC_SECRET", "")
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "OAUTH_HMAC_SECRET") {
+			t.Fatalf("err = %v, want an OAUTH_HMAC_SECRET error", err)
+		}
+	})
+	t.Run("enabled refuses a 31-byte HMAC secret without echoing it", func(t *testing.T) {
+		enabled(t)
+		short := strings.Repeat("k", 31)
+		t.Setenv("OAUTH_HMAC_SECRET", short)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "OAUTH_HMAC_SECRET") {
+			t.Fatalf("err = %v, want an OAUTH_HMAC_SECRET error", err)
+		}
+		if strings.Contains(err.Error(), short) {
+			t.Fatal("the error message leaks the secret")
+		}
+	})
+	t.Run("enabled accepts a 32-byte secret and rotated secrets", func(t *testing.T) {
+		enabled(t)
+		cur, old1, old2 := strings.Repeat("a", 32), strings.Repeat("b", 40), strings.Repeat("c", 32)
+		t.Setenv("OAUTH_HMAC_SECRET", cur)
+		t.Setenv("OAUTH_HMAC_SECRET_PREVIOUS", old1+" , "+old2+",")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if string(cfg.OAuth.HMACSecret) != cur {
+			t.Fatal("HMACSecret not loaded")
+		}
+		if len(cfg.OAuth.HMACSecretPrevious) != 2 || string(cfg.OAuth.HMACSecretPrevious[0]) != old1 ||
+			string(cfg.OAuth.HMACSecretPrevious[1]) != old2 {
+			t.Fatalf("HMACSecretPrevious = %d entries", len(cfg.OAuth.HMACSecretPrevious))
+		}
+	})
+	t.Run("enabled refuses a short rotated secret without echoing it", func(t *testing.T) {
+		enabled(t)
+		short := strings.Repeat("p", 31)
+		t.Setenv("OAUTH_HMAC_SECRET", strings.Repeat("a", 32))
+		t.Setenv("OAUTH_HMAC_SECRET_PREVIOUS", strings.Repeat("b", 32)+","+short)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "OAUTH_HMAC_SECRET_PREVIOUS") {
+			t.Fatalf("err = %v, want an OAUTH_HMAC_SECRET_PREVIOUS error", err)
+		}
+		if strings.Contains(err.Error(), short) {
+			t.Fatal("the error message leaks the secret")
+		}
+	})
+	t.Run("token lifetimes default to 1h access and 30d refresh", func(t *testing.T) {
+		setRequired(t)
+		t.Setenv("OAUTH_ACCESS_TOKEN_TTL", "")
+		t.Setenv("OAUTH_REFRESH_TOKEN_TTL", "")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.OAuth.AccessTokenTTL != time.Hour || cfg.OAuth.RefreshTokenTTL != 720*time.Hour {
+			t.Fatalf("TTLs = %v / %v", cfg.OAuth.AccessTokenTTL, cfg.OAuth.RefreshTokenTTL)
+		}
+	})
+	for _, k := range []string{"OAUTH_ACCESS_TOKEN_TTL", "OAUTH_REFRESH_TOKEN_TTL"} {
+		for _, bad := range []string{"soon", "0s", "-1h"} {
+			t.Run("rejects "+k+"="+bad, func(t *testing.T) {
+				setRequired(t)
+				t.Setenv(k, bad)
+				if _, err := Load(); err == nil || !strings.Contains(err.Error(), k) {
+					t.Fatalf("err = %v, want a %s error", err, k)
+				}
+			})
+		}
+	}
 	t.Run("rejects an unparseable OAUTH_ENABLED", func(t *testing.T) {
 		setRequired(t)
 		t.Setenv("OAUTH_ENABLED", "yes please")
