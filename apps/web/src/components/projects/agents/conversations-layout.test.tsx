@@ -10,7 +10,7 @@
 // interaction-layout.tsx's task-delete dialog).
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentConversation } from "@/lib/agent-api";
@@ -60,6 +60,36 @@ vi.mock("@tanstack/react-router", async () => {
 });
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: mockUseIsMobile }));
+
+const mockGetTask = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/interaction-api", () => ({
+	taskQueryOptions: (projectId: string, taskId: string) => ({
+		queryKey: ["projects", projectId, "tasks", taskId],
+		queryFn: () => mockGetTask(projectId, taskId),
+		retry: false,
+	}),
+}));
+
+vi.mock("@/lib/project-api", () => ({
+	projectQueryOptions: (projectId: string) => ({
+		queryKey: ["projects", projectId],
+		queryFn: async () => ({ id: projectId, task_id_prefix: "WEB" }),
+	}),
+	taskStatusesQueryOptions: (projectId: string) => ({
+		queryKey: ["projects", projectId, "task-statuses"],
+		queryFn: async () => [
+			{ id: "status-doing", name: "In Progress", color: "#f59e0b" },
+		],
+	}),
+}));
+
+vi.mock("@/lib/member-directory", () => ({
+	useMemberDirectory: () => (id: string) =>
+		id === "member-ana"
+			? { id, username: "ana", full_name: "Ana Ruiz" }
+			: undefined,
+}));
 
 vi.mock("@/hooks/use-project-permissions", () => ({
 	useProjectPermissions: () => ({
@@ -155,6 +185,14 @@ describe("ConversationsLayout", () => {
 		mockUseIsMobile.mockReturnValue(false);
 		setRoute({});
 		conversationItemsRef.current = [];
+		mockGetTask.mockReset();
+		mockGetTask.mockResolvedValue({
+			id: "task-9",
+			task_number: 12,
+			title: "Fix the login redirect",
+			status_id: "status-doing",
+			assignee_ids: ["member-ana", "member-gone"],
+		});
 	});
 
 	it("shows both the list and the detail pane on desktop", () => {
@@ -236,7 +274,84 @@ describe("ConversationsLayout", () => {
 			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
 			const link = await screen.findByRole("link", { name: "Task" });
 			expect(link).toHaveAttribute("href", "/projects/proj-1/tasks/task-9");
-			expect(link).toHaveAttribute("title", "Open task");
+		});
+
+		it("names the task in the link's tooltip, loading it only once the tooltip opens", async () => {
+			conversationItemsRef.current = [
+				fakeConversation({
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			const link = await screen.findByRole("link", { name: "Task" });
+			expect(mockGetTask).not.toHaveBeenCalled();
+
+			fireEvent.focus(link);
+			expect(
+				await screen.findByText("Fix the login redirect"),
+			).toBeInTheDocument();
+			expect(screen.getByText("WEB-12")).toBeInTheDocument();
+			expect(await screen.findByText("In Progress")).toBeInTheDocument();
+			// A member the directory cannot resolve is left out.
+			expect(screen.getByText("Ana Ruiz")).toBeInTheDocument();
+			expect(mockGetTask).toHaveBeenCalledWith("proj-1", "task-9");
+		});
+
+		it("says so in the tooltip when the task has no assignee", async () => {
+			mockGetTask.mockResolvedValue({
+				id: "task-9",
+				task_number: 12,
+				title: "Fix the login redirect",
+				assignee_ids: [],
+			});
+			conversationItemsRef.current = [
+				fakeConversation({
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			fireEvent.focus(await screen.findByRole("link", { name: "Task" }));
+			expect(await screen.findByText("Unassigned")).toBeInTheDocument();
+		});
+
+		it("shows the status alone when none of the task's assignees can be resolved", async () => {
+			mockGetTask.mockResolvedValue({
+				id: "task-9",
+				task_number: 12,
+				title: "Fix the login redirect",
+				status_id: "status-doing",
+				assignee_ids: ["member-gone"],
+			});
+			conversationItemsRef.current = [
+				fakeConversation({
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			fireEvent.focus(await screen.findByRole("link", { name: "Task" }));
+			const status = await screen.findByText("In Progress");
+			expect(status.parentElement).toHaveTextContent(/^In Progress$/);
+			expect(screen.queryByText("Unassigned")).not.toBeInTheDocument();
+		});
+
+		it("falls back to a generic tooltip when the task cannot be read", async () => {
+			mockGetTask.mockRejectedValueOnce(new Error("forbidden"));
+			conversationItemsRef.current = [
+				fakeConversation({
+					trigger_type: "task_assigned",
+					triggered_by_member_id: "member-1",
+					task_id: "task-9",
+				}),
+			];
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			fireEvent.focus(await screen.findByRole("link", { name: "Task" }));
+			expect(await screen.findByText("Open task")).toBeInTheDocument();
 		});
 
 		it("keeps the trigger label as plain text for a conversation without a task", async () => {
