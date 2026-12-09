@@ -415,3 +415,62 @@ func TestLoadAuthRateLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_OAuth(t *testing.T) {
+	setRequired := func(t *testing.T) {
+		t.Helper()
+		for k, v := range map[string]string{
+			"JWT_SECRET": "secret", "DATABASE_URL": "postgres://test", "REDIS_URL": "redis://localhost:6379/0",
+			"ADMIN_USERNAME": "admin", "ADMIN_PASSWORD": "password",
+			"STORAGE_ACCESS_KEY_ID": "access-key", "STORAGE_SECRET_ACCESS_KEY": "secret-key",
+			"AI_AGENT_INTERNAL_KEY": "internal-key",
+		} {
+			t.Setenv(k, v)
+		}
+	}
+	t.Run("off by default, whatever PUBLIC_URL is", func(t *testing.T) {
+		setRequired(t)
+		t.Setenv("OAUTH_ENABLED", "")
+		t.Setenv("PUBLIC_URL", "")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.OAuth.Enabled {
+			t.Fatal("OAuth.Enabled = true, want false by default")
+		}
+	})
+	for _, ok := range []string{"https://paca.example.com", "https://paca.example.com/", "http://localhost:8080", "http://127.0.0.1"} {
+		t.Run("enabled with "+ok, func(t *testing.T) {
+			setRequired(t)
+			t.Setenv("OAUTH_ENABLED", "true")
+			t.Setenv("PUBLIC_URL", ok)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !cfg.OAuth.Enabled {
+				t.Fatal("OAuth.Enabled = false, want true")
+			}
+		})
+	}
+	// The issuer must be an HTTPS origin (plain HTTP only on loopback, for dev).
+	for _, bad := range []string{"", "paca.example.com", "http://paca.example.com", "https://paca.example.com/paca",
+		"https://paca.example.com?x=1", "https://paca.example.com#f", "https://user@paca.example.com", "ftp://paca.example.com"} {
+		t.Run("rejects PUBLIC_URL "+bad, func(t *testing.T) {
+			setRequired(t)
+			t.Setenv("OAUTH_ENABLED", "true")
+			t.Setenv("PUBLIC_URL", bad)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), "PUBLIC_URL") {
+				t.Fatalf("err = %v, want a PUBLIC_URL error", err)
+			}
+		})
+	}
+	t.Run("rejects an unparseable OAUTH_ENABLED", func(t *testing.T) {
+		setRequired(t)
+		t.Setenv("OAUTH_ENABLED", "yes please")
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "OAUTH_ENABLED") {
+			t.Fatalf("err = %v, want an OAUTH_ENABLED error", err)
+		}
+	})
+}

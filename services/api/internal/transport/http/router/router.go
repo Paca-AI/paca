@@ -88,7 +88,10 @@ type Deps struct {
 	MFA             *handler.MFAHandler
 	ProjectActivity *handler.ProjectActivityHandler
 	ProjectExport   *handler.ProjectExportHandler
-	Log             *slog.Logger
+	// OAuthMetadata serves the OAuth discovery documents for remote MCP;
+	// optional: nil (OAUTH_ENABLED=false) mounts none of the OAuth routes.
+	OAuthMetadata *handler.OAuthMetadataHandler
+	Log           *slog.Logger
 	// CORSAllowedOrigins is the CORS allow-list — see corsMiddleware. A nil
 	// or empty slice (the zero value, so every existing caller of this
 	// struct literal keeps working unchanged) is treated the same as ["*"]:
@@ -114,6 +117,16 @@ func New(deps Deps) http.Handler {
 	r.Use(corsMiddleware(deps.CORSAllowedOrigins))
 	// Lets a sign-in or refresh record where it came from (see domainauth.ClientInfo).
 	r.Use(httpmw.WithClientInfo)
+
+	// OAuth discovery for remote MCP clients — public, at the root because
+	// RFC 9728 and RFC 8414 fix the well-known paths. The protected-resource
+	// document is also served path-suffixed for the /mcp resource, the first
+	// URL MCP clients try.
+	if deps.OAuthMetadata != nil {
+		r.Get("/.well-known/oauth-protected-resource", deps.OAuthMetadata.ProtectedResource)
+		r.Get("/.well-known/oauth-protected-resource/mcp", deps.OAuthMetadata.ProtectedResource)
+		r.Get("/.well-known/oauth-authorization-server", deps.OAuthMetadata.AuthorizationServer)
+	}
 
 	r.Route("/api", func(r chi.Router) {
 		// Public routes

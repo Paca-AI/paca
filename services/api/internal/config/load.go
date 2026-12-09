@@ -5,6 +5,8 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -68,6 +70,11 @@ func Load() (*Config, error) {
 	runRetentionDays, err := strconv.Atoi(env("AUTOMATION_RUN_RETENTION_DAYS", "0"))
 	if err != nil || runRetentionDays < 0 {
 		return nil, fmt.Errorf("config: AUTOMATION_RUN_RETENTION_DAYS must be a non-negative integer, got %q", env("AUTOMATION_RUN_RETENTION_DAYS", "0"))
+	}
+
+	oauthEnabled, err := strconv.ParseBool(env("OAUTH_ENABLED", "false"))
+	if err != nil {
+		return nil, fmt.Errorf("config: OAUTH_ENABLED: %w", err)
 	}
 
 	// Collect all missing required keys before returning so the caller sees
@@ -177,6 +184,12 @@ func Load() (*Config, error) {
 		errs = append(errs, err)
 	}
 
+	if oauthEnabled {
+		if err := validateOAuthIssuer(env("PUBLIC_URL", "")); err != nil {
+			errs = append(errs, err)
+		}
+	}
+
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -228,6 +241,7 @@ func Load() (*Config, error) {
 			UseSSL:          storageUseSSL,
 		},
 		Automation: AutomationConfig{RunRetentionDays: runRetentionDays},
+		OAuth:      OAuthConfig{Enabled: oauthEnabled},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).
@@ -294,6 +308,30 @@ func env(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// validateOAuthIssuer checks that PUBLIC_URL can serve as the OAuth issuer:
+// an absolute origin (no path, query, fragment or userinfo) over HTTPS, or
+// plain HTTP on a loopback host for local development (OAuth 2.1 §1.5).
+func validateOAuthIssuer(raw string) error {
+	u, err := url.Parse(raw)
+	bad := err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		(u.Path != "" && u.Path != "/")
+	if !bad {
+		switch u.Scheme {
+		case "https":
+		case "http":
+			h := u.Hostname()
+			ip := net.ParseIP(h)
+			bad = h != "localhost" && (ip == nil || !ip.IsLoopback())
+		default:
+			bad = true
+		}
+	}
+	if bad {
+		return fmt.Errorf("config: OAUTH_ENABLED requires PUBLIC_URL to be an https origin (http only on loopback), got %q", raw)
+	}
+	return nil
 }
 
 // requireEnv returns the value of the named environment variable, or an error

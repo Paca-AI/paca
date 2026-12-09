@@ -42,6 +42,11 @@ var openRouteGroups = []struct {
 			"GET /api/v1/plugins",
 			"GET /api/v1/skills",
 			"GET /api/v1/plugin-assets/{kind}/{name}/*",
+			// OAuth discovery (RFC 9728, RFC 8414): read by MCP clients
+			// before they hold any credential; static, derived from PUBLIC_URL.
+			"GET /.well-known/oauth-protected-resource",
+			"GET /.well-known/oauth-protected-resource/mcp",
+			"GET /.well-known/oauth-authorization-server",
 		},
 	},
 	{
@@ -204,6 +209,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Conversation:       handler.NewConversationHandler(nil),
 		Automation:         handler.NewAutomationHandler(nil),
 		Settings:           handler.NewSettingsHandler(nil),
+		OAuthMetadata:      handler.NewOAuthMetadataHandler("https://paca.example.com"),
 		Log:                log,
 	})
 	routes, ok := router.(chi.Routes)

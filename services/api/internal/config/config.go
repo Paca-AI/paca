@@ -17,6 +17,7 @@ type Config struct {
 	Jev        JevConfig
 	Release    ReleaseConfig
 	Automation AutomationConfig
+	OAuth      OAuthConfig
 	AIAgentURL string // base URL of the ai-agent service, e.g. http://ai-agent:8080
 	// AIAgentInternalKey authenticates server-to-server calls into ai-agent's
 	// internal-only routes (see services/ai-agent's _require_internal_key) —
@@ -44,6 +45,14 @@ type Config struct {
 	// submitting it.
 	DockerInSandbox bool
 	Env             string // development | production
+}
+
+// OAuthConfig holds the OAuth 2.1 authorization server settings (remote MCP,
+// #906). The issuer is ServerConfig.PublicURL.
+type OAuthConfig struct {
+	// Enabled mounts the OAuth endpoints. Off by default: the feature stays
+	// unreleased until it is complete. Configure via OAUTH_ENABLED.
+	Enabled bool
 }
 
 // AutomationConfig holds operational settings for the automation engine.

@@ -39,6 +39,19 @@ Where the current implementation and the schema diverge, this document calls tha
 - Authorization is IAM-style and enforced in middleware for protected operations: each route names the action it needs (`domain:verb`, e.g. `tasks:write`) and the resource it applies to.
 - What a caller may do comes only from the JSON policies of the roles attached to them (any number, platform-wide or per project; explicit `Deny` wins) — never from a role's name. See [authorization](../architecture/authorization.md), the [roles and policies guide](../guides/roles-and-policies.md) and the [roles and policies API](roles-and-policies.md).
 
+### OAuth 2.1 discovery (remote MCP, in progress)
+
+The API is becoming the OAuth 2.1 authorization server for remote MCP clients (#906). This is unreleased: nothing below is mounted unless `OAUTH_ENABLED=true` (default `false`). Turning it on requires `PUBLIC_URL` to be an `https` origin (plain `http` is allowed only on `localhost` or a loopback IP), and startup fails otherwise. `PUBLIC_URL` is the issuer, and `PUBLIC_URL/mcp` is the protected resource.
+
+These documents are served at the API root, not under `/api`, because RFC 9728 and RFC 8414 fix the well-known paths. They are public, static JSON:
+
+| Method | Path | Function |
+|---|---|---|
+| `GET` | `/.well-known/oauth-protected-resource` (and `/.well-known/oauth-protected-resource/mcp`) | RFC 9728 metadata: `resource`, `authorization_servers`, `scopes_supported` (`mcp`, `offline_access`), `bearer_methods_supported` (`header`). |
+| `GET` | `/.well-known/oauth-authorization-server` | RFC 8414 metadata: the issuer; the `/authorize`, `/token`, `/register` and `/revoke` endpoints; `code` response type only; `authorization_code` and `refresh_token` grants; PKCE `S256` only. |
+
+The endpoints the metadata names are being added in later changes.
+
 ### Identifier strategy
 
 - Current implementation uses UUIDs for user identifiers.

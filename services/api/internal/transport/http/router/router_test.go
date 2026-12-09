@@ -519,3 +519,29 @@ func TestNew_AuthRateLimit(t *testing.T) {
 		t.Fatal("refresh shares login's budget")
 	}
 }
+
+// OAuth stays unreleased until it lands (pikann, #906): without the metadata
+// handler (OAUTH_ENABLED=false) the discovery routes don't exist at all.
+func TestOAuthDiscoveryMountedOnlyWhenEnabled(t *testing.T) {
+	paths := []string{
+		"/.well-known/oauth-protected-resource",
+		"/.well-known/oauth-protected-resource/mcp",
+		"/.well-known/oauth-authorization-server",
+	}
+	on := coverageDeps(newTestIAM(&iamUserStore{}))
+	off := on
+	off.OAuthMetadata = nil
+
+	for _, p := range paths {
+		rec := httptest.NewRecorder()
+		New(on).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("enabled: GET %s = %d, want 200", p, rec.Code)
+		}
+		rec = httptest.NewRecorder()
+		New(off).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("disabled: GET %s = %d, want 404", p, rec.Code)
+		}
+	}
+}

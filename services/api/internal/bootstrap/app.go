@@ -720,6 +720,10 @@ func New(cfg *config.Config) (*App, error) {
 		AuthRateLimit:      cfg.Server.AuthRateLimit,
 	}
 
+	if cfg.OAuth.Enabled {
+		deps.OAuthMetadata = handler.NewOAuthMetadataHandler(cfg.Server.PublicURL)
+	}
+
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)
 	engine := router.New(deps)
 
