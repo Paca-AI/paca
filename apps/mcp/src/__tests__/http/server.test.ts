@@ -10,6 +10,9 @@ import { createHttpServer, serveHttp } from "../../http/server.js";
 const API = "http://paca-api.test";
 const KEY_A = "paca_key_alice";
 const KEY_B = "paca_key_bob";
+// An agent (service-account) key: valid, but it is not a user, so the API
+// answers 404 to /users/me.
+const KEY_AGENT = "paca_key_agent";
 const PROJECT_A = "11111111-1111-4111-8111-111111111111";
 const PROJECT_B = "22222222-2222-4222-8222-222222222222";
 
@@ -39,6 +42,9 @@ function fakeApi(input: RequestInfo | URL, init?: RequestInit) {
 		return Promise.resolve(
 			json(401, { success: false, error: { code: "UNAUTHENTICATED" } }),
 		);
+	}
+	if (path === "/api/v1/users/me" && key === KEY_AGENT) {
+		return Promise.resolve(json(404, { success: false }));
 	}
 	if (path === "/api/v1/users/me") {
 		return Promise.resolve(json(200, { success: true, data: { id: key } }));
@@ -72,7 +78,7 @@ async function listen(
 
 beforeEach(async () => {
 	apiCalls = [];
-	validKeys = new Set([KEY_A, KEY_B]);
+	validKeys = new Set([KEY_A, KEY_B, KEY_AGENT]);
 	vi.stubGlobal("fetch", vi.fn(fakeApi));
 	vi.spyOn(console, "error").mockImplementation(() => {});
 	servers = [];
@@ -229,6 +235,13 @@ describe("paca-mcp serve-http", () => {
 
 		expect(res.status).toBe(401);
 		expect(res.headers.get("www-authenticate")).toBe('Bearer realm="paca"');
+	});
+
+	it("answers 403 to an agent key, saying only user keys are supported", async () => {
+		const res = await post({ Authorization: `Bearer ${KEY_AGENT}` });
+
+		expect(res.status).toBe(403);
+		expect(await res.text()).toContain("only user API keys");
 	});
 
 	it("rejects a token in the query string with 400, without reading it", async () => {

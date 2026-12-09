@@ -186,6 +186,13 @@ export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 		if (verdict === "invalid") {
 			return authFailed(res, requestId, "rejected by the API");
 		}
+		if (verdict === "not-a-user") {
+			return sendError(
+				res,
+				403,
+				"This key is not a user's API key; remote mode supports only user API keys for now",
+			);
+		}
 		if (verdict === "unavailable") {
 			return sendError(res, 502, "Could not reach the Paca API");
 		}
@@ -291,18 +298,21 @@ function bearerToken(req: IncomingMessage): string | undefined {
 
 /**
  * Asks the API whether the key is good. GET /users/me answers 401 for a
- * missing, unknown, revoked or expired key.
+ * missing, unknown, revoked or expired key, and 404 for an agent or
+ * service-account key, which has no user behind it. Remote mode serves
+ * human users only for now (#906).
  */
 async function verifyKey(
 	baseURL: string,
 	apiKey: string,
-): Promise<"ok" | "invalid" | "unavailable"> {
+): Promise<"ok" | "invalid" | "not-a-user" | "unavailable"> {
 	try {
 		const res = await fetch(`${baseURL}/api/v1/users/me`, {
 			headers: { "X-API-Key": apiKey },
 		});
 		await res.body?.cancel();
 		if (res.ok) return "ok";
+		if (res.status === 404) return "not-a-user";
 		return res.status === 401 || res.status === 403 ? "invalid" : "unavailable";
 	} catch {
 		return "unavailable";

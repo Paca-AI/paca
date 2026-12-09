@@ -424,7 +424,9 @@ the API's permission checks apply unchanged.
 - Plugin tools are not loaded at all: plugin code runs inside the server
   process, so no plugin tool (or plugin context on core tools) is served
   remotely until plugins can declare themselves safe for it.
-- A missing or rejected key gets `401` with `WWW-Authenticate`. A query
+- A missing or rejected key gets `401` with `WWW-Authenticate`. Only user
+  API keys are supported for now: an agent or service-account key gets
+  `403`. A query
   string gets `400` and is never read, so a key cannot leak into logs that
   way.
 - A session is bound to the key that opened it: its ID used with another
