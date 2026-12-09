@@ -421,6 +421,9 @@ the API's permission checks apply unchanged.
   (`pull_docs`, `push_docs`, `upload_doc_file`, `upload_task_attachment`,
   `clone_repository`, `push_branch`, `git_*`, `workspace_*`) are hidden and
   refused.
+- Repository and Git provider tools are not available in this mode yet:
+  they appear only when a Git provider is installed for a conversation,
+  which a remote session does not have.
 - Plugin tools are not loaded at all: plugin code runs inside the server
   process, so no plugin tool (or plugin context on core tools) is served
   remotely until plugins can declare themselves safe for it.
