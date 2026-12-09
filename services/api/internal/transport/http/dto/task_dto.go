@@ -366,6 +366,69 @@ type UpdateTaskRequest struct {
 	AssignmentMode *string `json:"assignment_mode"`
 }
 
+// BulkUpdateTasksRequest is the body of POST /projects/:projectId/tasks/bulk-update:
+// one change applied to every task in TaskIDs. The fields mean what they mean
+// in UpdateTaskRequest. AssigneeIDs replaces each task's assignees;
+// AddAssigneeIDs adds to them instead (a request sets at most one of the two).
+type BulkUpdateTasksRequest struct {
+	TaskIDs        []uuid.UUID       `json:"task_ids"`
+	TaskTypeID     OptionalUUID      `json:"task_type_id"`
+	StatusID       OptionalUUID      `json:"status_id"`
+	SprintID       OptionalUUID      `json:"sprint_id"`
+	ParentTaskID   OptionalUUID      `json:"parent_task_id"`
+	Importance     *int              `json:"importance"`
+	StoryPoints    OptionalInt       `json:"story_points"`
+	AssigneeIDs    OptionalUUIDSlice `json:"assignee_ids"`
+	AddAssigneeIDs []uuid.UUID       `json:"add_assignee_ids"`
+	CustomFields   *map[string]any   `json:"custom_fields"`
+	StartDate      OptionalTime      `json:"start_date"`
+	DueDate        OptionalTime      `json:"due_date"`
+}
+
+// TaskUpdate is the single-task update the bulk change applies to each task.
+func (r BulkUpdateTasksRequest) TaskUpdate() UpdateTaskRequest {
+	return UpdateTaskRequest{
+		TaskTypeID:   r.TaskTypeID,
+		StatusID:     r.StatusID,
+		SprintID:     r.SprintID,
+		ParentTaskID: r.ParentTaskID,
+		Importance:   r.Importance,
+		StoryPoints:  r.StoryPoints,
+		AssigneeIDs:  r.AssigneeIDs,
+		CustomFields: r.CustomFields,
+		StartDate:    r.StartDate,
+		DueDate:      r.DueDate,
+	}
+}
+
+// BulkDeleteTasksRequest is the body of POST /projects/:projectId/tasks/bulk-delete.
+type BulkDeleteTasksRequest struct {
+	TaskIDs []uuid.UUID `json:"task_ids"`
+}
+
+// BulkTaskFailure is one task a bulk request did not change, and why: the
+// error code and message a single request for that task would have answered.
+type BulkTaskFailure struct {
+	TaskID       uuid.UUID         `json:"task_id"`
+	ErrorCode    string            `json:"error_code"`
+	Error        string            `json:"error"`
+	ErrorDetails map[string]string `json:"error_details,omitempty"`
+}
+
+// BulkUpdateTasksResponse lists the tasks a bulk update changed, as they are
+// now, and the ones it could not.
+type BulkUpdateTasksResponse struct {
+	Updated []TaskResponse    `json:"updated"`
+	Failed  []BulkTaskFailure `json:"failed"`
+}
+
+// BulkDeleteTasksResponse lists the tasks a bulk delete removed and the ones
+// it could not.
+type BulkDeleteTasksResponse struct {
+	Deleted []uuid.UUID       `json:"deleted"`
+	Failed  []BulkTaskFailure `json:"failed"`
+}
+
 // TaskResponse is the public representation of a task.
 // ViewPosition and ViewGroupKey are only populated when the caller supplies a
 // valid view_id query parameter on list endpoints; they reflect the task's

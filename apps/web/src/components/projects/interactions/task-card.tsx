@@ -44,12 +44,20 @@ import { memberAvatar } from "@/lib/provider-logos";
 import { useHoveredTaskStore } from "@/lib/shortcuts/hovered-task-store";
 import { cn } from "@/lib/utils";
 import { AssigneePicker } from "./assignee-picker";
-
+import { useBulkTaskActions } from "./bulk-task-actions";
 import {
 	getPriority,
 	IMPORTANCE_BUCKET_VALUES,
 	PRIORITY_LEVELS,
 } from "./priority";
+import { TaskSelectionCheckbox } from "./selection-checkbox";
+import {
+	preventShiftTextSelection,
+	SELECTABLE_TASK_ATTR,
+	selectOnClick,
+	setSelectionDragImage,
+	useIsTaskSelected,
+} from "./task-selection";
 import { useEpicSearch } from "./use-epic-search";
 import {
 	createEpicScrollHandler,
@@ -117,6 +125,11 @@ export function TaskCard({
 	const isAutoAssign = isAutoAssignPending(task);
 	const [isHovered, setIsHovered] = useState(false);
 	const [typePopoverOpen, setTypePopoverOpen] = useState(false);
+	// Cards inside a view with bulk actions can be selected (not on touch
+	// screens, which have no modifier keys or hover).
+	const bulk = useBulkTaskActions();
+	const selectable = !!bulk?.canEdit && !isMobile;
+	const isSelected = useIsTaskSelected(task.id);
 	const [epicOpen, setEpicOpen] = useState(false);
 	const epicTypeId = findEpicType(taskTypes)?.id;
 	const {
@@ -689,10 +702,23 @@ export function TaskCard({
 		// biome-ignore lint/a11y/useKeyWithClickEvents: drag-and-drop card; keyboard nav handled by parent
 		<div
 			data-task-id={task.id}
+			{...(selectable ? { [SELECTABLE_TASK_ATTR]: task.id } : {})}
+			data-selected={isSelected || undefined}
 			draggable={draggable}
-			onDragStart={onDragStart}
+			onDragStart={(e) => {
+				onDragStart?.(e);
+				if (selectable) {
+					setSelectionDragImage(e, task.id, (count) =>
+						t("bulkEdit.dragging", { count }),
+					);
+				}
+			}}
 			onDragEnd={onDragEnd}
-			onClick={onClick}
+			onClick={(e) => {
+				if (selectable && selectOnClick(e, task)) return;
+				onClick?.();
+			}}
+			onMouseDown={selectable ? preventShiftTextSelection : undefined}
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 			className={cn(
@@ -700,8 +726,16 @@ export function TaskCard({
 				"hover:border-border/50 hover:shadow-sm",
 				isDragging && "opacity-50 ring-2 ring-primary/30 shadow-lg rotate-1",
 				draggable && "cursor-grab active:cursor-grabbing",
+				isSelected &&
+					"border-primary/50 bg-primary/[0.04] ring-1 ring-primary/40",
 			)}
 		>
+			{selectable && (
+				<TaskSelectionCheckbox
+					task={task}
+					className="absolute top-2.5 right-2.5 z-10"
+				/>
+			)}
 			{draggable && (
 				<div className="absolute left-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
 					<GripVertical className="size-3.5 text-muted-foreground/90" />

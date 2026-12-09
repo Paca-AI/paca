@@ -5,6 +5,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { Spinner } from "@/components/ui/spinner";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import { useStableValue } from "@/hooks/use-stable-value";
 
@@ -27,6 +28,8 @@ import {
 import { cn } from "@/lib/utils";
 
 import { AddTaskRow } from "./add-task-row";
+import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
+import { GroupSelectionCheckbox } from "./selection-checkbox";
 import { TaskCard } from "./task-card";
 import { TaskContextMenu } from "./task-context-menu";
 import {
@@ -431,6 +434,13 @@ export function BoardView({
 		onTaskClick(task),
 	);
 
+	// Cards can be selected for bulk actions; dragging or moving a selected
+	// card moves the whole selection (see useApplyToSelection).
+	const isMobile = useIsMobile();
+	const bulk = useBulkTaskActions();
+	const selectable = !!bulk?.canEdit && !isMobile;
+	const applyToSelection = useApplyToSelection();
+
 	// ── View context ──────────────────────────────────────────────────────────
 
 	const columnBy = viewConfig?.column_by ?? "status";
@@ -534,6 +544,7 @@ export function BoardView({
 			if (isStatusGrouping) {
 				update.sprint_id = task.sprint_id;
 			}
+			if (applyToSelection(task, update)) return;
 			if (onMoveToColumn) {
 				onMoveToColumn(task.id, update);
 			} else {
@@ -630,7 +641,9 @@ export function BoardView({
 			}
 
 			if (Object.keys(updates).length > 0) {
-				if (onMoveToColumn) {
+				if (applyToSelection(task, updates)) {
+					// Moved with the rest of the selection.
+				} else if (onMoveToColumn) {
 					onMoveToColumn(taskId, updates);
 				} else {
 					updateMutation.mutate({ taskId, update: updates });
@@ -716,7 +729,9 @@ export function BoardView({
 		}
 
 		if (Object.keys(updates).length > 0) {
-			if (onMoveToColumn) {
+			if (applyToSelection(task, updates)) {
+				// Moved with the rest of the selection.
+			} else if (onMoveToColumn) {
 				onMoveToColumn(taskId, updates);
 			} else {
 				updateMutation.mutate({ taskId, update: updates });
@@ -979,7 +994,13 @@ export function BoardView({
 		const displayCount = getDisplayCount(colDef.key);
 		const isCollapsed = collapsedColumns.has(colDef.key);
 		return (
-			<div className="flex items-center gap-2 px-2 pb-1 group">
+			<div className="flex items-center gap-2 px-2 pb-1 group group/selectable">
+				{selectable && (
+					<GroupSelectionCheckbox
+						tasks={getColumnTasks(colDef.key)}
+						groupLabel={colDef.label}
+					/>
+				)}
 				{colDef.color && (
 					<span
 						className="size-1.75 rounded-full shrink-0"

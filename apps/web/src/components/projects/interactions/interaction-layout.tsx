@@ -108,6 +108,7 @@ import { formatChord, isMacPlatform } from "@/lib/shortcuts/keymap";
 import { usePageShortcutStore } from "@/lib/shortcuts/page-shortcut-store";
 import { cn } from "@/lib/utils";
 import { BoardView } from "./board-view";
+import { BulkTaskProvider, requestBulkDelete } from "./bulk-task-provider";
 import { CalendarView } from "./calendar-view";
 import type { DateUpdate } from "./gantt-scale";
 import { GanttView } from "./gantt-view";
@@ -133,6 +134,7 @@ import {
 import { RenameViewDialog } from "./rename-view-dialog";
 import type { SprintFormPayload } from "./sprint-form-modal";
 import { TaskDetailModal } from "./task-detail-modal";
+import { SELECTION_ROOT_ATTR, selectionIncluding } from "./task-selection";
 import { resolveSubtaskMode } from "./use-subtask-expansion";
 import { UNASSIGNED_FILTER_ID, ViewSettingsPanel } from "./view-settings-panel";
 import {
@@ -1978,34 +1980,6 @@ export function InteractionLayout({
 		[projectId, qc, tasksListQueryKey],
 	);
 
-	// Table bulk bar: the same change on many tasks. Unlike a single move it
-	// waits for every result and hands back the tasks that failed, so the bar
-	// can keep them ticked and say so. A few at a time, not all at once.
-	const handleBulkUpdateTasks = useCallback(
-		async (taskIds: string[], update: TaskFieldUpdate) => {
-			const failures: { taskId: string; error: unknown }[] = [];
-			const queue = [...taskIds];
-			const worker = async () => {
-				for (let id = queue.shift(); id; id = queue.shift()) {
-					try {
-						const updated = await updateTask(projectId, id, update);
-						qc.setQueryData(["projects", projectId, "tasks", id], updated);
-					} catch (error) {
-						failures.push({ taskId: id, error });
-					}
-				}
-			};
-			await Promise.all(Array.from({ length: 4 }, worker));
-			void qc.invalidateQueries({ queryKey: tasksListQueryKey });
-			void qc.invalidateQueries({
-				queryKey: ["projects", projectId, "sprints"],
-			});
-			// In the order the tasks were given, whatever order they finished in.
-			return taskIds.flatMap((id) => failures.filter((f) => f.taskId === id));
-		},
-		[projectId, qc, tasksListQueryKey],
-	);
-
 	// Gantt and Calendar: saves the dates of a dragged task. Unlike a column
 	// move it resolves or rejects, so the view can drop its optimistic dates
 	// and offer an undo.
@@ -2034,10 +2008,22 @@ export function InteractionLayout({
 		},
 	});
 	// Stable identity: it is handed to every card, and depending on `tasks`
-	// would re-render all of them each time a page of tasks loads.
+	// would re-render all of them each time a page of tasks loads. Deleting
+	// one of several selected tasks deletes them all, after one confirmation.
 	const handleRequestDeleteTask = useStableCallback((taskId: string) => {
+		const selection = canEdit ? selectionIncluding(taskId) : null;
+		if (selection) {
+			requestBulkDelete(selection);
+			return;
+		}
 		const task = tasks.find((t) => t.id === taskId);
 		if (task) setDeleteConfirmTask(task);
+	});
+	const handleBulkDeleted = useStableCallback((ids: string[]) => {
+		if (selectedTaskId && ids.includes(selectedTaskId)) {
+			setSelectedTaskId(null);
+			syncTaskIdSearchParam(null, router?.history);
+		}
 	});
 
 	const createViewMutation = useMutation({
@@ -2519,208 +2505,233 @@ export function InteractionLayout({
 			{/* View content */}
 			<div
 				ref={viewContentRef}
-				className="isolate flex flex-1 flex-col overflow-hidden"
+				{...{ [SELECTION_ROOT_ATTR]: "" }}
+				className="relative isolate flex flex-1 flex-col overflow-hidden"
 			>
-				{activePluginView && activeView ? (
-					<RemoteComponent
-						registration={activePluginView}
-						componentProps={{
-							...activePluginViewBaseProps,
-							projectId,
-							viewId: activeView.id,
-							tasks: tasks,
-							statuses,
-							taskTypes,
-							canCreate,
-							canEdit,
-							searchQuery,
-							onTaskClick: handleTaskClick,
-						}}
-					/>
-				) : activeView?.layout === "Plugin" ? (
-					<div className="flex flex-1 items-center justify-center text-muted-foreground text-sm">
-						{t("layout.shell.pluginNotAvailable")}
-					</div>
-				) : isNoteView && activeView ? (
-					<NoteView
-						key={activeView.id}
-						projectId={projectId}
-						viewId={activeView.id}
-						headerSlot={noteHeaderSlot}
-					/>
-				) : isCalendarView && activeView ? (
-					<CalendarView
-						key={activeView.id}
-						projectId={projectId}
-						taskIdPrefix={taskIdPrefix}
-						taskFilters={calendarTaskFilters}
-						statuses={statuses}
-						taskTypes={creatableTaskTypes}
-						viewConfig={viewsConfig}
-						canCreate={canCreate}
-						canEdit={canEdit}
-						onRescheduleTask={canEdit ? handleRescheduleTask : undefined}
-						mode={activeViewConfig?.calendar_mode}
-						onModeChange={
-							isRealView
-								? (mode: CalendarMode) =>
-										updateViewConfigMutation.mutate({
-											viewId: activeView.id,
-											config: {
-												...(activeView.config ?? {}),
-												calendar_mode: mode,
-											},
-										})
-								: undefined
-						}
-						onCreateTask={handleCreateTask}
-						onTaskClick={handleTaskClick}
-					/>
-				) : tasksLoading ? (
-					activeView?.layout === "Board" ? (
-						<BoardViewSkeleton />
+				<BulkTaskProvider
+					projectId={projectId}
+					taskIdPrefix={taskIdPrefix}
+					canEdit={canEdit}
+					scope={
+						activeView &&
+						(activeView.layout === "Table" ||
+							activeView.layout === "Board" ||
+							activeView.layout === "Gantt")
+							? `${context}:${activeView.id}`
+							: null
+					}
+					statuses={statuses}
+					taskTypes={creatableTaskTypes}
+					epicTypeId={epicType?.id}
+					sprints={sprints}
+					epics={displayEpics}
+					epicsPagination={epicsPagination}
+					tasksListQueryKey={tasksListQueryKey}
+					onTasksDeleted={handleBulkDeleted}
+				>
+					{activePluginView && activeView ? (
+						<RemoteComponent
+							registration={activePluginView}
+							componentProps={{
+								...activePluginViewBaseProps,
+								projectId,
+								viewId: activeView.id,
+								tasks: tasks,
+								statuses,
+								taskTypes,
+								canCreate,
+								canEdit,
+								searchQuery,
+								onTaskClick: handleTaskClick,
+							}}
+						/>
+					) : activeView?.layout === "Plugin" ? (
+						<div className="flex flex-1 items-center justify-center text-muted-foreground text-sm">
+							{t("layout.shell.pluginNotAvailable")}
+						</div>
+					) : isNoteView && activeView ? (
+						<NoteView
+							key={activeView.id}
+							projectId={projectId}
+							viewId={activeView.id}
+							headerSlot={noteHeaderSlot}
+						/>
+					) : isCalendarView && activeView ? (
+						<CalendarView
+							key={activeView.id}
+							projectId={projectId}
+							taskIdPrefix={taskIdPrefix}
+							taskFilters={calendarTaskFilters}
+							statuses={statuses}
+							taskTypes={creatableTaskTypes}
+							viewConfig={viewsConfig}
+							canCreate={canCreate}
+							canEdit={canEdit}
+							onRescheduleTask={canEdit ? handleRescheduleTask : undefined}
+							mode={activeViewConfig?.calendar_mode}
+							onModeChange={
+								isRealView
+									? (mode: CalendarMode) =>
+											updateViewConfigMutation.mutate({
+												viewId: activeView.id,
+												config: {
+													...(activeView.config ?? {}),
+													calendar_mode: mode,
+												},
+											})
+									: undefined
+							}
+							onCreateTask={handleCreateTask}
+							onTaskClick={handleTaskClick}
+						/>
+					) : tasksLoading ? (
+						activeView?.layout === "Board" ? (
+							<BoardViewSkeleton />
+						) : (
+							<ListViewSkeleton />
+						)
+					) : activeView?.layout === "Board" ? (
+						<BoardView
+							projectId={projectId}
+							taskIdPrefix={taskIdPrefix}
+							tasks={tasks}
+							statuses={statuses}
+							taskTypes={creatableTaskTypes}
+							members={members}
+							reporters={reporters}
+							dynamicColumns={dynamicColumns}
+							customFields={customFields}
+							sprints={sprints}
+							sprintsPagination={sprintsPagination}
+							epics={displayEpics}
+							epicsPagination={epicsPagination}
+							viewConfig={viewsConfig}
+							canCreate={canCreate}
+							canEdit={canEdit}
+							tasksQueryKey={tasksListQueryKey}
+							columnPagination={columnPagination}
+							onCreateTask={handleCreateTask}
+							onTaskClick={handleTaskClick}
+							onUpdateTask={canEdit ? handleMoveToColumn : undefined}
+							onMoveToColumn={canEdit ? handleMoveToColumn : undefined}
+							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							manualSort={isManualSort}
+							onReorderTask={effectiveViewId ? handleReorderTask : undefined}
+							onCollapseChange={
+								isRealView && activeView
+									? (columns) =>
+											updateViewConfigMutation.mutate({
+												viewId: activeView.id,
+												config: {
+													...(activeView.config ?? {}),
+													collapsed_columns:
+														columns.length > 0 ? columns : undefined,
+												},
+											})
+									: undefined
+							}
+						/>
+					) : activeView?.layout === "Gantt" ? (
+						<GanttView
+							projectId={projectId}
+							taskIdPrefix={taskIdPrefix}
+							childFilters={childFilters}
+							viewKey={subtaskViewKey}
+							tasks={tasks}
+							statuses={statuses}
+							taskTypes={creatableTaskTypes}
+							members={members}
+							reporters={reporters}
+							sprints={sprints}
+							customFields={customFields}
+							columnBy={columnBy}
+							viewConfig={viewsConfig}
+							canCreate={canCreate}
+							canEdit={canEdit}
+							manualSort={isManualSort}
+							onReorderTask={effectiveViewId ? handleReorderTask : undefined}
+							onMoveToColumn={canEdit ? handleMoveToColumn : undefined}
+							epics={displayEpics}
+							epicsPagination={epicsPagination}
+							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							onRescheduleTask={canEdit ? handleRescheduleTask : undefined}
+							zoom={activeViewConfig?.gantt_zoom}
+							onZoomChange={
+								isRealView && activeView
+									? (zoom: GanttZoom) =>
+											updateViewConfigMutation.mutate({
+												viewId: activeView.id,
+												config: {
+													...(activeView.config ?? {}),
+													gantt_zoom: zoom,
+												},
+											})
+									: undefined
+							}
+							showDependencies={showGanttDependencies}
+							blockLinks={ganttLinksQuery.data}
+							pagination={globalPagination}
+							onCreateTask={handleCreateTask}
+							onTaskClick={handleTaskClick}
+						/>
 					) : (
-						<ListViewSkeleton />
-					)
-				) : activeView?.layout === "Board" ? (
-					<BoardView
-						projectId={projectId}
-						taskIdPrefix={taskIdPrefix}
-						tasks={tasks}
-						statuses={statuses}
-						taskTypes={creatableTaskTypes}
-						members={members}
-						reporters={reporters}
-						dynamicColumns={dynamicColumns}
-						customFields={customFields}
-						sprints={sprints}
-						sprintsPagination={sprintsPagination}
-						epics={displayEpics}
-						epicsPagination={epicsPagination}
-						viewConfig={viewsConfig}
-						canCreate={canCreate}
-						canEdit={canEdit}
-						tasksQueryKey={tasksListQueryKey}
-						columnPagination={columnPagination}
-						onCreateTask={handleCreateTask}
-						onTaskClick={handleTaskClick}
-						onUpdateTask={canEdit ? handleMoveToColumn : undefined}
-						onMoveToColumn={canEdit ? handleMoveToColumn : undefined}
-						onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
-						manualSort={isManualSort}
-						onReorderTask={effectiveViewId ? handleReorderTask : undefined}
-						onCollapseChange={
-							isRealView && activeView
-								? (columns) =>
-										updateViewConfigMutation.mutate({
-											viewId: activeView.id,
-											config: {
-												...(activeView.config ?? {}),
-												collapsed_columns:
-													columns.length > 0 ? columns : undefined,
-											},
-										})
-								: undefined
-						}
-					/>
-				) : activeView?.layout === "Gantt" ? (
-					<GanttView
-						projectId={projectId}
-						taskIdPrefix={taskIdPrefix}
-						childFilters={childFilters}
-						viewKey={subtaskViewKey}
-						tasks={tasks}
-						statuses={statuses}
-						taskTypes={creatableTaskTypes}
-						members={members}
-						reporters={reporters}
-						sprints={sprints}
-						customFields={customFields}
-						columnBy={columnBy}
-						viewConfig={viewsConfig}
-						canCreate={canCreate}
-						canEdit={canEdit}
-						manualSort={isManualSort}
-						onReorderTask={effectiveViewId ? handleReorderTask : undefined}
-						onMoveToColumn={canEdit ? handleMoveToColumn : undefined}
-						onRescheduleTask={canEdit ? handleRescheduleTask : undefined}
-						zoom={activeViewConfig?.gantt_zoom}
-						onZoomChange={
-							isRealView && activeView
-								? (zoom: GanttZoom) =>
-										updateViewConfigMutation.mutate({
-											viewId: activeView.id,
-											config: {
-												...(activeView.config ?? {}),
-												gantt_zoom: zoom,
-											},
-										})
-								: undefined
-						}
-						showDependencies={showGanttDependencies}
-						blockLinks={ganttLinksQuery.data}
-						pagination={globalPagination}
-						onCreateTask={handleCreateTask}
-						onTaskClick={handleTaskClick}
-					/>
-				) : (
-					<ListView
-						projectId={projectId}
-						tasks={tasks}
-						taskIdPrefix={taskIdPrefix}
-						statuses={statuses}
-						taskTypes={creatableTaskTypes}
-						members={members}
-						reporters={reporters}
-						dynamicColumns={dynamicColumns}
-						customFields={customFields}
-						epics={displayEpics}
-						epicsPagination={epicsPagination}
-						viewConfig={viewsConfig}
-						canCreate={canCreate}
-						childFilters={childFilters}
-						filtersActive={childFiltersActive}
-						viewKey={subtaskViewKey}
-						columnPagination={columnPagination}
-						onCreateTask={handleCreateTask}
-						onTaskClick={handleTaskClick}
-						manualSort={isManualSort}
-						onReorderTask={effectiveViewId ? handleReorderTask : undefined}
-						onStatusChange={canEdit ? handleStatusChange : undefined}
-						canEdit={canEdit}
-						sortBy={activeViewConfig?.sort_by}
-						onUpdateTaskField={canEdit ? handleMoveToColumn : undefined}
-						onBulkUpdateTasks={canEdit ? handleBulkUpdateTasks : undefined}
-						onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
-						sprints={context === "backlog" ? sprints : undefined}
-						sprintsPagination={
-							context === "backlog" ? sprintsPagination : undefined
-						}
-						onStartSprint={
-							context === "backlog" && canManageSprints
-								? handleStartSprint
-								: undefined
-						}
-						onCreateSprint={
-							context === "backlog" && canManageSprints
-								? handleNewSprint
-								: undefined
-						}
-						onCollapseChange={
-							isRealView && activeView
-								? (columns) =>
-										updateViewConfigMutation.mutate({
-											viewId: activeView.id,
-											config: {
-												...(activeView.config ?? {}),
-												collapsed_columns:
-													columns.length > 0 ? columns : undefined,
-											},
-										})
-								: undefined
-						}
-					/>
-				)}
+						<ListView
+							projectId={projectId}
+							tasks={tasks}
+							taskIdPrefix={taskIdPrefix}
+							statuses={statuses}
+							taskTypes={creatableTaskTypes}
+							members={members}
+							reporters={reporters}
+							dynamicColumns={dynamicColumns}
+							customFields={customFields}
+							epics={displayEpics}
+							epicsPagination={epicsPagination}
+							viewConfig={viewsConfig}
+							canCreate={canCreate}
+							childFilters={childFilters}
+							filtersActive={childFiltersActive}
+							viewKey={subtaskViewKey}
+							columnPagination={columnPagination}
+							onCreateTask={handleCreateTask}
+							onTaskClick={handleTaskClick}
+							manualSort={isManualSort}
+							onReorderTask={effectiveViewId ? handleReorderTask : undefined}
+							onStatusChange={canEdit ? handleStatusChange : undefined}
+							canEdit={canEdit}
+							sortBy={activeViewConfig?.sort_by}
+							onUpdateTaskField={canEdit ? handleMoveToColumn : undefined}
+							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							sprints={context === "backlog" ? sprints : undefined}
+							sprintsPagination={
+								context === "backlog" ? sprintsPagination : undefined
+							}
+							onStartSprint={
+								context === "backlog" && canManageSprints
+									? handleStartSprint
+									: undefined
+							}
+							onCreateSprint={
+								context === "backlog" && canManageSprints
+									? handleNewSprint
+									: undefined
+							}
+							onCollapseChange={
+								isRealView && activeView
+									? (columns) =>
+											updateViewConfigMutation.mutate({
+												viewId: activeView.id,
+												config: {
+													...(activeView.config ?? {}),
+													collapsed_columns:
+														columns.length > 0 ? columns : undefined,
+												},
+											})
+									: undefined
+							}
+						/>
+					)}
+				</BulkTaskProvider>
 			</div>
 
 			<RenameViewDialog

@@ -14,7 +14,9 @@ import { getTaskTypeIconComponent } from "@/components/projects/task-types/task-
 import {
 	ContextMenu,
 	ContextMenuContent,
+	ContextMenuGroup,
 	ContextMenuItem,
+	ContextMenuLabel,
 	ContextMenuSeparator,
 	ContextMenuShortcut,
 	ContextMenuSub,
@@ -36,11 +38,13 @@ import {
 } from "@/lib/project-api";
 import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
 import { isMacPlatform, SHORTCUT_DISPLAY } from "@/lib/shortcuts/keymap";
+import { toBulkChanges, useBulkTaskActions } from "./bulk-task-actions";
 import {
 	getPriority,
 	IMPORTANCE_BUCKET_VALUES,
 	PRIORITY_LEVELS,
 } from "./priority";
+import { useSelectionIncluding } from "./task-selection";
 import { useEpicSearch } from "./use-epic-search";
 import {
 	type ColumnGroupDef,
@@ -130,8 +134,21 @@ export function TaskContextMenu({
 		? epicSearchPagination
 		: epicsPagination;
 
+	// Right-clicking one of several selected tasks acts on all of them.
+	const bulk = useBulkTaskActions();
+	const selection = useSelectionIncluding(task.id);
+	const targets = selection && bulk?.canEdit ? [...selection.values()] : null;
+	const apply = (patch: TaskFieldUpdate) => {
+		if (targets && bulk) void bulk.update(targets, toBulkChanges(patch));
+		else onUpdate?.(task.id, patch);
+	};
+	/** Whether every task the menu acts on matches (for the check marks). */
+	const all = (pred: (t: Task) => boolean) => (targets ?? [task]).every(pred);
+	const labelOf = (t: Task) =>
+		taskIdPrefix ? `${taskIdPrefix}-${t.task_number}` : `#${t.task_number}`;
+
 	const copyId = () => {
-		void copyToClipboard(taskLabel);
+		void copyToClipboard(targets ? targets.map(labelOf).join(", ") : taskLabel);
 	};
 	const copyLink = () => {
 		void copyToClipboard(taskShareUrl(task, taskIdPrefix, projectId));
@@ -141,6 +158,13 @@ export function TaskContextMenu({
 		<ContextMenu>
 			<ContextMenuTrigger>{children}</ContextMenuTrigger>
 			<ContextMenuContent className="w-56">
+				{targets && (
+					<ContextMenuGroup>
+						<ContextMenuLabel>
+							{t("bulkEdit.menuTitle", { count: targets.length })}
+						</ContextMenuLabel>
+					</ContextMenuGroup>
+				)}
 				<ContextMenuItem onClick={onOpen}>
 					{t("board.taskContextMenu.open")}
 					<Hint actionId="task.open" />
@@ -182,14 +206,14 @@ export function TaskContextMenu({
 							{statuses.map((s) => (
 								<ContextMenuItem
 									key={s.id}
-									onClick={() => onUpdate?.(task.id, { status_id: s.id })}
+									onClick={() => apply({ status_id: s.id })}
 								>
 									<span
 										className="size-2 rounded-full shrink-0"
 										style={{ background: s.color ?? undefined }}
 									/>
 									<span className="flex-1 truncate">{s.name}</span>
-									{s.id === task.status_id && (
+									{all((tk) => tk.status_id === s.id) && (
 										<Check className="size-3.5 text-primary shrink-0" />
 									)}
 								</ContextMenuItem>
@@ -204,10 +228,12 @@ export function TaskContextMenu({
 						onOpenChange={setAssigneeSubOpen}
 					>
 						<ContextMenuSubTrigger>
-							{t("board.taskContextMenu.assignee")}
+							{targets
+								? t("bulkEdit.addAssignee")
+								: t("board.taskContextMenu.assignee")}
 						</ContextMenuSubTrigger>
 						<ContextMenuSubContent className="w-56 p-1.5">
-							{jevEnabled && (
+							{jevEnabled && !targets && (
 								<ContextMenuItem
 									onClick={() =>
 										onUpdate?.(
@@ -229,8 +255,8 @@ export function TaskContextMenu({
 							)}
 							<ContextMenuItem
 								onClick={() =>
-									onUpdate?.(task.id, {
-										...(isAutoAssign
+									apply({
+										...(isAutoAssign && !targets
 											? { assignment_mode: "manual" as const }
 											: {}),
 										assignee_ids: [],
@@ -239,9 +265,14 @@ export function TaskContextMenu({
 							>
 								<User className="size-3.5 opacity-60" />
 								<span className="flex-1 truncate">
-									{t("board.taskContextMenu.unassigned")}
+									{targets
+										? t("bulkEdit.unassignAll")
+										: t("board.taskContextMenu.unassigned")}
 								</span>
-								{!isAutoAssign && (task.assignee_ids ?? []).length === 0 && (
+								{(targets
+									? all((tk) => (tk.assignee_ids ?? []).length === 0)
+									: !isAutoAssign &&
+										(task.assignee_ids ?? []).length === 0) && (
 									<Check className="size-3.5 text-primary shrink-0" />
 								)}
 							</ContextMenuItem>
@@ -272,13 +303,20 @@ export function TaskContextMenu({
 								})}
 							>
 								{memberSearch.members.map((m) => {
-									const isSelected =
-										!isAutoAssign &&
-										(task.assignee_ids?.includes(m.id) ?? false);
+									const isSelected = targets
+										? all((tk) => tk.assignee_ids?.includes(m.id) ?? false)
+										: !isAutoAssign &&
+											(task.assignee_ids?.includes(m.id) ?? false);
 									return (
 										<ContextMenuItem
 											key={m.id}
 											onClick={() => {
+												if (targets && bulk) {
+													void bulk.update(targets, {
+														add_assignee_ids: [m.id],
+													});
+													return;
+												}
 												const current = isAutoAssign
 													? []
 													: (task.assignee_ids ?? []);
@@ -334,7 +372,7 @@ export function TaskContextMenu({
 								return (
 									<ContextMenuItem
 										key={tt.id}
-										onClick={() => onUpdate?.(task.id, { task_type_id: tt.id })}
+										onClick={() => apply({ task_type_id: tt.id })}
 									>
 										{Icon && (
 											<Icon
@@ -343,7 +381,7 @@ export function TaskContextMenu({
 											/>
 										)}
 										<span className="flex-1 truncate">{tt.name}</span>
-										{tt.id === task.task_type_id && (
+										{all((tk) => tk.task_type_id === tt.id) && (
 											<Check className="size-3.5 text-primary shrink-0" />
 										)}
 									</ContextMenuItem>
@@ -363,7 +401,7 @@ export function TaskContextMenu({
 								<ContextMenuItem
 									key={level.value}
 									onClick={() =>
-										onUpdate?.(task.id, {
+										apply({
 											importance: IMPORTANCE_BUCKET_VALUES[level.value] ?? 0,
 										})
 									}
@@ -378,10 +416,11 @@ export function TaskContextMenu({
 									>
 										{t(level.labelKey)}
 									</span>
-									{getPriority(task.importance).labelKey === level.labelKey &&
-										task.importance > 0 === level.value > 0 && (
-											<Check className="size-3.5 text-primary shrink-0" />
-										)}
+									{all(
+										(tk) =>
+											getPriority(tk.importance).labelKey === level.labelKey &&
+											tk.importance > 0 === level.value > 0,
+									) && <Check className="size-3.5 text-primary shrink-0" />}
 								</ContextMenuItem>
 							))}
 						</ContextMenuSubContent>
@@ -395,13 +434,11 @@ export function TaskContextMenu({
 							<Hint actionId="task.epic" />
 						</ContextMenuSubTrigger>
 						<ContextMenuSubContent className="w-64 p-1.5">
-							<ContextMenuItem
-								onClick={() => onUpdate?.(task.id, { parent_task_id: null })}
-							>
+							<ContextMenuItem onClick={() => apply({ parent_task_id: null })}>
 								<span className="flex-1 truncate">
 									{t("board.taskContextMenu.noEpic")}
 								</span>
-								{!task.parent_task_id && (
+								{all((tk) => !tk.parent_task_id) && (
 									<Check className="size-3.5 text-primary shrink-0" />
 								)}
 							</ContextMenuItem>
@@ -438,13 +475,11 @@ export function TaskContextMenu({
 										{displayedEpics.map((e) => (
 											<ContextMenuItem
 												key={e.id}
-												onClick={() =>
-													onUpdate?.(task.id, { parent_task_id: e.id })
-												}
+												onClick={() => apply({ parent_task_id: e.id })}
 											>
 												<Layers className="size-3.5 shrink-0 text-violet-500 opacity-70" />
 												<span className="flex-1 truncate">{e.title}</span>
-												{e.id === task.parent_task_id && (
+												{all((tk) => tk.parent_task_id === e.id) && (
 													<Check className="size-3.5 text-primary shrink-0" />
 												)}
 											</ContextMenuItem>
@@ -473,12 +508,16 @@ export function TaskContextMenu({
 
 				<ContextMenuItem onClick={copyId}>
 					<Copy className="size-3.5" />
-					{t("board.taskContextMenu.copyId", { id: taskLabel })}
+					{targets
+						? t("bulkEdit.copyIds", { count: targets.length })
+						: t("board.taskContextMenu.copyId", { id: taskLabel })}
 				</ContextMenuItem>
-				<ContextMenuItem onClick={copyLink}>
-					<Link2 className="size-3.5" />
-					{t("board.taskContextMenu.copyLink")}
-				</ContextMenuItem>
+				{!targets && (
+					<ContextMenuItem onClick={copyLink}>
+						<Link2 className="size-3.5" />
+						{t("board.taskContextMenu.copyLink")}
+					</ContextMenuItem>
+				)}
 
 				{canEdit && onDelete && (
 					<>
@@ -488,7 +527,9 @@ export function TaskContextMenu({
 							onClick={() => onDelete(task.id)}
 						>
 							<Trash2 className="size-3.5" />
-							{t("board.taskContextMenu.delete")}
+							{targets
+								? t("bulkEdit.deleteCount", { count: targets.length })
+								: t("board.taskContextMenu.delete")}
 							<ContextMenuShortcut>
 								<KbdChord
 									chord={{ mod: true, key: "⌫" }}

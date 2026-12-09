@@ -207,6 +207,23 @@ func (a *Authorizer) AuthorizeCreate(ctx context.Context, p Principal, action, r
 	return a.evaluate(ctx, grants, p, action, resource, attrs)
 }
 
+// ResourceAttributes loads the named attributes of one existing resource
+// through its kind's loader. A request that changes an attribute relative to
+// its current value (adding assignees rather than replacing them) reads it here
+// to state the value after the change for AuthorizeChange. A resource outside
+// its project is ErrResourceNotInProject.
+func (a *Authorizer) ResourceAttributes(ctx context.Context, resource string, keys ...string) (map[string][]string, error) {
+	kind, id, projectID := ParseResource(resource)
+	if kind == "" || id == "" || id == "*" {
+		return nil, fmt.Errorf("iam: %q names no single resource", resource)
+	}
+	l, ok := a.loader(kind)
+	if !ok {
+		return nil, fmt.Errorf("iam: no attribute loader registered for kind %q", kind)
+	}
+	return l.Load(ctx, id, projectID, keys)
+}
+
 func (a *Authorizer) loader(kind string) (AttributeLoader, bool) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()

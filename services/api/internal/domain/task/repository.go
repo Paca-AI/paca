@@ -340,6 +340,9 @@ type TaskGroup struct {
 // tell the list was cut short.
 const MaxGroupColumns = 100
 
+// MaxBulkTasks is how many tasks one bulk update or bulk delete may name.
+const MaxBulkTasks = 500
+
 // GroupColumn is one group (column) of a group-by dimension, as listed for a
 // view that has to show a column per value found in the data.
 type GroupColumn struct {

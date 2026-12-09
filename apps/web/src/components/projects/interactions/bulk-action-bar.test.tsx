@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
 	listProjectMembers: vi.fn(),
-	showErrorToast: vi.fn(),
+	bulkUpdateTasks: vi.fn(),
 }));
 // The real query options call listProjectMembers from inside their own
 // module, where a mocked export would not be seen, so the options themselves
@@ -38,247 +38,237 @@ vi.mock("@/lib/project-api", async () => {
 			}),
 	};
 });
-vi.mock("@/lib/notify", () => ({ showErrorToast: api.showErrorToast }));
+vi.mock("@/lib/interaction-api", async (orig) => ({
+	...(await orig<typeof import("@/lib/interaction-api")>()),
+	bulkUpdateTasks: api.bulkUpdateTasks,
+}));
 
+import { toast } from "@/components/ui/toast";
+import type { BulkUpdateResult, Task } from "@/lib/interaction-api";
 import type { TaskStatus } from "@/lib/project-api";
 import { useTaskSelectionStore } from "@/lib/task-selection-store";
-import { BulkActionBar, type BulkUpdateFailure } from "./bulk-action-bar";
+import { BulkTaskProvider } from "./bulk-task-provider";
 
 const statuses = [
 	{ id: "s-todo", name: "Todo" },
 	{ id: "s-done", name: "Done" },
 ] as unknown as TaskStatus[];
 
+const task = (id: string): Task =>
+	({ id, project_id: "p1", task_number: 1, title: id }) as Task;
+
 function select(...ids: string[]) {
-	const store = useTaskSelectionStore.getState();
-	store.setEnabled(true);
-	for (const id of ids) store.toggle(id);
+	useTaskSelectionStore.getState().add(ids.map(task));
 }
 
-function renderBar(
-	onBulkUpdate = vi.fn(async (): Promise<BulkUpdateFailure[]> => []),
-) {
+/** A bulk update that changes every task it is given. */
+const changesAll = async (
+	_projectId: string,
+	ids: string[],
+): Promise<BulkUpdateResult> => ({ updated: ids.map(task), failed: [] });
+
+function renderBar() {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
 	render(
 		<QueryClientProvider client={client}>
-			<BulkActionBar
+			<BulkTaskProvider
 				projectId="p1"
+				taskIdPrefix="PRJ"
+				canEdit
+				scope="view-1"
 				statuses={statuses}
-				onBulkUpdate={onBulkUpdate}
-			/>
+				taskTypes={[]}
+				sprints={[]}
+				epics={[]}
+				tasksListQueryKey={["projects", "p1", "tasks"]}
+			>
+				<div />
+			</BulkTaskProvider>
 		</QueryClientProvider>,
 	);
-	return onBulkUpdate;
 }
+
+const toolbar = () => screen.queryByRole("toolbar");
+const openMenu = async (name: RegExp) =>
+	userEvent.click(await screen.findByRole("button", { name }));
+const pick = async (name: RegExp | string) =>
+	userEvent.click(await screen.findByRole("menuitem", { name }));
+const selectedIds = () => [...useTaskSelectionStore.getState().selected.keys()];
+
+let toastAdd: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
 	vi.resetAllMocks();
-	useTaskSelectionStore.getState().setEnabled(false);
+	useTaskSelectionStore.getState().setScope(null);
 	api.listProjectMembers.mockResolvedValue({ items: [], next_cursor: null });
+	api.bulkUpdateTasks.mockImplementation(changesAll);
+	toastAdd = vi.spyOn(toast, "add");
 });
-afterEach(cleanup);
-
-describe("task selection store", () => {
-	it("toggles ids, replaces the selection and forgets everything when disabled", () => {
-		select("a", "b");
-		expect(useTaskSelectionStore.getState().count).toBe(2);
-		useTaskSelectionStore.getState().toggle("a");
-		expect(useTaskSelectionStore.getState().selected).toEqual({ b: true });
-		useTaskSelectionStore.getState().setSelected(["x", "y", "x"]);
-		expect(useTaskSelectionStore.getState()).toMatchObject({
-			selected: { x: true, y: true },
-			count: 2,
-		});
-		useTaskSelectionStore.getState().setEnabled(false);
-		expect(useTaskSelectionStore.getState()).toMatchObject({
-			enabled: false,
-			count: 0,
-			selected: {},
-		});
-	});
+afterEach(() => {
+	cleanup();
+	toastAdd.mockRestore();
 });
 
 describe("BulkActionBar", () => {
-	it("renders nothing and loads no members while no row is ticked", () => {
+	it("renders nothing and loads no members while no task is selected", () => {
 		renderBar();
-		expect(screen.queryByRole("toolbar")).toBeNull();
+		expect(toolbar()).toBeNull();
 		expect(api.listProjectMembers).not.toHaveBeenCalled();
 	});
 
-	it("applies a status to every ticked task and clears the selection when all succeed", async () => {
+	it("applies a status to every selected task and clears the selection when all succeed", async () => {
+		renderBar();
 		select("t1", "t2", "t3");
-		const onBulkUpdate = renderBar();
-		expect(screen.getByRole("toolbar").textContent).toContain("3 selected");
-
-		await userEvent.selectOptions(
-			screen.getByRole("combobox", { name: /set status/i }),
-			"Done",
+		expect((await screen.findByRole("toolbar")).textContent).toContain(
+			"3 selected",
 		);
 
-		expect(onBulkUpdate).toHaveBeenCalledWith(["t1", "t2", "t3"], {
+		await openMenu(/Status/);
+		await pick(/Done/);
+
+		expect(api.bulkUpdateTasks).toHaveBeenCalledWith("p1", ["t1", "t2", "t3"], {
 			status_id: "s-done",
 		});
-		await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
-		expect(api.showErrorToast).not.toHaveBeenCalled();
+		await waitFor(() => expect(toolbar()).toBeNull());
+		expect(toastAdd).toHaveBeenCalledWith(
+			expect.objectContaining({ type: "success", title: "Updated 3 tasks" }),
+		);
 	});
 
-	it("keeps the refused tasks ticked and says how many failed and why", async () => {
-		const refusal = new Error("blocked");
-		select("t1", "t2", "t3");
-		renderBar(vi.fn(async () => [{ taskId: "t2", error: refusal }]));
-
-		await userEvent.selectOptions(
-			screen.getByRole("combobox", { name: /set status/i }),
-			"Done",
-		);
-
-		await waitFor(() => expect(api.showErrorToast).toHaveBeenCalled());
-		expect(api.showErrorToast).toHaveBeenCalledWith({
-			title: "1 of 3 could not be changed",
-			error: refusal,
+	it("keeps the refused tasks selected and says how many failed and why", async () => {
+		api.bulkUpdateTasks.mockResolvedValue({
+			updated: [task("t1"), task("t3")],
+			failed: [{ task_id: "t2", error_code: "CONFLICT", error: "blocked" }],
 		});
-		expect(useTaskSelectionStore.getState().selected).toEqual({ t2: true });
-		expect(screen.getByRole("toolbar").textContent).toContain("1 selected");
+		renderBar();
+		select("t1", "t2", "t3");
+
+		await openMenu(/Status/);
+		await pick(/Done/);
+
+		await waitFor(() =>
+			expect(toastAdd).toHaveBeenCalledWith(
+				expect.objectContaining({
+					type: "error",
+					title: "Updated 2 of 3 tasks",
+					description: "PRJ-1: blocked",
+				}),
+			),
+		);
+		expect(selectedIds()).toEqual(["t2"]);
+		expect(toolbar()?.textContent).toContain("1 selected");
 	});
 
 	it("waits for the result: controls are disabled while the change is in flight", async () => {
-		let finish: (f: BulkUpdateFailure[]) => void = () => {};
+		let finish: (r: BulkUpdateResult) => void = () => {};
+		api.bulkUpdateTasks.mockImplementation(
+			() =>
+				new Promise<BulkUpdateResult>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		renderBar();
 		select("t1");
-		renderBar(
-			vi.fn(
-				() =>
-					new Promise<BulkUpdateFailure[]>((resolve) => {
-						finish = resolve;
-					}),
-			),
+
+		await openMenu(/Status/);
+		await pick(/Done/);
+
+		await waitFor(() =>
+			expect(toolbar()?.getAttribute("aria-busy")).toBe("true"),
 		);
-		await userEvent.selectOptions(
-			screen.getByRole("combobox", { name: /set status/i }),
-			"Done",
-		);
-		expect(screen.getByRole("toolbar").getAttribute("aria-busy")).toBe("true");
-		expect(
-			(
-				screen.getByRole("combobox", {
-					name: /set importance/i,
-				}) as HTMLSelectElement
-			).disabled,
-		).toBe(true);
-		expect(useTaskSelectionStore.getState().count).toBe(1);
-		finish([]);
-		await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+		expect(screen.getByRole("button", { name: /Priority/ })).toBeDisabled();
+		expect(selectedIds()).toEqual(["t1"]);
+		finish({ updated: [task("t1")], failed: [] });
+		await waitFor(() => expect(toolbar()).toBeNull());
 	});
 
-	it("sets importance from the level picked and a due date as a calendar date", async () => {
+	it("sets priority from the level picked, and a due date as a calendar date", async () => {
+		renderBar();
 		select("t1");
-		const onBulkUpdate = renderBar();
-		await userEvent.selectOptions(
-			screen.getByRole("combobox", { name: /set importance/i }),
-			"High",
-		);
-		expect(onBulkUpdate).toHaveBeenLastCalledWith(["t1"], { importance: 75 });
-		await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+		await openMenu(/Priority/);
+		await pick("High");
+		expect(api.bulkUpdateTasks).toHaveBeenLastCalledWith("p1", ["t1"], {
+			importance: 75,
+		});
+		await waitFor(() => expect(toolbar()).toBeNull());
 
 		select("t2");
-		fireEvent.change(await screen.findByLabelText(/due date/i), {
-			target: { value: "2026-12-15" },
-		});
-		expect(onBulkUpdate).toHaveBeenLastCalledWith(["t2"], {
-			due_date: "2026-12-15T00:00:00Z",
-		});
-		await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+		await openMenu(/Due date/);
+		const day = (await screen.findAllByRole("button")).find(
+			(b) => b.textContent === "15",
+		);
+		if (!day) throw new Error("no day 15 in the calendar");
+		await userEvent.click(day);
+		const [, , changes] = api.bulkUpdateTasks.mock.lastCall ?? [];
+		expect(changes.due_date).toMatch(/^\d{4}-\d{2}-15T00:00:00Z$/);
+		await waitFor(() => expect(toolbar()).toBeNull());
 
 		select("t3");
+		await openMenu(/Due date/);
 		await userEvent.click(
-			await screen.findByRole("button", { name: /clear due date/i }),
+			await screen.findByRole("button", { name: /Clear due date/ }),
 		);
-		expect(onBulkUpdate).toHaveBeenLastCalledWith(["t3"], { due_date: null });
+		expect(api.bulkUpdateTasks).toHaveBeenLastCalledWith("p1", ["t3"], {
+			due_date: null,
+		});
 	});
 
-	it("offers the whole project team under Assign to, across pages, people only", async () => {
-		api.listProjectMembers.mockImplementation(
-			async (_projectId: string, opts: { cursor?: string }) =>
-				opts.cursor
-					? {
-							items: [{ id: "m-gio", full_name: "", username: "gio" }],
-							next_cursor: null,
-						}
-					: {
-							items: [{ id: "m-ana", full_name: "Ana", username: "ana" }],
-							next_cursor: "page-2",
-						},
-		);
+	it("offers people only, and adds or replaces assignees", async () => {
+		api.listProjectMembers.mockResolvedValue({
+			items: [{ id: "m-ana", full_name: "Ana", username: "ana" }],
+			next_cursor: null,
+		});
+		renderBar();
 		select("t1", "t2");
-		const onBulkUpdate = renderBar();
-		const assign = screen.getByRole("combobox", { name: /assign to/i });
-		await waitFor(() =>
-			expect(
-				Array.from(assign.querySelectorAll("option")).map((o) => o.textContent),
-			).toEqual(["Assign to…", "Unassigned", "Ana", "gio"]),
-		);
+
+		await openMenu(/Assignee/);
+		await pick("Ana");
 		// Asked for people only, in this project.
 		expect(api.listProjectMembers.mock.calls[0][0]).toBe("p1");
 		expect(api.listProjectMembers.mock.calls[0][1]).toMatchObject({
 			memberType: "human",
 		});
-
-		await userEvent.selectOptions(assign, "Ana");
-		expect(onBulkUpdate).toHaveBeenLastCalledWith(["t1", "t2"], {
-			assignee_ids: ["m-ana"],
+		expect(api.bulkUpdateTasks).toHaveBeenLastCalledWith("p1", ["t1", "t2"], {
+			add_assignee_ids: ["m-ana"],
 		});
-		await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+		await waitFor(() => expect(toolbar()).toBeNull());
 
 		select("t3");
-		await userEvent.selectOptions(
-			await screen.findByRole("combobox", { name: /assign to/i }),
-			"Unassigned",
+		await openMenu(/Assignee/);
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Replace" }),
 		);
-		expect(onBulkUpdate).toHaveBeenLastCalledWith(["t3"], { assignee_ids: [] });
-	});
+		await pick("Ana");
+		expect(api.bulkUpdateTasks).toHaveBeenLastCalledWith("p1", ["t3"], {
+			assignee_ids: ["m-ana"],
+		});
+		await waitFor(() => expect(toolbar()).toBeNull());
 
-	it("says when the team list is incomplete and retries when the list is opened again", async () => {
-		api.listProjectMembers
-			.mockRejectedValueOnce(new Error("offline"))
-			.mockResolvedValue({
-				items: [{ id: "m-ana", full_name: "Ana", username: "ana" }],
-				next_cursor: null,
-			});
-		select("t1");
-		renderBar();
-		const assign = screen.getByRole("combobox", { name: /assign to/i });
-		const labels = () =>
-			Array.from(assign.querySelectorAll("option")).map((o) => o.textContent);
-		await waitFor(() =>
-			expect(labels()).toEqual([
-				"Assign to…",
-				"Unassigned",
-				"Not everyone could be loaded",
-			]),
+		select("t4");
+		await openMenu(/Assignee/);
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Replace" }),
 		);
-		const notice = assign.querySelector(
-			"option:last-child",
-		) as HTMLOptionElement;
-		expect(notice.disabled).toBe(true);
-
-		fireEvent.focus(assign);
-		await waitFor(() =>
-			expect(labels()).toEqual(["Assign to…", "Unassigned", "Ana"]),
-		);
+		await pick(/Unassign all/);
+		expect(api.bulkUpdateTasks).toHaveBeenLastCalledWith("p1", ["t4"], {
+			assignee_ids: [],
+		});
 	});
 
 	it("clears the selection on Escape and with the close button, changing nothing", async () => {
+		renderBar();
 		select("t1");
-		const onBulkUpdate = renderBar();
-		await userEvent.keyboard("{Escape}");
-		expect(useTaskSelectionStore.getState().count).toBe(0);
+		await screen.findByRole("toolbar");
+		fireEvent.keyDown(window, { key: "Escape" });
+		expect(selectedIds()).toEqual([]);
 
 		select("t2");
 		await userEvent.click(
-			await screen.findByRole("button", { name: /clear selection/i }),
+			await screen.findByRole("button", { name: /Clear selection/ }),
 		);
-		expect(useTaskSelectionStore.getState().count).toBe(0);
-		expect(onBulkUpdate).not.toHaveBeenCalled();
+		expect(selectedIds()).toEqual([]);
+		expect(api.bulkUpdateTasks).not.toHaveBeenCalled();
 	});
 });

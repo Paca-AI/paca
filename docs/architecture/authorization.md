@@ -206,6 +206,8 @@ r.With(require.Environment(iam.ActionEnvironmentsConnect)).Post("/ssh-keys", h.A
 | `TaskCreate`, `TaskChange`, `DocCreate`, `DocChange` | the attributes a request body sets (sprint, status, type, assignees, folder), old and new |
 | `ViewCreate`, `ViewReorderItems` | a new view's sprint (the `sprint_id` query parameter; none for backlog and timeline), and every view id in a reorder body |
 | `TaskPositionItems` | `tasks:write` on each task named in the items of a bulk task-position update |
+| `TaskBulkChange` | `tasks:write` on each task named in `task_ids` of a bulk update, plus the sprint, status, type and assignees the body sets, before and after, on each task (as `TaskChange`). `add_assignee_ids` is checked as the task's current assignees plus the added ones |
+| `TaskBulkItems` | `tasks:write` on each task named in `task_ids` of a bulk delete |
 | `AssignUserRoles`, `AssignGlobalAgentRoles` | `roles:assign` on `role/{roleId}` for each role the request adds or removes |
 | `AssignMemberRoles`, `AssignNewProjectPrincipalRoles` | `roles:assign` on `project/{projectId}/role/{roleId}` for each role the request adds or removes |
 
@@ -224,6 +226,7 @@ A route gate on `project/<p>` cannot hide individual children. List endpoints th
 Two more reads follow the task scope because they expose tasks indirectly:
 
 - **Task positions.** `GET /projects/{projectId}/views/{viewId}/task-positions` (and the `view_id` lookup inside the task list) returns only the manual positions of tasks the caller may read (`tasks:read`), filtered in the query. The bulk write `PUT .../task-positions` names its tasks in the body, so the `TaskPositionItems` gate checks `tasks:write` on every named task and refuses the whole request if any is denied.
+- **Bulk task edits.** `POST /projects/{projectId}/tasks/bulk-update` and `POST .../tasks/bulk-delete` name up to 500 tasks in `task_ids`. Their gates (`TaskBulkChange`, `TaskBulkItems`) authorize every named task as the single-task route would, and refuse the whole request if any task is denied. A task that passes the gate but fails on its own (blocked by an open task, an epic given a parent, deleted meanwhile) is reported in the response's `failed` list while the others are still changed.
 - **Lists that span projects.** The workspace open-task count (`GET /projects/workspace-stats`), its daily history (`GET /projects/workspace-trend`), the task results of the workspace search (`GET /search`) and "my tasks" cannot use one project's scope. `Authorizer.ListScopes` compiles one scope per project from a single fetch of the caller's grants, and the handler attaches them with `iam.WithProjectScopes`. The repository turns them into one predicate per project, OR-ed (projects that are unrestricted share an `IN` list). A project with no scope, or a deny-all one, contributes nothing, so a caller who may read no task in a project does not see that project's tasks counted.
 
 Annotation by-id routes (`/annotations/{id}` and every route nested under a port forward) are gated on `project/{projectId}/annotation/{annotationId}`; the nested ones keep their `Environment` gate as well, so both a `Deny` on the environment and one on the annotation apply. Both annotation list routes (the project-wide search and the per-port-forward list) are scoped to the readable annotations.

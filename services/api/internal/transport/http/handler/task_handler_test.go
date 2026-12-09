@@ -330,6 +330,9 @@ func applyFakeTaskUpdate(t *taskdom.Task, in taskdom.UpdateTaskInput) {
 	if in.Description != nil {
 		t.Description = *in.Description
 	}
+	if in.AssigneeIDs != nil {
+		t.AssigneeIDs = *in.AssigneeIDs
+	}
 }
 
 func (f *fakeTaskSvc) DeleteTask(_ context.Context, _, id uuid.UUID) error {
@@ -572,6 +575,8 @@ func buildTaskHandlerRouterWithActivity(svc *fakeTaskSvc, actSvc *fakeActivitySv
 		r.Get("/tasks/columns", h.ListTaskColumns)
 		r.Get("/tasks/tags", h.ListTags)
 		r.Post("/tasks", h.CreateTask)
+		r.Post("/tasks/bulk-update", h.BulkUpdateTasks)
+		r.Post("/tasks/bulk-delete", h.BulkDeleteTasks)
 		r.Get("/tasks/by-number/{taskNumber}", h.GetTaskByNumber)
 		r.Get("/tasks/{taskId}", h.GetTask)
 		r.Patch("/tasks/{taskId}", h.UpdateTask)

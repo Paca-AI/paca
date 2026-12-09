@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { useStableValue } from "@/hooks/use-stable-value";
@@ -15,8 +15,7 @@ import type {
 	TaskStatus,
 	TaskType,
 } from "@/lib/project-api";
-import { useTaskSelectionStore } from "@/lib/task-selection-store";
-import { BulkActionBar, type BulkUpdateFailure } from "./bulk-action-bar";
+
 import { ListGroup } from "./list-group";
 import type { SprintFormPayload } from "./sprint-form-modal";
 import {
@@ -66,12 +65,6 @@ export interface ListViewProps {
 	canEdit?: boolean;
 	sortBy?: string;
 	onUpdateTaskField?: (taskId: string, update: TaskFieldUpdate) => void;
-	/** Applies one change to many tasks and resolves with the ones that
-	 *  failed. Rows get a checkbox and the bulk bar appears only when set. */
-	onBulkUpdateTasks?: (
-		taskIds: string[],
-		update: TaskFieldUpdate,
-	) => Promise<BulkUpdateFailure[]>;
 	sprints?: Sprint[];
 	/** Load-more state for the sprint groups when columns are by sprint. */
 	sprintsPagination?: {
@@ -132,7 +125,6 @@ export function ListView({
 	canEdit,
 	sortBy,
 	onUpdateTaskField,
-	onBulkUpdateTasks,
 	sprints,
 	sprintsPagination,
 	onStartSprint,
@@ -304,26 +296,8 @@ export function ListView({
 		onCollapseChange?.(next);
 	};
 
-	// Rows show their bulk checkbox only while an editable table is mounted;
-	// a selection never outlives the view or project it was made in.
-	const bulkEnabled = !!canEdit && !!onUpdateTaskField && !!onBulkUpdateTasks;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: projectId and viewKey are the reset triggers
-	useEffect(() => {
-		if (!bulkEnabled) return;
-		const store = useTaskSelectionStore.getState();
-		store.setEnabled(true);
-		return () => useTaskSelectionStore.getState().setEnabled(false);
-	}, [bulkEnabled, projectId, viewKey]);
-
 	return (
 		<div className="flex flex-col overflow-auto">
-			{bulkEnabled && onBulkUpdateTasks && (
-				<BulkActionBar
-					projectId={projectId}
-					statuses={statuses}
-					onBulkUpdate={onBulkUpdateTasks}
-				/>
-			)}
 			{effectiveGroupDefs.map((grp, idx) => {
 				const groupTasks = getGroupTasks(grp.key);
 				const status = isStatusGrouping

@@ -408,3 +408,72 @@ func TestRequireDocView_NotesFollowTheirView(t *testing.T) {
 		})
 	}
 }
+
+func TestRequireBulkTasks(t *testing.T) {
+	project, s5, s6, me, other := uuid.NewString(), uuid.NewString(), uuid.NewString(), "00000000-0000-0000-0000-0000000000aa", uuid.NewString()
+	tIn5, tIn5b, tIn6, mine := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	myMember, otherMember := uuid.New(), uuid.New()
+	// May write tasks in Sprint 5, and tasks assigned to themself.
+	grant := projectGrant(project,
+		iam.Statement{
+			Effect: iam.EffectAllow, Actions: []string{"tasks:write"}, Resources: []string{"project/*/task/*"},
+			Conditions: iam.Conditions{"StringEquals": {"task.sprint_id": {s5}}},
+		},
+		iam.Statement{
+			Effect: iam.EffectAllow, Actions: []string{"tasks:write"}, Resources: []string{"project/*/task/*"},
+			Conditions: iam.Conditions{"StringEquals": {"task.assignee_id": {me}}},
+		},
+	)
+	a := newFakeIAM(&fakeIAMStore{grants: map[iam.Principal][]iam.Grant{iam.User(me): {grant}}})
+	a.RegisterLoader(attrLoader{kind: "task", data: map[string]map[string][]string{
+		tIn5: {"task.sprint_id": {s5}}, tIn5b: {"task.sprint_id": {s5}}, tIn6: {"task.sprint_id": {s6}},
+		mine: {"task.sprint_id": {s6}, "task.assignee_id": {me}},
+	}})
+	members := fakeMembers{myMember: me, otherMember: other}
+	update := RequireBulkTasks(a, iam.ActionTasksWrite, "projectId", members, true)
+	del := RequireBulkTasks(a, iam.ActionTasksWrite, "projectId", nil, false)
+	pattern, path := "/projects/{projectId}/tasks/bulk-update", "/projects/"+project+"/tasks/bulk-update"
+	ids := func(ids ...string) string { return `"task_ids":["` + strings.Join(ids, `","`) + `"]` }
+
+	cases := []struct {
+		name, body string
+		mw         func(http.Handler) http.Handler
+		want       int
+	}{
+		{"status change on allowed tasks", `{` + ids(tIn5, tIn5b) + `,"status_id":"` + uuid.NewString() + `"}`, update, 204},
+		{"one task the caller may not write refuses all", `{` + ids(tIn5, tIn6) + `,"importance":1}`, update, 403},
+		{"keep the sprint", `{` + ids(tIn5, tIn5b) + `,"sprint_id":"` + s5 + `"}`, update, 204},
+		{"move every task out of the allowed sprint", `{` + ids(tIn5, tIn5b) + `,"sprint_id":"` + s6 + `"}`, update, 403},
+		{"replace the assignees of my task with someone else", `{` + ids(mine) + `,"assignee_ids":["` + otherMember.String() + `"]}`, update, 403},
+		{"add myself to my own task", `{` + ids(mine) + `,"add_assignee_ids":["` + myMember.String() + `"]}`, update, 204},
+		// Adding keeps the current assignees, so the task is still assigned to
+		// me after and the grant covers it; replacing (above) is refused.
+		{"add someone else to my task", `{` + ids(mine) + `,"add_assignee_ids":["` + otherMember.String() + `"]}`, update, 204},
+		{"add someone else to a task in another sprint", `{` + ids(tIn6) + `,"add_assignee_ids":["` + otherMember.String() + `"]}`, update, 403},
+		{"unknown task is denied", `{` + ids(uuid.NewString()) + `,"add_assignee_ids":["` + myMember.String() + `"]}`, update, 403},
+		{"malformed add_assignee_ids is a 400", `{` + ids(mine) + `,"add_assignee_ids":"x"}`, update, 400},
+		{"data after the body is a 400", `{` + ids(tIn5) + `} {"task_ids":["` + tIn6 + `"]}`, update, 400},
+		{"not an object is left to the handler", `[1]`, update, 204},
+		{"malformed task_ids is left to the handler", `{"task_ids":"x"}`, update, 204},
+		{"delete allowed tasks", `{` + ids(tIn5, tIn5b) + `}`, del, 204},
+		{"delete with a forbidden task", `{` + ids(tIn5, tIn6) + `}`, del, 403},
+		{"an upper-case key still names the tasks", `{"TASK_IDS":["` + tIn6 + `"]}`, del, 403},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if rec := serveBody(t, "POST", pattern, path, c.body, c.mw); rec.Code != c.want {
+				t.Fatalf("got %d, want %d: %s", rec.Code, c.want, rec.Body)
+			}
+		})
+	}
+
+	t.Run("more than the bulk limit is a 400", func(t *testing.T) {
+		many := make([]string, taskdom.MaxBulkTasks+1)
+		for i := range many {
+			many[i] = tIn5
+		}
+		if rec := serveBody(t, "POST", pattern, path, `{`+ids(many...)+`}`, del); rec.Code != 400 {
+			t.Fatalf("got %d", rec.Code)
+		}
+	})
+}

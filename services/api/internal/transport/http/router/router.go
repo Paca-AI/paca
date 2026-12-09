@@ -824,6 +824,10 @@ func New(deps Deps) http.Handler {
 					r.With(require.Project(iam.ActionTasksRead)).Get("/columns", deps.Task.ListTaskColumns)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/tags", deps.Task.ListTags)
 					r.With(require.Project(iam.ActionTasksWrite), require.TaskCreate()).Post("/", deps.Task.CreateTask)
+					// Bulk edits name their tasks in the body; each task is
+					// authorized as a single update or delete would be.
+					r.With(require.Project(iam.ActionTasksWrite), require.TaskBulkChange()).Post("/bulk-update", deps.Task.BulkUpdateTasks)
+					r.With(require.Project(iam.ActionTasksWrite), require.TaskBulkItems()).Post("/bulk-delete", deps.Task.BulkDeleteTasks)
 					r.With(require.TaskByNumber(iam.ActionTasksRead)).Get("/by-number/{taskNumber}", deps.Task.GetTaskByNumber)
 					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/{taskId}", deps.Task.GetTask)
 					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.TaskChange()).Patch("/{taskId}", deps.Task.UpdateTask)

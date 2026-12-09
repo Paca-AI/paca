@@ -17,12 +17,15 @@ import {
 import { cn } from "@/lib/utils";
 
 import { AddTaskRow } from "./add-task-row";
+import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
+import { GroupSelectionCheckbox } from "./selection-checkbox";
 import type { SprintFormPayload } from "./sprint-form-modal";
 import { SprintStatusBadge } from "./sprint-status-badge";
 import { StartSprintModal } from "./start-sprint-modal";
 import { SubtaskRows } from "./subtask-rows";
 import { TaskContextMenu } from "./task-context-menu";
 import { getRowColConfig, TaskRow } from "./task-row";
+import { setSelectionDragImage } from "./task-selection";
 import {
 	buildColumnDropUpdate,
 	type ColumnGroupDef,
@@ -288,6 +291,21 @@ export function ListGroup({
 	}, [tasks]);
 
 	const isDraggable = !!(canEdit || manualSort);
+	const bulk = useBulkTaskActions();
+	const selectable = !!bulk?.canEdit && !isMobile;
+
+	// A drag or move into another group moves the whole selection when the
+	// task is one of several selected (see useApplyToSelection); inline cell
+	// edits stay on their own task.
+	const applyToSelection = useApplyToSelection();
+	const moveDropped = (taskId: string, update: TaskFieldUpdate) => {
+		if (applyToSelection(taskId, update)) return;
+		onUpdateTaskField?.(taskId, update);
+	};
+	const statusDropped = (taskId: string, statusId: string) => {
+		if (applyToSelection(taskId, { status_id: statusId })) return;
+		onStatusChange?.(taskId, statusId);
+	};
 	const getViewCtxTasks = () => orderedTasks;
 
 	/** Moves a task into `targetGroupDef` — mirrors the cross-group drop
@@ -295,7 +313,7 @@ export function ListGroup({
 	 * dragging a row into an adjacent group. */
 	const moveTaskToGroupDef = (task: Task, targetGroupDef: ColumnGroupDef) => {
 		if (isStatusGrouping) {
-			onStatusChange?.(task.id, targetGroupDef.key);
+			statusDropped(task.id, targetGroupDef.key);
 			return;
 		}
 		const colUpdate = buildColumnDropUpdate(
@@ -303,8 +321,7 @@ export function ListGroup({
 			targetGroupDef.fieldValue,
 			customFields,
 		);
-		if (Object.keys(colUpdate).length > 0)
-			onUpdateTaskField?.(task.id, colUpdate);
+		if (Object.keys(colUpdate).length > 0) moveDropped(task.id, colUpdate);
 	};
 
 	// Stable handles for the memoized rows (see ListRowContent): a row only
@@ -358,15 +375,14 @@ export function ListGroup({
 		if (sourceGroupKey && sourceGroupKey !== groupDef.key) {
 			if (canEdit) {
 				if (isStatusGrouping) {
-					onStatusChange?.(taskId, groupDef.key as string);
+					statusDropped(taskId, groupDef.key as string);
 				} else {
 					const colUpdate = buildColumnDropUpdate(
 						columnBy,
 						groupDef.fieldValue,
 						customFields,
 					);
-					if (Object.keys(colUpdate).length > 0)
-						onUpdateTaskField?.(taskId, colUpdate);
+					if (Object.keys(colUpdate).length > 0) moveDropped(taskId, colUpdate);
 				}
 			}
 			setDraggingId(null);
@@ -420,15 +436,14 @@ export function ListGroup({
 		if (!taskId || !canEdit) return;
 		if (sourceGroupKey && sourceGroupKey !== groupDef.key) {
 			if (isStatusGrouping) {
-				onStatusChange?.(taskId, groupDef.key as string);
+				statusDropped(taskId, groupDef.key as string);
 			} else {
 				const colUpdate = buildColumnDropUpdate(
 					columnBy,
 					groupDef.fieldValue,
 					customFields,
 				);
-				if (Object.keys(colUpdate).length > 0)
-					onUpdateTaskField?.(taskId, colUpdate);
+				if (Object.keys(colUpdate).length > 0) moveDropped(taskId, colUpdate);
 			}
 		}
 	};
@@ -438,7 +453,16 @@ export function ListGroup({
 	// ── Column-header row ─────────────────────────────────────────────────────
 
 	const columnHeaders = (
-		<div className="flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3">
+		<div className="group/selectable relative flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3">
+			{selectable && (
+				// In the left padding, lined up with the rows' checkboxes.
+				<GroupSelectionCheckbox
+					tasks={tasks}
+					groupLabel={groupDef.label}
+					className="absolute left-0.5 top-1/2 -translate-y-1/2"
+					checkboxClassName="size-3.5"
+				/>
+			)}
 			{isDraggable && !isMobile && <div className="w-3 shrink-0" />}
 			<div className="w-14 shrink-0 sm:w-20 text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground/90">
 				{t("board.listGroup.columnHeaders.id")}
@@ -495,6 +519,11 @@ export function ListGroup({
 				if (swimKey) {
 					e.dataTransfer.setData("application/x-source-swim-key", swimKey);
 				}
+				if (selectable) {
+					setSelectionDragImage(e, task.id, (count) =>
+						t("bulkEdit.dragging", { count }),
+					);
+				}
 				setDraggingId(task.id);
 			}}
 			onDragEnd={() => {
@@ -534,14 +563,14 @@ export function ListGroup({
 										customFields,
 									);
 									if (Object.keys(swimUpdate).length > 0)
-										onUpdateTaskField?.(taskId, swimUpdate);
+										moveDropped(taskId, swimUpdate);
 								}
 								return;
 							}
 							if (sourceGroupKey && sourceGroupKey !== groupDef.key) {
 								if (canEdit) {
 									if (isStatusGrouping) {
-										onStatusChange?.(taskId, groupDef.key as string);
+										statusDropped(taskId, groupDef.key as string);
 									} else {
 										const colUpdate = buildColumnDropUpdate(
 											columnBy,
@@ -549,7 +578,7 @@ export function ListGroup({
 											customFields,
 										);
 										if (Object.keys(colUpdate).length > 0)
-											onUpdateTaskField?.(taskId, colUpdate);
+											moveDropped(taskId, colUpdate);
 									}
 								}
 								setDraggingId(null);
@@ -836,7 +865,7 @@ export function ListGroup({
 										customFields,
 									);
 									if (Object.keys(swimUpdate).length > 0)
-										onUpdateTaskField?.(taskId, swimUpdate);
+										moveDropped(taskId, swimUpdate);
 								}
 							};
 

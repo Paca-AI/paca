@@ -41,15 +41,22 @@ import {
 } from "@/lib/project-api";
 import { memberAvatar } from "@/lib/provider-logos";
 import { useHoveredTaskStore } from "@/lib/shortcuts/hovered-task-store";
-import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { timeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
 import { AssigneePicker } from "./assignee-picker";
+import { useBulkTaskActions } from "./bulk-task-actions";
 import {
 	getPriority,
 	IMPORTANCE_BUCKET_VALUES,
 	PRIORITY_LEVELS,
 } from "./priority";
+import { TaskSelectionCheckbox } from "./selection-checkbox";
+import {
+	preventShiftTextSelection,
+	SELECTABLE_TASK_ATTR,
+	selectOnClick,
+	useIsTaskSelected,
+} from "./task-selection";
 import { TaskTypeSelector } from "./task-type-selector";
 import { useEpicSearch } from "./use-epic-search";
 import {
@@ -236,14 +243,11 @@ export function TaskRow({
 	const isAutoAssign = isAutoAssignPending(task);
 	const [isHovered, setIsHovered] = useState(false);
 	const [epicOpen, setEpicOpen] = useState(false);
-	// Bulk selection (see task-selection-store): only where a bulk bar is
-	// mounted, and only for rows the viewer can edit.
-	const selectable = useTaskSelectionStore(
-		(st) => st.enabled && !!canEdit && !!onUpdateTaskField,
-	);
-	const isSelected = useTaskSelectionStore((st) => !!st.selected[task.id]);
-	const anySelected = useTaskSelectionStore((st) => st.count > 0);
-	const toggleSelected = useTaskSelectionStore((st) => st.toggle);
+	// Rows inside a view with bulk actions can be selected (not on touch
+	// screens, which have no modifier keys or hover).
+	const bulk = useBulkTaskActions();
+	const selectable = !!bulk?.canEdit && !isMobile;
+	const isSelected = useIsTaskSelected(task.id);
 	const epicTypeId = findEpicType(taskTypes)?.id;
 	const {
 		search: epicSearch,
@@ -831,7 +835,13 @@ export function TaskRow({
 		// biome-ignore lint/a11y/noStaticElementInteractions: draggable list row with click; converting to button breaks drag-and-drop
 		// biome-ignore lint/a11y/useKeyWithClickEvents: drag-and-drop row; keyboard nav handled by parent
 		<div
-			onClick={onClick}
+			{...(selectable ? { [SELECTABLE_TASK_ATTR]: task.id } : {})}
+			data-selected={isSelected || undefined}
+			onClick={(e) => {
+				if (selectable && selectOnClick(e, task)) return;
+				onClick?.();
+			}}
+			onMouseDown={selectable ? preventShiftTextSelection : undefined}
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 			className={cn(
@@ -841,7 +851,7 @@ export function TaskRow({
 				"hover:bg-muted/30 transition-colors duration-150 border-b border-dashed border-border/30",
 				isDragging && "opacity-40 bg-muted/20",
 				depth > 0 && "bg-muted/10",
-				isSelected && "bg-primary/5",
+				isSelected && "bg-primary/[0.07] hover:bg-primary/10",
 			)}
 			style={
 				depth > 0
@@ -851,24 +861,6 @@ export function TaskRow({
 					: undefined
 			}
 		>
-			{selectable && (
-				// In the row's left padding, so ticking never shifts the columns.
-				// Hidden until the row is hovered or focused, or a selection exists.
-				<input
-					type="checkbox"
-					aria-label={t("bulkEdit.selectTask", { title: task.title })}
-					checked={isSelected}
-					onChange={() => toggleSelected(task.id)}
-					onClick={(e) => e.stopPropagation()}
-					onKeyDown={(e) => e.stopPropagation()}
-					className={cn(
-						"absolute left-0.5 top-1/2 size-3.5 -translate-y-1/2 cursor-pointer accent-primary",
-						!isSelected &&
-							!anySelected &&
-							"opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
-					)}
-				/>
-			)}
 			{depth > 0 && (
 				<span
 					aria-hidden
@@ -876,6 +868,14 @@ export function TaskRow({
 					style={{
 						left: `${16 + handleOffset + (Math.min(depth, MAX_INDENT_DEPTH) - 1) * indentStep + 8}px`,
 					}}
+				/>
+			)}
+			{selectable && (
+				// In the row's left padding, so ticking never shifts the columns.
+				<TaskSelectionCheckbox
+					task={task}
+					className="absolute left-0.5 top-1/2 -translate-y-1/2"
+					checkboxClassName="size-3.5"
 				/>
 			)}
 			{subtasks &&

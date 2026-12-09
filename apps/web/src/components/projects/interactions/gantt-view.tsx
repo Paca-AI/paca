@@ -14,6 +14,7 @@ import { PaneResizeHandle } from "@/components/shared/pane-resize-handle";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useJevEnabled } from "@/hooks/use-jev-enabled";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
 	type ChildTaskFilters,
 	childTasksInfiniteQueryOptions,
@@ -31,9 +32,11 @@ import type {
 	TaskStatus,
 	TaskType,
 } from "@/lib/project-api";
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { cn } from "@/lib/utils";
 import { AddTaskRow } from "./add-task-row";
 import { AssigneePicker } from "./assignee-picker";
+import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
 import {
 	barBox,
 	buildScale,
@@ -56,6 +59,17 @@ import {
 	violatesBlock,
 } from "./gantt-scale";
 import {
+	GroupSelectionCheckbox,
+	TaskSelectionCheckbox,
+} from "./selection-checkbox";
+import { TaskContextMenu } from "./task-context-menu";
+import {
+	preventShiftTextSelection,
+	SELECTABLE_TASK_ATTR,
+	selectOnClick,
+	setSelectionDragImage,
+} from "./task-selection";
+import {
 	resolveSubtaskMode,
 	useSubtaskExpansion,
 } from "./use-subtask-expansion";
@@ -65,11 +79,14 @@ import {
 	buildDynamicGroupDefs,
 	type ColumnGroupDef,
 	DEFAULT_VISIBLE_FIELDS,
+	type EpicsPagination,
 	getColumnGroupDefs,
 	getTaskColumnKeys,
 	isAutoAssignPending,
 	type TaskFieldUpdate,
 } from "./view-utils";
+
+const EMPTY_EPICS: Task[] = [];
 
 // ─── Layout constants ─────────────────────────────────────────────────────────
 const ROW_HEIGHT = 40;
@@ -110,6 +127,11 @@ interface GanttViewProps {
 	onReorderTask?: (groupKey: string, taskId: string, newIndex: number) => void;
 	/** Moves a task to another group (drag between groups). */
 	onMoveToColumn?: (taskId: string, update: TaskFieldUpdate) => void;
+	/** The project's epics, for the row context menu's Epic submenu. */
+	epics?: Task[];
+	epicsPagination?: EpicsPagination;
+	/** Opens the delete confirmation (context menu, Mod+Backspace). */
+	onDeleteTask?: (taskId: string) => void;
 	/** Saves new dates after a bar is dragged; rejects when the save fails.
 	 *  Absent when the user may not edit tasks, which makes the chart read-only. */
 	onRescheduleTask?: (taskId: string, update: DateUpdate) => Promise<unknown>;
@@ -202,6 +224,9 @@ export function GanttView({
 	manualSort = false,
 	onReorderTask,
 	onMoveToColumn,
+	epics = EMPTY_EPICS,
+	epicsPagination,
+	onDeleteTask,
 	onRescheduleTask,
 	zoom: zoomProp,
 	onZoomChange,
@@ -228,6 +253,13 @@ export function GanttView({
 	const [overTaskId, setOverTaskId] = useState<string | null>(null);
 	const isStatusGrouping = !columnBy || columnBy === "status";
 	const canDrag = canEdit && !!onMoveToColumn;
+	// Rows can be selected for bulk actions; dragging a selected row into
+	// another group moves the whole selection (see useApplyToSelection).
+	const isMobile = useIsMobile();
+	const bulk = useBulkTaskActions();
+	const selectable = !!bulk?.canEdit && !isMobile;
+	const applyToSelection = useApplyToSelection();
+	const selectedIds = useTaskSelectionStore((s) => s.selected);
 	const jevEnabled = useJevEnabled(projectId);
 	// Same "Fields" setting as the Table and Board: assignees show unless the
 	// view's field list leaves them out.
@@ -283,7 +315,9 @@ export function GanttView({
 			);
 			// Keep the sprint so a status change doesn't move it to the backlog.
 			if (isStatusGrouping) update.sprint_id = task.sprint_id;
-			if (Object.keys(update).length > 0) onMoveToColumn?.(taskId, update);
+			if (Object.keys(update).length === 0) return;
+			if (applyToSelection(task, update)) return;
+			onMoveToColumn?.(taskId, update);
 			return;
 		}
 
@@ -741,20 +775,28 @@ export function GanttView({
 		const type = taskTypes.find((tt) => tt.id === task.task_type_id) ?? null;
 		const count = task.subtask_count ?? 0;
 		const isOpen = expansion.isExpanded(task.id);
-		return (
+		const isSelected = selectable && selectedIds.has(task.id);
+		const row = (
 			// biome-ignore lint/a11y/useSemanticElements: the chevron is a real button and cannot nest inside one
 			<div
 				role="button"
 				tabIndex={0}
+				{...(selectable ? { [SELECTABLE_TASK_ATTR]: task.id } : {})}
+				data-selected={isSelected || undefined}
 				// Every row carries its own divider (no `last:` reset: each row is the
 				// only child of its drag wrapper, so `last:` would strip them all) and
 				// highlights end to end so a task can be followed out to its bar.
-				className="group flex w-full cursor-pointer border-b border-dashed border-border/30 text-left transition-colors duration-100 hover:bg-muted/30"
-				onClick={() => {
+				className={cn(
+					"group flex w-full cursor-pointer border-b border-dashed border-border/30 text-left transition-colors duration-100 hover:bg-muted/30",
+					isSelected && "bg-primary/[0.07] hover:bg-primary/10",
+				)}
+				onMouseDown={selectable ? preventShiftTextSelection : undefined}
+				onClick={(e) => {
 					if (suppressClickRef.current) {
 						suppressClickRef.current = false;
 						return;
 					}
+					if (selectable && selectOnClick(e, task)) return;
 					onTaskClick(task);
 				}}
 				onKeyDown={(e) => {
@@ -773,9 +815,12 @@ export function GanttView({
 						// Opaque version of the row's hover tint: a translucent fill
 						// would let bars show through this sticky column when scrolled.
 						"group-hover:bg-[color-mix(in_oklab,var(--color-muted)_30%,var(--color-background))] transition-colors duration-100",
+						isSelected &&
+							"bg-[color-mix(in_oklab,var(--color-primary)_7%,var(--color-background))] group-hover:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-background))]",
 					)}
 					style={{ width: leftColW, paddingLeft: 16 + depth * 16 }}
 				>
+					{selectable && <TaskSelectionCheckbox task={task} className="mr-1" />}
 					{nestable &&
 						(count > 0 ? (
 							<button
@@ -853,6 +898,23 @@ export function GanttView({
 				{renderChartCell(task)}
 			</div>
 		);
+		return (
+			<TaskContextMenu
+				task={task}
+				statuses={statuses}
+				taskTypes={taskTypes}
+				epics={epics}
+				epicsPagination={epicsPagination}
+				canEdit={canEdit && !!onMoveToColumn}
+				onOpen={() => onTaskClick(task)}
+				onUpdate={onMoveToColumn}
+				onDelete={canEdit ? onDeleteTask : undefined}
+				taskIdPrefix={taskIdPrefix}
+				projectId={task.project_id}
+			>
+				{row}
+			</TaskContextMenu>
+		);
 	}
 
 	// Called as a function (not rendered as a component) so the draggable node
@@ -887,6 +949,11 @@ export function GanttView({
 						}
 						e.dataTransfer.effectAllowed = "move";
 						e.dataTransfer.setData("text/plain", task.id);
+						if (selectable) {
+							setSelectionDragImage(e, task.id, (count) =>
+								t("bulkEdit.dragging", { count }),
+							);
+						}
 						// Defer: empty groups render while dragging, and changing the
 						// layout synchronously inside dragstart makes Chrome cancel the
 						// drag (hit rows below an empty group, e.g. non-backlog statuses).
@@ -925,15 +992,22 @@ export function GanttView({
 	}
 
 	// ── Group header ──────────────────────────────────────────────────────────
-	function renderGroupHeader(group: ColumnGroupDef, count: number) {
+	function renderGroupHeader(group: ColumnGroupDef, groupTasks: Task[]) {
+		const count = groupTasks.length;
 		return (
 			// Opaque, so the gridlines behind the rows don't run through it.
 			<div className="relative bg-background">
-				<div className="flex border-b border-border/50 bg-muted/20">
+				<div className="group/selectable flex border-b border-border/50 bg-muted/20">
 					<div
 						className="sticky left-0 z-10 flex shrink-0 items-center gap-2 px-4 py-2"
 						style={{ width: leftColW }}
 					>
+						{selectable && (
+							<GroupSelectionCheckbox
+								tasks={groupTasks}
+								groupLabel={group.label}
+							/>
+						)}
 						<span
 							className="size-2 shrink-0 rounded-full"
 							style={{
@@ -1149,7 +1223,7 @@ export function GanttView({
 										}}
 										onDrop={(e) => handleDrop(e, group, groupTasks, null)}
 									>
-										{renderGroupHeader(group, groupTasks.length)}
+										{renderGroupHeader(group, groupTasks)}
 										{groupTasks.map((task) =>
 											renderTaskRow(task, group, groupTasks),
 										)}

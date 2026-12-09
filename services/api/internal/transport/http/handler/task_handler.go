@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1487,10 +1488,26 @@ func (h *TaskHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Fetch old state before mutating so we can record before/after values.
-	oldTask, _ := h.svc.GetTask(r.Context(), projectID, taskID)
+	t, err := h.updateTask(r.Context(), projectID, taskID, req, ifVersion, nil)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
 
-	t, err := h.svc.UpdateTask(r.Context(), projectID, taskID, taskdom.UpdateTaskInput{
+	presenter.OK(w, r, dto.TaskFromEntity(t))
+}
+
+// updateTask applies req to one task and runs everything an update does
+// besides the write: user-set field bookkeeping, the task.updated activity
+// (which drives realtime, automations and auto-assign), and the assignment and
+// mention notifications. PATCH /tasks/{taskId} and the bulk update share it.
+// addAssignees, when set, is added to the task's current assignees instead of
+// req.AssigneeIDs replacing them.
+func (h *TaskHandler) updateTask(ctx context.Context, projectID, taskID uuid.UUID, req dto.UpdateTaskRequest, ifVersion *int64, addAssignees []uuid.UUID) (*taskdom.Task, error) {
+	// Fetch old state before mutating so we can record before/after values.
+	oldTask, _ := h.svc.GetTask(ctx, projectID, taskID)
+
+	in := taskdom.UpdateTaskInput{
 		IfVersion:      ifVersion,
 		TaskTypeID:     req.TaskTypeID.Ptr(),
 		StatusID:       req.StatusID.Ptr(),
@@ -1507,10 +1524,27 @@ func (h *TaskHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		DueDate:        req.DueDate.Ptr(),
 		Tags:           req.Tags,
 		AssignmentMode: req.AssignmentMode,
-	})
+	}
+	var t *taskdom.Task
+	var err error
+	if len(addAssignees) > 0 {
+		// Merged under the row lock, so an assignee another save adds
+		// meanwhile is kept.
+		t, err = h.svc.UpdateTaskAtomic(ctx, projectID, taskID, func(current *taskdom.Task) (taskdom.UpdateTaskInput, bool) {
+			merged := mergeAssignees(current.AssigneeIDs, addAssignees)
+			in.AssigneeIDs = &merged
+			return in, true
+		})
+		if err == nil && t != nil {
+			// The activity and notifications below see the merged list as
+			// what this request set.
+			req.AssigneeIDs = dto.OptionalUUIDSlice{Set: true, Value: t.AssigneeIDs}
+		}
+	} else {
+		t, err = h.svc.UpdateTask(ctx, projectID, taskID, in)
+	}
 	if err != nil {
-		presenter.Error(w, r, err)
-		return
+		return nil, err
 	}
 
 	// Record which fields this PATCH explicitly touched (best-effort) — see
@@ -1546,7 +1580,7 @@ func (h *TaskHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(userSetFieldKeys) > 0 {
-			if err := h.autofillRepo.RecordUserSetFields(r.Context(), taskID, userSetFieldKeys); err != nil {
+			if err := h.autofillRepo.RecordUserSetFields(ctx, taskID, userSetFieldKeys); err != nil {
 				// Best-effort — see the identical comment in CreateTask.
 				slog.Warn("task handler: failed to record user-set fields", "task_id", taskID, "err", err)
 			}
@@ -1554,11 +1588,11 @@ func (h *TaskHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Record update activity (best-effort).
-	if actorID, ok := middleware.ActorIDFromContext(r.Context()); ok && oldTask != nil {
-		changes := h.taskChangedFields(r.Context(), oldTask, req)
+	if actorID, ok := middleware.ActorIDFromContext(ctx); ok && oldTask != nil {
+		changes := h.taskChangedFields(ctx, oldTask, req)
 		if len(changes) > 0 {
 			content, _ := json.Marshal(map[string]any{"changes": changes})
-			_ = h.activitySvc.RecordActivity(r.Context(), taskdom.RecordActivityInput{
+			_ = h.activitySvc.RecordActivity(ctx, taskdom.RecordActivityInput{
 				TaskID:       taskID,
 				ProjectID:    projectID,
 				ActorID:      &actorID,
@@ -1581,7 +1615,7 @@ func (h *TaskHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 				if _, alreadyAssigned := oldSet[memberID]; alreadyAssigned {
 					continue
 				}
-				_ = events.PublishAssignmentChanged(r.Context(), h.publisher, taskID, projectID, memberID, nil, actorID, nil)
+				_ = events.PublishAssignmentChanged(ctx, h.publisher, taskID, projectID, memberID, nil, actorID, nil)
 			}
 		}
 
@@ -1590,12 +1624,23 @@ func (h *TaskHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		// notificationSvc.NotifyTaskDescriptionMentioned's doc comment).
 		if h.notificationSvc != nil && req.Description.Set && req.Description.Value != nil {
 			for _, mentionedID := range newlyMentionedUserIDs(oldTask.Description, req.Description.Value) {
-				h.notificationSvc.NotifyTaskDescriptionMentioned(r.Context(), mentionedID, actorID, projectID, taskID)
+				h.notificationSvc.NotifyTaskDescriptionMentioned(ctx, mentionedID, actorID, projectID, taskID)
 			}
 		}
 	}
 
-	presenter.OK(w, r, dto.TaskFromEntity(t))
+	return t, nil
+}
+
+// mergeAssignees returns current with each of added that it lacks appended.
+func mergeAssignees(current, added []uuid.UUID) []uuid.UUID {
+	out := append([]uuid.UUID{}, current...)
+	for _, id := range added {
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // taskChangedFields compares the old task snapshot against the patch request
@@ -1804,14 +1849,22 @@ func (h *TaskHandler) DeleteTask(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
-	if err := h.svc.DeleteTask(r.Context(), projectID, taskID); err != nil {
+	if err := h.deleteTask(r.Context(), projectID, taskID); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
 
-	// Record deletion activity (best-effort).
-	if actorID, ok := middleware.ActorIDFromContext(r.Context()); ok {
-		_ = h.activitySvc.RecordActivity(r.Context(), taskdom.RecordActivityInput{
+	presenter.OK(w, r, map[string]any{"message": "task deleted"})
+}
+
+// deleteTask deletes one task and records the task.deleted activity
+// (best-effort). DELETE /tasks/{taskId} and the bulk delete share it.
+func (h *TaskHandler) deleteTask(ctx context.Context, projectID, taskID uuid.UUID) error {
+	if err := h.svc.DeleteTask(ctx, projectID, taskID); err != nil {
+		return err
+	}
+	if actorID, ok := middleware.ActorIDFromContext(ctx); ok {
+		_ = h.activitySvc.RecordActivity(ctx, taskdom.RecordActivityInput{
 			TaskID:       taskID,
 			ProjectID:    projectID,
 			ActorID:      &actorID,
@@ -1819,8 +1872,124 @@ func (h *TaskHandler) DeleteTask(w http.ResponseWriter, r *http.Request) {
 			Content:      json.RawMessage(`{}`),
 		})
 	}
+	return nil
+}
 
-	presenter.OK(w, r, map[string]any{"message": "task deleted"})
+// BulkUpdateTasks handles POST /projects/:projectId/tasks/bulk-update: one
+// change applied to every task named in task_ids, each exactly as PATCH
+// /tasks/{taskId} would apply it (validation, activity, notifications). The
+// route's gate has already authorized every task, so a task fails here only
+// for a reason of its own (it is blocked by an open task, an epic cannot get a
+// parent, it was deleted meanwhile); the others are still changed, and the
+// response lists both.
+func (h *TaskHandler) BulkUpdateTasks(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.BulkUpdateTasksRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	ids, err := bulkTaskIDs(req.TaskIDs)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.AssigneeIDs.Set && len(req.AddAssigneeIDs) > 0 {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "set either assignee_ids or add_assignee_ids, not both"))
+		return
+	}
+	update := req.TaskUpdate()
+	if !bulkUpdateChangesAnything(update, req.AddAssigneeIDs) {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "no change to apply"))
+		return
+	}
+
+	resp := dto.BulkUpdateTasksResponse{Updated: []dto.TaskResponse{}, Failed: []dto.BulkTaskFailure{}}
+	for _, id := range ids {
+		if err := r.Context().Err(); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		t, err := h.updateTask(r.Context(), projectID, id, update, nil, req.AddAssigneeIDs)
+		if err != nil {
+			resp.Failed = append(resp.Failed, bulkFailure(r, id, err))
+			continue
+		}
+		resp.Updated = append(resp.Updated, dto.TaskFromEntity(t))
+	}
+	presenter.OK(w, r, resp)
+}
+
+// BulkDeleteTasks handles POST /projects/:projectId/tasks/bulk-delete: deletes
+// every task named in task_ids as DELETE /tasks/{taskId} would, and lists the
+// ones it deleted and the ones it could not.
+func (h *TaskHandler) BulkDeleteTasks(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.BulkDeleteTasksRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	ids, err := bulkTaskIDs(req.TaskIDs)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	resp := dto.BulkDeleteTasksResponse{Deleted: []uuid.UUID{}, Failed: []dto.BulkTaskFailure{}}
+	for _, id := range ids {
+		if err := r.Context().Err(); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		if err := h.deleteTask(r.Context(), projectID, id); err != nil {
+			resp.Failed = append(resp.Failed, bulkFailure(r, id, err))
+			continue
+		}
+		resp.Deleted = append(resp.Deleted, id)
+	}
+	presenter.OK(w, r, resp)
+}
+
+// bulkTaskIDs checks a bulk request's task ids (one at least, at most
+// taskdom.MaxBulkTasks) and returns them without repeats, in request order.
+func bulkTaskIDs(ids []uuid.UUID) ([]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return nil, apierr.New(apierr.CodeBadRequest, "task_ids is required")
+	}
+	if len(ids) > taskdom.MaxBulkTasks {
+		return nil, apierr.New(apierr.CodeBadRequest, fmt.Sprintf("at most %d tasks per request", taskdom.MaxBulkTasks))
+	}
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+// bulkUpdateChangesAnything reports whether a bulk update sets any field.
+func bulkUpdateChangesAnything(u dto.UpdateTaskRequest, add []uuid.UUID) bool {
+	return u.TaskTypeID.Set || u.StatusID.Set || u.SprintID.Set || u.ParentTaskID.Set ||
+		u.Importance != nil || u.StoryPoints.Set || u.AssigneeIDs.Set || len(add) > 0 ||
+		u.CustomFields != nil || u.StartDate.Set || u.DueDate.Set
+}
+
+// bulkFailure describes why one task of a bulk request was not changed, as a
+// single request for it would have answered.
+func bulkFailure(r *http.Request, id uuid.UUID, err error) dto.BulkTaskFailure {
+	code, msg, details := presenter.ErrorFields(r, err)
+	return dto.BulkTaskFailure{TaskID: id, ErrorCode: code, Error: msg, ErrorDetails: details}
 }
 
 // --- helpers ----------------------------------------------------------------
