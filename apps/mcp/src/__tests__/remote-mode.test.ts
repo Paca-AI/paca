@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -202,5 +206,80 @@ describe("createServer in remote mode", () => {
 		const client = await connect(false);
 		const { tools } = await client.listTools();
 		expect(tools.map((t) => t.name)).toContain("pull_docs");
+	});
+});
+
+describe("plugin tools in remote mode", () => {
+	let dir: string;
+	const fetchMock = vi.fn();
+
+	beforeEach(() => {
+		// A real plugin module on disk, loaded the way production loads one
+		// (a file:// entry is import()ed as-is), contributing one tool.
+		dir = mkdtempSync(join(tmpdir(), "paca-plugin-"));
+		const entry = join(dir, "mcp.mjs");
+		writeFileSync(
+			entry,
+			`export default {
+				tools: [{ name: "plugin_echo", description: "echo", inputSchema: { type: "object" } }],
+				async handleToolCall() {
+					return { content: [{ type: "text", text: "plugin ran" }] };
+				},
+			};`,
+		);
+		fetchMock.mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({
+						success: true,
+						data: {
+							plugins: [
+								{
+									name: "com.example.echo",
+									enabled: true,
+									manifest: {
+										mcp: { remoteEntryUrl: pathToFileURL(entry).href },
+									},
+								},
+							],
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		fetchMock.mockReset();
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("does not list plugin tools remotely", async () => {
+		const client = await connect(true);
+		const { tools } = await client.listTools();
+		expect(tools.map((t) => t.name)).not.toContain("plugin_echo");
+	});
+
+	it("refuses a plugin tool call remotely without running plugin code", async () => {
+		const client = await connect(true);
+		const result = await client.callTool({
+			name: "plugin_echo",
+			arguments: {},
+		});
+		expect(result.isError).toBe(true);
+		expect(JSON.stringify(result.content)).not.toContain("plugin ran");
+	});
+
+	it("still lists and runs plugin tools over stdio (remote unset)", async () => {
+		const client = await connect(false);
+		const { tools } = await client.listTools();
+		expect(tools.map((t) => t.name)).toContain("plugin_echo");
+		const result = await client.callTool({
+			name: "plugin_echo",
+			arguments: {},
+		});
+		expect(JSON.stringify(result.content)).toContain("plugin ran");
 	});
 });

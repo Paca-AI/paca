@@ -13,7 +13,11 @@ import {
 	PacaAPITaskExtendedClient,
 	PacaAPIViewsClient,
 } from "./api/index.js";
-import { loadPlugins, type PluginContextSection } from "./plugin-loader.js";
+import {
+	loadPlugins,
+	type PluginContextSection,
+	PluginRegistry,
+} from "./plugin-loader.js";
 import { GIT_TOOL_NAMES } from "./tools/git-tools.js";
 import { getAllTools, handleToolCall } from "./tools/index.js";
 import { LOCAL_ONLY_TOOL_NAMES } from "./tools/remote-safety.js";
@@ -48,7 +52,12 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 
 	// Load plugin MCP modules from the Paca API.
 	// Failures for individual plugins are logged and skipped.
-	const pluginRegistry = await loadPlugins(config);
+	// Remote mode loads none: plugin code runs in this process, and nothing
+	// yet says which plugin tools are safe to serve to a remote caller, so
+	// plugin tools (and their context hooks) stay local-only until it does.
+	const pluginRegistry = config.remote
+		? new PluginRegistry([])
+		: await loadPlugins(config);
 
 	const clients = {
 		apiClient,
