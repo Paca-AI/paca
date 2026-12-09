@@ -2177,6 +2177,14 @@
 		"loadingMore": "Đang tải…"
 	},
 	"board": {
+		"agentQueued": {
+			"named": "Nhiệm vụ này đang trong hàng đợi của {{name}}",
+			"unnamed": "Nhiệm vụ này đang trong hàng đợi của một agent"
+		},
+		"agentWorking": {
+			"named": "{{name}} đang xử lý nhiệm vụ này",
+			"unnamed": "Một agent đang xử lý nhiệm vụ này"
+		},
 		"common": {
 			"none": "Không có"
 		},

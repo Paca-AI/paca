@@ -2177,6 +2177,14 @@
 		"loadingMore": "불러오는 중…"
 	},
 	"board": {
+		"agentQueued": {
+			"named": "이 작업이 {{name}}의 대기열에 있습니다",
+			"unnamed": "이 작업이 에이전트의 대기열에 있습니다"
+		},
+		"agentWorking": {
+			"named": "{{name}}이(가) 이 작업을 진행하고 있습니다",
+			"unnamed": "에이전트가 이 작업을 진행하고 있습니다"
+		},
 		"common": {
 			"none": "없음"
 		},

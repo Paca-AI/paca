@@ -51,6 +51,7 @@ import {
 	PRIORITY_LEVELS,
 } from "./priority";
 import { TaskSelectionCheckbox } from "./selection-checkbox";
+import { TaskAgentIndicator } from "./task-agent-indicator";
 import {
 	preventShiftTextSelection,
 	SELECTABLE_TASK_ATTR,
@@ -924,6 +925,7 @@ export function TaskRow({
 				<span className="min-w-12 truncate text-sm font-medium text-foreground">
 					{task.title}
 				</span>
+				<TaskAgentIndicator projectId={task.project_id} taskId={task.id} />
 				{subtasks && subtaskCount > 0 && (
 					<span
 						title={t("board.subtasks.progress", {

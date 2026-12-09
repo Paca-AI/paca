@@ -51,6 +51,7 @@ import {
 	PRIORITY_LEVELS,
 } from "./priority";
 import { TaskSelectionCheckbox } from "./selection-checkbox";
+import { TaskAgentIndicator } from "./task-agent-indicator";
 import {
 	preventShiftTextSelection,
 	SELECTABLE_TASK_ATTR,
@@ -743,12 +744,13 @@ export function TaskCard({
 			)}
 
 			{(taskIdPrefix || task.task_number > 0) && (
-				<div className="mb-1 flex items-center">
+				<div className="mb-1 flex items-center gap-1.5">
 					<span className="font-[JetBrains_Mono,monospace] text-xs font-semibold text-muted-foreground/90 tracking-wide">
 						{taskIdPrefix
 							? `${taskIdPrefix}-${task.task_number}`
 							: `#${task.task_number}`}
 					</span>
+					<TaskAgentIndicator projectId={task.project_id} taskId={task.id} />
 				</div>
 			)}
 

@@ -2178,6 +2178,14 @@
 		"loadingMore": "Loading…"
 	},
 	"board": {
+		"agentQueued": {
+			"named": "{{name}} has this task in its queue",
+			"unnamed": "An agent has this task in its queue"
+		},
+		"agentWorking": {
+			"named": "{{name}} is working on this task",
+			"unnamed": "An agent is working on this task"
+		},
 		"common": {
 			"none": "None"
 		},

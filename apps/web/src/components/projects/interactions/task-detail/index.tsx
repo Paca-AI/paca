@@ -28,6 +28,7 @@ import { useCurrentContextStore } from "@/lib/shortcuts/current-context-store";
 import { cleanBlocks, cn } from "@/lib/utils";
 import { getTaskTypeIconComponent } from "../../task-types/task-type-icons";
 import { getPriority } from "../priority";
+import { TaskAgentChip } from "../task-agent-indicator";
 import type { EpicsPagination } from "../view-utils";
 import { TaskActivityPane as ActivityPane } from "./activity-pane";
 import { AttachmentsSection } from "./attachments-section";
@@ -367,6 +368,7 @@ export function TaskDetailModal({
 										{status.name}
 									</span>
 								)}
+								<TaskAgentChip projectId={task.project_id} taskId={task.id} />
 							</div>
 
 							{editingTitle ? (

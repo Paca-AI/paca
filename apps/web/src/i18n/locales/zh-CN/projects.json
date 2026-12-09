@@ -2177,6 +2177,14 @@
 		"loadingMore": "加载中…"
 	},
 	"board": {
+		"agentQueued": {
+			"named": "此任务在 {{name}} 的队列中",
+			"unnamed": "此任务在智能体的队列中"
+		},
+		"agentWorking": {
+			"named": "{{name}} 正在处理此任务",
+			"unnamed": "智能体正在处理此任务"
+		},
 		"common": {
 			"none": "无"
 		},

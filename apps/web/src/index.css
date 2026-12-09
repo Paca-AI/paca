@@ -422,6 +422,20 @@ a {
 	}
 }
 
+/* The bot on a task an agent is working on: fades down to 30% and back. */
+.agent-working-blink {
+	animation: agent-working-blink 900ms ease-in-out infinite alternate;
+}
+
+@keyframes agent-working-blink {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0.3;
+	}
+}
+
 .site-footer {
 	border-top: 1px solid var(--line);
 	background: color-mix(in oklab, var(--header-bg) 84%, transparent 16%);

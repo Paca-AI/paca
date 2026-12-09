@@ -1784,6 +1784,26 @@ export const conversationsQueryOptions = (
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 	});
 
+// The largest page the conversation list endpoint serves.
+const ACTIVE_CONVERSATIONS_PAGE_SIZE = 200;
+
+// The project's queued and running conversations in one page: what the task
+// views read to mark the tasks an agent is working on, or is about to. The
+// key sits under ["projects", projectId, "conversations"], so the "agent.*"
+// invalidation that keeps the conversation list live refreshes this too. The
+// stale time keeps the many rows and cards that read it from each refetching
+// on mount.
+export const activeConversationsQueryOptions = (projectId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "conversations", "active"],
+		queryFn: () =>
+			listConversations(projectId, {
+				statuses: ["queued", "running"],
+				pageSize: ACTIVE_CONVERSATIONS_PAGE_SIZE,
+			}),
+		staleTime: 30_000,
+	});
+
 export const conversationQueryOptions = (
 	projectId: string,
 	conversationId: string,
