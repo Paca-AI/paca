@@ -3041,7 +3041,13 @@
 				"skipped": "Ignorado (já aplicado)"
 			},
 			"startedAt": "Iniciado {{time}}",
-			"viewSteps": "Ver etapas"
+			"viewSteps": "Ver etapas",
+			"step": {
+				"executedAt": "Executado {{time}}",
+				"output": "Saída",
+				"input": "Entrada",
+				"truncated": "Mostrando os primeiros {{limit}} caracteres"
+			}
 		},
 		"dependencyMap": {
 			"title": "Mapa de dependências",

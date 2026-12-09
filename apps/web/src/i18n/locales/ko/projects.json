@@ -3038,7 +3038,13 @@
 				"skipped": "건너뜀 (이미 적용됨)"
 			},
 			"startedAt": "{{time}}에 시작됨",
-			"viewSteps": "단계 보기"
+			"viewSteps": "단계 보기",
+			"step": {
+				"executedAt": "{{time}}에 실행됨",
+				"output": "출력",
+				"input": "입력",
+				"truncated": "처음 {{limit}}자를 표시합니다"
+			}
 		},
 		"dependencyMap": {
 			"title": "종속성 맵",

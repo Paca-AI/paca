@@ -3038,7 +3038,13 @@
 				"skipped": "已跳过（已应用）"
 			},
 			"startedAt": "开始于 {{time}}",
-			"viewSteps": "查看步骤"
+			"viewSteps": "查看步骤",
+			"step": {
+				"executedAt": "执行于 {{time}}",
+				"output": "输出",
+				"input": "输入",
+				"truncated": "仅显示前 {{limit}} 个字符"
+			}
 		},
 		"dependencyMap": {
 			"title": "依赖关系图",
