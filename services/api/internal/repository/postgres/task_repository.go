@@ -476,11 +476,11 @@ const taskCols = `id, project_id, task_number, task_type_id, status_id, sprint_i
 	title, description, importance, story_points, reporter_id,
 	custom_fields, start_date, due_date, tags, created_at, updated_at, deleted_at, assignment_mode, version`
 
-// applyTaskFilter adds WHERE predicates for all TaskFilter fields.
-// b is the shared queryBuilder; the base "project_id = $1 AND deleted_at IS NULL" clause is already set.
 // applyEpicFilter keeps the tasks that sit under one of filter.EpicIDs, or
 // under no Epic at all (filter.EpicNull), walking parent_task_id at most
 // EpicDepth levels. The depth bound also ends the walk on a parent cycle.
+// The walk follows a parent link only between tasks of one project, so a row
+// whose parent sits in another project is treated as having no parent.
 func applyEpicFilter(b *queryBuilder, filter taskdom.TaskFilter) {
 	if len(filter.EpicIDs) == 0 && !filter.EpicNull {
 		return
@@ -504,11 +504,12 @@ func applyEpicFilter(b *queryBuilder, filter taskdom.TaskFilter) {
 		b.args = append(b.args, depth)
 		parts = append(parts, `tasks.id IN (
 			WITH RECURSIVE epic_tree AS (
-				SELECT c.id, 1 AS depth FROM tasks c
+				SELECT c.id, c.project_id, 1 AS depth FROM tasks c
+				JOIN tasks e ON e.id = c.parent_task_id AND e.project_id = c.project_id
 				WHERE c.parent_task_id IN (`+strings.Join(placeholders, ",")+`) AND c.deleted_at IS NULL
 				UNION ALL
-				SELECT c.id, et.depth + 1 FROM tasks c
-				JOIN epic_tree et ON c.parent_task_id = et.id
+				SELECT c.id, c.project_id, et.depth + 1 FROM tasks c
+				JOIN epic_tree et ON c.parent_task_id = et.id AND c.project_id = et.project_id
 				WHERE et.depth < `+depthP+` AND c.deleted_at IS NULL
 			)
 			SELECT id FROM epic_tree)`)
@@ -518,11 +519,11 @@ func applyEpicFilter(b *queryBuilder, filter taskdom.TaskFilter) {
 		b.args = append(b.args, depth)
 		parts = append(parts, `NOT EXISTS (
 			WITH RECURSIVE ancestors AS (
-				SELECT p.parent_task_id, p.task_type_id, 1 AS depth FROM tasks p
-				WHERE p.id = tasks.parent_task_id AND p.deleted_at IS NULL
+				SELECT p.parent_task_id, p.task_type_id, p.project_id, 1 AS depth FROM tasks p
+				WHERE p.id = tasks.parent_task_id AND p.project_id = tasks.project_id AND p.deleted_at IS NULL
 				UNION ALL
-				SELECT p.parent_task_id, p.task_type_id, a.depth + 1 FROM tasks p
-				JOIN ancestors a ON p.id = a.parent_task_id
+				SELECT p.parent_task_id, p.task_type_id, p.project_id, a.depth + 1 FROM tasks p
+				JOIN ancestors a ON p.id = a.parent_task_id AND p.project_id = a.project_id
 				WHERE a.depth < `+depthP+` AND p.deleted_at IS NULL
 			)
 			SELECT 1 FROM ancestors a
@@ -532,6 +533,8 @@ func applyEpicFilter(b *queryBuilder, filter taskdom.TaskFilter) {
 	b.whereClauses = append(b.whereClauses, "("+strings.Join(parts, " OR ")+")")
 }
 
+// applyTaskFilter adds WHERE predicates for all TaskFilter fields.
+// b is the shared queryBuilder; the base "project_id = $1 AND deleted_at IS NULL" clause is already set.
 func applyTaskFilter(b *queryBuilder, filter taskdom.TaskFilter) {
 	switch {
 	case filter.ParentTaskID != nil:
