@@ -127,3 +127,32 @@ func TestRuntime_RunawayCallDoesNotStallTheGoRuntime(t *testing.T) {
 	}
 	<-done
 }
+
+// The payload write runs the plugin's own paca_malloc. A plugin whose
+// allocator loops must be terminated at MaxCallDuration like a looping export,
+// and the next call must work on a fresh instance (whose allocator is sane).
+func TestRuntime_RunawayAllocatorIsTerminatedAndInstanceReplaced(t *testing.T) {
+	rt := loadFetchPluginWithCallLimit(t, 300*time.Millisecond)
+	if _, err := rt.callExport(context.Background(), fetchPluginName, "ArmSpinningMalloc", []byte("x")); err != nil {
+		t.Fatalf("arm: %v", err)
+	}
+	inst := instanceFor(rt, fetchPluginName)
+	inst.mu.Lock()
+	armed := inst.mod
+	inst.mu.Unlock()
+
+	start := time.Now()
+	req, _ := json.Marshal(map[string]any{"method": "GET", "url": "https://" + fetchTestHost + "/x"})
+	if _, err := rt.callExport(context.Background(), fetchPluginName, "Fetch", req); err == nil {
+		t.Fatal("a call whose payload write loops returned without error")
+	}
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Fatalf("looping allocator ran %v, want about the 300ms MaxCallDuration", elapsed)
+	}
+	if !armed.IsClosed() {
+		t.Fatal("the instance whose allocator looped is still open")
+	}
+	if env := fetchThroughRuntime(t, rt); env.Status != http.StatusOK {
+		t.Fatalf("call after the looping write: %+v", env)
+	}
+}

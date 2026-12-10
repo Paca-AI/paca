@@ -66,7 +66,7 @@ func (r *Runtime) registerPasswordSetTokenFunction(b wazero.HostModuleBuilder, p
 				m.Memory().WriteUint32Le(uint32(stack[3]), uint32(ptrLen[1]))
 			}
 			writeErr := func(msg string) {
-				writeBack(writeJSONResult(m, passwordSetTokenIssueResult{Error: msg}))
+				writeBack(writeJSONResult(ctx, m, passwordSetTokenIssueResult{Error: msg}))
 			}
 
 			if !hasPermission(p.Manifest.Permissions, "users.password_set_token.issue") {
@@ -107,7 +107,7 @@ func (r *Runtime) registerPasswordSetTokenFunction(b wazero.HostModuleBuilder, p
 				}
 				return
 			}
-			writeBack(writeJSONResult(m, passwordSetTokenIssueResult{
+			writeBack(writeJSONResult(ctx, m, passwordSetTokenIssueResult{
 				Token:     token,
 				ExpiresAt: expiresAt.UTC().Format(time.RFC3339),
 			}))
