@@ -184,7 +184,8 @@
       "MiniMax-M2.5-highspeed",
       "MiniMax-M2.7",
       "MiniMax-M2.7-highspeed",
-      "MiniMax-M3"
+      "MiniMax-M3",
+      "MiniMax-M4"
     ],
     "base_url": "https://api.minimax.io/anthropic"
   },
