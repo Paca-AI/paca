@@ -8,6 +8,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	type AgentConversation,
 	activeConversationsQueryOptions,
@@ -22,12 +23,16 @@ interface TaskAgentActivity {
 	conversationId: string;
 }
 
-/** The task's running conversation, or else its queued one. */
+/** The task's running conversation, or else its queued one; when `agentIds`
+ *  is given, only those agents' conversations count. */
 function taskAgentActivity(
 	conversations: AgentConversation[],
 	taskId: string,
+	agentIds?: string[],
 ): TaskAgentActivity | null {
-	const own = conversations.filter((c) => c.task_id === taskId);
+	const own = conversations.filter(
+		(c) => c.task_id === taskId && (!agentIds || agentIds.includes(c.agent_id)),
+	);
 	const active =
 		own.find((c) => c.status === "running") ??
 		own.find((c) => c.status === "queued");
@@ -41,14 +46,17 @@ function taskAgentActivity(
 
 /** The agent conversation in progress for a task, if any: null for a task no
  *  queued or running conversation was started for, and for a user who may not
- *  read the conversations. */
+ *  read the conversations, for whom they are not requested at all. */
 function useTaskAgentActivity(
 	projectId: string,
 	taskId: string,
+	agentIds?: string[],
 ): TaskAgentActivity | null {
+	const { hasProjectPermission } = useProjectPermissions(projectId);
 	const { data = null } = useQuery({
 		...activeConversationsQueryOptions(projectId),
-		select: (page) => taskAgentActivity(page.items, taskId),
+		enabled: hasProjectPermission("conversations:read"),
+		select: (page) => taskAgentActivity(page.items, taskId, agentIds),
 	});
 	return data;
 }
@@ -79,8 +87,8 @@ function ActivityBot({ state }: { state: TaskAgentActivity["state"] }) {
 interface TaskAgentIndicatorProps {
 	projectId: string;
 	taskId: string;
-	/** Show the bot only when the agent at work is one of these (the task
-	 *  detail's Assignees row, where it sits next to the assignees' names). */
+	/** Count only these agents' conversations (the task detail's Assignees
+	 *  row, where the bot sits next to the assignees' names). */
 	agentIds?: string[];
 	className?: string;
 }
@@ -94,9 +102,8 @@ export function TaskAgentIndicator({
 	agentIds,
 	className,
 }: TaskAgentIndicatorProps) {
-	const activity = useTaskAgentActivity(projectId, taskId);
+	const activity = useTaskAgentActivity(projectId, taskId, agentIds);
 	if (!activity) return null;
-	if (agentIds && !agentIds.includes(activity.agentId)) return null;
 	return (
 		<IndicatorBot
 			projectId={projectId}

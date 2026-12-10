@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentConversation } from "@/lib/agent-api";
 import { TaskAgentChip, TaskAgentIndicator } from "./task-agent-indicator";
 
@@ -33,13 +33,17 @@ vi.mock("@/lib/api-client", () => ({
 	apiClient: { instance: { get: mockGet } },
 }));
 
-/** Answers the conversation list with `conversations` (or fails it) and the
- *  agent lookup with `agents`. */
+/** Answers the conversation list with `conversations` (or fails it), the
+ *  agent lookup with `agents`, and the caller's permissions with `actions`. */
 function serve(
 	conversations: AgentConversation[] | Error,
 	agents: { id: string; name: string }[] = [],
+	actions: string[] = ["conversations:read"],
 ) {
 	mockGet.mockImplementation(async (url: string) => {
+		if (url.endsWith("/members/me/permissions")) {
+			return { data: { data: { actions } } };
+		}
 		if (url.endsWith("/conversations")) {
 			if (conversations instanceof Error) throw conversations;
 			return { data: { data: page(conversations) } };
@@ -50,6 +54,11 @@ function serve(
 
 const conversationCalls = () =>
 	mockGet.mock.calls.filter(([url]) => String(url).endsWith("/conversations"));
+
+const permissionCalls = () =>
+	mockGet.mock.calls.filter(([url]) =>
+		String(url).endsWith("/members/me/permissions"),
+	);
 
 function wrapper({ children }: { children: ReactNode }) {
 	const qc = new QueryClient({
@@ -179,6 +188,67 @@ describe("TaskAgentIndicator", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(container.firstChild).toBeNull();
 	});
+
+	it("does not ask for the conversations of a user who may not read them", async () => {
+		serve([conversation("c1", "task-1")], [], ["tasks:read"]);
+		const { container } = render(
+			<TaskAgentIndicator projectId="proj-1" taskId="task-1" />,
+			{ wrapper },
+		);
+		await vi.waitFor(() => expect(permissionCalls()).toHaveLength(1));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(conversationCalls()).toHaveLength(0);
+		expect(container.firstChild).toBeNull();
+	});
+});
+
+describe("TaskAgentIndicator on a queued conversation", () => {
+	beforeEach(() => {
+		mockGet.mockReset();
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("reads the list again and blinks once the conversation is running", async () => {
+		serve([conversation("c1", "task-1", "agent-1", "queued")]);
+		render(<TaskAgentIndicator projectId="proj-1" taskId="task-1" />, {
+			wrapper,
+		});
+		await screen.findByRole("img", {
+			name: "An agent has this task in its queue",
+		});
+
+		serve([conversation("c1", "task-1", "agent-1", "running")]);
+		await vi.advanceTimersByTimeAsync(15_000);
+
+		const bot = await screen.findByRole("img", {
+			name: "An agent is working on this task",
+		});
+		expect(bot.querySelector(".agent-working-blink")).not.toBeNull();
+		expect(conversationCalls()).toHaveLength(2);
+	});
+
+	it("stops reading the list again once nothing is queued", async () => {
+		serve([conversation("c1", "task-1", "agent-1", "queued")]);
+		render(<TaskAgentIndicator projectId="proj-1" taskId="task-1" />, {
+			wrapper,
+		});
+		await screen.findByRole("img", {
+			name: "An agent has this task in its queue",
+		});
+
+		serve([conversation("c1", "task-1", "agent-1", "running")]);
+		await vi.advanceTimersByTimeAsync(15_000);
+		await screen.findByRole("img", {
+			name: "An agent is working on this task",
+		});
+		await vi.advanceTimersByTimeAsync(60_000);
+
+		expect(conversationCalls()).toHaveLength(2);
+	});
 });
 
 describe("TaskAgentIndicator limited to some agents", () => {
@@ -197,6 +267,26 @@ describe("TaskAgentIndicator limited to some agents", () => {
 			{ wrapper },
 		);
 		expect(await screen.findByRole("img")).toBeDefined();
+	});
+
+	it("shows one of them queued while another agent is running", async () => {
+		serve([
+			conversation("c1", "task-1", "agent-1", "queued"),
+			conversation("c2", "task-1", "agent-2", "running"),
+		]);
+		render(
+			<TaskAgentIndicator
+				projectId="proj-1"
+				taskId="task-1"
+				agentIds={["agent-1"]}
+			/>,
+			{ wrapper },
+		);
+		expect(
+			await screen.findByRole("img", {
+				name: "An agent has this task in its queue",
+			}),
+		).toBeDefined();
 	});
 
 	it("shows nothing when it is another agent", async () => {
