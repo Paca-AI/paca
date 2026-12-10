@@ -1242,10 +1242,7 @@ export function GanttView({
 						className="pointer-events-none absolute inset-0 z-30"
 						data-testid="gantt-task-column-resize-overlay"
 					>
-						<div
-							className="sticky left-0 h-full"
-							style={{ width: leftColW }}
-						>
+						<div className="sticky left-0 h-full" style={{ width: leftColW }}>
 							<PaneResizeHandle
 								config={GANTT_TASK_PANE}
 								pane={taskPane}
