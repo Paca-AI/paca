@@ -154,7 +154,7 @@ func buildPrompt(in promptInput) string {
 
 	if text := strings.TrimSpace(ev.Text); text != "" {
 		if len(text) > maxEventText {
-			text = text[:maxEventText] + "\n[…truncated; read the rest with the tools]"
+			text = strings.ToValidUTF8(text[:maxEventText], "") + "\n[…truncated; read the rest with the tools]"
 		}
 		b.WriteString("\n")
 		b.WriteString(fenceText("message from "+ev.Actor.Login, text))
