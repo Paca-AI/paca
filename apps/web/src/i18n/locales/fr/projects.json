@@ -474,7 +474,7 @@
 				"parallelismLimitHint": "Combien de conversations de cet agent peuvent s'exécuter en même temps. Le travail supplémentaire attend dans une file jusqu'à ce qu'une place se libère — 1 par défaut, afin que les tickets soient traités un par un plutôt que de se disputer le même répertoire de travail.",
 				"parallelismLimitFixedHint": "Fixé à 1 pour cet agent — il travaille dans un répertoire partagé unique (le checkout local d'un agent ACP, ou un environnement par défaut statique), donc une seule conversation peut s'exécuter en toute sécurité à la fois.",
 				"assignedCommentTriggerLabel": "Réagir aux commentaires des tâches assignées",
-				"assignedCommentTriggerHint": "Désactivé par défaut. Une fois activé, un commentaire d'une personne sur une tâche assignée à cet agent démarre une conversation pour lui, sans @-mention. Les commentaires d'agents ou d'automatisations ne comptent jamais, et un commentaire qui mentionne déjà l'agent se déclenche comme d'habitude.",
+				"assignedCommentTriggerHint": "Désactivé par défaut. Une fois activé, un commentaire d'une personne sur une tâche assignée à cet agent démarre une conversation pour lui, sans @-mention. Les commentaires d'agents ou d'automatisations ne comptent jamais, et un commentaire qui mentionne déjà l'agent se déclenche comme d'habitude. Un commentaire qui mentionne quelqu'un d'autre lui est destiné et ne démarre rien.",
 				"assignedCommentWindowLabel": "Fenêtre de commentaires (minutes)",
 				"assignedCommentWindowHint": "Durée pendant laquelle les commentaires suivants sur la même tâche sont regroupés avant de démarrer la conversation, pour qu'une rafale de commentaires devienne un seul tour les contenant tous. 0 la démarre immédiatement.",
 				"environmentSection": "Environnement",

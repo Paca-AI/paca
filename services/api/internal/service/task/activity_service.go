@@ -334,8 +334,10 @@ func (s *ActivitySvc) startCommentConversation(ctx context.Context, projectID, a
 // event, so none of it runs on the request that posted the comment.
 // Nothing is queued for a comment by an agent or a service account (a
 // reply must never retrigger its author, and a bot posting through an API
-// key is not a person), nor for an agent the comment @-mentions, which
-// AddComment's mention path has already triggered.
+// key is not a person), nor for a comment that @-mentions anyone: it is
+// addressed to whoever it mentions. A mentioned agent is started by
+// AddComment's mention path, and an assignee the comment does not mention is
+// left out of it.
 //
 // An error means at least one agent is still undecided and the event has
 // to be delivered again; the agents queued before the error are not
@@ -354,6 +356,9 @@ func (s *ActivitySvc) HandleAssignedComment(ctx context.Context, projectID, task
 	if actor.MemberType != memberTypeHuman {
 		return 0, nil
 	}
+	if len(mentionpkg.ExtractTeamMentionsFromBlocks(content)) > 0 {
+		return 0, nil
+	}
 	task, err := s.taskRepo.FindTaskByID(ctx, taskID)
 	if errors.Is(err, taskdom.ErrTaskNotFound) {
 		return 0, nil
@@ -363,14 +368,6 @@ func (s *ActivitySvc) HandleAssignedComment(ctx context.Context, projectID, task
 	}
 	if task.ProjectID != projectID || len(task.AssigneeIDs) == 0 {
 		return 0, nil
-	}
-	// The web UI embeds agent_id as an agent mention's id (see
-	// handleMentions), so a mention is matched against the agent directly.
-	mentioned := map[uuid.UUID]bool{}
-	for _, m := range mentionpkg.ExtractTeamMentionsFromBlocks(content) {
-		if id, err := uuid.Parse(m.ID); err == nil {
-			mentioned[id] = true
-		}
 	}
 	message := extractTextFromBlocks(content)
 	queued := 0
@@ -382,7 +379,7 @@ func (s *ActivitySvc) HandleAssignedComment(ctx context.Context, projectID, task
 		if err != nil {
 			return queued, err
 		}
-		if !assignee.IsAgent() || assignee.AgentID == nil || mentioned[*assignee.AgentID] {
+		if !assignee.IsAgent() || assignee.AgentID == nil {
 			continue
 		}
 		agent, err := s.agents.FindAgentByID(ctx, *assignee.AgentID)

@@ -699,6 +699,63 @@ func TestActivitySvc_AssignedComment_AlreadyMentioned_TriggersOnce(t *testing.T)
 	}
 }
 
+// A comment addressed to another agent starts that agent through the mention
+// path, and must not also start the agent assigned to the task.
+func TestActivitySvc_AssignedComment_MentionsAnotherAgent_OnlyThatAgentStarts(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 0})
+	reviewerID, reviewerMemberID := uuid.New(), uuid.New()
+	reviewer := &projectdom.ProjectMember{ID: reviewerMemberID, MemberType: "agent", AgentID: &reviewerID}
+	f.byUser[reviewerID] = reviewer
+	f.byID[reviewerMemberID] = reviewer
+
+	f.comment(t, f.humanID, teamMentionContent(reviewerID))
+
+	if n := f.fire(t); n != 0 || len(f.pending.rows) != 0 {
+		t.Fatalf("expected nothing queued for the assigned agent, got fired=%d rows=%d", n, len(f.pending.rows))
+	}
+	if len(f.trigger.calls) != 1 || f.trigger.calls[0] != reviewerID {
+		t.Fatalf("expected one trigger call, for the mentioned agent, got %v", f.trigger.calls)
+	}
+}
+
+// A comment addressed to a person is not for the assigned agent either.
+func TestActivitySvc_AssignedComment_MentionsAPerson_DoesNothing(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 0})
+	colleagueID, colleagueMemberID := uuid.New(), uuid.New()
+	colleague := &projectdom.ProjectMember{ID: colleagueMemberID, MemberType: "human"}
+	f.byUser[colleagueID] = colleague
+	f.byID[colleagueMemberID] = colleague
+
+	f.comment(t, f.humanID, teamMentionContent(colleagueID))
+
+	if n := f.fire(t); n != 0 || len(f.trigger.calls) != 0 || len(f.pending.rows) != 0 {
+		t.Errorf("expected no trigger and nothing queued, got fired=%d calls=%v rows=%d", n, f.trigger.calls, len(f.pending.rows))
+	}
+}
+
+// A comment with a mention leaves an open batch alone: the earlier comments
+// in it were not addressed to anyone and still reach the assigned agent.
+func TestActivitySvc_AssignedComment_MentionDuringTheWindow_KeepsTheBatch(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
+	colleagueID, colleagueMemberID := uuid.New(), uuid.New()
+	colleague := &projectdom.ProjectMember{ID: colleagueMemberID, MemberType: "human"}
+	f.byUser[colleagueID] = colleague
+	f.byID[colleagueMemberID] = colleague
+
+	f.comment(t, f.humanID, textCommentContent("first"))
+	f.now = f.now.Add(30 * time.Second)
+	f.comment(t, f.humanID, teamMentionContent(colleagueID))
+
+	if len(f.pending.rows) != 1 {
+		t.Fatalf("expected the first comment's batch to stay, got %d rows", len(f.pending.rows))
+	}
+	for _, row := range f.pending.rows {
+		if row.CommentCount != 1 || row.Message != "first" {
+			t.Errorf("expected only the first comment in the batch, got count=%d message=%q", row.CommentCount, row.Message)
+		}
+	}
+}
+
 func TestActivitySvc_AssignedComment_Window_BatchesAndFires(t *testing.T) {
 	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
 
