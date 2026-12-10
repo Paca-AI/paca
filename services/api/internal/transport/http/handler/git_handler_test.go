@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -888,5 +890,61 @@ func TestGitHandler_TransientProviderMessageIsAttached(t *testing.T) {
 	// property of the transient path — do not cite it as coverage of one.
 	if rec := fail(gitdom.ErrProviderUnavailable); rec.Code != 503 || errCode(rec) != "GIT_PROVIDER_UNAVAILABLE" || strings.Contains(rec.Body.String(), "error_details") {
 		t.Fatalf("sentinel: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// captureLog swaps the default logger for a JSON one writing to a buffer for
+// the rest of the test. The handler tests in this package do not run in
+// parallel, so changing the global default is safe here.
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	buf := &bytes.Buffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return buf
+}
+
+func TestGitHandler_TransientFailureIsLoggedWithProviderMessage(t *testing.T) {
+	logs := captureLog(t)
+	actor, project := uuid.New(), uuid.New().String()
+	secret := "ghp_" + strings.Repeat("a", 36)
+	f := &fakeGitSvc{err: &gitprovider.Error{Code: gitprovider.CodeTransient, Message: "GitHub is temporarily unavailable " + secret}}
+	rec := serveGit(t, f, "GET", "/projects/"+project+"/git/repositories", "", &actor)
+	if rec.Code != 503 {
+		t.Fatalf("status %d", rec.Code)
+	}
+
+	var line map[string]any
+	for _, l := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
+		var m map[string]any
+		if json.Unmarshal([]byte(l), &m) == nil && m["msg"] == "git provider unavailable" {
+			line = m
+		}
+	}
+	if line == nil {
+		t.Fatalf("no 'git provider unavailable' line in %q", logs.String())
+	}
+	msg, _ := line["provider_message"].(string)
+	if !strings.HasPrefix(msg, "GitHub is temporarily unavailable") {
+		t.Fatalf("provider_message = %q", msg)
+	}
+	if strings.Contains(logs.String(), secret) {
+		t.Fatal("the logged message must be redacted like the response")
+	}
+	if line["method"] != "GET" || !strings.Contains(fmt.Sprint(line["route"]), "/git/repositories") || line["route"] == "/projects/"+project+"/git/repositories" {
+		t.Fatalf("want the route pattern, not the raw path: %v", line)
+	}
+}
+
+func TestGitHandler_OnlyTransientFailuresAreLogged(t *testing.T) {
+	logs := captureLog(t)
+	actor, project := uuid.New(), uuid.New().String()
+	for _, code := range []gitprovider.ErrorCode{gitprovider.CodeNotFound, gitprovider.CodeForbidden, gitprovider.CodeValidation, gitprovider.CodeRateLimited} {
+		f := &fakeGitSvc{err: &gitprovider.Error{Code: code, Message: "provider said no"}}
+		_ = serveGit(t, f, "GET", "/projects/"+project+"/git/repositories", "", &actor)
+	}
+	if strings.Contains(logs.String(), "git provider unavailable") {
+		t.Fatalf("non-transient failures must not log as unavailable: %q", logs.String())
 	}
 }
