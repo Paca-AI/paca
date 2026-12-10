@@ -24,6 +24,20 @@ async function main() {
 		process.exitCode = code;
 		return;
 	}
+	// Experimental and off by default: the remote (Streamable HTTP) mode,
+	// where each caller authenticates with their own API key. Dispatched
+	// before the PACA_API_KEY check below because it must not use one.
+	if (command === "serve-http") {
+		const { serveHttp } = await import("./http/server.js");
+		const server = await serveHttp();
+		console.error(`Paca MCP listening on ${JSON.stringify(server.address())}`);
+		for (const signal of ["SIGINT", "SIGTERM"] as const) {
+			process.once(signal, () => {
+				void server.shutdown().then(() => process.exit(0));
+			});
+		}
+		return;
+	}
 	if (process.argv.includes("--help") || process.argv.includes("-h")) {
 		const { USAGE } = await import("./cli/index.js");
 		console.log(USAGE);

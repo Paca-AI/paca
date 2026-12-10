@@ -13,9 +13,14 @@ import {
 	PacaAPITaskExtendedClient,
 	PacaAPIViewsClient,
 } from "./api/index.js";
-import { loadPlugins, type PluginContextSection } from "./plugin-loader.js";
+import {
+	loadPlugins,
+	type PluginContextSection,
+	PluginRegistry,
+} from "./plugin-loader.js";
 import { GIT_TOOL_NAMES } from "./tools/git-tools.js";
 import { getAllTools, handleToolCall } from "./tools/index.js";
+import { LOCAL_ONLY_TOOL_NAMES } from "./tools/remote-safety.js";
 import { WORKSPACE_TOOL_NAMES } from "./tools/workspace-tools.js";
 import type { PacaConfig } from "./types/index.js";
 
@@ -47,7 +52,12 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 
 	// Load plugin MCP modules from the Paca API.
 	// Failures for individual plugins are logged and skipped.
-	const pluginRegistry = await loadPlugins(config);
+	// Remote mode loads none: plugin code runs in this process, and nothing
+	// yet says which plugin tools are safe to serve to a remote caller, so
+	// plugin tools (and their context hooks) stay local-only until it does.
+	const pluginRegistry = config.remote
+		? new PluginRegistry([])
+		: await loadPlugins(config);
 
 	const clients = {
 		apiClient,
@@ -95,9 +105,11 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 		// a permission check: without a repo plugin these tools have no
 		// backend to call at all.
 		const hasRepoPlugins = (config.repoPluginIds?.length ?? 0) > 0;
-		const visibleCoreTools = hasRepoPlugins
-			? allCoreTools
-			: allCoreTools.filter((tool) => !REPO_TOOL_NAMES.has(tool.name));
+		const visibleCoreTools = allCoreTools.filter(
+			(tool) =>
+				(hasRepoPlugins || !REPO_TOOL_NAMES.has(tool.name)) &&
+				!(config.remote && LOCAL_ONLY_TOOL_NAMES.has(tool.name)),
+		);
 
 		return {
 			tools: [...visibleCoreTools, ...allPluginTools],
@@ -107,6 +119,20 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 	// Handler for executing tool calls
 	server.setRequestHandler(CallToolRequestSchema, async (request) => {
 		const { name, arguments: args } = request.params;
+
+		// A remote caller is never shown local-only tools; refuse them by name
+		// too, so a client that calls one anyway can't reach the server's disk.
+		if (config.remote && LOCAL_ONLY_TOOL_NAMES.has(name)) {
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Error: ${name} works on the machine the MCP server runs on, so it is not available over a remote connection. Use the local (stdio) Paca MCP server for it.`,
+					},
+				],
+				isError: true,
+			};
+		}
 
 		// Validate projectId in single-project mode
 		if (

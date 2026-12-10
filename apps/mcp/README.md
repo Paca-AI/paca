@@ -404,6 +404,50 @@ Plugin tools appear alongside core tools — there is no distinction from the AI
 
 To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](../../plugin-sdk-mcp/README.md) SDK.
 
+## Remote mode (experimental, not yet supported)
+
+> **Experimental and unreleased.** This mode is off by default and is not a
+> supported way to run Paca yet. Its interface may change before it ships,
+> which is planned once OAuth sign-in for connectors lands
+> ([#906](https://github.com/Paca-AI/paca/issues/906)).
+
+`paca serve-http` serves the same tools over MCP Streamable HTTP at `/mcp`,
+for clients that cannot launch a local process. There is no shared instance
+key: each caller sends their own Paca API key as
+`Authorization: Bearer <key>`, and every API call runs as that caller, so
+the API's permission checks apply unchanged.
+
+- Tools that work on the server's own disk or a local git workspace
+  (`pull_docs`, `push_docs`, `upload_doc_file`, `upload_task_attachment`,
+  `clone_repository`, `push_branch`, `git_*`, `workspace_*`) are hidden and
+  refused.
+- Repository and Git provider tools are not available in this mode yet:
+  they appear only when a Git provider is installed for a conversation,
+  which a remote session does not have.
+- Plugin tools are not loaded at all: plugin code runs inside the server
+  process, so no plugin tool (or plugin context on core tools) is served
+  remotely until plugins can declare themselves safe for it.
+- A missing or rejected key gets `401` with `WWW-Authenticate`. Only user
+  API keys are supported for now: an agent or service-account key gets
+  `403`. A query
+  string gets `400` and is never read, so a key cannot leak into logs that
+  way.
+- A session is bound to the key that opened it: its ID used with another
+  key gets `404`.
+- `GET /mcp/healthz` answers `200` without credentials.
+- `SIGINT` or `SIGTERM` ends every session and stops the server.
+
+| Variable | Default | Description |
+|---|---|---|
+| `PACA_MCP_HTTP_PORT` | `3100` | Port to listen on |
+| `PACA_MCP_HTTP_HOST` | `127.0.0.1` | Address to listen on |
+| `PACA_MCP_PUBLIC_URL` | — | URL clients reach the server at. Its origin is the only browser `Origin` accepted; unset, every request with an `Origin` gets `403` |
+| `PACA_MCP_SESSION_IDLE_SECONDS` | `1800` | A session with no request or open stream for this long is closed |
+| `PACA_MCP_MAX_SESSIONS_PER_KEY` | `10` | Sessions one key may hold open; past it, `429` |
+| `PACA_API_URL`, `PACA_GATEWAY_URL` | as above | Where the Paca API and plugin bundles are |
+
+`PACA_API_KEY` is not read in this mode.
+
 ## Command line: `pull` and `push`
 
 The package also runs two commands for working with documents as files. They

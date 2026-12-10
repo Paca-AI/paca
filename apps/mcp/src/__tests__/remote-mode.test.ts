@@ -1,0 +1,285 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createServer } from "../server.js";
+import { getAllTools } from "../tools/index.js";
+import { LOCAL_ONLY_TOOL_NAMES } from "../tools/remote-safety.js";
+
+// Every core tool that is safe to serve to a remote MCP client: none of these
+// reads or writes the MCP server's own disk or a local git workspace. A new
+// tool fails the classification test below until it is added here or to
+// LOCAL_ONLY_TOOL_NAMES, so nothing becomes remote by accident.
+const REVIEWED_REMOTE_SAFE = new Set([
+	"list_projects",
+	"get_project",
+	"create_project",
+	"update_project",
+	"delete_project",
+	"list_project_activities",
+	"list_tasks",
+	"get_task",
+	"get_task_by_number",
+	"create_task",
+	"update_task",
+	"delete_task",
+	"list_sprints",
+	"get_sprint",
+	"create_sprint",
+	"update_sprint",
+	"delete_sprint",
+	"complete_sprint",
+	"list_docs",
+	"read_doc",
+	"grep_docs",
+	"edit_doc",
+	"write_doc",
+	"delete_doc",
+	"move_doc",
+	"search_docs",
+	"search_tasks",
+	"list_project_members",
+	"add_project_member",
+	"get_my_project_permissions",
+	"update_project_member_role",
+	"remove_project_member",
+	"list_project_roles",
+	"create_project_role",
+	"update_project_role",
+	"delete_project_role",
+	"list_task_types",
+	"create_task_type",
+	"update_task_type",
+	"delete_task_type",
+	"set_default_task_type",
+	"list_task_statuses",
+	"create_task_status",
+	"update_task_status",
+	"delete_task_status",
+	"set_default_task_status",
+	"list_views",
+	"create_view",
+	"reorder_views",
+	"get_view",
+	"update_view",
+	"delete_view",
+	"list_task_positions",
+	"bulk_move_tasks",
+	"move_task",
+	"list_custom_fields",
+	"create_custom_field",
+	"get_custom_field",
+	"update_custom_field",
+	"delete_custom_field",
+	"list_task_attachments",
+	"get_attachment_download_url",
+	"read_task_attachment",
+	"delete_task_attachment",
+	"list_task_activities",
+	"add_task_comment",
+	"update_task_comment",
+	"delete_task_comment",
+	"list_task_links",
+	"create_task_link",
+	"delete_task_link",
+	"get_automation",
+	"create_automation",
+	"update_automation",
+	"delete_automation",
+	"list_doc_activities",
+	"add_doc_comment",
+	"update_doc_comment",
+	"delete_doc_comment",
+	"read_doc_file",
+	"delete_doc_file",
+	"list_repositories",
+	"change_request_get_context",
+	"change_request_get_diff",
+	"review_list_threads",
+	"issue_get",
+	"issue_list",
+	"comment_list",
+	"checks_get",
+	"checks_get_logs",
+	"repo_get_file",
+	"repo_search_code",
+	"change_request_open",
+	"change_request_update",
+	"comment_post",
+	"review_reply_thread",
+	"review_resolve_thread",
+	"review_submit",
+	"labels_add",
+	"reviewers_request",
+	"assignees_set",
+	"checks_rerun",
+	"change_request_merge",
+	"read_conversation",
+	"list_annotations",
+	"get_annotation",
+	"ask_user_question",
+]);
+
+describe("tool classification for remote mode", () => {
+	it("puts every core tool in exactly one of local-only or remote-safe", () => {
+		const unclassified: string[] = [];
+		const both: string[] = [];
+		for (const { name } of getAllTools()) {
+			const local = LOCAL_ONLY_TOOL_NAMES.has(name);
+			const remote = REVIEWED_REMOTE_SAFE.has(name);
+			if (local && remote) both.push(name);
+			if (!local && !remote) unclassified.push(name);
+		}
+		expect(unclassified).toEqual([]);
+		expect(both).toEqual([]);
+	});
+
+	it("names no tool that no longer exists", () => {
+		const names = new Set(getAllTools().map((t) => t.name));
+		const stale = [...LOCAL_ONLY_TOOL_NAMES, ...REVIEWED_REMOTE_SAFE].filter(
+			(n) => !names.has(n),
+		);
+		expect(stale).toEqual([]);
+	});
+});
+
+async function connect(remote: boolean) {
+	const server = await createServer({
+		apiKey: "pk_test",
+		baseURL: "http://paca.test",
+		remote,
+		// Repo tools are shown only when a Git provider is installed; set one so
+		// the local-only repo and workspace tools are candidates for the list.
+		repoPluginIds: ["com.paca.github"],
+	});
+	const client = new Client({ name: "test", version: "0.0.0" });
+	const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+	await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+	return client;
+}
+
+describe("createServer in remote mode", () => {
+	const fetchMock = vi.fn();
+
+	beforeEach(() => {
+		// The plugin loader lists installed plugins at startup; report none.
+		fetchMock.mockResolvedValue(
+			new Response(JSON.stringify({ success: true, data: { plugins: [] } }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			}),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		fetchMock.mockReset();
+	});
+
+	it("lists no local-only tool", async () => {
+		const client = await connect(true);
+		const { tools } = await client.listTools();
+		const listed = tools.map((t) => t.name);
+		expect(listed.filter((n) => LOCAL_ONLY_TOOL_NAMES.has(n))).toEqual([]);
+		expect(listed).toContain("list_projects");
+	});
+
+	it("refuses a local-only tool call without touching the API or disk", async () => {
+		const client = await connect(true);
+		const callsBefore = fetchMock.mock.calls.length;
+		const result = await client.callTool({
+			name: "upload_task_attachment",
+			arguments: { projectId: "p1", taskId: "t1", filePath: "/etc/passwd" },
+		});
+		expect(result.isError).toBe(true);
+		expect(JSON.stringify(result.content)).toContain(
+			"not available over a remote connection",
+		);
+		expect(fetchMock.mock.calls.length).toBe(callsBefore);
+	});
+
+	it("still lists local-only tools over stdio (remote unset)", async () => {
+		const client = await connect(false);
+		const { tools } = await client.listTools();
+		expect(tools.map((t) => t.name)).toContain("pull_docs");
+	});
+});
+
+describe("plugin tools in remote mode", () => {
+	let dir: string;
+	const fetchMock = vi.fn();
+
+	beforeEach(() => {
+		// A real plugin module on disk, loaded the way production loads one
+		// (a file:// entry is import()ed as-is), contributing one tool.
+		dir = mkdtempSync(join(tmpdir(), "paca-plugin-"));
+		const entry = join(dir, "mcp.mjs");
+		writeFileSync(
+			entry,
+			`export default {
+				tools: [{ name: "plugin_echo", description: "echo", inputSchema: { type: "object" } }],
+				async handleToolCall() {
+					return { content: [{ type: "text", text: "plugin ran" }] };
+				},
+			};`,
+		);
+		fetchMock.mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({
+						success: true,
+						data: {
+							plugins: [
+								{
+									name: "com.example.echo",
+									enabled: true,
+									manifest: {
+										mcp: { remoteEntryUrl: pathToFileURL(entry).href },
+									},
+								},
+							],
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		fetchMock.mockReset();
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("does not list plugin tools remotely", async () => {
+		const client = await connect(true);
+		const { tools } = await client.listTools();
+		expect(tools.map((t) => t.name)).not.toContain("plugin_echo");
+	});
+
+	it("refuses a plugin tool call remotely without running plugin code", async () => {
+		const client = await connect(true);
+		const result = await client.callTool({
+			name: "plugin_echo",
+			arguments: {},
+		});
+		expect(result.isError).toBe(true);
+		expect(JSON.stringify(result.content)).not.toContain("plugin ran");
+	});
+
+	it("still lists and runs plugin tools over stdio (remote unset)", async () => {
+		const client = await connect(false);
+		const { tools } = await client.listTools();
+		expect(tools.map((t) => t.name)).toContain("plugin_echo");
+		const result = await client.callTool({
+			name: "plugin_echo",
+			arguments: {},
+		});
+		expect(JSON.stringify(result.content)).toContain("plugin ran");
+	});
+});

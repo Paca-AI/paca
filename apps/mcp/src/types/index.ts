@@ -11,6 +11,12 @@ export interface PacaConfig {
 	 */
 	gatewayURL?: string;
 	/**
+	 * Set when this server answers a remote (HTTP) client rather than a local
+	 * stdio one. Tools in LOCAL_ONLY_TOOL_NAMES (tools/remote-safety.ts) act
+	 * on the server's own machine, so they are hidden and refused.
+	 */
+	remote?: boolean;
+	/**
 	 * The agent this MCP server runs for (selects agent mode). It is not sent
 	 * to the API: the agent is identified by the API key (apiKey), which is
 	 * the agent's own.
