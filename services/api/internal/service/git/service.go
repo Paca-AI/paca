@@ -483,6 +483,12 @@ func (s *Service) trackChangeRequest(ctx context.Context, repo *gitdom.Repositor
 			cr.State, cr.Draft, cr.MergedAt = cur.State, cur.Draft, cur.MergedAt
 		case !errors.Is(err, gitdom.ErrNotFound):
 			return err
+		case cr.State == "":
+			// Never seen before: a request that is being reviewed is open, as
+			// for EventChangeRequest above. A review action ("submitted",
+			// "edited", "dismissed") maps to no state, and an empty one fails
+			// the table's CHECK constraint, rejecting the whole delivery.
+			cr.State = "open"
 		}
 	}
 	_, err := s.saveChangeRequest(ctx, repo, cr)
