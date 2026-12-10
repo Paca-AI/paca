@@ -860,6 +860,35 @@ func TestHandleWebhook_AReviewNeverRewindsALifecycleState(t *testing.T) {
 	}
 }
 
+// A review can be the first event Paca sees for a request (it was opened
+// before the repository was linked, or its earlier deliveries were lost). A
+// review action ("submitted", "edited", "dismissed") carries no lifecycle
+// state, so with nothing cached the request must be stored as open: an empty
+// state violates git_change_requests' CHECK (state IN open/closed/merged) and
+// failed the whole delivery with a 500.
+func TestHandleWebhook_AReviewOnAnUncachedRequestStoresItOpen(t *testing.T) {
+	ctx := context.Background()
+	fs, pr := newFakeStore(), &fakeProv{}
+	ts := &trackStore{fakeStore: fs} // cur == nil: FindChangeRequest reports ErrNotFound
+	svc := New(ts, fakeProviders{p: pr})
+	ident := fs.addIdentity("bot", "a")
+	fs.endpoints["k"] = &gitdom.WebhookEndpoint{Key: "k", ProviderID: "p", IdentityID: &ident.ID}
+	linked(fs, uuid.New(), "acme/web")
+
+	for _, action := range []string{"submitted", "edited", "dismissed"} {
+		review := prEvent("r-"+action, action, "feat/x", "")
+		review.Kind = gitprovider.EventReview
+		pr.events = []gitprovider.Event{review}
+		if _, err := svc.HandleWebhook(ctx, "k", Delivery{Method: "POST"}); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		saved := fs.crs[len(fs.crs)-1]
+		if saved.State != "open" || saved.MergedAt != nil {
+			t.Fatalf("review %q on an uncached request: state=%q mergedAt=%v, want open", action, saved.State, saved.MergedAt)
+		}
+	}
+}
+
 func TestHandleWebhook_EditsAndPushesKeepTheCachedState(t *testing.T) {
 	ctx := context.Background()
 	merged := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
