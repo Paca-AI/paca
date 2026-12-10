@@ -64,4 +64,20 @@ func handleRequest(ptr uint32, length uint32) uint64 { return 0 }
 //go:wasmexport HandleEvent
 func handleEvent(topicPtr, topicLen, payloadPtr, payloadLen uint32) {}
 
+var spinCount uint64
+
+// Spin never returns on its own: a tight loop with no calls, so it never
+// leaves WASM. runtime_runaway_test.go uses it to check that MaxCallDuration
+// ends such a call and that it does not stall the host Go runtime.
+//
+//go:wasmexport Spin
+func Spin(ptr, length uint32) uint64 {
+	for {
+		spinCount++
+		if spinCount == 0 {
+			return 0
+		}
+	}
+}
+
 func main() {}
