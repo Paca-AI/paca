@@ -51,6 +51,11 @@ var openRouteGroups = []struct {
 			// registers before any user is involved. Bounded by the redirect
 			// URI allow-list and the auth rate limit, not by the caller.
 			"POST /oauth/register",
+			// OAuth authorization endpoint (RFC 6749 3.1): the user's
+			// browser arrives from an MCP client, with or without a session.
+			// It only validates and redirects to the web consent page; the
+			// code is issued by the session-only consent API.
+			"GET /oauth/authorize",
 		},
 	},
 	{
@@ -215,6 +220,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Settings:           handler.NewSettingsHandler(nil),
 		OAuthMetadata:      handler.NewOAuthMetadataHandler("https://paca.example.com"),
 		OAuthRegister:      handler.NewOAuthRegisterHandler(nil, nil),
+		OAuthAuthorize:     handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
 		Log:                log,
 	})
 	routes, ok := router.(chi.Routes)

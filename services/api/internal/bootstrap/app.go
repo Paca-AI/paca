@@ -41,6 +41,7 @@ import (
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
 	notificationhealthsvc "github.com/Paca-AI/api/internal/service/notificationhealth"
+	oauthsvc "github.com/Paca-AI/api/internal/service/oauth"
 	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
 	pushsvc "github.com/Paca-AI/api/internal/service/push"
@@ -723,6 +724,11 @@ func New(cfg *config.Config) (*App, error) {
 	if cfg.OAuth.Enabled {
 		deps.OAuthMetadata = handler.NewOAuthMetadataHandler(cfg.Server.PublicURL)
 		deps.OAuthRegister = handler.NewOAuthRegisterHandler(pgRepo.NewOAuthClientRepository(db), cfg.OAuth.RedirectURIAllowlist)
+		oauthProvider, err := oauthsvc.NewProvider(cfg.Server.PublicURL, cfg.OAuth, pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)}))
+		if err != nil {
+			return nil, fmt.Errorf("oauth provider: %w", err)
+		}
+		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
 	}
 
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)

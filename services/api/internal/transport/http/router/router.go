@@ -94,7 +94,10 @@ type Deps struct {
 	// OAuthRegister serves Dynamic Client Registration; optional like
 	// OAuthMetadata.
 	OAuthRegister *handler.OAuthRegisterHandler
-	Log           *slog.Logger
+	// OAuthAuthorize serves GET /oauth/authorize; optional like
+	// OAuthMetadata.
+	OAuthAuthorize *handler.OAuthAuthorizeHandler
+	Log            *slog.Logger
 	// CORSAllowedOrigins is the CORS allow-list — see corsMiddleware. A nil
 	// or empty slice (the zero value, so every existing caller of this
 	// struct literal keeps working unchanged) is treated the same as ["*"]:
@@ -146,6 +149,11 @@ func New(deps Deps) http.Handler {
 	// Registration is public (RFC 7591), so it is rate-limited like login.
 	if deps.OAuthRegister != nil {
 		r.With(authLimit(deps.AuthRateLimit)).Post("/oauth/register", deps.OAuthRegister.Register)
+	}
+	// Public too: a browser arrives here from the MCP client, with or
+	// without a session. It validates, then redirects to the web consent page.
+	if deps.OAuthAuthorize != nil {
+		r.With(authLimit(deps.AuthRateLimit)).Get("/oauth/authorize", deps.OAuthAuthorize.Authorize)
 	}
 
 	r.Route("/api", func(r chi.Router) {
