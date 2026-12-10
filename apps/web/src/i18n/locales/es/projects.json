@@ -2179,6 +2179,14 @@
 		"loadingMore": "Cargando…"
 	},
 	"board": {
+		"agentQueued": {
+			"named": "{{name}} tiene esta tarea en cola",
+			"unnamed": "Un agente tiene esta tarea en cola"
+		},
+		"agentWorking": {
+			"named": "{{name}} está trabajando en esta tarea",
+			"unnamed": "Un agente está trabajando en esta tarea"
+		},
 		"common": {
 			"none": "Ninguno"
 		},

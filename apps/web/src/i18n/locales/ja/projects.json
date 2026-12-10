@@ -2177,6 +2177,14 @@
 		"loadingMore": "読み込み中…"
 	},
 	"board": {
+		"agentQueued": {
+			"named": "このタスクは {{name}} のキューにあります",
+			"unnamed": "このタスクはエージェントのキューにあります"
+		},
+		"agentWorking": {
+			"named": "{{name}} がこのタスクに取り組んでいます",
+			"unnamed": "エージェントがこのタスクに取り組んでいます"
+		},
 		"common": {
 			"none": "なし"
 		},

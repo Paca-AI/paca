@@ -2179,6 +2179,14 @@
 		"loadingMore": "Chargement…"
 	},
 	"board": {
+		"agentQueued": {
+			"named": "{{name}} a cette tâche en file d'attente",
+			"unnamed": "Un agent a cette tâche en file d'attente"
+		},
+		"agentWorking": {
+			"named": "{{name}} travaille sur cette tâche",
+			"unnamed": "Un agent travaille sur cette tâche"
+		},
 		"common": {
 			"none": "Aucun"
 		},

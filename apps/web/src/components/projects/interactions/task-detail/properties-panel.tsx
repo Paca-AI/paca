@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useJevEnabled } from "@/hooks/use-jev-enabled";
 import type { Task } from "@/lib/interaction-api";
+import { useMemberDirectory } from "@/lib/member-directory";
 import {
 	findEpicType,
 	type ProjectMember,
@@ -28,6 +29,7 @@ import {
 } from "../priority";
 import { ReporterPicker } from "../reporter-picker";
 import { SprintPicker } from "../sprint-picker";
+import { TaskAgentIndicator } from "../task-agent-indicator";
 import { TaskTypeSelector } from "../task-type-selector";
 import { useEpicSearch } from "../use-epic-search";
 import { type EpicsPagination, isAutoAssignPending } from "../view-utils";
@@ -98,6 +100,12 @@ export function PropertiesPanel({
 }: PropertiesPanelProps) {
 	const { t } = useTranslation("projects");
 	const jevEnabled = useJevEnabled(projectId);
+	// The agents among the assignees: the Assignees row shows the bot only for
+	// one of them, next to its name.
+	const getMember = useMemberDirectory(task.project_id);
+	const assigneeAgentIds = (task.assignee_ids ?? [])
+		.map((id) => getMember(id)?.agent_id)
+		.filter((id): id is string => !!id);
 	const isAutoAssign = isAutoAssignPending(task);
 	const [localCustomFields, setLocalCustomFields] =
 		useState<CustomFieldDef[]>(initialCustomFields);
@@ -153,16 +161,23 @@ export function PropertiesPanel({
 				)}
 
 				<FieldRow label={t("taskDetail.properties.assignees")}>
-					<AssigneePicker
-						projectId={task.project_id}
-						assigneeIds={task.assignee_ids ?? []}
-						isAutoAssign={isAutoAssign}
-						autoEnabled={jevEnabled}
-						canEdit={canEdit}
-						size="md"
-						showNames
-						onChange={(patch) => onUpdate?.(patch)}
-					/>
+					<div className="flex min-w-0 items-center gap-2">
+						<AssigneePicker
+							projectId={task.project_id}
+							assigneeIds={task.assignee_ids ?? []}
+							isAutoAssign={isAutoAssign}
+							autoEnabled={jevEnabled}
+							canEdit={canEdit}
+							size="md"
+							showNames
+							onChange={(patch) => onUpdate?.(patch)}
+						/>
+						<TaskAgentIndicator
+							projectId={task.project_id}
+							taskId={task.id}
+							agentIds={assigneeAgentIds}
+						/>
+					</div>
 				</FieldRow>
 
 				<FieldRow label={t("taskDetail.properties.importance")}>
