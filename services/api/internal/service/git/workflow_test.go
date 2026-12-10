@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -206,6 +207,25 @@ func TestPrompt_FencesPeopleTextAndCannotBeBrokenOut(t *testing.T) {
 	long := &gitprovider.Event{Kind: gitprovider.EventComment, Actor: ev.Actor, Text: strings.Repeat("x", maxEventText*2)}
 	if m := buildPrompt(promptInput{ProjectID: uuid.New(), Repo: repo, Event: long, Trigger: gitdom.TriggerMention}); len(m) > maxEventText+3000 || !strings.Contains(m, "truncated") {
 		t.Fatalf("event text must be capped: %d bytes", len(m))
+	}
+}
+
+func TestPrompt_CapsEventTextOnACharacterBoundary(t *testing.T) {
+	repo := &gitdom.Repository{ID: uuid.New(), FullPath: "acme/web", Host: "github.com", DefaultBranch: "main"}
+	for name, text := range map[string]string{
+		"cap inside é":        strings.Repeat("a", maxEventText-1) + "é",
+		"cap inside an emoji": strings.Repeat("a", maxEventText-2) + "👍",
+	} {
+		t.Run(name, func(t *testing.T) {
+			ev := &gitprovider.Event{Kind: gitprovider.EventComment, Actor: gitprovider.Actor{Login: "u"}, Text: text}
+			msg := buildPrompt(promptInput{ProjectID: uuid.New(), Repo: repo, Event: ev, Trigger: gitdom.TriggerMention})
+			if !utf8.ValidString(msg) {
+				t.Fatal("prompt is not valid UTF-8")
+			}
+			if !strings.Contains(msg, strings.Repeat("a", maxEventText-2)+"\n[…truncated") {
+				t.Fatal("event text must still be capped before the truncation note")
+			}
+		})
 	}
 }
 
