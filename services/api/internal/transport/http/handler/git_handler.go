@@ -95,7 +95,10 @@ func providerError(err error) error {
 	case gitprovider.CodeRateLimited:
 		return apierr.New(apierr.CodeTooManyRequests, "the platform is rate limiting this identity")
 	case gitprovider.CodeTransient:
-		return apierr.New(apierr.CodeGitProviderUnavailable, "the Git provider is temporarily unavailable")
+		// A trap inside the plugin carries its own text ("malloc failed: wasm
+		// error: unreachable"), and without it the 503 is the only trace of the
+		// failure that survives to the caller; the fixed text still leads.
+		return withProviderMessage(apierr.New(apierr.CodeGitProviderUnavailable, "the Git provider is temporarily unavailable"), err)
 	case gitprovider.CodeInvalidSignature, gitprovider.CodeInternal:
 		// Not something the caller can act on.
 	}
