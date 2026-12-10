@@ -27,6 +27,7 @@ import (
 
 type fakeTaskRepo struct {
 	mu                   sync.RWMutex
+	atomicMu             sync.Mutex
 	types                map[uuid.UUID]*taskdom.TaskType
 	statuses             map[uuid.UUID]*taskdom.TaskStatus
 	tasks                map[uuid.UUID]*taskdom.Task
@@ -418,13 +419,19 @@ func (r *fakeTaskRepo) UpdateTaskFields(_ context.Context, t *taskdom.Task, fiel
 }
 
 func (r *fakeTaskRepo) UpdateTaskAtomic(_ context.Context, id uuid.UUID, decide func(current *taskdom.Task) (*taskdom.Task, error)) (*taskdom.Task, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	// atomicMu stands in for the row lock: one atomic update at a time. mu is
+	// not held across decide, which reads other tasks (the parent) through
+	// this same repository.
+	r.atomicMu.Lock()
+	defer r.atomicMu.Unlock()
+	r.mu.RLock()
 	t, ok := r.tasks[id]
 	if !ok || t.DeletedAt != nil {
+		r.mu.RUnlock()
 		return nil, taskdom.ErrTaskNotFound
 	}
 	cp := *t
+	r.mu.RUnlock()
 	next, err := decide(&cp)
 	if err != nil {
 		return nil, err
@@ -433,7 +440,9 @@ func (r *fakeTaskRepo) UpdateTaskAtomic(_ context.Context, id uuid.UUID, decide 
 		return &cp, nil
 	}
 	nc := *next
+	r.mu.Lock()
 	r.tasks[id] = &nc
+	r.mu.Unlock()
 	return next, nil
 }
 
@@ -2879,4 +2888,92 @@ func TestUpdateTask_CustomFieldsMergeByKey(t *testing.T) {
 
 func (r *fakeTaskRepo) ListGroupColumns(_ context.Context, _ uuid.UUID, _ taskdom.TaskFilter, _, _ string) ([]taskdom.GroupColumn, error) {
 	return nil, nil
+}
+
+// A parent must be a live task of the task's own project. One in another
+// project and one that does not exist are refused with the same error.
+func TestCreateTask_ParentMustBeInTheSameProject(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeTaskRepo()
+	svc := tasksvc.New(repo)
+	projectID := uuid.New()
+
+	local, _ := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: projectID, Title: "Local parent"})
+	foreign, _ := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: uuid.New(), Title: "Foreign parent"})
+	missing := uuid.New()
+
+	for name, parentID := range map[string]uuid.UUID{"another project": foreign.ID, "missing": missing} {
+		_, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: projectID, Title: "Child", ParentTaskID: &parentID})
+		if !errors.Is(err, taskdom.ErrTaskParentNotInProject) {
+			t.Errorf("%s parent: expected ErrTaskParentNotInProject, got %v", name, err)
+		}
+	}
+
+	child, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: projectID, Title: "Child", ParentTaskID: &local.ID})
+	if err != nil {
+		t.Fatalf("parent in the same project: unexpected error: %v", err)
+	}
+	if child.ParentTaskID == nil || *child.ParentTaskID != local.ID {
+		t.Errorf("expected parent %s, got %v", local.ID, child.ParentTaskID)
+	}
+}
+
+func TestUpdateTask_ParentMustBeInTheSameProject(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeTaskRepo()
+	svc := tasksvc.New(repo)
+	projectID := uuid.New()
+
+	task, _ := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: projectID, Title: "Task"})
+	local, _ := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: projectID, Title: "Local parent"})
+	foreign, _ := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: uuid.New(), Title: "Foreign parent"})
+	missing := uuid.New()
+
+	for name, parentID := range map[string]uuid.UUID{"another project": foreign.ID, "missing": missing} {
+		parent := &parentID
+		_, err := svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{ParentTaskID: &parent})
+		if !errors.Is(err, taskdom.ErrTaskParentNotInProject) {
+			t.Errorf("%s parent: expected ErrTaskParentNotInProject, got %v", name, err)
+		}
+	}
+	if got, _ := svc.GetTask(ctx, projectID, task.ID); got.ParentTaskID != nil {
+		t.Fatalf("expected the refused updates to leave no parent, got %v", got.ParentTaskID)
+	}
+
+	parent := &local.ID
+	updated, err := svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{ParentTaskID: &parent})
+	if err != nil {
+		t.Fatalf("parent in the same project: unexpected error: %v", err)
+	}
+	if updated.ParentTaskID == nil || *updated.ParentTaskID != local.ID {
+		t.Errorf("expected parent %s, got %v", local.ID, updated.ParentTaskID)
+	}
+}
+
+// A row written before the rule may already point at a task of another
+// project. Saving its other fields, or sending the same parent again, must
+// keep working: the parent is checked only when it changes.
+func TestUpdateTask_ExistingForeignParentDoesNotBlockOtherUpdates(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeTaskRepo()
+	svc := tasksvc.New(repo)
+	projectID := uuid.New()
+
+	task, _ := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: projectID, Title: "Task"})
+	foreign, _ := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: uuid.New(), Title: "Foreign parent"})
+	repo.mu.Lock()
+	repo.tasks[task.ID].ParentTaskID = &foreign.ID
+	repo.mu.Unlock()
+
+	if _, err := svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{Title: "Renamed"}); err != nil {
+		t.Fatalf("update of another field: unexpected error: %v", err)
+	}
+	same := &foreign.ID
+	updated, err := svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{Title: "Renamed again", ParentTaskID: &same})
+	if err != nil {
+		t.Fatalf("update restating the parent: unexpected error: %v", err)
+	}
+	if updated.Title != "Renamed again" {
+		t.Errorf("expected Title=Renamed again, got %q", updated.Title)
+	}
 }

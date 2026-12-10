@@ -13,6 +13,11 @@ var (
 	ErrTaskCannotBeOwnParent     = errors.New("task: a task cannot be its own parent")
 	ErrTaskParentCycleDetected   = errors.New("task: setting this parent would create a cycle")
 	ErrTaskAssignmentModeInvalid = errors.New("task: assignment_mode must be \"manual\" or \"auto\"")
+	// ErrTaskParentNotInProject means the requested parent is not a task of the
+	// task's own project. A parent in another project and one that does not
+	// exist are reported alike, so the answer does not reveal which ids exist
+	// in projects the caller cannot read.
+	ErrTaskParentNotInProject = errors.New("task: the parent task must be a task of the same project")
 
 	ErrTypeNotFound     = errors.New("task type: not found")
 	ErrTypeNameInvalid  = errors.New("task type: name is empty or invalid")

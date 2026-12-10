@@ -122,6 +122,8 @@ const (
 	CodeTaskCannotBeOwnParent Code = "TASK_CANNOT_BE_OWN_PARENT"
 	// CodeTaskParentCycleDetected indicates the requested parent assignment would create a cycle.
 	CodeTaskParentCycleDetected Code = "TASK_PARENT_CYCLE_DETECTED"
+	// CodeTaskParentNotInProject indicates the requested parent is not a task of the same project.
+	CodeTaskParentNotInProject Code = "TASK_PARENT_NOT_IN_PROJECT"
 	// CodeTaskAssignmentModeInvalid indicates an invalid assignment_mode value.
 	CodeTaskAssignmentModeInvalid Code = "TASK_ASSIGNMENT_MODE_INVALID"
 

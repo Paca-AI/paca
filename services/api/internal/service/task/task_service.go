@@ -3,6 +3,7 @@ package tasksvc
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"strings"
 	"time"
@@ -362,6 +363,24 @@ func (s *Service) wouldCreateCycle(ctx context.Context, taskID, proposedParentID
 	return false
 }
 
+// checkParentInProject refuses a parent that is not a live task of projectID.
+// Without it a task could hang under a task of another project, and whatever
+// reads a task's parent (the epic filter, automations) would then read across
+// projects.
+func (s *Service) checkParentInProject(ctx context.Context, projectID, parentID uuid.UUID) error {
+	parent, err := s.repo.FindTaskByID(ctx, parentID)
+	if errors.Is(err, taskdom.ErrTaskNotFound) {
+		return taskdom.ErrTaskParentNotInProject
+	}
+	if err != nil {
+		return err
+	}
+	if parent.ProjectID != projectID {
+		return taskdom.ErrTaskParentNotInProject
+	}
+	return nil
+}
+
 // --- Tasks ------------------------------------------------------------------
 
 // ListTasks returns a page of tasks. When filter.CursorAfter is nil, returns from
@@ -476,6 +495,9 @@ func (s *Service) CreateTask(ctx context.Context, in taskdom.CreateTaskInput) (*
 	}
 
 	if in.ParentTaskID != nil {
+		if err := s.checkParentInProject(ctx, in.ProjectID, *in.ParentTaskID); err != nil {
+			return nil, err
+		}
 		isEpic, err := s.isEpicTaskType(ctx, in.TaskTypeID)
 		if err != nil {
 			return nil, err
@@ -669,6 +691,14 @@ func (s *Service) applyTaskUpdate(ctx context.Context, t *taskdom.Task, in taskd
 	if effectiveParentID != nil {
 		if *effectiveParentID == t.ID {
 			return nil, taskdom.ErrTaskCannotBeOwnParent
+		}
+		// Checked only when the parent changes: a row written before this rule
+		// may hold a parent that would fail it, and saving its other fields
+		// must keep working.
+		if t.ParentTaskID == nil || *t.ParentTaskID != *effectiveParentID {
+			if err := s.checkParentInProject(ctx, t.ProjectID, *effectiveParentID); err != nil {
+				return nil, err
+			}
 		}
 		if s.wouldCreateCycle(ctx, t.ID, *effectiveParentID) {
 			return nil, taskdom.ErrTaskParentCycleDetected
