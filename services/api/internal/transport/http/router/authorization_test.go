@@ -59,6 +59,15 @@ var openRouteGroups = []struct {
 		},
 	},
 	{
+		reason: "OAuth consent: the caller's own web session is the credential; the " +
+			"handler accepts only a signed-in human (not an agent, service account, API key " +
+			"or OAuth token) and re-validates the authorize request it is given",
+		routes: []string{
+			"GET /api/v1/oauth/consent",
+			"POST /api/v1/oauth/consent",
+		},
+	},
+	{
 		reason: "credential exchange: the request itself carries the proof " +
 			"(password, refresh token, set-password token, webhook token, Git webhook signature) or " +
 			"any live session may end itself",
@@ -221,6 +230,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		OAuthMetadata:      handler.NewOAuthMetadataHandler("https://paca.example.com"),
 		OAuthRegister:      handler.NewOAuthRegisterHandler(nil, nil),
 		OAuthAuthorize:     handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
+		OAuthConsent:       handler.NewOAuthConsentHandler(nil, nil, "https://paca.example.com"),
 		Log:                log,
 	})
 	routes, ok := router.(chi.Routes)

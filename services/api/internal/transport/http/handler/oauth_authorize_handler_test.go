@@ -26,12 +26,28 @@ const (
 
 func newAuthorizeHandler(t *testing.T) *handler.OAuthAuthorizeHandler {
 	t.Helper()
+	h, _ := newTestOAuthProvider(t)
+	return h
+}
+
+// newTestOAuthProvider returns the authorize handler and its fosite provider
+// over a MemoryStore holding one public client, "claude".
+func newTestOAuthProvider(t *testing.T) (*handler.OAuthAuthorizeHandler, fosite.OAuth2Provider) {
+	t.Helper()
 	store := storage.NewMemoryStore()
 	store.Clients["claude"] = &fosite.DefaultOpenIDConnectClient{
 		DefaultClient: &fosite.DefaultClient{
 			ID: "claude", RedirectURIs: []string{claudeCallback},
 			GrantTypes: []string{"authorization_code", "refresh_token"}, ResponseTypes: []string{"code"},
 			Scopes: []string{"mcp", "offline_access"}, Audience: []string{authzResource}, Public: true,
+		},
+		TokenEndpointAuthMethod: "none",
+	}
+	store.Clients["local"] = &fosite.DefaultOpenIDConnectClient{
+		DefaultClient: &fosite.DefaultClient{
+			ID: "local", RedirectURIs: []string{"http://127.0.0.1/cb"},
+			GrantTypes: []string{"authorization_code"}, ResponseTypes: []string{"code"},
+			Scopes: []string{"mcp"}, Audience: []string{authzResource}, Public: true,
 		},
 		TokenEndpointAuthMethod: "none",
 	}
@@ -42,7 +58,7 @@ func newAuthorizeHandler(t *testing.T) *handler.OAuthAuthorizeHandler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return handler.NewOAuthAuthorizeHandler(p, authzPublicURL)
+	return handler.NewOAuthAuthorizeHandler(p, authzPublicURL), p
 }
 
 func authzQuery(mutate func(url.Values)) url.Values {

@@ -98,6 +98,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		OAuthMetadata:       handler.NewOAuthMetadataHandler("https://paca.example.com"),
 		OAuthRegister:       handler.NewOAuthRegisterHandler(nil, nil),
 		OAuthAuthorize:      handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
+		OAuthConsent:        handler.NewOAuthConsentHandler(nil, nil, "https://paca.example.com"),
 		Log:                 log,
 	}
 }

@@ -97,7 +97,10 @@ type Deps struct {
 	// OAuthAuthorize serves GET /oauth/authorize; optional like
 	// OAuthMetadata.
 	OAuthAuthorize *handler.OAuthAuthorizeHandler
-	Log            *slog.Logger
+	// OAuthConsent is the API behind the web consent page; optional like
+	// OAuthMetadata.
+	OAuthConsent *handler.OAuthConsentHandler
+	Log          *slog.Logger
 	// CORSAllowedOrigins is the CORS allow-list — see corsMiddleware. A nil
 	// or empty slice (the zero value, so every existing caller of this
 	// struct literal keeps working unchanged) is treated the same as ["*"]:
@@ -224,6 +227,19 @@ func New(deps Deps) http.Handler {
 					r.With(authLimitWith(deps.AuthRateLimit, ssoLimited)).Get("/sso/{slug}/callback", deps.SSO.Callback)
 				}
 			})
+
+			// OAuth consent for remote MCP: what the web consent page reads
+			// and posts. A human's own web session only (RequireJWTAuth
+			// refuses API keys and OAuth tokens).
+			if deps.OAuthConsent != nil {
+				r.Route("/oauth", func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireJWTAuth())
+					r.Use(httpmw.RequireFreshPassword())
+					r.Get("/consent", deps.OAuthConsent.Show)
+					r.Post("/consent", deps.OAuthConsent.Decide)
+				})
+			}
 
 			// Users
 			r.Route("/users", func(r chi.Router) {

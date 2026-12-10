@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -53,5 +54,28 @@ func TestOAuthClientRepository_CreateStoresMetadataAndHashOnly(t *testing.T) {
 	var isNull bool
 	if err := db.GetContext(t.Context(), &isNull, `SELECT secret_hash IS NULL FROM oauth_clients WHERE id = $1`, pub.ID); err != nil || !isNull {
 		t.Errorf("public client secret_hash IS NULL = %v (%v)", isNull, err)
+	}
+}
+
+func TestOAuthClientRepository_GetReturnsTheDisplayFieldsOrNotFound(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	repo := NewOAuthClientRepository(db)
+	c := &oauthdom.Client{
+		ID: uuid.NewString(), Name: "Claude", RedirectURIs: []string{"https://claude.ai/api/mcp/auth_callback"},
+		GrantTypes: []string{"authorization_code"}, ResponseTypes: []string{"code"}, Scopes: []string{"mcp"},
+		TokenEndpointAuthMethod: "none", CreatedAt: time.Now().UTC(),
+	}
+	if err := repo.Create(t.Context(), c); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.Get(t.Context(), c.ID)
+	if err != nil || got.ID != c.ID || got.Name != "Claude" {
+		t.Fatalf("Get = %+v, %v", got, err)
+	}
+	if _, err := repo.Get(t.Context(), uuid.NewString()); !errors.Is(err, oauthdom.ErrClientNotFound) {
+		t.Errorf("unknown id: err = %v, want ErrClientNotFound", err)
+	}
+	if _, err := repo.Get(t.Context(), "not-a-uuid"); !errors.Is(err, oauthdom.ErrClientNotFound) {
+		t.Errorf("non-uuid id: err = %v, want ErrClientNotFound", err)
 	}
 }

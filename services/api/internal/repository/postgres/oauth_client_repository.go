@@ -2,6 +2,8 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/jmoiron/sqlx"
@@ -33,4 +35,22 @@ func (r *OAuthClientRepository) Create(ctx context.Context, c *oauthdom.Client) 
 		return fmt.Errorf("oauth client repo: create: %w", err)
 	}
 	return nil
+}
+
+// Get returns the display fields of a client (id, name, redirect URIs), or
+// oauthdom.ErrClientNotFound. The consent page shows the name.
+func (r *OAuthClientRepository) Get(ctx context.Context, id string) (*oauthdom.Client, error) {
+	var row struct {
+		ID           string    `db:"id"`
+		Name         string    `db:"name"`
+		RedirectURIs textArray `db:"redirect_uris"`
+	}
+	err := sqlx.GetContext(ctx, r.db, &row, `SELECT id, name, to_json(redirect_uris) AS redirect_uris FROM oauth_clients WHERE id = $1`, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, oauthdom.ErrClientNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("oauth client repo: get: %w", err)
+	}
+	return &oauthdom.Client{ID: row.ID, Name: row.Name, RedirectURIs: row.RedirectURIs}, nil
 }

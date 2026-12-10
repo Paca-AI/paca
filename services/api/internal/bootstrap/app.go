@@ -723,12 +723,14 @@ func New(cfg *config.Config) (*App, error) {
 
 	if cfg.OAuth.Enabled {
 		deps.OAuthMetadata = handler.NewOAuthMetadataHandler(cfg.Server.PublicURL)
-		deps.OAuthRegister = handler.NewOAuthRegisterHandler(pgRepo.NewOAuthClientRepository(db), cfg.OAuth.RedirectURIAllowlist)
+		oauthClients := pgRepo.NewOAuthClientRepository(db)
+		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, cfg.OAuth.RedirectURIAllowlist)
 		oauthProvider, err := oauthsvc.NewProvider(cfg.Server.PublicURL, cfg.OAuth, pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)}))
 		if err != nil {
 			return nil, fmt.Errorf("oauth provider: %w", err)
 		}
 		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
+		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
 	}
 
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)

@@ -5,6 +5,7 @@ package oauthdom
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -60,6 +61,9 @@ func (c *Client) IsPublic() bool { return c.TokenEndpointAuthMethod == "none" }
 type ClientRepository interface {
 	Create(ctx context.Context, c *Client) error
 }
+
+// ErrClientNotFound is returned when no client has the given id.
+var ErrClientNotFound = errors.New("oauth: client not found")
 
 // RegistrationRequest is the client metadata a DCR request carries (RFC 7591
 // §2). Metadata the server does not understand is ignored, as §2 requires.
