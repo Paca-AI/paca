@@ -2,6 +2,7 @@ import {
 	type QueryKey,
 	useInfiniteQuery,
 	useMutation,
+	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 import {
@@ -56,8 +57,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActorAvatar } from "@/hooks/use-actor-avatar";
 import { extractAskQuestion } from "@/lib/ask-question";
+import { currentUserQueryOptions } from "@/lib/auth-api";
 import {
 	commentDraftKey,
+	dropSentCommentDraft,
 	loadCommentDraft,
 	pruneCommentDrafts,
 	saveCommentDraft,
@@ -278,11 +281,21 @@ export function ActivityPane<T extends ActivityEntry>({
 	}, [oldestId]);
 
 	const addMutation = useMutation({
-		mutationFn: (blocks: unknown[]) => {
+		mutationFn: ({
+			blocks,
+		}: {
+			blocks: unknown[];
+			draftKey?: string | null;
+		}) => {
 			if (!addComment) return Promise.resolve();
 			return addComment(blocks);
 		},
-		onSuccess: () => {
+		// Runs even when the pane unmounted while the POST was in flight (task
+		// dialog closed right after Send), unlike a per-call onSuccess: the
+		// sent comment must not come back as a draft on the next open. Only a
+		// send from the composer carries a draftKey; answerAsk does not.
+		onSuccess: (_data, { blocks, draftKey }) => {
+			if (draftKey) dropSentCommentDraft(draftKey, blocks);
 			qc.invalidateQueries({ queryKey });
 		},
 	});
@@ -307,18 +320,20 @@ export function ActivityPane<T extends ActivityEntry>({
 			);
 		}
 		content.push({ type: "text", text: answer, styles: {} });
-		await addMutation.mutateAsync([
-			{
-				type: "paragraph",
-				props: {
-					textColor: "default",
-					backgroundColor: "default",
-					textAlignment: "left",
+		await addMutation.mutateAsync({
+			blocks: [
+				{
+					type: "paragraph",
+					props: {
+						textColor: "default",
+						backgroundColor: "default",
+						textAlignment: "left",
+					},
+					content,
+					children: [],
 				},
-				content,
-				children: [],
-			},
-		]);
+			],
+		});
 	};
 
 	const updateMutation = useMutation({
@@ -345,19 +360,25 @@ export function ActivityPane<T extends ActivityEntry>({
 	// dialog and switching entities (see lib/comment-draft.ts). Editing an
 	// existing comment is not a draft: it never writes here, and cancelling
 	// the edit brings the parked new comment back.
-	const draftKey = commentDraftKey(projectId, entityId);
-	const draftKeyRef = useRef(draftKey);
-	draftKeyRef.current = draftKey;
+	// Keyed by the signed-in user too: on a shared browser profile nobody
+	// gets another user's unsent text. No user yet means no draft.
+	const { data: me } = useQuery(currentUserQueryOptions);
+	const draftKey = me ? commentDraftKey(me.id, projectId, entityId) : null;
+	const editingRef = useRef(editingCommentId);
+	editingRef.current = editingCommentId;
 	useEffect(() => {
 		pruneCommentDrafts();
 	}, []);
 	const draftBlocks = useMemo(
-		() => (editingCommentId ? null : loadCommentDraft(draftKey)),
+		() => (editingCommentId || !draftKey ? null : loadCommentDraft(draftKey)),
 		[draftKey, editingCommentId],
 	);
+	// Any content counts, not only text: an image, an annotation card or a
+	// mention on its own is a draft too. getBlocks already trims trailing
+	// empty blocks, so an emptied composer arrives as [] and drops the draft.
 	const handleComposerChange = (blocks: unknown[]) => {
-		if (editingCommentId) return;
-		saveCommentDraft(draftKey, blocksToText(blocks).trim() ? blocks : null);
+		if (editingCommentId || !draftKey) return;
+		saveCommentDraft(draftKey, blocks);
 	};
 
 	const handleSend = () => {
@@ -368,20 +389,22 @@ export function ActivityPane<T extends ActivityEntry>({
 		if (editingCommentId && updateComment) {
 			updateMutation.mutate({ commentId: editingCommentId, blocks });
 		} else {
-			// Cleared here rather than in the mutation's onSuccess: answering an
-			// agent's question (answerAsk) posts through the same mutation and
-			// must leave a half-written comment in the composer alone.
-			const sentKey = draftKey;
-			addMutation.mutate(blocks, {
-				onSuccess: () => {
-					saveCommentDraft(sentKey, null);
-					// The pane may show another task by now; its composer holds
-					// that task's draft and must not be wiped.
-					if (draftKeyRef.current !== sentKey) return;
-					editorRef.current?.clear();
-					setEditorFocused(false);
+			const sent = JSON.stringify(blocks);
+			addMutation.mutate(
+				{ blocks, draftKey },
+				{
+					// Clear the composer only while it still shows what was sent:
+					// not text typed after Send, not an edit started meanwhile,
+					// not another task's draft after switching tasks.
+					onSuccess: () => {
+						if (editingRef.current) return;
+						const now = editorRef.current?.getBlocks();
+						if (!now || JSON.stringify(now) !== sent) return;
+						editorRef.current?.clear();
+						setEditorFocused(false);
+					},
 				},
-			});
+			);
 		}
 	};
 
@@ -572,7 +595,7 @@ export function ActivityPane<T extends ActivityEntry>({
 						}}
 					>
 						<CommentEditor
-							key={editingCommentId ?? draftKey}
+							key={editingCommentId ?? draftKey ?? "composer"}
 							ref={editorRef}
 							initialBlocks={editingCommentBlocks}
 							onSubmit={handleSend}
