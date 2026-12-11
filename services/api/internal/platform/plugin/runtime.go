@@ -56,8 +56,11 @@ type ResourceLimits struct {
 	MaxRequestBodyBytes int64
 	// MaxInstances caps how many WASM instances a plugin may run at once
 	// (its manifest's backend.concurrency). Every instance can grow to
-	// MaxMemoryPages, so the worst-case memory of one plugin is
-	// MaxInstances × MaxMemoryPages × 64 KiB.  0 or 1 means one instance.
+	// MaxMemoryPages, so the worst-case WASM memory of one plugin is
+	// MaxInstances × MaxMemoryPages × 64 KiB. Host-side fetch bodies parked
+	// for chunked reads do not grow with it: they stay within
+	// maxFetchChunkHandles × maxFetchResponseBodySize per plugin (see
+	// newFetchChunkStore).  0 or 1 means one instance.
 	MaxInstances int
 }
 

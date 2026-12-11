@@ -404,3 +404,31 @@ func TestFetchChunkStore_CapacityScalesWithInstances(t *testing.T) {
 		}
 	}
 }
+
+// More handles per instance must not mean more host memory: the total parked
+// bytes keep the single-instance budget, and the oldest body makes room.
+func TestFetchChunkStore_TotalBytesStayWithinTheBudget(t *testing.T) {
+	s := newFetchChunkStore(maxFetchChunkHandles * 4)
+	if s.maxBytes != maxFetchChunkHandles*maxFetchResponseBodySize {
+		t.Fatalf("byte budget %d, want %d (independent of the instance count)", s.maxBytes, maxFetchChunkHandles*maxFetchResponseBodySize)
+	}
+	s.maxBytes = 10 // small budget so the test does not allocate 100 MiB
+	a := s.put([]byte("aaaa"))
+	b := s.put([]byte("bbbb"))
+	c := s.put([]byte("cccc")) // 12 > 10: a must go, although 8 handles are allowed
+	if _, _, _, err := s.read(a, 0, 4); err == nil {
+		t.Error("the oldest body was kept beyond the byte budget")
+	}
+	for _, h := range []string{b, c} {
+		if _, _, _, err := s.read(h, 0, 4); err != nil {
+			t.Errorf("body %s evicted within budget: %v", h, err)
+		}
+	}
+	if s.bytes != 8 {
+		t.Errorf("parked bytes %d, want 8", s.bytes)
+	}
+	s.release(b)
+	if s.bytes != 4 {
+		t.Errorf("parked bytes after release %d, want 4", s.bytes)
+	}
+}

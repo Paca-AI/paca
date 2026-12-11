@@ -40,6 +40,8 @@ type parkedBody struct {
 type fetchChunkStore struct {
 	mu         sync.Mutex
 	maxHandles int
+	maxBytes   int // total parked bytes, whatever the handle count
+	bytes      int
 	bodies     map[string]*parkedBody
 	order      []string // insertion order, for eviction
 	now        func() time.Time
@@ -47,25 +49,35 @@ type fetchChunkStore struct {
 
 // newFetchChunkStore returns a store holding at most maxHandles parked bodies
 // (at least maxFetchChunkHandles). The store is shared by every instance of a
-// plugin, so the caller sizes it for the instance count: with a fixed cap,
-// concurrent calls reading large responses would evict each other's bodies.
+// plugin, so the caller sizes the handle count for the instance count: with a
+// fixed count, concurrent calls reading large responses would evict each
+// other's bodies. The total parked bytes stay at the single-instance budget,
+// maxFetchChunkHandles × maxFetchResponseBodySize, so a pooled plugin can hold
+// more bodies at once without its host-side memory growing with the pool.
 func newFetchChunkStore(maxHandles int) *fetchChunkStore {
-	return &fetchChunkStore{bodies: map[string]*parkedBody{}, now: time.Now, maxHandles: max(maxHandles, maxFetchChunkHandles)}
+	return &fetchChunkStore{
+		bodies:     map[string]*parkedBody{},
+		now:        time.Now,
+		maxHandles: max(maxHandles, maxFetchChunkHandles),
+		maxBytes:   maxFetchChunkHandles * maxFetchResponseBodySize,
+	}
 }
 
 // put parks body and returns its handle, evicting expired and then oldest
-// entries to stay within maxHandles.
+// entries to stay within maxHandles and maxBytes. A body no larger than
+// maxBytes always fits once older ones are gone.
 func (s *fetchChunkStore) put(body []byte) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweepLocked()
-	for len(s.order) >= s.maxHandles {
+	for len(s.order) > 0 && (len(s.order) >= s.maxHandles || s.bytes+len(body) > s.maxBytes) {
 		s.dropLocked(s.order[0])
 	}
 	var raw [12]byte
 	_, _ = rand.Read(raw[:])
 	id := hex.EncodeToString(raw[:])
 	s.bodies[id] = &parkedBody{data: body, expires: s.now().Add(fetchChunkTTL)}
+	s.bytes += len(body)
 	s.order = append(s.order, id)
 	return id
 }
@@ -110,6 +122,9 @@ func (s *fetchChunkStore) sweepLocked() {
 }
 
 func (s *fetchChunkStore) dropLocked(id string) {
+	if b, ok := s.bodies[id]; ok {
+		s.bytes -= len(b.data)
+	}
 	delete(s.bodies, id)
 	for i, o := range s.order {
 		if o == id {
