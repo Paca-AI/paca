@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tetratelabs/wazero/api"
+
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
 )
 
@@ -71,7 +73,7 @@ func fetchThroughRuntime(t *testing.T, rt *Runtime) fetchEnvelope {
 func TestRuntime_RunawayCallIsTerminatedAndInstanceReplaced(t *testing.T) {
 	rt := loadFetchPluginWithCallLimit(t, 300*time.Millisecond)
 	inst := instanceFor(rt, fetchPluginName)
-	original := inst.mod
+	original := firstInstance(inst)
 
 	start := time.Now()
 	if _, err := rt.callExport(context.Background(), fetchPluginName, "Spin", []byte("x")); err == nil {
@@ -87,9 +89,7 @@ func TestRuntime_RunawayCallIsTerminatedAndInstanceReplaced(t *testing.T) {
 	if env := fetchThroughRuntime(t, rt); env.Status != http.StatusOK {
 		t.Fatalf("call after the runaway one: %+v", env)
 	}
-	inst.mu.Lock()
-	replaced := inst.mod
-	inst.mu.Unlock()
+	replaced := firstInstance(inst)
 	if replaced == original || replaced.IsClosed() {
 		t.Fatal("the terminated instance was not replaced with a fresh one")
 	}
@@ -136,10 +136,7 @@ func TestRuntime_RunawayAllocatorIsTerminatedAndInstanceReplaced(t *testing.T) {
 	if _, err := rt.callExport(context.Background(), fetchPluginName, "ArmSpinningMalloc", []byte("x")); err != nil {
 		t.Fatalf("arm: %v", err)
 	}
-	inst := instanceFor(rt, fetchPluginName)
-	inst.mu.Lock()
-	armed := inst.mod
-	inst.mu.Unlock()
+	armed := firstInstance(instanceFor(rt, fetchPluginName))
 
 	start := time.Now()
 	req, _ := json.Marshal(map[string]any{"method": "GET", "url": "https://" + fetchTestHost + "/x"})
@@ -155,4 +152,12 @@ func TestRuntime_RunawayAllocatorIsTerminatedAndInstanceReplaced(t *testing.T) {
 	if env := fetchThroughRuntime(t, rt); env.Status != http.StatusOK {
 		t.Fatalf("call after the looping write: %+v", env)
 	}
+}
+
+// firstInstance is the (only, at the default concurrency) module in a loaded
+// plugin's pool, read under the lock that guards replacement.
+func firstInstance(inst *pluginInstance) api.Module {
+	inst.modsMu.Lock()
+	defer inst.modsMu.Unlock()
+	return inst.mods[0]
 }

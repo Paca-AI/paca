@@ -494,6 +494,7 @@ func New(cfg *config.Config) (*App, error) {
 		MaxCallDuration:     cfg.Plugins.Limits.MaxCallDuration,
 		MaxMemoryPages:      cfg.Plugins.Limits.MaxMemoryPages,
 		MaxRequestBodyBytes: cfg.Plugins.Limits.MaxRequestBodyBytes,
+		MaxInstances:        cfg.Plugins.Limits.MaxInstances,
 	}, log)
 	marketplaceClient := pluginrt.NewMarketplaceClient(cfg.Plugins.MarketplaceCatalogURL, cfg.Plugins.MarketplaceTimeout)
 	installerHTTPClient := &http.Client{Timeout: cfg.Plugins.MarketplaceTimeout}

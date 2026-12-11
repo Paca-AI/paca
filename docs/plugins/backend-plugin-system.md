@@ -276,8 +276,8 @@ For legacy manifests, `backend.routes[].public: true` is still supported and mea
 
 1. At `services/api` startup, the host reads the list of enabled plugins from the `plugins` table.
 2. For each plugin, it loads the `.wasm` binary from the plugin store (local disk path or object storage URL).
-3. A `wazero` module instance is created per plugin with its declared host function imports.
-4. The host calls the plugin's exported `Init()` function, passing a `PluginContext` proto with the plugin's ID, granted permissions, and config.
+3. A `wazero` module instance is created per plugin with its declared host function imports (several, if the manifest sets `backend.concurrency`; see [Concurrent calls](#concurrent-calls-backendconcurrency)).
+4. The host calls the plugin's exported `Init()` function on each instance, passing a `PluginContext` proto with the plugin's ID, granted permissions, and config.
 5. The plugin registers its route handlers by calling `paca.http_register_route` (or the SDK equivalent) during `Init()`.
 6. Route registrations are applied to the Gin router under the plugin's namespace.
 
@@ -318,6 +318,7 @@ Each WASM module instance is constrained by `wazero`'s resource controls:
 | Memory | 64 MB per module instance |
 | CPU (via instruction counting) | Configurable; default prevents runaway loops |
 | Concurrent goroutines | N/A — WASM is single-threaded per instance |
+| Concurrent calls | One per instance; a plugin runs one instance unless its manifest sets `backend.concurrency` (see below) |
 | DB connections | Plugins use the host's connection pool; max 5 concurrent queries per plugin |
 | Inbound HTTP request body | 10 MB per request to a plugin route; larger requests are rejected with `413` before reaching the plugin |
 
@@ -328,6 +329,29 @@ Limits are configurable via environment variables (see `services/api/.env.exampl
 | `PLUGINS_MAX_CALL_DURATION` | `5s` | Max time for a single plugin function call |
 | `PLUGINS_MAX_MEMORY_PAGES` | `1024` (64 MiB) | Max WASM linear-memory pages per module instance |
 | `PLUGINS_MAX_REQUEST_BODY_BYTES` | `1048576` (1 MiB) | Max inbound HTTP request body / event payload size |
+| `PLUGINS_MAX_INSTANCES` | `4` | Max WASM instances per plugin, capping `backend.concurrency`; `1` turns concurrent plugin calls off |
+
+### Concurrent calls (`backend.concurrency`)
+
+A call into a plugin — an HTTP request, an automation node, an event — holds one WASM instance for its whole duration, including the time the plugin waits on `paca.fetch`. With a single instance every call into that plugin queues behind the one in progress, so a plugin that talks to a slow remote API (a Git provider, for example) serialises all of its users' requests behind network round trips.
+
+A plugin can opt in to several instances of the same compiled module:
+
+```json
+{ "backend": { "concurrency": 4 } }
+```
+
+The host then starts `min(concurrency, PLUGINS_MAX_INSTANCES)` instances, and up to that many calls run at once. A call that finds every instance busy waits for one to be released, and stops waiting when its request is cancelled or its deadline passes. `concurrency` must be between 0 and 16; 0 and 1 mean one instance.
+
+Opt in only if the plugin is safe to run as several copies:
+
+- **No state in WASM memory that later calls rely on.** Each instance has its own linear memory and globals. Per-process caches (compiled regexps, lookup tables) are fine; anything another call must see belongs in `paca.cache`, the plugin's database schema or the config store.
+- **`Init` is idempotent.** It runs once per instance.
+- **No reliance on call order.** Two calls into the plugin can now run at the same time. (With one instance the order was already not guaranteed: concurrent callers took the instance in no particular order.)
+
+Memory is budgeted per instance, so a plugin's worst case is `instances × PLUGINS_MAX_MEMORY_PAGES × 64 KiB`; size the API's memory limit for that.
+
+A call terminated at `PLUGINS_MAX_CALL_DURATION` closes only its own instance; the host replaces that instance (running `Init` again) before handing it out, so the plugin keeps its full concurrency.
 
 `PLUGINS_MAX_CALL_DURATION` is enforced inside WASM as well, not only while the plugin waits on a host function: a call that is still running when the limit passes, or whose caller goes away, is terminated and returns an error. Terminating a call closes the plugin's module instance, so the host creates a fresh one (and runs `Init` again) before the next call. Anything the plugin kept only in WASM memory is lost at that point; keep state another call relies on in `paca.cache`, the plugin's database schema or the config store.
 
