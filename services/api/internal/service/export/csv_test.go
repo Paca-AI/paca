@@ -55,6 +55,26 @@ func TestDescriptionText(t *testing.T) {
 	}
 }
 
+func TestDescriptionText_Table(t *testing.T) {
+	raw := json.RawMessage(`[
+		{"type":"paragraph","content":[{"type":"text","text":"Before"}]},
+		{"type":"table","content":{"type":"tableContent","columnWidths":[null,null],"rows":[
+			{"cells":[
+				{"type":"tableCell","props":{},"content":[{"type":"text","text":"Name"}]},
+				{"type":"tableCell","props":{},"content":[{"type":"text","text":"Owner"}]}]},
+			{"cells":[
+				{"type":"tableCell","props":{},"content":[{"type":"text","text":"API"}]},
+				{"type":"tableCell","props":{},"content":[{"type":"teamMention","props":{"id":"1","name":"Ada"}}]}]},
+			{"cells":[[{"type":"text","text":"old"}],[{"type":"text","text":"shape"}]]}
+		]}},
+		{"type":"paragraph","content":[{"type":"text","text":"After"}]}
+	]`)
+	want := "Before\nName\tOwner\nAPI\tAda\nold\tshape\nAfter"
+	if got := descriptionText(raw); got != want {
+		t.Errorf("descriptionText = %q, want %q", got, want)
+	}
+}
+
 func TestCustomFieldString(t *testing.T) {
 	for _, tc := range []struct {
 		in   any

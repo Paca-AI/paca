@@ -360,6 +360,10 @@ func collectBlockText(block map[string]any, lines *[]string) {
 		}
 	case string:
 		sb.WriteString(content)
+	case map[string]any:
+		// A table block's content is {"type":"tableContent","rows":[…]}, not
+		// inline content: one line per row, its cells separated by tabs.
+		appendTableRows(content, lines)
 	}
 	if s := strings.TrimSpace(sb.String()); s != "" {
 		*lines = append(*lines, s)
@@ -369,6 +373,35 @@ func collectBlockText(block map[string]any, lines *[]string) {
 			if cm, ok := c.(map[string]any); ok {
 				collectBlockText(cm, lines)
 			}
+		}
+	}
+}
+
+// appendTableRows adds one line per non-empty table row. A cell is either its
+// inline content (older BlockNote) or {"type":"tableCell","content":[…]}.
+func appendTableRows(table map[string]any, lines *[]string) {
+	rows, _ := table["rows"].([]any)
+	for _, r := range rows {
+		row, _ := r.(map[string]any)
+		cells, _ := row["cells"].([]any)
+		texts := make([]string, 0, len(cells))
+		hasText := false
+		for _, cell := range cells {
+			if c, ok := cell.(map[string]any); ok {
+				cell = c["content"]
+			}
+			var sb strings.Builder
+			if items, ok := cell.([]any); ok {
+				for _, item := range items {
+					sb.WriteString(inlineText(item))
+				}
+			}
+			text := strings.TrimSpace(sb.String())
+			hasText = hasText || text != ""
+			texts = append(texts, text)
+		}
+		if hasText {
+			*lines = append(*lines, strings.Join(texts, "\t"))
 		}
 	}
 }
