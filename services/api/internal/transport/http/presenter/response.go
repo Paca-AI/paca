@@ -808,6 +808,8 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusNotFound
 	case apierr.CodeProjectMemberAlreadyAdded:
 		return http.StatusConflict
+	case apierr.CodeProjectMembershipRequired:
+		return http.StatusForbidden
 	case apierr.CodeTaskNotFound,
 		apierr.CodeTaskTypeNotFound,
 		apierr.CodeTaskStatusNotFound,

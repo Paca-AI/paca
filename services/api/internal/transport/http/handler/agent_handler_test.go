@@ -938,6 +938,36 @@ func TestResolveMemberID_LookupFails_PropagatesError(t *testing.T) {
 	}
 }
 
+func TestResolveMemberID_NotAProjectMember_Returns403MembershipRequired(t *testing.T) {
+	// A workspace-wide role (e.g. SUPER_ADMIN) passes the route gate without
+	// being a member of the project, so the handler must name that condition
+	// instead of surfacing the repository's "member not found" as a 404.
+	memberRepo := &fakeMemberRepo{
+		findMember: func(context.Context, uuid.UUID, uuid.UUID) (*projectdom.ProjectMember, error) {
+			return nil, projectdom.ErrMemberNotFound
+		},
+	}
+	r := newAgentRouterWithMemberRepo(&mockAgentSvc{}, memberRepo, uuid.New().String())
+	projectID := uuid.New()
+	agentID := uuid.New()
+
+	w := doAgentRequest(t, r, http.MethodPost,
+		"/projects/"+projectID.String()+"/agents/"+agentID.String()+"/chat-sessions",
+		map[string]any{"message": "hello"})
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for a caller with no project membership, got %d: %s", w.Code, w.Body.String())
+	}
+	var resp struct {
+		ErrorCode string `json:"error_code"`
+	}
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp.ErrorCode != "PROJECT_MEMBERSHIP_REQUIRED" {
+		t.Errorf("expected PROJECT_MEMBERSHIP_REQUIRED, got %q", resp.ErrorCode)
+	}
+}
+
 func TestResolveMemberID_Resolved_PassesMemberIDToService(t *testing.T) {
 	userID := uuid.New()
 	resolvedMemberID := uuid.New()

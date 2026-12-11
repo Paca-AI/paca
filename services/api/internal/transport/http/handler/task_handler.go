@@ -1366,7 +1366,7 @@ func (h *TaskHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			reporterID = &id
-		case errors.Is(err, projectdom.ErrMemberNotFound):
+		case isNoProjectMembership(err):
 		default:
 			presenter.Error(w, r, err)
 			return
@@ -2256,7 +2256,7 @@ func (h *TaskHandler) AddComment(w http.ResponseWriter, r *http.Request) {
 		Content:   req.Content,
 	})
 	if err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, membershipRequiredError(err))
 		return
 	}
 	presenter.Created(w, r, h.toActivityResponse(r.Context(), a))
@@ -2293,7 +2293,7 @@ func (h *TaskHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 
 	a, err := h.activitySvc.UpdateComment(r.Context(), commentID, projectID, actorID, req.Content)
 	if err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, membershipRequiredError(err))
 		return
 	}
 	presenter.OK(w, r, h.toActivityResponse(r.Context(), a))
@@ -2320,7 +2320,7 @@ func (h *TaskHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.activitySvc.DeleteComment(r.Context(), commentID, projectID, actorID); err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, membershipRequiredError(err))
 		return
 	}
 	presenter.NoContent(w)

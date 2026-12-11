@@ -317,6 +317,7 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 | `409 ROLE_LAST_FULL_ACCESS` | The change would remove the last platform-wide `*` on `*`. Attach another full-access role first. |
 | `409 ROLE_IS_SYSTEM` / `ROLE_IS_DEFAULT` | Built-in roles and the default role cannot be deleted. Make another role the default first. |
 | `400 ROLE_REQUIRED` | A project member or project agent needs at least one role. |
+| `403 PROJECT_MEMBERSHIP_REQUIRED` | You hold the action's permission (for example through a workspace-wide role such as `SUPER_ADMIN`) but your account is not an active member of the project, and the action records a member identity: chat sessions, conversations, task and doc comments, assignees. Add yourself to the project, then retry. |
 | A member sees an empty project | No role is attached to them in that project, or only `Deny` roles. |
 | A `Deny` seems ignored | It must be attached to *that* principal and its resources must name the thing (`project/<id>/agent/<agentId>`). |
 | A task-limited role cannot create tasks | Creates are judged on the request's attributes; the request must carry a value the condition accepts (for a sprint-limited role, the sprint). |

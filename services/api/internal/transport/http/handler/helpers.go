@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -18,6 +19,13 @@ import (
 // projectID. Columns such as tasks.reporter_id and
 // agent_conversations.triggered_by_member_id have a foreign key to
 // project_members(id), so the account id itself must not be stored there.
+//
+// A missing membership is reported as PROJECT_MEMBERSHIP_REQUIRED, not as the
+// repository's ErrMemberNotFound: the route gate has already authorised the
+// action, and an account with a workspace-wide role (e.g. the built-in
+// SUPER_ADMIN) reaches this point while being a member of no project at all.
+// "Member not found" would read as a deleted row or a bad id; what the caller
+// has to do is join the project.
 func callerMemberID(r *http.Request, repo projectdom.MemberRepository, projectID uuid.UUID) (uuid.UUID, error) {
 	if repo == nil {
 		return uuid.Nil, apierr.New(apierr.CodeInternalError, "member resolver not available")
@@ -28,9 +36,35 @@ func callerMemberID(r *http.Request, repo projectdom.MemberRepository, projectID
 	}
 	member, err := repo.FindMember(r.Context(), projectID, accountID)
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, membershipRequiredError(err)
 	}
 	return member.ID, nil
+}
+
+// isNoProjectMembership reports whether err is callerMemberID's "the caller is
+// not a member of this project" outcome. Callers that can proceed without a
+// member (the reporter of a created task is optional) use it; everything else
+// just writes the error and gets the 403. callerMemberID never returns the
+// repository's bare sentinel — it already converted that to the API error — so
+// only the code is checked here.
+func isNoProjectMembership(err error) bool {
+	var apiErr *apierr.Error
+	return errors.As(err, &apiErr) && apiErr.Code == apierr.CodeProjectMembershipRequired
+}
+
+// membershipRequiredError names the "caller has no active project membership"
+// outcome where the layer below propagates the bare projectdom.ErrMemberNotFound
+// instead of going through callerMemberID: the comment/activity services keep
+// that sentinel on purpose (see tasksvc
+// TestActivitySvc_AddComment_GenuineNonMember_ReturnsMemberNotFound), and the
+// plugin dispatcher reads the membership directly. Any other error passes
+// through unchanged.
+func membershipRequiredError(err error) error {
+	if err != nil && errors.Is(err, projectdom.ErrMemberNotFound) {
+		return apierr.New(apierr.CodeProjectMembershipRequired,
+			"this action needs an active project membership; add your account to the project first")
+	}
+	return err
 }
 
 // callerAccountID returns the id of the account making the request, for

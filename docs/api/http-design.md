@@ -1784,6 +1784,7 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `PROJECT_NAME_INVALID` | 400 | Project name is empty or does not meet naming requirements. |
 | `PROJECT_MEMBER_NOT_FOUND` | 404 | Membership record for the given user in this project does not exist. |
 | `PROJECT_MEMBER_ALREADY_ADDED` | 409 | User is already a member of the project. |
+| `PROJECT_MEMBERSHIP_REQUIRED` | 403 | Caller holds the action's permission but is not an active member of the project, and the action records a member identity: chat sessions, conversations, task and doc comments, assignees. A workspace-wide role such as `SUPER_ADMIN` reaches this without being a member; add the account to the project. |
 | `TASK_NOT_FOUND` | 404 | Task with the given ID does not exist. |
 | `TASK_TITLE_INVALID` | 400 | Task title is empty or invalid. |
 | `TASK_TYPE_NOT_FOUND` | 404 | Task type with the given ID does not exist. |

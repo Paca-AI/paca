@@ -732,7 +732,7 @@ func (h *DocumentHandler) AddComment(w http.ResponseWriter, r *http.Request) {
 		Content:    req.Content,
 	})
 	if err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, membershipRequiredError(err))
 		return
 	}
 	presenter.Created(w, r, h.toDocActivityResponse(r.Context(), a))
@@ -768,7 +768,7 @@ func (h *DocumentHandler) UpdateComment(w http.ResponseWriter, r *http.Request) 
 
 	a, err := h.activitySvc.UpdateComment(r.Context(), commentID, projectID, actorID, req.Content)
 	if err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, membershipRequiredError(err))
 		return
 	}
 	presenter.OK(w, r, h.toDocActivityResponse(r.Context(), a))
@@ -794,7 +794,7 @@ func (h *DocumentHandler) DeleteComment(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := h.activitySvc.DeleteComment(r.Context(), commentID, projectID, actorID); err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, membershipRequiredError(err))
 		return
 	}
 	presenter.NoContent(w)

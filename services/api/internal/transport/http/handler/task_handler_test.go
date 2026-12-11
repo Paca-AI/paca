@@ -396,11 +396,12 @@ func (f *fakeTaskSvc) DeleteTaskLink(_ context.Context, _, _, _ uuid.UUID) error
 // ---------------------------------------------------------------------------
 
 type fakeActivitySvc struct {
-	pageCursor *string
-	pageLimit  int
-	nextCursor *string
-	mu         sync.RWMutex
-	activities map[uuid.UUID]*taskdom.Activity
+	pageCursor    *string
+	pageLimit     int
+	nextCursor    *string
+	addCommentErr error
+	mu            sync.RWMutex
+	activities    map[uuid.UUID]*taskdom.Activity
 }
 
 func newFakeActivitySvc() *fakeActivitySvc {
@@ -438,6 +439,9 @@ func (f *fakeActivitySvc) ListActivities(_ context.Context, _, taskID uuid.UUID,
 }
 
 func (f *fakeActivitySvc) AddComment(_ context.Context, in taskdom.AddCommentInput) (*taskdom.Activity, error) {
+	if f.addCommentErr != nil {
+		return nil, f.addCommentErr
+	}
 	if fakeIsContentEmpty(in.Content) || !fakeIsContentTypeValid(in.Content) {
 		return nil, taskdom.ErrCommentContentInvalid
 	}
@@ -2025,6 +2029,36 @@ func TestActivityHandler_AddComment(t *testing.T) {
 	)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestActivityHandler_AddComment_NonMemberGetsMembershipRequired(t *testing.T) {
+	svc := newFakeTaskSvc()
+	actSvc := newFakeActivitySvc()
+	// The activity service reports a genuine non-member as the project
+	// repository's sentinel; the transport must name the missing membership
+	// instead of surfacing a lookup-by-id 404.
+	actSvc.addCommentErr = projectdom.ErrMemberNotFound
+	r := buildTaskHandlerRouterWithActivity(svc, actSvc)
+	projectID := uuid.New()
+	taskID := uuid.New()
+
+	w := doTaskRequestWithActor(r, http.MethodPost,
+		fmt.Sprintf("/projects/%s/tasks/%s/activities/comments", projectID, taskID),
+		map[string]any{"content": []map[string]any{{"type": "paragraph", "content": []map[string]any{{"type": "text", "text": "hello world"}}}}},
+		uuid.New(),
+	)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for a caller with no project membership, got %d: %s", w.Code, w.Body.String())
+	}
+	var resp struct {
+		ErrorCode string `json:"error_code"`
+	}
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp.ErrorCode != "PROJECT_MEMBERSHIP_REQUIRED" {
+		t.Errorf("expected PROJECT_MEMBERSHIP_REQUIRED, got %q", resp.ErrorCode)
 	}
 }
 

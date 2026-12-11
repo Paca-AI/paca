@@ -679,9 +679,9 @@ func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
 					// API-key-authenticated callers (a service account or an agent)
 					// may hold workspace-wide permissions without being a project member.
 					// The requireActions check above already passed, so proceed with
-					// an empty callerID rather than returning PROJECT_MEMBER_NOT_FOUND.
+					// an empty callerID rather than failing on the membership.
 					if !middleware.IsAPIKeyAuth(r) {
-						presenter.Error(w, r, err)
+						presenter.Error(w, r, membershipRequiredError(err))
 						return
 					}
 				} else {
