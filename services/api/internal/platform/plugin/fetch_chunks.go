@@ -17,8 +17,10 @@ import (
 // envelope (binary-safe, unlike a JSON string), and the handle is released
 // when the last byte is read.
 const (
-	// maxFetchChunkHandles bounds how many parked bodies one plugin may hold
-	// (each up to maxFetchResponseBodySize). The oldest is evicted first.
+	// maxFetchChunkHandles bounds how many parked bodies one plugin instance
+	// may hold (each up to maxFetchResponseBodySize); a plugin running several
+	// instances gets this many per instance (see newFetchChunkStore). The
+	// oldest is evicted first.
 	maxFetchChunkHandles = 2
 	// fetchChunkTTL bounds how long an unread body stays parked.
 	fetchChunkTTL = 60 * time.Second
@@ -36,31 +38,52 @@ type parkedBody struct {
 // store exists per loaded plugin (it lives in registerFetchFunction's
 // closure), so plugins cannot read each other's handles.
 type fetchChunkStore struct {
-	mu     sync.Mutex
-	bodies map[string]*parkedBody
-	order  []string // insertion order, for eviction
-	now    func() time.Time
+	mu         sync.Mutex
+	maxHandles int
+	maxBytes   int // total parked bytes, whatever the handle count
+	bytes      int
+	bodies     map[string]*parkedBody
+	order      []string // insertion order, for eviction
+	now        func() time.Time
 }
 
-func newFetchChunkStore() *fetchChunkStore {
-	return &fetchChunkStore{bodies: map[string]*parkedBody{}, now: time.Now}
+// newFetchChunkStore returns a store holding at most maxHandles parked bodies
+// (at least maxFetchChunkHandles). The store is shared by every instance of a
+// plugin, so the caller sizes the handle count for the instance count: with a
+// fixed count, concurrent calls reading large responses would evict each
+// other's bodies. The total parked bytes stay at the single-instance budget,
+// maxFetchChunkHandles × maxFetchResponseBodySize, so a pooled plugin can hold
+// more bodies at once without its host-side memory growing with the pool.
+func newFetchChunkStore(maxHandles int) *fetchChunkStore {
+	return &fetchChunkStore{
+		bodies:     map[string]*parkedBody{},
+		now:        time.Now,
+		maxHandles: max(maxHandles, maxFetchChunkHandles),
+		maxBytes:   maxFetchChunkHandles * maxFetchResponseBodySize,
+	}
 }
 
-// put parks body and returns its handle, evicting expired and then oldest
-// entries to stay within maxFetchChunkHandles.
-func (s *fetchChunkStore) put(body []byte) string {
+// put parks body and returns its handle. Expired bodies are swept first, and
+// the oldest handles are evicted to stay within maxHandles. A body that would
+// overflow maxBytes is refused instead (ok is false): live bodies are never
+// evicted for bytes, since a call may still be reading one of them.
+func (s *fetchChunkStore) put(body []byte) (handle string, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweepLocked()
-	for len(s.order) >= maxFetchChunkHandles {
+	if s.bytes+len(body) > s.maxBytes {
+		return "", false
+	}
+	for len(s.order) >= s.maxHandles {
 		s.dropLocked(s.order[0])
 	}
 	var raw [12]byte
 	_, _ = rand.Read(raw[:])
 	id := hex.EncodeToString(raw[:])
 	s.bodies[id] = &parkedBody{data: body, expires: s.now().Add(fetchChunkTTL)}
+	s.bytes += len(body)
 	s.order = append(s.order, id)
-	return id
+	return id, true
 }
 
 // read returns up to limit bytes of the body at offset, the body's total
@@ -103,6 +126,9 @@ func (s *fetchChunkStore) sweepLocked() {
 }
 
 func (s *fetchChunkStore) dropLocked(id string) {
+	if b, ok := s.bodies[id]; ok {
+		s.bytes -= len(b.data)
+	}
 	delete(s.bodies, id)
 	for i, o := range s.order {
 		if o == id {

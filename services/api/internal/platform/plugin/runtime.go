@@ -56,8 +56,11 @@ type ResourceLimits struct {
 	MaxRequestBodyBytes int64
 	// MaxInstances caps how many WASM instances a plugin may run at once
 	// (its manifest's backend.concurrency). Every instance can grow to
-	// MaxMemoryPages, so the worst-case memory of one plugin is
-	// MaxInstances × MaxMemoryPages × 64 KiB.  0 or 1 means one instance.
+	// MaxMemoryPages, so the worst-case WASM memory of one plugin is
+	// MaxInstances × MaxMemoryPages × 64 KiB. Host-side fetch bodies parked
+	// for chunked reads do not grow with it: they stay within
+	// maxFetchChunkHandles × maxFetchResponseBodySize per plugin (see
+	// newFetchChunkStore).  0 or 1 means one instance.
 	MaxInstances int
 }
 
@@ -524,13 +527,16 @@ func (r *Runtime) Load(ctx context.Context, p plugindom.Plugin) error {
 		return mod, nil
 	}
 
+	// Swap the entry under the runtime lock, but drain and shut the previous
+	// instances down outside it (see unloadInstance).
 	r.mu.Lock()
-	if existing, ok := r.plugins[p.Name]; ok {
-		r.unloadLocked(ctx, existing)
-	}
+	existing := r.plugins[p.Name]
 	r.plugins[p.Name] = inst
 	r.registerAutomationNodesLocked(p)
 	r.mu.Unlock()
+	if existing != nil {
+		r.unloadInstance(ctx, existing)
+	}
 
 	r.log.Info("plugin loaded", "name", p.Name, "version", p.Version, "instances", n)
 	return nil
@@ -567,15 +573,23 @@ func (r *Runtime) unregisterAutomationNodesLocked(pluginName string) {
 // Unload shuts down and removes the plugin with the given name.
 func (r *Runtime) Unload(ctx context.Context, name string) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if inst, ok := r.plugins[name]; ok {
-		r.unloadLocked(ctx, inst)
+	inst, ok := r.plugins[name]
+	if ok {
 		delete(r.plugins, name)
 		r.unregisterAutomationNodesLocked(name)
 	}
+	r.mu.Unlock()
+	if ok {
+		r.unloadInstance(ctx, inst)
+	}
 }
 
-func (r *Runtime) unloadLocked(ctx context.Context, inst *pluginInstance) {
+// unloadInstance shuts every instance of a plugin down after its in-flight
+// calls finish. The caller must not hold r.mu: an in-flight call can be inside
+// a host function that takes r.mu.RLock (paca.event_emit looks up trigger
+// topics), so draining under the write lock would wait on a call that waits on
+// the lock. The plugin is already out of r.plugins, so no new call finds it.
+func (r *Runtime) unloadInstance(ctx context.Context, inst *pluginInstance) {
 	shutdown := func(m api.Module) {
 		if fn := m.ExportedFunction("Shutdown"); fn != nil {
 			shutCtx, cancel := context.WithTimeout(ctx, r.limits.MaxCallDuration)
@@ -2439,7 +2453,9 @@ func isAllowedConfigKey(key string, backend *plugindom.BackendManifest) bool {
 // registerFetchFunction registers the paca.fetch host function that allows
 // plugins to make outbound HTTP requests to domains listed in their manifest.
 func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.Plugin) {
-	chunks := newFetchChunkStore()
+	// One store serves every instance of the plugin, so it holds as many
+	// parked bodies per instance as a single instance would.
+	chunks := newFetchChunkStore(maxFetchChunkHandles * instanceCount(p, r.limits))
 	// paca.fetch(reqPtr, reqLen, resPtrPtr, resLenPtr)
 	//   reqPtr/reqLen   – JSON-encoded fetchHostRequest in WASM memory
 	//   resPtrPtr       – pointer to uint32 that receives response JSON ptr
@@ -2604,7 +2620,13 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 					BodyHandle string            `json:"body_handle"`
 					BodySize   int               `json:"body_size"`
 				}
-				handle := chunks.put(respBody)
+				handle, parked := chunks.put(respBody)
+				if !parked {
+					// The plugin's parked bodies already use the whole byte
+					// budget; refuse rather than drop one a call is reading.
+					writeErr("fetch: too many chunked bodies are being read for this plugin; retry shortly")
+					return
+				}
 				meta, _, merr := writeJSONResultChecked(ctx, m, chunkedResp{
 					Status: resp.StatusCode, Headers: hdrs, BodyHandle: handle, BodySize: len(respBody),
 				})
