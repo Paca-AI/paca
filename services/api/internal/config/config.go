@@ -247,6 +247,9 @@ type PluginLimitsConfig struct {
 	// that may be proxied to a plugin route, and of an event payload
 	// dispatched to a plugin. 0 means "no limit".
 	MaxRequestBodyBytes int64
+	// MaxInstances caps the WASM instances per plugin that a manifest's
+	// backend.concurrency may request. 1 disables concurrent plugin calls.
+	MaxInstances int
 }
 
 // JevConfig holds settings for the Jev decision-API client (platform/jev).
