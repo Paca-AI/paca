@@ -63,14 +63,18 @@ func newFetchChunkStore(maxHandles int) *fetchChunkStore {
 	}
 }
 
-// put parks body and returns its handle, evicting expired and then oldest
-// entries to stay within maxHandles and maxBytes. A body no larger than
-// maxBytes always fits once older ones are gone.
-func (s *fetchChunkStore) put(body []byte) string {
+// put parks body and returns its handle. Expired bodies are swept first, and
+// the oldest handles are evicted to stay within maxHandles. A body that would
+// overflow maxBytes is refused instead (ok is false): live bodies are never
+// evicted for bytes, since a call may still be reading one of them.
+func (s *fetchChunkStore) put(body []byte) (handle string, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweepLocked()
-	for len(s.order) > 0 && (len(s.order) >= s.maxHandles || s.bytes+len(body) > s.maxBytes) {
+	if s.bytes+len(body) > s.maxBytes {
+		return "", false
+	}
+	for len(s.order) >= s.maxHandles {
 		s.dropLocked(s.order[0])
 	}
 	var raw [12]byte
@@ -79,7 +83,7 @@ func (s *fetchChunkStore) put(body []byte) string {
 	s.bodies[id] = &parkedBody{data: body, expires: s.now().Add(fetchChunkTTL)}
 	s.bytes += len(body)
 	s.order = append(s.order, id)
-	return id
+	return id, true
 }
 
 // read returns up to limit bytes of the body at offset, the body's total

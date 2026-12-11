@@ -2620,7 +2620,13 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 					BodyHandle string            `json:"body_handle"`
 					BodySize   int               `json:"body_size"`
 				}
-				handle := chunks.put(respBody)
+				handle, parked := chunks.put(respBody)
+				if !parked {
+					// The plugin's parked bodies already use the whole byte
+					// budget; refuse rather than drop one a call is reading.
+					writeErr("fetch: too many chunked bodies are being read for this plugin; retry shortly")
+					return
+				}
 				meta, _, merr := writeJSONResultChecked(ctx, m, chunkedResp{
 					Status: resp.StatusCode, Headers: hdrs, BodyHandle: handle, BodySize: len(respBody),
 				})

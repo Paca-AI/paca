@@ -335,7 +335,7 @@ func TestFetchChunkStore(t *testing.T) {
 	s := newFetchChunkStore(maxFetchChunkHandles)
 	s.now = func() time.Time { return now }
 
-	a := s.put([]byte("aaaa"))
+	a := mustPut(t, s, "aaaa")
 	if _, _, _, err := s.read(a, 5, 1); err == nil {
 		t.Error("offset past end should error")
 	}
@@ -344,8 +344,8 @@ func TestFetchChunkStore(t *testing.T) {
 	}
 
 	// Eviction: the oldest handle goes when the cap is exceeded.
-	b := s.put([]byte("bbbb"))
-	c := s.put([]byte("cccc"))
+	b := mustPut(t, s, "bbbb")
+	c := mustPut(t, s, "cccc")
 	if _, _, _, err := s.read(a, 0, 1); err == nil {
 		t.Error("oldest handle should have been evicted")
 	}
@@ -392,7 +392,7 @@ func TestFetchChunkStore_CapacityScalesWithInstances(t *testing.T) {
 		s := newFetchChunkStore(tc.requested)
 		handles := make([]string, 0, tc.want+1)
 		for i := 0; i < tc.want+1; i++ {
-			handles = append(handles, s.put([]byte("body")))
+			handles = append(handles, mustPut(t, s, "body"))
 		}
 		if _, _, _, err := s.read(handles[0], 0, 4); err == nil {
 			t.Errorf("size %d: the oldest of %d bodies was kept, want it evicted at capacity %d", tc.requested, tc.want+1, tc.want)
@@ -406,22 +406,22 @@ func TestFetchChunkStore_CapacityScalesWithInstances(t *testing.T) {
 }
 
 // More handles per instance must not mean more host memory: the total parked
-// bytes keep the single-instance budget, and the oldest body makes room.
+// bytes keep the single-instance budget. A body that would exceed it is
+// refused, and live bodies are never evicted to make room for it.
 func TestFetchChunkStore_TotalBytesStayWithinTheBudget(t *testing.T) {
 	s := newFetchChunkStore(maxFetchChunkHandles * 4)
 	if s.maxBytes != maxFetchChunkHandles*maxFetchResponseBodySize {
 		t.Fatalf("byte budget %d, want %d (independent of the instance count)", s.maxBytes, maxFetchChunkHandles*maxFetchResponseBodySize)
 	}
 	s.maxBytes = 10 // small budget so the test does not allocate 100 MiB
-	a := s.put([]byte("aaaa"))
-	b := s.put([]byte("bbbb"))
-	c := s.put([]byte("cccc")) // 12 > 10: a must go, although 8 handles are allowed
-	if _, _, _, err := s.read(a, 0, 4); err == nil {
-		t.Error("the oldest body was kept beyond the byte budget")
+	a := mustPut(t, s, "aaaa")
+	b := mustPut(t, s, "bbbb")
+	if _, ok := s.put([]byte("cccc")); ok { // 12 > 10: refused, although 8 handles are allowed
+		t.Fatal("a body over the byte budget was parked")
 	}
-	for _, h := range []string{b, c} {
+	for _, h := range []string{a, b} {
 		if _, _, _, err := s.read(h, 0, 4); err != nil {
-			t.Errorf("body %s evicted within budget: %v", h, err)
+			t.Errorf("live body %s evicted to make room for a refused one: %v", h, err)
 		}
 	}
 	if s.bytes != 8 {
@@ -431,4 +431,15 @@ func TestFetchChunkStore_TotalBytesStayWithinTheBudget(t *testing.T) {
 	if s.bytes != 4 {
 		t.Errorf("parked bytes after release %d, want 4", s.bytes)
 	}
+	mustPut(t, s, "cccc") // the released budget is usable again
+}
+
+// mustPut parks body and fails the test if the store refuses it.
+func mustPut(t *testing.T, s *fetchChunkStore, body string) string {
+	t.Helper()
+	h, ok := s.put([]byte(body))
+	if !ok {
+		t.Fatalf("put(%q) refused within the byte budget", body)
+	}
+	return h
 }
