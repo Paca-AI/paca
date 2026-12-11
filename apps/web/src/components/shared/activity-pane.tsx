@@ -56,6 +56,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActorAvatar } from "@/hooks/use-actor-avatar";
 import { extractAskQuestion } from "@/lib/ask-question";
+import {
+	commentDraftKey,
+	loadCommentDraft,
+	pruneCommentDrafts,
+	saveCommentDraft,
+} from "@/lib/comment-draft";
 import { searchMentionableMembers } from "@/lib/mention-api";
 import { timeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
@@ -118,6 +124,7 @@ function readStoredActivityFilter(): ActivityFilter {
 
 export function ActivityPane<T extends ActivityEntry>({
 	projectId,
+	entityId,
 	queryKey,
 	fetchPage,
 	addComment,
@@ -276,9 +283,6 @@ export function ActivityPane<T extends ActivityEntry>({
 			return addComment(blocks);
 		},
 		onSuccess: () => {
-			editorRef.current?.clear();
-			setEditingCommentId(null);
-			setEditorFocused(false);
 			qc.invalidateQueries({ queryKey });
 		},
 	});
@@ -337,6 +341,25 @@ export function ActivityPane<T extends ActivityEntry>({
 		},
 	});
 
+	// The unsent new comment of this task or doc survives a reload, a closed
+	// dialog and switching entities (see lib/comment-draft.ts). Editing an
+	// existing comment is not a draft: it never writes here, and cancelling
+	// the edit brings the parked new comment back.
+	const draftKey = commentDraftKey(projectId, entityId);
+	const draftKeyRef = useRef(draftKey);
+	draftKeyRef.current = draftKey;
+	useEffect(() => {
+		pruneCommentDrafts();
+	}, []);
+	const draftBlocks = useMemo(
+		() => (editingCommentId ? null : loadCommentDraft(draftKey)),
+		[draftKey, editingCommentId],
+	);
+	const handleComposerChange = (blocks: unknown[]) => {
+		if (editingCommentId) return;
+		saveCommentDraft(draftKey, blocksToText(blocks).trim() ? blocks : null);
+	};
+
 	const handleSend = () => {
 		const blocks = editorRef.current?.getBlocks();
 		if (!blocks || blocks.length === 0) return;
@@ -345,7 +368,20 @@ export function ActivityPane<T extends ActivityEntry>({
 		if (editingCommentId && updateComment) {
 			updateMutation.mutate({ commentId: editingCommentId, blocks });
 		} else {
-			addMutation.mutate(blocks);
+			// Cleared here rather than in the mutation's onSuccess: answering an
+			// agent's question (answerAsk) posts through the same mutation and
+			// must leave a half-written comment in the composer alone.
+			const sentKey = draftKey;
+			addMutation.mutate(blocks, {
+				onSuccess: () => {
+					saveCommentDraft(sentKey, null);
+					// The pane may show another task by now; its composer holds
+					// that task's draft and must not be wiped.
+					if (draftKeyRef.current !== sentKey) return;
+					editorRef.current?.clear();
+					setEditorFocused(false);
+				},
+			});
 		}
 	};
 
@@ -361,7 +397,7 @@ export function ActivityPane<T extends ActivityEntry>({
 	const editingCommentBlocks =
 		editingCommentId && editingComment
 			? (getCommentBlocks(editingComment.content) ?? [])
-			: [];
+			: (draftBlocks ?? []);
 
 	return (
 		<div
@@ -536,10 +572,11 @@ export function ActivityPane<T extends ActivityEntry>({
 						}}
 					>
 						<CommentEditor
-							key={editingCommentId}
+							key={editingCommentId ?? draftKey}
 							ref={editorRef}
 							initialBlocks={editingCommentBlocks}
 							onSubmit={handleSend}
+							onChange={handleComposerChange}
 							projectId={projectId}
 						/>
 					</fieldset>
