@@ -74,6 +74,8 @@ const REVIEWED_REMOTE_SAFE = new Set([
 	"get_custom_field",
 	"update_custom_field",
 	"delete_custom_field",
+	"list_files",
+	"get_file_download_url",
 	"list_task_attachments",
 	"get_attachment_download_url",
 	"read_task_attachment",
@@ -200,6 +202,114 @@ describe("createServer in remote mode", () => {
 			"not available over a remote connection",
 		);
 		expect(fetchMock.mock.calls.length).toBe(callsBefore);
+	});
+
+	it("lists project files and reports the next folder offset through MCP", async () => {
+		const client = await connect(true);
+		const projectId = "550e8400-e29b-41d4-a716-446655440000";
+		const folder = {
+			id: "550e8400-e29b-41d4-a716-446655440001",
+			name: "Research",
+			kind: "folder",
+		};
+		const file = {
+			id: "550e8400-e29b-41d4-a716-446655440002",
+			name: "report.pdf",
+			kind: "file",
+		};
+		const { tools } = await client.listTools();
+		expect(tools.map((tool) => tool.name)).toContain("list_files");
+
+		fetchMock.mockResolvedValueOnce(
+			Response.json({
+				success: true,
+				data: { items: [folder], total_count: 1, offset: 0, has_more: false },
+			}),
+		);
+		const root = await client.callTool({
+			name: "list_files",
+			arguments: { projectId },
+		});
+		expect(root.content).toEqual([
+			{
+				type: "text",
+				text: JSON.stringify({ items: [folder], total: 1, nextOffset: null }),
+			},
+		]);
+		expect(fetchMock.mock.calls[0][0]).toBe(
+			`http://paca.test/api/v1/projects/${projectId}/files/nodes?page_size=50&offset=0`,
+		);
+
+		fetchMock.mockResolvedValueOnce(
+			Response.json({
+				success: true,
+				data: { items: [file], total_count: 3, offset: 1, has_more: true },
+			}),
+		);
+		const page = await client.callTool({
+			name: "list_files",
+			arguments: { projectId, parentId: folder.id, offset: 1, pageSize: 1 },
+		});
+		expect(page.content).toEqual([
+			{
+				type: "text",
+				text: JSON.stringify({ items: [file], total: 3, nextOffset: 2 }),
+			},
+		]);
+		expect(fetchMock.mock.calls[1][0]).toBe(
+			`http://paca.test/api/v1/projects/${projectId}/files/nodes?page_size=1&offset=1&parent_id=${folder.id}`,
+		);
+	});
+
+	it("returns a Drive download link and reports an API denial as a tool error", async () => {
+		const client = await connect(true);
+		const projectId = "550e8400-e29b-41d4-a716-446655440000";
+		const fileId = "550e8400-e29b-41d4-a716-446655440002";
+		const download = {
+			url: "https://storage.example.com/report.pdf?signature=fixture",
+			name: "report.pdf",
+			content_type: "application/pdf",
+			size: 21,
+			expires_at: "2026-12-11T12:00:00Z",
+		};
+		fetchMock.mockResolvedValueOnce(
+			Response.json({ success: true, data: download }),
+		);
+		const request = {
+			name: "get_file_download_url",
+			arguments: { projectId, fileId },
+		};
+		const result = await client.callTool(request);
+		expect(result.content).toEqual([
+			{ type: "text", text: JSON.stringify(download) },
+		]);
+		expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+			`http://paca.test/api/v1/projects/${projectId}/files/nodes/${fileId}/download-url?download=true`,
+			{
+				method: "GET",
+				headers: { "Content-Type": "application/json", "X-API-Key": "pk_test" },
+			},
+		);
+
+		fetchMock.mockResolvedValueOnce(
+			Response.json(
+				{ error: "Missing files:read permission" },
+				{ status: 403 },
+			),
+		);
+		const denied = await client.callTool(request);
+		expect(denied.isError).toBe(true);
+		expect(JSON.stringify(denied.content)).toContain("Permission denied");
+	});
+
+	it("validates Files tool arguments before sending a request", async () => {
+		const client = await connect(true);
+		const result = await client.callTool({
+			name: "list_files",
+			arguments: { projectId: "not-a-uuid", offset: -1, pageSize: 0 },
+		});
+		expect(result.isError).toBe(true);
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
 	it("still lists local-only tools over stdio (remote unset)", async () => {

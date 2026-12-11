@@ -6,6 +6,8 @@ import type {
 	CustomFieldDefinition,
 	MoveTaskPositionInput,
 	PacaConfig,
+	ProjectFileDownload,
+	ProjectFileNode,
 	ReorderViewsInput,
 	SuccessEnvelope,
 	TaskPosition,
@@ -14,7 +16,13 @@ import type {
 	View,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
-import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
+import {
+	LIST_PAGE_SIZE,
+	type Page,
+	type PageOptions,
+	toPage,
+	withPaging,
+} from "./paginate.js";
 import { type UploadInput, uploadFile } from "./upload.js";
 
 /**
@@ -273,6 +281,55 @@ export class PacaAPIViewsClient {
 		fieldId: string,
 	): Promise<void> {
 		await this.delete(`/api/v1/projects/${projectId}/custom-fields/${fieldId}`);
+	}
+
+	// ==================== Project Files ====================
+
+	async listProjectFiles(
+		projectId: string,
+		{
+			parentId,
+			pageSize = LIST_PAGE_SIZE,
+			offset = 0,
+		}: {
+			parentId?: string;
+			pageSize?: number;
+			offset?: number;
+		} = {},
+	): Promise<{
+		items: ProjectFileNode[];
+		total: number;
+		nextOffset: number | null;
+	}> {
+		const params = new URLSearchParams({
+			page_size: String(pageSize),
+			offset: String(offset),
+		});
+		if (parentId) params.set("parent_id", parentId);
+
+		const page: {
+			items: ProjectFileNode[];
+			total_count: number;
+			offset: number;
+			has_more: boolean;
+		} = await this.get(`/api/v1/projects/${projectId}/files/nodes?${params}`);
+		return {
+			items: page.items,
+			total: page.total_count,
+			nextOffset:
+				page.has_more && page.items.length > 0
+					? page.offset + page.items.length
+					: null,
+		};
+	}
+
+	async getProjectFileDownloadURL(
+		projectId: string,
+		fileId: string,
+	): Promise<ProjectFileDownload> {
+		return this.get(
+			`/api/v1/projects/${projectId}/files/nodes/${fileId}/download-url?download=true`,
+		);
 	}
 
 	// ==================== Attachments ====================
