@@ -11,6 +11,8 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 
 const usage = "usage: paca-acp-bridge run --agent-id <id> --token <token> --server <url> " +
 	"[--workspace <path>] [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>]\n" +
+	"       paca-acp-bridge run --config <file> [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>]\n" +
 	"       paca-acp-bridge version"
 
 // envOr returns os.Getenv(key) if set and non-empty, else fallback.
@@ -54,6 +57,7 @@ func Main(argv []string, version string) int {
 	}
 
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	configPath := fs.String("config", "", "JSON configuration for running multiple ACP agents")
 	agentID := fs.String("agent-id", os.Getenv("PACA_ACP_AGENT_ID"),
 		"The ACP agent's id (or PACA_ACP_AGENT_ID)")
 	token := fs.String("token", os.Getenv("PACA_ACP_TOKEN"),
@@ -75,16 +79,47 @@ func Main(argv []string, version string) int {
 		return 2
 	}
 
-	log := newLogger(*logLevel)
+	var useConfig bool
+	var conflicts []string
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "config":
+			useConfig = true
+		case "agent-id", "token", "server", "workspace":
+			conflicts = append(conflicts, "--"+f.Name)
+		}
+	})
 
-	if *agentID == "" || *token == "" {
-		fmt.Fprintln(os.Stderr, "error: --agent-id and --token are required (or PACA_ACP_AGENT_ID / PACA_ACP_TOKEN)")
-		return 2
-	}
-	if *server == "" {
-		fmt.Fprintln(os.Stderr,
-			"error: --server is required (or PACA_ACP_SERVER) — e.g. https://your-paca-instance.example.com")
-		return 2
+	var config bridgeConfig
+	if useConfig {
+		if *configPath == "" || fs.NArg() != 0 {
+			fmt.Fprintln(os.Stderr, "error: --config requires a file path and accepts no positional arguments")
+			return 2
+		}
+		if len(conflicts) > 0 {
+			fmt.Fprintln(os.Stderr, "error: --config cannot be combined with "+strings.Join(conflicts, ", "))
+			return 2
+		}
+		var err error
+		config, err = loadConfig(*configPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 2
+		}
+	} else {
+		if *agentID == "" || *token == "" {
+			fmt.Fprintln(os.Stderr, "error: --agent-id and --token are required (or PACA_ACP_AGENT_ID / PACA_ACP_TOKEN)")
+			return 2
+		}
+		if *server == "" {
+			fmt.Fprintln(os.Stderr,
+				"error: --server is required (or PACA_ACP_SERVER) — e.g. https://your-paca-instance.example.com")
+			return 2
+		}
+		config = bridgeConfig{
+			server: *server,
+			agents: []agentTarget{{id: *agentID, token: *token, workspace: *workspace}},
+		}
 	}
 
 	// signal.NotifyContext, not the default SIGTERM-kills-immediately
@@ -96,13 +131,31 @@ func Main(argv []string, version string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	cfg := runner.Config{AgentID: *agentID, Scope: *sessionScope, IdleTimeout: time.Duration(*idleMinutes) * time.Minute}
-	log.Info("paca-acp-bridge starting", "version", version, "workspace", *workspace,
-		"session_scope", cfg.Scope, "session_idle_minutes", *idleMinutes)
+	return runBridges(ctx, config, version, runner.Config{
+		Scope: *sessionScope, IdleTimeout: time.Duration(*idleMinutes) * time.Minute,
+	}, newLogger(*logLevel))
+}
 
-	client := bridge.New(*server, *agentID, *token, *workspace, log, runner.New(*workspace, cfg, log))
-	if err := client.RunForever(ctx); err != nil && ctx.Err() == nil {
-		log.Error("bridge exited with error", "error", err)
+func runBridges(ctx context.Context, config bridgeConfig, version string, settings runner.Config, log *slog.Logger) int {
+	var workers sync.WaitGroup
+	var failed atomic.Bool
+	for _, agent := range config.agents {
+		workers.Go(func() {
+			agentLog := log.With("agent_id", agent.id)
+			cfg := settings
+			cfg.AgentID = agent.id
+			agentLog.Info("paca-acp-bridge starting", "version", version, "workspace", agent.workspace,
+				"session_scope", cfg.Scope, "session_idle_minutes", int(cfg.IdleTimeout/time.Minute))
+			client := bridge.New(config.server, agent.id, agent.token, agent.workspace, agentLog,
+				runner.New(agent.workspace, cfg, agentLog))
+			if err := client.RunForever(ctx); err != nil && ctx.Err() == nil {
+				agentLog.Error("bridge exited with error", "error", err)
+				failed.Store(true)
+			}
+		})
+	}
+	workers.Wait()
+	if failed.Load() {
 		return 1
 	}
 	return 0
