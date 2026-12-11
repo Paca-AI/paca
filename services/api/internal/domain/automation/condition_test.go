@@ -108,6 +108,21 @@ func TestConditionLeaf_Evaluate_CustomField(t *testing.T) {
 	}
 }
 
+// A multi-select custom field with every option cleared is stored as [], which
+// the task list filter already treats as unset.
+func TestConditionLeaf_Evaluate_CustomFieldEmptyList(t *testing.T) {
+	cleared := &taskdom.Task{CustomFields: map[string]any{"labels": []any{}}}
+	set := &taskdom.Task{CustomFields: map[string]any{"labels": []any{"api"}}}
+	isEmpty := &ConditionLeaf{Field: FieldCustomField, FieldKey: "labels", Operator: OpIsEmpty}
+	isNotEmpty := &ConditionLeaf{Field: FieldCustomField, FieldKey: "labels", Operator: OpIsNotEmpty}
+	if !isEmpty.Evaluate(cleared, nil) || isNotEmpty.Evaluate(cleared, nil) {
+		t.Error("a cleared multi-select ([]) should be empty")
+	}
+	if isEmpty.Evaluate(set, nil) || !isNotEmpty.Evaluate(set, nil) {
+		t.Error("a multi-select with a value should not be empty")
+	}
+}
+
 // The condition editor stores a custom field's comparison value as the text
 // of its input, so "5" must compare as the number 5, as compareInt does.
 func TestConditionLeaf_Evaluate_CustomFieldNumberCompareTakesText(t *testing.T) {
