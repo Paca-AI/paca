@@ -7,6 +7,8 @@ type StorageLike = {
 	setItem: (key: string, value: string) => void;
 	removeItem: (key: string) => void;
 	clear: () => void;
+	key: (index: number) => string | null;
+	readonly length: number;
 };
 
 function createStorageMock(): StorageLike {
@@ -22,6 +24,10 @@ function createStorageMock(): StorageLike {
 		},
 		clear: () => {
 			store.clear();
+		},
+		key: (index: number) => [...store.keys()][index] ?? null,
+		get length() {
+			return store.size;
 		},
 	};
 }
