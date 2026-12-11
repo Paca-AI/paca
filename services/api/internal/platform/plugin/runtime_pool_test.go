@@ -327,3 +327,48 @@ func TestPool_TerminatedInstanceIsReplacedWithoutShrinkingThePool(t *testing.T) 
 		}
 	}
 }
+
+// Unload drains in-flight calls without holding the runtime lock: lookups on
+// other plugins (and a host function that takes r.mu.RLock inside the very
+// call being drained, such as paca.event_emit) must not wait for the drain.
+func TestPool_UnloadDoesNotHoldTheRuntimeLockWhileDraining(t *testing.T) {
+	g := newGatedTransport()
+	rt := loadPooledFetchPlugin(t, 2, 4, g)
+
+	busy := fanOut(rt, 1)
+	g.waitStarted(t, 1)
+
+	unloaded := make(chan struct{})
+	go func() {
+		rt.Unload(context.Background(), fetchPluginName)
+		close(unloaded)
+	}()
+	// Let Unload reach its drain; it now waits for the in-flight call.
+	time.Sleep(100 * time.Millisecond)
+	select {
+	case <-unloaded:
+		t.Fatal("Unload returned while a call was still in flight")
+	default:
+	}
+
+	looked := make(chan struct{})
+	go func() {
+		_ = rt.PluginRoutes(fetchPluginName) // takes r.mu.RLock
+		close(looked)
+	}()
+	select {
+	case <-looked:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a runtime lookup blocked behind Unload's drain")
+	}
+
+	close(g.gate)
+	if err := busy()[0]; err != nil {
+		t.Errorf("in-flight call: %v", err)
+	}
+	select {
+	case <-unloaded:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Unload did not finish after the in-flight call returned")
+	}
+}

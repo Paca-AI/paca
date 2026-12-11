@@ -17,8 +17,10 @@ import (
 // envelope (binary-safe, unlike a JSON string), and the handle is released
 // when the last byte is read.
 const (
-	// maxFetchChunkHandles bounds how many parked bodies one plugin may hold
-	// (each up to maxFetchResponseBodySize). The oldest is evicted first.
+	// maxFetchChunkHandles bounds how many parked bodies one plugin instance
+	// may hold (each up to maxFetchResponseBodySize); a plugin running several
+	// instances gets this many per instance (see newFetchChunkStore). The
+	// oldest is evicted first.
 	maxFetchChunkHandles = 2
 	// fetchChunkTTL bounds how long an unread body stays parked.
 	fetchChunkTTL = 60 * time.Second
@@ -36,23 +38,28 @@ type parkedBody struct {
 // store exists per loaded plugin (it lives in registerFetchFunction's
 // closure), so plugins cannot read each other's handles.
 type fetchChunkStore struct {
-	mu     sync.Mutex
-	bodies map[string]*parkedBody
-	order  []string // insertion order, for eviction
-	now    func() time.Time
+	mu         sync.Mutex
+	maxHandles int
+	bodies     map[string]*parkedBody
+	order      []string // insertion order, for eviction
+	now        func() time.Time
 }
 
-func newFetchChunkStore() *fetchChunkStore {
-	return &fetchChunkStore{bodies: map[string]*parkedBody{}, now: time.Now}
+// newFetchChunkStore returns a store holding at most maxHandles parked bodies
+// (at least maxFetchChunkHandles). The store is shared by every instance of a
+// plugin, so the caller sizes it for the instance count: with a fixed cap,
+// concurrent calls reading large responses would evict each other's bodies.
+func newFetchChunkStore(maxHandles int) *fetchChunkStore {
+	return &fetchChunkStore{bodies: map[string]*parkedBody{}, now: time.Now, maxHandles: max(maxHandles, maxFetchChunkHandles)}
 }
 
 // put parks body and returns its handle, evicting expired and then oldest
-// entries to stay within maxFetchChunkHandles.
+// entries to stay within maxHandles.
 func (s *fetchChunkStore) put(body []byte) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweepLocked()
-	for len(s.order) >= maxFetchChunkHandles {
+	for len(s.order) >= s.maxHandles {
 		s.dropLocked(s.order[0])
 	}
 	var raw [12]byte

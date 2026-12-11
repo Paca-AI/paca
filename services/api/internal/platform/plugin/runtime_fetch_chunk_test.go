@@ -332,7 +332,7 @@ func TestFetch_Chunk_OversizedLimitIsRetryable(t *testing.T) {
 
 func TestFetchChunkStore(t *testing.T) {
 	now := time.Unix(0, 0)
-	s := newFetchChunkStore()
+	s := newFetchChunkStore(maxFetchChunkHandles)
 	s.now = func() time.Time { return now }
 
 	a := s.put([]byte("aaaa"))
@@ -376,6 +376,31 @@ func TestResponseTooLargeMessage_NamesTheRemedyForEachOperation(t *testing.T) {
 		}
 		if !strings.Contains(c.got, c.want) || strings.Contains(c.got, c.notWant) {
 			t.Errorf("%s: want %q and not %q in %q", name, c.want, c.notWant, c.got)
+		}
+	}
+}
+
+// The chunk store is shared by every instance of a plugin, so it is sized per
+// instance: N concurrent calls each parking a large body must not evict one
+// another, and a size below the per-instance minimum falls back to it.
+func TestFetchChunkStore_CapacityScalesWithInstances(t *testing.T) {
+	for _, tc := range []struct{ requested, want int }{
+		{maxFetchChunkHandles * 4, maxFetchChunkHandles * 4},
+		{0, maxFetchChunkHandles},
+		{1, maxFetchChunkHandles},
+	} {
+		s := newFetchChunkStore(tc.requested)
+		handles := make([]string, 0, tc.want+1)
+		for i := 0; i < tc.want+1; i++ {
+			handles = append(handles, s.put([]byte("body")))
+		}
+		if _, _, _, err := s.read(handles[0], 0, 4); err == nil {
+			t.Errorf("size %d: the oldest of %d bodies was kept, want it evicted at capacity %d", tc.requested, tc.want+1, tc.want)
+		}
+		for _, h := range handles[1:] {
+			if _, _, _, err := s.read(h, 0, 4); err != nil {
+				t.Errorf("size %d: body %s evicted below capacity %d: %v", tc.requested, h, tc.want, err)
+			}
 		}
 	}
 }
