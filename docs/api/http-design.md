@@ -39,6 +39,35 @@ Where the current implementation and the schema diverge, this document calls tha
 - Authorization is IAM-style and enforced in middleware for protected operations: each route names the action it needs (`domain:verb`, e.g. `tasks:write`) and the resource it applies to.
 - What a caller may do comes only from the JSON policies of the roles attached to them (any number, platform-wide or per project; explicit `Deny` wins) — never from a role's name. See [authorization](../architecture/authorization.md), the [roles and policies guide](../guides/roles-and-policies.md) and the [roles and policies API](roles-and-policies.md).
 
+### OAuth 2.1 discovery (remote MCP, in progress)
+
+The API is becoming the OAuth 2.1 authorization server for remote MCP clients (#906). This is unreleased: nothing below is mounted unless `OAUTH_ENABLED=true` (default `false`). Turning it on requires `PUBLIC_URL` to be an `https` origin (plain `http` is allowed only on `localhost` or a loopback IP), and startup fails otherwise. `PUBLIC_URL` is the issuer, and `PUBLIC_URL/mcp` is the protected resource.
+
+These documents are served at the API root, not under `/api`, because RFC 9728 and RFC 8414 fix the well-known paths. They are public, static JSON:
+
+| Method | Path | Function |
+|---|---|---|
+| `GET` | `/.well-known/oauth-protected-resource` (and `/.well-known/oauth-protected-resource/mcp`) | RFC 9728 metadata: `resource`, `authorization_servers`, `scopes_supported` (`mcp`, `offline_access`), `bearer_methods_supported` (`header`). |
+| `GET` | `/.well-known/oauth-authorization-server` | RFC 8414 metadata: the issuer; the `/oauth/authorize`, `/oauth/token`, `/oauth/register` and `/oauth/revoke` endpoints; `code` response type only; `authorization_code` and `refresh_token` grants; PKCE `S256` only. |
+
+The protocol endpoints live under `/oauth/`. Implemented so far:
+
+| Method | Path | Function |
+|---|---|---|
+| `POST` | `/oauth/register` | Dynamic Client Registration (RFC 7591). Public, rate-limited like login (`AUTH_RATE_LIMIT_PER_MINUTE`), JSON body of at most 16 KiB. `redirect_uris` (1 to 10) must each be an exact entry of `OAUTH_REDIRECT_URI_ALLOWLIST` or a loopback `http`/`https` URI; no fragment, wildcard or userinfo. `grant_types` ⊆ {`authorization_code`, `refresh_token`} and must include `authorization_code`; `response_types` is `["code"]`; `token_endpoint_auth_method` is `none`, `client_secret_basic` (the RFC 7591 default) or `client_secret_post`; `scope` ⊆ {`mcp`, `offline_access`} (default both). Answers 201 with `client_id`, and for a confidential client a `client_secret` shown only this once (stored as a bcrypt hash). Errors are 400 `{"error":"invalid_redirect_uri"|"invalid_client_metadata","error_description":…}`. |
+| `GET` | `/oauth/authorize` | Authorization endpoint (RFC 6749 3.1, OAuth 2.1). Public and stateless, rate-limited like login. Validates the client, the exact redirect URI, `response_type=code`, scopes and `state`, then requires a PKCE `code_challenge` with `code_challenge_method=S256` (`plain` or a missing method is refused) and exactly one `resource` equal to `PUBLIC_URL/mcp` (RFC 8707, else `invalid_target`). A valid request is redirected (302) to the web consent page `PUBLIC_URL/oauth/consent` with the query unchanged; nothing is stored and no code is issued here. An unknown client or unregistered redirect URI gets an error response and is never redirected to; any other error is returned to the registered redirect URI as `error`/`state`. |
+| `GET` | `/api/v1/oauth/consent?<authorize query>` | Session-only (a signed-in human's web session; agents, service accounts, API keys and OAuth tokens get 403). Behind the web consent page `/oauth/consent`. Re-validates the forwarded authorize query exactly as `/oauth/authorize` does (400 `BAD_REQUEST` otherwise) and returns `{clientId, clientName, redirectHost, loopbackOnly, scopes}` in the usual envelope. |
+| `POST` | `/api/v1/oauth/consent` | Session-only, JSON only (any other content type gets 415 `UNSUPPORTED_MEDIA_TYPE`; with the `SameSite=Lax` session cookie this is the CSRF defence). Body `{"query": "<authorize query>", "approve": true\|false}`, at most 16 KiB. Re-validates the query, then on approve issues the authorization code (scopes as requested, audience `PUBLIC_URL/mcp`, subject the caller) and on deny the `access_denied` error. Answers `{"redirectTo": "<registered redirect URI>?code=…&state=…"}`; the page navigates the browser there. `Cache-Control: no-store`. |
+| `POST` | `/oauth/token` | Token endpoint (RFC 6749 3.2). Public, form-encoded (`application/x-www-form-urlencoded`), body at most 16 KiB, rate-limited at 3 times `AUTH_RATE_LIMIT_PER_MINUTE` per client IP like `/auth/refresh`. The client authenticates by its registered method: `none` (a public client proves itself with the PKCE verifier and sends `client_id`), `client_secret_basic` or `client_secret_post`. `grant_type=authorization_code` takes `code`, `redirect_uri`, `code_verifier` (always required) and optionally `resource`; `grant_type=refresh_token` takes `refresh_token` and optionally `resource`. A `resource` that is sent must be exactly one value equal to `PUBLIC_URL/mcp` (else 400 `invalid_target`); if it is absent the audience granted at consent carries over, so a token request can never widen the audience. Answers `{access_token, token_type: "bearer", expires_in, scope, refresh_token}`; `refresh_token` is present only when `offline_access` was granted. Errors use the RFC 6749 5.2 shape (`invalid_request`, `invalid_client` as 401, `invalid_grant`, `unsupported_grant_type`, `invalid_target`). Every response, errors included, sends `Cache-Control: no-store` and `Pragma: no-cache`. A reused authorization code answers `invalid_grant` and revokes the tokens already issued from it. Nothing about a request (code, verifier, tokens, secret) is logged, only the error name. |
+
+Refresh tokens are single-use and rotate on every refresh. Submitting the same refresh token twice is handled in two ways. Requests that **overlap** (the second arrives before the first has finished rotating) are safe: exactly one rotates the token and the others get `400 {"error":"invalid_request"}` with a "retry" hint; nothing is revoked and the winner's new tokens work. A request that arrives **after** the token was rotated is a replay: it answers `invalid_grant` and revokes the whole grant (every access and refresh token of that authorization), because a rotated token showing up again may mean it leaked. The retry hint therefore applies to a client that lost a race and then refreshes with the token it was *given*; resending the already-rotated one is a replay. (Covered at the store level by `TestOAuthFlowPG_ConcurrentIdenticalRefreshTokensRotateOnce`, through `POST /oauth/token` by `TestOAuthTokenHTTPPG_ConcurrentIdenticalRefreshTokens`, and the replay test in `oauth_flow_pg_test.go`.)
+
+`OAUTH_REDIRECT_URI_ALLOWLIST` is a comma-separated list of exact redirect URIs; it defaults to the Claude connector callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`). Loopback redirect URIs are always allowed.
+
+Tokens are signed with `OAUTH_HMAC_SECRET`, which is required when `OAUTH_ENABLED=true` and must be at least 32 bytes (for example `openssl rand -base64 48`); startup fails otherwise. `OAUTH_HMAC_SECRET_PREVIOUS` (comma-separated, each at least 32 bytes) lists retired secrets that are still accepted, for rotation. Lifetimes: `OAUTH_ACCESS_TOKEN_TTL` (default `1h`) and `OAUTH_REFRESH_TOKEN_TTL` (default `720h`); authorization codes live 5 minutes.
+
+The other endpoints the metadata names are being added in later changes.
+
 ### Identifier strategy
 
 - Current implementation uses UUIDs for user identifiers.
@@ -1817,6 +1846,7 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `GITHUB_INVALID_TOKEN` | 422 | The GitHub personal access token was rejected by the GitHub API. |
 | `GITHUB_WEBHOOK_URL_REQUIRED` | 500 | `PUBLIC_URL` is not configured; automatic webhook creation is unavailable. |
 | `BAD_REQUEST` | 400 | Malformed or invalid request body. |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | The request body has a content type the endpoint does not accept (the OAuth consent decision accepts only `application/json`). |
 | `INTERNAL_ERROR` | 500 | Unexpected server error. |
 
 ### Project task ID prefixes

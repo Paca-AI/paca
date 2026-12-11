@@ -24,6 +24,7 @@ import { Route as AuthenticatedFilesIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedConversationsIndexRouteImport } from './routes/_authenticated/conversations/index'
 import { Route as AuthenticatedAccountIndexRouteImport } from './routes/_authenticated/account/index'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects/$projectId'
+import { Route as AuthenticatedOauthConsentRouteImport } from './routes/_authenticated/oauth/consent'
 import { Route as AuthenticatedFilesTrashRouteImport } from './routes/_authenticated/files/trash'
 import { Route as AuthenticatedFilesStarredRouteImport } from './routes/_authenticated/files/starred'
 import { Route as AuthenticatedFilesRecentRouteImport } from './routes/_authenticated/files/recent'
@@ -150,6 +151,12 @@ const AuthenticatedProjectsProjectIdRoute =
   AuthenticatedProjectsProjectIdRouteImport.update({
     id: '/projects/$projectId',
     path: '/projects/$projectId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedOauthConsentRoute =
+  AuthenticatedOauthConsentRouteImport.update({
+    id: '/oauth/consent',
+    path: '/oauth/consent',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedFilesTrashRoute = AuthenticatedFilesTrashRouteImport.update({
@@ -460,6 +467,7 @@ export interface FileRoutesByFullPath {
   '/files/recent': typeof AuthenticatedFilesRecentRoute
   '/files/starred': typeof AuthenticatedFilesStarredRoute
   '/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
   '/account/': typeof AuthenticatedAccountIndexRoute
   '/conversations/': typeof AuthenticatedConversationsIndexRoute
@@ -521,6 +529,7 @@ export interface FileRoutesByTo {
   '/files/recent': typeof AuthenticatedFilesRecentRoute
   '/files/starred': typeof AuthenticatedFilesStarredRoute
   '/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/account': typeof AuthenticatedAccountIndexRoute
   '/conversations': typeof AuthenticatedConversationsIndexRoute
   '/files': typeof AuthenticatedFilesIndexRoute
@@ -584,6 +593,7 @@ export interface FileRoutesById {
   '/_authenticated/files/recent': typeof AuthenticatedFilesRecentRoute
   '/_authenticated/files/starred': typeof AuthenticatedFilesStarredRoute
   '/_authenticated/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/_authenticated/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
   '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
   '/_authenticated/conversations/': typeof AuthenticatedConversationsIndexRoute
@@ -649,6 +659,7 @@ export interface FileRouteTypes {
     | '/files/recent'
     | '/files/starred'
     | '/files/trash'
+    | '/oauth/consent'
     | '/projects/$projectId'
     | '/account/'
     | '/conversations/'
@@ -710,6 +721,7 @@ export interface FileRouteTypes {
     | '/files/recent'
     | '/files/starred'
     | '/files/trash'
+    | '/oauth/consent'
     | '/account'
     | '/conversations'
     | '/files'
@@ -772,6 +784,7 @@ export interface FileRouteTypes {
     | '/_authenticated/files/recent'
     | '/_authenticated/files/starred'
     | '/_authenticated/files/trash'
+    | '/_authenticated/oauth/consent'
     | '/_authenticated/projects/$projectId'
     | '/_authenticated/account/'
     | '/_authenticated/conversations/'
@@ -934,6 +947,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId'
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/oauth/consent': {
+      id: '/_authenticated/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof AuthenticatedOauthConsentRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/files/trash': {
@@ -1420,6 +1440,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedFilesRecentRoute: typeof AuthenticatedFilesRecentRoute
   AuthenticatedFilesStarredRoute: typeof AuthenticatedFilesStarredRoute
   AuthenticatedFilesTrashRoute: typeof AuthenticatedFilesTrashRoute
+  AuthenticatedOauthConsentRoute: typeof AuthenticatedOauthConsentRoute
   AuthenticatedProjectsProjectIdRoute: typeof AuthenticatedProjectsProjectIdRouteWithChildren
   AuthenticatedFilesIndexRoute: typeof AuthenticatedFilesIndexRoute
   AuthenticatedHomeIndexRoute: typeof AuthenticatedHomeIndexRoute
@@ -1445,6 +1466,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedFilesRecentRoute: AuthenticatedFilesRecentRoute,
   AuthenticatedFilesStarredRoute: AuthenticatedFilesStarredRoute,
   AuthenticatedFilesTrashRoute: AuthenticatedFilesTrashRoute,
+  AuthenticatedOauthConsentRoute: AuthenticatedOauthConsentRoute,
   AuthenticatedProjectsProjectIdRoute:
     AuthenticatedProjectsProjectIdRouteWithChildren,
   AuthenticatedFilesIndexRoute: AuthenticatedFilesIndexRoute,

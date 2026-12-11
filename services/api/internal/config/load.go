@@ -5,6 +5,8 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -68,6 +70,24 @@ func Load() (*Config, error) {
 	runRetentionDays, err := strconv.Atoi(env("AUTOMATION_RUN_RETENTION_DAYS", "0"))
 	if err != nil || runRetentionDays < 0 {
 		return nil, fmt.Errorf("config: AUTOMATION_RUN_RETENTION_DAYS must be a non-negative integer, got %q", env("AUTOMATION_RUN_RETENTION_DAYS", "0"))
+	}
+
+	oauthEnabled, err := strconv.ParseBool(env("OAUTH_ENABLED", "false"))
+	if err != nil {
+		return nil, fmt.Errorf("config: OAUTH_ENABLED: %w", err)
+	}
+	oauthAccessTTL, err := parsePositiveDuration("OAUTH_ACCESS_TOKEN_TTL", "1h")
+	if err != nil {
+		return nil, err
+	}
+	oauthRefreshTTL, err := parsePositiveDuration("OAUTH_REFRESH_TOKEN_TTL", "720h")
+	if err != nil {
+		return nil, err
+	}
+	oauthSecret := []byte(env("OAUTH_HMAC_SECRET", ""))
+	var oauthPrevious [][]byte
+	for _, s := range parseCommaList(env("OAUTH_HMAC_SECRET_PREVIOUS", "")) {
+		oauthPrevious = append(oauthPrevious, []byte(s))
 	}
 
 	// Collect all missing required keys before returning so the caller sees
@@ -181,6 +201,22 @@ func Load() (*Config, error) {
 		errs = append(errs, err)
 	}
 
+	if oauthEnabled {
+		if err := validateOAuthIssuer(env("PUBLIC_URL", "")); err != nil {
+			errs = append(errs, err)
+		}
+		// fosite's HMAC strategy needs at least 32 bytes. The messages name
+		// the variable and the length, never the value.
+		if len(oauthSecret) < minOAuthSecretLen {
+			errs = append(errs, fmt.Errorf("config: OAUTH_ENABLED requires OAUTH_HMAC_SECRET of at least %d bytes, got %d", minOAuthSecretLen, len(oauthSecret)))
+		}
+		for i, prev := range oauthPrevious {
+			if len(prev) < minOAuthSecretLen {
+				errs = append(errs, fmt.Errorf("config: OAUTH_HMAC_SECRET_PREVIOUS entry %d must be at least %d bytes, got %d", i+1, minOAuthSecretLen, len(prev)))
+			}
+		}
+	}
+
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -232,6 +268,15 @@ func Load() (*Config, error) {
 			UseSSL:          storageUseSSL,
 		},
 		Automation: AutomationConfig{RunRetentionDays: runRetentionDays},
+		OAuth: OAuthConfig{
+			Enabled: oauthEnabled,
+			RedirectURIAllowlist: parseCommaList(env("OAUTH_REDIRECT_URI_ALLOWLIST",
+				"https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback")),
+			HMACSecret:         oauthSecret,
+			HMACSecretPrevious: oauthPrevious,
+			AccessTokenTTL:     oauthAccessTTL,
+			RefreshTokenTTL:    oauthRefreshTTL,
+		},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).
@@ -299,6 +344,44 @@ func env(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// minOAuthSecretLen is the shortest HMAC secret fosite accepts
+// (token/hmac/hmacsha.go, minimumSecretLength).
+const minOAuthSecretLen = 32
+
+// parsePositiveDuration reads the duration env var key (fallback def) and
+// requires it to be greater than zero.
+func parsePositiveDuration(key, def string) (time.Duration, error) {
+	d, err := time.ParseDuration(env(key, def))
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("config: %s must be a positive duration, got %q", key, env(key, def))
+	}
+	return d, nil
+}
+
+// validateOAuthIssuer checks that PUBLIC_URL can serve as the OAuth issuer:
+// an absolute origin (no path, query, fragment or userinfo) over HTTPS, or
+// plain HTTP on a loopback host for local development (OAuth 2.1 §1.5).
+func validateOAuthIssuer(raw string) error {
+	u, err := url.Parse(raw)
+	bad := err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		(u.Path != "" && u.Path != "/")
+	if !bad {
+		switch u.Scheme {
+		case "https":
+		case "http":
+			h := u.Hostname()
+			ip := net.ParseIP(h)
+			bad = h != "localhost" && (ip == nil || !ip.IsLoopback())
+		default:
+			bad = true
+		}
+	}
+	if bad {
+		return fmt.Errorf("config: OAUTH_ENABLED requires PUBLIC_URL to be an https origin (http only on loopback), got %q", raw)
+	}
+	return nil
 }
 
 // requireEnv returns the value of the named environment variable, or an error

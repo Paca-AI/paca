@@ -41,6 +41,7 @@ import (
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
 	notificationhealthsvc "github.com/Paca-AI/api/internal/service/notificationhealth"
+	oauthsvc "github.com/Paca-AI/api/internal/service/oauth"
 	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
 	pushsvc "github.com/Paca-AI/api/internal/service/push"
@@ -719,6 +720,19 @@ func New(cfg *config.Config) (*App, error) {
 		Log:                log,
 		CORSAllowedOrigins: cfg.Server.CORSAllowedOrigins,
 		AuthRateLimit:      cfg.Server.AuthRateLimit,
+	}
+
+	if cfg.OAuth.Enabled {
+		deps.OAuthMetadata = handler.NewOAuthMetadataHandler(cfg.Server.PublicURL)
+		oauthClients := pgRepo.NewOAuthClientRepository(db)
+		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, cfg.OAuth.RedirectURIAllowlist)
+		oauthProvider, err := oauthsvc.NewProvider(cfg.Server.PublicURL, cfg.OAuth, pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)}))
+		if err != nil {
+			return nil, fmt.Errorf("oauth provider: %w", err)
+		}
+		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
+		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
+		deps.OAuthToken = handler.NewOAuthTokenHandler(oauthProvider, cfg.Server.PublicURL)
 	}
 
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)

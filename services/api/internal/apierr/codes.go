@@ -73,6 +73,9 @@ const (
 	CodeForbidden Code = "FORBIDDEN"
 	// CodeBadRequest represents a bad request.
 	CodeBadRequest Code = "BAD_REQUEST"
+	// CodeUnsupportedMediaType represents a request body sent with a content
+	// type the endpoint does not accept.
+	CodeUnsupportedMediaType Code = "UNSUPPORTED_MEDIA_TYPE"
 	// CodeTooManyRequests indicates the client exceeded a rate limit.
 	CodeTooManyRequests Code = "TOO_MANY_REQUESTS"
 	// CodeInternalError represents an internal server error.

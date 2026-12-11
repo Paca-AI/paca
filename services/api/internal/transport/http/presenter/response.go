@@ -790,6 +790,8 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusConflict
 	case apierr.CodeForbidden:
 		return http.StatusForbidden
+	case apierr.CodeUnsupportedMediaType:
+		return http.StatusUnsupportedMediaType
 	case apierr.CodeRoleNotFound:
 		return http.StatusNotFound
 	case apierr.CodeRoleNameTaken, apierr.CodeRoleIsSystem, apierr.CodeRoleIsDefault, apierr.CodeRoleLastAdmin,

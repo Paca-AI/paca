@@ -519,3 +519,64 @@ func TestNew_AuthRateLimit(t *testing.T) {
 		t.Fatal("refresh shares login's budget")
 	}
 }
+
+// OAuth stays unreleased until it lands (pikann, #906): without the metadata
+// handler (OAUTH_ENABLED=false) the discovery routes don't exist at all.
+func TestOAuthDiscoveryMountedOnlyWhenEnabled(t *testing.T) {
+	paths := []string{
+		"/.well-known/oauth-protected-resource",
+		"/.well-known/oauth-protected-resource/mcp",
+		"/.well-known/oauth-authorization-server",
+	}
+	on := coverageDeps(newTestIAM(&iamUserStore{}))
+	off := on
+	off.OAuthMetadata = nil
+
+	for _, p := range paths {
+		rec := httptest.NewRecorder()
+		New(on).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("enabled: GET %s = %d, want 200", p, rec.Code)
+		}
+		rec = httptest.NewRecorder()
+		New(off).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, p, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("disabled: GET %s = %d, want 404", p, rec.Code)
+		}
+	}
+}
+
+// Dynamic Client Registration is mounted only with OAUTH_ENABLED (a non-nil
+// handler) and shares the auth rate limit, because it is public.
+func TestOAuthRegisterMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
+	register := func(deps Deps) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
+		req.RemoteAddr = "203.0.113.9:1234"
+		New(deps).ServeHTTP(rec, req)
+		return rec.Code
+	}
+	off := coverageDeps(newTestIAM(&iamUserStore{}))
+	off.OAuthRegister = nil
+	if code := register(off); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+		t.Errorf("disabled: POST /oauth/register = %d, want 404/405", code)
+	}
+
+	on := coverageDeps(newTestIAM(&iamUserStore{}))
+	on.AuthRateLimit = 1
+	r := New(on)
+	codes := make([]int, 2)
+	for i := range codes {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
+		req.RemoteAddr = "203.0.113.9:1234"
+		r.ServeHTTP(rec, req)
+		codes[i] = rec.Code
+	}
+	if codes[0] != http.StatusBadRequest {
+		t.Errorf("enabled: first POST /oauth/register = %d, want 400 (no redirect_uris)", codes[0])
+	}
+	if codes[1] != http.StatusTooManyRequests {
+		t.Errorf("enabled: second POST /oauth/register = %d, want 429", codes[1])
+	}
+}
