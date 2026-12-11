@@ -12,7 +12,7 @@ import (
 func getMetadata(t *testing.T, h http.HandlerFunc) map[string]any {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	h(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	h(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}

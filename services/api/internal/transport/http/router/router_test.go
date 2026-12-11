@@ -534,12 +534,12 @@ func TestOAuthDiscoveryMountedOnlyWhenEnabled(t *testing.T) {
 
 	for _, p := range paths {
 		rec := httptest.NewRecorder()
-		New(on).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		New(on).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, p, nil))
 		if rec.Code != http.StatusOK {
 			t.Errorf("enabled: GET %s = %d, want 200", p, rec.Code)
 		}
 		rec = httptest.NewRecorder()
-		New(off).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		New(off).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, p, nil))
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("disabled: GET %s = %d, want 404", p, rec.Code)
 		}
@@ -551,7 +551,7 @@ func TestOAuthDiscoveryMountedOnlyWhenEnabled(t *testing.T) {
 func TestOAuthRegisterMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
 	register := func(deps Deps) int {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
 		req.RemoteAddr = "203.0.113.9:1234"
 		New(deps).ServeHTTP(rec, req)
 		return rec.Code
@@ -568,7 +568,7 @@ func TestOAuthRegisterMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
 	codes := make([]int, 2)
 	for i := range codes {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
 		req.RemoteAddr = "203.0.113.9:1234"
 		r.ServeHTTP(rec, req)
 		codes[i] = rec.Code

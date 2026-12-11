@@ -34,7 +34,7 @@ const claudeCallback = "https://claude.ai/api/mcp/auth_callback"
 func postRegister(t *testing.T, repo *fakeOAuthClientRepo, body string) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	h := handler.NewOAuthRegisterHandler(repo, []string{claudeCallback})
-	req := httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/register", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	h.Register(rec, req)

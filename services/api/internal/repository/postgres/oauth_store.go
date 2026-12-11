@@ -160,6 +160,7 @@ func (s *OAuthStore) SetClientAssertionJWT(context.Context, string, time.Time) e
 
 // --- authorization codes (oauth2.AuthorizeCodeStorage) --------------------
 
+// CreateAuthorizeCodeSession stores an authorization code under its signature.
 func (s *OAuthStore) CreateAuthorizeCodeSession(ctx context.Context, signature string, req fosite.Requester) error {
 	return s.create(ctx, oauthKindCode, signature, req)
 }
@@ -178,6 +179,7 @@ func (s *OAuthStore) GetAuthorizeCodeSession(ctx context.Context, signature stri
 	return req, nil
 }
 
+// InvalidateAuthorizeCodeSession marks a used authorization code so a replay is detected.
 func (s *OAuthStore) InvalidateAuthorizeCodeSession(ctx context.Context, signature string) error {
 	res, err := s.q(ctx).ExecContext(ctx,
 		`UPDATE oauth_tokens SET active = FALSE WHERE kind = $1 AND signature = $2`, oauthKindCode, signature)
@@ -186,30 +188,36 @@ func (s *OAuthStore) InvalidateAuthorizeCodeSession(ctx context.Context, signatu
 
 // --- PKCE (pkce.PKCERequestStorage) ---------------------------------------
 
+// CreatePKCERequestSession stores the PKCE request under the code's signature.
 func (s *OAuthStore) CreatePKCERequestSession(ctx context.Context, signature string, req fosite.Requester) error {
 	return s.create(ctx, oauthKindPKCE, signature, req)
 }
 
+// GetPKCERequestSession loads the PKCE request stored for a code.
 func (s *OAuthStore) GetPKCERequestSession(ctx context.Context, signature string, session fosite.Session) (fosite.Requester, error) {
 	req, _, err := s.get(ctx, oauthKindPKCE, signature, session)
 	return req, err
 }
 
+// DeletePKCERequestSession removes the PKCE request once the code is exchanged.
 func (s *OAuthStore) DeletePKCERequestSession(ctx context.Context, signature string) error {
 	return s.delete(ctx, oauthKindPKCE, signature)
 }
 
 // --- access tokens (oauth2.AccessTokenStorage) ----------------------------
 
+// CreateAccessTokenSession stores an access token under its signature.
 func (s *OAuthStore) CreateAccessTokenSession(ctx context.Context, signature string, req fosite.Requester) error {
 	return s.create(ctx, oauthKindAccess, signature, req)
 }
 
+// GetAccessTokenSession loads the request behind an active access token.
 func (s *OAuthStore) GetAccessTokenSession(ctx context.Context, signature string, session fosite.Session) (fosite.Requester, error) {
 	req, _, err := s.get(ctx, oauthKindAccess, signature, session)
 	return req, err
 }
 
+// DeleteAccessTokenSession removes an access token.
 func (s *OAuthStore) DeleteAccessTokenSession(ctx context.Context, signature string) error {
 	return s.delete(ctx, oauthKindAccess, signature)
 }
@@ -236,6 +244,7 @@ func (s *OAuthStore) GetRefreshTokenSession(ctx context.Context, signature strin
 	return req, nil
 }
 
+// DeleteRefreshTokenSession removes a refresh token.
 func (s *OAuthStore) DeleteRefreshTokenSession(ctx context.Context, signature string) error {
 	return s.delete(ctx, oauthKindRefresh, signature)
 }

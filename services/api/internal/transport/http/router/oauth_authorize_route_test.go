@@ -23,7 +23,7 @@ import (
 func TestOAuthAuthorizeMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
 	get := func(h http.Handler) int {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/oauth/authorize?client_id=nobody", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth/authorize?client_id=nobody", nil)
 		req.RemoteAddr = "203.0.113.9:1234"
 		h.ServeHTTP(rec, req)
 		return rec.Code
@@ -65,7 +65,7 @@ func TestOAuthConsentMountedOnlyWhenEnabledAndSessionOnly(t *testing.T) {
 	}
 	call := func(deps Deps, method, token string) int {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(method, "/api/v1/oauth/consent", strings.NewReader(`{}`))
+		req := httptest.NewRequestWithContext(t.Context(), method, "/api/v1/oauth/consent", strings.NewReader(`{}`))
 		req.Header.Set("Content-Type", "application/json")
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
@@ -104,7 +104,7 @@ func TestOAuthConsentRefusesAPIKeyCallers(t *testing.T) {
 	r := New(deps)
 	for _, m := range []string{http.MethodGet, http.MethodPost} {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(m, "/api/v1/oauth/consent", strings.NewReader(`{}`))
+		req := httptest.NewRequestWithContext(t.Context(), m, "/api/v1/oauth/consent", strings.NewReader(`{}`))
 		req.Header.Set("Authorization", "ApiKey paca_key")
 		req.Header.Set("Content-Type", "application/json")
 		r.ServeHTTP(rec, req)
@@ -120,7 +120,7 @@ func TestOAuthConsentRefusesAPIKeyCallers(t *testing.T) {
 func TestOAuthTokenMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
 	post := func(h http.Handler) int {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader("grant_type=authorization_code"))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/token", strings.NewReader("grant_type=authorization_code"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.RemoteAddr = "203.0.113.9:1234"
 		h.ServeHTTP(rec, req)
@@ -153,7 +153,7 @@ func TestOAuthTokenMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
 	}
 	// Only POST: a GET must not reach the handler.
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/oauth/token?grant_type=refresh_token", nil))
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth/token?grant_type=refresh_token", nil))
 	if rec.Code != http.StatusMethodNotAllowed && rec.Code != http.StatusNotFound {
 		t.Errorf("GET /oauth/token = %d, want 405/404", rec.Code)
 	}

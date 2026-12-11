@@ -96,7 +96,7 @@ func (f *tokenFixture) code(t *testing.T, clientID, scope string) string {
 }
 
 func (f *tokenFixture) post(form url.Values, basic ...string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if len(basic) == 2 {
 		req.SetBasicAuth(basic[0], basic[1])

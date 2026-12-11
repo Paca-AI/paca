@@ -50,7 +50,7 @@ func TestOAuthFlowPG_TokensNeverReachTheTableAndReplayRevokesTheFamily(t *testin
 		"scope": {"mcp offline_access"}, "state": {"state-0123456789"},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"},
 	}
-	ar, err := p.NewAuthorizeRequest(ctx, httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+q.Encode(), nil))
+	ar, err := p.NewAuthorizeRequest(ctx, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth/authorize?"+q.Encode(), nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestOAuthFlowPG_TokensNeverReachTheTableAndReplayRevokesTheFamily(t *testin
 
 	tokenReq := func(form url.Values) (fosite.AccessResponder, error) {
 		form.Set("client_id", client.ID)
-		r := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req, err := p.NewAccessRequest(ctx, r, &fosite.DefaultSession{})
 		if err != nil {

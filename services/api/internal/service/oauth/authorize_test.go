@@ -14,7 +14,7 @@ import (
 func parsedRequest(t *testing.T, q url.Values) fosite.AuthorizeRequester {
 	t.Helper()
 	p, _ := newTestProvider(t, testConfig())
-	r := httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+q.Encode(), nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth/authorize?"+q.Encode(), nil)
 	ar, err := p.NewAuthorizeRequest(r.Context(), r)
 	if err != nil {
 		t.Fatalf("NewAuthorizeRequest: %v", err)

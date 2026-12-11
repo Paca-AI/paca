@@ -46,14 +46,14 @@ func withPrincipal(r *http.Request, p httpmw.Principal) *http.Request {
 }
 
 func consentGET(h *handler.OAuthConsentHandler, p httpmw.Principal, rawQuery string) *httptest.ResponseRecorder {
-	req := withPrincipal(httptest.NewRequest(http.MethodGet, "/api/v1/oauth/consent?"+rawQuery, nil), p)
+	req := withPrincipal(httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/oauth/consent?"+rawQuery, nil), p)
 	rec := httptest.NewRecorder()
 	h.Show(rec, req)
 	return rec
 }
 
 func consentPOST(h *handler.OAuthConsentHandler, p httpmw.Principal, contentType, body string) *httptest.ResponseRecorder {
-	req := withPrincipal(httptest.NewRequest(http.MethodPost, "/api/v1/oauth/consent", strings.NewReader(body)), p)
+	req := withPrincipal(httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/oauth/consent", strings.NewReader(body)), p)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
@@ -138,7 +138,7 @@ func TestOAuthConsent_HumanSessionsOnly(t *testing.T) {
 		})
 	}
 	// No principal at all (the router's Authn would have answered 401 first).
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/oauth/consent?"+q, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/oauth/consent?"+q, nil)
 	rec := httptest.NewRecorder()
 	h.Show(rec, req)
 	if rec.Code != http.StatusForbidden {
@@ -203,7 +203,7 @@ func TestOAuthConsentDecide_ApproveIssuesARedeemableCodeForThatUser(t *testing.T
 	// MCP resource and the requested scopes.
 	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {"claude"}, "code": {code},
 		"redirect_uri": {claudeCallback}, "code_verifier": {authzVerifier}}
-	req := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	ar, err := p.NewAccessRequest(req.Context(), req, &fosite.DefaultSession{})
 	if err != nil {

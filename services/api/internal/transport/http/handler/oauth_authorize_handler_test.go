@@ -82,7 +82,7 @@ func authzQuery(mutate func(url.Values)) url.Values {
 func getAuthorize(t *testing.T, rawQuery string) *httptest.ResponseRecorder {
 	t.Helper()
 	h := newAuthorizeHandler(t)
-	req := httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+rawQuery, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth/authorize?"+rawQuery, nil)
 	rec := httptest.NewRecorder()
 	h.Authorize(rec, req)
 	return rec

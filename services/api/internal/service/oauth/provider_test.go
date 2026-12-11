@@ -91,7 +91,7 @@ func authorizeQuery(mutate func(url.Values)) url.Values {
 func authorize(t *testing.T, p fosite.OAuth2Provider, q url.Values) (string, *fosite.DefaultSession, error) {
 	t.Helper()
 	ctx := context.Background()
-	ar, err := p.NewAuthorizeRequest(ctx, httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+q.Encode(), nil))
+	ar, err := p.NewAuthorizeRequest(ctx, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth/authorize?"+q.Encode(), nil))
 	if err != nil {
 		return "", nil, err
 	}
@@ -110,7 +110,7 @@ func authorize(t *testing.T, p fosite.OAuth2Provider, q url.Values) (string, *fo
 // token posts form to /token and returns the access response.
 func token(p fosite.OAuth2Provider, form url.Values) (fosite.AccessResponder, error) {
 	ctx := context.Background()
-	r := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	ar, err := p.NewAccessRequest(ctx, r, &fosite.DefaultSession{})
 	if err != nil {
@@ -273,7 +273,7 @@ func TestProvider_RefusesOtherFlows(t *testing.T) {
 		{"grant_type": {"client_credentials"}, "scope": {"mcp"}},
 		{"grant_type": {"password"}, "username": {"peter"}, "password": {"pw"}, "scope": {"mcp"}},
 	} {
-		r := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(grant.Encode()))
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/token", strings.NewReader(grant.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		r.SetBasicAuth("wide", "wide-secret")
 		ar, err := p.NewAccessRequest(context.Background(), r, &fosite.DefaultSession{Subject: uuid.NewString()})
@@ -468,7 +468,7 @@ func TestProvider_RevokingTheRefreshTokenRevokesTheGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	form := url.Values{"client_id": {"claude"}, "token": {resp.GetExtra("refresh_token").(string)}}
-	r := httptest.NewRequest(http.MethodPost, "/oauth/revoke", strings.NewReader(form.Encode()))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/revoke", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if err := p.NewRevocationRequest(context.Background(), r); err != nil {
 		t.Fatal(err)

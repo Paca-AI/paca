@@ -54,7 +54,7 @@ func TestOAuthTokenHTTPPG_ConcurrentIdenticalRefreshTokens(t *testing.T) {
 	h := handler.NewOAuthTokenHandler(p, issuer)
 	post := func(form url.Values) (int, map[string]any) {
 		form.Set("client_id", client.ID)
-		req := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/token", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		h.Token(rec, req)
@@ -74,7 +74,7 @@ func TestOAuthTokenHTTPPG_ConcurrentIdenticalRefreshTokens(t *testing.T) {
 		"scope": {"mcp offline_access"}, "state": {"state-0123456789"},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"},
 	}
-	ar, err := p.NewAuthorizeRequest(ctx, httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+q.Encode(), nil))
+	ar, err := p.NewAuthorizeRequest(ctx, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth/authorize?"+q.Encode(), nil))
 	if err != nil {
 		t.Fatal(err)
 	}
