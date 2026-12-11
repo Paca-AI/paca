@@ -20,8 +20,17 @@ var mallocBuf [arenaSize]byte
 var mallocOffset uint32
 var mallocBase uint32
 
+// mallocSpins makes the next paca_malloc loop forever; see ArmSpinningMalloc.
+var mallocSpins bool
+
 //go:wasmexport paca_malloc
 func malloc(size uint32) uint32 {
+	for mallocSpins {
+		spinCount++
+		if spinCount == 0 {
+			return 0
+		}
+	}
 	if mallocBase == 0 {
 		mallocBase = uint32(uintptr(unsafe.Pointer(&mallocBuf[0])))
 	}
@@ -63,5 +72,32 @@ func handleRequest(ptr uint32, length uint32) uint64 { return 0 }
 
 //go:wasmexport HandleEvent
 func handleEvent(topicPtr, topicLen, payloadPtr, payloadLen uint32) {}
+
+var spinCount uint64
+
+// ArmSpinningMalloc makes every later paca_malloc on this instance loop
+// forever, so the host's next payload write never returns on its own.
+// runtime_runaway_test.go uses it to check that the call budget covers the
+// write, not only the export.
+//
+//go:wasmexport ArmSpinningMalloc
+func ArmSpinningMalloc(ptr, length uint32) uint64 {
+	mallocSpins = true
+	return 0
+}
+
+// Spin never returns on its own: a tight loop with no calls, so it never
+// leaves WASM. runtime_runaway_test.go uses it to check that MaxCallDuration
+// ends such a call and that it does not stall the host Go runtime.
+//
+//go:wasmexport Spin
+func Spin(ptr, length uint32) uint64 {
+	for {
+		spinCount++
+		if spinCount == 0 {
+			return 0
+		}
+	}
+}
 
 func main() {}

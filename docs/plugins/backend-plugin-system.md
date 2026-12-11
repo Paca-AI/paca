@@ -329,6 +329,8 @@ Limits are configurable via environment variables (see `services/api/.env.exampl
 | `PLUGINS_MAX_MEMORY_PAGES` | `1024` (64 MiB) | Max WASM linear-memory pages per module instance |
 | `PLUGINS_MAX_REQUEST_BODY_BYTES` | `1048576` (1 MiB) | Max inbound HTTP request body / event payload size |
 
+`PLUGINS_MAX_CALL_DURATION` is enforced inside WASM as well, not only while the plugin waits on a host function: a call that is still running when the limit passes, or whose caller goes away, is terminated and returns an error. Terminating a call closes the plugin's module instance, so the host creates a fresh one (and runs `Init` again) before the next call. Anything the plugin kept only in WASM memory is lost at that point; keep state another call relies on in `paca.cache`, the plugin's database schema or the config store.
+
 ## Plugin Storage Location
 
 `PLUGINS_STORE` chooses where installed plugins live: backend WASM, `plugin.json`, migrations, and the frontend, MCP and skills bundles. One setting covers all of it.

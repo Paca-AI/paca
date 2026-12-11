@@ -97,7 +97,7 @@ func (r *Runtime) registerEmailFunction(b wazero.HostModuleBuilder, p plugindom.
 			// of handling an event, to the event dispatcher (see sendOutcomes).
 			writeErr := func(err error) {
 				recordSendFailure(ctx, err)
-				writeBack(writeJSONResult(m, map[string]string{"error": err.Error()}))
+				writeBack(writeJSONResult(ctx, m, map[string]string{"error": err.Error()}))
 			}
 			// bad is a failure of the request itself, which retrying cannot fix.
 			bad := func(msg string) { writeErr(&permanentSendError{msg: msg}) }
@@ -128,7 +128,7 @@ func (r *Runtime) registerEmailFunction(b wazero.HostModuleBuilder, p plugindom.
 				writeErr(err)
 				return
 			}
-			writeBack(writeJSONResult(m, map[string]string{"error": ""}))
+			writeBack(writeJSONResult(ctx, m, map[string]string{"error": ""}))
 		}), []api.ValueType{api.ValueTypeI64, api.ValueTypeI64, api.ValueTypeI64, api.ValueTypeI64}, nil).
 		Export("send_email")
 }

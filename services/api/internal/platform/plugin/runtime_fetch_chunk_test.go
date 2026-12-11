@@ -145,7 +145,7 @@ func callFetch(t *testing.T, inst *pluginInstance) (env fetchEnvelope, reqLen, r
 func callFetchReq(t *testing.T, inst *pluginInstance, req map[string]any) (env fetchEnvelope, reqLen, resLen uint32) {
 	t.Helper()
 	reqJSON, _ := json.Marshal(req)
-	ptrLen, err := writeToMemory(inst.mod, reqJSON)
+	ptrLen, err := writeToMemory(context.Background(), inst.mod, reqJSON)
 	if err != nil {
 		t.Fatalf("write request: %v", err)
 	}
@@ -232,7 +232,7 @@ func TestFetch_PriorAllocationsReduceCapacity(t *testing.T) {
 	_, reqLen, emptyLen := callFetch(t, inst)
 	bodySize = fetchArenaSize - int(reqLen) - int(emptyLen) - 100 // fits fresh
 
-	if _, err := writeToMemory(inst.mod, make([]byte, 1000)); err != nil { // prior allocation, not reset
+	if _, err := writeToMemory(context.Background(), inst.mod, make([]byte, 1000)); err != nil { // prior allocation, not reset
 		t.Fatalf("prior allocation: %v", err)
 	}
 	env, _, resLen := callFetch(t, inst)
