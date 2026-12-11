@@ -377,6 +377,8 @@ func collectBlockText(block map[string]any, lines *[]string) {
 	}
 }
 
+var cellLineBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
+
 // appendTableRows adds one line per non-empty table row. A cell is either its
 // inline content (older BlockNote) or {"type":"tableCell","content":[…]}.
 func appendTableRows(table map[string]any, lines *[]string) {
@@ -396,7 +398,9 @@ func appendTableRows(table map[string]any, lines *[]string) {
 					sb.WriteString(inlineText(item))
 				}
 			}
-			text := strings.TrimSpace(sb.String())
+			// A cell with several paragraphs holds "\n" in its text; keep
+			// the row on one line.
+			text := strings.TrimSpace(cellLineBreaks.Replace(sb.String()))
 			hasText = hasText || text != ""
 			texts = append(texts, text)
 		}

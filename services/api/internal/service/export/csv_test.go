@@ -65,11 +65,12 @@ func TestDescriptionText_Table(t *testing.T) {
 			{"cells":[
 				{"type":"tableCell","props":{},"content":[{"type":"text","text":"API"}]},
 				{"type":"tableCell","props":{},"content":[{"type":"teamMention","props":{"id":"1","name":"Ada"}}]}]},
-			{"cells":[[{"type":"text","text":"old"}],[{"type":"text","text":"shape"}]]}
+			{"cells":[[{"type":"text","text":"old"}],[{"type":"text","text":"shape"}]]},
+			{"cells":[[{"type":"text","text":"two\nlines"}],[{"type":"text","text":"x"}]]}
 		]}},
 		{"type":"paragraph","content":[{"type":"text","text":"After"}]}
 	]`)
-	want := "Before\nName\tOwner\nAPI\tAda\nold\tshape\nAfter"
+	want := "Before\nName\tOwner\nAPI\tAda\nold\tshape\ntwo lines\tx\nAfter"
 	if got := descriptionText(raw); got != want {
 		t.Errorf("descriptionText = %q, want %q", got, want)
 	}
