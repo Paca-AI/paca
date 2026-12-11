@@ -731,6 +731,7 @@ func New(cfg *config.Config) (*App, error) {
 		}
 		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
 		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
+		deps.OAuthToken = handler.NewOAuthTokenHandler(oauthProvider, cfg.Server.PublicURL)
 	}
 
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)

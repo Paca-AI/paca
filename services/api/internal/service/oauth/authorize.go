@@ -56,3 +56,18 @@ func sameResource(got, want string) bool {
 	}
 	return strings.EqualFold(g.Scheme, w.Scheme) && strings.EqualFold(g.Host, w.Host) && g.EscapedPath() == w.EscapedPath()
 }
+
+// CheckTokenResource applies RFC 8707 to a token request. `resource` is
+// optional there (the audience granted at /authorize carries over), but when
+// sent it must be exactly the MCP endpoint, once: a client cannot use the
+// token endpoint to ask for a different audience. form is the request body.
+func CheckTokenResource(form url.Values, publicURL string) error {
+	res, sent := form["resource"]
+	if !sent {
+		return nil
+	}
+	if len(res) != 1 || !sameResource(res[0], Resource(publicURL)) {
+		return errInvalidTarget("Send at most one resource parameter naming this server's MCP endpoint.")
+	}
+	return nil
+}

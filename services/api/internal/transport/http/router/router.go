@@ -100,7 +100,9 @@ type Deps struct {
 	// OAuthConsent is the API behind the web consent page; optional like
 	// OAuthMetadata.
 	OAuthConsent *handler.OAuthConsentHandler
-	Log          *slog.Logger
+	// OAuthToken serves POST /oauth/token; optional like OAuthMetadata.
+	OAuthToken *handler.OAuthTokenHandler
+	Log        *slog.Logger
 	// CORSAllowedOrigins is the CORS allow-list — see corsMiddleware. A nil
 	// or empty slice (the zero value, so every existing caller of this
 	// struct literal keeps working unchanged) is treated the same as ["*"]:
@@ -157,6 +159,12 @@ func New(deps Deps) http.Handler {
 	// without a session. It validates, then redirects to the web consent page.
 	if deps.OAuthAuthorize != nil {
 		r.With(authLimit(deps.AuthRateLimit)).Get("/oauth/authorize", deps.OAuthAuthorize.Authorize)
+	}
+	// Public: the client proves itself with its secret (confidential) or the
+	// PKCE verifier (public), not a user session. Refreshes are routine, so
+	// the budget is 3x, like /auth/refresh.
+	if deps.OAuthToken != nil {
+		r.With(authLimit(3*deps.AuthRateLimit)).Post("/oauth/token", deps.OAuthToken.Token)
 	}
 
 	r.Route("/api", func(r chi.Router) {

@@ -56,6 +56,10 @@ var openRouteGroups = []struct {
 			// It only validates and redirects to the web consent page; the
 			// code is issued by the session-only consent API.
 			"GET /oauth/authorize",
+			// OAuth token endpoint (RFC 6749 3.2): the client authenticates
+			// itself (secret, or the PKCE verifier for a public client);
+			// there is no user session. Rate-limited at 3x the auth limit.
+			"POST /oauth/token",
 		},
 	},
 	{
@@ -231,6 +235,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		OAuthRegister:      handler.NewOAuthRegisterHandler(nil, nil),
 		OAuthAuthorize:     handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
 		OAuthConsent:       handler.NewOAuthConsentHandler(nil, nil, "https://paca.example.com"),
+		OAuthToken:         handler.NewOAuthTokenHandler(nil, "https://paca.example.com"),
 		Log:                log,
 	})
 	routes, ok := router.(chi.Routes)

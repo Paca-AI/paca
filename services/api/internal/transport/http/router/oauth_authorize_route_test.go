@@ -113,3 +113,48 @@ func TestOAuthConsentRefusesAPIKeyCallers(t *testing.T) {
 		}
 	}
 }
+
+// POST /oauth/token exists only with OAUTH_ENABLED (a non-nil handler) and
+// is rate-limited at 3x the auth limit, like /auth/refresh, because it is
+// public and clients legitimately refresh more often than they log in.
+func TestOAuthTokenMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
+	post := func(h http.Handler) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/oauth/token", strings.NewReader("grant_type=authorization_code"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.RemoteAddr = "203.0.113.9:1234"
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	off := coverageDeps(newTestIAM(&iamUserStore{}))
+	off.OAuthToken = nil
+	if code := post(New(off)); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+		t.Errorf("disabled: POST /oauth/token = %d, want 404/405", code)
+	}
+
+	provider, err := oauthsvc.NewProvider("https://paca.example.com", config.OAuthConfig{
+		Enabled: true, HMACSecret: []byte(strings.Repeat("s", 32)),
+		AccessTokenTTL: time.Hour, RefreshTokenTTL: time.Hour,
+	}, storage.NewMemoryStore())
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := coverageDeps(newTestIAM(&iamUserStore{}))
+	on.OAuthToken = handler.NewOAuthTokenHandler(provider, "https://paca.example.com")
+	on.AuthRateLimit = 1
+	r := New(on)
+	for i := 1; i <= 3; i++ { // 3 x AuthRateLimit
+		if code := post(r); code != http.StatusBadRequest && code != http.StatusUnauthorized {
+			t.Fatalf("enabled: POST #%d /oauth/token = %d, want a 400/401 from the handler", i, code)
+		}
+	}
+	if code := post(r); code != http.StatusTooManyRequests {
+		t.Errorf("enabled: POST #4 /oauth/token = %d, want 429", code)
+	}
+	// Only POST: a GET must not reach the handler.
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/oauth/token?grant_type=refresh_token", nil))
+	if rec.Code != http.StatusMethodNotAllowed && rec.Code != http.StatusNotFound {
+		t.Errorf("GET /oauth/token = %d, want 405/404", rec.Code)
+	}
+}
