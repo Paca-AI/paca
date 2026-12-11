@@ -137,6 +137,21 @@
 
 	import mcp_skills_routes
 
+	# -- OAuth (remote MCP, #906) --------------------------------------------------
+	#
+	# The consent PAGE is a web route; every other /oauth/* path and the
+	# OAuth discovery documents belong to the API. handle blocks are tried in
+	# file order, so the exact consent route must stay first.
+	handle /oauth/consent {
+		reverse_proxy web:3000
+	}
+	handle /oauth/* {
+		reverse_proxy api:8080
+	}
+	handle /.well-known/oauth-* {
+		reverse_proxy api:8080
+	}
+
 	handle /api/* {
 		reverse_proxy api:8080
 	}
