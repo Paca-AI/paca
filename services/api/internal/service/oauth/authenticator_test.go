@@ -156,4 +156,3 @@ func TestAuthenticator_ErrorNeverEchoesTheToken(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInvalidAccessToken", err)
 	}
 }
-

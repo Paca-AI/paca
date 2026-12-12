@@ -34,6 +34,10 @@ const (
 	MethodSession = "session"
 	// MethodAPIKey is a stored API key looked up by its hash.
 	MethodAPIKey = "apikey"
+	// MethodOAuth is an OAuth access token (ory_at_...) issued to a connector
+	// such as a remote MCP client. It acts as the user, but like an API key
+	// it is not a session: RequireJWTAuth routes refuse it.
+	MethodOAuth = "oauth"
 )
 
 // Principal is who a request is authenticated as: one account, whatever the
@@ -45,7 +49,8 @@ type Principal struct {
 	AccountID uuid.UUID
 	// Kind is the kind of that account.
 	Kind accountdom.Kind
-	// Method is how the caller authenticated (MethodSession or MethodAPIKey).
+	// Method is how the caller authenticated (MethodSession, MethodAPIKey or
+	// MethodOAuth).
 	Method string
 }
 
@@ -53,6 +58,32 @@ type Principal struct {
 // It is satisfied by apikeysvc.Service.
 type APIKeyAuthenticator interface {
 	Authenticate(ctx context.Context, rawKey string) (*apikeydom.APIKey, error)
+}
+
+// oauthTokenPrefix starts every OAuth access token fosite issues.
+const oauthTokenPrefix = "ory_at_"
+
+var errNotOAuthBearer = errors.New("authn: no OAuth authenticator for this credential")
+
+// OAuthAuthenticator validates an OAuth access token and returns the user it
+// was granted to. It is satisfied by oauthsvc.Authenticator.
+type OAuthAuthenticator interface {
+	AuthenticateAccessToken(ctx context.Context, token string) (uuid.UUID, error)
+}
+
+type withOAuth struct {
+	APIKeyAuthenticator
+	OAuthAuthenticator
+}
+
+// WithOAuth returns the authenticator to hand to Authn and friends so that
+// Bearer ory_at_ tokens are validated by oauth. A nil oauth (OAUTH_ENABLED
+// off) returns apiKey unchanged, so nothing about authentication changes.
+func WithOAuth(apiKey APIKeyAuthenticator, oauth OAuthAuthenticator) APIKeyAuthenticator {
+	if oauth == nil {
+		return apiKey
+	}
+	return withOAuth{apiKey, oauth}
 }
 
 // Authn validates the access JWT and stores the authenticated Principal (and
@@ -120,6 +151,7 @@ func EnforceOptionalAuthn(w http.ResponseWriter, r *http.Request, tm *jwttoken.M
 func applyAuthn(w http.ResponseWriter, r *http.Request, tm *jwttoken.Manager, apiKeyAuthenticator APIKeyAuthenticator, optional bool) (*http.Request, bool) {
 	tokenStr := ""
 	isAPIKey := false
+	isBearer := false
 
 	if cookie, err := r.Cookie("access_token"); err == nil && cookie.Value != "" {
 		tokenStr = cookie.Value
@@ -146,6 +178,7 @@ func applyAuthn(w http.ResponseWriter, r *http.Request, tm *jwttoken.Manager, ap
 				switch strings.ToLower(parts[0]) {
 				case "bearer":
 					tokenStr = parts[1]
+					isBearer = true
 				case "apikey":
 					tokenStr = parts[1]
 					isAPIKey = true
@@ -166,6 +199,27 @@ func applyAuthn(w http.ResponseWriter, r *http.Request, tm *jwttoken.Manager, ap
 		}
 		presenter.Error(w, r, apierr.New(apierr.CodeMissingToken, "missing authentication"))
 		return r, false
+	}
+
+	// An OAuth access token (only ever as a Bearer header). It is routed on
+	// its prefix, never to the JWT or API key paths, and an ory_at_ value
+	// sent as an API key is refused rather than looked up as one. With no
+	// OAuth authenticator configured it fails closed.
+	if strings.HasPrefix(tokenStr, oauthTokenPrefix) && (isBearer || isAPIKey) {
+		oauth, _ := apiKeyAuthenticator.(OAuthAuthenticator)
+		var id uuid.UUID
+		err := errNotOAuthBearer
+		if oauth != nil && isBearer {
+			id, err = oauth.AuthenticateAccessToken(r.Context(), tokenStr)
+		}
+		if err != nil {
+			if optional {
+				return r, true
+			}
+			presenter.Error(w, r, apierr.New(apierr.CodeTokenInvalid, "invalid or expired OAuth token"))
+			return r, false
+		}
+		return withPrincipal(r, Principal{AccountID: id, Kind: accountdom.KindUser, Method: MethodOAuth}, nil), true
 	}
 
 	if isAPIKey {
