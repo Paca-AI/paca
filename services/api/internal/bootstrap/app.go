@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/ory/fosite"
 
 	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
 	"github.com/Paca-AI/api/internal/config"
@@ -376,6 +377,19 @@ func New(cfg *config.Config) (*App, error) {
 	// --- API Key management -------------------------------------------------
 	apiKeyRepo := pgRepo.NewAPIKeyRepository(db)
 	apiKeyService := apikeysvc.New(apiKeyRepo)
+	// Request authentication: API keys, plus OAuth access tokens when the
+	// authorization server is enabled (#906). The provider is built here so
+	// Authn can validate the tokens it issues.
+	var apiKeyAuth httpmw.APIKeyAuthenticator = apiKeyService
+	var oauthProvider fosite.OAuth2Provider
+	if cfg.OAuth.Enabled {
+		var err error
+		oauthProvider, err = oauthsvc.NewProvider(cfg.Server.PublicURL, cfg.OAuth, pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)}))
+		if err != nil {
+			return nil, fmt.Errorf("oauth provider: %w", err)
+		}
+		apiKeyAuth = httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, cfg.Server.PublicURL))
+	}
 	serviceAccountService := serviceaccountsvc.New(pgRepo.NewServiceAccountRepository(db)).WithGrantsNotifier(iamNotifier)
 	serviceAccountService.WithAvatarService(attachmentService)
 	// An agent authenticates with its own API key (an api_keys row of its
@@ -571,7 +585,7 @@ func New(cfg *config.Config) (*App, error) {
 	pluginEventConsumer := worker.NewPluginEventConsumer(redisClient, pluginRuntime, log)
 
 	pluginHandler := handler.NewPluginHandler(pluginService, pluginRuntime, projectRepo).
-		WithRouteAuth(tokenManager, apiKeyService, authorizer).
+		WithRouteAuth(tokenManager, apiKeyAuth, authorizer).
 		WithMarketplace(marketplaceClient, pluginInstaller, pluginMigrationRunner)
 
 	agentHandler := handler.NewAgentHandler(triggerGate.WrapService(agentService), cfg.AIAgentURL, cfg.AIAgentInternalKey, cfg.Server.PublicURL).
@@ -634,7 +648,7 @@ func New(cfg *config.Config) (*App, error) {
 	authHandler := handler.NewAuthHandler(authService, cookieCfg).WithPasskeyLogin(authService)
 	deps := router.Deps{
 		TokenManager:        tokenManager,
-		APIKeyAuth:          apiKeyService,
+		APIKeyAuth:          apiKeyAuth,
 		IAM:                 authorizer,
 		AgentEnvironments:   httpmw.AgentRepoLookups{Repo: agentRepo},
 		AgentScopes:         httpmw.AgentRepoLookups{Repo: agentRepo},
@@ -725,10 +739,6 @@ func New(cfg *config.Config) (*App, error) {
 		deps.OAuthMetadata = handler.NewOAuthMetadataHandler(cfg.Server.PublicURL)
 		oauthClients := pgRepo.NewOAuthClientRepository(db)
 		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, cfg.OAuth.RedirectURIAllowlist)
-		oauthProvider, err := oauthsvc.NewProvider(cfg.Server.PublicURL, cfg.OAuth, pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)}))
-		if err != nil {
-			return nil, fmt.Errorf("oauth provider: %w", err)
-		}
 		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
 		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
 		deps.OAuthToken = handler.NewOAuthTokenHandler(oauthProvider, cfg.Server.PublicURL)
