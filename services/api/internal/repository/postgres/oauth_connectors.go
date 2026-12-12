@@ -62,3 +62,49 @@ func (s *OAuthStore) RevokeConnector(ctx context.Context, account uuid.UUID, cli
 	}
 	return nil
 }
+
+// PurgeExpiredOAuthTokens deletes up to limit token rows that expired before
+// the cutoff, oldest first, and returns how many. Rows expired only recently
+// stay: a rotated refresh token is what detects its replay.
+func (s *OAuthStore) PurgeExpiredOAuthTokens(ctx context.Context, before time.Time, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	res, err := s.q(ctx).ExecContext(ctx, `
+		DELETE FROM oauth_tokens
+		WHERE (kind, signature) IN (
+			SELECT kind, signature FROM oauth_tokens
+			WHERE expires_at < $1
+			ORDER BY expires_at
+			LIMIT $2
+		)`, before, limit)
+	if err != nil {
+		return 0, fmt.Errorf("oauth store: purge tokens: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
+// PurgeOrphanOAuthClients deletes up to limit clients created before the
+// cutoff that hold no token rows, oldest first, and returns how many. These
+// are registrations nobody finished, or whose grants are long gone; a client
+// that comes back registers again (RFC 7591).
+func (s *OAuthStore) PurgeOrphanOAuthClients(ctx context.Context, createdBefore time.Time, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	res, err := s.q(ctx).ExecContext(ctx, `
+		DELETE FROM oauth_clients
+		WHERE id IN (
+			SELECT c.id FROM oauth_clients c
+			WHERE c.created_at < $1
+			  AND NOT EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.client_id = c.id)
+			ORDER BY c.created_at
+			LIMIT $2
+		)`, createdBefore, limit)
+	if err != nil {
+		return 0, fmt.Errorf("oauth store: purge clients: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}

@@ -86,6 +86,7 @@ type App struct {
 	dueDateScheduler       *worker.DueDateScheduler
 	fileTrashPurger        *worker.FileTrashPurger
 	automationRunPurger    *worker.AutomationRunPurger // nil unless AUTOMATION_RUN_RETENTION_DAYS is set
+	oauthCleaner           *worker.OAuthCleaner        // nil unless OAUTH_ENABLED
 	cronScheduler          *worker.CronScheduler
 	changeReconciler       *worker.ChangeReconciler
 	docHashBackfill        *worker.DocHashBackfill
@@ -391,6 +392,11 @@ func New(cfg *config.Config) (*App, error) {
 			return nil, fmt.Errorf("oauth provider: %w", err)
 		}
 		apiKeyAuth = httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, cfg.Server.PublicURL).WithUseTracker(oauthStore))
+	}
+	// Dead OAuth rows (#906) are removed hourly when the server is on.
+	var oauthCleaner *worker.OAuthCleaner
+	if oauthStore != nil {
+		oauthCleaner = worker.NewOAuthCleaner(redisClient, oauthStore, log)
 	}
 	serviceAccountService := serviceaccountsvc.New(pgRepo.NewServiceAccountRepository(db)).WithGrantsNotifier(iamNotifier)
 	serviceAccountService.WithAvatarService(attachmentService)
@@ -760,7 +766,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, commentConsumer: commentConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, automationRunPurger: automationRunPurger, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, commentConsumer: commentConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, automationRunPurger: automationRunPurger, oauthCleaner: oauthCleaner, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -816,6 +822,9 @@ func (a *App) Run() error {
 	if a.automationRunPurger != nil {
 		a.automationRunPurger.Start(context.Background())
 	}
+	if a.oauthCleaner != nil {
+		a.oauthCleaner.Start(context.Background())
+	}
 	a.cronScheduler.Start(context.Background())
 	if a.changeReconciler != nil {
 		a.changeReconciler.Start(context.Background())
@@ -852,6 +861,9 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.fileTrashPurger.Stop()
 	if a.automationRunPurger != nil {
 		a.automationRunPurger.Stop()
+	}
+	if a.oauthCleaner != nil {
+		a.oauthCleaner.Stop()
 	}
 	a.cronScheduler.Stop()
 	if a.changeReconciler != nil {
