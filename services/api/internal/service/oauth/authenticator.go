@@ -21,18 +21,32 @@ type UserFinder interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*userdom.User, error)
 }
 
+// UseTracker records that an access token was just used. The authenticator
+// calls it best-effort: an error never fails authentication.
+type UseTracker interface {
+	TouchAccessToken(ctx context.Context, requestID string) error
+}
+
 // Authenticator turns an OAuth access token into the user it acts for. The
 // HTTP Authn middleware calls it for ory_at_ bearer tokens.
 type Authenticator struct {
 	provider fosite.OAuth2Provider
 	users    UserFinder
 	resource string
+	tracker  UseTracker
 }
 
 // NewAuthenticator returns an Authenticator for tokens issued for
 // Resource(publicURL).
 func NewAuthenticator(provider fosite.OAuth2Provider, users UserFinder, publicURL string) *Authenticator {
 	return &Authenticator{provider: provider, users: users, resource: Resource(publicURL)}
+}
+
+// WithUseTracker makes the authenticator record each accepted token's use
+// (oauth_tokens.last_used_at) and returns it.
+func (a *Authenticator) WithUseTracker(t UseTracker) *Authenticator {
+	a.tracker = t
+	return a
 }
 
 // AuthenticateAccessToken returns the id of the user the token was granted
@@ -55,6 +69,9 @@ func (a *Authenticator) AuthenticateAccessToken(ctx context.Context, token strin
 	}
 	if _, err := a.users.FindByID(ctx, id); err != nil {
 		return uuid.Nil, ErrInvalidAccessToken
+	}
+	if a.tracker != nil {
+		_ = a.tracker.TouchAccessToken(ctx, ar.GetID()) // best-effort: bookkeeping must not fail auth
 	}
 	return id, nil
 }

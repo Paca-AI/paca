@@ -423,6 +423,20 @@ func (s *OAuthStore) get(ctx context.Context, kind, signature string, session fo
 	return req, r.Active, nil
 }
 
+// TouchAccessToken stamps last_used_at on the access token of request
+// requestID, at most once a minute so a busy client does not write on every
+// request.
+func (s *OAuthStore) TouchAccessToken(ctx context.Context, requestID string) error {
+	if _, err := s.q(ctx).ExecContext(ctx, `
+		UPDATE oauth_tokens SET last_used_at = now()
+		WHERE kind = $1 AND request_id = $2
+		  AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')`,
+		oauthKindAccess, requestID); err != nil {
+		return fmt.Errorf("oauth store: touch access token: %w", err)
+	}
+	return nil
+}
+
 func (s *OAuthStore) delete(ctx context.Context, kind, signature string) error {
 	if _, err := s.q(ctx).ExecContext(ctx,
 		`DELETE FROM oauth_tokens WHERE kind = $1 AND signature = $2`, kind, signature); err != nil {

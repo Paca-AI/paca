@@ -156,3 +156,57 @@ func TestAuthenticator_ErrorNeverEchoesTheToken(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInvalidAccessToken", err)
 	}
 }
+
+// fakeToucher records the request ids it was asked to touch.
+type fakeToucher struct {
+	ids []string
+	err error
+}
+
+func (f *fakeToucher) TouchAccessToken(_ context.Context, requestID string) error {
+	f.ids = append(f.ids, requestID)
+	return f.err
+}
+
+func TestAuthenticator_RecordsUseOfAnAcceptedToken(t *testing.T) {
+	p, store := newTestProvider(t, testConfig())
+	users := fakeUsers{}
+	at, _, _, sub := issue(t, p, users, nil)
+	touch := &fakeToucher{}
+	a := NewAuthenticator(p, users, testPublicURL).WithUseTracker(touch)
+
+	if got, err := a.AuthenticateAccessToken(t.Context(), at); err != nil || got != sub {
+		t.Fatalf("got (%v, %v), want %v", got, err, sub)
+	}
+	var want string
+	for _, r := range store.AccessTokens {
+		want = r.GetID()
+	}
+	if len(touch.ids) != 1 || touch.ids[0] != want {
+		t.Fatalf("touched %v, want [%s]", touch.ids, want)
+	}
+}
+
+func TestAuthenticator_UseTrackingFailureDoesNotFailAuth(t *testing.T) {
+	p, _ := newTestProvider(t, testConfig())
+	users := fakeUsers{}
+	at, _, _, sub := issue(t, p, users, nil)
+	a := NewAuthenticator(p, users, testPublicURL).WithUseTracker(&fakeToucher{err: errors.New("db down")})
+
+	if got, err := a.AuthenticateAccessToken(t.Context(), at); err != nil || got != sub {
+		t.Fatalf("got (%v, %v), want %v", got, err, sub)
+	}
+}
+
+func TestAuthenticator_DoesNotRecordRefusedTokens(t *testing.T) {
+	p, _ := newTestProvider(t, testConfig())
+	users := fakeUsers{}
+	at, _, _, sub := issue(t, p, users, nil)
+	delete(users, sub)
+	touch := &fakeToucher{}
+
+	_, err := NewAuthenticator(p, users, testPublicURL).WithUseTracker(touch).AuthenticateAccessToken(t.Context(), at)
+	if err == nil || len(touch.ids) != 0 {
+		t.Fatalf("err = %v, touched %v", err, touch.ids)
+	}
+}

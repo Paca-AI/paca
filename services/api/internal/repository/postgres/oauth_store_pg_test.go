@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"slices"
 	"testing"
@@ -262,5 +263,50 @@ func TestOAuthStorePG_StoresTheSignatureAndTheSanitizedFormAsGiven(t *testing.T)
 	}
 	if row.Signature != "the-signature" || row.Keys != "code_challenge code_challenge_method" {
 		t.Fatalf("row = %+v", row)
+	}
+}
+
+func TestOAuthStorePG_TouchAccessTokenIsThrottledToOncePerMinute(t *testing.T) {
+	fx := newOAuthStoreFx(t)
+	ctx := t.Context()
+	if err := fx.store.CreateAccessTokenSession(ctx, "sig-touch", fx.requester("req-touch")); err != nil {
+		t.Fatal(err)
+	}
+	lastUsed := func() (v sql.NullTime) {
+		t.Helper()
+		if err := fx.db.GetContext(ctx, &v,
+			`SELECT last_used_at FROM oauth_tokens WHERE kind = $1 AND request_id = 'req-touch'`, oauthKindAccess); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if lastUsed().Valid {
+		t.Fatal("last_used_at set before any use")
+	}
+
+	if err := fx.store.TouchAccessToken(ctx, "req-touch"); err != nil {
+		t.Fatal(err)
+	}
+	first := lastUsed()
+	if !first.Valid {
+		t.Fatal("first use not recorded")
+	}
+
+	if err := fx.store.TouchAccessToken(ctx, "req-touch"); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastUsed(); !got.Time.Equal(first.Time) {
+		t.Fatalf("touched again within a minute: %v -> %v", first.Time, got.Time)
+	}
+
+	if _, err := fx.db.ExecContext(ctx,
+		`UPDATE oauth_tokens SET last_used_at = now() - interval '2 minutes' WHERE request_id = 'req-touch'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.store.TouchAccessToken(ctx, "req-touch"); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastUsed(); time.Since(got.Time) > time.Minute {
+		t.Fatalf("stale last_used_at not refreshed: %v", got.Time)
 	}
 }

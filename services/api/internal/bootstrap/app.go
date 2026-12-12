@@ -384,11 +384,12 @@ func New(cfg *config.Config) (*App, error) {
 	var oauthProvider fosite.OAuth2Provider
 	if cfg.OAuth.Enabled {
 		var err error
-		oauthProvider, err = oauthsvc.NewProvider(cfg.Server.PublicURL, cfg.OAuth, pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)}))
+		oauthStore := pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)})
+		oauthProvider, err = oauthsvc.NewProvider(cfg.Server.PublicURL, cfg.OAuth, oauthStore)
 		if err != nil {
 			return nil, fmt.Errorf("oauth provider: %w", err)
 		}
-		apiKeyAuth = httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, cfg.Server.PublicURL))
+		apiKeyAuth = httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, cfg.Server.PublicURL).WithUseTracker(oauthStore))
 	}
 	serviceAccountService := serviceaccountsvc.New(pgRepo.NewServiceAccountRepository(db)).WithGrantsNotifier(iamNotifier)
 	serviceAccountService.WithAvatarService(attachmentService)
