@@ -282,6 +282,8 @@ export class PacaAPIClient {
 		if (input.tags) body.tags = input.tags;
 		if (input.start_date !== undefined) body.start_date = input.start_date;
 		if (input.due_date !== undefined) body.due_date = input.due_date;
+		if (input.custom_fields !== undefined)
+			body.custom_fields = input.custom_fields;
 
 		return this.post(`/api/v1/projects/${input.project_id}/tasks`, body);
 	}
