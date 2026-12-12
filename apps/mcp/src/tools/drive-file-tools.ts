@@ -130,7 +130,7 @@ export function getDriveFileTools(): Tool[] {
 		{
 			name: "update_file",
 			description:
-				"Rename and/or move a project Files item (file or folder). Set name to rename. Set parentId to a folder UUID to move into it, or null to move to the root. Provide at least one.",
+				"Rename and/or move a project Files item (file or folder). Set name to rename. Set parentId to a folder UUID to move into it, or null to move to the root. Provide at least one. Cannot rename or move documents (kind \"doc\") or Documentation folders; use move_doc for those.",
 			annotations: { readOnlyHint: false, destructiveHint: false },
 			inputSchema: {
 				type: "object",
@@ -151,8 +151,8 @@ export function getDriveFileTools(): Tool[] {
 		{
 			name: "trash_file",
 			description:
-				"Move a project Files item (file or folder) to the trash. Reversible with restore_file. Does not delete permanently.",
-			annotations: { readOnlyHint: false, destructiveHint: false },
+				"Delete a project Files item (file or folder). Folders and ordinary files go to the trash and can be restored with restore_file. Files used by a task, a document or an annotation (source task_attachment, doc or annotation in list_files) are deleted permanently and cannot be restored. Check the item's source with list_files first.",
+			annotations: { readOnlyHint: false, destructiveHint: true },
 			inputSchema: {
 				type: "object",
 				properties: { projectId: projectIdProperty, fileId: nodeIdProperty },
@@ -251,7 +251,11 @@ export async function handleDriveFileTool(
 				content: [
 					{
 						type: "text",
-						text: JSON.stringify({ trashed: true, id: fileId }),
+						text: JSON.stringify({
+							deleted: true,
+							id: fileId,
+							note: "Moved to the trash, or deleted permanently if the file is used by a task, document or annotation. Use list_trashed_files to check.",
+						}),
 					},
 				],
 			};

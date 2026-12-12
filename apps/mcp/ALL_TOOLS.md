@@ -102,8 +102,8 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `get_file_download_url` - Get a short-lived download URL and expiration for a project file
 - `list_trashed_files` - List trashed project files and folders, one page per call
 - `create_file_folder` - Create a folder in project Files, at the root or under a parent folder
-- `update_file` - Rename and/or move a file or folder (`parentId: null` moves to the root)
-- `trash_file` - Move a file or folder to the trash (reversible; no permanent delete)
+- `update_file` - Rename and/or move a file or folder (`parentId: null` moves to the root); not for documents, use `move_doc`
+- `trash_file` - Delete a file or folder: to the trash (restorable), or permanently for files used by a task, document or annotation
 - `restore_file` - Restore a trashed file or folder
 
 ### 12. Document Folders (4 tools)
