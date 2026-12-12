@@ -22,7 +22,7 @@ func NewOAuthMetadataHandler(publicURL string) *OAuthMetadataHandler {
 	issuer := strings.TrimRight(publicURL, "/")
 	// The protocol endpoints live under /oauth/ (one gateway prefix); only
 	// what the server implements is advertised: Authorization Code + PKCE S256,
-	// refresh rotation, revocation and Dynamic Client Registration.
+	// refresh rotation and Dynamic Client Registration.
 	authMethods := []string{"none", "client_secret_basic", "client_secret_post"}
 	scopes := []string{"mcp", "offline_access"}
 
@@ -33,18 +33,16 @@ func NewOAuthMetadataHandler(publicURL string) *OAuthMetadataHandler {
 		"bearer_methods_supported": []string{"header"},
 	})
 	as, _ := json.Marshal(map[string]any{
-		"issuer":                                     issuer,
-		"authorization_endpoint":                     issuer + "/oauth/authorize",
-		"token_endpoint":                             issuer + "/oauth/token",
-		"registration_endpoint":                      issuer + "/oauth/register",
-		"revocation_endpoint":                        issuer + "/oauth/revoke",
-		"response_types_supported":                   []string{"code"},
-		"response_modes_supported":                   []string{"query"},
-		"grant_types_supported":                      []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":           []string{"S256"},
-		"scopes_supported":                           scopes,
-		"token_endpoint_auth_methods_supported":      authMethods,
-		"revocation_endpoint_auth_methods_supported": authMethods,
+		"issuer":                                issuer,
+		"authorization_endpoint":                issuer + "/oauth/authorize",
+		"token_endpoint":                        issuer + "/oauth/token",
+		"registration_endpoint":                 issuer + "/oauth/register",
+		"response_types_supported":              []string{"code"},
+		"response_modes_supported":              []string{"query"},
+		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":      []string{"S256"},
+		"scopes_supported":                      scopes,
+		"token_endpoint_auth_methods_supported": authMethods,
 	})
 	return &OAuthMetadataHandler{protectedResource: pr, authorizationServer: as}
 }
