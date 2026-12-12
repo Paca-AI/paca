@@ -563,6 +563,62 @@ func TestValidateTaskReachability_TaskLessTriggerToNonCallAPIAction_Rejected(t *
 	}
 }
 
+func TestValidateTaskReachability_TaskLessTriggerThroughCreateTask(t *testing.T) {
+	trigger := taskLessTriggerNode(t, automationdom.TriggerCron)
+	create := newNode(automationdom.KindAction, string(automationdom.ActionCreateTask), "{}")
+	comment := newNode(automationdom.KindAction, string(automationdom.ActionAddComment), "{}")
+	condition := newNode(automationdom.KindCondition, automationdom.ConditionNodeType, "{}")
+	nodes := []*automationdom.Node{trigger, create, comment, condition}
+
+	// create_task itself needs no task, and gives the run one: what follows
+	// it may require a task.
+	edges := []*automationdom.Edge{newEdge(trigger.ID, create.ID), newEdge(create.ID, comment.ID), newEdge(comment.ID, condition.ID)}
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err != nil {
+		t.Fatalf("expected cron -> create_task -> add_comment -> condition to be valid, got %v", err)
+	}
+
+	// The same node reached without passing through create_task is still refused.
+	edges = append(edges, newEdge(trigger.ID, comment.ID))
+	if err := (&Service{}).validateTaskReachability(nodes, edges); err == nil {
+		t.Fatal("expected a direct edge from the task-less trigger to add_comment to be rejected")
+	}
+}
+
+func TestValidateTaskReachability_TaskLessCreateTaskConfig(t *testing.T) {
+	other := uuid.New()
+	for name, tc := range map[string]struct {
+		cfg string
+		ok  bool
+	}{
+		"no target: a top-level task":       {`{"create":{"title":"X"}}`, true},
+		"self target":                       {`{"create":{"title":"X"},"target":{"kind":"self"}}`, true},
+		"explicit parent":                   {`{"create":{"title":"X"},"target":{"kind":"other","other_task_id":"` + other.String() + `"}}`, true},
+		"explicit parent with a link":       {`{"create":{"title":"X","link":"blocks"},"target":{"kind":"other","other_task_id":"` + other.String() + `"}}`, true},
+		"relative target":                   {`{"create":{"title":"X"},"target":{"kind":"children"}}`, false},
+		"link with no parent":               {`{"create":{"title":"X","link":"blocks"}}`, false},
+		"not yet configured (empty config)": {`{}`, true},
+	} {
+		trigger := taskLessTriggerNode(t, automationdom.TriggerCron)
+		create := newNode(automationdom.KindAction, string(automationdom.ActionCreateTask), tc.cfg)
+		err := (&Service{}).validateTaskReachability([]*automationdom.Node{trigger, create}, []*automationdom.Edge{newEdge(trigger.ID, create.ID)})
+		if tc.ok && err != nil {
+			t.Errorf("%s: expected valid, got %v", name, err)
+		}
+		if !tc.ok && !errors.Is(err, automationdom.ErrNodeConfigInvalid) {
+			t.Errorf("%s: expected ErrNodeConfigInvalid, got %v", name, err)
+		}
+	}
+
+	// The same relative target is fine when the trigger has a target task.
+	tid := uuid.New()
+	cfg, _ := json.Marshal(automationdom.TriggerConfig{TargetTaskID: &tid})
+	trigger := newNode(automationdom.KindTrigger, string(automationdom.TriggerCron), string(cfg))
+	create := newNode(automationdom.KindAction, string(automationdom.ActionCreateTask), `{"create":{"title":"X","link":"blocks"},"target":{"kind":"children"}}`)
+	if err := (&Service{}).validateTaskReachability([]*automationdom.Node{trigger, create}, []*automationdom.Edge{newEdge(trigger.ID, create.ID)}); err != nil {
+		t.Fatalf("with a target task anything goes, got %v", err)
+	}
+}
+
 func TestValidateTaskReachability_TransitiveThroughCallAPI_Rejected(t *testing.T) {
 	trigger := taskLessTriggerNode(t, automationdom.TriggerCron)
 	callAPI := newNode(automationdom.KindAction, string(automationdom.ActionCallAPI), "{}")

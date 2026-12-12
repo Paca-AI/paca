@@ -2731,7 +2731,7 @@
 		"builder": {
 			"toggleActiveLabel": "Ativar ou desativar esta automação",
 			"genericError": "Algo deu errado. Tente novamente.",
-			"taskLessTriggerConnectionError": "Este gatilho não tem uma tarefa alvo definida, então só pode se conectar a uma ação Chamar API ou Acionar agente de IA — condições e as demais ações precisam de uma tarefa para agir.",
+			"taskLessTriggerConnectionError": "Este gatilho não tem tarefa de destino, então só pode se conectar a uma ação Criar subtarefa, Chamar API ou Acionar agente de IA. Condições e todas as outras ações precisam de uma tarefa: coloque-as depois de uma ação Criar subtarefa, que dá uma à execução.",
 			"collapseSidebar": "Recolher painel",
 			"expandSidebar": "Expandir painel",
 			"tabGraph": "Gráfico",
@@ -2833,8 +2833,8 @@
 				"cronTimezonePlaceholder": "UTC",
 				"cronTimezoneHint": "O agendamento é interpretado neste fuso horário, por exemplo America/Sao_Paulo. Deixe vazio para UTC.",
 				"cronVariablesHint": "As ações desta execução podem usar {{event.scheduled_date}}, {{event.scheduled_time}} e {{event.scheduled_weekday}}, por exemplo uma tarefa com o título “Relatório semanal {{event.scheduled_date}}”.",
-				"cronTargetTaskHint": "A tarefa em que esta automação atua a cada disparo agendado. Deixe em branco se isso deve alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de uma tarefa.",
-				"apiTriggerTargetTaskHint": "A tarefa em que esta automação atua sempre que o webhook abaixo é chamado. Deixe em branco se isso deve alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de uma tarefa.",
+				"cronTargetTaskHint": "A tarefa sobre a qual esta automação é executada a cada disparo agendado. Deixe vazio para criar uma nova tarefa de nível superior com uma ação Criar subtarefa, ou para alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de tarefa.",
+				"apiTriggerTargetTaskHint": "A tarefa sobre a qual esta automação é executada sempre que o webhook abaixo é chamado. Deixe vazio para criar uma nova tarefa de nível superior com uma ação Criar subtarefa, ou para alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de tarefa.",
 				"webhookUrlLabel": "URL do webhook",
 				"webhookTokenLabel": "Token do webhook",
 				"generateTokenButton": "Gerar token",
@@ -2958,6 +2958,7 @@
 				"selectPluginPlaceholder": "Selecione uma condição de plugin…",
 				"addCustomField": "Adicionar campo personalizado…",
 				"createTaskHint": "Cria uma nova tarefa filha da tarefa selecionada abaixo. Adicione os campos que quiser: cada um pode ser fixo ou copiado da tarefa que disparou a automação ou do pai dela. Se o pai já tiver uma subtarefa com exatamente este título, nada é criado.",
+				"createTaskStandaloneHint": "Quando a execução não tem tarefa (um agendamento sem tarefa de destino), isto cria uma tarefa de nível superior no projeto, a cada execução, e as etapas seguintes trabalham nessa nova tarefa.",
 				"createTitlePlaceholder": "{{task.title}} - Revisão",
 				"descriptionLabel": "Descrição",
 				"ops": {

@@ -1470,8 +1470,8 @@ func (w *walker) walk(ctx context.Context, nodeID uuid.UUID) {
 	} else if w.task == nil && automationdom.NodeRequiresTask(node.Kind, node.Type) {
 		// Defense in depth: validateTaskReachability (checked at
 		// edge-creation/node-update/activate time) should make this
-		// unreachable — a task-less trigger can only ever reach call_api
-		// actions. Fail the step instead of a nil-pointer panic if that
+		// unreachable — a task-less trigger can only ever reach actions that
+		// work without a task, until a create_task gives the run one. Fail the step instead of a nil-pointer panic if that
 		// invariant is ever violated.
 		w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, "automation: this node requires a task, but the trigger has no target task configured")
 		return
@@ -2018,6 +2018,21 @@ func (w *walker) walkAction(ctx context.Context, node *automationdom.Node) {
 	output, _ := json.Marshal(outputMap)
 	w.recordStep(ctx, node.ID, status, input, output, "")
 
+	// A task-less run that just created a task works on that task from here
+	// on (see NodeProvidesTask): the nodes after create_task can add a
+	// comment, a checklist, a notification to it like any other task's.
+	if w.task == nil && applied && node.Type == string(automationdom.ActionCreateTask) {
+		if raw, ok := outputMap[createdTaskDetailKey].(string); ok {
+			if id, err := uuid.Parse(raw); err == nil {
+				if created, err := w.consumer.taskRepo.FindTaskByID(ctx, id); err == nil {
+					w.task = created
+				} else {
+					w.consumer.log.Warn("automation consumer: created task not found for the rest of the run", "task_id", id, "err", err)
+				}
+			}
+		}
+	}
+
 	// trigger_ai_agent only ever reports applied conversation_id(s) in
 	// detail when it actually started one or more agent conversations (see
 	// runAction) — when it does, the walk pauses here instead of continuing:
@@ -2178,6 +2193,35 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 		return applied, conversationDetail(convID), nil
 	}
 
+	// create_task in a run with no task (a cron or api_trigger with no target
+	// task): a top-level task in the project. Its id goes into the step's
+	// detail, where walkAction picks it up as the run's task for what follows.
+	if actionType == automationdom.ActionCreateTask && task == nil {
+		// An explicit parent ("other" with a task id) resolves without a
+		// walk task: the new task is its child, de-duplicated by title as
+		// usual. Every other target is relative to a task the run does not
+		// have; validateTaskReachability refuses those when the graph is
+		// saved, so reaching one here means the graph changed underneath.
+		var parent *taskdom.Task
+		if cfg.Target != nil && cfg.Target.Kind == automationdom.TaskTargetOther {
+			targets, err := c.resolveTargetTasks(ctx, projectID, nil, cfg.Target)
+			if err != nil {
+				return false, nil, fmt.Errorf("create_task: %w", err)
+			}
+			if len(targets) == 1 {
+				parent = targets[0]
+			}
+		} else if cfg.Target != nil && cfg.Target.Kind != "" && cfg.Target.Kind != automationdom.TaskTargetSelf {
+			return false, nil, fmt.Errorf("create_task: target %q requires a task to resolve relative to, but the run has none", cfg.Target.Kind)
+		}
+		created, err := c.createTaskFromConfig(ctx, projectID, nil, parent, cfg.Create, automationName, vars)
+		if err != nil || created == nil {
+			return false, nil, err
+		}
+		detail, _ := json.Marshal(map[string]any{createdTaskDetailKey: created.ID})
+		return true, detail, nil
+	}
+
 	if cfg.Target == nil || cfg.Target.Kind == "" || cfg.Target.Kind == automationdom.TaskTargetSelf {
 		// No explicit retarget — exactly today's behavior: one task, no
 		// aggregated detail.
@@ -2230,6 +2274,10 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 	detailBytes, _ := json.Marshal(map[string]any{"targets": results, "conversation_ids": convIDs})
 	return anyApplied, detailBytes, nil
 }
+
+// createdTaskDetailKey is the step-detail key under which a task-less
+// create_task reports the task it made.
+const createdTaskDetailKey = "created_task_id"
 
 // conversationDetail wraps a trigger_ai_agent conversation ID (nil for every
 // other action, or when none was created) into the JSON shape
@@ -2286,23 +2334,43 @@ func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID u
 // (applied=false), so a redelivered event or a re-run can't duplicate the
 // subtask.
 func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid.UUID, walkTask, parent *taskdom.Task, cfg *automationdom.TaskCreate, automationName string, vars map[string]string) (bool, error) {
+	created, err := c.createTaskFromConfig(ctx, projectID, walkTask, parent, cfg, automationName, vars)
+	return created != nil, err
+}
+
+// createTaskFromConfig is applyCreateTask's body, returning the created task
+// (nil when an existing child with the same title made it a no-op).
+//
+// With a nil parent it creates a top-level task: the run has no task at all
+// (a cron or api_trigger with no target task). There is no sibling list to
+// de-duplicate against then, and none is wanted: a schedule that creates
+// "Daily closing" every evening must create it every evening. What keeps a
+// scheduled run from doubling is the scheduler's own fire record. A link to
+// the parent cannot be made without one, so cfg.Link is refused up front
+// rather than silently dropped.
+func (c *AutomationConsumer) createTaskFromConfig(ctx context.Context, projectID uuid.UUID, walkTask, parent *taskdom.Task, cfg *automationdom.TaskCreate, automationName string, vars map[string]string) (*taskdom.Task, error) {
 	if cfg == nil {
-		return false, fmt.Errorf("create_task: missing create config")
+		return nil, fmt.Errorf("create_task: missing create config")
 	}
 	if c.taskCreator == nil {
-		return false, fmt.Errorf("create_task: task creation is not configured")
+		return nil, fmt.Errorf("create_task: task creation is not configured")
 	}
 	title := strings.TrimSpace(vartemplate.Render(cfg.Title, vars))
 	if title == "" {
-		return false, fmt.Errorf("create_task: title is empty after rendering")
+		return nil, fmt.Errorf("create_task: title is empty after rendering")
 	}
-	existing, err := c.taskRepo.ListChildTasks(ctx, projectID, parent.ID)
-	if err != nil {
-		return false, fmt.Errorf("create_task: list existing children: %w", err)
+	if parent == nil && cfg.Link != "" {
+		return nil, fmt.Errorf("create_task: a link to the parent is set, but this run has no task to be the parent")
 	}
-	for _, ch := range existing {
-		if ch.Title == title {
-			return false, nil
+	if parent != nil {
+		existing, err := c.taskRepo.ListChildTasks(ctx, projectID, parent.ID)
+		if err != nil {
+			return nil, fmt.Errorf("create_task: list existing children: %w", err)
+		}
+		for _, ch := range existing {
+			if ch.Title == title {
+				return nil, nil
+			}
 		}
 	}
 	fu, err := c.materializeFields(ctx, walkTask, nil, &automationdom.TaskFieldUpdate{
@@ -2312,11 +2380,10 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 		StartDate: cfg.StartDate, DueDate: cfg.DueDate, Tags: cfg.Tags, Dynamic: cfg.Dynamic,
 	}, vars)
 	if err != nil {
-		return false, fmt.Errorf("create_task: %w", err)
+		return nil, fmt.Errorf("create_task: %w", err)
 	}
 	in := taskdom.CreateTaskInput{
 		ProjectID:    projectID,
-		ParentTaskID: &parent.ID,
 		TaskTypeID:   fu.TaskTypeID,
 		StatusID:     fu.StatusID,
 		SprintID:     fu.SprintID,
@@ -2330,12 +2397,15 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 		DueDate:      fu.DueDate,
 		Tags:         fu.Tags,
 	}
+	if parent != nil {
+		in.ParentTaskID = &parent.ID
+	}
 	if fu.Importance != nil {
 		in.Importance = *fu.Importance
 	}
 	created, err := c.taskCreator.CreateTask(ctx, in)
 	if err != nil {
-		return false, fmt.Errorf("create_task: %w", err)
+		return nil, fmt.Errorf("create_task: %w", err)
 	}
 	// task.created with origin=automation: other consumers (autofill,
 	// auto-assign) still see the new task, while this consumer's own
@@ -2355,7 +2425,13 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 	// explicitly must not be overwritten by Jev autofill, and each assignee
 	// is announced so they are notified (and an agent assignee is started).
 	if c.userSetRec != nil {
-		if keys := createdUserSetKeys(fu); len(keys) > 0 {
+		keys := createdUserSetKeys(fu)
+		if parent == nil {
+			// createdUserSetKeys always names parent_task_id; with no parent
+			// nothing set it.
+			keys = slices.DeleteFunc(keys, func(k string) bool { return k == "parent_task_id" })
+		}
+		if len(keys) > 0 {
 			if err := c.userSetRec.RecordUserSetFields(ctx, created.ID, keys); err != nil {
 				c.log.Warn("automation consumer: failed to record user-set fields", "task_id", created.ID, "err", err)
 			}
@@ -2365,13 +2441,16 @@ func (c *AutomationConsumer) applyCreateTask(ctx context.Context, projectID uuid
 		extra := map[string]any{"automation_name": automationName}
 		_ = events.PublishAssignmentChanged(ctx, c.publisher, created.ID, projectID, memberID, nil, userdom.SystemActorUserID, extra)
 	}
+	if parent == nil {
+		return created, nil
+	}
 	c.recordAppliedActivity(ctx, projectID, parent.ID, automationName, map[string]any{"created_task_id": created.ID, "created_task_title": created.Title})
 	if cfg.Link != "" {
 		if _, err := c.linkTasks(ctx, projectID, created.ID, parent.ID, cfg.Link); err != nil {
-			return true, fmt.Errorf("create_task: created %s but linking failed: %w", created.ID, err)
+			return created, fmt.Errorf("create_task: created %s but linking failed: %w", created.ID, err)
 		}
 	}
-	return true, nil
+	return created, nil
 }
 
 // createdUserSetKeys lists the autofill-managed fields a create_task action
