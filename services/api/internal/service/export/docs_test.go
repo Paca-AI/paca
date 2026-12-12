@@ -29,6 +29,11 @@ func TestSafeSegment(t *testing.T) {
 	if got := safeSegment(strings.Repeat("é", 200)); len(got) > maxNameBytes || !strings.HasPrefix(got, "é") {
 		t.Errorf("long name not trimmed on a rune boundary: %d bytes", len(got))
 	}
+	// Cutting a long name right after a dot must not leave a trailing dot.
+	long := strings.Repeat("a", maxNameBytes-1) + ". more"
+	if got, want := safeSegment(long), strings.Repeat("a", maxNameBytes-1); got != want {
+		t.Errorf("safeSegment(%q) = %q, want %q", long, got, want)
+	}
 }
 
 func TestBuildDocFiles_PathsAndCollisions(t *testing.T) {
