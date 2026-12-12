@@ -102,7 +102,12 @@ type Deps struct {
 	OAuthConsent *handler.OAuthConsentHandler
 	// OAuthToken serves POST /oauth/token; optional like OAuthMetadata.
 	OAuthToken *handler.OAuthTokenHandler
-	Log        *slog.Logger
+	// OAuthRevoke serves POST /oauth/revoke; optional like OAuthMetadata.
+	OAuthRevoke *handler.OAuthRevokeHandler
+	// OAuthConnectors serves the signed-in user's connector list and revoke
+	// (/api/v1/users/me/oauth-connectors); optional like OAuthMetadata.
+	OAuthConnectors *handler.OAuthConnectorHandler
+	Log             *slog.Logger
 	// CORSAllowedOrigins is the CORS allow-list — see corsMiddleware. A nil
 	// or empty slice (the zero value, so every existing caller of this
 	// struct literal keeps working unchanged) is treated the same as ["*"]:
@@ -165,6 +170,10 @@ func New(deps Deps) http.Handler {
 	// the budget is 3x, like /auth/refresh.
 	if deps.OAuthToken != nil {
 		r.With(authLimit(3*deps.AuthRateLimit)).Post("/oauth/token", deps.OAuthToken.Token)
+	}
+	// Public as well (RFC 7009): the client authenticates like at /token.
+	if deps.OAuthRevoke != nil {
+		r.With(authLimit(3*deps.AuthRateLimit)).Post("/oauth/revoke", deps.OAuthRevoke.Revoke)
 	}
 
 	r.Route("/api", func(r chi.Router) {
@@ -284,6 +293,16 @@ func New(deps Deps) http.Handler {
 							r.Get("/me/sessions", deps.Session.List)
 							r.Delete("/me/sessions", deps.Session.RevokeOthers)
 							r.Delete("/me/sessions/{sessionId}", deps.Session.Revoke)
+						})
+					}
+					// Connectors (remote MCP): a human's own web session only,
+					// so an API key or an OAuth token can neither list nor
+					// revoke them.
+					if deps.OAuthConnectors != nil {
+						r.Group(func(r chi.Router) {
+							r.Use(httpmw.RequireJWTAuth())
+							r.Get("/me/oauth-connectors", deps.OAuthConnectors.List)
+							r.Delete("/me/oauth-connectors/{clientId}", deps.OAuthConnectors.Revoke)
 						})
 					}
 					r.Post("/me/avatar/initiate-upload", deps.User.InitiateAvatarUpload)

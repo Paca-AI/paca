@@ -382,9 +382,10 @@ func New(cfg *config.Config) (*App, error) {
 	// Authn can validate the tokens it issues.
 	var apiKeyAuth httpmw.APIKeyAuthenticator = apiKeyService
 	var oauthProvider fosite.OAuth2Provider
+	var oauthStore *pgRepo.OAuthStore
 	if cfg.OAuth.Enabled {
 		var err error
-		oauthStore := pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)})
+		oauthStore = pgRepo.NewOAuthStore(db, []string{oauthsvc.Resource(cfg.Server.PublicURL)})
 		oauthProvider, err = oauthsvc.NewProvider(cfg.Server.PublicURL, cfg.OAuth, oauthStore)
 		if err != nil {
 			return nil, fmt.Errorf("oauth provider: %w", err)
@@ -744,6 +745,8 @@ func New(cfg *config.Config) (*App, error) {
 		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
 		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
 		deps.OAuthToken = handler.NewOAuthTokenHandler(oauthProvider, cfg.Server.PublicURL)
+		deps.OAuthRevoke = handler.NewOAuthRevokeHandler(oauthProvider)
+		deps.OAuthConnectors = handler.NewOAuthConnectorHandler(oauthStore)
 	}
 
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)
