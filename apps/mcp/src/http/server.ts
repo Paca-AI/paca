@@ -347,7 +347,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 
 function unauthorized(res: ServerResponse) {
 	res.setHeader("WWW-Authenticate", 'Bearer realm="paca"');
-	sendError(res, 401, "A Paca API key is required as a Bearer token");
+	sendError(res, 401, "A Paca API key or OAuth access token is required as a Bearer token");
 }
 
 function sendError(res: ServerResponse, status: number, message: string) {

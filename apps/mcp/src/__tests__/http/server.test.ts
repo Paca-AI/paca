@@ -280,6 +280,7 @@ describe("paca-mcp serve-http", () => {
 
 		expect(res.status).toBe(401);
 		expect(res.headers.get("www-authenticate")).toBe('Bearer realm="paca"');
+		expect((await res.json()).error.message).toMatch(/API key or OAuth access token/);
 		expect(apiCalls).toHaveLength(0);
 	});
 
