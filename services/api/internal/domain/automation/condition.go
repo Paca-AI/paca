@@ -355,9 +355,9 @@ func compareStringSlice(field []string, op Operator, value any) bool {
 func compareAny(field any, op Operator, value any) bool {
 	switch op {
 	case OpIsEmpty:
-		return field == nil || field == ""
+		return isUnsetValue(field)
 	case OpIsNotEmpty:
-		return field != nil && field != ""
+		return !isUnsetValue(field)
 	case OpEquals:
 		return fmt.Sprintf("%v", field) == fmt.Sprintf("%v", value)
 	case OpNotEquals:
@@ -379,6 +379,25 @@ func compareAny(field any, op Operator, value any) bool {
 			return ff > tf
 		}
 		return ff < tf
+	default:
+		return false
+	}
+}
+
+// isUnsetValue reports whether a field value holds nothing: nil, an empty
+// string, or an empty list (a multi-select custom field with every option
+// cleared is stored as []). This matches customFieldUnsetSQL, which the task
+// list filter uses for the same question.
+func isUnsetValue(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return true
+	case string:
+		return x == ""
+	case []any:
+		return len(x) == 0
+	case []string:
+		return len(x) == 0
 	default:
 		return false
 	}

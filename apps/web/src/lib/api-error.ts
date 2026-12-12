@@ -89,6 +89,10 @@ export const ApiErrorCode = {
 	ProjectPrefixInvalid: "PROJECT_PREFIX_INVALID",
 	ProjectMemberNotFound: "PROJECT_MEMBER_NOT_FOUND",
 	ProjectMemberAlreadyAdded: "PROJECT_MEMBER_ALREADY_ADDED",
+	// The caller holds the permission but is not an active member of the
+	// project, and the action records a member identity (chat sessions,
+	// conversations, assignees).
+	ProjectMembershipRequired: "PROJECT_MEMBERSHIP_REQUIRED",
 
 	// Task type domain errors.
 	TaskTypeNotFound: "TASK_TYPE_NOT_FOUND",

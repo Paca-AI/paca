@@ -17,6 +17,7 @@ import { parseContextItems } from "@/lib/context-items";
 // produces if loosened).
 type ChatSessionAccessDeniedKey =
 	| "agents.conversationView.chatNoPermission"
+	| "agents.conversationView.chatMembershipRequired"
 	| "agents.conversationView.cliProviderNeedsEnvironment";
 
 // Classifies a failed chat-session dispatch (startChatSession/sendChatMessage
@@ -37,6 +38,11 @@ type ChatSessionAccessDeniedKey =
 export function chatSessionAccessDeniedKey(
 	err: unknown,
 ): ChatSessionAccessDeniedKey | null {
+	// Checked before the generic 403: membership is fixable by the caller
+	// (join the project), so it must not read as "no permission".
+	if (getApiErrorCode(err) === ApiErrorCode.ProjectMembershipRequired) {
+		return "agents.conversationView.chatMembershipRequired";
+	}
 	if (isForbiddenError(err)) {
 		return "agents.conversationView.chatNoPermission";
 	}

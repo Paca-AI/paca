@@ -1451,6 +1451,11 @@ describe("chatSessionAccessDeniedKey", () => {
 			),
 		).toBe("agents.conversationView.cliProviderNeedsEnvironment");
 	});
+	it("maps a missing project membership to its own message, not the plain 403 one", () => {
+		expect(
+			chatSessionAccessDeniedKey(apiError(403, "PROJECT_MEMBERSHIP_REQUIRED")),
+		).toBe("agents.conversationView.chatMembershipRequired");
+	});
 	it("maps a plain 403 and leaves other errors unclassified", () => {
 		expect(chatSessionAccessDeniedKey(apiError(403, "FORBIDDEN"))).toBe(
 			"agents.conversationView.chatNoPermission",

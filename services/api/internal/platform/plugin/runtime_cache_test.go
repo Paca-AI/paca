@@ -104,11 +104,11 @@ func loadCachePlugin(t *testing.T, services HostServices) *Runtime {
 func callCacheSet(t *testing.T, inst *pluginInstance, key, value string, ttl time.Duration) int64 {
 	t.Helper()
 	ctx := context.Background()
-	keyPtrLen, err := writeToMemory(inst.mod, []byte(key))
+	keyPtrLen, err := writeToMemory(context.Background(), inst.mod, []byte(key))
 	if err != nil {
 		t.Fatalf("write key: %v", err)
 	}
-	valPtrLen, err := writeToMemory(inst.mod, []byte(value))
+	valPtrLen, err := writeToMemory(context.Background(), inst.mod, []byte(value))
 	if err != nil {
 		t.Fatalf("write value: %v", err)
 	}
@@ -126,7 +126,7 @@ func callCacheSet(t *testing.T, inst *pluginInstance, key, value string, ttl tim
 func callCacheGet(t *testing.T, inst *pluginInstance, key string) (string, bool) {
 	t.Helper()
 	ctx := context.Background()
-	keyPtrLen, err := writeToMemory(inst.mod, []byte(key))
+	keyPtrLen, err := writeToMemory(context.Background(), inst.mod, []byte(key))
 	if err != nil {
 		t.Fatalf("write key: %v", err)
 	}
@@ -154,7 +154,7 @@ func callCacheGet(t *testing.T, inst *pluginInstance, key string) (string, bool)
 func callCacheDelete(t *testing.T, inst *pluginInstance, key string) int64 {
 	t.Helper()
 	ctx := context.Background()
-	keyPtrLen, err := writeToMemory(inst.mod, []byte(key))
+	keyPtrLen, err := writeToMemory(context.Background(), inst.mod, []byte(key))
 	if err != nil {
 		t.Fatalf("write key: %v", err)
 	}

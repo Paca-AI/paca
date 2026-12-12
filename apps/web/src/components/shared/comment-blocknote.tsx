@@ -23,13 +23,18 @@ export interface CommentEditorHandle {
 interface CommentEditorProps {
 	initialBlocks?: unknown[];
 	onSubmit?: () => void;
+	/** Called with the trimmed document after every edit (see getBlocks). */
+	onChange?: (blocks: unknown[]) => void;
 	projectId?: string | null;
 }
 
 export const CommentEditor = forwardRef<
 	CommentEditorHandle,
 	CommentEditorProps
->(function CommentEditor({ initialBlocks, onSubmit, projectId }, ref) {
+>(function CommentEditor(
+	{ initialBlocks, onSubmit, onChange, projectId },
+	ref,
+) {
 	const { resolvedMode } = useThemeMode();
 	const initializedRef = useRef(false);
 
@@ -81,6 +86,11 @@ export const CommentEditor = forwardRef<
 			className="bn-shadcn"
 			sideMenu={false}
 			slashMenu={false}
+			onChange={
+				onChange
+					? () => onChange(trimTrailingContent(editor.document as unknown[]))
+					: undefined
+			}
 		>
 			<SideMenuController sideMenu={CustomSideMenu} />
 			<MentionSuggestionMenus editor={editor} projectId={projectId} />

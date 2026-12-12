@@ -95,6 +95,16 @@ func (r *fakeCommentMemberRepo) FindMember(_ context.Context, _ uuid.UUID, actor
 	return nil, projectdom.ErrMemberNotFound
 }
 
+// ListAllMembers lets the activity service resolve an @username typed as
+// plain text, the way the real repository does.
+func (r *fakeCommentMemberRepo) ListAllMembers(context.Context, uuid.UUID) ([]*projectdom.ProjectMember, error) {
+	members := make([]*projectdom.ProjectMember, 0, len(r.membersByUser))
+	for _, m := range r.membersByUser {
+		members = append(members, m)
+	}
+	return members, nil
+}
+
 // fakeAgentTrigger records TriggerCommentMention invocations so tests can
 // assert whether an agent conversation was (or wasn't) started.
 type fakeAgentTrigger struct {
@@ -730,6 +740,34 @@ func TestActivitySvc_AssignedComment_MentionsAPerson_DoesNothing(t *testing.T) {
 
 	if n := f.fire(t); n != 0 || len(f.trigger.calls) != 0 || len(f.pending.rows) != 0 {
 		t.Errorf("expected no trigger and nothing queued, got fired=%d calls=%v rows=%d", n, f.trigger.calls, len(f.pending.rows))
+	}
+}
+
+// An @username typed as text, not picked from the mention menu, is stored as
+// a mention when it names a project member, so it counts like one.
+func TestActivitySvc_AssignedComment_TypedMentionOfAMember_DoesNothing(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 0})
+	colleagueID, colleagueMemberID := uuid.New(), uuid.New()
+	colleague := &projectdom.ProjectMember{ID: colleagueMemberID, AccountID: colleagueID, UserID: colleagueID, MemberType: "human", Username: "ana"}
+	f.byUser[colleagueID] = colleague
+	f.byID[colleagueMemberID] = colleague
+
+	f.comment(t, f.humanID, textCommentContent("@ana can you take a look?"))
+
+	if n := f.fire(t); n != 0 || len(f.trigger.calls) != 0 || len(f.pending.rows) != 0 {
+		t.Errorf("expected no trigger and nothing queued, got fired=%d calls=%v rows=%d", n, f.trigger.calls, len(f.pending.rows))
+	}
+}
+
+// An @word that names nobody in the project is plain text: the comment is
+// addressed to no one and still reaches the assigned agent.
+func TestActivitySvc_AssignedComment_TypedAtWordNamingNobody_StillTriggers(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 0})
+
+	f.comment(t, f.humanID, textCommentContent("fails with @nobody in the log"))
+
+	if n := f.fire(t); n != 1 || len(f.trigger.calls) != 1 || f.trigger.calls[0] != f.agentID {
+		t.Errorf("expected one trigger for the assigned agent, got fired=%d calls=%v", n, f.trigger.calls)
 	}
 }
 

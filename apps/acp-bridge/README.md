@@ -61,6 +61,45 @@ go build -o paca-acp-bridge ./cmd/paca-acp-bridge
 ./paca-acp-bridge run --agent-id <agent-id> --token <token> --server <url>
 ```
 
+## Run several agents together
+
+Use one bridge process for several ACP agents on the same Paca instance. Create
+`agents.json` and put each agent's bridge token in its own file.
+
+```json
+{
+  "server": "https://paca.example.com",
+  "agents": [
+    {
+      "agent_id": "550e8400-e29b-41d4-a716-446655440000",
+      "token_file": "secrets/backend.token",
+      "workspace": "../backend"
+    },
+    {
+      "agent_id": "550e8400-e29b-41d4-a716-446655440001",
+      "token_file": "secrets/frontend.token",
+      "workspace": "../frontend"
+    }
+  ]
+}
+```
+
+```sh
+paca-acp-bridge run --config /path/to/agents.json
+```
+
+Relative paths resolve from the directory containing the config. Keep the
+token files accessible to the bridge's OS user and out of version control.
+Agent IDs must be unique, and the bridge validates all entries before
+connecting. Each agent has its own connection, retry loop, workspace, and ACP
+session state. All agents run under the same OS user and share its provider
+environment.
+
+`--log-level`, `--session-scope`, and `--session-idle-minutes` apply to all
+agents in the process. Single-agent flags and the `PACA_ACP_AGENT_ID`,
+`PACA_ACP_TOKEN`, and `PACA_ACP_SERVER` environment variables apply when
+running without `--config`.
+
 ## OpenCode
 
 Select **OpenCode** as the agent's ACP provider and the bridge launches

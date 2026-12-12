@@ -652,6 +652,37 @@ export interface UpdateCustomFieldInput {
 	rows?: number;
 }
 
+// ==================== Project Files ====================
+
+export interface ProjectFileNode {
+	id: string;
+	project_id: string | null;
+	parent_id: string | null;
+	kind: "file" | "folder" | "doc";
+	name: string;
+	source?: string;
+	content_type?: string;
+	size: number;
+	owner_id: string | null;
+	owner_name?: string;
+	created_at: string;
+	updated_at: string;
+	deleted_at?: string;
+	accessed_at?: string;
+	starred: boolean;
+	system?: string;
+	area?: string;
+	locked: boolean;
+}
+
+export interface ProjectFileDownload {
+	url: string;
+	name: string;
+	content_type: string;
+	size: number;
+	expires_at: string;
+}
+
 // ==================== Attachments ====================
 
 export interface AttachmentFile {

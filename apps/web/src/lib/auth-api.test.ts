@@ -75,6 +75,19 @@ describe("auth-api", () => {
 		expect(mockPost).toHaveBeenCalledWith("/auth/logout");
 	});
 
+	it("removes unsent comment drafts on logout, even when the request fails", async () => {
+		window.localStorage.setItem("paca.comment-draft:u1:p1:t1", "{}");
+		window.localStorage.setItem("paca:activity-filter", "all");
+		mockPost.mockRejectedValue(new Error("offline"));
+
+		await expect(logout()).rejects.toThrow("offline");
+
+		expect(
+			window.localStorage.getItem("paca.comment-draft:u1:p1:t1"),
+		).toBeNull();
+		expect(window.localStorage.getItem("paca:activity-filter")).toBe("all");
+	});
+
 	it("unwraps user payload from getMe response", async () => {
 		const user: User = {
 			id: "u1",

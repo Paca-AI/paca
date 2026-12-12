@@ -156,6 +156,9 @@ func (m PluginManifest) Validate() error {
 			return fmt.Errorf("customPermissions: key %q has invalid scope %q", perm.Key, perm.Scope)
 		}
 	}
+	if m.Backend != nil && (m.Backend.Concurrency < 0 || m.Backend.Concurrency > MaxBackendConcurrency) {
+		return fmt.Errorf("backend.concurrency: must be between 0 and %d, got %d", MaxBackendConcurrency, m.Backend.Concurrency)
+	}
 	if err := m.validateRouteMiddlewares(); err != nil {
 		return err
 	}
@@ -475,7 +478,21 @@ type BackendManifest struct {
 	// surfaced to admins in the plugin marketplace before install, the same
 	// way an OAuth scope or mobile app permission prompt would be.
 	RequestedSensitiveFields []string `json:"requestedSensitiveFields,omitempty"`
+	// Concurrency is the number of independent WASM instances the host may
+	// run for this plugin, so that up to that many calls (HTTP requests,
+	// automation nodes, events) execute at the same time instead of queueing
+	// behind one instance — including while a call waits on paca.fetch.
+	// Each instance has its own linear memory and globals, so a plugin may
+	// only opt in if it keeps no state in WASM memory that later calls rely
+	// on (state belongs in paca.cache, the database or the config store), and
+	// its Init export is safe to run once per instance. 0 or 1 means a single
+	// instance (the default). The host caps the value at
+	// PLUGINS_MAX_INSTANCES.
+	Concurrency int `json:"concurrency,omitempty"`
 }
+
+// MaxBackendConcurrency is the largest Concurrency a manifest may declare.
+const MaxBackendConcurrency = 16
 
 // FrontendManifest describes the frontend (Module Federation) side of the plugin.
 type FrontendManifest struct {

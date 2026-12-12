@@ -450,3 +450,19 @@ func TestValidate_GitProviderRoutesAreInternalOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginManifest_Validate_BackendConcurrency(t *testing.T) {
+	for _, tc := range []struct {
+		concurrency int
+		ok          bool
+	}{
+		{0, true}, {1, true}, {4, true}, {MaxBackendConcurrency, true},
+		{-1, false}, {MaxBackendConcurrency + 1, false},
+	} {
+		m := PluginManifest{ID: "com.example.pool", Backend: &BackendManifest{Concurrency: tc.concurrency}}
+		err := m.Validate()
+		if (err == nil) != tc.ok {
+			t.Errorf("concurrency %d: err = %v, want ok=%v", tc.concurrency, err, tc.ok)
+		}
+	}
+}

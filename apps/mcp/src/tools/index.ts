@@ -42,6 +42,11 @@ import {
 	handleDocMirrorTool,
 } from "./doc-mirror-tools.js";
 import {
+	DRIVE_FILE_TOOL_NAMES,
+	getDriveFileTools,
+	handleDriveFileTool,
+} from "./drive-file-tools.js";
+import {
 	getFilesystemDocTools,
 	handleFilesystemDocTool,
 } from "./filesystem-doc-tools.js";
@@ -98,6 +103,7 @@ export function getAllTools(): Tool[] {
 		...getTaskStatusTools(),
 		...getViewTools(),
 		...getCustomFieldTools(),
+		...getDriveFileTools(),
 		...getAttachmentTools(),
 		...getTaskActivityTools(),
 		...getTaskLinkTools(),
@@ -263,6 +269,10 @@ export async function handleToolCall(
 			name === "delete_custom_field"
 		) {
 			return handleViewTool(name, args, clients.viewsClient);
+		}
+
+		if (DRIVE_FILE_TOOL_NAMES.has(name)) {
+			return await handleDriveFileTool(name, args, clients.viewsClient);
 		}
 
 		// Attachment tools

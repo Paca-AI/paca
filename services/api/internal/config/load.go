@@ -149,6 +149,10 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: PLUGINS_MAX_REQUEST_BODY_BYTES: %w", err)
 	}
+	pluginMaxInstances, err := strconv.Atoi(env("PLUGINS_MAX_INSTANCES", "4"))
+	if err != nil || pluginMaxInstances < 1 {
+		return nil, fmt.Errorf("config: PLUGINS_MAX_INSTANCES: must be a positive integer")
+	}
 
 	adminUser, err := requireEnv("ADMIN_USERNAME")
 	if err != nil {
@@ -298,6 +302,7 @@ func Load() (*Config, error) {
 				MaxCallDuration:     pluginMaxCallDuration,
 				MaxMemoryPages:      pluginMaxMemoryPages,
 				MaxRequestBodyBytes: pluginMaxRequestBodyBytes,
+				MaxInstances:        pluginMaxInstances,
 			},
 		},
 		Jev: JevConfig{

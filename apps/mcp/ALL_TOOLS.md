@@ -93,11 +93,13 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `update_custom_field` - Update a custom field definition
 - `delete_custom_field` - Delete a custom field definition
 
-### 11. Attachments (4 tools)
+### 11. Attachments and Project Files (6 tools)
 - `list_task_attachments` - List all attachments for a task
 - `get_attachment_download_url` - Get a download URL for an attachment
 - `read_task_attachment` - Download and read an attachment's contents (text or image) inline
 - `delete_task_attachment` - Delete an attachment from a task
+- `list_files` - List project Files at the root or within a folder, one page per call
+- `get_file_download_url` - Get a short-lived download URL and expiration for a project file
 
 ### 12. Document Folders (4 tools)
 - `list_doc_folders` - List all folders in a project
@@ -227,6 +229,10 @@ Available when a Git provider is installed. Credentials are minted per command f
 - GET /api/v1/projects/:projectId/custom-fields/:fieldId
 - PATCH /api/v1/projects/:projectId/custom-fields/:fieldId
 - DELETE /api/v1/projects/:projectId/custom-fields/:fieldId
+
+### Project Files
+- GET /api/v1/projects/:projectId/files/nodes
+- GET /api/v1/projects/:projectId/files/nodes/:nodeId/download-url
 
 ### Attachments
 - GET /api/v1/projects/:projectId/tasks/:taskId/attachments

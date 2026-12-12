@@ -349,6 +349,10 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `get_attachment_download_url` - Get a download URL for an attachment
 - `delete_task_attachment` - Delete an attachment
 
+### Project Files (2 tools)
+- `list_files` - List a project's Files root. To open a folder, pass its `id` as `parentId`. For more results, pass the returned `nextOffset` as `offset` with the same project, folder, and page size. A `null` value ends the listing.
+- `get_file_download_url` - Get a short-lived URL for an item of kind `file`. Pass its `id` as `fileId`. The response includes the expiration, name, MIME type, and size.
+
 ### 📁 Document Folders (4 tools)
 - `list_doc_folders` - List all folders in a project
 - `create_doc_folder` - Create a new document folder

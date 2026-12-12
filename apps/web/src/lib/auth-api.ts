@@ -7,6 +7,7 @@ import axios from "axios";
 
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
+import { clearCommentDrafts } from "./comment-draft";
 import type { RoleSummary } from "./role-api";
 
 /** Shape of the authenticated user returned by GET /users/me. */
@@ -117,7 +118,13 @@ export async function verifyPasskeyLogin(challenge: string): Promise<void> {
 }
 
 export async function logout(): Promise<void> {
-	await apiClient.instance.post("/auth/logout");
+	try {
+		await apiClient.instance.post("/auth/logout");
+	} finally {
+		// Unsent comments stay on this device only for the user who wrote
+		// them; signing out removes them even if the request fails.
+		clearCommentDrafts();
+	}
 }
 
 /**
