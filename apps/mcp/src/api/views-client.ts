@@ -14,6 +14,7 @@ import type {
 	View,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { authHeader } from "./auth-header.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 import { type UploadInput, uploadFile } from "./upload.js";
 
@@ -35,7 +36,7 @@ export class PacaAPIViewsClient {
 		const url = `${this.config.baseURL}${path}`;
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
+			...authHeader(this.config.apiKey),
 		};
 
 		const options: RequestInit = {
@@ -341,7 +342,7 @@ export class PacaAPIViewsClient {
 	): Promise<{ buffer: ArrayBuffer; contentType?: string }> {
 		const url = `${this.config.baseURL}/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}/content`;
 		const headers: Record<string, string> = {
-			"X-API-Key": this.config.apiKey,
+			...authHeader(this.config.apiKey),
 		};
 
 		const response = await fetch(url, { headers });

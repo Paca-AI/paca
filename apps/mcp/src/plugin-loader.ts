@@ -15,6 +15,7 @@
 import { resolve4, resolve6 } from "node:dns/promises";
 import { isIPv4, isIPv6 } from "node:net";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { authHeader } from "./api/auth-header.js";
 import type { PacaConfig } from "./types/index.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -312,7 +313,7 @@ async function fetchInstalledPlugins(
 	const response = await fetch(url, {
 		headers: {
 			"Content-Type": "application/json",
-			"X-API-Key": config.apiKey,
+			...authHeader(config.apiKey),
 		},
 	});
 

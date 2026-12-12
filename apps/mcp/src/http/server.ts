@@ -7,6 +7,7 @@ import {
 } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
+import { authHeader } from "../api/auth-header.js";
 import { createServer } from "../server.js";
 
 export interface HttpServerOptions {
@@ -46,9 +47,11 @@ const MAX_INIT_BODY_BYTES = 1024 * 1024;
 
 /**
  * The remote (Streamable HTTP) mode of the Paca MCP server. Each caller
- * authenticates with their own Paca API key as a Bearer token, and each
- * session gets its own createServer() built from that key, so every API call
- * runs as the caller and the API's permission checks stay the only authority.
+ * authenticates with their own Paca API key, or an OAuth access token from the
+ * API's authorization server, as a Bearer token. Each session gets its own
+ * createServer() built from that credential, and the credential is forwarded
+ * to the API unchanged, so every API call runs as the caller and the API's
+ * permission checks stay the only authority.
  */
 export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 	const idleMs = (options.idleSeconds ?? 1800) * 1000;
@@ -315,7 +318,7 @@ async function verifyKey(
 ): Promise<"ok" | "invalid" | "not-a-user" | "unavailable"> {
 	try {
 		const res = await fetch(`${baseURL}/api/v1/users/me`, {
-			headers: { "X-API-Key": apiKey },
+			headers: authHeader(apiKey),
 			signal: AbortSignal.timeout(timeoutMs),
 		});
 		await res.body?.cancel();

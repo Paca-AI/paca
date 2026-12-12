@@ -10,6 +10,9 @@ import { createHttpServer, serveHttp } from "../../http/server.js";
 const API = "http://paca-api.test";
 const KEY_A = "paca_key_alice";
 const KEY_B = "paca_key_bob";
+// An OAuth access token a connector (a Claude custom connector) holds. The
+// API takes it as Authorization: Bearer, never as X-API-Key.
+const TOKEN_OAUTH = "ory_at_bW9ja3Rva2Vu.c2ln";
 // An agent (service-account) key: valid, but it is not a user, so the API
 // answers 404 to /users/me.
 const KEY_AGENT = "paca_key_agent";
@@ -19,6 +22,8 @@ const PROJECT_B = "22222222-2222-4222-8222-222222222222";
 interface ApiCall {
 	path: string;
 	key: string | null;
+	/** How the credential reached the API. */
+	via: "api-key" | "bearer" | null;
 }
 
 let apiCalls: ApiCall[];
@@ -36,8 +41,18 @@ function fakeApi(input: RequestInfo | URL, init?: RequestInit) {
 	const url = String(input instanceof Request ? input.url : input);
 	if (!url.startsWith(API)) return realFetch(input, init);
 	const path = new URL(url).pathname;
-	const key = new Headers(init?.headers).get("X-API-Key");
-	apiCalls.push({ path, key });
+	const headers = new Headers(init?.headers);
+	const bearer = headers.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
+	// Like the API: an ory_at_ token only counts as a Bearer token, and a
+	// stored API key only as X-API-Key.
+	const apiKey = headers.get("X-API-Key");
+	const key = bearer?.startsWith("ory_at_")
+		? bearer
+		: apiKey?.startsWith("ory_at_")
+			? null
+			: apiKey;
+	const via = bearer ? "bearer" : apiKey ? "api-key" : null;
+	apiCalls.push({ path, key: key ?? null, via });
 	if (!key || !validKeys.has(key)) {
 		return Promise.resolve(
 			json(401, { success: false, error: { code: "UNAUTHENTICATED" } }),
@@ -78,7 +93,7 @@ async function listen(
 
 beforeEach(async () => {
 	apiCalls = [];
-	validKeys = new Set([KEY_A, KEY_B, KEY_AGENT]);
+	validKeys = new Set([KEY_A, KEY_B, KEY_AGENT, TOKEN_OAUTH]);
 	vi.stubGlobal("fetch", vi.fn(fakeApi));
 	vi.spyOn(console, "error").mockImplementation(() => {});
 	servers = [];
@@ -178,6 +193,50 @@ describe("paca-mcp serve-http", () => {
 		expect(result.isError).toBeFalsy();
 		expect(apiCalls.some((c) => c.path.endsWith(PROJECT_A))).toBe(true);
 		expect(apiCalls.every((c) => c.key === KEY_A)).toBe(true);
+		await client.close();
+	});
+
+	it("forwards an OAuth access token to the API as a Bearer token, unchanged", async () => {
+		const client = await connect(TOKEN_OAUTH);
+
+		const result = await client.callTool({
+			name: "get_project",
+			arguments: { projectId: PROJECT_A },
+		});
+
+		expect(result.isError).toBeFalsy();
+		expect(apiCalls.length).toBeGreaterThan(1);
+		expect(apiCalls.every((c) => c.key === TOKEN_OAUTH)).toBe(true);
+		expect(apiCalls.every((c) => c.via === "bearer")).toBe(true);
+		await client.close();
+	});
+
+	it("still forwards a Paca API key as X-API-Key", async () => {
+		const client = await connect(KEY_A);
+		await client.callTool({
+			name: "get_project",
+			arguments: { projectId: PROJECT_A },
+		});
+
+		expect(apiCalls.every((c) => c.via === "api-key")).toBe(true);
+		await client.close();
+	});
+
+	it("answers 401 when the API rejects the OAuth token (revoked or expired)", async () => {
+		validKeys.delete(TOKEN_OAUTH);
+
+		const res = await post({ Authorization: `Bearer ${TOKEN_OAUTH}` });
+
+		expect(res.status).toBe(401);
+		expect(res.headers.get("www-authenticate")).toBe('Bearer realm="paca"');
+	});
+
+	it("keeps a session to the token that opened it", async () => {
+		const client = await connect(TOKEN_OAUTH);
+
+		const other = await listToolsIn(sessionOf(client), KEY_A);
+
+		expect(other.status).toBe(404);
 		await client.close();
 	});
 
@@ -562,6 +621,12 @@ describe("operations", () => {
 			arguments: { projectId: PROJECT_A },
 		});
 		await listToolsIn(sessionOf(client), KEY_B, at);
+		const oauthClient = await connect(TOKEN_OAUTH, at);
+		await oauthClient.callTool({
+			name: "get_project",
+			arguments: { projectId: PROJECT_A },
+		});
+		await oauthClient.close();
 		await post({ Authorization: "Bearer wrong-key" }, "/mcp", at);
 		await post({ Authorization: `Bearer ${KEY_B}` }, `/mcp?token=${KEY_B}`, at);
 		await post({ Authorization: `ApiKey ${KEY_A}` }, "/mcp", at);
@@ -571,6 +636,8 @@ describe("operations", () => {
 		const all = lines.join("\n");
 		expect(all).not.toContain(KEY_A);
 		expect(all).not.toContain(KEY_B);
+		expect(all).not.toContain(TOKEN_OAUTH);
+		expect(all).not.toContain("ory_at_");
 		expect(all).not.toContain("wrong-key");
 		expect(all).not.toContain("token=");
 	});
