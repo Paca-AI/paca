@@ -111,6 +111,14 @@ const (
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"
 	// CodeProjectMemberAlreadyAdded indicates the user is already a member of the project.
 	CodeProjectMemberAlreadyAdded Code = "PROJECT_MEMBER_ALREADY_ADDED"
+	// CodeProjectMembershipRequired means the caller holds the action's
+	// permission (e.g. through a workspace-wide role) but has no active
+	// project_members row, and the action needs that membership as an
+	// identity: agent chat sessions, conversations and task assignees all
+	// store a member id, not an account id. Unlike PROJECT_MEMBER_NOT_FOUND,
+	// nothing was looked up by id — the caller is simply not a member of the
+	// project it is acting in.
+	CodeProjectMembershipRequired Code = "PROJECT_MEMBERSHIP_REQUIRED"
 
 	// CodeTaskNotFound indicates the requested task does not exist.
 	CodeTaskNotFound Code = "TASK_NOT_FOUND"

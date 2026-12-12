@@ -711,6 +711,7 @@
 			"conversationEnded": "This conversation has ended.",
 			"textOnlyMessage": "Only text messages are supported.",
 			"chatNoPermission": "You don't have permission to send messages in this conversation.",
+			"chatMembershipRequired": "You need to be a member of this project to chat with its agents. Add your account on the project's Team page, then try again.",
 			"cliProviderNeedsEnvironment": "This agent uses a CLI provider and needs a default environment, but it doesn't have a usable one. Ask a project admin to set a default environment on the agent.",
 			"failed": "Conversation failed",
 			"noOutput": "The agent did not produce any output.",
