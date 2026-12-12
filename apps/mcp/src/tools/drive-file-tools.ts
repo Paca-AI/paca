@@ -21,9 +21,38 @@ const projectIdProperty = {
 	description: "Project UUID from list_projects.",
 };
 
+const CreateFolderSchema = z.object({
+	projectId: z.string().uuid(),
+	name: z.string().min(1),
+	parentId: z.string().uuid().optional(),
+});
+
+const UpdateFileSchema = z
+	.object({
+		projectId: z.string().uuid(),
+		fileId: z.string().uuid(),
+		name: z.string().min(1).optional(),
+		parentId: z.string().uuid().nullable().optional(),
+	})
+	.refine((a) => a.name !== undefined || a.parentId !== undefined, {
+		message: "Provide name, parentId, or both",
+	});
+
+const NodeSchema = DownloadFileSchema;
+
+const nodeIdProperty = {
+	type: "string",
+	format: "uuid",
+	description: "ID of a file or folder from list_files.",
+};
+
 export const DRIVE_FILE_TOOL_NAMES = new Set([
 	"list_files",
 	"get_file_download_url",
+	"create_file_folder",
+	"update_file",
+	"trash_file",
+	"restore_file",
 ]);
 
 export function getDriveFileTools(): Tool[] {
@@ -76,6 +105,69 @@ export function getDriveFileTools(): Tool[] {
 				required: ["projectId", "fileId"],
 			},
 		},
+		{
+			name: "create_file_folder",
+			description:
+				"Create a folder in a project's Files, at the root or under parentId.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: projectIdProperty,
+					name: { type: "string", minLength: 1, description: "Folder name." },
+					parentId: {
+						type: "string",
+						format: "uuid",
+						description:
+							"Parent folder UUID from list_files. Omit for the root.",
+					},
+				},
+				required: ["projectId", "name"],
+			},
+		},
+		{
+			name: "update_file",
+			description:
+				"Rename and/or move a project Files item (file or folder). Set name to rename. Set parentId to a folder UUID to move into it, or null to move to the root. Provide at least one.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: projectIdProperty,
+					fileId: { ...nodeIdProperty },
+					name: { type: "string", minLength: 1, description: "New name." },
+					parentId: {
+						type: ["string", "null"],
+						format: "uuid",
+						description:
+							"Destination folder UUID, or null for the root. Omit to leave the location unchanged.",
+					},
+				},
+				required: ["projectId", "fileId"],
+			},
+		},
+		{
+			name: "trash_file",
+			description:
+				"Move a project Files item (file or folder) to the trash. Reversible with restore_file. Does not delete permanently.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: { projectId: projectIdProperty, fileId: nodeIdProperty },
+				required: ["projectId", "fileId"],
+			},
+		},
+		{
+			name: "restore_file",
+			description:
+				"Restore a trashed project Files item. Use the id the item had in list_files before it was trashed.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: { projectId: projectIdProperty, fileId: nodeIdProperty },
+				required: ["projectId", "fileId"],
+			},
+		},
 	];
 }
 
@@ -97,6 +189,45 @@ export async function handleDriveFileTool(
 				fileId,
 			);
 			return { content: [{ type: "text", text: JSON.stringify(download) }] };
+		}
+		case "create_file_folder": {
+			const {
+				projectId,
+				name: folderName,
+				parentId,
+			} = CreateFolderSchema.parse(args);
+			const folder = await client.createProjectFileFolder(
+				projectId,
+				folderName,
+				parentId,
+			);
+			return { content: [{ type: "text", text: JSON.stringify(folder) }] };
+		}
+		case "update_file": {
+			const { projectId, fileId, ...changes } = UpdateFileSchema.parse(args);
+			const updated = await client.updateProjectFile(
+				projectId,
+				fileId,
+				changes,
+			);
+			return { content: [{ type: "text", text: JSON.stringify(updated) }] };
+		}
+		case "trash_file": {
+			const { projectId, fileId } = NodeSchema.parse(args);
+			await client.trashProjectFile(projectId, fileId);
+			return {
+				content: [
+					{
+						type: "text",
+						text: JSON.stringify({ trashed: true, id: fileId }),
+					},
+				],
+			};
+		}
+		case "restore_file": {
+			const { projectId, fileId } = NodeSchema.parse(args);
+			const restored = await client.restoreProjectFile(projectId, fileId);
+			return { content: [{ type: "text", text: JSON.stringify(restored) }] };
 		}
 		default:
 			throw new Error(`Unknown Drive tool: ${name}`);

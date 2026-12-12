@@ -76,6 +76,10 @@ const REVIEWED_REMOTE_SAFE = new Set([
 	"delete_custom_field",
 	"list_files",
 	"get_file_download_url",
+	"create_file_folder",
+	"update_file",
+	"trash_file",
+	"restore_file",
 	"list_task_attachments",
 	"get_attachment_download_url",
 	"read_task_attachment",
@@ -310,6 +314,138 @@ describe("createServer in remote mode", () => {
 		});
 		expect(result.isError).toBe(true);
 		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	describe("Files write tools", () => {
+		const projectId = "550e8400-e29b-41d4-a716-446655440000";
+		const nodeId = "550e8400-e29b-41d4-a716-446655440002";
+		const folderId = "550e8400-e29b-41d4-a716-446655440001";
+		const base = `http://paca.test/api/v1/projects/${projectId}/files`;
+		const node = { id: nodeId, name: "renamed.pdf", kind: "file" };
+
+		function lastRequest() {
+			const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+			return {
+				url,
+				method: init.method,
+				body: init.body ? JSON.parse(init.body as string) : undefined,
+			};
+		}
+
+		it("creates a folder at the root or under a parent", async () => {
+			const client = await connect(true);
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ success: true, data: node }, { status: 201 }),
+			);
+			const root = await client.callTool({
+				name: "create_file_folder",
+				arguments: { projectId, name: "Research" },
+			});
+			expect(root.content).toEqual([
+				{ type: "text", text: JSON.stringify(node) },
+			]);
+			expect(lastRequest()).toEqual({
+				url: `${base}/folders`,
+				method: "POST",
+				body: { parent_id: null, name: "Research" },
+			});
+
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ success: true, data: node }, { status: 201 }),
+			);
+			await client.callTool({
+				name: "create_file_folder",
+				arguments: { projectId, name: "Sub", parentId: folderId },
+			});
+			expect(lastRequest().body).toEqual({ parent_id: folderId, name: "Sub" });
+		});
+
+		it("renames, moves, and moves to the root with update_file", async () => {
+			const client = await connect(true);
+			const ok = () =>
+				fetchMock.mockResolvedValueOnce(
+					Response.json({ success: true, data: node }),
+				);
+
+			ok();
+			await client.callTool({
+				name: "update_file",
+				arguments: { projectId, fileId: nodeId, name: "renamed.pdf" },
+			});
+			expect(lastRequest()).toEqual({
+				url: `${base}/nodes/${nodeId}`,
+				method: "PATCH",
+				body: { name: "renamed.pdf", move: false },
+			});
+
+			ok();
+			await client.callTool({
+				name: "update_file",
+				arguments: { projectId, fileId: nodeId, parentId: folderId },
+			});
+			expect(lastRequest().body).toEqual({ move: true, parent_id: folderId });
+
+			ok();
+			await client.callTool({
+				name: "update_file",
+				arguments: { projectId, fileId: nodeId, parentId: null },
+			});
+			expect(lastRequest().body).toEqual({ move: true, parent_id: null });
+		});
+
+		it("rejects update_file with neither name nor parentId", async () => {
+			const client = await connect(true);
+			const result = await client.callTool({
+				name: "update_file",
+				arguments: { projectId, fileId: nodeId },
+			});
+			expect(result.isError).toBe(true);
+			expect(fetchMock).not.toHaveBeenCalled();
+		});
+
+		it("trashes with DELETE on the node, never the permanent route", async () => {
+			const client = await connect(true);
+			fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+			const result = await client.callTool({
+				name: "trash_file",
+				arguments: { projectId, fileId: nodeId },
+			});
+			expect(result.isError).toBeFalsy();
+			expect(lastRequest()).toEqual({
+				url: `${base}/nodes/${nodeId}`,
+				method: "DELETE",
+				body: undefined,
+			});
+		});
+
+		it("restores a trashed item and returns the node", async () => {
+			const client = await connect(true);
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ success: true, data: node }),
+			);
+			const result = await client.callTool({
+				name: "restore_file",
+				arguments: { projectId, fileId: nodeId },
+			});
+			expect(result.content).toEqual([
+				{ type: "text", text: JSON.stringify(node) },
+			]);
+			expect(lastRequest().url).toBe(`${base}/nodes/${nodeId}/restore`);
+			expect(lastRequest().method).toBe("POST");
+		});
+
+		it("reports an API denial as a tool error", async () => {
+			const client = await connect(true);
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ error: "Missing docs:write" }, { status: 403 }),
+			);
+			const denied = await client.callTool({
+				name: "trash_file",
+				arguments: { projectId, fileId: nodeId },
+			});
+			expect(denied.isError).toBe(true);
+			expect(JSON.stringify(denied.content)).toContain("Permission denied");
+		});
 	});
 
 	it("still lists local-only tools over stdio (remote unset)", async () => {
