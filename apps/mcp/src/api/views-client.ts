@@ -289,13 +289,33 @@ export class PacaAPIViewsClient {
 		projectId: string,
 		{
 			parentId,
+			...paging
+		}: { parentId?: string; pageSize?: number; offset?: number } = {},
+	) {
+		return this.listFilePage(
+			`/api/v1/projects/${projectId}/files/nodes`,
+			paging,
+			parentId ? { parent_id: parentId } : {},
+		);
+	}
+
+	async listTrashedProjectFiles(
+		projectId: string,
+		paging: { pageSize?: number; offset?: number } = {},
+	) {
+		return this.listFilePage(
+			`/api/v1/projects/${projectId}/files/trash`,
+			paging,
+		);
+	}
+
+	private async listFilePage(
+		path: string,
+		{
 			pageSize = LIST_PAGE_SIZE,
 			offset = 0,
-		}: {
-			parentId?: string;
-			pageSize?: number;
-			offset?: number;
-		} = {},
+		}: { pageSize?: number; offset?: number },
+		extra: Record<string, string> = {},
 	): Promise<{
 		items: ProjectFileNode[];
 		total: number;
@@ -304,15 +324,14 @@ export class PacaAPIViewsClient {
 		const params = new URLSearchParams({
 			page_size: String(pageSize),
 			offset: String(offset),
+			...extra,
 		});
-		if (parentId) params.set("parent_id", parentId);
-
 		const page: {
 			items: ProjectFileNode[];
 			total_count: number;
 			offset: number;
 			has_more: boolean;
-		} = await this.get(`/api/v1/projects/${projectId}/files/nodes?${params}`);
+		} = await this.get(`${path}?${params}`);
 		return {
 			items: page.items,
 			total: page.total_count,

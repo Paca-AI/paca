@@ -10,7 +10,10 @@ const ListFilesSchema = z.object({
 	offset: z.number().int().safe().nonnegative().optional(),
 });
 
-const DownloadFileSchema = z.object({
+// One file or folder of a project: shared by the single-node tools.
+const ListTrashedFilesSchema = ListFilesSchema.omit({ parentId: true });
+
+const FileNodeSchema = z.object({
 	projectId: z.string().uuid(),
 	fileId: z.string().uuid(),
 });
@@ -46,6 +49,7 @@ const nodeIdProperty = {
 
 export const DRIVE_FILE_TOOL_NAMES = new Set([
 	"list_files",
+	"list_trashed_files",
 	"get_file_download_url",
 	"create_file_folder",
 	"update_file",
@@ -156,9 +160,34 @@ export function getDriveFileTools(): Tool[] {
 			},
 		},
 		{
+			name: "list_trashed_files",
+			description:
+				"List one page of trashed items in a project's Files. Use an item's id with restore_file. If nextOffset is not null, call again with offset set to that value and the same projectId and pageSize.",
+			annotations: { readOnlyHint: true },
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: projectIdProperty,
+					pageSize: {
+						type: "integer",
+						minimum: 1,
+						maximum: 100,
+						description: `Items per page (default ${LIST_PAGE_SIZE}).`,
+					},
+					offset: {
+						type: "integer",
+						minimum: 0,
+						description:
+							"The previous page's nextOffset. Omit for the first page.",
+					},
+				},
+				required: ["projectId"],
+			},
+		},
+		{
 			name: "restore_file",
 			description:
-				"Restore a trashed project Files item. Use the id the item had in list_files before it was trashed.",
+				"Restore a trashed project Files item. Get the id from list_trashed_files.",
 			annotations: { readOnlyHint: false, destructiveHint: false },
 			inputSchema: {
 				type: "object",
@@ -180,8 +209,13 @@ export async function handleDriveFileTool(
 			const page = await client.listProjectFiles(projectId, options);
 			return { content: [{ type: "text", text: JSON.stringify(page) }] };
 		}
+		case "list_trashed_files": {
+			const { projectId, ...options } = ListTrashedFilesSchema.parse(args);
+			const page = await client.listTrashedProjectFiles(projectId, options);
+			return { content: [{ type: "text", text: JSON.stringify(page) }] };
+		}
 		case "get_file_download_url": {
-			const { projectId, fileId } = DownloadFileSchema.parse(args);
+			const { projectId, fileId } = FileNodeSchema.parse(args);
 			const download = await client.getProjectFileDownloadURL(
 				projectId,
 				fileId,
@@ -211,7 +245,7 @@ export async function handleDriveFileTool(
 			return { content: [{ type: "text", text: JSON.stringify(updated) }] };
 		}
 		case "trash_file": {
-			const { projectId, fileId } = DownloadFileSchema.parse(args);
+			const { projectId, fileId } = FileNodeSchema.parse(args);
 			await client.trashProjectFile(projectId, fileId);
 			return {
 				content: [
@@ -223,7 +257,7 @@ export async function handleDriveFileTool(
 			};
 		}
 		case "restore_file": {
-			const { projectId, fileId } = DownloadFileSchema.parse(args);
+			const { projectId, fileId } = FileNodeSchema.parse(args);
 			const restored = await client.restoreProjectFile(projectId, fileId);
 			return { content: [{ type: "text", text: JSON.stringify(restored) }] };
 		}

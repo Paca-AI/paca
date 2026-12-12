@@ -80,6 +80,7 @@ const REVIEWED_REMOTE_SAFE = new Set([
 	"update_file",
 	"trash_file",
 	"restore_file",
+	"list_trashed_files",
 	"list_task_attachments",
 	"get_attachment_download_url",
 	"read_task_attachment",
@@ -432,6 +433,35 @@ describe("createServer in remote mode", () => {
 			]);
 			expect(lastRequest().url).toBe(`${base}/nodes/${nodeId}/restore`);
 			expect(lastRequest().method).toBe("POST");
+		});
+
+		it("lists trashed items one page at a time with the next offset", async () => {
+			const client = await connect(true);
+			fetchMock.mockResolvedValueOnce(
+				Response.json({
+					success: true,
+					data: { items: [node], total_count: 3, offset: 1, has_more: true },
+				}),
+			);
+			const result = await client.callTool({
+				name: "list_trashed_files",
+				arguments: { projectId, offset: 1, pageSize: 1 },
+			});
+			expect(result.content).toEqual([
+				{
+					type: "text",
+					text: JSON.stringify({ items: [node], total: 3, nextOffset: 2 }),
+				},
+			]);
+			expect(lastRequest()).toEqual({
+				url: `${base}/trash?page_size=1&offset=1`,
+				method: "GET",
+				body: undefined,
+			});
+			const tool = (await client.listTools()).tools.find(
+				(t) => t.name === "list_trashed_files",
+			);
+			expect(tool?.annotations?.readOnlyHint).toBe(true);
 		});
 
 		it("reports an API denial as a tool error", async () => {
