@@ -22,6 +22,13 @@ export interface HttpServerOptions {
 	 * Origin accepted; unset, every request carrying an Origin is refused.
 	 */
 	publicURL?: string;
+	/**
+	 * With OAuth on (Paca's OAUTH_ENABLED), the URL of the protected-resource
+	 * metadata (PUBLIC_URL/.well-known/oauth-protected-resource/mcp). A 401
+	 * then carries it as `resource_metadata` (RFC 9728 5.1), which is how an
+	 * MCP client finds the authorization server. Unset, the header is unchanged.
+	 */
+	resourceMetadataURL?: string;
 	/** How long the API may take to check a key before the caller gets 502. Default 5000. */
 	verifyTimeoutMs?: number;
 	/** Receives one JSON log line at a time. Default: stderr. */
@@ -123,7 +130,7 @@ export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 
 	function authFailed(res: ServerResponse, requestId: string, reason: string) {
 		log(JSON.stringify({ msg: "auth failed", request_id: requestId, reason }));
-		unauthorized(res);
+		unauthorized(res, options.resourceMetadataURL);
 	}
 
 	function isIdle(session: Session) {
@@ -274,18 +281,39 @@ export async function serveHttp(
 			"PACA_MCP_MAX_SESSIONS_PER_KEY must be a whole number of 1 or more",
 		);
 	}
+	const resourceMetadataURL = env.PACA_MCP_RESOURCE_METADATA_URL || undefined;
+	if (
+		resourceMetadataURL !== undefined &&
+		!isHeaderSafeHttpURL(resourceMetadataURL)
+	) {
+		throw new Error(
+			"PACA_MCP_RESOURCE_METADATA_URL must be an http(s) URL without quotes or spaces",
+		);
+	}
 	const server = createHttpServer({
 		baseURL: env.PACA_API_URL || "http://localhost:8080",
 		gatewayURL: env.PACA_GATEWAY_URL || undefined,
 		idleSeconds,
 		maxSessionsPerKey,
 		publicURL: env.PACA_MCP_PUBLIC_URL || undefined,
+		resourceMetadataURL,
 	});
 	await new Promise<void>((resolve, reject) => {
 		server.once("error", reject);
 		server.listen(port, host, resolve);
 	});
 	return server;
+}
+
+// The value goes inside a quoted header parameter, so refuse anything that
+// could end the quote or the header.
+function isHeaderSafeHttpURL(raw: string): boolean {
+	if (/["\\\s]/.test(raw)) return false;
+	try {
+		return ["http:", "https:"].includes(new URL(raw).protocol);
+	} catch {
+		return false;
+	}
 }
 
 function parseURL(raw = "/"): URL | undefined {
@@ -345,8 +373,13 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 	}
 }
 
-function unauthorized(res: ServerResponse) {
-	res.setHeader("WWW-Authenticate", 'Bearer realm="paca"');
+function unauthorized(res: ServerResponse, resourceMetadataURL?: string) {
+	res.setHeader(
+		"WWW-Authenticate",
+		resourceMetadataURL
+			? `Bearer realm="paca", resource_metadata="${resourceMetadataURL}"`
+			: 'Bearer realm="paca"',
+	);
 	sendError(res, 401, "A Paca API key or OAuth access token is required as a Bearer token");
 }
 

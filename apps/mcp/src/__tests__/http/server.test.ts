@@ -284,6 +284,24 @@ describe("paca-mcp serve-http", () => {
 		expect(apiCalls).toHaveLength(0);
 	});
 
+	it("points clients at the OAuth metadata in the 401 when configured (RFC 9728)", async () => {
+		const meta =
+			"https://paca.example.com/.well-known/oauth-protected-resource/mcp";
+		const at = await listen({ resourceMetadataURL: meta });
+		const want = `Bearer realm="paca", resource_metadata="${meta}"`;
+
+		const missing = await post({}, "/mcp", at);
+		const rejected = await post(
+			{ Authorization: "Bearer not-a-real-key" },
+			"/mcp",
+			at,
+		);
+
+		expect(missing.status).toBe(401);
+		expect(missing.headers.get("www-authenticate")).toBe(want);
+		expect(rejected.headers.get("www-authenticate")).toBe(want);
+	});
+
 	it("answers 401 when the scheme is not Bearer", async () => {
 		const res = await post({ Authorization: `ApiKey ${KEY_A}` });
 
@@ -753,6 +771,37 @@ describe("serveHttp (the serve-http command)", () => {
 		await expect(
 			serveHttp({ PACA_MCP_HTTP_PORT: "0", [name]: value }),
 		).rejects.toThrow(name);
+	});
+
+	it("reads the OAuth metadata URL from PACA_MCP_RESOURCE_METADATA_URL", async () => {
+		const meta =
+			"https://paca.example.com/.well-known/oauth-protected-resource/mcp";
+		const http = await serveHttp({
+			PACA_MCP_HTTP_PORT: "0",
+			PACA_API_URL: API,
+			PACA_MCP_RESOURCE_METADATA_URL: meta,
+		});
+		servers.push(http);
+		const at = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
+
+		const res = await post({}, "/mcp", at);
+
+		expect(res.headers.get("www-authenticate")).toBe(
+			`Bearer realm="paca", resource_metadata="${meta}"`,
+		);
+	});
+
+	it.each([
+		"not a url",
+		"ftp://example.com/x",
+		'https://a.example/x"; evil="1',
+	])("refuses PACA_MCP_RESOURCE_METADATA_URL=%s", async (value) => {
+		await expect(
+			serveHttp({
+				PACA_MCP_HTTP_PORT: "0",
+				PACA_MCP_RESOURCE_METADATA_URL: value,
+			}),
+		).rejects.toThrow("PACA_MCP_RESOURCE_METADATA_URL");
 	});
 
 	it("reads the allowed Origin from PACA_MCP_PUBLIC_URL", async () => {
