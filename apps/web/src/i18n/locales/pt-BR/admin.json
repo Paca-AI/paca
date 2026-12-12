@@ -518,7 +518,9 @@
 			"branding": "Identidade visual",
 			"sso": "Login único",
 			"security": "Segurança de login",
-			"notifications": "Entrega de notificações"
+			"notifications": "Entrega de notificações",
+			"oversight": "Supervisão",
+			"audit": "Log de auditoria"
 		},
 		"security": {
 			"roles": {
@@ -588,6 +590,54 @@
 			"streams": "Processos em segundo plano",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Verificado às {{time}}"
+		},
+		"audit": {
+			"title": "Log de auditoria",
+			"description": "Toda tentativa de alterar usuários, funções, configurações, política de login ou plugins: quem, o quê, quando e se foi permitido. As entradas não podem ser editadas nem excluídas.",
+			"export": "Exportar CSV",
+			"exportFailed": "Não foi possível exportar o log de auditoria.",
+			"loadFailed": "Não foi possível carregar o log de auditoria.",
+			"empty": "Nenhuma entrada corresponde a esses filtros.",
+			"loadMore": "Carregar mais",
+			"details": "Mostrar detalhes",
+			"unknownActor": "Desconhecido",
+			"filters": {
+				"area": "Área",
+				"outcome": "Resultado",
+				"from": "De",
+				"to": "Até",
+				"all": "Todos"
+			},
+			"columns": {
+				"when": "Quando",
+				"who": "Quem",
+				"action": "Ação",
+				"outcome": "Resultado"
+			},
+			"outcomes": {
+				"success": "Sucesso",
+				"denied": "Negado",
+				"failed": "Falhou"
+			},
+			"fields": {
+				"target": "Alvo",
+				"request": "Requisição",
+				"signedInWith": "Conectado como",
+				"ip": "Endereço IP",
+				"requestId": "ID da requisição"
+			},
+			"areas": {
+				"users": "Usuários",
+				"roles": "Funções",
+				"service-accounts": "Contas de serviço",
+				"agents": "Agentes",
+				"settings": "Configurações",
+				"auth-security": "Segurança de login",
+				"sso": "Login único",
+				"plugins": "Plugins",
+				"plugin-extension-settings": "Layout de plugins",
+				"audit-log": "Exportações do log"
+			}
 		}
 	},
 	"serviceAccounts": {

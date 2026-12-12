@@ -1,7 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { Activity, KeyRound, Lock, Palette } from "lucide-react";
+import { Activity, KeyRound, Lock, Palette, ScrollText } from "lucide-react";
 import { useTranslation } from "react-i18next";
-
+import { AuditLogSettings } from "@/components/admin/settings/AuditLogSettings";
 import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
 import { LoginSecuritySettings } from "@/components/admin/settings/LoginSecuritySettings";
 import { NotificationHealthSettings } from "@/components/admin/settings/NotificationHealthSettings";
@@ -11,9 +11,15 @@ import { hasPermission } from "@/lib/permissions";
 import { brandingQueryOptions } from "@/lib/settings-api";
 import { cn } from "@/lib/utils";
 
-type Section = "branding" | "notifications" | "sso" | "security";
+type Section = "branding" | "notifications" | "sso" | "security" | "audit";
 
-const SECTIONS: Section[] = ["branding", "notifications", "sso", "security"];
+const SECTIONS: Section[] = [
+	"branding",
+	"notifications",
+	"sso",
+	"security",
+	"audit",
+];
 
 export const Route = createFileRoute("/_authenticated/admin/settings/")({
 	validateSearch: (search: Record<string, unknown>): { section?: Section } => ({
@@ -30,6 +36,9 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			notifications: hasPermission(permissions, "settings:write"),
 			sso: hasPermission(permissions, "settings.sso:write"),
 			security: hasPermission(permissions, "settings.security:write"),
+			// The audit log shows who holds and uses administrative power; the
+			// API gates it with the same root-equivalent action.
+			audit: hasPermission(permissions, "settings.security:write"),
 		};
 		if (!can.branding && !can.notifications && !can.sso && !can.security) {
 			throw redirect({ to: "/home" });
@@ -47,6 +56,7 @@ const ICONS = {
 	notifications: Activity,
 	sso: KeyRound,
 	security: Lock,
+	audit: ScrollText,
 } as const;
 
 function SettingsPage() {
@@ -66,6 +76,10 @@ function SettingsPage() {
 		{
 			label: t("settings.nav.signIn"),
 			items: visible.filter((s) => s === "sso" || s === "security"),
+		},
+		{
+			label: t("settings.nav.oversight"),
+			items: visible.filter((s) => s === "audit"),
 		},
 	].filter((g) => g.items.length > 0);
 
@@ -121,6 +135,7 @@ function SettingsPage() {
 					{active === "notifications" ? <NotificationHealthSettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
 					{active === "security" ? <LoginSecuritySettings /> : null}
+					{active === "audit" ? <AuditLogSettings /> : null}
 				</main>
 			</div>
 		</div>

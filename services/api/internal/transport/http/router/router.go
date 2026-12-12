@@ -49,9 +49,13 @@ type Deps struct {
 	Push         *handler.PushHandler
 	// NotificationHealth serves the notification delivery health to admins; optional.
 	NotificationHealth *handler.NotificationHealthHandler
-	APIKey             *handler.APIKeyHandler
-	Plugin             *handler.PluginHandler
-	Skills             *handler.SkillsHandler
+	// AuditRecorder, when set, records every state-changing administration
+	// request (see httpmw.Audit); Audit serves the log. Both optional.
+	AuditRecorder httpmw.AuditRecorder
+	Audit         *handler.AuditHandler
+	APIKey        *handler.APIKeyHandler
+	Plugin        *handler.PluginHandler
+	Skills        *handler.SkillsHandler
 	// PluginAssets streams plugin bundle files out of the plugin store; optional.
 	PluginAssets *handler.PluginAssetsHandler
 	Agent        *handler.AgentHandler
@@ -271,7 +275,20 @@ func New(deps Deps) http.Handler {
 			// Admin
 			r.Route("/admin", func(r chi.Router) {
 				r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+				// After Authn so entries name a caller, before every guard so
+				// a refused attempt is recorded too.
+				r.Use(httpmw.Audit(deps.AuditRecorder))
 				r.Use(httpmw.RequireFreshPassword())
+
+				// The audit log itself. Reading it shows who holds and uses
+				// administrative power, so it sits behind the same
+				// root-equivalent action as the login policy. The export is a
+				// POST so that it is recorded in the log it exports.
+				if deps.Audit != nil {
+					audit := require.Global(iam.ActionSettingsSecurityWrite)
+					r.With(audit).Get("/audit-log", deps.Audit.List)
+					r.With(audit).Post("/audit-log/export", deps.Audit.Export)
+				}
 
 				// User management. Create/update edit the profile only: a user's
 				// roles are a privilege of their own (roles:assign) and are
@@ -1271,6 +1288,7 @@ func New(deps Deps) http.Handler {
 				// management).
 				r.Route("/admin/plugins", func(r chi.Router) {
 					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.Audit(deps.AuditRecorder))
 					r.Use(httpmw.RequireFreshPassword())
 					r.With(require.Global(iam.ActionPluginsRead)).Get("/marketplace", deps.Plugin.ListMarketplacePlugins)
 					r.With(require.Global(iam.ActionPluginsWrite)).Post("/marketplace/install", deps.Plugin.InstallMarketplacePlugin)
@@ -1283,6 +1301,7 @@ func New(deps Deps) http.Handler {
 				// Admin extension settings
 				r.Route("/admin/plugin-extension-settings", func(r chi.Router) {
 					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.Audit(deps.AuditRecorder))
 					r.Use(httpmw.RequireFreshPassword())
 					r.Use(require.Global(iam.ActionPluginsWrite))
 					r.Patch("/", deps.Plugin.UpdateExtensionSetting)

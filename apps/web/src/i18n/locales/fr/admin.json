@@ -518,7 +518,9 @@
 			"branding": "Identité visuelle",
 			"sso": "Authentification unique",
 			"security": "Sécurité de connexion",
-			"notifications": "Livraison des notifications"
+			"notifications": "Livraison des notifications",
+			"oversight": "Supervision",
+			"audit": "Journal d'audit"
 		},
 		"security": {
 			"roles": {
@@ -588,6 +590,54 @@
 			"streams": "Tâches de fond",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Vérifié à {{time}}"
+		},
+		"audit": {
+			"title": "Journal d'audit",
+			"description": "Chaque tentative de modification des utilisateurs, rôles, paramètres, de la politique de connexion ou des plugins : qui, quoi, quand, et si elle a été autorisée. Les entrées ne peuvent être ni modifiées ni supprimées.",
+			"export": "Exporter en CSV",
+			"exportFailed": "Impossible d'exporter le journal d'audit.",
+			"loadFailed": "Impossible de charger le journal d'audit.",
+			"empty": "Aucune entrée ne correspond à ces filtres.",
+			"loadMore": "Charger plus",
+			"details": "Afficher les détails",
+			"unknownActor": "Inconnu",
+			"filters": {
+				"area": "Domaine",
+				"outcome": "Résultat",
+				"from": "Du",
+				"to": "Au",
+				"all": "Tous"
+			},
+			"columns": {
+				"when": "Quand",
+				"who": "Qui",
+				"action": "Action",
+				"outcome": "Résultat"
+			},
+			"outcomes": {
+				"success": "Réussi",
+				"denied": "Refusé",
+				"failed": "Échoué"
+			},
+			"fields": {
+				"target": "Cible",
+				"request": "Requête",
+				"signedInWith": "Connecté en tant que",
+				"ip": "Adresse IP",
+				"requestId": "ID de requête"
+			},
+			"areas": {
+				"users": "Utilisateurs",
+				"roles": "Rôles",
+				"service-accounts": "Comptes de service",
+				"agents": "Agents",
+				"settings": "Paramètres",
+				"auth-security": "Sécurité de connexion",
+				"sso": "Authentification unique",
+				"plugins": "Plugins",
+				"plugin-extension-settings": "Disposition des plugins",
+				"audit-log": "Exports du journal"
+			}
 		}
 	},
 	"serviceAccounts": {

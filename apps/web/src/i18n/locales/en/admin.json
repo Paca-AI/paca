@@ -518,7 +518,9 @@
 			"branding": "Branding",
 			"sso": "Single sign-on",
 			"security": "Login security",
-			"notifications": "Notification delivery"
+			"notifications": "Notification delivery",
+			"oversight": "Oversight",
+			"audit": "Audit log"
 		},
 		"security": {
 			"roles": {
@@ -588,6 +590,54 @@
 			"streams": "Background workers",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Checked at {{time}}"
+		},
+		"audit": {
+			"title": "Audit log",
+			"description": "Every attempt to change users, roles, settings, sign-in policy or plugins: who, what, when and whether it was allowed. Entries can't be edited or deleted.",
+			"export": "Export CSV",
+			"exportFailed": "Couldn't export the audit log.",
+			"loadFailed": "Couldn't load the audit log.",
+			"empty": "No entries match these filters.",
+			"loadMore": "Load more",
+			"details": "Show details",
+			"unknownActor": "Unknown",
+			"filters": {
+				"area": "Area",
+				"outcome": "Outcome",
+				"from": "From",
+				"to": "To",
+				"all": "All"
+			},
+			"columns": {
+				"when": "When",
+				"who": "Who",
+				"action": "Action",
+				"outcome": "Outcome"
+			},
+			"outcomes": {
+				"success": "Succeeded",
+				"denied": "Denied",
+				"failed": "Failed"
+			},
+			"fields": {
+				"target": "Target",
+				"request": "Request",
+				"signedInWith": "Signed in as",
+				"ip": "IP address",
+				"requestId": "Request ID"
+			},
+			"areas": {
+				"users": "Users",
+				"roles": "Roles",
+				"service-accounts": "Service accounts",
+				"agents": "Agents",
+				"settings": "Settings",
+				"auth-security": "Login security",
+				"sso": "Single sign-on",
+				"plugins": "Plugins",
+				"plugin-extension-settings": "Plugin layout",
+				"audit-log": "Audit log exports"
+			}
 		}
 	},
 	"serviceAccounts": {

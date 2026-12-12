@@ -518,7 +518,9 @@
 			"branding": "品牌",
 			"sso": "单点登录",
 			"security": "登录安全",
-			"notifications": "通知投递"
+			"notifications": "通知投递",
+			"oversight": "监督",
+			"audit": "审计日志"
 		},
 		"security": {
 			"roles": {
@@ -588,6 +590,54 @@
 			"streams": "后台任务",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "检查于 {{time}}"
+		},
+		"audit": {
+			"title": "审计日志",
+			"description": "记录每一次更改用户、角色、设置、登录策略或插件的尝试：谁、做了什么、何时以及是否被允许。条目无法编辑或删除。",
+			"export": "导出 CSV",
+			"exportFailed": "无法导出审计日志。",
+			"loadFailed": "无法加载审计日志。",
+			"empty": "没有符合筛选条件的条目。",
+			"loadMore": "加载更多",
+			"details": "显示详情",
+			"unknownActor": "未知",
+			"filters": {
+				"area": "范围",
+				"outcome": "结果",
+				"from": "开始日期",
+				"to": "结束日期",
+				"all": "全部"
+			},
+			"columns": {
+				"when": "时间",
+				"who": "操作者",
+				"action": "操作",
+				"outcome": "结果"
+			},
+			"outcomes": {
+				"success": "成功",
+				"denied": "已拒绝",
+				"failed": "失败"
+			},
+			"fields": {
+				"target": "目标",
+				"request": "请求",
+				"signedInWith": "登录方式",
+				"ip": "IP 地址",
+				"requestId": "请求 ID"
+			},
+			"areas": {
+				"users": "用户",
+				"roles": "角色",
+				"service-accounts": "服务账号",
+				"agents": "代理",
+				"settings": "设置",
+				"auth-security": "登录安全",
+				"sso": "单点登录",
+				"plugins": "插件",
+				"plugin-extension-settings": "插件布局",
+				"audit-log": "审计日志导出"
+			}
 		}
 	},
 	"serviceAccounts": {
