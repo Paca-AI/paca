@@ -96,6 +96,21 @@ func TestOAuthConsentShow_ReturnsWhatThePageDisplays(t *testing.T) {
 	}
 }
 
+func TestOAuthConsentShow_NamelessClientIsShownByRedirectHost(t *testing.T) {
+	_, p := newTestOAuthProvider(t)
+	clients := fakeClientReader{map[string]*oauthdom.Client{
+		"claude": {ID: "claude", Name: "  ", RedirectURIs: []string{claudeCallback}},
+	}}
+	h := handler.NewOAuthConsentHandler(p, clients, authzPublicURL)
+	rec := consentGET(h, session(uuid.New()), authzQuery(nil).Encode())
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", rec.Code, rec.Body)
+	}
+	if got := data(t, rec); got["clientName"] != "claude.ai" {
+		t.Errorf("clientName = %v, want the redirect host", got["clientName"])
+	}
+}
+
 func TestOAuthConsentShow_FlagsLoopbackRedirects(t *testing.T) {
 	h, _ := newConsentHandler(t)
 	rec := consentGET(h, session(uuid.New()), authzQuery(func(q url.Values) {

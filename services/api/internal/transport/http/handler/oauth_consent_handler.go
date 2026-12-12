@@ -97,9 +97,15 @@ func (h *OAuthConsentHandler) Show(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	redirect := ar.GetRedirectURI()
+	// Dynamic registration makes client_name optional; show where the user
+	// is sent back to rather than an empty name.
+	name := strings.TrimSpace(client.Name)
+	if name == "" {
+		name = redirect.Host
+	}
 	presenter.OK(w, r, map[string]any{
 		"clientId":     client.ID,
-		"clientName":   client.Name,
+		"clientName":   name,
 		"redirectHost": redirect.Host,
 		"loopbackOnly": oauthdom.IsLoopbackHost(redirect.Hostname()),
 		"scopes":       []string(ar.GetRequestedScopes()),
