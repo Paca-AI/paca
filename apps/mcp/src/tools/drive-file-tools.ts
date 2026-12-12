@@ -38,8 +38,6 @@ const UpdateFileSchema = z
 		message: "Provide name, parentId, or both",
 	});
 
-const NodeSchema = DownloadFileSchema;
-
 const nodeIdProperty = {
 	type: "string",
 	format: "uuid",
@@ -134,7 +132,7 @@ export function getDriveFileTools(): Tool[] {
 				type: "object",
 				properties: {
 					projectId: projectIdProperty,
-					fileId: { ...nodeIdProperty },
+					fileId: nodeIdProperty,
 					name: { type: "string", minLength: 1, description: "New name." },
 					parentId: {
 						type: ["string", "null"],
@@ -213,7 +211,7 @@ export async function handleDriveFileTool(
 			return { content: [{ type: "text", text: JSON.stringify(updated) }] };
 		}
 		case "trash_file": {
-			const { projectId, fileId } = NodeSchema.parse(args);
+			const { projectId, fileId } = DownloadFileSchema.parse(args);
 			await client.trashProjectFile(projectId, fileId);
 			return {
 				content: [
@@ -225,7 +223,7 @@ export async function handleDriveFileTool(
 			};
 		}
 		case "restore_file": {
-			const { projectId, fileId } = NodeSchema.parse(args);
+			const { projectId, fileId } = DownloadFileSchema.parse(args);
 			const restored = await client.restoreProjectFile(projectId, fileId);
 			return { content: [{ type: "text", text: JSON.stringify(restored) }] };
 		}
