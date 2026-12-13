@@ -530,14 +530,20 @@ func toTaskActivity(a *activitydom.Activity) *taskdom.Activity {
 // {"text":"..."} object format for backward compatibility.
 func extractTextFromBlocks(raw json.RawMessage) string {
 	var blocks []struct {
-		Content []struct {
-			Text string `json:"text"`
-		} `json:"content"`
+		Content json.RawMessage `json:"content"`
 	}
 	if json.Unmarshal(raw, &blocks) == nil && len(blocks) > 0 {
 		var parts []string
 		for _, b := range blocks {
-			for _, c := range b.Content {
+			// A block whose content isn't inline content (a table's rows) is
+			// skipped, so it doesn't blank the rest of the comment.
+			var content []struct {
+				Text string `json:"text"`
+			}
+			if json.Unmarshal(b.Content, &content) != nil {
+				continue
+			}
+			for _, c := range content {
 				if c.Text != "" {
 					parts = append(parts, c.Text)
 				}
