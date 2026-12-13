@@ -225,21 +225,27 @@ func (s *ActivitySvc) handleMentions(ctx context.Context, projectID, documentID 
 // agent as its initial message.
 func commentText(raw json.RawMessage) string {
 	var blocks []struct {
-		Content []struct {
-			Type  string         `json:"type"`
-			Text  string         `json:"text"`
-			Props map[string]any `json:"props"`
-		} `json:"content"`
+		Content json.RawMessage `json:"content"`
 	}
 	if err := json.Unmarshal(raw, &blocks); err != nil {
 		return ""
 	}
 	var b strings.Builder
 	for i, block := range blocks {
+		// A block whose content isn't inline content (a table's rows) is
+		// skipped, so it doesn't blank the rest of the comment.
+		var content []struct {
+			Type  string         `json:"type"`
+			Text  string         `json:"text"`
+			Props map[string]any `json:"props"`
+		}
+		if json.Unmarshal(block.Content, &content) != nil {
+			continue
+		}
 		if i > 0 {
 			b.WriteString("\n")
 		}
-		for _, c := range block.Content {
+		for _, c := range content {
 			if c.Type == "teamMention" {
 				if name, _ := c.Props["name"].(string); name != "" {
 					b.WriteString("@" + name)
