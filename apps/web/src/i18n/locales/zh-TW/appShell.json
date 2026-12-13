@@ -1,0 +1,134 @@
+{
+	"language": {
+		"label": "語言",
+		"toggleTooltip": "語言：{{language}} — 點擊以變更"
+	},
+	"brand": {
+		"logoAlt": "Paca 標誌"
+	},
+	"theme": {
+		"label": "佈景主題",
+		"light": "淺色",
+		"dark": "深色",
+		"auto": "自動",
+		"cycleTooltip": "佈景主題：{{mode}} — 點擊以切換",
+		"modeAutoTooltip": "主題模式：自動（跟隨系統）。點擊以切換至淺色模式。",
+		"modeTooltip": "佈景主題模式：{{mode}}。點擊以切換模式。"
+	},
+	"nav": {
+		"home": "首頁",
+		"myWork": "我的工作",
+		"administration": "管理",
+		"globalRoles": "全域角色",
+		"users": "使用者",
+		"plugins": "外掛",
+		"allProjects": "所有專案",
+		"project": "專案",
+		"agents": "代理人",
+		"environments": "環境",
+		"conversations": "對話",
+		"automation": "自動化",
+		"team": "團隊",
+		"settings": "設定",
+		"changelog": "最新消息",
+		"activity": "活動",
+		"serviceAccounts": "服務帳號"
+	},
+	"projectSwitcher": {
+		"projects": "專案",
+		"yourProjects": "您的專案",
+		"noProjectsYet": "尚無專案",
+		"newProject": "新增專案",
+		"loadingMore": "載入更多…"
+	},
+	"interactions": {
+		"title": "互動",
+		"timeline": "時間軸",
+		"productBacklog": "產品待辦清單",
+		"plannedSprints": "Sprint 草稿",
+		"completedSprints": "已完成的 Sprint"
+	},
+	"docs": {
+		"documentation": "文件",
+		"noDocumentsYet": "尚無文件",
+		"emptyFolder": "空資料夾",
+		"add": "新增",
+		"newDocument": "新增文件",
+		"newFolder": "新增資料夾",
+		"newFolderDefaultName": "新增資料夾",
+		"newSubfolder": "新增子資料夾",
+		"rename": "重新命名",
+		"delete": "刪除",
+		"untitled": "未命名",
+		"errors": {
+			"titleInvalid": "該標題無效。",
+			"folderNameInvalid": "該資料夾名稱無效。",
+			"renameFailed": "重新命名失敗，請再試一次。",
+			"moveIntoSelf": "資料夾無法移至其自身或子資料夾內。",
+			"moveFailed": "無法移動該項目，請再試一次。"
+		},
+		"moveToTop": "移動至最上層"
+	},
+	"notifications": {
+		"title": "通知",
+		"empty": "目前尚無通知",
+		"loadingMore": "載入中…",
+		"markAllAsRead": "全部標示為已讀",
+		"muteSound": "靜音通知音效",
+		"unmuteSound": "取消通知音效靜音",
+		"text": {
+			"assigned": "{{actor}} 將你指派至任務 #{{taskNumber}} — {{taskTitle}}",
+			"mentioned": "{{actor}} 在 #{{taskNumber}} — {{taskTitle}} 中提及了你",
+			"question": "{{actor}} 在 {{title}} 中向你提出問題",
+			"mentionedInDoc": "{{actor}} 在文件 {{title}} 中提及了你",
+			"automation": "自動化：{{message}}（#{{taskNumber}} — {{taskTitle}}）"
+		},
+		"untitledConversation": "未命名對話",
+		"globalChat": "全域聊天",
+		"untitledDocument": "未命名文件",
+		"markRead": "標示為已讀",
+		"settings": "通知設定",
+		"caughtUp": "你已看完所有通知",
+		"loadError": "無法載入你的通知。",
+		"retry": "再試一次",
+		"dndOn": "勿擾模式已開啟",
+		"filter": {
+			"label": "顯示",
+			"all": "全部",
+			"unread": "未讀"
+		},
+		"group": {
+			"today": "今天",
+			"yesterday": "昨天",
+			"earlier": "更早"
+		},
+		"push": {
+			"prompt": "即使在 Paca 關閉時也能接收通知。",
+			"enable": "開啟",
+			"dismiss": "暫不"
+		}
+	},
+	"userMenu": {
+		"signIn": "登入",
+		"myProfile": "帳號",
+		"apiKeys": "API 金鑰",
+		"logOut": "登出",
+		"loggingOut": "登出中…",
+		"sendFeedback": "傳送意見回饋"
+	},
+	"search": {
+		"button": "搜尋",
+		"dialogTitle": "搜尋",
+		"dialogDescription": "尋找你有權限存取的專案、任務和人員。",
+		"inputPlaceholder": "搜尋專案、任務、人員…",
+		"hint": "輸入文字即可搜尋你的專案、任務和團隊成員。輸入 ABC-12 這類任務代號，即可直接前往該任務。",
+		"searching": "搜尋中…",
+		"empty": "沒有「{{query}}」的搜尋結果",
+		"error": "搜尋失敗，請再試一次。",
+		"groups": {
+			"projects": "專案",
+			"tasks": "任務",
+			"people": "人員"
+		}
+	}
+}

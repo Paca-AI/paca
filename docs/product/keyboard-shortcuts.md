@@ -248,8 +248,8 @@ as a follow-up.
 ### i18n
 
 `shortcuts.json` (new namespace, registered in `i18n/react-i18next.d.ts`) and
-the `board.taskContextMenu` block in `projects.json` are translated in all 10
-supported locales (en, es, fr, ja, ka, ko, pt-BR, ru, vi, zh-CN). Key *names*
+the `board.taskContextMenu` block in `projects.json` are translated in all 11
+supported locales (en, es, fr, ja, ka, ko, pt-BR, ru, vi, zh-CN, zh-TW). Key *names*
 (`Mod`, `Shift`, literal letters) are not translated; `Kbd`/`KbdChord` render
 the same glyphs regardless of locale.
 

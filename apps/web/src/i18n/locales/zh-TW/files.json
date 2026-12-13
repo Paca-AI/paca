@@ -1,0 +1,273 @@
+{
+	"title": "檔案",
+	"nav": {
+		"files": "檔案",
+		"recent": "最近",
+		"starred": "已加星號",
+		"trash": "垃圾桶"
+	},
+	"roots": {
+		"general": "一般",
+		"empty": "您目前尚未有權限存取任何檔案。",
+		"emptyHint": "您可讀取的專案檔案會以資料夾形式顯示於此。"
+	},
+	"header": {
+		"new": "新增",
+		"newFolder": "新增資料夾",
+		"uploadFile": "上傳檔案",
+		"uploadFolder": "上傳資料夾",
+		"search": "在 {{where}} 中搜尋",
+		"view": {
+			"grid": "格線檢視",
+			"list": "清單檢視"
+		},
+		"typeFilter": "類型",
+		"allTypes": "所有類型",
+		"newDocument": "新增文件",
+		"untitledDocument": "未命名"
+	},
+	"types": {
+		"document": "文件",
+		"spreadsheet": "試算表",
+		"presentation": "簡報",
+		"pdf": "PDF 檔案",
+		"image": "圖片",
+		"video": "影片",
+		"audio": "音訊",
+		"archive": "壓縮檔"
+	},
+	"kinds": {
+		"folder": "資料夾",
+		"image": "圖片",
+		"video": "影片",
+		"audio": "音訊",
+		"pdf": "PDF",
+		"document": "文件",
+		"spreadsheet": "試算表",
+		"presentation": "簡報",
+		"archive": "壓縮檔",
+		"code": "程式碼",
+		"text": "文字檔",
+		"other": "檔案"
+	},
+	"columns": {
+		"name": "名稱",
+		"owner": "擁有者",
+		"modified": "上次修改時間",
+		"size": "大小",
+		"location": "位置",
+		"trashed": "移至垃圾桶日期"
+	},
+	"sections": {
+		"folders": "資料夾",
+		"files": "檔案"
+	},
+	"sectionTitle": {
+		"recent": "最近",
+		"starred": "已加星號",
+		"trash": "垃圾桶"
+	},
+	"empty": {
+		"folder": "此資料夾是空的",
+		"folderHint": "將檔案拖曳到這裡，或使用「新增」來加入檔案。",
+		"search": "沒有符合搜尋條件的檔案",
+		"recent": "沒有最近開啟的檔案",
+		"recentHint": "您預覽或下載的檔案會顯示在這裡。",
+		"starred": "尚無星號項目",
+		"starredHint": "為檔案和資料夾加上星號，即可快速找到。",
+		"trash": "垃圾桶是空的",
+		"trashHint": "項目會在此保留 30 天，之後將永久刪除。"
+	},
+	"actions": {
+		"open": "開啟",
+		"preview": "預覽",
+		"download": "下載",
+		"star": "加入星號",
+		"unstar": "移除星號",
+		"rename": "重新命名",
+		"move": "移至…",
+		"details": "詳細資訊",
+		"trash": "移至垃圾桶",
+		"delete": "刪除",
+		"restore": "還原",
+		"deleteForever": "永久刪除",
+		"more": "更多動作",
+		"openDocument": "開啟文件"
+	},
+	"system": {
+		"task_attachments": "附加至此專案任務的檔案。",
+		"task": "此任務的附加檔案。",
+		"docs": "內嵌於此專案文件中的檔案。",
+		"annotations": "來自頁面留言的螢幕擷圖。"
+	},
+	"dialogs": {
+		"newFolder": {
+			"title": "新增資料夾",
+			"label": "資料夾名稱",
+			"default": "未命名資料夾",
+			"create": "建立"
+		},
+		"rename": {
+			"title": "重新命名",
+			"label": "名稱",
+			"save": "儲存"
+		},
+		"move": {
+			"title": "移動 {{name}}",
+			"titleMany": "移動 {{count}} 個項目",
+			"here": "移動至此",
+			"noFolders": "這裡沒有資料夾"
+		},
+		"deleteForever": {
+			"title": "要永久刪除嗎？",
+			"body": "{{name}} 將被永久刪除，且無法復原。",
+			"bodyMany": "{{count}} 個項目將被永久刪除，且無法復原。",
+			"confirm": "永久刪除"
+		},
+		"cancel": "取消",
+		"deleteManaged": {
+			"title": "要永久刪除嗎？",
+			"confirm": "刪除",
+			"taskAttachment": "{{name}} 已附加至某項任務。刪除後將從該任務中移除，且無法復原。",
+			"doc": "{{name}} 正用於某份文件中。刪除後將永久移除，該文件會顯示失效的檔案。此操作無法復原。",
+			"annotation": "{{name}} 是來自頁面留言的螢幕擷圖。刪除後將從留言及其附加的所有任務中永久移除。此操作無法復原。",
+			"many": "所選檔案中有 {{count}} 個正用於任務、文件或頁面留言。刪除後將從中永久移除。此操作無法復原。"
+		}
+	},
+	"details": {
+		"title": "詳細資訊",
+		"type": "類型",
+		"size": "大小",
+		"owner": "擁有者",
+		"created": "建立時間",
+		"modified": "修改時間",
+		"location": "位置",
+		"source": "來源",
+		"unknownOwner": "不明"
+	},
+	"source": {
+		"upload": "上傳",
+		"task_attachment": "任務附加檔案",
+		"doc": "文件檔案",
+		"annotation": "標註截圖"
+	},
+	"upload": {
+		"uploading": "正在上傳 {{count}} 個項目",
+		"uploading_other": "正在上傳 {{count}} 個項目",
+		"done": "上傳完成",
+		"failed": "{{count}} 個失敗",
+		"cancel": "取消",
+		"dropHere": "拖放到此處即可上傳至 {{where}}",
+		"error": "上傳失敗"
+	},
+	"preview": {
+		"loading": "正在載入預覽…",
+		"tooLarge": "此檔案過大，無法預覽（{{size}}）。請下載後開啟。",
+		"failed": "無法載入預覽。",
+		"download": "下載",
+		"previous": "上一個檔案",
+		"next": "下一個檔案",
+		"close": "關閉"
+	},
+	"toast": {
+		"folderCreated": "已建立資料夾",
+		"renamed": "已重新命名",
+		"moved": "已移動",
+		"movedMany": "已移動 {{count}} 個項目",
+		"trashed": "已移至垃圾桶",
+		"trashedMany": "已將 {{count}} 個項目移至垃圾桶",
+		"restored": "已還原",
+		"deleted": "已刪除",
+		"starred": "已加入星號",
+		"unstarred": "已移除星號",
+		"failed": "發生錯誤"
+	},
+	"errors": {
+		"FILE_NODE_NOT_FOUND": "該項目已不存在。",
+		"FILE_NAME_INVALID": "名稱不可為空白或包含斜線。",
+		"FILE_NODE_LOCKED": "此項目由 Paca 管理，無法變更。",
+		"FILE_NOT_FOLDER": "這不是資料夾。",
+		"FILE_NOT_FILE": "這不是檔案。",
+		"FILE_MOVE_INTO_SELF": "資料夾無法移入自身之中。",
+		"FILE_NODE_TRASHED": "該項目已在垃圾桶中。",
+		"FILE_NODE_NOT_TRASHED": "該項目不在垃圾桶中。",
+		"FILE_UPLOAD_INCOMPLETE": "上傳未完成。",
+		"FILE_TOO_LARGE": "該檔案過大，無法上傳。",
+		"FILE_TYPE_INVALID": "未知的檔案類型篩選條件。",
+		"docOutsideDocumentation": "文件只能在 Documentation 內移動。"
+	},
+	"noAccess": {
+		"title": "您無法檢視這些檔案",
+		"body": "請向專案管理員申請檔案存取權限。"
+	},
+	"selected": "已選取 {{count}} 個項目",
+	"picker": {
+		"search": "搜尋檔案",
+		"root": "檔案",
+		"empty": "此資料夾中沒有符合的檔案"
+	},
+	"filePanel": {
+		"tabs": {
+			"upload": "上傳",
+			"files": "從檔案",
+			"embed": "嵌入連結"
+		},
+		"upload": {
+			"title": {
+				"image": "上傳圖片",
+				"video": "上傳影片",
+				"audio": "上傳音訊檔",
+				"file": "上傳檔案"
+			},
+			"hint": "拖放檔案，或點擊選擇",
+			"uploading": "上傳中…",
+			"error": "上傳失敗，請再試一次。"
+		},
+		"files": {
+			"hint": {
+				"image": "從本專案的檔案中挑選圖片",
+				"video": "從本專案的檔案中挑選影片",
+				"audio": "從本專案的檔案中挑選音訊檔",
+				"file": "從本專案的檔案中挑選檔案"
+			}
+		},
+		"embed": {
+			"placeholder": "貼上連結…",
+			"button": {
+				"image": "嵌入圖片",
+				"video": "嵌入影片",
+				"audio": "嵌入音訊",
+				"file": "嵌入檔案"
+			}
+		}
+	},
+	"docFolder": {
+		"actions": "檔案動作",
+		"preview": "預覽",
+		"download": "下載",
+		"details": "詳細資訊",
+		"showInFiles": "在檔案中顯示",
+		"moveTo": "移至…",
+		"remove": "移至垃圾桶",
+		"upload": "上傳檔案",
+		"fromFiles": "從專案檔案加入",
+		"pickTitle": "加入專案檔案",
+		"pickHint": "從檔案中挑選一個檔案移動到此資料夾。檔案一次只能位於一個資料夾，因此會離開原本的資料夾。",
+		"task": "任務",
+		"documents": "使用於文件",
+		"moveTitle": "移動到資料夾",
+		"moveHint": "檔案會移動到你所選的資料夾。",
+		"root": "文件",
+		"noSubfolders": "沒有子資料夾",
+		"current": "目前",
+		"moveHere": "移動至此",
+		"toast": {
+			"failed": "無法更新資料夾的檔案",
+			"removed": "已移至垃圾桶",
+			"removedHint": "可在 30 天內從檔案回收桶還原。",
+			"moved": "已移動到資料夾",
+			"added": "檔案已移動到此資料夾",
+			"uploaded": "檔案已上傳"
+		}
+	}
+}

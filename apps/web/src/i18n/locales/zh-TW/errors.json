@@ -1,0 +1,6 @@
+{
+	"pluginLoadFailedPrefix": "外掛",
+	"pluginLoadFailedSuffix": "載入失敗",
+	"pluginNoPermissionTitle": "您沒有權限檢視此頁面",
+	"pluginNoPermissionDescription": "請聯絡專案擁有者或管理員，以取得 {{pluginName}} 的存取權限。"
+}

@@ -1,0 +1,3235 @@
+{
+	"bulkEdit": {
+		"toolbarLabel": "批次動作",
+		"selectTask": "選取 {{title}}",
+		"dueDate": "到期日",
+		"clearDueDate": "清除到期日",
+		"clearSelection": "取消選取",
+		"selected_one": "已選取 {{count}} 個項目",
+		"selected_other": "已選取 {{count}} 個項目",
+		"clearHint": "清除選取（Esc）",
+		"selectGroup": "選取 {{group}} 中的所有任務",
+		"menuTitle_one": "已選取 {{count}} 個任務",
+		"menuTitle_other": "已選取 {{count}} 個任務",
+		"status": "狀態",
+		"assignee": "指派對象",
+		"assigneeMode": "變更指派對象的方式",
+		"addMode": "新增",
+		"replaceMode": "取代",
+		"addAssignee": "新增指派對象",
+		"addAssigneeHint": "將此人員加入每個任務，並保留原本的其他指派對象。",
+		"replaceAssigneesHint": "將此人員設為每項任務唯一的指派對象。",
+		"unassignAll": "全部取消指派",
+		"sprint": "Sprint",
+		"backlog": "待辦清單（無 Sprint）",
+		"activeSprint": "進行中",
+		"epic": "Epic",
+		"noEpic": "無 Epic",
+		"priority": "優先順序",
+		"type": "類型",
+		"delete": "刪除",
+		"deleteCount_one": "刪除 {{count}} 個任務",
+		"deleteCount_other": "刪除 {{count}} 個任務",
+		"copyIds_one": "複製 {{count}} 個任務 ID",
+		"copyIds_other": "複製 {{count}} 個任務 ID",
+		"dragging_one": "{{count}} 個任務",
+		"dragging_other": "{{count}} 個任務",
+		"updated_one": "已更新 {{count}} 個任務",
+		"updated_other": "已更新 {{count}} 個任務",
+		"updatedPartial": "已更新 {{total}} 個任務中的 {{updated}} 個",
+		"failedLine": "{{tasks}}:{{reason}}",
+		"epicsSkipped_one": "未納入 {{count}} 個 Epic:Epic 不能屬於另一個 Epic。",
+		"epicsSkipped_other": "未納入 {{count}} 個 Epic:Epic 不能屬於另一個 Epic。",
+		"onlyEpics": "Epic 不能屬於另一個 Epic。",
+		"deleted_one": "已刪除 {{count}} 個任務",
+		"deleted_other": "已刪除 {{count}} 個任務",
+		"deletedPartial": "已刪除 {{total}} 項任務中的 {{deleted}} 項",
+		"deleteDialog": {
+			"title_one": "刪除 {{count}} 項任務？",
+			"title_other": "刪除 {{count}} 項任務？",
+			"description_one": "系統將永久刪除選取的任務及其所有資料。此動作無法復原。",
+			"description_other": "系統將永久刪除選取的 {{count}} 項任務及其所有資料。此動作無法復原。",
+			"cancel": "取消",
+			"delete_one": "刪除 {{count}} 個任務",
+			"delete_other": "刪除 {{count}} 個任務"
+		}
+	},
+	"project": {
+		"notFound": "找不到專案，或您沒有存取權限。",
+		"settingsPage": {
+			"title": "設定",
+			"subtitle": "設定專案設定值、角色與權限",
+			"nav": {
+				"general": "一般",
+				"roles": "角色",
+				"taskStatuses": "任務狀態",
+				"taskTypes": "任務類型",
+				"customFields": "自訂欄位",
+				"git": "Git",
+				"jev": "Jev AI",
+				"dangerZone": "危險區域",
+				"plugins": "外掛",
+				"export": "匯出"
+			},
+			"pluginTab": {
+				"noPermission": {
+					"title": "您沒有權限檢視此分頁",
+					"description": "請聯絡專案擁有者或管理員，以取得 {{pluginName}} 的存取權限。"
+				}
+			}
+		},
+		"git": {
+			"title": "Git 儲存庫",
+			"description": "此專案的代理人可處理的儲存庫，透過下方的連線存取。",
+			"empty": {
+				"title": "尚未連結任何儲存庫",
+				"description": "連結儲存庫，讓此專案的代理人可以讀取其程式碼、建立 Pull Request 並回應提及。",
+				"readOnly": "您需要此專案的 Git 寫入權限才能連結儲存庫。",
+				"noConnection": "請先新增連線，再透過它連結儲存庫。"
+			},
+			"noProviders": "尚未安裝任何 Git 提供者。請管理員安裝一個。",
+			"link": {
+				"platform": "平台",
+				"repository": "儲存庫",
+				"placeholder": "擁有者/名稱或儲存庫 URL",
+				"button": "連結",
+				"open": "連結儲存庫",
+				"cancel": "取消",
+				"help": "貼上儲存庫 URL，或輸入擁有者/名稱。",
+				"noConnection": "連結儲存庫之前，請先在上方新增 {{provider}} 連線。",
+				"connection": "連線",
+				"anyConnection": "任何能看到該儲存庫的連線",
+				"connectionHelp": "當多個連線都能看到該儲存庫時（例如兩個組織），請選擇其中一個。",
+				"description": "描述（選填）",
+				"descriptionPlaceholder": "例如：產品的網頁用戶端",
+				"descriptionHelp": "讓代理人了解此儲存庫的用途，以便選擇正確的儲存庫。最多 1000 個字元。",
+				"title": "連結儲存庫",
+				"dialogDescription": "選擇此專案的代理人要搭配使用的平台與儲存庫。"
+			},
+			"picker": {
+				"browse": "瀏覽儲存庫",
+				"unsupported": "此連線無法列出儲存庫。請關閉此視窗，改為輸入路徑或 URL。",
+				"error": "無法載入清單。請關閉此視窗，改為輸入路徑或 URL。",
+				"empty": "找不到任何儲存庫。",
+				"linked": "已連結",
+				"private": "私人",
+				"title": "瀏覽儲存庫",
+				"description": "捲動瀏覽此連線可看到的所有項目，然後選擇其中一個來填入儲存庫。"
+			},
+			"unlink": {
+				"button": "解除連結",
+				"confirm": "確認解除連結",
+				"cancel": "取消"
+			},
+			"resumed": "歡迎回來。立即連結 {{repository}}。",
+			"access": {
+				"title": "此連線無法存取這個儲存庫",
+				"description": "{{provider}} 應用程式只能看到其已安裝之帳號的儲存庫。請將它安裝到 {{owner}}（您會前往該平台，然後返回此處），接著重新連結。",
+				"descriptionNoOwner": "{{provider}} 應用程式只能看到其已安裝之帳號的儲存庫。請選擇安裝位置（您會前往該平台，然後返回此處），接著重新連結。",
+				"button": "安裝到 {{owner}}",
+				"buttonNoOwner": "選擇安裝位置",
+				"connection": "要安裝的連線",
+				"choose": "選擇連線"
+			},
+			"errors": {
+				"generic": "發生錯誤，請再試一次。",
+				"setupInvalid": "此連結無效、已過期或已被使用。請重新開始。",
+				"identityExists": "此處已有識別身分存在。",
+				"publicUrlRequired": "尚未設定執行個體的公開網址（PUBLIC_URL）。",
+				"providerUnavailable": "Git 供應商外掛無法使用。",
+				"providerRejected": "平台拒絕了此請求。",
+				"providerDetail": "來自平台的詳細資訊：{{message}}",
+				"notFound": "找不到。",
+				"accessNotGranted": "此連線無法存取這個儲存庫。",
+				"noIdentity": "此平台尚無可用的連線。請在「連線」底下新增一個。",
+				"alreadyLinked": "此儲存庫已連結至專案。",
+				"identityRequired": "有多個連線可存取此儲存庫。請選擇要使用哪一個。",
+				"notVisible": "專案的所有連線都看不到此儲存庫。請新增一個有權存取它的連線（在 GitLab 上為該專案或其群組的權杖），然後再試一次。",
+				"descriptionTooLong": "描述太長（最多 1000 個字元）。"
+			},
+			"triggerKinds": {
+				"mention": {
+					"label": "被提及",
+					"description": "有人在留言、審查或說明中提及機器人。"
+				},
+				"own_cr_feedback": {
+					"label": "其提取要求的意見回饋",
+					"description": "此代理人開啟的提取要求收到審查或留言。"
+				},
+				"ci_failure": {
+					"label": "其提取要求的 CI 失敗",
+					"description": "此代理人開啟的 Pull Request 最新 Commit 上的檢查失敗（最多嘗試數次）。"
+				},
+				"review_request": {
+					"label": "已請求審查",
+					"description": "在平台允許時，會請求機器人擔任審查者。"
+				},
+				"assignment": {
+					"label": "被指派",
+					"description": "在平台允許時，機器人會被指派至 Issue 或 Pull Request。"
+				},
+				"label": {
+					"label": "標籤",
+					"description": "為 Issue 或 Pull Request 新增「paca」（或「paca:<agent handle>」）標籤。"
+				},
+				"auto_review": {
+					"label": "審查每個提取要求",
+					"description": "自動審查每一個新的 Pull Request。在您開啟之前為關閉狀態；草稿與代理人自己的 Pull Request 會被略過。"
+				}
+			},
+			"repositories": {
+				"title": "儲存庫",
+				"description": "此專案中的代理人可在這些儲存庫上工作。",
+				"mention": "在留言中提及：",
+				"noDescription": "無描述",
+				"addDescription": "新增說明",
+				"editDescription": "編輯描述",
+				"saveDescription": "儲存描述",
+				"cancelDescription": "取消",
+				"descriptionLabel": "儲存庫描述"
+			},
+			"automation": {
+				"title": "自動化",
+				"description": "決定 Git 活動如何啟動你的代理人。",
+				"locked": "請先連結儲存庫。這些設定會套用至與此專案連結的儲存庫。",
+				"responder": {
+					"label": "預設回應者",
+					"none": "無預設回應者",
+					"help": "回應未指定代理人的提及、標籤與審查請求。在提及中加入「agent:<handle>」即可指定其他代理人。",
+					"warning": "若未設定預設回應者，未指定代理人的提及將會被忽略。"
+				},
+				"minPermission": {
+					"label": "啟動代理人所需的最低存取權限",
+					"help": "對儲存庫擁有較低權限的人仍可留言，但代理人不會執行。"
+				},
+				"permission": {
+					"read": "讀取",
+					"triage": "分類",
+					"write": "寫入",
+					"maintain": "維護",
+					"admin": "管理"
+				},
+				"paused": {
+					"label": "暫停自動化",
+					"help": "暫停期間，沒有任何 Git 活動會啟動代理人。已在進行中的執行會照常完成。"
+				},
+				"save": "儲存",
+				"saved": "已儲存。",
+				"advanced": "進階"
+			},
+			"usage": {
+				"title": "使用方式",
+				"description": "從你的 Git 平台啟動代理人的三種方式。",
+				"mention": {
+					"title": "提及機器人",
+					"description": "在 issue 或 pull request 上留言，預設回應者會回答。"
+				},
+				"pick": {
+					"title": "選擇代理人",
+					"description": "在提及中加入 agent:<handle>，即可選擇由哪個代理人回答。"
+				},
+				"label": {
+					"title": "新增標籤",
+					"description": "在 issue 或 pull request 上加上「paca」標籤。"
+				},
+				"automatic": "代理人也可以自行啟動，例如跟進自己的 pull request，或審查每個新的 pull request。可在各代理人的 Git 分頁開啟這些功能。"
+			},
+			"connections": {
+				"title": "連線",
+				"description": "Paca 用來存取你儲存庫的 GitHub App 與存取權杖。一個專案可以有多個連線，且可來自不同組織；每個連線可由所有專案共用，或僅限於此專案使用。",
+				"add": "新增 {{provider}}",
+				"empty": {
+					"title": "尚無連線",
+					"description": "請新增連線，讓 Paca 能存取你的儲存庫。可以使用 App，或是在你的平台不支援 App 時貼上存取權杖。",
+					"noPermission": "請找有權管理 Git 連線的人來新增。"
+				},
+				"scope": {
+					"shared": "所有專案",
+					"project": "此專案"
+				},
+				"expires": "於 {{date}} 到期",
+				"expired": "已過期",
+				"remove": "移除"
+			},
+			"webhook": {
+				"title": "來自此儲存庫的事件未送達 Paca",
+				"description": "Paca 無法透過此連線在這個儲存庫上註冊 webhook。",
+				"permissionHint": "最常見的原因是權杖缺少管理 webhook 的權限（GitLab 為 Maintainer 角色，GitHub 為 Webhooks 權限）。請賦予該權杖此權限（在 GitLab 上，請建立具有 Maintainer 角色的新權杖並將其新增為連線），然後再試一次。",
+				"retry": "再試一次",
+				"descriptionNotTried": "Paca 尚未在此儲存庫上註冊 Webhook（例如從較早版本的外掛移轉而來）。請進行註冊以開始接收事件。",
+				"register": "註冊 webhook",
+				"failed": "仍無法註冊 webhook。"
+			},
+			"reconnect": {
+				"title": "此儲存庫沒有連線",
+				"description": "它的連線已刪除，因此無法使用。請透過可以看到它的連線重新連線。",
+				"noConnection": "它的連線已刪除。請先新增可以看到它的連線，再重新連線。",
+				"button": "重新連線"
+			}
+		}
+	},
+	"agents": {
+		"createDialog": {
+			"title": "建立 AI 代理人",
+			"step1Description": "設定代理人的身分",
+			"step2Description": "設定驅動代理人的 AI 模型",
+			"step3DescriptionGlobal": "{{name}} 已以預設的全域角色建立。您可以保留原角色、改選其他角色，或將它移除。",
+			"step3DescriptionProject": "選擇代理人在此專案中的角色",
+			"stepIndicator": "{{step}} / {{total}}",
+			"startFromPreset": "從預設集開始",
+			"nameLabel": "名稱",
+			"handleLabel": "識別名稱",
+			"handleHint": "由名稱自動產生。用於留言中的 @提及。",
+			"projectRoleLabel": "專案角色",
+			"projectRoleHint": "控制代理人可在此專案中讀取與修改的內容。",
+			"agentTypeLabel": "代理人類型",
+			"agentTypeLLM": "LLM（API 金鑰）",
+			"agentTypeLLMHint": "Paca 直接呼叫模型 API,並在託管 Paca 的伺服器上以沙箱容器執行代理人。",
+			"agentTypeACP": "ACP（本機 CLI）",
+			"agentTypeACPHint": "委派給您自行執行的程式開發 CLI——Claude Code、Codex、Gemini CLI,或自訂的 ACP 伺服器。",
+			"agentTypeProviderCLI": "供應商 CLI",
+			"agentTypeProviderCLIHint": "在 Paca 託管的靜態環境中執行 Claude Code、Codex、Cursor 或 Gemini CLI,控制方式與 LLM 代理人相同。",
+			"agentTypeProviderCLIGlobalDisabledHint": "僅適用於專案代理人。請改從專案的「代理人」頁面建立。",
+			"modelSection": "模型",
+			"providerLabel": "供應商",
+			"modelLabel": "模型",
+			"customOption": "自訂…",
+			"apiKeyLabel": "API 金鑰",
+			"hideApiKey": "隱藏 API 金鑰",
+			"showApiKey": "顯示 API 金鑰",
+			"apiKeyHint": "以加密方式儲存——絕不會出現在 API 回應中。",
+			"baseUrlLabel": "基底 URL",
+			"environmentSection": "環境",
+			"acpSection": "ACP 伺服器",
+			"acpProviderLabel": "供應商",
+			"acpProviderClaudeCode": "Claude Code",
+			"acpProviderCodex": "Codex",
+			"acpProviderGeminiCli": "Gemini CLI",
+			"acpProviderGoose": "Goose",
+			"acpProviderOpenCode": "OpenCode",
+			"acpProviderCustom": "自訂…",
+			"acpCommandLabel": "指令",
+			"acpCommandPlaceholder": "npx -y my-acp-server",
+			"acpCommandHint": "以空格分隔、用來啟動 ACP 伺服器的指令。",
+			"acpGuidance": "工具、MCP 伺服器與技能不在此處設定——它們來自您 ACP 用戶端本身的本機設定，並以您自己的 git/gh 憑證執行（clone、push 與開啟 PR 都能原生運作）。建立此代理人後，我們會引導您連接本機橋接器、安裝 Paca 技能，以及設定 MCP 伺服器。",
+			"cliSection": "供應商 CLI",
+			"cliProviderLabel": "CLI 提供者",
+			"cliProviderClaudeCode": "Claude Code",
+			"cliProviderCodex": "Codex",
+			"cliProviderGeminiCli": "Gemini CLI",
+			"cliProviderCursorAgent": "Cursor",
+			"cliModelLabel": "模型",
+			"cliModelPlaceholder": "例如 sonnet、gpt-5.2-codex",
+			"cliGuidance": "您在下方設定的 MCP 伺服器，會在每次對話時同步到這個 CLI 自身的設定檔——Goose 只是使用這個 CLI 來執行代理人，並不管理它的工具。技能同步目前僅支援 Claude Code。",
+			"cliEnvironmentHint": "必填——這個 CLI 的登入必須在多次對話之間持續保留，而這只有靜態環境能提供。",
+			"environmentPlaceholder": "選擇環境",
+			"cliAuthModeLabel": "驗證",
+			"cliLoginModeHint": "此 CLI 需要在代理人的環境終端機內進行一次性登入——此代理人類型目前尚不支援 API 金鑰驗證。",
+			"cliLoginCommandLabel": "登入指令",
+			"cliOpenTerminal": "開啟終端機",
+			"cliVerifyLogin": "確認登入",
+			"systemPromptLabel": "系統提示詞",
+			"optional": "（選填）",
+			"charsCount": "{{count}} 字元",
+			"createFailed": "建立代理人失敗。請再試一次。",
+			"handleTaken": "此代號已被使用。請返回並選擇其他代號。",
+			"defaultEnvironmentInvalid": "該環境已無法使用。請返回並選擇其他環境。",
+			"defaultFolderInvalid": "該資料夾已無法使用。請返回並選擇其他資料夾。",
+			"cancel": "取消",
+			"continue": "繼續",
+			"back": "返回",
+			"creating": "建立中…",
+			"createAgent": "建立代理人",
+			"finish": "完成",
+			"namePlaceholder": "Dev Bot",
+			"systemPromptPlaceholder": "您是資深軟體工程師……"
+		},
+		"card": {
+			"configure": "設定",
+			"delete": "刪除",
+			"restricted": "受限",
+			"acpStatusConnected": "線上",
+			"acpStatusDisconnected": "離線",
+			"deleteDialog": {
+				"title": "刪除 {{name}}?",
+				"description": "這將永久刪除該代理人並將其從專案中移除。進行中的對話將會停止。",
+				"descriptionGlobal": "這會永久刪除代理人，並將它從所有曾受邀加入的專案中移除。進行中的對話將會停止。",
+				"deleteFailed": "刪除代理人失敗。請再試一次。",
+				"cancel": "取消",
+				"delete": "刪除"
+			}
+		},
+		"page": {
+			"searchPlaceholder": "依名稱或帳號名稱搜尋代理人…",
+			"title": "AI 代理人",
+			"subtitle": "可自主執行任務並與您的團隊交流的代理人",
+			"newAgent": "新增代理人",
+			"noPermission": {
+				"title": "您沒有檢視代理人的權限",
+				"description": "請專案管理員授予您 agents.read 權限。"
+			},
+			"empty": {
+				"title": "尚無代理人",
+				"description": "新增 AI 代理人來自動執行任務、審查程式碼、撰寫文件等。",
+				"createFirstAgent": "建立您的第一個代理人"
+			}
+		},
+		"acpSetup": {
+			"dialogTitle": "連接您的本機 ACP 橋接器",
+			"dialogDescription": "{{name}} 已就緒——請在您自己的電腦上完成這些步驟以使其上線。",
+			"panelTitle": "本機橋接器",
+			"panelDescription": "在您自己的機器上執行此代理人的 ACP 伺服器，並在此連接。",
+			"statusConnected": "已連線",
+			"statusDisconnected": "未連線",
+			"step1Title": "安裝 ACP 橋接器",
+			"step1Description": "將預先建置的二進位檔下載到你的 PATH——無需 Python、uv 或 Go。",
+			"step2Title": "執行本機橋接器",
+			"step2Description": "產生權杖，然後在您的專案資料夾中執行這個指令。",
+			"noTokenYet": "產生權杖以顯示執行指令。",
+			"generateToken": "產生權杖",
+			"regenerateToken": "重新產生權杖",
+			"generating": "產生中…",
+			"generateFailed": "無法產生權杖。請再試一次。",
+			"tokenWarning": "請立即複製——之後不會再顯示。",
+			"claudeSetupTokenHint": "Claude Code 也需要自己的一次性登入——請在啟動下方的橋接器之前執行這個指令，否則橋接器將沒有可用於身分驗證的憑證：",
+			"claudeOauthExportHint": "這只會印出權杖——請複製並匯出它，讓橋接器能實際使用：",
+			"localAuthExportHint": "{{provider}} 在橋接器啟動前也需要先完成自己的本機驗證，否則橋接器將沒有可用於身分驗證的憑證：",
+			"copy": "複製",
+			"copied": "已複製！",
+			"stepSkillMcpTitle": "安裝技能並連接 MCP 伺服器",
+			"stepSkillMcpDescription": "為此代理人產生一次專屬的 MCP 金鑰，然後執行下方兩個指令——如此一來，工具呼叫就會顯示為該代理人的活動，而不是你的。",
+			"stepSkillMcpSkillLabel": "安裝技能：",
+			"stepSkillMcpConnectLabel": "連接 MCP 伺服器：",
+			"stepSkillMcpConnectLabelConfig": "將此內容加入 {{file}}（合併至現有的「{{section}}」區段）：",
+			"step3NotAvailable": "Claude Code、Gemini CLI 與 Codex 支援自動安裝。{{provider}} 目前尚無已知的自訂提示詞安裝程式——但即使不安裝，下方的 Paca MCP 工具仍可正常運作。",
+			"step3ViewContent": "檢視技能說明",
+			"step4NoKeyYet": "產生金鑰以顯示設定指令。",
+			"step4GenerateButton": "產生金鑰",
+			"step4RegenerateButton": "重新產生金鑰",
+			"step4Generating": "產生中…",
+			"step4GenerateFailed": "無法產生金鑰，請再試一次。",
+			"step4KeyWarning": "請立即複製——此金鑰不會再次顯示，且先前的金鑰會立即失效。",
+			"step4GenericHint": "註冊 MCP 伺服器的確切步驟因 CLI 而異——{{provider}} 通常會從其自身的設定檔讀取。請以此指令作為參考：",
+			"customProviderLabel": "你的自訂 ACP 伺服器",
+			"done": "完成"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "總覽",
+				"mcpServers": "MCP 伺服器",
+				"skills": "技能",
+				"envVars": "環境",
+				"globalRole": "全域角色",
+				"activity": "活動",
+				"git": "Git"
+			},
+			"globalRole": {
+				"title": "全域角色",
+				"description": "此代理人在全域範圍內可執行的操作，例如從首頁或管理員聊天中進行。至於在專案內可執行的操作，則取決於它在該專案中的角色。",
+				"none": "沒有全域角色",
+				"noneHint": "此代理人沒有全域權限。",
+				"assign": "指派角色",
+				"change": "變更角色",
+				"assigning": "指派中…",
+				"remove": "移除角色",
+				"removing": "移除中…",
+				"removeConfirm": "要移除此代理人的全域角色嗎？它將失去該角色所授予的權限。",
+				"cancel": "取消",
+				"readOnly": "你可以檢視此代理人的全域角色，但沒有權限變更它。",
+				"unknownRole": "已指派全域角色。您沒有檢視角色的權限，因此不會顯示其名稱。",
+				"fullAccessWarning": "此角色擁有完整權限。代理人將能執行所有操作，包括管理使用者與角色。",
+				"errors": {
+					"generic": "無法更新角色。請再試一次。",
+					"forbidden": "您沒有變更全域角色的權限。",
+					"roleNotFound": "該角色已不存在。請重新載入頁面後再試一次。"
+				}
+			},
+			"avatar": {
+				"change": "變更頭像",
+				"remove": "移除頭像",
+				"uploading": "上傳中…",
+				"errors": {
+					"invalidType": "請選擇 PNG、JPEG、WEBP 或 GIF 圖片。",
+					"tooLarge": "圖片大小不得超過 5 MB。",
+					"uploadFailed": "上傳頭像失敗。請再試一次。",
+					"removeFailed": "移除頭像失敗。請再試一次。"
+				}
+			},
+			"overview": {
+				"nameLabel": "名稱",
+				"descriptionLabel": "描述",
+				"descriptionPlaceholder": "此代理人的用途為何？",
+				"descriptionHint": "在 Auto 模式下，當 Jev 決定要由哪個代理人處理對話、或是否指派任務給代理人時，會向其顯示此說明。供應商與模型會自動加入。",
+				"llmConfiguration": "LLM 設定",
+				"providerLabel": "供應商",
+				"modelLabel": "模型",
+				"customOption": "自訂…",
+				"apiKeyUpdateLabel": "更新 API Key",
+				"apiKeyUpdateHint": "（留空即保留現有的 API Key）",
+				"baseUrlLabel": "基底 URL",
+				"gitCommitterIdentity": "Git 提交者身分",
+				"gitCommitterHint": "此代理人進行提交時所使用的名稱與電子郵件。",
+				"committerNameLabel": "提交者名稱",
+				"committerEmailLabel": "提交者電子郵件",
+				"dockerEnabledLabel": "Docker 存取",
+				"dockerEnabledHint": "在此代理人的沙箱內提供專屬的 Docker daemon。預設為關閉 — 僅為確實會執行 Docker 指令的代理人啟用，因為這會增加每次對話的啟動時間。",
+				"parallelismLimitLabel": "並行上限",
+				"parallelismLimitHint": "此代理人的對話可同時執行的數量。額外的工作會在佇列中等待，直到有名額釋出 — 預設為 1，因此工單會逐一處理，而不是在同一個工作目錄中互相競爭。",
+				"parallelismLimitFixedHint": "此代理人的並行上限固定為 1 — 它在單一共用目錄（ACP 代理人的本機簽出副本，或靜態預設環境）中工作，因此一次只能安全地執行一個對話。",
+				"assignedCommentTriggerLabel": "回應所指派任務上的留言",
+				"assignedCommentTriggerHint": "預設為關閉。開啟後，當人員在此代理人被指派的任務上留言時，即使未 @提及，也會為其啟動對話。由代理人或自動化所發的留言一律不列入，而已提及此代理人的留言則照常觸發。提及他人的留言是留給對方的，不會啟動對話。",
+				"assignedCommentWindowLabel": "留言視窗（分鐘）",
+				"assignedCommentWindowHint": "在啟動對話之前，於同一任務上繼續蒐集後續留言的時間長度，讓一連串留言合併為包含全部內容的單一回合。設為 0 則立即啟動。",
+				"environmentSection": "環境",
+				"defaultEnvironmentLabel": "預設環境",
+				"defaultEnvironmentHint": "將此代理人的對話連結至靜態環境，而非每次都使用全新的一次性沙箱。",
+				"noDefaultEnvironment": "臨時環境",
+				"defaultFolderLabel": "預設資料夾",
+				"defaultFolderHint": "此代理人的對話在預設環境中工作時所使用的資料夾。",
+				"defaultEnvironmentInvalid": "該環境已無法使用。請選擇其他環境。",
+				"defaultFolderInvalid": "該資料夾已無法使用。請選擇其他資料夾。",
+				"noDefaultFolder": "無預設資料夾",
+				"saveChanges": "儲存變更",
+				"saved": "已儲存",
+				"saveFailed": "儲存失敗，請再試一次。",
+				"systemPromptLabel": "系統提示詞",
+				"acpConfiguration": "ACP 設定",
+				"acpProviderLabel": "供應商",
+				"acpProviderClaudeCode": "Claude Code",
+				"acpProviderCodex": "Codex",
+				"acpProviderGeminiCli": "Gemini CLI",
+				"acpProviderGoose": "Goose",
+				"acpProviderOpenCode": "OpenCode",
+				"acpProviderCustom": "自訂…",
+				"acpCommandLabel": "指令",
+				"acpCommandHint": "以空格分隔、用來啟動 ACP 伺服器的指令。",
+				"acpGuidanceBanner": "此代理人的工具、MCP 伺服器與技能是在您本機的 ACP 用戶端中設定，該用戶端會以您自己的 git/gh 憑證執行 — 而非在 Paca 中設定。",
+				"cliConfiguration": "供應商 CLI 設定",
+				"cliProviderLabel": "CLI 提供者",
+				"cliProviderClaudeCode": "Claude Code",
+				"cliProviderCodex": "Codex",
+				"cliProviderGeminiCli": "Gemini CLI",
+				"cliProviderCursorAgent": "Cursor",
+				"cliModelLabel": "模型",
+				"cliModelPlaceholder": "例如 sonnet、gpt-5.2-codex",
+				"cliGuidanceBanner": "下方設定的 MCP 伺服器會在每次對話時同步至該 CLI 自身的設定檔 — Goose 只會執行 CLI，並不管理其工具。技能同步目前僅適用於 Claude Code。",
+				"cliLoginPanelTitle": "CLI 登入",
+				"cliLoginPanelDescription": "確認此代理人的 CLI 目前是否已登入，或開啟其環境的終端機來登入。",
+				"cliLoginOpenTerminal": "開啟終端機",
+				"cliLoginVerify": "確認登入",
+				"cliLoginVerifiedNow": "已通過驗證。",
+				"cliLoginNotAuthenticated": "尚未通過驗證 — 請透過終端機登入，然後再次驗證。",
+				"cliLoginVerifyFailed": "無法檢查登入狀態。請再試一次。",
+				"cliLoginLastVerified": "上次驗證時間：{{date}}。",
+				"cliLoginNoEnvironment": "此代理人尚未設定環境——請先從上方選擇一個。",
+				"restrictProjectsLabel": "限制於特定專案",
+				"restrictProjectsHint": "開啟後，此代理人只能加入所選的專案，且只能在這些專案中執行。",
+				"allowedProjectsSelected_one": "已選取 {{count}} 個專案",
+				"allowedProjectsSelected_other": "已選取 {{count}} 個專案",
+				"loadMoreProjects": "載入更多專案"
+			},
+			"mcp": {
+				"serverCount_one": "已設定 {{count}} 個伺服器",
+				"serverCount_other": "已設定 {{count}} 個伺服器",
+				"addServer": "新增伺服器",
+				"empty": {
+					"title": "尚未新增 MCP 伺服器",
+					"addFirstServer": "新增第一個伺服器"
+				},
+				"addDialog": {
+					"title": "新增 MCP 伺服器",
+					"description": "連接 MCP 伺服器以擴充代理人的功能。",
+					"serverNameLabel": "伺服器名稱",
+					"transportLabel": "傳輸方式",
+					"commandLabel": "指令",
+					"argsLabel": "參數",
+					"argsHint": "（以空格分隔）",
+					"urlLabel": "URL",
+					"cancel": "取消",
+					"addServer": "新增伺服器"
+				},
+				"system": {
+					"title": "系統 MCP 伺服器",
+					"description": "由 Paca 提供給每個代理人。這些伺服器無法編輯。",
+					"pacaDetail": "Paca 內建工具（專案、任務、文件）"
+				}
+			},
+			"envVars": {
+				"count_one": "已設定 {{count}} 個變數",
+				"count_other": "已設定 {{count}} 個變數",
+				"addVariable": "新增變數",
+				"empty": {
+					"title": "尚未新增環境變數",
+					"addFirst": "新增第一個變數"
+				},
+				"addDialog": {
+					"title": "新增環境變數",
+					"description": "機密值會以加密形式儲存，並在執行時注入代理人的沙箱。儲存後即無法再次檢視該值。",
+					"keyLabel": "鍵",
+					"keyPlaceholder": "GITHUB_TOKEN",
+					"keyHint": "（字母、數字、底線——必須以字母或底線開頭）",
+					"valueLabel": "值",
+					"cancel": "取消",
+					"addVariable": "新增變數",
+					"keyTaken": "此代理人已有使用該鍵的環境變數。",
+					"keyReserved": "該名稱已保留給沙箱本身使用，請改用其他名稱。",
+					"addFailed": "新增環境變數失敗，請再試一次。"
+				}
+			},
+			"skills": {
+				"skillCount_one": "已附加 {{count}} 項技能",
+				"skillCount_other": "已附加 {{count}} 項技能",
+				"addSkill": "新增技能",
+				"empty": {
+					"title": "尚無技能",
+					"addFirstSkill": "新增第一個技能"
+				},
+				"addDialog": {
+					"title": "新增技能",
+					"description": "為代理人提供專門的指示或能力。",
+					"skillNameLabel": "技能名稱",
+					"sourceLabel": "來源",
+					"sourceInline": "內嵌（在此撰寫內容）",
+					"sourceMarketplace": "市集",
+					"sourceGithubUrl": "GitHub URL",
+					"skillContentLabel": "技能內容（Markdown）",
+					"urlLabel": "URL",
+					"cancel": "取消",
+					"addSkill": "新增技能",
+					"nameReserved": "該名稱已保留給 Paca 本身的鷹架使用，請改用其他名稱。",
+					"nameInvalid": "技能名稱不可為「.」、「..」,或包含斜線。",
+					"addFailed": "新增技能失敗，請再試一次。"
+				},
+				"system": {
+					"title": "系統技能",
+					"description": "內建於 Paca，所有代理人皆可使用。這些技能無法編輯。"
+				}
+			},
+			"activity": {
+				"commented": "留言",
+				"sourceType": {
+					"task": "任務",
+					"doc": "文件"
+				},
+				"empty": {
+					"title": "尚無活動",
+					"description": "此代理人執行的任務與文件活動將顯示在這裡。"
+				},
+				"emptyFiltered": {
+					"title": "沒有符合條件的活動",
+					"description": "請嘗試調整篩選條件或搜尋關鍵字。"
+				},
+				"filters": {
+					"title": "篩選器",
+					"type": "類型",
+					"dateRange": "日期範圍",
+					"searchPlaceholder": "搜尋活動…",
+					"dateFrom": "開始",
+					"dateTo": "結束",
+					"clearAll": "清除所有篩選"
+				}
+			},
+			"system": {
+				"badge": "系統"
+			},
+			"git": {
+				"title": "Git 身分",
+				"description": "預設情況下，此代理人透過工作區共用的 Git 身分進行操作。為它設定專屬身分後，它的提交、Pull Request 與留言就會以個別機器人的身分顯示；請在它負責之儲存庫所屬的帳號與組織上安裝該身分。",
+				"providersUnavailable": "無法載入此專案的 Git 供應商。",
+				"noProviders": {
+					"title": "沒有可用的 Git 平台",
+					"description": "請工作區管理員安裝 Git 提供者外掛並完成連接，之後代理人即可處理儲存庫。"
+				},
+				"ownIdentity": "專屬身分",
+				"usesShared": "使用共用身分",
+				"singleIdentity": "此平台在每個主機上僅支援一個身分，因此會使用共用身分。",
+				"remove": "移除",
+				"create": {
+					"title": "為此代理人設定專屬身分",
+					"description": "之後它的提交、Pull Request 與留言就會以個別機器人的身分顯示，其他人也可以直接以名稱提及它。你可以在該平台上核准並立即安裝。",
+					"button": "建立身分"
+				},
+				"askAdmin": "請洽工作區管理員建立。",
+				"install": {
+					"label": "安裝到其他帳號或組織",
+					"placeholder": "帳號或組織（選填）",
+					"button": "安裝",
+					"help": "會開啟該平台的安裝頁面。將名稱留空，即可在該處選擇帳號。",
+					"title": "安裝到其他帳號或組織"
+				},
+				"triggers": {
+					"title": "Git 觸發器",
+					"description": "哪些 Git 事件會啟動此代理人。僅列出已安裝的 Git 提供者可傳遞的事件。",
+					"filters": {
+						"branches": "僅限這些目標分支",
+						"authors": "僅限這些作者",
+						"help": "以逗號分隔。留空表示符合所有項目。bot 作者必須列入清單才會被審查。",
+						"save": "儲存篩選條件"
+					},
+					"unsupported": "已連線的 Git 平台不支援。",
+					"groups": {
+						"requests": {
+							"title": "回應請求",
+							"description": "當有人請求此代理人時啟動。"
+						},
+						"followUp": {
+							"title": "跟進它自己的 Pull Request",
+							"description": "當此代理人開啟的 Pull Request 有異動時啟動。"
+						},
+						"proactive": {
+							"title": "自主行動",
+							"description": "無須他人要求即啟動。預設為關閉。"
+						}
+					}
+				},
+				"identity": {
+					"title": "身分",
+					"description": "此代理人在各 Git 平台上使用的帳號。"
+				},
+				"own": {
+					"description": "此代理人擁有自己的 bot,因此其提交、Pull Request 和留言會以獨立的名稱顯示。",
+					"mention": "提及方式："
+				},
+				"shared": {
+					"description": "此代理人與其他代理人相同，會透過工作區的共用機器人進行操作。"
+				},
+				"permissions": "此代理人在 Git 上可執行的操作取決於其專案角色：讀取與寫入權限來自該角色的 Git 權限。核准與合併 Pull Request 預設不會授予。"
+			}
+		},
+		"conversationView": {
+			"stop": "停止",
+			"notFound": "找不到對話",
+			"noPermission": {
+				"title": "您沒有權限檢視此對話",
+				"description": "請要求專案管理員授予您 conversations.read 權限。"
+			},
+			"chatSession": "聊天工作階段",
+			"taskSession": "任務工作階段",
+			"task": "任務",
+			"pr": "PR",
+			"connect": "連接",
+			"conversationEnded": "此對話已結束。",
+			"textOnlyMessage": "僅支援文字訊息。",
+			"chatNoPermission": "您沒有權限在此對話中傳送訊息。",
+			"chatMembershipRequired": "你必須是此專案的成員才能與其代理人聊天。請在專案的團隊頁面加入你的帳號，然後再試一次。",
+			"cliProviderNeedsEnvironment": "此代理人使用 CLI 提供者，需要預設環境，但目前沒有可用的環境。請專案管理員為此代理人設定預設環境。",
+			"failed": "對話失敗",
+			"noOutput": "代理人未產生任何輸出。",
+			"loadingOlder": "載入中…",
+			"newBelow_one": "{{count}} 則新訊息",
+			"newBelow_other": "{{count}} 則新訊息",
+			"retry": "重試",
+			"retryOf": "重試先前的執行",
+			"interruptReasons": {
+				"runner_shutdown": "Runner 已關閉",
+				"orphaned": "Runner 遺失",
+				"timeout": "已逾時",
+				"max_tool_calls": "工具呼叫上限",
+				"provider_rate_limit": "已達速率限制",
+				"provider_credits": "額度已用完",
+				"sandbox_start_failed": "沙箱啟動失敗",
+				"bridge_offline": "Bridge 離線",
+				"error": "錯誤"
+			}
+		},
+		"busyDialog": {
+			"title": "代理人忙碌中",
+			"description": "此代理人目前已在執行 {{running}}/{{limit}} 個對話。將此訊息加入佇列，待名額釋出後便會自動開始，或直接立即傳送。",
+			"folderDescription": "已有另一個對話正在此環境資料夾中運作。將此訊息加入佇列，待該對話完成後便會自動開始，或直接立即傳送。",
+			"cancel": "取消",
+			"queue": "加入佇列",
+			"force": "立即傳送",
+			"cancelledError": "訊息未傳送。"
+		},
+		"thread": {
+			"composerPlaceholder": "傳送訊息給代理人…",
+			"welcomeHeading": "今天有什麼需要協助的嗎？",
+			"messageInputAriaLabel": "訊息輸入框",
+			"voiceInput": "語音輸入",
+			"startVoiceInputAriaLabel": "開始語音輸入",
+			"stopDictation": "停止聽寫",
+			"stopVoiceInputAriaLabel": "停止語音輸入",
+			"sendMessage": "傳送訊息",
+			"stopGeneratingAriaLabel": "停止產生",
+			"assistantWorkingAriaLabel": "助理正在工作中",
+			"environmentInitializing": "正在設定您的環境…",
+			"thinking": "思考中…",
+			"copy": "複製",
+			"refresh": "重新整理",
+			"more": "更多",
+			"edit": "編輯",
+			"previous": "上一則",
+			"next": "下一步",
+			"exportAsMarkdown": "匯出為 Markdown",
+			"scrollToBottom": "捲動至底部",
+			"cancel": "取消",
+			"update": "更新",
+			"reasoning": "推理",
+			"reasoningWithDuration": "推理（{{duration}} 秒）",
+			"toolCallCount_one": "{{count}} 次工具呼叫",
+			"toolCallCount_other": "{{count}} 次工具呼叫",
+			"usedTool": "使用的工具",
+			"cancelledTool": "已取消的工具",
+			"resultLabel": "結果：",
+			"errorLabel": "錯誤：",
+			"cancelledReasonLabel": "取消原因：",
+			"approvedByUser": "已由使用者核准",
+			"deniedByUser": "使用者拒絕執行工具",
+			"allow": "允許",
+			"alwaysAllow": "一律允許",
+			"deny": "拒絕",
+			"alwaysDeny": "一律拒絕",
+			"confirm": "確認",
+			"back": "返回",
+			"attachmentPreview": "附件預覽",
+			"attachmentTypeImage": "圖片",
+			"attachmentTypeDocument": "文件",
+			"attachmentTypeFile": "檔案",
+			"removeFile": "移除檔案",
+			"imageAttachmentPreviewTitle": "圖片附件預覽",
+			"attachmentAriaLabel": "{{type}} 附件",
+			"attachmentAriaLabelError": "{{type}} 附件，上傳失敗",
+			"attachmentAriaLabelUploading": "{{type}} 附件，上傳中",
+			"contextInjection": {
+				"attachContext": "附加情境",
+				"contextSearchPlaceholder": "搜尋任務、文件、對話、自動化…",
+				"removeContextItem": "移除 {{title}}",
+				"addCurrent": "附加 {{title}}",
+				"contextTypeTask": "任務",
+				"contextTypeDoc": "文件",
+				"contextTypeConversation": "對話",
+				"contextTypeAutomation": "自動化",
+				"contextTypeAnnotation": "留言",
+				"noContextResults": "找不到結果",
+				"contextSearchMinChars": "請至少輸入 2 個字元以進行搜尋",
+				"dialogDescription": "搜尋並選取要與代理人分享的項目。這些項目會隨著您的下一則訊息一併傳送。",
+				"done": "完成",
+				"attachedCount": "已附加 {{count}} 個"
+			}
+		},
+		"acpModelEffort": {
+			"modelLabel": "模型",
+			"modelPlaceholder": "例如 claude-sonnet-4-5",
+			"modelHint": "選填的模型名稱，會完全依照輸入內容傳送給提供者。留空則使用提供者的預設值。",
+			"effortLabel": "推理努力程度",
+			"effortDefault": "供應商預設",
+			"effort_low": "低",
+			"effort_medium": "中",
+			"effort_high": "高",
+			"effort_xhigh": "超高",
+			"effort_max": "最高",
+			"effortHint": "選用。僅在供應商支援所選等級時才會套用。"
+		}
+	},
+	"environments": {
+		"status": {
+			"creating": "建立中",
+			"starting": "啟動中",
+			"running": "執行中",
+			"stopping": "停止中",
+			"stopped": "已停止",
+			"suspended": "已暫停",
+			"error": "錯誤",
+			"deleting": "刪除中"
+		},
+		"page": {
+			"title": "環境",
+			"subtitle": "具名且長期存在的沙箱，可供你的代理人跨對話連接使用",
+			"newEnvironment": "新增環境",
+			"restricted": "受限",
+			"noPermission": {
+				"title": "您沒有檢視環境的權限",
+				"description": "請專案管理員授予您 environments.read 權限。"
+			},
+			"empty": {
+				"title": "尚無任何環境",
+				"description": "建立靜態環境，讓檔案與背景處理程序在多個對話之間持續執行，而非每次都建立全新的一次性沙盒。",
+				"createFirstEnvironment": "建立您的第一個環境"
+			}
+		},
+		"createDialog": {
+			"title": "建立環境",
+			"description": "具名的長期沙盒，供您的代理人連接使用。",
+			"nameLabel": "名稱",
+			"namePlaceholder": "staging",
+			"dockerEnabledLabel": "Docker 存取",
+			"dockerEnabledHint": "為此環境提供專屬的私有 Docker daemon，讓代理人可以在其中建置並執行容器。預設為關閉，且環境建立後無法變更。",
+			"advanced": "進階",
+			"imageLabel": "圖片",
+			"imagePlaceholder": "使用預設（agent-server）",
+			"imageHint": "大多數使用者不需要變更此項，預設使用平台釘選的 agent-server 映像。",
+			"resourcesHint": "留空則使用平台預設值（2 vCPU、4Gi 記憶體、20GB 磁碟）。",
+			"cpuLimitInvalid": "CPU 至少必須為 0.1（100m）。",
+			"memoryLimitInvalid": "記憶體至少必須為 256Mi。",
+			"diskLimitInvalid": "磁碟必須為正整數的 GB 數。",
+			"nameRequired": "請為環境命名。",
+			"createFailed": "環境建立失敗，請再試一次。",
+			"cancel": "取消",
+			"creating": "建立中…",
+			"create": "建立環境"
+		},
+		"picker": {
+			"placeholder": "選取環境…",
+			"temporary": "臨時環境",
+			"createNew": "建立新環境…",
+			"folderPlaceholder": "選取資料夾…",
+			"folderCreateNew": "建立新資料夾…"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "總覽",
+				"folders": "資料夾",
+				"portForwards": "連接埠轉發"
+			},
+			"busy": "此環境目前正在啟動、停止或重新啟動中，請稍後再試。",
+			"actionFailed": "操作失敗，請再試一次。",
+			"overview": {
+				"connect": "連接",
+				"start": "啟動",
+				"stop": "停止",
+				"delete": "刪除",
+				"sleepsIn_one": "{{count}} 分鐘後休眠",
+				"sleepsIn_other": "{{count}} 分鐘後休眠",
+				"keptAliveBySSH": "因作用中的 SSH 工作階段而保持喚醒",
+				"vitals": {
+					"cpu": "CPU",
+					"cpuValue": "{{value}} vCPU",
+					"memory": "記憶體",
+					"disk": "磁碟",
+					"diskValue": "{{value}} GB",
+					"lastActive": "上次活動時間"
+				},
+				"configuration": "設定",
+				"nameLabel": "名稱",
+				"backendLabel": "後端",
+				"imageLabel": "圖片",
+				"defaultImage": "預設（agent-server）",
+				"dockerEnabledLabel": "Docker 存取",
+				"dockerEnabledOn": "已啟用",
+				"dockerEnabledOff": "已停用",
+				"idleTimeoutLabel": "閒置逾時（分鐘）",
+				"idleTimeoutHint": "環境在無活動達此分鐘數後會自動停止。",
+				"portsPendingRestart": "已新增或移除連接埠轉發，請重新啟動環境以套用變更。",
+				"portsPendingRestartLink": "檢視連接埠轉發",
+				"saveChanges": "儲存變更",
+				"saved": "已儲存",
+				"nameRequired": "請為環境命名。",
+				"saveFailed": "儲存失敗，請再試一次。",
+				"deleteDialog": {
+					"title": "刪除 {{name}}?",
+					"description": "這將永久刪除環境、其容器及儲存卷，且無法復原。",
+					"deleteFailed": "環境刪除失敗，請再試一次。",
+					"cancel": "取消",
+					"delete": "刪除"
+				}
+			},
+			"folders": {
+				"count_one": "已設定 {{count}} 個資料夾",
+				"count_other": "已設定 {{count}} 個資料夾",
+				"addFolder": "新增資料夾",
+				"noPermission": {
+					"title": "您沒有此環境的存取權限",
+					"description": "請請專案管理員授予您存取權限，才能檢視此環境的資料夾。"
+				},
+				"deleteFailed": "刪除資料夾失敗。請再試一次。",
+				"empty": {
+					"title": "尚未新增資料夾",
+					"addFirstFolder": "新增您的第一個資料夾"
+				},
+				"addDialog": {
+					"title": "新增資料夾",
+					"description": "新增此環境的代理人可使用的工作目錄。",
+					"pathLabel": "路徑",
+					"pathPlaceholder": "/home/paca/workspaces/my-project",
+					"pathHint": "必須是絕對路徑。",
+					"browse": "瀏覽…",
+					"browsing": {
+						"empty": "此資料夾是空的",
+						"notRunning": "請啟動環境以瀏覽其檔案。"
+					},
+					"pathTaken": "此環境中已有使用此路徑的資料夾。",
+					"pathInvalid": "路徑必須是絕對路徑（以 / 開頭）。",
+					"addFailed": "新增資料夾失敗。請再試一次。",
+					"cancel": "取消",
+					"addFolder": "新增資料夾"
+				}
+			},
+			"portForwards": {
+				"description": "透過專屬位址對外開放此環境內的任何連接埠——最常見的是您自己的開發伺服器。",
+				"count_one": "{{count}} 個連接埠轉送",
+				"count_other": "{{count}} 個連接埠轉送",
+				"add": "新增連接埠轉送",
+				"noPermission": {
+					"title": "您沒有此環境的存取權限",
+					"description": "請請專案管理員授予您存取權限，才能檢視此環境的連接埠轉送。"
+				},
+				"deleteFailed": "刪除連接埠轉送失敗。請再試一次。",
+				"containerPort": "容器連接埠 {{port}}",
+				"unassigned": "尚未指派",
+				"open": "開啟",
+				"restart": "重新啟動",
+				"pendingRestartRunning": "已新增或移除連接埠轉發，請重新啟動環境以套用變更。",
+				"pendingRestartStopped": "連接埠轉送已新增或移除。將於下次啟動此環境時套用。",
+				"empty": {
+					"title": "尚無連接埠轉送",
+					"addFirst": "新增連接埠轉送"
+				},
+				"addDialog": {
+					"title": "新增連接埠轉送",
+					"description": "將容器連接埠曝光至專屬的外部連接埠。若環境已在執行中，套用此設定需要重新啟動。",
+					"portLabel": "容器連接埠",
+					"portHint": "您的處理程序在環境內接聽的連接埠（例如 3000）。",
+					"labelLabel": "標籤",
+					"labelPlaceholder": "開發伺服器",
+					"cancel": "取消",
+					"add": "新增",
+					"portTaken": "此容器連接埠已在這個環境中轉送。",
+					"portOutOfRange": "連接埠必須介於 1 到 65535 之間。",
+					"addFailed": "新增連接埠轉送失敗。請再試一次。"
+				},
+				"restartDialog": {
+					"title": "重新啟動環境？",
+					"description": "這會重新啟動環境的容器，以套用更新的連接埠轉送。容器內任何執行中的處理程序都會中斷；您的檔案安全無虞——它們存放在獨立的磁碟區上。",
+					"cancel": "取消",
+					"confirm": "重新啟動",
+					"restartFailed": "重新啟動環境失敗。請再試一次。"
+				}
+			},
+			"sshKeys": {
+				"connectHint": "將 <bastion-host> 取代為此部署所設定的 SSH 堡壘主機位址。",
+				"connectUnavailable": "此部署尚未設定 SSH 存取。",
+				"count_one": "已設定 {{count}} 個金鑰",
+				"count_other": "已設定 {{count}} 個金鑰",
+				"addKey": "新增金鑰",
+				"deleteFailed": "刪除 SSH 金鑰失敗，請再試一次。",
+				"empty": {
+					"title": "尚未新增 SSH 金鑰",
+					"addFirst": "新增第一個金鑰"
+				},
+				"addDialog": {
+					"title": "新增 SSH 金鑰",
+					"description": "授權公鑰以透過 SSH 進行結對程式設計存取。",
+					"generateHint": "還沒有 SSH 金鑰嗎？產生一組：",
+					"generateFollowup": "然後將 ~/.ssh/id_ed25519.pub 的內容貼到下方。",
+					"labelLabel": "標籤",
+					"labelPlaceholder": "我的筆電",
+					"publicKeyLabel": "公鑰",
+					"cancel": "取消",
+					"addKey": "新增金鑰",
+					"keyTaken": "此金鑰已在這個環境註冊。",
+					"keyInvalid": "這似乎不是有效的 SSH 公鑰。",
+					"addFailed": "新增 SSH 金鑰失敗，請再試一次。"
+				}
+			},
+			"terminal": {
+				"notRunning": "請啟動環境以開啟終端機。",
+				"title": "paca@{{slug}} — bash",
+				"titleLoading": "bash",
+				"connecting": "連線中…",
+				"connected": "已連線",
+				"connectionFailed": "連線失敗",
+				"disconnected": "已斷線"
+			}
+		},
+		"connect": {
+			"title": "連線至 {{name}}",
+			"copy": "複製",
+			"copied": "已複製",
+			"tabs": {
+				"webApp": "在網頁應用程式中連線",
+				"ssh": "透過 SSH 連線"
+			},
+			"webApp": {
+				"description": "使用瀏覽器內建終端機連線 — 無需本機 SSH 用戶端或金鑰。",
+				"connect": "連接",
+				"notRunning": "連線前請先啟動環境。",
+				"readOnly": "您沒有權限在此環境開啟終端機。",
+				"restricted": "此環境受到限制 —— 請先取得專案管理員授予的權限，才能開啟終端機。",
+				"hint": "會在新的整頁分頁中開啟。",
+				"pageTitle": "{{name}} — 終端機",
+				"pageTitleLoading": "終端機",
+				"closeTab": "關閉"
+			},
+			"ssh": {
+				"step1Title": "新增公鑰",
+				"step1Description": "註冊您要用來連線的 SSH 金鑰組之公鑰。",
+				"step2Title": "從您的終端機連線",
+				"step2Description": "請從您的終端機執行此指令：",
+				"notRunning": "連線前請先啟動環境。",
+				"restricted": "此環境受到限制 —— 請先取得專案管理員授予的權限，才能透過 SSH 連線。"
+			}
+		}
+	},
+	"docs": {
+		"editorPage": {
+			"notFound": {
+				"title": "找不到文件",
+				"description": "此文件可能已被刪除，或連結無效。"
+			},
+			"noPermission": {
+				"title": "您沒有權限檢視此文件",
+				"description": "請專案管理員授予您 docs.read 權限。"
+			},
+			"unsaved": "未儲存",
+			"saving": "儲存中…",
+			"saved": "已儲存",
+			"commentsAndActivity": "留言與活動",
+			"downloadMarkdown": "下載為 Markdown"
+		},
+		"activity": {
+			"created": "建立了此文件",
+			"updated": "更新了此文件",
+			"updatedFields": "更新了 {{fields}}",
+			"deleted": "刪除了此文件",
+			"moved": "移動了此文件",
+			"contentChangeDiff": "內容變更差異"
+		},
+		"managedCopy": {
+			"copyOf": "{{repository}} 中 {{path}} 的副本",
+			"copyOfAtCommit": "{{repository}} 中 {{path}} 位於 {{commit}} 的副本",
+			"locked": "已鎖定：請在儲存庫中編輯檔案並推送。",
+			"unlocked": "除非將此處的編輯合併進檔案，否則會在下一次推送時被覆蓋。",
+			"lock": "鎖定",
+			"unlock": "解鎖",
+			"editNotSaved": "您上次的編輯尚未儲存。"
+		}
+	},
+	"roles": {
+		"deleteDialog": {
+			"title": "刪除角色",
+			"confirmTextPrefix": "確定要刪除",
+			"confirmTextSuffix": "?目前被指派此角色的成員將失去存取權限。此操作無法復原。",
+			"cancel": "取消",
+			"deleteRole": "刪除角色",
+			"errors": {
+				"notFound": "此角色已不存在。",
+				"forbidden": "您沒有刪除此角色的權限。",
+				"internalError": "發生錯誤，請再試一次。",
+				"generic": "發生錯誤。"
+			}
+		},
+		"formDialog": {
+			"editTitle": "編輯角色",
+			"createTitle": "新增角色",
+			"editDescription": "更新角色名稱並設定其權限授予。",
+			"createDescription": "定義新的專案角色，並設定它授予成員哪些權限。",
+			"roleNameLabel": "角色名稱",
+			"roleNamePlaceholder": "例如：PROJECT_REVIEWER",
+			"permissionsLabel": "權限",
+			"fullAccessDescription": "此角色會自動包含所有權限，包括日後新增的權限。變更下方任何切換開關，即會將其轉換為目前的固定權限集合。",
+			"enabledCount_one": "已啟用 {{count}} 個",
+			"enabledCount_other": "已啟用 {{count}} 個",
+			"cancel": "取消",
+			"saveChanges": "儲存變更",
+			"createRole": "建立角色"
+		},
+		"permissions": {
+			"projectsRead": {
+				"label": "檢視專案",
+				"description": "開啟專案並查看其基本資訊"
+			},
+			"projectsWrite": {
+				"label": "編輯專案",
+				"description": "更新專案名稱、描述與設定"
+			},
+			"projectsDelete": {
+				"label": "刪除專案",
+				"description": "永久刪除此專案"
+			},
+			"membersRead": {
+				"label": "檢視成員",
+				"description": "列出並檢視專案成員"
+			},
+			"membersWrite": {
+				"label": "管理成員",
+				"description": "新增及移除專案成員（變更其角色需要「指派角色」權限）"
+			},
+			"rolesRead": {
+				"label": "檢視角色",
+				"description": "列出並檢視專案角色定義"
+			},
+			"rolesWrite": {
+				"label": "管理角色",
+				"description": "建立、編輯及刪除專案角色"
+			},
+			"rolesAssign": {
+				"label": "指派角色",
+				"description": "為成員與代理人指派此專案中的任何角色，或收回角色"
+			},
+			"settingsTaskTypesWrite": {
+				"label": "管理工作類型",
+				"description": "建立、編輯、刪除任務類型，並設定預設任務類型"
+			},
+			"settingsTaskStatusesWrite": {
+				"label": "管理任務狀態",
+				"description": "建立、編輯、刪除、重新排序及設定預設任務狀態"
+			},
+			"settingsCustomFieldsWrite": {
+				"label": "管理自訂欄位",
+				"description": "建立、編輯及刪除自訂欄位定義"
+			},
+			"tasksRead": {
+				"label": "檢視任務",
+				"description": "瀏覽及閱讀專案中的任務"
+			},
+			"tasksWrite": {
+				"label": "編輯任務",
+				"description": "建立、更新及移動任務"
+			},
+			"sprintsRead": {
+				"label": "檢視 Sprint",
+				"description": "瀏覽 Sprint 看板與待辦清單"
+			},
+			"sprintsWrite": {
+				"label": "管理 Sprint",
+				"description": "建立、更新及結束 Sprint"
+			},
+			"viewsRead": {
+				"label": "檢視看板",
+				"description": "瀏覽已儲存的看板與清單檢視"
+			},
+			"viewsWrite": {
+				"label": "管理看板",
+				"description": "建立、編輯、刪除及重新排序看板與清單檢視"
+			},
+			"docsRead": {
+				"label": "檢視文件",
+				"description": "瀏覽及閱讀專案中的文件"
+			},
+			"docsWrite": {
+				"label": "編輯文件",
+				"description": "建立、更新及刪除文件與資料夾"
+			},
+			"agentsRead": {
+				"label": "檢視代理人",
+				"description": "瀏覽 AI 代理人及其設定"
+			},
+			"agentsWrite": {
+				"label": "管理代理人",
+				"description": "建立、設定及刪除 AI 代理人"
+			},
+			"conversationsRead": {
+				"label": "檢視對話",
+				"description": "瀏覽與觀看代理人對話，但無法發起或回覆任何對話"
+			},
+			"conversationsWrite": {
+				"label": "管理對話",
+				"description": "發起與代理人的對話、回覆對話，以及停止或暫停對話"
+			},
+			"environmentsRead": {
+				"label": "檢視環境",
+				"description": "瀏覽環境並檢視其設定"
+			},
+			"environmentsWrite": {
+				"label": "管理環境",
+				"description": "建立、設定及刪除環境、SSH 金鑰與連接埠轉送"
+			},
+			"environmentsConnect": {
+				"label": "連線至環境",
+				"description": "在執行中的環境內開啟互動式終端機工作階段"
+			},
+			"annotationsRead": {
+				"label": "檢視標註",
+				"description": "檢視透過瀏覽器擴充功能釘選的頁面留言"
+			},
+			"annotationsWrite": {
+				"label": "管理標註",
+				"description": "建立、編輯及刪除頁面標註"
+			},
+			"annotationsResolve": {
+				"label": "解決標註",
+				"description": "將頁面註解標記為已解決或重新開啟，但無法建立或刪除註解"
+			},
+			"workflowsRead": {
+				"label": "檢視自動化",
+				"description": "瀏覽自動化及其設定"
+			},
+			"workflowsWrite": {
+				"label": "管理自動化",
+				"description": "建立、編輯、啟用及刪除自動化"
+			},
+			"activitiesRead": {
+				"label": "檢視活動紀錄",
+				"description": "查看此專案中記錄的所有活動"
+			},
+			"projectExport": {
+				"label": "匯出專案資料",
+				"description": "匯出此專案的任務（含留言與活動）及文件"
+			},
+			"gitRead": {
+				"label": "檢視 Git",
+				"description": "查看連結至此專案的儲存庫"
+			},
+			"gitWrite": {
+				"label": "管理 Git",
+				"description": "連結與取消連結儲存庫、授予儲存庫存取權，並允許代理人推送變更"
+			},
+			"gitApprove": {
+				"label": "核准變更請求",
+				"description": "核准 Pull Request 與 Merge Request,即可滿足所需的審查。留言及要求變更只需「管理 Git」權限。"
+			},
+			"gitMerge": {
+				"label": "合併變更請求",
+				"description": "將 Pull Request 與 Merge Request 合併至其目標分支。平台上的分支保護規則仍然適用。"
+			},
+			"gitConnectionsManage": {
+				"label": "管理 Git 連線",
+				"description": "新增及移除僅供此專案使用的 GitHub Apps 與存取權杖。連結儲存庫仍需要 Git 寫入權限。"
+			}
+		},
+		"permissionGroups": {
+			"project": "專案",
+			"members": "成員",
+			"settings": "設定",
+			"tasks": "任務",
+			"sprints": "Sprint",
+			"views": "檢視",
+			"documents": "文件",
+			"aiAgents": "AI 代理人",
+			"conversations": "對話",
+			"environments": "環境",
+			"annotations": "標註",
+			"workflows": "自動化",
+			"plugins": "外掛",
+			"git": "Git"
+		}
+	},
+	"settings": {
+		"general": {
+			"title": "一般",
+			"avatar": {
+				"change": "變更頭像",
+				"remove": "移除頭像",
+				"uploading": "上傳中…",
+				"errors": {
+					"invalidType": "請選擇 PNG、JPEG、WEBP 或 GIF 圖片。",
+					"tooLarge": "圖片大小不得超過 5 MB。",
+					"uploadFailed": "上傳頭像失敗。請再試一次。",
+					"removeFailed": "移除頭像失敗。請再試一次。"
+				}
+			},
+			"projectNameLabel": "專案名稱",
+			"projectNamePlaceholder": "我的超棒專案",
+			"taskIdPrefixLabel": "任務 ID 前綴",
+			"taskIdPrefixHint": "例如：PACA → PACA-1、PACA-2…",
+			"taskIdPrefixPlaceholder": "PROJ",
+			"descriptionLabel": "描述",
+			"descriptionPlaceholder": "描述這個專案的內容…",
+			"saveChanges": "儲存變更",
+			"saved": "已儲存 ✓",
+			"noPermission": "您沒有權限編輯此專案。",
+			"errors": {
+				"nameTaken": "已存在使用此名稱的專案。",
+				"nameInvalid": "專案名稱空白或無效。",
+				"prefixTaken": "此前綴已被其他專案使用。",
+				"prefixInvalid": "前綴必須為 1–10 個大寫英文字母或數字（例如 PACA）。",
+				"updateFailed": "更新專案失敗，請再試一次。"
+			}
+		},
+		"roles": {
+			"title": "專案角色",
+			"description": "管理此專案成員的角色與權限。",
+			"newRole": "新增角色",
+			"noPermission": {
+				"title": "您沒有檢視角色的權限",
+				"description": "請專案管理員授予您 project.roles.read 權限。"
+			},
+			"editRole": "編輯角色",
+			"deleteRole": "刪除角色",
+			"rolesDefined_one": "已定義角色",
+			"rolesDefined_other": "已定義角色",
+			"permissionGrants": "所有角色合計的權限授予數量",
+			"empty": {
+				"title": "尚未定義任何角色",
+				"description": "建立您的第一個角色，開始為成員指派權限。",
+				"createRole": "建立角色"
+			},
+			"table": {
+				"name": "名稱",
+				"description": "描述",
+				"created": "建立時間"
+			},
+			"systemRolesNote": "從工作區共用的角色僅能在該工作區的角色設定中變更。",
+			"noDescription": "無描述"
+		},
+		"taskStatuses": {
+			"title": "任務狀態",
+			"description": "定義此專案中任務所經過的工作流程狀態。",
+			"newStatus": "新增狀態",
+			"reorderFailed": "儲存新順序失敗。請再試一次。",
+			"reorderInvalid": "狀態清單已在其他地方變更。請重新整理頁面後再試一次。",
+			"noPermission": {
+				"title": "您沒有權限檢視任務狀態",
+				"description": "請專案管理員授予您 project.settings.task_statuses.read 權限。"
+			},
+			"empty": {
+				"title": "尚未定義任何狀態",
+				"description": "建立狀態以定義此專案中任務的工作流程。",
+				"createStatus": "建立狀態"
+			},
+			"table": {
+				"name": "名稱",
+				"category": "類別",
+				"default": "預設"
+			},
+			"default": "預設",
+			"setAsDefault": "設為預設狀態",
+			"editStatus": "編輯狀態",
+			"deleteStatus": "刪除狀態",
+			"deleteDefaultDisabled": "無法刪除預設狀態。請先將其他狀態設為預設。"
+		},
+		"taskTypes": {
+			"title": "任務類型",
+			"description": "使用自訂類型為任務分類（例如 Bug、Feature、Story）。",
+			"newType": "新增類型",
+			"noPermission": {
+				"title": "您沒有權限檢視任務類型",
+				"description": "請專案管理員授予您 project.settings.task_types.read 權限。"
+			},
+			"empty": {
+				"title": "尚未定義任何任務類型",
+				"description": "建立類型，依性質為任務分類 —— 例如 Bug、Feature、Story。",
+				"createType": "建立類型"
+			},
+			"table": {
+				"icon": "圖示",
+				"name": "名稱",
+				"description": "描述",
+				"default": "預設"
+			},
+			"default": "預設",
+			"setAsDefault": "設為預設類型",
+			"editType": "編輯類型",
+			"deleteType": "刪除類型",
+			"deleteDefaultDisabled": "無法刪除預設類型。請先將其他類型設為預設。"
+		},
+		"customFields": {
+			"title": "自訂欄位",
+			"description": "定義專案層級的自訂任務欄位，以工作流程專屬的額外資料擴充任務。",
+			"newField": "新增自訂欄位",
+			"noPermission": {
+				"title": "您沒有權限檢視自訂欄位",
+				"description": "請專案管理員授予您 project.settings.custom_fields.read 權限。"
+			},
+			"empty": {
+				"title": "尚無自訂欄位",
+				"description": "自訂欄位可讓您擷取工作流程專屬的資料 —— 例如 Sprint、嚴重程度、發行標籤等。",
+				"createFirstField": "建立第一個欄位"
+			},
+			"table": {
+				"displayName": "顯示名稱",
+				"fieldKey": "欄位鍵",
+				"type": "類型",
+				"required": "必填",
+				"useInSearch": "用於搜尋"
+			},
+			"yes": "是",
+			"no": "否",
+			"editField": "編輯欄位",
+			"deleteField": "刪除欄位",
+			"cancel": "取消",
+			"saveChanges": "儲存變更",
+			"displayNameLabel": "顯示名稱",
+			"displayNamePlaceholder": "例如：Release Tag",
+			"fieldKeyLabel": "欄位鍵值",
+			"fieldKeyHint": "用作 API 與資料匯出中的識別碼。",
+			"fieldKeyImmutableHint": "欄位鍵值建立後無法變更。",
+			"fieldTypeLabel": "欄位類型",
+			"fieldTypeImmutableHint": "欄位類型建立後無法變更。",
+			"optionsLabel": "選項",
+			"addOptionPlaceholder": "新增選項…",
+			"addOption": "新增",
+			"optionColorLabel": "選項顏色",
+			"noColor": "無色彩",
+			"requiredLabel": "必填",
+			"requiredHint": "使用者在建立或編輯任務時必須填寫此欄位。",
+			"useInSearchLabel": "用於搜尋",
+			"useInSearchHint": "搜尋任務時也會比對此欄位的值。",
+			"fieldTypes": {
+				"text": "文字檔",
+				"number": "數字",
+				"date": "日期",
+				"checkbox": "核取方塊",
+				"select": "下拉選單",
+				"multiSelect": "多重選取",
+				"url": "URL",
+				"longText": "長文字"
+			},
+			"createDialog": {
+				"title": "建立自訂欄位",
+				"description": "定義新欄位，為此專案的任務擷取額外資料。",
+				"createField": "建立欄位",
+				"errors": {
+					"keyTaken": "此專案中已有使用相同鍵值的欄位。",
+					"keyInvalid": "欄位鍵值空白或無效。",
+					"nameInvalid": "顯示名稱空白或無效。",
+					"createFailed": "建立欄位失敗，請再試一次。"
+				}
+			},
+			"editDialog": {
+				"title": "編輯自訂欄位",
+				"description": "更新欄位設定。",
+				"errors": {
+					"nameInvalid": "顯示名稱空白或無效。",
+					"saveFailed": "儲存變更失敗，請再試一次。"
+				}
+			},
+			"deleteDialog": {
+				"title": "刪除自訂欄位",
+				"confirmTextPrefix": "刪除",
+				"confirmTextSuffix": "？此欄位中儲存的任務資料將會遺失。此動作無法復原。",
+				"deleteFailed": "刪除欄位失敗，請再試一次。",
+				"deleteField": "刪除欄位"
+			},
+			"rowsLabel": "可見行數",
+			"rowsHint": "編輯時顯示的行數（{{min}}–{{max}}）。"
+		},
+		"jev": {
+			"title": "Jev AI",
+			"description": "設定 AI 決策引擎 Jev 如何協助此專案。",
+			"credentials": {
+				"title": "提供者憑證",
+				"description": "連接您自有的 Jev 相容供應商 —— TypeSafe（預設）、OpenJev，或其他實作相同 API 的主機 —— 以啟用下列功能。",
+				"configuredBadge": "已設定",
+				"notConfiguredBadge": "尚未設定",
+				"apiKeyLabel": "API 金鑰",
+				"apiKeyPlaceholder": "請輸入 API 金鑰",
+				"apiKeyConfiguredPlaceholder": "留空以保留目前金鑰",
+				"baseUrlLabel": "主機（選填）",
+				"baseUrlPlaceholder": "https://api.typesafe.ai（預設）",
+				"modelLabel": "模型（選填）",
+				"modelPlaceholder": "jev-latest（預設）",
+				"saveButton": "儲存憑證",
+				"testButton": "測試連線",
+				"advancedLabel": "進階",
+				"testSuccess": "連線成功",
+				"testFailed": "無法連線。請檢查您的憑證後再試一次。"
+			},
+			"autofill": {
+				"title": "任務自動填入",
+				"description": "建立任務時，Jev 會填入建立者留空的下列欄位。",
+				"enabledLabel": "啟用自動填入",
+				"enabledHint": "任務建立後不久，Jev 會為空白欄位建議填入的值。",
+				"excludedFieldsLabel": "Jev 可設定的欄位",
+				"excludedFieldsHint": "關閉欄位即可防止 Jev 自動設定該欄位。",
+				"fieldImportance": "重要性",
+				"fieldTaskType": "任務類型",
+				"fieldStoryPoints": "故事點數",
+				"fieldTags": "標籤",
+				"fieldEpic": "Epic"
+			},
+			"autoAssign": {
+				"title": "任務自動指派",
+				"description": "讓 Jev 透過自動指派為任務挑選負責人。",
+				"scopeLabel": "Jev 可指派的對象",
+				"scopeAll": "所有成員",
+				"scopeHuman": "僅限人類成員",
+				"scopeHumanHint": "將 AI 代理人排除在外。"
+			},
+			"saveChanges": "儲存變更",
+			"saved": "已儲存 ✓",
+			"noPermission": "您沒有權限編輯此專案。",
+			"errors": {
+				"updateFailed": "更新設定失敗。請再試一次。"
+			},
+			"notConfigured": {
+				"title": "Jev 尚未設定",
+				"description": "在上方新增供應商憑證，即可解鎖任務自動填寫與自動指派功能。"
+			}
+		},
+		"dangerZone": {
+			"title": "危險區域",
+			"deleteProjectTitle": "刪除此專案",
+			"deleteProjectDescription": "永久刪除此專案及其所有資料。此操作無法復原。",
+			"deleteProjectButton": "刪除專案",
+			"deleteDialog": {
+				"title": "刪除專案",
+				"confirmTextPrefix": "此操作將永久刪除",
+				"confirmTextSuffix": "及其所有資料，包括成員、角色與互動。此操作無法復原。",
+				"typeToConfirmPrefix": "輸入",
+				"typeToConfirmSuffix": "以確認",
+				"deleteFailed": "刪除專案失敗。請再試一次。",
+				"cancel": "取消",
+				"deletePermanently": "永久刪除"
+			}
+		},
+		"export": {
+			"title": "匯出",
+			"description": "下載您專案的資料。匯出檔案會在背景產生，並保留 7 天。",
+			"recent": {
+				"title": "最近的匯出",
+				"empty": "尚無匯出紀錄。"
+			},
+			"status": {
+				"pending": "佇列中",
+				"processing": "產生中…",
+				"completed": "已就緒",
+				"failed": "失敗",
+				"expired": "已過期"
+			},
+			"rows": "任務：{{count}}",
+			"availableUntil": "可使用至 {{date}}",
+			"download": "下載",
+			"failedMessage": "無法產生匯出檔案。請再試一次。",
+			"errors": {
+				"inProgress": "此專案已有匯出作業正在進行。",
+				"requestFailed": "無法開始匯出。請再試一次。",
+				"downloadFailed": "無法下載匯出檔案。請再試一次。",
+				"expired": "此匯出已過期。請重新申請。"
+			},
+			"noPermission": {
+				"title": "你沒有匯出此專案的權限",
+				"description": "請向專案擁有者或管理員申請匯出權限。"
+			},
+			"archive": {
+				"title": "專案資料 (ZIP)",
+				"description": "每項任務匯出為 CSV，留言與活動紀錄分別匯出為獨立的 CSV 檔案，說明文件則匯出為 Markdown 檔案。",
+				"button": "匯出專案",
+				"inProgress": "匯出中…"
+			}
+		},
+		"blockingLinks": {
+			"title": "請先完成阻擋任務",
+			"description": "當阻擋該任務的另一項任務尚未完成時，該任務無法移動至完成狀態。適用於看板、任務詳細資訊、自動化與 API。",
+			"updateFailed": "無法更新此設定。"
+		}
+	},
+	"taskStatuses": {
+		"deleteDialog": {
+			"title": "刪除狀態",
+			"confirmTextPrefix": "刪除",
+			"confirmTextSuffix": "?使用此狀態的任務將失去其狀態。此動作無法復原。",
+			"deleteFailed": "刪除狀態失敗。請再試一次。",
+			"isDefault": "無法刪除預設狀態。請先將其他狀態設為預設。",
+			"inUseByAutomation": "此狀態已被自動化規則使用。請先更新或移除該規則。",
+			"cancel": "取消",
+			"deleteStatus": "刪除狀態"
+		},
+		"formDialog": {
+			"editTitle": "編輯狀態",
+			"createTitle": "建立狀態",
+			"editDescription": "更新此工作流程狀態。",
+			"createDescription": "將新狀態新增至專案工作流程。",
+			"nameLabel": "名稱",
+			"namePlaceholder": "例如：審核中",
+			"categoryLabel": "類別",
+			"colorLabel": "色彩",
+			"customColorTitle": "自訂色彩",
+			"cancel": "取消",
+			"saveChanges": "儲存變更",
+			"createStatus": "建立狀態",
+			"errors": {
+				"nameInvalid": "狀態名稱空白或無效。",
+				"categoryInvalid": "選取的類別無效。",
+				"saveFailed": "儲存狀態失敗。請再試一次。"
+			}
+		}
+	},
+	"team": {
+		"title": "團隊",
+		"subtitle": "管理專案成員與角色",
+		"addMember": "新增成員",
+		"memberCount_one": "{{count}} 位成員",
+		"memberCount_other": "{{count}} 位成員",
+		"noPermission": {
+			"title": "你沒有檢視成員的權限",
+			"description": "請向專案管理員申請 project.members.read 權限。"
+		},
+		"empty": {
+			"title": "尚無成員",
+			"description": "將隊友或 AI 代理人加入此專案，即可開始使用。",
+			"addFirstMember": "新增第一位成員"
+		},
+		"addMemberDialog": {
+			"title": "新增成員",
+			"description": "選取一位使用者，並為其指派這個專案中的角色。",
+			"modeUser": "使用者",
+			"modeAgent": "AI 代理人",
+			"userLabel": "使用者",
+			"agentLabel": "代理人",
+			"noAgentsAvailable": "沒有可邀請的全域代理人。",
+			"change": "變更",
+			"searchPlaceholder": "依名稱或使用者名稱搜尋…",
+			"noUsersMatch": "沒有符合搜尋條件的使用者。",
+			"noUsersAvailable": "沒有可新增的使用者。",
+			"loadingMore": "載入中…",
+			"roleLabel": "角色",
+			"cancel": "取消",
+			"addMember": "新增成員",
+			"errors": {
+				"addFailed": "新增成員失敗，請再試一次。",
+				"alreadyAdded": "此使用者或代理人已是專案成員。",
+				"roleForbidden": "您沒有權限指派其中一個角色。",
+				"roleNotFound": "該角色已不存在，請選擇其他角色。"
+			},
+			"modeServiceAccount": "服務帳號",
+			"serviceAccountLabel": "服務帳號",
+			"noServiceAccountsAvailable": "沒有可新增的服務帳號。",
+			"searchAgentsPlaceholder": "依名稱或帳號搜尋…",
+			"noAgentsMatch": "沒有符合搜尋條件的代理人。",
+			"searchServiceAccountsPlaceholder": "依名稱或描述搜尋…",
+			"noServiceAccountsMatch": "沒有符合搜尋條件的服務帳號。"
+		},
+		"roleChip": {
+			"changeRole": "變更角色",
+			"dialogDescription": "選擇 {{name}} 的角色。成員至少需保留一個角色。",
+			"assign": "指派角色",
+			"assigning": "指派中…",
+			"errors": {
+				"memberNotFound": "此成員已不在該專案中。",
+				"roleForbidden": "您沒有權限指派或移除其中一個角色。",
+				"roleNotFound": "該角色已不存在。",
+				"changeFailed": "變更角色失敗。"
+			}
+		},
+		"memberRow": {
+			"removeMember": "移除成員",
+			"agentBadge": "代理人",
+			"actions": "成員動作",
+			"serviceAccountBadge": "服務帳號"
+		},
+		"descriptionChip": {
+			"edit": "編輯描述",
+			"title": "描述",
+			"hint": "當 Jev 在 Auto 模式下決定是否指派任務給這位成員時，會看到此說明。",
+			"placeholder": "這個人負責什麼工作？",
+			"save": "儲存",
+			"saveFailed": "儲存說明失敗。"
+		},
+		"removeDialog": {
+			"title": "移除成員",
+			"removePrefix": "移除",
+			"fromInfix": "自",
+			"confirmSuffix": "？該成員將立即失去存取權限。",
+			"removeFailed": "移除成員失敗，請再試一次。",
+			"cancel": "取消",
+			"remove": "移除"
+		},
+		"filters": {
+			"searchPlaceholder": "依名稱或使用者名稱搜尋…",
+			"searchLabel": "搜尋成員",
+			"roleLabel": "依角色篩選",
+			"allRoles": "全部",
+			"clearSearch": "清除搜尋",
+			"showingOf": "顯示 {{shown}} / {{total}}"
+		},
+		"noMatch": {
+			"title": "沒有符合的成員",
+			"description": "請嘗試其他搜尋字詞或角色篩選條件。",
+			"clear": "清除所有篩選"
+		}
+	},
+	"aiChat": {
+		"chatWithAgent": "與 AI 代理人對話",
+		"newConversation": "新對話",
+		"agentLabel": "代理人",
+		"selectAgentPlaceholder": "選擇代理人…",
+		"selectAgentFirst": "請先選擇代理人。",
+		"noAgentsAvailable": "目前尚無可用的代理人。",
+		"autoAgent": "自動",
+		"resolvingAgent": "正在選擇代理人…"
+	},
+	"taskTypes": {
+		"deleteDialog": {
+			"title": "刪除任務類型",
+			"confirmTextPrefix": "刪除",
+			"confirmTextSuffix": "？使用這個類型的任務將失去其類型指派。此操作無法復原。",
+			"deleteFailed": "刪除任務類型失敗，請再試一次。",
+			"isDefault": "無法刪除預設類型。請先將其他類型設為預設。",
+			"isSystem": "系統類型無法刪除。",
+			"cancel": "取消",
+			"deleteType": "刪除類型"
+		},
+		"formDialog": {
+			"editTitle": "編輯任務類型",
+			"createTitle": "建立任務類型",
+			"editDescription": "更新此任務類型。",
+			"createDescription": "新增類型以分類此專案中的任務。",
+			"nameLabel": "名稱",
+			"namePlaceholder": "例如：Bug、Feature、Story",
+			"iconLabel": "圖示",
+			"optional": "（選填）",
+			"clear": "清除",
+			"colorLabel": "色彩",
+			"customColorTitle": "自訂色彩",
+			"descriptionLabel": "描述",
+			"descriptionPlaceholder": "描述何時使用此類型…",
+			"cancel": "取消",
+			"saveChanges": "儲存變更",
+			"createType": "建立類型",
+			"errors": {
+				"nameInvalid": "類型名稱空白或無效。",
+				"nameReserved": "該名稱已保留給內建類型使用。",
+				"saveFailed": "儲存任務類型失敗，請再試一次。",
+				"isSystem": "系統類型無法編輯。"
+			}
+		}
+	},
+	"taskDetail": {
+		"common": {
+			"empty": "空白",
+			"dash": "—",
+			"unassigned": "未指派",
+			"none": "無"
+		},
+		"notFound": {
+			"title": "找不到任務",
+			"description": "此任務可能已被刪除，或連結無效。",
+			"ariaLabel": "任務詳細資訊",
+			"backToProject": "返回專案",
+			"projectFallback": "專案"
+		},
+		"noPermission": {
+			"title": "您沒有權限檢視此任務",
+			"description": "請專案管理員授予您 tasks.read 權限。"
+		},
+		"header": {
+			"created": "建立於 {{date}}",
+			"copied": "已複製！",
+			"share": "分享",
+			"taskActions": "任務操作",
+			"delete": "刪除",
+			"closeTaskDetail": "關閉任務詳細資訊",
+			"deleteDialog": {
+				"title": "刪除任務？",
+				"description": "這將永久刪除「{{title}}」及其所有資料。此操作無法復原。",
+				"cancel": "取消",
+				"delete": "刪除"
+			}
+		},
+		"properties": {
+			"title": "屬性",
+			"status": "狀態",
+			"dates": "日期",
+			"type": "類型",
+			"assignees": "負責人",
+			"autoAssign": "自動",
+			"importance": "重要性",
+			"none": "無",
+			"storyPoints": "故事點數",
+			"tags": "標籤",
+			"reporter": "回報人",
+			"sprint": "Sprint",
+			"productBacklog": "產品待辦清單",
+			"sprintNotStarted": "（尚未開始）",
+			"epic": "Epic",
+			"viewEpic": "檢視史詩",
+			"removeEpic": "移除史詩",
+			"parent": "上層",
+			"viewParent": "檢視上層",
+			"removeParent": "移除上層",
+			"addFields": "新增欄位",
+			"sprintGroup": {
+				"active": "進行中",
+				"planned": "即將開始",
+				"completed": "已完成"
+			}
+		},
+		"description": {
+			"title": "描述",
+			"writeWithAI": "使用 AI 撰寫",
+			"writeWithAIDialog": {
+				"searchAgents": "搜尋代理人…",
+				"title": "使用 AI 撰寫",
+				"description": "選取代理人來撰寫任務描述。",
+				"noAgents": "此專案尚未設定任何代理人。",
+				"cancel": "取消",
+				"starting": "啟動中...",
+				"writeButton": "撰寫描述"
+			}
+		},
+		"subtasks": {
+			"title": "子任務",
+			"addButton": "新增子任務",
+			"titlePlaceholder": "子任務標題…",
+			"empty": "尚無子任務",
+			"loadMore": "載入更多子任務",
+			"loadingMore": "載入更多…"
+		},
+		"links": {
+			"title": "已連結的任務",
+			"addButton": "新增連結",
+			"removeLink": "移除連結",
+			"empty": "尚無已連結的任務",
+			"errors": {
+				"alreadyExists": "此連結已存在。",
+				"cannotLinkSelf": "任務無法連結至自身。",
+				"crossProject": "任務只能在同一個專案內連結。",
+				"createFailed": "新增連結失敗。請再試一次。",
+				"notFound": "此連結已被移除。",
+				"deleteFailed": "移除連結失敗。請再試一次。",
+				"updateFailed": "更新已連結的任務失敗。請再試一次。",
+				"cycle": "這些任務會形成互相阻擋的迴圈。"
+			},
+			"types": {
+				"blocks": "阻擋",
+				"isBlockedBy": "被阻擋",
+				"relatesTo": "關聯至",
+				"duplicates": "重複",
+				"isDuplicatedBy": "被重複"
+			},
+			"loadMore": "載入更多連結",
+			"loadingMore": "載入更多…"
+		},
+		"attachments": {
+			"title": "附件",
+			"uploadLabel": "上傳附件",
+			"dropZoneTitle": "將檔案拖放到此處即可上傳",
+			"dropZoneSubtitle": "或點擊以瀏覽",
+			"previewLabel": "預覽 {{fileName}}",
+			"downloadLabel": "下載 {{fileName}}",
+			"deleteLabel": "刪除 {{fileName}}",
+			"unitBytes_one": "{{count}} B",
+			"unitBytes_other": "{{count}} B",
+			"unitKilobytes": "{{value}} KB",
+			"unitMegabytes": "{{value}} MB",
+			"errors": {
+				"invalid": "無法上傳該檔案。請選擇其他檔案。",
+				"uploadFailed": "檔案上傳失敗，請再試一次。",
+				"notFound": "此附件已被刪除。",
+				"deleteFailed": "刪除附件失敗，請再試一次。"
+			}
+		},
+		"addFieldDialog": {
+			"title": "建立自訂欄位",
+			"displayNameLabel": "顯示名稱",
+			"displayNamePlaceholder": "例如：Release Tag",
+			"fieldKeyLabel": "欄位鍵值",
+			"fieldKeyPlaceholder": "release_tag",
+			"fieldTypeLabel": "欄位類型",
+			"requiredLabel": "必填",
+			"cancel": "取消",
+			"creating": "建立中…",
+			"createField": "建立欄位",
+			"fieldTypes": {
+				"text": "文字檔",
+				"number": "數字",
+				"date": "日期",
+				"checkbox": "核取方塊",
+				"select": "下拉選單",
+				"multiSelect": "多重選取",
+				"url": "URL",
+				"longText": "長文字"
+			}
+		},
+		"addTaskLinkModal": {
+			"title": "連結任務",
+			"relationship": "關聯",
+			"searchPlaceholder": "依標題或編號搜尋任務...",
+			"loadingTasks": "載入任務中…",
+			"noTasksFound": "找不到任務",
+			"loadError": "無法載入任務，請再試一次。",
+			"linkTypes": {
+				"blocks": {
+					"label": "阻擋",
+					"description": "此任務必須在另一個任務之前完成"
+				},
+				"isBlockedBy": {
+					"label": "被阻擋",
+					"description": "此任務在另一個任務完成前無法開始"
+				},
+				"relatesTo": {
+					"label": "相關",
+					"description": "這些任務彼此相關，但沒有依賴關係"
+				},
+				"duplicates": {
+					"label": "重複",
+					"description": "此任務是另一個任務的重複項"
+				}
+			}
+		},
+		"propertyField": {
+			"dateEditor": {
+				"datePlaceholder": "日期",
+				"clearDate": "清除日期",
+				"startDate": "開始日期",
+				"dueDate": "到期日",
+				"clearDates": "清除日期"
+			},
+			"storyPointsEditor": {
+				"decrease": "減少故事點",
+				"increase": "增加故事點"
+			},
+			"tagsEditor": {
+				"addTag": "新增標籤",
+				"addTagPlaceholder": "新增標籤..."
+			},
+			"multiSelectEditor": {
+				"addOption": "新增選項"
+			}
+		},
+		"panel": {
+			"priority": "優先順序",
+			"assignee": "指派對象",
+			"assigned": "被指派",
+			"sprint": "Sprint",
+			"created": "建立時間",
+			"updated": "更新時間"
+		},
+		"activity": {
+			"none": "無",
+			"system": "系統",
+			"created": "建立了此任務",
+			"deleted": "刪除了此任務",
+			"updated": "更新了此任務",
+			"changedStatus": "將狀態從「{{oldVal}}」變更為「{{newVal}}」",
+			"setStatus": "將狀態設為「{{newVal}}」",
+			"clearedStatus": "清除了狀態",
+			"changedType": "將類型從「{{oldVal}}」變更為「{{newVal}}」",
+			"setType": "將類型設為「{{newVal}}」",
+			"clearedType": "清除了類型",
+			"renamed": "將名稱從「{{oldVal}}」重新命名為「{{newVal}}」",
+			"setTitle": "將標題設為「{{newVal}}」",
+			"changedPriority": "將優先順序從 {{oldVal}} 變更為 {{newVal}}",
+			"setPriority": "將優先順序設為 {{newVal}}",
+			"changedAssignee": "將負責人從 {{oldName}} 變更為 {{newName}}",
+			"assignedTo": "指派給 {{newName}}",
+			"removedAssignee": "移除了負責人 {{oldName}}",
+			"changedReporter": "將回報者從 {{oldName}} 變更為 {{newName}}",
+			"setReporter": "將回報者設為 {{newName}}",
+			"removedReporter": "移除了回報者 {{oldName}}",
+			"movedSprint": "從 Sprint「{{oldSprint}}」移動至「{{newSprint}}」",
+			"addedToSprint": "已加入 Sprint「{{newSprint}}」",
+			"removedFromSprint": "已從 Sprint「{{oldSprint}}」移除",
+			"setParentTask": "設定了上層任務",
+			"removedParentTask": "移除了上層任務",
+			"changedDueDate": "將到期日從 {{oldVal}} 變更為 {{newVal}}",
+			"setDueDate": "將到期日設為 {{newVal}}",
+			"removedDueDate": "移除了到期日",
+			"changedStartDate": "將開始日期從 {{oldVal}} 變更為 {{newVal}}",
+			"setStartDate": "將開始日期設為 {{newVal}}",
+			"removedStartDate": "移除了開始日期",
+			"updatedDescription": "更新了描述",
+			"updatedTags": "更新了標籤",
+			"updatedCustomFields": "更新了自訂欄位",
+			"updatedField": "更新了 {{field}}",
+			"addedAttachment": "新增了附加檔案",
+			"addedAttachmentNamed": "新增了附加檔案：{{fileName}}",
+			"removedAttachment": "移除了附加檔案",
+			"removedAttachmentNamed": "移除了附加檔案：{{fileName}}",
+			"linkTypeBlocks": "阻擋",
+			"linkTypeRelatedTo": "關聯至",
+			"linkTypeDuplicates": "重複",
+			"addedTaskLink": "新增了任務連結（{{linkType}}）",
+			"removedTaskLink": "移除了任務連結",
+			"startedAiSession": "開始了 AI 工作階段",
+			"watchSession": "觀看工作階段",
+			"madeChange": "進行了變更",
+			"descriptionChangeDiff": "描述變更差異",
+			"autoAssignSkippedLowConfidence": "無法以足夠的信心選出負責人（信心度 {{confidence}}%）— 將任務保持為未指派",
+			"autoAssignSkipped": "已略過自動指派 — 任務保持未指派"
+		},
+		"searchableList": {
+			"searchPlaceholder": "搜尋…",
+			"noResults": "沒有符合的結果",
+			"options": "選項"
+		},
+		"git": {
+			"branches": "分支",
+			"pullRequests": "Pull requests",
+			"linkBranch": "連結分支",
+			"newBranch": "新增分支",
+			"linkPullRequest": "連結 Pull Request",
+			"noBranches": "尚未連結任何分支。",
+			"noPullRequests": "尚未連結任何 Pull Request。",
+			"by": "由 {{author}}",
+			"unlink": "解除連結",
+			"unlinkPullRequest": "取消連結 Pull Request {{name}}",
+			"unlinkBranch": "取消連結分支 {{name}}",
+			"copyCheckout": "複製 checkout 指令",
+			"copy": "複製",
+			"copied": "已複製",
+			"state": {
+				"open": "開啟",
+				"draft": "草稿",
+				"merged": "已合併",
+				"closed": "已關閉"
+			},
+			"ci": {
+				"passing": "CI 通過",
+				"failing": "CI 失敗",
+				"pending": "CI 執行中",
+				"failingNames": "失敗：{{names}}",
+				"counts": "已通過 {{passed}}/{{total}} 項檢查"
+			},
+			"forms": {
+				"selectRepository": "選取儲存庫…",
+				"cancel": "取消",
+				"pullRequest": "Pull Request",
+				"pullRequestHint": "貼上 Pull Request 的連結，或輸入其編號。",
+				"willLink": "將連結來自 {{repository}} 的 {{what}}",
+				"repository": "儲存庫",
+				"linkPullRequest": "連結 Pull Request",
+				"existingBranch": "現有分支",
+				"branchHint": "輸入分支名稱，或貼上其連結。",
+				"linkBranch": "連結分支",
+				"branchType": "類型",
+				"branchName": "分支名稱",
+				"branchFrom": "分支來源",
+				"branchFromHint": "選填 — 預設為儲存庫的預設分支。",
+				"createBranch": "建立分支",
+				"orLocally": "或在本機建立"
+			},
+			"errors": {
+				"notFound": "在該儲存庫中找不到。",
+				"rejected": "Git 平台拒絕了對此儲存庫的請求。",
+				"unavailable": "Git 服務提供者暫時無法使用。請再試一次。",
+				"noIdentity": "沒有任何 Git 身分可對此儲存庫執行操作。",
+				"forbidden": "您沒有權限執行此操作。",
+				"generic": "發生錯誤，請再試一次。",
+				"repoNotLinked": "「{{repository}}」尚未連結至此專案。",
+				"selectRepository": "請選取儲存庫。",
+				"invalidNumber": "請輸入編號或貼上連結。",
+				"branchRequired": "請輸入分支名稱或貼上連結。",
+				"createRefused": "平台無法建立該分支（名稱可能已被使用或無效）。"
+			}
+		}
+	},
+	"portForwardDetail": {
+		"notFound": {
+			"title": "找不到連接埠轉送",
+			"description": "此連接埠轉送可能已被刪除，或連結無效。",
+			"ariaLabel": "連接埠轉送詳細資料",
+			"backToEnvironment": "返回環境"
+		},
+		"noPermission": {
+			"title": "您沒有此環境的存取權限",
+			"description": "請向專案管理員申請存取權限，才能檢視此連接埠轉送。"
+		},
+		"tabs": {
+			"overview": "總覽",
+			"comments": "留言"
+		},
+		"overview": {
+			"containerPort": "容器連接埠 {{port}}",
+			"hostPort": "主機連接埠",
+			"unassigned": "尚未指派",
+			"createdAt": "建立於 {{date}}",
+			"open": "開啟",
+			"delete": "刪除",
+			"deleteDialog": {
+				"title": "刪除連接埠轉送？",
+				"description_one": "這也會刪除透過此連接埠轉送建立的 {{count}} 則留言。此動作無法復原。",
+				"description_other": "這也會刪除透過此連接埠轉送建立的 {{count}} 則留言。此動作無法復原。",
+				"cancel": "取消",
+				"confirm": "刪除"
+			}
+		},
+		"comments": {
+			"empty": "尚無留言。安裝 Paca 瀏覽器外掛，即可直接在這個連接埠轉送預覽的元素上留言。",
+			"status": {
+				"open": "開啟",
+				"resolved": "已解決"
+			},
+			"replyCount_one": "{{count}} 則回覆",
+			"replyCount_other": "{{count}} 則回覆",
+			"resolve": "解決",
+			"reopen": "重新開啟",
+			"createTask": "建立任務",
+			"taskCreated": "任務已建立",
+			"errors": {
+				"alreadyHasTask": "已為此留言建立任務。",
+				"creationInProgress": "此留言的任務建立作業已在進行中。",
+				"createTaskFailed": "建立任務失敗，請再試一次。"
+			}
+		}
+	},
+	"commentDetail": {
+		"notFound": {
+			"title": "找不到留言",
+			"description": "此留言可能已被刪除，或連結無效。",
+			"ariaLabel": "留言詳細資訊",
+			"backToPortForward": "返回連接埠轉送"
+		},
+		"noPermission": {
+			"title": "你沒有權限檢視此留言",
+			"description": "請向專案管理員申請 annotations.read 權限。"
+		},
+		"header": {
+			"createdAt": "於 {{date}} 留言"
+		},
+		"context": {
+			"title": "上下文",
+			"pagePath": "頁面",
+			"elementSelector": "元素選擇器",
+			"accessibleName": "無障礙名稱",
+			"consoleErrors": "主控台錯誤",
+			"noConsoleErrors": "未擷取到主控台錯誤",
+			"failedRequests": "失敗的要求",
+			"noFailedRequests": "未擷取到失敗的要求"
+		},
+		"thread": {
+			"replyPlaceholder": "撰寫回覆…",
+			"reply": "回覆",
+			"errors": {
+				"bodyEmpty": "回覆不能空白。",
+				"replyFailed": "發佈回覆失敗，請再試一次。"
+			}
+		},
+		"actions": {
+			"create": "建立",
+			"createConversation": "建立對話",
+			"copyLink": "複製連結",
+			"linkCopied": "已複製！"
+		}
+	},
+	"epicPicker": {
+		"searchPlaceholder": "搜尋史詩…",
+		"noEpicsFound": "找不到符合的史詩",
+		"noEpicsYet": "此專案尚無 Epic",
+		"loadingMore": "載入中…"
+	},
+	"board": {
+		"agentQueued": {
+			"named": "{{name}} 的佇列中有此任務",
+			"unnamed": "代理人的佇列中有此任務"
+		},
+		"agentWorking": {
+			"named": "{{name}} 正在處理此任務",
+			"unnamed": "代理人正在處理此任務"
+		},
+		"common": {
+			"none": "無"
+		},
+		"view": {
+			"noTasks": "沒有任務",
+			"loading": "載入中…",
+			"viewMore": "查看更多",
+			"expandColumn": "展開欄位",
+			"collapseColumn": "收合欄位"
+		},
+		"taskCard": {
+			"unassigned": "未指派",
+			"priorityLabel": "優先順序",
+			"reporterTitle": "回報人",
+			"epicLabel": "Epic",
+			"noEpic": "無 Epic",
+			"storyPointsTitle": "故事點數",
+			"moveLeft": "移至上一欄",
+			"moveRight": "移至下一欄"
+		},
+		"taskContextMenu": {
+			"open": "開啟任務",
+			"moveTo": "移動至",
+			"status": "狀態",
+			"assignee": "指派對象",
+			"unassigned": "未指派",
+			"type": "類型",
+			"priority": "優先順序",
+			"epic": "Epic",
+			"noEpic": "無 Epic",
+			"copyId": "複製任務 ID（{{id}}）",
+			"copyLink": "複製連結",
+			"delete": "刪除任務"
+		},
+		"listGroup": {
+			"columnHeaders": {
+				"id": "ID",
+				"title": "標題"
+			},
+			"loading": "載入中…",
+			"viewMore": "查看更多",
+			"startSprint": "開始 Sprint",
+			"newSprint": "新增 Sprint",
+			"noTasks": "沒有任務"
+		},
+		"taskRow": {
+			"columnHeaders": {
+				"type": "類型",
+				"importance": "重要性",
+				"storyPoints": "SP",
+				"status": "狀態",
+				"assignee": "指派對象",
+				"reporter": "回報人",
+				"startDate": "開始日期",
+				"dueDate": "到期日",
+				"epic": "Epic",
+				"created": "建立時間",
+				"waiting": "等待中",
+				"tags": "標籤"
+			},
+			"unassigned": "未指派",
+			"noEpic": "無 Epic"
+		},
+		"addTaskRow": {
+			"addTask": "新增任務",
+			"placeholder": "任務標題…",
+			"cancel": "取消",
+			"create": "建立"
+		},
+		"taskTypeSelector": {
+			"noType": "—"
+		},
+		"backlog": {
+			"title": "產品待辦清單",
+			"description": "所有未指派至 Sprint 的工作項目。"
+		},
+		"subtasks": {
+			"expand": "展開 {{n}} 個子任務",
+			"collapse": "收合 {{n}} 個子任務",
+			"progress": "已完成 {{n}} 個子任務中的 {{done}} 個",
+			"loading": "正在載入子任務",
+			"loadError": "無法載入子任務。",
+			"retry": "重試",
+			"matching": "{{total}} 個子任務中有 {{n}} 個符合目前的篩選條件",
+			"noMatch": "沒有子任務符合目前的篩選條件",
+			"loadMore": "載入更多子任務",
+			"add": "新增子任務",
+			"addPlaceholder": "子任務標題"
+		}
+	},
+	"conversationsPage": {
+		"back": "返回",
+		"title": "對話",
+		"triggerChat": "聊天",
+		"triggerWriteDescription": "撰寫描述",
+		"triggerTask": "任務",
+		"triggerAutomation": "自動化",
+		"usageTitle": "{{tokens}} 個 token · {{cost}}",
+		"prOpened": "PR 已開啟",
+		"moreActions": "更多動作",
+		"openTask": "開啟任務",
+		"rename": {
+			"menuLabel": "重新命名",
+			"dialogTitle": "重新命名對話",
+			"placeholder": "對話名稱",
+			"cancel": "取消",
+			"confirm": "重新命名",
+			"renaming": "正在重新命名…",
+			"error": "重新命名對話失敗，請再試一次。"
+		},
+		"delete": {
+			"menuLabel": "刪除",
+			"dialogTitle": "刪除對話？",
+			"dialogDescription": "將永久刪除「{{title}}」及其歷史記錄。此操作無法復原。",
+			"cancel": "取消",
+			"confirm": "刪除",
+			"error": "無法刪除對話，請再試一次。"
+		},
+		"filters": {
+			"searchAgents": "搜尋代理人…",
+			"title": "篩選器",
+			"agent": "代理人",
+			"status": "狀態",
+			"type": "類型",
+			"dateRange": "日期範圍",
+			"searchPlaceholder": "搜尋訊息…",
+			"dateFrom": "開始",
+			"dateTo": "結束",
+			"clearAll": "清除所有篩選",
+			"interruptedOnly": "僅顯示已中斷的執行"
+		},
+		"list": {
+			"noPermission": {
+				"title": "您沒有檢視對話的權限",
+				"description": "請要求專案管理員授予您 conversations.read 權限。"
+			},
+			"empty": {
+				"title": "尚無對話",
+				"description": "當任務指派給代理人，或有人傳送訊息給代理人時，即會開始對話。"
+			},
+			"emptyFiltered": {
+				"title": "沒有符合條件的對話",
+				"description": "請嘗試調整或清除篩選條件。"
+			}
+		},
+		"detail": {
+			"empty": {
+				"title": "未選取對話",
+				"description": "請從清單中選取對話以檢視內容。"
+			}
+		}
+	},
+	"layout": {
+		"shell": {
+			"newSprint": "新增 Sprint",
+			"renameView": "重新命名檢視",
+			"deleteView": "刪除檢視",
+			"searchTasksPlaceholder": "搜尋任務…",
+			"assigneeQuickFilter": {
+				"label": "依受指派人篩選",
+				"filterBy": "依 {{name}} 篩選",
+				"unassigned": "未指派",
+				"more": "顯示更多 {{count}} 個",
+				"clear": "清除"
+			},
+			"quickFilters": {
+				"label": "快速篩選",
+				"type": "類型",
+				"status": "狀態",
+				"epic": "Epic",
+				"noEpic": "無 Epic",
+				"loadMoreEpics": "載入更多史詩任務",
+				"clear": "清除所有篩選",
+				"assignee": "指派對象",
+				"sprint": "Sprint",
+				"priority": "優先順序",
+				"tags": "標籤",
+				"startDate": "開始日期",
+				"dueDate": "到期日",
+				"storyPoints": "故事點數"
+			},
+			"pluginNotAvailable": "外掛無法使用",
+			"columnsTruncated": "僅顯示前 {{max}} 欄；有些任務不屬於任何欄。請使用篩選條件縮小檢視範圍，以查看其餘任務。",
+			"viewErrors": {
+				"isLastView": "這是最後一個檢視，無法刪除。",
+				"deleteFailed": "刪除檢視失敗，請再試一次。",
+				"reorderInvalid": "檢視清單已在其他地方變更。請重新整理頁面後再試一次。",
+				"reorderFailed": "重新排序檢視失敗，請再試一次。"
+			}
+		},
+		"viewSettings": {
+			"viewSettingsAriaLabel": "檢視設定",
+			"title": "檢視設定",
+			"onlyVisibleToYou": "僅您可見",
+			"chooseFields": "選擇欄位",
+			"back": "← 返回",
+			"clearFilters": "清除所有篩選",
+			"display": "顯示",
+			"filters": "篩選器",
+			"noSelection": "—",
+			"titleField": "標題",
+			"fieldsLabel": "欄位",
+			"columnByLabel": "分欄依據",
+			"swimlanesLabel": "泳道",
+			"sortByLabel": "排序依據",
+			"fieldSumLabel": "欄位總和",
+			"initialSizeLabel": "初始大小",
+			"perPageLabel": "每頁筆數",
+			"sprintsLabel": "Sprint",
+			"statusesLabel": "狀態",
+			"assigneesLabel": "負責人",
+			"taskTypesLabel": "任務類型",
+			"startDateLabel": "開始日期",
+			"dueDateLabel": "到期日",
+			"importanceLabel": "重要性",
+			"storyPointsLabel": "故事點數",
+			"tagsLabel": "標籤",
+			"reset": "重設",
+			"saving": "儲存中…",
+			"save": "儲存",
+			"saveOnlyForMe": "僅為我儲存",
+			"saveForEveryone": "為所有人儲存",
+			"sprintFilter": {
+				"noSprints": "無 Sprint",
+				"allSprints": "所有 Sprint"
+			},
+			"statusFilter": {
+				"noStatuses": "無狀態",
+				"allStatuses": "所有狀態",
+				"clear": "清除",
+				"all": "全部"
+			},
+			"assigneeFilter": {
+				"allAssignees": "所有指派對象",
+				"noMembers": "無成員",
+				"unassigned": "未指派"
+			},
+			"taskTypeFilter": {
+				"normalTypes": "一般類型",
+				"allNormalTypesDynamic": "所有一般類型（動態）",
+				"systemTypes": "系統類型",
+				"noTaskTypes": "無任務類型"
+			},
+			"customFieldFilter": {
+				"allValues": "所有值",
+				"noOptions": "無選項",
+				"min": "最小值",
+				"max": "最高",
+				"containsPlaceholder": "包含…"
+			},
+			"importanceFilter": {
+				"allLevels": "所有層級"
+			},
+			"tagsFilter": {
+				"addTag": "新增標籤",
+				"addTagPlaceholder": "新增標籤..."
+			},
+			"subtasksLabel": "子任務",
+			"subtasksCollapsed": "巢狀顯示，摺疊",
+			"subtasksExpanded": "巢狀顯示，展開",
+			"subtasksHidden": "隱藏（扁平清單）",
+			"ganttDependenciesLabel": "相依性箭頭",
+			"ganttDependenciesShown": "顯示",
+			"ganttDependenciesHidden": "隱藏",
+			"calendarDateFieldLabel": "日期",
+			"calendarDateFieldStartAndDue": "開始至截止日期",
+			"calendarDateFieldStartDate": "開始日期",
+			"calendarDateFieldDueDate": "到期日",
+			"unsavedBadge": "未儲存的變更",
+			"unsavedTitle": "捨棄未儲存的變更？",
+			"unsavedDescription": "您已變更此檢視的設定，但尚未儲存。請儲存變更，或捨棄變更以回到上次儲存的設定。",
+			"keepEditing": "繼續編輯",
+			"discard": "捨棄",
+			"quickFiltersTab": "快速篩選",
+			"quickFiltersHelp": "選擇要顯示在此檢視上方快速篩選列中的欄位，並可拖曳以重新排序。",
+			"quickFiltersDefault": "使用預設欄位"
+		},
+		"gantt": {
+			"taskColumnLabel": "任務",
+			"noTasksToDisplay": "沒有可顯示的任務",
+			"noDatesSet": "未設定日期",
+			"dateRangeTooltip": "{{start}} → {{end}}",
+			"startDateTooltip": "開始：{{date}}",
+			"dueDateTooltip": "截止：{{date}}",
+			"loading": "載入中…",
+			"viewMore": "查看更多",
+			"zoomLabel": "縮放",
+			"zoom": {
+				"day": "日",
+				"week": "週",
+				"month": "月",
+				"quarter": "季",
+				"year": "年"
+			},
+			"today": "今天",
+			"jumpToToday": "移至今天",
+			"quarterLabel": "Q{{n}}",
+			"startsBeforeBlocker": "在「{{title}}」結束前開始",
+			"resizeStart": "拖曳以變更開始日期",
+			"resizeEnd": "拖曳以變更到期日",
+			"rescheduled": "已重新排程「{{title}}」",
+			"undo": "復原",
+			"rescheduleFailed": "無法重新排程任務"
+		},
+		"calendar": {
+			"modeLabel": "檢視",
+			"mode": {
+				"month": "月",
+				"week": "週",
+				"day": "日"
+			},
+			"previous": "上一則",
+			"next": "下一步",
+			"today": "今天",
+			"jumpToToday": "移至今天",
+			"noDate": "無日期",
+			"noDateHint": "未設定此行事曆所需日期的任務。",
+			"noDateHintDrag": "未設定此行事曆所需日期的任務。拖曳任務至某一天即可排程。",
+			"noUndatedTasks": "所有任務都已設定日期。",
+			"loading": "載入中…",
+			"viewMore": "查看更多",
+			"loadFailed": "無法載入所有任務。重試",
+			"more": "還有 {{count}} 個",
+			"taskCount_one": "{{count}} 個任務",
+			"taskCount_other": "{{count}} 個任務",
+			"addTaskOn": "在 {{date}} 新增任務",
+			"taskTitle": "任務標題",
+			"add": "新增",
+			"dateRange": "{{start}} → {{end}}",
+			"startDate": "開始：{{date}}",
+			"dueDate": "截止：{{date}}",
+			"resizeStart": "拖曳以變更開始日期",
+			"resizeEnd": "拖曳以變更到期日",
+			"rescheduled": "已重新排程「{{title}}」",
+			"undo": "復原",
+			"rescheduleFailed": "無法重新排程任務"
+		},
+		"newViewPopover": {
+			"addView": "新增檢視",
+			"addViewAriaLabel": "新增檢視",
+			"title": "新檢視",
+			"viewNameLabel": "檢視名稱",
+			"defaultName": "新{{layout}}",
+			"layoutLabel": "版面配置",
+			"creating": "建立中…",
+			"createView": "建立檢視",
+			"layouts": {
+				"board": "看板",
+				"table": "表格",
+				"gantt": "甘特圖",
+				"calendar": "行事曆",
+				"plugin": "外掛",
+				"note": "筆記"
+			}
+		},
+		"noteView": {
+			"untitled": "未命名",
+			"retry": "再試一次",
+			"empty": {
+				"readOnly": "此檢視尚無文件。"
+			},
+			"noPermission": {
+				"title": "你無法查看此文件",
+				"description": "此檢視的文件屬於專案文件。請向專案管理員申請專案文件的存取權限。"
+			},
+			"errors": {
+				"loadFailed": "無法載入文件。",
+				"createFailed": "無法建立文件。"
+			}
+		},
+		"renameViewDialog": {
+			"title": "重新命名檢視",
+			"cancel": "取消",
+			"renaming": "正在重新命名…",
+			"rename": "重新命名"
+		},
+		"startSprintModal": {
+			"title": "開始 Sprint",
+			"alreadyActiveWarning": "「{{name}}」在此專案中已進行中。啟動此 Sprint 並不會將其停止。",
+			"nameLabel": "名稱",
+			"goalLabel": "目標",
+			"optional": "（選填）",
+			"goalPlaceholder": "此 Sprint 應達成什麼目標？",
+			"startDateLabel": "開始日期",
+			"endDateLabel": "結束日期",
+			"error": "啟動 Sprint 失敗。請再試一次。",
+			"cancel": "取消",
+			"starting": "啟動中…",
+			"startSprint": "開始 Sprint"
+		},
+		"timeline": {
+			"title": "時間軸",
+			"description": "在甘特圖上進行 Epics 與長期規劃。"
+		},
+		"sprintDetail": {
+			"notFound": "找不到 Sprint 或無權存取。",
+			"statusActive": "進行中",
+			"statusPlanned": "草稿",
+			"statusCompleted": "已完成",
+			"description": "{{status}} Sprint",
+			"descriptionWithStartDate": "{{status}} Sprint · 於 {{date}} 開始",
+			"editSprint": "編輯 Sprint",
+			"startSprint": "開始 Sprint",
+			"editSprintModal": {
+				"title": "編輯 Sprint",
+				"nameLabel": "名稱",
+				"goalLabel": "目標",
+				"optional": "（選填）",
+				"goalPlaceholder": "此 Sprint 應達成什麼目標？",
+				"startDateLabel": "開始日期",
+				"dueDateLabel": "到期日",
+				"dateRangeError": "到期日不得早於開始日期。",
+				"error": "更新 Sprint 失敗，請再試一次。",
+				"cancel": "取消",
+				"saving": "儲存中…",
+				"save": "儲存變更",
+				"delete": "刪除 Sprint",
+				"deleteError": "無法刪除 Sprint,請再試一次。"
+			},
+			"completeSprint": "完成 Sprint",
+			"completeSprintModal": {
+				"title": "完成 Sprint",
+				"willBeMovedTo_one": "{{count}} 個未完成的任務將被移至：",
+				"willBeMovedTo_other": "{{count}} 個未完成的任務將被移至：",
+				"noIncompleteTasks": "此 Sprint 中已沒有未完成的任務。",
+				"productBacklog": "產品待辦清單",
+				"unassignedHint": "任務將不會指派至任何 Sprint",
+				"cancel": "取消",
+				"completing": "正在完成…",
+				"completeSprint": "完成 Sprint",
+				"alreadyComplete": "此 Sprint 已經完成。",
+				"completeFailed": "完成 Sprint 失敗，請再試一次。"
+			},
+			"deleteSprintModal": {
+				"title": "刪除 Sprint?",
+				"message": "「{{name}}」將被永久刪除。其任務將退回產品待辦清單。此動作無法復原。",
+				"cancel": "取消",
+				"confirm": "刪除 Sprint",
+				"deleting": "刪除中…"
+			}
+		},
+		"conversation": {
+			"agentsFallback": "代理人"
+		}
+	},
+	"priority": {
+		"none": "無",
+		"low": "低",
+		"medium": "中",
+		"high": "高",
+		"critical": "嚴重"
+	},
+	"viewUtils": {
+		"groups": {
+			"backlog": "待辦清單",
+			"unassigned": "未指派",
+			"noReporter": "無回報者",
+			"noType": "無類型",
+			"none": "無",
+			"yes": "是",
+			"no": "否"
+		},
+		"columnBy": {
+			"status": "狀態",
+			"sprint": "Sprint",
+			"assignee": "指派對象",
+			"importance": "重要性",
+			"type": "類型",
+			"reporter": "回報人",
+			"tags": "標籤"
+		},
+		"sortBy": {
+			"manual": "手動",
+			"importance": "重要性",
+			"storyPoints": "故事點數",
+			"title": "標題",
+			"created": "建立時間",
+			"startDate": "開始日期",
+			"dueDate": "到期日"
+		},
+		"swimlanes": {
+			"none": "無",
+			"assignee": "指派對象",
+			"importance": "重要性",
+			"type": "類型"
+		},
+		"fieldSum": {
+			"count": "計數",
+			"storyPoints": "故事點數"
+		},
+		"fields": {
+			"assignee": "指派對象",
+			"status": "狀態",
+			"importance": "重要性",
+			"storyPoints": "故事點數",
+			"type": "類型",
+			"epic": "Epic",
+			"reporter": "回報人",
+			"startDate": "開始日期",
+			"dueDate": "到期日",
+			"created": "建立時間",
+			"tags": "標籤"
+		}
+	},
+	"automation": {
+		"list": {
+			"title": "自動化",
+			"subtitle": "透過觸發器、條件與動作來回應任務事件",
+			"newAutomation": "新增自動化",
+			"noPermission": {
+				"title": "您沒有權限檢視自動化",
+				"description": "請專案管理員授予您 workflows.read 權限。"
+			},
+			"empty": {
+				"title": "尚無自動化",
+				"description": "建立自動化，以條件與動作來回應任務事件。",
+				"createFirst": "建立您的第一個自動化"
+			},
+			"noDescription": "無描述",
+			"updated": "已於 {{time}} 更新"
+		},
+		"status": {
+			"active": "進行中",
+			"inactive": "未啟用"
+		},
+		"createDialog": {
+			"title": "新增自動化",
+			"nameLabel": "名稱",
+			"namePlaceholder": "例如：Bug 分類",
+			"descriptionLabel": "描述",
+			"descriptionPlaceholder": "關於此自動化的選填詳細資訊…",
+			"cancel": "取消",
+			"create": "建立"
+		},
+		"deleteDialog": {
+			"title": "刪除自動化",
+			"body": "您確定要刪除「{{name}}」嗎？此操作無法復原。",
+			"cancel": "取消",
+			"confirm": "刪除"
+		},
+		"builder": {
+			"toggleActiveLabel": "切換此自動化的啟用狀態",
+			"genericError": "發生錯誤，請再試一次。",
+			"taskLessTriggerConnectionError": "此觸發器未設定目標任務，因此只能連接至「呼叫 API」或「觸發 AI 代理人」動作——條件及其他所有動作都必須有任務才能執行。",
+			"collapseSidebar": "收合面板",
+			"expandSidebar": "展開面板",
+			"tabGraph": "圖形",
+			"tabRuns": "執行紀錄",
+			"tabDependencyMap": "相依性地圖"
+		},
+		"palette": {
+			"title": "新增節點",
+			"addTrigger": "新增觸發器",
+			"addCondition": "新增條件",
+			"addAction": "新增動作",
+			"builtIn": "內建",
+			"plugins": "外掛",
+			"triggerGroups": {
+				"taskEvents": "任務事件",
+				"sprintEvents": "Sprint 事件",
+				"scheduleWebhook": "排程與 Webhook",
+				"taskActivity": "活動與子任務"
+			},
+			"git": "Git",
+			"actionGroups": {
+				"taskActions": "任務",
+				"flowActions": "流程與整合",
+				"sprintActions": "Sprint"
+			}
+		},
+		"nodeKind": {
+			"trigger": "觸發器",
+			"condition": "條件",
+			"action": "動作"
+		},
+		"canvas": {
+			"deleteEdge": "刪除連線",
+			"deleteNode": "刪除節點"
+		},
+		"triggerTypes": {
+			"status_changed": "狀態已變更",
+			"task_created": "任務已建立",
+			"assignee_changed": "指派對象已變更",
+			"priority_changed": "優先順序已變更",
+			"tag_added": "已新增標籤",
+			"due_date_reached": "已達到期日",
+			"predecessor_done": "前置任務已完成",
+			"cron": "Cron 排程",
+			"api_trigger": "Webhook",
+			"sprint_created": "Sprint 已建立",
+			"sprint_started": "Sprint 已開始",
+			"sprint_completed": "Sprint 已完成",
+			"sprint_deleted": "Sprint 已刪除",
+			"field_changed": "欄位已變更",
+			"comment_added": "已新增留言",
+			"link_added": "已新增連結",
+			"attachment_added": "已新增附件",
+			"child_changed": "子任務已變更"
+		},
+		"actionTypes": {
+			"update_task": "更新任務",
+			"trigger_ai_agent": "觸發 AI 代理人",
+			"call_api": "呼叫 API",
+			"wait": "等待",
+			"update_sprint": "更新 Sprint",
+			"complete_sprint": "完成 Sprint",
+			"create_task": "建立子任務",
+			"link_task": "連結任務",
+			"add_comment": "新增留言",
+			"notify": "傳送通知"
+		},
+		"conditionTypes": {
+			"jev_condition": "Jev 條件"
+		},
+		"nodeConfig": {
+			"save": "儲存",
+			"cancel": "取消",
+			"remove": "移除節點",
+			"removeConfirmTitle": "移除節點",
+			"removeConfirmBody": "這會將該節點從圖形中移除，並一併移除其所有連線。",
+			"removeConfirmAction": "移除",
+			"genericFormHint": "此節點類型來自未宣告 config schema 的外掛，因此其設定需以原始 JSON 方式編輯。在 manifest 中宣告 configSchema 的外掛，則會在此顯示 UI 欄位。",
+			"trigger": {
+				"anyStatus": "任何狀態",
+				"noConfigNeeded": "此觸發器不需要任何設定 — 每當事件發生時就會自動觸發。",
+				"statusLabel": "狀態",
+				"tagLabel": "標籤",
+				"anyTag": "任何標籤",
+				"dueDateOffsetLabel": "偏移量（分鐘）",
+				"dueDateOffsetHint": "0 = 到期日當天，負數 = 到期日之前，正數 = 到期日之後",
+				"watchedTasksLabel": "監看的任務",
+				"watchedTasksHint": "當所有這些任務都處於「完成」狀態時觸發",
+				"addWatchedTaskPlaceholder": "新增要監看的任務…",
+				"targetTaskLabel": "目標任務（選填）",
+				"targetTaskHint": "當上方所有受監看的任務都完成時，此自動化便會針對這項任務執行。目標任務應與其前置任務不同，並會依其自身目前的狀態重新評估。若此自動化只會連到 Call API 或 Trigger AI agent 這類不需要任務的動作，可將此欄位留空。",
+				"selectTaskPlaceholder": "選擇任務…",
+				"searchTaskPlaceholder": "搜尋任務…",
+				"noTasksFound": "沒有符合的任務",
+				"noTasksYet": "此專案目前尚無任務",
+				"loadingMore": "載入中…",
+				"clearTargetTask": "清除目標任務",
+				"cronExpressionLabel": "Cron 運算式",
+				"cronExpressionPlaceholder": "*/15 * * * *",
+				"cronExpressionHint": "標準 5 欄位 cron 格式（分鐘 小時 日期 月份 星期），並以下方時區評估",
+				"cronTimezoneLabel": "時區",
+				"cronTimezonePlaceholder": "UTC",
+				"cronTimezoneHint": "排程會依此時區解讀，例如 Europe/Berlin。留空則使用 UTC。",
+				"cronVariablesHint": "此次執行中的動作可以使用 {{event.scheduled_date}}、{{event.scheduled_time}} 與 {{event.scheduled_weekday}},例如標題為「每週報告 {{event.scheduled_date}}」的任務。",
+				"cronTargetTaskHint": "此自動化每次依排程觸發時所針對的任務。若只會執行「呼叫 API」或「觸發 AI 代理人」動作（這類動作不需要任務），可留空不設定。",
+				"apiTriggerTargetTaskHint": "每當呼叫下方 webhook 時，此自動化所針對的任務。若只會執行「呼叫 API」或「觸發 AI 代理人」動作（這類動作不需要任務），可留空不設定。",
+				"webhookUrlLabel": "Webhook URL",
+				"webhookTokenLabel": "Webhook 權杖",
+				"generateTokenButton": "產生權杖",
+				"regenerateTokenButton": "重新產生權杖",
+				"tokenShownOnceWarning": "請立即複製此權杖 — 之後將不會再次顯示。",
+				"copy": "複製",
+				"copied": "已複製",
+				"noTokenYet": "尚未產生權杖",
+				"fieldLabel": "監看欄位",
+				"fieldPlaceholder": "選擇欄位…",
+				"fieldChangedHint": "當任務上的此欄位被編輯時執行。",
+				"childChangedHint": "當其中一個子任務建立或移動到其他狀態時，會在其上層任務上執行。可對其子任務加入條件，例如只在全部完成時才執行動作。",
+				"childStatusLabel": "當子任務進入",
+				"changedFields": {
+					"sprint": "Sprint",
+					"due_date": "到期日",
+					"start_date": "開始日期",
+					"title": "標題",
+					"story_points": "故事點數",
+					"reporter": "回報人",
+					"task_type": "任務類型",
+					"parent_task": "父任務",
+					"description": "描述",
+					"custom_fields": "自訂欄位"
+				}
+			},
+			"condition": {
+				"branchesTitle": "分支",
+				"addBranch": "新增分支",
+				"branchLabel": "分支標籤",
+				"elseLabel": "否則（無符合的分支）",
+				"removeBranch": "移除分支",
+				"field": "欄位",
+				"operator": "運算子",
+				"value": "值",
+				"addGroup": "新增群組",
+				"addCondition": "新增條件",
+				"removeCondition": "移除",
+				"logicAnd": "且",
+				"logicOr": "或",
+				"logicNot": "非",
+				"fields": {
+					"status_id": "狀態",
+					"task_type_id": "任務類型",
+					"importance": "優先順序",
+					"assignee_ids": "指派對象",
+					"tags": "標籤",
+					"custom_field": "自訂欄位",
+					"title": "標題",
+					"story_points": "故事點數",
+					"sprint_id": "Sprint",
+					"parent_task_id": "父任務",
+					"reporter_id": "回報人",
+					"start_date": "開始日期",
+					"due_date": "到期日",
+					"sprint_name": "Sprint 名稱",
+					"sprint_status": "Sprint 狀態",
+					"sprint_goal": "Sprint 目標",
+					"sprint_start_date": "Sprint 開始日期",
+					"sprint_end_date": "Sprint 結束日期",
+					"child_count": "子任務數量"
+				},
+				"dateMode": {
+					"fixed": "特定日期",
+					"relative": "相對於今天"
+				},
+				"relativeHint": "以今天為基準的天數：0 = 現在，3 = 3 天後，-1 = 昨天。搭配「之前」與 0 使用即表示已逾期。"
+			},
+			"jev": {
+				"answerTypeLabel": "答案類型",
+				"answerTypes": {
+					"choice": "選擇 — 從多個選項中擇一",
+					"score": "評分 — 以分數評等",
+					"noul": "是 / 否"
+				},
+				"answerTypeChangeHint": "先前為舊答案類型連接的分支將不再被使用 — 儲存後請重新連接。",
+				"instructionsLabel": "給 Jev 的問題",
+				"instructionsPlaceholder": {
+					"choice": "例如：應由哪個團隊處理？",
+					"score": "例如：這個問題看起來有多嚴重？",
+					"noul": "例如：客戶要求退款。"
+				},
+				"optionsTitle": "選項",
+				"optionKeyPlaceholder": "鍵值",
+				"optionDescriptionPlaceholder": "何時選擇此選項",
+				"addOption": "新增選項",
+				"levelsTitle": "層級（由低至高）",
+				"levelPlaceholder": "描述此等級",
+				"addLevel": "新增等級",
+				"confidenceThresholdLabel": "信心門檻",
+				"trueThresholdLabel": "「True」門檻",
+				"thresholdHint": "低於此門檻時，工作流程會改走「否則」分支，而不採信答案。"
+			},
+			"action": {
+				"memberLabel": "指派對象",
+				"agentLabel": "代理人",
+				"statusLabel": "狀態",
+				"importanceLabel": "優先順序",
+				"tagLabel": "標籤",
+				"fieldKeyLabel": "欄位",
+				"valueLabel": "值",
+				"messageLabel": "給代理人的指示",
+				"messagePlaceholder": "例如：摘要此任務並建議其優先順序。",
+				"methodLabel": "方法",
+				"urlLabel": "URL",
+				"urlPlaceholder": "https://example.com/webhook",
+				"headersLabel": "標頭",
+				"headerKeyPlaceholder": "標頭名稱",
+				"headerValuePlaceholder": "值",
+				"addHeader": "新增標頭",
+				"bodyLabel": "內容",
+				"waitMinutesLabel": "等待（分鐘）",
+				"waitMinutesHint": "在此暫停多久後，才繼續前往下一個節點。",
+				"updateSprintHint": "僅會變更您在下方填寫的欄位——Sprint 上的其他內容一律保持不變。",
+				"sprintNameLabel": "名稱",
+				"sprintStartDateLabel": "開始日期",
+				"sprintEndDateLabel": "結束日期",
+				"sprintGoalLabel": "目標",
+				"sprintStatusLabel": "狀態",
+				"sprintStatusUnchanged": "保持不變",
+				"sprintStatusPlanned": "草稿",
+				"sprintStatusActive": "進行中",
+				"sprintStatusCompleted": "已完成",
+				"completeSprintHint": "將 Sprint 標記為已完成，並移動其中未完成的任務。",
+				"moveToSprintLabel": "將未完成任務移至",
+				"moveToSprintBacklog": "待辦清單",
+				"moveToSprintHint": "此 Sprint 完成時，其中未完成的任務會移到這裡。",
+				"variablesHint": "支援 {{task.title}}、{{sprint.name}} 及本次執行中類似的 {{variable}} 佔位符。",
+				"updateTaskHint": "僅會變更您在下方啟用的欄位——任務上的其他內容一律保持不變。",
+				"addFieldToUpdate": "新增要更新的欄位…",
+				"customFieldsLabel": "自訂欄位",
+				"enableField": "設定 {{field}}",
+				"titleLabel": "標題",
+				"storyPointsLabel": "故事點數",
+				"sprintLabel": "Sprint",
+				"parentTaskLabel": "父任務",
+				"reporterLabel": "回報人",
+				"startDateLabel": "開始日期",
+				"dueDateLabel": "到期日",
+				"tagsLabel": "標籤",
+				"tagsPlaceholder": "新增標籤…",
+				"assigneesLabel": "負責人",
+				"noSprint": "無 Sprint",
+				"pluginConditionLabel": "外掛條件",
+				"pluginConditionHint": "將此分支的比對交由外掛提供的條件判斷，而非比較任務欄位。",
+				"selectPluginPlaceholder": "選擇外掛條件…",
+				"addCustomField": "新增自訂欄位…",
+				"createTaskHint": "以下方選取的任務作為上層，建立新的子任務。可加入任何想要的欄位——每個欄位都可以是固定值，或從觸發自動化的任務或其上層任務複製。若上層任務已有標題完全相同的子任務，則不會建立任何任務。",
+				"createTitlePlaceholder": "{{task.title}} - 審核",
+				"descriptionLabel": "描述",
+				"ops": {
+					"set": "設為",
+					"replace": "替換為",
+					"add": "新增",
+					"remove": "移除",
+					"clear": "清除",
+					"task": "從此任務複製",
+					"parent": "從父任務複製",
+					"now": "今天"
+				},
+				"clearHint": "清空此欄位。",
+				"dynamicFieldLabel": "複製此欄位",
+				"offsetDaysLabel": "位移（天）",
+				"offsetDaysHint": "正數＝較晚，負數＝較早。",
+				"dynamicHint": {
+					"task": "執行時從觸發自動化的任務複製。若該任務沒有值，此欄位將保持不變。",
+					"parent": "從觸發自動化任務的上層任務複製。若沒有上層任務或其沒有值，此欄位將保持不變。",
+					"now": "自動化執行當天的日期，再依上方天數位移。"
+				},
+				"addMember": "新增成員…",
+				"removeMember": "移除成員",
+				"commentHint": "由自動化在任務上發表留言。",
+				"commentTextLabel": "留言",
+				"commentPlaceholder": "例如：所有子任務都已完成。",
+				"notifyHint": "向下方人員傳送關於此任務的應用程式內通知。",
+				"notifyRecipientsLabel": "通知",
+				"notifyRecipients": {
+					"assignees": "負責人",
+					"reporter": "回報人",
+					"parent_assignees": "父任務的負責人"
+				},
+				"notifyMembersLabel": "同時通知",
+				"notifyMessageLabel": "訊息",
+				"notifyMessagePlaceholder": "例如：已可供審核。",
+				"linkHint": "將任務連結至另一個任務。方向以此任務的角度解讀。",
+				"linkTypeLabel": "連結類型",
+				"linkTypes": {
+					"blocks": "阻擋",
+					"is_blocked_by": "被阻擋",
+					"relates_to": "相關",
+					"duplicates": "重複",
+					"is_duplicated_by": "被複製"
+				},
+				"linkToLabel": "連結至",
+				"createLinkLabel": "連結至父任務",
+				"createLinkNone": "無連結",
+				"createLinkHint": "可選擇將新任務連結至其上層任務，以新任務的角度來描述（例如「Blocks」＝子任務阻擋其上層任務）。",
+				"opsLabel": "此欄位的套用方式"
+			},
+			"target": {
+				"label": "套用對象",
+				"kinds": {
+					"self": "此任務",
+					"parent": "父任務",
+					"children": "子任務",
+					"siblings": "同層任務（上層任務的其他子任務）",
+					"blocks": "阻擋",
+					"is_blocked_by": "被阻擋",
+					"relates_to": "相關任務",
+					"duplicates": "重複",
+					"is_duplicated_by": "被複製",
+					"other": "另一個任務…"
+				},
+				"matchMode": {
+					"any": "任一符合",
+					"all": "全部符合"
+				}
+			},
+			"description": {
+				"dueDateAt": "於到期日",
+				"dueDateBefore": "到期日 {{minutes}} 分鐘前",
+				"dueDateAfter": "到期日 {{minutes}} 分鐘後",
+				"branches": "{{count}} 個分支",
+				"priority": "優先順序：{{level}}",
+				"fieldValue": "{{field}} → {{value}}",
+				"unassigned": "未指派",
+				"notConfigured": "尚未設定",
+				"elseShort": "否則",
+				"pluginConditionMatched": "已符合",
+				"jevNoulTrue": "是",
+				"branchFallback": "分支 {{n}}",
+				"cronSchedule": "執行 {{expression}}",
+				"webhookReady": "已設定 Webhook",
+				"callApiSummary": "{{method}} {{host}}",
+				"pluginField": "{{field}}: {{value}}",
+				"waitMinutes": "等待 {{minutes}} 分鐘",
+				"createTaskSummary": "建立：{{title}}",
+				"commentSummary": "留言：{{text}}",
+				"notifySummary": "通知：{{message}}"
+			},
+			"noConfigNeeded": "此節點無需設定——自動化流程執行到該節點時，即會自動完成其工作。"
+		},
+		"runHistory": {
+			"title": "執行紀錄",
+			"empty": "尚無執行紀錄",
+			"status": {
+				"running": "執行中",
+				"completed": "已完成",
+				"failed": "失敗"
+			},
+			"stepStatus": {
+				"completed": "已完成",
+				"failed": "失敗",
+				"skipped": "已跳過（已套用）"
+			},
+			"startedAt": "開始於 {{time}}",
+			"viewSteps": "檢視步驟",
+			"step": {
+				"executedAt": "執行於 {{time}}",
+				"output": "輸出",
+				"input": "輸入",
+				"truncated": "僅顯示前 {{limit}} 個字元"
+			}
+		},
+		"dependencyMap": {
+			"title": "相依性地圖",
+			"subtitle": "以唯讀方式檢視所有等待其他任務完成的自動化",
+			"empty": "尚未設定任何前置相依性",
+			"watchedTasks": "正在等待 {{count}} 項任務"
+		}
+	},
+	"activityLog": {
+		"title": "活動",
+		"subtitle": "此專案中發生的所有活動",
+		"today": "今天",
+		"yesterday": "昨天",
+		"deletedEntity": "此項目已刪除",
+		"noPermission": {
+			"title": "您無法檢視活動紀錄",
+			"description": "請向專案經理申請「檢視活動紀錄」權限。"
+		},
+		"empty": {
+			"title": "尚無活動",
+			"description": "此專案中的變更將會顯示在這裡。"
+		},
+		"emptyFiltered": {
+			"title": "沒有符合條件的活動",
+			"description": "請嘗試移除部分篩選條件或變更搜尋條件。"
+		},
+		"filters": {
+			"title": "篩選器",
+			"searchPlaceholder": "搜尋活動…",
+			"type": "類型",
+			"people": "人員",
+			"source": "來源",
+			"dateRange": "日期範圍",
+			"dateFrom": "開始",
+			"dateTo": "結束",
+			"clearAll": "全部清除"
+		},
+		"entityTypes": {
+			"task": "任務",
+			"doc": "文件",
+			"sprint": "Sprint",
+			"view": "檢視",
+			"automation": "自動化",
+			"environment": "環境",
+			"member": "成員",
+			"role": "角色",
+			"agent": "代理人",
+			"project": "專案"
+		},
+		"origins": {
+			"user": "使用者",
+			"agent": "代理人",
+			"automation": "自動化",
+			"jev": "Jev",
+			"annotation": "註解",
+			"system": "系統"
+		},
+		"detail": {
+			"asRole": "以 {{role}} 身分",
+			"roleChange": "{{from}} → {{to}}",
+			"renamedFrom": "從「{{name}}」重新命名",
+			"member": "針對 {{name}}"
+		},
+		"projectFields": {
+			"name": "名稱",
+			"description": "描述",
+			"task_id_prefix": "任務 ID 前綴",
+			"is_public": "可見度",
+			"settings": "設定",
+			"jev_config": "Jev 設定"
+		},
+		"types": {
+			"sprint_created": "建立了 Sprint",
+			"sprint_updated": "更新了 Sprint",
+			"sprint_deleted": "刪除了 Sprint",
+			"sprint_completed": "完成了 Sprint",
+			"view_created": "建立了檢視",
+			"view_updated": "更新了檢視",
+			"view_deleted": "刪除了檢視",
+			"automation_created": "建立了自動化",
+			"automation_updated": "更新了自動化",
+			"automation_deleted": "已刪除自動化",
+			"automation_activated": "已啟用自動化",
+			"automation_deactivated": "已停用自動化",
+			"automation_node_added": "已在以下自動化中新增步驟：",
+			"automation_node_removed": "已從以下自動化中移除步驟：",
+			"automation_edge_added": "已在以下自動化中連接步驟：",
+			"automation_edge_removed": "已在以下自動化中移除步驟連接：",
+			"environment_created": "已建立環境",
+			"environment_updated": "已更新環境",
+			"environment_deleted": "已刪除環境",
+			"environment_started": "已啟動環境",
+			"environment_stopped": "已停止環境",
+			"environment_restarted": "已重新啟動環境",
+			"environment_ssh_key_added": "已將 SSH 金鑰「{{label}}」新增至",
+			"environment_ssh_key_removed": "已將 SSH 金鑰「{{label}}」從以下環境移除：",
+			"environment_access_granted": "已授予以下環境的存取權限：",
+			"environment_access_revoked": "已撤銷以下環境的存取權限：",
+			"environment_port_forward_added": "已在以下環境轉發連接埠 {{port}}:",
+			"environment_port_forward_removed": "已在以下環境停止轉發連接埠 {{port}}:",
+			"annotation_created": "已在以下位置新增標註：",
+			"annotation_resolved": "已解決以下位置的標註：",
+			"annotation_reopened": "已重新開啟以下位置的標註：",
+			"annotation_commented": "已回覆以下位置的標註：",
+			"member_added": "已新增成員",
+			"member_role_changed": "已變更以下成員的角色：",
+			"member_updated": "已更新成員",
+			"member_removed": "已移除成員",
+			"role_created": "已建立角色",
+			"role_updated": "已更新角色",
+			"role_deleted": "已刪除角色",
+			"project_updated": "已更新以下專案的設定：",
+			"project_task_type_created": "已在以下專案中建立任務類型「{{name}}」:",
+			"project_task_type_updated": "已在以下專案中更新任務類型「{{name}}」:",
+			"project_task_type_deleted": "已在以下專案中刪除任務類型「{{name}}」:",
+			"project_task_type_default_set": "已在以下專案中將「{{name}}」設為預設任務類型：",
+			"project_task_status_created": "已在以下專案中建立狀態「{{name}}」:",
+			"project_task_status_updated": "已在以下專案中更新狀態「{{name}}」:",
+			"project_task_status_deleted": "已在以下專案中刪除狀態「{{name}}」:",
+			"project_task_status_default_set": "已在以下專案中將「{{name}}」設為預設狀態：",
+			"project_task_status_reordered": "已重新排序以下專案中的狀態：",
+			"project_custom_field_created": "在以下專案建立了欄位「{{name}}」：",
+			"project_custom_field_updated": "在以下專案更新了欄位「{{name}}」：",
+			"project_custom_field_deleted": "在以下專案刪除了欄位「{{name}}」：",
+			"project_agent_created": "新增了代理人",
+			"project_agent_updated": "更新了代理人",
+			"project_agent_deleted": "移除了代理人",
+			"comment": "留言於",
+			"fallback": "對以下目標執行了{{type}}："
+		}
+	}
+}
