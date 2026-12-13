@@ -13,6 +13,7 @@ import type {
 	TaskPosition,
 	UpdateCustomFieldInput,
 	UpdateViewInput,
+	UploadSession,
 	View,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
@@ -389,6 +390,44 @@ export class PacaAPIViewsClient {
 			`/api/v1/projects/${projectId}/files/nodes/${fileId}/restore`,
 			{},
 		);
+	}
+
+	/** Reserves a file and returns presigned PUT URL(s); the caller uploads the bytes. */
+	async startProjectFileUpload(
+		projectId: string,
+		input: {
+			name: string;
+			contentType: string;
+			size: number;
+			parentId?: string;
+		},
+	): Promise<UploadSession> {
+		return this.post(`/api/v1/projects/${projectId}/files/uploads/initiate`, {
+			parent_id: input.parentId ?? null,
+			file_name: input.name,
+			content_type: input.contentType,
+			file_size: input.size,
+		});
+	}
+
+	async completeProjectFileUpload(
+		projectId: string,
+		fileId: string,
+		multipart?: {
+			uploadId: string;
+			parts: Array<{ partNumber: number; etag: string }>;
+		},
+	): Promise<ProjectFileNode> {
+		return this.post(`/api/v1/projects/${projectId}/files/uploads/complete`, {
+			file_id: fileId,
+			...(multipart && {
+				upload_id: multipart.uploadId,
+				parts: multipart.parts.map((p) => ({
+					part_number: p.partNumber,
+					etag: p.etag,
+				})),
+			}),
+		});
 	}
 
 	// ==================== Attachments ====================

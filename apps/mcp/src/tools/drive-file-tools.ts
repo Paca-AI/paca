@@ -41,6 +41,33 @@ const UpdateFileSchema = z
 		message: "Provide name, parentId, or both",
 	});
 
+const StartUploadSchema = z.object({
+	projectId: z.string().uuid(),
+	name: z.string().min(1),
+	contentType: z.string().min(1),
+	size: z.number().int().safe().positive(),
+	parentId: z.string().uuid().optional(),
+});
+
+const CompleteUploadSchema = z
+	.object({
+		projectId: z.string().uuid(),
+		fileId: z.string().uuid(),
+		uploadId: z.string().min(1).optional(),
+		parts: z
+			.array(
+				z.object({
+					partNumber: z.number().int().positive(),
+					etag: z.string().min(1),
+				}),
+			)
+			.min(1)
+			.optional(),
+	})
+	.refine((a) => (a.uploadId === undefined) === (a.parts === undefined), {
+		message: "Provide uploadId and parts together (multipart), or neither",
+	});
+
 const nodeIdProperty = {
 	type: "string",
 	format: "uuid",
@@ -55,6 +82,8 @@ export const DRIVE_FILE_TOOL_NAMES = new Set([
 	"update_file",
 	"trash_file",
 	"restore_file",
+	"start_file_upload",
+	"complete_file_upload",
 ]);
 
 export function getDriveFileTools(): Tool[] {
@@ -130,7 +159,7 @@ export function getDriveFileTools(): Tool[] {
 		{
 			name: "update_file",
 			description:
-				"Rename and/or move a project Files item (file or folder). Set name to rename. Set parentId to a folder UUID to move into it, or null to move to the root. Provide at least one. Cannot rename or move documents (kind \"doc\") or Documentation folders; use move_doc for those.",
+				'Rename and/or move a project Files item (file or folder). Set name to rename. Set parentId to a folder UUID to move into it, or null to move to the root. Provide at least one. Cannot rename or move documents (kind "doc") or Documentation folders; use move_doc for those.',
 			annotations: { readOnlyHint: false, destructiveHint: false },
 			inputSchema: {
 				type: "object",
@@ -192,6 +221,77 @@ export function getDriveFileTools(): Tool[] {
 			inputSchema: {
 				type: "object",
 				properties: { projectId: projectIdProperty, fileId: nodeIdProperty },
+				required: ["projectId", "fileId"],
+			},
+		},
+		{
+			name: "start_file_upload",
+			description:
+				"Start uploading a file to a project's Files, at the root or under parentId. Returns file_id and a presigned upload_url; PUT the raw bytes to that URL yourself (this tool sends no bytes and reads no local path), then call complete_file_upload. The PUT must send the same Content-Type as contentType. URLs expire after 1 hour, and the URL is a credential: do not share or log it. For size of 5 MiB or more the response has is_multipart true and multipart.parts, one URL per part: PUT 5 MiB of the file to each part in order (the last part takes the remainder), and keep the ETag response header of each PUT; pass them to complete_file_upload with multipart.upload_id.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: projectIdProperty,
+					name: { type: "string", minLength: 1, description: "File name." },
+					contentType: {
+						type: "string",
+						minLength: 1,
+						description:
+							"MIME type, e.g. application/pdf. Send the same value as the Content-Type header when you PUT.",
+					},
+					size: {
+						type: "integer",
+						minimum: 1,
+						description: "Exact size of the file in bytes.",
+					},
+					parentId: {
+						type: "string",
+						format: "uuid",
+						description: "Folder UUID from list_files. Omit for the root.",
+					},
+				},
+				required: ["projectId", "name", "contentType", "size"],
+			},
+		},
+		{
+			name: "complete_file_upload",
+			description:
+				"Finish an upload started with start_file_upload, after the bytes were PUT to the presigned URL(s). Returns the new file. For a single-part upload pass only projectId and fileId. For a multipart upload also pass uploadId (multipart.upload_id) and parts: each part's partNumber and the ETag response header value its PUT returned, exactly as received.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: projectIdProperty,
+					fileId: {
+						type: "string",
+						format: "uuid",
+						description: "file_id from start_file_upload.",
+					},
+					uploadId: {
+						type: "string",
+						minLength: 1,
+						description: "multipart.upload_id. Multipart uploads only.",
+					},
+					parts: {
+						type: "array",
+						minItems: 1,
+						description:
+							"One entry per uploaded part. Multipart uploads only; give with uploadId.",
+						items: {
+							type: "object",
+							properties: {
+								partNumber: { type: "integer", minimum: 1 },
+								etag: {
+									type: "string",
+									minLength: 1,
+									description: "ETag header of that part's PUT response.",
+								},
+							},
+							required: ["partNumber", "etag"],
+						},
+					},
+				},
 				required: ["projectId", "fileId"],
 			},
 		},
@@ -264,6 +364,21 @@ export async function handleDriveFileTool(
 			const { projectId, fileId } = FileNodeSchema.parse(args);
 			const restored = await client.restoreProjectFile(projectId, fileId);
 			return { content: [{ type: "text", text: JSON.stringify(restored) }] };
+		}
+		case "start_file_upload": {
+			const { projectId, ...input } = StartUploadSchema.parse(args);
+			const session = await client.startProjectFileUpload(projectId, input);
+			return { content: [{ type: "text", text: JSON.stringify(session) }] };
+		}
+		case "complete_file_upload": {
+			const { projectId, fileId, uploadId, parts } =
+				CompleteUploadSchema.parse(args);
+			const node = await client.completeProjectFileUpload(
+				projectId,
+				fileId,
+				uploadId && parts ? { uploadId, parts } : undefined,
+			);
+			return { content: [{ type: "text", text: JSON.stringify(node) }] };
 		}
 		default:
 			throw new Error(`Unknown Drive tool: ${name}`);
