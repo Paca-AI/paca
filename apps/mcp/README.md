@@ -349,9 +349,14 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `get_attachment_download_url` - Get a download URL for an attachment
 - `delete_task_attachment` - Delete an attachment
 
-### Project Files (2 tools)
+### Project Files (7 tools)
 - `list_files` - List a project's Files root. To open a folder, pass its `id` as `parentId`. For more results, pass the returned `nextOffset` as `offset` with the same project, folder, and page size. A `null` value ends the listing.
 - `get_file_download_url` - Get a short-lived URL for an item of kind `file`. Pass its `id` as `fileId`. The response includes the expiration, name, MIME type, and size.
+- `list_trashed_files` - List trashed files and folders. Paged like `list_files`: pass `nextOffset` as `offset` until it is `null`. Use an item's `id` with `restore_file`.
+- `create_file_folder` - Create a folder at the Files root, or under `parentId`.
+- `update_file` - Rename (`name`) and/or move (`parentId`, or `null` for the root) a file or folder. Provide at least one. Documents and Documentation folders cannot be moved here; use `move_doc`.
+- `trash_file` - Delete a file or folder. Folders and ordinary files go to the trash and can be undone with `restore_file`. Files used by a task, document or annotation (`source` is `task_attachment`, `doc` or `annotation`) are deleted permanently and cannot be restored, so check `source` with `list_files` first.
+- `restore_file` - Restore a trashed file or folder using an `id` from `list_trashed_files`.
 
 ### 📁 Document Folders (4 tools)
 - `list_doc_folders` - List all folders in a project

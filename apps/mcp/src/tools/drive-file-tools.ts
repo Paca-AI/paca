@@ -10,7 +10,10 @@ const ListFilesSchema = z.object({
 	offset: z.number().int().safe().nonnegative().optional(),
 });
 
-const DownloadFileSchema = z.object({
+// One file or folder of a project: shared by the single-node tools.
+const ListTrashedFilesSchema = ListFilesSchema.omit({ parentId: true });
+
+const FileNodeSchema = z.object({
 	projectId: z.string().uuid(),
 	fileId: z.string().uuid(),
 });
@@ -21,9 +24,37 @@ const projectIdProperty = {
 	description: "Project UUID from list_projects.",
 };
 
+const CreateFolderSchema = z.object({
+	projectId: z.string().uuid(),
+	name: z.string().min(1),
+	parentId: z.string().uuid().optional(),
+});
+
+const UpdateFileSchema = z
+	.object({
+		projectId: z.string().uuid(),
+		fileId: z.string().uuid(),
+		name: z.string().min(1).optional(),
+		parentId: z.string().uuid().nullable().optional(),
+	})
+	.refine((a) => a.name !== undefined || a.parentId !== undefined, {
+		message: "Provide name, parentId, or both",
+	});
+
+const nodeIdProperty = {
+	type: "string",
+	format: "uuid",
+	description: "ID of a file or folder from list_files.",
+};
+
 export const DRIVE_FILE_TOOL_NAMES = new Set([
 	"list_files",
+	"list_trashed_files",
 	"get_file_download_url",
+	"create_file_folder",
+	"update_file",
+	"trash_file",
+	"restore_file",
 ]);
 
 export function getDriveFileTools(): Tool[] {
@@ -76,6 +107,94 @@ export function getDriveFileTools(): Tool[] {
 				required: ["projectId", "fileId"],
 			},
 		},
+		{
+			name: "create_file_folder",
+			description:
+				"Create a folder in a project's Files, at the root or under parentId.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: projectIdProperty,
+					name: { type: "string", minLength: 1, description: "Folder name." },
+					parentId: {
+						type: "string",
+						format: "uuid",
+						description:
+							"Parent folder UUID from list_files. Omit for the root.",
+					},
+				},
+				required: ["projectId", "name"],
+			},
+		},
+		{
+			name: "update_file",
+			description:
+				"Rename and/or move a project Files item (file or folder). Set name to rename. Set parentId to a folder UUID to move into it, or null to move to the root. Provide at least one. Cannot rename or move documents (kind \"doc\") or Documentation folders; use move_doc for those.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: projectIdProperty,
+					fileId: nodeIdProperty,
+					name: { type: "string", minLength: 1, description: "New name." },
+					parentId: {
+						type: ["string", "null"],
+						format: "uuid",
+						description:
+							"Destination folder UUID, or null for the root. Omit to leave the location unchanged.",
+					},
+				},
+				required: ["projectId", "fileId"],
+			},
+		},
+		{
+			name: "trash_file",
+			description:
+				"Delete a project Files item (file or folder). Folders and ordinary files go to the trash and can be restored with restore_file. Files used by a task, a document or an annotation (source task_attachment, doc or annotation in list_files) are deleted permanently and cannot be restored. Check the item's source with list_files first.",
+			annotations: { readOnlyHint: false, destructiveHint: true },
+			inputSchema: {
+				type: "object",
+				properties: { projectId: projectIdProperty, fileId: nodeIdProperty },
+				required: ["projectId", "fileId"],
+			},
+		},
+		{
+			name: "list_trashed_files",
+			description:
+				"List one page of trashed items in a project's Files. Use an item's id with restore_file. If nextOffset is not null, call again with offset set to that value and the same projectId and pageSize.",
+			annotations: { readOnlyHint: true },
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: projectIdProperty,
+					pageSize: {
+						type: "integer",
+						minimum: 1,
+						maximum: 100,
+						description: `Items per page (default ${LIST_PAGE_SIZE}).`,
+					},
+					offset: {
+						type: "integer",
+						minimum: 0,
+						description:
+							"The previous page's nextOffset. Omit for the first page.",
+					},
+				},
+				required: ["projectId"],
+			},
+		},
+		{
+			name: "restore_file",
+			description:
+				"Restore a trashed project Files item. Get the id from list_trashed_files.",
+			annotations: { readOnlyHint: false, destructiveHint: false },
+			inputSchema: {
+				type: "object",
+				properties: { projectId: projectIdProperty, fileId: nodeIdProperty },
+				required: ["projectId", "fileId"],
+			},
+		},
 	];
 }
 
@@ -90,13 +209,61 @@ export async function handleDriveFileTool(
 			const page = await client.listProjectFiles(projectId, options);
 			return { content: [{ type: "text", text: JSON.stringify(page) }] };
 		}
+		case "list_trashed_files": {
+			const { projectId, ...options } = ListTrashedFilesSchema.parse(args);
+			const page = await client.listTrashedProjectFiles(projectId, options);
+			return { content: [{ type: "text", text: JSON.stringify(page) }] };
+		}
 		case "get_file_download_url": {
-			const { projectId, fileId } = DownloadFileSchema.parse(args);
+			const { projectId, fileId } = FileNodeSchema.parse(args);
 			const download = await client.getProjectFileDownloadURL(
 				projectId,
 				fileId,
 			);
 			return { content: [{ type: "text", text: JSON.stringify(download) }] };
+		}
+		case "create_file_folder": {
+			const {
+				projectId,
+				name: folderName,
+				parentId,
+			} = CreateFolderSchema.parse(args);
+			const folder = await client.createProjectFileFolder(
+				projectId,
+				folderName,
+				parentId,
+			);
+			return { content: [{ type: "text", text: JSON.stringify(folder) }] };
+		}
+		case "update_file": {
+			const { projectId, fileId, ...changes } = UpdateFileSchema.parse(args);
+			const updated = await client.updateProjectFile(
+				projectId,
+				fileId,
+				changes,
+			);
+			return { content: [{ type: "text", text: JSON.stringify(updated) }] };
+		}
+		case "trash_file": {
+			const { projectId, fileId } = FileNodeSchema.parse(args);
+			await client.trashProjectFile(projectId, fileId);
+			return {
+				content: [
+					{
+						type: "text",
+						text: JSON.stringify({
+							deleted: true,
+							id: fileId,
+							note: "Moved to the trash, or deleted permanently if the file is used by a task, document or annotation. Use list_trashed_files to check.",
+						}),
+					},
+				],
+			};
+		}
+		case "restore_file": {
+			const { projectId, fileId } = FileNodeSchema.parse(args);
+			const restored = await client.restoreProjectFile(projectId, fileId);
+			return { content: [{ type: "text", text: JSON.stringify(restored) }] };
 		}
 		default:
 			throw new Error(`Unknown Drive tool: ${name}`);

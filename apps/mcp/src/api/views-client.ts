@@ -290,13 +290,33 @@ export class PacaAPIViewsClient {
 		projectId: string,
 		{
 			parentId,
+			...paging
+		}: { parentId?: string; pageSize?: number; offset?: number } = {},
+	) {
+		return this.listFilePage(
+			`/api/v1/projects/${projectId}/files/nodes`,
+			paging,
+			parentId ? { parent_id: parentId } : {},
+		);
+	}
+
+	async listTrashedProjectFiles(
+		projectId: string,
+		paging: { pageSize?: number; offset?: number } = {},
+	) {
+		return this.listFilePage(
+			`/api/v1/projects/${projectId}/files/trash`,
+			paging,
+		);
+	}
+
+	private async listFilePage(
+		path: string,
+		{
 			pageSize = LIST_PAGE_SIZE,
 			offset = 0,
-		}: {
-			parentId?: string;
-			pageSize?: number;
-			offset?: number;
-		} = {},
+		}: { pageSize?: number; offset?: number },
+		extra: Record<string, string> = {},
 	): Promise<{
 		items: ProjectFileNode[];
 		total: number;
@@ -305,15 +325,14 @@ export class PacaAPIViewsClient {
 		const params = new URLSearchParams({
 			page_size: String(pageSize),
 			offset: String(offset),
+			...extra,
 		});
-		if (parentId) params.set("parent_id", parentId);
-
 		const page: {
 			items: ProjectFileNode[];
 			total_count: number;
 			offset: number;
 			has_more: boolean;
-		} = await this.get(`/api/v1/projects/${projectId}/files/nodes?${params}`);
+		} = await this.get(`${path}?${params}`);
 		return {
 			items: page.items,
 			total: page.total_count,
@@ -330,6 +349,45 @@ export class PacaAPIViewsClient {
 	): Promise<ProjectFileDownload> {
 		return this.get(
 			`/api/v1/projects/${projectId}/files/nodes/${fileId}/download-url?download=true`,
+		);
+	}
+
+	async createProjectFileFolder(
+		projectId: string,
+		name: string,
+		parentId?: string,
+	): Promise<ProjectFileNode> {
+		return this.post(`/api/v1/projects/${projectId}/files/folders`, {
+			parent_id: parentId ?? null,
+			name,
+		});
+	}
+
+	/** parentId: a folder to move into, null for the root, undefined to not move. */
+	async updateProjectFile(
+		projectId: string,
+		fileId: string,
+		{ name, parentId }: { name?: string; parentId?: string | null },
+	): Promise<ProjectFileNode> {
+		const move = parentId !== undefined;
+		return this.patch(`/api/v1/projects/${projectId}/files/nodes/${fileId}`, {
+			...(name !== undefined && { name }),
+			move,
+			...(move && { parent_id: parentId }),
+		});
+	}
+
+	async trashProjectFile(projectId: string, fileId: string): Promise<void> {
+		await this.delete(`/api/v1/projects/${projectId}/files/nodes/${fileId}`);
+	}
+
+	async restoreProjectFile(
+		projectId: string,
+		fileId: string,
+	): Promise<ProjectFileNode> {
+		return this.post(
+			`/api/v1/projects/${projectId}/files/nodes/${fileId}/restore`,
+			{},
 		);
 	}
 
