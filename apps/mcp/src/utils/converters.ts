@@ -252,6 +252,36 @@ function normalizeMalformedLinks(value: any): any {
 	};
 }
 
+// BlockNote's exporter escapes `|` only inside code, so a pipe in table cell
+// text splits the cell on re-import (#968). Escape it here, in the text, for
+// every caller of blocknoteToMarkdown.
+function escapeTablePipes(value: any): any {
+	if (Array.isArray(value)) return value.map(escapeTablePipes);
+	if (!value || typeof value !== "object") return value;
+	const node: any = Object.fromEntries(
+		Object.entries(value).map(([k, v]) => [k, escapeTablePipes(v)]),
+	);
+	if (node.type !== "table" || !Array.isArray(node.content?.rows)) return node;
+	const fix = (c: any): any =>
+		Array.isArray(c)
+			? c.map(fix)
+			: c?.type === "text" && !c.styles?.code && typeof c.text === "string"
+				? { ...c, text: c.text.replaceAll("|", "\\|") }
+				: c?.content
+					? { ...c, content: fix(c.content) }
+					: c;
+	return {
+		...node,
+		content: {
+			...node.content,
+			rows: node.content.rows.map((r: any) => ({
+				...r,
+				cells: r.cells.map(fix),
+			})),
+		},
+	};
+}
+
 /**
  * Converts BlockNote JSON blocks to Markdown string.
  * @param blocks - Array of BlockNote block objects
@@ -272,7 +302,7 @@ export function blocknoteToMarkdown(
 	}
 	if (blocks.length === 0) return "";
 
-	let _blocksToConvert = normalizeMalformedLinks(blocks);
+	let _blocksToConvert = escapeTablePipes(normalizeMalformedLinks(blocks));
 
 	if (hasMentions(_blocksToConvert)) {
 		_blocksToConvert = convertMentionsToText(_blocksToConvert);
