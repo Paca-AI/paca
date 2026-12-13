@@ -9,7 +9,7 @@
         "@blocknote/core": "^0.48.1",
         "@blocknote/react": "^0.48.1",
         "@blocknote/shadcn": "^0.48.1",
-        "@eternalheart/react-file-preview": "^1.6.13",
+        "@eternalheart/react-file-preview": "^1.8.1",
         "@radix-ui/react-slot": "^1.2.4",
         "@shadcn/react": "^0.3.1",
         "@simplewebauthn/browser": "^14.0.0",
@@ -258,7 +258,7 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.27.4", "", { "os": "win32", "cpu": "x64" }, "sha512-+knoa0BDoeXgkNvvV1vvbZX4+hizelrkwmGJBdT17t8FNPwG2lKemmuMZlmaNQ3ws3DKKCxpb4zRZEIp3UxFCg=="],
 
-    "@eternalheart/react-file-preview": ["@eternalheart/react-file-preview@1.6.13", "", { "dependencies": { "@jsquash/avif": "^2.1.1", "@kenjiuno/msgreader": "^1.28.0", "@likecoin/epub-ts": "^0.6.0", "ag-psd": "^30.1.1", "exceljs": "^4.4.0", "foliate-js": "1.0.1", "framer-motion": "^11.11.17", "heic2any": "^0.0.4", "jszip": "^3.10.1", "katex": "^0.16.45", "lucide-react": "^0.460.0", "mammoth": "^1.12.1", "opentype.js": "^2.0.0", "pdfjs-dist": "6.1.200", "pptx-preview": "^1.0.7", "react-markdown": "^10.1.0", "rehype-katex": "^7.0.1", "rehype-raw": "^7.0.0", "remark-gfm": "^4.0.1", "remark-math": "^6.0.0", "shiki": "^1.29.2", "three": "^0.170.0", "three-dxf-loader": "^5.5.0", "utif": "^3.1.0", "video.js": "^8.23.4" }, "peerDependencies": { "react": "^18.0.0", "react-dom": "^18.0.0" } }, "sha512-TnUF3J5RXTGuYNZJXl5NWeAe3X6usq327JXutHOBb9btHAGTcxTYS03sHIK6XxoyEsXE6eUxXPPFcfKuaQV1HA=="],
+    "@eternalheart/react-file-preview": ["@eternalheart/react-file-preview@1.8.1", "", { "dependencies": { "@jsquash/avif": "^2.1.1", "@kenjiuno/msgreader": "^1.28.0", "@likecoin/epub-ts": "^0.6.0", "ag-psd": "^30.1.1", "exceljs": "^4.4.0", "foliate-js": "1.0.1", "framer-motion": "^11.18.0", "heic2any": "^0.0.4", "jszip": "^3.10.1", "katex": "^0.16.45", "lucide-react": "^0.469.0", "mammoth": "^1.12.1", "opentype.js": "^2.0.0", "pdfjs-dist": "6.1.200", "pptx-preview": "^1.0.7", "react-markdown": "^10.1.0", "rehype-katex": "^7.0.1", "rehype-raw": "^7.0.0", "remark-gfm": "^4.0.1", "remark-math": "^6.0.0", "shiki": "^1.29.2", "three": "^0.170.0", "three-dxf-loader": "^5.5.0", "utif": "^3.1.0", "video.js": "^8.23.4" }, "peerDependencies": { "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" } }, "sha512-S3ogh6uVcwEtYXhOEDxPiJiBAQeHQanlxGjDVl1BjRlKdFp98+8aN7X5m4EDSH7hB7qMyUOrRBJ+LMkISTgBxg=="],
 
     "@exodus/bytes": ["@exodus/bytes@1.15.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-UY0nlA+feH81UGSHv92sLEPLCeZFjXOuHhrIo0HQydScuQc8s0A7kL/UdgwgDq8g8ilksmuoF35YVTNphV2aBQ=="],
 
@@ -2406,7 +2406,7 @@
 
     "@dotenvx/dotenvx/undici": ["undici@7.30.2", "", {}, "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="],
 
-    "@eternalheart/react-file-preview/lucide-react": ["lucide-react@0.460.0", "", { "peerDependencies": { "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0-rc" } }, "sha512-BVtq/DykVeIvRTJvRAgCsOwaGL8Un3Bxh8MbDxMhEWlZay3T4IpEKDEpwt5KZ0KJMHzgm6jrltxlT5eXOWXDHg=="],
+    "@eternalheart/react-file-preview/lucide-react": ["lucide-react@0.469.0", "", { "peerDependencies": { "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-28vvUnnKQ/dBwiCQtwJw7QauYnE7yd2Cyp4tTTJpvglX4EMpbflcdBgrgToX2j71B3YvugK/NH3BGUk+E/p/Fw=="],
 
     "@eternalheart/react-file-preview/shiki": ["shiki@1.29.2", "", { "dependencies": { "@shikijs/core": "1.29.2", "@shikijs/engine-javascript": "1.29.2", "@shikijs/engine-oniguruma": "1.29.2", "@shikijs/langs": "1.29.2", "@shikijs/themes": "1.29.2", "@shikijs/types": "1.29.2", "@shikijs/vscode-textmate": "^10.0.1", "@types/hast": "^3.0.4" } }, "sha512-njXuliz/cP+67jU2hukkxCNuH1yUi4QfdZZY+sMr5PPrIyXSu5iTb/qYC4BiWWB0vZ+7TbdvYUCeL23zpwCfbg=="],
 
