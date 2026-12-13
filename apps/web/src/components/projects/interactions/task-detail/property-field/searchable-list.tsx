@@ -47,11 +47,18 @@ export function SearchableList({
 	pinned,
 	emptyLabel,
 	remote,
+	multiple = false,
+	label,
 }: {
 	items: SearchableListItem[];
 	pinned?: ReactNode;
 	emptyLabel?: string;
 	remote?: RemoteSearch;
+	/** Several rows can be picked at once, so choosing a picked row from the
+	 *  keyboard unpicks it, as a click does. */
+	multiple?: boolean;
+	/** What the list picks, for a screen reader, when it has no search box. */
+	label?: string;
 }) {
 	const { t } = useTranslation("projects");
 	const [localQuery, setLocalQuery] = useState("");
@@ -103,6 +110,10 @@ export function SearchableList({
 	return (
 		<Combobox<SearchableListItem>
 			inline
+			// The list is always showing. Left to itself the combobox only counts
+			// as open once the input is clicked or typed in, and until then Enter
+			// does not pick the row the arrow keys highlighted.
+			open
 			// Filtering is done above (locally, or by the server in `remote` mode).
 			filter={null}
 			value={null}
@@ -115,13 +126,16 @@ export function SearchableList({
 			onValueChange={(item, details) => {
 				if (!item) return;
 				// Never act on an already-selected row from the keyboard, so Enter
-				// can't silently unassign / deselect.
-				if (details.event.type === "keydown" && item.selected) return;
+				// can't silently unassign / deselect. A list that picks several
+				// rows has no other way to unpick one from the keyboard.
+				if (details.event.type === "keydown" && item.selected && !multiple) {
+					return;
+				}
 				item.onSelect();
 			}}
 		>
 			<div>
-				{searchable && (
+				{searchable ? (
 					<ComboboxInput
 						autoFocus
 						showTrigger={false}
@@ -129,6 +143,19 @@ export function SearchableList({
 						aria-label={t("taskDetail.searchableList.searchPlaceholder")}
 						className="m-1"
 					/>
+				) : (
+					// A list too short for a search box still needs something to hold
+					// the focus: the arrow keys and Enter reach the rows through the
+					// input. It is off screen and takes no text.
+					<div className="sr-only">
+						<ComboboxInput
+							autoFocus
+							readOnly
+							inputMode="none"
+							showTrigger={false}
+							aria-label={label ?? t("taskDetail.searchableList.options")}
+						/>
+					</div>
 				)}
 				{list}
 			</div>

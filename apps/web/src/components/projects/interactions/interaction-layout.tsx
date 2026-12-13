@@ -126,10 +126,11 @@ import {
 	filterConfigOf,
 	NO_EPIC_FILTER_ID,
 	type QuickFilters,
+	type QuickFilterUpdate,
 	quickFiltersFromSearch,
-	quickFiltersToSearch,
 	selectedAmong,
 	UNASSIGNED_ASSIGNEE_ID,
+	updateQuickFilterSearch,
 } from "./quick-filters";
 import { RenameViewDialog } from "./rename-view-dialog";
 import type { SprintFormPayload } from "./sprint-form-modal";
@@ -732,12 +733,16 @@ export function InteractionLayout({
 			customParam,
 		],
 	);
-	const setQuickFilters = useStableCallback((next: QuickFilters) => {
+	// The change is applied to the search params the router holds by then,
+	// not to the filters of the last render: the navigation of an earlier
+	// change may not have reached the page yet (it waits for the route to
+	// load), and this one must not undo it.
+	const updateQuickFilters = useStableCallback((update: QuickFilterUpdate) => {
 		void navigate({
 			to: ".",
 			search: (prev) => ({
 				...prev,
-				...quickFiltersToSearch(next),
+				...updateQuickFilterSearch(prev, update),
 				// The open task is written to the address bar behind the router's
 				// back (see syncTaskIdSearchParam), so it is restated here.
 				taskId: selectedTaskId ?? undefined,
@@ -2482,10 +2487,8 @@ export function InteractionLayout({
 				<QuickFilterBar
 					projectId={projectId}
 					filters={quickFilters}
-					onChange={(patch) =>
-						setQuickFilters({ ...urlQuickFilters, ...patch })
-					}
-					onClear={() => setQuickFilters(EMPTY_QUICK_FILTERS)}
+					onChange={updateQuickFilters}
+					onClear={() => updateQuickFilters(() => EMPTY_QUICK_FILTERS)}
 					fields={quickFieldKeys}
 					taskTypes={quickTaskTypeOptions}
 					statuses={quickStatusOptions}

@@ -49,3 +49,41 @@ describe("SearchableList remote mode", () => {
 		expect(screen.queryByText("Unassigned")).not.toBeInTheDocument();
 	});
 });
+
+describe("SearchableList keyboard", () => {
+	const names = [
+		"one",
+		"two",
+		"three",
+		"four",
+		"five",
+		"six",
+		"seven",
+		"eight",
+	];
+
+	it("reaches the rows of a list too short for a search box", async () => {
+		const items = [item("alice"), item("bob")];
+		render(<SearchableList items={items} label="People" />);
+		// No search box is shown, but the list holds the focus.
+		expect(screen.queryByPlaceholderText("Search…")).not.toBeInTheDocument();
+		expect(screen.getByRole("combobox", { name: "People" })).toHaveFocus();
+		await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+		expect(items[0].onSelect).not.toHaveBeenCalled();
+		expect(items[1].onSelect).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not act on a picked row from the keyboard", async () => {
+		const items = names.map((n) => ({ ...item(n), selected: n === "one" }));
+		render(<SearchableList items={items} />);
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		expect(items[0].onSelect).not.toHaveBeenCalled();
+	});
+
+	it("unpicks a picked row from the keyboard when several can be picked", async () => {
+		const items = names.map((n) => ({ ...item(n), selected: n === "one" }));
+		render(<SearchableList items={items} multiple />);
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		expect(items[0].onSelect).toHaveBeenCalledTimes(1);
+	});
+});

@@ -2021,7 +2021,8 @@
 		},
 		"searchableList": {
 			"searchPlaceholder": "ძიება…",
-			"noResults": "დამთხვევა არ არის"
+			"noResults": "დამთხვევა არ არის",
+			"options": "ვარიანტები"
 		},
 		"git": {
 			"branches": "ბრენჩები",

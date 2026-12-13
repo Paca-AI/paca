@@ -186,6 +186,7 @@ export function AssigneeQuickFilter({
 								align="start"
 							>
 								<SearchableList
+									multiple
 									remote={search}
 									items={search.members.map((m) => ({
 										key: m.id,
