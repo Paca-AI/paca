@@ -51,21 +51,57 @@ func ExtractMentionsFromBlocks(raw json.RawMessage) []Mention {
 	return extractFromBlocks(blocks, nil)
 }
 
-// extractFromBlocks appends the mentions found in blocks and their nested
-// children. A block whose content isn't inline content (a table's rows) is
-// skipped rather than failing the whole document.
+// tableContent is a table block's content:
+// {"type":"tableContent","rows":[{"cells":[…]}]}.
+type tableContent struct {
+	Rows []struct {
+		Cells []json.RawMessage `json:"cells"`
+	} `json:"rows"`
+}
+
+// extractFromBlocks appends the mentions found in blocks, their table cells
+// and their nested children. A block whose content is neither inline content
+// nor a table is skipped rather than failing the whole document.
 func extractFromBlocks(blocks []Block, mentions []Mention) []Mention {
 	for _, block := range blocks {
 		var inline []InlineContent
+		var table tableContent
 		if json.Unmarshal(block.Content, &inline) == nil {
-			for _, content := range inline {
-				mention := extractFromInlineContent(content)
-				if mention != nil {
-					mentions = append(mentions, *mention)
+			mentions = appendInlineMentions(inline, mentions)
+		} else if json.Unmarshal(block.Content, &table) == nil {
+			for _, row := range table.Rows {
+				for _, cell := range row.Cells {
+					mentions = appendInlineMentions(cellInlineContent(cell), mentions)
 				}
 			}
 		}
 		mentions = extractFromBlocks(block.Children, mentions)
+	}
+	return mentions
+}
+
+// cellInlineContent returns a table cell's inline content. A cell is either
+// its inline content (the older shape) or {"type":"tableCell","content":[…]}.
+func cellInlineContent(raw json.RawMessage) []InlineContent {
+	var inline []InlineContent
+	if json.Unmarshal(raw, &inline) == nil {
+		return inline
+	}
+	var cell struct {
+		Content []InlineContent `json:"content"`
+	}
+	if json.Unmarshal(raw, &cell) == nil {
+		return cell.Content
+	}
+	return nil
+}
+
+// appendInlineMentions appends the mentions found in inline content.
+func appendInlineMentions(inline []InlineContent, mentions []Mention) []Mention {
+	for _, content := range inline {
+		if mention := extractFromInlineContent(content); mention != nil {
+			mentions = append(mentions, *mention)
+		}
 	}
 	return mentions
 }

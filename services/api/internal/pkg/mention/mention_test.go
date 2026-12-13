@@ -61,6 +61,23 @@ func TestExtractMentionsFromBlocks_TableDoesNotDropOtherMentions(t *testing.T) {
 	}
 }
 
+func TestExtractMentionsFromBlocks_TableCells(t *testing.T) {
+	raw := `[
+		{"type":"table","content":{"type":"tableContent","rows":[
+			{"cells":[
+				[{"type":"teamMention","props":{"id":"u1","name":"Alice"}}],
+				{"type":"tableCell","content":[{"type":"text","text":"see "},{"type":"taskReference","props":{"id":"t1","title":"Fix login"}}]}
+			]},
+			{"cells":[{"type":"tableCell","content":[{"type":"teamMention","props":{"id":"u2","name":"Bob"}}]}]}
+		]}},
+		{"type":"paragraph","content":[{"type":"teamMention","props":{"id":"u3","name":"Carol"}}]}
+	]`
+	got := mentionIDs(mention.ExtractMentionsFromBlocks(json.RawMessage(raw)))
+	if len(got) != 4 || got[0] != "u1" || got[1] != "t1" || got[2] != "u2" || got[3] != "u3" {
+		t.Fatalf("expected mentions in table cells and after the table [u1 t1 u2 u3], got %v", got)
+	}
+}
+
 func TestExtractMentionsFromBlocks_InvalidJSON(t *testing.T) {
 	if got := mention.ExtractMentionsFromBlocks(json.RawMessage(`{"text":"legacy"}`)); got != nil {
 		t.Fatalf("expected nil for non-array content, got %+v", got)
