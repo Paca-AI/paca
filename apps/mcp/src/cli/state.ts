@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isInsideRelative } from "../utils/allowed-paths.js";
 import type { DocAsset, DocAssets } from "../utils/doc-files.js";
 
 /** Output for a command: one line at a time. */
@@ -90,7 +91,7 @@ export async function removeRemoteCopy(
 	if (!copy || typeof copy.file !== "string") return;
 	const abs = path.resolve(root, copy.file);
 	const rel = path.relative(root, abs);
-	if (rel.startsWith("..") || path.isAbsolute(rel)) return;
+	if (!isInsideRelative(rel)) return;
 	try {
 		if ((await fs.lstat(abs)).isSymbolicLink()) return;
 	} catch {
