@@ -2020,7 +2020,8 @@
 		},
 		"searchableList": {
 			"searchPlaceholder": "Tìm kiếm…",
-			"noResults": "Không có kết quả"
+			"noResults": "Không có kết quả",
+			"options": "Tùy chọn"
 		},
 		"git": {
 			"branches": "Nhánh",

@@ -2022,7 +2022,8 @@
 		},
 		"searchableList": {
 			"searchPlaceholder": "Pesquisar…",
-			"noResults": "Nenhum resultado"
+			"noResults": "Nenhum resultado",
+			"options": "Opções"
 		},
 		"git": {
 			"branches": "Branches",

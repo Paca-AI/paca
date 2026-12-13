@@ -2020,7 +2020,8 @@
 		},
 		"searchableList": {
 			"searchPlaceholder": "검색…",
-			"noResults": "일치하는 항목 없음"
+			"noResults": "일치하는 항목 없음",
+			"options": "옵션"
 		},
 		"git": {
 			"branches": "브랜치",

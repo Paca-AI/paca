@@ -2020,7 +2020,8 @@
 		},
 		"searchableList": {
 			"searchPlaceholder": "搜索…",
-			"noResults": "没有匹配项"
+			"noResults": "没有匹配项",
+			"options": "选项"
 		},
 		"git": {
 			"branches": "分支",

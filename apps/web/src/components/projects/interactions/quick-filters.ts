@@ -4,6 +4,7 @@ import type {
 	FilterConfig,
 	NumberRangeFilter,
 } from "@/lib/interaction-api";
+import { PRIORITY_LEVELS } from "./priority";
 
 /**
  * The quick filters a backlog, sprint or timeline page carries in its URL.
@@ -86,7 +87,34 @@ export const EMPTY_QUICK_FILTERS: QuickFilters = {
 
 const RANGE_SEPARATOR = "~";
 
-function idsParam(value: unknown): string | undefined {
+const UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const isUuid = (id: string) => UUID_PATTERN.test(id);
+
+const PRIORITY_IDS = new Set(
+	PRIORITY_LEVELS.map((level) => String(level.value)),
+);
+
+/** A real calendar day as "YYYY-MM-DD", the only form the API takes. */
+function isDay(value: string): boolean {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const time = Date.parse(`${value}T00:00:00Z`);
+	return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+}
+
+/** A whole number short enough for the API to read as an integer. */
+const isWholeNumber = (value: string) => /^-?\d{1,9}$/.test(value);
+
+/**
+ * The ids of a param that `isValid` accepts. The API answers 400 to a list
+ * request carrying a value it cannot read, and the view would then show no
+ * tasks at all, so a value a link got wrong is left out instead.
+ */
+function idsParam(
+	value: unknown,
+	isValid: (id: string) => boolean,
+): string | undefined {
 	// A single all-digit id is parsed from the URL as a number.
 	const raw =
 		typeof value === "string"
@@ -94,7 +122,7 @@ function idsParam(value: unknown): string | undefined {
 			: typeof value === "number"
 				? String(value)
 				: "";
-	const ids = parseIds(raw);
+	const ids = parseIds(raw).filter(isValid);
 	return ids.length > 0 ? ids.join(",") : undefined;
 }
 
@@ -135,8 +163,14 @@ function splitRange(value: unknown): [string | undefined, string | undefined] {
 	return [from?.trim() || undefined, to?.trim() || undefined];
 }
 
-function rangeParam(value: unknown): string | undefined {
-	const [from, to] = splitRange(value);
+/** A range param with the sides `isValid` rejects left out. */
+function rangeParam(
+	value: unknown,
+	isValid: (side: string) => boolean,
+): string | undefined {
+	const [from, to] = splitRange(value).map((side) =>
+		side && isValid(side) ? side : undefined,
+	);
 	return from || to ? `${from ?? ""}${RANGE_SEPARATOR}${to ?? ""}` : undefined;
 }
 
@@ -221,16 +255,19 @@ export function parseInteractionSearch(
 	search: Record<string, unknown>,
 ): QuickFilterSearch & { taskId?: string } {
 	return {
-		assignee: idsParam(search.assignee),
-		type: idsParam(search.type),
-		status: idsParam(search.status),
-		epic: idsParam(search.epic),
-		sprint: idsParam(search.sprint),
-		priority: idsParam(search.priority),
+		assignee: idsParam(
+			search.assignee,
+			(id) => id === UNASSIGNED_ASSIGNEE_ID || isUuid(id),
+		),
+		type: idsParam(search.type, isUuid),
+		status: idsParam(search.status, isUuid),
+		epic: idsParam(search.epic, (id) => id === NO_EPIC_FILTER_ID || isUuid(id)),
+		sprint: idsParam(search.sprint, isUuid),
+		priority: idsParam(search.priority, (id) => PRIORITY_IDS.has(id)),
 		tags: tagsParam(search.tags),
-		start: rangeParam(search.start),
-		due: rangeParam(search.due),
-		points: rangeParam(search.points),
+		start: rangeParam(search.start, isDay),
+		due: rangeParam(search.due, isDay),
+		points: rangeParam(search.points, isWholeNumber),
 		cf: customParam(search.cf),
 		taskId: typeof search.taskId === "string" ? search.taskId : undefined,
 	};
@@ -288,6 +325,28 @@ export function quickFiltersToSearch(filters: QuickFilters): QuickFilterSearch {
 		points: rangeToParam(filters.storyPoints.min, filters.storyPoints.max),
 		cf: customToSearch(filters.custom),
 	};
+}
+
+/**
+ * A change to the quick filters: the fields to replace, worked out from the
+ * filters in effect when it is applied.
+ */
+export type QuickFilterUpdate = (
+	current: QuickFilters,
+) => Partial<QuickFilters>;
+
+/**
+ * The search params once `update` is applied to the filters `search` holds.
+ * A change is applied to the search params of the moment, not to the filters
+ * the bar was last rendered with: a navigation takes a while to reach the
+ * page, and a second change made meanwhile must build on the first.
+ */
+export function updateQuickFilterSearch(
+	search: QuickFilterSearch,
+	update: QuickFilterUpdate,
+): QuickFilterSearch {
+	const current = quickFiltersFromSearch(search);
+	return quickFiltersToSearch({ ...current, ...update(current) });
 }
 
 export function hasQuickFilters(filters: QuickFilters): boolean {

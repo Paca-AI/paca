@@ -2063,7 +2063,8 @@
 		},
 		"searchableList": {
 			"searchPlaceholder": "Поиск…",
-			"noResults": "Ничего не найдено"
+			"noResults": "Ничего не найдено",
+			"options": "Варианты"
 		},
 		"git": {
 			"branches": "Ветки",

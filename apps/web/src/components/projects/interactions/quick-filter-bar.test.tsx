@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const team = vi.hoisted(() => ({
@@ -82,7 +83,11 @@ import type {
 	TaskType,
 } from "@/lib/project-api";
 import { QuickFilterBar } from "./quick-filter-bar";
-import { EMPTY_QUICK_FILTERS, type QuickFilters } from "./quick-filters";
+import {
+	EMPTY_QUICK_FILTERS,
+	type QuickFilters,
+	type QuickFilterUpdate,
+} from "./quick-filters";
 
 const stamp = { created_at: "2026-01-01", updated_at: "2026-01-01" };
 
@@ -113,8 +118,9 @@ const statuses: TaskStatus[] = [
 function renderBar(
 	overrides: Partial<Parameters<typeof QuickFilterBar>[0]> = {},
 ) {
-	const onChange = vi.fn();
+	const onChange = vi.fn<(update: QuickFilterUpdate) => void>();
 	const onClear = vi.fn();
+	const filters = overrides.filters ?? EMPTY_QUICK_FILTERS;
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<QuickFilterBar
@@ -128,7 +134,17 @@ function renderBar(
 			/>
 		</QueryClientProvider>,
 	);
-	return { onChange, onClear };
+	/** The fields the last change replaces, applied to the filters shown. */
+	const change = () => onChange.mock.lastCall?.[0](filters);
+	/** The filters after every change so far, each applied on the one before. */
+	const afterAllChanges = () => {
+		let current = filters;
+		for (const [update] of onChange.mock.calls) {
+			current = { ...current, ...update(current) };
+		}
+		return current;
+	};
+	return { onChange, onClear, change, afterAllChanges };
 }
 
 const withFilters = (patch: Partial<QuickFilters>): QuickFilters => ({
@@ -152,11 +168,11 @@ describe("QuickFilterBar", () => {
 	});
 
 	it("filters on tasks assigned to nobody", () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			filters: withFilters({ assigneeIds: ["m1"] }),
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Unassigned" }));
-		expect(onChange).toHaveBeenCalledWith({
+		expect(change()).toEqual({
 			assigneeIds: ["m1", "unassigned"],
 		});
 	});
@@ -176,7 +192,7 @@ describe("QuickFilterBar", () => {
 	it("shows five avatars of a larger team and the rest behind a +N button", async () => {
 		team.members = [1, 2, 3, 4, 5, 6, 7, 8].map(member);
 		team.total = 12;
-		const { onChange } = renderBar();
+		const { change } = renderBar();
 		expect(screen.getAllByRole("button", { name: /^Filter by/ })).toHaveLength(
 			5,
 		);
@@ -184,7 +200,7 @@ describe("QuickFilterBar", () => {
 		expect(more).toHaveTextContent("+7");
 		fireEvent.click(more);
 		fireEvent.click(await screen.findByText("Member 8"));
-		expect(onChange).toHaveBeenCalledWith({ assigneeIds: ["m8"] });
+		expect(change()).toEqual({ assigneeIds: ["m8"] });
 	});
 
 	it("brings a selected member from the list into the strip", () => {
@@ -219,24 +235,53 @@ describe("QuickFilterBar", () => {
 	});
 
 	it("toggles an assignee from the avatar strip", () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			filters: withFilters({ assigneeIds: ["m1"] }),
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Leo Paz" }));
-		expect(onChange).toHaveBeenCalledWith({ assigneeIds: ["m1", "m2"] });
+		expect(change()).toEqual({ assigneeIds: ["m1", "m2"] });
 		fireEvent.click(screen.getByRole("button", { name: "Filter by Ana Ruiz" }));
-		expect(onChange).toHaveBeenLastCalledWith({ assigneeIds: [] });
+		expect(change()).toEqual({ assigneeIds: [] });
+	});
+
+	// The bar is not rendered again between the two clicks, as when the
+	// navigation of the first has not reached the page yet.
+	it("keeps the first of two toggles made before it is rendered again", () => {
+		const { afterAllChanges } = renderBar();
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Ana Ruiz" }));
+		fireEvent.click(screen.getByRole("button", { name: "Filter by Leo Paz" }));
+		expect(afterAllChanges().assigneeIds).toEqual(["m1", "m2"]);
+	});
+
+	it("picks a status with the arrow keys and Enter", async () => {
+		const user = userEvent.setup();
+		const { change } = renderBar();
+		await user.click(screen.getByRole("button", { name: "Status" }));
+		await screen.findByRole("option", { name: "Done" });
+		await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+		expect(change()).toEqual({ statusIds: ["s-done"] });
+	});
+
+	it("unpicks a status from the keyboard", async () => {
+		const user = userEvent.setup();
+		const { change } = renderBar({
+			filters: withFilters({ statusIds: ["s-todo", "s-done"] }),
+		});
+		await user.click(screen.getByRole("button", { name: /^Status/ }));
+		await screen.findByRole("option", { name: "Done" });
+		await user.keyboard("{ArrowDown}{Enter}");
+		expect(change()).toEqual({ statusIds: ["s-done"] });
 	});
 
 	it("adds a type picked from its menu", async () => {
-		const { onChange } = renderBar();
+		const { change } = renderBar();
 		fireEvent.click(screen.getByRole("button", { name: "Type" }));
 		fireEvent.click(await screen.findByRole("option", { name: "Bug" }));
-		expect(onChange).toHaveBeenCalledWith({ taskTypeIds: ["t-bug"] });
+		expect(change()).toEqual({ taskTypeIds: ["t-bug"] });
 	});
 
 	it("removes a status that was already picked", async () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			filters: withFilters({ statusIds: ["s-todo", "s-done"] }),
 		});
 		fireEvent.click(screen.getByRole("button", { name: /^Status/ }));
@@ -244,7 +289,7 @@ describe("QuickFilterBar", () => {
 		// A picked row carries the check mark the task detail pickers use.
 		expect(done.querySelector(".lucide-check")).not.toBeNull();
 		fireEvent.click(done);
-		expect(onChange).toHaveBeenCalledWith({ statusIds: ["s-todo"] });
+		expect(change()).toEqual({ statusIds: ["s-todo"] });
 	});
 
 	it("shows how many values a menu has picked", () => {
@@ -270,7 +315,7 @@ describe("QuickFilterBar", () => {
 	});
 
 	it("offers the epics, with an entry for tasks under no epic", async () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			epics: [
 				{ id: "e1", title: "Checkout redesign" },
 				{ id: "e2", title: "Search improvements" },
@@ -284,7 +329,7 @@ describe("QuickFilterBar", () => {
 			}),
 		).toHaveAttribute("aria-checked", "true");
 		fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "No epic" }));
-		expect(onChange).toHaveBeenCalledWith({ epicIds: ["e1", "none"] });
+		expect(change()).toEqual({ epicIds: ["e1", "none"] });
 	});
 
 	it("opens the task detail's epic dropdown, with its search box", async () => {
@@ -370,53 +415,53 @@ describe("QuickFilterBar fields", () => {
 	});
 
 	it("picks sprints from a searchable list", async () => {
-		const { onChange } = renderBar({ fields: ["sprint"] });
+		const { change } = renderBar({ fields: ["sprint"] });
 		fireEvent.click(screen.getByRole("button", { name: "Sprint" }));
 		fireEvent.click(await screen.findByRole("option", { name: "Sprint 2" }));
-		expect(onChange).toHaveBeenCalledWith({ sprintIds: ["sp2"] });
+		expect(change()).toEqual({ sprintIds: ["sp2"] });
 	});
 
 	it("picks priorities", async () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			fields: ["priority"],
 			filters: withFilters({ priorities: ["4"] }),
 		});
 		fireEvent.click(screen.getByRole("button", { name: /^Priority/ }));
 		fireEvent.click(await screen.findByRole("option", { name: "High" }));
-		expect(onChange).toHaveBeenCalledWith({ priorities: ["4", "3"] });
+		expect(change()).toEqual({ priorities: ["4", "3"] });
 	});
 
 	it("toggles tags picked from the project's existing tags", async () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			fields: ["tags"],
 			filters: withFilters({ tags: ["urgent"] }),
 		});
 		fireEvent.click(screen.getByRole("button", { name: /^Tags/ }));
 		fireEvent.click(await screen.findByRole("option", { name: "backend" }));
-		expect(onChange).toHaveBeenCalledWith({ tags: ["urgent", "backend"] });
+		expect(change()).toEqual({ tags: ["urgent", "backend"] });
 		fireEvent.click(screen.getByRole("option", { name: "urgent" }));
-		expect(onChange).toHaveBeenLastCalledWith({ tags: [] });
+		expect(change()).toEqual({ tags: [] });
 	});
 
 	it("sets a due date range", async () => {
-		const { onChange } = renderBar({ fields: ["due_date"] });
+		const { change } = renderBar({ fields: ["due_date"] });
 		fireEvent.click(screen.getByRole("button", { name: "Due Date" }));
 		const [from] = await screen.findAllByPlaceholderText("Min");
 		fireEvent.change(from, { target: { value: "2026-02-01" } });
-		expect(onChange).toHaveBeenCalledWith({
+		expect(change()).toEqual({
 			dueDate: { after: "2026-02-01", before: undefined },
 		});
 	});
 
 	it("sets a story points range", async () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			fields: ["story_points"],
 			filters: withFilters({ storyPoints: { max: 8 } }),
 		});
 		fireEvent.click(screen.getByRole("button", { name: /^Story Points/ }));
 		const [min] = await screen.findAllByPlaceholderText("Min");
 		fireEvent.change(min, { target: { value: "3" } });
-		expect(onChange).toHaveBeenCalledWith({
+		expect(change()).toEqual({
 			storyPoints: { min: 3, max: 8 },
 		});
 	});
@@ -432,7 +477,7 @@ describe("QuickFilterBar fields", () => {
 	});
 
 	it("picks the options of a select custom field", async () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			fields: ["cf:team"],
 			customFields: [
 				customField({
@@ -442,13 +487,13 @@ describe("QuickFilterBar fields", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Team" }));
 		fireEvent.click(await screen.findByRole("option", { name: "web" }));
-		expect(onChange).toHaveBeenCalledWith({
+		expect(change()).toEqual({
 			custom: { team: { selector: { all: false, items: { web: true } } } },
 		});
 	});
 
 	it("drops a custom field filter once its last option is unpicked", async () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			fields: ["cf:team"],
 			filters: withFilters({
 				custom: { team: { selector: { all: false, items: { web: true } } } },
@@ -461,11 +506,11 @@ describe("QuickFilterBar fields", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: /^Team/ }));
 		fireEvent.click(await screen.findByRole("option", { name: "web" }));
-		expect(onChange).toHaveBeenCalledWith({ custom: {} });
+		expect(change()).toEqual({ custom: {} });
 	});
 
 	it("filters a text custom field by what it contains", async () => {
-		const { onChange } = renderBar({
+		const { change } = renderBar({
 			fields: ["cf:note"],
 			customFields: [
 				customField({
@@ -480,7 +525,7 @@ describe("QuickFilterBar fields", () => {
 			target: { value: "api" },
 		});
 		await waitFor(() =>
-			expect(onChange).toHaveBeenCalledWith({
+			expect(change()).toEqual({
 				custom: { note: { contains: "api" } },
 			}),
 		);

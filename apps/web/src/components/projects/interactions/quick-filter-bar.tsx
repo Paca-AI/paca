@@ -44,6 +44,7 @@ import {
 	hasQuickFilters,
 	NO_EPIC_FILTER_ID,
 	type QuickFilters,
+	type QuickFilterUpdate,
 	toggleId,
 } from "./quick-filters";
 import { toOptionItem } from "./task-detail/property-field/option-list-button";
@@ -56,8 +57,12 @@ interface QuickFilterBarProps {
 	projectId: string;
 	/** The filters in effect. */
 	filters: QuickFilters;
-	/** Called with the fields that changed. */
-	onChange: (patch: Partial<QuickFilters>) => void;
+	/**
+	 * Called with a change to apply. It is a function of the filters in effect
+	 * when it is applied, which may be ahead of `filters`: two quick toggles
+	 * reach here before the first one is rendered.
+	 */
+	onChange: (update: QuickFilterUpdate) => void;
 	onClear: () => void;
 	/**
 	 * The fields to offer, in order (see quick-filter-fields.ts). The view's
@@ -111,7 +116,7 @@ export function QuickFilterBar({
 						projectId={projectId}
 						selectedIds={filters.assigneeIds}
 						onToggle={(id) =>
-							onChange({ assigneeIds: toggleId(filters.assigneeIds, id) })
+							onChange((f) => ({ assigneeIds: toggleId(f.assigneeIds, id) }))
 						}
 					/>
 				);
@@ -122,7 +127,7 @@ export function QuickFilterBar({
 							label={t("layout.shell.quickFilters.type")}
 							selectedIds={filters.taskTypeIds}
 							onToggle={(id) =>
-								onChange({ taskTypeIds: toggleId(filters.taskTypeIds, id) })
+								onChange((f) => ({ taskTypeIds: toggleId(f.taskTypeIds, id) }))
 							}
 							options={taskTypes.map(taskTypeOption)}
 						/>
@@ -135,7 +140,7 @@ export function QuickFilterBar({
 							label={t("layout.shell.quickFilters.status")}
 							selectedIds={filters.statusIds}
 							onToggle={(id) =>
-								onChange({ statusIds: toggleId(filters.statusIds, id) })
+								onChange((f) => ({ statusIds: toggleId(f.statusIds, id) }))
 							}
 							options={statuses.map((s) => ({
 								value: s.id,
@@ -153,7 +158,7 @@ export function QuickFilterBar({
 							epicTypeId={epicTypeId}
 							selectedIds={filters.epicIds}
 							onToggle={(id) =>
-								onChange({ epicIds: toggleId(filters.epicIds, id) })
+								onChange((f) => ({ epicIds: toggleId(f.epicIds, id) }))
 							}
 							epics={epics}
 							epicsPagination={epicsPagination}
@@ -166,7 +171,7 @@ export function QuickFilterBar({
 						projectId={projectId}
 						selectedIds={filters.sprintIds}
 						onToggle={(id) =>
-							onChange({ sprintIds: toggleId(filters.sprintIds, id) })
+							onChange((f) => ({ sprintIds: toggleId(f.sprintIds, id) }))
 						}
 					/>
 				);
@@ -176,7 +181,7 @@ export function QuickFilterBar({
 						label={t("layout.shell.quickFilters.priority")}
 						selectedIds={filters.priorities}
 						onToggle={(id) =>
-							onChange({ priorities: toggleId(filters.priorities, id) })
+							onChange((f) => ({ priorities: toggleId(f.priorities, id) }))
 						}
 						options={PRIORITY_LEVELS.map((level) => ({
 							value: String(level.value),
@@ -190,7 +195,9 @@ export function QuickFilterBar({
 					<TagsQuickFilterMenu
 						projectId={projectId}
 						selectedTags={filters.tags}
-						onToggle={(tag) => onChange({ tags: toggleId(filters.tags, tag) })}
+						onToggle={(tag) =>
+							onChange((f) => ({ tags: toggleId(f.tags, tag) }))
+						}
 					/>
 				);
 			case "start_date":
@@ -211,7 +218,7 @@ export function QuickFilterBar({
 							min={range.after}
 							max={range.before}
 							onChange={(after, before) =>
-								onChange({ [field]: { after, before } })
+								onChange(() => ({ [field]: { after, before } }))
 							}
 						/>
 					</QuickFilterPopover>
@@ -229,12 +236,12 @@ export function QuickFilterBar({
 							min={range.min != null ? String(range.min) : undefined}
 							max={range.max != null ? String(range.max) : undefined}
 							onChange={(min, max) =>
-								onChange({
+								onChange(() => ({
 									storyPoints: {
 										min: min !== undefined ? Number(min) : undefined,
 										max: max !== undefined ? Number(max) : undefined,
 									},
-								})
+								}))
 							}
 						/>
 					</QuickFilterPopover>
@@ -250,12 +257,15 @@ export function QuickFilterBar({
 					<CustomFieldQuickFilter
 						cf={cf}
 						value={filters.custom[cf.field_key]}
-						onChange={(next) => {
-							const custom = { ...filters.custom };
-							if (next) custom[cf.field_key] = next;
-							else delete custom[cf.field_key];
-							onChange({ custom });
-						}}
+						onChange={(update) =>
+							onChange((f) => {
+								const next = update(f.custom[cf.field_key]);
+								const custom = { ...f.custom };
+								if (next) custom[cf.field_key] = next;
+								else delete custom[cf.field_key];
+								return { custom };
+							})
+						}
 					/>
 				);
 			}
@@ -364,6 +374,8 @@ function QuickFilterMenu({
 			</PopoverTrigger>
 			<PopoverContent className={cn("w-52", panelClass)} align="start">
 				<SearchableList
+					multiple
+					label={label}
 					items={options.map((option) =>
 						toOptionItem(option, selectedIds.includes(option.value), () =>
 							onToggle(option.value),
@@ -420,6 +432,7 @@ function SprintQuickFilterMenu({
 			</PopoverTrigger>
 			<PopoverContent className={cn("w-56", panelClass)} align="start">
 				<SearchableList
+					multiple
 					remote={search}
 					items={search.sprints.map((sprint) => ({
 						key: sprint.id,
@@ -467,6 +480,8 @@ function TagsQuickFilterMenu({
 			</PopoverTrigger>
 			<PopoverContent className={cn("w-56", panelClass)} align="start">
 				<SearchableList
+					multiple
+					label={t("layout.shell.quickFilters.tags")}
 					items={tags.map((tag) => ({
 						key: tag,
 						label: tag,
@@ -492,7 +507,12 @@ function CustomFieldQuickFilter({
 }: {
 	cf: CustomFieldDefinition;
 	value: CustomFieldFilterConfig | undefined;
-	onChange: (next: CustomFieldFilterConfig | undefined) => void;
+	/** Called with a change to apply to the field's filter of the moment. */
+	onChange: (
+		update: (
+			current: CustomFieldFilterConfig | undefined,
+		) => CustomFieldFilterConfig | undefined,
+	) => void;
 }) {
 	const { t } = useTranslation("projects");
 	const isList =
@@ -505,7 +525,11 @@ function CustomFieldQuickFilter({
 				label={cf.display_name}
 				count={customFieldFilterCount(value)}
 			>
-				<CustomFieldFilterSection cf={cf} value={value} onChange={onChange} />
+				<CustomFieldFilterSection
+					cf={cf}
+					value={value}
+					onChange={(next) => onChange(() => next)}
+				/>
 			</QuickFilterPopover>
 		);
 	}
@@ -522,10 +546,14 @@ function CustomFieldQuickFilter({
 			label={cf.display_name}
 			options={options}
 			selectedIds={selectedIds}
-			onToggle={(id) => {
-				const selector = idsToFilterConfig(toggleId(selectedIds, id));
-				onChange(selector ? { selector } : undefined);
-			}}
+			onToggle={(id) =>
+				onChange((current) => {
+					const selector = idsToFilterConfig(
+						toggleId(filterConfigToIds(current?.selector), id),
+					);
+					return selector ? { selector } : undefined;
+				})
+			}
 		/>
 	);
 }

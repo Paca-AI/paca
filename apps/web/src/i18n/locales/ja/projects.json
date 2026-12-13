@@ -2020,7 +2020,8 @@
 		},
 		"searchableList": {
 			"searchPlaceholder": "検索…",
-			"noResults": "一致なし"
+			"noResults": "一致なし",
+			"options": "オプション"
 		},
 		"git": {
 			"branches": "ブランチ",
