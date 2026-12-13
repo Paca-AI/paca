@@ -7,6 +7,7 @@ The package version follows the main Paca repository release and is published on
 ## [Unreleased]
 
 ### Fixed
+- Files whose name starts with two dots, such as `..notes.md`, are accepted by the document file tools when they sit in an allowed folder, and `pull`/`push` clean up such a leftover `remote_copy`; the path checks treated every relative path starting with `..` as outside the folder. Paths that climb out (`../x`) are still refused.
 - `update_task_type` accepts `null` for `icon`, `color` and `description` and clears the value; the API already allowed it (an explicit null clears these fields) but the tool schema rejected it. Same fix `update_task` got in [#611](https://github.com/Paca-AI/paca/issues/611).
 - `update_project_member_role` and `remove_project_member` take `memberId`, the member ID that `list_project_members` shows. They took `userId` and put it in `/members/{memberId}`, which the API looks up by member ID, so following the description ("Use list_project_members to get user IDs") always failed with member not found.
 - `create_sprint` and `update_sprint` describe `startDate` and `endDate` as an RFC 3339 timestamp, which is what the API accepts. They said ISO 8601, which allows a date-only value such as `2026-12-01`, and the API rejects that (`invalid time value`). Same wording `update_task` got in [#611](https://github.com/Paca-AI/paca/issues/611).
