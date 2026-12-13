@@ -297,6 +297,7 @@ export const ApiErrorCode = {
 
 	// Generic / request errors.
 	BadRequest: "BAD_REQUEST",
+	UnsupportedMediaType: "UNSUPPORTED_MEDIA_TYPE",
 	InternalError: "INTERNAL_ERROR",
 } as const;
 

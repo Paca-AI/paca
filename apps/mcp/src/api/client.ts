@@ -20,6 +20,7 @@ import type {
 	UpdateTaskInput,
 } from "../types/index.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
+import { authHeader } from "./auth-header.js";
 import {
 	LIST_PAGE_SIZE,
 	type Page,
@@ -55,7 +56,7 @@ export class PacaAPIClient {
 		const url = `${this.config.baseURL}${path}`;
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
+			...authHeader(this.config.apiKey),
 		};
 		// Lets core attribute what the agent posts to this conversation; core
 		// ignores it unless the calling agent owns the conversation.

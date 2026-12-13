@@ -15,6 +15,7 @@ import type {
 	UpdateAutomationNodeInput,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { authHeader } from "./auth-header.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 
 /**
@@ -35,7 +36,7 @@ export class PacaAPIAutomationClient {
 		const url = `${this.config.baseURL}${path}`;
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
+			...authHeader(this.config.apiKey),
 		};
 
 		const options: RequestInit = {

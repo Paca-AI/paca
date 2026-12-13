@@ -13,6 +13,7 @@ import type {
 } from "../types/index.js";
 import { fileNameFromUrl } from "../utils/doc-files.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
+import { authHeader } from "./auth-header.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 import { type UploadInput, uploadFile } from "./upload.js";
 
@@ -183,7 +184,7 @@ export class PacaAPIDocClient {
 		const url = `${this.config.baseURL}${path}`;
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
+			...authHeader(this.config.apiKey),
 		};
 
 		const options: RequestInit = {
@@ -236,7 +237,7 @@ export class PacaAPIDocClient {
 	): Promise<{ status: number; headers: Headers | undefined; data: any }> {
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
+			...authHeader(this.config.apiKey),
 			...extraHeaders,
 		};
 		const response = await fetch(`${this.config.baseURL}${path}`, {

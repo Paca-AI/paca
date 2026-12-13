@@ -6,6 +6,7 @@ import type {
 	SuccessEnvelope,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
+import { authHeader } from "./auth-header.js";
 
 /**
  * Read-only API client for another conversation's transcript. Backs the
@@ -47,7 +48,7 @@ export class PacaAPIConversationClient {
 		const url = `${this.config.baseURL}${path}`;
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
-			"X-API-Key": this.config.apiKey,
+			...authHeader(this.config.apiKey),
 		};
 
 		const response = await fetch(url, { method, headers });

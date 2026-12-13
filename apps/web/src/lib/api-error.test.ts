@@ -20,6 +20,14 @@ describe("getApiErrorCode", () => {
 		expect(getApiErrorCode(error)).toBe(ApiErrorCode.InvalidCredentials);
 	});
 
+	it("recognises UNSUPPORTED_MEDIA_TYPE from the OAuth consent endpoint", () => {
+		const error = {
+			response: { data: { error_code: ApiErrorCode.UnsupportedMediaType } },
+		};
+
+		expect(getApiErrorCode(error)).toBe(ApiErrorCode.UnsupportedMediaType);
+	});
+
 	it("returns null when no error_code exists", () => {
 		const error = {
 			response: {

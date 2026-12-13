@@ -42,6 +42,33 @@ var openRouteGroups = []struct {
 			"GET /api/v1/plugins",
 			"GET /api/v1/skills",
 			"GET /api/v1/plugin-assets/{kind}/{name}/*",
+			// OAuth discovery (RFC 9728, RFC 8414): read by MCP clients
+			// before they hold any credential; static, derived from PUBLIC_URL.
+			"GET /.well-known/oauth-protected-resource",
+			"GET /.well-known/oauth-protected-resource/mcp",
+			"GET /.well-known/oauth-authorization-server",
+			// OAuth Dynamic Client Registration (RFC 7591): an MCP client
+			// registers before any user is involved. Bounded by the redirect
+			// URI allow-list and the auth rate limit, not by the caller.
+			"POST /oauth/register",
+			// OAuth authorization endpoint (RFC 6749 3.1): the user's
+			// browser arrives from an MCP client, with or without a session.
+			// It only validates and redirects to the web consent page; the
+			// code is issued by the session-only consent API.
+			"GET /oauth/authorize",
+			// OAuth token endpoint (RFC 6749 3.2): the client authenticates
+			// itself (secret, or the PKCE verifier for a public client);
+			// there is no user session. Rate-limited at 3x the auth limit.
+			"POST /oauth/token",
+		},
+	},
+	{
+		reason: "OAuth consent: the caller's own web session is the credential; the " +
+			"handler accepts only a signed-in human (not an agent, service account, API key " +
+			"or OAuth token) and re-validates the authorize request it is given",
+		routes: []string{
+			"GET /api/v1/oauth/consent",
+			"POST /api/v1/oauth/consent",
 		},
 	},
 	{
@@ -204,6 +231,11 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Conversation:       handler.NewConversationHandler(nil),
 		Automation:         handler.NewAutomationHandler(nil),
 		Settings:           handler.NewSettingsHandler(nil),
+		OAuthMetadata:      handler.NewOAuthMetadataHandler("https://paca.example.com"),
+		OAuthRegister:      handler.NewOAuthRegisterHandler(nil, nil),
+		OAuthAuthorize:     handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
+		OAuthConsent:       handler.NewOAuthConsentHandler(nil, nil, "https://paca.example.com"),
+		OAuthToken:         handler.NewOAuthTokenHandler(nil, "https://paca.example.com"),
 		Log:                log,
 	})
 	routes, ok := router.(chi.Routes)

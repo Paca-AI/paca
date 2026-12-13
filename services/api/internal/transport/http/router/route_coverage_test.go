@@ -95,6 +95,10 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Settings:            handler.NewSettingsHandler(nil),
 		SSO:                 handler.NewSSOHandler(nil, nil, ""),
 		MFA:                 handler.NewMFAHandler(nil, nil),
+		OAuthMetadata:       handler.NewOAuthMetadataHandler("https://paca.example.com"),
+		OAuthRegister:       handler.NewOAuthRegisterHandler(nil, nil),
+		OAuthAuthorize:      handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
+		OAuthConsent:        handler.NewOAuthConsentHandler(nil, nil, "https://paca.example.com"),
 		Log:                 log,
 	}
 }

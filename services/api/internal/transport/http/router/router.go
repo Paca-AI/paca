@@ -88,7 +88,21 @@ type Deps struct {
 	MFA             *handler.MFAHandler
 	ProjectActivity *handler.ProjectActivityHandler
 	ProjectExport   *handler.ProjectExportHandler
-	Log             *slog.Logger
+	// OAuthMetadata serves the OAuth discovery documents for remote MCP;
+	// optional: nil (OAUTH_ENABLED=false) mounts none of the OAuth routes.
+	OAuthMetadata *handler.OAuthMetadataHandler
+	// OAuthRegister serves Dynamic Client Registration; optional like
+	// OAuthMetadata.
+	OAuthRegister *handler.OAuthRegisterHandler
+	// OAuthAuthorize serves GET /oauth/authorize; optional like
+	// OAuthMetadata.
+	OAuthAuthorize *handler.OAuthAuthorizeHandler
+	// OAuthConsent is the API behind the web consent page; optional like
+	// OAuthMetadata.
+	OAuthConsent *handler.OAuthConsentHandler
+	// OAuthToken serves POST /oauth/token; optional like OAuthMetadata.
+	OAuthToken *handler.OAuthTokenHandler
+	Log        *slog.Logger
 	// CORSAllowedOrigins is the CORS allow-list — see corsMiddleware. A nil
 	// or empty slice (the zero value, so every existing caller of this
 	// struct literal keeps working unchanged) is treated the same as ["*"]:
@@ -114,6 +128,44 @@ func New(deps Deps) http.Handler {
 	r.Use(corsMiddleware(deps.CORSAllowedOrigins))
 	// Lets a sign-in or refresh record where it came from (see domainauth.ClientInfo).
 	r.Use(httpmw.WithClientInfo)
+
+	// Per-client-IP rate limits for public auth endpoints; each call builds
+	// its own budget.
+	authLimitWith := func(perMinute int, onLimited http.Handler) func(http.Handler) http.Handler {
+		if perMinute <= 0 {
+			return func(next http.Handler) http.Handler { return next }
+		}
+		return httpmw.RateLimit(perMinute, time.Minute, onLimited)
+	}
+	authLimit := func(perMinute int) func(http.Handler) http.Handler {
+		return authLimitWith(perMinute, nil)
+	}
+
+	// OAuth discovery for remote MCP clients — public, at the root because
+	// RFC 9728 and RFC 8414 fix the well-known paths. The protected-resource
+	// document is also served path-suffixed for the /mcp resource, the first
+	// URL MCP clients try.
+	if deps.OAuthMetadata != nil {
+		r.Get("/.well-known/oauth-protected-resource", deps.OAuthMetadata.ProtectedResource)
+		r.Get("/.well-known/oauth-protected-resource/mcp", deps.OAuthMetadata.ProtectedResource)
+		r.Get("/.well-known/oauth-authorization-server", deps.OAuthMetadata.AuthorizationServer)
+	}
+	// OAuth protocol endpoints live under /oauth/ (one gateway prefix).
+	// Registration is public (RFC 7591), so it is rate-limited like login.
+	if deps.OAuthRegister != nil {
+		r.With(authLimit(deps.AuthRateLimit)).Post("/oauth/register", deps.OAuthRegister.Register)
+	}
+	// Public too: a browser arrives here from the MCP client, with or
+	// without a session. It validates, then redirects to the web consent page.
+	if deps.OAuthAuthorize != nil {
+		r.With(authLimit(deps.AuthRateLimit)).Get("/oauth/authorize", deps.OAuthAuthorize.Authorize)
+	}
+	// Public: the client proves itself with its secret (confidential) or the
+	// PKCE verifier (public), not a user session. Refreshes are routine, so
+	// the budget is 3x, like /auth/refresh.
+	if deps.OAuthToken != nil {
+		r.With(authLimit(3*deps.AuthRateLimit)).Post("/oauth/token", deps.OAuthToken.Token)
+	}
 
 	r.Route("/api", func(r chi.Router) {
 		// Public routes
@@ -146,16 +198,7 @@ func New(deps Deps) http.Handler {
 			// Auth. Every public endpoint here is rate-limited per client IP
 			// (password guessing, token-set brute force, and SSO login
 			// filling Redis with sign-in attempts). Each endpoint has its own
-			// budget so refreshes can't starve logins.
-			authLimitWith := func(perMinute int, onLimited http.Handler) func(http.Handler) http.Handler {
-				if perMinute <= 0 {
-					return func(next http.Handler) http.Handler { return next }
-				}
-				return httpmw.RateLimit(perMinute, time.Minute, onLimited)
-			}
-			authLimit := func(perMinute int) func(http.Handler) http.Handler {
-				return authLimitWith(perMinute, nil)
-			}
+			// budget so refreshes can't starve logins (see authLimit above).
 			r.Route("/auth", func(r chi.Router) {
 				r.With(authLimit(deps.AuthRateLimit)).Post("/login", deps.Auth.Login)
 				r.With(authLimit(deps.AuthRateLimit)).Post("/mfa/verify", deps.Auth.VerifyMFA)
@@ -192,6 +235,19 @@ func New(deps Deps) http.Handler {
 					r.With(authLimitWith(deps.AuthRateLimit, ssoLimited)).Get("/sso/{slug}/callback", deps.SSO.Callback)
 				}
 			})
+
+			// OAuth consent for remote MCP: what the web consent page reads
+			// and posts. A human's own web session only (RequireJWTAuth
+			// refuses API keys and OAuth tokens).
+			if deps.OAuthConsent != nil {
+				r.Route("/oauth", func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireJWTAuth())
+					r.Use(httpmw.RequireFreshPassword())
+					r.Get("/consent", deps.OAuthConsent.Show)
+					r.Post("/consent", deps.OAuthConsent.Decide)
+				})
+			}
 
 			// Users
 			r.Route("/users", func(r chi.Router) {

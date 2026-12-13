@@ -17,6 +17,7 @@ type Config struct {
 	Jev        JevConfig
 	Release    ReleaseConfig
 	Automation AutomationConfig
+	OAuth      OAuthConfig
 	AIAgentURL string // base URL of the ai-agent service, e.g. http://ai-agent:8080
 	// AIAgentInternalKey authenticates server-to-server calls into ai-agent's
 	// internal-only routes (see services/ai-agent's _require_internal_key) —
@@ -44,6 +45,32 @@ type Config struct {
 	// submitting it.
 	DockerInSandbox bool
 	Env             string // development | production
+}
+
+// OAuthConfig holds the OAuth 2.1 authorization server settings (remote MCP,
+// #906). The issuer is ServerConfig.PublicURL.
+type OAuthConfig struct {
+	// Enabled mounts the OAuth endpoints. Off by default: the feature stays
+	// unreleased until it is complete. Configure via OAUTH_ENABLED.
+	Enabled bool
+	// RedirectURIAllowlist is the exact non-loopback redirect URIs a client
+	// may register (loopback URIs are always allowed). Configure via
+	// OAUTH_REDIRECT_URI_ALLOWLIST (comma-separated); defaults to the Claude
+	// connector callbacks.
+	RedirectURIAllowlist []string
+	// HMACSecret signs and verifies every OAuth token, code and refresh token
+	// (fosite's HMAC-SHA512/256 strategy). Required when Enabled, at least 32
+	// bytes. Configure via OAUTH_HMAC_SECRET.
+	HMACSecret []byte
+	// HMACSecretPrevious are retired secrets still accepted when verifying,
+	// so the secret can be rotated without signing everyone out. Configure via
+	// OAUTH_HMAC_SECRET_PREVIOUS (comma-separated, each at least 32 bytes).
+	HMACSecretPrevious [][]byte
+	// AccessTokenTTL and RefreshTokenTTL are the token lifetimes. Configure
+	// via OAUTH_ACCESS_TOKEN_TTL (default 1h) and OAUTH_REFRESH_TOKEN_TTL
+	// (default 720h).
+	AccessTokenTTL  time.Duration
+	RefreshTokenTTL time.Duration
 }
 
 // AutomationConfig holds operational settings for the automation engine.
