@@ -31,7 +31,7 @@
 		"searchPlaceholder": "以名稱、描述或索引鍵搜尋",
 		"ofTotal": "/{{total}} 個權限",
 		"noPermissions": "沒有可顯示的權限",
-		"noPermissionsHint": "此範圍內沒有你可以授予的權限。",
+		"noPermissionsHint": "此範圍內沒有您可以授予的權限。",
 		"noMatches": "沒有符合「{{query}}」的權限",
 		"clearSearch": "清除搜尋",
 		"groupCount": "{{on}} / {{total}}",

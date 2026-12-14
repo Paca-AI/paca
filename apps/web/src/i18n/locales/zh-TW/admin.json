@@ -114,8 +114,8 @@
 			"title": "重設密碼",
 			"descriptionSuccessPrefix": "使用者",
 			"descriptionSuccessSuffix": "的密碼已重設。請將下方顯示的臨時密碼分享給對方——關閉後將無法再次顯示。",
-			"descriptionConfirmPrefix": "將為",
-			"descriptionConfirmSuffix": "產生一組高強度臨時密碼，下次登入時必須變更。",
+			"descriptionConfirmPrefix": "將產生高強度臨時密碼並指派給",
+			"descriptionConfirmSuffix": "首次登入時必須變更。",
 			"temporaryPasswordLabel": "暫時密碼",
 			"hidePassword": "隱藏密碼",
 			"showPassword": "顯示密碼",
@@ -449,7 +449,7 @@
 				"updateFailed": "儲存失敗，請再試一次。"
 			},
 			"feedbackLabel": "意見回饋",
-			"feedbackDescription": "在使用者選單中顯示「傳送意見回饋」,並在錯誤畫面上顯示「回報此問題」,點擊後會開啟預先填妥內容的 GitHub issue。私人或自行架設的執行個體可關閉此功能。"
+			"feedbackDescription": "在使用者選單中顯示「傳送意見回饋」，並在錯誤畫面上顯示「回報此問題」，點擊後會開啟預先填妥內容的 GitHub issue。私人或自行架設的執行個體可關閉此功能。"
 		},
 		"sso": {
 			"title": "單一登入（SSO）",
@@ -474,7 +474,7 @@
 				"slug": "Slug",
 				"slugHint": "用於登入與回呼網址。變更後會導致在提供者註冊的回呼網址失效。",
 				"callbackUrl": "回呼網址",
-				"callbackUrlHint": "請在你的身分識別提供者中將此網址註冊為重新導向 URI。",
+				"callbackUrlHint": "請在您的身分識別提供者中將此網址註冊為重新導向 URI。",
 				"issuerUrl": "簽發者網址",
 				"issuerUrlHint": "OpenID Connect 簽發者。Paca 伺服器必須能連上其探索文件。",
 				"clientId": "用戶端 ID",

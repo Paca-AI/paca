@@ -190,7 +190,7 @@
 			},
 			"automation": {
 				"title": "自動化",
-				"description": "決定 Git 活動如何啟動你的代理人。",
+				"description": "決定 Git 活動如何啟動您的代理人。",
 				"locked": "請先連結儲存庫。這些設定會套用至與此專案連結的儲存庫。",
 				"responder": {
 					"label": "預設回應者",
@@ -219,7 +219,7 @@
 			},
 			"usage": {
 				"title": "使用方式",
-				"description": "從你的 Git 平台啟動代理人的三種方式。",
+				"description": "從您的 Git 平台啟動代理人的三種方式。",
 				"mention": {
 					"title": "提及機器人",
 					"description": "在 issue 或 pull request 上留言，預設回應者會回答。"
@@ -236,11 +236,11 @@
 			},
 			"connections": {
 				"title": "連線",
-				"description": "Paca 用來存取你儲存庫的 GitHub App 與存取權杖。一個專案可以有多個連線，且可來自不同組織；每個連線可由所有專案共用，或僅限於此專案使用。",
+				"description": "Paca 用來存取您儲存庫的 GitHub App 與存取權杖。一個專案可以有多個連線，且可來自不同組織；每個連線可由所有專案共用，或僅限於此專案使用。",
 				"add": "新增 {{provider}}",
 				"empty": {
 					"title": "尚無連線",
-					"description": "請新增連線，讓 Paca 能存取你的儲存庫。可以使用 App，或是在你的平台不支援 App 時貼上存取權杖。",
+					"description": "請新增連線，讓 Paca 能存取您的儲存庫。可以使用 App，或是在您的平台不支援 App 時貼上存取權杖。",
 					"noPermission": "請找有權管理 Git 連線的人來新增。"
 				},
 				"scope": {
@@ -284,11 +284,11 @@
 			"projectRoleHint": "控制代理人可在此專案中讀取與修改的內容。",
 			"agentTypeLabel": "代理人類型",
 			"agentTypeLLM": "LLM（API 金鑰）",
-			"agentTypeLLMHint": "Paca 直接呼叫模型 API,並在託管 Paca 的伺服器上以沙箱容器執行代理人。",
+			"agentTypeLLMHint": "Paca 直接呼叫模型 API，並在託管 Paca 的伺服器上以沙箱容器執行代理人。",
 			"agentTypeACP": "ACP（本機 CLI）",
-			"agentTypeACPHint": "委派給您自行執行的程式開發 CLI——Claude Code、Codex、Gemini CLI,或自訂的 ACP 伺服器。",
+			"agentTypeACPHint": "委派給您自行執行的程式開發 CLI——Claude Code、Codex、Gemini CLI，或自訂的 ACP 伺服器。",
 			"agentTypeProviderCLI": "供應商 CLI",
-			"agentTypeProviderCLIHint": "在 Paca 託管的靜態環境中執行 Claude Code、Codex、Cursor 或 Gemini CLI,控制方式與 LLM 代理人相同。",
+			"agentTypeProviderCLIHint": "在 Paca 託管的靜態環境中執行 Claude Code、Codex、Cursor 或 Gemini CLI，控制方式與 LLM 代理人相同。",
 			"agentTypeProviderCLIGlobalDisabledHint": "僅適用於專案代理人。請改從專案的「代理人」頁面建立。",
 			"modelSection": "模型",
 			"providerLabel": "供應商",
@@ -382,7 +382,7 @@
 			"statusConnected": "已連線",
 			"statusDisconnected": "未連線",
 			"step1Title": "安裝 ACP 橋接器",
-			"step1Description": "將預先建置的二進位檔下載到你的 PATH——無需 Python、uv 或 Go。",
+			"step1Description": "將預先建置的二進位檔下載到您的 PATH——無需 Python、uv 或 Go。",
 			"step2Title": "執行本機橋接器",
 			"step2Description": "產生權杖，然後在您的專案資料夾中執行這個指令。",
 			"noTokenYet": "產生權杖以顯示執行指令。",
@@ -397,7 +397,7 @@
 			"copy": "複製",
 			"copied": "已複製！",
 			"stepSkillMcpTitle": "安裝技能並連接 MCP 伺服器",
-			"stepSkillMcpDescription": "為此代理人產生一次專屬的 MCP 金鑰，然後執行下方兩個指令——如此一來，工具呼叫就會顯示為該代理人的活動，而不是你的。",
+			"stepSkillMcpDescription": "為此代理人產生一次專屬的 MCP 金鑰，然後執行下方兩個指令——如此一來，工具呼叫就會顯示為該代理人的活動，而不是您的。",
 			"stepSkillMcpSkillLabel": "安裝技能：",
 			"stepSkillMcpConnectLabel": "連接 MCP 伺服器：",
 			"stepSkillMcpConnectLabelConfig": "將此內容加入 {{file}}（合併至現有的「{{section}}」區段）：",
@@ -410,7 +410,7 @@
 			"step4GenerateFailed": "無法產生金鑰，請再試一次。",
 			"step4KeyWarning": "請立即複製——此金鑰不會再次顯示，且先前的金鑰會立即失效。",
 			"step4GenericHint": "註冊 MCP 伺服器的確切步驟因 CLI 而異——{{provider}} 通常會從其自身的設定檔讀取。請以此指令作為參考：",
-			"customProviderLabel": "你的自訂 ACP 伺服器",
+			"customProviderLabel": "您的自訂 ACP 伺服器",
 			"done": "完成"
 		},
 		"detail": {
@@ -435,7 +435,7 @@
 				"removing": "移除中…",
 				"removeConfirm": "要移除此代理人的全域角色嗎？它將失去該角色所授予的權限。",
 				"cancel": "取消",
-				"readOnly": "你可以檢視此代理人的全域角色，但沒有權限變更它。",
+				"readOnly": "您可以檢視此代理人的全域角色，但沒有權限變更它。",
 				"unknownRole": "已指派全域角色。您沒有檢視角色的權限，因此不會顯示其名稱。",
 				"fullAccessWarning": "此角色擁有完整權限。代理人將能執行所有操作，包括管理使用者與角色。",
 				"errors": {
@@ -597,7 +597,7 @@
 					"cancel": "取消",
 					"addSkill": "新增技能",
 					"nameReserved": "該名稱已保留給 Paca 本身的鷹架使用，請改用其他名稱。",
-					"nameInvalid": "技能名稱不可為「.」、「..」,或包含斜線。",
+					"nameInvalid": "技能名稱不可為「.」、「..」，或包含斜線。",
 					"addFailed": "新增技能失敗，請再試一次。"
 				},
 				"system": {
@@ -646,7 +646,7 @@
 				"remove": "移除",
 				"create": {
 					"title": "為此代理人設定專屬身分",
-					"description": "之後它的提交、Pull Request 與留言就會以個別機器人的身分顯示，其他人也可以直接以名稱提及它。你可以在該平台上核准並立即安裝。",
+					"description": "之後它的提交、Pull Request 與留言就會以個別機器人的身分顯示，其他人也可以直接以名稱提及它。您可以在該平台上核准並立即安裝。",
 					"button": "建立身分"
 				},
 				"askAdmin": "請洽工作區管理員建立。",
@@ -687,7 +687,7 @@
 					"description": "此代理人在各 Git 平台上使用的帳號。"
 				},
 				"own": {
-					"description": "此代理人擁有自己的 bot,因此其提交、Pull Request 和留言會以獨立的名稱顯示。",
+					"description": "此代理人擁有自己的 bot，因此其提交、Pull Request 和留言會以獨立的名稱顯示。",
 					"mention": "提及方式："
 				},
 				"shared": {
@@ -711,7 +711,7 @@
 			"conversationEnded": "此對話已結束。",
 			"textOnlyMessage": "僅支援文字訊息。",
 			"chatNoPermission": "您沒有權限在此對話中傳送訊息。",
-			"chatMembershipRequired": "你必須是此專案的成員才能與其代理人聊天。請在專案的團隊頁面加入你的帳號，然後再試一次。",
+			"chatMembershipRequired": "您必須是此專案的成員才能與其代理人聊天。請在專案的團隊頁面加入您的帳號，然後再試一次。",
 			"cliProviderNeedsEnvironment": "此代理人使用 CLI 提供者，需要預設環境，但目前沒有可用的環境。請專案管理員為此代理人設定預設環境。",
 			"failed": "對話失敗",
 			"noOutput": "代理人未產生任何輸出。",
@@ -834,7 +834,7 @@
 		},
 		"page": {
 			"title": "環境",
-			"subtitle": "具名且長期存在的沙箱，可供你的代理人跨對話連接使用",
+			"subtitle": "具名且長期存在的沙箱，可供您的代理人跨對話連接使用",
 			"newEnvironment": "新增環境",
 			"restricted": "受限",
 			"noPermission": {
@@ -1098,7 +1098,7 @@
 		"deleteDialog": {
 			"title": "刪除角色",
 			"confirmTextPrefix": "確定要刪除",
-			"confirmTextSuffix": "?目前被指派此角色的成員將失去存取權限。此操作無法復原。",
+			"confirmTextSuffix": "？目前被指派此角色的成員將失去存取權限。此操作無法復原。",
 			"cancel": "取消",
 			"deleteRole": "刪除角色",
 			"errors": {
@@ -1266,7 +1266,7 @@
 			},
 			"gitApprove": {
 				"label": "核准變更請求",
-				"description": "核准 Pull Request 與 Merge Request,即可滿足所需的審查。留言及要求變更只需「管理 Git」權限。"
+				"description": "核准 Pull Request 與 Merge Request，即可滿足所需的審查。留言及要求變更只需「管理 Git」權限。"
 			},
 			"gitMerge": {
 				"label": "合併變更請求",
@@ -1578,7 +1578,7 @@
 				"expired": "此匯出已過期。請重新申請。"
 			},
 			"noPermission": {
-				"title": "你沒有匯出此專案的權限",
+				"title": "您沒有匯出此專案的權限",
 				"description": "請向專案擁有者或管理員申請匯出權限。"
 			},
 			"archive": {
@@ -1598,7 +1598,7 @@
 		"deleteDialog": {
 			"title": "刪除狀態",
 			"confirmTextPrefix": "刪除",
-			"confirmTextSuffix": "?使用此狀態的任務將失去其狀態。此動作無法復原。",
+			"confirmTextSuffix": "？使用此狀態的任務將失去其狀態。此動作無法復原。",
 			"deleteFailed": "刪除狀態失敗。請再試一次。",
 			"isDefault": "無法刪除預設狀態。請先將其他狀態設為預設。",
 			"inUseByAutomation": "此狀態已被自動化規則使用。請先更新或移除該規則。",
@@ -1632,7 +1632,7 @@
 		"memberCount_one": "{{count}} 位成員",
 		"memberCount_other": "{{count}} 位成員",
 		"noPermission": {
-			"title": "你沒有檢視成員的權限",
+			"title": "您沒有檢視成員的權限",
 			"description": "請向專案管理員申請 project.members.read 權限。"
 		},
 		"empty": {
@@ -1698,9 +1698,9 @@
 		},
 		"removeDialog": {
 			"title": "移除成員",
-			"removePrefix": "移除",
-			"fromInfix": "自",
-			"confirmSuffix": "？該成員將立即失去存取權限。",
+			"removePrefix": "將",
+			"fromInfix": "從",
+			"confirmSuffix": " 移除？該成員將立即失去存取權限。",
 			"removeFailed": "移除成員失敗，請再試一次。",
 			"cancel": "取消",
 			"remove": "移除"
@@ -2142,7 +2142,7 @@
 			"backToPortForward": "返回連接埠轉送"
 		},
 		"noPermission": {
-			"title": "你沒有權限檢視此留言",
+			"title": "您沒有權限檢視此留言",
 			"description": "請向專案管理員申請 annotations.read 權限。"
 		},
 		"header": {
@@ -2550,7 +2550,7 @@
 				"readOnly": "此檢視尚無文件。"
 			},
 			"noPermission": {
-				"title": "你無法查看此文件",
+				"title": "您無法查看此文件",
 				"description": "此檢視的文件屬於專案文件。請向專案管理員申請專案文件的存取權限。"
 			},
 			"errors": {
@@ -2605,7 +2605,7 @@
 				"saving": "儲存中…",
 				"save": "儲存變更",
 				"delete": "刪除 Sprint",
-				"deleteError": "無法刪除 Sprint,請再試一次。"
+				"deleteError": "無法刪除 Sprint，請再試一次。"
 			},
 			"completeSprint": "完成 Sprint",
 			"completeSprintModal": {
@@ -2835,10 +2835,10 @@
 				"cronTimezoneLabel": "時區",
 				"cronTimezonePlaceholder": "UTC",
 				"cronTimezoneHint": "排程會依此時區解讀，例如 Europe/Berlin。留空則使用 UTC。",
-				"cronVariablesHint": "此次執行中的動作可以使用 {{event.scheduled_date}}、{{event.scheduled_time}} 與 {{event.scheduled_weekday}},例如標題為「每週報告 {{event.scheduled_date}}」的任務。",
+				"cronVariablesHint": "此次執行中的動作可以使用 {{event.scheduled_date}}、{{event.scheduled_time}} 與 {{event.scheduled_weekday}}，例如標題為「每週報告 {{event.scheduled_date}}」的任務。",
 				"cronTargetTaskHint": "此自動化每次依排程觸發時所針對的任務。若只會執行「呼叫 API」或「觸發 AI 代理人」動作（這類動作不需要任務），可留空不設定。",
 				"apiTriggerTargetTaskHint": "每當呼叫下方 webhook 時，此自動化所針對的任務。若只會執行「呼叫 API」或「觸發 AI 代理人」動作（這類動作不需要任務），可留空不設定。",
-				"webhookUrlLabel": "Webhook URL",
+				"webhookUrlLabel": "Webhook 網址",
 				"webhookTokenLabel": "Webhook 權杖",
 				"generateTokenButton": "產生權杖",
 				"regenerateTokenButton": "重新產生權杖",
@@ -3213,13 +3213,13 @@
 			"role_updated": "已更新角色",
 			"role_deleted": "已刪除角色",
 			"project_updated": "已更新以下專案的設定：",
-			"project_task_type_created": "已在以下專案中建立任務類型「{{name}}」:",
-			"project_task_type_updated": "已在以下專案中更新任務類型「{{name}}」:",
-			"project_task_type_deleted": "已在以下專案中刪除任務類型「{{name}}」:",
+			"project_task_type_created": "已在以下專案中建立任務類型「{{name}}」：",
+			"project_task_type_updated": "已在以下專案中更新任務類型「{{name}}」：",
+			"project_task_type_deleted": "已在以下專案中刪除任務類型「{{name}}」：",
 			"project_task_type_default_set": "已在以下專案中將「{{name}}」設為預設任務類型：",
-			"project_task_status_created": "已在以下專案中建立狀態「{{name}}」:",
-			"project_task_status_updated": "已在以下專案中更新狀態「{{name}}」:",
-			"project_task_status_deleted": "已在以下專案中刪除狀態「{{name}}」:",
+			"project_task_status_created": "已在以下專案中建立狀態「{{name}}」：",
+			"project_task_status_updated": "已在以下專案中更新狀態「{{name}}」：",
+			"project_task_status_deleted": "已在以下專案中刪除狀態「{{name}}」：",
 			"project_task_status_default_set": "已在以下專案中將「{{name}}」設為預設狀態：",
 			"project_task_status_reordered": "已重新排序以下專案中的狀態：",
 			"project_custom_field_created": "在以下專案建立了欄位「{{name}}」：",

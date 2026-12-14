@@ -77,10 +77,10 @@
 		"muteSound": "靜音通知音效",
 		"unmuteSound": "取消通知音效靜音",
 		"text": {
-			"assigned": "{{actor}} 將你指派至任務 #{{taskNumber}} — {{taskTitle}}",
-			"mentioned": "{{actor}} 在 #{{taskNumber}} — {{taskTitle}} 中提及了你",
-			"question": "{{actor}} 在 {{title}} 中向你提出問題",
-			"mentionedInDoc": "{{actor}} 在文件 {{title}} 中提及了你",
+			"assigned": "{{actor}} 將您指派至任務 #{{taskNumber}} — {{taskTitle}}",
+			"mentioned": "{{actor}} 在 #{{taskNumber}} — {{taskTitle}} 中提及了您",
+			"question": "{{actor}} 在 {{title}} 中向您提出問題",
+			"mentionedInDoc": "{{actor}} 在文件 {{title}} 中提及了您",
 			"automation": "自動化：{{message}}（#{{taskNumber}} — {{taskTitle}}）"
 		},
 		"untitledConversation": "未命名對話",
@@ -88,8 +88,8 @@
 		"untitledDocument": "未命名文件",
 		"markRead": "標示為已讀",
 		"settings": "通知設定",
-		"caughtUp": "你已看完所有通知",
-		"loadError": "無法載入你的通知。",
+		"caughtUp": "您已看完所有通知",
+		"loadError": "無法載入您的通知。",
 		"retry": "再試一次",
 		"dndOn": "勿擾模式已開啟",
 		"filter": {
@@ -119,9 +119,9 @@
 	"search": {
 		"button": "搜尋",
 		"dialogTitle": "搜尋",
-		"dialogDescription": "尋找你有權限存取的專案、任務和人員。",
+		"dialogDescription": "尋找您有權限存取的專案、任務和人員。",
 		"inputPlaceholder": "搜尋專案、任務、人員…",
-		"hint": "輸入文字即可搜尋你的專案、任務和團隊成員。輸入 ABC-12 這類任務代號，即可直接前往該任務。",
+		"hint": "輸入文字即可搜尋您的專案、任務和團隊成員。輸入 ABC-12 這類任務代號，即可直接前往該任務。",
 		"searching": "搜尋中…",
 		"empty": "沒有「{{query}}」的搜尋結果",
 		"error": "搜尋失敗，請再試一次。",
