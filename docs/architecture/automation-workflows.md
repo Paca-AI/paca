@@ -14,7 +14,8 @@
 > task." This page is kept for historical/design-rationale context (the
 > AND-join and done-status-resolution reasoning below still applies
 > conceptually to the `predecessor_done` trigger type), not as a guide to
-> the current API or MCP tool surface.
+> the current API or MCP tool surface. For the current branch format and an
+> example, see [Automation conditions](../../apps/mcp/README.md#automation-conditions).
 
 This document explains the automation-workflow feature: a project-scoped
 dependency graph over *existing* tasks that automatically hands work off
