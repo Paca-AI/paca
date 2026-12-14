@@ -82,6 +82,8 @@
 		"partial": "일부 연결된 작업은 볼 수 없으며 집계에 포함되지 않습니다.",
 		"removeProject": "{{name}} 제거",
 		"removeProjectHint": "이 프로젝트의 작업 연결도 해제됩니다",
+		"removeProjectTitle": "이 이니셔티브에서 {{name}}을(를) 제거할까요?",
+		"removeProjectDescription": "볼 수 없는 항목을 포함해 연결된 작업의 연결도 해제됩니다. 작업은 프로젝트에 그대로 남습니다.",
 		"chooseProject": "프로젝트 선택",
 		"add": "작업 추가",
 		"addHint": "에픽과 작업을 연결합니다. 각자의 프로젝트에 그대로 남습니다.",
@@ -106,7 +108,8 @@
 		"save": "저장",
 		"create": "만들기",
 		"edit": "편집",
-		"delete": "삭제"
+		"delete": "삭제",
+		"remove": "제거"
 	},
 	"pace": {
 		"time": "기간",

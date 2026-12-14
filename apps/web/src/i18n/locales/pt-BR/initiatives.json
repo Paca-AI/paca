@@ -82,6 +82,8 @@
 		"partial": "Parte do trabalho vinculado está oculta para você e não é contada.",
 		"removeProject": "Remover {{name}}",
 		"removeProjectHint": "Também desvincula as tarefas deste projeto",
+		"removeProjectTitle": "Remover {{name}} desta iniciativa?",
+		"removeProjectDescription": "As tarefas vinculadas também são desvinculadas, inclusive as que você não pode ver. As tarefas continuam no projeto.",
 		"chooseProject": "Escolha um projeto",
 		"add": "Adicionar trabalho",
 		"addHint": "Vincule épicos e tarefas. Eles continuam no próprio projeto.",
@@ -106,7 +108,8 @@
 		"save": "Salvar",
 		"create": "Criar",
 		"edit": "Editar",
-		"delete": "Excluir"
+		"delete": "Excluir",
+		"remove": "Remover"
 	},
 	"pace": {
 		"time": "Tempo",

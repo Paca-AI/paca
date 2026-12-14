@@ -82,6 +82,8 @@
 		"partial": "一部のリンクされた作業は閲覧できないため、集計に含まれません。",
 		"removeProject": "{{name}} を外す",
 		"removeProjectHint": "このプロジェクトのタスクのリンクも解除されます",
+		"removeProjectTitle": "このイニシアチブから{{name}}を削除しますか？",
+		"removeProjectDescription": "リンクされたタスクは、閲覧できないものも含めてリンクが解除されます。タスクはプロジェクトに残ります。",
 		"chooseProject": "プロジェクトを選択",
 		"add": "作業を追加",
 		"addHint": "エピックやタスクをリンクします。元のプロジェクトに残ります。",
@@ -106,7 +108,8 @@
 		"save": "保存",
 		"create": "作成",
 		"edit": "編集",
-		"delete": "削除"
+		"delete": "削除",
+		"remove": "削除"
 	},
 	"pace": {
 		"time": "期間",

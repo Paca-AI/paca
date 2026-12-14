@@ -82,6 +82,8 @@
 		"partial": "Une partie du travail lié vous est masquée et n'est pas comptée.",
 		"removeProject": "Retirer {{name}}",
 		"removeProjectHint": "Délie aussi les tâches de ce projet",
+		"removeProjectTitle": "Retirer {{name}} de cette initiative ?",
+		"removeProjectDescription": "Ses tâches liées seront aussi dissociées, y compris celles que vous ne pouvez pas voir. Les tâches restent dans le projet.",
 		"chooseProject": "Choisissez un projet",
 		"add": "Ajouter du travail",
 		"addHint": "Liez des epics et des tâches. Ils restent dans leur projet.",
@@ -106,7 +108,8 @@
 		"save": "Enregistrer",
 		"create": "Créer",
 		"edit": "Modifier",
-		"delete": "Supprimer"
+		"delete": "Supprimer",
+		"remove": "Retirer"
 	},
 	"pace": {
 		"time": "Temps",

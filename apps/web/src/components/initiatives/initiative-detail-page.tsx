@@ -41,6 +41,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
+	ApiErrorCode,
+	getApiErrorCode,
+	isForbiddenError,
+} from "@/lib/api-error";
+import {
 	deleteInitiative,
 	type Initiative,
 	type InitiativePayload,
@@ -109,12 +114,28 @@ export function InitiativeDetailPage({
 	}
 	const initiative = query.data;
 	if (!initiative) {
+		// Only these say the initiative is out of reach; anything else (the
+		// network, a server error) says nothing about it and can be retried.
+		const gone =
+			getApiErrorCode(query.error) === ApiErrorCode.InitiativeNotFound ||
+			isForbiddenError(query.error);
 		return (
 			<div className="p-8 text-sm text-muted-foreground">
-				<p>{t("detail.notFound")}</p>
-				<Link to="/initiatives" className="underline">
-					{t("detail.back")}
-				</Link>
+				<p>{gone ? t("detail.notFound") : t("loadError")}</p>
+				<div className="flex items-center gap-3">
+					{!gone && (
+						<button
+							type="button"
+							className="underline"
+							onClick={() => query.refetch()}
+						>
+							{t("retry")}
+						</button>
+					)}
+					<Link to="/initiatives" className="underline">
+						{t("detail.back")}
+					</Link>
+				</div>
 			</div>
 		);
 	}

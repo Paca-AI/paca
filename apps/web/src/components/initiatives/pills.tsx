@@ -1,15 +1,20 @@
 // The chips and pills Paca edits values with: a filter chip above a view and a
 // property pill on a detail page, both opening the same menu.
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	useInfiniteQuery,
+	useQuery,
+} from "@tanstack/react-query";
 import { Check, ChevronDown, Flag, UserRound } from "lucide-react";
-import { useEffect } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	getImportanceBucket,
 	IMPORTANCE_BUCKET_VALUES,
 	PRIORITY_LEVELS,
 } from "@/components/projects/interactions/priority";
+import { SearchableList } from "@/components/projects/interactions/task-detail/property-field/searchable-list";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import {
 	DropdownMenu,
@@ -17,6 +22,12 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@/components/ui/popover";
+import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import { usePermissions } from "@/hooks/use-permissions";
 import { usersInfiniteQueryOptions } from "@/lib/admin-api";
 import { currentUserQueryOptions } from "@/lib/auth-api";
@@ -180,7 +191,7 @@ export function ImportancePill({
 	);
 }
 
-/** Only someone who may list users picks among them; others can take the
+/** Only someone who may list users searches among them; others can take the
  *  initiative themselves or keep its owner. */
 export function OwnerPill({
 	value,
@@ -195,40 +206,112 @@ export function OwnerPill({
 }) {
 	const { t } = useTranslation("initiatives");
 	const { hasPermission } = usePermissions();
+	const canSearch = hasPermission("users:read");
+	const [open, setOpen] = useState(false);
+	const [query, setQuery] = useState("");
+	const [search, setSearch] = useState("");
+	const applySearch = useDebouncedCallback(setSearch, 250);
 	const users = useInfiniteQuery({
-		...usersInfiniteQueryOptions(),
-		enabled: !!onChange && hasPermission("users:read"),
+		...usersInfiniteQueryOptions(search),
+		enabled: open && canSearch,
+		placeholderData: keepPreviousData,
 	});
 	const { data: me } = useQuery(currentUserQueryOptions);
-	const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = users;
-	useEffect(() => {
-		if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage();
-	}, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+	// The name picked in this dialog, for a user a later search no longer lists.
+	const [picked, setPicked] = useState<{ id: string; name: string }>();
+
 	const names = new Map<string, string>();
+	if (owner) names.set(owner.id, owner.name);
 	if (me) names.set(me.id, me.full_name || me.username);
-	for (const user of users.data?.pages.flatMap((p) => p.items) ?? []) {
+	const found = users.data?.pages.flatMap((p) => p.items) ?? [];
+	for (const user of found) {
 		names.set(user.id, user.full_name || user.username);
 	}
-	if (owner) names.set(owner.id, owner.name);
-	const options: MenuOption[] = [
-		{
-			value: "",
-			label: t("fields.noOwner"),
-			mark: <UserRound aria-hidden className="size-3.5" />,
+	const selected = value
+		? (names.get(value) ?? (picked?.id === value ? picked.name : ""))
+		: "";
+
+	const mark = selected ? (
+		<EntityAvatar name={selected} size="xs" />
+	) : (
+		<UserRound aria-hidden className="size-3.5" />
+	);
+	const content = (
+		<>
+			{mark}
+			<span className="truncate">{selected || t("fields.noOwner")}</span>
+		</>
+	);
+	if (!onChange) return <span className={PILL}>{content}</span>;
+
+	// While searching, the server's matches; otherwise the ones at hand first.
+	const ids = search ? found.map((u) => u.id) : [...names.keys()];
+	const item = (id: string, name: string, avatar: React.ReactNode) => ({
+		key: id || "none",
+		label: name,
+		selected: id === value,
+		content: (
+			<>
+				{avatar}
+				<span className="min-w-0 flex-1 truncate text-left">{name}</span>
+			</>
+		),
+		onSelect: () => {
+			setPicked({ id, name });
+			setOpen(false);
+			onChange(id);
 		},
-		...[...names].map(([id, name]) => ({
-			value: id,
-			label: name,
-			mark: <EntityAvatar name={name} size="xs" />,
-		})),
-	];
+	});
+	const none = item(
+		"",
+		t("fields.noOwner"),
+		<UserRound aria-hidden className="size-3.5" />,
+	);
+	const people = ids.map((id) => {
+		const name = names.get(id) ?? "";
+		return item(id, name, <EntityAvatar name={name} size="xs" />);
+	});
+
 	return (
-		<PickMenu
-			label={t("fields.owner")}
-			value={value}
-			options={options}
-			onChange={onChange}
-			disabled={disabled}
-		/>
+		<Popover
+			open={open}
+			onOpenChange={(next) => {
+				setOpen(next);
+				if (!next) {
+					setQuery("");
+					setSearch("");
+				}
+			}}
+		>
+			<PopoverTrigger
+				type="button"
+				aria-label={t("fields.owner")}
+				disabled={disabled}
+				className={cn(PILL, "cursor-pointer hover:bg-muted/50")}
+			>
+				{content}
+			</PopoverTrigger>
+			<PopoverContent align="start" className="w-56 p-1">
+				<SearchableList
+					items={search ? people : [none, ...people]}
+					label={t("fields.owner")}
+					remote={
+						canSearch
+							? {
+									query,
+									onQueryChange: (next) => {
+										setQuery(next);
+										applySearch(next.trim());
+									},
+									hasMore: !!users.hasNextPage,
+									isLoadingMore: users.isFetchingNextPage,
+									isError: users.isError,
+									onLoadMore: () => void users.fetchNextPage(),
+								}
+							: undefined
+					}
+				/>
+			</PopoverContent>
+		</Popover>
 	);
 }

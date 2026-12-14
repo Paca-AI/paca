@@ -4,6 +4,16 @@ import { ChevronRight, Plus, X } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AssigneePicker } from "@/components/projects/interactions/assignee-picker";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
 	type Initiative,
@@ -75,6 +85,7 @@ function ProjectGroup({
 }) {
 	const { t } = useTranslation("initiatives");
 	const [open, setOpen] = useState(true);
+	const [confirmingRemove, setConfirmingRemove] = useState(false);
 	const invalidate = useInvalidateInitiatives();
 	const remove = useMutation({
 		mutationFn: () => removeInitiativeProject(initiativeId, project.project_id),
@@ -107,7 +118,7 @@ function ProjectGroup({
 						aria-label={t("work.removeProject", { name: project.name })}
 						title={t("work.removeProjectHint")}
 						disabled={remove.isPending}
-						onClick={() => remove.mutate()}
+						onClick={() => setConfirmingRemove(true)}
 					>
 						<X className="size-3.5" />
 					</Button>
@@ -171,6 +182,28 @@ function ProjectGroup({
 					)}
 				</>
 			)}
+			<AlertDialog open={confirmingRemove} onOpenChange={setConfirmingRemove}>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{t("work.removeProjectTitle", { name: project.name })}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{t("work.removeProjectDescription")}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>{t("actions.cancel")}</AlertDialogCancel>
+						<AlertDialogAction
+							variant="destructive"
+							disabled={remove.isPending}
+							onClick={() => remove.mutate()}
+						>
+							{t("actions.remove")}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</section>
 	);
 }

@@ -82,6 +82,8 @@
 		"partial": "部分連結的工作對你不可見，未列入統計。",
 		"removeProject": "移除 {{name}}",
 		"removeProjectHint": "同時取消連結此專案的任務",
+		"removeProjectTitle": "從此舉措中移除 {{name}}？",
+		"removeProjectDescription": "其關聯任務也會取消關聯，包括你看不到的任務。任務仍保留在專案中。",
 		"chooseProject": "選擇專案",
 		"add": "新增工作",
 		"addHint": "連結史詩和任務。它們仍保留在各自的專案中。",
@@ -106,7 +108,8 @@
 		"save": "儲存",
 		"create": "建立",
 		"edit": "編輯",
-		"delete": "刪除"
+		"delete": "刪除",
+		"remove": "移除"
 	},
 	"pace": {
 		"time": "時間",

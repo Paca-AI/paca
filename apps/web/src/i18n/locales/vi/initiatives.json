@@ -82,6 +82,8 @@
 		"partial": "Một số công việc liên kết bị ẩn với bạn và không được tính.",
 		"removeProject": "Gỡ {{name}}",
 		"removeProjectHint": "Đồng thời bỏ liên kết các công việc của dự án này",
+		"removeProjectTitle": "Gỡ {{name}} khỏi sáng kiến này?",
+		"removeProjectDescription": "Các công việc đã liên kết của dự án cũng bị bỏ liên kết, kể cả những công việc bạn không thấy. Chúng vẫn nằm trong dự án.",
 		"chooseProject": "Chọn dự án",
 		"add": "Thêm công việc",
 		"addHint": "Liên kết epic và công việc. Chúng vẫn nằm trong dự án của mình.",
@@ -106,7 +108,8 @@
 		"save": "Lưu",
 		"create": "Tạo",
 		"edit": "Sửa",
-		"delete": "Xóa"
+		"delete": "Xóa",
+		"remove": "Gỡ"
 	},
 	"pace": {
 		"time": "Thời gian",

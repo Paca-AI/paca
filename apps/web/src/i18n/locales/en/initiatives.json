@@ -82,6 +82,8 @@
 		"partial": "Some linked work is hidden from you and is not counted.",
 		"removeProject": "Remove {{name}}",
 		"removeProjectHint": "Also unlinks this project's tasks",
+		"removeProjectTitle": "Remove {{name}} from this initiative?",
+		"removeProjectDescription": "Its linked tasks are unlinked too, including any you cannot see. The tasks stay in the project.",
 		"chooseProject": "Choose a project",
 		"add": "Add work",
 		"addHint": "Link epics and tasks. They stay in their own project.",
@@ -106,7 +108,8 @@
 		"save": "Save",
 		"create": "Create",
 		"edit": "Edit",
-		"delete": "Delete"
+		"delete": "Delete",
+		"remove": "Remove"
 	},
 	"pace": {
 		"time": "Time",
