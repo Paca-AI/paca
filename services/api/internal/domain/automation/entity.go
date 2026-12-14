@@ -5,7 +5,7 @@
 // steps — Trigger, Condition, Action — connected by directed edges. Unlike
 // the workflow feature it replaces, a node no longer wraps a task: a Trigger
 // node matches ANY task satisfying its type+config against an incoming
-// event, a Condition node branches on a single field comparison evaluated
+// event, a Condition node branches on field comparisons evaluated
 // against that event's task, and an Action node mutates it.
 //
 // Every automation whose trigger matches an event runs independently (no
@@ -790,7 +790,7 @@ type TaskFieldUpdate struct {
 // ConditionConfig holds a Condition node's ordered branches. Marshaled into
 // Node.Config for kind=condition nodes (Type is always ConditionNodeType).
 type ConditionConfig struct {
-	// Branches are evaluated in order; the first whose Tree.Evaluate(task)
+	// Branches are evaluated in order; the first whose condition
 	// is true is followed, via the edge whose SourceHandle equals that
 	// branch's Handle. A 2-branch Condition is exactly today's binary IF.
 	Branches []ConditionBranch `json:"branches"`
@@ -803,7 +803,7 @@ type ConditionBranch struct {
 	// Label is a human-readable name for the branch, shown in the canvas
 	// (e.g. "type = Bug"). Purely cosmetic.
 	Label string         `json:"label,omitempty"`
-	Tree  *ConditionLeaf `json:"tree"`
+	Tree  *ConditionTree `json:"tree"`
 }
 
 // JevConditionConfig is Node.Config for Type == JevConditionNodeType.

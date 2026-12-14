@@ -76,8 +76,7 @@ func IsSprintField(f Field) bool {
 	}
 }
 
-// ConditionLeaf is a single comparison against one field of the task — the
-// whole of a Condition branch's tree (no AND/OR/NOT nesting).
+// ConditionLeaf compares one field of a task or sprint.
 type ConditionLeaf struct {
 	Field Field `json:"field"`
 	// FieldKey names the custom-field definition key when Field is

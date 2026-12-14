@@ -1957,6 +1957,53 @@ func (f *fakeAutomationTaskReader) ListAllTaskLinks(_ context.Context, taskID uu
 	return f.links[taskID], nil
 }
 
+func TestWalkCompoundCondition(t *testing.T) {
+	task := &taskdom.Task{ID: uuid.New(), Title: "ready"}
+	child := &taskdom.Task{ID: uuid.New(), Title: "ready"}
+	reader := &fakeAutomationTaskReader{children: map[uuid.UUID][]*taskdom.Task{task.ID: {child, {Title: "ready"}}}}
+	node := &automationdom.Node{ID: uuid.New(), Type: automationdom.ConditionNodeType, Config: json.RawMessage(`{"branches":[
+        {"handle":"first","tree":{"op":"and","children":[
+            {"field":"title","operator":"equals","value":"ready"},
+            {"op":"not","children":[{"field":"tags","operator":"contains","value":"blocked"}]},
+            {"field":"title","operator":"equals","value":"ready","target":{"kind":"children"},"match_mode":"all"}
+        ]}},
+        {"handle":"second","tree":{"field":"title","operator":"equals","value":"ready"}}
+    ]}`)}
+	check := func(want string) {
+		t.Helper()
+		repo := &fakePauseResumeRepo{}
+		w := &walker{consumer: &AutomationConsumer{repo: repo, taskRepo: reader, log: discardLogger()}, task: task}
+		w.walkCondition(context.Background(), node)
+		if len(repo.runSteps) != 1 {
+			t.Fatalf("expected one step, got %d", len(repo.runSteps))
+		}
+		step := repo.runSteps[0]
+		if step.Status != automationdom.RunStepCompleted || string(step.OutputSnapshot) != `{"matched_handle":"`+want+`"}` {
+			t.Fatalf("expected a completed step on %q, got %+v", want, step)
+		}
+	}
+	check("first")
+	child.Title = "waiting"
+	check("second")
+	child.Title = "ready"
+	task.Tags = []string{"blocked"}
+	check("second")
+	task.Title = "waiting"
+	check("else")
+}
+
+func TestWalkConditionInvalidTreeFailsInsteadOfTakingElse(t *testing.T) {
+	repo := &fakePauseResumeRepo{}
+	w := &walker{consumer: &AutomationConsumer{repo: repo, log: discardLogger()}, task: &taskdom.Task{}}
+	w.walkCondition(context.Background(), &automationdom.Node{
+		ID: uuid.New(), Type: automationdom.ConditionNodeType,
+		Config: json.RawMessage(`{"branches":[{"handle":"match","tree":{"op":"not","children":[]}}]}`),
+	})
+	if len(repo.runSteps) != 1 || repo.runSteps[0].Status != automationdom.RunStepFailed {
+		t.Fatal("expected a single failed step for an invalid group")
+	}
+}
+
 func TestResolveTargetTasks_NilOrSelf_ReturnsBaseTask(t *testing.T) {
 	c := &AutomationConsumer{taskRepo: &fakeAutomationTaskReader{}}
 	base := &taskdom.Task{ID: uuid.New()}
@@ -2322,7 +2369,7 @@ func TestWalk_SprintTriggeredWalk_ConditionEvaluatesSprintFieldsAndActionApplies
 	c := &AutomationConsumer{repo: &fakeCronRepo{}, sprintSvc: updater, log: discardLogger()}
 
 	condCfg, _ := json.Marshal(automationdom.ConditionConfig{Branches: []automationdom.ConditionBranch{
-		{Handle: "match", Tree: &automationdom.ConditionLeaf{Field: automationdom.FieldSprintStatus, Operator: automationdom.OpEquals, Value: "active"}},
+		{Handle: "match", Tree: &automationdom.ConditionTree{ConditionLeaf: &automationdom.ConditionLeaf{Field: automationdom.FieldSprintStatus, Operator: automationdom.OpEquals, Value: "active"}}},
 	}})
 	condition := &automationdom.Node{ID: uuid.New(), Kind: automationdom.KindCondition, Type: automationdom.ConditionNodeType, Config: condCfg}
 
@@ -2356,7 +2403,7 @@ func TestWalk_SprintTriggeredWalk_ConditionElseBranchSkipsAction(t *testing.T) {
 	c := &AutomationConsumer{repo: &fakeCronRepo{}, sprintSvc: updater, log: discardLogger()}
 
 	condCfg, _ := json.Marshal(automationdom.ConditionConfig{Branches: []automationdom.ConditionBranch{
-		{Handle: "match", Tree: &automationdom.ConditionLeaf{Field: automationdom.FieldSprintStatus, Operator: automationdom.OpEquals, Value: "active"}},
+		{Handle: "match", Tree: &automationdom.ConditionTree{ConditionLeaf: &automationdom.ConditionLeaf{Field: automationdom.FieldSprintStatus, Operator: automationdom.OpEquals, Value: "active"}}},
 	}})
 	condition := &automationdom.Node{ID: uuid.New(), Kind: automationdom.KindCondition, Type: automationdom.ConditionNodeType, Config: condCfg}
 	action := &automationdom.Node{ID: uuid.New(), Kind: automationdom.KindAction, Type: string(automationdom.ActionCompleteSprint), Config: json.RawMessage(`{}`)}

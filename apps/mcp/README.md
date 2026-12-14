@@ -261,6 +261,36 @@ The MCP server provides **85 tools** across **16 categories** for comprehensive 
 
 > **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_project_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
 
+### Automation conditions
+
+**Rolling upgrades.** Finish upgrading all API replicas and refresh the web editor before saving the first grouped condition through the canvas or MCP. Each API replica also runs an automation worker. An older worker treats a group as a comparison with no field, so it skips that branch and can run a later branch or the `else` action. Existing single comparisons work throughout the rollout.
+
+In `create_automation` or `update_automation`, set a condition node's `config.branches` in evaluation order. This example routes a task to the `review` edge when its title contains "Review" and it lacks the `blocked` tag.
+
+```json
+{
+  "branches": [
+    {
+      "handle": "review",
+      "tree": {
+        "op": "and",
+        "children": [
+          { "field": "title", "operator": "contains", "value": "Review" },
+          {
+            "op": "not",
+            "children": [{ "field": "tags", "operator": "contains", "value": "blocked" }]
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+A tree can be a single comparison or a group. Use `and` or `or` with at least two children, or `not` with exactly one. A branch allows up to eight levels (root included) and 50 comparisons. Each comparison can set its own `target` and `match_mode` to test any or all of the tasks it resolves to. Two comparisons using `any` can match different tasks.
+
+Groups evaluate left to right and stop as soon as the result is known. The first matching branch wins, with `else` as the fallback. Run history records one `matched_handle` for the condition node. In the canvas, use **Add group** on an existing comparison, select **AND** or **OR**, and use **NOT** to negate a comparison or a group.
+
 ### 📁 Project Management (6 tools)
 - `list_projects` - List accessible projects (paged)
 - `get_project` - Get details of a specific project

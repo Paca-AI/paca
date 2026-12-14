@@ -85,6 +85,7 @@ import type {
 	TaskType,
 } from "@/lib/project-api";
 import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
+import { ConditionTreeEditor, newConditionLeaf } from "./condition-tree-editor";
 
 /** IANA zones the browser knows, offered as suggestions for a cron trigger's
  * time zone; the API validates whatever is typed. */
@@ -1934,11 +1935,6 @@ function WebhookTokenSection({
 }
 
 // ── Condition config form ────────────────────────────────────────────────────
-// Each branch is edited as a single leaf comparison (the common case); the
-// backend/domain model supports full nested AND/OR/NOT trees for
-// API/MCP-authored automations, but the canvas form intentionally keeps the
-// authoring surface simple.
-
 function ConditionConfigForm({
 	config,
 	projectId,
@@ -1973,19 +1969,6 @@ function ConditionConfigForm({
 		);
 	}
 
-	function updateLeaf(index: number, patch: Partial<ConditionLeaf>) {
-		setBranches((prev) =>
-			prev.map((b, i) => {
-				if (i !== index) return b;
-				const current: ConditionLeaf = b.tree ?? {
-					field: "status_id",
-					operator: "equals",
-				};
-				return { ...b, tree: { ...current, ...patch } };
-			}),
-		);
-	}
-
 	function addBranch() {
 		const handle = `branch_${branches.length + 1}_${Date.now().toString(36)}`;
 		setBranches((prev) => [
@@ -1993,7 +1976,7 @@ function ConditionConfigForm({
 			{
 				handle,
 				label: "",
-				tree: { field: "status_id", operator: "equals" },
+				tree: newConditionLeaf(),
 			},
 		]);
 	}
@@ -2002,22 +1985,278 @@ function ConditionConfigForm({
 		setBranches((prev) => prev.filter((_, i) => i !== index));
 	}
 
+	function renderLeaf(
+		leaf: ConditionLeaf,
+		onChange: (leaf: ConditionLeaf) => void,
+	) {
+		function updateLeaf(patch: Partial<ConditionLeaf>) {
+			onChange({ ...leaf, ...patch });
+		}
+		const field = leaf.field;
+		const operators = OPERATORS_BY_FIELD[field] ?? [];
+		const selectedCustomField = customFields.find(
+			(cf) => cf.field_key === leaf.field_key,
+		);
+
+		return (
+			<>
+				<div className="grid grid-cols-2 gap-1.5">
+					<Select
+						value={field}
+						onValueChange={(v) => {
+							if (!v) return;
+							const f = v as ConditionField;
+							// The old value belongs to the old field (a status id is
+							// not a task type id), so clear it along with field_key.
+							updateLeaf({
+								field: f,
+								operator: (OPERATORS_BY_FIELD[f] ?? [])[0],
+								value: undefined,
+								field_key: undefined,
+							});
+						}}
+						disabled={!canEdit}
+					>
+						<SelectTrigger className="h-7 min-w-0 w-full text-xs">
+							<SelectValue>
+								{t(`automation.nodeConfig.condition.fields.${field}`)}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{CONDITION_FIELDS.map((f) => (
+								<SelectItem key={f} value={f}>
+									{t(`automation.nodeConfig.condition.fields.${f}`)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<Select
+						value={leaf.operator ?? operators[0]}
+						onValueChange={(v) => {
+							if (v) updateLeaf({ operator: v as ConditionOperator });
+						}}
+						disabled={!canEdit}
+					>
+						<SelectTrigger className="h-7 min-w-0 w-full text-xs">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{operators.map((op) => (
+								<SelectItem key={op} value={op}>
+									{op}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</div>
+				{field === "custom_field" && (
+					<Select
+						value={leaf.field_key ?? ""}
+						onValueChange={(v) => updateLeaf({ field_key: v ?? "" })}
+						disabled={!canEdit}
+					>
+						<SelectTrigger className="h-7 min-w-0 w-full text-xs">
+							<SelectValue
+								placeholder={t("automation.nodeConfig.action.fieldKeyLabel")}
+							>
+								{selectedCustomField?.display_name}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{customFields.map((cf) => (
+								<SelectItem key={cf.id} value={cf.field_key}>
+									{cf.display_name}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				)}
+				{leaf.operator !== "is_empty" &&
+					leaf.operator !== "is_not_empty" &&
+					(field === "status_id" ? (
+						<Select
+							value={(leaf.value as string) ?? ""}
+							onValueChange={(v) => updateLeaf({ value: v ?? "" })}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="h-7 w-full text-xs">
+								<SelectValue
+									placeholder={t("automation.nodeConfig.condition.value")}
+								>
+									{statuses.find((s) => s.id === leaf.value)?.name}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{statuses.map((s) => (
+									<SelectItem key={s.id} value={s.id}>
+										{s.name}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					) : field === "task_type_id" ? (
+						<Select
+							value={(leaf.value as string) ?? ""}
+							onValueChange={(v) => updateLeaf({ value: v ?? "" })}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="h-7 w-full text-xs">
+								<SelectValue
+									placeholder={t("automation.nodeConfig.condition.value")}
+								>
+									{taskTypes.find((tt) => tt.id === leaf.value)?.name}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{taskTypes.map((tt) => (
+									<SelectItem key={tt.id} value={tt.id}>
+										{tt.name}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					) : field === "assignee_ids" || field === "reporter_id" ? (
+						<MemberSelect
+							projectId={projectId}
+							value={(leaf.value as string) ?? ""}
+							onChange={(v) => updateLeaf({ value: v })}
+							disabled={!canEdit}
+							size="sm"
+							placeholder={t("automation.nodeConfig.condition.value")}
+						/>
+					) : field === "sprint_id" ? (
+						<SprintSelect
+							projectId={projectId}
+							value={(leaf.value as string) ?? ""}
+							onChange={(v) => updateLeaf({ value: v })}
+							disabled={!canEdit}
+							placeholder={t("automation.nodeConfig.condition.value")}
+							className="h-7 min-w-0 w-full text-xs"
+						/>
+					) : field === "parent_task_id" ? (
+						<TargetTaskPicker
+							projectId={projectId}
+							value={(leaf.value as string) ?? ""}
+							onChange={(taskId) => updateLeaf({ value: taskId })}
+							canEdit={canEdit}
+						/>
+					) : field === "start_date" ||
+						field === "due_date" ||
+						field === "sprint_start_date" ||
+						field === "sprint_end_date" ? (
+						<DateConditionValue
+							value={leaf.value as string | undefined}
+							onChange={(v) => updateLeaf({ value: v })}
+							canEdit={canEdit}
+						/>
+					) : field === "sprint_status" ? (
+						<Select
+							value={(leaf.value as string) ?? ""}
+							onValueChange={(v) => updateLeaf({ value: v ?? "" })}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="h-7 w-full text-xs">
+								<SelectValue
+									placeholder={t("automation.nodeConfig.condition.value")}
+								/>
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="planned">
+									{t("automation.nodeConfig.action.sprintStatusPlanned")}
+								</SelectItem>
+								<SelectItem value="active">
+									{t("automation.nodeConfig.action.sprintStatusActive")}
+								</SelectItem>
+								<SelectItem value="completed">
+									{t("automation.nodeConfig.action.sprintStatusCompleted")}
+								</SelectItem>
+							</SelectContent>
+						</Select>
+					) : field === "story_points" || field === "child_count" ? (
+						<Input
+							type="number"
+							min={field === "child_count" ? 0 : undefined}
+							value={(leaf.value as string | number | undefined) ?? ""}
+							onChange={(e) =>
+								updateLeaf({
+									value:
+										e.target.value === "" ? undefined : Number(e.target.value),
+								})
+							}
+							placeholder={t("automation.nodeConfig.condition.value")}
+							disabled={!canEdit}
+							className="h-7 min-w-0 w-full text-xs"
+						/>
+					) : field === "custom_field" &&
+						selectedCustomField &&
+						selectedCustomField.options.length > 0 ? (
+						<Select
+							value={(leaf.value as string) ?? ""}
+							onValueChange={(v) => updateLeaf({ value: v ?? "" })}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="h-7 w-full text-xs">
+								<SelectValue
+									placeholder={t("automation.nodeConfig.condition.value")}
+								>
+									{leaf.value as string}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{selectedCustomField.options.map((opt) => (
+									<SelectItem key={opt.value} value={opt.value}>
+										{opt.value}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					) : (
+						<Input
+							value={(leaf.value as string) ?? ""}
+							onChange={(e) => updateLeaf({ value: e.target.value })}
+							placeholder={t("automation.nodeConfig.condition.value")}
+							disabled={!canEdit}
+							className="h-7 min-w-0 w-full text-xs"
+						/>
+					))}
+				{/* A sprint-scoped field (see SPRINT_CONDITION_FIELDS) always
+				 * evaluates against the walk's own sprint — Target has no
+				 * effect on it server-side, so the picker is hidden rather
+				 * than shown non-functional. */}
+				{!SPRINT_CONDITION_FIELDS.includes(field) && (
+					<div className="space-y-1">
+						<Label className="text-[10px] text-muted-foreground">
+							{t("automation.nodeConfig.target.label")}
+						</Label>
+						<TaskTargetSelector
+							projectId={projectId}
+							target={leaf.target}
+							onChange={(target) => updateLeaf({ target })}
+							canEdit={canEdit}
+						/>
+						{leaf.target &&
+							MULTI_VALUED_TARGET_KINDS.includes(leaf.target.kind) && (
+								<MatchModeSelector
+									value={leaf.match_mode}
+									onChange={(mode) => updateLeaf({ match_mode: mode })}
+									canEdit={canEdit}
+								/>
+							)}
+					</div>
+				)}
+			</>
+		);
+	}
+
 	return (
 		<div className="space-y-4">
 			<div className="text-xs font-semibold text-muted-foreground">
 				{t("automation.nodeConfig.condition.branchesTitle")}
 			</div>
 			{branches.map((branch, i) => {
-				const leaf = branch.tree;
-				const field = leaf?.field ?? "status_id";
-				const operators = OPERATORS_BY_FIELD[field] ?? [];
-				const selectedCustomField = customFields.find(
-					(cf) => cf.field_key === leaf?.field_key,
-				);
 				return (
 					<div
-						// biome-ignore lint/suspicious/noArrayIndexKey: branch handles aren't stable input keys until saved
-						key={i}
+						key={branch.handle}
 						className="space-y-2 rounded-lg border border-border/60 p-2.5"
 					>
 						<div className="flex items-center gap-2">
@@ -2031,6 +2270,7 @@ function ConditionConfigForm({
 							{canEdit && (
 								<button
 									type="button"
+									aria-label={t("automation.nodeConfig.condition.removeBranch")}
 									onClick={() => removeBranch(i)}
 									className="shrink-0 text-muted-foreground hover:text-destructive"
 								>
@@ -2038,253 +2278,23 @@ function ConditionConfigForm({
 								</button>
 							)}
 						</div>
-						<div className="grid grid-cols-2 gap-1.5">
-							<Select
-								value={field}
-								onValueChange={(v) => {
-									if (!v) return;
-									const f = v as ConditionField;
-									// The old value belongs to the old field (a status id is
-									// not a task type id), so clear it along with field_key.
-									updateLeaf(i, {
-										field: f,
-										operator: (OPERATORS_BY_FIELD[f] ?? [])[0],
-										value: undefined,
-										field_key: undefined,
-									});
-								}}
-								disabled={!canEdit}
-							>
-								<SelectTrigger className="h-7 text-xs">
-									<SelectValue>
-										{t(`automation.nodeConfig.condition.fields.${field}`)}
-									</SelectValue>
-								</SelectTrigger>
-								<SelectContent>
-									{CONDITION_FIELDS.map((f) => (
-										<SelectItem key={f} value={f}>
-											{t(`automation.nodeConfig.condition.fields.${f}`)}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							<Select
-								value={leaf?.operator ?? operators[0]}
-								onValueChange={(v) => {
-									if (v) updateLeaf(i, { operator: v as ConditionOperator });
-								}}
-								disabled={!canEdit}
-							>
-								<SelectTrigger className="h-7 text-xs">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{operators.map((op) => (
-										<SelectItem key={op} value={op}>
-											{op}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-						{field === "custom_field" && (
-							<Select
-								value={leaf?.field_key ?? ""}
-								onValueChange={(v) => updateLeaf(i, { field_key: v ?? "" })}
-								disabled={!canEdit}
-							>
-								<SelectTrigger className="h-7 text-xs">
-									<SelectValue
-										placeholder={t(
-											"automation.nodeConfig.action.fieldKeyLabel",
-										)}
-									>
-										{selectedCustomField?.display_name}
-									</SelectValue>
-								</SelectTrigger>
-								<SelectContent>
-									{customFields.map((cf) => (
-										<SelectItem key={cf.id} value={cf.field_key}>
-											{cf.display_name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						)}
-						{leaf?.operator !== "is_empty" &&
-							leaf?.operator !== "is_not_empty" &&
-							(field === "status_id" ? (
-								<Select
-									value={(leaf?.value as string) ?? ""}
-									onValueChange={(v) => updateLeaf(i, { value: v ?? "" })}
-									disabled={!canEdit}
+						{branch.tree ? (
+							<ConditionTreeEditor
+								tree={branch.tree}
+								canEdit={canEdit}
+								onChange={(tree) => updateBranch(i, { tree })}
+								renderLeaf={renderLeaf}
+							/>
+						) : (
+							canEdit && (
+								<Button
+									variant="outline"
+									size="xs"
+									onClick={() => updateBranch(i, { tree: newConditionLeaf() })}
 								>
-									<SelectTrigger className="h-7 w-full text-xs">
-										<SelectValue
-											placeholder={t("automation.nodeConfig.condition.value")}
-										>
-											{statuses.find((s) => s.id === leaf?.value)?.name}
-										</SelectValue>
-									</SelectTrigger>
-									<SelectContent>
-										{statuses.map((s) => (
-											<SelectItem key={s.id} value={s.id}>
-												{s.name}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							) : field === "task_type_id" ? (
-								<Select
-									value={(leaf?.value as string) ?? ""}
-									onValueChange={(v) => updateLeaf(i, { value: v ?? "" })}
-									disabled={!canEdit}
-								>
-									<SelectTrigger className="h-7 w-full text-xs">
-										<SelectValue
-											placeholder={t("automation.nodeConfig.condition.value")}
-										>
-											{taskTypes.find((tt) => tt.id === leaf?.value)?.name}
-										</SelectValue>
-									</SelectTrigger>
-									<SelectContent>
-										{taskTypes.map((tt) => (
-											<SelectItem key={tt.id} value={tt.id}>
-												{tt.name}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							) : field === "assignee_ids" || field === "reporter_id" ? (
-								<MemberSelect
-									projectId={projectId}
-									value={(leaf?.value as string) ?? ""}
-									onChange={(v) => updateLeaf(i, { value: v })}
-									disabled={!canEdit}
-									size="sm"
-									placeholder={t("automation.nodeConfig.condition.value")}
-								/>
-							) : field === "sprint_id" ? (
-								<SprintSelect
-									projectId={projectId}
-									value={(leaf?.value as string) ?? ""}
-									onChange={(v) => updateLeaf(i, { value: v })}
-									disabled={!canEdit}
-									placeholder={t("automation.nodeConfig.condition.value")}
-									className="h-7 text-xs"
-								/>
-							) : field === "parent_task_id" ? (
-								<TargetTaskPicker
-									projectId={projectId}
-									value={(leaf?.value as string) ?? ""}
-									onChange={(taskId) => updateLeaf(i, { value: taskId })}
-									canEdit={canEdit}
-								/>
-							) : field === "start_date" ||
-								field === "due_date" ||
-								field === "sprint_start_date" ||
-								field === "sprint_end_date" ? (
-								<DateConditionValue
-									value={leaf?.value as string | undefined}
-									onChange={(v) => updateLeaf(i, { value: v })}
-									canEdit={canEdit}
-								/>
-							) : field === "sprint_status" ? (
-								<Select
-									value={(leaf?.value as string) ?? ""}
-									onValueChange={(v) => updateLeaf(i, { value: v ?? "" })}
-									disabled={!canEdit}
-								>
-									<SelectTrigger className="h-7 w-full text-xs">
-										<SelectValue
-											placeholder={t("automation.nodeConfig.condition.value")}
-										/>
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="planned">
-											{t("automation.nodeConfig.action.sprintStatusPlanned")}
-										</SelectItem>
-										<SelectItem value="active">
-											{t("automation.nodeConfig.action.sprintStatusActive")}
-										</SelectItem>
-										<SelectItem value="completed">
-											{t("automation.nodeConfig.action.sprintStatusCompleted")}
-										</SelectItem>
-									</SelectContent>
-								</Select>
-							) : field === "story_points" || field === "child_count" ? (
-								<Input
-									type="number"
-									min={field === "child_count" ? 0 : undefined}
-									value={(leaf?.value as string | number | undefined) ?? ""}
-									onChange={(e) =>
-										updateLeaf(i, {
-											value:
-												e.target.value === ""
-													? undefined
-													: Number(e.target.value),
-										})
-									}
-									placeholder={t("automation.nodeConfig.condition.value")}
-									disabled={!canEdit}
-									className="h-7 text-xs"
-								/>
-							) : field === "custom_field" &&
-								selectedCustomField &&
-								selectedCustomField.options.length > 0 ? (
-								<Select
-									value={(leaf?.value as string) ?? ""}
-									onValueChange={(v) => updateLeaf(i, { value: v ?? "" })}
-									disabled={!canEdit}
-								>
-									<SelectTrigger className="h-7 w-full text-xs">
-										<SelectValue
-											placeholder={t("automation.nodeConfig.condition.value")}
-										>
-											{leaf?.value as string}
-										</SelectValue>
-									</SelectTrigger>
-									<SelectContent>
-										{selectedCustomField.options.map((opt) => (
-											<SelectItem key={opt.value} value={opt.value}>
-												{opt.value}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							) : (
-								<Input
-									value={(leaf?.value as string) ?? ""}
-									onChange={(e) => updateLeaf(i, { value: e.target.value })}
-									placeholder={t("automation.nodeConfig.condition.value")}
-									disabled={!canEdit}
-									className="h-7 text-xs"
-								/>
-							))}
-						{/* A sprint-scoped field (see SPRINT_CONDITION_FIELDS) always
-						 * evaluates against the walk's own sprint — Target has no
-						 * effect on it server-side, so the picker is hidden rather
-						 * than shown non-functional. */}
-						{!SPRINT_CONDITION_FIELDS.includes(field) && (
-							<div className="space-y-1">
-								<Label className="text-[10px] text-muted-foreground">
-									{t("automation.nodeConfig.target.label")}
-								</Label>
-								<TaskTargetSelector
-									projectId={projectId}
-									target={leaf?.target}
-									onChange={(target) => updateLeaf(i, { target })}
-									canEdit={canEdit}
-								/>
-								{leaf?.target &&
-									MULTI_VALUED_TARGET_KINDS.includes(leaf.target.kind) && (
-										<MatchModeSelector
-											value={leaf?.match_mode}
-											onChange={(mode) => updateLeaf(i, { match_mode: mode })}
-											canEdit={canEdit}
-										/>
-									)}
-							</div>
+									{t("automation.nodeConfig.condition.addCondition")}
+								</Button>
+							)
 						)}
 					</div>
 				);

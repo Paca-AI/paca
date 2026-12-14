@@ -181,8 +181,8 @@ type automationSprintUpdater interface {
 // and evaluates the automation graph engine whenever a task event that
 // could match a trigger occurs: created, status changed, assignee changed,
 // priority changed, or a tag added. On a match it walks the matched
-// automation's graph from the trigger node: Condition nodes branch on a
-// single field comparison, Action nodes mutate the task (idempotently) and
+// automation's graph from the trigger node: Condition nodes branch on
+// field comparisons, Action nodes mutate the task (idempotently) and
 // continue along their own edge(s). Every automation whose trigger matches
 // an event runs independently.
 type AutomationConsumer struct {
@@ -1503,11 +1503,19 @@ func (w *walker) walkCondition(ctx context.Context, node *automationdom.Node) {
 	}
 
 	var cfg automationdom.ConditionConfig
-	_ = json.Unmarshal(node.Config, &cfg)
+	if len(node.Config) > 0 {
+		if err := json.Unmarshal(node.Config, &cfg); err != nil {
+			w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, err.Error())
+			return
+		}
+	}
 
+	evaluateLeaf := func(leaf *automationdom.ConditionLeaf) (bool, error) {
+		return w.evaluateLeaf(ctx, leaf)
+	}
 	matchedHandle := automationdom.ElseHandle
 	for _, b := range cfg.Branches {
-		matched, err := w.evaluateLeaf(ctx, b.Tree)
+		matched, err := b.Tree.Evaluate(evaluateLeaf)
 		if err != nil {
 			w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, err.Error())
 			return
