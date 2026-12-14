@@ -123,6 +123,15 @@ const (
 	// project it is acting in.
 	CodeProjectMembershipRequired Code = "PROJECT_MEMBERSHIP_REQUIRED"
 
+	// CodeInitiativeNotFound indicates the requested initiative does not exist.
+	CodeInitiativeNotFound Code = "INITIATIVE_NOT_FOUND"
+	// CodeInitiativeTitleInvalid indicates an empty or too long initiative title.
+	CodeInitiativeTitleInvalid Code = "INITIATIVE_TITLE_INVALID"
+	// CodeInitiativeStatusInvalid indicates an unknown initiative status.
+	CodeInitiativeStatusInvalid Code = "INITIATIVE_STATUS_INVALID"
+	// CodeInitiativeDatesInvalid indicates a start date after the target date.
+	CodeInitiativeDatesInvalid Code = "INITIATIVE_DATES_INVALID"
+
 	// CodeTaskNotFound indicates the requested task does not exist.
 	CodeTaskNotFound Code = "TASK_NOT_FOUND"
 	// CodeTaskTitleInvalid indicates an empty or invalid task title.

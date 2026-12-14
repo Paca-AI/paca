@@ -385,6 +385,8 @@ func PlatformRootFor(action string) string {
 		return "git_identity/*"
 	case "files":
 		return "file/*"
+	case "initiatives":
+		return "initiative/*"
 	}
 	return ""
 }

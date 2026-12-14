@@ -39,6 +39,7 @@ import (
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
 	filesvc "github.com/Paca-AI/api/internal/service/file"
 	gitsvc "github.com/Paca-AI/api/internal/service/git"
+	initiativesvc "github.com/Paca-AI/api/internal/service/initiative"
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
 	notificationhealthsvc "github.com/Paca-AI/api/internal/service/notificationhealth"
@@ -699,6 +700,8 @@ func New(cfg *config.Config) (*App, error) {
 			handler.WithProjectJevConfigService(projectService, encryptor),
 			handler.WithProjectJevPrivateHosts(jevPrivateHosts),
 		),
+		Initiative: handler.NewInitiativeHandler(initiativesvc.New(pgRepo.NewInitiativeRepository(db))).
+			WithListScoper(authorizer),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),
 			handler.WithTaskPublisher(publisher),

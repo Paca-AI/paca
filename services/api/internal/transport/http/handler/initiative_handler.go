@@ -1,0 +1,335 @@
+package handler
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/Paca-AI/api/internal/apierr"
+	initiativedom "github.com/Paca-AI/api/internal/domain/initiative"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/Paca-AI/api/internal/transport/http/dto"
+	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	"github.com/Paca-AI/api/internal/transport/http/presenter"
+)
+
+// InitiativeHandler serves /initiatives. Routes are gated in the router; what
+// this handler adds is the per-project filter on the linked work, which spans
+// projects the route names none of.
+type InitiativeHandler struct {
+	svc        initiativedom.Service
+	listScoper ListScoper
+}
+
+// NewInitiativeHandler returns a handler over svc. Without a list scoper no
+// linked work is ever shown.
+func NewInitiativeHandler(svc initiativedom.Service) *InitiativeHandler {
+	return &InitiativeHandler{svc: svc}
+}
+
+// WithListScoper sets the authorizer that decides which tasks are readable.
+func (h *InitiativeHandler) WithListScoper(s ListScoper) *InitiativeHandler {
+	h.listScoper = s
+	return h
+}
+
+// workContext returns r's context carrying the caller's tasks:read scope in
+// every project behind the initiatives. The scopes are always attached (empty
+// when nothing can be resolved): the repository treats a context without them
+// as an internal, unrestricted caller.
+func (h *InitiativeHandler) workContext(r *http.Request, initiativeIDs []uuid.UUID) (context.Context, error) {
+	scopes := map[string]*iam.Node{}
+	if h.listScoper != nil {
+		projectIDs, err := h.svc.ProjectIDs(r.Context(), initiativeIDs)
+		if err != nil {
+			return nil, err
+		}
+		if len(projectIDs) > 0 {
+			principal, err := middleware.IAMPrincipalFrom(r)
+			if err != nil {
+				return nil, err
+			}
+			ids := make([]string, len(projectIDs))
+			for i, id := range projectIDs {
+				ids[i] = id.String()
+			}
+			scopes, err = h.listScoper.ListScopes(r.Context(), principal, string(iam.ActionTasksRead), ids, "task")
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return iam.WithProjectScopes(r.Context(), "task", scopes), nil
+}
+
+// respond renders initiatives with the work the caller may see.
+func (h *InitiativeHandler) respond(r *http.Request, items []*initiativedom.Initiative) ([]dto.InitiativeResponse, error) {
+	ids := make([]uuid.UUID, len(items))
+	for i, it := range items {
+		ids[i] = it.ID
+	}
+	ctx, err := h.workContext(r, ids)
+	if err != nil {
+		return nil, err
+	}
+	work, err := h.svc.Work(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dto.InitiativeResponse, len(items))
+	for i, it := range items {
+		out[i] = dto.InitiativeFromEntity(it, work[it.ID])
+	}
+	return out, nil
+}
+
+func (h *InitiativeHandler) respondOne(w http.ResponseWriter, r *http.Request, item *initiativedom.Initiative, write func(http.ResponseWriter, *http.Request, any)) {
+	out, err := h.respond(r, []*initiativedom.Initiative{item})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	write(w, r, out[0])
+}
+
+// List handles GET /initiatives.
+func (h *InitiativeHandler) List(w http.ResponseWriter, r *http.Request) {
+	pageSize, err := parsePageSize(r, 50, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var filter initiativedom.Filter
+	for _, s := range splitCommaList(r.URL.Query().Get("status")) {
+		filter.Statuses = append(filter.Statuses, initiativedom.Status(s))
+	}
+	if raw := r.URL.Query().Get("owner_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid owner_id"))
+			return
+		}
+		filter.OwnerID = &id
+	}
+	items, next, err := h.svc.List(r.Context(), filter, r.URL.Query().Get("cursor"), pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	out, err := h.respond(r, items)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, cursorPage(out, next, pageSize))
+}
+
+func cursorPage(items any, next string, pageSize int) map[string]any {
+	out := map[string]any{"items": items, "page_size": pageSize, "has_more": next != ""}
+	if next != "" {
+		out["next_cursor"] = next
+	}
+	return out
+}
+
+// Get handles GET /initiatives/{initiativeId}.
+func (h *InitiativeHandler) Get(w http.ResponseWriter, r *http.Request) {
+	id, err := parseInitiativeID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	item, err := h.svc.Get(r.Context(), id)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.respondOne(w, r, item, presenter.OK)
+}
+
+// Create handles POST /initiatives.
+func (h *InitiativeHandler) Create(w http.ResponseWriter, r *http.Request) {
+	var req dto.CreateInitiativeRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if err := dto.ValidateBlockNoteContent(req.Description.Value); err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
+		return
+	}
+	item, err := h.svc.Create(r.Context(), initiativedom.CreateInput{
+		Title:       req.Title,
+		Description: req.Description.Value,
+		Status:      req.Status,
+		Importance:  req.Importance,
+		OwnerID:     req.OwnerID,
+		StartDate:   req.StartDate.Value,
+		TargetDate:  req.TargetDate.Value,
+		Metric:      req.Metric.Patch(),
+		CreatedBy:   callerIDPtr(r),
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.respondOne(w, r, item, presenter.Created)
+}
+
+// Update handles PATCH /initiatives/{initiativeId}.
+func (h *InitiativeHandler) Update(w http.ResponseWriter, r *http.Request) {
+	id, err := parseInitiativeID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateInitiativeRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	in := initiativedom.UpdateInput{
+		Title:       req.Title,
+		Status:      req.Status,
+		Importance:  req.Importance,
+		OwnerID:     req.OwnerID.Ptr(),
+		StartDate:   req.StartDate.Ptr(),
+		TargetDate:  req.TargetDate.Ptr(),
+		Metric:      req.Metric.Patch(),
+		ClearMetric: req.Metric.Set && req.Metric.Value == nil,
+	}
+	if req.Description.Set {
+		if err := dto.ValidateBlockNoteContent(req.Description.Value); err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
+			return
+		}
+		in.Description = &req.Description.Value
+	}
+	item, err := h.svc.Update(r.Context(), id, in)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.respondOne(w, r, item, presenter.OK)
+}
+
+// Delete handles DELETE /initiatives/{initiativeId}.
+func (h *InitiativeHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, err := parseInitiativeID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.Delete(r.Context(), id); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.NoContent(w)
+}
+
+// ListTasks handles GET /initiatives/{initiativeId}/tasks.
+func (h *InitiativeHandler) ListTasks(w http.ResponseWriter, r *http.Request) {
+	id, err := parseInitiativeID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 50, 200)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	ctx, err := h.workContext(r, []uuid.UUID{id})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items, next, err := h.svc.ListTasks(ctx, id, r.URL.Query().Get("cursor"), pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	out := make([]dto.InitiativeTaskResponse, len(items))
+	for i, it := range items {
+		out[i] = dto.InitiativeTaskFromEntity(it)
+	}
+	presenter.OK(w, r, cursorPage(out, next, pageSize))
+}
+
+// AddProject handles PUT /initiatives/{initiativeId}/projects/{projectId}.
+func (h *InitiativeHandler) AddProject(w http.ResponseWriter, r *http.Request) {
+	h.link(w, r, func(id uuid.UUID) error {
+		projectID, err := parseProjectID(r)
+		if err != nil {
+			return err
+		}
+		return h.svc.AddProject(r.Context(), id, projectID, callerIDPtr(r))
+	})
+}
+
+// RemoveProject handles DELETE /initiatives/{initiativeId}/projects/{projectId}.
+func (h *InitiativeHandler) RemoveProject(w http.ResponseWriter, r *http.Request) {
+	h.link(w, r, func(id uuid.UUID) error {
+		projectID, err := parseProjectID(r)
+		if err != nil {
+			return err
+		}
+		return h.svc.RemoveProject(r.Context(), id, projectID)
+	})
+}
+
+// AddTask handles PUT /initiatives/{initiativeId}/projects/{projectId}/tasks/{taskId}.
+func (h *InitiativeHandler) AddTask(w http.ResponseWriter, r *http.Request) {
+	h.link(w, r, func(id uuid.UUID) error {
+		projectID, err := parseProjectID(r)
+		if err != nil {
+			return err
+		}
+		taskID, err := parseTaskID(r)
+		if err != nil {
+			return err
+		}
+		return h.svc.AddTask(r.Context(), id, projectID, taskID, callerIDPtr(r))
+	})
+}
+
+// RemoveTask handles DELETE /initiatives/{initiativeId}/tasks/{taskId}.
+func (h *InitiativeHandler) RemoveTask(w http.ResponseWriter, r *http.Request) {
+	h.link(w, r, func(id uuid.UUID) error {
+		taskID, err := parseTaskID(r)
+		if err != nil {
+			return err
+		}
+		return h.svc.RemoveTask(r.Context(), id, taskID)
+	})
+}
+
+// link runs a link change and answers 204.
+func (h *InitiativeHandler) link(w http.ResponseWriter, r *http.Request, do func(initiativeID uuid.UUID) error) {
+	id, err := parseInitiativeID(r)
+	if err == nil {
+		err = do(id)
+	}
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.NoContent(w)
+}
+
+func parseInitiativeID(r *http.Request) (uuid.UUID, error) {
+	id, err := uuid.Parse(chi.URLParam(r, "initiativeId"))
+	if err != nil {
+		return uuid.Nil, apierr.New(apierr.CodeBadRequest, "invalid initiative id")
+	}
+	return id, nil
+}
+
+// callerIDPtr is the caller's account, or nil when unknown.
+func callerIDPtr(r *http.Request) *uuid.UUID {
+	id, ok := middleware.ActorIDFromContext(r.Context())
+	if !ok || id == uuid.Nil {
+		return nil
+	}
+	return &id
+}

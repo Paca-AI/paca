@@ -125,6 +125,7 @@ const (
 	resUser                  = "user/{userId}"
 	resGlobalAgent           = "agent/{agentId}"
 	resServiceAccount        = "service_account/{serviceAccountId}"
+	resInitiative            = "initiative/{initiativeId}"
 
 	// resAssignRoles / resAssignProjectRoles name the assignment gates: roles:assign
 	// is authorized on the resource of each role the request adds or removes.
@@ -335,6 +336,12 @@ func actionChecks(res httpmw.ResourceResolver, actions []iam.Action) []httpmw.Ac
 // resource is the template reported to the coverage test.
 func (g guards) PlatformEntity(root, idParam, resource string, actions ...iam.Action) func(http.Handler) http.Handler {
 	return markGate(resource, g.actions(httpmw.PlatformChildResource(root, idParam), actions))
+}
+
+// Initiative requires every action on one initiative
+// ("initiative/{initiativeId}").
+func (g guards) Initiative(actions ...iam.Action) func(http.Handler) http.Handler {
+	return g.PlatformEntity("initiative", "initiativeId", resInitiative, actions...)
 }
 
 // ProjectRoleCollection requires the actions on every role owned by the

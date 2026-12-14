@@ -77,6 +77,13 @@ const (
 	ActionAnnotationsWrite   Action = "annotations:write"
 	ActionAnnotationsResolve Action = "annotations:resolve"
 
+	// Initiatives: workspace-level outcomes that link work from several
+	// projects. Write covers create, edit, delete and linking. They grant
+	// nothing on the linked work itself: each project's own permissions still
+	// decide what of it a caller sees.
+	ActionInitiativesRead  Action = "initiatives:read"
+	ActionInitiativesWrite Action = "initiatives:write"
+
 	ActionSettingsWrite Action = "settings:write"
 	// ActionSettingsSSOWrite is root-equivalent: a provider that links
 	// accounts by email signs in as any account with a matching email.
@@ -131,6 +138,7 @@ func BuiltinActions() []Action {
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,
+		ActionInitiativesRead, ActionInitiativesWrite,
 		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsSecurityWrite, ActionPluginsRead, ActionPluginsWrite,
 		ActionGitRead, ActionGitWrite, ActionGitApprove, ActionGitMerge, ActionGitConnectionsManage, ActionGitIdentitiesManage,
 	}
