@@ -300,6 +300,19 @@ func (a *Authorizer) ListScope(ctx context.Context, p Principal, action, project
 	return CompileScope(grants, p, action, projectID, kind, a.schema), nil
 }
 
+// ListPlatformScope is ListScope for the platform resources "<kind>/<id>",
+// which belong to no project.
+func (a *Authorizer) ListPlatformScope(ctx context.Context, p Principal, action, kind string) (*Node, error) {
+	if !p.valid() {
+		return False(), nil
+	}
+	grants, err := a.store.ListGrants(ctx, p)
+	if err != nil {
+		return nil, fmt.Errorf("iam: list grants: %w", err)
+	}
+	return CompilePlatformScope(grants, p, action, kind, a.schema), nil
+}
+
 // ListScopes is ListScope for a list that spans projects: one scope per entry
 // of projectIDs, compiled from a single fetch of the principal's grants. An
 // error means the scopes are unknown and the caller MUST deny.

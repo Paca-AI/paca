@@ -5,6 +5,7 @@ package initiativedom
 
 import (
 	"encoding/json"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -57,12 +58,16 @@ func (m Metric) IsZero() bool {
 // Progress is how far the metric has moved from its baseline to its target,
 // (current-baseline)/(target-baseline), for metrics that should rise or fall.
 // It can be below 0 or above 1, and is nil when a value is missing or the
-// target equals the baseline.
+// target equals the baseline. It is also nil when the values are so far apart
+// that the ratio is not a finite number, which JSON cannot carry.
 func (m Metric) Progress() *float64 {
 	if m.Baseline == nil || m.Target == nil || m.Current == nil || *m.Target == *m.Baseline {
 		return nil
 	}
 	p := (*m.Current - *m.Baseline) / (*m.Target - *m.Baseline)
+	if math.IsNaN(p) || math.IsInf(p, 0) {
+		return nil
+	}
 	return &p
 }
 

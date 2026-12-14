@@ -15,23 +15,30 @@ import (
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
 )
 
-// InitiativeHandler serves /initiatives. Routes are gated in the router; what
-// this handler adds is the per-project filter on the linked work, which spans
-// projects the route names none of.
-type InitiativeHandler struct {
-	svc        initiativedom.Service
-	listScoper ListScoper
+// InitiativeScoper is the part of *iam.Authorizer this handler filters with.
+type InitiativeScoper interface {
+	ListScopes(ctx context.Context, p iam.Principal, action string, projectIDs []string, kind string) (map[string]*iam.Node, error)
+	ListPlatformScope(ctx context.Context, p iam.Principal, action, kind string) (*iam.Node, error)
 }
 
-// NewInitiativeHandler returns a handler over svc. Without a list scoper no
-// linked work is ever shown.
+// InitiativeHandler serves /initiatives. Routes are gated in the router; what
+// this handler adds is what a route gate cannot express: the list leaves out
+// initiatives a Deny names, and linked work, which spans projects the route
+// names none of, is filtered per project.
+type InitiativeHandler struct {
+	svc    initiativedom.Service
+	scoper InitiativeScoper
+}
+
+// NewInitiativeHandler returns a handler over svc. Without a list scoper
+// nothing is listed and no linked work is ever shown.
 func NewInitiativeHandler(svc initiativedom.Service) *InitiativeHandler {
 	return &InitiativeHandler{svc: svc}
 }
 
 // WithListScoper sets the authorizer that decides which tasks are readable.
-func (h *InitiativeHandler) WithListScoper(s ListScoper) *InitiativeHandler {
-	h.listScoper = s
+func (h *InitiativeHandler) WithListScoper(s InitiativeScoper) *InitiativeHandler {
+	h.scoper = s
 	return h
 }
 
@@ -41,7 +48,7 @@ func (h *InitiativeHandler) WithListScoper(s ListScoper) *InitiativeHandler {
 // as an internal, unrestricted caller.
 func (h *InitiativeHandler) workContext(r *http.Request, initiativeIDs []uuid.UUID) (context.Context, error) {
 	scopes := map[string]*iam.Node{}
-	if h.listScoper != nil {
+	if h.scoper != nil {
 		projectIDs, err := h.svc.ProjectIDs(r.Context(), initiativeIDs)
 		if err != nil {
 			return nil, err
@@ -55,13 +62,30 @@ func (h *InitiativeHandler) workContext(r *http.Request, initiativeIDs []uuid.UU
 			for i, id := range projectIDs {
 				ids[i] = id.String()
 			}
-			scopes, err = h.listScoper.ListScopes(r.Context(), principal, string(iam.ActionTasksRead), ids, "task")
+			scopes, err = h.scoper.ListScopes(r.Context(), principal, string(iam.ActionTasksRead), ids, "task")
 			if err != nil {
 				return nil, err
 			}
 		}
 	}
 	return iam.WithProjectScopes(r.Context(), "task", scopes), nil
+}
+
+// listContext returns r's context carrying the caller's initiatives:read
+// scope. One is always attached, for the reason workContext gives.
+func (h *InitiativeHandler) listContext(r *http.Request) (context.Context, error) {
+	scope := iam.False()
+	if h.scoper != nil {
+		principal, err := middleware.IAMPrincipalFrom(r)
+		if err != nil {
+			return nil, err
+		}
+		scope, err = h.scoper.ListPlatformScope(r.Context(), principal, string(iam.ActionInitiativesRead), "initiative")
+		if err != nil {
+			return nil, err
+		}
+	}
+	return iam.WithScope(r.Context(), "initiative", scope), nil
 }
 
 // respond renders initiatives with the work the caller may see.
@@ -113,7 +137,12 @@ func (h *InitiativeHandler) List(w http.ResponseWriter, r *http.Request) {
 		}
 		filter.OwnerID = &id
 	}
-	items, next, err := h.svc.List(r.Context(), filter, r.URL.Query().Get("cursor"), pageSize)
+	ctx, err := h.listContext(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items, next, err := h.svc.List(ctx, filter, r.URL.Query().Get("cursor"), pageSize)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

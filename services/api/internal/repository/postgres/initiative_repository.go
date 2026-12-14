@@ -92,6 +92,16 @@ func (r *initiativeRecord) entity() *initiativedom.Initiative {
 func (r *InitiativeRepository) List(ctx context.Context, filter initiativedom.Filter, after *initiativedom.Cursor, limit int) ([]*initiativedom.Initiative, bool, error) {
 	args := &argList{}
 	query := initiativeSelect
+	scope, none, err := scopeSQL(ctx, "initiative", initiativeScopeColumns, args)
+	if err != nil {
+		return nil, false, fmt.Errorf("initiative repo: list: %w", err)
+	}
+	if none {
+		return []*initiativedom.Initiative{}, false, nil
+	}
+	if scope != "" {
+		query += " AND " + scope
+	}
 	if len(filter.Statuses) > 0 {
 		ph := make([]string, len(filter.Statuses))
 		for i, s := range filter.Statuses {
@@ -166,17 +176,46 @@ func (r *InitiativeRepository) Create(ctx context.Context, in *initiativedom.Ini
 	return nil
 }
 
-// Update writes every editable column of a live initiative.
-func (r *InitiativeRepository) Update(ctx context.Context, in *initiativedom.Initiative) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE initiatives SET
-		title=$2, description=$3, status=$4, importance=$5, owner_id=$6, start_date=$7,
-		target_date=$8, metric_name=$9, metric_unit=$10, metric_baseline=$11,
-		metric_target=$12, metric_current=$13, metric_updated_at=$14, updated_at=$15
-		WHERE id=$1 AND deleted_at IS NULL`, initiativeValues(in)...)
-	if err != nil {
-		return fmt.Errorf("initiative repo: update: %w", err)
+// Update applies a change to a live initiative while holding its row lock.
+func (r *InitiativeRepository) Update(ctx context.Context, id uuid.UUID, apply func(*initiativedom.Initiative) error) error {
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		var rec initiativeRecord
+		err := tx.GetContext(ctx, &rec, initiativeSelect+" AND i.id = $1 FOR UPDATE OF i", id.String())
+		if errors.Is(err, sql.ErrNoRows) {
+			return initiativedom.ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("initiative repo: lock: %w", err)
+		}
+		in := rec.entity()
+		if err := apply(in); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE initiatives SET
+			title=$2, description=$3, status=$4, importance=$5, owner_id=$6, start_date=$7,
+			target_date=$8, metric_name=$9, metric_unit=$10, metric_baseline=$11,
+			metric_target=$12, metric_current=$13, metric_updated_at=$14, updated_at=$15
+			WHERE id=$1`, initiativeValues(in)...); err != nil {
+			return fmt.Errorf("initiative repo: update: %w", err)
+		}
+		return nil
+	})
+}
+
+// lockInitiative takes the row lock of a live initiative for the rest of tx.
+// Every change to its links takes it, so that adding a task and removing its
+// project cannot interleave.
+func lockInitiative(ctx context.Context, tx *sqlx.Tx, id uuid.UUID) error {
+	var locked string
+	err := tx.GetContext(ctx, &locked,
+		`SELECT id FROM initiatives WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id.String())
+	if errors.Is(err, sql.ErrNoRows) {
+		return initiativedom.ErrNotFound
 	}
-	return requireRow(res, initiativedom.ErrNotFound)
+	if err != nil {
+		return fmt.Errorf("initiative repo: lock: %w", err)
+	}
+	return nil
 }
 
 // Delete soft-deletes a live initiative.
@@ -405,15 +444,20 @@ func (r *InitiativeRepository) hiddenLinks(ctx context.Context, initiativeIDs []
 
 // AddProject makes a live project participate.
 func (r *InitiativeRepository) AddProject(ctx context.Context, initiativeID, projectID uuid.UUID, by *uuid.UUID) error {
-	var ok bool
-	if err := r.db.GetContext(ctx, &ok,
-		`SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1 AND deleted_at IS NULL)`, projectID.String()); err != nil {
-		return fmt.Errorf("initiative repo: project: %w", err)
-	}
-	if !ok {
-		return projectdom.ErrNotFound
-	}
-	return insertInitiativeProject(ctx, r.db, initiativeID, projectID, by)
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockInitiative(ctx, tx, initiativeID); err != nil {
+			return err
+		}
+		var ok bool
+		if err := tx.GetContext(ctx, &ok,
+			`SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1 AND deleted_at IS NULL)`, projectID.String()); err != nil {
+			return fmt.Errorf("initiative repo: project: %w", err)
+		}
+		if !ok {
+			return projectdom.ErrNotFound
+		}
+		return insertInitiativeProject(ctx, tx, initiativeID, projectID, by)
+	})
 }
 
 func insertInitiativeProject(ctx context.Context, db sqlx.ExecerContext, initiativeID, projectID uuid.UUID, by *uuid.UUID) error {
@@ -428,6 +472,9 @@ func insertInitiativeProject(ctx context.Context, db sqlx.ExecerContext, initiat
 // RemoveProject drops the project and the links to its tasks.
 func (r *InitiativeRepository) RemoveProject(ctx context.Context, initiativeID, projectID uuid.UUID) error {
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockInitiative(ctx, tx, initiativeID); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM initiative_tasks
 			WHERE initiative_id = $1 AND task_id IN (SELECT id FROM tasks WHERE project_id = $2)`,
 			initiativeID.String(), projectID.String()); err != nil {
@@ -445,6 +492,9 @@ func (r *InitiativeRepository) RemoveProject(ctx context.Context, initiativeID, 
 // AddTask links a live task of projectID and adds the project.
 func (r *InitiativeRepository) AddTask(ctx context.Context, initiativeID, projectID, taskID uuid.UUID, by *uuid.UUID) error {
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockInitiative(ctx, tx, initiativeID); err != nil {
+			return err
+		}
 		var ok bool
 		if err := tx.GetContext(ctx, &ok, `SELECT EXISTS (SELECT 1 FROM tasks t
 			JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL

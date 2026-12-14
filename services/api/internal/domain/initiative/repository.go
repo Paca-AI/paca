@@ -19,12 +19,17 @@ type Filter struct {
 // is an internal caller and sees everything, so a request handler must always
 // attach them.
 type Repository interface {
-	// List returns live initiatives, newest first, starting after cursor.
+	// List returns live initiatives, newest first, starting after cursor. It
+	// keeps only those the "initiative" scope on ctx allows (iam.WithScope); a
+	// context without one sees all.
 	List(ctx context.Context, filter Filter, after *Cursor, limit int) (items []*Initiative, hasMore bool, err error)
 	// FindByID returns ErrNotFound for a missing or deleted initiative.
 	FindByID(ctx context.Context, id uuid.UUID) (*Initiative, error)
 	Create(ctx context.Context, in *Initiative) error
-	Update(ctx context.Context, in *Initiative) error
+	// Update reads a live initiative under a row lock, lets apply change it and
+	// stores the result, so that concurrent edits cannot overwrite each other.
+	// An error from apply stores nothing. apply must not call the repository.
+	Update(ctx context.Context, id uuid.UUID, apply func(*Initiative) error) error
 	// Delete soft-deletes.
 	Delete(ctx context.Context, id uuid.UUID) error
 	// OwnerExists reports whether id is a live account.

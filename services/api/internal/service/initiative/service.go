@@ -75,8 +75,13 @@ func (s *Service) Create(ctx context.Context, in initiativedom.CreateInput) (*in
 		item.Owner = &initiativedom.Owner{ID: *in.OwnerID}
 	}
 	applyMetric(&item.Metric, in.Metric, now)
-	if err := s.validate(ctx, item, in.OwnerID != nil); err != nil {
+	if err := validate(item); err != nil {
 		return nil, err
+	}
+	if in.OwnerID != nil {
+		if err := s.checkOwner(ctx, *in.OwnerID); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.repo.Create(ctx, item); err != nil {
 		return nil, err
@@ -86,11 +91,29 @@ func (s *Service) Create(ctx context.Context, in initiativedom.CreateInput) (*in
 
 // Update changes the fields set in in.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, in initiativedom.UpdateInput) (*initiativedom.Initiative, error) {
-	item, err := s.repo.FindByID(ctx, id)
+	current, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now().UTC()
+	// The owner is looked up only when it changes, so a deactivated owner does
+	// not block unrelated edits. It happens before the row is locked.
+	if in.OwnerID != nil && *in.OwnerID != nil && (current.Owner == nil || current.Owner.ID != **in.OwnerID) {
+		if err := s.checkOwner(ctx, **in.OwnerID); err != nil {
+			return nil, err
+		}
+	}
+	err = s.repo.Update(ctx, id, func(item *initiativedom.Initiative) error {
+		applyUpdate(item, in, time.Now().UTC())
+		return validate(item)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(ctx, id)
+}
+
+// applyUpdate merges the fields set in in into item.
+func applyUpdate(item *initiativedom.Initiative, in initiativedom.UpdateInput, now time.Time) {
 	if in.Title != nil {
 		item.Title = strings.TrimSpace(*in.Title)
 	}
@@ -103,15 +126,10 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in initiativedom.Upd
 	if in.Importance != nil {
 		item.Importance = *in.Importance
 	}
-	ownerChanged := false
 	if in.OwnerID != nil {
-		newOwner := *in.OwnerID
-		switch {
-		case newOwner == nil:
-			item.Owner = nil
-		case item.Owner == nil || item.Owner.ID != *newOwner:
-			item.Owner = &initiativedom.Owner{ID: *newOwner}
-			ownerChanged = true
+		item.Owner = nil
+		if *in.OwnerID != nil {
+			item.Owner = &initiativedom.Owner{ID: **in.OwnerID}
 		}
 	}
 	if in.StartDate != nil {
@@ -125,13 +143,6 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in initiativedom.Upd
 	}
 	applyMetric(&item.Metric, in.Metric, now)
 	item.UpdatedAt = now
-	if err := s.validate(ctx, item, ownerChanged); err != nil {
-		return nil, err
-	}
-	if err := s.repo.Update(ctx, item); err != nil {
-		return nil, err
-	}
-	return s.repo.FindByID(ctx, id)
 }
 
 // Delete soft-deletes an initiative.
@@ -213,9 +224,8 @@ func decodeCursor(s string) (*initiativedom.Cursor, error) {
 	return &c, nil
 }
 
-// validate checks the merged initiative. The owner is looked up only when it
-// changes, so a deactivated owner does not block unrelated edits.
-func (s *Service) validate(ctx context.Context, in *initiativedom.Initiative, checkOwner bool) error {
+// validate checks the merged initiative.
+func validate(in *initiativedom.Initiative) error {
 	if n := utf8.RuneCountInString(in.Title); n == 0 || n > initiativedom.MaxTitleLength {
 		return initiativedom.ErrTitleInvalid
 	}
@@ -228,14 +238,17 @@ func (s *Service) validate(ctx context.Context, in *initiativedom.Initiative, ch
 	if tooLong(in.Metric.Name, initiativedom.MaxMetricNameLength) || tooLong(in.Metric.Unit, initiativedom.MaxMetricUnitLength) {
 		return initiativedom.ErrMetricInvalid
 	}
-	if checkOwner && in.Owner != nil {
-		ok, err := s.repo.OwnerExists(ctx, in.Owner.ID)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return initiativedom.ErrOwnerInvalid
-		}
+	return nil
+}
+
+// checkOwner requires id to be a live account.
+func (s *Service) checkOwner(ctx context.Context, id uuid.UUID) error {
+	ok, err := s.repo.OwnerExists(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return initiativedom.ErrOwnerInvalid
 	}
 	return nil
 }

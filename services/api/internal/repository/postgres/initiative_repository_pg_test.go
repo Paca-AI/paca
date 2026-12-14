@@ -247,25 +247,33 @@ func TestInitiativeRepository_PG(t *testing.T) {
 	}
 
 	// Every column survives a round trip.
-	in, err := f.repo.FindByID(ctx, older)
+	base, target, current, unit := 8.0, 15.0, 11.5, "%"
+	day := time.Date(2027, 3, 31, 0, 0, 0, 0, time.UTC)
+	err := f.repo.Update(ctx, older, func(in *initiativedom.Initiative) error {
+		in.Metric = initiativedom.Metric{Unit: &unit, Baseline: &base, Target: &target, Current: &current, UpdatedAt: &at}
+		in.Owner = &initiativedom.Owner{ID: owner}
+		in.TargetDate = &day
+		in.Description = []byte(`[]`)
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, target, current, unit := 8.0, 15.0, 11.5, "%"
-	day := time.Date(2027, 3, 31, 0, 0, 0, 0, time.UTC)
-	in.Metric = initiativedom.Metric{Unit: &unit, Baseline: &base, Target: &target, Current: &current, UpdatedAt: &at}
-	in.Owner = &initiativedom.Owner{ID: owner}
-	in.TargetDate = &day
-	in.Description = []byte(`[]`)
-	if err := f.repo.Update(ctx, in); err != nil {
-		t.Fatal(err)
+	// An error from the change stores nothing.
+	refused := errors.New("refused")
+	err = f.repo.Update(ctx, older, func(in *initiativedom.Initiative) error {
+		in.Title = "changed"
+		return refused
+	})
+	if !errors.Is(err, refused) {
+		t.Fatalf("refused update: %v", err)
 	}
 	got, err := f.repo.FindByID(ctx, older)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if *got.Metric.Current != 11.5 || *got.Metric.Baseline != 8 || got.Owner.Name == "" ||
-		!got.TargetDate.Equal(day) || string(got.Description) != "[]" {
+		!got.TargetDate.Equal(day) || string(got.Description) != "[]" || got.Title != "older" {
 		t.Fatalf("round trip: %+v", got)
 	}
 
@@ -288,6 +296,78 @@ func TestInitiativeRepository_PG(t *testing.T) {
 	}
 	if _, err := f.repo.FindByID(ctx, older); !errors.Is(err, initiativedom.ErrNotFound) {
 		t.Fatalf("after delete: %v", err)
+	}
+	// Nothing is linked to or unlinked from a deleted initiative.
+	for name, err := range map[string]error{
+		"add project":    f.repo.AddProject(ctx, older, p1, nil),
+		"add task":       f.repo.AddTask(ctx, older, p1, task, nil),
+		"remove project": f.repo.RemoveProject(ctx, older, p1),
+	} {
+		if !errors.Is(err, initiativedom.ErrNotFound) {
+			t.Fatalf("%s after delete: %v", name, err)
+		}
+	}
+}
+
+// Two edits to different fields of one initiative both survive: the second
+// waits for the first's row lock and reads what it wrote.
+func TestInitiativeConcurrentUpdate_PG(t *testing.T) {
+	f := newInitFx(t)
+	ctx := t.Context()
+	id := f.initiative("before", time.Now())
+
+	locked, release := make(chan struct{}), make(chan struct{})
+	first, second := make(chan error, 1), make(chan error, 1)
+	go func() {
+		first <- f.repo.Update(ctx, id, func(in *initiativedom.Initiative) error {
+			close(locked)
+			<-release
+			in.Title = "after"
+			return nil
+		})
+	}()
+	<-locked
+	go func() {
+		second <- f.repo.Update(ctx, id, func(in *initiativedom.Initiative) error {
+			in.Importance = 3
+			return nil
+		})
+	}()
+	select {
+	case err := <-second:
+		t.Fatalf("second edit did not wait: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	if err := errors.Join(<-first, <-second); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.repo.FindByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "after" || got.Importance != 3 {
+		t.Fatalf("an edit was lost: %q %d", got.Title, got.Importance)
+	}
+}
+
+// The list leaves out what the scope denies, before paging.
+func TestInitiativeListScope_PG(t *testing.T) {
+	f := newInitFx(t)
+	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	older := f.initiative("older", at)
+	hidden := f.initiative("hidden", at.Add(time.Hour))
+	newer := f.initiative("newer", at.Add(2*time.Hour))
+
+	deny := iam.Not(&iam.Node{Kind: iam.NodeCond, Key: "resource.id", Op: "In", Values: []string{hidden.String()}})
+	ctx := iam.WithScope(t.Context(), "initiative", deny)
+	page, more, err := f.repo.List(ctx, initiativedom.Filter{}, nil, 2)
+	if err != nil || more || len(page) != 2 || page[0].ID != newer || page[1].ID != older {
+		t.Fatalf("scoped page: %v %v %v", page, more, err)
+	}
+	page, more, err = f.repo.List(iam.WithScope(t.Context(), "initiative", iam.False()), initiativedom.Filter{}, nil, 10)
+	if err != nil || more || len(page) != 0 {
+		t.Fatalf("deny all: %v %v %v", page, more, err)
 	}
 }
 
