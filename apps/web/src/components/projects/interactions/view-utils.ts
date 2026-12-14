@@ -129,9 +129,10 @@ export function getColumnGroupDefs(
 			}));
 	}
 
-	// Rows of several projects (an initiative's timeline).
-	if (columnBy === "project") {
-		return (ctx.projects ?? []).map((p) => ({
+	// Rows of several projects (an initiative's timeline). Only such a view
+	// passes projects: elsewhere "project" may be a custom field's key.
+	if (columnBy === "project" && ctx.projects) {
+		return ctx.projects.map((p) => ({
 			key: p.id,
 			label: p.name,
 			fieldValue: p.id,
@@ -346,7 +347,7 @@ export function getTaskColumnKeys(
 	if (!columnBy || columnBy === "status") {
 		return [task.status_id ?? "__none"];
 	}
-	if (columnBy === "project") {
+	if (columnBy === "project" && ctx.projects) {
 		return [task.project_id];
 	}
 	if (columnBy === "sprint") {
