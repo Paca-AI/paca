@@ -261,9 +261,11 @@ func visibleTaskSQL(ctx context.Context, args *argList) (string, error) {
 
 // leafTaskSQL keeps the tasks with no live subtask. It is decided on the full
 // tree, before any scope, so what a caller may see never turns an epic into a
-// leaf.
+// leaf. A subtask belongs to its parent's project here as everywhere else: a
+// legacy cross-project parent link is ignored.
 const leafTaskSQL = `NOT EXISTS (SELECT 1 FROM tasks child
-	WHERE child.parent_task_id = tasks.id AND child.deleted_at IS NULL)`
+	WHERE child.parent_task_id = tasks.id AND child.project_id = tasks.project_id
+	  AND child.deleted_at IS NULL)`
 
 const doneTaskSQL = `EXISTS (SELECT 1 FROM task_statuses ts
 	WHERE ts.id = tasks.status_id AND ts.category = 'done')`
@@ -336,13 +338,13 @@ func (r *InitiativeRepository) leafCounts(ctx context.Context, initiativeIDs []u
 	}
 	// UNION removes a task linked both directly and through its parent, and
 	// ends parent cycles.
-	query := `WITH RECURSIVE linked(initiative_id, id) AS (
-			SELECT it.initiative_id, t.id FROM initiative_tasks it
+	query := `WITH RECURSIVE linked(initiative_id, id, pid) AS (
+			SELECT it.initiative_id, t.id, t.project_id FROM initiative_tasks it
 			  JOIN tasks t ON t.id = it.task_id AND t.deleted_at IS NULL
 			 WHERE it.initiative_id IN (` + ids + `)
 			UNION
-			SELECT linked.initiative_id, c.id FROM tasks c
-			  JOIN linked ON c.parent_task_id = linked.id
+			SELECT linked.initiative_id, c.id, c.project_id FROM tasks c
+			  JOIN linked ON c.parent_task_id = linked.id AND c.project_id = linked.pid
 			 WHERE c.deleted_at IS NULL
 		), leaves AS (
 			SELECT linked.initiative_id, tasks.project_id,
@@ -524,13 +526,55 @@ func (r *InitiativeRepository) ListTasks(ctx context.Context, initiativeID uuid.
 	if err := r.tasks.attachAssigneeIDs(ctx, tasks); err != nil {
 		return nil, false, err
 	}
-	if err := r.tasks.attachSubtaskCounts(ctx, tasks); err != nil {
+	if err := r.attachSubtaskCounts(ctx, tasks); err != nil {
 		return nil, false, err
 	}
 	if err := r.attachProgress(ctx, out); err != nil {
 		return nil, false, err
 	}
 	return out, hasMore, nil
+}
+
+// attachSubtaskCounts fills each task's direct subtask counts. Unlike the task
+// repository's, it counts only the subtasks the caller may read.
+func (r *InitiativeRepository) attachSubtaskCounts(ctx context.Context, tasks []*taskdom.Task) error {
+	if len(tasks) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(tasks))
+	byID := make(map[uuid.UUID]*taskdom.Task, len(tasks))
+	for i, t := range tasks {
+		ids[i] = t.ID
+		byID[t.ID] = t
+	}
+	args := &argList{}
+	parents := inList(args, ids)
+	visible, err := visibleTaskSQL(ctx, args)
+	if err != nil {
+		return err
+	}
+	query := `SELECT tasks.parent_task_id AS parent_id,
+		       COUNT(*) AS total,
+		       COUNT(*) FILTER (WHERE ` + doneTaskSQL + `) AS done
+		  FROM tasks
+		  JOIN (SELECT id AS pid, project_id AS ppid FROM tasks) parent
+		    ON parent.pid = tasks.parent_task_id AND parent.ppid = tasks.project_id
+		 WHERE tasks.parent_task_id IN (` + parents + `) AND tasks.deleted_at IS NULL AND ` + visible + `
+		 GROUP BY tasks.parent_task_id`
+	var rows []struct {
+		ParentID uuid.UUID `db:"parent_id"`
+		Total    int       `db:"total"`
+		Done     int       `db:"done"`
+	}
+	if err := r.db.SelectContext(ctx, &rows, query, args.args...); err != nil {
+		return fmt.Errorf("initiative repo: subtask counts: %w", err)
+	}
+	for _, row := range rows {
+		if t := byID[row.ParentID]; t != nil {
+			t.SubtaskCount, t.SubtaskDoneCount = row.Total, row.Done
+		}
+	}
+	return nil
 }
 
 // attachProgress fills each linked task's done/total over the readable leaf
@@ -549,11 +593,11 @@ func (r *InitiativeRepository) attachProgress(ctx context.Context, items []*init
 	if err != nil {
 		return err
 	}
-	query := `WITH RECURSIVE tree(root_id, id) AS (
-			SELECT id, id FROM tasks WHERE id IN (` + roots + `)
+	query := `WITH RECURSIVE tree(root_id, id, pid) AS (
+			SELECT id, id, project_id FROM tasks WHERE id IN (` + roots + `)
 			UNION
-			SELECT tree.root_id, c.id FROM tasks c
-			  JOIN tree ON c.parent_task_id = tree.id
+			SELECT tree.root_id, c.id, c.project_id FROM tasks c
+			  JOIN tree ON c.parent_task_id = tree.id AND c.project_id = tree.pid
 			 WHERE c.deleted_at IS NULL
 		)
 		SELECT tree.root_id,

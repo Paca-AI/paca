@@ -178,6 +178,51 @@ func TestInitiativeWork_PG(t *testing.T) {
 	}
 }
 
+// A subtask the caller may not read is not counted under a visible parent, and
+// a legacy parent link into another project is not followed.
+func TestInitiativeSubtaskScope_PG(t *testing.T) {
+	f := newInitFx(t)
+	p1, p2 := f.project(), f.project()
+	done, todo, done2 := f.status(p1, "done"), f.status(p1, "todo"), f.status(p2, "done")
+	epic := f.task(p1, nil, &todo)
+	f.task(p1, &epic, &done)
+	open := f.task(p1, &epic, &todo)
+	// Legacy data: a subtask whose parent is in another project.
+	f.task(p2, &open, &done2)
+
+	id := f.initiative("I", time.Now())
+	f.link(id, p1, epic)
+	both := taskScopes(map[uuid.UUID]*iam.Node{p1: iam.True(), p2: iam.True()})
+	if w := f.work(both, id); w.Total != 2 || w.Done != 1 || w.Partial {
+		t.Fatalf("cross-project child: %+v", w)
+	}
+	items, _, err := f.repo.ListTasks(both, id, nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Total != 2 || items[0].Done != 1 ||
+		items[0].Task.SubtaskCount != 2 || items[0].Task.SubtaskDoneCount != 1 {
+		t.Fatalf("full access: %+v", items[0])
+	}
+
+	u := f.user(false)
+	f.attach(f.role(`{"version":"2026-10-01","statements":[{"effect":"Allow","actions":["tasks:read"],
+		"resources":["project/`+p1.String()+`/*"],
+		"conditions":{"StringEquals":{"task.status_category":"todo"}}}]}`), u, nil)
+	scopes, err := NewIAMAuthorizer(f.db).ListScopes(t.Context(), iam.Principal{ID: u.String(), Type: "user"},
+		"tasks:read", []string{p1.String()}, "task")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, _, err = f.repo.ListTasks(iam.WithProjectScopes(context.Background(), "task", scopes), id, nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Task.SubtaskCount != 1 || items[0].Task.SubtaskDoneCount != 0 {
+		t.Fatalf("done subtask hidden: %+v", items[0].Task)
+	}
+}
+
 func TestInitiativeRepository_PG(t *testing.T) {
 	f := newInitFx(t)
 	ctx := t.Context()
