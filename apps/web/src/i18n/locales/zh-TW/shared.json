@@ -104,7 +104,7 @@
 		"myTasks": {
 			"title": "我的任務",
 			"subtitle": "所有專案中指派給您的未完成任務",
-			"emptyTitle": "您已看完所有通知",
+			"emptyTitle": "您已全部處理完畢",
 			"emptyDescription": "目前沒有指派給您的未完成任務。",
 			"loadError": "無法載入您的任務。請再試一次。",
 			"loadMore": "載入更多",

@@ -68,12 +68,14 @@ export function resolveLocale(language: string): SupportedLanguage {
 
 	// Browsers send Chinese locales the primary-subtag fallback cannot place:
 	// zh-Hant-TW, zh-HK, zh-MO and friends all reduce to bare "zh", which is
-	// not itself a supported language. Route Traditional-script readers
-	// (Hant script, or the TW/HK/MO regions) to zh-TW and the rest to zh-CN.
+	// not itself a supported language. An explicit script tag always wins —
+	// zh-Hans-HK readers read Simplified even in a Traditional region — so
+	// only when no script is specified do the TW/HK/MO regions imply
+	// Traditional. Everything else Chinese reads Simplified.
 	if (base === "zh") {
-		const traditional =
-			/-hant\b/i.test(language) || /-(tw|hk|mo)\b/i.test(language);
-		return traditional ? "zh-TW" : "zh-CN";
+		if (/-hant\b/i.test(language)) return "zh-TW";
+		if (/-hans\b/i.test(language)) return "zh-CN";
+		return /-(tw|hk|mo)\b/i.test(language) ? "zh-TW" : "zh-CN";
 	}
 
 	return "en";

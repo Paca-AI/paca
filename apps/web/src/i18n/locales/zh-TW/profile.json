@@ -110,7 +110,7 @@
 		"revokeDialog": {
 			"title": "撤銷 API 金鑰",
 			"confirmPrefix": "您確定要撤銷",
-			"confirmSuffix": "? 使用此金鑰的所有請求都會立即失效。"
+			"confirmSuffix": "？使用此金鑰的所有請求都會立即失效。"
 		},
 		"errors": {
 			"nameRequired": "名稱不可為空白。",
