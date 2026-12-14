@@ -38,7 +38,7 @@ func TestListDueDateCandidates_OffsetAndExclusions(t *testing.T) {
 	repo := NewAutomationRepository(f.db)
 
 	var today, yesterday, tomorrow, inThreeDays string
-	if err := f.db.QueryRowContext(ctx, `SELECT CURRENT_DATE::text, (CURRENT_DATE-1)::text, (CURRENT_DATE+1)::text, (CURRENT_DATE+3)::text`).
+	if err := f.db.QueryRowContext(ctx, `SELECT d::text, (d-1)::text, (d+1)::text, (d+3)::text FROM (SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date AS d) x`).
 		Scan(&today, &yesterday, &tomorrow, &inThreeDays); err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +104,47 @@ func TestListDueDateCandidates_OffsetAndExclusions(t *testing.T) {
 	pgExec(t, f.db, `UPDATE automations SET status = 'inactive' WHERE id = $1`, autoID)
 	if got := candidates(nodeID); len(got) != 0 {
 		t.Fatalf("inactive automation: got %v, want none", got)
+	}
+}
+
+// TestListDueDateCandidates_ComparesInUTC checks that a due date is reached at
+// midnight UTC whatever the session's time zone. With LOCALTIMESTAMP a session
+// at UTC+14 saw tomorrow's task as due from 10:00 UTC, and one at UTC-12 missed
+// today's task until 12:00 UTC, so one of the two zones below failed at any hour.
+func TestListDueDateCandidates_ComparesInUTC(t *testing.T) {
+	f := newScopeFx(t)
+	ctx := context.Background()
+	repo := NewAutomationRepository(f.db)
+	// One connection, so SET TIME ZONE applies to the repository's queries too.
+	f.db.SetMaxOpenConns(1)
+
+	var today, tomorrow string
+	if err := f.db.QueryRowContext(ctx, `SELECT d::text, (d+1)::text FROM (SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date AS d) x`).
+		Scan(&today, &tomorrow); err != nil {
+		t.Fatal(err)
+	}
+	dueToday := insertTaskDue(t, f, 1, today, false)
+	dueTomorrow := insertTaskDue(t, f, 2, tomorrow, false)
+	_, nodeID := newDueDateTrigger(t, f, 0)
+
+	for _, zone := range []string{"UTC", "Pacific/Kiritimati", "Etc/GMT+12"} {
+		pgExec(t, f.db, "SET TIME ZONE '"+zone+"'")
+		all, err := repo.ListDueDateCandidates(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[uuid.UUID]bool{}
+		for _, c := range all {
+			if c.Node.ID == nodeID {
+				got[c.TaskID] = true
+			}
+		}
+		if !got[dueToday] {
+			t.Errorf("session zone %s: task due today (UTC) is not a candidate", zone)
+		}
+		if got[dueTomorrow] {
+			t.Errorf("session zone %s: task due tomorrow (UTC) is already a candidate", zone)
+		}
 	}
 }
 
