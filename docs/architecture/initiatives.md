@@ -151,9 +151,11 @@ The project and task are in the link path so the router can gate them. The servi
 
 Linking needs only `tasks:read` on the task because it changes nothing in the source project.
 
+Every change to an initiative's links locks its row first, so adding a task cannot interleave with removing its project. `PATCH` reads and writes under the same lock, so two edits to different fields both survive.
+
 Removing a link needs only `initiatives:write`, so an editor who has lost access to a project can still clean up. The consequence: an initiative editor can remove another team's links.
 
-A role limited to specific `initiative/<id>` resources can open those initiatives but fails the collection gate on the list. Per-initiative list filtering is left for later.
+`GET /initiatives` passes the collection gate and then applies the caller's per-initiative `initiatives:read` scope (`ListPlatformScope`, `iam.WithScope`) inside the query, before pagination. A `Deny` on one `initiative/<id>` therefore removes it from the list as well. A role limited to specific `initiative/<id>` resources can still open those initiatives but fails the collection gate on the list.
 
 ## Visibility of linked work
 
@@ -176,18 +178,18 @@ Two separate numbers.
 
 ### Work progress
 
-The set is every directly linked task plus all descendants, each counted once. Only **leaf tasks** are counted (tasks with no live subtasks), so an epic and its stories are not both counted. An epic with no children counts as one. A task is done when its status category is `done`.
+The set is every directly linked task plus all descendants, each counted once. A subtask belongs to its parent's project: a legacy link to a parent in another project is ignored. Only **leaf tasks** are counted (tasks with no live subtasks in their project), so an epic and its stories are not both counted. An epic with no children counts as one. A task is done when its status category is `done`.
 
 ```sql
 WITH RECURSIVE linked AS (
-    SELECT t.id
+    SELECT t.id, t.project_id
       FROM initiative_tasks it
       JOIN tasks t ON t.id = it.task_id
      WHERE it.initiative_id = $1 AND t.deleted_at IS NULL
     UNION                      -- removes duplicates and ends parent cycles
-    SELECT c.id
+    SELECT c.id, c.project_id
       FROM tasks c
-      JOIN linked l ON c.parent_task_id = l.id
+      JOIN linked l ON c.parent_task_id = l.id AND c.project_id = l.project_id
      WHERE c.deleted_at IS NULL
 )
 SELECT tasks.project_id,
@@ -198,7 +200,8 @@ SELECT tasks.project_id,
   JOIN projects p    ON p.id = tasks.project_id AND p.deleted_at IS NULL
   LEFT JOIN task_statuses ts ON ts.id = tasks.status_id
  WHERE NOT EXISTS (SELECT 1 FROM tasks c
-                    WHERE c.parent_task_id = tasks.id AND c.deleted_at IS NULL)
+                    WHERE c.parent_task_id = tasks.id AND c.project_id = tasks.project_id
+                      AND c.deleted_at IS NULL)
    AND /* projectScopesSQL */ TRUE
  GROUP BY tasks.project_id;
 ```
@@ -209,7 +212,7 @@ Whether a task is a leaf is decided on the full tree, before scoping. Two viewer
 
 `(current − baseline) / (target − baseline)`.
 
-This works for metrics that should rise or fall. It is `null` when a value is missing or target equals baseline. The API returns the raw ratio, which can be below 0 or above 1; the UI clamps the bar and shows the real number. `metric_current` is entered by hand, and `metric_updated_at` shows how old it is.
+This works for metrics that should rise or fall. It is `null` when a value is missing, target equals baseline, or the values are so far apart that the ratio is not a finite number. The API returns the raw ratio, which can be below 0 or above 1; the UI clamps the bar and shows the real number. `metric_current` is entered by hand, and `metric_updated_at` shows how old it is.
 
 Finishing all work does not complete an initiative. Status is changed by a person.
 
@@ -267,7 +270,7 @@ The page follows the task page: a breadcrumb bar with a menu (edit, delete), a t
 | Properties | Status, dates, owner, importance | Each saves on its own | 1b |
 | Progress | Outcome, work and time on one scale with today marked across all three | Update the metric's value | 1b |
 | Description | The description | Edit in place | 1b |
-| Linked work, List (default) | Linked epics and tasks in collapsible groups by project: key, title, status, assignees, due date, own done/total. Rows expand to subtasks. A task opens in its own project | Add work (from any project), unlink, remove a project | 1b |
+| Linked work, List (default) | Linked epics and tasks in collapsible groups by project: key, title, status, assignees, due date, own done/total. Rows expand to subtasks. A task opens in its own project | Add work (from any project), unlink, remove a project (after confirmation, as it unlinks that project's tasks) | 1b |
 | Linked work, Timeline | Linked work grouped by project, rows expanding to subtasks (`GanttView`) | Drag to reschedule, per row | 1c |
 | Linked work, Board | Linked leaf tasks in columns by status **category**, because each project names its own statuses | Read only | 3 |
 
@@ -305,7 +308,7 @@ Roots are the directly linked tasks, so `GET /initiatives/{initiativeId}/tasks` 
 | One `taskIdPrefix` | Optional `taskIdPrefixOf(task)` |
 | One `canEdit` for all rows | Optional `canRescheduleTask(task)`, checked before a drag starts and when handles are drawn |
 | `onRescheduleTask(taskId, update)` | Also pass the task, so the page knows which project to save to, including for lazily loaded subtasks |
-| No grouping by project | Add a `project` case to `getColumnGroupDefs` and `getTaskColumnKeys` in `view-utils.ts` |
+| No grouping by project | Add a `project` case to `getColumnGroupDefs` and `getTaskColumnKeys` in `view-utils.ts`, taken only when the view passes `projects`: elsewhere `project` may be a custom field's key |
 | Fixed "Task" column heading and empty message | Optional label overrides |
 
 The page supplies the rest through existing props:
@@ -344,7 +347,7 @@ Web (`apps/web/src`):
 - `lib/initiative-api.ts` and `components/initiatives/`.
 - Pages follow [Views](#views). The "Add work" picker searches one chosen project.
 - Strings in all eleven locales.
-- The owner picker lists users only for a caller with `users:read`; others can choose themselves, nobody, or keep the current owner. The API checks that a new owner is a live account.
+- The owner picker searches users only for a caller with `users:read`, and loads them when it is opened; others can choose themselves, nobody, or keep the current owner. The API checks that a new owner is a live account.
 
 Live updates are not included. Changes to tasks are announced per project, so the pages refetch on focus and after their own edits.
 
