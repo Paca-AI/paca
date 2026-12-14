@@ -997,6 +997,11 @@ func (r *AutomationRepository) CountPendingDelays(ctx context.Context, runID uui
 // moved to the right) so idx_tasks_project_due_date can bound the scan to tasks
 // that are actually due; "due_date + offset <= now" forced a read of every live
 // task in the project on every tick.
+//
+// due_date is a calendar date, and the API returns it as midnight UTC, so it is
+// compared with the UTC clock. LOCALTIMESTAMP follows the session's time zone:
+// on a server east of UTC a task fired before its date had begun in UTC, and
+// west of UTC it fired late.
 func (r *AutomationRepository) ListDueDateCandidates(ctx context.Context) ([]automationdom.DueDateCandidate, error) {
 	const q = `
 		SELECT n.id, n.automation_id, n.kind, n.type, n.config, n.pos_x, n.pos_y, n.created_at, n.updated_at,
@@ -1007,7 +1012,7 @@ func (r *AutomationRepository) ListDueDateCandidates(ctx context.Context) ([]aut
 		WHERE n.kind = 'trigger' AND n.type = 'due_date_reached'
 		  AND a.status = 'active' AND a.deleted_at IS NULL
 		  AND t.deleted_at IS NULL AND t.due_date IS NOT NULL
-		  AND t.due_date <= LOCALTIMESTAMP - (COALESCE((n.config->>'due_date_offset_minutes')::int, 0) || ' minutes')::interval
+		  AND t.due_date <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - (COALESCE((n.config->>'due_date_offset_minutes')::int, 0) || ' minutes')::interval
 		  AND NOT EXISTS (
 		      SELECT 1 FROM automation_due_date_fires f WHERE f.node_id = n.id AND f.task_id = t.id
 		  )`
