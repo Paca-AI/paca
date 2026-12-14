@@ -19,7 +19,8 @@
 		"owner": "Người phụ trách",
 		"noOwner": "Chưa có người phụ trách",
 		"targetDate": "Ngày mục tiêu",
-		"description": "Mô tả"
+		"description": "Mô tả",
+		"createdAt": "Ngày tạo"
 	},
 	"metric": {
 		"title": "Chỉ số thành công",
@@ -57,7 +58,6 @@
 	},
 	"form": {
 		"createTitle": "Sáng kiến mới",
-		"editTitle": "Sửa sáng kiến",
 		"titlePlaceholder": "Tiêu đề sáng kiến",
 		"submit": "Tạo sáng kiến"
 	},
@@ -107,7 +107,6 @@
 		"cancel": "Hủy",
 		"save": "Lưu",
 		"create": "Tạo",
-		"edit": "Sửa",
 		"delete": "Xóa",
 		"remove": "Gỡ"
 	},

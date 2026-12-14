@@ -19,7 +19,8 @@
 		"owner": "Owner",
 		"noOwner": "No owner",
 		"targetDate": "Target date",
-		"description": "Description"
+		"description": "Description",
+		"createdAt": "Created at"
 	},
 	"metric": {
 		"title": "Success metric",
@@ -57,7 +58,6 @@
 	},
 	"form": {
 		"createTitle": "New initiative",
-		"editTitle": "Edit initiative",
 		"titlePlaceholder": "Initiative title",
 		"submit": "Create initiative"
 	},
@@ -107,7 +107,6 @@
 		"cancel": "Cancel",
 		"save": "Save",
 		"create": "Create",
-		"edit": "Edit",
 		"delete": "Delete",
 		"remove": "Remove"
 	},

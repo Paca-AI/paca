@@ -263,18 +263,18 @@ An initiative with a target date in the past that is not `completed` or `cancele
 
 ### One initiative (`/initiatives/{id}`)
 
-The page follows the task page: a breadcrumb bar with a menu (edit, delete), a title edited in place, and one column of sections.
+The page follows the task page: a breadcrumb bar with a menu (delete), a title edited in place, and one column of sections.
 
 | Section | Shows | Editing | Phase |
 |---|---|---|---|
-| Properties | Status, dates, owner, importance | Each saves on its own | 1b |
-| Progress | Outcome, work and time on one scale with today marked across all three | Update the metric's value | 1b |
+| Properties | Status, dates, owner, importance, created at | Each saves on its own; created at is read only | 1b |
+| Progress | Outcome, work and time on one scale with today marked across all three | Update the metric's value; define or change the metric | 1b |
 | Description | The description | Edit in place | 1b |
 | Linked work, List (default) | Linked epics and tasks in collapsible groups by project: key, title, status, assignees, due date, own done/total. Rows expand to subtasks. A task opens in its own project | Add work (from any project), unlink, remove a project (after confirmation, as it unlinks that project's tasks) | 1b |
 | Linked work, Timeline | Linked work grouped by project, rows expanding to subtasks (`GanttView`) | Drag to reschedule, per row | 1c |
 | Linked work, Board | Linked leaf tasks in columns by status **category**, because each project names its own statuses | Read only | 3 |
 
-The create and edit dialog has the title, the same property pills, and the success metric with a preview of its progress. The description is written there only when creating.
+There is no edit dialog: every field is changed on the page. The create dialog has the title, the description, the same property pills, and the success metric with a preview of its progress.
 
 When `partial` is set, Linked work and the progress card say that some linked work is hidden. Empty states: no linked work offers "Add work"; linked work that is all hidden says so instead of showing 0%.
 

@@ -19,7 +19,8 @@
 		"owner": "Responsable",
 		"noOwner": "Aucun responsable",
 		"targetDate": "Date cible",
-		"description": "Description"
+		"description": "Description",
+		"createdAt": "Créée le"
 	},
 	"metric": {
 		"title": "Indicateur de réussite",
@@ -57,7 +58,6 @@
 	},
 	"form": {
 		"createTitle": "Nouvelle initiative",
-		"editTitle": "Modifier l'initiative",
 		"titlePlaceholder": "Titre de l’initiative",
 		"submit": "Créer l’initiative"
 	},
@@ -107,7 +107,6 @@
 		"cancel": "Annuler",
 		"save": "Enregistrer",
 		"create": "Créer",
-		"edit": "Modifier",
 		"delete": "Supprimer",
 		"remove": "Retirer"
 	},

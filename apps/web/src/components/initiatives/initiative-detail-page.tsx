@@ -1,13 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-	ChartGantt,
-	List,
-	MoreVertical,
-	Pencil,
-	Plus,
-	Trash2,
-} from "lucide-react";
+import { ChartGantt, List, MoreVertical, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -55,7 +48,6 @@ import {
 import { cn } from "@/lib/utils";
 import { AddWorkDialog } from "./add-work-dialog";
 import { Description } from "./description";
-import { InitiativeFormDialog } from "./initiative-form-dialog";
 import { PaceChart } from "./pace-chart";
 import { ImportancePill, OwnerPill, StatusPill } from "./pills";
 import { useInvalidateInitiatives } from "./use-invalidate-initiatives";
@@ -85,12 +77,10 @@ export function InitiativeDetailPage({
 	search: InitiativeDetailSearch;
 }) {
 	const { t } = useTranslation("initiatives");
-	const { t: tProjects } = useTranslation("projects");
 	const navigate = useNavigate();
 	const { hasPermission } = usePermissions();
 	// A hint: the API decides for this very initiative.
 	const canWrite = hasPermission("initiatives:write");
-	const [editing, setEditing] = useState(false);
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const invalidate = useInvalidateInitiatives();
 	const query = useQuery(initiativeQueryOptions(initiativeId));
@@ -158,11 +148,6 @@ export function InitiativeDetailPage({
 						</BreadcrumbItem>
 					</BreadcrumbList>
 				</Breadcrumb>
-				<span className="hidden text-xs font-medium text-muted-foreground/90 md:inline">
-					{tProjects("taskDetail.header.created", {
-						date: new Date(initiative.created_at).toLocaleDateString(),
-					})}
-				</span>
 				{canWrite && (
 					<DropdownMenu>
 						<DropdownMenuTrigger
@@ -172,10 +157,6 @@ export function InitiativeDetailPage({
 							<MoreVertical className="size-4" />
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end" className="w-40">
-							<DropdownMenuItem onClick={() => setEditing(true)}>
-								<Pencil className="mr-2 size-3.5" />
-								{t("actions.edit")}
-							</DropdownMenuItem>
 							<DropdownMenuItem
 								className="text-destructive focus:text-destructive"
 								onClick={() => setConfirmingDelete(true)}
@@ -199,11 +180,7 @@ export function InitiativeDetailPage({
 
 					<div>
 						<SectionHeading>{t("detail.progress")}</SectionHeading>
-						<PaceChart
-							initiative={initiative}
-							canWrite={canWrite}
-							onEditMetric={() => setEditing(true)}
-						/>
+						<PaceChart initiative={initiative} canWrite={canWrite} />
 					</div>
 
 					<div>
@@ -222,12 +199,6 @@ export function InitiativeDetailPage({
 				</div>
 			</div>
 
-			{editing && (
-				<InitiativeFormDialog
-					initiative={initiative}
-					onClose={() => setEditing(false)}
-				/>
-			)}
 			<AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
 				<AlertDialogContent>
 					<AlertDialogHeader>
@@ -321,7 +292,7 @@ function Properties({
 	initiative: Initiative;
 	canWrite: boolean;
 }) {
-	const { t } = useTranslation("initiatives");
+	const { t, i18n } = useTranslation("initiatives");
 	const { t: tProjects } = useTranslation("projects");
 	const save = useSaveInitiative(initiative.id);
 	const set = canWrite ? save.mutate : undefined;
@@ -362,6 +333,15 @@ function Properties({
 					onChange={set && ((importance) => set({ importance }))}
 					disabled={save.isPending}
 				/>
+			</FieldRow>
+			<FieldRow label={t("fields.createdAt")}>
+				<span className="text-sm font-medium text-muted-foreground">
+					{new Date(initiative.created_at).toLocaleDateString(i18n.language, {
+						month: "short",
+						day: "numeric",
+						year: "numeric",
+					})}
+				</span>
 			</FieldRow>
 		</div>
 	);

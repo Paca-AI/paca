@@ -19,7 +19,8 @@
 		"owner": "オーナー",
 		"noOwner": "オーナーなし",
 		"targetDate": "目標日",
-		"description": "説明"
+		"description": "説明",
+		"createdAt": "作成日"
 	},
 	"metric": {
 		"title": "成功指標",
@@ -57,7 +58,6 @@
 	},
 	"form": {
 		"createTitle": "新しいイニシアチブ",
-		"editTitle": "イニシアチブを編集",
 		"titlePlaceholder": "イニシアチブのタイトル",
 		"submit": "イニシアチブを作成"
 	},
@@ -107,7 +107,6 @@
 		"cancel": "キャンセル",
 		"save": "保存",
 		"create": "作成",
-		"edit": "編集",
 		"delete": "削除",
 		"remove": "削除"
 	},

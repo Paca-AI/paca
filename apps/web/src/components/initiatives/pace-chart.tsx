@@ -17,6 +17,7 @@ import {
 	isOverdue,
 	percent,
 } from "./initiative-meta";
+import { MetricFields, metricForm, metricPayload } from "./metric-fields";
 import { PILL } from "./pills";
 import { ProgressBar } from "./progress-bar";
 import { useInvalidateInitiatives } from "./use-invalidate-initiatives";
@@ -63,11 +64,9 @@ function Lane({
 export function PaceChart({
 	initiative,
 	canWrite,
-	onEditMetric,
 }: {
 	initiative: Initiative;
 	canWrite: boolean;
-	onEditMetric: () => void;
 }) {
 	const { t, i18n } = useTranslation("initiatives");
 	const { metric, work, start_date, target_date, status } = initiative;
@@ -102,9 +101,10 @@ export function PaceChart({
 						)}
 						{canWrite && hasMetric && <UpdateValue initiative={initiative} />}
 						{canWrite && (
-							<button type="button" onClick={onEditMetric} className={PILL}>
-								{hasMetric ? t("metric.edit") : t("pace.setMetric")}
-							</button>
+							<EditMetric
+								initiative={initiative}
+								label={hasMetric ? t("metric.edit") : t("pace.setMetric")}
+							/>
 						)}
 					</div>
 				}
@@ -247,6 +247,70 @@ function UpdateValue({ initiative }: { initiative: Initiative }) {
 					<Button type="submit" disabled={!draft.trim() || save.isPending}>
 						{t("actions.save")}
 					</Button>
+				</form>
+			</PopoverContent>
+		</Popover>
+	);
+}
+
+/** Defines the metric, or changes it, where it is shown. */
+function EditMetric({
+	initiative,
+	label,
+}: {
+	initiative: Initiative;
+	label: string;
+}) {
+	const { t } = useTranslation("initiatives");
+	const invalidate = useInvalidateInitiatives();
+	const [open, setOpen] = useState(false);
+	const [form, setForm] = useState(() => metricForm(initiative.metric));
+	const save = useMutation({
+		mutationFn: () =>
+			updateInitiative(initiative.id, {
+				metric: metricPayload(form, initiative.metric),
+			}),
+		meta: { success: "updated", subject: "initiative" },
+		onSuccess: async () => {
+			await invalidate();
+			setOpen(false);
+		},
+	});
+	const submit = (e: FormEvent) => {
+		e.preventDefault();
+		save.mutate();
+	};
+
+	return (
+		<Popover
+			open={open}
+			onOpenChange={(next) => {
+				setOpen(next);
+				if (next) setForm(metricForm(initiative.metric));
+			}}
+		>
+			<PopoverTrigger className={PILL}>{label}</PopoverTrigger>
+			<PopoverContent align="end" className="w-96 max-w-[calc(100vw-2rem)]">
+				<form onSubmit={submit} className="space-y-3 text-left">
+					<MetricFields
+						form={form}
+						onChange={(key, value) =>
+							setForm((prev) => ({ ...prev, [key]: value }))
+						}
+					/>
+					<div className="flex justify-end gap-2">
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setOpen(false)}
+						>
+							{t("actions.cancel")}
+						</Button>
+						<Button type="submit" size="sm" disabled={save.isPending}>
+							{t("actions.save")}
+						</Button>
+					</div>
 				</form>
 			</PopoverContent>
 		</Popover>

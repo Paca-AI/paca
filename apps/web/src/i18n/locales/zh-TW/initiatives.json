@@ -19,7 +19,8 @@
 		"owner": "負責人",
 		"noOwner": "無負責人",
 		"targetDate": "目標日期",
-		"description": "描述"
+		"description": "描述",
+		"createdAt": "建立時間"
 	},
 	"metric": {
 		"title": "成功指標",
@@ -57,7 +58,6 @@
 	},
 	"form": {
 		"createTitle": "新增舉措",
-		"editTitle": "編輯舉措",
 		"titlePlaceholder": "舉措標題",
 		"submit": "建立舉措"
 	},
@@ -107,7 +107,6 @@
 		"cancel": "取消",
 		"save": "儲存",
 		"create": "建立",
-		"edit": "編輯",
 		"delete": "刪除",
 		"remove": "移除"
 	},
