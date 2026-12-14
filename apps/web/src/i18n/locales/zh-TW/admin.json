@@ -1,0 +1,822 @@
+{
+	"agents": {
+		"searchPlaceholder": "依名稱或帳號名稱搜尋代理人…",
+		"header": {
+			"title": "全域代理人",
+			"description": "管理在首頁與管理頁面聊天的 AI 代理人，並可將其邀請至任何專案。",
+			"newAgent": "新增代理人"
+		},
+		"empty": {
+			"title": "尚無全域代理人",
+			"description": "建立全域代理人，使其可用於聊天與專案邀請。",
+			"createAgent": "建立代理人"
+		},
+		"noPermission": {
+			"title": "您沒有檢視代理人的權限",
+			"description": "您仍可使用上方按鈕建立新代理人。"
+		}
+	},
+	"users": {
+		"header": {
+			"title": "使用者管理",
+			"description": "檢視並管理使用者帳號及其指派的角色。",
+			"newUser": "新增使用者"
+		},
+		"stats": {
+			"userCount_one": "{{count}} 位使用者",
+			"userCount_other": "{{count}} 位使用者",
+			"inSystem": "在系統中",
+			"mustChangePassword": "必須變更密碼"
+		},
+		"empty": {
+			"title": "找不到使用者",
+			"description": "建立第一位使用者即可開始使用。",
+			"createUser": "建立使用者"
+		},
+		"errors": {
+			"loadFailed": "載入使用者失敗",
+			"tryAgain": "請重新整理頁面後再試一次。"
+		},
+		"noPermission": {
+			"title": "您沒有檢視使用者的權限",
+			"description": "您仍可使用上方按鈕建立新使用者。"
+		},
+		"table": {
+			"columnUser": "使用者",
+			"columnRole": "角色",
+			"columnCreated": "建立時間",
+			"pwdResetBadge": "密碼重設",
+			"youBadge": "您",
+			"noFullName": "—",
+			"resetPasswordAction": "重設密碼",
+			"editAction": "編輯使用者",
+			"changeRoleAction": "變更角色",
+			"deleteAction": "刪除使用者",
+			"pwdResetHint": "此使用者下次登入時必須設定新密碼",
+			"columnActions": "操作",
+			"securityAction": "安全性"
+		},
+		"formDialog": {
+			"createdTitle": "使用者已建立",
+			"createdDescriptionSuffix": "已建立。請將下方的暫時密碼告知使用者——首次登入時系統會要求其變更密碼。",
+			"temporaryPasswordLabel": "暫時密碼",
+			"hidePassword": "隱藏密碼",
+			"showPassword": "顯示密碼",
+			"copyPassword": "複製密碼",
+			"passwordNotShownAgain": "此密碼不會再次顯示，請務必立即複製。",
+			"done": "完成",
+			"editTitle": "編輯使用者",
+			"createTitle": "建立使用者",
+			"editDescription": "更新使用者的顯示名稱與電子郵件。",
+			"createDescription": "系統會自動產生安全的臨時密碼。使用者首次登入時必須變更該密碼。",
+			"roleStepDescription": "{{username}} 建立時的角色為 {{role}}。可保留此角色，或選擇其他角色。",
+			"stepIndicator": "{{step}} / {{total}}",
+			"usernameLabel": "使用者名稱",
+			"usernamePlaceholder": "例如：john.doe",
+			"fullNameLabel": "全名",
+			"fullNamePlaceholder": "例如：John Doe",
+			"emailLabel": "電子郵件",
+			"emailOptionalHint": "（選填 — 會寄送歡迎郵件，內含設定密碼的連結）",
+			"emailPlaceholder": "例如：john.doe@example.com",
+			"roleStep": {
+				"title": "角色"
+			},
+			"cancel": "取消",
+			"continue": "繼續",
+			"saving": "儲存中…",
+			"creating": "建立中…",
+			"saveChanges": "儲存變更",
+			"createUser": "建立使用者",
+			"errors": {
+				"fullNameRequired": "必須填寫全名。",
+				"invalidEmail": "請輸入有效的電子郵件地址。",
+				"usernameTaken": "此使用者名稱已被使用。",
+				"emailTaken": "此電子郵件已被使用。",
+				"userNotFound": "找不到使用者。該使用者可能已被刪除。",
+				"forbidden": "您沒有權限執行此操作。",
+				"noDefaultRole": "沒有可指派給新帳號的預設角色。請先在全域角色頁面設定預設角色，再試一次。",
+				"internalError": "伺服器發生錯誤。請再試一次。",
+				"generic": "發生錯誤。"
+			}
+		},
+		"roleDialog": {
+			"title": "變更角色",
+			"description": "為 {{username}} 選擇角色。變更會從其下一次請求開始生效。",
+			"assign": "指派角色",
+			"assigning": "指派中…",
+			"fullAccessWarning": "此角色擁有完整存取權限，可執行所有操作，包括管理使用者與角色。",
+			"selfWarning": "這是您自己的帳號。變更自己的角色可能會使您無法存取此頁面。",
+			"errors": {
+				"roleNotFound": "該角色已不存在。請關閉此對話框後再試一次。"
+			}
+		},
+		"resetPasswordDialog": {
+			"title": "重設密碼",
+			"descriptionSuccessPrefix": "使用者",
+			"descriptionSuccessSuffix": "的密碼已重設。請將下方顯示的臨時密碼分享給對方——關閉後將無法再次顯示。",
+			"descriptionConfirmPrefix": "將產生高強度臨時密碼並指派給",
+			"descriptionConfirmSuffix": "首次登入時必須變更。",
+			"temporaryPasswordLabel": "暫時密碼",
+			"hidePassword": "隱藏密碼",
+			"showPassword": "顯示密碼",
+			"copyPassword": "複製密碼",
+			"notShownAgain": "⚠ 此密碼在關閉後將不再顯示。",
+			"done": "完成",
+			"cancel": "取消",
+			"resetting": "重設中…",
+			"resetButton": "重設密碼",
+			"errors": {
+				"userNotFound": "此使用者已不存在。",
+				"forbidden": "您沒有權限重設此使用者的密碼。",
+				"passwordLoginDisabled": "密碼登入已停用（僅限 SSO 登入），因此無法重設此使用者的密碼。該使用者以單一登入方式登入。",
+				"internalError": "發生錯誤，請再試一次。",
+				"generic": "發生錯誤。"
+			}
+		},
+		"deleteDialog": {
+			"title": "刪除使用者",
+			"confirmTextPrefix": "確定要刪除",
+			"confirmTextSuffix": "？該帳號將永久移除。",
+			"cannotBeUndone": "此操作無法復原。",
+			"cancel": "取消",
+			"deleting": "刪除中…",
+			"confirmButton": "刪除使用者",
+			"errors": {
+				"userNotFound": "此使用者已不存在。",
+				"forbidden": "您沒有權限刪除此使用者。",
+				"internalError": "發生錯誤，請再試一次。",
+				"generic": "發生錯誤。"
+			}
+		},
+		"filters": {
+			"searchPlaceholder": "依名稱、使用者名稱或電子郵件搜尋…",
+			"searchLabel": "搜尋使用者",
+			"roleLabel": "依角色篩選",
+			"allRoles": "所有角色",
+			"clearSearch": "清除搜尋",
+			"resultsCount": "結果：{{count}}",
+			"clearAll": "清除所有篩選"
+		},
+		"noMatch": {
+			"title": "沒有符合的使用者",
+			"description": "請嘗試其他搜尋字詞或角色篩選條件。",
+			"clear": "清除所有篩選"
+		},
+		"security": {
+			"title": "{{name}} 的登入保護",
+			"description": "控制此人可從何處登入，並可清除其兩步驟驗證。",
+			"ip": {
+				"label": "允許的 IP 位址",
+				"hint": "每行輸入一個 IP 位址或 CIDR 範圍。留空表示允許任何位址。僅適用於密碼登入。"
+			},
+			"mfa": {
+				"title": "兩步驟驗證",
+				"description": "若對方的裝置與復原碼皆已遺失，可清除兩步驟驗證，讓對方重新設定。",
+				"reset": "重設兩步驟驗證",
+				"confirmReset": "是，重設",
+				"resetDone": "兩步驟驗證已重設。對方下次登入時可以重新設定。",
+				"resetFailed": "無法重設兩步驟驗證。"
+			},
+			"cancel": "取消",
+			"save": "儲存"
+		}
+	},
+	"globalRoles": {
+		"header": {
+			"title": "全域角色",
+			"description": "管理全系統的角色及其授予使用者的權限。",
+			"newRole": "新增角色"
+		},
+		"stats": {
+			"roleCount_one": "{{count}} 個角色",
+			"roleCount_other": "{{count}} 個角色",
+			"defined": "已定義",
+			"permissionGrants": "所有角色合計的權限授予數量"
+		},
+		"empty": {
+			"title": "尚未定義任何角色",
+			"description": "建立您的第一個角色，開始管理使用者權限。",
+			"createRole": "建立角色"
+		},
+		"errors": {
+			"loadFailed": "載入角色失敗",
+			"tryAgain": "請重新整理頁面後再試一次。"
+		},
+		"noPermission": {
+			"title": "您沒有檢視角色的權限",
+			"description": "您仍可使用上方的按鈕建立新角色。"
+		},
+		"table": {
+			"columnName": "名稱",
+			"columnDescription": "描述",
+			"columnDefault": "預設",
+			"noPermissionsAssigned": "未指派任何權限",
+			"default": "預設",
+			"setDefaultAction": "設為預設角色",
+			"editAction": "編輯角色",
+			"deleteAction": "刪除角色",
+			"deleteDefaultDisabled": "無法刪除預設角色。請先將另一個角色設為預設。",
+			"builtIn": "內建角色",
+			"noDescription": "無描述"
+		},
+		"formDialog": {
+			"editTitle": "編輯角色",
+			"createTitle": "建立角色",
+			"editDescription": "更新角色名稱及其權限授予。",
+			"createDescription": "定義新的全系統角色並設定其權限。",
+			"roleNameLabel": "角色名稱",
+			"roleNamePlaceholder": "例如：SECURITY_ADMIN",
+			"permissionsLabel": "權限",
+			"enabledCount_one": "已啟用 {{count}} 個",
+			"enabledCount_other": "已啟用 {{count}} 個",
+			"cancel": "取消",
+			"saving": "儲存中…",
+			"saveChanges": "儲存變更",
+			"createRole": "建立角色"
+		},
+		"deleteDialog": {
+			"title": "刪除角色",
+			"confirmTextPrefix": "確定要刪除",
+			"confirmTextSuffix": "？此操作也會一併移除此角色的所有使用者指派。",
+			"cannotBeUndone": "此操作無法復原。",
+			"cancel": "取消",
+			"deleting": "刪除中…",
+			"confirmButton": "刪除角色",
+			"errors": {
+				"roleNotFound": "此角色已不存在。",
+				"isDefault": "無法刪除預設角色。請先將另一個角色設為預設。",
+				"forbidden": "您沒有刪除此角色的權限。",
+				"internalError": "發生錯誤，請再試一次。",
+				"generic": "發生錯誤。"
+			}
+		},
+		"permissions": {
+			"globalRolesRead": {
+				"label": "讀取全域角色",
+				"description": "檢視全域角色定義"
+			},
+			"globalRolesWrite": {
+				"label": "寫入全域角色",
+				"description": "建立及更新全域角色定義"
+			},
+			"globalRolesAssign": {
+				"label": "指派全域角色",
+				"description": "將全域角色指派給使用者"
+			},
+			"usersRead": {
+				"label": "讀取使用者",
+				"description": "檢視使用者個人檔案與清單"
+			},
+			"usersWrite": {
+				"label": "寫入使用者",
+				"description": "建立及更新使用者帳號"
+			},
+			"usersDelete": {
+				"label": "刪除使用者",
+				"description": "移除使用者帳號"
+			},
+			"projectsRead": {
+				"label": "讀取所有專案",
+				"description": "檢視工作區中的所有專案"
+			},
+			"projectsCreate": {
+				"label": "建立專案",
+				"description": "建立新專案"
+			},
+			"projectsWrite": {
+				"label": "寫入專案",
+				"description": "更新專案詳細資料"
+			},
+			"projectsDelete": {
+				"label": "刪除專案",
+				"description": "永久刪除專案"
+			},
+			"projectMembersRead": {
+				"label": "讀取專案成員",
+				"description": "檢視任何專案的成員"
+			},
+			"projectMembersWrite": {
+				"label": "寫入專案成員",
+				"description": "在任何專案中新增、移除和更新成員"
+			},
+			"projectRolesRead": {
+				"label": "讀取專案角色",
+				"description": "檢視任何專案中定義的角色"
+			},
+			"projectRolesWrite": {
+				"label": "寫入專案角色",
+				"description": "在任何專案中建立和更新角色"
+			},
+			"settingsWrite": {
+				"label": "寫入工作區設定",
+				"description": "更新工作區的標誌、favicon 和主要顏色"
+			},
+			"settingsSsoWrite": {
+				"label": "管理 SSO 提供者",
+				"description": "設定使用者可登入的身分識別提供者。此權限能以其他使用者的身分登入，因此應視同完整管理員權限。"
+			},
+			"agentsRead": {
+				"label": "讀取代理人",
+				"description": "檢視工作區層級的 AI 代理人"
+			},
+			"agentsWrite": {
+				"label": "管理代理人",
+				"description": "建立、編輯和刪除工作區層級的 AI 代理人"
+			},
+			"pluginsRead": {
+				"label": "讀取外掛",
+				"description": "檢視已安裝的外掛"
+			},
+			"pluginsWrite": {
+				"label": "管理外掛",
+				"description": "安裝、更新、啟用和移除外掛"
+			},
+			"serviceAccountsRead": {
+				"label": "讀取服務帳號",
+				"description": "檢視服務帳號及其 API 金鑰"
+			},
+			"serviceAccountsWrite": {
+				"label": "管理服務帳號",
+				"description": "建立、編輯及刪除服務帳號，並產生或撤銷其 API 金鑰"
+			},
+			"gitIdentitiesManage": {
+				"label": "管理工作區 Git 連線",
+				"description": "新增與移除工作區中每個專案都能使用的 GitHub Apps 和存取權杖"
+			},
+			"settingsSecurityWrite": {
+				"label": "管理登入安全性",
+				"description": "設定哪些人必須使用兩步驟驗證、哪些 IP 位址可登入，並可重設他人的兩步驟驗證。移除帳號的這層保護等同於接管該帳號，因此應視同完整管理員權限。"
+			}
+		},
+		"permissionGroups": {
+			"globalRoles": "全域角色",
+			"users": "使用者",
+			"agents": "AI 代理人",
+			"projects": "專案",
+			"plugins": "外掛",
+			"settings": "設定",
+			"serviceAccounts": "服務帳號",
+			"git": "Git"
+		},
+		"defaultDialog": {
+			"title": "設定預設角色",
+			"description": "新使用者與新的全域代理人都會以 {{role}} 角色開始，已存在的帳號則保留原有角色。",
+			"fullAccessWarning": "此角色具備所有權限，因此從現在起建立的每個帳號都會一開始就擁有完整存取權。請確認這是您想要的設定。",
+			"cancel": "取消",
+			"confirm": "設為預設",
+			"confirming": "儲存中…",
+			"errors": {
+				"roleNotFound": "此角色已不存在。",
+				"forbidden": "您沒有變更預設角色的權限。",
+				"generic": "發生錯誤，請再試一次。"
+			}
+		}
+	},
+	"rolePicker": {
+		"current": "目前",
+		"fullAccess": "完整存取權",
+		"loadFailed": "無法載入角色。",
+		"retry": "再試一次",
+		"empty": "尚未建立任何角色。",
+		"default": "預設"
+	},
+	"plugins": {
+		"title": "外掛設定",
+		"description": "管理適用於所有使用者的全系統外掛面板排序與顯示設定。",
+		"tabs": {
+			"marketplace": "市集",
+			"layout": "擴充點版面配置"
+		},
+		"marketplace": {
+			"title": "市集",
+			"description": "從公開的 paca-plugins 目錄安裝或解除安裝外掛。"
+		},
+		"layout": {
+			"title": "擴充點版面配置",
+			"description": "拖曳即可調整每個擴充點內外掛面板的順序。切換顯示狀態可為所有使用者顯示或隱藏面板。"
+		}
+	},
+	"changelog": {
+		"title": "最新消息",
+		"description": "追蹤 Paca 最新版本的各項改進與重點功能。",
+		"current": "目前版本",
+		"error": "目前無法載入更新日誌。請稍後再試。",
+		"empty": "目前尚無版本資訊。"
+	},
+	"settings": {
+		"title": "工作區設定",
+		"description": "此工作區的品牌與登入選項。",
+		"images": {
+			"title": "Logo 與 Favicon",
+			"logo": {
+				"label": "Logo",
+				"change": "更換 Logo",
+				"remove": "移除 Logo",
+				"uploading": "上傳中…"
+			},
+			"favicon": {
+				"label": "Favicon",
+				"change": "更換 Favicon",
+				"remove": "移除 Favicon",
+				"uploading": "上傳中…"
+			},
+			"errors": {
+				"invalidType": "請選擇 PNG、JPEG、WEBP 或 GIF 圖片。",
+				"tooLarge": "圖片大小不得超過 5 MB。",
+				"uploadFailed": "圖片上傳失敗。請再試一次。",
+				"removeFailed": "圖片移除失敗。請再試一次。"
+			}
+		},
+		"general": {
+			"title": "一般",
+			"brandNameLabel": "品牌名稱",
+			"brandNamePlaceholder": "Paca",
+			"colorsLabel": "主要顏色",
+			"colorsDescription": "選擇整個應用程式中按鈕與醒目提示使用的強調色——系統會自動配合淺色與深色模式調整。",
+			"colorPresets": {
+				"green": "綠色",
+				"blue": "藍色",
+				"teal": "藍綠色",
+				"indigo": "靛藍色",
+				"purple": "紫色",
+				"pink": "粉紅色",
+				"red": "紅色",
+				"orange": "橘色"
+			},
+			"save": "儲存變更",
+			"saved": "已儲存",
+			"errors": {
+				"updateFailed": "儲存失敗，請再試一次。"
+			},
+			"feedbackLabel": "意見回饋",
+			"feedbackDescription": "在使用者選單中顯示「傳送意見回饋」，並在錯誤畫面上顯示「回報此問題」，點擊後會開啟預先填妥內容的 GitHub issue。私人或自行架設的執行個體可關閉此功能。"
+		},
+		"sso": {
+			"title": "單一登入（SSO）",
+			"description": "讓使用者以 OpenID Connect 身分識別提供者登入，例如 Google、Microsoft Entra ID、Okta 或 Keycloak。",
+			"add": "新增提供者",
+			"empty": "尚無 SSO 提供者。使用者以使用者名稱與密碼登入。",
+			"enabled": "已啟用",
+			"disabled": "已停用",
+			"edit": "編輯 {{name}}",
+			"delete": "刪除 {{name}}",
+			"copy": "複製",
+			"dialog": {
+				"createTitle": "新增 SSO 提供者",
+				"editTitle": "編輯 SSO 提供者",
+				"description": "在您的身分識別提供者處將 Paca 註冊為 OpenID Connect 用戶端，然後輸入其提供的詳細資訊。",
+				"cancel": "取消",
+				"save": "儲存"
+			},
+			"fields": {
+				"displayName": "顯示名稱",
+				"displayNamePlaceholder": "公司 SSO",
+				"slug": "Slug",
+				"slugHint": "用於登入與回呼網址。變更後會導致在提供者註冊的回呼網址失效。",
+				"callbackUrl": "回呼網址",
+				"callbackUrlHint": "請在您的身分識別提供者中將此網址註冊為重新導向 URI。",
+				"issuerUrl": "簽發者網址",
+				"issuerUrlHint": "OpenID Connect 簽發者。Paca 伺服器必須能連上其探索文件。",
+				"clientId": "用戶端 ID",
+				"clientSecret": "用戶端密鑰",
+				"clientSecretKeepHint": "已儲存一組密鑰。留空即保留現有的密鑰。",
+				"scopes": "Scopes",
+				"scopesHint": "以空格分隔。「openid」一律包含在內。",
+				"allowedDomains": "允許的電子郵件網域",
+				"allowedDomainsHint": "以逗號分隔。留空則允許任何網域。僅接受已驗證的電子郵件。",
+				"groupPolicy": "要求群組或角色",
+				"groupPolicyHint": "只有 ID 權杖中帶有允許群組或角色的身分才能登入，包括曾登入過的使用者。",
+				"groupClaim": "群組宣告",
+				"groupClaimHint": "存放群組或角色的 ID 權杖宣告，例如 groups、roles 或 realm_access.roles。若缺少或格式錯誤，將拒絕登入。",
+				"allowedGroups": "允許的群組",
+				"allowedGroupsHint": "以逗號分隔。使用者至少須符合其中一個。請使用穩定的值，例如 Entra 群組物件識別碼。比對方式為完全相符。含有 groups overage 的 Microsoft Entra 權杖將被拒絕。",
+				"enabled": "已啟用",
+				"enabledHint": "在登入頁面顯示此提供者。",
+				"autoProvision": "自動建立帳號",
+				"autoProvisionHint": "首次登入的使用者會取得一個具有預設角色的新帳號。",
+				"linkByEmail": "以電子郵件連結現有帳號",
+				"linkByEmailHint": "首次登入的使用者若其已驗證電子郵件與現有帳號相符，即以該帳號登入。",
+				"linkByEmailWarning": "僅針對您完全信任的提供者啟用此功能：任何控制該提供者的人都能以電子郵件相符的任何帳號登入，包括管理員。"
+			},
+			"deleteDialog": {
+				"title": "刪除 SSO 提供者",
+				"description": "要刪除「{{name}}」嗎？使用者將無法再以它登入，透過它建立的帳號也會失去與它的連結。帳號本身會保留。",
+				"confirm": "刪除"
+			},
+			"errors": {
+				"slugTaken": "此 slug 已被其他提供者使用。",
+				"discoveryFailed": "無法連上簽發者的 OpenID Connect 探索文件。請檢查簽發者 URL。",
+				"invalid": "部分欄位無效。請檢查 slug、簽發者 URL、用戶端 ID 與電子郵件網域。",
+				"saveFailed": "儲存提供者失敗。請再試一次。",
+				"loadFailed": "載入 SSO 提供者失敗。",
+				"deleteFailed": "刪除提供者失敗。請再試一次。"
+			}
+		},
+		"nav": {
+			"workspace": "工作區",
+			"signIn": "登入",
+			"branding": "品牌",
+			"sso": "單一登入",
+			"security": "登入安全性",
+			"notifications": "通知傳送"
+		},
+		"security": {
+			"roles": {
+				"title": "受保護的角色",
+				"description": "下列規則適用於具備您所選任一角色的使用者。開啟「所有角色」即可涵蓋所有人，包括日後建立的角色。",
+				"all": "所有角色"
+			},
+			"mfa": {
+				"title": "要求兩步驗證",
+				"description": "具備受保護角色的使用者必須先設定驗證器應用程式，才能以密碼登入。SSO 登入則取決於您的識別提供者自身的多重要素設定。",
+				"rolloutNote": "尚未設定的使用者將於下次登入時被引導完成設定。"
+			},
+			"ip": {
+				"title": "允許的 IP 位址",
+				"description": "將受保護角色的密碼登入限制於這些位址。留空則允許任何位址。",
+				"hint": "每行輸入一個 IP 位址或 CIDR 範圍，例如 203.0.113.0/24。支援 IPv4 與 IPv6。",
+				"lockoutWarning": "請確認您自己的位址已包含在內，否則可能會把自己鎖在外面。SSO 登入不受影響。"
+			},
+			"ssoOnly": {
+				"title": "僅限 SSO 登入",
+				"description": "關閉所有帳號的密碼登入，無論其角色為何，但預設管理員除外（由 ADMIN_USERNAME 建立的帳號）。其他人都以單一登入方式登入，且無法設定、重設或變更密碼。",
+				"noProvider": "請先啟用 SSO 提供者。",
+				"adminNote": "登入頁面只會顯示 SSO 提供者。預設管理員透過「以管理員身分登入」連結（或 /?admin=1）登入，例如在識別提供者無法使用時關閉此功能。"
+			},
+			"noRoles": "尚未有任何角色受到保護，因此這些規則目前不會套用於任何人。",
+			"errors": {
+				"invalidCidr": "其中一個項目不是有效的 IP 位址或 CIDR 範圍。",
+				"selfLockout": "您自己的 IP 位址必須列入清單，否則會把自己鎖在外面。請加入後重新儲存。",
+				"ssoOnlyNoProvider": "「僅限 SSO 登入」需要至少啟用一個 SSO 提供者。",
+				"saveFailed": "儲存失敗，請再試一次。",
+				"loadFailed": "無法載入登入安全性設定。"
+			}
+		},
+		"notifications": {
+			"title": "通知傳送",
+			"description": "通知是否能順利送達：傳送佇列積壓、失敗次數、傳送耗時，以及背景工作放棄的項目。每 30 秒重新整理一次。",
+			"refresh": "重新整理",
+			"loadError": "無法載入通知健康狀態。",
+			"status": {
+				"ok": "正常",
+				"degraded": "降級",
+				"failing": "失敗中"
+			},
+			"channels": "傳送頻道",
+			"noDeliveries": "尚無傳送記錄。",
+			"channelNames": {
+				"realtime": "即時",
+				"push": "推播",
+				"email": "電子郵件"
+			},
+			"columns": {
+				"channel": "頻道",
+				"pending": "等待中",
+				"overdue": "逾期",
+				"sent": "已傳送（1 小時）",
+				"failed": "失敗（1 小時）",
+				"p50": "中位數",
+				"p95": "最慢 5%",
+				"stream": "串流",
+				"unacked": "未確認",
+				"oldestWait": "最久等待",
+				"deadLetters": "已放棄（1 小時／總計）"
+			},
+			"noData": "—",
+			"noReason": "未記錄原因",
+			"errorLine": "{{channel}}:{{count}} 個失敗 — {{error}}",
+			"streams": "背景工作處理程序",
+			"deadCount": "{{recent}} / {{total}}",
+			"checkedAt": "檢查時間：{{time}}"
+		}
+	},
+	"serviceAccounts": {
+		"searchPlaceholder": "依名稱或描述搜尋…",
+		"header": {
+			"title": "服務帳號",
+			"description": "非人類帳號，各自擁有 API 金鑰與角色，適用於整合、CI 與自動化作業。",
+			"newAccount": "新增服務帳號"
+		},
+		"empty": {
+			"title": "尚無服務帳號",
+			"description": "建立服務帳號，讓整合擁有專屬的身分與 API 金鑰。",
+			"create": "建立服務帳號"
+		},
+		"errors": {
+			"loadFailed": "載入服務帳號失敗",
+			"tryAgain": "請重新整理頁面後再試一次。"
+		},
+		"noPermission": {
+			"title": "您沒有檢視服務帳號的權限",
+			"description": "請向工作區管理員申請存取權限。"
+		},
+		"table": {
+			"columnAccount": "帳號",
+			"columnActions": "操作",
+			"noDescription": "無描述",
+			"changeRoleAction": "變更角色",
+			"editAction": "編輯服務帳號",
+			"deleteAction": "刪除服務帳號",
+			"columnRole": "角色"
+		},
+		"formDialog": {
+			"createTitle": "新增服務帳號",
+			"editTitle": "編輯服務帳號",
+			"createDescription": "服務帳號初始沒有任何權限。請先為它建立 API 金鑰，再授予角色。",
+			"editDescription": "變更名稱、描述或頭像。API 金鑰和角色會分開管理。",
+			"nameLabel": "名稱",
+			"namePlaceholder": "例如：CI 部署機器人",
+			"descriptionLabel": "描述",
+			"descriptionPlaceholder": "這個帳號的用途是什麼？",
+			"cancel": "取消",
+			"create": "建立",
+			"creating": "建立中…",
+			"save": "儲存",
+			"saving": "儲存中…",
+			"avatar": {
+				"change": "變更頭像",
+				"remove": "移除頭像",
+				"uploading": "上傳中…",
+				"errors": {
+					"invalidType": "請使用 PNG、JPEG、WebP 或 GIF 圖片。",
+					"tooLarge": "圖片必須在 5 MB 以內。",
+					"uploadFailed": "無法上傳頭像，請再試一次。",
+					"removeFailed": "無法移除頭像，請再試一次。"
+				}
+			},
+			"errors": {
+				"nameInvalid": "名稱必須為 1–100 個字元。",
+				"descriptionTooLong": "描述太長（最多 1000 個字元）。",
+				"notFound": "此服務帳號已不存在。",
+				"generic": "發生錯誤，請再試一次。"
+			}
+		},
+		"deleteDialog": {
+			"title": "刪除服務帳號",
+			"description": "刪除「{{name}}」？其 API 金鑰會立即失效，角色與專案成員資格也會一併移除。此操作無法復原。",
+			"cancel": "取消",
+			"confirm": "刪除",
+			"deleting": "刪除中…",
+			"error": "無法刪除服務帳號，請再試一次。"
+		},
+		"keys": {
+			"nameLabel": "金鑰名稱",
+			"namePlaceholder": "例如：GitHub Actions",
+			"expiryLabel": "到期時間",
+			"expiryOptional": "（選填）",
+			"create": "建立金鑰",
+			"creating": "建立中…",
+			"empty": "目前尚無 API 金鑰。",
+			"revokeAria": "撤銷金鑰 {{name}}",
+			"reveal": {
+				"title": "複製新的 API 金鑰",
+				"description": "這是唯一顯示完整金鑰的機會。請將它存放在安全的地方；若遺失，只能建立新的金鑰。",
+				"copyAria": "複製金鑰",
+				"copied": "已複製到剪貼簿",
+				"done": "完成"
+			},
+			"errors": {
+				"nameRequired": "請為金鑰命名。",
+				"nameTooLong": "金鑰名稱太長（最多 100 個字元）。",
+				"createFailed": "無法建立金鑰。請以您的帳號（而非 API 金鑰）登入後再試一次。",
+				"revokeFailed": "無法撤銷金鑰，請再試一次。",
+				"copyFailed": "無法複製到剪貼簿。請選取金鑰並手動複製。"
+			},
+			"revoke": {
+				"title": "撤銷 API 金鑰",
+				"description": "確定要撤銷「{{name}}」嗎？任何使用它的程式都會立即失效，且無法復原。",
+				"cancel": "取消",
+				"confirm": "撤銷金鑰",
+				"revoking": "正在撤銷…"
+			},
+			"count": "API 金鑰：{{count}}",
+			"newKey": "新增金鑰",
+			"createFirst": "建立第一把金鑰",
+			"createDialog": {
+				"title": "建立 API 金鑰",
+				"description": "此金鑰會以這個帳號的身分進行驗證。金鑰僅會在建立後顯示一次。",
+				"cancel": "取消"
+			},
+			"row": {
+				"created": "建立於 {{date}}",
+				"expires": "於 {{date}} 到期",
+				"noExpiry": "無到期日",
+				"lastUsed": "上次使用於 {{date}}",
+				"neverUsed": "從未使用"
+			}
+		},
+		"roleDialog": {
+			"title": "變更角色",
+			"description": "選擇 {{name}} 擁有的工作區角色。它能執行的操作完全由這些角色允許的權限決定。",
+			"assign": "儲存角色",
+			"assigning": "儲存中…",
+			"fullAccessWarning": "此角色會授予所有權限。任何持有此帳號 API 金鑰的對象都將取得完整存取權限。"
+		},
+		"detail": {
+			"notFound": {
+				"title": "找不到服務帳號",
+				"description": "它可能已被刪除。"
+			},
+			"roles": {
+				"description": "此帳號在工作區內可執行的操作。新建的帳號不會持有任何角色。",
+				"none": "尚無角色：此帳號目前無法執行任何操作。",
+				"change": "變更角色",
+				"noneHint": "請授予角色，讓此帳號能夠執行操作。",
+				"readOnly": "您只能檢視此帳號的角色，無法進行變更。"
+			},
+			"badge": "服務帳號",
+			"tabs": {
+				"overview": "總覽",
+				"apiKeys": "API 金鑰",
+				"roles": "角色"
+			},
+			"overview": {
+				"descriptionHint": "會顯示在帳號清單中，以及邀請它加入專案時。",
+				"saveChanges": "儲存變更",
+				"saved": "已儲存",
+				"saveFailed": "無法儲存變更，請再試一次。",
+				"idLabel": "ID",
+				"createdLabel": "建立時間",
+				"updatedLabel": "更新時間",
+				"deleteTitle": "刪除此服務帳號",
+				"deleteHint": "其 API 金鑰將會失效，角色與專案成員資格也會一併移除。"
+			}
+		}
+	},
+	"git": {
+		"cancel": "取消",
+		"setup": {
+			"dialogTitle": "在 {{host}} 上設定 {{provider}}",
+			"dialogDescription": "Paca 會在 {{host}} 上建立一個機器人身分，供代理人用來複製、推送及處理 {{changeRequests}}。系統會將您導向 {{host}} 以核准此身分，完成後再帶您回到這裡。",
+			"name": "應用程式名稱（選填）",
+			"nameHelp": "機器人在平台上顯示的名稱。留空則使用預設值。",
+			"org": "組織（選填）",
+			"orgHelp": "留空則會建立在您自己的帳號下。",
+			"githubOrgHelp": "請輸入 GitHub 組織網址中的登入名稱，例如 acme-corp。留空則會在您自己的帳號下建立。",
+			"start": "繼續前往 {{host}}",
+			"submitToken": "儲存",
+			"public": "允許安裝到其他帳號（公開應用程式）",
+			"publicHelp": "當專案使用不同使用者或組織的儲存庫時需要此選項。私人應用程式只能安裝在擁有它的帳號上。",
+			"next": "下一步",
+			"tokenDescription": "Paca 使用您在 {{host}} 上建立的存取權杖進行連線。下一步您將貼上該權杖。",
+			"host": "主機",
+			"hostHelp": "您執行個體的位址，例如 gitlab.example.com。",
+			"kind": {
+				"label": "連線方式",
+				"app": {
+					"title": "應用程式",
+					"help": "Paca 會替您在 {{provider}} 上建立應用程式。存取範圍僅限於您安裝它的儲存庫。"
+				},
+				"bot_user": {
+					"title": "存取權杖",
+					"help": "貼上專案或群組的存取權杖。Paca 會以該機器人使用者的身分運作。"
+				},
+				"token": {
+					"title": "存取權杖",
+					"help": "請貼上個人存取權杖。權杖會以擁有者的身分運作，因此請使用專用的機器人帳號。"
+				}
+			},
+			"scope": {
+				"label": "適用範圍",
+				"project": {
+					"title": "僅限此專案",
+					"help": "僅此專案可透過它連結儲存庫。"
+				},
+				"workspace": {
+					"title": "所有專案",
+					"help": "工作區中的每個專案皆可透過它連結儲存庫。",
+					"noPermission": "需要工作區權限才能管理 Git 連線。"
+				},
+				"none": "您沒有權限在此新增連線。"
+			}
+		},
+		"delete": {
+			"button": "移除",
+			"title": "移除此連線？",
+			"description": "在 {{host}} 上透過 {{name}} 連結的儲存庫將停止運作，直到您透過其他連線重新連結為止。應用程式或權杖本身並不會從平台上刪除；若不再需要，請在該平台上移除。",
+			"confirm": "移除連線",
+			"usage": {
+				"title": "使用此連線的儲存庫（{{count}}）：",
+				"others": "其他專案中還有 {{count}} 個。",
+				"consequence": "這些儲存庫仍保持連結，但沒有憑證可用，因此代理人無法使用。之後請將每個儲存庫重新連結至其他連線。"
+			}
+		},
+		"callback": {
+			"working": "正在完成設定…",
+			"workingHint": "請保持此頁面開啟。",
+			"failedTitle": "無法完成設定",
+			"back": "返回 Git 設定"
+		},
+		"errors": {
+			"generic": "發生錯誤，請再試一次。",
+			"setupInvalid": "此設定連結無效、已過期或已被使用。請重新開始設定。",
+			"identityExists": "此處已存在身分。請先移除後再設定新的。",
+			"publicUrlRequired": "尚未設定執行個體的公開網址（PUBLIC_URL），因此平台無法連上該執行個體。",
+			"providerUnavailable": "Git 提供者外掛無法使用。請確認它已安裝並啟用。",
+			"providerRejected": "平台拒絕了此請求。請檢查您所用帳號的權限。",
+			"notFound": "找不到。"
+		},
+		"copy": "複製",
+		"copied": "已複製"
+	}
+}

@@ -1,0 +1,278 @@
+{
+	"page": {
+		"title": "帳號",
+		"subtitle": "管理您的個人檔案、登入安全性與存取權限。"
+	},
+	"fields": {
+		"fullName": "全名",
+		"fullNamePlaceholder": "輸入您的全名",
+		"email": "電子郵件",
+		"emailPlaceholder": "輸入您的電子郵件地址",
+		"notSet": "未設定",
+		"username": "使用者名稱"
+	},
+	"actions": {
+		"editProfile": "編輯個人檔案",
+		"saveChanges": "儲存變更",
+		"saving": "儲存中…",
+		"cancel": "取消"
+	},
+	"errors": {
+		"updateFailed": "更新個人檔案失敗。請再試一次。",
+		"invalidEmail": "請輸入有效的電子郵件地址。",
+		"emailTaken": "此電子郵件已被其他帳號使用。"
+	},
+	"avatar": {
+		"change": "變更頭像",
+		"remove": "移除頭像",
+		"uploading": "上傳中…",
+		"errors": {
+			"invalidType": "請選擇 PNG、JPEG、WEBP 或 GIF 圖片。",
+			"tooLarge": "圖片大小不得超過 5 MB。",
+			"uploadFailed": "上傳頭像失敗。請再試一次。",
+			"removeFailed": "移除頭像失敗。請再試一次。"
+		}
+	},
+	"joinedOn": "於 {{date}} 加入",
+	"changePassword": {
+		"title": "變更密碼",
+		"description": "更新您的帳號密碼。",
+		"descriptionMustChange": "您必須先設定新密碼才能繼續。",
+		"temporaryPasswordNotice": "您的帳號已設定暫時密碼，請立即變更。",
+		"success": "密碼變更成功。",
+		"fields": {
+			"currentPassword": "目前密碼",
+			"newPassword": "新密碼",
+			"confirmPassword": "確認新密碼",
+			"passwordPlaceholder": "••••••••",
+			"newPasswordHint": "請使用至少 8 個字元，並選擇與目前密碼不同的密碼。"
+		},
+		"aria": {
+			"showCurrentPassword": "顯示目前密碼",
+			"hideCurrentPassword": "隱藏目前密碼",
+			"showNewPassword": "顯示新密碼",
+			"hideNewPassword": "隱藏新密碼",
+			"showConfirmPassword": "顯示確認密碼",
+			"hideConfirmPassword": "隱藏確認密碼"
+		},
+		"actions": {
+			"submit": "變更密碼",
+			"updating": "更新中…"
+		},
+		"errors": {
+			"currentPasswordRequired": "請輸入目前密碼。",
+			"currentPasswordIncorrect": "目前密碼不正確。",
+			"passwordLoginDisabled": "此工作區已停用密碼登入，因此無法變更您的密碼。請改以單一登入方式登入。",
+			"sessionExpired": "您的工作階段已過期，請重新登入。",
+			"serverError": "伺服器發生錯誤。請再試一次。",
+			"changeFailed": "變更密碼失敗。"
+		}
+	},
+	"apiKeys": {
+		"title": "API 金鑰",
+		"subtitle": "API 金鑰可讓您在不使用工作階段 Cookie 的情況下驗證 API 請求。請像保管密碼一樣保管金鑰 — 切勿分享。",
+		"empty": "尚無任何 API 金鑰。請建立一個以開始使用。",
+		"yourKeys": {
+			"title": "您的金鑰",
+			"description": "金鑰僅會顯示前 8 個字元以供識別。"
+		},
+		"table": {
+			"name": "名稱",
+			"prefix": "首碼",
+			"created": "建立時間",
+			"expires": "到期時間",
+			"lastUsed": "上次使用"
+		},
+		"actions": {
+			"newKey": "新增金鑰",
+			"cancel": "取消",
+			"creating": "建立中…",
+			"createKey": "建立金鑰",
+			"done": "完成",
+			"revoking": "正在撤銷…",
+			"revokeKey": "撤銷金鑰",
+			"revokeKeyAria": "撤銷金鑰",
+			"copyKeyAria": "複製金鑰"
+		},
+		"createDialog": {
+			"title": "建立 API 金鑰",
+			"description": "為金鑰取一個具描述性的名稱，方便您之後識別。",
+			"nameLabel": "名稱",
+			"namePlaceholder": "例如：CI 管線、本機開發",
+			"expiryLabel": "到期日",
+			"expiryOptional": "（選填）"
+		},
+		"revealDialog": {
+			"title": "API 金鑰已建立",
+			"description": "請立即複製您的新金鑰，之後將無法再次查看。",
+			"copied": "已複製到剪貼簿！"
+		},
+		"revokeDialog": {
+			"title": "撤銷 API 金鑰",
+			"confirmPrefix": "您確定要撤銷",
+			"confirmSuffix": "？使用此金鑰的所有請求都會立即失效。"
+		},
+		"errors": {
+			"nameRequired": "名稱不可為空白。",
+			"nameTooLong": "名稱不得超過 100 個字元。",
+			"createFailed": "建立金鑰失敗，請再試一次。",
+			"copyFailed": "複製失敗，請手動複製金鑰。"
+		}
+	},
+	"nav": {
+		"profile": "個人檔案",
+		"security": "安全性",
+		"apiKeys": "API 金鑰",
+		"preferences": "通知"
+	},
+	"taskReferences": {
+		"title": "任務引用",
+		"link": "連結",
+		"preview": "連結與預覽",
+		"chip": "內嵌標籤"
+	},
+	"preferences": {
+		"title": "通知",
+		"subtitle": "選擇您想接收通知的方式。",
+		"push": {
+			"title": "推播通知",
+			"description": "即使 Paca 未開啟，當有需要您處理的事項時，也會收到瀏覽器通知。",
+			"unsupported": "此瀏覽器不支援推播通知。",
+			"device": {
+				"label": "通知此瀏覽器",
+				"description": "允許此瀏覽器顯示通知。",
+				"denied": "此網站的通知已遭封鎖。請在瀏覽器的網站設定中允許通知，然後再試一次。"
+			},
+			"types": {
+				"title": "要通知我的事件",
+				"assigned": "指派給我的任務",
+				"mentioned": "提及",
+				"question": "來自代理人的問題",
+				"automation": "自動化警示"
+			},
+			"errors": {
+				"load": "無法載入推播通知設定。",
+				"enable": "無法為此瀏覽器開啟通知。",
+				"disable": "無法為此瀏覽器關閉通知。",
+				"save": "無法儲存您的偏好設定。"
+			}
+		},
+		"dnd": {
+			"title": "勿擾模式",
+			"description": "暫時將推播通知和通知音效靜音。所有內容仍會送達您的收件匣和鈴鐺通知。",
+			"forOneHour": "1 小時",
+			"forEightHours": "8 小時",
+			"untilMorning": "直到明早",
+			"untilOff": "直到我手動關閉",
+			"turnOff": "關閉",
+			"onUntil": "勿擾模式已開啟，將持續到 {{time}}。",
+			"onIndefinitely": "勿擾模式已開啟，將持續到您手動關閉為止。",
+			"errors": {
+				"load": "無法載入您的勿擾模式設定。",
+				"save": "無法變更勿擾模式。"
+			}
+		}
+	},
+	"security": {
+		"title": "安全性",
+		"subtitle": "保護您的帳號，並掌控登入方式。",
+		"mfa": {
+			"title": "兩步驟驗證",
+			"description": "登入時，除了密碼之外，還會要求提供驗證器應用程式產生的驗證碼。",
+			"on": "開啟",
+			"off": "關閉",
+			"enable": "設定兩步驟驗證",
+			"recoveryLeft": "復原碼剩餘數量：{{count}}",
+			"recoveryLow": "您的復原碼即將用完。請在失去存取權限之前產生新的復原碼。",
+			"codeOrRecovery": "驗證碼或復原碼",
+			"codes": {
+				"copy": "複製",
+				"copied": "已複製",
+				"download": "下載"
+			},
+			"errors": {
+				"generic": "發生錯誤，請再試一次。",
+				"invalidCode": "此驗證碼無效或已被使用。",
+				"unavailable": "無法使用兩步驟驗證：伺服器尚未設定加密金鑰。請詢問您的系統管理員。",
+				"load": "無法載入您的兩步驟驗證狀態。"
+			},
+			"setup": {
+				"title": "設定兩步驟驗證",
+				"description": "使用 1Password、Google Authenticator 或 Authy 等驗證器應用程式。",
+				"scan": "使用您的驗證器應用程式掃描此 QR 碼。",
+				"orEnterKey": "無法掃描？請改為輸入這組金鑰。",
+				"copyKey": "複製設定金鑰",
+				"qrLabel": "兩步驟驗證設定的 QR 碼",
+				"codeLabel": "輸入應用程式中的 6 位數代碼",
+				"verify": "驗證並開啟",
+				"codesTitle": "儲存您的復原碼",
+				"codesDescription": "若您無法存取驗證器應用程式，每個代碼僅能使用一次。",
+				"codesWarning": "這些代碼僅會顯示這一次。關閉前請先將它們存放在安全的地方。",
+				"saved": "我已儲存"
+			},
+			"disable": {
+				"button": "關閉",
+				"title": "關閉兩步驟驗證",
+				"description": "您的帳號將僅由密碼保護。請輸入目前的代碼以確認。",
+				"confirm": "關閉"
+			},
+			"regenerate": {
+				"button": "新的復原碼",
+				"title": "產生新的復原碼",
+				"description": "這將取代您現有的所有復原碼。請輸入目前的代碼以確認。",
+				"confirm": "產生",
+				"doneTitle": "您的新復原碼"
+			}
+		},
+		"passkeys": {
+			"title": "通行金鑰",
+			"description": "使用指紋、臉部、螢幕鎖定或安全金鑰作為第二步驟登入，而無需輸入代碼。",
+			"add": "新增通行金鑰",
+			"unsupported": "此瀏覽器不支援通行金鑰。",
+			"empty": "您尚未新增任何通行金鑰。",
+			"added": "已於 {{date}} 新增",
+			"lastUsed": "上次使用於 {{date}}",
+			"neverUsed": "從未使用",
+			"removeLabel": "移除 {{name}}",
+			"defaultName": "通行金鑰",
+			"addTitle": "新增通行金鑰",
+			"addDescription": "為它取一個您容易辨識的名稱，然後依照瀏覽器的提示操作。",
+			"nameLabel": "名稱",
+			"namePlaceholder": "例如：工作用筆電",
+			"continue": "繼續",
+			"removeTitle": "移除通行金鑰",
+			"removeDescription": "「{{name}}」將無法再用於登入。系統會要求您以其中一組通行金鑰確認。",
+			"remove": "移除",
+			"errors": {
+				"load": "無法載入您的通行金鑰。",
+				"cancelled": "通行金鑰提示已取消或逾時。",
+				"alreadyRegistered": "此裝置或金鑰已註冊為通行金鑰。",
+				"limit": "已達通行金鑰數量上限。請先移除一組。",
+				"invalid": "無法驗證通行金鑰。請再試一次。",
+				"generic": "發生錯誤，請再試一次。"
+			}
+		},
+		"sessions": {
+			"title": "已登入的裝置",
+			"description": "目前登入您帳號的瀏覽器與裝置。請登出任何您不認得或不再使用的裝置。",
+			"current": "此裝置",
+			"empty": "目前沒有已登入的裝置可顯示。",
+			"activeNow": "目前作用中",
+			"signedIn": "已於 {{date}} 登入",
+			"deviceFull": "{{os}} 上的 {{browser}}",
+			"unknownDevice": "不明裝置",
+			"revoke": "登出",
+			"revokeLabel": "登出 {{name}}",
+			"revokeOthers": "登出所有其他裝置",
+			"revokeTitle": "要登出此裝置嗎？",
+			"revokeDescription": "{{name}} 將立即被登出，並需要重新登入。",
+			"revokeOthersTitle": "登出所有其他裝置？",
+			"revokeOthersDescription": "除了此裝置之外，所有裝置都會立即登出，且必須重新登入。",
+			"confirm": "登出",
+			"errors": {
+				"load": "無法載入您已登入的裝置。",
+				"generic": "發生錯誤，請再試一次。"
+			}
+		}
+	}
+}

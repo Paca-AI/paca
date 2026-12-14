@@ -1,0 +1,261 @@
+{
+	"activityPane": {
+		"resize": "調整活動面板大小",
+		"title": "活動",
+		"actions": "項目動作",
+		"empty": "尚無活動",
+		"emptyComments": "尚無留言",
+		"showAllActivity": "顯示所有活動",
+		"filter": {
+			"label": "篩選活動",
+			"comments": "留言",
+			"all": "所有活動"
+		},
+		"editingComment": "正在編輯留言...",
+		"cancel": "取消",
+		"sendHint": "⌘↵ 送出",
+		"systemActor": "系統",
+		"editing": "正在編輯",
+		"edit": "編輯",
+		"delete": "刪除",
+		"viewDiff": "檢視差異",
+		"revert": "還原",
+		"errors": {
+			"revertFailed": "還原失敗，請再試一次。"
+		}
+	},
+	"contentDiff": {
+		"emptyLine": "（空白行）",
+		"noDifferences": "沒有文字差異",
+		"diffTooLarge": "Diff 過大，無法預覽（{{lines}} 行）",
+		"collapsedLines": "已隱藏 {{count}} 行未變更的內容",
+		"changeDiff": "變更差異",
+		"removed": "已移除",
+		"added": "新增"
+	},
+	"home": {
+		"updateBanner": {
+			"title": "有可用更新",
+			"upstream": "Paca 已發布 {{version}}。",
+			"fork": "您的版本 {{version}} 已推出。",
+			"current": "您目前使用的版本為 {{version}}。",
+			"viewRelease": "檢視版本",
+			"dismiss": "關閉"
+		},
+		"greeting": {
+			"morning": "早安",
+			"afternoon": "午安",
+			"evening": "晚安",
+			"fallbackName": "您好"
+		},
+		"summary": {
+			"noneAssigned": "沒有指派給您的任務",
+			"assigned_one": "{{formatted}} 項任務已指派給您",
+			"assigned_other": "{{formatted}} 項任務已指派給您",
+			"overdue_one": "{{count}} 項已逾期",
+			"overdue_other": "{{count}} 項已逾期",
+			"dueThisWeek_one": "{{count}} 項本週到期",
+			"dueThisWeek_other": "{{count}} 項本週到期"
+		},
+		"hero": {
+			"subtitleEmpty": "您的工作區已準備就緒。建立專案、邀請您的團隊，並開始交付。",
+			"newProject": "新增專案"
+		},
+		"stats": {
+			"projects": {
+				"label": "專案",
+				"subEmpty": "尚無專案",
+				"subActive": "{{count}} 個進行中"
+			},
+			"openTasks": {
+				"label": "未完成任務",
+				"sub": "跨所有專案",
+				"subAssigned_one": "{{formatted}} 項已指派給您",
+				"subAssigned_other": "{{formatted}} 項已指派給您"
+			},
+			"teamMembers": {
+				"label": "團隊成員",
+				"sub": "包含您在內"
+			},
+			"aiAgents": {
+				"label": "AI 代理人",
+				"sub": "尚未設定",
+				"subActive": "已設定 {{count}} 個",
+				"setUp": "設定"
+			},
+			"delta": "本週 {{value}}",
+			"noChange": "本週無變動",
+			"trendLabel_one": "過去一天的{{label}}",
+			"trendLabel_other": "過去 {{count}} 天的{{label}}"
+		},
+		"myWork": {
+			"title": "我的工作",
+			"subtitle": "所有專案中指派給您的工作，依到期日排序",
+			"groups": {
+				"overdue": "逾期",
+				"today": "今天",
+				"thisWeek": "本週",
+				"later": "稍後",
+				"noDate": "無到期日"
+			},
+			"projectFilterLabel": "依專案篩選",
+			"allProjects": "所有專案"
+		},
+		"myTasks": {
+			"title": "我的任務",
+			"subtitle": "所有專案中指派給您的未完成任務",
+			"emptyTitle": "您已全部處理完畢",
+			"emptyDescription": "目前沒有指派給您的未完成任務。",
+			"loadError": "無法載入您的任務。請再試一次。",
+			"loadMore": "載入更多",
+			"loading": "載入中…",
+			"filterLabel": "依狀態篩選",
+			"filterAll": "全部"
+		},
+		"dueSoon": {
+			"title": "即將到期",
+			"subtitle_one": "您一天內到期的任務",
+			"subtitle_other": "您 {{count}} 天內到期的任務",
+			"empty": "您目前沒有即將到期的任務。",
+			"overdue_one": "逾期 {{count}} 天",
+			"overdue_other": "逾期 {{count}} 天",
+			"today": "今天到期",
+			"tomorrow": "明天到期",
+			"inDays_one": "{{count}} 天後到期",
+			"inDays_other": "{{count}} 天後到期"
+		},
+		"waitingTasks": {
+			"title": "等待中的任務",
+			"description": "所有專案中近期活動最少的未完成任務",
+			"subtitle": "依最後活動時間排序",
+			"columns": "欄位",
+			"showCount": "顯示 {{count}}",
+			"emptyTitle": "沒有卡住的任務",
+			"emptyDescription": "目前沒有未完成的任務在等待任何人。",
+			"loadError": "無法載入等待中的任務。請再試一次。",
+			"moreHidden": "還有更多等待中的任務未顯示"
+		},
+		"projectsSection": {
+			"title": "專案",
+			"countInWorkspace_one": "工作區中有 {{count}} 個專案",
+			"countInWorkspace_other": "工作區中有 {{count}} 個專案",
+			"newShort": "新增",
+			"newProjectCard": "新增專案",
+			"loadMore": "載入更多專案",
+			"loadingMore": "載入更多…"
+		},
+		"projectCard": {
+			"noDescription": "無描述"
+		},
+		"gettingStarted": {
+			"title": "開始使用",
+			"progress": "{{completed}} / {{total}}",
+			"subtitle": "完成這些步驟，即可發揮 Paca 的完整功能。",
+			"steps": {
+				"createProject": {
+					"title": "建立您的第一個專案",
+					"description": "設定 Scrumban 看板來管理團隊的工作。"
+				},
+				"inviteTeam": {
+					"title": "邀請您的團隊",
+					"description": "新增人類協作者並指派角色。"
+				},
+				"configureAgent": {
+					"title": "設定 AI 代理人",
+					"description": "連接 AI 以自主處理任務。"
+				},
+				"runSprint": {
+					"title": "執行您的第一個 Sprint",
+					"description": "讓任務依序通過計畫 → 執行 → 檢查 → 調整的循環。"
+				}
+			}
+		},
+		"quickActions": {
+			"title": "快速動作",
+			"newProject": {
+				"label": "新增專案",
+				"description": "建立 Scrumban 看板"
+			},
+			"inviteTeam": {
+				"label": "邀請團隊",
+				"description": "新增成員或代理人"
+			},
+			"addAiAgent": {
+				"label": "新增 AI 代理人",
+				"description": "設定自動化"
+			}
+		},
+		"about": {
+			"title": "Paca 的運作方式",
+			"descriptionLead": "在共用的 Scrumban 看板上結合人類創意與 AI 速度。任務會依序流經",
+			"workflow": "計畫 → 執行 → 檢查 → 調整",
+			"descriptionTrail": "並完整公開由誰——人類或 AI——完成了什麼。",
+			"openSource": "開放原始碼 · Apache-2.0"
+		},
+		"createDialog": {
+			"title": "新增專案",
+			"description": "為您的團隊建立 scrumban 工作區。建立後即可邀請成員並進行設定。",
+			"nameLabel": "專案名稱 *",
+			"namePlaceholder": "例如：Platform v3",
+			"prefixLabel": "任務 ID 前綴",
+			"prefixHint": "（例如 PACA）",
+			"prefixPlaceholder": "PROJ",
+			"prefixExampleLead": "任務將標示為",
+			"descriptionLabel": "描述",
+			"optionalHint": "（選填）",
+			"descriptionPlaceholder": "這個專案是關於什麼？",
+			"cancel": "取消",
+			"submit": "建立專案",
+			"errors": {
+				"nameRequired": "請填寫專案名稱。",
+				"nameTaken": "已存在使用此名稱的專案。",
+				"nameInvalid": "專案名稱空白或無效。",
+				"prefixTaken": "此前綴已被其他專案使用。",
+				"prefixInvalid": "前綴必須為 1–10 個大寫英文字母或數字（例如 PACA）。",
+				"generic": "發生錯誤，請再試一次。"
+			}
+		},
+		"legacyPluginsBanner": {
+			"title_one": "外掛需要更新",
+			"title_other": "多個外掛需要更新",
+			"description_one": "外掛 {{names}} 仍在使用舊的 requirePermissions 權限模型。它仍可繼續運作，但在其作者發布採用 requireActions 的版本之前，將無法重新安裝或升級。",
+			"description_other": "外掛 {{names}} 仍在使用舊的 requirePermissions 權限模型。它們仍可繼續運作，但在作者發布採用 requireActions 的版本之前，將無法重新安裝或升級。",
+			"manage": "管理外掛",
+			"dismiss": "關閉"
+		}
+	},
+	"roleChange": {
+		"adding": "新增",
+		"removing": "移除",
+		"noChanges": "目前尚無任何變更。請在上方選取或取消選取角色。"
+	},
+	"roleBadge": {
+		"fullAccess": "完整存取權",
+		"builtIn": "內建",
+		"default": "預設",
+		"current": "目前",
+		"noDescription": "無描述",
+		"noRoles": "無角色",
+		"showMore": "顯示更多角色（+{{count}}）",
+		"allRoles": "所有角色（{{count}}）"
+	},
+	"roleSelect": {
+		"searchLabel": "搜尋角色",
+		"searchPlaceholder": "搜尋角色…",
+		"clearSearch": "清除搜尋",
+		"noMatch": "沒有符合「{{query}}」的角色",
+		"selectedCount": "已選取：{{count}}",
+		"minOne": "至少需選取一個角色。",
+		"clear": "清除",
+		"placeholder": "選取角色"
+	},
+	"askQuestion": {
+		"otherPlaceholder": "或輸入您自己的答案…",
+		"submit": "傳送答案",
+		"answered": "您已回答：{{answer}}"
+	},
+	"paneResize": {
+		"sidebar": "調整側邊欄大小",
+		"taskColumn": "調整任務欄大小"
+	}
+}

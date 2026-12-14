@@ -8,6 +8,7 @@ export const SUPPORTED_LANGUAGES = [
 	"vi",
 	"ko",
 	"zh-CN",
+	"zh-TW",
 	"ja",
 	"es",
 	"fr",
@@ -23,6 +24,7 @@ export const LOCALE_LABELS: Record<SupportedLanguage, string> = {
 	vi: "Tiếng Việt",
 	ko: "한국어",
 	"zh-CN": "简体中文",
+	"zh-TW": "繁體中文（台灣）",
 	ja: "日本語",
 	es: "Español",
 	fr: "Français",
@@ -62,7 +64,21 @@ export function resolveLocale(language: string): SupportedLanguage {
 
 	const base = language.split("-")[0];
 	const baseMatch = SUPPORTED_LANGUAGES.find((code) => code === base);
-	return baseMatch ?? "en";
+	if (baseMatch) return baseMatch;
+
+	// Browsers send Chinese locales the primary-subtag fallback cannot place:
+	// zh-Hant-TW, zh-HK, zh-MO and friends all reduce to bare "zh", which is
+	// not itself a supported language. An explicit script tag always wins —
+	// zh-Hans-HK readers read Simplified even in a Traditional region — so
+	// only when no script is specified do the TW/HK/MO regions imply
+	// Traditional. Everything else Chinese reads Simplified.
+	if (base === "zh") {
+		if (/-hant\b/i.test(language)) return "zh-TW";
+		if (/-hans\b/i.test(language)) return "zh-CN";
+		return /-(tw|hk|mo)\b/i.test(language) ? "zh-TW" : "zh-CN";
+	}
+
+	return "en";
 }
 
 const loadedLanguages = new Set<SupportedLanguage>(["en"]);

@@ -1,0 +1,56 @@
+{
+	"marketplace": {
+		"loading": "正在載入市集...",
+		"searchPlaceholder": "搜尋外掛",
+		"empty": "找不到任何市集外掛。",
+		"card": {
+			"installed": "已安裝",
+			"updateAvailable": "有可用更新",
+			"source": "來源",
+			"official": "Paca 官方外掛",
+			"upgrading": "正在升級...",
+			"upgradeTo": "升級至 {{version}}",
+			"uninstalling": "正在解除安裝...",
+			"uninstall": "解除安裝",
+			"installing": "正在安裝...",
+			"install": "安裝",
+			"features": {
+				"backend": "後端",
+				"frontend": "前端",
+				"migrations": "遷移",
+				"mcp": "MCP",
+				"skills": "技能"
+			},
+			"errors": {
+				"incompatibleHostVersion": "此外掛需要 Paca {{required}} 或更新版本 — 您目前執行的是 {{current}}。",
+				"incompatibleHostVersionGeneric": "此外掛需要較新版本的 Paca。",
+				"alreadyUpToDate": "此外掛已是最新版本。",
+				"downgradeNotAllowed": "無法安裝比已安裝版本更舊的版本。",
+				"notFound": "此外掛已無法在市集中取得。",
+				"nameTaken": "已安裝同名的外掛。",
+				"generic": "發生錯誤，請再試一次。"
+			},
+			"legacyPermissions": {
+				"badge": "使用舊版權限",
+				"description": "此外掛仍使用舊的 requirePermissions 權限模型。它仍可正常運作，但在作者發布使用 requireActions 的版本之前，將無法重新安裝或升級。"
+			}
+		}
+	},
+	"preferences": {
+		"empty": "尚未安裝任何具有擴充點的外掛。",
+		"actions": {
+			"show": "顯示",
+			"hide": "隱藏"
+		},
+		"extensionPoints": {
+			"sidebarGeneral": "側邊欄 — 一般",
+			"sidebarProject": "側邊欄 — 專案",
+			"taskDetail": "任務詳情",
+			"projectSettingsTab": "專案設定分頁",
+			"customView": "自訂檢視",
+			"projectPage": "專案頁面",
+			"adminPage": "管理頁面",
+			"userSettingsTab": "使用者設定分頁"
+		}
+	}
+}
