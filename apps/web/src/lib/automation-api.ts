@@ -368,10 +368,14 @@ export const ELSE_HANDLE = "else";
 // ever needs this one handle plus the shared ELSE_HANDLE fallback.
 export const PLUGIN_CONDITION_TRUE_HANDLE = "true";
 
+export type ConditionTree =
+	| ConditionLeaf
+	| { op: "and" | "or" | "not"; children: ConditionTree[] };
+
 export interface ConditionBranch {
 	handle: string;
 	label?: string;
-	tree: ConditionLeaf;
+	tree: ConditionTree | null;
 }
 
 export interface ConditionConfig {

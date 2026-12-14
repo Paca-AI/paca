@@ -3,7 +3,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { AutomationNode } from "@/lib/automation-api";
+import type {
+	AutomationNode,
+	ConditionConfig,
+	ConditionTree,
+} from "@/lib/automation-api";
 import { AutomationNodeConfigPanel } from "./automation-node-config-panel";
 
 const node = {
@@ -24,11 +28,11 @@ const node = {
 	pos_y: 0,
 } as unknown as AutomationNode;
 
-function renderPanel() {
+function renderPanel(selectedNode = node, onSave = vi.fn(), canEdit = true) {
 	return render(
 		<QueryClientProvider client={new QueryClient()}>
 			<AutomationNodeConfigPanel
-				node={node}
+				node={selectedNode}
 				projectId="p1"
 				automationId="a1"
 				statuses={[{ id: "s1", name: "Todo" } as never]}
@@ -37,8 +41,8 @@ function renderPanel() {
 					{ id: "t1", name: "Story" } as never,
 					{ id: "t2", name: "Bug" } as never,
 				]}
-				canEdit
-				onSave={vi.fn()}
+				canEdit={canEdit}
+				onSave={onSave}
 				onClose={vi.fn()}
 				onRemove={vi.fn()}
 			/>
@@ -105,6 +109,131 @@ describe("condition branch value picker", () => {
 		};
 		expect(saved.branches[0].tree.field).toBe("task_type_id");
 		expect(saved.branches[0].tree.value).toBeUndefined();
+	});
+});
+
+describe("compound condition branches", () => {
+	const original = {
+		field: "title",
+		operator: "contains",
+		value: "review",
+		target: { kind: "children" },
+		match_mode: "all",
+	} as const;
+	const leaf = { field: "status_id", operator: "equals" } as const;
+	function withTree(tree: ConditionTree | null) {
+		return {
+			...node,
+			config: { branches: [{ handle: "ready", label: "Review", tree }] },
+		} as AutomationNode;
+	}
+
+	it("groups an existing comparison, negates a nested group and reopens it without losing targets", async () => {
+		const user = userEvent.setup();
+		const save = vi.fn();
+		const panel = renderPanel(withTree(original), save);
+		await user.click(screen.getByRole("button", { name: "Add group" }));
+		await user.click(screen.getByRole("button", { name: "OR" }));
+		await user.click(screen.getAllByRole("button", { name: "Add group" })[2]);
+		await user.click(screen.getAllByRole("button", { name: "NOT" })[2]);
+		await user.click(screen.getByRole("button", { name: /save/i }));
+		const config: ConditionConfig = save.mock.calls[0][0];
+		expect(config.branches).toEqual([
+			{
+				handle: "ready",
+				label: "Review",
+				tree: {
+					op: "or",
+					children: [
+						original,
+						{ op: "not", children: [{ op: "and", children: [leaf, leaf] }] },
+					],
+				},
+			},
+		]);
+		panel.unmount();
+		renderPanel(withTree(config.branches[0].tree), save);
+		expect(
+			screen.getByRole("button", { name: "NOT", pressed: true }),
+		).toBeEnabled();
+		await user.click(screen.getByRole("button", { name: /save/i }));
+		expect(save.mock.calls[1][0]).toEqual(config);
+	});
+
+	it("collapses a group to its surviving comparison and keeps the branch handle", async () => {
+		const user = userEvent.setup();
+		const save = vi.fn();
+		renderPanel(withTree({ op: "and", children: [original, leaf] }), save);
+		await user.click(screen.getByRole("button", { name: "Add condition" }));
+		for (const index of [2, 1]) {
+			await user.click(
+				screen.getAllByRole("button", { name: "Remove" })[index],
+			);
+		}
+		await user.click(screen.getByRole("button", { name: /save/i }));
+		expect(save.mock.calls[0][0]).toEqual(withTree(original).config);
+	});
+
+	it("prevents wrapping a subtree beyond eight levels", () => {
+		let tree: ConditionTree = leaf;
+		for (let i = 0; i < 7; i++) tree = { op: "and", children: [tree, leaf] };
+		renderPanel(withTree(tree));
+		expect(screen.getAllByRole("button", { name: "NOT" })[0]).toBeDisabled();
+		expect(
+			screen.getAllByRole("button", { name: "Add group" })[0],
+		).toBeDisabled();
+		expect(
+			screen.getAllByRole("button", { name: "Add group" }).at(-1),
+		).toBeEnabled();
+	});
+
+	it("disables both ways of adding a comparison at the branch limit", () => {
+		renderPanel(withTree({ op: "or", children: Array(50).fill(leaf) }));
+		expect(
+			screen.getByRole("button", { name: "Add condition" }),
+		).toBeDisabled();
+		expect(
+			screen.getAllByRole("button", { name: "Add group" })[1],
+		).toBeDisabled();
+		expect(screen.getAllByRole("button", { name: "NOT" })[0]).toBeEnabled();
+	});
+
+	it("edits a nested comparison and removes NOT without changing its sibling", async () => {
+		const user = userEvent.setup();
+		const save = vi.fn();
+		renderPanel(
+			withTree({
+				op: "or",
+				children: [leaf, { op: "not", children: [original] }],
+			}),
+			save,
+		);
+		const input = screen.getByDisplayValue("review");
+		await user.clear(input);
+		await user.type(input, "approved");
+		await user.click(
+			screen.getByRole("button", { name: "NOT", pressed: true }),
+		);
+		await user.click(screen.getByRole("button", { name: /save/i }));
+		expect(save.mock.calls[0][0]).toEqual(
+			withTree({
+				op: "or",
+				children: [leaf, { ...original, value: "approved" }],
+			}).config,
+		);
+	});
+
+	it("keeps read-only groups immutable", () => {
+		renderPanel(
+			withTree({ op: "or", children: [original, leaf] }),
+			vi.fn(),
+			false,
+		);
+		expect(
+			screen.getByRole("button", { name: "OR", pressed: true }),
+		).toBeDisabled();
+		expect(screen.queryByRole("button", { name: "Add group" })).toBeNull();
+		expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
 	});
 });
 
