@@ -263,6 +263,8 @@ The MCP server provides **85 tools** across **16 categories** for comprehensive 
 
 ### Automation conditions
 
+**Rolling upgrades.** Finish upgrading all API replicas and refresh the web editor before saving the first grouped condition through the canvas or MCP. Each API replica also runs an automation worker. An older worker treats a group as a comparison with no field, so it skips that branch and can run a later branch or the `else` action. Existing single comparisons work throughout the rollout.
+
 In `create_automation` or `update_automation`, set a condition node's `config.branches` in evaluation order. This example routes a task to the `review` edge when its title contains "Review" and it lacks the `blocked` tag.
 
 ```json
