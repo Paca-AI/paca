@@ -80,6 +80,8 @@ const REVIEWED_REMOTE_SAFE = new Set([
 	"update_file",
 	"trash_file",
 	"restore_file",
+	"start_file_upload",
+	"complete_file_upload",
 	"list_trashed_files",
 	"list_task_attachments",
 	"get_attachment_download_url",
@@ -500,6 +502,186 @@ describe("createServer in remote mode", () => {
 			});
 			expect(denied.isError).toBe(true);
 			expect(JSON.stringify(denied.content)).toContain("Permission denied");
+		});
+	});
+
+	describe("Files upload tools", () => {
+		const projectId = "550e8400-e29b-41d4-a716-446655440000";
+		const folderId = "550e8400-e29b-41d4-a716-446655440001";
+		const fileId = "550e8400-e29b-41d4-a716-446655440002";
+		const base = `http://paca.test/api/v1/projects/${projectId}/files/uploads`;
+
+		function lastRequest() {
+			const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+			return {
+				url,
+				method: init.method,
+				body: init.body ? JSON.parse(init.body as string) : undefined,
+			};
+		}
+
+		it("starts a single-part upload and returns the presigned URL", async () => {
+			const client = await connect(true);
+			const session = {
+				file_id: fileId,
+				is_multipart: false,
+				upload_url: "https://storage.example.com/up?signature=fixture",
+			};
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ success: true, data: session }, { status: 201 }),
+			);
+			const result = await client.callTool({
+				name: "start_file_upload",
+				arguments: {
+					projectId,
+					name: "report.pdf",
+					contentType: "application/pdf",
+					size: 21,
+					parentId: folderId,
+				},
+			});
+			expect(result.isError).toBeFalsy();
+			expect(result.content).toEqual([
+				{ type: "text", text: JSON.stringify(session) },
+			]);
+			expect(lastRequest()).toEqual({
+				url: `${base}/initiate`,
+				method: "POST",
+				body: {
+					parent_id: folderId,
+					file_name: "report.pdf",
+					content_type: "application/pdf",
+					file_size: 21,
+				},
+			});
+		});
+
+		it("starts in the root with parent_id null and returns multipart URLs", async () => {
+			const client = await connect(true);
+			const session = {
+				file_id: fileId,
+				is_multipart: true,
+				multipart: {
+					upload_id: "u1",
+					parts: [{ part_number: 1, upload_url: "https://s/p1?sig=x" }],
+				},
+			};
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ success: true, data: session }, { status: 201 }),
+			);
+			const result = await client.callTool({
+				name: "start_file_upload",
+				arguments: {
+					projectId,
+					name: "big.bin",
+					contentType: "application/octet-stream",
+					size: 6 * 1024 * 1024,
+				},
+			});
+			expect(result.content).toEqual([
+				{ type: "text", text: JSON.stringify(session) },
+			]);
+			expect(lastRequest().body.parent_id).toBeNull();
+		});
+
+		it.each([
+			{ name: "", size: 1 },
+			{ name: "a.txt", size: 0 },
+			{ name: "a.txt", size: 1.5 },
+		])("rejects start_file_upload with %j before any request", async (bad) => {
+			const client = await connect(true);
+			const result = await client.callTool({
+				name: "start_file_upload",
+				arguments: { projectId, contentType: "text/plain", ...bad },
+			});
+			expect(result.isError).toBe(true);
+			expect(fetchMock).not.toHaveBeenCalled();
+		});
+
+		it("completes a single-part upload with just the file id", async () => {
+			const client = await connect(true);
+			const node = { id: fileId, name: "report.pdf", kind: "file" };
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ success: true, data: node }, { status: 201 }),
+			);
+			const result = await client.callTool({
+				name: "complete_file_upload",
+				arguments: { projectId, fileId },
+			});
+			expect(result.content).toEqual([
+				{ type: "text", text: JSON.stringify(node) },
+			]);
+			expect(lastRequest()).toEqual({
+				url: `${base}/complete`,
+				method: "POST",
+				body: { file_id: fileId },
+			});
+		});
+
+		it("completes a multipart upload with the upload id and part ETags", async () => {
+			const client = await connect(true);
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ success: true, data: { id: fileId } }, { status: 201 }),
+			);
+			await client.callTool({
+				name: "complete_file_upload",
+				arguments: {
+					projectId,
+					fileId,
+					uploadId: "u1",
+					parts: [
+						{ partNumber: 1, etag: '"a"' },
+						{ partNumber: 2, etag: '"b"' },
+					],
+				},
+			});
+			expect(lastRequest().body).toEqual({
+				file_id: fileId,
+				upload_id: "u1",
+				parts: [
+					{ part_number: 1, etag: '"a"' },
+					{ part_number: 2, etag: '"b"' },
+				],
+			});
+		});
+
+		it.each([
+			{ uploadId: "u1" },
+			{ parts: [{ partNumber: 1, etag: "a" }] },
+		])("rejects complete_file_upload with only half of %j", async (half) => {
+			const client = await connect(true);
+			const result = await client.callTool({
+				name: "complete_file_upload",
+				arguments: { projectId, fileId, ...half },
+			});
+			expect(result.isError).toBe(true);
+			expect(fetchMock).not.toHaveBeenCalled();
+		});
+
+		it("tells the agent about expiry, Content-Type and part ETags", async () => {
+			const client = await connect(true);
+			const { tools } = await client.listTools();
+			const start = tools.find((t) => t.name === "start_file_upload");
+			expect(start?.description).toMatch(/1 hour/);
+			expect(start?.description).toMatch(/Content-Type/);
+			expect(start?.description).toMatch(/5 MiB/);
+			expect(start?.description).toMatch(/ETag/);
+			expect(start?.annotations?.destructiveHint).toBe(false);
+			const done = tools.find((t) => t.name === "complete_file_upload");
+			expect(done?.description).toMatch(/ETag/);
+		});
+
+		it("does not leak the presigned URL into an error", async () => {
+			const client = await connect(true);
+			fetchMock.mockResolvedValueOnce(
+				Response.json({ error: "Missing docs:write" }, { status: 403 }),
+			);
+			const denied = await client.callTool({
+				name: "complete_file_upload",
+				arguments: { projectId, fileId },
+			});
+			expect(denied.isError).toBe(true);
+			expect(JSON.stringify(denied.content)).not.toContain("signature");
 		});
 	});
 
