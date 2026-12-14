@@ -54,6 +54,17 @@
       "effect": "Allow",
       "actions": ["roles:read"],
       "resources": ["role", "role/*", "user/*", "agent/*", "service_account/*"]
+    },
+    {
+      "sid": "Initiatives",
+      "effect": "Allow",
+      "actions": [
+        "initiatives:read",
+        "initiatives:write"
+      ],
+      "resources": [
+        "initiative/*"
+      ]
     }
   ]
 }

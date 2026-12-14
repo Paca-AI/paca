@@ -174,6 +174,18 @@ func (n *Node) Eval(attrs map[string][]string) bool {
 // package does not implement never grants and, as a Deny, always applies.
 // schema classifies the keys; one it does not know is treated as absent.
 func CompileScope(grants []Grant, p Principal, action, projectID, kind string, schema *AttributeSchema) *Node {
+	return compileScope(grants, p, action, projectID, []string{"project", projectID, kind}, kind, schema)
+}
+
+// CompilePlatformScope is CompileScope for the platform resources
+// "<kind>/<id>", such as "initiative/<id>". A project role never reaches them.
+func CompilePlatformScope(grants []Grant, p Principal, action, kind string, schema *AttributeSchema) *Node {
+	return compileScope(grants, p, action, "", []string{kind}, kind, schema)
+}
+
+// compileScope compiles the grants that apply in projectID ("" for platform
+// resources) over the resources named parent/<id>.
+func compileScope(grants []Grant, p Principal, action, projectID string, parent []string, kind string, schema *AttributeSchema) *Node {
 	principalAttrs := map[string][]string{
 		"principal.id":   {p.ID},
 		"principal.type": {p.Type},
@@ -187,7 +199,7 @@ func CompileScope(grants []Grant, p Principal, action, projectID, kind string, s
 			if !anyMatch(st.Actions, action, MatchAction) {
 				continue
 			}
-			ids := statementIDs(st.Resources, projectID, kind)
+			ids := statementIDs(st.Resources, parent)
 			if ids.Kind == NodeFalse {
 				continue
 			}
@@ -211,11 +223,11 @@ func CompileScope(grants []Grant, p Principal, action, projectID, kind string, s
 }
 
 // statementIDs returns the predicate over resource.id that the statement's
-// resource patterns impose on "project/<projectID>/<kind>/<id>".
-func statementIDs(patterns []string, projectID, kind string) *Node {
+// resource patterns impose on the resources "<parent>/<id>".
+func statementIDs(patterns, parent []string) *Node {
 	var literal []string
 	for _, pat := range patterns {
-		all, id, ok := patternID(pat, projectID, kind)
+		all, id, ok := patternID(pat, parent)
 		switch {
 		case !ok:
 		case all:
@@ -230,27 +242,27 @@ func statementIDs(patterns []string, projectID, kind string) *Node {
 	return &Node{Kind: NodeCond, Key: "resource.id", Op: "In", Values: literal}
 }
 
-// patternID decides whether a resource pattern can match a resource of kind
-// under projectID: all means every id matches; otherwise id is the one id.
-func patternID(pattern, projectID, kind string) (all bool, id string, ok bool) {
+// patternID decides whether a resource pattern can match a resource directly
+// under parent: all means every id matches; otherwise id is the one id.
+func patternID(pattern string, parent []string) (all bool, id string, ok bool) {
 	if pattern == "*" {
 		return true, "", true
 	}
-	want := [3]string{"project", projectID, kind}
+	depth := len(parent)
 	segs := strings.Split(pattern, "/")
 	for i, s := range segs {
 		if s == "*" && i == len(segs)-1 {
 			return true, "", true // a trailing "*" spans the rest, including zero segments
 		}
 		switch {
-		case i < 3:
-			if s != "*" && s != want[i] {
+		case i < depth:
+			if s != "*" && s != parent[i] {
 				return false, "", false
 			}
-		case i == 3:
+		case i == depth:
 			// "<kind>/<id>/*" also matches "<kind>/<id>": a trailing "*" spans
 			// zero segments, so it names the same single resource.
-			if len(segs) != 4 && (len(segs) != 5 || segs[4] != "*") {
+			if len(segs) != depth+1 && (len(segs) != depth+2 || segs[depth+1] != "*") {
 				return false, "", false // deeper than a direct child
 			}
 			if s == "*" {

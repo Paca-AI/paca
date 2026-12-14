@@ -32,7 +32,8 @@
 		"settings": "Настройки",
 		"changelog": "Что нового",
 		"activity": "Активность",
-		"serviceAccounts": "Сервисные аккаунты"
+		"serviceAccounts": "Сервисные аккаунты",
+		"initiatives": "Инициативы"
 	},
 	"projectSwitcher": {
 		"projects": "Проекты",

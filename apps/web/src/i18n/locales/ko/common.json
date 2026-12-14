@@ -77,7 +77,8 @@
 				"teamMember": "팀 멤버",
 				"memberRoles": "멤버 역할",
 				"memberDescription": "멤버 설명",
-				"generic": "항목"
+				"generic": "항목",
+				"initiative": "이니셔티브"
 			}
 		},
 		"copyFailed": "클립보드에 복사하지 못했습니다",

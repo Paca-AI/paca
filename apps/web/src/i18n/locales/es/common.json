@@ -77,7 +77,8 @@
 				"teamMember": "Miembro del equipo",
 				"memberRoles": "Roles del miembro",
 				"memberDescription": "Descripción del miembro",
-				"generic": "Elemento"
+				"generic": "Elemento",
+				"initiative": "Iniciativa"
 			}
 		},
 		"copyFailed": "No se pudo copiar al portapapeles",

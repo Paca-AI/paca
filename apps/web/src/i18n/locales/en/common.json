@@ -77,7 +77,8 @@
 				"teamMember": "Team member",
 				"memberRoles": "Member roles",
 				"memberDescription": "Member description",
-				"generic": "Item"
+				"generic": "Item",
+				"initiative": "Initiative"
 			}
 		},
 		"copyFailed": "Couldn't copy to the clipboard",

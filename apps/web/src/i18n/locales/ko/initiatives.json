@@ -1,0 +1,126 @@
+{
+	"title": "이니셔티브",
+	"subtitle": "여러 프로젝트의 작업이 함께 기여하는 성과",
+	"noPermission": "이니셔티브에 접근할 권한이 없습니다.",
+	"loadError": "불러오지 못했습니다.",
+	"retry": "다시 시도",
+	"loadMore": "더 보기",
+	"overdue": "기한 지남",
+	"status": {
+		"proposed": "제안됨",
+		"active": "진행 중",
+		"paused": "일시 중지",
+		"completed": "완료",
+		"canceled": "취소됨"
+	},
+	"fields": {
+		"title": "제목",
+		"status": "상태",
+		"owner": "담당자",
+		"noOwner": "담당자 없음",
+		"targetDate": "목표일",
+		"description": "설명",
+		"createdAt": "생성일"
+	},
+	"metric": {
+		"title": "성공 지표",
+		"name": "지표",
+		"namePlaceholder": "예: 응답률",
+		"unit": "단위",
+		"baseline": "기준값",
+		"current": "현재값",
+		"target": "목표값",
+		"incomplete": "진행률을 보려면 기준값, 현재값, 목표값을 입력하세요.",
+		"updatedAt": "마지막 업데이트 {{date}}",
+		"edit": "지표 편집"
+	},
+	"progress": {
+		"outcome": "성과",
+		"work": "작업",
+		"hidden": "숨겨짐",
+		"tasksDone": "작업 {{total}}개 중 {{done}}개"
+	},
+	"list": {
+		"new": "새 이니셔티브",
+		"viewLabel": "보기",
+		"views": {
+			"table": "표",
+			"timeline": "타임라인"
+		},
+		"allStatuses": "모든 상태",
+		"anyOwner": "모든 담당자",
+		"ownedByMe": "내가 담당",
+		"empty": "아직 이니셔티브가 없습니다",
+		"emptyHint": "이니셔티브는 여러 프로젝트의 에픽과 작업을 측정 가능한 하나의 성과로 묶습니다."
+	},
+	"timeline": {
+		"initiativeColumn": "이니셔티브"
+	},
+	"form": {
+		"createTitle": "새 이니셔티브",
+		"titlePlaceholder": "이니셔티브 제목",
+		"submit": "이니셔티브 만들기"
+	},
+	"detail": {
+		"notFound": "이 이니셔티브가 없거나 열 수 없습니다.",
+		"back": "이니셔티브 목록으로",
+		"editDescription": "설명 편집",
+		"addDescription": "설명 추가",
+		"linkedWork": "연결된 작업",
+		"properties": "속성",
+		"progress": "진행 상황",
+		"moreActions": "추가 작업",
+		"noDescription": "아직 설명이 없습니다."
+	},
+	"delete": {
+		"title": "이니셔티브를 삭제할까요?",
+		"description": "\"{{title}}\"이(가) 삭제됩니다. 연결된 작업은 각 프로젝트에 남습니다."
+	},
+	"work": {
+		"none": "연결된 작업이 없습니다",
+		"allHidden": "연결된 작업은 볼 수 없는 곳에 있습니다.",
+		"partial": "일부 연결된 작업은 볼 수 없으며 집계에 포함되지 않습니다.",
+		"removeProject": "{{name}} 제거",
+		"removeProjectHint": "이 프로젝트의 작업 연결도 해제됩니다",
+		"removeProjectTitle": "이 이니셔티브에서 {{name}}을(를) 제거할까요?",
+		"removeProjectDescription": "볼 수 없는 항목을 포함해 연결된 작업의 연결도 해제됩니다. 작업은 프로젝트에 그대로 남습니다.",
+		"chooseProject": "프로젝트 선택",
+		"add": "작업 추가",
+		"addHint": "에픽과 작업을 연결합니다. 각자의 프로젝트에 그대로 남습니다.",
+		"searchTasks": "작업 검색",
+		"noResults": "작업이 없습니다",
+		"linked": "{{title}} 연결됨",
+		"linkTask": "{{title}} 연결",
+		"unlink": "{{title}} 연결 해제",
+		"task": "작업",
+		"assignees": "담당자",
+		"dueDate": "마감일",
+		"done": "완료",
+		"actions": "작업",
+		"subtasks": "{{title}}의 하위 작업",
+		"listView": "목록",
+		"nothingInProject": "이 프로젝트에서 연결한 작업이 아직 없습니다",
+		"addFrom": "{{name}}에서 작업 추가",
+		"startHint": "아직 연결된 작업이 없습니다. 어느 프로젝트에서든 에픽이나 작업을 추가하세요."
+	},
+	"actions": {
+		"cancel": "취소",
+		"save": "저장",
+		"create": "만들기",
+		"delete": "삭제",
+		"remove": "제거"
+	},
+	"pace": {
+		"time": "기간",
+		"today": "오늘",
+		"update": "값 업데이트",
+		"setMetric": "지표 설정",
+		"noMetric": "아직 성공 지표가 없습니다",
+		"noStart": "시작일 없음",
+		"noTarget": "목표일 없음",
+		"ofTheWay": "{{percent}}% 달성",
+		"daysLeft_other": "{{count}}일 남음",
+		"daysOver_other": "{{count}}일 지남",
+		"startsIn_other": "{{count}}일 후 시작"
+	}
+}

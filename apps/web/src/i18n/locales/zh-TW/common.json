@@ -77,7 +77,8 @@
 				"teamMember": "團隊成員",
 				"memberRoles": "成員角色",
 				"memberDescription": "成員描述",
-				"generic": "項目"
+				"generic": "項目",
+				"initiative": "舉措"
 			}
 		},
 		"copyFailed": "無法複製到剪貼簿。",

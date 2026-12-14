@@ -77,7 +77,8 @@
 				"teamMember": "チームメンバー",
 				"memberRoles": "メンバーのロール",
 				"memberDescription": "メンバーの説明",
-				"generic": "項目"
+				"generic": "項目",
+				"initiative": "イニシアチブ"
 			}
 		},
 		"copyFailed": "クリップボードにコピーできませんでした",

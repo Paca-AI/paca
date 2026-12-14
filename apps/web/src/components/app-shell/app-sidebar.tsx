@@ -44,6 +44,7 @@ import {
 	Shield,
 	Sparkles,
 	Sun,
+	Target,
 	Trash2,
 	Users,
 	Workflow,
@@ -2340,6 +2341,13 @@ export function AppSidebar() {
 											icon={ListChecks}
 											label={t("nav.myWork")}
 										/>
+										{hasPermission("initiatives:read") && (
+											<NavItem
+												to="/initiatives"
+												icon={Target}
+												label={t("nav.initiatives")}
+											/>
+										)}
 										<NavItem
 											to="/conversations"
 											icon={MessageSquare}

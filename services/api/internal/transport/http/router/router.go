@@ -37,11 +37,13 @@ type Deps struct {
 	RoleAttachments httpmw.RoleAttachmentLookup
 	Project         *handler.ProjectHandler
 	Task            *handler.TaskHandler
-	Sprint          *handler.SprintHandler
-	View            *handler.ViewHandler
-	Attachment      *handler.AttachmentHandler
-	Document        *handler.DocumentHandler
-	DocFile         *handler.DocFileHandler
+	// Initiative serves /initiatives and its links; optional.
+	Initiative *handler.InitiativeHandler
+	Sprint     *handler.SprintHandler
+	View       *handler.ViewHandler
+	Attachment *handler.AttachmentHandler
+	Document   *handler.DocumentHandler
+	DocFile    *handler.DocFileHandler
 	// File serves the Drive-style file manager (/files and
 	// /projects/{projectId}/files); optional.
 	File         *handler.FileHandler
@@ -544,6 +546,17 @@ func New(deps Deps) http.Handler {
 					})
 				}
 			})
+
+			// Initiatives: workspace-level outcomes linking work from several
+			// projects. Their own actions are checked here; the linked work is
+			// filtered per project inside the handler.
+			if deps.Initiative != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					mountInitiativeRoutes(r, require, deps.Initiative)
+				})
+			}
 
 			// Port forward resolution — how the Paca browser extension
 			// turns "I'm on host:<port>" into "this is environment X in
@@ -1590,4 +1603,28 @@ func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http
 	r.With(write, docsWrite(node)).Delete("/nodes/{nodeId}/permanent", h.DeletePermanently)
 	r.With(write, docsWrite(httpmw.FileBodyField("parent_id"))).Post("/uploads/initiate", h.InitiateUpload)
 	r.With(write, docsWrite(httpmw.FileBodyField("file_id"))).Post("/uploads/complete", h.CompleteUpload)
+}
+
+// mountInitiativeRoutes declares /initiatives. A link's path carries the
+// project (and task) so that the router can require the caller to read what
+// they link; removing a link needs initiatives:write alone, so an editor who
+// lost access to a project can still clean up.
+func mountInitiativeRoutes(r chi.Router, require guards, h *handler.InitiativeHandler) {
+	read := require.Initiative(iam.ActionInitiativesRead)
+	write := require.Initiative(iam.ActionInitiativesWrite)
+
+	r.With(require.Global(iam.ActionInitiativesRead)).Get("/initiatives", h.List)
+	r.With(require.Global(iam.ActionInitiativesWrite)).Post("/initiatives", h.Create)
+	r.With(read).Get("/initiatives/{initiativeId}", h.Get)
+	r.With(write).Patch("/initiatives/{initiativeId}", h.Update)
+	r.With(write).Delete("/initiatives/{initiativeId}", h.Delete)
+
+	r.With(write, require.Project(iam.ActionTasksRead)).
+		Put("/initiatives/{initiativeId}/projects/{projectId}", h.AddProject)
+	r.With(write).Delete("/initiatives/{initiativeId}/projects/{projectId}", h.RemoveProject)
+
+	r.With(read).Get("/initiatives/{initiativeId}/tasks", h.ListTasks)
+	r.With(write, require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).
+		Put("/initiatives/{initiativeId}/projects/{projectId}/tasks/{taskId}", h.AddTask)
+	r.With(write).Delete("/initiatives/{initiativeId}/tasks/{taskId}", h.RemoveTask)
 }

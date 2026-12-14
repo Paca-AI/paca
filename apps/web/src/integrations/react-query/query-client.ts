@@ -130,6 +130,7 @@ export const SUCCESS_SUBJECTS = [
 	"teamMember",
 	"memberRoles",
 	"memberDescription",
+	"initiative",
 	"generic",
 ] as const;
 export type SuccessSubject = (typeof SUCCESS_SUBJECTS)[number];

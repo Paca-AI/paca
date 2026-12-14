@@ -77,7 +77,8 @@
 				"teamMember": "团队成员",
 				"memberRoles": "成员角色",
 				"memberDescription": "成员描述",
-				"generic": "项目"
+				"generic": "项目",
+				"initiative": "举措"
 			}
 		},
 		"copyFailed": "无法复制到剪贴板",

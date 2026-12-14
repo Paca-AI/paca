@@ -245,6 +245,27 @@ describe("grouping by tags", () => {
 	});
 });
 
+describe("grouping by project", () => {
+	const ctx = (projects?: { id: string; name: string }[]) => ({
+		statuses: [],
+		members: [],
+		taskTypes: [],
+		customFields: [{ field_key: "project" } as never],
+		projects,
+	});
+	const task = makeTask({ custom_fields: { project: "apollo" } });
+
+	it("uses a custom field keyed project when no projects are given", () => {
+		expect(getTaskColumnKeys(task, "project", ctx())).toEqual(["apollo"]);
+	});
+
+	it("uses the task's project when the view spans several", () => {
+		expect(
+			getTaskColumnKeys(task, "project", ctx([{ id: PROJECT_ID, name: "A" }])),
+		).toEqual([PROJECT_ID]);
+	});
+});
+
 describe("API-listed columns", () => {
 	const t = ((k: string) => k) as never;
 	const ctx = { statuses: [], taskTypes: [], members: [], customFields: [] };

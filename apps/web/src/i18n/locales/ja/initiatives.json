@@ -1,0 +1,126 @@
+{
+	"title": "イニシアチブ",
+	"subtitle": "複数のプロジェクトの作業が貢献する成果",
+	"noPermission": "イニシアチブへのアクセス権がありません。",
+	"loadError": "読み込めませんでした。",
+	"retry": "再試行",
+	"loadMore": "さらに読み込む",
+	"overdue": "期限超過",
+	"status": {
+		"proposed": "提案中",
+		"active": "進行中",
+		"paused": "一時停止",
+		"completed": "完了",
+		"canceled": "中止"
+	},
+	"fields": {
+		"title": "タイトル",
+		"status": "ステータス",
+		"owner": "オーナー",
+		"noOwner": "オーナーなし",
+		"targetDate": "目標日",
+		"description": "説明",
+		"createdAt": "作成日"
+	},
+	"metric": {
+		"title": "成功指標",
+		"name": "指標",
+		"namePlaceholder": "例：返信率",
+		"unit": "単位",
+		"baseline": "基準値",
+		"current": "現在値",
+		"target": "目標値",
+		"incomplete": "進捗を表示するには基準値・現在値・目標値を入力してください。",
+		"updatedAt": "最終更新 {{date}}",
+		"edit": "指標を編集"
+	},
+	"progress": {
+		"outcome": "成果",
+		"work": "作業",
+		"hidden": "非表示",
+		"tasksDone": "{{total}} 件中 {{done}} 件"
+	},
+	"list": {
+		"new": "新しいイニシアチブ",
+		"viewLabel": "ビュー",
+		"views": {
+			"table": "テーブル",
+			"timeline": "タイムライン"
+		},
+		"allStatuses": "すべてのステータス",
+		"anyOwner": "すべてのオーナー",
+		"ownedByMe": "自分がオーナー",
+		"empty": "イニシアチブはまだありません",
+		"emptyHint": "イニシアチブは複数のプロジェクトのエピックとタスクを、測定可能な一つの成果に結び付けます。"
+	},
+	"timeline": {
+		"initiativeColumn": "イニシアチブ"
+	},
+	"form": {
+		"createTitle": "新しいイニシアチブ",
+		"titlePlaceholder": "イニシアチブのタイトル",
+		"submit": "イニシアチブを作成"
+	},
+	"detail": {
+		"notFound": "このイニシアチブは存在しないか、開く権限がありません。",
+		"back": "イニシアチブ一覧に戻る",
+		"editDescription": "説明を編集",
+		"addDescription": "説明を追加",
+		"linkedWork": "リンクされた作業",
+		"properties": "プロパティ",
+		"progress": "進捗",
+		"moreActions": "その他の操作",
+		"noDescription": "説明はまだありません。"
+	},
+	"delete": {
+		"title": "イニシアチブを削除しますか？",
+		"description": "「{{title}}」を削除します。リンクされたタスクは各プロジェクトに残ります。"
+	},
+	"work": {
+		"none": "リンクされた作業はまだありません",
+		"allHidden": "リンクされた作業は閲覧できない場所にあります。",
+		"partial": "一部のリンクされた作業は閲覧できないため、集計に含まれません。",
+		"removeProject": "{{name}} を外す",
+		"removeProjectHint": "このプロジェクトのタスクのリンクも解除されます",
+		"removeProjectTitle": "このイニシアチブから{{name}}を削除しますか？",
+		"removeProjectDescription": "リンクされたタスクは、閲覧できないものも含めてリンクが解除されます。タスクはプロジェクトに残ります。",
+		"chooseProject": "プロジェクトを選択",
+		"add": "作業を追加",
+		"addHint": "エピックやタスクをリンクします。元のプロジェクトに残ります。",
+		"searchTasks": "タスクを検索",
+		"noResults": "タスクが見つかりません",
+		"linked": "{{title}} はリンク済み",
+		"linkTask": "{{title}} をリンク",
+		"unlink": "{{title}} のリンクを解除",
+		"task": "タスク",
+		"assignees": "担当者",
+		"dueDate": "期限",
+		"done": "完了",
+		"actions": "操作",
+		"subtasks": "{{title}} のサブタスク",
+		"listView": "リスト",
+		"nothingInProject": "このプロジェクトからリンクされた作業はまだありません",
+		"addFrom": "{{name}} から作業を追加",
+		"startHint": "リンクされた作業はまだありません。どのプロジェクトからでもエピックやタスクを追加できます。"
+	},
+	"actions": {
+		"cancel": "キャンセル",
+		"save": "保存",
+		"create": "作成",
+		"delete": "削除",
+		"remove": "削除"
+	},
+	"pace": {
+		"time": "期間",
+		"today": "今日",
+		"update": "値を更新",
+		"setMetric": "指標を設定",
+		"noMetric": "成功指標はまだありません",
+		"noStart": "開始日なし",
+		"noTarget": "目標日なし",
+		"ofTheWay": "達成率 {{percent}}%",
+		"daysLeft_other": "残り {{count}} 日",
+		"daysOver_other": "{{count}} 日超過",
+		"startsIn_other": "{{count}} 日後に開始"
+	}
+}

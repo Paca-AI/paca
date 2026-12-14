@@ -77,7 +77,8 @@
 				"teamMember": "Membre de l’équipe",
 				"memberRoles": "Rôles du membre",
 				"memberDescription": "Description du membre",
-				"generic": "Élément"
+				"generic": "Élément",
+				"initiative": "Initiative"
 			}
 		},
 		"copyFailed": "Impossible de copier dans le presse-papiers",

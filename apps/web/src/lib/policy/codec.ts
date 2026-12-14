@@ -36,6 +36,7 @@ const PLATFORM_ROOTS: Record<string, readonly string[]> = {
 	projects: ["project"],
 	"git.identities": ["git_identity/*"],
 	files: ["file/*"],
+	initiatives: ["initiative/*"],
 };
 
 /** Where a workspace-wide check of one action lands: its platform root, or

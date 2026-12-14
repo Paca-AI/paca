@@ -1,0 +1,126 @@
+{
+	"title": "舉措",
+	"subtitle": "由多個專案的工作共同推動的成果",
+	"noPermission": "你沒有權限存取舉措。",
+	"loadError": "無法載入。",
+	"retry": "重試",
+	"loadMore": "載入更多",
+	"overdue": "已逾期",
+	"status": {
+		"proposed": "已提議",
+		"active": "進行中",
+		"paused": "已暫停",
+		"completed": "已完成",
+		"canceled": "已取消"
+	},
+	"fields": {
+		"title": "標題",
+		"status": "狀態",
+		"owner": "負責人",
+		"noOwner": "無負責人",
+		"targetDate": "目標日期",
+		"description": "描述",
+		"createdAt": "建立時間"
+	},
+	"metric": {
+		"title": "成功指標",
+		"name": "指標",
+		"namePlaceholder": "例如：回覆率",
+		"unit": "單位",
+		"baseline": "基準值",
+		"current": "目前值",
+		"target": "目標值",
+		"incomplete": "設定基準值、目前值和目標值後即可查看進度。",
+		"updatedAt": "最近更新於 {{date}}",
+		"edit": "編輯指標"
+	},
+	"progress": {
+		"outcome": "成果",
+		"work": "工作",
+		"hidden": "已隱藏",
+		"tasksDone": "{{total}} 個任務中的 {{done}} 個"
+	},
+	"list": {
+		"new": "新增舉措",
+		"viewLabel": "檢視",
+		"views": {
+			"table": "表格",
+			"timeline": "時間軸"
+		},
+		"allStatuses": "所有狀態",
+		"anyOwner": "所有負責人",
+		"ownedByMe": "我負責的",
+		"empty": "尚無舉措",
+		"emptyHint": "舉措會將多個專案的史詩和任務連結到一個可衡量的成果。"
+	},
+	"timeline": {
+		"initiativeColumn": "舉措"
+	},
+	"form": {
+		"createTitle": "新增舉措",
+		"titlePlaceholder": "舉措標題",
+		"submit": "建立舉措"
+	},
+	"detail": {
+		"notFound": "此舉措不存在，或你無法開啟。",
+		"back": "返回舉措清單",
+		"editDescription": "編輯描述",
+		"addDescription": "新增描述",
+		"linkedWork": "連結的工作",
+		"properties": "屬性",
+		"progress": "進度",
+		"moreActions": "更多動作",
+		"noDescription": "尚無描述。"
+	},
+	"delete": {
+		"title": "刪除舉措？",
+		"description": "「{{title}}」將被刪除。已連結的任務仍保留在各自的專案中。"
+	},
+	"work": {
+		"none": "尚無連結的工作",
+		"allHidden": "連結的工作位於你無法查看的位置。",
+		"partial": "部分連結的工作對你不可見，未列入統計。",
+		"removeProject": "移除 {{name}}",
+		"removeProjectHint": "同時取消連結此專案的任務",
+		"removeProjectTitle": "從此舉措中移除 {{name}}？",
+		"removeProjectDescription": "其關聯任務也會取消關聯，包括你看不到的任務。任務仍保留在專案中。",
+		"chooseProject": "選擇專案",
+		"add": "新增工作",
+		"addHint": "連結史詩和任務。它們仍保留在各自的專案中。",
+		"searchTasks": "搜尋任務",
+		"noResults": "找不到任務",
+		"linked": "已連結 {{title}}",
+		"linkTask": "連結 {{title}}",
+		"unlink": "取消連結 {{title}}",
+		"task": "任務",
+		"assignees": "指派對象",
+		"dueDate": "到期日",
+		"done": "完成",
+		"actions": "動作",
+		"subtasks": "{{title}} 的子任務",
+		"listView": "清單",
+		"nothingInProject": "尚未連結此專案的工作",
+		"addFrom": "新增 {{name}} 的工作",
+		"startHint": "尚未連結任何工作。可從任何專案新增史詩或任務。"
+	},
+	"actions": {
+		"cancel": "取消",
+		"save": "儲存",
+		"create": "建立",
+		"delete": "刪除",
+		"remove": "移除"
+	},
+	"pace": {
+		"time": "時間",
+		"today": "今天",
+		"update": "更新數值",
+		"setMetric": "設定指標",
+		"noMetric": "尚無成功指標",
+		"noStart": "無開始日期",
+		"noTarget": "無目標日期",
+		"ofTheWay": "已完成 {{percent}}%",
+		"daysLeft_other": "還剩 {{count}} 天",
+		"daysOver_other": "逾期 {{count}} 天",
+		"startsIn_other": "{{count}} 天後開始"
+	}
+}

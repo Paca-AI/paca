@@ -32,7 +32,8 @@
 		"settings": "პარამეტრები",
 		"changelog": "სიახლეები",
 		"activity": "აქტივობა",
-		"serviceAccounts": "სერვისული ანგარიშები"
+		"serviceAccounts": "სერვისული ანგარიშები",
+		"initiatives": "ინიციატივები"
 	},
 	"projectSwitcher": {
 		"projects": "პროექტები",

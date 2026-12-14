@@ -346,6 +346,14 @@
 			"settingsSecurityWrite": {
 				"label": "管理登入安全性",
 				"description": "設定哪些人必須使用兩步驟驗證、哪些 IP 位址可登入，並可重設他人的兩步驟驗證。移除帳號的這層保護等同於接管該帳號，因此應視同完整管理員權限。"
+			},
+			"initiativesRead": {
+				"label": "查看舉措",
+				"description": "查看舉措。連結的工作仍受各專案權限限制。"
+			},
+			"initiativesWrite": {
+				"label": "管理舉措",
+				"description": "建立、編輯和刪除舉措，並為其連結工作"
 			}
 		},
 		"permissionGroups": {
@@ -356,7 +364,8 @@
 			"plugins": "外掛",
 			"settings": "設定",
 			"serviceAccounts": "服務帳號",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "舉措"
 		},
 		"defaultDialog": {
 			"title": "設定預設角色",

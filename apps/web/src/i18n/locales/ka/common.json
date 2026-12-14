@@ -77,7 +77,8 @@
 				"teamMember": "გუნდის წევრი",
 				"memberRoles": "წევრის როლები",
 				"memberDescription": "წევრის აღწერა",
-				"generic": "ელემენტი"
+				"generic": "ელემენტი",
+				"initiative": "ინიციატივა"
 			}
 		},
 		"copyFailed": "ბუფერში კოპირება ვერ მოხერხდა",

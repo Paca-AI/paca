@@ -329,6 +329,14 @@
 			"settingsSecurityWrite": {
 				"label": "ログインセキュリティを管理",
 				"description": "2 段階認証を必須にする対象とサインインを許可する IP アドレスを設定し、他のユーザーの 2 段階認証をリセットします。アカウントからこの保護を外すことはそのアカウントの乗っ取りに等しいため、完全な管理者権限として扱ってください。"
+			},
+			"initiativesRead": {
+				"label": "イニシアチブの閲覧",
+				"description": "イニシアチブを閲覧します。リンクされた作業は各プロジェクトの権限に従います。"
+			},
+			"initiativesWrite": {
+				"label": "イニシアチブの管理",
+				"description": "イニシアチブの作成・編集・削除と作業のリンク"
 			}
 		},
 		"permissionGroups": {
@@ -339,7 +347,8 @@
 			"plugins": "プラグイン",
 			"settings": "設定",
 			"serviceAccounts": "サービスアカウント",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "イニシアチブ"
 		},
 		"defaultDialog": {
 			"title": "既定のロールを設定",

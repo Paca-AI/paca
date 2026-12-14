@@ -1,0 +1,126 @@
+{
+	"title": "Sáng kiến",
+	"subtitle": "Các kết quả mà công việc ở nhiều dự án cùng đóng góp",
+	"noPermission": "Bạn không có quyền truy cập sáng kiến.",
+	"loadError": "Không tải được nội dung này.",
+	"retry": "Thử lại",
+	"loadMore": "Tải thêm",
+	"overdue": "Quá hạn",
+	"status": {
+		"proposed": "Đề xuất",
+		"active": "Đang thực hiện",
+		"paused": "Tạm dừng",
+		"completed": "Hoàn thành",
+		"canceled": "Đã hủy"
+	},
+	"fields": {
+		"title": "Tiêu đề",
+		"status": "Trạng thái",
+		"owner": "Người phụ trách",
+		"noOwner": "Chưa có người phụ trách",
+		"targetDate": "Ngày mục tiêu",
+		"description": "Mô tả",
+		"createdAt": "Ngày tạo"
+	},
+	"metric": {
+		"title": "Chỉ số thành công",
+		"name": "Chỉ số",
+		"namePlaceholder": "Ví dụ: tỷ lệ phản hồi",
+		"unit": "Đơn vị",
+		"baseline": "Mức ban đầu",
+		"current": "Hiện tại",
+		"target": "Mục tiêu",
+		"incomplete": "Nhập mức ban đầu, hiện tại và mục tiêu để xem tiến độ.",
+		"updatedAt": "Cập nhật lần cuối {{date}}",
+		"edit": "Sửa chỉ số"
+	},
+	"progress": {
+		"outcome": "Kết quả",
+		"work": "Công việc",
+		"hidden": "Đã ẩn",
+		"tasksDone": "{{done}}/{{total}} công việc"
+	},
+	"list": {
+		"new": "Sáng kiến mới",
+		"viewLabel": "Chế độ xem",
+		"views": {
+			"table": "Bảng",
+			"timeline": "Dòng thời gian"
+		},
+		"allStatuses": "Mọi trạng thái",
+		"anyOwner": "Mọi người phụ trách",
+		"ownedByMe": "Do tôi phụ trách",
+		"empty": "Chưa có sáng kiến nào",
+		"emptyHint": "Một sáng kiến gắn các epic và công việc từ nhiều dự án vào một kết quả đo lường được."
+	},
+	"timeline": {
+		"initiativeColumn": "Sáng kiến"
+	},
+	"form": {
+		"createTitle": "Sáng kiến mới",
+		"titlePlaceholder": "Tiêu đề sáng kiến",
+		"submit": "Tạo sáng kiến"
+	},
+	"detail": {
+		"notFound": "Sáng kiến này không tồn tại hoặc bạn không mở được.",
+		"back": "Quay lại danh sách sáng kiến",
+		"editDescription": "Sửa mô tả",
+		"addDescription": "Thêm mô tả",
+		"linkedWork": "Công việc liên kết",
+		"properties": "Thuộc tính",
+		"progress": "Tiến độ",
+		"moreActions": "Thao tác khác",
+		"noDescription": "Chưa có mô tả."
+	},
+	"delete": {
+		"title": "Xóa sáng kiến?",
+		"description": "\"{{title}}\" sẽ bị xóa. Các công việc đã liên kết vẫn nằm trong dự án của chúng."
+	},
+	"work": {
+		"none": "Chưa có công việc liên kết",
+		"allHidden": "Công việc liên kết nằm ở nơi bạn không xem được.",
+		"partial": "Một số công việc liên kết bị ẩn với bạn và không được tính.",
+		"removeProject": "Gỡ {{name}}",
+		"removeProjectHint": "Đồng thời bỏ liên kết các công việc của dự án này",
+		"removeProjectTitle": "Gỡ {{name}} khỏi sáng kiến này?",
+		"removeProjectDescription": "Các công việc đã liên kết của dự án cũng bị bỏ liên kết, kể cả những công việc bạn không thấy. Chúng vẫn nằm trong dự án.",
+		"chooseProject": "Chọn dự án",
+		"add": "Thêm công việc",
+		"addHint": "Liên kết epic và công việc. Chúng vẫn nằm trong dự án của mình.",
+		"searchTasks": "Tìm công việc",
+		"noResults": "Không tìm thấy công việc",
+		"linked": "Đã liên kết {{title}}",
+		"linkTask": "Liên kết {{title}}",
+		"unlink": "Bỏ liên kết {{title}}",
+		"task": "Công việc",
+		"assignees": "Người thực hiện",
+		"dueDate": "Hạn chót",
+		"done": "Hoàn thành",
+		"actions": "Thao tác",
+		"subtasks": "Công việc con của {{title}}",
+		"listView": "Danh sách",
+		"nothingInProject": "Chưa liên kết công việc nào từ dự án này",
+		"addFrom": "Thêm công việc từ {{name}}",
+		"startHint": "Chưa liên kết công việc nào. Thêm epic hoặc nhiệm vụ từ bất kỳ dự án nào."
+	},
+	"actions": {
+		"cancel": "Hủy",
+		"save": "Lưu",
+		"create": "Tạo",
+		"delete": "Xóa",
+		"remove": "Gỡ"
+	},
+	"pace": {
+		"time": "Thời gian",
+		"today": "Hôm nay",
+		"update": "Cập nhật giá trị",
+		"setMetric": "Đặt chỉ số",
+		"noMetric": "Chưa có chỉ số thành công",
+		"noStart": "Chưa có ngày bắt đầu",
+		"noTarget": "Chưa có ngày đích",
+		"ofTheWay": "Đã đi được {{percent}}%",
+		"daysLeft_other": "Còn {{count}} ngày",
+		"daysOver_other": "Quá hạn {{count}} ngày",
+		"startsIn_other": "Bắt đầu sau {{count}} ngày"
+	}
+}

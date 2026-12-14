@@ -71,6 +71,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		RoleAttachments:     noRoleAttachments{},
 		Project:             handler.NewProjectHandler(nil, iamAuth),
 		Task:                handler.NewTaskHandler(nil, nil, nil),
+		Initiative:          handler.NewInitiativeHandler(nil),
 		Sprint:              handler.NewSprintHandler(nil, nil),
 		View:                handler.NewViewHandler(nil),
 		Attachment:          handler.NewAttachmentHandler(nil),
@@ -255,7 +256,19 @@ func TestRouteCoverage_EveryNonOpenRouteDeclaresAGate(t *testing.T) {
 // against something other than project/{projectId} or a platform root:
 // every route on one environment, and using one project agent (chat
 // sessions). Changing it is a deliberate policy change.
-var iamResourceRoutes = mergeRoutes(roleRoutes, map[string]string{
+// initiativeRoutes are the routes on one initiative.
+var initiativeRoutes = map[string]string{
+	"GET /api/v1/initiatives/{initiativeId}":                                     resInitiative,
+	"PATCH /api/v1/initiatives/{initiativeId}":                                   resInitiative,
+	"DELETE /api/v1/initiatives/{initiativeId}":                                  resInitiative,
+	"PUT /api/v1/initiatives/{initiativeId}/projects/{projectId}":                resInitiative,
+	"DELETE /api/v1/initiatives/{initiativeId}/projects/{projectId}":             resInitiative,
+	"GET /api/v1/initiatives/{initiativeId}/tasks":                               resInitiative,
+	"PUT /api/v1/initiatives/{initiativeId}/projects/{projectId}/tasks/{taskId}": resInitiative,
+	"DELETE /api/v1/initiatives/{initiativeId}/tasks/{taskId}":                   resInitiative,
+}
+
+var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, map[string]string{
 	"GET /api/v1/agents/me/conversations/{conversationId}":                                                                                    resConversationByID,
 	"GET /api/v1/agents/me/conversations/{conversationId}/events":                                                                             resConversationByID,
 	"GET /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions":                                                                         resAgent,
@@ -300,6 +313,10 @@ var iamResourceRoutes = mergeRoutes(roleRoutes, map[string]string{
 // act on tasks, not on the view, and stay project-gated.
 func entityRouteResource(pattern string) (string, bool) {
 	switch {
+	case strings.HasPrefix(pattern, "/api/v1/initiatives"):
+		// An initiative route is authorized on the initiative, also when its
+		// path names a task to unlink (see initiativeRoutes).
+		return "", false
 	case strings.Contains(pattern, "/tasks/{taskId}"), strings.Contains(pattern, "/task-positions/{taskId}"), strings.Contains(pattern, "/tasks/by-number/"), strings.Contains(pattern, "/tasks/by-key/"):
 		return resTask, true
 	case strings.Contains(pattern, "/projects/{projectId}/agents/{agentId}"):

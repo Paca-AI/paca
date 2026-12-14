@@ -83,6 +83,9 @@ export const ApiErrorCode = {
 
 	// Project domain errors.
 	ProjectNotFound: "PROJECT_NOT_FOUND",
+
+	// Initiative domain errors.
+	InitiativeNotFound: "INITIATIVE_NOT_FOUND",
 	ProjectNameTaken: "PROJECT_NAME_TAKEN",
 	ProjectNameInvalid: "PROJECT_NAME_INVALID",
 	ProjectPrefixTaken: "PROJECT_PREFIX_TAKEN",

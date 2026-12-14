@@ -23,6 +23,7 @@ import (
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	filedom "github.com/Paca-AI/api/internal/domain/file"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
+	initiativedom "github.com/Paca-AI/api/internal/domain/initiative"
 	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
 	pluginom "github.com/Paca-AI/api/internal/domain/plugin"
@@ -337,6 +338,18 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusPreconditionFailed, apierr.CodeVersionConflict
 	case errors.Is(err, taskdom.ErrTaskNotFound):
 		return http.StatusNotFound, apierr.CodeTaskNotFound
+	case errors.Is(err, initiativedom.ErrNotFound):
+		return http.StatusNotFound, apierr.CodeInitiativeNotFound
+	case errors.Is(err, initiativedom.ErrTitleInvalid):
+		return http.StatusBadRequest, apierr.CodeInitiativeTitleInvalid
+	case errors.Is(err, initiativedom.ErrStatusInvalid):
+		return http.StatusBadRequest, apierr.CodeInitiativeStatusInvalid
+	case errors.Is(err, initiativedom.ErrDatesInvalid):
+		return http.StatusBadRequest, apierr.CodeInitiativeDatesInvalid
+	case errors.Is(err, initiativedom.ErrMetricInvalid),
+		errors.Is(err, initiativedom.ErrOwnerInvalid),
+		errors.Is(err, initiativedom.ErrInvalidCursor):
+		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, taskdom.ErrTaskTitleInvalid):
 		return http.StatusBadRequest, apierr.CodeTaskTitleInvalid
 	case errors.Is(err, taskdom.ErrEpicCannotHaveParent):
@@ -814,6 +827,12 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusConflict
 	case apierr.CodeProjectMembershipRequired:
 		return http.StatusForbidden
+	case apierr.CodeInitiativeNotFound:
+		return http.StatusNotFound
+	case apierr.CodeInitiativeTitleInvalid,
+		apierr.CodeInitiativeStatusInvalid,
+		apierr.CodeInitiativeDatesInvalid:
+		return http.StatusBadRequest
 	case apierr.CodeTaskNotFound,
 		apierr.CodeTaskTypeNotFound,
 		apierr.CodeTaskStatusNotFound,

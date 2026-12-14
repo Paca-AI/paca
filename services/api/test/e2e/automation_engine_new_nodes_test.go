@@ -344,8 +344,11 @@ func TestE2EAutomationNew_UpdateTaskDynamicFromParentAndToday(t *testing.T) {
 		[]nnEdge{{"t", "a", ""}})
 
 	p.setStatus(t, child, "In Progress")
+	// The task row and its assignees are read separately, so a read during the
+	// write can show the new assignee beside the old dates: wait for all three.
 	got := p.wait(t, child, func(d map[string]any) bool {
-		return nnSameSet(nnStrings(d, "assignee_ids"), []string{parentAssignee})
+		return nnSameSet(nnStrings(d, "assignee_ids"), []string{parentAssignee}) &&
+			d["due_date"] != nil && d["start_date"] != nil
 	})
 	if due := nnTime(t, got, "due_date"); !due.Equal(parentDue.AddDate(0, 0, -2)) {
 		t.Fatalf("due date should be the parent's minus two days (%v), got %v", parentDue.AddDate(0, 0, -2), due)

@@ -32,7 +32,8 @@
 		"settings": "Cài đặt",
 		"changelog": "Có gì mới",
 		"activity": "Hoạt động",
-		"serviceAccounts": "Tài khoản dịch vụ"
+		"serviceAccounts": "Tài khoản dịch vụ",
+		"initiatives": "Sáng kiến"
 	},
 	"projectSwitcher": {
 		"projects": "Dự án",

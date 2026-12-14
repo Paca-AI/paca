@@ -71,6 +71,9 @@ var (
 		"resource.id":      {scalar: "environments.id"},
 		"environment.type": {scalar: "environments.backend"},
 	}
+	initiativeScopeColumns = scopeColumns{
+		"resource.id": {scalar: "i.id"},
+	}
 	sprintScopeColumns = scopeColumns{
 		"resource.id": {scalar: "sprints.id"},
 	}
