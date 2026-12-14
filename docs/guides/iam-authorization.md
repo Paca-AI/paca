@@ -125,6 +125,7 @@ A few consequences worth knowing:
 | `sprints` | `sprints:read`, `sprints:write` | View / manage sprints. |
 | `views` | `views:read`, `views:write` | View / manage board, backlog and timeline views. |
 | `docs` | `docs:read`, `docs:write` | View / manage documents and folders. Also required, on top of `files:*`, for anything in the project's Documentation folder when reached through Files (folders, documents and the files inside it). |
+| `initiatives` | `initiatives:read`, `initiatives:write` | View workspace initiatives / create, edit, delete them and link work. Checked on the platform root `initiative/*`. The linked work itself is still filtered by each project's `tasks:read`. |
 | `files` | `files:read`, `files:write` | Browse, preview and download files / upload, organise, trash and restore them. A project's files are checked on the project; the general (workspace) files on the platform root `file/*`. |
 | `workflows` | `workflows:read`, `workflows:write` | View / manage automations. |
 | `annotations` | `annotations:read` | View page annotations. |
@@ -166,7 +167,7 @@ Resource names are paths. A `*` in the middle matches exactly one segment; a tra
 | `user/<id>`, `role/<id>`, `agent/<id>`, `plugin/<id>` | Platform-level users, roles, global agents and plugins. |
 | `settings`, `sso` | Workspace settings and SSO providers. |
 
-Project-wide actions are checked on `project/<id>` for list and create requests and on `project/<id>/<kind>/<id>` for a request about one entity, so give a project role `project/<id>/*` (which covers both). Platform actions are checked on their platform root: `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`. A name with an empty segment, or whose first segment is not `project`, `user`, `role`, `plugin`, `agent`, `settings` or `sso`, is rejected on save.
+Project-wide actions are checked on `project/<id>` for list and create requests and on `project/<id>/<kind>/<id>` for a request about one entity, so give a project role `project/<id>/*` (which covers both). Platform actions are checked on their platform root: `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`, `initiatives` on `initiative/*`. A name with an empty segment, or whose first segment is not `project`, `user`, `role`, `plugin`, `agent`, `settings`, `sso` or `initiative`, is rejected on save.
 
 ## Conditions and attributes
 
@@ -223,7 +224,7 @@ Paca ships these roles. Startup creates any that is missing and **resets** an ex
 | Role | Kind | Policy |
 |---|---|---|
 | `SUPER_ADMIN` | Platform, system | `*` on `*`. The only role seeded with the root-equivalent actions. |
-| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities and general files; read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It cannot create, edit or delete users, define or assign workspace roles, or hold the root-equivalent `service_accounts:write`, `settings.sso:write` and `settings.security:write`, any of which would undo those limits; those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
+| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities, general files and initiatives (`initiative/*`); read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It cannot create, edit or delete users, define or assign workspace roles, or hold the root-equivalent `service_accounts:write`, `settings.sso:write` and `settings.security:write`, any of which would undo those limits; those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
 | `USER` | Platform, system, **default** | `users:read` on the platform roots. Every new user and new global agent starts with the default role. |
 | `Admin` | Project, system | `projects:read` on the project and `*` on `project/<id>/*`. |
 | `Editor` | Project | `projects:read` on the project; read/write on agents, annotations (including resolve), conversations, docs, environments (including connect), sprints, tasks, views and workflows, plus `project.members:read`, on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
