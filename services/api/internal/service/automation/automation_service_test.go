@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -271,9 +272,53 @@ func TestHandlesEqual(t *testing.T) {
 	}
 }
 
+func TestValidateCompoundCondition(t *testing.T) {
+	const leaf = `{"field":"title","operator":"equals","value":"go"}`
+	group := func(op string, children ...string) string {
+		return `{"op":"` + op + `","children":[` + strings.Join(children, ",") + `]}`
+	}
+	validate := func(tree string) error {
+		cfg := `{"branches":[{"handle":"match","tree":` + tree + `}]}`
+		return (&Service{}).validateConditionConfig(context.Background(), uuid.New(), []byte(cfg), true)
+	}
+	deep := leaf
+	for range 7 {
+		deep = group("not", deep)
+	}
+	wide := make([]string, 50)
+	for i := range wide {
+		wide[i] = leaf
+	}
+	for _, valid := range []string{"null", leaf, deep, group("or", wide...), group("and", leaf, group("not", leaf))} {
+		if err := validate(valid); err != nil {
+			t.Errorf("valid condition: %v", err)
+		}
+	}
+	for name, tree := range map[string]string{
+		"neither":           `{}`,
+		"mixed":             `{"op":"not","children":[` + leaf + `],"field":"title","operator":"is_empty"}`,
+		"unknown":           group("xor", leaf, leaf),
+		"no children":       `{"op":"or"}`,
+		"no op":             `{"children":[` + leaf + `]}`,
+		"empty":             group("and"),
+		"unary or":          group("or", leaf),
+		"binary not":        group("not", leaf, leaf),
+		"null child":        group("not", "null"),
+		"bad field":         group("not", `{"field":"bad","operator":"equals"}`),
+		"bad match mode":    group("or", leaf, `{"field":"title","operator":"equals","match_mode":"none"}`),
+		"missing target id": group("and", leaf, `{"field":"title","operator":"equals","target":{"kind":"other"}}`),
+		"depth":             group("not", deep),
+		"leaves":            group("and", group("or", wide...), leaf),
+	} {
+		if err := validate(tree); !errors.Is(err, automationdom.ErrNodeConfigInvalid) {
+			t.Errorf("%s: expected invalid config, got %v", name, err)
+		}
+	}
+}
+
 func TestValidateConditionConfig_RejectsElseAsBranchHandle(t *testing.T) {
 	cfg, _ := json.Marshal(automationdom.ConditionConfig{
-		Branches: []automationdom.ConditionBranch{{Handle: automationdom.ElseHandle, Tree: &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpIsEmpty}}},
+		Branches: []automationdom.ConditionBranch{{Handle: automationdom.ElseHandle, Tree: &automationdom.ConditionTree{ConditionLeaf: &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpIsEmpty}}}},
 	})
 	if err := (&Service{}).validateConditionConfig(context.Background(), uuid.New(), cfg, true); err == nil {
 		t.Fatal("expected an error when a branch uses the reserved 'else' handle")
@@ -281,7 +326,7 @@ func TestValidateConditionConfig_RejectsElseAsBranchHandle(t *testing.T) {
 }
 
 func TestValidateConditionConfig_RejectsDuplicateHandles(t *testing.T) {
-	leafNode := &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpIsEmpty}
+	leafNode := &automationdom.ConditionTree{ConditionLeaf: &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpIsEmpty}}
 	cfg, _ := json.Marshal(automationdom.ConditionConfig{
 		Branches: []automationdom.ConditionBranch{
 			{Handle: "a", Tree: leafNode},
@@ -294,7 +339,7 @@ func TestValidateConditionConfig_RejectsDuplicateHandles(t *testing.T) {
 }
 
 func TestValidateConditionConfig_AcceptsValidBranches(t *testing.T) {
-	leafNode := &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpIsEmpty}
+	leafNode := &automationdom.ConditionTree{ConditionLeaf: &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpIsEmpty}}
 	cfg, _ := json.Marshal(automationdom.ConditionConfig{
 		Branches: []automationdom.ConditionBranch{
 			{Handle: "bug", Tree: leafNode},
@@ -645,6 +690,22 @@ func TestValidateTaskTarget_Other_StrictRequiresOtherTaskID(t *testing.T) {
 	}
 }
 
+func TestValidateConditionConfigChecksNestedTargetsEvenIfSkippedAtRuntime(t *testing.T) {
+	projectID, otherTaskID := uuid.New(), uuid.New()
+	svc := &Service{taskRepo: &fakeTaskLookup{tasks: map[uuid.UUID]*taskdom.Task{
+		otherTaskID: {ID: otherTaskID, ProjectID: uuid.New()},
+	}}}
+	cfg := []byte(`{"branches":[{"handle":"ready","tree":{"op":"or","children":[
+        {"field":"title","operator":"is_not_empty"},
+        {"op":"not","children":[{"field":"title","operator":"is_empty",
+            "target":{"kind":"other","other_task_id":"` + otherTaskID.String() + `"}}]}
+    ]}}]}`)
+	err := svc.validateConditionConfig(context.Background(), projectID, cfg, true)
+	if !errors.Is(err, automationdom.ErrNodeCrossProject) {
+		t.Fatalf("expected nested cross-project target to be rejected, got %v", err)
+	}
+}
+
 func TestValidateTaskTarget_Other_CrossProjectRejected(t *testing.T) {
 	projectID := uuid.New()
 	otherTaskID := uuid.New()
@@ -695,7 +756,7 @@ func TestValidateConditionConfig_RejectsBadMatchMode(t *testing.T) {
 	svc := &Service{}
 	cfg, _ := json.Marshal(automationdom.ConditionConfig{
 		Branches: []automationdom.ConditionBranch{
-			{Handle: "a", Tree: &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpIsEmpty, MatchMode: "sometimes"}},
+			{Handle: "a", Tree: &automationdom.ConditionTree{ConditionLeaf: &automationdom.ConditionLeaf{Field: automationdom.FieldStatus, Operator: automationdom.OpIsEmpty, MatchMode: "sometimes"}}},
 		},
 	})
 	if err := svc.validateConditionConfig(context.Background(), uuid.New(), cfg, true); err == nil {

@@ -731,7 +731,7 @@ func (s *Service) validateNodeTypeAndConfig(ctx context.Context, projectID uuid.
 			// Not the built-in N-branch switch or a Jev condition — this
 			// must be a plugin-contributed condition node instead (its own
 			// node type, evaluated via the plugin runtime's
-			// EvaluateCondition bridge rather than the built-in leaf-tree
+			// EvaluateCondition bridge rather than the built-in condition tree
 			// DSL). Config is opaque to this service; the plugin owns its
 			// own validation.
 			if s.pluginResolver != nil && s.pluginResolver.IsPluginCondition(nodeType) {
@@ -841,16 +841,29 @@ func (s *Service) validateConditionConfig(ctx context.Context, projectID uuid.UU
 			return fmt.Errorf("%w: duplicate branch handle %q", automationdom.ErrNodeConfigInvalid, b.Handle)
 		}
 		seen[b.Handle] = true
-		if err := b.Tree.Validate(); err != nil {
+		if err := s.validateConditionTree(ctx, projectID, b.Tree, strict); err != nil {
+			return fmt.Errorf("branch %q: %w", b.Handle, err)
+		}
+	}
+	return nil
+}
+
+func (s *Service) validateConditionTree(ctx context.Context, projectID uuid.UUID, tree *automationdom.ConditionTree, strict bool) error {
+	if tree == nil {
+		return nil
+	}
+	if leaf := tree.ConditionLeaf; leaf != nil {
+		if err := leaf.Validate(); err != nil {
 			return fmt.Errorf("%w: %v", automationdom.ErrNodeConfigInvalid, err)
 		}
-		if b.Tree != nil {
-			if b.Tree.MatchMode != "" && b.Tree.MatchMode != "any" && b.Tree.MatchMode != "all" {
-				return fmt.Errorf("%w: match_mode must be \"any\" or \"all\"", automationdom.ErrNodeConfigInvalid)
-			}
-			if err := s.validateTaskTarget(ctx, projectID, b.Tree.Target, strict); err != nil {
-				return err
-			}
+		if leaf.MatchMode != "" && leaf.MatchMode != "any" && leaf.MatchMode != "all" {
+			return fmt.Errorf("%w: match_mode must be \"any\" or \"all\"", automationdom.ErrNodeConfigInvalid)
+		}
+		return s.validateTaskTarget(ctx, projectID, leaf.Target, strict)
+	}
+	for i := range tree.Children {
+		if err := s.validateConditionTree(ctx, projectID, &tree.Children[i], strict); err != nil {
+			return fmt.Errorf("children[%d]: %w", i, err)
 		}
 	}
 	return nil
