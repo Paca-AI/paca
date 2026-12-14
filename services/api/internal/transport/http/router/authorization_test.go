@@ -60,6 +60,9 @@ var openRouteGroups = []struct {
 			// itself (secret, or the PKCE verifier for a public client);
 			// there is no user session. Rate-limited at 3x the auth limit.
 			"POST /oauth/token",
+			// OAuth revocation (RFC 7009): the client authenticates itself
+			// and may only revoke its own tokens. Rate-limited like /oauth/token.
+			"POST /oauth/revoke",
 		},
 	},
 	{
@@ -110,6 +113,10 @@ var openRouteGroups = []struct {
 			"POST /api/v1/users/me/avatar/initiate-upload",
 			"POST /api/v1/users/me/avatar/complete-upload",
 			"DELETE /api/v1/users/me/avatar",
+			// Connectors: a human's own web session only (RequireJWTAuth),
+			// every query scoped to the caller's account.
+			"GET /api/v1/users/me/oauth-connectors",
+			"DELETE /api/v1/users/me/oauth-connectors/{clientId}",
 			"GET /api/v1/users/me/api-keys",
 			"POST /api/v1/users/me/api-keys",
 			"DELETE /api/v1/users/me/api-keys/{keyId}",
@@ -236,6 +243,8 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		OAuthAuthorize:     handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
 		OAuthConsent:       handler.NewOAuthConsentHandler(nil, nil, "https://paca.example.com"),
 		OAuthToken:         handler.NewOAuthTokenHandler(nil, "https://paca.example.com"),
+		OAuthRevoke:        handler.NewOAuthRevokeHandler(nil),
+		OAuthConnectors:    handler.NewOAuthConnectorHandler(nil),
 		Log:                log,
 	})
 	routes, ok := router.(chi.Routes)

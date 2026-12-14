@@ -399,6 +399,11 @@ func (s *OAuthStore) create(ctx context.Context, kind, signature string, req fos
 
 // get loads one row and its client. A missing row is fosite.ErrNotFound.
 func (s *OAuthStore) get(ctx context.Context, kind, signature string, session fosite.Session) (fosite.Requester, bool, error) {
+	// fosite's revocation handler (handler/oauth2/revocation.go) looks tokens
+	// up with a nil session: it only needs the request ID and client.
+	if session == nil {
+		session = &fosite.DefaultSession{}
+	}
 	var r oauthTokenRow
 	err := sqlx.GetContext(ctx, s.q(ctx), &r, `
 		SELECT kind, signature, request_id, client_id, account_id, requested_at, expires_at,

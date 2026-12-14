@@ -57,16 +57,18 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	doc := getMetadata(t, h.AuthorizationServer)
 
 	want := map[string]any{
-		"issuer":                                "https://paca.example.com",
-		"authorization_endpoint":                "https://paca.example.com/oauth/authorize",
-		"token_endpoint":                        "https://paca.example.com/oauth/token",
-		"registration_endpoint":                 "https://paca.example.com/oauth/register",
-		"response_types_supported":              []string{"code"},
-		"response_modes_supported":              []string{"query"},
-		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":      []string{"S256"},
-		"scopes_supported":                      []string{"mcp", "offline_access"},
-		"token_endpoint_auth_methods_supported": []string{"none", "client_secret_basic", "client_secret_post"},
+		"issuer":                                     "https://paca.example.com",
+		"authorization_endpoint":                     "https://paca.example.com/oauth/authorize",
+		"token_endpoint":                             "https://paca.example.com/oauth/token",
+		"registration_endpoint":                      "https://paca.example.com/oauth/register",
+		"revocation_endpoint":                        "https://paca.example.com/oauth/revoke",
+		"response_types_supported":                   []string{"code"},
+		"response_modes_supported":                   []string{"query"},
+		"grant_types_supported":                      []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":           []string{"S256"},
+		"scopes_supported":                           []string{"mcp", "offline_access"},
+		"token_endpoint_auth_methods_supported":      []string{"none", "client_secret_basic", "client_secret_post"},
+		"revocation_endpoint_auth_methods_supported": []string{"none", "client_secret_basic", "client_secret_post"},
 	}
 	for k, v := range want {
 		assertField(t, doc, k, v)

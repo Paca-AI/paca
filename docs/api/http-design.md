@@ -39,7 +39,7 @@ Where the current implementation and the schema diverge, this document calls tha
 - Authorization is IAM-style and enforced in middleware for protected operations: each route names the action it needs (`domain:verb`, e.g. `tasks:write`) and the resource it applies to.
 - What a caller may do comes only from the JSON policies of the roles attached to them (any number, platform-wide or per project; explicit `Deny` wins) — never from a role's name. See [authorization](../architecture/authorization.md), the [roles and policies guide](../guides/roles-and-policies.md) and the [roles and policies API](roles-and-policies.md).
 
-### OAuth 2.1 discovery (remote MCP, in progress)
+### OAuth 2.1 authorization server (remote MCP)
 
 The API is becoming the OAuth 2.1 authorization server for remote MCP clients (#906). This is unreleased: nothing below is mounted unless `OAUTH_ENABLED=true` (default `false`). Turning it on requires `PUBLIC_URL` to be an `https` origin (plain `http` is allowed only on `localhost` or a loopback IP), and startup fails otherwise. `PUBLIC_URL` is the issuer, and `PUBLIC_URL/mcp` is the protected resource.
 
@@ -48,7 +48,7 @@ These documents are served at the API root, not under `/api`, because RFC 9728 a
 | Method | Path | Function |
 |---|---|---|
 | `GET` | `/.well-known/oauth-protected-resource` (and `/.well-known/oauth-protected-resource/mcp`) | RFC 9728 metadata: `resource`, `authorization_servers`, `scopes_supported` (`mcp`, `offline_access`), `bearer_methods_supported` (`header`). |
-| `GET` | `/.well-known/oauth-authorization-server` | RFC 8414 metadata: the issuer; the `/oauth/authorize`, `/oauth/token` and `/oauth/register` endpoints; `code` response type only; `authorization_code` and `refresh_token` grants; PKCE `S256` only. |
+| `GET` | `/.well-known/oauth-authorization-server` | RFC 8414 metadata: the issuer; the `/oauth/authorize`, `/oauth/token`, `/oauth/register` and `/oauth/revoke` endpoints; `code` response type only; `authorization_code` and `refresh_token` grants; PKCE `S256` only. |
 
 The protocol endpoints live under `/oauth/`. Implemented so far:
 
@@ -59,6 +59,9 @@ The protocol endpoints live under `/oauth/`. Implemented so far:
 | `GET` | `/api/v1/oauth/consent?<authorize query>` | Session-only (a signed-in human's web session; agents, service accounts, API keys and OAuth tokens get 403). Behind the web consent page `/oauth/consent`. Re-validates the forwarded authorize query exactly as `/oauth/authorize` does (400 `BAD_REQUEST` otherwise) and returns `{clientId, clientName, redirectHost, loopbackOnly, scopes}` in the usual envelope. |
 | `POST` | `/api/v1/oauth/consent` | Session-only, JSON only (any other content type gets 415 `UNSUPPORTED_MEDIA_TYPE`; with the `SameSite=Lax` session cookie this is the CSRF defence). Body `{"query": "<authorize query>", "approve": true\|false}`, at most 16 KiB. Re-validates the query, then on approve issues the authorization code (scopes as requested, audience `PUBLIC_URL/mcp`, subject the caller) and on deny the `access_denied` error. Answers `{"redirectTo": "<registered redirect URI>?code=…&state=…"}`; the page navigates the browser there. `Cache-Control: no-store`. |
 | `POST` | `/oauth/token` | Token endpoint (RFC 6749 3.2). Public, form-encoded (`application/x-www-form-urlencoded`), body at most 16 KiB, rate-limited at 3 times `AUTH_RATE_LIMIT_PER_MINUTE` per client IP like `/auth/refresh`. The client authenticates by its registered method: `none` (a public client proves itself with the PKCE verifier and sends `client_id`), `client_secret_basic` or `client_secret_post`. `grant_type=authorization_code` takes `code`, `redirect_uri`, `code_verifier` (always required) and optionally `resource`; `grant_type=refresh_token` takes `refresh_token` and optionally `resource`. A `resource` that is sent must be exactly one value equal to `PUBLIC_URL/mcp` (else 400 `invalid_target`); if it is absent the audience granted at consent carries over, so a token request can never widen the audience. Answers `{access_token, token_type: "bearer", expires_in, scope, refresh_token}`; `refresh_token` is present only when `offline_access` was granted. Errors use the RFC 6749 5.2 shape (`invalid_request`, `invalid_client` as 401, `invalid_grant`, `unsupported_grant_type`, `invalid_target`). Every response, errors included, sends `Cache-Control: no-store` and `Pragma: no-cache`. A reused authorization code answers `invalid_grant` and revokes the tokens already issued from it. Nothing about a request (code, verifier, tokens, secret) is logged, only the error name. |
+| `POST` | `/oauth/revoke` | Token revocation (RFC 7009). Public, form-encoded, body at most 16 KiB, rate-limited at 3 times `AUTH_RATE_LIMIT_PER_MINUTE` like `/oauth/token`, client authentication as at the token endpoint. `token` is an access or a refresh token (`token_type_hint` is optional and may be wrong). Revoking either one deletes the whole grant: every access and refresh token of that authorization. An unknown, expired or already revoked token, and a token issued to another client (which is left alone), all answer `200`, so nothing is learned about tokens that are not the caller's. A malformed request is 400 `invalid_request`, a failed client authentication 401 `invalid_client`. |
+| `GET` | `/api/v1/users/me/oauth-connectors` | Session-only (a signed-in human's web session; API keys, OAuth tokens, agents and service accounts get 403). Lists the caller's own grants that still hold a live token, newest first, in the usual envelope: `[{clientId, clientName, redirectHost, scopes, createdAt, lastUsedAt}]`. `lastUsedAt` is `null` until a use is recorded. `Cache-Control: no-store`. |
+| `DELETE` | `/api/v1/users/me/oauth-connectors/{clientId}` | Session-only, like the list. Deletes every token the caller granted to that client, so its access tokens get 401 `TOKEN_INVALID` at once and its refresh tokens answer `invalid_grant`. Answers `204`, and `204` again when there was nothing to revoke. It only ever touches the caller's own grants. |
 
 Refresh tokens are single-use and rotate on every refresh. Submitting the same refresh token twice is handled in two ways. Requests that **overlap** (the second arrives before the first has finished rotating) are safe: exactly one rotates the token and the others get `400 {"error":"invalid_request"}` with a "retry" hint; nothing is revoked and the winner's new tokens work. A request that arrives **after** the token was rotated is a replay: it answers `invalid_grant` and revokes the whole grant (every access and refresh token of that authorization), because a rotated token showing up again may mean it leaked. The retry hint therefore applies to a client that lost a race and then refreshes with the token it was *given*; resending the already-rotated one is a replay. (Covered at the store level by `TestOAuthFlowPG_ConcurrentIdenticalRefreshTokensRotateOnce`, through `POST /oauth/token` by `TestOAuthTokenHTTPPG_ConcurrentIdenticalRefreshTokens`, and the replay test in `oauth_flow_pg_test.go`.)
 
@@ -66,7 +69,22 @@ Refresh tokens are single-use and rotate on every refresh. Submitting the same r
 
 Tokens are signed with `OAUTH_HMAC_SECRET`, which is required when `OAUTH_ENABLED=true` and must be at least 32 bytes (for example `openssl rand -base64 48`); startup fails otherwise. `OAUTH_HMAC_SECRET_PREVIOUS` (comma-separated, each at least 32 bytes) lists retired secrets that are still accepted, for rotation. Lifetimes: `OAUTH_ACCESS_TOKEN_TTL` (default `1h`) and `OAUTH_REFRESH_TOKEN_TTL` (default `720h`); authorization codes live 5 minutes.
 
-The other endpoints the metadata names are being added in later changes.
+**Using an access token.** A `Bearer ory_at_...` token is accepted by the API (and by `apps/mcp`, which forwards it) for the same account, with the same IAM checks as a web session, as long as it is a live access token for the audience `PUBLIC_URL/mcp` with the `mcp` scope. Expired, revoked, wrong-audience and refresh tokens, and tokens of a deleted user, all get 401 `TOKEN_INVALID`. Routes that need a web session (`RequireJWTAuth`: API key management, password change, the connector routes above) answer 403 to an OAuth token, so a connector cannot mint itself a permanent API key. `apps/mcp` answers a 401 with `WWW-Authenticate: Bearer realm="paca", resource_metadata="<url>"` when `PACA_MCP_RESOURCE_METADATA_URL` is set; set it to `PUBLIC_URL/.well-known/oauth-protected-resource/mcp` with `OAUTH_ENABLED=true`.
+
+**Errors.** The `/oauth/*` endpoints answer in the RFC 6749 shape `{"error": <code>, "error_description": …}`: `invalid_request`, `invalid_client` (401), `invalid_grant`, `invalid_target`, `unsupported_grant_type`, `invalid_redirect_uri` and `invalid_client_metadata` (registration), `temporarily_unavailable`. The `/api/v1/...` routes (consent, connectors) use Paca's usual envelope (`{success: false, error_code, error}`).
+
+**Cleanup.** When enabled, an hourly job (one replica per tick, guarded by a Redis lock like the other schedulers) deletes token rows more than 24 hours past their expiry and then clients registered more than 24 hours ago that hold no token rows, at most 1000 rows per statement and 20 statements per stage and tick. A client that comes back after that registers again (RFC 7591).
+
+| Variable | Default | |
+|---|---|---|
+| `OAUTH_ENABLED` | `false` | Mounts every route above and starts the cleanup job. |
+| `PUBLIC_URL` | | The issuer. Must be an `https` origin (loopback `http` allowed). |
+| `OAUTH_HMAC_SECRET` | | At least 32 bytes; required when enabled. |
+| `OAUTH_HMAC_SECRET_PREVIOUS` | | Retired secrets still accepted, for rotation. |
+| `OAUTH_REDIRECT_URI_ALLOWLIST` | the two Claude callbacks | Exact non-loopback redirect URIs clients may register. |
+| `OAUTH_ACCESS_TOKEN_TTL` | `1h` | |
+| `OAUTH_REFRESH_TOKEN_TTL` | `720h` | |
+| `PACA_MCP_RESOURCE_METADATA_URL` (`apps/mcp`) | unset | Adds `resource_metadata` to the MCP 401. |
 
 ### Identifier strategy
 

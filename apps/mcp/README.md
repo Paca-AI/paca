@@ -453,6 +453,7 @@ the API's permission checks apply unchanged.
 | `PACA_MCP_HTTP_PORT` | `3100` | Port to listen on |
 | `PACA_MCP_HTTP_HOST` | `127.0.0.1` | Address to listen on |
 | `PACA_MCP_PUBLIC_URL` | — | URL clients reach the server at. Its origin is the only browser `Origin` accepted; unset, every request with an `Origin` gets `403` |
+| `PACA_MCP_RESOURCE_METADATA_URL` | — | With the API's `OAUTH_ENABLED=true`, set this to `<PUBLIC_URL>/.well-known/oauth-protected-resource/mcp`. A `401` then carries it as `resource_metadata` in `WWW-Authenticate`, so OAuth clients can find the authorization server |
 | `PACA_MCP_SESSION_IDLE_SECONDS` | `1800` | A session with no request or open stream for this long is closed |
 | `PACA_MCP_MAX_SESSIONS_PER_KEY` | `10` | Sessions one key may hold open; past it, `429` |
 | `PACA_API_URL`, `PACA_GATEWAY_URL` | as above | Where the Paca API and plugin bundles are |
