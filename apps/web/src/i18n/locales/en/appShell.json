@@ -32,7 +32,8 @@
 		"settings": "Settings",
 		"changelog": "What's New",
 		"activity": "Activity",
-		"serviceAccounts": "Service Accounts"
+		"serviceAccounts": "Service Accounts",
+		"initiatives": "Initiatives"
 	},
 	"projectSwitcher": {
 		"projects": "Projects",

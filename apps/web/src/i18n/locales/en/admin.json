@@ -346,6 +346,14 @@
 			"settingsSecurityWrite": {
 				"label": "Manage Login Security",
 				"description": "Set who must use two-step verification and which IP addresses may sign in, and reset another person's two-step verification. Removing that protection from an account amounts to taking it over, so treat it like full admin access."
+			},
+			"initiativesRead": {
+				"label": "View initiatives",
+				"description": "See initiatives. Linked work still follows each project's permissions."
+			},
+			"initiativesWrite": {
+				"label": "Manage initiatives",
+				"description": "Create, edit and delete initiatives and link work to them"
 			}
 		},
 		"permissionGroups": {
@@ -356,7 +364,8 @@
 			"plugins": "Plugins",
 			"settings": "Settings",
 			"serviceAccounts": "Service Accounts",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "Initiatives"
 		},
 		"defaultDialog": {
 			"title": "Set default role",

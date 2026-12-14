@@ -329,6 +329,14 @@
 			"settingsSecurityWrite": {
 				"label": "管理登录安全",
 				"description": "设置谁必须使用两步验证、允许从哪些 IP 地址登录，并重置他人的两步验证。为账户移除这项保护等同于接管该账户，因此请将其视为完整的管理员权限。"
+			},
+			"initiativesRead": {
+				"label": "查看举措",
+				"description": "查看举措。关联工作仍受各项目权限限制。"
+			},
+			"initiativesWrite": {
+				"label": "管理举措",
+				"description": "创建、编辑和删除举措，并为其关联工作"
 			}
 		},
 		"permissionGroups": {
@@ -339,7 +347,8 @@
 			"plugins": "插件",
 			"settings": "设置",
 			"serviceAccounts": "服务账号",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "举措"
 		},
 		"defaultDialog": {
 			"title": "设置默认角色",

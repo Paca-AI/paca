@@ -329,6 +329,14 @@
 			"settingsSecurityWrite": {
 				"label": "Gestionar la seguridad de acceso",
 				"description": "Define quién debe usar la verificación en dos pasos y desde qué direcciones IP se puede iniciar sesión, y restablece la verificación en dos pasos de otra persona. Quitar esa protección a una cuenta equivale a tomar el control de ella, así que trátalo como acceso de administrador total."
+			},
+			"initiativesRead": {
+				"label": "Ver iniciativas",
+				"description": "Ver las iniciativas. El trabajo vinculado sigue los permisos de cada proyecto."
+			},
+			"initiativesWrite": {
+				"label": "Gestionar iniciativas",
+				"description": "Crear, editar y eliminar iniciativas y vincularles trabajo"
 			}
 		},
 		"permissionGroups": {
@@ -339,7 +347,8 @@
 			"plugins": "Plugins",
 			"settings": "Configuración",
 			"serviceAccounts": "Cuentas de servicio",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "Iniciativas"
 		},
 		"defaultDialog": {
 			"title": "Establecer rol predeterminado",

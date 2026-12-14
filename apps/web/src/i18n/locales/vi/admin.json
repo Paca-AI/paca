@@ -329,6 +329,14 @@
 			"settingsSecurityWrite": {
 				"label": "Quản lý bảo mật đăng nhập",
 				"description": "Đặt ai phải dùng xác minh hai bước và địa chỉ IP nào được phép đăng nhập, đồng thời đặt lại xác minh hai bước của người khác. Gỡ bảo vệ này khỏi một tài khoản tương đương với chiếm quyền tài khoản đó, vì vậy hãy coi nó như quyền quản trị viên đầy đủ."
+			},
+			"initiativesRead": {
+				"label": "Xem sáng kiến",
+				"description": "Xem sáng kiến. Công việc liên kết vẫn theo quyền của từng dự án."
+			},
+			"initiativesWrite": {
+				"label": "Quản lý sáng kiến",
+				"description": "Tạo, sửa, xóa sáng kiến và liên kết công việc vào đó"
 			}
 		},
 		"permissionGroups": {
@@ -339,7 +347,8 @@
 			"plugins": "Plugin",
 			"settings": "Cài đặt",
 			"serviceAccounts": "Tài khoản dịch vụ",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "Sáng kiến"
 		},
 		"defaultDialog": {
 			"title": "Đặt vai trò mặc định",

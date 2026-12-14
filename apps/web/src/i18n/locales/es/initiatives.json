@@ -1,0 +1,130 @@
+{
+	"title": "Iniciativas",
+	"subtitle": "Resultados a los que contribuye el trabajo de varios proyectos",
+	"noPermission": "No tienes acceso a las iniciativas.",
+	"loadError": "No se pudo cargar.",
+	"retry": "Reintentar",
+	"loadMore": "Cargar más",
+	"overdue": "Atrasada",
+	"status": {
+		"proposed": "Propuesta",
+		"active": "Activa",
+		"paused": "En pausa",
+		"completed": "Completada",
+		"canceled": "Cancelada"
+	},
+	"fields": {
+		"title": "Título",
+		"status": "Estado",
+		"owner": "Responsable",
+		"noOwner": "Sin responsable",
+		"targetDate": "Fecha objetivo",
+		"description": "Descripción"
+	},
+	"metric": {
+		"title": "Métrica de éxito",
+		"name": "Métrica",
+		"namePlaceholder": "Por ejemplo, tasa de respuesta",
+		"unit": "Unidad",
+		"baseline": "Valor inicial",
+		"current": "Actual",
+		"target": "Objetivo",
+		"incomplete": "Define los valores inicial, actual y objetivo para ver el progreso.",
+		"updatedAt": "Última actualización: {{date}}",
+		"edit": "Editar métrica"
+	},
+	"progress": {
+		"outcome": "Resultado",
+		"work": "Trabajo",
+		"hidden": "Oculto",
+		"tasksDone": "{{done}} de {{total}} tareas"
+	},
+	"list": {
+		"new": "Nueva iniciativa",
+		"viewLabel": "Vista",
+		"views": {
+			"table": "Tabla",
+			"timeline": "Cronograma"
+		},
+		"allStatuses": "Todos los estados",
+		"anyOwner": "Cualquier responsable",
+		"ownedByMe": "A mi cargo",
+		"empty": "Aún no hay iniciativas",
+		"emptyHint": "Una iniciativa vincula épicas y tareas de varios proyectos con un resultado medible."
+	},
+	"timeline": {
+		"initiativeColumn": "Iniciativa"
+	},
+	"form": {
+		"createTitle": "Nueva iniciativa",
+		"editTitle": "Editar iniciativa",
+		"titlePlaceholder": "Título de la iniciativa",
+		"submit": "Crear iniciativa"
+	},
+	"detail": {
+		"notFound": "Esta iniciativa no existe o no puedes abrirla.",
+		"back": "Volver a iniciativas",
+		"editDescription": "Editar descripción",
+		"addDescription": "Añadir una descripción",
+		"linkedWork": "Trabajo vinculado",
+		"properties": "Propiedades",
+		"progress": "Progreso",
+		"moreActions": "Más acciones",
+		"noDescription": "Aún no hay descripción."
+	},
+	"delete": {
+		"title": "¿Eliminar la iniciativa?",
+		"description": "Se eliminará «{{title}}». Las tareas vinculadas permanecen en sus proyectos."
+	},
+	"work": {
+		"none": "Aún no hay trabajo vinculado",
+		"allHidden": "El trabajo vinculado está en lugares que no puedes ver.",
+		"partial": "Parte del trabajo vinculado está oculto para ti y no se cuenta.",
+		"removeProject": "Quitar {{name}}",
+		"removeProjectHint": "También desvincula las tareas de este proyecto",
+		"chooseProject": "Elige un proyecto",
+		"add": "Añadir trabajo",
+		"addHint": "Vincula épicas y tareas. Permanecen en su propio proyecto.",
+		"searchTasks": "Buscar tareas",
+		"noResults": "No se encontraron tareas",
+		"linked": "{{title}} está vinculada",
+		"linkTask": "Vincular {{title}}",
+		"unlink": "Desvincular {{title}}",
+		"task": "Tarea",
+		"assignees": "Asignados",
+		"dueDate": "Fecha límite",
+		"done": "Hecho",
+		"actions": "Acciones",
+		"subtasks": "Subtareas de {{title}}",
+		"listView": "Lista",
+		"nothingInProject": "Aún no hay nada vinculado de este proyecto",
+		"addFrom": "Añadir trabajo de {{name}}",
+		"startHint": "Aún no hay trabajo vinculado. Añade épicas o tareas de cualquier proyecto."
+	},
+	"actions": {
+		"cancel": "Cancelar",
+		"save": "Guardar",
+		"create": "Crear",
+		"edit": "Editar",
+		"delete": "Eliminar"
+	},
+	"pace": {
+		"time": "Tiempo",
+		"today": "Hoy",
+		"update": "Actualizar valor",
+		"setMetric": "Definir métrica",
+		"noMetric": "Aún no hay métrica de éxito",
+		"noStart": "Sin fecha de inicio",
+		"noTarget": "Sin fecha objetivo",
+		"ofTheWay": "{{percent}} % del camino",
+		"daysLeft_one": "Queda {{count}} día",
+		"daysOver_one": "{{count}} día de retraso",
+		"startsIn_one": "Empieza en {{count}} día",
+		"daysLeft_many": "Quedan {{count}} días",
+		"daysOver_many": "{{count}} días de retraso",
+		"startsIn_many": "Empieza en {{count}} días",
+		"daysLeft_other": "Quedan {{count}} días",
+		"daysOver_other": "{{count}} días de retraso",
+		"startsIn_other": "Empieza en {{count}} días"
+	}
+}

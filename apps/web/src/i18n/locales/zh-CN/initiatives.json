@@ -1,0 +1,124 @@
+{
+	"title": "举措",
+	"subtitle": "由多个项目的工作共同推动的成果",
+	"noPermission": "你无权访问举措。",
+	"loadError": "无法加载。",
+	"retry": "重试",
+	"loadMore": "加载更多",
+	"overdue": "已逾期",
+	"status": {
+		"proposed": "已提议",
+		"active": "进行中",
+		"paused": "已暂停",
+		"completed": "已完成",
+		"canceled": "已取消"
+	},
+	"fields": {
+		"title": "标题",
+		"status": "状态",
+		"owner": "负责人",
+		"noOwner": "无负责人",
+		"targetDate": "目标日期",
+		"description": "描述"
+	},
+	"metric": {
+		"title": "成功指标",
+		"name": "指标",
+		"namePlaceholder": "例如：回复率",
+		"unit": "单位",
+		"baseline": "基线",
+		"current": "当前值",
+		"target": "目标值",
+		"incomplete": "设置基线、当前值和目标值后即可查看进度。",
+		"updatedAt": "最近更新于 {{date}}",
+		"edit": "编辑指标"
+	},
+	"progress": {
+		"outcome": "成果",
+		"work": "工作",
+		"hidden": "已隐藏",
+		"tasksDone": "{{total}} 个任务中的 {{done}} 个"
+	},
+	"list": {
+		"new": "新建举措",
+		"viewLabel": "视图",
+		"views": {
+			"table": "表格",
+			"timeline": "时间线"
+		},
+		"allStatuses": "所有状态",
+		"anyOwner": "所有负责人",
+		"ownedByMe": "我负责的",
+		"empty": "暂无举措",
+		"emptyHint": "举措将多个项目的史诗和任务关联到一个可衡量的成果。"
+	},
+	"timeline": {
+		"initiativeColumn": "举措"
+	},
+	"form": {
+		"createTitle": "新建举措",
+		"editTitle": "编辑举措",
+		"titlePlaceholder": "举措标题",
+		"submit": "创建举措"
+	},
+	"detail": {
+		"notFound": "该举措不存在或你无法打开。",
+		"back": "返回举措列表",
+		"editDescription": "编辑描述",
+		"addDescription": "添加描述",
+		"linkedWork": "关联的工作",
+		"properties": "属性",
+		"progress": "进度",
+		"moreActions": "更多操作",
+		"noDescription": "暂无描述。"
+	},
+	"delete": {
+		"title": "删除举措？",
+		"description": "“{{title}}”将被删除。关联的任务仍保留在各自项目中。"
+	},
+	"work": {
+		"none": "尚无关联工作",
+		"allHidden": "关联的工作位于你无权查看的位置。",
+		"partial": "部分关联工作对你不可见，未计入统计。",
+		"removeProject": "移除 {{name}}",
+		"removeProjectHint": "同时取消关联该项目的任务",
+		"chooseProject": "选择项目",
+		"add": "添加工作",
+		"addHint": "关联史诗和任务。它们仍保留在各自项目中。",
+		"searchTasks": "搜索任务",
+		"noResults": "未找到任务",
+		"linked": "{{title}} 已关联",
+		"linkTask": "关联 {{title}}",
+		"unlink": "取消关联 {{title}}",
+		"task": "任务",
+		"assignees": "经办人",
+		"dueDate": "截止日期",
+		"done": "已完成",
+		"actions": "操作",
+		"subtasks": "{{title}} 的子任务",
+		"listView": "列表",
+		"nothingInProject": "尚未关联此项目的工作",
+		"addFrom": "添加 {{name}} 的工作",
+		"startHint": "尚未关联任何工作。可从任意项目添加史诗或任务。"
+	},
+	"actions": {
+		"cancel": "取消",
+		"save": "保存",
+		"create": "创建",
+		"edit": "编辑",
+		"delete": "删除"
+	},
+	"pace": {
+		"time": "时间",
+		"today": "今天",
+		"update": "更新数值",
+		"setMetric": "设置指标",
+		"noMetric": "尚无成功指标",
+		"noStart": "无开始日期",
+		"noTarget": "无目标日期",
+		"ofTheWay": "已完成 {{percent}}%",
+		"daysLeft_other": "还剩 {{count}} 天",
+		"daysOver_other": "逾期 {{count}} 天",
+		"startsIn_other": "{{count}} 天后开始"
+	}
+}

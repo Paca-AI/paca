@@ -106,6 +106,13 @@ interface GanttViewProps {
 	projectId?: string;
 	/** The project's task ID prefix (e.g. "PACA"); IDs fall back to "#n". */
 	taskIdPrefix?: string;
+	/** For rows from several projects: each row's own prefix. */
+	taskIdPrefixOf?: (task: Task) => string;
+	/** For rows from several projects: subtasks are loaded from the project of
+	 *  their parent, without a `projectId`. */
+	nestByTaskProject?: boolean;
+	/** The groups of `columnBy="project"`. */
+	projects?: { id: string; name: string }[];
 	/** The view's filters/sort, applied to the tasks listed under a parent. */
 	childFilters?: ChildTaskFilters;
 	/** Identifies the view for remembering which rows are expanded. */
@@ -134,7 +141,21 @@ interface GanttViewProps {
 	onDeleteTask?: (taskId: string) => void;
 	/** Saves new dates after a bar is dragged; rejects when the save fails.
 	 *  Absent when the user may not edit tasks, which makes the chart read-only. */
-	onRescheduleTask?: (taskId: string, update: DateUpdate) => Promise<unknown>;
+	onRescheduleTask?: (
+		taskId: string,
+		update: DateUpdate,
+		task: Task,
+	) => Promise<unknown>;
+	/** Narrows `canEdit` for dragging to some rows. */
+	canRescheduleTask?: (task: Task) => boolean;
+	/** Replaces the overdue rule (a due date before today). */
+	isOverdue?: (task: Task) => boolean;
+	/** For rows that are not tasks, or whose actions live elsewhere. */
+	hideContextMenu?: boolean;
+	/** Replaces the "Task" heading of the name column. */
+	columnLabel?: string;
+	/** Replaces the message shown when there are no rows. */
+	emptyLabel?: string;
 	/** The time scale; unset means the default zoom. */
 	zoom?: GanttZoom;
 	/** Remembers a zoom the user picked for this view. */
@@ -219,6 +240,14 @@ export function GanttView({
 	columnBy = "status",
 	viewConfig,
 	taskIdPrefix = "",
+	taskIdPrefixOf,
+	nestByTaskProject = false,
+	projects,
+	canRescheduleTask,
+	isOverdue,
+	hideContextMenu = false,
+	columnLabel,
+	emptyLabel,
 	canCreate = false,
 	canEdit = false,
 	manualSort = false,
@@ -247,7 +276,8 @@ export function GanttView({
 		viewKey,
 		subtaskMode === "expanded",
 	);
-	const nestable = !!projectId && subtaskMode !== "hidden";
+	const nestable =
+		(!!projectId || nestByTaskProject) && subtaskMode !== "hidden";
 	const [draggingId, setDraggingId] = useState<string | null>(null);
 	const [overGroupKey, setOverGroupKey] = useState<string | null>(null);
 	const [overTaskId, setOverTaskId] = useState<string | null>(null);
@@ -270,6 +300,8 @@ export function GanttView({
 	const showAssignee = visibleFields.includes("assignee");
 	const canReorder = manualSort && !!onReorderTask;
 	const canReschedule = canEdit && !!onRescheduleTask;
+	const mayReschedule = (task: Task) =>
+		canReschedule && (canRescheduleTask?.(task) ?? true);
 
 	const dragStartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -334,8 +366,16 @@ export function GanttView({
 	};
 
 	const viewCtx = useMemo(
-		() => ({ statuses, taskTypes, members, reporters, customFields, sprints }),
-		[statuses, taskTypes, members, reporters, customFields, sprints],
+		() => ({
+			statuses,
+			taskTypes,
+			members,
+			reporters,
+			customFields,
+			sprints,
+			projects,
+		}),
+		[statuses, taskTypes, members, reporters, customFields, sprints, projects],
 	);
 
 	// Drop targets must respect the view's status filter (as Board/List do),
@@ -486,7 +526,7 @@ export function GanttView({
 				const { [task.id]: _gone, ...rest } = prev;
 				return rest;
 			});
-		return onRescheduleTask(task.id, update).then(
+		return onRescheduleTask(task.id, update, task).then(
 			() => true,
 			(err: unknown) => {
 				dropPending();
@@ -532,7 +572,7 @@ export function GanttView({
 		span: TaskSpan,
 		mode: DragMode,
 	) => {
-		if (!canReschedule || e.button !== 0) return;
+		if (!mayReschedule(task) || e.button !== 0) return;
 		e.stopPropagation();
 		e.preventDefault();
 		(e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -677,7 +717,10 @@ export function GanttView({
 
 		const box = barBox(drawn, range, zoom);
 		const singleDate = !drawn.hasStart || !drawn.hasDue;
-		const overdue = drawn.hasDue && drawn.end < today;
+		const overdue = isOverdue
+			? isOverdue(task)
+			: drawn.hasDue && drawn.end < today;
+		const movable = mayReschedule(task);
 		const blockers = deps.violations.get(task.id);
 		const isDragging = liveDrag?.taskId === task.id;
 		const rangeLabel = t("layout.gantt.dateRangeTooltip", {
@@ -706,8 +749,7 @@ export function GanttView({
 		}
 		// Keep the handles mounted while dragging: unmounting the element that
 		// holds pointer capture would drop the drag when the bar gets narrow.
-		const resizable =
-			canReschedule && (isDragging || box.width >= MIN_RESIZABLE_PX);
+		const resizable = movable && (isDragging || box.width >= MIN_RESIZABLE_PX);
 
 		return (
 			<div
@@ -727,7 +769,7 @@ export function GanttView({
 						overdue ? "bg-destructive/55" : "bg-primary/55",
 						singleDate && "border border-primary/50 bg-primary/30",
 						blockers && "ring-2 ring-destructive/70",
-						canReschedule &&
+						movable &&
 							"cursor-grab touch-none select-none active:cursor-grabbing",
 						isDragging && "opacity-100 ring-2 ring-primary/60",
 					)}
@@ -776,6 +818,7 @@ export function GanttView({
 		const count = task.subtask_count ?? 0;
 		const isOpen = expansion.isExpanded(task.id);
 		const isSelected = selectable && selectedIds.has(task.id);
+		const prefix = taskIdPrefixOf?.(task) ?? taskIdPrefix;
 		const row = (
 			// biome-ignore lint/a11y/useSemanticElements: the chevron is a real button and cannot nest inside one
 			<div
@@ -853,10 +896,10 @@ export function GanttView({
 								type?.color ?? "oklch(var(--muted-foreground) / 0.25)",
 						}}
 					/>
-					{(taskIdPrefix || task.task_number > 0) && (
+					{(prefix || task.task_number > 0) && (
 						<span className="shrink-0 font-[JetBrains_Mono,monospace] text-xs font-semibold tracking-wide text-muted-foreground/90">
-							{taskIdPrefix
-								? `${taskIdPrefix}-${task.task_number}`
+							{prefix
+								? `${prefix}-${task.task_number}`
 								: `#${task.task_number}`}
 						</span>
 					)}
@@ -898,6 +941,7 @@ export function GanttView({
 				{renderChartCell(task)}
 			</div>
 		);
+		if (hideContextMenu) return row;
 		return (
 			<TaskContextMenu
 				task={task}
@@ -974,7 +1018,6 @@ export function GanttView({
 					{renderRowBody(task, 0)}
 				</div>
 				{nestable &&
-					projectId &&
 					expansion.isExpanded(task.id) &&
 					(task.subtask_count ?? 0) > 0 && (
 						<GanttChildRows
@@ -1093,7 +1136,7 @@ export function GanttView({
 						>
 							<CalendarDays className="size-3 text-muted-foreground/90" />
 							<span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground/90">
-								{t("layout.gantt.taskColumnLabel")}
+								{columnLabel ?? t("layout.gantt.taskColumnLabel")}
 							</span>
 						</div>
 
@@ -1175,7 +1218,7 @@ export function GanttView({
 							<div className="flex flex-col items-center py-20 text-muted-foreground/90">
 								<CalendarDays className="mb-2 size-7" />
 								<p className="text-sm font-medium">
-									{t("layout.gantt.noTasksToDisplay")}
+									{emptyLabel ?? t("layout.gantt.noTasksToDisplay")}
 								</p>
 							</div>
 						) : (
@@ -1336,7 +1379,8 @@ export function GanttView({
 
 // ─── Nested child rows ────────────────────────────────────────────────────────
 interface GanttChildRowsProps {
-	projectId: string;
+	/** Absent when each row belongs to its own project. */
+	projectId?: string;
 	parent: Task;
 	depth: number;
 	filters: ChildTaskFilters;
@@ -1358,7 +1402,11 @@ function GanttChildRows({
 }: GanttChildRowsProps) {
 	const { t } = useTranslation("projects");
 	const query = useInfiniteQuery(
-		childTasksInfiniteQueryOptions(projectId, parent.id, filters),
+		childTasksInfiniteQueryOptions(
+			projectId ?? parent.project_id,
+			parent.id,
+			filters,
+		),
 	);
 	const children = useMemo(
 		() => query.data?.pages.flatMap((p) => p.items) ?? [],

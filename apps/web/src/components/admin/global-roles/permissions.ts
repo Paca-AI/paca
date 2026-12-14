@@ -7,6 +7,7 @@ import {
 	Puzzle,
 	Settings,
 	Shield,
+	Target,
 	Users,
 } from "lucide-react";
 
@@ -107,6 +108,18 @@ export const KNOWN_PERMISSIONS = [
 		domain: "git",
 	},
 	{
+		key: "initiatives:read",
+		labelKey: "globalRoles.permissions.initiativesRead.label",
+		descriptionKey: "globalRoles.permissions.initiativesRead.description",
+		domain: "initiatives",
+	},
+	{
+		key: "initiatives:write",
+		labelKey: "globalRoles.permissions.initiativesWrite.label",
+		descriptionKey: "globalRoles.permissions.initiativesWrite.description",
+		domain: "initiatives",
+	},
+	{
 		key: "plugins:read",
 		labelKey: "globalRoles.permissions.pluginsRead.label",
 		descriptionKey: "globalRoles.permissions.pluginsRead.description",
@@ -169,6 +182,11 @@ export const PERMISSION_GROUPS = [
 		domain: "projects",
 		labelKey: "globalRoles.permissionGroups.projects",
 		Icon: FolderKanban,
+	},
+	{
+		domain: "initiatives",
+		labelKey: "globalRoles.permissionGroups.initiatives",
+		Icon: Target,
 	},
 	{
 		domain: "git",

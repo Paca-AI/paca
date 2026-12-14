@@ -32,7 +32,8 @@
 		"settings": "设置",
 		"changelog": "最新动态",
 		"activity": "动态",
-		"serviceAccounts": "服务账号"
+		"serviceAccounts": "服务账号",
+		"initiatives": "举措"
 	},
 	"projectSwitcher": {
 		"projects": "项目",

@@ -329,6 +329,14 @@
 			"settingsSecurityWrite": {
 				"label": "Gérer la sécurité de connexion",
 				"description": "Définit qui doit utiliser la validation en deux étapes et quelles adresses IP peuvent se connecter, et réinitialise la validation en deux étapes d'une autre personne. Retirer cette protection d'un compte revient à en prendre le contrôle : traitez-le comme un accès administrateur complet."
+			},
+			"initiativesRead": {
+				"label": "Voir les initiatives",
+				"description": "Voir les initiatives. Le travail lié suit les permissions de chaque projet."
+			},
+			"initiativesWrite": {
+				"label": "Gérer les initiatives",
+				"description": "Créer, modifier et supprimer des initiatives et y lier du travail"
 			}
 		},
 		"permissionGroups": {
@@ -339,7 +347,8 @@
 			"plugins": "Plugins",
 			"settings": "Paramètres",
 			"serviceAccounts": "Comptes de service",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "Initiatives"
 		},
 		"defaultDialog": {
 			"title": "Définir le rôle par défaut",

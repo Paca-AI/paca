@@ -329,6 +329,14 @@
 			"settingsSecurityWrite": {
 				"label": "Gerenciar a segurança de login",
 				"description": "Define quem deve usar a verificação em duas etapas e de quais endereços IP é possível entrar, e redefine a verificação em duas etapas de outra pessoa. Remover essa proteção de uma conta equivale a assumir o controle dela, então trate como acesso total de administrador."
+			},
+			"initiativesRead": {
+				"label": "Ver iniciativas",
+				"description": "Ver as iniciativas. O trabalho vinculado segue as permissões de cada projeto."
+			},
+			"initiativesWrite": {
+				"label": "Gerenciar iniciativas",
+				"description": "Criar, editar e excluir iniciativas e vincular trabalho a elas"
 			}
 		},
 		"permissionGroups": {
@@ -339,7 +347,8 @@
 			"plugins": "Plugins",
 			"settings": "Configurações",
 			"serviceAccounts": "Contas de serviço",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "Iniciativas"
 		},
 		"defaultDialog": {
 			"title": "Definir função padrão",

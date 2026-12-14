@@ -32,7 +32,8 @@
 		"settings": "設定",
 		"changelog": "最新消息",
 		"activity": "活動",
-		"serviceAccounts": "服務帳號"
+		"serviceAccounts": "服務帳號",
+		"initiatives": "舉措"
 	},
 	"projectSwitcher": {
 		"projects": "專案",

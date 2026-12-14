@@ -77,7 +77,8 @@
 				"teamMember": "Thành viên nhóm",
 				"memberRoles": "Vai trò thành viên",
 				"memberDescription": "Mô tả thành viên",
-				"generic": "Mục"
+				"generic": "Mục",
+				"initiative": "Sáng kiến"
 			}
 		},
 		"copyFailed": "Không thể sao chép vào bộ nhớ tạm",

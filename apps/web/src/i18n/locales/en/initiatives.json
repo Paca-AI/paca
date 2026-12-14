@@ -1,0 +1,127 @@
+{
+	"title": "Initiatives",
+	"subtitle": "Outcomes that work in several projects contributes to",
+	"noPermission": "You do not have access to initiatives.",
+	"loadError": "Could not load this.",
+	"retry": "Try again",
+	"loadMore": "Load more",
+	"overdue": "Overdue",
+	"status": {
+		"proposed": "Proposed",
+		"active": "Active",
+		"paused": "Paused",
+		"completed": "Completed",
+		"canceled": "Canceled"
+	},
+	"fields": {
+		"title": "Title",
+		"status": "Status",
+		"owner": "Owner",
+		"noOwner": "No owner",
+		"targetDate": "Target date",
+		"description": "Description"
+	},
+	"metric": {
+		"title": "Success metric",
+		"name": "Metric",
+		"namePlaceholder": "For example, reply rate",
+		"unit": "Unit",
+		"baseline": "Baseline",
+		"current": "Current",
+		"target": "Target",
+		"incomplete": "Set the baseline, current and target values to see progress.",
+		"updatedAt": "Last updated {{date}}",
+		"edit": "Edit metric"
+	},
+	"progress": {
+		"outcome": "Outcome",
+		"work": "Work",
+		"hidden": "Hidden",
+		"tasksDone": "{{done}} of {{total}} tasks"
+	},
+	"list": {
+		"new": "New initiative",
+		"viewLabel": "View",
+		"views": {
+			"table": "Table",
+			"timeline": "Timeline"
+		},
+		"allStatuses": "All statuses",
+		"anyOwner": "Any owner",
+		"ownedByMe": "Owned by me",
+		"empty": "No initiatives yet",
+		"emptyHint": "An initiative ties epics and tasks from several projects to one measurable outcome."
+	},
+	"timeline": {
+		"initiativeColumn": "Initiative"
+	},
+	"form": {
+		"createTitle": "New initiative",
+		"editTitle": "Edit initiative",
+		"titlePlaceholder": "Initiative title",
+		"submit": "Create initiative"
+	},
+	"detail": {
+		"notFound": "This initiative does not exist or you cannot open it.",
+		"back": "Back to initiatives",
+		"editDescription": "Edit description",
+		"addDescription": "Add a description",
+		"linkedWork": "Linked work",
+		"properties": "Properties",
+		"progress": "Progress",
+		"moreActions": "More actions",
+		"noDescription": "No description yet."
+	},
+	"delete": {
+		"title": "Delete initiative?",
+		"description": "\"{{title}}\" will be deleted. The linked tasks stay in their projects."
+	},
+	"work": {
+		"none": "No linked work yet",
+		"allHidden": "The linked work is in places you cannot see.",
+		"partial": "Some linked work is hidden from you and is not counted.",
+		"removeProject": "Remove {{name}}",
+		"removeProjectHint": "Also unlinks this project's tasks",
+		"chooseProject": "Choose a project",
+		"add": "Add work",
+		"addHint": "Link epics and tasks. They stay in their own project.",
+		"searchTasks": "Search tasks",
+		"noResults": "No tasks found",
+		"linked": "{{title}} is linked",
+		"linkTask": "Link {{title}}",
+		"unlink": "Unlink {{title}}",
+		"task": "Task",
+		"assignees": "Assignees",
+		"dueDate": "Due date",
+		"done": "Done",
+		"actions": "Actions",
+		"subtasks": "Subtasks of {{title}}",
+		"listView": "List",
+		"nothingInProject": "Nothing linked from this project yet",
+		"addFrom": "Add work from {{name}}",
+		"startHint": "No work linked yet. Add epics or tasks from any project."
+	},
+	"actions": {
+		"cancel": "Cancel",
+		"save": "Save",
+		"create": "Create",
+		"edit": "Edit",
+		"delete": "Delete"
+	},
+	"pace": {
+		"time": "Time",
+		"today": "Today",
+		"update": "Update value",
+		"setMetric": "Set a metric",
+		"noMetric": "No success metric yet",
+		"noStart": "No start date",
+		"noTarget": "No target date",
+		"ofTheWay": "{{percent}}% of the way",
+		"daysLeft_one": "{{count}} day left",
+		"daysOver_one": "{{count}} day overdue",
+		"startsIn_one": "Starts in {{count}} day",
+		"daysLeft_other": "{{count}} days left",
+		"daysOver_other": "{{count}} days overdue",
+		"startsIn_other": "Starts in {{count}} days"
+	}
+}

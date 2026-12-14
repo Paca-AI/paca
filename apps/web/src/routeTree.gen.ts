@@ -19,12 +19,14 @@ import { Route as AuthenticatedConversationsRouteImport } from './routes/_authen
 import { Route as AuthenticatedTaskKeyRouteImport } from './routes/_authenticated/$taskKey'
 import { Route as AuthenticatedAccountRouteRouteImport } from './routes/_authenticated/account/route'
 import { Route as AuthenticatedMyWorkIndexRouteImport } from './routes/_authenticated/my-work/index'
+import { Route as AuthenticatedInitiativesIndexRouteImport } from './routes/_authenticated/initiatives/index'
 import { Route as AuthenticatedHomeIndexRouteImport } from './routes/_authenticated/home/index'
 import { Route as AuthenticatedFilesIndexRouteImport } from './routes/_authenticated/files/index'
 import { Route as AuthenticatedConversationsIndexRouteImport } from './routes/_authenticated/conversations/index'
 import { Route as AuthenticatedAccountIndexRouteImport } from './routes/_authenticated/account/index'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects/$projectId'
 import { Route as AuthenticatedOauthConsentRouteImport } from './routes/_authenticated/oauth/consent'
+import { Route as AuthenticatedInitiativesInitiativeIdRouteImport } from './routes/_authenticated/initiatives/$initiativeId'
 import { Route as AuthenticatedFilesTrashRouteImport } from './routes/_authenticated/files/trash'
 import { Route as AuthenticatedFilesStarredRouteImport } from './routes/_authenticated/files/starred'
 import { Route as AuthenticatedFilesRecentRouteImport } from './routes/_authenticated/files/recent'
@@ -125,6 +127,12 @@ const AuthenticatedMyWorkIndexRoute =
     path: '/my-work/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedInitiativesIndexRoute =
+  AuthenticatedInitiativesIndexRouteImport.update({
+    id: '/initiatives/',
+    path: '/initiatives/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedHomeIndexRoute = AuthenticatedHomeIndexRouteImport.update({
   id: '/home/',
   path: '/home/',
@@ -157,6 +165,12 @@ const AuthenticatedOauthConsentRoute =
   AuthenticatedOauthConsentRouteImport.update({
     id: '/oauth/consent',
     path: '/oauth/consent',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedInitiativesInitiativeIdRoute =
+  AuthenticatedInitiativesInitiativeIdRouteImport.update({
+    id: '/initiatives/$initiativeId',
+    path: '/initiatives/$initiativeId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedFilesTrashRoute = AuthenticatedFilesTrashRouteImport.update({
@@ -467,12 +481,14 @@ export interface FileRoutesByFullPath {
   '/files/recent': typeof AuthenticatedFilesRecentRoute
   '/files/starred': typeof AuthenticatedFilesStarredRoute
   '/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
   '/account/': typeof AuthenticatedAccountIndexRoute
   '/conversations/': typeof AuthenticatedConversationsIndexRoute
   '/files/': typeof AuthenticatedFilesIndexRoute
   '/home/': typeof AuthenticatedHomeIndexRoute
+  '/initiatives/': typeof AuthenticatedInitiativesIndexRoute
   '/my-work/': typeof AuthenticatedMyWorkIndexRoute
   '/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
@@ -529,11 +545,13 @@ export interface FileRoutesByTo {
   '/files/recent': typeof AuthenticatedFilesRecentRoute
   '/files/starred': typeof AuthenticatedFilesStarredRoute
   '/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/account': typeof AuthenticatedAccountIndexRoute
   '/conversations': typeof AuthenticatedConversationsIndexRoute
   '/files': typeof AuthenticatedFilesIndexRoute
   '/home': typeof AuthenticatedHomeIndexRoute
+  '/initiatives': typeof AuthenticatedInitiativesIndexRoute
   '/my-work': typeof AuthenticatedMyWorkIndexRoute
   '/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
@@ -593,12 +611,14 @@ export interface FileRoutesById {
   '/_authenticated/files/recent': typeof AuthenticatedFilesRecentRoute
   '/_authenticated/files/starred': typeof AuthenticatedFilesStarredRoute
   '/_authenticated/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/_authenticated/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/_authenticated/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
   '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
   '/_authenticated/conversations/': typeof AuthenticatedConversationsIndexRoute
   '/_authenticated/files/': typeof AuthenticatedFilesIndexRoute
   '/_authenticated/home/': typeof AuthenticatedHomeIndexRoute
+  '/_authenticated/initiatives/': typeof AuthenticatedInitiativesIndexRoute
   '/_authenticated/my-work/': typeof AuthenticatedMyWorkIndexRoute
   '/_authenticated/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/_authenticated/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
@@ -659,12 +679,14 @@ export interface FileRouteTypes {
     | '/files/recent'
     | '/files/starred'
     | '/files/trash'
+    | '/initiatives/$initiativeId'
     | '/oauth/consent'
     | '/projects/$projectId'
     | '/account/'
     | '/conversations/'
     | '/files/'
     | '/home/'
+    | '/initiatives/'
     | '/my-work/'
     | '/git/setup/callback'
     | '/plugin-pages/$pluginId/$slug'
@@ -721,11 +743,13 @@ export interface FileRouteTypes {
     | '/files/recent'
     | '/files/starred'
     | '/files/trash'
+    | '/initiatives/$initiativeId'
     | '/oauth/consent'
     | '/account'
     | '/conversations'
     | '/files'
     | '/home'
+    | '/initiatives'
     | '/my-work'
     | '/git/setup/callback'
     | '/plugin-pages/$pluginId/$slug'
@@ -784,12 +808,14 @@ export interface FileRouteTypes {
     | '/_authenticated/files/recent'
     | '/_authenticated/files/starred'
     | '/_authenticated/files/trash'
+    | '/_authenticated/initiatives/$initiativeId'
     | '/_authenticated/oauth/consent'
     | '/_authenticated/projects/$projectId'
     | '/_authenticated/account/'
     | '/_authenticated/conversations/'
     | '/_authenticated/files/'
     | '/_authenticated/home/'
+    | '/_authenticated/initiatives/'
     | '/_authenticated/my-work/'
     | '/_authenticated/git/setup/callback'
     | '/_authenticated/plugin-pages/$pluginId/$slug'
@@ -914,6 +940,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMyWorkIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/initiatives/': {
+      id: '/_authenticated/initiatives/'
+      path: '/initiatives'
+      fullPath: '/initiatives/'
+      preLoaderRoute: typeof AuthenticatedInitiativesIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/home/': {
       id: '/_authenticated/home/'
       path: '/home'
@@ -954,6 +987,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/consent'
       fullPath: '/oauth/consent'
       preLoaderRoute: typeof AuthenticatedOauthConsentRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/initiatives/$initiativeId': {
+      id: '/_authenticated/initiatives/$initiativeId'
+      path: '/initiatives/$initiativeId'
+      fullPath: '/initiatives/$initiativeId'
+      preLoaderRoute: typeof AuthenticatedInitiativesInitiativeIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/files/trash': {
@@ -1440,10 +1480,12 @@ interface AuthenticatedRouteChildren {
   AuthenticatedFilesRecentRoute: typeof AuthenticatedFilesRecentRoute
   AuthenticatedFilesStarredRoute: typeof AuthenticatedFilesStarredRoute
   AuthenticatedFilesTrashRoute: typeof AuthenticatedFilesTrashRoute
+  AuthenticatedInitiativesInitiativeIdRoute: typeof AuthenticatedInitiativesInitiativeIdRoute
   AuthenticatedOauthConsentRoute: typeof AuthenticatedOauthConsentRoute
   AuthenticatedProjectsProjectIdRoute: typeof AuthenticatedProjectsProjectIdRouteWithChildren
   AuthenticatedFilesIndexRoute: typeof AuthenticatedFilesIndexRoute
   AuthenticatedHomeIndexRoute: typeof AuthenticatedHomeIndexRoute
+  AuthenticatedInitiativesIndexRoute: typeof AuthenticatedInitiativesIndexRoute
   AuthenticatedMyWorkIndexRoute: typeof AuthenticatedMyWorkIndexRoute
   AuthenticatedGitSetupCallbackRoute: typeof AuthenticatedGitSetupCallbackRoute
   AuthenticatedPluginPagesPluginIdSlugRoute: typeof AuthenticatedPluginPagesPluginIdSlugRoute
@@ -1466,11 +1508,14 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedFilesRecentRoute: AuthenticatedFilesRecentRoute,
   AuthenticatedFilesStarredRoute: AuthenticatedFilesStarredRoute,
   AuthenticatedFilesTrashRoute: AuthenticatedFilesTrashRoute,
+  AuthenticatedInitiativesInitiativeIdRoute:
+    AuthenticatedInitiativesInitiativeIdRoute,
   AuthenticatedOauthConsentRoute: AuthenticatedOauthConsentRoute,
   AuthenticatedProjectsProjectIdRoute:
     AuthenticatedProjectsProjectIdRouteWithChildren,
   AuthenticatedFilesIndexRoute: AuthenticatedFilesIndexRoute,
   AuthenticatedHomeIndexRoute: AuthenticatedHomeIndexRoute,
+  AuthenticatedInitiativesIndexRoute: AuthenticatedInitiativesIndexRoute,
   AuthenticatedMyWorkIndexRoute: AuthenticatedMyWorkIndexRoute,
   AuthenticatedGitSetupCallbackRoute: AuthenticatedGitSetupCallbackRoute,
   AuthenticatedPluginPagesPluginIdSlugRoute:

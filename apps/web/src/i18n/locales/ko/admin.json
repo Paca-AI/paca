@@ -329,6 +329,14 @@
 			"settingsSecurityWrite": {
 				"label": "로그인 보안 관리",
 				"description": "2단계 인증을 사용해야 하는 대상과 로그인을 허용할 IP 주소를 설정하고, 다른 사람의 2단계 인증을 초기화합니다. 계정에서 이 보호를 제거하는 것은 계정을 탈취하는 것과 같으므로 전체 관리자 권한처럼 취급하세요."
+			},
+			"initiativesRead": {
+				"label": "이니셔티브 보기",
+				"description": "이니셔티브를 봅니다. 연결된 작업은 각 프로젝트의 권한을 따릅니다."
+			},
+			"initiativesWrite": {
+				"label": "이니셔티브 관리",
+				"description": "이니셔티브를 만들고 편집·삭제하며 작업을 연결합니다"
 			}
 		},
 		"permissionGroups": {
@@ -339,7 +347,8 @@
 			"plugins": "플러그인",
 			"settings": "설정",
 			"serviceAccounts": "서비스 계정",
-			"git": "Git"
+			"git": "Git",
+			"initiatives": "이니셔티브"
 		},
 		"defaultDialog": {
 			"title": "기본 역할 설정",

@@ -39,6 +39,8 @@ export interface ViewContext {
 	reporters?: ProjectMember[];
 	customFields: CustomFieldDefinition[];
 	sprints?: Sprint[];
+	/** The groups of columnBy "project". */
+	projects?: { id: string; name: string }[];
 	/**
 	 * The columns the API lists for a column_by whose columns come from the data
 	 * (assignee, reporter, tags, free-valued custom fields — see
@@ -125,6 +127,15 @@ export function getColumnGroupDefs(
 				color: s.color ?? undefined,
 				fieldValue: s.id,
 			}));
+	}
+
+	// Rows of several projects (an initiative's timeline).
+	if (columnBy === "project") {
+		return (ctx.projects ?? []).map((p) => ({
+			key: p.id,
+			label: p.name,
+			fieldValue: p.id,
+		}));
 	}
 
 	if (columnBy === "sprint") {
@@ -334,6 +345,9 @@ export function getTaskColumnKeys(
 ): string[] {
 	if (!columnBy || columnBy === "status") {
 		return [task.status_id ?? "__none"];
+	}
+	if (columnBy === "project") {
+		return [task.project_id];
 	}
 	if (columnBy === "sprint") {
 		return [task.sprint_id ?? "__backlog"];

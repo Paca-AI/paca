@@ -362,10 +362,14 @@ describe("GanttView rescheduling", () => {
 
 		await act(async () => pointerDrag(barOf("t1") as HTMLElement, 85));
 
-		expect(onRescheduleTask).toHaveBeenCalledWith("t1", {
-			start_date: "2026-03-12T00:00:00Z",
-			due_date: "2026-03-14T00:00:00Z",
-		});
+		expect(onRescheduleTask).toHaveBeenCalledWith(
+			"t1",
+			{
+				start_date: "2026-03-12T00:00:00Z",
+				due_date: "2026-03-14T00:00:00Z",
+			},
+			expect.objectContaining({ id: "t1" }),
+		);
 	});
 
 	it("drags an edge to change only that date", async () => {
@@ -380,9 +384,13 @@ describe("GanttView rescheduling", () => {
 				bar,
 			),
 		);
-		expect(onRescheduleTask).toHaveBeenLastCalledWith("t1", {
-			due_date: "2026-03-13T00:00:00Z",
-		});
+		expect(onRescheduleTask).toHaveBeenLastCalledWith(
+			"t1",
+			{
+				due_date: "2026-03-13T00:00:00Z",
+			},
+			expect.objectContaining({ id: "t1" }),
+		);
 
 		await act(async () =>
 			pointerDrag(
@@ -391,9 +399,13 @@ describe("GanttView rescheduling", () => {
 				bar,
 			),
 		);
-		expect(onRescheduleTask).toHaveBeenLastCalledWith("t1", {
-			start_date: "2026-03-08T00:00:00Z",
-		});
+		expect(onRescheduleTask).toHaveBeenLastCalledWith(
+			"t1",
+			{
+				start_date: "2026-03-08T00:00:00Z",
+			},
+			expect.objectContaining({ id: "t1" }),
+		);
 	});
 
 	it("keeps the edge handle while a drag shrinks the bar below the handle size", async () => {
@@ -415,9 +427,13 @@ describe("GanttView rescheduling", () => {
 			fireEvent.pointerUp(bar, { pointerId: 1, clientX: 106 }),
 		);
 
-		expect(onRescheduleTask).toHaveBeenCalledWith("t1", {
-			start_date: "2026-03-11T00:00:00Z",
-		});
+		expect(onRescheduleTask).toHaveBeenCalledWith(
+			"t1",
+			{
+				start_date: "2026-03-11T00:00:00Z",
+			},
+			expect.objectContaining({ id: "t1" }),
+		);
 	});
 
 	it("shows the new dates while saving and offers an undo", async () => {
@@ -439,10 +455,14 @@ describe("GanttView rescheduling", () => {
 		const { actionProps } = toastAdd.mock.calls[0][0];
 
 		await act(async () => actionProps.onClick());
-		expect(onRescheduleTask).toHaveBeenLastCalledWith("t1", {
-			start_date: "2026-03-10T00:00:00Z",
-			due_date: "2026-03-12T00:00:00Z",
-		});
+		expect(onRescheduleTask).toHaveBeenLastCalledWith(
+			"t1",
+			{
+				start_date: "2026-03-10T00:00:00Z",
+				due_date: "2026-03-12T00:00:00Z",
+			},
+			expect.objectContaining({ id: "t1" }),
+		);
 	});
 
 	it("puts the bar back and reports the error when the save fails", async () => {
