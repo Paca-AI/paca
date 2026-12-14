@@ -359,4 +359,20 @@ describe("markdownToBlocknote", () => {
 		const back = blocknoteToMarkdown(blocks);
 		expect(back.trim()).toContain("Simple paragraph");
 	});
+
+	it("keeps a pipe inside a table cell escaped on a markdown round trip (#968)", () => {
+		const md = [
+			"| h1 | h2 |",
+			"| --- | --- |",
+			"| a | b |",
+			"| x \\| y | z |",
+			"| `p\\|q` | [l\\|k](https://e.com) |",
+		].join("\n");
+		const out = blocknoteToMarkdown(markdownToBlocknote(md));
+		expect(out).toContain("x \\| y");
+		expect(out).toContain("`p\\|q`");
+		expect(out).toContain("[l\\|k](https://e.com)");
+		// stable: a second pass keeps the same 2-column rows
+		expect(blocknoteToMarkdown(markdownToBlocknote(out))).toBe(out);
+	});
 });
