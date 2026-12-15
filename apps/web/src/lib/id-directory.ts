@@ -1,9 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import {
-	isSignedUrl,
-	isSignedUrlNearExpiry,
-	SIGNED_URL_KEEP_MS,
-} from "./avatar-url";
+import { recordState, shouldReplaceExisting } from "./id-directory-state";
 
 // How long a resolved item is served without refreshing it, and how long to
 // wait before retrying ids whose lookup failed.
@@ -29,21 +25,6 @@ interface Entry<T> {
 // is unchanged: swapping it in would change every <img src> that shows it and
 // make the browser fetch each avatar again. The kept URL is replaced once it
 // is this old, well before the signature (an hour) expires.
-
-interface RecordState {
-	serialized: string;
-	signedUrlExpiresSoon: boolean;
-}
-
-function recordState(value: unknown, now: number): RecordState {
-	let signedUrlExpiresSoon = false;
-	const serialized = JSON.stringify(value, (_key, v) => {
-		if (typeof v !== "string" || !isSignedUrl(v)) return v;
-		if (isSignedUrlNearExpiry(v, now)) signedUrlExpiresSoon = true;
-		return v.split("?")[0];
-	});
-	return { serialized, signedUrlExpiresSoon };
-}
 
 /** Resolves ids to records without loading whole lists: ids asked for while
  *  rendering are collected and fetched in batches through a list endpoint's
@@ -123,11 +104,7 @@ export class IdDirectory<T> {
 			// load would redraw the whole board.
 			if (existing?.item != null) {
 				const current = recordState(existing.item, now);
-				if (
-					!current.signedUrlExpiresSoon &&
-					now - existing.itemAt < SIGNED_URL_KEEP_MS &&
-					current.serialized === incoming.serialized
-				) {
+				if (!shouldReplaceExisting(current, incoming, existing.itemAt, now)) {
 					existing.at = now;
 					continue;
 				}

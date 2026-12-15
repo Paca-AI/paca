@@ -37,6 +37,11 @@ function signedAtOf(url: string): number | null {
 	return Number.isNaN(t) ? null : t;
 }
 
+/** When the URL was signed (from X-Amz-Date), or null if unreadable. */
+export function signedUrlSignedAt(url: string): number | null {
+	return isSignedUrl(url) ? signedAtOf(url) : null;
+}
+
 /** When the URL stops being valid, or Infinity when its dates are unreadable. */
 function expiresAtOf(url: string, signedAt: number | null): number {
 	if (signedAt === null) return Number.POSITIVE_INFINITY;
