@@ -18,6 +18,9 @@ type Publisher struct {
 	// eventStreamMaxLen approximately caps StreamAgentEvents; 0 means
 	// unbounded. See WithEventStreamMaxLen.
 	eventStreamMaxLen int64
+	// statusStreamMaxLen approximately caps StreamAgentConversationStatus;
+	// 0 means unbounded. See WithStatusStreamMaxLen.
+	statusStreamMaxLen int64
 }
 
 // DefaultEventStreamMaxLen is how many entries StreamAgentEvents is
@@ -32,6 +35,13 @@ type Publisher struct {
 // event volume) can have unread entries trimmed; the default leaves ample
 // headroom for that.
 const DefaultEventStreamMaxLen = 100_000
+
+// DefaultStatusStreamMaxLen is how many entries StreamAgentConversationStatus
+// is approximately capped to when a Publisher is built without
+// WithStatusStreamMaxLen. The stream records terminal conversation transitions
+// consumed by services/api (e.g. automation resume); 50,000 entries provides
+// ample headroom for lagging consumer groups while preventing unbounded growth.
+const DefaultStatusStreamMaxLen = 50_000
 
 // PublisherOption configures a Publisher.
 type PublisherOption func(*Publisher)
@@ -49,9 +59,26 @@ func WithEventStreamMaxLen(n int64) PublisherOption {
 	}
 }
 
+// WithStatusStreamMaxLen sets the approximate maximum length of
+// StreamAgentConversationStatus. Valkey trims in whole macro-nodes
+// (`XADD … MAXLEN ~`), so the stream may briefly exceed n by up to one node's
+// worth of entries. n <= 0 disables trimming entirely.
+func WithStatusStreamMaxLen(n int64) PublisherOption {
+	return func(p *Publisher) {
+		if n < 0 {
+			n = 0
+		}
+		p.statusStreamMaxLen = n
+	}
+}
+
 // NewPublisher builds a Publisher writing through the given Valkey client.
 func NewPublisher(client *redis.Client, opts ...PublisherOption) *Publisher {
-	p := &Publisher{client: client, eventStreamMaxLen: DefaultEventStreamMaxLen}
+	p := &Publisher{
+		client:             client,
+		eventStreamMaxLen:  DefaultEventStreamMaxLen,
+		statusStreamMaxLen: DefaultStatusStreamMaxLen,
+	}
 	for _, opt := range opts {
 		opt(p)
 	}
@@ -179,6 +206,8 @@ func (p *Publisher) PublishConversationStatus(ctx context.Context, conversationI
 			"conversation_id": conversationID.String(),
 			"status":          status,
 		},
+		MaxLen: p.statusStreamMaxLen,
+		Approx: p.statusStreamMaxLen > 0,
 	}).Err(); err != nil {
 		return fmt.Errorf("messaging: publish conversation status for %s: %w", conversationID, err)
 	}
