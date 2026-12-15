@@ -169,8 +169,12 @@ func (s *Service) addAgentMember(ctx context.Context, projectID, agentID uuid.UU
 		return nil, err
 	}
 
-	if existing, err := s.agents.FindAgentByHandle(ctx, projectID, agent.Handle); err == nil && existing.ID != agentID {
+	existing, err := s.agents.FindAgentByHandle(ctx, projectID, agent.Handle)
+	if err == nil && existing.ID != agentID {
 		return nil, projectdom.ErrAgentHandleConflict
+	}
+	if err != nil && !errors.Is(err, agentdom.ErrAgentNotFound) {
+		return nil, err
 	}
 
 	memberID := uuid.New()

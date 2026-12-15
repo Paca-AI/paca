@@ -334,6 +334,10 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeProjectMemberNotFound
 	case errors.Is(err, projectdom.ErrMemberAlreadyAdded):
 		return http.StatusConflict, apierr.CodeProjectMemberAlreadyAdded
+	case errors.Is(err, projectdom.ErrAgentHandleConflict):
+		return http.StatusConflict, apierr.CodeProjectAgentHandleConflict
+	case errors.Is(err, projectdom.ErrAgentNotInvitable):
+		return http.StatusConflict, apierr.CodeProjectAgentNotInvitable
 	case errors.Is(err, taskdom.ErrVersionConflict), errors.Is(err, sprintdom.ErrVersionConflict), errors.Is(err, docdom.ErrVersionConflict):
 		return http.StatusPreconditionFailed, apierr.CodeVersionConflict
 	case errors.Is(err, taskdom.ErrTaskNotFound):
@@ -823,7 +827,9 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusBadRequest
 	case apierr.CodeProjectMemberNotFound:
 		return http.StatusNotFound
-	case apierr.CodeProjectMemberAlreadyAdded:
+	case apierr.CodeProjectMemberAlreadyAdded,
+		apierr.CodeProjectAgentHandleConflict,
+		apierr.CodeProjectAgentNotInvitable:
 		return http.StatusConflict
 	case apierr.CodeProjectMembershipRequired:
 		return http.StatusForbidden

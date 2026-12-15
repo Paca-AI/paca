@@ -1660,7 +1660,10 @@
 				"addFailed": "新增成員失敗，請再試一次。",
 				"alreadyAdded": "此使用者或代理人已是專案成員。",
 				"roleForbidden": "您沒有權限指派其中一個角色。",
-				"roleNotFound": "該角色已不存在，請選擇其他角色。"
+				"roleNotFound": "該角色已不存在，請選擇其他角色。",
+				"handleConflict": "此專案中已存在 handle 為 @{{handle}} 的代理人。請選擇其他代理人，或修改現有代理人的 handle。",
+				"agentNotInvitable": "只有全域代理人可以新增至專案。",
+				"agentNotAllowed": "此代理人不允許加入此專案。"
 			},
 			"modeServiceAccount": "服務帳號",
 			"serviceAccountLabel": "服務帳號",

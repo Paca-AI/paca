@@ -1653,7 +1653,10 @@
 				"addFailed": "Échec de l'ajout du membre. Veuillez réessayer.",
 				"alreadyAdded": "Cet utilisateur ou agent est déjà membre du projet.",
 				"roleForbidden": "Vous n'avez pas l'autorisation d'attribuer l'un de ces rôles.",
-				"roleNotFound": "Ce rôle n'existe plus. Veuillez choisir un autre rôle."
+				"roleNotFound": "Ce rôle n'existe plus. Veuillez choisir un autre rôle.",
+				"handleConflict": "Un agent avec le handle @{{handle}} existe déjà dans ce projet. Choisissez un autre agent ou modifiez le handle de l'agent existant.",
+				"agentNotInvitable": "Seuls les agents globaux peuvent être ajoutés à un projet.",
+				"agentNotAllowed": "Cet agent n'est pas autorisé dans ce projet."
 			},
 			"modeUser": "Utilisateur",
 			"modeAgent": "Agent IA",

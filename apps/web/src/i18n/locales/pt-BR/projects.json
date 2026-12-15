@@ -1653,7 +1653,10 @@
 				"addFailed": "Falha ao adicionar o membro. Tente novamente.",
 				"alreadyAdded": "Este usuário ou agente já é membro do projeto.",
 				"roleForbidden": "Você não tem permissão para atribuir um desses papéis.",
-				"roleNotFound": "Esse papel não existe mais. Escolha outro papel."
+				"roleNotFound": "Esse papel não existe mais. Escolha outro papel.",
+				"handleConflict": "Já existe um agente com o handle @{{handle}} neste projeto. Escolha outro agente ou altere o handle do agente existente.",
+				"agentNotInvitable": "Somente agentes globais podem ser adicionados a um projeto.",
+				"agentNotAllowed": "Este agente não é permitido neste projeto."
 			},
 			"modeUser": "Usuário",
 			"modeAgent": "Agente de IA",

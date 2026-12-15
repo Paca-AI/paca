@@ -1651,7 +1651,10 @@
 				"addFailed": "添加成员失败，请重试。",
 				"alreadyAdded": "该用户或智能体已是该项目的成员。",
 				"roleForbidden": "你没有权限分配其中某个角色。",
-				"roleNotFound": "该角色已不存在，请选择其他角色。"
+				"roleNotFound": "该角色已不存在，请选择其他角色。",
+				"handleConflict": "此项目中已存在 handle 为 @{{handle}} 的智能体。请选择其他智能体，或修改现有智能体的 handle。",
+				"agentNotInvitable": "只有全局智能体可以添加到项目。",
+				"agentNotAllowed": "此智能体不允许加入此项目。"
 			},
 			"modeUser": "用户",
 			"modeAgent": "AI 智能体",
