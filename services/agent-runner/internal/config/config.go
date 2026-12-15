@@ -14,6 +14,10 @@ import (
 // must equal messaging.DefaultEventStreamMaxLen (config_test.go checks).
 const DefaultEventStreamMaxLen = 100_000
 
+// DefaultStatusStreamMaxLen is the default for Settings.StatusStreamMaxLen. It
+// must equal messaging.DefaultStatusStreamMaxLen (config_test.go checks).
+const DefaultStatusStreamMaxLen = 50_000
+
 // Settings holds agent-runner's process configuration, loaded once from
 // the environment at startup.
 type Settings struct {
@@ -73,6 +77,11 @@ type Settings struct {
 	// unread entries trimmed. 0 disables trimming. Defaults to
 	// DefaultEventStreamMaxLen.
 	EventStreamMaxLen int64
+
+	// StatusStreamMaxLen is the approximate maximum length of the
+	// paca:agent:conversation_status Valkey stream (AGENT_STATUS_STREAM_MAXLEN).
+	// 0 disables trimming. Defaults to DefaultStatusStreamMaxLen.
+	StatusStreamMaxLen int64
 
 	// HTTPAddr is the address internal/acpbridge.Server listens on, serving
 	// /agent-bridge/ws, /agent-bridge/status/*, /agent-bridge/disconnect/*,
@@ -240,6 +249,15 @@ func Load() (Settings, error) {
 			return Settings{}, fmt.Errorf("config: AGENT_EVENTS_STREAM_MAXLEN must be a non-negative integer (0 disables trimming), got %q", raw)
 		}
 		s.EventStreamMaxLen = n
+	}
+
+	s.StatusStreamMaxLen = DefaultStatusStreamMaxLen
+	if raw := os.Getenv("AGENT_STATUS_STREAM_MAXLEN"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n < 0 {
+			return Settings{}, fmt.Errorf("config: AGENT_STATUS_STREAM_MAXLEN must be a non-negative integer (0 disables trimming), got %q", raw)
+		}
+		s.StatusStreamMaxLen = n
 	}
 
 	if raw := os.Getenv("AGENT_RUNNER_ALLOWED_AGENT_IDS"); raw != "" {

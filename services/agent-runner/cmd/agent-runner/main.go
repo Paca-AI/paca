@@ -122,7 +122,11 @@ func run(log *slog.Logger) error {
 	// side effects fire for a provider_cli entry too.
 	providerCLIEnvClients := chatsandbox.New()
 	inFlight := registry.New()
-	publisher := messaging.NewPublisher(redisClient, messaging.WithEventStreamMaxLen(settings.EventStreamMaxLen))
+	publisher := messaging.NewPublisher(
+		redisClient,
+		messaging.WithEventStreamMaxLen(settings.EventStreamMaxLen),
+		messaging.WithStatusStreamMaxLen(settings.StatusStreamMaxLen),
+	)
 	agentRepo := postgres.NewAgentRepository(db)
 
 	acpRegistry := acpbridge.New(redisClient, publisher, log)
