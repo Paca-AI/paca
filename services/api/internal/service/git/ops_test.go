@@ -40,6 +40,7 @@ type opsFake struct {
 
 	page       *gitprovider.IssuePage
 	reviewPage *gitprovider.ReviewPage
+	reviewErr  error
 	cr         gitprovider.ChangeRequest
 	files      gitprovider.ChangedFilePage
 	threads    gitprovider.ThreadPage
@@ -289,10 +290,75 @@ func TestOps_ListIssuesRefusesInvalidStateUnsupportedAndForeignRepo(t *testing.T
 
 func (o *opsFake) ListReviews(_ context.Context, r gitprovider.PagedCRRequest) (gitprovider.ReviewPage, error) {
 	o.rec("ListReviews", r)
+	if o.reviewErr != nil {
+		return gitprovider.ReviewPage{}, o.reviewErr
+	}
 	if o.reviewPage != nil {
 		return *o.reviewPage, o.err
 	}
 	return gitprovider.ReviewPage{Items: []gitprovider.Review{{ID: "r1", Author: "review-bot", AuthorKind: gitprovider.ActorBot, State: "changes_requested", Body: "Findings in the body only.", CommitSHA: "abc"}}, NextCursor: "next"}, o.err
+}
+
+// describeErrProviders serves the provider but fails Describe, so capability
+// lookups (need) fail while the provider call itself would work.
+type describeErrProviders struct{ fakeProviders }
+
+func (describeErrProviders) Describe(context.Context, string) (gitprovider.Info, error) {
+	return gitprovider.Info{}, errors.New("describe failed")
+}
+
+func TestOps_ContextReviewsWarningsWhenUnavailable(t *testing.T) {
+	seedCR := func(fx *opsFx) {
+		fx.pr.cr = gitprovider.ChangeRequest{Number: "7", Title: "t", Head: gitprovider.Branch{Ref: "paca/x", SHA: "abc"}}
+	}
+	warnsReviews := func(warnings []string, want string) bool {
+		for _, w := range warnings {
+			if strings.Contains(w, want) {
+				return true
+			}
+		}
+		return false
+	}
+
+	// Describe fails: capabilities cannot be read, so context must say so
+	// instead of presenting an empty review list as a clean review.
+	fx := newOpsFx(t)
+	seedCR(fx)
+	fx.pr.info.Capabilities.ReviewList = true
+	fx.svc.providers = describeErrProviders{fakeProviders{p: fx.pr}}
+	got, err := fx.svc.GetChangeRequestContext(context.Background(), fx.sc, "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Reviews) != 0 || !warnsReviews(got.Warnings, "reviews could not be loaded") {
+		t.Fatalf("describe failure: reviews=%+v warnings=%v", got.Reviews, got.Warnings)
+	}
+
+	// Capability declared but the provider does not implement ListReviews.
+	fx = newOpsFx(t)
+	seedCR(fx)
+	fx.pr.info.Capabilities.ReviewList = true
+	fx.svc.providers = fakeProviders{p: noIssueLister{fakeProv: fx.pr.fakeProv, OpsAPI: fx.pr}}
+	got, err = fx.svc.GetChangeRequestContext(context.Background(), fx.sc, "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Reviews) != 0 || !warnsReviews(got.Warnings, "reviews could not be loaded") {
+		t.Fatalf("missing lister: reviews=%+v warnings=%v", got.Reviews, got.Warnings)
+	}
+
+	// The lister itself fails.
+	fx = newOpsFx(t)
+	seedCR(fx)
+	fx.pr.info.Capabilities.ReviewList = true
+	fx.pr.reviewErr = errors.New("reviews are down")
+	got, err = fx.svc.GetChangeRequestContext(context.Background(), fx.sc, "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Reviews) != 0 || !warnsReviews(got.Warnings, "reviews could not be loaded") {
+		t.Fatalf("lister failure: reviews=%+v warnings=%v", got.Reviews, got.Warnings)
+	}
 }
 
 func TestOps_ListReviews(t *testing.T) {
