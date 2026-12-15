@@ -144,10 +144,9 @@ func (s *Service) addServiceAccountMember(ctx context.Context, projectID, accoun
 // addAgentMember validates and invites an existing global agent into a
 // project — the AgentID branch of AddMember. Only global-scope agents can
 // be invited (a project-scoped agent already belongs to exactly one project
-// by construction); the agent must not already be a member; and its handle
-// must not collide with any agent already visible in this project (its own
-// project-scoped agents plus any other invited global agents), since
-// @mention resolution is handle-based within a project.
+// by construction); the agent must not already be a member. Agent handles
+// are enforced unique workspace-wide by the database, so inviting cannot
+// create a handle collision.
 func (s *Service) addAgentMember(ctx context.Context, projectID, agentID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) (*projectdom.ProjectMember, error) {
 	if s.agents == nil {
 		return nil, projectdom.ErrAgentNotInvitable
@@ -166,14 +165,6 @@ func (s *Service) addAgentMember(ctx context.Context, projectID, agentID uuid.UU
 	if _, err := s.repo.FindMember(ctx, projectID, agentID); err == nil {
 		return nil, projectdom.ErrMemberAlreadyAdded
 	} else if !errors.Is(err, projectdom.ErrMemberNotFound) {
-		return nil, err
-	}
-
-	existing, err := s.agents.FindAgentByHandle(ctx, projectID, agent.Handle)
-	if err == nil && existing.ID != agentID {
-		return nil, projectdom.ErrAgentHandleConflict
-	}
-	if err != nil && !errors.Is(err, agentdom.ErrAgentNotFound) {
 		return nil, err
 	}
 

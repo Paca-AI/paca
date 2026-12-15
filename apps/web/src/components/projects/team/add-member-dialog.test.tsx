@@ -153,10 +153,6 @@ describe("AddMemberDialog", () => {
 	});
 
 	it.each([
-		[
-			ApiErrorCode.ProjectAgentHandleConflict,
-			/@dev-bot.*already exists in this project/i,
-		],
 		[ApiErrorCode.AgentProjectNotAllowed, /isn't allowed in this project/i],
 		[ApiErrorCode.ProjectAgentNotInvitable, /Only global agents can be added/i],
 	])("shows a specific message for %s and keeps the dialog open", async (code, expected) => {
@@ -174,16 +170,18 @@ describe("AddMemberDialog", () => {
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 
-	it("clears a previous conflict message when another agent is selected", async () => {
+	it("clears a previous error when another agent is selected", async () => {
 		projectApi.addProjectMember.mockRejectedValue(
-			errorWithCode(ApiErrorCode.ProjectAgentHandleConflict),
+			errorWithCode(ApiErrorCode.AgentProjectNotAllowed),
 		);
 		renderDialog();
 		const user = await selectAgentAndRole();
 
 		await user.click(screen.getByRole("button", { name: "Add member" }));
 		await waitFor(() => {
-			expect(screen.getByRole("alert")).toHaveTextContent(/@dev-bot/);
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				/isn't allowed in this project/,
+			);
 		});
 
 		await user.click(screen.getByRole("button", { name: /change/i }));
@@ -192,13 +190,13 @@ describe("AddMemberDialog", () => {
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 
-	it("names the attempted agent handle even if selection changes while pending", async () => {
+	it("submits the agent selected at click time if selection changes while pending", async () => {
 		// The web tsconfig targets a lib without Promise.withResolvers.
-		let rejectInvite: (reason?: unknown) => void = () => {};
+		let resolveInvite: (value: unknown) => void = () => {};
 		projectApi.addProjectMember.mockImplementation(
 			() =>
-				new Promise<never>((_resolve, reject) => {
-					rejectInvite = reject;
+				new Promise((resolve) => {
+					resolveInvite = resolve;
 				}),
 		);
 		renderDialog();
@@ -211,12 +209,14 @@ describe("AddMemberDialog", () => {
 		await user.click(screen.getByRole("button", { name: /change/i }));
 		await user.click(await screen.findByRole("button", { name: /Ops Bot/ }));
 		await act(async () => {
-			rejectInvite(errorWithCode(ApiErrorCode.ProjectAgentHandleConflict));
+			resolveInvite({ id: "member-1" });
 		});
 
 		await waitFor(() => {
-			expect(screen.getByRole("alert")).toHaveTextContent(/@dev-bot/);
+			expect(projectApi.addProjectMember).toHaveBeenCalledWith("project-1", {
+				agent_id: "agent-1",
+				role_ids: ["role-1"],
+			});
 		});
-		expect(screen.getByRole("alert")).not.toHaveTextContent(/@ops-bot/);
 	});
 });

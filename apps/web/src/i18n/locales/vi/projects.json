@@ -1652,7 +1652,6 @@
 				"alreadyAdded": "Người dùng hoặc agent này đã là thành viên của dự án.",
 				"roleForbidden": "Bạn không có quyền gán một trong các vai trò này.",
 				"roleNotFound": "Vai trò đó không còn tồn tại. Vui lòng chọn vai trò khác.",
-				"handleConflict": "Đã có agent với handle @{{handle}} trong dự án này. Chọn agent khác hoặc đổi handle của agent hiện có.",
 				"agentNotInvitable": "Chỉ có thể thêm agent toàn cục vào dự án.",
 				"agentNotAllowed": "Agent này không được phép trong dự án này."
 			},

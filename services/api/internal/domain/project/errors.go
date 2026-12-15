@@ -19,8 +19,4 @@ var (
 	// invited; a project-scoped agent already belongs to exactly one
 	// project by construction.
 	ErrAgentNotInvitable = errors.New("project: only global agents can be invited into a project")
-	// ErrAgentHandleConflict is returned when inviting a global agent whose
-	// handle collides with another agent (project-scoped or another
-	// already-invited global agent) already visible in the target project.
-	ErrAgentHandleConflict = errors.New("project: agent handle conflicts with an agent already in this project")
 )

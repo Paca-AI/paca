@@ -39,14 +39,10 @@ describe("getApiErrorCode", () => {
 	});
 
 	it("recognises project agent invite error codes", () => {
-		for (const code of [
-			ApiErrorCode.ProjectAgentHandleConflict,
-			ApiErrorCode.ProjectAgentNotInvitable,
-		]) {
-			expect(
-				getApiErrorCode({ response: { data: { error_code: code } } }),
-			).toBe(code);
-		}
+		const code = ApiErrorCode.ProjectAgentNotInvitable;
+		expect(getApiErrorCode({ response: { data: { error_code: code } } })).toBe(
+			code,
+		);
 	});
 
 	it("returns null for unknown error codes", () => {

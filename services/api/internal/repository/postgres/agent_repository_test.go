@@ -1,14 +1,32 @@
 package postgres
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 )
+
+func TestIsAgentHandleViolation(t *testing.T) {
+	handleErr := &pgconn.PgError{Code: "23505", ConstraintName: "uq_agents_handle"}
+	assert.True(t, isAgentHandleViolation(handleErr))
+	assert.True(t, isAgentHandleViolation(fmt.Errorf("insert agent: %w", handleErr)))
+	assert.False(t, isAgentHandleViolation(&pgconn.PgError{
+		Code:           "23505",
+		ConstraintName: "uq_agents_project_handle",
+	}))
+	assert.False(t, isAgentHandleViolation(&pgconn.PgError{
+		Code:           "23503",
+		ConstraintName: "uq_agents_handle",
+	}))
+	assert.False(t, isAgentHandleViolation(errors.New("boom")))
+}
 
 // TestAgentFromReadRow_ValidACPCommand verifies the happy path still maps
 // acp_command JSONB into a string slice.

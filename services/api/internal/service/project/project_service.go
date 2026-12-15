@@ -74,7 +74,6 @@ type taskBootstrapper interface {
 // cache invalidation).
 type agentLookup interface {
 	FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
-	FindAgentByHandle(ctx context.Context, projectID uuid.UUID, handle string) (*agentdom.Agent, error)
 }
 
 // Service is the concrete implementation of projectdom.Service.

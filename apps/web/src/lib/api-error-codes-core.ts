@@ -85,9 +85,6 @@ export const coreApiErrorCodes = {
 	ProjectPrefixInvalid: "PROJECT_PREFIX_INVALID",
 	ProjectMemberNotFound: "PROJECT_MEMBER_NOT_FOUND",
 	ProjectMemberAlreadyAdded: "PROJECT_MEMBER_ALREADY_ADDED",
-	// An invited global agent's handle collides with another agent visible in
-	// the project; @mention resolution is handle-based within a project.
-	ProjectAgentHandleConflict: "PROJECT_AGENT_HANDLE_CONFLICT",
 	// Only global-scope agents can be invited into a project.
 	ProjectAgentNotInvitable: "PROJECT_AGENT_NOT_INVITABLE",
 	// The caller holds the permission but is not an active member of the

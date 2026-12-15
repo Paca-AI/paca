@@ -110,20 +110,12 @@ var _ projectdom.Repository = (*memberServiceRepoMock)(nil)
 // memberServiceAgentLookupMock implements the agentLookup interface AddMember
 // uses to validate and resolve a global agent being invited.
 type memberServiceAgentLookupMock struct {
-	findAgentByID     func(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
-	findAgentByHandle func(ctx context.Context, projectID uuid.UUID, handle string) (*agentdom.Agent, error)
+	findAgentByID func(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
 }
 
 func (m *memberServiceAgentLookupMock) FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error) {
 	if m.findAgentByID != nil {
 		return m.findAgentByID(ctx, id)
-	}
-	return nil, agentdom.ErrAgentNotFound
-}
-
-func (m *memberServiceAgentLookupMock) FindAgentByHandle(ctx context.Context, projectID uuid.UUID, handle string) (*agentdom.Agent, error) {
-	if m.findAgentByHandle != nil {
-		return m.findAgentByHandle(ctx, projectID, handle)
 	}
 	return nil, agentdom.ErrAgentNotFound
 }
@@ -185,9 +177,6 @@ func TestAddMember_InvitesGlobalAgent(t *testing.T) {
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
 			assert.Equal(t, agentID, id)
 			return agent, nil
-		},
-		findAgentByHandle: func(_ context.Context, _ uuid.UUID, _ string) (*agentdom.Agent, error) {
-			return nil, agentdom.ErrAgentNotFound // no handle collision in this project
 		},
 	}
 	svc := New(repo, nil, agents)
@@ -253,42 +242,6 @@ func TestAddMember_RejectsAlreadyInvitedAgent(t *testing.T) {
 	})
 
 	assert.ErrorIs(t, err, projectdom.ErrMemberAlreadyAdded)
-}
-
-// TestAddMember_RejectsAgentHandleConflict verifies that inviting a global
-// agent is rejected outright when its handle collides with a different
-// agent already visible in the target project — @mention resolution is
-// handle-based within a project, so an ambiguous handle is never allowed.
-func TestAddMember_RejectsAgentHandleConflict(t *testing.T) {
-	projectID := uuid.New()
-	agentID := uuid.New()
-	conflictingAgentID := uuid.New()
-	roleID := uuid.New()
-	agent := &agentdom.Agent{ID: agentID, AgentScope: agentdom.AgentScopeGlobal, Handle: "dev-bot"}
-
-	repo := &memberServiceRepoMock{
-		findByID: func(_ context.Context, id uuid.UUID) (*projectdom.Project, error) {
-			return &projectdom.Project{ID: id}, nil
-		},
-		findMember: func(_ context.Context, _, _ uuid.UUID) (*projectdom.ProjectMember, error) {
-			return nil, projectdom.ErrMemberNotFound
-		},
-	}
-	agents := &memberServiceAgentLookupMock{
-		findAgentByID: func(_ context.Context, _ uuid.UUID) (*agentdom.Agent, error) { return agent, nil },
-		findAgentByHandle: func(_ context.Context, _ uuid.UUID, handle string) (*agentdom.Agent, error) {
-			assert.Equal(t, "dev-bot", handle)
-			return &agentdom.Agent{ID: conflictingAgentID, Handle: handle}, nil
-		},
-	}
-	svc := New(repo, nil, agents)
-
-	_, err := svc.AddMember(context.Background(), projectID, projectdom.AddMemberInput{
-		AgentID: &agentID,
-		RoleIDs: []uuid.UUID{roleID},
-	})
-
-	assert.ErrorIs(t, err, projectdom.ErrAgentHandleConflict)
 }
 
 type recordingInvalidator struct{ ids []string }

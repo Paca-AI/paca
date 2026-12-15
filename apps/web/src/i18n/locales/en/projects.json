@@ -1661,7 +1661,6 @@
 				"alreadyAdded": "This user or agent is already a member of the project.",
 				"roleForbidden": "You don't have permission to assign one of these roles.",
 				"roleNotFound": "That role no longer exists. Please choose another role.",
-				"handleConflict": "An agent with the handle @{{handle}} already exists in this project. Choose another agent or change the existing agent's handle.",
 				"agentNotInvitable": "Only global agents can be added to a project.",
 				"agentNotAllowed": "This agent isn't allowed in this project."
 			},

@@ -16,7 +16,7 @@ import {
 interface AddMemberVariables {
 	roleIds: string[];
 	user?: { id: string; description: string };
-	agent?: { id: string; handle: string };
+	agent?: { id: string };
 	serviceAccount?: { id: string };
 }
 
@@ -85,25 +85,21 @@ export function useAddMemberDialog({
 			invalidateMemberDirectory(projectId);
 			handleClose();
 		},
-		onError: (err: unknown, vars: AddMemberVariables) => {
+		onError: (err: unknown) => {
 			const code = getApiErrorCode(err);
 			setError(
 				code === ApiErrorCode.ProjectMemberAlreadyAdded
 					? t("team.addMemberDialog.errors.alreadyAdded")
-					: code === ApiErrorCode.ProjectAgentHandleConflict
-						? t("team.addMemberDialog.errors.handleConflict", {
-								handle: vars.agent?.handle ?? "",
-							})
-						: code === ApiErrorCode.ProjectAgentNotInvitable
-							? t("team.addMemberDialog.errors.agentNotInvitable")
-							: code === ApiErrorCode.AgentProjectNotAllowed
-								? t("team.addMemberDialog.errors.agentNotAllowed")
-								: code === ApiErrorCode.Forbidden
-									? t("team.addMemberDialog.errors.roleForbidden")
-									: code === ApiErrorCode.RoleNotAttachable ||
-											code === ApiErrorCode.RoleNotFound
-										? t("team.addMemberDialog.errors.roleNotFound")
-										: t("team.addMemberDialog.errors.addFailed"),
+					: code === ApiErrorCode.ProjectAgentNotInvitable
+						? t("team.addMemberDialog.errors.agentNotInvitable")
+						: code === ApiErrorCode.AgentProjectNotAllowed
+							? t("team.addMemberDialog.errors.agentNotAllowed")
+							: code === ApiErrorCode.Forbidden
+								? t("team.addMemberDialog.errors.roleForbidden")
+								: code === ApiErrorCode.RoleNotAttachable ||
+										code === ApiErrorCode.RoleNotFound
+									? t("team.addMemberDialog.errors.roleNotFound")
+									: t("team.addMemberDialog.errors.addFailed"),
 			);
 		},
 	});
@@ -140,7 +136,7 @@ export function useAddMemberDialog({
 		if (mode === "agent" && selectedAgent) {
 			addMutation.mutate({
 				roleIds: selectedRoleIds,
-				agent: { id: selectedAgent.id, handle: selectedAgent.handle },
+				agent: { id: selectedAgent.id },
 			});
 			return;
 		}
