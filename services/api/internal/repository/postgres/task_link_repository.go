@@ -95,12 +95,22 @@ func (r *TaskLinkRepository) ListTaskLinks(ctx context.Context, taskID uuid.UUID
 	if limit <= 0 {
 		limit = 30
 	}
+	sink := &argList{args: []any{taskID.String()}}
+	q := taskLinkSelect
+	clause, none, err := scopeSQL(ctx, "task", taskScopeColumns, sink)
+	if err != nil {
+		return nil, false, 0, fmt.Errorf("task link repo: list links: %w", err)
+	}
+	if none {
+		return []*taskdom.TaskLink{}, false, 0, nil
+	}
+	if clause != "" {
+		q += ` AND linked.id IN (SELECT tasks.id FROM tasks WHERE ` + clause + `)`
+	}
 	var total int
-	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM (`+taskLinkSelect+`) l`, taskID.String()); err != nil {
+	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM (`+q+`) l`, sink.args...); err != nil {
 		return nil, false, 0, err
 	}
-	q := taskLinkSelect
-	sink := &argList{args: []any{taskID.String()}}
 	if cursorAfter != nil {
 		at, id, err := taskdom.DecodeLinkCursor(*cursorAfter)
 		if err != nil {

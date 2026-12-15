@@ -2347,7 +2347,12 @@ func (h *TaskHandler) ListTaskLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cursor := parseCursorParam(r)
-	links, hasMore, total, err := h.svc.ListTaskLinks(r.Context(), projectID, taskID, cursor, pageSize)
+	scopeCtx, err := scopedContext(r, h.listScoper, iam.ActionTasksRead, projectID, "task")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	links, hasMore, total, err := h.svc.ListTaskLinks(scopeCtx, projectID, taskID, cursor, pageSize)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
