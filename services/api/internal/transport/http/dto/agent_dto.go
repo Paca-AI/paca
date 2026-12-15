@@ -390,6 +390,7 @@ type AgentMCPServerResponse struct {
 	Args       []string          `json:"args"`
 	URL        *string           `json:"url,omitempty"`
 	Env        map[string]string `json:"env"`
+	Headers    map[string]string `json:"headers"`
 	IsEnabled  bool              `json:"is_enabled"`
 	CreatedAt  time.Time         `json:"created_at"`
 }
@@ -402,6 +403,9 @@ type AddMCPServerRequest struct {
 	Args       []string          `json:"args"`
 	URL        *string           `json:"url"`
 	Env        map[string]string `json:"env"`
+	// Headers are sent with every request to an http/sse server, for example
+	// {"Authorization": "Bearer ..."}; ignored for stdio.
+	Headers map[string]string `json:"headers"`
 }
 
 // UpdateMCPServerRequest is the body for PATCH /agents/:agentId/mcp-servers/:serverId.
@@ -410,6 +414,7 @@ type UpdateMCPServerRequest struct {
 	Args      []string          `json:"args"`
 	URL       *string           `json:"url"`
 	Env       map[string]string `json:"env"`
+	Headers   map[string]string `json:"headers"`
 	IsEnabled *bool             `json:"is_enabled"`
 }
 
@@ -456,6 +461,7 @@ func MCPServerFromEntity(s *agentdom.AgentMCPServer) AgentMCPServerResponse {
 		Args:       args,
 		URL:        s.URL,
 		Env:        maskSecretEnv(s.Env),
+		Headers:    maskSecretEnv(s.Headers),
 		IsEnabled:  s.IsEnabled,
 		CreatedAt:  s.CreatedAt,
 	}

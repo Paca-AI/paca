@@ -146,3 +146,45 @@ type fakeAgentKeys struct{}
 func (fakeAgentKeys) APIKeyFor(context.Context, uuid.UUID) (string, error) {
 	return "paca_issued-key", nil
 }
+
+// TestBuildMCPServers_ForwardsConfiguredHeaders pins that an http/sse
+// server's configured headers reach goose (previously every http/sse entry
+// was sent with an empty header list, so authenticated MCP servers and
+// gateways were unreachable), and that a server without headers still
+// serializes the required, empty `headers` field.
+func TestBuildMCPServers_ForwardsConfiguredHeaders(t *testing.T) {
+	e := &Executor{opts: Options{AgentKeys: fakeAgentKeys{}, PacaAPIURL: "http://api", PacaGatewayURL: "http://gw"}}
+	trigger := agent.Trigger{ConversationID: uuid.New(), AgentID: uuid.New()}
+	cfg := agent.Config{ID: uuid.New(), MCPServers: []agent.MCPServer{
+		{ServerName: "gateway", Transport: "http", URL: "https://gw.example.com/mcp", IsEnabled: true,
+			Headers: map[string]string{"x-litellm-api-key": "sk-1", "Authorization": "Bearer t0k"}},
+		{ServerName: "events", Transport: "sse", URL: "https://sse.example.com", IsEnabled: true,
+			Headers: map[string]string{"X-Api-Key": "k"}},
+		{ServerName: "bare", Transport: "http", URL: "https://bare.example.com/mcp", IsEnabled: true},
+	}}
+
+	byName := map[string]acp.MCPServerConfig{}
+	for _, s := range e.buildMCPServers(trigger, cfg) {
+		byName[s.Name] = s
+	}
+
+	gw := byName["gateway"]
+	if gw.Headers == nil || len(*gw.Headers) != 2 {
+		t.Fatalf("gateway headers = %+v, want 2 entries", gw.Headers)
+	}
+	// Sorted by name for a stable payload.
+	if (*gw.Headers)[0] != (acp.HTTPHeader{Name: "Authorization", Value: "Bearer t0k"}) ||
+		(*gw.Headers)[1] != (acp.HTTPHeader{Name: "x-litellm-api-key", Value: "sk-1"}) {
+		t.Errorf("gateway headers = %+v", *gw.Headers)
+	}
+
+	ev := byName["events"]
+	if ev.Headers == nil || len(*ev.Headers) != 1 || (*ev.Headers)[0].Name != "X-Api-Key" {
+		t.Errorf("sse headers = %+v, want X-Api-Key", ev.Headers)
+	}
+
+	bare := byName["bare"]
+	if bare.Headers == nil || len(*bare.Headers) != 0 {
+		t.Errorf("server without headers: Headers = %+v, want non-nil empty slice", bare.Headers)
+	}
+}

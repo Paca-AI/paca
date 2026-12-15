@@ -1142,6 +1142,25 @@ function skillDescription(content: string): string {
 
 // ── MCP Servers Tab ───────────────────────────────────────────────────────────
 
+/**
+ * Parses the headers textarea of the MCP server dialog: one `Name: value`
+ * pair per line. Blank lines and lines without a colon are skipped, so a
+ * half-typed line never produces a header with an empty name.
+ */
+export function parseHeaderLines(text: string): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const raw of text.split(/\r?\n/)) {
+		const line = raw.trim();
+		const sep = line.indexOf(":");
+		if (sep <= 0) continue;
+		const name = line.slice(0, sep).trim();
+		const value = line.slice(sep + 1).trim();
+		if (!name) continue;
+		out[name] = value;
+	}
+	return out;
+}
+
 function AddMCPServerDialog({
 	projectId,
 	agentId,
@@ -1160,6 +1179,7 @@ function AddMCPServerDialog({
 	const [command, setCommand] = useState("");
 	const [args, setArgs] = useState("");
 	const [url, setUrl] = useState("");
+	const [headers, setHeaders] = useState("");
 
 	const addMutation = useMutation({
 		meta: { silent: true },
@@ -1176,6 +1196,7 @@ function AddMCPServerDialog({
 								.filter(Boolean)
 						: [],
 				url: transport !== "stdio" ? url.trim() || null : null,
+				headers: transport !== "stdio" ? parseHeaderLines(headers) : {},
 			};
 			return projectId
 				? addMCPServer(projectId, agentId, payload)
@@ -1193,6 +1214,7 @@ function AddMCPServerDialog({
 			setCommand("");
 			setArgs("");
 			setUrl("");
+			setHeaders("");
 		},
 	});
 
@@ -1258,14 +1280,31 @@ function AddMCPServerDialog({
 							</div>
 						</>
 					) : (
-						<div className="space-y-1.5">
-							<Label>{t("agents.detail.mcp.addDialog.urlLabel")}</Label>
-							<Input
-								placeholder="https://mcp.example.com/sse"
-								value={url}
-								onChange={(e) => setUrl(e.target.value)}
-							/>
-						</div>
+						<>
+							<div className="space-y-1.5">
+								<Label>{t("agents.detail.mcp.addDialog.urlLabel")}</Label>
+								<Input
+									placeholder="https://mcp.example.com/sse"
+									value={url}
+									onChange={(e) => setUrl(e.target.value)}
+								/>
+							</div>
+							<div className="space-y-1.5">
+								<Label>
+									{t("agents.detail.mcp.addDialog.headersLabel")}{" "}
+									<span className="text-muted-foreground font-normal">
+										{t("agents.detail.mcp.addDialog.headersHint")}
+									</span>
+								</Label>
+								<Textarea
+									rows={3}
+									className="font-mono text-xs"
+									placeholder={"Authorization: Bearer <token>"}
+									value={headers}
+									onChange={(e) => setHeaders(e.target.value)}
+								/>
+							</div>
+						</>
 					)}
 				</div>
 				<DialogFooter>

@@ -108,6 +108,7 @@ export interface AgentMCPServer {
 	args?: string[];
 	url?: string | null;
 	env?: Record<string, string>;
+	headers?: Record<string, string>;
 	is_enabled: boolean;
 	created_at: string;
 	updated_at: string;
@@ -1017,6 +1018,7 @@ export async function addMCPServer(
 		args?: string[];
 		url?: string | null;
 		env?: Record<string, string>;
+		headers?: Record<string, string>;
 	},
 ): Promise<AgentMCPServer> {
 	const { data } = await apiClient.instance.post<
@@ -1034,6 +1036,7 @@ export async function updateMCPServer(
 		command?: string;
 		args?: string[];
 		url?: string | null;
+		headers?: Record<string, string>;
 	},
 ): Promise<AgentMCPServer> {
 	const { data } = await apiClient.instance.patch<
@@ -1214,6 +1217,7 @@ export async function addGlobalMCPServer(
 		args?: string[];
 		url?: string | null;
 		env?: Record<string, string>;
+		headers?: Record<string, string>;
 	},
 ): Promise<AgentMCPServer> {
 	const { data } = await apiClient.instance.post<
@@ -1230,6 +1234,7 @@ export async function updateGlobalMCPServer(
 		command?: string;
 		args?: string[];
 		url?: string | null;
+		headers?: Record<string, string>;
 	},
 ): Promise<AgentMCPServer> {
 	const { data } = await apiClient.instance.patch<

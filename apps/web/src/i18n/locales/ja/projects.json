@@ -550,6 +550,8 @@
 					"argsLabel": "引数",
 					"argsHint": "（スペース区切り）",
 					"urlLabel": "URL",
+					"headersLabel": "ヘッダー",
+					"headersHint": "（1行に1つ、名前: 値）",
 					"cancel": "キャンセル",
 					"addServer": "サーバーを追加"
 				},

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"sort"
 	"strings"
 	"time"
 
@@ -1208,18 +1209,20 @@ func (e *Executor) buildMCPServers(trigger agent.Trigger, cfg agent.Config) []ac
 				Env:     &userEnv,
 			})
 		case "http":
+			headers := headersMapToList(s.Headers)
 			servers = append(servers, acp.MCPServerConfig{
 				Type:    acp.McpServerHTTP,
 				Name:    s.ServerName,
 				URL:     s.URL,
-				Headers: &[]acp.HTTPHeader{},
+				Headers: &headers,
 			})
 		case "sse":
+			headers := headersMapToList(s.Headers)
 			servers = append(servers, acp.MCPServerConfig{
 				Type:    acp.McpServerSSE,
 				Name:    s.ServerName,
 				URL:     s.URL,
-				Headers: &[]acp.HTTPHeader{},
+				Headers: &headers,
 			})
 			// "oauth": skipped — see doc comment above.
 		}
@@ -1357,6 +1360,19 @@ func (e *Executor) buildPacaMCPServerForCLI(trigger agent.Trigger, cfg agent.Con
 		Env:        env,
 		IsEnabled:  true,
 	}, true
+}
+
+// headersMapToList turns a server's configured headers into ACP's list form.
+// Always non-nil: the http/sse variants of acp.MCPServerConfig require the
+// `headers` field to be present (see acp.MCPServerConfig.Headers). Sorted by
+// name so the JSON sent to goose is stable across runs.
+func headersMapToList(headers map[string]string) []acp.HTTPHeader {
+	out := make([]acp.HTTPHeader, 0, len(headers))
+	for k, v := range headers {
+		out = append(out, acp.HTTPHeader{Name: k, Value: v})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 func envMapToList(env map[string]string) []acp.EnvVariable {

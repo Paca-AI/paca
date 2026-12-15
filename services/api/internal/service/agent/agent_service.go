@@ -1340,6 +1340,7 @@ func (s *Service) AddMCPServer(ctx context.Context, agentID uuid.UUID, in agentd
 		Args:       in.Args,
 		URL:        in.URL,
 		Env:        in.Env,
+		Headers:    in.Headers,
 		IsEnabled:  true,
 		CreatedAt:  now,
 		UpdatedAt:  now,
@@ -1349,6 +1350,9 @@ func (s *Service) AddMCPServer(ctx context.Context, agentID uuid.UUID, in agentd
 	}
 	if srv.Env == nil {
 		srv.Env = map[string]string{}
+	}
+	if srv.Headers == nil {
+		srv.Headers = map[string]string{}
 	}
 	if err := s.repo.CreateMCPServer(ctx, srv); err != nil {
 		return nil, err
@@ -1379,6 +1383,9 @@ func (s *Service) UpdateMCPServer(ctx context.Context, agentID, serverID uuid.UU
 	}
 	if in.Env != nil {
 		srv.Env = in.Env
+	}
+	if in.Headers != nil {
+		srv.Headers = in.Headers
 	}
 	if in.IsEnabled != nil {
 		srv.IsEnabled = *in.IsEnabled

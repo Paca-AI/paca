@@ -1445,7 +1445,7 @@ var coreSensitiveFields = map[string][]string{
 	"users":                       {"password_hash"},
 	"api_keys":                    {"key_hash"},
 	"agents":                      {"llm_api_key_secret", "acp_bridge_token_hash"},
-	"agent_mcp_servers":           {"env"},
+	"agent_mcp_servers":           {"env", "headers"},
 	"agent_environment_variables": {"encrypted_value"},
 }
 

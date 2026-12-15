@@ -550,6 +550,8 @@
 					"argsLabel": "Tham số",
 					"argsHint": "(cách nhau bằng dấu cách)",
 					"urlLabel": "URL",
+					"headersLabel": "Tiêu đề HTTP",
+					"headersHint": "(mỗi dòng một, Tên: giá trị)",
 					"cancel": "Hủy",
 					"addServer": "Thêm máy chủ"
 				},

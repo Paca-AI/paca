@@ -551,6 +551,8 @@
 					"argsLabel": "Args",
 					"argsHint": "(space-separated)",
 					"urlLabel": "URL",
+					"headersLabel": "Headers",
+					"headersHint": "(one per line, Name: value)",
 					"cancel": "Cancel",
 					"addServer": "Add server"
 				},

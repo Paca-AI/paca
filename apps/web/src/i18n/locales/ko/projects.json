@@ -550,6 +550,8 @@
 					"argsLabel": "인자",
 					"argsHint": "(공백으로 구분)",
 					"urlLabel": "URL",
+					"headersLabel": "헤더",
+					"headersHint": "(한 줄에 하나, 이름: 값)",
 					"cancel": "취소",
 					"addServer": "서버 추가"
 				},

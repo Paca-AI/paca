@@ -55,6 +55,7 @@ type mcpServerRecord struct {
 	Args       json.RawMessage `db:"args"`
 	URL        *string         `db:"url"`
 	Env        json.RawMessage `db:"env"`
+	Headers    json.RawMessage `db:"headers"`
 	IsEnabled  bool            `db:"is_enabled"`
 }
 
@@ -153,7 +154,7 @@ func (r *AgentRepository) FindByID(ctx context.Context, id uuid.UUID) (*agent.Co
 func (r *AgentRepository) listMCPServers(ctx context.Context, agentID uuid.UUID) ([]agent.MCPServer, error) {
 	var recs []mcpServerRecord
 	err := r.db.SelectContext(ctx, &recs, `
-		SELECT server_name, transport, command, args, url, env, is_enabled
+		SELECT server_name, transport, command, args, url, env, headers, is_enabled
 		FROM agent_mcp_servers WHERE agent_id = $1
 	`, agentID)
 	if err != nil {
@@ -166,6 +167,8 @@ func (r *AgentRepository) listMCPServers(ctx context.Context, agentID uuid.UUID)
 		_ = json.Unmarshal(rec.Args, &args)
 		var env map[string]string
 		_ = json.Unmarshal(rec.Env, &env)
+		var headers map[string]string
+		_ = json.Unmarshal(rec.Headers, &headers)
 		out = append(out, agent.MCPServer{
 			ServerName: rec.ServerName,
 			Transport:  rec.Transport,
@@ -173,6 +176,7 @@ func (r *AgentRepository) listMCPServers(ctx context.Context, agentID uuid.UUID)
 			Args:       args,
 			URL:        derefOr(rec.URL, ""),
 			Env:        env,
+			Headers:    headers,
 			IsEnabled:  rec.IsEnabled,
 		})
 	}
