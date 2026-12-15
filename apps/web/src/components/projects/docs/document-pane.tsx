@@ -16,6 +16,7 @@ import { toast } from "@/components/ui/toast";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { getHttpStatus, isForbiddenError } from "@/lib/api-error";
 import {
+	type Document,
 	docFolderPathQueryOptions,
 	docQueryKeys,
 	docQueryOptions,
@@ -150,23 +151,25 @@ export function DocumentPane({
 	// Content saves go through If-Match (see doc-save.ts). The saver starts
 	// from the document as first loaded, not from a refetch: a collaborative
 	// editor ignores a refetch, so its hash would claim content the editor
-	// never took in.
+	// never took in. Each save carries its own saver (the pane is reused for
+	// other docs), and the editor is only consulted while it shows that doc.
 	const saverRef = useRef<{
 		docId: string;
 		saver: ReturnType<typeof createDocSaver>;
 	} | null>(null);
 	useEffect(() => {
 		if (!doc || doc.id !== docId || saverRef.current?.docId === docId) return;
+		const editorOf = () =>
+			docIdRef.current === docId ? editorRef.current : null;
 		saverRef.current = {
 			docId,
 			saver: createDocSaver(doc, {
 				save: (content, ifMatch) =>
 					updateDocument(projectId, docId, { content }, { ifMatch }),
 				load: () => getDocument(projectId, docId),
-				editorBlocks: () => editorRef.current?.blocks(),
-				isPeerSave: (hash) => editorRef.current?.isPeerSave(hash) ?? false,
-				onSaved: (saved) =>
-					editorRef.current?.announceSaved(saved.content_hash),
+				editorBlocks: () => editorOf()?.blocks(),
+				isPeerSave: (hash) => editorOf()?.isPeerSave(hash) ?? false,
+				onSaved: (saved) => editorOf()?.announceSaved(saved.content_hash),
 				wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 			}),
 		};
@@ -186,19 +189,13 @@ export function DocumentPane({
 		mutationFn: (vars: {
 			docId: string;
 			content: unknown[] | null;
-			/** The person chose their version over an outside change. */
-			keepMine?: boolean;
-		}) => {
-			const entry = saverRef.current;
-			if (entry?.docId !== vars.docId) {
-				return updateDocument(projectId, vars.docId, {
-					content: vars.content,
-				});
-			}
-			return vars.keepMine
-				? entry.saver.keepMine(vars.content)
-				: entry.saver.save(vars.content);
-		},
+			saver: ReturnType<typeof createDocSaver>;
+			/** The outside change the person chose their version over. */
+			keepMine?: Document;
+		}) =>
+			vars.keepMine
+				? vars.saver.keepMine(vars.content, vars.keepMine)
+				: vars.saver.save(vars.content),
 		onSuccess: (updated, vars) => {
 			closeConflictToast();
 			qc.setQueryData(docQueryKeys.detail(projectId, vars.docId), updated);
@@ -210,7 +207,11 @@ export function DocumentPane({
 				// Say so, and let them choose; never overwrite on their behalf.
 				// Also when another doc was opened meanwhile: the toast then is
 				// the person's only way to still save this text.
-				if (vars.docId === docIdRef.current) setDirty(true);
+				if (vars.docId === docIdRef.current) {
+					setDirty(true);
+					// Not saved: the editor must not treat this text as stored.
+					editorRef.current?.saveFailed();
+				}
 				closeConflictToast();
 				conflictToastRef.current = toast.add({
 					type: "warning",
@@ -219,7 +220,8 @@ export function DocumentPane({
 					timeout: 0,
 					actionProps: {
 						children: t("docs.editorPage.conflict.keepMine"),
-						onClick: () => updateMutation.mutate({ ...vars, keepMine: true }),
+						onClick: () =>
+							updateMutation.mutate({ ...vars, keepMine: err.server }),
 					},
 				});
 				return;
@@ -272,8 +274,11 @@ export function DocumentPane({
 			setDirty(false);
 			// Errors are handled by the mutation's onError; this promise only
 			// tells the lock when the save has settled.
+			const saver =
+				saverRef.current?.docId === docId ? saverRef.current.saver : null;
+			if (!saver) return;
 			const settled = updateMutation
-				.mutateAsync({ docId, content: blocks })
+				.mutateAsync({ docId, content: blocks, saver })
 				.then(
 					() => undefined,
 					() => undefined,

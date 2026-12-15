@@ -32,6 +32,9 @@ import { cleanBlocks, isRemoteOnlyChange } from "@/lib/utils";
 /** Custom URI scheme used to store doc file references in the block content. */
 const DOC_FILE_SCHEME = "docfile://";
 
+/** lastSavedRef after a failed save: equal to no content. */
+const UNSAVED = "\u0000unsaved";
+
 interface DocEditorProps {
 	/** BlockNote block array loaded from the server. */
 	content?: unknown[] | null;
@@ -56,6 +59,9 @@ export interface DocEditorHandle {
 	announceSaved: (hash: string | undefined) => void;
 	/** Whether another browser in the room announced saving this content hash. */
 	isPeerSave: (hash: string) => boolean;
+	/** The last save did not go through: the editor holds text that is not
+	 *  stored, even if it later returns to what that save carried. */
+	saveFailed: () => void;
 }
 
 /**
@@ -285,6 +291,10 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 			() => ({
 				save,
 				blocks: currentBlocks,
+				saveFailed: () => {
+					lastSavedRef.current = UNSAVED;
+					localSaveRef.current = false;
+				},
 				announceSaved: (hash) => {
 					if (hash) collab?.awareness.setLocalStateField("saved", hash);
 				},

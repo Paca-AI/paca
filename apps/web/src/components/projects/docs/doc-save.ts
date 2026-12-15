@@ -1,3 +1,6 @@
+import { BlockNoteEditor } from "@blocknote/core";
+import { blocksToYDoc, yDocToBlocks } from "@blocknote/core/yjs";
+import { customSchema } from "@/components/shared/blocknote-schema";
 import { getHttpStatus } from "@/lib/api-error";
 import type { Document } from "@/lib/doc-api";
 
@@ -30,27 +33,62 @@ export interface DocSaverDeps {
 	wait(ms: number): Promise<void>;
 }
 
-/** Text a block carries, and its image or file link: what saving could lose. */
-function signatures(blocks: unknown, out = new Set<string>()): Set<string> {
-	if (!Array.isArray(blocks)) return out;
-	const text = (n: unknown): string =>
-		Array.isArray(n)
-			? n.map(text).join("")
-			: n && typeof n === "object"
-				? Object.entries(n)
-						.map(([k, v]) =>
-							k === "text" && typeof v === "string" ? v : text(v),
-						)
-						.join("")
-				: "";
-	for (const b of blocks as Record<string, unknown>[]) {
-		if (!b || typeof b !== "object") continue;
-		const url = (b.props as { url?: unknown } | undefined)?.url;
-		const sig = `${b.type}|${text(b.content)}|${typeof url === "string" ? url : ""}`;
-		if (!/^[^|]*\|\|$/.test(sig)) out.add(sig);
-		signatures(b.children, out);
+let canonEditor: ReturnType<typeof makeEditor> | undefined;
+const makeEditor = () => BlockNoteEditor.create({ schema: customSchema });
+
+/** One key per block, ids ignored and defaults filled in as the editor does
+ *  (a REST write may leave them out), in document order. Nested blocks follow
+ *  their parent. Empty plain paragraphs are spacing and are left out. */
+function blockKeys(blocks: Blocks | undefined): string[] {
+	if (!Array.isArray(blocks) || blocks.length === 0) return [];
+	canonEditor ??= makeEditor();
+	const doc = blocksToYDoc(canonEditor, blocks as never, "canon");
+	try {
+		const keys: string[] = [];
+		const walk = (list: Record<string, unknown>[]) => {
+			for (const b of list) {
+				const empty =
+					b.type === "paragraph" &&
+					(!Array.isArray(b.content) || b.content.length === 0) &&
+					(b.children as unknown[]).length === 0;
+				if (!empty) keys.push(JSON.stringify([b.type, b.props, b.content]));
+				walk(b.children as Record<string, unknown>[]);
+			}
+		};
+		walk(yDocToBlocks(canonEditor, doc, "canon") as never);
+		return keys;
+	} finally {
+		doc.destroy();
 	}
-	return out;
+}
+
+const counts = (keys: string[]) =>
+	keys.reduce(
+		(m, k) => m.set(k, (m.get(k) ?? 0) + 1),
+		new Map<string, number>(),
+	);
+
+/**
+ * Whether saving `mine` would undo the outside change from `base` to
+ * `theirs`. Per block key: a key the outside write added must be in `mine` as
+ * often as in `theirs`, and one it removed must not be in `mine` more often
+ * than in `theirs`. And among the keys all three share, `mine` must not order
+ * them differently from a write that reordered them (the realtime merge does
+ * not merge moves). A false conflict is acceptable, a silent loss is not.
+ */
+function undoesOutsideChange(base: Blocks, theirs: Blocks, mine: Blocks) {
+	const [kb, kt, km] = [base, theirs, mine].map(blockKeys);
+	const [cb, ct, cm] = [kb, kt, km].map(counts);
+	for (const k of new Set([...cb.keys(), ...ct.keys()])) {
+		const d = (ct.get(k) ?? 0) - (cb.get(k) ?? 0);
+		const m = cm.get(k) ?? 0;
+		if ((d > 0 && m < (ct.get(k) ?? 0)) || (d < 0 && m > (ct.get(k) ?? 0))) {
+			return true;
+		}
+	}
+	const common = (k: string) => cb.has(k) && ct.has(k) && cm.has(k);
+	const order = (keys: string[]) => keys.filter(common).join("\n");
+	return order(kb) !== order(kt) && order(km) !== order(kt);
 }
 
 /**
@@ -75,24 +113,24 @@ export function createDocSaver(initial: Document, deps: DocSaverDeps) {
 		return doc;
 	};
 
-	// What saving would undo of the outside write: blocks it added that the
-	// editor lacks, and blocks it deleted that the editor still shows.
-	const lost = (server: Document, sent: Blocks) => {
-		const known = signatures(base.content);
-		const mine = signatures(deps.editorBlocks() ?? sent);
-		const theirs = signatures(server.content);
-		return [
-			...[...theirs].filter((s) => !known.has(s) && !mine.has(s)),
-			...[...known].filter((s) => !theirs.has(s) && mine.has(s)),
-		];
-	};
+	// Whether saving would undo the outside write, judged on what the editor
+	// holds now (the room's merge included).
+	const lost = (server: Document, sent: Blocks) =>
+		undoesOutsideChange(
+			base.content,
+			server.content as Blocks,
+			deps.editorBlocks() ?? sent,
+		);
 
+	// A room peer's save, or an outside write the editor already reflects.
+	// The peer's announcement can trail its PATCH, so the wait re-checks both.
 	const adoptable = async (server: Document, sent: Blocks) => {
-		if (server.content_hash && deps.isPeerSave(server.content_hash))
-			return true;
-		if (lost(server, sent).length === 0) return true;
+		const ok = () =>
+			(!!server.content_hash && deps.isPeerSave(server.content_hash)) ||
+			!lost(server, sent);
+		if (ok()) return true;
 		await deps.wait(MERGE_WAIT_MS);
-		return lost(server, sent).length === 0;
+		return ok();
 	};
 
 	async function run(content: Blocks): Promise<Document> {
@@ -122,18 +160,13 @@ export function createDocSaver(initial: Document, deps: DocSaverDeps) {
 
 	return {
 		save: (content: Blocks) => queue(() => run(content)),
-		/** The person chose their version over the outside change. */
-		keepMine: (content: Blocks) =>
-			queue(async () => {
-				const server = await deps.load();
-				base = { hash: server.content_hash, content: server.content };
-				const body = deps.editorBlocks() ?? content;
-				try {
-					return commit(await deps.save(body, base.hash), body);
-				} catch (err) {
-					if (getHttpStatus(err) !== 412) throw err;
-					throw new DocConflictError(await deps.load());
-				}
+		/** The person chose their version over `shown`, the outside change the
+		 *  warning was about. The save builds on that version, so a later outside
+		 *  write is a 412 and goes through the usual rules, not overwritten. */
+		keepMine: (content: Blocks, shown: Document) =>
+			queue(() => {
+				base = { hash: shown.content_hash, content: shown.content };
+				return run(deps.editorBlocks() ?? content);
 			}),
 	};
 }

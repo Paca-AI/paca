@@ -229,25 +229,38 @@ describe("doc saver: a 412 from an outside write", () => {
 		server.write([para("agent rewrote this")]);
 		const mine = [para("title line, and my typing")];
 		const { saver } = setup(server, { editorBlocks: () => mine });
-		await expect(saver.save(mine)).rejects.toBeInstanceOf(DocConflictError);
-		await saver.keepMine(mine);
+		const err = await saver.save(mine).catch((e) => e);
+		expect(err).toBeInstanceOf(DocConflictError);
+		await saver.keepMine(mine, err.server);
 		expect(server.state.content).toEqual(mine);
 		expect(server.save.mock.calls.at(-1)?.[1]).toBe("h1");
 	});
 
-	it("shows a conflict again if another write lands before keepMine", async () => {
+	it("does not overwrite a second outside write the person was never shown", async () => {
 		const server = fakeServer([para("a")]);
 		server.write([para("x")]);
-		const { saver } = setup(server, { editorBlocks: () => [para("mine")] });
-		server.load.mockImplementationOnce(async () => {
-			const d = server.doc();
-			server.write([para("y")]);
-			return d;
-		});
-		await expect(saver.keepMine([para("mine")])).rejects.toBeInstanceOf(
-			DocConflictError,
-		);
+		const mine = [para("mine")];
+		const { saver } = setup(server, { editorBlocks: () => mine });
+		const err = await saver.save(mine).catch((e) => e);
+		expect(err.server.content).toEqual([para("x")]);
+		// Another write lands between the toast and the click.
+		server.write([para("y")]);
+		const again = await saver.keepMine(mine, err.server).catch((e) => e);
+		expect(again).toBeInstanceOf(DocConflictError);
+		expect(again.server.content).toEqual([para("y")]);
 		expect(server.state.content).toEqual([para("y")]);
+	});
+
+	it("keeps what the person typed since the warning, not the text it was shown with", async () => {
+		const server = fakeServer([para("a")]);
+		server.write([para("x")]);
+		const typedSince = [para("mine"), para("typed after the toast")];
+		let now = [para("mine")];
+		const { saver } = setup(server, { editorBlocks: () => now });
+		const err = await saver.save([para("mine")]).catch((e) => e);
+		now = typedSince;
+		await saver.keepMine([para("mine")], err.server);
+		expect(server.state.content).toEqual(typedSince);
 	});
 
 	it("uses the content it was given when the editor is gone", async () => {
@@ -276,5 +289,167 @@ describe("doc saver: bounded retries", () => {
 		});
 		await expect(saver.save(mine)).rejects.toBeInstanceOf(DocConflictError);
 		expect(server.save.mock.calls.length).toBeLessThanOrEqual(3);
+	});
+});
+
+const block = (
+	type: string,
+	props: Record<string, unknown>,
+	text = "",
+	styles: Record<string, unknown> = {},
+) => ({
+	type,
+	props,
+	content: text ? [{ type: "text", text, styles }] : [],
+	children: [],
+});
+
+/** An outside write the room did not merge: the editor keeps the old block. */
+async function conflictsOn(
+	before: unknown[],
+	after: unknown[],
+	mine: unknown[],
+) {
+	const server = fakeServer(before);
+	server.write(after);
+	const { saver } = setup(server, { editorBlocks: () => mine });
+	const result = await saver.save(mine).then(
+		() => "saved",
+		(e) => (e instanceof DocConflictError ? "conflict" : "error"),
+	);
+	return { result, server };
+}
+
+describe("doc saver: what counts as an outside change", () => {
+	it("a checked box ticked or cleared by an outside write is not overwritten", async () => {
+		const before = [block("checkListItem", { checked: false }, "task")];
+		const { result, server } = await conflictsOn(
+			before,
+			[block("checkListItem", { checked: true }, "task")],
+			[...before, para("mine")],
+		);
+		expect(result).toBe("conflict");
+		expect(server.state.patches).toEqual([]);
+	});
+
+	it("a heading level changed by an outside write is not overwritten", async () => {
+		const before = [block("heading", { level: 1 }, "title")];
+		const { result } = await conflictsOn(
+			before,
+			[block("heading", { level: 2 }, "title")],
+			[...before, para("mine")],
+		);
+		expect(result).toBe("conflict");
+	});
+
+	it("a bold-only change by an outside write is not overwritten", async () => {
+		const before = [block("paragraph", {}, "word")];
+		const { result } = await conflictsOn(
+			before,
+			[block("paragraph", {}, "word", { bold: true })],
+			[...before, para("mine")],
+		);
+		expect(result).toBe("conflict");
+	});
+
+	it("an edited mention (inline content with no text) is not overwritten", async () => {
+		const mention = (id: string) => ({
+			type: "paragraph",
+			props: {},
+			content: [{ type: "teamMention", props: { id, name: "Ann" } }],
+			children: [],
+		});
+		const { result } = await conflictsOn(
+			[mention("1")],
+			[mention("2")],
+			[mention("1"), para("mine")],
+		);
+		expect(result).toBe("conflict");
+	});
+
+	it("a block the REST write wrote without the editor's defaults is not a false conflict", async () => {
+		const server = fakeServer([para("a")]);
+		// What an agent sends: no props, no styles, no children.
+		server.write([
+			{ type: "paragraph", content: [{ type: "text", text: "agent" }] },
+		]);
+		const merged = [para("agent"), para("mine")];
+		const { saver } = setup(server, { editorBlocks: () => merged });
+		await saver.save([para("mine")]);
+		expect(server.state.content).toEqual(merged);
+	});
+
+	it("an outside write that deletes one of two identical blocks is not overwritten", async () => {
+		const { result } = await conflictsOn(
+			[para("same"), para("same")],
+			[para("same")],
+			[para("same"), para("same"), para("mine")],
+		);
+		expect(result).toBe("conflict");
+	});
+
+	it("an outside write that adds an identical copy is not overwritten", async () => {
+		const { result } = await conflictsOn(
+			[para("same")],
+			[para("same"), para("same")],
+			[para("same"), para("mine")],
+		);
+		expect(result).toBe("conflict");
+	});
+
+	it("an outside write that adds a divider (no text) is not overwritten", async () => {
+		const { result } = await conflictsOn(
+			[para("a")],
+			[para("a"), block("divider", {})],
+			[para("a"), para("mine")],
+		);
+		expect(result).toBe("conflict");
+	});
+
+	it("an outside reorder is not overwritten", async () => {
+		const [a, b, c] = [para("a"), para("b"), para("c")];
+		const { result } = await conflictsOn(
+			[a, b, c],
+			[c, a, b],
+			[a, b, c, para("mine")],
+		);
+		expect(result).toBe("conflict");
+	});
+
+	it("typing in another block while an outside write was merged saves silently", async () => {
+		const server = fakeServer([para("a"), para("b")]);
+		server.write([para("a"), para("b"), para("agent")]);
+		const merged = [para("a typed"), para("b"), para("agent")];
+		const { saver } = setup(server, { editorBlocks: () => merged });
+		await saver.save([para("a typed"), para("b")]);
+		expect(server.state.content).toEqual(merged);
+	});
+
+	it("an outside write that only adds empty paragraphs is not a conflict", async () => {
+		const server = fakeServer([para("a")]);
+		server.write([para("a"), block("paragraph", {})]);
+		const { saver } = setup(server, {
+			editorBlocks: () => [para("a"), para("mine")],
+		});
+		await saver.save([para("a"), para("mine")]);
+		expect(server.state.patches.length).toBe(1);
+	});
+});
+
+describe("doc saver: the peer announcement race", () => {
+	it("re-checks the peer's announcement after waiting, not only the text", async () => {
+		const server = fakeServer([para("a")]);
+		const peerHash = server.write([para("a"), para("peer, still typing")]);
+		let announced = false;
+		const mine = [para("a"), para("mine")];
+		const { saver } = setup(server, {
+			editorBlocks: () => mine,
+			isPeerSave: (h) => announced && h === peerHash,
+			wait: async () => {
+				announced = true;
+			},
+		});
+		await saver.save([para("a"), para("mine")]);
+		expect(server.state.content).toEqual(mine);
 	});
 });

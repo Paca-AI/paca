@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
 	editorBlocks: vi.fn(),
 	isPeerSave: vi.fn(() => false),
 	announceSaved: vi.fn(),
+	saveFailed: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
@@ -56,6 +57,7 @@ vi.mock("./doc-editor", () => ({
 			blocks: m.editorBlocks,
 			isPeerSave: m.isPeerSave,
 			announceSaved: m.announceSaved,
+			saveFailed: m.saveFailed,
 		}));
 		return (
 			<button
@@ -88,15 +90,17 @@ const doc = (content: unknown[], hash: string) => ({
 	source_locked: false,
 });
 
-function renderPane() {
+function renderPane(docId = "d") {
 	const qc = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
-	return render(
+	const ui = (id: string) => (
 		<QueryClientProvider client={qc}>
-			<DocumentPane projectId="p" docId="d" />
-		</QueryClientProvider>,
+			<DocumentPane projectId="p" docId={id} />
+		</QueryClientProvider>
 	);
+	const view = render(ui(docId));
+	return { ...view, switchTo: (id: string) => view.rerender(ui(id)) };
 }
 
 async function clickSave() {
@@ -156,5 +160,104 @@ describe("DocumentPane content save", () => {
 			content: [para("mine")],
 		});
 		expect(m.updateDocument.mock.calls[1][3]).toEqual({ ifMatch: "h9" });
+	});
+
+	it("never saves another document's text into this one after the person switches docs", async () => {
+		const a = doc([para("a")], "h0");
+		const b = { ...doc([para("b only")], "b0"), id: "b" };
+		m.getDocument.mockImplementation(async (_p: string, id: string) =>
+			id === "b" ? b : a,
+		);
+		m.editorBlocks.mockReturnValue([para("a"), para("mine")]);
+		m.updateDocument.mockRejectedValueOnce({ response: { status: 412 } });
+		const agent = doc([para("a"), para("agent")], "h9");
+		m.getDocument.mockResolvedValueOnce(a).mockResolvedValueOnce(agent); // the reload after the 412
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const { switchTo } = renderPane("d");
+		await screen.findByText("save-now");
+		await clickSave();
+		// While the room gets its 1.5s to merge, the person opens doc B, whose
+		// editor now holds text that happens to contain the agent's block.
+		m.editorBlocks.mockReturnValue([para("a"), para("agent")]);
+		switchTo("b");
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(3000);
+		});
+		vi.useRealTimers();
+		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(1));
+		// Only the first attempt reached the API: no retry carrying B's blocks.
+		expect(m.updateDocument).toHaveBeenCalledTimes(1);
+
+		// Keep my version, clicked after the switch: A gets A's text under If-Match.
+		m.updateDocument.mockResolvedValueOnce(
+			doc([para("a"), para("mine")], "h10"),
+		);
+		const { actionProps } = m.toastAdd.mock.calls[0][0] as {
+			actionProps: { onClick: () => void };
+		};
+		await act(async () => actionProps.onClick());
+		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(2));
+		expect(m.updateDocument.mock.calls[1].slice(1)).toEqual([
+			"d",
+			{ content: [para("a"), para("mine")] },
+			{ ifMatch: "h9" },
+		]);
+	});
+
+	async function conflict() {
+		m.editorBlocks.mockReturnValue([para("mine")]);
+		m.updateDocument.mockRejectedValueOnce({ response: { status: 412 } });
+		m.getDocument
+			.mockResolvedValueOnce(doc([para("a")], "h0"))
+			.mockResolvedValue(doc([para("agent rewrote")], "h9"));
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const view = renderPane();
+		await screen.findByText("save-now");
+		await clickSave();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(3000);
+		});
+		vi.useRealTimers();
+		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(1));
+		return view;
+	}
+
+	it("after a conflict the person is not told Saved, and the editor knows it is not stored", async () => {
+		await conflict();
+		expect(screen.queryByText(/^saved$/i)).toBeNull();
+		expect(screen.getByText(/unsaved/i)).toBeTruthy();
+		expect(m.saveFailed).toHaveBeenCalledTimes(1);
+		// Nothing else is sent until the person edits or chooses.
+		expect(m.updateDocument).toHaveBeenCalledTimes(1);
+	});
+
+	it("a later conflicting save replaces the warning instead of stacking another", async () => {
+		await conflict();
+		m.updateDocument.mockRejectedValueOnce({ response: { status: 412 } });
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		await clickSave();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(3000);
+		});
+		vi.useRealTimers();
+		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(2));
+		expect(m.toastClose).toHaveBeenCalledWith("toast-1");
+	});
+
+	it("keeps working from the warning after the pane has unmounted", async () => {
+		const { unmount } = await conflict();
+		const { actionProps } = m.toastAdd.mock.calls[0][0] as {
+			actionProps: { onClick: () => void };
+		};
+		unmount();
+		m.updateDocument.mockResolvedValueOnce(doc([para("mine")], "h10"));
+		await act(async () => actionProps.onClick());
+		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(2));
+		expect(m.updateDocument.mock.calls[1].slice(1)).toEqual([
+			"d",
+			{ content: [para("mine")] },
+			{ ifMatch: "h9" },
+		]);
+		await waitFor(() => expect(m.toastClose).toHaveBeenCalledWith("toast-1"));
 	});
 });
