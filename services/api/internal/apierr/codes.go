@@ -114,6 +114,9 @@ const (
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"
 	// CodeProjectMemberAlreadyAdded indicates the user is already a member of the project.
 	CodeProjectMemberAlreadyAdded Code = "PROJECT_MEMBER_ALREADY_ADDED"
+	// CodeProjectAgentNotInvitable indicates only global-scope agents can be
+	// invited into a project; a project-scoped agent already belongs to one.
+	CodeProjectAgentNotInvitable Code = "PROJECT_AGENT_NOT_INVITABLE"
 	// CodeProjectMembershipRequired means the caller holds the action's
 	// permission (e.g. through a workspace-wide role) but has no active
 	// project_members row, and the action needs that membership as an

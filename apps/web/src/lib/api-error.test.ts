@@ -38,6 +38,13 @@ describe("getApiErrorCode", () => {
 		expect(getApiErrorCode(error)).toBeNull();
 	});
 
+	it("recognises project agent invite error codes", () => {
+		const code = ApiErrorCode.ProjectAgentNotInvitable;
+		expect(getApiErrorCode({ response: { data: { error_code: code } } })).toBe(
+			code,
+		);
+	});
+
 	it("returns null for unknown error codes", () => {
 		const error = {
 			response: {

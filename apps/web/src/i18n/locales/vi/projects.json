@@ -1651,7 +1651,9 @@
 				"addFailed": "Thêm thành viên thất bại. Vui lòng thử lại.",
 				"alreadyAdded": "Người dùng hoặc agent này đã là thành viên của dự án.",
 				"roleForbidden": "Bạn không có quyền gán một trong các vai trò này.",
-				"roleNotFound": "Vai trò đó không còn tồn tại. Vui lòng chọn vai trò khác."
+				"roleNotFound": "Vai trò đó không còn tồn tại. Vui lòng chọn vai trò khác.",
+				"agentNotInvitable": "Chỉ có thể thêm agent toàn cục vào dự án.",
+				"agentNotAllowed": "Agent này không được phép trong dự án này."
 			},
 			"modeUser": "Người dùng",
 			"modeAgent": "Agent AI",

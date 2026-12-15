@@ -908,15 +908,10 @@ func TestCreateAgent_EmptyName(t *testing.T) {
 func TestCreateAgent_HandleTaken(t *testing.T) {
 	projectID := uuid.New()
 	projectRoleID := uuid.New()
-	existingAgent := &agentdom.Agent{
-		ID:        uuid.New(),
-		ProjectID: projectID,
-		Handle:    "new-agent",
-	}
 
 	repo := &mockAgentRepo{
-		findAgentByHandle: func(_ context.Context, _ uuid.UUID, _ string) (*agentdom.Agent, error) {
-			return existingAgent, nil
+		createAgentWithMembership: func(context.Context, *agentdom.Agent, uuid.UUID, uuid.UUID, uuid.UUID) error {
+			return agentdom.ErrAgentHandleTaken
 		},
 	}
 	projRepo := &mockProjectRepo{}
@@ -1108,18 +1103,12 @@ func TestUpdateAgent_HandleTaken(t *testing.T) {
 		Handle:    "current-handle",
 	}
 
-	existingAgent := &agentdom.Agent{
-		ID:        uuid.New(),
-		ProjectID: projectID,
-		Handle:    "new-handle",
-	}
-
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, _ uuid.UUID) (*agentdom.Agent, error) {
 			return agent, nil
 		},
-		findAgentByHandle: func(_ context.Context, _ uuid.UUID, _ string) (*agentdom.Agent, error) {
-			return existingAgent, nil
+		updateAgent: func(context.Context, *agentdom.Agent) error {
+			return agentdom.ErrAgentHandleTaken
 		},
 	}
 	projRepo := &mockProjectRepo{}
@@ -1212,8 +1201,8 @@ func TestCreateGlobalAgent_Success(t *testing.T) {
 
 func TestCreateGlobalAgent_HandleTaken(t *testing.T) {
 	repo := &mockAgentRepo{
-		findGlobalAgentByHandle: func(_ context.Context, handle string) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: uuid.New(), Handle: handle, AgentScope: agentdom.AgentScopeGlobal}, nil
+		createGlobalAgent: func(context.Context, *agentdom.Agent) error {
+			return agentdom.ErrAgentHandleTaken
 		},
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})

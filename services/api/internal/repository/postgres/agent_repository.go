@@ -18,6 +18,13 @@ import (
 	roledom "github.com/Paca-AI/api/internal/domain/role"
 )
 
+// isAgentHandleViolation reports whether err is the workspace-wide agent
+// handle uniqueness trigger's unique violation.
+func isAgentHandleViolation(err error) bool {
+	constraint, ok := uniqueViolationConstraint(err)
+	return ok && constraint == "uq_agents_handle"
+}
+
 // -------------------------------------------------------------------------
 // sqlx record types
 // -------------------------------------------------------------------------
@@ -554,8 +561,7 @@ func (r *AgentRepository) FindVisibleAgentInProject(ctx context.Context, project
 // project: its own project-scoped agents, plus any global agents currently
 // invited into it — resolved via the project_members join (see ListAgents'
 // doc comment for why joining rather than filtering on a.project_id
-// directly matters for global agents). Used for @mention resolution and
-// handle-uniqueness checks within a project.
+// directly matters for global agents). Used for @mention resolution.
 func (r *AgentRepository) FindAgentByHandle(ctx context.Context, projectID uuid.UUID, handle string) (*agentdom.Agent, error) {
 	var row agentRecord
 	err := r.db.GetContext(ctx, &row, `
@@ -614,6 +620,9 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
 		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes, allowlist,
 	)
+	if err != nil && isAgentHandleViolation(err) {
+		return agentdom.ErrAgentHandleTaken
+	}
 	return err
 }
 
@@ -652,6 +661,9 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes, a.ID.String(),
 		)
 		if err != nil {
+			if isAgentHandleViolation(err) {
+				return agentdom.ErrAgentHandleTaken
+			}
 			return err
 		}
 		if a.LLMAPIKeySecret != "" {
