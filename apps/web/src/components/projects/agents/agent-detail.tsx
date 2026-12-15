@@ -1439,7 +1439,7 @@ function MCPServersTab({
 
 // ── Skills Tab ────────────────────────────────────────────────────────────────
 
-function AddSkillDialog({
+export function AddSkillDialog({
 	projectId,
 	agentId,
 	open,
@@ -1501,7 +1501,7 @@ function AddSkillDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-w-md">
+			<DialogContent className="flex flex-col sm:max-w-[min(42rem,calc(100%_-_2rem))] max-h-[calc(100dvh_-_2rem)] overflow-hidden">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<Wand2 className="size-4 text-primary" />
@@ -1511,7 +1511,10 @@ function AddSkillDialog({
 						{t("agents.detail.skills.addDialog.description")}
 					</DialogDescription>
 				</DialogHeader>
-				<div className="space-y-4 py-2">
+				<div
+					data-slot="skill-dialog-body"
+					className="min-h-0 flex-1 space-y-4 overflow-y-auto py-2"
+				>
 					<div className="space-y-1.5">
 						<Label>{t("agents.detail.skills.addDialog.skillNameLabel")}</Label>
 						<Input
@@ -1551,8 +1554,8 @@ function AddSkillDialog({
 								placeholder="# Code Reviewer&#10;&#10;You review pull requests for security, performance…"
 								value={skillContent}
 								onChange={(e) => setSkillContent(e.target.value)}
-								rows={5}
-								className="font-mono text-xs"
+								rows={10}
+								className="field-sizing-fixed h-64 max-h-[min(24rem,45dvh)] min-h-32 resize-y overflow-y-auto font-mono text-xs"
 							/>
 						</div>
 					) : (
