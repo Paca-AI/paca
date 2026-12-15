@@ -443,7 +443,7 @@ func TestOps_ChangeRequestContextDegradesGracefully(t *testing.T) {
 	if len(got.Files) != 1 || got.FilesNextCursor != "n2" || len(got.Threads) != 3 || got.UnresolvedCount != 1 {
 		t.Fatalf("context = %+v", got)
 	}
-	if got.Checks == nil || len(got.Checks) != 0 || len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "checks") {
+	if got.Checks == nil || len(got.Checks) != 0 || len(got.Warnings) != 2 || !strings.Contains(got.Warnings[0], "reviews are not available") || !strings.Contains(got.Warnings[1], "checks") {
 		t.Fatalf("a failing part must be a warning, not an error: %+v", got)
 	}
 	if !got.OpenedByYou {

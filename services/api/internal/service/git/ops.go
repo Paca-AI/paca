@@ -265,14 +265,18 @@ func (s *Service) GetChangeRequestContext(ctx context.Context, sc Scope, number 
 			}
 		}
 	}
-	if err := s.need(ctx, t.repo.ProviderID, func(c gitprovider.Capabilities) bool { return c.ReviewList }); err == nil {
-		if lister, ok := t.api.(reviewLister); ok {
-			if reviews, err := lister.ListReviews(ctx, gitprovider.PagedCRRequest{Target: t.target, Number: number}); err != nil {
-				out.Warnings = append(out.Warnings, "reviews could not be loaded")
-			} else {
-				out.Reviews, out.ReviewsNext = nonNil(reviews.Items), reviews.NextCursor
-			}
+	if err := s.need(ctx, t.repo.ProviderID, func(c gitprovider.Capabilities) bool { return c.ReviewList }); err != nil {
+		if errors.Is(err, gitdom.ErrUnsupported) {
+			out.Warnings = append(out.Warnings, "reviews are not available from this provider")
+		} else {
+			out.Warnings = append(out.Warnings, "reviews could not be loaded")
 		}
+	} else if lister, ok := t.api.(reviewLister); !ok {
+		out.Warnings = append(out.Warnings, "reviews could not be loaded")
+	} else if reviews, err := lister.ListReviews(ctx, gitprovider.PagedCRRequest{Target: t.target, Number: number}); err != nil {
+		out.Warnings = append(out.Warnings, "reviews could not be loaded")
+	} else {
+		out.Reviews, out.ReviewsNext = nonNil(reviews.Items), reviews.NextCursor
 	}
 	if cr.Head.SHA != "" {
 		if checks, err := t.api.GetChecks(ctx, gitprovider.ChecksRequest{Target: t.target, Ref: cr.Head.SHA}); err != nil {
