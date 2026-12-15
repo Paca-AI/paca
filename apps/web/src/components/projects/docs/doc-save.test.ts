@@ -205,6 +205,25 @@ describe("doc saver: a 412 from an outside write", () => {
 		expect(server.state.patches).toEqual([]);
 	});
 
+	it("does not silently bring back a block the outside write deleted", async () => {
+		const server = fakeServer([para("keep"), para("agent deleted this")]);
+		server.write([para("keep")]);
+		// The editor never took the deletion in (not merged, or not collaborative).
+		const mine = [para("keep"), para("agent deleted this"), para("mine")];
+		const { saver } = setup(server, { editorBlocks: () => mine });
+		await expect(saver.save(mine)).rejects.toBeInstanceOf(DocConflictError);
+		expect(server.state.patches).toEqual([]);
+	});
+
+	it("saves silently when the room already merged the outside deletion", async () => {
+		const server = fakeServer([para("keep"), para("agent deleted this")]);
+		server.write([para("keep")]);
+		const merged = [para("keep"), para("mine")];
+		const { saver } = setup(server, { editorBlocks: () => merged });
+		await saver.save([para("keep"), para("agent deleted this"), para("mine")]);
+		expect(server.state.content).toEqual(merged);
+	});
+
 	it("keeps the person's text and lets them overwrite on purpose", async () => {
 		const server = fakeServer([para("title line")]);
 		server.write([para("agent rewrote this")]);

@@ -10,8 +10,10 @@ type Blocks = unknown[] | null;
 
 /** The stored document holds an outside change that saving would overwrite. */
 export class DocConflictError extends Error {
-	constructor(readonly server: Document) {
+	readonly server: Document;
+	constructor(server: Document) {
 		super("The document changed while it was being edited");
+		this.server = server;
 	}
 }
 
@@ -58,10 +60,10 @@ function signatures(blocks: unknown, out = new Set<string>()): Set<string> {
  *
  * A 412 means the stored content moved on. The saver reloads it and adopts its
  * hash when saving the editor's content cannot lose anything: a browser in the
- * same room wrote it (the room already holds that text), or every block the
- * outside write added is already in the editor (the realtime service merged
- * it). Otherwise it throws DocConflictError and saves nothing; keepMine saves
- * the person's version on purpose.
+ * same room wrote it (the room already holds that text), or the editor already
+ * reflects the outside write (the realtime service merged it). Otherwise it
+ * throws DocConflictError and saves nothing; keepMine saves the person's
+ * version on purpose.
  */
 export function createDocSaver(initial: Document, deps: DocSaverDeps) {
 	let base = { hash: initial.content_hash, content: initial.content as Blocks };
@@ -73,14 +75,16 @@ export function createDocSaver(initial: Document, deps: DocSaverDeps) {
 		return doc;
 	};
 
-	// Blocks the outside write added that neither the last known content nor
-	// the editor has: what saving would drop.
+	// What saving would undo of the outside write: blocks it added that the
+	// editor lacks, and blocks it deleted that the editor still shows.
 	const lost = (server: Document, sent: Blocks) => {
 		const known = signatures(base.content);
 		const mine = signatures(deps.editorBlocks() ?? sent);
-		return [...signatures(server.content)].filter(
-			(s) => !known.has(s) && !mine.has(s),
-		);
+		const theirs = signatures(server.content);
+		return [
+			...[...theirs].filter((s) => !known.has(s) && !mine.has(s)),
+			...[...known].filter((s) => !theirs.has(s) && mine.has(s)),
+		];
 	};
 
 	const adoptable = async (server: Document, sent: Blocks) => {
