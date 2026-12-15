@@ -37,6 +37,9 @@ export interface Document {
 	view_id?: string | null;
 	title: string;
 	content: unknown[] | null;
+	/** Identifies the content alone, whatever its block ids: the If-Match
+	 *  token of a content save. Absent on an API that predates it. */
+	content_hash?: string;
 	position: number;
 	created_by?: string | null;
 	updated_by?: string | null;
@@ -447,10 +450,16 @@ export async function updateDocument(
 		position?: number;
 		source_locked?: boolean;
 	},
+	/** ifMatch: the content hash the write builds on. The API answers 412 when
+	 *  the content has changed since (a rename or a move never conflicts). */
+	options?: { ifMatch?: string },
 ): Promise<Document> {
 	const { data } = await apiClient.instance.patch<SuccessEnvelope<Document>>(
 		`/projects/${projectId}/docs/${docId}`,
 		payload,
+		options?.ifMatch
+			? { headers: { "If-Match": `"${options.ifMatch}"` } }
+			: undefined,
 	);
 	return data.data;
 }
