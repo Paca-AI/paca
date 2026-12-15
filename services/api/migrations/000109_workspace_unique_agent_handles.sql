@@ -8,9 +8,11 @@
 -- the DB constraint instead of service-side lookups.
 
 -- Block concurrent agent/account writes so deduplication and the trigger
--- replacement happen atomically for all live accounts.
-LOCK TABLE agents IN SHARE ROW EXCLUSIVE MODE;
+-- replacement happen atomically for all live accounts. Lock accounts first:
+-- insertAgentTx/UpdateAgent write accounts before agents, so the reverse
+-- order here could deadlock with an in-flight write during a rolling deploy.
 LOCK TABLE accounts IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE agents IN SHARE ROW EXCLUSIVE MODE;
 
 -- Keep the oldest live agent's handle and rename later duplicates
 -- deterministically to <handle>-2, <handle>-3, ... (skipping any handle
