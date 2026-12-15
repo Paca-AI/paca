@@ -25,6 +25,11 @@ func (c *Client) ListThreads(ctx context.Context, req PagedCRRequest) (ThreadPag
 	return call[PagedCRRequest, ThreadPage](ctx, c, "list_threads", req)
 }
 
+// ListReviews pages a change request's submitted reviews (capability review_list).
+func (c *Client) ListReviews(ctx context.Context, req PagedCRRequest) (ReviewPage, error) {
+	return call[PagedCRRequest, ReviewPage](ctx, c, "list_reviews", req)
+}
+
 // ListComments pages an issue's or change request's comments.
 func (c *Client) ListComments(ctx context.Context, req ListCommentsRequest) (CommentPage, error) {
 	return call[ListCommentsRequest, CommentPage](ctx, c, "list_comments", req)

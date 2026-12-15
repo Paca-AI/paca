@@ -411,6 +411,7 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `change_request_get_context` - Pull/merge request with files, review threads and CI in one call
 - `change_request_get_diff` - Unified diff, whole or per file
 - `review_list_threads` - Review threads with comments and resolved state
+- `review_list` - Submitted reviews with author, state, body and commit SHA
 - `issue_list` / `issue_get` / `comment_list` - List issues, read an issue, and read comments on an issue or pull request
 - `checks_get` / `checks_get_logs` - CI results and the tail of a failing log
 - `repo_get_file` / `repo_search_code` - Read a file or search code without a clone

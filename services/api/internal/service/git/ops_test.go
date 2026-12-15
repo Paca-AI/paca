@@ -38,14 +38,15 @@ type opsFake struct {
 	calls []string
 	last  any
 
-	page     *gitprovider.IssuePage
-	cr       gitprovider.ChangeRequest
-	files    gitprovider.ChangedFilePage
-	threads  gitprovider.ThreadPage
-	checks   []gitprovider.Check
-	checkErr error
-	logs     gitprovider.Logs
-	err      error
+	page       *gitprovider.IssuePage
+	reviewPage *gitprovider.ReviewPage
+	cr         gitprovider.ChangeRequest
+	files      gitprovider.ChangedFilePage
+	threads    gitprovider.ThreadPage
+	checks     []gitprovider.Check
+	checkErr   error
+	logs       gitprovider.Logs
+	err        error
 
 	permission    gitprovider.Permission
 	branchMissing bool
@@ -283,6 +284,64 @@ func TestOps_ListIssuesRefusesInvalidStateUnsupportedAndForeignRepo(t *testing.T
 	}
 	if len(fx.pr.calls) != 0 || len(fx.st.log) != 0 {
 		t.Fatalf("called provider or audited: %v %v", fx.pr.calls, fx.st.log)
+	}
+}
+
+func (o *opsFake) ListReviews(_ context.Context, r gitprovider.PagedCRRequest) (gitprovider.ReviewPage, error) {
+	o.rec("ListReviews", r)
+	if o.reviewPage != nil {
+		return *o.reviewPage, o.err
+	}
+	return gitprovider.ReviewPage{Items: []gitprovider.Review{{ID: "r1", Author: "review-bot", AuthorKind: gitprovider.ActorBot, State: "changes_requested", Body: "Findings in the body only.", CommitSHA: "abc"}}, NextCursor: "next"}, o.err
+}
+
+func TestOps_ListReviews(t *testing.T) {
+	fx := newOpsFx(t)
+	fx.pr.info.Capabilities.ReviewList = true
+	ctx := context.Background()
+	page, err := fx.svc.ListReviews(ctx, fx.sc, "7", "a+b")
+	if err != nil || len(page.Items) != 1 || page.Items[0].Body == "" || page.Items[0].CommitSHA != "abc" || page.NextCursor != "next" {
+		t.Fatalf("page=%+v err=%v", page, err)
+	}
+	req := fx.pr.last.(gitprovider.PagedCRRequest)
+	if req.Number != "7" || req.Cursor != "a+b" || req.Target.Repo.FullPath != "acme/web" {
+		t.Fatalf("req=%+v", req)
+	}
+	if len(fx.st.log) != 1 || fx.st.log[0].Tool != "review.list" || !fx.st.log[0].OK {
+		t.Fatalf("log=%+v", fx.st.log)
+	}
+	fx.pr.err = &gitprovider.Error{Code: gitprovider.CodeForbidden}
+	if _, err := fx.svc.ListReviews(ctx, fx.sc, "7", ""); !gitprovider.IsCode(err, gitprovider.CodeForbidden) {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestOps_ListReviewsRefusesUnsupportedAndMissingLister(t *testing.T) {
+	fx := newOpsFx(t)
+	ctx := context.Background()
+	if _, err := fx.svc.ListReviews(ctx, fx.sc, "7", ""); !errors.Is(err, gitdom.ErrUnsupported) {
+		t.Fatalf("unsupported capability: %v", err)
+	}
+	fx.pr.info.Capabilities.ReviewList = true
+	fx.svc.providers = fakeProviders{p: noIssueLister{fakeProv: fx.pr.fakeProv, OpsAPI: fx.pr}}
+	if _, err := fx.svc.ListReviews(ctx, fx.sc, "7", ""); !errors.Is(err, gitdom.ErrUnsupported) {
+		t.Fatalf("missing lister: %v", err)
+	}
+	if len(fx.pr.calls) != 0 {
+		t.Fatalf("provider was called: %v", fx.pr.calls)
+	}
+}
+
+func TestOps_ContextIncludesReviewsWhenSupported(t *testing.T) {
+	fx := newOpsFx(t)
+	fx.pr.info.Capabilities.ReviewList = true
+	fx.pr.cr = gitprovider.ChangeRequest{Number: "7", Title: "t", Head: gitprovider.Branch{Ref: "paca/x", SHA: "abc"}}
+	got, err := fx.svc.GetChangeRequestContext(context.Background(), fx.sc, "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Reviews) != 1 || got.Reviews[0].CommitSHA != "abc" || got.ReviewsNext != "next" {
+		t.Fatalf("context reviews = %+v", got.Reviews)
 	}
 }
 

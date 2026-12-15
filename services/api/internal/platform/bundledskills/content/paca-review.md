@@ -54,4 +54,4 @@ Report back: task number, verdict, blockers, and unmet criteria.
 
 **Tasks:** `get_task` · `get_task_by_number` · `list_tasks` · `update_task` · `list_task_activities` · `add_task_comment`
 **Documents:** `list_docs` · `search_docs` · `read_doc`
-**Git:** `list_repositories` · `change_request_get_context` · `change_request_get_diff` · `checks_get` · `checks_get_logs` · `checks_rerun` · `review_list_threads` · `review_submit` · `review_reply_thread` · `comment_post` · `repo_get_file` · `repo_search_code`
+**Git:** `list_repositories` · `change_request_get_context` · `change_request_get_diff` · `checks_get` · `checks_get_logs` · `checks_rerun` · `review_list_threads`, `review_list` · `review_submit` · `review_reply_thread` · `comment_post` · `repo_get_file` · `repo_search_code`

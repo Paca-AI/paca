@@ -108,6 +108,7 @@ const REVIEWED_REMOTE_SAFE = new Set([
 	"change_request_get_context",
 	"change_request_get_diff",
 	"review_list_threads",
+	"review_list",
 	"issue_get",
 	"issue_list",
 	"comment_list",

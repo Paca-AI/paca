@@ -28,6 +28,7 @@ func WireTypes() map[string]reflect.Type {
 		"ChangeRequest": t(ChangeRequest{}), "CRRequest": t(CRRequest{}), "PagedCRRequest": t(PagedCRRequest{}),
 		"ChangedFile": t(ChangedFile{}), "ChangedFilePage": t(ChangedFilePage{}), "DiffRequest": t(DiffRequest{}), "Diff": t(Diff{}),
 		"Comment": t(Comment{}), "Thread": t(Thread{}), "ThreadPage": t(ThreadPage{}),
+		"Review": t(Review{}), "ReviewPage": t(ReviewPage{}),
 		"ListCommentsRequest": t(ListCommentsRequest{}), "CommentPage": t(CommentPage{}),
 		"IssueRequest": t(IssueRequest{}), "Issue": t(Issue{}), "ListIssuesRequest": t(ListIssuesRequest{}), "IssuePage": t(IssuePage{}),
 		"Check": t(Check{}), "ChecksRequest": t(ChecksRequest{}), "CheckLogsRequest": t(CheckLogsRequest{}), "Logs": t(Logs{}),

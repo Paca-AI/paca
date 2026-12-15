@@ -114,6 +114,7 @@ func serveOps(t *testing.T, f *fakeOps, method, target, body string, actor *uuid
 	r := chi.NewRouter()
 	base := "/projects/{projectId}/git/repositories/{repositoryId}"
 	r.Get(base+"/issues", h.ListIssues)
+	r.Get(base+"/change-requests/{number}/reviews", h.ListReviews)
 	r.Get(base+"/change-requests/{number}", h.GetChangeRequest)
 	r.Post(base+"/change-requests/{number}/reviews", h.SubmitReview)
 	r.Post(base+"/change-requests/{number}/approvals", h.ApproveChangeRequest)
@@ -147,6 +148,28 @@ func serveOps(t *testing.T, f *fakeOps, method, target, body string, actor *uuid
 func (f *fakeOps) ListIssues(_ context.Context, sc gitsvc.Scope, state, cursor string) (gitprovider.IssuePage, error) {
 	f.scope, f.body, f.number = sc, state, cursor
 	return gitprovider.IssuePage{Items: []gitprovider.Issue{{Number: "7"}}, NextCursor: "next"}, f.err
+}
+
+func (f *fakeOps) ListReviews(_ context.Context, sc gitsvc.Scope, number, cursor string) (gitprovider.ReviewPage, error) {
+	f.scope, f.number, f.body = sc, number, cursor
+	return gitprovider.ReviewPage{Items: []gitprovider.Review{{ID: "r1", Body: "see body", CommitSHA: "abc"}}, NextCursor: "next"}, f.err
+}
+
+func TestGitOpsHandler_ListReviews(t *testing.T) {
+	agent, project, repo := uuid.New(), uuid.New(), uuid.New()
+	base := fmt.Sprintf("/projects/%s/git/repositories/%s/change-requests/7/reviews", project, repo)
+	f := &fakeOps{}
+	rec := serveOps(t, f, "GET", base+"?cursor=a%2Bb", "", &agent, nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"commit_sha":"abc"`) || f.scope.AgentID != agent || f.number != "7" || f.body != "a+b" {
+		t.Fatalf("%d %s scope=%+v", rec.Code, rec.Body, f.scope)
+	}
+	if rec := serveOps(t, &fakeOps{}, "GET", base, "", nil, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous: %d", rec.Code)
+	}
+	f.err = gitdom.ErrUnsupported
+	if rec := serveOps(t, f, "GET", base, "", &agent, nil); rec.Code < 400 {
+		t.Fatalf("unsupported: %d", rec.Code)
+	}
 }
 
 func TestGitOpsHandler_ListIssues(t *testing.T) {

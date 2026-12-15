@@ -203,7 +203,7 @@ func instructions(in promptInput, subject, number string) string {
 	var b strings.Builder
 	switch in.Trigger {
 	case gitdom.TriggerOwnCRFeedback:
-		fmt.Fprintf(&b, "1. Read the feedback: `change_request_get_context` (%s, number `%s`), then `review_list_threads` for the unresolved threads.\n", repo, number)
+		fmt.Fprintf(&b, "1. Read the feedback: `change_request_get_context` (%s, number `%s`), then `review_list_threads` for the unresolved threads and `review_list` when findings may live only in a review body.\n", repo, number)
 		b.WriteString("2. Decide per comment: fix it, or explain in a reply why not. Do not argue about taste; do not ignore correctness points.\n")
 		b.WriteString("3. Get the code: `workspace_inspect`, then `workspace_prepare` on the pull request's head branch (reuse an existing checkout; it fetches first). Make the fixes, run the project's tests.\n")
 		b.WriteString("4. `git_commit` then `git_push` to the same branch. Then `review_reply_thread` on each thread you addressed and `review_resolve_thread` for the ones that are done.\n")

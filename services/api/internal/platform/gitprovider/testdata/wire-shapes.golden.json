@@ -142,6 +142,7 @@
       "reactions": "bool",
       "rerun_checks": "bool",
       "resolve_threads": "bool",
+      "review_list": "bool",
       "reviewer_requests": "bool",
       "status_kind": "string",
       "triggers": [
@@ -638,6 +639,7 @@
         "reactions": "bool",
         "rerun_checks": "bool",
         "resolve_threads": "bool",
+        "review_list": "bool",
         "reviewer_requests": "bool",
         "status_kind": "string",
         "triggers": [
@@ -1087,6 +1089,31 @@
           "provider_ref": "bytes"
         }
       }
+    },
+    "Review": {
+      "author": "string",
+      "author_kind": "string",
+      "body": "string",
+      "commit_sha": "string",
+      "id": "string",
+      "state": "string",
+      "submitted_at": "time",
+      "url": "string"
+    },
+    "ReviewPage": {
+      "items": [
+        {
+          "author": "string",
+          "author_kind": "string",
+          "body": "string",
+          "commit_sha": "string",
+          "id": "string",
+          "state": "string",
+          "submitted_at": "time",
+          "url": "string"
+        }
+      ],
+      "next_cursor": "string"
     },
     "ReviewResult": {
       "emulated": "bool",
