@@ -1,5 +1,9 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { isSignedUrl, SIGNED_URL_KEEP_MS } from "./provider-logos";
+import {
+	isSignedUrl,
+	isSignedUrlNearExpiry,
+	SIGNED_URL_KEEP_MS,
+} from "./avatar-url";
 
 // How long a resolved item is served without refreshing it, and how long to
 // wait before retrying ids whose lookup failed.
@@ -26,10 +30,19 @@ interface Entry<T> {
 // make the browser fetch each avatar again. The kept URL is replaced once it
 // is this old, well before the signature (an hour) expires.
 
-function stableJson(value: unknown): string {
-	return JSON.stringify(value, (_key, v) =>
-		typeof v === "string" && isSignedUrl(v) ? v.split("?")[0] : v,
-	);
+interface RecordState {
+	serialized: string;
+	signedUrlExpiresSoon: boolean;
+}
+
+function recordState(value: unknown, now: number): RecordState {
+	let signedUrlExpiresSoon = false;
+	const serialized = JSON.stringify(value, (_key, v) => {
+		if (typeof v !== "string" || !isSignedUrl(v)) return v;
+		if (isSignedUrlNearExpiry(v, now)) signedUrlExpiresSoon = true;
+		return v.split("?")[0];
+	});
+	return { serialized, signedUrlExpiresSoon };
 }
 
 /** Resolves ids to records without loading whole lists: ids asked for while
@@ -98,7 +111,7 @@ export class IdDirectory<T> {
 	/** Records `item` under each of its ids. Returns whether anything a
 	 *  subscriber could render differently was replaced. */
 	private store(item: T, now: number, onlyKnown?: Set<string>): boolean {
-		const serialized = stableJson(item);
+		const incoming = recordState(item, now);
 		let changed = false;
 		for (const key of this.keysOf(item)) {
 			if (!key) continue;
@@ -108,13 +121,16 @@ export class IdDirectory<T> {
 			// unchanged record must not notify subscribers: each notification
 			// re-renders every card and picker showing a member, so a page
 			// load would redraw the whole board.
-			if (
-				existing?.item != null &&
-				now - existing.itemAt < SIGNED_URL_KEEP_MS &&
-				stableJson(existing.item) === serialized
-			) {
-				existing.at = now;
-				continue;
+			if (existing?.item != null) {
+				const current = recordState(existing.item, now);
+				if (
+					!current.signedUrlExpiresSoon &&
+					now - existing.itemAt < SIGNED_URL_KEEP_MS &&
+					current.serialized === incoming.serialized
+				) {
+					existing.at = now;
+					continue;
+				}
 			}
 			this.entries.set(key, { item, at: now, itemAt: now });
 			changed = true;

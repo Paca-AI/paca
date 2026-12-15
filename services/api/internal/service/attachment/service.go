@@ -8,6 +8,7 @@ import (
 	"mime"
 	"path"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -29,11 +30,23 @@ type Service struct {
 	docChecker  attachmentdom.DocOwnerChecker
 	store       storage.Client
 	bucket      string
+
+	avatarCacheMu  sync.Mutex
+	avatarURLCache map[string]cachedAvatarURL
+	now            func() time.Time
 }
 
 // New returns a configured attachment service.
 func New(repo attachmentdom.Repository, taskChecker attachmentdom.TaskOwnerChecker, docChecker attachmentdom.DocOwnerChecker, store storage.Client, bucket string) *Service {
-	return &Service{repo: repo, taskChecker: taskChecker, docChecker: docChecker, store: store, bucket: bucket}
+	return &Service{
+		repo:           repo,
+		taskChecker:    taskChecker,
+		docChecker:     docChecker,
+		store:          store,
+		bucket:         bucket,
+		avatarURLCache: make(map[string]cachedAvatarURL),
+		now:            time.Now,
+	}
 }
 
 // InitiateUpload creates a pending File record and returns a presigned upload

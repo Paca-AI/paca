@@ -156,19 +156,6 @@ func (s *Service) CompleteAvatarUpload(ctx context.Context, in attachmentdom.Ava
 	return keys, nil
 }
 
-// ResolveAvatarURL returns a presigned GET URL for key, or nil if key is nil
-// or empty (no avatar set).
-func (s *Service) ResolveAvatarURL(ctx context.Context, key *string) (*string, error) {
-	if key == nil || *key == "" {
-		return nil, nil
-	}
-	url, err := s.store.PresignGetObject(ctx, s.bucket, *key, avatarURLTTL, "")
-	if err != nil {
-		return nil, fmt.Errorf("attachment svc: presign avatar url: %w", err)
-	}
-	return &url, nil
-}
-
 // DeleteAvatarObjects best-effort deletes the given storage keys. nil/empty
 // keys are skipped; delete errors are intentionally swallowed (see the
 // cleanup comment in CompleteAvatarUpload) so a stray already-gone object

@@ -218,4 +218,23 @@ describe("MemberDirectory", () => {
 		dir.seed([url("new")]);
 		expect(dir.get("m1")?.avatar_url).toContain("Signature=new");
 	});
+
+	it("replaces a kept avatar URL before its signature expires", () => {
+		vi.setSystemTime(new Date("2026-01-01T09:40:00Z"));
+		const dir = new MemberDirectory("p");
+		const url = (date: string, sig: string) =>
+			member({
+				avatar_url: `http://h/a.png?X-Amz-Date=${date}&X-Amz-Expires=3600&X-Amz-Signature=${sig}`,
+			});
+		dir.seed([url("20260101T090000Z", "old")]);
+		const listener = vi.fn();
+		dir.subscribe(listener);
+
+		// Seed happened 16m ago (inside the keep window), but the URL expires
+		// in 4m, inside the 5m expiry safety margin: take the fresh one now.
+		vi.setSystemTime(new Date("2026-01-01T09:56:00Z"));
+		dir.seed([url("20260101T095600Z", "new")]);
+		expect(listener).toHaveBeenCalledTimes(1);
+		expect(dir.get("m1")?.avatar_url).toContain("Signature=new");
+	});
 });
