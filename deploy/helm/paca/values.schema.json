@@ -242,6 +242,7 @@
         "allowedAgentIds": { "type": "string" },
         "workerConcurrency": { "type": "integer", "minimum": 1 },
         "chatSandboxIdleTimeoutMinutes": { "type": "integer", "minimum": 0 },
+        "eventStreamMaxLen": { "type": "integer", "minimum": 0 },
         "logLevel": { "type": "string" },
         "sandbox": {
           "type": "object",

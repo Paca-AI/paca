@@ -108,6 +108,8 @@ spec:
               value: {{ .Values.agentRunner.workerConcurrency | quote }}
             - name: CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES
               value: {{ .Values.agentRunner.chatSandboxIdleTimeoutMinutes | quote }}
+            - name: AGENT_EVENTS_STREAM_MAXLEN
+              value: {{ .Values.agentRunner.eventStreamMaxLen | quote }}
             - name: AGENT_RUNNER_ALLOWED_AGENT_IDS
               value: {{ .Values.agentRunner.allowedAgentIds | quote }}
             - name: LOG_LEVEL

@@ -448,6 +448,7 @@ services:
       PORT_POOL_SIZE: ${PORT_POOL_SIZE:-100}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-10}
       CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES: ${CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES:-3}
+      AGENT_EVENTS_STREAM_MAXLEN: ${AGENT_EVENTS_STREAM_MAXLEN:-100000}
       # "*" = every agent. Set to a comma-separated list of agent UUIDs
       # instead to stage a gradual rollout — see internal/config/gate.go's
       # doc comment for what that requires beyond this one setting.

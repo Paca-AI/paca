@@ -177,6 +177,7 @@ added.
 | `agentRunner.allowedAgentIds` | `"*"` for every agent, or a comma-separated list of agent UUIDs to stage a gradual rollout | `"*"` |
 | `agentRunner.workerConcurrency` | | `10` |
 | `agentRunner.chatSandboxIdleTimeoutMinutes` | | `3` |
+| `agentRunner.eventStreamMaxLen` | Approximate maximum length of the `paca:agent:events` Valkey stream (a write-only event history); `0` disables trimming | `100000` |
 | `agentRunner.logLevel` | | `info` |
 | `agentRunner.sandbox.backend` | `kubernetes` (one Job per conversation) or `docker` (needs a mounted Docker socket — most managed clusters don't have one) | `kubernetes` |
 | `agentRunner.sandbox.image.repository` / `.tag` | | `ghcr.io/paca-ai/paca-agent-server-goose` / `latest` |
