@@ -1,6 +1,5 @@
 import { render, waitFor } from "@testing-library/react";
-import { createRef } from "react";
-import { StrictMode } from "react";
+import { createRef, StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
 	type CollabSession,

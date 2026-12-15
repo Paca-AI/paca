@@ -1075,7 +1075,12 @@
 			"saving": "Enregistrement…",
 			"saved": "Enregistré",
 			"commentsAndActivity": "Commentaires et activité",
-			"downloadMarkdown": "Télécharger en Markdown"
+			"downloadMarkdown": "Télécharger en Markdown",
+			"conflict": {
+				"title": "Quelqu'un d'autre a modifié ce document",
+				"description": "Ses modifications n'ont pas pu être fusionnées avec votre texte. Votre texte est toujours là mais n'est pas enregistré. Garder votre version remplace la sienne, qui reste dans l'historique d'activité.",
+				"keepMine": "Garder ma version"
+			}
 		},
 		"activity": {
 			"created": "a créé ce document",

@@ -1074,7 +1074,12 @@
 			"saving": "儲存中…",
 			"saved": "已儲存",
 			"commentsAndActivity": "留言與活動",
-			"downloadMarkdown": "下載為 Markdown"
+			"downloadMarkdown": "下載為 Markdown",
+			"conflict": {
+				"title": "其他人修改了此文件",
+				"description": "他們的修改無法與你輸入的內容合併。你的內容仍在這裡,但尚未儲存。保留你的版本會取代他們的版本,他們的版本仍保留在活動記錄中。",
+				"keepMine": "保留我的版本"
+			}
 		},
 		"activity": {
 			"created": "建立了此文件",

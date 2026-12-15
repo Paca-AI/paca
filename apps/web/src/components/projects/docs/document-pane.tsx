@@ -20,6 +20,7 @@ import {
 	docQueryKeys,
 	docQueryOptions,
 	downloadDocMarkdown,
+	getDocument,
 	updateDocument,
 } from "@/lib/doc-api";
 import { fileNodePathQueryOptions } from "@/lib/files-api";
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { DocActivityPane } from "./doc-activity-pane";
 import { DocEditor, type DocEditorHandle } from "./doc-editor";
 import { isDocLockedError, markDocLocked } from "./doc-lock";
+import { createDocSaver, DocConflictError } from "./doc-save";
 import { ManagedCopyBanner } from "./managed-copy-banner";
 
 type RightPanel = "activity" | null;
@@ -145,16 +147,83 @@ export function DocumentPane({
 		[qc, projectId],
 	);
 
+	// Content saves go through If-Match (see doc-save.ts). The saver starts
+	// from the document as first loaded, not from a refetch: a collaborative
+	// editor ignores a refetch, so its hash would claim content the editor
+	// never took in.
+	const saverRef = useRef<{
+		docId: string;
+		saver: ReturnType<typeof createDocSaver>;
+	} | null>(null);
+	useEffect(() => {
+		if (!doc || doc.id !== docId || saverRef.current?.docId === docId) return;
+		saverRef.current = {
+			docId,
+			saver: createDocSaver(doc, {
+				save: (content, ifMatch) =>
+					updateDocument(projectId, docId, { content }, { ifMatch }),
+				load: () => getDocument(projectId, docId),
+				editorBlocks: () => editorRef.current?.blocks(),
+				isPeerSave: (hash) => editorRef.current?.isPeerSave(hash) ?? false,
+				onSaved: (saved) =>
+					editorRef.current?.announceSaved(saved.content_hash),
+				wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+			}),
+		};
+	}, [doc, docId, projectId]);
+
+	// The warning about an outside change the person's edit conflicts with;
+	// one at a time.
+	const conflictToastRef = useRef<string | null>(null);
+	const closeConflictToast = useCallback(() => {
+		if (conflictToastRef.current) toast.close(conflictToastRef.current);
+		conflictToastRef.current = null;
+	}, []);
+
 	const updateMutation = useMutation({
 		// The doc id travels with the request: the page is reused when another
 		// doc is opened, and a save still in flight must not land on that one.
-		mutationFn: (vars: { docId: string; content: unknown[] | null }) =>
-			updateDocument(projectId, vars.docId, { content: vars.content }),
+		mutationFn: (vars: {
+			docId: string;
+			content: unknown[] | null;
+			/** The person chose their version over an outside change. */
+			keepMine?: boolean;
+		}) => {
+			const entry = saverRef.current;
+			if (entry?.docId !== vars.docId) {
+				return updateDocument(projectId, vars.docId, {
+					content: vars.content,
+				});
+			}
+			return vars.keepMine
+				? entry.saver.keepMine(vars.content)
+				: entry.saver.save(vars.content);
+		},
 		onSuccess: (updated, vars) => {
+			closeConflictToast();
 			qc.setQueryData(docQueryKeys.detail(projectId, vars.docId), updated);
 			invalidateDocLists(updated.folder_id);
 		},
 		onError: (err, vars) => {
+			if (err instanceof DocConflictError) {
+				// Nothing was saved and the editor still holds the person's text.
+				// Say so, and let them choose; never overwrite on their behalf.
+				// Also when another doc was opened meanwhile: the toast then is
+				// the person's only way to still save this text.
+				if (vars.docId === docIdRef.current) setDirty(true);
+				closeConflictToast();
+				conflictToastRef.current = toast.add({
+					type: "warning",
+					title: t("docs.editorPage.conflict.title"),
+					description: t("docs.editorPage.conflict.description"),
+					timeout: 0,
+					actionProps: {
+						children: t("docs.editorPage.conflict.keepMine"),
+						onClick: () => updateMutation.mutate({ ...vars, keepMine: true }),
+					},
+				});
+				return;
+			}
 			if (!isDocLockedError(err)) {
 				// What the global handler did before this had an onError: a 401
 				// goes to the login flow, anything else gets the error toast.

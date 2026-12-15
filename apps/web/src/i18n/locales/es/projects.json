@@ -1075,7 +1075,12 @@
 			"saving": "Guardando…",
 			"saved": "Guardado",
 			"commentsAndActivity": "Comentarios y actividad",
-			"downloadMarkdown": "Descargar como Markdown"
+			"downloadMarkdown": "Descargar como Markdown",
+			"conflict": {
+				"title": "Alguien más cambió este documento",
+				"description": "Sus cambios no se pudieron combinar con lo que escribiste. Tu texto sigue aquí y no está guardado. Si conservas tu versión, reemplaza la suya, que queda en el historial de actividad.",
+				"keepMine": "Conservar mi versión"
+			}
 		},
 		"activity": {
 			"created": "creó este documento",

@@ -1073,7 +1073,12 @@
 			"saving": "正在保存…",
 			"saved": "已保存",
 			"commentsAndActivity": "评论和动态",
-			"downloadMarkdown": "下载为 Markdown"
+			"downloadMarkdown": "下载为 Markdown",
+			"conflict": {
+				"title": "其他人修改了此文档",
+				"description": "他们的修改无法与你输入的内容合并。你的内容仍在这里,但尚未保存。保留你的版本会替换他们的版本,他们的版本仍保留在活动记录中。",
+				"keepMine": "保留我的版本"
+			}
 		},
 		"activity": {
 			"created": "创建了此文档",

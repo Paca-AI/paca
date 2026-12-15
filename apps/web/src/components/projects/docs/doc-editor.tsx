@@ -291,8 +291,7 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 				isPeerSave: (hash) =>
 					!!collab &&
 					[...collab.awareness.getStates()].some(
-						([id, state]) =>
-							id !== collab.doc.clientID && state.saved === hash,
+						([id, state]) => id !== collab.doc.clientID && state.saved === hash,
 					),
 			}),
 			[save, currentBlocks, collab],
