@@ -153,34 +153,37 @@ export function DocumentPane({
 	// editor ignores a refetch, so its hash would claim content the editor
 	// never took in. Each save carries its own saver (the pane is reused for
 	// other docs), and the editor is only consulted while it shows that doc.
-	const saverRef = useRef<{
-		docId: string;
-		saver: ReturnType<typeof createDocSaver>;
-	} | null>(null);
-	useEffect(() => {
-		if (!doc || doc.id !== docId || saverRef.current?.docId === docId) return;
-		const editorOf = () =>
-			docIdRef.current === docId ? editorRef.current : null;
-		saverRef.current = {
-			docId,
-			saver: createDocSaver(doc, {
+	type Saver = ReturnType<typeof createDocSaver>;
+	const saversRef = useRef(new Map<string, Saver>());
+	const makeSaver = useCallback(
+		(d: Document): Saver => {
+			const id = d.id;
+			const editorOf = () =>
+				docIdRef.current === id ? editorRef.current : null;
+			return createDocSaver(d, {
 				save: (content, ifMatch) =>
-					updateDocument(projectId, docId, { content }, { ifMatch }),
-				load: () => getDocument(projectId, docId),
+					updateDocument(projectId, id, { content }, { ifMatch }),
+				load: () => getDocument(projectId, id),
 				editorBlocks: () => editorOf()?.blocks(),
 				isPeerSave: (hash) => editorOf()?.isPeerSave(hash) ?? false,
 				onSaved: (saved) => editorOf()?.announceSaved(saved.content_hash),
 				wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-			}),
-		};
-	}, [doc, docId, projectId]);
+			});
+		},
+		[projectId],
+	);
+	useEffect(() => {
+		if (!doc || doc.id !== docId || saversRef.current.has(docId)) return;
+		saversRef.current.set(docId, makeSaver(doc));
+	}, [doc, docId, makeSaver]);
 
-	// The warning about an outside change the person's edit conflicts with;
-	// one at a time.
-	const conflictToastRef = useRef<string | null>(null);
-	const closeConflictToast = useCallback(() => {
-		if (conflictToastRef.current) toast.close(conflictToastRef.current);
-		conflictToastRef.current = null;
+	// One warning per doc about an outside change that the person's edit
+	// conflicts with: another doc's save must not close it.
+	const conflictToastsRef = useRef(new Map<string, string>());
+	const closeConflictToast = useCallback((id: string) => {
+		const toastId = conflictToastsRef.current.get(id);
+		if (toastId) toast.close(toastId);
+		conflictToastsRef.current.delete(id);
 	}, []);
 
 	const updateMutation = useMutation({
@@ -189,7 +192,7 @@ export function DocumentPane({
 		mutationFn: (vars: {
 			docId: string;
 			content: unknown[] | null;
-			saver: ReturnType<typeof createDocSaver>;
+			saver: Saver;
 			/** The outside change the person chose their version over. */
 			keepMine?: Document;
 		}) =>
@@ -197,7 +200,7 @@ export function DocumentPane({
 				? vars.saver.keepMine(vars.content, vars.keepMine)
 				: vars.saver.save(vars.content),
 		onSuccess: (updated, vars) => {
-			closeConflictToast();
+			closeConflictToast(vars.docId);
 			qc.setQueryData(docQueryKeys.detail(projectId, vars.docId), updated);
 			invalidateDocLists(updated.folder_id);
 		},
@@ -212,18 +215,21 @@ export function DocumentPane({
 					// Not saved: the editor must not treat this text as stored.
 					editorRef.current?.saveFailed();
 				}
-				closeConflictToast();
-				conflictToastRef.current = toast.add({
-					type: "warning",
-					title: t("docs.editorPage.conflict.title"),
-					description: t("docs.editorPage.conflict.description"),
-					timeout: 0,
-					actionProps: {
-						children: t("docs.editorPage.conflict.keepMine"),
-						onClick: () =>
-							updateMutation.mutate({ ...vars, keepMine: err.server }),
-					},
-				});
+				closeConflictToast(vars.docId);
+				conflictToastsRef.current.set(
+					vars.docId,
+					toast.add({
+						type: "warning",
+						title: t("docs.editorPage.conflict.title"),
+						description: t("docs.editorPage.conflict.description"),
+						timeout: 0,
+						actionProps: {
+							children: t("docs.editorPage.conflict.keepMine"),
+							onClick: () =>
+								updateMutation.mutate({ ...vars, keepMine: err.server }),
+						},
+					}),
+				);
 				return;
 			}
 			if (!isDocLockedError(err)) {
@@ -271,12 +277,22 @@ export function DocumentPane({
 
 	const handleContentSave = useCallback(
 		(blocks: unknown[] | null) => {
+			// The doc's saver exists once it has loaded; this only covers a save
+			// made before the effect that creates it ran.
+			let saver = saversRef.current.get(docId);
+			if (!saver && doc?.id === docId) {
+				saver = makeSaver(doc);
+				saversRef.current.set(docId, saver);
+			}
+			if (!saver) {
+				// Not saved: say so instead of showing it as clean.
+				setDirty(true);
+				editorRef.current?.saveFailed();
+				return;
+			}
 			setDirty(false);
 			// Errors are handled by the mutation's onError; this promise only
 			// tells the lock when the save has settled.
-			const saver =
-				saverRef.current?.docId === docId ? saverRef.current.saver : null;
-			if (!saver) return;
 			const settled = updateMutation
 				.mutateAsync({ docId, content: blocks, saver })
 				.then(
@@ -290,7 +306,7 @@ export function DocumentPane({
 				});
 			saveInFlightRef.current = settled;
 		},
-		[updateMutation, setDirty, docId],
+		[updateMutation, setDirty, docId, doc, makeSaver],
 	);
 
 	const handleEditorDirtyChange = useCallback(

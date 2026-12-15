@@ -77,7 +77,13 @@ const counts = (keys: string[]) =>
  * not merge moves). A false conflict is acceptable, a silent loss is not.
  */
 function undoesOutsideChange(base: Blocks, theirs: Blocks, mine: Blocks) {
-	const [kb, kt, km] = [base, theirs, mine].map(blockKeys);
+	let kb: string[], kt: string[], km: string[];
+	try {
+		[kb, kt, km] = [base, theirs, mine].map(blockKeys);
+	} catch {
+		// Content the schema cannot read cannot be compared: assume the worst.
+		return true;
+	}
 	const [cb, ct, cm] = [kb, kt, km].map(counts);
 	for (const k of new Set([...cb.keys(), ...ct.keys()])) {
 		const d = (ct.get(k) ?? 0) - (cb.get(k) ?? 0);

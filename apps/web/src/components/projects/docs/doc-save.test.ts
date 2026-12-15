@@ -453,3 +453,14 @@ describe("doc saver: the peer announcement race", () => {
 		expect(server.state.content).toEqual(mine);
 	});
 });
+
+describe("doc saver: a comparison that cannot be made", () => {
+	it("treats content the schema cannot convert as a conflict, not a generic error", async () => {
+		const server = fakeServer([para("a")]);
+		server.write([{ type: "notABlock", props: {}, content: [], children: [] }]);
+		const mine = [para("a"), para("mine")];
+		const { saver } = setup(server, { editorBlocks: () => mine });
+		await expect(saver.save(mine)).rejects.toBeInstanceOf(DocConflictError);
+		expect(server.state.patches).toEqual([]);
+	});
+});

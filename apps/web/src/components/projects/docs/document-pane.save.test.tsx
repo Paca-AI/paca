@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { forwardRef, useImperativeHandle } from "react";
+import { forwardRef, useEffect, useImperativeHandle } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
 	updateDocument: vi.fn(),
 	getDocument: vi.fn(),
-	toastAdd: vi.fn((_toast: unknown) => "toast-1"),
+	toastAdd: vi.fn((_toast: unknown) => `toast-${++m.toastSeq.n}`),
+	toastSeq: { n: 0 },
+	saveOnMount: { on: false },
 	toastClose: vi.fn(),
 	editorBlocks: vi.fn(),
 	isPeerSave: vi.fn(() => false),
@@ -52,6 +54,12 @@ vi.mock("./doc-editor", () => ({
 		props: { onSave?: (b: unknown[] | null) => void },
 		ref,
 	) {
+		// biome-ignore lint/correctness/useExhaustiveDependencies: fires once on mount
+		useEffect(() => {
+			// A save fired from the editor's mount effect, which runs before the
+			// pane's own effects.
+			if (m.saveOnMount.on) props.onSave?.(m.editorBlocks() as unknown[]);
+		}, []);
 		useImperativeHandle(ref, () => ({
 			save: () => {},
 			blocks: m.editorBlocks,
@@ -110,6 +118,8 @@ async function clickSave() {
 describe("DocumentPane content save", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		m.toastSeq.n = 0;
+		m.saveOnMount.on = false;
 		m.getDocument.mockResolvedValue(doc([para("a")], "h0"));
 	});
 
@@ -259,5 +269,114 @@ describe("DocumentPane content save", () => {
 			{ ifMatch: "h9" },
 		]);
 		await waitFor(() => expect(m.toastClose).toHaveBeenCalledWith("toast-1"));
+	});
+
+	// Conflict on doc d, then the person opens doc b (loaded as `b`).
+	async function conflictOnDThenOpenB() {
+		const a = doc([para("a")], "h0");
+		const b = { ...doc([para("b")], "b0"), id: "b" };
+		let dLoads = 0;
+		let bLoads = 0;
+		m.getDocument.mockImplementation(async (_p: string, id: string) =>
+			id === "b"
+				? ++bLoads === 1
+					? b
+					: { ...doc([para("b agent")], "b9"), id: "b" }
+				: ++dLoads === 1
+					? a
+					: doc([para("agent rewrote")], "h9"),
+		);
+		m.editorBlocks.mockReturnValue([para("mine")]);
+		m.updateDocument.mockRejectedValueOnce({ response: { status: 412 } });
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const view = renderPane("d");
+		await screen.findByText("save-now");
+		await clickSave();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(3000);
+		});
+		vi.useRealTimers();
+		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(1));
+		m.editorBlocks.mockReturnValue([para("b typed")]);
+		view.switchTo("b");
+		await screen.findByText("save-now");
+		return view;
+	}
+	const onClickOf = (n: number) =>
+		(m.toastAdd.mock.calls[n][0] as { actionProps: { onClick: () => void } })
+			.actionProps.onClick;
+
+	it("keeps doc d's warning open when doc b saves, and Keep my version still saves d", async () => {
+		await conflictOnDThenOpenB();
+		m.updateDocument.mockResolvedValueOnce({
+			...doc([para("b typed")], "b1"),
+			id: "b",
+		});
+		await clickSave();
+		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(2));
+		expect(m.updateDocument.mock.calls[1][1]).toBe("b");
+		await act(async () => {});
+		expect(m.toastClose).not.toHaveBeenCalledWith("toast-1");
+
+		m.updateDocument.mockResolvedValueOnce(doc([para("mine")], "h10"));
+		await act(async () => onClickOf(0)());
+		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(3));
+		expect(m.updateDocument.mock.calls[2].slice(1)).toEqual([
+			"d",
+			{ content: [para("mine")] },
+			{ ifMatch: "h9" },
+		]);
+	});
+
+	it("keeps doc d's warning open when doc b conflicts too, one warning per doc", async () => {
+		await conflictOnDThenOpenB();
+		m.updateDocument.mockRejectedValueOnce({ response: { status: 412 } });
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		await clickSave();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(3000);
+		});
+		vi.useRealTimers();
+		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(2));
+		expect(m.toastClose).not.toHaveBeenCalledWith("toast-1");
+	});
+
+	it("does not drop a save made before the pane's own effects ran", async () => {
+		m.saveOnMount.on = true;
+		m.editorBlocks.mockReturnValue([para("ab")]);
+		m.updateDocument.mockResolvedValueOnce(doc([para("ab")], "h1"));
+		renderPane();
+		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(1));
+		expect(m.updateDocument.mock.calls[0][3]).toEqual({ ifMatch: "h0" });
+	});
+
+	it("a doc opened again after others recovers silently from its old base", async () => {
+		const a = doc([para("a")], "h0");
+		const b = { ...doc([para("b")], "b0"), id: "b" };
+		let dLoads = 0;
+		const agent = doc([para("a"), para("agent")], "h5");
+		m.getDocument.mockImplementation(async (_p: string, id: string) =>
+			id === "b" ? b : ++dLoads === 1 ? a : agent,
+		);
+		const { switchTo } = renderPane("d");
+		await screen.findByText("save-now");
+		switchTo("b");
+		await waitFor(() => expect(m.getDocument).toHaveBeenCalledWith("p", "b"));
+		switchTo("d");
+		await screen.findByText("save-now");
+		// The editor holds the agent's text plus the person's.
+		const mine = [para("a"), para("agent"), para("mine")];
+		m.editorBlocks.mockReturnValue(mine);
+		m.updateDocument
+			.mockRejectedValueOnce({ response: { status: 412 } })
+			.mockResolvedValueOnce(doc(mine, "h6"));
+		await clickSave();
+		await waitFor(() =>
+			expect(
+				m.updateDocument.mock.calls.filter((c) => c[1] === "d"),
+			).toHaveLength(2),
+		);
+		expect(m.toastAdd).not.toHaveBeenCalled();
+		expect(m.updateDocument.mock.calls.at(-1)?.[3]).toEqual({ ifMatch: "h5" });
 	});
 });
