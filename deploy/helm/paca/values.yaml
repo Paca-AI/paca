@@ -380,9 +380,10 @@ agentRunner:
   allowedAgentIds: "*"
   workerConcurrency: 10
   chatSandboxIdleTimeoutMinutes: 3
-  # Approximate maximum length of the paca:agent:events Valkey stream, a
-  # write-only event history. Valkey keeps it in memory, so an uncapped
-  # stream grows until the instance runs out of memory. 0 disables trimming.
+  # Approximate maximum length of the paca:agent:events Valkey stream, an
+  # event history. Valkey keeps it in memory, so an uncapped stream grows
+  # until the instance runs out of memory. A consumer lagging by more than
+  # this many entries can have unread entries trimmed. 0 disables trimming.
   eventStreamMaxLen: 100000
   logLevel: info
 

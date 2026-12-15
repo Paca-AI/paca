@@ -22,10 +22,15 @@ type Publisher struct {
 
 // DefaultEventStreamMaxLen is how many entries StreamAgentEvents is
 // approximately capped to when a Publisher is built without
-// WithEventStreamMaxLen. The stream is a write-only history (nothing reads
-// it back — conversation history is served from the database), so without a
-// cap it grows for the lifetime of the Valkey instance and, since Valkey
-// holds the whole dataset in memory, eventually exhausts it.
+// WithEventStreamMaxLen. The stream is an event history: conversation history
+// shown in the UI is served from the database, and the only reader is
+// services/api's QuestionNotificationConsumer, which reads new entries
+// through its own consumer group. Without a cap the stream grows for the
+// lifetime of the Valkey instance and, since Valkey holds the whole dataset
+// in memory, eventually exhausts it. Tradeoff: a consumer that falls behind
+// by more than the cap (for example the API being down during very heavy
+// event volume) can have unread entries trimmed; the default leaves ample
+// headroom for that.
 const DefaultEventStreamMaxLen = 100_000
 
 // PublisherOption configures a Publisher.

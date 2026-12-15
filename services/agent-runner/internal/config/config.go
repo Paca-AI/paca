@@ -67,8 +67,10 @@ type Settings struct {
 
 	// EventStreamMaxLen is the approximate maximum length of the
 	// paca:agent:events Valkey stream (AGENT_EVENTS_STREAM_MAXLEN). That
-	// stream is a write-only history, so without a cap it grows until the
-	// Valkey instance runs out of memory. 0 disables trimming. Defaults to
+	// stream is an event history (see messaging.DefaultEventStreamMaxLen on
+	// who reads it), so without a cap it grows until the Valkey instance
+	// runs out of memory. A consumer lagging by more than the cap can have
+	// unread entries trimmed. 0 disables trimming. Defaults to
 	// DefaultEventStreamMaxLen.
 	EventStreamMaxLen int64
 
