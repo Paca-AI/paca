@@ -49,6 +49,13 @@ interface DocEditorProps {
 
 export interface DocEditorHandle {
 	save: () => void;
+	/** What the editor holds now, as a save would send it (null = empty). */
+	blocks: () => unknown[] | null;
+	/** Tells the other browsers in the room which content hash this one just
+	 *  saved, so they do not take that save for an outside write. */
+	announceSaved: (hash: string | undefined) => void;
+	/** Whether another browser in the room announced saving this content hash. */
+	isPeerSave: (hash: string) => boolean;
 }
 
 /**
@@ -251,12 +258,15 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 			});
 		}, [content, editor, collab]);
 
-		const save = useCallback(() => {
-			if (!editable || !dirtyRef.current) return;
+		const currentBlocks = useCallback((): unknown[] | null => {
 			const blocks = trimTrailingContent(editor.document as unknown[]);
 			// Empty once trailing whitespace-only blocks are dropped.
-			const value: unknown[] | null = blocks.length === 0 ? null : blocks;
-			const cleanedValue = cleanBlocks(value);
+			return cleanBlocks(blocks.length === 0 ? null : blocks);
+		}, [editor]);
+
+		const save = useCallback(() => {
+			if (!editable || !dirtyRef.current) return;
+			const cleanedValue = currentBlocks();
 			const valueStr = cleanedValue ? JSON.stringify(cleanedValue) : null;
 			if (valueStr !== lastSavedRef.current) {
 				lastSavedRef.current = valueStr;
@@ -268,9 +278,25 @@ const DocEditorInner = forwardRef<DocEditorHandle, DocEditorInnerProps>(
 				dirtyRef.current = false;
 				onDirtyChange?.(false);
 			}
-		}, [editable, editor, onSave, onDirtyChange]);
+		}, [editable, currentBlocks, onSave, onDirtyChange]);
 
-		useImperativeHandle(ref, () => ({ save }), [save]);
+		useImperativeHandle(
+			ref,
+			() => ({
+				save,
+				blocks: currentBlocks,
+				announceSaved: (hash) => {
+					if (hash) collab?.awareness.setLocalStateField("saved", hash);
+				},
+				isPeerSave: (hash) =>
+					!!collab &&
+					[...collab.awareness.getStates()].some(
+						([id, state]) =>
+							id !== collab.doc.clientID && state.saved === hash,
+					),
+			}),
+			[save, currentBlocks, collab],
+		);
 
 		const debouncedSave = useDebouncedCallback(save, 3000);
 
