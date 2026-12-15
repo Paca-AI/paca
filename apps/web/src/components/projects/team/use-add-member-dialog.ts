@@ -13,6 +13,13 @@ import {
 	useAddMemberCandidates,
 } from "./use-add-member-candidates";
 
+interface AddMemberVariables {
+	roleIds: string[];
+	user?: { id: string; description: string };
+	agent?: { id: string; handle: string };
+	serviceAccount?: { id: string };
+}
+
 export function useAddMemberDialog({
 	open,
 	onOpenChange,
@@ -49,36 +56,27 @@ export function useAddMemberDialog({
 
 	const addMutation = useMutation({
 		meta: { success: "added", subject: "teamMember" },
-		mutationFn: () => {
-			if (selectedRoleIds.length === 0) {
-				return Promise.reject(new Error("Role is required"));
-			}
-			if (mode === "service_account") {
-				if (!selectedServiceAccount) {
-					return Promise.reject(new Error("Service account is required"));
-				}
+		mutationFn: (vars: AddMemberVariables) => {
+			if (vars.agent) {
 				return addProjectMember(projectId, {
-					service_account_id: selectedServiceAccount.id,
-					role_ids: selectedRoleIds,
+					agent_id: vars.agent.id,
+					role_ids: vars.roleIds,
 				});
 			}
-			if (mode === "agent") {
-				if (!selectedAgent) {
-					return Promise.reject(new Error("Agent is required"));
-				}
+			if (vars.serviceAccount) {
 				return addProjectMember(projectId, {
-					agent_id: selectedAgent.id,
-					role_ids: selectedRoleIds,
+					service_account_id: vars.serviceAccount.id,
+					role_ids: vars.roleIds,
 				});
 			}
-			if (!selectedUser) {
-				return Promise.reject(new Error("User is required"));
+			if (vars.user) {
+				return addProjectMember(projectId, {
+					user_id: vars.user.id,
+					role_ids: vars.roleIds,
+					description: vars.user.description,
+				});
 			}
-			return addProjectMember(projectId, {
-				user_id: selectedUser.id,
-				role_ids: selectedRoleIds,
-				description: description.trim(),
-			});
+			return Promise.reject(new Error("Member selection is required"));
 		},
 		onSuccess: async () => {
 			await queryClient.invalidateQueries({
@@ -87,14 +85,14 @@ export function useAddMemberDialog({
 			invalidateMemberDirectory(projectId);
 			handleClose();
 		},
-		onError: (err: unknown) => {
+		onError: (err: unknown, vars: AddMemberVariables) => {
 			const code = getApiErrorCode(err);
 			setError(
 				code === ApiErrorCode.ProjectMemberAlreadyAdded
 					? t("team.addMemberDialog.errors.alreadyAdded")
 					: code === ApiErrorCode.ProjectAgentHandleConflict
 						? t("team.addMemberDialog.errors.handleConflict", {
-								handle: selectedAgent?.handle ?? "",
+								handle: vars.agent?.handle ?? "",
 							})
 						: code === ApiErrorCode.ProjectAgentNotInvitable
 							? t("team.addMemberDialog.errors.agentNotInvitable")
@@ -109,6 +107,50 @@ export function useAddMemberDialog({
 			);
 		},
 	});
+
+	function handleSelectUser(next: User | null) {
+		setSelectedUser(next);
+		setError(null);
+	}
+
+	function handleSelectAgent(next: ChattableAgent | null) {
+		setSelectedAgent(next);
+		setError(null);
+	}
+
+	function handleSelectServiceAccount(next: ServiceAccount | null) {
+		setSelectedServiceAccount(next);
+		setError(null);
+	}
+
+	function handleRoleChange(ids: string[]) {
+		setSelectedRoleIds(ids);
+		setError(null);
+	}
+
+	function handleSubmit() {
+		if (selectedRoleIds.length === 0) return;
+		if (mode === "service_account" && selectedServiceAccount) {
+			addMutation.mutate({
+				roleIds: selectedRoleIds,
+				serviceAccount: { id: selectedServiceAccount.id },
+			});
+			return;
+		}
+		if (mode === "agent" && selectedAgent) {
+			addMutation.mutate({
+				roleIds: selectedRoleIds,
+				agent: { id: selectedAgent.id, handle: selectedAgent.handle },
+			});
+			return;
+		}
+		if (selectedUser) {
+			addMutation.mutate({
+				roleIds: selectedRoleIds,
+				user: { id: selectedUser.id, description: description.trim() },
+			});
+		}
+	}
 
 	function handleClose() {
 		setMode("user");
@@ -143,19 +185,20 @@ export function useAddMemberDialog({
 		mode,
 		handleModeChange,
 		selectedUser,
-		setSelectedUser,
+		handleSelectUser,
 		selectedAgent,
-		setSelectedAgent,
+		handleSelectAgent,
 		selectedServiceAccount,
-		setSelectedServiceAccount,
+		handleSelectServiceAccount,
 		selectedRoleIds,
-		setSelectedRoleIds,
+		handleRoleChange,
 		description,
 		setDescription,
 		error,
 		canInviteServiceAccounts,
 		candidates,
-		addMutation,
+		isSubmitting: addMutation.isPending,
+		handleSubmit,
 		canSubmit,
 		handleClose,
 	};

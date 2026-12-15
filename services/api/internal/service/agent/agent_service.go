@@ -885,8 +885,32 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 	if in.Handle != nil {
 		h := strings.TrimSpace(*in.Handle)
 		if h != a.Handle {
-			if existing, err := s.repo.FindGlobalAgentByHandle(ctx, h); err == nil && existing != nil {
+			existing, err := s.repo.FindGlobalAgentByHandle(ctx, h)
+			if err == nil && existing != nil {
 				return nil, agentdom.ErrAgentHandleTaken
+			}
+			if err != nil && !errors.Is(err, agentdom.ErrAgentNotFound) {
+				return nil, fmt.Errorf("check global agent handle: %w", err)
+			}
+			// A global agent already invited into projects must not be renamed
+			// to a handle used by a project-scoped agent there, otherwise
+			// @mention resolution within those projects becomes ambiguous.
+			projectIDs, err := s.repo.ListInvitedProjectIDs(ctx, a.ID)
+			if err != nil {
+				return nil, fmt.Errorf("list invited projects for handle check: %w", err)
+			}
+			for _, projectID := range projectIDs {
+				existing, err := s.repo.FindAgentByHandle(ctx, projectID, h)
+				if err == nil && existing != nil && existing.ID != a.ID {
+					return nil, agentdom.ErrAgentHandleTaken
+				}
+				if err != nil && !errors.Is(err, agentdom.ErrAgentNotFound) {
+					return nil, fmt.Errorf(
+						"check agent handle in project %s: %w",
+						projectID,
+						err,
+					)
+				}
 			}
 			a.Handle = h
 		}

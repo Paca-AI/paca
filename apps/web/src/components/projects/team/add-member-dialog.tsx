@@ -42,19 +42,20 @@ export function AddMemberDialog({
 		mode,
 		handleModeChange,
 		selectedUser,
-		setSelectedUser,
+		handleSelectUser,
 		selectedAgent,
-		setSelectedAgent,
+		handleSelectAgent,
 		selectedServiceAccount,
-		setSelectedServiceAccount,
+		handleSelectServiceAccount,
 		selectedRoleIds,
-		setSelectedRoleIds,
+		handleRoleChange,
 		description,
 		setDescription,
 		error,
 		canInviteServiceAccounts,
 		candidates,
-		addMutation,
+		isSubmitting,
+		handleSubmit,
 		canSubmit,
 		handleClose,
 	} = useAddMemberDialog({ open, onOpenChange, projectId });
@@ -106,7 +107,7 @@ export function AddMemberDialog({
 						<AddMemberServiceAccountPicker
 							availableServiceAccounts={candidates.availableServiceAccounts}
 							selectedServiceAccount={selectedServiceAccount}
-							onSelect={setSelectedServiceAccount}
+							onSelect={handleSelectServiceAccount}
 							search={candidates.serviceAccountSearch}
 							onSearchChange={candidates.onServiceAccountSearchChange}
 							isLoading={candidates.isLoadingServiceAccounts}
@@ -119,7 +120,7 @@ export function AddMemberDialog({
 						<AddMemberAgentPicker
 							availableAgents={candidates.availableAgents}
 							selectedAgent={selectedAgent}
-							onSelect={setSelectedAgent}
+							onSelect={handleSelectAgent}
 							search={candidates.agentSearch}
 							onSearchChange={candidates.onAgentSearchChange}
 							isLoading={candidates.isLoadingAgents}
@@ -132,7 +133,7 @@ export function AddMemberDialog({
 						<AddMemberUserPicker
 							users={candidates.filteredUsers}
 							selectedUser={selectedUser}
-							onSelect={setSelectedUser}
+							onSelect={handleSelectUser}
 							search={candidates.userSearch}
 							onSearchChange={candidates.onUserSearchChange}
 							isLoading={candidates.isLoadingUsers}
@@ -152,7 +153,7 @@ export function AddMemberDialog({
 								knownRoles={knownRoleChoices}
 								remote={roleRemote}
 								values={selectedRoleIds}
-								onChange={(ids) => setSelectedRoleIds(ids)}
+								onChange={handleRoleChange}
 								label={t("team.addMemberDialog.roleLabel")}
 								badgeClass={projectPermissionBadgeClass}
 							/>
@@ -190,21 +191,13 @@ export function AddMemberDialog({
 				<DialogFooter>
 					<DialogClose
 						render={
-							<Button
-								variant="outline"
-								size="sm"
-								disabled={addMutation.isPending}
-							/>
+							<Button variant="outline" size="sm" disabled={isSubmitting} />
 						}
 					>
 						{t("team.addMemberDialog.cancel")}
 					</DialogClose>
-					<Button
-						size="sm"
-						disabled={!canSubmit}
-						onClick={() => addMutation.mutate()}
-					>
-						{addMutation.isPending ? (
+					<Button size="sm" disabled={!canSubmit} onClick={handleSubmit}>
+						{isSubmitting ? (
 							<Spinner aria-hidden="true" className="size-3.5" />
 						) : (
 							<Plus className="size-3.5" />

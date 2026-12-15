@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiErrorCode } from "@/lib/api-error";
@@ -46,6 +46,19 @@ vi.mock("@/lib/agent-api", async () => {
 							agent_scope: "global" as const,
 							name: "Dev Bot",
 							handle: "dev-bot",
+							description: "",
+							avatar_url: null,
+							avatar_thumb_url: null,
+							agent_type: "llm" as const,
+							llm_provider: "anthropic",
+							acp_provider: null,
+							cli_provider: null,
+						},
+						{
+							id: "agent-2",
+							agent_scope: "global" as const,
+							name: "Ops Bot",
+							handle: "ops-bot",
 							description: "",
 							avatar_url: null,
 							avatar_thumb_url: null,
@@ -159,5 +172,51 @@ describe("AddMemberDialog", () => {
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
 		expect(screen.getByText("Dev Bot")).toBeInTheDocument();
 		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("clears a previous conflict message when another agent is selected", async () => {
+		projectApi.addProjectMember.mockRejectedValue(
+			errorWithCode(ApiErrorCode.ProjectAgentHandleConflict),
+		);
+		renderDialog();
+		const user = await selectAgentAndRole();
+
+		await user.click(screen.getByRole("button", { name: "Add member" }));
+		await waitFor(() => {
+			expect(screen.getByRole("alert")).toHaveTextContent(/@dev-bot/);
+		});
+
+		await user.click(screen.getByRole("button", { name: /change/i }));
+		await user.click(await screen.findByRole("button", { name: /Ops Bot/ }));
+
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	});
+
+	it("names the attempted agent handle even if selection changes while pending", async () => {
+		// The web tsconfig targets a lib without Promise.withResolvers.
+		let rejectInvite: (reason?: unknown) => void = () => {};
+		projectApi.addProjectMember.mockImplementation(
+			() =>
+				new Promise<never>((_resolve, reject) => {
+					rejectInvite = reject;
+				}),
+		);
+		renderDialog();
+		const user = await selectAgentAndRole();
+
+		await user.click(screen.getByRole("button", { name: "Add member" }));
+		await waitFor(() =>
+			expect(projectApi.addProjectMember).toHaveBeenCalledTimes(1),
+		);
+		await user.click(screen.getByRole("button", { name: /change/i }));
+		await user.click(await screen.findByRole("button", { name: /Ops Bot/ }));
+		await act(async () => {
+			rejectInvite(errorWithCode(ApiErrorCode.ProjectAgentHandleConflict));
+		});
+
+		await waitFor(() => {
+			expect(screen.getByRole("alert")).toHaveTextContent(/@dev-bot/);
+		});
+		expect(screen.getByRole("alert")).not.toHaveTextContent(/@ops-bot/);
 	});
 });
