@@ -29,10 +29,6 @@ const (
 	// avatar variant, used everywhere avatars render small (chips, avatar
 	// stacks, activity feed, mention dropdown).
 	avatarThumbSize = 64
-	// avatarURLTTL is how long a presigned avatar GET URL remains valid.
-	// Generous relative to typical page/query staleTime so a cached page
-	// never shows a broken image before its next refetch.
-	avatarURLTTL = 1 * time.Hour
 )
 
 // InitiateAvatarUpload creates a pending File record and returns a presigned
@@ -154,19 +150,6 @@ func (s *Service) CompleteAvatarUpload(ctx context.Context, in attachmentdom.Ava
 	_ = s.repo.DeleteFile(ctx, in.FileID)
 
 	return keys, nil
-}
-
-// ResolveAvatarURL returns a presigned GET URL for key, or nil if key is nil
-// or empty (no avatar set).
-func (s *Service) ResolveAvatarURL(ctx context.Context, key *string) (*string, error) {
-	if key == nil || *key == "" {
-		return nil, nil
-	}
-	url, err := s.store.PresignGetObject(ctx, s.bucket, *key, avatarURLTTL, "")
-	if err != nil {
-		return nil, fmt.Errorf("attachment svc: presign avatar url: %w", err)
-	}
-	return &url, nil
 }
 
 // DeleteAvatarObjects best-effort deletes the given storage keys. nil/empty

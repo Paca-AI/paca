@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { isSignedUrl, SIGNED_URL_KEEP_MS } from "./provider-logos";
+import { recordState, shouldReplaceExisting } from "./id-directory-state";
 
 // How long a resolved item is served without refreshing it, and how long to
 // wait before retrying ids whose lookup failed.
@@ -25,12 +25,6 @@ interface Entry<T> {
 // is unchanged: swapping it in would change every <img src> that shows it and
 // make the browser fetch each avatar again. The kept URL is replaced once it
 // is this old, well before the signature (an hour) expires.
-
-function stableJson(value: unknown): string {
-	return JSON.stringify(value, (_key, v) =>
-		typeof v === "string" && isSignedUrl(v) ? v.split("?")[0] : v,
-	);
-}
 
 /** Resolves ids to records without loading whole lists: ids asked for while
  *  rendering are collected and fetched in batches through a list endpoint's
@@ -98,7 +92,7 @@ export class IdDirectory<T> {
 	/** Records `item` under each of its ids. Returns whether anything a
 	 *  subscriber could render differently was replaced. */
 	private store(item: T, now: number, onlyKnown?: Set<string>): boolean {
-		const serialized = stableJson(item);
+		const incoming = recordState(item, now);
 		let changed = false;
 		for (const key of this.keysOf(item)) {
 			if (!key) continue;
@@ -108,13 +102,12 @@ export class IdDirectory<T> {
 			// unchanged record must not notify subscribers: each notification
 			// re-renders every card and picker showing a member, so a page
 			// load would redraw the whole board.
-			if (
-				existing?.item != null &&
-				now - existing.itemAt < SIGNED_URL_KEEP_MS &&
-				stableJson(existing.item) === serialized
-			) {
-				existing.at = now;
-				continue;
+			if (existing?.item != null) {
+				const current = recordState(existing.item, now);
+				if (!shouldReplaceExisting(current, incoming, existing.itemAt, now)) {
+					existing.at = now;
+					continue;
+				}
 			}
 			this.entries.set(key, { item, at: now, itemAt: now });
 			changed = true;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isSignedUrlNearExpiry } from "./avatar-url";
 import {
 	agentAvatar,
 	memberAvatar,
@@ -132,5 +133,67 @@ describe("stableSignedUrl", () => {
 
 	it("leaves unsigned URLs alone", () => {
 		expect(stableSignedUrl("/uploads/a.png?v=1")).toBe("/uploads/a.png?v=1");
+	});
+
+	it("does not let a stale cached URL restart the keep window for a newer signature", () => {
+		const t0 = Date.parse("2026-01-01T08:00:00Z");
+		const aws = (ms: number) =>
+			new Date(ms)
+				.toISOString()
+				.replace(/[-:]/g, "")
+				.replace(/\.\d{3}Z$/, "Z");
+		const signedAt = (ms: number, sig: string) =>
+			`http://h/avatars/u4.png?X-Amz-Date=${aws(ms)}&X-Amz-Expires=3600&X-Amz-Signature=${sig}`;
+		const old = signedAt(t0, "old");
+		expect(stableSignedUrl(old, t0)).toBe(old);
+
+		// A newer signature arriving inside the keep window keeps the old src.
+		expect(stableSignedUrl(signedAt(t0 + 60_000, "early"), t0 + 61_000)).toBe(
+			old,
+		);
+
+		// A quarter of the way past the keep window, cached query data still
+		// carries the old URL. Seeing it must not extend its keep window.
+		const t40 = t0 + 40 * 60 * 1000;
+		expect(stableSignedUrl(old, t40)).toBe(old);
+
+		const fresh = signedAt(t40, "fresh");
+		expect(stableSignedUrl(fresh, t40 + 1000)).toBe(fresh);
+	});
+
+	it("does not serve or cache an expired URL over a fresh one", () => {
+		const t0 = Date.parse("2026-01-01T08:00:00Z");
+		const aws = (ms: number) =>
+			new Date(ms)
+				.toISOString()
+				.replace(/[-:]/g, "")
+				.replace(/\.\d{3}Z$/, "Z");
+		const signedAt = (ms: number, sig: string) =>
+			`http://h/avatars/u5.png?X-Amz-Date=${aws(ms)}&X-Amz-Expires=3600&X-Amz-Signature=${sig}`;
+		const old = signedAt(t0, "old");
+		expect(stableSignedUrl(old, t0)).toBe(old);
+
+		const expiredAt = t0 + 70 * 60 * 1000;
+		expect(stableSignedUrl(old, expiredAt)).toBe(old);
+		const fresh = signedAt(expiredAt, "fresh");
+		expect(stableSignedUrl(fresh, expiredAt + 1000)).toBe(fresh);
+		expect(isSignedUrlNearExpiry(old, expiredAt)).toBe(true);
+		expect(isSignedUrlNearExpiry(fresh, expiredAt + 1000)).toBe(false);
+	});
+
+	it("evicts old signed URLs without clearing fresh ones", () => {
+		const now = Date.parse("2026-01-01T08:00:00Z");
+		const opaque = (path: string, sig: string) =>
+			`http://h/${path}?X-Amz-Date=notadate&X-Amz-Signature=${sig}`;
+		const kept = opaque("avatars/keep.png", "a");
+		stableSignedUrl(kept, now);
+		for (let i = 0; i < 499; i++) {
+			stableSignedUrl(opaque(`avatars/fill-${i}.png`, "a"), now);
+		}
+		// Keep the visible avatar hot, then add another entry at capacity.
+		stableSignedUrl(kept, now + 1);
+		stableSignedUrl(opaque("avatars/extra.png", "a"), now + 2);
+		const refreshed = opaque("avatars/keep.png", "b");
+		expect(stableSignedUrl(refreshed, now + 3)).toBe(kept);
 	});
 });

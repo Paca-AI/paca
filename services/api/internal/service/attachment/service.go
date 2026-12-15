@@ -33,7 +33,13 @@ type Service struct {
 
 // New returns a configured attachment service.
 func New(repo attachmentdom.Repository, taskChecker attachmentdom.TaskOwnerChecker, docChecker attachmentdom.DocOwnerChecker, store storage.Client, bucket string) *Service {
-	return &Service{repo: repo, taskChecker: taskChecker, docChecker: docChecker, store: store, bucket: bucket}
+	return &Service{
+		repo:        repo,
+		taskChecker: taskChecker,
+		docChecker:  docChecker,
+		store:       store,
+		bucket:      bucket,
+	}
 }
 
 // InitiateUpload creates a pending File record and returns a presigned upload
