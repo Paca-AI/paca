@@ -29,10 +29,6 @@ const (
 	// avatar variant, used everywhere avatars render small (chips, avatar
 	// stacks, activity feed, mention dropdown).
 	avatarThumbSize = 64
-	// avatarURLTTL is how long a presigned avatar GET URL remains valid.
-	// Generous relative to typical page/query staleTime so a cached page
-	// never shows a broken image before its next refetch.
-	avatarURLTTL = 1 * time.Hour
 )
 
 // InitiateAvatarUpload creates a pending File record and returns a presigned
