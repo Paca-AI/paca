@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Paca-AI/agent-runner/internal/messaging"
 )
 
 func TestLoadSandboxPodReadyTimeout(t *testing.T) {
@@ -72,6 +74,49 @@ func TestValidatePortRange(t *testing.T) {
 			}
 			if !tc.wantErr && err != nil {
 				t.Errorf("validatePortRange(%d, %d) = %v, want nil", tc.start, tc.end, err)
+			}
+		})
+	}
+}
+
+func TestLoadEventStreamMaxLen(t *testing.T) {
+	for key, value := range map[string]string{
+		"DATABASE_URL": "postgres://test", "VALKEY_URL": "redis://test",
+		"ENCRYPTION_KEY": strings.Repeat("a", 64), "AGENT_SERVER_IMAGE": "test:latest",
+		"INTERNAL_API_KEY": "test", "AGENT_RUNNER_ALLOWED_AGENT_IDS": "*",
+		"SANDBOX_BACKEND": "docker",
+	} {
+		t.Setenv(key, value)
+	}
+	if DefaultEventStreamMaxLen != messaging.DefaultEventStreamMaxLen {
+		t.Fatalf("config.DefaultEventStreamMaxLen = %d, messaging.DefaultEventStreamMaxLen = %d; they must match",
+			DefaultEventStreamMaxLen, messaging.DefaultEventStreamMaxLen)
+	}
+	for _, tc := range []struct {
+		name, raw string
+		want      int64
+		wantErr   bool
+	}{
+		{"unset uses default", "", DefaultEventStreamMaxLen, false},
+		{"explicit value", "5000", 5000, false},
+		{"zero disables trimming", "0", 0, false},
+		{"negative", "-1", 0, true},
+		{"not a number", "lots", 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("AGENT_EVENTS_STREAM_MAXLEN", tc.raw)
+			settings, err := Load()
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "AGENT_EVENTS_STREAM_MAXLEN") {
+					t.Fatalf("Load() error = %v, want AGENT_EVENTS_STREAM_MAXLEN validation error", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if settings.EventStreamMaxLen != tc.want {
+				t.Fatalf("EventStreamMaxLen = %d, want %d", settings.EventStreamMaxLen, tc.want)
 			}
 		})
 	}

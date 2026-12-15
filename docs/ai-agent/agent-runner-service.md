@@ -211,6 +211,7 @@ The three internal endpoints require `X-Internal-Token` matching `INTERNAL_API_K
 | `PORT_POOL_START` / `PORT_POOL_SIZE` | | Container port pool. Default: `10000` / `100` |
 | `WORKER_CONCURRENCY` | | Trigger goroutines in flight at once. Default: `5` |
 | `CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES` | | Idle timeout before the reaper tears down a paused chat sandbox. Default: `3` |
+| `AGENT_EVENTS_STREAM_MAXLEN` | | Approximate maximum length of the `paca:agent:events` Valkey stream, which is an event history (conversation history is served from the database; the API's question-notification consumer reads new entries from it). Valkey holds it in memory, so an uncapped stream eventually exhausts the instance. A consumer lagging by more than the cap can have unread entries trimmed. `0` disables trimming. Default: `100000` |
 | `SANDBOX_POD_READY_TIMEOUT` | | Kubernetes only: positive Go duration for a sandbox Pod to obtain an IP, including node provisioning. Default: `5m`; `60s` restores the old wait. Covers conversation Jobs and static environments, separately from HTTP readiness; caller deadlines still apply. |
 | `HTTP_ADDR` | | Address `internal/acpbridge.Server` listens on. Default: `:8080` |
 | `LLM_MODELS_PATH` | | Path to the static model catalog. Default: `./data/llm_models.json` |

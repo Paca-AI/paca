@@ -123,6 +123,7 @@ The required ones, to get the service to actually start:
 See [`docs/ai-agent/agent-runner-service.md#environment-variables`](../../docs/ai-agent/agent-runner-service.md#environment-variables)
 for the full table, including optional ones (`PACA_MCP_DEV_SOURCE_DIR`,
 `PORT_POOL_START`/`PORT_POOL_SIZE`, `WORKER_CONCURRENCY`, `CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES`,
+`AGENT_EVENTS_STREAM_MAXLEN`,
 `HTTP_ADDR`, `LLM_MODELS_PATH`, `LOG_LEVEL`) — kept in one place so the two docs don't drift out of
 sync.
 

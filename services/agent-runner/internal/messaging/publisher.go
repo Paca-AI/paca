@@ -15,11 +15,47 @@ import (
 // not the docs, which conflated StreamAgentEvents with the realtime path).
 type Publisher struct {
 	client *redis.Client
+	// eventStreamMaxLen approximately caps StreamAgentEvents; 0 means
+	// unbounded. See WithEventStreamMaxLen.
+	eventStreamMaxLen int64
+}
+
+// DefaultEventStreamMaxLen is how many entries StreamAgentEvents is
+// approximately capped to when a Publisher is built without
+// WithEventStreamMaxLen. The stream is an event history: conversation history
+// shown in the UI is served from the database, and the only reader is
+// services/api's QuestionNotificationConsumer, which reads new entries
+// through its own consumer group. Without a cap the stream grows for the
+// lifetime of the Valkey instance and, since Valkey holds the whole dataset
+// in memory, eventually exhausts it. Tradeoff: a consumer that falls behind
+// by more than the cap (for example the API being down during very heavy
+// event volume) can have unread entries trimmed; the default leaves ample
+// headroom for that.
+const DefaultEventStreamMaxLen = 100_000
+
+// PublisherOption configures a Publisher.
+type PublisherOption func(*Publisher)
+
+// WithEventStreamMaxLen sets the approximate maximum length of
+// StreamAgentEvents. Valkey trims in whole macro-nodes (`XADD … MAXLEN ~`),
+// so the stream may briefly exceed n by up to one node's worth of entries.
+// n <= 0 disables trimming entirely.
+func WithEventStreamMaxLen(n int64) PublisherOption {
+	return func(p *Publisher) {
+		if n < 0 {
+			n = 0
+		}
+		p.eventStreamMaxLen = n
+	}
 }
 
 // NewPublisher builds a Publisher writing through the given Valkey client.
-func NewPublisher(client *redis.Client) *Publisher {
-	return &Publisher{client: client}
+func NewPublisher(client *redis.Client, opts ...PublisherOption) *Publisher {
+	p := &Publisher{client: client, eventStreamMaxLen: DefaultEventStreamMaxLen}
+	for _, opt := range opts {
+		opt(p)
+	}
+	return p
 }
 
 // PublishEvent appends one conversation event to the durable
@@ -50,6 +86,8 @@ func (p *Publisher) PublishEvent(
 	if err := p.client.XAdd(ctx, &redis.XAddArgs{
 		Stream: StreamAgentEvents,
 		Values: fields,
+		MaxLen: p.eventStreamMaxLen,
+		Approx: p.eventStreamMaxLen > 0,
 	}).Err(); err != nil {
 		return fmt.Errorf("messaging: publish event for conversation %s: %w", conversationID, err)
 	}

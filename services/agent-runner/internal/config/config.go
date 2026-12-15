@@ -10,6 +10,10 @@ import (
 	"time"
 )
 
+// DefaultEventStreamMaxLen is the default for Settings.EventStreamMaxLen. It
+// must equal messaging.DefaultEventStreamMaxLen (config_test.go checks).
+const DefaultEventStreamMaxLen = 100_000
+
 // Settings holds agent-runner's process configuration, loaded once from
 // the environment at startup.
 type Settings struct {
@@ -60,6 +64,15 @@ type Settings struct {
 	// down — see chatsandbox.Registry.FindIdle and the reaper goroutine in
 	// cmd/agent-runner/main.go.
 	ChatSandboxIdleTimeout time.Duration
+
+	// EventStreamMaxLen is the approximate maximum length of the
+	// paca:agent:events Valkey stream (AGENT_EVENTS_STREAM_MAXLEN). That
+	// stream is an event history (see messaging.DefaultEventStreamMaxLen on
+	// who reads it), so without a cap it grows until the Valkey instance
+	// runs out of memory. A consumer lagging by more than the cap can have
+	// unread entries trimmed. 0 disables trimming. Defaults to
+	// DefaultEventStreamMaxLen.
+	EventStreamMaxLen int64
 
 	// HTTPAddr is the address internal/acpbridge.Server listens on, serving
 	// /agent-bridge/ws, /agent-bridge/status/*, /agent-bridge/disconnect/*,
@@ -218,6 +231,15 @@ func Load() (Settings, error) {
 		PortForwardRangeEnd:             envInt("PORT_FORWARD_RANGE_END", 0),
 		PortForwardHost:                 os.Getenv("PORT_FORWARD_HOST"),
 		LogLevel:                        envOr("LOG_LEVEL", "INFO"),
+	}
+
+	s.EventStreamMaxLen = DefaultEventStreamMaxLen
+	if raw := os.Getenv("AGENT_EVENTS_STREAM_MAXLEN"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || n < 0 {
+			return Settings{}, fmt.Errorf("config: AGENT_EVENTS_STREAM_MAXLEN must be a non-negative integer (0 disables trimming), got %q", raw)
+		}
+		s.EventStreamMaxLen = n
 	}
 
 	if raw := os.Getenv("AGENT_RUNNER_ALLOWED_AGENT_IDS"); raw != "" {
