@@ -1081,7 +1081,12 @@
 			"saving": "저장 중…",
 			"saved": "저장됨",
 			"commentsAndActivity": "댓글 및 활동",
-			"downloadMarkdown": "Markdown으로 다운로드"
+			"downloadMarkdown": "Markdown으로 다운로드",
+			"conflict": {
+				"title": "다른 사람이 이 문서를 변경했습니다",
+				"description": "상대방의 변경 내용을 입력한 내용과 합칠 수 없었습니다. 입력한 내용은 그대로 남아 있지만 저장되지 않았습니다. 내 버전을 유지하면 상대방의 버전이 바뀌며, 그 버전은 활동 기록에 남습니다.",
+				"keepMine": "내 버전 유지"
+			}
 		},
 		"activity": {
 			"created": "이 문서를 만들었습니다",

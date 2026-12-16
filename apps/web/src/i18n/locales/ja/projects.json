@@ -1081,7 +1081,12 @@
 			"saving": "保存中…",
 			"saved": "保存しました",
 			"commentsAndActivity": "コメントとアクティビティ",
-			"downloadMarkdown": "Markdown としてダウンロード"
+			"downloadMarkdown": "Markdown としてダウンロード",
+			"conflict": {
+				"title": "他の誰かがこのドキュメントを変更しました",
+				"description": "相手の変更を入力内容と統合できませんでした。入力した内容はそのまま残っていますが、まだ保存されていません。自分の版を残すと相手の版が置き換えられます。相手の版はアクティビティ履歴に残ります。",
+				"keepMine": "自分の版を残す"
+			}
 		},
 		"activity": {
 			"created": "このドキュメントを作成しました",

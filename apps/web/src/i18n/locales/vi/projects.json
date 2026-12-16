@@ -1081,7 +1081,12 @@
 			"saving": "Đang lưu…",
 			"saved": "Đã lưu",
 			"commentsAndActivity": "Bình luận & hoạt động",
-			"downloadMarkdown": "Tải xuống dạng Markdown"
+			"downloadMarkdown": "Tải xuống dạng Markdown",
+			"conflict": {
+				"title": "Có người khác đã thay đổi tài liệu này",
+				"description": "Không thể gộp thay đổi của họ với nội dung bạn đã nhập. Nội dung của bạn vẫn còn ở đây nhưng chưa được lưu. Giữ phiên bản của bạn sẽ thay thế phiên bản của họ, phiên bản đó vẫn nằm trong lịch sử hoạt động.",
+				"keepMine": "Giữ phiên bản của tôi"
+			}
 		},
 		"activity": {
 			"created": "đã tạo tài liệu này",

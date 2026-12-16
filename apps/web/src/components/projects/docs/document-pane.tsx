@@ -16,10 +16,12 @@ import { toast } from "@/components/ui/toast";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { getHttpStatus, isForbiddenError } from "@/lib/api-error";
 import {
+	type Document,
 	docFolderPathQueryOptions,
 	docQueryKeys,
 	docQueryOptions,
 	downloadDocMarkdown,
+	getDocument,
 	updateDocument,
 } from "@/lib/doc-api";
 import { fileNodePathQueryOptions } from "@/lib/files-api";
@@ -30,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { DocActivityPane } from "./doc-activity-pane";
 import { DocEditor, type DocEditorHandle } from "./doc-editor";
 import { isDocLockedError, markDocLocked } from "./doc-lock";
+import { createDocSaver, DocConflictError } from "./doc-save";
 import { ManagedCopyBanner } from "./managed-copy-banner";
 
 type RightPanel = "activity" | null;
@@ -90,6 +93,9 @@ export function DocumentPane({
 		dirtyRef.current = value;
 		setDirtyState(value);
 	}, []);
+	// Counts edits, so a save that finishes can tell whether the person typed
+	// since it was sent (then the text is still not saved).
+	const editsRef = useRef(0);
 	const editorRef = useRef<DocEditorHandle>(null);
 	// The content save still in flight, if any (never rejects).
 	const saveInFlightRef = useRef<Promise<void> | null>(null);
@@ -145,16 +151,101 @@ export function DocumentPane({
 		[qc, projectId],
 	);
 
+	// Content saves go through If-Match (see doc-save.ts). The saver starts
+	// from the document as first loaded, not from a refetch: a collaborative
+	// editor ignores a refetch, so its hash would claim content the editor
+	// never took in. Each save carries its own saver (the pane is reused for
+	// other docs), and the editor is only consulted while it shows that doc.
+	type Saver = ReturnType<typeof createDocSaver>;
+	const saversRef = useRef(new Map<string, Saver>());
+	const makeSaver = useCallback(
+		(d: Document): Saver => {
+			const id = d.id;
+			const editorOf = () =>
+				docIdRef.current === id ? editorRef.current : null;
+			return createDocSaver(d, {
+				save: (content, ifMatch) =>
+					updateDocument(projectId, id, { content }, { ifMatch }),
+				load: () => getDocument(projectId, id),
+				editorBlocks: () => editorOf()?.blocks(),
+				isPeerSave: (hash) => editorOf()?.isPeerSave(hash) ?? false,
+				onSaved: (saved) => editorOf()?.announceSaved(saved.content_hash),
+				wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+			});
+		},
+		[projectId],
+	);
+	useEffect(() => {
+		if (!doc || doc.id !== docId || saversRef.current.has(docId)) return;
+		saversRef.current.set(docId, makeSaver(doc));
+	}, [doc, docId, makeSaver]);
+
+	// One warning per doc about an outside change that the person's edit
+	// conflicts with: another doc's save must not close it.
+	const conflictToastsRef = useRef(new Map<string, string>());
+	const closeConflictToast = useCallback((id: string) => {
+		const toastId = conflictToastsRef.current.get(id);
+		if (toastId) toast.close(toastId);
+		conflictToastsRef.current.delete(id);
+	}, []);
+
 	const updateMutation = useMutation({
 		// The doc id travels with the request: the page is reused when another
 		// doc is opened, and a save still in flight must not land on that one.
-		mutationFn: (vars: { docId: string; content: unknown[] | null }) =>
-			updateDocument(projectId, vars.docId, { content: vars.content }),
+		mutationFn: (vars: {
+			docId: string;
+			content: unknown[] | null;
+			saver: Saver;
+			/** editsRef when the request was made. */
+			edits: number;
+			/** The outside change the person chose their version over. */
+			keepMine?: Document;
+		}) =>
+			vars.keepMine
+				? vars.saver.keepMine(vars.content, vars.keepMine)
+				: vars.saver.save(vars.content),
 		onSuccess: (updated, vars) => {
+			closeConflictToast(vars.docId);
+			// A conflict reported after this save was queued left "Unsaved" up;
+			// this save carries the text, unless the person typed since.
+			if (vars.docId === docIdRef.current && vars.edits === editsRef.current) {
+				setDirty(false);
+			}
 			qc.setQueryData(docQueryKeys.detail(projectId, vars.docId), updated);
 			invalidateDocLists(updated.folder_id);
 		},
 		onError: (err, vars) => {
+			if (err instanceof DocConflictError) {
+				// Nothing was saved and the editor still holds the person's text.
+				// Say so, and let them choose; never overwrite on their behalf.
+				// Also when another doc was opened meanwhile: the toast then is
+				// the person's only way to still save this text.
+				if (vars.docId === docIdRef.current) {
+					setDirty(true);
+					// Not saved: the editor must not treat this text as stored.
+					editorRef.current?.saveFailed();
+				}
+				closeConflictToast(vars.docId);
+				conflictToastsRef.current.set(
+					vars.docId,
+					toast.add({
+						type: "warning",
+						title: t("docs.editorPage.conflict.title"),
+						description: t("docs.editorPage.conflict.description"),
+						timeout: 0,
+						actionProps: {
+							children: t("docs.editorPage.conflict.keepMine"),
+							onClick: () =>
+								updateMutation.mutate({
+									...vars,
+									edits: editsRef.current,
+									keepMine: err.server,
+								}),
+						},
+					}),
+				);
+				return;
+			}
 			if (!isDocLockedError(err)) {
 				// What the global handler did before this had an onError: a 401
 				// goes to the login flow, anything else gets the error toast.
@@ -200,11 +291,29 @@ export function DocumentPane({
 
 	const handleContentSave = useCallback(
 		(blocks: unknown[] | null) => {
+			// The doc's saver exists once it has loaded; this only covers a save
+			// made before the effect that creates it ran.
+			let saver = saversRef.current.get(docId);
+			if (!saver && doc?.id === docId) {
+				saver = makeSaver(doc);
+				saversRef.current.set(docId, saver);
+			}
+			if (!saver) {
+				// Not saved: say so instead of showing it as clean.
+				setDirty(true);
+				editorRef.current?.saveFailed();
+				return;
+			}
 			setDirty(false);
 			// Errors are handled by the mutation's onError; this promise only
 			// tells the lock when the save has settled.
 			const settled = updateMutation
-				.mutateAsync({ docId, content: blocks })
+				.mutateAsync({
+					docId,
+					content: blocks,
+					saver,
+					edits: editsRef.current,
+				})
 				.then(
 					() => undefined,
 					() => undefined,
@@ -216,11 +325,12 @@ export function DocumentPane({
 				});
 			saveInFlightRef.current = settled;
 		},
-		[updateMutation, setDirty, docId],
+		[updateMutation, setDirty, docId, doc, makeSaver],
 	);
 
 	const handleEditorDirtyChange = useCallback(
 		(isDirty: boolean) => {
+			if (isDirty) editsRef.current++;
 			setDirty(isDirty);
 		},
 		[setDirty],
