@@ -116,7 +116,23 @@ func New(cfg *config.Config) (*App, error) {
 
 	cacheStore := cache.NewStore(redisClient, "paca:")
 
-	publisher := messaging.NewPublisher(redisClient, log)
+	// Per-stream approximate caps chosen for each stream's traffic profile and
+	// consumer-group headroom. StreamAgentConversationStatus matches
+	// agent-runner's DefaultStatusStreamMaxLen (50,000) so both writers apply
+	// the same bound.
+	publisher := messaging.NewPublisher(
+		redisClient,
+		log,
+		messaging.WithStreamMaxLen(events.StreamActivities, 100_000),
+		messaging.WithStreamMaxLen(events.StreamAgentTriggers, 100_000),
+		messaging.WithStreamMaxLen(events.StreamAgentConversationStatus, 50_000),
+		messaging.WithStreamMaxLen(events.StreamTaskAssignments, 50_000),
+		messaging.WithStreamMaxLen(events.StreamPluginEvents, 50_000),
+		messaging.WithStreamMaxLen(events.StreamPluginTriggerEvents, 50_000),
+		messaging.WithStreamMaxLen(events.StreamAutomationExternalTriggers, 50_000),
+		messaging.WithStreamMaxLen(events.StreamSprintActivities, 50_000),
+		messaging.WithStreamMaxLen(events.StreamAgentEnvironmentCommands, 50_000),
+	)
 
 	tokenManager := jwttoken.New(cfg.JWT.Secret, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)
 	// Every authorization decision (route gates, plugin permission checks,

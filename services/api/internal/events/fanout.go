@@ -189,8 +189,8 @@ func (e Event) streamFields() (map[string]any, bool) {
 //     single replica in every shipped deployment, so fan-out-to-all is already
 //     the correct delivery, and its traffic includes high-frequency ephemeral
 //     events from agent-runner (per-token, per-tool-call). Making those
-//     durable would persist events that are worthless a second later — and
-//     nothing in this codebase trims a stream.
+//     durable would persist events that are worthless a second later and
+//     needlessly churn the capped Valkey streams.
 //
 // Valkey is therefore the only fan-out point in the system. To add a listener,
 // give it its own consumer group on StreamActivities; do not add a call to it

@@ -17,16 +17,71 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// DefaultStreamMaxLen is the approximate maximum length applied by default to
+// Valkey streams written through Append and AppendFlat. These streams are read
+// by consumer groups (e.g. agent triggers, activities, task assignments,
+// plugin events), so the default leaves ample headroom for lagging consumers
+// while preventing streams from growing without bound.
+const DefaultStreamMaxLen = 100_000
+
 // Publisher wraps a Valkey client and exposes both Pub/Sub and Stream publishing.
 type Publisher struct {
-	client *redis.Client
-	log    *slog.Logger
+	client              *redis.Client
+	log                 *slog.Logger
+	defaultStreamMaxLen int64
+	streamMaxLens       map[string]int64
+}
+
+// PublisherOption configures a Publisher.
+type PublisherOption func(*Publisher)
+
+// WithDefaultStreamMaxLen sets the approximate maximum length applied to
+// streams without an explicit per-stream override. n <= 0 disables default
+// trimming.
+func WithDefaultStreamMaxLen(n int64) PublisherOption {
+	return func(p *Publisher) {
+		if n < 0 {
+			n = 0
+		}
+		p.defaultStreamMaxLen = n
+	}
+}
+
+// WithStreamMaxLen sets an approximate maximum length for a specific stream,
+// overriding the default cap. n <= 0 disables trimming for that stream.
+func WithStreamMaxLen(stream string, n int64) PublisherOption {
+	return func(p *Publisher) {
+		if n < 0 {
+			n = 0
+		}
+		if p.streamMaxLens == nil {
+			p.streamMaxLens = make(map[string]int64)
+		}
+		p.streamMaxLens[stream] = n
+	}
 }
 
 // NewPublisher creates a Publisher backed by an existing Valkey client.
-func NewPublisher(client *redis.Client, log *slog.Logger) *Publisher {
+func NewPublisher(client *redis.Client, log *slog.Logger, opts ...PublisherOption) *Publisher {
+	p := &Publisher{
+		client:              client,
+		log:                 log,
+		defaultStreamMaxLen: DefaultStreamMaxLen,
+	}
+	for _, opt := range opts {
+		opt(p)
+	}
 	log.Info("valkey publisher ready")
-	return &Publisher{client: client, log: log}
+	return p
+}
+
+func (p *Publisher) maxLenFor(stream string) int64 {
+	if p.streamMaxLens != nil {
+		if n, ok := p.streamMaxLens[stream]; ok {
+			return n
+		}
+	}
+	return p.defaultStreamMaxLen
 }
 
 // Publish serialises payload as JSON and sends it to a Valkey Pub/Sub channel.
@@ -63,12 +118,15 @@ func (p *Publisher) Append(ctx context.Context, stream, eventType string, payloa
 		return fmt.Errorf("messaging: marshal: %w", err)
 	}
 
+	maxLen := p.maxLenFor(stream)
 	if err := p.client.XAdd(ctx, &redis.XAddArgs{
 		Stream: stream,
 		Values: map[string]any{
 			"type":    eventType,
 			"payload": string(body),
 		},
+		MaxLen: maxLen,
+		Approx: maxLen > 0,
 	}).Err(); err != nil {
 		return fmt.Errorf("messaging: append %q to %q: %w", eventType, stream, err)
 	}
@@ -85,9 +143,12 @@ func (p *Publisher) AppendFlat(ctx context.Context, stream string, fields map[st
 		return errors.New("messaging: publisher not initialized")
 	}
 
+	maxLen := p.maxLenFor(stream)
 	if err := p.client.XAdd(ctx, &redis.XAddArgs{
 		Stream: stream,
 		Values: fields,
+		MaxLen: maxLen,
+		Approx: maxLen > 0,
 	}).Err(); err != nil {
 		return fmt.Errorf("messaging: append flat to %q: %w", stream, err)
 	}

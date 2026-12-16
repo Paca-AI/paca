@@ -249,4 +249,44 @@ func TestNewPublisherDefaultsToCappedEventStream(t *testing.T) {
 	if p.eventStreamMaxLen != DefaultEventStreamMaxLen {
 		t.Fatalf("eventStreamMaxLen = %d, want %d", p.eventStreamMaxLen, DefaultEventStreamMaxLen)
 	}
+	if p.statusStreamMaxLen != DefaultStatusStreamMaxLen {
+		t.Fatalf("statusStreamMaxLen = %d, want %d", p.statusStreamMaxLen, DefaultStatusStreamMaxLen)
+	}
+}
+
+func publishNStatuses(t *testing.T, p *Publisher, n int) {
+	t.Helper()
+	for i := 0; i < n; i++ {
+		if err := p.PublishConversationStatus(context.Background(), uuid.New(), "finished"); err != nil {
+			t.Fatalf("PublishConversationStatus %d: %v", i, err)
+		}
+	}
+}
+
+func TestPublishConversationStatusCapsStreamLength(t *testing.T) {
+	_, client := newTestPublisher(t)
+	p := NewPublisher(client, WithStatusStreamMaxLen(50))
+	publishNStatuses(t, p, 200)
+
+	got, err := client.XLen(context.Background(), StreamAgentConversationStatus).Result()
+	if err != nil {
+		t.Fatalf("XLen: %v", err)
+	}
+	if got < 50 || got >= 200 {
+		t.Fatalf("stream length = %d, want >= 50 and well below 200", got)
+	}
+}
+
+func TestPublishConversationStatusZeroMaxLenDisablesTrimming(t *testing.T) {
+	_, client := newTestPublisher(t)
+	p := NewPublisher(client, WithStatusStreamMaxLen(0))
+	publishNStatuses(t, p, 200)
+
+	got, err := client.XLen(context.Background(), StreamAgentConversationStatus).Result()
+	if err != nil {
+		t.Fatalf("XLen: %v", err)
+	}
+	if got != 200 {
+		t.Fatalf("stream length = %d, want 200 (trimming disabled)", got)
+	}
 }

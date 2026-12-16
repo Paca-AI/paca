@@ -17,8 +17,8 @@ const (
 	reclaimInterval     = 30 * time.Second
 	reclaimBatch        = 50
 	reclaimMaxDelivered = 5
-	// deadLetterMaxLen caps a dead-letter stream (approximate trim), so it
-	// cannot grow without bound: nothing else in this codebase trims a stream.
+	// deadLetterMaxLen caps a dead-letter stream (approximate trim) with a
+	// tighter bound than regular work streams.
 	deadLetterMaxLen = 1000
 )
 

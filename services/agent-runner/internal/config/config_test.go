@@ -121,3 +121,46 @@ func TestLoadEventStreamMaxLen(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadStatusStreamMaxLen(t *testing.T) {
+	for key, value := range map[string]string{
+		"DATABASE_URL": "postgres://test", "VALKEY_URL": "redis://test",
+		"ENCRYPTION_KEY": strings.Repeat("a", 64), "AGENT_SERVER_IMAGE": "test:latest",
+		"INTERNAL_API_KEY": "test", "AGENT_RUNNER_ALLOWED_AGENT_IDS": "*",
+		"SANDBOX_BACKEND": "docker",
+	} {
+		t.Setenv(key, value)
+	}
+	if DefaultStatusStreamMaxLen != messaging.DefaultStatusStreamMaxLen {
+		t.Fatalf("config.DefaultStatusStreamMaxLen = %d, messaging.DefaultStatusStreamMaxLen = %d; they must match",
+			DefaultStatusStreamMaxLen, messaging.DefaultStatusStreamMaxLen)
+	}
+	for _, tc := range []struct {
+		name, raw string
+		want      int64
+		wantErr   bool
+	}{
+		{"unset uses default", "", DefaultStatusStreamMaxLen, false},
+		{"explicit value", "5000", 5000, false},
+		{"zero disables trimming", "0", 0, false},
+		{"negative", "-1", 0, true},
+		{"not a number", "lots", 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("AGENT_STATUS_STREAM_MAXLEN", tc.raw)
+			settings, err := Load()
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "AGENT_STATUS_STREAM_MAXLEN") {
+					t.Fatalf("Load() error = %v, want AGENT_STATUS_STREAM_MAXLEN validation error", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if settings.StatusStreamMaxLen != tc.want {
+				t.Fatalf("StatusStreamMaxLen = %d, want %d", settings.StatusStreamMaxLen, tc.want)
+			}
+		})
+	}
+}
