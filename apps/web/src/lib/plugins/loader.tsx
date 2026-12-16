@@ -78,11 +78,16 @@ async function initializeShareScope(): Promise<Record<string, unknown>> {
 	return defaultScope;
 }
 
-function getRemoteComponent(remoteEntryUrl: string, component: string) {
-	const cacheKey = `${remoteEntryUrl}#${component}`;
+function componentKey({ remoteEntryUrl, component }: PluginRegistration) {
+	return `${remoteEntryUrl}#${component}`;
+}
+
+function getRemoteComponent(registration: PluginRegistration) {
+	const cacheKey = componentKey(registration);
 	const cached = componentCache.get(cacheKey);
 	if (cached) return cached;
 
+	const { remoteEntryUrl, component } = registration;
 	const componentPromise = lazy(async () => {
 		console.log(
 			`[Host] Loading remote component: ${component} from ${remoteEntryUrl}`,
@@ -230,10 +235,7 @@ export function RemoteComponent({
 	fallback,
 }: RemoteComponentProps) {
 	const { t } = useTranslation("errors");
-	const LazyComponent = getRemoteComponent(
-		registration.remoteEntryUrl,
-		registration.component,
-	);
+	const LazyComponent = getRemoteComponent(registration);
 
 	const defaultFallback = (
 		<div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
@@ -245,8 +247,10 @@ export function RemoteComponent({
 		</div>
 	);
 
+	// Plugin routes can reuse this instance. Keep failures local to the cached component.
 	return (
 		<PluginErrorBoundary
+			key={componentKey(registration)}
 			pluginName={registration.pluginName}
 			fallback={fallback ?? defaultFallback}
 		>
