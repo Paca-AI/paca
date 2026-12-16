@@ -76,6 +76,7 @@ func TestValidate(t *testing.T) {
 		{"unknown operator", mk(func(s *Statement) { s.Conditions = Conditions{"Nope": {"principal.id": {"a"}}} }), "statements[0].conditions.Nope.principal.id"},
 		{"unknown key", mk(func(s *Statement) { s.Conditions = Conditions{"StringEquals": {"bogus.key": {"a"}}} }), "statements[0].conditions.StringEquals.bogus.key"},
 		{"bool bad operand", mk(func(s *Statement) { s.Conditions = Conditions{"Bool": {"principal.id": {"yes"}}} }), "statements[0].conditions.Bool.principal.id"},
+		{"bool multiple operands", mk(func(s *Statement) { s.Conditions = Conditions{"Bool": {"principal.id": {"true", "false"}}} }), "statements[0].conditions.Bool.principal.id"},
 		{"empty operand", mk(func(s *Statement) { s.Conditions = Conditions{"In": {"principal.id": {}}} }), "statements[0].conditions.In.principal.id"},
 	}
 	for _, tc := range cases {
