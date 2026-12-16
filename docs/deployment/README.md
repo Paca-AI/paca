@@ -40,6 +40,52 @@ The production compose file is intentionally self-hostable:
 
 That makes it a better open-source baseline: users can run the full platform immediately, while operators with managed infrastructure can still swap the bundled services for externally hosted equivalents by changing the connection settings.
 
+## Remote MCP for Claude connectors (experimental, off by default)
+
+> Unreleased and not yet a supported way to run Paca. It is tracked in [#906](https://github.com/Paca-AI/paca/issues/906). Nothing here changes an install that does not turn it on: no new container starts, no new image is pulled, and the gateway routes exactly what it did before.
+
+The remote MCP server (`paca serve-http`) lets a client such as Claude connect to `https://<your-host>/mcp` and sign in through Paca. It needs a public https address, because the API refuses OAuth over plain http (except on localhost).
+
+Before you start, you need:
+
+- a domain that reaches this host on ports 80 and 443, with `SITE_ADDRESS=<your domain>` and `PUBLIC_URL=https://<your domain>` set in `.env`. `PUBLIC_URL` is required for this feature. Compose cannot enforce it without breaking installs that leave the feature off, so check it yourself;
+- the `paca-mcp` image. It is published with each release that includes this feature. Set `PACA_MCP_IMAGE` to pin a version.
+
+Add these lines to `.env`:
+
+```bash
+MCP_REMOTE=on                  # the gateway routes /mcp to the mcp-http service
+COMPOSE_PROFILES=remote-mcp    # starts the mcp-http service
+OAUTH_ENABLED=true             # the API signs Claude in
+OAUTH_HMAC_SECRET=<output of: openssl rand -base64 48>
+```
+
+Then start (or restart) the stack:
+
+```bash
+docker compose --env-file .env up -d
+```
+
+Check it from outside:
+
+```bash
+curl -si https://<your domain>/mcp/healthz                      # 200
+curl -si -X POST https://<your domain>/mcp                      # 401 with a WWW-Authenticate header
+curl -s https://<your domain>/.well-known/oauth-protected-resource/mcp   # JSON, 200
+```
+
+In Claude, add a custom connector with the URL `https://<your domain>/mcp` and choose automatic registration (DCR). Client ID metadata documents (CIMD) are not supported.
+
+Things to know:
+
+- **One replica only.** Sessions live in the process memory. Do not run `--scale mcp-http=2`.
+- **No published port.** `mcp-http` has no `ports:` entry; only the gateway reaches it. Do not add one.
+- **Gateway switch.** `MCP_REMOTE` must be `on` or `off`. The Compose file defaults it to `off`, so an empty value is also safe there. If you run your own Caddy, any other value, including an empty one, stops it from starting.
+- **Check this first if the API will not start.** With `OAUTH_ENABLED=true`, a `PUBLIC_URL` that is plain http on a real host, or a secret shorter than 32 bytes, stops the API.
+- **Turn it off.** Remove the four lines (or set `MCP_REMOTE=off` and `OAUTH_ENABLED=false`), drop the profile, and run `docker compose up -d --remove-orphans`.
+- **Helm.** The Helm gateway keeps the route off. A Helm install of this feature is not available yet.
+- **Development.** `docker-compose.dev.yml` has the same `remote-mcp` profile. It runs the build written by the `mcp` watcher, and needs `docker compose restart mcp-http` after a rebuild.
+
 ## Upgrading to IAM authorization (migrations 000064-000068)
 
 The release that introduced IAM-style roles ships five migrations that apply automatically the first time the new API starts: `000064_iam_roles.sql` (converts every role and membership, then self-checks before committing), `000065_plugin_manifest_actions.sql` (rewrites installed plugin manifests), `000066_relax_legacy_role_columns.sql` and `000067_project_role_resources.sql` (rewrites project-owned role policies to name only their own project) and `000068_add_roles_assign.sql` (adds `roles:assign` next to `project.members:write` so roles that could change a member's roles still can). They are up-only: **there is no down migration and no application downgrade**, so take and verify a database dump first (the bundled `db-backup` container's last dump may be hours old; see [Database backups](../../deploy/README.md#database-backups)). If the 000064 self-check finds any difference between the old and new access rules it aborts and rolls back, and the API does not start. Restricted agents and environments are **not** migrated and become open until an administrator recreates the restriction with a `Deny` role.

@@ -15,6 +15,7 @@ This directory contains deployment assets for three distinct use cases:
 | `docker-compose.e2e.yml` | End-to-end test stack mirroring production topology with fixed test credentials |
 | `.env.dev.example` | Optional environment file for `docker-compose.dev.yml` (tunnel / custom domain) |
 | `.env.production.example` | Example environment file for manual production deployments |
+| `docker-compose.prod.yml` profile `remote-mcp` | Optional `mcp-http` service for Claude connectors, off by default. See [docs/deployment](../docs/deployment/README.md#remote-mcp-for-claude-connectors-experimental-off-by-default) |
 | `caddy/` | Gateway container: `Caddyfile` (stock `caddy:2-alpine` image, no custom build needed) |
 | `helm/` | Kubernetes Helm chart — same stack, deployed via `helm install` instead of `docker compose up` |
 

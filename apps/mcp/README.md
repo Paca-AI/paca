@@ -503,6 +503,8 @@ the API's permission checks apply unchanged.
 
 `PACA_API_KEY` is not read in this mode.
 
+To run it behind the Paca gateway with Docker Compose, see [Remote MCP for Claude connectors](../../docs/deployment/README.md#remote-mcp-for-claude-connectors-experimental-off-by-default). The image is built from [`Dockerfile`](./Dockerfile) and runs `serve-http` by default.
+
 ## Command line: `pull` and `push`
 
 The package also runs two commands for working with documents as files. They
