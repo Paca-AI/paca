@@ -444,6 +444,12 @@
 					"roleNotFound": "Ese rol ya no existe. Recarga la página e inténtalo de nuevo."
 				}
 			},
+			"header": {
+				"createdBy": "Creado por",
+				"createdAt": "Creado",
+				"updatedAt": "Actualizado",
+				"createdByUnknown": "Desconocido"
+			},
 			"avatar": {
 				"change": "Cambiar avatar",
 				"remove": "Eliminar avatar",

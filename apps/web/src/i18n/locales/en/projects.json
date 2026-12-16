@@ -444,6 +444,12 @@
 					"roleNotFound": "That role no longer exists. Reload the page and try again."
 				}
 			},
+			"header": {
+				"createdBy": "Created by",
+				"createdAt": "Created",
+				"updatedAt": "Updated",
+				"createdByUnknown": "Unknown"
+			},
 			"avatar": {
 				"change": "Change avatar",
 				"remove": "Remove avatar",

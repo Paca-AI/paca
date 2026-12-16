@@ -444,6 +444,12 @@
 					"roleNotFound": "해당 역할이 더 이상 존재하지 않습니다. 페이지를 새로고침한 후 다시 시도하세요."
 				}
 			},
+			"header": {
+				"createdBy": "만든 사람",
+				"createdAt": "만든 날짜",
+				"updatedAt": "수정한 날짜",
+				"createdByUnknown": "알 수 없음"
+			},
 			"avatar": {
 				"change": "아바타 변경",
 				"remove": "아바타 제거",

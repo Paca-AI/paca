@@ -71,6 +71,13 @@ export class IdDirectory<T> {
 		if (!entry || now - entry.at > FRESH_MS) this.request(id, now);
 		return entry?.item ?? undefined;
 	}
+	/** Whether `id` has been looked up already — found, or confirmed missing.
+	 *  `get` returns undefined for both pending and missing ids, so callers
+	 *  that render a fallback for missing ids need this to avoid flashing
+	 *  the fallback while the lookup is still in flight. */
+	isResolved(id: string | null | undefined): boolean {
+		return !!id && this.entries.has(id);
+	}
 
 	/** The cached record for `id`, without looking it up when it is missing
 	 *  or stale. */
@@ -144,11 +151,13 @@ export class IdDirectory<T> {
 	}
 
 	private async fetchChunk(chunk: string[]): Promise<void> {
-		// Subscribers are told only when `get` now answers differently for some
-		// id. Every subscriber (each card and row showing a member) re-renders
-		// on a notification, and opening a task triggers a lookup per member it
-		// shows: notifying after a lookup that confirmed what was cached, or
-		// found nothing, would redraw the whole board each time.
+		// Subscribers are told when `get` now answers differently for some id,
+		// or when an id settles for the first time (`isResolved` flips even
+		// though `get` still answers undefined for a missing id). Every
+		// subscriber (each card and row showing a member) re-renders on a
+		// notification, and opening a task triggers a lookup per member it
+		// shows: notifying after a lookup that merely confirmed what was
+		// cached, or failed, would redraw the whole board each time.
 		let changed = false;
 		try {
 			const items = await this.fetchBatch(chunk);
@@ -162,8 +171,12 @@ export class IdDirectory<T> {
 			for (const id of chunk) {
 				if (found.has(id)) continue;
 				// An unknown id read as undefined already; one that resolved
-				// before now reads as gone.
-				if (this.entries.get(id)?.item != null) changed = true;
+				// before now reads as gone. A first-time miss also counts as
+				// changed: `get` answers the same (undefined), but
+				// `isResolved` flips, and subscribers rendering from it must
+				// be told the lookup settled.
+				const existing = this.entries.get(id);
+				if (!existing || existing.item != null) changed = true;
 				this.entries.set(id, { item: null, at: now, itemAt: now });
 			}
 			for (const id of chunk) this.failedAt.delete(id);

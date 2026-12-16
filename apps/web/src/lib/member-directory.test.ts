@@ -69,7 +69,7 @@ describe("MemberDirectory", () => {
 		expect(listener).toHaveBeenCalled();
 	});
 
-	it("does not notify subscribers when a lookup changes nothing they read", async () => {
+	it("notifies subscribers when an id first settles as missing, not when a lookup changes nothing", async () => {
 		const spy = vi
 			.spyOn(projectApi, "listProjectMembers")
 			.mockResolvedValue(page([member({})]));
@@ -78,22 +78,25 @@ describe("MemberDirectory", () => {
 		const listener = vi.fn();
 		dir.subscribe(listener);
 
-		// Not a member: `get` answered undefined before the lookup and still does.
+		// Not a member: `get` answered undefined before the lookup and still
+		// does, but the id has now settled (`isResolved` flips), so
+		// subscribers rendering a fallback for missing ids are told once.
 		spy.mockResolvedValueOnce(page([]));
 		dir.get("gone");
 		await vi.runAllTimersAsync();
-		// A lookup that only confirms the cached record (here: asked for by its
-		// other id, which the seed already stored).
-		spy.mockResolvedValueOnce(page([member({})]));
-		dir.get("stale-alias");
+		// A read that only confirms the cached record (here: asked for by its
+		// other id, which the seed already stored) fetches nothing.
+		dir.get("u1");
 		await vi.runAllTimersAsync();
 		// A failed lookup.
 		spy.mockRejectedValueOnce(new Error("boom"));
 		dir.get("down");
 		await vi.runAllTimersAsync();
 
-		expect(spy).toHaveBeenCalledTimes(3);
-		expect(listener).not.toHaveBeenCalled();
+		expect(spy).toHaveBeenCalledTimes(2);
+		// Only the first-time miss notified (see above); the cached
+		// confirmation and the failed lookup changed nothing subscribers read.
+		expect(listener).toHaveBeenCalledTimes(1);
 	});
 
 	it("notifies subscribers when a member they could read is gone", async () => {
