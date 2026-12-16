@@ -1883,7 +1883,8 @@
 				"isDuplicatedBy": "bị trùng lặp bởi"
 			},
 			"loadMore": "Tải thêm liên kết",
-			"loadingMore": "Đang tải thêm…"
+			"loadingMore": "Đang tải thêm…",
+			"restricted": "Tác vụ bị hạn chế"
 		},
 		"attachments": {
 			"title": "Tệp đính kèm",

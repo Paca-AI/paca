@@ -1883,7 +1883,8 @@
 				"isDuplicatedBy": "被重复"
 			},
 			"loadMore": "加载更多链接",
-			"loadingMore": "正在加载更多…"
+			"loadingMore": "正在加载更多…",
+			"restricted": "受限任务"
 		},
 		"attachments": {
 			"title": "附件",

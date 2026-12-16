@@ -1884,7 +1884,8 @@
 				"isDuplicatedBy": "დუბლირებულია ამოცანით"
 			},
 			"loadMore": "მეტი კავშირის ჩატვირთვა",
-			"loadingMore": "იტვირთება…"
+			"loadingMore": "იტვირთება…",
+			"restricted": "შეზღუდული ამოცანა"
 		},
 		"attachments": {
 			"title": "მიმაგრებული ფაილები",

@@ -1885,7 +1885,8 @@
 				"isDuplicatedBy": "é duplicada por"
 			},
 			"loadMore": "Carregar mais links",
-			"loadingMore": "Carregando mais…"
+			"loadingMore": "Carregando mais…",
+			"restricted": "Tarefa restrita"
 		},
 		"attachments": {
 			"title": "Anexos",

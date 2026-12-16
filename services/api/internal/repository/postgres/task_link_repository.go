@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,6 +40,9 @@ type taskLinkWithTaskRow struct {
 	LinkedTaskStatusID   *string `db:"linked_task_status_id"`
 	LinkedTaskTypeID     *string `db:"linked_task_type_id"`
 	LinkedTaskImportance int     `db:"linked_task_importance"`
+	// LinkedReadable is false when the caller's task scope hides the linked task;
+	// the row then carries only the link and the task id.
+	LinkedReadable bool `db:"linked_readable"`
 	// perspective: "source" means the queried task is the source, "target" means it's the target
 	Perspective string `db:"perspective"`
 }
@@ -53,8 +57,13 @@ func NewTaskLinkRepository(db *sqlx.DB) *TaskLinkRepository {
 	return &TaskLinkRepository{db: db}
 }
 
+// taskLinkSelect lists a task's links with the other task's summary. Every
+// linked task is readable, so it suits callers outside the HTTP scope.
+const taskLinkReadableAll = "TRUE"
+
 const taskLinkSelect = `
 		SELECT
+		    ` + taskLinkReadableAll + ` AS linked_readable,
 		    tl.id,
 		    tl.source_task_id,
 		    tl.target_task_id,
@@ -90,23 +99,26 @@ func taskLinksFromRows(rows []taskLinkWithTaskRow) ([]*taskdom.TaskLink, error) 
 
 // ListTaskLinks returns one page of the links where taskID is either source or
 // target, ordered by (created_at, id) ascending. The total counts every link
-// of the task whose other side is not deleted.
+// of the task whose other side is not deleted, readable or not.
 func (r *TaskLinkRepository) ListTaskLinks(ctx context.Context, taskID uuid.UUID, cursorAfter *string, limit int) ([]*taskdom.TaskLink, bool, int, error) {
 	if limit <= 0 {
 		limit = 30
 	}
 	sink := &argList{args: []any{taskID.String()}}
-	q := taskLinkSelect
+	// The caller sees every link of a task it reads, but only the tasks its
+	// scope allows; the other end of a link it may not read comes back as a
+	// bare reference (see toDomain).
+	readable := taskLinkReadableAll
 	clause, none, err := scopeSQL(ctx, "task", taskScopeColumns, sink)
 	if err != nil {
 		return nil, false, 0, fmt.Errorf("task link repo: list links: %w", err)
 	}
 	if none {
-		return []*taskdom.TaskLink{}, false, 0, nil
+		readable = "FALSE"
+	} else if clause != "" {
+		readable = `linked.id IN (SELECT tasks.id FROM tasks WHERE ` + clause + `)`
 	}
-	if clause != "" {
-		q += ` AND linked.id IN (SELECT tasks.id FROM tasks WHERE ` + clause + `)`
-	}
+	q := strings.Replace(taskLinkSelect, taskLinkReadableAll+" AS linked_readable", readable+" AS linked_readable", 1)
 	var total int
 	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM (`+q+`) l`, sink.args...); err != nil {
 		return nil, false, 0, err
@@ -154,6 +166,9 @@ func (r *TaskLinkRepository) attachLinkedAssigneeIDs(ctx context.Context, links 
 	unique := make(map[uuid.UUID]*taskdom.Task, len(links))
 	list := make([]*taskdom.Task, 0, len(links))
 	for _, l := range links {
+		if l.LinkedTask.Restricted {
+			continue
+		}
 		if _, ok := unique[l.LinkedTask.ID]; !ok {
 			t := &taskdom.Task{ID: l.LinkedTask.ID}
 			unique[t.ID] = t
@@ -164,7 +179,9 @@ func (r *TaskLinkRepository) attachLinkedAssigneeIDs(ctx context.Context, links 
 		return err
 	}
 	for _, l := range links {
-		l.LinkedTask.AssigneeIDs = unique[l.LinkedTask.ID].AssigneeIDs
+		if t, ok := unique[l.LinkedTask.ID]; ok && !l.LinkedTask.Restricted {
+			l.LinkedTask.AssigneeIDs = t.AssigneeIDs
+		}
 	}
 	return nil
 }
@@ -421,6 +438,10 @@ func (row *taskLinkWithTaskRow) toDomain() (*taskdom.TaskLink, error) {
 		StatusID:   linkedStatusID,
 		TaskTypeID: linkedTypeID,
 		Importance: row.LinkedTaskImportance,
+	}
+	if !row.LinkedReadable {
+		// Only that a link exists is shown; nothing about the task itself.
+		link.LinkedTask = &taskdom.LinkedTaskSummary{ID: linkedID, Restricted: true}
 	}
 
 	// Compute the display label from the queried task's perspective.

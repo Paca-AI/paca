@@ -1885,7 +1885,8 @@
 				"isDuplicatedBy": "est dupliquée par"
 			},
 			"loadMore": "Charger plus de liens",
-			"loadingMore": "Chargement…"
+			"loadingMore": "Chargement…",
+			"restricted": "Tâche restreinte"
 		},
 		"attachments": {
 			"title": "Pièces jointes",

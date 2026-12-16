@@ -3,7 +3,7 @@ import {
 	useMutation,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { Ban, Copy, Link2, Plus, Trash2 } from "lucide-react";
+import { Ban, Copy, Link2, Lock, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Spinner } from "@/components/ui/spinner";
@@ -201,6 +201,36 @@ export function TaskLinksSection({
 								</p>
 								{grouped[displayType].map((link) => {
 									const linkedTask = link.linked_task;
+									const removeButton = canEdit && (
+										<button
+											type="button"
+											onClick={() => deleteMutation.mutate(link.id)}
+											className="size-6 rounded flex items-center justify-center text-muted-foreground/90 hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-150"
+											title={t("taskDetail.links.removeLink")}
+											aria-label={t("taskDetail.links.removeLink")}
+										>
+											<Trash2 className="size-3" />
+										</button>
+									);
+									// A task the caller may not read: show that the link
+									// exists, but no details and nothing to open or edit.
+									if (linkedTask.restricted) {
+										return (
+											<div
+												key={link.id}
+												className="group flex items-center gap-2 px-3.5 py-2 text-sm italic text-muted-foreground"
+											>
+												<Lock
+													aria-hidden="true"
+													className="size-3.5 shrink-0"
+												/>
+												<span className="flex-1 truncate">
+													{t("taskDetail.links.restricted")}
+												</span>
+												{removeButton}
+											</div>
+										);
+									}
 									// Epic is the one type tied to the task's place in the
 									// hierarchy; normal or missing types can change.
 									const typeEditable =
@@ -226,19 +256,7 @@ export function TaskLinksSection({
 													? () => onNavigateToTask(linkedTask.id)
 													: undefined
 											}
-											actions={
-												canEdit && (
-													<button
-														type="button"
-														onClick={() => deleteMutation.mutate(link.id)}
-														className="size-6 rounded flex items-center justify-center text-muted-foreground/90 hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-150"
-														title={t("taskDetail.links.removeLink")}
-														aria-label={t("taskDetail.links.removeLink")}
-													>
-														<Trash2 className="size-3" />
-													</button>
-												)
-											}
+											actions={removeButton}
 										/>
 									);
 								})}

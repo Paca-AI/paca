@@ -1884,7 +1884,8 @@
 				"isDuplicatedBy": "被重複"
 			},
 			"loadMore": "載入更多連結",
-			"loadingMore": "載入更多…"
+			"loadingMore": "載入更多…",
+			"restricted": "受限任務"
 		},
 		"attachments": {
 			"title": "附件",
