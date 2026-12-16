@@ -7,6 +7,8 @@ import type {
 	Document,
 	GitCredential,
 	GitRepository,
+	Initiative,
+	InitiativeTask,
 	PacaConfig,
 	Project,
 	ProjectActivity,
@@ -118,6 +120,35 @@ export class PacaAPIClient {
 
 	private async delete(path: string): Promise<any> {
 		return this.request("DELETE", path);
+	}
+
+	// ==================== Initiative Methods ====================
+
+	async listInitiatives(
+		opts: PageOptions & {
+			statuses?: Initiative["status"][];
+			ownerId?: string;
+		} = {},
+	): Promise<Page<Initiative>> {
+		const query = new URLSearchParams();
+		if (opts.statuses?.length) query.set("status", opts.statuses.join(","));
+		if (opts.ownerId) query.set("owner_id", opts.ownerId);
+		const path = query.size
+			? `/api/v1/initiatives?${query}`
+			: "/api/v1/initiatives";
+		return toPage(await this.get(withPaging(path, opts)));
+	}
+
+	async getInitiative(initiativeId: string): Promise<Initiative> {
+		return this.get(`/api/v1/initiatives/${initiativeId}`);
+	}
+
+	async listInitiativeTasks(
+		initiativeId: string,
+		opts: PageOptions = {},
+	): Promise<Page<InitiativeTask>> {
+		const path = `/api/v1/initiatives/${initiativeId}/tasks`;
+		return toPage(await this.get(withPaging(path, opts)));
 	}
 
 	// ==================== Project Methods ====================

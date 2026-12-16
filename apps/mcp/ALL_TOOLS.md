@@ -12,6 +12,11 @@ This document lists all MCP tools implemented for the Paca API server.
 - `delete_project` - Delete a project
 - `list_project_activities` - List what changed across a project (newest first, one page per call), filtered by entity type, actor, origin, activity type, time or text
 
+### Initiatives (3 tools)
+- `list_initiatives` - List workspace initiatives by status and owner (paged)
+- `get_initiative` - Read the success metric and visible work by project
+- `list_initiative_tasks` - List directly linked tasks and their subtree progress (paged)
+
 ### 2. Tasks (6 tools)
 - `list_tasks` - List all tasks in a project
 - `get_task` - Get details of a specific task

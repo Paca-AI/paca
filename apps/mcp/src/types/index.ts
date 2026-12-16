@@ -96,6 +96,54 @@ export interface UpdateProjectInput {
 	task_id_prefix?: string;
 }
 
+// ==================== Initiative ====================
+
+export const INITIATIVE_STATUSES = [
+	"proposed",
+	"active",
+	"paused",
+	"completed",
+	"canceled",
+] as const;
+
+export interface Initiative {
+	id: string;
+	title: string;
+	description?: unknown[] | null;
+	status: (typeof INITIATIVE_STATUSES)[number];
+	importance: number;
+	owner_id: string | null;
+	owner: { id: string; name: string } | null;
+	start_date: string | null;
+	target_date: string | null;
+	metric: {
+		name: string | null;
+		unit: string | null;
+		baseline: number | null;
+		target: number | null;
+		current: number | null;
+		updated_at: string | null;
+		progress: number | null;
+	};
+	work: {
+		done: number;
+		total: number;
+		partial: boolean;
+		projects: {
+			project_id: string;
+			name: string;
+			task_id_prefix: string;
+			done: number;
+			total: number;
+		}[];
+	};
+}
+
+export interface InitiativeTask extends Task {
+	key: string;
+	progress: { done: number; total: number };
+}
+
 // ==================== Task ====================
 
 export interface Task {

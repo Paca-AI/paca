@@ -256,7 +256,7 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The MCP server provides **85 tools** across **16 categories** for comprehensive project management.
+The available tools depend on the transport and installed plugins. The API enforces the caller's permissions.
 
 
 > **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_project_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
@@ -298,6 +298,18 @@ Groups evaluate left to right and stop as soon as the result is known. The first
 - `update_project` - Update an existing project
 - `delete_project` - Delete a project
 - `list_project_activities` - List what changed across a project (newest first, one page per call), filtered by entity type, actor, origin, activity type, time or text
+
+### Initiatives (3 tools)
+
+- `list_initiatives` lists workspace initiatives. Filter by `statuses` (any of `proposed`, `active`, `paused`, `completed`, `canceled`) and owner user UUID (`ownerId`).
+- `get_initiative` takes an `initiativeId` UUID and returns the outcome metric and a breakdown of visible work by project. A caller with access to one initiative can use its ID directly even without permission to list the workspace.
+- `list_initiative_tasks` takes an `initiativeId` and lists visible direct links with task keys, project IDs and subtree progress. Linked subtrees may overlap. Use the initiative's own `work` for deduplicated counts.
+
+Both lists return JSON with `items` and `nextCursor`. Pass a non-null `nextCursor` as `cursor` with the same filters to continue. The default `pageSize` is 50 (range 1–100).
+
+Report the outcome separately from task completion. A `metric.progress` of 1.2 means 120% of the change toward the target, and `null` means unknown. When `work.partial` is true, the counts cover only visible leaf tasks. Zero visible tasks can mean all linked work is hidden.
+
+These reads require platform-level `initiatives:read` grants. Project roles alone do not grant access.
 
 ### ✅ Task Management (6 tools)
 - `list_tasks` - List all tasks in a project
