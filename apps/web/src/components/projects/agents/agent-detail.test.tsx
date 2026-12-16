@@ -170,7 +170,7 @@ describe("AddSkillDialog behaviour", () => {
 		renderDialog();
 
 		await user.click(screen.getByRole("combobox"));
-		await user.click(screen.getByRole("option", { name: "GitHub URL" }));
+		await user.click(await screen.findByRole("option", { name: "GitHub URL" }));
 
 		expect(
 			screen.queryByPlaceholderText(/Code Reviewer/),
