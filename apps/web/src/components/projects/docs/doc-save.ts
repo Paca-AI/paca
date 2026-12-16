@@ -38,24 +38,27 @@ const makeEditor = () => BlockNoteEditor.create({ schema: customSchema });
 
 /** One key per block, ids ignored and defaults filled in as the editor does
  *  (a REST write may leave them out), in document order. Nested blocks follow
- *  their parent. Empty plain paragraphs are spacing and are left out. */
+ *  their parent, and the depth is part of the key: with the order, it fixes
+ *  where every block sits. Empty plain paragraphs are spacing and are left out. */
 function blockKeys(blocks: Blocks | undefined): string[] {
 	if (!Array.isArray(blocks) || blocks.length === 0) return [];
 	canonEditor ??= makeEditor();
 	const doc = blocksToYDoc(canonEditor, blocks as never, "canon");
 	try {
 		const keys: string[] = [];
-		const walk = (list: Record<string, unknown>[]) => {
+		const walk = (list: Record<string, unknown>[], depth: number) => {
 			for (const b of list) {
 				const empty =
 					b.type === "paragraph" &&
 					(!Array.isArray(b.content) || b.content.length === 0) &&
 					(b.children as unknown[]).length === 0;
-				if (!empty) keys.push(JSON.stringify([b.type, b.props, b.content]));
-				walk(b.children as Record<string, unknown>[]);
+				if (!empty) {
+					keys.push(JSON.stringify([depth, b.type, b.props, b.content]));
+				}
+				walk(b.children as Record<string, unknown>[], depth + 1);
 			}
 		};
-		walk(yDocToBlocks(canonEditor, doc, "canon") as never);
+		walk(yDocToBlocks(canonEditor, doc, "canon") as never, 0);
 		return keys;
 	} finally {
 		doc.destroy();
@@ -68,13 +71,40 @@ const counts = (keys: string[]) =>
 		new Map<string, number>(),
 	);
 
+/** The block type and plain text of a key. */
+function typeAndText(key: string): [string, string] {
+	const [, type, , content] = JSON.parse(key);
+	const text = Array.isArray(content)
+		? content.map((c: { text?: string }) => c.text ?? "").join("")
+		: "";
+	return [type, text];
+}
+
+/** Whether two keys look like one block before and after an edit: the same
+ *  type, and the text shares at least half of the shorter one at its start or
+ *  end. A guess (ids are not reliable); a miss means a silent save. */
+function looksEdited(a: string, b: string) {
+	const [ta, xa] = typeAndText(a);
+	const [tb, xb] = typeAndText(b);
+	const n = Math.min(xa.length, xb.length);
+	if (ta !== tb || n === 0) return false;
+	let p = 0;
+	while (p < n && xa[p] === xb[p]) p++;
+	let q = 0;
+	while (q < n && xa[xa.length - 1 - q] === xb[xb.length - 1 - q]) q++;
+	return Math.max(p, q) * 2 >= n;
+}
+
 /**
  * Whether saving `mine` would undo the outside change from `base` to
  * `theirs`. Per block key: a key the outside write added must be in `mine` as
  * often as in `theirs`, and one it removed must not be in `mine` more often
  * than in `theirs`. And among the keys all three share, `mine` must not order
  * them differently from a write that reordered them (the realtime merge does
- * not merge moves). A false conflict is acceptable, a silent loss is not.
+ * not merge moves). Nesting is in the key, so a re-parenting is an add and a
+ * remove. A block the outside write deleted, with an edited look-alike in
+ * `mine` and no look-alike added by the outside write, is a deletion of a block
+ * the person edited. A false conflict is acceptable, a silent loss is not.
  */
 function undoesOutsideChange(base: Blocks, theirs: Blocks, mine: Blocks) {
 	let kb: string[], kt: string[], km: string[];
@@ -89,6 +119,22 @@ function undoesOutsideChange(base: Blocks, theirs: Blocks, mine: Blocks) {
 		const d = (ct.get(k) ?? 0) - (cb.get(k) ?? 0);
 		const m = cm.get(k) ?? 0;
 		if ((d > 0 && m < (ct.get(k) ?? 0)) || (d < 0 && m > (ct.get(k) ?? 0))) {
+			return true;
+		}
+	}
+	const added = [...ct]
+		.filter(([k, n]) => n > (cb.get(k) ?? 0))
+		.map(([k]) => k);
+	const extra = [...cm]
+		.filter(([k, n]) => n > Math.max(cb.get(k) ?? 0, ct.get(k) ?? 0))
+		.map(([k]) => k);
+	for (const [k, n] of cb) {
+		if (
+			(ct.get(k) ?? 0) < n &&
+			(cm.get(k) ?? 0) < n &&
+			extra.some((e) => looksEdited(k, e)) &&
+			!added.some((a) => looksEdited(k, a))
+		) {
 			return true;
 		}
 	}

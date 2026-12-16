@@ -436,6 +436,75 @@ describe("doc saver: what counts as an outside change", () => {
 	});
 });
 
+const nested = (text: string, ...children: unknown[]) => ({
+	...para(text),
+	children,
+});
+
+describe("doc saver: outside re-parenting", () => {
+	it("an outside write that nests a block under another is not undone", async () => {
+		const [a, b, c] = [para("a"), para("b"), para("c")];
+		// Same depth-first order, C now sits under B.
+		const { result, server } = await conflictsOn(
+			[a, b, c],
+			[a, nested("b", c)],
+			[a, b, c, para("mine")],
+		);
+		expect(result).toBe("conflict");
+		expect(server.state.patches).toEqual([]);
+	});
+
+	it("saves silently when the editor already shows the outside nesting", async () => {
+		const [a, b, c] = [para("a"), para("b"), para("c")];
+		const server = fakeServer([a, b, c]);
+		server.write([a, nested("b", c)]);
+		const merged = [a, nested("b", c), para("mine")];
+		const { saver } = setup(server, { editorBlocks: () => merged });
+		await saver.save([a, b, c, para("mine")]);
+		expect(server.state.content).toEqual(merged);
+	});
+
+	it("saves silently when only the person nested a block", async () => {
+		const [a, b, c] = [para("a"), para("b"), para("c")];
+		const server = fakeServer([a, b, c]);
+		server.write([a, b, c, para("agent")]);
+		const merged = [a, nested("b", c), para("agent")];
+		const { saver } = setup(server, { editorBlocks: () => merged });
+		await saver.save([a, nested("b", c)]);
+		expect(server.state.content).toEqual(merged);
+	});
+});
+
+describe("doc saver: an outside deletion of a block the person edited", () => {
+	it("does not bring back a deleted block the person has since edited", async () => {
+		const { result, server } = await conflictsOn(
+			[para("keep"), para("my note about the plan")],
+			[para("keep")],
+			[para("keep"), para("my note about the plan, extended")],
+		);
+		expect(result).toBe("conflict");
+		expect(server.state.patches).toEqual([]);
+	});
+
+	it("saves silently when the outside write replaced one block and the person edited another", async () => {
+		const server = fakeServer([para("first block"), para("second block")]);
+		server.write([para("first block"), para("agent's second")]);
+		const merged = [para("first block, typed"), para("agent's second")];
+		const { saver } = setup(server, { editorBlocks: () => merged });
+		await saver.save([para("first block, typed"), para("second block")]);
+		expect(server.state.content).toEqual(merged);
+	});
+
+	it("saves silently when the person deleted the same block too", async () => {
+		const server = fakeServer([para("keep"), para("gone for both")]);
+		server.write([para("keep")]);
+		const mine = [para("keep")];
+		const { saver } = setup(server, { editorBlocks: () => mine });
+		await saver.save(mine);
+		expect(server.state.content).toEqual(mine);
+	});
+});
+
 describe("doc saver: the peer announcement race", () => {
 	it("re-checks the peer's announcement after waiting, not only the text", async () => {
 		const server = fakeServer([para("a")]);
