@@ -17,6 +17,8 @@ import (
 
 	"github.com/google/uuid"
 
+	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	tasksvc "github.com/Paca-AI/api/internal/service/task"
 )
@@ -1149,7 +1151,8 @@ func TestCreateTask_ExplicitIDsBypassDefaultLookup(t *testing.T) {
 	_, _ = svc.SetDefaultTaskType(ctx, projectID, defaultType.ID)
 	_, _ = svc.SetDefaultTaskStatus(ctx, projectID, defaultStatus.ID)
 
-	explicitTypeID := uuid.New()
+	explicitType, _ := svc.CreateTaskType(ctx, taskdom.CreateTaskTypeInput{ProjectID: projectID, Name: "Bug"})
+	explicitTypeID := explicitType.ID
 	explicitStatusID := uuid.New()
 	task, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{
 		ProjectID:  projectID,
@@ -2975,5 +2978,77 @@ func TestUpdateTask_ExistingForeignParentDoesNotBlockOtherUpdates(t *testing.T) 
 	}
 	if updated.Title != "Renamed again" {
 		t.Errorf("expected Title=Renamed again, got %q", updated.Title)
+	}
+}
+
+type fakeSprints map[uuid.UUID]uuid.UUID // sprint id -> project id
+
+func (f fakeSprints) FindSprintByID(_ context.Context, id uuid.UUID) (*sprintdom.Sprint, error) {
+	pid, ok := f[id]
+	if !ok {
+		return nil, sprintdom.ErrSprintNotFound
+	}
+	return &sprintdom.Sprint{ID: id, ProjectID: pid}, nil
+}
+
+type fakeMembers map[uuid.UUID]uuid.UUID // member id -> project id
+
+func (f fakeMembers) FindMemberByID(_ context.Context, id uuid.UUID) (*projectdom.ProjectMember, error) {
+	pid, ok := f[id]
+	if !ok {
+		return nil, projectdom.ErrMemberNotFound
+	}
+	return &projectdom.ProjectMember{ID: id, ProjectID: pid}, nil
+}
+
+// A task write must not reference a sprint, task type or assignee of another
+// project, nor one that does not exist (same error, so ids cannot be probed).
+func TestTaskWrite_RefusesReferencesOutsideTheProject(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeTaskRepo()
+	projectA, projectB := uuid.New(), uuid.New()
+	sprintA, sprintB := uuid.New(), uuid.New()
+	memberA, memberB := uuid.New(), uuid.New()
+	svc := tasksvc.New(repo).WithReferenceLookups(
+		fakeSprints{sprintA: projectA, sprintB: projectB},
+		fakeMembers{memberA: projectA, memberB: projectB},
+	)
+	typeA, _ := svc.CreateTaskType(ctx, taskdom.CreateTaskTypeInput{ProjectID: projectA, Name: "Task"})
+	typeB, _ := svc.CreateTaskType(ctx, taskdom.CreateTaskTypeInput{ProjectID: projectB, Name: "Task"})
+	missing := uuid.New()
+
+	cases := map[string]taskdom.CreateTaskInput{
+		"foreign sprint":   {SprintID: &sprintB},
+		"missing sprint":   {SprintID: &missing},
+		"foreign type":     {TaskTypeID: &typeB.ID},
+		"missing type":     {TaskTypeID: &missing},
+		"foreign assignee": {AssigneeIDs: []uuid.UUID{memberA, memberB}},
+		"missing assignee": {AssigneeIDs: []uuid.UUID{missing}},
+	}
+	for name, in := range cases {
+		in.ProjectID, in.Title = projectA, "t"
+		if _, err := svc.CreateTask(ctx, in); !errors.Is(err, taskdom.ErrTaskRefNotInProject) {
+			t.Errorf("create %s: want ErrTaskRefNotInProject, got %v", name, err)
+		}
+	}
+
+	task, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{
+		ProjectID: projectA, Title: "ok", SprintID: &sprintA, TaskTypeID: &typeA.ID, AssigneeIDs: []uuid.UUID{memberA},
+	})
+	if err != nil {
+		t.Fatalf("same-project references must be accepted: %v", err)
+	}
+
+	foreignSprint, foreignType := &sprintB, &typeB.ID
+	foreignAssignees := []uuid.UUID{memberB}
+	updates := map[string]taskdom.UpdateTaskInput{
+		"sprint":   {SprintID: &foreignSprint},
+		"type":     {TaskTypeID: &foreignType},
+		"assignee": {AssigneeIDs: &foreignAssignees},
+	}
+	for name, in := range updates {
+		if _, err := svc.UpdateTask(ctx, projectA, task.ID, in); !errors.Is(err, taskdom.ErrTaskRefNotInProject) {
+			t.Errorf("update %s: want ErrTaskRefNotInProject, got %v", name, err)
+		}
 	}
 }

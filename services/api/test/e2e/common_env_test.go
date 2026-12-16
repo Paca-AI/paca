@@ -221,7 +221,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	projectRepo := pgRepo.NewProjectRepository(db)
 	taskRepo := pgRepo.NewTaskRepository(db)
 	projectService := projectsvc.New(projectRepo, taskRepo, agentRepo).WithRoleInvalidator(authorizer)
-	taskService := tasksvc.New(taskRepo)
+	taskService := tasksvc.New(taskRepo).WithReferenceLookups(pgRepo.NewSprintRepository(db), projectRepo)
 	// A real (non-nil) publisher is required so that task.updated activity
 	// events actually reach StreamActivities — otherwise a per-test
 	// worker.AutomationConsumer would never observe task status changes made

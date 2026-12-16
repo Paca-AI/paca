@@ -362,6 +362,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeTaskParentCycleDetected
 	case errors.Is(err, taskdom.ErrTaskParentNotInProject):
 		return http.StatusBadRequest, apierr.CodeTaskParentNotInProject
+	case errors.Is(err, taskdom.ErrTaskRefNotInProject):
+		return http.StatusBadRequest, apierr.CodeTaskRefNotInProject
 	case errors.Is(err, taskdom.ErrTaskLinkCycle):
 		return http.StatusConflict, apierr.CodeTaskLinkCycle
 	case errors.Is(err, taskdom.ErrTaskBlockedByOpenTasks):
