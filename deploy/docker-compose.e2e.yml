@@ -68,6 +68,10 @@ services:
       ENCRYPTION_KEY: "3b4a93a4f2ffa732a5f7cf44b9a37050e49f5f9c3f105c3995432b9dd49e28ac"
       # Public base URL used by plugins to generate callback/webhook URLs.
       PUBLIC_URL: http://localhost
+      # Remote MCP sign-in (apps/e2e/tests/mcp/remote-mcp-oauth.spec.ts). The API
+      # accepts an http PUBLIC_URL for OAuth only on loopback, which this is.
+      OAUTH_ENABLED: "true"
+      OAUTH_HMAC_SECRET: e2e-oauth-hmac-secret-not-for-production-0123456789
       # Base URL of the agent-runner service. Explicit rather than relying
       # on the Go code's own http://ai-agent:8080 default — see
       # docker-compose.dev.yml's identical note for why that default no
@@ -165,12 +169,33 @@ services:
     ports:
       - "9090:9090"
 
+  # Remote MCP (apps/e2e/tests/mcp/remote-mcp.spec.ts). The gateway routes /mcp
+  # here (MCP_REMOTE=on below). The specs sign in with user API keys
+  # (remote-mcp.spec.ts) or with OAuth access tokens (remote-mcp-oauth.spec.ts);
+  # OAuth is enabled on the api service.
+  mcp-http:
+    image: paca-mcp:e2e
+    build:
+      context: ../apps/mcp
+    restart: unless-stopped
+    environment:
+      PACA_API_URL: http://api:8080
+      PACA_MCP_PUBLIC_URL: http://localhost
+      PACA_MCP_RESOURCE_METADATA_URL: http://localhost/.well-known/oauth-protected-resource/mcp
+      # Low enough for the session-cap spec to reach it cheaply.
+      PACA_MCP_MAX_SESSIONS_PER_KEY: "3"
+    depends_on:
+      api:
+        condition: service_healthy
+
   gateway:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
       - "80:80"
     environment:
+      # Routes /mcp to the mcp-http service above.
+      MCP_REMOTE: "on"
       # Must match the API's PLUGINS_STORE: "s3" makes the gateway forward
       # /plugins/*, /plugins-mcp/* and /plugins-skills/* to the API instead of
       # serving the plugin folders below.
@@ -192,6 +217,8 @@ services:
       web:
         condition: service_healthy
       realtime:
+        condition: service_healthy
+      mcp-http:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO/dev/null -T 3 --tries=1 http://127.0.0.1/api/healthz || exit 1"]

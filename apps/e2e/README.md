@@ -130,6 +130,7 @@ apps/e2e/
     ├── docs/               # project documentation (folders, editor, history, comments)
     ├── iam/                # IAM authorization: evaluation, scoped access, roles:assign,
     │                       # role scope rules, role editor, badges, plugin legacy warning
+    ├── mcp/                # remote MCP over HTTP: API-key and OAuth sign-in
     ├── profile/            # profile editing, personal API keys
     ├── projects/           # project management, tasks, sprints, views, roles,
     │                       # agents, automation, conversations, environments
@@ -156,6 +157,7 @@ Playwright-BDD adapter is wired in.
 | `auth/` | `login`, `change-password` |
 | `docs/` | `docs` |
 | `iam/` | `evaluation`, `scoped-access`, `list-scoping`, `roles-assign`, `role-scope-rules`, `role-editor`, `role-badges-selector`, `plugin-legacy-warning`, `docs-guide-examples` |
+| `mcp/` | `remote-mcp`, `remote-mcp-oauth` |
 | `profile/` | `profile`, `api-keys` |
 | `projects/` | `agents`, `automation`, `conversations`, `custom-fields`, `environments`, `interaction-sidebar`, `interaction-views`, `management`, `roles`, `sprint-lifecycle`, `task-detail`, `task-statuses`, `task-types`, `timeline`, `view-settings`, `view-settings-fields` |
 | `realtime/` | `event-authorization`, `iam-changes`, `token-lifecycle`, `live-updates-ui`, `sync-protocol` |
