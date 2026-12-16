@@ -170,9 +170,9 @@ services:
       - "9090:9090"
 
   # Remote MCP (apps/e2e/tests/mcp/remote-mcp.spec.ts). The gateway routes /mcp
-  # here (MCP_REMOTE=on below). OAuth stays off in this stack, so the specs
-  # sign in with user API keys (remote-mcp.spec.ts) or OAuth
-  # access tokens (remote-mcp-oauth.spec.ts).
+  # here (MCP_REMOTE=on below). The specs sign in with user API keys
+  # (remote-mcp.spec.ts) or with OAuth access tokens (remote-mcp-oauth.spec.ts);
+  # OAuth is enabled on the api service.
   mcp-http:
     image: paca-mcp:e2e
     build:

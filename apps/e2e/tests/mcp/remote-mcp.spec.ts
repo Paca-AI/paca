@@ -1,10 +1,12 @@
-// spec: remote MCP (#906) through the gateway.
+// spec: features/mcp/remote-mcp.feature
+// seed: tests/seed.spec.ts
+//
+// Remote MCP (#906) through the gateway.
 //
 // The e2e stack runs the mcp-http service and the gateway routes /mcp to it
 // (deploy/docker-compose.e2e.yml). The specs speak the Streamable HTTP
 // protocol with plain requests, as Claude's connector does, and sign in with
-// user API keys. OAuth stays off in this stack: turning it on would change
-// the whole instance for every other spec.
+// user API keys. The OAuth sign-in has its own spec, remote-mcp-oauth.spec.ts.
 
 import {
 	type APIRequestContext,
@@ -218,7 +220,7 @@ test.describe("Remote MCP", () => {
 	}) => {
 		const run = newRunId();
 		const projectName = `${PREFIX}proj_${run}`;
-		const username = `${PREFIX}user_${run}`.toLowerCase();
+		const username = `${PREFIX}user_${run}`;
 		const client = await playwright.request.newContext();
 		const other = await playwright.request.newContext();
 		await authRequest(request);

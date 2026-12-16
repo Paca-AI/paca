@@ -1,4 +1,7 @@
-// spec: remote MCP sign-in with OAuth (#906) through the gateway.
+// spec: features/mcp/remote-mcp-oauth.feature
+// seed: tests/seed.spec.ts
+//
+// Remote MCP sign-in with OAuth (#906) through the gateway.
 //
 // What Claude's connector does: read the 401 challenge, discover the
 // authorization server, register itself (RFC 7591), send the user to
