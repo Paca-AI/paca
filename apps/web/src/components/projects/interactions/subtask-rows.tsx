@@ -16,7 +16,7 @@ import { TaskRow } from "./task-row";
 
 type RowProps = Omit<
 	React.ComponentProps<typeof TaskRow>,
-	"task" | "onClick" | "depth" | "subtasks" | "showDragHandle" | "isDragging"
+	"task" | "onClick" | "depth" | "subtasks" | "isDragging"
 >;
 
 interface SubtaskRowsProps {

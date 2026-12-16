@@ -139,8 +139,8 @@ interface ListRowContentProps {
 	customFields: CustomFieldDefinition[];
 	visibleFields: string[];
 	canEdit: boolean;
-	showDragHandle: boolean;
 	isDragging: boolean;
+	draggable: boolean;
 	projectId: string;
 	columnDefs: ColumnGroupDef[] | undefined;
 	prevGroupDef: ColumnGroupDef | undefined;
@@ -169,8 +169,8 @@ const ListRowContent = memo(function ListRowContent({
 	customFields,
 	visibleFields,
 	canEdit,
-	showDragHandle,
 	isDragging,
+	draggable,
 	projectId,
 	columnDefs,
 	prevGroupDef,
@@ -209,8 +209,8 @@ const ListRowContent = memo(function ListRowContent({
 				customFields={customFields}
 				visibleFields={visibleFields}
 				onClick={() => onOpen(task)}
-				showDragHandle={showDragHandle}
 				isDragging={isDragging}
+				draggable={draggable}
 				canEdit={canEdit}
 				onUpdateTaskField={onUpdateTaskField}
 				onDelete={canEdit ? onDelete : undefined}
@@ -458,17 +458,25 @@ export function ListGroup({
 	// ── Column-header row ─────────────────────────────────────────────────────
 
 	const columnHeaders = (
-		<div className="group/selectable relative flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3">
+		<div
+			className={cn(
+				"group/selectable relative flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3",
+				selectable && "pl-7",
+			)}
+		>
 			{selectable && (
 				// In the left padding, lined up with the rows' checkboxes.
 				<GroupSelectionCheckbox
 					tasks={tasks}
 					groupLabel={groupDef.label}
-					className="absolute left-0.5 top-1/2 -translate-y-1/2"
+					className="absolute left-3 top-1/2 -translate-y-1/2"
 					checkboxClassName="size-3.5"
 				/>
 			)}
-			{isDraggable && !isMobile && <div className="w-3 shrink-0" />}
+			{/* Same footprint as the rows' expand/collapse slot. */}
+			{nesting && (
+				<span aria-hidden className="-ml-1.5 -mr-1.5 size-6 shrink-0" />
+			)}
 			<div className="w-14 shrink-0 sm:w-20 text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground/90">
 				{t("board.listGroup.columnHeaders.id")}
 			</div>
@@ -632,8 +640,8 @@ export function ListGroup({
 				customFields={customFields}
 				visibleFields={visibleFields}
 				canEdit={!!canEdit}
-				showDragHandle={isDraggable && !isMobile}
 				isDragging={draggingId === task.id}
+				draggable={isDraggable}
 				projectId={projectId}
 				columnDefs={stableAllGroupDefs}
 				prevGroupDef={stablePrevGroupDef}

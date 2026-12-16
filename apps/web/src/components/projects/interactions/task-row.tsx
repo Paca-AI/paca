@@ -2,7 +2,6 @@ import type { TFunction } from "i18next";
 import {
 	Check,
 	ChevronRight,
-	GripVertical,
 	Layers,
 	Link,
 	ListChecks,
@@ -184,8 +183,9 @@ interface TaskRowProps {
 	customFields?: CustomFieldDefinition[];
 	visibleFields?: string[];
 	onClick?: () => void;
-	showDragHandle?: boolean;
 	isDragging?: boolean;
+	/** The row can be dragged: shows the grab cursor instead of a pointer. */
+	draggable?: boolean;
 	canEdit?: boolean;
 	onUpdateTaskField?: (taskId: string, update: TaskFieldUpdate) => void;
 	/** Keyboard-shortcut hooks (Mod+Backspace / Mod+Left / Mod+Right) — fire
@@ -206,9 +206,6 @@ interface TaskRowProps {
 
 /** Indentation stops growing past this depth so deep chains stay readable. */
 const MAX_INDENT_DEPTH = 3;
-/** Child rows have no drag handle; this keeps their ids indented past the
- *  parent's id (handle 14px + gap 12px). */
-const DRAG_HANDLE_WIDTH = 26;
 
 export function TaskRow({
 	task,
@@ -220,8 +217,8 @@ export function TaskRow({
 	customFields = [],
 	visibleFields = DEFAULT_VISIBLE_FIELDS,
 	onClick,
-	showDragHandle,
 	isDragging,
+	draggable,
 	canEdit,
 	onUpdateTaskField,
 	onDelete,
@@ -235,7 +232,6 @@ export function TaskRow({
 	const isMobile = useIsMobile();
 	// Touch screens have no drag handle and little width, so nest tighter.
 	const indentStep = isMobile ? 12 : 20;
-	const handleOffset = isMobile ? 0 : DRAG_HANDLE_WIDTH;
 	const subtaskCount = task.subtask_count ?? 0;
 	const subtaskDone = task.subtask_done_count ?? 0;
 	const status = statuses.find((s) => s.id === task.status_id);
@@ -248,6 +244,8 @@ export function TaskRow({
 	// screens, which have no modifier keys or hover).
 	const bulk = useBulkTaskActions();
 	const selectable = !!bulk?.canEdit && !isMobile;
+	// Extra left gutter so the selection checkbox has room off the edge.
+	const selectGutter = selectable ? 12 : 0;
 	const isSelected = useIsTaskSelected(task.id);
 	const epicTypeId = findEpicType(taskTypes)?.id;
 	const {
@@ -846,18 +844,20 @@ export function TaskRow({
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 			className={cn(
-				"group relative flex items-center gap-2 px-4 py-2.5 cursor-pointer sm:gap-3",
+				"group relative flex items-center gap-2 px-4 py-2.5 sm:gap-3",
+				draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
 				// No `last:` reset: each row is the only child of its drag/menu
 				// wrapper, so `last:border-0` would strip every divider.
 				"hover:bg-muted/30 transition-colors duration-150 border-b border-dashed border-border/30",
 				isDragging && "opacity-40 bg-muted/20",
 				depth > 0 && "bg-muted/10",
+				selectable && depth === 0 && "pl-7",
 				isSelected && "bg-primary/[0.07] hover:bg-primary/10",
 			)}
 			style={
 				depth > 0
 					? {
-							paddingLeft: `${16 + handleOffset + Math.min(depth, MAX_INDENT_DEPTH) * indentStep}px`,
+							paddingLeft: `${16 + selectGutter + Math.min(depth, MAX_INDENT_DEPTH) * indentStep}px`,
 						}
 					: undefined
 			}
@@ -867,7 +867,7 @@ export function TaskRow({
 					aria-hidden
 					className="absolute inset-y-0 w-px bg-border/50"
 					style={{
-						left: `${16 + handleOffset + (Math.min(depth, MAX_INDENT_DEPTH) - 1) * indentStep + 8}px`,
+						left: `${16 + selectGutter + (Math.min(depth, MAX_INDENT_DEPTH) - 1) * indentStep + 8}px`,
 					}}
 				/>
 			)}
@@ -875,7 +875,7 @@ export function TaskRow({
 				// In the row's left padding, so ticking never shifts the columns.
 				<TaskSelectionCheckbox
 					task={task}
-					className="absolute left-0.5 top-1/2 -translate-y-1/2"
+					className="absolute left-3 top-1/2 -translate-y-1/2"
 					checkboxClassName="size-3.5"
 				/>
 			)}
@@ -907,9 +907,6 @@ export function TaskRow({
 				) : (
 					<span aria-hidden className="-ml-1.5 -mr-1.5 size-6 shrink-0" />
 				))}
-			{showDragHandle && (
-				<GripVertical className="size-3.5 shrink-0 -ml-1.5 text-muted-foreground/90 group-hover:text-muted-foreground cursor-grab opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
-			)}
 
 			{/* Task ID — separate fixed-width column left of title */}
 			<span className="w-14 shrink-0 font-[JetBrains_Mono,monospace] text-xs font-semibold text-muted-foreground/90 tracking-wide sm:w-20">

@@ -66,8 +66,10 @@ import { TaskContextMenu } from "./task-context-menu";
 import {
 	preventShiftTextSelection,
 	SELECTABLE_TASK_ATTR,
+	selectionIncluding,
 	selectOnClick,
 	setSelectionDragImage,
+	setTaskChipDragImage,
 } from "./task-selection";
 import {
 	resolveSubtaskMode,
@@ -830,7 +832,8 @@ export function GanttView({
 				// only child of its drag wrapper, so `last:` would strip them all) and
 				// highlights end to end so a task can be followed out to its bar.
 				className={cn(
-					"group flex w-full cursor-pointer border-b border-dashed border-border/30 text-left transition-colors duration-100 hover:bg-muted/30",
+					"group flex w-full border-b border-dashed border-border/30 text-left transition-colors duration-100 hover:bg-muted/30",
+					canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
 					isSelected && "bg-primary/[0.07] hover:bg-primary/10",
 				)}
 				onMouseDown={selectable ? preventShiftTextSelection : undefined}
@@ -993,10 +996,19 @@ export function GanttView({
 						}
 						e.dataTransfer.effectAllowed = "move";
 						e.dataTransfer.setData("text/plain", task.id);
-						if (selectable) {
+						if (selectionIncluding(task.id)) {
 							setSelectionDragImage(e, task.id, (count) =>
 								t("bulkEdit.dragging", { count }),
 							);
+						} else {
+							// The row spans the whole chart: drag a small label instead.
+							const pfx = taskIdPrefixOf?.(task) ?? taskIdPrefix;
+							const id = pfx
+								? `${pfx}-${task.task_number}`
+								: task.task_number > 0
+									? `#${task.task_number}`
+									: "";
+							setTaskChipDragImage(e, `${id} ${task.title}`.trim());
 						}
 						// Defer: empty groups render while dragging, and changing the
 						// layout synchronously inside dragstart makes Chrome cancel the

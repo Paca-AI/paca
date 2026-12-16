@@ -2,7 +2,6 @@ import {
 	Check,
 	ChevronLeft,
 	ChevronRight,
-	GripVertical,
 	Layers,
 	Link,
 	ListChecks,
@@ -55,7 +54,9 @@ import { TaskAgentIndicator } from "./task-agent-indicator";
 import {
 	preventShiftTextSelection,
 	SELECTABLE_TASK_ATTR,
+	selectionIncluding,
 	selectOnClick,
+	setElementDragImage,
 	setSelectionDragImage,
 	useIsTaskSelected,
 } from "./task-selection";
@@ -708,10 +709,12 @@ export function TaskCard({
 			draggable={draggable}
 			onDragStart={(e) => {
 				onDragStart?.(e);
-				if (selectable) {
+				if (selectionIncluding(task.id)) {
 					setSelectionDragImage(e, task.id, (count) =>
 						t("bulkEdit.dragging", { count }),
 					);
+				} else {
+					setElementDragImage(e, e.currentTarget);
 				}
 			}}
 			onDragEnd={onDragEnd}
@@ -736,11 +739,6 @@ export function TaskCard({
 					task={task}
 					className="absolute top-2.5 right-2.5 z-10"
 				/>
-			)}
-			{draggable && (
-				<div className="absolute left-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-					<GripVertical className="size-3.5 text-muted-foreground/90" />
-				</div>
 			)}
 
 			{(taskIdPrefix || task.task_number > 0) && (
