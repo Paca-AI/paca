@@ -1606,6 +1606,12 @@
 			"title": "Terminer d'abord les tâches bloquantes",
 			"description": "Une tâche ne peut pas passer à un statut terminé tant qu'une tâche qui la bloque est encore ouverte. S'applique au tableau, aux détails de la tâche, aux automatisations et à l'API.",
 			"updateFailed": "Impossible de mettre à jour ce paramètre."
+		},
+		"startPage": {
+			"title": "Page de démarrage",
+			"description": "L'écran sur lequel ce projet s'ouvre.",
+			"sprint": "Sprint ouvert, ou le backlog s'il n'y en a pas",
+			"updateFailed": "Impossible de mettre à jour ce paramètre."
 		}
 	},
 	"taskStatuses": {

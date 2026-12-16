@@ -21,6 +21,7 @@ import { GeneralSettings } from "@/components/projects/settings/GeneralSettings"
 import { GitSettings } from "@/components/projects/settings/GitSettings";
 import { JevSettings } from "@/components/projects/settings/JevSettings";
 import { RolesSettings } from "@/components/projects/settings/RolesSettings";
+import { StartPageSetting } from "@/components/projects/settings/StartPageSetting";
 import { TaskStatusesSettings } from "@/components/projects/settings/TaskStatusesSettings";
 import { TaskTypesSettings } from "@/components/projects/settings/TaskTypesSettings";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
@@ -314,6 +315,10 @@ function SettingsPage() {
 									canEdit={canEditProject}
 								/>
 								<BlockingLinksSetting
+									projectId={projectId}
+									canEdit={canEditProject}
+								/>
+								<StartPageSetting
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>

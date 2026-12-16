@@ -1604,6 +1604,12 @@
 			"title": "Hoàn thành công việc chặn trước",
 			"description": "Không thể chuyển một công việc sang trạng thái hoàn thành khi công việc chặn nó vẫn còn mở. Áp dụng cho bảng, chi tiết công việc, tự động hóa và API.",
 			"updateFailed": "Không thể cập nhật cài đặt này."
+		},
+		"startPage": {
+			"title": "Trang bắt đầu",
+			"description": "Màn hình hiển thị khi mở dự án này.",
+			"sprint": "Sprint đang mở, hoặc backlog nếu không có",
+			"updateFailed": "Không thể cập nhật cài đặt này."
 		}
 	},
 	"taskStatuses": {

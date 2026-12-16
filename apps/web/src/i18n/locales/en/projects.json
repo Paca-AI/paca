@@ -1605,6 +1605,12 @@
 			"title": "Finish blocking tasks first",
 			"description": "A task can't be moved to a done status while a task that blocks it is still open. Applies to the board, task details, automations and the API.",
 			"updateFailed": "Couldn't update this setting."
+		},
+		"startPage": {
+			"title": "Start page",
+			"description": "The screen this project opens on.",
+			"sprint": "Open sprint, or the backlog when there is none",
+			"updateFailed": "Couldn't update this setting."
 		}
 	},
 	"taskStatuses": {

@@ -1604,6 +1604,12 @@
 			"title": "先完成阻塞任务",
 			"description": "当阻塞它的任务仍未完成时，任务无法移入已完成状态。适用于看板、任务详情、自动化和 API。",
 			"updateFailed": "无法更新此设置。"
+		},
+		"startPage": {
+			"title": "起始页",
+			"description": "打开此项目时显示的页面。",
+			"sprint": "进行中的冲刺;没有时为待办列表",
+			"updateFailed": "无法更新此设置。"
 		}
 	},
 	"taskStatuses": {

@@ -1605,6 +1605,12 @@
 			"title": "請先完成阻擋任務",
 			"description": "當阻擋該任務的另一項任務尚未完成時，該任務無法移動至完成狀態。適用於看板、任務詳細資訊、自動化與 API。",
 			"updateFailed": "無法更新此設定。"
+		},
+		"startPage": {
+			"title": "起始頁",
+			"description": "開啟此專案時顯示的頁面。",
+			"sprint": "進行中的 Sprint;沒有時為待辦清單",
+			"updateFailed": "無法更新此設定。"
 		}
 	},
 	"taskStatuses": {
