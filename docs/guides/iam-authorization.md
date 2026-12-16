@@ -116,7 +116,7 @@ A few consequences worth knowing:
 | `project.members` | `project.members:read` | View a project's team. |
 | | `project.members:write` | Add, remove and update members and project agents. Changing a member's roles is `roles:assign`, not this. |
 | `project.activities` | `project.activities:read` | Read the project activity log. |
-| `project` | `project:export` | Export a project. |
+| `project` | `project:export` | Export the whole project (tasks, comments, activities, docs). Not filtered by `Deny` statements or conditions on tasks or docs; see [Project export](#project-export). |
 | `tasks` | `tasks:read` | View tasks. |
 | | `tasks:write` | Create and edit tasks, comments and task links. |
 | `project.settings.task_types` | `project.settings.task_types:write` | Edit the project's task types. |
@@ -244,6 +244,12 @@ Exactly one platform role is the **default**; it cannot be deleted and cannot be
 - **Built-in roles** can be edited, not deleted.
 - **Privileged operations have their own routes.** A user's roles change only through `PUT /admin/users/{id}/roles` (`roles:assign` on each role added or removed), a global agent's through `PUT /admin/agents/{id}/roles` (the same, plus `agents:write` on the agent); create/update of users and agents reject a role field.
 - **Agents and service accounts are judged as themselves.** A request authenticated with an agent's or a service account's API key is evaluated against that account's own attachments, and only those. An agent never borrows the permissions of the person it is chatting with.
+
+## Project export
+
+`project:export` is a deliberate exception to the rules above: it is the permission to take a **complete copy of the project**. The archive is built by a background worker with no per-caller scope, so it contains every task, comment, activity and document, including rows the holder's role hides with a `Deny` or a condition (a single task, a task type, a docs folder, a sprint...). The holder does not need `tasks:read` or `docs:read`. Exports are shared per project: anyone holding `project:export` can list and download any export of that project.
+
+Treat `project:export` as equivalent to full read access to the project. Grant it only to roles you would trust with all of it, and do not rely on `Deny` or conditions to keep content from a role that holds it.
 
 ## List scoping
 
