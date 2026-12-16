@@ -444,6 +444,12 @@
 					"roleNotFound": "Essa função não existe mais. Recarregue a página e tente novamente."
 				}
 			},
+			"header": {
+				"createdBy": "Criado por",
+				"createdAt": "Criado em",
+				"updatedAt": "Atualizado em",
+				"createdByUnknown": "Desconhecido"
+			},
 			"avatar": {
 				"change": "Alterar avatar",
 				"remove": "Remover avatar",

@@ -444,6 +444,12 @@
 					"roleNotFound": "そのロールは存在しなくなりました。ページを再読み込みしてもう一度お試しください。"
 				}
 			},
+			"header": {
+				"createdBy": "作成者",
+				"createdAt": "作成日",
+				"updatedAt": "更新日",
+				"createdByUnknown": "不明"
+			},
 			"avatar": {
 				"change": "アバターを変更",
 				"remove": "アバターを削除",

@@ -444,6 +444,12 @@
 					"roleNotFound": "Vai trò đó không còn tồn tại. Hãy tải lại trang và thử lại."
 				}
 			},
+			"header": {
+				"createdBy": "Người tạo",
+				"createdAt": "Ngày tạo",
+				"updatedAt": "Ngày cập nhật",
+				"createdByUnknown": "Không rõ"
+			},
 			"avatar": {
 				"change": "Đổi ảnh đại diện",
 				"remove": "Xóa ảnh đại diện",

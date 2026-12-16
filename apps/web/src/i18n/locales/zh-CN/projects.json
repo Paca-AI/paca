@@ -444,6 +444,12 @@
 					"roleNotFound": "该角色已不存在。请刷新页面后重试。"
 				}
 			},
+			"header": {
+				"createdBy": "创建者",
+				"createdAt": "创建时间",
+				"updatedAt": "更新时间",
+				"createdByUnknown": "未知"
+			},
 			"avatar": {
 				"change": "更换头像",
 				"remove": "移除头像",

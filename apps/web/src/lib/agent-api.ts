@@ -245,6 +245,11 @@ export interface Agent {
 	// work in by default — null unless default_environment_id is also set.
 	default_folder_id?: string | null;
 	member_id?: string | null;
+	// Account that created the agent (backend already returns it); the
+	// display name is resolved through the project member directory in
+	// agent-detail-header.tsx. Absent on older responses and not always set
+	// on global agents.
+	created_by?: string | null;
 	mcp_servers?: AgentMCPServer[];
 	skills?: AgentSkill[];
 	env_vars?: AgentEnvVar[];

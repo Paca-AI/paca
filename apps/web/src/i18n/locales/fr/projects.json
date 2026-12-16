@@ -444,6 +444,12 @@
 					"roleNotFound": "Ce rôle n'existe plus. Rechargez la page et réessayez."
 				}
 			},
+			"header": {
+				"createdBy": "Créé par",
+				"createdAt": "Créé le",
+				"updatedAt": "Mis à jour le",
+				"createdByUnknown": "Inconnu"
+			},
 			"avatar": {
 				"change": "Changer l’avatar",
 				"remove": "Supprimer l’avatar",

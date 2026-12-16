@@ -22,7 +22,6 @@ import {
 	DefaultEnvironmentSelect,
 	DefaultFolderSelect,
 } from "@/components/projects/environments/environment-folder-select";
-import { AvatarUpload } from "@/components/shared/avatar-upload";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -95,12 +94,12 @@ import {
 	environmentQueryOptions,
 } from "@/lib/environment-api";
 import { notifyError } from "@/lib/notify";
-import { agentAvatar } from "@/lib/provider-logos";
 import { splitShellCommand } from "@/lib/shell-command";
 import { AgentGitTab } from "./AgentGitTab";
 import { AcpBridgeSetup } from "./acp-bridge-setup";
 import { AcpModelEffortFields } from "./acp-model-effort-fields";
 import { AgentActivityTab } from "./agent-activity-tab";
+import { AgentDetailHeader } from "./agent-detail-header";
 import { AgentGlobalRoleTab } from "./agent-global-role-tab";
 
 // Shared between the project agent detail page
@@ -2021,7 +2020,6 @@ export function AgentDetailView({
 	agentId: string;
 }) {
 	const { t } = useTranslation("projects");
-	const qc = useQueryClient();
 
 	// Both permission hooks are always called (never conditionally, per the
 	// rules of hooks) — useProjectPermissions no-ops its own query when
@@ -2129,73 +2127,11 @@ export function AgentDetailView({
 	return (
 		<div className="flex flex-col flex-1 min-h-0">
 			{/* Agent header */}
-			<div className="border-b border-border/50 px-6 py-5 shrink-0">
-				<div className="flex items-center gap-4">
-					<AvatarUpload
-						basePath={
-							projectId
-								? `/projects/${projectId}/agents/${agent.id}`
-								: `/admin/agents/${agent.id}`
-						}
-						avatar={{ ...agentAvatar(agent, "full"), size: "lg" }}
-						disabled={!canWrite}
-						className="size-12 rounded-xl"
-						labels={{
-							change: t("agents.detail.avatar.change"),
-							remove: t("agents.detail.avatar.remove"),
-							uploading: t("agents.detail.avatar.uploading"),
-							invalidType: t("agents.detail.avatar.errors.invalidType"),
-							tooLarge: t("agents.detail.avatar.errors.tooLarge"),
-							uploadFailed: t("agents.detail.avatar.errors.uploadFailed"),
-							removeFailed: t("agents.detail.avatar.errors.removeFailed"),
-						}}
-						onChange={(result) => {
-							qc.setQueryData(
-								(projectId
-									? agentQueryOptions(projectId, agent.id)
-									: globalAgentQueryOptions(agent.id)
-								).queryKey,
-								(old) => (old ? { ...old, ...result } : old),
-							);
-							// The single-agent cache above only fixes this page. Every
-							// other place that shows this agent's avatar — the agent
-							// list/cards, the chat agent picker, the conversations list,
-							// and (via project members) the team page and task
-							// assignee/reporter chips — reads from separate query caches
-							// that won't pick up the change until invalidated. A global
-							// agent can also belong to several projects at once, so the
-							// members invalidation matches every project's members query,
-							// not just this one.
-							qc.invalidateQueries({
-								queryKey: projectId
-									? ["projects", projectId, "agents"]
-									: ["global-agents"],
-							});
-							qc.invalidateQueries({
-								predicate: (query) =>
-									query.queryKey[0] === "projects" &&
-									query.queryKey[2] === "members",
-							});
-						}}
-					/>
-					<div>
-						<h1 className="text-lg font-semibold">{agent.name}</h1>
-						<div className="flex items-center gap-2 mt-0.5">
-							<span className="text-sm text-muted-foreground">
-								@{agent.handle}
-							</span>
-							<span className="text-muted-foreground/90">·</span>
-							<Badge variant="secondary" className="text-xs">
-								{agent.agent_type === "acp"
-									? (agent.acp_provider ?? "acp")
-									: agent.agent_type === "provider_cli"
-										? (agent.cli_provider ?? "provider_cli")
-										: agent.llm_provider}
-							</Badge>
-						</div>
-					</div>
-				</div>
-			</div>
+			<AgentDetailHeader
+				agent={agent}
+				projectId={projectId}
+				canWrite={canWrite}
+			/>
 
 			<Tabs
 				value={activeTab}
