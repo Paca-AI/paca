@@ -9,6 +9,8 @@ name: cd
 #   <dockerhub-username>/paca-api:<tag>   — Go API service Docker image
 #   ghcr.io/paca-ai/paca-realtime:<tag>   — Node realtime service Docker image
 #   <dockerhub-username>/paca-realtime:<tag> — Node realtime service Docker image
+#   ghcr.io/paca-ai/paca-mcp:<tag>        — Remote MCP server (serve-http) Docker image
+#   <dockerhub-username>/paca-mcp:<tag>   — Remote MCP server (serve-http) Docker image
 #   ghcr.io/paca-ai/paca-web:<tag>        — Web app Docker image (Caddy)
 #   <dockerhub-username>/paca-web:<tag>   — Web app Docker image (Caddy)
 #   ghcr.io/paca-ai/paca-agent-runner:<tag>   — Agent Runner service Docker image (Go; replaces the old Python "ai-agent")
@@ -174,6 +176,58 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: services/realtime
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Remote MCP server image (opt-in, Compose profile remote-mcp)
+  # ─────────────────────────────────────────────────────────────────────────────
+  mcp-image:
+    name: Build and push MCP image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to DockerHub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-mcp
+            ${{ secrets.DOCKERHUB_USERNAME }}/paca-mcp
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          flavor: |
+            latest=false
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/mcp
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -413,7 +467,7 @@ jobs:
           VERSION="${{ github.event.release.tag_name }}"
           VERSION="${VERSION#v}"
 
-          # Pin the five paca-built images to this release before
+          # Pin the paca-built images to this release before
           # packaging — values.yaml checks in "latest" for local dev, but
           # a versioned chart install must not depend on whatever :latest
           # happens to point at (promote-release above only retags
@@ -421,7 +475,7 @@ jobs:
           # ahead or behind the release being installed). Postgres/
           # valkey/rustfs/caddy tags are real pinned upstream versions and
           # are deliberately left untouched.
-          for repo in paca-api paca-web paca-realtime paca-agent-runner paca-agent-server-goose; do
+          for repo in paca-api paca-web paca-realtime paca-mcp paca-agent-runner paca-agent-server-goose; do
             sed -i "/repository: ghcr.io\/paca-ai\/${repo}\$/{n;s/tag: \"latest\"/tag: \"${VERSION}\"/}" \
               deploy/helm/paca/values.yaml
           done
@@ -753,6 +807,7 @@ jobs:
       [
         api-image,
         realtime-image,
+        mcp-image,
         web-image,
         agent-runner-image,
         agent-server-goose-image,
@@ -830,6 +885,7 @@ jobs:
       [
         api-image,
         realtime-image,
+        mcp-image,
         web-image,
         agent-runner-image,
         agent-server-goose-image,
@@ -869,7 +925,7 @@ jobs:
           # preserves the org's display casing (Paca-AI), which fails here, so
           # hardcode the lowercase form instead of deriving it at runtime.
           OWNER="paca-ai"
-          for image in paca-api paca-realtime paca-web paca-agent-runner paca-agent-server-goose; do
+          for image in paca-api paca-realtime paca-mcp paca-web paca-agent-runner paca-agent-server-goose; do
             docker buildx imagetools create \
               -t "${{ env.REGISTRY }}/${OWNER}/${image}:latest" \
               "${{ env.REGISTRY }}/${OWNER}/${image}:${TAG}"
