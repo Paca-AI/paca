@@ -12,6 +12,8 @@ on:
       - "deploy/docker-compose.prod.yml"
       - "deploy/caddy/Caddyfile"
       - "deploy/caddy/Caddyfile.dev"
+      - "deploy/docker-compose.dev.yml"
+      - "scripts/tests/test_compose_remote_mcp.py"
       - "deploy/helm/paca/files/Caddyfile"
       - "scripts/tests/test_caddy_mcp_route.py"
       - ".github/workflows/scripts-pr-ci.yml"
@@ -48,6 +50,8 @@ jobs:
           fetch-depth: 1
       - name: Adapt the three Caddyfiles with MCP_REMOTE unset, off and on
         run: python3 scripts/tests/test_caddy_mcp_route.py
+      - name: Check the remote MCP Compose profile and defaults
+        run: python3 scripts/tests/test_compose_remote_mcp.py
 
   # ---------------------------------------------------------------------------
   # 1. Lint — shellcheck (preinstalled on the runner image), fast feedback
