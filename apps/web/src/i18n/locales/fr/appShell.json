@@ -47,7 +47,13 @@
 		"timeline": "Chronologie",
 		"productBacklog": "Backlog produit",
 		"plannedSprints": "Sprints en brouillon",
-		"completedSprints": "Sprints terminés"
+		"completedSprints": "Sprints terminés",
+		"pinned": "Épinglés",
+		"pin": "Épingler {{name}}",
+		"pinOptions": "Options de {{name}}",
+		"moveUp": "Monter",
+		"moveDown": "Descendre",
+		"unpin": "Désépingler"
 	},
 	"docs": {
 		"documentation": "Documentation",

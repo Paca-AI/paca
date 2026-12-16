@@ -1602,6 +1602,14 @@
 				"inProgress": "Exportando…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "Menu de interações",
+			"description": "A ordem das seções do menu Interações na barra lateral, para todos neste projeto.",
+			"openSprints": "Sprints abertas",
+			"moveUp": "Mover {{name}} para cima",
+			"moveDown": "Mover {{name}} para baixo",
+			"updateFailed": "Não foi possível atualizar esta configuração."
+		},
 		"blockingLinks": {
 			"title": "Concluir primeiro as tarefas bloqueadoras",
 			"description": "Uma tarefa não pode ir para um status concluído enquanto uma tarefa que a bloqueia ainda estiver aberta. Vale para o quadro, os detalhes da tarefa, as automações e a API.",

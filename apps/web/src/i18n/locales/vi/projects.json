@@ -1600,6 +1600,14 @@
 				"inProgress": "Đang xuất…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "Menu Tương tác",
+			"description": "Thứ tự các mục của menu Tương tác ở thanh bên, áp dụng cho mọi người trong dự án này.",
+			"openSprints": "Sprint đang mở",
+			"moveUp": "Chuyển {{name}} lên",
+			"moveDown": "Chuyển {{name}} xuống",
+			"updateFailed": "Không thể cập nhật cài đặt này."
+		},
 		"blockingLinks": {
 			"title": "Hoàn thành công việc chặn trước",
 			"description": "Không thể chuyển một công việc sang trạng thái hoàn thành khi công việc chặn nó vẫn còn mở. Áp dụng cho bảng, chi tiết công việc, tự động hóa và API.",

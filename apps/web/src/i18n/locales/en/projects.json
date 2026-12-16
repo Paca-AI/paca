@@ -1601,6 +1601,14 @@
 				"inProgress": "Exporting…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "Interactions menu",
+			"description": "The order of the sections of the Interactions menu in the sidebar, for everyone in this project.",
+			"openSprints": "Open sprints",
+			"moveUp": "Move {{name}} up",
+			"moveDown": "Move {{name}} down",
+			"updateFailed": "Couldn't update this setting."
+		},
 		"blockingLinks": {
 			"title": "Finish blocking tasks first",
 			"description": "A task can't be moved to a done status while a task that blocks it is still open. Applies to the board, task details, automations and the API.",

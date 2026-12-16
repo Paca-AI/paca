@@ -1600,6 +1600,14 @@
 				"inProgress": "正在导出…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "互动菜单",
+			"description": "侧边栏互动菜单中各部分的顺序,对此项目的所有人生效。",
+			"openSprints": "进行中的冲刺",
+			"moveUp": "上移{{name}}",
+			"moveDown": "下移{{name}}",
+			"updateFailed": "无法更新此设置。"
+		},
 		"blockingLinks": {
 			"title": "先完成阻塞任务",
 			"description": "当阻塞它的任务仍未完成时，任务无法移入已完成状态。适用于看板、任务详情、自动化和 API。",

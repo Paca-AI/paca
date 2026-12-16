@@ -47,7 +47,13 @@
 		"timeline": "Cronología",
 		"productBacklog": "Backlog del producto",
 		"plannedSprints": "Sprints en borrador",
-		"completedSprints": "Sprints completados"
+		"completedSprints": "Sprints completados",
+		"pinned": "Fijados",
+		"pin": "Fijar {{name}}",
+		"pinOptions": "Opciones de {{name}}",
+		"moveUp": "Subir",
+		"moveDown": "Bajar",
+		"unpin": "Desfijar"
 	},
 	"docs": {
 		"documentation": "Documentación",

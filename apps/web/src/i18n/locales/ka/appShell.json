@@ -47,7 +47,13 @@
 		"timeline": "ვადების ხაზი",
 		"productBacklog": "პროდუქტის ბექლოგი",
 		"plannedSprints": "სპრინტების მონახაზები",
-		"completedSprints": "დასრულებული სპრინტები"
+		"completedSprints": "დასრულებული სპრინტები",
+		"pinned": "მიმაგრებული",
+		"pin": "{{name}} — მიმაგრება",
+		"pinOptions": "{{name}} — პარამეტრები",
+		"moveUp": "ზემოთ გადატანა",
+		"moveDown": "ქვემოთ გადატანა",
+		"unpin": "მოხსნა"
 	},
 	"docs": {
 		"documentation": "დოკუმენტაცია",

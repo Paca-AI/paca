@@ -47,7 +47,13 @@
 		"timeline": "Таймлайн",
 		"productBacklog": "Бэклог продукта",
 		"plannedSprints": "Спринты-черновики",
-		"completedSprints": "Завершённые спринты"
+		"completedSprints": "Завершённые спринты",
+		"pinned": "Закреплённые",
+		"pin": "Закрепить «{{name}}»",
+		"pinOptions": "Действия для «{{name}}»",
+		"moveUp": "Вверх",
+		"moveDown": "Вниз",
+		"unpin": "Открепить"
 	},
 	"docs": {
 		"documentation": "Документация",

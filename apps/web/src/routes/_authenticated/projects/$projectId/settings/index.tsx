@@ -19,6 +19,7 @@ import { DangerZone } from "@/components/projects/settings/DangerZone";
 import { ExportSettings } from "@/components/projects/settings/ExportSettings";
 import { GeneralSettings } from "@/components/projects/settings/GeneralSettings";
 import { GitSettings } from "@/components/projects/settings/GitSettings";
+import { InteractionsMenuSetting } from "@/components/projects/settings/InteractionsMenuSetting";
 import { JevSettings } from "@/components/projects/settings/JevSettings";
 import { RolesSettings } from "@/components/projects/settings/RolesSettings";
 import { TaskStatusesSettings } from "@/components/projects/settings/TaskStatusesSettings";
@@ -310,6 +311,10 @@ function SettingsPage() {
 						{activeSection === "general" && (
 							<>
 								<GeneralSettings
+									projectId={projectId}
+									canEdit={canEditProject}
+								/>
+								<InteractionsMenuSetting
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>

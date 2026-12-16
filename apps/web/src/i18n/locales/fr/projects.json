@@ -1602,6 +1602,14 @@
 				"inProgress": "Export en cours…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "Menu Interactions",
+			"description": "L'ordre des sections du menu Interactions de la barre latérale, pour tous les membres de ce projet.",
+			"openSprints": "Sprints ouverts",
+			"moveUp": "Monter {{name}}",
+			"moveDown": "Descendre {{name}}",
+			"updateFailed": "Impossible de mettre à jour ce paramètre."
+		},
 		"blockingLinks": {
 			"title": "Terminer d'abord les tâches bloquantes",
 			"description": "Une tâche ne peut pas passer à un statut terminé tant qu'une tâche qui la bloque est encore ouverte. S'applique au tableau, aux détails de la tâche, aux automatisations et à l'API.",

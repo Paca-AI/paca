@@ -1601,6 +1601,14 @@
 				"inProgress": "匯出中…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "互動選單",
+			"description": "側邊欄互動選單中各區塊的順序,對此專案的所有人生效。",
+			"openSprints": "進行中的 Sprint",
+			"moveUp": "上移{{name}}",
+			"moveDown": "下移{{name}}",
+			"updateFailed": "無法更新此設定。"
+		},
 		"blockingLinks": {
 			"title": "請先完成阻擋任務",
 			"description": "當阻擋該任務的另一項任務尚未完成時，該任務無法移動至完成狀態。適用於看板、任務詳細資訊、自動化與 API。",

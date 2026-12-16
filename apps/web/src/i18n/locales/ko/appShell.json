@@ -47,7 +47,13 @@
 		"timeline": "타임라인",
 		"productBacklog": "제품 백로그",
 		"plannedSprints": "초안 스프린트",
-		"completedSprints": "완료된 스프린트"
+		"completedSprints": "완료된 스프린트",
+		"pinned": "고정됨",
+		"pin": "{{name}} 고정",
+		"pinOptions": "{{name}} 옵션",
+		"moveUp": "위로 이동",
+		"moveDown": "아래로 이동",
+		"unpin": "고정 해제"
 	},
 	"docs": {
 		"documentation": "문서",
