@@ -1,0 +1,51 @@
+@mcp @security
+Feature: Remote MCP over HTTP
+  The mcp-http service (apps/mcp, `serve-http`) is reached through the gateway
+  at /mcp. Each caller signs in with their own user API key as a Bearer token,
+  and every tool call runs as that user, so the API's permission checks stay
+  the only authority.
+
+  Scenario: The endpoint is reachable through the gateway
+    When anyone asks GET /mcp/healthz
+    Then the answer is 200 with status ok
+
+  Scenario: A request without a valid key is refused
+    When a client posts initialize with no key, a made-up key, or a revoked key
+    Then the answer is 401 with a WWW-Authenticate Bearer challenge
+    And the challenge names the protected-resource metadata URL
+
+  Scenario: A user's key opens a session and lists tools
+    Given a user with an API key
+    When the client initializes with the key
+    Then a session id is returned
+    And tools/list returns Paca tools but none that work on the server's disk
+
+  Scenario: Tool calls run as the key's owner
+    Given a project created by the admin and a second user who is not a member
+    When each user's key calls list_projects
+    Then only the admin's session shows the project
+
+  Scenario: A session id is not a credential
+    Given a session opened with one user's key
+    When another user's key presents that session id
+    Then the answer is 404
+
+  Scenario: Tools that work on the server's disk are refused by name
+    When a session calls pull_docs
+    Then the tool answers with an error saying it is not available remotely
+
+  Scenario Outline: Unsafe requests are refused before any work is done
+    When a client sends <request>
+    Then the answer is <status>
+
+    Examples:
+      | request                                  | status |
+      | a browser Origin other than the public   | 403    |
+      | a query string                           | 400    |
+      | a non-initialize message with no session | 400    |
+
+  Scenario: A key may hold only a limited number of sessions
+    Given a key that already holds the allowed number of sessions
+    When it initializes once more
+    Then the answer is 429
+    And closing one session lets it open another
