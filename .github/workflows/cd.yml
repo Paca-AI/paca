@@ -9,8 +9,8 @@ name: cd
 #   <dockerhub-username>/paca-api:<tag>   — Go API service Docker image
 #   ghcr.io/paca-ai/paca-realtime:<tag>   — Node realtime service Docker image
 #   <dockerhub-username>/paca-realtime:<tag> — Node realtime service Docker image
-#   ghcr.io/paca-ai/paca-mcp:<tag>        — Remote MCP server (serve-http) Docker image
-#   <dockerhub-username>/paca-mcp:<tag>   — Remote MCP server (serve-http) Docker image
+#   ghcr.io/paca-ai/paca-mcp:<tag> : Remote MCP server (serve-http) Docker image
+#   <dockerhub-username>/paca-mcp:<tag> : Remote MCP server (serve-http) Docker image
 #   ghcr.io/paca-ai/paca-web:<tag>        — Web app Docker image (Caddy)
 #   <dockerhub-username>/paca-web:<tag>   — Web app Docker image (Caddy)
 #   ghcr.io/paca-ai/paca-agent-runner:<tag>   — Agent Runner service Docker image (Go; replaces the old Python "ai-agent")

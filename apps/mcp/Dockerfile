@@ -1,9 +1,9 @@
 # ── Production Dockerfile for apps/mcp (remote MCP over HTTP) ────────────────
 #
 # Multi-stage build:
-#   1. deps    — production dependencies from the frozen lockfile.
-#   2. builder — all dependencies, then `bun run build` (tsc into build/).
-#   3. final   — Node runtime with only node_modules and build/.
+#   1. deps: production dependencies from the frozen lockfile.
+#   2. builder: all dependencies, then `bun run build` (tsc into build/).
+#   3. final: Node runtime with only node_modules and build/.
 #
 # The default command is `serve-http`. The stdio entry still works:
 #   docker run --rm -i -e PACA_API_URL=... -e PACA_API_KEY=... IMAGE node build/index.js
