@@ -1805,6 +1805,7 @@
 			"taskActions": "Task actions",
 			"delete": "Delete",
 			"closeTaskDetail": "Close task detail",
+			"moreParents": "More parent tasks",
 			"deleteDialog": {
 				"title": "Delete task?",
 				"description": "This permanently deletes \"{{title}}\" and all of its data. This action cannot be undone.",

@@ -1804,6 +1804,7 @@
 			"taskActions": "Thao tác nhiệm vụ",
 			"delete": "Xóa",
 			"closeTaskDetail": "Đóng chi tiết nhiệm vụ",
+			"moreParents": "Các nhiệm vụ cha khác",
 			"deleteDialog": {
 				"title": "Xóa nhiệm vụ?",
 				"description": "Thao tác này sẽ xóa vĩnh viễn \"{{title}}\" và toàn bộ dữ liệu của nó. Hành động này không thể hoàn tác.",

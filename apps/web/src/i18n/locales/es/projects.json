@@ -1806,6 +1806,7 @@
 			"taskActions": "Acciones de la tarea",
 			"delete": "Eliminar",
 			"closeTaskDetail": "Cerrar detalle de tarea",
+			"moreParents": "Más tareas padre",
 			"deleteDialog": {
 				"title": "¿Eliminar tarea?",
 				"description": "Esto elimina permanentemente \"{{title}}\" y todos sus datos. Esta acción no se puede deshacer.",

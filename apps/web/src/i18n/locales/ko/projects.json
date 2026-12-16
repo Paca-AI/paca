@@ -1804,6 +1804,7 @@
 			"taskActions": "작업 작업",
 			"delete": "삭제",
 			"closeTaskDetail": "작업 상세 닫기",
+			"moreParents": "상위 작업 더 보기",
 			"deleteDialog": {
 				"title": "작업을 삭제하시겠습니까?",
 				"description": "\"{{title}}\" 및 모든 관련 데이터를 영구적으로 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
