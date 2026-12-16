@@ -384,6 +384,15 @@ func (g guards) HoldServiceAccountRoles() func(http.Handler) http.Handler {
 	return markGate(resAssignRoles, httpmw.RequireHoldsTargetRoles(g.iam, httpmw.ServiceAccountRolesTarget(g.roleAttachments, "serviceAccountId")))
 }
 
+// HoldGlobalAgentRoles gates minting a credential that authenticates as a
+// global agent (its MCP key or ACP bridge token): the caller must be allowed to
+// assign every platform role the agent holds, or agents:write alone would let it
+// borrow a more privileged agent's authority. A project-scoped agent holds no
+// platform roles, so for it this adds nothing.
+func (g guards) HoldGlobalAgentRoles() func(http.Handler) http.Handler {
+	return markGate(resAssignRoles, httpmw.RequireHoldsTargetRoles(g.iam, httpmw.AgentRolesTarget(g.roleAttachments, "agentId")))
+}
+
 // AssignUserRoles is the assignment gate of PUT /admin/users/{userId}/roles:
 // roles:assign on "role/{roleId}" for each role added to or removed from the
 // user (see httpmw.RequireAssignRoles). Declare it after the route's other gates.

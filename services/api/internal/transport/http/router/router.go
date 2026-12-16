@@ -425,9 +425,9 @@ func New(deps Deps) http.Handler {
 					// (roles:assign on top of agents:write), registered with the role routes.
 
 					// ACP local bridge
-					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/acp-bridge-token", deps.Agent.GenerateGlobalACPBridgeToken)
+					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles()).Post("/agents/{agentId}/acp-bridge-token", deps.Agent.GenerateGlobalACPBridgeToken)
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/acp-bridge-status", deps.Agent.GetGlobalACPBridgeStatus)
-					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/mcp-agent-key", deps.Agent.GenerateGlobalAgentMCPKey)
+					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles()).Post("/agents/{agentId}/mcp-agent-key", deps.Agent.GenerateGlobalAgentMCPKey)
 
 					// Avatar
 					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/avatar/initiate-upload", deps.Agent.InitiateGlobalAvatarUpload)
@@ -1083,9 +1083,9 @@ func New(deps Deps) http.Handler {
 						}
 
 						// ACP local bridge
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Post("/{agentId}/acp-bridge-token", deps.Agent.GenerateACPBridgeToken)
+						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles()).Post("/{agentId}/acp-bridge-token", deps.Agent.GenerateACPBridgeToken)
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/acp-bridge-status", deps.Agent.GetACPBridgeStatus)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Post("/{agentId}/mcp-agent-key", deps.Agent.GenerateAgentMCPKey)
+						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles()).Post("/{agentId}/mcp-agent-key", deps.Agent.GenerateAgentMCPKey)
 
 						// Provider CLI — Write, not Read: it runs a live probe inside the
 						// agent's environment and persists cli_login_verified_at.
