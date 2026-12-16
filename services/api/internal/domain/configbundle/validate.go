@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 )
 
 var (
@@ -90,6 +92,8 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 	case "provider_cli":
 		if r.Spec.CLIProvider == "" {
 			errs = append(errs, errf(sp+".cli_provider", "required for a provider_cli agent"))
+		} else if !agentdom.ValidCLIProviders[r.Spec.CLIProvider] {
+			errs = append(errs, errf(sp+".cli_provider", "unknown CLI provider %q", r.Spec.CLIProvider))
 		}
 		if r.Spec.LLMProvider != "" || r.Spec.LLMModel != "" || r.Spec.LLMBaseURL != "" || r.Spec.SystemPrompt != "" {
 			errs = append(errs, errf(sp, "llm-only fields (llm_provider, llm_model, llm_base_url, system_prompt) must be empty for provider_cli"))
@@ -135,17 +139,19 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 		default:
 			errs = append(errs, errf(msp+".type", "unsupported transport %q, want stdio, http or sse", s.Type))
 		}
-		errs = append(errs, checkUniqueEnvKeys(s.Env, msp+".env")...)
+		errs = append(errs, checkUniqueEnvKeys(s.Env, msp+".env", nil)...)
 	}
 
-	errs = append(errs, checkUniqueEnvKeys(r.Spec.EnvVars, sp+".env_vars")...)
+	// Agent env vars are injected into the sandbox, so they follow the same
+	// name rules as POST /agents/{id}/env-vars.
+	errs = append(errs, checkUniqueEnvKeys(r.Spec.EnvVars, sp+".env_vars", agentdom.ValidateEnvVarKey)...)
 
 	skills := make(map[string]int, len(r.Spec.Skills))
 	for j := range r.Spec.Skills {
 		sk := &r.Spec.Skills[j]
 		kp := fmt.Sprintf("%s.skills[%d]", sp, j)
-		if strings.TrimSpace(sk.Name) == "" {
-			errs = append(errs, errf(kp+".name", "required"))
+		if err := agentdom.ValidateSkillName(sk.Name); err != nil {
+			errs = append(errs, errf(kp+".name", "%v", err))
 		}
 		if prev, ok := skills[sk.Name]; ok {
 			errs = append(errs, errf(kp+".name", "duplicate name %q, also at index %d", sk.Name, prev))
@@ -156,7 +162,7 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 	return errs
 }
 
-func checkUniqueEnvKeys(list []EnvVar, path string) Errors {
+func checkUniqueEnvKeys(list []EnvVar, path string, validateKey func(string) error) Errors {
 	var errs Errors
 	seen := make(map[string]int, len(list))
 	for i := range list {
@@ -165,6 +171,11 @@ func checkUniqueEnvKeys(list []EnvVar, path string) Errors {
 		if strings.TrimSpace(k) == "" {
 			errs = append(errs, errf(ip, "required"))
 			continue
+		}
+		if validateKey != nil {
+			if err := validateKey(k); err != nil {
+				errs = append(errs, errf(ip, "%v", err))
+			}
 		}
 		if strings.Contains(k, ".") {
 			errs = append(errs, errf(ip, "%q must not contain '.'", k))

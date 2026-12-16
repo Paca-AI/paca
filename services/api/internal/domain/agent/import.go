@@ -13,4 +13,5 @@ type ImportAgent struct {
 	CreatedBy  *uuid.UUID
 	MCPServers []*AgentMCPServer
 	Skills     []*AgentSkill
+	EnvVars    []*AgentEnvironmentVariable
 }

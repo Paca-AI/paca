@@ -13,6 +13,10 @@ import (
 	bundledom "github.com/Paca-AI/api/internal/domain/configbundle"
 )
 
+type fakeEncryptor struct{}
+
+func (fakeEncryptor) Encrypt(plaintext string) (string, error) { return "enc:" + plaintext, nil }
+
 type fakeAgents struct {
 	agents      map[uuid.UUID]*agentdom.Agent
 	servers     map[uuid.UUID][]*agentdom.AgentMCPServer
@@ -181,7 +185,7 @@ func TestPreviewReportsValidationErrorsWithPaths(t *testing.T) {
 func TestApplyWritesOneTransactionAndReportsSecrets(t *testing.T) {
 	f := &fakeAgents{}
 	roles := []uuid.UUID{uuid.New()}
-	res, err := New(f).Apply(context.Background(), uuid.New(), []byte(importBundle), ImportOptions{RoleIDs: roles})
+	res, err := New(f).WithEncryptor(fakeEncryptor{}).Apply(context.Background(), uuid.New(), []byte(importBundle), ImportOptions{RoleIDs: roles})
 	if err != nil {
 		t.Fatalf("Apply() = %v", err)
 	}
@@ -194,6 +198,9 @@ func TestApplyWritesOneTransactionAndReportsSecrets(t *testing.T) {
 	}
 	if len(in.MCPServers) != 1 || in.MCPServers[0].Env["JIRA_TOKEN"] != "" {
 		t.Fatalf("mcp servers = %+v", in.MCPServers)
+	}
+	if len(in.EnvVars) != 1 || in.EnvVars[0].Key != "JIRA_TOKEN" || in.EnvVars[0].EncryptedValue != "enc:" {
+		t.Fatalf("env vars = %+v", in.EnvVars)
 	}
 	if len(in.RoleIDs) != 1 || in.RoleIDs[0] != roles[0] {
 		t.Fatalf("role ids = %v", in.RoleIDs)
@@ -217,9 +224,20 @@ func TestApplyStopsOnHandleConflict(t *testing.T) {
 	}
 }
 
+func TestApplyEnvVarsRequireEncryptor(t *testing.T) {
+	f := &fakeAgents{}
+	_, err := New(f).Apply(context.Background(), uuid.New(), []byte(importBundle), ImportOptions{RoleIDs: []uuid.UUID{uuid.New()}})
+	if err == nil || !strings.Contains(err.Error(), "encryption") {
+		t.Fatalf("Apply() = %v, want encryption error", err)
+	}
+	if len(f.imported) != 0 {
+		t.Fatal("imported without an encryptor")
+	}
+}
+
 func TestApplyPropagatesTransactionFailure(t *testing.T) {
 	f := &fakeAgents{importErr: errors.New("tx failed")}
-	_, err := New(f).Apply(context.Background(), uuid.New(), []byte(importBundle), ImportOptions{RoleIDs: []uuid.UUID{uuid.New()}})
+	_, err := New(f).WithEncryptor(fakeEncryptor{}).Apply(context.Background(), uuid.New(), []byte(importBundle), ImportOptions{RoleIDs: []uuid.UUID{uuid.New()}})
 	if err == nil || !strings.Contains(err.Error(), "tx failed") {
 		t.Fatalf("Apply() = %v", err)
 	}

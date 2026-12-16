@@ -12,6 +12,11 @@ import (
 	bundledom "github.com/Paca-AI/api/internal/domain/configbundle"
 )
 
+// ErrNotReady marks an apply refused by its own preview (handle conflict,
+// invalid field, missing role, model or environment). The HTTP layer maps it
+// to 400 so the caller sees the problems instead of a generic 500.
+var ErrNotReady = errors.New("bundle is not ready")
+
 // ResourcePreview is the per-resource outcome of a preview.
 type ResourcePreview struct {
 	Key            string   `json:"key"`
@@ -121,16 +126,25 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 					rp.Errors = append(rp.Errors, fmt.Sprintf("llm_model %q (%s) is not available at the destination", r.Spec.LLMModel, r.Spec.LLMProvider))
 				}
 			}
-		case "provider_cli":
-			switch {
-			case opts.DefaultEnvironmentID == nil:
-				rp.Errors = append(rp.Errors, "provider_cli needs a default environment; choose one")
-			case s.envs != nil:
-				env, err := s.envs.FindEnvironmentByID(ctx, *opts.DefaultEnvironmentID)
-				if err != nil || env.ProjectID != projectID {
-					rp.Errors = append(rp.Errors, "default environment must belong to this project")
-				}
+		}
+		// The environment is attached to the agent whatever its type, so it
+		// is checked whenever it is given (same as CreateAgent); only
+		// provider_cli requires one.
+		switch {
+		case opts.DefaultEnvironmentID == nil && r.Spec.AgentType == "provider_cli":
+			rp.Errors = append(rp.Errors, "provider_cli needs a default environment; choose one")
+		case opts.DefaultEnvironmentID != nil && s.envs != nil:
+			env, err := s.envs.FindEnvironmentByID(ctx, *opts.DefaultEnvironmentID)
+			if err != nil || env.ProjectID != projectID {
+				rp.Errors = append(rp.Errors, "default environment must belong to this project")
 			}
+		}
+		probe := &agentdom.Agent{AgentType: r.Spec.AgentType, DefaultEnvironmentID: opts.DefaultEnvironmentID}
+		if l := r.Spec.Limits; l != nil && l.Parallelism != nil {
+			probe.ParallelismLimit = *l.Parallelism
+		}
+		if err := agentdom.ValidateParallelismLimit(probe); err != nil {
+			rp.Errors = append(rp.Errors, err.Error())
 		}
 		p.Resources = append(p.Resources, rp)
 	}
@@ -168,7 +182,7 @@ func (s *Service) Apply(ctx context.Context, projectID uuid.UUID, data []byte, o
 				problems = append(problems, fmt.Sprintf("handle %q is already taken", rp.Handle))
 			}
 		}
-		return nil, fmt.Errorf("apply: bundle is not ready: %s", strings.Join(problems, "; "))
+		return nil, fmt.Errorf("%w: %s", ErrNotReady, strings.Join(problems, "; "))
 	}
 
 	now := s.now()
@@ -259,6 +273,26 @@ func (s *Service) Apply(ctx context.Context, projectID uuid.UUID, data []byte, o
 				srv.Env[e.Key] = ""
 			}
 			imp.MCPServers = append(imp.MCPServers, srv)
+		}
+		for _, e := range r.Spec.EnvVars {
+			if s.encryptor == nil {
+				return nil, fmt.Errorf("%w: agent %q declares env vars but encryption is not configured", ErrNotReady, handle)
+			}
+			// The name must survive the import; the value does not travel, so
+			// the row starts with an encrypted empty placeholder that the
+			// importer replaces from the result's secrets list.
+			enc, err := s.encryptor.Encrypt("")
+			if err != nil {
+				return nil, fmt.Errorf("apply: encrypt placeholder for %q: %w", e.Key, err)
+			}
+			imp.EnvVars = append(imp.EnvVars, &agentdom.AgentEnvironmentVariable{
+				ID:             s.newID(),
+				AgentID:        a.ID,
+				Key:            e.Key,
+				EncryptedValue: enc,
+				CreatedAt:      now,
+				UpdatedAt:      now,
+			})
 		}
 		for _, sk := range r.Spec.Skills {
 			imp.Skills = append(imp.Skills, &agentdom.AgentSkill{

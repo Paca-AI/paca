@@ -54,14 +54,22 @@ type MembersCacheInvalidator interface {
 	InvalidateMembersCache(ctx context.Context, projectID uuid.UUID) error
 }
 
+// SecretEncryptor encrypts at-rest secrets with the instance key. Required to
+// persist imported env var names (their values are placeholders until the
+// importer fills them in).
+type SecretEncryptor interface {
+	Encrypt(plaintext string) (string, error)
+}
+
 // Service implements bundle export, preview and apply.
 type Service struct {
-	agents  AgentRepository
-	envs    EnvironmentFinder
-	models  ModelChecker
-	members MembersCacheInvalidator
-	now     func() time.Time
-	newID   func() uuid.UUID
+	agents    AgentRepository
+	envs      EnvironmentFinder
+	models    ModelChecker
+	members   MembersCacheInvalidator
+	encryptor SecretEncryptor
+	now       func() time.Time
+	newID     func() uuid.UUID
 }
 
 // New builds the service on the agent repository; the optional collaborators
@@ -85,6 +93,13 @@ func (s *Service) WithModelChecker(m ModelChecker) *Service {
 // WithMembersCacheInvalidator clears the member cache after an import.
 func (s *Service) WithMembersCacheInvalidator(m MembersCacheInvalidator) *Service {
 	s.members = m
+	return s
+}
+
+// WithEncryptor lets an import persist env var names with a placeholder
+// value. Without it, a bundle carrying env vars is refused at apply.
+func (s *Service) WithEncryptor(e SecretEncryptor) *Service {
+	s.encryptor = e
 	return s
 }
 

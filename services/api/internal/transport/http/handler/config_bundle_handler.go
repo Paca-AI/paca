@@ -118,5 +118,8 @@ func bundleError(err error) error {
 	if errors.As(err, &bes) {
 		return apierr.New(apierr.CodeBadRequest, bes.Error())
 	}
+	if errors.Is(err, configbundlesvc.ErrNotReady) {
+		return apierr.New(apierr.CodeBadRequest, err.Error())
+	}
 	return err
 }

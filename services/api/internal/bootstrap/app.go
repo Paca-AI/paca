@@ -632,6 +632,9 @@ func New(cfg *config.Config) (*App, error) {
 		WithEnvironmentFinder(environmentRepo).
 		WithMembersCacheInvalidator(projectService).
 		WithModelChecker(configbundlesvc.NewRunnerModels(cfg.AIAgentURL, nil))
+	if encryptor != nil {
+		configBundleService = configBundleService.WithEncryptor(encryptor)
+	}
 	configBundleHandler := handler.NewConfigBundleHandler(configBundleService)
 
 	// Git integration: linked repositories, webhook ingest and credential

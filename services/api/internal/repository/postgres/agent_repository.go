@@ -832,6 +832,15 @@ func (r *AgentRepository) ImportAgents(ctx context.Context, imports []agentdom.I
 					return err
 				}
 			}
+			for _, v := range in.EnvVars {
+				if _, err := tx.ExecContext(ctx, `
+					INSERT INTO agent_environment_variables (id, agent_id, key, encrypted_value, created_at, updated_at)
+					VALUES ($1,$2,$3,$4,$5,$6)`,
+					v.ID.String(), v.AgentID.String(), v.Key, v.EncryptedValue, v.CreatedAt, v.UpdatedAt,
+				); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})
