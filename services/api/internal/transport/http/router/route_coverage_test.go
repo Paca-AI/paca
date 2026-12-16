@@ -384,13 +384,17 @@ var roleRoutes = map[string]string{
 // (roles:assign on the resource of each role added or removed) and in which
 // scope. Every route that changes who holds a role must be listed.
 var assignGates = map[string]string{
-	"PUT /api/v1/admin/users/{userId}/roles":                          resAssignRoles,
-	"PUT /api/v1/admin/service-accounts/{serviceAccountId}/roles":     resAssignRoles,
-	"PUT /api/v1/admin/agents/{agentId}/roles":                        resAssignRoles,
-	"POST /api/v1/admin/service-accounts/{serviceAccountId}/api-keys": resAssignRoles,
-	"PUT /api/v1/projects/{projectId}/members/{memberId}/roles":       resAssignProjectRoles,
-	"POST /api/v1/projects/{projectId}/members/":                      resAssignProjectRoles,
-	"POST /api/v1/projects/{projectId}/agents/":                       resAssignProjectRoles,
+	"PUT /api/v1/admin/users/{userId}/roles":                              resAssignRoles,
+	"PUT /api/v1/admin/service-accounts/{serviceAccountId}/roles":         resAssignRoles,
+	"PUT /api/v1/admin/agents/{agentId}/roles":                            resAssignRoles,
+	"POST /api/v1/admin/service-accounts/{serviceAccountId}/api-keys":     resAssignRoles,
+	"POST /api/v1/admin/agents/{agentId}/acp-bridge-token":                resAssignRoles,
+	"POST /api/v1/admin/agents/{agentId}/mcp-agent-key":                   resAssignRoles,
+	"POST /api/v1/projects/{projectId}/agents/{agentId}/acp-bridge-token": resAssignRoles,
+	"POST /api/v1/projects/{projectId}/agents/{agentId}/mcp-agent-key":    resAssignRoles,
+	"PUT /api/v1/projects/{projectId}/members/{memberId}/roles":           resAssignProjectRoles,
+	"POST /api/v1/projects/{projectId}/members/":                          resAssignProjectRoles,
+	"POST /api/v1/projects/{projectId}/agents/":                           resAssignProjectRoles,
 }
 
 // assignBody is a body naming one role, so the assignment gate has something

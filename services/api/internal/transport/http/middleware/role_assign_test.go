@@ -353,3 +353,30 @@ func TestRequireHoldsTargetRoles(t *testing.T) {
 		})
 	}
 }
+
+// An ADMIN-like caller (agents:write, no roles:assign) must not mint a
+// credential for a global agent that holds a platform role.
+func TestRequireHoldsTargetRoles_GlobalAgent(t *testing.T) {
+	superAdmin := uuid.New()
+	cases := []struct {
+		name   string
+		grants []iam.Grant
+		held   []uuid.UUID
+		want   int
+	}{
+		{"agents:write alone cannot mint for a privileged agent", []iam.Grant{platformGrant([]string{"agents:write"}, []string{"*"})}, []uuid.UUID{superAdmin}, http.StatusForbidden},
+		{"roles:assign on the held role may mint", assignGrant("role/*"), []uuid.UUID{superAdmin}, http.StatusNoContent},
+		{"agent holding no platform roles (project agent) needs nothing more", []iam.Grant{platformGrant([]string{"agents:write"}, []string{"*"})}, nil, http.StatusNoContent},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			userID := uuid.New()
+			store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{{Type: "user", ID: userID.String()}: tc.grants}}
+			gate := RequireHoldsTargetRoles(newFakeIAM(store), AgentRolesTarget(&fakeAttachments{held: tc.held}, "agentId"))
+			rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+uuid.NewString()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), gate)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
+			}
+		})
+	}
+}
