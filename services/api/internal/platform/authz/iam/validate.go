@@ -109,6 +109,9 @@ func validateConditions(c Conditions, resources []string, schema *AttributeSchem
 				add(path, "operand must not be empty")
 			}
 			if op == "Bool" {
+				if len(vals) > 1 {
+					add(path, "Bool operand must be a single true or false value, got %d values", len(vals))
+				}
 				for _, v := range vals {
 					if v != "true" && v != "false" {
 						add(path, "Bool operand must be true or false, got %q", v)
