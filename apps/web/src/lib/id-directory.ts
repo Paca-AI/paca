@@ -151,11 +151,13 @@ export class IdDirectory<T> {
 	}
 
 	private async fetchChunk(chunk: string[]): Promise<void> {
-		// Subscribers are told only when `get` now answers differently for some
-		// id. Every subscriber (each card and row showing a member) re-renders
-		// on a notification, and opening a task triggers a lookup per member it
-		// shows: notifying after a lookup that confirmed what was cached, or
-		// found nothing, would redraw the whole board each time.
+		// Subscribers are told when `get` now answers differently for some id,
+		// or when an id settles for the first time (`isResolved` flips even
+		// though `get` still answers undefined for a missing id). Every
+		// subscriber (each card and row showing a member) re-renders on a
+		// notification, and opening a task triggers a lookup per member it
+		// shows: notifying after a lookup that merely confirmed what was
+		// cached, or failed, would redraw the whole board each time.
 		let changed = false;
 		try {
 			const items = await this.fetchBatch(chunk);
