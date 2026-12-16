@@ -551,6 +551,8 @@
 					"argsLabel": "არგუმენტები",
 					"argsHint": "(გამოყოფილი ჰარით)",
 					"urlLabel": "URL",
+					"headersLabel": "სათაურები",
+					"headersHint": "(თითო ხაზზე, სახელი: მნიშვნელობა)",
 					"cancel": "გაუქმება",
 					"addServer": "სერვერის დამატება"
 				},

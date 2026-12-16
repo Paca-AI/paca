@@ -577,6 +577,8 @@
 					"argsLabel": "Аргументы",
 					"argsHint": "(через пробел)",
 					"urlLabel": "URL",
+					"headersLabel": "Заголовки",
+					"headersHint": "(по одному в строке, Имя: значение)",
 					"cancel": "Отмена",
 					"addServer": "Добавить сервер"
 				},

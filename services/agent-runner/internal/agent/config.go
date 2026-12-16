@@ -109,7 +109,10 @@ type MCPServer struct {
 	Args       []string
 	URL        string
 	Env        map[string]string
-	IsEnabled  bool
+	// Headers go on every request to an http/sse server (Authorization,
+	// API-key headers, ...); nil/empty for stdio.
+	Headers   map[string]string
+	IsEnabled bool
 }
 
 // Skill mirrors agentdom.AgentSkill. executor.splitSkills decides per-skill

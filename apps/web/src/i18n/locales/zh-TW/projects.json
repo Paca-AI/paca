@@ -551,6 +551,8 @@
 					"argsLabel": "參數",
 					"argsHint": "（以空格分隔）",
 					"urlLabel": "URL",
+					"headersLabel": "請求標頭",
+					"headersHint": "（每行一個，名稱: 值）",
 					"cancel": "取消",
 					"addServer": "新增伺服器"
 				},

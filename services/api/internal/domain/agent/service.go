@@ -397,6 +397,7 @@ type AddMCPServerInput struct {
 	Args       []string
 	URL        *string
 	Env        map[string]string
+	Headers    map[string]string
 }
 
 // UpdateMCPServerInput carries mutable MCP server fields.
@@ -405,6 +406,7 @@ type UpdateMCPServerInput struct {
 	Args      []string
 	URL       *string
 	Env       map[string]string
+	Headers   map[string]string
 	IsEnabled *bool
 }
 

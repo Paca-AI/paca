@@ -552,6 +552,8 @@
 					"argsLabel": "Argumentos",
 					"argsHint": "(separados por espacios)",
 					"urlLabel": "URL",
+					"headersLabel": "Cabeceras",
+					"headersHint": "(una por línea, Nombre: valor)",
 					"cancel": "Cancelar",
 					"addServer": "Añadir servidor"
 				},

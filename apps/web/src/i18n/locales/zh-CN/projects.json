@@ -550,6 +550,8 @@
 					"argsLabel": "参数",
 					"argsHint": "（以空格分隔）",
 					"urlLabel": "URL",
+					"headersLabel": "请求头",
+					"headersHint": "（每行一个，名称: 值）",
 					"cancel": "取消",
 					"addServer": "添加服务器"
 				},

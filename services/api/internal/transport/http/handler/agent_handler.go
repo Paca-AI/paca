@@ -784,6 +784,7 @@ func (h *AgentHandler) AddMCPServer(w http.ResponseWriter, r *http.Request) {
 		Args:       req.Args,
 		URL:        req.URL,
 		Env:        req.Env,
+		Headers:    req.Headers,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -814,6 +815,7 @@ func (h *AgentHandler) UpdateMCPServer(w http.ResponseWriter, r *http.Request) {
 		Args:      req.Args,
 		URL:       req.URL,
 		Env:       req.Env,
+		Headers:   req.Headers,
 		IsEnabled: req.IsEnabled,
 	})
 	if err != nil {
@@ -892,6 +894,7 @@ func (h *AgentHandler) AddGlobalAgentMCPServer(w http.ResponseWriter, r *http.Re
 		Args:       req.Args,
 		URL:        req.URL,
 		Env:        req.Env,
+		Headers:    req.Headers,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -922,6 +925,7 @@ func (h *AgentHandler) UpdateGlobalAgentMCPServer(w http.ResponseWriter, r *http
 		Args:      req.Args,
 		URL:       req.URL,
 		Env:       req.Env,
+		Headers:   req.Headers,
 		IsEnabled: req.IsEnabled,
 	})
 	if err != nil {

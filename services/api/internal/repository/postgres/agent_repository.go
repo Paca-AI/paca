@@ -98,6 +98,7 @@ type agentMCPServerRecord struct {
 	Args       []byte    `db:"args"`
 	URL        *string   `db:"url"`
 	Env        []byte    `db:"env"`
+	Headers    []byte    `db:"headers"`
 	IsEnabled  bool      `db:"is_enabled"`
 	CreatedAt  time.Time `db:"created_at"`
 	UpdatedAt  time.Time `db:"updated_at"`
@@ -891,7 +892,7 @@ func (r *AgentRepository) ListInvitedProjectIDs(ctx context.Context, agentID uui
 // MCP Servers
 // -------------------------------------------------------------------------
 
-const mcpServerCols = `id, agent_id, server_name, transport, command, args, url, env, is_enabled, created_at, updated_at`
+const mcpServerCols = `id, agent_id, server_name, transport, command, args, url, env, headers, is_enabled, created_at, updated_at`
 
 // ListMCPServers returns all MCP server records for the given agent.
 func (r *AgentRepository) ListMCPServers(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentMCPServer, error) {
@@ -929,10 +930,10 @@ func (r *AgentRepository) CreateMCPServer(ctx context.Context, s *agentdom.Agent
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO agent_mcp_servers (id, agent_id, server_name, transport, command, args, url, env, is_enabled, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		INSERT INTO agent_mcp_servers (id, agent_id, server_name, transport, command, args, url, env, headers, is_enabled, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 		rec.ID, rec.AgentID, rec.ServerName, rec.Transport, rec.Command,
-		rec.Args, rec.URL, rec.Env, rec.IsEnabled, rec.CreatedAt, rec.UpdatedAt,
+		rec.Args, rec.URL, rec.Env, rec.Headers, rec.IsEnabled, rec.CreatedAt, rec.UpdatedAt,
 	)
 	return err
 }
@@ -945,10 +946,10 @@ func (r *AgentRepository) UpdateMCPServer(ctx context.Context, s *agentdom.Agent
 	}
 	_, err = r.db.ExecContext(ctx, `
 		UPDATE agent_mcp_servers SET agent_id=$1, server_name=$2, transport=$3, command=$4,
-		  args=$5, url=$6, env=$7, is_enabled=$8, updated_at=$9
-		WHERE id=$10`,
+		  args=$5, url=$6, env=$7, headers=$8, is_enabled=$9, updated_at=$10
+		WHERE id=$11`,
 		rec.AgentID, rec.ServerName, rec.Transport, rec.Command,
-		rec.Args, rec.URL, rec.Env, rec.IsEnabled, rec.UpdatedAt, rec.ID,
+		rec.Args, rec.URL, rec.Env, rec.Headers, rec.IsEnabled, rec.UpdatedAt, rec.ID,
 	)
 	return err
 }
@@ -2084,6 +2085,12 @@ func mcpServerFromRecord(rec agentMCPServerRecord) (*agentdom.AgentMCPServer, er
 	if err := json.Unmarshal(rec.Env, &env); err != nil {
 		return nil, err
 	}
+	headers := map[string]string{}
+	if len(rec.Headers) > 0 {
+		if err := json.Unmarshal(rec.Headers, &headers); err != nil {
+			return nil, err
+		}
+	}
 	return &agentdom.AgentMCPServer{
 		ID:         mustParseUUID(rec.ID),
 		AgentID:    mustParseUUID(rec.AgentID),
@@ -2093,6 +2100,7 @@ func mcpServerFromRecord(rec agentMCPServerRecord) (*agentdom.AgentMCPServer, er
 		Args:       args,
 		URL:        rec.URL,
 		Env:        env,
+		Headers:    headers,
 		IsEnabled:  rec.IsEnabled,
 		CreatedAt:  rec.CreatedAt,
 		UpdatedAt:  rec.UpdatedAt,
@@ -2108,6 +2116,14 @@ func mcpServerToRecord(s *agentdom.AgentMCPServer) (agentMCPServerRecord, error)
 	if err != nil {
 		return agentMCPServerRecord{}, err
 	}
+	hdrs := s.Headers
+	if hdrs == nil {
+		hdrs = map[string]string{}
+	}
+	headers, err := json.Marshal(hdrs)
+	if err != nil {
+		return agentMCPServerRecord{}, err
+	}
 	return agentMCPServerRecord{
 		ID:         s.ID.String(),
 		AgentID:    s.AgentID.String(),
@@ -2117,6 +2133,7 @@ func mcpServerToRecord(s *agentdom.AgentMCPServer) (agentMCPServerRecord, error)
 		Args:       args,
 		URL:        s.URL,
 		Env:        env,
+		Headers:    headers,
 		IsEnabled:  s.IsEnabled,
 		CreatedAt:  s.CreatedAt,
 		UpdatedAt:  s.UpdatedAt,

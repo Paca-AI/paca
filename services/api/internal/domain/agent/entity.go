@@ -290,9 +290,12 @@ type AgentMCPServer struct {
 	Args       []string
 	URL        *string
 	Env        map[string]string
-	IsEnabled  bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// Headers are sent with every request to an http/sse server
+	// (Authorization, API-key headers, ...). Unused for stdio.
+	Headers   map[string]string
+	IsEnabled bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // AgentEnvironmentVariable is a secret environment variable injected into an
