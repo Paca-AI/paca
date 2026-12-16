@@ -1,6 +1,7 @@
 package configbundle
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -112,17 +113,49 @@ func TestValidateRejects(t *testing.T) {
 		{"missing secret entry", func(_ *testing.T, b *Bundle) { b.SecretsRequired = b.SecretsRequired[:2] }, `missing entry for "agent/triage.mcp.jira.env.JIRA_TOKEN"`},
 		{"duplicate secret entry", func(_ *testing.T, b *Bundle) { b.SecretsRequired[1] = b.SecretsRequired[0] }, "duplicate entry"},
 		{"secret names unknown var", func(_ *testing.T, b *Bundle) { b.SecretsRequired[0] = "agent/triage.env.NOPE" }, "does not name"},
+		{"skill name traversal", func(_ *testing.T, b *Bundle) { b.Resources[0].Spec.Skills[0].Name = "../x" }, "skills[0].name"},
+		{"reserved skill name", func(_ *testing.T, b *Bundle) { b.Resources[0].Spec.Skills[0].Name = "paca-trigger-chat" }, "skills[0].name"},
+		{"unknown cli provider", func(_ *testing.T, b *Bundle) {
+			b.Resources[0].Spec.AgentType = "provider_cli"
+			b.Resources[0].Spec.CLIProvider = "nope"
+			b.Resources[0].Spec.LLMProvider = ""
+			b.Resources[0].Spec.LLMModel = ""
+			b.Resources[0].Spec.SystemPrompt = ""
+		}, "cli_provider"},
+		{"reserved env key", func(_ *testing.T, b *Bundle) {
+			b.Resources[0].Spec.EnvVars[0].Key = "PACA_TOKEN"
+			b.SecretsRequired[0] = "agent/triage.env.PACA_TOKEN"
+		}, "env_vars[0].key"},
+		{"invalid env key", func(_ *testing.T, b *Bundle) {
+			b.Resources[0].Spec.EnvVars[0].Key = "1BAD"
+			b.SecretsRequired[0] = "agent/triage.env.1BAD"
+		}, "env_vars[0].key"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			b := parseValid(t)
 			c.mutate(t, b)
 			err := Validate(b)
-			if err == nil || !strings.Contains(err.Error(), c.want) {
+			if err == nil || !strings.Contains(allErrors(err), c.want) {
 				t.Fatalf("Validate() = %v, want error containing %q", err, c.want)
 			}
 		})
 	}
+}
+
+// allErrors joins every validation failure so a table row can match any of
+// them, not only the first.
+func allErrors(err error) string {
+	var errs Errors
+	if !errors.As(err, &errs) {
+		return err.Error()
+	}
+	var b strings.Builder
+	for _, e := range errs {
+		b.WriteString(e.Error())
+		b.WriteString("\n")
+	}
+	return b.String()
 }
 
 func TestValidateAmbiguousSecret(t *testing.T) {

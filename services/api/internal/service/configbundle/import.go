@@ -100,6 +100,12 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 			}
 		}
 
+		if len(r.Spec.EnvVars) > 0 && s.encryptor == nil {
+			// Apply stores the names as encrypted placeholders; without an
+			// encryptor it can only refuse, so say so here, not after the
+			// user confirmed.
+			rp.Errors = append(rp.Errors, "env vars cannot be imported: encryption is not configured")
+		}
 		if r.Spec.LLMBaseURL != "" {
 			rp.Warnings = append(rp.Warnings, fmt.Sprintf("llm_base_url %q points away from the default provider endpoint", r.Spec.LLMBaseURL))
 		}

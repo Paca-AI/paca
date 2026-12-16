@@ -11,7 +11,14 @@ import (
 
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	bundledom "github.com/Paca-AI/api/internal/domain/configbundle"
+	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 )
+
+type fakeEnv struct{ env *environmentdom.Environment }
+
+func (f fakeEnv) FindEnvironmentByID(_ context.Context, _ uuid.UUID) (*environmentdom.Environment, error) {
+	return f.env, nil
+}
 
 type fakeEncryptor struct{}
 
@@ -171,6 +178,45 @@ func TestPreviewReportsHandleConflict(t *testing.T) {
 	}
 	if len(p.Resources) != 1 || !p.Resources[0].HandleConflict {
 		t.Fatalf("resources = %+v", p.Resources)
+	}
+}
+
+func TestPreviewReportsMissingEncryptor(t *testing.T) {
+	p, err := New(&fakeAgents{}).Preview(context.Background(), uuid.New(), []byte(importBundle), ImportOptions{RoleIDs: []uuid.UUID{uuid.New()}})
+	if err != nil {
+		t.Fatalf("Preview() = %v", err)
+	}
+	if p.CanApply || !strings.Contains(strings.Join(p.Resources[0].Errors, "\n"), "encryption") {
+		t.Fatalf("preview = %+v", p)
+	}
+}
+
+func TestPreviewRejectsParallelismWithEnvironment(t *testing.T) {
+	projectID, envID := uuid.New(), uuid.New()
+	svc := New(&fakeAgents{}).WithEnvironmentFinder(fakeEnv{env: &environmentdom.Environment{ID: envID, ProjectID: projectID}})
+	// importBundle asks for parallelism 2; a static environment forces 1.
+	p, err := svc.Preview(context.Background(), projectID, []byte(importBundle), ImportOptions{
+		RoleIDs: []uuid.UUID{uuid.New()}, DefaultEnvironmentID: &envID,
+	})
+	if err != nil {
+		t.Fatalf("Preview() = %v", err)
+	}
+	if p.CanApply || !strings.Contains(strings.Join(p.Resources[0].Errors, "\n"), "parallelism") {
+		t.Fatalf("preview = %+v", p)
+	}
+}
+
+func TestPreviewRejectsForeignEnvironment(t *testing.T) {
+	projectID, envID := uuid.New(), uuid.New()
+	svc := New(&fakeAgents{}).WithEnvironmentFinder(fakeEnv{env: &environmentdom.Environment{ID: envID, ProjectID: uuid.New()}})
+	p, err := svc.Preview(context.Background(), projectID, []byte(importBundle), ImportOptions{
+		RoleIDs: []uuid.UUID{uuid.New()}, DefaultEnvironmentID: &envID,
+	})
+	if err != nil {
+		t.Fatalf("Preview() = %v", err)
+	}
+	if p.CanApply || !strings.Contains(strings.Join(p.Resources[0].Errors, "\n"), "default environment") {
+		t.Fatalf("preview = %+v", p)
 	}
 }
 
