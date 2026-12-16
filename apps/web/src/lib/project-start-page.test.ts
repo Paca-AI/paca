@@ -86,4 +86,25 @@ describe("resolveStartPage", () => {
 		serve("unreadable");
 		expect(await resolve()).toEqual({ page: "timeline" });
 	});
+
+	it("does not retry a failed read, so the project opens at once", async () => {
+		// The app's client retries failed reads with a growing delay.
+		const retrying = () =>
+			new QueryClient({
+				defaultOptions: { queries: { retry: 3, retryDelay: 0 } },
+			});
+
+		serve({ start_page: "sprint" }, "unreadable");
+		expect(await resolveStartPage(retrying(), "p1")).toEqual({
+			page: "backlog",
+		});
+		expect(get).toHaveBeenCalledTimes(2);
+
+		get.mockReset();
+		serve("unreadable");
+		expect(await resolveStartPage(retrying(), "p1")).toEqual({
+			page: "timeline",
+		});
+		expect(get).toHaveBeenCalledTimes(1);
+	});
 });

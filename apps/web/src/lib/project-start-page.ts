@@ -30,23 +30,26 @@ export type StartPageTarget =
  *
  * Nothing here fails: a project that can't be read opens on Timeline, as every
  * project did before the setting, and sprints that can't be listed count as no
- * open sprint. The screen it leads to reports what is wrong.
+ * open sprint. The screen it leads to reports what is wrong, and retries on
+ * its own; a failed read is not retried here, where it would only hold the
+ * project closed.
  */
 export async function resolveStartPage(
 	queryClient: QueryClient,
 	projectId: string,
 ): Promise<StartPageTarget> {
 	const project = await queryClient
-		.ensureQueryData(projectQueryOptions(projectId))
+		.ensureQueryData({ ...projectQueryOptions(projectId), retry: false })
 		.catch(() => undefined);
 	const page = parseStartPage(project?.settings);
 	if (page !== "sprint") return { page };
 
 	// The sidebar lists the open sprints from this same query.
 	const open = await queryClient
-		.ensureInfiniteQueryData(
-			sprintsInfiniteQueryOptions(projectId, { status: ["active"] }),
-		)
+		.ensureInfiniteQueryData({
+			...sprintsInfiniteQueryOptions(projectId, { status: ["active"] }),
+			retry: false,
+		})
 		.catch(() => undefined);
 	const sprint = open?.pages[0]?.items[0];
 	return sprint ? { page: "sprint", sprintId: sprint.id } : { page: "backlog" };
