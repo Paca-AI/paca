@@ -1056,7 +1056,12 @@ $COMPOSE_CMD --env-file .env pull
 
 # Compose leaves a running mcp-http container alone when its profile goes off.
 if [[ "$REMOTE_MCP" == "no" ]]; then
-    $COMPOSE_CMD --env-file .env --profile remote-mcp rm -sf mcp-http
+    if mcp_compose_ok docker-compose.yml; then
+        $COMPOSE_CMD --env-file .env --profile remote-mcp rm -sf mcp-http
+    else
+        # Compose refuses to name a service its file does not have.
+        warn "This release has no mcp-http service. If an old mcp-http container is still running, remove it with docker rm -f."
+    fi
 fi
 
 # --remove-orphans would tear down the MinIO container KEEP_MINIO is

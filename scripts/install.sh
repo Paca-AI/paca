@@ -1244,7 +1244,12 @@ fi
 
 # Compose leaves a running mcp-http container alone when its profile goes off.
 if [[ "$MCP_REMOVE" == "1" ]]; then
-    $COMPOSE_CMD --env-file .env --profile remote-mcp rm -sf mcp-http
+    if mcp_compose_ok docker-compose.yml; then
+        $COMPOSE_CMD --env-file .env --profile remote-mcp rm -sf mcp-http
+    else
+        # Compose refuses to name a service its file does not have.
+        warn "This release has no mcp-http service. If an old mcp-http container is still running, remove it with docker rm -f."
+    fi
 fi
 
 SCALE_OPTS=()

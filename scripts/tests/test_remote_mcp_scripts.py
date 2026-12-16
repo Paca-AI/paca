@@ -31,7 +31,9 @@ case "$1" in
     shift
     while [[ "${1:-}" == --env-file || "${1:-}" == --profile ]]; do shift 2; done
     case "$1" in
-      version|pull|rm) exit 0 ;;
+      version|pull) exit 0 ;;
+      rm) # like Compose: naming a service the file does not have is an error
+        grep -q "^  ${!#}:" docker-compose.yml || { echo "no such service: ${!#}" >&2; exit 1; } ;;
       ps) printf '%s\n' web postgres valkey ;;
       images) exit 0 ;;
       up) $REAL_COMPOSE --env-file .env config --format json > "$COMPOSE_CONFIG" ;;
@@ -420,6 +422,20 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.assertEqual(self.env_file.read_bytes(), before)
         self.assertEqual((self.dir / "docker-compose.yml").read_bytes(), compose)
         self.assertEqual(self.listing(), listing)
+
+    def test_disable_works_on_a_release_without_the_service(self):
+        # Compose fails on `rm mcp-http` when the file has no such service,
+        # which would stop the script before `up`.
+        self.install(PACA_REMOTE_MCP="yes")
+        old = self.work / "old-compose.yml"
+        old.write_text(
+            self.compose_src.read_text().replace("  mcp-http:\n", "  mcp-gone:\n")
+        )
+        self.env["COMPOSE_SRC"] = str(old)
+        out = self.upgrade(PACA_REMOTE_MCP="no")
+        self.assert_mcp_off()
+        self.assertIn("mcp-http container", out)
+        self.assertIn("up -d", self.calls.read_text())
 
     def test_install_with_an_old_compose_file_is_refused(self):
         (self.dir / "docker-compose.yml").write_text(
