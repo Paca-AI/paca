@@ -19,6 +19,11 @@ var (
 	// in projects the caller cannot read.
 	ErrTaskParentNotInProject = errors.New("task: the parent task must be a task of the same project")
 
+	// ErrTaskRefNotInProject means a sprint, task type or assignee named on a
+	// task write is not a live entity of the task's project. Missing and
+	// foreign ids give the same error so it cannot be used to probe ids.
+	ErrTaskRefNotInProject = errors.New("task: the sprint, task type and assignees must belong to the task's project")
+
 	ErrTypeNotFound     = errors.New("task type: not found")
 	ErrTypeNameInvalid  = errors.New("task type: name is empty or invalid")
 	ErrTypeIsSystem     = errors.New("task type: system types cannot be modified")

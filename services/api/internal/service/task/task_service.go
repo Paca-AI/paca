@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/apierr"
+	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/events"
 	activitysvc "github.com/Paca-AI/api/internal/service/activity"
@@ -26,9 +28,21 @@ type automationStatusChecker interface {
 	StatusUsedByAutomation(ctx context.Context, statusID uuid.UUID) (bool, error)
 }
 
+// sprintFinder and memberFinder are the narrow lookups a task write uses to
+// check that a referenced sprint or assignee belongs to the task's project.
+type sprintFinder interface {
+	FindSprintByID(ctx context.Context, id uuid.UUID) (*sprintdom.Sprint, error)
+}
+
+type memberFinder interface {
+	FindMemberByID(ctx context.Context, memberID uuid.UUID) (*projectdom.ProjectMember, error)
+}
+
 // Service is the concrete implementation of taskdom.Service.
 type Service struct {
 	repo              taskdom.Repository
+	sprints           sprintFinder
+	members           memberFinder
 	automationChecker automationStatusChecker
 	activity          activitysvc.Recorder
 }
@@ -81,6 +95,15 @@ func New(repo taskdom.Repository) *Service {
 // DeleteTaskStatus does not guard against this (e.g. in tests).
 func (s *Service) WithAutomationStatusChecker(checker automationStatusChecker) *Service {
 	s.automationChecker = checker
+	return s
+}
+
+// WithReferenceLookups configures the sprint and member lookups used to
+// refuse a task write that names a sprint or assignee of another project.
+// Without them only the task type is checked (e.g. in tests).
+func (s *Service) WithReferenceLookups(sprints sprintFinder, members memberFinder) *Service {
+	s.sprints = sprints
+	s.members = members
 	return s
 }
 
@@ -381,6 +404,82 @@ func (s *Service) checkParentInProject(ctx context.Context, projectID, parentID 
 	return nil
 }
 
+// checkRefsInProject refuses a sprint, task type or assignee that is not a live
+// entity of projectID. Missing and foreign ids give the same error, so the
+// response cannot be used to probe ids that exist elsewhere. Nil/empty
+// arguments are skipped.
+func (s *Service) checkRefsInProject(ctx context.Context, projectID uuid.UUID, sprintID, taskTypeID *uuid.UUID, assigneeIDs []uuid.UUID) error {
+	if taskTypeID != nil {
+		tt, err := s.repo.FindTaskTypeByID(ctx, *taskTypeID)
+		if errors.Is(err, taskdom.ErrTypeNotFound) {
+			return taskdom.ErrTaskRefNotInProject
+		}
+		if err != nil {
+			return err
+		}
+		if tt.ProjectID != projectID {
+			return taskdom.ErrTaskRefNotInProject
+		}
+	}
+	if sprintID != nil && s.sprints != nil {
+		sp, err := s.sprints.FindSprintByID(ctx, *sprintID)
+		if errors.Is(err, sprintdom.ErrSprintNotFound) {
+			return taskdom.ErrTaskRefNotInProject
+		}
+		if err != nil {
+			return err
+		}
+		if sp.ProjectID != projectID {
+			return taskdom.ErrTaskRefNotInProject
+		}
+	}
+	if s.members != nil {
+		for _, id := range assigneeIDs {
+			m, err := s.members.FindMemberByID(ctx, id)
+			if errors.Is(err, projectdom.ErrMemberNotFound) {
+				return taskdom.ErrTaskRefNotInProject
+			}
+			if err != nil {
+				return err
+			}
+			if m.ProjectID != projectID {
+				return taskdom.ErrTaskRefNotInProject
+			}
+		}
+	}
+	return nil
+}
+
+// checkUpdateRefs applies checkRefsInProject to the references an update
+// changes. A value the task already holds is left alone, so a task that
+// references a since-removed member or sprint can still be edited.
+func (s *Service) checkUpdateRefs(ctx context.Context, t *taskdom.Task, in taskdom.UpdateTaskInput) error {
+	var sprintID, typeID *uuid.UUID
+	if in.SprintID != nil && *in.SprintID != nil && !sameID(t.SprintID, *in.SprintID) {
+		sprintID = *in.SprintID
+	}
+	if in.TaskTypeID != nil && *in.TaskTypeID != nil && !sameID(t.TaskTypeID, *in.TaskTypeID) {
+		typeID = *in.TaskTypeID
+	}
+	var assignees []uuid.UUID
+	if in.AssigneeIDs != nil {
+		held := make(map[uuid.UUID]bool, len(t.AssigneeIDs))
+		for _, id := range t.AssigneeIDs {
+			held[id] = true
+		}
+		for _, id := range *in.AssigneeIDs {
+			if !held[id] {
+				assignees = append(assignees, id)
+			}
+		}
+	}
+	return s.checkRefsInProject(ctx, t.ProjectID, sprintID, typeID, assignees)
+}
+
+func sameID(current, next *uuid.UUID) bool {
+	return current != nil && next != nil && *current == *next
+}
+
 // --- Tasks ------------------------------------------------------------------
 
 // ListTasks returns a page of tasks. When filter.CursorAfter is nil, returns from
@@ -492,6 +591,10 @@ func (s *Service) CreateTask(ctx context.Context, in taskdom.CreateTaskInput) (*
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
 		return nil, taskdom.ErrTaskTitleInvalid
+	}
+
+	if err := s.checkRefsInProject(ctx, in.ProjectID, in.SprintID, in.TaskTypeID, in.AssigneeIDs); err != nil {
+		return nil, err
 	}
 
 	if in.ParentTaskID != nil {
@@ -710,6 +813,10 @@ func (s *Service) applyTaskUpdate(ctx context.Context, t *taskdom.Task, in taskd
 		if isEpic {
 			return nil, taskdom.ErrEpicCannotHaveParent
 		}
+	}
+
+	if err := s.checkUpdateRefs(ctx, t, in); err != nil {
+		return nil, err
 	}
 
 	if in.TaskTypeID != nil {
