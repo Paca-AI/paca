@@ -21,7 +21,7 @@ You are reviewing a change request (pull/merge request) against a Paca task. Rev
 1. `change_request_get_context` — files, review threads and CI in one call.
 2. `change_request_get_diff` — the whole diff, or per file for a large change.
 3. `checks_get`; for any failing check `checks_get_logs` for the failing tail. Re-run a flaky check with `checks_rerun` at most once, and say you did.
-4. `review_list_threads` — do not repeat comments already made; note which are unresolved.
+4. `review_list_threads` — do not repeat comments already made; note which are unresolved. Also call `review_list` for submitted review bodies, including findings that exist only in a review body with no threads.
 5. Use `repo_get_file` / `repo_search_code` to read surrounding code or find existing helpers the change should have reused. Prefer this over a clone.
 
 ## Step 3 — Review
@@ -54,4 +54,4 @@ Report back: task number, verdict, blockers, and unmet criteria.
 
 **Tasks:** `get_task` · `get_task_by_number` · `list_tasks` · `update_task` · `list_task_activities` · `add_task_comment`
 **Documents:** `list_docs` · `search_docs` · `read_doc`
-**Git:** `list_repositories` · `change_request_get_context` · `change_request_get_diff` · `checks_get` · `checks_get_logs` · `checks_rerun` · `review_list_threads` · `review_submit` · `review_reply_thread` · `comment_post` · `repo_get_file` · `repo_search_code`
+**Git:** `list_repositories` · `change_request_get_context` · `change_request_get_diff` · `checks_get` · `checks_get_logs` · `checks_rerun` · `review_list_threads`, `review_list` · `review_submit` · `review_reply_thread` · `comment_post` · `repo_get_file` · `repo_search_code`

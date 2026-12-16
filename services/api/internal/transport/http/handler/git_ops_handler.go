@@ -27,6 +27,7 @@ type GitOps interface {
 	ListChangedFiles(ctx context.Context, sc gitsvc.Scope, number, cursor string) (gitprovider.ChangedFilePage, error)
 	GetDiff(ctx context.Context, sc gitsvc.Scope, number, path string, maxBytes int) (gitprovider.Diff, error)
 	ListThreads(ctx context.Context, sc gitsvc.Scope, number, cursor string) (gitprovider.ThreadPage, error)
+	ListReviews(ctx context.Context, sc gitsvc.Scope, number, cursor string) (gitprovider.ReviewPage, error)
 	ListComments(ctx context.Context, sc gitsvc.Scope, kind gitprovider.SubjectKind, number, cursor string) (gitprovider.CommentPage, error)
 	GetIssue(ctx context.Context, sc gitsvc.Scope, number string) (gitprovider.Issue, error)
 	ListIssues(ctx context.Context, sc gitsvc.Scope, state, cursor string) (gitprovider.IssuePage, error)

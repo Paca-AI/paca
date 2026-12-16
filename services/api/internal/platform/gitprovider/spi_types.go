@@ -214,6 +214,7 @@ type Capabilities struct {
 
 	// Optional operations (each backed by an optional interface).
 	IssueList         bool `json:"issue_list,omitempty"`
+	ReviewList        bool `json:"review_list,omitempty"`
 	ResolveThreads    bool `json:"resolve_threads"`
 	FileRead          bool `json:"file_read"`
 	CodeSearch        bool `json:"code_search"`
@@ -692,6 +693,28 @@ type Thread struct {
 // ThreadPage is one page of threads.
 type ThreadPage struct {
 	Items      []Thread `json:"items"`
+	NextCursor string   `json:"next_cursor,omitempty"`
+}
+
+// Review is one submitted review of a change request: the reviewer's overall
+// assessment as a single body of text, apart from any inline threads it may
+// carry. State is normalized to approved, changes_requested, commented,
+// dismissed or pending. CommitSHA is the head commit the review was written
+// against, so a reader can tell a stale review from a current one.
+type Review struct {
+	ID          string    `json:"id"`
+	Author      string    `json:"author"`
+	AuthorKind  ActorKind `json:"author_kind"`
+	State       string    `json:"state"`
+	Body        string    `json:"body"`
+	CommitSHA   string    `json:"commit_sha,omitempty"`
+	URL         string    `json:"url,omitempty"`
+	SubmittedAt time.Time `json:"submitted_at,omitzero"`
+}
+
+// ReviewPage is one page of reviews.
+type ReviewPage struct {
+	Items      []Review `json:"items"`
 	NextCursor string   `json:"next_cursor,omitempty"`
 }
 

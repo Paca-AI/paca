@@ -151,6 +151,7 @@ Required unless marked *(opt)*. Anything unsupported is simply not implemented: 
 | Branches | `GetBranch`, `CreateBranch` *(opt)* | Look up and create a branch (capability `branches`). |
 | Read | `GetChangeRequest`, `ListChangedFiles`, `GetDiff(file?)` | One neutral shape; large diffs are size-capped and say so. |
 | | `ListThreads`, `ListComments` | Include bot authors; mark `resolved` and `outdated`. |
+| | `ListReviews` *(opt)* | Submitted reviews: author, normalized state, body and the commit each review was written against. Capability `review_list`. |
 | | `GetIssue` | |
 | | `GetChecks(ref)`, `GetCheckLogs(check, tail)` | The provider maps its CI model (check runs, pipelines, statuses) to `{id, name, state, required, url}`. |
 | | `GetFile(ref, path)`, `SearchCode(query)` *(opt)* | Lets review agents work without a checkout. |
@@ -177,7 +178,7 @@ Declared in `Describe()`. Core's UI, tools and router read them instead of hard-
 | `webhook_scope` | `app`, `group`, `repo` | Whether core asks the provider to `EnsureWebhook` per linked repository. |
 | `triggers` | subset of `mention, label, review_request, assignment, ci_failure, own_cr_feedback, auto_review` | Which trigger switches are offered on an agent. |
 | `status_kind` | `check_run`, `commit_status`, `comment` | How run status is shown. |
-| `branches`, `resolve_threads`, `file_read`, `code_search`, `labels`, `reviewer_requests`, `assignees`, `merge`, `rerun_checks`, `reactions`, `webhook_management`, `identity_deletion`, `identity_description`, `access_grants` | bool | The matching optional operation exists; tools and screens that need it appear only then. |
+| `branches`, `resolve_threads`, `file_read`, `code_search`, `labels`, `reviewer_requests`, `assignees`, `merge`, `rerun_checks`, `reactions`, `webhook_management`, `identity_deletion`, `identity_description`, `access_grants`, `review_list` | bool | The matching optional operation exists; tools and screens that need it appear only then. |
 | `batch_review`, `idempotent_writes`, `hidden_markers`, `fork_change_requests`, `draft_change_requests`, `nested_paths` | bool | Behaviour of required operations. |
 | `ci_config_globs` | paths | Files agents must not modify (§12.3). |
 
@@ -342,9 +343,10 @@ Core-owned (`apps/mcp`), neutral, calling core API routes that resolve the repos
 
 | Tool | Purpose |
 |---|---|
-| `change_request_get_context` | One call: metadata, head and base, draft state, changed files (first page), review threads with their resolved state, latest checks, and whether the calling agent opened it. |
+| `change_request_get_context` | One call: metadata, head and base, draft state, changed files (first page), review threads with their resolved state, submitted reviews (first page), latest checks, and whether the calling agent opened it. A part the provider cannot supply is named in `warnings` instead of failing the call. |
 | `change_request_get_diff` | Unified diff, whole or for one file, size-capped. |
 | `review_list_threads` | Threads with every comment, path and line, resolved or outdated. |
+| `review_list` | Submitted reviews: author, state, body, and the commit each review was written against. |
 | `issue_list`, `issue_get`, `comment_list` | Page repository issues; an issue; the comments of an issue or CR. |
 | `checks_get`, `checks_get_logs` | Neutral check list `{name, state, required, url}` for a ref or a CR's head; the tail of a failing log. |
 | `repo_get_file`, `repo_search_code` | Read a file at a ref, or search code, without a checkout. |

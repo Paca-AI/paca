@@ -227,6 +227,8 @@ type ChangeRequestContext struct {
 	FilesNextCursor string                    `json:"files_next_cursor,omitempty"`
 	Threads         []gitprovider.Thread      `json:"threads"`
 	ThreadsNext     string                    `json:"threads_next_cursor,omitempty"`
+	Reviews         []gitprovider.Review      `json:"reviews"`
+	ReviewsNext     string                    `json:"reviews_next_cursor,omitempty"`
 	UnresolvedCount int                       `json:"unresolved_threads"`
 	Checks          []gitprovider.Check       `json:"checks"`
 	OpenedByYou     bool                      `json:"opened_by_you"`
@@ -247,7 +249,7 @@ func (s *Service) GetChangeRequestContext(ctx context.Context, sc Scope, number 
 	if err != nil {
 		return nil, err
 	}
-	out := &ChangeRequestContext{ChangeRequest: cr, Files: []gitprovider.ChangedFile{}, Threads: []gitprovider.Thread{}, Checks: []gitprovider.Check{}}
+	out := &ChangeRequestContext{ChangeRequest: cr, Files: []gitprovider.ChangedFile{}, Threads: []gitprovider.Thread{}, Reviews: []gitprovider.Review{}, Checks: []gitprovider.Check{}}
 	if files, err := t.api.ListChangedFiles(ctx, gitprovider.PagedCRRequest{Target: t.target, Number: number}); err != nil {
 		out.Warnings = append(out.Warnings, "changed files could not be loaded")
 	} else {
@@ -262,6 +264,19 @@ func (s *Service) GetChangeRequestContext(ctx context.Context, sc Scope, number 
 				out.UnresolvedCount++
 			}
 		}
+	}
+	if err := s.need(ctx, t.repo.ProviderID, func(c gitprovider.Capabilities) bool { return c.ReviewList }); err != nil {
+		if errors.Is(err, gitdom.ErrUnsupported) {
+			out.Warnings = append(out.Warnings, "reviews are not available from this provider")
+		} else {
+			out.Warnings = append(out.Warnings, "reviews could not be loaded")
+		}
+	} else if lister, ok := t.api.(reviewLister); !ok {
+		out.Warnings = append(out.Warnings, "reviews could not be loaded")
+	} else if reviews, err := lister.ListReviews(ctx, gitprovider.PagedCRRequest{Target: t.target, Number: number}); err != nil {
+		out.Warnings = append(out.Warnings, "reviews could not be loaded")
+	} else {
+		out.Reviews, out.ReviewsNext = nonNil(reviews.Items), reviews.NextCursor
 	}
 	if cr.Head.SHA != "" {
 		if checks, err := t.api.GetChecks(ctx, gitprovider.ChecksRequest{Target: t.target, Ref: cr.Head.SHA}); err != nil {
