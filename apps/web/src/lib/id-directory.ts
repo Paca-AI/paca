@@ -71,6 +71,13 @@ export class IdDirectory<T> {
 		if (!entry || now - entry.at > FRESH_MS) this.request(id, now);
 		return entry?.item ?? undefined;
 	}
+	/** Whether `id` has been looked up already — found, or confirmed missing.
+	 *  `get` returns undefined for both pending and missing ids, so callers
+	 *  that render a fallback for missing ids need this to avoid flashing
+	 *  the fallback while the lookup is still in flight. */
+	isResolved(id: string | null | undefined): boolean {
+		return !!id && this.entries.has(id);
+	}
 
 	/** The cached record for `id`, without looking it up when it is missing
 	 *  or stale. */

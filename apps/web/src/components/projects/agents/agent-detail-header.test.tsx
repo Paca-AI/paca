@@ -9,18 +9,25 @@ vi.mock("@/components/shared/avatar-upload", () => ({
 	AvatarUpload: () => <div data-testid="avatar-upload" />,
 }));
 
+const directoryState = vi.hoisted(() => ({ resolved: true }));
+
 vi.mock("@/lib/member-directory", () => ({
-	useMemberDirectory: () => (id: string) =>
-		id === CREATOR_ID
-			? {
-					id: "member-1",
-					project_id: "proj-1",
-					user_id: CREATOR_ID,
-					roles: [],
-					username: "jane",
-					full_name: "Jane Creator",
-				}
-			: undefined,
+	getMemberDirectory: () => ({
+		get: (id: string) =>
+			id === CREATOR_ID
+				? {
+						id: "member-1",
+						project_id: "proj-1",
+						user_id: CREATOR_ID,
+						roles: [],
+						username: "jane",
+						full_name: "Jane Creator",
+					}
+				: undefined,
+		isResolved: () => directoryState.resolved,
+		subscribe: () => () => undefined,
+		getVersion: () => 0,
+	}),
 }));
 
 import { AgentDetailHeader } from "./agent-detail-header";
@@ -68,12 +75,30 @@ describe("AgentDetailHeader metadata", () => {
 		assert.lengthOf(screen.getAllByText(/2026/), 2);
 	});
 
-	it("falls back to the unknown label at global scope", () => {
+	it("omits the creator row at global scope", () => {
 		renderWithQueries(
 			<AgentDetailHeader agent={makeAgent()} canWrite={true} />,
 		);
-		assert.isNotNull(screen.getByText("Created by"));
-		assert.isNotNull(screen.getByText("Unknown"));
+		assert.isNull(screen.queryByText("Created by"));
+		assert.isNotNull(screen.getByText("Created"));
+	});
+
+	it("shows a placeholder while the creator lookup is pending", () => {
+		directoryState.resolved = false;
+		try {
+			renderWithQueries(
+				<AgentDetailHeader
+					agent={makeAgent()}
+					projectId="proj-1"
+					canWrite={true}
+				/>,
+			);
+			assert.isNotNull(screen.getByText("Created by"));
+			assert.isNotNull(screen.getByText("—"));
+			assert.isNull(screen.queryByText("Unknown"));
+		} finally {
+			directoryState.resolved = true;
+		}
 	});
 
 	it("omits the creator row when the API returned no creator", () => {

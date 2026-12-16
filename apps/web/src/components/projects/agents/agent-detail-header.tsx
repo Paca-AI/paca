@@ -7,7 +7,8 @@ import {
 	agentQueryOptions,
 	globalAgentQueryOptions,
 } from "@/lib/agent-api";
-import { useMemberDirectory } from "@/lib/member-directory";
+import { useIdDirectory } from "@/lib/id-directory";
+import { getMemberDirectory } from "@/lib/member-directory";
 import { agentAvatar } from "@/lib/provider-logos";
 
 function formatTimestamp(iso: string, language: string): string {
@@ -32,14 +33,18 @@ export function AgentDetailHeader({
 
 	// The creator's display name comes from the project member directory
 	// (keyed by membership id and account id alike). At global scope there
-	// is no project directory to resolve against, so the row falls back to
-	// the unknown label; a creator who has left the project resolves to
-	// nothing the same way.
-	const getMember = useMemberDirectory(projectId ?? "");
-	const creatorMember =
-		projectId && agent.created_by ? getMember(agent.created_by) : undefined;
+	// is no project directory to resolve against, so the row is omitted
+	// entirely there. Within a project the row shows a placeholder until
+	// the lookup settles: `getMember` returns undefined both while the
+	// batch is in flight and when the creator has left the project, and
+	// only the settled state may fall back to the unknown label.
+	const directory = getMemberDirectory(projectId ?? "");
+	const getMember = useIdDirectory(directory);
+	const creatorId = projectId ? agent.created_by : null;
+	const creatorMember = creatorId ? getMember(creatorId) : undefined;
 	const creatorName =
 		creatorMember?.full_name || creatorMember?.username || undefined;
+	const creatorResolved = creatorId ? directory.isResolved(creatorId) : false;
 
 	return (
 		<div className="border-b border-border/50 px-6 py-5 shrink-0">
@@ -110,11 +115,13 @@ export function AgentDetailHeader({
 					</div>
 				</div>
 				<dl className="ml-auto shrink-0 space-y-1 text-right text-xs text-muted-foreground">
-					{agent.created_by && (
+					{creatorId && (
 						<div className="flex justify-end gap-2">
 							<dt>{t("agents.detail.header.createdBy")}</dt>
 							<dd className="font-medium text-foreground">
-								{creatorName ?? t("agents.detail.header.createdByUnknown")}
+								{creatorResolved
+									? (creatorName ?? t("agents.detail.header.createdByUnknown"))
+									: "—"}
 							</dd>
 						</div>
 					)}
