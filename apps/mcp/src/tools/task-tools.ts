@@ -45,6 +45,7 @@ const CreateTaskSchema = z.object({
 	tags: z.array(z.string()).optional(),
 	startDate: z.string().optional(),
 	dueDate: z.string().optional(),
+	customFields: z.record(z.string(), z.unknown()).optional(),
 });
 
 const UpdateTaskSchema = z.object({
@@ -62,6 +63,7 @@ const UpdateTaskSchema = z.object({
 	tags: z.array(z.string()).optional(),
 	startDate: z.string().nullable().optional(),
 	dueDate: z.string().nullable().optional(),
+	customFields: z.record(z.string(), z.unknown()).optional(),
 });
 
 const DeleteTaskSchema = z.object({
@@ -257,6 +259,12 @@ export function getTaskTools(): Tool[] {
 						type: "string",
 						description: "The due date (ISO 8601 format)",
 					},
+					customFields: {
+						type: "object",
+						additionalProperties: true,
+						description:
+							"Initial custom-field values keyed by field key. Use list_custom_fields to discover keys and value types.",
+					},
 				},
 				required: ["projectId", "title"],
 			},
@@ -334,6 +342,12 @@ export function getTaskTools(): Tool[] {
 						type: ["string", "null"],
 						description:
 							"The due date as an RFC 3339 timestamp, e.g. 2026-10-31T00:00:00Z (a date-only value is rejected). Set to null to clear it.",
+					},
+					customFields: {
+						type: "object",
+						additionalProperties: true,
+						description:
+							"Custom-field values keyed by field key. The API merges these entries into the existing values; use list_custom_fields to discover keys and value types.",
 					},
 				},
 				required: ["projectId", "taskId"],
@@ -459,6 +473,7 @@ export async function handleTaskTool(
 				tags,
 				startDate,
 				dueDate,
+				customFields,
 			} = CreateTaskSchema.parse(args);
 			const task = await client.createTask({
 				project_id: projectId,
@@ -474,6 +489,7 @@ export async function handleTaskTool(
 				tags,
 				start_date: startDate,
 				due_date: dueDate,
+				custom_fields: customFields,
 			});
 			return {
 				content: [
@@ -501,6 +517,7 @@ export async function handleTaskTool(
 				tags,
 				startDate,
 				dueDate,
+				customFields,
 			} = UpdateTaskSchema.parse(args);
 			const task = await client.updateTask(projectId, taskId, {
 				title,
@@ -515,6 +532,7 @@ export async function handleTaskTool(
 				tags,
 				start_date: startDate,
 				due_date: dueDate,
+				custom_fields: customFields,
 			});
 			return {
 				content: [

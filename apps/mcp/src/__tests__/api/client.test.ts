@@ -443,7 +443,11 @@ describe("PacaAPIClient – getTaskByNumber", () => {
 describe("PacaAPIClient – createTask", () => {
 	it("calls POST /api/v1/projects/:id/tasks", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "new-task" }));
-		await makeClient().createTask({ project_id: "proj-1", title: "New Task" });
+		await makeClient().createTask({
+			project_id: "proj-1",
+			title: "New Task",
+			custom_fields: { severity: "critical" },
+		});
 		const [url, options] = (fetch as any).mock.calls[0] as [
 			string,
 			RequestInit,
@@ -452,6 +456,7 @@ describe("PacaAPIClient – createTask", () => {
 		expect(options.method).toBe("POST");
 		expect(JSON.parse(options.body as string)).toMatchObject({
 			title: "New Task",
+			custom_fields: { severity: "critical" },
 		});
 	});
 
@@ -474,7 +479,10 @@ describe("PacaAPIClient – createTask", () => {
 describe("PacaAPIClient – updateTask", () => {
 	it("calls PATCH /api/v1/projects/:id/tasks/:taskId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
-		await makeClient().updateTask("proj-1", "t1", { title: "Renamed" });
+		await makeClient().updateTask("proj-1", "t1", {
+			title: "Renamed",
+			custom_fields: { severity: "high" },
+		});
 		const [url, options] = (fetch as any).mock.calls[0] as [
 			string,
 			RequestInit,
@@ -483,6 +491,7 @@ describe("PacaAPIClient – updateTask", () => {
 		expect(options.method).toBe("PATCH");
 		expect(JSON.parse(options.body as string)).toMatchObject({
 			title: "Renamed",
+			custom_fields: { severity: "high" },
 		});
 	});
 
