@@ -869,6 +869,7 @@ if [[ "$KEEP_ENV" == "no" ]]; then
 PACA_API_IMAGE=pacaai/paca-api:${IMAGE_TAG}
 PACA_WEB_IMAGE=pacaai/paca-web:${IMAGE_TAG}
 PACA_REALTIME_IMAGE=pacaai/paca-realtime:${IMAGE_TAG}
+PACA_MCP_IMAGE=pacaai/paca-mcp:${IMAGE_TAG}
 PACA_AGENT_RUNNER_IMAGE=pacaai/paca-agent-runner:${IMAGE_TAG}
 
 ENVIRONMENT=production

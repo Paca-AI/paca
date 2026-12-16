@@ -548,7 +548,7 @@ fi
 # deliberately-pinned install onto floating tags, or vice versa.
 if [[ "$PACA_VERSION" != "latest" ]]; then
     backup_env_once
-    for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+    for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_MCP_IMAGE PACA_AGENT_RUNNER_IMAGE; do
         image_name="$(echo "$var" | sed -e 's/^PACA_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
         set_env_var .env "$var" "pacaai/paca-${image_name}:${IMAGE_TAG}"
     done
