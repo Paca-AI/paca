@@ -16,6 +16,7 @@ on:
       - "scripts/tests/test_compose_remote_mcp.py"
       - "deploy/helm/paca/files/Caddyfile"
       - "scripts/tests/test_caddy_mcp_route.py"
+      - "scripts/tests/test_remote_mcp_scripts.py"
       - ".github/workflows/scripts-pr-ci.yml"
   workflow_dispatch:
 
@@ -873,3 +874,15 @@ jobs:
       - name: Stop fake API server
         if: always()
         run: kill "$(cat "$RUNNER_TEMP/fixture/server.pid")" 2>/dev/null || true
+
+  remote-mcp-switch:
+    name: install.sh and upgrade.sh remote MCP switch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Check the image pin, enable, disable, reruns and refusals
+        run: python3 scripts/tests/test_remote_mcp_scripts.py

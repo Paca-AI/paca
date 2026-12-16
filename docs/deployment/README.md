@@ -48,10 +48,33 @@ The remote MCP server (`paca serve-http`) lets a client such as Claude connect t
 
 Before you start, you need:
 
-- a domain that reaches this host on ports 80 and 443, with `SITE_ADDRESS=<your domain>` and `PUBLIC_URL=https://<your domain>` set in `.env`. `PUBLIC_URL` is required for this feature. Compose cannot enforce it without breaking installs that leave the feature off, so check it yourself;
-- the `paca-mcp` image. It is published with each release that includes this feature. Set `PACA_MCP_IMAGE` to pin a version.
+- a domain that reaches this host on ports 80 and 443, with `SITE_ADDRESS=<your domain>` and `PUBLIC_URL=https://<your domain>` set in `.env`. `PUBLIC_URL` is required for this feature. Compose cannot enforce it without breaking installs that leave the feature off, so check it yourself (the scripts below do);
+- a release that ships the `paca-mcp` image and the `mcp-http` service in its `docker-compose.yml`. The first such release is not known yet. The scripts check the release's compose file and stop with a message if it has no `mcp-http`; nothing is changed in that case.
 
-Add these lines to `.env`:
+### With the scripts
+
+`install.sh` and `upgrade.sh` take `PACA_REMOTE_MCP=yes` or `PACA_REMOTE_MCP=no`. Left unset, they never turn it on or off.
+
+```bash
+# new install (this also asks "Enable remote MCP for Claude connectors?" when run interactively)
+PACA_YES=1 PACA_ADDRESS=paca.example.com PACA_REMOTE_MCP=yes bash install.sh
+
+# existing install
+PACA_YES=1 PACA_REMOTE_MCP=yes bash upgrade.sh
+
+# turn it off again
+PACA_YES=1 PACA_REMOTE_MCP=no bash upgrade.sh
+```
+
+Turning it on sets `MCP_REMOTE=on`, adds `remote-mcp` to `COMPOSE_PROFILES` (other profiles you use are kept), sets `OAUTH_ENABLED=true`, and generates `OAUTH_HMAC_SECRET` if `.env` has none. The secret is never printed. It refuses, before changing anything, when `PUBLIC_URL` is not an https origin (plain http is allowed on localhost only), when `OAUTH_HMAC_SECRET` is shorter than 32 bytes, or when the release has no `mcp-http`. Running it again changes nothing.
+
+Turning it off sets `MCP_REMOTE=off` and `OAUTH_ENABLED=false`, removes `remote-mcp` from `COMPOSE_PROFILES`, removes the `mcp-http` container, and keeps `OAUTH_HMAC_SECRET`, so turning it on again does not break connections that already exist. Delete the line yourself to rotate it.
+
+Both scripts also pin `PACA_MCP_IMAGE` next to the other images, so the MCP image follows the version you install or upgrade to.
+
+### By hand
+
+Add these lines to `.env` (add `remote-mcp` to `COMPOSE_PROFILES` instead if you already use other profiles):
 
 ```bash
 MCP_REMOTE=on                  # the gateway routes /mcp to the mcp-http service
@@ -82,7 +105,8 @@ Things to know:
 - **No published port.** `mcp-http` has no `ports:` entry; only the gateway reaches it. Do not add one.
 - **Gateway switch.** `MCP_REMOTE` must be `on` or `off`. The Compose file defaults it to `off`, so an empty value is also safe there. If you run your own Caddy, any other value, including an empty one, stops it from starting.
 - **Check this first if the API will not start.** With `OAUTH_ENABLED=true`, a `PUBLIC_URL` that is plain http on a real host, or a secret shorter than 32 bytes, stops the API.
-- **Turn it off.** Remove the container with `docker compose --profile remote-mcp rm -sf mcp-http`, delete the lines above from `.env`, then run `docker compose --env-file .env up -d`. Compose does not remove a container just because its profile is off.
+- **Turn it off by hand.** Remove the container with `docker compose --profile remote-mcp rm -sf mcp-http`, delete the lines above from `.env`, then run `docker compose --env-file .env up -d`. Compose does not remove a container just because its profile is off. The scripts do all of this for you.
+- **A `COMPOSE_PROFILES` set in your shell wins over `.env`.** If the container does not start after enabling, check `echo $COMPOSE_PROFILES`.
 - **Helm.** The Helm gateway keeps the route off. A Helm install of this feature is not available yet.
 - **Development.** `docker-compose.dev.yml` has the same `remote-mcp` profile. It runs the build written by the `mcp` watcher, and needs `docker compose restart mcp-http` after a rebuild.
 
