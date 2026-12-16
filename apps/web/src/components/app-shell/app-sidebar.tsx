@@ -1948,19 +1948,13 @@ export function ProjectInteractionsSection({
 	} = useInteractionPins(projectId);
 	// A pinned sprint may sit on a page of its list that is not loaded, so each
 	// is read on its own.
+	const pinnedSprintIds = pins.flatMap((pin) => pinnedSprintId(pin) ?? []);
 	const pinnedSprintQueries = useQueries({
-		queries: pins.flatMap((pin) => {
-			const sprintId = pinnedSprintId(pin);
-			return sprintId
-				? [
-						{
-							...sprintQueryOptions(projectId, sprintId),
-							enabled: canViewSprints,
-							retry: false,
-						},
-					]
-				: [];
-		}),
+		queries: pinnedSprintIds.map((sprintId) => ({
+			...sprintQueryOptions(projectId, sprintId),
+			enabled: canViewSprints,
+			retry: false,
+		})),
 	});
 
 	// The icon rail has no room for section headers, so they are not togglable
@@ -1972,12 +1966,24 @@ export function ProjectInteractionsSection({
 	// Hide entire section if user lacks the "View Sprints" permission
 	if (!canViewSprints) return null;
 
-	// A pinned sprint that can't be read (deleted since) has no entry; its pin
-	// stays, out of sight, until the user's storage is cleared.
-	const pinnedSprints = new Map<string, Sprint>();
-	for (const { data, isError } of pinnedSprintQueries) {
-		if (data && !isError) pinnedSprints.set(data.id, data);
+	// A pinned sprint shows from its own read, or from its row in the lists
+	// while that read is pending or has failed: otherwise it would sit in its
+	// group meanwhile, with a "Pin" button that unpins it. One found in neither
+	// (deleted since) has no entry; its pin stays, out of sight, until the
+	// user's storage is cleared.
+	const listedSprints = new Map<string, Sprint>();
+	for (const query of [openQuery, plannedQuery, completedQuery]) {
+		for (const page of query.data?.pages ?? []) {
+			for (const sprint of page.items) listedSprints.set(sprint.id, sprint);
+		}
 	}
+	const pinnedSprints = new Map<string, Sprint>();
+	pinnedSprintIds.forEach((sprintId, index) => {
+		const own = pinnedSprintQueries[index];
+		const sprint =
+			(own?.isError ? undefined : own?.data) ?? listedSprints.get(sprintId);
+		if (sprint) pinnedSprints.set(sprintId, sprint);
+	});
 	const shownPins = pins.filter((pin) => {
 		const sprintId = pinnedSprintId(pin);
 		return sprintId === null || pinnedSprints.has(sprintId);

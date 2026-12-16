@@ -55,8 +55,14 @@ const sprints = [
 	sprint("c1", "Sprint 6", "completed"),
 ];
 
-/** Serves the project (with these settings), its sprint lists and its sprints. */
-function serve(settings: Record<string, unknown> = {}) {
+/**
+ * Serves the project (with these settings), its sprint lists and its sprints.
+ * `ownRead` is how the read of a single sprint goes.
+ */
+function serve(
+	settings: Record<string, unknown> = {},
+	ownRead: "answers" | "hangs" | "fails" = "answers",
+) {
 	get.mockImplementation(
 		(url: string, config?: { params?: { status?: string } }) => {
 			if (url === "/projects/p1") {
@@ -70,6 +76,8 @@ function serve(settings: Record<string, unknown> = {}) {
 					data: { data: { items, total_count: items.length } },
 				});
 			}
+			if (ownRead === "hangs") return new Promise(() => {});
+			if (ownRead === "fails") return Promise.reject(new Error("unavailable"));
 			const one = sprints.find((s) => url === `/projects/p1/sprints/${s.id}`);
 			return one
 				? Promise.resolve({ data: { data: one } })
@@ -171,6 +179,32 @@ describe("ProjectInteractionsSection", () => {
 		]);
 		const drafts = screen.getByRole("button", { name: /Draft Sprints/ });
 		expect(within(drafts).getByText("1")).toBeInTheDocument();
+	});
+
+	it.each([
+		"hangs",
+		"fails",
+	] as const)("keeps a listed sprint among the pins when its own read %s", async (ownRead) => {
+		localStorage.setItem(PINS_KEY, '["sprint:d2"]');
+		serve({}, ownRead);
+		renderSection();
+
+		await screen.findByRole("link", { name: "Sprint 8" });
+		expect(await entries()).toEqual([
+			"Sprint 9",
+			"Timeline",
+			"Product Backlog",
+			"Sprint 7",
+			"Sprint 8",
+		]);
+		// Its button unpins it; a "Pin" button there would do the opposite of
+		// what it says.
+		expect(
+			screen.getByRole("button", { name: "Options for Sprint 9" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Pin Sprint 9" }),
+		).not.toBeInTheDocument();
 	});
 
 	it("moves a pin up from its menu and unpins it", async () => {
