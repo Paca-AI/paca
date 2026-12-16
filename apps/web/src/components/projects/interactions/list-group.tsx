@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Play, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Play, Plus } from "lucide-react";
 import { Fragment, memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 
 import { AddTaskRow } from "./add-task-row";
 import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
+import { EditSprintDialog } from "./edit-sprint-dialog";
 import { GroupSelectionCheckbox } from "./selection-checkbox";
 import type { SprintFormPayload } from "./sprint-form-modal";
 import { SprintStatusBadge } from "./sprint-status-badge";
@@ -93,6 +94,8 @@ export interface ListGroupProps {
 		payload: SprintFormPayload,
 	) => Promise<void>;
 	onCreateSprint?: () => void;
+	/** Whether the sprint's group header offers editing it (name, goal, dates). */
+	canEditSprint?: boolean;
 	/** Extra fields merged into the create-task payload (e.g. sprint_id) */
 	extraCreateFields?: TaskFieldUpdate;
 	columnBy?: string;
@@ -262,6 +265,7 @@ export function ListGroup({
 	otherActiveSprint,
 	onStartSprint,
 	onCreateSprint,
+	canEditSprint,
 	extraCreateFields,
 	columnBy,
 	prevGroupDef,
@@ -285,6 +289,7 @@ export function ListGroup({
 	const [orderedTasks, setOrderedTasks] = useState<Task[]>(tasks);
 	const [startSprintOpen, setStartSprintOpen] = useState(false);
 	const [startSprintError, setStartSprintError] = useState<string | null>(null);
+	const [editSprintOpen, setEditSprintOpen] = useState(false);
 
 	useEffect(() => {
 		setOrderedTasks(tasks);
@@ -755,9 +760,29 @@ export function ListGroup({
 						}}
 					/>
 				)}
-				<span className="text-xs font-bold uppercase tracking-[0.08em] text-foreground/80 flex-1 text-left truncate">
-					{groupDef.label}
-				</span>
+				<div className="flex min-w-0 flex-1 items-center gap-1">
+					<span className="text-xs font-bold uppercase tracking-[0.08em] text-foreground/80 text-left truncate">
+						{groupDef.label}
+					</span>
+					{/* Sprint: "Edit sprint" button, next to the name it renames */}
+					{sprint && canEditSprint && (
+						<button
+							type="button"
+							aria-label={t("layout.sprintDetail.editSprint")}
+							title={t("layout.sprintDetail.editSprint")}
+							onClick={(e) => {
+								e.stopPropagation();
+								setEditSprintOpen(true);
+							}}
+							// Enter and Space belong to this button, not to the header's
+							// collapse toggle around it.
+							onKeyDown={(e) => e.stopPropagation()}
+							className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-150"
+						>
+							<Pencil className="size-3" />
+						</button>
+					)}
+				</div>
 				{sprint && (
 					<SprintStatusBadge status={sprint.status} className="shrink-0" />
 				)}
@@ -817,6 +842,16 @@ export function ListGroup({
 					}}
 					otherActiveSprint={otherActiveSprint}
 					errorMessage={startSprintError}
+				/>
+			)}
+
+			{/* Edit Sprint dialog */}
+			{sprint && canEditSprint && (
+				<EditSprintDialog
+					projectId={projectId}
+					sprint={sprint}
+					open={editSprintOpen}
+					onOpenChange={setEditSprintOpen}
 				/>
 			)}
 
