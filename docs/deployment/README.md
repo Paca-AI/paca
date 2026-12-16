@@ -82,7 +82,7 @@ Things to know:
 - **No published port.** `mcp-http` has no `ports:` entry; only the gateway reaches it. Do not add one.
 - **Gateway switch.** `MCP_REMOTE` must be `on` or `off`. The Compose file defaults it to `off`, so an empty value is also safe there. If you run your own Caddy, any other value, including an empty one, stops it from starting.
 - **Check this first if the API will not start.** With `OAUTH_ENABLED=true`, a `PUBLIC_URL` that is plain http on a real host, or a secret shorter than 32 bytes, stops the API.
-- **Turn it off.** Remove the four lines (or set `MCP_REMOTE=off` and `OAUTH_ENABLED=false`), drop the profile, and run `docker compose up -d --remove-orphans`.
+- **Turn it off.** Remove the container with `docker compose --profile remote-mcp rm -sf mcp-http`, delete the lines above from `.env`, then run `docker compose --env-file .env up -d`. Compose does not remove a container just because its profile is off.
 - **Helm.** The Helm gateway keeps the route off. A Helm install of this feature is not available yet.
 - **Development.** `docker-compose.dev.yml` has the same `remote-mcp` profile. It runs the build written by the `mcp` watcher, and needs `docker compose restart mcp-http` after a rebuild.
 

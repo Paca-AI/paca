@@ -83,7 +83,7 @@ class CaddyMcpRouteTests(unittest.TestCase):
             with self.subTest(f=f):
                 self.assertEqual(adapt(f, None), adapt(f, "off"))
 
-    def test_on_routes_mcp_before_oauth_and_spa(self):
+    def test_on_routes_mcp_before_the_spa_catch_all(self):
         for f in FILES:
             with self.subTest(f=f):
                 routes = site_routes(adapt(f, "on"))
