@@ -11,6 +11,9 @@ on:
       - "docs/guides/install-skills.md"
       - "deploy/docker-compose.prod.yml"
       - "deploy/caddy/Caddyfile"
+      - "deploy/caddy/Caddyfile.dev"
+      - "deploy/helm/paca/files/Caddyfile"
+      - "scripts/tests/test_caddy_mcp_route.py"
       - ".github/workflows/scripts-pr-ci.yml"
   workflow_dispatch:
 
@@ -33,6 +36,18 @@ jobs:
           fetch-depth: 1
       - name: Check connection preservation and service scaling
         run: python3 scripts/tests/test_external_valkey.py
+
+  caddy-mcp-route:
+    name: Remote MCP gateway route is off by default
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Adapt the three Caddyfiles with MCP_REMOTE unset, off and on
+        run: python3 scripts/tests/test_caddy_mcp_route.py
 
   # ---------------------------------------------------------------------------
   # 1. Lint — shellcheck (preinstalled on the runner image), fast feedback
