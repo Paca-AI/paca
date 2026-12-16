@@ -169,8 +169,12 @@ export class IdDirectory<T> {
 			for (const id of chunk) {
 				if (found.has(id)) continue;
 				// An unknown id read as undefined already; one that resolved
-				// before now reads as gone.
-				if (this.entries.get(id)?.item != null) changed = true;
+				// before now reads as gone. A first-time miss also counts as
+				// changed: `get` answers the same (undefined), but
+				// `isResolved` flips, and subscribers rendering from it must
+				// be told the lookup settled.
+				const existing = this.entries.get(id);
+				if (!existing || existing.item != null) changed = true;
 				this.entries.set(id, { item: null, at: now, itemAt: now });
 			}
 			for (const id of chunk) this.failedAt.delete(id);
