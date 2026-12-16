@@ -22,6 +22,7 @@ import type {
 } from "../../types/index.js";
 import {
 	formatDocument,
+	formatLinkedTaskRef,
 	formatList,
 	formatProject,
 	formatSprint,
@@ -686,5 +687,30 @@ describe("formatToolError", () => {
 			} as any,
 		]);
 		expect(formatToolError(error)).toBe("Invalid arguments:\nname: Required");
+	});
+});
+
+describe("formatLinkedTaskRef", () => {
+	const base = {
+		id: "t-1",
+		task_number: 7,
+		title: "Fix login",
+		importance: 0,
+		assignee_ids: [],
+	};
+
+	it("names a readable task by number and title", () => {
+		expect(formatLinkedTaskRef(base)).toBe("#7 — Fix login (ID: t-1)");
+	});
+
+	it("shows a task the caller may not read as restricted, not as #0", () => {
+		expect(
+			formatLinkedTaskRef({
+				...base,
+				task_number: 0,
+				title: "",
+				restricted: true,
+			}),
+		).toBe("Restricted task (ID: t-1)");
 	});
 });

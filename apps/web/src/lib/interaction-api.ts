@@ -1470,6 +1470,8 @@ export interface LinkedTaskSummary {
 	status_id?: string | null;
 	task_type_id?: string | null;
 	importance: number;
+	/** The caller may not read this task: only `id` is meaningful */
+	restricted?: boolean;
 	assignee_ids: string[];
 }
 

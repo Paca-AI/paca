@@ -1885,7 +1885,8 @@
 				"isDuplicatedBy": "está duplicada por"
 			},
 			"loadMore": "Cargar más enlaces",
-			"loadingMore": "Cargando más…"
+			"loadingMore": "Cargando más…",
+			"restricted": "Tarea restringida"
 		},
 		"attachments": {
 			"title": "Archivos adjuntos",

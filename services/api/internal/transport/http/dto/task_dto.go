@@ -699,6 +699,9 @@ type LinkedTaskSummaryResponse struct {
 	StatusID   *uuid.UUID `json:"status_id,omitempty"`
 	TaskTypeID *uuid.UUID `json:"task_type_id,omitempty"`
 	Importance int        `json:"importance"`
+	// Restricted is true when the caller may not read the task: every other
+	// field is then empty and the task cannot be opened or edited.
+	Restricted bool `json:"restricted"`
 	// AssigneeIDs is always an array, empty when nobody is assigned.
 	AssigneeIDs []uuid.UUID `json:"assignee_ids"`
 }
@@ -736,6 +739,7 @@ func TaskLinkFromEntity(l *taskdom.TaskLink) TaskLinkResponse {
 			StatusID:    l.LinkedTask.StatusID,
 			TaskTypeID:  l.LinkedTask.TaskTypeID,
 			Importance:  l.LinkedTask.Importance,
+			Restricted:  l.LinkedTask.Restricted,
 			AssigneeIDs: append([]uuid.UUID{}, l.LinkedTask.AssigneeIDs...),
 		}
 	}

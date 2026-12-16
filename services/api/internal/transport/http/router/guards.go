@@ -104,6 +104,9 @@ const (
 	// resTaskPositionItems: a bulk task-position write names its tasks in the
 	// body, and each one is authorized individually.
 	resTaskPositionItems = "tasks named in the items of a bulk task-position update"
+	// resTaskLinkTarget: a link request names the task at its other end in the
+	// body, and it must be readable like the task in the path.
+	resTaskLinkTarget = "task named in target_task_id of a task link"
 	// resTaskBulkChange: a bulk task update names its tasks in task_ids, and
 	// each one is authorized as a single update would be, attributes included.
 	resTaskBulkChange = "tasks named in task_ids of a bulk task update, with the attributes it sets"
@@ -196,6 +199,13 @@ func (g guards) TaskChange() func(http.Handler) http.Handler {
 // a bulk task-position update. Declare it after the route's action gate.
 func (g guards) TaskPositionItems() func(http.Handler) http.Handler {
 	return markGate(resTaskPositionItems, httpmw.RequireItemTasks(g.iam, iam.ActionTasksWrite, "projectId"))
+}
+
+// TaskLinkTarget authorizes tasks:read on the task a new link points at, so a
+// member cannot link to (or read the summary of) a task their role hides.
+// Declare it after the route's action gate.
+func (g guards) TaskLinkTarget() func(http.Handler) http.Handler {
+	return markGate(resTaskLinkTarget, httpmw.RequireLinkTarget(g.iam, iam.ActionTasksRead, "projectId"))
 }
 
 // TaskBulkChange authorizes tasks:write on every task named in task_ids of a

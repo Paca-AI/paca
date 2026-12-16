@@ -1924,7 +1924,8 @@
 				"isDuplicatedBy": "дублируется задачей"
 			},
 			"loadMore": "Загрузить ещё связи",
-			"loadingMore": "Загрузка…"
+			"loadingMore": "Загрузка…",
+			"restricted": "Ограниченная задача"
 		},
 		"attachments": {
 			"title": "Вложения",

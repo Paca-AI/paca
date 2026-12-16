@@ -1883,7 +1883,8 @@
 				"isDuplicatedBy": "중복됨"
 			},
 			"loadMore": "링크 더 불러오기",
-			"loadingMore": "더 불러오는 중…"
+			"loadingMore": "더 불러오는 중…",
+			"restricted": "제한된 작업"
 		},
 		"attachments": {
 			"title": "첨부 파일",

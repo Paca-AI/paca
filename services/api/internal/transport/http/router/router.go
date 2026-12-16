@@ -952,7 +952,7 @@ func New(deps Deps) http.Handler {
 					}
 					r.Route("/{taskId}/links", func(r chi.Router) {
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/", deps.Task.ListTaskLinks)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Post("/", deps.Task.CreateTaskLink)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).With(require.TaskLinkTarget()).Post("/", deps.Task.CreateTaskLink)
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Delete("/{linkId}", deps.Task.DeleteTaskLink)
 					})
 

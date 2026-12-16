@@ -1884,7 +1884,8 @@
 				"isDuplicatedBy": "is duplicated by"
 			},
 			"loadMore": "Load more links",
-			"loadingMore": "Loading more…"
+			"loadingMore": "Loading more…",
+			"restricted": "Restricted task"
 		},
 		"attachments": {
 			"title": "Attachments",

@@ -197,6 +197,9 @@ type LinkedTaskSummary struct {
 	StatusID   *uuid.UUID
 	TaskTypeID *uuid.UUID
 	Importance int
+	// Restricted marks a task the caller may not read: only ID is set, so the
+	// link shows that it exists and nothing about the task.
+	Restricted bool
 	// AssigneeIDs is ordered by assignment time. Only the paged link listing
 	// loads it.
 	AssigneeIDs []uuid.UUID
