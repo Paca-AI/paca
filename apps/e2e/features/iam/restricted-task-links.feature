@@ -30,3 +30,13 @@ Feature: Links to tasks a role hides
     Then the sibling's title is visible
     And one "Restricted task" row is shown and the secret title is not
     And clicking the locked row does not leave the task
+
+  Scenario: A member cannot link to a task the role hides
+    When the member links a readable task to the secret task
+    Then the request is refused with 403 and the response does not contain the secret title
+    And linking to an id that does not exist is refused the same way
+    And no link was created
+
+  Scenario: A member can still link to a task the role reads
+    When the member links a readable task to another readable task
+    Then the link is created and the response shows the linked task in full

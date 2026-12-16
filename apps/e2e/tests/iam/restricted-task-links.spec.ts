@@ -67,6 +67,7 @@ test.describe("Links to tasks the role hides", () => {
 	let siblingTask: string;
 	let secretTask: string;
 	let memberName: string;
+	let openSprint: string;
 
 	test.beforeEach(async ({ request, context, playwright }) => {
 		await authRequest(request);
@@ -77,6 +78,7 @@ test.describe("Links to tasks the role hides", () => {
 		projectId = await createProject(request, name("P"));
 		const open = await createSprint(request, projectId, name("OPEN"));
 		const closed = await createSprint(request, projectId, name("CLOSED"));
+		openSprint = open;
 		publicTask = await createTask(request, projectId, "Public task", open);
 		siblingTask = await createTask(request, projectId, "Sibling task", open);
 		secretTask = await createTask(request, projectId, SECRET_TITLE, closed);
@@ -159,6 +161,56 @@ test.describe("Links to tasks the role hides", () => {
 				`${API_URL}/projects/${projectId}/tasks/${publicTask}/links`,
 			);
 			expect(await response.text()).not.toContain("supplier");
+		});
+	});
+
+	test("a member cannot link to a task the role hides", async ({
+		playwright,
+		request,
+	}) => {
+		await asUser(playwright, memberName, async (api) => {
+			const url = `${API_URL}/projects/${projectId}/tasks/${siblingTask}/links`;
+			const hidden = await api.post(url, {
+				data: { target_task_id: secretTask, link_type: "relates_to" },
+			});
+			expect(hidden.status()).toBe(403);
+			expect(await hidden.text()).not.toContain("supplier");
+
+			// A task that does not exist is refused the same way, so the
+			// response cannot be used to probe ids.
+			const missing = await api.post(url, {
+				data: {
+					target_task_id: "00000000-0000-4000-8000-00000000dead",
+					link_type: "relates_to",
+				},
+			});
+			expect(missing.status()).toBe(403);
+		});
+		// Nothing was created: the sibling still has only its link to the public task.
+		const { total_count } = await listLinks(request, projectId, siblingTask);
+		expect(total_count).toBe(1);
+	});
+
+	test("a member can still link to a task the role reads", async ({
+		playwright,
+		request,
+	}) => {
+		const extra = await createTask(
+			request,
+			projectId,
+			"Extra task",
+			openSprint,
+		);
+		await asUser(playwright, memberName, async (api) => {
+			const response = await api.post(
+				`${API_URL}/projects/${projectId}/tasks/${siblingTask}/links`,
+				{ data: { target_task_id: extra, link_type: "relates_to" } },
+			);
+			expect(response.status(), await response.text()).toBe(201);
+			expect(
+				(await dataOf<{ linked_task: { title: string } }>(response)).linked_task
+					.title,
+			).toBe("Extra task");
 		});
 	});
 

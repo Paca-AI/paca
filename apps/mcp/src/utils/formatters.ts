@@ -3,6 +3,7 @@ import type {
 	Attachment,
 	CustomFieldDefinition,
 	Document,
+	LinkedTaskSummary,
 	Project,
 	ProjectMember,
 	Sprint,
@@ -131,6 +132,15 @@ const DISPLAY_LINK_LABELS: Record<string, string> = {
 	duplicates: "Duplicates",
 	is_duplicated_by: "Is duplicated by",
 };
+
+/** One line naming a linked task; a task the caller may not read is only an id. */
+export function formatLinkedTaskRef(
+	t: LinkedTaskSummary | null | undefined,
+): string {
+	if (!t) return "";
+	if (t.restricted) return `Restricted task (ID: ${t.id})`;
+	return `#${t.task_number} — ${t.title} (ID: ${t.id})`;
+}
 
 export function formatTaskDetail(
 	task: Task,
@@ -266,8 +276,7 @@ export function formatTaskDetail(
 		links.forEach((link) => {
 			const label =
 				DISPLAY_LINK_LABELS[link.display_link_type] || link.display_link_type;
-			const t = link.linked_task;
-			const taskRef = t ? `#${t.task_number} — ${t.title} (ID: ${t.id})` : "";
+			const taskRef = formatLinkedTaskRef(link.linked_task);
 			sections.push(`- **${label}:** ${taskRef} *(Link ID: ${link.id})*`);
 		});
 	}

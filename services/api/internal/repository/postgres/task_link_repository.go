@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -57,13 +56,13 @@ func NewTaskLinkRepository(db *sqlx.DB) *TaskLinkRepository {
 	return &TaskLinkRepository{db: db}
 }
 
-// taskLinkSelect lists a task's links with the other task's summary. Every
-// linked task is readable, so it suits callers outside the HTTP scope.
-const taskLinkReadableAll = "TRUE"
-
-const taskLinkSelect = `
+// taskLinkSelect lists a task's links with the other task's summary.
+// readable is a boolean SQL expression, evaluated per link, for whether the
+// caller may read the linked task; "TRUE" for callers outside the HTTP scope.
+func taskLinkSelect(readable string) string {
+	return `
 		SELECT
-		    ` + taskLinkReadableAll + ` AS linked_readable,
+		    ` + readable + ` AS linked_readable,
 		    tl.id,
 		    tl.source_task_id,
 		    tl.target_task_id,
@@ -84,6 +83,7 @@ const taskLinkSelect = `
 		END
 		WHERE (tl.source_task_id = $1 OR tl.target_task_id = $1)
 		  AND linked.deleted_at IS NULL`
+}
 
 func taskLinksFromRows(rows []taskLinkWithTaskRow) ([]*taskdom.TaskLink, error) {
 	links := make([]*taskdom.TaskLink, 0, len(rows))
@@ -108,7 +108,7 @@ func (r *TaskLinkRepository) ListTaskLinks(ctx context.Context, taskID uuid.UUID
 	// The caller sees every link of a task it reads, but only the tasks its
 	// scope allows; the other end of a link it may not read comes back as a
 	// bare reference (see toDomain).
-	readable := taskLinkReadableAll
+	readable := "TRUE"
 	clause, none, err := scopeSQL(ctx, "task", taskScopeColumns, sink)
 	if err != nil {
 		return nil, false, 0, fmt.Errorf("task link repo: list links: %w", err)
@@ -118,7 +118,7 @@ func (r *TaskLinkRepository) ListTaskLinks(ctx context.Context, taskID uuid.UUID
 	} else if clause != "" {
 		readable = `linked.id IN (SELECT tasks.id FROM tasks WHERE ` + clause + `)`
 	}
-	q := strings.Replace(taskLinkSelect, taskLinkReadableAll+" AS linked_readable", readable+" AS linked_readable", 1)
+	q := taskLinkSelect(readable)
 	var total int
 	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM (`+q+`) l`, sink.args...); err != nil {
 		return nil, false, 0, err
@@ -154,7 +154,7 @@ func (r *TaskLinkRepository) ListTaskLinks(ctx context.Context, taskID uuid.UUID
 // not loaded.
 func (r *TaskLinkRepository) ListAllTaskLinks(ctx context.Context, taskID uuid.UUID) ([]*taskdom.TaskLink, error) {
 	var rows []taskLinkWithTaskRow
-	if err := r.db.SelectContext(ctx, &rows, taskLinkSelect+` ORDER BY tl.created_at ASC, tl.id ASC`, taskID.String()); err != nil {
+	if err := r.db.SelectContext(ctx, &rows, taskLinkSelect("TRUE")+` ORDER BY tl.created_at ASC, tl.id ASC`, taskID.String()); err != nil {
 		return nil, err
 	}
 	return taskLinksFromRows(rows)

@@ -2,6 +2,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { PacaAPITaskExtendedClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
+import { formatLinkedTaskRef } from "../utils/formatters.js";
 
 const ListTaskLinksSchema = z.object({
 	projectId: z.string(),
@@ -107,9 +108,7 @@ function formatTaskLink(link: any): string {
 	const label =
 		DISPLAY_LINK_LABELS[link.display_link_type] || link.display_link_type;
 	const task = link.linked_task;
-	const taskRef = task
-		? `#${task.task_number} — ${task.title} (ID: ${task.id})`
-		: link.target_task_id;
+	const taskRef = task ? formatLinkedTaskRef(task) : link.target_task_id;
 	return `- **${label}:** ${taskRef}\n  Link ID: ${link.id}`;
 }
 

@@ -435,7 +435,7 @@ func (noFileAreas) FileNodeArea(context.Context, uuid.UUID) (string, bool, error
 // isAttrsGate reports whether resource names a request-attribute gate, which
 // sits after the route's action gate and authorizes what the request names.
 func isAttrsGate(resource string) bool {
-	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems ||
+	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems || resource == resTaskLinkTarget ||
 		resource == resTaskBulkChange || resource == resTaskBulkItems ||
 		resource == resViewAttrs || resource == resViewReorderItems || resource == resDocView ||
 		resource == resFileDocsArea
