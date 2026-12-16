@@ -52,6 +52,10 @@ import {
 } from "./filesystem-doc-tools.js";
 import { GIT_TOOL_NAMES, getGitTools, handleGitTool } from "./git-tools.js";
 import {
+	getInitiativeTools,
+	handleInitiativeTool,
+} from "./initiative-tools.js";
+import {
 	getProjectMemberTools,
 	getProjectRoleTools,
 	handleProjectMemberTool,
@@ -93,6 +97,7 @@ export function getAllTools(): Tool[] {
 	return [
 		...getProjectTools(),
 		...getProjectActivityTools(),
+		...getInitiativeTools(),
 		...getTaskTools(),
 		...getSprintTools(),
 		...getFilesystemDocTools(),
@@ -154,6 +159,14 @@ export async function handleToolCall(
 		// Project activity log tool
 		if (name === "list_project_activities") {
 			return handleProjectActivityTool(name, args, clients.apiClient);
+		}
+
+		if (
+			name === "list_initiatives" ||
+			name === "get_initiative" ||
+			name === "list_initiative_tasks"
+		) {
+			return await handleInitiativeTool(name, args, clients.apiClient);
 		}
 
 		// Task tools

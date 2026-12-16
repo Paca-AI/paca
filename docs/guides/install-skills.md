@@ -241,6 +241,15 @@ Turns open page comments (annotations from the browser extension, with console e
 
 Audits and sets up how the project models work: task types, statuses, custom fields and views. Proposes the smallest setup that fits, then applies it after confirmation.
 
+### `/paca-initiatives <name or link>`
+
+Reports the success metric and visible work across projects. Ask which tasks contribute to see direct links. If you can read a specific initiative but cannot list the workspace, pass its link or UUID.
+
+```
+/paca-initiatives How is "Reduce latency" tracking against its target?
+/paca-initiatives Which tasks are linked to "Reduce latency"?
+```
+
 ### `/paca-team`
 
 Shows who can do what (members, roles, effective permissions), audits access, and adds, re-roles or removes members after confirmation.

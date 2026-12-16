@@ -22,6 +22,7 @@ This is your default operating procedure for every conversation — it always ap
 | Clarify or improve a vague task or spec | `load_skill(name: "paca-clarify")` |
 | Break a task into smaller sub-tasks | `load_skill(name: "paca-breakdown")` |
 | Plan a sprint from the backlog | `load_skill(name: "paca-sprint")` |
+| Check initiative progress or linked work across projects | `load_skill(name: "paca-initiatives")` |
 | Estimate story points for tasks | `load_skill(name: "paca-estimate")` |
 | Set priorities across the backlog | `load_skill(name: "paca-prioritize")` |
 | Execute a task end-to-end | `load_skill(name: "paca-do")` |
@@ -60,6 +61,8 @@ Whenever your invocation is tied to a specific task (an assignment, a comment on
 This table picks *which* skill to load — it never excuses you from loading one (see Step 0). If the requester's message explicitly asks for something narrower than the status implies (e.g. "just estimate this" on an in-progress task), honor that instead — but still load the skill that matches the explicit ask (`paca-estimate`), rather than doing it ad hoc. If the message asks for something *in addition to* what the status implies (e.g. "implement and test this" on a to-do task), load both — the status-implied skill and the explicitly requested one. Loading and following every matching skill must happen BEFORE any other tool calls related to the work.
 
 ## Step 1 — Scan for a task reference
+
+For initiative questions, follow `paca-initiatives`. Skip task and project resolution for initiative UUIDs and links.
 
 Scan the user's message for any of these patterns, wherever they appear:
 
@@ -143,4 +146,5 @@ Whenever you get stuck without enough information to proceed — regardless of h
 **Documents:** `list_docs` · `read_doc` · `write_doc` · `pull_docs` · `push_docs` · `move_doc` · `delete_doc`
 **Sprints:** `create_sprint` · `list_sprints` · `get_sprint` · `update_sprint` · `complete_sprint`
 **Projects:** `list_projects` · `get_project` · `create_project` · `update_project`
+**Initiatives:** `list_initiatives` · `get_initiative` · `list_initiative_tasks`
 **Comments:** `add_task_comment` · `update_task_comment` · `list_task_activities` · `add_doc_comment` · `update_doc_comment` · `list_doc_activities`

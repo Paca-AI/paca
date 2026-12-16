@@ -19,6 +19,7 @@ If the request clearly matches one of these, let the user know — they'll get a
 | Clarify or improve a vague task or spec | `/paca-clarify #<number>` |
 | Break a task into smaller sub-tasks | `/paca-breakdown #<number>` |
 | Plan a sprint from the backlog | `/paca-sprint` |
+| Check initiative progress or linked work across projects | `/paca-initiatives <name or link>` |
 | Estimate story points for tasks | `/paca-estimate #<number>` |
 | Set priorities across the backlog | `/paca-prioritize` |
 | Execute a task end-to-end | `/paca-do #<number>` |
@@ -41,6 +42,8 @@ If it's a simple or mixed request (e.g. "create a task for X", "what's in the sp
 ---
 
 ## Step 1 — Scan for a task reference
+
+For initiative questions, use `get_initiative` for a known initiative UUID or link. Skip task and project resolution for it.
 
 Scan the user's message for any of these patterns, wherever they appear:
 
@@ -117,4 +120,5 @@ Do not create local files as a fallback.
 **Documents:** `list_docs` · `read_doc` · `write_doc` · `pull_docs` · `push_docs` · `delete_doc`  
 **Sprints:** `create_sprint` · `list_sprints` · `get_sprint` · `update_sprint` · `complete_sprint`  
 **Projects:** `list_projects` · `get_project` · `create_project` · `update_project`  
+**Initiatives:** `list_initiatives` · `get_initiative` · `list_initiative_tasks`
 **Comments:** `add_task_comment` · `update_task_comment` · `list_task_activities`
