@@ -1804,6 +1804,7 @@
 			"taskActions": "タスク操作",
 			"delete": "削除",
 			"closeTaskDetail": "タスク詳細を閉じる",
+			"moreParents": "その他の親タスク",
 			"deleteDialog": {
 				"title": "タスクを削除しますか？",
 				"description": "「{{title}}」とそのすべてのデータが完全に削除されます。この操作は取り消せません。",

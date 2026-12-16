@@ -1806,6 +1806,7 @@
 			"taskActions": "Actions de la tâche",
 			"delete": "Supprimer",
 			"closeTaskDetail": "Fermer le détail de la tâche",
+			"moreParents": "Autres tâches parentes",
 			"deleteDialog": {
 				"title": "Supprimer la tâche ?",
 				"description": "Cette action supprime définitivement « {{title}} » et toutes ses données. Cette action est irréversible.",

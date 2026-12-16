@@ -1805,6 +1805,7 @@
 			"taskActions": "任務操作",
 			"delete": "刪除",
 			"closeTaskDetail": "關閉任務詳細資訊",
+			"moreParents": "更多父任務",
 			"deleteDialog": {
 				"title": "刪除任務？",
 				"description": "這將永久刪除「{{title}}」及其所有資料。此操作無法復原。",

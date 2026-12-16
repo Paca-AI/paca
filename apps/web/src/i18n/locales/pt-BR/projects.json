@@ -1806,6 +1806,7 @@
 			"taskActions": "Ações da tarefa",
 			"delete": "Excluir",
 			"closeTaskDetail": "Fechar detalhe da tarefa",
+			"moreParents": "Mais tarefas pai",
 			"deleteDialog": {
 				"title": "Excluir tarefa?",
 				"description": "Isso exclui permanentemente \"{{title}}\" e todos os seus dados. Esta ação não pode ser desfeita.",

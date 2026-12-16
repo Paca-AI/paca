@@ -31,6 +31,7 @@ import type { Task } from "@/lib/interaction-api";
 import { deleteTask, taskShareUrl } from "@/lib/interaction-api";
 import { cn } from "@/lib/utils";
 import { shortId } from "./helpers";
+import { TaskAncestorCrumbs } from "./task-ancestor-crumbs";
 
 interface TaskHeaderProps {
 	task: Task;
@@ -107,6 +108,9 @@ export function TaskHeader({
 							</>
 						)}
 						<BreadcrumbSeparator />
+						{projectId && (
+							<TaskAncestorCrumbs projectId={projectId} task={task} />
+						)}
 						<BreadcrumbItem className="min-w-0">
 							<BreadcrumbPage className="max-w-36 truncate font-medium">
 								{task.title}
