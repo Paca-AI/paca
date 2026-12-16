@@ -1325,10 +1325,44 @@ func (r *AgentRepository) FindLatestConversationByChatSession(ctx context.Contex
 	return conversationFromRecord(rec), nil
 }
 
-// CreateConversation inserts a new conversation record.
+// CreateConversation inserts a new conversation record. A retry (one with
+// RetryOfConversationID set) is refused with ErrConversationRetryInProgress
+// while another retry of the same conversation is queued or running.
 func (r *AgentRepository) CreateConversation(ctx context.Context, c *agentdom.AgentConversation) error {
+	if c.RetryOfConversationID == nil {
+		return insertConversation(ctx, r.db, c)
+	}
+
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Locking the retried conversation serialises concurrent retries of it, so
+	// the check below also sees a retry inserted by whoever held the lock
+	// before. NO KEY UPDATE leaves inserts that reference the row unblocked.
+	if _, err := tx.ExecContext(ctx,
+		`SELECT 1 FROM agent_conversations WHERE id = $1 FOR NO KEY UPDATE`,
+		c.RetryOfConversationID.String()); err != nil {
+		return err
+	}
+	active, err := hasActiveRetry(ctx, tx, *c.RetryOfConversationID)
+	if err != nil {
+		return err
+	}
+	if active {
+		return agentdom.ErrConversationRetryInProgress
+	}
+	if err := insertConversation(ctx, tx, c); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertConversation(ctx context.Context, db sqlx.ExecerContext, c *agentdom.AgentConversation) error {
 	rec := conversationToRecord(c)
-	_, err := r.db.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO agent_conversations (id, agent_id, project_id, trigger_type, task_id, comment_id, chat_session_id,
 		  triggered_by_member_id, actor_account_id, status, environment_id, environment_folder_id, error_message,
 		  repo_plugin_id, pr_url,
@@ -1543,8 +1577,12 @@ func (r *AgentRepository) FindConversationTrigger(ctx context.Context, id uuid.U
 // HasActiveRetry reports whether a retry of conversationID is still queued
 // or running — see agentdom.Repository.HasActiveRetry.
 func (r *AgentRepository) HasActiveRetry(ctx context.Context, conversationID uuid.UUID) (bool, error) {
+	return hasActiveRetry(ctx, r.db, conversationID)
+}
+
+func hasActiveRetry(ctx context.Context, db sqlx.QueryerContext, conversationID uuid.UUID) (bool, error) {
 	var exists bool
-	err := r.db.GetContext(ctx, &exists, `
+	err := sqlx.GetContext(ctx, db, &exists, `
 		SELECT EXISTS (
 			SELECT 1 FROM agent_conversations
 			WHERE retry_of_conversation_id = $1 AND status IN ('queued', 'running') AND deleted_at IS NULL
