@@ -26,6 +26,7 @@
 #   PACA_API_IMAGE=pacaai/paca-api:1.2.3
 #   PACA_WEB_IMAGE=pacaai/paca-web:1.2.3
 #   PACA_REALTIME_IMAGE=pacaai/paca-realtime:1.2.3
+#   PACA_MCP_IMAGE=pacaai/paca-mcp:1.2.3   (only with the remote-mcp profile)
 #   PACA_AGENT_RUNNER_IMAGE=pacaai/paca-agent-runner:1.2.3
 #
 # ── SSH access (optional) ──────────────────────────────────────────────────────
@@ -285,6 +286,15 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       # Public base URL used by plugins for callback / webhook URLs.
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # Remote MCP sign-in (Claude connectors, #906). Off unless OAUTH_ENABLED=true.
+      # OAUTH_HMAC_SECRET has no default on purpose: generate one per install
+      # (openssl rand -base64 48). PUBLIC_URL must then be https.
+      OAUTH_ENABLED: ${OAUTH_ENABLED:-false}
+      OAUTH_HMAC_SECRET: ${OAUTH_HMAC_SECRET:-}
+      OAUTH_HMAC_SECRET_PREVIOUS: ${OAUTH_HMAC_SECRET_PREVIOUS:-}
+      OAUTH_REDIRECT_URI_ALLOWLIST: ${OAUTH_REDIRECT_URI_ALLOWLIST:-}
+      OAUTH_ACCESS_TOKEN_TTL: ${OAUTH_ACCESS_TOKEN_TTL:-1h}
+      OAUTH_REFRESH_TOKEN_TTL: ${OAUTH_REFRESH_TOKEN_TTL:-720h}
       # Origin Git providers deliver to, when it must differ from PUBLIC_URL.
       GIT_WEBHOOK_PUBLIC_URL: ${GIT_WEBHOOK_PUBLIC_URL:-}
       # "local" keeps plugins in the folders below; "s3" stores them in the
@@ -365,6 +375,27 @@ services:
       api:
         condition: service_healthy
 
+  # ── Remote MCP (optional, off unless the remote-mcp profile is on) ───────────
+  # Serves the MCP server over HTTP for Claude connectors. Start it with
+  # `--profile remote-mcp` (or COMPOSE_PROFILES=remote-mcp) and set
+  # MCP_REMOTE=on so the gateway routes /mcp to it. PUBLIC_URL is required when
+  # you use it (Compose cannot enforce that here without breaking installs that
+  # leave the profile off). No ports: block, deliberately: only the gateway
+  # reaches it. Keep it at one replica: sessions live in this process.
+  mcp-http:
+    image: ${PACA_MCP_IMAGE:-pacaai/paca-mcp:latest}
+    profiles: [remote-mcp]
+    restart: unless-stopped
+    environment:
+      PACA_API_URL: http://api:8080
+      PACA_MCP_PUBLIC_URL: ${PUBLIC_URL:-}
+      PACA_MCP_RESOURCE_METADATA_URL: ${PUBLIC_URL:-}/.well-known/oauth-protected-resource/mcp
+      PACA_MCP_SESSION_IDLE_SECONDS: ${PACA_MCP_SESSION_IDLE_SECONDS:-1800}
+      PACA_MCP_MAX_SESSIONS_PER_KEY: ${PACA_MCP_MAX_SESSIONS_PER_KEY:-10}
+    depends_on:
+      api:
+        condition: service_healthy
+
   # ── Gateway (Caddy reverse proxy) ───────────────────────────────────────────
   gateway:
     image: caddy:2-alpine
@@ -381,6 +412,9 @@ services:
       # /plugins/*, /plugins-mcp/* and /plugins-skills/* to the API instead of
       # serving the plugin folders below.
       PLUGINS_STORE: ${PLUGINS_STORE:-local}
+      # "on" routes /mcp to the mcp-http service. Passed with a default because
+      # Caddy's own {$MCP_REMOTE:off} default ignores a set-but-empty value.
+      MCP_REMOTE: ${MCP_REMOTE:-off}
     volumes:
       # Caddyfile must exist alongside this docker-compose.yml.
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro

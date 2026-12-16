@@ -95,6 +95,30 @@
 	}
 }
 
+# -- Remote MCP route (#906) -----------------------------------------------------
+#
+# Off by default: with MCP_REMOTE unset (or "off") /mcp is not routed and falls
+# through to the web catch-all exactly as before. Set MCP_REMOTE=on, and start
+# the mcp-http service (Compose profile remote-mcp), to send /mcp and
+# /mcp/healthz to apps/mcp's serve-http. flush_interval -1 keeps SSE streams
+# from being buffered. The Compose file always passes MCP_REMOTE, because the
+# {$MCP_REMOTE:off} default does not cover a variable that is set but empty.
+(mcp_route_off) {
+}
+
+(mcp_route_on) {
+	handle /mcp {
+		reverse_proxy mcp-http:3100 {
+			flush_interval -1
+		}
+	}
+	handle /mcp/* {
+		reverse_proxy mcp-http:3100 {
+			flush_interval -1
+		}
+	}
+}
+
 # Pick the local or s3 variant from PLUGINS_STORE ("local" when unset).
 (mcp_skills_routes) {
 	import plugin_mcp_skills_{$PLUGINS_STORE:local}
@@ -136,6 +160,9 @@
 	import plugin_frontend_{$PLUGINS_STORE:local}
 
 	import mcp_skills_routes
+
+	# -- Remote MCP (#906, off unless MCP_REMOTE=on) --------------------------------
+	import mcp_route_{$MCP_REMOTE:off}
 
 	# -- OAuth (remote MCP, #906) --------------------------------------------------
 	#

@@ -68,6 +68,18 @@
 #                                SSH access as above.
 #   PACA_SSH_BASTION_HOST       Only used when enabling SSH access      (default: derived from
 #                                as above.                                the existing PUBLIC_URL)
+#   PACA_REMOTE_MCP             Turn the remote MCP server for Claude    (default: unset, which
+#                                connectors on or off (yes/no). Unset      leaves it exactly as it is)
+#                                never changes it. yes sets MCP_REMOTE=on,
+#                                adds remote-mcp to COMPOSE_PROFILES, sets
+#                                OAUTH_ENABLED=true and generates an
+#                                OAUTH_HMAC_SECRET only if there is none.
+#                                Refused, with nothing changed, unless
+#                                PUBLIC_URL is https (http only on
+#                                localhost) and the target release ships
+#                                the mcp-http service. no undoes that,
+#                                removes the mcp-http container and keeps
+#                                the secret.
 #   PACA_ACKNOWLEDGE_STORAGE_MIGRATION   Proceed even though a real     (default: unset)
 #                                bundled MinIO container still exists (see
 #                                "Storage backend migration" below) — set to
@@ -243,6 +255,152 @@ derive_bare_host() {
     echo "$host"
 }
 
+# ── Remote MCP switch (PACA_REMOTE_MCP=yes|no) ────────────────────────────────
+# Optional and off by default. Nothing below runs unless PACA_REMOTE_MCP is set
+# (or, in install.sh, the question is answered yes). install.sh and upgrade.sh
+# each ship as their own download, so this block is kept identical in both.
+
+# mcp_val FILE VAR
+# Like get_env_var, minus one pair of surrounding quotes.
+mcp_val() {
+    local v
+    v="$(get_env_var "$1" "$2")"
+    v="${v#[\"\']}"
+    v="${v%[\"\']}"
+    printf '%s' "$v"
+}
+
+# env_put FILE VAR VALUE
+# Like upgrade.sh's set_env_var, but rewrites FILE in place so .env keeps its
+# permissions. VALUE goes through the environment because awk -v would
+# interpret backslashes in it.
+env_put() {
+    local file="$1" var="$2" value="$3" tmp
+    tmp="$(mktemp)"
+    if grep -q "^${var}=" "$file"; then
+        VAL="$value" awk -v var="$var" -F= '
+            $1 == var { print var "=" ENVIRON["VAL"]; next }
+            { print }
+        ' "$file" > "$tmp"
+    else
+        cat "$file" > "$tmp"
+        [[ -z "$(tail -c1 "$file")" ]] || echo >> "$tmp"
+        printf '%s=%s\n' "$var" "$value" >> "$tmp"
+    fi
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+}
+
+# mcp_profiles_without LIST
+# A comma-separated COMPOSE_PROFILES value minus remote-mcp. Other profiles
+# are left alone, in their order.
+mcp_profiles_without() {
+    local out="" p IFS=,
+    # shellcheck disable=SC2086
+    for p in $1; do
+        if [[ -n "$p" && "$p" != "remote-mcp" ]]; then out="${out:+$out,}$p"; fi
+    done
+    printf '%s' "$out"
+}
+
+# mcp_is_on FILE: every piece of the switch is set.
+mcp_is_on() {
+    [[ "$(mcp_val "$1" MCP_REMOTE)" == "on" \
+        && "$(mcp_val "$1" OAUTH_ENABLED)" == "true" \
+        && -n "$(mcp_val "$1" OAUTH_HMAC_SECRET)" ]] || return 1
+    case ",$(mcp_val "$1" COMPOSE_PROFILES)," in
+        *,remote-mcp,*) return 0 ;;
+    esac
+    return 1
+}
+
+# mcp_is_off FILE: no piece of the switch is set.
+mcp_is_off() {
+    [[ "$(mcp_val "$1" MCP_REMOTE)" != "on" && "$(mcp_val "$1" OAUTH_ENABLED)" != "true" ]] || return 1
+    case ",$(mcp_val "$1" COMPOSE_PROFILES)," in
+        *,remote-mcp,*) return 1 ;;
+    esac
+    return 0
+}
+
+# mcp_url_ok URL
+# The same rule as the API's OAuth issuer check (services/api config
+# validateOAuthIssuer): an origin over https, or http on a loopback host.
+mcp_url_ok() {
+    local https_re='^https://[^/?#@[:space:]]+/?$'
+    local loopback_re='^http://(localhost|127(\.[0-9]+){3}|\[::1\])(:[0-9]+)?/?$'
+    [[ "$1" =~ $https_re || "$1" =~ $loopback_re ]]
+}
+
+# mcp_preflight URL [ENVFILE]
+# Everything that can stop remote MCP from working is checked here, before any
+# file is changed. Never prints the URL or the secret.
+mcp_preflight() {
+    mcp_url_ok "$1" || die "Cannot enable remote MCP: PUBLIC_URL must be an https origin (for example https://paca.example.com), or http on localhost. The API refuses to start with OAuth on any other URL. Nothing has been changed."
+    if [[ -n "${2:-}" ]]; then
+        local secret
+        secret="$(mcp_val "$2" OAUTH_HMAC_SECRET)"
+        if [[ -n "$secret" ]] && (( ${#secret} < 32 )); then
+            die "Cannot enable remote MCP: OAUTH_HMAC_SECRET in .env is shorter than 32 bytes, which the API rejects. Replace it (openssl rand -base64 48) or remove the line to have one generated. Nothing has been changed."
+        fi
+    fi
+    return 0
+}
+
+# mcp_compose_ok FILE: this release's docker-compose.yml has the mcp-http service.
+mcp_compose_ok() {
+    grep -q '^  mcp-http:' "$1"
+}
+
+# mcp_enable FILE
+# Sets everything remote MCP needs, together. Edits a copy and writes it back
+# once. An existing OAUTH_HMAC_SECRET and PACA_MCP_IMAGE are kept.
+mcp_enable() {
+    local f="$1" tmp secret api rest
+    tmp="$(mktemp)"
+    cat "$f" > "$tmp"
+    secret="$(mcp_val "$f" OAUTH_HMAC_SECRET)"
+    if ! grep -q '^MCP_REMOTE=' "$f"; then
+        [[ -z "$(tail -c1 "$tmp")" ]] || echo >> "$tmp"
+        printf '\n# Remote MCP for Claude connectors. Switch with PACA_REMOTE_MCP=yes|no.\n' >> "$tmp"
+    fi
+    env_put "$tmp" MCP_REMOTE on
+    rest="$(mcp_profiles_without "$(mcp_val "$f" COMPOSE_PROFILES)")"
+    env_put "$tmp" COMPOSE_PROFILES "${rest:+$rest,}remote-mcp"
+    env_put "$tmp" OAUTH_ENABLED true
+    if [[ -z "$secret" ]]; then
+        env_put "$tmp" OAUTH_HMAC_SECRET "$(rand_hex 64)"
+    fi
+    if ! grep -q '^PACA_MCP_IMAGE=' "$f"; then
+        api="$(get_env_var "$f" PACA_API_IMAGE)"
+        [[ "$api" != *:* ]] || env_put "$tmp" PACA_MCP_IMAGE "pacaai/paca-mcp:${api##*:}"
+    fi
+    cat "$tmp" > "$f"
+    rm -f "$tmp"
+    info "Remote MCP is on in .env (MCP_REMOTE, COMPOSE_PROFILES, OAUTH_ENABLED, OAUTH_HMAC_SECRET)."
+    if [[ -z "$secret" ]]; then
+        info "A new OAUTH_HMAC_SECRET was generated and saved in .env. It is not shown here."
+    else
+        info "The existing OAUTH_HMAC_SECRET was kept."
+    fi
+    info "Point a Claude custom connector at $(mcp_val "$f" PUBLIC_URL | sed 's|/$||')/mcp (choose automatic registration)."
+}
+
+# mcp_disable FILE
+# Undoes mcp_enable except for the secret, so turning it on again does not
+# break connections that already exist.
+mcp_disable() {
+    local f="$1" tmp
+    tmp="$(mktemp)"
+    cat "$f" > "$tmp"
+    env_put "$tmp" MCP_REMOTE off
+    env_put "$tmp" COMPOSE_PROFILES "$(mcp_profiles_without "$(mcp_val "$f" COMPOSE_PROFILES)")"
+    env_put "$tmp" OAUTH_ENABLED false
+    cat "$tmp" > "$f"
+    rm -f "$tmp"
+    info "Remote MCP is off in .env. OAUTH_HMAC_SECRET was kept, so turning it on again does not break existing connections."
+}
+
 # ── Version / URL resolution ──────────────────────────────────────────────────
 
 # CD stamps this to the exact tag of the release upgrade.sh ships with (see
@@ -323,6 +481,30 @@ yes_no PROCEED "Proceed with upgrade?" "${PACA_PROCEED:-y}"
 if [[ "$PROCEED" != "yes" ]]; then
     warn "Upgrade cancelled."
     exit 0
+fi
+
+# ── Remote MCP: refuse early, before any file changes ────────────────────────
+
+REMOTE_MCP="$(printf '%s' "${PACA_REMOTE_MCP:-}" | tr '[:upper:]' '[:lower:]')"
+case "$REMOTE_MCP" in
+    y|yes) REMOTE_MCP="yes" ;;
+    n|no)  REMOTE_MCP="no" ;;
+    "")    ;;
+    *)     die "PACA_REMOTE_MCP must be yes or no." ;;
+esac
+if [[ "$REMOTE_MCP" == "yes" ]]; then
+    if ! mcp_is_on .env; then
+        mcp_preflight "$(mcp_val .env PUBLIC_URL)" .env
+    fi
+    # The target release's own compose file is the reliable signal that it
+    # ships the service, so check it before replacing the one in this folder.
+    _mcp_compose="$(mktemp)"
+    download "${RELEASE_BASE}/docker-compose.yml" "$_mcp_compose"
+    if ! mcp_compose_ok "$_mcp_compose"; then
+        rm -f "$_mcp_compose"
+        die "Cannot enable remote MCP: release ${PACA_VERSION} does not include the remote MCP service (no mcp-http in its docker-compose.yml). Upgrade to a release that does (PACA_VERSION=...), or run without PACA_REMOTE_MCP=yes. Nothing has been changed."
+    fi
+    rm -f "$_mcp_compose"
 fi
 
 # ── Storage backend migration ──────────────────────────────────────────────────
@@ -548,7 +730,7 @@ fi
 # deliberately-pinned install onto floating tags, or vice versa.
 if [[ "$PACA_VERSION" != "latest" ]]; then
     backup_env_once
-    for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+    for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_MCP_IMAGE PACA_AGENT_RUNNER_IMAGE; do
         image_name="$(echo "$var" | sed -e 's/^PACA_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
         set_env_var .env "$var" "pacaai/paca-${image_name}:${IMAGE_TAG}"
     done
@@ -561,6 +743,20 @@ if [[ "$PACA_VERSION" != "latest" ]]; then
     info "Pinned image versions in .env to ${IMAGE_TAG}."
 else
     info "Using floating :latest images — no image version changes needed."
+fi
+
+# Remote MCP, only when asked. After the re-pin above so a new PACA_MCP_IMAGE
+# follows the API image's tag.
+if [[ "$REMOTE_MCP" == "yes" ]]; then
+    if mcp_is_on .env; then
+        info "Remote MCP is already on in .env."
+    else
+        backup_env_once
+        mcp_enable .env
+    fi
+elif [[ "$REMOTE_MCP" == "no" ]] && ! mcp_is_off .env; then
+    backup_env_once
+    mcp_disable .env
 fi
 
 # Migrate AGENT_SERVER_IMAGE off an old, OpenHands-based default. Agent
@@ -857,6 +1053,16 @@ fi
 
 # shellcheck disable=SC2086
 $COMPOSE_CMD --env-file .env pull
+
+# Compose leaves a running mcp-http container alone when its profile goes off.
+if [[ "$REMOTE_MCP" == "no" ]]; then
+    if mcp_compose_ok docker-compose.yml; then
+        $COMPOSE_CMD --env-file .env --profile remote-mcp rm -sf mcp-http
+    else
+        # Compose refuses to name a service its file does not have.
+        warn "This release has no mcp-http service. If an old mcp-http container is still running, remove it with docker rm -f."
+    fi
+fi
 
 # --remove-orphans would tear down the MinIO container KEEP_MINIO is
 # deliberately keeping running (it's no longer defined in the compose file

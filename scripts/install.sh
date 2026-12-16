@@ -104,6 +104,14 @@
 #     PACA_SSH_BASTION_PORT_RANGE_END     Only asked when PACA_SSH_BASTION=yes    (default: 2299)
 #     PACA_SSH_BASTION_HOST               Only asked when PACA_SSH_BASTION=yes    (default: PACA_ADDRESS)
 #
+#   Remote MCP (optional; lets Claude connectors reach this Paca at <PUBLIC_URL>/mcp)
+#     PACA_REMOTE_MCP              yes/no                                 (default: no, or what .env
+#                                  already has). yes sets MCP_REMOTE=on, adds remote-mcp to
+#                                  COMPOSE_PROFILES, sets OAUTH_ENABLED=true and generates an
+#                                  OAUTH_HMAC_SECRET if there is none. Needs an https PUBLIC_URL
+#                                  (http only on localhost) and a release that ships the
+#                                  mcp-http service. no undoes that but keeps the secret.
+#
 #   PACA_WEB and PACA_AGENT_RUNNER are also written to .env, so upgrade.sh
 #   can read the choice back and keep these services scaled to 0 automatically
 #   on future upgrades — you won't need to re-pass --scale web=0 / --scale
@@ -278,6 +286,152 @@ download() {
 # kill any `X="$(get_env_var ...)"` assignment, so the miss is swallowed here.
 get_env_var() {
     { grep "^${2}=" "$1" 2>/dev/null || true; } | head -1 | cut -d= -f2-
+}
+
+# ── Remote MCP switch (PACA_REMOTE_MCP=yes|no) ────────────────────────────────
+# Optional and off by default. Nothing below runs unless PACA_REMOTE_MCP is set
+# (or, in install.sh, the question is answered yes). install.sh and upgrade.sh
+# each ship as their own download, so this block is kept identical in both.
+
+# mcp_val FILE VAR
+# Like get_env_var, minus one pair of surrounding quotes.
+mcp_val() {
+    local v
+    v="$(get_env_var "$1" "$2")"
+    v="${v#[\"\']}"
+    v="${v%[\"\']}"
+    printf '%s' "$v"
+}
+
+# env_put FILE VAR VALUE
+# Like upgrade.sh's set_env_var, but rewrites FILE in place so .env keeps its
+# permissions. VALUE goes through the environment because awk -v would
+# interpret backslashes in it.
+env_put() {
+    local file="$1" var="$2" value="$3" tmp
+    tmp="$(mktemp)"
+    if grep -q "^${var}=" "$file"; then
+        VAL="$value" awk -v var="$var" -F= '
+            $1 == var { print var "=" ENVIRON["VAL"]; next }
+            { print }
+        ' "$file" > "$tmp"
+    else
+        cat "$file" > "$tmp"
+        [[ -z "$(tail -c1 "$file")" ]] || echo >> "$tmp"
+        printf '%s=%s\n' "$var" "$value" >> "$tmp"
+    fi
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+}
+
+# mcp_profiles_without LIST
+# A comma-separated COMPOSE_PROFILES value minus remote-mcp. Other profiles
+# are left alone, in their order.
+mcp_profiles_without() {
+    local out="" p IFS=,
+    # shellcheck disable=SC2086
+    for p in $1; do
+        if [[ -n "$p" && "$p" != "remote-mcp" ]]; then out="${out:+$out,}$p"; fi
+    done
+    printf '%s' "$out"
+}
+
+# mcp_is_on FILE: every piece of the switch is set.
+mcp_is_on() {
+    [[ "$(mcp_val "$1" MCP_REMOTE)" == "on" \
+        && "$(mcp_val "$1" OAUTH_ENABLED)" == "true" \
+        && -n "$(mcp_val "$1" OAUTH_HMAC_SECRET)" ]] || return 1
+    case ",$(mcp_val "$1" COMPOSE_PROFILES)," in
+        *,remote-mcp,*) return 0 ;;
+    esac
+    return 1
+}
+
+# mcp_is_off FILE: no piece of the switch is set.
+mcp_is_off() {
+    [[ "$(mcp_val "$1" MCP_REMOTE)" != "on" && "$(mcp_val "$1" OAUTH_ENABLED)" != "true" ]] || return 1
+    case ",$(mcp_val "$1" COMPOSE_PROFILES)," in
+        *,remote-mcp,*) return 1 ;;
+    esac
+    return 0
+}
+
+# mcp_url_ok URL
+# The same rule as the API's OAuth issuer check (services/api config
+# validateOAuthIssuer): an origin over https, or http on a loopback host.
+mcp_url_ok() {
+    local https_re='^https://[^/?#@[:space:]]+/?$'
+    local loopback_re='^http://(localhost|127(\.[0-9]+){3}|\[::1\])(:[0-9]+)?/?$'
+    [[ "$1" =~ $https_re || "$1" =~ $loopback_re ]]
+}
+
+# mcp_preflight URL [ENVFILE]
+# Everything that can stop remote MCP from working is checked here, before any
+# file is changed. Never prints the URL or the secret.
+mcp_preflight() {
+    mcp_url_ok "$1" || die "Cannot enable remote MCP: PUBLIC_URL must be an https origin (for example https://paca.example.com), or http on localhost. The API refuses to start with OAuth on any other URL. Nothing has been changed."
+    if [[ -n "${2:-}" ]]; then
+        local secret
+        secret="$(mcp_val "$2" OAUTH_HMAC_SECRET)"
+        if [[ -n "$secret" ]] && (( ${#secret} < 32 )); then
+            die "Cannot enable remote MCP: OAUTH_HMAC_SECRET in .env is shorter than 32 bytes, which the API rejects. Replace it (openssl rand -base64 48) or remove the line to have one generated. Nothing has been changed."
+        fi
+    fi
+    return 0
+}
+
+# mcp_compose_ok FILE: this release's docker-compose.yml has the mcp-http service.
+mcp_compose_ok() {
+    grep -q '^  mcp-http:' "$1"
+}
+
+# mcp_enable FILE
+# Sets everything remote MCP needs, together. Edits a copy and writes it back
+# once. An existing OAUTH_HMAC_SECRET and PACA_MCP_IMAGE are kept.
+mcp_enable() {
+    local f="$1" tmp secret api rest
+    tmp="$(mktemp)"
+    cat "$f" > "$tmp"
+    secret="$(mcp_val "$f" OAUTH_HMAC_SECRET)"
+    if ! grep -q '^MCP_REMOTE=' "$f"; then
+        [[ -z "$(tail -c1 "$tmp")" ]] || echo >> "$tmp"
+        printf '\n# Remote MCP for Claude connectors. Switch with PACA_REMOTE_MCP=yes|no.\n' >> "$tmp"
+    fi
+    env_put "$tmp" MCP_REMOTE on
+    rest="$(mcp_profiles_without "$(mcp_val "$f" COMPOSE_PROFILES)")"
+    env_put "$tmp" COMPOSE_PROFILES "${rest:+$rest,}remote-mcp"
+    env_put "$tmp" OAUTH_ENABLED true
+    if [[ -z "$secret" ]]; then
+        env_put "$tmp" OAUTH_HMAC_SECRET "$(rand_hex 64)"
+    fi
+    if ! grep -q '^PACA_MCP_IMAGE=' "$f"; then
+        api="$(get_env_var "$f" PACA_API_IMAGE)"
+        [[ "$api" != *:* ]] || env_put "$tmp" PACA_MCP_IMAGE "pacaai/paca-mcp:${api##*:}"
+    fi
+    cat "$tmp" > "$f"
+    rm -f "$tmp"
+    info "Remote MCP is on in .env (MCP_REMOTE, COMPOSE_PROFILES, OAUTH_ENABLED, OAUTH_HMAC_SECRET)."
+    if [[ -z "$secret" ]]; then
+        info "A new OAUTH_HMAC_SECRET was generated and saved in .env. It is not shown here."
+    else
+        info "The existing OAUTH_HMAC_SECRET was kept."
+    fi
+    info "Point a Claude custom connector at $(mcp_val "$f" PUBLIC_URL | sed 's|/$||')/mcp (choose automatic registration)."
+}
+
+# mcp_disable FILE
+# Undoes mcp_enable except for the secret, so turning it on again does not
+# break connections that already exist.
+mcp_disable() {
+    local f="$1" tmp
+    tmp="$(mktemp)"
+    cat "$f" > "$tmp"
+    env_put "$tmp" MCP_REMOTE off
+    env_put "$tmp" COMPOSE_PROFILES "$(mcp_profiles_without "$(mcp_val "$f" COMPOSE_PROFILES)")"
+    env_put "$tmp" OAUTH_ENABLED false
+    cat "$tmp" > "$f"
+    rm -f "$tmp"
+    info "Remote MCP is off in .env. OAUTH_HMAC_SECRET was kept, so turning it on again does not break existing connections."
 }
 
 # ── Version / URL resolution ──────────────────────────────────────────────────
@@ -810,6 +964,26 @@ if [[ "$INCLUDE_AGENT_RUNNER" == "yes" ]]; then
     fi
 fi
 
+# ── Remote MCP (optional) ─────────────────────────────────────────────────────
+
+heading "Remote MCP (optional)"
+
+echo "  Lets Claude connectors reach this Paca at <public URL>/mcp and sign in"
+echo "  through it. Needs a public https URL. Off by default."
+echo ""
+
+# The answer defaults to PACA_REMOTE_MCP, else to what a kept .env already has,
+# so pressing Enter (or PACA_YES=1) never turns it on or off by itself.
+MCP_DEFAULT="n"
+case "$(printf '%s' "${PACA_REMOTE_MCP:-}" | tr '[:upper:]' '[:lower:]')" in
+    y|yes) MCP_DEFAULT="y" ;;
+    n|no)  MCP_DEFAULT="n" ;;
+    "")    if [[ -f .env ]] && ! mcp_is_off .env; then MCP_DEFAULT="y"; fi ;;
+    *)     die "PACA_REMOTE_MCP must be yes or no." ;;
+esac
+WANT_MCP="no"
+yes_no WANT_MCP "Enable remote MCP for Claude connectors?" "$MCP_DEFAULT"
+
 # ── Download release assets ───────────────────────────────────────────────────
 
 heading "Downloading release assets"
@@ -828,6 +1002,22 @@ else
     download "${RELEASE_BASE}/Caddyfile" caddy/Caddyfile
 fi
 
+if [[ "$WANT_MCP" == "yes" ]] && ! mcp_compose_ok docker-compose.yml; then
+    die "Cannot enable remote MCP: this release's docker-compose.yml does not include the remote MCP service (no mcp-http). Use a release that includes it (PACA_VERSION), or answer no. Nothing has been changed in .env."
+fi
+
+# mcp_preflight_install
+# Refuses before .env is touched or moved aside.
+mcp_preflight_install() {
+    [[ "$WANT_MCP" == "yes" ]] || return 0
+    if [[ "$KEEP_ENV" == "yes" ]]; then
+        if mcp_is_on .env; then return 0; fi
+        mcp_preflight "$(mcp_val .env PUBLIC_URL)" .env
+    else
+        mcp_preflight "$PUBLIC_URL"
+    fi
+}
+
 # ── Generate .env ─────────────────────────────────────────────────────────────
 
 heading "Generating .env"
@@ -836,6 +1026,7 @@ if [[ -f .env ]]; then
     warn ".env already exists."
     KEEP_ENV="yes"
     yes_no KEEP_ENV "Keep existing .env?" "y"
+    mcp_preflight_install
     if [[ "$KEEP_ENV" == "yes" ]]; then
         warn "Keeping existing .env. Delete it and re-run to regenerate."
     else
@@ -845,6 +1036,7 @@ if [[ -f .env ]]; then
     fi
 else
     KEEP_ENV="no"
+    mcp_preflight_install
 fi
 
 if [[ "$KEEP_ENV" == "yes" && -z "$(get_env_var .env VALKEY_PASSWORD)" ]]; then
@@ -869,6 +1061,7 @@ if [[ "$KEEP_ENV" == "no" ]]; then
 PACA_API_IMAGE=pacaai/paca-api:${IMAGE_TAG}
 PACA_WEB_IMAGE=pacaai/paca-web:${IMAGE_TAG}
 PACA_REALTIME_IMAGE=pacaai/paca-realtime:${IMAGE_TAG}
+PACA_MCP_IMAGE=pacaai/paca-mcp:${IMAGE_TAG}
 PACA_AGENT_RUNNER_IMAGE=pacaai/paca-agent-runner:${IMAGE_TAG}
 
 ENVIRONMENT=production
@@ -963,6 +1156,18 @@ EOF
     info ".env written."
 fi
 
+MCP_REMOVE=0
+if [[ "$WANT_MCP" == "yes" ]]; then
+    if mcp_is_on .env; then
+        info "Remote MCP is already on in .env."
+    else
+        mcp_enable .env
+    fi
+elif ! mcp_is_off .env; then
+    mcp_disable .env
+    MCP_REMOVE=1
+fi
+
 # Read the effective file after the keep-existing-.env decision, not the
 # installer's tentative choice. Empty quoted values also mean bundled Valkey.
 SCALE_VALKEY=""
@@ -986,6 +1191,9 @@ echo -e "  ${BOLD}Backups     ${RESET}$( [[ -n "$SCALE_DB_BACKUP" ]] && echo "Di
 echo -e "  ${BOLD}Storage     ${RESET}$( [[ "$STORAGE_PROVIDER" == "s3" ]] && echo "AWS S3 (${STORAGE_BUCKET})" || echo "Self-hosted RustFS" )"
 echo -e "  ${BOLD}Web app     ${RESET}$( [[ -n "$SCALE_WEB" ]] && echo "External / CDN (container skipped)" || echo "Bundled container" )"
 echo -e "  ${BOLD}Agent Runner${RESET}$( [[ -n "$SCALE_AGENT_RUNNER" ]] && echo "Disabled" || echo "Enabled" )"
+if mcp_is_on .env; then
+    echo -e "  ${BOLD}Remote MCP  ${RESET}Enabled ($(mcp_val .env PUBLIC_URL)/mcp)"
+fi
 echo -e "  ${BOLD}Admin user  ${RESET}${ADMIN_USERNAME}"
 echo ""
 
@@ -997,6 +1205,9 @@ if [[ "$START" != "yes" ]]; then
     warn "Installation files are ready. Start Paca manually with:"
     echo ""
     bold "  cd $(pwd)"
+    if [[ "$MCP_REMOVE" == "1" ]]; then
+        bold "  ${COMPOSE_CMD} --env-file .env --profile remote-mcp rm -sf mcp-http"
+    fi
     bold "  ${COMPOSE_CMD} --env-file .env up -d ${SCALE_POSTGRES} ${SCALE_VALKEY} ${SCALE_DB_BACKUP} ${SCALE_RUSTFS} ${SCALE_WEB} ${SCALE_AGENT_RUNNER} --pull always"
     echo ""
     exit 0
@@ -1029,6 +1240,16 @@ if [[ "$INCLUDE_AGENT_RUNNER" != "no" ]]; then
     _agent_server_image="${_agent_server_image:-ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}}"
     info "Pre-pulling agent-server image (${_agent_server_image})..."
     docker pull "$_agent_server_image" || warn "Could not pre-pull ${_agent_server_image} — agent-runner will pull it on first use instead."
+fi
+
+# Compose leaves a running mcp-http container alone when its profile goes off.
+if [[ "$MCP_REMOVE" == "1" ]]; then
+    if mcp_compose_ok docker-compose.yml; then
+        $COMPOSE_CMD --env-file .env --profile remote-mcp rm -sf mcp-http
+    else
+        # Compose refuses to name a service its file does not have.
+        warn "This release has no mcp-http service. If an old mcp-http container is still running, remove it with docker rm -f."
+    fi
 fi
 
 SCALE_OPTS=()

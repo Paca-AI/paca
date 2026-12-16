@@ -156,6 +156,15 @@ services:
       AI_AGENT_INTERNAL_KEY: dev-internal-key-change-in-production
       # Public base URL used by plugins to generate callback/webhook URLs.
       PUBLIC_URL: ${PUBLIC_HOST:-http://localhost}
+      # Remote MCP sign-in (Claude connectors, #906). Off unless OAUTH_ENABLED=true.
+      # OAUTH_HMAC_SECRET has no default on purpose: generate one per install
+      # (openssl rand -base64 48). PUBLIC_URL must then be https.
+      OAUTH_ENABLED: ${OAUTH_ENABLED:-false}
+      OAUTH_HMAC_SECRET: ${OAUTH_HMAC_SECRET:-}
+      OAUTH_HMAC_SECRET_PREVIOUS: ${OAUTH_HMAC_SECRET_PREVIOUS:-}
+      OAUTH_REDIRECT_URI_ALLOWLIST: ${OAUTH_REDIRECT_URI_ALLOWLIST:-}
+      OAUTH_ACCESS_TOKEN_TTL: ${OAUTH_ACCESS_TOKEN_TTL:-1h}
+      OAUTH_REFRESH_TOKEN_TTL: ${OAUTH_REFRESH_TOKEN_TTL:-720h}
       # Purely descriptive — services/api never itself publishes any
       # environment port, it only echoes these back via GET
       # /environments/config so the web app's Connect page can show a real
@@ -261,6 +270,9 @@ services:
       # /plugins/*, /plugins-mcp/* and /plugins-skills/* to the API instead of
       # serving the plugin folders below.
       PLUGINS_STORE: ${PLUGINS_STORE:-local}
+      # "on" routes /mcp to the mcp-http service. Passed with a default because
+      # Caddy's own {$MCP_REMOTE:off} default ignores a set-but-empty value.
+      MCP_REMOTE: ${MCP_REMOTE:-off}
     volumes:
       - ./caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
       # Frontend plugin store — built JS bundles, served at /plugins/.
@@ -328,6 +340,28 @@ services:
       timeout: 5s
       retries: 30
       start_period: 120s
+
+  # Remote MCP over HTTP (optional: `--profile remote-mcp`, plus MCP_REMOTE=on
+  # for the gateway). Runs the build the `mcp` watcher writes, so it needs
+  # that service healthy first. It does not restart on source changes: run
+  # `docker compose restart mcp-http` after a rebuild. No ports: block, the
+  # gateway reaches it.
+  mcp-http:
+    image: node:22-alpine
+    profiles: [remote-mcp]
+    working_dir: /workspace
+    command: node build/index.js serve-http
+    user: node
+    volumes:
+      - ../apps/mcp:/workspace:ro
+    environment:
+      PACA_API_URL: http://api:8080
+      PACA_MCP_HTTP_HOST: 0.0.0.0
+      PACA_MCP_PUBLIC_URL: ${PUBLIC_HOST:-http://localhost}
+      PACA_MCP_RESOURCE_METADATA_URL: ${PUBLIC_HOST:-http://localhost}/.well-known/oauth-protected-resource/mcp
+    depends_on:
+      mcp:
+        condition: service_healthy
 
   # Go service that runs llm- and acp-type agent conversations. Mirrors
   # services/api's air-based
