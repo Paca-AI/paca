@@ -54,3 +54,37 @@ jobs:
 
       - name: Run tests
         run: bun run test
+
+  mcp-image:
+    name: Build and smoke-test the MCP Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Build Docker image
+        run: docker build -t paca-mcp-ci apps/mcp
+
+      - name: Smoke test serve-http
+        run: |
+          set -euo pipefail
+          docker run -d --name mcp-smoke -p 127.0.0.1:3100:3100 paca-mcp-ci
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:3100/mcp/healthz >/dev/null && break
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/mcp/healthz)" = 200
+          curl -si -X POST http://127.0.0.1:3100/mcp | tee /dev/stderr | head -1 | grep -q ' 401 '
+          curl -si -X POST http://127.0.0.1:3100/mcp | grep -qi '^www-authenticate: bearer'
+          test "$(docker exec mcp-smoke id -u)" != 0
+          start=$(date +%s)
+          docker stop -t 10 mcp-smoke
+          test $(( $(date +%s) - start )) -lt 10
+          test "$(docker inspect -f '{{.State.ExitCode}}' mcp-smoke)" = 0
+
+      - name: Smoke test the stdio entry
+        run: docker run --rm paca-mcp-ci node build/index.js --version
