@@ -5,27 +5,17 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, Pencil, Play, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertCircle, CheckCircle2, Pencil, Play } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EditSprintDialog } from "@/components/projects/interactions/edit-sprint-dialog";
 import { InteractionLayout } from "@/components/projects/interactions/interaction-layout";
 import { parseInteractionSearch } from "@/components/projects/interactions/quick-filters";
-import { SprintFormModal } from "@/components/projects/interactions/sprint-form-modal";
 import { SprintStatusBadge } from "@/components/projects/interactions/sprint-status-badge";
 import { StartSprintModal } from "@/components/projects/interactions/start-sprint-modal";
 import { ReportIssueButton } from "@/components/report-issue-button";
 import { InlineNotice } from "@/components/shared/inline-notice";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -42,7 +32,6 @@ import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { formatDate } from "@/lib/format-date";
 import {
 	completeSprint,
-	deleteSprint,
 	listSprints,
 	sprintQueryOptions,
 	sprintsInfiniteQueryOptions,
@@ -116,24 +105,6 @@ function SprintPage() {
 	const [startSprintError, setStartSprintError] = useState<string | null>(null);
 
 	const [editOpen, setEditOpen] = useState(false);
-	const [editError, setEditError] = useState<string | null>(null);
-
-	const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-
-	// Register a document-level keydown listener while the delete-confirmation
-	// modal is open so Escape works regardless of which element currently has
-	// focus (mirrors SprintFormModal's own such fallback for the edit dialog
-	// stacked underneath it — SprintFormModal suppresses its own Escape
-	// handling via `suppressEscape` while this one is open, so only the
-	// topmost dialog ever closes).
-	useEffect(() => {
-		if (!deleteConfirmOpen) return;
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") setDeleteConfirmOpen(false);
-		};
-		document.addEventListener("keydown", handleKeyDown);
-		return () => document.removeEventListener("keydown", handleKeyDown);
-	}, [deleteConfirmOpen]);
 
 	const doneStatusIds = taskStatuses
 		.filter((s) => s.category === "done")
@@ -205,22 +176,6 @@ function SprintPage() {
 		},
 	});
 
-	const updateSprintMutation = useMutation({
-		meta: { success: "updated", subject: "sprint" },
-		mutationFn: (payload: UpdateSprintPayload) =>
-			updateSprint(projectId, sprintId, payload),
-		onSuccess: () => {
-			qc.invalidateQueries({ queryKey: ["projects", projectId, "sprints"] });
-			qc.invalidateQueries({
-				queryKey: ["projects", projectId, "sprints", sprintId],
-			});
-			setEditError(null);
-		},
-		onError: () => {
-			setEditError(t("layout.sprintDetail.editSprintModal.error"));
-		},
-	});
-
 	// Starting reuses the update endpoint but reports "started", and the start
 	// modal shows its own inline error.
 	const startSprintMutation = useMutation({
@@ -232,31 +187,6 @@ function SprintPage() {
 			qc.invalidateQueries({
 				queryKey: ["projects", projectId, "sprints", sprintId],
 			});
-		},
-	});
-
-	const deleteSprintMutation = useMutation({
-		meta: { success: "deleted", subject: "sprint" },
-		mutationFn: () => deleteSprint(projectId, sprintId),
-		onSuccess: () => {
-			qc.invalidateQueries({ queryKey: ["projects", projectId, "sprints"] });
-			qc.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] });
-			// Drop the deleted sprint's own cached detail/tasks queries so the
-			// still-warm cache (30s/15s staleTime) can't render a phantom sprint
-			// if its URL is revisited before the loader's 404 → backlog redirect.
-			qc.removeQueries({
-				queryKey: ["projects", projectId, "sprints", sprintId],
-			});
-			setDeleteConfirmOpen(false);
-			setEditOpen(false);
-			navigate({
-				to: "/projects/$projectId/interactions/backlog",
-				params: { projectId },
-			});
-		},
-		onError: () => {
-			setDeleteConfirmOpen(false);
-			setEditError(t("layout.sprintDetail.editSprintModal.deleteError"));
 		},
 	});
 
@@ -308,10 +238,7 @@ function SprintPage() {
 							<>
 								<button
 									type="button"
-									onClick={() => {
-										setEditError(null);
-										setEditOpen(true);
-									}}
+									onClick={() => setEditOpen(true)}
 									className="flex items-center gap-1.5 rounded-lg border border-border/50 bg-muted/10 px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted/30 hover:text-foreground transition-all duration-150"
 								>
 									<Pencil className="size-3.5 shrink-0" />
@@ -363,17 +290,17 @@ function SprintPage() {
 				otherActiveSprint={otherActiveSprint}
 				errorMessage={startSprintError}
 			/>
-			<SprintFormModal
-				mode="edit"
+			<EditSprintDialog
+				projectId={projectId}
 				sprint={sprint}
 				open={editOpen}
 				onOpenChange={setEditOpen}
-				onSubmit={async (_sid, payload) => {
-					await updateSprintMutation.mutateAsync(payload);
-				}}
-				errorMessage={editError}
-				onDelete={() => setDeleteConfirmOpen(true)}
-				suppressEscape={deleteConfirmOpen}
+				onDeleted={() =>
+					navigate({
+						to: "/projects/$projectId/interactions/backlog",
+						params: { projectId },
+					})
+				}
 			/>
 			{/* Complete Sprint Modal */}
 			<Dialog open={completeOpen} onOpenChange={setCompleteOpen}>
@@ -471,36 +398,6 @@ function SprintPage() {
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-			{/* Delete Sprint Confirmation Modal */}
-			<AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle className="font-[Syne] text-lg font-bold tracking-tight">
-							{t("layout.sprintDetail.deleteSprintModal.title")}
-						</AlertDialogTitle>
-						<AlertDialogDescription>
-							{t("layout.sprintDetail.deleteSprintModal.message", {
-								name: sprint.name,
-							})}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>
-							{t("layout.sprintDetail.deleteSprintModal.cancel")}
-						</AlertDialogCancel>
-						<AlertDialogAction
-							variant="destructive"
-							onClick={() => deleteSprintMutation.mutate()}
-							disabled={deleteSprintMutation.isPending}
-						>
-							<Trash2 data-icon="inline-start" />
-							{deleteSprintMutation.isPending
-								? t("layout.sprintDetail.deleteSprintModal.deleting")
-								: t("layout.sprintDetail.deleteSprintModal.confirm")}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
 		</>
 	);
 }

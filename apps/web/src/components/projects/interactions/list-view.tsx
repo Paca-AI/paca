@@ -78,6 +78,8 @@ export interface ListViewProps {
 		payload: SprintFormPayload,
 	) => Promise<void>;
 	onCreateSprint?: () => void;
+	/** Whether the sprint groups' headers offer editing their sprint. */
+	canEditSprint?: boolean;
 	/** Opens the delete-confirmation dialog — Mod+Backspace shortcut. */
 	onDeleteTask?: (taskId: string) => void;
 	onCollapseChange?: (collapsedColumns: string[]) => void;
@@ -129,6 +131,7 @@ export function ListView({
 	sprintsPagination,
 	onStartSprint,
 	onCreateSprint,
+	canEditSprint,
 	onDeleteTask,
 	onCollapseChange,
 	childFilters,
@@ -353,6 +356,7 @@ export function ListView({
 						}
 						onStartSprint={onStartSprint}
 						onCreateSprint={onCreateSprint}
+						canEditSprint={canEditSprint}
 						columnBy={columnBy}
 						onCollapseChange={
 							onCollapseChange

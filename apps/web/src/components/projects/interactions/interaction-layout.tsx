@@ -2719,6 +2719,7 @@ export function InteractionLayout({
 									? handleNewSprint
 									: undefined
 							}
+							canEditSprint={context === "backlog" && canManageSprints}
 							onCollapseChange={
 								isRealView && activeView
 									? (columns) =>
