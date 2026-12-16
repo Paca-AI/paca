@@ -382,7 +382,8 @@ var roleRoutes = map[string]string{
 
 // assignGates pins exactly which routes carry the role-assignment gate
 // (roles:assign on the resource of each role added or removed) and in which
-// scope. Every route that changes who holds a role must be listed.
+// scope. Every route that changes who holds a role must be listed. A route
+// with several gates lists them comma-joined, in declaration order.
 var assignGates = map[string]string{
 	"PUT /api/v1/admin/users/{userId}/roles":                              resAssignRoles,
 	"PUT /api/v1/admin/service-accounts/{serviceAccountId}/roles":         resAssignRoles,
@@ -390,8 +391,8 @@ var assignGates = map[string]string{
 	"POST /api/v1/admin/service-accounts/{serviceAccountId}/api-keys":     resAssignRoles,
 	"POST /api/v1/admin/agents/{agentId}/acp-bridge-token":                resAssignRoles,
 	"POST /api/v1/admin/agents/{agentId}/mcp-agent-key":                   resAssignRoles,
-	"POST /api/v1/projects/{projectId}/agents/{agentId}/acp-bridge-token": resAssignRoles,
-	"POST /api/v1/projects/{projectId}/agents/{agentId}/mcp-agent-key":    resAssignRoles,
+	"POST /api/v1/projects/{projectId}/agents/{agentId}/acp-bridge-token": resAssignRoles + "," + resAssignProjectRoles,
+	"POST /api/v1/projects/{projectId}/agents/{agentId}/mcp-agent-key":    resAssignRoles + "," + resAssignProjectRoles,
 	"PUT /api/v1/projects/{projectId}/members/{memberId}/roles":           resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/members/":                          resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/agents/":                           resAssignProjectRoles,
@@ -417,6 +418,10 @@ func (noRoleAttachments) AgentRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, 
 }
 
 func (noRoleAttachments) MemberRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noRoleAttachments) ProjectAgentRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
 	return nil, nil
 }
 
@@ -609,7 +614,7 @@ func TestRouteCoverage_AssignGates(t *testing.T) {
 		if ok {
 			seen[rt.key()] = true
 		}
-		if ok != (len(got) > 0) || (ok && (len(got) != 1 || got[0] != want)) {
+		if ok != (len(got) > 0) || (ok && strings.Join(got, ",") != want) {
 			t.Errorf("%s: assignment gates %v, want [%s]", rt.key(), got, want)
 		}
 	}

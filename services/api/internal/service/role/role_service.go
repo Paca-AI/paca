@@ -286,6 +286,20 @@ func (s *Service) ListMemberRoles(ctx context.Context, projectID, memberID uuid.
 	return s.repo.ListAttached(ctx, m.AccountID, &projectID)
 }
 
+// ListProjectAgentRoles returns the roles the agent holds inside the project:
+// what a credential for it would act with there. An agent that holds none in
+// it, or is not visible in it, yields an empty set.
+func (s *Service) ListProjectAgentRoles(ctx context.Context, projectID, agentID uuid.UUID) ([]*roledom.Role, error) {
+	ok, err := s.repo.ProjectExists(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, roledom.ErrProjectNotFound
+	}
+	return s.repo.ListAttached(ctx, agentID, &projectID)
+}
+
 // ReplaceMemberRoles implements roledom.Service.
 func (s *Service) ReplaceMemberRoles(ctx context.Context, projectID, memberID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*roledom.Role, error) {
 	m, err := s.member(ctx, projectID, memberID)

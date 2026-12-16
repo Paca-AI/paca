@@ -393,6 +393,15 @@ func (g guards) HoldGlobalAgentRoles() func(http.Handler) http.Handler {
 	return markGate(resAssignRoles, httpmw.RequireHoldsTargetRoles(g.iam, httpmw.AgentRolesTarget(g.roleAttachments, "agentId")))
 }
 
+// HoldProjectAgentRoles gates minting a credential for an agent inside a
+// project: the caller must be allowed to assign every role the agent holds in
+// that project ("project/{projectId}/role/{roleId}"), or agents:write alone
+// would let a project Editor borrow the authority of a project Admin agent.
+// Declare it after HoldGlobalAgentRoles, which covers the platform roles.
+func (g guards) HoldProjectAgentRoles() func(http.Handler) http.Handler {
+	return markGate(resAssignProjectRoles, httpmw.RequireHoldsTargetRoles(g.iam, httpmw.ProjectAgentRolesTarget(g.roleAttachments, "projectId", "agentId")))
+}
+
 // AssignUserRoles is the assignment gate of PUT /admin/users/{userId}/roles:
 // roles:assign on "role/{roleId}" for each role added to or removed from the
 // user (see httpmw.RequireAssignRoles). Declare it after the route's other gates.

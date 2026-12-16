@@ -1083,9 +1083,9 @@ func New(deps Deps) http.Handler {
 						}
 
 						// ACP local bridge
-						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles()).Post("/{agentId}/acp-bridge-token", deps.Agent.GenerateACPBridgeToken)
+						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles(), require.HoldProjectAgentRoles()).Post("/{agentId}/acp-bridge-token", deps.Agent.GenerateACPBridgeToken)
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/acp-bridge-status", deps.Agent.GetACPBridgeStatus)
-						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles()).Post("/{agentId}/mcp-agent-key", deps.Agent.GenerateAgentMCPKey)
+						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles(), require.HoldProjectAgentRoles()).Post("/{agentId}/mcp-agent-key", deps.Agent.GenerateAgentMCPKey)
 
 						// Provider CLI — Write, not Read: it runs a live probe inside the
 						// agent's environment and persists cli_login_verified_at.
