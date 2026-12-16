@@ -93,6 +93,9 @@ export function DocumentPane({
 		dirtyRef.current = value;
 		setDirtyState(value);
 	}, []);
+	// Counts edits, so a save that finishes can tell whether the person typed
+	// since it was sent (then the text is still not saved).
+	const editsRef = useRef(0);
 	const editorRef = useRef<DocEditorHandle>(null);
 	// The content save still in flight, if any (never rejects).
 	const saveInFlightRef = useRef<Promise<void> | null>(null);
@@ -193,6 +196,8 @@ export function DocumentPane({
 			docId: string;
 			content: unknown[] | null;
 			saver: Saver;
+			/** editsRef when the request was made. */
+			edits: number;
 			/** The outside change the person chose their version over. */
 			keepMine?: Document;
 		}) =>
@@ -201,6 +206,11 @@ export function DocumentPane({
 				: vars.saver.save(vars.content),
 		onSuccess: (updated, vars) => {
 			closeConflictToast(vars.docId);
+			// A conflict reported after this save was queued left "Unsaved" up;
+			// this save carries the text, unless the person typed since.
+			if (vars.docId === docIdRef.current && vars.edits === editsRef.current) {
+				setDirty(false);
+			}
 			qc.setQueryData(docQueryKeys.detail(projectId, vars.docId), updated);
 			invalidateDocLists(updated.folder_id);
 		},
@@ -226,7 +236,11 @@ export function DocumentPane({
 						actionProps: {
 							children: t("docs.editorPage.conflict.keepMine"),
 							onClick: () =>
-								updateMutation.mutate({ ...vars, keepMine: err.server }),
+								updateMutation.mutate({
+									...vars,
+									edits: editsRef.current,
+									keepMine: err.server,
+								}),
 						},
 					}),
 				);
@@ -294,7 +308,12 @@ export function DocumentPane({
 			// Errors are handled by the mutation's onError; this promise only
 			// tells the lock when the save has settled.
 			const settled = updateMutation
-				.mutateAsync({ docId, content: blocks, saver })
+				.mutateAsync({
+					docId,
+					content: blocks,
+					saver,
+					edits: editsRef.current,
+				})
 				.then(
 					() => undefined,
 					() => undefined,
@@ -311,6 +330,7 @@ export function DocumentPane({
 
 	const handleEditorDirtyChange = useCallback(
 		(isDirty: boolean) => {
+			if (isDirty) editsRef.current++;
 			setDirty(isDirty);
 		},
 		[setDirty],

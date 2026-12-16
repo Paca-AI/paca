@@ -51,7 +51,10 @@ vi.mock("./doc-activity-pane", () => ({ DocActivityPane: () => null }));
 vi.mock("./managed-copy-banner", () => ({ ManagedCopyBanner: () => null }));
 vi.mock("./doc-editor", () => ({
 	DocEditor: forwardRef(function FakeEditor(
-		props: { onSave?: (b: unknown[] | null) => void },
+		props: {
+			onSave?: (b: unknown[] | null) => void;
+			onDirtyChange?: (dirty: boolean) => void;
+		},
 		ref,
 	) {
 		// biome-ignore lint/correctness/useExhaustiveDependencies: fires once on mount
@@ -68,12 +71,17 @@ vi.mock("./doc-editor", () => ({
 			saveFailed: m.saveFailed,
 		}));
 		return (
-			<button
-				type="button"
-				onClick={() => props.onSave?.(m.editorBlocks() as unknown[])}
-			>
-				save-now
-			</button>
+			<>
+				<button
+					type="button"
+					onClick={() => props.onSave?.(m.editorBlocks() as unknown[])}
+				>
+					save-now
+				</button>
+				<button type="button" onClick={() => props.onDirtyChange?.(true)}>
+					type-now
+				</button>
+			</>
 		);
 	}),
 }));
@@ -339,6 +347,69 @@ describe("DocumentPane content save", () => {
 		vi.useRealTimers();
 		await waitFor(() => expect(m.toastAdd).toHaveBeenCalledTimes(2));
 		expect(m.toastClose).not.toHaveBeenCalledWith("toast-1");
+	});
+
+	it("shows Saved once Keep my version has saved the open doc", async () => {
+		await conflict();
+		m.updateDocument.mockResolvedValueOnce(doc([para("mine")], "h10"));
+		await act(async () => onClickOf(0)());
+		await waitFor(() => expect(screen.getByText(/^saved$/i)).toBeTruthy());
+		expect(screen.queryByText(/unsaved/i)).toBeNull();
+	});
+
+	it("keeps text typed while Keep my version is saving unsaved, and saves it", async () => {
+		await conflict();
+		let finish: (d: unknown) => void = () => {};
+		m.updateDocument.mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		await act(async () => onClickOf(0)());
+		await act(async () => screen.getByText("type-now").click());
+		await act(async () => finish(doc([para("mine")], "h10")));
+		await waitFor(() => expect(m.toastClose).toHaveBeenCalledWith("toast-1"));
+		expect(screen.getByText(/unsaved/i)).toBeTruthy();
+
+		m.editorBlocks.mockReturnValue([para("mine"), para("more")]);
+		m.updateDocument.mockResolvedValueOnce(
+			doc([para("mine"), para("more")], "h11"),
+		);
+		await clickSave();
+		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(3));
+		expect(m.updateDocument.mock.calls[2][3]).toEqual({ ifMatch: "h10" });
+		await waitFor(() => expect(screen.getByText(/^saved$/i)).toBeTruthy());
+	});
+
+	it("another doc's Keep my version does not clear the open doc's unsaved state", async () => {
+		await conflictOnDThenOpenB();
+		await act(async () => screen.getByText("type-now").click());
+		m.updateDocument.mockResolvedValueOnce(doc([para("mine")], "h10"));
+		await act(async () => onClickOf(0)());
+		await waitFor(() => expect(m.toastClose).toHaveBeenCalledWith("toast-1"));
+		expect(screen.getByText(/unsaved/i)).toBeTruthy();
+	});
+
+	it("shows Saved when a later save succeeds although an earlier one's conflict landed after it was queued", async () => {
+		m.editorBlocks.mockReturnValue([para("mine")]);
+		m.updateDocument
+			.mockRejectedValueOnce({ response: { status: 412 } })
+			.mockResolvedValueOnce(doc([para("mine")], "h10"));
+		m.getDocument
+			.mockResolvedValueOnce(doc([para("a")], "h0"))
+			.mockResolvedValue(doc([para("agent rewrote")], "h9"));
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		renderPane();
+		await screen.findByText("save-now");
+		await clickSave();
+		await clickSave();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(3000);
+		});
+		vi.useRealTimers();
+		await waitFor(() => expect(m.updateDocument).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(screen.getByText(/^saved$/i)).toBeTruthy());
+		expect(screen.queryByText(/unsaved/i)).toBeNull();
 	});
 
 	it("does not drop a save made before the pane's own effects ran", async () => {
