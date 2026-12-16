@@ -38,6 +38,10 @@ func (f *fakeAttachments) MemberRoleIDs(ctx context.Context, _, id uuid.UUID) ([
 	return f.UserRoleIDs(ctx, id)
 }
 
+func (f *fakeAttachments) ProjectAgentRoleIDs(ctx context.Context, _, id uuid.UUID) ([]uuid.UUID, error) {
+	return f.UserRoleIDs(ctx, id)
+}
+
 func idsBody(ids ...uuid.UUID) string {
 	parts := make([]string, len(ids))
 	for i, id := range ids {
@@ -278,9 +282,10 @@ func TestRoleServiceAttachments(t *testing.T) {
 	l := NewRoleServiceAttachments(svc)
 	ctx := t.Context()
 	for name, f := range map[string]func() ([]uuid.UUID, error){
-		"user":   func() ([]uuid.UUID, error) { return l.UserRoleIDs(ctx, uuid.New()) },
-		"agent":  func() ([]uuid.UUID, error) { return l.AgentRoleIDs(ctx, uuid.New()) },
-		"member": func() ([]uuid.UUID, error) { return l.MemberRoleIDs(ctx, uuid.New(), uuid.New()) },
+		"user":          func() ([]uuid.UUID, error) { return l.UserRoleIDs(ctx, uuid.New()) },
+		"agent":         func() ([]uuid.UUID, error) { return l.AgentRoleIDs(ctx, uuid.New()) },
+		"member":        func() ([]uuid.UUID, error) { return l.MemberRoleIDs(ctx, uuid.New(), uuid.New()) },
+		"project agent": func() ([]uuid.UUID, error) { return l.ProjectAgentRoleIDs(ctx, uuid.New(), uuid.New()) },
 	} {
 		got, err := f()
 		if err != nil || len(got) != 2 || got[0] != r1 || got[1] != r2 {
@@ -319,6 +324,10 @@ func (f *fakeRoleService) ListServiceAccountRoles(context.Context, uuid.UUID) ([
 }
 
 func (f *fakeRoleService) ListMemberRoles(context.Context, uuid.UUID, uuid.UUID) ([]*roledom.Role, error) {
+	return f.roles, f.err
+}
+
+func (f *fakeRoleService) ListProjectAgentRoles(context.Context, uuid.UUID, uuid.UUID) ([]*roledom.Role, error) {
 	return f.roles, f.err
 }
 
@@ -374,6 +383,42 @@ func TestRequireHoldsTargetRoles_GlobalAgent(t *testing.T) {
 			store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{{Type: "user", ID: userID.String()}: tc.grants}}
 			gate := RequireHoldsTargetRoles(newFakeIAM(store), AgentRolesTarget(&fakeAttachments{held: tc.held}, "agentId"))
 			rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+uuid.NewString()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), gate)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
+			}
+		})
+	}
+}
+
+// A project agent's credential acts with its project roles, so the caller must
+// be allowed to assign each of them in that project: a platform-wide
+// roles:assign or one on another project's roles is not enough, and a project
+// Editor (no roles:assign) cannot mint for a project Admin agent (GHSA-ff88-f94w-7fqc).
+func TestRequireHoldsTargetRoles_ProjectAgent(t *testing.T) {
+	projectID, otherProject := uuid.New(), uuid.New()
+	adminRole := uuid.New()
+	projectGrant := func(project uuid.UUID) []iam.Grant {
+		return assignGrant("project/" + project.String() + "/role/*")
+	}
+	cases := []struct {
+		name   string
+		grants []iam.Grant
+		held   []uuid.UUID
+		want   int
+	}{
+		{"project Editor without roles:assign is refused", []iam.Grant{platformGrant([]string{"agents:write"}, []string{"*"})}, []uuid.UUID{adminRole}, http.StatusForbidden},
+		{"roles:assign inside the project may mint", projectGrant(projectID), []uuid.UUID{adminRole}, http.StatusNoContent},
+		{"roles:assign in another project is refused", projectGrant(otherProject), []uuid.UUID{adminRole}, http.StatusForbidden},
+		{"platform roles:assign on role/* does not reach project roles", assignGrant("role/*"), []uuid.UUID{adminRole}, http.StatusForbidden},
+		{"agent holding no project role needs nothing more", nil, nil, http.StatusNoContent},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			userID := uuid.New()
+			store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{{Type: "user", ID: userID.String()}: tc.grants}}
+			gate := RequireHoldsTargetRoles(newFakeIAM(store), ProjectAgentRolesTarget(&fakeAttachments{held: tc.held}, "projectId", "agentId"))
+			path := "/projects/" + projectID.String() + "/agents/" + uuid.NewString() + "/mcp-agent-key"
+			rec, _ := serveChat(t, "/projects/{projectId}/agents/{agentId}/mcp-agent-key", path, `{}`, asCaller(userID, uuid.Nil), gate)
 			if rec.Code != tc.want {
 				t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
 			}

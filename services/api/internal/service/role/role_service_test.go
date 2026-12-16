@@ -588,6 +588,9 @@ func TestListAttached_ChecksTargets(t *testing.T) {
 	if _, err := f.svc.ListMemberRoles(t.Context(), uuid.New(), uuid.New()); !errors.Is(err, roledom.ErrProjectNotFound) {
 		t.Errorf("member: %v", err)
 	}
+	if _, err := f.svc.ListProjectAgentRoles(t.Context(), uuid.New(), uuid.New()); !errors.Is(err, roledom.ErrProjectNotFound) {
+		t.Errorf("project agent: %v", err)
+	}
 }
 
 // ---------------------------------------------------------------- catalogue

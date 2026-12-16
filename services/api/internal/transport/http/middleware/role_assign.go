@@ -29,6 +29,8 @@ type RoleAttachmentLookup interface {
 	ServiceAccountRoleIDs(ctx context.Context, serviceAccountID uuid.UUID) ([]uuid.UUID, error)
 	// MemberRoleIDs returns the roles a project member holds in the project.
 	MemberRoleIDs(ctx context.Context, projectID, memberID uuid.UUID) ([]uuid.UUID, error)
+	// ProjectAgentRoleIDs returns the roles an agent holds inside the project.
+	ProjectAgentRoleIDs(ctx context.Context, projectID, agentID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // roleAttachmentService is the part of the role service the lookup needs.
@@ -37,6 +39,7 @@ type roleAttachmentService interface {
 	ListAgentRoles(ctx context.Context, agentID uuid.UUID) ([]*roledom.Role, error)
 	ListServiceAccountRoles(ctx context.Context, serviceAccountID uuid.UUID) ([]*roledom.Role, error)
 	ListMemberRoles(ctx context.Context, projectID, memberID uuid.UUID) ([]*roledom.Role, error)
+	ListProjectAgentRoles(ctx context.Context, projectID, agentID uuid.UUID) ([]*roledom.Role, error)
 }
 
 // RoleServiceAttachments implements RoleAttachmentLookup on top of the role
@@ -81,6 +84,11 @@ func (a RoleServiceAttachments) ServiceAccountRoleIDs(ctx context.Context, id uu
 // MemberRoleIDs implements RoleAttachmentLookup.
 func (a RoleServiceAttachments) MemberRoleIDs(ctx context.Context, projectID, memberID uuid.UUID) ([]uuid.UUID, error) {
 	return roleIDsOf(a.Svc.ListMemberRoles(ctx, projectID, memberID))
+}
+
+// ProjectAgentRoleIDs implements RoleAttachmentLookup.
+func (a RoleServiceAttachments) ProjectAgentRoleIDs(ctx context.Context, projectID, agentID uuid.UUID) ([]uuid.UUID, error) {
+	return roleIDsOf(a.Svc.ListProjectAgentRoles(ctx, projectID, agentID))
 }
 
 // AssignTarget says whose roles a request changes and in which scope.
@@ -143,6 +151,22 @@ func MemberRolesTarget(l RoleAttachmentLookup, projectParam, memberParam string)
 			return nil, err
 		}
 		return lookupOrFail(l, func() ([]uuid.UUID, error) { return l.MemberRoleIDs(r.Context(), pid, mid) })
+	}}
+}
+
+// ProjectAgentRolesTarget is the roles the agent in agentParam holds inside the
+// project in projectParam (a project's own agent, or a global one invited in).
+func ProjectAgentRolesTarget(l RoleAttachmentLookup, projectParam, agentParam string) AssignTarget {
+	return AssignTarget{ProjectParam: projectParam, Current: func(r *http.Request) ([]uuid.UUID, error) {
+		pid, err := uuidParam(r, projectParam, "project")
+		if err != nil {
+			return nil, err
+		}
+		aid, err := uuidParam(r, agentParam, "agent")
+		if err != nil {
+			return nil, err
+		}
+		return lookupOrFail(l, func() ([]uuid.UUID, error) { return l.ProjectAgentRoleIDs(r.Context(), pid, aid) })
 	}}
 }
 
@@ -251,7 +275,9 @@ func RequireAssignRoles(a *iam.Authorizer, t AssignTarget) func(http.Handler) ht
 // target (minting an API key for a service account): the caller must hold
 // roles:assign on every role the target holds now, i.e. be allowed to grant the
 // target's full authority. Without it a holder of a narrow write permission
-// could borrow a more privileged account's authority.
+// could borrow a more privileged account's authority. A target with a
+// ProjectParam is judged on the project-scoped role resource, as in
+// RequireAssignRoles.
 func RequireHoldsTargetRoles(a *iam.Authorizer, t AssignTarget) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -259,6 +285,15 @@ func RequireHoldsTargetRoles(a *iam.Authorizer, t AssignTarget) func(http.Handle
 			if err != nil {
 				presenter.Error(w, r, err)
 				return
+			}
+			prefix := "role/"
+			if t.ProjectParam != "" {
+				pid, err := urlUUID(r, t.ProjectParam, "project")
+				if err != nil {
+					presenter.Error(w, r, err)
+					return
+				}
+				prefix = "project/" + pid + "/role/"
 			}
 			var current []uuid.UUID
 			if t.Current != nil {
@@ -272,7 +307,7 @@ func RequireHoldsTargetRoles(a *iam.Authorizer, t AssignTarget) func(http.Handle
 				return
 			}
 			for _, id := range current {
-				res, err := a.Authorize(r.Context(), p, string(iam.ActionRolesAssign), "role/"+id.String())
+				res, err := a.Authorize(r.Context(), p, string(iam.ActionRolesAssign), prefix+id.String())
 				if err != nil {
 					presenter.Error(w, r, err)
 					return
