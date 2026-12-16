@@ -71,5 +71,21 @@ class ProdComposeTests(unittest.TestCase):
                 self.assertEqual(compose(PROD, **env)["gateway"]["environment"]["MCP_REMOTE"], want)
 
 
+class DevComposeTests(unittest.TestCase):
+    def test_service_is_absent_without_the_profile(self):
+        self.assertNotIn("mcp-http", compose(DEV))
+
+    def test_profile_adds_the_service(self):
+        svc = compose(DEV, profile=True)["mcp-http"]
+        self.assertNotIn("ports", svc)
+        self.assertNotIn("OAUTH_HMAC_SECRET", svc["environment"])
+
+    def test_gateway_mcp_remote_defaults_to_off(self):
+        for value, want in [(None, "off"), ("", "off"), ("on", "on")]:
+            with self.subTest(value=value):
+                env = {} if value is None else {"MCP_REMOTE": value}
+                self.assertEqual(compose(DEV, **env)["gateway"]["environment"]["MCP_REMOTE"], want)
+
+
 if __name__ == "__main__":
     unittest.main()
