@@ -145,7 +145,7 @@ func (s *Service) GetDocFileDownloadURL(ctx context.Context, projectID, docID, f
 		bucket = s.bucket
 	}
 
-	url, err := s.store.PresignGetObject(ctx, bucket, f.StorageKey, ttl, "")
+	url, err := s.store.PresignGetObject(ctx, bucket, f.StorageKey, ttl, storage.DownloadDisposition(f.ContentType, f.FileName, false))
 	if err != nil {
 		return "", fmt.Errorf("attachment svc: presign get for doc file: %w", err)
 	}

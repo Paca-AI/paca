@@ -4,7 +4,6 @@ package filesvc
 import (
 	"context"
 	"fmt"
-	"mime"
 	"strings"
 	"time"
 	"unicode"
@@ -24,25 +23,9 @@ type objectStatter interface {
 	StatObject(ctx context.Context, bucket, key string) (int64, error)
 }
 
-// activeContentTypes can run script when a browser renders them from the
-// storage origin, so they are only ever served as downloads.
+// isActiveContent is kept as a local alias of the shared storage helper.
 func isActiveContent(contentType, name string) bool {
-	ct, _, err := mime.ParseMediaType(contentType)
-	if err != nil {
-		ct = strings.ToLower(strings.TrimSpace(contentType))
-	}
-	switch ct {
-	case "text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml",
-		"text/javascript", "application/javascript", "application/x-javascript", "text/css":
-		return true
-	}
-	n := strings.ToLower(name)
-	for _, ext := range []string{".html", ".htm", ".xhtml", ".svg", ".xml", ".js", ".mjs"} {
-		if strings.HasSuffix(n, ext) {
-			return true
-		}
-	}
-	return false
+	return storage.IsActiveContent(contentType, name)
 }
 
 // Service implements filedom.Service.
@@ -510,21 +493,7 @@ func (s *Service) DownloadURL(ctx context.Context, scope filedom.Scope, actor, i
 	if n.Kind != filedom.KindFile {
 		return "", nil, filedom.ErrNotFile
 	}
-	disposition := ""
-	if forceDownload || isActiveContent(n.ContentType, n.Name) {
-		name := strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return -1
-			}
-			return r
-		}, n.Name)
-		if name == "" {
-			name = "file"
-		}
-		if disposition = mime.FormatMediaType("attachment", map[string]string{"filename": name}); disposition == "" {
-			disposition = "attachment"
-		}
-	}
+	disposition := storage.DownloadDisposition(n.ContentType, n.Name, forceDownload)
 	bucket := n.Bucket
 	if bucket == "" {
 		bucket = s.bucket

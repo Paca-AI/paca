@@ -21,6 +21,7 @@ import (
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/storage"
 	activitysvc "github.com/Paca-AI/api/internal/service/activity"
 )
 
@@ -565,7 +566,8 @@ func (s *Service) GetScreenshotURL(ctx context.Context, projectID, annotationID 
 	if bucket == "" {
 		bucket = s.bucket
 	}
-	url, err := s.store.PresignGetObject(ctx, bucket, f.StorageKey, screenshotURLTTL, "")
+	url, err := s.store.PresignGetObject(ctx, bucket, f.StorageKey, screenshotURLTTL,
+		storage.DownloadDisposition(f.ContentType, f.FileName, false))
 	if err != nil {
 		return "", fmt.Errorf("annotation svc: presign screenshot get: %w", err)
 	}

@@ -5,11 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"mime"
 	"path"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/google/uuid"
 
@@ -191,27 +189,10 @@ func (s *Service) GetDownloadURL(ctx context.Context, projectID, taskID, attachm
 		return "", err
 	}
 
-	contentDisposition := ""
-	if forceDownload {
-		// Strip ASCII control characters (including CR and LF) to prevent header
-		// injection, then use mime.FormatMediaType which produces a correctly
-		// RFC-quoted or RFC-5987-encoded filename parameter.
-		safeName := strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return -1
-			}
-			return r
-		}, f.FileName)
-		if safeName == "" {
-			safeName = "file"
-		}
-		cd := mime.FormatMediaType("attachment", map[string]string{"filename": safeName})
-		if cd == "" {
-			// Fallback: bare disposition without a filename parameter.
-			cd = "attachment"
-		}
-		contentDisposition = cd
-	}
+	// Active content (HTML/SVG/XML/JS/CSS) is always a download, whatever the
+	// caller asked for: the content type is uploader-chosen and the storage
+	// origin is shared with the app.
+	contentDisposition := storage.DownloadDisposition(f.ContentType, f.FileName, forceDownload)
 
 	bucket := f.Bucket
 	if bucket == "" {
