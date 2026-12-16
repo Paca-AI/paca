@@ -473,6 +473,7 @@ Run `/paca-setup` inside a Claude Code session for a guided interactive walkthro
 | `/paca-clarify <task-or-doc>` | Identify ambiguities, ask questions, and update the spec in Paca |
 | `/paca-breakdown <task>` | Decompose a task into independent, estimable sub-tasks |
 | `/paca-sprint` | Plan a sprint from the backlog against capacity and goals |
+| `/paca-initiatives <name or link>` | Check an initiative's success metric and the work behind it across projects |
 | `/paca-estimate <task(s)>` | Estimate story points and write them back to tasks |
 | `/paca-prioritize` | Score and set priorities across the backlog |
 | `/paca-do <task>` | Execute a task, update its status, and keep docs current |
