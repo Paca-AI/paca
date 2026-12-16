@@ -225,7 +225,7 @@ Plugin CDN origins are configurable per-installation in the server config.
 
 ## Error Handling
 
-Each remote component is wrapped in an `<ErrorBoundary>`. If the remote entry fails to load (network error, version mismatch) or the component throws at render time, the boundary renders a non-disruptive inline error with a "Retry" option. The rest of the page remains functional.
+Each remote component is wrapped in an `<ErrorBoundary>`. If loading or rendering fails, the boundary shows an inline error or the supplied fallback. Switching to a different remote entry URL or exposed component resets the boundary so the next component can load. Updating props alone preserves the mounted component's state.
 
 ## Plugin Extension Settings
 
