@@ -36,18 +36,16 @@ def compose(file, profile=False, **env):
 
 
 class ProdComposeTests(unittest.TestCase):
-    def test_service_is_absent_without_the_profile(self):
-        self.assertNotIn("mcp-http", compose(PROD))
-
-    def test_profile_adds_the_service(self):
-        self.assertIn("mcp-http", compose(PROD, profile=True, PUBLIC_URL="https://paca.example.com"))
+    def test_service_is_a_plain_service_not_a_profile(self):
+        # It is switched with --scale like the other optional services.
+        svc = compose(PROD, PUBLIC_URL="https://paca.example.com")["mcp-http"]
+        self.assertNotIn("profiles", svc)
 
     def test_missing_public_url_does_not_break_an_install(self):
         compose(PROD)  # no PUBLIC_URL at all
-        compose(PROD, profile=True)
 
     def test_service_is_locked_down(self):
-        svc = compose(PROD, profile=True, PUBLIC_URL="https://p.example.com")["mcp-http"]
+        svc = compose(PROD, PUBLIC_URL="https://p.example.com")["mcp-http"]
         self.assertNotIn("ports", svc)
         self.assertEqual(svc["environment"]["PACA_MCP_PUBLIC_URL"], "https://p.example.com")
         self.assertEqual(

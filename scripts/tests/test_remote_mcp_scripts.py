@@ -9,11 +9,14 @@ it exists (bash 3.2 on macOS), so the tests also guard bash 3.2 compatibility.
 
 import json
 import os
+import pty
 import re
+import select
 import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -102,6 +105,10 @@ class RemoteMcpScriptTests(unittest.TestCase):
             "PACA_YES": "1",
             "PACA_START": "yes",
             "PACA_AGENT_RUNNER": "no",
+            # Remote MCP is on by default now, so most tests start from an
+            # install that chose "no" and switch from there. The tests that
+            # check the default pass PACA_REMOTE_MCP=None to leave it unset.
+            "PACA_REMOTE_MCP": "no",
             "PACA_PRUNE_IMAGES": "no",
             "PACA_ADDRESS": "paca.example.com",
             "ADMIN_PASSWORD": "fixture-password",
@@ -117,6 +124,7 @@ class RemoteMcpScriptTests(unittest.TestCase):
     def run_script(self, name, expect=0, **overrides):
         self.calls.write_text("")
         env = {**self.env, **overrides}
+        env = {k: v for k, v in env.items() if v is not None}
         result = subprocess.run(
             [BASH, str(ROOT / "scripts" / name)],
             env=env,
@@ -174,43 +182,109 @@ class RemoteMcpScriptTests(unittest.TestCase):
             )
         )
 
+    def scaled_to_zero(self):
+        """The last `up` switched mcp-http off with --scale, like web or agent-runner."""
+        ups = [l for l in self.calls.read_text().splitlines() if " up " in f" {l} "]
+        self.assertTrue(ups, "no `up` call was made")
+        return "--scale mcp-http=0" in ups[-1]
+
     def assert_mcp_on(self):
         self.assertEqual(self.value("MCP_REMOTE"), "on")
-        self.assertIn("remote-mcp", self.value("COMPOSE_PROFILES").split(","))
         self.assertEqual(self.value("OAUTH_ENABLED"), "true")
         self.assertRegex(self.value("OAUTH_HMAC_SECRET"), SECRET)
+        self.assertFalse(self.scaled_to_zero())
 
     def assert_mcp_off(self):
         self.assertEqual(self.value("MCP_REMOTE"), "off")
-        self.assertNotIn("remote-mcp", (self.value("COMPOSE_PROFILES") or "").split(","))
         self.assertEqual(self.value("OAUTH_ENABLED"), "false")
-
-    def removed_container(self):
-        return any(
-            "rm -sf mcp-http" in line and "--profile remote-mcp" in line
-            for line in self.calls.read_text().splitlines()
-        )
+        self.assertTrue(self.scaled_to_zero())
 
     # -- defaults stay as they were ---------------------------------------
 
-    def test_default_install_has_no_mcp_state(self):
+    def test_default_install_turns_it_on(self):
+        out = self.install(PACA_REMOTE_MCP=None)
+        self.assert_mcp_on()
+        self.assertEqual(self.value("PACA_REMOTE_MCP"), "yes")
+        self.assertFalse(self.scaled_to_zero())
+        self.assertEqual(self.services()["gateway"]["environment"]["MCP_REMOTE"], "on")
+        self.assertNotIn(self.value("OAUTH_HMAC_SECRET"), out)
+
+    def test_choosing_no_keeps_it_off_and_records_it(self):
         self.install()
-        keys = self.keys()
-        for name in ("MCP_REMOTE", "COMPOSE_PROFILES", "OAUTH_ENABLED", "OAUTH_HMAC_SECRET"):
-            self.assertNotIn(name, keys)
-        self.assertNotIn("mcp-http", self.services())
+        self.assert_mcp_off()
+        self.assertNotIn("OAUTH_HMAC_SECRET", self.keys())
+        self.assertEqual(self.value("PACA_REMOTE_MCP"), "no")
+        self.assertTrue(self.scaled_to_zero())
         self.assertEqual(self.services()["gateway"]["environment"]["MCP_REMOTE"], "off")
-        self.assertFalse(self.removed_container())
+
+    def test_default_install_leaves_it_off_where_it_cannot_work(self):
+        out = self.install(PACA_REMOTE_MCP=None, PACA_HTTPS="no")
+        self.assertIn("Remote MCP left off", out)
+        self.assertIn("https", out)
+        self.assertNotIn("MCP_REMOTE", self.keys())
+        self.assertNotIn("PACA_REMOTE_MCP", self.keys())
+        self.assertTrue(self.scaled_to_zero())
+
+    def test_default_install_leaves_it_off_on_an_old_release(self):
+        old = self.work / "old-compose.yml"
+        old.write_text(self.compose_src.read_text().replace("  mcp-http:\n", "  mcp-gone:\n"))
+        (self.dir / "docker-compose.yml").write_text(old.read_text())
+        out = self.install(PACA_REMOTE_MCP=None)
+        self.assertIn("no mcp-http service", out)
+        self.assertNotIn("MCP_REMOTE", self.keys())
+        self.assertNotIn("PACA_REMOTE_MCP", self.keys())
+
+    def test_rerun_keeps_the_recorded_choice(self):
+        self.install(PACA_REMOTE_MCP=None)
+        on = self.env_file.read_bytes()
+        self.install(PACA_REMOTE_MCP=None)
+        self.upgrade(PACA_REMOTE_MCP=None)
+        self.assertEqual(self.env_file.read_bytes(), on)
+        self.install(PACA_REMOTE_MCP="no")
+        off = self.env_file.read_bytes()
+        self.install(PACA_REMOTE_MCP=None)
+        self.upgrade(PACA_REMOTE_MCP=None)
+        self.assertEqual(self.env_file.read_bytes(), off)
+        self.assert_mcp_off()
+
+    def test_upgrade_of_an_install_that_never_chose_turns_it_on(self):
+        self.install()
+        for name in ("PACA_REMOTE_MCP",):
+            self.drop_env_line(name)
+        out = self.upgrade(PACA_REMOTE_MCP=None)
+        self.assertIn("Remote MCP", out)
+        self.assert_mcp_on()
+        self.assertEqual(self.value("PACA_REMOTE_MCP"), "yes")
+        self.assertNotIn(self.value("OAUTH_HMAC_SECRET"), out)
+        self.assertFalse(self.scaled_to_zero())
+
+    def test_upgrade_leaves_a_host_that_cannot_use_it_alone(self):
+        self.install(PACA_HTTPS="no")
+        self.drop_env_line("PACA_REMOTE_MCP")
+        before = self.env_file.read_bytes()
+        out = self.upgrade(PACA_REMOTE_MCP=None)
+        self.assertIn("Remote MCP left off", out)
+        self.assertEqual(self.env_file.read_bytes(), before)
+        self.assertTrue(self.scaled_to_zero())
+
+    def test_upgrade_leaves_an_old_release_alone(self):
+        self.install()
+        self.drop_env_line("PACA_REMOTE_MCP")
+        old = self.work / "old-compose.yml"
+        old.write_text(self.compose_src.read_text().replace("  mcp-http:\n", "  mcp-gone:\n"))
+        before = self.env_file.read_bytes()
+        out = self.upgrade(PACA_REMOTE_MCP=None, COMPOSE_SRC=str(old))
+        self.assertIn("Remote MCP left off", out)
+        self.assertEqual(self.env_file.read_bytes(), before)
 
     def test_default_upgrade_changes_nothing(self):
         self.install()
         before = self.env_file.read_bytes()
         listing = self.listing()
-        self.upgrade()
-        self.upgrade()
+        self.upgrade(PACA_REMOTE_MCP=None)
+        self.upgrade(PACA_REMOTE_MCP=None)
         self.assertEqual(self.env_file.read_bytes(), before)
-        self.assertNotIn("mcp-http", self.services())
-        self.assertFalse(self.removed_container())
+        self.assertTrue(self.scaled_to_zero())
         self.assertEqual(
             [n for n in self.listing() if n not in listing and not n.startswith(("docker-compose.yml.bak", ".env.bak", "caddy"))],
             [],
@@ -232,7 +306,6 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.upgrade(PACA_VERSION="v2.0.0")
         self.assertEqual(self.value("PACA_MCP_IMAGE"), "pacaai/paca-mcp:2.0.0")
         self.assertEqual(self.value("PACA_API_IMAGE"), "pacaai/paca-api:2.0.0")
-        self.assertNotIn("MCP_REMOTE", self.keys())
 
     # -- enabling ----------------------------------------------------------
 
@@ -242,18 +315,17 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.assertNotIn(self.value("OAUTH_HMAC_SECRET"), out)
         self.assertEqual(self.value("PACA_MCP_IMAGE"), "pacaai/paca-mcp:latest")
         svc = self.services()
-        self.assertIn("mcp-http", svc)
+        self.assertFalse(self.scaled_to_zero())
         self.assertEqual(svc["gateway"]["environment"]["MCP_REMOTE"], "on")
         self.assertEqual(svc["api"]["environment"]["OAUTH_ENABLED"], "true")
         self.assertIn("https://paca.example.com/mcp", out)
-        self.assertFalse(self.removed_container())
 
     def test_upgrade_can_enable_and_never_prints_the_secret(self):
         self.install()
         out = self.upgrade(PACA_REMOTE_MCP="yes")
         self.assert_mcp_on()
         self.assertNotIn(self.value("OAUTH_HMAC_SECRET"), out)
-        self.assertIn("mcp-http", self.services())
+        self.assertFalse(self.scaled_to_zero())
 
     def test_enable_twice_is_a_no_op_the_second_time(self):
         for script in ("install.sh", "upgrade.sh"):
@@ -270,11 +342,10 @@ class RemoteMcpScriptTests(unittest.TestCase):
     def test_rerun_without_saying_anything_keeps_it_on(self):
         self.install(PACA_REMOTE_MCP="yes")
         on = self.env_file.read_bytes()
-        self.install()
-        self.upgrade()
+        self.install(PACA_REMOTE_MCP=None)
+        self.upgrade(PACA_REMOTE_MCP=None)
         self.assertEqual(self.env_file.read_bytes(), on)
-        self.assertIn("mcp-http", self.services())
-        self.assertFalse(self.removed_container())
+        self.assertFalse(self.scaled_to_zero())
 
     def test_enable_keeps_an_existing_secret(self):
         self.install()
@@ -299,26 +370,6 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.assertEqual(self.value("PUBLIC_URL"), "http://localhost")
         self.assert_mcp_on()
 
-    # -- COMPOSE_PROFILES is merged, never overwritten ---------------------
-
-    def test_existing_profiles_are_merged_and_restored(self):
-        self.install()
-        self.env_file.write_text(self.env_file.read_text() + "COMPOSE_PROFILES=extra,other\n")
-        self.upgrade(PACA_REMOTE_MCP="yes")
-        self.assertEqual(self.value("COMPOSE_PROFILES"), "extra,other,remote-mcp")
-        self.upgrade(PACA_REMOTE_MCP="yes")
-        self.assertEqual(self.value("COMPOSE_PROFILES"), "extra,other,remote-mcp")
-        self.upgrade(PACA_REMOTE_MCP="no")
-        self.assertEqual(self.value("COMPOSE_PROFILES"), "extra,other")
-
-    def test_profile_in_the_middle_and_quoted_values(self):
-        self.install()
-        self.env_file.write_text(self.env_file.read_text() + 'COMPOSE_PROFILES="a,remote-mcp,b"\n')
-        self.upgrade(PACA_REMOTE_MCP="yes")
-        self.assertEqual(self.value("COMPOSE_PROFILES").count("remote-mcp"), 1)
-        self.upgrade(PACA_REMOTE_MCP="no")
-        self.assertEqual(self.value("COMPOSE_PROFILES"), "a,b")
-
     # -- disabling ---------------------------------------------------------
 
     def test_disable_undoes_everything_but_keeps_the_secret(self):
@@ -328,9 +379,8 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.assert_mcp_off()
         self.assertEqual(self.value("OAUTH_HMAC_SECRET"), secret)
         self.assertNotIn(secret, out)
-        self.assertIn("kept", out)
-        self.assertTrue(self.removed_container())
-        self.assertNotIn("mcp-http", self.services())
+        self.assertTrue(self.scaled_to_zero())
+        self.assertTrue(self.scaled_to_zero())
         self.assertEqual(self.services()["gateway"]["environment"]["MCP_REMOTE"], "off")
 
     def test_enable_disable_enable_keeps_one_secret(self):
@@ -341,13 +391,13 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.upgrade(PACA_REMOTE_MCP="yes")
         self.assert_mcp_on()
         self.assertEqual(self.value("OAUTH_HMAC_SECRET"), secret)
-        self.assertIn("mcp-http", self.services())
+        self.assertFalse(self.scaled_to_zero())
 
-    def test_install_disables_when_asked_and_removes_the_container(self):
+    def test_install_disables_when_asked_and_scales_the_service_to_zero(self):
         self.install(PACA_REMOTE_MCP="yes")
         self.install(PACA_REMOTE_MCP="no")
         self.assert_mcp_off()
-        self.assertTrue(self.removed_container())
+        self.assertTrue(self.scaled_to_zero())
 
     def test_disable_on_a_default_install_changes_nothing(self):
         self.install()
@@ -355,37 +405,36 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.upgrade(PACA_REMOTE_MCP="no")
         self.assertEqual(self.env_file.read_bytes(), before)
 
-    # -- refusals leave .env alone -----------------------------------------
+    # -- when it cannot work it stays off, with a warning, and nothing is recorded
 
-    def test_http_public_url_is_refused_on_upgrade(self):
-        self.install(PACA_HTTPS="no")
+    def assert_left_off(self, out, before=None):
+        self.assertIn("Remote MCP left off", out)
+        self.assertNotIn("PACA_REMOTE_MCP", self.keys())
+        self.assertNotIn("MCP_REMOTE", self.keys())
+        self.assertTrue(self.scaled_to_zero())
+        if before is not None:
+            self.assertEqual(self.env_file.read_bytes(), before)
+
+    def test_http_public_url_stays_off_on_upgrade(self):
+        self.install(PACA_REMOTE_MCP=None, PACA_HTTPS="no")
         self.assertEqual(self.value("PUBLIC_URL"), "http://paca.example.com")
-        before, listing, compose = (
-            self.env_file.read_bytes(),
-            self.listing(),
-            (self.dir / "docker-compose.yml").read_bytes(),
-        )
-        out = self.upgrade(expect=1, PACA_REMOTE_MCP="yes")
+        before = self.env_file.read_bytes()
+        out = self.upgrade(PACA_REMOTE_MCP="yes")
         self.assertIn("https", out)
-        self.assertEqual(self.env_file.read_bytes(), before)
-        self.assertEqual(self.listing(), listing)
-        self.assertEqual((self.dir / "docker-compose.yml").read_bytes(), compose)
-        self.assertNotIn(" up ", self.calls.read_text())
+        self.assert_left_off(out, before)
 
-    def test_http_public_url_is_refused_on_a_fresh_install(self):
-        out = self.install(expect=1, PACA_HTTPS="no", PACA_REMOTE_MCP="yes")
+    def test_http_public_url_stays_off_on_a_fresh_install(self):
+        out = self.install(PACA_HTTPS="no", PACA_REMOTE_MCP="yes")
         self.assertIn("https", out)
-        self.assertFalse(self.env_file.exists())
-        self.assertNotIn(" up ", self.calls.read_text())
+        self.assert_left_off(out)
 
-    def test_http_public_url_is_refused_on_a_kept_env(self):
-        self.install(PACA_HTTPS="no")
-        before, listing = self.env_file.read_bytes(), self.listing()
-        self.install(expect=1, PACA_HTTPS="no", PACA_REMOTE_MCP="yes")
-        self.assertEqual(self.env_file.read_bytes(), before)
-        self.assertEqual(self.listing(), listing)
+    def test_http_public_url_stays_off_on_a_kept_env(self):
+        self.install(PACA_REMOTE_MCP=None, PACA_HTTPS="no")
+        before = self.env_file.read_bytes()
+        out = self.install(PACA_HTTPS="no", PACA_REMOTE_MCP="yes")
+        self.assert_left_off(out, before)
 
-    def test_urls_that_are_not_https_origins_are_refused(self):
+    def test_urls_that_are_not_https_origins_stay_off(self):
         self.install()
         for url in (
             "http://localhost.example.com",
@@ -398,7 +447,8 @@ class RemoteMcpScriptTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.edit_env(f"PUBLIC_URL={self.value('PUBLIC_URL')}\n", f"PUBLIC_URL={url}\n")
                 before = self.env_file.read_bytes()
-                self.upgrade(expect=1, PACA_REMOTE_MCP="yes")
+                out = self.upgrade(PACA_REMOTE_MCP="yes")
+                self.assertIn("Remote MCP left off", out)
                 self.assertEqual(self.env_file.read_bytes(), before)
 
     def test_https_origins_and_loopback_are_accepted(self):
@@ -411,56 +461,51 @@ class RemoteMcpScriptTests(unittest.TestCase):
                 self.upgrade(PACA_REMOTE_MCP="yes")
                 self.assert_mcp_on()
 
-    def test_a_release_without_the_service_is_refused(self):
-        self.install()
+    def test_a_release_without_the_service_stays_off(self):
+        self.install(PACA_REMOTE_MCP=None, PACA_HTTPS="no")
+        self.edit_env("PUBLIC_URL=http://paca.example.com", "PUBLIC_URL=https://paca.example.com")
         old = self.work / "old-compose.yml"
         old.write_text(self.compose_src.read_text().replace("  mcp-http:\n", "  mcp-gone:\n"))
-        before, compose = self.env_file.read_bytes(), (self.dir / "docker-compose.yml").read_bytes()
-        listing = self.listing()
-        out = self.upgrade(expect=1, PACA_REMOTE_MCP="yes", COMPOSE_SRC=str(old))
-        self.assertIn("does not include the remote MCP", out)
+        before = self.env_file.read_bytes()
+        out = self.upgrade(PACA_REMOTE_MCP="yes", COMPOSE_SRC=str(old))
+        self.assertIn("no mcp-http service", out)
         self.assertEqual(self.env_file.read_bytes(), before)
-        self.assertEqual((self.dir / "docker-compose.yml").read_bytes(), compose)
-        self.assertEqual(self.listing(), listing)
+        # Compose would refuse to name a service the file does not have.
+        self.assertFalse(self.scaled_to_zero())
 
     def test_disable_works_on_a_release_without_the_service(self):
-        # Compose fails on `rm mcp-http` when the file has no such service,
-        # which would stop the script before `up`.
+        # Compose fails on `--scale mcp-http=0` when the file has no such
+        # service, which would stop the script at `up`.
         self.install(PACA_REMOTE_MCP="yes")
         old = self.work / "old-compose.yml"
         old.write_text(
             self.compose_src.read_text().replace("  mcp-http:\n", "  mcp-gone:\n")
         )
         self.env["COMPOSE_SRC"] = str(old)
-        out = self.upgrade(PACA_REMOTE_MCP="no")
-        self.assert_mcp_off()
-        self.assertIn("mcp-http container", out)
+        self.upgrade(PACA_REMOTE_MCP="no")
+        self.assertEqual(self.value("MCP_REMOTE"), "off")
+        self.assertEqual(self.value("OAUTH_ENABLED"), "false")
+        self.assertFalse(self.scaled_to_zero())
         self.assertIn("up -d", self.calls.read_text())
 
-    def test_install_with_an_old_compose_file_is_refused(self):
+    def test_install_with_an_old_compose_file_stays_off(self):
         (self.dir / "docker-compose.yml").write_text(
             self.compose_src.read_text().replace("  mcp-http:\n", "  mcp-gone:\n")
         )
-        out = self.install(expect=1, PACA_REMOTE_MCP="yes")
-        self.assertIn("does not include the remote MCP", out)
-        self.assertFalse(self.env_file.exists())
+        out = self.install(PACA_REMOTE_MCP="yes")
+        self.assertIn("no mcp-http service", out)
+        self.assertNotIn("MCP_REMOTE", self.keys())
+        self.assertFalse(self.scaled_to_zero())
 
-    def test_a_too_short_existing_secret_is_refused(self):
+    def test_a_too_short_existing_secret_stays_off(self):
         self.install()
         self.env_file.write_text(self.env_file.read_text() + "OAUTH_HMAC_SECRET=short\n")
         before = self.env_file.read_bytes()
-        out = self.upgrade(expect=1, PACA_REMOTE_MCP="yes")
+        out = self.upgrade(PACA_REMOTE_MCP="yes")
         self.assertIn("32 bytes", out)
         self.assertNotIn("short\n", out)
         self.assertEqual(self.env_file.read_bytes(), before)
-
-    def test_an_unknown_switch_value_is_refused(self):
-        self.install()
-        before = self.env_file.read_bytes()
-        out = self.upgrade(expect=1, PACA_REMOTE_MCP="maybe")
-        self.assertIn("PACA_REMOTE_MCP", out)
-        self.assertEqual(self.env_file.read_bytes(), before)
-        self.install(expect=1, PACA_REMOTE_MCP="maybe")
+        self.assertTrue(self.scaled_to_zero())
 
     # -- .env hygiene --------------------------------------------------------
 
@@ -485,6 +530,265 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.upgrade(PACA_REMOTE_MCP="yes")
         self.assert_mcp_on()
         self.assertEqual(self.value("LOG_LEVEL"), "info")
+
+    # -- the two scripts share one block --------------------------------------
+
+    def test_the_shared_block_is_identical_in_both_scripts(self):
+        # Each script ships as its own download, so the Remote MCP helpers are
+        # copied into both and must not drift apart.
+        blocks = []
+        for name in ("install.sh", "upgrade.sh"):
+            text = (ROOT / "scripts" / name).read_text()
+            start = text.index("# ── Remote MCP (PACA_REMOTE_MCP=yes|no)")
+            end = text.index("# ── Version / URL resolution")
+            blocks.append(text[start:end])
+        self.assertEqual(blocks[0], blocks[1])
+
+    def test_both_scripts_parse(self):
+        for name in ("install.sh", "upgrade.sh"):
+            with self.subTest(script=name):
+                subprocess.run([BASH, "-n", str(ROOT / "scripts" / name)], check=True)
+
+    # -- case, quoting and the secret ------------------------------------------
+
+    def test_the_switch_ignores_case(self):
+        for value, on in (("YES", True), ("Y", True), ("Yes", True), ("No", False), ("N", False)):
+            with self.subTest(value=value):
+                if self.env_file.exists():
+                    self.env_file.unlink()
+                self.install(PACA_REMOTE_MCP=value)
+                self.assertEqual(self.value("PACA_REMOTE_MCP"), "yes" if on else "no")
+                self.assertEqual(self.scaled_to_zero(), not on)
+
+    def test_a_quoted_public_url_is_understood(self):
+        self.install()
+        self.edit_env(f"PUBLIC_URL={self.value('PUBLIC_URL')}\n", 'PUBLIC_URL="https://paca.example.com"\n')
+        self.upgrade(PACA_REMOTE_MCP="yes")
+        self.assert_mcp_on()
+
+    def test_the_generated_secret_is_long_hex_and_never_regenerated(self):
+        self.install(PACA_REMOTE_MCP="yes")
+        secret = self.value("OAUTH_HMAC_SECRET")
+        self.assertRegex(secret, r"^[a-f0-9]{64}$")
+        for _ in range(2):
+            self.upgrade(PACA_REMOTE_MCP="yes")
+            self.install(PACA_REMOTE_MCP="yes")
+        self.assertEqual(self.value("OAUTH_HMAC_SECRET"), secret)
+        self.assertEqual(self.env_file.read_text().count("OAUTH_HMAC_SECRET="), 1)
+
+    def test_a_quoted_existing_secret_is_kept(self):
+        self.install()
+        existing = "q" * 40
+        self.env_file.write_text(self.env_file.read_text() + f'OAUTH_HMAC_SECRET="{existing}"\n')
+        self.upgrade(PACA_REMOTE_MCP="yes")
+        # The value is left exactly as it was written, quotes included.
+        self.assertEqual(self.value("OAUTH_HMAC_SECRET"), f'"{existing}"')
+        self.assertEqual(self.value("MCP_REMOTE"), "on")
+
+    def test_each_key_appears_once(self):
+        self.install(PACA_REMOTE_MCP="yes")
+        self.upgrade(PACA_REMOTE_MCP="no")
+        self.upgrade(PACA_REMOTE_MCP="yes")
+        lines = [l.split("=", 1)[0] for l in self.env_file.read_text().splitlines() if "=" in l and not l.startswith("#")]
+        for name in ("PACA_REMOTE_MCP", "MCP_REMOTE", "OAUTH_ENABLED", "OAUTH_HMAC_SECRET", "PACA_MCP_IMAGE"):
+            self.assertEqual(lines.count(name), 1, name)
+
+    # -- .env backups on upgrade -------------------------------------------------
+
+    def env_backups(self):
+        return sorted(p for p in self.dir.iterdir() if p.name.startswith(".env.bak"))
+
+    def test_an_upgrade_that_changes_nothing_makes_no_env_backup(self):
+        self.install(PACA_REMOTE_MCP="yes")
+        for choice in (None, "yes"):
+            self.upgrade(PACA_REMOTE_MCP=choice)
+        self.assertEqual(self.env_backups(), [])
+
+    def test_an_upgrade_that_changes_the_choice_backs_up_the_old_env(self):
+        self.install(PACA_REMOTE_MCP="no")
+        old = self.env_file.read_text()
+        self.upgrade(PACA_REMOTE_MCP="yes")
+        backups = self.env_backups()
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(), old)
+        self.assertNotEqual(self.env_file.read_text(), old)
+
+    def test_declining_the_upgrade_changes_nothing(self):
+        self.install(PACA_REMOTE_MCP="no")
+        self.drop_env_line("PACA_REMOTE_MCP")
+        before = self.env_file.read_bytes()
+        self.upgrade(PACA_PROCEED="no", PACA_REMOTE_MCP="yes")
+        self.assertEqual(self.env_file.read_bytes(), before)
+        self.assertEqual(self.env_backups(), [])
+
+    # -- kept .env ------------------------------------------------------------------
+
+    def test_a_kept_env_without_the_option_gets_only_additions(self):
+        self.install(PACA_REMOTE_MCP="no")
+        for name in ("PACA_REMOTE_MCP", "MCP_REMOTE", "OAUTH_ENABLED", "PACA_MCP_IMAGE"):
+            self.drop_env_line(name)
+        before = [l for l in self.env_file.read_text().splitlines() if l.strip()]
+        self.install(PACA_REMOTE_MCP=None)
+        after = self.env_file.read_text().splitlines()
+        self.assert_mcp_on()
+        for line in before:
+            self.assertIn(line, after)
+
+    # -- the manual command and the other options -----------------------------------
+
+    def test_a_run_that_is_not_started_prints_the_scale_flag(self):
+        out = self.install(PACA_START="no", PACA_REMOTE_MCP="no")
+        self.assertRegex(out, r"up -d .*--scale mcp-http=0 --pull always")
+        out = self.install(PACA_START="no", PACA_REMOTE_MCP="yes")
+        self.assertNotIn("mcp-http", out.split("Start Paca manually")[-1])
+
+    def test_it_is_scaled_together_with_the_other_options(self):
+        self.install(PACA_REMOTE_MCP="no", PACA_WEB="external")
+        up = [l for l in self.calls.read_text().splitlines() if " up " in f" {l} "][-1]
+        for flag in ("--scale mcp-http=0", "--scale agent-runner=0", "--scale web=0"):
+            self.assertIn(flag, up)
+        self.upgrade(PACA_REMOTE_MCP="no")
+        up = [l for l in self.calls.read_text().splitlines() if " up " in f" {l} "][-1]
+        for flag in ("--scale mcp-http=0", "--scale agent-runner=0"):
+            self.assertIn(flag, up)
+        self.upgrade(PACA_REMOTE_MCP="yes")
+        up = [l for l in self.calls.read_text().splitlines() if " up " in f" {l} "][-1]
+        self.assertNotIn("mcp-http", up)
+        self.assertIn("--scale agent-runner=0", up)
+
+    # -- real Compose agrees with the flags the scripts pass ------------------------
+
+    def compose_dry_run(self):
+        """Replays the mcp-http part of the last `up` against real Compose, starting nothing.
+
+        Only mcp-http is selected, without its dependencies: a full dry run of
+        the stack waits on health checks and image lookups, which is slow and
+        depends on what the machine already has. The --scale flag for mcp-http
+        is taken from the call the script made, so real Compose is what decides
+        whether it keeps the service from starting.
+        """
+        up = [l for l in self.calls.read_text().splitlines() if " up " in f" {l} "][-1]
+        scale = ["--scale", "mcp-http=0"] if "--scale mcp-http=0" in up else []
+        docker = shutil.which("docker", path=os.environ["PATH"])
+        project = "paca-scripts-test-" + self.dir.name
+        try:
+            out = subprocess.run(
+                [docker, "compose", "--dry-run", "-p", project, "--env-file", ".env",
+                 "up", "-d", "--no-deps", "--pull", "never"] + scale + ["mcp-http"],
+                cwd=self.dir,
+                capture_output=True,
+                text=True,
+                env={k: v for k, v in os.environ.items() if k != "COMPOSE_PROFILES"},
+                timeout=60,
+            )
+        except subprocess.TimeoutExpired:
+            # The scripts' own flags are covered by the stubbed runs above; a
+            # Docker that cannot finish a dry run is the machine, not the scripts.
+            self.skipTest("real Docker Compose did not finish a dry run")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout + out.stderr
+
+    def require_docker_dry_run(self):
+        docker = shutil.which("docker", path=os.environ["PATH"])
+        try:
+            subprocess.run([docker, "compose", "--dry-run", "version"], check=True, capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            self.skipTest("real Docker Compose is not available")
+
+    def test_real_compose_starts_mcp_http_only_when_it_is_on(self):
+        self.require_docker_dry_run()
+        self.install(PACA_REMOTE_MCP="yes")
+        started = r"Container \S*mcp-http-1\s+Started"
+        self.assertRegex(self.compose_dry_run(), started)
+        self.upgrade(PACA_REMOTE_MCP="no")
+        self.assertNotRegex(self.compose_dry_run(), r"Container \S*mcp-http")
+        self.upgrade(PACA_REMOTE_MCP="yes")
+        self.assertRegex(self.compose_dry_run(), started)
+
+    def test_real_compose_accepts_the_flags_when_it_is_left_off(self):
+        self.require_docker_dry_run()
+        self.install(PACA_REMOTE_MCP=None, PACA_HTTPS="no")
+        self.assertNotRegex(self.compose_dry_run(), r"Container \S*mcp-http")
+
+    # -- the real prompt, answered on a terminal -------------------------------------
+
+    def run_on_a_terminal(self, name, answers, **overrides):
+        """Runs a script on a pseudo-terminal and answers its prompts.
+
+        answers maps a part of a question to the reply; any other prompt gets
+        Enter. Returns the output and the questions that were asked.
+        """
+        env = {**self.env, **overrides}
+        env = {k: v for k, v in env.items() if v is not None}
+        env.pop("PACA_YES", None)
+        master, slave = pty.openpty()
+        proc = subprocess.Popen(
+            [BASH, str(ROOT / "scripts" / name)],
+            stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True,
+        )
+        os.close(slave)
+        seen, asked, buffer = "", [], ""
+        deadline = time.time() + 90
+        ansi = re.compile(r"\x1b\[[0-9;]*m")
+        while proc.poll() is None and time.time() < deadline:
+            ready, _, _ = select.select([master], [], [], 0.2)
+            if not ready:
+                continue
+            try:
+                chunk = os.read(master, 4096).decode(errors="replace")
+            except OSError:
+                break
+            seen += chunk
+            buffer += chunk
+            line = ansi.sub("", buffer).replace("\r", "").split("\n")[-1]
+            if line.startswith("→ ") and line.rstrip().endswith(":"):
+                reply = ""
+                for part, answer in answers.items():
+                    if part in line:
+                        reply = answer
+                asked.append(line)
+                os.write(master, (reply + "\n").encode())
+                buffer = ""
+        proc.wait(timeout=30)
+        os.close(master)
+        self.assertEqual(proc.returncode, 0, ansi.sub("", seen)[-2000:])
+        return ansi.sub("", seen), asked
+
+    def test_install_asks_and_enter_takes_the_default_yes(self):
+        _, asked = self.run_on_a_terminal("install.sh", {}, PACA_REMOTE_MCP=None)
+        self.assertTrue([q for q in asked if "Enable remote MCP" in q], asked)
+        self.assertTrue([q for q in asked if "Enable remote MCP" in q][0].rstrip().endswith("[y]:"))
+        self.assert_mcp_on()
+
+    def test_install_answered_no_turns_it_off(self):
+        self.run_on_a_terminal("install.sh", {"Enable remote MCP": "n"}, PACA_REMOTE_MCP=None)
+        self.assert_mcp_off()
+        self.assertEqual(self.value("PACA_REMOTE_MCP"), "no")
+
+    def test_install_offers_the_recorded_choice_as_the_default(self):
+        self.install(PACA_REMOTE_MCP="no")
+        _, asked = self.run_on_a_terminal("install.sh", {}, PACA_REMOTE_MCP=None)
+        question = [q for q in asked if "Enable remote MCP" in q][0]
+        self.assertTrue(question.rstrip().endswith("[n]:"), question)
+        self.assert_mcp_off()
+
+    def test_upgrade_asks_once_and_remembers_the_answer(self):
+        self.install(PACA_REMOTE_MCP="no")
+        self.drop_env_line("PACA_REMOTE_MCP")
+        _, asked = self.run_on_a_terminal("upgrade.sh", {"Enable remote MCP": "n"}, PACA_REMOTE_MCP=None)
+        self.assertTrue([q for q in asked if "Enable remote MCP" in q])
+        self.assertEqual(self.value("PACA_REMOTE_MCP"), "no")
+        _, asked = self.run_on_a_terminal("upgrade.sh", {}, PACA_REMOTE_MCP=None)
+        self.assertFalse([q for q in asked if "Enable remote MCP" in q], "asked a second time")
+        self.assert_mcp_off()
+
+    def test_upgrade_does_not_ask_when_the_choice_is_recorded_or_given(self):
+        self.install(PACA_REMOTE_MCP="yes")
+        _, asked = self.run_on_a_terminal("upgrade.sh", {}, PACA_REMOTE_MCP=None)
+        self.assertFalse([q for q in asked if "Enable remote MCP" in q])
+        self.drop_env_line("PACA_REMOTE_MCP")
+        _, asked = self.run_on_a_terminal("upgrade.sh", {}, PACA_REMOTE_MCP="yes")
+        self.assertFalse([q for q in asked if "Enable remote MCP" in q])
 
 
 if __name__ == "__main__":

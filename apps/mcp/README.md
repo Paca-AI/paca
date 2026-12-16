@@ -458,11 +458,11 @@ Plugin tools appear alongside core tools — there is no distinction from the AI
 
 To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](../../plugin-sdk-mcp/README.md) SDK.
 
-## Remote mode (experimental, not yet supported)
+## Remote mode (experimental)
 
-> **Experimental and unreleased.** This mode is off by default and is not a
-> supported way to run Paca yet. Its interface may change before it ships,
-> which is planned once OAuth sign-in for connectors lands
+> **Experimental.** `paca serve-http` only runs when you start it, but the
+> Docker installer (`install.sh`, `upgrade.sh`) starts it for you by default;
+> `PACA_REMOTE_MCP=no` turns that off. Its interface may still change
 > ([#906](https://github.com/Paca-AI/paca/issues/906)).
 
 `paca serve-http` serves the same tools over MCP Streamable HTTP at `/mcp`,
@@ -503,7 +503,7 @@ the API's permission checks apply unchanged.
 
 `PACA_API_KEY` is not read in this mode.
 
-To run it behind the Paca gateway with Docker Compose, see [Remote MCP for Claude connectors](../../docs/deployment/README.md#remote-mcp-for-claude-connectors-experimental-off-by-default). The image is built from [`Dockerfile`](./Dockerfile) and runs `serve-http` by default.
+To run it behind the Paca gateway with Docker Compose, see [Remote MCP for Claude connectors](../../docs/deployment/README.md#remote-mcp-for-claude-connectors). The image is built from [`Dockerfile`](./Dockerfile) and runs `serve-http` by default.
 
 ## Command line: `pull` and `push`
 
