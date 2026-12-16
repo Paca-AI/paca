@@ -280,7 +280,7 @@ Plan  →  Act  →  Check  →  Adapt
 - **Activity diff & revert** — see a visual diff for every field change in the activity pane and revert any change with one click
 - **BDD Collaboration** — Gherkin scenario editor co-authored by POs, BAs, and AI agents
 - **System Design Documents (SDD)** — living architecture docs that keep AI agents contextually grounded
-- **MCP Server** — connect Claude, custom agents, or any MCP-compatible tool directly into Paca's data layer
+- **MCP Server** — connect Claude, custom agents, or any MCP-compatible tool directly into Paca's data layer, locally with `npx` or remotely at `https://<your-host>/mcp` (Claude connectors and Claude Code sign in through Paca)
 - **Claude Code skill** — `/paca` slash command for Claude Code; manage tasks, docs, and sprints in plain English without leaving your editor
 - **Real-time updates** — Socket.IO delivery; everyone sees changes the moment they happen
 - **OpenHands-powered agents** — AI agents run on the [OpenHands](https://github.com/All-Hands-AI/OpenHands) SDK; each agent executes inside its own isolated sandbox container so your host environment is never touched
@@ -363,7 +363,10 @@ See [Artifact Hub](https://artifacthub.io/packages/helm/paca/paca) for the full 
 
 Paca ships an [MCP (Model Context Protocol)](https://modelcontextprotocol.io) server that gives any compatible AI agent direct, structured access to your workspace — projects, tasks, sprints, documents, members, and more. No scraping, no custom APIs to wire up.
 
-The server is published as **`@paca-ai/paca-mcp`** on npm. You run it with `npx`; your MCP client handles the rest.
+There are two ways to connect:
+
+- **Local** — the server is published as **`@paca-ai/paca-mcp`** on npm. You run it with `npx`; your MCP client handles the rest. The sections below cover this.
+- **Remote** — your Paca instance serves MCP over HTTP at `https://<your-host>/mcp`, so a client connects with just a URL and nothing to install. See [Remote MCP](#remote-mcp).
 
 ### Claude Desktop
 
@@ -415,6 +418,27 @@ Any client that speaks MCP works. Typical configuration:
 |:--|:--|:--|:--|
 | `PACA_API_KEY` | Yes | — | API key from your Paca instance (Settings → API Keys) |
 | `PACA_API_URL` | No | `http://localhost:8080` | URL of your Paca API |
+
+### Remote MCP
+
+The Docker installer (`install.sh`, `upgrade.sh`) starts a remote MCP server next to Paca and routes it through the gateway at `/mcp`. It is on by default, and it needs an https public URL (plain http works on `localhost` only); on a host that can't use it, it stays off with a warning. Every call runs as the person who signed in, so Paca's permission checks stay the only authority.
+
+**Claude Code** — add the server, then sign in from `/mcp`:
+
+```bash
+claude mcp add --transport http paca https://your-paca-host/mcp
+```
+
+**Claude (custom connector)** — add `https://your-paca-host/mcp` as a custom connector and choose automatic registration. Paca signs you in with OAuth.
+
+**Any client with a bearer token** — send your API key (Settings → API Keys) as `Authorization: Bearer <key>`:
+
+```bash
+claude mcp add --transport http paca https://your-paca-host/mcp \
+  --header "Authorization: Bearer your-api-key-here"
+```
+
+Remote sessions don't offer the tools that work on the server's own disk or a local git workspace (`pull_docs`, `push_docs`, file uploads, `git_*` and `workspace_*`), plugin tools aren't loaded, and only a person's own API key works as a bearer token (not an agent's or a service account's). To turn it off, set `PACA_REMOTE_MCP=no` when you run `install.sh` or `upgrade.sh`. Setup, the on/off switch, and what it changes in `.env` are in [Remote MCP for Claude connectors](docs/deployment/README.md#remote-mcp-for-claude-connectors).
 
 ### Available Tools
 

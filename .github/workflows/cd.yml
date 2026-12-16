@@ -184,7 +184,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # Remote MCP server image (opt-in, Compose profile remote-mcp)
+  # Remote MCP server image (the mcp-http service; install.sh/upgrade.sh scale it)
   # ─────────────────────────────────────────────────────────────────────────────
   mcp-image:
     name: Build and push MCP image

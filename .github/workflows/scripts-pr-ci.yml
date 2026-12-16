@@ -51,7 +51,7 @@ jobs:
           fetch-depth: 1
       - name: Adapt the three Caddyfiles with MCP_REMOTE unset, off and on
         run: python3 scripts/tests/test_caddy_mcp_route.py
-      - name: Check the remote MCP Compose profile and defaults
+      - name: Check the remote MCP Compose service and defaults
         run: python3 scripts/tests/test_compose_remote_mcp.py
 
   # ---------------------------------------------------------------------------
@@ -884,5 +884,5 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
-      - name: Check the image pin, enable, disable, reruns and refusals
+      - name: Check the image pin, enable, disable (--scale), reruns and refusals
         run: python3 scripts/tests/test_remote_mcp_scripts.py

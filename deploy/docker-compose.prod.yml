@@ -26,7 +26,7 @@
 #   PACA_API_IMAGE=pacaai/paca-api:1.2.3
 #   PACA_WEB_IMAGE=pacaai/paca-web:1.2.3
 #   PACA_REALTIME_IMAGE=pacaai/paca-realtime:1.2.3
-#   PACA_MCP_IMAGE=pacaai/paca-mcp:1.2.3   (only with the remote-mcp profile)
+#   PACA_MCP_IMAGE=pacaai/paca-mcp:1.2.3
 #   PACA_AGENT_RUNNER_IMAGE=pacaai/paca-agent-runner:1.2.3
 #
 # ── SSH access (optional) ──────────────────────────────────────────────────────
@@ -375,16 +375,17 @@ services:
       api:
         condition: service_healthy
 
-  # ── Remote MCP (optional, off unless the remote-mcp profile is on) ───────────
-  # Serves the MCP server over HTTP for Claude connectors. Start it with
-  # `--profile remote-mcp` (or COMPOSE_PROFILES=remote-mcp) and set
-  # MCP_REMOTE=on so the gateway routes /mcp to it. PUBLIC_URL is required when
-  # you use it (Compose cannot enforce that here without breaking installs that
-  # leave the profile off). No ports: block, deliberately: only the gateway
-  # reaches it. Keep it at one replica: sessions live in this process.
+  # ── Remote MCP (optional) ────────────────────────────────────────────────────
+  # Serves the MCP server over HTTP for Claude connectors. Suppress it with
+  # --scale mcp-http=0, which install.sh and upgrade.sh do when PACA_REMOTE_MCP
+  # is no. It also needs MCP_REMOTE=on, so the gateway routes /mcp to it, and
+  # OAUTH_ENABLED=true with an OAUTH_HMAC_SECRET and an https PUBLIC_URL, so
+  # the API signs Claude in (see docs/deployment). Compose cannot enforce
+  # PUBLIC_URL here without breaking installs that scale this service to 0.
+  # No ports: block, deliberately: only the gateway reaches it. Keep it at one
+  # replica: sessions live in this process.
   mcp-http:
     image: ${PACA_MCP_IMAGE:-pacaai/paca-mcp:latest}
-    profiles: [remote-mcp]
     restart: unless-stopped
     environment:
       PACA_API_URL: http://api:8080
