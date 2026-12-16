@@ -424,7 +424,9 @@ func possiblyAllowedOnChild(grants []Grant, action, projectID string) bool {
 // counts as possibly allowed. Used to decide whether to show UI for an action,
 // never to authorize.
 func PossiblyAllowed(grants []Grant, action, resource string) bool {
-	possible := false
+	wildcardAllow := false
+	var allowedChildren []string
+	var deniedPatterns []string
 	for _, g := range grants {
 		if g.Policy == nil || (g.ProjectID != "" && !inProject(g.ProjectID, resource)) {
 			continue
@@ -433,30 +435,38 @@ func PossiblyAllowed(grants []Grant, action, resource string) bool {
 			if !anyMatch(st.Actions, action, MatchAction) {
 				continue
 			}
-			// Check if any policy resource matches the query resource
-			matched := false
-			for _, policyRes := range st.Resources {
-				if MatchResource(policyRes, resource) {
-					matched = true
-					break
+			switch st.Effect {
+			case EffectDeny:
+				if len(st.Conditions) != 0 {
+					continue
 				}
-				// For hint purposes: if checking a wildcard and the policy names
-				// a specific child under it, count as possible.
-				if MatchesUnderWildcard(policyRes, resource) {
-					matched = true
-					break
+				if anyMatch(st.Resources, resource, MatchResource) {
+					return false
 				}
-			}
-			if !matched {
-				continue
-			}
-			if st.Effect == EffectDeny && len(st.Conditions) == 0 {
-				return false
-			}
-			if st.Effect == EffectAllow {
-				possible = true
+				deniedPatterns = append(deniedPatterns, st.Resources...)
+			case EffectAllow:
+				for _, policyRes := range st.Resources {
+					if MatchResource(policyRes, resource) {
+						wildcardAllow = true
+						break
+					}
+					// For hint purposes: if checking a wildcard and the policy names
+					// a specific child under it, count as possible unless that child
+					// is unconditionally denied.
+					if MatchesUnderWildcard(policyRes, resource) {
+						allowedChildren = append(allowedChildren, policyRes)
+					}
+				}
 			}
 		}
 	}
-	return possible
+	if wildcardAllow {
+		return true
+	}
+	for _, child := range allowedChildren {
+		if !anyMatch(deniedPatterns, child, MatchResource) {
+			return true
+		}
+	}
+	return false
 }

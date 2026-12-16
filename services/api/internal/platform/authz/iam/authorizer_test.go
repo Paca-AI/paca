@@ -701,6 +701,11 @@ func TestPossiblyAllowed(t *testing.T) {
 		{"wrong action", []Grant{{Policy: pol(allow("tasks:write", "project/P/task/*", nil))}}, "tasks:read", "project/P/task/*", false},
 		{"nil policy", []Grant{{Policy: nil}}, "tasks:read", "project/P/task/*", false},
 		{"deny elsewhere", []Grant{{Policy: pol(allow("tasks:read", "project/P/task/*", nil), deny("tasks:read", "project/Q/*", nil))}}, "tasks:read", "project/P/task/*", true},
+		{"deny on single child does not hide wildcard allow", []Grant{{Policy: pol(allow("roles:assign", "project/P/role/*", nil), deny("roles:assign", "project/P/role/ADMIN", nil))}}, "roles:assign", "project/P/role/*", true},
+		{"deny on different child does not hide child allow", []Grant{{Policy: pol(allow("roles:assign", "project/P/role/EDITOR", nil), deny("roles:assign", "project/P/role/ADMIN", nil))}}, "roles:assign", "project/P/role/*", true},
+		{"deny on same child hides child allow", []Grant{{Policy: pol(allow("roles:assign", "project/P/role/ADMIN", nil), deny("roles:assign", "project/P/role/ADMIN", nil))}}, "roles:assign", "project/P/role/*", false},
+		{"deny on one child keeps other allowed child", []Grant{{Policy: pol(allow("roles:assign", "project/P/role/ADMIN", nil), allow("roles:assign", "project/P/role/EDITOR", nil), deny("roles:assign", "project/P/role/ADMIN", nil))}}, "roles:assign", "project/P/role/*", true},
+		{"mid-path wildcard deny hides matching child allow", []Grant{{Policy: pol(allow("roles:assign", "project/P/role/ADMIN", nil), deny("roles:assign", "project/P/*/ADMIN", nil))}}, "roles:assign", "project/P/role/*", false},
 	}
 	for _, c := range cases {
 		if got := PossiblyAllowed(c.grants, c.action, c.resource); got != c.want {
@@ -734,6 +739,9 @@ func TestEffectiveActionsKindScoped(t *testing.T) {
 	}
 	if got := eff([]Grant{{ProjectID: "Q", Policy: pol(allow("tasks:read", "project/Q/task/*", nil))}}, "P"); len(got) != 0 {
 		t.Errorf("other project contributes nothing: %v", got)
+	}
+	if got := eff([]Grant{{ProjectID: "P", Policy: pol(allow("tasks:read", "project/P/task/*", nil), deny("tasks:read", "project/P/task/secret", nil))}}, "P"); !reflect.DeepEqual(got, []string{"tasks:read"}) {
+		t.Errorf("deny on single task must not hide wildcard task allow: %v", got)
 	}
 }
 
