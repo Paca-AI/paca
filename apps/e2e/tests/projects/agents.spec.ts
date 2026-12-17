@@ -261,16 +261,22 @@ test.describe("Project Agents page", () => {
 		request,
 	}) => {
 		const agentName = `${PROJECT_PREFIX}CARD_BOT_${RUN_ID}`;
-		await createProjectAgent(request, projectId, agentName, "llm", {
-			llmProvider: "anthropic",
-			llmModel: "claude-sonnet-4-6",
-		});
+		const agent = await createProjectAgent(
+			request,
+			projectId,
+			agentName,
+			"llm",
+			{
+				llmProvider: "anthropic",
+				llmModel: "claude-sonnet-4-6",
+			},
+		);
 
 		await signIn(page);
 		await page.goto(agentsUrl(projectId));
 
 		const card = agentCard(page, agentName);
-		await expect(card.getByText("@e2e-agents-card-bot")).toBeVisible();
+		await expect(card.getByText(`@${agent.handle}`)).toBeVisible();
 		await expect(card.getByText("anthropic", { exact: true })).toBeVisible();
 		await expect(card.getByText("anthropic/claude-sonnet-4-6")).toBeVisible();
 	});
@@ -340,7 +346,7 @@ test.describe("Creating an LLM-type agent", () => {
 
 		await fillAgentName(dialog, `${PROJECT_PREFIX}NEW_BOT_${RUN_ID}`);
 		await expect(dialog.getByRole("textbox", { name: /^Handle/ })).toHaveValue(
-			"e2e-agents-new-bot",
+			`e2e-agents-new-bot-${RUN_ID.toLowerCase()}`,
 		);
 		await expect(continueButton).toBeEnabled();
 
