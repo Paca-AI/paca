@@ -1022,13 +1022,20 @@ func (h *Handler) TeardownPausedChatSandbox(ctx context.Context, conversationID 
 
 // closeACPSession makes a bounded, best-effort ACP session/close call.
 // context.WithoutCancel keeps it running when the turn's own context has
-// already been cancelled or timed out; the dedicated timeout bounds an
-// unresponsive goose serve. A nil client or empty session id is a no-op.
+// already been cancelled or timed out, while preserving an earlier caller
+// deadline (for example recordShutdownInterruption's detached budget) keeps
+// shutdown teardown inside the shutdown drain window; otherwise
+// sessionCloseTimeout caps an unresponsive goose serve. A nil client or
+// empty session id is a no-op.
 func closeACPSession(ctx context.Context, client *acp.Client, sessionID string) error {
 	if client == nil || sessionID == "" {
 		return nil
 	}
-	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sessionCloseTimeout)
+	deadline := time.Now().Add(sessionCloseTimeout)
+	if callerDeadline, ok := ctx.Deadline(); ok && callerDeadline.Before(deadline) {
+		deadline = callerDeadline
+	}
+	closeCtx, cancel := context.WithDeadline(context.WithoutCancel(ctx), deadline)
 	defer cancel()
 	return client.CloseSession(closeCtx, sessionID)
 }
@@ -1053,18 +1060,19 @@ func closeACPSession(ctx context.Context, client *acp.Client, sessionID string) 
 // this idle entry existed to provide, not any conversation-visible state.
 //
 // Same InFlight/resumeLock race-safety reasoning as
-// TeardownPausedChatSandbox — see its own doc comment.
+// TeardownPausedChatSandbox — see its own doc comment. The lock is held
+// across Pop, session/close, and Client.Close: releasing it before the close
+// lets a new trigger register and attach a fresh session with the same id,
+// which goose's server-wide on_close_session would then cancel.
 func (h *Handler) TeardownIdleProviderCLIClient(conversationID uuid.UUID) bool {
 	unlock := h.resumeLock().Lock(conversationID)
-	registered := h.InFlight.IsRegistered(conversationID)
-	var state *chatsandbox.State
-	var ok bool
-	if !registered {
-		state, ok = h.ProviderCLIEnvClients.Pop(conversationID)
-	}
-	unlock()
+	defer unlock()
 
-	if registered || !ok {
+	if h.InFlight.IsRegistered(conversationID) {
+		return false
+	}
+	state, ok := h.ProviderCLIEnvClients.Pop(conversationID)
+	if !ok {
 		return false
 	}
 	if err := closeACPSession(context.Background(), state.Client, state.SessionID); err != nil && h.Log != nil {
