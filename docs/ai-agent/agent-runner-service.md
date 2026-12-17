@@ -178,6 +178,8 @@ When a turn ends without completing, agent-runner records why in `agent_conversa
 
 A `failed` or `stopped` non-chat conversation can be re-run with services/api's `POST /projects/:projectId/conversations/:conversationId/retry`, which replays the trigger stored on the conversation at dispatch time.
 
+**Previous attempt.** The first prompt of a retry (`llm` and `provider_cli` agents) gets a "Previous Attempt" section, built from stored data with no model call: why the predecessor stopped, the change requests opened anywhere in the retry chain with their state at the time the retry starts, and the predecessor's last reply text (capped at 4000 characters) and tool names (no arguments or output). Only change requests opened through Paca's own tools are linked to a conversation, and the state depends on the provider's webhooks having arrived, so the agent is told to check before redoing anything. If reading the history fails, the retry runs without the section. `acp` agents do not get it yet.
+
 ---
 
 ## HTTP Surface
