@@ -222,6 +222,61 @@ func TestSendQueuesWhileDisconnectedAndDeliversOnceConnected(t *testing.T) {
 	}
 }
 
+func TestSendWaitsForHelloAckBeforeWriting(t *testing.T) {
+	ts := newTestServer(t)
+	var send SendFunc
+	client := New(ts.srv.URL, "agent-1", "tok", "/workspace", testLogger(), func(s SendFunc) Handler {
+		send = s
+		return &fakeHandler{}
+	})
+
+	if err := send(context.Background(), map[string]any{
+		"type": "turn_status", "conversation_id": "conv-1", "status": "finished",
+	}); err != nil {
+		t.Fatalf("Send returned error: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = client.RunForever(ctx) }()
+
+	// First connection: read hello, withhold hello_ack longer than
+	// sendRetryInterval, and confirm nothing else is written before closing.
+	first := ts.accept(t)
+	var hello map[string]any
+	helloCtx, helloCancel := context.WithTimeout(context.Background(), testTimeout)
+	defer helloCancel()
+	if err := wsjson.Read(helloCtx, first, &hello); err != nil {
+		t.Fatalf("reading hello on first conn: %v", err)
+	}
+	if hello["type"] != "hello" {
+		t.Fatalf("first frame before hello_ack = %+v, want hello", hello)
+	}
+
+	waitCtx, waitCancel := context.WithTimeout(context.Background(), sendRetryInterval+200*time.Millisecond)
+	defer waitCancel()
+	var unexpected map[string]any
+	if err := wsjson.Read(waitCtx, first, &unexpected); err == nil {
+		t.Fatalf("client sent frame before hello_ack: %+v", unexpected)
+	}
+	_ = first.Close(websocket.StatusCode(4401), "rejected")
+
+	// Second connection: complete the handshake and confirm the queued
+	// turn_status was retained and delivered here.
+	second := ts.accept(t)
+	handshake(t, second)
+
+	var got map[string]any
+	readCtx, readCancel := context.WithTimeout(context.Background(), testTimeout)
+	defer readCancel()
+	if err := wsjson.Read(readCtx, second, &got); err != nil {
+		t.Fatalf("reading queued message after reconnect: %v", err)
+	}
+	if got["type"] != "turn_status" || got["status"] != "finished" || got["conversation_id"] != "conv-1" {
+		t.Fatalf("unexpected message on second conn: %+v", got)
+	}
+}
+
 func TestHeartbeatPing(t *testing.T) {
 	ts := newTestServer(t)
 	client := New(ts.srv.URL, "agent-1", "tok", "/workspace", testLogger(),
