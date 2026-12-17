@@ -833,7 +833,10 @@ export function GanttView({
 				// highlights end to end so a task can be followed out to its bar.
 				className={cn(
 					"group flex w-full border-b border-dashed border-border/30 text-left transition-colors duration-100 hover:bg-muted/30",
-					canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+					// Only top-level rows are draggable; subtask rows are not.
+					canDrag && depth === 0
+						? "cursor-grab active:cursor-grabbing"
+						: "cursor-pointer",
 					isSelected && "bg-primary/[0.07] hover:bg-primary/10",
 				)}
 				onMouseDown={selectable ? preventShiftTextSelection : undefined}

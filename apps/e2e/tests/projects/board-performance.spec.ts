@@ -113,7 +113,7 @@ async function trackBoardWork(page: Page) {
 					props?.task?.id &&
 					"visibleFields" in props &&
 					// A board card, or a table row.
-					("onDragStart" in props || "showDragHandle" in props) &&
+					("onDragStart" in props || "draggable" in props) &&
 					f.alternate &&
 					f.flags & PERFORMED_WORK
 				) {
