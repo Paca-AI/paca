@@ -245,7 +245,7 @@ export function TaskRow({
 	const bulk = useBulkTaskActions();
 	const selectable = !!bulk?.canEdit && !isMobile;
 	// Extra left gutter so the selection checkbox has room off the edge.
-	const selectGutter = selectable ? 12 : 0;
+	const selectGutter = selectable ? 16 : 0;
 	const isSelected = useIsTaskSelected(task.id);
 	const epicTypeId = findEpicType(taskTypes)?.id;
 	const {
@@ -851,7 +851,7 @@ export function TaskRow({
 				"hover:bg-muted/30 transition-colors duration-150 border-b border-dashed border-border/30",
 				isDragging && "opacity-40 bg-muted/20",
 				depth > 0 && "bg-muted/10",
-				selectable && depth === 0 && "pl-7",
+				selectable && depth === 0 && "pl-8",
 				isSelected && "bg-primary/[0.07] hover:bg-primary/10",
 			)}
 			style={
@@ -895,7 +895,7 @@ export function TaskRow({
 							subtasks.onToggle();
 						}}
 						onKeyDown={(e) => e.stopPropagation()}
-						className="-ml-1.5 -mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+						className="relative z-10 -ml-1.5 -mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
 					>
 						<ChevronRight
 							className={cn(
