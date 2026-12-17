@@ -756,6 +756,67 @@ func TestSafeRedirect(t *testing.T) {
 	}
 }
 
+// Entra ID never sends email_verified; its xms_edov optional claim ("email
+// domain owner verified") stands in for it.
+func TestVerifiedEmail(t *testing.T) {
+	for _, tc := range []struct {
+		name, token, want string
+	}{
+		{"email_verified", `{"email":"Jane@Corp.example","email_verified":true}`, "jane@corp.example"},
+		{"entra xms_edov", `{"email":"Jane@Corp.example","xms_edov":true}`, "jane@corp.example"},
+		{"entra xms_edov as string", `{"email":"Jane@Corp.example","xms_edov":"true"}`, "jane@corp.example"},
+		{"entra xms_edov false", `{"email":"jane@corp.example","xms_edov":false}`, ""},
+		{"no verification claim", `{"email":"jane@corp.example"}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var c Claims
+			if err := json.Unmarshal([]byte(tc.token), &c); err != nil {
+				t.Fatal(err)
+			}
+			if got := c.verifiedEmail(); got != tc.want {
+				t.Fatalf("verifiedEmail() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// An email taken from the userinfo response keeps its xms_edov verification.
+func TestClaimsMerge_KeepsEmailDomainVerified(t *testing.T) {
+	c := Claims{Subject: "s"}
+	var ui Claims
+	if err := json.Unmarshal([]byte(`{"email":"jane@corp.example","xms_edov":true}`), &ui); err != nil {
+		t.Fatal(err)
+	}
+	c.merge(ui)
+	if got := c.verifiedEmail(); got != "jane@corp.example" {
+		t.Fatalf("verifiedEmail() after merge = %q, want jane@corp.example", got)
+	}
+}
+
+func TestLoginFlow_EntraProvisionsWithEmail(t *testing.T) {
+	idp := newFakeIDP(t, map[string]any{
+		"sub": "entra-oid", "email": "Jane.Doe@Corp.example", "xms_edov": true,
+		"name": "Jane Doe", "preferred_username": "jane.doe@corp.example",
+	})
+	users := newFakeUsers()
+	svc, _, sessions := newTestService(t, users)
+	createCorp(t, svc, idp.srv.URL, nil)
+	ctx := context.Background()
+
+	authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://paca.example", true, "/")
+	if err != nil {
+		t.Fatalf("BeginLogin: %v", err)
+	}
+	state := idp.authorize(t, authURL)
+	if _, _, err := svc.CompleteLogin(ctx, "corp", "https://paca.example", "good-code", state, binding, "203.0.113.9"); err != nil {
+		t.Fatalf("CompleteLogin: %v", err)
+	}
+	u := sessions.issuedFor
+	if u == nil || u.Email == nil || *u.Email != "jane.doe@corp.example" {
+		t.Fatalf("provisioned user = %+v, want email jane.doe@corp.example", u)
+	}
+}
+
 func TestFlexBool(t *testing.T) {
 	var c Claims
 	if err := json.Unmarshal([]byte(`{"email_verified":"true"}`), &c); err != nil || !bool(c.EmailVerified) {
