@@ -16,6 +16,9 @@ test("edits descriptions normally and deliberately opens verified task reference
 	context,
 	request,
 }) => {
+	// A long sequence of editor interactions (three new tabs, hover preview);
+	// WebKit on a loaded CI runner needs more than the default 30s for it.
+	test.slow();
 	// Signs in afresh: the session global-setup saved is long gone (or revoked)
 	// by the time this spec runs late in the suite.
 	await signIn(page);
