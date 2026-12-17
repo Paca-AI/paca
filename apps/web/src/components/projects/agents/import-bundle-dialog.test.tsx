@@ -186,6 +186,25 @@ describe("ImportBundleDialog", () => {
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 
+	it("shows preview errors when the API returns null resources", async () => {
+		const user = userEvent.setup();
+		api.previewConfigBundle.mockResolvedValue({
+			can_apply: false,
+			resources: null,
+			errors: ["schema: unsupported"],
+		});
+		renderWithQueries(
+			<ImportBundleDialog projectId="proj-1" open onOpenChange={() => {}} />,
+		);
+
+		await uploadBundle();
+		await user.click(screen.getByRole("button", { name: "Project role" }));
+		await user.click(screen.getByRole("button", { name: "Pick environment" }));
+		await user.click(screen.getByRole("button", { name: "Preview" }));
+
+		expect(await screen.findByText("schema: unsupported")).toBeInTheDocument();
+	});
+
 	it("rejects a file that is not a JSON bundle", async () => {
 		const user = userEvent.setup();
 		renderWithQueries(

@@ -11,6 +11,7 @@ export function BundleImportResult({
 	result: ConfigBundleApplyResult;
 }) {
 	const { t } = useTranslation("projects");
+	const agents = result.agents ?? [];
 
 	return (
 		<div className="space-y-4">
@@ -19,15 +20,15 @@ export function BundleImportResult({
 				{t("agents.configBundle.import.importedTitle")}
 			</div>
 
-			{result.agents.length > 0 && (
+			{agents.length > 0 && (
 				<div className="space-y-1.5">
 					<p className="text-xs text-muted-foreground">
 						{t("agents.configBundle.import.importedCount", {
-							count: result.agents.length,
+							count: agents.length,
 						})}
 					</p>
 					<div className="space-y-1.5">
-						{result.agents.map((agent) => (
+						{agents.map((agent) => (
 							<Link
 								key={agent.id}
 								to="/projects/$projectId/agents/$agentId"

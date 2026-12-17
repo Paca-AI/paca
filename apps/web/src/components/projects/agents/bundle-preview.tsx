@@ -41,6 +41,7 @@ export function BundlePreview({
 }) {
 	const { t } = useTranslation("projects");
 	const resourcesByKey = new Map(resources.map((r) => [r.key, r]));
+	const previewResources = preview.resources ?? [];
 
 	return (
 		<div className="space-y-4">
@@ -63,9 +64,14 @@ export function BundlePreview({
 			)}
 
 			<div className="space-y-2">
-				{preview.resources.map((rp) => {
+				{previewResources.map((rp) => {
 					const resource = resourcesByKey.get(rp.key);
 					const originalHandle = resource?.spec.handle ?? rp.handle;
+					const canRename =
+						rp.handle_conflict ||
+						(rp.errors ?? []).some((error) =>
+							error.toLowerCase().includes("handle"),
+						);
 					const typeLabel = agentTypeLabel(
 						resource?.spec.agent_type,
 						t("agents.configBundle.import.agentTypeLLM"),
@@ -92,12 +98,15 @@ export function BundlePreview({
 							</div>
 
 							{rp.handle_conflict && (
+								<InlineNotice tone="warning">
+									{t("agents.configBundle.import.handleConflict", {
+										handle: rp.handle,
+									})}
+								</InlineNotice>
+							)}
+
+							{canRename && (
 								<div className="space-y-1.5">
-									<InlineNotice tone="warning">
-										{t("agents.configBundle.import.handleConflict", {
-											handle: rp.handle,
-										})}
-									</InlineNotice>
 									<Label htmlFor={`bundle-handle-${rp.key}`}>
 										{t("agents.configBundle.import.newHandleLabel")}
 									</Label>

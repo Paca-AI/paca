@@ -82,7 +82,8 @@ export interface ConfigBundleResourcePreview {
 
 export interface ConfigBundlePreview {
 	can_apply: boolean;
-	resources: ConfigBundleResourcePreview[];
+	/** null when validation fails before any resource is processed. */
+	resources: ConfigBundleResourcePreview[] | null;
 	secrets_required?: string[];
 	warnings?: string[];
 	errors?: string[];
@@ -95,7 +96,7 @@ export interface ConfigBundleAppliedAgent {
 }
 
 export interface ConfigBundleApplyResult {
-	agents: ConfigBundleAppliedAgent[];
+	agents: ConfigBundleAppliedAgent[] | null;
 	secrets_required?: string[];
 	llm_key_required?: string[];
 }
