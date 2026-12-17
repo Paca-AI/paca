@@ -22,11 +22,11 @@ import {
 	cleanupProjectsByPrefix,
 	createProject,
 	createProjectRole,
-	handleFor,
 	newRunId,
 	POLICY_VERSION,
 	replaceMemberRoles,
 	startProjectChat,
+	uniqueHandleFor,
 } from "../helpers/e2e-api";
 import { FakeBridge } from "../helpers/fake-bridge";
 import { asAgent, createAgentKey } from "../helpers/iam";
@@ -59,7 +59,7 @@ test.describe("An agent reading conversations through the agent API", () => {
 			{
 				data: {
 					name,
-					handle: handleFor(name),
+					handle: uniqueHandleFor(name),
 					role_ids: [roleId],
 					agent_type: "acp",
 					acp_provider: "claude-code",

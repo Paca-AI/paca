@@ -492,7 +492,18 @@ test.describe("Collaborative editing", () => {
 					expect(await plainText(page)).toContain(`${second}-LIVE`);
 					expect(await plainText(page)).not.toContain("agent-wins");
 				}
+				// Her save would undo the agent's change to the block she edited, so
+				// the editor stores nothing, keeps her text and offers to keep it.
 				await releaseSaves();
+				await expect(
+					a.page.getByText("Someone else changed this document"),
+				).toBeVisible({ timeout: 20_000 });
+				expect(await storedDoc(request, projectId, docId)).toContain(
+					"agent-wins",
+				);
+				expect(await plainText(a.page)).toContain(`${second}-LIVE`);
+
+				await a.page.getByRole("button", { name: "Keep my version" }).click();
 				await expect
 					.poll(() => storedDoc(request, projectId, docId), {
 						timeout: 20_000,
