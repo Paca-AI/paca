@@ -11,8 +11,8 @@ Start with a working Paca installation and an `llm` agent with its model provide
 configured. This setup uses the existing agent-runner and Goose HTTP MCP support;
 it needs no extra package in the agent's sandbox.
 
-1. Open the agent's **MCP Servers** tab and choose **Add MCP Server**.
-2. Set **Server Name** to `parallel-search`, **Transport** to **HTTP**, and **URL**
+1. Open the agent's **MCP Servers** tab and choose **Add server**.
+2. Set **Server name** to `parallel-search`, **Transport** to **HTTP**, and **URL**
    to `https://search.parallel.ai/mcp`.
 3. Add the server and leave it enabled. Start a new conversation so Goose loads
    the updated MCP configuration.
