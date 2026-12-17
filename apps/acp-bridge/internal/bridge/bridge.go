@@ -165,9 +165,6 @@ func (c *Client) connectOnce(ctx context.Context) error {
 	defer func() { _ = conn.CloseNow() }()
 	conn.SetReadLimit(messageReadLimit)
 
-	c.conn.Store(conn)
-	defer c.conn.Store(nil)
-
 	if err := wsjson.Write(ctx, conn, map[string]string{
 		"type": "hello", "agent_id": c.agentID, "token": c.token,
 	}); err != nil {
@@ -180,6 +177,8 @@ func (c *Client) connectOnce(ctx context.Context) error {
 	if t, _ := ack["type"].(string); t != "hello_ack" {
 		return fmt.Errorf("bridge rejected connection: %v", ack)
 	}
+	c.conn.Store(conn)
+	defer c.conn.Store(nil)
 	c.log.Info("bridge: connected — serving ACP conversations", "workspace", c.workspace)
 
 	heartbeatCtx, cancelHeartbeat := context.WithCancel(ctx)
