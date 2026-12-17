@@ -150,6 +150,14 @@ var providerAPIKeyEnvVar = map[string]string{
 	// still requires a region (AWS_REGION) — see the provider table comment
 	// above. The agent's API key field carries the Bedrock API key.
 	"bedrock": "AWS_BEARER_TOKEN_BEDROCK",
+	// "hopscotch" (hopscotchlabs.ai) is an LLM router with an
+	// OpenAI-compatible /v1/chat/completions API; model ids are
+	// "provider/model" (e.g. "z-ai/glm-5.3"). Same "route through Goose's
+	// own openai client" case as "fluxionai" and "runcrate" above: keyed to
+	// OPENAI_API_KEY and aliased to "openai" below, with a
+	// data/llm_models.json base_url ("https://api.hopscotchlabs.ai", no path)
+	// that OPENAI_HOST resolves to {base_url}/v1/chat/completions.
+	"hopscotch": "OPENAI_API_KEY",
 }
 
 // gooseProviderID translates a Paca llm_provider value onto the provider id
@@ -202,6 +210,7 @@ var providerAPIKeyEnvVar = map[string]string{
 //   - "bedrock" -> "aws_bedrock": Goose's Bedrock provider registers under
 //     BEDROCK_PROVIDER_NAME = "aws_bedrock" (crates/goose/src/providers/
 //     bedrock.rs, v1.51.0), not the catalog/vendor name "bedrock".
+//   - "hopscotch" -> "openai": same case as "runcrate".
 var gooseProviderID = map[string]string{
 	"gemini":       "google",
 	"deepseek":     "custom_deepseek",
@@ -218,6 +227,7 @@ var gooseProviderID = map[string]string{
 	"gmicloud":     "openai",
 	"opencode":     "opencode_zen",
 	"bedrock":      "aws_bedrock",
+	"hopscotch":    "openai",
 }
 
 // resolveProviderEnv maps a Paca llm_provider value onto the Goose
