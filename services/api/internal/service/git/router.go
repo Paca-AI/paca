@@ -468,7 +468,11 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 			add(a, gitdom.TriggerAutoReview)
 		}
 		if len(wanted) == 0 {
-			out.ignore("no agent auto-reviews this pull request")
+			if ev.Actor.Kind == gitprovider.ActorBot {
+				out.ignore("event caused by a bot")
+			} else {
+				out.ignore("no agent auto-reviews this pull request")
+			}
 			return nil, nil
 		}
 
@@ -681,7 +685,7 @@ func autoReviewMatches(raw json.RawMessage, ev *gitprovider.Event) bool {
 	if ev.Subject != nil && ev.Subject.Author != "" {
 		author = ev.Subject.Author
 	}
-	if ev.Actor.Kind == gitprovider.ActorBot && !containsFold(cfg.Authors, author) {
+	if ev.Actor.Kind == gitprovider.ActorBot && (ev.Actor.Login == "" || !containsFold(cfg.Authors, ev.Actor.Login)) {
 		return false
 	}
 	if len(cfg.Authors) > 0 && !containsFold(cfg.Authors, author) {

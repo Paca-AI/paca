@@ -669,6 +669,19 @@ func TestRouter_AutoReviewIsOptInAndFiltered(t *testing.T) {
 	if st, reason := fx.status(listedBot); st != gitdom.InboxRouted {
 		t.Fatalf("allow-listed bot author must be auto-reviewed: %s %s", st, reason)
 	}
+
+	// An unlisted bot pushing to a listed human author's PR must be ignored.
+	fx.rs.triggers = map[uuid.UUID][]*gitdom.AgentTrigger{fx.reviewer.ID: {{AgentID: fx.reviewer.ID, Kind: gitdom.TriggerAutoReview, Enabled: true, Config: json.RawMessage(`{"authors":["alice"]}`)}}}
+	botPushOnHumanPR := fx.feed(opened(func(e *gitprovider.Event) {
+		e.Action = "synchronized"
+		e.Subject.Number = "17"
+		e.Actor = gitprovider.Actor{Login: "paca-bot[bot]", Kind: gitprovider.ActorBot}
+		e.Subject.Author = "alice"
+	}))
+	fx.tick()
+	if st, reason := fx.status(botPushOnHumanPR); st != gitdom.InboxIgnored || reason != "event caused by a bot" {
+		t.Fatalf("unlisted bot pushing to listed human PR must be ignored: %s %s", st, reason)
+	}
 }
 
 func TestRouter_AutoReviewOfAForkNeedsAnAuthorizedActor(t *testing.T) {
