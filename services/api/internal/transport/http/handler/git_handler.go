@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -16,6 +17,7 @@ import (
 	"github.com/Paca-AI/api/internal/platform/gitprovider"
 	gitsvc "github.com/Paca-AI/api/internal/service/git"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
+	"github.com/Paca-AI/api/internal/transport/http/httpx"
 	"github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
 )
@@ -129,7 +131,39 @@ func providerDetail(pe *gitprovider.Error) string {
 }
 
 func (h *GitHandler) fail(w http.ResponseWriter, r *http.Request, err error) {
+	logTransient(r, err)
 	presenter.Error(w, r, providerError(err))
+}
+
+// logTransient records a transient provider failure (the 503
+// GIT_PROVIDER_UNAVAILABLE) with the provider's own message. The response
+// carries that message too (details.provider_message), but only the caller
+// sees it; without this line the server-side log holds nothing but the 503
+// and the cause of an outage (the provider answering 5xx, the provider being
+// unreachable, a trap inside the plugin) cannot be told apart afterwards. The
+// message is the same redacted, capped text the response carries.
+func logTransient(r *http.Request, err error) {
+	var pe *gitprovider.Error
+	if !errors.As(err, &pe) || pe.Code != gitprovider.CodeTransient {
+		return
+	}
+	slog.Warn("git provider unavailable",
+		"provider_message", gitsvc.ProviderMessage(err),
+		"method", r.Method,
+		"route", routePattern(r),
+		"request_id", httpx.RequestIDFromContext(r.Context()))
+}
+
+// routePattern is the matched route template ("/projects/{projectId}/git/
+// repositories/{repositoryId}/issues"), never the raw path, so the log line
+// groups by operation; it falls back to the path when no pattern matched.
+func routePattern(r *http.Request) string {
+	if rc := chi.RouteContext(r.Context()); rc != nil {
+		if p := rc.RoutePattern(); p != "" {
+			return p
+		}
+	}
+	return r.URL.Path
 }
 
 // failWithProviderMessage is fail for the settings page. Unlike the agent-facing
@@ -137,6 +171,7 @@ func (h *GitHandler) fail(w http.ResponseWriter, r *http.Request, err error) {
 // configuring a connection needs to know why the platform refused, so its
 // message rides along as details.provider_message.
 func (h *GitHandler) failWithProviderMessage(w http.ResponseWriter, r *http.Request, err error) {
+	logTransient(r, err)
 	apiErr := providerError(err)
 	var pe *gitprovider.Error
 	// Every provider code carries its message (a validation or unsupported
