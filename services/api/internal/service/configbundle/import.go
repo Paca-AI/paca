@@ -118,8 +118,7 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 			}
 		}
 
-		switch r.Spec.AgentType {
-		case "llm":
+		if r.Spec.AgentType == "llm" {
 			// The bundle never carries the LLM API key; the agent is created
 			// without one and works only after the key is entered.
 			rp.Warnings = append(rp.Warnings, "the LLM API key is not part of the bundle; set it after import")
