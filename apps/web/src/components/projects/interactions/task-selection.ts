@@ -141,3 +141,45 @@ export function setSelectionDragImage(
 	// The browser snapshots the element when the drag starts.
 	setTimeout(() => chip.remove(), 0);
 }
+
+/**
+ * Anchors the drag image of `el` where the pointer grabbed it. Without an
+ * explicit offset some browsers anchor the snapshot at the top-left once the
+ * drag-start re-render has transformed the element. The live element is used
+ * as the image: cloning a card into the document made the drag start slow.
+ */
+export function setElementDragImage(e: React.DragEvent, el: HTMLElement): void {
+	if (!e.dataTransfer?.setDragImage) return;
+	const rect = el.getBoundingClientRect();
+	const inside =
+		e.clientX >= rect.left &&
+		e.clientX <= rect.right &&
+		e.clientY >= rect.top &&
+		e.clientY <= rect.bottom;
+	// Grabbed outside `el` (e.g. a gantt row's chart area): keep the image next
+	// to the pointer rather than at the far end of the element.
+	const x = inside ? e.clientX - rect.left : Math.min(24, rect.width / 2);
+	const y = inside ? e.clientY - rect.top : rect.height / 2;
+	e.dataTransfer.setDragImage(el, x, y);
+}
+
+/**
+ * Drag image for a single task: a small chip with its label, built off-screen.
+ * Independent of the row's layout (sticky cells, scrolled charts), so it always
+ * sits just below-right of the pointer.
+ */
+export function setTaskChipDragImage(e: React.DragEvent, label: string): void {
+	if (!e.dataTransfer?.setDragImage || typeof document === "undefined") return;
+	const chip = document.createElement("div");
+	chip.textContent = label;
+	chip.style.cssText =
+		"position:fixed;top:-1000px;left:-1000px;max-width:280px;overflow:hidden;" +
+		"text-overflow:ellipsis;padding:6px 12px;border-radius:8px;" +
+		"font:500 13px system-ui,sans-serif;color:#111;background:#fff;" +
+		"border:1px solid rgba(0,0,0,.15);box-shadow:0 4px 12px rgba(0,0,0,.2);" +
+		"white-space:nowrap";
+	document.body.appendChild(chip);
+	e.dataTransfer.setDragImage(chip, 12, 12);
+	// The browser snapshots the element when the drag starts.
+	setTimeout(() => chip.remove(), 0);
+}
