@@ -38,6 +38,8 @@
       "additionalProperties": true,
       "properties": {
         "enabled": { "type": "boolean" },
+        "image": { "$ref": "#/definitions/image" },
+        "resources": { "$ref": "#/definitions/resources" },
         "sessionIdleSeconds": { "type": ["integer", "string"] },
         "maxSessionsPerKey": { "type": ["integer", "string"] },
         "oauth": {

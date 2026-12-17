@@ -1,4 +1,8 @@
 {{- if .Values.mcp.enabled }}
+{{- $publicUrl := required "publicUrl is required when mcp.enabled" .Values.publicUrl | trimSuffix "/" }}
+{{- if not (regexMatch "^(https://[^/@?#]+|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?)$" $publicUrl) }}
+{{- fail (printf "publicUrl must be an https origin (http only on localhost) when mcp.enabled, got %q" .Values.publicUrl) }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -35,9 +39,9 @@ spec:
             - name: PACA_API_URL
               value: "http://{{ include "paca.fullname" . }}-api:8080"
             - name: PACA_MCP_PUBLIC_URL
-              value: {{ required "publicUrl is required when mcp.enabled" .Values.publicUrl | quote }}
+              value: {{ $publicUrl | quote }}
             - name: PACA_MCP_RESOURCE_METADATA_URL
-              value: "{{ .Values.publicUrl }}/.well-known/oauth-protected-resource/mcp"
+              value: "{{ $publicUrl }}/.well-known/oauth-protected-resource/mcp"
             - name: PACA_MCP_SESSION_IDLE_SECONDS
               value: {{ .Values.mcp.sessionIdleSeconds | quote }}
             - name: PACA_MCP_MAX_SESSIONS_PER_KEY

@@ -339,7 +339,8 @@ web:
 # Remote MCP server (Claude connectors) — apps/mcp's serve-http, reachable at
 # <publicUrl>/mcp. Off by default. Enabling it also turns on the API's OAuth
 # sign-in and makes the gateway route /mcp, /oauth/* and the OAuth discovery
-# documents. Requires an https publicUrl and secrets.oauthHmacSecret.
+# documents. Requires an https publicUrl (http only on a loopback host) and
+# secrets.oauthHmacSecret of at least 32 bytes; the install fails otherwise.
 # ---------------------------------------------------------------------------
 mcp:
   enabled: false
@@ -358,8 +359,11 @@ mcp:
   sessionIdleSeconds: 1800
   maxSessionsPerKey: 10
   oauth:
-    # Comma-separated extra non-loopback redirect URIs a client may register.
-    # Empty keeps the API default (the Claude connector callbacks).
+    # Comma-separated non-loopback redirect URIs a client may register. A
+    # non-empty value REPLACES the API default rather than adding to it, so
+    # include the Claude connector callbacks too:
+    #   https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback
+    # Empty keeps the default.
     redirectUriAllowlist: ""
     accessTokenTtl: 1h
     refreshTokenTtl: 720h
