@@ -59,6 +59,14 @@ secrets:
   # that section's doc comment for why the two aren't unified into one.
   storageAccessKeyId: ""
   storageSecretAccessKey: ""
+  # Signs every OAuth token, code and refresh token for remote MCP sign-in.
+  # Required when mcp.enabled, at least 32 bytes (openssl rand -base64 48).
+  # With existingSecret, put it under the OAUTH_HMAC_SECRET key.
+  oauthHmacSecret: ""
+  # Comma-separated retired secrets still accepted when verifying, so the
+  # secret can be rotated without signing everyone out. Optional; with
+  # existingSecret, the OAUTH_HMAC_SECRET_PREVIOUS key.
+  oauthHmacSecretPrevious: ""
 
 # ---------------------------------------------------------------------------
 # PostgreSQL (bundled)
@@ -326,6 +334,39 @@ web:
       memory: 64Mi
     limits:
       memory: 256Mi
+
+# ---------------------------------------------------------------------------
+# Remote MCP server (Claude connectors) — apps/mcp's serve-http, reachable at
+# <publicUrl>/mcp. Off by default. Enabling it also turns on the API's OAuth
+# sign-in and makes the gateway route /mcp, /oauth/* and the OAuth discovery
+# documents. Requires an https publicUrl (http only on a loopback host) and
+# secrets.oauthHmacSecret of at least 32 bytes; the install fails otherwise.
+# ---------------------------------------------------------------------------
+mcp:
+  enabled: false
+  # Not configurable: sessions live in the process, so it always runs one
+  # replica.
+  image:
+    repository: ghcr.io/paca-ai/paca-mcp
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  sessionIdleSeconds: 1800
+  maxSessionsPerKey: 10
+  oauth:
+    # Comma-separated non-loopback redirect URIs a client may register. A
+    # non-empty value REPLACES the API default rather than adding to it, so
+    # include the Claude connector callbacks too:
+    #   https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback
+    # Empty keeps the default.
+    redirectUriAllowlist: ""
+    accessTokenTtl: 1h
+    refreshTokenTtl: 720h
 
 # ---------------------------------------------------------------------------
 # Realtime (Socket.IO event hub)

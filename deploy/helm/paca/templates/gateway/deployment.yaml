@@ -48,6 +48,12 @@ spec:
               value: "{{ include "paca.fullname" . }}-realtime:3001"
             - name: WEB_UPSTREAM
               value: "{{ include "paca.fullname" . }}-web:3000"
+            {{- if .Values.mcp.enabled }}
+            - name: MCP_REMOTE
+              value: "on"
+            - name: MCP_UPSTREAM
+              value: "{{ include "paca.fullname" . }}-mcp:3100"
+            {{- end }}
             {{- if .Values.agentRunner.enabled }}
             - name: AGENT_RUNNER_UPSTREAM
               value: "{{ include "paca.fullname" . }}-agent-runner:8080"
