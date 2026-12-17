@@ -239,7 +239,7 @@ test.describe("Project Agents page", () => {
 		request,
 		playwright,
 	}) => {
-		const agentName = `${PROJECT_PREFIX}READONLY_BOT`;
+		const agentName = `${PROJECT_PREFIX}READONLY_BOT_${RUN_ID}`;
 		await createProjectAgent(request, projectId, agentName);
 		const username = `${PROJECT_PREFIX}READER_${RUN_ID}`;
 		await createUserWithProjectPermissions(request, playwright, {
@@ -260,17 +260,23 @@ test.describe("Project Agents page", () => {
 		page,
 		request,
 	}) => {
-		const agentName = `${PROJECT_PREFIX}CARD_BOT`;
-		await createProjectAgent(request, projectId, agentName, "llm", {
-			llmProvider: "anthropic",
-			llmModel: "claude-sonnet-4-6",
-		});
+		const agentName = `${PROJECT_PREFIX}CARD_BOT_${RUN_ID}`;
+		const agent = await createProjectAgent(
+			request,
+			projectId,
+			agentName,
+			"llm",
+			{
+				llmProvider: "anthropic",
+				llmModel: "claude-sonnet-4-6",
+			},
+		);
 
 		await signIn(page);
 		await page.goto(agentsUrl(projectId));
 
 		const card = agentCard(page, agentName);
-		await expect(card.getByText("@e2e-agents-card-bot")).toBeVisible();
+		await expect(card.getByText(`@${agent.handle}`)).toBeVisible();
 		await expect(card.getByText("anthropic", { exact: true })).toBeVisible();
 		await expect(card.getByText("anthropic/claude-sonnet-4-6")).toBeVisible();
 	});
@@ -279,7 +285,7 @@ test.describe("Project Agents page", () => {
 		page,
 		request,
 	}) => {
-		const agentName = `${PROJECT_PREFIX}ACP_BOT`;
+		const agentName = `${PROJECT_PREFIX}ACP_BOT_${RUN_ID}`;
 		await createProjectAgent(request, projectId, agentName, "acp", {
 			acpProvider: "claude-code",
 		});
@@ -338,9 +344,9 @@ test.describe("Creating an LLM-type agent", () => {
 
 		await expect(continueButton).toBeDisabled();
 
-		await fillAgentName(dialog, `${PROJECT_PREFIX}NEW_BOT`);
+		await fillAgentName(dialog, `${PROJECT_PREFIX}NEW_BOT_${RUN_ID}`);
 		await expect(dialog.getByRole("textbox", { name: /^Handle/ })).toHaveValue(
-			"e2e-agents-new-bot",
+			`e2e-agents-new-bot-${RUN_ID.toLowerCase()}`,
 		);
 		await expect(continueButton).toBeEnabled();
 
@@ -355,7 +361,7 @@ test.describe("Creating an LLM-type agent", () => {
 		const dialog = await openCreateDialog(page);
 
 		await dialog.getByRole("button", { name: /Code Reviewer/ }).click();
-		await fillAgentName(dialog, `${PROJECT_PREFIX}PRESET_BOT`);
+		await fillAgentName(dialog, `${PROJECT_PREFIX}PRESET_BOT_${RUN_ID}`);
 		await continueToStep2(dialog);
 
 		await expect(dialog.getByRole("combobox").first()).toContainText(
@@ -370,7 +376,7 @@ test.describe("Creating an LLM-type agent", () => {
 		page,
 	}) => {
 		const dialog = await openCreateDialog(page);
-		await fillAgentName(dialog, `${PROJECT_PREFIX}LLM_BOT`);
+		await fillAgentName(dialog, `${PROJECT_PREFIX}LLM_BOT_${RUN_ID}`);
 		await continueToStep2(dialog);
 
 		// Nothing is created here: the last step's button does that.
@@ -388,7 +394,7 @@ test.describe("Creating an LLM-type agent", () => {
 		page,
 	}) => {
 		const dialog = await openCreateDialog(page);
-		await fillAgentName(dialog, `${PROJECT_PREFIX}ROLE_STEP`);
+		await fillAgentName(dialog, `${PROJECT_PREFIX}ROLE_STEP_${RUN_ID}`);
 		await continueToStep2(dialog);
 		await fillLlmApiKey(dialog);
 		await continueToRoleStep(dialog);
@@ -424,7 +430,7 @@ test.describe("Creating an LLM-type agent", () => {
 	test("Creating a valid LLM agent adds it to the list and closes the dialog", async ({
 		page,
 	}) => {
-		const agentName = `${PROJECT_PREFIX}LLM_CREATED`;
+		const agentName = `${PROJECT_PREFIX}LLM_CREATED_${RUN_ID}`;
 		const dialog = await openCreateDialog(page);
 		await fillAgentName(dialog, agentName);
 		await continueToStep2(dialog);
@@ -441,7 +447,7 @@ test.describe("Creating an LLM-type agent", () => {
 		page,
 		request,
 	}) => {
-		const agentName = `${PROJECT_PREFIX}ROLE_CHOSEN`;
+		const agentName = `${PROJECT_PREFIX}ROLE_CHOSEN_${RUN_ID}`;
 		const dialog = await openCreateDialog(page);
 		await fillAgentName(dialog, agentName);
 		await continueToStep2(dialog);
@@ -461,7 +467,7 @@ test.describe("Creating an LLM-type agent", () => {
 		page,
 		request,
 	}) => {
-		const agentName = `${PROJECT_PREFIX}ROLES_CHOSEN`;
+		const agentName = `${PROJECT_PREFIX}ROLES_CHOSEN_${RUN_ID}`;
 		const dialog = await openCreateDialog(page);
 		await fillAgentName(dialog, agentName);
 		await continueToStep2(dialog);
@@ -481,7 +487,7 @@ test.describe("Creating an LLM-type agent", () => {
 	});
 
 	test("Cancelling step 1 discards the in-progress agent", async ({ page }) => {
-		const agentName = `${PROJECT_PREFIX}CANCELLED`;
+		const agentName = `${PROJECT_PREFIX}CANCELLED_${RUN_ID}`;
 		const dialog = await openCreateDialog(page);
 		await fillAgentName(dialog, agentName);
 		await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -525,7 +531,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		await selectAcpType(dialog);
 		await expect(dialog.getByText("Start from a preset")).toHaveCount(0);
 
-		await fillAgentName(dialog, `${PROJECT_PREFIX}ACP_FIELDS`);
+		await fillAgentName(dialog, `${PROJECT_PREFIX}ACP_FIELDS_${RUN_ID}`);
 		await continueToStep2(dialog);
 
 		await expect(dialog.getByText("ACP Server")).toBeVisible();
@@ -542,7 +548,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 
 		const dialog = await openCreateDialog(page);
 		await selectAcpType(dialog);
-		await fillAgentName(dialog, `${PROJECT_PREFIX}CUSTOM_ACP`);
+		await fillAgentName(dialog, `${PROJECT_PREFIX}CUSTOM_ACP_${RUN_ID}`);
 		await continueToStep2(dialog);
 
 		await dialog.getByRole("combobox").first().click();
@@ -560,7 +566,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 	test("Creating an ACP agent opens the bridge setup dialog with a token already generated", async ({
 		page,
 	}) => {
-		const agentName = `${PROJECT_PREFIX}ACP_CREATED`;
+		const agentName = `${PROJECT_PREFIX}ACP_CREATED_${RUN_ID}`;
 		await signIn(page);
 		await page.goto(agentsUrl(projectId));
 
@@ -608,7 +614,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		const agent = await createProjectAgent(
 			request,
 			projectId,
-			`${PROJECT_PREFIX}BRIDGE_BOT`,
+			`${PROJECT_PREFIX}BRIDGE_BOT_${RUN_ID}`,
 			"acp",
 		);
 
@@ -633,7 +639,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		const agent = await createProjectAgent(
 			request,
 			projectId,
-			`${PROJECT_PREFIX}TOKEN_BOT`,
+			`${PROJECT_PREFIX}TOKEN_BOT_${RUN_ID}`,
 			"acp",
 		);
 
@@ -664,7 +670,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		const agent = await createProjectAgent(
 			request,
 			projectId,
-			`${PROJECT_PREFIX}LOCKED_BOT`,
+			`${PROJECT_PREFIX}LOCKED_BOT_${RUN_ID}`,
 			"acp",
 		);
 		const username = `${PROJECT_PREFIX}READER_${RUN_ID}`;
@@ -689,7 +695,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 // ===========================================================================
 
 test.describe("Deleting a project agent", () => {
-	const agentName = `${PROJECT_PREFIX}TO_DELETE`;
+	const agentName = `${PROJECT_PREFIX}TO_DELETE_${RUN_ID}`;
 	let projectId: string;
 
 	test.beforeEach(async ({ request, context, page }) => {

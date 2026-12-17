@@ -28,7 +28,6 @@ import {
 	createProject,
 	createProjectAgent,
 	createUserWithPassword,
-	handleFor,
 	newRunId,
 	projectRoleIdByName,
 } from "../helpers/e2e-api";
@@ -376,7 +375,7 @@ test.describe("Unified accounts", () => {
 		expect(reused.status(), await reused.text()).toBe(201);
 	});
 
-	test("Agent handles are unique per project, and workspace-wide for global agents", async ({
+	test("Agent handles are unique across the workspace, project or global", async ({
 		request,
 	}) => {
 		const projectA = await createProject(request, name("HANDLE_A"));
@@ -404,15 +403,15 @@ test.describe("Unified accounts", () => {
 			},
 		);
 		expect(refused.status()).toBe(409);
-		// ...but another project may use it.
+		// ...and so is another project: handles are unique across the workspace.
 		const otherProject = body(projectB);
-		const allowed = await request.post(
+		const crossProject = await request.post(
 			`${API_URL}/projects/${projectB}/agents`,
 			{
 				data: { ...otherProject, role_ids: [roleB] },
 			},
 		);
-		expect(allowed.status(), await allowed.text()).toBe(201);
+		expect(crossProject.status()).toBe(409);
 
 		// A global agent's handle is unique across the workspace.
 		const global = await createGlobalAgent(request, name("GLOBALH"), "acp");
@@ -430,7 +429,7 @@ test.describe("Unified accounts", () => {
 		const reused = await request.post(`${API_URL}/admin/agents`, {
 			data: {
 				name: name("GLOBALH"),
-				handle: handleFor(name("GLOBALH")),
+				handle: global.handle,
 				agent_type: "acp",
 				acp_provider: "claude-code",
 			},

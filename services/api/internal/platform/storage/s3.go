@@ -146,7 +146,9 @@ func (c *S3Client) PresignPutObject(ctx context.Context, bucket, key, contentTyp
 
 // PresignGetObject generates a pre-signed GET URL for downloading an object.
 // Pass a non-empty contentDisposition to embed a Content-Disposition override
-// in the presigned URL (e.g. force a browser download).
+// in the presigned URL (e.g. force a browser download). An attachment is also
+// served as application/octet-stream: some browsers (WebKit builds) render an
+// HTML/SVG body despite "attachment" when it keeps its declared type.
 func (c *S3Client) PresignGetObject(ctx context.Context, bucket, key string, ttl time.Duration, contentDisposition string) (string, error) {
 	input := &s3.GetObjectInput{
 		Bucket: aws.String(bucket),
@@ -154,6 +156,9 @@ func (c *S3Client) PresignGetObject(ctx context.Context, bucket, key string, ttl
 	}
 	if contentDisposition != "" {
 		input.ResponseContentDisposition = aws.String(contentDisposition)
+		if strings.HasPrefix(strings.ToLower(contentDisposition), "attachment") {
+			input.ResponseContentType = aws.String("application/octet-stream")
+		}
 	}
 	req, err := c.presign.PresignGetObject(ctx, input, s3.WithPresignExpires(ttl))
 	if err != nil {

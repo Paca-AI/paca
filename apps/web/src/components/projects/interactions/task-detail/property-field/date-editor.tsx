@@ -8,6 +8,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { displayDate, toDateObject, toISODate } from "./helpers";
 
 export function SingleDateEditor({
@@ -79,6 +80,7 @@ export function DateRangeEditor({
 	onChange?: (range: DateRangeValue) => void;
 }) {
 	const { t } = useTranslation("projects");
+	const isMobile = useIsMobile();
 	const [open, setOpen] = useState(false);
 	const [draft, setDraft] = useState<DateRange | undefined>(undefined);
 	// First day clicked while a range is being picked; null between picks.
@@ -146,7 +148,8 @@ export function DateRangeEditor({
 			>
 				<Calendar
 					mode="range"
-					numberOfMonths={2}
+					// Two months side by side are wider than a phone screen.
+					numberOfMonths={isMobile ? 1 : 2}
 					defaultMonth={toDateObject(startDate) ?? toDateObject(dueDate)}
 					selected={draft}
 					// DayPicker treats a first click as a finished one-day range, so

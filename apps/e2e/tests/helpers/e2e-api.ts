@@ -553,6 +553,15 @@ export function handleFor(name: string): string {
 		.replace(/^-+|-+$/g, "");
 }
 
+/**
+ * A handle for an agent seeded through the API. Handles are unique across the
+ * whole workspace and outlive their project, so a name reused by a retry or by
+ * another project would collide; the random suffix keeps every seed distinct.
+ */
+export function uniqueHandleFor(name: string): string {
+	return `${handleFor(name)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function agentTypeFields(
 	kind: "llm" | "acp",
 	opts: { llmProvider?: string; llmModel?: string; acpProvider?: string },
@@ -583,7 +592,7 @@ export async function createProjectAgent(
 		{
 			data: {
 				name,
-				handle: handleFor(name),
+				handle: uniqueHandleFor(name),
 				role_ids: [await firstProjectRoleId(request, projectId)],
 				...agentTypeFields(kind, opts),
 			},
@@ -600,7 +609,7 @@ export async function createGlobalAgent(
 	kind: "llm" | "acp" = "llm",
 ): Promise<SeededAgent> {
 	const response = await request.post(`${API_URL}/admin/agents`, {
-		data: { name, handle: handleFor(name), ...agentTypeFields(kind, {}) },
+		data: { name, handle: uniqueHandleFor(name), ...agentTypeFields(kind, {}) },
 	});
 	expect(response.ok()).toBeTruthy();
 	const agent = (await response.json()).data;
