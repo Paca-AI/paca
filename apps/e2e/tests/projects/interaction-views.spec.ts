@@ -1116,7 +1116,6 @@ test.describe('View settings panel', () => {
     await openSettings(page);
 
     // All expected setting rows should be visible
-    await expect(rowLabel(page, 'Fields')).toBeVisible();
     await expect(rowLabel(page, 'Column by')).toBeVisible();
     await expect(rowLabel(page, 'Swimlanes')).toBeVisible();
     await expect(rowLabel(page, 'Sort by')).toBeVisible();

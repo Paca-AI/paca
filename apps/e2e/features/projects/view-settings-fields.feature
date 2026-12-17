@@ -1,7 +1,7 @@
 @projects @interactions @views @settings @fields
 Feature: View settings — field visibility on Board and List views
   A user can choose which task fields (built-in and custom) appear on Board
-  cards and as List columns through the "Fields" picker inside the View
+  cards and as List columns through the "Fields" tab inside the View
   settings panel.  "Title" is always visible and cannot be hidden.  On the
   Board layout, enabled fields are displayed below the title on each task card
   in the order defined in the picker.  On the Table (List) layout, each
@@ -38,7 +38,7 @@ Feature: View settings — field visibility on Board and List views
 
   Scenario: Opening the field picker lists all built-in fields
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     Then a field picker should appear
     And the picker should list the following built-in fields:
       | Assignee     |
@@ -63,12 +63,12 @@ Feature: View settings — field visibility on Board and List views
     And the project has a custom field "Reference URL" of type "url"
     And the project has a custom field "Labels" of type "multi_select" with options "frontend,backend,devops"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     Then the field picker should include: "Story Points", "Severity", "Is Blocked", "Target Date", "Notes", "Reference URL", and "Labels"
 
   Scenario: Enabled fields are shown in a draggable checked section; disabled in an unchecked greyed section
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     Then the field picker should display checked (enabled) fields in the top section
     And the checked fields should each have a drag handle for reordering
     And the field picker should display unchecked (disabled) fields in the bottom section
@@ -76,7 +76,7 @@ Feature: View settings — field visibility on Board and List views
 
   Scenario: The default visible fields are Assignee, Importance, Story Points, and Type
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     Then the following fields should be checked by default:
       | Assignee     |
       | Importance   |
@@ -93,27 +93,17 @@ Feature: View settings — field visibility on Board and List views
 
   Scenario: Checking a disabled field moves it to the enabled section
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Due Date" field
     Then "Due Date" should appear in the enabled (checked) section of the picker
     And "Due Date" should no longer appear in the disabled section
 
   Scenario: Unchecking an enabled field moves it to the disabled section
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user unchecks the "Importance" field
     Then "Importance" should appear in the disabled (unchecked) section of the picker
     And "Importance" should no longer appear in the enabled section
-
-  Scenario: The "Fields" summary row reflects the current enabled field names
-    Given the view has visible fields configured as "Assignee, Status"
-    When the user clicks the "View settings" button in the view toolbar
-    Then the "Fields" row should display the text "Title, Assignee, Status"
-    And the "Fields" row should always start with "Title"
-
-  Scenario: The "Fields" summary row shows the defaults when no fields are configured
-    When the user clicks the "View settings" button in the view toolbar
-    Then the "Fields" row should display the text "Title, Assignee, Importance, Story Points, Type"
 
   ═══════════════════════════════════════════════════════════════════════════
   Rule: Title is always visible and cannot be hidden
@@ -121,7 +111,7 @@ Feature: View settings — field visibility on Board and List views
 
   Scenario: Title is not a toggleable row in the field picker
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     Then the field picker should not contain a "Title" checkbox
     And the user should have no way to hide the title
 
@@ -152,7 +142,7 @@ Feature: View settings — field visibility on Board and List views
   Scenario: Enabling "Status" on a Board view shows the status badge below the title
     Given the interaction has a task "E2E_BOARD_STATUS" with status "In Progress"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Status" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_STATUS" should display a status badge showing "In Progress" below the title
@@ -160,7 +150,7 @@ Feature: View settings — field visibility on Board and List views
   Scenario: Enabling "Importance" on a Board view shows the importance indicator below the title
     Given the interaction has a task "E2E_BOARD_IMPORTANCE" with importance "High"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Importance" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_IMPORTANCE" should display an importance indicator showing "High" below the title
@@ -168,7 +158,7 @@ Feature: View settings — field visibility on Board and List views
   Scenario: Disabling "Assignee" removes the assignee avatar from Board cards
     Given the interaction has a task "E2E_BOARD_NO_ASSIGNEE" assigned to "E2E_USER"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user unchecks the "Assignee" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_NO_ASSIGNEE" should not display an assignee avatar
@@ -176,7 +166,7 @@ Feature: View settings — field visibility on Board and List views
   Scenario: Disabling "Type" removes the task type badge from Board cards
     Given the interaction has a task "E2E_BOARD_NO_TYPE" with type "Bug"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user unchecks the "Type" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_NO_TYPE" should not display a task type badge
@@ -185,7 +175,7 @@ Feature: View settings — field visibility on Board and List views
     Given the project has a custom field "Severity" of type "select" with options "Low,Medium,High"
     And the interaction has a task "E2E_BOARD_SEV" with custom field "Severity" set to "High"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Severity" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_SEV" should display "High" for the "Severity" field below the title
@@ -194,7 +184,7 @@ Feature: View settings — field visibility on Board and List views
     Given the project has a custom field "Story Points" of type "number"
     And the interaction has a task "E2E_BOARD_SP" with custom field "Story Points" set to 8
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Story Points" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_SP" should display "8" for the "Story Points" field below the title
@@ -203,7 +193,7 @@ Feature: View settings — field visibility on Board and List views
     Given the project has a custom field "Is Blocked" of type "boolean"
     And the interaction has a task "E2E_BOARD_BLOCKED" with custom field "Is Blocked" set to true
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Is Blocked" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_BLOCKED" should display a checked indicator for "Is Blocked" below the title
@@ -212,7 +202,7 @@ Feature: View settings — field visibility on Board and List views
     Given the project has a custom field "Target Date" of type "date"
     And the interaction has a task "E2E_BOARD_DATE" with custom field "Target Date" set to "2026-06-30"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Target Date" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_DATE" should display a formatted date for "Target Date" below the title
@@ -221,7 +211,7 @@ Feature: View settings — field visibility on Board and List views
     Given the project has a custom field "Notes" of type "text"
     And the interaction has a task "E2E_BOARD_TEXT" with custom field "Notes" set to "A very long description that should be truncated on the card"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Notes" field
     And the user saves the view settings
     Then the card for "E2E_BOARD_TEXT" should display a truncated text value for "Notes" below the title
@@ -237,7 +227,7 @@ Feature: View settings — field visibility on Board and List views
   Scenario: Fields on a Board card appear in the order defined in the field picker
     Given the interaction has a task "E2E_BOARD_ORDER" with type "Story" assigned to "E2E_USER" with importance "Medium"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user reorders the enabled fields so the order is: Title, Importance, Type, Assignee
     And the user saves the view settings
     Then the card for "E2E_BOARD_ORDER" should display fields below the title in the order: Importance, Type, Assignee
@@ -258,7 +248,7 @@ Feature: View settings — field visibility on Board and List views
   Scenario: Toggling a field off removes its column from the Table view
     Given the user is on the Table view
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user unchecks the "Importance" field
     And the user saves the view settings
     Then the table should not display an "Importance" column header
@@ -267,7 +257,7 @@ Feature: View settings — field visibility on Board and List views
   Scenario: Toggling a field on adds its column to the Table view
     Given the user is on the Table view
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Due Date" field
     And the user saves the view settings
     Then the table should display a "Due Date" column header
@@ -278,7 +268,7 @@ Feature: View settings — field visibility on Board and List views
     And the interaction has a task "E2E_LIST_SEV" with custom field "Severity" set to "Medium"
     And the user is on the Table view
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Severity" field
     And the user saves the view settings
     Then the table should display a "Severity" column header
@@ -289,7 +279,7 @@ Feature: View settings — field visibility on Board and List views
     And the interaction has a task "E2E_LIST_SP" with custom field "Story Points" set to 13
     And the user is on the Table view
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Story Points" field
     And the user saves the view settings
     Then the table should display a "Story Points" column header
@@ -300,7 +290,7 @@ Feature: View settings — field visibility on Board and List views
     And the interaction has a task "E2E_LIST_BLOCKED" with custom field "Is Blocked" set to true
     And the user is on the Table view
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Is Blocked" field
     And the user saves the view settings
     Then the table should display an "Is Blocked" column header
@@ -311,7 +301,7 @@ Feature: View settings — field visibility on Board and List views
     And the interaction has a task "E2E_LIST_LABELS" with custom field "Labels" set to ["frontend", "backend"]
     And the user is on the Table view
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Labels" field
     And the user saves the view settings
     Then the table should display a "Labels" column header
@@ -327,7 +317,7 @@ Feature: View settings — field visibility on Board and List views
   Scenario: Column order in the Table view matches the enabled field order in the picker
     Given the user is on the Table view
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user reorders the enabled fields so the order is: Status, Assignee, Importance, Type
     And the user saves the view settings
     Then the table columns should appear in the order: Title, Status, Assignee, Importance, Type
@@ -340,7 +330,7 @@ Feature: View settings — field visibility on Board and List views
     Given the user has a "Board" view and a "Table" view in the interaction
     When the user is on the "Board" view
     And the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user unchecks the "Importance" field
     And the user saves the view settings
     And the user switches to the "Table" view
@@ -351,7 +341,7 @@ Feature: View settings — field visibility on Board and List views
     And the user has a "Board" view and a "Table" view in the interaction
     When the user is on the "Table" view
     And the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the "Severity" field
     And the user saves the view settings
     And the user switches to the "Board" view
@@ -371,7 +361,7 @@ Feature: View settings — field visibility on Board and List views
     Given the project initially has no custom fields
     And the user creates a custom field "Priority Score" of type "number"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     Then the field picker should list "Priority Score" in the disabled section
 
   Scenario: Deleting a custom field removes it from the field picker and from the view
@@ -379,7 +369,7 @@ Feature: View settings — field visibility on Board and List views
     And the view has "Obsolete Field" enabled
     When the user deletes the "Obsolete Field" custom field
     And the user clicks the "View settings" button in the view toolbar
-    And the user clicks the "Fields" row
+    And the user opens the "Fields" tab
     Then the field picker should no longer list "Obsolete Field"
     And the Table view should no longer display an "Obsolete Field" column
     And Board cards should no longer show a value for "Obsolete Field"

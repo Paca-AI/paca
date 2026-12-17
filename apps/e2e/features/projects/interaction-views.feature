@@ -521,16 +521,11 @@ Feature: Interaction views (board and list layouts)
     Scenario: Clicking the "View settings" button opens a settings panel
       When the user clicks the "View settings" button in the view toolbar
       Then a settings panel should appear
-      And the panel should display a "Fields" row
       And the panel should display a "Column by" row
       And the panel should display a "Swimlanes" row
       And the panel should display a "Sort by" row
       And the panel should display a "Field sum" row
       And the panel should display a "Slice by" row
-
-    Scenario: The "Fields" row shows the currently visible field names
-      When the user clicks the "View settings" button in the view toolbar
-      Then the "Fields" row should list the names of visible fields (e.g. "Title, Assignees, Status")
 
     Scenario: Changing "Column by" regroups task columns by a different field
       When the user clicks the "View settings" button in the view toolbar
