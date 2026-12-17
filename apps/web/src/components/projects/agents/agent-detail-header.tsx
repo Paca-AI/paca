@@ -10,6 +10,7 @@ import {
 import { useIdDirectory } from "@/lib/id-directory";
 import { getMemberDirectory } from "@/lib/member-directory";
 import { agentAvatar } from "@/lib/provider-logos";
+import { ExportAgentBundleButton } from "./export-agent-bundle-button";
 
 function formatTimestamp(iso: string, language: string): string {
 	return new Intl.DateTimeFormat(language, {
@@ -22,11 +23,14 @@ export function AgentDetailHeader({
 	agent,
 	projectId,
 	canWrite,
+	canExport = false,
 }: {
 	agent: Agent;
 	/** Absent for a global agent (no project of its own). */
 	projectId?: string;
 	canWrite: boolean;
+	/** Project agents can be downloaded as a paca.config/v1 bundle. */
+	canExport?: boolean;
 }) {
 	const { t, i18n } = useTranslation("projects");
 	const qc = useQueryClient();
@@ -117,27 +121,26 @@ export function AgentDetailHeader({
 				<dl className="ml-auto shrink-0 space-y-1 text-right text-xs text-muted-foreground">
 					{creatorId && (
 						<div className="flex justify-end gap-2">
-							<dt>{t("agents.detail.header.createdBy")}</dt>
-							<dd className="font-medium text-foreground">
-								{creatorResolved
-									? (creatorName ?? t("agents.detail.header.createdByUnknown"))
-									: "—"}
+							<dt>{t("agents.detail.header.createdAt")}</dt>
+							<dd className="text-foreground">
+								{formatTimestamp(agent.created_at, i18n.language)}
 							</dd>
 						</div>
-					)}
-					<div className="flex justify-end gap-2">
-						<dt>{t("agents.detail.header.createdAt")}</dt>
-						<dd className="text-foreground">
-							{formatTimestamp(agent.created_at, i18n.language)}
-						</dd>
-					</div>
-					<div className="flex justify-end gap-2">
-						<dt>{t("agents.detail.header.updatedAt")}</dt>
-						<dd className="text-foreground">
-							{formatTimestamp(agent.updated_at, i18n.language)}
-						</dd>
-					</div>
-				</dl>
+						<div className="flex justify-end gap-2">
+							<dt>{t("agents.detail.header.updatedAt")}</dt>
+							<dd className="text-foreground">
+								{formatTimestamp(agent.updated_at, i18n.language)}
+							</dd>
+						</div>
+					</dl>
+					{canExport && projectId ? (
+						<ExportAgentBundleButton
+							projectId={projectId}
+							agentId={agent.id}
+							agentHandle={agent.handle}
+						/>
+					) : null}
+				</div>
 			</div>
 		</div>
 	);
