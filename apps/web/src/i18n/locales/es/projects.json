@@ -1614,6 +1614,12 @@
 			"title": "Terminar primero las tareas bloqueantes",
 			"description": "Una tarea no puede pasar a un estado de completada mientras una tarea que la bloquea siga abierta. Se aplica al tablero, los detalles de la tarea, las automatizaciones y la API.",
 			"updateFailed": "No se pudo actualizar este ajuste."
+		},
+		"startPage": {
+			"title": "Pantalla inicial",
+			"description": "La pantalla en la que se abre este proyecto.",
+			"sprint": "Sprint abierto, o el backlog si no hay ninguno",
+			"updateFailed": "No se pudo actualizar este ajuste."
 		}
 	},
 	"taskStatuses": {

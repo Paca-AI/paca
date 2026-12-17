@@ -1614,6 +1614,12 @@
 			"title": "Concluir primeiro as tarefas bloqueadoras",
 			"description": "Uma tarefa não pode ir para um status concluído enquanto uma tarefa que a bloqueia ainda estiver aberta. Vale para o quadro, os detalhes da tarefa, as automações e a API.",
 			"updateFailed": "Não foi possível atualizar esta configuração."
+		},
+		"startPage": {
+			"title": "Página inicial",
+			"description": "A tela em que este projeto é aberto.",
+			"sprint": "Sprint aberta, ou o backlog se não houver nenhuma",
+			"updateFailed": "Não foi possível atualizar esta configuração."
 		}
 	},
 	"taskStatuses": {
