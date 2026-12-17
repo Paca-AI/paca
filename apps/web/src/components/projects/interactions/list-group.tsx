@@ -461,7 +461,7 @@ export function ListGroup({
 		<div
 			className={cn(
 				"group/selectable relative flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3",
-				selectable && "pl-7",
+				selectable && "pl-8",
 			)}
 		>
 			{selectable && (
