@@ -69,6 +69,12 @@ type cancelParams struct {
 	SessionID string `json:"sessionId"`
 }
 
+// closeSessionParams is session/close's payload — see ACP's session-setup
+// spec ("Closing a session").
+type closeSessionParams struct {
+	SessionID string `json:"sessionId"`
+}
+
 // rpcFrame is one `data:` line from the SSE response body, decoded loosely
 // enough to tell a notification (Method set, ID nil) apart from the
 // terminal response (ID set, Method empty) without committing to either
@@ -121,16 +127,24 @@ type AuthMethod struct {
 	Description string `json:"description"`
 }
 
-// initializeResult is only decoded for agentCapabilities.loadSession —
-// every other field (promptCapabilities, mcpCapabilities,
-// sessionCapabilities, auth, authMethods, agentInfo) goes unused today, so
-// this only models the one path this package actually reads. Confirmed
-// against a real goose serve instance (goose 1.46.0, re-confirmed live on
-// 1.50.1): "loadSession":true — see LoadSession's own doc comment for why
-// this is checked rather than assumed.
+// initializeResult decodes the two agent capabilities this client checks:
+// agentCapabilities.loadSession (for LoadSession) and
+// agentCapabilities.sessionCapabilities.close (for CloseSession). Every
+// other field (promptCapabilities, mcpCapabilities, auth, authMethods,
+// agentInfo) goes unused. Confirmed against a real goose serve instance
+// (goose 1.46.0, re-confirmed live on 1.50.1): "loadSession":true, while
+// goose 1.50.1 also advertises sessionCapabilities.close:{} in the same
+// initialize response — see LoadSession's and CloseSession's own doc
+// comments for why these are checked rather than assumed.
 type initializeResult struct {
 	AgentCapabilities struct {
-		LoadSession bool `json:"loadSession"`
+		LoadSession         bool `json:"loadSession"`
+		SessionCapabilities struct {
+			// Close is a non-nil pointer when the agent advertises the
+			// capability: the wire shape is an empty object `{}` (not a
+			// boolean), and absent/null leaves this nil.
+			Close *struct{} `json:"close"`
+		} `json:"sessionCapabilities"`
 	} `json:"agentCapabilities"`
 }
 

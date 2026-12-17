@@ -2,13 +2,22 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/Paca-AI/agent-runner/internal/acp"
+	"github.com/Paca-AI/agent-runner/internal/agent"
 	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
+	"github.com/Paca-AI/agent-runner/internal/executor"
 	"github.com/Paca-AI/agent-runner/internal/registry"
 )
 
@@ -108,5 +117,131 @@ func TestResumeLock_LazilyInitializedAndSafeForConcurrentFirstUse(t *testing.T) 
 
 	if h.resumeLocks == nil {
 		t.Fatal("resumeLocks was never initialized")
+	}
+}
+
+// TestTearDownSandbox_ClosesEnvironmentSession is a regression test for the
+// durable-environment process leak: tearDownSandbox must ask goose to close
+// the ACP session before dropping the local client, and must still do so
+// when the turn context is already cancelled (the timeout/error path).
+func TestTearDownSandbox_ClosesEnvironmentSession(t *testing.T) {
+	const sessionID = "sess-env"
+	connCh := make(chan string, 8)
+	var sessionsMu sync.Mutex
+	sessions := make(map[string]chan string)
+	sessionCh := func(id string) chan string {
+		sessionsMu.Lock()
+		defer sessionsMu.Unlock()
+		ch, ok := sessions[id]
+		if !ok {
+			ch = make(chan string, 8)
+			sessions[id] = ch
+		}
+		return ch
+	}
+	type closeRequest struct {
+		sessionHeader string
+		params        json.RawMessage
+	}
+	closeRequests := make(chan closeRequest, 1)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			ch := connCh
+			if sid := r.Header.Get("Acp-Session-Id"); sid != "" {
+				ch = sessionCh(sid)
+			}
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.WriteHeader(http.StatusOK)
+			flusher, ok := w.(http.Flusher)
+			if !ok {
+				t.Error("httptest ResponseWriter does not implement http.Flusher")
+				return
+			}
+			flusher.Flush()
+			for {
+				select {
+				case msg := <-ch:
+					_, _ = fmt.Fprintf(w, "data: %s\n\n", msg)
+					flusher.Flush()
+				case <-r.Context().Done():
+					return
+				}
+			}
+		case http.MethodPost:
+			var req struct {
+				ID     int64           `json:"id"`
+				Method string          `json:"method"`
+				Params json.RawMessage `json:"params"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			switch req.Method {
+			case "initialize":
+				w.Header().Set("Acp-Connection-Id", "conn-1")
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%d,"result":{"agentCapabilities":{"sessionCapabilities":{"close":{}}}}}`, req.ID)
+			case "session/new":
+				connCh <- fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"sessionId":%q}}`, req.ID, sessionID)
+				w.WriteHeader(http.StatusAccepted)
+			case "session/close":
+				closeRequests <- closeRequest{
+					sessionHeader: r.Header.Get("Acp-Session-Id"),
+					params:        req.Params,
+				}
+				sessionCh(sessionID) <- fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{}}`, req.ID)
+				w.WriteHeader(http.StatusAccepted)
+			default:
+				t.Errorf("unexpected ACP method %q", req.Method)
+				w.WriteHeader(http.StatusAccepted)
+			}
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	defer server.Close()
+
+	client := acp.NewClient(server.URL, "test-secret", nil)
+	defer client.Close()
+	if err := client.Initialize(context.Background()); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if _, err := client.NewSession(context.Background(), "/home/paca/workspaces", nil); err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+
+	h := &Handler{
+		ChatSandboxes:         chatsandbox.New(),
+		ProviderCLIEnvClients: chatsandbox.New(),
+		Log:                   slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	envID := uuid.New()
+	convID := uuid.New()
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	h.tearDownSandbox(canceledCtx, agent.Trigger{
+		ConversationID: convID,
+		EnvironmentID:  &envID,
+	}, executor.Result{Client: client, SessionID: sessionID})
+
+	select {
+	case req := <-closeRequests:
+		if req.sessionHeader != sessionID {
+			t.Errorf("session/close Acp-Session-Id = %q, want %q", req.sessionHeader, sessionID)
+		}
+		var params struct {
+			SessionID string `json:"sessionId"`
+		}
+		if err := json.Unmarshal(req.params, &params); err != nil {
+			t.Fatalf("decoding session/close params: %v", err)
+		}
+		if params.SessionID != sessionID {
+			t.Errorf("session/close sessionId = %q, want %q", params.SessionID, sessionID)
+		}
+	default:
+		t.Fatal("tearDownSandbox did not send session/close for an environment-backed turn")
 	}
 }

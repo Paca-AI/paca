@@ -480,6 +480,155 @@ func TestLoadSession_FailureFallsBackToNewSessionCleanly(t *testing.T) {
 	}
 }
 
+// initializeOKWithCloseSession is initializeOK with
+// agentCapabilities.sessionCapabilities.close:{} — the capability shape
+// goose 1.50.1 advertises for session/close.
+func initializeOKWithCloseSession(req rpcRequest) (string, int) {
+	return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"list":{},"close":{}}}}}`, req.ID), http.StatusOK
+}
+
+// TestCloseSession_Success verifies the ACP session/close request uses the
+// session-scoped stream, carries the session id in both the header and
+// params, and returns nil after goose's empty result response.
+func TestCloseSession_Success(t *testing.T) {
+	const sessionID = "sess-close"
+	srv := newACPMockServer(t)
+	srv.onInitialize = initializeOKWithCloseSession
+	closeCalled := make(chan struct{}, 1)
+	srv.onPost = func(s *acpMockServer, req rpcRequest, hdrSessionID string) {
+		switch req.Method {
+		case "session/new":
+			s.enqueueConn(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"sessionId":%q}}`, req.ID, sessionID))
+		case "session/close":
+			if hdrSessionID != sessionID {
+				t.Errorf("session/close Acp-Session-Id header = %q, want %q", hdrSessionID, sessionID)
+			}
+			var params closeSessionParams
+			raw, _ := json.Marshal(req.Params)
+			_ = json.Unmarshal(raw, &params)
+			if params.SessionID != sessionID {
+				t.Errorf("session/close sessionId param = %q, want %q", params.SessionID, sessionID)
+			}
+			closeCalled <- struct{}{}
+			s.enqueueSession(sessionID, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{}}`, req.ID))
+		default:
+			t.Errorf("unexpected %s request sent during CloseSession test", req.Method)
+		}
+	}
+	ts := httptest.NewServer(srv.handler())
+	defer ts.Close()
+
+	c := NewClient(ts.URL, testSecret, nil)
+	defer c.Close()
+	if err := c.Initialize(context.Background()); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if _, err := c.NewSession(context.Background(), "/home/paca/workspaces", nil); err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	if err := c.CloseSession(context.Background(), sessionID); err != nil {
+		t.Fatalf("CloseSession: %v", err)
+	}
+	select {
+	case <-closeCalled:
+	default:
+		t.Fatal("CloseSession returned without sending session/close")
+	}
+}
+
+// TestCloseSession_UnsupportedCapabilityIsNoop verifies an ACP agent that
+// never advertised sessionCapabilities.close is left alone: CloseSession
+// returns nil without sending session/close.
+func TestCloseSession_UnsupportedCapabilityIsNoop(t *testing.T) {
+	srv := newACPMockServer(t)
+	srv.onInitialize = initializeOK
+	posted := make(chan string, 1)
+	srv.onPost = func(s *acpMockServer, req rpcRequest, hdrSessionID string) {
+		posted <- req.Method
+	}
+	ts := httptest.NewServer(srv.handler())
+	defer ts.Close()
+
+	c := NewClient(ts.URL, testSecret, nil)
+	defer c.Close()
+	if err := c.Initialize(context.Background()); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if err := c.CloseSession(context.Background(), "some-session"); err != nil {
+		t.Fatalf("CloseSession without capability: %v", err)
+	}
+	select {
+	case method := <-posted:
+		t.Fatalf("CloseSession sent %s despite missing close capability", method)
+	default:
+	}
+}
+
+// TestCloseSession_UnknownSessionIsSuccess treats ACP's -32002 (unknown /
+// not-active session) as a successful idempotent close, per the session/close
+// contract.
+func TestCloseSession_UnknownSessionIsSuccess(t *testing.T) {
+	const sessionID = "sess-already-closed"
+	srv := newACPMockServer(t)
+	srv.onInitialize = initializeOKWithCloseSession
+	srv.onPost = func(s *acpMockServer, req rpcRequest, hdrSessionID string) {
+		switch req.Method {
+		case "session/new":
+			s.enqueueConn(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"sessionId":%q}}`, req.ID, sessionID))
+		case "session/close":
+			s.enqueueSession(sessionID, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"error":{"code":-32002,"message":"Session not found"}}`, req.ID))
+		}
+	}
+	ts := httptest.NewServer(srv.handler())
+	defer ts.Close()
+
+	c := NewClient(ts.URL, testSecret, nil)
+	defer c.Close()
+	if err := c.Initialize(context.Background()); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if _, err := c.NewSession(context.Background(), "/home/paca/workspaces", nil); err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	if err := c.CloseSession(context.Background(), sessionID); err != nil {
+		t.Fatalf("CloseSession unknown session: %v", err)
+	}
+}
+
+// TestCloseSession_ErrorPropagates verifies non-idempotent ACP errors such as
+// -32603 are not swallowed by the close call.
+func TestCloseSession_ErrorPropagates(t *testing.T) {
+	const sessionID = "sess-error"
+	srv := newACPMockServer(t)
+	srv.onInitialize = initializeOKWithCloseSession
+	srv.onPost = func(s *acpMockServer, req rpcRequest, hdrSessionID string) {
+		switch req.Method {
+		case "session/new":
+			s.enqueueConn(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"sessionId":%q}}`, req.ID, sessionID))
+		case "session/close":
+			s.enqueueSession(sessionID, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"error":{"code":-32603,"message":"Internal error","data":"boom"}}`, req.ID))
+		}
+	}
+	ts := httptest.NewServer(srv.handler())
+	defer ts.Close()
+
+	c := NewClient(ts.URL, testSecret, nil)
+	defer c.Close()
+	if err := c.Initialize(context.Background()); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if _, err := c.NewSession(context.Background(), "/home/paca/workspaces", nil); err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	err := c.CloseSession(context.Background(), sessionID)
+	if err == nil {
+		t.Fatal("CloseSession: want an error for -32603, got nil")
+	}
+	if !strings.Contains(err.Error(), "boom") {
+		t.Errorf("CloseSession error = %q, want it to include goose data 'boom'", err)
+	}
+}
+
 // TestSessionInfo_Success uses the exact response shape captured live
 // against a real goose 1.50.1 container (see GooseNewSessionDefaultTitle's
 // doc comment) — a session that's already been renamed away from goose's
