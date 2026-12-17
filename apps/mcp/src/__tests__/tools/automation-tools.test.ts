@@ -80,3 +80,45 @@ describe("compound conditions", () => {
 		);
 	});
 });
+
+describe("tools/list schemas", () => {
+	const tools = getAutomationTools();
+	const create = tools.find((t) => t.name === "create_automation");
+	const update = tools.find((t) => t.name === "update_automation");
+	const edgeItems = [
+		(create?.inputSchema.properties?.edges as { items?: unknown })?.items,
+		(
+			update?.inputSchema.properties?.edges as {
+				properties: { add: { items?: unknown } };
+			}
+		)?.properties.add.items,
+	];
+
+	it("describes edge items so agents know the field names", () => {
+		for (const items of edgeItems) {
+			expect(items).toMatchObject({
+				properties: {
+					source: { type: "string" },
+					sourceHandle: { type: "string" },
+					target: { type: "string" },
+				},
+				required: ["source", "target"],
+			});
+		}
+	});
+
+	it("documents node type and config vocabulary in the listed schema", () => {
+		const items = (
+			create?.inputSchema.properties?.nodes as {
+				items: { properties: Record<string, { description?: string }> };
+			}
+		).items;
+		expect(items.properties.type.description).toContain("update_task");
+		expect(items.properties.config.description).toContain("assignee_ids");
+	});
+
+	it("uses only action types the API accepts in the create example", () => {
+		const example = create?.description?.match(/kind:'action', type:'(\w+)'/);
+		expect(example?.[1]).toBe("update_task");
+	});
+});

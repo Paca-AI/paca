@@ -7,6 +7,7 @@ The package version follows the main Paca repository release and is published on
 ## [Unreleased]
 
 ### Fixed
+- `create_automation` and `update_automation` list the fields of an edge (`source`, `sourceHandle`, `target`) and describe node `type` and `config` in the schema that `tools/list` returns. The edge items had no schema and the type/config documentation sat only in the server's own validator, so an agent had to guess field names such as `source_node_id`, which the tool rejects. The `create_automation` example used the action type `assign`, which the API refuses; it now shows `update_task` with `assignee_ids`.
 - A pipe in table cell text keeps its backslash when a document is read back (`read_doc`, `pull`): `x \| y` came back as `x | y`, which splits the cell, so a table that was read and written again had extra cells ([#968](https://github.com/Paca-AI/paca/issues/968)).
 - Files whose name starts with two dots, such as `..notes.md`, are accepted by the document file tools when they sit in an allowed folder, and `pull`/`push` clean up such a leftover `remote_copy`; the path checks treated every relative path starting with `..` as outside the folder. Paths that climb out (`../x`) are still refused.
 - `update_task_type` accepts `null` for `icon`, `color` and `description` and clears the value; the API already allowed it (an explicit null clears these fields) but the tool schema rejected it. Same fix `update_task` got in [#611](https://github.com/Paca-AI/paca/issues/611).
