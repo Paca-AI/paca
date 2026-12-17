@@ -288,6 +288,11 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 		return fmt.Errorf("get next event index for conversation %s: %w", trigger.ConversationID, err)
 	}
 
+	// Only the first turn: later turns already have it in their session.
+	if eventIndex == 0 {
+		h.addPreviousAttempt(ctx, &trigger)
+	}
+
 	// persistAndPublish writes one durable conversation_events row and
 	// broadcasts it in full over realtime — the common path for the user's
 	// own message, each paragraph of the agent's reply, tool calls, and
@@ -735,6 +740,20 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	h.Log.Info("agent-runner: conversation finished",
 		"conversation_id", trigger.ConversationID, "stop_reason", result.StopReason)
 	return nil
+}
+
+// addPreviousAttempt tells a retry what the run it re-runs already did. Best
+// effort: without the history the retry runs like any first attempt.
+func (h *Handler) addPreviousAttempt(ctx context.Context, trigger *agent.Trigger) {
+	prev, err := h.ConvRepo.GetPreviousAttempt(ctx, trigger.ConversationID)
+	if err != nil {
+		h.Log.Warn("agent-runner: failed to read the previous attempt, retrying without it",
+			"conversation_id", trigger.ConversationID, "error", err)
+		return
+	}
+	if prev != nil {
+		trigger.PreviousAttempt = executor.FormatPreviousAttempt(*prev)
+	}
 }
 
 // dispatchACP hands trigger off to its acp-type agent's connected local

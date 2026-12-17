@@ -1,6 +1,7 @@
 package e2e_test
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 	"os"
@@ -78,6 +79,20 @@ func TestTriggerOrchestration(t *testing.T) {
 		Log:                   log,
 	}
 
+	// Run it as a retry, to prove Handle puts the earlier attempt's history
+	// into the prompt that reaches the LLM.
+	earlierID := uuid.New()
+	if _, err := env.db.ExecContext(ctx, `
+		INSERT INTO agent_conversations (id, agent_id, project_id, trigger_type, status, interrupt_reason)
+		VALUES ($1, $2, $3, 'task_assigned', 'failed', 'timeout')
+	`, earlierID, agentID, env.projectID); err != nil {
+		t.Fatalf("seed earlier attempt: %v", err)
+	}
+	if _, err := env.db.ExecContext(ctx,
+		`UPDATE agent_conversations SET retry_of_conversation_id = $1 WHERE id = $2`, earlierID, convID); err != nil {
+		t.Fatalf("link retry: %v", err)
+	}
+
 	trigger := agent.Trigger{
 		ConversationID: convID,
 		ProjectID:      env.projectID,
@@ -87,6 +102,14 @@ func TestTriggerOrchestration(t *testing.T) {
 	}
 	if err := h.Handle(ctx, trigger); err != nil {
 		t.Fatalf("Handle: %v", err)
+	}
+
+	var sawPreviousAttempt bool
+	for _, req := range llm.Requests() {
+		sawPreviousAttempt = sawPreviousAttempt || bytes.Contains(req, []byte("## Previous Attempt"))
+	}
+	if !sawPreviousAttempt {
+		t.Errorf("no LLM request carried the Previous Attempt section; %d requests: %.6000s", len(llm.Requests()), bytes.Join(llm.Requests(), []byte("\n")))
 	}
 
 	var final struct {

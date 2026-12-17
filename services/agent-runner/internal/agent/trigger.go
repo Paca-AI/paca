@@ -83,4 +83,8 @@ type Trigger struct {
 	// Rendered into the prompt as a "## Attached Context" hint block by
 	// FormatAttachedContext. nil/empty when no items were attached.
 	ContextItems []ContextItemRef
+	// PreviousAttempt is the rendered "Previous Attempt" prompt section of a
+	// retry. Not a stream field: the handler fills it from the database for
+	// the conversation's first turn.
+	PreviousAttempt string
 }
