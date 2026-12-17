@@ -107,9 +107,10 @@ func TestUpdateDocument_LockedEditNeedsLockerOrPermission(t *testing.T) {
 	}
 }
 
-// A lock written before locked_by existed has no locker: pushes naming its
-// repository keep working, but only docs:lock lifts it.
-func TestUpdateDocument_LegacyLockHasNoLocker(t *testing.T) {
+// A lock with no recorded locker (the migration backfills them, so this is a
+// row whose last editor was unknown) is gated like any other: a same-repository
+// edit or an unlock needs docs:lock.
+func TestUpdateDocument_NullLockerLockNeedsPermission(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeDocRepo()
 	svc := docsvc.New(repo, nil)
@@ -118,13 +119,17 @@ func TestUpdateDocument_LegacyLockHasNoLocker(t *testing.T) {
 	other := uuid.New()
 
 	src := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "def"}
-	if _, _, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Content: raw(hashBlocksB), Source: src, UpdatedBy: &other}); err != nil {
-		t.Fatalf("legacy same-repository push: %v", err)
+	_, _, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Content: raw(hashBlocksB), Source: src, UpdatedBy: &other})
+	if !errors.Is(err, docdom.ErrDocLockForbidden) {
+		t.Fatalf("same-repository edit by a non-holder: err = %v, want ErrDocLockForbidden", err)
 	}
 	unlock := false
-	_, _, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Lock: &unlock, UpdatedBy: &other})
+	_, _, err = svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Lock: &unlock, UpdatedBy: &other})
 	if !errors.Is(err, docdom.ErrDocLockForbidden) {
-		t.Fatalf("legacy unlock without permission: err = %v", err)
+		t.Fatalf("unlock by a non-holder: err = %v", err)
+	}
+	if _, _, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Content: raw(hashBlocksB), Source: src, UpdatedBy: &other, CanLift: true}); err != nil {
+		t.Fatalf("docs:lock holder edit: %v", err)
 	}
 }
 

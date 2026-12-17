@@ -7,7 +7,7 @@ The package version follows the main Paca repository release and is published on
 ## [Unreleased]
 
 ### Changed
-- A locked managed copy can be unlocked or edited (a push, or an update with `source_locked: false`) only by the account that locked it or a role with `docs:lock`. Anyone else gets a 403 `DOC_LOCK_FORBIDDEN` whose details name the locker (`locked_by`); naming the same `source.repository` is no longer enough on its own ([#967](https://github.com/Paca-AI/paca/issues/967)).
+- A locked managed copy can be unlocked or edited (a push, or an update with `source_locked: false`) only by the account that locked it or a role with `docs:lock`. Anyone else gets a 403 `DOC_LOCK_FORBIDDEN` whose details name the locker (`locked_by`); naming the same `source.repository` is no longer enough on its own, and existing locks were assigned to the document's last editor ([#967](https://github.com/Paca-AI/paca/issues/967)).
 
 ### Fixed
 - A pipe in table cell text keeps its backslash when a document is read back (`read_doc`, `pull`): `x \| y` came back as `x | y`, which splits the cell, so a table that was read and written again had extra cells ([#968](https://github.com/Paca-AI/paca/issues/968)).

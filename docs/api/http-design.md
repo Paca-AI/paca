@@ -1850,7 +1850,7 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `VIEW_TYPE_INVALID` | 400 | View type is not one of `board`, `table`, `gantt`, `calendar`, `plugin`, or `note`. |
 | `VIEW_NOTE_TYPE_CHANGE` | 400 | An update would turn a note view into another type, or another view into a note view. |
 | `DOC_LOCKED` | 409 | The document is a locked managed copy and the write changes its content or title without naming the repository it is pushed from. |
-| `DOC_LOCK_FORBIDDEN` | 403 | The document is locked and the caller is neither the account that locked it nor holds `docs:lock`, on an unlock or on a content or title edit. `details.locked_by` is the locker's account id (absent for a lock written before the lock recorded who; only `docs:lock` lifts that one). |
+| `DOC_LOCK_FORBIDDEN` | 403 | The document is locked and the caller is neither the account that locked it nor holds `docs:lock`, on an unlock or on a content or title edit. `details.locked_by` is the locker's account id (absent only for a lock whose last editor was unknown when migration 000111 assigned existing locks to their last editor; only `docs:lock` acts on that one). |
 | `DOC_NOTE_VIEW_TAKEN` | 409 | A note view already has its document: it holds exactly one. |
 | `VIEW_IS_LAST_VIEW` | 409 | View cannot be deleted because it is the only remaining view on the sprint. |
 | `CUSTOM_FIELD_NOT_FOUND` | 404 | Custom field definition with the given ID does not exist. |

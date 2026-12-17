@@ -396,10 +396,11 @@ func (u *docUpdate) decide(d *docdom.Document) error {
 		return docdom.ErrDocLocked
 	}
 	// Naming the repository is not enough: the edit also needs the locker or
-	// docs:lock. A lock with no recorded locker (written before locked_by
-	// existed) keeps the repository rule alone.
+	// docs:lock. This holds for every locked document, including one with no
+	// recorded locker (migration 000111 backfills those, but a row whose last
+	// editor was unknown stays NULL): only docs:lock can act on it.
 	mayLift := in.CanLift || (d.LockedBy != nil && in.UpdatedBy != nil && *d.LockedBy == *in.UpdatedBy)
-	if d.SourceLocked && (change.Content || change.Title) && d.LockedBy != nil && !mayLift {
+	if d.SourceLocked && (change.Content || change.Title) && !mayLift {
 		return &docdom.LockForbiddenError{LockedBy: d.LockedBy}
 	}
 	if in.FolderID != nil && !sameFolder(*in.FolderID, d.FolderID) {
