@@ -28,7 +28,27 @@
         "postgresPassword": { "type": "string" },
         "valkeyPassword": { "type": "string" },
         "storageAccessKeyId": { "type": "string" },
-        "storageSecretAccessKey": { "type": "string" }
+        "storageSecretAccessKey": { "type": "string" },
+        "oauthHmacSecret": { "type": "string" },
+        "oauthHmacSecretPrevious": { "type": "string" }
+      }
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "sessionIdleSeconds": { "type": ["integer", "string"] },
+        "maxSessionsPerKey": { "type": ["integer", "string"] },
+        "oauth": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "redirectUriAllowlist": { "type": "string" },
+            "accessTokenTtl": { "type": "string" },
+            "refreshTokenTtl": { "type": "string" }
+          }
+        }
       }
     },
     "postgres": {

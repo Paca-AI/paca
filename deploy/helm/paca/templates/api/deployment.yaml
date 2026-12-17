@@ -115,6 +115,28 @@ spec:
                   key: ENCRYPTION_KEY
             - name: PUBLIC_URL
               value: {{ .Values.publicUrl | quote }}
+            {{- if .Values.mcp.enabled }}
+            # Remote MCP sign-in (Claude connectors). Needs an https publicUrl.
+            - name: OAUTH_ENABLED
+              value: "true"
+            - name: OAUTH_HMAC_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: OAUTH_HMAC_SECRET
+            - name: OAUTH_HMAC_SECRET_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: OAUTH_HMAC_SECRET_PREVIOUS
+                  optional: true
+            - name: OAUTH_REDIRECT_URI_ALLOWLIST
+              value: {{ .Values.mcp.oauth.redirectUriAllowlist | quote }}
+            - name: OAUTH_ACCESS_TOKEN_TTL
+              value: {{ .Values.mcp.oauth.accessTokenTtl | quote }}
+            - name: OAUTH_REFRESH_TOKEN_TTL
+              value: {{ .Values.mcp.oauth.refreshTokenTtl | quote }}
+            {{- end }}
             - name: GIT_WEBHOOK_PUBLIC_URL
               value: {{ .Values.gitWebhookPublicUrl | quote }}
             - name: PLUGINS_STORE

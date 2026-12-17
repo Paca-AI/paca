@@ -159,6 +159,14 @@ added.
 
 | Key | Description | Default |
 |---|---|---|
+| `mcp.enabled` | Run the remote MCP server (Claude connectors) at `<publicUrl>/mcp`. Also turns on the API's OAuth sign-in and the gateway's `/mcp`, `/oauth/*` and `/.well-known/oauth-*` routes. Needs an `https` `publicUrl` and `secrets.oauthHmacSecret` | `false` |
+| `mcp.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/paca-ai/paca-mcp` / `latest` / `IfNotPresent` |
+| `mcp.resources` | Requests/limits for the MCP Pod. It always runs one replica, since sessions live in the process | see `values.yaml` |
+| `mcp.sessionIdleSeconds` / `mcp.maxSessionsPerKey` | Idle session timeout, and the open-session cap per API key | `1800` / `10` |
+| `mcp.oauth.redirectUriAllowlist` | Extra non-loopback redirect URIs clients may register (comma-separated); empty keeps the Claude connector callbacks | `""` |
+| `mcp.oauth.accessTokenTtl` / `.refreshTokenTtl` | OAuth token lifetimes | `1h` / `720h` |
+| `secrets.oauthHmacSecret` | Signs OAuth tokens; required when `mcp.enabled`, 32+ bytes (`openssl rand -base64 48`). With `existingSecret` use the `OAUTH_HMAC_SECRET` key | `""` |
+| `secrets.oauthHmacSecretPrevious` | Comma-separated retired secrets still accepted, for rotation. With `existingSecret` use the `OAUTH_HMAC_SECRET_PREVIOUS` key (optional) | `""` |
 | `realtime.replicaCount` | More than `1` is refused unless `realtime.allowMultipleReplicas` is set | `1` |
 | `realtime.allowMultipleReplicas` | Allow `replicaCount > 1`. Live updates, the sync feed and collaborative editing work across replicas (a document has one owner replica, found through Valkey). Socket.IO's polling fallback needs sticky sessions at the gateway. See [the realtime README](../../../services/realtime/README.md#running-more-than-one-replica) | `false` |
 | `realtime.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/paca-ai/paca-realtime` / `latest` / `IfNotPresent` |
