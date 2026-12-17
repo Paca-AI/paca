@@ -53,7 +53,6 @@ Feature: View settings — dynamic fields, grouping, sorting, and aggregation
   Scenario: The view settings panel opens with all display setting rows and the Filters section
     When the user clicks the "View settings" button in the view toolbar
     Then a settings panel titled "View settings" should appear
-    And the panel should display a "Fields" row
     And the panel should display a "Column by" row
     And the panel should display a "Swimlanes" row
     And the panel should display a "Sort by" row
@@ -433,14 +432,10 @@ Feature: View settings — dynamic fields, grouping, sorting, and aggregation
   Rule: "Fields" controls which columns are visible in the table/list view
   ═══════════════════════════════════════════════════════════════════════════
 
-  Scenario: The "Fields" row shows the current visible field names
-    When the user clicks the "View settings" button in the view toolbar
-    Then the "Fields" row should display the currently visible field names
-
-  Scenario: Clicking the "Fields" row opens a field picker with all available fields
+  Scenario: Opening the "Fields" tab shows a field picker with all available fields
     Given the project has a custom field "Severity" of type "select" with options "Low,High"
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks on the "Fields" row
+    And the user opens the "Fields" tab
     Then a field picker should appear listing all available fields
     And the field picker should include built-in fields: "Title", "Assignee", "Status", "Importance", "Type"
     And the field picker should include the custom field "Severity"
@@ -448,7 +443,7 @@ Feature: View settings — dynamic fields, grouping, sorting, and aggregation
   Scenario: Toggling a field off hides that column from the table view
     Given the view is in Table layout
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks on the "Fields" row
+    And the user opens the "Fields" tab
     And the user unchecks the field "Importance"
     And the user saves the view settings
     Then the table view should not display an "Importance" column header
@@ -458,7 +453,7 @@ Feature: View settings — dynamic fields, grouping, sorting, and aggregation
     Given the project has a custom field "Severity" of type "select" with options "Low,High"
     And the view is in Table layout
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks on the "Fields" row
+    And the user opens the "Fields" tab
     And the user checks the field "Severity"
     And the user saves the view settings
     Then the table view should display a "Severity" column header
@@ -467,7 +462,7 @@ Feature: View settings — dynamic fields, grouping, sorting, and aggregation
   Scenario: Dragging a field in the field picker reorders the columns
     Given the view is in Table layout
     When the user clicks the "View settings" button in the view toolbar
-    And the user clicks on the "Fields" row
+    And the user opens the "Fields" tab
     And the user drags the "Importance" field above the "Title" field
     And the user saves the view settings
     Then the "Importance" column should appear before the "Title" column in the table view

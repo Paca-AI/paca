@@ -311,11 +311,8 @@ const resetButton = (page: Page): Locator =>
 const personalBadge = (page: Page): Locator =>
 	page.getByText("Only visible to you");
 
-const fieldsSummaryButton = (page: Page): Locator =>
-	settingRowButton(page, "Fields");
-
 const openFieldPicker = async (page: Page) => {
-	await fieldsSummaryButton(page).click();
+	await settingsTab(page, "Fields").click();
 	await expect(page.getByText("Choose fields")).toBeVisible();
 };
 
@@ -356,7 +353,6 @@ test.describe("View settings panel content", () => {
 		await openSettings(page);
 
 		for (const label of [
-			"Fields",
 			"Column by",
 			"Swimlanes",
 			"Sort by",
@@ -620,18 +616,6 @@ test.describe("Field picker", () => {
 		await cleanupTestProjects(request);
 	});
 
-	test('The "Fields" summary row shows the defaults when no fields are configured', async ({
-		page,
-	}) => {
-		await signIn(page);
-		await navigateToBacklog(page, projectId);
-		await openSettings(page);
-
-		await expect(fieldsSummaryButton(page)).toHaveText(
-			"Title, Assignee, Importance, Story Points, Type",
-		);
-	});
-
 	test("Opening the field picker lists all built-in fields but not Title", async ({
 		page,
 	}) => {
@@ -720,7 +704,7 @@ test.describe("Field picker", () => {
 		}
 	});
 
-	test('Checking a disabled field adds it to the "Fields" summary once saved', async ({
+	test('Checking a disabled field keeps it checked in the Fields tab once saved', async ({
 		page,
 		request,
 	}) => {
@@ -736,10 +720,13 @@ test.describe("Field picker", () => {
 		expect(view.shared_config.fields).toContain("due_date");
 
 		await openSettings(page);
-		await expect(fieldsSummaryButton(page)).toContainText("Due Date");
+		await openFieldPicker(page);
+		await expect(
+			page.getByRole("checkbox", { name: "Due Date", exact: true }),
+		).toBeChecked();
 	});
 
-	test('Unchecking an enabled field removes it from the "Fields" summary once saved', async ({
+	test('Unchecking an enabled field keeps it unchecked in the Fields tab once saved', async ({
 		page,
 		request,
 	}) => {
@@ -757,7 +744,10 @@ test.describe("Field picker", () => {
 		expect(view.shared_config.fields).not.toContain("importance");
 
 		await openSettings(page);
-		await expect(fieldsSummaryButton(page)).not.toContainText("Importance");
+		await openFieldPicker(page);
+		await expect(
+			page.getByRole("checkbox", { name: "Importance", exact: true }),
+		).not.toBeChecked();
 	});
 
 	test("Field settings survive a page reload", async ({ page }) => {
@@ -778,8 +768,13 @@ test.describe("Field picker", () => {
 		).toBeVisible({ timeout: 30_000 });
 		await openSettings(page);
 
-		await expect(fieldsSummaryButton(page)).toContainText("Due Date");
-		await expect(fieldsSummaryButton(page)).not.toContainText("Importance");
+		await openFieldPicker(page);
+		await expect(
+			page.getByRole("checkbox", { name: "Due Date", exact: true }),
+		).toBeChecked();
+		await expect(
+			page.getByRole("checkbox", { name: "Importance", exact: true }),
+		).not.toBeChecked();
 	});
 });
 
