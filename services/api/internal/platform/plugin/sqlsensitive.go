@@ -150,6 +150,9 @@ func checkSensitiveReadShape(sqlStr string, cols, tables map[string]struct{}) ([
 		}
 		tablePos[i] = true
 		j := i + 1
+		if isPunct(j, "*") {
+			j++
+		}
 		if isWord(j, "as") {
 			j++
 		}
@@ -157,6 +160,9 @@ func checkSensitiveReadShape(sqlStr string, cols, tables map[string]struct{}) ([
 			if _, stop := nonAlias[toks[j].text]; toks[j].kind == sqlTokQuotedIdent || !stop {
 				aliasDef[j] = true
 				names[toks[j].text] = struct{}{}
+				if isPunct(j+1, "(") {
+					return nil, fmt.Errorf("column alias list on %q is not allowed in a query that reads sensitive columns", toks[i].text)
+				}
 			}
 		}
 	}
