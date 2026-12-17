@@ -14,7 +14,7 @@
     "@biomejs/biome": "^2.4.12",
     "@types/chrome": "^0.1.31",
     "typescript": "~5.9.3",
-    "vite": "^8.0.9"
+    "vite": "^8.3.7"
   },
   "repository": {
     "type": "git",
