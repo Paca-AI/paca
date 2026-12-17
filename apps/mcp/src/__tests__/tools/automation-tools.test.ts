@@ -117,6 +117,78 @@ describe("tools/list schemas", () => {
 		expect(items.properties.config.description).toContain("assignee_ids");
 	});
 
+	// Copied from services/api/internal/domain/automation/entity.go
+	// (ValidBuiltinTriggerTypes / ValidBuiltinActionTypes).
+	const GO_TRIGGER_TYPES = [
+		"status_changed",
+		"task_created",
+		"assignee_changed",
+		"priority_changed",
+		"tag_added",
+		"field_changed",
+		"comment_added",
+		"link_added",
+		"attachment_added",
+		"child_changed",
+		"due_date_reached",
+		"predecessor_done",
+		"cron",
+		"api_trigger",
+		"sprint_created",
+		"sprint_started",
+		"sprint_completed",
+		"sprint_deleted",
+	];
+	const GO_ACTION_TYPES = [
+		"update_task",
+		"create_task",
+		"add_comment",
+		"notify",
+		"link_task",
+		"trigger_ai_agent",
+		"call_api",
+		"wait",
+		"update_sprint",
+		"complete_sprint",
+	];
+	const nodeProps = () =>
+		(
+			create?.inputSchema.properties?.nodes as {
+				items: { properties: Record<string, { description?: string }> };
+			}
+		).items.properties;
+
+	it("lists every built-in trigger and action type in the type description", () => {
+		const desc = nodeProps().type.description ?? "";
+		for (const t of [...GO_TRIGGER_TYPES, ...GO_ACTION_TYPES]) {
+			expect(desc).toContain(t);
+		}
+	});
+
+	it("documents sprint trigger, wait and sprint action configs", () => {
+		const desc = nodeProps().config.description ?? "";
+		expect(desc).toContain(
+			"sprint_id?} for sprint_created / sprint_started / sprint_completed / sprint_deleted",
+		);
+		expect(desc).toContain("wait_minutes");
+		expect(desc).toContain("sprint_update");
+		expect(desc).toContain("move_to_sprint_id");
+	});
+
+	it("names every task-less action in NodeRequiresTask", () => {
+		const desc = nodeProps().config.description ?? "";
+		expect(desc).toContain(
+			"call_api, trigger_ai_agent, wait, update_sprint and complete_sprint",
+		);
+	});
+
+	it("points create_automation at the nodes type/config descriptions", () => {
+		expect(create?.description).not.toContain(
+			"get_automation's tool description",
+		);
+		expect(create?.description).toContain("`type` and `config` descriptions");
+	});
+
 	it("uses only action types the API accepts in the create example", () => {
 		const example = create?.description?.match(/kind:'action', type:'(\w+)'/);
 		expect(example?.[1]).toBe("update_task");
