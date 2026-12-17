@@ -1602,6 +1602,14 @@
 				"inProgress": "Exportando…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "Menú de interacciones",
+			"description": "El orden de las secciones del menú Interacciones de la barra lateral, para todos en este proyecto.",
+			"openSprints": "Sprints abiertos",
+			"moveUp": "Subir {{name}}",
+			"moveDown": "Bajar {{name}}",
+			"updateFailed": "No se pudo actualizar este ajuste."
+		},
 		"blockingLinks": {
 			"title": "Terminar primero las tareas bloqueantes",
 			"description": "Una tarea no puede pasar a un estado de completada mientras una tarea que la bloquea siga abierta. Se aplica al tablero, los detalles de la tarea, las automatizaciones y la API.",

@@ -47,7 +47,13 @@
 		"timeline": "Dòng thời gian",
 		"productBacklog": "Product Backlog",
 		"plannedSprints": "Sprint bản nháp",
-		"completedSprints": "Sprint đã hoàn thành"
+		"completedSprints": "Sprint đã hoàn thành",
+		"pinned": "Đã ghim",
+		"pin": "Ghim {{name}}",
+		"pinOptions": "Tùy chọn cho {{name}}",
+		"moveUp": "Chuyển lên",
+		"moveDown": "Chuyển xuống",
+		"unpin": "Bỏ ghim"
 	},
 	"docs": {
 		"documentation": "Tài liệu",

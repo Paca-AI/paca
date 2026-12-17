@@ -1600,6 +1600,14 @@
 				"inProgress": "내보내는 중…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "인터랙션 메뉴",
+			"description": "사이드바 인터랙션 메뉴의 섹션 순서입니다. 이 프로젝트의 모든 사용자에게 적용됩니다.",
+			"openSprints": "진행 중인 스프린트",
+			"moveUp": "{{name}} 위로 이동",
+			"moveDown": "{{name}} 아래로 이동",
+			"updateFailed": "이 설정을 업데이트하지 못했습니다."
+		},
 		"blockingLinks": {
 			"title": "차단 작업 먼저 완료",
 			"description": "차단하는 작업이 아직 열려 있으면 작업을 완료 상태로 옮길 수 없습니다. 보드, 작업 상세, 자동화, API에 적용됩니다.",
