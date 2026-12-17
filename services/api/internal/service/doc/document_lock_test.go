@@ -109,7 +109,7 @@ func TestUpdateDocument_UnlockThenWrite(t *testing.T) {
 	d := seedLocked(t, repo, projectID)
 
 	unlock := false
-	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Lock: &unlock})
+	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Lock: &unlock, CanLift: true})
 	if err != nil || change != (docdom.DocChange{Lock: true}) {
 		t.Fatalf("unlock: change %+v err %v", change, err)
 	}

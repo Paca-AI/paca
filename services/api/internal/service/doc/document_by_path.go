@@ -85,6 +85,7 @@ func (s *Service) writeAtPath(ctx context.Context, in docdom.UpsertByPathInput, 
 	content := in.Content
 	u := s.newUpdate(ctx, in.ProjectID, docdom.UpdateDocumentInput{
 		Content: &content, UpdatedBy: in.Actor, IfMatch: in.IfMatch, Source: src, Lock: in.Lock,
+		CanLift: in.CanLift != nil && in.CanLift(ctx, expect.Doc),
 	})
 	actor := u.updatedBy
 	locked := in.Lock != nil && *in.Lock
@@ -102,7 +103,7 @@ func (s *Service) writeAtPath(ctx context.Context, in docdom.UpsertByPathInput, 
 			return &docdom.Document{
 				ID: uuid.New(), Content: content, ContentHash: &hash,
 				CreatedBy: actor, UpdatedBy: actor, CreatedAt: now, UpdatedAt: now,
-				Source: src, SourceLocked: locked,
+				Source: src, SourceLocked: locked, LockedBy: lockedBy(locked, in.Actor),
 			}
 		},
 		Decide: u.decide,
@@ -118,4 +119,12 @@ func (s *Service) writeAtPath(ctx context.Context, in docdom.UpsertByPathInput, 
 	}
 	s.snapshotOld(ctx, out.Doc, u)
 	return out.Doc, u.change, false, nil
+}
+
+// lockedBy is the locker a new document is created with.
+func lockedBy(locked bool, actor *uuid.UUID) *uuid.UUID {
+	if locked {
+		return actor
+	}
+	return nil
 }

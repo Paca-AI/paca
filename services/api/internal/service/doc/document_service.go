@@ -395,6 +395,13 @@ func (u *docUpdate) decide(d *docdom.Document) error {
 		(in.Source == nil || d.Source == nil || in.Source.Repository != d.Source.Repository) {
 		return docdom.ErrDocLocked
 	}
+	// Naming the repository is not enough: the edit also needs the locker or
+	// docs:lock. A lock with no recorded locker (written before locked_by
+	// existed) keeps the repository rule alone.
+	mayLift := in.CanLift || (d.LockedBy != nil && in.UpdatedBy != nil && *d.LockedBy == *in.UpdatedBy)
+	if d.SourceLocked && (change.Content || change.Title) && d.LockedBy != nil && !mayLift {
+		return &docdom.LockForbiddenError{LockedBy: d.LockedBy}
+	}
 	if in.FolderID != nil && !sameFolder(*in.FolderID, d.FolderID) {
 		if d.ViewID != nil {
 			return docdom.ErrNoteInFolder
@@ -415,7 +422,14 @@ func (u *docUpdate) decide(d *docdom.Document) error {
 		if *in.Lock && d.Source == nil {
 			return docdom.ErrDocLockNeedsSource
 		}
+		if d.SourceLocked && !mayLift {
+			return &docdom.LockForbiddenError{LockedBy: d.LockedBy}
+		}
 		d.SourceLocked = *in.Lock
+		d.LockedBy = nil
+		if *in.Lock {
+			d.LockedBy = in.UpdatedBy
+		}
 		change.Lock = true
 	}
 	u.change = change
