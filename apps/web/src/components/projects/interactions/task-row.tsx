@@ -895,7 +895,7 @@ export function TaskRow({
 							subtasks.onToggle();
 						}}
 						onKeyDown={(e) => e.stopPropagation()}
-						className="-ml-1.5 -mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+						className="relative z-10 -ml-1.5 -mr-1.5 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
 					>
 						<ChevronRight
 							className={cn(
