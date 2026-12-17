@@ -58,6 +58,12 @@ func TestCheckSensitiveReadShape_RejectsBypasses(t *testing.T) {
 		"SELECT concat(password_hash) FROM public . users",
 		"SELECT id, count(*) FROM users GROUP BY password_hash",
 		"SELECT * FROM users WHERE id IN (SELECT * FROM users)",
+		"SELECT to_jsonb(u) FROM users * u",
+		"SELECT to_jsonb(u) FROM users * AS u",
+		"SELECT c3 FROM users u(c1, c2, c3)",
+		"SELECT c3 FROM users AS u(c1, c2, c3)",
+		"SELECT c3 FROM users * u(c1, c2, c3)",
+		"SELECT u.c3 FROM projects p, users u(c1, c2, c3)",
 	}
 	for _, sql := range bad {
 		if _, err := checkRead(t, "com.paca.evil", nil, sql); err == nil {
@@ -83,6 +89,9 @@ func TestCheckSensitiveReadShape_AllowsRedactableQueries(t *testing.T) {
 		"SELECT id FROM projects WHERE owner_id IN (SELECT id FROM users WHERE username = 'x')",
 		"SELECT id FROM projects p WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = p.owner_id)",
 		"SELECT p.*, u.username FROM projects p, users u WHERE u.id = p.owner_id",
+		"SELECT id FROM users *",
+		"SELECT u.id FROM users * u",
+		"SELECT p.id FROM projects p JOIN users USING (id)",
 		"SELECT id FROM tasks",
 	}
 	for _, sql := range good {
