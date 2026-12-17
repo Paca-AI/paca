@@ -172,6 +172,13 @@
     ],
     "base_url": "https://api.groq.com/openai/v1"
   },
+  "hopscotch": {
+    "models": [
+      "anthropic/claude-sonnet-5-5",
+      "z-ai/glm-5.3"
+    ],
+    "base_url": "https://api.hopscotchlabs.ai"
+  },
   "inception": {
     "models": [
       "mercury-coder"
