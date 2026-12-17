@@ -118,8 +118,19 @@ export function AgentDetailHeader({
 						</Badge>
 					</div>
 				</div>
-				<dl className="ml-auto shrink-0 space-y-1 text-right text-xs text-muted-foreground">
-					{creatorId && (
+				<div className="ml-auto flex shrink-0 items-center gap-4">
+					<dl className="space-y-1 text-right text-xs text-muted-foreground">
+						{creatorId && (
+							<div className="flex justify-end gap-2">
+								<dt>{t("agents.detail.header.createdBy")}</dt>
+								<dd className="font-medium text-foreground">
+									{creatorResolved
+										? (creatorName ??
+											t("agents.detail.header.createdByUnknown"))
+										: "—"}
+								</dd>
+							</div>
+						)}
 						<div className="flex justify-end gap-2">
 							<dt>{t("agents.detail.header.createdAt")}</dt>
 							<dd className="text-foreground">
