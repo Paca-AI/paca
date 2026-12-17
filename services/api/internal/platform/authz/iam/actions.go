@@ -51,6 +51,9 @@ const (
 	ActionViewsWrite   Action = "views:write"
 	ActionDocsRead     Action = "docs:read"
 	ActionDocsWrite    Action = "docs:write"
+	// ActionDocsLock lets a caller unlock a locked managed copy, and edit one,
+	// whoever locked it. The account that locked it can do both without it.
+	ActionDocsLock Action = "docs:lock"
 
 	// Files: the Drive-style file manager. Read covers browsing, previewing
 	// and downloading; write covers uploading, creating folders, renaming,
@@ -133,7 +136,7 @@ func BuiltinActions() []Action {
 		ActionProjectActivitiesRead, ActionProjectExport,
 		ActionTasksRead, ActionTasksWrite,
 		ActionProjectSettingsTaskTypesWrite, ActionProjectSettingsTaskStatusesWrite, ActionProjectSettingsCustomFieldsWrite,
-		ActionSprintsRead, ActionSprintsWrite, ActionViewsRead, ActionViewsWrite, ActionDocsRead, ActionDocsWrite, ActionFilesRead, ActionFilesWrite,
+		ActionSprintsRead, ActionSprintsWrite, ActionViewsRead, ActionViewsWrite, ActionDocsRead, ActionDocsWrite, ActionDocsLock, ActionFilesRead, ActionFilesWrite,
 		ActionAgentsRead, ActionAgentsWrite, ActionConversationsRead, ActionConversationsWrite,
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
 		ActionWorkflowsRead, ActionWorkflowsWrite,

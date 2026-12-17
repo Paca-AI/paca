@@ -66,8 +66,8 @@ func TestLegacyBuiltinKeysMapOntoBuiltinActions(t *testing.T) {
 	}
 	for _, a := range iam.BuiltinActions() {
 		// Service accounts, the file manager, the Git integration, login
-		// security and initiatives did not exist when the legacy keys did.
-		if strings.HasPrefix(string(a), "service_accounts:") || strings.HasPrefix(string(a), "files:") || strings.HasPrefix(string(a), "git") || strings.HasPrefix(string(a), "settings.security:") || strings.HasPrefix(string(a), "initiatives:") {
+		// security, initiatives and the doc lock did not exist when the legacy keys did.
+		if strings.HasPrefix(string(a), "service_accounts:") || strings.HasPrefix(string(a), "files:") || strings.HasPrefix(string(a), "git") || strings.HasPrefix(string(a), "settings.security:") || strings.HasPrefix(string(a), "initiatives:") || a == iam.ActionDocsLock {
 			continue
 		}
 		want = append(want, string(a))

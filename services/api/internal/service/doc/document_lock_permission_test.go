@@ -2,6 +2,7 @@ package docsvc_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -124,5 +125,31 @@ func TestUpdateDocument_LegacyLockHasNoLocker(t *testing.T) {
 	_, _, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Lock: &unlock, UpdatedBy: &other})
 	if !errors.Is(err, docdom.ErrDocLockForbidden) {
 		t.Fatalf("legacy unlock without permission: err = %v", err)
+	}
+}
+
+// The by-path write the coding agents use: it records the locker on create and
+// refuses a later lock:false from anyone else, unless CanLift says docs:lock.
+func TestUpsertDocumentByPath_LockRecordsAndGatesLocker(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeDocRepo()
+	svc := docsvc.New(repo, nil)
+	p := uuid.New()
+	locker, other := uuid.New(), uuid.New()
+	lock, unlock := true, false
+	src := &docdom.DocSource{Repository: "paca", Path: "a.md"}
+	in := func(actor uuid.UUID, l *bool, canLift bool) docdom.UpsertByPathInput {
+		return docdom.UpsertByPathInput{ProjectID: p, Path: "Plans/a", Content: json.RawMessage(`[]`), Source: src, Lock: l, Actor: &actor,
+			CanLift: func(context.Context, *docdom.Document) bool { return canLift }}
+	}
+
+	d, _, created, err := svc.UpsertDocumentByPath(ctx, in(locker, &lock, false))
+	if err != nil || !created || d.LockedBy == nil || *d.LockedBy != locker {
+		t.Fatalf("create: err %v created %v LockedBy %v", err, created, d.LockedBy)
+	}
+	_, _, _, err = svc.UpsertDocumentByPath(ctx, in(other, &unlock, false))
+	wantLockForbidden(t, err, locker)
+	if _, _, _, err = svc.UpsertDocumentByPath(ctx, in(other, &unlock, true)); err != nil {
+		t.Fatalf("permitted unlock: %v", err)
 	}
 }
