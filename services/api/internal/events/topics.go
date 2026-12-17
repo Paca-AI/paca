@@ -103,10 +103,12 @@ const (
 	// TopicUserPasswordReset fires whenever an admin resets a user's
 	// password (see usersvc.Service.ResetPassword) — carries the same
 	// denormalized identity fields as TopicUserCreated (user_id, username,
-	// full_name, email) and is published to the plugin event stream so a
-	// subscribing plugin can react the same way it reacts to
-	// TopicUserCreated (e.g. emailing a "set your password" link), since
-	// both events leave the account in the same must-change-password state.
+	// full_name, email, must_change_password) and is published to the
+	// plugin event stream so a subscribing plugin can react the same way it
+	// reacts to TopicUserCreated (e.g. emailing a "set your password" link).
+	// must_change_password is always true here; on TopicUserCreated it is
+	// false for an account created by SSO sign-in, which has no password to
+	// set.
 	TopicUserPasswordReset = "user.password_reset"
 
 	// --- Notification events (distinct from TopicNotificationCreated, which

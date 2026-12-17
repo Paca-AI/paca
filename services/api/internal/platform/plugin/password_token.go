@@ -96,15 +96,7 @@ func (r *Runtime) registerPasswordSetTokenFunction(b wazero.HostModuleBuilder, p
 
 			token, expiresAt, err := r.services.PasswordSetTokenIssuer.IssuePasswordSetToken(ctx, userID)
 			if err != nil {
-				// Only the well-known "no such user" case gets a specific
-				// message; anything else (e.g. a repository/driver error)
-				// is collapsed to a generic message so internal DB detail
-				// never reaches the plugin.
-				if errors.Is(err, userdom.ErrNotFound) {
-					writeErr("password_set_token_issue: user not found")
-				} else {
-					writeErr("password_set_token_issue: failed to issue token")
-				}
+				writeErr(passwordSetTokenIssueError(err))
 				return
 			}
 			writeBack(writeJSONResult(ctx, m, passwordSetTokenIssueResult{
@@ -113,4 +105,19 @@ func (r *Runtime) registerPasswordSetTokenFunction(b wazero.HostModuleBuilder, p
 			}))
 		}), []api.ValueType{api.ValueTypeI64, api.ValueTypeI64, api.ValueTypeI64, api.ValueTypeI64}, nil).
 		Export("password_set_token_issue")
+}
+
+// passwordSetTokenIssueError is the message a plugin gets when issuing fails.
+// Only the well-known domain cases get a specific message; anything else
+// (e.g. a repository/driver error) is collapsed to a generic message so
+// internal DB detail never reaches the plugin.
+func passwordSetTokenIssueError(err error) string {
+	switch {
+	case errors.Is(err, userdom.ErrNotFound):
+		return "password_set_token_issue: user not found"
+	case errors.Is(err, userdom.ErrNoPendingPasswordSet):
+		return "password_set_token_issue: account has no pending password set"
+	default:
+		return "password_set_token_issue: failed to issue token"
+	}
 }
