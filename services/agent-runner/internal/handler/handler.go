@@ -46,6 +46,13 @@ import (
 // something worth blocking capacity over.
 const sessionInfoTimeout = 10 * time.Second
 
+// sessionCloseTimeout bounds the best-effort ACP session/close call after a
+// turn attached to a static environment ends. It is independent of the
+// turn's own (often already-expired) context: closing the session is what
+// releases the in-memory goose agent and its MCP server subprocesses from
+// the long-lived environment container.
+const sessionCloseTimeout = 5 * time.Second
+
 // Handler is messaging.Handler and messaging.ControlHandler both — one
 // instance shared across every trigger and control message the process
 // handles. Exported (unlike the "Handler" name might suggest is needed for
@@ -841,9 +848,25 @@ func (h *Handler) keepProviderCLIClientAlive(ctx context.Context, trigger agent.
 // never registers in that particular registry, so this is safe to call
 // unconditionally on every non-keep-alive path (error, full stop, or an
 // ordinary finish for an agent type that doesn't keep its client alive).
+//
+// For an environment-backed turn it also asks goose to close the ACP session
+// before dropping the local client (best-effort, short detached timeout), so
+// a durable environment's long-lived goose serve releases that session's
+// in-memory agent and MCP subprocesses instead of accumulating them until
+// the container is recreated or runs out of memory.
 func (h *Handler) tearDownSandbox(ctx context.Context, trigger agent.Trigger, result executor.Result) {
 	h.ChatSandboxes.Pop(trigger.ConversationID)
 	h.ProviderCLIEnvClients.Pop(trigger.ConversationID)
+
+	if trigger.EnvironmentID != nil {
+		if err := closeACPSession(ctx, result.Client, result.SessionID); err != nil && h.Log != nil {
+			h.Log.Warn("agent-runner: failed to close environment acp session",
+				"conversation_id", trigger.ConversationID,
+				"environment_id", *trigger.EnvironmentID,
+				"session_id", result.SessionID,
+				"error", err)
+		}
+	}
 	result.Client.Close()
 
 	if trigger.EnvironmentID != nil {
@@ -997,6 +1020,26 @@ func (h *Handler) TeardownPausedChatSandbox(ctx context.Context, conversationID 
 	return true
 }
 
+// closeACPSession makes a bounded, best-effort ACP session/close call.
+// context.WithoutCancel keeps it running when the turn's own context has
+// already been cancelled or timed out, while preserving an earlier caller
+// deadline (for example recordShutdownInterruption's detached budget) keeps
+// shutdown teardown inside the shutdown drain window; otherwise
+// sessionCloseTimeout caps an unresponsive goose serve. A nil client or
+// empty session id is a no-op.
+func closeACPSession(ctx context.Context, client *acp.Client, sessionID string) error {
+	if client == nil || sessionID == "" {
+		return nil
+	}
+	deadline := time.Now().Add(sessionCloseTimeout)
+	if callerDeadline, ok := ctx.Deadline(); ok && callerDeadline.Before(deadline) {
+		deadline = callerDeadline
+	}
+	closeCtx, cancel := context.WithDeadline(context.WithoutCancel(ctx), deadline)
+	defer cancel()
+	return client.CloseSession(closeCtx, sessionID)
+}
+
 // TeardownIdleProviderCLIClient closes conversationID's idle-cached ACP
 // client, if one is registered — the ProviderCLIEnvClients counterpart to
 // TeardownPausedChatSandbox above, called by the idle reaper
@@ -1017,19 +1060,26 @@ func (h *Handler) TeardownPausedChatSandbox(ctx context.Context, conversationID 
 // this idle entry existed to provide, not any conversation-visible state.
 //
 // Same InFlight/resumeLock race-safety reasoning as
-// TeardownPausedChatSandbox — see its own doc comment.
+// TeardownPausedChatSandbox — see its own doc comment. The lock is held
+// across Pop, session/close, and Client.Close: releasing it before the close
+// lets a new trigger register and attach a fresh session with the same id,
+// which goose's server-wide on_close_session would then cancel.
 func (h *Handler) TeardownIdleProviderCLIClient(conversationID uuid.UUID) bool {
 	unlock := h.resumeLock().Lock(conversationID)
-	registered := h.InFlight.IsRegistered(conversationID)
-	var state *chatsandbox.State
-	var ok bool
-	if !registered {
-		state, ok = h.ProviderCLIEnvClients.Pop(conversationID)
-	}
-	unlock()
+	defer unlock()
 
-	if registered || !ok {
+	if h.InFlight.IsRegistered(conversationID) {
 		return false
+	}
+	state, ok := h.ProviderCLIEnvClients.Pop(conversationID)
+	if !ok {
+		return false
+	}
+	if err := closeACPSession(context.Background(), state.Client, state.SessionID); err != nil && h.Log != nil {
+		h.Log.Warn("agent-runner: failed to close idle provider_cli acp session",
+			"conversation_id", conversationID,
+			"session_id", state.SessionID,
+			"error", err)
 	}
 	state.Client.Close()
 	return true

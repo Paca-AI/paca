@@ -78,6 +78,10 @@ type Client struct {
 	// — see LoadSession's own doc comment for why this is checked rather
 	// than assumed to be true.
 	supportsLoadSession bool
+	// supportsCloseSession records initialize's
+	// agentCapabilities.sessionCapabilities.close — see CloseSession's own
+	// doc comment for what it enables.
+	supportsCloseSession bool
 	// sessionID/sessionStream are set once, by NewSession or LoadSession —
 	// this Client only ever drives exactly one ACP session for its
 	// container's whole lifetime (including across resumed chat turns),
@@ -194,15 +198,15 @@ func (c *Client) Initialize(ctx context.Context) error {
 		return errors.New("acp: initialize response missing Acp-Connection-Id header")
 	}
 
-	// Best-effort: this package ignored frame.Result entirely before
-	// LoadSession needed to know about this one capability, so a decode
-	// failure here (an unexpected result shape from some future goose
-	// version) falls back to false rather than failing Initialize itself —
-	// the caller still gets a working connection, just one LoadSession
-	// correctly refuses to use.
+	// Best-effort: a decode failure here (an unexpected result shape from
+	// some future goose version) leaves both capabilities false rather than
+	// failing Initialize itself — the caller still gets a working
+	// connection, just one LoadSession/CloseSession correctly refuses to
+	// use.
 	var result initializeResult
 	_ = json.Unmarshal(frame.Result, &result)
 	c.supportsLoadSession = result.AgentCapabilities.LoadSession
+	c.supportsCloseSession = result.AgentCapabilities.SessionCapabilities.Close != nil
 
 	c.connectionID = connectionID
 	c.connStream = c.startStream(c.streamCtx, "")
@@ -314,6 +318,48 @@ func (c *Client) LoadSession(ctx context.Context, sessionID, cwd string, mcpServ
 	}
 
 	c.sessionID = sessionID
+	return nil
+}
+
+// CloseSession asks goose to close sessionID, releasing the in-memory agent
+// and any MCP server subprocesses spawned for that session. A static
+// environment's container keeps `goose serve` alive across conversations,
+// so without this call every conversation's session and MCP children stay
+// resident until the container is recreated or runs out of memory; ephemeral
+// sandboxes never noticed because their container is stopped after the turn.
+//
+// No-op when goose did not advertise agentCapabilities.sessionCapabilities.
+// close in initialize (older or non-goose ACP agents). Per ACP's
+// session/close contract, an unknown/not-active session (-32002) is treated
+// as success because closing is idempotent. Callers still need a bounded
+// context; Client has no timeout of its own.
+func (c *Client) CloseSession(ctx context.Context, sessionID string) error {
+	if c.connectionID == "" {
+		return errors.New("acp: CloseSession called before Initialize")
+	}
+	if !c.supportsCloseSession {
+		return nil
+	}
+	if sessionID == "" {
+		return errors.New("acp: CloseSession called with empty session id")
+	}
+	if c.sessionStream == nil {
+		return errors.New("acp: CloseSession called before NewSession/LoadSession")
+	}
+	id := c.nextID.Add(1)
+	if err := c.post(ctx, id, "session/close", closeSessionParams{SessionID: sessionID}, sessionID); err != nil {
+		return fmt.Errorf("acp: session/close: %w", err)
+	}
+	frame, err := c.awaitResponse(ctx, id, c.sessionStream)
+	if err != nil {
+		return fmt.Errorf("acp: session/close: %w", err)
+	}
+	if frame.Error != nil {
+		if frame.Error.Code == -32002 {
+			return nil
+		}
+		return fmt.Errorf("acp: session/close: %w", frame.Error)
+	}
 	return nil
 }
 
