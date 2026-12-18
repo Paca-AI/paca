@@ -12,6 +12,13 @@
 
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS locked_by UUID;
 
+-- The backfill is not numbered in the change feed (000088), like the content
+-- hash backfill: this keeps every locked document out of the feed, and keeps
+-- documents_bump_seq from locking doc_sync_state after the rows, the reverse
+-- of the order writers take, which could deadlock a write during a deploy.
+-- Transaction-local: each migration file runs in its own transaction.
+SELECT set_config('paca.skip_doc_seq', 'on', true);
+
 UPDATE documents d SET locked_by = pm.account_id
 FROM project_members pm
 WHERE d.source_locked AND d.locked_by IS NULL AND pm.id = d.updated_by;

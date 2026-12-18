@@ -38,8 +38,23 @@ func TestDocumentsLockedByMigrationBackfill(t *testing.T) {
 	lockedNoEditor := insert(true, nil)
 	unlocked := insert(false, member)
 
+	seq := func(id uuid.UUID) int64 {
+		var v int64
+		if err := db.QueryRowContext(t.Context(), `SELECT seq FROM documents WHERE id = $1`, id).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	seqBefore := seq(lockedEdited)
+
 	if err := database.RunMigrationsFS(db, migrationsThrough(t, documentsLockedByMigrationFile)); err != nil {
 		t.Fatalf("apply %s: %v", documentsLockedByMigrationFile, err)
+	}
+
+	// The backfill is not a change a client can see, so it must not renumber
+	// the row into the change feed.
+	if got := seq(lockedEdited); got != seqBefore {
+		t.Errorf("backfilled doc: seq = %d, want it unchanged at %d", got, seqBefore)
 	}
 
 	lockedBy := func(id uuid.UUID) sql.NullString {
