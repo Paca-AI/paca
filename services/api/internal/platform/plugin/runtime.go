@@ -1489,18 +1489,96 @@ func isAlwaysBlockedWriteTable(ref tableRef) bool {
 	return blocked
 }
 
-// sqlCommentRe matches SQL line comments (-- ...) and block comments
-// (/* ... */, including ones spanning multiple lines). PostgreSQL treats a
-// comment as equivalent to whitespace during tokenization — e.g.
-// "FROM/*x*/table" parses identically to "FROM table" — so comments must be
-// stripped (replaced with a space, to keep tokens from merging) before
-// running the table-reference regexes below. Otherwise a plugin could
-// trivially defeat both read redaction and write blocking by inserting a
-// comment between a keyword and the table name it introduces.
-var sqlCommentRe = regexp.MustCompile(`(?s)/\*.*?\*/|--[^\n]*`)
-
-func stripSQLComments(sqlStr string) string {
-	return sqlCommentRe.ReplaceAllString(sqlStr, " ")
+// stripSQLComments replaces SQL line comments (-- ...) and PostgreSQL nested
+// block comments (/* ... /* ... */ ... */) with a single space, while skipping
+// single-quoted, E'...' escaped, and dollar-quoted string literals (replaced
+// with '') and preserving double-quoted identifiers verbatim. That prevents
+// both comment-between-tokens tricks ("FROM/*x*/users"), nested block comment
+// escapes ("FROM /* /* */ x */ users"), and comment markers inside string or
+// identifier literals ("SELECT '--', password_hash FROM users") from defeating
+// read redaction or write blocking.
+func stripSQLComments(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	n := len(s)
+	for i := 0; i < n; {
+		c := s[i]
+		switch {
+		case c == '-' && i+1 < n && s[i+1] == '-':
+			b.WriteByte(' ')
+			for i < n && s[i] != '\n' {
+				i++
+			}
+		case c == '/' && i+1 < n && s[i+1] == '*':
+			depth := 1
+			i += 2
+			for i < n && depth > 0 {
+				switch {
+				case s[i] == '/' && i+1 < n && s[i+1] == '*':
+					depth++
+					i += 2
+				case s[i] == '*' && i+1 < n && s[i+1] == '/':
+					depth--
+					i += 2
+				default:
+					i++
+				}
+			}
+			b.WriteByte(' ')
+		case (c == 'e' || c == 'E') && i+1 < n && s[i+1] == '\'' && (i == 0 || !isSQLIdentPart(s[i-1])):
+			end, err := skipQuoted(s, i+1, '\'', true)
+			b.WriteString("''")
+			if err != nil {
+				i = n
+			} else {
+				i = end
+			}
+		case c == '\'':
+			end, err := skipQuoted(s, i, '\'', false)
+			b.WriteString("''")
+			if err != nil {
+				i = n
+			} else {
+				i = end
+			}
+		case c == '"':
+			end, err := skipQuoted(s, i, '"', false)
+			if err != nil {
+				b.WriteString(s[i:])
+				i = n
+			} else {
+				b.WriteString(s[i:end])
+				i = end
+			}
+		case c == '$':
+			j := i + 1
+			if j < n && s[j] >= '0' && s[j] <= '9' {
+				b.WriteByte(c)
+				i++
+				continue
+			}
+			for j < n && isSQLIdentPart(s[j]) && s[j] != '$' {
+				j++
+			}
+			if j < n && s[j] == '$' {
+				tag := s[i : j+1]
+				idx := strings.Index(s[j+1:], tag)
+				b.WriteString("''")
+				if idx < 0 {
+					i = n
+				} else {
+					i = j + 1 + idx + len(tag)
+				}
+				continue
+			}
+			b.WriteByte(c)
+			i++
+		default:
+			b.WriteByte(c)
+			i++
+		}
+	}
+	return b.String()
 }
 
 // tableRefRe extracts (schema, table) pairs referenced after FROM, JOIN,
