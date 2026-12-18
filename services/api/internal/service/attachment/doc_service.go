@@ -86,6 +86,9 @@ func (s *Service) CompleteDocUpload(ctx context.Context, projectID uuid.UUID, in
 	if err != nil {
 		return nil, err
 	}
+	if !docFileKeyHasDocPrefix(f.StorageKey, in.DocID) {
+		return nil, attachmentdom.ErrDocFileMismatch
+	}
 	if f.UploadStatus != attachmentdom.UploadStatusPending {
 		return nil, attachmentdom.ErrUploadNotPending
 	}

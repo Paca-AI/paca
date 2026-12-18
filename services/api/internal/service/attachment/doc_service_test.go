@@ -280,3 +280,48 @@ func TestCompleteDocUpload_OwnProject_PassesOwnershipCheck(t *testing.T) {
 		t.Fatalf("same-project complete-upload must not be rejected by the ownership check, got %v", err)
 	}
 }
+
+func TestCompleteDocUpload_RejectsFileFromOtherOwner(t *testing.T) {
+	projectID := uuid.New()
+	attackerDocID := uuid.New()
+	victimDocID := uuid.New()
+	victimTaskID := uuid.New()
+	docRepo := &fakeDocRepoForChecker{docs: map[uuid.UUID]*docdom.Document{
+		attackerDocID: {ID: attackerDocID, ProjectID: projectID},
+	}}
+
+	cases := []struct {
+		name       string
+		storageKey string
+	}{
+		{"another doc file", "docs/" + victimDocID.String() + "/" + uuid.New().String() + "/secret.txt"},
+		{"task file", "tasks/" + victimTaskID.String() + "/" + uuid.New().String() + "/secret.txt"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, repo := newDocUploadTestService(docRepo)
+			fileID := uuid.New()
+			repo.files[fileID] = &attachmentdom.File{
+				ID:           fileID,
+				StorageKey:   tc.storageKey,
+				Bucket:       "test-bucket",
+				FileName:     "secret.txt",
+				ContentType:  "text/plain",
+				FileSize:     10,
+				UploadStatus: attachmentdom.UploadStatusPending,
+			}
+
+			_, err := svc.CompleteDocUpload(context.Background(), projectID, attachmentdom.DocCompleteUploadInput{
+				FileID: fileID,
+				DocID:  attackerDocID,
+			})
+			if !errors.Is(err, attachmentdom.ErrDocFileMismatch) {
+				t.Fatalf("got err %v, want ErrDocFileMismatch", err)
+			}
+			if repo.files[fileID].UploadStatus != attachmentdom.UploadStatusPending {
+				t.Fatalf("file status mutated to %v", repo.files[fileID].UploadStatus)
+			}
+		})
+	}
+}
