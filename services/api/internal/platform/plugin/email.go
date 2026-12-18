@@ -51,6 +51,20 @@ type smtpSendRequest struct {
 	TextBody string `json:"text_body"`
 }
 
+func validateBareAddress(raw string) error {
+	if strings.ContainsAny(raw, "\r\n") {
+		return fmt.Errorf("must not contain CR or LF")
+	}
+	addr, err := mail.ParseAddress(raw)
+	if err != nil {
+		return err
+	}
+	if addr.Name != "" || addr.Address != raw {
+		return fmt.Errorf("must be a bare email address")
+	}
+	return nil
+}
+
 func (req smtpSendRequest) validate() error {
 	if req.Host == "" || req.Port == 0 {
 		return fmt.Errorf("host and port are required")
@@ -59,13 +73,13 @@ func (req smtpSendRequest) validate() error {
 		return fmt.Errorf("from and to are required")
 	}
 	// From/To are written verbatim into MIME headers and passed as-is to
-	// the SMTP envelope (MAIL FROM/RCPT TO); requiring a valid RFC 5322
-	// address here rejects the CR/LF a malicious plugin could otherwise use
-	// to inject extra headers or SMTP commands.
-	if _, err := mail.ParseAddress(req.From); err != nil {
+	// the SMTP envelope (MAIL FROM/RCPT TO); requiring a bare addr-spec
+	// without CR/LF, comments, or display names prevents header/command
+	// injection and malformed envelope addresses.
+	if err := validateBareAddress(req.From); err != nil {
 		return fmt.Errorf("invalid from address: %w", err)
 	}
-	if _, err := mail.ParseAddress(req.To); err != nil {
+	if err := validateBareAddress(req.To); err != nil {
 		return fmt.Errorf("invalid to address: %w", err)
 	}
 	if req.HTMLBody == "" && req.TextBody == "" {
