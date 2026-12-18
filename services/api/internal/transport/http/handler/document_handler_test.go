@@ -32,6 +32,7 @@ type fakeDocSvc struct {
 	treeCalls   int
 	docFilter   docdom.DocumentFilter
 	snaps       []*docdom.DocSnapshot
+	snap        *docdom.DocSnapshot
 	snapsMore   bool
 	snapCursor  *string
 	snapHash    *string
@@ -100,6 +101,10 @@ func (f *fakeDocSvc) ListSnapshots(_ context.Context, _, _ uuid.UUID, hash *stri
 	return f.snaps, f.snapsMore, nil
 }
 func (f *fakeDocSvc) GetSnapshot(_ context.Context, _, _ uuid.UUID) (*docdom.DocSnapshot, error) {
+	if f.snap != nil {
+		cp := *f.snap
+		return &cp, nil
+	}
 	return nil, docdom.ErrSnapshotNotFound
 }
 
@@ -158,6 +163,7 @@ func newDocumentRouterWithActivity(svc *fakeDocSvc, act *fakeDocActivitySvc) chi
 		r.Get("/docs", h.ListDocuments)
 		r.Get("/docs/{docId}/activities", h.ListActivities)
 		r.Get("/docs/{docId}/snapshots", h.ListSnapshots)
+		r.Get("/docs/{docId}/snapshots/{snapshotId}", h.GetSnapshot)
 		r.Post("/docs/folders", h.CreateFolder)
 		r.Post("/docs", h.CreateDocument)
 		r.Route("/docs/{docId}", func(r chi.Router) {
@@ -392,5 +398,35 @@ func TestListSnapshots_IsPaginatedAndOmitsBodies(t *testing.T) {
 	}
 	if w := doDocRequest(t, r, http.MethodGet, path+"?page_size=101", nil, nil); w.Code != http.StatusBadRequest {
 		t.Fatalf("page_size=101: got %d", w.Code)
+	}
+}
+
+func TestGetSnapshot_RejectsWrongOrInvalidDocID(t *testing.T) {
+	projectID := uuid.New()
+	docA := uuid.New()
+	docB := uuid.New()
+	snapID := uuid.New()
+	svc := &fakeDocSvc{
+		snap: &docdom.DocSnapshot{
+			ID:         snapID,
+			DocumentID: docB,
+			Title:      "Restricted",
+		},
+	}
+	r := newDocumentRouterWith(svc)
+
+	wrongDocPath := "/projects/" + projectID.String() + "/docs/" + docA.String() + "/snapshots/" + snapID.String()
+	if w := doDocRequest(t, r, http.MethodGet, wrongDocPath, nil, nil); w.Code != http.StatusNotFound {
+		t.Fatalf("mismatched docId: got %d (%s), want 404", w.Code, w.Body.String())
+	}
+
+	invalidDocPath := "/projects/" + projectID.String() + "/docs/not-a-uuid/snapshots/" + snapID.String()
+	if w := doDocRequest(t, r, http.MethodGet, invalidDocPath, nil, nil); w.Code != http.StatusBadRequest {
+		t.Fatalf("invalid docId: got %d (%s), want 400", w.Code, w.Body.String())
+	}
+
+	matchingPath := "/projects/" + projectID.String() + "/docs/" + docB.String() + "/snapshots/" + snapID.String()
+	if w := doDocRequest(t, r, http.MethodGet, matchingPath, nil, nil); w.Code != http.StatusOK {
+		t.Fatalf("matching docId: got %d (%s), want 200", w.Code, w.Body.String())
 	}
 }
