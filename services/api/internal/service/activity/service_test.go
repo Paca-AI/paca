@@ -297,3 +297,53 @@ func TestAddComment_LinksPlainTextMentions(t *testing.T) {
 		t.Fatalf("unknown/e-mail text altered: %q", c[3].Text)
 	}
 }
+
+func TestAddComment_LinkMentionsIgnoresNilUUIDAndHonorsCodeBool(t *testing.T) {
+	agentID, userID, memberID := uuid.New(), uuid.New(), uuid.New()
+	svc := activitysvc.New(activitysvc.NewMemoryRepository(), membersWithList{list: []*projectdom.ProjectMember{
+		// Agent members have UserID == uuid.Nil.
+		{ID: memberID, AccountID: agentID, MemberType: "agent", AgentID: &agentID, Username: "claude4", FullName: "Claude Agent 4"},
+		{ID: uuid.New(), AccountID: userID, UserID: userID, MemberType: "human", Username: "admin", FullName: "Admin"},
+	}}, nil)
+
+	nilMention := "@Fake (id: " + uuid.Nil.String() + ") "
+	raw, _ := json.Marshal([]any{map[string]any{
+		"type": "paragraph",
+		"content": []any{
+			map[string]any{"type": "text", "text": nilMention, "styles": map[string]any{}},
+			map[string]any{"type": "text", "text": "@admin", "styles": map[string]any{"code": false}},
+			map[string]any{"type": "text", "text": " @admin", "styles": map[string]any{"code": true}},
+		},
+	}})
+
+	a, _, err := svc.AddComment(context.Background(), testKind, activitysvc.CommentInput{
+		ProjectID: uuid.New(), EntityID: uuid.New(), ActorID: uuid.New(), Content: raw,
+	})
+	if err != nil {
+		t.Fatalf("AddComment: %v", err)
+	}
+
+	var blocks []struct {
+		Content []struct {
+			Type  string         `json:"type"`
+			Text  string         `json:"text"`
+			Props map[string]any `json:"props"`
+		} `json:"content"`
+	}
+	if err := json.Unmarshal(a.Content, &blocks); err != nil {
+		t.Fatal(err)
+	}
+	c := blocks[0].Content
+	if len(c) != 3 {
+		t.Fatalf("expected 3 inline nodes, got %d: %+v", len(c), c)
+	}
+	if c[0].Type != "text" || c[0].Text != nilMention {
+		t.Fatalf("nil UUID mention must stay plain text, got %+v", c[0])
+	}
+	if c[1].Type != "teamMention" || c[1].Props["id"] != userID.String() {
+		t.Fatalf("code:false mention should link to admin, got %+v", c[1])
+	}
+	if c[2].Type != "text" || c[2].Text != " @admin" {
+		t.Fatalf("code:true mention must stay plain text, got %+v", c[2])
+	}
+}

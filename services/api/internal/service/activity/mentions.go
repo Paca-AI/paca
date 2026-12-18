@@ -84,8 +84,10 @@ func linkInline(inline []any, members []*projectdom.ProjectMember) ([]any, bool)
 		if ok && node["type"] == "text" {
 			text, isText = node["text"].(string)
 		}
-		if styles, _ := node["styles"].(map[string]any); isText && styles["code"] != nil {
-			isText = false
+		if styles, _ := node["styles"].(map[string]any); isText {
+			if code, _ := styles["code"].(bool); code {
+				isText = false
+			}
 		}
 		if !isText {
 			out = append(out, n)
@@ -137,10 +139,13 @@ func withText(node map[string]any, text string) map[string]any {
 }
 
 func findMemberByID(members []*projectdom.ProjectMember, id string) *projectdom.ProjectMember {
+	parsed, err := uuid.Parse(id)
+	if err != nil || parsed == uuid.Nil {
+		return nil
+	}
 	for _, m := range members {
-		if strings.EqualFold(m.ID.String(), id) || strings.EqualFold(m.UserID.String(), id) ||
-			strings.EqualFold(m.AccountID.String(), id) ||
-			(m.AgentID != nil && strings.EqualFold(m.AgentID.String(), id)) {
+		if m.ID == parsed || m.UserID == parsed || m.AccountID == parsed ||
+			(m.AgentID != nil && *m.AgentID == parsed) {
 			return m
 		}
 	}
