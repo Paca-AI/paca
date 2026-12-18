@@ -118,6 +118,9 @@ func (s *Service) CompleteUpload(ctx context.Context, projectID uuid.UUID, in at
 	if err != nil {
 		return nil, err
 	}
+	if !taskFileKeyHasTaskPrefix(f.StorageKey, in.TaskID) {
+		return nil, attachmentdom.ErrFileNotFound
+	}
 	if f.UploadStatus != attachmentdom.UploadStatusPending {
 		return nil, attachmentdom.ErrUploadNotPending
 	}
@@ -172,6 +175,10 @@ func (s *Service) CompleteUpload(ctx context.Context, projectID uuid.UUID, in at
 	f.UploadStatus = attachmentdom.UploadStatusUploaded
 	a.File = f
 	return a, nil
+}
+
+func taskFileKeyHasTaskPrefix(storageKey string, taskID uuid.UUID) bool {
+	return strings.HasPrefix(storageKey, fmt.Sprintf("tasks/%s/", taskID.String()))
 }
 
 // GetDownloadURL returns a presigned GET URL for the given attachment's file.
