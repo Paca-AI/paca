@@ -274,3 +274,41 @@ func TestCronScheduler_Tick_HonoursTheTriggersTimezone(t *testing.T) {
 		}
 	}
 }
+
+func TestCronScheduler_Tick_SkipsUnfireableCronWithoutHanging(t *testing.T) {
+	for _, expr := range []string{"0 0 30 2 *", "0 0 31 4 *"} {
+		t.Run(expr, func(t *testing.T) {
+			targetTaskID := uuid.New()
+			impossible := newCronNode(expr, targetTaskID, time.Now().Add(-time.Hour))
+			due := newCronNode("* * * * *", targetTaskID, time.Now().Add(-time.Hour))
+			repo := &fakeCronRepo{
+				candidates: []automationdom.CronCandidate{
+					{Node: impossible, LastFiredAt: nil},
+					{Node: due, LastFiredAt: nil},
+				},
+				automation: &automationdom.Automation{ID: uuid.New(), ProjectID: uuid.New(), Status: automationdom.StatusActive},
+			}
+			scheduler, client := newTestCronScheduler(t, repo, &fakeCronTaskReader{task: &taskdom.Task{ID: targetTaskID}})
+			defer func() { _ = client.Close() }()
+
+			done := make(chan struct{})
+			go func() {
+				scheduler.tick(context.Background())
+				close(done)
+			}()
+
+			select {
+			case <-done:
+			case <-time.After(2 * time.Second):
+				t.Fatalf("tick hung on impossible cron expression %q", expr)
+			}
+
+			if len(repo.recordFireCalls) != 1 {
+				t.Fatalf("expected only the valid due node to fire, got %d fires", len(repo.recordFireCalls))
+			}
+			if repo.recordFireCalls[0].IsZero() {
+				t.Fatalf("expected non-zero fire timestamp for valid due node")
+			}
+		})
+	}
+}
