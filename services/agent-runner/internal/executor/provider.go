@@ -112,6 +112,14 @@ var providerAPIKeyEnvVar = map[string]string{
 	// what OPENAI_HOST needs so Goose's openai client resolves it to
 	// {base_url}/v1/chat/completions.
 	"runcrate": "OPENAI_API_KEY",
+	// "hopscotch" (hopscotchlabs.ai) is an LLM router with an
+	// OpenAI-compatible /v1/chat/completions API; model ids are
+	// "provider/model" (e.g. "z-ai/glm-5.3"). Same "route through Goose's
+	// own openai client" case as "fluxionai" and "runcrate" above: keyed to
+	// OPENAI_API_KEY and aliased to "openai" below, with a
+	// data/llm_models.json base_url ("https://api.hopscotchlabs.ai", no path)
+	// that OPENAI_HOST resolves to {base_url}/v1/chat/completions.
+	"hopscotch": "OPENAI_API_KEY",
 }
 
 // gooseProviderID translates a Paca llm_provider value onto the provider id
@@ -151,6 +159,7 @@ var providerAPIKeyEnvVar = map[string]string{
 //     same-vendor rename like the others in this list.
 //   - "runcrate" -> "openai": same "route through Goose's own openai
 //     client" case as "fluxionai" above.
+//   - "hopscotch" -> "openai": same case as "runcrate".
 var gooseProviderID = map[string]string{
 	"gemini":       "google",
 	"deepseek":     "custom_deepseek",
@@ -162,6 +171,7 @@ var gooseProviderID = map[string]string{
 	"aiml":         "aimlapi",
 	"fluxionai":    "openai",
 	"runcrate":     "openai",
+	"hopscotch":    "openai",
 }
 
 // resolveProviderEnv maps a Paca llm_provider value onto the Goose
