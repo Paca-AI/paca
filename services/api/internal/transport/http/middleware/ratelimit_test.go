@@ -72,3 +72,27 @@ func TestClientIP_TrustedProxyHops(t *testing.T) {
 		t.Fatalf("chain shorter than hops must fall back to the peer: got %q", got)
 	}
 }
+
+func TestClientIP_MultipleXFFHeaders(t *testing.T) {
+	t.Cleanup(func() { SetTrustedProxyHops(1) })
+
+	// Client supplies one XFF header line and the reverse proxy appends a second.
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+	r.RemoteAddr = "10.0.0.5:1234"
+	r.Header.Add("X-Forwarded-For", "1.2.3.4")
+	r.Header.Add("X-Forwarded-For", "198.51.100.7")
+	SetTrustedProxyHops(1)
+	if got := ClientIP(r); got != "198.51.100.7" {
+		t.Fatalf("1 hop with multiple XFF headers = %q, want 198.51.100.7", got)
+	}
+
+	// Two proxies each append their own XFF header line.
+	r2 := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+	r2.RemoteAddr = "10.0.0.5:1234"
+	r2.Header.Add("X-Forwarded-For", "198.51.100.7")
+	r2.Header.Add("X-Forwarded-For", "172.16.0.2")
+	SetTrustedProxyHops(2)
+	if got := ClientIP(r2); got != "198.51.100.7" {
+		t.Fatalf("2 hops with multiple XFF headers = %q, want 198.51.100.7", got)
+	}
+}
