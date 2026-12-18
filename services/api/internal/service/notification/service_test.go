@@ -1467,3 +1467,58 @@ func TestNotifyDocCommentMentioned(t *testing.T) {
 		t.Fatalf("non-member must not be notified, got %d", len(got))
 	}
 }
+
+func TestNotifyMentioned_SkipsNonHumanMembers(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeNotificationRepo()
+	members := newFakeMemberRepo()
+	svc := New(repo, members, nil)
+
+	projectID, taskID, docID := uuid.New(), uuid.New(), uuid.New()
+	actorAccount, actorMember := uuid.New(), uuid.New()
+	agentID, saID := uuid.New(), uuid.New()
+
+	members.add(&projectdom.ProjectMember{
+		ID: uuid.New(), ProjectID: projectID, MemberType: "agent",
+		AgentID: &agentID, AccountID: agentID, Username: "agent-bot",
+	})
+	members.add(&projectdom.ProjectMember{
+		ID: uuid.New(), ProjectID: projectID, MemberType: "service_account",
+		UserID: saID, AccountID: saID, Username: "ci-service",
+	})
+
+	// Direct BlockNote mentions on task comments for agent and service_account.
+	for _, target := range []uuid.UUID{agentID, saID} {
+		tid := target
+		if err := svc.NotifyMentioned(ctx, notificationdom.NotifyMentionedInput{
+			TaskID: taskID, ProjectID: projectID, ActorMemberID: actorMember,
+			ActorID: actorAccount, MentionedUserID: &tid,
+		}); err != nil {
+			t.Fatalf("NotifyMentioned(%s): %v", target, err)
+		}
+	}
+
+	// Legacy @username mentions on task comments for non-human members.
+	if err := svc.NotifyMentioned(ctx, notificationdom.NotifyMentionedInput{
+		TaskID: taskID, ProjectID: projectID, ActorMemberID: actorMember,
+		ActorID: actorAccount, CommentText: "cc @agent-bot @ci-service",
+	}); err != nil {
+		t.Fatalf("NotifyMentioned legacy text: %v", err)
+	}
+
+	// Document comment mentions for agent and service_account.
+	for _, target := range []uuid.UUID{agentID, saID} {
+		if err := svc.NotifyDocCommentMentioned(ctx, notificationdom.NotifyDocCommentMentionedInput{
+			DocumentID: docID, ProjectID: projectID, ActorMemberID: actorMember,
+			ActorID: actorAccount, MentionedUserID: target,
+		}); err != nil {
+			t.Fatalf("NotifyDocCommentMentioned(%s): %v", target, err)
+		}
+	}
+
+	for name, id := range map[string]uuid.UUID{"agent": agentID, "service_account": saID} {
+		if got, _, _ := repo.ListForUser(ctx, id, 10, nil); len(got) != 0 {
+			t.Fatalf("%s must not receive mention notifications, got %d", name, len(got))
+		}
+	}
+}
