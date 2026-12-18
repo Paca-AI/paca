@@ -781,6 +781,84 @@ func (r *AgentRepository) CreateAgentWithMembership(ctx context.Context, a *agen
 	})
 }
 
+// ImportAgents inserts every Agent of a configuration-bundle import with its
+// project membership, roles, MCP servers, skills and environment variables in
+// ONE transaction: either the whole bundle lands or nothing does. Role
+// attachability is checked by attachRolesTx (roledom.ErrNotAttachable).
+func (r *AgentRepository) ImportAgents(ctx context.Context, imports []agentdom.ImportAgent) error {
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		for _, in := range imports {
+			if err := insertAgentTx(ctx, tx, in.Agent); err != nil {
+				if isUniqueViolation(err) {
+					return agentdom.ErrAgentHandleTaken
+				}
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO project_members (id, project_id, account_id, created_at, deleted_at)
+				VALUES ($1, $2, $3, NOW(), NULL)`,
+				in.MemberID.String(), in.ProjectID.String(), in.Agent.ID.String(),
+			); err != nil {
+				return err
+			}
+			if _, err := attachRolesTx(ctx, tx, in.Agent.ID, &in.ProjectID, in.RoleIDs, in.CreatedBy); err != nil {
+				return err
+			}
+			for _, s := range in.MCPServers {
+				rec, err := mcpServerToRecord(s)
+				if err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `
+					INSERT INTO agent_mcp_servers (id, agent_id, server_name, transport, command, args, url, env, is_enabled, created_at, updated_at)
+					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+					rec.ID, rec.AgentID, rec.ServerName, rec.Transport, rec.Command,
+					rec.Args, rec.URL, rec.Env, rec.IsEnabled, rec.CreatedAt, rec.UpdatedAt,
+				); err != nil {
+					return err
+				}
+			}
+			for _, sk := range in.Skills {
+				rec, err := skillToRecord(sk)
+				if err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `
+					INSERT INTO agent_skills (id, agent_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled, created_at, updated_at)
+					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+					rec.ID, rec.AgentID, rec.SkillName, rec.SkillSource, rec.SkillContent,
+					rec.SourceURL, rec.Triggers, rec.IsEnabled, rec.CreatedAt, rec.UpdatedAt,
+				); err != nil {
+					return err
+				}
+			}
+			for _, v := range in.EnvVars {
+				if _, err := tx.ExecContext(ctx, `
+					INSERT INTO agent_environment_variables (id, agent_id, key, encrypted_value, created_at, updated_at)
+					VALUES ($1,$2,$3,$4,$5,$6)`,
+					v.ID.String(), v.AgentID.String(), v.Key, v.EncryptedValue, v.CreatedAt, v.UpdatedAt,
+				); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// LiveHandleExists reports whether any live agent (in any project, or a
+// global agent) currently holds handle. Agent handles are unique across the
+// whole workspace, so a preview cannot decide a collision from one project's
+// visible agents alone.
+func (r *AgentRepository) LiveHandleExists(ctx context.Context, handle string) (bool, error) {
+	var exists bool
+	err := r.db.GetContext(ctx, &exists, `
+		SELECT EXISTS (
+			SELECT 1 FROM `+agentFrom+` WHERE a.handle = $1 AND ac.deleted_at IS NULL
+		)`, handle)
+	return exists, err
+}
+
 // SoftDeleteAgentWithMembership atomically soft-deletes both the agent and its
 // project_members row within a single database transaction.
 func (r *AgentRepository) SoftDeleteAgentWithMembership(ctx context.Context, projectID, agentID uuid.UUID) error {

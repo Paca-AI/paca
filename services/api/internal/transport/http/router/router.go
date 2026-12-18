@@ -57,6 +57,9 @@ type Deps struct {
 	// PluginAssets streams plugin bundle files out of the plugin store; optional.
 	PluginAssets *handler.PluginAssetsHandler
 	Agent        *handler.AgentHandler
+	// ConfigBundle serves the project configuration-bundle endpoints
+	// (export, preview, apply); optional.
+	ConfigBundle *handler.ConfigBundleHandler
 	// ServiceAccount serves /admin/service-accounts; optional.
 	ServiceAccount *handler.ServiceAccountHandler
 	// AgentEnvironments / SessionEnvironments back the chat environment
@@ -1050,6 +1053,18 @@ func New(deps Deps) http.Handler {
 				if deps.File != nil {
 					r.Route("/files", func(r chi.Router) {
 						mountFileRoutes(r, deps.File, require.Project(iam.ActionFilesRead), require.Project(iam.ActionFilesWrite), require.FileDocs, require.Project(iam.ActionTasksRead))
+					})
+				}
+
+				// Configuration bundles: export Agent configuration as a
+				// paca.config/v1 file, and preview/apply an uploaded one.
+				if deps.ConfigBundle != nil {
+					r.Route("/config-bundles", func(r chi.Router) {
+						r.With(require.Project(iam.ActionAgentsRead)).Post("/export", deps.ConfigBundle.ExportAgents)
+						r.With(require.Project(iam.ActionAgentsRead)).Post("/preview", deps.ConfigBundle.PreviewBundle)
+						// Apply creates agents with a membership and caller-supplied
+						// roles: the same gates as POST /agents (GHSA-xxc8-ggm7-vmxp).
+						r.With(require.Project(iam.ActionAgentsWrite, iam.ActionProjectMembersWrite), require.AssignNewProjectPrincipalRoles()).Post("/apply", deps.ConfigBundle.ApplyBundle)
 					})
 				}
 

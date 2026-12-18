@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -430,7 +429,7 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 	if agentType == agentdom.AgentTypeProviderCLI && a.DefaultEnvironmentID == nil {
 		return nil, agentdom.ErrDefaultEnvironmentRequiredForCLIProvider
 	}
-	if err := validateParallelismLimit(a); err != nil {
+	if err := agentdom.ValidateParallelismLimit(a); err != nil {
 		return nil, err
 	}
 
@@ -644,7 +643,7 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 	if a.AgentType == agentdom.AgentTypeProviderCLI && a.DefaultEnvironmentID == nil {
 		return nil, agentdom.ErrDefaultEnvironmentRequiredForCLIProvider
 	}
-	if err := validateParallelismLimit(a); err != nil {
+	if err := agentdom.ValidateParallelismLimit(a); err != nil {
 		return nil, err
 	}
 	a.UpdatedAt = time.Now()
@@ -845,7 +844,7 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 	} else if a.ParallelismLimit > parallelismLimitCap {
 		a.ParallelismLimit = parallelismLimitCap
 	}
-	if err := validateParallelismLimit(a); err != nil {
+	if err := agentdom.ValidateParallelismLimit(a); err != nil {
 		return nil, err
 	}
 
@@ -973,7 +972,7 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		a.ParallelismLimit = v
 	}
 	applyAssignedCommentPatch(a, in)
-	if err := validateParallelismLimit(a); err != nil {
+	if err := agentdom.ValidateParallelismLimit(a); err != nil {
 		return nil, err
 	}
 	a.UpdatedAt = time.Now()
@@ -1416,23 +1415,6 @@ func (s *Service) DeleteMCPServer(ctx context.Context, agentID, serverID uuid.UU
 // Skills
 // -------------------------------------------------------------------------
 
-// validateSkillName rejects a skill name that would let the on-disk
-// SKILL.md path built from it — executor/skills.go's buildSkillsTar
-// (skillsRelDir + "/" + name + "/SKILL.md") on the agent-runner side, and
-// providercli's claude_code.go SyncFiles (.claude/skills/<name>/SKILL.md)
-// for a provider_cli agent — escape the skills directory it's meant to
-// land in. Neither writer sanitizes or validates name itself (see their
-// own doc comments), so this is the one place in the stack that does.
-func validateSkillName(name string) error {
-	if agentdom.IsReservedSkillName(name) {
-		return agentdom.ErrSkillNameReserved
-	}
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") {
-		return agentdom.ErrSkillNameInvalid
-	}
-	return nil
-}
-
 // ListSkills returns all skills for the given agent.
 func (s *Service) ListSkills(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentSkill, error) {
 	return s.repo.ListSkills(ctx, agentID)
@@ -1441,7 +1423,7 @@ func (s *Service) ListSkills(ctx context.Context, agentID uuid.UUID) ([]*agentdo
 // AddSkill creates a new skill for the given agent.
 func (s *Service) AddSkill(ctx context.Context, agentID uuid.UUID, in agentdom.AddSkillInput) (*agentdom.AgentSkill, error) {
 	name := strings.TrimSpace(in.SkillName)
-	if err := validateSkillName(name); err != nil {
+	if err := agentdom.ValidateSkillName(name); err != nil {
 		return nil, err
 	}
 	if err := s.requireGooseManagedAgent(ctx, agentID); err != nil {
@@ -1516,39 +1498,6 @@ func (s *Service) DeleteSkill(ctx context.Context, agentID, skillID uuid.UUID) e
 // Environment Variables
 // -------------------------------------------------------------------------
 
-// envVarKeyPattern matches valid shell environment variable names.
-var envVarKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// reservedEnvVarKeys are names the sandbox container already sets for its own
-// operation (git identity, MCP wiring, secrets). User-supplied variables may
-// not use these names, so a misconfigured agent can never shadow them.
-// Keep in sync with services/ai-agent/src/agent/docker_workspace.py and
-// services/ai-agent/src/agent/builder.py.
-var reservedEnvVarKeys = map[string]bool{
-	"OH_SECRET_KEY":             true,
-	"OPENHANDS_SUPPRESS_BANNER": true,
-	"GIT_AUTHOR_NAME":           true,
-	"GIT_AUTHOR_EMAIL":          true,
-	"GIT_COMMITTER_NAME":        true,
-	"GIT_COMMITTER_EMAIL":       true,
-	"OH_EXTRA_PYTHON_PATH":      true,
-}
-
-// validateEnvVarKey checks that key is a well-formed, non-reserved shell
-// environment variable name. The reserved-name check is case-insensitive so
-// a lookalike like "oh_secret_key" can't sit alongside the real uppercase
-// infra variable and confuse anyone inspecting the container's environment.
-func validateEnvVarKey(key string) error {
-	if !envVarKeyPattern.MatchString(key) {
-		return agentdom.ErrEnvVarKeyInvalid
-	}
-	upperKey := strings.ToUpper(key)
-	if reservedEnvVarKeys[upperKey] || strings.HasPrefix(upperKey, "PACA_") {
-		return agentdom.ErrEnvVarKeyReserved
-	}
-	return nil
-}
-
 // ListEnvVars returns all secret environment variables for the given agent.
 func (s *Service) ListEnvVars(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentEnvironmentVariable, error) {
 	return s.repo.ListEnvVars(ctx, agentID)
@@ -1557,7 +1506,7 @@ func (s *Service) ListEnvVars(ctx context.Context, agentID uuid.UUID) ([]*agentd
 // AddEnvVar creates a new secret environment variable for the given agent.
 func (s *Service) AddEnvVar(ctx context.Context, agentID uuid.UUID, in agentdom.AddEnvVarInput) (*agentdom.AgentEnvironmentVariable, error) {
 	key := strings.TrimSpace(in.Key)
-	if err := validateEnvVarKey(key); err != nil {
+	if err := agentdom.ValidateEnvVarKey(key); err != nil {
 		return nil, err
 	}
 	if err := s.requireGooseManagedAgent(ctx, agentID); err != nil {
@@ -3267,39 +3216,6 @@ func (s *Service) publishTrigger(ctx context.Context, topic string, payload map[
 	return s.publisher.AppendFlat(ctx, events.StreamAgentTriggers, payload)
 }
 
-// requiresSerialDispatch reports whether agent's conversations must never
-// run more than one at a time, regardless of its configured
-// ParallelismLimit, because a second one running concurrently would mean
-// two turns writing into the very same shared working directory:
-//
-//   - ACP-type agents always resolve to the user's own local checkout via
-//     apps/acp-bridge — and independently of that, apps/acp-bridge's own
-//     Runner session model (keyed by task_id or agent_id depending on its
-//     configured scope, never by conversation_id — see runner.go's
-//     sessionKeyFor) rejects a second concurrent turn sharing its session
-//     key rather than queueing it. Even an agent/task pairing that happens
-//     not to collide would just be relying on happenstance the bridge
-//     itself gives no guarantee about, so this applies to every ACP agent
-//     unconditionally.
-//   - Any agent (LLM or provider_cli) attached to a static
-//     DefaultEnvironmentID: unlike the default ephemeral sandbox (a fresh,
-//     isolated checkout per conversation), a static environment's
-//     filesystem is shared across every conversation attached to it, so two
-//     running at once would be exactly the same-directory race this whole
-//     feature exists to prevent (see https://github.com/Paca-AI/paca/issues/462).
-//     provider_cli agents always fall into this case, since they require a
-//     DefaultEnvironmentID unconditionally.
-//
-// Enforced both at write time (see validateParallelismLimit, called from
-// CreateAgent/UpdateAgent/CreateGlobalAgent/UpdateGlobalAgent) and
-// defensively here at dispatch time (effectiveParallelismLimit) — the
-// latter also covers an agent updated to attach a DefaultEnvironmentID
-// after its ParallelismLimit was already set above 1, and any row that
-// predates this validation.
-func requiresSerialDispatch(agent *agentdom.Agent) bool {
-	return agent.AgentType == agentdom.AgentTypeACP || agent.DefaultEnvironmentID != nil
-}
-
 // effectiveParallelismLimit resolves agent's real dispatch limit: its
 // configured ParallelismLimit, defaulted and capped the same way
 // CreateAgent/UpdateAgent already do at write time (defends against a
@@ -3314,18 +3230,12 @@ func effectiveParallelismLimit(agent *agentdom.Agent) int {
 	} else if limit > parallelismLimitCap {
 		limit = parallelismLimitCap
 	}
-	if requiresSerialDispatch(agent) && limit > 1 {
+	if agentdom.RequiresSerialDispatch(agent) && limit > 1 {
 		limit = 1
 	}
 	return limit
 }
 
-// validateParallelismLimit rejects a ParallelismLimit above 1 on an agent
-// that requiresSerialDispatch — called from CreateAgent/UpdateAgent/
-// CreateGlobalAgent/UpdateGlobalAgent after every other field (in
-// particular AgentType and DefaultEnvironmentID) has already been resolved
-// to its final value, so this sees exactly the combination that would be
-// persisted.
 // clampAssignedCommentWindow keeps an assigned-comment window inside
 // [0, agentdom.AssignedCommentWindowCap] — see
 // agentdom.Agent.AssignedCommentWindowMinutes.
@@ -3348,13 +3258,6 @@ func applyAssignedCommentPatch(a *agentdom.Agent, in agentdom.UpdateAgentInput) 
 	if in.AssignedCommentWindowMinutes != nil {
 		a.AssignedCommentWindowMinutes = clampAssignedCommentWindow(*in.AssignedCommentWindowMinutes)
 	}
-}
-
-func validateParallelismLimit(a *agentdom.Agent) error {
-	if a.ParallelismLimit > 1 && requiresSerialDispatch(a) {
-		return agentdom.ErrParallelismLimitRequiresIsolatedSandbox
-	}
-	return nil
 }
 
 // validateOnBusy rejects any onBusy value other than "" (ask),

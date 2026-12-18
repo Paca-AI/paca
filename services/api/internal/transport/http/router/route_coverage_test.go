@@ -87,6 +87,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Skills:              handler.NewSkillsHandler(nil, nil),
 		PluginAssets:        handler.NewPluginAssetsHandler(nil),
 		Agent:               handler.NewAgentHandler(nil, "", "", ""),
+		ConfigBundle:        handler.NewConfigBundleHandler(nil),
 		Environment:         handler.NewEnvironmentHandler(nil, ""),
 		Git:                 handler.NewGitHandler(nil),
 		ProjectExport:       handler.NewProjectExportHandler(nil),
@@ -396,6 +397,7 @@ var assignGates = map[string]string{
 	"PUT /api/v1/projects/{projectId}/members/{memberId}/roles":           resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/members/":                          resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/agents/":                           resAssignProjectRoles,
+	"POST /api/v1/projects/{projectId}/config-bundles/apply":              resAssignProjectRoles,
 }
 
 // assignBody is a body naming one role, so the assignment gate has something

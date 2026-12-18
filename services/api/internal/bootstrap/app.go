@@ -34,6 +34,7 @@ import (
 	attachmentsvc "github.com/Paca-AI/api/internal/service/attachment"
 	authsvc "github.com/Paca-AI/api/internal/service/auth"
 	automationsvc "github.com/Paca-AI/api/internal/service/automation"
+	configbundlesvc "github.com/Paca-AI/api/internal/service/configbundle"
 	docsvc "github.com/Paca-AI/api/internal/service/doc"
 	environmentsvc "github.com/Paca-AI/api/internal/service/environment"
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
@@ -624,6 +625,18 @@ func New(cfg *config.Config) (*App, error) {
 		WithAvatarService(attachmentService).
 		WithTaskChecker(attachmentsvc.NewTaskOwnerChecker(taskRepo)).
 		WithJevProjectService(projectService, encryptor)
+	// Configuration bundles: export an Agent's configuration as a
+	// paca.config/v1 file, and preview/apply an uploaded one. The model check
+	// is the same agent-runner catalogue the agent pages list.
+	configBundleService := configbundlesvc.New(agentRepo).
+		WithEnvironmentFinder(environmentRepo).
+		WithMembersCacheInvalidator(projectService).
+		WithModelChecker(configbundlesvc.NewRunnerModels(cfg.AIAgentURL, nil))
+	if encryptor != nil {
+		configBundleService = configBundleService.WithEncryptor(encryptor)
+	}
+	configBundleHandler := handler.NewConfigBundleHandler(configBundleService)
+
 	// Git integration: linked repositories, webhook ingest and credential
 	// minting. Provider plugins (capability git-provider) are called in-process
 	// through the runtime's internal route, never through the HTTP router.
@@ -752,6 +765,7 @@ func New(cfg *config.Config) (*App, error) {
 		PluginAssets:       handler.NewPluginAssetsHandler(pluginStore),
 		Plugin:             pluginHandler,
 		Agent:              agentHandler,
+		ConfigBundle:       configBundleHandler,
 		Environment:        environmentHandler,
 		Git:                gitHandler,
 		Annotation:         annotationHandler,
