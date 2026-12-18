@@ -1078,14 +1078,19 @@ func closeConversationClients(t *testing.T, r *Runner) {
 // a post-end_turn chunk land on the turn that asked for it instead of the
 // next one.
 func TestAwaitLateOutputPreservesLateChunk(t *testing.T) {
-	r := &Runner{lateOutputGrace: time.Second}
+	r, _ := newTestRunner(t)
+	r.lateOutputGrace = time.Second
 	state := &conversationState{
 		chunks:       newChunkBuffer(),
 		turnOutputCh: make(chan struct{}, 1),
 	}
 	go func() {
 		time.Sleep(20 * time.Millisecond)
-		state.recordAgentText("agent_message_chunk", "late reply")
+		r.handleUpdate(state, "conv-1", "proj-1", acpclient.Update{
+			SessionID: "sess-1",
+			Kind:      "agent_message_chunk",
+			Raw:       json.RawMessage(`{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"late reply"}}`),
+		})
 	}()
 
 	if !r.awaitLateOutput(context.Background(), state) {
@@ -1111,6 +1116,42 @@ func TestAwaitLateOutputTimesOutWithoutOutput(t *testing.T) {
 	}
 	if elapsed := time.Since(start); elapsed < 30*time.Millisecond {
 		t.Fatalf("returned after %v, before the configured grace", elapsed)
+	}
+}
+
+// TestAwaitLateOutputStopsOnInterrupt proves a stop/pause is honored during
+// the late-output grace instead of sleeping the grace out and then reporting
+// a status over the one the API already wrote.
+func TestAwaitLateOutputStopsOnInterrupt(t *testing.T) {
+	r := &Runner{lateOutputGrace: 5 * time.Second}
+	interruptCh := make(chan struct{})
+	state := &conversationState{
+		chunks:          newChunkBuffer(),
+		turnOutputCh:    make(chan struct{}, 1),
+		turnInterruptCh: interruptCh,
+	}
+
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		close(interruptCh)
+	}()
+
+	start := time.Now()
+	if r.awaitLateOutput(context.Background(), state) {
+		t.Fatal("expected no output before the interrupt")
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("waited %v despite an interrupt, want prompt return", elapsed)
+	}
+	if !state.turnInterrupted() {
+		t.Fatal("expected turnInterrupted to report the interrupt")
+	}
+}
+
+func TestTurnInterruptedIsFalseWithoutInterrupt(t *testing.T) {
+	state := &conversationState{turnInterruptCh: make(chan struct{})}
+	if state.turnInterrupted() {
+		t.Fatal("a fresh turn channel must not report an interrupt")
 	}
 }
 
@@ -1276,4 +1317,93 @@ func TestEndToEndLateChunkAfterFinalizeIsNotLeakedIntoNextTurn(t *testing.T) {
 		t.Fatalf("agent chunks = %v, want only the second turn's reply %v", chunks, want)
 	}
 	waitForTurnEnd(t, state)
+}
+
+// TestEndToEndPauseDuringLateOutputGraceReportsFinished covers the pause
+// race pullfrog pointed out on the first revision: session/prompt has already
+// returned and the turn is waiting out the late-output grace, so
+// session/cancel can no longer produce stopReason cancelled. The pause must
+// still end the wait promptly and report plain "finished", not the
+// empty-reply error.
+func TestEndToEndPauseDuringLateOutputGraceReportsFinished(t *testing.T) {
+	if testing.Short() {
+		t.Skip("spawns a real subprocess")
+	}
+	setFakeAgentEnv(t, "empty_end_turn")
+
+	r, sent := newTestRunner(t)
+	r.lateOutputGrace = 5 * time.Second
+	closeConversationClients(t, r)
+	state := &conversationState{
+		chunks:      newChunkBuffer(),
+		acpProvider: "custom",
+		command:     []string{os.Args[0]},
+	}
+	r.mu.Lock()
+	r.conversations["conv-pause-grace"] = state
+	r.mu.Unlock()
+
+	r.StartTurn(context.Background(), map[string]any{
+		"conversation_id": "conv-pause-grace",
+		"project_id":      "proj-1",
+		"message":         "hello",
+	})
+	// available_commands_update is the fake agent's last frame before it
+	// answers session/prompt, so once it arrives the prompt response (and the
+	// grace wait) follows immediately.
+	waitForEventType(t, sent, "available_commands_update")
+	time.Sleep(50 * time.Millisecond)
+
+	start := time.Now()
+	r.Interrupt("conv-pause-grace", true)
+
+	statusMsg := waitForStatus(t, sent, "finished")
+	if errMsg, _ := statusMsg["error_message"].(string); errMsg != "" {
+		t.Fatalf("pause during the grace must not report the empty-reply error: %v", errMsg)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("pause took %v to end a turn waiting on the 5s grace", elapsed)
+	}
+	waitForTurnEnd(t, state)
+}
+
+// TestEndToEndStopDuringLateOutputGraceReportsNoStatus is the stop-side of
+// the same race: the API already wrote "stopped", so the bridge must not
+// send a "finished" status after the interrupted grace returns.
+func TestEndToEndStopDuringLateOutputGraceReportsNoStatus(t *testing.T) {
+	if testing.Short() {
+		t.Skip("spawns a real subprocess")
+	}
+	setFakeAgentEnv(t, "empty_end_turn")
+
+	r, sent := newTestRunner(t)
+	r.lateOutputGrace = 5 * time.Second
+	closeConversationClients(t, r)
+	state := &conversationState{
+		chunks:      newChunkBuffer(),
+		acpProvider: "custom",
+		command:     []string{os.Args[0]},
+	}
+	r.mu.Lock()
+	r.conversations["conv-stop-grace"] = state
+	r.mu.Unlock()
+
+	r.StartTurn(context.Background(), map[string]any{
+		"conversation_id": "conv-stop-grace",
+		"project_id":      "proj-1",
+		"message":         "hello",
+	})
+	waitForEventType(t, sent, "available_commands_update")
+	time.Sleep(50 * time.Millisecond)
+
+	r.Interrupt("conv-stop-grace", false)
+	waitForTurnEnd(t, state)
+	// Let the outbound forwarder drain anything the turn did enqueue.
+	time.Sleep(50 * time.Millisecond)
+
+	for _, m := range sent.all() {
+		if m["type"] == "turn_status" {
+			t.Fatalf("stop during the grace must not report a turn_status: %+v", m)
+		}
+	}
 }

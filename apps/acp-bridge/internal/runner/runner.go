@@ -151,6 +151,13 @@ type conversationState struct {
 	// Recreated at the start of every turn. Guarded by mu.
 	turnOutputCh chan struct{}
 
+	// turnInterruptCh is closed by Interrupt while the turn is running, so
+	// awaitLateOutput stops waiting for late output as soon as the user asks
+	// to stop/pause instead of sleeping out the full grace. Created in
+	// StartTurn (not runTurn) so a stop that lands before the goroutine starts
+	// still closes this turn's channel. Guarded by mu.
+	turnInterruptCh chan struct{}
+
 	// turnFinalized is set once runTurn has flushed the turn's chunks and is
 	// about to emit turn_end/turn_status. handleUpdate then drops any further
 	// update for this turn instead of buffering it into a later turn. Reset
@@ -376,6 +383,7 @@ func (r *Runner) StartTurn(ctx context.Context, msg map[string]any) {
 	turnCtx, cancel := context.WithCancel(context.Background())
 	state.turnCancel = cancel
 	state.turnDone = make(chan struct{})
+	state.turnInterruptCh = make(chan struct{})
 	state.finishRequested = false
 	state.mu.Unlock()
 
@@ -412,6 +420,17 @@ func (r *Runner) Interrupt(conversationID string, pause bool) {
 	// report would overwrite it.
 	if running {
 		state.finishRequested = pause
+		// Wake a turn that is waiting out the late-output grace after
+		// session/prompt already returned: session/cancel cannot affect a
+		// response that is already complete, and Interrupt's force-kill timer
+		// only fires after interruptGracePeriod.
+		if state.turnInterruptCh != nil {
+			select {
+			case <-state.turnInterruptCh:
+			default:
+				close(state.turnInterruptCh)
+			}
+		}
 	}
 	state.mu.Unlock()
 	if !running {
@@ -526,6 +545,13 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 		// either; dispatching stop_turn/pause_turn is treated
 		// server-side as sufficient on its own — except for a pause, whose
 		// "finished" status only the bridge can report.
+		r.reportFinishedIfRequested(state, conversationID, projectID)
+		return
+	}
+	if state.turnInterrupted() {
+		// The user stopped/paused while the turn was waiting for late
+		// output. A pause still gets its "finished"; a stop reports nothing
+		// because the API already wrote "stopped".
 		r.reportFinishedIfRequested(state, conversationID, projectID)
 		return
 	}
@@ -719,23 +745,6 @@ func (s *conversationState) signalTurnOutputLocked() {
 	}
 }
 
-// recordAgentText buffers a streamed reply/thought chunk and marks the turn
-// as having produced output. It returns false when the turn was already
-// finalized: a late chunk from a closed turn must be dropped rather than
-// left in the buffer for the next turn to flush as its own.
-func (s *conversationState) recordAgentText(kind, text string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.turnFinalized {
-		return false
-	}
-	if text != "" {
-		s.signalTurnOutputLocked()
-	}
-	s.chunks.append(kind, text)
-	return true
-}
-
 // awaitLateOutput waits up to r.lateOutputGrace for visible agent output after
 // session/prompt has already returned, then keeps waiting until a short quiet
 // period passes so a burst of late updates is flushed as one turn. Returns
@@ -750,6 +759,10 @@ func (r *Runner) awaitLateOutput(ctx context.Context, state *conversationState) 
 		return produced
 	}
 
+	state.mu.Lock()
+	interruptCh := state.turnInterruptCh
+	state.mu.Unlock()
+
 	grace := r.lateOutputGrace
 	if grace <= 0 {
 		grace = lateOutputGracePeriod
@@ -759,6 +772,8 @@ func (r *Runner) awaitLateOutput(ctx context.Context, state *conversationState) 
 	select {
 	case <-ch:
 	case <-graceTimer.C:
+		return false
+	case <-interruptCh:
 		return false
 	case <-ctx.Done():
 		return false
@@ -780,11 +795,35 @@ func (r *Runner) awaitLateOutput(ctx context.Context, state *conversationState) 
 			settleTimer.Reset(lateOutputSettlePeriod)
 		case <-settleTimer.C:
 			return true
+		case <-interruptCh:
+			// Flush whatever late output already arrived; runTurn's
+			// interrupted check keeps it from reporting a status over the
+			// stop/pause the user just asked for.
+			return true
 		case <-ctx.Done():
 			// Output was observed; report it so the caller still flushes
 			// and persists it rather than discarding it as an empty turn.
 			return true
 		}
+	}
+}
+
+// turnInterrupted reports whether Interrupt was called during the current
+// turn. Checked after awaitLateOutput so a stop/pause that lands during the
+// late-output grace does not fall through to the normal finished/empty-reply
+// status (the API already wrote "stopped", and a pause reports plain
+// "finished" via reportFinishedIfRequested).
+func (s *conversationState) turnInterrupted() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.turnInterruptCh == nil {
+		return false
+	}
+	select {
+	case <-s.turnInterruptCh:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -891,11 +930,20 @@ func isMetadataUpdate(kind string) bool {
 func (r *Runner) handleUpdate(state *conversationState, conversationID, projectID string, u acpclient.Update) {
 	if u.Kind == "agent_message_chunk" || u.Kind == "agent_thought_chunk" {
 		text := extractChunkText(u.Raw)
-		if !state.recordAgentText(u.Kind, text) {
+		// Hold state.mu across the finalized check, append and paragraph
+		// flush so a flush already in progress cannot land after finalizeTurn
+		// has emitted turn_end (which would reorder the reply after it).
+		state.mu.Lock()
+		defer state.mu.Unlock()
+		if state.turnFinalized {
 			r.log.Debug("runner: dropping late agent text after turn finalization",
 				"conversation_id", conversationID, "kind", u.Kind)
 			return
 		}
+		if text != "" {
+			state.signalTurnOutputLocked()
+		}
+		state.chunks.append(u.Kind, text)
 		if strings.Contains(text, "\n\n") {
 			r.flushChunks(state, conversationID, projectID)
 		}
