@@ -2515,11 +2515,11 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 // keyed by actor_account_id instead of a project's memberID.
 // -------------------------------------------------------------------------
 
-// requireGlobalAgent fails with the agent lookup's error (ErrAgentNotFound)
-// when agentID doesn't exist. Global chat has no project context, so there
-// is no project-scoped lookup to lean on.
+// requireGlobalAgent fails with ErrAgentNotFound when agentID does not exist
+// or is not a global-scope agent. Global chat routes have no project
+// membership gate, so they must never reach project-scoped agents.
 func (s *Service) requireGlobalAgent(ctx context.Context, agentID uuid.UUID) error {
-	_, err := s.repo.FindAgentByID(ctx, agentID)
+	_, err := s.GetGlobalAgent(ctx, agentID)
 	return err
 }
 
