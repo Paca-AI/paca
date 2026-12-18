@@ -434,6 +434,48 @@ func TestFetchChunkStore_TotalBytesStayWithinTheBudget(t *testing.T) {
 	mustPut(t, s, "cccc") // the released budget is usable again
 }
 
+func TestFetchChunkStore_EvictsOldestAtHandleCapWithinByteBudget(t *testing.T) {
+	s := newFetchChunkStore(maxFetchChunkHandles) // maxHandles == 2
+	s.maxBytes = 10
+
+	a := mustPut(t, s, "aaaaa") // 5B
+	b := mustPut(t, s, "bbbbb") // 5B (total 10B, at handle cap)
+
+	// Adding a 3rd handle evicts the oldest handle (5B), leaving 5 + 5 <= 10.
+	c, ok := s.put([]byte("ccccc"))
+	if !ok {
+		t.Fatal("put refused even though handle-cap eviction frees enough bytes")
+	}
+	if s.bytes != 10 {
+		t.Fatalf("parked bytes %d, want 10", s.bytes)
+	}
+	if _, _, _, err := s.read(a, 0, 5); err == nil {
+		t.Error("oldest handle should have been evicted")
+	}
+	for _, h := range []string{b, c} {
+		if _, _, _, err := s.read(h, 0, 5); err != nil {
+			t.Errorf("handle %s should survive: %v", h, err)
+		}
+	}
+
+	// Refusal must still leave all live handles intact when eviction is not enough.
+	s2 := newFetchChunkStore(maxFetchChunkHandles)
+	s2.maxBytes = 10
+	x := mustPut(t, s2, "aa")       // 2B
+	y := mustPut(t, s2, "bbbbbbbb") // 8B
+	if _, ok := s2.put([]byte("ccccc")); ok {
+		t.Fatal("put accepted even though 10 - 2 + 5 = 13 > 10")
+	}
+	if s2.bytes != 10 {
+		t.Fatalf("parked bytes after refusal %d, want 10", s2.bytes)
+	}
+	for _, h := range []string{x, y} {
+		if _, _, _, err := s2.read(h, 0, 8); err != nil {
+			t.Errorf("live handle %s evicted on refused put: %v", h, err)
+		}
+	}
+}
+
 // mustPut parks body and fails the test if the store refuses it.
 func mustPut(t *testing.T, s *fetchChunkStore, body string) string {
 	t.Helper()
