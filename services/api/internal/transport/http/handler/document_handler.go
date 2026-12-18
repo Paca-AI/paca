@@ -648,6 +648,11 @@ func (h *DocumentHandler) GetSnapshot(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
+	docID, err := parseDocID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
 	snapshotID, err := parseDocSnapshotID(r)
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -656,6 +661,10 @@ func (h *DocumentHandler) GetSnapshot(w http.ResponseWriter, r *http.Request) {
 	snap, err := h.svc.GetSnapshot(r.Context(), projectID, snapshotID)
 	if err != nil {
 		presenter.Error(w, r, err)
+		return
+	}
+	if snap.DocumentID != docID {
+		presenter.Error(w, r, docdom.ErrSnapshotNotFound)
 		return
 	}
 	presenter.OK(w, r, dto.DocSnapshotFromEntity(snap))
