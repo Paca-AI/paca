@@ -388,11 +388,11 @@ func (u *docUpdate) decide(d *docdom.Document) error {
 		d.Content = *in.Content
 		change.Content = true
 	}
-	// A locked managed copy changes content and title only through a push
-	// from its own repository. Checked against the stored lock, so unlocking
-	// and editing take two writes. Moves stay allowed.
-	if d.SourceLocked && (change.Content || change.Title) &&
-		(in.Source == nil || d.Source == nil || in.Source.Repository != d.Source.Repository) {
+	// A locked managed copy changes content, title, or source only through a
+	// push from its own repository. Checked against the stored lock, so
+	// unlocking and editing take two writes. Moves stay allowed.
+	sameSourceRepo := in.Source != nil && d.Source != nil && in.Source.Repository == d.Source.Repository
+	if d.SourceLocked && !sameSourceRepo && (change.Content || change.Title || in.Source != nil) {
 		return docdom.ErrDocLocked
 	}
 	if in.FolderID != nil && !sameFolder(*in.FolderID, d.FolderID) {
