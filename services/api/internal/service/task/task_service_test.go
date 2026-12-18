@@ -1153,7 +1153,10 @@ func TestCreateTask_ExplicitIDsBypassDefaultLookup(t *testing.T) {
 
 	explicitType, _ := svc.CreateTaskType(ctx, taskdom.CreateTaskTypeInput{ProjectID: projectID, Name: "Bug"})
 	explicitTypeID := explicitType.ID
-	explicitStatusID := uuid.New()
+	explicitStatus, _ := svc.CreateTaskStatus(ctx, taskdom.CreateTaskStatusInput{
+		ProjectID: projectID, Name: "In Progress", Category: taskdom.StatusCategoryInProgress,
+	})
+	explicitStatusID := explicitStatus.ID
 	task, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{
 		ProjectID:  projectID,
 		Title:      "Explicit IDs Task",
@@ -1683,7 +1686,10 @@ func TestUpdateTask_StatusChangePreservesSprintID(t *testing.T) {
 	svc := tasksvc.New(repo)
 	projectID := uuid.New()
 	sprintID := uuid.New()
-	statusID := uuid.New()
+	status, _ := svc.CreateTaskStatus(ctx, taskdom.CreateTaskStatusInput{
+		ProjectID: projectID, Name: "In Progress", Category: taskdom.StatusCategoryInProgress,
+	})
+	statusID := status.ID
 
 	task, _ := svc.CreateTask(ctx, taskdom.CreateTaskInput{
 		ProjectID: projectID,
@@ -3015,6 +3021,8 @@ func TestTaskWrite_RefusesReferencesOutsideTheProject(t *testing.T) {
 	)
 	typeA, _ := svc.CreateTaskType(ctx, taskdom.CreateTaskTypeInput{ProjectID: projectA, Name: "Task"})
 	typeB, _ := svc.CreateTaskType(ctx, taskdom.CreateTaskTypeInput{ProjectID: projectB, Name: "Task"})
+	statusA, _ := svc.CreateTaskStatus(ctx, taskdom.CreateTaskStatusInput{ProjectID: projectA, Name: "Todo", Category: taskdom.StatusCategoryTodo})
+	statusB, _ := svc.CreateTaskStatus(ctx, taskdom.CreateTaskStatusInput{ProjectID: projectB, Name: "Private", Category: taskdom.StatusCategoryTodo})
 	missing := uuid.New()
 
 	cases := map[string]taskdom.CreateTaskInput{
@@ -3022,8 +3030,12 @@ func TestTaskWrite_RefusesReferencesOutsideTheProject(t *testing.T) {
 		"missing sprint":   {SprintID: &missing},
 		"foreign type":     {TaskTypeID: &typeB.ID},
 		"missing type":     {TaskTypeID: &missing},
+		"foreign status":   {StatusID: &statusB.ID},
+		"missing status":   {StatusID: &missing},
 		"foreign assignee": {AssigneeIDs: []uuid.UUID{memberA, memberB}},
 		"missing assignee": {AssigneeIDs: []uuid.UUID{missing}},
+		"foreign reporter": {ReporterID: &memberB},
+		"missing reporter": {ReporterID: &missing},
 	}
 	for name, in := range cases {
 		in.ProjectID, in.Title = projectA, "t"
@@ -3033,22 +3045,35 @@ func TestTaskWrite_RefusesReferencesOutsideTheProject(t *testing.T) {
 	}
 
 	task, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{
-		ProjectID: projectA, Title: "ok", SprintID: &sprintA, TaskTypeID: &typeA.ID, AssigneeIDs: []uuid.UUID{memberA},
+		ProjectID: projectA, Title: "ok", SprintID: &sprintA, TaskTypeID: &typeA.ID,
+		StatusID: &statusA.ID, AssigneeIDs: []uuid.UUID{memberA}, ReporterID: &memberA,
 	})
 	if err != nil {
 		t.Fatalf("same-project references must be accepted: %v", err)
 	}
 
 	foreignSprint, foreignType := &sprintB, &typeB.ID
+	foreignStatus, missingStatus := &statusB.ID, &missing
+	foreignReporter, missingReporter := &memberB, &missing
 	foreignAssignees := []uuid.UUID{memberB}
 	updates := map[string]taskdom.UpdateTaskInput{
-		"sprint":   {SprintID: &foreignSprint},
-		"type":     {TaskTypeID: &foreignType},
-		"assignee": {AssigneeIDs: &foreignAssignees},
+		"sprint":           {SprintID: &foreignSprint},
+		"type":             {TaskTypeID: &foreignType},
+		"foreign status":   {StatusID: &foreignStatus},
+		"missing status":   {StatusID: &missingStatus},
+		"assignee":         {AssigneeIDs: &foreignAssignees},
+		"foreign reporter": {ReporterID: &foreignReporter},
+		"missing reporter": {ReporterID: &missingReporter},
 	}
 	for name, in := range updates {
 		if _, err := svc.UpdateTask(ctx, projectA, task.ID, in); !errors.Is(err, taskdom.ErrTaskRefNotInProject) {
 			t.Errorf("update %s: want ErrTaskRefNotInProject, got %v", name, err)
 		}
+	}
+
+	// Pre-existing legacy foreign status on a task must not block editing unrelated fields.
+	repo.tasks[task.ID].StatusID = &statusB.ID
+	if _, err := svc.UpdateTask(ctx, projectA, task.ID, taskdom.UpdateTaskInput{Title: "renamed"}); err != nil {
+		t.Fatalf("updating unrelated field on task with pre-existing foreign status failed: %v", err)
 	}
 }

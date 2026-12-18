@@ -485,6 +485,7 @@ func TestAgentAPIKey_UpdateTask_Success(t *testing.T) {
 	taskID := uuid.New()
 	agentID := uuid.New()
 	statusID := uuid.New()
+	taskRepo.statuses[statusID] = &taskdom.TaskStatus{ID: statusID, ProjectID: projectID, Name: "In Progress"}
 	botUserID := uuid.MustParse(testAgentBotUserID)
 
 	store := &projectPermStore{
@@ -1007,6 +1008,7 @@ func TestAgentAPIKey_BulkTaskOperations(t *testing.T) {
 
 	// Update all tasks with a status
 	statusID := uuid.New()
+	taskRepo.statuses[statusID] = &taskdom.TaskStatus{ID: statusID, ProjectID: projectID, Name: "In Progress"}
 	for _, taskID := range taskIDs {
 		taskURL := fmt.Sprintf("%s/%s", base, taskID)
 		w := serve(r, agentKeyAuthReq(t.Context(), http.MethodPatch, taskURL, agentID, map[string]any{

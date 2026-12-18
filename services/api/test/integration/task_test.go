@@ -2697,6 +2697,7 @@ func TestIntegrationTasks_PatchStatusPreservesSprintID(t *testing.T) {
 	projectID := uuid.New()
 	sprintID := uuid.New()
 	statusID := uuid.New()
+	taskRepo.statuses[statusID] = &taskdom.TaskStatus{ID: statusID, ProjectID: projectID, Name: "In Progress"}
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
 			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
@@ -2790,6 +2791,7 @@ func TestIntegrationTasks_PatchTitleOnlyPreservesAllFields(t *testing.T) {
 	projectID := uuid.New()
 	sprintID := uuid.New()
 	statusID := uuid.New()
+	taskRepo.statuses[statusID] = &taskdom.TaskStatus{ID: statusID, ProjectID: projectID, Name: "In Progress"}
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
 			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
@@ -4032,6 +4034,8 @@ func TestIntegrationTasks_ListTotalCountWithStatusFilter(t *testing.T) {
 	projectID := uuid.New()
 	statusA := uuid.New()
 	statusB := uuid.New()
+	taskRepo.statuses[statusA] = &taskdom.TaskStatus{ID: statusA, ProjectID: projectID, Name: "Status A"}
+	taskRepo.statuses[statusB] = &taskdom.TaskStatus{ID: statusB, ProjectID: projectID, Name: "Status B"}
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
 			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
