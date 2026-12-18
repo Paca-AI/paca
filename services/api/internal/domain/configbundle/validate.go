@@ -61,7 +61,10 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 	if !keyPattern.MatchString(r.Key) {
 		errs = append(errs, errf(path+".key", "%q must look like <kind>/<handle>", r.Key))
 	} else {
-		_, seg, _ := strings.Cut(r.Key, "/")
+		kind, seg, _ := strings.Cut(r.Key, "/")
+		if kind != r.Kind {
+			errs = append(errs, errf(path+".key", "kind prefix %q does not match kind %q", kind, r.Kind))
+		}
 		if handle, err := DecodeHandle(seg); err != nil {
 			errs = append(errs, errf(path+".key", "handle is not canonical: %v", err))
 		} else if handle != r.Spec.Handle {

@@ -100,6 +100,12 @@ func TestValidateRejects(t *testing.T) {
 			b.Resources[0].Key = "agent/a%2fb"
 		}, "not canonical"},
 		{"handle mismatch", func(_ *testing.T, b *Bundle) { b.Resources[0].Key = "agent/other" }, "decodes to"},
+		{"key kind prefix mismatch", func(_ *testing.T, b *Bundle) {
+			b.Resources[0].Key = "automation/triage"
+			for i, s := range b.SecretsRequired {
+				b.SecretsRequired[i] = strings.Replace(s, "agent/", "automation/", 1)
+			}
+		}, "kind prefix"},
 		{"provider_cli with prompt", func(_ *testing.T, b *Bundle) {
 			b.Resources[0].Spec.AgentType = "provider_cli"
 			b.Resources[0].Spec.CLIProvider = "claude-code"
