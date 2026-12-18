@@ -1506,9 +1506,7 @@ func stripSQLComments(s string) string {
 		switch {
 		case c == '-' && i+1 < n && s[i+1] == '-':
 			b.WriteByte(' ')
-			for i < n && s[i] != '\n' {
-				i++
-			}
+			i = skipSQLLineComment(s, i)
 		case c == '/' && i+1 < n && s[i+1] == '*':
 			depth := 1
 			i += 2

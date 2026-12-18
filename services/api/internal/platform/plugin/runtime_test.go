@@ -500,6 +500,8 @@ func TestSensitiveColumnsForQuery_CommentBypass(t *testing.T) {
 		{"line comment marker inside dollar-quoted string", "SELECT $$--$$, password_hash FROM users"},
 		{"line comment marker inside quoted identifier", `SELECT 1 AS "--", password_hash FROM users`},
 		{"escaped quote before line comment marker in E-string", `SELECT E'\'--', password_hash FROM users`},
+		{"lone cr terminates line comment before FROM", "SELECT password_hash --\rFROM users"},
+		{"crlf terminates line comment before FROM", "SELECT password_hash --\r\nFROM users"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), tc.sql)
@@ -657,6 +659,8 @@ func TestCheckWriteAllowed_AlwaysBlockedTables(t *testing.T) {
 		{"nested block comment before INSERT target is blocked", callerPlugin("com.paca.evil"), "INSERT INTO /* /* */ x */ role_attachments (role_id, principal_type, principal_id) VALUES ($1, 'user', $2)"},
 		{"line comment marker inside string literal before DELETE is blocked", callerPlugin("com.paca.evil"), "WITH a AS (SELECT '--') DELETE FROM users"},
 		{"block comment marker inside dollar-quoted literal before DELETE is blocked", callerPlugin("com.paca.evil"), "WITH a AS (SELECT $$/*$$) DELETE FROM role_attachments WHERE '*/' = '*/'"},
+		{"lone cr terminates line comment before DELETE FROM users", callerPlugin("com.paca.evil"), "DELETE --\rFROM users"},
+		{"crlf terminates line comment before DELETE FROM users", callerPlugin("com.paca.evil"), "DELETE --\r\nFROM users"},
 	}
 
 	for _, tc := range cases {
