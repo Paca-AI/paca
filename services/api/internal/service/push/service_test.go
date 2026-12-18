@@ -2,6 +2,10 @@ package pushsvc
 
 import (
 	"context"
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -493,5 +497,84 @@ func TestKeys_UndecryptableStoredKeyIsAnError(t *testing.T) {
 	other, _ := secret.NewEncryptor([]byte(strings.Repeat("z", 32)))
 	if _, err := New(repo, "").WithEncryptor(other).PublicKey(context.Background()); err == nil {
 		t.Fatal("an encrypted key that does not decrypt must be an error")
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestSend_VAPIDSubscriberClaimNotDoublePrefixed(t *testing.T) {
+	priv, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authBytes := make([]byte, 16)
+	if _, err := rand.Read(authBytes); err != nil {
+		t.Fatal(err)
+	}
+	p256dh := base64.RawURLEncoding.EncodeToString(priv.PublicKey().Bytes())
+	auth := base64.RawURLEncoding.EncodeToString(authBytes)
+
+	cases := []struct {
+		name        string
+		subscriber  string
+		wantSub     string
+		wantDefault bool
+	}{
+		{"mailto prefix", "mailto:ops@example.com", "mailto:ops@example.com", false},
+		{"empty fallback", "", "mailto:admin@paca.local", true},
+		{"plain http fallback", "http://localhost:3000", "mailto:admin@paca.local", true},
+		{"empty mailto fallback", "mailto:", "mailto:admin@paca.local", true},
+		{"https url", "https://paca.example", "https://paca.example", false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newFakePushRepo()
+			acct := uuid.New()
+			repo.subs = append(repo.subs, &notificationdom.PushSubscription{
+				AccountID: acct,
+				Endpoint:  "https://push.example/sub",
+				P256dh:    p256dh,
+				Auth:      auth,
+			})
+			svc := New(repo, tc.subscriber)
+			if svc.subscriberDefault != tc.wantDefault {
+				t.Fatalf("subscriberDefault = %v, want %v", svc.subscriberDefault, tc.wantDefault)
+			}
+			var gotAuth string
+			svc.client = &http.Client{
+				Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					gotAuth = req.Header.Get("Authorization")
+					return response(http.StatusCreated), nil
+				}),
+			}
+
+			if err := svc.Send(context.Background(), notificationFor(acct)); err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			tokenPart, _, ok := strings.Cut(strings.TrimPrefix(gotAuth, "vapid t="), ",")
+			if !ok || tokenPart == "" {
+				t.Fatalf("unexpected Authorization header %q", gotAuth)
+			}
+			parts := strings.Split(tokenPart, ".")
+			if len(parts) != 3 {
+				t.Fatalf("expected 3 JWT segments, got %d in %q", len(parts), tokenPart)
+			}
+			payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+			if err != nil {
+				t.Fatalf("decode JWT payload: %v", err)
+			}
+			var claims map[string]any
+			if err := json.Unmarshal(payload, &claims); err != nil {
+				t.Fatalf("unmarshal JWT claims: %v", err)
+			}
+			if got, _ := claims["sub"].(string); got != tc.wantSub {
+				t.Fatalf("VAPID sub = %q, want %q", got, tc.wantSub)
+			}
+		})
 	}
 }
