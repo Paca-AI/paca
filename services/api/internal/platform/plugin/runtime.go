@@ -1492,7 +1492,7 @@ func isAlwaysBlockedWriteTable(ref tableRef) bool {
 // stripSQLComments replaces SQL line comments (-- ...) and PostgreSQL nested
 // block comments (/* ... /* ... */ ... */) with a single space, while skipping
 // single-quoted, E'...' escaped, and dollar-quoted string literals (replaced
-// with '') and preserving double-quoted identifiers verbatim. That prevents
+// with ”) and preserving double-quoted identifiers verbatim. That prevents
 // both comment-between-tokens tricks ("FROM/*x*/users"), nested block comment
 // escapes ("FROM /* /* */ x */ users"), and comment markers inside string or
 // identifier literals ("SELECT '--', password_hash FROM users") from defeating
