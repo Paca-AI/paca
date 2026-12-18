@@ -771,6 +771,69 @@ func TestAddSSHKey_FingerprintTaken(t *testing.T) {
 	assert.False(t, createCalled)
 }
 
+func TestAddSSHKey_RejectsMultiKeyAndOptions(t *testing.T) {
+	const key1 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJVQxxEsnQ36eAgW6DUJgWLNIQ9WxTVzYplzJ4slgU9c a@example"
+	const key2 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJE2J6y4f4i1l0m2n3o4p5q6r7s8t9u0v1w2x3y4z5a6 b@example"
+
+	badCases := []struct {
+		name string
+		key  string
+	}{
+		{"two keys newline", key1 + "\n" + key2},
+		{"two keys crlf", key1 + "\r\n" + key2},
+		{"two keys cr", key1 + "\r" + key2},
+		{"leading comment line", "# injected comment\n" + key1},
+		{"command option", `command="/bin/sh -c id" ` + key1},
+		{"environment option", `environment="LD_PRELOAD=/tmp/x.so" ` + key1},
+	}
+
+	for _, tc := range badCases {
+		t.Run(tc.name, func(t *testing.T) {
+			envID := uuid.New()
+			createCalled := false
+			repo := &mockRepo{
+				findVisibleEnvironmentInProject: func(_ context.Context, _, _ uuid.UUID) (*environmentdom.Environment, error) {
+					return &environmentdom.Environment{ID: envID}, nil
+				},
+				createSSHKey: func(_ context.Context, _ *environmentdom.EnvironmentSSHKey) error {
+					createCalled = true
+					return nil
+				},
+			}
+			svc := New(repo, "", "")
+			_, err := svc.AddSSHKey(context.Background(), uuid.New(), envID, environmentdom.AddSSHKeyInput{
+				Label:     "laptop",
+				PublicKey: tc.key,
+			})
+			assert.ErrorIs(t, err, environmentdom.ErrSSHKeyInvalid)
+			assert.False(t, createCalled)
+		})
+	}
+
+	t.Run("trailing newline allowed", func(t *testing.T) {
+		envID := uuid.New()
+		var stored *environmentdom.EnvironmentSSHKey
+		repo := &mockRepo{
+			findVisibleEnvironmentInProject: func(_ context.Context, _, _ uuid.UUID) (*environmentdom.Environment, error) {
+				return &environmentdom.Environment{ID: envID}, nil
+			},
+			createSSHKey: func(_ context.Context, k *environmentdom.EnvironmentSSHKey) error {
+				stored = k
+				return nil
+			},
+		}
+		svc := New(repo, "", "")
+		_, err := svc.AddSSHKey(context.Background(), uuid.New(), envID, environmentdom.AddSSHKeyInput{
+			Label:     "laptop",
+			PublicKey: key1 + "\n",
+		})
+		assert.NoError(t, err)
+		if assert.NotNil(t, stored) {
+			assert.Equal(t, key1, stored.PublicKey)
+		}
+	})
+}
+
 // TestAddPortForward_InvalidContainerPort verifies an out-of-range
 // container port is rejected before ever reaching CreatePortForward.
 func TestAddPortForward_InvalidContainerPort(t *testing.T) {
