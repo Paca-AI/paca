@@ -387,7 +387,16 @@ func TestCompleteUploadRequiresTheObject(t *testing.T) {
 }
 
 func TestActiveContentIsForcedToDownload(t *testing.T) {
-	for _, c := range []struct{ ct, name string }{{"text/html", "a.bin"}, {"image/svg+xml; charset=utf-8", "a"}, {"application/octet-stream", "x.HTML"}} {
+	for _, c := range []struct{ ct, name string }{
+		{"text/html", "a.bin"},
+		{"text/html;", "a.bin"},
+		{"image/svg+xml; charset=utf-8", "a"},
+		{"image/svg+xml; charset=utf-8;", "diagram.png"},
+		{"image/svg+xml; invalid", "diagram.png"},
+		{"text/html; bad", "report.png"},
+		{`text/html; charset="unterminated`, "report.png"},
+		{"application/octet-stream", "x.HTML"},
+	} {
 		if !isActiveContent(c.ct, c.name) {
 			t.Errorf("%v should be active content", c)
 		}

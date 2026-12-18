@@ -13,7 +13,8 @@ import (
 func IsActiveContent(contentType, name string) bool {
 	ct, _, err := mime.ParseMediaType(contentType)
 	if err != nil {
-		ct = strings.ToLower(strings.TrimSpace(contentType))
+		base, _, _ := strings.Cut(contentType, ";")
+		ct = strings.ToLower(strings.TrimSpace(base))
 	}
 	switch ct {
 	case "text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml",
