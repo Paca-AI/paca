@@ -367,9 +367,12 @@ func (s *Svc) NotifyMentioned(ctx context.Context, in notificationdom.NotifyMent
 			return nil // best-effort
 		}
 
-		// Build a username → member map for O(1) lookups.
+		// Build a username -> member map for O(1) lookups.
 		byUsername := make(map[string]*projectdom.ProjectMember, len(members))
 		for _, m := range members {
+			if m.Username == "" || isNonHumanMember(m) {
+				continue
+			}
 			byUsername[strings.ToLower(m.Username)] = m
 		}
 
@@ -406,9 +409,9 @@ func (s *Svc) NotifyMentioned(ctx context.Context, in notificationdom.NotifyMent
 		seen[mentionedUserID] = true
 
 		// Resolve the mentioned user's member ID for the notification
-		_, err := s.memberRepo.FindMember(ctx, in.ProjectID, mentionedUserID)
-		if err != nil {
-			continue // user not in project, skip
+		member, err := s.memberRepo.FindMember(ctx, in.ProjectID, mentionedUserID)
+		if err != nil || isNonHumanMember(member) {
+			continue // not a human project member, skip
 		}
 
 		taskID := in.TaskID
@@ -434,6 +437,10 @@ func (s *Svc) NotifyMentioned(ctx context.Context, in notificationdom.NotifyMent
 	return errors.Join(createErrs...)
 }
 
+func isNonHumanMember(m *projectdom.ProjectMember) bool {
+	return m.MemberType == "agent" || m.MemberType == "service_account"
+}
+
 // NotifyDocCommentMentioned creates an in-app notification for a person
 // @mentioned in a document comment, and publishes the same
 // notification.doc_mentioned plugin event a mention in a document's content
@@ -443,8 +450,9 @@ func (s *Svc) NotifyDocCommentMentioned(ctx context.Context, in notificationdom.
 	if in.MentionedUserID == in.ActorID {
 		return nil
 	}
-	if _, err := s.memberRepo.FindMember(ctx, in.ProjectID, in.MentionedUserID); err != nil {
-		return nil // not a member of this project; nothing to notify
+	member, err := s.memberRepo.FindMember(ctx, in.ProjectID, in.MentionedUserID)
+	if err != nil || isNonHumanMember(member) {
+		return nil // not a human member of this project; nothing to notify
 	}
 	docID := in.DocumentID
 	actorMemberID := in.ActorMemberID
