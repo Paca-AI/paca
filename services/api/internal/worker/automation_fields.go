@@ -91,8 +91,9 @@ func (c *AutomationConsumer) materializeFields(ctx context.Context, walkTask, cu
 		case automationdom.ListModeAdd:
 			out.Tags = unionStrings(current.Tags, out.Tags)
 		case automationdom.ListModeRemove:
-			out.Tags = subtractStrings(current.Tags, out.Tags)
-			if len(out.Tags) == 0 && len(in.Tags) > 0 && len(current.Tags) > 0 {
+			toRemove := out.Tags
+			out.Tags = subtractStrings(current.Tags, toRemove)
+			if len(out.Tags) == 0 && len(toRemove) > 0 && len(current.Tags) > 0 {
 				out.Clear = append(out.Clear, "tags")
 			}
 		}
