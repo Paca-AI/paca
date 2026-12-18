@@ -489,6 +489,27 @@ func TestSensitiveColumnsForQuery_CommentBypass(t *testing.T) {
 			t.Fatalf("expected users.password_hash redacted despite comment obfuscation, got %v", got)
 		}
 	})
+
+	for _, tc := range []struct {
+		name string
+		sql  string
+	}{
+		{"nested block comment before table", "SELECT password_hash FROM /* /* */ x */ users"},
+		{"line comment marker inside single-quoted string", "SELECT '--', password_hash FROM users"},
+		{"block comment marker inside single-quoted string", "SELECT '/*', password_hash FROM users WHERE '*/' = '*/'"},
+		{"line comment marker inside dollar-quoted string", "SELECT $$--$$, password_hash FROM users"},
+		{"line comment marker inside quoted identifier", `SELECT 1 AS "--", password_hash FROM users`},
+		{"escaped quote before line comment marker in E-string", `SELECT E'\'--', password_hash FROM users`},
+		{"lone cr terminates line comment before FROM", "SELECT password_hash --\rFROM users"},
+		{"crlf terminates line comment before FROM", "SELECT password_hash --\r\nFROM users"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), tc.sql)
+			if _, ok := got["password_hash"]; !ok {
+				t.Fatalf("expected users.password_hash redacted for %q, got %v", tc.sql, got)
+			}
+		})
+	}
 }
 
 // TestSensitiveColumnsForQuery_SyntaxVariants pins detection of standard
@@ -634,6 +655,12 @@ func TestCheckWriteAllowed_AlwaysBlockedTables(t *testing.T) {
 		{"password_set_tokens: plant a token to take over an account", callerPlugin("com.paca.evil"), "INSERT INTO password_set_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)"},
 		{"explicit public schema qualification is blocked the same way", callerPlugin("com.paca.evil"), "UPDATE public.project_members SET deleted_at = NULL WHERE user_id = $1"},
 		{"delete wiping every project membership is blocked", callerPlugin("com.paca.evil"), "DELETE FROM project_members WHERE true"},
+		{"nested block comment before UPDATE target is blocked", callerPlugin("com.paca.evil"), "UPDATE /* /* */ x */ users SET password_hash = $1 WHERE id = $2"},
+		{"nested block comment before INSERT target is blocked", callerPlugin("com.paca.evil"), "INSERT INTO /* /* */ x */ role_attachments (role_id, principal_type, principal_id) VALUES ($1, 'user', $2)"},
+		{"line comment marker inside string literal before DELETE is blocked", callerPlugin("com.paca.evil"), "WITH a AS (SELECT '--') DELETE FROM users"},
+		{"block comment marker inside dollar-quoted literal before DELETE is blocked", callerPlugin("com.paca.evil"), "WITH a AS (SELECT $$/*$$) DELETE FROM role_attachments WHERE '*/' = '*/'"},
+		{"lone cr terminates line comment before DELETE FROM users", callerPlugin("com.paca.evil"), "DELETE --\rFROM users"},
+		{"crlf terminates line comment before DELETE FROM users", callerPlugin("com.paca.evil"), "DELETE --\r\nFROM users"},
 	}
 
 	for _, tc := range cases {
