@@ -114,3 +114,47 @@ func TestLoginAuth_AnswersChallengesInOrder(t *testing.T) {
 		t.Fatalf("unexpected challenge answered with %q; want an error", answer)
 	}
 }
+
+func TestSMTPSendRequestValidate_RejectsHeaderInjectionAndNonBareAddresses(t *testing.T) {
+	base := func() smtpSendRequest {
+		return smtpSendRequest{
+			Host:     "smtp.example.com",
+			Port:     587,
+			From:     "sender@example.com",
+			To:       "recipient@example.com",
+			TextBody: "hello",
+		}
+	}
+
+	if err := base().validate(); err != nil {
+		t.Fatalf("valid bare addresses rejected: %v", err)
+	}
+
+	badAddrs := []struct {
+		name string
+		addr string
+	}{
+		{"crlf in comment", "a@example.com (\r\nBcc: victim@example.com)"},
+		{"lf in comment", "a@example.com (\nBcc: victim@example.com)"},
+		{"display name", "Alice <a@example.com>"},
+		{"angle brackets", "<a@example.com>"},
+		{"trailing comment", "a@example.com (note)"},
+	}
+
+	for _, tc := range badAddrs {
+		t.Run("from_"+tc.name, func(t *testing.T) {
+			req := base()
+			req.From = tc.addr
+			if err := req.validate(); err == nil {
+				t.Fatalf("expected validate() to reject From=%q", tc.addr)
+			}
+		})
+		t.Run("to_"+tc.name, func(t *testing.T) {
+			req := base()
+			req.To = tc.addr
+			if err := req.validate(); err == nil {
+				t.Fatalf("expected validate() to reject To=%q", tc.addr)
+			}
+		})
+	}
+}
