@@ -23,19 +23,24 @@ import (
 // Claims are the identity claims SSO sign-in reads from an ID token (or the
 // userinfo response).
 type Claims struct {
-	Subject           string   `json:"sub"`
-	Email             string   `json:"email"`
-	EmailVerified     flexBool `json:"email_verified"`
-	Name              string   `json:"name"`
-	GivenName         string   `json:"given_name"`
-	FamilyName        string   `json:"family_name"`
-	PreferredUsername string   `json:"preferred_username"`
+	Subject       string   `json:"sub"`
+	Email         string   `json:"email"`
+	EmailVerified flexBool `json:"email_verified"`
+	// EmailDomainVerified is Microsoft Entra ID's optional xms_edov claim
+	// ("email domain owner verified"): true when the email's domain is a
+	// verified domain of the user's home tenant. Entra never sends
+	// email_verified, so this is its equivalent.
+	EmailDomainVerified flexBool `json:"xms_edov"`
+	Name                string   `json:"name"`
+	GivenName           string   `json:"given_name"`
+	FamilyName          string   `json:"family_name"`
+	PreferredUsername   string   `json:"preferred_username"`
 }
 
 // merge fills c's empty fields from o.
 func (c *Claims) merge(o Claims) {
 	if c.Email == "" {
-		c.Email, c.EmailVerified = o.Email, o.EmailVerified
+		c.Email, c.EmailVerified, c.EmailDomainVerified = o.Email, o.EmailVerified, o.EmailDomainVerified
 	}
 	if c.Name == "" {
 		c.Name = o.Name
@@ -71,11 +76,11 @@ func (b *flexBool) UnmarshalJSON(data []byte) error {
 }
 
 // verifiedEmail returns the lowercased email when the provider asserted it as
-// verified, else "". An unverified email is never used for linking,
+// verified (email_verified, or Entra's xms_edov), else "". An unverified email is never used for linking,
 // provisioning or the domain allow-list: anyone can type any address into
 // many providers' profile forms.
 func (c Claims) verifiedEmail() string {
-	if !c.EmailVerified {
+	if !c.EmailVerified && !c.EmailDomainVerified {
 		return ""
 	}
 	return strings.ToLower(strings.TrimSpace(c.Email))

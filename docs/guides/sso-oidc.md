@@ -29,6 +29,8 @@ Common issuer URLs:
 | Keycloak | `https://{host}/realms/{realm}` |
 | GitLab | `https://gitlab.com` |
 
+**Microsoft Entra ID emails.** Entra does not send `email_verified`, so without the next step Paca treats every Entra email as unverified: accounts are created without an email, and *Allowed email domains* and *Link existing accounts by email* never match. In the app registration, open **Token configuration → Add optional claim → ID** and add `email` and `xms_edov`. Entra sets `xms_edov` ("email domain owner verified") to `true` when the email's domain is a verified domain of the user's home tenant, and Paca accepts it in place of `email_verified`.
+
 ## Options
 
 | Option | Effect |
@@ -98,9 +100,9 @@ A returning user is recognised by the provider's stable subject (`sub`) claim, n
 3. Otherwise, with *Create accounts automatically* on, a new account is created.
 4. Otherwise sign-in is refused (`no_account`).
 
-Unverified emails (`email_verified` not `true`) are never used for linking, provisioning, or the domain allow-list.
+Unverified emails (neither `email_verified` nor Entra's `xms_edov` is `true`) are never used for linking, provisioning, or the domain allow-list.
 
-Linking relies on the provider's `email_verified` claim, which is only as trustworthy as the provider itself. Point link-by-email providers at a single-tenant issuer URL.
+Linking relies on the provider's `email_verified` (or `xms_edov`) claim, which is only as trustworthy as the provider itself. Point link-by-email providers at a single-tenant issuer URL.
 
 The API fetches each issuer's discovery document and signing keys itself. To keep an admin-entered issuer URL from reaching cloud metadata endpoints, it refuses link-local (`169.254.0.0/16`, `fe80::/10`), multicast and unspecified addresses; loopback and private addresses are allowed so a self-hosted IdP on the same network works.
 
