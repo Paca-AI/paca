@@ -1649,6 +1649,36 @@ func TestViewService_SetUserViewConfig_RevertingToSharedValuesClearsOverride(t *
 	}
 }
 
+func TestViewService_SetUserViewConfig_EmptySlicesDoNotStoreNoopOverride(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeViewRepo()
+	svc := sprintsvc.NewViewService(repo, permissiveSprintRepo{}, permissiveTaskRepo{}, nil)
+
+	projectID := uuid.New()
+	view := seedProjectView(t, svc, projectID, sprintdom.ViewConfig{SortBy: "created"})
+	userA := uuid.New()
+
+	// JSON payloads commonly decode absent/empty arrays as non-nil empty slices.
+	got, err := svc.SetUserViewConfig(ctx, projectID, view.ID, userA, sprintdom.ViewConfig{
+		SortBy:           "created",
+		Fields:           []string{},
+		CollapsedColumns: []string{},
+	})
+	if err != nil {
+		t.Fatalf("SetUserViewConfig: %v", err)
+	}
+	if got.HasPersonalConfig {
+		t.Errorf("expected HasPersonalConfig=false when only empty slices differ from nil")
+	}
+	overrides, err := repo.GetUserViewConfigs(ctx, userA, []uuid.UUID{view.ID})
+	if err != nil {
+		t.Fatalf("GetUserViewConfigs: %v", err)
+	}
+	if cfg, ok := overrides[view.ID]; ok {
+		t.Errorf("expected no override row stored for empty slices, got %+v", cfg)
+	}
+}
+
 func TestViewService_ClearUserViewConfig_RemovesOverride(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeViewRepo()

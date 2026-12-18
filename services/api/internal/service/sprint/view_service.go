@@ -4,6 +4,7 @@ package sprintsvc
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -529,6 +530,12 @@ func normalizeViewConfig(cfg sprintdom.ViewConfig) sprintdom.ViewConfig {
 	if !sprintdom.ValidCalendarDateFields[cfg.CalendarDateField] {
 		cfg.CalendarDateField = ""
 	}
+	if len(cfg.Fields) == 0 {
+		cfg.Fields = nil
+	}
+	if len(cfg.CollapsedColumns) == 0 {
+		cfg.CollapsedColumns = nil
+	}
 	cfg.QuickFilters = normalizeQuickFilters(cfg.QuickFilters)
 	return cfg
 }
@@ -640,7 +647,7 @@ func mergeViewConfig(shared, override sprintdom.ViewConfig) sprintdom.ViewConfig
 // PluginID/PluginComponent are never included (see mergeViewConfig).
 func diffViewConfig(shared, desired sprintdom.ViewConfig) sprintdom.ViewConfig {
 	var out sprintdom.ViewConfig
-	if !reflect.DeepEqual(desired.Fields, shared.Fields) {
+	if len(desired.Fields) > 0 && !slices.Equal(desired.Fields, shared.Fields) {
 		out.Fields = desired.Fields
 	}
 	if desired.ColumnBy != shared.ColumnBy {
@@ -661,7 +668,7 @@ func diffViewConfig(shared, desired sprintdom.ViewConfig) sprintdom.ViewConfig {
 	if !reflect.DeepEqual(desired.Filters, shared.Filters) {
 		out.Filters = desired.Filters
 	}
-	if !reflect.DeepEqual(desired.CollapsedColumns, shared.CollapsedColumns) {
+	if len(desired.CollapsedColumns) > 0 && !slices.Equal(desired.CollapsedColumns, shared.CollapsedColumns) {
 		out.CollapsedColumns = desired.CollapsedColumns
 	}
 	if desired.PageSize != shared.PageSize {
@@ -685,7 +692,7 @@ func diffViewConfig(shared, desired sprintdom.ViewConfig) sprintdom.ViewConfig {
 	if desired.CalendarDateField != shared.CalendarDateField {
 		out.CalendarDateField = desired.CalendarDateField
 	}
-	if !reflect.DeepEqual(desired.QuickFilters, shared.QuickFilters) {
+	if len(desired.QuickFilters) > 0 && !slices.Equal(desired.QuickFilters, shared.QuickFilters) {
 		out.QuickFilters = desired.QuickFilters
 	}
 	return out
