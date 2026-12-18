@@ -1853,6 +1853,9 @@ func (c *AutomationConsumer) resolveTargetTasks(ctx context.Context, projectID u
 		if err != nil {
 			return nil, fmt.Errorf("target: find other task: %w", err)
 		}
+		if t.ProjectID != projectID {
+			return nil, fmt.Errorf("target: other task %s does not belong to project %s", t.ID, projectID)
+		}
 		return []*taskdom.Task{t}, nil
 	case automationdom.TaskTargetParent:
 		if baseTask.ParentTaskID == nil {
