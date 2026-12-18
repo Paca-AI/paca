@@ -35,6 +35,21 @@ import (
 // actually does.
 const interruptGracePeriod = 15 * time.Second
 
+// lateOutputGracePeriod bounds how long a turn that returned from
+// session/prompt without any visible agent output waits for a straggler
+// session/update before it is finalized. ACP requires every update to be
+// streamed before the prompt response, but some implementations answer
+// stopReason end_turn first and emit the assistant text afterwards (OpenCode
+// 2.x — see #835 and anomalyco/opencode#17505). Preserving that late text is
+// preferable to reporting an empty turn; the bound keeps an agent that never
+// emits anything from holding the conversation open indefinitely.
+const lateOutputGracePeriod = 5 * time.Second
+
+// lateOutputSettlePeriod is how long the runner waits after the last late
+// chunk before finalizing, so a burst of late updates is flushed as one turn
+// instead of being split across the turn boundary.
+const lateOutputSettlePeriod = 250 * time.Millisecond
+
 // outboundQueueSize bounds each conversation's own local event queue (see
 // conversationState.outbound) — deliberately far larger than
 // bridge.outboxSize, since this buffer's job is to absorb the entire gap
@@ -129,6 +144,19 @@ type conversationState struct {
 	// Guarded by mu.
 	turnProducedOutput bool
 
+	// turnOutputCh is signalled (buffered, never blocking) whenever
+	// turnProducedOutput flips from false to true during the current turn.
+	// awaitLateOutput waits on it after session/prompt returns, so a reply
+	// that arrives just after end_turn is still attributed to this turn.
+	// Recreated at the start of every turn. Guarded by mu.
+	turnOutputCh chan struct{}
+
+	// turnFinalized is set once runTurn has flushed the turn's chunks and is
+	// about to emit turn_end/turn_status. handleUpdate then drops any further
+	// update for this turn instead of buffering it into a later turn. Reset
+	// at the start of every turn. Guarded by mu.
+	turnFinalized bool
+
 	// outbound is this conversation's own local queue of not-yet-delivered
 	// bridge messages (events and turn_status), drained in order by a
 	// single dedicated forwardEvents goroutine — see ensureOutbound's doc
@@ -192,6 +220,10 @@ type Runner struct {
 	log         *slog.Logger
 	scope       string
 	idleTimeout time.Duration
+	// lateOutputGrace bounds awaitLateOutput's post-end_turn wait (see
+	// lateOutputGracePeriod). A field rather than a constant so tests can
+	// shorten it without sleeping out the real grace on every empty turn.
+	lateOutputGrace time.Duration
 
 	mu sync.Mutex
 	// conversations is keyed by session key (see sessionKeyFor), NOT by
@@ -215,14 +247,15 @@ func New(workspace string, cfg Config, log *slog.Logger) func(bridge.SendFunc) b
 	}
 	return func(send bridge.SendFunc) bridge.Handler {
 		r := &Runner{
-			workspace:     workspace,
-			send:          send,
-			log:           log,
-			scope:         cfg.scope(),
-			idleTimeout:   cfg.IdleTimeout,
-			conversations: make(map[string]*conversationState),
-			convIndex:     make(map[string]string),
-			sessions:      newSessionStore(storePath(cfg.StateDir, workspace, cfg.AgentID)),
+			workspace:       workspace,
+			send:            send,
+			log:             log,
+			scope:           cfg.scope(),
+			idleTimeout:     cfg.IdleTimeout,
+			lateOutputGrace: lateOutputGracePeriod,
+			conversations:   make(map[string]*conversationState),
+			convIndex:       make(map[string]string),
+			sessions:        newSessionStore(storePath(cfg.StateDir, workspace, cfg.AgentID)),
 		}
 		r.sessions.log = log
 		if r.idleTimeout > 0 {
@@ -426,6 +459,8 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 	state.mu.Lock()
 	state.turnCostUSD = nil
 	state.turnProducedOutput = false
+	state.turnOutputCh = make(chan struct{}, 1)
+	state.turnFinalized = false
 	state.mu.Unlock()
 
 	client, sessionID, err := r.ensureSession(ctx, state, conversationID, projectID)
@@ -447,12 +482,12 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 	r.emitUserMessage(state, conversationID, projectID, displayMessage, contextItems)
 
 	stopReason, usage, err := client.Prompt(ctx, sessionID, message)
-	// Whatever's still buffered when the turn ends — successfully,
-	// interrupted, or failed — is genuine partial output, not scratch
-	// state to discard.
-	r.flushChunks(state, conversationID, projectID)
-
 	if err != nil {
+		// Whatever's still buffered when the turn failed is genuine partial
+		// output, not scratch state to discard. Finalizing here also stops
+		// updates that arrive after this point from leaking into the next
+		// turn's transcript.
+		r.finalizeTurn(state, conversationID, projectID)
 		if errors.Is(err, context.Canceled) {
 			// Interrupted before the agent ever answered (still spawning,
 			// or it didn't honor session/cancel within the grace period
@@ -472,6 +507,15 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 		return
 	}
 
+	if stopReason != "cancelled" {
+		// ACP requires the agent to stream its updates before answering
+		// session/prompt, but some agents answer end_turn first and write
+		// the reply afterwards (#835). Wait out a bounded grace so that
+		// late text is still persisted on this turn instead of the turn
+		// being reported as empty.
+		r.awaitLateOutput(ctx, state)
+	}
+	producedOutput := r.finalizeTurn(state, conversationID, projectID)
 	r.emitTurnEnd(state, conversationID, projectID, stopReason)
 	r.emitTurnUsage(state, conversationID, projectID, usage)
 	if stopReason == "cancelled" {
@@ -485,9 +529,6 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 		r.reportFinishedIfRequested(state, conversationID, projectID)
 		return
 	}
-	state.mu.Lock()
-	producedOutput := state.turnProducedOutput
-	state.mu.Unlock()
 	errMsg := ""
 	if !producedOutput {
 		errMsg = "I wasn't able to generate a reply for this message. This can happen if the agent returned early without output or the LLM provider was rate-limited, out of credits, or had a temporary outage. Please try again in a moment."
@@ -663,6 +704,104 @@ func (s *conversationState) currentIDs() (string, string) {
 	return s.currentConversationID, s.currentProjectID
 }
 
+// signalTurnOutputLocked marks the turn as having produced visible output and
+// wakes awaitLateOutput. Caller holds s.mu. The send is non-blocking: the
+// channel is a binary "output seen" signal, so coalescing repeated updates is
+// exactly what's wanted.
+func (s *conversationState) signalTurnOutputLocked() {
+	s.turnProducedOutput = true
+	if s.turnOutputCh == nil {
+		return
+	}
+	select {
+	case s.turnOutputCh <- struct{}{}:
+	default:
+	}
+}
+
+// recordAgentText buffers a streamed reply/thought chunk and marks the turn
+// as having produced output. It returns false when the turn was already
+// finalized: a late chunk from a closed turn must be dropped rather than
+// left in the buffer for the next turn to flush as its own.
+func (s *conversationState) recordAgentText(kind, text string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.turnFinalized {
+		return false
+	}
+	if text != "" {
+		s.signalTurnOutputLocked()
+	}
+	s.chunks.append(kind, text)
+	return true
+}
+
+// awaitLateOutput waits up to r.lateOutputGrace for visible agent output after
+// session/prompt has already returned, then keeps waiting until a short quiet
+// period passes so a burst of late updates is flushed as one turn. Returns
+// whether output was observed. A turn that already produced output (or a test
+// conversationState with no turnOutputCh) returns immediately.
+func (r *Runner) awaitLateOutput(ctx context.Context, state *conversationState) bool {
+	state.mu.Lock()
+	produced := state.turnProducedOutput
+	ch := state.turnOutputCh
+	state.mu.Unlock()
+	if produced || ch == nil {
+		return produced
+	}
+
+	grace := r.lateOutputGrace
+	if grace <= 0 {
+		grace = lateOutputGracePeriod
+	}
+	graceTimer := time.NewTimer(grace)
+	defer graceTimer.Stop()
+	select {
+	case <-ch:
+	case <-graceTimer.C:
+		return false
+	case <-ctx.Done():
+		return false
+	}
+
+	// Output started arriving: give the rest of the burst a moment to land
+	// before the caller flushes and closes the turn.
+	settleTimer := time.NewTimer(lateOutputSettlePeriod)
+	defer settleTimer.Stop()
+	for {
+		select {
+		case <-ch:
+			if !settleTimer.Stop() {
+				select {
+				case <-settleTimer.C:
+				default:
+				}
+			}
+			settleTimer.Reset(lateOutputSettlePeriod)
+		case <-settleTimer.C:
+			return true
+		case <-ctx.Done():
+			// Output was observed; report it so the caller still flushes
+			// and persists it rather than discarding it as an empty turn.
+			return true
+		}
+	}
+}
+
+// finalizeTurn closes the turn for further ACP updates, flushes whatever
+// reply/thought text is still buffered, and reports whether the turn produced
+// any visible output. Holding s.mu across both the flag write and the flush is
+// what keeps a late chunk from a finished turn out of the next turn's
+// transcript: recordAgentText checks the same lock before appending.
+func (r *Runner) finalizeTurn(state *conversationState, conversationID, projectID string) bool {
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	state.turnFinalized = true
+	producedOutput := state.turnProducedOutput
+	r.flushChunks(state, conversationID, projectID)
+	return producedOutput
+}
+
 // sweepIdle periodically reclaims sessions with no turn for longer than
 // r.idleTimeout, closing the ACP subprocess and forgetting the session (and
 // every convIndex entry pointing at it). Upstream never evicts, which is why
@@ -752,12 +891,11 @@ func isMetadataUpdate(kind string) bool {
 func (r *Runner) handleUpdate(state *conversationState, conversationID, projectID string, u acpclient.Update) {
 	if u.Kind == "agent_message_chunk" || u.Kind == "agent_thought_chunk" {
 		text := extractChunkText(u.Raw)
-		if text != "" {
-			state.mu.Lock()
-			state.turnProducedOutput = true
-			state.mu.Unlock()
+		if !state.recordAgentText(u.Kind, text) {
+			r.log.Debug("runner: dropping late agent text after turn finalization",
+				"conversation_id", conversationID, "kind", u.Kind)
+			return
 		}
-		state.chunks.append(u.Kind, text)
 		if strings.Contains(text, "\n\n") {
 			r.flushChunks(state, conversationID, projectID)
 		}
@@ -774,10 +912,21 @@ func (r *Runner) handleUpdate(state *conversationState, conversationID, projectI
 		r.recordUsageUpdate(state, u.Raw)
 		return
 	}
+
+	// Hold state.mu across the finalized check, the mark, the flush and the
+	// enqueue so finalizeTurn cannot interleave and leave a late tool call
+	// after turn_end (or attributed to the next turn). Everything on this
+	// path enqueues onto state.outbound rather than blocking on the network,
+	// so the lock is not held across I/O.
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.turnFinalized {
+		r.log.Debug("runner: dropping late agent update after turn finalization",
+			"conversation_id", conversationID, "kind", u.Kind)
+		return
+	}
 	if !isMetadataUpdate(u.Kind) {
-		state.mu.Lock()
-		state.turnProducedOutput = true
-		state.mu.Unlock()
+		state.signalTurnOutputLocked()
 	}
 	r.flushChunks(state, conversationID, projectID)
 	r.emitEvent(state, conversationID, projectID, u.Kind, "agent", u.Raw)
@@ -806,8 +955,13 @@ func (r *Runner) recordUsageUpdate(state *conversationState, raw json.RawMessage
 	}
 	cost := payload.Cost.Amount
 	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.turnFinalized {
+		// A usage snapshot from a turn that has already closed must not be
+		// carried into the next turn's emitTurnUsage.
+		return
+	}
 	state.turnCostUSD = &cost
-	state.mu.Unlock()
 }
 
 // emitTurnUsage reports this turn's token/cost accounting as its own
