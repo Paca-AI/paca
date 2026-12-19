@@ -297,6 +297,18 @@ func TestRouter_WhoMayStartARun(t *testing.T) {
 		t.Fatalf("a bot must not start a run: %s %s", st, reason)
 	}
 
+	// Even when the bot has write access (or MinActorPermission is read), a bot
+	// @mention must still be rejected by loop prevention rather than starting a run.
+	fx.pr.permission = gitprovider.PermissionWrite
+	botWrite := mention("@paca-bot", issue)
+	botWrite.Actor = gitprovider.Actor{Login: "ci-app", Kind: gitprovider.ActorBot}
+	bw := fx.feed(botWrite)
+	fx.tick()
+	if st, reason := fx.status(bw); st != gitdom.InboxIgnored || reason != "event caused by a bot" {
+		t.Fatalf("a bot with write access must not start a run via mention: %s %s", st, reason)
+	}
+	fx.pr.permission = gitprovider.PermissionRead
+
 	// The project may lower the bar.
 	fx.rs.settings.MinActorPermission = "read"
 	ok := fx.feed(mention("@paca-bot", issue))
@@ -644,6 +656,31 @@ func TestRouter_AutoReviewIsOptInAndFiltered(t *testing.T) {
 	fx.tick()
 	if st, _ := fx.status(own); st != gitdom.InboxIgnored {
 		t.Fatalf("own pull request: %s", st)
+	}
+
+	// A bot author explicitly allow-listed in authors must be auto-reviewed.
+	fx.rs.triggers = map[uuid.UUID][]*gitdom.AgentTrigger{fx.reviewer.ID: {{AgentID: fx.reviewer.ID, Kind: gitdom.TriggerAutoReview, Enabled: true, Config: json.RawMessage(`{"authors":["renovate[bot]"]}`)}}}
+	listedBot := fx.feed(opened(func(e *gitprovider.Event) {
+		e.Subject.Number = "16"
+		e.Actor = gitprovider.Actor{Login: "renovate[bot]", Kind: gitprovider.ActorBot}
+		e.Subject.Author = "renovate[bot]"
+	}))
+	fx.tick()
+	if st, reason := fx.status(listedBot); st != gitdom.InboxRouted {
+		t.Fatalf("allow-listed bot author must be auto-reviewed: %s %s", st, reason)
+	}
+
+	// An unlisted bot pushing to a listed human author's PR must be ignored.
+	fx.rs.triggers = map[uuid.UUID][]*gitdom.AgentTrigger{fx.reviewer.ID: {{AgentID: fx.reviewer.ID, Kind: gitdom.TriggerAutoReview, Enabled: true, Config: json.RawMessage(`{"authors":["alice"]}`)}}}
+	botPushOnHumanPR := fx.feed(opened(func(e *gitprovider.Event) {
+		e.Action = "synchronized"
+		e.Subject.Number = "17"
+		e.Actor = gitprovider.Actor{Login: "paca-bot[bot]", Kind: gitprovider.ActorBot}
+		e.Subject.Author = "alice"
+	}))
+	fx.tick()
+	if st, reason := fx.status(botPushOnHumanPR); st != gitdom.InboxIgnored || reason != "event caused by a bot" {
+		t.Fatalf("unlisted bot pushing to listed human PR must be ignored: %s %s", st, reason)
 	}
 }
 
