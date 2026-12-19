@@ -45,6 +45,14 @@ func dedupeUUIDs(ids []uuid.UUID) []uuid.UUID {
 func attachRolesTx(ctx context.Context, tx *sqlx.Tx, accountID uuid.UUID,
 	projectID *uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID,
 ) ([]uuid.UUID, error) {
+	return attachRolesToAccountsTx(ctx, tx, []uuid.UUID{accountID}, projectID, roleIDs, createdBy)
+}
+
+// attachRolesToAccountsTx is attachRolesTx for many accounts receiving the
+// same roles: one check of the roles, one insert.
+func attachRolesToAccountsTx(ctx context.Context, tx *sqlx.Tx, accountIDs []uuid.UUID,
+	projectID *uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID,
+) ([]uuid.UUID, error) {
 	ids := dedupeUUIDs(roleIDs)
 	if len(ids) == 0 {
 		return nil, nil
@@ -76,26 +84,23 @@ func attachRolesTx(ctx context.Context, tx *sqlx.Tx, accountID uuid.UUID,
 		}
 	}
 
-	insert := `
-		INSERT INTO role_attachments (role_id, account_id, project_id, created_by)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid)
-		ON CONFLICT (role_id, account_id) WHERE project_id IS NULL DO NOTHING`
+	conflict := ` ON CONFLICT (role_id, account_id) WHERE project_id IS NULL DO NOTHING`
 	if projectID != nil {
-		insert = `
-		INSERT INTO role_attachments (role_id, account_id, project_id, created_by)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid)
-		ON CONFLICT (role_id, account_id, project_id) WHERE project_id IS NOT NULL DO NOTHING`
+		conflict = ` ON CONFLICT (role_id, account_id, project_id) WHERE project_id IS NOT NULL DO NOTHING`
 	}
-	for _, id := range ids {
-		if _, err := tx.ExecContext(ctx, insert, id.String(), accountID.String(),
-			nullableUUID(projectID), nullableUUID(createdBy)); err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
-				// created_by, the project or the role vanished meanwhile.
-				return nil, fmt.Errorf("%w: %s", roledom.ErrNotAttachable, pgErr.ConstraintName)
-			}
-			return nil, fmt.Errorf("attach roles: insert: %w", err)
+	rows := make([][]any, 0, len(ids)*len(accountIDs))
+	for _, accountID := range accountIDs {
+		for _, id := range ids {
+			rows = append(rows, []any{id.String(), accountID.String(), nullableUUID(projectID), nullableUUID(createdBy)})
 		}
+	}
+	if err := insertRows(ctx, tx, `INSERT INTO role_attachments (role_id, account_id, project_id, created_by) VALUES `, conflict, rows); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			// created_by, the project or the role vanished meanwhile.
+			return nil, fmt.Errorf("%w: %s", roledom.ErrNotAttachable, pgErr.ConstraintName)
+		}
+		return nil, fmt.Errorf("attach roles: insert: %w", err)
 	}
 	return ids, nil
 }

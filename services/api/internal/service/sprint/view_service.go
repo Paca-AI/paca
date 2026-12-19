@@ -314,12 +314,16 @@ func (s *ViewService) BulkMoveTasks(ctx context.Context, projectID, viewID uuid.
 	if v.ProjectID != projectID {
 		return sprintdom.ErrViewNotFound
 	}
-	for _, in := range items {
-		t, err := s.taskRepo.FindTaskByID(ctx, in.TaskID)
-		if err != nil {
-			return err
-		}
-		if t.ProjectID != projectID {
+	ids := make([]uuid.UUID, len(items))
+	for i, in := range items {
+		ids[i] = in.TaskID
+	}
+	projects, err := s.taskRepo.FindTaskProjectIDs(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if projects[id] != projectID {
 			return taskdom.ErrTaskNotFound
 		}
 	}

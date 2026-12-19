@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -94,34 +93,13 @@ func RequireBulkTasks(a *iam.Authorizer, action iam.Action, projectParam string,
 				return
 			}
 
-			seen := make(map[uuid.UUID]struct{}, len(ids))
-			for _, id := range ids {
-				if _, dup := seen[id]; dup {
-					continue
-				}
-				seen[id] = struct{}{}
-				resource := "project/" + projectID + "/task/" + id.String()
-				taskAttrs := change
-				if added != nil {
-					taskAttrs, err = withAddedAssignees(r, a, resource, change, added)
-					if errors.Is(err, iam.ErrResourceNotInProject) {
-						proceedIfAllowed(w, r, false, nil)
-						return
-					}
-					if err != nil {
-						presenter.Error(w, r, err)
-						return
-					}
-				}
-				var res iam.Result
-				if len(taskAttrs) == 0 {
-					res, err = a.Authorize(r.Context(), p, string(action), resource)
-				} else {
-					res, err = a.AuthorizeChange(r.Context(), p, string(action), resource, taskAttrs)
-				}
-				if !proceedIfAllowed(w, r, res.Allowed, err) {
-					return
-				}
+			bulk := iam.BulkChange{Set: change}
+			if added != nil {
+				bulk.Append = map[string][]string{"task.assignee_id": added}
+			}
+			res, err := a.AuthorizeBulk(r.Context(), p, string(action), projectID, "task", distinctIDStrings(ids), bulk)
+			if !proceedIfAllowed(w, r, res.Allowed, err) {
+				return
 			}
 			next.ServeHTTP(w, r)
 		})
@@ -156,23 +134,16 @@ func addedAssigneePrincipals(r *http.Request, body map[string]json.RawMessage, m
 	return out, nil
 }
 
-// withAddedAssignees returns change with task.assignee_id set to the task's
-// current assignees plus added.
-func withAddedAssignees(r *http.Request, a *iam.Authorizer, resource string, change map[string][]string, added []string) (map[string][]string, error) {
-	current, err := a.ResourceAttributes(r.Context(), resource, "task.assignee_id")
-	if err != nil {
-		return nil, err
-	}
-	after := slices.Clone(current["task.assignee_id"])
-	for _, p := range added {
-		if !slices.Contains(after, p) {
-			after = append(after, p)
+// distinctIDStrings returns ids once each, in order, as strings.
+func distinctIDStrings(ids []uuid.UUID) []string {
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
 		}
+		seen[id] = struct{}{}
+		out = append(out, id.String())
 	}
-	out := make(map[string][]string, len(change)+1)
-	for k, v := range change {
-		out[k] = v
-	}
-	out["task.assignee_id"] = after
-	return out, nil
+	return out
 }

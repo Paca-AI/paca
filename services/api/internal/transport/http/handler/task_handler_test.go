@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -2552,4 +2553,41 @@ func TestTaskHandler_ListTaskColumns_CustomFieldAndTruncation(t *testing.T) {
 	if n := strings.Count(w.Body.String(), `"key"`); n != taskdom.MaxGroupColumns {
 		t.Errorf("returned %d columns, want %d", n, taskdom.MaxGroupColumns)
 	}
+}
+
+func (f *fakeTaskSvc) DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	var deleted []uuid.UUID
+	for _, id := range ids {
+		if f.DeleteTask(ctx, projectID, id) == nil {
+			deleted = append(deleted, id)
+		}
+	}
+	return deleted, nil
+}
+
+func (f *fakeTaskSvc) UpdateTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID, in taskdom.UpdateTaskInput, add []uuid.UUID) ([]taskdom.BulkResult, error) {
+	out := make([]taskdom.BulkResult, len(ids))
+	for i, id := range ids {
+		out[i] = taskdom.BulkResult{TaskID: id}
+		before, err := f.GetTask(ctx, projectID, id)
+		if err != nil {
+			out[i].Err = err
+			continue
+		}
+		change := in
+		if len(add) > 0 {
+			merged := slices.Clone(before.AssigneeIDs)
+			for _, member := range add {
+				if !slices.Contains(merged, member) {
+					merged = append(merged, member)
+				}
+			}
+			change.AssigneeIDs = &merged
+		}
+		out[i].After, out[i].Err = f.UpdateTask(ctx, projectID, id, change)
+		if out[i].Err == nil {
+			out[i].Before = before
+		}
+	}
+	return out, nil
 }

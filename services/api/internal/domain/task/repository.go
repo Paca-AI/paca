@@ -50,6 +50,8 @@ type TaskLinkRepository interface {
 	// taskID (blocks links targeting it) and are not in a done-category
 	// status, ascending.
 	ListOpenBlockerNumbers(ctx context.Context, taskID uuid.UUID) ([]int64, error)
+	// ListOpenBlockerNumbersByTask is ListOpenBlockerNumbers for many tasks.
+	ListOpenBlockerNumbersByTask(ctx context.Context, taskIDs []uuid.UUID) (map[uuid.UUID][]int64, error)
 	// ProjectEnforcesBlockingLinks reports whether the project has opted in to
 	// refusing completion of tasks with open blockers (projects.settings key
 	// "enforce_blocking_links"). Off by default.
@@ -121,6 +123,16 @@ type TaskRepository interface {
 	// the caller does in between (e.g. a slow external API call).
 	UpdateTaskAtomic(ctx context.Context, id uuid.UUID, decide func(current *Task) (*Task, error)) (*Task, error)
 	DeleteTask(ctx context.Context, id uuid.UUID) error
+	// DeleteTasks deletes those of ids that are live tasks of projectID, in one
+	// statement, and returns their ids.
+	DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
+	// UpdateTasksAtomic is UpdateTaskAtomic for many tasks: one transaction,
+	// every row locked, decide called in the order of ids and the results
+	// written together. A task decide returns an error for, or that does not
+	// exist, is reported in the map and the others are still written.
+	UpdateTasksAtomic(ctx context.Context, ids []uuid.UUID, decide func(current *Task) (*Task, error)) (map[uuid.UUID]error, error)
+	// FindTaskProjectIDs returns the project of each of ids that is a live task.
+	FindTaskProjectIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	// BulkMoveSprintTasks reassigns all non-done tasks in sourceSprintID to
 	// targetSprintID. A nil targetSprintID moves tasks to the backlog (sprint_id = NULL).
 	// Tasks whose status has category "done" are not moved.

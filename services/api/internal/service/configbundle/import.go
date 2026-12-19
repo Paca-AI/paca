@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 
@@ -76,6 +77,12 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 	p.SecretsRequired = b.SecretsRequired
 
 	handles := make(map[string]int, len(b.Resources))
+	taken, err := s.agents.LiveHandlesTaken(ctx, targetHandles(b, opts))
+	if err != nil {
+		return nil, fmt.Errorf("preview: check handles: %w", err)
+	}
+	environmentOK := s.environmentChecker(ctx, projectID, opts.DefaultEnvironmentID)
+	hasModel := s.modelChecker(ctx)
 	for i := range b.Resources {
 		r := &b.Resources[i]
 		rp := ResourcePreview{Key: r.Key, Handle: r.Spec.Handle, Action: "create"}
@@ -90,11 +97,7 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 			rp.Errors = append(rp.Errors, fmt.Sprintf("handle %q is also used by resources[%d] of this bundle", handle, prev))
 		} else {
 			handles[handle] = i
-			exists, err := s.agents.LiveHandleExists(ctx, handle)
-			if err != nil {
-				return nil, fmt.Errorf("preview: check handle %q: %w", handle, err)
-			}
-			if exists {
+			if taken[handle] {
 				rp.HandleConflict = true
 				rp.Warnings = append(rp.Warnings, fmt.Sprintf("handle %q already exists in this workspace; rename it or stop", handle))
 			}
@@ -123,7 +126,7 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 			// without one and works only after the key is entered.
 			rp.Warnings = append(rp.Warnings, "the LLM API key is not part of the bundle; set it after import")
 			if s.models != nil && r.Spec.LLMModel != "" {
-				ok, err := s.models.HasModel(ctx, r.Spec.LLMProvider, r.Spec.LLMModel)
+				ok, err := hasModel(r.Spec.LLMProvider, r.Spec.LLMModel)
 				switch {
 				case err != nil:
 					rp.Warnings = append(rp.Warnings, fmt.Sprintf("could not verify llm_model %q at the destination: %v", r.Spec.LLMModel, err))
@@ -139,8 +142,7 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 		case opts.DefaultEnvironmentID == nil && r.Spec.AgentType == "provider_cli":
 			rp.Errors = append(rp.Errors, "provider_cli needs a default environment; choose one")
 		case opts.DefaultEnvironmentID != nil && s.envs != nil:
-			env, err := s.envs.FindEnvironmentByID(ctx, *opts.DefaultEnvironmentID)
-			if err != nil || env.ProjectID != projectID {
+			if !environmentOK() {
 				rp.Errors = append(rp.Errors, "default environment must belong to this project")
 			}
 		}
@@ -164,6 +166,46 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 		}
 	}
 	return p, nil
+}
+
+// targetHandles lists the handles an import of b would create.
+func targetHandles(b *bundledom.Bundle, opts ImportOptions) []string {
+	out := make([]string, 0, len(b.Resources))
+	for i := range b.Resources {
+		handle := b.Resources[i].Spec.Handle
+		if o, ok := opts.HandleOverrides[handle]; ok {
+			handle = o
+		}
+		out = append(out, handle)
+	}
+	return out
+}
+
+// environmentChecker reports whether the chosen environment belongs to the
+// project, looking it up once however many agents ask.
+func (s *Service) environmentChecker(ctx context.Context, projectID uuid.UUID, id *uuid.UUID) func() bool {
+	return sync.OnceValue(func() bool {
+		env, err := s.envs.FindEnvironmentByID(ctx, *id)
+		return err == nil && env.ProjectID == projectID
+	})
+}
+
+// modelChecker is s.models.HasModel asked once per model.
+func (s *Service) modelChecker(ctx context.Context) func(provider, model string) (bool, error) {
+	type answer struct {
+		ok  bool
+		err error
+	}
+	seen := map[[2]string]answer{}
+	return func(provider, model string) (bool, error) {
+		key := [2]string{provider, model}
+		a, done := seen[key]
+		if !done {
+			a.ok, a.err = s.models.HasModel(ctx, provider, model)
+			seen[key] = a
+		}
+		return a.ok, a.err
+	}
 }
 
 // Apply imports a bundle into a project. It re-runs the preview first and

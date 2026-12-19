@@ -314,3 +314,37 @@ func TestApplyProviderCLIRequiresEnvironment(t *testing.T) {
 		t.Fatal("imported a provider_cli agent without an environment")
 	}
 }
+
+func (f *fakeAgents) FindVisibleAgentsInProject(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]*agentdom.Agent, error) {
+	out := map[uuid.UUID]*agentdom.Agent{}
+	for _, id := range ids {
+		found, err := f.FindVisibleAgentInProject(ctx, projectID, id)
+		if err != nil {
+			continue
+		}
+		a := *found
+		if a.MCPServers, err = f.ListMCPServers(ctx, id); err != nil {
+			return nil, err
+		}
+		if a.Skills, err = f.ListSkills(ctx, id); err != nil {
+			return nil, err
+		}
+		if a.EnvVars, err = f.ListEnvVars(ctx, id); err != nil {
+			return nil, err
+		}
+		out[id] = &a
+	}
+	return out, nil
+}
+
+func (f *fakeAgents) LiveHandlesTaken(ctx context.Context, handles []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, h := range handles {
+		ok, err := f.LiveHandleExists(ctx, h)
+		if err != nil {
+			return nil, err
+		}
+		out[h] = ok
+	}
+	return out, nil
+}

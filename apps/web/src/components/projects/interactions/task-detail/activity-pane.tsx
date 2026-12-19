@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityPane } from "@/components/shared/activity-pane";
 import { textToBlocks } from "@/components/shared/comment-blocknote";
 import { currentUserQueryOptions } from "@/lib/auth-api";
+import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
 	type Activity,
 	addComment,
@@ -242,7 +243,9 @@ export function TaskActivityPane({
 			}
 
 			if (Object.keys(payload).length === 0) return;
-			await updateTask(projectId, taskId, payload);
+			await saveTaskOptimistically(qc, projectId, taskId, payload, () =>
+				updateTask(projectId, taskId, payload),
+			);
 			qc.invalidateQueries({
 				queryKey: ["projects", projectId, "tasks", taskId],
 			});

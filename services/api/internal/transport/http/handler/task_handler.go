@@ -1558,28 +1558,7 @@ func (h *TaskHandler) updateTask(ctx context.Context, projectID, taskID uuid.UUI
 	// over-approximation since only the create-time snapshot gates the
 	// autofill consumer.
 	if h.autofillRepo != nil {
-		var userSetFieldKeys []string
-		if req.TaskTypeID.Set {
-			userSetFieldKeys = append(userSetFieldKeys, "task_type_id")
-		}
-		if req.Importance != nil {
-			userSetFieldKeys = append(userSetFieldKeys, "importance")
-		}
-		if req.StoryPoints.Set {
-			userSetFieldKeys = append(userSetFieldKeys, "story_points")
-		}
-		if req.ParentTaskID.Set {
-			userSetFieldKeys = append(userSetFieldKeys, "parent_task_id")
-		}
-		if req.Tags != nil {
-			userSetFieldKeys = append(userSetFieldKeys, "tags")
-		}
-		if req.CustomFields != nil {
-			for key := range *req.CustomFields {
-				userSetFieldKeys = append(userSetFieldKeys, "custom:"+key)
-			}
-		}
-		if len(userSetFieldKeys) > 0 {
+		if userSetFieldKeys := userSetFields(req); len(userSetFieldKeys) > 0 {
 			if err := h.autofillRepo.RecordUserSetFields(ctx, taskID, userSetFieldKeys); err != nil {
 				// Best-effort — see the identical comment in CreateTask.
 				slog.Warn("task handler: failed to record user-set fields", "task_id", taskID, "err", err)
@@ -1587,6 +1566,66 @@ func (h *TaskHandler) updateTask(ctx context.Context, projectID, taskID uuid.UUI
 		}
 	}
 
+	h.publishTaskUpdate(ctx, projectID, oldTask, t, req)
+
+	return t, nil
+}
+
+// updateTaskInput is the change a PATCH body asks for.
+func updateTaskInput(req dto.UpdateTaskRequest, ifVersion *int64) taskdom.UpdateTaskInput {
+	return taskdom.UpdateTaskInput{
+		IfVersion:      ifVersion,
+		TaskTypeID:     req.TaskTypeID.Ptr(),
+		StatusID:       req.StatusID.Ptr(),
+		SprintID:       req.SprintID.Ptr(),
+		ParentTaskID:   req.ParentTaskID.Ptr(),
+		Title:          req.Title,
+		Description:    req.Description.Ptr(),
+		Importance:     req.Importance,
+		StoryPoints:    req.StoryPoints.Ptr(),
+		AssigneeIDs:    req.AssigneeIDs.Ptr(),
+		ReporterID:     req.ReporterID.Ptr(),
+		CustomFields:   req.CustomFields,
+		StartDate:      req.StartDate.Ptr(),
+		DueDate:        req.DueDate.Ptr(),
+		Tags:           req.Tags,
+		AssignmentMode: req.AssignmentMode,
+	}
+}
+
+// userSetFields lists the autofillable fields a PATCH body sets explicitly.
+func userSetFields(req dto.UpdateTaskRequest) []string {
+	var userSetFieldKeys []string
+	if req.TaskTypeID.Set {
+		userSetFieldKeys = append(userSetFieldKeys, "task_type_id")
+	}
+	if req.Importance != nil {
+		userSetFieldKeys = append(userSetFieldKeys, "importance")
+	}
+	if req.StoryPoints.Set {
+		userSetFieldKeys = append(userSetFieldKeys, "story_points")
+	}
+	if req.ParentTaskID.Set {
+		userSetFieldKeys = append(userSetFieldKeys, "parent_task_id")
+	}
+	if req.Tags != nil {
+		userSetFieldKeys = append(userSetFieldKeys, "tags")
+	}
+	if req.CustomFields != nil {
+		for key := range *req.CustomFields {
+			userSetFieldKeys = append(userSetFieldKeys, "custom:"+key)
+		}
+	}
+	return userSetFieldKeys
+}
+
+// publishTaskUpdate records the activity of one applied update and sends what
+// follows from it: assignment events and mention notifications.
+func (h *TaskHandler) publishTaskUpdate(ctx context.Context, projectID uuid.UUID, oldTask, t *taskdom.Task, req dto.UpdateTaskRequest) {
+	if t == nil {
+		return
+	}
+	taskID := t.ID
 	// Record update activity (best-effort).
 	if actorID, ok := middleware.ActorIDFromContext(ctx); ok && oldTask != nil {
 		changes := h.taskChangedFields(ctx, oldTask, req)
@@ -1628,8 +1667,6 @@ func (h *TaskHandler) updateTask(ctx context.Context, projectID, taskID uuid.UUI
 			}
 		}
 	}
-
-	return t, nil
 }
 
 // mergeAssignees returns current with each of added that it lacks appended.
@@ -1863,6 +1900,12 @@ func (h *TaskHandler) deleteTask(ctx context.Context, projectID, taskID uuid.UUI
 	if err := h.svc.DeleteTask(ctx, projectID, taskID); err != nil {
 		return err
 	}
+	h.recordTaskDeleted(ctx, projectID, taskID)
+	return nil
+}
+
+// recordTaskDeleted records the activity of one deletion (best-effort).
+func (h *TaskHandler) recordTaskDeleted(ctx context.Context, projectID, taskID uuid.UUID) {
 	if actorID, ok := middleware.ActorIDFromContext(ctx); ok {
 		_ = h.activitySvc.RecordActivity(ctx, taskdom.RecordActivityInput{
 			TaskID:       taskID,
@@ -1872,7 +1915,6 @@ func (h *TaskHandler) deleteTask(ctx context.Context, projectID, taskID uuid.UUI
 			Content:      json.RawMessage(`{}`),
 		})
 	}
-	return nil
 }
 
 // BulkUpdateTasks handles POST /projects/:projectId/tasks/bulk-update: one
@@ -1907,18 +1949,36 @@ func (h *TaskHandler) BulkUpdateTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	results, err := h.svc.UpdateTasks(r.Context(), projectID, ids, updateTaskInput(update, nil), req.AddAssigneeIDs)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
 	resp := dto.BulkUpdateTasksResponse{Updated: []dto.TaskResponse{}, Failed: []dto.BulkTaskFailure{}}
-	for _, id := range ids {
-		if err := r.Context().Err(); err != nil {
-			presenter.Error(w, r, err)
-			return
-		}
-		t, err := h.updateTask(r.Context(), projectID, id, update, nil, req.AddAssigneeIDs)
-		if err != nil {
-			resp.Failed = append(resp.Failed, bulkFailure(r, id, err))
+	var updated []uuid.UUID
+	// Every task changes to the same status and type: look their names up once.
+	batch := *h
+	batch.svc = &batchNames{Service: h.svc}
+	for _, res := range results {
+		if res.Err != nil {
+			resp.Failed = append(resp.Failed, bulkFailure(r, res.TaskID, res.Err))
 			continue
 		}
-		resp.Updated = append(resp.Updated, dto.TaskFromEntity(t))
+		applied := update
+		if len(req.AddAssigneeIDs) > 0 {
+			applied.AssigneeIDs = dto.OptionalUUIDSlice{Set: true, Value: res.After.AssigneeIDs}
+		}
+		batch.publishTaskUpdate(r.Context(), projectID, res.Before, res.After, applied)
+		updated = append(updated, res.TaskID)
+		resp.Updated = append(resp.Updated, dto.TaskFromEntity(res.After))
+	}
+	if h.autofillRepo != nil {
+		if keys := userSetFields(update); len(keys) > 0 {
+			if err := h.autofillRepo.RecordUserSetFieldsForTasks(r.Context(), updated, keys); err != nil {
+				slog.Warn("task handler: failed to record user-set fields", "tasks", len(updated), "err", err)
+			}
+		}
 	}
 	presenter.OK(w, r, resp)
 }
@@ -1942,16 +2002,23 @@ func (h *TaskHandler) BulkDeleteTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	deleted, err := h.svc.DeleteTasks(r.Context(), projectID, ids)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
 	resp := dto.BulkDeleteTasksResponse{Deleted: []uuid.UUID{}, Failed: []dto.BulkTaskFailure{}}
+	gone := make(map[uuid.UUID]bool, len(deleted))
+	for _, id := range deleted {
+		gone[id] = true
+	}
 	for _, id := range ids {
-		if err := r.Context().Err(); err != nil {
-			presenter.Error(w, r, err)
-			return
-		}
-		if err := h.deleteTask(r.Context(), projectID, id); err != nil {
-			resp.Failed = append(resp.Failed, bulkFailure(r, id, err))
+		if !gone[id] {
+			resp.Failed = append(resp.Failed, bulkFailure(r, id, taskdom.ErrTaskNotFound))
 			continue
 		}
+		h.recordTaskDeleted(r.Context(), projectID, id)
 		resp.Deleted = append(resp.Deleted, id)
 	}
 	presenter.OK(w, r, resp)
@@ -2632,4 +2699,40 @@ func (h *TaskHandler) attachPeople(ctx context.Context, tasks []*taskdom.Task, r
 		}
 	}
 	return nil
+}
+
+// batchNames remembers the status and type names a bulk update's activity
+// entries are written with.
+type batchNames struct {
+	taskdom.Service
+	statuses map[uuid.UUID]*taskdom.TaskStatus
+	types    map[uuid.UUID]*taskdom.TaskType
+}
+
+func (b *batchNames) GetTaskStatus(ctx context.Context, id uuid.UUID) (*taskdom.TaskStatus, error) {
+	if s, ok := b.statuses[id]; ok {
+		return s, nil
+	}
+	s, err := b.Service.GetTaskStatus(ctx, id)
+	if err == nil {
+		if b.statuses == nil {
+			b.statuses = map[uuid.UUID]*taskdom.TaskStatus{}
+		}
+		b.statuses[id] = s
+	}
+	return s, err
+}
+
+func (b *batchNames) GetTaskType(ctx context.Context, id uuid.UUID) (*taskdom.TaskType, error) {
+	if t, ok := b.types[id]; ok {
+		return t, nil
+	}
+	t, err := b.Service.GetTaskType(ctx, id)
+	if err == nil {
+		if b.types == nil {
+			b.types = map[uuid.UUID]*taskdom.TaskType{}
+		}
+		b.types[id] = t
+	}
+	return t, err
 }

@@ -9,6 +9,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import { useStableValue } from "@/hooks/use-stable-value";
 
+import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
 	type Sprint,
 	type Task,
@@ -412,7 +413,10 @@ export function BoardView({
 		}: {
 			taskId: string;
 			update: TaskFieldUpdate;
-		}) => updateTask(projectId, taskId, update),
+		}) =>
+			saveTaskOptimistically(qc, projectId, taskId, update, () =>
+				updateTask(projectId, taskId, update),
+			),
 		onSuccess: () => qc.invalidateQueries({ queryKey: tasksQueryKey }),
 	});
 
@@ -533,7 +537,7 @@ export function BoardView({
 	const moveTaskToColumnDef = useStableCallback(
 		(task: Task, colDef: ColumnGroupDef) => {
 			const currentKeys = getTaskColumnKeys(task, columnBy, viewCtx);
-			if (currentKeys.includes(colDef.key)) return;
+			if (currentKeys.includes(colDef.key)) return false;
 			const update = buildColumnDropUpdate(
 				columnBy,
 				colDef.fieldValue,
@@ -544,12 +548,27 @@ export function BoardView({
 			if (isStatusGrouping) {
 				update.sprint_id = task.sprint_id;
 			}
-			if (applyToSelection(task, update)) return;
+			if (applyToSelection(task, update)) return true;
 			if (onMoveToColumn) {
 				onMoveToColumn(task.id, update);
 			} else {
 				updateMutation.mutate({ taskId: task.id, update });
 			}
+			return true;
+		},
+	);
+
+	/** In a manually sorted view, keeps a moved card where it was dropped:
+	 * before `targetTaskId`, or at the end of the column. */
+	const placeDropped = useStableCallback(
+		(colKey: string, taskId: string, targetTaskId?: string) => {
+			if (!manualSort || taskId === targetTaskId) return;
+			const column = getColumnTasks(colKey);
+			const at = column.findIndex((t) => t.id === targetTaskId);
+			const from = column.findIndex((t) => t.id === taskId);
+			let index = column.length;
+			if (at !== -1) index = from !== -1 && from < at ? at - 1 : at;
+			onReorderTask?.(colKey, taskId, index);
 		},
 	);
 
@@ -565,7 +584,7 @@ export function BoardView({
 			return;
 		}
 
-		moveTaskToColumnDef(task, colDef);
+		if (moveTaskToColumnDef(task, colDef)) placeDropped(colDef.key, taskId);
 		setDraggingId(null);
 		setOverColumnKey(null);
 		setOverCardId(null);
@@ -641,13 +660,15 @@ export function BoardView({
 			}
 
 			if (Object.keys(updates).length > 0) {
-				if (applyToSelection(task, updates)) {
-					// Moved with the rest of the selection.
-				} else if (onMoveToColumn) {
-					onMoveToColumn(taskId, updates);
-				} else {
-					updateMutation.mutate({ taskId, update: updates });
+				// Either the whole selection moves, or this card alone.
+				if (!applyToSelection(task, updates)) {
+					if (onMoveToColumn) {
+						onMoveToColumn(taskId, updates);
+					} else {
+						updateMutation.mutate({ taskId, update: updates });
+					}
 				}
+				placeDropped(colDef.key, taskId, targetTaskId);
 			} else if (manualSort && taskId !== targetTaskId && !colChanged) {
 				// Reorder within same column
 				const current = getColumnTasks(colDef.key);
@@ -729,13 +750,14 @@ export function BoardView({
 		}
 
 		if (Object.keys(updates).length > 0) {
-			if (applyToSelection(task, updates)) {
-				// Moved with the rest of the selection.
-			} else if (onMoveToColumn) {
-				onMoveToColumn(taskId, updates);
-			} else {
-				updateMutation.mutate({ taskId, update: updates });
+			if (!applyToSelection(task, updates)) {
+				if (onMoveToColumn) {
+					onMoveToColumn(taskId, updates);
+				} else {
+					updateMutation.mutate({ taskId, update: updates });
+				}
 			}
+			placeDropped(colDef.key, taskId);
 		}
 		setDraggingId(null);
 		setOverColumnKey(null);

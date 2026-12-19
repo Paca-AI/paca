@@ -56,6 +56,13 @@ import {
 	isTaskNotFoundError,
 } from "@/lib/api-error";
 import {
+	adjustColumnTotals,
+	applyDeletedTasks,
+	beginTaskChange,
+	onTaskRowsPatched,
+	saveTaskOptimistically,
+} from "@/lib/cache-patch";
+import {
 	allTasksQueryOptions,
 	bulkMoveViewTaskPositions,
 	type CalendarMode,
@@ -324,6 +331,15 @@ function combineColumnQueries(
 		dataUpdatedAt: q.dataUpdatedAt,
 		fetchStatus: q.fetchStatus,
 	}));
+}
+
+/** `tasks` with those named in `order` in that order, in the places they held. */
+function inOrder(tasks: Task[], order: string[]): Task[] {
+	const byId = new Map(tasks.map((task) => [task.id, task]));
+	const moved = order.flatMap((id) => byId.get(id) ?? []);
+	const named = new Set(order);
+	let next = 0;
+	return tasks.map((task) => (named.has(task.id) ? moved[next++] : task));
 }
 
 export function InteractionLayout({
@@ -1519,7 +1535,33 @@ export function InteractionLayout({
 		activeView?.layout,
 	]);
 
-	const tasks = useMemo(() => {
+	// Rows loaded by "load more" live in state, not in the query cache: apply
+	// this client's own changes to them too.
+	const colExtraTasksRef = useRef(colExtraTasks);
+	colExtraTasksRef.current = colExtraTasks;
+	useEffect(
+		() =>
+			onTaskRowsPatched((changedProjectId, patch) => {
+				if (changedProjectId !== projectId) return;
+				adjustColumnTotals(qc, projectId, patch, {
+					columnsOf: (task) => getTaskColumnKeys(task, columnBy, viewCtx),
+					sumField: activeViewConfig?.field_sum,
+					extraRows: Object.values(colExtraTasksRef.current).flat(),
+				});
+				setColExtraTasks((prev) =>
+					Object.fromEntries(
+						Object.entries(prev).map(([key, rows]) => [key, patch(rows)]),
+					),
+				);
+				setGlobalExtraTasks(patch);
+			}),
+		[projectId, qc, columnBy, viewCtx, activeViewConfig?.field_sum],
+	);
+
+	// The order a drag left a group in, while it is being saved.
+	const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
+
+	const loadedTasks = useMemo(() => {
 		if (colQueriesEnabled) {
 			const base = columnQueries.flatMap((q) => q.data?.items ?? []);
 			const extra = Object.values(colExtraTasks).flat();
@@ -1550,6 +1592,10 @@ export function InteractionLayout({
 		fallbackQuery.data,
 		globalExtraTasks,
 	]);
+	const tasks = useMemo(
+		() => (pendingOrder ? inOrder(loadedTasks, pendingOrder) : loadedTasks),
+		[loadedTasks, pendingOrder],
+	);
 
 	// "Group by assignee/reporter" offers a column per person who has tasks in
 	// the loaded view — taken from the people the task list embeds — instead of
@@ -1778,12 +1824,31 @@ export function InteractionLayout({
 		syncTaskIdSearchParam(task.id, router?.history);
 	};
 
+	// The save of a task's move still in flight: a drop's position is written
+	// only once the move itself has been.
+	const movesRef = useRef(new Map<string, Promise<unknown>>());
+	const trackMove = useCallback((taskId: string, saving: Promise<unknown>) => {
+		movesRef.current.set(taskId, saving);
+		const forget = () => {
+			if (movesRef.current.get(taskId) === saving) {
+				movesRef.current.delete(taskId);
+			}
+		};
+		void saving.then(forget, forget);
+	}, []);
+
 	const updateStatusMutation = useMutation({
 		// Send only status_id: the PATCH writes just the submitted fields, so
 		// echoing back sprint_id from a possibly stale cached task could
 		// overwrite a concurrent sprint change.
 		mutationFn: ({ taskId, statusId }: { taskId: string; statusId: string }) =>
-			updateTask(projectId, taskId, { status_id: statusId }),
+			saveTaskOptimistically(
+				qc,
+				projectId,
+				taskId,
+				{ status_id: statusId },
+				() => updateTask(projectId, taskId, { status_id: statusId }),
+			),
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: tasksListQueryKey });
 			// Status changes affect a sprint's incomplete-task count (surfaced in
@@ -1794,9 +1859,15 @@ export function InteractionLayout({
 
 	const handleStatusChange = useCallback(
 		(taskId: string, newStatusId: string) => {
-			updateStatusMutation.mutate({ taskId, statusId: newStatusId });
+			// A failure is reported by the mutation cache's own toast.
+			const saving = updateStatusMutation.mutateAsync({
+				taskId,
+				statusId: newStatusId,
+			});
+			trackMove(taskId, saving);
+			saving.catch(() => {});
 		},
-		[updateStatusMutation],
+		[updateStatusMutation, trackMove],
 	);
 
 	const createTaskMutation = useMutation({
@@ -1867,12 +1938,29 @@ export function InteractionLayout({
 			const groupTasks = tasks.filter((t) =>
 				getTaskColumnKeys(t, columnBy, viewCtx).includes(groupKey),
 			);
-			const srcIdx = groupTasks.findIndex((t) => t.id === taskId);
-			const reordered = [...groupTasks];
-			if (srcIdx !== -1) {
-				const [removed] = reordered.splice(srcIdx, 1);
-				reordered.splice(newIndex, 0, removed);
+			// Dragging one of several selected tasks takes the others along:
+			// those being moved here, and those already in the group.
+			const selected = canEdit ? selectionIncluding(taskId) : null;
+			const movingIds = new Set([taskId]);
+			for (const { id } of selected ?? []) {
+				if (movesRef.current.has(id) || groupTasks.some((t) => t.id === id)) {
+					movingIds.add(id);
+				}
 			}
+			// In the order they are on screen.
+			const moving = tasks.filter((t) => movingIds.has(t.id));
+			if (!moving.some((t) => t.id === taskId)) return;
+
+			// `newIndex` counts the group without the dragged task only: find
+			// the first task after the drop that stays where it is.
+			const after = groupTasks
+				.filter((t) => t.id !== taskId)
+				.slice(newIndex)
+				.find((t) => !movingIds.has(t.id));
+			const rest = groupTasks.filter((t) => !movingIds.has(t.id));
+			const at = after ? rest.indexOf(after) : rest.length;
+			const reordered = [...rest];
+			reordered.splice(at, 0, ...moving);
 
 			// ── Virtual positions for unpositioned tasks ───────────────────────
 			// Null-positioned tasks are ordered by created_at at the bottom of the
@@ -1881,10 +1969,8 @@ export function InteractionLayout({
 			// the range (lastPositionedValue, POSITION_MAX).  The virtual positions
 			// are ordered by the tasks' slots in `reordered` (= their created_at
 			// order, since only `taskId` was moved).
-			const nullNonMoved = reordered.filter(
-				(t) => t.view_position == null && t.id !== taskId,
-			);
-			const lastExplicit = reordered
+			const nullNonMoved = rest.filter((t) => t.view_position == null);
+			const lastExplicit = rest
 				.filter((t) => t.view_position != null)
 				.reduce((max, t) => Math.max(max, t.view_position as number), 0);
 			const virtualPosMap = new Map<string, number>();
@@ -1899,38 +1985,25 @@ export function InteractionLayout({
 			const effectivePos = (t: Task): number =>
 				t.view_position ?? virtualPosMap.get(t.id) ?? POSITION_MAX / 2;
 
-			// ── Compute new position using bounded midpoint rules ──────────────
-			const prevTask = reordered[newIndex - 1];
-			const nextTask = reordered[newIndex + 1];
-			const prev = prevTask ? effectivePos(prevTask) : null;
-			const next = nextTask ? effectivePos(nextTask) : null;
-
-			let position: number;
-			if (prev !== null && next !== null) {
-				// Midpoint between neighbours — stays inside (prev, next).
-				position = (prev + next) / 2;
-			} else if (prev !== null) {
-				// Append: midpoint toward ceiling — always < POSITION_MAX.
-				position = (prev + POSITION_MAX) / 2;
-			} else if (next !== null) {
-				// Prepend: midpoint toward zero — always > 0.
-				position = next / 2;
-			} else {
-				// Sole task in an all-null group — centre of the full range.
-				position = POSITION_MAX / 2;
-			}
+			// ── Spread the moved tasks between their new neighbours ────────────
+			// With no neighbour on a side, the end of the range stands in for it.
+			const prevTask = rest[at - 1];
+			const nextTask = rest[at];
+			const prev = prevTask ? effectivePos(prevTask) : 0;
+			const next = nextTask ? effectivePos(nextTask) : POSITION_MAX;
+			const step = (next - prev) / (moving.length + 1);
 
 			// ── Build update list ──────────────────────────────────────────────
 			// If the drag landed next to at least one null-positioned task, also
 			// materialise all null tasks so their DB positions match the order the
 			// user established (otherwise they revert to created_at on re-render).
-			const updates: Array<{ id: string; pos: number }> = [
-				{ id: taskId, pos: position },
-			];
-			const hasNullNeighbour =
-				(prevTask?.view_position == null && prevTask?.id !== taskId) ||
-				(nextTask?.view_position == null && nextTask?.id !== taskId);
-			if (hasNullNeighbour) {
+			const updates: Array<{ id: string; pos: number }> = moving.map(
+				(t, i) => ({ id: t.id, pos: prev + step * (i + 1) }),
+			);
+			if (
+				(prevTask && prevTask.view_position == null) ||
+				(nextTask && nextTask.view_position == null)
+			) {
 				for (const [id, pos] of virtualPosMap.entries()) {
 					updates.push({ id, pos });
 				}
@@ -1941,9 +2014,57 @@ export function InteractionLayout({
 				position: u.pos,
 				group_key: groupKey,
 			}));
-			bulkMoveViewTaskPositions(projectId, effectiveViewId, bulkItems)
-				.then(() => qc.invalidateQueries({ queryKey: tasksListQueryKey }))
-				.catch(console.error);
+			// Show the new order at once; the server's replaces it below.
+			const order = reordered.map((t) => t.id);
+			setPendingOrder(order);
+			const change = beginTaskChange(
+				qc,
+				projectId,
+				new Map(updates.map((u) => [u.id, { view_position: u.pos }])),
+			);
+			const moves = [...movingIds].map((id) => ({
+				id,
+				saving: movesRef.current.get(id),
+			}));
+			const save = async () => {
+				try {
+					// A refused move reports itself, and leaves no position to save.
+					const refused = new Set<string>();
+					await Promise.all(
+						moves.map(({ id, saving }) =>
+							saving?.then(
+								() => {},
+								() => {
+									refused.add(id);
+								},
+							),
+						),
+					);
+					if (refused.size === movingIds.size) {
+						// Nothing is saved: the neighbours' positions go back too.
+						change.rollback();
+						return;
+					}
+					if (refused.size > 0) change.rollback([...refused]);
+					try {
+						await bulkMoveViewTaskPositions(
+							projectId,
+							effectiveViewId,
+							bulkItems.filter((i) => !refused.has(i.task_id)),
+						);
+					} catch (err) {
+						change.rollback();
+						console.error(err);
+						notifyError(err);
+						return;
+					}
+					change.commit([]);
+					await qc.invalidateQueries({ queryKey: tasksListQueryKey });
+				} finally {
+					setPendingOrder((current) => (current === order ? null : current));
+				}
+			};
+			void save();
 		},
 		[
 			effectiveViewId,
@@ -1953,19 +2074,33 @@ export function InteractionLayout({
 			columnBy,
 			viewCtx,
 			tasksListQueryKey,
+			canEdit,
 		],
+	);
+
+	// A bulk change is a move too, for each task it updates.
+	const trackBulkMove = useStableCallback(
+		(targets: Task[], saved: Promise<Task[]>) => {
+			const updated = saved.then((list) => new Set(list.map((t) => t.id)));
+			for (const { id } of targets) {
+				trackMove(
+					id,
+					updated.then((ids) => {
+						if (!ids.has(id)) throw new Error("task not updated");
+					}),
+				);
+			}
+		},
 	);
 
 	const handleMoveToColumn = useCallback(
 		(taskId: string, update: TaskFieldUpdate) => {
-			updateTask(projectId, taskId, update)
-				.then((updatedTask) => {
-					// Write the server response directly into the per-task cache so the
-					// detail modal immediately shows the updated value without a separate fetch.
-					qc.setQueryData(
-						["projects", projectId, "tasks", taskId],
-						updatedTask,
-					);
+			const saving = saveTaskOptimistically(qc, projectId, taskId, update, () =>
+				updateTask(projectId, taskId, update),
+			);
+			trackMove(taskId, saving);
+			saving
+				.then(() => {
 					qc.invalidateQueries({ queryKey: tasksListQueryKey });
 					// Moving a task between status/sprint columns affects a sprint's
 					// incomplete-task count (surfaced in the Complete Sprint dialog's
@@ -1982,7 +2117,7 @@ export function InteractionLayout({
 					notifyError(err);
 				});
 		},
-		[projectId, qc, tasksListQueryKey],
+		[projectId, qc, tasksListQueryKey, trackMove],
 	);
 
 	// Gantt and Calendar: saves the dates of a dragged task. Unlike a column
@@ -1990,8 +2125,13 @@ export function InteractionLayout({
 	// and offer an undo.
 	const handleRescheduleTask = useCallback(
 		async (taskId: string, update: DateUpdate) => {
-			const updatedTask = await updateTask(projectId, taskId, update);
-			qc.setQueryData(["projects", projectId, "tasks", taskId], updatedTask);
+			const updatedTask = await saveTaskOptimistically(
+				qc,
+				projectId,
+				taskId,
+				update,
+				() => updateTask(projectId, taskId, update),
+			);
 			void qc.invalidateQueries({ queryKey: tasksListQueryKey });
 			return updatedTask;
 		},
@@ -2004,6 +2144,7 @@ export function InteractionLayout({
 		meta: { success: "deleted", subject: "task" },
 		mutationFn: (taskId: string) => deleteTask(projectId, taskId),
 		onSuccess: (_, taskId) => {
+			void applyDeletedTasks(qc, projectId, [taskId]);
 			qc.invalidateQueries({ queryKey: tasksListQueryKey });
 			// Deleting a task changes its sprint's incomplete-task count (surfaced
 			// in the Complete Sprint dialog's move-to-sprint suggestion).
@@ -2512,6 +2653,7 @@ export function InteractionLayout({
 				className="relative isolate flex flex-1 flex-col overflow-hidden"
 			>
 				<BulkTaskProvider
+					onMoving={trackBulkMove}
 					projectId={projectId}
 					taskIdPrefix={taskIdPrefix}
 					canEdit={canEdit}

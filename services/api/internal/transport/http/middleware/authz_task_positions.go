@@ -61,16 +61,13 @@ func RequireItemTasks(a *iam.Authorizer, action iam.Action, projectParam string)
 				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
 				return
 			}
-			seen := make(map[uuid.UUID]struct{}, len(body.Items))
+			ids := make([]uuid.UUID, 0, len(body.Items))
 			for _, it := range body.Items {
-				if _, dup := seen[it.TaskID]; dup {
-					continue
-				}
-				seen[it.TaskID] = struct{}{}
-				res, err := a.Authorize(r.Context(), p, string(action), "project/"+projectID+"/task/"+it.TaskID.String())
-				if !proceedIfAllowed(w, r, res.Allowed, err) {
-					return
-				}
+				ids = append(ids, it.TaskID)
+			}
+			res, err := a.AuthorizeBulk(r.Context(), p, string(action), projectID, "task", distinctIDStrings(ids), iam.BulkChange{})
+			if !proceedIfAllowed(w, r, res.Allowed, err) {
+				return
 			}
 			next.ServeHTTP(w, r)
 		})

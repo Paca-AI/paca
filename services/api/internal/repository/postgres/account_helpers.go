@@ -32,13 +32,21 @@ type accountInsert struct {
 	DeletedAt   *time.Time
 }
 
+const insertAccountsSQL = `INSERT INTO accounts
+	(id, kind, name, description, avatar_key, avatar_thumb_key, created_by, created_at, updated_at, deleted_at) VALUES `
+
+// accountRow is a's values in insertAccountsSQL's column order.
+func accountRow(a accountInsert) []any {
+	return []any{
+		a.ID.String(), string(a.Kind), a.Name, a.Description, a.AvatarKey, a.ThumbKey,
+		nullableUUID(a.CreatedBy), a.CreatedAt, a.UpdatedAt, a.DeletedAt,
+	}
+}
+
 // insertAccount writes the accounts row of a new actor.
 func insertAccount(ctx context.Context, q sqlx.ExtContext, a accountInsert) error {
-	if _, err := q.ExecContext(ctx, `
-		INSERT INTO accounts (id, kind, name, description, avatar_key, avatar_thumb_key, created_by, created_at, updated_at, deleted_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		a.ID.String(), string(a.Kind), a.Name, a.Description, a.AvatarKey, a.ThumbKey,
-		nullableUUID(a.CreatedBy), a.CreatedAt, a.UpdatedAt, a.DeletedAt); err != nil {
+	if _, err := q.ExecContext(ctx, insertAccountsSQL+`($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		accountRow(a)...); err != nil {
 		return fmt.Errorf("insert account: %w", err)
 	}
 	return nil

@@ -16,6 +16,7 @@
 
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { isOwnOp } from "./client-ops";
+import type { Task } from "./interaction-api";
 import type { RealtimeEvent } from "./socket-client";
 
 export type PatchResult = "patched" | "unhandled";
@@ -327,6 +328,408 @@ export function applyTaskChange(
 	}
 
 	return "unhandled";
+}
+
+// ── This client's own changes ────────────────────────────────────────────────
+//
+// A mutation's response is written into the cached lists at once, so a view
+// does not wait for the refetch that follows to show what was just saved. That
+// refetch still settles what only the server knows: which lists the task now
+// belongs to, and their totals.
+
+/** Rewrites rows a component holds outside the query cache ("load more"). */
+export type TaskRowsPatch = (rows: Task[]) => Task[];
+
+const rowListeners = new Set<
+	(projectId: string, patch: TaskRowsPatch) => void
+>();
+
+export function onTaskRowsPatched(
+	listener: (projectId: string, patch: TaskRowsPatch) => void,
+): () => void {
+	rowListeners.add(listener);
+	return () => {
+		rowListeners.delete(listener);
+	};
+}
+
+async function patchTaskRows(
+	queryClient: QueryClient,
+	projectId: string,
+	fn: (task: Record<string, unknown>) => Record<string, unknown> | null,
+	// False while the change is still being saved: a list asked again now would
+	// answer with the old rows.
+	{ askAgain = true } = {},
+): Promise<void> {
+	const lists = {
+		predicate: (q: { queryKey: QueryKey }) =>
+			isTaskListKey(q.queryKey, projectId),
+	};
+	// A fetch already in flight was asked before the change: left running, it
+	// would put the old rows back. It is cancelled here and asked again below.
+	const inFlight = new Set(
+		queryClient.getQueryCache().findAll({ ...lists, fetchStatus: "fetching" }),
+	);
+	const cancelled = queryClient.cancelQueries(lists);
+	// Listeners first: they may compare the cached rows with the patched ones.
+	for (const listener of rowListeners) {
+		listener(projectId, (rows) => mapRows(rows, fn) as Task[]);
+	}
+	queryClient.setQueriesData(lists, (data: unknown) => mapRows(data, fn));
+	await cancelled;
+	// Not every caller invalidates all of these, and a first load has no rows to
+	// fall back on. One the caller has already restarted is left running.
+	if (inFlight.size > 0) {
+		void queryClient.refetchQueries(
+			{
+				predicate: (q) =>
+					inFlight.has(q) && (askAgain || q.state.data === undefined),
+			},
+			{ cancelRefetch: false },
+		);
+	}
+}
+
+// What a task adds to a column's summed field, as the server sums it.
+function summed(task: Task, field: string): number {
+	const value =
+		field === "story_points" ? task.story_points : task.custom_fields?.[field];
+	const n = Number(value ?? 0);
+	return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Moves the counts and sums of a board's per-column queries along with the rows
+ * a patch is about to change, so a column's header agrees with its cards before
+ * the server has counted again. Call it from an onTaskRowsPatched listener.
+ */
+export function adjustColumnTotals(
+	queryClient: QueryClient,
+	projectId: string,
+	patch: TaskRowsPatch,
+	view: {
+		/** The columns a task belongs in. */
+		columnsOf: (task: Task) => string[];
+		/** The field the columns sum, if they show a sum. */
+		sumField?: string;
+		/** Rows held outside the cache ("load more"). */
+		extraRows?: readonly Task[];
+	},
+): void {
+	const columns = queryClient.getQueryCache().findAll({
+		queryKey: ["projects", projectId, "tasks", "col"],
+		type: "active",
+	});
+	const rows = new Map<string, Task>();
+	for (const row of view.extraRows ?? []) rows.set(row.id, row);
+	for (const q of columns) {
+		const data = q.state.data as { items?: Task[] } | undefined;
+		for (const row of data?.items ?? []) rows.set(row.id, row);
+	}
+
+	const sumField = view.sumField === "count" ? undefined : view.sumField;
+	const count = new Map<string, number>();
+	const sum = new Map<string, number>();
+	const add = (into: Map<string, number>, key: string, n: number) =>
+		into.set(key, (into.get(key) ?? 0) + n);
+	for (const before of rows.values()) {
+		const [after] = patch([before]);
+		if (after === before) continue;
+		for (const [task, sign] of [
+			[before, -1],
+			[after, 1],
+		] as const) {
+			if (!task) continue;
+			for (const key of view.columnsOf(task)) {
+				add(count, key, sign);
+				if (sumField) add(sum, key, sign * summed(task, sumField));
+			}
+		}
+	}
+
+	for (const q of columns) {
+		const key = String(q.queryKey[4]);
+		const counted = count.get(key) ?? 0;
+		const added = sum.get(key) ?? 0;
+		if (counted === 0 && added === 0) continue;
+		const held = pendingByClient.get(queryClient)?.totals;
+		queryClient.setQueryData(q.queryKey, (old: unknown) => {
+			if (!isRecord(old)) return old;
+			const next = { ...old };
+			if (typeof old.total_count === "number") {
+				next.total_count = Math.max(0, old.total_count + counted);
+			}
+			if (typeof old.field_sum === "number") {
+				next.field_sum = old.field_sum + added;
+			}
+			held?.set(q.queryHash, {
+				total_count: next.total_count,
+				field_sum: next.field_sum,
+			});
+			return next;
+		});
+	}
+}
+
+// Unlike isStaleSnapshot, an equal version is not newer: a mutation's own
+// response is applied over the copy it was computed from.
+function isNewer(copy: object, than: object): boolean {
+	const have = (copy as { version?: unknown }).version;
+	const got = (than as { version?: unknown }).version;
+	return typeof have === "number" && typeof got === "number" && have > got;
+}
+
+/** Writes tasks as a mutation returned them into the cache. */
+export async function applySavedTasks(
+	queryClient: QueryClient,
+	projectId: string,
+	tasks: readonly Task[],
+): Promise<void> {
+	if (tasks.length === 0) return;
+	const byId = new Map<string, Record<string, unknown>>(
+		tasks.map((task) => [task.id, { ...task }]),
+	);
+	for (const task of tasks) {
+		const queryKey = ["projects", projectId, "tasks", task.id];
+		void queryClient.cancelQueries({ queryKey, exact: true });
+		// A newer copy, from a refetch or a live change, is left alone.
+		queryClient.setQueryData(queryKey, (old: unknown) =>
+			isRecord(old) && isNewer(old, task)
+				? old
+				: withPending(queryClient, task),
+		);
+	}
+	await patchTaskRows(queryClient, projectId, (row) => {
+		const saved = byId.get(row.id as string);
+		if (!saved) return row;
+		// Only a copy that is newer than the response is left alone.
+		if (isNewer(row, saved)) return row;
+		return withPending(queryClient, mergeTask(row, saved));
+	});
+}
+
+/** Takes deleted tasks out of every cached list. */
+export async function applyDeletedTasks(
+	queryClient: QueryClient,
+	projectId: string,
+	taskIds: readonly string[],
+): Promise<void> {
+	if (taskIds.length === 0) return;
+	const gone = new Set(taskIds);
+	await patchTaskRows(queryClient, projectId, (row) =>
+		gone.has(row.id as string) ? null : row,
+	);
+}
+
+// ── Changes still being saved ────────────────────────────────────────────────
+//
+// An edit is shown as soon as it is made and taken back only if saving fails.
+// Until the server answers, whatever else writes the cache (a refetch, the
+// response to an earlier edit) has the pending edits applied on top of it.
+
+type Row = Record<string, unknown>;
+
+interface PendingTasks {
+	changes: Map<string, Row[]>;
+	/** The column totals as adjusted for these edits, by query hash: a refetch
+	 *  answered before the save would put the old ones back. */
+	totals: Map<string, Row>;
+	unsubscribe: () => void;
+}
+
+const pendingByClient = new WeakMap<QueryClient, PendingTasks>();
+
+const same = (a: unknown, b: unknown) =>
+	JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+// A row with an edit's fields applied, or the row itself when they already are.
+// The description is left to the editor that owns it.
+function withChanges(row: Row, changes: Row): Row {
+	let next: Row | null = null;
+	for (const [field, given] of Object.entries(changes)) {
+		if (given === undefined || field === "description") continue;
+		let key = field;
+		let value = given;
+		if (field === "custom_fields") {
+			value = { ...(row.custom_fields as Row), ...(given as Row) };
+		} else if (field === "add_assignee_ids") {
+			key = "assignee_ids";
+			value = [
+				...new Set([
+					...((row.assignee_ids as string[] | undefined) ?? []),
+					...(given as string[]),
+				]),
+			];
+		}
+		if (same(row[key], value)) continue;
+		next ??= { ...row };
+		next[key] = value;
+		// The embedded people follow their ids.
+		if (key === "assignee_ids") delete next.assignees;
+		if (key === "reporter_id") delete next.reporter;
+	}
+	return next ?? row;
+}
+
+function withPending(queryClient: QueryClient, row: object): Row {
+	const changes = pendingByClient
+		.get(queryClient)
+		?.changes.get((row as Row).id as string);
+	return (changes ?? []).reduce(withChanges, row as Row);
+}
+
+function watchRefetches(queryClient: QueryClient) {
+	return queryClient.getQueryCache().subscribe((event) => {
+		if (event.type !== "updated" || event.action.type !== "success") return;
+		// Writes made here, not an answer from the server.
+		if (event.action.manual) return;
+		const key = event.query.queryKey;
+		const overlay = (row: Row) => withPending(queryClient, row);
+		// Edits may be pending in any project: each list is read as its own.
+		if (isTaskListKey(key, String(key[1]))) {
+			const data = event.query.state.data;
+			let next = mapRows(data, overlay);
+			const totals = pendingByClient
+				.get(queryClient)
+				?.totals.get(event.query.queryHash);
+			if (totals && isRecord(next)) next = { ...next, ...totals };
+			if (next !== data) queryClient.setQueryData(key, next);
+		} else if (key[2] === "tasks" && key.length === 4) {
+			const data = event.query.state.data;
+			if (!isRecord(data)) return;
+			const next = overlay(data);
+			if (next !== data) queryClient.setQueryData(key, next);
+		}
+	});
+}
+
+export interface TaskChange {
+	/** The server saved these: show them as it returned them. */
+	commit: (saved: readonly Task[]) => void;
+	/** Saving failed: take the edit back (for all its tasks, or some). */
+	rollback: (taskIds?: readonly string[]) => void;
+}
+
+/** Shows edits to tasks at once, ahead of the request that saves them. */
+export function beginTaskChange(
+	queryClient: QueryClient,
+	projectId: string,
+	edits: ReadonlyMap<string, object>,
+): TaskChange {
+	let pending = pendingByClient.get(queryClient);
+	if (!pending) {
+		pending = {
+			changes: new Map(),
+			totals: new Map(),
+			unsubscribe: watchRefetches(queryClient),
+		};
+		pendingByClient.set(queryClient, pending);
+	}
+	const open = new Set(edits.keys());
+	for (const [id, edit] of edits) {
+		pending.changes.set(id, [...(pending.changes.get(id) ?? []), edit as Row]);
+	}
+
+	// Each task as it was, to go back to.
+	const before = new Map<string, Row>();
+	const apply = (row: Row) => {
+		const edit = edits.get(row.id as string) as Row | undefined;
+		if (!edit) return row;
+		const next = withChanges(row, edit);
+		if (next !== row && !before.has(row.id as string)) {
+			before.set(row.id as string, row);
+		}
+		return next;
+	};
+	for (const id of edits.keys()) {
+		const queryKey = ["projects", projectId, "tasks", id];
+		void queryClient.cancelQueries({ queryKey, exact: true });
+		queryClient.setQueryData(queryKey, (old: unknown) =>
+			isRecord(old) ? apply(old) : old,
+		);
+	}
+	void patchTaskRows(queryClient, projectId, apply, { askAgain: false });
+
+	const settle = (ids: readonly string[]) => {
+		const settled = ids.filter((id) => open.delete(id));
+		const current = pendingByClient.get(queryClient);
+		if (!current) return settled;
+		for (const id of settled) {
+			const left = (current.changes.get(id) ?? []).filter(
+				(c) => c !== edits.get(id),
+			);
+			if (left.length > 0) current.changes.set(id, left);
+			else current.changes.delete(id);
+		}
+		if (current.changes.size === 0) {
+			current.unsubscribe();
+			pendingByClient.delete(queryClient);
+		}
+		return settled;
+	};
+
+	return {
+		commit: (saved) => {
+			settle([...open]);
+			void applySavedTasks(queryClient, projectId, saved);
+		},
+		rollback: (taskIds) => {
+			const failed = new Set(settle(taskIds ?? [...open]));
+			if (failed.size === 0) return;
+			// Only fields that still show this edit go back.
+			const undo = (row: Row) => {
+				const id = row.id as string;
+				const was = before.get(id);
+				if (!failed.has(id) || !was) return row;
+				const shown = withChanges(was, edits.get(id) as Row);
+				const next = { ...row };
+				for (const key of Object.keys(shown)) {
+					if (same(shown[key], was[key]) || !same(row[key], shown[key])) {
+						continue;
+					}
+					next[key] = was[key];
+					if (key === "assignee_ids") next.assignees = was.assignees;
+					if (key === "reporter_id") next.reporter = was.reporter;
+				}
+				return withPending(queryClient, next);
+			};
+			for (const id of failed) {
+				queryClient.setQueryData(
+					["projects", projectId, "tasks", id],
+					(old: unknown) => (isRecord(old) ? undo(old) : old),
+				);
+			}
+			void patchTaskRows(queryClient, projectId, undo);
+			void queryClient.invalidateQueries({
+				predicate: (q) =>
+					isTaskListKey(q.queryKey, projectId) ||
+					(q.queryKey[2] === "tasks" && failed.has(q.queryKey[3] as string)),
+			});
+		},
+	};
+}
+
+/** beginTaskChange around the request that saves one task. */
+export async function saveTaskOptimistically(
+	queryClient: QueryClient,
+	projectId: string,
+	taskId: string,
+	edit: object,
+	request: () => Promise<Task>,
+): Promise<Task> {
+	const change = beginTaskChange(
+		queryClient,
+		projectId,
+		new Map([[taskId, edit]]),
+	);
+	try {
+		const saved = await request();
+		change.commit([saved]);
+		return saved;
+	} catch (err) {
+		change.rollback();
+		throw err;
+	}
 }
 
 // ── Sprints ──────────────────────────────────────────────────────────────────
