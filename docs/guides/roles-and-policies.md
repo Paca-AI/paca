@@ -61,7 +61,7 @@ Unknown fields are rejected.
 | `project.members` | `read` `write` | Project team |
 | `project.activities` | `read` | The project activity log |
 | `project` | `export` | Exporting a project |
-| `tasks` | `read` `write` | Tasks, comments, task links |
+| `tasks` | `read` `write` `comment` `delete` | Tasks: `write` creates and edits them, their attachments and links; `comment` adds comments and changes your own; `delete` deletes tasks |
 | `project.settings.task_types` / `task_statuses` / `custom_fields` | `write` | Editing the project's task schema |
 | `sprints` `views` `docs` `workflows` | `read` `write` | Sprints, views, documents, automations |
 | `annotations` | `read` `write` `resolve` | Page annotations |
