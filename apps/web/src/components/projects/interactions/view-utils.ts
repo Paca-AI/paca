@@ -8,6 +8,7 @@ import {
 	type Sprint,
 	type Task,
 	type TaskListResult,
+	type ViewConfig,
 	type ViewLayout,
 } from "@/lib/interaction-api";
 import type {
@@ -444,6 +445,20 @@ export const BUILTIN_COLUMN_BY = [
 	{ key: "reporter", labelKey: "viewUtils.columnBy.reporter" },
 	{ key: "tags", labelKey: "viewUtils.columnBy.tags" },
 ] as const satisfies { key: string; labelKey: string }[];
+
+/**
+ * A view's config as a user who may not read the sprints sees it. Columns by
+ * sprint are built from the project's sprint list, which that user cannot
+ * load, so they would show only the tasks in no sprint: the view is grouped
+ * by status instead. Only what is shown changes; the saved config stays.
+ */
+export function withoutSprintColumns(
+	config: ViewConfig | undefined,
+): ViewConfig | undefined {
+	return config?.column_by === "sprint"
+		? { ...config, column_by: "status" }
+		: config;
+}
 
 export const BUILTIN_SORT_BY = [
 	{ key: "manual", labelKey: "viewUtils.sortBy.manual" },

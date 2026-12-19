@@ -54,6 +54,9 @@ export interface QuickFilterAvailability {
 	columnBy: string;
 	/** The page the view is on. */
 	context: "sprint" | "backlog" | "timeline" | string;
+	/** Whether the user may read the sprints, which the sprint filter lists.
+	 *  Unset counts as yes. */
+	canReadSprints?: boolean;
 	/**
 	 * The keys of the project's custom fields, once they are loaded. Left unset
 	 * while loading, so a saved custom field is not mistaken for a deleted one.
@@ -67,21 +70,28 @@ export interface QuickFilterAvailability {
  *  - A view grouped by assignee, type, sprint or a custom field already splits
  *    that field across its groups, and the group picks the value.
  *  - The timeline lists the epics themselves, which sit under no epic.
- *  - A sprint page already is one sprint.
+ *  - A sprint page already is one sprint, and a user who may not read the
+ *    sprints has none to pick.
  *  - A custom field that has since been deleted has nothing to filter on.
  * When none of the saved fields is left (say the view saved only a custom field
  * that was then deleted) the default set stands in, so the bar is never empty.
  */
 export function availableQuickFilterFields(
 	saved: string[] | undefined,
-	{ columnBy, context, customFieldKeys }: QuickFilterAvailability,
+	{
+		columnBy,
+		context,
+		canReadSprints = true,
+		customFieldKeys,
+	}: QuickFilterAvailability,
 ): string[] {
 	const usable = (key: string): boolean => {
 		switch (key) {
 			case "assignee":
 			case "type":
+				return columnBy !== key;
 			case "sprint":
-				return columnBy !== key && !(key === "sprint" && context === "sprint");
+				return columnBy !== key && context !== "sprint" && canReadSprints;
 			case "epic":
 				return context !== "timeline";
 			default: {

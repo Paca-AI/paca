@@ -161,6 +161,15 @@ describe("availableQuickFilterFields", () => {
 		).not.toContain("cf:team");
 	});
 
+	it("leaves out sprint for a user who may not read the sprints", () => {
+		expect(
+			availableQuickFilterFields(everything, {
+				...backlog,
+				canReadSprints: false,
+			}),
+		).not.toContain("sprint");
+	});
+
 	it("keeps sprint on the backlog and the timeline, but not on a sprint page", () => {
 		expect(availableQuickFilterFields(everything, backlog)).toContain("sprint");
 		expect(

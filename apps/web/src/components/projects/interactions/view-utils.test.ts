@@ -23,6 +23,7 @@ import {
 	keepPreviousDataOnPageSizeChangeOnly,
 	resolveCustomFieldFilters,
 	resolveSelectedTask,
+	withoutSprintColumns,
 } from "./view-utils";
 
 const PROJECT_ID = "proj-1";
@@ -419,5 +420,23 @@ describe("resolveCustomFieldFilters", () => {
 			),
 		).toBeUndefined();
 		expect(resolveCustomFieldFilters(undefined, fields)).toBeUndefined();
+	});
+});
+
+describe("withoutSprintColumns", () => {
+	it("groups a view by status in place of sprints", () => {
+		const config = { column_by: "sprint", sort_by: "manual" };
+		expect(withoutSprintColumns(config)).toEqual({
+			column_by: "status",
+			sort_by: "manual",
+		});
+		// The saved config is left alone.
+		expect(config.column_by).toBe("sprint");
+	});
+
+	it("keeps every other grouping as it is", () => {
+		const config = { column_by: "assignee" };
+		expect(withoutSprintColumns(config)).toBe(config);
+		expect(withoutSprintColumns(undefined)).toBeUndefined();
 	});
 });

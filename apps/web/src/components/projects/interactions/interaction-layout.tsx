@@ -49,6 +49,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
+import { usePermissions } from "@/hooks/use-permissions";
+import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	ApiErrorCode,
 	getApiErrorCode,
@@ -98,6 +100,7 @@ import {
 	type ViewsContext,
 	viewsByContextQueryOptions,
 } from "@/lib/interaction-api";
+import { interactionPageAccess } from "@/lib/interaction-page-access";
 import type { PluginRegistration } from "@/lib/plugin-api";
 import { usePluginAccess } from "@/lib/plugins/access";
 import { RemoteComponent } from "@/lib/plugins/loader";
@@ -162,6 +165,7 @@ import {
 	syncTaskIdSearchParam,
 	type TaskFieldUpdate,
 	type ViewContext,
+	withoutSprintColumns,
 } from "./view-utils";
 
 // ── Loading skeletons ─────────────────────────────────────────────────────────
@@ -317,7 +321,7 @@ export function InteractionLayout({
 	canDelete,
 	canComment,
 	canManageViews,
-	canManageSprints,
+	canManageSprints: canWriteSprints,
 	onTaskClick,
 	sprintId,
 	context,
@@ -327,6 +331,23 @@ export function InteractionLayout({
 	const qc = useQueryClient();
 	const navigate = useNavigate();
 	const router = useRouter({ warn: false });
+
+	// The backlog and the Timeline are open without sprints:read (they read
+	// views and tasks), so what they show of the sprints is left out for a
+	// user who may not read them: every sprint request would be refused.
+	// Until the user's actions are known, the sprints count as readable, so a
+	// view grouped by sprint does not flash grouped by status.
+	const { hasPermission, isLoading: globalActionsLoading } = usePermissions();
+	const { hasProjectPermission, isLoading: projectActionsLoading } =
+		useProjectPermissions(projectId);
+	const canReadSprints =
+		globalActionsLoading ||
+		projectActionsLoading ||
+		interactionPageAccess(
+			(action) => hasPermission(action) || hasProjectPermission(action),
+		).sprints;
+	// Creating a sprint first counts the sprints to name it.
+	const canManageSprints = canWriteSprints && canReadSprints;
 
 	const { data: project } = useQuery(projectQueryOptions(projectId));
 	const taskIdPrefix = project?.task_id_prefix ?? "";
@@ -562,7 +583,12 @@ export function InteractionLayout({
 	);
 	const [renameOpen, setRenameOpen] = useState(false);
 	const [settingsOpen, setSettingsOpen] = useState(false);
-	const activeViewConfig = previewConfig ?? activeView?.config;
+	const shownViewConfig = previewConfig ?? activeView?.config;
+	const activeViewConfig = useMemo(
+		() =>
+			canReadSprints ? shownViewConfig : withoutSprintColumns(shownViewConfig),
+		[canReadSprints, shownViewConfig],
+	);
 	// The Gantt view draws "blocks" links as arrows unless the view hides them.
 	const showGanttDependencies =
 		activeView?.layout === "Gantt" &&
@@ -608,9 +634,12 @@ export function InteractionLayout({
 	// The open (active + planned) sprints: the groups when columns are by
 	// sprint, and what Start Sprint checks for another active sprint. Further
 	// pages load on demand via sprintsPagination.
-	const openSprintsQuery = useInfiniteQuery(
-		sprintsInfiniteQueryOptions(projectId, { status: ["active", "planned"] }),
-	);
+	const openSprintsQuery = useInfiniteQuery({
+		...sprintsInfiniteQueryOptions(projectId, {
+			status: ["active", "planned"],
+		}),
+		enabled: canReadSprints,
+	});
 	const sprints = useMemo(
 		() => openSprintsQuery.data?.pages.flatMap((p) => p.items) ?? [],
 		[openSprintsQuery.data],
@@ -784,6 +813,7 @@ export function InteractionLayout({
 			availableQuickFilterFields(activeViewConfig?.quick_filters, {
 				columnBy,
 				context,
+				canReadSprints,
 				customFieldKeys: customFieldsLoaded
 					? customFields.map((cf) => cf.field_key)
 					: undefined,
@@ -792,6 +822,7 @@ export function InteractionLayout({
 			activeViewConfig?.quick_filters,
 			columnBy,
 			context,
+			canReadSprints,
 			customFields,
 			customFieldsLoaded,
 		],
