@@ -38,6 +38,14 @@ const (
 
 	ActionTasksRead  Action = "tasks:read"
 	ActionTasksWrite Action = "tasks:write"
+	// ActionTasksDelete gates deleting tasks, one or in bulk. It is separate
+	// from write so a role can file and edit tasks without being able to
+	// remove them and their history.
+	ActionTasksDelete Action = "tasks:delete"
+	// ActionTasksComment gates adding a comment to a task, and editing and
+	// deleting one's own. It is separate from write so a role can discuss
+	// tasks it may not edit.
+	ActionTasksComment Action = "tasks:comment"
 
 	// Project task schema: redefining task types, statuses and custom fields
 	// (distinct from editing task content, which is tasks:write).
@@ -134,7 +142,7 @@ func BuiltinActions() []Action {
 		ActionProjectsRead, ActionProjectsWrite, ActionProjectsCreate, ActionProjectsDelete,
 		ActionProjectMembersRead, ActionProjectMembersWrite,
 		ActionProjectActivitiesRead, ActionProjectExport,
-		ActionTasksRead, ActionTasksWrite,
+		ActionTasksRead, ActionTasksWrite, ActionTasksDelete, ActionTasksComment,
 		ActionProjectSettingsTaskTypesWrite, ActionProjectSettingsTaskStatusesWrite, ActionProjectSettingsCustomFieldsWrite,
 		ActionSprintsRead, ActionSprintsWrite, ActionViewsRead, ActionViewsWrite, ActionDocsRead, ActionDocsWrite, ActionDocsLock, ActionFilesRead, ActionFilesWrite,
 		ActionAgentsRead, ActionAgentsWrite, ActionConversationsRead, ActionConversationsWrite,

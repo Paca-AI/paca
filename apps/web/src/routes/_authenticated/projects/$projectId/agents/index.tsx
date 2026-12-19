@@ -4,17 +4,19 @@ import {
 	useQuery,
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Bot, Plus, Search } from "lucide-react";
+import { Bot, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentCard } from "@/components/projects/agents/agent-card";
+import { AgentsEmptyState } from "@/components/projects/agents/agents-empty-state";
+import { AgentsPageHeader } from "@/components/projects/agents/agents-page-header";
 import {
 	AcpSetupDialog,
 	CreateAgentDialog,
 } from "@/components/projects/agents/create-agent-dialog";
+import { ImportBundleDialog } from "@/components/projects/agents/import-bundle-dialog";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanAssignProjectRole } from "@/hooks/use-can-assign-project-role";
@@ -108,6 +110,7 @@ function AgentsPage() {
 	const noPermission =
 		!isPermissionsLoading && (!canRead || (isError && isForbiddenError(error)));
 	const [createOpen, setCreateOpen] = useState(create);
+	const [importOpen, setImportOpen] = useState(false);
 	const [acpSetupAgent, setAcpSetupAgent] = useState<Agent | null>(null);
 	const [acpSetupToken, setAcpSetupToken] = useState<AcpBridgeToken | null>(
 		null,
@@ -131,38 +134,13 @@ function AgentsPage() {
 	return (
 		<div className="flex flex-col">
 			{/* Header */}
-			<div className="relative overflow-hidden border-b border-border/50">
-				<div
-					className="pointer-events-none absolute inset-0 opacity-50"
-					style={{
-						backgroundImage:
-							"radial-gradient(circle, color-mix(in oklch, var(--color-primary) 12%, transparent) 1px, transparent 1px)",
-						backgroundSize: "20px 20px",
-						maskImage:
-							"radial-gradient(ellipse 70% 100% at 0% 0%, black 20%, transparent 70%)",
-					}}
-				/>
-				<div className="relative flex items-end justify-between px-6 py-8">
-					<div>
-						<h1 className="font-[Syne] text-2xl font-bold tracking-tight">
-							{t("agents.page.title")}
-						</h1>
-						<p className="mt-1 text-sm text-muted-foreground">
-							{project?.name} · {t("agents.page.subtitle")}
-						</p>
-					</div>
-					{canCreate ? (
-						<Button
-							size="sm"
-							className="gap-1.5 shadow-sm shadow-primary/20"
-							onClick={() => setCreateOpen(true)}
-						>
-							<Plus className="size-3.5" />
-							{t("agents.page.newAgent")}
-						</Button>
-					) : null}
-				</div>
-			</div>
+			<AgentsPageHeader
+				projectName={project?.name}
+				canCreate={canCreate}
+				canImport={canCreate && canRead}
+				onCreate={() => setCreateOpen(true)}
+				onImport={() => setImportOpen(true)}
+			/>
 
 			{/* Content */}
 			<div className="p-6">
@@ -180,25 +158,10 @@ function AgentsPage() {
 						))}
 					</div>
 				) : agents.length === 0 && !debouncedAgentSearch.trim() ? (
-					<div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
-						<div className="flex size-16 items-center justify-center rounded-2xl bg-muted/50">
-							<Bot className="size-8 text-muted-foreground/90" />
-						</div>
-						<div>
-							<p className="font-medium text-sm">
-								{t("agents.page.empty.title")}
-							</p>
-							<p className="text-xs text-muted-foreground mt-1 max-w-xs">
-								{t("agents.page.empty.description")}
-							</p>
-						</div>
-						{canCreate && (
-							<Button size="sm" onClick={() => setCreateOpen(true)}>
-								<Plus className="size-4 mr-1.5" />
-								{t("agents.page.empty.createFirstAgent")}
-							</Button>
-						)}
-					</div>
+					<AgentsEmptyState
+						canCreate={canCreate}
+						onCreate={() => setCreateOpen(true)}
+					/>
 				) : (
 					<>
 						<div className="relative mb-4 max-w-sm">
@@ -244,6 +207,11 @@ function AgentsPage() {
 					setAcpSetupToken(token);
 					setAcpSetupKey(mcpKey);
 				}}
+			/>
+			<ImportBundleDialog
+				projectId={projectId}
+				open={importOpen}
+				onOpenChange={setImportOpen}
 			/>
 			<AcpSetupDialog
 				projectId={projectId}

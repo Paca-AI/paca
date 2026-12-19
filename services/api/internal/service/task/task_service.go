@@ -408,9 +408,20 @@ func (s *Service) checkParentInProject(ctx context.Context, projectID, parentID 
 // entity of projectID. Missing and foreign ids give the same error, so the
 // response cannot be used to probe ids that exist elsewhere. Nil/empty
 // arguments are skipped.
-func (s *Service) checkRefsInProject(ctx context.Context, projectID uuid.UUID, sprintID, taskTypeID *uuid.UUID, assigneeIDs []uuid.UUID) error {
-	if taskTypeID != nil {
-		tt, err := s.repo.FindTaskTypeByID(ctx, *taskTypeID)
+type taskRefs struct {
+	sprintID    *uuid.UUID
+	taskTypeID  *uuid.UUID
+	statusID    *uuid.UUID
+	reporterID  *uuid.UUID
+	assigneeIDs []uuid.UUID
+}
+
+// checkRefsInProject verifies that optional references supplied on a task write
+// belong to projectID, returning ErrTaskRefNotInProject for both missing and
+// foreign IDs so callers cannot probe across projects.
+func (s *Service) checkRefsInProject(ctx context.Context, projectID uuid.UUID, refs taskRefs) error {
+	if refs.taskTypeID != nil {
+		tt, err := s.repo.FindTaskTypeByID(ctx, *refs.taskTypeID)
 		if errors.Is(err, taskdom.ErrTypeNotFound) {
 			return taskdom.ErrTaskRefNotInProject
 		}
@@ -421,8 +432,20 @@ func (s *Service) checkRefsInProject(ctx context.Context, projectID uuid.UUID, s
 			return taskdom.ErrTaskRefNotInProject
 		}
 	}
-	if sprintID != nil && s.sprints != nil {
-		sp, err := s.sprints.FindSprintByID(ctx, *sprintID)
+	if refs.statusID != nil {
+		st, err := s.repo.FindTaskStatusByID(ctx, *refs.statusID)
+		if errors.Is(err, taskdom.ErrStatusNotFound) {
+			return taskdom.ErrTaskRefNotInProject
+		}
+		if err != nil {
+			return err
+		}
+		if st.ProjectID != projectID {
+			return taskdom.ErrTaskRefNotInProject
+		}
+	}
+	if refs.sprintID != nil && s.sprints != nil {
+		sp, err := s.sprints.FindSprintByID(ctx, *refs.sprintID)
 		if errors.Is(err, sprintdom.ErrSprintNotFound) {
 			return taskdom.ErrTaskRefNotInProject
 		}
@@ -434,7 +457,19 @@ func (s *Service) checkRefsInProject(ctx context.Context, projectID uuid.UUID, s
 		}
 	}
 	if s.members != nil {
-		for _, id := range assigneeIDs {
+		if refs.reporterID != nil {
+			m, err := s.members.FindMemberByID(ctx, *refs.reporterID)
+			if errors.Is(err, projectdom.ErrMemberNotFound) {
+				return taskdom.ErrTaskRefNotInProject
+			}
+			if err != nil {
+				return err
+			}
+			if m.ProjectID != projectID {
+				return taskdom.ErrTaskRefNotInProject
+			}
+		}
+		for _, id := range refs.assigneeIDs {
 			m, err := s.members.FindMemberByID(ctx, id)
 			if errors.Is(err, projectdom.ErrMemberNotFound) {
 				return taskdom.ErrTaskRefNotInProject
@@ -452,16 +487,21 @@ func (s *Service) checkRefsInProject(ctx context.Context, projectID uuid.UUID, s
 
 // checkUpdateRefs applies checkRefsInProject to the references an update
 // changes. A value the task already holds is left alone, so a task that
-// references a since-removed member or sprint can still be edited.
+// references a since-removed member, status, or sprint can still be edited.
 func (s *Service) checkUpdateRefs(ctx context.Context, t *taskdom.Task, in taskdom.UpdateTaskInput) error {
-	var sprintID, typeID *uuid.UUID
+	var refs taskRefs
 	if in.SprintID != nil && *in.SprintID != nil && !sameID(t.SprintID, *in.SprintID) {
-		sprintID = *in.SprintID
+		refs.sprintID = *in.SprintID
 	}
 	if in.TaskTypeID != nil && *in.TaskTypeID != nil && !sameID(t.TaskTypeID, *in.TaskTypeID) {
-		typeID = *in.TaskTypeID
+		refs.taskTypeID = *in.TaskTypeID
 	}
-	var assignees []uuid.UUID
+	if in.StatusID != nil && *in.StatusID != nil && !sameID(t.StatusID, *in.StatusID) {
+		refs.statusID = *in.StatusID
+	}
+	if in.ReporterID != nil && *in.ReporterID != nil && !sameID(t.ReporterID, *in.ReporterID) {
+		refs.reporterID = *in.ReporterID
+	}
 	if in.AssigneeIDs != nil {
 		held := make(map[uuid.UUID]bool, len(t.AssigneeIDs))
 		for _, id := range t.AssigneeIDs {
@@ -469,11 +509,11 @@ func (s *Service) checkUpdateRefs(ctx context.Context, t *taskdom.Task, in taskd
 		}
 		for _, id := range *in.AssigneeIDs {
 			if !held[id] {
-				assignees = append(assignees, id)
+				refs.assigneeIDs = append(refs.assigneeIDs, id)
 			}
 		}
 	}
-	return s.checkRefsInProject(ctx, t.ProjectID, sprintID, typeID, assignees)
+	return s.checkRefsInProject(ctx, t.ProjectID, refs)
 }
 
 func sameID(current, next *uuid.UUID) bool {
@@ -512,6 +552,12 @@ func (s *Service) SumTaskField(ctx context.Context, projectID uuid.UUID, filter 
 // project — see taskdom.Repository.ListDistinctTags.
 func (s *Service) ListDistinctTags(ctx context.Context, projectID uuid.UUID) ([]string, error) {
 	return s.repo.ListDistinctTags(ctx, projectID)
+}
+
+// ListTaskView returns a view's cells. The dimensions' custom field types are
+// resolved by the caller, as for ListTasks' group.
+func (s *Service) ListTaskView(ctx context.Context, projectID uuid.UUID, q taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return s.repo.ListTaskView(ctx, projectID, q)
 }
 
 // ListGroupColumns returns the columns of a group-by dimension — see
@@ -593,7 +639,13 @@ func (s *Service) CreateTask(ctx context.Context, in taskdom.CreateTaskInput) (*
 		return nil, taskdom.ErrTaskTitleInvalid
 	}
 
-	if err := s.checkRefsInProject(ctx, in.ProjectID, in.SprintID, in.TaskTypeID, in.AssigneeIDs); err != nil {
+	if err := s.checkRefsInProject(ctx, in.ProjectID, taskRefs{
+		sprintID:    in.SprintID,
+		taskTypeID:  in.TaskTypeID,
+		statusID:    in.StatusID,
+		reporterID:  in.ReporterID,
+		assigneeIDs: in.AssigneeIDs,
+	}); err != nil {
 		return nil, err
 	}
 

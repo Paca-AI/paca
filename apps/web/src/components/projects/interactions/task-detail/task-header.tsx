@@ -25,6 +25,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
+import { applyDeletedTasks } from "@/lib/cache-patch";
 import { copyToClipboard } from "@/lib/clipboard";
 import { formatDate } from "@/lib/format-date";
 import type { Task } from "@/lib/interaction-api";
@@ -68,7 +69,8 @@ export function TaskHeader({
 			return deleteTask(projectId, task.id);
 		},
 		onSuccess: () => {
-			if (projectId) {
+			if (projectId && task) {
+				void applyDeletedTasks(qc, projectId, [task.id]);
 				qc.invalidateQueries({
 					queryKey: ["projects", projectId],
 					predicate: (q) => {

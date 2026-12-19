@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +40,8 @@ type fakeTaskSvc struct {
 	lastAssignedMemberIDs []uuid.UUID
 	lastWaitingProjectIDs []uuid.UUID
 	lastColumnsBy         string
+	lastView              taskdom.ViewQuery
+	viewCells             []taskdom.ViewCell
 	tags                  []string
 }
 
@@ -461,14 +464,14 @@ func (f *fakeActivitySvc) AddComment(_ context.Context, in taskdom.AddCommentInp
 	return a, nil
 }
 
-func (f *fakeActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*taskdom.Activity, error) {
+func (f *fakeActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.UUID, taskID uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*taskdom.Activity, error) {
 	if fakeIsContentEmpty(content) || !fakeIsContentTypeValid(content) {
 		return nil, taskdom.ErrCommentContentInvalid
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	a, ok := f.activities[id]
-	if !ok {
+	if !ok || a.TaskID != taskID {
 		return nil, taskdom.ErrActivityNotFound
 	}
 	if a.ActivityType != taskdom.ActivityTypeComment {
@@ -483,11 +486,11 @@ func (f *fakeActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.
 	return &cp, nil
 }
 
-func (f *fakeActivitySvc) DeleteComment(_ context.Context, id uuid.UUID, _ uuid.UUID, actorID uuid.UUID) error {
+func (f *fakeActivitySvc) DeleteComment(_ context.Context, id uuid.UUID, _ uuid.UUID, taskID uuid.UUID, actorID uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	a, ok := f.activities[id]
-	if !ok {
+	if !ok || a.TaskID != taskID {
 		return taskdom.ErrActivityNotFound
 	}
 	if a.ActivityType != taskdom.ActivityTypeComment {
@@ -577,6 +580,7 @@ func buildTaskHandlerRouterWithActivity(svc *fakeTaskSvc, actSvc *fakeActivitySv
 		r.Get("/tasks", h.ListTasks)
 		r.Get("/tasks/count", h.CountTasks)
 		r.Get("/tasks/columns", h.ListTaskColumns)
+		r.Get("/tasks/view", h.GetTaskView)
 		r.Get("/tasks/tags", h.ListTags)
 		r.Post("/tasks", h.CreateTask)
 		r.Post("/tasks/bulk-update", h.BulkUpdateTasks)
@@ -863,6 +867,28 @@ func TestTaskHandler_ListTasks_EpicFilterRejectsBadInput(t *testing.T) {
 		if w.Code != http.StatusBadRequest {
 			t.Fatalf("%s: expected 400, got %d: %s", query, w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestTaskHandler_ListTasks_ReporterIDs(t *testing.T) {
+	svc := newFakeTaskSvc()
+	r := buildTaskHandlerRouter(svc)
+	projectID := uuid.New()
+	reporter1 := uuid.New()
+	reporter2 := uuid.New()
+
+	w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks?reporter_ids=%s,%s", projectID, reporter1, reporter2), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	got := svc.lastFilter.ReporterIDs
+	if len(got) != 2 || got[0] != reporter1 || got[1] != reporter2 {
+		t.Fatalf("expected ReporterIDs=[%s %s], got %+v", reporter1, reporter2, got)
+	}
+
+	w = doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks?reporter_ids=nope", projectID), nil)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -2138,6 +2164,36 @@ func TestActivityHandler_UpdateAndDeleteComment(t *testing.T) {
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("delete comment: expected 204, got %d: %s", w.Code, w.Body.String())
 	}
+
+	// Wrong taskId must return 404 for both PATCH and DELETE.
+	w = doTaskRequestWithActor(r, http.MethodPost,
+		fmt.Sprintf("/projects/%s/tasks/%s/activities/comments", projectID, taskID),
+		map[string]any{"content": []map[string]any{{"type": "paragraph", "content": []map[string]any{{"type": "text", "text": "scoped"}}}}},
+		actorID,
+	)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("add second comment: expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	otherTaskID := uuid.New()
+	w = doTaskRequestWithActor(r, http.MethodPatch,
+		fmt.Sprintf("/projects/%s/tasks/%s/activities/comments/%s", projectID, otherTaskID, created.Data.ID),
+		map[string]any{"content": []map[string]any{{"type": "paragraph", "content": []map[string]any{{"type": "text", "text": "forged"}}}}},
+		actorID,
+	)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("update comment via wrong taskId: expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+	w = doTaskRequestWithActor(r, http.MethodDelete,
+		fmt.Sprintf("/projects/%s/tasks/%s/activities/comments/%s", projectID, otherTaskID, created.Data.ID),
+		nil,
+		actorID,
+	)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("delete comment via wrong taskId: expected 404, got %d: %s", w.Code, w.Body.String())
+	}
 }
 
 func TestActivityHandler_UpdateComment_Forbidden(t *testing.T) {
@@ -2455,6 +2511,11 @@ func TestTaskHandler_CreateTask_ReporterFromOtherProjectReturns400(t *testing.T)
 	}
 }
 
+func (f *fakeTaskSvc) ListTaskView(_ context.Context, _ uuid.UUID, q taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	f.lastView = q
+	return f.viewCells, nil
+}
+
 func (f *fakeTaskSvc) ListGroupColumns(_ context.Context, _ uuid.UUID, filter taskdom.TaskFilter, by string) ([]taskdom.GroupColumn, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -2488,6 +2549,80 @@ func TestTaskHandler_ListTasks_ParsesGroup(t *testing.T) {
 		w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks?%s", projectID, q), nil)
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("%s: expected 400, got %d: %s", q, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestTaskHandler_GetTaskView(t *testing.T) {
+	svc := newFakeTaskSvc()
+	first := &taskdom.Task{ID: uuid.New(), Title: "first", CreatedAt: time.Now()}
+	other := &taskdom.Task{ID: uuid.New(), Title: "other", CreatedAt: time.Now()}
+	svc.viewCells = []taskdom.ViewCell{
+		{Column: "c1", Swimlane: "1", Tasks: []*taskdom.Task{first}, Total: 3, FieldSum: 5},
+		{Column: "c1", Swimlane: "2", Tasks: []*taskdom.Task{other}, Total: 1, FieldSum: 2},
+	}
+	r := buildTaskHandlerRouter(svc)
+	projectID := uuid.New()
+	limits := url.QueryEscape(`[{"column":"c1","swimlane":"1","limit":5000}]`)
+
+	w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks/view?swimlane_by=importance&limit=1&sum_field=story_points&search=x&cell_limits=%s", projectID, limits), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	q := svc.lastView
+	if q.Column.By != "status" || q.Swimlane == nil || q.Swimlane.By != "importance" || q.Limit != 1 ||
+		q.SumField != "story_points" || q.Filter.Search == nil || q.Filter.Lane != nil || q.ColumnKeys != nil {
+		t.Fatalf("unexpected query %+v", q)
+	}
+	if got := q.CellLimits[taskdom.ViewCellKey{Column: "c1", Swimlane: "1"}]; got != 1000 {
+		t.Errorf("cell limit = %d, want it capped at 1000", got)
+	}
+	body := w.Body.String()
+	for _, want := range []string{`"key":"c1","total":4,"field_sum":7`, `"title":"first"`, `"title":"other"`, `"truncated":false`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body lacks %s: %s", want, body)
+		}
+	}
+	// Only the cell with more tasks than it returned has a next page.
+	if n := strings.Count(body, `"next_cursor":null`); n != 1 {
+		t.Errorf("cells without a next page = %d, want 1: %s", n, body)
+	}
+
+	for _, bad := range []string{"limit=0", "limit=201", "column_by=nope", "swimlane_by=nope", "cell_limits=x", "view_id=x"} {
+		w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks/view?%s", projectID, bad), nil)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%q: expected 400, got %d: %s", bad, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestTaskHandler_GetTaskView_DataColumns(t *testing.T) {
+	svc := newFakeTaskSvc()
+	r := buildTaskHandlerRouter(svc)
+
+	w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks/view?column_by=tags", uuid.New()), nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"key":"a"`) {
+		t.Fatalf("got %d %s", w.Code, w.Body.String())
+	}
+	if keys := svc.lastView.ColumnKeys; len(keys) < 2 || keys[0] != "__none" || keys[1] != "a" {
+		t.Errorf("column keys = %v, want the listed columns and __none", keys)
+	}
+}
+
+func TestTaskHandler_GetTaskView_Truncation(t *testing.T) {
+	svc := newFakeTaskSvc()
+	r := buildTaskHandlerRouter(svc)
+
+	// The fake lists too many assignees and only a few tags.
+	for query, want := range map[string][]string{
+		"column_by=assignee":                    {`"truncated":true`, `"swimlanes_truncated":false`},
+		"column_by=status&swimlane_by=assignee": {`"truncated":false`, `"swimlanes_truncated":true`},
+	} {
+		w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks/view?%s", uuid.New(), query), nil)
+		for _, field := range want {
+			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), field) {
+				t.Errorf("%s: want %s, got %d %.200s", query, field, w.Code, w.Body.String())
+			}
 		}
 	}
 }
@@ -2552,4 +2687,41 @@ func TestTaskHandler_ListTaskColumns_CustomFieldAndTruncation(t *testing.T) {
 	if n := strings.Count(w.Body.String(), `"key"`); n != taskdom.MaxGroupColumns {
 		t.Errorf("returned %d columns, want %d", n, taskdom.MaxGroupColumns)
 	}
+}
+
+func (f *fakeTaskSvc) DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	var deleted []uuid.UUID
+	for _, id := range ids {
+		if f.DeleteTask(ctx, projectID, id) == nil {
+			deleted = append(deleted, id)
+		}
+	}
+	return deleted, nil
+}
+
+func (f *fakeTaskSvc) UpdateTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID, in taskdom.UpdateTaskInput, add []uuid.UUID) ([]taskdom.BulkResult, error) {
+	out := make([]taskdom.BulkResult, len(ids))
+	for i, id := range ids {
+		out[i] = taskdom.BulkResult{TaskID: id}
+		before, err := f.GetTask(ctx, projectID, id)
+		if err != nil {
+			out[i].Err = err
+			continue
+		}
+		change := in
+		if len(add) > 0 {
+			merged := slices.Clone(before.AssigneeIDs)
+			for _, member := range add {
+				if !slices.Contains(merged, member) {
+					merged = append(merged, member)
+				}
+			}
+			change.AssigneeIDs = &merged
+		}
+		out[i].After, out[i].Err = f.UpdateTask(ctx, projectID, id, change)
+		if out[i].Err == nil {
+			out[i].Before = before
+		}
+	}
+	return out, nil
 }

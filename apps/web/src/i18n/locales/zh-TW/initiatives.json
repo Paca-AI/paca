@@ -1,7 +1,7 @@
 {
-	"title": "舉措",
+	"title": "倡議",
 	"subtitle": "由多個專案的工作共同推動的成果",
-	"noPermission": "你沒有權限存取舉措。",
+	"noPermission": "您沒有權限存取倡議。",
 	"loadError": "無法載入。",
 	"retry": "重試",
 	"loadMore": "載入更多",
@@ -41,7 +41,7 @@
 		"tasksDone": "{{total}} 個任務中的 {{done}} 個"
 	},
 	"list": {
-		"new": "新增舉措",
+		"new": "新增倡議",
 		"viewLabel": "檢視",
 		"views": {
 			"table": "表格",
@@ -50,20 +50,20 @@
 		"allStatuses": "所有狀態",
 		"anyOwner": "所有負責人",
 		"ownedByMe": "我負責的",
-		"empty": "尚無舉措",
-		"emptyHint": "舉措會將多個專案的史詩和任務連結到一個可衡量的成果。"
+		"empty": "尚無倡議",
+		"emptyHint": "倡議會將多個專案的 Epic 和任務連結到一個可衡量的成果。"
 	},
 	"timeline": {
-		"initiativeColumn": "舉措"
+		"initiativeColumn": "倡議"
 	},
 	"form": {
-		"createTitle": "新增舉措",
-		"titlePlaceholder": "舉措標題",
-		"submit": "建立舉措"
+		"createTitle": "新增倡議",
+		"titlePlaceholder": "倡議標題",
+		"submit": "建立倡議"
 	},
 	"detail": {
-		"notFound": "此舉措不存在，或你無法開啟。",
-		"back": "返回舉措清單",
+		"notFound": "此倡議不存在，或您無法開啟。",
+		"back": "返回倡議清單",
 		"editDescription": "編輯描述",
 		"addDescription": "新增描述",
 		"linkedWork": "連結的工作",
@@ -73,20 +73,20 @@
 		"noDescription": "尚無描述。"
 	},
 	"delete": {
-		"title": "刪除舉措？",
+		"title": "刪除倡議？",
 		"description": "「{{title}}」將被刪除。已連結的任務仍保留在各自的專案中。"
 	},
 	"work": {
 		"none": "尚無連結的工作",
-		"allHidden": "連結的工作位於你無法查看的位置。",
-		"partial": "部分連結的工作對你不可見，未列入統計。",
+		"allHidden": "連結的工作位於您無法查看的位置。",
+		"partial": "部分連結的工作對您不可見，未列入統計。",
 		"removeProject": "移除 {{name}}",
 		"removeProjectHint": "同時取消連結此專案的任務",
-		"removeProjectTitle": "從此舉措中移除 {{name}}？",
-		"removeProjectDescription": "其關聯任務也會取消關聯，包括你看不到的任務。任務仍保留在專案中。",
+		"removeProjectTitle": "從此倡議中移除 {{name}}？",
+		"removeProjectDescription": "其關聯任務也會取消關聯，包括您看不到的任務。任務仍保留在專案中。",
 		"chooseProject": "選擇專案",
 		"add": "新增工作",
-		"addHint": "連結史詩和任務。它們仍保留在各自的專案中。",
+		"addHint": "連結 Epic 和任務。它們仍保留在各自的專案中。",
 		"searchTasks": "搜尋任務",
 		"noResults": "找不到任務",
 		"linked": "已連結 {{title}}",
@@ -101,7 +101,7 @@
 		"listView": "清單",
 		"nothingInProject": "尚未連結此專案的工作",
 		"addFrom": "新增 {{name}} 的工作",
-		"startHint": "尚未連結任何工作。可從任何專案新增史詩或任務。"
+		"startHint": "尚未連結任何工作。可從任何專案新增 Epic 或任務。"
 	},
 	"actions": {
 		"cancel": "取消",

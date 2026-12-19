@@ -1649,6 +1649,36 @@ func TestViewService_SetUserViewConfig_RevertingToSharedValuesClearsOverride(t *
 	}
 }
 
+func TestViewService_SetUserViewConfig_EmptySlicesDoNotStoreNoopOverride(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeViewRepo()
+	svc := sprintsvc.NewViewService(repo, permissiveSprintRepo{}, permissiveTaskRepo{}, nil)
+
+	projectID := uuid.New()
+	view := seedProjectView(t, svc, projectID, sprintdom.ViewConfig{SortBy: "created"})
+	userA := uuid.New()
+
+	// JSON payloads commonly decode absent/empty arrays as non-nil empty slices.
+	got, err := svc.SetUserViewConfig(ctx, projectID, view.ID, userA, sprintdom.ViewConfig{
+		SortBy:           "created",
+		Fields:           []string{},
+		CollapsedColumns: []string{},
+	})
+	if err != nil {
+		t.Fatalf("SetUserViewConfig: %v", err)
+	}
+	if got.HasPersonalConfig {
+		t.Errorf("expected HasPersonalConfig=false when only empty slices differ from nil")
+	}
+	overrides, err := repo.GetUserViewConfigs(ctx, userA, []uuid.UUID{view.ID})
+	if err != nil {
+		t.Fatalf("GetUserViewConfigs: %v", err)
+	}
+	if cfg, ok := overrides[view.ID]; ok {
+		t.Errorf("expected no override row stored for empty slices, got %+v", cfg)
+	}
+}
+
 func TestViewService_ClearUserViewConfig_RemovesOverride(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeViewRepo()
@@ -1901,6 +1931,10 @@ func TestViewService_BulkMoveTasks_WrongProject_ReturnsNotFound(t *testing.T) {
 	}
 }
 
+func (permissiveTaskRepo) ListTaskView(_ context.Context, _ uuid.UUID, _ taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return nil, nil
+}
+
 func (permissiveTaskRepo) ListGroupColumns(_ context.Context, _ uuid.UUID, _ taskdom.TaskFilter, _, _ string) ([]taskdom.GroupColumn, error) {
 	return nil, nil
 }
@@ -2033,4 +2067,54 @@ func TestViewService_QuickFilters_IsPersonal(t *testing.T) {
 	if !reflect.DeepEqual(theirs[0].Config.QuickFilters, shared.QuickFilters) {
 		t.Errorf("userB sees %v, want the shared %v", theirs[0].Config.QuickFilters, shared.QuickFilters)
 	}
+}
+
+func (r permissiveTaskRepo) DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	var deleted []uuid.UUID
+	for _, id := range ids {
+		if t, err := r.FindTaskByID(ctx, id); err != nil || t.ProjectID != projectID {
+			continue
+		}
+		if err := r.DeleteTask(ctx, id); err != nil {
+			return nil, err
+		}
+		deleted = append(deleted, id)
+	}
+	return deleted, nil
+}
+
+func (r permissiveTaskRepo) UpdateTasksAtomic(ctx context.Context, ids []uuid.UUID, decide func(current *taskdom.Task) (*taskdom.Task, error)) (map[uuid.UUID]error, error) {
+	failed := map[uuid.UUID]error{}
+	for _, id := range ids {
+		if _, err := r.UpdateTaskAtomic(ctx, id, decide); err != nil {
+			failed[id] = err
+		}
+	}
+	return failed, nil
+}
+
+func (r permissiveTaskRepo) FindTaskProjectIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := map[uuid.UUID]uuid.UUID{}
+	for _, id := range ids {
+		if t, err := r.FindTaskByID(ctx, id); err == nil {
+			out[id] = t.ProjectID
+		}
+	}
+	return out, nil
+}
+
+func (r permissiveTaskRepo) ListOpenBlockerNumbersByTask(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]int64, error) {
+	out := map[uuid.UUID][]int64{}
+	for _, id := range ids {
+		numbers, err := r.ListOpenBlockerNumbers(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = numbers
+	}
+	return out, nil
+}
+
+func (r permissiveTaskRepo) ListOpenBlockerNumbers(context.Context, uuid.UUID) ([]int64, error) {
+	return nil, nil
 }

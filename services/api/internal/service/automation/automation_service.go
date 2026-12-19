@@ -521,12 +521,17 @@ func (s *Service) DependencyMap(ctx context.Context, projectID uuid.UUID) ([]aut
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]uuid.UUID, len(automations))
+	for i, a := range automations {
+		ids[i] = a.ID
+	}
+	nodesByAutomation, err := s.repo.ListNodesByAutomations(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	var entries []automationdom.DependencyMapEntry
 	for _, a := range automations {
-		nodes, err := s.repo.ListNodesByAutomation(ctx, a.ID)
-		if err != nil {
-			return nil, err
-		}
+		nodes := nodesByAutomation[a.ID]
 		for _, n := range nodes {
 			if n.Kind != automationdom.KindTrigger || automationdom.TriggerType(n.Type) != automationdom.TriggerPredecessorDone {
 				continue
@@ -735,7 +740,7 @@ func (s *Service) validateNodeTypeAndConfig(ctx context.Context, projectID uuid.
 			// DSL). Config is opaque to this service; the plugin owns its
 			// own validation.
 			if s.pluginResolver != nil && s.pluginResolver.IsPluginCondition(nodeType) {
-				return nil
+				return s.validatePluginTargetConfig(ctx, projectID, config, true, strict)
 			}
 			return automationdom.ErrNodeInvalidType
 		}
@@ -917,13 +922,30 @@ func (s *Service) validateTaskTarget(ctx context.Context, projectID uuid.UUID, t
 	return nil
 }
 
+func (s *Service) validatePluginTargetConfig(ctx context.Context, projectID uuid.UUID, raw json.RawMessage, checkMatchMode, strict bool) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	var cfg struct {
+		Target    *automationdom.TaskTarget `json:"target,omitempty"`
+		MatchMode string                    `json:"match_mode,omitempty"`
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return fmt.Errorf("%w: %v", automationdom.ErrNodeConfigInvalid, err)
+	}
+	if checkMatchMode && cfg.MatchMode != "" && cfg.MatchMode != "any" && cfg.MatchMode != "all" {
+		return fmt.Errorf("%w: match_mode must be \"any\" or \"all\"", automationdom.ErrNodeConfigInvalid)
+	}
+	return s.validateTaskTarget(ctx, projectID, cfg.Target, strict)
+}
+
 func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID, t automationdom.ActionType, raw json.RawMessage, strict bool) error {
 	if !automationdom.ValidBuiltinActionTypes[t] {
-		// A plugin-contributed action type: config is opaque to this
-		// service — the plugin validates its own config when RunAction
-		// executes.
+		// A plugin-contributed action type: validate the platform-owned target
+		// field so cross-project task references cannot bypass project scope;
+		// the plugin owns validation of its remaining config keys.
 		if s.pluginResolver != nil && s.pluginResolver.IsPluginAction(string(t)) {
-			return nil
+			return s.validatePluginTargetConfig(ctx, projectID, raw, false, strict)
 		}
 		return automationdom.ErrNodeInvalidType
 	}

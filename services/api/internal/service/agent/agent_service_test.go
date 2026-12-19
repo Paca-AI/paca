@@ -1342,7 +1342,7 @@ func TestStartGlobalChatSession_Success(t *testing.T) {
 
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id}, nil
+			return &agentdom.Agent{ID: id, AgentScope: agentdom.AgentScopeGlobal}, nil
 		},
 		createChatSession: func(_ context.Context, s *agentdom.AgentChatSession) error {
 			createdSession = s
@@ -1376,6 +1376,50 @@ func TestStartGlobalChatSession_Success(t *testing.T) {
 			assert.Equal(t, actorAccountID, *createdConv.ActorAccountID)
 		}
 	}
+}
+
+func TestGlobalChat_RejectsProjectScopedAgent(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+	actorAccountID := uuid.New()
+	sessionID := uuid.New()
+	created := false
+
+	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{
+				ID:         id,
+				ProjectID:  projectID,
+				AgentScope: agentdom.AgentScopeProject,
+			}, nil
+		},
+		createChatSession: func(_ context.Context, _ *agentdom.AgentChatSession) error {
+			created = true
+			return nil
+		},
+		createConversation: func(_ context.Context, _ *agentdom.AgentConversation) error {
+			created = true
+			return nil
+		},
+		findChatSessionByID: func(_ context.Context, id uuid.UUID) (*agentdom.AgentChatSession, error) {
+			return &agentdom.AgentChatSession{
+				ID:             id,
+				AgentID:        agentID,
+				ActorAccountID: &actorAccountID,
+			}, nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	_, err := svc.ListGlobalChatSessions(context.Background(), agentID, actorAccountID)
+	assert.ErrorIs(t, err, agentdom.ErrAgentNotFound)
+
+	_, _, err = svc.StartGlobalChatSession(context.Background(), agentID, actorAccountID, "hello", nil, "")
+	assert.ErrorIs(t, err, agentdom.ErrAgentNotFound)
+
+	_, err = svc.SendGlobalChatMessage(context.Background(), sessionID, actorAccountID, "hello", nil, "")
+	assert.ErrorIs(t, err, agentdom.ErrAgentNotFound)
+	assert.False(t, created)
 }
 
 func TestListMCPServers_Success(t *testing.T) {
@@ -4753,7 +4797,7 @@ func TestRequiresSerialDispatch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, requiresSerialDispatch(tt.agent))
+			assert.Equal(t, tt.want, agentdom.RequiresSerialDispatch(tt.agent))
 		})
 	}
 }

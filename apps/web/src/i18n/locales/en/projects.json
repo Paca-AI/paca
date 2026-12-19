@@ -269,6 +269,51 @@
 		}
 	},
 	"agents": {
+		"configBundle": {
+			"importButton": "Import",
+			"export": "Export",
+			"exporting": "Exporting…",
+			"exportFailed": "Failed to export agent. Please try again.",
+			"import": {
+				"title": "Import configuration bundle",
+				"description": "Import agents from a paca.config/v1 file. Secrets are not included and must be entered after import.",
+				"fileLabel": "Bundle file",
+				"chooseFile": "Choose JSON file",
+				"fileHint": "paca.config/v1 JSON file, up to 1 MB.",
+				"fileTooLarge": "The file is larger than 1 MB.",
+				"invalidFile": "This file is not a valid configuration bundle.",
+				"roleLabel": "Project role",
+				"roleHint": "The imported agents receive this role.",
+				"roleRequired": "Choose at least one role to continue.",
+				"environmentLabel": "Default environment",
+				"environmentHint": "Optional for LLM agents; required for Provider CLI agents.",
+				"preview": "Preview",
+				"previewAgain": "Preview again",
+				"previewing": "Checking…",
+				"readyToApply": "Ready to apply",
+				"needsAttention": "Fix the errors below before applying",
+				"optionsChanged": "Options changed. Preview again to apply.",
+				"handleConflict": "Handle “{{handle}}” already exists.",
+				"newHandleLabel": "New handle",
+				"newHandlePlaceholder": "Enter a new handle",
+				"actionCreate": "Create",
+				"agentTypeLLM": "LLM",
+				"agentTypeProviderCLI": "Provider CLI",
+				"secretsTitle": "Enter after import",
+				"secretsHint": "These environment variables are not included in the bundle. Their names were imported with empty values; set them after import.",
+				"apply": "Apply",
+				"applying": "Applying…",
+				"applyFailed": "Import failed. Please try again.",
+				"previewFailed": "Could not validate the bundle. Please try again.",
+				"cancel": "Cancel",
+				"done": "Done",
+				"importedTitle": "Bundle imported",
+				"importedCount": "Agents created: {{count}}",
+				"openAgent": "Open agent",
+				"llmKeyTitle": "LLM API key",
+				"llmKeyHint": "These agents need an LLM API key before they can run."
+			}
+		},
 		"createDialog": {
 			"title": "Create AI Agent",
 			"step1Description": "Set up your agent's identity",
@@ -1189,6 +1234,14 @@
 				"label": "Edit Tasks",
 				"description": "Create, update, and move tasks"
 			},
+			"tasksComment": {
+				"label": "Comment on Tasks",
+				"description": "Add comments, and edit or delete your own"
+			},
+			"tasksDelete": {
+				"label": "Delete Tasks",
+				"description": "Delete tasks, one at a time or in bulk"
+			},
 			"sprintsRead": {
 				"label": "View Sprints",
 				"description": "Browse sprint boards and backlogs"
@@ -1601,9 +1654,23 @@
 				"inProgress": "Exporting…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "Interactions menu",
+			"description": "The order of the sections of the Interactions menu in the sidebar, for everyone in this project.",
+			"openSprints": "Open sprints",
+			"moveUp": "Move {{name}} up",
+			"moveDown": "Move {{name}} down",
+			"updateFailed": "Couldn't update this setting."
+		},
 		"blockingLinks": {
 			"title": "Finish blocking tasks first",
 			"description": "A task can't be moved to a done status while a task that blocks it is still open. Applies to the board, task details, automations and the API.",
+			"updateFailed": "Couldn't update this setting."
+		},
+		"startPage": {
+			"title": "Start page",
+			"description": "The screen this project opens on.",
+			"sprint": "Open sprint, or the backlog when there is none",
 			"updateFailed": "Couldn't update this setting."
 		}
 	},

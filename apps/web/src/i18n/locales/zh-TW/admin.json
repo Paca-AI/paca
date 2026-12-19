@@ -348,12 +348,12 @@
 				"description": "設定哪些人必須使用兩步驟驗證、哪些 IP 位址可登入，並可重設他人的兩步驟驗證。移除帳號的這層保護等同於接管該帳號，因此應視同完整管理員權限。"
 			},
 			"initiativesRead": {
-				"label": "查看舉措",
-				"description": "查看舉措。連結的工作仍受各專案權限限制。"
+				"label": "查看倡議",
+				"description": "查看倡議。連結的工作仍受各專案權限限制。"
 			},
 			"initiativesWrite": {
-				"label": "管理舉措",
-				"description": "建立、編輯和刪除舉措，並為其連結工作"
+				"label": "管理倡議",
+				"description": "建立、編輯和刪除倡議，並為其連結工作"
 			}
 		},
 		"permissionGroups": {
@@ -365,7 +365,7 @@
 			"settings": "設定",
 			"serviceAccounts": "服務帳號",
 			"git": "Git",
-			"initiatives": "舉措"
+			"initiatives": "倡議"
 		},
 		"defaultDialog": {
 			"title": "設定預設角色",
@@ -487,8 +487,8 @@
 				"issuerUrl": "簽發者網址",
 				"issuerUrlHint": "OpenID Connect 簽發者。Paca 伺服器必須能連上其探索文件。",
 				"clientId": "用戶端 ID",
-				"clientSecret": "用戶端密鑰",
-				"clientSecretKeepHint": "已儲存一組密鑰。留空即保留現有的密鑰。",
+				"clientSecret": "用戶端金鑰",
+				"clientSecretKeepHint": "已儲存一組金鑰。留空即保留現有的金鑰。",
 				"scopes": "Scopes",
 				"scopesHint": "以空格分隔。「openid」一律包含在內。",
 				"allowedDomains": "允許的電子郵件網域",

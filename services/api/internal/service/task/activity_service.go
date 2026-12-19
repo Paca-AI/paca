@@ -494,8 +494,8 @@ func (s *ActivitySvc) pendingCommentStillWanted(ctx context.Context, p *agentdom
 }
 
 // UpdateComment edits the content of an existing comment.
-func (s *ActivitySvc) UpdateComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*taskdom.Activity, error) {
-	a, err := s.act.UpdateComment(ctx, taskComments, id, projectID, actorID, content)
+func (s *ActivitySvc) UpdateComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, taskID uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*taskdom.Activity, error) {
+	a, err := s.act.UpdateComment(ctx, taskComments, id, projectID, taskID, actorID, content)
 	if err != nil {
 		return nil, err
 	}
@@ -503,8 +503,8 @@ func (s *ActivitySvc) UpdateComment(ctx context.Context, id uuid.UUID, projectID
 }
 
 // DeleteComment soft-deletes a comment.
-func (s *ActivitySvc) DeleteComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, actorID uuid.UUID) error {
-	return s.act.DeleteComment(ctx, taskComments, id, projectID, actorID)
+func (s *ActivitySvc) DeleteComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, taskID uuid.UUID, actorID uuid.UUID) error {
+	return s.act.DeleteComment(ctx, taskComments, id, projectID, taskID, actorID)
 }
 
 // toTaskActivity maps a log entry to the task timeline's shape.

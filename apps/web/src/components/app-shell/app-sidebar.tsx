@@ -1,6 +1,7 @@
 import {
 	useInfiniteQuery,
 	useMutation,
+	useQueries,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
@@ -12,7 +13,9 @@ import {
 } from "@tanstack/react-router";
 import {
 	Activity,
+	ArrowDown,
 	ArrowLeft,
+	ArrowUp,
 	BookOpen,
 	Bot,
 	CheckCircle2,
@@ -36,6 +39,8 @@ import {
 	Moon,
 	MoreHorizontal,
 	Pencil,
+	Pin,
+	PinOff,
 	Plus,
 	Puzzle,
 	Server,
@@ -52,6 +57,7 @@ import {
 import {
 	type ComponentType,
 	createContext,
+	Fragment,
 	type ReactNode,
 	useCallback,
 	useContext,
@@ -68,6 +74,8 @@ import {
 	useDocFolderFilesQuery,
 } from "@/components/projects/docs/doc-folder-files";
 import { useManagedCopyLabel } from "@/components/projects/docs/managed-copy-banner";
+import { applyToSelectionOutside } from "@/components/projects/interactions/bulk-task-actions";
+import { leaveDrop } from "@/components/projects/interactions/drag-animation";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { PaneResizeHandle } from "@/components/shared/pane-resize-handle";
@@ -91,6 +99,7 @@ import {
 	SidebarGroupLabel,
 	SidebarHeader,
 	SidebarMenu,
+	SidebarMenuAction,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	SidebarRail,
@@ -106,6 +115,7 @@ import type { ThemeMode } from "@/hooks/use-theme-mode";
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { currentUserQueryOptions } from "@/lib/auth-api";
+import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
 	createDocument,
 	createFolder,
@@ -119,7 +129,19 @@ import {
 	updateDocument,
 	updateFolder,
 } from "@/lib/doc-api";
-import { sprintsInfiniteQueryOptions, updateTask } from "@/lib/interaction-api";
+import {
+	type Sprint,
+	sprintQueryOptions,
+	sprintsInfiniteQueryOptions,
+	updateTask,
+} from "@/lib/interaction-api";
+import {
+	type InteractionPin,
+	pinnedSprintId,
+	sprintPin,
+	useInteractionPins,
+} from "@/lib/interaction-pins";
+import { type MenuSection, parseMenuOrder } from "@/lib/interactions-menu";
 import { notifyError } from "@/lib/notify";
 import { SIDEBAR_PANE, usePaneWidth } from "@/lib/pane-width";
 import type { PluginNavRegistration } from "@/lib/plugin-api";
@@ -149,6 +171,14 @@ import { UserMenu } from "./user-menu";
 // the many call sites below.
 const NAV_ITEM_INACTIVE_CLASS =
 	"text-sidebar-foreground/80 dark:text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground";
+const NAV_ITEM_ACTIVE_CLASS =
+	"bg-primary/10 text-primary font-medium before:absolute before:left-0 before:inset-y-2 before:w-0.75 before:rounded-full before:bg-primary";
+
+const SPRINT_ICONS = {
+	active: KanbanSquare,
+	planned: Clock,
+	completed: CheckCircle2,
+} as const;
 
 // ── Docs Tree ─────────────────────────────────────────────────────────────────
 
@@ -1736,7 +1766,11 @@ function PluginAdminPages({ navItems }: { navItems: PluginNavRegistration[] }) {
 }
 
 // ── Project Interactions Section ───────────────────────────────────────────────
-function ProjectInteractionsSection({ projectId }: { projectId: string }) {
+export function ProjectInteractionsSection({
+	projectId,
+}: {
+	projectId: string;
+}) {
 	const { t } = useTranslation("appShell");
 	const location = useRouterState({ select: (s) => s.location.pathname });
 	const { hasPermission } = usePermissions();
@@ -1831,13 +1865,21 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 	}, []);
 
 	const updateSprintMutation = useMutation({
+		meta: { success: "updated", subject: "task" },
 		mutationFn: ({
 			taskId,
 			sprintId,
 		}: {
 			taskId: string;
 			sprintId: string | null;
-		}) => updateTask(projectId, taskId, { sprint_id: sprintId }),
+		}) =>
+			saveTaskOptimistically(
+				qc,
+				projectId,
+				taskId,
+				{ sprint_id: sprintId },
+				() => updateTask(projectId, taskId, { sprint_id: sprintId }),
+			),
 		onSuccess: () => {
 			qc.invalidateQueries({
 				queryKey: ["projects", projectId, "tasks"],
@@ -1877,6 +1919,10 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 		if (!canEditTasks) return;
 		const taskId = e.dataTransfer.getData("text/plain");
 		if (!taskId) return;
+		leaveDrop();
+		// One of several selected tasks was dropped: they all move.
+		if (applyToSelectionOutside(projectId, taskId, { sprint_id: sprintId }))
+			return;
 		updateSprintMutation.mutate({ taskId, sprintId });
 	};
 
@@ -1904,6 +1950,28 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 		retry: false,
 	});
 
+	// The order of the sections is the project's, the same for everyone; the
+	// pinned entries above them are this user's.
+	const { data: project } = useQuery({
+		...projectQueryOptions(projectId),
+		enabled: canViewSprints,
+	});
+	const {
+		pins,
+		toggle: togglePin,
+		swap: swapPins,
+	} = useInteractionPins(projectId);
+	// A pinned sprint may sit on a page of its list that is not loaded, so each
+	// is read on its own.
+	const pinnedSprintIds = pins.flatMap((pin) => pinnedSprintId(pin) ?? []);
+	const pinnedSprintQueries = useQueries({
+		queries: pinnedSprintIds.map((sprintId) => ({
+			...sprintQueryOptions(projectId, sprintId),
+			enabled: canViewSprints,
+			retry: false,
+		})),
+	});
+
 	// The icon rail has no room for section headers, so they are not togglable
 	// there (and stay out of the tab order); the section is always expanded.
 	const { state: sidebarState, isMobile } = useSidebar();
@@ -1913,14 +1981,55 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 	// Hide entire section if user lacks the "View Sprints" permission
 	if (!canViewSprints) return null;
 
-	const openSprints = openQuery.data?.pages.flatMap((p) => p.items) ?? [];
-	const plannedSprints = plannedQuery.data?.pages.flatMap((p) => p.items) ?? [];
-	const completedSprints =
-		completedQuery.data?.pages.flatMap((p) => p.items) ?? [];
+	// A pinned sprint shows from its own read, or from its row in the lists
+	// while that read is pending or has failed: otherwise it would sit in its
+	// group meanwhile, with a "Pin" button that unpins it. One found in neither
+	// (deleted since) has no entry; its pin stays, out of sight, until the
+	// user's storage is cleared.
+	const listedSprints = new Map<string, Sprint>();
+	for (const query of [openQuery, plannedQuery, completedQuery]) {
+		for (const page of query.data?.pages ?? []) {
+			for (const sprint of page.items) listedSprints.set(sprint.id, sprint);
+		}
+	}
+	const pinnedSprints = new Map<string, Sprint>();
+	pinnedSprintIds.forEach((sprintId, index) => {
+		const own = pinnedSprintQueries[index];
+		const sprint =
+			(own?.isError ? undefined : own?.data) ?? listedSprints.get(sprintId);
+		if (sprint) pinnedSprints.set(sprintId, sprint);
+	});
+	const shownPins = pins.filter((pin) => {
+		const sprintId = pinnedSprintId(pin);
+		return sprintId === null || pinnedSprints.has(sprintId);
+	});
+	// A pinned entry shows among the pins only, not in its usual section too.
+	const isPinned = (pin: InteractionPin) => shownPins.includes(pin);
+	const unpinned = (sprints: Sprint[]) =>
+		sprints.filter((sprint) => !isPinned(sprintPin(sprint.id)));
+	const pinnedCount = (status: Sprint["status"]) =>
+		[...pinnedSprints.values()].filter((sprint) => sprint.status === status)
+			.length;
+
+	const openSprints = unpinned(
+		openQuery.data?.pages.flatMap((p) => p.items) ?? [],
+	);
+	const plannedSprints = unpinned(
+		plannedQuery.data?.pages.flatMap((p) => p.items) ?? [],
+	);
+	const completedSprints = unpinned(
+		completedQuery.data?.pages.flatMap((p) => p.items) ?? [],
+	);
+	const plannedTotal = plannedQuery.data?.pages[0]?.total_count;
 	const plannedCount =
-		plannedQuery.data?.pages[0]?.total_count ?? plannedSprints.length;
+		plannedTotal === undefined
+			? plannedSprints.length
+			: Math.max(0, plannedTotal - pinnedCount("planned"));
+	const completedTotal = completedQuery.data?.pages[0]?.total_count;
 	const completedCount =
-		completedQuery.data?.pages[0]?.total_count ?? completedSprints.length;
+		completedTotal === undefined
+			? completedSprints.length
+			: Math.max(0, completedTotal - pinnedCount("completed"));
 
 	const backlogHref = `/projects/${projectId}/interactions/backlog`;
 	const isBacklogActive = location.startsWith(backlogHref);
@@ -1941,6 +2050,210 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 			}
 			return next;
 		});
+	};
+
+	const entryClass = (isActive: boolean, dropTargetId?: string) =>
+		cn(
+			"relative transition-all duration-150",
+			isActive ? NAV_ITEM_ACTIVE_CLASS : NAV_ITEM_INACTIVE_CLASS,
+			dropTargetId !== undefined &&
+				dragOverInteractionId === dropTargetId &&
+				"ring-2 ring-primary/40 bg-primary/5 text-primary",
+		);
+
+	// What an entry offers on hover: pinning it, or, once pinned, moving it
+	// among the pins and unpinning it.
+	const pinAction = (pin: InteractionPin, name: string) => {
+		const index = shownPins.indexOf(pin);
+		if (index === -1) {
+			return (
+				<SidebarMenuAction
+					showOnHover
+					aria-label={t("interactions.pin", { name })}
+					title={t("interactions.pin", { name })}
+					onClick={() => togglePin(pin)}
+				>
+					<Pin />
+				</SidebarMenuAction>
+			);
+		}
+		const previous = shownPins[index - 1];
+		const next = shownPins[index + 1];
+		return (
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					render={
+						<SidebarMenuAction
+							showOnHover
+							aria-label={t("interactions.pinOptions", { name })}
+						/>
+					}
+				>
+					<MoreHorizontal />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start" className="w-40">
+					<DropdownMenuItem
+						disabled={!previous}
+						onClick={() => previous && swapPins(pin, previous)}
+					>
+						<ArrowUp className="size-3.5 mr-2" />
+						{t("interactions.moveUp")}
+					</DropdownMenuItem>
+					<DropdownMenuItem
+						disabled={!next}
+						onClick={() => next && swapPins(pin, next)}
+					>
+						<ArrowDown className="size-3.5 mr-2" />
+						{t("interactions.moveDown")}
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={() => togglePin(pin)}>
+						<PinOff className="size-3.5 mr-2" />
+						{t("interactions.unpin")}
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+		);
+	};
+
+	const timelineEntry = (
+		<SidebarMenuItem key="timeline">
+			<SidebarMenuButton
+				isActive={isTimelineActive}
+				tooltip={t("interactions.timeline")}
+				render={<Link to={timelineHref} />}
+				className={entryClass(isTimelineActive)}
+			>
+				<GanttChart className="size-4" />
+				<span>{t("interactions.timeline")}</span>
+			</SidebarMenuButton>
+			{pinAction("timeline", t("interactions.timeline"))}
+		</SidebarMenuItem>
+	);
+
+	const backlogEntry = (
+		<SidebarMenuItem
+			key="backlog"
+			onDragOver={(e) => handleInteractionDragOver(e, "backlog")}
+			onDragLeave={handleInteractionDragLeave}
+			onDrop={(e) => handleInteractionDrop(e, null)}
+		>
+			<SidebarMenuButton
+				isActive={isBacklogActive}
+				tooltip={t("interactions.productBacklog")}
+				render={<Link to={backlogHref} />}
+				className={entryClass(isBacklogActive, "backlog")}
+			>
+				<BookOpen className="size-4" />
+				<span>{t("interactions.productBacklog")}</span>
+			</SidebarMenuButton>
+			{pinAction("backlog", t("interactions.productBacklog"))}
+		</SidebarMenuItem>
+	);
+
+	const sprintEntry = (sprint: Sprint) => {
+		const sprintHref = `/projects/${projectId}/interactions/sprints/${sprint.id}`;
+		const isActive = location.startsWith(sprintHref);
+		const Icon = SPRINT_ICONS[sprint.status] ?? KanbanSquare;
+		// A task can be dropped on a sprint until the sprint is completed.
+		const droppable = sprint.status !== "completed";
+		return (
+			<SidebarMenuItem
+				key={sprint.id}
+				onDragOver={
+					droppable ? (e) => handleInteractionDragOver(e, sprint.id) : undefined
+				}
+				onDragLeave={droppable ? handleInteractionDragLeave : undefined}
+				onDrop={
+					droppable ? (e) => handleInteractionDrop(e, sprint.id) : undefined
+				}
+			>
+				<SidebarMenuButton
+					isActive={isActive}
+					tooltip={sprint.name}
+					render={<Link to={sprintHref} />}
+					className={entryClass(isActive, sprint.id)}
+				>
+					<Icon className="size-4" />
+					<span className="flex-1 truncate">{sprint.name}</span>
+				</SidebarMenuButton>
+				{pinAction(sprintPin(sprint.id), sprint.name)}
+			</SidebarMenuItem>
+		);
+	};
+
+	const sprintGroupHeader = (
+		label: string,
+		count: number,
+		isGroupCollapsed: boolean,
+		onToggle: () => void,
+	) => (
+		<SidebarMenuItem>
+			<SidebarMenuButton
+				tooltip={label}
+				onClick={onToggle}
+				className={NAV_ITEM_INACTIVE_CLASS}
+			>
+				<ChevronRight
+					className={cn(
+						"size-3.5 shrink-0 transition-transform duration-200 text-sidebar-foreground/60",
+						!isGroupCollapsed && "rotate-90",
+					)}
+				/>
+				<span className="flex-1 truncate text-xs font-medium">{label}</span>
+				<span className="rounded-full bg-sidebar-accent/60 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
+					{count}
+				</span>
+			</SidebarMenuButton>
+		</SidebarMenuItem>
+	);
+
+	const loadMore = (query: typeof openQuery) => (
+		<SidebarMenuItem>
+			<LoadMoreSentinel
+				compact
+				hasMore={!!query.hasNextPage}
+				isLoadingMore={query.isFetchingNextPage}
+				isError={query.isFetchNextPageError}
+				onLoadMore={() => void query.fetchNextPage()}
+			/>
+		</SidebarMenuItem>
+	);
+
+	// The Timeline and the backlog are always there; the two collapsible groups
+	// only while they have sprints.
+	const sections: Record<MenuSection, ReactNode> = {
+		timeline: isPinned("timeline") ? null : timelineEntry,
+		backlog: isPinned("backlog") ? null : backlogEntry,
+		open_sprints: (
+			<>
+				{openSprints.map(sprintEntry)}
+				{loadMore(openQuery)}
+			</>
+		),
+		planned_sprints: plannedCount > 0 && (
+			<>
+				{sprintGroupHeader(
+					t("interactions.plannedSprints"),
+					plannedCount,
+					plannedSprintsCollapsed,
+					togglePlannedSprints,
+				)}
+				{!plannedSprintsCollapsed && plannedSprints.map(sprintEntry)}
+				{!plannedSprintsCollapsed && loadMore(plannedQuery)}
+			</>
+		),
+		completed_sprints: completedCount > 0 && (
+			<>
+				{sprintGroupHeader(
+					t("interactions.completedSprints"),
+					completedCount,
+					completedSprintsCollapsed,
+					toggleCompletedSprints,
+				)}
+				{!completedSprintsCollapsed && completedSprints.map(sprintEntry)}
+				{!completedSprintsCollapsed && loadMore(completedQuery)}
+			</>
+		),
 	};
 
 	return (
@@ -1965,212 +2278,28 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 			{!isCollapsed && (
 				<SidebarGroupContent>
 					<SidebarMenu>
-						{/* Timeline */}
-						<SidebarMenuItem>
-							<SidebarMenuButton
-								isActive={isTimelineActive}
-								tooltip={t("interactions.timeline")}
-								render={<Link to={timelineHref} />}
-								className={cn(
-									"relative transition-all duration-150",
-									isTimelineActive
-										? "bg-primary/10 text-primary font-medium before:absolute before:left-0 before:inset-y-2 before:w-0.75 before:rounded-full before:bg-primary"
-										: NAV_ITEM_INACTIVE_CLASS,
-								)}
-							>
-								<GanttChart className="size-4" />
-								<span>{t("interactions.timeline")}</span>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-						{/* Product Backlog — always shown */}
-						<SidebarMenuItem
-							onDragOver={(e) => handleInteractionDragOver(e, "backlog")}
-							onDragLeave={handleInteractionDragLeave}
-							onDrop={(e) => handleInteractionDrop(e, null)}
-						>
-							<SidebarMenuButton
-								isActive={isBacklogActive}
-								tooltip={t("interactions.productBacklog")}
-								render={<Link to={backlogHref} />}
-								className={cn(
-									"relative transition-all duration-150",
-									isBacklogActive
-										? "bg-primary/10 text-primary font-medium before:absolute before:left-0 before:inset-y-2 before:w-0.75 before:rounded-full before:bg-primary"
-										: NAV_ITEM_INACTIVE_CLASS,
-									dragOverInteractionId === "backlog" &&
-										"ring-2 ring-primary/40 bg-primary/5 text-primary",
-								)}
-							>
-								<BookOpen className="size-4" />
-								<span>{t("interactions.productBacklog")}</span>
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-						{/* Open sprints */}
-						{openSprints.map((sprint) => {
-							const sprintHref = `/projects/${projectId}/interactions/sprints/${sprint.id}`;
-							const isActive = location.startsWith(sprintHref);
-							return (
-								<SidebarMenuItem
-									key={sprint.id}
-									onDragOver={(e) => handleInteractionDragOver(e, sprint.id)}
-									onDragLeave={handleInteractionDragLeave}
-									onDrop={(e) => handleInteractionDrop(e, sprint.id)}
-								>
-									<SidebarMenuButton
-										isActive={isActive}
-										tooltip={sprint.name}
-										render={<Link to={sprintHref} />}
-										className={cn(
-											"relative transition-all duration-150",
-											isActive
-												? "bg-primary/10 text-primary font-medium before:absolute before:left-0 before:inset-y-2 before:w-0.75 before:rounded-full before:bg-primary"
-												: NAV_ITEM_INACTIVE_CLASS,
-											dragOverInteractionId === sprint.id &&
-												"ring-2 ring-primary/40 bg-primary/5 text-primary",
-										)}
-									>
-										<KanbanSquare className="size-4" />
-										<span className="flex-1 truncate">{sprint.name}</span>
-									</SidebarMenuButton>
-								</SidebarMenuItem>
-							);
-						})}
-						<SidebarMenuItem>
-							<LoadMoreSentinel
-								compact
-								hasMore={!!openQuery.hasNextPage}
-								isLoadingMore={openQuery.isFetchingNextPage}
-								isError={openQuery.isFetchNextPageError}
-								onLoadMore={() => void openQuery.fetchNextPage()}
-							/>
-						</SidebarMenuItem>
-						{/* Planned sprints (collapsible) */}
-						{plannedSprints.length > 0 && (
+						{shownPins.length > 0 && (
 							<>
-								<SidebarMenuItem>
-									<SidebarMenuButton
-										tooltip={t("interactions.plannedSprints")}
-										onClick={togglePlannedSprints}
-										className={NAV_ITEM_INACTIVE_CLASS}
-									>
-										<ChevronRight
-											className={cn(
-												"size-3.5 shrink-0 transition-transform duration-200 text-sidebar-foreground/60",
-												!plannedSprintsCollapsed && "rotate-90",
-											)}
-										/>
-										<span className="flex-1 truncate text-xs font-medium">
-											{t("interactions.plannedSprints")}
-										</span>
-										<span className="rounded-full bg-sidebar-accent/60 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
-											{plannedCount}
-										</span>
-									</SidebarMenuButton>
-								</SidebarMenuItem>
-								{!plannedSprintsCollapsed &&
-									plannedSprints.map((sprint) => {
-										const sprintHref = `/projects/${projectId}/interactions/sprints/${sprint.id}`;
-										const isActive = location.startsWith(sprintHref);
-										return (
-											<SidebarMenuItem
-												key={sprint.id}
-												onDragOver={(e) =>
-													handleInteractionDragOver(e, sprint.id)
-												}
-												onDragLeave={handleInteractionDragLeave}
-												onDrop={(e) => handleInteractionDrop(e, sprint.id)}
-											>
-												<SidebarMenuButton
-													isActive={isActive}
-													tooltip={sprint.name}
-													render={<Link to={sprintHref} />}
-													className={cn(
-														"relative transition-all duration-150",
-														isActive
-															? "bg-primary/10 text-primary font-medium before:absolute before:left-0 before:inset-y-2 before:w-0.75 before:rounded-full before:bg-primary"
-															: NAV_ITEM_INACTIVE_CLASS,
-														dragOverInteractionId === sprint.id &&
-															"ring-2 ring-primary/40 bg-primary/5 text-primary",
-													)}
-												>
-													<Clock className="size-4" />
-													<span className="flex-1 truncate">{sprint.name}</span>
-												</SidebarMenuButton>
-											</SidebarMenuItem>
-										);
-									})}
-								{!plannedSprintsCollapsed && (
-									<SidebarMenuItem>
-										<LoadMoreSentinel
-											compact
-											hasMore={!!plannedQuery.hasNextPage}
-											isLoadingMore={plannedQuery.isFetchingNextPage}
-											isError={plannedQuery.isFetchNextPageError}
-											onLoadMore={() => void plannedQuery.fetchNextPage()}
-										/>
-									</SidebarMenuItem>
+								{!isRail && (
+									<li className="px-2 pt-1 text-xs font-medium text-sidebar-foreground/60">
+										{t("interactions.pinned")}
+									</li>
 								)}
+								{shownPins.map((pin) => {
+									if (pin === "timeline") return timelineEntry;
+									if (pin === "backlog") return backlogEntry;
+									const sprint = pinnedSprints.get(pinnedSprintId(pin) ?? "");
+									return sprint ? sprintEntry(sprint) : null;
+								})}
+								<li
+									aria-hidden="true"
+									className="mx-2 my-1 h-px bg-sidebar-border"
+								/>
 							</>
 						)}
-						{/* Closed sprints (collapsible) */}
-						{completedSprints.length > 0 && (
-							<>
-								<SidebarMenuItem>
-									<SidebarMenuButton
-										tooltip={t("interactions.completedSprints")}
-										onClick={toggleCompletedSprints}
-										className={NAV_ITEM_INACTIVE_CLASS}
-									>
-										<ChevronRight
-											className={cn(
-												"size-3.5 shrink-0 transition-transform duration-200 text-sidebar-foreground/60",
-												!completedSprintsCollapsed && "rotate-90",
-											)}
-										/>
-										<span className="flex-1 truncate text-xs font-medium">
-											{t("interactions.completedSprints")}
-										</span>
-										<span className="rounded-full bg-sidebar-accent/60 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
-											{completedCount}
-										</span>
-									</SidebarMenuButton>
-								</SidebarMenuItem>
-								{!completedSprintsCollapsed &&
-									completedSprints.map((sprint) => {
-										const sprintHref = `/projects/${projectId}/interactions/sprints/${sprint.id}`;
-										const isActive = location.startsWith(sprintHref);
-										return (
-											<SidebarMenuItem key={sprint.id}>
-												<SidebarMenuButton
-													isActive={isActive}
-													tooltip={sprint.name}
-													render={<Link to={sprintHref} />}
-													className={cn(
-														"relative transition-all duration-150",
-														isActive
-															? "bg-primary/10 text-primary font-medium before:absolute before:left-0 before:inset-y-2 before:w-0.75 before:rounded-full before:bg-primary"
-															: NAV_ITEM_INACTIVE_CLASS,
-													)}
-												>
-													<CheckCircle2 className="size-4" />
-													<span className="flex-1 truncate">{sprint.name}</span>
-												</SidebarMenuButton>
-											</SidebarMenuItem>
-										);
-									})}
-								{!completedSprintsCollapsed && (
-									<SidebarMenuItem>
-										<LoadMoreSentinel
-											compact
-											hasMore={!!completedQuery.hasNextPage}
-											isLoadingMore={completedQuery.isFetchingNextPage}
-											isError={completedQuery.isFetchNextPageError}
-											onLoadMore={() => void completedQuery.fetchNextPage()}
-										/>
-									</SidebarMenuItem>
-								)}
-							</>
-						)}
+						{parseMenuOrder(project?.settings).map((section) => (
+							<Fragment key={section}>{sections[section]}</Fragment>
+						))}
 					</SidebarMenu>
 				</SidebarGroupContent>
 			)}

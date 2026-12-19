@@ -128,6 +128,18 @@ export const PROJECT_KNOWN_PERMISSIONS = [
 		descriptionKey: "roles.permissions.tasksWrite.description",
 		domain: "tasks",
 	},
+	{
+		key: "tasks:comment",
+		labelKey: "roles.permissions.tasksComment.label",
+		descriptionKey: "roles.permissions.tasksComment.description",
+		domain: "tasks",
+	},
+	{
+		key: "tasks:delete",
+		labelKey: "roles.permissions.tasksDelete.label",
+		descriptionKey: "roles.permissions.tasksDelete.description",
+		domain: "tasks",
+	},
 	// sprints
 	{
 		key: "sprints:read",

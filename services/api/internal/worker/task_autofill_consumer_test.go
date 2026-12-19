@@ -781,3 +781,12 @@ func TestProcessTask_IgnoresAnswersToUnaskedQuestions(t *testing.T) {
 		t.Errorf("expected the asked story_points answer to be applied, got %v", taskSvc.lastUpdate.StoryPoints)
 	}
 }
+
+func (f *fakeAutofillRepo) RecordUserSetFieldsForTasks(ctx context.Context, taskIDs []uuid.UUID, fieldKeys []string) error {
+	for _, id := range taskIDs {
+		if err := f.RecordUserSetFields(ctx, id, fieldKeys); err != nil {
+			return err
+		}
+	}
+	return nil
+}

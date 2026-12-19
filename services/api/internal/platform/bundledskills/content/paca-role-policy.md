@@ -49,7 +49,7 @@ Form `domain:verb`. Wildcards: `*` (every action) and `domain:*` (every action o
 - roles: `roles:read` `roles:write` `roles:assign`
 - projects: `projects:read` `projects:write` `projects:create` `projects:delete`
 - project team and log: `project.members:read` `project.members:write` `project.activities:read` `project:export`
-- tasks: `tasks:read` `tasks:write` (tasks, comments, task links)
+- tasks: `tasks:read` `tasks:write` `tasks:comment` `tasks:delete` (write = create and edit tasks, attachments and links; comment = add comments and edit or delete one's own; delete = delete tasks. Write implies neither of the others)
 - project task schema: `project.settings.task_types:write` `project.settings.task_statuses:write` `project.settings.custom_fields:write`
 - planning and content: `sprints:read` `sprints:write` `views:read` `views:write` `docs:read` `docs:write` `docs:lock` `files:read` `files:write` `workflows:read` `workflows:write`
 - annotations: `annotations:read` `annotations:write` `annotations:resolve`
@@ -180,13 +180,13 @@ The first statement lets requests into the project (listing, creating); the seco
     {
       "sid": "OpenProject",
       "effect": "Allow",
-      "actions": ["projects:read", "tasks:read", "tasks:write", "sprints:read", "views:read", "views:write"],
+      "actions": ["projects:read", "tasks:read", "tasks:write", "tasks:comment", "sprints:read", "views:read", "views:write"],
       "resources": ["project/PROJECT_ID"]
     },
     {
       "sid": "OnlyThisSprint",
       "effect": "Allow",
-      "actions": ["tasks:read", "tasks:write"],
+      "actions": ["tasks:read", "tasks:write", "tasks:comment"],
       "resources": ["project/PROJECT_ID/task/*"],
       "conditions": { "StringEquals": { "task.sprint_id": "SPRINT_ID" } }
     },
@@ -252,7 +252,7 @@ Workspace role only (a project's own Roles page would refuse the second project)
     {
       "sid": "TwoProjects",
       "effect": "Allow",
-      "actions": ["projects:read", "tasks:read", "tasks:write", "sprints:read", "docs:read"],
+      "actions": ["projects:read", "tasks:read", "tasks:write", "tasks:comment", "sprints:read", "docs:read"],
       "resources": ["project/PROJECT_A_ID/*", "project/PROJECT_B_ID/*"]
     }
   ]

@@ -8,6 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlertCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
 	createTask,
 	epicTasksInfiniteQueryOptions,
@@ -16,6 +17,7 @@ import {
 	updateTask,
 } from "@/lib/interaction-api";
 import { useMemberDirectory } from "@/lib/member-directory";
+import { notifyError } from "@/lib/notify";
 import { ExtensionPoint } from "@/lib/plugins/extension-point";
 import {
 	customFieldsQueryOptions,
@@ -64,6 +66,8 @@ export function TaskDetailModal({
 	taskIdPrefix: taskIdPrefixProp = "",
 	mode = "modal",
 	canEdit = true,
+	canDelete,
+	canComment,
 }: TaskDetailModalProps) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
@@ -246,14 +250,12 @@ export function TaskDetailModal({
 				return Promise.resolve(task);
 			}
 
-			return updateTask(projectId, task.id, filtered);
-		},
-		onSuccess: (updated) => {
-			if (!projectId) return;
-			qc.setQueryData(
-				taskQueryOptions(projectId, updated.id).queryKey,
-				updated,
+			return saveTaskOptimistically(qc, projectId, task.id, filtered, () =>
+				updateTask(projectId, task.id, filtered),
 			);
+		},
+		onSuccess: () => {
+			if (!projectId) return;
 			qc.invalidateQueries({
 				queryKey: ["projects", projectId],
 				predicate: (q) => {
@@ -317,7 +319,7 @@ export function TaskDetailModal({
 				interactionName={interactionName}
 				projectId={projectId}
 				taskIdPrefix={taskIdPrefix}
-				canDelete={canEdit}
+				canDelete={canDelete}
 				onClose={() => onOpenChange(false)}
 				onDeleted={() => {
 					if (mode === "page" && projectId) {
@@ -466,13 +468,17 @@ export function TaskDetailModal({
 							onSubtaskClick={(sub) => navigateToTask(sub.id)}
 							onSubtaskUpdate={(subtaskId, payload) => {
 								if (!projectId) return;
-								updateTask(projectId, subtaskId, payload).then(() => {
-									// Prefix: also refreshes the nested list rows and the
-									// parent's progress chip, not just the detail section.
-									qc.invalidateQueries({
-										queryKey: ["projects", projectId, "tasks"],
-									});
-								});
+								saveTaskOptimistically(qc, projectId, subtaskId, payload, () =>
+									updateTask(projectId, subtaskId, payload),
+								)
+									.then(() => {
+										// Prefix: also refreshes the nested list rows and the
+										// parent's progress chip, not just the detail section.
+										qc.invalidateQueries({
+											queryKey: ["projects", projectId, "tasks"],
+										});
+									})
+									.catch(notifyError);
 							}}
 							onSubtaskCreate={(payload) => {
 								if (!projectId) return;
@@ -543,6 +549,7 @@ export function TaskDetailModal({
 					projectId={projectId ?? ""}
 					taskId={task?.id ?? ""}
 					canEdit={canEdit}
+					canComment={canComment}
 				/>
 			</div>
 		</div>

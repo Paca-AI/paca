@@ -396,6 +396,45 @@ func TestService_ValidateNodeTypeAndConfig_PluginConditionFallthrough(t *testing
 	}
 }
 
+func TestService_ValidateNodeTypeAndConfig_PluginNodesValidateTargetAndCrossProject(t *testing.T) {
+	projectID := uuid.New()
+	otherProjectID := uuid.New()
+	foreignTaskID := uuid.New()
+	sameTaskID := uuid.New()
+
+	svc := &Service{
+		taskRepo: &fakeTaskLookup{tasks: map[uuid.UUID]*taskdom.Task{
+			foreignTaskID: {ID: foreignTaskID, ProjectID: otherProjectID},
+			sameTaskID:    {ID: sameTaskID, ProjectID: projectID},
+		}},
+	}
+	svc.WithPluginNodeResolver(&stubPluginResolver{
+		conditions: map[string]bool{"com.acme.github.pr_status": true},
+		actions:    map[string]bool{"com.acme.github.comment_on_pr": true},
+	})
+
+	foreignCfg := json.RawMessage(`{"target":{"kind":"other","other_task_id":"` + foreignTaskID.String() + `"}}`)
+	if err := svc.validateNodeTypeAndConfig(context.Background(), projectID, automationdom.KindCondition, "com.acme.github.pr_status", foreignCfg, false); !errors.Is(err, automationdom.ErrNodeCrossProject) {
+		t.Fatalf("plugin condition foreign target: expected ErrNodeCrossProject, got %v", err)
+	}
+	if err := svc.validateNodeTypeAndConfig(context.Background(), projectID, automationdom.KindAction, "com.acme.github.comment_on_pr", foreignCfg, true); !errors.Is(err, automationdom.ErrNodeCrossProject) {
+		t.Fatalf("plugin action foreign target: expected ErrNodeCrossProject, got %v", err)
+	}
+
+	badMatchMode := json.RawMessage(`{"match_mode":"invalid"}`)
+	if err := svc.validateNodeTypeAndConfig(context.Background(), projectID, automationdom.KindCondition, "com.acme.github.pr_status", badMatchMode, false); !errors.Is(err, automationdom.ErrNodeConfigInvalid) {
+		t.Fatalf("plugin condition bad match_mode: expected ErrNodeConfigInvalid, got %v", err)
+	}
+
+	sameCfg := json.RawMessage(`{"target":{"kind":"other","other_task_id":"` + sameTaskID.String() + `"},"match_mode":"all"}`)
+	if err := svc.validateNodeTypeAndConfig(context.Background(), projectID, automationdom.KindCondition, "com.acme.github.pr_status", sameCfg, true); err != nil {
+		t.Fatalf("plugin condition same-project target: unexpected err %v", err)
+	}
+	if err := svc.validateNodeTypeAndConfig(context.Background(), projectID, automationdom.KindAction, "com.acme.github.comment_on_pr", sameCfg, true); err != nil {
+		t.Fatalf("plugin action same-project target: unexpected err %v", err)
+	}
+}
+
 func TestService_ValidateNodeTypeAndConfig_NoPluginResolverRejectsUnknownTypes(t *testing.T) {
 	svc := &Service{}
 	err := svc.validateNodeTypeAndConfig(context.TODO(), uuid.Nil, automationdom.KindAction, "com.acme.github.comment_on_pr", json.RawMessage(`{}`), true)

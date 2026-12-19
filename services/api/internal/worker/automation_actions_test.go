@@ -81,6 +81,32 @@ func TestUpdateTask_TagsAddKeepsExistingAndRemoveKeepsRest(t *testing.T) {
 	}
 }
 
+func TestUpdateTask_DynamicTagsRemoveEmptyingListClearsTags(t *testing.T) {
+	updater := &fakeTaskUpdater{}
+	parentID := uuid.New()
+	parent := &taskdom.Task{ID: parentID, Tags: []string{"ui"}}
+	task := &taskdom.Task{ID: uuid.New(), ParentTaskID: &parentID, Tags: []string{"ui"}}
+	c := newTestConsumer(updater)
+	c.taskRepo = &fakeAutomationTaskReader{byID: map[uuid.UUID]*taskdom.Task{parentID: parent}}
+
+	applied, err := c.applyUpdateTask(context.Background(), uuid.New(), task, task,
+		&automationdom.TaskFieldUpdate{
+			TagsMode: automationdom.ListModeRemove,
+			Dynamic: map[string]automationdom.DynamicValue{
+				"tags": {Source: automationdom.DynamicSourceParent},
+			},
+		}, "a", nil)
+	if err != nil || !applied {
+		t.Fatalf("dynamic remove all tags: applied=%v err=%v", applied, err)
+	}
+	if updater.lastInput.Tags == nil || len(*updater.lastInput.Tags) != 0 {
+		t.Fatalf("expected empty tags update, got %v", updater.lastInput.Tags)
+	}
+	if len(task.Tags) != 0 {
+		t.Fatalf("expected in-memory task tags cleared, got %v", task.Tags)
+	}
+}
+
 func TestUpdateTask_AssigneesAddIsIdempotent(t *testing.T) {
 	updater := &fakeTaskUpdater{}
 	c := newTestConsumer(updater)

@@ -38,19 +38,27 @@ const TRIGGER_TYPES = [
 	"predecessor_done",
 	"cron",
 	"api_trigger",
+	"sprint_created",
+	"sprint_started",
+	"sprint_completed",
+	"sprint_deleted",
 ];
 const ACTION_TYPES = [
 	"update_task",
 	"create_task",
-	"link_task",
 	"add_comment",
 	"notify",
+	"link_task",
 	"trigger_ai_agent",
 	"call_api",
 	"wait",
 	"update_sprint",
 	"complete_sprint",
 ];
+
+const NODE_TYPE_DESC = `Built-in trigger types: ${TRIGGER_TYPES.join(", ")}. Built-in action types: ${ACTION_TYPES.join(", ")}. A deterministic Condition node's type is always "condition" — an N-branch switch comparing task fields. One more built-in Condition type, "jev_condition", routes on a typed decision from Jev (an AI decision API) instead of a field comparison — its config.answer_type picks "choice" (pick one of several labeled outcomes), "score" (rate along an ordered scale) or "noul" (answer a yes/no question); see the config field below for its shape. A plugin may also contribute its own reverse-DNS-namespaced type (e.g. "com.acme.github.pr_status") — check the project's installed plugins if unsure what's available.`;
+
+const NODE_CONFIG_DESC = `Type-specific config. Trigger: {field} for field_changed (one of sprint, due_date, start_date, title, story_points, reporter, task_type, parent_task, description, custom_fields), {status_id?} for child_changed (fires on the PARENT task when a subtask is created or enters that status; omit = any create/status change — pair it with a condition on target "children"), comment_added / link_added / attachment_added need no config (comments posted by automations do not count), {status_id?} for status_changed (omit = any status; ${STATUS_ID_DESC}), {tag?} for tag_added (omit = any tag), {due_date_offset_minutes?} for due_date_reached, {watched_task_ids, target_task_id?} for predecessor_done (fires once every watched task is done; watched_task_ids is required; target_task_id is the DIFFERENT task the graph then runs against, re-evaluated using its own current state — optional, see the note below), {cron_expression, target_task_id?} for cron (cron_expression is a standard 5-field cron expression evaluated in UTC, e.g. "*/15 * * * *" — required; target_task_id is the fixed task the graph runs against on every fire — optional, see the note below), {target_task_id?} for api_trigger (fires when an external caller POSTs to this node's webhook URL with a valid secret token; target_task_id is the fixed task the graph runs against on every call — optional, see the note below; the webhook secret itself can only be generated from the web UI, not via this tool), {sprint_id?} for sprint_created / sprint_started / sprint_completed / sprint_deleted (omit = any sprint; these triggers run with a sprint, not a task). Note on target_task_id: leave it unset if the trigger should only reach actions that don't need a task — call_api, trigger_ai_agent, wait, update_sprint and complete_sprint (call_api operates on static config; trigger_ai_agent fires a standalone message at the agent instead of assigning a task when there's none; wait only pauses; update_sprint/complete_sprint act on the sprint in context) — so a task-less cron/api_trigger/predecessor_done trigger may only connect to them (edge/node-update calls that would connect it to a condition or any other action are rejected). Action: {member_id, message?} for trigger_ai_agent (${MEMBER_ID_DESC} message is a free-text instruction for the agent; it is required when the upstream trigger has no target_task_id, since there's no task for the agent to fall back to), {update: {...}} for update_task — any of title, status_id, task_type_id, sprint_id, parent_task_id, description, importance, story_points, assignee_ids, reporter_id, custom_fields ({key: value}), start_date, due_date, tags; plus: tags_mode / assignees_mode ("set" = replace the whole list, the default; "add" = keep existing and add; "remove" = remove these and keep the rest), clear (a list of fields to empty: assignee_ids, tags, sprint_id, story_points, reporter_id, start_date, due_date, parent_task_id — an unset field is otherwise left untouched) and dynamic ({field: {source: "task"|"parent"|"now", field?, offset_days?}} to compute assignee_ids, reporter_id, sprint_id, importance, story_points, start_date, due_date, tags, task_type_id or status_id when the automation runs: copy it from the triggering task, from that task's parent, or — dates only — today, shifted by offset_days; "field" picks a different source field, e.g. assignee_ids from reporter_id; an empty source leaves the field unchanged; dynamic overrides the same field's fixed value). Titles, descriptions (plain text of each paragraph) and string custom-field values accept {{variable}} templates: {{task.title}}, {{task.due_date}}, {{task.start_date}}, {{task.reporter_id}}, {{parent.title}}, {{parent.id}}, {{event.*}}, {{automation.name}}. Also {comment: {text}} for add_comment (posts a comment authored by the automation; text is a template), {notify: {recipients?: ["assignees"|"reporter"|"parent_assignees"], member_ids?, message}} for notify (an in-app notification about the task; message is a template; needs at least one recipient; agents are skipped), {link: {type, to: {kind: "self"|"parent"|"other", other_task_id?}}} for link_task (type is blocks / is_blocked_by / relates_to / duplicates / is_duplicated_by, read from the target task's side; an existing link is left alone), {create: {title, ...any other optional task field: task_type_id, status_id, sprint_id, description (BlockNote JSON), importance, story_points, assignee_ids, reporter_id, custom_fields, start_date, due_date, tags, dynamic (as for update_task), link ("blocks"/"relates_to"/... links the new task to its parent)}} for create_task (creates a NEW task as a CHILD of the target task — the walked task by default; title is a template, e.g. "{{task.title}} - Review", where {{task.title}} is the walked task's title; it is skipped, not duplicated, when that parent already has a child with exactly the rendered title; the created task does not fire other automations), {method, url, headers?, body?} for call_api (method is one of GET/POST/PUT/PATCH/DELETE; url must be http(s); headers is a string→string map; body is sent verbatim — both method and url are required), {wait_minutes} for wait (pauses the run, then continues along its edges; required, must be greater than 0), {sprint_update: {name?, start_date?, end_date?, goal?, status?}} for update_sprint (status is planned / active / completed; dates are RFC 3339 timestamps; at least one field is required; the sprint is the one that triggered the run, or the walked task's sprint), {move_to_sprint_id?} for complete_sprint (where the sprint's unfinished tasks go; omit = backlog; completes the same sprint update_sprint would use). Every action except call_api, wait, update_sprint and complete_sprint (they reject a target) also accepts {target?} (see the target note below) to retarget itself onto a task other than the one the graph is walking — e.g. update_task with update {status_id} and target {kind: "children"} sets every child task's status instead of the walked task's own. ${CONDITION_CONFIG_DESC} Fields are status_id/task_type_id/importance/assignee_ids/tags/custom_field (custom_field also needs field_key)/title/story_points/sprint_id/parent_task_id/reporter_id/start_date/due_date/child_count (number of subtasks); a date value is an RFC 3339 timestamp or relative to now: "now", "now+3d", "now-1d" (due_date less_than "now" = overdue), operators are equals/not_equals/contains/greater_than/less_than/is_empty/is_not_empty; target retargets the leaf the same way an action's does (see below); match_mode ("any", the default, or "all") only matters when target resolves to more than one task — "any" passes if at least one resolved task satisfies the leaf, "all" requires every one to. Target shape (shared by every action's and condition leaf's {target}): {kind, other_task_id?} — kind is one of "self" (default; the task the graph is walking, i.e. omit target entirely for today's behavior), "parent", "children", "siblings" (the walked task's parent's OTHER children, excluding the walked task itself — use match_mode "all" for "all other subtasks are done"; a task with no parent has none), "blocks", "is_blocked_by", "relates_to", "duplicates", "is_duplicated_by" (the same five relation directions as the task's Linked Tasks section, minus self), or "other" (an explicit, otherwise-unrelated task — requires other_task_id). "children", "siblings" and the four link kinds can resolve to more than one task (e.g. several children, or several blocking tasks); a retargeted action then fans out, applying once per resolved task. A trigger with no target_task_id has no task to retarget FROM, so its downstream nodes may only use target "self"/omitted with call_api, trigger_ai_agent, wait, update_sprint or complete_sprint — anything else needs a task to resolve relative to. Jev condition (type "jev_condition"; needs Jev configured on this project and a task in context — the walked task's title/description/importance/tags/custom fields are sent as context): {answer_type, instructions, ...} where answer_type is one of: "choice" — also takes {options: {option_key: description, ...}, confidence_threshold?}; instructions is the question to ask, options maps each possible outcome to a description of when to pick it, and each option key becomes a valid edges.add sourceHandle (plus the shared "else" fallback, used below confidence_threshold, default 0.6, or if the Jev call fails). "score" — also takes {levels: [level_0_description, level_1_description, ...], confidence_threshold?}; levels is an ORDERED list of 2-10 levels from lowest to highest, and the valid sourceHandles are the level's numeric index as a string ("0", "1", ...) plus "else". "noul" — also takes {true_threshold?}; instructions is a yes/no statement, e.g. "The customer is asking for a refund.", and the valid sourceHandles are "true" (the noul answer is >= true_threshold, default 0.5) and "else" (no, or uncertain). Set answer_type before adding edges: which handles are valid depends on it.`;
 
 // .strict() on every item schema below is deliberate: agents occasionally
 // invent a plausible-but-wrong field name. Without .strict(), Zod silently
@@ -72,18 +80,11 @@ const NodeSetInputSchema = z
 				"Only meaningful when creating a new node (id omitted): a label YOU choose for this node, so edges.add in this SAME call can reference it by ref before it has a real id yet.",
 			),
 		kind: NodeKindEnum.optional(),
-		type: z
-			.string()
-			.optional()
-			.describe(
-				`Built-in trigger types: ${TRIGGER_TYPES.join(", ")}. Built-in action types: ${ACTION_TYPES.join(", ")}. A deterministic Condition node's type is always "condition" — an N-branch switch comparing task fields. One more built-in Condition type, "jev_condition", routes on a typed decision from Jev (an AI decision API) instead of a field comparison — its config.answer_type picks "choice" (pick one of several labeled outcomes), "score" (rate along an ordered scale) or "noul" (answer a yes/no question); see the config field below for its shape. A plugin may also contribute its own reverse-DNS-namespaced type (e.g. "com.acme.github.pr_status") — check the project's installed plugins if unsure what's available.`,
-			),
+		type: z.string().optional().describe(NODE_TYPE_DESC),
 		config: z
 			.record(z.string(), z.unknown())
 			.optional()
-			.describe(
-				`Type-specific config. Trigger: {field} for field_changed (one of sprint, due_date, start_date, title, story_points, reporter, task_type, parent_task, description, custom_fields), {status_id?} for child_changed (fires on the PARENT task when a subtask is created or enters that status; omit = any create/status change — pair it with a condition on target "children"), comment_added / link_added / attachment_added need no config (comments posted by automations do not count), {status_id?} for status_changed (omit = any status; ${STATUS_ID_DESC}), {tag?} for tag_added (omit = any tag), {due_date_offset_minutes?} for due_date_reached, {watched_task_ids, target_task_id?} for predecessor_done (fires once every watched task is done; watched_task_ids is required; target_task_id is the DIFFERENT task the graph then runs against, re-evaluated using its own current state — optional, see the note below), {cron_expression, target_task_id?} for cron (cron_expression is a standard 5-field cron expression evaluated in UTC, e.g. "*/15 * * * *" — required; target_task_id is the fixed task the graph runs against on every fire — optional, see the note below), {target_task_id?} for api_trigger (fires when an external caller POSTs to this node's webhook URL with a valid secret token; target_task_id is the fixed task the graph runs against on every call — optional, see the note below; the webhook secret itself can only be generated from the web UI, not via this tool). Note on target_task_id: leave it unset if the trigger should only reach call_api and/or trigger_ai_agent actions downstream — those are the only two action types that don't need a task (call_api operates on static config; trigger_ai_agent fires a standalone message at the agent instead of assigning a task when there's none), so a task-less trigger may only connect to them (edge/node-update calls that would connect it to a condition or any other action are rejected). Action: {member_id, message?} for trigger_ai_agent (${MEMBER_ID_DESC} message is a free-text instruction for the agent; it is required when the upstream trigger has no target_task_id, since there's no task for the agent to fall back to), {update: {...}} for update_task — any of title, status_id, task_type_id, sprint_id, parent_task_id, description, importance, story_points, assignee_ids, reporter_id, custom_fields ({key: value}), start_date, due_date, tags; plus: tags_mode / assignees_mode ("set" = replace the whole list, the default; "add" = keep existing and add; "remove" = remove these and keep the rest), clear (a list of fields to empty: assignee_ids, tags, sprint_id, story_points, reporter_id, start_date, due_date, parent_task_id — an unset field is otherwise left untouched) and dynamic ({field: {source: "task"|"parent"|"now", field?, offset_days?}} to compute assignee_ids, reporter_id, sprint_id, importance, story_points, start_date, due_date, tags, task_type_id or status_id when the automation runs: copy it from the triggering task, from that task's parent, or — dates only — today, shifted by offset_days; "field" picks a different source field, e.g. assignee_ids from reporter_id; an empty source leaves the field unchanged; dynamic overrides the same field's fixed value). Titles, descriptions (plain text of each paragraph) and string custom-field values accept {{variable}} templates: {{task.title}}, {{task.due_date}}, {{task.start_date}}, {{task.reporter_id}}, {{parent.title}}, {{parent.id}}, {{event.*}}, {{automation.name}}. Also {comment: {text}} for add_comment (posts a comment authored by the automation; text is a template), {notify: {recipients?: ["assignees"|"reporter"|"parent_assignees"], member_ids?, message}} for notify (an in-app notification about the task; message is a template; needs at least one recipient; agents are skipped), {link: {type, to: {kind: "self"|"parent"|"other", other_task_id?}}} for link_task (type is blocks / is_blocked_by / relates_to / duplicates / is_duplicated_by, read from the target task's side; an existing link is left alone), {create: {title, ...any other optional task field: task_type_id, status_id, sprint_id, description (BlockNote JSON), importance, story_points, assignee_ids, reporter_id, custom_fields, start_date, due_date, tags, dynamic (as for update_task), link ("blocks"/"relates_to"/... links the new task to its parent)}} for create_task (creates a NEW task as a CHILD of the target task — the walked task by default; title is a template, e.g. "{{task.title}} - Review", where {{task.title}} is the walked task's title; it is skipped, not duplicated, when that parent already has a child with exactly the rendered title; the created task does not fire other automations), {method, url, headers?, body?} for call_api (method is one of GET/POST/PUT/PATCH/DELETE; url must be http(s); headers is a string→string map; body is sent verbatim — both method and url are required). Every action except call_api also accepts {target?} (see the target note below) to retarget itself onto a task other than the one the graph is walking — e.g. set_status with target {kind: "children"} sets every child task's status instead of the walked task's own. ${CONDITION_CONFIG_DESC} Fields are status_id/task_type_id/importance/assignee_ids/tags/custom_field (custom_field also needs field_key)/title/story_points/sprint_id/parent_task_id/reporter_id/start_date/due_date/child_count (number of subtasks); a date value is an RFC 3339 timestamp or relative to now: "now", "now+3d", "now-1d" (due_date less_than "now" = overdue), operators are equals/not_equals/contains/greater_than/less_than/is_empty/is_not_empty; target retargets the leaf the same way an action's does (see below); match_mode ("any", the default, or "all") only matters when target resolves to more than one task — "any" passes if at least one resolved task satisfies the leaf, "all" requires every one to. Target shape (shared by every action's and condition leaf's {target}): {kind, other_task_id?} — kind is one of "self" (default; the task the graph is walking, i.e. omit target entirely for today's behavior), "parent", "children", "siblings" (the walked task's parent's OTHER children, excluding the walked task itself — use match_mode "all" for "all other subtasks are done"; a task with no parent has none), "blocks", "is_blocked_by", "relates_to", "duplicates", "is_duplicated_by" (the same five relation directions as the task's Linked Tasks section, minus self), or "other" (an explicit, otherwise-unrelated task — requires other_task_id). "children", "siblings" and the four link kinds can resolve to more than one task (e.g. several children, or several blocking tasks); a retargeted action then fans out, applying once per resolved task. A trigger with no target_task_id has no task to retarget FROM, so its downstream nodes may only use target "self"/omitted with call_api or trigger_ai_agent — anything else needs a task to resolve relative to. Jev condition (type "jev_condition"; needs Jev configured on this project and a task in context — the walked task's title/description/importance/tags/custom fields are sent as context): {answer_type, instructions, ...} where answer_type is one of: "choice" — also takes {options: {option_key: description, ...}, confidence_threshold?}; instructions is the question to ask, options maps each possible outcome to a description of when to pick it, and each option key becomes a valid edges.add sourceHandle (plus the shared "else" fallback, used below confidence_threshold, default 0.6, or if the Jev call fails). "score" — also takes {levels: [level_0_description, level_1_description, ...], confidence_threshold?}; levels is an ORDERED list of 2-10 levels from lowest to highest, and the valid sourceHandles are the level's numeric index as a string ("0", "1", ...) plus "else". "noul" — also takes {true_threshold?}; instructions is a yes/no statement, e.g. "The customer is asking for a refund.", and the valid sourceHandles are "true" (the noul answer is >= true_threshold, default 0.5) and "else" (no, or uncertain). Set answer_type before adding edges: which handles are valid depends on it.`,
-			),
+			.describe(NODE_CONFIG_DESC),
 		posX: z.number().optional(),
 		posY: z.number().optional(),
 	})
@@ -97,11 +98,37 @@ const nodeItemSchema = {
 		id: { type: "string" },
 		ref: { type: "string" },
 		kind: { type: "string", enum: NodeKindEnum.options },
-		type: { type: "string" },
-		config: { type: "object", description: CONDITION_CONFIG_DESC },
+		type: { type: "string", description: NODE_TYPE_DESC },
+		config: {
+			type: "object",
+			description: NODE_CONFIG_DESC,
+		},
 		posX: { type: "number" },
 		posY: { type: "number" },
 	},
+};
+
+// Mirrors EdgeAddInputSchema for tools/list, which only sees JSON schemas.
+const edgeItemSchema = {
+	type: "object",
+	properties: {
+		source: {
+			type: "string",
+			description:
+				"An existing node's id, or a ref assigned to a node created in the same call.",
+		},
+		sourceHandle: {
+			type: "string",
+			description:
+				'Required when source is a Condition node: one of its branch handles, or "else". Omit for Trigger and Action sources.',
+		},
+		target: {
+			type: "string",
+			description:
+				"An existing node's id, or a ref from the same call. Cannot be a Trigger node.",
+		},
+	},
+	required: ["source", "target"],
 };
 
 const EdgeAddInputSchema = z
@@ -204,7 +231,7 @@ export function getAutomationTools(): Tool[] {
 			name: "create_automation",
 			description:
 				"Create a new automation, optionally building out its whole graph in one call: nodes (triggers/conditions/actions) and edges between them. Starts in 'draft' state — the engine ignores it until activated (pass activate: true once the graph is complete, or activate later via update_automation). Activating requires at least one Trigger node and at least one Action node, and the graph must remain acyclic.\n\n" +
-				"Give each new node a `ref` (a label you choose) so edges in this SAME call can wire them together before they have real IDs — e.g. nodes: [{ref:'t1', kind:'trigger', type:'status_changed', config:{status_id:'...'}}, {ref:'a1', kind:'action', type:'assign', config:{member_id:'...'}}], edges: [{source:'t1', target:'a1'}]. See get_automation's tool description for the node-kind vocabulary and the config shape per type.\n\n" +
+				"Give each new node a `ref` (a label you choose) so edges in this SAME call can wire them together before they have real IDs — e.g. nodes: [{ref:'t1', kind:'trigger', type:'status_changed', config:{status_id:'...'}}, {ref:'a1', kind:'action', type:'update_task', config:{update:{assignee_ids:['...']}}}], edges: [{source:'t1', target:'a1'}]. The node-kind vocabulary and the config shape per type are in the `type` and `config` descriptions of the `nodes` items below; get_automation reads an existing automation's graph.\n\n" +
 				"Each entry in nodes/edges is applied independently — one bad entry (e.g. an edge that would create a cycle) doesn't block the others; check the response for any 'failed' items. activate is only attempted if every requested item above succeeded.",
 			inputSchema: {
 				type: "object",
@@ -223,8 +250,8 @@ export function getAutomationTools(): Tool[] {
 					},
 					edges: {
 						type: "array",
-						description:
-							"Links between the nodes above (by ref) — see EdgeAddInputSchema fields.",
+						items: edgeItemSchema,
+						description: "Links between the nodes above (by ref).",
 					},
 					activate: {
 						type: "boolean",
@@ -275,7 +302,11 @@ export function getAutomationTools(): Tool[] {
 						type: "object",
 						description: "Add or remove edges.",
 						properties: {
-							add: { type: "array", description: "Edges to create." },
+							add: {
+								type: "array",
+								items: edgeItemSchema,
+								description: "Edges to create.",
+							},
 							remove: {
 								type: "array",
 								description: "Edge IDs to remove.",

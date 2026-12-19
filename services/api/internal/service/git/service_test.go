@@ -640,6 +640,42 @@ func TestHandleWebhook_FansOutAndIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestHandleWebhook_ProjectConnectionOnlyDeliversToOwnProject(t *testing.T) {
+	ctx := context.Background()
+	svc, st, pr := setup(t)
+	projA, projB := uuid.New(), uuid.New()
+	repoA := linked(st, projA, "acme/web")
+	connB := st.addProjectConnection(projB, "proj-b-tok", "tok-b")
+	st.endpoints["kb"] = &gitdom.WebhookEndpoint{Key: "kb", ProviderID: "p", IdentityID: &connB.ID}
+	st.tasks["paca-12"] = uuid.New()
+	pr.events = []gitprovider.Event{prEvent("e1", "opened", "feat/PACA-12-forged", "Forged PR")}
+
+	// When only project A links acme/web, project B's scoped connection must not deliver to it.
+	res, err := svc.HandleWebhook(ctx, "kb", Delivery{Method: "POST", Body: []byte("{}")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Events != 1 || res.Stored != 0 || res.Unlinked != 1 {
+		t.Fatalf("unexpected result for foreign project repo: %+v", res)
+	}
+	if len(st.crs) != 0 || len(st.taskLinks) != 0 {
+		t.Fatalf("foreign project repo must not be modified: crs=%d taskLinks=%d", len(st.crs), len(st.taskLinks))
+	}
+
+	// Once project B also links acme/web, only project B's repository receives the event.
+	repoB := linked(st, projB, "acme/web")
+	res, err = svc.HandleWebhook(ctx, "kb", Delivery{Method: "POST", Body: []byte("{}")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Events != 1 || res.Stored != 1 || res.Unlinked != 0 {
+		t.Fatalf("unexpected result with own project repo linked: %+v", res)
+	}
+	if len(st.crs) != 1 || st.crs[0].RepositoryID != repoB.ID || st.crs[0].RepositoryID == repoA.ID {
+		t.Fatalf("change request must target project B repo %s only, got %+v", repoB.ID, st.crs)
+	}
+}
+
 func TestHandleWebhook_RejectsBadInput(t *testing.T) {
 	ctx := context.Background()
 	svc, st, pr := setup(t)

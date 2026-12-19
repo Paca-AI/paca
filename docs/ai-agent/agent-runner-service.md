@@ -114,6 +114,8 @@ The core flow, in `internal/executor/executor.go`'s `Run`:
 
 After `Run` returns, `handler.Handle` makes one more best-effort ACP call before persisting the turn: `_goose/unstable/session/info` (`acp.Client.SessionInfo`) — a Goose-specific extension outside the standard ACP spec, verified directly against a real, pinned Goose container the same way every other wire shape in `internal/acp` is. If Goose has named the session (its `title` is no longer the `"New Chat"` default it starts every session with), that title is copied onto `agent_conversations.title`, unless the user has already renamed the conversation directly. Bounded by its own short timeout independent of the handler's own long-lived context — a stalled peer must not be able to wedge the turn goroutine over what is purely a naming nicety.
 
+When an environment-backed turn tears down, `handler.tearDownSandbox` also makes a best-effort ACP `session/close` call (`acp.Client.CloseSession`, bounded by a short detached timeout) before closing the local client. A static environment's `goose serve` lives across conversations, so without this call every conversation leaves its in-memory session and MCP subprocesses resident until the container is recreated or runs out of memory; the stored `acp_session_id` stays valid and the next turn resumes via `session/load`. `provider_cli` environment conversations keep their cached client open across turns and close the session when that idle entry is evicted.
+
 ---
 
 ## Docker Container Strategy
@@ -177,6 +179,8 @@ When a turn ends without completing, agent-runner records why in `agent_conversa
 **Shutdown.** On SIGTERM the process context, which every turn derives from, is cancelled. `Handle` checks for that before its other failure branches and records `failed` + `runner_shutdown` on a detached context (bounded to 5 s), publishes the terminal status so services/api advances the agent's queue, and only then tears the sandbox down. `main` waits up to 8 s for in-flight triggers (`Consumer.WaitForInFlight`) before exiting, inside the 10 s `docker stop` default. A turn that can't finish in that window stays `running` and is failed as `orphaned` by the next process's startup reconciliation.
 
 A `failed` or `stopped` non-chat conversation can be re-run with services/api's `POST /projects/:projectId/conversations/:conversationId/retry`, which replays the trigger stored on the conversation at dispatch time.
+
+**Previous attempt.** The first prompt of a retry (`llm` and `provider_cli` agents) gets a "Previous Attempt" section, built from stored data with no model call: why the predecessor stopped, the change requests opened anywhere in the retry chain with their state at the time the retry starts, and the predecessor's last reply text (capped at 4000 characters) and tool names (no arguments or output). Only change requests opened through Paca's own tools are linked to a conversation, and the state depends on the provider's webhooks having arrived, so the agent is told to check before redoing anything. If reading the history fails, the retry runs without the section. `acp` agents do not get it yet.
 
 ---
 

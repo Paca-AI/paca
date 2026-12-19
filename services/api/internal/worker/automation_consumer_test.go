@@ -2080,12 +2080,24 @@ func TestResolveTargetTasks_LinkedTasks_FiltersByRelationAndResolvesOtherSide(t 
 }
 
 func TestResolveTargetTasks_Other(t *testing.T) {
+	projectID := uuid.New()
 	otherID := uuid.New()
-	other := &taskdom.Task{ID: otherID}
+	other := &taskdom.Task{ID: otherID, ProjectID: projectID}
 	c := &AutomationConsumer{taskRepo: &fakeAutomationTaskReader{byID: map[uuid.UUID]*taskdom.Task{otherID: other}}}
-	tasks, err := c.resolveTargetTasks(context.Background(), uuid.New(), &taskdom.Task{ID: uuid.New()}, &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther, OtherTaskID: &otherID})
+	tasks, err := c.resolveTargetTasks(context.Background(), projectID, &taskdom.Task{ID: uuid.New(), ProjectID: projectID}, &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther, OtherTaskID: &otherID})
 	if err != nil || len(tasks) != 1 || tasks[0] != other {
 		t.Fatalf("expected [other], got %v, %v", tasks, err)
+	}
+}
+
+func TestResolveTargetTasks_Other_CrossProjectRejected(t *testing.T) {
+	projectID := uuid.New()
+	otherID := uuid.New()
+	other := &taskdom.Task{ID: otherID, ProjectID: uuid.New()}
+	c := &AutomationConsumer{taskRepo: &fakeAutomationTaskReader{byID: map[uuid.UUID]*taskdom.Task{otherID: other}}}
+	tasks, err := c.resolveTargetTasks(context.Background(), projectID, &taskdom.Task{ID: uuid.New(), ProjectID: projectID}, &automationdom.TaskTarget{Kind: automationdom.TaskTargetOther, OtherTaskID: &otherID})
+	if err == nil || len(tasks) != 0 {
+		t.Fatalf("expected cross-project other task to be rejected, got tasks=%v err=%v", tasks, err)
 	}
 }
 

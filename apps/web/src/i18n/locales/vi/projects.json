@@ -269,6 +269,51 @@
 		}
 	},
 	"agents": {
+		"configBundle": {
+			"importButton": "Nhập",
+			"export": "Xuất",
+			"exporting": "Đang xuất…",
+			"exportFailed": "Xuất agent thất bại. Vui lòng thử lại.",
+			"import": {
+				"title": "Nhập gói cấu hình",
+				"description": "Nhập agent từ tệp paca.config/v1. Bí mật không có trong gói và cần nhập lại sau khi nhập.",
+				"fileLabel": "Tệp gói",
+				"chooseFile": "Chọn tệp JSON",
+				"fileHint": "Tệp JSON paca.config/v1, tối đa 1 MB.",
+				"fileTooLarge": "Tệp lớn hơn 1 MB.",
+				"invalidFile": "Tệp này không phải gói cấu hình hợp lệ.",
+				"roleLabel": "Vai trò dự án",
+				"roleHint": "Các agent được nhập sẽ nhận vai trò này.",
+				"roleRequired": "Chọn ít nhất một vai trò để tiếp tục.",
+				"environmentLabel": "Môi trường mặc định",
+				"environmentHint": "Tùy chọn cho agent LLM; bắt buộc cho agent Provider CLI.",
+				"preview": "Xem trước",
+				"previewAgain": "Xem trước lại",
+				"previewing": "Đang kiểm tra…",
+				"readyToApply": "Sẵn sàng áp dụng",
+				"needsAttention": "Sửa các lỗi bên dưới trước khi áp dụng",
+				"optionsChanged": "Tùy chọn đã thay đổi. Xem trước lại để áp dụng.",
+				"handleConflict": "Handle “{{handle}}” đã tồn tại.",
+				"newHandleLabel": "Handle mới",
+				"newHandlePlaceholder": "Nhập handle mới",
+				"actionCreate": "Tạo",
+				"agentTypeLLM": "LLM",
+				"agentTypeProviderCLI": "Provider CLI",
+				"secretsTitle": "Cần nhập sau khi nhập",
+				"secretsHint": "Các biến môi trường này không có trong gói. Tên biến đã được nhập với giá trị rỗng; hãy đặt giá trị sau khi nhập.",
+				"apply": "Áp dụng",
+				"applying": "Đang áp dụng…",
+				"applyFailed": "Nhập thất bại. Vui lòng thử lại.",
+				"previewFailed": "Không thể kiểm tra gói. Vui lòng thử lại.",
+				"cancel": "Hủy",
+				"done": "Xong",
+				"importedTitle": "Đã nhập gói",
+				"importedCount": "Số agent đã tạo: {{count}}",
+				"openAgent": "Mở agent",
+				"llmKeyTitle": "Khóa API LLM",
+				"llmKeyHint": "Các agent này cần khóa API LLM trước khi chạy."
+			}
+		},
 		"createDialog": {
 			"title": "Tạo AI Agent",
 			"step1Description": "Thiết lập danh tính của agent",
@@ -1188,6 +1233,14 @@
 				"label": "Sửa nhiệm vụ",
 				"description": "Tạo, cập nhật và di chuyển nhiệm vụ"
 			},
+			"tasksComment": {
+				"label": "Bình luận nhiệm vụ",
+				"description": "Thêm bình luận, sửa hoặc xóa bình luận của mình"
+			},
+			"tasksDelete": {
+				"label": "Xóa nhiệm vụ",
+				"description": "Xóa từng nhiệm vụ hoặc nhiều nhiệm vụ cùng lúc"
+			},
 			"sprintsRead": {
 				"label": "Xem sprint",
 				"description": "Duyệt bảng sprint và backlog"
@@ -1600,9 +1653,23 @@
 				"inProgress": "Đang xuất…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "Menu Tương tác",
+			"description": "Thứ tự các mục của menu Tương tác ở thanh bên, áp dụng cho mọi người trong dự án này.",
+			"openSprints": "Sprint đang mở",
+			"moveUp": "Chuyển {{name}} lên",
+			"moveDown": "Chuyển {{name}} xuống",
+			"updateFailed": "Không thể cập nhật cài đặt này."
+		},
 		"blockingLinks": {
 			"title": "Hoàn thành công việc chặn trước",
 			"description": "Không thể chuyển một công việc sang trạng thái hoàn thành khi công việc chặn nó vẫn còn mở. Áp dụng cho bảng, chi tiết công việc, tự động hóa và API.",
+			"updateFailed": "Không thể cập nhật cài đặt này."
+		},
+		"startPage": {
+			"title": "Trang bắt đầu",
+			"description": "Màn hình hiển thị khi mở dự án này.",
+			"sprint": "Sprint đang mở, hoặc backlog nếu không có",
 			"updateFailed": "Không thể cập nhật cài đặt này."
 		}
 	},

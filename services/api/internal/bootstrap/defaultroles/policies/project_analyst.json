@@ -34,13 +34,13 @@
     {
       "sid": "CreateTasks",
       "effect": "Allow",
-      "actions": ["tasks:write"],
+      "actions": ["tasks:comment", "tasks:delete", "tasks:write"],
       "resources": ["project/PROJECT_ID"]
     },
     {
       "sid": "RefineDrafts",
       "effect": "Allow",
-      "actions": ["tasks:write"],
+      "actions": ["tasks:comment", "tasks:delete", "tasks:write"],
       "resources": ["project/PROJECT_ID/task/*"],
       "conditions": {
         "In": { "task.status_category": ["refinement"] },

@@ -551,6 +551,28 @@ func TestIssuePasswordSetToken_UserNotFound(t *testing.T) {
 	}
 }
 
+// TestIssuePasswordSetToken_RefusesAccountWithoutPendingPasswordSet pins
+// that no token is minted for an account that is not waiting for a password
+// (an SSO-provisioned account, issue #1030): SetPasswordWithToken would refuse
+// it anyway, so the "set your password" email a plugin sends with it could
+// only ever carry a dead link.
+func TestIssuePasswordSetToken_RefusesAccountWithoutPendingPasswordSet(t *testing.T) {
+	tokenRepo := &stubTokenRepo{}
+	svc := usersvc.New(&stubRepo{
+		findByID: func(_ context.Context, id uuid.UUID) (*userdom.User, error) {
+			return &userdom.User{ID: id, MustChangePassword: false}, nil
+		},
+	}).WithPasswordSetTokenRepo(tokenRepo)
+
+	_, _, err := svc.IssuePasswordSetToken(context.Background(), uuid.New())
+	if !errors.Is(err, userdom.ErrNoPendingPasswordSet) {
+		t.Fatalf("expected ErrNoPendingPasswordSet, got %v", err)
+	}
+	if tokenRepo.createCalled {
+		t.Error("expected no token to be created")
+	}
+}
+
 // TestIssuePasswordSetToken_Success guards the happy path: a token is
 // created scoped to the requested user, and the raw token returned to the
 // caller hashes to what was persisted (so FindActiveByTokenHash can find it
@@ -560,7 +582,7 @@ func TestIssuePasswordSetToken_Success(t *testing.T) {
 	tokenRepo := &stubTokenRepo{}
 	svc := usersvc.New(&stubRepo{
 		findByID: func(_ context.Context, id uuid.UUID) (*userdom.User, error) {
-			return &userdom.User{ID: id}, nil
+			return &userdom.User{ID: id, MustChangePassword: true}, nil
 		},
 	}).WithPasswordSetTokenRepo(tokenRepo)
 

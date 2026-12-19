@@ -18,6 +18,17 @@ import { cn } from "@/lib/utils";
 
 import { AddTaskRow } from "./add-task-row";
 import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
+import {
+	DRAG_FOLLOWER_CLASS,
+	DRAG_ITEM_ATTR,
+	DRAG_ITEM_CLASS,
+	DRAG_SHIFT_ATTR,
+	DRAG_ZONE_ATTR,
+	landDrop,
+	startDragSession,
+	useDragEnd,
+	useDragGap,
+} from "./drag-animation";
 import { EditSprintDialog } from "./edit-sprint-dialog";
 import { GroupSelectionCheckbox } from "./selection-checkbox";
 import type { SprintFormPayload } from "./sprint-form-modal";
@@ -27,6 +38,7 @@ import { SubtaskRows } from "./subtask-rows";
 import { TaskContextMenu } from "./task-context-menu";
 import { getRowColConfig, TaskRow } from "./task-row";
 import { setSelectionDragImage } from "./task-selection";
+import type { CellPagination } from "./use-task-view";
 import {
 	buildColumnDropUpdate,
 	type ColumnGroupDef,
@@ -108,10 +120,9 @@ export interface ListGroupProps {
 	onDeleteTask?: (taskId: string) => void;
 	projectId: string;
 	onCollapseChange?: (collapsed: boolean) => void;
-	groupPagination?: {
-		hasMore: boolean;
-		isLoadingMore: boolean;
-		onLoadMore: () => void;
+	groupPagination?: CellPagination & {
+		/** With swimlanes, each band pages on its own. */
+		lanes?: Record<string, CellPagination>;
 	};
 	/** Total task count from the API, used in place of tasks.length in the header badge */
 	totalCount?: number;
@@ -283,7 +294,7 @@ export function ListGroup({
 	const isMobile = useIsMobile();
 	const [collapsed, setCollapsed] = useState(defaultCollapsed ?? false);
 	const [draggingId, setDraggingId] = useState<string | null>(null);
-	const [dragOverId, setDragOverId] = useState<string | null>(null);
+	const drag = useDragGap();
 	const [dragOverSwimKey, setDragOverSwimKey] = useState<string | null>(null);
 	const [isDropTarget, setIsDropTarget] = useState(false);
 	const [orderedTasks, setOrderedTasks] = useState<Task[]>(tasks);
@@ -311,7 +322,23 @@ export function ListGroup({
 		if (applyToSelection(taskId, { status_id: statusId })) return;
 		onStatusChange?.(taskId, statusId);
 	};
+	/** In a manually sorted view, keeps a row moved here where it was dropped:
+	 * before `targetTaskId`, or at the end of the group. */
+	const placeDropped = (taskId: string, targetTaskId?: string) => {
+		if (!manualSort || taskId === targetTaskId) return;
+		const at = orderedTasks.findIndex((tk) => tk.id === targetTaskId);
+		const from = orderedTasks.findIndex((tk) => tk.id === taskId);
+		let index = orderedTasks.length;
+		if (at !== -1) index = from !== -1 && from < at ? at - 1 : at;
+		onReorderTask?.(groupDef.key, taskId, index);
+	};
 	const getViewCtxTasks = () => orderedTasks;
+
+	useDragEnd(() => {
+		setDraggingId(null);
+		setDragOverSwimKey(null);
+		setIsDropTarget(false);
+	});
 
 	/** Moves a task into `targetGroupDef` — mirrors the cross-group drop
 	 * branch below so the Mod+Left/Right shortcut behaves identically to
@@ -381,24 +408,26 @@ export function ListGroup({
 			if (canEdit) {
 				if (isStatusGrouping) {
 					statusDropped(taskId, groupDef.key as string);
+					placeDropped(taskId, targetTask.id);
 				} else {
 					const colUpdate = buildColumnDropUpdate(
 						columnBy,
 						groupDef.fieldValue,
 						customFields,
 					);
-					if (Object.keys(colUpdate).length > 0) moveDropped(taskId, colUpdate);
+					if (Object.keys(colUpdate).length > 0) {
+						moveDropped(taskId, colUpdate);
+						placeDropped(taskId, targetTask.id);
+					}
 				}
 			}
 			setDraggingId(null);
-			setDragOverId(null);
 			setIsDropTarget(false);
 			return;
 		}
 
 		if (!manualSort) {
 			setDraggingId(null);
-			setDragOverId(null);
 			setIsDropTarget(false);
 			return;
 		}
@@ -419,8 +448,94 @@ export function ListGroup({
 		setOrderedTasks(updated);
 		onReorderTask?.(groupDef.key, currentDraggingId, adjustedTarget);
 		setDraggingId(null);
-		setDragOverId(null);
 	};
+
+	/** Runs before the row, band and group drop handlers: animates the landing,
+	 * and when a gap is open, drops into it rather than onto whatever is under
+	 * the pointer. */
+	const handleDropCapture = (e: React.DragEvent) => {
+		if (!isDraggable) return;
+		landDrop(e);
+		const gap = drag.gap && drag.at(drag.gap.zone);
+		if (!gap) return;
+		e.preventDefault();
+		e.stopPropagation();
+		drag.clear();
+		setDraggingId(null);
+		setDragOverSwimKey(null);
+		setIsDropTarget(false);
+
+		const taskId = e.dataTransfer.getData("text/plain");
+		const sourceGroupKey = e.dataTransfer.getData(
+			"application/x-source-group-key",
+		);
+		const sourceSwimKey = e.dataTransfer.getData(
+			"application/x-source-swim-key",
+		);
+		const swimKey = gap.zone.slice(`${groupDef.key}|`.length);
+		const beforeId = gap.beforeId ?? undefined;
+
+		if (
+			swimKey &&
+			swimKey !== "__all" &&
+			sourceSwimKey &&
+			sourceSwimKey !== swimKey
+		) {
+			if (!canEdit) return;
+			const swimUpdate = buildColumnDropUpdate(
+				swimlaneBy,
+				swimlaneDefs.find((s) => s.key === swimKey)?.fieldValue,
+				customFields,
+			);
+			if (Object.keys(swimUpdate).length > 0) {
+				moveDropped(taskId, swimUpdate);
+				placeDropped(taskId, beforeId);
+			}
+		} else if (sourceGroupKey && sourceGroupKey !== groupDef.key) {
+			if (!canEdit) return;
+			if (isStatusGrouping) {
+				statusDropped(taskId, groupDef.key as string);
+				placeDropped(taskId, beforeId);
+			} else {
+				const colUpdate = buildColumnDropUpdate(
+					columnBy,
+					groupDef.fieldValue,
+					customFields,
+				);
+				if (Object.keys(colUpdate).length > 0) {
+					moveDropped(taskId, colUpdate);
+					placeDropped(taskId, beforeId);
+				}
+			}
+		} else if (manualSort) {
+			const from = orderedTasks.findIndex((tk) => tk.id === taskId);
+			if (from === -1) return;
+			const updated = [...orderedTasks];
+			const [moved] = updated.splice(from, 1);
+			const found = updated.findIndex((tk) => tk.id === beforeId);
+			const index = found === -1 ? updated.length : found;
+			updated.splice(index, 0, moved);
+			setOrderedTasks(updated);
+			onReorderTask?.(groupDef.key, taskId, index);
+		}
+	};
+
+	/** Opens the gap under the pointer, over a band or the whole group. */
+	const openGap = (e: React.DragEvent, zone: string, hasTask: boolean) => {
+		if (!isDraggable) return;
+		if (!hasTask && !canEdit) return;
+		drag.over(e, zone, !!manualSort);
+	};
+
+	const renderGap = (zone: string, beforeId: string | null) =>
+		drag.gap?.zone === zone && drag.gap.beforeId === beforeId ? (
+			<div
+				data-drag-gap
+				aria-hidden
+				className="border-2 border-dashed border-primary/40 bg-primary/5"
+				style={{ height: drag.gap.height }}
+			/>
+		) : null;
 
 	const handleGroupDragOver = (e: React.DragEvent) => {
 		if (!isDraggable) return;
@@ -437,18 +552,21 @@ export function ListGroup({
 		);
 		setIsDropTarget(false);
 		setDraggingId(null);
-		setDragOverId(null);
 		if (!taskId || !canEdit) return;
 		if (sourceGroupKey && sourceGroupKey !== groupDef.key) {
 			if (isStatusGrouping) {
 				statusDropped(taskId, groupDef.key as string);
+				placeDropped(taskId);
 			} else {
 				const colUpdate = buildColumnDropUpdate(
 					columnBy,
 					groupDef.fieldValue,
 					customFields,
 				);
-				if (Object.keys(colUpdate).length > 0) moveDropped(taskId, colUpdate);
+				if (Object.keys(colUpdate).length > 0) {
+					moveDropped(taskId, colUpdate);
+					placeDropped(taskId);
+				}
 			}
 		}
 	};
@@ -459,6 +577,7 @@ export function ListGroup({
 
 	const columnHeaders = (
 		<div
+			{...{ [DRAG_SHIFT_ATTR]: true }}
 			className={cn(
 				"group/selectable relative flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3",
 				selectable && "pl-8",
@@ -516,15 +635,11 @@ export function ListGroup({
 		// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop row slot
 		<div
 			key={task.id}
-			className={cn(
-				"relative",
-				manualSort &&
-					dragOverId === task.id &&
-					draggingId !== task.id &&
-					"border-t-2 border-primary/60",
-			)}
+			className={cn("relative", DRAG_ITEM_CLASS)}
+			{...{ [DRAG_ITEM_ATTR]: task.id }}
 			draggable={isDraggable}
 			onDragStart={(e) => {
+				startDragSession(e, task.id, e.currentTarget);
 				e.dataTransfer.effectAllowed = "move";
 				e.dataTransfer.setData("text/plain", task.id);
 				e.dataTransfer.setData("application/x-paca-task-id", task.id);
@@ -541,12 +656,11 @@ export function ListGroup({
 			}}
 			onDragEnd={() => {
 				setDraggingId(null);
-				setDragOverId(null);
 				setIsDropTarget(false);
+				drag.clear();
 			}}
 			onDragOver={(e) => {
 				e.preventDefault();
-				if (manualSort) setDragOverId(task.id);
 			}}
 			onDrop={
 				swimKey
@@ -568,15 +682,16 @@ export function ListGroup({
 								sourceSwimKey !== swimKey
 							) {
 								setDraggingId(null);
-								setDragOverId(null);
 								if (canEdit) {
 									const swimUpdate = buildColumnDropUpdate(
 										swimlaneBy,
 										swimlaneDefs.find((s) => s.key === swimKey)?.fieldValue,
 										customFields,
 									);
-									if (Object.keys(swimUpdate).length > 0)
+									if (Object.keys(swimUpdate).length > 0) {
 										moveDropped(taskId, swimUpdate);
+										placeDropped(taskId, task.id);
+									}
 								}
 								return;
 							}
@@ -584,24 +699,25 @@ export function ListGroup({
 								if (canEdit) {
 									if (isStatusGrouping) {
 										statusDropped(taskId, groupDef.key as string);
+										placeDropped(taskId, task.id);
 									} else {
 										const colUpdate = buildColumnDropUpdate(
 											columnBy,
 											groupDef.fieldValue,
 											customFields,
 										);
-										if (Object.keys(colUpdate).length > 0)
+										if (Object.keys(colUpdate).length > 0) {
 											moveDropped(taskId, colUpdate);
+											placeDropped(taskId, task.id);
+										}
 									}
 								}
 								setDraggingId(null);
-								setDragOverId(null);
 								setIsDropTarget(false);
 								return;
 							}
 							if (!manualSort) {
 								setDraggingId(null);
-								setDragOverId(null);
 								setIsDropTarget(false);
 								return;
 							}
@@ -625,7 +741,6 @@ export function ListGroup({
 							setOrderedTasks(updated);
 							onReorderTask?.(groupDef.key, currentDraggingId, adjustedTarget);
 							setDraggingId(null);
-							setDragOverId(null);
 						}
 					: (e) => handleIntraGroupDrop(e, task, index)
 			}
@@ -672,33 +787,36 @@ export function ListGroup({
 				: listed;
 		return (
 			<Fragment key={task.id}>
+				{renderGap(`${groupKey}|${swimKey ?? ""}`, task.id)}
 				{renderTaskRowInner(task, index, groupKey, swimKey)}
 				{nesting?.isExpanded(task.id) && (task.subtask_count ?? 0) > 0 && (
-					<SubtaskRows
-						projectId={projectId}
-						parent={task}
-						depth={1}
-						filters={nesting.filters}
-						filtersActive={nesting.filtersActive}
-						rowProps={{
-							taskIdPrefix,
-							statuses,
-							taskTypes,
-							epics,
-							epicsPagination,
-							customFields,
-							visibleFields,
-							canEdit,
-							onUpdateTaskField,
-							onDelete: canEdit ? onDeleteTask : undefined,
-						}}
-						statuses={statuses}
-						creatableTypes={taskTypes}
-						canCreate={canCreate}
-						isExpanded={nesting.isExpanded}
-						onToggle={nesting.onToggle}
-						onTaskClick={onTaskClick}
-					/>
+					<div {...{ [DRAG_SHIFT_ATTR]: true }} className={DRAG_FOLLOWER_CLASS}>
+						<SubtaskRows
+							projectId={projectId}
+							parent={task}
+							depth={1}
+							filters={nesting.filters}
+							filtersActive={nesting.filtersActive}
+							rowProps={{
+								taskIdPrefix,
+								statuses,
+								taskTypes,
+								epics,
+								epicsPagination,
+								customFields,
+								visibleFields,
+								canEdit,
+								onUpdateTaskField,
+								onDelete: canEdit ? onDeleteTask : undefined,
+							}}
+							statuses={statuses}
+							creatableTypes={taskTypes}
+							canCreate={canCreate}
+							isExpanded={nesting.isExpanded}
+							onToggle={nesting.onToggle}
+							onTaskClick={onTaskClick}
+						/>
+					</div>
 				)}
 			</Fragment>
 		);
@@ -709,18 +827,19 @@ export function ListGroup({
 		groupDef.key !== "__none" &&
 		(isStatusGrouping || !!extraCreateFields);
 
-	const viewMoreButton = groupPagination?.hasMore ? (
-		<button
-			type="button"
-			onClick={groupPagination.onLoadMore}
-			disabled={groupPagination.isLoadingMore}
-			className="flex w-full items-center justify-center border-t border-border/50 py-2 text-xs font-medium text-muted-foreground/90 hover:text-primary hover:bg-primary/5 transition-all duration-150 disabled:opacity-50"
-		>
-			{groupPagination.isLoadingMore
-				? t("board.listGroup.loading")
-				: t("board.listGroup.viewMore")}
-		</button>
-	) : null;
+	const renderViewMore = (page: CellPagination | undefined) =>
+		page?.hasMore ? (
+			<button
+				type="button"
+				onClick={page.onLoadMore}
+				disabled={page.isLoadingMore}
+				className="flex w-full items-center justify-center border-t border-border/50 py-2 text-xs font-medium text-muted-foreground/90 hover:text-primary hover:bg-primary/5 transition-all duration-150 disabled:opacity-50"
+			>
+				{page.isLoadingMore
+					? t("board.listGroup.loading")
+					: t("board.listGroup.viewMore")}
+			</button>
+		) : null;
 
 	// ── Render ────────────────────────────────────────────────────────────────
 
@@ -731,8 +850,24 @@ export function ListGroup({
 				"border-b border-border/50 last:border-0 transition-all duration-150",
 				isDropTarget && "bg-primary/5 ring-inset ring-2 ring-primary/20",
 			)}
-			onDragOver={handleGroupDragOver}
-			onDragLeave={() => setIsDropTarget(false)}
+			onDragOver={(e) => {
+				handleGroupDragOver(e);
+				// Bands place their own gap.
+				if (!hasSwimlanes && !collapsed) {
+					openGap(
+						e,
+						`${groupDef.key}|`,
+						orderedTasks.some((tk) => tk.id === draggingId),
+					);
+				}
+			}}
+			onDragLeave={(e) => {
+				if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+				setIsDropTarget(false);
+				drag.clear();
+			}}
+			onDropCapture={handleDropCapture}
+			{...(hasSwimlanes ? {} : { [DRAG_ZONE_ATTR]: `${groupDef.key}|` })}
 			onDrop={handleGroupDrop}
 		>
 			{/* Group header */}
@@ -752,6 +887,7 @@ export function ListGroup({
 				}}
 				role="button"
 				tabIndex={0}
+				{...{ [DRAG_SHIFT_ATTR]: true }}
 				className="flex w-full items-center gap-2.5 px-4 py-3 hover:bg-muted/30 transition-colors duration-150 cursor-pointer"
 			>
 				{collapsed ? (
@@ -884,6 +1020,8 @@ export function ListGroup({
 												swimDef.key,
 										);
 
+							const lanePage = groupPagination?.lanes?.[swimDef.key];
+
 							const handleSwimBandDragOver = (e: React.DragEvent) => {
 								if (!isDraggable || swimDef.key === "__all") return;
 								e.preventDefault();
@@ -899,7 +1037,6 @@ export function ListGroup({
 								);
 								setDragOverSwimKey(null);
 								setDraggingId(null);
-								setDragOverId(null);
 								if (!taskId || !canEdit || swimDef.key === "__all") return;
 								if (sourceSwimKey && sourceSwimKey !== swimDef.key) {
 									const swimUpdate = buildColumnDropUpdate(
@@ -922,16 +1059,27 @@ export function ListGroup({
 											isDraggable &&
 											"bg-primary/5 ring-inset ring-1 ring-primary/20",
 									)}
-									onDragOver={handleSwimBandDragOver}
+									onDragOver={(e) => {
+										handleSwimBandDragOver(e);
+										openGap(
+											e,
+											`${groupDef.key}|${swimDef.key}`,
+											laneTasks.some((tk) => tk.id === draggingId),
+										);
+									}}
 									onDragLeave={(e) => {
 										if (!e.currentTarget.contains(e.relatedTarget as Node)) {
 											setDragOverSwimKey(null);
 										}
 									}}
 									onDrop={handleSwimBandDrop}
+									{...{ [DRAG_ZONE_ATTR]: `${groupDef.key}|${swimDef.key}` }}
 								>
 									{swimDef.key !== "__all" && (
-										<div className="flex items-center gap-2 px-8 py-1.5 bg-muted/10">
+										<div
+											{...{ [DRAG_SHIFT_ATTR]: true }}
+											className="flex items-center gap-2 px-8 py-1.5 bg-muted/10"
+										>
 											<span className="text-xs font-bold uppercase tracking-widest text-muted-foreground/90">
 												{swimDef.label}
 											</span>
@@ -940,7 +1088,7 @@ export function ListGroup({
 									{/* Column headers shown once for the first band */}
 									{swimDef.key === (swimlaneDefs[0]?.key ?? "__all") &&
 										columnHeaders}
-									{laneTasks.length === 0 && !groupPagination?.hasMore ? (
+									{laneTasks.length === 0 && !lanePage?.hasMore ? (
 										<div className="flex flex-col items-center py-5 text-muted-foreground/90">
 											<p className="text-sm font-medium">
 												{t("board.listGroup.noTasks")}
@@ -951,20 +1099,26 @@ export function ListGroup({
 											renderTaskRow(task, index, groupDef.key, swimDef.key),
 										)
 									)}
+									{renderGap(`${groupDef.key}|${swimDef.key}`, null)}
+									{lanePage?.hasMore && (
+										<div {...{ [DRAG_SHIFT_ATTR]: true }}>
+											{renderViewMore(lanePage)}
+										</div>
+									)}
 								</div>
 							);
 						})}
 
-						{viewMoreButton}
-
-						{/* Add task button after all swimlane bands */}
-						{showAddTask && (
-							<AddTaskRow
-								variant="list"
-								taskTypes={taskTypes}
-								onAdd={handleAdd}
-							/>
-						)}
+						<div {...{ [DRAG_SHIFT_ATTR]: true }}>
+							{/* Add task button after all swimlane bands */}
+							{showAddTask && (
+								<AddTaskRow
+									variant="list"
+									taskTypes={taskTypes}
+									onAdd={handleAdd}
+								/>
+							)}
+						</div>
 					</>
 				) : (
 					<>
@@ -980,15 +1134,18 @@ export function ListGroup({
 								renderTaskRow(task, index, groupDef.key),
 							)
 						)}
-						{viewMoreButton}
+						{renderGap(`${groupDef.key}|`, null)}
+						<div {...{ [DRAG_SHIFT_ATTR]: true }}>
+							{renderViewMore(groupPagination)}
 
-						{showAddTask && (
-							<AddTaskRow
-								variant="list"
-								taskTypes={taskTypes}
-								onAdd={handleAdd}
-							/>
-						)}
+							{showAddTask && (
+								<AddTaskRow
+									variant="list"
+									taskTypes={taskTypes}
+									onAdd={handleAdd}
+								/>
+							)}
+						</div>
 					</>
 				))}
 		</div>

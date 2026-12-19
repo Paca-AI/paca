@@ -43,6 +43,10 @@ func CheckAuthorizeRequest(ar fosite.AuthorizeRequester, publicURL string) error
 // sameResource compares a client's resource URI with the canonical one:
 // scheme and host case-insensitively, the path exactly, and nothing else.
 func sameResource(got, want string) bool {
+	// "#" also catches an empty trailing fragment, which url.URL does not record.
+	if strings.Contains(got, "#") {
+		return false
+	}
 	g, err := url.Parse(got)
 	if err != nil {
 		return false

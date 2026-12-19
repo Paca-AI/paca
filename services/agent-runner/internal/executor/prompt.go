@@ -122,6 +122,8 @@ func buildInitialMessage(trigger agent.Trigger) string {
 
 	b.WriteString(agent.FormatAttachedContext(trigger.ContextItems))
 
+	b.WriteString(trigger.PreviousAttempt)
+
 	b.WriteString("\n\n## User Message\n")
 	message := strings.TrimSpace(trigger.Message)
 	if message == "" && trigger.TriggerType == agent.TriggerTaskAssigned {

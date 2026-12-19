@@ -56,7 +56,7 @@ func SetTrustedProxyHops(n int) { trustedProxyHops.Store(int32(n)) } //nolint:go
 // address.
 func ClientIP(r *http.Request) string {
 	if hops := int(trustedProxyHops.Load()); hops > 0 {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		if xff := strings.Join(r.Header.Values("X-Forwarded-For"), ","); xff != "" {
 			parts := strings.Split(xff, ",")
 			// Entries further left than our own proxies were supplied by the
 			// client, so only the hops-th from the right is trustworthy. A

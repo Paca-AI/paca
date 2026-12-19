@@ -63,6 +63,11 @@ func TestValidatePluginSQL(t *testing.T) {
 		{"unterminated dollar", "SELECT $x$ abc", sqlModeQuery, true, ""},
 		{"e-string backslash quote", `SELECT E'\'' ; COPY t TO PROGRAM 'id'`, sqlModeQuery, true, ""},
 		{"nested comment", "SELECT 1 /* a /* b */ ; COPY */ ; DROP TABLE t", sqlModeQuery, true, ""},
+		{"cr line comment hides stacked copy", "SELECT 1 -- hi\r; COPY t TO PROGRAM 'id'", sqlModeQuery, true, ""},
+		{"cr line comment hides forbidden func", "SELECT -- hi\rpg_read_file('/etc/passwd')", sqlModeQuery, true, ""},
+		{"crlf line comment hides stacked copy", "SELECT 1 -- hi\r\n; COPY t TO PROGRAM 'id'", sqlModeQuery, true, ""},
+		{"cr line comment allowed", "SELECT 1 -- comment\r", sqlModeQuery, false, "select"},
+		{"crlf line comment allowed", "SELECT 1 -- comment\r\n", sqlModeQuery, false, "select"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

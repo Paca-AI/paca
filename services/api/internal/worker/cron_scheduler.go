@@ -141,8 +141,8 @@ func (s *CronScheduler) tick(ctx context.Context) {
 			anchor = *cand.LastFiredAt
 		}
 		next := schedule.Next(anchor)
-		if next.After(now) {
-			continue // not due yet
+		if next.IsZero() || next.After(now) {
+			continue // never fires or not due yet
 		}
 		// Collapse a burst of missed occurrences (e.g. the scheduler was
 		// down for an hour on a 5-minute cron) into ONE fire instead of one
@@ -150,7 +150,7 @@ func (s *CronScheduler) tick(ctx context.Context) {
 		// reaching the most recent occurrence that's still <= now.
 		for {
 			following := schedule.Next(next)
-			if following.After(now) {
+			if following.IsZero() || !following.After(next) || following.After(now) {
 				break
 			}
 			next = following

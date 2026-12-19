@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityPane } from "@/components/shared/activity-pane";
 import { textToBlocks } from "@/components/shared/comment-blocknote";
 import { currentUserQueryOptions } from "@/lib/auth-api";
+import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
 	type Activity,
 	addComment,
@@ -32,12 +33,14 @@ interface TaskActivityPaneProps {
 	projectId: string;
 	taskId: string;
 	canEdit?: boolean;
+	canComment: boolean;
 }
 
 export function TaskActivityPane({
 	projectId,
 	taskId,
 	canEdit = true,
+	canComment,
 }: TaskActivityPaneProps) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
@@ -242,7 +245,9 @@ export function TaskActivityPane({
 			}
 
 			if (Object.keys(payload).length === 0) return;
-			await updateTask(projectId, taskId, payload);
+			await saveTaskOptimistically(qc, projectId, taskId, payload, () =>
+				updateTask(projectId, taskId, payload),
+			);
 			qc.invalidateQueries({
 				queryKey: ["projects", projectId, "tasks", taskId],
 			});
@@ -281,19 +286,23 @@ export function TaskActivityPane({
 		<ActivityPane<Activity>
 			projectId={projectId}
 			entityId={taskId}
+			// Uploading a file writes to the task, so it needs more than commenting.
+			attachmentTaskId={canEdit ? taskId : undefined}
 			queryKey={queryKey}
 			fetchPage={(cursor) => listTaskActivities(projectId, taskId, cursor)}
 			addComment={
-				canEdit ? (blocks) => addComment(projectId, taskId, blocks) : undefined
+				canComment
+					? (blocks) => addComment(projectId, taskId, blocks)
+					: undefined
 			}
 			updateComment={
-				canEdit
+				canComment
 					? (commentId, blocks) =>
 							updateComment(projectId, taskId, commentId, blocks)
 					: undefined
 			}
 			deleteComment={
-				canEdit
+				canComment
 					? (commentId) => deleteComment(projectId, taskId, commentId)
 					: undefined
 			}

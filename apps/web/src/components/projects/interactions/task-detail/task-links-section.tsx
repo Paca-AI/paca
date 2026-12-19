@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
+import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
 	createTaskLink,
 	type DisplayLinkType,
@@ -160,10 +161,16 @@ export function TaskLinksSection({
 		}: {
 			linkedTaskId: string;
 			payload: Parameters<typeof updateTask>[2];
-		}) => updateTask(projectId, linkedTaskId, payload),
+		}) =>
+			saveTaskOptimistically(qc, projectId, linkedTaskId, payload, () =>
+				updateTask(projectId, linkedTaskId, payload),
+			),
 		// Prefix: refreshes these rows along with the linked task everywhere else.
-		onSuccess: () =>
-			qc.invalidateQueries({ queryKey: ["projects", projectId, "tasks"] }),
+		onSuccess: () => {
+			return qc.invalidateQueries({
+				queryKey: ["projects", projectId, "tasks"],
+			});
+		},
 		onError: (err: unknown) => {
 			notifyError(err, t("taskDetail.links.errors.updateFailed"));
 		},

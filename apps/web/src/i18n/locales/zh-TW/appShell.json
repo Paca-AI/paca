@@ -33,7 +33,7 @@
 		"changelog": "最新消息",
 		"activity": "活動",
 		"serviceAccounts": "服務帳號",
-		"initiatives": "舉措"
+		"initiatives": "倡議"
 	},
 	"projectSwitcher": {
 		"projects": "專案",
@@ -47,7 +47,13 @@
 		"timeline": "時間軸",
 		"productBacklog": "產品待辦清單",
 		"plannedSprints": "Sprint 草稿",
-		"completedSprints": "已完成的 Sprint"
+		"completedSprints": "已完成的 Sprint",
+		"pinned": "已釘選",
+		"pin": "釘選{{name}}",
+		"pinOptions": "{{name}}的選項",
+		"moveUp": "上移",
+		"moveDown": "下移",
+		"unpin": "取消釘選"
 	},
 	"docs": {
 		"documentation": "文件",

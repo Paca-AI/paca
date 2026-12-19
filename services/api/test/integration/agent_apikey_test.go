@@ -303,12 +303,12 @@ func TestAgentAPIKey_AddComment_Success(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 		agentPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			projectID: {
-				agentID: {iam.ActionTasksWrite},
+				agentID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 	}
@@ -370,7 +370,7 @@ func TestAgentAPIKey_AddComment_MissingAgentID_ReturnsClearError(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 	}
@@ -424,12 +424,12 @@ func TestAgentAPIKey_UpdateComment_Success(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 		agentPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			projectID: {
-				agentID: {iam.ActionTasksWrite},
+				agentID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 	}
@@ -485,6 +485,7 @@ func TestAgentAPIKey_UpdateTask_Success(t *testing.T) {
 	taskID := uuid.New()
 	agentID := uuid.New()
 	statusID := uuid.New()
+	taskRepo.statuses[statusID] = &taskdom.TaskStatus{ID: statusID, ProjectID: projectID, Name: "In Progress"}
 	botUserID := uuid.MustParse(testAgentBotUserID)
 
 	store := &projectPermStore{
@@ -706,12 +707,12 @@ func TestAgentAPIKey_DeleteTask_Success(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksWrite, iam.ActionTasksDelete},
 			},
 		},
 		agentPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			projectID: {
-				agentID: {iam.ActionTasksWrite},
+				agentID: {iam.ActionTasksWrite, iam.ActionTasksDelete},
 			},
 		},
 	}
@@ -755,12 +756,12 @@ func TestAgentAPIKey_CommentWorkflow(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 		agentPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			projectID: {
-				agentID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+				agentID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 	}
@@ -1007,6 +1008,7 @@ func TestAgentAPIKey_BulkTaskOperations(t *testing.T) {
 
 	// Update all tasks with a status
 	statusID := uuid.New()
+	taskRepo.statuses[statusID] = &taskdom.TaskStatus{ID: statusID, ProjectID: projectID, Name: "In Progress"}
 	for _, taskID := range taskIDs {
 		taskURL := fmt.Sprintf("%s/%s", base, taskID)
 		w := serve(r, agentKeyAuthReq(t.Context(), http.MethodPatch, taskURL, agentID, map[string]any{

@@ -364,6 +364,15 @@ func (s *Service) HandleWebhook(ctx context.Context, endpointKey string, d Deliv
 		if err != nil {
 			return nil, err
 		}
+		if ident.Scope == gitdom.ScopeProject {
+			filtered := make([]*gitdom.Repository, 0, len(repos))
+			for _, repo := range repos {
+				if ident.ProjectID != nil && repo.ProjectID == *ident.ProjectID {
+					filtered = append(filtered, repo)
+				}
+			}
+			repos = filtered
+		}
 		if len(repos) == 0 {
 			res.Unlinked++
 			continue

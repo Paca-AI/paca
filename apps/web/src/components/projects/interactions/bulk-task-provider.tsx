@@ -14,6 +14,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useStableCallback } from "@/hooks/use-stable-callback";
+import { applyDeletedTasks, beginTaskChange } from "@/lib/cache-patch";
 import {
 	type BulkTaskChanges,
 	type BulkTaskFailure,
@@ -30,6 +31,7 @@ import { BulkActionBar } from "./bulk-action-bar";
 import {
 	type BulkTaskActions,
 	BulkTaskActionsContext,
+	registerBulkTaskActions,
 } from "./bulk-task-actions";
 import type { EpicsPagination } from "./view-utils";
 
@@ -69,6 +71,7 @@ interface BulkTaskProviderProps {
 	projectId: string;
 	taskIdPrefix: string;
 	canEdit: boolean;
+	canDelete: boolean;
 	/** The view the selection belongs to; switching it clears the selection.
 	 *  Null for views without multi-select (Calendar, Notes, plugins). */
 	scope: string | null;
@@ -85,6 +88,8 @@ interface BulkTaskProviderProps {
 	tasksListQueryKey: QueryKey;
 	/** Called with the ids of tasks a bulk delete removed. */
 	onTasksDeleted?: (ids: string[]) => void;
+	/** Told of a change as it is made, with the tasks it goes on to update. */
+	onMoving?: (tasks: Task[], saved: Promise<Task[]>) => void;
 	children: ReactNode;
 }
 
@@ -99,6 +104,7 @@ export function BulkTaskProvider({
 	projectId,
 	taskIdPrefix,
 	canEdit,
+	canDelete,
 	scope,
 	statuses,
 	taskTypes,
@@ -108,6 +114,7 @@ export function BulkTaskProvider({
 	epicsPagination,
 	tasksListQueryKey,
 	onTasksDeleted,
+	onMoving,
 	children,
 }: BulkTaskProviderProps) {
 	const { t } = useTranslation("projects");
@@ -192,6 +199,19 @@ export function BulkTaskProvider({
 			const updated: Task[] = [];
 			const failed: BulkTaskFailure[] = [];
 			setPendingUpdates((n) => n + 1);
+			// Shown at once; taken back for the tasks the server does not change.
+			const change = beginTaskChange(
+				qc,
+				projectId,
+				new Map(tasks.map((task) => [task.id, changes])),
+			);
+			let settle: (saved: Task[]) => void = () => {};
+			onMoving?.(
+				tasks,
+				new Promise<Task[]>((resolve) => {
+					settle = resolve;
+				}),
+			);
 			try {
 				for (const part of chunks(tasks, MAX_BULK_TASKS)) {
 					const res = await bulkUpdateTasks(
@@ -206,9 +226,10 @@ export function BulkTaskProvider({
 				notifyError(err);
 			} finally {
 				setPendingUpdates((n) => n - 1);
-				for (const task of updated) {
-					qc.setQueryData(["projects", projectId, "tasks", task.id], task);
-				}
+				const done = new Set(updated.map((task) => task.id));
+				change.rollback([...byId.keys()].filter((id) => !done.has(id)));
+				change.commit(updated);
+				settle(updated);
 				// The tasks that changed leave the selection; the ones that did
 				// not (refused, or left out) stay selected to fix and retry. When
 				// everything changed the selection is empty.
@@ -264,6 +285,7 @@ export function BulkTaskProvider({
 			setIsDeleting(false);
 			useBulkDeleteRequest.getState().set(null);
 			if (deleted.length > 0) {
+				void applyDeletedTasks(qc, projectId, deleted);
 				useTaskSelectionStore.getState().remove(deleted);
 				onTasksDeleted?.(deleted);
 			}
@@ -292,11 +314,14 @@ export function BulkTaskProvider({
 			projectId,
 			taskIdPrefix,
 			canEdit,
+			canDelete,
 			update,
 			requestDelete: requestBulkDelete,
 		}),
-		[projectId, taskIdPrefix, canEdit, update],
+		[projectId, taskIdPrefix, canEdit, canDelete, update],
 	);
+
+	useEffect(() => registerBulkTaskActions(actions), [actions]);
 
 	const deleteCount = pendingDelete?.length ?? 0;
 

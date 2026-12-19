@@ -19,6 +19,8 @@ function BacklogPage() {
 
 	const canCreate = hasProjectPermission("tasks:write");
 	const canEdit = hasProjectPermission("tasks:write");
+	const canDelete = hasProjectPermission("tasks:delete");
+	const canComment = hasProjectPermission("tasks:comment");
 	// views.* was split out from sprints.write as its own permission (see
 	// authz.PermissionViewsWrite's doc comment) — projects.write governs
 	// only the project entity itself (name/description), an unrelated
@@ -36,6 +38,8 @@ function BacklogPage() {
 			description={t("board.backlog.description")}
 			canCreate={canCreate}
 			canEdit={canEdit}
+			canDelete={canDelete}
+			canComment={canComment}
 			canManageViews={canManageViews}
 			canManageSprints={canManageSprints}
 			sprintId={null}

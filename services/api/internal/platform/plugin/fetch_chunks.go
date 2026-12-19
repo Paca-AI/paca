@@ -71,10 +71,17 @@ func (s *fetchChunkStore) put(body []byte) (handle string, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweepLocked()
-	if s.bytes+len(body) > s.maxBytes {
+	evict := max(len(s.order)-s.maxHandles+1, 0)
+	freed := 0
+	for i := range evict {
+		if b, ok := s.bodies[s.order[i]]; ok {
+			freed += len(b.data)
+		}
+	}
+	if s.bytes-freed+len(body) > s.maxBytes {
 		return "", false
 	}
-	for len(s.order) >= s.maxHandles {
+	for range evict {
 		s.dropLocked(s.order[0])
 	}
 	var raw [12]byte

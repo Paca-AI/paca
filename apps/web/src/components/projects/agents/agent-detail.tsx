@@ -2069,6 +2069,7 @@ export function AgentDetailView({
 	const canWrite = projectId
 		? hasProjectPermission("agents:write")
 		: hasGlobalPermission("agents:write");
+	const canRead = projectId ? hasProjectPermission("agents:read") : false;
 
 	const { data: projectAgent } = useQuery({
 		...agentQueryOptions(projectId ?? "", agentId),
@@ -2170,6 +2171,7 @@ export function AgentDetailView({
 				agent={agent}
 				projectId={projectId}
 				canWrite={canWrite}
+				canExport={!!projectId && canRead && agent.agent_type !== "acp"}
 			/>
 
 			<Tabs

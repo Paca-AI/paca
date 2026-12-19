@@ -235,6 +235,36 @@ Feature: Sidebar interaction navigation
       Then the task "E2E_BACKLOG_TASK" should no longer appear in the "E2E_SOURCE_SPRINT" view
       And the task "E2E_BACKLOG_TASK" should appear in the "Product Backlog" view
 
+    Scenario Outline: Dragging one of several selected tasks moves them all into the sprint
+      Given the user has navigated to the "E2E_SOURCE_SPRINT" <view> view inside "E2E_DRAG_SPRINT_PROJECT"
+      And the user has selected two of the three tasks in sprint "E2E_SOURCE_SPRINT"
+      When the user drags one of the selected tasks onto the "E2E_TARGET_SPRINT" sidebar entry
+      Then both selected tasks should be in sprint "E2E_TARGET_SPRINT"
+      And the unselected task should remain in "E2E_SOURCE_SPRINT"
+
+      Examples:
+        | view  |
+        | board |
+        | table |
+
+    Scenario: Dragging one of several selected tasks onto "Product Backlog" removes them all from their sprint
+      Given the user has selected two of the three tasks in sprint "E2E_SOURCE_SPRINT"
+      When the user drags one of the selected tasks onto the "Product Backlog" sidebar entry
+      Then both selected tasks should have no sprint
+      And the unselected task should remain in "E2E_SOURCE_SPRINT"
+
+    Scenario: Dragging a timeline row onto a sprint sidebar entry moves the task
+      Given the user is on the timeline, which lists epics in sprint "E2E_SOURCE_SPRINT"
+      When the user drags one epic's row onto the "E2E_TARGET_SPRINT" sidebar entry
+      Then that epic should be in sprint "E2E_TARGET_SPRINT"
+
+    Scenario: Dragging a selection of timeline rows onto a sprint sidebar entry moves them all
+      Given the user is on the timeline, which lists epics in sprint "E2E_SOURCE_SPRINT"
+      And the user has selected two of the three epics
+      When the user drags one of the selected rows onto the "E2E_TARGET_SPRINT" sidebar entry
+      Then both selected epics should be in sprint "E2E_TARGET_SPRINT"
+      And the unselected epic should remain in "E2E_SOURCE_SPRINT"
+
     Scenario: The sprint sidebar entry highlights as a drop target when a task is dragged over it
       Given the interaction has a task "E2E_HOVER_TASK" in sprint "E2E_SOURCE_SPRINT"
       When the user starts dragging the task card "E2E_HOVER_TASK"

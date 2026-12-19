@@ -269,6 +269,51 @@
 		}
 	},
 	"agents": {
+		"configBundle": {
+			"importButton": "匯入",
+			"export": "匯出",
+			"exporting": "匯出中…",
+			"exportFailed": "匯出代理失敗，請重試。",
+			"import": {
+				"title": "匯入設定包",
+				"description": "從 paca.config/v1 檔案匯入代理。機密資訊不會包含在內，匯入後需要重新輸入。",
+				"fileLabel": "設定包檔案",
+				"chooseFile": "選擇 JSON 檔案",
+				"fileHint": "paca.config/v1 JSON 檔案，最大 1 MB。",
+				"fileTooLarge": "檔案超過 1 MB。",
+				"invalidFile": "此檔案不是有效的設定包。",
+				"roleLabel": "專案角色",
+				"roleHint": "匯入的代理將獲得此角色。",
+				"roleRequired": "至少選擇一個角色才能繼續。",
+				"environmentLabel": "預設環境",
+				"environmentHint": "LLM 代理為選填；Provider CLI 代理必填。",
+				"preview": "預覽",
+				"previewAgain": "重新預覽",
+				"previewing": "檢查中…",
+				"readyToApply": "可以套用",
+				"needsAttention": "套用前請修正以下錯誤",
+				"optionsChanged": "選項已變更，請重新預覽後套用。",
+				"handleConflict": "Handle「{{handle}}」已存在。",
+				"newHandleLabel": "新 Handle",
+				"newHandlePlaceholder": "輸入新的 Handle",
+				"actionCreate": "建立",
+				"agentTypeLLM": "LLM",
+				"agentTypeProviderCLI": "Provider CLI",
+				"secretsTitle": "匯入後填寫",
+				"secretsHint": "這些環境變數不在設定包中。匯入時僅保留變數名稱與空值；請在匯入後設定值。",
+				"apply": "套用",
+				"applying": "套用中…",
+				"applyFailed": "匯入失敗，請重試。",
+				"previewFailed": "無法驗證設定包，請重試。",
+				"cancel": "取消",
+				"done": "完成",
+				"importedTitle": "設定包已匯入",
+				"importedCount": "已建立代理：{{count}}",
+				"openAgent": "開啟代理",
+				"llmKeyTitle": "LLM API 金鑰",
+				"llmKeyHint": "這些代理在執行前需要 LLM API 金鑰。"
+			}
+		},
 		"createDialog": {
 			"title": "建立 AI 代理人",
 			"step1Description": "設定代理人的身分",
@@ -1085,7 +1130,7 @@
 			"downloadMarkdown": "下載為 Markdown",
 			"conflict": {
 				"title": "其他人修改了此文件",
-				"description": "他們的修改無法與你輸入的內容合併。你的內容仍在這裡,但尚未儲存。保留你的版本會取代他們的版本,他們的版本仍保留在活動記錄中。",
+				"description": "他們的修改無法與您輸入的內容合併。您的內容仍在這裡，但尚未儲存。保留您的版本會取代他們的版本，他們的版本仍保留在活動記錄中。",
 				"keepMine": "保留我的版本"
 			}
 		},
@@ -1188,6 +1233,14 @@
 			"tasksWrite": {
 				"label": "編輯任務",
 				"description": "建立、更新及移動任務"
+			},
+			"tasksComment": {
+				"label": "在任務中留言",
+				"description": "新增留言，並編輯或刪除自己的留言"
+			},
+			"tasksDelete": {
+				"label": "刪除任務",
+				"description": "逐一或批次刪除任務"
 			},
 			"sprintsRead": {
 				"label": "檢視 Sprint",
@@ -1601,9 +1654,23 @@
 				"inProgress": "匯出中…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "互動選單",
+			"description": "側邊欄互動選單中各區塊的順序，對此專案的所有人生效。",
+			"openSprints": "進行中的 Sprint",
+			"moveUp": "上移{{name}}",
+			"moveDown": "下移{{name}}",
+			"updateFailed": "無法更新此設定。"
+		},
 		"blockingLinks": {
 			"title": "請先完成阻擋任務",
 			"description": "當阻擋該任務的另一項任務尚未完成時，該任務無法移動至完成狀態。適用於看板、任務詳細資訊、自動化與 API。",
+			"updateFailed": "無法更新此設定。"
+		},
+		"startPage": {
+			"title": "起始頁",
+			"description": "開啟此專案時顯示的頁面。",
+			"sprint": "進行中的 Sprint；沒有時為待辦清單",
 			"updateFailed": "無法更新此設定。"
 		}
 	},
@@ -1829,8 +1896,8 @@
 			"productBacklog": "產品待辦清單",
 			"sprintNotStarted": "（尚未開始）",
 			"epic": "Epic",
-			"viewEpic": "檢視史詩",
-			"removeEpic": "移除史詩",
+			"viewEpic": "檢視 Epic",
+			"removeEpic": "移除 Epic",
 			"parent": "上層",
 			"viewParent": "檢視上層",
 			"removeParent": "移除上層",
@@ -2191,8 +2258,8 @@
 		}
 	},
 	"epicPicker": {
-		"searchPlaceholder": "搜尋史詩…",
-		"noEpicsFound": "找不到符合的史詩",
+		"searchPlaceholder": "搜尋 Epic…",
+		"noEpicsFound": "找不到符合的 Epic",
 		"noEpicsYet": "此專案尚無 Epic",
 		"loadingMore": "載入中…"
 	},
@@ -2376,7 +2443,7 @@
 				"status": "狀態",
 				"epic": "Epic",
 				"noEpic": "無 Epic",
-				"loadMoreEpics": "載入更多史詩任務",
+				"loadMoreEpics": "載入更多 Epic 任務",
 				"clear": "清除所有篩選",
 				"assignee": "指派對象",
 				"sprint": "Sprint",

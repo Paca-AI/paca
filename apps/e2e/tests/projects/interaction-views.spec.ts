@@ -526,7 +526,8 @@ test.describe('Table view layout and task display', () => {
 
     // Click the backlog group header to collapse it
     // Use getByRole to match div[role="button"] elements, not just <button> HTML elements
-    const backlogHeader = page.getByRole('button', { name: /Backlog/ }).first();
+    // Within main: the sidebar has a Backlog button of its own.
+    const backlogHeader = page.getByRole('main').getByRole('button', { name: /Backlog/ }).first();
     await backlogHeader.click();
 
     // The task should no longer be visible

@@ -55,6 +55,7 @@ Supported query parameters:
 - `sprint_id=null` when a caller explicitly wants only unscheduled backlog items
 - `status_id=<uuid>` or `status_ids=<uuid,uuid>`
 - `assignee_id=<uuid>` or `assignee_ids=<uuid,uuid>`
+- `reporter_ids=<uuid,uuid>`
 - `task_type_ids=<uuid,uuid>`
 - `parent_task_id=<uuid>`
 

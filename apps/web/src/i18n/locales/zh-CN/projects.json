@@ -269,6 +269,51 @@
 		}
 	},
 	"agents": {
+		"configBundle": {
+			"importButton": "导入",
+			"export": "导出",
+			"exporting": "导出中…",
+			"exportFailed": "导出智能体失败，请重试。",
+			"import": {
+				"title": "导入配置包",
+				"description": "从 paca.config/v1 文件导入智能体。密钥不会包含在内，导入后需要重新输入。",
+				"fileLabel": "配置包文件",
+				"chooseFile": "选择 JSON 文件",
+				"fileHint": "paca.config/v1 JSON 文件，最大 1 MB。",
+				"fileTooLarge": "文件超过 1 MB。",
+				"invalidFile": "该文件不是有效的配置包。",
+				"roleLabel": "项目角色",
+				"roleHint": "导入的智能体将获得此角色。",
+				"roleRequired": "至少选择一个角色才能继续。",
+				"environmentLabel": "默认环境",
+				"environmentHint": "LLM 智能体可选；Provider CLI 智能体必填。",
+				"preview": "预览",
+				"previewAgain": "重新预览",
+				"previewing": "检查中…",
+				"readyToApply": "可以应用",
+				"needsAttention": "应用前请修复以下错误",
+				"optionsChanged": "选项已更改，请重新预览后应用。",
+				"handleConflict": "Handle “{{handle}}” 已存在。",
+				"newHandleLabel": "新 Handle",
+				"newHandlePlaceholder": "输入新的 Handle",
+				"actionCreate": "创建",
+				"agentTypeLLM": "LLM",
+				"agentTypeProviderCLI": "Provider CLI",
+				"secretsTitle": "导入后填写",
+				"secretsHint": "这些环境变量不在配置包中。导入时仅保留了变量名和空值；请在导入后设置它们的值。",
+				"apply": "应用",
+				"applying": "应用中…",
+				"applyFailed": "导入失败，请重试。",
+				"previewFailed": "无法验证配置包，请重试。",
+				"cancel": "取消",
+				"done": "完成",
+				"importedTitle": "配置包已导入",
+				"importedCount": "已创建智能体：{{count}}",
+				"openAgent": "打开智能体",
+				"llmKeyTitle": "LLM API 密钥",
+				"llmKeyHint": "这些智能体在运行前需要 LLM API 密钥。"
+			}
+		},
 		"createDialog": {
 			"title": "创建 AI 智能体",
 			"step1Description": "设置智能体的身份",
@@ -1188,6 +1233,14 @@
 				"label": "编辑任务",
 				"description": "创建、更新和移动任务"
 			},
+			"tasksComment": {
+				"label": "评论任务",
+				"description": "添加评论，并编辑或删除自己的评论"
+			},
+			"tasksDelete": {
+				"label": "删除任务",
+				"description": "逐个或批量删除任务"
+			},
 			"sprintsRead": {
 				"label": "查看冲刺",
 				"description": "浏览冲刺看板和待办列表"
@@ -1600,9 +1653,23 @@
 				"inProgress": "正在导出…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "互动菜单",
+			"description": "侧边栏互动菜单中各部分的顺序,对此项目的所有人生效。",
+			"openSprints": "进行中的冲刺",
+			"moveUp": "上移{{name}}",
+			"moveDown": "下移{{name}}",
+			"updateFailed": "无法更新此设置。"
+		},
 		"blockingLinks": {
 			"title": "先完成阻塞任务",
 			"description": "当阻塞它的任务仍未完成时，任务无法移入已完成状态。适用于看板、任务详情、自动化和 API。",
+			"updateFailed": "无法更新此设置。"
+		},
+		"startPage": {
+			"title": "起始页",
+			"description": "打开此项目时显示的页面。",
+			"sprint": "进行中的冲刺;没有时为待办列表",
 			"updateFailed": "无法更新此设置。"
 		}
 	},

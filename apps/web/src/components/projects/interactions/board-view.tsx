@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { Spinner } from "@/components/ui/spinner";
@@ -9,6 +9,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import { useStableValue } from "@/hooks/use-stable-value";
 
+import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
 	type Sprint,
 	type Task,
@@ -29,9 +30,19 @@ import { cn } from "@/lib/utils";
 
 import { AddTaskRow } from "./add-task-row";
 import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
+import {
+	DRAG_ITEM_ATTR,
+	DRAG_ITEM_CLASS,
+	DRAG_ZONE_ATTR,
+	landDrop,
+	startDragSession,
+	useDragEnd,
+	useDragGap,
+} from "./drag-animation";
 import { GroupSelectionCheckbox } from "./selection-checkbox";
 import { TaskCard } from "./task-card";
 import { TaskContextMenu } from "./task-context-menu";
+import type { CellPagination } from "./use-task-view";
 import {
 	applyStatusFilterToColumnDefs,
 	buildColumnDropUpdate,
@@ -102,6 +113,8 @@ interface BoardViewProps {
 			 * ColumnScrollArea's auto-fill effect from immediately retrying on
 			 * every render; a manual scroll or button click can still retry. */
 			lastLoadMoreFailed?: boolean;
+			/** With swimlanes, each cell pages on its own. */
+			lanes?: Record<string, CellPagination>;
 		}
 	>;
 }
@@ -214,9 +227,7 @@ interface BoardCardSlotProps {
 	swimOverKey: string;
 	prevColDef: ColumnGroupDef | undefined;
 	nextColDef: ColumnGroupDef | undefined;
-	showDropLine: boolean;
 	isDragging: boolean;
-	manualSort: boolean;
 	statuses: TaskStatus[];
 	taskTypes: TaskType[];
 	customFields: CustomFieldDefinition[];
@@ -229,7 +240,6 @@ interface BoardCardSlotProps {
 	columnDefs: ColumnGroupDef[];
 	setOverColumnKey: (key: string | null) => void;
 	setOverSwimKey: (key: string | null) => void;
-	setOverCardId: (id: string | null) => void;
 	onOpen: (task: Task) => void;
 	onInlineUpdate: (taskId: string, payload: TaskFieldUpdate) => void;
 	onDelete: ((taskId: string) => void) | undefined;
@@ -257,9 +267,7 @@ const BoardCardSlot = memo(function BoardCardSlot({
 	swimOverKey,
 	prevColDef,
 	nextColDef,
-	showDropLine,
 	isDragging,
-	manualSort,
 	statuses,
 	taskTypes,
 	customFields,
@@ -272,7 +280,6 @@ const BoardCardSlot = memo(function BoardCardSlot({
 	columnDefs,
 	setOverColumnKey,
 	setOverSwimKey,
-	setOverCardId,
 	onOpen,
 	onInlineUpdate,
 	onDelete,
@@ -284,13 +291,14 @@ const BoardCardSlot = memo(function BoardCardSlot({
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop card slot
 		<div
-			className={cn("relative", showDropLine && "border-t-2 border-primary/60")}
+			className={cn("relative", DRAG_ITEM_CLASS)}
+			{...{ [DRAG_ITEM_ATTR]: task.id }}
+			onDragStart={(e) => startDragSession(e, task.id, e.currentTarget)}
 			onDragOver={(e) => {
+				// The cell's own handler places the gap, so let it see this too.
 				e.preventDefault();
-				e.stopPropagation();
 				setOverColumnKey(colDef.key);
 				setOverSwimKey(swimOverKey);
-				if (manualSort) setOverCardId(task.id);
 			}}
 			onDrop={(e) => onDropOnCard(e, colDef, task.id, index, swimDef)}
 		>
@@ -382,7 +390,7 @@ export function BoardView({
 	const qc = useQueryClient();
 	const [draggingId, setDraggingId] = useState<string | null>(null);
 	const [overColumnKey, setOverColumnKey] = useState<string | null>(null);
-	const [overCardId, setOverCardId] = useState<string | null>(null);
+	const drag = useDragGap();
 	// Tracks which swimlane band is being hovered: "colKey|swimKey"
 	const [overSwimKey, setOverSwimKey] = useState<string | null>(null);
 	const [collapsedColumns, setCollapsedColumns] = useState<Set<string>>(
@@ -412,7 +420,10 @@ export function BoardView({
 		}: {
 			taskId: string;
 			update: TaskFieldUpdate;
-		}) => updateTask(projectId, taskId, update),
+		}) =>
+			saveTaskOptimistically(qc, projectId, taskId, update, () =>
+				updateTask(projectId, taskId, update),
+			),
 		onSuccess: () => qc.invalidateQueries({ queryKey: tasksQueryKey }),
 	});
 
@@ -524,16 +535,17 @@ export function BoardView({
 	const handleDragEnd = useStableCallback(() => {
 		setDraggingId(null);
 		setOverColumnKey(null);
-		setOverCardId(null);
 		setOverSwimKey(null);
+		drag.clear();
 	});
+	useDragEnd(handleDragEnd);
 
 	/** Moves a task into `colDef` — shared by drag-and-drop and the
 	 * keyboard move-left/move-right shortcuts so both stay in sync. */
 	const moveTaskToColumnDef = useStableCallback(
 		(task: Task, colDef: ColumnGroupDef) => {
 			const currentKeys = getTaskColumnKeys(task, columnBy, viewCtx);
-			if (currentKeys.includes(colDef.key)) return;
+			if (currentKeys.includes(colDef.key)) return false;
 			const update = buildColumnDropUpdate(
 				columnBy,
 				colDef.fieldValue,
@@ -544,12 +556,27 @@ export function BoardView({
 			if (isStatusGrouping) {
 				update.sprint_id = task.sprint_id;
 			}
-			if (applyToSelection(task, update)) return;
+			if (applyToSelection(task, update)) return true;
 			if (onMoveToColumn) {
 				onMoveToColumn(task.id, update);
 			} else {
 				updateMutation.mutate({ taskId: task.id, update });
 			}
+			return true;
+		},
+	);
+
+	/** In a manually sorted view, keeps a moved card where it was dropped:
+	 * before `targetTaskId`, or at the end of the column. */
+	const placeDropped = useStableCallback(
+		(colKey: string, taskId: string, targetTaskId?: string) => {
+			if (!manualSort || taskId === targetTaskId) return;
+			const column = getColumnTasks(colKey);
+			const at = column.findIndex((t) => t.id === targetTaskId);
+			const from = column.findIndex((t) => t.id === taskId);
+			let index = column.length;
+			if (at !== -1) index = from !== -1 && from < at ? at - 1 : at;
+			onReorderTask?.(colKey, taskId, index);
 		},
 	);
 
@@ -565,10 +592,9 @@ export function BoardView({
 			return;
 		}
 
-		moveTaskToColumnDef(task, colDef);
+		if (moveTaskToColumnDef(task, colDef)) placeDropped(colDef.key, taskId);
 		setDraggingId(null);
 		setOverColumnKey(null);
-		setOverCardId(null);
 		setOverSwimKey(null);
 	};
 
@@ -576,7 +602,7 @@ export function BoardView({
 		(
 			e: React.DragEvent,
 			colDef: ColumnGroupDef,
-			targetTaskId: string,
+			targetTaskId: string | undefined,
 			targetIndex: number,
 			swimDef?: ColumnGroupDef,
 		) => {
@@ -585,14 +611,12 @@ export function BoardView({
 			const taskId = e.dataTransfer.getData("text/plain");
 			if (!taskId || !canEdit) {
 				setDraggingId(null);
-				setOverCardId(null);
 				setOverSwimKey(null);
 				return;
 			}
 			const task = tasks.find((t) => t.id === taskId);
 			if (!task) {
 				setDraggingId(null);
-				setOverCardId(null);
 				setOverSwimKey(null);
 				return;
 			}
@@ -641,13 +665,15 @@ export function BoardView({
 			}
 
 			if (Object.keys(updates).length > 0) {
-				if (applyToSelection(task, updates)) {
-					// Moved with the rest of the selection.
-				} else if (onMoveToColumn) {
-					onMoveToColumn(taskId, updates);
-				} else {
-					updateMutation.mutate({ taskId, update: updates });
+				// Either the whole selection moves, or this card alone.
+				if (!applyToSelection(task, updates)) {
+					if (onMoveToColumn) {
+						onMoveToColumn(taskId, updates);
+					} else {
+						updateMutation.mutate({ taskId, update: updates });
+					}
 				}
+				placeDropped(colDef.key, taskId, targetTaskId);
 			} else if (manualSort && taskId !== targetTaskId && !colChanged) {
 				// Reorder within same column
 				const current = getColumnTasks(colDef.key);
@@ -664,7 +690,6 @@ export function BoardView({
 			}
 			setDraggingId(null);
 			setOverColumnKey(null);
-			setOverCardId(null);
 			setOverSwimKey(null);
 		},
 	);
@@ -729,18 +754,42 @@ export function BoardView({
 		}
 
 		if (Object.keys(updates).length > 0) {
-			if (applyToSelection(task, updates)) {
-				// Moved with the rest of the selection.
-			} else if (onMoveToColumn) {
-				onMoveToColumn(taskId, updates);
-			} else {
-				updateMutation.mutate({ taskId, update: updates });
+			if (!applyToSelection(task, updates)) {
+				if (onMoveToColumn) {
+					onMoveToColumn(taskId, updates);
+				} else {
+					updateMutation.mutate({ taskId, update: updates });
+				}
 			}
+			placeDropped(colDef.key, taskId);
 		}
 		setDraggingId(null);
 		setOverColumnKey(null);
-		setOverCardId(null);
 		setOverSwimKey(null);
+	};
+
+	/** Runs before the card and cell drop handlers: animates the landing, and
+	 * when a gap is open, drops into it rather than onto whatever is under the
+	 * pointer. */
+	const handleDropCapture = (
+		e: React.DragEvent,
+		colDef: ColumnGroupDef,
+		swimDef: ColumnGroupDef,
+	) => {
+		if (!canEdit) return;
+		landDrop(e);
+		const gap = drag.at(`${colDef.key}|${swimDef.key}`);
+		if (!gap) return;
+		const column = getColumnTasks(colDef.key);
+		const index = column.findIndex((t) => t.id === gap.beforeId);
+		handleDropOnCard(
+			e,
+			colDef,
+			gap.beforeId ?? undefined,
+			index === -1 ? column.length : index,
+			hasSwimlanes ? swimDef : undefined,
+		);
+		drag.clear();
 	};
 
 	// ── Dynamic column defs (for number/text/date fields with no preset values) ──
@@ -873,9 +922,22 @@ export function BoardView({
 	) => {
 		const swimOverKey = `${colDef.key}|${swimDef.key}`;
 		const laneTasks = getSwimlaneColumnTasks(colDef.key, swimDef.key);
+		const cellPage: CellPagination | undefined = hasSwimlanes
+			? columnPagination?.[colDef.key]?.lanes?.[swimDef.key]
+			: columnPagination?.[colDef.key];
 		const isOver =
 			overSwimKey === swimOverKey ||
 			(!hasSwimlanes && overColumnKey === colDef.key);
+
+		const gap = drag.gap?.zone === swimOverKey ? drag.gap : null;
+		const dropGap = gap && (
+			<div
+				data-drag-gap
+				aria-hidden
+				className="shrink-0 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5"
+				style={{ height: gap.height }}
+			/>
+		);
 
 		// Adjacent columns for the Mod+Left/Right "move column" shortcut.
 		const colIdx = effectiveColumnDefs.findIndex((c) => c.key === colDef.key);
@@ -900,62 +962,75 @@ export function BoardView({
 					e.dataTransfer.dropEffect = "move";
 					setOverColumnKey(colDef.key);
 					setOverSwimKey(swimOverKey);
+					if (canEdit) {
+						// Reordering is only saved when grouped by status.
+						const sameColumn = laneTasks.some((t) => t.id === draggingId);
+						drag.over(
+							e,
+							swimOverKey,
+							!!manualSort && (isStatusGrouping || !sameColumn),
+						);
+					}
 				}}
 				onDragLeave={(e) => {
 					if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+						// Both light the cell up; dragged off the board (to the
+						// sidebar), nothing else would put them out.
+						setOverColumnKey(null);
 						setOverSwimKey(null);
+						drag.clear();
 					}
 				}}
+				onDropCapture={(e) => handleDropCapture(e, colDef, swimDef)}
+				{...{ [DRAG_ZONE_ATTR]: swimOverKey }}
 				onDrop={(e) =>
 					hasSwimlanes
 						? handleDropOnSwimlaneBand(e, colDef, swimDef)
 						: handleDropOnColumn(e, colDef)
 				}
 			>
-				{laneTasks.length === 0 && !columnPagination?.[colDef.key]?.hasMore && (
+				{laneTasks.length === 0 && !cellPage?.hasMore && (
 					<div className="flex flex-1 flex-col items-center justify-center py-6 text-muted-foreground/90">
 						<p className="text-sm">{t("board.view.noTasks")}</p>
 					</div>
 				)}
 				{laneTasks.map((task, index) => (
-					<BoardCardSlot
-						key={task.id}
-						task={task}
-						index={index}
-						colDef={colDef}
-						swimDef={hasSwimlanes ? swimDef : undefined}
-						swimOverKey={swimOverKey}
-						prevColDef={prevColDef}
-						nextColDef={nextColDef}
-						showDropLine={
-							!!manualSort && overCardId === task.id && draggingId !== task.id
-						}
-						isDragging={draggingId === task.id}
-						manualSort={!!manualSort}
-						statuses={statuses}
-						taskTypes={taskTypes}
-						customFields={customFields}
-						epics={epics}
-						epicsPagination={epicsPagination}
-						visibleFields={visibleFields}
-						canEdit={!!canEdit}
-						taskIdPrefix={taskIdPrefix}
-						projectId={projectId}
-						columnDefs={effectiveColumnDefs}
-						setOverColumnKey={setOverColumnKey}
-						setOverSwimKey={setOverSwimKey}
-						setOverCardId={setOverCardId}
-						onOpen={stableOnTaskClick}
-						onInlineUpdate={handleInlineUpdate}
-						onDelete={onDeleteTask}
-						onMoveToColumnDef={moveTaskToColumnDef}
-						onDragStart={handleDragStart}
-						onDragEnd={handleDragEnd}
-						onDropOnCard={handleDropOnCard}
-					/>
+					<Fragment key={task.id}>
+						{gap?.beforeId === task.id && dropGap}
+						<BoardCardSlot
+							task={task}
+							index={index}
+							colDef={colDef}
+							swimDef={hasSwimlanes ? swimDef : undefined}
+							swimOverKey={swimOverKey}
+							prevColDef={prevColDef}
+							nextColDef={nextColDef}
+							isDragging={draggingId === task.id}
+							statuses={statuses}
+							taskTypes={taskTypes}
+							customFields={customFields}
+							epics={epics}
+							epicsPagination={epicsPagination}
+							visibleFields={visibleFields}
+							canEdit={!!canEdit}
+							taskIdPrefix={taskIdPrefix}
+							projectId={projectId}
+							columnDefs={effectiveColumnDefs}
+							setOverColumnKey={setOverColumnKey}
+							setOverSwimKey={setOverSwimKey}
+							onOpen={stableOnTaskClick}
+							onInlineUpdate={handleInlineUpdate}
+							onDelete={onDeleteTask}
+							onMoveToColumnDef={moveTaskToColumnDef}
+							onDragStart={handleDragStart}
+							onDragEnd={handleDragEnd}
+							onDropOnCard={handleDropOnCard}
+						/>
+					</Fragment>
 				))}
+				{gap?.beforeId === null && dropGap}
 				{(() => {
-					const pg = columnPagination?.[colDef.key];
+					const pg = cellPage;
 					if (!pg?.hasMore) return null;
 					if (useScrollPagination) {
 						// The scroll container itself (see the `onScroll` handler at

@@ -269,6 +269,51 @@
 		}
 	},
 	"agents": {
+		"configBundle": {
+			"importButton": "Importer",
+			"export": "Exporter",
+			"exporting": "Exportation…",
+			"exportFailed": "Échec de l'export de l'agent. Réessayez.",
+			"import": {
+				"title": "Importer un paquet de configuration",
+				"description": "Importez des agents depuis un fichier paca.config/v1. Les secrets ne sont pas inclus et doivent être saisis après l'import.",
+				"fileLabel": "Fichier du paquet",
+				"chooseFile": "Choisir un fichier JSON",
+				"fileHint": "Fichier JSON paca.config/v1, 1 Mo maximum.",
+				"fileTooLarge": "Le fichier dépasse 1 Mo.",
+				"invalidFile": "Ce fichier n'est pas un paquet de configuration valide.",
+				"roleLabel": "Rôle du projet",
+				"roleHint": "Les agents importés recevront ce rôle.",
+				"roleRequired": "Choisissez au moins un rôle pour continuer.",
+				"environmentLabel": "Environnement par défaut",
+				"environmentHint": "Facultatif pour les agents LLM ; requis pour les agents Provider CLI.",
+				"preview": "Aperçu",
+				"previewAgain": "Actualiser l'aperçu",
+				"previewing": "Vérification…",
+				"readyToApply": "Prêt à appliquer",
+				"needsAttention": "Corrigez les erreurs ci-dessous avant d'appliquer",
+				"optionsChanged": "Les options ont changé. Actualisez l'aperçu pour appliquer.",
+				"handleConflict": "Le handle « {{handle}} » existe déjà.",
+				"newHandleLabel": "Nouveau handle",
+				"newHandlePlaceholder": "Saisissez un nouveau handle",
+				"actionCreate": "Créer",
+				"agentTypeLLM": "LLM",
+				"agentTypeProviderCLI": "Provider CLI",
+				"secretsTitle": "À saisir après l'import",
+				"secretsHint": "Ces variables d'environnement ne sont pas incluses dans le paquet. Leurs noms ont été importés avec des valeurs vides ; définissez-les après l'import.",
+				"apply": "Appliquer",
+				"applying": "Application…",
+				"applyFailed": "L'import a échoué. Réessayez.",
+				"previewFailed": "Impossible de valider le paquet. Réessayez.",
+				"cancel": "Annuler",
+				"done": "Terminé",
+				"importedTitle": "Paquet importé",
+				"importedCount": "Agents créés : {{count}}",
+				"openAgent": "Ouvrir l'agent",
+				"llmKeyTitle": "Clé d'API LLM",
+				"llmKeyHint": "Ces agents ont besoin d'une clé d'API LLM pour s'exécuter."
+			}
+		},
 		"createDialog": {
 			"title": "Créer un agent IA",
 			"step1Description": "Configurez l'identité de votre agent",
@@ -1190,6 +1235,14 @@
 				"label": "Modifier les tâches",
 				"description": "Créer, mettre à jour et déplacer des tâches"
 			},
+			"tasksComment": {
+				"label": "Commenter les tâches",
+				"description": "Ajouter des commentaires, et modifier ou supprimer les siens"
+			},
+			"tasksDelete": {
+				"label": "Supprimer les tâches",
+				"description": "Supprimer des tâches, une par une ou en lot"
+			},
 			"sprintsRead": {
 				"label": "Voir les sprints",
 				"description": "Parcourir les tableaux de sprint et les backlogs"
@@ -1602,9 +1655,23 @@
 				"inProgress": "Export en cours…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "Menu Interactions",
+			"description": "L'ordre des sections du menu Interactions de la barre latérale, pour tous les membres de ce projet.",
+			"openSprints": "Sprints ouverts",
+			"moveUp": "Monter {{name}}",
+			"moveDown": "Descendre {{name}}",
+			"updateFailed": "Impossible de mettre à jour ce paramètre."
+		},
 		"blockingLinks": {
 			"title": "Terminer d'abord les tâches bloquantes",
 			"description": "Une tâche ne peut pas passer à un statut terminé tant qu'une tâche qui la bloque est encore ouverte. S'applique au tableau, aux détails de la tâche, aux automatisations et à l'API.",
+			"updateFailed": "Impossible de mettre à jour ce paramètre."
+		},
+		"startPage": {
+			"title": "Page de démarrage",
+			"description": "L'écran sur lequel ce projet s'ouvre.",
+			"sprint": "Sprint ouvert, ou le backlog s'il n'y en a pas",
 			"updateFailed": "Impossible de mettre à jour ce paramètre."
 		}
 	},

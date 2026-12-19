@@ -105,7 +105,7 @@ Feature: Project role management
     Scenario: Enabling every permission of an area is stored as the area wildcard
       When the user clicks "New role"
       And the user types "E2E_ROLES_TASKS" into the "Role Name" field
-      And the user turns on the "View Tasks" and "Edit Tasks" switches
+      And the user turns on the "View Tasks", "Edit Tasks", "Comment on Tasks" and "Delete Tasks" switches
       And the user clicks "Create role"
       Then the "E2E_ROLES_TASKS" role should be stored with the permissions "tasks:*"
 

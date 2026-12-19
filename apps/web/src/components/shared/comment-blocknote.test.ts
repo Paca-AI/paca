@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	convertAnnotationLinks,
 	convertMermaidCodeBlocks,
+	hasSendableContent,
 	normalizeBlockContent,
 	trimTrailingContent,
 } from "./comment-blocknote";
@@ -305,5 +306,20 @@ describe("trimTrailingContent", () => {
 		const out = trimTrailingContent([first, last]);
 		expect(out[0]).toBe(first);
 		expect(out[1]).toBe(last);
+	});
+});
+
+describe("hasSendableContent", () => {
+	it("accepts an image-only comment", () => {
+		const blocks = [
+			{ type: "image", props: { url: "attachment://1" }, children: [] },
+		];
+		expect(hasSendableContent(blocks)).toBe(true);
+	});
+
+	it("rejects empty or missing content", () => {
+		expect(hasSendableContent([])).toBe(false);
+		expect(hasSendableContent(null)).toBe(false);
+		expect(hasSendableContent(undefined)).toBe(false);
 	});
 });

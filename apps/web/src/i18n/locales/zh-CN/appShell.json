@@ -47,7 +47,13 @@
 		"timeline": "时间线",
 		"productBacklog": "产品待办列表",
 		"plannedSprints": "草稿冲刺",
-		"completedSprints": "已完成的冲刺"
+		"completedSprints": "已完成的冲刺",
+		"pinned": "已固定",
+		"pin": "固定{{name}}",
+		"pinOptions": "{{name}}的选项",
+		"moveUp": "上移",
+		"moveDown": "下移",
+		"unpin": "取消固定"
 	},
 	"docs": {
 		"documentation": "文档",

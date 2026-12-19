@@ -1,5 +1,4 @@
 import {
-	type UseQueryResult,
 	useInfiniteQuery,
 	useMutation,
 	useQueries,
@@ -9,7 +8,7 @@ import {
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { Spinner } from "@/components/ui/spinner";
 import { useStableCallback } from "@/hooks/use-stable-callback";
-import { notifyError } from "@/lib/notify";
+import { notifyError, notifyTaskUpdated } from "@/lib/notify";
 
 // Upper bound for manual-sort positions.  All computed positions stay strictly
 // inside (0, POSITION_MAX) by always taking midpoints toward the boundaries, so
@@ -56,6 +55,13 @@ import {
 	isTaskNotFoundError,
 } from "@/lib/api-error";
 import {
+	adjustColumnTotals,
+	applyDeletedTasks,
+	beginTaskChange,
+	onTaskRowsPatched,
+	saveTaskOptimistically,
+} from "@/lib/cache-patch";
+import {
 	allTasksQueryOptions,
 	bulkMoveViewTaskPositions,
 	type CalendarMode,
@@ -74,7 +80,6 @@ import {
 	layoutToViewType,
 	listAllTasks,
 	listSprints,
-	listTaskColumns,
 	MAX_COLUMNS,
 	projectTaskLinksQueryOptions,
 	reorderViewsByContext,
@@ -82,6 +87,7 @@ import {
 	resolveTaskTypeFilter,
 	sprintsInfiniteQueryOptions,
 	type Task,
+	type TaskViewOptions,
 	taskQueryOptions,
 	updateMyViewConfig,
 	updateSprint,
@@ -137,20 +143,22 @@ import type { SprintFormPayload } from "./sprint-form-modal";
 import { TaskDetailModal } from "./task-detail-modal";
 import { SELECTION_ROOT_ATTR, selectionIncluding } from "./task-selection";
 import { resolveSubtaskMode } from "./use-subtask-expansion";
+import { useTaskView } from "./use-task-view";
 import { UNASSIGNED_FILTER_ID, ViewSettingsPanel } from "./view-settings-panel";
 import {
-	areColumnQueriesLoading,
+	BUILTIN_COLUMN_BY,
 	type EpicsPagination,
 	getColumnGroupDefs,
 	getDefaultInitialPageSize,
 	getDefaultPageSize,
 	getTaskColumnKeys,
+	getTaskSwimlaneKey,
 	hasApiColumns,
+	inSprintScope,
 	keepPreviousDataOnPageSizeChangeOnly,
 	peopleFromTasks,
 	resolveCustomFieldFilters,
 	resolveSelectedTask,
-	shouldClearColumnExtras,
 	syncTaskIdSearchParam,
 	type TaskFieldUpdate,
 	type ViewContext,
@@ -273,6 +281,10 @@ interface InteractionLayoutProps {
 	description?: string | null;
 	canCreate: boolean;
 	canEdit: boolean;
+	/** Deleting and commenting are their own permissions (tasks:delete,
+	 * tasks:comment): being able to edit a task implies neither. */
+	canDelete: boolean;
+	canComment: boolean;
 	canManageViews: boolean;
 	/** Gates New/Start Sprint (backlog context only) — sprints.write, a
 	 * separate permission from canCreate (tasks.write): being able to
@@ -286,44 +298,13 @@ interface InteractionLayoutProps {
 	headerActions?: ReactNode;
 }
 
-/**
- * Translates a column key + column_by field into the API options that list
- * that column's tasks: the server filters by group, so every column_by is
- * paginated per column.
- */
-function buildColumnFilter(
-	colKey: string,
-	columnBy: string,
-	baseOpts: ListTasksOptions,
-): ListTasksOptions {
-	const group = { groupBy: columnBy, groupKey: colKey };
-	if (columnBy === "sprint") {
-		// The column picks the sprint, so the view's own sprint scope must not
-		// narrow it.
-		return {
-			...baseOpts,
-			sprintId: undefined,
-			sprintIds: undefined,
-			...group,
-		};
-	}
-	return { ...baseOpts, ...group };
-}
-
-/** The slice of each column query the layout reads. Returned through
- *  `useQueries`' `combine` so the array keeps its identity until a column's
- *  data or status really changes: a plain `useQueries()` result is a new
- *  array on every render, which made `tasks` — and everything derived from it
- *  (members, column definitions, pagination) — recompute on every render and
- *  re-render every card on the board. */
-function combineColumnQueries(
-	results: UseQueryResult<Awaited<ReturnType<typeof listAllTasks>>>[],
-) {
-	return results.map((q) => ({
-		data: q.data,
-		dataUpdatedAt: q.dataUpdatedAt,
-		fetchStatus: q.fetchStatus,
-	}));
+/** `tasks` with those named in `order` in that order, in the places they held. */
+function inOrder(tasks: Task[], order: string[]): Task[] {
+	const byId = new Map(tasks.map((task) => [task.id, task]));
+	const moved = order.flatMap((id) => byId.get(id) ?? []);
+	const named = new Set(order);
+	let next = 0;
+	return tasks.map((task) => (named.has(task.id) ? moved[next++] : task));
 }
 
 export function InteractionLayout({
@@ -333,6 +314,8 @@ export function InteractionLayout({
 	description,
 	canCreate,
 	canEdit,
+	canDelete,
+	canComment,
 	canManageViews,
 	canManageSprints,
 	onTaskClick,
@@ -1048,54 +1031,79 @@ export function InteractionLayout({
 	);
 
 	// Some column_bys have columns that come from the data (tags, assignees,
-	// reporters, free-valued custom fields): the API lists them, narrowed by the
-	// view's filters, instead of the client guessing from the tasks it loaded.
-	// The Gantt view isn't paginated per column and keeps grouping what it loads.
+	// reporters, free-valued custom fields): the view response lists them,
+	// narrowed by the view's filters, instead of the client guessing from the
+	// tasks it loaded. The Gantt view isn't paginated per column and keeps
+	// grouping what it loads.
 	const needsApiColumns =
 		hasApiColumns(columnBy, customFields) &&
 		activeView?.layout !== "Gantt" &&
 		!isNoteView &&
 		!isCalendarView;
-	const columnsFilterOpts = useMemo(() => {
-		const {
-			pageSize: _pageSize,
-			sumField: _sumField,
-			sortBy: _sortBy,
-			viewId: _viewId,
-			...filters
-		} = colBaseOpts;
-		return filters;
-	}, [colBaseOpts]);
-	const apiColumnsQuery = useQuery({
-		queryKey: [
-			"projects",
-			projectId,
-			"tasks",
-			"columns",
+	const isKnownDimension = (dimension: string) =>
+		BUILTIN_COLUMN_BY.some((d) => d.key === dimension) ||
+		customFields.some((f) => f.field_key === dimension);
+	const swimlaneSetting = viewsConfig?.swimlanes;
+	const swimlaneBy =
+		swimlaneSetting &&
+		swimlaneSetting !== "none" &&
+		isKnownDimension(swimlaneSetting)
+			? swimlaneSetting
+			: undefined;
+
+	// The sprint columns come a page at a time: ask for those on screen only.
+	const sprintColumnKeys = useMemo(
+		() =>
+			columnBy === "sprint"
+				? getColumnGroupDefs(columnBy, viewCtx, t).map((c) => c.key)
+				: undefined,
+		[columnBy, viewCtx, t],
+	);
+	const viewOptions = useMemo((): TaskViewOptions => {
+		const { pageSize: _pageSize, ...base } = colBaseOpts;
+		return {
+			...base,
+			// Each sprint column picks its sprint, so the view's own sprint scope
+			// must not narrow them.
+			...(columnBy === "sprint"
+				? { sprintId: undefined, sprintIds: undefined }
+				: {}),
 			columnBy,
-			columnsFilterOpts,
-		],
-		queryFn: () => listTaskColumns(projectId, columnBy, columnsFilterOpts),
-		enabled: needsApiColumns && !viewsQuery.isLoading,
-		staleTime: 15_000,
+			columnKeys: sprintColumnKeys,
+			swimlaneBy,
+			limit: initialColPageSize,
+		};
+	}, [colBaseOpts, columnBy, sprintColumnKeys, swimlaneBy, initialColPageSize]);
+
+	// Guard: wait for the views, or the tasks are first fetched without view_id
+	// and briefly render in created_at order. A custom column_by waits for the
+	// fields; one that no longer exists falls back to the single list below.
+	const viewEnabled =
+		!viewsQuery.isLoading &&
+		activeView?.layout !== "Gantt" &&
+		!isNoteView &&
+		!isCalendarView &&
+		isKnownDimension(columnBy);
+	const taskView = useTaskView({
+		projectId,
+		options: viewOptions,
+		pageSize: configuredPageSize ?? getDefaultPageSize(activeView?.layout),
+		enabled: viewEnabled,
 	});
-	// A failed request must not leave the view loading forever: it falls back to
-	// grouping the tasks it can load.
-	const apiColumnsPending =
-		needsApiColumns &&
-		apiColumnsQuery.data === undefined &&
-		!apiColumnsQuery.isError;
+	// A failed request must not leave the view empty: it falls back to grouping
+	// the tasks it can load.
+	const colQueriesEnabled = viewEnabled && !taskView.isError;
+
 	const dynamicColumns = useMemo(
 		() =>
 			needsApiColumns
-				? apiColumnsQuery.data?.columns.map(({ key, label }) => ({
-						key,
-						label,
-					}))
+				? taskView.data?.columns
+						.filter((c) => c.key !== "__none" && c.key !== "__unassigned")
+						.map(({ key, label }) => ({ key, label: label ?? key }))
 				: undefined,
-		[needsApiColumns, apiColumnsQuery.data],
+		[needsApiColumns, taskView.data],
 	);
-	const columnsTruncated = needsApiColumns && !!apiColumnsQuery.data?.truncated;
+	const columnsTruncated = needsApiColumns && !!taskView.data?.truncated;
 	const columnsCtx: ViewContext = useMemo(
 		() => ({ ...viewCtx, dynamicColumns }),
 		[viewCtx, dynamicColumns],
@@ -1103,8 +1111,6 @@ export function InteractionLayout({
 
 	const fetchColumnDefs = useMemo(() => {
 		if (activeView?.layout === "Gantt" || isCalendarView) return [];
-		// Columns not listed (still loading, or the request failed): there is no
-		// per-column query to run.
 		if (needsApiColumns && !dynamicColumns) return [];
 		return getColumnGroupDefs(columnBy, columnsCtx, t);
 	}, [
@@ -1116,16 +1122,6 @@ export function InteractionLayout({
 		columnsCtx,
 		t,
 	]);
-
-	// Guard: do not start column queries until views have finished loading.
-	// Without this, queries fire before effectiveViewId is available, fetching
-	// tasks without view_id and briefly rendering them in created_at order.
-	const colQueriesEnabled =
-		fetchColumnDefs.length > 0 &&
-		!viewsQuery.isLoading &&
-		activeView?.layout !== "Gantt" &&
-		!isNoteView &&
-		!isCalendarView;
 
 	// Filters carried onto the children listed under an expanded parent row:
 	// the view's own filters and sort, minus what scopes the top level.
@@ -1166,60 +1162,6 @@ export function InteractionLayout({
 			),
 		[childFilters],
 	);
-
-	// Tracks per-column total visible count so WS refetches restore the same depth.
-	const [colExpandedPageSizes, setColExpandedPageSizes] = useState<
-		Record<string, number>
-	>({});
-
-	const columnQueries = useQueries({
-		combine: combineColumnQueries,
-		queries: colQueriesEnabled
-			? fetchColumnDefs.map((col) => {
-					const effectivePageSize =
-						colExpandedPageSizes[col.key] ?? initialColPageSize;
-					const colOpts = buildColumnFilter(col.key, columnBy, {
-						...colBaseOpts,
-						pageSize: effectivePageSize,
-					});
-					// pageSize is deliberately excluded from the queryKey: "load
-					// more" (handleLoadMoreColumn) grows colExpandedPageSizes purely
-					// so that a *future* refetch (a websocket-triggered invalidation,
-					// window refocus, etc.) asks for the same depth the user has
-					// already scrolled to — it fetches the next page itself directly
-					// via listAllTasks, bypassing this query entirely. If pageSize
-					// were part of the key, every such bump would register as a
-					// brand-new query and eagerly trigger its OWN full background
-					// refetch of the whole (growing) range in parallel — a second,
-					// redundant fetch on top of the one load-more already made.
-					// Chained across a fast scroll session (each one taking a full
-					// network round trip) that queued up faster than each one could
-					// resolve, which intermittently left `data` briefly undefined for
-					// this column — enough to trip the `tasksLoading` skeleton gate
-					// below and flash the whole board back to the loading state mid-
-					// scroll, plus doubling backend load for no reason. Keeping the
-					// key stable means growing colExpandedPageSizes never triggers an
-					// implicit fetch — the next time this query naturally refetches
-					// for any other reason, it picks up the current expanded
-					// pageSize (colOpts is rebuilt fresh every render), so the
-					// "same depth on refetch" behavior is preserved without the
-					// eager duplicate work.
-					const { pageSize: _keyPageSize, ...colOptsForKey } = colOpts;
-					return {
-						queryKey: [
-							"projects",
-							projectId,
-							"tasks",
-							"col",
-							col.key,
-							colOptsForKey,
-						] as const,
-						queryFn: () => listAllTasks(projectId, colOpts),
-						staleTime: 15_000,
-					};
-				})
-			: [],
-	});
 
 	// Fallback single query for non-supported column_by (importance, custom fields) or Gantt
 	// Tracks total items to show so WS-triggered refetches restore the same depth.
@@ -1292,178 +1234,15 @@ export function InteractionLayout({
 		enabled:
 			!colQueriesEnabled &&
 			!viewsQuery.isLoading &&
-			!apiColumnsPending &&
 			!isNoteView &&
 			!isCalendarView,
-		// See the matching comment on the column queries above: "load more"
+		// "Load more"
 		// grows pageSize (and thus the queryKey), so keep showing the smaller
 		// page's data while the larger one fetches instead of dropping to
 		// undefined — scoped to pageSize-only key changes so a genuine
 		// filter/sort/search change still shows the loading skeleton.
 		placeholderData: keepPreviousDataOnPageSizeChangeOnly(fallbackOpts),
 	});
-
-	// Per-column load-more state
-	const [colNextCursors, setColNextCursors] = useState<
-		Record<string, string | null>
-	>({});
-	const [colExtraTasks, setColExtraTasks] = useState<Record<string, Task[]>>(
-		{},
-	);
-	const [colLoadingMore, setColLoadingMore] = useState<Record<string, boolean>>(
-		{},
-	);
-	// Mirrors colLoadingMore but reads/writes synchronously, unlike state. A
-	// scroll-triggered "load more" (see board-view.tsx's onScroll handler) can
-	// fire many times in the gap between calling setColLoadingMore(true) and
-	// that update actually reaching this column's isLoadingMore prop — every
-	// scroll tick in that window still sees the old colLoadingMore[colKey]
-	// captured in its own render's closure, so state alone doesn't stop the
-	// same page from being double-fetched. A ref is shared across every
-	// render's closure, so the first call's synchronous write is visible to
-	// the very next call regardless of whether a re-render has happened yet.
-	const colLoadingMoreRef = useRef<Record<string, boolean>>({});
-	// Tracks whether a column's last load-more attempt failed. board-view.tsx's
-	// ColumnScrollArea auto-requests more pages on its own (no user scroll)
-	// whenever a column's content doesn't yet fill its visible height — without
-	// this flag, a failed fetch (network blip, 5xx) would still leave the
-	// column under-filled, and that effect would immediately retry on every
-	// subsequent render with no backoff, hammering the backend. Set on failure,
-	// cleared on the next successful fetch; deliberately NOT checked by the
-	// scroll-triggered handler, so a manual scroll (or the swimlane layout's
-	// button) can still retry right away.
-	const [colLoadMoreFailed, setColLoadMoreFailed] = useState<
-		Record<string, boolean>
-	>({});
-
-	// Sync next cursors from initial column query results; reset extras once
-	// each column's own base query has re-fetched at its expanded depth.
-	const colDataUpdatedKey = columnQueries.map((q) => q.dataUpdatedAt).join(",");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: re-sync only when column query data changes
-	useEffect(() => {
-		if (!colQueriesEnabled) return;
-		const updated: Record<string, string | null> = {};
-		fetchColumnDefs.forEach((col, idx) => {
-			const data = columnQueries[idx]?.data;
-			if (data) updated[col.key] = data.next_cursor ?? null;
-		});
-		setColNextCursors(updated);
-		// "Load more" bumps colExpandedPageSizes[col.key], which changes that
-		// column's query to fetch the same expanded depth directly — once it
-		// resolves, the base data already covers what the extras held, so the
-		// extras are redundant and can be dropped. Dropping extras for every
-		// column on *any* column's refetch (e.g. a WS-triggered invalidation
-		// of an unrelated column) used to make already-loaded tasks flash out
-		// of the list — and out from under an open task detail dialog — until
-		// that column's own expanded refetch caught up. Only drop a column's
-		// extras once its own base data has actually reached that depth —
-		// or, if the true total has shrunk below that depth (a loaded task
-		// got deleted or moved out of the column/filter), once the base
-		// query reports there's nothing left to fetch (`next_cursor: null`),
-		// since that response is authoritative even though it's shorter than
-		// expected. Without the second condition, a permanently-shrunk total
-		// would never satisfy the length check, leaving deleted/moved tasks
-		// stuck as unclearable ghosts in colExtraTasks indefinitely.
-		setColExtraTasks((prev) => {
-			let changed = false;
-			const next = { ...prev };
-			for (const [key, extras] of Object.entries(prev)) {
-				if (extras.length === 0) continue;
-				const idx = fetchColumnDefs.findIndex((col) => col.key === key);
-				const data = idx >= 0 ? columnQueries[idx]?.data : undefined;
-				const expectedDepth = colExpandedPageSizes[key] ?? initialColPageSize;
-				if (shouldClearColumnExtras(data, expectedDepth)) {
-					delete next[key];
-					changed = true;
-				}
-			}
-			return changed ? next : prev;
-		});
-	}, [colDataUpdatedKey, colQueriesEnabled]);
-
-	// colBaseOpts is a useMemo, but an upstream dependency (e.g. apiFilters,
-	// which depends on customFields/sprints — queries the task detail modal
-	// re-observes on open, both without an explicit staleTime) can recompute
-	// to a *new object* with the *same values* once that background refetch
-	// resolves. Comparing colBaseOpts by reference treated that as "filters
-	// changed" and wiped the "load more" depth back to the initial page size
-	// — confirmed via a network capture showing the resulting request had
-	// every filter field unchanged, only a reverted page_size. Compare by
-	// value instead, so only a genuine filter/sort/search change resets it.
-	const colBaseOptsKey = useMemo(
-		() => JSON.stringify(colBaseOpts),
-		[colBaseOpts],
-	);
-	// colBaseOptsKey is a value-equality fingerprint of colBaseOpts, kept in
-	// the dep array purely to control *when* this effect re-runs even though
-	// the body doesn't read it.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the *value* of colBaseOpts changes
-	useEffect(() => {
-		setColExpandedPageSizes({});
-	}, [colBaseOptsKey]);
-
-	const handleLoadMoreColumn = useCallback(
-		async (colKey: string) => {
-			if (colLoadingMoreRef.current[colKey]) return;
-			const cursor = colNextCursors[colKey];
-			if (!cursor) return;
-			const colOpts = buildColumnFilter(colKey, columnBy, {
-				...colBaseOpts,
-				pageSize: configuredPageSize ?? getDefaultPageSize(activeView?.layout),
-				cursor,
-			});
-			colLoadingMoreRef.current[colKey] = true;
-			setColLoadingMore((prev) => ({ ...prev, [colKey]: true }));
-			try {
-				const result = await listAllTasks(projectId, colOpts);
-				setColExtraTasks((prev) => ({
-					...prev,
-					[colKey]: [...(prev[colKey] ?? []), ...result.items],
-				}));
-				setColNextCursors((prev) => ({
-					...prev,
-					[colKey]: result.next_cursor ?? null,
-				}));
-				// Grow the effective page size so the next WS-triggered refetch
-				// returns the same number of items currently visible.
-				setColExpandedPageSizes((prev) => ({
-					...prev,
-					[colKey]: (prev[colKey] ?? initialColPageSize) + result.items.length,
-				}));
-				// A response with no items yet a non-null next_cursor makes no
-				// progress — without treating that like a failure here, a column
-				// stuck in that state would retry every render with no backoff,
-				// since ColumnScrollArea's auto-fill effect only backs off when
-				// lastLoadMoreFailed is set.
-				const stalled =
-					result.items.length === 0 && Boolean(result.next_cursor);
-				setColLoadMoreFailed((prev) =>
-					Boolean(prev[colKey]) === stalled
-						? prev
-						: { ...prev, [colKey]: stalled },
-				);
-			} catch (error) {
-				// Caught here (rather than left to reject) so every caller —
-				// ColumnScrollArea's auto-fill effect, the scroll handler, and the
-				// swimlane layout's button — can fire-and-forget onLoadMore()
-				// without each needing its own unhandled-rejection handling.
-				console.error(error);
-				setColLoadMoreFailed((prev) => ({ ...prev, [colKey]: true }));
-			} finally {
-				colLoadingMoreRef.current[colKey] = false;
-				setColLoadingMore((prev) => ({ ...prev, [colKey]: false }));
-			}
-		},
-		[
-			colNextCursors,
-			columnBy,
-			colBaseOpts,
-			projectId,
-			initialColPageSize,
-			configuredPageSize,
-			activeView?.layout,
-		],
-	);
 
 	// Global load-more (Gantt / non-column views)
 	const [globalNextCursor, setGlobalNextCursor] = useState<string | null>(null);
@@ -1476,7 +1255,7 @@ export function InteractionLayout({
 		setGlobalExtraTasks([]);
 	}, [colQueriesEnabled, fallbackQuery.data?.next_cursor]);
 
-	// Compare by value, not reference (see colBaseOptsKey above): an upstream
+	// Compare by value, not reference: an upstream
 	// dependency can recompute fallbackBaseOpts to a new object with identical
 	// values after a background refetch (e.g. on tab refocus), which must not
 	// wipe the "load more" depth back to the first page.
@@ -1519,17 +1298,51 @@ export function InteractionLayout({
 		activeView?.layout,
 	]);
 
-	const tasks = useMemo(() => {
-		if (colQueriesEnabled) {
-			const base = columnQueries.flatMap((q) => q.data?.items ?? []);
-			const extra = Object.values(colExtraTasks).flat();
-			const seen = new Set<string>();
-			return [...base, ...extra].filter((t) => {
-				if (seen.has(t.id)) return false;
-				seen.add(t.id);
-				return true;
-			});
-		}
+	// The sprint scope of what was asked for. None when the columns are the
+	// sprints: each column then asks for its own.
+	const sprintScope = useMemo(() => {
+		if (!colQueriesEnabled) return fallbackBaseOpts;
+		return columnBy === "sprint" ? {} : colBaseOpts;
+	}, [colQueriesEnabled, columnBy, colBaseOpts, fallbackBaseOpts]);
+
+	// This client's own changes, applied to what a refetch would not yet show:
+	// the view's cells and the rows loaded by the Gantt's "load more".
+	useEffect(
+		() =>
+			onTaskRowsPatched((changedProjectId, patch) => {
+				if (changedProjectId !== projectId) return;
+				const shown = new Set(fetchColumnDefs.map((c) => c.key));
+				adjustColumnTotals(qc, projectId, patch, {
+					// A task leaving the view's sprints leaves its column too.
+					columnsOf: (task) =>
+						inSprintScope(task, sprintScope)
+							? getTaskColumnKeys(task, columnBy, viewCtx)
+							: [],
+					laneOf: swimlaneBy
+						? (task) => getTaskSwimlaneKey(task, swimlaneBy, viewCtx)
+						: undefined,
+					isShown: (column) => shown.has(column),
+					sumField: activeViewConfig?.field_sum,
+				});
+				setGlobalExtraTasks(patch);
+			}),
+		[
+			projectId,
+			qc,
+			columnBy,
+			swimlaneBy,
+			fetchColumnDefs,
+			viewCtx,
+			activeViewConfig?.field_sum,
+			sprintScope,
+		],
+	);
+
+	// The order a drag left a group in, while it is being saved.
+	const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
+
+	const loadedTasks = useMemo(() => {
+		if (colQueriesEnabled) return taskView.tasks;
 		// Deduplicate by task ID: when globalExpandedPageSize changes and triggers
 		// a refetch, fallbackQuery.data.items and globalExtraTasks can momentarily
 		// overlap, producing duplicate keys that corrupt React's DOM ordering.
@@ -1543,13 +1356,11 @@ export function InteractionLayout({
 			seen.add(t.id);
 			return true;
 		});
-	}, [
-		colQueriesEnabled,
-		columnQueries,
-		colExtraTasks,
-		fallbackQuery.data,
-		globalExtraTasks,
-	]);
+	}, [colQueriesEnabled, taskView.tasks, fallbackQuery.data, globalExtraTasks]);
+	const tasks = useMemo(() => {
+		const shown = loadedTasks.filter((t) => inSprintScope(t, sprintScope));
+		return pendingOrder ? inOrder(shown, pendingOrder) : shown;
+	}, [loadedTasks, sprintScope, pendingOrder]);
 
 	// "Group by assignee/reporter" offers a column per person who has tasks in
 	// the loaded view — taken from the people the task list embeds — instead of
@@ -1608,92 +1419,20 @@ export function InteractionLayout({
 		[epicTasks, missingEpics],
 	);
 
-	// A column's queryKey changes every time its page size grows ("load
-	// more" bumps colExpandedPageSizes), which makes React Query treat it as
-	// a brand-new query — `isLoading` (isPending && isFetching) is true for
-	// that key until it resolves, even though `placeholderData` is already
-	// showing the previous page's tasks. Driving the full-list skeleton off
-	// `isLoading` therefore replaced the whole list with a skeleton on every
-	// "load more" and every background refetch of an expanded column. Check
-	// for the absence of data instead, and once the current view/filter scope
-	// has loaded, don't tear down the mounted board/list when a new column
-	// starts fetching (e.g. a task edit introducing a new tag/assignee column
-	// or loading more sprint columns), which would reset scroll to top-left.
-	const colScopeKey = `${activeViewId}|${columnBy}|${colBaseOptsKey}`;
-	const [loadedColScopeKey, setLoadedColScopeKey] = useState<string | null>(
-		null,
-	);
-	const colQueriesLoading = colQueriesEnabled
-		? areColumnQueriesLoading(columnQueries, loadedColScopeKey === colScopeKey)
-		: false;
-	const hasFinishedCurrentColScope =
-		colQueriesEnabled &&
-		columnQueries.length > 0 &&
-		!columnQueries.some(
-			(q) => q.data === undefined && q.fetchStatus !== "idle",
-		) &&
-		columnQueries.some((q) => q.data !== undefined);
-	useEffect(() => {
-		if (hasFinishedCurrentColScope && loadedColScopeKey !== colScopeKey) {
-			setLoadedColScopeKey(colScopeKey);
-		}
-	}, [hasFinishedCurrentColScope, loadedColScopeKey, colScopeKey]);
-
 	const tasksLoading =
 		viewsQuery.isLoading ||
-		apiColumnsPending ||
 		(colQueriesEnabled
-			? colQueriesLoading
+			? taskView.isLoading
 			: fallbackQuery.data === undefined &&
 				fallbackQuery.fetchStatus !== "idle");
 
 	// Per-column pagination props for views
-	const columnPagination = useMemo(() => {
-		if (!colQueriesEnabled)
-			return {} as Record<
-				string,
-				{
-					hasMore: boolean;
-					isLoadingMore: boolean;
-					onLoadMore: () => void;
-					totalCount?: number;
-					fieldSum?: number;
-					lastLoadMoreFailed?: boolean;
-				}
-			>;
-		const result: Record<
-			string,
-			{
-				hasMore: boolean;
-				isLoadingMore: boolean;
-				onLoadMore: () => void;
-				totalCount?: number;
-				fieldSum?: number;
-				lastLoadMoreFailed?: boolean;
-			}
-		> = {};
-		for (let i = 0; i < fetchColumnDefs.length; i++) {
-			const col = fetchColumnDefs[i];
-			const apiFieldSum = columnQueries[i]?.data?.field_sum;
-			result[col.key] = {
-				hasMore: Boolean(colNextCursors[col.key]),
-				isLoadingMore: Boolean(colLoadingMore[col.key]),
-				onLoadMore: () => handleLoadMoreColumn(col.key),
-				totalCount: columnQueries[i]?.data?.total_count,
-				fieldSum: apiFieldSum != null ? apiFieldSum : undefined,
-				lastLoadMoreFailed: Boolean(colLoadMoreFailed[col.key]),
-			};
-		}
-		return result;
-	}, [
-		colQueriesEnabled,
-		fetchColumnDefs,
-		colNextCursors,
-		colLoadingMore,
-		colLoadMoreFailed,
-		handleLoadMoreColumn,
-		columnQueries,
-	]);
+	const { paginationFor } = taskView;
+	const columnPagination = useMemo(
+		() =>
+			colQueriesEnabled ? paginationFor(fetchColumnDefs.map((c) => c.key)) : {},
+		[colQueriesEnabled, fetchColumnDefs, paginationFor],
+	);
 
 	const globalPagination = useMemo(
 		() => ({
@@ -1711,9 +1450,8 @@ export function InteractionLayout({
 
 	// `tasks` is the paginated/grouped list currently loaded for the active
 	// view, so it can transiently stop containing the selected task even
-	// while the detail modal is open — e.g. the per-column "load more" extras
-	// are cleared on every background refetch (see the colExtraTasks reset
-	// effect below) before the expanded page is re-fetched. If `selectedTask`
+	// while the detail modal is open — e.g. a background refetch drops it from
+	// the loaded page. If `selectedTask`
 	// tracked `tasks` directly, that gap would flip `open` to false and the
 	// modal would flash closed. Cache the last resolved task per id so the
 	// modal stays open (backed by its own fresh-task query) across such gaps,
@@ -1778,12 +1516,32 @@ export function InteractionLayout({
 		syncTaskIdSearchParam(task.id, router?.history);
 	};
 
+	// The save of a task's move still in flight: a drop's position is written
+	// only once the move itself has been.
+	const movesRef = useRef(new Map<string, Promise<unknown>>());
+	const trackMove = useCallback((taskId: string, saving: Promise<unknown>) => {
+		movesRef.current.set(taskId, saving);
+		const forget = () => {
+			if (movesRef.current.get(taskId) === saving) {
+				movesRef.current.delete(taskId);
+			}
+		};
+		void saving.then(forget, forget);
+	}, []);
+
 	const updateStatusMutation = useMutation({
+		meta: { success: "updated", subject: "task" },
 		// Send only status_id: the PATCH writes just the submitted fields, so
 		// echoing back sprint_id from a possibly stale cached task could
 		// overwrite a concurrent sprint change.
 		mutationFn: ({ taskId, statusId }: { taskId: string; statusId: string }) =>
-			updateTask(projectId, taskId, { status_id: statusId }),
+			saveTaskOptimistically(
+				qc,
+				projectId,
+				taskId,
+				{ status_id: statusId },
+				() => updateTask(projectId, taskId, { status_id: statusId }),
+			),
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: tasksListQueryKey });
 			// Status changes affect a sprint's incomplete-task count (surfaced in
@@ -1794,9 +1552,15 @@ export function InteractionLayout({
 
 	const handleStatusChange = useCallback(
 		(taskId: string, newStatusId: string) => {
-			updateStatusMutation.mutate({ taskId, statusId: newStatusId });
+			// A failure is reported by the mutation cache's own toast.
+			const saving = updateStatusMutation.mutateAsync({
+				taskId,
+				statusId: newStatusId,
+			});
+			trackMove(taskId, saving);
+			saving.catch(() => {});
 		},
-		[updateStatusMutation],
+		[updateStatusMutation, trackMove],
 	);
 
 	const createTaskMutation = useMutation({
@@ -1867,12 +1631,29 @@ export function InteractionLayout({
 			const groupTasks = tasks.filter((t) =>
 				getTaskColumnKeys(t, columnBy, viewCtx).includes(groupKey),
 			);
-			const srcIdx = groupTasks.findIndex((t) => t.id === taskId);
-			const reordered = [...groupTasks];
-			if (srcIdx !== -1) {
-				const [removed] = reordered.splice(srcIdx, 1);
-				reordered.splice(newIndex, 0, removed);
+			// Dragging one of several selected tasks takes the others along:
+			// those being moved here, and those already in the group.
+			const selected = canEdit ? selectionIncluding(taskId) : null;
+			const movingIds = new Set([taskId]);
+			for (const { id } of selected ?? []) {
+				if (movesRef.current.has(id) || groupTasks.some((t) => t.id === id)) {
+					movingIds.add(id);
+				}
 			}
+			// In the order they are on screen.
+			const moving = tasks.filter((t) => movingIds.has(t.id));
+			if (!moving.some((t) => t.id === taskId)) return;
+
+			// `newIndex` counts the group without the dragged task only: find
+			// the first task after the drop that stays where it is.
+			const after = groupTasks
+				.filter((t) => t.id !== taskId)
+				.slice(newIndex)
+				.find((t) => !movingIds.has(t.id));
+			const rest = groupTasks.filter((t) => !movingIds.has(t.id));
+			const at = after ? rest.indexOf(after) : rest.length;
+			const reordered = [...rest];
+			reordered.splice(at, 0, ...moving);
 
 			// ── Virtual positions for unpositioned tasks ───────────────────────
 			// Null-positioned tasks are ordered by created_at at the bottom of the
@@ -1881,10 +1662,8 @@ export function InteractionLayout({
 			// the range (lastPositionedValue, POSITION_MAX).  The virtual positions
 			// are ordered by the tasks' slots in `reordered` (= their created_at
 			// order, since only `taskId` was moved).
-			const nullNonMoved = reordered.filter(
-				(t) => t.view_position == null && t.id !== taskId,
-			);
-			const lastExplicit = reordered
+			const nullNonMoved = rest.filter((t) => t.view_position == null);
+			const lastExplicit = rest
 				.filter((t) => t.view_position != null)
 				.reduce((max, t) => Math.max(max, t.view_position as number), 0);
 			const virtualPosMap = new Map<string, number>();
@@ -1899,38 +1678,25 @@ export function InteractionLayout({
 			const effectivePos = (t: Task): number =>
 				t.view_position ?? virtualPosMap.get(t.id) ?? POSITION_MAX / 2;
 
-			// ── Compute new position using bounded midpoint rules ──────────────
-			const prevTask = reordered[newIndex - 1];
-			const nextTask = reordered[newIndex + 1];
-			const prev = prevTask ? effectivePos(prevTask) : null;
-			const next = nextTask ? effectivePos(nextTask) : null;
-
-			let position: number;
-			if (prev !== null && next !== null) {
-				// Midpoint between neighbours — stays inside (prev, next).
-				position = (prev + next) / 2;
-			} else if (prev !== null) {
-				// Append: midpoint toward ceiling — always < POSITION_MAX.
-				position = (prev + POSITION_MAX) / 2;
-			} else if (next !== null) {
-				// Prepend: midpoint toward zero — always > 0.
-				position = next / 2;
-			} else {
-				// Sole task in an all-null group — centre of the full range.
-				position = POSITION_MAX / 2;
-			}
+			// ── Spread the moved tasks between their new neighbours ────────────
+			// With no neighbour on a side, the end of the range stands in for it.
+			const prevTask = rest[at - 1];
+			const nextTask = rest[at];
+			const prev = prevTask ? effectivePos(prevTask) : 0;
+			const next = nextTask ? effectivePos(nextTask) : POSITION_MAX;
+			const step = (next - prev) / (moving.length + 1);
 
 			// ── Build update list ──────────────────────────────────────────────
 			// If the drag landed next to at least one null-positioned task, also
 			// materialise all null tasks so their DB positions match the order the
 			// user established (otherwise they revert to created_at on re-render).
-			const updates: Array<{ id: string; pos: number }> = [
-				{ id: taskId, pos: position },
-			];
-			const hasNullNeighbour =
-				(prevTask?.view_position == null && prevTask?.id !== taskId) ||
-				(nextTask?.view_position == null && nextTask?.id !== taskId);
-			if (hasNullNeighbour) {
+			const updates: Array<{ id: string; pos: number }> = moving.map(
+				(t, i) => ({ id: t.id, pos: prev + step * (i + 1) }),
+			);
+			if (
+				(prevTask && prevTask.view_position == null) ||
+				(nextTask && nextTask.view_position == null)
+			) {
 				for (const [id, pos] of virtualPosMap.entries()) {
 					updates.push({ id, pos });
 				}
@@ -1941,9 +1707,57 @@ export function InteractionLayout({
 				position: u.pos,
 				group_key: groupKey,
 			}));
-			bulkMoveViewTaskPositions(projectId, effectiveViewId, bulkItems)
-				.then(() => qc.invalidateQueries({ queryKey: tasksListQueryKey }))
-				.catch(console.error);
+			// Show the new order at once; the server's replaces it below.
+			const order = reordered.map((t) => t.id);
+			setPendingOrder(order);
+			const change = beginTaskChange(
+				qc,
+				projectId,
+				new Map(updates.map((u) => [u.id, { view_position: u.pos }])),
+			);
+			const moves = [...movingIds].map((id) => ({
+				id,
+				saving: movesRef.current.get(id),
+			}));
+			const save = async () => {
+				try {
+					// A refused move reports itself, and leaves no position to save.
+					const refused = new Set<string>();
+					await Promise.all(
+						moves.map(({ id, saving }) =>
+							saving?.then(
+								() => {},
+								() => {
+									refused.add(id);
+								},
+							),
+						),
+					);
+					if (refused.size === movingIds.size) {
+						// Nothing is saved: the neighbours' positions go back too.
+						change.rollback();
+						return;
+					}
+					if (refused.size > 0) change.rollback([...refused]);
+					try {
+						await bulkMoveViewTaskPositions(
+							projectId,
+							effectiveViewId,
+							bulkItems.filter((i) => !refused.has(i.task_id)),
+						);
+					} catch (err) {
+						change.rollback();
+						console.error(err);
+						notifyError(err);
+						return;
+					}
+					change.commit([]);
+					await qc.invalidateQueries({ queryKey: tasksListQueryKey });
+				} finally {
+					setPendingOrder((current) => (current === order ? null : current));
+				}
+			};
+			void save();
 		},
 		[
 			effectiveViewId,
@@ -1953,19 +1767,34 @@ export function InteractionLayout({
 			columnBy,
 			viewCtx,
 			tasksListQueryKey,
+			canEdit,
 		],
+	);
+
+	// A bulk change is a move too, for each task it updates.
+	const trackBulkMove = useStableCallback(
+		(targets: Task[], saved: Promise<Task[]>) => {
+			const updated = saved.then((list) => new Set(list.map((t) => t.id)));
+			for (const { id } of targets) {
+				trackMove(
+					id,
+					updated.then((ids) => {
+						if (!ids.has(id)) throw new Error("task not updated");
+					}),
+				);
+			}
+		},
 	);
 
 	const handleMoveToColumn = useCallback(
 		(taskId: string, update: TaskFieldUpdate) => {
-			updateTask(projectId, taskId, update)
-				.then((updatedTask) => {
-					// Write the server response directly into the per-task cache so the
-					// detail modal immediately shows the updated value without a separate fetch.
-					qc.setQueryData(
-						["projects", projectId, "tasks", taskId],
-						updatedTask,
-					);
+			const saving = saveTaskOptimistically(qc, projectId, taskId, update, () =>
+				updateTask(projectId, taskId, update),
+			);
+			trackMove(taskId, saving);
+			saving
+				.then(() => {
+					notifyTaskUpdated();
 					qc.invalidateQueries({ queryKey: tasksListQueryKey });
 					// Moving a task between status/sprint columns affects a sprint's
 					// incomplete-task count (surfaced in the Complete Sprint dialog's
@@ -1982,7 +1811,7 @@ export function InteractionLayout({
 					notifyError(err);
 				});
 		},
-		[projectId, qc, tasksListQueryKey],
+		[projectId, qc, tasksListQueryKey, trackMove],
 	);
 
 	// Gantt and Calendar: saves the dates of a dragged task. Unlike a column
@@ -1990,8 +1819,13 @@ export function InteractionLayout({
 	// and offer an undo.
 	const handleRescheduleTask = useCallback(
 		async (taskId: string, update: DateUpdate) => {
-			const updatedTask = await updateTask(projectId, taskId, update);
-			qc.setQueryData(["projects", projectId, "tasks", taskId], updatedTask);
+			const updatedTask = await saveTaskOptimistically(
+				qc,
+				projectId,
+				taskId,
+				update,
+				() => updateTask(projectId, taskId, update),
+			);
 			void qc.invalidateQueries({ queryKey: tasksListQueryKey });
 			return updatedTask;
 		},
@@ -2004,6 +1838,7 @@ export function InteractionLayout({
 		meta: { success: "deleted", subject: "task" },
 		mutationFn: (taskId: string) => deleteTask(projectId, taskId),
 		onSuccess: (_, taskId) => {
+			void applyDeletedTasks(qc, projectId, [taskId]);
 			qc.invalidateQueries({ queryKey: tasksListQueryKey });
 			// Deleting a task changes its sprint's incomplete-task count (surfaced
 			// in the Complete Sprint dialog's move-to-sprint suggestion).
@@ -2512,9 +2347,11 @@ export function InteractionLayout({
 				className="relative isolate flex flex-1 flex-col overflow-hidden"
 			>
 				<BulkTaskProvider
+					onMoving={trackBulkMove}
 					projectId={projectId}
 					taskIdPrefix={taskIdPrefix}
 					canEdit={canEdit}
+					canDelete={canDelete}
 					scope={
 						activeView &&
 						(activeView.layout === "Table" ||
@@ -2617,7 +2454,7 @@ export function InteractionLayout({
 							onTaskClick={handleTaskClick}
 							onUpdateTask={canEdit ? handleMoveToColumn : undefined}
 							onMoveToColumn={canEdit ? handleMoveToColumn : undefined}
-							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							onDeleteTask={canDelete ? handleRequestDeleteTask : undefined}
 							manualSort={isManualSort}
 							onReorderTask={effectiveViewId ? handleReorderTask : undefined}
 							onCollapseChange={
@@ -2656,7 +2493,7 @@ export function InteractionLayout({
 							onMoveToColumn={canEdit ? handleMoveToColumn : undefined}
 							epics={displayEpics}
 							epicsPagination={epicsPagination}
-							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							onDeleteTask={canDelete ? handleRequestDeleteTask : undefined}
 							onRescheduleTask={canEdit ? handleRescheduleTask : undefined}
 							zoom={activeViewConfig?.gantt_zoom}
 							onZoomChange={
@@ -2704,7 +2541,7 @@ export function InteractionLayout({
 							canEdit={canEdit}
 							sortBy={activeViewConfig?.sort_by}
 							onUpdateTaskField={canEdit ? handleMoveToColumn : undefined}
-							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							onDeleteTask={canDelete ? handleRequestDeleteTask : undefined}
 							sprints={context === "backlog" ? sprints : undefined}
 							sprintsPagination={
 								context === "backlog" ? sprintsPagination : undefined
@@ -2764,6 +2601,8 @@ export function InteractionLayout({
 				statuses={statuses}
 				taskTypes={taskTypes}
 				canEdit={canEdit}
+				canDelete={canDelete}
+				canComment={canComment}
 			/>
 
 			<Dialog

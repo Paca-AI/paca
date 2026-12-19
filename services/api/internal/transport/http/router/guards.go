@@ -216,10 +216,10 @@ func (g guards) TaskBulkChange() func(http.Handler) http.Handler {
 	return markGate(resTaskBulkChange, httpmw.RequireBulkTasks(g.iam, iam.ActionTasksWrite, "projectId", g.members, true))
 }
 
-// TaskBulkItems authorizes tasks:write on every task named in task_ids of a
+// TaskBulkItems authorizes tasks:delete on every task named in task_ids of a
 // bulk delete. Declare it after the route's action gate.
 func (g guards) TaskBulkItems() func(http.Handler) http.Handler {
-	return markGate(resTaskBulkItems, httpmw.RequireBulkTasks(g.iam, iam.ActionTasksWrite, "projectId", nil, false))
+	return markGate(resTaskBulkItems, httpmw.RequireBulkTasks(g.iam, iam.ActionTasksDelete, "projectId", nil, false))
 }
 
 // ViewCreate authorizes creating a view in the sprint its query names
@@ -388,19 +388,19 @@ func (g guards) AssignServiceAccountRoles() func(http.Handler) http.Handler {
 
 // HoldServiceAccountRoles is the gate of POST
 // /admin/service-accounts/{serviceAccountId}/api-keys: a key lets its holder act
-// as the service account, so the caller must be allowed to assign every role the
-// account holds (see httpmw.RequireHoldsTargetRoles).
+// as the service account, so the caller must be allowed to assign every role
+// (platform and project-scoped) the account holds.
 func (g guards) HoldServiceAccountRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignRoles, httpmw.RequireHoldsTargetRoles(g.iam, httpmw.ServiceAccountRolesTarget(g.roleAttachments, "serviceAccountId")))
+	return markGate(resAssignRoles, httpmw.RequireHoldsPrincipalRoles(g.iam, iam.PrincipalServiceAccount, "serviceAccountId"))
 }
 
-// HoldGlobalAgentRoles gates minting a credential that authenticates as a
-// global agent (its MCP key or ACP bridge token): the caller must be allowed to
-// assign every platform role the agent holds, or agents:write alone would let it
-// borrow a more privileged agent's authority. A project-scoped agent holds no
-// platform roles, so for it this adds nothing.
+// HoldGlobalAgentRoles gates minting a credential that authenticates as an
+// agent (its MCP key or ACP bridge token): the caller must be allowed to
+// assign every active role (platform and project-scoped across all projects)
+// the agent holds, or agents:write alone would let it borrow a more privileged
+// agent's authority.
 func (g guards) HoldGlobalAgentRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignRoles, httpmw.RequireHoldsTargetRoles(g.iam, httpmw.AgentRolesTarget(g.roleAttachments, "agentId")))
+	return markGate(resAssignRoles, httpmw.RequireHoldsPrincipalRoles(g.iam, iam.PrincipalAgent, "agentId"))
 }
 
 // HoldProjectAgentRoles gates minting a credential for an agent inside a

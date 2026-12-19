@@ -1447,7 +1447,7 @@ func TestIntegrationTasks_CRUD(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksDelete},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -2697,6 +2697,7 @@ func TestIntegrationTasks_PatchStatusPreservesSprintID(t *testing.T) {
 	projectID := uuid.New()
 	sprintID := uuid.New()
 	statusID := uuid.New()
+	taskRepo.statuses[statusID] = &taskdom.TaskStatus{ID: statusID, ProjectID: projectID, Name: "In Progress"}
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
 			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
@@ -2790,6 +2791,7 @@ func TestIntegrationTasks_PatchTitleOnlyPreservesAllFields(t *testing.T) {
 	projectID := uuid.New()
 	sprintID := uuid.New()
 	statusID := uuid.New()
+	taskRepo.statuses[statusID] = &taskdom.TaskStatus{ID: statusID, ProjectID: projectID, Name: "In Progress"}
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
 			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
@@ -3200,7 +3202,7 @@ func TestActivities_AddAndListComment(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3243,7 +3245,7 @@ func TestActivities_AddComment_StringContentReturns400(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3280,7 +3282,7 @@ func TestActivities_AddComment_UnknownBlockTypeReturns400(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3346,7 +3348,7 @@ func TestActivities_UpdateComment(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3387,7 +3389,7 @@ func TestActivities_DeleteComment(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3697,7 +3699,7 @@ func TestIntegrationTasks_ListTotalCountExcludesDeleted(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksDelete},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -4032,6 +4034,8 @@ func TestIntegrationTasks_ListTotalCountWithStatusFilter(t *testing.T) {
 	projectID := uuid.New()
 	statusA := uuid.New()
 	statusB := uuid.New()
+	taskRepo.statuses[statusA] = &taskdom.TaskStatus{ID: statusA, ProjectID: projectID, Name: "Status A"}
+	taskRepo.statuses[statusB] = &taskdom.TaskStatus{ID: statusB, ProjectID: projectID, Name: "Status B"}
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
 			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
@@ -4211,6 +4215,56 @@ func taskListItemIDs(t *testing.T, body []byte) []string {
 	return ids
 }
 
+func (r *fakeTaskRepo) ListTaskView(_ context.Context, _ uuid.UUID, _ taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return nil, nil
+}
+
 func (r *fakeTaskRepo) ListGroupColumns(_ context.Context, _ uuid.UUID, _ taskdom.TaskFilter, _, _ string) ([]taskdom.GroupColumn, error) {
 	return nil, nil
+}
+
+func (r *fakeTaskRepo) DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	var deleted []uuid.UUID
+	for _, id := range ids {
+		if t, err := r.FindTaskByID(ctx, id); err != nil || t.ProjectID != projectID {
+			continue
+		}
+		if err := r.DeleteTask(ctx, id); err != nil {
+			return nil, err
+		}
+		deleted = append(deleted, id)
+	}
+	return deleted, nil
+}
+
+func (r *fakeTaskRepo) UpdateTasksAtomic(ctx context.Context, ids []uuid.UUID, decide func(current *taskdom.Task) (*taskdom.Task, error)) (map[uuid.UUID]error, error) {
+	failed := map[uuid.UUID]error{}
+	for _, id := range ids {
+		if _, err := r.UpdateTaskAtomic(ctx, id, decide); err != nil {
+			failed[id] = err
+		}
+	}
+	return failed, nil
+}
+
+func (r *fakeTaskRepo) FindTaskProjectIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := map[uuid.UUID]uuid.UUID{}
+	for _, id := range ids {
+		if t, err := r.FindTaskByID(ctx, id); err == nil {
+			out[id] = t.ProjectID
+		}
+	}
+	return out, nil
+}
+
+func (r *fakeTaskRepo) ListOpenBlockerNumbersByTask(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]int64, error) {
+	out := map[uuid.UUID][]int64{}
+	for _, id := range ids {
+		numbers, err := r.ListOpenBlockerNumbers(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = numbers
+	}
+	return out, nil
 }

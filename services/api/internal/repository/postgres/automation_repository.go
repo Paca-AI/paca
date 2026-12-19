@@ -581,6 +581,26 @@ func (r *AutomationRepository) ListNodesByAutomation(ctx context.Context, automa
 	return out, nil
 }
 
+// ListNodesByAutomations implements automationdom.Repository.
+func (r *AutomationRepository) ListNodesByAutomations(ctx context.Context, automationIDs []uuid.UUID) (map[uuid.UUID][]*automationdom.Node, error) {
+	const q = `
+		SELECT id, automation_id, kind, type, config, pos_x, pos_y, created_at, updated_at
+		FROM automation_nodes WHERE automation_id = ANY($1::uuid[]) ORDER BY created_at ASC`
+	var recs []nodeRecord
+	if err := r.db.SelectContext(ctx, &recs, q, uuidStrings(automationIDs)); err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID][]*automationdom.Node, len(automationIDs))
+	for i := range recs {
+		n, err := recs[i].toDomain()
+		if err != nil {
+			return nil, err
+		}
+		out[n.AutomationID] = append(out[n.AutomationID], n)
+	}
+	return out, nil
+}
+
 // UpdateNode implements automationdom.Repository.UpdateNode.
 func (r *AutomationRepository) UpdateNode(ctx context.Context, n *automationdom.Node) error {
 	_, err := r.db.ExecContext(ctx, `

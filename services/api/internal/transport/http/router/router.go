@@ -57,6 +57,9 @@ type Deps struct {
 	// PluginAssets streams plugin bundle files out of the plugin store; optional.
 	PluginAssets *handler.PluginAssetsHandler
 	Agent        *handler.AgentHandler
+	// ConfigBundle serves the project configuration-bundle endpoints
+	// (export, preview, apply); optional.
+	ConfigBundle *handler.ConfigBundleHandler
 	// ServiceAccount serves /admin/service-accounts; optional.
 	ServiceAccount *handler.ServiceAccountHandler
 	// AgentEnvironments / SessionEnvironments back the chat environment
@@ -911,16 +914,17 @@ func New(deps Deps) http.Handler {
 					r.With(require.Project(iam.ActionTasksRead)).Get("/", deps.Task.ListTasks)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/count", deps.Task.CountTasks)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/columns", deps.Task.ListTaskColumns)
+					r.With(require.Project(iam.ActionTasksRead)).Get("/view", deps.Task.GetTaskView)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/tags", deps.Task.ListTags)
 					r.With(require.Project(iam.ActionTasksWrite), require.TaskCreate()).Post("/", deps.Task.CreateTask)
 					// Bulk edits name their tasks in the body; each task is
 					// authorized as a single update or delete would be.
 					r.With(require.Project(iam.ActionTasksWrite), require.TaskBulkChange()).Post("/bulk-update", deps.Task.BulkUpdateTasks)
-					r.With(require.Project(iam.ActionTasksWrite), require.TaskBulkItems()).Post("/bulk-delete", deps.Task.BulkDeleteTasks)
+					r.With(require.Project(iam.ActionTasksDelete), require.TaskBulkItems()).Post("/bulk-delete", deps.Task.BulkDeleteTasks)
 					r.With(require.TaskByNumber(iam.ActionTasksRead)).Get("/by-number/{taskNumber}", deps.Task.GetTaskByNumber)
 					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/{taskId}", deps.Task.GetTask)
 					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite), require.TaskChange()).Patch("/{taskId}", deps.Task.UpdateTask)
-					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Delete("/{taskId}", deps.Task.DeleteTask)
+					r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksDelete)).Delete("/{taskId}", deps.Task.DeleteTask)
 
 					if deps.Agent != nil {
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Post("/{taskId}/write-with-ai", deps.Agent.WriteTaskDescriptionWithAI)
@@ -929,9 +933,9 @@ func New(deps Deps) http.Handler {
 					// Activities
 					r.Route("/{taskId}/activities", func(r chi.Router) {
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/", deps.Task.ListTaskActivities)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Post("/comments", deps.Task.AddComment)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Patch("/comments/{commentId}", deps.Task.UpdateComment)
-						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Delete("/comments/{commentId}", deps.Task.DeleteComment)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksComment)).Post("/comments", deps.Task.AddComment)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksComment)).Patch("/comments/{commentId}", deps.Task.UpdateComment)
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksComment)).Delete("/comments/{commentId}", deps.Task.DeleteComment)
 					})
 
 					// Links
@@ -1050,6 +1054,18 @@ func New(deps Deps) http.Handler {
 				if deps.File != nil {
 					r.Route("/files", func(r chi.Router) {
 						mountFileRoutes(r, deps.File, require.Project(iam.ActionFilesRead), require.Project(iam.ActionFilesWrite), require.FileDocs, require.Project(iam.ActionTasksRead))
+					})
+				}
+
+				// Configuration bundles: export Agent configuration as a
+				// paca.config/v1 file, and preview/apply an uploaded one.
+				if deps.ConfigBundle != nil {
+					r.Route("/config-bundles", func(r chi.Router) {
+						r.With(require.Project(iam.ActionAgentsRead)).Post("/export", deps.ConfigBundle.ExportAgents)
+						r.With(require.Project(iam.ActionAgentsRead)).Post("/preview", deps.ConfigBundle.PreviewBundle)
+						// Apply creates agents with a membership and caller-supplied
+						// roles: the same gates as POST /agents (GHSA-xxc8-ggm7-vmxp).
+						r.With(require.Project(iam.ActionAgentsWrite, iam.ActionProjectMembersWrite), require.AssignNewProjectPrincipalRoles()).Post("/apply", deps.ConfigBundle.ApplyBundle)
 					})
 				}
 

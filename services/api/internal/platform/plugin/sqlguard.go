@@ -142,6 +142,15 @@ func isSQLIdentPart(c byte) bool {
 	return isSQLIdentStart(c) || (c >= '0' && c <= '9') || c == '$'
 }
 
+// skipSQLLineComment advances past a PostgreSQL `--` line comment, stopping at
+// either '\n' or '\r' (matching PostgreSQL's non_newline [^\n\r] lexer rule).
+func skipSQLLineComment(s string, i int) int {
+	for i < len(s) && s[i] != '\n' && s[i] != '\r' {
+		i++
+	}
+	return i
+}
+
 // lexSQL splits sqlStr into coarse tokens, dropping comments (including
 // PostgreSQL's nested block comments) and collapsing every string literal
 // (plain, E”, dollar-quoted) into a single sqlTokOther. It errors on
@@ -157,9 +166,7 @@ func lexSQL(s string) ([]sqlToken, error) {
 			i++
 
 		case c == '-' && i+1 < n && s[i+1] == '-':
-			for i < n && s[i] != '\n' {
-				i++
-			}
+			i = skipSQLLineComment(s, i)
 
 		case c == '/' && i+1 < n && s[i+1] == '*':
 			depth := 1

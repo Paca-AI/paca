@@ -144,6 +144,36 @@ func (a *Authorizer) AuthorizeMany(ctx context.Context, p Principal, queries []Q
 	return out, nil
 }
 
+// PrincipalRoleResources returns the IAM resource string for every active role
+// attachment held by target ("role/<id>" for platform grants and
+// "project/<projectId>/role/<id>" for active project grants).
+func (a *Authorizer) PrincipalRoleResources(ctx context.Context, target Principal) ([]string, error) {
+	if !target.valid() {
+		return nil, nil
+	}
+	grants, err := a.store.ListGrants(ctx, target)
+	if err != nil {
+		return nil, fmt.Errorf("iam: list grants: %w", err)
+	}
+	seen := make(map[string]struct{}, len(grants))
+	out := make([]string, 0, len(grants))
+	for _, g := range grants {
+		if g.RoleID == "" {
+			continue
+		}
+		res := "role/" + g.RoleID
+		if g.ProjectID != "" {
+			res = "project/" + g.ProjectID + "/role/" + g.RoleID
+		}
+		if _, ok := seen[res]; ok {
+			continue
+		}
+		seen[res] = struct{}{}
+		out = append(out, res)
+	}
+	return out, nil
+}
+
 // AuthorizeChange authorizes an update that may change attributes: it must be
 // allowed against the current (loaded) state AND against the state with
 // newAttrs overlaid. If the kind's loader implements AttributeExpander, newAttrs

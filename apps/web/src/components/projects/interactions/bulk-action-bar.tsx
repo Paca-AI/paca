@@ -422,18 +422,20 @@ export function BulkActionBar({
 				</Popover>
 
 				<span aria-hidden className="mx-0.5 h-5 w-px bg-border/70" />
-				<button
-					type="button"
-					disabled={busy}
-					onClick={() => bulk.requestDelete([...selected.values()])}
-					className={cn(
-						triggerClass,
-						"text-destructive hover:bg-destructive/10 hover:text-destructive",
-					)}
-				>
-					<Trash2 className="size-3.5" />
-					<span className="hidden md:inline">{t("bulkEdit.delete")}</span>
-				</button>
+				{bulk.canDelete && (
+					<button
+						type="button"
+						disabled={busy}
+						onClick={() => bulk.requestDelete([...selected.values()])}
+						className={cn(
+							triggerClass,
+							"text-destructive hover:bg-destructive/10 hover:text-destructive",
+						)}
+					>
+						<Trash2 className="size-3.5" />
+						<span className="hidden md:inline">{t("bulkEdit.delete")}</span>
+					</button>
+				)}
 				<button
 					type="button"
 					onClick={clear}

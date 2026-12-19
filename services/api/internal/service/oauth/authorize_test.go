@@ -48,6 +48,7 @@ func TestCheckAuthorizeRequest(t *testing.T) {
 		{"http scheme", withResource("http://paca.example.com/mcp"), "invalid_target"},
 		{"query on resource", withResource("https://paca.example.com/mcp?x=1"), "invalid_target"},
 		{"fragment on resource", withResource("https://paca.example.com/mcp#x"), "invalid_target"},
+		{"empty fragment on resource", withResource("https://paca.example.com/mcp#"), "invalid_target"},
 		{"userinfo on resource", withResource("https://u@paca.example.com/mcp"), "invalid_target"},
 		{"resource given twice", withResource(testResource, testResource), "invalid_target"},
 	}
@@ -71,5 +72,15 @@ func TestCheckAuthorizeRequest(t *testing.T) {
 				t.Errorf("error leaks token-like text: %v", err)
 			}
 		})
+	}
+}
+
+func TestCheckTokenResourceEmptyFragment(t *testing.T) {
+	err := CheckTokenResource(url.Values{"resource": []string{testResource + "#"}}, testPublicURL)
+	if err == nil {
+		t.Fatal("want invalid_target for empty fragment on token resource, got nil")
+	}
+	if got := fosite.ErrorToRFC6749Error(err).ErrorField; got != "invalid_target" {
+		t.Fatalf("error = %q, want invalid_target", got)
 	}
 }

@@ -676,6 +676,29 @@ func TestCachedTask_SumTaskField_DelegatesToUnderlying(t *testing.T) {
 	}
 }
 
+func (s *stubTaskSvc) ListTaskView(_ context.Context, _ uuid.UUID, _ taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return nil, nil
+}
+
 func (s *stubTaskSvc) ListGroupColumns(_ context.Context, _ uuid.UUID, _ taskdom.TaskFilter, _ string) ([]taskdom.GroupColumn, error) {
 	return nil, nil
+}
+
+func (s *stubTaskSvc) DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	var deleted []uuid.UUID
+	for _, id := range ids {
+		if s.DeleteTask(ctx, projectID, id) == nil {
+			deleted = append(deleted, id)
+		}
+	}
+	return deleted, nil
+}
+
+func (s *stubTaskSvc) UpdateTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID, in taskdom.UpdateTaskInput, _ []uuid.UUID) ([]taskdom.BulkResult, error) {
+	out := make([]taskdom.BulkResult, len(ids))
+	for i, id := range ids {
+		t, err := s.UpdateTask(ctx, projectID, id, in)
+		out[i] = taskdom.BulkResult{TaskID: id, Before: t, After: t, Err: err}
+	}
+	return out, nil
 }

@@ -269,6 +269,51 @@
 		}
 	},
 	"agents": {
+		"configBundle": {
+			"importButton": "インポート",
+			"export": "エクスポート",
+			"exporting": "エクスポート中…",
+			"exportFailed": "エージェントのエクスポートに失敗しました。もう一度お試しください。",
+			"import": {
+				"title": "設定バンドルをインポート",
+				"description": "paca.config/v1 ファイルからエージェントをインポートします。シークレットは含まれないため、インポート後に入力してください。",
+				"fileLabel": "バンドルファイル",
+				"chooseFile": "JSON ファイルを選択",
+				"fileHint": "paca.config/v1 JSON ファイル、最大 1 MB。",
+				"fileTooLarge": "ファイルが 1 MB を超えています。",
+				"invalidFile": "有効な設定バンドルではありません。",
+				"roleLabel": "プロジェクトロール",
+				"roleHint": "インポートされたエージェントにこのロールが付与されます。",
+				"roleRequired": "続行するにはロールを 1 つ以上選択してください。",
+				"environmentLabel": "既定の環境",
+				"environmentHint": "LLM エージェントでは任意、Provider CLI エージェントでは必須です。",
+				"preview": "プレビュー",
+				"previewAgain": "再プレビュー",
+				"previewing": "確認中…",
+				"readyToApply": "適用できます",
+				"needsAttention": "適用する前に下のエラーを修正してください",
+				"optionsChanged": "オプションが変更されました。再度プレビューしてから適用してください。",
+				"handleConflict": "ハンドル “{{handle}}” は既に存在します。",
+				"newHandleLabel": "新しいハンドル",
+				"newHandlePlaceholder": "新しいハンドルを入力",
+				"actionCreate": "作成",
+				"agentTypeLLM": "LLM",
+				"agentTypeProviderCLI": "Provider CLI",
+				"secretsTitle": "インポート後に入力",
+				"secretsHint": "これらの環境変数はバンドルに含まれていません。名前は空の値でインポートされるため、インポート後に値を設定してください。",
+				"apply": "適用",
+				"applying": "適用中…",
+				"applyFailed": "インポートに失敗しました。もう一度お試しください。",
+				"previewFailed": "バンドルを検証できませんでした。もう一度お試しください。",
+				"cancel": "キャンセル",
+				"done": "完了",
+				"importedTitle": "バンドルをインポートしました",
+				"importedCount": "作成されたエージェント: {{count}}",
+				"openAgent": "エージェントを開く",
+				"llmKeyTitle": "LLM API キー",
+				"llmKeyHint": "これらのエージェントは実行前に LLM API キーが必要です。"
+			}
+		},
 		"createDialog": {
 			"title": "AIエージェントを作成",
 			"step1Description": "エージェントの名前を設定します",
@@ -1188,6 +1233,14 @@
 				"label": "タスクの編集",
 				"description": "タスクの作成・更新・移動を行います"
 			},
+			"tasksComment": {
+				"label": "タスクへのコメント",
+				"description": "コメントの追加と、自分のコメントの編集・削除を行います"
+			},
+			"tasksDelete": {
+				"label": "タスクの削除",
+				"description": "タスクを1件ずつ、または一括で削除します"
+			},
 			"sprintsRead": {
 				"label": "スプリントの閲覧",
 				"description": "スプリントボードとバックログを閲覧します"
@@ -1600,9 +1653,23 @@
 				"inProgress": "エクスポート中…"
 			}
 		},
+		"interactionsMenu": {
+			"title": "インタラクションメニュー",
+			"description": "サイドバーのインタラクションメニューにあるセクションの並び順です。このプロジェクトの全員に適用されます。",
+			"openSprints": "進行中のスプリント",
+			"moveUp": "{{name}} を上へ移動",
+			"moveDown": "{{name}} を下へ移動",
+			"updateFailed": "この設定を更新できませんでした。"
+		},
 		"blockingLinks": {
 			"title": "ブロック中のタスクを先に完了",
 			"description": "ブロックしているタスクが未完了の間は、タスクを完了ステータスに移動できません。ボード、タスク詳細、自動化、API に適用されます。",
+			"updateFailed": "この設定を更新できませんでした。"
+		},
+		"startPage": {
+			"title": "開始ページ",
+			"description": "このプロジェクトを開いたときに最初に表示される画面です。",
+			"sprint": "進行中のスプリント(なければバックログ)",
 			"updateFailed": "この設定を更新できませんでした。"
 		}
 	},

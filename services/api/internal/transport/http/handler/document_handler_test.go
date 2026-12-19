@@ -32,6 +32,7 @@ type fakeDocSvc struct {
 	treeCalls   int
 	docFilter   docdom.DocumentFilter
 	snaps       []*docdom.DocSnapshot
+	snap        *docdom.DocSnapshot
 	snapsMore   bool
 	snapCursor  *string
 	snapHash    *string
@@ -100,6 +101,10 @@ func (f *fakeDocSvc) ListSnapshots(_ context.Context, _, _ uuid.UUID, hash *stri
 	return f.snaps, f.snapsMore, nil
 }
 func (f *fakeDocSvc) GetSnapshot(_ context.Context, _, _ uuid.UUID) (*docdom.DocSnapshot, error) {
+	if f.snap != nil {
+		cp := *f.snap
+		return &cp, nil
+	}
 	return nil, docdom.ErrSnapshotNotFound
 }
 
@@ -126,10 +131,10 @@ func (f *fakeDocActivitySvc) ListActivities(_ context.Context, _, _ uuid.UUID, c
 func (f *fakeDocActivitySvc) AddComment(_ context.Context, in docdom.AddCommentInput) (*docdom.Activity, error) {
 	return &docdom.Activity{ID: uuid.New(), DocumentID: in.DocumentID, Content: in.Content}, nil
 }
-func (f *fakeDocActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.UUID, _ uuid.UUID, content json.RawMessage) (*docdom.Activity, error) {
-	return &docdom.Activity{ID: id, Content: content}, nil
+func (f *fakeDocActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.UUID, documentID uuid.UUID, _ uuid.UUID, content json.RawMessage) (*docdom.Activity, error) {
+	return &docdom.Activity{ID: id, DocumentID: documentID, Content: content}, nil
 }
-func (f *fakeDocActivitySvc) DeleteComment(_ context.Context, _ uuid.UUID, _ uuid.UUID, _ uuid.UUID) error {
+func (f *fakeDocActivitySvc) DeleteComment(_ context.Context, _ uuid.UUID, _ uuid.UUID, _ uuid.UUID, _ uuid.UUID) error {
 	return nil
 }
 
@@ -158,12 +163,14 @@ func newDocumentRouterWithActivity(svc *fakeDocSvc, act *fakeDocActivitySvc) chi
 		r.Get("/docs", h.ListDocuments)
 		r.Get("/docs/{docId}/activities", h.ListActivities)
 		r.Get("/docs/{docId}/snapshots", h.ListSnapshots)
+		r.Get("/docs/{docId}/snapshots/{snapshotId}", h.GetSnapshot)
 		r.Post("/docs/folders", h.CreateFolder)
 		r.Post("/docs", h.CreateDocument)
 		r.Route("/docs/{docId}", func(r chi.Router) {
 			r.Patch("/", h.UpdateDocument)
 			r.Post("/comments", h.AddComment)
 			r.Patch("/comments/{commentId}", h.UpdateComment)
+			r.Delete("/comments/{commentId}", h.DeleteComment)
 		})
 	})
 	return r
@@ -241,6 +248,31 @@ func TestDocUpdateComment_EmptyContent_Returns400(t *testing.T) {
 	)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for empty content, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestDocCommentMutations_RejectInvalidDocID(t *testing.T) {
+	r := newDocumentRouter()
+	projectID := uuid.New()
+	commentID := uuid.New()
+	actorID := uuid.New()
+
+	w := doDocRequest(t, r, http.MethodPatch,
+		"/projects/"+projectID.String()+"/docs/not-a-uuid/comments/"+commentID.String(),
+		map[string]any{"content": []any{map[string]any{"type": "paragraph"}}},
+		&actorID,
+	)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid docId on PATCH, got %d: %s", w.Code, w.Body.String())
+	}
+
+	w = doDocRequest(t, r, http.MethodDelete,
+		"/projects/"+projectID.String()+"/docs/not-a-uuid/comments/"+commentID.String(),
+		nil,
+		&actorID,
+	)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid docId on DELETE, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -392,5 +424,35 @@ func TestListSnapshots_IsPaginatedAndOmitsBodies(t *testing.T) {
 	}
 	if w := doDocRequest(t, r, http.MethodGet, path+"?page_size=101", nil, nil); w.Code != http.StatusBadRequest {
 		t.Fatalf("page_size=101: got %d", w.Code)
+	}
+}
+
+func TestGetSnapshot_RejectsWrongOrInvalidDocID(t *testing.T) {
+	projectID := uuid.New()
+	docA := uuid.New()
+	docB := uuid.New()
+	snapID := uuid.New()
+	svc := &fakeDocSvc{
+		snap: &docdom.DocSnapshot{
+			ID:         snapID,
+			DocumentID: docB,
+			Title:      "Restricted",
+		},
+	}
+	r := newDocumentRouterWith(svc)
+
+	wrongDocPath := "/projects/" + projectID.String() + "/docs/" + docA.String() + "/snapshots/" + snapID.String()
+	if w := doDocRequest(t, r, http.MethodGet, wrongDocPath, nil, nil); w.Code != http.StatusNotFound {
+		t.Fatalf("mismatched docId: got %d (%s), want 404", w.Code, w.Body.String())
+	}
+
+	invalidDocPath := "/projects/" + projectID.String() + "/docs/not-a-uuid/snapshots/" + snapID.String()
+	if w := doDocRequest(t, r, http.MethodGet, invalidDocPath, nil, nil); w.Code != http.StatusBadRequest {
+		t.Fatalf("invalid docId: got %d (%s), want 400", w.Code, w.Body.String())
+	}
+
+	matchingPath := "/projects/" + projectID.String() + "/docs/" + docB.String() + "/snapshots/" + snapID.String()
+	if w := doDocRequest(t, r, http.MethodGet, matchingPath, nil, nil); w.Code != http.StatusOK {
+		t.Fatalf("matching docId: got %d (%s), want 200", w.Code, w.Body.String())
 	}
 }

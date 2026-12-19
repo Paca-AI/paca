@@ -44,13 +44,13 @@ export interface ViewContext {
 	/**
 	 * The columns the API lists for a column_by whose columns come from the data
 	 * (assignee, reporter, tags, free-valued custom fields — see
-	 * listTaskColumns). When set they replace the columns the client would
+	 * getTaskView). When set they replace the columns the client would
 	 * otherwise derive from the tasks it happens to have loaded.
 	 */
 	dynamicColumns?: { key: string; label: string }[];
 }
 
-/** Whether a column_by's columns are listed by the API (listTaskColumns)
+/** Whether a column_by's columns are listed by the API (getTaskView)
  *  instead of coming from project metadata the client already holds. */
 export function hasApiColumns(
 	columnBy: string | undefined,
@@ -725,29 +725,9 @@ export function buildColumnDropUpdate(
 	return {};
 }
 
-// ── Per-column "load more" extras reconciliation ─────────────────────────────
-
-/**
- * Whether a column's `colExtraTasks` ("load more" overflow, tracked
- * separately from the column's base query result) is now redundant and can
- * be dropped in favor of the base query's own data.
- *
- * True once the base query's data either (a) has caught up to the expanded
- * depth the extras represent, or (b) reports there's nothing left to fetch
- * (`next_cursor` is null/undefined) — which is authoritative even when
- * shorter than the expected depth. (b) matters when the true total has
- * permanently shrunk below the expected depth (an already-loaded task got
- * deleted, or moved out of this column/filter by someone else): without it,
- * the base query can never again return `expectedDepth` items, so extras
- * would never clear and a deleted/moved task would linger as an unclearable
- * ghost row indefinitely.
- */
-export function shouldClearColumnExtras(
-	data: Pick<TaskListResult, "items" | "next_cursor"> | undefined,
-	expectedDepth: number,
-): boolean {
-	if (!data) return false;
-	return data.items.length >= expectedDepth || data.next_cursor == null;
+/** Names one column × swimlane cell of a task view. */
+export function cellKey(column: string, swimlane: string): string {
+	return JSON.stringify([column, swimlane]);
 }
 
 // ── Selected-task resolution (survives transient gaps in the task list) ──────
@@ -861,32 +841,20 @@ export function syncTaskIdSearchParam(
 	}
 }
 
-// ── Per-column loading skeleton gate ─────────────────────────────────────────
-
 /**
- * Whether per-column task queries should display the full-view loading
- * skeleton.
- *
- * On the first load of a view/filter scope (`hasLoadedCurrentScope === false`),
- * wait until every column has resolved so the board does not flash empty
- * columns. Once that scope has loaded, adding a new column (e.g. editing a
- * task to introduce a new tag/assignee/custom-field column, or loading more
- * sprint columns) must not unmount the mounted `<BoardView>` / `<ListView>`
- * back to a skeleton, which would reset horizontal and vertical scroll
- * positions to top-left. If every column loses its data (e.g. a cache reset),
- * fall back to showing the skeleton.
+ * Whether a task is still in the sprint scope a view asked the server for. A
+ * list is filtered on the server, so a task just moved to another sprint stays
+ * in it until the list is read again; this takes it out at once. `sprintIds`
+ * wins over `sprintId` (null for the backlog), as it does in the API.
  */
-export function areColumnQueriesLoading(
-	columnQueries: ReadonlyArray<{
-		data: unknown;
-		fetchStatus: string;
-	}>,
-	hasLoadedCurrentScope: boolean,
+export function inSprintScope(
+	task: Pick<Task, "sprint_id">,
+	scope: { sprintId?: string | null; sprintIds?: string[] },
 ): boolean {
-	const anyPending = columnQueries.some(
-		(q) => q.data === undefined && q.fetchStatus !== "idle",
-	);
-	if (!anyPending) return false;
-	if (!hasLoadedCurrentScope) return true;
-	return !columnQueries.some((q) => q.data !== undefined);
+	// Ids from a link may be in capitals; the API takes either case.
+	const id = task.sprint_id?.toLowerCase();
+	const is = (wanted: string) => wanted.toLowerCase() === id;
+	if (scope.sprintIds?.length) return scope.sprintIds.some(is);
+	if (scope.sprintId === null) return !id;
+	return !scope.sprintId || is(scope.sprintId);
 }

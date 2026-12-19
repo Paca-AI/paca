@@ -350,8 +350,12 @@ export function GanttView({
 			// Keep the sprint so a status change doesn't move it to the backlog.
 			if (isStatusGrouping) update.sprint_id = task.sprint_id;
 			if (Object.keys(update).length === 0) return;
-			if (applyToSelection(task, update)) return;
-			onMoveToColumn?.(taskId, update);
+			if (!applyToSelection(task, update)) onMoveToColumn?.(taskId, update);
+			// Keep the row where it was dropped.
+			if (canReorder) {
+				const at = groupTasks.findIndex((tk) => tk.id === targetTaskId);
+				onReorderTask?.(group.key, taskId, at === -1 ? groupTasks.length : at);
+			}
 			return;
 		}
 
@@ -999,6 +1003,8 @@ export function GanttView({
 						}
 						e.dataTransfer.effectAllowed = "move";
 						e.dataTransfer.setData("text/plain", task.id);
+						// The sidebar's sprint entries accept a drag by this type.
+						e.dataTransfer.setData("application/x-paca-task-id", task.id);
 						if (selectionIncluding(task.id)) {
 							setSelectionDragImage(e, task.id, (count) =>
 								t("bulkEdit.dragging", { count }),

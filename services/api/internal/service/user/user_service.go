@@ -244,10 +244,11 @@ func (s *Service) Create(ctx context.Context, in userdom.CreateInput) (*userdom.
 // carrying only denormalized identity fields (username, full name, email)
 // so a subscribing plugin doesn't need direct DB access to resolve u's
 // account. Used for both TopicUserCreated (new account) and
-// TopicUserPasswordReset (an admin reset an existing account's password) —
-// both leave the account in the same must-change-password state and are
-// meant to trigger the same downstream plugin behavior (e.g. emailing a
-// "set your password" link). Fired unconditionally — paca has no visibility
+// TopicUserPasswordReset (an admin reset an existing account's password).
+// An admin-created account and a reset one are both left waiting for a
+// password and are meant to trigger the same downstream plugin behavior
+// (e.g. emailing a "set your password" link); an account created by SSO
+// sign-in is not, and must_change_password in the payload says which. Fired unconditionally — paca has no visibility
 // into what a given plugin does with the event, and a future plugin may
 // have nothing to do with email at all. Deliberately absent: a
 // password-set token or invite link. A token is a bearer credential
@@ -269,6 +270,10 @@ func (s *Service) publishUserIdentityEvent(ctx context.Context, topic string, u 
 		"user_id":   u.ID,
 		"username":  u.Username,
 		"full_name": u.FullName,
+		// Whether the account is waiting for a password to be set. False
+		// for an account created by SSO sign-in: it has no password to set,
+		// so a plugin must not send it a "set your password" link.
+		"must_change_password": u.MustChangePassword,
 	}
 	if u.Email != nil && *u.Email != "" {
 		payload["email"] = *u.Email
@@ -410,13 +415,23 @@ func (s *Service) ChangeMyPassword(ctx context.Context, id uuid.UUID, currentPas
 // repository/driver error string — this is called directly by a plugin (see
 // platform/plugin.registerPasswordSetTokenFunction), which forwards err's
 // message back to the plugin, so it must never carry internal DB detail.
+// An account that is not waiting for a password gets
+// userdom.ErrNoPendingPasswordSet and no token.
 func (s *Service) IssuePasswordSetToken(ctx context.Context, userID uuid.UUID) (string, time.Time, error) {
 	if s.tokenRepo == nil {
 		return "", time.Time{}, ErrPasswordSetTokenRepoRequired
 	}
 
-	if _, err := s.repo.FindByID(ctx, userID); err != nil {
+	u, err := s.repo.FindByID(ctx, userID)
+	if err != nil {
 		return "", time.Time{}, err
+	}
+	// SetPasswordWithToken refuses an account that is not waiting for a
+	// password (for example one created by SSO sign-in), so a token for it
+	// could never be redeemed: issue none, and the plugin asking sends no
+	// dead "set your password" link.
+	if !u.MustChangePassword {
+		return "", time.Time{}, userdom.ErrNoPendingPasswordSet
 	}
 
 	raw := make([]byte, 32)

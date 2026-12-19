@@ -197,3 +197,54 @@ func TestGetAttachmentContent_RejectsDeclaredOversizedFile(t *testing.T) {
 		t.Fatalf("got err %v, want ErrAttachmentContentTooLarge", err)
 	}
 }
+
+func TestCompleteUpload_RejectsFileFromOtherOwner(t *testing.T) {
+	attackerTaskID := uuid.New()
+	victimTaskID := uuid.New()
+	victimDocID := uuid.New()
+
+	cases := []struct {
+		name       string
+		storageKey string
+	}{
+		{"another task file", "tasks/" + victimTaskID.String() + "/" + uuid.New().String() + "/secret.txt"},
+		{"document file", "docs/" + victimDocID.String() + "/" + uuid.New().String() + "/secret.txt"},
+		{"avatar file", "avatars/users/" + uuid.New().String() + "/pic.png"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fileID := uuid.New()
+			repo := &fakeRepo{
+				files: map[uuid.UUID]*attachmentdom.File{
+					fileID: {
+						ID:           fileID,
+						StorageKey:   tc.storageKey,
+						Bucket:       "test-bucket",
+						FileName:     "secret.txt",
+						ContentType:  "text/plain",
+						FileSize:     10,
+						UploadStatus: attachmentdom.UploadStatusPending,
+					},
+				},
+				attachments: map[uuid.UUID]*attachmentdom.TaskAttachment{},
+			}
+			svc := New(repo, fakeTaskChecker{}, fakeDocChecker{}, &fakeStore{}, "test-bucket")
+
+			_, err := svc.CompleteUpload(context.Background(), uuid.New(), attachmentdom.CompleteUploadInput{
+				TaskID:    attackerTaskID,
+				FileID:    fileID,
+				CreatedBy: uuid.New(),
+			})
+			if !errors.Is(err, attachmentdom.ErrFileNotFound) {
+				t.Fatalf("got err %v, want ErrFileNotFound", err)
+			}
+			if repo.files[fileID].UploadStatus != attachmentdom.UploadStatusPending {
+				t.Fatalf("file status mutated to %v", repo.files[fileID].UploadStatus)
+			}
+			if len(repo.attachments) != 0 {
+				t.Fatalf("expected no task attachment created, got %d", len(repo.attachments))
+			}
+		})
+	}
+}

@@ -12,6 +12,7 @@ export interface BulkTaskActions {
 	projectId: string;
 	taskIdPrefix: string;
 	canEdit: boolean;
+	canDelete: boolean;
 	/** Applies one change to every task given, reporting the outcome. */
 	update: (tasks: Task[], changes: BulkTaskChanges) => Promise<void>;
 	/** Asks to confirm deleting every task given, then deletes them. */
@@ -24,6 +25,36 @@ export const BulkTaskActionsContext = createContext<BulkTaskActions | null>(
 
 export function useBulkTaskActions(): BulkTaskActions | null {
 	return useContext(BulkTaskActionsContext);
+}
+
+/** The mounted layout's actions, for drop targets outside it (the sidebar). */
+let mountedActions: BulkTaskActions | null = null;
+
+/** Makes `actions` reachable from outside the layout; returns the undo. */
+export function registerBulkTaskActions(actions: BulkTaskActions): () => void {
+	mountedActions = actions;
+	return () => {
+		if (mountedActions === actions) mountedActions = null;
+	};
+}
+
+/**
+ * useApplyToSelection for a drop target outside the layout: when `taskId` is one
+ * of several selected tasks of this project, applies `changes` to all of them
+ * and returns true. The changes are applied as given, since the drop names its
+ * target sprint for every task.
+ */
+export function applyToSelectionOutside(
+	projectId: string,
+	taskId: string,
+	changes: BulkTaskChanges,
+): boolean {
+	const bulk = mountedActions;
+	if (!bulk?.canEdit || bulk.projectId !== projectId) return false;
+	const targets = selectionIncluding(taskId);
+	if (!targets) return false;
+	void bulk.update(targets, changes);
+	return true;
 }
 
 /**

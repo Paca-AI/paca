@@ -75,9 +75,24 @@ type Service struct {
 // New returns a Service. subscriber is the contact URL push services may use to
 // reach the operator (a https URL or mailto:); it is sent as the VAPID "sub".
 func New(repo notificationdom.PushRepository, subscriber string) *Service {
+	// webpush-go prepends "mailto:" to any Subscriber that does not start with
+	// "https:", so mailto contacts must be stored as bare addresses to avoid
+	// producing "mailto:mailto:..." in the signed VAPID JWT.
 	isDefault := false
-	if !strings.HasPrefix(subscriber, "https://") && !strings.HasPrefix(subscriber, "mailto:") {
-		subscriber = "mailto:admin@paca.local"
+	switch {
+	case strings.HasPrefix(subscriber, "https://"):
+		// Keep HTTPS contact URLs verbatim.
+	case strings.HasPrefix(subscriber, "mailto:"):
+		addr := strings.TrimSpace(strings.TrimPrefix(subscriber, "mailto:"))
+		if addr != "" && !strings.HasPrefix(addr, "https:") {
+			subscriber = addr
+		} else {
+			subscriber = "admin@paca.local"
+			isDefault = true
+			slog.Warn("push: no https public URL configured; using a placeholder VAPID contact, which some push services reject")
+		}
+	default:
+		subscriber = "admin@paca.local"
 		isDefault = true
 		slog.Warn("push: no https public URL configured; using a placeholder VAPID contact, which some push services reject")
 	}

@@ -589,11 +589,7 @@ func (r *AgentRepository) CreateAgent(ctx context.Context, a *agentdom.Agent) er
 
 // insertAgentTx writes the account and the agents row of a new agent.
 func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
-	rec, err := agentToRecord(a)
-	if err != nil {
-		return err
-	}
-	allowlist, err := allowlistJSON(a.AllowedProjectIDs)
+	row, err := agentRow(a)
 	if err != nil {
 		return err
 	}
@@ -604,14 +600,33 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 	}); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO agents (id, project_id, handle, agent_type, llm_provider, llm_model,
+	err = insertRows(ctx, tx, insertAgentsSQL, "", [][]any{row})
+	if err != nil && isAgentHandleViolation(err) {
+		return agentdom.ErrAgentHandleTaken
+	}
+	return err
+}
+
+const insertAgentsSQL = `
+	INSERT INTO agents (id, project_id, handle, agent_type, llm_provider, llm_model,
 		  llm_api_key_secret, llm_base_url, acp_provider, acp_command, system_prompt,
 		  max_iterations, timeout_minutes, parallelism_limit,
 		  git_committer_name, git_committer_email, docker_enabled, default_environment_id, default_folder_id,
 		  cli_provider, cli_model, cli_auth_mode, cli_api_key_secret, cli_login_verified_at,
 		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes, allowed_project_ids)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29::jsonb)`,
+	VALUES `
+
+// agentRow is a's values in insertAgentsSQL's column order.
+func agentRow(a *agentdom.Agent) ([]any, error) {
+	rec, err := agentToRecord(a)
+	if err != nil {
+		return nil, err
+	}
+	allowlist, err := allowlistJSON(a.AllowedProjectIDs)
+	if err != nil {
+		return nil, err
+	}
+	return []any{
 		rec.ID, rec.ProjectID, rec.Handle, rec.AgentType,
 		rec.LLMProvider, rec.LLMModel, rec.LLMAPIKeySecret, rec.LLMBaseURL,
 		rec.ACPProvider, rec.ACPCommand,
@@ -620,11 +635,7 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 		rec.GitCommitterName, rec.GitCommitterEmail, rec.DockerEnabled, rec.DefaultEnvironmentID, rec.DefaultFolderID,
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
 		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes, allowlist,
-	)
-	if err != nil && isAgentHandleViolation(err) {
-		return agentdom.ErrAgentHandleTaken
-	}
-	return err
+	}, nil
 }
 
 // UpdateAgent patches the mutable fields of an existing agent.
@@ -779,6 +790,165 @@ func (r *AgentRepository) CreateAgentWithMembership(ctx context.Context, a *agen
 		_, err = attachRolesTx(ctx, tx, a.ID, &projectID, roleIDs, createdBy)
 		return err
 	})
+}
+
+// ImportAgents inserts every Agent of a configuration-bundle import with its
+// project membership, roles, MCP servers, skills and environment variables in
+// ONE transaction: either the whole bundle lands or nothing does. Each table
+// is written in one statement. Role attachability is checked by
+// attachRolesToAccountsTx (roledom.ErrNotAttachable).
+func (r *AgentRepository) ImportAgents(ctx context.Context, imports []agentdom.ImportAgent) error {
+	if len(imports) == 0 {
+		return nil
+	}
+	var accounts, agents, members, servers, skills, envVars [][]any
+	ids := make([]uuid.UUID, 0, len(imports))
+	for _, in := range imports {
+		a := in.Agent
+		ids = append(ids, a.ID)
+		accounts = append(accounts, accountRow(accountInsert{
+			ID: a.ID, Kind: accountdom.KindAgent, Name: a.Name, Description: a.Description,
+			AvatarKey: a.AvatarKey, ThumbKey: a.AvatarThumbKey, CreatedBy: a.CreatedBy,
+			CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+		}))
+		row, err := agentRow(a)
+		if err != nil {
+			return err
+		}
+		agents = append(agents, row)
+		members = append(members, []any{in.MemberID.String(), in.ProjectID.String(), a.ID.String(), time.Now()})
+		for _, s := range in.MCPServers {
+			rec, err := mcpServerToRecord(s)
+			if err != nil {
+				return err
+			}
+			servers = append(servers, []any{
+				rec.ID, rec.AgentID, rec.ServerName, rec.Transport, rec.Command,
+				rec.Args, rec.URL, rec.Env, rec.IsEnabled, rec.CreatedAt, rec.UpdatedAt,
+			})
+		}
+		for _, sk := range in.Skills {
+			rec, err := skillToRecord(sk)
+			if err != nil {
+				return err
+			}
+			skills = append(skills, []any{
+				rec.ID, rec.AgentID, rec.SkillName, rec.SkillSource, rec.SkillContent,
+				rec.SourceURL, rec.Triggers, rec.IsEnabled, rec.CreatedAt, rec.UpdatedAt,
+			})
+		}
+		for _, v := range in.EnvVars {
+			envVars = append(envVars, []any{v.ID.String(), v.AgentID.String(), v.Key, v.EncryptedValue, v.CreatedAt, v.UpdatedAt})
+		}
+	}
+	// A bundle goes into one project, with one choice of roles and one actor.
+	first := imports[0]
+
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := insertRows(ctx, tx, insertAccountsSQL, "", accounts); err != nil {
+			return fmt.Errorf("insert account: %w", err)
+		}
+		if err := insertRows(ctx, tx, insertAgentsSQL, "", agents); err != nil {
+			if isUniqueViolation(err) {
+				return agentdom.ErrAgentHandleTaken
+			}
+			return err
+		}
+		if err := insertRows(ctx, tx, `INSERT INTO project_members (id, project_id, account_id, created_at) VALUES `, "", members); err != nil {
+			return err
+		}
+		if _, err := attachRolesToAccountsTx(ctx, tx, ids, &first.ProjectID, first.RoleIDs, first.CreatedBy); err != nil {
+			return err
+		}
+		if err := insertRows(ctx, tx, `INSERT INTO agent_mcp_servers
+			(id, agent_id, server_name, transport, command, args, url, env, is_enabled, created_at, updated_at) VALUES `, "", servers); err != nil {
+			return err
+		}
+		if err := insertRows(ctx, tx, `INSERT INTO agent_skills
+			(id, agent_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled, created_at, updated_at) VALUES `, "", skills); err != nil {
+			return err
+		}
+		return insertRows(ctx, tx, `INSERT INTO agent_environment_variables
+			(id, agent_id, key, encrypted_value, created_at, updated_at) VALUES `, "", envVars)
+	})
+}
+
+// LiveHandlesTaken returns those of handles that a live agent (in any
+// project, or a global agent) holds. Agent handles are unique across the whole
+// workspace, so a preview cannot decide a collision from one project's visible
+// agents alone.
+func (r *AgentRepository) LiveHandlesTaken(ctx context.Context, handles []string) (map[string]bool, error) {
+	var taken []string
+	if err := r.db.SelectContext(ctx, &taken,
+		`SELECT a.handle FROM `+agentFrom+` WHERE a.handle = ANY($1::text[]) AND ac.deleted_at IS NULL`, handles); err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(taken))
+	for _, h := range taken {
+		out[h] = true
+	}
+	return out, nil
+}
+
+// FindVisibleAgentsInProject is FindVisibleAgentInProject for many agents, in
+// four queries. An agent not visible in the project has no entry.
+func (r *AgentRepository) FindVisibleAgentsInProject(ctx context.Context, projectID uuid.UUID, agentIDs []uuid.UUID) (map[uuid.UUID]*agentdom.Agent, error) {
+	ids := uuidStrings(agentIDs)
+	var rows []agentRecord
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT `+agentSelectCols+`
+		FROM `+agentFrom+`
+		JOIN project_members pm ON pm.account_id = a.id AND pm.deleted_at IS NULL AND pm.project_id = $1
+		WHERE a.id = ANY($2::uuid[]) AND ac.deleted_at IS NULL`,
+		projectID.String(), ids); err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]*agentdom.Agent, len(rows))
+	for _, row := range rows {
+		agent, err := agentFromReadRow(row)
+		if err != nil {
+			return nil, err
+		}
+		out[agent.ID] = agent
+	}
+
+	var servers []agentMCPServerRecord
+	if err := r.db.SelectContext(ctx, &servers, `SELECT `+mcpServerCols+` FROM agent_mcp_servers WHERE agent_id = ANY($1::uuid[])`, ids); err != nil {
+		return nil, err
+	}
+	for _, rec := range servers {
+		s, err := mcpServerFromRecord(rec)
+		if err != nil {
+			return nil, err
+		}
+		if a := out[s.AgentID]; a != nil {
+			a.MCPServers = append(a.MCPServers, s)
+		}
+	}
+	var skills []agentSkillRecord
+	if err := r.db.SelectContext(ctx, &skills, `SELECT `+skillCols+` FROM agent_skills WHERE agent_id = ANY($1::uuid[])`, ids); err != nil {
+		return nil, err
+	}
+	for _, rec := range skills {
+		s, err := skillFromRecord(rec)
+		if err != nil {
+			return nil, err
+		}
+		if a := out[s.AgentID]; a != nil {
+			a.Skills = append(a.Skills, s)
+		}
+	}
+	var envVars []agentEnvVarRecord
+	if err := r.db.SelectContext(ctx, &envVars, `SELECT `+envVarCols+` FROM agent_environment_variables WHERE agent_id = ANY($1::uuid[]) ORDER BY key`, ids); err != nil {
+		return nil, err
+	}
+	for _, rec := range envVars {
+		v := envVarFromRecord(rec)
+		if a := out[v.AgentID]; a != nil {
+			a.EnvVars = append(a.EnvVars, v)
+		}
+	}
+	return out, nil
 }
 
 // SoftDeleteAgentWithMembership atomically soft-deletes both the agent and its

@@ -109,6 +109,16 @@ func (c *CachedService) UpdateTaskType(ctx context.Context, projectID, id uuid.U
 	return t, nil
 }
 
+// UpdateTasks implements taskdom.Service.
+func (c *CachedService) UpdateTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID, in taskdom.UpdateTaskInput, addAssignees []uuid.UUID) ([]taskdom.BulkResult, error) {
+	return c.svc.UpdateTasks(ctx, projectID, ids, in, addAssignees)
+}
+
+// DeleteTasks implements taskdom.Service.
+func (c *CachedService) DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return c.svc.DeleteTasks(ctx, projectID, ids)
+}
+
 // DeleteTaskType delegates to the underlying service and invalidates the task-types cache.
 func (c *CachedService) DeleteTaskType(ctx context.Context, projectID, id uuid.UUID) error {
 	if err := c.svc.DeleteTaskType(ctx, projectID, id); err != nil {
@@ -248,6 +258,11 @@ func (c *CachedService) SumTaskField(ctx context.Context, projectID uuid.UUID, f
 // ListGroupColumns delegates to the underlying service without caching.
 func (c *CachedService) ListGroupColumns(ctx context.Context, projectID uuid.UUID, filter taskdom.TaskFilter, by string) ([]taskdom.GroupColumn, error) {
 	return c.svc.ListGroupColumns(ctx, projectID, filter, by)
+}
+
+// ListTaskView delegates to the underlying service without caching.
+func (c *CachedService) ListTaskView(ctx context.Context, projectID uuid.UUID, q taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return c.svc.ListTaskView(ctx, projectID, q)
 }
 
 // ListDistinctTags delegates to the underlying service without caching.

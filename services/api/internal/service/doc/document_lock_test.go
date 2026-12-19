@@ -86,6 +86,52 @@ func TestUpdateDocument_LockedRejectsOtherRepository(t *testing.T) {
 	}
 }
 
+func TestUpdateDocument_LockedRejectsForeignSourceWithoutContentChange(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeDocRepo()
+	svc := docsvc.New(repo, nil)
+	projectID := uuid.New()
+	d := seedLocked(t, repo, projectID)
+
+	foreignSrc := &docdom.DocSource{Repository: "other", Path: "docs/plan.md", Commit: "xyz"}
+
+	// Same content + foreign source must not hijack Source.Repository.
+	if _, _, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{
+		Content: raw(hashBlocksA),
+		Source:  foreignSrc,
+	}); !errors.Is(err, docdom.ErrDocLocked) {
+		t.Fatalf("same-content foreign source: err = %v, want ErrDocLocked", err)
+	}
+
+	// Nil content + foreign source must not hijack Source.Repository.
+	if _, _, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{
+		Source: foreignSrc,
+	}); !errors.Is(err, docdom.ErrDocLocked) {
+		t.Fatalf("nil-content foreign source: err = %v, want ErrDocLocked", err)
+	}
+
+	// Unlock + foreign source in a single write must also be rejected.
+	unlock := false
+	if _, _, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{
+		Lock:   &unlock,
+		Source: foreignSrc,
+	}); !errors.Is(err, docdom.ErrDocLocked) {
+		t.Fatalf("unlock with foreign source: err = %v, want ErrDocLocked", err)
+	}
+
+	stored, _ := repo.FindDocumentByID(ctx, d.ID)
+	if stored.Source.Repository != "paca" || !stored.SourceLocked {
+		t.Fatalf("stored = %+v, want locked to paca", stored)
+	}
+
+	// Same-repository commit-only source update remains allowed.
+	sameRepoSrc := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "def"}
+	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Source: sameRepoSrc})
+	if err != nil || !change.Source || got.Source.Commit != "def" {
+		t.Fatalf("same-repo source update failed: got=%+v change=%+v err=%v", got, change, err)
+	}
+}
+
 func TestUpdateDocument_LockedAllowsMove(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeDocRepo()
