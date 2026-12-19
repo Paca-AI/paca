@@ -452,6 +452,7 @@ export function adjustColumnTotals(
 		const counted = count.get(key) ?? 0;
 		const added = sum.get(key) ?? 0;
 		if (counted === 0 && added === 0) continue;
+		const held = pendingByClient.get(queryClient)?.totals;
 		queryClient.setQueryData(q.queryKey, (old: unknown) => {
 			if (!isRecord(old)) return old;
 			const next = { ...old };
@@ -461,9 +462,21 @@ export function adjustColumnTotals(
 			if (typeof old.field_sum === "number") {
 				next.field_sum = old.field_sum + added;
 			}
+			held?.set(q.queryHash, {
+				total_count: next.total_count,
+				field_sum: next.field_sum,
+			});
 			return next;
 		});
 	}
+}
+
+// Unlike isStaleSnapshot, an equal version is not newer: a mutation's own
+// response is applied over the copy it was computed from.
+function isNewer(copy: object, than: object): boolean {
+	const have = (copy as { version?: unknown }).version;
+	const got = (than as { version?: unknown }).version;
+	return typeof have === "number" && typeof got === "number" && have > got;
 }
 
 /** Writes tasks as a mutation returned them into the cache. */
@@ -479,17 +492,18 @@ export async function applySavedTasks(
 	for (const task of tasks) {
 		const queryKey = ["projects", projectId, "tasks", task.id];
 		void queryClient.cancelQueries({ queryKey, exact: true });
-		queryClient.setQueryData(queryKey, withPending(queryClient, task));
+		// A newer copy, from a refetch or a live change, is left alone.
+		queryClient.setQueryData(queryKey, (old: unknown) =>
+			isRecord(old) && isNewer(old, task)
+				? old
+				: withPending(queryClient, task),
+		);
 	}
 	await patchTaskRows(queryClient, projectId, (row) => {
 		const saved = byId.get(row.id as string);
 		if (!saved) return row;
 		// Only a copy that is newer than the response is left alone.
-		const have = row.version;
-		const got = saved.version;
-		if (typeof have === "number" && typeof got === "number" && got < have) {
-			return row;
-		}
+		if (isNewer(row, saved)) return row;
 		return withPending(queryClient, mergeTask(row, saved));
 	});
 }
@@ -517,6 +531,9 @@ type Row = Record<string, unknown>;
 
 interface PendingTasks {
 	changes: Map<string, Row[]>;
+	/** The column totals as adjusted for these edits, by query hash: a refetch
+	 *  answered before the save would put the old ones back. */
+	totals: Map<string, Row>;
 	unsubscribe: () => void;
 }
 
@@ -561,16 +578,21 @@ function withPending(queryClient: QueryClient, row: object): Row {
 	return (changes ?? []).reduce(withChanges, row as Row);
 }
 
-function watchRefetches(queryClient: QueryClient, projectId: string) {
+function watchRefetches(queryClient: QueryClient) {
 	return queryClient.getQueryCache().subscribe((event) => {
 		if (event.type !== "updated" || event.action.type !== "success") return;
 		// Writes made here, not an answer from the server.
 		if (event.action.manual) return;
 		const key = event.query.queryKey;
 		const overlay = (row: Row) => withPending(queryClient, row);
-		if (isTaskListKey(key, projectId)) {
+		// Edits may be pending in any project: each list is read as its own.
+		if (isTaskListKey(key, String(key[1]))) {
 			const data = event.query.state.data;
-			const next = mapRows(data, overlay);
+			let next = mapRows(data, overlay);
+			const totals = pendingByClient
+				.get(queryClient)
+				?.totals.get(event.query.queryHash);
+			if (totals && isRecord(next)) next = { ...next, ...totals };
 			if (next !== data) queryClient.setQueryData(key, next);
 		} else if (key[2] === "tasks" && key.length === 4) {
 			const data = event.query.state.data;
@@ -598,7 +620,8 @@ export function beginTaskChange(
 	if (!pending) {
 		pending = {
 			changes: new Map(),
-			unsubscribe: watchRefetches(queryClient, projectId),
+			totals: new Map(),
+			unsubscribe: watchRefetches(queryClient),
 		};
 		pendingByClient.set(queryClient, pending);
 	}

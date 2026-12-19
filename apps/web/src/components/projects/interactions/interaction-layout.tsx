@@ -2040,8 +2040,12 @@ export function InteractionLayout({
 							),
 						),
 					);
+					if (refused.size === movingIds.size) {
+						// Nothing is saved: the neighbours' positions go back too.
+						change.rollback();
+						return;
+					}
 					if (refused.size > 0) change.rollback([...refused]);
-					if (refused.size === movingIds.size) return;
 					try {
 						await bulkMoveViewTaskPositions(
 							projectId,

@@ -283,3 +283,66 @@ describe("saveTaskOptimistically", () => {
 		expect(statuses(qc)).toEqual(["done", "todo"]);
 	});
 });
+
+describe("while a save is pending", () => {
+	const never = () => new Promise<Task>(() => {});
+
+	it("covers a refetch in a second project", async () => {
+		const qc = seeded();
+		void saveTaskOptimistically(qc, P, ID, { status_id: "done" }, never);
+		const otherId = "33333333-3333-3333-3333-333333333333";
+		const otherKey = ["projects", "p2", "tasks", "col", "todo", {}];
+		const fetched = () =>
+			Promise.resolve({ items: [task(otherId, "todo", 1)] });
+		qc.setQueryData(otherKey, { items: [task(otherId, "todo", 1)] });
+		void saveTaskOptimistically(
+			qc,
+			"p2",
+			otherId,
+			{ status_id: "done" },
+			never,
+		);
+		await qc.fetchQuery({ queryKey: otherKey, queryFn: fetched, staleTime: 0 });
+		expect(
+			qc.getQueryData<{ items: Task[] }>(otherKey)?.items[0].status_id,
+		).toBe("done");
+	});
+
+	it("keeps the adjusted column totals over a refetch", async () => {
+		const qc = new QueryClient();
+		const column = ["projects", P, "tasks", "col", "todo", {}];
+		const server = { items: [task(ID, "todo", 1)], total_count: 4 };
+		qc.setQueryData(column, server);
+		const off = new QueryObserver(qc, {
+			queryKey: column,
+			staleTime: Number.POSITIVE_INFINITY,
+		}).subscribe(() => {});
+		const stop = onTaskRowsPatched((_, patch) =>
+			adjustColumnTotals(qc, P, patch, {
+				columnsOf: (t) => [t.status_id ?? "__none"],
+			}),
+		);
+		const total = () =>
+			qc.getQueryData<{ total_count: number }>(column)?.total_count;
+
+		void saveTaskOptimistically(qc, P, ID, { status_id: "done" }, never);
+		expect(total()).toBe(3);
+		await qc.fetchQuery({
+			queryKey: column,
+			queryFn: () => Promise.resolve({ ...server }),
+			staleTime: 0,
+		});
+		expect(total()).toBe(3);
+		stop();
+		off();
+	});
+});
+
+describe("applySavedTasks and a newer detail copy", () => {
+	it("does not replace it with an older response", async () => {
+		const qc = seeded();
+		qc.setQueryData(detailKey, task(ID, "done", 5));
+		await applySavedTasks(qc, P, [task(ID, "doing", 2)]);
+		expect(qc.getQueryData<Task>(detailKey)?.status_id).toBe("done");
+	});
+});
