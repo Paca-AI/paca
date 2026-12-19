@@ -69,7 +69,7 @@ Supported query parameters:
 
 The Timeline and the Backlog need `tasks:read` and `views:read`. A sprint page also needs `sprints:read`. Each action counts whether it is granted globally or on the project (`lib/interaction-page-access.ts`).
 
-Without `sprints:read`, a view grouped by sprint, such as the Backlog's default, is shown grouped by status. The saved view is not changed. The web app makes no sprint requests for such a user: the sprint grouping, the sprint quick filter and the sprint filter are not offered.
+Without `sprints:read`, a view grouped by sprint, such as the Backlog's default, is shown grouped by status. The saved view is not changed. The page and its view settings make no sprint requests for such a user: the sprint grouping, the sprint quick filter and the sprint filter are not offered. Task detail still looks up the name of a task's sprint, and the server refuses that request without `sprints:read`, so the sprint field stays blank.
 
 Manual ordering metadata is fetched separately from the shared view task-positions endpoint.
 
