@@ -19,6 +19,7 @@ import {
 	getSwimlaneDefs,
 	getTaskColumnKeys,
 	hasApiColumns,
+	inSprintScope,
 	isAutoAssignPending,
 	keepPreviousDataOnPageSizeChangeOnly,
 	resolveCustomFieldFilters,
@@ -57,6 +58,33 @@ const makeResult = (
 	page_size: 20,
 	next_cursor: null,
 	...overrides,
+});
+
+describe("inSprintScope", () => {
+	const inA = { sprint_id: "a" };
+	const inBacklog = { sprint_id: null };
+
+	it("drops a task moved out of the sprint being viewed", () => {
+		expect(inSprintScope(inA, { sprintId: "a" })).toBe(true);
+		expect(inSprintScope({ sprint_id: "b" }, { sprintId: "a" })).toBe(false);
+		expect(inSprintScope(inBacklog, { sprintId: "a" })).toBe(false);
+	});
+
+	it("keeps only unscheduled tasks in the backlog", () => {
+		expect(inSprintScope(inBacklog, { sprintId: null })).toBe(true);
+		expect(inSprintScope(inA, { sprintId: null })).toBe(false);
+	});
+
+	it("lets a list of sprints win over the single sprint, as the API does", () => {
+		const scope = { sprintId: null, sprintIds: ["a"] };
+		expect(inSprintScope(inA, scope)).toBe(true);
+		expect(inSprintScope(inBacklog, scope)).toBe(false);
+	});
+
+	it("keeps everything when the view is not scoped to a sprint", () => {
+		expect(inSprintScope(inA, {})).toBe(true);
+		expect(inSprintScope(inBacklog, { sprintIds: [] })).toBe(true);
+	});
 });
 
 describe("shouldClearColumnExtras", () => {

@@ -32,9 +32,11 @@ import { AddTaskRow } from "./add-task-row";
 import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
 import {
 	DRAG_ITEM_ATTR,
-	LIFTED_CLASS,
+	DRAG_ITEM_CLASS,
+	DRAG_ZONE_ATTR,
 	landDrop,
 	startDragSession,
+	useDragEnd,
 	useDragGap,
 } from "./drag-animation";
 import { GroupSelectionCheckbox } from "./selection-checkbox";
@@ -222,7 +224,6 @@ interface BoardCardSlotProps {
 	swimOverKey: string;
 	prevColDef: ColumnGroupDef | undefined;
 	nextColDef: ColumnGroupDef | undefined;
-	lifted: boolean;
 	isDragging: boolean;
 	statuses: TaskStatus[];
 	taskTypes: TaskType[];
@@ -263,7 +264,6 @@ const BoardCardSlot = memo(function BoardCardSlot({
 	swimOverKey,
 	prevColDef,
 	nextColDef,
-	lifted,
 	isDragging,
 	statuses,
 	taskTypes,
@@ -288,7 +288,7 @@ const BoardCardSlot = memo(function BoardCardSlot({
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop card slot
 		<div
-			className={cn("relative", lifted && LIFTED_CLASS)}
+			className={cn("relative", DRAG_ITEM_CLASS)}
 			{...{ [DRAG_ITEM_ATTR]: task.id }}
 			onDragStart={(e) => startDragSession(e, task.id, e.currentTarget)}
 			onDragOver={(e) => {
@@ -535,6 +535,7 @@ export function BoardView({
 		setOverSwimKey(null);
 		drag.clear();
 	});
+	useDragEnd(handleDragEnd);
 
 	/** Moves a task into `colDef` — shared by drag-and-drop and the
 	 * keyboard move-left/move-right shortcuts so both stay in sync. */
@@ -967,11 +968,15 @@ export function BoardView({
 				}}
 				onDragLeave={(e) => {
 					if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+						// Both light the cell up; dragged off the board (to the
+						// sidebar), nothing else would put them out.
+						setOverColumnKey(null);
 						setOverSwimKey(null);
 						drag.clear();
 					}
 				}}
 				onDropCapture={(e) => handleDropCapture(e, colDef, swimDef)}
+				{...{ [DRAG_ZONE_ATTR]: swimOverKey }}
 				onDrop={(e) =>
 					hasSwimlanes
 						? handleDropOnSwimlaneBand(e, colDef, swimDef)
@@ -994,7 +999,6 @@ export function BoardView({
 							swimOverKey={swimOverKey}
 							prevColDef={prevColDef}
 							nextColDef={nextColDef}
-							lifted={drag.liftedId === task.id}
 							isDragging={draggingId === task.id}
 							statuses={statuses}
 							taskTypes={taskTypes}

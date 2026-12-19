@@ -890,3 +890,20 @@ export function areColumnQueriesLoading(
 	if (!hasLoadedCurrentScope) return true;
 	return !columnQueries.some((q) => q.data !== undefined);
 }
+
+/**
+ * Whether a task is still in the sprint scope a view asked the server for. A
+ * list is filtered on the server, so a task just moved to another sprint stays
+ * in it until the list is read again; this takes it out at once. `sprintIds`
+ * wins over `sprintId` (null for the backlog), as it does in the API.
+ */
+export function inSprintScope(
+	task: Pick<Task, "sprint_id">,
+	scope: { sprintId?: string | null; sprintIds?: string[] },
+): boolean {
+	if (scope.sprintIds?.length) {
+		return !!task.sprint_id && scope.sprintIds.includes(task.sprint_id);
+	}
+	if (scope.sprintId === null) return !task.sprint_id;
+	return !scope.sprintId || task.sprint_id === scope.sprintId;
+}

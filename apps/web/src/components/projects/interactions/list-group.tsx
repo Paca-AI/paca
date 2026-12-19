@@ -19,11 +19,14 @@ import { cn } from "@/lib/utils";
 import { AddTaskRow } from "./add-task-row";
 import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
 import {
+	DRAG_FOLLOWER_CLASS,
 	DRAG_ITEM_ATTR,
+	DRAG_ITEM_CLASS,
 	DRAG_SHIFT_ATTR,
-	LIFTED_CLASS,
+	DRAG_ZONE_ATTR,
 	landDrop,
 	startDragSession,
+	useDragEnd,
 	useDragGap,
 } from "./drag-animation";
 import { EditSprintDialog } from "./edit-sprint-dialog";
@@ -331,6 +334,12 @@ export function ListGroup({
 	};
 	const getViewCtxTasks = () => orderedTasks;
 
+	useDragEnd(() => {
+		setDraggingId(null);
+		setDragOverSwimKey(null);
+		setIsDropTarget(false);
+	});
+
 	/** Moves a task into `targetGroupDef` — mirrors the cross-group drop
 	 * branch below so the Mod+Left/Right shortcut behaves identically to
 	 * dragging a row into an adjacent group. */
@@ -568,6 +577,7 @@ export function ListGroup({
 
 	const columnHeaders = (
 		<div
+			{...{ [DRAG_SHIFT_ATTR]: true }}
 			className={cn(
 				"group/selectable relative flex items-center gap-2 px-4 py-1.5 bg-muted/20 border-b border-border/50 sm:gap-3",
 				selectable && "pl-8",
@@ -625,7 +635,7 @@ export function ListGroup({
 		// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop row slot
 		<div
 			key={task.id}
-			className={cn("relative", drag.liftedId === task.id && LIFTED_CLASS)}
+			className={cn("relative", DRAG_ITEM_CLASS)}
 			{...{ [DRAG_ITEM_ATTR]: task.id }}
 			draggable={isDraggable}
 			onDragStart={(e) => {
@@ -780,31 +790,33 @@ export function ListGroup({
 				{renderGap(`${groupKey}|${swimKey ?? ""}`, task.id)}
 				{renderTaskRowInner(task, index, groupKey, swimKey)}
 				{nesting?.isExpanded(task.id) && (task.subtask_count ?? 0) > 0 && (
-					<SubtaskRows
-						projectId={projectId}
-						parent={task}
-						depth={1}
-						filters={nesting.filters}
-						filtersActive={nesting.filtersActive}
-						rowProps={{
-							taskIdPrefix,
-							statuses,
-							taskTypes,
-							epics,
-							epicsPagination,
-							customFields,
-							visibleFields,
-							canEdit,
-							onUpdateTaskField,
-							onDelete: canEdit ? onDeleteTask : undefined,
-						}}
-						statuses={statuses}
-						creatableTypes={taskTypes}
-						canCreate={canCreate}
-						isExpanded={nesting.isExpanded}
-						onToggle={nesting.onToggle}
-						onTaskClick={onTaskClick}
-					/>
+					<div {...{ [DRAG_SHIFT_ATTR]: true }} className={DRAG_FOLLOWER_CLASS}>
+						<SubtaskRows
+							projectId={projectId}
+							parent={task}
+							depth={1}
+							filters={nesting.filters}
+							filtersActive={nesting.filtersActive}
+							rowProps={{
+								taskIdPrefix,
+								statuses,
+								taskTypes,
+								epics,
+								epicsPagination,
+								customFields,
+								visibleFields,
+								canEdit,
+								onUpdateTaskField,
+								onDelete: canEdit ? onDeleteTask : undefined,
+							}}
+							statuses={statuses}
+							creatableTypes={taskTypes}
+							canCreate={canCreate}
+							isExpanded={nesting.isExpanded}
+							onToggle={nesting.onToggle}
+							onTaskClick={onTaskClick}
+						/>
+					</div>
 				)}
 			</Fragment>
 		);
@@ -854,6 +866,7 @@ export function ListGroup({
 				drag.clear();
 			}}
 			onDropCapture={handleDropCapture}
+			{...(hasSwimlanes ? {} : { [DRAG_ZONE_ATTR]: `${groupDef.key}|` })}
 			onDrop={handleGroupDrop}
 		>
 			{/* Group header */}
@@ -1057,9 +1070,13 @@ export function ListGroup({
 										}
 									}}
 									onDrop={handleSwimBandDrop}
+									{...{ [DRAG_ZONE_ATTR]: `${groupDef.key}|${swimDef.key}` }}
 								>
 									{swimDef.key !== "__all" && (
-										<div className="flex items-center gap-2 px-8 py-1.5 bg-muted/10">
+										<div
+											{...{ [DRAG_SHIFT_ATTR]: true }}
+											className="flex items-center gap-2 px-8 py-1.5 bg-muted/10"
+										>
 											<span className="text-xs font-bold uppercase tracking-widest text-muted-foreground/90">
 												{swimDef.label}
 											</span>
@@ -1084,16 +1101,18 @@ export function ListGroup({
 							);
 						})}
 
-						{viewMoreButton}
+						<div {...{ [DRAG_SHIFT_ATTR]: true }}>
+							{viewMoreButton}
 
-						{/* Add task button after all swimlane bands */}
-						{showAddTask && (
-							<AddTaskRow
-								variant="list"
-								taskTypes={taskTypes}
-								onAdd={handleAdd}
-							/>
-						)}
+							{/* Add task button after all swimlane bands */}
+							{showAddTask && (
+								<AddTaskRow
+									variant="list"
+									taskTypes={taskTypes}
+									onAdd={handleAdd}
+								/>
+							)}
+						</div>
 					</>
 				) : (
 					<>
@@ -1110,15 +1129,17 @@ export function ListGroup({
 							)
 						)}
 						{renderGap(`${groupDef.key}|`, null)}
-						{viewMoreButton}
+						<div {...{ [DRAG_SHIFT_ATTR]: true }}>
+							{viewMoreButton}
 
-						{showAddTask && (
-							<AddTaskRow
-								variant="list"
-								taskTypes={taskTypes}
-								onAdd={handleAdd}
-							/>
-						)}
+							{showAddTask && (
+								<AddTaskRow
+									variant="list"
+									taskTypes={taskTypes}
+									onAdd={handleAdd}
+								/>
+							)}
+						</div>
 					</>
 				))}
 		</div>
