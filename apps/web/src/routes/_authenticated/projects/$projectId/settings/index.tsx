@@ -21,6 +21,7 @@ import { GeneralSettings } from "@/components/projects/settings/GeneralSettings"
 import { GitSettings } from "@/components/projects/settings/GitSettings";
 import { InteractionsMenuSetting } from "@/components/projects/settings/InteractionsMenuSetting";
 import { JevSettings } from "@/components/projects/settings/JevSettings";
+import { ProjectPagesSetting } from "@/components/projects/settings/ProjectPagesSetting";
 import { RolesSettings } from "@/components/projects/settings/RolesSettings";
 import { StartPageSetting } from "@/components/projects/settings/StartPageSetting";
 import { TaskStatusesSettings } from "@/components/projects/settings/TaskStatusesSettings";
@@ -315,15 +316,19 @@ function SettingsPage() {
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>
+								<ProjectPagesSetting
+									projectId={projectId}
+									canEdit={canEditProject}
+								/>
 								<InteractionsMenuSetting
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>
-								<BlockingLinksSetting
+								<StartPageSetting
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>
-								<StartPageSetting
+								<BlockingLinksSetting
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>

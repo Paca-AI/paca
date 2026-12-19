@@ -83,6 +83,9 @@ export const coreApiErrorCodes = {
 	ProjectNameInvalid: "PROJECT_NAME_INVALID",
 	ProjectPrefixTaken: "PROJECT_PREFIX_TAKEN",
 	ProjectPrefixInvalid: "PROJECT_PREFIX_INVALID",
+	// A validated key of the project's settings (such as pages.hidden) has the
+	// wrong shape or value.
+	ProjectSettingsInvalid: "PROJECT_SETTINGS_INVALID",
 	ProjectMemberNotFound: "PROJECT_MEMBER_NOT_FOUND",
 	ProjectMemberAlreadyAdded: "PROJECT_MEMBER_ALREADY_ADDED",
 	// Only global-scope agents can be invited into a project.
