@@ -9,7 +9,7 @@ import {
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { Spinner } from "@/components/ui/spinner";
 import { useStableCallback } from "@/hooks/use-stable-callback";
-import { notifyError } from "@/lib/notify";
+import { notifyError, notifyTaskUpdated } from "@/lib/notify";
 
 // Upper bound for manual-sort positions.  All computed positions stay strictly
 // inside (0, POSITION_MAX) by always taking midpoints toward the boundaries, so
@@ -153,6 +153,7 @@ import {
 	getDefaultPageSize,
 	getTaskColumnKeys,
 	hasApiColumns,
+	inSprintScope,
 	keepPreviousDataOnPageSizeChangeOnly,
 	peopleFromTasks,
 	resolveCustomFieldFilters,
@@ -1535,6 +1536,13 @@ export function InteractionLayout({
 		activeView?.layout,
 	]);
 
+	// The sprint scope of what was asked for. None when the columns are the
+	// sprints: each column then asks for its own.
+	const sprintScope = useMemo(() => {
+		if (!colQueriesEnabled) return fallbackBaseOpts;
+		return columnBy === "sprint" ? {} : colBaseOpts;
+	}, [colQueriesEnabled, columnBy, colBaseOpts, fallbackBaseOpts]);
+
 	// Rows loaded by "load more" live in state, not in the query cache: apply
 	// this client's own changes to them too.
 	const colExtraTasksRef = useRef(colExtraTasks);
@@ -1544,7 +1552,11 @@ export function InteractionLayout({
 			onTaskRowsPatched((changedProjectId, patch) => {
 				if (changedProjectId !== projectId) return;
 				adjustColumnTotals(qc, projectId, patch, {
-					columnsOf: (task) => getTaskColumnKeys(task, columnBy, viewCtx),
+					// A task leaving the view's sprints leaves its column too.
+					columnsOf: (task) =>
+						inSprintScope(task, sprintScope)
+							? getTaskColumnKeys(task, columnBy, viewCtx)
+							: [],
 					sumField: activeViewConfig?.field_sum,
 					extraRows: Object.values(colExtraTasksRef.current).flat(),
 				});
@@ -1555,7 +1567,14 @@ export function InteractionLayout({
 				);
 				setGlobalExtraTasks(patch);
 			}),
-		[projectId, qc, columnBy, viewCtx, activeViewConfig?.field_sum],
+		[
+			projectId,
+			qc,
+			columnBy,
+			viewCtx,
+			activeViewConfig?.field_sum,
+			sprintScope,
+		],
 	);
 
 	// The order a drag left a group in, while it is being saved.
@@ -1592,10 +1611,10 @@ export function InteractionLayout({
 		fallbackQuery.data,
 		globalExtraTasks,
 	]);
-	const tasks = useMemo(
-		() => (pendingOrder ? inOrder(loadedTasks, pendingOrder) : loadedTasks),
-		[loadedTasks, pendingOrder],
-	);
+	const tasks = useMemo(() => {
+		const shown = loadedTasks.filter((t) => inSprintScope(t, sprintScope));
+		return pendingOrder ? inOrder(shown, pendingOrder) : shown;
+	}, [loadedTasks, sprintScope, pendingOrder]);
 
 	// "Group by assignee/reporter" offers a column per person who has tasks in
 	// the loaded view — taken from the people the task list embeds — instead of
@@ -1838,6 +1857,7 @@ export function InteractionLayout({
 	}, []);
 
 	const updateStatusMutation = useMutation({
+		meta: { success: "updated", subject: "task" },
 		// Send only status_id: the PATCH writes just the submitted fields, so
 		// echoing back sprint_id from a possibly stale cached task could
 		// overwrite a concurrent sprint change.
@@ -2101,6 +2121,7 @@ export function InteractionLayout({
 			trackMove(taskId, saving);
 			saving
 				.then(() => {
+					notifyTaskUpdated();
 					qc.invalidateQueries({ queryKey: tasksListQueryKey });
 					// Moving a task between status/sprint columns affects a sprint's
 					// incomplete-task count (surfaced in the Complete Sprint dialog's

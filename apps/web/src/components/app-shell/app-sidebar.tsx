@@ -75,6 +75,7 @@ import {
 } from "@/components/projects/docs/doc-folder-files";
 import { useManagedCopyLabel } from "@/components/projects/docs/managed-copy-banner";
 import { applyToSelectionOutside } from "@/components/projects/interactions/bulk-task-actions";
+import { leaveDrop } from "@/components/projects/interactions/drag-animation";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { PaneResizeHandle } from "@/components/shared/pane-resize-handle";
@@ -1864,6 +1865,7 @@ export function ProjectInteractionsSection({
 	}, []);
 
 	const updateSprintMutation = useMutation({
+		meta: { success: "updated", subject: "task" },
 		mutationFn: ({
 			taskId,
 			sprintId,
@@ -1917,6 +1919,7 @@ export function ProjectInteractionsSection({
 		if (!canEditTasks) return;
 		const taskId = e.dataTransfer.getData("text/plain");
 		if (!taskId) return;
+		leaveDrop();
 		// One of several selected tasks was dropped: they all move.
 		if (applyToSelectionOutside(projectId, taskId, { sprint_id: sprintId }))
 			return;

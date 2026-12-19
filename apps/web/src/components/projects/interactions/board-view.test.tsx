@@ -22,6 +22,7 @@ import type { TaskStatus, TaskType } from "@/lib/project-api";
 import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { BoardView, ColumnScrollArea } from "./board-view";
 import { BulkTaskActionsContext } from "./bulk-task-actions";
+import { leaveDrop } from "./drag-animation";
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -451,6 +452,37 @@ describe("BoardView", () => {
 				vi.useRealTimers();
 			}
 		});
+	});
+});
+
+describe("BoardView — column highlight while dragging", () => {
+	it("drops the dragging style when the drop takes the card away before dragend", async () => {
+		renderBoard([makeTask({ title: "Sent elsewhere" })]);
+		const card = () =>
+			screen.getByText("Sent elsewhere").closest("[data-task-id]") as Element;
+
+		fireEvent.dragStart(card(), { dataTransfer: createDt() });
+		expect(card().className).toContain("opacity-50");
+
+		// What a drop outside the board does; no dragend follows.
+		leaveDrop();
+		await waitFor(() => expect(card().className).not.toContain("opacity-50"));
+	});
+
+	it("goes out when the drag leaves the column for somewhere off the board", () => {
+		renderBoard([makeTask({ title: "Passing through" })]);
+		const cell = screen.getByText("No tasks").parentElement
+			?.parentElement as HTMLElement;
+		const dt = createDt();
+
+		fireEvent.dragStart(screen.getByText("Passing through"), {
+			dataTransfer: dt,
+		});
+		fireEvent.dragOver(cell, { dataTransfer: dt });
+		expect(cell.className).toContain("ring-2");
+
+		fireEvent.dragLeave(cell, { relatedTarget: document.body });
+		expect(cell.className).not.toContain("ring-2");
 	});
 });
 
