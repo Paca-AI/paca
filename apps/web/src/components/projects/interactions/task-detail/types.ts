@@ -52,4 +52,7 @@ export interface TaskDetailModalProps {
 	taskIdPrefix?: string;
 	mode?: "modal" | "page";
 	canEdit?: boolean;
+	/** Both follow canEdit when not given. */
+	canDelete?: boolean;
+	canComment?: boolean;
 }

@@ -281,6 +281,10 @@ interface InteractionLayoutProps {
 	description?: string | null;
 	canCreate: boolean;
 	canEdit: boolean;
+	/** Deleting and commenting are their own permissions (tasks:delete,
+	 * tasks:comment): being able to edit a task implies neither. */
+	canDelete: boolean;
+	canComment: boolean;
 	canManageViews: boolean;
 	/** Gates New/Start Sprint (backlog context only) — sprints.write, a
 	 * separate permission from canCreate (tasks.write): being able to
@@ -310,6 +314,8 @@ export function InteractionLayout({
 	description,
 	canCreate,
 	canEdit,
+	canDelete,
+	canComment,
 	canManageViews,
 	canManageSprints,
 	onTaskClick,
@@ -2345,6 +2351,7 @@ export function InteractionLayout({
 					projectId={projectId}
 					taskIdPrefix={taskIdPrefix}
 					canEdit={canEdit}
+					canDelete={canDelete}
 					scope={
 						activeView &&
 						(activeView.layout === "Table" ||
@@ -2447,7 +2454,7 @@ export function InteractionLayout({
 							onTaskClick={handleTaskClick}
 							onUpdateTask={canEdit ? handleMoveToColumn : undefined}
 							onMoveToColumn={canEdit ? handleMoveToColumn : undefined}
-							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							onDeleteTask={canDelete ? handleRequestDeleteTask : undefined}
 							manualSort={isManualSort}
 							onReorderTask={effectiveViewId ? handleReorderTask : undefined}
 							onCollapseChange={
@@ -2486,7 +2493,7 @@ export function InteractionLayout({
 							onMoveToColumn={canEdit ? handleMoveToColumn : undefined}
 							epics={displayEpics}
 							epicsPagination={epicsPagination}
-							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							onDeleteTask={canDelete ? handleRequestDeleteTask : undefined}
 							onRescheduleTask={canEdit ? handleRescheduleTask : undefined}
 							zoom={activeViewConfig?.gantt_zoom}
 							onZoomChange={
@@ -2534,7 +2541,7 @@ export function InteractionLayout({
 							canEdit={canEdit}
 							sortBy={activeViewConfig?.sort_by}
 							onUpdateTaskField={canEdit ? handleMoveToColumn : undefined}
-							onDeleteTask={canEdit ? handleRequestDeleteTask : undefined}
+							onDeleteTask={canDelete ? handleRequestDeleteTask : undefined}
 							sprints={context === "backlog" ? sprints : undefined}
 							sprintsPagination={
 								context === "backlog" ? sprintsPagination : undefined
@@ -2594,6 +2601,8 @@ export function InteractionLayout({
 				statuses={statuses}
 				taskTypes={taskTypes}
 				canEdit={canEdit}
+				canDelete={canDelete}
+				canComment={canComment}
 			/>
 
 			<Dialog

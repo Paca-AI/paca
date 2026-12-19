@@ -1234,6 +1234,14 @@
 				"label": "編輯任務",
 				"description": "建立、更新及移動任務"
 			},
+			"tasksComment": {
+				"label": "評論任務",
+				"description": "新增評論，並編輯或刪除自己的評論"
+			},
+			"tasksDelete": {
+				"label": "刪除任務",
+				"description": "逐一或批次刪除任務"
+			},
 			"sprintsRead": {
 				"label": "檢視 Sprint",
 				"description": "瀏覽 Sprint 看板與待辦清單"

@@ -275,6 +275,7 @@ describe("ProjectInteractionsSection", () => {
 			projectId: "p1",
 			taskIdPrefix: "PRJ",
 			canEdit: true,
+			canDelete: true,
 			update,
 			requestDelete: vi.fn(),
 		});
