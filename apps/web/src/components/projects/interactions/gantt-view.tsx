@@ -1003,6 +1003,8 @@ export function GanttView({
 						}
 						e.dataTransfer.effectAllowed = "move";
 						e.dataTransfer.setData("text/plain", task.id);
+						// The sidebar's sprint entries accept a drag by this type.
+						e.dataTransfer.setData("application/x-paca-task-id", task.id);
 						if (selectionIncluding(task.id)) {
 							setSelectionDragImage(e, task.id, (count) =>
 								t("bulkEdit.dragging", { count }),

@@ -31,6 +31,7 @@ import { BulkActionBar } from "./bulk-action-bar";
 import {
 	type BulkTaskActions,
 	BulkTaskActionsContext,
+	registerBulkTaskActions,
 } from "./bulk-task-actions";
 import type { EpicsPagination } from "./view-utils";
 
@@ -316,6 +317,8 @@ export function BulkTaskProvider({
 		}),
 		[projectId, taskIdPrefix, canEdit, update],
 	);
+
+	useEffect(() => registerBulkTaskActions(actions), [actions]);
 
 	const deleteCount = pendingDelete?.length ?? 0;
 

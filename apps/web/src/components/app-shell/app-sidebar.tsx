@@ -74,6 +74,7 @@ import {
 	useDocFolderFilesQuery,
 } from "@/components/projects/docs/doc-folder-files";
 import { useManagedCopyLabel } from "@/components/projects/docs/managed-copy-banner";
+import { applyToSelectionOutside } from "@/components/projects/interactions/bulk-task-actions";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { PaneResizeHandle } from "@/components/shared/pane-resize-handle";
@@ -1916,6 +1917,9 @@ export function ProjectInteractionsSection({
 		if (!canEditTasks) return;
 		const taskId = e.dataTransfer.getData("text/plain");
 		if (!taskId) return;
+		// One of several selected tasks was dropped: they all move.
+		if (applyToSelectionOutside(projectId, taskId, { sprint_id: sprintId }))
+			return;
 		updateSprintMutation.mutate({ taskId, sprintId });
 	};
 
