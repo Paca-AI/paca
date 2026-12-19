@@ -3282,6 +3282,9 @@ func TestSendChatMessage_BusyWhenQueued(t *testing.T) {
 	}
 
 	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id}, nil
+		},
 		findChatSessionByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) {
 			return session, nil
 		},
@@ -3319,6 +3322,9 @@ func TestSendChatMessage_BusyWhenRunning(t *testing.T) {
 	}
 
 	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id}, nil
+		},
 		findChatSessionByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) {
 			return session, nil
 		},
