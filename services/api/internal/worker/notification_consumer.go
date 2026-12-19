@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -347,15 +348,31 @@ func (c *NotificationConsumer) handle(msg redis.XMessage) {
 		member, err := c.memberRepo.FindMemberByID(ctx, newAssigneeMemberID)
 		if err == nil && member.IsAgent() && member.AgentID != nil {
 			// actorID is userdom.SystemActorUserID for workflow-triggered
-			// assignments, which — by design — is never itself a project
-			// member, so the lookup below "failing" is the expected case
-			// there, not a bug; only warn when a genuine human actor can't be
-			// resolved to a member.
+			// assignments, which is never a project member and runs unattended
+			// (nil actorMemberID). Any other actor must resolve to a project
+			// member so triggergate authorizes conversations:write and
+			// environments:read; passing nil on lookup failure would bypass the
+			// gate as if the assignment were unattended.
 			var actorMemberID *uuid.UUID
-			if actorMember, err := c.memberRepo.FindMember(ctx, projectID, actorID); err == nil {
+			if actorID != userdom.SystemActorUserID {
+				actorMember, err := c.memberRepo.FindMember(ctx, projectID, actorID)
+				if err != nil {
+					if errors.Is(err, projectdom.ErrMemberNotFound) {
+						c.log.Warn("notification consumer: actor is not a project member; skipping agent trigger", "id", msg.ID, "project_id", projectID, "actor_id", actorID)
+						c.ack(ctx, msg.ID)
+						return
+					}
+					c.log.Error("notification consumer: failed to resolve actor project member", "id", msg.ID, "project_id", projectID, "actor_id", actorID, "err", err)
+					// Do not ack: the reclaimer redelivers it after reclaimMinIdle, and
+					// dead-letters it once it has failed reclaimMaxDelivered times.
+					return
+				}
+				if actorMember == nil || actorMember.ID == uuid.Nil {
+					c.log.Warn("notification consumer: resolved actor member has no ID; skipping agent trigger", "id", msg.ID, "project_id", projectID, "actor_id", actorID)
+					c.ack(ctx, msg.ID)
+					return
+				}
 				actorMemberID = &actorMember.ID
-			} else if actorID != userdom.SystemActorUserID {
-				c.log.Warn("notification consumer: could not resolve actor to a project member", "id", msg.ID, "actor_id", actorID, "err", err)
 			}
 			conv, triggerErr := c.agentSvc.TriggerTaskAssigned(ctx, projectID, *member.AgentID, taskID, actorMemberID, p.agentAssignmentNote())
 			if triggerErr != nil {
