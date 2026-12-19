@@ -1460,7 +1460,12 @@ func (h *AgentHandler) ResolveAutoAgent(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	agents, err := h.svc.ListAllAgents(r.Context(), projectID, "")
+	scopeCtx, err := scopedContext(r, h.listScoper, iam.ActionConversationsWrite, projectID, "agent")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agents, err := h.svc.ListAllAgents(scopeCtx, projectID, "")
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
