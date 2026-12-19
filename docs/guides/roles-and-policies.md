@@ -282,7 +282,7 @@ File tasks in one project and comment on them, without being able to delete any:
 
 Leave out `tasks:write` for someone who may only comment.
 
-A client usually has no use for the Timeline. To keep it out of their way, switch the Timeline off in the project's **Settings > General > Pages**. That hides it from the sidebar for everyone in the project, so do it in a project you share with the client. It changes navigation only: the role above still decides what the client can read.
+A client usually has no use for the Timeline. To keep it out of their way, switch the Timeline off in the project's **Settings > General > Pages**. That hides it from the sidebar for everyone in the project, so do it in a project you share with the client. It changes navigation only: the role above still decides what the client can read. The role needs `projects:read`, which the example grants in `SeeProject`: hidden pages are read from the project, and without it the project does not open.
 
 ### Restrict an agent
 

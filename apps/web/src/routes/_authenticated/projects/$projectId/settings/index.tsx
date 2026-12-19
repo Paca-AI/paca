@@ -324,11 +324,11 @@ function SettingsPage() {
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>
-								<StartPageSetting
+								<BlockingLinksSetting
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>
-								<BlockingLinksSetting
+								<StartPageSetting
 									projectId={projectId}
 									canEdit={canEditProject}
 								/>
