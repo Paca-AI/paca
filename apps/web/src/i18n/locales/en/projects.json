@@ -1234,6 +1234,14 @@
 				"label": "Edit Tasks",
 				"description": "Create, update, and move tasks"
 			},
+			"tasksComment": {
+				"label": "Comment on Tasks",
+				"description": "Add comments, and edit or delete your own"
+			},
+			"tasksDelete": {
+				"label": "Delete Tasks",
+				"description": "Delete tasks, one at a time or in bulk"
+			},
 			"sprintsRead": {
 				"label": "View Sprints",
 				"description": "Browse sprint boards and backlogs"

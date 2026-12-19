@@ -432,7 +432,7 @@ func TestEffectiveActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"projects:read", "tasks:read"}
+	want := []string{"projects:read", "tasks:comment", "tasks:delete", "tasks:read"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v want %v", got, want)
 	}

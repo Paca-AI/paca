@@ -31,7 +31,7 @@ Feature: The role editor
       Then the Simple tab is selected, without the advanced notice
       And the switches of the union are on
       When it is saved untouched
-      Then every action is kept (tasks:read and tasks:write as "tasks:*")
+      Then every action is kept
 
   Rule: Roles that open in Advanced
 

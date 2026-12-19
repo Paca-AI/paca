@@ -66,6 +66,8 @@ export function TaskDetailModal({
 	taskIdPrefix: taskIdPrefixProp = "",
 	mode = "modal",
 	canEdit = true,
+	canDelete,
+	canComment,
 }: TaskDetailModalProps) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
@@ -317,7 +319,7 @@ export function TaskDetailModal({
 				interactionName={interactionName}
 				projectId={projectId}
 				taskIdPrefix={taskIdPrefix}
-				canDelete={canEdit}
+				canDelete={canDelete}
 				onClose={() => onOpenChange(false)}
 				onDeleted={() => {
 					if (mode === "page" && projectId) {
@@ -547,6 +549,7 @@ export function TaskDetailModal({
 					projectId={projectId ?? ""}
 					taskId={task?.id ?? ""}
 					canEdit={canEdit}
+					canComment={canComment}
 				/>
 			</div>
 		</div>

@@ -219,10 +219,10 @@ func (g guards) TaskBulkChange() func(http.Handler) http.Handler {
 	return markGate(resTaskBulkChange, httpmw.RequireBulkTasks(g.iam, iam.ActionTasksWrite, "projectId", g.members, true))
 }
 
-// TaskBulkItems authorizes tasks:write on every task named in task_ids of a
+// TaskBulkItems authorizes tasks:delete on every task named in task_ids of a
 // bulk delete. Declare it after the route's action gate.
 func (g guards) TaskBulkItems() func(http.Handler) http.Handler {
-	return markGate(resTaskBulkItems, httpmw.RequireBulkTasks(g.iam, iam.ActionTasksWrite, "projectId", nil, false))
+	return markGate(resTaskBulkItems, httpmw.RequireBulkTasks(g.iam, iam.ActionTasksDelete, "projectId", nil, false))
 }
 
 // ViewCreate authorizes creating a view in the sprint its query names

@@ -39,7 +39,7 @@ Feature: How a request is decided
       And a project named "E2E_IAMEVAL_PROJECT" with a task exists
 
     Scenario: A Deny beats an Allow held through another role
-      Given a member holds the Editor role and a role denying "tasks:write" on the project
+      Given a member holds the Editor role and a role denying "tasks:write" and "tasks:delete" on the project
       Then creating, editing and deleting a task answer 403
       But the member can still list tasks and create a document
 

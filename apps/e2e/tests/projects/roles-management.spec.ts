@@ -403,7 +403,13 @@ test.describe("Creating a role", () => {
 		const roleName = uniqueName("TASKS");
 		const dialog = await openCreateDialog(page);
 		await dialog.getByRole("textbox", { name: "Role Name" }).fill(roleName);
-		await turnOn(dialog, "View Tasks", "Edit Tasks");
+		await turnOn(
+			dialog,
+			"View Tasks",
+			"Edit Tasks",
+			"Comment on Tasks",
+			"Delete Tasks",
+		);
 
 		await dialog.getByRole("button", { name: "Create role" }).click();
 

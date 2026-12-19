@@ -539,6 +539,7 @@ describe("BoardView — dragging a selection into a manually sorted column", () 
 					projectId: PROJECT_ID,
 					taskIdPrefix: "",
 					canEdit: true,
+					canDelete: true,
 					update,
 					requestDelete: vi.fn(),
 				}}

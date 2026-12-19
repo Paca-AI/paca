@@ -239,10 +239,7 @@ test.describe("The Simple view", () => {
 		await expect(dialog).not.toBeVisible();
 		expect(
 			actionsOf(await storedProjectRole(request, projectId, roleName)),
-		).toEqual(
-			// tasks:read + tasks:write are the whole tasks domain: stored as its wildcard.
-			["docs:read", "projects:read", "tasks:*"],
-		);
+		).toEqual(["docs:read", "projects:read", "tasks:read", "tasks:write"]);
 	});
 });
 

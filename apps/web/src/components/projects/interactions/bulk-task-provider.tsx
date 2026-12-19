@@ -71,6 +71,7 @@ interface BulkTaskProviderProps {
 	projectId: string;
 	taskIdPrefix: string;
 	canEdit: boolean;
+	canDelete: boolean;
 	/** The view the selection belongs to; switching it clears the selection.
 	 *  Null for views without multi-select (Calendar, Notes, plugins). */
 	scope: string | null;
@@ -103,6 +104,7 @@ export function BulkTaskProvider({
 	projectId,
 	taskIdPrefix,
 	canEdit,
+	canDelete,
 	scope,
 	statuses,
 	taskTypes,
@@ -312,10 +314,11 @@ export function BulkTaskProvider({
 			projectId,
 			taskIdPrefix,
 			canEdit,
+			canDelete,
 			update,
 			requestDelete: requestBulkDelete,
 		}),
-		[projectId, taskIdPrefix, canEdit, update],
+		[projectId, taskIdPrefix, canEdit, canDelete, update],
 	);
 
 	useEffect(() => registerBulkTaskActions(actions), [actions]);

@@ -1233,6 +1233,14 @@
 				"label": "Sửa nhiệm vụ",
 				"description": "Tạo, cập nhật và di chuyển nhiệm vụ"
 			},
+			"tasksComment": {
+				"label": "Bình luận nhiệm vụ",
+				"description": "Thêm bình luận, sửa hoặc xóa bình luận của mình"
+			},
+			"tasksDelete": {
+				"label": "Xóa nhiệm vụ",
+				"description": "Xóa từng nhiệm vụ hoặc nhiều nhiệm vụ cùng lúc"
+			},
 			"sprintsRead": {
 				"label": "Xem sprint",
 				"description": "Duyệt bảng sprint và backlog"

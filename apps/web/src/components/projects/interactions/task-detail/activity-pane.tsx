@@ -33,12 +33,14 @@ interface TaskActivityPaneProps {
 	projectId: string;
 	taskId: string;
 	canEdit?: boolean;
+	canComment: boolean;
 }
 
 export function TaskActivityPane({
 	projectId,
 	taskId,
 	canEdit = true,
+	canComment,
 }: TaskActivityPaneProps) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
@@ -284,20 +286,23 @@ export function TaskActivityPane({
 		<ActivityPane<Activity>
 			projectId={projectId}
 			entityId={taskId}
-			attachmentTaskId={taskId}
+			// Uploading a file writes to the task, so it needs more than commenting.
+			attachmentTaskId={canEdit ? taskId : undefined}
 			queryKey={queryKey}
 			fetchPage={(cursor) => listTaskActivities(projectId, taskId, cursor)}
 			addComment={
-				canEdit ? (blocks) => addComment(projectId, taskId, blocks) : undefined
+				canComment
+					? (blocks) => addComment(projectId, taskId, blocks)
+					: undefined
 			}
 			updateComment={
-				canEdit
+				canComment
 					? (commentId, blocks) =>
 							updateComment(projectId, taskId, commentId, blocks)
 					: undefined
 			}
 			deleteComment={
-				canEdit
+				canComment
 					? (commentId) => deleteComment(projectId, taskId, commentId)
 					: undefined
 			}

@@ -12,6 +12,7 @@ export interface BulkTaskActions {
 	projectId: string;
 	taskIdPrefix: string;
 	canEdit: boolean;
+	canDelete: boolean;
 	/** Applies one change to every task given, reporting the outcome. */
 	update: (tasks: Task[], changes: BulkTaskChanges) => Promise<void>;
 	/** Asks to confirm deleting every task given, then deletes them. */

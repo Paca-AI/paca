@@ -178,7 +178,7 @@ test.describe("Evaluating a request", () => {
 			request,
 			projectId,
 			name("NOWRITES"),
-			deny(["tasks:write"], [`project/${projectId}/*`]),
+			deny(["tasks:write", "tasks:delete"], [`project/${projectId}/*`]),
 		);
 		const member = await createMember(
 			request,
@@ -189,7 +189,7 @@ test.describe("Evaluating a request", () => {
 		);
 
 		await asUser(playwright, member.username, async (api) => {
-			// The Editor role allows tasks:write, the Deny role takes it away.
+			// The Editor role allows both actions, the Deny role takes them away.
 			expect((await postTask(api, projectId, "Created")).status()).toBe(403);
 			expect(
 				(

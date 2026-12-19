@@ -395,8 +395,14 @@ describe("ProjectRoleFormDialog", () => {
 			mockCreateRole.mockResolvedValue(existingRole);
 			renderCreate();
 			await userEvent.type(screen.getByLabelText(/role name/i), "WORKER");
-			await userEvent.click(screen.getByRole("switch", { name: "View Tasks" }));
-			await userEvent.click(screen.getByRole("switch", { name: "Edit Tasks" }));
+			for (const name of [
+				"View Tasks",
+				"Edit Tasks",
+				"Comment on Tasks",
+				"Delete Tasks",
+			]) {
+				await userEvent.click(screen.getByRole("switch", { name }));
+			}
 			await userEvent.click(submit(/create role/i));
 
 			await waitFor(() => expect(mockCreateRole).toHaveBeenCalled());

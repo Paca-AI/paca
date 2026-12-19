@@ -227,7 +227,7 @@ r.With(require.Environment(iam.ActionEnvironmentsConnect)).Post("/ssh-keys", h.A
 | `ViewCreate`, `ViewReorderItems` | a new view's sprint (the `sprint_id` query parameter; none for backlog and timeline), and every view id in a reorder body |
 | `TaskPositionItems` | `tasks:write` on each task named in the items of a bulk task-position update |
 | `TaskBulkChange` | `tasks:write` on each task named in `task_ids` of a bulk update, plus the sprint, status, type and assignees the body sets, before and after, on each task (as `TaskChange`). `add_assignee_ids` is checked as the task's current assignees plus the added ones |
-| `TaskBulkItems` | `tasks:write` on each task named in `task_ids` of a bulk delete |
+| `TaskBulkItems` | `tasks:delete` on each task named in `task_ids` of a bulk delete |
 | `Control(idParam)`, `ControlForEmail(idParam)` | every role the account holds, in any project (see [Controlling an account](#controlling-an-account)) |
 | `GrantDefaultRole` | the default role, which a new user or global agent starts with (same section) |
 | `AssignRoles(idParam)` | `roles:assign` on `role/{roleId}` for each role the request adds or removes |

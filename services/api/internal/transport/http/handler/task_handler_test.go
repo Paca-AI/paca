@@ -870,6 +870,28 @@ func TestTaskHandler_ListTasks_EpicFilterRejectsBadInput(t *testing.T) {
 	}
 }
 
+func TestTaskHandler_ListTasks_ReporterIDs(t *testing.T) {
+	svc := newFakeTaskSvc()
+	r := buildTaskHandlerRouter(svc)
+	projectID := uuid.New()
+	reporter1 := uuid.New()
+	reporter2 := uuid.New()
+
+	w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks?reporter_ids=%s,%s", projectID, reporter1, reporter2), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	got := svc.lastFilter.ReporterIDs
+	if len(got) != 2 || got[0] != reporter1 || got[1] != reporter2 {
+		t.Fatalf("expected ReporterIDs=[%s %s], got %+v", reporter1, reporter2, got)
+	}
+
+	w = doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks?reporter_ids=nope", projectID), nil)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 func TestTaskHandler_ListTasks_SprintNullMeansBacklog(t *testing.T) {
 	svc := newFakeTaskSvc()
 	r := buildTaskHandlerRouter(svc)
