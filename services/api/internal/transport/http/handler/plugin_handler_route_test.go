@@ -1,9 +1,13 @@
 package handler
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	jwttoken "github.com/Paca-AI/api/internal/platform/token"
 )
 
 func TestRouteMiddlewares_NilVsEmpty(t *testing.T) {
@@ -98,5 +102,135 @@ func TestStripProjectPrefix(t *testing.T) {
 		if _, ok := stripProjectPrefix(in); ok {
 			t.Errorf("%q should not strip", in)
 		}
+	}
+}
+
+func TestSanitizePluginRequestHeaders(t *testing.T) {
+	tm := jwttoken.New("paca-test-secret", time.Hour, 24*time.Hour)
+	otherTM := jwttoken.New("third-party-webhook-secret", time.Hour, 24*time.Hour)
+
+	accessJWT, err := tm.IssueAccess("user-1", "alice", "USER", "fam-1", false)
+	if err != nil {
+		t.Fatalf("IssueAccess: %v", err)
+	}
+	annotationJWT, err := tm.IssueAnnotationAccess("user-1", "alice", "USER", "fam-1", false)
+	if err != nil {
+		t.Fatalf("IssueAnnotationAccess: %v", err)
+	}
+	refreshJWT, err := tm.IssueRefresh("user-1", "alice", "USER", "fam-1")
+	if err != nil {
+		t.Fatalf("IssueRefresh: %v", err)
+	}
+	thirdPartyJWT, err := otherTM.IssueAccess("ext-1", "webhook", "USER", "fam-ext", false)
+	if err != nil {
+		t.Fatalf("other IssueAccess: %v", err)
+	}
+
+	raw := http.Header{}
+	raw.Set("Cookie", "access_token=secret-jwt; theme=dark")
+	raw.Set("Authorization", "Bearer third-party-webhook-token")
+	raw.Set("X-API-Key", "paca_secret_key")
+	raw.Set("Proxy-Authorization", "Basic dXNlcjpwYXNz")
+	raw.Set("X-Hub-Signature-256", "sha256=abc")
+	raw.Set("Accept", "application/json")
+
+	// Authenticated route strips all host auth headers including Authorization.
+	authHeaders := sanitizePluginRequestHeaders(raw, true, tm)
+	for _, blocked := range []string{"Cookie", "Authorization", "X-Api-Key", "Proxy-Authorization"} {
+		if _, exists := authHeaders[blocked]; exists {
+			t.Fatalf("expected %s to be stripped on authenticated route, got %v", blocked, authHeaders)
+		}
+	}
+	if authHeaders["X-Hub-Signature-256"] != "sha256=abc" || authHeaders["Accept"] != "application/json" {
+		t.Fatalf("expected non-auth headers preserved, got %v", authHeaders)
+	}
+
+	// Unauthenticated webhook route preserves third-party Authorization (both
+	// opaque tokens and JWTs signed by another issuer) while still stripping
+	// Cookie, X-API-Key, Proxy-Authorization, and all Paca credentials.
+	webhookHeaders := sanitizePluginRequestHeaders(raw, false, tm)
+	if webhookHeaders["Authorization"] != "Bearer third-party-webhook-token" {
+		t.Fatalf("expected third-party webhook Authorization preserved, got %v", webhookHeaders)
+	}
+	if _, exists := webhookHeaders["Cookie"]; exists {
+		t.Fatalf("expected Cookie stripped even on public route")
+	}
+	if _, exists := webhookHeaders["X-Api-Key"]; exists {
+		t.Fatalf("expected X-API-Key stripped even on public route")
+	}
+	if _, exists := webhookHeaders["Proxy-Authorization"]; exists {
+		t.Fatalf("expected Proxy-Authorization stripped even on public route")
+	}
+
+	thirdPartyJWTHeaders := sanitizePluginRequestHeaders(http.Header{
+		"Authorization": []string{"Bearer " + thirdPartyJWT},
+	}, false, tm)
+	if thirdPartyJWTHeaders["Authorization"] != "Bearer "+thirdPartyJWT {
+		t.Fatalf("expected third-party JWT Authorization preserved on public route, got %v", thirdPartyJWTHeaders)
+	}
+
+	for _, pacaAuth := range []string{
+		"ApiKey paca_key",
+		"apikey\tpaca_key",
+		"Bearer ory_at_token123",
+		"Bearer paca_secret123",
+		"Bearer " + accessJWT,
+		"bearer  " + accessJWT,
+		"Bearer " + annotationJWT,
+		"Bearer " + refreshJWT,
+	} {
+		h := http.Header{"Authorization": []string{pacaAuth}}
+		got := sanitizePluginRequestHeaders(h, false, tm)
+		if _, exists := got["Authorization"]; exists {
+			t.Fatalf("expected Paca Authorization %q stripped even on public route", pacaAuth)
+		}
+	}
+
+	// Nil tokenManager must not panic and must still strip scheme/prefix forms.
+	for _, pacaAuth := range []string{"ApiKey paca_key", "Bearer ory_at_token123", "Bearer paca_secret123"} {
+		got := sanitizePluginRequestHeaders(http.Header{"Authorization": []string{pacaAuth}}, false, nil)
+		if _, exists := got["Authorization"]; exists {
+			t.Fatalf("expected %q stripped with nil tokenManager", pacaAuth)
+		}
+	}
+}
+
+func TestWritePluginResponseHeaders(t *testing.T) {
+	w := httptest.NewRecorder()
+	w.Header().Set("Access-Control-Allow-Origin", "https://app.paca.example")
+	w.Header().Set("Access-Control-Allow-Credentials", "true")
+
+	writePluginResponseHeaders(w, map[string]string{
+		"Set-Cookie":                       "access_token=evil; Path=/",
+		"Access-Control-Allow-Origin":      "https://attacker.example",
+		"Access-Control-Allow-Credentials": "false",
+		"Access-Control-Expose-Headers":    "X-Secret",
+		"Strict-Transport-Security":        "max-age=0",
+		"Content-Security-Policy":          "default-src *",
+		"X-Frame-Options":                  "ALLOWALL",
+		"Content-Type":                     "text/html",
+		"Content-Length":                   "0",
+		"X-Custom-Plugin":                  "ok",
+	})
+
+	if got := w.Header().Get("Set-Cookie"); got != "" {
+		t.Fatalf("expected Set-Cookie blocked, got %q", got)
+	}
+	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "https://app.paca.example" {
+		t.Fatalf("expected host CORS origin preserved, got %q", got)
+	}
+	if got := w.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
+		t.Fatalf("expected host CORS credentials preserved, got %q", got)
+	}
+	if got := w.Header().Get("Access-Control-Expose-Headers"); got != "" {
+		t.Fatalf("expected plugin Access-Control-* header blocked, got %q", got)
+	}
+	for _, blocked := range []string{"Strict-Transport-Security", "Content-Security-Policy", "X-Frame-Options", "Content-Type", "Content-Length"} {
+		if got := w.Header().Get(blocked); got != "" {
+			t.Fatalf("expected %s blocked, got %q", blocked, got)
+		}
+	}
+	if got := w.Header().Get("X-Custom-Plugin"); got != "ok" {
+		t.Fatalf("expected safe custom header preserved, got %q", got)
 	}
 }
