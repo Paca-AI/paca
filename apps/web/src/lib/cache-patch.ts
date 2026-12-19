@@ -16,7 +16,7 @@
 
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import { isOwnOp } from "./client-ops";
-import type { Task } from "./interaction-api";
+import type { Task, TaskViewCell, TaskViewResult } from "./interaction-api";
 import type { RealtimeEvent } from "./socket-client";
 
 export type PatchResult = "patched" | "unhandled";
@@ -153,6 +153,16 @@ function mapRows(
 	if (Array.isArray(data.items)) {
 		const items = mapList(data.items);
 		return items === data.items ? data : { ...data, items };
+	}
+	// A task view: each cell is a list.
+	if (Array.isArray(data.cells)) {
+		let changed = false;
+		const cells = data.cells.map((cell: unknown) => {
+			const next = mapRows(cell, fn);
+			if (next !== cell) changed = true;
+			return next;
+		});
+		return changed ? { ...data, cells } : data;
 	}
 	if (Array.isArray(data.pages)) {
 		let changed = false;
@@ -399,11 +409,9 @@ function summed(task: Task, field: string): number {
 }
 
 /**
- * Moves a board's per-column queries along with the rows a patch is about to
- * change, before the server is asked again: a task changing column moves to the
- * new column's list, and the counts and sums in the headers follow. Each column
- * is refetched on its own, so a task left in its old column's list would vanish
- * when that one answers first, until the new one did. Call it from an
+ * Moves a task view's cells along with the rows a patch is about to change,
+ * before the server is asked again: a task changing column or swimlane moves to
+ * its new cell, and the counts and sums in the headers follow. Call it from an
  * onTaskRowsPatched listener.
  */
 export function adjustColumnTotals(
@@ -413,95 +421,107 @@ export function adjustColumnTotals(
 	view: {
 		/** The columns a task belongs in. */
 		columnsOf: (task: Task) => string[];
+		/** The swimlane a task belongs in; unset without swimlanes. */
+		laneOf?: (task: Task) => string;
+		/** Whether the view shows a column (one with no tasks has no cell). */
+		isShown: (column: string) => boolean;
 		/** The field the columns sum, if they show a sum. */
 		sumField?: string;
-		/** Rows held outside the cache ("load more"). */
-		extraRows?: readonly Task[];
 	},
 ): void {
-	const columns = queryClient.getQueryCache().findAll({
-		queryKey: ["projects", projectId, "tasks", "col"],
-		type: "active",
-	});
-	const rows = new Map<string, Task>();
-	for (const row of view.extraRows ?? []) rows.set(row.id, row);
-	for (const q of columns) {
-		const data = q.state.data as { items?: Task[] } | undefined;
-		for (const row of data?.items ?? []) rows.set(row.id, row);
-	}
-
 	const sumField = view.sumField === "count" ? undefined : view.sumField;
-	const count = new Map<string, number>();
-	const sum = new Map<string, number>();
-	const add = (into: Map<string, number>, key: string, n: number) =>
-		into.set(key, (into.get(key) ?? 0) + n);
-	const moved: { row: Task; to: string[] }[] = [];
-	for (const before of rows.values()) {
-		const [after] = patch([before]);
-		if (after === before) continue;
-		if (after) {
-			const from = view.columnsOf(before);
-			const to = view.columnsOf(after);
-			if (to.length > 0 && !same(from, to)) {
-				moved.push({ row: after, to });
-			}
-		}
-		for (const [task, sign] of [
-			[before, -1],
-			[after, 1],
-		] as const) {
-			if (!task) continue;
-			for (const key of view.columnsOf(task)) {
-				add(count, key, sign);
-				if (sumField) add(sum, key, sign * summed(task, sumField));
-			}
-		}
-	}
+	const laneOf = view.laneOf ?? (() => "__all");
 
-	for (const { row, to } of moved) {
-		// Without the new column's list there is nowhere to show it: leave it.
-		const shown = columns.some(
-			(q) => q.state.data && to.includes(String(q.queryKey[4])),
-		);
-		if (!shown) continue;
-		for (const q of columns) {
-			const key = String(q.queryKey[4]);
-			queryClient.setQueryData(q.queryKey, (old: unknown) => {
-				if (!isRecord(old) || !Array.isArray(old.items)) return old;
-				const items = old.items as Task[];
-				const at = items.findIndex((t) => t.id === row.id);
-				if (!to.includes(key)) {
-					return at === -1
-						? old
-						: { ...old, items: items.filter((t) => t.id !== row.id) };
+	for (const q of queryClient.getQueryCache().findAll({
+		queryKey: ["projects", projectId, "tasks", "view"],
+		type: "active",
+	})) {
+		queryClient.setQueryData<TaskViewResult>(q.queryKey, (old) => {
+			if (!old) return old;
+			const rows = new Map<string, Task>();
+			for (const cell of old.cells) {
+				for (const row of cell.items) rows.set(row.id, row);
+			}
+			const columns = new Map(old.columns.map((c) => [c.key, { ...c }]));
+			const cells = new Map(
+				old.cells.map((c) => [JSON.stringify([c.column, c.swimlane]), c]),
+			);
+			const editCell = (
+				column: string,
+				swimlane: string,
+				edit: (cell: TaskViewCell) => TaskViewCell,
+			) => {
+				const key = JSON.stringify([column, swimlane]);
+				cells.set(
+					key,
+					edit(
+						cells.get(key) ?? {
+							column,
+							swimlane,
+							items: [],
+							total: 0,
+							next_cursor: null,
+						},
+					),
+				);
+			};
+
+			let changed = false;
+			for (const before of rows.values()) {
+				const [after] = patch([before]);
+				if (after === before) continue;
+				changed = true;
+				const from = view.columnsOf(before);
+				const to = after ? view.columnsOf(after) : [];
+				const fromLane = laneOf(before);
+				const toLane = after ? laneOf(after) : fromLane;
+
+				for (const [task, keys, lane, sign] of [
+					[before, from, fromLane, -1],
+					[after, to, toLane, 1],
+				] as const) {
+					if (!task) continue;
+					for (const key of keys) {
+						const column = columns.get(key) ?? {
+							key,
+							total: 0,
+							field_sum: sumField ? 0 : null,
+						};
+						column.total += sign;
+						if (sumField) {
+							column.field_sum =
+								(column.field_sum ?? 0) + sign * summed(task, sumField);
+						}
+						columns.set(key, column);
+						editCell(key, lane, (c) => ({ ...c, total: c.total + sign }));
+					}
 				}
-				if (at !== -1) return old;
-				// Last, where a sorted view shows the gap it is dropped into.
-				return { ...old, items: [...items, row] };
-			});
-		}
-	}
 
-	for (const q of columns) {
-		const key = String(q.queryKey[4]);
-		const counted = count.get(key) ?? 0;
-		const added = sum.get(key) ?? 0;
-		if (counted === 0 && added === 0) continue;
-		const held = pendingByClient.get(queryClient)?.totals;
-		queryClient.setQueryData(q.queryKey, (old: unknown) => {
-			if (!isRecord(old)) return old;
-			const next = { ...old };
-			if (typeof old.total_count === "number") {
-				next.total_count = Math.max(0, old.total_count + counted);
+				// Without a column to show it in, the row stays where it is.
+				if (!after || !to.some(view.isShown)) continue;
+				if (fromLane === toLane && same(from, to)) continue;
+				for (const key of from) {
+					if (to.includes(key) && fromLane === toLane) continue;
+					editCell(key, fromLane, (c) => ({
+						...c,
+						items: c.items.filter((t) => t.id !== after.id),
+					}));
+				}
+				for (const key of to) {
+					editCell(key, toLane, (c) =>
+						c.items.some((t) => t.id === after.id)
+							? c
+							: // Last, where a sorted view shows the gap it is dropped into.
+								{ ...c, items: [...c.items, after] },
+					);
+				}
 			}
-			if (typeof old.field_sum === "number") {
-				next.field_sum = old.field_sum + added;
-			}
-			held?.set(q.queryHash, {
-				total_count: next.total_count,
-				field_sum: next.field_sum,
-			});
-			return next;
+			if (!changed) return old;
+			const next = [...columns.values()];
+			pendingByClient
+				.get(queryClient)
+				?.totals.set(q.queryHash, { columns: next });
+			return { ...old, columns: next, cells: [...cells.values()] };
 		});
 	}
 }

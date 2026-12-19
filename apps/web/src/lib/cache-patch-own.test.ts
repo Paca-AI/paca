@@ -8,7 +8,7 @@ import {
 	onTaskRowsPatched,
 	saveTaskOptimistically,
 } from "./cache-patch";
-import type { Task } from "./interaction-api";
+import type { Task, TaskViewResult } from "./interaction-api";
 
 const P = "p1";
 const ID = "11111111-1111-1111-1111-111111111111";
@@ -105,52 +105,63 @@ describe("applyDeletedTasks", () => {
 	});
 });
 
+const VIEW = ["projects", P, "tasks", "view", {}];
+
+const cell = (column: string, items: Task[], swimlane = "__all") => ({
+	column,
+	swimlane,
+	items,
+	total: items.length,
+	next_cursor: null,
+});
+
+const view = (qc: QueryClient) => qc.getQueryData<TaskViewResult>(VIEW);
+
+const ids = (qc: QueryClient, column: string, swimlane = "__all") =>
+	view(qc)
+		?.cells.find((c) => c.column === column && c.swimlane === swimlane)
+		?.items.map((t) => t.id);
+
+// Views are adjusted only while something watches them.
+function watch(qc: QueryClient, laneOf?: (t: Task) => string) {
+	const off = new QueryObserver(qc, {
+		queryKey: VIEW,
+		staleTime: Number.POSITIVE_INFINITY,
+	}).subscribe(() => {});
+	const stop = onTaskRowsPatched((_, patch) =>
+		adjustColumnTotals(qc, P, patch, {
+			columnsOf: (t) => [t.status_id ?? "__none"],
+			laneOf,
+			isShown: (column) => ["todo", "done"].includes(column),
+			sumField: "story_points",
+		}),
+	);
+	return () => {
+		stop();
+		off();
+	};
+}
+
 describe("adjustColumnTotals", () => {
 	const scored = (id: string, status: string, points: number) =>
 		({ ...task(id, status, 1), story_points: points }) as Task;
 
 	function board() {
 		const qc = new QueryClient();
-		const column = (key: string) => ["projects", P, "tasks", "col", key, {}];
-		qc.setQueryData(column("todo"), {
-			items: [scored(ID, "todo", 3), scored(OTHER, "todo", 5)],
-			total_count: 40,
-			field_sum: 100,
+		qc.setQueryData(VIEW, {
+			columns: [
+				{ key: "todo", total: 40, field_sum: 100 },
+				{ key: "done", total: 7, field_sum: 20 },
+			],
+			swimlanes: [],
+			cells: [
+				cell("todo", [scored(ID, "todo", 3), scored(OTHER, "todo", 5)]),
+				cell("done", [{ ...scored("there", "done", 1), version: 1 }]),
+			],
+			truncated: false,
 		});
-		qc.setQueryData(column("done"), {
-			items: [],
-			total_count: 7,
-			field_sum: 20,
-		});
-		// Columns are counted only while a view watches them.
-		const off = ["todo", "done"].map((key) =>
-			new QueryObserver(qc, {
-				queryKey: column(key),
-				staleTime: Number.POSITIVE_INFINITY,
-			}).subscribe(() => {}),
-		);
-		const stop = onTaskRowsPatched((_, patch) =>
-			adjustColumnTotals(qc, P, patch, {
-				columnsOf: (t) => [t.status_id ?? "__none"],
-				sumField: "story_points",
-			}),
-		);
-		const totals = () =>
-			["todo", "done"].map((key) => {
-				const data = qc.getQueryData<{
-					total_count: number;
-					field_sum: number;
-				}>(column(key));
-				return [data?.total_count, data?.field_sum];
-			});
-		return {
-			qc,
-			totals,
-			close: () => {
-				stop();
-				for (const f of off) f();
-			},
-		};
+		const totals = () => view(qc)?.columns.map((c) => [c.total, c.field_sum]);
+		return { qc, totals, close: watch(qc) };
 	}
 
 	it("moves the count and sum with the task, once", async () => {
@@ -165,39 +176,31 @@ describe("adjustColumnTotals", () => {
 		close();
 	});
 
-	it("keeps a moved task listed when its old column is read again first", async () => {
+	it("lists a moved task last in its new column, at once", async () => {
 		const { qc, close } = board();
-		const ids = (key: string) =>
-			qc
-				.getQueryData<{ items: Task[] }>([
-					"projects",
-					P,
-					"tasks",
-					"col",
-					key,
-					{},
-				])
-				?.items.map((t) => t.id);
 
 		await applySavedTasks(qc, P, [{ ...scored(ID, "done", 3), version: 2 }]);
 
-		// The old column can now answer without it and it is still on screen.
-		expect(ids("todo")).toEqual([OTHER]);
-		expect(ids("done")).toEqual([ID]);
+		expect(ids(qc, "todo")).toEqual([OTHER]);
+		expect(ids(qc, "done")).toEqual(["there", ID]);
 		close();
 	});
 
-	it("lists a moved task last in its new column", async () => {
-		const { qc, close } = board();
-		const key = ["projects", P, "tasks", "col", "done", {}];
-		const there = { ...scored("there", "done", 1), version: 1 };
-		qc.setQueryData(key, (old: object) => ({ ...old, items: [there] }));
+	it("moves a task between swimlanes of one column", async () => {
+		const qc = new QueryClient();
+		qc.setQueryData(VIEW, {
+			columns: [{ key: "todo", total: 1, field_sum: 3 }],
+			swimlanes: [],
+			cells: [cell("todo", [scored(ID, "todo", 3)], "low")],
+			truncated: false,
+		});
+		const close = watch(qc, (t) => (t.story_points === 3 ? "low" : "high"));
 
-		await applySavedTasks(qc, P, [{ ...scored(ID, "done", 3), version: 2 }]);
+		await applySavedTasks(qc, P, [{ ...scored(ID, "todo", 8), version: 2 }]);
 
-		expect(
-			qc.getQueryData<{ items: Task[] }>(key)?.items.map((t) => t.id),
-		).toEqual(["there", ID]);
+		expect(ids(qc, "todo", "low")).toEqual([]);
+		expect(ids(qc, "todo", "high")).toEqual([ID]);
+		expect(view(qc)?.columns[0]).toMatchObject({ total: 1, field_sum: 8 });
 		close();
 	});
 
@@ -346,31 +349,25 @@ describe("while a save is pending", () => {
 
 	it("keeps the adjusted column totals over a refetch", async () => {
 		const qc = new QueryClient();
-		const column = ["projects", P, "tasks", "col", "todo", {}];
-		const server = { items: [task(ID, "todo", 1)], total_count: 4 };
-		qc.setQueryData(column, server);
-		const off = new QueryObserver(qc, {
-			queryKey: column,
-			staleTime: Number.POSITIVE_INFINITY,
-		}).subscribe(() => {});
-		const stop = onTaskRowsPatched((_, patch) =>
-			adjustColumnTotals(qc, P, patch, {
-				columnsOf: (t) => [t.status_id ?? "__none"],
-			}),
-		);
-		const total = () =>
-			qc.getQueryData<{ total_count: number }>(column)?.total_count;
+		const server = {
+			columns: [{ key: "todo", total: 4 }],
+			swimlanes: [],
+			cells: [cell("todo", [task(ID, "todo", 1)])],
+			truncated: false,
+		};
+		qc.setQueryData(VIEW, server);
+		const close = watch(qc);
+		const total = () => view(qc)?.columns[0].total;
 
 		void saveTaskOptimistically(qc, P, ID, { status_id: "done" }, never);
 		expect(total()).toBe(3);
 		await qc.fetchQuery({
-			queryKey: column,
+			queryKey: VIEW,
 			queryFn: () => Promise.resolve({ ...server }),
 			staleTime: 0,
 		});
 		expect(total()).toBe(3);
-		stop();
-		off();
+		close();
 	});
 });
 

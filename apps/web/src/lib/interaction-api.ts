@@ -665,6 +665,10 @@ export interface ListTasksOptions {
 	 *  "no value" sentinels (`__none`, `__backlog`, `__unassigned`). */
 	groupBy?: string;
 	groupKey?: string;
+	/** Narrows the list to one swimlane of a task view. Unlike a group, a task
+	 *  with several values is only in the lane of its first one. */
+	swimlaneBy?: string;
+	swimlaneKey?: string;
 }
 
 /** How many columns the API lists at most (see `truncated`). */
@@ -780,6 +784,10 @@ function buildTaskQueryParams(opts: ListTasksOptions = {}) {
 		params.group_by = opts.groupBy;
 		params.group_key = opts.groupKey;
 	}
+	if (opts.swimlaneBy && opts.swimlaneKey !== undefined) {
+		params.swimlane_by = opts.swimlaneBy;
+		params.swimlane_key = opts.swimlaneKey;
+	}
 	return params;
 }
 
@@ -799,28 +807,66 @@ export const projectTagsQueryOptions = (projectId: string) =>
 		staleTime: 30 * 1000,
 	});
 
-/** The columns of a group-by dimension whose columns come from the data (tags,
- *  assignees, reporters, free-valued custom fields), narrowed by the same
- *  filters as the task list. The "no value" column always exists and is not
- *  included. */
-export async function listTaskColumns(
+/** One cell's own depth, kept over a refetch of the view. */
+export interface TaskViewCellLimit {
+	column: string;
+	swimlane: string;
+	limit: number;
+}
+
+export interface TaskViewOptions
+	extends Omit<ListTasksOptions, "cursor" | "pageSize"> {
+	columnBy: string;
+	/** Unset for a view without swimlanes. */
+	swimlaneBy?: string;
+	/** Tasks each cell starts with. */
+	limit: number;
+	/** Only these columns' cells; a data-driven column_by ignores it. */
+	columnKeys?: string[];
+}
+
+export interface TaskViewColumn {
+	key: string;
+	/** Only for the columns that come from the data. */
+	label?: string;
+	total: number;
+	field_sum?: number | null;
+}
+
+export interface TaskViewCell {
+	column: string;
+	/** `__all` in a view without swimlanes. */
+	swimlane: string;
+	items: Task[];
+	total: number;
+	next_cursor?: string | null;
+}
+
+/** A board or table view: the first tasks of each non-empty column × swimlane
+ *  cell. */
+export interface TaskViewResult {
+	columns: TaskViewColumn[];
+	swimlanes: { key: string; label: string }[];
+	cells: TaskViewCell[];
+	/** More data-driven columns or swimlanes exist than MAX_COLUMNS. */
+	truncated: boolean;
+}
+
+export async function getTaskView(
 	projectId: string,
-	columnBy: string,
-	opts: ListTasksOptions = {},
-): Promise<TaskColumnList> {
-	const {
-		page_size: _p,
-		cursor: _c,
-		include: _i,
-		group_by: _gb,
-		group_key: _gk,
-		...filters
-	} = buildTaskQueryParams({ ...opts, groupBy: undefined });
+	{ columnBy, swimlaneBy, limit, columnKeys, ...filters }: TaskViewOptions,
+	cellLimits: TaskViewCellLimit[] = [],
+): Promise<TaskViewResult> {
+	const { page_size: _p, ...params } = buildTaskQueryParams(filters);
+	params.column_by = columnBy;
+	params.limit = limit;
+	if (swimlaneBy) params.swimlane_by = swimlaneBy;
+	if (columnKeys) params.column_keys = JSON.stringify(columnKeys);
+	if (cellLimits.length > 0) params.cell_limits = JSON.stringify(cellLimits);
 	const { data } = await apiClient.instance.get<
-		SuccessEnvelope<TaskColumnList>
-	>(`/projects/${projectId}/tasks/columns`, {
-		params: { ...filters, column_by: columnBy },
-	});
+		SuccessEnvelope<TaskViewResult>
+	>(`/projects/${projectId}/tasks/view`, { params });
+	seedTaskPeople(data.data.cells.flatMap((cell) => cell.items));
 	return data.data;
 }
 
