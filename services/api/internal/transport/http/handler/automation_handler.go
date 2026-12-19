@@ -525,7 +525,12 @@ func (h *AutomationHandler) GetAutomationDependencyMap(w http.ResponseWriter, r 
 		presenter.Error(w, r, err)
 		return
 	}
-	entries, err := h.svc.DependencyMap(r.Context(), projectID)
+	ctx, err := scopedContext(r, h.listScoper, iam.ActionWorkflowsRead, projectID, "workflow")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	entries, err := h.svc.DependencyMap(ctx, projectID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
