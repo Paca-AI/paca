@@ -77,9 +77,13 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 	p.SecretsRequired = b.SecretsRequired
 
 	handles := make(map[string]int, len(b.Resources))
-	taken, err := s.agents.LiveHandlesTaken(ctx, targetHandles(b, opts))
-	if err != nil {
-		return nil, fmt.Errorf("preview: check handles: %w", err)
+	var taken map[string]bool
+	if want := targetHandles(b, opts); len(want) > 0 {
+		var err error
+		taken, err = s.agents.LiveHandlesTaken(ctx, want)
+		if err != nil {
+			return nil, fmt.Errorf("preview: check handles: %w", err)
+		}
 	}
 	environmentOK := s.environmentChecker(ctx, projectID, opts.DefaultEnvironmentID)
 	hasModel := s.modelChecker(ctx)
@@ -91,15 +95,21 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 			handle = o
 		}
 		rp.Handle = handle
-		if handle == "" {
+		trimmed := strings.TrimSpace(handle)
+		switch {
+		case trimmed == "":
 			rp.Errors = append(rp.Errors, "handle is required")
-		} else if prev, dup := handles[handle]; dup {
-			rp.Errors = append(rp.Errors, fmt.Sprintf("handle %q is also used by resources[%d] of this bundle", handle, prev))
-		} else {
-			handles[handle] = i
-			if taken[handle] {
-				rp.HandleConflict = true
-				rp.Warnings = append(rp.Warnings, fmt.Sprintf("handle %q already exists in this workspace; rename it or stop", handle))
+		case handle != trimmed:
+			rp.Errors = append(rp.Errors, "handle must not have leading or trailing spaces")
+		default:
+			if prev, dup := handles[handle]; dup {
+				rp.Errors = append(rp.Errors, fmt.Sprintf("handle %q is also used by resources[%d] of this bundle", handle, prev))
+			} else {
+				handles[handle] = i
+				if taken[handle] {
+					rp.HandleConflict = true
+					rp.Warnings = append(rp.Warnings, fmt.Sprintf("handle %q already exists in this workspace; rename it or stop", handle))
+				}
 			}
 		}
 
@@ -168,13 +178,16 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 	return p, nil
 }
 
-// targetHandles lists the handles an import of b would create.
+// targetHandles lists the valid handles an import of b would create.
 func targetHandles(b *bundledom.Bundle, opts ImportOptions) []string {
 	out := make([]string, 0, len(b.Resources))
 	for i := range b.Resources {
 		handle := b.Resources[i].Spec.Handle
 		if o, ok := opts.HandleOverrides[handle]; ok {
 			handle = o
+		}
+		if trimmed := strings.TrimSpace(handle); trimmed == "" || trimmed != handle {
+			continue
 		}
 		out = append(out, handle)
 	}

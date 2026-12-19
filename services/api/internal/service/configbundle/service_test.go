@@ -25,13 +25,14 @@ type fakeEncryptor struct{}
 func (fakeEncryptor) Encrypt(plaintext string) (string, error) { return "enc:" + plaintext, nil }
 
 type fakeAgents struct {
-	agents      map[uuid.UUID]*agentdom.Agent
-	servers     map[uuid.UUID][]*agentdom.AgentMCPServer
-	skills      map[uuid.UUID][]*agentdom.AgentSkill
-	envs        map[uuid.UUID][]*agentdom.AgentEnvironmentVariable
-	handleTaken bool
-	imported    []agentdom.ImportAgent
-	importErr   error
+	agents         map[uuid.UUID]*agentdom.Agent
+	servers        map[uuid.UUID][]*agentdom.AgentMCPServer
+	skills         map[uuid.UUID][]*agentdom.AgentSkill
+	envs           map[uuid.UUID][]*agentdom.AgentEnvironmentVariable
+	handleTaken    bool
+	checkedHandles []string
+	imported       []agentdom.ImportAgent
+	importErr      error
 }
 
 func (f *fakeAgents) FindVisibleAgentInProject(_ context.Context, _, agentID uuid.UUID) (*agentdom.Agent, error) {
@@ -315,6 +316,72 @@ func TestApplyProviderCLIRequiresEnvironment(t *testing.T) {
 	}
 }
 
+func TestPreviewAndApplyRejectInvalidHandleOverrides(t *testing.T) {
+	cases := []struct {
+		name     string
+		override string
+		wantErr  string
+	}{
+		{"empty", "", "handle is required"},
+		{"whitespace only", "   ", "handle is required"},
+		{"leading space", " triage", "leading or trailing spaces"},
+		{"trailing space", "triage ", "leading or trailing spaces"},
+		{"tabs and newline", "\ttriage\n", "leading or trailing spaces"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeAgents{}
+			svc := New(f).WithEncryptor(fakeEncryptor{})
+			opts := ImportOptions{
+				RoleIDs:         []uuid.UUID{uuid.New()},
+				HandleOverrides: map[string]string{"triage": tc.override},
+			}
+
+			p, err := svc.Preview(context.Background(), uuid.New(), []byte(importBundle), opts)
+			if err != nil {
+				t.Fatalf("Preview() = %v", err)
+			}
+			if p.CanApply {
+				t.Fatalf("Preview().CanApply = true for handle override %q, want false", tc.override)
+			}
+			if len(p.Resources) != 1 || !strings.Contains(strings.Join(p.Resources[0].Errors, "\n"), tc.wantErr) {
+				t.Fatalf("Preview().Resources = %+v, want error containing %q", p.Resources, tc.wantErr)
+			}
+
+			_, err = svc.Apply(context.Background(), uuid.New(), []byte(importBundle), opts)
+			if !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("Apply() = %v, want ErrNotReady containing %q", err, tc.wantErr)
+			}
+			if len(f.imported) != 0 {
+				t.Fatalf("imported %d agents despite invalid handle override %q", len(f.imported), tc.override)
+			}
+			if len(f.checkedHandles) != 0 {
+				t.Fatalf("LiveHandlesTaken queried with invalid handles: %v", f.checkedHandles)
+			}
+		})
+	}
+}
+
+func TestApplyAcceptsValidHandleOverride(t *testing.T) {
+	f := &fakeAgents{}
+	svc := New(f).WithEncryptor(fakeEncryptor{})
+	opts := ImportOptions{
+		RoleIDs:         []uuid.UUID{uuid.New()},
+		HandleOverrides: map[string]string{"triage": "triage-v2"},
+	}
+
+	res, err := svc.Apply(context.Background(), uuid.New(), []byte(importBundle), opts)
+	if err != nil {
+		t.Fatalf("Apply() = %v", err)
+	}
+	if len(res.Agents) != 1 || res.Agents[0].Handle != "triage-v2" {
+		t.Fatalf("res.Agents = %+v, want handle triage-v2", res.Agents)
+	}
+	if len(f.imported) != 1 || f.imported[0].Agent.Handle != "triage-v2" {
+		t.Fatalf("imported = %+v, want handle triage-v2", f.imported)
+	}
+}
+
 func (f *fakeAgents) FindVisibleAgentsInProject(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]*agentdom.Agent, error) {
 	out := map[uuid.UUID]*agentdom.Agent{}
 	for _, id := range ids {
@@ -338,6 +405,7 @@ func (f *fakeAgents) FindVisibleAgentsInProject(ctx context.Context, projectID u
 }
 
 func (f *fakeAgents) LiveHandlesTaken(ctx context.Context, handles []string) (map[string]bool, error) {
+	f.checkedHandles = append(f.checkedHandles, handles...)
 	out := map[string]bool{}
 	for _, h := range handles {
 		ok, err := f.LiveHandleExists(ctx, h)
