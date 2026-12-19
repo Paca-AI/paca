@@ -17,6 +17,7 @@ import (
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
+	"github.com/Paca-AI/api/internal/events"
 )
 
 func discardLogger() *slog.Logger {
@@ -304,5 +305,132 @@ func TestNotificationConsumer_LegacyActorUserID(t *testing.T) {
 
 	if !notificationSvc.called || notificationSvc.gotInput.ActorID != actorID {
 		t.Fatalf("legacy actor_user_id not honoured: called=%v got=%v", notificationSvc.called, notificationSvc.gotInput.ActorID)
+	}
+}
+
+func deliverAssignmentToGroup(t *testing.T, c *NotificationConsumer, p assignmentStreamPayload) redis.XMessage {
+	t.Helper()
+	ctx := context.Background()
+	if err := c.ensureGroup(ctx, "0"); err != nil {
+		t.Fatalf("ensureGroup: %v", err)
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		t.Fatalf("marshal payload: %v", err)
+	}
+	if err := c.client.XAdd(ctx, &redis.XAddArgs{
+		Stream: events.StreamTaskAssignments,
+		Values: map[string]any{"payload": string(raw)},
+	}).Err(); err != nil {
+		t.Fatalf("xadd: %v", err)
+	}
+	streams, err := c.client.XReadGroup(ctx, &redis.XReadGroupArgs{
+		Group:    notificationConsumerGroup,
+		Consumer: "test-consumer",
+		Streams:  []string{events.StreamTaskAssignments, ">"},
+		Count:    1,
+	}).Result()
+	if err != nil || len(streams) != 1 || len(streams[0].Messages) != 1 {
+		t.Fatalf("xreadgroup: streams=%v err=%v", streams, err)
+	}
+	return streams[0].Messages[0]
+}
+
+func pendingAssignmentCount(t *testing.T, c *NotificationConsumer) int64 {
+	t.Helper()
+	p, err := c.client.XPending(context.Background(), events.StreamTaskAssignments, notificationConsumerGroup).Result()
+	if err != nil {
+		t.Fatalf("xpending: %v", err)
+	}
+	return p.Count
+}
+
+func TestNotificationConsumer_ActorNotProjectMember_FailsClosedAndAcks(t *testing.T) {
+	agentMemberID := uuid.New()
+	agentID := uuid.New()
+	agentMember := &projectdom.ProjectMember{ID: agentMemberID, MemberType: "agent", AgentID: &agentID}
+
+	memberRepo := &fakeMemberReader{
+		byID: map[uuid.UUID]*projectdom.ProjectMember{agentMemberID: agentMember},
+		byUserProject: func(_, _ uuid.UUID) (*projectdom.ProjectMember, error) {
+			return nil, projectdom.ErrMemberNotFound
+		},
+	}
+	agentSvc := &fakeAgentTaskTrigger{}
+	c := newTestNotificationConsumer(t, memberRepo, agentSvc)
+
+	msg := deliverAssignmentToGroup(t, c, assignmentStreamPayload{
+		TaskID:              uuid.New().String(),
+		ProjectID:           uuid.New().String(),
+		NewAssigneeMemberID: agentMemberID.String(),
+		ActorID:             uuid.New().String(),
+	})
+	c.handle(msg)
+
+	if agentSvc.called {
+		t.Fatalf("TriggerTaskAssigned must not be called when non-system actor is not a project member")
+	}
+	if pending := pendingAssignmentCount(t, c); pending != 0 {
+		t.Fatalf("expected message to be acked for ErrMemberNotFound, pending=%d", pending)
+	}
+}
+
+func TestNotificationConsumer_ActorLookupTransientError_FailsClosedWithoutAck(t *testing.T) {
+	agentMemberID := uuid.New()
+	agentID := uuid.New()
+	agentMember := &projectdom.ProjectMember{ID: agentMemberID, MemberType: "agent", AgentID: &agentID}
+
+	memberRepo := &fakeMemberReader{
+		byID: map[uuid.UUID]*projectdom.ProjectMember{agentMemberID: agentMember},
+		byUserProject: func(_, _ uuid.UUID) (*projectdom.ProjectMember, error) {
+			return nil, errors.New("connection refused")
+		},
+	}
+	agentSvc := &fakeAgentTaskTrigger{}
+	c := newTestNotificationConsumer(t, memberRepo, agentSvc)
+
+	msg := deliverAssignmentToGroup(t, c, assignmentStreamPayload{
+		TaskID:              uuid.New().String(),
+		ProjectID:           uuid.New().String(),
+		NewAssigneeMemberID: agentMemberID.String(),
+		ActorID:             uuid.New().String(),
+	})
+	c.handle(msg)
+
+	if agentSvc.called {
+		t.Fatalf("TriggerTaskAssigned must not be called when actor lookup fails transiently")
+	}
+	if pending := pendingAssignmentCount(t, c); pending != 1 {
+		t.Fatalf("expected message to remain pending for retry on transient lookup error, pending=%d", pending)
+	}
+}
+
+func TestNotificationConsumer_ActorLookupZeroMemberID_FailsClosedAndAcks(t *testing.T) {
+	agentMemberID := uuid.New()
+	agentID := uuid.New()
+	agentMember := &projectdom.ProjectMember{ID: agentMemberID, MemberType: "agent", AgentID: &agentID}
+
+	memberRepo := &fakeMemberReader{
+		byID: map[uuid.UUID]*projectdom.ProjectMember{agentMemberID: agentMember},
+		byUserProject: func(_, _ uuid.UUID) (*projectdom.ProjectMember, error) {
+			return &projectdom.ProjectMember{ID: uuid.Nil}, nil
+		},
+	}
+	agentSvc := &fakeAgentTaskTrigger{}
+	c := newTestNotificationConsumer(t, memberRepo, agentSvc)
+
+	msg := deliverAssignmentToGroup(t, c, assignmentStreamPayload{
+		TaskID:              uuid.New().String(),
+		ProjectID:           uuid.New().String(),
+		NewAssigneeMemberID: agentMemberID.String(),
+		ActorID:             uuid.New().String(),
+	})
+	c.handle(msg)
+
+	if agentSvc.called {
+		t.Fatalf("TriggerTaskAssigned must not be called when actor member has zero ID")
+	}
+	if pending := pendingAssignmentCount(t, c); pending != 0 {
+		t.Fatalf("expected message to be acked for zero actor member ID, pending=%d", pending)
 	}
 }
