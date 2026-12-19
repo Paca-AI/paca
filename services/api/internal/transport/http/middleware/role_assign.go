@@ -322,6 +322,53 @@ func RequireHoldsTargetRoles(a *iam.Authorizer, t AssignTarget) func(http.Handle
 	}
 }
 
+// RequireHoldsPrincipalRoles gates credential-minting routes by checking that
+// the caller holds roles:assign on every active role attachment (both
+// platform-wide and project-scoped) of the target principal.
+func RequireHoldsPrincipalRoles(a *iam.Authorizer, principalType, idParam string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			p, err := IAMPrincipalFrom(r)
+			if err != nil {
+				presenter.Error(w, r, err)
+				return
+			}
+			targetID, err := urlUUID(r, idParam, principalType)
+			if err != nil {
+				presenter.Error(w, r, err)
+				return
+			}
+			if a == nil {
+				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
+				return
+			}
+			resources, err := a.PrincipalRoleResources(r.Context(), iam.Principal{Type: principalType, ID: targetID})
+			if err != nil {
+				presenter.Error(w, r, err)
+				return
+			}
+			if len(resources) > 0 {
+				queries := make([]iam.Query, len(resources))
+				for i, res := range resources {
+					queries[i] = iam.Query{Action: string(iam.ActionRolesAssign), Resource: res}
+				}
+				results, err := a.AuthorizeMany(r.Context(), p, queries)
+				if err != nil {
+					presenter.Error(w, r, err)
+					return
+				}
+				for _, res := range results {
+					if !res.Allowed {
+						presenter.Error(w, r, errNotAssignable)
+						return
+					}
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 var errNotAssignable = apierr.New(apierr.CodeForbidden, "you are not allowed to assign or remove one of these roles")
 
 // symmetricDifference returns the ids in exactly one of old and updated

@@ -425,3 +425,91 @@ func TestRequireHoldsTargetRoles_ProjectAgent(t *testing.T) {
 		})
 	}
 }
+
+func TestRequireHoldsPrincipalRoles(t *testing.T) {
+	projA, projB := uuid.New(), uuid.New()
+	platRole, projARole, projBRole := uuid.New(), uuid.New(), uuid.New()
+
+	t.Run("service account holding project-scoped role", func(t *testing.T) {
+		saID := uuid.New()
+		targetPrincipal := iam.Principal{Type: iam.PrincipalServiceAccount, ID: saID.String()}
+		targetGrants := []iam.Grant{{RoleID: projARole.String(), ProjectID: projA.String()}}
+
+		cases := []struct {
+			name   string
+			grants []iam.Grant
+			want   int
+		}{
+			{"service_accounts:write alone is refused", []iam.Grant{platformGrant([]string{"service_accounts:write"}, []string{"*"})}, http.StatusForbidden},
+			{"platform roles:assign on role/* is not enough for project role", assignGrant("role/*"), http.StatusForbidden},
+			{"roles:assign in another project is refused", assignGrant("project/" + projB.String() + "/role/*"), http.StatusForbidden},
+			{"roles:assign in target project is allowed", assignGrant("project/" + projA.String() + "/role/*"), http.StatusNoContent},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				userID := uuid.New()
+				store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{
+					{Type: "user", ID: userID.String()}: tc.grants,
+					targetPrincipal:                     targetGrants,
+				}}
+				gate := RequireHoldsPrincipalRoles(newFakeIAM(store), iam.PrincipalServiceAccount, "serviceAccountId")
+				rec, _ := serveChat(t, "/sa/{serviceAccountId}/api-keys", "/sa/"+saID.String()+"/api-keys", `{"name":"k"}`, asCaller(userID, uuid.Nil), gate)
+				if rec.Code != tc.want {
+					t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
+				}
+			})
+		}
+	})
+
+	t.Run("global agent holding platform and multi-project roles", func(t *testing.T) {
+		agentID := uuid.New()
+		targetPrincipal := iam.Principal{Type: iam.PrincipalAgent, ID: agentID.String()}
+		targetGrants := []iam.Grant{
+			{RoleID: platRole.String()},
+			{RoleID: projARole.String(), ProjectID: projA.String()},
+			{RoleID: projBRole.String(), ProjectID: projB.String()},
+		}
+
+		cases := []struct {
+			name   string
+			grants []iam.Grant
+			want   int
+		}{
+			{"platform roles:assign alone is refused when agent also has project roles", assignGrant("role/*"), http.StatusForbidden},
+			{"platform + project A only is refused when agent also has project B role", assignGrant("role/*", "project/"+projA.String()+"/role/*"), http.StatusForbidden},
+			{"project A + project B without platform role is refused", assignGrant("project/"+projA.String()+"/role/*", "project/"+projB.String()+"/role/*"), http.StatusForbidden},
+			{"holding roles:assign across platform and all target projects is allowed", assignGrant("role/*", "project/"+projA.String()+"/role/*", "project/"+projB.String()+"/role/*"), http.StatusNoContent},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				userID := uuid.New()
+				store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{
+					{Type: "user", ID: userID.String()}: tc.grants,
+					targetPrincipal:                     targetGrants,
+				}}
+				gate := RequireHoldsPrincipalRoles(newFakeIAM(store), iam.PrincipalAgent, "agentId")
+				rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+agentID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), gate)
+				if rec.Code != tc.want {
+					t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
+				}
+			})
+		}
+	})
+
+	t.Run("nil authorizer and store lookup errors fail closed with 500", func(t *testing.T) {
+		userID := uuid.New()
+		targetID := uuid.New()
+
+		nilGate := RequireHoldsPrincipalRoles(nil, iam.PrincipalAgent, "agentId")
+		rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+targetID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), nilGate)
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("nil authorizer status = %d, want 500", rec.Code)
+		}
+
+		errGate := RequireHoldsPrincipalRoles(newFakeIAM(&fakeIAMStore{err: errors.New("db")}), iam.PrincipalAgent, "agentId")
+		rec, _ = serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+targetID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), errGate)
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("store error status = %d, want 500", rec.Code)
+		}
+	})
+}
