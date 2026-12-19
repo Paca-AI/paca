@@ -273,6 +273,8 @@ export interface Document {
 	source?: DocSource | null;
 	/** A locked managed copy changes only through a push from its repository. */
 	source_locked?: boolean;
+	/** Account that locked the document; unlocking or editing it needs that account or `docs:lock`. */
+	locked_by?: string;
 }
 
 /** The repository file a managed document copy comes from. */

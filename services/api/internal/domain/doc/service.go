@@ -111,6 +111,9 @@ type UpdateDocumentInput struct {
 	// Lock, when set, sets SourceLocked. Locking needs a source (the
 	// document's or this input's).
 	Lock *bool
+	// CanLift is set when the caller holds docs:lock on the document. With the
+	// locker, it is who may unlock a locked document or edit its content.
+	CanLift bool
 }
 
 // DocChange says which fields an UpdateDocument call actually changed.

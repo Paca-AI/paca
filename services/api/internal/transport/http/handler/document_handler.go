@@ -540,6 +540,7 @@ func (h *DocumentHandler) UpdateDocument(w http.ResponseWriter, r *http.Request)
 		UpdatedBy: updatedBy,
 		IfMatch:   ifMatch,
 		Lock:      req.SourceLocked,
+		CanLift:   h.principalCanLift(r, projectID, oldDoc),
 	})
 	if err != nil {
 		presenter.Error(w, r, h.withLastNote(r.Context(), projectID, docID, err))
@@ -555,6 +556,12 @@ func (h *DocumentHandler) UpdateDocument(w http.ResponseWriter, r *http.Request)
 	}
 
 	presenter.OK(w, r, dto.DocumentFromEntity(d))
+}
+
+// principalCanLift is canLiftLock for the request's caller.
+func (h *DocumentHandler) principalCanLift(r *http.Request, projectID uuid.UUID, d *docdom.Document) bool {
+	p, err := middleware.IAMPrincipalFrom(r)
+	return err == nil && h.canLiftLock(r.Context(), p, projectID, d)
 }
 
 // DeleteDocument handles DELETE /projects/:projectId/docs/:docId.

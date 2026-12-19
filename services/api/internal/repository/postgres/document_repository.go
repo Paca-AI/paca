@@ -48,6 +48,7 @@ type documentRecord struct {
 	// Source is NULL on documents created in Paca (migration 000089).
 	Source       *json.RawMessage `db:"source"`
 	SourceLocked bool             `db:"source_locked"`
+	LockedBy     *string          `db:"locked_by"`
 }
 
 type docSnapshotRecord struct {
@@ -135,6 +136,10 @@ func documentFromRecord(r documentRecord) *docdom.Document {
 	d.ContentHash = r.ContentHash
 	d.Source = sourceFromJSON(r.Source)
 	d.SourceLocked = r.SourceLocked
+	if r.LockedBy != nil {
+		id := uuid.MustParse(*r.LockedBy)
+		d.LockedBy = &id
+	}
 	if r.Content != nil {
 		d.Content = *r.Content
 	}
@@ -170,6 +175,10 @@ func documentToRecord(d *docdom.Document) documentRecord {
 	r.ContentHash = d.ContentHash
 	r.Source = sourceToJSON(d.Source)
 	r.SourceLocked = d.SourceLocked
+	if d.LockedBy != nil {
+		s := d.LockedBy.String()
+		r.LockedBy = &s
+	}
 	if d.Content != nil {
 		r.Content = &d.Content
 	}
@@ -461,10 +470,10 @@ func (r *DocumentRepository) DeleteFolder(ctx context.Context, id uuid.UUID) err
 // Document CRUD
 // =============================================================================
 
-const documentCols = `id, project_id, folder_id, view_id, title, content, content_hash, position, created_by, updated_by, created_at, updated_at, deleted_at, source, source_locked`
+const documentCols = `id, project_id, folder_id, view_id, title, content, content_hash, position, created_by, updated_by, created_at, updated_at, deleted_at, source, source_locked, locked_by`
 
 // documentTreeCols is documentCols without the (potentially large) body.
-const documentTreeCols = `id, project_id, folder_id, view_id, title, content_hash, position, created_by, updated_by, created_at, updated_at, deleted_at, source, source_locked`
+const documentTreeCols = `id, project_id, folder_id, view_id, title, content_hash, position, created_by, updated_by, created_at, updated_at, deleted_at, source, source_locked, locked_by`
 
 // ListDocuments returns one cursor-paginated page of a project's documents in
 // manual order (position, title, id), without their bodies. filter narrows by
@@ -687,11 +696,11 @@ func (r *DocumentRepository) CreateDocument(ctx context.Context, d *docdom.Docum
 func insertDocument(ctx context.Context, ex sqlx.ExecerContext, d *docdom.Document) error {
 	rec := documentToRecord(d)
 	_, err := ex.ExecContext(ctx, `
-		INSERT INTO documents (id, project_id, folder_id, title, content, content_hash, position, created_by, updated_by, created_at, updated_at, deleted_at, source, source_locked, content_text, view_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+		INSERT INTO documents (id, project_id, folder_id, title, content, content_hash, position, created_by, updated_by, created_at, updated_at, deleted_at, source, source_locked, content_text, view_id, locked_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
 		rec.ID, rec.ProjectID, rec.FolderID, rec.Title, rec.Content, rec.ContentHash,
 		rec.Position, rec.CreatedBy, rec.UpdatedBy, rec.CreatedAt, rec.UpdatedAt, rec.DeletedAt,
-		rec.Source, rec.SourceLocked, docdom.ContentText(d.Content), rec.ViewID,
+		rec.Source, rec.SourceLocked, docdom.ContentText(d.Content), rec.ViewID, rec.LockedBy,
 	)
 	return err
 }
@@ -755,10 +764,10 @@ func updateDocumentLocked(ctx context.Context, tx *sqlx.Tx, id uuid.UUID, decide
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE documents SET folder_id=$1, title=$2, content=$3, content_hash=$4, position=$5, updated_by=$6, updated_at=$7,
-			source=$9, source_locked=$10, content_text=$11
+			source=$9, source_locked=$10, content_text=$11, locked_by=$12
 		WHERE id=$8 AND deleted_at IS NULL`,
 		out.FolderID, out.Title, out.Content, out.ContentHash, out.Position, out.UpdatedBy, out.UpdatedAt, out.ID,
-		out.Source, out.SourceLocked, docdom.ContentText(current.Content),
+		out.Source, out.SourceLocked, docdom.ContentText(current.Content), out.LockedBy,
 	); err != nil {
 		return nil, err
 	}
