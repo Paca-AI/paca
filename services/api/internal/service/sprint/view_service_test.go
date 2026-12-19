@@ -1931,6 +1931,10 @@ func TestViewService_BulkMoveTasks_WrongProject_ReturnsNotFound(t *testing.T) {
 	}
 }
 
+func (permissiveTaskRepo) ListTaskView(_ context.Context, _ uuid.UUID, _ taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return nil, nil
+}
+
 func (permissiveTaskRepo) ListGroupColumns(_ context.Context, _ uuid.UUID, _ taskdom.TaskFilter, _, _ string) ([]taskdom.GroupColumn, error) {
 	return nil, nil
 }

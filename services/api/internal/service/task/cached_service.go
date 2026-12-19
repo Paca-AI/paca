@@ -260,6 +260,11 @@ func (c *CachedService) ListGroupColumns(ctx context.Context, projectID uuid.UUI
 	return c.svc.ListGroupColumns(ctx, projectID, filter, by)
 }
 
+// ListTaskView delegates to the underlying service without caching.
+func (c *CachedService) ListTaskView(ctx context.Context, projectID uuid.UUID, q taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return c.svc.ListTaskView(ctx, projectID, q)
+}
+
 // ListDistinctTags delegates to the underlying service without caching.
 func (c *CachedService) ListDistinctTags(ctx context.Context, projectID uuid.UUID) ([]string, error) {
 	return c.svc.ListDistinctTags(ctx, projectID)

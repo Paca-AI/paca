@@ -554,6 +554,12 @@ func (s *Service) ListDistinctTags(ctx context.Context, projectID uuid.UUID) ([]
 	return s.repo.ListDistinctTags(ctx, projectID)
 }
 
+// ListTaskView returns a view's cells. The dimensions' custom field types are
+// resolved by the caller, as for ListTasks' group.
+func (s *Service) ListTaskView(ctx context.Context, projectID uuid.UUID, q taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return s.repo.ListTaskView(ctx, projectID, q)
+}
+
 // ListGroupColumns returns the columns of a group-by dimension — see
 // taskdom.Repository.ListGroupColumns. by is one of the taskdom.GroupBy*
 // dimensions with data-derived columns (tags, assignee, reporter) or the key of

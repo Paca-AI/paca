@@ -40,6 +40,8 @@ type fakeTaskSvc struct {
 	lastAssignedMemberIDs []uuid.UUID
 	lastWaitingProjectIDs []uuid.UUID
 	lastColumnsBy         string
+	lastView              taskdom.ViewQuery
+	viewCells             []taskdom.ViewCell
 	tags                  []string
 }
 
@@ -578,6 +580,7 @@ func buildTaskHandlerRouterWithActivity(svc *fakeTaskSvc, actSvc *fakeActivitySv
 		r.Get("/tasks", h.ListTasks)
 		r.Get("/tasks/count", h.CountTasks)
 		r.Get("/tasks/columns", h.ListTaskColumns)
+		r.Get("/tasks/view", h.GetTaskView)
 		r.Get("/tasks/tags", h.ListTags)
 		r.Post("/tasks", h.CreateTask)
 		r.Post("/tasks/bulk-update", h.BulkUpdateTasks)
@@ -2456,6 +2459,11 @@ func TestTaskHandler_CreateTask_ReporterFromOtherProjectReturns400(t *testing.T)
 	}
 }
 
+func (f *fakeTaskSvc) ListTaskView(_ context.Context, _ uuid.UUID, q taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	f.lastView = q
+	return f.viewCells, nil
+}
+
 func (f *fakeTaskSvc) ListGroupColumns(_ context.Context, _ uuid.UUID, filter taskdom.TaskFilter, by string) ([]taskdom.GroupColumn, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -2490,6 +2498,62 @@ func TestTaskHandler_ListTasks_ParsesGroup(t *testing.T) {
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("%s: expected 400, got %d: %s", q, w.Code, w.Body.String())
 		}
+	}
+}
+
+func TestTaskHandler_GetTaskView(t *testing.T) {
+	svc := newFakeTaskSvc()
+	first := &taskdom.Task{ID: uuid.New(), Title: "first", CreatedAt: time.Now()}
+	other := &taskdom.Task{ID: uuid.New(), Title: "other", CreatedAt: time.Now()}
+	svc.viewCells = []taskdom.ViewCell{
+		{Column: "c1", Swimlane: "1", Tasks: []*taskdom.Task{first}, Total: 3, FieldSum: 5},
+		{Column: "c1", Swimlane: "2", Tasks: []*taskdom.Task{other}, Total: 1, FieldSum: 2},
+	}
+	r := buildTaskHandlerRouter(svc)
+	projectID := uuid.New()
+	limits := url.QueryEscape(`[{"column":"c1","swimlane":"1","limit":5000}]`)
+
+	w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks/view?swimlane_by=importance&limit=1&sum_field=story_points&search=x&cell_limits=%s", projectID, limits), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	q := svc.lastView
+	if q.Column.By != "status" || q.Swimlane == nil || q.Swimlane.By != "importance" || q.Limit != 1 ||
+		q.SumField != "story_points" || q.Filter.Search == nil || q.Filter.Lane != nil || q.ColumnKeys != nil {
+		t.Fatalf("unexpected query %+v", q)
+	}
+	if got := q.CellLimits[taskdom.ViewCellKey{Column: "c1", Swimlane: "1"}]; got != 1000 {
+		t.Errorf("cell limit = %d, want it capped at 1000", got)
+	}
+	body := w.Body.String()
+	for _, want := range []string{`"key":"c1","total":4,"field_sum":7`, `"title":"first"`, `"title":"other"`, `"truncated":false`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body lacks %s: %s", want, body)
+		}
+	}
+	// Only the cell with more tasks than it returned has a next page.
+	if n := strings.Count(body, `"next_cursor":null`); n != 1 {
+		t.Errorf("cells without a next page = %d, want 1: %s", n, body)
+	}
+
+	for _, bad := range []string{"limit=0", "limit=201", "column_by=nope", "swimlane_by=nope", "cell_limits=x", "view_id=x"} {
+		w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks/view?%s", projectID, bad), nil)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%q: expected 400, got %d: %s", bad, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestTaskHandler_GetTaskView_DataColumns(t *testing.T) {
+	svc := newFakeTaskSvc()
+	r := buildTaskHandlerRouter(svc)
+
+	w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks/view?column_by=tags", uuid.New()), nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"key":"a"`) {
+		t.Fatalf("got %d %s", w.Code, w.Body.String())
+	}
+	if keys := svc.lastView.ColumnKeys; len(keys) < 2 || keys[0] != "__none" || keys[1] != "a" {
+		t.Errorf("column keys = %v, want the listed columns and __none", keys)
 	}
 }
 

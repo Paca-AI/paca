@@ -171,6 +171,56 @@ type TaskRepository interface {
 	// GroupKey* sentinel can't be told apart from "no value" when selected.
 	// by and fieldType are as in TaskGroup.
 	ListGroupColumns(ctx context.Context, projectID uuid.UUID, filter TaskFilter, by, fieldType string) ([]GroupColumn, error)
+	// ListTaskView returns the non-empty column × swimlane cells of a view. A
+	// task with several values of the column dimension is in each of those
+	// columns; in the swimlane dimension it is only in the lane of its first
+	// value (the one TaskFilter.Lane selects).
+	ListTaskView(ctx context.Context, projectID uuid.UUID, q ViewQuery) ([]ViewCell, error)
+}
+
+// ViewDimension is one axis (columns or swimlanes) of a task view.
+type ViewDimension struct {
+	By string
+	// FieldType is the custom field's type when By names a custom field, as in
+	// TaskGroup.FieldType.
+	FieldType string
+}
+
+// ViewCellKey names one cell of a task view. Swimlane is ViewNoSwimlane when
+// the view has no swimlanes.
+type ViewCellKey struct {
+	Column   string
+	Swimlane string
+}
+
+// ViewNoSwimlane is the swimlane key of every cell of a view without
+// swimlanes.
+const ViewNoSwimlane = "__all"
+
+// ViewQuery asks for the first tasks of every column × swimlane cell.
+type ViewQuery struct {
+	Filter   TaskFilter
+	Sort     TaskSort
+	Column   ViewDimension
+	Swimlane *ViewDimension
+	// ColumnKeys, when non-nil, keeps only the cells of these columns.
+	ColumnKeys []string
+	// Limit is how many tasks a cell returns, unless CellLimits names it.
+	Limit      int
+	CellLimits map[ViewCellKey]int
+	// SumField is "story_points" or a numeric custom field key; "" sums nothing.
+	SumField string
+}
+
+// ViewCell is the first tasks of one non-empty cell, in the view's order.
+type ViewCell struct {
+	Column   string
+	Swimlane string
+	Tasks    []*Task
+	// Total counts every task of the cell; FieldSum sums ViewQuery.SumField
+	// over them.
+	Total    int64
+	FieldSum float64
 }
 
 // TaskSort carries resolved sort configuration for ListTasks.
@@ -196,6 +246,10 @@ const (
 
 // TaskFilter carries optional criteria for listing tasks.
 type TaskFilter struct {
+	// Lane narrows the listing to one swimlane of a view (see
+	// Repository.ListTaskView). Unlike Group, a task with several values is
+	// only in the lane of its first one.
+	Lane         *TaskGroup
 	SprintID     *uuid.UUID  // single-value compat; ignored when SprintIDs is non-empty
 	SprintIDs    []uuid.UUID // multi-value; takes priority over SprintID and BacklogOnly
 	StatusID     *uuid.UUID  // single-value compat; ignored when StatusIDs is non-empty

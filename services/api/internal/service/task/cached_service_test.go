@@ -676,6 +676,10 @@ func TestCachedTask_SumTaskField_DelegatesToUnderlying(t *testing.T) {
 	}
 }
 
+func (s *stubTaskSvc) ListTaskView(_ context.Context, _ uuid.UUID, _ taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return nil, nil
+}
+
 func (s *stubTaskSvc) ListGroupColumns(_ context.Context, _ uuid.UUID, _ taskdom.TaskFilter, _ string) ([]taskdom.GroupColumn, error) {
 	return nil, nil
 }

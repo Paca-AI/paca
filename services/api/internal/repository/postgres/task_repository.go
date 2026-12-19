@@ -691,6 +691,7 @@ func applyTaskFilter(b *queryBuilder, filter taskdom.TaskFilter) {
 
 	applyCustomFieldFilters(b, filter.CustomFieldFilters)
 	applyTaskGroup(b, filter.Group)
+	applyTaskLane(b, filter.Lane)
 }
 
 // decimalKeyRe is the decimal grammar customFieldNumericExpr accepts, so a
@@ -2125,7 +2126,7 @@ func (r *TaskRepository) attachAssigneeIDs(ctx context.Context, tasks []*taskdom
 	}
 	var rows []assigneeRow
 	query := `SELECT task_id, member_id FROM task_assignees WHERE task_id IN (` +
-		strings.Join(placeholders, ",") + `) ORDER BY assigned_at ASC`
+		strings.Join(placeholders, ",") + `) ORDER BY assigned_at ASC, member_id ASC`
 	if err := r.db.SelectContext(ctx, &rows, query, args...); err != nil {
 		return fmt.Errorf("task repo: attach assignees: %w", err)
 	}
