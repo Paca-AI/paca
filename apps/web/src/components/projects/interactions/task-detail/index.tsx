@@ -66,8 +66,8 @@ export function TaskDetailModal({
 	taskIdPrefix: taskIdPrefixProp = "",
 	mode = "modal",
 	canEdit = true,
-	canDelete = canEdit,
-	canComment = canEdit,
+	canDelete,
+	canComment,
 }: TaskDetailModalProps) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();

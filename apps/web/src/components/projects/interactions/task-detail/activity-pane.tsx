@@ -33,14 +33,14 @@ interface TaskActivityPaneProps {
 	projectId: string;
 	taskId: string;
 	canEdit?: boolean;
-	canComment?: boolean;
+	canComment: boolean;
 }
 
 export function TaskActivityPane({
 	projectId,
 	taskId,
 	canEdit = true,
-	canComment = canEdit,
+	canComment,
 }: TaskActivityPaneProps) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
