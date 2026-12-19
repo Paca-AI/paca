@@ -1585,7 +1585,8 @@ func isSQLIdentToken(t sqlToken) bool {
 }
 
 // isFromListTerminator reports whether t terminates a FROM or USING table list
-// when encountered at top-level delimiter depth.
+// when encountered at top-level delimiter depth. Only PostgreSQL reserved
+// keywords that cannot be used as unquoted table aliases are listed here.
 func isFromListTerminator(t sqlToken) bool {
 	if t.kind == sqlTokSemicolon {
 		return true
@@ -1596,7 +1597,7 @@ func isFromListTerminator(t sqlToken) bool {
 	switch t.text {
 	case "where", "group", "order", "having", "limit", "offset",
 		"returning", "union", "except", "intersect", "window",
-		"fetch", "for", "into", "set", "values":
+		"fetch", "for", "into":
 		return true
 	default:
 		return false
@@ -1627,7 +1628,7 @@ func isOnlyModifier(toks []sqlToken, i int) bool {
 		return false
 	}
 	switch next.text {
-	case "as", "join", "on", "using", "inner", "left", "right", "full", "outer", "cross", "natural":
+	case "as", "set", "join", "on", "using", "inner", "left", "right", "full", "outer", "cross", "natural":
 		return false
 	}
 	return true
@@ -1732,6 +1733,36 @@ func scanFromUsingList(toks []sqlToken, start int) []tableRef {
 	return refs
 }
 
+// parenGroupHasJoinOrOnly reports whether the balanced "(...)" group starting
+// at toks[openIdx] contains a JOIN or ONLY keyword, distinguishing a
+// parenthesized table reference (e.g. "DELETE ... USING (a JOIN b ON true)")
+// from a JOIN ... USING (col1, col2) column list.
+func parenGroupHasJoinOrOnly(toks []sqlToken, openIdx int) bool {
+	if openIdx >= len(toks) || toks[openIdx].kind != sqlTokOther || toks[openIdx].text != "(" {
+		return false
+	}
+	depth := 0
+	for i := openIdx; i < len(toks); i++ {
+		t := toks[i]
+		if t.kind == sqlTokOther {
+			switch t.text {
+			case "(":
+				depth++
+			case ")":
+				depth--
+				if depth == 0 {
+					return false
+				}
+			}
+			continue
+		}
+		if t.kind == sqlTokWord && (t.text == "join" || t.text == "only") {
+			return true
+		}
+	}
+	return false
+}
+
 // referencedTablesFromTokens extracts every (schema, table) reference from a
 // lexed SQL token stream: every FROM/JOIN/INTO/USING target, every UPDATE
 // target, every TABLE shorthand reference, and every comma-separated table in
@@ -1752,8 +1783,11 @@ func referencedTablesFromTokens(toks []sqlToken) []tableRef {
 			}
 			refs = append(refs, scanFromUsingList(toks, i+1)...)
 		case "using":
-			if ref, ok := extractTableRefAt(toks, i+1); ok {
-				refs = append(refs, ref)
+			isParen := i+1 < len(toks) && toks[i+1].kind == sqlTokOther && toks[i+1].text == "("
+			if !isParen || parenGroupHasJoinOrOnly(toks, i+1) {
+				if ref, ok := extractTableRefAt(toks, i+1); ok {
+					refs = append(refs, ref)
+				}
 			}
 			refs = append(refs, scanFromUsingList(toks, i+1)...)
 		case "join", "into", "update", "table":

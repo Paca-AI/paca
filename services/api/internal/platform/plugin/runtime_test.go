@@ -615,11 +615,22 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 			"SELECT c.email FROM tasks t JOIN projects p USING (id), plugin_data_com_paca_b.customers c",
 			"SELECT c.email FROM (tasks t JOIN projects p ON true), ONLY (plugin_data_com_paca_b.customers) c",
 			"SELECT c.email FROM (SELECT 1 FROM tasks WHERE id = 1) s, plugin_data_com_paca_b.customers c",
+			"SELECT c.email FROM tasks AS set, plugin_data_com_paca_b.customers c",
+			"SELECT c.email FROM tasks AS values, plugin_data_com_paca_b.customers c",
+			"SELECT c.email FROM tasks set, plugin_data_com_paca_b.customers c",
+			"SELECT c.email FROM tasks values, plugin_data_com_paca_b.customers c",
 		} {
 			got := rtForeign.sensitiveColumnsForQuery(callerPlugin("com.paca.a"), sql)
 			if _, ok := got["email"]; !ok {
 				t.Fatalf("expected customers.email redacted for %q, got %v", sql, got)
 			}
+		}
+	})
+
+	t.Run("JOIN USING column list is not mistaken for a table reference", func(t *testing.T) {
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), "SELECT id FROM tasks JOIN projects USING (users)")
+		if len(got) != 0 {
+			t.Fatalf("expected no sensitive columns for JOIN USING column named users, got %v", got)
 		}
 	})
 
@@ -697,6 +708,9 @@ func TestCheckWriteAllowed(t *testing.T) {
 		{"UPDATE FROM comma foreign sensitive table after parenthesized JOIN is blocked", callerPlugin("com.paca.a"), "UPDATE my_table SET note = c.email FROM (tasks t JOIN projects p ON true), plugin_data_com_paca_b.customers c", true},
 		{"DELETE USING comma foreign sensitive table after parenthesized JOIN is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING (tasks t JOIN projects p ON true), plugin_data_com_paca_b.customers c", true},
 		{"DELETE USING comma ONLY (users) after parenthesized JOIN is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING (tasks t JOIN projects p ON true), ONLY (users) u", true},
+		{"INSERT SELECT comma users after AS set alias is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table SELECT password_hash FROM tasks AS set, users", true},
+		{"INSERT SELECT comma users after AS values alias is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table SELECT password_hash FROM tasks AS values, users", true},
+		{"JOIN USING column named users is not misclassified as table", callerPlugin("com.paca.a"), "UPDATE my_table SET title = p.name FROM tasks t JOIN projects p USING (users)", false},
 	}
 
 	for _, tc := range cases {
