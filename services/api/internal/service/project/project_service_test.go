@@ -740,3 +740,87 @@ func TestCreate_PrefixRetryStops(t *testing.T) {
 		t.Fatalf("canceled: %v attempts=%v", err, repo.attempts)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Pages setting validation
+// ---------------------------------------------------------------------------
+
+func TestCreate_ValidPagesSettingIsStored(t *testing.T) {
+	svc := New(newFakeProjectRepo(), nil, nil)
+
+	p, err := svc.Create(context.Background(), projectdom.CreateProjectInput{
+		Name:     "My Project",
+		Settings: map[string]any{"pages": map[string]any{"hidden": []any{"timeline", "sprints"}}, "theme": "dark"},
+	})
+	if err != nil {
+		t.Fatalf("Create error: %v", err)
+	}
+	pages, ok := p.Settings["pages"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected pages to be stored, got %#v", p.Settings)
+	}
+	if hidden, _ := pages["hidden"].([]any); len(hidden) != 2 {
+		t.Errorf("expected two hidden pages, got %#v", pages["hidden"])
+	}
+	if p.Settings["theme"] != "dark" {
+		t.Errorf("expected other settings keys to be kept, got %#v", p.Settings)
+	}
+}
+
+func TestCreate_InvalidPagesSettingReturnsError(t *testing.T) {
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	_, err := svc.Create(context.Background(), projectdom.CreateProjectInput{
+		Name:     "My Project",
+		Settings: map[string]any{"pages": map[string]any{"hidden": []any{"board"}}},
+	})
+	if !errors.Is(err, projectdom.ErrSettingsInvalid) {
+		t.Fatalf("expected ErrSettingsInvalid, got %v", err)
+	}
+	if len(repo.projects) != 0 {
+		t.Errorf("expected no project to be created, got %d", len(repo.projects))
+	}
+}
+
+func TestUpdate_ValidPagesSettingIsStored(t *testing.T) {
+	ctx := context.Background()
+	svc := New(newFakeProjectRepo(), nil, nil)
+	p, _ := svc.Create(ctx, projectdom.CreateProjectInput{Name: "MyProj"})
+
+	updated, err := svc.Update(ctx, p.ID, projectdom.UpdateProjectInput{
+		Settings: map[string]any{"pages": map[string]any{"hidden": []any{}}},
+	})
+	if err != nil {
+		t.Fatalf("Update error: %v", err)
+	}
+	if _, ok := updated.Settings["pages"]; !ok {
+		t.Errorf("expected pages to be stored, got %#v", updated.Settings)
+	}
+}
+
+func TestUpdate_InvalidPagesSettingLeavesProjectUnchanged(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+	p, _ := svc.Create(ctx, projectdom.CreateProjectInput{
+		Name:     "MyProj",
+		Settings: map[string]any{"pages": map[string]any{"hidden": []any{"docs"}}},
+	})
+
+	_, err := svc.Update(ctx, p.ID, projectdom.UpdateProjectInput{
+		Name:     "Renamed",
+		Settings: map[string]any{"pages": map[string]any{"hidden": []any{"docs", "docs"}}},
+	})
+	if !errors.Is(err, projectdom.ErrSettingsInvalid) {
+		t.Fatalf("expected ErrSettingsInvalid, got %v", err)
+	}
+	stored, _ := repo.FindByID(ctx, p.ID)
+	if stored.Name != "MyProj" {
+		t.Errorf("expected name unchanged, got %q", stored.Name)
+	}
+	hidden := stored.Settings["pages"].(map[string]any)["hidden"].([]any)
+	if len(hidden) != 1 {
+		t.Errorf("expected stored settings unchanged, got %#v", stored.Settings)
+	}
+}

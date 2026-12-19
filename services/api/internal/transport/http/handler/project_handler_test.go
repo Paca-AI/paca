@@ -1248,3 +1248,46 @@ func TestListProjects_JudgesRealPrincipalKind(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateProject_InvalidPagesSetting(t *testing.T) {
+	projID := uuid.New()
+	r := newProjectRouter(&mockProjectSvc{
+		// The real validator runs on what the handler decoded from JSON.
+		update: func(_ context.Context, _ uuid.UUID, in projectdom.UpdateProjectInput) (*projectdom.Project, error) {
+			if err := projectdom.ValidatePagesSettings(in.Settings); err != nil {
+				return nil, err
+			}
+			return &projectdom.Project{ID: projID}, nil
+		},
+	})
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/admin/projects/%s", projID),
+		jsonBody(t, map[string]any{"settings": map[string]any{"pages": map[string]any{"hidden": []string{"timeline", "board"}}}}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `pages.hidden[1] \"board\" is not a page ID`) {
+		t.Fatalf("expected the error to name the bad entry, got %s", w.Body.String())
+	}
+	if code := errorCode(t, w); code != "PROJECT_SETTINGS_INVALID" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestUpdateProject_ValidPagesSetting(t *testing.T) {
+	projID := uuid.New()
+	r := newProjectRouter(&mockProjectSvc{
+		update: func(_ context.Context, _ uuid.UUID, in projectdom.UpdateProjectInput) (*projectdom.Project, error) {
+			if err := projectdom.ValidatePagesSettings(in.Settings); err != nil {
+				return nil, err
+			}
+			return &projectdom.Project{ID: projID, Settings: in.Settings}, nil
+		},
+	})
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/admin/projects/%s", projID),
+		jsonBody(t, map[string]any{"settings": map[string]any{"pages": map[string]any{"hidden": []string{"timeline", "sprints"}}}}))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+}

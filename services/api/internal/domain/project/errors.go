@@ -19,4 +19,8 @@ var (
 	// invited; a project-scoped agent already belongs to exactly one
 	// project by construction.
 	ErrAgentNotInvitable = errors.New("project: only global agents can be invited into a project")
+	// ErrSettingsInvalid is returned when a validated key of the free-form
+	// Project.Settings map (see ValidatePagesSettings) has the wrong shape.
+	// The wrapped message names the offending path.
+	ErrSettingsInvalid = errors.New("project: invalid settings")
 )
