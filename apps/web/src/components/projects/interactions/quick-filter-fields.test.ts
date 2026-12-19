@@ -75,6 +75,14 @@ describe("quickFilterFieldOptions", () => {
 		]);
 		expect(options.at(-1)?.label).toBe("Team");
 	});
+
+	it("leaves the sprint out for a user who may not read the sprints", () => {
+		const t = ((key: string) => key) as never;
+		const keys = (canReadSprints: boolean) =>
+			quickFilterFieldOptions([], t, { canReadSprints }).map((o) => o.key);
+		expect(keys(false)).not.toContain("sprint");
+		expect(keys(false)).toEqual(keys(true).filter((key) => key !== "sprint"));
+	});
 });
 
 describe("visibleQuickFilters", () => {
@@ -159,6 +167,15 @@ describe("availableQuickFilterFields", () => {
 		expect(
 			availableQuickFilterFields(everything, { ...backlog, columnBy: "team" }),
 		).not.toContain("cf:team");
+	});
+
+	it("leaves out sprint for a user who may not read the sprints", () => {
+		expect(
+			availableQuickFilterFields(everything, {
+				...backlog,
+				canReadSprints: false,
+			}),
+		).not.toContain("sprint");
 	});
 
 	it("keeps sprint on the backlog and the timeline, but not on a sprint page", () => {
