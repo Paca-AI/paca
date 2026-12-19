@@ -7,6 +7,10 @@ import { BlockNoteView } from "@blocknote/shadcn";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import { matchAnnotationLinkOnly } from "@/lib/annotation-link";
+import {
+	resolveMediaUrl,
+	uploadTaskAttachment,
+} from "@/lib/attachment-file-handlers";
 import { createAnnotationPasteHandler } from "./blocknote-annotation-paste-handler";
 import { CustomSideMenu } from "./blocknote-custom-side-menu";
 import { customSchema } from "./blocknote-schema";
@@ -26,13 +30,16 @@ interface CommentEditorProps {
 	/** Called with the trimmed document after every edit (see getBlocks). */
 	onChange?: (blocks: unknown[]) => void;
 	projectId?: string | null;
+	/** When set, files and images added to the comment are stored as
+	 *  attachments of this task. */
+	attachmentTaskId?: string | null;
 }
 
 export const CommentEditor = forwardRef<
 	CommentEditorHandle,
 	CommentEditorProps
 >(function CommentEditor(
-	{ initialBlocks, onSubmit, onChange, projectId },
+	{ initialBlocks, onSubmit, onChange, projectId, attachmentTaskId },
 	ref,
 ) {
 	const { resolvedMode } = useThemeMode();
@@ -41,6 +48,12 @@ export const CommentEditor = forwardRef<
 	const editor = useCreateBlockNote({
 		schema: customSchema,
 		pasteHandler: createAnnotationPasteHandler(),
+		resolveFileUrl: resolveMediaUrl,
+		...(projectId &&
+			attachmentTaskId && {
+				uploadFile: (file: File) =>
+					uploadTaskAttachment(projectId, attachmentTaskId, file),
+			}),
 		initialContent:
 			initialBlocks && initialBlocks.length > 0
 				? (initialBlocks as PartialBlock[])
@@ -108,6 +121,7 @@ export function CommentDisplay({ blocks }: CommentDisplayProps) {
 	const editor = useCreateBlockNote({
 		schema: customSchema,
 		extensions: [TaskReferenceExtension],
+		resolveFileUrl: resolveMediaUrl,
 		trailingBlock: false,
 	});
 
