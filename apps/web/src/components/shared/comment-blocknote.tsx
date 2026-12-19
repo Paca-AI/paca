@@ -173,6 +173,14 @@ export function blocksToText(blocks: unknown[]): string {
 	return parts.join(" ");
 }
 
+// getBlocks trims trailing empty blocks, so any block left (text, image,
+// file, annotation card...) is content worth sending.
+export function hasSendableContent(
+	blocks: unknown[] | null | undefined,
+): blocks is unknown[] {
+	return Array.isArray(blocks) && blocks.length > 0;
+}
+
 export function isBlocksContent(content: unknown): content is unknown[] {
 	return Array.isArray(content);
 }

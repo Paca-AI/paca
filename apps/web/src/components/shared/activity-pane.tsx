@@ -38,6 +38,7 @@ import {
 import { AskQuestionCard } from "@/components/shared/ask-question-card";
 import {
 	blocksToText,
+	hasSendableContent,
 	CommentDisplay,
 	CommentEditor,
 	type CommentEditorHandle,
@@ -386,9 +387,7 @@ export function ActivityPane<T extends ActivityEntry>({
 
 	const handleSend = () => {
 		const blocks = editorRef.current?.getBlocks();
-		if (!blocks || blocks.length === 0) return;
-		const text = blocksToText(blocks).trim();
-		if (!text) return;
+		if (!hasSendableContent(blocks)) return;
 		if (editingCommentId && updateComment) {
 			updateMutation.mutate({ commentId: editingCommentId, blocks });
 		} else {
