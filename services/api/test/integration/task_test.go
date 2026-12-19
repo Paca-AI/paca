@@ -4215,6 +4215,10 @@ func taskListItemIDs(t *testing.T, body []byte) []string {
 	return ids
 }
 
+func (r *fakeTaskRepo) ListTaskView(_ context.Context, _ uuid.UUID, _ taskdom.ViewQuery) ([]taskdom.ViewCell, error) {
+	return nil, nil
+}
+
 func (r *fakeTaskRepo) ListGroupColumns(_ context.Context, _ uuid.UUID, _ taskdom.TaskFilter, _, _ string) ([]taskdom.GroupColumn, error) {
 	return nil, nil
 }

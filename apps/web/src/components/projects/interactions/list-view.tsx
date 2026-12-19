@@ -22,6 +22,7 @@ import {
 	resolveSubtaskMode,
 	useSubtaskExpansion,
 } from "./use-subtask-expansion";
+import type { CellPagination } from "./use-task-view";
 import {
 	applyStatusFilterToColumnDefs,
 	type ColumnGroupDef,
@@ -97,6 +98,8 @@ export interface ListViewProps {
 			onLoadMore: () => void;
 			totalCount?: number;
 			fieldSum?: number;
+			/** With swimlanes, each band pages on its own. */
+			lanes?: Record<string, CellPagination>;
 		}
 	>;
 }

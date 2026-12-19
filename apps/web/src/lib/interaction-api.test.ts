@@ -23,12 +23,12 @@ import {
 	createTask,
 	deleteTask,
 	getTask,
+	getTaskView,
 	layoutToViewType,
 	listAllTasks,
 	listSprints,
 	listSprintTasks,
 	listSubtasks,
-	listTaskColumns,
 	SUBTASKS_PAGE_SIZE,
 	subtasksInfiniteQueryOptions,
 	type Task,
@@ -366,23 +366,42 @@ describe("interaction-api", () => {
 			expect(config.params?.group_key).toBe("__none");
 		});
 
-		it("lists a dimension's columns with the view's filters but no paging or group", async () => {
-			mockGet.mockResolvedValueOnce(
-				ok({ columns: [{ key: "a", label: "a", count: 2 }], truncated: true }),
-			);
-			const cols = await listTaskColumns(PROJECT_ID, "tags", {
-				pageSize: 5,
-				search: "x",
-				groupBy: "tags",
-				groupKey: "a",
+		it("sends a swimlane with its key", async () => {
+			mockGet.mockResolvedValueOnce(ok({ items: [] }));
+			await listAllTasks(PROJECT_ID, {
+				swimlaneBy: "importance",
+				swimlaneKey: "2",
 			});
-			expect(cols).toEqual({
-				columns: [{ key: "a", label: "a", count: 2 }],
-				truncated: true,
-			});
+			const [, config] = mockGet.mock.calls[0];
+			expect(config.params?.swimlane_by).toBe("importance");
+			expect(config.params?.swimlane_key).toBe("2");
+		});
+
+		it("loads a view in one request, with its cells' depths", async () => {
+			const view = {
+				columns: [],
+				swimlanes: [],
+				cells: [],
+				truncated: false,
+			};
+			mockGet.mockResolvedValueOnce(ok(view));
+			const limits = [{ column: "a", swimlane: "__all", limit: 30 }];
+			await expect(
+				getTaskView(
+					PROJECT_ID,
+					{ columnBy: "tags", limit: 5, search: "x" },
+					limits,
+				),
+			).resolves.toEqual(view);
 			const [url, config] = mockGet.mock.calls[0];
-			expect(url).toBe(`/projects/${PROJECT_ID}/tasks/columns`);
-			expect(config.params).toEqual({ search: "x", column_by: "tags" });
+			expect(url).toBe(`/projects/${PROJECT_ID}/tasks/view`);
+			expect(config.params).toEqual({
+				include: "assignees,reporter",
+				search: "x",
+				column_by: "tags",
+				limit: 5,
+				cell_limits: JSON.stringify(limits),
+			});
 		});
 	});
 

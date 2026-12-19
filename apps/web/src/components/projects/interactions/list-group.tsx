@@ -38,6 +38,7 @@ import { SubtaskRows } from "./subtask-rows";
 import { TaskContextMenu } from "./task-context-menu";
 import { getRowColConfig, TaskRow } from "./task-row";
 import { setSelectionDragImage } from "./task-selection";
+import type { CellPagination } from "./use-task-view";
 import {
 	buildColumnDropUpdate,
 	type ColumnGroupDef,
@@ -119,10 +120,9 @@ export interface ListGroupProps {
 	onDeleteTask?: (taskId: string) => void;
 	projectId: string;
 	onCollapseChange?: (collapsed: boolean) => void;
-	groupPagination?: {
-		hasMore: boolean;
-		isLoadingMore: boolean;
-		onLoadMore: () => void;
+	groupPagination?: CellPagination & {
+		/** With swimlanes, each band pages on its own. */
+		lanes?: Record<string, CellPagination>;
 	};
 	/** Total task count from the API, used in place of tasks.length in the header badge */
 	totalCount?: number;
@@ -827,18 +827,19 @@ export function ListGroup({
 		groupDef.key !== "__none" &&
 		(isStatusGrouping || !!extraCreateFields);
 
-	const viewMoreButton = groupPagination?.hasMore ? (
-		<button
-			type="button"
-			onClick={groupPagination.onLoadMore}
-			disabled={groupPagination.isLoadingMore}
-			className="flex w-full items-center justify-center border-t border-border/50 py-2 text-xs font-medium text-muted-foreground/90 hover:text-primary hover:bg-primary/5 transition-all duration-150 disabled:opacity-50"
-		>
-			{groupPagination.isLoadingMore
-				? t("board.listGroup.loading")
-				: t("board.listGroup.viewMore")}
-		</button>
-	) : null;
+	const renderViewMore = (page: CellPagination | undefined) =>
+		page?.hasMore ? (
+			<button
+				type="button"
+				onClick={page.onLoadMore}
+				disabled={page.isLoadingMore}
+				className="flex w-full items-center justify-center border-t border-border/50 py-2 text-xs font-medium text-muted-foreground/90 hover:text-primary hover:bg-primary/5 transition-all duration-150 disabled:opacity-50"
+			>
+				{page.isLoadingMore
+					? t("board.listGroup.loading")
+					: t("board.listGroup.viewMore")}
+			</button>
+		) : null;
 
 	// ── Render ────────────────────────────────────────────────────────────────
 
@@ -1019,6 +1020,8 @@ export function ListGroup({
 												swimDef.key,
 										);
 
+							const lanePage = groupPagination?.lanes?.[swimDef.key];
+
 							const handleSwimBandDragOver = (e: React.DragEvent) => {
 								if (!isDraggable || swimDef.key === "__all") return;
 								e.preventDefault();
@@ -1085,7 +1088,7 @@ export function ListGroup({
 									{/* Column headers shown once for the first band */}
 									{swimDef.key === (swimlaneDefs[0]?.key ?? "__all") &&
 										columnHeaders}
-									{laneTasks.length === 0 && !groupPagination?.hasMore ? (
+									{laneTasks.length === 0 && !lanePage?.hasMore ? (
 										<div className="flex flex-col items-center py-5 text-muted-foreground/90">
 											<p className="text-sm font-medium">
 												{t("board.listGroup.noTasks")}
@@ -1097,13 +1100,16 @@ export function ListGroup({
 										)
 									)}
 									{renderGap(`${groupDef.key}|${swimDef.key}`, null)}
+									{lanePage?.hasMore && (
+										<div {...{ [DRAG_SHIFT_ATTR]: true }}>
+											{renderViewMore(lanePage)}
+										</div>
+									)}
 								</div>
 							);
 						})}
 
 						<div {...{ [DRAG_SHIFT_ATTR]: true }}>
-							{viewMoreButton}
-
 							{/* Add task button after all swimlane bands */}
 							{showAddTask && (
 								<AddTaskRow
@@ -1130,7 +1136,7 @@ export function ListGroup({
 						)}
 						{renderGap(`${groupDef.key}|`, null)}
 						<div {...{ [DRAG_SHIFT_ATTR]: true }}>
-							{viewMoreButton}
+							{renderViewMore(groupPagination)}
 
 							{showAddTask && (
 								<AddTaskRow

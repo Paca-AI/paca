@@ -42,6 +42,7 @@ import {
 import { GroupSelectionCheckbox } from "./selection-checkbox";
 import { TaskCard } from "./task-card";
 import { TaskContextMenu } from "./task-context-menu";
+import type { CellPagination } from "./use-task-view";
 import {
 	applyStatusFilterToColumnDefs,
 	buildColumnDropUpdate,
@@ -112,6 +113,8 @@ interface BoardViewProps {
 			 * ColumnScrollArea's auto-fill effect from immediately retrying on
 			 * every render; a manual scroll or button click can still retry. */
 			lastLoadMoreFailed?: boolean;
+			/** With swimlanes, each cell pages on its own. */
+			lanes?: Record<string, CellPagination>;
 		}
 	>;
 }
@@ -919,6 +922,9 @@ export function BoardView({
 	) => {
 		const swimOverKey = `${colDef.key}|${swimDef.key}`;
 		const laneTasks = getSwimlaneColumnTasks(colDef.key, swimDef.key);
+		const cellPage: CellPagination | undefined = hasSwimlanes
+			? columnPagination?.[colDef.key]?.lanes?.[swimDef.key]
+			: columnPagination?.[colDef.key];
 		const isOver =
 			overSwimKey === swimOverKey ||
 			(!hasSwimlanes && overColumnKey === colDef.key);
@@ -983,7 +989,7 @@ export function BoardView({
 						: handleDropOnColumn(e, colDef)
 				}
 			>
-				{laneTasks.length === 0 && !columnPagination?.[colDef.key]?.hasMore && (
+				{laneTasks.length === 0 && !cellPage?.hasMore && (
 					<div className="flex flex-1 flex-col items-center justify-center py-6 text-muted-foreground/90">
 						<p className="text-sm">{t("board.view.noTasks")}</p>
 					</div>
@@ -1024,7 +1030,7 @@ export function BoardView({
 				))}
 				{gap?.beforeId === null && dropGap}
 				{(() => {
-					const pg = columnPagination?.[colDef.key];
+					const pg = cellPage;
 					if (!pg?.hasMore) return null;
 					if (useScrollPagination) {
 						// The scroll container itself (see the `onScroll` handler at

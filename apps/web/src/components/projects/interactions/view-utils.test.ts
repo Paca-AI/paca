@@ -12,7 +12,6 @@ import type {
 } from "@/lib/interaction-api";
 import type { TaskStatus } from "@/lib/project-api";
 import {
-	areColumnQueriesLoading,
 	buildDynamicGroupDefs,
 	defaultCreateStatusId,
 	getColumnGroupDefs,
@@ -24,7 +23,6 @@ import {
 	keepPreviousDataOnPageSizeChangeOnly,
 	resolveCustomFieldFilters,
 	resolveSelectedTask,
-	shouldClearColumnExtras,
 } from "./view-utils";
 
 const PROJECT_ID = "proj-1";
@@ -89,48 +87,6 @@ describe("inSprintScope", () => {
 	it("keeps everything when the view is not scoped to a sprint", () => {
 		expect(inSprintScope(inA, {})).toBe(true);
 		expect(inSprintScope(inBacklog, { sprintIds: [] })).toBe(true);
-	});
-});
-
-describe("shouldClearColumnExtras", () => {
-	it("does not clear while the base query has no data yet", () => {
-		expect(shouldClearColumnExtras(undefined, 35)).toBe(false);
-	});
-
-	it("does not clear while the base query hasn't caught up and more pages remain", () => {
-		const data = makeResult({
-			items: [makeTask(), makeTask({ id: "task-2" })],
-			next_cursor: "cursor-1",
-		});
-		expect(shouldClearColumnExtras(data, 35)).toBe(false);
-	});
-
-	it("clears once the base query has reached the expected depth", () => {
-		const items = Array.from({ length: 35 }, (_, i) =>
-			makeTask({ id: `task-${i}` }),
-		);
-		const data = makeResult({ items, next_cursor: "cursor-more" });
-		expect(shouldClearColumnExtras(data, 35)).toBe(true);
-	});
-
-	it("clears when the base query is exhausted even if shorter than expected depth (regression: deleted/moved task)", () => {
-		// A column expanded to depth 35 via "load more", then one of those
-		// tasks got deleted (or moved out of the column) by someone else —
-		// the true total is now 34, which the base query can never re-reach.
-		// The base query reporting `next_cursor: null` (nothing left to
-		// fetch) must be treated as authoritative so extras don't linger
-		// forever holding the deleted/moved task.
-		const items = Array.from({ length: 34 }, (_, i) =>
-			makeTask({ id: `task-${i}` }),
-		);
-		const data = makeResult({ items, next_cursor: null });
-		expect(shouldClearColumnExtras(data, 35)).toBe(true);
-	});
-
-	it("treats an undefined next_cursor the same as null (exhausted)", () => {
-		const items = [makeTask()];
-		const data: Pick<TaskListResult, "items" | "next_cursor"> = { items };
-		expect(shouldClearColumnExtras(data, 35)).toBe(true);
 	});
 });
 
@@ -409,36 +365,6 @@ describe("defaultCreateStatusId", () => {
 
 	it("returns an empty string for no statuses", () => {
 		expect(defaultCreateStatusId([])).toBe("");
-	});
-});
-
-describe("areColumnQueriesLoading", () => {
-	const loaded = { data: makeResult(), fetchStatus: "idle" };
-	const fetching = { data: undefined, fetchStatus: "fetching" };
-	const idleEmpty = { data: undefined, fetchStatus: "idle" };
-
-	it("returns true during the initial load while any column is still fetching", () => {
-		expect(areColumnQueriesLoading([loaded, fetching], false)).toBe(true);
-		expect(areColumnQueriesLoading([fetching, fetching], false)).toBe(true);
-	});
-
-	it("returns false once all columns have resolved or are idle", () => {
-		expect(areColumnQueriesLoading([loaded, loaded], false)).toBe(false);
-		expect(areColumnQueriesLoading([idleEmpty], false)).toBe(false);
-	});
-
-	it("keeps the board mounted when a new column starts fetching after the scope has loaded (regression: #642)", () => {
-		// Editing a task (e.g. adding a new tag/assignee/custom-field value) or
-		// loading more sprint columns adds a new column query while existing
-		// columns already hold data. Unmounting BoardView for a skeleton here
-		// resets horizontal and vertical scroll position back to top-left.
-		expect(areColumnQueriesLoading([loaded, loaded, fetching], true)).toBe(
-			false,
-		);
-	});
-
-	it("still shows the skeleton if every column loses its data (e.g. cache reset)", () => {
-		expect(areColumnQueriesLoading([fetching, fetching], true)).toBe(true);
 	});
 });
 

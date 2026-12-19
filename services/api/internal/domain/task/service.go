@@ -137,6 +137,8 @@ type TaskService interface {
 	// ListGroupColumns returns the columns of a group-by dimension — see
 	// Repository.ListGroupColumns.
 	ListGroupColumns(ctx context.Context, projectID uuid.UUID, filter TaskFilter, by string) ([]GroupColumn, error)
+	// ListTaskView returns a view's cells — see Repository.ListTaskView.
+	ListTaskView(ctx context.Context, projectID uuid.UUID, q ViewQuery) ([]ViewCell, error)
 	// GetTask returns the task identified by id, verifying it belongs to projectID.
 	GetTask(ctx context.Context, projectID, id uuid.UUID) (*Task, error)
 	GetTaskByNumber(ctx context.Context, projectID uuid.UUID, taskNumber int64) (*Task, error)

@@ -773,6 +773,17 @@ func (h *TaskHandler) parseTaskFilter(r *http.Request, projectID uuid.UUID) (tas
 		}
 		filter.Group = group
 	}
+	if by := strings.TrimSpace(r.URL.Query().Get("swimlane_by")); by != "" {
+		key := r.URL.Query().Get("swimlane_key")
+		// Without a key swimlane_by only shapes the task view, not a filter.
+		if key != "" {
+			fieldType, err := h.groupFieldType(r.Context(), projectID, by)
+			if err != nil {
+				return filter, err
+			}
+			filter.Lane = &taskdom.TaskGroup{By: by, Key: key, FieldType: fieldType}
+		}
+	}
 	return filter, nil
 }
 
@@ -921,6 +932,8 @@ func (h *TaskHandler) ListTags(w http.ResponseWriter, r *http.Request) {
 //   - tags=<tag,tag,...> (matches tasks with ANY of these tags)
 //   - group_by=<dimension>&group_key=<key> (only the tasks in one group of a
 //     group-by dimension; see taskdom.TaskGroup for the keys)
+//   - swimlane_by=<dimension>&swimlane_key=<key> (only the tasks in one
+//     swimlane of a task view; see GetTaskView)
 //   - include=assignees,reporter (embed the people behind assignee_ids /
 //     reporter_id in each task as "assignees" / "reporter")
 func (h *TaskHandler) ListTasks(w http.ResponseWriter, r *http.Request) {

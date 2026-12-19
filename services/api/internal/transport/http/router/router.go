@@ -914,6 +914,7 @@ func New(deps Deps) http.Handler {
 					r.With(require.Project(iam.ActionTasksRead)).Get("/", deps.Task.ListTasks)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/count", deps.Task.CountTasks)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/columns", deps.Task.ListTaskColumns)
+					r.With(require.Project(iam.ActionTasksRead)).Get("/view", deps.Task.GetTaskView)
 					r.With(require.Project(iam.ActionTasksRead)).Get("/tags", deps.Task.ListTags)
 					r.With(require.Project(iam.ActionTasksWrite), require.TaskCreate()).Post("/", deps.Task.CreateTask)
 					// Bulk edits name their tasks in the body; each task is
