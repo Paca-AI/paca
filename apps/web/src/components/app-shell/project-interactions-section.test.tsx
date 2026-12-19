@@ -319,15 +319,17 @@ describe("ProjectInteractionsSection", () => {
 			expect(sprintReads()).toEqual([]);
 		});
 
-		it("leaves the sprints out without views:read, as their pages list views", () => {
+		it("leaves the sprints out without views:read, as their pages list views", async () => {
 			projectActions.granted = ["tasks:read", "sprints:read"];
 			localStorage.setItem(PINS_KEY, '["sprint:d2"]');
 			serve();
 			renderSection();
 
+			// The project is read for the pages it hides; nothing else is.
+			await vi.waitFor(() => expect(get).toHaveBeenCalledWith("/projects/p1"));
 			expect(screen.queryByText("Interactions")).not.toBeInTheDocument();
 			expect(screen.queryAllByRole("link")).toEqual([]);
-			expect(get).not.toHaveBeenCalled();
+			expect(get.mock.calls.map(([url]) => url)).toEqual(["/projects/p1"]);
 		});
 
 		it("keeps the project's order among the entries it shows", async () => {
@@ -349,7 +351,36 @@ describe("ProjectInteractionsSection", () => {
 
 			expect(screen.queryByText("Interactions")).not.toBeInTheDocument();
 			expect(screen.queryAllByRole("link")).toEqual([]);
-			expect(get).not.toHaveBeenCalled();
+			expect(sprintReads()).toEqual([]);
+		});
+	});
+
+	describe("with pages the project hides", () => {
+		it("leaves out hidden entries, their pins and their sections", async () => {
+			localStorage.setItem(PINS_KEY, '["timeline","sprint:d2"]');
+			serve({ pages: { hidden: ["timeline", "sprints"] } });
+			renderSection();
+
+			await vi.waitFor(() =>
+				expect(
+					screen.getAllByRole("link").map((link) => link.textContent),
+				).toEqual(["Product Backlog"]),
+			);
+			expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: /Draft Sprints/ }),
+			).not.toBeInTheDocument();
+		});
+
+		it("leaves the section out when every page is hidden, admins included", async () => {
+			serve({ pages: { hidden: ["timeline", "backlog", "sprints"] } });
+			renderSection();
+
+			await vi.waitFor(() => expect(get).toHaveBeenCalledWith("/projects/p1"));
+			await vi.waitFor(() =>
+				expect(screen.queryByText("Interactions")).not.toBeInTheDocument(),
+			);
+			expect(screen.queryAllByRole("link")).toEqual([]);
 		});
 	});
 });

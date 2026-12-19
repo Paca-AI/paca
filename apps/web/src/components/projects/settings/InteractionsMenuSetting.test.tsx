@@ -115,4 +115,18 @@ describe("InteractionsMenuSetting", () => {
 			expect(button).toBeDisabled();
 		}
 	});
+
+	it("marks the sections of hidden pages and keeps them movable", () => {
+		renderSetting(true, { pages: { hidden: ["timeline", "sprints"] } });
+		expect(sections()).toEqual([
+			"TimelineHidden",
+			"Product Backlog",
+			"Open sprintsHidden",
+			"Draft SprintsHidden",
+			"Completed SprintsHidden",
+		]);
+		expect(
+			screen.getByRole("button", { name: "Move Timeline down" }),
+		).toBeEnabled();
+	});
 });

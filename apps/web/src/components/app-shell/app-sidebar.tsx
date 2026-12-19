@@ -109,6 +109,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useBranding } from "@/hooks/use-branding";
+import { useHiddenPages } from "@/hooks/use-hidden-pages";
 import { useInteractionPageAccess } from "@/hooks/use-interaction-page-access";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
@@ -1794,7 +1795,8 @@ export function ProjectInteractionsSection({
 	// Each entry shows only to those who may read what its page reads, granted
 	// by either the global role or the project role (see
 	// lib/interaction-page-access.ts): the Timeline and the backlog need
-	// tasks:read and views:read, the sprints sprints:read on top of those.
+	// tasks:read and views:read, the sprints sprints:read on top of those. A
+	// page the project hides is left out for everyone.
 	const access = useInteractionPageAccess(projectId);
 	const canViewSprints = access.sprints;
 	const canEditTasks =
@@ -2426,10 +2428,13 @@ export function AppSidebar() {
 	// from core workspace administration.
 	const showPluginsSection = showAdminSection && adminPluginNavItems.length > 0;
 	const isProjectContext = !!projectId;
-	// The docs tree is only listed for members who can read docs.
+	// The docs tree is only listed for members who can read docs, and not at
+	// all in a project that hides it.
 	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
+	const hiddenPages = useHiddenPages(projectId ?? "");
 	const canReadDocs =
-		hasPermission("docs:read") || hasProjectPermission("docs:read");
+		(hasPermission("docs:read") || hasProjectPermission("docs:read")) &&
+		!hiddenPages.includes("docs");
 
 	return (
 		<Sidebar collapsible="icon">

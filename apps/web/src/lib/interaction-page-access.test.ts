@@ -48,6 +48,27 @@ describe("interactionPageAccess", () => {
 	it("opens nothing without any of the actions", () => {
 		expect(interactionPageAccess(granting("tasks:write")).any).toBe(false);
 	});
+
+	it("closes the pages the project hides, whatever the user holds", () => {
+		expect(interactionPageAccess(() => true, ["timeline", "sprints"])).toEqual({
+			timeline: false,
+			backlog: true,
+			sprints: false,
+			any: true,
+		});
+		expect(
+			interactionPageAccess(() => true, ["timeline", "backlog", "sprints"]).any,
+		).toBe(false);
+	});
+
+	it("leaves pages outside the Interactions menu out of it", () => {
+		expect(interactionPageAccess(() => true, ["docs", "files"])).toEqual({
+			timeline: true,
+			backlog: true,
+			sprints: true,
+			any: true,
+		});
+	});
 });
 
 describe("interactionPageAccessFromActions", () => {
@@ -55,6 +76,15 @@ describe("interactionPageAccessFromActions", () => {
 		expect(
 			interactionPageAccessFromActions(["tasks:read"], ["views:read"]).backlog,
 		).toBe(true);
+	});
+
+	it("closes the pages the project hides", () => {
+		expect(interactionPageAccessFromActions([], ["*"], ["backlog"])).toEqual({
+			timeline: true,
+			backlog: false,
+			sprints: true,
+			any: true,
+		});
 	});
 
 	it("honours wildcards", () => {

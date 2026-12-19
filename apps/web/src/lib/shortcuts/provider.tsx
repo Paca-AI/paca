@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 
 import { ShortcutHelpDialog } from "@/components/shortcuts/shortcut-help-dialog";
+import { useHiddenPages } from "@/hooks/use-hidden-pages";
 import { useInteractionPageAccess } from "@/hooks/use-interaction-page-access";
 import { listSprints } from "@/lib/interaction-api";
 import { useGlobalSearchStore } from "./global-search-store";
@@ -30,11 +31,13 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function ShortcutProvider({ children }: { children: ReactNode }) {
 	const navigate = useNavigate();
 	const { projectId } = useParams({ strict: false });
-	// The same per-page rules as the sidebar's Interactions menu.
+	// The same per-page rules as the sidebar's Interactions menu, pages the
+	// project hides included.
 	const access = useInteractionPageAccess(projectId ?? "");
 	const canViewTimeline = !!projectId && access.timeline;
 	const canViewBacklog = !!projectId && access.backlog;
 	const canViewSprints = !!projectId && access.sprints;
+	const docsHidden = useHiddenPages(projectId ?? "").includes("docs");
 
 	// Only the first open sprint is needed (the "go to sprint" shortcut).
 	const { data: activeSprints } = useQuery({
@@ -94,7 +97,7 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
 					goto(`${base}/team`);
 					return;
 				case "goto.docs":
-					goto(`${base}/docs`);
+					if (!docsHidden) goto(`${base}/docs`);
 					return;
 				case "goto.settings":
 					goto(`${base}/settings`);
@@ -110,6 +113,7 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
 			canViewBacklog,
 			canViewSprints,
 			openSprints,
+			docsHidden,
 		],
 	);
 

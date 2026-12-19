@@ -204,3 +204,52 @@ describe("resolveStartPage with the user's permissions", () => {
 		expect(await resolve()).toEqual({ page: "backlog" });
 	});
 });
+
+describe("resolveStartPage with pages the project hides", () => {
+	const hiding = (...hidden: string[]) => ({ pages: { hidden } });
+
+	it("skips a hidden start page, as it would one the user may not open", async () => {
+		serve({ ...hiding("backlog"), start_page: "backlog" });
+		expect(await resolve()).toEqual({ page: "timeline" });
+	});
+
+	it("skips a hidden Timeline", async () => {
+		serve(hiding("timeline"));
+		expect(await resolve()).toEqual({ page: "backlog" });
+		serve(hiding("timeline", "backlog"), [sprint("s1")]);
+		expect(await resolve()).toEqual({ page: "sprint", sprintId: "s1" });
+	});
+
+	it("does not open the backlog for a sprint start page when the backlog is hidden", async () => {
+		serve({ ...hiding("backlog"), start_page: "sprint" }, []);
+		expect(await resolve()).toEqual({ page: "timeline" });
+	});
+
+	it("skips hidden sprints without listing them", async () => {
+		serve({ ...hiding("sprints"), start_page: "sprint" }, [sprint("s1")]);
+		expect(await resolve()).toEqual({ page: "timeline" });
+		expect(dataReads()).toEqual(["/projects/p1"]);
+	});
+
+	it("hides pages from admins too", async () => {
+		serve(hiding("timeline"), [], { global: ["*"], project: ["*"] });
+		expect(await resolve()).toEqual({ page: "backlog" });
+	});
+
+	it("opens Timeline when every Interactions page is hidden or closed", async () => {
+		serve(hiding("timeline", "backlog", "sprints"), [sprint("s1")]);
+		expect(await resolve()).toEqual({ page: "timeline" });
+		serve(hiding("timeline"), [], { project: ["sprints:read"] });
+		expect(await resolve()).toEqual({ page: "timeline" });
+	});
+
+	it("never opens on Docs or Files, hidden or not", async () => {
+		serve({ ...hiding("docs", "files"), start_page: "docs" });
+		expect(await resolve()).toEqual({ page: "timeline" });
+	});
+
+	it("ignores an unknown hidden value", async () => {
+		serve({ pages: { hidden: "timeline" } });
+		expect(await resolve()).toEqual({ page: "timeline" });
+	});
+});

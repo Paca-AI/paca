@@ -6,16 +6,20 @@ import {
 } from "@/components/ui/native-select";
 import { notifyError } from "@/lib/notify";
 import { projectQueryOptions, updateProject } from "@/lib/project-api";
+import { parseHiddenPages } from "@/lib/project-pages";
 import {
 	parseStartPage,
 	START_PAGE_KEY,
+	START_PAGE_PROJECT_PAGE,
 	START_PAGES,
 	type StartPage,
 } from "@/lib/project-start-page";
 
 /**
  * Project-level choice of the screen the project opens on. Timeline unless
- * set, so existing projects keep opening where they did.
+ * set, so existing projects keep opening where they did. A page the project
+ * hides can't be chosen; one chosen before it was hidden stays selected, with
+ * a note that the project opens elsewhere until it is shown again.
  */
 export function StartPageSetting({
 	projectId,
@@ -29,6 +33,9 @@ export function StartPageSetting({
 	const queryClient = useQueryClient();
 	const { data: project } = useQuery(projectQueryOptions(projectId));
 	const startPage = parseStartPage(project?.settings);
+	const hiddenPages = parseHiddenPages(project?.settings);
+	const isHidden = (page: StartPage) =>
+		hiddenPages.includes(START_PAGE_PROJECT_PAGE[page]);
 
 	const labels: Record<StartPage, string> = {
 		timeline: tShell("interactions.timeline"),
@@ -74,12 +81,23 @@ export function StartPageSetting({
 					}
 				>
 					{START_PAGES.map((page) => (
-						<NativeSelectOption key={page} value={page}>
-							{labels[page]}
+						<NativeSelectOption
+							key={page}
+							value={page}
+							disabled={isHidden(page)}
+						>
+							{isHidden(page)
+								? t("settings.startPage.hiddenOption", { name: labels[page] })
+								: labels[page]}
 						</NativeSelectOption>
 					))}
 				</NativeSelect>
 			</div>
+			{isHidden(startPage) && (
+				<p className="text-xs text-muted-foreground mt-3">
+					{t("settings.startPage.hiddenNote")}
+				</p>
+			)}
 		</div>
 	);
 }
