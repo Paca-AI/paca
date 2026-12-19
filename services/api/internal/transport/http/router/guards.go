@@ -116,8 +116,8 @@ const (
 	// resConfigBundleExportAgents: a config-bundle export names its agents in
 	// agent_ids, and each one is authorized individually.
 	resConfigBundleExportAgents = "agents named in agent_ids of a config bundle export"
-	resEnvironment   = "project/{projectId}/environment/{environmentId}"
-	resPlatform      = "platform-root"
+	resEnvironment              = "project/{projectId}/environment/{environmentId}"
+	resPlatform                 = "platform-root"
 	// resChatEnvironment / resSessionEnvironment name the environment a chat
 	// runs in, resolved from the request (see ChatEnvironment/SessionEnvironment).
 	resChatEnvironment    = "project/{projectId}/environment/{environmentId from body, else the agent's default}"
