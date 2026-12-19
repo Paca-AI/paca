@@ -2064,3 +2064,53 @@ func TestViewService_QuickFilters_IsPersonal(t *testing.T) {
 		t.Errorf("userB sees %v, want the shared %v", theirs[0].Config.QuickFilters, shared.QuickFilters)
 	}
 }
+
+func (r permissiveTaskRepo) DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	var deleted []uuid.UUID
+	for _, id := range ids {
+		if t, err := r.FindTaskByID(ctx, id); err != nil || t.ProjectID != projectID {
+			continue
+		}
+		if err := r.DeleteTask(ctx, id); err != nil {
+			return nil, err
+		}
+		deleted = append(deleted, id)
+	}
+	return deleted, nil
+}
+
+func (r permissiveTaskRepo) UpdateTasksAtomic(ctx context.Context, ids []uuid.UUID, decide func(current *taskdom.Task) (*taskdom.Task, error)) (map[uuid.UUID]error, error) {
+	failed := map[uuid.UUID]error{}
+	for _, id := range ids {
+		if _, err := r.UpdateTaskAtomic(ctx, id, decide); err != nil {
+			failed[id] = err
+		}
+	}
+	return failed, nil
+}
+
+func (r permissiveTaskRepo) FindTaskProjectIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := map[uuid.UUID]uuid.UUID{}
+	for _, id := range ids {
+		if t, err := r.FindTaskByID(ctx, id); err == nil {
+			out[id] = t.ProjectID
+		}
+	}
+	return out, nil
+}
+
+func (r permissiveTaskRepo) ListOpenBlockerNumbersByTask(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]int64, error) {
+	out := map[uuid.UUID][]int64{}
+	for _, id := range ids {
+		numbers, err := r.ListOpenBlockerNumbers(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = numbers
+	}
+	return out, nil
+}
+
+func (r permissiveTaskRepo) ListOpenBlockerNumbers(context.Context, uuid.UUID) ([]int64, error) {
+	return nil, nil
+}

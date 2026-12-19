@@ -36,6 +36,9 @@ type Repository interface {
 	CreateNode(ctx context.Context, n *Node) error
 	FindNodeByID(ctx context.Context, id uuid.UUID) (*Node, error)
 	ListNodesByAutomation(ctx context.Context, automationID uuid.UUID) ([]*Node, error)
+	// ListNodesByAutomations is ListNodesByAutomation for many automations,
+	// keyed by automation id.
+	ListNodesByAutomations(ctx context.Context, automationIDs []uuid.UUID) (map[uuid.UUID][]*Node, error)
 	// UpdateNode persists config and/or position changes.
 	UpdateNode(ctx context.Context, n *Node) error
 	DeleteNode(ctx context.Context, id uuid.UUID) error

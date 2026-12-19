@@ -236,27 +236,45 @@ func (r *ViewRepository) UpsertTaskPosition(ctx context.Context, pos *sprintdom.
 	return nil
 }
 
-// BulkUpsertTaskPositions stores or updates multiple task positions in a single
-// transaction.  A single INSERT … ON CONFLICT statement is used when possible.
+// BulkUpsertTaskPositions stores or updates the positions in one statement. Of
+// two entries for the same task in a view, the later one wins.
 func (r *ViewRepository) BulkUpsertTaskPositions(ctx context.Context, positions []*sprintdom.ViewTaskPosition) error {
 	if len(positions) == 0 {
 		return nil
 	}
-	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		for _, pos := range positions {
-			_, err := tx.ExecContext(ctx, `
-				INSERT INTO view_task_positions (id, view_id, task_id, position, group_key)
-				VALUES ($1, $2, $3, $4, $5)
-				ON CONFLICT (view_id, task_id) DO UPDATE
-				  SET position = EXCLUDED.position, group_key = EXCLUDED.group_key`,
-				pos.ID.String(), pos.ViewID.String(), pos.TaskID.String(), pos.Position, pos.GroupKey,
-			)
-			if err != nil {
-				return fmt.Errorf("view repo: bulk upsert task position: %w", err)
-			}
+	type key struct{ view, task uuid.UUID }
+	index := make(map[key]int, len(positions))
+	rows := make([]map[string]any, 0, len(positions))
+	for _, pos := range positions {
+		row := map[string]any{
+			"id":        pos.ID.String(),
+			"view_id":   pos.ViewID.String(),
+			"task_id":   pos.TaskID.String(),
+			"position":  pos.Position,
+			"group_key": pos.GroupKey,
 		}
-		return nil
-	})
+		// ON CONFLICT DO UPDATE cannot touch one row twice in a statement.
+		k := key{pos.ViewID, pos.TaskID}
+		if i, ok := index[k]; ok {
+			rows[i] = row
+			continue
+		}
+		index[k] = len(rows)
+		rows = append(rows, row)
+	}
+	doc, err := json.Marshal(rows)
+	if err != nil {
+		return fmt.Errorf("view repo: marshal task positions: %w", err)
+	}
+	if _, err := r.db.ExecContext(ctx, `
+		INSERT INTO view_task_positions (id, view_id, task_id, position, group_key)
+		SELECT id, view_id, task_id, position, group_key
+		FROM jsonb_populate_recordset(NULL::view_task_positions, $1::jsonb)
+		ON CONFLICT (view_id, task_id) DO UPDATE
+		  SET position = EXCLUDED.position, group_key = EXCLUDED.group_key`, string(doc)); err != nil {
+		return fmt.Errorf("view repo: bulk upsert task positions: %w", err)
+	}
+	return nil
 }
 
 // ReorderViews bulk-updates the position column for multiple views inside a

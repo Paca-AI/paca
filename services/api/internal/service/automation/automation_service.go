@@ -521,12 +521,17 @@ func (s *Service) DependencyMap(ctx context.Context, projectID uuid.UUID) ([]aut
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]uuid.UUID, len(automations))
+	for i, a := range automations {
+		ids[i] = a.ID
+	}
+	nodesByAutomation, err := s.repo.ListNodesByAutomations(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	var entries []automationdom.DependencyMapEntry
 	for _, a := range automations {
-		nodes, err := s.repo.ListNodesByAutomation(ctx, a.ID)
-		if err != nil {
-			return nil, err
-		}
+		nodes := nodesByAutomation[a.ID]
 		for _, n := range nodes {
 			if n.Kind != automationdom.KindTrigger || automationdom.TriggerType(n.Type) != automationdom.TriggerPredecessorDone {
 				continue

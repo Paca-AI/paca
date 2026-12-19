@@ -120,6 +120,11 @@ func (c *CachedRepository) ListNodesByAutomation(ctx context.Context, automation
 	return c.repo.ListNodesByAutomation(ctx, automationID)
 }
 
+// ListNodesByAutomations delegates to the underlying repository.
+func (c *CachedRepository) ListNodesByAutomations(ctx context.Context, automationIDs []uuid.UUID) (map[uuid.UUID][]*automationdom.Node, error) {
+	return c.repo.ListNodesByAutomations(ctx, automationIDs)
+}
+
 // --- Edges (invalidate on write) ---------------------------------------------
 
 // CreateEdge creates e and invalidates its automation's cached graph.

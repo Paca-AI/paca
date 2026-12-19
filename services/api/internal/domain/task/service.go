@@ -8,6 +8,13 @@ import (
 	"github.com/google/uuid"
 )
 
+// BulkResult is what a bulk update did to one task: Before and After, or Err.
+type BulkResult struct {
+	TaskID        uuid.UUID
+	Before, After *Task
+	Err           error
+}
+
 // Service is the combined task management service contract.
 type Service interface {
 	TaskTypeService
@@ -153,6 +160,13 @@ type TaskService interface {
 	UpdateTaskAtomic(ctx context.Context, projectID, id uuid.UUID, decide func(current *Task) (in UpdateTaskInput, ok bool)) (*Task, error)
 	// DeleteTask removes the task identified by id, verifying it belongs to projectID.
 	DeleteTask(ctx context.Context, projectID, id uuid.UUID) error
+	// UpdateTasks applies in to every task of ids, each as UpdateTask would,
+	// with addAssignees added to the assignees each already has. Results are in
+	// the order of ids.
+	UpdateTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID, in UpdateTaskInput, addAssignees []uuid.UUID) ([]BulkResult, error)
+	// DeleteTasks deletes every task of ids that belongs to projectID and
+	// returns the ids deleted.
+	DeleteTasks(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
 	// ListAssignedTasks returns open (non-done) tasks assigned to any of
 	// memberIDs, across their respective projects — see
 	// Repository.ListAssignedTasks for the keyset-pagination contract.

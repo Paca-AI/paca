@@ -24,6 +24,8 @@ type AutofillRepository interface {
 	// on the task. A field's presence here permanently excludes it from
 	// autofill for this task.
 	RecordUserSetFields(ctx context.Context, taskID uuid.UUID, fieldKeys []string) error
+	// RecordUserSetFieldsForTasks is RecordUserSetFields for many tasks.
+	RecordUserSetFieldsForTasks(ctx context.Context, taskIDs []uuid.UUID, fieldKeys []string) error
 	// ListUserSetFields returns the set of field keys previously recorded
 	// via RecordUserSetFields for taskID.
 	ListUserSetFields(ctx context.Context, taskID uuid.UUID) (map[string]bool, error)

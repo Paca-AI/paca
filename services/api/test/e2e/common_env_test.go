@@ -24,6 +24,8 @@ import (
 	"testing"
 	"time"
 
+	configbundlesvc "github.com/Paca-AI/api/internal/service/configbundle"
+
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/redis/go-redis/v9"
@@ -327,12 +329,15 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			WithDocListScoper(authorizer).
 			WithDocAuthorizer(authorizer).
 			WithDocChanges(docsvc.NewChangesService(docRepo)),
-		View:         handler.NewViewHandler(viewService),
-		Attachment:   handler.NewAttachmentHandler(attachmentService),
-		File:         fileHandler,
-		FileAreas:    fileRepo,
-		APIKey:       handler.NewAPIKeyHandler(apiKeyService),
-		Automation:   handler.NewAutomationHandler(automationService),
+		View:       handler.NewViewHandler(viewService),
+		Attachment: handler.NewAttachmentHandler(attachmentService),
+		File:       fileHandler,
+		FileAreas:  fileRepo,
+		APIKey:     handler.NewAPIKeyHandler(apiKeyService),
+		Automation: handler.NewAutomationHandler(automationService),
+		ConfigBundle: handler.NewConfigBundleHandler(configbundlesvc.New(agentRepo).
+			WithEnvironmentFinder(pgRepo.NewEnvironmentRepository(db)).
+			WithEncryptor(bundleEncryptor{})),
 		Agent:        handler.NewAgentHandler(agentService, "", "", "").WithMemberRepo(projectRepo).WithActivityLister(activityLog),
 		Conversation: handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo),
 		// Only the list/read paths of exports are exercised: nothing here

@@ -24,13 +24,12 @@ import (
 // AgentRepository is the part of the agent store a bundle needs. It is
 // satisfied by *postgres.AgentRepository.
 type AgentRepository interface {
-	FindVisibleAgentInProject(ctx context.Context, projectID, agentID uuid.UUID) (*agentdom.Agent, error)
-	ListMCPServers(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentMCPServer, error)
-	ListSkills(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentSkill, error)
-	ListEnvVars(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentEnvironmentVariable, error)
-	// LiveHandleExists reports whether any live agent in the workspace holds
-	// handle (handles are unique workspace-wide).
-	LiveHandleExists(ctx context.Context, handle string) (bool, error)
+	// FindVisibleAgentsInProject returns those of agentIDs visible in the
+	// project, each with its MCP servers, skills and env vars.
+	FindVisibleAgentsInProject(ctx context.Context, projectID uuid.UUID, agentIDs []uuid.UUID) (map[uuid.UUID]*agentdom.Agent, error)
+	// LiveHandlesTaken returns those of handles that a live agent in the
+	// workspace holds (handles are unique workspace-wide).
+	LiveHandlesTaken(ctx context.Context, handles []string) (map[string]bool, error)
 	// ImportAgents inserts every agent with its membership, roles, MCP
 	// servers, skills and env vars in one transaction.
 	ImportAgents(ctx context.Context, imports []agentdom.ImportAgent) error
@@ -137,10 +136,14 @@ func (s *Service) Export(ctx context.Context, projectID uuid.UUID, agentIDs []uu
 	targets := map[string]map[bundledom.SecretTarget]struct{}{}
 	keys := map[string]uuid.UUID{}
 
+	agents, err := s.agents.FindVisibleAgentsInProject(ctx, projectID, agentIDs)
+	if err != nil {
+		return nil, fmt.Errorf("export: load agents: %w", err)
+	}
 	for _, id := range agentIDs {
-		a, err := s.agents.FindVisibleAgentInProject(ctx, projectID, id)
-		if err != nil {
-			return nil, fmt.Errorf("export agent %s: %w", id, err)
+		a, ok := agents[id]
+		if !ok {
+			return nil, fmt.Errorf("export agent %s: %w", id, agentdom.ErrAgentNotFound)
 		}
 		spec := bundledom.AgentSpec{Name: a.Name, Handle: a.Handle}
 		switch a.AgentType {
@@ -166,11 +169,7 @@ func (s *Service) Export(ctx context.Context, projectID uuid.UUID, agentIDs []uu
 		}
 		spec.Limits = lim
 
-		servers, err := s.agents.ListMCPServers(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("export agent %q mcp servers: %w", a.Handle, err)
-		}
-		for _, srv := range servers {
+		for _, srv := range a.MCPServers {
 			if !srv.IsEnabled {
 				continue
 			}
@@ -189,11 +188,7 @@ func (s *Service) Export(ctx context.Context, projectID uuid.UUID, agentIDs []uu
 			spec.MCPServers = append(spec.MCPServers, m)
 		}
 
-		skills, err := s.agents.ListSkills(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("export agent %q skills: %w", a.Handle, err)
-		}
-		for _, sk := range skills {
+		for _, sk := range a.Skills {
 			// Only inline skills travel; plugin-provided ones belong to the
 			// destination's plugins.
 			if sk.SkillSource != "inline" || !sk.IsEnabled {
@@ -203,11 +198,7 @@ func (s *Service) Export(ctx context.Context, projectID uuid.UUID, agentIDs []uu
 		}
 		sort.Slice(spec.Skills, func(i, j int) bool { return spec.Skills[i].Name < spec.Skills[j].Name })
 
-		envs, err := s.agents.ListEnvVars(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("export agent %q env vars: %w", a.Handle, err)
-		}
-		for _, v := range envs {
+		for _, v := range a.EnvVars {
 			spec.EnvVars = append(spec.EnvVars, bundledom.EnvVar{Key: v.Key, Required: true})
 			addTarget(targets, bundledom.SecretTarget{Key: key(a.Handle), Var: v.Key})
 		}

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/google/uuid"
@@ -207,6 +208,73 @@ func dedupStrings(in []string) []string {
 // category holds on creates and on the new state of an update (the request
 // body carries only the status id).
 type taskLoader struct{ scalarLoader }
+
+// LoadMany implements iam.BatchAttributeLoader: two queries whatever the
+// number of tasks. ids are canonical (lowercase) UUID strings.
+func (l *taskLoader) LoadMany(ctx context.Context, ids []string, projectID string, keys []string) (map[string]map[string][]string, error) {
+	out := make(map[string]map[string][]string, len(ids))
+	if _, err := uuid.Parse(projectID); err != nil {
+		return out, nil
+	}
+	var colKeys []string
+	for _, k := range keys {
+		if _, ok := l.cols[k]; ok {
+			colKeys = append(colKeys, k)
+		}
+	}
+	sort.Strings(colKeys)
+	sel := "id::text"
+	for _, k := range colKeys {
+		sel += ", " + l.cols[k] + "::text"
+	}
+	q := fmt.Sprintf("SELECT %s FROM %s WHERE id = ANY($1::uuid[]) AND %s AND project_id = $2::uuid", sel, l.table, l.where)
+	rows, err := l.db.QueryContext(ctx, q, ids, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("iam loader %s: %w", l.kind, err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id string
+		vals := make([]*string, len(colKeys))
+		dest := []any{&id}
+		for i := range vals {
+			dest = append(dest, &vals[i])
+		}
+		if err := rows.Scan(dest...); err != nil {
+			return nil, fmt.Errorf("iam loader %s: %w", l.kind, err)
+		}
+		attrs := map[string][]string{}
+		for i, k := range colKeys {
+			if vals[i] != nil {
+				attrs[k] = []string{*vals[i]}
+			}
+		}
+		out[id] = attrs
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iam loader %s: %w", l.kind, err)
+	}
+
+	if !slices.Contains(keys, "task.assignee_id") {
+		return out, nil
+	}
+	var assignees []struct {
+		TaskID    string `db:"task_id"`
+		AccountID string `db:"account_id"`
+	}
+	if err := l.db.SelectContext(ctx, &assignees, `
+		SELECT ta.task_id::text AS task_id, pm.account_id::text AS account_id
+		FROM task_assignees ta JOIN project_members pm ON pm.id = ta.member_id
+		WHERE ta.task_id = ANY($1::uuid[]) AND pm.deleted_at IS NULL`, ids); err != nil {
+		return nil, fmt.Errorf("iam loader %s: %w", l.kind, err)
+	}
+	for _, a := range assignees {
+		if attrs, ok := out[a.TaskID]; ok && !slices.Contains(attrs["task.assignee_id"], a.AccountID) {
+			attrs["task.assignee_id"] = append(attrs["task.assignee_id"], a.AccountID)
+		}
+	}
+	return out, nil
+}
 
 const taskStatusCategorySQL = `SELECT category FROM task_statuses WHERE id = $1::uuid AND project_id = $2::uuid`
 
