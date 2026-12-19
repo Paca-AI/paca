@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { Spinner } from "@/components/ui/spinner";
@@ -30,6 +30,13 @@ import { cn } from "@/lib/utils";
 
 import { AddTaskRow } from "./add-task-row";
 import { useApplyToSelection, useBulkTaskActions } from "./bulk-task-actions";
+import {
+	DRAG_ITEM_ATTR,
+	LIFTED_CLASS,
+	landDrop,
+	startDragSession,
+	useDragGap,
+} from "./drag-animation";
 import { GroupSelectionCheckbox } from "./selection-checkbox";
 import { TaskCard } from "./task-card";
 import { TaskContextMenu } from "./task-context-menu";
@@ -215,9 +222,8 @@ interface BoardCardSlotProps {
 	swimOverKey: string;
 	prevColDef: ColumnGroupDef | undefined;
 	nextColDef: ColumnGroupDef | undefined;
-	showDropLine: boolean;
+	lifted: boolean;
 	isDragging: boolean;
-	manualSort: boolean;
 	statuses: TaskStatus[];
 	taskTypes: TaskType[];
 	customFields: CustomFieldDefinition[];
@@ -230,7 +236,6 @@ interface BoardCardSlotProps {
 	columnDefs: ColumnGroupDef[];
 	setOverColumnKey: (key: string | null) => void;
 	setOverSwimKey: (key: string | null) => void;
-	setOverCardId: (id: string | null) => void;
 	onOpen: (task: Task) => void;
 	onInlineUpdate: (taskId: string, payload: TaskFieldUpdate) => void;
 	onDelete: ((taskId: string) => void) | undefined;
@@ -258,9 +263,8 @@ const BoardCardSlot = memo(function BoardCardSlot({
 	swimOverKey,
 	prevColDef,
 	nextColDef,
-	showDropLine,
+	lifted,
 	isDragging,
-	manualSort,
 	statuses,
 	taskTypes,
 	customFields,
@@ -273,7 +277,6 @@ const BoardCardSlot = memo(function BoardCardSlot({
 	columnDefs,
 	setOverColumnKey,
 	setOverSwimKey,
-	setOverCardId,
 	onOpen,
 	onInlineUpdate,
 	onDelete,
@@ -285,13 +288,14 @@ const BoardCardSlot = memo(function BoardCardSlot({
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop card slot
 		<div
-			className={cn("relative", showDropLine && "border-t-2 border-primary/60")}
+			className={cn("relative", lifted && LIFTED_CLASS)}
+			{...{ [DRAG_ITEM_ATTR]: task.id }}
+			onDragStart={(e) => startDragSession(e, task.id, e.currentTarget)}
 			onDragOver={(e) => {
+				// The cell's own handler places the gap, so let it see this too.
 				e.preventDefault();
-				e.stopPropagation();
 				setOverColumnKey(colDef.key);
 				setOverSwimKey(swimOverKey);
-				if (manualSort) setOverCardId(task.id);
 			}}
 			onDrop={(e) => onDropOnCard(e, colDef, task.id, index, swimDef)}
 		>
@@ -383,7 +387,7 @@ export function BoardView({
 	const qc = useQueryClient();
 	const [draggingId, setDraggingId] = useState<string | null>(null);
 	const [overColumnKey, setOverColumnKey] = useState<string | null>(null);
-	const [overCardId, setOverCardId] = useState<string | null>(null);
+	const drag = useDragGap();
 	// Tracks which swimlane band is being hovered: "colKey|swimKey"
 	const [overSwimKey, setOverSwimKey] = useState<string | null>(null);
 	const [collapsedColumns, setCollapsedColumns] = useState<Set<string>>(
@@ -528,8 +532,8 @@ export function BoardView({
 	const handleDragEnd = useStableCallback(() => {
 		setDraggingId(null);
 		setOverColumnKey(null);
-		setOverCardId(null);
 		setOverSwimKey(null);
+		drag.clear();
 	});
 
 	/** Moves a task into `colDef` — shared by drag-and-drop and the
@@ -587,7 +591,6 @@ export function BoardView({
 		if (moveTaskToColumnDef(task, colDef)) placeDropped(colDef.key, taskId);
 		setDraggingId(null);
 		setOverColumnKey(null);
-		setOverCardId(null);
 		setOverSwimKey(null);
 	};
 
@@ -595,7 +598,7 @@ export function BoardView({
 		(
 			e: React.DragEvent,
 			colDef: ColumnGroupDef,
-			targetTaskId: string,
+			targetTaskId: string | undefined,
 			targetIndex: number,
 			swimDef?: ColumnGroupDef,
 		) => {
@@ -604,14 +607,12 @@ export function BoardView({
 			const taskId = e.dataTransfer.getData("text/plain");
 			if (!taskId || !canEdit) {
 				setDraggingId(null);
-				setOverCardId(null);
 				setOverSwimKey(null);
 				return;
 			}
 			const task = tasks.find((t) => t.id === taskId);
 			if (!task) {
 				setDraggingId(null);
-				setOverCardId(null);
 				setOverSwimKey(null);
 				return;
 			}
@@ -685,7 +686,6 @@ export function BoardView({
 			}
 			setDraggingId(null);
 			setOverColumnKey(null);
-			setOverCardId(null);
 			setOverSwimKey(null);
 		},
 	);
@@ -761,8 +761,31 @@ export function BoardView({
 		}
 		setDraggingId(null);
 		setOverColumnKey(null);
-		setOverCardId(null);
 		setOverSwimKey(null);
+	};
+
+	/** Runs before the card and cell drop handlers: animates the landing, and
+	 * when a gap is open, drops into it rather than onto whatever is under the
+	 * pointer. */
+	const handleDropCapture = (
+		e: React.DragEvent,
+		colDef: ColumnGroupDef,
+		swimDef: ColumnGroupDef,
+	) => {
+		if (!canEdit) return;
+		landDrop(e);
+		const gap = drag.at(`${colDef.key}|${swimDef.key}`);
+		if (!gap) return;
+		const column = getColumnTasks(colDef.key);
+		const index = column.findIndex((t) => t.id === gap.beforeId);
+		handleDropOnCard(
+			e,
+			colDef,
+			gap.beforeId ?? undefined,
+			index === -1 ? column.length : index,
+			hasSwimlanes ? swimDef : undefined,
+		);
+		drag.clear();
 	};
 
 	// ── Dynamic column defs (for number/text/date fields with no preset values) ──
@@ -899,6 +922,16 @@ export function BoardView({
 			overSwimKey === swimOverKey ||
 			(!hasSwimlanes && overColumnKey === colDef.key);
 
+		const gap = drag.gap?.zone === swimOverKey ? drag.gap : null;
+		const dropGap = gap && (
+			<div
+				data-drag-gap
+				aria-hidden
+				className="shrink-0 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5"
+				style={{ height: gap.height }}
+			/>
+		);
+
 		// Adjacent columns for the Mod+Left/Right "move column" shortcut.
 		const colIdx = effectiveColumnDefs.findIndex((c) => c.key === colDef.key);
 		const prevColDef = colIdx > 0 ? effectiveColumnDefs[colIdx - 1] : undefined;
@@ -922,12 +955,23 @@ export function BoardView({
 					e.dataTransfer.dropEffect = "move";
 					setOverColumnKey(colDef.key);
 					setOverSwimKey(swimOverKey);
+					if (canEdit) {
+						// Reordering is only saved when grouped by status.
+						const sameColumn = laneTasks.some((t) => t.id === draggingId);
+						drag.over(
+							e,
+							swimOverKey,
+							!!manualSort && (isStatusGrouping || !sameColumn),
+						);
+					}
 				}}
 				onDragLeave={(e) => {
 					if (!e.currentTarget.contains(e.relatedTarget as Node)) {
 						setOverSwimKey(null);
+						drag.clear();
 					}
 				}}
+				onDropCapture={(e) => handleDropCapture(e, colDef, swimDef)}
 				onDrop={(e) =>
 					hasSwimlanes
 						? handleDropOnSwimlaneBand(e, colDef, swimDef)
@@ -940,42 +984,41 @@ export function BoardView({
 					</div>
 				)}
 				{laneTasks.map((task, index) => (
-					<BoardCardSlot
-						key={task.id}
-						task={task}
-						index={index}
-						colDef={colDef}
-						swimDef={hasSwimlanes ? swimDef : undefined}
-						swimOverKey={swimOverKey}
-						prevColDef={prevColDef}
-						nextColDef={nextColDef}
-						showDropLine={
-							!!manualSort && overCardId === task.id && draggingId !== task.id
-						}
-						isDragging={draggingId === task.id}
-						manualSort={!!manualSort}
-						statuses={statuses}
-						taskTypes={taskTypes}
-						customFields={customFields}
-						epics={epics}
-						epicsPagination={epicsPagination}
-						visibleFields={visibleFields}
-						canEdit={!!canEdit}
-						taskIdPrefix={taskIdPrefix}
-						projectId={projectId}
-						columnDefs={effectiveColumnDefs}
-						setOverColumnKey={setOverColumnKey}
-						setOverSwimKey={setOverSwimKey}
-						setOverCardId={setOverCardId}
-						onOpen={stableOnTaskClick}
-						onInlineUpdate={handleInlineUpdate}
-						onDelete={onDeleteTask}
-						onMoveToColumnDef={moveTaskToColumnDef}
-						onDragStart={handleDragStart}
-						onDragEnd={handleDragEnd}
-						onDropOnCard={handleDropOnCard}
-					/>
+					<Fragment key={task.id}>
+						{gap?.beforeId === task.id && dropGap}
+						<BoardCardSlot
+							task={task}
+							index={index}
+							colDef={colDef}
+							swimDef={hasSwimlanes ? swimDef : undefined}
+							swimOverKey={swimOverKey}
+							prevColDef={prevColDef}
+							nextColDef={nextColDef}
+							lifted={drag.liftedId === task.id}
+							isDragging={draggingId === task.id}
+							statuses={statuses}
+							taskTypes={taskTypes}
+							customFields={customFields}
+							epics={epics}
+							epicsPagination={epicsPagination}
+							visibleFields={visibleFields}
+							canEdit={!!canEdit}
+							taskIdPrefix={taskIdPrefix}
+							projectId={projectId}
+							columnDefs={effectiveColumnDefs}
+							setOverColumnKey={setOverColumnKey}
+							setOverSwimKey={setOverSwimKey}
+							onOpen={stableOnTaskClick}
+							onInlineUpdate={handleInlineUpdate}
+							onDelete={onDeleteTask}
+							onMoveToColumnDef={moveTaskToColumnDef}
+							onDragStart={handleDragStart}
+							onDragEnd={handleDragEnd}
+							onDropOnCard={handleDropOnCard}
+						/>
+					</Fragment>
 				))}
+				{gap?.beforeId === null && dropGap}
 				{(() => {
 					const pg = columnPagination?.[colDef.key];
 					if (!pg?.hasMore) return null;
