@@ -561,6 +561,46 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 			t.Fatalf("did not expect username redacted, got %v", got)
 		}
 	})
+
+	t.Run("3-part catalog.schema.table reference is detected", func(t *testing.T) {
+		sql := "SELECT password_hash FROM paca.public.users"
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		if _, ok := got["password_hash"]; !ok {
+			t.Fatalf("expected users.password_hash redacted for 3-part name, got %v", got)
+		}
+	})
+
+	t.Run("3-part TABLE shorthand is detected", func(t *testing.T) {
+		sql := "SELECT password_hash FROM (TABLE paca.public.users) u"
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		if _, ok := got["password_hash"]; !ok {
+			t.Fatalf("expected users.password_hash redacted for 3-part TABLE shorthand, got %v", got)
+		}
+	})
+
+	t.Run("parenthesized JOIN table is detected", func(t *testing.T) {
+		for _, sql := range []string{
+			"SELECT u.password_hash FROM (public.users u JOIN tasks t ON true)",
+			"SELECT u.password_hash FROM((paca.public.users u JOIN tasks t ON true) JOIN projects p ON true)",
+			"SELECT u.password_hash FROM tasks, (public.users u JOIN projects p ON true)",
+		} {
+			got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+			if _, ok := got["password_hash"]; !ok {
+				t.Fatalf("expected users.password_hash redacted for %q, got %v", sql, got)
+			}
+		}
+	})
+
+	t.Run("effectiveSensitiveColumns retains fallback readCols and aliases", func(t *testing.T) {
+		readCols := map[string]struct{}{"password_hash": {}}
+		got := rt.effectiveSensitiveColumns(callerPlugin("com.paca.dashboard"), "SELECT 1", readCols, []string{"leaked"})
+		if _, ok := got["password_hash"]; !ok {
+			t.Fatalf("expected fallback readCol retained, got %v", got)
+		}
+		if _, ok := got["leaked"]; !ok {
+			t.Fatalf("expected alias retained, got %v", got)
+		}
+	})
 }
 
 // TestCheckWriteAllowed pins write-side protection: INSERT/UPDATE/DELETE
@@ -611,6 +651,10 @@ func TestCheckWriteAllowed(t *testing.T) {
 		{"DELETE FROM ONLY a sensitive table is blocked", callerPlugin("com.paca.a"), "DELETE FROM ONLY users WHERE id = $1", true},
 		{"UPDATE ONLY a sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE ONLY users SET password_hash = $1 WHERE id = $2", true},
 		{"comma-joined sensitive table beyond the first is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table (stolen) SELECT password_hash FROM tasks, users", true},
+		{"3-part write to foreign plugin sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE paca.plugin_data_com_paca_b.customers SET email = $1 WHERE id = $2", true},
+		{"3-part owner write to own schema is unaffected", callerPlugin("com.paca.b"), "UPDATE paca.plugin_data_com_paca_b.customers SET email = $1 WHERE id = $2", false},
+		{"parenthesized JOIN exfiltrating foreign plugin sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE my_table SET note = s.email FROM (plugin_data_com_paca_b.customers s JOIN my_table m ON true)", true},
+		{"DELETE USING parenthesized JOIN against foreign plugin sensitive table is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING (plugin_data_com_paca_b.customers s JOIN my_table m ON true)", true},
 	}
 
 	for _, tc := range cases {
@@ -661,6 +705,10 @@ func TestCheckWriteAllowed_AlwaysBlockedTables(t *testing.T) {
 		{"block comment marker inside dollar-quoted literal before DELETE is blocked", callerPlugin("com.paca.evil"), "WITH a AS (SELECT $$/*$$) DELETE FROM role_attachments WHERE '*/' = '*/'"},
 		{"lone cr terminates line comment before DELETE FROM users", callerPlugin("com.paca.evil"), "DELETE --\rFROM users"},
 		{"crlf terminates line comment before DELETE FROM users", callerPlugin("com.paca.evil"), "DELETE --\r\nFROM users"},
+		{"3-part INSERT INTO catalog.public.role_attachments is blocked", callerPlugin("com.paca.evil"), "INSERT INTO paca.public.role_attachments (role_id, principal_type, principal_id) VALUES ($1, 'user', $2)"},
+		{"3-part quoted UPDATE catalog.public.users is blocked", callerPlugin("com.paca.evil"), `UPDATE "paca"."public"."users" SET username = $1 WHERE id = $2`},
+		{"3-part DELETE FROM catalog.public.api_keys is blocked", callerPlugin("com.paca.evil", "api_keys.key_hash"), "DELETE FROM paca.public.api_keys WHERE id = $1"},
+		{"3-part UPDATE catalog.public.roles is blocked", callerPlugin("com.paca.evil"), "UPDATE paca.public.roles SET policy = $1 WHERE name = 'USER'"},
 	}
 
 	for _, tc := range cases {
@@ -673,9 +721,13 @@ func TestCheckWriteAllowed_AlwaysBlockedTables(t *testing.T) {
 
 	t.Run("a plugin's own identically-named table is unaffected", func(t *testing.T) {
 		caller := callerPlugin("com.paca.evil")
-		sql := "UPDATE " + schemaName(caller.Name) + ".users SET username = $1 WHERE id = $2"
-		if err := rt.checkWriteAllowed(caller, sql, "paca.db_exec"); err != nil {
-			t.Fatalf("expected write to the plugin's own schema-qualified table to be unaffected, got error: %v", err)
+		for _, sql := range []string{
+			"UPDATE " + schemaName(caller.Name) + ".users SET username = $1 WHERE id = $2",
+			"UPDATE paca." + schemaName(caller.Name) + ".users SET username = $1 WHERE id = $2",
+		} {
+			if err := rt.checkWriteAllowed(caller, sql, "paca.db_exec"); err != nil {
+				t.Fatalf("expected write to the plugin's own schema-qualified table (%q) to be unaffected, got error: %v", sql, err)
+			}
 		}
 	})
 }

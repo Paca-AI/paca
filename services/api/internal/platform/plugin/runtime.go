@@ -1343,7 +1343,9 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 	// that reaches a sensitive table must keep every sensitive value under a
 	// recognisable name (see checkSensitiveReadShape).
 	var aliases []string
+	var readCols map[string]struct{}
 	if tables, cols := r.sensitiveReadTables(caller, sqlStr); len(tables) > 0 {
+		readCols = cols
 		aliases, err = checkSensitiveReadShape(sqlStr, cols, tables)
 		if err != nil {
 			return nil, fmt.Errorf("paca.db_query: %w", err)
@@ -1414,10 +1416,7 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 		return nil, fmt.Errorf("paca.db_query: commit: %w", err)
 	}
 
-	if sensitive := r.sensitiveColumnsForQuery(caller, sqlStr); len(sensitive) > 0 {
-		for _, a := range aliases {
-			sensitive[strings.ToLower(a)] = struct{}{}
-		}
+	if sensitive := r.effectiveSensitiveColumns(caller, sqlStr, readCols, aliases); len(sensitive) > 0 {
 		redactColumns(result.Columns, result.Rows, sensitive)
 	}
 
@@ -1593,17 +1592,17 @@ func stripSQLComments(s string) string {
 // defense-in-depth signal over plugin-authored SQL, not a guarantee for
 // arbitrarily obfuscated queries. Callers must run stripSQLComments on
 // sqlStr first.
-var tableRefRe = regexp.MustCompile(`(?i)\b(?:from|join|into|using)\s+(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
+var tableRefRe = regexp.MustCompile(`(?i)\b(?:from|join|into|using)(?:\s+|\s*\(\s*)(?:\(\s*)*(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
 
 // updateTargetRe extracts the (schema, table) pair immediately following
 // UPDATE — the write target of an UPDATE statement, which (unlike INSERT
 // and DELETE) isn't introduced by FROM/INTO/USING.
-var updateTargetRe = regexp.MustCompile(`(?i)\bupdate\s+(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
+var updateTargetRe = regexp.MustCompile(`(?i)\bupdate\s+(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
 
 // tableShorthandRe extracts the (schema, table) pair from PostgreSQL's
 // "TABLE name" shorthand for "SELECT * FROM name", which can appear as a
 // full statement or nested in a FROM clause (e.g. "FROM (TABLE users) u").
-var tableShorthandRe = regexp.MustCompile(`(?i)\btable\s+"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
+var tableShorthandRe = regexp.MustCompile(`(?i)\btable\s+(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
 
 // fromClauseRe captures the full comma-separated table list following a
 // FROM keyword, stopping at the next clause keyword that can legally follow
@@ -1615,7 +1614,7 @@ var fromClauseRe = regexp.MustCompile(`(?i)\bfrom\s+(.+?)(?:\s+(?:where|group\s+
 
 // leadingTableRefRe extracts the (schema, table) pair at the start of a
 // single comma-separated FROM-list item, ignoring any trailing alias.
-var leadingTableRefRe = regexp.MustCompile(`(?i)^\s*(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
+var leadingTableRefRe = regexp.MustCompile(`(?i)^\s*(?:\(\s*)*(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
 
 // tableRef is a (possibly schema-qualified) table reference extracted from
 // SQL text. Schema is empty when the reference is unqualified.
@@ -1624,11 +1623,13 @@ type tableRef struct {
 	table  string
 }
 
-// newTableRef builds a tableRef from a regex match's two capture groups:
-// first is always the leading identifier, second is only non-empty when the
-// reference was schema-qualified (first.second) — in which case first is
-// the schema, not the table.
-func newTableRef(first, second string) tableRef {
+// newTableRef builds a tableRef from a regex match's up to three capture
+// groups: unqualified (first), schema-qualified (first.second), or
+// catalog-and-schema-qualified (first.second.third).
+func newTableRef(first, second, third string) tableRef {
+	if third != "" {
+		return tableRef{schema: strings.ToLower(second), table: strings.ToLower(third)}
+	}
 	if second != "" {
 		return tableRef{schema: strings.ToLower(first), table: strings.ToLower(second)}
 	}
@@ -1659,7 +1660,7 @@ func commaJoinedTables(list string) []tableRef {
 	items = append(items, list[start:])
 	for _, item := range items {
 		if m := leadingTableRefRe.FindStringSubmatch(item); m != nil {
-			refs = append(refs, newTableRef(m[1], m[2]))
+			refs = append(refs, newTableRef(m[1], m[2], m[3]))
 		}
 	}
 	return refs
@@ -1678,13 +1679,13 @@ func referencedTables(sqlStr string) []tableRef {
 	stripped := stripSQLComments(sqlStr)
 	var refs []tableRef
 	for _, m := range tableRefRe.FindAllStringSubmatch(stripped, -1) {
-		refs = append(refs, newTableRef(m[1], m[2]))
+		refs = append(refs, newTableRef(m[1], m[2], m[3]))
 	}
 	for _, m := range updateTargetRe.FindAllStringSubmatch(stripped, -1) {
-		refs = append(refs, newTableRef(m[1], m[2]))
+		refs = append(refs, newTableRef(m[1], m[2], m[3]))
 	}
 	for _, m := range tableShorthandRe.FindAllStringSubmatch(stripped, -1) {
-		refs = append(refs, newTableRef(m[1], m[2]))
+		refs = append(refs, newTableRef(m[1], m[2], m[3]))
 	}
 	for _, m := range fromClauseRe.FindAllStringSubmatch(stripped, -1) {
 		refs = append(refs, commaJoinedTables(m[1])...)
@@ -1787,6 +1788,21 @@ func (r *Runtime) sensitiveColumnsForQuery(caller plugindom.Plugin, sqlStr strin
 				sensitive[strings.ToLower(m[1])] = struct{}{}
 			}
 		}
+	}
+	return sensitive
+}
+
+// effectiveSensitiveColumns merges the regex-derived sensitive columns with
+// the fallback sensitive columns and aliases discovered by sensitiveReadTables
+// / checkSensitiveReadShape so redaction cannot be skipped when a query's
+// table spelling was caught only by the token-scan fallback.
+func (r *Runtime) effectiveSensitiveColumns(caller plugindom.Plugin, sqlStr string, readCols map[string]struct{}, aliases []string) map[string]struct{} {
+	sensitive := r.sensitiveColumnsForQuery(caller, sqlStr)
+	for col := range readCols {
+		sensitive[strings.ToLower(col)] = struct{}{}
+	}
+	for _, a := range aliases {
+		sensitive[strings.ToLower(a)] = struct{}{}
 	}
 	return sensitive
 }
