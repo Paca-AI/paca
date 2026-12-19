@@ -586,6 +586,8 @@ func applyTaskFilter(b *queryBuilder, filter taskdom.TaskFilter) {
 		b.args = append(b.args, filter.AssigneeID.String())
 	}
 
+	b.addInClause("reporter_id", uuidSliceToStrSlice(filter.ReporterIDs))
+
 	switch {
 	case filter.TaskTypeNull:
 		b.whereClauses = append(b.whereClauses, "task_type_id IS NULL")

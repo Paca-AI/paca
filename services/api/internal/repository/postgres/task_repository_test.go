@@ -28,6 +28,7 @@ func openTaskRepoTestDB(t *testing.T) *sqlx.DB {
 		CREATE TABLE tasks (
 			id          TEXT PRIMARY KEY,
 			project_id  TEXT NOT NULL,
+			reporter_id TEXT,
 			deleted_at  DATETIME
 		);
 		CREATE TABLE task_assignees (
@@ -76,6 +77,36 @@ func TestTaskRepository_CountTasks_AssigneeNullWithAssigneeIDs(t *testing.T) {
 	}
 	if count != 2 {
 		t.Fatalf("expected 2 tasks (unassigned + matching assignee), got %d", count)
+	}
+}
+
+func TestTaskRepository_CountTasks_ReporterIDs(t *testing.T) {
+	db := openTaskRepoTestDB(t)
+	repo := NewTaskRepository(db)
+
+	projectID := uuid.New()
+	reporter1 := uuid.New()
+	reporter2 := uuid.New()
+	for _, reporter := range []any{reporter1.String(), reporter2.String(), uuid.New().String(), nil} {
+		db.MustExec(`INSERT INTO tasks (id, project_id, reporter_id) VALUES ($1, $2, $3)`, uuid.New().String(), projectID.String(), reporter)
+	}
+
+	for _, tc := range []struct {
+		name string
+		ids  []uuid.UUID
+		want int64
+	}{
+		{"no filter", nil, 4},
+		{"one reporter", []uuid.UUID{reporter1}, 1},
+		{"any of two reporters", []uuid.UUID{reporter1, reporter2}, 2},
+	} {
+		count, err := repo.CountTasks(context.Background(), projectID, taskdom.TaskFilter{ReporterIDs: tc.ids})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if count != tc.want {
+			t.Errorf("%s: expected %d tasks, got %d", tc.name, tc.want, count)
+		}
 	}
 }
 
