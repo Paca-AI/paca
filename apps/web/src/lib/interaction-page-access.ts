@@ -2,6 +2,9 @@ import type { InteractionPin } from "@/lib/interaction-pins";
 import type { MenuSection } from "@/lib/interactions-menu";
 import { hasAction } from "@/lib/policy/actions";
 
+/** The action that lets a user read a project's sprints. */
+export const SPRINTS_READ_ACTION = "sprints:read";
+
 /**
  * The actions each Interactions page reads its data with. The Timeline and the
  * backlog list views and tasks; a sprint page lists them too, and reads the
@@ -16,11 +19,8 @@ import { hasAction } from "@/lib/policy/actions";
 export const INTERACTION_PAGE_ACTIONS = {
 	timeline: ["tasks:read", "views:read"],
 	backlog: ["tasks:read", "views:read"],
-	sprints: ["sprints:read", "tasks:read", "views:read"],
+	sprints: [SPRINTS_READ_ACTION, "tasks:read", "views:read"],
 } as const satisfies Record<string, readonly string[]>;
-
-/** The action that lets a user read a project's sprints. */
-export const SPRINTS_READ_ACTION = "sprints:read";
 
 export type InteractionPage = keyof typeof INTERACTION_PAGE_ACTIONS;
 
@@ -57,20 +57,19 @@ export function interactionPageAccessFromActions(
 	);
 }
 
-/** Whether a section of the Interactions menu is open to the user. */
-export function canSeeMenuSection(
-	section: MenuSection,
-	access: InteractionPageAccess,
-): boolean {
-	if (section === "timeline" || section === "backlog") return access[section];
-	return access.sprints;
+/**
+ * The page a section or a pinned entry of the Interactions menu leads to. The
+ * Timeline and the backlog are their own pages; every other section and pin
+ * (the sprint lists and a pinned sprint) leads to a sprint page.
+ */
+function pageOf(entry: MenuSection | InteractionPin): InteractionPage {
+	return entry === "timeline" || entry === "backlog" ? entry : "sprints";
 }
 
-/** Whether a pinned entry of the Interactions menu is open to the user. */
-export function canSeePin(
-	pin: InteractionPin,
+/** Whether a section or a pinned entry of the Interactions menu is open to the user. */
+export function canSeeMenuEntry(
+	entry: MenuSection | InteractionPin,
 	access: InteractionPageAccess,
 ): boolean {
-	if (pin === "timeline" || pin === "backlog") return access[pin];
-	return access.sprints;
+	return access[pageOf(entry)];
 }

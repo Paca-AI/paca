@@ -319,7 +319,7 @@ export function InteractionLayout({
 	canDelete,
 	canComment,
 	canManageViews,
-	canManageSprints: canWriteSprints,
+	canManageSprints,
 	onTaskClick,
 	sprintId,
 	context,
@@ -338,8 +338,9 @@ export function InteractionLayout({
 	// status; requests that need the sprints wait until it is known.
 	const { canReadSprints, mayFetchSprints, actionsLoading } =
 		useSprintReadAccess(projectId);
-	// Creating a sprint first counts the sprints to name it.
-	const canManageSprints = canWriteSprints && canReadSprints;
+	// Creating, starting or editing a sprint also needs sprints:read, as the
+	// backlog lists the sprints, and creating one counts them to name it.
+	const canChangeSprints = canManageSprints && canReadSprints;
 
 	const { data: project } = useQuery(projectQueryOptions(projectId));
 	const taskIdPrefix = project?.task_id_prefix ?? "";
@@ -2121,7 +2122,7 @@ export function InteractionLayout({
 						{title}
 					</h1>
 					{headerActions}
-					{context === "backlog" && canManageSprints && (
+					{context === "backlog" && canChangeSprints && (
 						<button
 							type="button"
 							onClick={handleNewSprint}
@@ -2577,16 +2578,16 @@ export function InteractionLayout({
 								context === "backlog" ? sprintsPagination : undefined
 							}
 							onStartSprint={
-								context === "backlog" && canManageSprints
+								context === "backlog" && canChangeSprints
 									? handleStartSprint
 									: undefined
 							}
 							onCreateSprint={
-								context === "backlog" && canManageSprints
+								context === "backlog" && canChangeSprints
 									? handleNewSprint
 									: undefined
 							}
-							canEditSprint={context === "backlog" && canManageSprints}
+							canEditSprint={context === "backlog" && canChangeSprints}
 							onCollapseChange={
 								isRealView && activeView
 									? (columns) =>

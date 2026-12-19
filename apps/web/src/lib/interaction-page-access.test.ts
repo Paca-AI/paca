@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	canSeeMenuSection,
-	canSeePin,
+	canSeeMenuEntry,
 	interactionPageAccess,
 	interactionPageAccessFromActions,
 } from "./interaction-page-access";
@@ -72,7 +71,7 @@ describe("interactionPageAccessFromActions", () => {
 	});
 });
 
-describe("canSeeMenuSection and canSeePin", () => {
+describe("canSeeMenuEntry", () => {
 	const ticketsOnly = interactionPageAccess(
 		granting("tasks:read", "views:read"),
 	);
@@ -81,10 +80,10 @@ describe("canSeeMenuSection and canSeePin", () => {
 	);
 
 	it("shows the Timeline and the backlog sections by their own pages", () => {
-		expect(canSeeMenuSection("timeline", ticketsOnly)).toBe(true);
-		expect(canSeeMenuSection("backlog", ticketsOnly)).toBe(true);
-		expect(canSeeMenuSection("timeline", everything)).toBe(true);
-		expect(canSeeMenuSection("backlog", everything)).toBe(true);
+		expect(canSeeMenuEntry("timeline", ticketsOnly)).toBe(true);
+		expect(canSeeMenuEntry("backlog", ticketsOnly)).toBe(true);
+		expect(canSeeMenuEntry("timeline", everything)).toBe(true);
+		expect(canSeeMenuEntry("backlog", everything)).toBe(true);
 	});
 
 	it("shows every sprint section by sprints:read on top of the backlog's actions", () => {
@@ -93,15 +92,15 @@ describe("canSeeMenuSection and canSeePin", () => {
 			"planned_sprints",
 			"completed_sprints",
 		] as const) {
-			expect(canSeeMenuSection(section, everything)).toBe(true);
-			expect(canSeeMenuSection(section, ticketsOnly)).toBe(false);
+			expect(canSeeMenuEntry(section, everything)).toBe(true);
+			expect(canSeeMenuEntry(section, ticketsOnly)).toBe(false);
 		}
 	});
 
 	it("shows a pin only when its page is open", () => {
-		expect(canSeePin("backlog", ticketsOnly)).toBe(true);
-		expect(canSeePin("sprint:s1", ticketsOnly)).toBe(false);
-		expect(canSeePin("timeline", everything)).toBe(true);
-		expect(canSeePin("sprint:s1", everything)).toBe(true);
+		expect(canSeeMenuEntry("backlog", ticketsOnly)).toBe(true);
+		expect(canSeeMenuEntry("sprint:s1", ticketsOnly)).toBe(false);
+		expect(canSeeMenuEntry("timeline", everything)).toBe(true);
+		expect(canSeeMenuEntry("sprint:s1", everything)).toBe(true);
 	});
 });

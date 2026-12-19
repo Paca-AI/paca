@@ -38,13 +38,18 @@ const view: InteractionView = {
 	shared_config: bySprint,
 };
 
-function renderPanel(canReadSprints: boolean) {
+const sprintFilter: ViewConfig = {
+	...bySprint,
+	filters: { sprints: { all: false, items: { s1: true } } },
+};
+
+function renderPanel(canReadSprints: boolean, config: ViewConfig = bySprint) {
 	const onSave = vi.fn(async () => {});
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<ViewSettingsPanel
 				projectId="p1"
-				view={view}
+				view={{ ...view, config, shared_config: config }}
 				open
 				onOpenChange={() => {}}
 				onSave={onSave}
@@ -106,9 +111,42 @@ describe("ViewSettingsPanel without sprints:read", () => {
 			quick_filters: ["assignee", "sprint"],
 		});
 	});
+
+	it("hides the sprint filter and keeps a saved one on save", async () => {
+		const user = userEvent.setup();
+		const { onSave } = renderPanel(false, sprintFilter);
+
+		// The hidden filter is not counted on the tab either.
+		await user.click(screen.getByRole("tab", { name: "Filters" }));
+		expect(
+			openTab().getByRole("button", { name: /Statuses/ }),
+		).toBeInTheDocument();
+		expect(
+			openTab().queryByRole("button", { name: /Sprints/ }),
+		).not.toBeInTheDocument();
+
+		await user.click(screen.getByRole("tab", { name: "Quick filters" }));
+		await user.click(openTab().getByRole("checkbox", { name: "Status" }));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(onSave).toHaveBeenCalledWith("v1", {
+			...sprintFilter,
+			quick_filters: ["assignee", "sprint"],
+		});
+	});
 });
 
 describe("ViewSettingsPanel with sprints:read", () => {
+	it("offers the sprint filter", async () => {
+		const user = userEvent.setup();
+		renderPanel(true, sprintFilter);
+
+		await user.click(screen.getByRole("tab", { name: /^Filters/ }));
+		expect(
+			openTab().getByRole("button", { name: /Sprints/ }),
+		).toBeInTheDocument();
+	});
+
 	it("offers sprint grouping and the sprint quick filter", async () => {
 		const user = userEvent.setup();
 		renderPanel(true);

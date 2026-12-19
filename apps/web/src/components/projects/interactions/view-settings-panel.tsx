@@ -1112,8 +1112,11 @@ export function ViewSettingsPanel({
 	const storyPointsBadge =
 		filterStoryPoints?.min != null || filterStoryPoints?.max != null ? 1 : 0;
 
+	// Without sprints:read the sprint filter is not shown (see the Filters tab),
+	// so it is neither counted nor cleared here; it stays as saved.
+	const shownSprintFilterCount = canReadSprints ? filterSprintIds.length : 0;
 	const filterBadge =
-		filterSprintIds.length +
+		shownSprintFilterCount +
 		filterStatusIds.length +
 		filterAssigneeIds.length +
 		filterTaskTypeIds.length +
@@ -1125,6 +1128,12 @@ export function ViewSettingsPanel({
 		filterImportance.length +
 		filterTags.length;
 	const hasSavedFilters = filterBadge > 0;
+	const hiddenSprintFilter = canReadSprints
+		? undefined
+		: draft.filters?.sprints;
+	const keptOnClear: ViewFilters = hiddenSprintFilter
+		? { sprints: hiddenSprintFilter }
+		: {};
 
 	return (
 		<>
@@ -1465,25 +1474,30 @@ export function ViewSettingsPanel({
 										type="button"
 										variant="ghost"
 										size="xs"
-										onClick={() => update({ filters: {} })}
+										onClick={() => update({ filters: keptOnClear })}
 									>
 										{t("layout.viewSettings.clearFilters")}
 									</Button>
 								</div>
 							)}
-							<CollapsibleFilter
-								label={t("layout.viewSettings.sprintsLabel")}
-								badge={filterSprintIds.length}
-								defaultOpen={filterSprintIds.length > 0}
-							>
-								<SprintFilterSection
-									projectId={projectId}
-									selectedIds={filterSprintIds}
-									onChange={(ids) =>
-										updateFilters({ sprints: idsToFilterConfig(ids) })
-									}
-								/>
-							</CollapsibleFilter>
+							{/* Listing the sprints to pick from needs sprints:read. A
+							    saved sprint filter stays in the draft, so it is kept
+							    on save. */}
+							{canReadSprints && (
+								<CollapsibleFilter
+									label={t("layout.viewSettings.sprintsLabel")}
+									badge={filterSprintIds.length}
+									defaultOpen={filterSprintIds.length > 0}
+								>
+									<SprintFilterSection
+										projectId={projectId}
+										selectedIds={filterSprintIds}
+										onChange={(ids) =>
+											updateFilters({ sprints: idsToFilterConfig(ids) })
+										}
+									/>
+								</CollapsibleFilter>
+							)}
 
 							<CollapsibleFilter
 								label={t("layout.viewSettings.statusesLabel")}

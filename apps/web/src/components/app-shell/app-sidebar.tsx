@@ -136,7 +136,7 @@ import {
 	sprintsInfiniteQueryOptions,
 	updateTask,
 } from "@/lib/interaction-api";
-import { canSeeMenuSection, canSeePin } from "@/lib/interaction-page-access";
+import { canSeeMenuEntry } from "@/lib/interaction-page-access";
 import {
 	type InteractionPin,
 	pinnedSprintId,
@@ -2003,7 +2003,7 @@ export function ProjectInteractionsSection({
 		if (sprint) pinnedSprints.set(sprintId, sprint);
 	});
 	const shownPins = pins.filter((pin) => {
-		if (!canSeePin(pin, access)) return false;
+		if (!canSeeMenuEntry(pin, access)) return false;
 		const sprintId = pinnedSprintId(pin);
 		return sprintId === null || pinnedSprints.has(sprintId);
 	});
@@ -2302,7 +2302,7 @@ export function ProjectInteractionsSection({
 							</>
 						)}
 						{parseMenuOrder(project?.settings)
-							.filter((section) => canSeeMenuSection(section, access))
+							.filter((section) => canSeeMenuEntry(section, access))
 							.map((section) => (
 								<Fragment key={section}>{sections[section]}</Fragment>
 							))}
