@@ -294,7 +294,7 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 
 **Restricted agents and environments are not migrated.** After the upgrade they are open to everyone their roles allow until an administrator recreates each restriction with a `Deny` role (see [Restrict an agent](roles-and-policies.md#restrict-an-agent)). The migration logs how many it left behind. The legacy tables stay in the database, unread, so you can look up who had access. Read the [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068) before upgrading.
 
-**`tasks:comment` and `tasks:delete` were split out of `tasks:write`** (migration `000112`). Roles that had `tasks:write` got both, so nothing changes for them. A role you create afterwards with only `tasks:write`, for example from a script, can neither comment on tasks nor delete them. Agents reply through comments, so give their roles `tasks:comment`.
+**`tasks:comment` and `tasks:delete` were split out of `tasks:write`** (migration `000112`). Roles that had `tasks:write` got both, so nothing changes for them. A role you create afterwards with only `tasks:write`, for example from a script, can neither comment on tasks nor delete them. Agents reply through comments, so give their roles `tasks:comment`. The same goes for a new `Deny`: one that names only `tasks:write` no longer stops deleting or commenting, so name all three to block them.
 
 ## Cheat sheet
 
