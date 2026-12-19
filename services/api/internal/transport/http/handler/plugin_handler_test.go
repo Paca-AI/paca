@@ -18,6 +18,7 @@ import (
 
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
 	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
+	jwttoken "github.com/Paca-AI/api/internal/platform/token"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
 )
 
@@ -313,5 +314,64 @@ func TestProxyRequest_StripsLargeCookieBeforePluginEnvelope(t *testing.T) {
 	// 2 KB Cookie header must not bloat the envelope or trip the 1024-byte cap.
 	if w.Code == http.StatusRequestEntityTooLarge {
 		t.Fatalf("expected stripped Cookie header not to reach plugin envelope, got 413: %s", w.Body.String())
+	}
+}
+
+func TestProxyRequest_StripsPacaSessionJWTOnPublicRoute(t *testing.T) {
+	svc := &mockPluginSvc{
+		listPlugins: func(_ context.Context) ([]*plugindom.Plugin, error) {
+			return []*plugindom.Plugin{{
+				Name:    "test.plugin",
+				Enabled: true,
+				Manifest: plugindom.PluginManifest{
+					Backend: &plugindom.BackendManifest{
+						Routes: []plugindom.PluginRoute{
+							{Method: http.MethodPost, Path: "/webhook", Middlewares: []plugindom.PluginRouteMiddleware{}},
+						},
+					},
+				},
+			}}, nil
+		},
+	}
+	tm := jwttoken.New("paca-session-secret", time.Hour, 24*time.Hour)
+	otherTM := jwttoken.New("third-party-secret", time.Hour, 24*time.Hour)
+
+	pacaJWT, err := tm.IssueAccess(uuid.NewString(), strings.Repeat("a", 600), "USER", "fam-1", false)
+	if err != nil {
+		t.Fatalf("IssueAccess: %v", err)
+	}
+	thirdPartyJWT, err := otherTM.IssueAccess(uuid.NewString(), strings.Repeat("b", 600), "USER", "fam-2", false)
+	if err != nil {
+		t.Fatalf("other IssueAccess: %v", err)
+	}
+
+	rt := pluginrt.NewRuntime(nil, pluginrt.HostServices{}, pluginrt.ResourceLimits{
+		MaxCallDuration:     time.Second,
+		MaxRequestBodyBytes: 512,
+	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := handler.NewPluginHandler(svc, rt, nil).WithRouteAuth(tm, nil, nil)
+	r := chi.NewRouter()
+	r.Handle("/plugins/{pluginId}/*", http.HandlerFunc(h.ProxyRequest))
+
+	// A Paca session JWT exceeding MaxRequestBodyBytes must be stripped before
+	// envelope serialization on a public route, so it does not trip the 512-byte cap.
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost,
+		"/plugins/test.plugin/webhook", bytes.NewReader(make([]byte, 4)))
+	req.Header.Set("Authorization", "Bearer "+pacaJWT)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code == http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected Paca session JWT stripped before plugin envelope on public route, got 413: %s", w.Body.String())
+	}
+
+	// A same-sized third-party JWT is not signed by h.tokenManager, so it stays
+	// in the forwarded headers and trips the 512-byte envelope cap.
+	req2 := httptest.NewRequestWithContext(context.Background(), http.MethodPost,
+		"/plugins/test.plugin/webhook", bytes.NewReader(make([]byte, 4)))
+	req2.Header.Set("Authorization", "Bearer "+thirdPartyJWT)
+	w2 := httptest.NewRecorder()
+	r.ServeHTTP(w2, req2)
+	if w2.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected third-party JWT preserved in plugin envelope (tripping 413), got %d: %s", w2.Code, w2.Body.String())
 	}
 }

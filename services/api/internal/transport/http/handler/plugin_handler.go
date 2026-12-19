@@ -691,7 +691,7 @@ func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	headers := sanitizePluginRequestHeaders(r.Header, routeUsesHostAuth(h.routeMiddlewares(route)))
+	headers := sanitizePluginRequestHeaders(r.Header, routeUsesHostAuth(h.routeMiddlewares(route)), h.tokenManager)
 
 	// Build flattened query-param map (first value per key), same convention
 	// as headers above.
@@ -983,15 +983,31 @@ func routeUsesHostAuth(mws []plugindom.PluginRouteMiddleware) bool {
 	return false
 }
 
-func isPacaAuthorizationHeader(val string) bool {
+func splitAuthHeader(val string) (scheme, credential string, ok bool) {
 	trimmed := strings.TrimSpace(val)
-	if len(trimmed) >= 7 && strings.EqualFold(trimmed[:7], "apikey ") {
+	idx := strings.IndexAny(trimmed, " \t")
+	if idx <= 0 {
+		return "", "", false
+	}
+	return trimmed[:idx], strings.TrimSpace(trimmed[idx+1:]), true
+}
+
+func isPacaAuthorizationHeader(val string, tm *jwttoken.Manager) bool {
+	scheme, cred, ok := splitAuthHeader(val)
+	if !ok {
+		return false
+	}
+	if strings.EqualFold(scheme, "apikey") {
 		return true
 	}
-	if len(trimmed) >= 7 && strings.EqualFold(trimmed[:7], "bearer ") {
-		token := strings.TrimSpace(trimmed[7:])
-		if strings.HasPrefix(token, "ory_at_") {
+	if strings.EqualFold(scheme, "bearer") {
+		if strings.HasPrefix(cred, "ory_at_") || strings.HasPrefix(cred, "paca_") {
 			return true
+		}
+		if tm != nil && cred != "" {
+			if _, err := tm.Verify(cred); err == nil {
+				return true
+			}
 		}
 	}
 	return false
@@ -1000,8 +1016,8 @@ func isPacaAuthorizationHeader(val string) bool {
 // sanitizePluginRequestHeaders flattens incoming request headers for the WASM
 // guest while stripping host authentication credentials that plugins must never
 // observe (cookies carrying HttpOnly tokens, API keys, proxy auth, and
-// Authorization on host-authenticated routes or Paca credential schemes).
-func sanitizePluginRequestHeaders(raw http.Header, stripAuthorization bool) map[string]string {
+// Authorization on host-authenticated routes or carrying Paca credentials).
+func sanitizePluginRequestHeaders(raw http.Header, stripAuthorization bool, tm *jwttoken.Manager) map[string]string {
 	headers := make(map[string]string, len(raw))
 	for k, vs := range raw {
 		if len(vs) == 0 {
@@ -1011,7 +1027,7 @@ func sanitizePluginRequestHeaders(raw http.Header, stripAuthorization bool) map[
 		case "cookie", "x-api-key", "proxy-authorization":
 			continue
 		case "authorization":
-			if stripAuthorization || isPacaAuthorizationHeader(vs[0]) {
+			if stripAuthorization || isPacaAuthorizationHeader(vs[0], tm) {
 				continue
 			}
 		}
