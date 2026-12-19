@@ -8,12 +8,34 @@ import { parseStartPage, resolveStartPage } from "./project-start-page";
 
 const sprint = (id: string) => ({ id, project_id: "p1", name: id });
 
-/** Serves GET /projects/p1 with the given settings, and its open sprints. */
+type Actions = string[] | "unreadable";
+
+/**
+ * Serves GET /projects/p1 with the given settings, its open sprints, and the
+ * user's actions: workspace-wide and in the project. By default the project
+ * grants everything.
+ */
 function serve(
 	settings: Record<string, unknown> | "unreadable",
 	openSprints: ReturnType<typeof sprint>[] | "unreadable" = [],
+	{
+		global = [] as Actions,
+		project = ["*"] as Actions,
+	}: { global?: Actions; project?: Actions } = {},
 ) {
 	get.mockImplementation((url: string) => {
+		const actions =
+			url === GLOBAL_PERMISSIONS
+				? global
+				: url === PROJECT_PERMISSIONS
+					? project
+					: undefined;
+		if (actions !== undefined) {
+			if (actions === "unreadable") {
+				return Promise.reject(new Error("unavailable"));
+			}
+			return Promise.resolve({ data: { data: { actions } } });
+		}
 		const body = url === "/projects/p1" ? settings : openSprints;
 		if (body === "unreadable") return Promise.reject(new Error("forbidden"));
 		return Promise.resolve({
@@ -26,6 +48,15 @@ function serve(
 		});
 	});
 }
+
+const GLOBAL_PERMISSIONS = "/users/me/global-permissions";
+const PROJECT_PERMISSIONS = "/projects/p1/members/me/permissions";
+
+/** The reads made other than of the user's actions. */
+const dataReads = () =>
+	get.mock.calls
+		.map(([url]) => url as string)
+		.filter((url) => url !== GLOBAL_PERMISSIONS && url !== PROJECT_PERMISSIONS);
 
 const resolve = () =>
 	resolveStartPage(
@@ -55,19 +86,19 @@ describe("resolveStartPage", () => {
 	it("opens Timeline for a project that never chose, without listing sprints", async () => {
 		serve({});
 		expect(await resolve()).toEqual({ page: "timeline" });
-		expect(get).toHaveBeenCalledTimes(1);
+		expect(dataReads()).toEqual(["/projects/p1"]);
 	});
 
 	it("opens the backlog when the project asks for it", async () => {
 		serve({ start_page: "backlog" });
 		expect(await resolve()).toEqual({ page: "backlog" });
-		expect(get).toHaveBeenCalledTimes(1);
+		expect(dataReads()).toEqual(["/projects/p1"]);
 	});
 
 	it("opens the first open sprint", async () => {
 		serve({ start_page: "sprint" }, [sprint("s1"), sprint("s2")]);
 		expect(await resolve()).toEqual({ page: "sprint", sprintId: "s1" });
-		expect(get).toHaveBeenLastCalledWith("/projects/p1/sprints", {
+		expect(get).toHaveBeenCalledWith("/projects/p1/sprints", {
 			params: expect.objectContaining({ status: "active" }),
 		});
 	});
@@ -98,13 +129,74 @@ describe("resolveStartPage", () => {
 		expect(await resolveStartPage(retrying(), "p1")).toEqual({
 			page: "backlog",
 		});
-		expect(get).toHaveBeenCalledTimes(2);
+		expect(dataReads()).toHaveLength(2);
 
 		get.mockReset();
 		serve("unreadable");
 		expect(await resolveStartPage(retrying(), "p1")).toEqual({
 			page: "timeline",
 		});
-		expect(get).toHaveBeenCalledTimes(1);
+		expect(dataReads()).toHaveLength(1);
+	});
+});
+
+describe("resolveStartPage with the user's permissions", () => {
+	const ticketsOnly = { project: ["tasks:read", "tasks:write", "views:read"] };
+	const sprintsOnly = { project: ["sprints:read"] };
+
+	it("opens the start page the user may open", async () => {
+		serve({ start_page: "backlog" }, [], ticketsOnly);
+		expect(await resolve()).toEqual({ page: "backlog" });
+	});
+
+	it("opens Timeline in place of a sprint the user may not read", async () => {
+		serve({ start_page: "sprint" }, [sprint("s1")], ticketsOnly);
+		expect(await resolve()).toEqual({ page: "timeline" });
+		expect(dataReads()).toEqual(["/projects/p1"]);
+	});
+
+	it("opens the open sprint for a user who may only read sprints", async () => {
+		serve({}, [sprint("s1")], sprintsOnly);
+		expect(await resolve()).toEqual({ page: "sprint", sprintId: "s1" });
+	});
+
+	it("opens Timeline when the user may open none of the pages", async () => {
+		serve({ start_page: "backlog" }, [], sprintsOnly);
+		expect(await resolve()).toEqual({ page: "timeline" });
+		serve({ start_page: "sprint" }, [], { project: [] });
+		expect(await resolve()).toEqual({ page: "timeline" });
+	});
+
+	it("opens Timeline for a configured sprint with none open and no backlog", async () => {
+		serve({ start_page: "sprint" }, [], sprintsOnly);
+		expect(await resolve()).toEqual({ page: "timeline" });
+	});
+
+	it("counts actions granted workspace-wide and in the project together", async () => {
+		serve({ start_page: "sprint" }, [sprint("s1")], {
+			global: ["tasks:read"],
+			project: ["views:read"],
+		});
+		expect(await resolve()).toEqual({ page: "timeline" });
+	});
+
+	it("honours wildcard grants", async () => {
+		serve({ start_page: "sprint" }, [sprint("s1")], {
+			project: ["sprints:*"],
+		});
+		expect(await resolve()).toEqual({ page: "sprint", sprintId: "s1" });
+	});
+
+	it.each([
+		"global",
+		"project",
+	] as const)("goes where it did before when the %s actions cannot be read", async (which) => {
+		serve({ start_page: "backlog" }, [], {
+			...sprintsOnly,
+			[which]: "unreadable",
+		});
+		expect(await resolve()).toEqual({ page: "backlog" });
+		serve({ start_page: "sprint" }, [], { [which]: "unreadable" });
+		expect(await resolve()).toEqual({ page: "backlog" });
 	});
 });

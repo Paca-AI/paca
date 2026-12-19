@@ -1,6 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { myPermissionsQueryOptions } from "@/lib/admin-api";
 import { sprintsInfiniteQueryOptions } from "@/lib/interaction-api";
-import { projectQueryOptions } from "@/lib/project-api";
+import { interactionPageAccessFromActions } from "@/lib/interaction-page-access";
+import {
+	myProjectPermissionsQueryOptions,
+	projectQueryOptions,
+} from "@/lib/project-api";
 
 /** projects.settings key for the screen a project opens on. */
 export const START_PAGE_KEY = "start_page";
@@ -25,32 +30,87 @@ export type StartPageTarget =
 	| { page: "timeline" | "backlog" }
 	| { page: "sprint"; sprintId: string };
 
+/** Whether the user may open each start page, from their actions. */
+type StartPageAccess = Record<StartPage, boolean>;
+
 /**
- * Where opening a project leads, from its start page setting.
+ * The start pages open to the user, from their workspace-wide and project
+ * actions. Undefined when either cannot be read: the caller then goes where it
+ * did before start pages followed permissions.
+ */
+async function readStartPageAccess(
+	queryClient: QueryClient,
+	projectId: string,
+): Promise<StartPageAccess | undefined> {
+	try {
+		const [globalActions, projectActions] = await Promise.all([
+			queryClient.ensureQueryData(myPermissionsQueryOptions),
+			queryClient.ensureQueryData(myProjectPermissionsQueryOptions(projectId)),
+		]);
+		const access = interactionPageAccessFromActions(
+			globalActions,
+			projectActions,
+		);
+		return {
+			timeline: access.timeline,
+			backlog: access.backlog,
+			sprint: access.sprints,
+		};
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Where opening a project leads, from its start page setting and the pages
+ * the user may open.
+ *
+ * A start page the user may not open gives way to the first of Timeline, the
+ * backlog and the open sprint that they may. When they may open none, it is
+ * Timeline, as before: the page itself then says what is missing, and nothing
+ * redirects back here.
  *
  * Nothing here fails: a project that can't be read opens on Timeline, as every
- * project did before the setting, and sprints that can't be listed count as no
- * open sprint. The screen it leads to reports what is wrong, and retries on
- * its own; a failed read is not retried here, where it would only hold the
- * project closed.
+ * project did before the setting, sprints that can't be listed count as no
+ * open sprint, and permissions that can't be read let every page count as
+ * open. The screen it leads to reports what is wrong, and retries on its own;
+ * a failed read is not retried here, where it would only hold the project
+ * closed.
  */
 export async function resolveStartPage(
 	queryClient: QueryClient,
 	projectId: string,
 ): Promise<StartPageTarget> {
-	const project = await queryClient
-		.ensureQueryData({ ...projectQueryOptions(projectId), retry: false })
-		.catch(() => undefined);
-	const page = parseStartPage(project?.settings);
-	if (page !== "sprint") return { page };
+	const [project, access] = await Promise.all([
+		queryClient
+			.ensureQueryData({ ...projectQueryOptions(projectId), retry: false })
+			.catch(() => undefined),
+		readStartPageAccess(queryClient, projectId),
+	]);
+	const configured = parseStartPage(project?.settings);
+	const allowed = (page: StartPage) => access?.[page] ?? true;
 
-	// The sidebar lists the open sprints from this same query.
-	const open = await queryClient
-		.ensureInfiniteQueryData({
-			...sprintsInfiniteQueryOptions(projectId, { status: ["active"] }),
-			retry: false,
-		})
-		.catch(() => undefined);
-	const sprint = open?.pages[0]?.items[0];
-	return sprint ? { page: "sprint", sprintId: sprint.id } : { page: "backlog" };
+	const candidates = [
+		...new Set<StartPage>([configured, "timeline", "backlog", "sprint"]),
+	];
+	for (const page of candidates) {
+		if (!allowed(page)) continue;
+		if (page !== "sprint") return { page };
+
+		// The sidebar lists the open sprints from this same query.
+		const open = await queryClient
+			.ensureInfiniteQueryData({
+				...sprintsInfiniteQueryOptions(projectId, { status: ["active"] }),
+				retry: false,
+			})
+			.catch(() => undefined);
+		const sprint = open?.pages[0]?.items[0];
+		if (sprint) return { page: "sprint", sprintId: sprint.id };
+		// A project that opens on its sprint opens on the backlog while none
+		// is open.
+		if (configured === "sprint" && allowed("backlog")) {
+			return { page: "backlog" };
+		}
+	}
+	return { page: "timeline" };
 }
