@@ -190,16 +190,20 @@ async function serveReSignedAvatars(page: Page) {
 			person.avatar_thumb_url = url;
 		}
 	};
-	await page.route(/\/projects\/[^/]+\/tasks\?/, async (route) => {
+	// Both the view's first load (cells) and a column's next page (items).
+	await page.route(/\/projects\/[^/]+\/tasks(\/view)?\?/, async (route) => {
 		const response = await route.fetch();
 		const body = await response.json();
+		const items =
+			body?.data?.items ??
+			(body?.data?.cells ?? []).flatMap(
+				(cell: { items: object[] }) => cell.items,
+			);
 		reSign(
-			(body?.data?.items ?? []).flatMap(
-				(task: { assignees?: object[]; reporter?: object }) => [
-					...(task.assignees ?? []),
-					task.reporter ?? {},
-				],
-			),
+			items.flatMap((task: { assignees?: object[]; reporter?: object }) => [
+				...(task.assignees ?? []),
+				task.reporter ?? {},
+			]),
 		);
 		await route.fulfill({ response, json: body });
 	});
