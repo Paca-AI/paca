@@ -3,6 +3,7 @@ package sprintsvc
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -260,12 +261,18 @@ func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, i
 		return nil, sprintdom.ErrSprintAlreadyComplete
 	}
 	if in.MoveToSprintID != nil {
+		if *in.MoveToSprintID == id {
+			return nil, fmt.Errorf("%w: cannot move tasks to the sprint being completed", sprintdom.ErrSprintStatusInvalid)
+		}
 		target, err := s.repo.FindSprintByID(ctx, *in.MoveToSprintID)
 		if err != nil {
 			return nil, err
 		}
 		if target.ProjectID != projectID {
 			return nil, sprintdom.ErrSprintNotFound
+		}
+		if target.Status == sprintdom.SprintStatusCompleted {
+			return nil, fmt.Errorf("%w: cannot move tasks to a completed sprint", sprintdom.ErrSprintAlreadyComplete)
 		}
 	}
 

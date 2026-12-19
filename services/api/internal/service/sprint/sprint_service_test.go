@@ -104,9 +104,10 @@ func (r *fakeSprintRepo) DeleteSprint(_ context.Context, id uuid.UUID) error {
 // ---------------------------------------------------------------------------
 
 type fakeTaskRepo struct {
-	mu       sync.RWMutex
-	tasks    map[uuid.UUID]*taskdom.Task
-	statuses map[uuid.UUID]*taskdom.TaskStatus
+	mu            sync.RWMutex
+	tasks         map[uuid.UUID]*taskdom.Task
+	statuses      map[uuid.UUID]*taskdom.TaskStatus
+	bulkMoveCalls int
 }
 
 func newFakeTaskRepo() *fakeTaskRepo {
@@ -265,6 +266,7 @@ func (r *fakeTaskRepo) ListDistinctTags(_ context.Context, _ uuid.UUID) ([]strin
 func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.bulkMoveCalls++
 	for _, t := range r.tasks {
 		if t.ProjectID != projectID || t.DeletedAt != nil {
 			continue
@@ -787,6 +789,77 @@ func TestCompleteSprint_MoveToSprintWrongProject_ReturnsNotFound(t *testing.T) {
 	updated, _ := svc.GetSprint(ctx, source.ProjectID, source.ID)
 	if updated.Status == sprintdom.SprintStatusCompleted {
 		t.Error("source sprint must not be completed when the destination sprint check fails")
+	}
+}
+
+func TestCompleteSprint_MoveToSelf_Rejected(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeSprintRepo()
+	taskRepo := newFakeTaskRepo()
+	svc := sprintsvc.New(repo, taskRepo, nil)
+
+	source, err := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{
+		ProjectID: uuid.New(),
+		Name:      "Active Sprint",
+		Status:    sprintdom.SprintStatusActive,
+	})
+	if err != nil {
+		t.Fatalf("create source sprint: %v", err)
+	}
+
+	_, err = svc.CompleteSprint(ctx, source.ProjectID, source.ID, sprintdom.CompleteSprintInput{
+		MoveToSprintID: &source.ID,
+	})
+	if !errors.Is(err, sprintdom.ErrSprintStatusInvalid) {
+		t.Fatalf("expected ErrSprintStatusInvalid when moving tasks to self, got %v", err)
+	}
+
+	updated, _ := svc.GetSprint(ctx, source.ProjectID, source.ID)
+	if updated.Status != sprintdom.SprintStatusActive {
+		t.Errorf("expected source sprint to remain active, got %q", updated.Status)
+	}
+	if taskRepo.bulkMoveCalls != 0 {
+		t.Errorf("expected BulkMoveSprintTasks not to be called, got %d calls", taskRepo.bulkMoveCalls)
+	}
+}
+
+func TestCompleteSprint_MoveToCompletedSprint_Rejected(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeSprintRepo()
+	taskRepo := newFakeTaskRepo()
+	svc := sprintsvc.New(repo, taskRepo, nil)
+	projectID := uuid.New()
+
+	source, err := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{
+		ProjectID: projectID,
+		Name:      "Active Sprint",
+		Status:    sprintdom.SprintStatusActive,
+	})
+	if err != nil {
+		t.Fatalf("create source sprint: %v", err)
+	}
+	completedDest, err := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{
+		ProjectID: projectID,
+		Name:      "Previous Sprint",
+		Status:    sprintdom.SprintStatusCompleted,
+	})
+	if err != nil {
+		t.Fatalf("create completed destination sprint: %v", err)
+	}
+
+	_, err = svc.CompleteSprint(ctx, projectID, source.ID, sprintdom.CompleteSprintInput{
+		MoveToSprintID: &completedDest.ID,
+	})
+	if !errors.Is(err, sprintdom.ErrSprintAlreadyComplete) {
+		t.Fatalf("expected ErrSprintAlreadyComplete when moving tasks to completed sprint, got %v", err)
+	}
+
+	updated, _ := svc.GetSprint(ctx, projectID, source.ID)
+	if updated.Status != sprintdom.SprintStatusActive {
+		t.Errorf("expected source sprint to remain active, got %q", updated.Status)
+	}
+	if taskRepo.bulkMoveCalls != 0 {
+		t.Errorf("expected BulkMoveSprintTasks not to be called, got %d calls", taskRepo.bulkMoveCalls)
 	}
 }
 
