@@ -159,7 +159,7 @@ Table projects {
   name varchar [not null]
   description text [not null, default: '']
   task_id_prefix varchar [not null, default: '', note: 'Short uppercase alphanumeric tag prepended to task_number to form human-readable task ID, e.g. "PACA" → "PACA-1"']
-  settings jsonb [not null, default: '{}']
+  settings jsonb [not null, default: '{}', note: 'Free-form project settings. Validated keys: pages.hidden (see docs/api/http-design.md, Project settings).']
   created_by uuid [ref: > accounts.id]
   created_at timestamp
 }

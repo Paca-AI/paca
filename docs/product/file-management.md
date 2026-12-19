@@ -92,7 +92,7 @@ The viewer is **`@eternalheart/react-file-preview`** (MIT). One dependency cover
 The UI follows Google Drive, not the docs tree. There is **no folder tree** in a sidebar; folders are opened in the main pane.
 
 - Routes: `/files` (general files plus one folder per accessible project) and `/projects/$projectId/files`, each with `recent`, `starred` and `trash`. All render one `FilesPage` that takes a scope. The folder is in the URL (`?folder=<id>`, plus `?scope=general|<projectId>` on the global page), so back/forward, links and refresh work.
-- **Files section in the app sidebar**, a peer of Interactions and Documentation, with **Files**, **Recent**, **Starred** and **Trash**: per project inside a project, global outside one. There is no separate left rail.
+- **Files section in the app sidebar**, a peer of Interactions and Documentation, with **Files**, **Recent**, **Starred** and **Trash**: per project inside a project, global outside one. There is no separate left rail. A project can hide its Files section through the Pages setting in project settings. That only covers the project's own Files pages: the global `/files` page still lists the project's folder to anyone who may read its files.
 - **New** (New folder, File upload, Folder upload) is at the top right of the page header, next to search, the type filter and the list/grid toggle.
 - Main pane:
   - Breadcrumb header (`Files > Project X > Specs`); each segment is clickable and a drop target.

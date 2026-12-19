@@ -274,6 +274,9 @@ func (s *Service) Create(ctx context.Context, in projectdom.CreateProjectInput) 
 	if err := validatePrefix(prefix); err != nil {
 		return nil, err
 	}
+	if err := projectdom.ValidatePagesSettings(in.Settings); err != nil {
+		return nil, err
+	}
 
 	now := time.Now()
 	p := &projectdom.Project{
@@ -371,6 +374,11 @@ func (s *Service) seedDefaultTaskStatuses(ctx context.Context, projectID uuid.UU
 func (s *Service) Update(ctx context.Context, id uuid.UUID, in projectdom.UpdateProjectInput) (*projectdom.Project, error) {
 	p, err := s.repo.FindByID(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	// Checked before any field of p changes, so a rejected update leaves the
+	// loaded project untouched.
+	if err := projectdom.ValidatePagesSettings(in.Settings); err != nil {
 		return nil, err
 	}
 

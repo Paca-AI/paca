@@ -40,6 +40,7 @@ import {
 	updateSprint,
 } from "@/lib/interaction-api";
 import { taskStatusesQueryOptions } from "@/lib/project-api";
+import { redirectIfPageHidden } from "@/lib/project-page-guard";
 import { cn } from "@/lib/utils";
 
 /** RadioGroup value standing for "no sprint" (the product backlog). */
@@ -49,6 +50,8 @@ export const Route = createFileRoute(
 	"/_authenticated/projects/$projectId/interactions/sprints/$sprintId",
 )({
 	validateSearch: parseInteractionSearch,
+	beforeLoad: ({ params, context }) =>
+		redirectIfPageHidden(context.queryClient, params.projectId, "sprints"),
 	loader: async ({
 		context: { queryClient },
 		params: { projectId, sprintId },

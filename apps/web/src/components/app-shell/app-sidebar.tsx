@@ -109,6 +109,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useBranding } from "@/hooks/use-branding";
+import { useHiddenPages } from "@/hooks/use-hidden-pages";
+import { useInteractionPageAccess } from "@/hooks/use-interaction-page-access";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import type { ThemeMode } from "@/hooks/use-theme-mode";
@@ -135,6 +137,7 @@ import {
 	sprintsInfiniteQueryOptions,
 	updateTask,
 } from "@/lib/interaction-api";
+import { canSeeMenuEntry } from "@/lib/interaction-page-access";
 import {
 	type InteractionPin,
 	pinnedSprintId,
@@ -1789,11 +1792,13 @@ export function ProjectInteractionsSection({
 
 	const { hasProjectPermission } = useProjectPermissions(projectId);
 
-	// Check sprints.read via either the global role or the project role so that
-	// users with a project-scoped "Editor" / "Viewer" role (global role = User)
-	// can still see Timeline, Backlog, and open sprints.
-	const canViewSprints =
-		hasPermission("sprints:read") || hasProjectPermission("sprints:read");
+	// Each entry shows only to those who may read what its page reads, granted
+	// by either the global role or the project role (see
+	// lib/interaction-page-access.ts): the Timeline and the backlog need
+	// tasks:read and views:read, the sprints sprints:read on top of those. A
+	// page the project hides is left out for everyone.
+	const access = useInteractionPageAccess(projectId);
+	const canViewSprints = access.sprints;
 	const canEditTasks =
 		hasPermission("tasks:write") || hasProjectPermission("tasks:write");
 
@@ -1954,7 +1959,7 @@ export function ProjectInteractionsSection({
 	// pinned entries above them are this user's.
 	const { data: project } = useQuery({
 		...projectQueryOptions(projectId),
-		enabled: canViewSprints,
+		enabled: access.any,
 	});
 	const {
 		pins,
@@ -1978,8 +1983,8 @@ export function ProjectInteractionsSection({
 	const isRail = sidebarState === "collapsed" && !isMobile;
 	const isCollapsed = collapsed && !isRail;
 
-	// Hide entire section if user lacks the "View Sprints" permission
-	if (!canViewSprints) return null;
+	// Hide the entire section when none of its entries is open to the user.
+	if (!access.any) return null;
 
 	// A pinned sprint shows from its own read, or from its row in the lists
 	// while that read is pending or has failed: otherwise it would sit in its
@@ -2000,6 +2005,7 @@ export function ProjectInteractionsSection({
 		if (sprint) pinnedSprints.set(sprintId, sprint);
 	});
 	const shownPins = pins.filter((pin) => {
+		if (!canSeeMenuEntry(pin, access)) return false;
 		const sprintId = pinnedSprintId(pin);
 		return sprintId === null || pinnedSprints.has(sprintId);
 	});
@@ -2219,8 +2225,8 @@ export function ProjectInteractionsSection({
 		</SidebarMenuItem>
 	);
 
-	// The Timeline and the backlog are always there; the two collapsible groups
-	// only while they have sprints.
+	// The Timeline and the backlog are always there for those who may open
+	// them; the two collapsible groups only while they have sprints.
 	const sections: Record<MenuSection, ReactNode> = {
 		timeline: isPinned("timeline") ? null : timelineEntry,
 		backlog: isPinned("backlog") ? null : backlogEntry,
@@ -2297,9 +2303,11 @@ export function ProjectInteractionsSection({
 								/>
 							</>
 						)}
-						{parseMenuOrder(project?.settings).map((section) => (
-							<Fragment key={section}>{sections[section]}</Fragment>
-						))}
+						{parseMenuOrder(project?.settings)
+							.filter((section) => canSeeMenuEntry(section, access))
+							.map((section) => (
+								<Fragment key={section}>{sections[section]}</Fragment>
+							))}
 					</SidebarMenu>
 				</SidebarGroupContent>
 			)}
@@ -2420,10 +2428,13 @@ export function AppSidebar() {
 	// from core workspace administration.
 	const showPluginsSection = showAdminSection && adminPluginNavItems.length > 0;
 	const isProjectContext = !!projectId;
-	// The docs tree is only listed for members who can read docs.
+	// The docs tree is only listed for members who can read docs, and not at
+	// all in a project that hides it.
 	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
+	const hiddenPages = useHiddenPages(projectId ?? "");
 	const canReadDocs =
-		hasPermission("docs:read") || hasProjectPermission("docs:read");
+		(hasPermission("docs:read") || hasProjectPermission("docs:read")) &&
+		!hiddenPages.includes("docs");
 
 	return (
 		<Sidebar collapsible="icon">

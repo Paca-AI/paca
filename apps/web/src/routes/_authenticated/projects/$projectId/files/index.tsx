@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FilesPage, parseFilesSearch } from "@/components/files/files-page";
+import { redirectIfPageHidden } from "@/lib/project-page-guard";
 
 export const Route = createFileRoute(
 	"/_authenticated/projects/$projectId/files/",
 )({
 	validateSearch: parseFilesSearch,
+	beforeLoad: ({ params, context }) =>
+		redirectIfPageHidden(context.queryClient, params.projectId, "files"),
 	component: ProjectFilesRoute,
 });
 

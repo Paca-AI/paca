@@ -3,8 +3,8 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 
 import { ShortcutHelpDialog } from "@/components/shortcuts/shortcut-help-dialog";
-import { usePermissions } from "@/hooks/use-permissions";
-import { useProjectPermissions } from "@/hooks/use-project-permissions";
+import { useHiddenPages } from "@/hooks/use-hidden-pages";
+import { useInteractionPageAccess } from "@/hooks/use-interaction-page-access";
 import { listSprints } from "@/lib/interaction-api";
 import { useGlobalSearchStore } from "./global-search-store";
 import { useShortcutHelpStore } from "./help-dialog-store";
@@ -31,12 +31,13 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function ShortcutProvider({ children }: { children: ReactNode }) {
 	const navigate = useNavigate();
 	const { projectId } = useParams({ strict: false });
-	const { hasPermission } = usePermissions();
-	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
-
-	const canViewSprints =
-		!!projectId &&
-		(hasPermission("sprints:read") || hasProjectPermission("sprints:read"));
+	// The same per-page rules as the sidebar's Interactions menu, pages the
+	// project hides included.
+	const access = useInteractionPageAccess(projectId ?? "");
+	const canViewTimeline = !!projectId && access.timeline;
+	const canViewBacklog = !!projectId && access.backlog;
+	const canViewSprints = !!projectId && access.sprints;
+	const docsHidden = useHiddenPages(projectId ?? "").includes("docs");
 
 	// Only the first open sprint is needed (the "go to sprint" shortcut).
 	const { data: activeSprints } = useQuery({
@@ -73,10 +74,10 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
 			const base = `/projects/${projectId}`;
 			switch (action) {
 				case "goto.timeline":
-					if (canViewSprints) goto(`${base}/interactions/timeline`);
+					if (canViewTimeline) goto(`${base}/interactions/timeline`);
 					return;
 				case "goto.backlog":
-					if (canViewSprints) goto(`${base}/interactions/backlog`);
+					if (canViewBacklog) goto(`${base}/interactions/backlog`);
 					return;
 				case "goto.activeSprint":
 					if (canViewSprints && openSprints[0]) {
@@ -96,7 +97,7 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
 					goto(`${base}/team`);
 					return;
 				case "goto.docs":
-					goto(`${base}/docs`);
+					if (!docsHidden) goto(`${base}/docs`);
 					return;
 				case "goto.settings":
 					goto(`${base}/settings`);
@@ -105,7 +106,15 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
 					return;
 			}
 		},
-		[goto, projectId, canViewSprints, openSprints],
+		[
+			goto,
+			projectId,
+			canViewTimeline,
+			canViewBacklog,
+			canViewSprints,
+			openSprints,
+			docsHidden,
+		],
 	);
 
 	// Read the latest handler via a ref so the keydown listener effect below

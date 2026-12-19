@@ -1661,7 +1661,8 @@
 			"openSprints": "Sprints ouverts",
 			"moveUp": "Monter {{name}}",
 			"moveDown": "Descendre {{name}}",
-			"updateFailed": "Impossible de mettre à jour ce paramètre."
+			"updateFailed": "Impossible de mettre à jour ce paramètre.",
+			"hidden": "Masquée"
 		},
 		"blockingLinks": {
 			"title": "Terminer d'abord les tâches bloquantes",
@@ -1672,6 +1673,15 @@
 			"title": "Page de démarrage",
 			"description": "L'écran sur lequel ce projet s'ouvre.",
 			"sprint": "Sprint ouvert, ou le backlog s'il n'y en a pas",
+			"updateFailed": "Impossible de mettre à jour ce paramètre.",
+			"hiddenOption": "{{name}} (masquée)",
+			"hiddenNote": "Cette page est masquée : le projet s'ouvre donc sur la première page affichée."
+		},
+		"pages": {
+			"title": "Pages",
+			"description": "Les pages affichées dans la barre latérale, pour tous les membres de ce projet, administrateurs compris. Une page masquée disparaît aussi des raccourcis clavier et des choix de page de démarrage, et un lien vers elle ouvre la page de démarrage. Les rôles décident toujours de ce que chacun peut lire.",
+			"sprints": "Sprints",
+			"show": "Afficher {{name}} dans la barre latérale",
 			"updateFailed": "Impossible de mettre à jour ce paramètre."
 		}
 	},
