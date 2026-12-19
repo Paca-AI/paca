@@ -399,9 +399,12 @@ function summed(task: Task, field: string): number {
 }
 
 /**
- * Moves the counts and sums of a board's per-column queries along with the rows
- * a patch is about to change, so a column's header agrees with its cards before
- * the server has counted again. Call it from an onTaskRowsPatched listener.
+ * Moves a board's per-column queries along with the rows a patch is about to
+ * change, before the server is asked again: a task changing column moves to the
+ * new column's list, and the counts and sums in the headers follow. Each column
+ * is refetched on its own, so a task left in its old column's list would vanish
+ * when that one answers first, until the new one did. Call it from an
+ * onTaskRowsPatched listener.
  */
 export function adjustColumnTotals(
 	queryClient: QueryClient,
@@ -432,9 +435,17 @@ export function adjustColumnTotals(
 	const sum = new Map<string, number>();
 	const add = (into: Map<string, number>, key: string, n: number) =>
 		into.set(key, (into.get(key) ?? 0) + n);
+	const moved: { row: Task; from: string[]; to: string[] }[] = [];
 	for (const before of rows.values()) {
 		const [after] = patch([before]);
 		if (after === before) continue;
+		if (after) {
+			const from = view.columnsOf(before);
+			const to = view.columnsOf(after);
+			if (to.length > 0 && !same(from, to)) {
+				moved.push({ row: after, from, to });
+			}
+		}
 		for (const [task, sign] of [
 			[before, -1],
 			[after, 1],
@@ -444,6 +455,36 @@ export function adjustColumnTotals(
 				add(count, key, sign);
 				if (sumField) add(sum, key, sign * summed(task, sumField));
 			}
+		}
+	}
+
+	for (const { row, from, to } of moved) {
+		// Without the new column's list there is nowhere to show it: leave it.
+		const shown = columns.some(
+			(q) => q.state.data && to.includes(String(q.queryKey[4])),
+		);
+		if (!shown) continue;
+		// The columns' rows are read one after another: keep the task on the
+		// side of its new neighbours it was on.
+		const order = columns.map((q) => String(q.queryKey[4]));
+		const fromEarlier = order.indexOf(from[0]) < order.indexOf(to[0]);
+		for (const q of columns) {
+			const key = String(q.queryKey[4]);
+			queryClient.setQueryData(q.queryKey, (old: unknown) => {
+				if (!isRecord(old) || !Array.isArray(old.items)) return old;
+				const items = old.items as Task[];
+				const at = items.findIndex((t) => t.id === row.id);
+				if (!to.includes(key)) {
+					return at === -1
+						? old
+						: { ...old, items: items.filter((t) => t.id !== row.id) };
+				}
+				if (at !== -1) return old;
+				return {
+					...old,
+					items: fromEarlier ? [row, ...items] : [...items, row],
+				};
+			});
 		}
 	}
 

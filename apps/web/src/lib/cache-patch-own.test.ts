@@ -165,6 +165,28 @@ describe("adjustColumnTotals", () => {
 		close();
 	});
 
+	it("keeps a moved task listed when its old column is read again first", async () => {
+		const { qc, close } = board();
+		const ids = (key: string) =>
+			qc
+				.getQueryData<{ items: Task[] }>([
+					"projects",
+					P,
+					"tasks",
+					"col",
+					key,
+					{},
+				])
+				?.items.map((t) => t.id);
+
+		await applySavedTasks(qc, P, [{ ...scored(ID, "done", 3), version: 2 }]);
+
+		// The old column can now answer without it and it is still on screen.
+		expect(ids("todo")).toEqual([OTHER]);
+		expect(ids("done")).toEqual([ID]);
+		close();
+	});
+
 	it("takes a deleted task off", async () => {
 		const { qc, totals, close } = board();
 		await applyDeletedTasks(qc, P, [OTHER]);

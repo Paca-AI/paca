@@ -1865,6 +1865,7 @@ export function ProjectInteractionsSection({
 	}, []);
 
 	const updateSprintMutation = useMutation({
+		meta: { success: "updated", subject: "task" },
 		mutationFn: ({
 			taskId,
 			sprintId,

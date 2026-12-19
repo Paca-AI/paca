@@ -95,3 +95,16 @@ export function showErrorToast({
 export function notifyError(error: unknown, title?: string): void {
 	showErrorToast({ title, error });
 }
+
+/**
+ * The confirmation for one saved task, for saves that are not a `useMutation`
+ * (those declare `meta: { success: "updated", subject: "task" }` instead).
+ */
+export function notifyTaskUpdated(): void {
+	toast.add({
+		type: "success",
+		title: i18n.t("common.toast.updated", {
+			subject: i18n.t("common.toast.subjects.task"),
+		}),
+	});
+}

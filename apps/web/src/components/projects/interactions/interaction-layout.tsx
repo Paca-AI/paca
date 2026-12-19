@@ -9,7 +9,7 @@ import {
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { Spinner } from "@/components/ui/spinner";
 import { useStableCallback } from "@/hooks/use-stable-callback";
-import { notifyError } from "@/lib/notify";
+import { notifyError, notifyTaskUpdated } from "@/lib/notify";
 
 // Upper bound for manual-sort positions.  All computed positions stay strictly
 // inside (0, POSITION_MAX) by always taking midpoints toward the boundaries, so
@@ -1857,6 +1857,7 @@ export function InteractionLayout({
 	}, []);
 
 	const updateStatusMutation = useMutation({
+		meta: { success: "updated", subject: "task" },
 		// Send only status_id: the PATCH writes just the submitted fields, so
 		// echoing back sprint_id from a possibly stale cached task could
 		// overwrite a concurrent sprint change.
@@ -2120,6 +2121,7 @@ export function InteractionLayout({
 			trackMove(taskId, saving);
 			saving
 				.then(() => {
+					notifyTaskUpdated();
 					qc.invalidateQueries({ queryKey: tasksListQueryKey });
 					// Moving a task between status/sprint columns affects a sprint's
 					// incomplete-task count (surfaced in the Complete Sprint dialog's
