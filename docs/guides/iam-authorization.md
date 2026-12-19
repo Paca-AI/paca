@@ -131,7 +131,7 @@ Examples:
 | `users:write`, plus the default role | a `SUPER_ADMIN` | Refused: you neither hold nor may assign that role. |
 | the project's `Editor` role | an agent holding `Editor` in that project | You can configure it. |
 | the project's `Editor` role | an agent holding that project's `Admin` | Refused. |
-| `ADMIN` only | a new global agent (default role `USER`) | Refused: `ADMIN` does not cover everything `USER` allows. Hold `USER` as well. |
+| `ADMIN` only | a new global agent (default role `USER`) | Allowed: `ADMIN` covers everything `USER` allows. With a custom default role that `ADMIN` does not cover, it is refused. |
 
 **Using an agent is different from configuring it.** Anyone who may chat with an agent can ask it to do whatever its own roles allow, including things they cannot do themselves. Give agents narrow roles, and limit who may use a powerful one with [a `Deny` or a resource-scoped role](roles-and-policies.md#restrict-an-agent).
 
@@ -265,7 +265,7 @@ Paca ships these roles. Startup creates any that is missing and **resets** an ex
 | Role | Kind | Policy |
 |---|---|---|
 | `SUPER_ADMIN` | Platform, system | `*` on `*`. The only role seeded with the root-equivalent actions. |
-| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities, general files and initiatives (`initiative/*`); read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It cannot create, edit or delete users, define or assign workspace roles, or hold `service_accounts:write`, `settings.sso:write` and `settings.security:write` (the last two are root-equivalent and would undo those limits); those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
+| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities, general files and initiatives (`initiative/*`); read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It also holds everything `USER` allows. It cannot create, edit or delete users, define or assign workspace roles, or hold `service_accounts:write`, `settings.sso:write` and `settings.security:write` (the last two are root-equivalent and would undo those limits); those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
 | `USER` | Platform, system, **default** | `users:read` on the platform roots. Every new user and new global agent starts with the default role. |
 | `Admin` | Project, system | `projects:read` on the project and `*` on `project/<id>/*`. |
 | `Editor` | Project | `projects:read` on the project; read/write on agents, annotations (including resolve), conversations, docs, environments (including connect), sprints, tasks (including comment and delete), views and workflows, plus `project.members:read`, on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |

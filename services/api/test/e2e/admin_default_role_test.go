@@ -159,13 +159,7 @@ func TestDefaultAdminRole(t *testing.T) {
 				"agent_type": "acp", "acp_provider": "claude-code",
 			})
 		}
-		// A new global agent starts with USER. ADMIN alone neither holds nor
-		// may assign it, so it takes USER next to ADMIN to create one.
-		if status, _ := newAgent(); status != http.StatusForbidden {
-			t.Errorf("create global agent without the default role: want 403, got %d", status)
-		}
-		assignPlatformRole(t, env, "ws-admin", "ADMIN", "USER")
-		defer assignPlatformRole(t, env, "ws-admin", "ADMIN")
+		// A new global agent starts with USER, everything of which ADMIN holds.
 		status, out := newAgent()
 		if status != http.StatusCreated {
 			t.Fatalf("create global agent: want 201, got %d (%s)", status, out.Error)
