@@ -131,10 +131,10 @@ func (f *fakeDocActivitySvc) ListActivities(_ context.Context, _, _ uuid.UUID, c
 func (f *fakeDocActivitySvc) AddComment(_ context.Context, in docdom.AddCommentInput) (*docdom.Activity, error) {
 	return &docdom.Activity{ID: uuid.New(), DocumentID: in.DocumentID, Content: in.Content}, nil
 }
-func (f *fakeDocActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.UUID, _ uuid.UUID, content json.RawMessage) (*docdom.Activity, error) {
-	return &docdom.Activity{ID: id, Content: content}, nil
+func (f *fakeDocActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.UUID, documentID uuid.UUID, _ uuid.UUID, content json.RawMessage) (*docdom.Activity, error) {
+	return &docdom.Activity{ID: id, DocumentID: documentID, Content: content}, nil
 }
-func (f *fakeDocActivitySvc) DeleteComment(_ context.Context, _ uuid.UUID, _ uuid.UUID, _ uuid.UUID) error {
+func (f *fakeDocActivitySvc) DeleteComment(_ context.Context, _ uuid.UUID, _ uuid.UUID, _ uuid.UUID, _ uuid.UUID) error {
 	return nil
 }
 
@@ -170,6 +170,7 @@ func newDocumentRouterWithActivity(svc *fakeDocSvc, act *fakeDocActivitySvc) chi
 			r.Patch("/", h.UpdateDocument)
 			r.Post("/comments", h.AddComment)
 			r.Patch("/comments/{commentId}", h.UpdateComment)
+			r.Delete("/comments/{commentId}", h.DeleteComment)
 		})
 	})
 	return r
@@ -247,6 +248,31 @@ func TestDocUpdateComment_EmptyContent_Returns400(t *testing.T) {
 	)
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for empty content, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestDocCommentMutations_RejectInvalidDocID(t *testing.T) {
+	r := newDocumentRouter()
+	projectID := uuid.New()
+	commentID := uuid.New()
+	actorID := uuid.New()
+
+	w := doDocRequest(t, r, http.MethodPatch,
+		"/projects/"+projectID.String()+"/docs/not-a-uuid/comments/"+commentID.String(),
+		map[string]any{"content": []any{map[string]any{"type": "paragraph"}}},
+		&actorID,
+	)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid docId on PATCH, got %d: %s", w.Code, w.Body.String())
+	}
+
+	w = doDocRequest(t, r, http.MethodDelete,
+		"/projects/"+projectID.String()+"/docs/not-a-uuid/comments/"+commentID.String(),
+		nil,
+		&actorID,
+	)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid docId on DELETE, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

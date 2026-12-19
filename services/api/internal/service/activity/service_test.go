@@ -111,11 +111,12 @@ func TestUpdateComment_OnlyAuthor(t *testing.T) {
 	svc, _, _ := newService()
 	projectID, author := uuid.New(), uuid.New()
 	a := addComment(t, svc, projectID, author)
+	entityID := a.EntityIDOrNil()
 
-	if _, err := svc.UpdateComment(context.Background(), testKind, a.ID, projectID, uuid.New(), content); !errors.Is(err, errForbidden) {
+	if _, err := svc.UpdateComment(context.Background(), testKind, a.ID, projectID, entityID, uuid.New(), content); !errors.Is(err, errForbidden) {
 		t.Fatalf("expected forbidden for a non-author, got %v", err)
 	}
-	if _, err := svc.UpdateComment(context.Background(), testKind, a.ID, projectID, author, content); err != nil {
+	if _, err := svc.UpdateComment(context.Background(), testKind, a.ID, projectID, entityID, author, content); err != nil {
 		t.Fatalf("author update failed: %v", err)
 	}
 }
@@ -124,16 +125,23 @@ func TestComment_OtherProjectOrKindIsNotFound(t *testing.T) {
 	svc, _, _ := newService()
 	projectID, author := uuid.New(), uuid.New()
 	a := addComment(t, svc, projectID, author)
+	entityID := a.EntityIDOrNil()
 
-	if err := svc.DeleteComment(context.Background(), testKind, a.ID, uuid.New(), author); !errors.Is(err, errNotFound) {
+	if err := svc.DeleteComment(context.Background(), testKind, a.ID, uuid.New(), entityID, author); !errors.Is(err, errNotFound) {
 		t.Errorf("cross-project delete: expected not found, got %v", err)
+	}
+	if _, err := svc.UpdateComment(context.Background(), testKind, a.ID, projectID, uuid.New(), author, content); !errors.Is(err, errNotFound) {
+		t.Errorf("wrong entity update: expected not found, got %v", err)
+	}
+	if err := svc.DeleteComment(context.Background(), testKind, a.ID, projectID, uuid.New(), author); !errors.Is(err, errNotFound) {
+		t.Errorf("wrong entity delete: expected not found, got %v", err)
 	}
 	docKind := testKind
 	docKind.EntityType = events.EntityDoc
-	if err := svc.DeleteComment(context.Background(), docKind, a.ID, projectID, author); !errors.Is(err, errNotFound) {
+	if err := svc.DeleteComment(context.Background(), docKind, a.ID, projectID, entityID, author); !errors.Is(err, errNotFound) {
 		t.Errorf("a task comment addressed as a doc comment: expected not found, got %v", err)
 	}
-	if err := svc.DeleteComment(context.Background(), testKind, uuid.New(), projectID, author); !errors.Is(err, errNotFound) {
+	if err := svc.DeleteComment(context.Background(), testKind, uuid.New(), projectID, entityID, author); !errors.Is(err, errNotFound) {
 		t.Errorf("unknown id: expected not found, got %v", err)
 	}
 }
@@ -142,14 +150,15 @@ func TestDeleteComment_ThenEditIsNotFound(t *testing.T) {
 	svc, repo, _ := newService()
 	projectID, author := uuid.New(), uuid.New()
 	a := addComment(t, svc, projectID, author)
+	entityID := a.EntityIDOrNil()
 
-	if err := svc.DeleteComment(context.Background(), testKind, a.ID, projectID, author); err != nil {
+	if err := svc.DeleteComment(context.Background(), testKind, a.ID, projectID, entityID, author); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
-	if items, _, _ := repo.ListForEntity(context.Background(), "task", a.EntityIDOrNil(), nil, 10); len(items) != 0 {
+	if items, _, _ := repo.ListForEntity(context.Background(), "task", entityID, nil, 10); len(items) != 0 {
 		t.Errorf("deleted comment still on the timeline")
 	}
-	if _, err := svc.UpdateComment(context.Background(), testKind, a.ID, projectID, author, content); !errors.Is(err, errNotFound) {
+	if _, err := svc.UpdateComment(context.Background(), testKind, a.ID, projectID, entityID, author, content); !errors.Is(err, errNotFound) {
 		t.Errorf("editing a deleted comment: expected not found, got %v", err)
 	}
 }
@@ -162,7 +171,7 @@ func TestNotAComment(t *testing.T) {
 	_ = repo.Create(context.Background(), &activitydom.Activity{
 		ID: id, ProjectID: projectID, EntityType: "task", EntityID: &entityID, ActivityType: "task.created",
 	})
-	if err := svc.DeleteComment(context.Background(), testKind, id, projectID, uuid.New()); !errors.Is(err, errNotAComment) {
+	if err := svc.DeleteComment(context.Background(), testKind, id, projectID, entityID, uuid.New()); !errors.Is(err, errNotAComment) {
 		t.Errorf("expected not-a-comment, got %v", err)
 	}
 }

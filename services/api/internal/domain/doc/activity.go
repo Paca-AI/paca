@@ -71,15 +71,17 @@ type ActivityService interface {
 	// project, in addition to resolving the actor to a project member.
 	AddComment(ctx context.Context, in AddCommentInput) (*Activity, error)
 	// UpdateComment edits the content of an existing comment.
-	// projectID is used to verify the comment's document belongs to the
-	// expected project, in addition to resolving the actor to a project
-	// member. Returns ErrActivityForbidden when actorID != comment's author.
-	UpdateComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*Activity, error)
+	// projectID and documentID are used to verify the comment belongs to the
+	// expected document in the expected project, in addition to resolving the
+	// actor to a project member. Returns ErrActivityForbidden when actorID !=
+	// comment's author.
+	UpdateComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, documentID uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*Activity, error)
 	// DeleteComment soft-deletes a comment.
-	// projectID is used to verify the comment's document belongs to the
-	// expected project, in addition to resolving the actor to a project
-	// member. Returns ErrActivityForbidden when actorID != comment's author.
-	DeleteComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, actorID uuid.UUID) error
+	// projectID and documentID are used to verify the comment belongs to the
+	// expected document in the expected project, in addition to resolving the
+	// actor to a project member. Returns ErrActivityForbidden when actorID !=
+	// comment's author.
+	DeleteComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, documentID uuid.UUID, actorID uuid.UUID) error
 }
 
 // ActivityRecorder is the minimal interface used to persist system-generated

@@ -195,7 +195,7 @@ func TestActivitySvc_UpdateComment_UnidentifiedSystemActor_ReturnsClearError(t *
 	memberRepo := &fakeCommentMemberRepo{membersByUser: map[uuid.UUID]*projectdom.ProjectMember{}}
 	svc := docsvc.NewActivityService(activitysvc.New(repo.log, memberRepo, nil), repo)
 
-	_, err := svc.UpdateComment(context.Background(), commentID, projectID, userdom.SystemActorUserID, validCommentContent())
+	_, err := svc.UpdateComment(context.Background(), commentID, projectID, documentID, userdom.SystemActorUserID, validCommentContent())
 
 	if !errors.Is(err, docdom.ErrCommentActorUnidentified) {
 		t.Fatalf("expected ErrCommentActorUnidentified, got %v", err)
@@ -219,7 +219,7 @@ func TestActivitySvc_DeleteComment_UnidentifiedSystemActor_ReturnsClearError(t *
 	memberRepo := &fakeCommentMemberRepo{membersByUser: map[uuid.UUID]*projectdom.ProjectMember{}}
 	svc := docsvc.NewActivityService(activitysvc.New(repo.log, memberRepo, nil), repo)
 
-	err := svc.DeleteComment(context.Background(), commentID, projectID, userdom.SystemActorUserID)
+	err := svc.DeleteComment(context.Background(), commentID, projectID, documentID, userdom.SystemActorUserID)
 
 	if !errors.Is(err, docdom.ErrCommentActorUnidentified) {
 		t.Fatalf("expected ErrCommentActorUnidentified, got %v", err)
@@ -300,9 +300,13 @@ func TestActivitySvc_UpdateComment_WrongProject_ReturnsNotFound(t *testing.T) {
 	}}
 	svc := docsvc.NewActivityService(activitysvc.New(repo.log, memberRepo, nil), repo)
 
-	_, err := svc.UpdateComment(context.Background(), commentID, attackerProjectID, author, validCommentContent())
+	_, err := svc.UpdateComment(context.Background(), commentID, attackerProjectID, documentID, author, validCommentContent())
 	if !errors.Is(err, docdom.ErrActivityNotFound) {
 		t.Fatalf("expected ErrActivityNotFound for cross-project UpdateComment, got %v", err)
+	}
+	_, err = svc.UpdateComment(context.Background(), commentID, ownerProjectID, uuid.New(), author, validCommentContent())
+	if !errors.Is(err, docdom.ErrActivityNotFound) {
+		t.Fatalf("expected ErrActivityNotFound for wrong-document UpdateComment, got %v", err)
 	}
 }
 
@@ -326,9 +330,13 @@ func TestActivitySvc_DeleteComment_WrongProject_ReturnsNotFound(t *testing.T) {
 	}}
 	svc := docsvc.NewActivityService(activitysvc.New(repo.log, memberRepo, nil), repo)
 
-	err := svc.DeleteComment(context.Background(), commentID, attackerProjectID, author)
+	err := svc.DeleteComment(context.Background(), commentID, attackerProjectID, documentID, author)
 	if !errors.Is(err, docdom.ErrActivityNotFound) {
 		t.Fatalf("expected ErrActivityNotFound for cross-project DeleteComment, got %v", err)
+	}
+	err = svc.DeleteComment(context.Background(), commentID, ownerProjectID, uuid.New(), author)
+	if !errors.Is(err, docdom.ErrActivityNotFound) {
+		t.Fatalf("expected ErrActivityNotFound for wrong-document DeleteComment, got %v", err)
 	}
 	if repo.find(commentID).DeletedAt != nil {
 		t.Error("comment must not be deleted by a cross-project request")

@@ -464,14 +464,14 @@ func (f *fakeActivitySvc) AddComment(_ context.Context, in taskdom.AddCommentInp
 	return a, nil
 }
 
-func (f *fakeActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*taskdom.Activity, error) {
+func (f *fakeActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.UUID, taskID uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*taskdom.Activity, error) {
 	if fakeIsContentEmpty(content) || !fakeIsContentTypeValid(content) {
 		return nil, taskdom.ErrCommentContentInvalid
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	a, ok := f.activities[id]
-	if !ok {
+	if !ok || a.TaskID != taskID {
 		return nil, taskdom.ErrActivityNotFound
 	}
 	if a.ActivityType != taskdom.ActivityTypeComment {
@@ -486,11 +486,11 @@ func (f *fakeActivitySvc) UpdateComment(_ context.Context, id uuid.UUID, _ uuid.
 	return &cp, nil
 }
 
-func (f *fakeActivitySvc) DeleteComment(_ context.Context, id uuid.UUID, _ uuid.UUID, actorID uuid.UUID) error {
+func (f *fakeActivitySvc) DeleteComment(_ context.Context, id uuid.UUID, _ uuid.UUID, taskID uuid.UUID, actorID uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	a, ok := f.activities[id]
-	if !ok {
+	if !ok || a.TaskID != taskID {
 		return taskdom.ErrActivityNotFound
 	}
 	if a.ActivityType != taskdom.ActivityTypeComment {
@@ -2141,6 +2141,36 @@ func TestActivityHandler_UpdateAndDeleteComment(t *testing.T) {
 	)
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("delete comment: expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Wrong taskId must return 404 for both PATCH and DELETE.
+	w = doTaskRequestWithActor(r, http.MethodPost,
+		fmt.Sprintf("/projects/%s/tasks/%s/activities/comments", projectID, taskID),
+		map[string]any{"content": []map[string]any{{"type": "paragraph", "content": []map[string]any{{"type": "text", "text": "scoped"}}}}},
+		actorID,
+	)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("add second comment: expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	otherTaskID := uuid.New()
+	w = doTaskRequestWithActor(r, http.MethodPatch,
+		fmt.Sprintf("/projects/%s/tasks/%s/activities/comments/%s", projectID, otherTaskID, created.Data.ID),
+		map[string]any{"content": []map[string]any{{"type": "paragraph", "content": []map[string]any{{"type": "text", "text": "forged"}}}}},
+		actorID,
+	)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("update comment via wrong taskId: expected 404, got %d: %s", w.Code, w.Body.String())
+	}
+	w = doTaskRequestWithActor(r, http.MethodDelete,
+		fmt.Sprintf("/projects/%s/tasks/%s/activities/comments/%s", projectID, otherTaskID, created.Data.ID),
+		nil,
+		actorID,
+	)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("delete comment via wrong taskId: expected 404, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

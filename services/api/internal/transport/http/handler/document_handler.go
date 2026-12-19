@@ -754,6 +754,11 @@ func (h *DocumentHandler) UpdateComment(w http.ResponseWriter, r *http.Request) 
 		presenter.Error(w, r, err)
 		return
 	}
+	docID, err := parseDocID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
 	commentID, err := parseDocCommentID(r)
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -775,7 +780,7 @@ func (h *DocumentHandler) UpdateComment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	a, err := h.activitySvc.UpdateComment(r.Context(), commentID, projectID, actorID, req.Content)
+	a, err := h.activitySvc.UpdateComment(r.Context(), commentID, projectID, docID, actorID, req.Content)
 	if err != nil {
 		presenter.Error(w, r, membershipRequiredError(err))
 		return
@@ -786,6 +791,11 @@ func (h *DocumentHandler) UpdateComment(w http.ResponseWriter, r *http.Request) 
 // DeleteComment handles DELETE /projects/:projectId/docs/:docId/comments/:commentId.
 func (h *DocumentHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	docID, err := parseDocID(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -802,7 +812,7 @@ func (h *DocumentHandler) DeleteComment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if err := h.activitySvc.DeleteComment(r.Context(), commentID, projectID, actorID); err != nil {
+	if err := h.activitySvc.DeleteComment(r.Context(), commentID, projectID, docID, actorID); err != nil {
 		presenter.Error(w, r, membershipRequiredError(err))
 		return
 	}

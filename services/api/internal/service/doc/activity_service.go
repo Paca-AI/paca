@@ -259,8 +259,8 @@ func commentText(raw json.RawMessage) string {
 }
 
 // UpdateComment edits the content of an existing comment.
-func (s *ActivitySvc) UpdateComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*docdom.Activity, error) {
-	a, err := s.act.UpdateComment(ctx, docComments, id, projectID, actorID, content)
+func (s *ActivitySvc) UpdateComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, documentID uuid.UUID, actorID uuid.UUID, content json.RawMessage) (*docdom.Activity, error) {
+	a, err := s.act.UpdateComment(ctx, docComments, id, projectID, documentID, actorID, content)
 	if err != nil {
 		return nil, err
 	}
@@ -268,8 +268,8 @@ func (s *ActivitySvc) UpdateComment(ctx context.Context, id uuid.UUID, projectID
 }
 
 // DeleteComment soft-deletes a comment.
-func (s *ActivitySvc) DeleteComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, actorID uuid.UUID) error {
-	return s.act.DeleteComment(ctx, docComments, id, projectID, actorID)
+func (s *ActivitySvc) DeleteComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, documentID uuid.UUID, actorID uuid.UUID) error {
+	return s.act.DeleteComment(ctx, docComments, id, projectID, documentID, actorID)
 }
 
 // toDocActivity maps a log entry to the doc timeline's shape.
