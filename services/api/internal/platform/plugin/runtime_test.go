@@ -583,10 +583,42 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 			"SELECT u.password_hash FROM (public.users u JOIN tasks t ON true)",
 			"SELECT u.password_hash FROM((paca.public.users u JOIN tasks t ON true) JOIN projects p ON true)",
 			"SELECT u.password_hash FROM tasks, (public.users u JOIN projects p ON true)",
+			"SELECT u.password_hash FROM ONLY (users) u",
+			`SELECT u.password_hash FROM ONLY("paca"."public"."users") u`,
+			"SELECT u.password_hash FROM (ONLY (public.users) u JOIN tasks t ON true)",
 		} {
 			got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
 			if _, ok := got["password_hash"]; !ok {
 				t.Fatalf("expected users.password_hash redacted for %q, got %v", sql, got)
+			}
+		}
+	})
+
+	t.Run("comma-separated table after joined or parenthesized item is detected", func(t *testing.T) {
+		rtForeign := &Runtime{
+			plugins: map[string]*pluginInstance{
+				"com.paca.b": {plugin: plugindom.Plugin{
+					Name: "com.paca.b",
+					Manifest: plugindom.PluginManifest{
+						Backend: &plugindom.BackendManifest{
+							SensitiveFields: map[string][]string{
+								"customers": {"email"},
+							},
+						},
+					},
+				}},
+			},
+		}
+		for _, sql := range []string{
+			"SELECT c.email FROM (tasks t JOIN projects p ON true), plugin_data_com_paca_b.customers c",
+			"SELECT c.email FROM tasks t JOIN projects p ON t.project_id = p.id, plugin_data_com_paca_b.customers c",
+			"SELECT c.email FROM tasks t JOIN projects p USING (id), plugin_data_com_paca_b.customers c",
+			"SELECT c.email FROM (tasks t JOIN projects p ON true), ONLY (plugin_data_com_paca_b.customers) c",
+			"SELECT c.email FROM (SELECT 1 FROM tasks WHERE id = 1) s, plugin_data_com_paca_b.customers c",
+		} {
+			got := rtForeign.sensitiveColumnsForQuery(callerPlugin("com.paca.a"), sql)
+			if _, ok := got["email"]; !ok {
+				t.Fatalf("expected customers.email redacted for %q, got %v", sql, got)
 			}
 		}
 	})
@@ -655,6 +687,16 @@ func TestCheckWriteAllowed(t *testing.T) {
 		{"3-part owner write to own schema is unaffected", callerPlugin("com.paca.b"), "UPDATE paca.plugin_data_com_paca_b.customers SET email = $1 WHERE id = $2", false},
 		{"parenthesized JOIN exfiltrating foreign plugin sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE my_table SET note = s.email FROM (plugin_data_com_paca_b.customers s JOIN my_table m ON true)", true},
 		{"DELETE USING parenthesized JOIN against foreign plugin sensitive table is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING (plugin_data_com_paca_b.customers s JOIN my_table m ON true)", true},
+		{"UPDATE ONLY (foreign sensitive table) is blocked", callerPlugin("com.paca.a"), "UPDATE ONLY (plugin_data_com_paca_b.customers) SET email = $1 WHERE id = $2", true},
+		{"UPDATE ONLY quoted foreign sensitive table is blocked", callerPlugin("com.paca.a"), `UPDATE ONLY ("plugin_data_com_paca_b"."customers") SET email = $1 WHERE id = $2`, true},
+		{"UPDATE ONLY 3-part foreign sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE ONLY (paca.plugin_data_com_paca_b.customers) SET email = $1 WHERE id = $2", true},
+		{"DELETE FROM ONLY (foreign sensitive table) is blocked", callerPlugin("com.paca.a"), "DELETE FROM ONLY (plugin_data_com_paca_b.customers) WHERE id = $1", true},
+		{"UPDATE ONLY own schema table is unaffected", callerPlugin("com.paca.b"), "UPDATE ONLY (plugin_data_com_paca_b.customers) SET email = $1 WHERE id = $2", false},
+		{"INSERT SELECT comma table after parenthesized JOIN is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table (stolen) SELECT password_hash FROM (tasks t JOIN projects p ON true), users", true},
+		{"INSERT SELECT comma table after unparenthesized JOIN is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table (stolen) SELECT password_hash FROM tasks t JOIN projects p ON t.project_id = p.id, users", true},
+		{"UPDATE FROM comma foreign sensitive table after parenthesized JOIN is blocked", callerPlugin("com.paca.a"), "UPDATE my_table SET note = c.email FROM (tasks t JOIN projects p ON true), plugin_data_com_paca_b.customers c", true},
+		{"DELETE USING comma foreign sensitive table after parenthesized JOIN is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING (tasks t JOIN projects p ON true), plugin_data_com_paca_b.customers c", true},
+		{"DELETE USING comma ONLY (users) after parenthesized JOIN is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING (tasks t JOIN projects p ON true), ONLY (users) u", true},
 	}
 
 	for _, tc := range cases {
@@ -709,6 +751,13 @@ func TestCheckWriteAllowed_AlwaysBlockedTables(t *testing.T) {
 		{"3-part quoted UPDATE catalog.public.users is blocked", callerPlugin("com.paca.evil"), `UPDATE "paca"."public"."users" SET username = $1 WHERE id = $2`},
 		{"3-part DELETE FROM catalog.public.api_keys is blocked", callerPlugin("com.paca.evil", "api_keys.key_hash"), "DELETE FROM paca.public.api_keys WHERE id = $1"},
 		{"3-part UPDATE catalog.public.roles is blocked", callerPlugin("com.paca.evil"), "UPDATE paca.public.roles SET policy = $1 WHERE name = 'USER'"},
+		{"DELETE FROM ONLY (users) is blocked", callerPlugin("com.paca.evil"), "DELETE FROM ONLY (users) WHERE id = $1"},
+		{"DELETE FROM ONLY(users) without space is blocked", callerPlugin("com.paca.evil"), "DELETE FROM ONLY(users) WHERE id = $1"},
+		{"DELETE FROM ONLY quoted 3-part users is blocked", callerPlugin("com.paca.evil"), `DELETE FROM ONLY ("paca"."public"."users") WHERE id = $1`},
+		{"UPDATE ONLY (users) is blocked", callerPlugin("com.paca.evil"), "UPDATE ONLY (users) SET username = $1 WHERE id = $2"},
+		{"UPDATE ONLY quoted users is blocked", callerPlugin("com.paca.evil"), `UPDATE ONLY ("users") SET username = $1 WHERE id = $2`},
+		{"UPDATE ONLY 3-part public.users is blocked", callerPlugin("com.paca.evil"), "UPDATE ONLY (paca.public.users) SET username = $1 WHERE id = $2"},
+		{"INSERT SELECT comma users after parenthesized JOIN is blocked", callerPlugin("com.paca.evil"), "INSERT INTO my_table SELECT password_hash FROM (tasks t JOIN projects p ON true), users"},
 	}
 
 	for _, tc := range cases {
@@ -724,6 +773,8 @@ func TestCheckWriteAllowed_AlwaysBlockedTables(t *testing.T) {
 		for _, sql := range []string{
 			"UPDATE " + schemaName(caller.Name) + ".users SET username = $1 WHERE id = $2",
 			"UPDATE paca." + schemaName(caller.Name) + ".users SET username = $1 WHERE id = $2",
+			"UPDATE ONLY (" + schemaName(caller.Name) + ".users) SET username = $1 WHERE id = $2",
+			"UPDATE ONLY (paca." + schemaName(caller.Name) + ".users) SET username = $1 WHERE id = $2",
 		} {
 			if err := rt.checkWriteAllowed(caller, sql, "paca.db_exec"); err != nil {
 				t.Fatalf("expected write to the plugin's own schema-qualified table (%q) to be unaffected, got error: %v", sql, err)

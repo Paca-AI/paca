@@ -1578,43 +1578,60 @@ func stripSQLComments(s string) string {
 	return b.String()
 }
 
-// tableRefRe extracts (schema, table) pairs referenced after FROM, JOIN,
-// INTO, or USING anywhere in a query's SQL text — covering SELECT/DELETE's
-// FROM, JOIN, INSERT's INTO, the source side of UPDATE ... FROM ..., and
-// DELETE ... USING .... It is intentionally unanchored (not tied to
-// statement start or type), so it also matches table references nested
-// inside WITH-CTE bodies and INSERT ... SELECT ... FROM subqueries. The
-// optional ONLY keyword (e.g. "DELETE FROM ONLY users") is skipped so it
-// isn't mistaken for the table name itself.
-//
-// Like paca-plugin-dashboard's own query guard, this is a lightweight
-// pattern match rather than a full SQL parser: adequate as a
-// defense-in-depth signal over plugin-authored SQL, not a guarantee for
-// arbitrarily obfuscated queries. Callers must run stripSQLComments on
-// sqlStr first.
-var tableRefRe = regexp.MustCompile(`(?i)\b(?:from|join|into|using)(?:\s+|\s*\(\s*)(?:\(\s*)*(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
+// isSQLIdentToken reports whether t is an unquoted or double-quoted SQL
+// identifier token produced by lexSQL.
+func isSQLIdentToken(t sqlToken) bool {
+	return t.kind == sqlTokWord || t.kind == sqlTokQuotedIdent
+}
 
-// updateTargetRe extracts the (schema, table) pair immediately following
-// UPDATE — the write target of an UPDATE statement, which (unlike INSERT
-// and DELETE) isn't introduced by FROM/INTO/USING.
-var updateTargetRe = regexp.MustCompile(`(?i)\bupdate\s+(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
+// isFromListTerminator reports whether t terminates a FROM or USING table list
+// when encountered at top-level delimiter depth.
+func isFromListTerminator(t sqlToken) bool {
+	if t.kind == sqlTokSemicolon {
+		return true
+	}
+	if t.kind != sqlTokWord {
+		return false
+	}
+	switch t.text {
+	case "where", "group", "order", "having", "limit", "offset",
+		"returning", "union", "except", "intersect", "window",
+		"fetch", "for", "into", "set", "values":
+		return true
+	default:
+		return false
+	}
+}
 
-// tableShorthandRe extracts the (schema, table) pair from PostgreSQL's
-// "TABLE name" shorthand for "SELECT * FROM name", which can appear as a
-// full statement or nested in a FROM clause (e.g. "FROM (TABLE users) u").
-var tableShorthandRe = regexp.MustCompile(`(?i)\btable\s+(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
-
-// fromClauseRe captures the full comma-separated table list following a
-// FROM keyword, stopping at the next clause keyword that can legally follow
-// one (or a closing paren/semicolon/end of string). It exists to catch
-// old-style implicit joins ("FROM a, b, c"), where every table after the
-// first is introduced by a comma rather than by FROM/JOIN/INTO/USING and so
-// wouldn't otherwise be matched by tableRefRe.
-var fromClauseRe = regexp.MustCompile(`(?i)\bfrom\s+(.+?)(?:\s+(?:where|group\s+by|order\s+by|having|limit|offset|on|join|returning|union|except|intersect|window|fetch|for)\b|\)|;|$)`)
-
-// leadingTableRefRe extracts the (schema, table) pair at the start of a
-// single comma-separated FROM-list item, ignoring any trailing alias.
-var leadingTableRefRe = regexp.MustCompile(`(?i)^\s*(?:\(\s*)*(?:only\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?(?:\s*\.\s*"?([A-Za-z_][A-Za-z0-9_]*)"?)?`)
+// isOnlyModifier reports whether toks[i] is PostgreSQL's ONLY inheritance
+// modifier (either "ONLY table" or "ONLY (table)") rather than a literal table
+// or schema named "only".
+func isOnlyModifier(toks []sqlToken, i int) bool {
+	if i >= len(toks) || toks[i].kind != sqlTokWord || toks[i].text != "only" {
+		return false
+	}
+	if i+1 >= len(toks) {
+		return false
+	}
+	next := toks[i+1]
+	if next.kind == sqlTokOther && next.text == "(" {
+		return true
+	}
+	if !isSQLIdentToken(next) {
+		return false
+	}
+	if next.kind == sqlTokQuotedIdent {
+		return true
+	}
+	if isFromListTerminator(next) {
+		return false
+	}
+	switch next.text {
+	case "as", "join", "on", "using", "inner", "left", "right", "full", "outer", "cross", "natural":
+		return false
+	}
+	return true
+}
 
 // tableRef is a (possibly schema-qualified) table reference extracted from
 // SQL text. Schema is empty when the reference is unqualified.
@@ -1623,8 +1640,8 @@ type tableRef struct {
 	table  string
 }
 
-// newTableRef builds a tableRef from a regex match's up to three capture
-// groups: unqualified (first), schema-qualified (first.second), or
+// newTableRef builds a tableRef from up to three identifier segments:
+// unqualified (first), schema-qualified (first.second), or
 // catalog-and-schema-qualified (first.second.third).
 func newTableRef(first, second, third string) tableRef {
 	if third != "" {
@@ -1636,31 +1653,113 @@ func newTableRef(first, second, third string) tableRef {
 	return tableRef{table: strings.ToLower(first)}
 }
 
-// commaJoinedTables splits a FROM clause's table list on top-level commas
-// (tracking paren depth, so a comma inside a nested subquery doesn't split
-// the list) and extracts the leading table reference from each item,
-// discarding any trailing alias.
-func commaJoinedTables(list string) []tableRef {
-	var refs []tableRef
-	depth, start := 0, 0
-	var items []string
-	for i, ch := range list {
-		switch ch {
-		case '(':
-			depth++
-		case ')':
-			depth--
-		case ',':
-			if depth == 0 {
-				items = append(items, list[start:i])
-				start = i + 1
-			}
+// extractTableRefAt extracts a 1-, 2-, or 3-part (catalog.)?(schema.)?table
+// reference starting at toks[i], skipping any leading '(' tokens and optional
+// PostgreSQL ONLY modifiers (both "ONLY table" and "ONLY (table)").
+func extractTableRefAt(toks []sqlToken, i int) (tableRef, bool) {
+	for i < len(toks) {
+		if toks[i].kind == sqlTokOther && toks[i].text == "(" {
+			i++
+			continue
+		}
+		if isOnlyModifier(toks, i) {
+			i++
+			continue
+		}
+		break
+	}
+	if i >= len(toks) || !isSQLIdentToken(toks[i]) {
+		return tableRef{}, false
+	}
+	first := toks[i].text
+	i++
+	var second, third string
+	if i+1 < len(toks) && toks[i].kind == sqlTokOther && toks[i].text == "." && isSQLIdentToken(toks[i+1]) {
+		second = toks[i+1].text
+		i += 2
+		if i+1 < len(toks) && toks[i].kind == sqlTokOther && toks[i].text == "." && isSQLIdentToken(toks[i+1]) {
+			third = toks[i+1].text
 		}
 	}
-	items = append(items, list[start:])
-	for _, item := range items {
-		if m := leadingTableRefRe.FindStringSubmatch(item); m != nil {
-			refs = append(refs, newTableRef(m[1], m[2], m[3]))
+	return newTableRef(first, second, third), true
+}
+
+// scanFromUsingList scans a FROM or USING table list starting at toks[start]
+// in a delimiter-depth-aware pass, extracting the leading table reference
+// after every top-level comma until the clause ends (at a top-level clause
+// terminator, semicolon, or closing parenthesis that exits the enclosing
+// subquery/group). Unlike a flat regex, this keeps scanning past joined or
+// parenthesized items so comma-separated tables after "(a JOIN b ON ...)" or
+// "a JOIN b ON ..." are not dropped.
+func scanFromUsingList(toks []sqlToken, start int) []tableRef {
+	var refs []tableRef
+	parenDepth := 0
+	bracketDepth := 0
+	for i := start; i < len(toks); i++ {
+		t := toks[i]
+		if t.kind == sqlTokOther {
+			switch t.text {
+			case "(":
+				parenDepth++
+				continue
+			case ")":
+				if parenDepth == 0 {
+					return refs
+				}
+				parenDepth--
+				continue
+			case "[":
+				bracketDepth++
+				continue
+			case "]":
+				if bracketDepth > 0 {
+					bracketDepth--
+				}
+				continue
+			case ",":
+				if parenDepth == 0 && bracketDepth == 0 {
+					if ref, ok := extractTableRefAt(toks, i+1); ok {
+						refs = append(refs, ref)
+					}
+				}
+				continue
+			}
+		}
+		if parenDepth == 0 && bracketDepth == 0 && isFromListTerminator(t) {
+			return refs
+		}
+	}
+	return refs
+}
+
+// referencedTablesFromTokens extracts every (schema, table) reference from a
+// lexed SQL token stream: every FROM/JOIN/INTO/USING target, every UPDATE
+// target, every TABLE shorthand reference, and every comma-separated table in
+// a FROM or USING list, regardless of where in the statement it appears.
+func referencedTablesFromTokens(toks []sqlToken) []tableRef {
+	var refs []tableRef
+	for i, t := range toks {
+		if t.kind != sqlTokWord {
+			continue
+		}
+		switch t.text {
+		case "from":
+			if i > 0 && toks[i-1].kind == sqlTokWord && toks[i-1].text == "distinct" {
+				continue
+			}
+			if ref, ok := extractTableRefAt(toks, i+1); ok {
+				refs = append(refs, ref)
+			}
+			refs = append(refs, scanFromUsingList(toks, i+1)...)
+		case "using":
+			if ref, ok := extractTableRefAt(toks, i+1); ok {
+				refs = append(refs, ref)
+			}
+			refs = append(refs, scanFromUsingList(toks, i+1)...)
+		case "join", "into", "update", "table":
+			if ref, ok := extractTableRefAt(toks, i+1); ok {
+				refs = append(refs, ref)
+			}
 		}
 	}
 	return refs
@@ -1668,7 +1767,7 @@ func commaJoinedTables(list string) []tableRef {
 
 // referencedTables extracts every (schema, table) reference in sqlStr —
 // every FROM/JOIN/INTO/USING target, every UPDATE target, every TABLE
-// shorthand reference, and every table in a comma-separated FROM list —
+// shorthand reference, and every table in a comma-separated FROM/USING list —
 // regardless of where in the statement it appears. It deliberately
 // over-matches rather than trying to identify a single "primary" table,
 // since a single statement (UPDATE ... FROM, DELETE ... USING,
@@ -1676,21 +1775,11 @@ func commaJoinedTables(list string) []tableRef {
 // at once; every table it touches is treated the same way by both read
 // redaction and write blocking.
 func referencedTables(sqlStr string) []tableRef {
-	stripped := stripSQLComments(sqlStr)
-	var refs []tableRef
-	for _, m := range tableRefRe.FindAllStringSubmatch(stripped, -1) {
-		refs = append(refs, newTableRef(m[1], m[2], m[3]))
+	toks, err := lexSQL(sqlStr)
+	if err != nil {
+		return nil
 	}
-	for _, m := range updateTargetRe.FindAllStringSubmatch(stripped, -1) {
-		refs = append(refs, newTableRef(m[1], m[2], m[3]))
-	}
-	for _, m := range tableShorthandRe.FindAllStringSubmatch(stripped, -1) {
-		refs = append(refs, newTableRef(m[1], m[2], m[3]))
-	}
-	for _, m := range fromClauseRe.FindAllStringSubmatch(stripped, -1) {
-		refs = append(refs, commaJoinedTables(m[1])...)
-	}
-	return refs
+	return referencedTablesFromTokens(toks)
 }
 
 // sensitiveTableColumns returns the sensitive columns declared for a
@@ -1826,8 +1915,12 @@ func (r *Runtime) effectiveSensitiveColumns(caller plugindom.Plugin, sqlStr stri
 // boundary as read redaction). funcName is used only in the returned error
 // to name the host function that rejected the call.
 func (r *Runtime) checkWriteAllowed(caller plugindom.Plugin, sqlStr, funcName string) error {
+	toks, err := lexSQL(sqlStr)
+	if err != nil {
+		return fmt.Errorf("%s: %w", funcName, err)
+	}
 	callerSchema := schemaName(caller.Name)
-	for _, ref := range referencedTables(sqlStr) {
+	for _, ref := range referencedTablesFromTokens(toks) {
 		if isAlwaysBlockedWriteTable(ref) {
 			return fmt.Errorf("%s: table %q may not be written to by plugins", funcName, ref.table)
 		}
