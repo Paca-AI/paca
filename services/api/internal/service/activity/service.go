@@ -201,11 +201,11 @@ func (s *Service) AddSystemComment(ctx context.Context, k CommentKind, in System
 }
 
 // UpdateComment replaces a comment's content. Only its author may edit it.
-func (s *Service) UpdateComment(ctx context.Context, k CommentKind, id, projectID, actorID uuid.UUID, content json.RawMessage) (*activitydom.Activity, error) {
+func (s *Service) UpdateComment(ctx context.Context, k CommentKind, id, projectID, entityID, actorID uuid.UUID, content json.RawMessage) (*activitydom.Activity, error) {
 	if !IsCommentContentValid(content) {
 		return nil, k.ErrContentInvalid
 	}
-	a, err := s.ownComment(ctx, k, id, projectID, actorID)
+	a, err := s.ownComment(ctx, k, id, projectID, entityID, actorID)
 	if err != nil {
 		return nil, err
 	}
@@ -219,8 +219,8 @@ func (s *Service) UpdateComment(ctx context.Context, k CommentKind, id, projectI
 }
 
 // DeleteComment soft-deletes a comment. Only its author may delete it.
-func (s *Service) DeleteComment(ctx context.Context, k CommentKind, id, projectID, actorID uuid.UUID) error {
-	a, err := s.ownComment(ctx, k, id, projectID, actorID)
+func (s *Service) DeleteComment(ctx context.Context, k CommentKind, id, projectID, entityID, actorID uuid.UUID) error {
+	a, err := s.ownComment(ctx, k, id, projectID, entityID, actorID)
 	if err != nil {
 		return err
 	}
@@ -236,9 +236,9 @@ func (s *Service) DeleteComment(ctx context.Context, k CommentKind, id, projectI
 	return nil
 }
 
-// ownComment loads comment id and checks it is a k comment in projectID
-// written by the caller.
-func (s *Service) ownComment(ctx context.Context, k CommentKind, id, projectID, actorID uuid.UUID) (*activitydom.Activity, error) {
+// ownComment loads comment id and checks it is a k comment in projectID on
+// entityID written by the caller.
+func (s *Service) ownComment(ctx context.Context, k CommentKind, id, projectID, entityID, actorID uuid.UUID) (*activitydom.Activity, error) {
 	a, err := s.repo.FindByID(ctx, id)
 	if errors.Is(err, activitydom.ErrNotFound) {
 		return nil, k.ErrNotFound
@@ -246,9 +246,9 @@ func (s *Service) ownComment(ctx context.Context, k CommentKind, id, projectID, 
 	if err != nil {
 		return nil, err
 	}
-	// The row carries its project, so a comment ID from another project is
-	// indistinguishable from a missing one.
-	if a.ProjectID != projectID || a.EntityType != string(k.EntityType) || a.DeletedAt != nil {
+	// The row carries its project and entity, so a comment ID from another
+	// project or another entity is indistinguishable from a missing one.
+	if a.ProjectID != projectID || a.EntityType != string(k.EntityType) || a.EntityID == nil || *a.EntityID != entityID || a.DeletedAt != nil {
 		return nil, k.ErrNotFound
 	}
 	if a.ActivityType != activitydom.TypeComment {

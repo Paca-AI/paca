@@ -2270,6 +2270,12 @@ func (h *TaskHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
 	commentID, err := parseCommentID(r)
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -2291,7 +2297,7 @@ func (h *TaskHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a, err := h.activitySvc.UpdateComment(r.Context(), commentID, projectID, actorID, req.Content)
+	a, err := h.activitySvc.UpdateComment(r.Context(), commentID, projectID, taskID, actorID, req.Content)
 	if err != nil {
 		presenter.Error(w, r, membershipRequiredError(err))
 		return
@@ -2302,6 +2308,12 @@ func (h *TaskHandler) UpdateComment(w http.ResponseWriter, r *http.Request) {
 // DeleteComment handles DELETE /projects/:projectId/tasks/:taskId/activities/comments/:commentId.
 func (h *TaskHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	taskID, err := parseTaskID(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -2319,7 +2331,7 @@ func (h *TaskHandler) DeleteComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.activitySvc.DeleteComment(r.Context(), commentID, projectID, actorID); err != nil {
+	if err := h.activitySvc.DeleteComment(r.Context(), commentID, projectID, taskID, actorID); err != nil {
 		presenter.Error(w, r, membershipRequiredError(err))
 		return
 	}
