@@ -19,7 +19,9 @@ vi.mock("@/lib/interaction-api", () => ({
 
 import type { Task } from "@/lib/interaction-api";
 import type { TaskStatus, TaskType } from "@/lib/project-api";
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { BoardView, ColumnScrollArea } from "./board-view";
+import { BulkTaskActionsContext } from "./bulk-task-actions";
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -449,5 +451,89 @@ describe("BoardView", () => {
 				vi.useRealTimers();
 			}
 		});
+	});
+});
+
+describe("BoardView — dropping into a manually sorted column", () => {
+	const tasks = [
+		makeTask({ id: "a", title: "Moving", status_id: "status-todo" }),
+		makeTask({ id: "b", title: "First", status_id: "status-done" }),
+		makeTask({ id: "c", title: "Second", status_id: "status-done" }),
+	];
+	const card = (title: string) =>
+		screen.getByText(title).closest('[draggable="true"]') as HTMLElement;
+
+	function setup() {
+		const onMoveToColumn = vi.fn();
+		const onReorderTask = vi.fn();
+		renderBoard(tasks, { manualSort: true, onMoveToColumn, onReorderTask });
+		const dataTransfer = createDt();
+		fireEvent.dragStart(card("Moving"), { dataTransfer });
+		return { dataTransfer, onMoveToColumn, onReorderTask };
+	}
+
+	it("places the card where it was dropped", () => {
+		const { dataTransfer, onMoveToColumn, onReorderTask } = setup();
+		fireEvent.drop(card("Second"), { dataTransfer });
+		expect(onMoveToColumn).toHaveBeenCalledWith("a", expect.anything());
+		expect(onReorderTask).toHaveBeenCalledWith("status-done", "a", 1);
+	});
+
+	it("places a card dropped below the others at the end", () => {
+		const { dataTransfer, onReorderTask } = setup();
+		// The column's own drop area, as the status-change tests find it.
+		const column = screen.getByText("Done").closest('[class*="flex-col"]');
+		fireEvent.drop(
+			column?.querySelector('[class*="rounded-xl"]') ?? (column as Element),
+			{ dataTransfer },
+		);
+		expect(onReorderTask).toHaveBeenCalledWith("status-done", "a", 2);
+	});
+});
+
+describe("BoardView — dragging a selection into a manually sorted column", () => {
+	it("moves them all and places them at the drop", () => {
+		const tasks = [
+			makeTask({ id: "a", title: "One", status_id: "status-todo" }),
+			makeTask({ id: "d", title: "Two", status_id: "status-todo" }),
+			makeTask({ id: "b", title: "First", status_id: "status-done" }),
+		];
+		const update = vi.fn(async () => {});
+		const onReorderTask = vi.fn();
+		useTaskSelectionStore.getState().add([tasks[0], tasks[1]]);
+		render(
+			<BulkTaskActionsContext.Provider
+				value={{
+					projectId: PROJECT_ID,
+					taskIdPrefix: "",
+					canEdit: true,
+					update,
+					requestDelete: vi.fn(),
+				}}
+			>
+				<BoardView
+					projectId={PROJECT_ID}
+					tasks={tasks}
+					statuses={statuses}
+					taskTypes={taskTypes}
+					canCreate={false}
+					canEdit={true}
+					manualSort
+					tasksQueryKey={["tasks"]}
+					onCreateTask={vi.fn()}
+					onTaskClick={vi.fn()}
+					onReorderTask={onReorderTask}
+				/>
+			</BulkTaskActionsContext.Provider>,
+			{ wrapper },
+		);
+		const card = (title: string) =>
+			screen.getByText(title).closest('[draggable="true"]') as HTMLElement;
+		const dataTransfer = { ...createDt(), setDragImage: vi.fn() };
+		fireEvent.dragStart(card("One"), { dataTransfer });
+		fireEvent.drop(card("First"), { dataTransfer });
+		expect(update).toHaveBeenCalledOnce();
+		expect(onReorderTask).toHaveBeenCalledWith("status-done", "a", 0);
+		useTaskSelectionStore.getState().clear();
 	});
 });

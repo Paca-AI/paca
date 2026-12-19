@@ -113,6 +113,7 @@ import type { ThemeMode } from "@/hooks/use-theme-mode";
 import { useThemeMode } from "@/hooks/use-theme-mode";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { currentUserQueryOptions } from "@/lib/auth-api";
+import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
 	createDocument,
 	createFolder,
@@ -1868,7 +1869,14 @@ export function ProjectInteractionsSection({
 		}: {
 			taskId: string;
 			sprintId: string | null;
-		}) => updateTask(projectId, taskId, { sprint_id: sprintId }),
+		}) =>
+			saveTaskOptimistically(
+				qc,
+				projectId,
+				taskId,
+				{ sprint_id: sprintId },
+				() => updateTask(projectId, taskId, { sprint_id: sprintId }),
+			),
 		onSuccess: () => {
 			qc.invalidateQueries({
 				queryKey: ["projects", projectId, "tasks"],

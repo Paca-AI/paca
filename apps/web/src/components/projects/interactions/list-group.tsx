@@ -311,6 +311,16 @@ export function ListGroup({
 		if (applyToSelection(taskId, { status_id: statusId })) return;
 		onStatusChange?.(taskId, statusId);
 	};
+	/** In a manually sorted view, keeps a row moved here where it was dropped:
+	 * before `targetTaskId`, or at the end of the group. */
+	const placeDropped = (taskId: string, targetTaskId?: string) => {
+		if (!manualSort || taskId === targetTaskId) return;
+		const at = orderedTasks.findIndex((tk) => tk.id === targetTaskId);
+		const from = orderedTasks.findIndex((tk) => tk.id === taskId);
+		let index = orderedTasks.length;
+		if (at !== -1) index = from !== -1 && from < at ? at - 1 : at;
+		onReorderTask?.(groupDef.key, taskId, index);
+	};
 	const getViewCtxTasks = () => orderedTasks;
 
 	/** Moves a task into `targetGroupDef` — mirrors the cross-group drop
@@ -381,13 +391,17 @@ export function ListGroup({
 			if (canEdit) {
 				if (isStatusGrouping) {
 					statusDropped(taskId, groupDef.key as string);
+					placeDropped(taskId, targetTask.id);
 				} else {
 					const colUpdate = buildColumnDropUpdate(
 						columnBy,
 						groupDef.fieldValue,
 						customFields,
 					);
-					if (Object.keys(colUpdate).length > 0) moveDropped(taskId, colUpdate);
+					if (Object.keys(colUpdate).length > 0) {
+						moveDropped(taskId, colUpdate);
+						placeDropped(taskId, targetTask.id);
+					}
 				}
 			}
 			setDraggingId(null);
@@ -442,13 +456,17 @@ export function ListGroup({
 		if (sourceGroupKey && sourceGroupKey !== groupDef.key) {
 			if (isStatusGrouping) {
 				statusDropped(taskId, groupDef.key as string);
+				placeDropped(taskId);
 			} else {
 				const colUpdate = buildColumnDropUpdate(
 					columnBy,
 					groupDef.fieldValue,
 					customFields,
 				);
-				if (Object.keys(colUpdate).length > 0) moveDropped(taskId, colUpdate);
+				if (Object.keys(colUpdate).length > 0) {
+					moveDropped(taskId, colUpdate);
+					placeDropped(taskId);
+				}
 			}
 		}
 	};
@@ -575,8 +593,10 @@ export function ListGroup({
 										swimlaneDefs.find((s) => s.key === swimKey)?.fieldValue,
 										customFields,
 									);
-									if (Object.keys(swimUpdate).length > 0)
+									if (Object.keys(swimUpdate).length > 0) {
 										moveDropped(taskId, swimUpdate);
+										placeDropped(taskId, task.id);
+									}
 								}
 								return;
 							}
@@ -584,14 +604,17 @@ export function ListGroup({
 								if (canEdit) {
 									if (isStatusGrouping) {
 										statusDropped(taskId, groupDef.key as string);
+										placeDropped(taskId, task.id);
 									} else {
 										const colUpdate = buildColumnDropUpdate(
 											columnBy,
 											groupDef.fieldValue,
 											customFields,
 										);
-										if (Object.keys(colUpdate).length > 0)
+										if (Object.keys(colUpdate).length > 0) {
 											moveDropped(taskId, colUpdate);
+											placeDropped(taskId, task.id);
+										}
 									}
 								}
 								setDraggingId(null);
