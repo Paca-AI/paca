@@ -1064,7 +1064,7 @@ func New(deps Deps) http.Handler {
 				// uploaded one.
 				if deps.ConfigBundle != nil {
 					r.Route("/config-bundles", func(r chi.Router) {
-						r.With(require.Project(iam.ActionAgentsRead)).Post("/export", deps.ConfigBundle.ExportAgents)
+						r.With(require.Project(iam.ActionAgentsRead), require.ConfigBundleExportAgents()).Post("/export", deps.ConfigBundle.ExportAgents)
 						r.With(require.Project(iam.ActionAgentsRead)).Post("/preview", deps.ConfigBundle.PreviewBundle)
 						// Apply creates agents with a membership and caller-supplied
 						// roles: the same gates as POST /agents (GHSA-xxc8-ggm7-vmxp).
