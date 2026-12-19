@@ -65,11 +65,11 @@ func New(next Triggers, authz iam.Checker, members MemberFinder, envs AgentEnvir
 
 var errForbidden = apierr.New(apierr.CodeForbidden, "you don't have access to use this agent or its environment")
 
-// allow reports nil when the member may run the agent; uuid.Nil means no
-// actor behind the trigger.
+// allow reports nil when memberID may run the agent. A zero memberID is denied
+// so actor-required triggers and malformed non-nil pointers fail closed.
 func (g *Gate) allow(ctx context.Context, projectID, agentID uuid.UUID, memberID uuid.UUID) error {
 	if memberID == uuid.Nil {
-		return nil
+		return errForbidden
 	}
 	if g.authz == nil || g.members == nil || g.envs == nil {
 		return fmt.Errorf("trigger gate: not configured")
@@ -78,7 +78,7 @@ func (g *Gate) allow(ctx context.Context, projectID, agentID uuid.UUID, memberID
 	if err != nil {
 		return fmt.Errorf("trigger gate: resolve member: %w", err)
 	}
-	if member.ProjectID != projectID {
+	if member == nil || member.ProjectID != projectID {
 		return errForbidden
 	}
 	if member.AccountID == uuid.Nil {
@@ -111,6 +111,15 @@ func (g *Gate) allow(ctx context.Context, projectID, agentID uuid.UUID, memberID
 	return nil
 }
 
+// allowOptional allows unattended triggers (by == nil) and authorizes any
+// non-nil member pointer, failing closed on a pointer to uuid.Nil.
+func (g *Gate) allowOptional(ctx context.Context, projectID, agentID uuid.UUID, by *uuid.UUID) error {
+	if by == nil {
+		return nil
+	}
+	return g.allow(ctx, projectID, agentID, *by)
+}
+
 // principalOf is the member's account as an IAM principal. Grants are keyed
 // by account id for every kind (user, agent, service account); member.UserID
 // is only set for human members, so it must not be used here.
@@ -125,16 +134,9 @@ func principalOf(m *projectdom.ProjectMember) iam.Principal {
 	return iam.Principal{Type: kind, ID: m.AccountID.String()}
 }
 
-func memberOrNil(id *uuid.UUID) uuid.UUID {
-	if id == nil {
-		return uuid.Nil
-	}
-	return *id
-}
-
 // TriggerTaskAssigned implements Triggers.
 func (g *Gate) TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, by *uuid.UUID, note string) (*agentdom.AgentConversation, error) {
-	if err := g.allow(ctx, projectID, agentID, memberOrNil(by)); err != nil {
+	if err := g.allowOptional(ctx, projectID, agentID, by); err != nil {
 		return nil, err
 	}
 	return g.next.TriggerTaskAssigned(ctx, projectID, agentID, taskID, by, note)
@@ -142,7 +144,7 @@ func (g *Gate) TriggerTaskAssigned(ctx context.Context, projectID, agentID, task
 
 // TriggerDirectMessage implements Triggers.
 func (g *Gate) TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, by *uuid.UUID, message string) (*agentdom.AgentConversation, error) {
-	if err := g.allow(ctx, projectID, agentID, memberOrNil(by)); err != nil {
+	if err := g.allowOptional(ctx, projectID, agentID, by); err != nil {
 		return nil, err
 	}
 	return g.next.TriggerDirectMessage(ctx, projectID, agentID, by, message)

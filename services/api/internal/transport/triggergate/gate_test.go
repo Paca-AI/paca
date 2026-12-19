@@ -176,3 +176,49 @@ func TestGate(t *testing.T) {
 		}
 	}
 }
+
+func TestGate_ZeroMemberIDFailsClosed(t *testing.T) {
+	project, agent, env := uuid.New(), uuid.New(), uuid.New()
+	zero := uuid.Nil
+
+	triggers := []struct {
+		name string
+		call func(g *Gate) error
+	}{
+		{"task assigned with non-nil zero pointer", func(g *Gate) error {
+			_, err := g.TriggerTaskAssigned(context.Background(), project, agent, uuid.New(), &zero, "")
+			return err
+		}},
+		{"direct message with non-nil zero pointer", func(g *Gate) error {
+			_, err := g.TriggerDirectMessage(context.Background(), project, agent, &zero, "hi")
+			return err
+		}},
+		{"comment mention with zero uuid", func(g *Gate) error {
+			_, err := g.TriggerCommentMention(context.Background(), project, agent, uuid.New(), uuid.New(), zero, "hi")
+			return err
+		}},
+		{"doc comment mention with zero uuid", func(g *Gate) error {
+			_, err := g.TriggerDocCommentMention(context.Background(), project, agent, uuid.New(), uuid.New(), zero, "hi")
+			return err
+		}},
+		{"description write with zero uuid", func(g *Gate) error {
+			_, err := g.TriggerDescriptionWrite(context.Background(), project, agent, uuid.New(), zero)
+			return err
+		}},
+	}
+
+	for _, tr := range triggers {
+		t.Run(tr.name, func(t *testing.T) {
+			next := &recorder{}
+			g := New(next, iam.NewAuthorizer(store{}, iam.NewRegistry(), iam.NewAttributeSchema()), members{}, defaultEnv{env: &env})
+			err := tr.call(g)
+			if err == nil || len(next.calls) != 0 {
+				t.Fatalf("expected denial with no run, got err=%v calls=%v", err, next.calls)
+			}
+			var apiErr *apierr.Error
+			if !errors.As(err, &apiErr) || apiErr.Code != apierr.CodeForbidden {
+				t.Fatalf("expected FORBIDDEN, got %v", err)
+			}
+		})
+	}
+}
