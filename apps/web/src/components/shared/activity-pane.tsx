@@ -41,6 +41,7 @@ import {
 	CommentDisplay,
 	CommentEditor,
 	type CommentEditorHandle,
+	hasSendableContent,
 } from "@/components/shared/comment-blocknote";
 import { ContentDiffDialog } from "@/components/shared/content-diff";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
@@ -92,6 +93,8 @@ export interface ActivityPage<T> {
 export interface ActivityPaneConfig<T extends ActivityEntry> {
 	projectId: string;
 	entityId: string;
+	/** Task whose attachments receive files pasted into a comment. */
+	attachmentTaskId?: string;
 	queryKey: QueryKey;
 	/** Loads one page of the timeline; the pane shows the newest page first and
 	 *  pages in older entries on demand. */
@@ -128,6 +131,7 @@ function readStoredActivityFilter(): ActivityFilter {
 export function ActivityPane<T extends ActivityEntry>({
 	projectId,
 	entityId,
+	attachmentTaskId,
 	queryKey,
 	fetchPage,
 	addComment,
@@ -383,9 +387,7 @@ export function ActivityPane<T extends ActivityEntry>({
 
 	const handleSend = () => {
 		const blocks = editorRef.current?.getBlocks();
-		if (!blocks || blocks.length === 0) return;
-		const text = blocksToText(blocks).trim();
-		if (!text) return;
+		if (!hasSendableContent(blocks)) return;
 		if (editingCommentId && updateComment) {
 			updateMutation.mutate({ commentId: editingCommentId, blocks });
 		} else {
@@ -601,6 +603,7 @@ export function ActivityPane<T extends ActivityEntry>({
 							onSubmit={handleSend}
 							onChange={handleComposerChange}
 							projectId={projectId}
+							attachmentTaskId={attachmentTaskId}
 						/>
 					</fieldset>
 					<div className="flex items-center justify-between">

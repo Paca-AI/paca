@@ -284,6 +284,7 @@ export function TaskActivityPane({
 		<ActivityPane<Activity>
 			projectId={projectId}
 			entityId={taskId}
+			attachmentTaskId={taskId}
 			queryKey={queryKey}
 			fetchPage={(cursor) => listTaskActivities(projectId, taskId, cursor)}
 			addComment={
