@@ -704,7 +704,7 @@ func New(cfg *config.Config) (*App, error) {
 		MFA:                 handler.NewMFAHandler(mfaService, userRepo).WithLoginThrottle(loginThrottle),
 		User:                handler.NewUserHandler(userService, authService).WithAvatarService(attachmentService),
 		Role:                handler.NewRoleHandler(roleService),
-		RoleAttachments:     httpmw.NewRoleServiceAttachments(roleService),
+		Roles:               roleRepo,
 		ProjectActivity:     handler.NewProjectActivityHandler(activityLog, attachmentService),
 		ProjectExport:       handler.NewProjectExportHandler(projectExportService),
 		Project: handler.NewProjectHandler(

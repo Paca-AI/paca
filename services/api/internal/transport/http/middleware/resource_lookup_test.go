@@ -62,10 +62,11 @@ func TestChatEnvironmentResource(t *testing.T) {
 	p := "project/" + projectID.String()
 	path := "/projects/" + projectID.String() + "/agents/" + agentID.String() + "/chat-sessions"
 
-	member := projectGrant(projectID.String(), iam.Statement{Effect: iam.EffectAllow, Actions: []string{"environments:read"}, Resources: []string{p + "/*"}})
+	allowRead := iam.Statement{Effect: iam.EffectAllow, Actions: []string{"environments:read"}, Resources: []string{p + "/*"}}
+	member := projectGrant(projectID.String(), allowRead)
 	denyBody := iam.Statement{Effect: iam.EffectDeny, Actions: []string{"environments:read"}, Resources: []string{p + "/environment/" + bodyEnv.String() + "/*"}}
 	denyDefault := iam.Statement{Effect: iam.EffectDeny, Actions: []string{"environments:read"}, Resources: []string{p + "/environment/" + defaultEnv.String() + "/*"}}
-	withDeny := func(s iam.Statement) []iam.Grant { return []iam.Grant{member, projectGrant(projectID.String(), s)} }
+	withDeny := func(s iam.Statement) []iam.Grant { return []iam.Grant{projectGrant(projectID.String(), allowRead, s)} }
 
 	cases := []struct {
 		name       string
@@ -124,8 +125,9 @@ func TestSessionEnvironmentResource(t *testing.T) {
 	path := "/projects/" + projectID.String() + "/agents/" + agentID.String() + "/chat-sessions/" + sessionID.String() + "/messages"
 	pattern := chatPattern + "/{sessionId}/messages"
 
-	member := projectGrant(projectID.String(), iam.Statement{Effect: iam.EffectAllow, Actions: []string{"environments:read"}, Resources: []string{p + "/*"}})
-	deny := projectGrant(projectID.String(), iam.Statement{Effect: iam.EffectDeny, Actions: []string{"environments:read"}, Resources: []string{p + "/environment/" + envID.String() + "/*"}})
+	allowRead := iam.Statement{Effect: iam.EffectAllow, Actions: []string{"environments:read"}, Resources: []string{p + "/*"}}
+	member := projectGrant(projectID.String(), allowRead)
+	denied := projectGrant(projectID.String(), allowRead, iam.Statement{Effect: iam.EffectDeny, Actions: []string{"environments:read"}, Resources: []string{p + "/environment/" + envID.String() + "/*"}})
 
 	cases := []struct {
 		name      string
@@ -136,7 +138,7 @@ func TestSessionEnvironmentResource(t *testing.T) {
 		want      int
 	}{
 		{"allowed", []iam.Grant{member}, nil, &envID, nil, http.StatusNoContent},
-		{"denied by a Deny on the environment", []iam.Grant{member, deny}, nil, &envID, nil, http.StatusForbidden},
+		{"denied by a Deny on the environment", []iam.Grant{denied}, nil, &envID, nil, http.StatusForbidden},
 		{"no grant", nil, nil, &envID, nil, http.StatusForbidden},
 		{"session without an environment", nil, nil, nil, nil, http.StatusNoContent},
 		{"session not found is a 404", []iam.Grant{member}, nil, nil, agentdom.ErrChatSessionNotFound, http.StatusNotFound},

@@ -41,7 +41,7 @@
       "sid": "ReadUsers",
       "effect": "Allow",
       "actions": ["users:read"],
-      "resources": ["user", "user/*"]
+      "resources": ["user", "user/*", "role", "role/*", "sso"]
     },
     {
       "sid": "ReadServiceAccounts",

@@ -15,6 +15,15 @@ func deny(actions, resources string, cond Conditions) Statement {
 	return Statement{Effect: EffectDeny, Actions: []string{actions}, Resources: []string{resources}, Conditions: cond}
 }
 
+// oneRole merges the statements of platform grants into a single role.
+func oneRole(grants ...Grant) []Grant {
+	var sts []Statement
+	for _, g := range grants {
+		sts = append(sts, g.Policy.Statements...)
+	}
+	return []Grant{{RoleID: "r", Policy: pol(sts...)}}
+}
+
 func TestEvaluate(t *testing.T) {
 	allowAll := Grant{RoleID: "r-allow", Policy: pol(allow("*", "*", nil))}
 	denyAll := Grant{RoleID: "r-deny", Policy: pol(deny("*", "*", nil))}
@@ -44,8 +53,9 @@ func TestEvaluate(t *testing.T) {
 		{"allow matches", readTask, Request{Action: "tasks:read", Resource: "project/p1/task/t1"}, true},
 		{"allow wrong action", readTask, Request{Action: "tasks:write", Resource: "project/p1/task/t1"}, false},
 		{"allow wrong resource", readTask, Request{Action: "tasks:read", Resource: "user/u1"}, false},
-		{"deny beats allow (allow first)", []Grant{allowAll, denyAll}, Request{Action: "a:b", Resource: "x"}, false},
-		{"deny beats allow (deny first)", []Grant{denyAll, allowAll}, Request{Action: "a:b", Resource: "x"}, false},
+		{"a Deny in another role takes nothing away", []Grant{allowAll, denyAll}, Request{Action: "a:b", Resource: "x"}, true},
+		{"whatever the order of the roles", []Grant{denyAll, allowAll}, Request{Action: "a:b", Resource: "x"}, true},
+		{"deny beats allow within one role", oneRole(allowAll, denyAll), Request{Action: "a:b", Resource: "x"}, false},
 		{"deny and allow in same policy", []Grant{{Policy: pol(deny("tasks:write", "*", nil), allow("*", "*", nil))}},
 			Request{Action: "tasks:write", Resource: "project/p1"}, false},
 
@@ -58,25 +68,27 @@ func TestEvaluate(t *testing.T) {
 		{"scoped prefix trap p1 vs p10 child", scopedAllow, Request{Action: "x:y", Resource: "project/p10/agent/a1"}, false},
 		{"scoped deny does not leak to other project", []Grant{allowAll, {ProjectID: "p1", Policy: pol(deny("*", "*", nil))}},
 			Request{Action: "x:y", Resource: "project/p2/task/t"}, true},
-		{"scoped deny applies inside project", []Grant{allowAll, {ProjectID: "p1", Policy: pol(deny("*", "*", nil))}},
+		{"scoped deny limits its own role inside the project", []Grant{{ProjectID: "p1", Policy: pol(allow("*", "*", nil), deny("*", "*", nil))}},
 			Request{Action: "x:y", Resource: "project/p1/task/t"}, false},
+		{"scoped deny does not limit a platform role", []Grant{allowAll, {ProjectID: "p1", Policy: pol(deny("*", "*", nil))}},
+			Request{Action: "x:y", Resource: "project/p1/task/t"}, true},
 
 		// conditions
-		{"StringEquals deny fires for production", []Grant{allowAll, denyProd},
+		{"StringEquals deny fires for production", oneRole(allowAll, denyProd),
 			Request{Action: "a:b", Resource: "r", Attrs: attrs("resource.type", "production")}, false},
-		{"StringEquals deny not for staging", []Grant{allowAll, denyProd},
+		{"StringEquals deny not for staging", oneRole(allowAll, denyProd),
 			Request{Action: "a:b", Resource: "r", Attrs: attrs("resource.type", "staging")}, true},
-		{"StringEquals deny not when attr missing", []Grant{allowAll, denyProd},
+		{"StringEquals deny not when attr missing", oneRole(allowAll, denyProd),
 			Request{Action: "a:b", Resource: "r"}, true},
-		{"NotIn deny fires for u2", []Grant{allowAll, denyNotU1},
+		{"NotIn deny fires for u2", oneRole(allowAll, denyNotU1),
 			Request{Action: "a:b", Resource: "r", Attrs: attrs("principal.id", "u2")}, false},
-		{"NotIn deny not for u1", []Grant{allowAll, denyNotU1},
+		{"NotIn deny not for u1", oneRole(allowAll, denyNotU1),
 			Request{Action: "a:b", Resource: "r", Attrs: attrs("principal.id", "u1")}, true},
-		{"missing key StringNotEquals true (deny fires)", []Grant{allowAll, denyNotProd},
+		{"missing key StringNotEquals true (deny fires)", oneRole(allowAll, denyNotProd),
 			Request{Action: "a:b", Resource: "r"}, false},
-		{"missing key NotIn true (deny fires)", []Grant{allowAll, denyNotU1},
+		{"missing key NotIn true (deny fires)", oneRole(allowAll, denyNotU1),
 			Request{Action: "a:b", Resource: "r"}, false},
-		{"StringNotEquals present equal false", []Grant{allowAll, denyNotProd},
+		{"StringNotEquals present equal false", oneRole(allowAll, denyNotProd),
 			Request{Action: "a:b", Resource: "r", Attrs: attrs("resource.type", "production")}, true},
 		{"missing key StringEquals false (allow skipped)", onlyAllow("StringEquals", "resource.type", "production"),
 			Request{Action: "a:b", Resource: "r"}, false},
@@ -116,13 +128,13 @@ func TestEvaluate(t *testing.T) {
 		// unknown operator fails closed
 		{"unknown operator allow skipped", onlyAllow("Bogus", "k", "v"),
 			Request{Action: "a:b", Resource: "r", Attrs: attrs("k", "v")}, false},
-		{"unknown operator deny applies", []Grant{allowAll, {Policy: pol(deny("*", "*", Conditions{"Bogus": {"k": {"v"}}}))}},
+		{"unknown operator deny applies", oneRole(allowAll, Grant{Policy: pol(deny("*", "*", Conditions{"Bogus": {"k": {"v"}}}))}),
 			Request{Action: "a:b", Resource: "r", Attrs: attrs("k", "other")}, false},
 
 		{"deny unknown operator plus failing known condition still denies",
-			[]Grant{allowAll, {Policy: pol(deny("*", "*", Conditions{
+			oneRole(allowAll, Grant{Policy: pol(deny("*", "*", Conditions{
 				"Bogus":        {"k": {"v"}},
-				"StringEquals": {"resource.type": {"production"}}}))}},
+				"StringEquals": {"resource.type": {"production"}}}))}),
 			Request{Action: "a:b", Resource: "r", Attrs: attrs("resource.type", "staging")}, false},
 		{"allow unknown operator plus passing known condition skipped",
 			[]Grant{{Policy: pol(allow("*", "*", Conditions{
@@ -133,7 +145,7 @@ func TestEvaluate(t *testing.T) {
 			[]Grant{{Policy: pol(allow("*", "*", Conditions{"Bogus": {}}))}},
 			Request{Action: "a:b", Resource: "r"}, false},
 		{"deny with empty-map unknown operator denies",
-			[]Grant{allowAll, {Policy: pol(deny("*", "*", Conditions{"Bogus": {}}))}},
+			oneRole(allowAll, Grant{Policy: pol(deny("*", "*", Conditions{"Bogus": {}}))}),
 			Request{Action: "a:b", Resource: "r"}, false},
 		{"known operator with empty key map holds",
 			[]Grant{{Policy: pol(allow("*", "*", Conditions{"StringEquals": {}}))}},
@@ -169,8 +181,9 @@ func TestEvaluateMatched(t *testing.T) {
 		)},
 	}
 	res := Evaluate(grants, Request{Action: "tasks:write", Resource: "project/p1"})
-	if res.Allowed {
-		t.Fatal("expected denied")
+	// The Deny is listed, but it is another role's, so the request stands.
+	if !res.Allowed {
+		t.Fatal("expected allowed")
 	}
 	want := []MatchedStatement{
 		{RoleID: "ra", Sid: "allow-all", Effect: EffectAllow, Index: 1},
@@ -212,10 +225,7 @@ func TestEvaluateMultiValued(t *testing.T) {
 		return []Grant{{Policy: pol(allow("*", "*", Conditions{op: {key: vals}}))}}
 	}
 	denyWith := func(op, key string, vals ...string) []Grant {
-		return []Grant{
-			{Policy: pol(allow("*", "*", nil))},
-			{Policy: pol(deny("*", "*", Conditions{op: {key: vals}}))},
-		}
+		return []Grant{{Policy: pol(allow("*", "*", nil), deny("*", "*", Conditions{op: {key: vals}}))}}
 	}
 	const k = "doc.ancestor_folder_ids"
 	anc := func(v ...string) map[string][]string { return map[string][]string{k: v} }

@@ -13,7 +13,7 @@
 			"invalidJson": "The JSON is not valid yet."
 		},
 		"jsonLabel": "Policy (JSON)",
-		"jsonHint": "Statements allow or deny actions on resources. Deny always wins.",
+		"jsonHint": "Statements allow or deny actions on resources. Deny wins within its own role; permissions add up across roles.",
 		"validating": "Checking the policy…",
 		"invalidJson": "The JSON is not valid: {{message}}",
 		"fullAccess": "Full access",

@@ -120,12 +120,15 @@ func (f *fakeRepo) SetDefault(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeRepo) UserExists(_ context.Context, id uuid.UUID) (bool, error) { return f.users[id], nil }
-func (f *fakeRepo) GlobalAgentExists(_ context.Context, id uuid.UUID) (bool, error) {
-	return f.agents[id], nil
-}
-func (f *fakeRepo) ServiceAccountExists(_ context.Context, id uuid.UUID) (bool, error) {
-	return f.svcAccts[id], nil
+func (f *fakeRepo) AccountExists(_ context.Context, kind string, id uuid.UUID) (bool, error) {
+	switch kind {
+	case roledom.AccountUser:
+		return f.users[id], nil
+	case roledom.AccountAgent:
+		return f.agents[id], nil
+	default:
+		return f.svcAccts[id], nil
+	}
 }
 func (f *fakeRepo) ProjectExists(_ context.Context, id uuid.UUID) (bool, error) {
 	return f.projects[id], nil
@@ -428,21 +431,21 @@ func TestReplaceUserRoles(t *testing.T) {
 	plat2 := f.repo.addRole(&roledom.Role{Name: "A2"})
 	proj := f.repo.addRole(&roledom.Role{Name: "P", ProjectID: &p})
 
-	if _, err := f.svc.ReplaceUserRoles(t.Context(), u, []uuid.UUID{plat.ID}, &by); !errors.Is(err, roledom.ErrUserNotFound) {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountUser, u, []uuid.UUID{plat.ID}, &by); !errors.Is(err, roledom.ErrUserNotFound) {
 		t.Fatalf("unknown/deleted user: %v", err)
 	}
 	f.repo.users[u] = true
-	if _, err := f.svc.ReplaceUserRoles(t.Context(), u, []uuid.UUID{plat.ID, uuid.New()}, &by); !errors.Is(err, roledom.ErrNotAttachable) {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountUser, u, []uuid.UUID{plat.ID, uuid.New()}, &by); !errors.Is(err, roledom.ErrNotAttachable) {
 		t.Fatalf("unknown role: %v", err)
 	}
-	if _, err := f.svc.ReplaceUserRoles(t.Context(), u, []uuid.UUID{proj.ID}, &by); !errors.Is(err, roledom.ErrNotAttachable) {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountUser, u, []uuid.UUID{proj.ID}, &by); !errors.Is(err, roledom.ErrNotAttachable) {
 		t.Fatalf("project role platform-wide: %v", err)
 	}
 	if len(f.repo.replaced) != 0 || len(f.inv.calls) != 0 {
 		t.Fatal("rejected input must not reach the repo")
 	}
 	f.repo.changed = []uuid.UUID{plat.ID, plat2.ID}
-	if _, err := f.svc.ReplaceUserRoles(t.Context(), u, []uuid.UUID{plat.ID, plat2.ID, plat.ID}, &by); err != nil {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountUser, u, []uuid.UUID{plat.ID, plat2.ID, plat.ID}, &by); err != nil {
 		t.Fatal(err)
 	}
 	got := f.repo.replaced[0]
@@ -454,13 +457,13 @@ func TestReplaceUserRoles(t *testing.T) {
 		t.Fatalf("invalidate calls = %v", f.inv.calls)
 	}
 	// An empty set is valid and clears the user's roles.
-	if _, err := f.svc.ReplaceUserRoles(t.Context(), u, nil, &by); err != nil {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountUser, u, nil, &by); err != nil {
 		t.Fatalf("empty set: %v", err)
 	}
 	// The last-wildcard invariant surfaces as a conflict and invalidates nothing.
 	f.inv.calls = nil
 	f.repo.replaceErr = roledom.ErrLastWildcard
-	if _, err := f.svc.ReplaceUserRoles(t.Context(), u, nil, &by); !errors.Is(err, roledom.ErrLastWildcard) {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountUser, u, nil, &by); !errors.Is(err, roledom.ErrLastWildcard) {
 		t.Fatalf("got %v", err)
 	}
 	if len(f.inv.calls) != 0 {
@@ -473,14 +476,14 @@ func TestReplaceAgentRoles(t *testing.T) {
 	a, p := uuid.New(), uuid.New()
 	plat := f.repo.addRole(&roledom.Role{Name: "A"})
 	proj := f.repo.addRole(&roledom.Role{Name: "P", ProjectID: &p})
-	if _, err := f.svc.ReplaceAgentRoles(t.Context(), a, nil, nil); !errors.Is(err, roledom.ErrAgentNotFound) {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountAgent, a, nil, nil); !errors.Is(err, roledom.ErrAgentNotFound) {
 		t.Fatalf("non-global/unknown agent: %v", err)
 	}
 	f.repo.agents[a] = true
-	if _, err := f.svc.ReplaceAgentRoles(t.Context(), a, []uuid.UUID{proj.ID}, nil); !errors.Is(err, roledom.ErrNotAttachable) {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountAgent, a, []uuid.UUID{proj.ID}, nil); !errors.Is(err, roledom.ErrNotAttachable) {
 		t.Fatalf("project role platform-wide: %v", err)
 	}
-	if _, err := f.svc.ReplaceAgentRoles(t.Context(), a, []uuid.UUID{plat.ID}, nil); err != nil {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountAgent, a, []uuid.UUID{plat.ID}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.repo.replaced[0]; got.AccountID != a || got.ProjectID != nil {
@@ -579,17 +582,14 @@ func TestReplaceMemberRoles_AnnouncesTheChange(t *testing.T) {
 
 func TestListAttached_ChecksTargets(t *testing.T) {
 	f := newFixture()
-	if _, err := f.svc.ListUserRoles(t.Context(), uuid.New()); !errors.Is(err, roledom.ErrUserNotFound) {
+	if _, err := f.svc.ListAccountRoles(t.Context(), roledom.AccountUser, uuid.New()); !errors.Is(err, roledom.ErrUserNotFound) {
 		t.Errorf("user: %v", err)
 	}
-	if _, err := f.svc.ListAgentRoles(t.Context(), uuid.New()); !errors.Is(err, roledom.ErrAgentNotFound) {
+	if _, err := f.svc.ListAccountRoles(t.Context(), roledom.AccountAgent, uuid.New()); !errors.Is(err, roledom.ErrAgentNotFound) {
 		t.Errorf("agent: %v", err)
 	}
 	if _, err := f.svc.ListMemberRoles(t.Context(), uuid.New(), uuid.New()); !errors.Is(err, roledom.ErrProjectNotFound) {
 		t.Errorf("member: %v", err)
-	}
-	if _, err := f.svc.ListProjectAgentRoles(t.Context(), uuid.New(), uuid.New()); !errors.Is(err, roledom.ErrProjectNotFound) {
-		t.Errorf("project agent: %v", err)
 	}
 }
 
@@ -696,7 +696,7 @@ func TestProjectTemplateCannotBeAttachedPlatformWideOrDefault(t *testing.T) {
 		Policy: json.RawMessage(`{"statements":[{"effect":"Allow","actions":["*"],"resources":["project/*"]}]}`),
 	})
 
-	if _, err := f.svc.ReplaceUserRoles(t.Context(), u, []uuid.UUID{tmpl.ID}, &by); !errors.Is(err, roledom.ErrNotAttachable) {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountUser, u, []uuid.UUID{tmpl.ID}, &by); !errors.Is(err, roledom.ErrNotAttachable) {
 		t.Fatalf("template attached platform-wide: %v", err)
 	}
 	if _, err := f.svc.SetDefault(t.Context(), tmpl.ID); !errors.Is(err, roledom.ErrNotAttachable) {
@@ -755,16 +755,16 @@ func TestServiceAccountRoles_ChecksTargetAndReplaces(t *testing.T) {
 	plat := f.repo.addRole(&roledom.Role{Name: "P", Policy: json.RawMessage(`{"version":"2026-10-01","statements":[{"effect":"Allow","actions":["tasks:read"],"resources":["project/p1/*"]}]}`)})
 	sa, by := uuid.New(), uuid.New()
 
-	if _, err := f.svc.ListServiceAccountRoles(t.Context(), sa); !errors.Is(err, roledom.ErrServiceAccountNotFound) {
+	if _, err := f.svc.ListAccountRoles(t.Context(), roledom.AccountServiceAccount, sa); !errors.Is(err, roledom.ErrServiceAccountNotFound) {
 		t.Fatalf("unknown service account: %v", err)
 	}
-	if _, err := f.svc.ReplaceServiceAccountRoles(t.Context(), sa, []uuid.UUID{plat.ID}, &by); !errors.Is(err, roledom.ErrServiceAccountNotFound) {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountServiceAccount, sa, []uuid.UUID{plat.ID}, &by); !errors.Is(err, roledom.ErrServiceAccountNotFound) {
 		t.Fatalf("unknown service account (replace): %v", err)
 	}
 
 	f.repo.svcAccts[sa] = true
 	f.repo.changed = []uuid.UUID{plat.ID}
-	if _, err := f.svc.ReplaceServiceAccountRoles(t.Context(), sa, []uuid.UUID{plat.ID}, &by); err != nil {
+	if _, err := f.svc.ReplaceAccountRoles(t.Context(), roledom.AccountServiceAccount, sa, []uuid.UUID{plat.ID}, &by); err != nil {
 		t.Fatal(err)
 	}
 	got := f.repo.replaced[len(f.repo.replaced)-1]

@@ -186,7 +186,7 @@ func TestUserRoleAssignmentIsItsOwnPrivilege(t *testing.T) {
 		keeperName   = "keeper"
 		password     = "supersecret"
 	)
-	editorRoleID := createPlatformRole(t, env, "USER_EDITOR", "users:read", "users:write")
+	editorRoleID := createPlatformRole(t, env, "USER_EDITOR", "users:write")
 	createPlatformRole(t, env, "ROLE_ASSIGNER", "roles:assign", "users:read")
 
 	seedUser(t, env, editorName, password, "Editor")
@@ -210,6 +210,15 @@ func TestUserRoleAssignmentIsItsOwnPrivilege(t *testing.T) {
 		if got, _ := doJSON(t, env, client, http.MethodPatch, victimPath, map[string]any{"full_name": "Renamed"}); got != http.StatusOK {
 			t.Errorf("rename: want 200, got %d", got)
 		}
+		// The victim holds USER, which the editor neither holds (users:write does
+		// not cover its users:read) nor may assign,
+		// so the editor can rename them but not take the account over.
+		if got, _ := doJSON(t, env, client, http.MethodPatch, victimPath, map[string]any{"email": "mine@example.com"}); got != http.StatusForbidden {
+			t.Errorf("change email: want 403, got %d", got)
+		}
+		if got, _ := doJSON(t, env, client, http.MethodPatch, victimPath+"/password", map[string]any{"new_password": "takeover123"}); got != http.StatusForbidden {
+			t.Errorf("reset password: want 403, got %d", got)
+		}
 		// A role in the body is ignored, never applied.
 		for _, role := range []string{"SUPER_ADMIN", "USER"} {
 			doJSON(t, env, client, http.MethodPatch, victimPath, map[string]any{"full_name": "Again", "role": role})
@@ -218,6 +227,16 @@ func TestUserRoleAssignmentIsItsOwnPrivilege(t *testing.T) {
 			}
 		}
 
+		// A new user starts with USER and a password the creator chose, so
+		// creating one needs USER too: the role, or everything it allows.
+		if got, _ := doJSON(t, env, client, http.MethodPost, "/api/v1/admin/users", map[string]any{
+			"username": "early", "password": "supersecret", "full_name": "Early",
+		}); got != http.StatusForbidden {
+			t.Errorf("create user without the default role: want 403, got %d", got)
+		}
+		// USER allows only users:read. Given that, the editor holds it without
+		// having the role.
+		setPlatformRoleActions(t, env, "USER_EDITOR", "users:read", "users:write")
 		if got, _ := doJSON(t, env, client, http.MethodPost, "/api/v1/admin/users", map[string]any{
 			"username": "plain", "password": "supersecret", "full_name": "Plain",
 		}); got != http.StatusCreated {
@@ -231,6 +250,14 @@ func TestUserRoleAssignmentIsItsOwnPrivilege(t *testing.T) {
 		})
 		if got := roleNameOf(t, env, "backdoor"); got == "SUPER_ADMIN" {
 			t.Error("a role in the create body was applied")
+		}
+		// The same coverage lets the editor control an account that has USER.
+		plain, err := env.userRepo.FindByUsername(env.ctx, "plain")
+		if err != nil {
+			t.Fatalf("find plain: %v", err)
+		}
+		if got, _ := doJSON(t, env, client, http.MethodPatch, "/api/v1/admin/users/"+plain.ID.String()+"/password", map[string]any{"new_password": "newsecret123"}); got != http.StatusNoContent {
+			t.Errorf("reset password once USER is covered: want 204, got %d", got)
 		}
 	})
 
@@ -298,10 +325,18 @@ func TestGlobalAgentRoleBindingIsItsOwnPrivilege(t *testing.T) {
 	manager := newLoggedInClient(t, env, "role-manager", password)
 	assignerOnly := newLoggedInClient(t, env, "assigner-only", password)
 
-	status, created := doJSON(t, env, editor, http.MethodPost, "/api/v1/admin/agents", map[string]any{
-		"name": "Bot", "handle": "bot-" + uuid.NewString()[:8],
-		"agent_type": "acp", "acp_provider": "claude-code",
-	})
+	newBot := func() (int, envelope) {
+		return doJSON(t, env, editor, http.MethodPost, "/api/v1/admin/agents", map[string]any{
+			"name": "Bot", "handle": "bot-" + uuid.NewString()[:8],
+			"agent_type": "acp", "acp_provider": "claude-code",
+		})
+	}
+	// A new agent starts with USER, so creating one needs USER as well.
+	if status, _ := newBot(); status != http.StatusForbidden {
+		t.Fatalf("create a global agent without the default role: want 403, got %d", status)
+	}
+	assignPlatformRole(t, env, "agent-editor", "AGENT_EDITOR", "USER")
+	status, created := newBot()
 	if status != http.StatusCreated {
 		t.Fatalf("agents:write can create a global agent: want 201, got %d (%s)", status, created.Error)
 	}

@@ -13,7 +13,7 @@
 			"invalidJson": "JSON 目前仍無效。"
 		},
 		"jsonLabel": "政策（JSON）",
-		"jsonHint": "陳述式可允許或拒絕對資源執行動作。Deny 一律優先。",
+		"jsonHint": "陳述式可允許或拒絕對資源執行動作。Deny 僅在其所屬角色內優先；多個角色的權限會相加。",
 		"validating": "正在驗證政策…",
 		"invalidJson": "JSON 格式無效：{{message}}",
 		"fullAccess": "完整存取權",

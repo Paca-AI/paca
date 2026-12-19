@@ -68,7 +68,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Auth:                handler.NewAuthHandler(nil, handler.CookieConfig{}),
 		User:                handler.NewUserHandler(nil),
 		Role:                handler.NewRoleHandler(nil),
-		RoleAttachments:     noRoleAttachments{},
+		Roles:               fixedRoles{},
 		Project:             handler.NewProjectHandler(nil, iamAuth),
 		Task:                handler.NewTaskHandler(nil, nil, nil),
 		Initiative:          handler.NewInitiativeHandler(nil),
@@ -386,45 +386,34 @@ var roleRoutes = map[string]string{
 // scope. Every route that changes who holds a role must be listed. A route
 // with several gates lists them comma-joined, in declaration order.
 var assignGates = map[string]string{
-	"PUT /api/v1/admin/users/{userId}/roles":                              resAssignRoles,
-	"PUT /api/v1/admin/service-accounts/{serviceAccountId}/roles":         resAssignRoles,
-	"PUT /api/v1/admin/agents/{agentId}/roles":                            resAssignRoles,
-	"POST /api/v1/admin/service-accounts/{serviceAccountId}/api-keys":     resAssignRoles,
-	"POST /api/v1/admin/agents/{agentId}/acp-bridge-token":                resAssignRoles,
-	"POST /api/v1/admin/agents/{agentId}/mcp-agent-key":                   resAssignRoles,
-	"POST /api/v1/projects/{projectId}/agents/{agentId}/acp-bridge-token": resAssignRoles + "," + resAssignProjectRoles,
-	"POST /api/v1/projects/{projectId}/agents/{agentId}/mcp-agent-key":    resAssignRoles + "," + resAssignProjectRoles,
-	"PUT /api/v1/projects/{projectId}/members/{memberId}/roles":           resAssignProjectRoles,
-	"POST /api/v1/projects/{projectId}/members/":                          resAssignProjectRoles,
-	"POST /api/v1/projects/{projectId}/agents/":                           resAssignProjectRoles,
-	"POST /api/v1/projects/{projectId}/config-bundles/apply":              resAssignProjectRoles,
+	"PUT /api/v1/admin/users/{userId}/roles":                      resAssignRoles,
+	"PUT /api/v1/admin/service-accounts/{serviceAccountId}/roles": resAssignRoles,
+	"PUT /api/v1/admin/agents/{agentId}/roles":                    resAssignRoles,
+	"PUT /api/v1/projects/{projectId}/members/{memberId}/roles":   resAssignProjectRoles,
+	"POST /api/v1/projects/{projectId}/members/":                  resAssignProjectRoles,
+	"POST /api/v1/projects/{projectId}/agents/":                   resAssignProjectRoles,
+	"POST /api/v1/projects/{projectId}/config-bundles/apply":      resAssignProjectRoles,
 }
 
 // assignBody is a body naming one role, so the assignment gate has something
 // to authorize in the behavioural sweep.
 const assignBody = `{"role_ids":["11111111-1111-1111-1111-111111111111"]}`
 
-// noRoleAttachments is a lookup of attachments for targets that hold no roles.
-type noRoleAttachments struct{}
+// fixedRoles is a lookup where no target holds a role and one role is the
+// default.
+type fixedRoles struct{}
 
-func (noRoleAttachments) UserRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+func (fixedRoles) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
 	return nil, nil
 }
 
-func (noRoleAttachments) ServiceAccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+func (fixedRoles) MemberRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
 	return nil, nil
 }
 
-func (noRoleAttachments) AgentRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (noRoleAttachments) MemberRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (noRoleAttachments) ProjectAgentRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
-	return nil, nil
+// The default role's policy is left nil, so no caller covers it by permissions.
+func (fixedRoles) DefaultRole(context.Context) (iam.Grant, error) {
+	return iam.Grant{RoleID: "00000000-0000-0000-0000-000000000001"}, nil
 }
 
 // noFileAreas places every node outside Documentation.
@@ -525,7 +514,7 @@ func TestRouteCoverage_IAMResources(t *testing.T) {
 		seen[rt.key()] = true
 		var child []string
 		for _, g := range rt.gates {
-			if g.resource != resProject && g.resource != resPlatform && !isAssignGate(g.resource) && !isAttrsGate(g.resource) {
+			if g.resource != resProject && g.resource != resPlatform && g.resource != resControl && g.resource != resDefaultRole && !isAssignGate(g.resource) && !isAttrsGate(g.resource) {
 				child = append(child, g.resource)
 			}
 		}

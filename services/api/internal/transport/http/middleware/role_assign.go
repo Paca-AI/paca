@@ -4,91 +4,27 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/apierr"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
 )
 
-// RoleAttachmentLookup reads the roles currently attached to a principal, so
-// the assignment gate can tell which roles a replace-set request adds and
-// removes. A target that does not exist has no roles: implementations return
-// an empty set for it (the handler answers 404), never an error, so a missing
-// target cannot be told apart from a denied one by an unauthorized caller.
-type RoleAttachmentLookup interface {
-	// UserRoleIDs returns the platform-wide roles of a user.
-	UserRoleIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
-	// AgentRoleIDs returns the platform-wide roles of a global agent.
-	AgentRoleIDs(ctx context.Context, agentID uuid.UUID) ([]uuid.UUID, error)
-	// ServiceAccountRoleIDs returns the platform-wide roles of a service account.
-	ServiceAccountRoleIDs(ctx context.Context, serviceAccountID uuid.UUID) ([]uuid.UUID, error)
+// RoleLookup is what the account gates read about roles. A target that does not
+// exist has none: implementations return an empty result for it (the handler
+// answers 404), never an error, so a missing target cannot be told apart from a
+// denied one by an unauthorized caller.
+type RoleLookup interface {
+	// AccountRoleIDs returns the platform-wide roles of an account.
+	AccountRoleIDs(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
 	// MemberRoleIDs returns the roles a project member holds in the project.
 	MemberRoleIDs(ctx context.Context, projectID, memberID uuid.UUID) ([]uuid.UUID, error)
-	// ProjectAgentRoleIDs returns the roles an agent holds inside the project.
-	ProjectAgentRoleIDs(ctx context.Context, projectID, agentID uuid.UUID) ([]uuid.UUID, error)
-}
-
-// roleAttachmentService is the part of the role service the lookup needs.
-type roleAttachmentService interface {
-	ListUserRoles(ctx context.Context, userID uuid.UUID) ([]*roledom.Role, error)
-	ListAgentRoles(ctx context.Context, agentID uuid.UUID) ([]*roledom.Role, error)
-	ListServiceAccountRoles(ctx context.Context, serviceAccountID uuid.UUID) ([]*roledom.Role, error)
-	ListMemberRoles(ctx context.Context, projectID, memberID uuid.UUID) ([]*roledom.Role, error)
-	ListProjectAgentRoles(ctx context.Context, projectID, agentID uuid.UUID) ([]*roledom.Role, error)
-}
-
-// RoleServiceAttachments implements RoleAttachmentLookup on top of the role
-// service (the same reads GET .../roles serves).
-type RoleServiceAttachments struct{ Svc roleAttachmentService }
-
-// NewRoleServiceAttachments wraps the role service as a RoleAttachmentLookup.
-func NewRoleServiceAttachments(svc roleAttachmentService) RoleServiceAttachments {
-	return RoleServiceAttachments{Svc: svc}
-}
-
-func roleIDsOf(roles []*roledom.Role, err error) ([]uuid.UUID, error) {
-	if err != nil {
-		if errors.Is(err, roledom.ErrUserNotFound) || errors.Is(err, roledom.ErrAgentNotFound) || errors.Is(err, roledom.ErrServiceAccountNotFound) ||
-			errors.Is(err, roledom.ErrMemberNotFound) || errors.Is(err, roledom.ErrProjectNotFound) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	ids := make([]uuid.UUID, 0, len(roles))
-	for _, r := range roles {
-		ids = append(ids, r.ID)
-	}
-	return ids, nil
-}
-
-// UserRoleIDs implements RoleAttachmentLookup.
-func (a RoleServiceAttachments) UserRoleIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
-	return roleIDsOf(a.Svc.ListUserRoles(ctx, id))
-}
-
-// AgentRoleIDs implements RoleAttachmentLookup.
-func (a RoleServiceAttachments) AgentRoleIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
-	return roleIDsOf(a.Svc.ListAgentRoles(ctx, id))
-}
-
-// ServiceAccountRoleIDs implements RoleAttachmentLookup.
-func (a RoleServiceAttachments) ServiceAccountRoleIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
-	return roleIDsOf(a.Svc.ListServiceAccountRoles(ctx, id))
-}
-
-// MemberRoleIDs implements RoleAttachmentLookup.
-func (a RoleServiceAttachments) MemberRoleIDs(ctx context.Context, projectID, memberID uuid.UUID) ([]uuid.UUID, error) {
-	return roleIDsOf(a.Svc.ListMemberRoles(ctx, projectID, memberID))
-}
-
-// ProjectAgentRoleIDs implements RoleAttachmentLookup.
-func (a RoleServiceAttachments) ProjectAgentRoleIDs(ctx context.Context, projectID, agentID uuid.UUID) ([]uuid.UUID, error) {
-	return roleIDsOf(a.Svc.ListProjectAgentRoles(ctx, projectID, agentID))
+	// DefaultRole returns the platform attachment of the role every new user
+	// and global agent starts with, or a zero Grant when no role is the default.
+	DefaultRole(ctx context.Context) (iam.Grant, error)
 }
 
 // AssignTarget says whose roles a request changes and in which scope.
@@ -104,43 +40,21 @@ type AssignTarget struct {
 	Current func(r *http.Request) ([]uuid.UUID, error)
 }
 
-// UserRolesTarget is the platform-wide roles of the user in userParam.
-func UserRolesTarget(l RoleAttachmentLookup, userParam string) AssignTarget {
+// AccountRolesTarget is the platform-wide roles of the account (user, agent or
+// service account) in param.
+func AccountRolesTarget(l RoleLookup, param string) AssignTarget {
 	return AssignTarget{Current: func(r *http.Request) ([]uuid.UUID, error) {
-		id, err := uuidParam(r, userParam, "user")
+		id, err := uuidParam(r, param, "account")
 		if err != nil {
 			return nil, err
 		}
-		return lookupOrFail(l, func() ([]uuid.UUID, error) { return l.UserRoleIDs(r.Context(), id) })
-	}}
-}
-
-// AgentRolesTarget is the platform-wide roles of the global agent in agentParam.
-func AgentRolesTarget(l RoleAttachmentLookup, agentParam string) AssignTarget {
-	return AssignTarget{Current: func(r *http.Request) ([]uuid.UUID, error) {
-		id, err := uuidParam(r, agentParam, "agent")
-		if err != nil {
-			return nil, err
-		}
-		return lookupOrFail(l, func() ([]uuid.UUID, error) { return l.AgentRoleIDs(r.Context(), id) })
-	}}
-}
-
-// ServiceAccountRolesTarget is the platform-wide roles of the service account
-// in param.
-func ServiceAccountRolesTarget(l RoleAttachmentLookup, param string) AssignTarget {
-	return AssignTarget{Current: func(r *http.Request) ([]uuid.UUID, error) {
-		id, err := uuidParam(r, param, "service account")
-		if err != nil {
-			return nil, err
-		}
-		return lookupOrFail(l, func() ([]uuid.UUID, error) { return l.ServiceAccountRoleIDs(r.Context(), id) })
+		return lookupOrFail(l, func() ([]uuid.UUID, error) { return l.AccountRoleIDs(r.Context(), id) })
 	}}
 }
 
 // MemberRolesTarget is the roles of the member in memberParam inside the
 // project in projectParam.
-func MemberRolesTarget(l RoleAttachmentLookup, projectParam, memberParam string) AssignTarget {
+func MemberRolesTarget(l RoleLookup, projectParam, memberParam string) AssignTarget {
 	return AssignTarget{ProjectParam: projectParam, Current: func(r *http.Request) ([]uuid.UUID, error) {
 		pid, err := uuidParam(r, projectParam, "project")
 		if err != nil {
@@ -154,29 +68,13 @@ func MemberRolesTarget(l RoleAttachmentLookup, projectParam, memberParam string)
 	}}
 }
 
-// ProjectAgentRolesTarget is the roles the agent in agentParam holds inside the
-// project in projectParam (a project's own agent, or a global one invited in).
-func ProjectAgentRolesTarget(l RoleAttachmentLookup, projectParam, agentParam string) AssignTarget {
-	return AssignTarget{ProjectParam: projectParam, Current: func(r *http.Request) ([]uuid.UUID, error) {
-		pid, err := uuidParam(r, projectParam, "project")
-		if err != nil {
-			return nil, err
-		}
-		aid, err := uuidParam(r, agentParam, "agent")
-		if err != nil {
-			return nil, err
-		}
-		return lookupOrFail(l, func() ([]uuid.UUID, error) { return l.ProjectAgentRoleIDs(r.Context(), pid, aid) })
-	}}
-}
-
 // NewProjectPrincipalTarget is a member or agent being created inside the
 // project in projectParam, with the roles in the body's role_ids.
 func NewProjectPrincipalTarget(projectParam string) AssignTarget {
 	return AssignTarget{ProjectParam: projectParam}
 }
 
-func lookupOrFail(l RoleAttachmentLookup, f func() ([]uuid.UUID, error)) ([]uuid.UUID, error) {
+func lookupOrFail(l RoleLookup, f func() ([]uuid.UUID, error)) ([]uuid.UUID, error) {
 	if l == nil {
 		return nil, apierr.New(apierr.CodeInternalError, "authorization not configured")
 	}
@@ -264,104 +162,6 @@ func RequireAssignRoles(a *iam.Authorizer, t AssignTarget) func(http.Handler) ht
 				if !res.Allowed {
 					presenter.Error(w, r, errNotAssignable)
 					return
-				}
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
-// RequireHoldsTargetRoles gates an action that lets the caller act as the
-// target (minting an API key for a service account): the caller must hold
-// roles:assign on every role the target holds now, i.e. be allowed to grant the
-// target's full authority. Without it a holder of a narrow write permission
-// could borrow a more privileged account's authority. A target with a
-// ProjectParam is judged on the project-scoped role resource, as in
-// RequireAssignRoles.
-func RequireHoldsTargetRoles(a *iam.Authorizer, t AssignTarget) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			p, err := IAMPrincipalFrom(r)
-			if err != nil {
-				presenter.Error(w, r, err)
-				return
-			}
-			prefix := "role/"
-			if t.ProjectParam != "" {
-				pid, err := urlUUID(r, t.ProjectParam, "project")
-				if err != nil {
-					presenter.Error(w, r, err)
-					return
-				}
-				prefix = "project/" + pid + "/role/"
-			}
-			var current []uuid.UUID
-			if t.Current != nil {
-				if current, err = t.Current(r); err != nil {
-					presenter.Error(w, r, err)
-					return
-				}
-			}
-			if len(current) > 0 && a == nil {
-				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
-				return
-			}
-			for _, id := range current {
-				res, err := a.Authorize(r.Context(), p, string(iam.ActionRolesAssign), prefix+id.String())
-				if err != nil {
-					presenter.Error(w, r, err)
-					return
-				}
-				if !res.Allowed {
-					presenter.Error(w, r, errNotAssignable)
-					return
-				}
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
-// RequireHoldsPrincipalRoles gates credential-minting routes by checking that
-// the caller holds roles:assign on every active role attachment (both
-// platform-wide and project-scoped) of the target principal.
-func RequireHoldsPrincipalRoles(a *iam.Authorizer, principalType, idParam string) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			p, err := IAMPrincipalFrom(r)
-			if err != nil {
-				presenter.Error(w, r, err)
-				return
-			}
-			targetID, err := urlUUID(r, idParam, principalType)
-			if err != nil {
-				presenter.Error(w, r, err)
-				return
-			}
-			if a == nil {
-				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
-				return
-			}
-			resources, err := a.PrincipalRoleResources(r.Context(), iam.Principal{Type: principalType, ID: targetID})
-			if err != nil {
-				presenter.Error(w, r, err)
-				return
-			}
-			if len(resources) > 0 {
-				queries := make([]iam.Query, len(resources))
-				for i, res := range resources {
-					queries[i] = iam.Query{Action: string(iam.ActionRolesAssign), Resource: res}
-				}
-				results, err := a.AuthorizeMany(r.Context(), p, queries)
-				if err != nil {
-					presenter.Error(w, r, err)
-					return
-				}
-				for _, res := range results {
-					if !res.Allowed {
-						presenter.Error(w, r, errNotAssignable)
-						return
-					}
 				}
 			}
 			next.ServeHTTP(w, r)

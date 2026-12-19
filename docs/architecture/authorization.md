@@ -4,7 +4,7 @@ How the API decides whether a caller may do something, and how to keep it that w
 
 The rule in one sentence: **a route declares the action it needs, and on which resource, in `router.go`; what a caller may do is exactly what the policies of their attached roles say. Nothing else grants access, and no handler decides.**
 
-For the user-facing view (writing policies, worked examples, the web editor) see [Roles and policies](../guides/roles-and-policies.md). For the endpoints see [Roles and policies API](../api/roles-and-policies.md). For a single end-to-end overview aimed at users and operators see [IAM authorization](../guides/iam-authorization.md). The design rationale is in [Design notes](#design-notes) at the end of this page.
+For the user-facing view (writing policies, worked examples, the web editor) see [Roles and policies](../guides/roles-and-policies.md). For the endpoints see [Roles and policies API](../api/roles-and-policies.md). For a single end-to-end overview aimed at users and operators see [IAM authorization](../guides/iam-authorization.md). To change the code, read [Adding or changing a route](#adding-or-changing-a-route). The design rationale is in [Design notes](#design-notes) and the gaps in [Known limits](#known-limits).
 
 ## The model
 
@@ -34,7 +34,7 @@ Each statement has an `effect` (`Allow` or `Deny`), `actions`, `resources` and o
 
 1. Collect the principal's role attachments. A platform-wide attachment applies everywhere; a project-scoped attachment applies only to resources inside its project (`project/<id>` and below), whatever the role's own resources say. A role that names `project/*` or another project therefore never reaches a project other than the attachment's through a project-scoped attachment.
 2. A statement matches when one of its actions matches the requested action, one of its resources matches the requested resource and every condition holds.
-3. **Default deny.** With no matching `Allow`, the answer is no. **Explicit deny wins:** any matching `Deny` makes the answer no, whatever else allows.
+3. **One role at a time.** A role allows the request when one of its `Allow` statements matches and none of its `Deny` statements does. The request is allowed when any attached role allows it, and refused otherwise (default deny). A `Deny` narrows only the role it is written in, so it is a boundary on that role, never a veto over another.
 4. **Fail closed.** An unknown condition operator never grants and, in a `Deny`, always applies. A store error, a malformed stored policy, an unknown principal or a missing attribute loader denies.
 5. Role names confer nothing. The `role` claim in a JWT is a display value and an inert hint, never an authorization input. Editing a role takes effect on the next request (compiled policies are cached per role id and invalidated when a role or attachment changes).
 
@@ -91,8 +91,8 @@ Keys are *declared attributes*, validated on save against the attribute schema (
 
 | Key | Applies to | Multi-valued |
 |---|---|---|
-| `principal.id`, `principal.type` (`user` or `agent`), `resource.id` | any | no |
-| `task.sprint_id`, `task.status_id`, `task.type_id` | task | no |
+| `principal.id`, `principal.type` (`user`, `agent` or `service_account`), `resource.id` | any | no |
+| `task.sprint_id`, `task.status_id`, `task.status_category`, `task.type_id` | task | no |
 | `task.assignee_id` | task | yes |
 | `view.sprint_id` (`sprint_views.sprint_id`; NULL, so absent, for backlog and timeline views) | view | no |
 | `doc.folder_id` | doc | no |
@@ -108,11 +108,11 @@ Creates and moves are judged on the attributes the request carries: `AuthorizeCr
 
 ### Role attachments
 
-`role_attachments(role_id, principal_type 'user'|'agent', principal_id, project_id NULL)`.
+`role_attachments` links a role to an account (a user, an agent or a service account), either platform-wide or inside one project (`project_id`).
 
 - `project_id NULL`: a **platform-wide** attachment.
 - `project_id` set: the role applies only inside that project.
-- A principal can hold **several roles** at once; permissions are the union, then explicit Deny subtracts. This holds for users (platform roles), global agents (platform roles) and project members, human or agent (roles scoped to the project).
+- A principal can hold **several roles** at once; permissions are the union of what each role allows, each after its own `Deny` statements. This holds for every kind of account: platform roles, and for project members roles scoped to the project.
 - `project_members` rows keep membership identity (assignees, chat sessions) but carry no role. A member with no attached role sees nothing.
 - A role named in a request must be attachable in that scope: a platform role anywhere, a project-owned role only inside its project (`422 ROLE_NOT_ATTACHABLE` otherwise).
 - **Project-owned roles name only their project.** A role with an owning project may only name `project/<ownId>` or `project/<ownId>/...`; create, update and validate (`projectResourceIssues` in the role service) reject anything else with `422 ROLE_POLICY_INVALID` and an issue at `statements[i].resources[j]`. A platform role may name any resource, including specific projects or `project/*`. Migration 000067 rewrote existing project-owned roles to comply.
@@ -125,11 +125,11 @@ Attachments are managed as *replace-sets* (`PUT .../roles` with `role_ids`), see
 
 `internal/bootstrap/defaultroles` embeds the shipped policies. Platform roles `SUPER_ADMIN` (`*` on `*`), `ADMIN` and `USER` are `is_system`. Startup seeding creates any of them that is missing and **reconciles** an existing one to the shipped policy and description, rewriting it whenever they differ, so the built-in roles always match the release. System roles **can be edited** by anyone allowed to write roles, but such an edit lasts only until the next restart; for a custom policy, create a role with another name. They **cannot be deleted** (`409 ROLE_IS_SYSTEM`). Migrations that change a shipped platform policy also set it in the database (e.g. 000104 for `ADMIN`), so the migrated policy equals the shipped one. Reconciliation is by name, so the roles migration 000064 converted keep their ids and holders. Project templates (`Admin`, `Analyst`, `Editor`, `Viewer`) are instantiated into every new project as project-owned roles (`PROJECT_ID` replaced by the real id); the project `Admin` is `is_system`.
 
-`ADMIN` has everything except managing users and workspace roles: `*` on projects (`project`, `project/*`), global agents, plugins, workspace settings, git identities, general files and initiatives, and read-only access to users, service accounts and workspace roles. It does not hold `users:write`, `users:delete`, `roles:write` or `roles:assign` on the platform roots, nor the root-equivalent `service_accounts:write`, `settings.sso:write` and `settings.security:write`, which would let it get around those limits. It is written as Allow statements only (no Deny), because a Deny would also bind a person who holds ADMIN together with SUPER_ADMIN. Its project access is an explicit `project/*` grant, not a side effect of a platform-root grant (see GHSA-hjcj-373w-vq8m above).
+`ADMIN` has everything except managing users and workspace roles: `*` on projects (`project`, `project/*`), global agents, plugins, workspace settings, git identities, general files and initiatives, and read-only access to users, service accounts and workspace roles. It does not hold `users:write`, `users:delete`, `roles:write` or `roles:assign` on the platform roots, nor `service_accounts:write`, `settings.sso:write` and `settings.security:write`; the last two are root-equivalent and would let it get around those limits. It is written as Allow statements only (no Deny), because a Deny would also bind a person who holds ADMIN together with SUPER_ADMIN. Its project access is an explicit `project/*` grant, not a side effect of a platform-root grant (see GHSA-hjcj-373w-vq8m above).
 
 ### Root-equivalent actions
 
-Neither saving a role (create, edit, make it the default) nor attaching one asks the caller to hold what the role grants. *Saving* needs `roles:write` on the role's scope; *attaching* is a `PassRole`-style operation with its own gate (below). Both are therefore powerful actions, listed here.
+Neither saving a role (create, edit, make it the default) nor attaching one asks the caller to hold what the role grants (controlling an account does compare permissions; see [Controlling an account](#controlling-an-account)). *Saving* needs `roles:write` on the role's scope; *attaching* is a `PassRole`-style operation with its own gate (below). Both are therefore powerful actions, listed here.
 
 Some actions let their holder give themselves everything, so holding one is holding `*`:
 
@@ -137,9 +137,8 @@ Some actions let their holder give themselves everything, so holding one is hold
 - `roles:assign`: attach or detach roles, their own account included. It works like AWS IAM `iam:PassRole`: the *resource* of the statement says which roles the holder may hand out, so on `*` (or `role/*`) it is root-equivalent, while scoped to one role id it is not (see [Assigning roles](#assigning-roles-rolesassign));
 - `settings.security:write`: set the login policy or reset an account's MFA / IP allow-list, which removes the protection on that account (checked on `sso`);
 - `settings.sso:write`: configure an SSO provider that links accounts by email and sign in as anyone (see [SSO](../guides/sso-oidc.md));
-- `users:write`: can reset any user's password (`PATCH /admin/users/{userId}/password`), a `SUPER_ADMIN`'s included, and sign in as them.
 
-Only `SUPER_ADMIN` is seeded with them (`ADMIN` holds none of them: it reads users and roles but cannot write or assign them). The engine does **not** bound a role author by their own grants: there are no escalation guards on `POST/PUT /admin/roles`, the project role routes or `PUT /admin/roles/{roleId}/default` (the former `GrantablePolicy` / `GrantableRoleInPath` middleware and `iam.CanGrant` / `GrantsCover` were removed). The only content check is that a project's own role names resources inside that project (`422 ROLE_POLICY_INVALID`). Treat `roles:write` and `roles:assign` as root.
+Only `SUPER_ADMIN` is seeded with them (`ADMIN` holds none of them: it reads users and roles but cannot write or assign them). The engine does **not** bound a role author by their own grants: there are no escalation guards on `POST/PUT /admin/roles`, the project role routes or `PUT /admin/roles/{roleId}/default` (the former `GrantablePolicy` / `GrantableRoleInPath` middleware and `iam.CanGrant` were removed). The only content check is that a project's own role names resources inside that project (`422 ROLE_POLICY_INVALID`). Treat `roles:write` and `roles:assign` as root.
 
 - **Last full access.** A change (updating or deleting a role, replacing attachments) that would leave no platform-wide attachment of an unconditional `*` on `*` Allow is refused with `409 ROLE_LAST_FULL_ACCESS`. A workspace that had no such holder to begin with is not blocked.
 
@@ -147,19 +146,40 @@ Only `SUPER_ADMIN` is seeded with them (`ADMIN` holds none of them: it reads use
 
 Assignment follows `iam:PassRole`. A caller holding `roles:assign` may assign **any role they are authorized for**; they do not need to hold the role's permissions. The *resource* of the `roles:assign` statement defines which roles may be assigned, so an administrator can scope it to one role, to the roles of one project, or to all roles.
 
-`middleware.RequireAssignRoles` (`guards.AssignUserRoles`, `AssignGlobalAgentRoles`, `AssignMemberRoles`, `AssignNewProjectPrincipalRoles`) authorizes `roles:assign` on the resource of **each affected role**:
+`middleware.RequireAssignRoles` (`guards.AssignRoles`, `AssignMemberRoles`, `AssignNewProjectPrincipalRoles`) authorizes `roles:assign` on the resource of **each affected role**:
 
 | Scope | Routes | Resource per role |
 | --- | --- | --- |
-| Platform | `PUT /admin/users/{userId}/roles`, `PUT /admin/agents/{agentId}/roles` | `role/<roleId>` |
+| Platform | `PUT /admin/users/{userId}/roles`, `/admin/agents/{agentId}/roles`, `/admin/service-accounts/{serviceAccountId}/roles` | `role/<roleId>` |
 | Project | `PUT /projects/{projectId}/members/{memberId}/roles`, `POST /projects/{projectId}/members`, `POST /projects/{projectId}/agents` (with `role_ids`) | `project/<projectId>/role/<roleId>` |
 
 - The project form is used for **every** role id, whoever owns it (a project role, a workspace role or a template): the attachment lives in project P, so the role is judged as seen inside P.
-- *Affected roles* are the symmetric difference of the roles the target holds now and the request's `role_ids`: added roles and removed roles need the permission; unchanged ones need nothing. Clearing with `role_ids: []` needs it for each role removed. The current set is read through a small lookup (`RoleAttachmentLookup`, backed by the role service's `ListUserRoles`/`ListAgentRoles`/`ListMemberRoles`).
+- *Affected roles* are the symmetric difference of the roles the target holds now and the request's `role_ids`: added roles and removed roles need the permission; unchanged ones need nothing. Clearing with `role_ids: []` needs it for each role removed. The current set is read through a small lookup (`RoleLookup`, implemented by the role repository: `AccountRoleIDs` and `MemberRoleIDs`).
 - Ids that name no role are checked like any other and, once allowed, reach the service, which answers `422 ROLE_NOT_ATTACHABLE`. A body that does not decode passes through for the handler's `400`. `POST /members` and `POST /agents` without `role_ids` assign nothing and need no `roles:assign` (only their own gate).
 - The gate sits next to the route's other gates, it does not replace them: global agent roles still need `agents:write` on `agent/<id>`, project agent creation still needs `agents:write` and `project.members:write`, and adding a project member still needs `project.members:write`. Changing an existing project member's roles (`PUT .../members/{memberId}/roles`) is only role assignment: `roles:assign` per role, nothing else. Migration 000068 added `roles:assign` next to `project.members:write` in existing Allow statements that reach role resources, so roles that could change member roles before still can. Fail closed: a lookup or authorizer error is `500`, a refusal `403 FORBIDDEN`.
 - Shipped roles: the project `Admin` (`*` on `project/<id>/*`) can assign any role inside its project; `Editor` and `Viewer` hold no `roles:assign`; workspace `ADMIN` does not hold it; `SUPER_ADMIN` holds everything.
 - A request that changes nothing (every `role_ids` entry unchanged) needs no `roles:assign`, but still passes through the route's other gates.
+
+### Controlling an account
+
+A user, an agent and a service account are all **accounts**, and one rule covers them. Whoever can act as an account can use its roles, so an operation that would let the caller do that needs more than its own action: it needs **control** of the account (`require.Control("<id param>")`, `iam.Authorizer.Controls`). For every role the account holds, platform-wide or in any project, the caller
+
+- holds that role: it is attached to them in that scope (or platform-wide), or their other roles allow everything it allows there, or
+- may `roles:assign` it there.
+
+No role is exempt, the default one included. An account holding no roles needs nothing extra, and an account always controls itself.
+
+| Account | Operations that need control |
+|---------|------------------------------|
+| User | resetting the password; changing the email through `PATCH /admin/users/{userId}` (single sign-on can link accounts by email, so a rename needs no control) |
+| Agent | updating it; adding, changing or removing MCP servers, skills and env vars; setting Git triggers; minting its key or bridge token |
+| Service account | minting a key |
+
+Reading and taking authority away (delete, revoke a key) need no control. Resetting a user's MFA or IP allow-list is not gated by it either (`settings.security:write` is root by itself). `TestEveryAccountChangeNeedsControl` fails when a new writing route under an account has neither the gate nor a listed exemption.
+
+Permissions are compared pattern by pattern: every action and resource pair a role allows needs an unconditional `Allow` of the caller's that covers it, and no `Deny` in that same role may overlap it (conditions on the target role only narrow it, so they are ignored). The comparison is literal, so a role that lists a resource the caller's roles do not is not covered, even if no route checks that pair.
+
+Creating an account follows the same rule for the role it starts with: `POST /admin/users` and `POST /admin/agents` also require the caller to hold, or be able to `roles:assign`, the default role (`require.GrantDefaultRole()`), since the caller chooses the user's password or the agent's prompt and model endpoint. Built-in `ADMIN` has no `roles:assign` on workspace roles, but it covers everything the shipped `USER` role allows (`TestAdminAllowsEverythingUserAllows`), so it can create global agents while `USER` is the default.
 
 ### Plugin actions
 
@@ -173,7 +193,7 @@ A plugin declares its actions in `customPermissions[].key` of its manifest. Each
 
 - **An agent is whoever its API key proves.** A person generates a key for an ACP agent (`POST .../mcp-agent-key`, an `api_keys` row named `MCP key`, shown once). For the agents `services/agent-runner` runs, the runner provides the key itself (`AgentKeyRepository.APIKeyFor`): an `api_keys` row named `agent-runner`, derived as `HMAC-SHA256(ENCRYPTION_KEY, agent id, revocation epoch)` so it is the same on every call and only its hash is stored. Stability matters because a sandbox bakes `PACA_API_KEY` into its environment; a random key per conversation would make the sandbox look stale and be recreated each time. Revoking the row moves the agent to the next epoch, so **revoking rotates the key rather than cutting the agent off**; to stop an agent, delete or disable the agent. Anyone holding `ENCRYPTION_KEY` can derive every agent's key.
 - **Key management needs a session.** `RequireJWTAuth` guards minting and revoking a service account's keys, so a leaked key cannot create more credentials.
-- **Minting a key is bounded by role assignment.** A key lets its holder act with the account's roles, so `POST /admin/service-accounts/{id}/api-keys` also requires `roles:assign` on every platform role the account holds (`RequireHoldsTargetRoles`). `service_accounts:write` alone cannot borrow a more privileged account's access. Project roles come from project membership and are not checked. The same rule gates the global-agent credential routes (`POST /admin/agents/{agentId}/mcp-agent-key` and `acp-bridge-token`, and their `/projects/{projectId}/agents/{agentId}/…` twins), which also require a session: `agents:write` alone cannot borrow a more privileged agent's access. The project routes also require `roles:assign` on `project/{projectId}/role/{roleId}` for every role the agent holds inside that project (`HoldProjectAgentRoles`), so a project Editor cannot borrow the access of an agent holding project Admin. An agent holding no roles needs nothing beyond the session requirement. As a consequence `ADMIN`, which has no `roles:assign`, cannot mint credentials for a global agent holding any platform role, `USER` included.
+- **Minting a key needs control of the account.** A key lets its holder act with the account's roles, so `POST /admin/service-accounts/{id}/api-keys` and the agent credential routes (`POST /admin/agents/{agentId}/mcp-agent-key` and `acp-bridge-token`, and their `/projects/{projectId}/agents/{agentId}/…` twins) require [control](#controlling-an-account) on top of their own action, and a session. `service_accounts:write` or `agents:write` alone cannot borrow a more privileged account's access. `ADMIN` covers `USER`, so it can mint credentials for a global agent holding only that.
 
 ### Service accounts
 
@@ -208,7 +228,9 @@ r.With(require.Environment(iam.ActionEnvironmentsConnect)).Post("/ssh-keys", h.A
 | `TaskPositionItems` | `tasks:write` on each task named in the items of a bulk task-position update |
 | `TaskBulkChange` | `tasks:write` on each task named in `task_ids` of a bulk update, plus the sprint, status, type and assignees the body sets, before and after, on each task (as `TaskChange`). `add_assignee_ids` is checked as the task's current assignees plus the added ones |
 | `TaskBulkItems` | `tasks:delete` on each task named in `task_ids` of a bulk delete |
-| `AssignUserRoles`, `AssignGlobalAgentRoles` | `roles:assign` on `role/{roleId}` for each role the request adds or removes |
+| `Control(idParam)`, `ControlForEmail(idParam)` | every role the account holds, in any project (see [Controlling an account](#controlling-an-account)) |
+| `GrantDefaultRole` | the default role, which a new user or global agent starts with (same section) |
+| `AssignRoles(idParam)` | `roles:assign` on `role/{roleId}` for each role the request adds or removes |
 | `AssignMemberRoles`, `AssignNewProjectPrincipalRoles` | `roles:assign` on `project/{projectId}/role/{roleId}` for each role the request adds or removes |
 
 **Entity-level gates.** Gating a by-id route on the entity (not just the project) is what makes a `Deny` on one agent, an `Allow` limited to one sprint's tasks, or a condition on a task's attributes apply to every route that touches it. `Environment` and `AgentUse` cover *every* route on one environment or agent, so restricting an environment is a single `Deny` on `project/<p>/environment/<id>`.
@@ -261,15 +283,22 @@ Choosing roles for an account or agent is a separate request made once it exists
 1. **Pick the action** for what the operation *does* from `iam.BuiltinActions()` (add a new constant and list it in `BuiltinActions()` if the capability is genuinely new; a plugin adds its own via its manifest). If the route also grants something of its own (a role, membership, shell access), list that action too.
 2. **Pick the resource** by choosing the gate: `Project` for project-wide and collection routes, `ProjectEntity`/`Environment`/`AgentUse` for a route addressing one entity, `Global`/`PlatformEntity` for platform routes. Prefer the entity gate on every by-id route so a `Deny` or condition on the entity applies. If the request body sets attributes a condition can reference (sprint, folder), add the matching create/change gate.
 3. **Lists:** if the route lists children, apply the caller's list scope (`scopedContext`) and make the repository honor `iam.ScopeFrom`, otherwise a `Deny` on one child will not hide it.
-4. Do not check permissions in the handler.
-5. If it is open to any authenticated user or public by design, add it to `openRouteGroups` in `router/authorization_test.go` with the reason. Otherwise `TestEveryRouteIsGuarded` and the route coverage test fail.
-6. Add the row to `docs/api/http-design.md` (and `docs/api/roles-and-policies.md` for role endpoints).
-7. If the operation can hand out or raise authority (a role, a membership, a credential), ask what its action lets the holder reach. One that can mint root is root-equivalent: keep it off every built-in role except `SUPER_ADMIN`, and make sure it is only given to trusted roles; a resource-scoped gate such as `roles:assign` can limit which existing roles it reaches.
+4. **Accounts:** a route that writes to a user, agent or service account, and could let the caller act as it (credentials, what it executes, where it sends data), needs `require.Control("<id param>")` next to its action gate. A route that creates a user or global agent needs `require.GrantDefaultRole()`. A new id parameter for an account goes in `accountParams`, and a route that needs no control goes in `controlExempt` with the reason (`router/control_coverage_test.go`).
+5. Do not check permissions in the handler or the service, even for rules that depend on data. Add or extend a gate, or express the rule in role definitions.
+6. **Child ids:** the gate authorizes the ids in the URL. The code behind it must still check that every other id (a comment, a link, a webhook target) belongs to them.
+7. If it is open to any authenticated user or public by design, add it to `openRouteGroups` in `router/authorization_test.go` with the reason. Otherwise `TestEveryRouteIsGuarded` and the route coverage test fail.
+8. Add the row to `docs/api/http-design.md` (and `docs/api/roles-and-policies.md` for role endpoints).
+9. If the operation can hand out or raise authority (a role, a membership, a credential), ask what its action lets the holder reach, and whether `Control` or `AssignRoles` bounds it. One that can still reach root is root-equivalent: keep it off every built-in role except `SUPER_ADMIN`, and make sure it is only given to trusted roles; a resource-scoped gate such as `roles:assign` can limit which existing roles it reaches.
 
 ## Safety nets
 
+```bash
+cd services/api && go test ./internal/... ./test/integration/
+```
+
 - `router/route_coverage_test.go` walks the route table: every route that is not reviewed as open must declare a gate, and reports the resource it authorizes. `router/authorization_test.go` (`TestEveryRouteIsGuarded`) calls every route as an authenticated caller with no roles (must get 403) and as an anonymous caller (must get 401).
 - `router/guards_test.go` and `guards_iam_test.go` pin what each gate means.
+- `router/control_coverage_test.go` fails when a route changes an account without `require.Control`, or creates one without `require.GrantDefaultRole`.
 - `internal/platform/authz/iam` tests cover wildcard matching, Deny precedence, project-scope intersection, each operator, malformed policies failing closed, list-scope compilation versus `Evaluate`, and named regressions (GHSA-hjcj-373w-vq8m, GHSA-g6mx-8g92-w9v5).
 - `internal/bootstrap/defaultroles` tests keep every shipped policy valid and pin what each platform role and project template may do.
 - `test/integration/iam_migration_test.go` replays the legacy-to-IAM migration against fixtures with every old role shape and compares allow/deny per principal.
@@ -279,7 +308,14 @@ Choosing roles for an account or agent is a separate request made once it exists
 
 - There are no public projects and no anonymous access to project data: every project route needs a signed-in caller. The workspace-wide `projects:read` on `project` shows the project itself (`GET /projects/{projectId}`, and the project list), never what is inside it: tasks, documents, sprints and the rest are judged on their own resources, so a `Deny` or an `Allow` limited to some children always applies.
 - `GET /projects` decides between "all projects" and "my projects" from the authenticated account, so an agent or service account sees the projects it is a member of unless a role gives it the workspace-wide `projects:read`.
-- Restricting an agent or environment is no special feature: it is an ordinary `Deny` role (see the guide). Migration 000064 does **not** convert legacy restricted agents/environments: they become open to everyone their roles allow, and an administrator recreates each restriction with a `Deny` role (see the [guide](../guides/roles-and-policies.md#restrict-an-agent) and [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068)).
+- Restricting an agent or environment is no special feature: it is a `Deny` inside each role that grants the access (see the guide). Migration 000064 does **not** convert legacy restricted agents/environments: they become open to everyone their roles allow, and an administrator recreates each restriction (see the [guide](../guides/roles-and-policies.md#restrict-an-agent) and [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068)).
+
+## Known limits
+
+- **An agent's key is in its sandbox.** `services/agent-runner` sets `PACA_API_KEY` in the sandbox environment and the key is stable until revoked, so anyone who can make the agent run a command, or open a shell (`environments:connect`) on its environment, can likely read and keep it. Short-lived per-run tokens would close this; they are not built.
+- **Using an agent lends its authority.** A caller with `conversations:write` on an agent can have it do anything the agent's roles allow. A run is not intersected with the person's permissions.
+- **Control is checked when the change is made.** Configuration added to an agent before it was given a role still runs afterwards: whoever assigns a role to an agent vouches for its current setup.
+- **No account-wide block.** A `Deny` limits its own role only.
 
 ## Design notes
 
@@ -287,7 +323,7 @@ Why the model looks the way it does. These are the decisions that are easy to un
 
 **Native engine, one-shot migration.** The policy engine is plain Go (`internal/platform/authz/iam`), not an external policy service, and there is no runtime translation layer: routes declare IAM actions directly, the registry is seeded from an explicit action list and the roles API accepts only IAM policy JSON. Knowledge of the old flat keys (`tasks.write`) lives in exactly three places: the SQL migrations (000064 converts stored roles, 000065 converts plugin manifests, 000066 relaxes legacy columns) and the web app, which owns the friendly permission catalogue and the conversion between checkboxes and policy JSON. Two test files keep a frozen copy of the old resolver purely to verify migration 000064. Migrations are up-only; rollback means restoring a backup.
 
-**Default deny, explicit deny wins.** The only way to get access is a matching `Allow`; any matching `Deny` beats any number of `Allow`s. That makes "everything except" expressible without `NotAction`/`NotResource`, which were deliberately left out (as were policy variables, time/IP condition keys and permission boundaries) to keep the language small enough to reason about. The engine fails closed: unknown action, malformed stored policy, store or attribute-loader error all deny. Role names and the JWT `ADMIN` claim confer nothing, because the old model's name-based shortcuts were a recurring source of bypasses.
+**Default deny; `Deny` is a boundary of its role.** The only way to get access is a matching `Allow`. A `Deny` beats the `Allow`s of its own role, which makes "everything except" expressible without `NotAction`/`NotResource` (deliberately left out, as were policy variables, time/IP condition keys and permission boundaries), and it does not reach other roles, so adding a role can only add permissions. The price is that there is no account-wide block: to keep someone out of something, no role they hold may allow it. The engine fails closed: unknown action, malformed stored policy, store or attribute-loader error all deny. Role names and the JWT `ADMIN` claim confer nothing, because the old model's name-based shortcuts were a recurring source of bypasses.
 
 **Actions are `domain:verb`.** A fixed two-part shape lets a policy say "everything about tasks" (`tasks:*`) without a general glob language, lets the registry validate every name on save, and lets plugins namespace their own actions (`time_logging:manage_all`). The mapping from old keys is mechanical (replace the last `.` with `:`). Only `*` and `domain:*` are wildcards; an action absent from the registry is rejected at save and denied at evaluation, so a typo can never silently grant or silently do nothing.
 
@@ -299,11 +335,13 @@ Why the model looks the way it does. These are the decisions that are easy to un
 
 **Project-scoped attachments intersect.** A role attached to a project applies only to `project/<id>` and below, whatever its statements name. A reusable "Developer" role written on `project/*` can therefore be attached to many projects without ever reaching another project. The corollary rules keep this honest: a project-owned role may only name its own project (so a project admin cannot write a policy about other projects), and a role whose resources are all project wildcards is a template that cannot be attached platform-wide (it would grant its powers in every project).
 
-**One role type, many roles per principal.** Global roles and project roles collapsed into one `roles` table plus `role_attachments`. Permissions are the union of attached roles, minus explicit denies. `project_members` still carries membership identity (assignees, chat sessions) but no role; a member with no role sees nothing.
+**One role type, many roles per principal.** Global roles and project roles collapsed into one `roles` table plus `role_attachments`. Permissions are the union of attached roles, each minus its own denies. `project_members` still carries membership identity (assignees, chat sessions) but no role; a member with no role sees nothing.
 
-**Restricted access became ordinary roles.** The old `access_mode` flag and grant tables are not modelled anywhere in the new API: there are no restriction endpoints or special code paths. Restricting an agent or environment is a `Deny` role, optionally with a `NotIn principal.id` condition for "everyone except these". During design a migration that generated "Access to X" and "Restrict X" roles was planned; it was dropped during execution, so **restricted resources are not migrated** and an administrator recreates them. The release notes call this out.
+**Restricted access became ordinary roles.** The old `access_mode` flag and grant tables are not modelled anywhere in the new API: there are no restriction endpoints or special code paths. Restricting an agent or environment is a `Deny` in the roles that grant access, optionally with a `NotIn principal.id` condition for "everyone except these". During design a migration that generated "Access to X" and "Restrict X" roles was planned; it was dropped during execution, so **restricted resources are not migrated** and an administrator recreates them. The release notes call this out.
 
-**Guard rails against escalation.** Because roles are data, the dangerous things are editing a role and attaching one. A caller can only save a role, or make it the default, granting what they hold themselves (an unconditional `Allow` with no overlapping `Deny`). Attaching is PassRole-style: `roles:assign`, scoped by resource to the roles the holder may hand out. Some actions are root-equivalent (`roles:write`, `roles:assign`, `settings.sso:write`, `settings.security:write`, `users:write`), so only `SUPER_ADMIN` is seeded with them. The last unconditional full-access attachment cannot be removed. Privileged operations (changing a user's roles, making a role the default) get their own routes rather than an optional field on a weaker route.
+**Guard rails against escalation.** Because roles are data, the dangerous things are editing a role and attaching one. Saving a role needs `roles:write` and is not bounded by what the caller holds. Attaching is PassRole-style: `roles:assign`, scoped by resource to the roles the holder may hand out. Some actions are root-equivalent (`roles:write`, unscoped `roles:assign`, `settings.sso:write`, `settings.security:write`), so only `SUPER_ADMIN` is seeded with them. The last unconditional full-access attachment cannot be removed. Privileged operations (changing a user's roles, making a role the default) get their own routes rather than an optional field on a weaker route.
+
+**Control is one rule, not a check per route.** A role can be borrowed by taking over an account that holds it (its key, its password, what it executes), so every such path asks the same question through `require.Control`. Rejected: agents inheriting their owner's permissions (an agent could not hold a role its creator lacks, and would break when the owner left), an `accounts:assume` grant per account (safe only if re-scoped by hand as accounts gain roles), and requiring every permission of a role in order to *assign* it (it defeats delegation).
 
 **Migration safety.** Migration 000064 runs in one transaction and, before committing, recomputes every user's and agent's access with the legacy rules and with the new policies, at platform scope and in each project they belong to; any difference aborts and rolls everything back. Legacy tables and columns are left in place (not read, not written) so the data can be inspected. Soft-deleted members get no attachment. A project role keeps `projects:read` because membership used to imply it; global-role actions are placed on platform roots only, never `project/*`, matching how they always behaved inside projects.
 

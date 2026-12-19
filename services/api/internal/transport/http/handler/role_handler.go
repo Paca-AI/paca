@@ -214,106 +214,47 @@ func (h *RoleHandler) SetDefault(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, dto.RoleFromEntity(role))
 }
 
-// ListUserRoles handles GET /admin/users/{userId}/roles.
-func (h *RoleHandler) ListUserRoles(w http.ResponseWriter, r *http.Request) {
-	id, err := urlID(r, "userId", "user")
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
+// ListAccountRoles returns the handler of GET /admin/<accounts>/{idParam}/roles
+// for one kind of account.
+func (h *RoleHandler) ListAccountRoles(kind, idParam string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := urlID(r, idParam, accountNoun(kind))
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		roles, err := h.svc.ListAccountRoles(r.Context(), kind, id)
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		presenter.OK(w, r, dto.RolesFromEntities(roles))
 	}
-	roles, err := h.svc.ListUserRoles(r.Context(), id)
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	presenter.OK(w, r, dto.RolesFromEntities(roles))
 }
 
-// ReplaceUserRoles handles PUT /admin/users/{userId}/roles.
-func (h *RoleHandler) ReplaceUserRoles(w http.ResponseWriter, r *http.Request) {
-	id, err := urlID(r, "userId", "user")
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
+// ReplaceAccountRoles is ListAccountRoles for PUT.
+func (h *RoleHandler) ReplaceAccountRoles(kind, idParam string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := urlID(r, idParam, accountNoun(kind))
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		var req dto.ReplaceRolesRequest
+		if !middleware.BindJSON(w, r, &req) {
+			return
+		}
+		roles, err := h.svc.ReplaceAccountRoles(r.Context(), kind, id, req.RoleIDs, attachmentCreator(r))
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		presenter.OK(w, r, dto.RolesFromEntities(roles))
 	}
-	var req dto.ReplaceRolesRequest
-	if !middleware.BindJSON(w, r, &req) {
-		return
-	}
-	roles, err := h.svc.ReplaceUserRoles(r.Context(), id, req.RoleIDs, attachmentCreator(r))
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	presenter.OK(w, r, dto.RolesFromEntities(roles))
 }
 
-// ListServiceAccountRoles handles GET /admin/service-accounts/{serviceAccountId}/roles.
-func (h *RoleHandler) ListServiceAccountRoles(w http.ResponseWriter, r *http.Request) {
-	id, err := urlID(r, "serviceAccountId", "service account")
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	roles, err := h.svc.ListServiceAccountRoles(r.Context(), id)
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	presenter.OK(w, r, dto.RolesFromEntities(roles))
-}
-
-// ReplaceServiceAccountRoles handles PUT /admin/service-accounts/{serviceAccountId}/roles.
-func (h *RoleHandler) ReplaceServiceAccountRoles(w http.ResponseWriter, r *http.Request) {
-	id, err := urlID(r, "serviceAccountId", "service account")
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	var req dto.ReplaceRolesRequest
-	if !middleware.BindJSON(w, r, &req) {
-		return
-	}
-	roles, err := h.svc.ReplaceServiceAccountRoles(r.Context(), id, req.RoleIDs, attachmentCreator(r))
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	presenter.OK(w, r, dto.RolesFromEntities(roles))
-}
-
-// ListAgentRoles handles GET /admin/agents/{agentId}/roles.
-func (h *RoleHandler) ListAgentRoles(w http.ResponseWriter, r *http.Request) {
-	id, err := urlID(r, "agentId", "agent")
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	roles, err := h.svc.ListAgentRoles(r.Context(), id)
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	presenter.OK(w, r, dto.RolesFromEntities(roles))
-}
-
-// ReplaceAgentRoles handles PUT /admin/agents/{agentId}/roles.
-func (h *RoleHandler) ReplaceAgentRoles(w http.ResponseWriter, r *http.Request) {
-	id, err := urlID(r, "agentId", "agent")
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	var req dto.ReplaceRolesRequest
-	if !middleware.BindJSON(w, r, &req) {
-		return
-	}
-	roles, err := h.svc.ReplaceAgentRoles(r.Context(), id, req.RoleIDs, attachmentCreator(r))
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	presenter.OK(w, r, dto.RolesFromEntities(roles))
+func accountNoun(kind string) string {
+	return strings.ReplaceAll(kind, "_", " ")
 }
 
 // ListMemberRoles handles GET /projects/{projectId}/members/{memberId}/roles.

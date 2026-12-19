@@ -88,7 +88,11 @@ import {
 	verifyCLILogin,
 } from "@/lib/agent-api";
 import { invalidateAgentDirectory } from "@/lib/agent-directory";
-import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
+import {
+	ApiErrorCode,
+	getApiErrorCode,
+	getApiErrorMessage,
+} from "@/lib/api-error";
 import {
 	environmentConfigQueryOptions,
 	environmentQueryOptions,
@@ -1182,7 +1186,6 @@ function AddMCPServerDialog({
 	const [headers, setHeaders] = useState("");
 
 	const addMutation = useMutation({
-		meta: { silent: true },
 		mutationFn: () => {
 			const payload = {
 				server_name: serverName.trim(),
@@ -1531,6 +1534,11 @@ export function AddSkillDialog({
 						return t("agents.detail.skills.addDialog.nameReserved");
 					case ApiErrorCode.AgentSkillNameInvalid:
 						return t("agents.detail.skills.addDialog.nameInvalid");
+					case ApiErrorCode.Forbidden:
+						return (
+							getApiErrorMessage(addMutation.error) ??
+							t("agents.detail.skills.addDialog.addFailed")
+						);
 					default:
 						return t("agents.detail.skills.addDialog.addFailed");
 				}
@@ -1841,6 +1849,11 @@ function AddEnvVarDialog({
 						return t("agents.detail.envVars.addDialog.keyTaken");
 					case ApiErrorCode.AgentEnvVarKeyReserved:
 						return t("agents.detail.envVars.addDialog.keyReserved");
+					case ApiErrorCode.Forbidden:
+						return (
+							getApiErrorMessage(addMutation.error) ??
+							t("agents.detail.envVars.addDialog.addFailed")
+						);
 					default:
 						return t("agents.detail.envVars.addDialog.addFailed");
 				}

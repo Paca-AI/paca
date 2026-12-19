@@ -230,7 +230,9 @@ func newTestRouterWithStore(t *testing.T, store iam.Store) http.Handler {
 			RefreshTTL:        24 * time.Hour,
 			RefreshSessionTTL: 12 * time.Hour,
 		}),
-		User:     handler.NewUserHandler(&mockUserSvc{}),
+		User: handler.NewUserHandler(&mockUserSvc{}),
+		// Creating a user needs the default role held or assignable.
+		Roles:    fixedRoles{},
 		Project:  handler.NewProjectHandler(&stubProjectSvc{}, authorizer),
 		Settings: handler.NewSettingsHandler(&fakeSettingsSvc{}),
 		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -362,7 +364,7 @@ func TestAdminRoute_CreateUser_RequiresAuth(t *testing.T) {
 }
 
 func TestAdminRoute_CreateUser_WithPermission(t *testing.T) {
-	r := newTestRouterWithStore(t, &staticPermissionStore{globalPerms: []iam.Action{iam.ActionUsersWrite}})
+	r := newTestRouterWithStore(t, &staticPermissionStore{globalPerms: []iam.Action{iam.ActionUsersWrite, iam.ActionRolesAssign}})
 	tok := issueAccessTokenForRouterTests(t)
 
 	body := bytes.NewBufferString(`{"username":"alice","password":"secret12","full_name":"Alice"}`)

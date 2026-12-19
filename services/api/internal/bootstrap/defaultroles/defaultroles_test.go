@@ -134,7 +134,7 @@ func TestPlatformRoles(t *testing.T) {
 		"WorkspaceSettings":   {all, []string{"settings"}},
 		"GitIdentities":       {all, []string{"git_identity", "git_identity/*"}},
 		"GeneralFiles":        {all, []string{"file", "file/*"}},
-		"ReadUsers":           {[]string{"users:read"}, []string{"user", "user/*"}},
+		"ReadUsers":           {[]string{"users:read"}, []string{"user", "user/*", "role", "role/*", "sso"}},
 		"ReadServiceAccounts": {[]string{"service_accounts:read"}, []string{"service_account", "service_account/*"}},
 		"ReadRoles":           {[]string{"roles:read"}, []string{"role", "role/*", "user/*", "agent/*", "service_account/*"}},
 		"Initiatives":         {[]string{"initiatives:read", "initiatives:write"}, []string{"initiative/*"}},
@@ -395,6 +395,25 @@ func TestAnalystDoesNotRestrictEditor(t *testing.T) {
 		}
 		if !iam.Evaluate(grants, iam.Request{Action: "tasks:write", Resource: res, Attrs: attrs}).Allowed {
 			t.Errorf("Editor+Analyst cannot write an assigned %s task in a sprint", category)
+		}
+	}
+}
+
+// ADMIN must cover the role every new account starts with, or an ADMIN could
+// not create users or global agents, nor control the accounts holding it (see
+// iam.Authorizer.Controls).
+func TestAdminAllowsEverythingUserAllows(t *testing.T) {
+	byName := map[string]*iam.Policy{}
+	for _, r := range defaultroles.Platform() {
+		byName[r.Name] = parse(t, r)
+	}
+	for _, s := range byName[defaultroles.User].Statements {
+		for _, action := range s.Actions {
+			for _, resource := range s.Resources {
+				if !allows(byName["ADMIN"], action, resource) {
+					t.Errorf("ADMIN does not allow %s on %s, which USER does", action, resource)
+				}
+			}
 		}
 	}
 }

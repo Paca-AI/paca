@@ -26,6 +26,7 @@ type fakeRoleSvc struct {
 
 	gotProject   *uuid.UUID
 	gotID        uuid.UUID
+	gotKind      string
 	gotIn        roledom.RoleInput
 	gotRoleIDs   []uuid.UUID
 	gotFilter    roledom.RoleFilter
@@ -65,28 +66,12 @@ func (f *fakeRoleSvc) SetDefault(_ context.Context, id uuid.UUID) (*roledom.Role
 	f.gotID = id
 	return f.role, f.err
 }
-func (f *fakeRoleSvc) ListUserRoles(_ context.Context, id uuid.UUID) ([]*roledom.Role, error) {
-	f.gotID = id
+func (f *fakeRoleSvc) ListAccountRoles(_ context.Context, kind string, id uuid.UUID) ([]*roledom.Role, error) {
+	f.gotKind, f.gotID = kind, id
 	return f.roles, f.err
 }
-func (f *fakeRoleSvc) ReplaceUserRoles(_ context.Context, id uuid.UUID, ids []uuid.UUID, by *uuid.UUID) ([]*roledom.Role, error) {
-	f.gotID, f.gotRoleIDs, f.gotCreatedBy = id, ids, by
-	return f.roles, f.err
-}
-func (f *fakeRoleSvc) ListAgentRoles(_ context.Context, id uuid.UUID) ([]*roledom.Role, error) {
-	f.gotID = id
-	return f.roles, f.err
-}
-func (f *fakeRoleSvc) ReplaceAgentRoles(_ context.Context, id uuid.UUID, ids []uuid.UUID, by *uuid.UUID) ([]*roledom.Role, error) {
-	f.gotID, f.gotRoleIDs, f.gotCreatedBy = id, ids, by
-	return f.roles, f.err
-}
-func (f *fakeRoleSvc) ListServiceAccountRoles(_ context.Context, id uuid.UUID) ([]*roledom.Role, error) {
-	f.gotID = id
-	return f.roles, f.err
-}
-func (f *fakeRoleSvc) ReplaceServiceAccountRoles(_ context.Context, id uuid.UUID, ids []uuid.UUID, by *uuid.UUID) ([]*roledom.Role, error) {
-	f.gotID, f.gotRoleIDs, f.gotCreatedBy = id, ids, by
+func (f *fakeRoleSvc) ReplaceAccountRoles(_ context.Context, kind string, id uuid.UUID, ids []uuid.UUID, by *uuid.UUID) ([]*roledom.Role, error) {
+	f.gotKind, f.gotID, f.gotRoleIDs, f.gotCreatedBy = kind, id, ids, by
 	return f.roles, f.err
 }
 func (f *fakeRoleSvc) ListMemberRoles(_ context.Context, p, m uuid.UUID) ([]*roledom.Role, error) {
@@ -117,10 +102,10 @@ func newRoleRouter(svc roledom.Service, sub string) chi.Router {
 	r.Put("/admin/roles/{roleId}", h.Update)
 	r.Delete("/admin/roles/{roleId}", h.Delete)
 	r.Put("/admin/roles/{roleId}/default", h.SetDefault)
-	r.Get("/admin/users/{userId}/roles", h.ListUserRoles)
-	r.Put("/admin/users/{userId}/roles", h.ReplaceUserRoles)
-	r.Get("/admin/agents/{agentId}/roles", h.ListAgentRoles)
-	r.Put("/admin/agents/{agentId}/roles", h.ReplaceAgentRoles)
+	r.Get("/admin/users/{userId}/roles", h.ListAccountRoles(roledom.AccountUser, "userId"))
+	r.Put("/admin/users/{userId}/roles", h.ReplaceAccountRoles(roledom.AccountUser, "userId"))
+	r.Get("/admin/agents/{agentId}/roles", h.ListAccountRoles(roledom.AccountAgent, "agentId"))
+	r.Put("/admin/agents/{agentId}/roles", h.ReplaceAccountRoles(roledom.AccountAgent, "agentId"))
 	r.Get("/projects/{projectId}/members/{memberId}/roles", h.ListMemberRoles)
 	r.Put("/projects/{projectId}/members/{memberId}/roles", h.ReplaceMemberRoles)
 	r.Route("/projects/{projectId}/roles", func(r chi.Router) {

@@ -228,7 +228,7 @@ export function getProjectRoleTools(): Tool[] {
 					policy: {
 						type: "object",
 						description:
-							'IAM policy document: {"version":"2026-10-01","statements":[{"effect":"Allow"|"Deny","actions":["tasks:read"],"resources":["project/<projectId>/*"],"conditions":{...}}]}. Actions are \'domain:verb\' (wildcards \'*\' and \'domain:*\'); a Deny always wins. Use get_my_project_permissions to see action names.',
+							'IAM policy document: {"version":"2026-10-01","statements":[{"effect":"Allow"|"Deny","actions":["tasks:read"],"resources":["project/<projectId>/*"],"conditions":{...}}]}. Actions are \'domain:verb\' (wildcards \'*\' and \'domain:*\'); a Deny limits only the role it is in (permissions add up across roles). Use get_my_project_permissions to see action names.',
 						properties: {
 							version: { type: "string" },
 							statements: {
@@ -279,7 +279,7 @@ export function getProjectRoleTools(): Tool[] {
 					policy: {
 						type: "object",
 						description:
-							'IAM policy document: {"version":"2026-10-01","statements":[{"effect":"Allow"|"Deny","actions":["tasks:read"],"resources":["project/<projectId>/*"],"conditions":{...}}]}. Actions are \'domain:verb\' (wildcards \'*\' and \'domain:*\'); a Deny always wins. Use get_my_project_permissions to see action names.',
+							'IAM policy document: {"version":"2026-10-01","statements":[{"effect":"Allow"|"Deny","actions":["tasks:read"],"resources":["project/<projectId>/*"],"conditions":{...}}]}. Actions are \'domain:verb\' (wildcards \'*\' and \'domain:*\'); a Deny limits only the role it is in (permissions add up across roles). Use get_my_project_permissions to see action names.',
 						properties: {
 							version: { type: "string" },
 							statements: {

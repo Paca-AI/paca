@@ -12,6 +12,7 @@ import (
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 
+	roledom "github.com/Paca-AI/api/internal/domain/role"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
@@ -33,10 +34,11 @@ type Deps struct {
 	// Role serves the IAM roles and attachments API; RoleAttachments backs the
 	// assignment gates (which roles a request adds and removes). Both are
 	// optional: without Role the API is not mounted.
-	Role            *handler.RoleHandler
-	RoleAttachments httpmw.RoleAttachmentLookup
-	Project         *handler.ProjectHandler
-	Task            *handler.TaskHandler
+	Role *handler.RoleHandler
+	// Roles backs the account gates (role assignment and account creation).
+	Roles   httpmw.RoleLookup
+	Project *handler.ProjectHandler
+	Task    *handler.TaskHandler
 	// Initiative serves /initiatives and its links; optional.
 	Initiative *handler.InitiativeHandler
 	Sprint     *handler.SprintHandler
@@ -358,10 +360,10 @@ func New(deps Deps) http.Handler {
 				// changed solely by PUT /users/{userId}/roles below.
 				r.With(require.Global(iam.ActionUsersRead)).Get("/users", deps.User.ListUsers)
 				r.With(require.Global(iam.ActionUsersRead)).Get("/users/cursor", deps.User.ListUsersByCursor)
-				r.With(require.Global(iam.ActionUsersWrite)).Post("/users", deps.User.CreateUser)
+				r.With(require.Global(iam.ActionUsersWrite), require.GrantDefaultRole()).Post("/users", deps.User.CreateUser)
 				r.With(require.Global(iam.ActionUsersRead)).Get("/users/{userId}", deps.User.GetUserByID)
-				r.With(require.Global(iam.ActionUsersWrite)).Patch("/users/{userId}", deps.User.AdminUpdateUser)
-				r.With(require.Global(iam.ActionUsersWrite)).Patch("/users/{userId}/password", deps.User.ResetPassword)
+				r.With(require.Global(iam.ActionUsersWrite), require.ControlForEmail("userId")).Patch("/users/{userId}", deps.User.AdminUpdateUser)
+				r.With(require.Global(iam.ActionUsersWrite), require.Control("userId")).Patch("/users/{userId}/password", deps.User.ResetPassword)
 				r.With(require.Global(iam.ActionUsersDelete)).Delete("/users/{userId}", deps.User.DeleteUser)
 
 				// IAM roles and attachments (platform roles, project_id NULL).
@@ -381,14 +383,14 @@ func New(deps Deps) http.Handler {
 					r.With(require.PlatformEntity("role", "roleId", resRole, iam.ActionRolesWrite)).Delete("/roles/{roleId}", deps.Role.Delete)
 					r.With(require.PlatformEntity("role", "roleId", resRole, iam.ActionRolesWrite)).Put("/roles/{roleId}/default", deps.Role.SetDefault)
 
-					r.With(require.PlatformEntity("user", "userId", resUser, iam.ActionRolesRead)).Get("/users/{userId}/roles", deps.Role.ListUserRoles)
-					r.With(require.AssignUserRoles()).Put("/users/{userId}/roles", deps.Role.ReplaceUserRoles)
+					r.With(require.PlatformEntity("user", "userId", resUser, iam.ActionRolesRead)).Get("/users/{userId}/roles", deps.Role.ListAccountRoles(roledom.AccountUser, "userId"))
+					r.With(require.AssignRoles("userId")).Put("/users/{userId}/roles", deps.Role.ReplaceAccountRoles(roledom.AccountUser, "userId"))
 
-					r.With(require.ServiceAccount(iam.ActionRolesRead, iam.ActionServiceAccountsRead)).Get("/service-accounts/{serviceAccountId}/roles", deps.Role.ListServiceAccountRoles)
-					r.With(require.ServiceAccount(iam.ActionServiceAccountsWrite), require.AssignServiceAccountRoles()).Put("/service-accounts/{serviceAccountId}/roles", deps.Role.ReplaceServiceAccountRoles)
+					r.With(require.ServiceAccount(iam.ActionRolesRead, iam.ActionServiceAccountsRead)).Get("/service-accounts/{serviceAccountId}/roles", deps.Role.ListAccountRoles(roledom.AccountServiceAccount, "serviceAccountId"))
+					r.With(require.ServiceAccount(iam.ActionServiceAccountsWrite), require.AssignRoles("serviceAccountId")).Put("/service-accounts/{serviceAccountId}/roles", deps.Role.ReplaceAccountRoles(roledom.AccountServiceAccount, "serviceAccountId"))
 
-					r.With(require.GlobalAgentRoles(iam.ActionRolesRead, iam.ActionAgentsRead)).Get("/agents/{agentId}/roles", deps.Role.ListAgentRoles)
-					r.With(require.GlobalAgentRoles(iam.ActionAgentsWrite), require.AssignGlobalAgentRoles()).Put("/agents/{agentId}/roles", deps.Role.ReplaceAgentRoles)
+					r.With(require.GlobalAgentRoles(iam.ActionRolesRead, iam.ActionAgentsRead)).Get("/agents/{agentId}/roles", deps.Role.ListAccountRoles(roledom.AccountAgent, "agentId"))
+					r.With(require.GlobalAgentRoles(iam.ActionAgentsWrite), require.AssignRoles("agentId")).Put("/agents/{agentId}/roles", deps.Role.ReplaceAccountRoles(roledom.AccountAgent, "agentId"))
 				}
 
 				// Service accounts: workspace-level non-human accounts with their own
@@ -408,7 +410,7 @@ func New(deps Deps) http.Handler {
 					r.With(require.ServiceAccount(iam.ActionServiceAccountsWrite)).Delete("/service-accounts/{serviceAccountId}/avatar", sa.DeleteAvatar)
 
 					r.With(httpmw.RequireJWTAuth(), require.ServiceAccount(iam.ActionServiceAccountsRead)).Get("/service-accounts/{serviceAccountId}/api-keys", sa.ListAPIKeys)
-					r.With(httpmw.RequireJWTAuth(), require.ServiceAccount(iam.ActionServiceAccountsWrite), require.HoldServiceAccountRoles()).Post("/service-accounts/{serviceAccountId}/api-keys", sa.CreateAPIKey)
+					r.With(httpmw.RequireJWTAuth(), require.ServiceAccount(iam.ActionServiceAccountsWrite), require.Control("serviceAccountId")).Post("/service-accounts/{serviceAccountId}/api-keys", sa.CreateAPIKey)
 					r.With(httpmw.RequireJWTAuth(), require.ServiceAccount(iam.ActionServiceAccountsWrite)).Delete("/service-accounts/{serviceAccountId}/api-keys/{keyId}", sa.RevokeAPIKey)
 				}
 
@@ -419,18 +421,18 @@ func New(deps Deps) http.Handler {
 				// /projects/{projectId}/members with agent_id set — see below).
 				if deps.Agent != nil {
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents", deps.Agent.ListGlobalAgents)
-					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents", deps.Agent.CreateGlobalAgent)
+					r.With(require.Global(iam.ActionAgentsWrite), require.GrantDefaultRole()).Post("/agents", deps.Agent.CreateGlobalAgent)
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}", deps.Agent.GetGlobalAgent)
-					r.With(require.Global(iam.ActionAgentsWrite)).Patch("/agents/{agentId}", deps.Agent.UpdateGlobalAgent)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}", deps.Agent.UpdateGlobalAgent)
 					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}", deps.Agent.DeleteGlobalAgent)
 
 					// An agent's roles are replaced through PUT /agents/{agentId}/roles
 					// (roles:assign on top of agents:write), registered with the role routes.
 
 					// ACP local bridge
-					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles()).Post("/agents/{agentId}/acp-bridge-token", deps.Agent.GenerateGlobalACPBridgeToken)
+					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/acp-bridge-token", deps.Agent.GenerateGlobalACPBridgeToken)
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/acp-bridge-status", deps.Agent.GetGlobalACPBridgeStatus)
-					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles()).Post("/agents/{agentId}/mcp-agent-key", deps.Agent.GenerateGlobalAgentMCPKey)
+					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/mcp-agent-key", deps.Agent.GenerateGlobalAgentMCPKey)
 
 					// Avatar
 					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/avatar/initiate-upload", deps.Agent.InitiateGlobalAvatarUpload)
@@ -439,21 +441,21 @@ func New(deps Deps) http.Handler {
 
 					// MCP servers
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/mcp-servers", deps.Agent.ListGlobalAgentMCPServers)
-					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/mcp-servers", deps.Agent.AddGlobalAgentMCPServer)
-					r.With(require.Global(iam.ActionAgentsWrite)).Patch("/agents/{agentId}/mcp-servers/{serverId}", deps.Agent.UpdateGlobalAgentMCPServer)
-					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}/mcp-servers/{serverId}", deps.Agent.DeleteGlobalAgentMCPServer)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/mcp-servers", deps.Agent.AddGlobalAgentMCPServer)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}/mcp-servers/{serverId}", deps.Agent.UpdateGlobalAgentMCPServer)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/agents/{agentId}/mcp-servers/{serverId}", deps.Agent.DeleteGlobalAgentMCPServer)
 
 					// Skills
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/skills", deps.Agent.ListGlobalAgentSkills)
-					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/skills", deps.Agent.AddGlobalAgentSkill)
-					r.With(require.Global(iam.ActionAgentsWrite)).Patch("/agents/{agentId}/skills/{skillId}", deps.Agent.UpdateGlobalAgentSkill)
-					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}/skills/{skillId}", deps.Agent.DeleteGlobalAgentSkill)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/skills", deps.Agent.AddGlobalAgentSkill)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}/skills/{skillId}", deps.Agent.UpdateGlobalAgentSkill)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/agents/{agentId}/skills/{skillId}", deps.Agent.DeleteGlobalAgentSkill)
 
 					// Environment variables
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/env-vars", deps.Agent.ListGlobalAgentEnvVars)
-					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/env-vars", deps.Agent.AddGlobalAgentEnvVar)
-					r.With(require.Global(iam.ActionAgentsWrite)).Patch("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.UpdateGlobalAgentEnvVar)
-					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.DeleteGlobalAgentEnvVar)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/env-vars", deps.Agent.AddGlobalAgentEnvVar)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.UpdateGlobalAgentEnvVar)
+					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.DeleteGlobalAgentEnvVar)
 				}
 
 				// Workspace branding (logo/favicon/primary color) — a
@@ -1080,7 +1082,7 @@ func New(deps Deps) http.Handler {
 						// in addition to agents:write (GHSA-xxc8-ggm7-vmxp).
 						r.With(require.Project(iam.ActionAgentsWrite, iam.ActionProjectMembersWrite), require.AssignNewProjectPrincipalRoles()).Post("/", deps.Agent.CreateAgent)
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}", deps.Agent.GetAgent)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Patch("/{agentId}", deps.Agent.UpdateAgent)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/{agentId}", deps.Agent.UpdateAgent)
 						r.With(require.AgentManage(iam.ActionAgentsWrite)).Delete("/{agentId}", deps.Agent.DeleteAgent)
 
 						// Git identity: the agent's own bot on a Git platform. Creating or
@@ -1089,7 +1091,7 @@ func New(deps Deps) http.Handler {
 						if deps.Git != nil {
 							// Which Git events start this agent; configuring it is agent configuration.
 							r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/git/triggers", deps.Git.ListAgentTriggers)
-							r.With(require.AgentManage(iam.ActionAgentsWrite)).Put("/{agentId}/git/triggers/{kind}", deps.Git.SetAgentTrigger)
+							r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Put("/{agentId}/git/triggers/{kind}", deps.Git.SetAgentTrigger)
 							r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/git/identity", deps.Git.ListAgentIdentities)
 							r.With(require.AgentManage(iam.ActionAgentsWrite), require.Global(iam.ActionGitIdentitiesManage)).Post("/{agentId}/git/identity/setup", deps.Git.BeginAgentSetup)
 							r.With(require.AgentManage(iam.ActionAgentsWrite), require.Global(iam.ActionGitIdentitiesManage)).Delete("/{agentId}/git/identity", deps.Git.DeleteAgentIdentity)
@@ -1099,9 +1101,9 @@ func New(deps Deps) http.Handler {
 						}
 
 						// ACP local bridge
-						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles(), require.HoldProjectAgentRoles()).Post("/{agentId}/acp-bridge-token", deps.Agent.GenerateACPBridgeToken)
+						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/acp-bridge-token", deps.Agent.GenerateACPBridgeToken)
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/acp-bridge-status", deps.Agent.GetACPBridgeStatus)
-						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.HoldGlobalAgentRoles(), require.HoldProjectAgentRoles()).Post("/{agentId}/mcp-agent-key", deps.Agent.GenerateAgentMCPKey)
+						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/mcp-agent-key", deps.Agent.GenerateAgentMCPKey)
 
 						// Provider CLI — Write, not Read: it runs a live probe inside the
 						// agent's environment and persists cli_login_verified_at.
@@ -1117,21 +1119,21 @@ func New(deps Deps) http.Handler {
 
 						// MCP servers
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/mcp-servers", deps.Agent.ListMCPServers)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Post("/{agentId}/mcp-servers", deps.Agent.AddMCPServer)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Patch("/{agentId}/mcp-servers/{serverId}", deps.Agent.UpdateMCPServer)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Delete("/{agentId}/mcp-servers/{serverId}", deps.Agent.DeleteMCPServer)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/mcp-servers", deps.Agent.AddMCPServer)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/{agentId}/mcp-servers/{serverId}", deps.Agent.UpdateMCPServer)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/{agentId}/mcp-servers/{serverId}", deps.Agent.DeleteMCPServer)
 
 						// Skills
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/skills", deps.Agent.ListSkills)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Post("/{agentId}/skills", deps.Agent.AddSkill)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Patch("/{agentId}/skills/{skillId}", deps.Agent.UpdateSkill)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Delete("/{agentId}/skills/{skillId}", deps.Agent.DeleteSkill)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/skills", deps.Agent.AddSkill)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/{agentId}/skills/{skillId}", deps.Agent.UpdateSkill)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/{agentId}/skills/{skillId}", deps.Agent.DeleteSkill)
 
 						// Environment variables
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/env-vars", deps.Agent.ListEnvVars)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Post("/{agentId}/env-vars", deps.Agent.AddEnvVar)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Patch("/{agentId}/env-vars/{envVarId}", deps.Agent.UpdateEnvVar)
-						r.With(require.AgentManage(iam.ActionAgentsWrite)).Delete("/{agentId}/env-vars/{envVarId}", deps.Agent.DeleteEnvVar)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/env-vars", deps.Agent.AddEnvVar)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/{agentId}/env-vars/{envVarId}", deps.Agent.UpdateEnvVar)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/{agentId}/env-vars/{envVarId}", deps.Agent.DeleteEnvVar)
 
 						// Chat sessions. A session's messages ARE a conversation, so
 						// these are gated on conversations:read/write, not agents.*

@@ -13,7 +13,7 @@
 			"invalidJson": "Le JSON n'est pas encore valide."
 		},
 		"jsonLabel": "Politique (JSON)",
-		"jsonHint": "Les déclarations autorisent ou refusent des actions sur des ressources. Deny l'emporte toujours.",
+		"jsonHint": "Les déclarations autorisent ou refusent des actions sur des ressources. Deny l'emporte au sein de son propre rôle ; les permissions des rôles s'additionnent.",
 		"validating": "Vérification de la politique…",
 		"invalidJson": "Le JSON n'est pas valide : {{message}}",
 		"fullAccess": "Accès complet",

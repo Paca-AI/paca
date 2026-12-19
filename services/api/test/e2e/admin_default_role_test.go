@@ -153,10 +153,14 @@ func TestDefaultAdminRole(t *testing.T) {
 	})
 
 	t.Run("manages_global_agents", func(t *testing.T) {
-		status, out := doJSON(t, env, admin, http.MethodPost, "/api/v1/admin/agents", map[string]any{
-			"name": "Admin Bot", "handle": "admin-bot-" + uuid.NewString()[:8],
-			"agent_type": "acp", "acp_provider": "claude-code",
-		})
+		newAgent := func() (int, envelope) {
+			return doJSON(t, env, admin, http.MethodPost, "/api/v1/admin/agents", map[string]any{
+				"name": "Admin Bot", "handle": "admin-bot-" + uuid.NewString()[:8],
+				"agent_type": "acp", "acp_provider": "claude-code",
+			})
+		}
+		// A new global agent starts with USER, everything of which ADMIN holds.
+		status, out := newAgent()
 		if status != http.StatusCreated {
 			t.Fatalf("create global agent: want 201, got %d (%s)", status, out.Error)
 		}

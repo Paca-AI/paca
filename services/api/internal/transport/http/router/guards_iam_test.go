@@ -164,8 +164,7 @@ func TestGuardsIAM_TaskReadIgnoresWorkspaceProjectsRead(t *testing.T) {
 	runIAMGateCases(t, p, []iamGateCase{
 		{name: "workspace projects:read does not open a task", grants: []iam.Grant{platformRole(allow([]string{"projects:read"}, testPlatformRoots...))}, authenticated: true, want: http.StatusForbidden},
 		{name: "star holder with a Deny on the project's tasks", grants: []iam.Grant{
-			platformRole(allow([]string{"*"}, "*")),
-			platformRole(deny([]string{"tasks:read"}, "project/"+p+"/*")),
+			platformRole(allow([]string{"*"}, "*"), deny([]string{"tasks:read"}, "project/"+p+"/*")),
 		}, authenticated: true, want: http.StatusForbidden},
 		{name: "star holder otherwise", grants: []iam.Grant{platformRole(allow([]string{"*"}, "*"))}, authenticated: true, want: http.StatusNoContent},
 	}, func(g guards) func(http.Handler) http.Handler {
@@ -178,10 +177,12 @@ func TestGuardsIAM_TaskReadIgnoresWorkspaceProjectsRead(t *testing.T) {
 func TestGuardsIAM_EnvironmentIsResourceScoped(t *testing.T) {
 	p, locked := uuid.NewString(), uuid.NewString()
 	member := projectRole(p, allow([]string{"environments:*"}, "project/"+p+"/*"))
-	denyLocked := projectRole(p, deny([]string{"environments:read", "environments:write", "environments:connect"}, "project/"+p+"/environment/"+locked+"/*"))
+	restricted := projectRole(p, allow([]string{"environments:*"}, "project/"+p+"/*"),
+		deny([]string{"environments:read", "environments:write", "environments:connect"}, "project/"+p+"/environment/"+locked+"/*"))
 	cases := []iamGateCase{
-		{name: "member, other environment", grants: []iam.Grant{member, denyLocked}, authenticated: true, want: http.StatusNoContent},
-		{name: "member, denied environment", grants: []iam.Grant{member, denyLocked}, envID: locked, authenticated: true, want: http.StatusForbidden},
+		{name: "member, other environment", grants: []iam.Grant{restricted}, authenticated: true, want: http.StatusNoContent},
+		{name: "member, denied environment", grants: []iam.Grant{restricted}, envID: locked, authenticated: true, want: http.StatusForbidden},
+		{name: "another role still reaches it", grants: []iam.Grant{restricted, member}, envID: locked, authenticated: true, want: http.StatusNoContent},
 		{name: "role scoped to that environment only", grants: []iam.Grant{projectRole(p, allow([]string{"environments:read"}, "project/"+p+"/environment/"+locked))}, envID: locked, authenticated: true, want: http.StatusNoContent},
 	}
 	runIAMGateCases(t, p, cases, func(g guards) func(http.Handler) http.Handler { return g.Environment(iam.ActionEnvironmentsRead) })
@@ -193,8 +194,7 @@ func TestGuardsIAM_AgentUseIsResourceScoped(t *testing.T) {
 	runIAMGateCases(t, p, []iamGateCase{
 		{name: "project member", grants: []iam.Grant{projectRole(p, allow([]string{"conversations:write"}, "project/"+p+"/*"))}, authenticated: true, want: http.StatusNoContent},
 		{name: "denied on every agent", grants: []iam.Grant{
-			projectRole(p, allow([]string{"conversations:write"}, "project/"+p+"/*")),
-			projectRole(p, deny([]string{"conversations:write"}, "project/"+p+"/agent/*")),
+			projectRole(p, allow([]string{"conversations:write"}, "project/"+p+"/*"), deny([]string{"conversations:write"}, "project/"+p+"/agent/*")),
 		}, authenticated: true, want: http.StatusForbidden},
 		{name: "project-level only grant does not reach the agent", grants: []iam.Grant{projectRole(p, allow([]string{"conversations:write"}, "project/"+p))}, authenticated: true, want: http.StatusForbidden},
 	}, func(g guards) func(http.Handler) http.Handler { return g.AgentUse(iam.ActionConversationsWrite) })

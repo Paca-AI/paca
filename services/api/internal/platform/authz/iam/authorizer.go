@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -22,6 +23,10 @@ func (p Principal) valid() bool {
 // Store loads a principal's active role grants (parsed policies). A stored
 // policy that does not parse must come back as a Grant with a nil Policy,
 // which grants nothing, rather than as an error.
+//
+// Grants belong to the account p.ID names. An implementation must not filter on
+// p.Type: the control check looks up another account by id alone, and an empty
+// answer there would read as "holds no roles".
 type Store interface {
 	ListGrants(ctx context.Context, p Principal) ([]Grant, error)
 }
@@ -140,36 +145,6 @@ func (a *Authorizer) AuthorizeMany(ctx context.Context, p Principal, queries []Q
 		if out[i], err = a.evaluate(ctx, grants, p, q.Action, q.Resource, nil); err != nil {
 			return nil, err
 		}
-	}
-	return out, nil
-}
-
-// PrincipalRoleResources returns the IAM resource string for every active role
-// attachment held by target ("role/<id>" for platform grants and
-// "project/<projectId>/role/<id>" for active project grants).
-func (a *Authorizer) PrincipalRoleResources(ctx context.Context, target Principal) ([]string, error) {
-	if !target.valid() {
-		return nil, nil
-	}
-	grants, err := a.store.ListGrants(ctx, target)
-	if err != nil {
-		return nil, fmt.Errorf("iam: list grants: %w", err)
-	}
-	seen := make(map[string]struct{}, len(grants))
-	out := make([]string, 0, len(grants))
-	for _, g := range grants {
-		if g.RoleID == "" {
-			continue
-		}
-		res := "role/" + g.RoleID
-		if g.ProjectID != "" {
-			res = "project/" + g.ProjectID + "/role/" + g.RoleID
-		}
-		if _, ok := seen[res]; ok {
-			continue
-		}
-		seen[res] = struct{}{}
-		out = append(out, res)
 	}
 	return out, nil
 }
@@ -445,47 +420,51 @@ func possiblyAllowedOnChild(grants []Grant, action, projectID string) bool {
 	return false
 }
 
-// PossiblyAllowed reports whether some Allow statement matches action and
-// resource IGNORING its conditions (a conditional Allow counts as possible),
-// while honoring only UNCONDITIONAL Deny statements. Project-scoped grants
-// apply only inside their project. Pass a placeholder id ("*") for "some
-// resource of this kind"; an Allow on a specific child id under the wildcard
-// pattern (e.g., "project/P/role/R1" when checking "project/P/role/*") now
-// counts as possibly allowed. Used to decide whether to show UI for an action,
-// never to authorize.
+// PossiblyAllowed reports whether some role has an Allow statement matching
+// action and resource, IGNORING its conditions (a conditional Allow counts as
+// possible), that no UNCONDITIONAL Deny of the same role covers.
+// Project-scoped grants apply only inside their project. Pass a placeholder id
+// ("*") for "some resource of this kind"; an Allow on a specific child id under
+// the wildcard pattern (e.g., "project/P/role/R1" when checking
+// "project/P/role/*") also counts as possibly allowed. Used to decide whether to
+// show UI for an action, never to authorize.
 func PossiblyAllowed(grants []Grant, action, resource string) bool {
+	return slices.ContainsFunc(grants, func(g Grant) bool {
+		if g.Policy == nil || (g.ProjectID != "" && !inProject(g.ProjectID, resource)) {
+			return false
+		}
+		return policyPossiblyAllows(g.Policy, action, resource)
+	})
+}
+
+func policyPossiblyAllows(policy *Policy, action, resource string) bool {
 	wildcardAllow := false
 	var allowedChildren []string
 	var deniedPatterns []string
-	for _, g := range grants {
-		if g.Policy == nil || (g.ProjectID != "" && !inProject(g.ProjectID, resource)) {
+	for _, st := range policy.Statements {
+		if !anyMatch(st.Actions, action, MatchAction) {
 			continue
 		}
-		for _, st := range g.Policy.Statements {
-			if !anyMatch(st.Actions, action, MatchAction) {
+		switch st.Effect {
+		case EffectDeny:
+			if len(st.Conditions) != 0 {
 				continue
 			}
-			switch st.Effect {
-			case EffectDeny:
-				if len(st.Conditions) != 0 {
-					continue
+			if anyMatch(st.Resources, resource, MatchResource) {
+				return false
+			}
+			deniedPatterns = append(deniedPatterns, st.Resources...)
+		case EffectAllow:
+			for _, policyRes := range st.Resources {
+				if MatchResource(policyRes, resource) {
+					wildcardAllow = true
+					break
 				}
-				if anyMatch(st.Resources, resource, MatchResource) {
-					return false
-				}
-				deniedPatterns = append(deniedPatterns, st.Resources...)
-			case EffectAllow:
-				for _, policyRes := range st.Resources {
-					if MatchResource(policyRes, resource) {
-						wildcardAllow = true
-						break
-					}
-					// For hint purposes: if checking a wildcard and the policy names
-					// a specific child under it, count as possible unless that child
-					// is unconditionally denied.
-					if MatchesUnderWildcard(policyRes, resource) {
-						allowedChildren = append(allowedChildren, policyRes)
-					}
+				// For hint purposes: if checking a wildcard and the policy names
+				// a specific child under it, count as possible unless that child
+				// is unconditionally denied.
+				if MatchesUnderWildcard(policyRes, resource) {
+					allowedChildren = append(allowedChildren, policyRes)
 				}
 			}
 		}
