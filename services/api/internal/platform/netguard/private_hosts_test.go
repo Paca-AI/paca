@@ -112,6 +112,8 @@ func TestPrivateHostsBlocks(t *testing.T) {
 		{"listed, link-local v6", "gitlab.internal", "fe80::1", true},
 		{"listed, ipv4-mapped metadata", "gitlab.internal", "::ffff:169.254.169.254", true},
 		{"listed, unspecified", "gitlab.internal", "0.0.0.0", true},
+		{"listed, this-network 0.0.0.1", "gitlab.internal", "0.0.0.1", true},
+		{"listed, siit metadata", "gitlab.internal", "::ffff:0:169.254.169.254", true},
 		{"listed, multicast", "gitlab.internal", "224.0.0.1", true},
 		{"listed, cgnat", "gitlab.internal", "100.64.0.1", true},
 

@@ -19,15 +19,44 @@ import (
 	"golang.org/x/net/idna"
 )
 
+var blockedCIDRs = mustParseCIDRs(
+	"0.0.0.0/8",      // RFC 1122 "this network" (routes to loopback on Linux)
+	"10.0.0.0/8",     // RFC 1918 private
+	"100.64.0.0/10",  // RFC 6598 CGNAT shared address space
+	"169.254.0.0/16", // RFC 3927 link-local / cloud metadata
+	"172.16.0.0/12",  // RFC 1918 private
+	"192.0.0.0/24",   // RFC 6890 IETF protocol assignments
+	"192.168.0.0/16", // RFC 1918 private
+	"198.18.0.0/15",  // RFC 2544 benchmarking
+	"240.0.0.0/4",    // RFC 1112 reserved / limited broadcast 255.255.255.255
+	"100::/64",       // RFC 6666 discard-only
+	"fc00::/7",       // RFC 4193 IPv6 unique local
+	"fec0::/10",      // RFC 3879 deprecated IPv6 site-local
+)
+
+func mustParseCIDRs(cidrs ...string) []*net.IPNet {
+	nets := make([]*net.IPNet, 0, len(cidrs))
+	for _, cidr := range cidrs {
+		_, ipNet, err := net.ParseCIDR(cidr)
+		if err != nil {
+			panic("netguard: invalid CIDR " + cidr + ": " + err.Error())
+		}
+		nets = append(nets, ipNet)
+	}
+	return nets
+}
+
 // IsPrivateOrInternalIP reports whether ip is a loopback, link-local,
-// private-range, unspecified, or otherwise non-publicly-routable address
-// (RFC 1918 and CGNAT IPv4 ranges, IPv6 unique local and multicast
-// addresses). It also unwraps IPv6 transition-mechanism literals (6to4,
-// NAT64, Teredo, and the deprecated IPv4-compatible format) and recurses on
-// any IPv4 address they carry — otherwise a caller can smuggle a private or
-// internal IPv4 target past every check above by encoding it as a
+// private-range, unspecified, reserved, or otherwise non-publicly-routable
+// address. It also unwraps IPv6 transition-mechanism literals (6to4, NAT64,
+// Teredo, SIIT IPv4-translated, and the deprecated IPv4-compatible format) and
+// recurses on any IPv4 address they carry — otherwise a caller can smuggle a
+// private or internal IPv4 target past every check above by encoding it as a
 // public-looking IPv6 literal.
 func IsPrivateOrInternalIP(ip net.IP) bool {
+	if len(ip) == 0 {
+		return true
+	}
 	if ip.IsLoopback() || ip.IsUnspecified() {
 		return true
 	}
@@ -35,23 +64,8 @@ func IsPrivateOrInternalIP(ip net.IP) bool {
 		return true
 	}
 
-	privateIPv4Ranges := []string{
-		"10.0.0.0/8",
-		"172.16.0.0/12",
-		"192.168.0.0/16",
-		"169.254.0.0/16", // link-local
-		"100.64.0.0/10",  // CGNAT shared address space (RFC 6598) — some cloud metadata endpoints live here
-	}
-	for _, cidr := range privateIPv4Ranges {
-		_, ipNet, _ := net.ParseCIDR(cidr)
+	for _, ipNet := range blockedCIDRs {
 		if ipNet.Contains(ip) {
-			return true
-		}
-	}
-
-	if ip.To4() == nil { // IPv6
-		// Unique local addresses (fc00::/7)
-		if len(ip) == 16 && (ip[0]&0xfe) == 0xfc {
 			return true
 		}
 	}
@@ -112,6 +126,12 @@ func embeddedIPv4s(ip net.IP) []net.IP {
 			net.IPv4(ip16[4], ip16[5], ip16[6], ip16[7]),
 			net.IPv4(ip16[12]^0xff, ip16[13]^0xff, ip16[14]^0xff, ip16[15]^0xff),
 		}
+
+	case ip16[0] == 0 && ip16[1] == 0 && ip16[2] == 0 && ip16[3] == 0 &&
+		ip16[4] == 0 && ip16[5] == 0 && ip16[6] == 0 && ip16[7] == 0 &&
+		ip16[8] == 0xff && ip16[9] == 0xff && ip16[10] == 0 && ip16[11] == 0:
+		// RFC 2765 SIIT IPv4-translated format: ::ffff:0:a.b.c.d.
+		return []net.IP{net.IPv4(ip16[12], ip16[13], ip16[14], ip16[15])}
 	}
 
 	// Deprecated IPv4-compatible format: ::a.b.c.d (top 96 bits zero; not
