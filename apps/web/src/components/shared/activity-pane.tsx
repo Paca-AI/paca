@@ -38,10 +38,10 @@ import {
 import { AskQuestionCard } from "@/components/shared/ask-question-card";
 import {
 	blocksToText,
-	hasSendableContent,
 	CommentDisplay,
 	CommentEditor,
 	type CommentEditorHandle,
+	hasSendableContent,
 } from "@/components/shared/comment-blocknote";
 import { ContentDiffDialog } from "@/components/shared/content-diff";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
