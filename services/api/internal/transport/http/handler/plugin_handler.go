@@ -691,13 +691,7 @@ func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Build flattened headers map (first value per header name).
-	headers := make(map[string]string, len(r.Header))
-	for k, vs := range r.Header {
-		if len(vs) > 0 {
-			headers[k] = vs[0]
-		}
-	}
+	headers := sanitizePluginRequestHeaders(r.Header, routeUsesHostAuth(h.routeMiddlewares(route)))
 
 	// Build flattened query-param map (first value per key), same convention
 	// as headers above.
@@ -820,11 +814,7 @@ func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
 		contentType = "application/json"
 	}
 
-	for k, v := range pluginResp.Headers {
-		if !strings.EqualFold(k, "Content-Type") {
-			w.Header().Set(k, v)
-		}
-	}
+	writePluginResponseHeaders(w, pluginResp.Headers)
 
 	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(statusCode)
@@ -980,6 +970,82 @@ func (h *PluginHandler) routeMiddlewares(route *plugindom.PluginRoute) []plugind
 	return []plugindom.PluginRouteMiddleware{
 		{Name: "authn"},
 		{Name: "requireFreshPassword"},
+	}
+}
+
+func routeUsesHostAuth(mws []plugindom.PluginRouteMiddleware) bool {
+	for _, mw := range mws {
+		switch strings.ToLower(strings.TrimSpace(mw.Name)) {
+		case "authn", "optionalauthn":
+			return true
+		}
+	}
+	return false
+}
+
+func isPacaAuthorizationHeader(val string) bool {
+	trimmed := strings.TrimSpace(val)
+	if len(trimmed) >= 7 && strings.EqualFold(trimmed[:7], "apikey ") {
+		return true
+	}
+	if len(trimmed) >= 7 && strings.EqualFold(trimmed[:7], "bearer ") {
+		token := strings.TrimSpace(trimmed[7:])
+		if strings.HasPrefix(token, "ory_at_") {
+			return true
+		}
+	}
+	return false
+}
+
+// sanitizePluginRequestHeaders flattens incoming request headers for the WASM
+// guest while stripping host authentication credentials that plugins must never
+// observe (cookies carrying HttpOnly tokens, API keys, proxy auth, and
+// Authorization on host-authenticated routes or Paca credential schemes).
+func sanitizePluginRequestHeaders(raw http.Header, stripAuthorization bool) map[string]string {
+	headers := make(map[string]string, len(raw))
+	for k, vs := range raw {
+		if len(vs) == 0 {
+			continue
+		}
+		switch strings.ToLower(k) {
+		case "cookie", "x-api-key", "proxy-authorization":
+			continue
+		case "authorization":
+			if stripAuthorization || isPacaAuthorizationHeader(vs[0]) {
+				continue
+			}
+		}
+		headers[k] = vs[0]
+	}
+	return headers
+}
+
+// writePluginResponseHeaders copies safe plugin-supplied response headers onto
+// w, blocking headers that can plant cookies on the API origin, overwrite host
+// CORS or security policy, or interfere with HTTP framing.
+func writePluginResponseHeaders(w http.ResponseWriter, headers map[string]string) {
+	for k, v := range headers {
+		lower := strings.ToLower(strings.TrimSpace(k))
+		if lower == "" || lower == "content-type" || strings.HasPrefix(lower, "access-control-") {
+			continue
+		}
+		switch lower {
+		case "set-cookie",
+			"vary",
+			"strict-transport-security",
+			"content-security-policy",
+			"content-security-policy-report-only",
+			"x-frame-options",
+			"www-authenticate",
+			"proxy-authenticate",
+			"content-length",
+			"connection",
+			"keep-alive",
+			"transfer-encoding",
+			"upgrade":
+			continue
+		}
+		w.Header().Set(k, v)
 	}
 }
 

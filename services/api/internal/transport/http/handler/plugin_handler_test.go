@@ -280,3 +280,38 @@ func TestProxyRequest_BodyWithinLimit_PassesSizeCheck(t *testing.T) {
 		t.Fatalf("expected the size check to pass for a body within the limit, got 413: %s", w.Body.String())
 	}
 }
+
+func TestProxyRequest_StripsLargeCookieBeforePluginEnvelope(t *testing.T) {
+	svc := &mockPluginSvc{
+		listPlugins: func(_ context.Context) ([]*plugindom.Plugin, error) {
+			return []*plugindom.Plugin{{
+				Name:    "test.plugin",
+				Enabled: true,
+				Manifest: plugindom.PluginManifest{
+					Backend: &plugindom.BackendManifest{
+						Routes: []plugindom.PluginRoute{
+							{Method: http.MethodPost, Path: "/echo", Middlewares: []plugindom.PluginRouteMiddleware{}},
+						},
+					},
+				},
+			}}, nil
+		},
+	}
+	rt := pluginrt.NewRuntime(nil, pluginrt.HostServices{}, pluginrt.ResourceLimits{
+		MaxCallDuration:     time.Second,
+		MaxRequestBodyBytes: 1024,
+	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	r := newPluginProxyRouter(svc, rt)
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost,
+		"/plugins/test.plugin/echo", bytes.NewReader(make([]byte, 4)))
+	req.Header.Set("Cookie", "access_token="+strings.Repeat("x", 2000))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	// Because Cookie is stripped before serializing the plugin envelope, a
+	// 2 KB Cookie header must not bloat the envelope or trip the 1024-byte cap.
+	if w.Code == http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected stripped Cookie header not to reach plugin envelope, got 413: %s", w.Body.String())
+	}
+}
