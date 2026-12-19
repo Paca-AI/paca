@@ -71,10 +71,24 @@ func RequireExportAgents(a *iam.Authorizer, action iam.Action, projectParam stri
 				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
 				return
 			}
-			for _, id := range distinctIDStrings(ids) {
-				res, err := a.Authorize(r.Context(), p, string(action), "project/"+projectID+"/agent/"+id)
-				if !proceedIfAllowed(w, r, res.Allowed, err) {
+			distinct := distinctIDStrings(ids)
+			if len(distinct) > 0 {
+				queries := make([]iam.Query, len(distinct))
+				for i, id := range distinct {
+					queries[i] = iam.Query{
+						Action:   string(action),
+						Resource: "project/" + projectID + "/agent/" + id,
+					}
+				}
+				results, err := a.AuthorizeMany(r.Context(), p, queries)
+				if err != nil {
+					presenter.Error(w, r, err)
 					return
+				}
+				for _, res := range results {
+					if !proceedIfAllowed(w, r, res.Allowed, nil) {
+						return
+					}
 				}
 			}
 			next.ServeHTTP(w, r)
