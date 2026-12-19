@@ -163,12 +163,12 @@ func (h *AnnotationHandler) List(w http.ResponseWriter, r *http.Request) {
 // Get handles GET .../port-forwards/:portForwardId/annotations/:annotationId
 // — backs the web app's comment detail page.
 func (h *AnnotationHandler) Get(w http.ResponseWriter, r *http.Request) {
-	projectID, _, _, annotationID, err := h.parseAnnotation(r)
+	projectID, environmentID, portForwardID, annotationID, err := h.parseAnnotation(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	a, err := h.svc.Get(r.Context(), projectID, annotationID)
+	a, err := h.svc.GetInPortForward(r.Context(), projectID, environmentID, portForwardID, annotationID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -320,12 +320,12 @@ func (h *AnnotationHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 // Resolve handles PATCH .../annotations/:annotationId/resolve.
 func (h *AnnotationHandler) Resolve(w http.ResponseWriter, r *http.Request) {
-	projectID, _, _, annotationID, err := h.parseAnnotation(r)
+	projectID, environmentID, portForwardID, annotationID, err := h.parseAnnotation(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	a, err := h.svc.Resolve(r.Context(), projectID, annotationID, callerID(r))
+	a, err := h.svc.Resolve(r.Context(), projectID, environmentID, portForwardID, annotationID, callerID(r))
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -335,12 +335,12 @@ func (h *AnnotationHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 
 // Reopen handles PATCH .../annotations/:annotationId/reopen.
 func (h *AnnotationHandler) Reopen(w http.ResponseWriter, r *http.Request) {
-	projectID, _, _, annotationID, err := h.parseAnnotation(r)
+	projectID, environmentID, portForwardID, annotationID, err := h.parseAnnotation(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	a, err := h.svc.Reopen(r.Context(), projectID, annotationID)
+	a, err := h.svc.Reopen(r.Context(), projectID, environmentID, portForwardID, annotationID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -350,7 +350,7 @@ func (h *AnnotationHandler) Reopen(w http.ResponseWriter, r *http.Request) {
 
 // AddComment handles POST .../annotations/:annotationId/comments.
 func (h *AnnotationHandler) AddComment(w http.ResponseWriter, r *http.Request) {
-	projectID, _, _, annotationID, err := h.parseAnnotation(r)
+	projectID, environmentID, portForwardID, annotationID, err := h.parseAnnotation(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -360,7 +360,7 @@ func (h *AnnotationHandler) AddComment(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
-	c, err := h.svc.AddComment(r.Context(), projectID, annotationID, callerID(r), req.Body)
+	c, err := h.svc.AddComment(r.Context(), projectID, environmentID, portForwardID, annotationID, callerID(r), req.Body)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -370,7 +370,7 @@ func (h *AnnotationHandler) AddComment(w http.ResponseWriter, r *http.Request) {
 
 // CreateTask handles POST .../annotations/:annotationId/create-task.
 func (h *AnnotationHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
-	projectID, _, _, annotationID, err := h.parseAnnotation(r)
+	projectID, environmentID, portForwardID, annotationID, err := h.parseAnnotation(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -384,7 +384,7 @@ func (h *AnnotationHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
-	a, err := h.svc.CreateTaskFromAnnotation(r.Context(), projectID, annotationID, annotationdom.CreateTaskFromAnnotationInput{
+	a, err := h.svc.CreateTaskFromAnnotation(r.Context(), projectID, environmentID, portForwardID, annotationID, annotationdom.CreateTaskFromAnnotationInput{
 		TaskTypeID:  req.TaskTypeID,
 		StatusID:    req.StatusID,
 		AssigneeIDs: req.AssigneeIDs,
@@ -436,7 +436,7 @@ func (h *AnnotationHandler) InitiateScreenshotUpload(w http.ResponseWriter, r *h
 // CompleteScreenshotUpload handles POST
 // .../annotations/:annotationId/complete-upload.
 func (h *AnnotationHandler) CompleteScreenshotUpload(w http.ResponseWriter, r *http.Request) {
-	projectID, _, _, annotationID, err := h.parseAnnotation(r)
+	projectID, environmentID, portForwardID, annotationID, err := h.parseAnnotation(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -446,7 +446,7 @@ func (h *AnnotationHandler) CompleteScreenshotUpload(w http.ResponseWriter, r *h
 		presenter.Error(w, r, err)
 		return
 	}
-	a, err := h.svc.CompleteScreenshotUpload(r.Context(), projectID, annotationID, req.FileID, callerID(r))
+	a, err := h.svc.CompleteScreenshotUpload(r.Context(), projectID, environmentID, portForwardID, annotationID, req.FileID, callerID(r))
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -457,12 +457,12 @@ func (h *AnnotationHandler) CompleteScreenshotUpload(w http.ResponseWriter, r *h
 // GetScreenshotURL handles GET
 // .../annotations/:annotationId/screenshot-url.
 func (h *AnnotationHandler) GetScreenshotURL(w http.ResponseWriter, r *http.Request) {
-	projectID, _, _, annotationID, err := h.parseAnnotation(r)
+	projectID, environmentID, portForwardID, annotationID, err := h.parseAnnotation(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	url, err := h.svc.GetScreenshotURL(r.Context(), projectID, annotationID)
+	url, err := h.svc.GetScreenshotURL(r.Context(), projectID, environmentID, portForwardID, annotationID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

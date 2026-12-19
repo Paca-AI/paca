@@ -248,6 +248,23 @@ func (s *Service) Get(ctx context.Context, projectID, annotationID uuid.UUID) (*
 	return s.repo.FindVisibleInProject(ctx, projectID, annotationID)
 }
 
+// GetInPortForward returns annotationID only if it belongs to projectID,
+// environmentID, and portForwardID.
+func (s *Service) GetInPortForward(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID) (*annotationdom.PageAnnotation, error) {
+	return s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID)
+}
+
+func (s *Service) findInPortForward(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID) (*annotationdom.PageAnnotation, error) {
+	a, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID)
+	if err != nil {
+		return nil, err
+	}
+	if a.EnvironmentID != environmentID || a.PortForwardID != portForwardID {
+		return nil, annotationdom.ErrAnnotationNotFound
+	}
+	return a, nil
+}
+
 // SearchInProject returns annotations across the whole project matching
 // filter, project-wide (not scoped to one port forward) — see
 // annotationdom.SearchFilter.
@@ -323,15 +340,15 @@ func (s *Service) Create(ctx context.Context, projectID, environmentID, portForw
 }
 
 // Resolve marks an annotation resolved.
-func (s *Service) Resolve(ctx context.Context, projectID, annotationID, resolvedBy uuid.UUID) (*annotationdom.PageAnnotation, error) {
-	if _, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID); err != nil {
+func (s *Service) Resolve(ctx context.Context, projectID, environmentID, portForwardID, annotationID, resolvedBy uuid.UUID) (*annotationdom.PageAnnotation, error) {
+	if _, err := s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID); err != nil {
 		return nil, err
 	}
 	now := time.Now()
 	if err := s.repo.SetStatus(ctx, annotationID, annotationdom.StatusResolved, &resolvedBy, &now); err != nil {
 		return nil, err
 	}
-	a, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID)
+	a, err := s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID)
 	if err != nil {
 		return nil, err
 	}
@@ -340,14 +357,14 @@ func (s *Service) Resolve(ctx context.Context, projectID, annotationID, resolved
 }
 
 // Reopen moves a resolved annotation back to open.
-func (s *Service) Reopen(ctx context.Context, projectID, annotationID uuid.UUID) (*annotationdom.PageAnnotation, error) {
-	if _, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID); err != nil {
+func (s *Service) Reopen(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID) (*annotationdom.PageAnnotation, error) {
+	if _, err := s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID); err != nil {
 		return nil, err
 	}
 	if err := s.repo.SetStatus(ctx, annotationID, annotationdom.StatusOpen, nil, nil); err != nil {
 		return nil, err
 	}
-	a, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID)
+	a, err := s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID)
 	if err != nil {
 		return nil, err
 	}
@@ -356,11 +373,11 @@ func (s *Service) Reopen(ctx context.Context, projectID, annotationID uuid.UUID)
 }
 
 // AddComment appends a reply to an annotation's thread.
-func (s *Service) AddComment(ctx context.Context, projectID, annotationID, createdBy uuid.UUID, body string) (*annotationdom.AnnotationComment, error) {
+func (s *Service) AddComment(ctx context.Context, projectID, environmentID, portForwardID, annotationID, createdBy uuid.UUID, body string) (*annotationdom.AnnotationComment, error) {
 	if strings.TrimSpace(body) == "" {
 		return nil, annotationdom.ErrCommentBodyEmpty
 	}
-	a, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID)
+	a, err := s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID)
 	if err != nil {
 		return nil, err
 	}
@@ -383,8 +400,8 @@ func (s *Service) AddComment(ctx context.Context, projectID, annotationID, creat
 // CreateTaskFromAnnotation creates a task pre-filled from an annotation's
 // canonical link (see buildTaskDescription) and links the two together —
 // errors if the annotation already has one.
-func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, annotationID uuid.UUID, in annotationdom.CreateTaskFromAnnotationInput) (*annotationdom.PageAnnotation, error) {
-	a, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID)
+func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID, in annotationdom.CreateTaskFromAnnotationInput) (*annotationdom.PageAnnotation, error) {
+	a, err := s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID)
 	if err != nil {
 		return nil, err
 	}
@@ -511,8 +528,8 @@ func (s *Service) InitiateScreenshotUpload(ctx context.Context, projectID, envir
 // completedBy must match the file's own uploader (see
 // verifyAnnotationScreenshotFile) — rejects a caller passing someone else's
 // (or an unrelated) files.id here.
-func (s *Service) CompleteScreenshotUpload(ctx context.Context, projectID, annotationID, fileID, completedBy uuid.UUID) (*annotationdom.PageAnnotation, error) {
-	if _, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID); err != nil {
+func (s *Service) CompleteScreenshotUpload(ctx context.Context, projectID, environmentID, portForwardID, annotationID, fileID, completedBy uuid.UUID) (*annotationdom.PageAnnotation, error) {
+	if _, err := s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID); err != nil {
 		return nil, err
 	}
 	f, err := s.files.FindFileByID(ctx, fileID)
@@ -528,7 +545,7 @@ func (s *Service) CompleteScreenshotUpload(ctx context.Context, projectID, annot
 	if err := s.repo.SetScreenshotFileID(ctx, annotationID, fileID); err != nil {
 		return nil, err
 	}
-	return s.repo.FindVisibleInProject(ctx, projectID, annotationID)
+	return s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID)
 }
 
 // ResolvePortForward looks up which project/environment/port-forward
@@ -539,8 +556,8 @@ func (s *Service) ResolvePortForward(ctx context.Context, accountID uuid.UUID, h
 
 // GetScreenshotURL returns a presigned GET URL for an annotation's uploaded
 // screenshot.
-func (s *Service) GetScreenshotURL(ctx context.Context, projectID, annotationID uuid.UUID) (string, error) {
-	a, err := s.repo.FindVisibleInProject(ctx, projectID, annotationID)
+func (s *Service) GetScreenshotURL(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID) (string, error) {
+	a, err := s.findInPortForward(ctx, projectID, environmentID, portForwardID, annotationID)
 	if err != nil {
 		return "", err
 	}

@@ -192,7 +192,7 @@ func TestCompleteScreenshotUpload_ForeignFile_Rejected(t *testing.T) {
 	// The attacker knows foreignFileID (e.g. leaked, or from another
 	// annotation they can see) and tries to attach it to their own
 	// annotation by completing "their own" upload with it.
-	_, err := svc.CompleteScreenshotUpload(context.Background(), projectID, annotationID, foreignFileID, attacker)
+	_, err := svc.CompleteScreenshotUpload(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, foreignFileID, attacker)
 	if !errors.Is(err, annotationdom.ErrAnnotationScreenshotMismatch) {
 		t.Fatalf("expected ErrAnnotationScreenshotMismatch, got %v", err)
 	}
@@ -215,7 +215,7 @@ func TestCompleteScreenshotUpload_OwnFile_Succeeds(t *testing.T) {
 	}}
 	svc := New(repo, nil, nil, nil, files, nil, "test-bucket")
 
-	if _, err := svc.CompleteScreenshotUpload(context.Background(), projectID, annotationID, fileID, uploader); err != nil {
+	if _, err := svc.CompleteScreenshotUpload(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, fileID, uploader); err != nil {
 		t.Fatalf("expected the uploader's own screenshot to be accepted, got %v", err)
 	}
 	if repo.annotations[annotationID].ScreenshotFileID == nil || *repo.annotations[annotationID].ScreenshotFileID != fileID {
@@ -258,7 +258,7 @@ func TestGetScreenshotURL_WrongDomainPrefix_Rejected(t *testing.T) {
 	}}
 	svc := New(repo, nil, nil, nil, files, fakeStoreNoGet{}, "test-bucket")
 
-	_, err := svc.GetScreenshotURL(context.Background(), projectID, annotationID)
+	_, err := svc.GetScreenshotURL(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID)
 	if !errors.Is(err, annotationdom.ErrAnnotationScreenshotMismatch) {
 		t.Fatalf("expected ErrAnnotationScreenshotMismatch, got %v", err)
 	}
@@ -278,7 +278,7 @@ func TestGetScreenshotURL_LegitimateScreenshot_Succeeds(t *testing.T) {
 	}}
 	svc := New(repo, nil, nil, nil, files, fakeStoreNoGet{}, "test-bucket")
 
-	url, err := svc.GetScreenshotURL(context.Background(), projectID, annotationID)
+	url, err := svc.GetScreenshotURL(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID)
 	if err != nil {
 		t.Fatalf("expected a legitimate screenshot to presign successfully, got %v", err)
 	}
@@ -308,7 +308,7 @@ func TestGetScreenshotURL_UploaderDifferentFromCreator_StillSucceeds(t *testing.
 	}}
 	svc := New(repo, nil, nil, nil, files, fakeStoreNoGet{}, "test-bucket")
 
-	if _, err := svc.GetScreenshotURL(context.Background(), projectID, annotationID); err != nil {
+	if _, err := svc.GetScreenshotURL(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID); err != nil {
 		t.Fatalf("expected a screenshot attached by a teammate (not the annotation's creator) to still be viewable, got %v", err)
 	}
 }
@@ -338,7 +338,7 @@ func TestCreateTaskFromAnnotation_AlreadyHasTask_Rejected(t *testing.T) {
 	tasks := &fakeTaskCreator{}
 	svc := New(repo, nil, tasks, nil, nil, nil, "test-bucket")
 
-	_, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
+	_, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
 	if !errors.Is(err, annotationdom.ErrAnnotationAlreadyHasTask) {
 		t.Fatalf("expected ErrAnnotationAlreadyHasTask, got %v", err)
 	}
@@ -365,7 +365,7 @@ func TestCreateTaskFromAnnotation_ClaimConflict_Rejected(t *testing.T) {
 	tasks := &fakeTaskCreator{}
 	svc := New(repo, nil, tasks, nil, nil, nil, "test-bucket")
 
-	_, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
+	_, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
 	if !errors.Is(err, annotationdom.ErrAnnotationTaskCreationInProgress) {
 		t.Fatalf("expected ErrAnnotationTaskCreationInProgress, got %v", err)
 	}
@@ -383,7 +383,7 @@ func TestCreateTaskFromAnnotation_Succeeds(t *testing.T) {
 	tasks := &fakeTaskCreator{}
 	svc := New(repo, nil, tasks, nil, nil, nil, "test-bucket")
 
-	a, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
+	a, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
 	if err != nil {
 		t.Fatalf("expected success, got %v", err)
 	}
@@ -412,7 +412,7 @@ func TestCreateTaskFromAnnotation_TransientSetTaskIDFailure_RecoversWithoutDupli
 	tasks := &fakeTaskCreator{}
 	svc := New(repo, nil, tasks, nil, nil, nil, "test-bucket")
 
-	a, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
+	a, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
 	if err != nil {
 		t.Fatalf("expected the retry to recover, got %v", err)
 	}
@@ -424,5 +424,94 @@ func TestCreateTaskFromAnnotation_TransientSetTaskIDFailure_RecoversWithoutDupli
 	}
 	if repo.setTaskIDCalls != setTaskIDCreationLinkRetries {
 		t.Errorf("expected %d SetTaskID attempts, got %d", setTaskIDCreationLinkRetries, repo.setTaskIDCalls)
+	}
+}
+
+func TestNestedAnnotationOperations_RejectWrongEnvironmentOrPortForward(t *testing.T) {
+	projectID := uuid.New()
+	envID := uuid.New()
+	otherEnvID := uuid.New()
+	pfID := uuid.New()
+	otherPFID := uuid.New()
+	annotationID := uuid.New()
+	actorID := uuid.New()
+	fileID := uuid.New()
+
+	newFixture := func(withScreenshot bool) *Service {
+		ann := &annotationdom.PageAnnotation{
+			ID:            annotationID,
+			ProjectID:     projectID,
+			EnvironmentID: envID,
+			PortForwardID: pfID,
+			Body:          "button broken",
+			CreatedBy:     actorID,
+		}
+		if withScreenshot {
+			ann.ScreenshotFileID = &fileID
+		}
+		repo := &fakeAnnotationRepo{annotations: map[uuid.UUID]*annotationdom.PageAnnotation{
+			annotationID: ann,
+		}}
+		files := &fakeFileFinder{files: map[uuid.UUID]*attachmentdom.File{
+			fileID: {ID: fileID, StorageKey: "annotations/" + fileID.String() + "/shot.png", UploadedBy: &actorID},
+		}}
+		return New(repo, nil, &fakeTaskCreator{}, nil, files, fakeStoreNoGet{}, "test-bucket")
+	}
+
+	scopes := []struct {
+		name      string
+		env       uuid.UUID
+		pf        uuid.UUID
+		wantError bool
+	}{
+		{"wrong environment", otherEnvID, pfID, true},
+		{"wrong port forward", envID, otherPFID, true},
+		{"matching environment and port forward", envID, pfID, false},
+	}
+
+	for _, sc := range scopes {
+		t.Run(sc.name, func(t *testing.T) {
+			ctx := context.Background()
+			check := func(op string, err error) {
+				t.Helper()
+				if sc.wantError {
+					if !errors.Is(err, annotationdom.ErrAnnotationNotFound) {
+						t.Fatalf("%s: expected ErrAnnotationNotFound, got %v", op, err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("%s: unexpected error: %v", op, err)
+				}
+			}
+
+			svc := newFixture(true)
+			_, err := svc.GetInPortForward(ctx, projectID, sc.env, sc.pf, annotationID)
+			check("GetInPortForward", err)
+
+			svc = newFixture(true)
+			_, err = svc.Resolve(ctx, projectID, sc.env, sc.pf, annotationID, actorID)
+			check("Resolve", err)
+
+			svc = newFixture(true)
+			_, err = svc.Reopen(ctx, projectID, sc.env, sc.pf, annotationID)
+			check("Reopen", err)
+
+			svc = newFixture(true)
+			_, err = svc.AddComment(ctx, projectID, sc.env, sc.pf, annotationID, actorID, "reply")
+			check("AddComment", err)
+
+			svc = newFixture(false)
+			_, err = svc.CreateTaskFromAnnotation(ctx, projectID, sc.env, sc.pf, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: actorID})
+			check("CreateTaskFromAnnotation", err)
+
+			svc = newFixture(false)
+			_, err = svc.CompleteScreenshotUpload(ctx, projectID, sc.env, sc.pf, annotationID, fileID, actorID)
+			check("CompleteScreenshotUpload", err)
+
+			svc = newFixture(true)
+			_, err = svc.GetScreenshotURL(ctx, projectID, sc.env, sc.pf, annotationID)
+			check("GetScreenshotURL", err)
+		})
 	}
 }
