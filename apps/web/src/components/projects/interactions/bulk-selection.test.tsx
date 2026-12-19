@@ -74,6 +74,7 @@ function renderBoard(
 					projectId="proj-1"
 					taskIdPrefix="PRJ"
 					canEdit
+					canDelete
 					scope="board-1"
 					statuses={statuses}
 					taskTypes={[]}

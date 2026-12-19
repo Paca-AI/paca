@@ -1233,6 +1233,14 @@
 				"label": "タスクの編集",
 				"description": "タスクの作成・更新・移動を行います"
 			},
+			"tasksComment": {
+				"label": "タスクへのコメント",
+				"description": "コメントの追加と、自分のコメントの編集・削除を行います"
+			},
+			"tasksDelete": {
+				"label": "タスクの削除",
+				"description": "タスクを1件ずつ、または一括で削除します"
+			},
 			"sprintsRead": {
 				"label": "スプリントの閲覧",
 				"description": "スプリントボードとバックログを閲覧します"

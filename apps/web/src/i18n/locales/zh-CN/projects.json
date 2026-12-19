@@ -1233,6 +1233,14 @@
 				"label": "编辑任务",
 				"description": "创建、更新和移动任务"
 			},
+			"tasksComment": {
+				"label": "评论任务",
+				"description": "添加评论，并编辑或删除自己的评论"
+			},
+			"tasksDelete": {
+				"label": "删除任务",
+				"description": "逐个或批量删除任务"
+			},
 			"sprintsRead": {
 				"label": "查看冲刺",
 				"description": "浏览冲刺看板和待办列表"

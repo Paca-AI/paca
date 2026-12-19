@@ -1235,6 +1235,14 @@
 				"label": "Editar tareas",
 				"description": "Crear, actualizar y mover tareas"
 			},
+			"tasksComment": {
+				"label": "Comentar tareas",
+				"description": "Añadir comentarios y editar o eliminar los propios"
+			},
+			"tasksDelete": {
+				"label": "Eliminar tareas",
+				"description": "Eliminar tareas, de una en una o en bloque"
+			},
 			"sprintsRead": {
 				"label": "Ver sprints",
 				"description": "Explorar tableros de sprint y backlogs"

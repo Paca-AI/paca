@@ -67,7 +67,7 @@ const changesAll = async (
 	ids: string[],
 ): Promise<BulkUpdateResult> => ({ updated: ids.map(task), failed: [] });
 
-function renderBar() {
+function renderBar({ canDelete = true } = {}) {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
@@ -77,6 +77,7 @@ function renderBar() {
 				projectId="p1"
 				taskIdPrefix="PRJ"
 				canEdit
+				canDelete={canDelete}
 				scope="view-1"
 				statuses={statuses}
 				taskTypes={[]}
@@ -112,6 +113,21 @@ afterEach(() => {
 });
 
 describe("BulkActionBar", () => {
+	it("offers delete only to someone who may delete tasks", async () => {
+		renderBar({ canDelete: false });
+		select("t1", "t2");
+		await screen.findByRole("toolbar");
+		expect(screen.getByRole("button", { name: /Status/ })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
+		cleanup();
+
+		renderBar();
+		select("t1", "t2");
+		expect(
+			await screen.findByRole("button", { name: /^Delete/ }),
+		).toBeInTheDocument();
+	});
+
 	it("renders nothing and loads no members while no task is selected", () => {
 		renderBar();
 		expect(toolbar()).toBeNull();

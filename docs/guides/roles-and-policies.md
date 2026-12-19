@@ -61,7 +61,7 @@ Unknown fields are rejected.
 | `project.members` | `read` `write` | Project team |
 | `project.activities` | `read` | The project activity log |
 | `project` | `export` | Exporting a project |
-| `tasks` | `read` `write` | Tasks, comments, task links |
+| `tasks` | `read` `write` `comment` `delete` | Tasks: `write` creates and edits them, their attachments and links; `comment` adds comments and changes your own; `delete` deletes tasks |
 | `project.settings.task_types` / `task_statuses` / `custom_fields` | `write` | Editing the project's task schema |
 | `sprints` `views` `docs` `workflows` | `read` `write` | Sprints, views, documents, automations |
 | `annotations` | `read` `write` `resolve` | Page annotations |
@@ -244,7 +244,7 @@ Work on tasks, documents, agents and environments of a single project. The membe
       "sid": "Developer",
       "effect": "Allow",
       "actions": [
-        "tasks:read", "tasks:write", "sprints:read", "views:read", "views:write",
+        "tasks:read", "tasks:write", "tasks:comment", "sprints:read", "views:read", "views:write",
         "docs:read", "docs:write", "workflows:read",
         "annotations:read", "annotations:write", "annotations:resolve",
         "agents:read", "agents:write", "conversations:read", "conversations:write",
@@ -258,6 +258,29 @@ Work on tasks, documents, agents and environments of a single project. The membe
 ```
 
 Attach it platform-wide or to the member in that project: both give the same result, because the resources name the project.
+
+The member can edit and discuss tasks but not delete them; add `tasks:delete` for that.
+
+### Client who reports and discusses tasks
+
+File tasks in one project and comment on them, without being able to delete any:
+
+```json
+{
+  "version": "2026-10-01",
+  "statements": [
+    {
+      "sid": "Client",
+      "effect": "Allow",
+      "actions": ["tasks:read", "tasks:write", "tasks:comment", "sprints:read", "views:read"],
+      "resources": ["project/PROJECT_ID/*"]
+    },
+    { "sid": "SeeProject", "effect": "Allow", "actions": ["projects:read"], "resources": ["project/PROJECT_ID"] }
+  ]
+}
+```
+
+Leave out `tasks:write` for someone who may only comment.
 
 ### Restrict an agent
 
@@ -307,7 +330,7 @@ The `Analyst` role cannot move a task out of Refinement, but agents with `Editor
     {
       "sid": "AgentsCannotLeaveRefinement",
       "effect": "Deny",
-      "actions": ["tasks:write"],
+      "actions": ["tasks:write", "tasks:comment", "tasks:delete"],
       "resources": ["project/PROJECT_ID/task/*"],
       "conditions": {
         "In": { "principal.type": ["agent"], "task.status_category": ["refinement"] },
@@ -368,13 +391,13 @@ Let a contractor read and update only the tasks of one sprint, and open only tha
     {
       "sid": "OpenProject",
       "effect": "Allow",
-      "actions": ["projects:read", "tasks:read", "tasks:write", "sprints:read", "views:read", "views:write"],
+      "actions": ["projects:read", "tasks:read", "tasks:write", "tasks:comment", "sprints:read", "views:read", "views:write"],
       "resources": ["project/PROJECT_ID"]
     },
     {
       "sid": "OnlyThisSprint",
       "effect": "Allow",
-      "actions": ["tasks:read", "tasks:write"],
+      "actions": ["tasks:read", "tasks:write", "tasks:comment"],
       "resources": ["project/PROJECT_ID/task/*"],
       "conditions": { "StringEquals": { "task.sprint_id": "SPRINT_ID" } }
     },
@@ -417,7 +440,7 @@ Create a workspace role (Administration, Roles, or `POST /admin/roles`) that nam
     {
       "sid": "TwoProjects",
       "effect": "Allow",
-      "actions": ["projects:read", "tasks:read", "tasks:write", "sprints:read", "docs:read"],
+      "actions": ["projects:read", "tasks:read", "tasks:write", "tasks:comment", "sprints:read", "docs:read"],
       "resources": [
         "project/PROJECT_A_ID/*",
         "project/PROJECT_B_ID/*"

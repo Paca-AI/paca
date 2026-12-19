@@ -103,9 +103,11 @@ test.describe("A role limited to the tasks of one sprint", () => {
 			projectId,
 			name("ONLY_SPRINT1"),
 			openProject(projectId, ["tasks:read", "tasks:write", "sprints:read"]),
-			allow(["tasks:read", "tasks:write"], [`project/${projectId}/task/*`], {
-				StringEquals: { "task.sprint_id": sprint1 },
-			}),
+			allow(
+				["tasks:read", "tasks:write", "tasks:delete"],
+				[`project/${projectId}/task/*`],
+				{ StringEquals: { "task.sprint_id": sprint1 } },
+			),
 		);
 		member = await createMember(
 			request,

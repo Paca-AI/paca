@@ -111,7 +111,7 @@ Tracked fields: `title`, `status_id`, `assignee_id`, `reporter_id`,
 
 All endpoints are under `/api/v1/projects/:projectId/tasks/:taskId`.
 Authentication is required. Project `tasks:read` permission is required for
-reading; `tasks:write` is required for posting/editing/deleting comments.
+reading; `tasks:comment` is required for posting/editing/deleting comments.
 
 ### List Activities
 
@@ -275,6 +275,6 @@ Service methods read it with `middleware.ActorIDFromContext(ctx)`.
 | Action              | Required permission      |
 |---------------------|--------------------------|
 | List activities     | `tasks:read` (project)   |
-| Post comment        | `tasks:write` (project)  |
-| Edit own comment    | `tasks:write` (project)  |
-| Delete own comment  | `tasks:write` (project)  |
+| Post comment        | `tasks:comment` (project) |
+| Edit own comment    | `tasks:comment` (project) |
+| Delete own comment  | `tasks:comment` (project) |

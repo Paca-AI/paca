@@ -102,6 +102,8 @@ function TaskDetailPage() {
 
 	const { hasProjectPermission } = useProjectPermissions(projectId);
 	const canEdit = hasProjectPermission("tasks:write");
+	const canDelete = hasProjectPermission("tasks:delete");
+	const canComment = hasProjectPermission("tasks:comment");
 
 	const { data: project } = useQuery(projectQueryOptions(projectId));
 	const { data: taskStatuses = [] } = useQuery(
@@ -177,6 +179,8 @@ function TaskDetailPage() {
 					projectId={projectId}
 					mode="page"
 					canEdit={canEdit}
+					canDelete={canDelete}
+					canComment={canComment}
 				/>
 			</div>
 		</div>

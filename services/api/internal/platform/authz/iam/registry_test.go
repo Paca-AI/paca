@@ -34,7 +34,7 @@ func TestBuiltinActionsAreRegisteredAndWellFormed(t *testing.T) {
 		"project.settings.custom_fields:write", "project.settings.task_statuses:write", "project.settings.task_types:write",
 		"project:export", "projects:create", "projects:delete", "projects:read", "projects:write",
 		"roles:assign", "roles:read", "roles:write", "service_accounts:read", "service_accounts:write", "settings.security:write", "settings.sso:write", "settings:write",
-		"sprints:read", "sprints:write", "tasks:read", "tasks:write", "users:delete", "users:read", "users:write",
+		"sprints:read", "sprints:write", "tasks:comment", "tasks:delete", "tasks:read", "tasks:write", "users:delete", "users:read", "users:write",
 		"views:read", "views:write", "workflows:read", "workflows:write",
 	}
 	got := r.Actions()

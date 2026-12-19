@@ -103,12 +103,12 @@ func (f *bulkFx) member(deny map[string]any) (*http.Client, string, string) {
 	}
 	statements := []any{map[string]any{
 		"effect":    "Allow",
-		"actions":   []string{"projects:read", "tasks:read", "tasks:write", "views:read", "views:write"},
+		"actions":   []string{"projects:read", "tasks:read", "tasks:write", "tasks:delete", "views:read", "views:write"},
 		"resources": []string{"project/" + f.projID, "project/" + f.projID + "/*"},
 	}}
 	if deny != nil {
 		statements = append(statements, map[string]any{
-			"effect": "Deny", "actions": []string{"tasks:write"},
+			"effect": "Deny", "actions": []string{"tasks:write", "tasks:delete"},
 			"resources":  []string{"project/" + f.projID + "/task/*"},
 			"conditions": map[string]any{"In": deny},
 		})

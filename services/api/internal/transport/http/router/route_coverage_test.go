@@ -824,10 +824,15 @@ func TestEntityRoutesHonourPerEntityPolicy(t *testing.T) {
 		{"annotation", "annotations", "annotations:read", "annotations:write"},
 	}
 	for _, c := range cases {
+		actions := []string{c.actionRead, c.actionWrite}
+		if c.kind == "task" {
+			actions = append(actions, "tasks:delete", "tasks:comment")
+		}
+		entityActions := append([]string{"conversations:read", "conversations:write"}, actions...)
 		grants := []iam.Grant{projectRole(project,
-			allow([]string{c.actionRead, c.actionWrite}, "project/"+project),
-			allow([]string{c.actionRead, c.actionWrite, "conversations:read", "conversations:write"}, "project/"+project+"/"+c.kind+"/*"),
-			deny([]string{c.actionRead, c.actionWrite, "conversations:read", "conversations:write"}, "project/"+project+"/"+c.kind+"/"+blocked),
+			allow(actions, "project/"+project),
+			allow(entityActions, "project/"+project+"/"+c.kind+"/*"),
+			deny(entityActions, "project/"+project+"/"+c.kind+"/"+blocked),
 		),
 			// A few entity routes (an agent's Git identity) also need a
 			// workspace-level action; the entity policy is what varies here.
@@ -996,8 +1001,8 @@ func TestBulkTaskDeleteAuthorizesEveryNamedTask(t *testing.T) {
 	token := issueAccessTokenForRouterTests(t)
 	project, blocked, other := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	grants := []iam.Grant{projectRole(project,
-		allow([]string{"tasks:write"}, "project/"+project, "project/"+project+"/task/*"),
-		deny([]string{"tasks:write"}, "project/"+project+"/task/"+blocked),
+		allow([]string{"tasks:delete"}, "project/"+project, "project/"+project+"/task/*"),
+		deny([]string{"tasks:delete"}, "project/"+project+"/task/"+blocked),
 	)}
 	var rt *routeGates
 	routes := walkGates(t, coverageDeps(newTestIAM(&iamUserStore{grants: grants})))

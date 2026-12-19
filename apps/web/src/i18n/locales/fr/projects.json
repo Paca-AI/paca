@@ -1235,6 +1235,14 @@
 				"label": "Modifier les tâches",
 				"description": "Créer, mettre à jour et déplacer des tâches"
 			},
+			"tasksComment": {
+				"label": "Commenter les tâches",
+				"description": "Ajouter des commentaires, et modifier ou supprimer les siens"
+			},
+			"tasksDelete": {
+				"label": "Supprimer les tâches",
+				"description": "Supprimer des tâches, une par une ou en lot"
+			},
 			"sprintsRead": {
 				"label": "Voir les sprints",
 				"description": "Parcourir les tableaux de sprint et les backlogs"

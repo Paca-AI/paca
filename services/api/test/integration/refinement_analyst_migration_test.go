@@ -38,6 +38,11 @@ func TestRefinementAnalystMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The template also names the actions 000112 split out of tasks:write.
+	splitSQL, err := fs.ReadFile(migrations.FS, splitTaskActionsMigrationFile)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	a, b, c := uuid.New(), uuid.New(), uuid.New()
 	mustExec(t, db, `INSERT INTO projects (id, name) VALUES ($1, 'A'), ($2, 'B'), ($3, 'C')`, a, b, c)
@@ -108,6 +113,9 @@ func TestRefinementAnalystMigration(t *testing.T) {
 		}
 		if _, err := db.ExecContext(t.Context(), string(scopeSQL)); err != nil {
 			t.Fatalf("run %d: apply %s: %v", run, analystDenyScopeMigrationFile, err)
+		}
+		if _, err := db.ExecContext(t.Context(), string(splitSQL)); err != nil {
+			t.Fatalf("run %d: apply %s: %v", run, splitTaskActionsMigrationFile, err)
 		}
 		if got := statuses(a); !reflect.DeepEqual(got, wantA) {
 			t.Errorf("run %d: project A statuses = %v, want %v", run, got, wantA)

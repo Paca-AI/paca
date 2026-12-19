@@ -1233,6 +1233,14 @@
 				"label": "작업 수정",
 				"description": "작업 생성, 업데이트, 이동"
 			},
+			"tasksComment": {
+				"label": "작업에 댓글 작성",
+				"description": "댓글 추가, 자신의 댓글 수정 및 삭제"
+			},
+			"tasksDelete": {
+				"label": "작업 삭제",
+				"description": "작업을 하나씩 또는 일괄 삭제"
+			},
 			"sprintsRead": {
 				"label": "스프린트 보기",
 				"description": "스프린트 보드 및 백로그 탐색"

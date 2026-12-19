@@ -118,7 +118,9 @@ A few consequences worth knowing:
 | `project.activities` | `project.activities:read` | Read the project activity log. |
 | `project` | `project:export` | Export the whole project (tasks, comments, activities, docs). Not filtered by `Deny` statements or conditions on tasks or docs; see [Project export](#project-export). |
 | `tasks` | `tasks:read` | View tasks. |
-| | `tasks:write` | Create and edit tasks, comments and task links. |
+| | `tasks:write` | Create and edit tasks, their attachments and task links. |
+| | `tasks:comment` | Comment on tasks, and edit or delete one's own comments. |
+| | `tasks:delete` | Delete tasks, one or in bulk. |
 | `project.settings.task_types` | `project.settings.task_types:write` | Edit the project's task types. |
 | `project.settings.task_statuses` | `project.settings.task_statuses:write` | Edit the project's task statuses. |
 | `project.settings.custom_fields` | `project.settings.custom_fields:write` | Edit the project's custom fields. |
@@ -227,8 +229,8 @@ Paca ships these roles. Startup creates any that is missing and **resets** an ex
 | `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities, general files and initiatives (`initiative/*`); read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It cannot create, edit or delete users, define or assign workspace roles, or hold the root-equivalent `service_accounts:write`, `settings.sso:write` and `settings.security:write`, any of which would undo those limits; those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
 | `USER` | Platform, system, **default** | `users:read` on the platform roots. Every new user and new global agent starts with the default role. |
 | `Admin` | Project, system | `projects:read` on the project and `*` on `project/<id>/*`. |
-| `Editor` | Project | `projects:read` on the project; read/write on agents, annotations (including resolve), conversations, docs, environments (including connect), sprints, tasks, views and workflows, plus `project.members:read`, on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
-| `Analyst` | Project | For PM / business-analyst agents. `projects:read` on the project; read on agents, annotations, conversations, docs, environments, `git:read`, `project.members:read`, sprints, tasks, views and workflows on `project/<id>/*`; write on conversations and docs; `tasks:write` on the project (to create tasks) and on `project/<id>/task/*` only while `task.status_category` is `refinement` and the task has no assignee and no sprint; `roles:read` on `project/<id>/role/*`. It drafts tasks in Refinement but cannot move them out, assign them or plan them into a sprint. |
+| `Editor` | Project | `projects:read` on the project; read/write on agents, annotations (including resolve), conversations, docs, environments (including connect), sprints, tasks (including comment and delete), views and workflows, plus `project.members:read`, on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
+| `Analyst` | Project | For PM / business-analyst agents. `projects:read` on the project; read on agents, annotations, conversations, docs, environments, `git:read`, `project.members:read`, sprints, tasks, views and workflows on `project/<id>/*`; write on conversations and docs; `tasks:write`, `tasks:comment` and `tasks:delete` on the project (to create tasks) and on `project/<id>/task/*` only while `task.status_category` is `refinement` and the task has no assignee and no sprint; `roles:read` on `project/<id>/role/*`. It drafts tasks in Refinement but cannot move them out, assign them or plan them into a sprint. |
 | `Viewer` | Project | `projects:read` on the project; read on agents, annotations, conversations, docs, environments, sprints, tasks, views, workflows and `project.members:read` on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
 
 Every new project gets its own `Admin`, `Analyst`, `Editor` and `Viewer` (the real project id replaces the placeholder). The creator is attached as `Admin`.
@@ -291,6 +293,8 @@ Plugin manifests declare authorization with `requireActions` and IAM actions; `c
 Upgrading from the old flat-permission model is a breaking release with one-way migrations `000064` to `000068` (**back up first**). Roles, project roles, memberships and plugin manifests are converted and checked automatically before the migration commits.
 
 **Restricted agents and environments are not migrated.** After the upgrade they are open to everyone their roles allow until an administrator recreates each restriction with a `Deny` role (see [Restrict an agent](roles-and-policies.md#restrict-an-agent)). The migration logs how many it left behind. The legacy tables stay in the database, unread, so you can look up who had access. Read the [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068) before upgrading.
+
+**`tasks:comment` and `tasks:delete` were split out of `tasks:write`** (migration `000112`). Roles that had `tasks:write` got both, so nothing changes for them. A role you create afterwards with only `tasks:write`, for example from a script, can neither comment on tasks nor delete them. Agents reply through comments, so give their roles `tasks:comment`. The same goes for a new `Deny`: one that names only `tasks:write` no longer stops deleting or commenting, so name all three to block them.
 
 ## Cheat sheet
 

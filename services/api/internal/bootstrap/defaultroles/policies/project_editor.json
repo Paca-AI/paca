@@ -20,7 +20,7 @@
         "git:read", "git:write",
         "project.members:read",
         "sprints:read", "sprints:write",
-        "tasks:read", "tasks:write",
+        "tasks:comment", "tasks:delete", "tasks:read", "tasks:write",
         "views:read", "views:write",
         "workflows:read", "workflows:write"
       ],
