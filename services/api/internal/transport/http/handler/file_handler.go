@@ -50,6 +50,17 @@ func (h *FileHandler) docScoped(r *http.Request, fr fileRequest) (context.Contex
 	return scopedContext(r, h.listScoper, iam.ActionDocsRead, *fr.scope.ProjectID, "doc")
 }
 
+// relationsScoped returns r's context carrying both the caller's document and
+// task scopes for a project route, so Relations only returns the task and
+// documents the caller may read.
+func (h *FileHandler) relationsScoped(r *http.Request, fr fileRequest) (context.Context, error) {
+	ctx, err := h.docScoped(r, fr)
+	if err != nil || fr.scope.ProjectID == nil {
+		return ctx, err
+	}
+	return scopedContext(r.WithContext(ctx), h.listScoper, iam.ActionTasksRead, *fr.scope.ProjectID, "task")
+}
+
 // NewFileHandler returns a FileHandler. projects and authorizer are used only
 // by Roots, which lists the projects whose files the caller may read.
 func NewFileHandler(svc filedom.Service, projects projectdom.Service, authorizer iam.Checker) *FileHandler {
@@ -184,7 +195,7 @@ func (h *FileHandler) Relations(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx, err := h.docScoped(r, fr)
+	ctx, err := h.relationsScoped(r, fr)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
