@@ -56,16 +56,28 @@ func TestIsPrivateOrInternalIP(t *testing.T) {
 		{"loopback v4", "127.0.0.1", true},
 		{"loopback v6", "::1", true},
 		{"unspecified v4", "0.0.0.0", true},
+		{"unspecified v4 subnet", "0.0.0.1", true},
+		{"unspecified v4 high", "0.255.255.255", true},
 		{"unspecified v6", "::", true},
 		{"rfc1918 10/8", "10.1.2.3", true},
 		{"rfc1918 172.16/12", "172.20.0.1", true},
 		{"rfc1918 192.168/16", "192.168.1.1", true},
+		{"ietf protocol assignments", "192.0.0.1", true},
+		{"benchmarking 198.18/15", "198.18.0.1", true},
+		{"reserved 240/4", "240.0.0.1", true},
+		{"limited broadcast", "255.255.255.255", true},
 		{"link-local / cloud metadata", "169.254.169.254", true},
 		{"cgnat shared space", "100.64.0.1", true},
 		{"ipv4 multicast", "224.0.0.1", true},
 		{"ipv6 multicast", "ff02::1", true},
 		{"ipv6 unique local", "fd00::1", true},
+		{"ipv6 discard prefix", "100::1", true},
+		{"ipv6 deprecated site-local", "fec0::1", true},
 		{"ipv4-mapped private", "::ffff:10.0.0.1", true},
+		{"ipv4-mapped zero net", "::ffff:0.0.0.1", true},
+		{"ipv4-translated siit metadata", "::ffff:0:169.254.169.254", true},
+		{"ipv4-translated siit loopback", "::ffff:0:127.0.0.1", true},
+		{"ipv4-translated siit public (sanity)", "::ffff:0:8.8.8.8", false},
 		{"public v4", "8.8.8.8", false},
 		{"public v6", "2001:4860:4860::8888", false},
 
@@ -90,6 +102,7 @@ func TestIsPrivateOrInternalIP(t *testing.T) {
 		{"teredo client field is metadata addr, server field public", "2001:0:808:808:0:0:5601:5601", true},
 		{"teredo both fields public (sanity)", "2001:0:808:808:0:0:f7f7:fbfb", false},
 		{"ipv4-compatible metadata addr", "::a9fe:a9fe", true},
+		{"ipv4-compatible zero net", "::0.0.0.1", true},
 		{"ipv4-compatible public (sanity)", "::808:808", false},
 	}
 	for _, c := range cases {
@@ -102,5 +115,27 @@ func TestIsPrivateOrInternalIP(t *testing.T) {
 				t.Errorf("IsPrivateOrInternalIP(%q) = %v, want %v", c.ip, got, c.want)
 			}
 		})
+	}
+}
+
+func TestIsPrivateOrInternalIP_NilOrEmptyFailsClosed(t *testing.T) {
+	if !IsPrivateOrInternalIP(nil) {
+		t.Fatal("expected nil IP to be rejected")
+	}
+	if !IsPrivateOrInternalIP(net.IP{}) {
+		t.Fatal("expected empty IP to be rejected")
+	}
+}
+
+func TestSafeDialContext_RejectsZeroNetworkAndSIIT(t *testing.T) {
+	for _, addr := range []string{"0.0.0.1:443", "[::ffff:0:169.254.169.254]:443"} {
+		conn, err := SafeDialContext(context.Background(), "tcp", addr)
+		if err == nil {
+			_ = conn.Close()
+			t.Fatalf("expected error dialing %s, got nil", addr)
+		}
+		if !strings.Contains(err.Error(), "private/internal IP") {
+			t.Fatalf("expected private/internal IP error for %s, got: %v", addr, err)
+		}
 	}
 }
