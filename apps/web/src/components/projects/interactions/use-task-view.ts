@@ -4,6 +4,7 @@ import {
 	getTaskView,
 	type ListTasksOptions,
 	listAllTasks,
+	MAX_VIEW_CELL_LIMIT,
 	type TaskViewCell,
 	type TaskViewCellLimit,
 	type TaskViewOptions,
@@ -142,7 +143,9 @@ export function useTaskView({
 						cells = new Map();
 						depths.current.set(scopeKey, cells);
 					}
-					cells.set(key, { column, swimlane, limit: depth });
+					// The API returns no more than this for a cell on a refetch.
+					const limit = Math.min(depth, MAX_VIEW_CELL_LIMIT);
+					cells.set(key, { column, swimlane, limit });
 					// A refetch already on its way asked for the old depth.
 					if (queryClient.isFetching({ queryKey, exact: true }) > 0) {
 						void queryClient.refetchQueries({ queryKey, exact: true });

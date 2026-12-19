@@ -2557,6 +2557,24 @@ func TestTaskHandler_GetTaskView_DataColumns(t *testing.T) {
 	}
 }
 
+func TestTaskHandler_GetTaskView_Truncation(t *testing.T) {
+	svc := newFakeTaskSvc()
+	r := buildTaskHandlerRouter(svc)
+
+	// The fake lists too many assignees and only a few tags.
+	for query, want := range map[string][]string{
+		"column_by=assignee":                    {`"truncated":true`, `"swimlanes_truncated":false`},
+		"column_by=status&swimlane_by=assignee": {`"truncated":false`, `"swimlanes_truncated":true`},
+	} {
+		w := doTaskRequest(r, http.MethodGet, fmt.Sprintf("/projects/%s/tasks/view?%s", uuid.New(), query), nil)
+		for _, field := range want {
+			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), field) {
+				t.Errorf("%s: want %s, got %d %.200s", query, field, w.Code, w.Body.String())
+			}
+		}
+	}
+}
+
 func TestTaskHandler_ListTags(t *testing.T) {
 	svc := newFakeTaskSvc()
 	r := buildTaskHandlerRouter(svc)

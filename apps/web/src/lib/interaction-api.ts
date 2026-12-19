@@ -848,9 +848,14 @@ export interface TaskViewResult {
 	columns: TaskViewColumn[];
 	swimlanes: { key: string; label: string }[];
 	cells: TaskViewCell[];
-	/** More data-driven columns or swimlanes exist than MAX_COLUMNS. */
+	/** More data-driven columns exist than MAX_COLUMNS. */
 	truncated: boolean;
+	/** More data-driven swimlanes exist than `swimlanes` lists. */
+	swimlanes_truncated?: boolean;
 }
+
+/** The most tasks the API returns for one cell of a view. */
+export const MAX_VIEW_CELL_LIMIT = 1000;
 
 export async function getTaskView(
 	projectId: string,

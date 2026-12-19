@@ -11,6 +11,7 @@ import {
 import { useTaskView } from "./use-task-view";
 
 vi.mock("@/lib/interaction-api", () => ({
+	MAX_VIEW_CELL_LIMIT: 1000,
 	getTaskView: vi.fn(),
 	listAllTasks: vi.fn(),
 }));
@@ -85,6 +86,26 @@ describe("useTaskView", () => {
 		expect(todo.lanes?.["2"].hasMore).toBe(true);
 		expect(todo.lanes?.["0"].hasMore).toBe(false);
 		expect(done.totalCount).toBe(0);
+	});
+
+	it("asks for no more of a cell than the API returns", async () => {
+		vi.mocked(listAllTasks).mockResolvedValue({
+			items: Array.from({ length: 1100 }, (_, i) => task(`t${i}`)),
+			page_size: 20,
+			next_cursor: null,
+		});
+		const { result, client } = render();
+		await waitFor(() => expect(result.current.tasks).toHaveLength(2));
+
+		act(() =>
+			result.current.paginationFor(["todo"]).todo.lanes?.["2"].onLoadMore(),
+		);
+		await waitFor(() => expect(result.current.tasks).toHaveLength(1102));
+
+		await act(() => client.refetchQueries());
+		expect(vi.mocked(getTaskView).mock.lastCall?.[2]).toEqual([
+			{ column: "todo", swimlane: "2", limit: 1000 },
+		]);
 	});
 
 	it("pages one cell, and keeps its depth on a refetch", async () => {

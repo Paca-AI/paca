@@ -77,13 +77,12 @@ func hasDataColumns(d taskdom.ViewDimension) bool {
 //     to return more or fewer tasks of, so a refetch keeps their depth)
 //   - column_keys=<json> (array: only these columns' cells; ignored when the
 //     columns come from the data)
-//   - column_keys=<json> (array: only these columns' cells; ignored when the
-//     columns come from the data)
 //
 // "columns" counts and sums each column that has tasks, and labels and orders
 // those of a dimension whose columns come from the data ("swimlanes" does the
 // same for such a swimlane dimension). The "no value" group is never listed
-// among those.
+// among those. "truncated" and "swimlanes_truncated" report that such a list
+// was cut short.
 func (h *TaskHandler) GetTaskView(w http.ResponseWriter, r *http.Request) {
 	projectID, err := parseProjectID(r)
 	if err != nil {
@@ -185,15 +184,6 @@ func (h *TaskHandler) GetTaskView(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// The caller may show only some of a fixed dimension's columns (the sprints
-	// loaded so far).
-	if raw := query.Get("column_keys"); raw != "" {
-		if err := json.Unmarshal([]byte(raw), &q.ColumnKeys); err != nil || len(q.ColumnKeys) > maxViewCellLimits {
-			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid column_keys"))
-			return
-		}
-	}
-
 	truncated := false
 	// listGroups lists a data dimension's groups, capped.
 	listGroups := func(by string) ([]taskdom.GroupColumn, error) {
@@ -220,6 +210,7 @@ func (h *TaskHandler) GetTaskView(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	columnsTruncated := truncated
+	truncated = false
 	lanes := []viewLaneResponse{}
 	if q.Swimlane != nil && hasDataColumns(*q.Swimlane) {
 		groups, err := listGroups(q.Swimlane.By)
@@ -305,5 +296,8 @@ func (h *TaskHandler) GetTaskView(w http.ResponseWriter, r *http.Request) {
 		"swimlanes": lanes,
 		"cells":     out,
 		"truncated": columnsTruncated,
+		// The swimlane list was cut short. Cells of lanes left off it are
+		// still returned.
+		"swimlanes_truncated": truncated,
 	})
 }
