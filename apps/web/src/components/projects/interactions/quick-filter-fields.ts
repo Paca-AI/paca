@@ -106,13 +106,20 @@ export function availableQuickFilterFields(
 	return shown.length > 0 ? shown : DEFAULT_QUICK_FILTER_FIELDS.filter(usable);
 }
 
-/** Every field the settings can add to the bar, with its label. */
+/**
+ * Every field the settings can add to the bar, with its label. The sprint is
+ * left out for a user who may not read the sprints, as the bar would not show
+ * it (see availableQuickFilterFields).
+ */
 export function quickFilterFieldOptions(
 	customFields: CustomFieldDefinition[],
 	t: TFunction<"projects">,
+	{ canReadSprints = true }: { canReadSprints?: boolean } = {},
 ): { key: string; label: string }[] {
 	return [
-		...QUICK_FILTER_BUILTIN_FIELDS.map((f) => ({
+		...QUICK_FILTER_BUILTIN_FIELDS.filter(
+			(f) => canReadSprints || f.key !== "sprint",
+		).map((f) => ({
 			key: f.key as string,
 			label: t(f.labelKey),
 		})),

@@ -1794,7 +1794,7 @@ export function ProjectInteractionsSection({
 	// Each entry shows only to those who may read what its page reads, granted
 	// by either the global role or the project role (see
 	// lib/interaction-page-access.ts): the Timeline and the backlog need
-	// tasks:read and views:read, the sprints sprints:read.
+	// tasks:read and views:read, the sprints sprints:read on top of those.
 	const access = useInteractionPageAccess(projectId);
 	const canViewSprints = access.sprints;
 	const canEditTasks =

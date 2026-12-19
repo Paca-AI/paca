@@ -27,13 +27,23 @@ describe("interactionPageAccess", () => {
 		}
 	});
 
-	it("opens the sprints to sprints:read alone", () => {
-		expect(interactionPageAccess(granting("sprints:read"))).toEqual({
-			timeline: false,
-			backlog: false,
-			sprints: true,
-			any: true,
-		});
+	it("opens the sprints to sprints:read with tasks:read and views:read", () => {
+		expect(
+			interactionPageAccess(
+				granting("sprints:read", "tasks:read", "views:read"),
+			),
+		).toEqual({ timeline: true, backlog: true, sprints: true, any: true });
+	});
+
+	it("keeps the sprints closed to sprints:read without the tasks and views", () => {
+		for (const has of [
+			granting("sprints:read"),
+			granting("sprints:read", "tasks:read"),
+			granting("sprints:read", "views:read"),
+		]) {
+			expect(interactionPageAccess(has).sprints).toBe(false);
+		}
+		expect(interactionPageAccess(granting("sprints:read")).any).toBe(false);
 	});
 
 	it("opens nothing without any of the actions", () => {
@@ -55,9 +65,10 @@ describe("interactionPageAccessFromActions", () => {
 			sprints: true,
 			any: true,
 		});
-		expect(interactionPageAccessFromActions(["sprints:*"], []).sprints).toBe(
-			true,
-		);
+		expect(
+			interactionPageAccessFromActions(["sprints:*"], ["tasks:*", "views:*"])
+				.sprints,
+		).toBe(true);
 	});
 });
 
@@ -65,22 +76,24 @@ describe("canSeeMenuSection and canSeePin", () => {
 	const ticketsOnly = interactionPageAccess(
 		granting("tasks:read", "views:read"),
 	);
-	const sprintsOnly = interactionPageAccess(granting("sprints:read"));
+	const everything = interactionPageAccess(
+		granting("sprints:read", "tasks:read", "views:read"),
+	);
 
 	it("shows the Timeline and the backlog sections by their own pages", () => {
 		expect(canSeeMenuSection("timeline", ticketsOnly)).toBe(true);
 		expect(canSeeMenuSection("backlog", ticketsOnly)).toBe(true);
-		expect(canSeeMenuSection("timeline", sprintsOnly)).toBe(false);
-		expect(canSeeMenuSection("backlog", sprintsOnly)).toBe(false);
+		expect(canSeeMenuSection("timeline", everything)).toBe(true);
+		expect(canSeeMenuSection("backlog", everything)).toBe(true);
 	});
 
-	it("shows every sprint section by sprints:read", () => {
+	it("shows every sprint section by sprints:read on top of the backlog's actions", () => {
 		for (const section of [
 			"open_sprints",
 			"planned_sprints",
 			"completed_sprints",
 		] as const) {
-			expect(canSeeMenuSection(section, sprintsOnly)).toBe(true);
+			expect(canSeeMenuSection(section, everything)).toBe(true);
 			expect(canSeeMenuSection(section, ticketsOnly)).toBe(false);
 		}
 	});
@@ -88,7 +101,7 @@ describe("canSeeMenuSection and canSeePin", () => {
 	it("shows a pin only when its page is open", () => {
 		expect(canSeePin("backlog", ticketsOnly)).toBe(true);
 		expect(canSeePin("sprint:s1", ticketsOnly)).toBe(false);
-		expect(canSeePin("timeline", sprintsOnly)).toBe(false);
-		expect(canSeePin("sprint:s1", sprintsOnly)).toBe(true);
+		expect(canSeePin("timeline", everything)).toBe(true);
+		expect(canSeePin("sprint:s1", everything)).toBe(true);
 	});
 });

@@ -65,7 +65,7 @@ Project-scoped targets are only active when inside a project. The
 Interactions targets follow the same per-page rules as the sidebar's
 Interactions menu (`lib/interaction-page-access.ts`): Timeline and Product
 backlog need `tasks:read` and `views:read`, Active sprint needs
-`sprints:read`, each granted globally or on the project. See
+`sprints:read` as well, each granted globally or on the project. See
 `runGotoAction` in `lib/shortcuts/provider.tsx`.
 
 ### Interaction page — views (backlog, sprint, timeline)

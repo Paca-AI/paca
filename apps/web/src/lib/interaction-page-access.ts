@@ -4,15 +4,23 @@ import { hasAction } from "@/lib/policy/actions";
 
 /**
  * The actions each Interactions page reads its data with. The Timeline and the
- * backlog list views and tasks; only the sprint pages read the sprints. The
- * server checks these on every request; here they only decide what the UI
- * offers (the sidebar, the "go to" shortcuts and the page a project opens on).
+ * backlog list views and tasks; a sprint page lists them too, and reads the
+ * sprints as well. The server checks these on every request; here they only
+ * decide what the UI offers (the sidebar, the "go to" shortcuts and the page a
+ * project opens on).
+ *
+ * Opening a sprint page is not the same as reading the sprints: the backlog
+ * and the Timeline show what they can of the sprints with `sprints:read`
+ * alone (see `SPRINTS_READ_ACTION`).
  */
 export const INTERACTION_PAGE_ACTIONS = {
 	timeline: ["tasks:read", "views:read"],
 	backlog: ["tasks:read", "views:read"],
-	sprints: ["sprints:read"],
+	sprints: ["sprints:read", "tasks:read", "views:read"],
 } as const satisfies Record<string, readonly string[]>;
+
+/** The action that lets a user read a project's sprints. */
+export const SPRINTS_READ_ACTION = "sprints:read";
 
 export type InteractionPage = keyof typeof INTERACTION_PAGE_ACTIONS;
 

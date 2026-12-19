@@ -549,9 +549,15 @@ export const DEFAULT_VISIBLE_FIELDS = [
 	"type",
 ];
 
+/**
+ * The groupings the settings offer. Grouping by sprint is left out for a user
+ * who may not read the sprints, as such a view is shown grouped by status
+ * (see withoutSprintColumns).
+ */
 export function buildColumnByOptions(
 	customFields: CustomFieldDefinition[],
 	t: TFunction<"projects">,
+	{ canReadSprints = true }: { canReadSprints?: boolean } = {},
 ): { key: string; label: string }[] {
 	const custom = customFields
 		.filter((cf) =>
@@ -559,7 +565,9 @@ export function buildColumnByOptions(
 		)
 		.map((cf) => ({ key: cf.field_key, label: cf.display_name }));
 	return [
-		...BUILTIN_COLUMN_BY.map((b) => ({ key: b.key, label: t(b.labelKey) })),
+		...BUILTIN_COLUMN_BY.filter(
+			(b) => canReadSprints || b.key !== "sprint",
+		).map((b) => ({ key: b.key, label: t(b.labelKey) })),
 		...custom,
 	];
 }

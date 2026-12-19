@@ -12,6 +12,7 @@ import type {
 } from "@/lib/interaction-api";
 import type { TaskStatus } from "@/lib/project-api";
 import {
+	buildColumnByOptions,
 	buildDynamicGroupDefs,
 	defaultCreateStatusId,
 	getColumnGroupDefs,
@@ -438,5 +439,20 @@ describe("withoutSprintColumns", () => {
 		const config = { column_by: "assignee" };
 		expect(withoutSprintColumns(config)).toBe(config);
 		expect(withoutSprintColumns(undefined)).toBeUndefined();
+	});
+});
+
+describe("buildColumnByOptions", () => {
+	const t = ((key: string) => key) as never;
+	const keys = (canReadSprints?: boolean) =>
+		buildColumnByOptions([], t, { canReadSprints }).map((o) => o.key);
+
+	it("offers grouping by sprint to a user who may read the sprints", () => {
+		expect(keys()).toContain("sprint");
+		expect(keys(true)).toContain("sprint");
+	});
+
+	it("leaves grouping by sprint out for a user who may not read them", () => {
+		expect(keys(false)).toEqual(keys(true).filter((key) => key !== "sprint"));
 	});
 });

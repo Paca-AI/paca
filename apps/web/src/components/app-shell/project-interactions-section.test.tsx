@@ -319,14 +319,15 @@ describe("ProjectInteractionsSection", () => {
 			expect(sprintReads()).toEqual([]);
 		});
 
-		it("lists only the sprints without views:read", async () => {
+		it("leaves the sprints out without views:read, as their pages list views", () => {
 			projectActions.granted = ["tasks:read", "sprints:read"];
-			localStorage.setItem(PINS_KEY, '["backlog"]');
+			localStorage.setItem(PINS_KEY, '["sprint:d2"]');
 			serve();
 			renderSection();
 
-			expect(await entries()).toEqual(["Sprint 7", "Sprint 8", "Sprint 9"]);
-			expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
+			expect(screen.queryByText("Interactions")).not.toBeInTheDocument();
+			expect(screen.queryAllByRole("link")).toEqual([]);
+			expect(get).not.toHaveBeenCalled();
 		});
 
 		it("keeps the project's order among the entries it shows", async () => {

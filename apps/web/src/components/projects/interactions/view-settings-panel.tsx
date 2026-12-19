@@ -101,6 +101,7 @@ import {
 	getDefaultInitialPageSize,
 	getDefaultPageSize,
 	PAGE_SIZE_OPTIONS,
+	withoutSprintColumns,
 } from "./view-utils";
 
 /**
@@ -904,6 +905,10 @@ interface ViewSettingsPanelProps {
 	canSaveForEveryone?: boolean;
 	/** Saves the current draft as the shared view everyone sees, clearing the caller's own override. */
 	onSaveForEveryone: (viewId: string, config: ViewConfig) => Promise<unknown>;
+	/** Whether the user may read the sprints. Without it the view cannot be
+	 *  grouped or quick-filtered by sprint, so neither is offered. Unset counts
+	 *  as yes. */
+	canReadSprints?: boolean;
 }
 
 export function ViewSettingsPanel({
@@ -917,6 +922,7 @@ export function ViewSettingsPanel({
 	isPersonalized,
 	canSaveForEveryone,
 	onSaveForEveryone,
+	canReadSprints = true,
 }: ViewSettingsPanelProps) {
 	const { t } = useTranslation("projects");
 	const { data: customFields = [] } = useQuery(
@@ -1059,7 +1065,15 @@ export function ViewSettingsPanel({
 
 	const allFieldOpts = buildAllFieldOptions(customFields, t);
 
-	const columnByOpts = buildColumnByOptions(customFields, t);
+	const columnByOpts = buildColumnByOptions(customFields, t, {
+		canReadSprints,
+	});
+	// A view saved grouped by sprint is shown grouped by status to a user who
+	// may not read the sprints (see withoutSprintColumns), so the setting says
+	// so too. The draft keeps the saved value until the user picks another.
+	const shownColumnBy =
+		(canReadSprints ? draft : withoutSprintColumns(draft))?.column_by ??
+		"status";
 	const sortByOpts = buildSortByOptions(customFields, t);
 	const swimlaneOpts = buildSwimlaneOptions(customFields, t);
 	const fieldSumOpts = buildFieldSumOptions(customFields, t);
@@ -1069,7 +1083,9 @@ export function ViewSettingsPanel({
 	const hasQuickFilterBar =
 		view?.layout !== "Plugin" && view?.layout !== "Note";
 	const quickFilterFields = resolveQuickFilterFields(draft.quick_filters);
-	const quickFilterOpts = quickFilterFieldOptions(customFields, t);
+	const quickFilterOpts = quickFilterFieldOptions(customFields, t, {
+		canReadSprints,
+	});
 	const sortByValue = draft.sort_by ?? "manual";
 	// Mirrors the runtime defaults in interaction-layout.tsx (see
 	// PAGE_SIZE_DEFAULTS in view-utils.ts).
@@ -1249,7 +1265,7 @@ export function ViewSettingsPanel({
 									<>
 										<SettingRow label={t("layout.viewSettings.columnByLabel")}>
 											<DynamicSelect
-												value={draft.column_by ?? "status"}
+												value={shownColumnBy}
 												options={columnByOpts}
 												onChange={(v) => update({ column_by: v })}
 											/>

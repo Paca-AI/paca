@@ -155,9 +155,10 @@ describe("resolveStartPage with the user's permissions", () => {
 		expect(dataReads()).toEqual(["/projects/p1"]);
 	});
 
-	it("opens the open sprint for a user who may only read sprints", async () => {
-		serve({}, [sprint("s1")], sprintsOnly);
-		expect(await resolve()).toEqual({ page: "sprint", sprintId: "s1" });
+	it("does not open a sprint for a user who may read only the sprints", async () => {
+		serve({ start_page: "sprint" }, [sprint("s1")], sprintsOnly);
+		expect(await resolve()).toEqual({ page: "timeline" });
+		expect(dataReads()).toEqual(["/projects/p1"]);
 	});
 
 	it("opens Timeline when the user may open none of the pages", async () => {
@@ -167,9 +168,12 @@ describe("resolveStartPage with the user's permissions", () => {
 		expect(await resolve()).toEqual({ page: "timeline" });
 	});
 
-	it("opens Timeline for a configured sprint with none open and no backlog", async () => {
-		serve({ start_page: "sprint" }, [], sprintsOnly);
+	it("does not open a sprint for a user who may not read the views", async () => {
+		serve({ start_page: "sprint" }, [sprint("s1")], {
+			project: ["sprints:read", "tasks:read"],
+		});
 		expect(await resolve()).toEqual({ page: "timeline" });
+		expect(dataReads()).toEqual(["/projects/p1"]);
 	});
 
 	it("counts actions granted workspace-wide and in the project together", async () => {
@@ -182,7 +186,7 @@ describe("resolveStartPage with the user's permissions", () => {
 
 	it("honours wildcard grants", async () => {
 		serve({ start_page: "sprint" }, [sprint("s1")], {
-			project: ["sprints:*"],
+			project: ["sprints:*", "tasks:*", "views:*"],
 		});
 		expect(await resolve()).toEqual({ page: "sprint", sprintId: "s1" });
 	});

@@ -75,6 +75,14 @@ describe("quickFilterFieldOptions", () => {
 		]);
 		expect(options.at(-1)?.label).toBe("Team");
 	});
+
+	it("leaves the sprint out for a user who may not read the sprints", () => {
+		const t = ((key: string) => key) as never;
+		const keys = (canReadSprints: boolean) =>
+			quickFilterFieldOptions([], t, { canReadSprints }).map((o) => o.key);
+		expect(keys(false)).not.toContain("sprint");
+		expect(keys(false)).toEqual(keys(true).filter((key) => key !== "sprint"));
+	});
 });
 
 describe("visibleQuickFilters", () => {
