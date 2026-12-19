@@ -649,6 +649,11 @@ func (h *TaskHandler) parseTaskFilter(r *http.Request, projectID uuid.UUID) (tas
 	} else if len(ids) > 0 {
 		filter.AssigneeIDs = ids
 	}
+	if ids, err := parseQueryUUIDs(r.URL.Query().Get("reporter_ids")); err != nil {
+		return filter, apierr.New(apierr.CodeBadRequest, "invalid reporter_ids")
+	} else if len(ids) > 0 {
+		filter.ReporterIDs = ids
+	}
 	if ids, err := parseQueryUUIDs(r.URL.Query().Get("task_type_ids")); err != nil {
 		return filter, apierr.New(apierr.CodeBadRequest, "invalid task_type_ids")
 	} else if len(ids) > 0 {
@@ -910,6 +915,7 @@ func (h *TaskHandler) ListTags(w http.ResponseWriter, r *http.Request) {
 //   - sprint_id=<uuid>|null or sprint_ids=<uuid,uuid>
 //   - status_id=<uuid> or status_ids=<uuid,uuid>
 //   - assignee_id=<uuid> or assignee_ids=<uuid,uuid>
+//   - reporter_ids=<uuid,uuid>
 //   - task_type_ids=<uuid,uuid>
 //   - parent_task_id=<uuid>
 //   - exclude_subtasks=true (omit tasks whose parent is a non-Epic task in the same sprint; ignored with parent_task_id)
