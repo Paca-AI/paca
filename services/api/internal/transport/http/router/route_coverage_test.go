@@ -440,7 +440,7 @@ func isAttrsGate(resource string) bool {
 	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems || resource == resTaskLinkTarget ||
 		resource == resTaskBulkChange || resource == resTaskBulkItems ||
 		resource == resViewAttrs || resource == resViewReorderItems || resource == resDocView ||
-		resource == resFileDocsArea
+		resource == resFileDocsArea || resource == resConfigBundleExportAgents
 }
 
 func isAssignGate(resource string) bool {
@@ -1066,6 +1066,30 @@ func TestRouteCoverage_ViewAttrGates(t *testing.T) {
 		if !seen[k] {
 			t.Errorf("%q is not a registered route", k)
 		}
+	}
+}
+
+func TestRouteCoverage_ConfigBundleExportGate(t *testing.T) {
+	const wantRoute = "POST /api/v1/projects/{projectId}/config-bundles/export"
+	seen := false
+	for _, rt := range walkGates(t, coverageDeps(newTestIAM(&iamUserStore{}))) {
+		var got []string
+		for _, g := range rt.gates {
+			if g.resource == resConfigBundleExportAgents {
+				got = append(got, g.resource)
+			}
+		}
+		if rt.key() == wantRoute {
+			seen = true
+			if len(got) != 1 || got[0] != resConfigBundleExportAgents {
+				t.Errorf("%s: config-bundle export gates %v, want [%s]", rt.key(), got, resConfigBundleExportAgents)
+			}
+		} else if len(got) > 0 {
+			t.Errorf("%s: unexpected config-bundle export gate %v", rt.key(), got)
+		}
+	}
+	if !seen {
+		t.Errorf("%q is not a registered route", wantRoute)
 	}
 }
 

@@ -113,8 +113,11 @@ const (
 	// resTaskBulkItems: a bulk task delete names its tasks in task_ids, and
 	// each one is authorized individually.
 	resTaskBulkItems = "tasks named in task_ids of a bulk task delete"
-	resEnvironment   = "project/{projectId}/environment/{environmentId}"
-	resPlatform      = "platform-root"
+	// resConfigBundleExportAgents: a config-bundle export names its agents in
+	// agent_ids, and each one is authorized individually.
+	resConfigBundleExportAgents = "agents named in agent_ids of a config bundle export"
+	resEnvironment              = "project/{projectId}/environment/{environmentId}"
+	resPlatform                 = "platform-root"
 	// resChatEnvironment / resSessionEnvironment name the environment a chat
 	// runs in, resolved from the request (see ChatEnvironment/SessionEnvironment).
 	resChatEnvironment    = "project/{projectId}/environment/{environmentId from body, else the agent's default}"
@@ -234,6 +237,13 @@ func (g guards) ViewCreate() func(http.Handler) http.Handler {
 // a view reorder. Declare it after the route's action gate.
 func (g guards) ViewReorderItems() func(http.Handler) http.Handler {
 	return markGate(resViewReorderItems, httpmw.RequireViewIDs(g.iam, iam.ActionViewsWrite, "projectId"))
+}
+
+// ConfigBundleExportAgents authorizes agents:read on every agent named in
+// agent_ids of a configuration bundle export. Declare it after the route's
+// action gate.
+func (g guards) ConfigBundleExportAgents() func(http.Handler) http.Handler {
+	return markGate(resConfigBundleExportAgents, httpmw.RequireExportAgents(g.iam, iam.ActionAgentsRead, "projectId"))
 }
 
 // DocCreate authorizes creating a document in the folder its body names.
