@@ -13,8 +13,14 @@ import (
 func IsActiveContent(contentType, name string) bool {
 	ct, _, err := mime.ParseMediaType(contentType)
 	if err != nil {
-		base, _, _ := strings.Cut(contentType, ";")
-		ct = strings.ToLower(strings.TrimSpace(base))
+		// Fail closed on missing or malformed Content-Type values (such as
+		// "text/html text/plain"): browsers fall back to MIME sniffing on
+		// unparseable types even when X-Content-Type-Options: nosniff is set.
+		return true
+	}
+	mediaType, subtype, ok := strings.Cut(ct, "/")
+	if !ok || mediaType == "" || subtype == "" {
+		return true
 	}
 	// Any +xml structured syntax suffix (RSS, Atom, MathML, RDF, XSLT, SVG,
 	// XHTML, etc.) is parsed as XML by browsers, allowing inline <script>

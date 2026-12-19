@@ -30,6 +30,10 @@ func TestIsActiveContent(t *testing.T) {
 		{"wap xhtml+xml", "application/vnd.wap.xhtml+xml", "page.dat"},
 		{"custom +xml uppercase", "Application/Vnd.Example+XML; charset=utf-8", "doc.dat"},
 		{"malformed +xml params", "application/rss+xml; bad=a/b", "feed.dat"},
+		{"malformed whitespace-separated type", "text/html text/plain", "report.png"},
+		{"malformed trailing html token", "text/plain text/html", "report.png"},
+		{"malformed unparseable token", "not-a-mime-type", "report.png"},
+		{"empty content type", "", "report.png"},
 
 		// Additional WHATWG JS, XSL, and MHTML MIME types
 		{"text ecmascript", "text/ecmascript", "a.dat"},
