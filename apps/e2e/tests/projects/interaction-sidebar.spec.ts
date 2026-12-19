@@ -356,6 +356,133 @@ test.describe('Dragging a task onto a sidebar interaction entry reassigns its sp
     }).toPass({ timeout: 10_000 });
   });
 
+  // ── Dragging a selection ─────────────────────────────────────────────────
+
+  /** Creates tasks titled after `names` in the source sprint. */
+  async function createSourceTasks(
+    request: APIRequestContext,
+    typeName: 'Task' | 'Epic',
+    names: string[],
+  ): Promise<Task[]> {
+    const type = taskTypes.find((t) =>
+      typeName === 'Epic' ? t.name === 'Epic' : t.name !== 'Epic',
+    );
+    const tasks: Task[] = [];
+    for (const name of names) {
+      tasks.push(
+        await createTask(request, projectId, {
+          title: `${TEST_PROJECT_PREFIX}${name}_${RUN_ID}`,
+          sprint_id: sourceSprintId,
+          status_id: statuses.find((s) => s.category === 'todo')?.id ?? null,
+          task_type_id: type?.id ?? null,
+        }),
+      );
+    }
+    return tasks;
+  }
+
+  async function selectTasks(page: Page, tasks: Task[]): Promise<void> {
+    for (const task of tasks) {
+      const checkbox = page.getByRole('checkbox', { name: `Select ${task.title}`, exact: true });
+      await checkbox.click();
+      await expect(checkbox).toBeChecked();
+    }
+  }
+
+  async function expectSprint(
+    request: APIRequestContext,
+    tasks: Task[],
+    sprintId: string | null,
+  ): Promise<void> {
+    await expect(async () => {
+      for (const task of tasks) {
+        const updated = await getTask(request, projectId, task.id);
+        expect(updated.sprint_id ?? null).toBe(sprintId);
+      }
+    }).toPass({ timeout: 10_000 });
+  }
+
+  /** The row or card of a task, grabbed by its title: a timeline row's middle is its chart. */
+  function taskHandle(page: Page, task: Task): Locator {
+    return page
+      .locator(`[data-selectable-task="${task.id}"]`)
+      .getByText(task.title, { exact: true });
+  }
+
+  for (const view of ['Board', 'Table'] as const) {
+    test(`Dragging one of several selected tasks from the ${view} view moves them all into the sprint`, async ({
+      page,
+      request,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'Drag and drop is not supported on mobile browsers');
+      const [first, second, unselected] = await createSourceTasks(request, 'Task', [
+        'SEL_A',
+        'SEL_B',
+        'SEL_C',
+      ]);
+
+      await signIn(page);
+      const navigate = view === 'Board' ? navigateToSprintBoardView : navigateToSprintTableView;
+      await navigate(page, projectId, sourceSprintId);
+      await selectTasks(page, [first, second]);
+
+      await dragElementTo(page, taskHandle(page, second), sidebarEntry(page, TARGET_SPRINT));
+
+      await expectSprint(request, [first, second], targetSprintId);
+      await expectSprint(request, [unselected], sourceSprintId);
+      await expect(taskHandle(page, first)).not.toBeVisible();
+      await expect(taskHandle(page, second)).not.toBeVisible();
+      await expect(taskHandle(page, unselected)).toBeVisible();
+    });
+  }
+
+  test('Dragging one of several selected tasks onto "Product Backlog" removes them all from their sprint', async ({
+    page,
+    request,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Drag and drop is not supported on mobile browsers');
+    const [first, second, unselected] = await createSourceTasks(request, 'Task', [
+      'SEL_BL_A',
+      'SEL_BL_B',
+      'SEL_BL_C',
+    ]);
+
+    await signIn(page);
+    await navigateToSprintBoardView(page, projectId, sourceSprintId);
+    await selectTasks(page, [first, second]);
+
+    await dragElementTo(page, taskHandle(page, first), sidebarEntry(page, 'Product Backlog'));
+
+    await expectSprint(request, [first, second], null);
+    await expectSprint(request, [unselected], sourceSprintId);
+  });
+
+  // The timeline lists epics only, by default.
+  for (const selected of [1, 2]) {
+    test(`Dragging ${selected === 1 ? 'a timeline row' : 'a selection of timeline rows'} onto a sprint sidebar entry moves ${selected === 1 ? 'the task' : 'them all'}`, async ({
+      page,
+      request,
+      isMobile,
+    }) => {
+      test.skip(isMobile, 'Drag and drop is not supported on mobile browsers');
+      const epics = await createSourceTasks(request, 'Epic', ['TL_A', 'TL_B', 'TL_C']);
+      const moved = epics.slice(0, selected);
+      const staying = epics.slice(selected);
+
+      await signIn(page);
+      await page.goto(`${BASE_URL}/projects/${projectId}/interactions/timeline`);
+      await expect(taskHandle(page, epics[0])).toBeVisible({ timeout: 30_000 });
+      if (selected > 1) await selectTasks(page, moved);
+
+      await dragElementTo(page, taskHandle(page, moved[0]), sidebarEntry(page, TARGET_SPRINT));
+
+      await expectSprint(request, moved, targetSprintId);
+      await expectSprint(request, staying, sourceSprintId);
+    });
+  }
+
   // ── Scenario 4: Drop-target highlight appears on dragover ─────────────────
 
   test('Sprint sidebar entry highlights as a drop target when a task is dragged over it', async ({

@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,7 +41,10 @@ vi.mock("@/hooks/use-project-permissions", () => ({
 	useProjectPermissions: () => ({ hasProjectPermission: () => true }),
 }));
 
+import { registerBulkTaskActions } from "@/components/projects/interactions/bulk-task-actions";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import type { Task } from "@/lib/interaction-api";
+import { useTaskSelectionStore } from "@/lib/task-selection-store";
 import { ProjectInteractionsSection } from "./app-sidebar";
 
 const PINS_KEY = "paca:sidebar-interaction-pins:p1";
@@ -250,5 +259,32 @@ describe("ProjectInteractionsSection", () => {
 			"Sprint 9",
 		]);
 		expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
+	});
+
+	it.each([
+		["Sprint 7", "a1"],
+		["Product Backlog", null],
+	])("moves every selected task when one is dropped on %s", async (name, sprintId) => {
+		serve();
+		renderSection();
+		await entries();
+		const selected = ["t1", "t2"].map((id) => ({ id }) as Task);
+		useTaskSelectionStore.getState().add(selected);
+		const update = vi.fn(async () => {});
+		const unregister = registerBulkTaskActions({
+			projectId: "p1",
+			taskIdPrefix: "PRJ",
+			canEdit: true,
+			update,
+			requestDelete: vi.fn(),
+		});
+
+		fireEvent.drop(screen.getByRole("link", { name }), {
+			dataTransfer: { getData: () => "t2" },
+		});
+
+		expect(update).toHaveBeenCalledWith(selected, { sprint_id: sprintId });
+		unregister();
+		useTaskSelectionStore.getState().clear();
 	});
 });
