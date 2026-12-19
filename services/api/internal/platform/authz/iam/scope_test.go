@@ -129,3 +129,25 @@ func TestScopeContext(t *testing.T) {
 		t.Fatal("scope must be per kind")
 	}
 }
+
+// A list filter combines roles as Evaluate does: a Deny narrows only its own
+// role.
+func TestCompileScope_DenyStaysInItsRole(t *testing.T) {
+	everything := Statement{Effect: EffectAllow, Actions: []string{"tasks:read"}, Resources: []string{"*"}}
+	hideT1 := Statement{Effect: EffectDeny, Actions: []string{"tasks:read"}, Resources: []string{"project/p1/task/t1"}}
+	grant := func(sts ...Statement) Grant { return Grant{Policy: &Policy{Statements: sts}} }
+	sees := func(grants ...Grant) bool {
+		n := CompileScope(grants, User("u1"), "tasks:read", "p1", "task", NewAttributeSchema())
+		return n.Eval(map[string][]string{"resource.id": {"t1"}})
+	}
+
+	if sees(grant(everything, hideT1)) {
+		t.Error("a role must not show what its own Deny hides")
+	}
+	if !sees(grant(everything, hideT1), grant(everything)) {
+		t.Error("another role must still show it")
+	}
+	if sees(grant(everything, hideT1), grant(hideT1)) {
+		t.Error("a Deny-only role adds nothing")
+	}
+}

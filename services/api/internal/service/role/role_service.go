@@ -241,40 +241,40 @@ func validName(raw string) (string, error) {
 // ----------------------------------------------------------------------------
 // Attachments
 
-// ListUserRoles implements roledom.Service.
-func (s *Service) ListUserRoles(ctx context.Context, userID uuid.UUID) ([]*roledom.Role, error) {
-	if err := s.requireUser(ctx, userID); err != nil {
-		return nil, err
-	}
-	return s.repo.ListAttached(ctx, userID, nil)
+// accountNotFound names the error for a missing account of each kind.
+var accountNotFound = map[string]error{
+	roledom.AccountUser:           roledom.ErrUserNotFound,
+	roledom.AccountAgent:          roledom.ErrAgentNotFound,
+	roledom.AccountServiceAccount: roledom.ErrServiceAccountNotFound,
 }
 
-// ReplaceUserRoles implements roledom.Service.
-func (s *Service) ReplaceUserRoles(ctx context.Context, userID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*roledom.Role, error) {
-	if err := s.requireUser(ctx, userID); err != nil {
+// ListAccountRoles implements roledom.Service.
+func (s *Service) ListAccountRoles(ctx context.Context, kind string, id uuid.UUID) ([]*roledom.Role, error) {
+	if err := s.requireAccount(ctx, kind, id); err != nil {
+		return nil, err
+	}
+	return s.repo.ListAttached(ctx, id, nil)
+}
+
+// ReplaceAccountRoles implements roledom.Service.
+func (s *Service) ReplaceAccountRoles(ctx context.Context, kind string, id uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*roledom.Role, error) {
+	if err := s.requireAccount(ctx, kind, id); err != nil {
 		return nil, err
 	}
 	return s.replace(ctx, roledom.ReplaceAttachmentsInput{
-		AccountID: userID, RoleIDs: dedupe(roleIDs), CreatedBy: createdBy,
+		AccountID: id, RoleIDs: dedupe(roleIDs), CreatedBy: createdBy,
 	})
 }
 
-// ListAgentRoles implements roledom.Service.
-func (s *Service) ListAgentRoles(ctx context.Context, agentID uuid.UUID) ([]*roledom.Role, error) {
-	if err := s.requireGlobalAgent(ctx, agentID); err != nil {
-		return nil, err
+func (s *Service) requireAccount(ctx context.Context, kind string, id uuid.UUID) error {
+	ok, err := s.repo.AccountExists(ctx, kind, id)
+	if err != nil {
+		return err
 	}
-	return s.repo.ListAttached(ctx, agentID, nil)
-}
-
-// ReplaceAgentRoles implements roledom.Service.
-func (s *Service) ReplaceAgentRoles(ctx context.Context, agentID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*roledom.Role, error) {
-	if err := s.requireGlobalAgent(ctx, agentID); err != nil {
-		return nil, err
+	if !ok {
+		return accountNotFound[kind]
 	}
-	return s.replace(ctx, roledom.ReplaceAttachmentsInput{
-		AccountID: agentID, RoleIDs: dedupe(roleIDs), CreatedBy: createdBy,
-	})
+	return nil
 }
 
 // ListMemberRoles implements roledom.Service.
@@ -284,20 +284,6 @@ func (s *Service) ListMemberRoles(ctx context.Context, projectID, memberID uuid.
 		return nil, err
 	}
 	return s.repo.ListAttached(ctx, m.AccountID, &projectID)
-}
-
-// ListProjectAgentRoles returns the roles the agent holds inside the project:
-// what a credential for it would act with there. An agent that holds none in
-// it, or is not visible in it, yields an empty set.
-func (s *Service) ListProjectAgentRoles(ctx context.Context, projectID, agentID uuid.UUID) ([]*roledom.Role, error) {
-	ok, err := s.repo.ProjectExists(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, roledom.ErrProjectNotFound
-	}
-	return s.repo.ListAttached(ctx, agentID, &projectID)
 }
 
 // ReplaceMemberRoles implements roledom.Service.
@@ -343,57 +329,6 @@ func (s *Service) announceMemberRoles(ctx context.Context, projectID, memberID u
 		EntityType: events.EntityMember,
 		EntityID:   &memberID,
 	})
-}
-
-func (s *Service) requireUser(ctx context.Context, id uuid.UUID) error {
-	ok, err := s.repo.UserExists(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return roledom.ErrUserNotFound
-	}
-	return nil
-}
-
-// ListServiceAccountRoles implements roledom.Service.
-func (s *Service) ListServiceAccountRoles(ctx context.Context, id uuid.UUID) ([]*roledom.Role, error) {
-	if err := s.requireServiceAccount(ctx, id); err != nil {
-		return nil, err
-	}
-	return s.repo.ListAttached(ctx, id, nil)
-}
-
-// ReplaceServiceAccountRoles implements roledom.Service.
-func (s *Service) ReplaceServiceAccountRoles(ctx context.Context, id uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*roledom.Role, error) {
-	if err := s.requireServiceAccount(ctx, id); err != nil {
-		return nil, err
-	}
-	return s.replace(ctx, roledom.ReplaceAttachmentsInput{
-		AccountID: id, RoleIDs: dedupe(roleIDs), CreatedBy: createdBy,
-	})
-}
-
-func (s *Service) requireServiceAccount(ctx context.Context, id uuid.UUID) error {
-	ok, err := s.repo.ServiceAccountExists(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return roledom.ErrServiceAccountNotFound
-	}
-	return nil
-}
-
-func (s *Service) requireGlobalAgent(ctx context.Context, id uuid.UUID) error {
-	ok, err := s.repo.GlobalAgentExists(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return roledom.ErrAgentNotFound
-	}
-	return nil
 }
 
 func (s *Service) member(ctx context.Context, projectID, memberID uuid.UUID) (*roledom.Member, error) {

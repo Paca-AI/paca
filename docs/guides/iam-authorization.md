@@ -7,11 +7,18 @@ This is the one page to read to understand how Paca decides who may do what, fro
 - [Roles and policies API](../api/roles-and-policies.md): the endpoints.
 - [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068): moving from the old permission model.
 
+## The rules in short
+
+1. **Nothing is allowed unless a role allows it.** A role's `Deny` limits that role only; your permissions are the sum of what each of your roles allows.
+2. **Giving someone a role needs `roles:assign` for that role.** You do not need the permissions inside it.
+3. **Acting as someone takes more.** To reset a user's password, mint a key or configure an agent, you must hold, or be able to assign, every role that account holds.
+4. **A few actions amount to full access.** Grant `roles:write`, unscoped `roles:assign`, `settings.sso:write` and `settings.security:write` only to people you would trust with everything.
+
 ## Concepts
 
 | Term | Meaning |
 |---|---|
-| **Principal** | Who is asking: a **user** or an **agent** (a global agent, or a project agent acting as a project member). |
+| **Account** (principal) | Who is asking: a **user**, an **agent** (a global agent, or a project agent acting as a project member) or a **service account** (for integrations and CI). The rules are the same for all three. |
 | **Action** | What they want to do, written `domain:verb`, for example `tasks:write`. |
 | **Resource** | What they want to do it to, a path such as `project/<id>/task/<id>`. |
 | **Policy** | A JSON document of *statements*. Each statement has an `effect` (`Allow` or `Deny`), `actions`, `resources` and optional `conditions`. |
@@ -22,7 +29,7 @@ Key rules:
 
 - A principal can hold **any number of roles**. Their statements are combined.
 - **Nothing is allowed by default.** A request needs a matching `Allow`.
-- **An explicit `Deny` always wins**, whatever else allows the request.
+- **A `Deny` wins inside its own role only.** A role allows a request when an `Allow` matches and none of its `Deny` statements does; a principal is allowed what any of its roles allows.
 - **Role names mean nothing.** Calling a role `ADMIN` grants nothing; only its policy counts. The `role` value in a login token is a display hint and is never used to decide access.
 - Edits take effect on the principal's **next request**.
 
@@ -50,7 +57,7 @@ Key rules:
 ## How a request is decided
 
 ```text
-request (user or agent, API key or JWT)
+request (user, agent or service account; API key or session)
    |
    v
 authentication  ----- no/invalid credentials -----------------> 401
@@ -66,8 +73,9 @@ evaluator (iam.Evaluate)
         project-scoped: resources intersected with project/<id>
    2. keep statements whose action AND resource match
       and whose conditions all hold
-   3. any matching Deny ----------------------------------------> refused
-   4. else any matching Allow ----------------------------------> allowed
+   3. role by role: a role allows the request when it has a
+      matching Allow and no matching Deny
+   4. any role allows it ---------------------------------------> allowed
    5. else (default deny) --------------------------------------> refused
    fail closed: unknown action, malformed stored policy,
    store or attribute-loader error ----------------------------> refused
@@ -82,10 +90,8 @@ flowchart TD
     B -- no --> X1[401]
     B -- yes --> C[Route gate: actions + resource]
     C --> D[Collect attachments<br/>project-scoped ones are narrowed to their project]
-    D --> E{Any matching Deny?}
-    E -- yes --> X2[403 explicit deny]
-    E -- no --> F{Any matching Allow?}
-    F -- no --> X3[403 default deny]
+    D --> F{Any role with a matching Allow<br/>and no matching Deny?}
+    F -- no --> X3[403]
     F -- yes --> G[Handler runs]
     G --> H[List endpoints: caller's scope applied inside the SQL query]
 ```
@@ -97,6 +103,38 @@ A few consequences worth knowing:
 - Creating or moving something is judged on the attributes the request carries, and an update that changes an attribute must be allowed on both the old and the new value.
 - A named action granted on a platform resource (for example `projects:write` on `project`) does **not** open the inside of any project. Only `*` on `*`, or statements on `project/...`, reach inside projects.
 
+## Acting as another account
+
+Whoever can act as an account can use its roles. So the operations below need their own action **and control of the account**:
+
+| Account | Needs control to |
+|---|---|
+| User | reset the password, change the email address |
+| Agent | change its settings, MCP servers, skills, env vars or Git triggers; create its API key or bridge token |
+| Service account | create an API key |
+
+**You control an account when, for every role it holds in every project, you can do one of these:**
+
+- the role is assigned to you there (or platform-wide);
+- your other roles allow everything it allows. Each permission must be covered by one of your roles without a condition, and without a `Deny` in that same role that touches it;
+- you may `roles:assign` it there.
+
+You always control your own account, and an account with no roles needs nothing extra. Looking at an account, deleting it or revoking its keys does not need control.
+
+**Creating a user or a global agent** works the same way: it starts with the default role, and you choose its password or prompt, so you must hold the default role or be able to assign it.
+
+Examples:
+
+| You have | Target | Result |
+|---|---|---|
+| `users:write`, plus the default role | a user holding only the default role | You can reset the password. |
+| `users:write`, plus the default role | a `SUPER_ADMIN` | Refused: you neither hold nor may assign that role. |
+| the project's `Editor` role | an agent holding `Editor` in that project | You can configure it. |
+| the project's `Editor` role | an agent holding that project's `Admin` | Refused. |
+| `ADMIN` only | a new global agent (default role `USER`) | Refused: `ADMIN` does not cover everything `USER` allows. Hold `USER` as well. |
+
+**Using an agent is different from configuring it.** Anyone who may chat with an agent can ask it to do whatever its own roles allow, including things they cannot do themselves. Give agents narrow roles, and limit who may use a powerful one with [a `Deny` or a resource-scoped role](roles-and-policies.md#restrict-an-agent).
+
 ## Actions reference
 
 `domain:verb`. `*` matches every action and `domain:*` every action of a domain; no other wildcard form exists. An action that is not in the registry is rejected when a role is saved. The live list is `GET /roles/actions`.
@@ -104,7 +142,7 @@ A few consequences worth knowing:
 | Domain | Action | Meaning |
 |---|---|---|
 | `users` | `users:read` | List and view user accounts. |
-| | `users:write` | Create and edit users, including resetting any user's password. **Root-equivalent.** |
+| | `users:write` | Create and edit users. Creating one, changing an email and resetting a password also need [control](#acting-as-another-account). |
 | | `users:delete` | Delete user accounts. |
 | `roles` | `roles:read` | View roles and their policies. |
 | | `roles:write` | Create, edit and delete roles; choose the default role. **Root-equivalent.** |
@@ -189,10 +227,11 @@ Condition keys are *declared attributes* (`GET /roles/attribute-schema`). A key 
 | Key | Applies to | Multi-valued | Value |
 |---|---|---|---|
 | `principal.id` | any | no | The caller's id. |
-| `principal.type` | any | no | `user` or `agent`. |
+| `principal.type` | any | no | `user`, `agent` or `service_account`. |
 | `resource.id` | any | no | The id of the resource being accessed. |
 | `task.sprint_id` | task | no | The task's sprint. |
 | `task.status_id` | task | no | The task's status. |
+| `task.status_category` | task | no | The category of the task's status, for example `refinement`. |
 | `task.type_id` | task | no | The task's type. |
 | `task.assignee_id` | task | yes | The task's assignees (users or agents). |
 | `view.sprint_id` | view | no | The sprint a view belongs to; absent for backlog and timeline views. |
@@ -224,7 +263,7 @@ Paca ships these roles. Startup creates any that is missing and **resets** an ex
 | Role | Kind | Policy |
 |---|---|---|
 | `SUPER_ADMIN` | Platform, system | `*` on `*`. The only role seeded with the root-equivalent actions. |
-| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities, general files and initiatives (`initiative/*`); read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It cannot create, edit or delete users, define or assign workspace roles, or hold the root-equivalent `service_accounts:write`, `settings.sso:write` and `settings.security:write`, any of which would undo those limits; those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
+| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities, general files and initiatives (`initiative/*`); read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It cannot create, edit or delete users, define or assign workspace roles, or hold `service_accounts:write`, `settings.sso:write` and `settings.security:write` (the last two are root-equivalent and would undo those limits); those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
 | `USER` | Platform, system, **default** | `users:read` on the platform roots. Every new user and new global agent starts with the default role. |
 | `Admin` | Project, system | `projects:read` on the project and `*` on `project/<id>/*`. |
 | `Editor` | Project | `projects:read` on the project; read/write on agents, annotations (including resolve), conversations, docs, environments (including connect), sprints, tasks, views and workflows, plus `project.members:read`, on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
@@ -238,6 +277,7 @@ Exactly one platform role is the **default**; it cannot be deleted and cannot be
 ## Guard rails
 
 - **Defining roles needs only `roles:write`.** You can save a role, or make it the default, without holding what it grants (the same trust model as assigning below), so `roles:write` is root-equivalent. A project's own role must name only that project (`422 ROLE_POLICY_INVALID` otherwise).
+- **Acting as an account needs control of it.** See [Acting as another account](#acting-as-another-account).
 - **Assigning works like `iam:PassRole`.** To attach or detach a role you need `roles:assign` on the resource of that role (`role/<roleId>` platform-wide, `project/<projectId>/role/<roleId>` inside a project). You do **not** need to hold what the role grants, so a project `Admin` can give a member any role inside the project, and `roles:assign` on `*` is root-equivalent. Scope it with resources: see [Roles and policies](roles-and-policies.md#let-people-assign-roles-rolesassign).
 - **Last full access.** A change that would leave no platform-wide unconditional `*` on `*` attachment is refused with `409 ROLE_LAST_FULL_ACCESS` ("This would leave nobody with full access."). A workspace that never had such a holder is not blocked.
 - **Default role.** Exactly one, undeletable, never a template.
@@ -288,22 +328,32 @@ Plugin manifests declare authorization with `requireActions` and IAM actions; `c
 
 ## Upgrade notes
 
+**Check these when upgrading to the release with account control:**
+
+- **`Deny` now limits only its own role.** A role that contains only `Deny` statements does nothing, so anyone restricted by one regains access. Move each such `Deny` into every role that grants the access.
+- `users:write` alone no longer resets the password or changes the email of an account whose roles you neither hold nor may assign.
+- `agents:write` or `service_accounts:write` alone no longer configures, or mints a key for, such an account.
+- Creating a user or a global agent needs the default role, held or assignable.
+
+### From the old permission model
+
 Upgrading from the old flat-permission model is a breaking release with one-way migrations `000064` to `000068` (**back up first**). Roles, project roles, memberships and plugin manifests are converted and checked automatically before the migration commits.
 
-**Restricted agents and environments are not migrated.** After the upgrade they are open to everyone their roles allow until an administrator recreates each restriction with a `Deny` role (see [Restrict an agent](roles-and-policies.md#restrict-an-agent)). The migration logs how many it left behind. The legacy tables stay in the database, unread, so you can look up who had access. Read the [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068) before upgrading.
+**Restricted agents and environments are not migrated.** After the upgrade they are open to everyone their roles allow until an administrator adds a `Deny` to each role that grants the access (see [Restrict an agent](roles-and-policies.md#restrict-an-agent)). The migration logs how many it left behind. The legacy tables stay in the database, unread, so you can look up who had access. Read the [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068) before upgrading.
 
 ## Cheat sheet
 
 1. Default deny: no matching `Allow`, no access.
-2. A matching `Deny` beats every `Allow`.
+2. A matching `Deny` beats the `Allow`s of the same role. Permissions add up across roles.
 3. Actions are `domain:verb`; wildcards are `*` and `domain:*` only.
 4. Resources are paths; mid-path `*` is one segment, trailing `*` is everything below (and the parent).
 5. A project-scoped attachment only ever acts inside its project.
 6. A project-owned role may name only its own project; a template (`project/*` only) attaches per project only.
 7. Conditions use declared attributes; all must hold; missing attribute: positive false, negated true.
 8. Built-in roles are editable, not deletable; startup resets them to the shipped policy, so put custom policies in a role with another name.
-9. You cannot save a role granting what you do not hold; assigning a role needs `roles:assign` on that role's resource (PassRole style), and the last full-access holder cannot be removed.
-10. Use Simulate (`POST /roles/simulate`) before you save a policy you are unsure about.
+9. Saving a role needs `roles:write`, assigning one needs `roles:assign` on that role (PassRole style); neither asks you to hold what it grants. The last full-access holder cannot be removed.
+10. Acting as an account needs control of it: every role it holds must be one you hold or may assign.
+11. Use Simulate (`POST /roles/simulate`) before you save a policy you are unsure about.
 
 ## Troubleshooting and FAQ
 
@@ -320,12 +370,13 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 |---|---|
 | `422 ROLE_NOT_ATTACHABLE` ("role is not attachable") | You tried to attach a project template (all resources `project/*`) platform-wide or make it the default, or attach a project-owned role outside its project. Attach it per project, or write a workspace role that names specific projects. |
 | `422 ROLE_POLICY_INVALID` ("policy is not valid") | See the `issues` list; each has a `path`. Typical: `unknown action` (typo, or the plugin that defines it is not installed), `invalid resource ...: empty segment` or `unknown root`, a condition key that fits none of the statement's resources, an unknown operator, unknown fields. On a project's Roles page, `statements[i].resources[j]` means the resource is outside the project. |
+| `403` resetting a password, creating a key, configuring an agent or creating a user although you have the action | You do not [control](#acting-as-another-account) the account: it holds (or would start with) a role you neither hold nor may assign. |
 | `403` when saving or attaching a role | You lack `roles:write` (saving) or `roles:assign` on the role's resource (attaching). What the role grants is not checked. |
 | `409 ROLE_LAST_FULL_ACCESS` | The change would remove the last platform-wide `*` on `*`. Attach another full-access role first. |
 | `409 ROLE_IS_SYSTEM` / `ROLE_IS_DEFAULT` | Built-in roles and the default role cannot be deleted. Make another role the default first. |
 | `400 ROLE_REQUIRED` | A project member or project agent needs at least one role. |
 | `403 PROJECT_MEMBERSHIP_REQUIRED` | You hold the action's permission (for example through a workspace-wide role such as `SUPER_ADMIN`) but your account is not an active member of the project, and the action records a member identity: chat sessions, conversations, task and doc comments, assignees. Add yourself to the project, then retry. |
-| A member sees an empty project | No role is attached to them in that project, or only `Deny` roles. |
-| A `Deny` seems ignored | It must be attached to *that* principal and its resources must name the thing (`project/<id>/agent/<agentId>`). |
+| A member sees an empty project | No role is attached to them in that project, or none of their roles allows anything there. |
+| A `Deny` seems ignored | Another of the principal's roles allows the same thing; a `Deny` limits only its own role. Its resources must also name the thing (`project/<id>/agent/<agentId>`). |
 | A task-limited role cannot create tasks | Creates are judged on the request's attributes; the request must carry a value the condition accepts (for a sprint-limited role, the sprint). |
 | An admin cannot edit roles | `ADMIN` holds `roles:read` only. `roles:write` and `roles:assign` are root-equivalent and are seeded only on `SUPER_ADMIN`. |

@@ -309,7 +309,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		MFA:                 handler.NewMFAHandler(mfaService, userRepo),
 		User:                handler.NewUserHandler(userService),
 		Role:                handler.NewRoleHandler(roleService),
-		RoleAttachments:     httpmw.NewRoleServiceAttachments(roleService),
+		Roles:               roleRepo,
 		Project: handler.NewProjectHandler(projectService, authorizer,
 			// Same Jev wiring as bootstrap/app.go (nil encryptor: keys are
 			// stored as plaintext, as on an instance without ENCRYPTION_KEY),
@@ -319,6 +319,9 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			handler.WithProjectJevHTTPClient(&http.Client{Timeout: 10 * time.Second})),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskAssignedProjectService(projectService),
+			// As in bootstrap/app.go: without it task lists would not be narrowed
+			// to what the caller may read.
+			handler.WithTaskListScoper(authorizer),
 			// Records which fields a human explicitly set, so the Jev
 			// autofill consumer never overwrites them — as in bootstrap/app.go.
 			handler.WithTaskAutofillRepository(taskRepo)),

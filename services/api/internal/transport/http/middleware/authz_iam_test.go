@@ -28,7 +28,13 @@ func (s *fakeIAMStore) ListGrants(_ context.Context, p iam.Principal) ([]iam.Gra
 	if s.err != nil {
 		return nil, s.err
 	}
-	return s.grants[p], nil
+	// By id alone, as the Store contract requires.
+	for k, grants := range s.grants {
+		if k.ID == p.ID {
+			return grants, nil
+		}
+	}
+	return nil, nil
 }
 
 func newFakeIAM(store *fakeIAMStore) *iam.Authorizer {
@@ -186,7 +192,7 @@ func TestRequireActions_AllMustPass(t *testing.T) {
 }
 
 // A Deny on one environment carves one environment
-// out of a broad project Allow; the resource-aware gate is what makes it bite.
+// out of a broad project Allow in the same role; the resource-aware gate is what makes it bite.
 func TestRequireAction_DenyOnOneEnvironment(t *testing.T) {
 	projectID, locked, open := uuid.New(), uuid.New(), uuid.New()
 	userID := uuid.New()
@@ -194,11 +200,10 @@ func TestRequireAction_DenyOnOneEnvironment(t *testing.T) {
 	p := "project/" + projectID.String()
 	member := projectGrant(projectID.String(), iam.Statement{
 		Effect: iam.EffectAllow, Actions: []string{"environments:*"}, Resources: []string{p + "/*"},
-	})
-	denyLocked := projectGrant(projectID.String(), iam.Statement{
+	}, iam.Statement{
 		Effect: iam.EffectDeny, Actions: []string{"environments:connect"}, Resources: []string{p + "/environment/" + locked.String() + "/*"},
 	})
-	a := newFakeIAM(&fakeIAMStore{grants: map[iam.Principal][]iam.Grant{user: {member, denyLocked}}})
+	a := newFakeIAM(&fakeIAMStore{grants: map[iam.Principal][]iam.Grant{user: {member}}})
 	gate := RequireAction(a, "environments:connect", ProjectChildResource("projectId", "environment", "environmentId"))
 	pattern := "/projects/{projectId}/environments/{environmentId}"
 

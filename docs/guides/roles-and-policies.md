@@ -1,8 +1,8 @@
 # Roles and policies
 
-Paca controls who can do what with **roles**. A role is a JSON *policy*: a list of statements that allow or deny *actions* on *resources*, optionally under *conditions*. The model is the same as AWS IAM. This guide covers the policy format, the web editor and worked examples. For a one-page overview of the whole model see [IAM authorization](iam-authorization.md). For how the API enforces it see [Authorization architecture](../architecture/authorization.md); for the endpoints see [Roles and policies API](../api/roles-and-policies.md).
+Paca controls who can do what with **roles**. A role is a JSON *policy*: a list of statements that allow or deny *actions* on *resources*, optionally under *conditions*. The model is the same as AWS IAM. This guide covers the policy format, the web editor and worked examples. Start with [IAM authorization](iam-authorization.md) for the whole model, including [who may act as another account](iam-authorization.md#acting-as-another-account). For how the API enforces it see [Authorization architecture](../architecture/authorization.md); for the endpoints see [Roles and policies API](../api/roles-and-policies.md).
 
-> Upgrading from an earlier release? Roles and project roles were converted automatically, but **restricted agents and environments were not**: they are open to everyone who can see the project until you recreate the restriction with a `Deny` role (see [Restrict an agent](#restrict-an-agent)). Read [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068) first, and **back up your database before upgrading**.
+> Upgrading from an earlier release? Roles and project roles were converted automatically, but **restricted agents and environments were not**: they are open to everyone who can see the project until you add a `Deny` to the roles that grant access (see [Restrict an agent](#restrict-an-agent)). Read [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068) first, and **back up your database before upgrading**.
 
 ## The basics
 
@@ -14,7 +14,7 @@ Paca controls who can do what with **roles**. A role is a JSON *policy*: a list 
   - A role **owned by one project** (created on that project's Roles page) may only name resources inside that project: `project/<projectId>` or `project/<projectId>/...`. Anything else (`*`, `project/*`, another project, `user/*`) is rejected with `ROLE_POLICY_INVALID` and an issue at `statements[i].resources[j]`. It can only be attached inside that project. The project role editor writes `project/<projectId>/*` for you.
   - A **workspace role** (Administration, Roles) may name any resource: `*`, one project (`project/<id>/*`), several projects, or all of them (`project/*`). A workspace role that names specific projects can be attached platform-wide, and then reaches exactly those projects.
   - A **project template** is a workspace role whose resources *all* have a wildcard project segment (`project/*`, `project/*/task/*`). It is reusable: attach it to different members in different projects and it only works in each one. Because it would grant its powers in every project, it can only be attached per project: attaching it platform-wide, or making it the default role, is refused with `ROLE_NOT_ATTACHABLE`, and the Administration role pickers do not offer it. The Administration role dialog edits a template with the project permission list and keeps `project/*`.
-- **Default deny, explicit deny wins.** Nothing is allowed unless a statement allows it. If any statement *denies* the request, it is refused, even when other statements allow it.
+- **Default deny; a `Deny` limits only its own role.** Nothing is allowed unless a statement allows it. Each role is judged on its own: it allows a request when one of its `Allow` statements matches and none of its `Deny` statements does. What you may do is everything any of your roles allows, so a `Deny` never takes away what another role gives.
 - **Role names mean nothing.** Only the policy counts. Edits apply on the next request.
 - **A project member with no role sees nothing** in the project.
 
@@ -74,7 +74,7 @@ Unknown fields are rejected.
 | `plugins` | `read` `write` | Plugins |
 | _plugin namespace_ | defined by each plugin | See [Plugin actions](#plugin-actions) |
 
-`roles:write`, `roles:assign`, `settings.sso:write`, `settings.security:write` and `users:write` are **root-equivalent**: whoever holds one can give themselves everything. Grant them only to people you would trust as `SUPER_ADMIN`. The exception is `roles:assign` when you scope it with resources to specific roles: see [Let people assign roles](#let-people-assign-roles-rolesassign). The live list is always `GET /roles/actions`, which is also what the JSON editor autocompletes.
+`roles:write`, `roles:assign`, `settings.sso:write` and `settings.security:write` are **root-equivalent**: whoever holds one can give themselves everything. Grant them only to people you would trust as `SUPER_ADMIN`. The exception is `roles:assign` when you scope it with resources to specific roles: see [Let people assign roles](#let-people-assign-roles-rolesassign). The live list is always `GET /roles/actions`, which is also what the JSON editor autocompletes.
 
 ### Resources
 
@@ -180,6 +180,8 @@ Which roles a person may assign is decided by the *resource* of their `roles:ass
 | `project/<projectId>/role/*` | any role inside project P |
 | `*` | everything (root-equivalent) |
 
+`roles:assign` also counts towards [controlling an account](iam-authorization.md#acting-as-another-account): a support role with `users:write` that may assign a role can also reset the password of the people who hold it.
+
 Changing a project member's roles needs only `roles:assign`. Adding a member or creating a project agent also needs its own gate (`project.members:write` / `agents:write`), and a global agent's roles need `agents:write` on the agent. See the three examples at the end of the worked examples below.
 
 ## Worked examples
@@ -261,12 +263,14 @@ Attach it platform-wide or to the member in that project: both give the same res
 
 ### Restrict an agent
 
-Keep one agent away from everybody who holds this role. Create a role with a `Deny` and attach it to the people who should not use the agent. A Deny beats any Allow they have from other roles.
+A `Deny` only limits the role it is written in, so a separate "restriction role" does nothing. Add the `Deny` to **every role that gives the people concerned access to the agent** (for example a copy of `Editor`). For a project role, the full access and the exception sit together:
 
 ```json
 {
   "version": "2026-10-01",
   "statements": [
+    { "sid": "ReadProject", "effect": "Allow", "actions": ["projects:read"], "resources": ["project/PROJECT_ID"] },
+    { "sid": "Work", "effect": "Allow", "actions": ["*"], "resources": ["project/PROJECT_ID/*"] },
     {
       "sid": "NoSalesBot",
       "effect": "Deny",
@@ -277,33 +281,23 @@ Keep one agent away from everybody who holds this role. Create a role with a `De
 }
 ```
 
-The agent disappears from their agent list and its chats (and configuration) are refused. This replaces the old *restricted access* setting, which is **not migrated** on upgrade: an agent or environment that was restricted before the upgrade is open until you create a Deny like this one. To make an agent usable by only a few people instead, attach this Deny to the whole team and exempt the allowed users with a condition:
+The agent disappears from their agent list and its chats and configuration are refused, unless another of their roles allows it. To make an agent usable by only a few people, exempt them with a condition on the `Deny`:
 
 ```json
-{
-  "version": "2026-10-01",
-  "statements": [
-    {
-      "sid": "OnlyThese",
-      "effect": "Deny",
-      "actions": ["agents:*", "conversations:*"],
-      "resources": ["project/PROJECT_ID/agent/AGENT_ID/*"],
-      "conditions": { "NotIn": { "principal.id": ["USER_ID_1", "USER_ID_2"] } }
-    }
-  ]
-}
+"conditions": { "NotIn": { "principal.id": ["USER_ID_1", "USER_ID_2"] } }
 ```
 
-Use this form to recreate a formerly restricted agent: list the users and agents that had been granted access in `NotIn`, and attach the role to every member of the project (the old grant lists remain in the `agent_access_grants` and `environment_access_grants` tables until a later migration drops them). Environments work the same way, see [Deny production environments](#deny-production-environments).
+The old *restricted access* setting is **not migrated** on upgrade: a restricted agent or environment is open until the roles that grant access carry such a `Deny` (the old grant lists remain in the `agent_access_grants` and `environment_access_grants` tables until a later migration drops them). The built-in `SUPER_ADMIN` allows everything and cannot be restricted this way. Environments work the same way, see [Deny production environments](#deny-production-environments).
 
 ### Keep agents out of drafts
 
-The `Analyst` role cannot move a task out of Refinement, but agents with `Editor` can. To stop every agent except your analysts from touching draft tasks, attach this role to those agents. `ANALYST_AGENT_ID` is the account id of an analyst agent; list several to exempt more:
+The `Analyst` role cannot move a task out of Refinement, but agents with `Editor` can. To stop agents other than your analysts from touching draft tasks, add this statement to the role that lets them write tasks. `ANALYST_AGENT_ID` is the account id of an analyst agent; list several to exempt more:
 
 ```json
 {
   "version": "2026-10-01",
   "statements": [
+    { "sid": "Tasks", "effect": "Allow", "actions": ["tasks:*"], "resources": ["project/PROJECT_ID/*"] },
     {
       "sid": "AgentsCannotLeaveRefinement",
       "effect": "Deny",
@@ -322,12 +316,13 @@ Every condition in a statement must hold, and a change is checked against the ta
 
 ### Deny production environments
 
-Environments are denied by id (there is no "production" flag). List the production environments and deny what you want blocked. Here, no shell and no changes:
+Environments are denied by id (there is no "production" flag). Add the statement to every role that grants access to them. Here, no shell and no changes:
 
 ```json
 {
   "version": "2026-10-01",
   "statements": [
+    { "sid": "Environments", "effect": "Allow", "actions": ["environments:*"], "resources": ["project/PROJECT_ID/*"] },
     {
       "sid": "NoProduction",
       "effect": "Deny",
@@ -347,6 +342,7 @@ Use `"actions": ["environments:*"]` to hide them completely. You can also deny b
 {
   "version": "2026-10-01",
   "statements": [
+    { "effect": "Allow", "actions": ["environments:*"], "resources": ["project/*"] },
     {
       "effect": "Deny",
       "actions": ["environments:connect"],
@@ -518,5 +514,5 @@ In the Advanced editor, **Simulate** asks "would this request be allowed?" for a
 | `422 ROLE_POLICY_INVALID` saving a project role | The policy names a resource outside the project. |
 | `403` assigning (or removing) a role | You need `roles:assign` on that role's resource (`role/<id>`, or `project/<projectId>/role/<id>` inside a project) for every role the request adds or removes. Adding a project member additionally needs `project.members:write`, and creating a project agent `agents:write`. |
 | `409 ROLE_LAST_FULL_ACCESS` | The change would remove the last platform-wide full-access assignment. Attach another full-access role first. |
-| A member sees an empty project | They have no role attached in that project, or only Deny roles. |
-| A member sees the project but a Deny role does not seem to apply | The role must be attached to *that person*, and its resources must name the thing (`.../agent/<id>/*`). |
+| A member sees an empty project | They have no role attached in that project, or none of their roles allows anything there. |
+| A `Deny` does not seem to apply | Another of their roles allows the same thing. A `Deny` limits only the role it is in, so put it in every role that grants the access. |

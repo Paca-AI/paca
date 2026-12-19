@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
@@ -21,25 +20,17 @@ type fakeAttachments struct {
 	calls int
 }
 
-func (f *fakeAttachments) UserRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+func (f *fakeAttachments) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
 	f.calls++
 	return f.held, f.err
 }
 
-func (f *fakeAttachments) AgentRoleIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
-	return f.UserRoleIDs(ctx, id)
-}
-
-func (f *fakeAttachments) ServiceAccountRoleIDs(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
-	return f.UserRoleIDs(ctx, id)
-}
-
 func (f *fakeAttachments) MemberRoleIDs(ctx context.Context, _, id uuid.UUID) ([]uuid.UUID, error) {
-	return f.UserRoleIDs(ctx, id)
+	return f.AccountRoleIDs(ctx, id)
 }
 
-func (f *fakeAttachments) ProjectAgentRoleIDs(ctx context.Context, _, id uuid.UUID) ([]uuid.UUID, error) {
-	return f.UserRoleIDs(ctx, id)
+func (f *fakeAttachments) DefaultRole(context.Context) (iam.Grant, error) {
+	return iam.Grant{}, f.err
 }
 
 func idsBody(ids ...uuid.UUID) string {
@@ -107,7 +98,7 @@ func TestRequireAssignRoles_PlatformScope(t *testing.T) {
 			if lookup == nil {
 				lookup = &fakeAttachments{held: tc.held}
 			}
-			gate := RequireAssignRoles(newFakeIAM(store), UserRolesTarget(lookup, "userId"))
+			gate := RequireAssignRoles(newFakeIAM(store), AccountRolesTarget(lookup, "userId"))
 			rec, seen := serveChat(t, "/users/{userId}/roles", "/users/"+target.String()+"/roles", tc.body, asCaller(userID, uuid.Nil), gate)
 			if rec.Code != tc.want {
 				t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
@@ -125,32 +116,32 @@ func TestRequireAssignRoles_FailsClosedWhenNotWired(t *testing.T) {
 	store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{{Type: "user", ID: userID.String()}: assignGrant("*")}}
 	// no lookup
 	rec, _ := serveChat(t, "/u/{userId}", "/u/"+uuid.NewString(), idsBody(a), asCaller(userID, uuid.Nil),
-		RequireAssignRoles(newFakeIAM(store), UserRolesTarget(nil, "userId")))
+		RequireAssignRoles(newFakeIAM(store), AccountRolesTarget(nil, "userId")))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("no lookup: %d", rec.Code)
 	}
 	// no authorizer
 	rec, _ = serveChat(t, "/u/{userId}", "/u/"+uuid.NewString(), idsBody(a), asCaller(userID, uuid.Nil),
-		RequireAssignRoles(nil, UserRolesTarget(&fakeAttachments{}, "userId")))
+		RequireAssignRoles(nil, AccountRolesTarget(&fakeAttachments{}, "userId")))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("no authorizer: %d", rec.Code)
 	}
 	// unauthenticated
 	rec, _ = serveChat(t, "/u/{userId}", "/u/"+uuid.NewString(), idsBody(a),
-		RequireAssignRoles(newFakeIAM(store), UserRolesTarget(&fakeAttachments{}, "userId")))
+		RequireAssignRoles(newFakeIAM(store), AccountRolesTarget(&fakeAttachments{}, "userId")))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated: %d", rec.Code)
 	}
 	// malformed target id
 	rec, _ = serveChat(t, "/u/{userId}", "/u/nope", idsBody(a), asCaller(userID, uuid.Nil),
-		RequireAssignRoles(newFakeIAM(store), UserRolesTarget(&fakeAttachments{}, "userId")))
+		RequireAssignRoles(newFakeIAM(store), AccountRolesTarget(&fakeAttachments{}, "userId")))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad target id: %d", rec.Code)
 	}
 	// oversized body
 	big := `{"role_ids":[],"pad":"` + strings.Repeat("x", maxPeekBody) + `"}`
 	rec, _ = serveChat(t, "/u/{userId}", "/u/"+uuid.NewString(), big, asCaller(userID, uuid.Nil),
-		RequireAssignRoles(newFakeIAM(store), UserRolesTarget(&fakeAttachments{}, "userId")))
+		RequireAssignRoles(newFakeIAM(store), AccountRolesTarget(&fakeAttachments{}, "userId")))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("oversized body: %d", rec.Code)
 	}
@@ -162,7 +153,7 @@ func TestRequireAssignRoles_AgentCallerIsJudgedAsTheAgent(t *testing.T) {
 	store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{
 		{Type: "user", ID: userID.String()}: assignGrant("*"), // the bot user behind the key
 	}}
-	gate := RequireAssignRoles(newFakeIAM(store), UserRolesTarget(&fakeAttachments{}, "userId"))
+	gate := RequireAssignRoles(newFakeIAM(store), AccountRolesTarget(&fakeAttachments{}, "userId"))
 	run := func() int {
 		rec, _ := serveChat(t, "/u/{userId}", "/u/"+uuid.NewString(), idsBody(a), asCaller(userID, agentID), gate)
 		return rec.Code
@@ -276,157 +267,9 @@ func TestRequireAssignRoles_ShippedProjectRoles(t *testing.T) {
 	}
 }
 
-func TestRoleServiceAttachments(t *testing.T) {
-	r1, r2 := uuid.New(), uuid.New()
-	svc := &fakeRoleService{roles: []*roledom.Role{{ID: r1}, {ID: r2}}}
-	l := NewRoleServiceAttachments(svc)
-	ctx := t.Context()
-	for name, f := range map[string]func() ([]uuid.UUID, error){
-		"user":          func() ([]uuid.UUID, error) { return l.UserRoleIDs(ctx, uuid.New()) },
-		"agent":         func() ([]uuid.UUID, error) { return l.AgentRoleIDs(ctx, uuid.New()) },
-		"member":        func() ([]uuid.UUID, error) { return l.MemberRoleIDs(ctx, uuid.New(), uuid.New()) },
-		"project agent": func() ([]uuid.UUID, error) { return l.ProjectAgentRoleIDs(ctx, uuid.New(), uuid.New()) },
-	} {
-		got, err := f()
-		if err != nil || len(got) != 2 || got[0] != r1 || got[1] != r2 {
-			t.Errorf("%s: %v, %v", name, got, err)
-		}
-	}
-	// a missing target holds nothing (the handler answers 404)
-	for _, e := range []error{roledom.ErrUserNotFound, roledom.ErrAgentNotFound, roledom.ErrMemberNotFound, roledom.ErrProjectNotFound} {
-		svc.err = e
-		got, err := l.UserRoleIDs(ctx, uuid.New())
-		if err != nil || len(got) != 0 {
-			t.Errorf("%v: %v, %v", e, got, err)
-		}
-	}
-	svc.err = errors.New("db")
-	if _, err := l.MemberRoleIDs(ctx, uuid.New(), uuid.New()); err == nil {
-		t.Error("a real failure must be returned")
-	}
-}
-
-type fakeRoleService struct {
-	roles []*roledom.Role
-	err   error
-}
-
-func (f *fakeRoleService) ListUserRoles(context.Context, uuid.UUID) ([]*roledom.Role, error) {
-	return f.roles, f.err
-}
-
-func (f *fakeRoleService) ListAgentRoles(context.Context, uuid.UUID) ([]*roledom.Role, error) {
-	return f.roles, f.err
-}
-
-func (f *fakeRoleService) ListServiceAccountRoles(context.Context, uuid.UUID) ([]*roledom.Role, error) {
-	return f.roles, f.err
-}
-
-func (f *fakeRoleService) ListMemberRoles(context.Context, uuid.UUID, uuid.UUID) ([]*roledom.Role, error) {
-	return f.roles, f.err
-}
-
-func (f *fakeRoleService) ListProjectAgentRoles(context.Context, uuid.UUID, uuid.UUID) ([]*roledom.Role, error) {
-	return f.roles, f.err
-}
-
-func TestRequireHoldsTargetRoles(t *testing.T) {
-	a, b := uuid.New(), uuid.New()
-	cases := []struct {
-		name   string
-		grants []iam.Grant
-		held   []uuid.UUID
-		lookup *fakeAttachments
-		want   int
-	}{
-		{"target holding nothing needs no permission", nil, nil, nil, http.StatusNoContent},
-		{"caller may assign every held role", assignGrant("role/*"), []uuid.UUID{a, b}, nil, http.StatusNoContent},
-		{"caller may assign only one of two held roles", assignGrant("role/" + a.String()), []uuid.UUID{a, b}, nil, http.StatusForbidden},
-		{"caller without roles:assign is refused", []iam.Grant{platformGrant([]string{"service_accounts:write"}, []string{"*"})}, []uuid.UUID{a}, nil, http.StatusForbidden},
-		{"lookup failure is 500", assignGrant("*"), nil, &fakeAttachments{err: errors.New("db")}, http.StatusInternalServerError},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			userID := uuid.New()
-			store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{{Type: "user", ID: userID.String()}: tc.grants}}
-			lookup := tc.lookup
-			if lookup == nil {
-				lookup = &fakeAttachments{held: tc.held}
-			}
-			gate := RequireHoldsTargetRoles(newFakeIAM(store), ServiceAccountRolesTarget(lookup, "id"))
-			rec, _ := serveChat(t, "/sa/{id}/api-keys", "/sa/"+uuid.NewString()+"/api-keys", `{"name":"k"}`, asCaller(userID, uuid.Nil), gate)
-			if rec.Code != tc.want {
-				t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
-			}
-		})
-	}
-}
-
-// An ADMIN-like caller (agents:write, no roles:assign) must not mint a
-// credential for a global agent that holds a platform role.
-func TestRequireHoldsTargetRoles_GlobalAgent(t *testing.T) {
-	superAdmin := uuid.New()
-	cases := []struct {
-		name   string
-		grants []iam.Grant
-		held   []uuid.UUID
-		want   int
-	}{
-		{"agents:write alone cannot mint for a privileged agent", []iam.Grant{platformGrant([]string{"agents:write"}, []string{"*"})}, []uuid.UUID{superAdmin}, http.StatusForbidden},
-		{"roles:assign on the held role may mint", assignGrant("role/*"), []uuid.UUID{superAdmin}, http.StatusNoContent},
-		{"agent holding no platform roles (project agent) needs nothing more", []iam.Grant{platformGrant([]string{"agents:write"}, []string{"*"})}, nil, http.StatusNoContent},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			userID := uuid.New()
-			store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{{Type: "user", ID: userID.String()}: tc.grants}}
-			gate := RequireHoldsTargetRoles(newFakeIAM(store), AgentRolesTarget(&fakeAttachments{held: tc.held}, "agentId"))
-			rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+uuid.NewString()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), gate)
-			if rec.Code != tc.want {
-				t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
-			}
-		})
-	}
-}
-
-// A project agent's credential acts with its project roles, so the caller must
-// be allowed to assign each of them in that project: a platform-wide
-// roles:assign or one on another project's roles is not enough, and a project
-// Editor (no roles:assign) cannot mint for a project Admin agent (GHSA-ff88-f94w-7fqc).
-func TestRequireHoldsTargetRoles_ProjectAgent(t *testing.T) {
-	projectID, otherProject := uuid.New(), uuid.New()
-	adminRole := uuid.New()
-	projectGrant := func(project uuid.UUID) []iam.Grant {
-		return assignGrant("project/" + project.String() + "/role/*")
-	}
-	cases := []struct {
-		name   string
-		grants []iam.Grant
-		held   []uuid.UUID
-		want   int
-	}{
-		{"project Editor without roles:assign is refused", []iam.Grant{platformGrant([]string{"agents:write"}, []string{"*"})}, []uuid.UUID{adminRole}, http.StatusForbidden},
-		{"roles:assign inside the project may mint", projectGrant(projectID), []uuid.UUID{adminRole}, http.StatusNoContent},
-		{"roles:assign in another project is refused", projectGrant(otherProject), []uuid.UUID{adminRole}, http.StatusForbidden},
-		{"platform roles:assign on role/* does not reach project roles", assignGrant("role/*"), []uuid.UUID{adminRole}, http.StatusForbidden},
-		{"agent holding no project role needs nothing more", nil, nil, http.StatusNoContent},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			userID := uuid.New()
-			store := &fakeIAMStore{grants: map[iam.Principal][]iam.Grant{{Type: "user", ID: userID.String()}: tc.grants}}
-			gate := RequireHoldsTargetRoles(newFakeIAM(store), ProjectAgentRolesTarget(&fakeAttachments{held: tc.held}, "projectId", "agentId"))
-			path := "/projects/" + projectID.String() + "/agents/" + uuid.NewString() + "/mcp-agent-key"
-			rec, _ := serveChat(t, "/projects/{projectId}/agents/{agentId}/mcp-agent-key", path, `{}`, asCaller(userID, uuid.Nil), gate)
-			if rec.Code != tc.want {
-				t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
-			}
-		})
-	}
-}
-
-func TestRequireHoldsPrincipalRoles(t *testing.T) {
+// The credential routes use the one control gate, whatever kind of account the
+// key is for.
+func TestRequireControl_CredentialRoutes(t *testing.T) {
 	projA, projB := uuid.New(), uuid.New()
 	platRole, projARole, projBRole := uuid.New(), uuid.New(), uuid.New()
 
@@ -444,6 +287,7 @@ func TestRequireHoldsPrincipalRoles(t *testing.T) {
 			{"platform roles:assign on role/* is not enough for project role", assignGrant("role/*"), http.StatusForbidden},
 			{"roles:assign in another project is refused", assignGrant("project/" + projB.String() + "/role/*"), http.StatusForbidden},
 			{"roles:assign in target project is allowed", assignGrant("project/" + projA.String() + "/role/*"), http.StatusNoContent},
+			{"holding the same role in that project is allowed", []iam.Grant{{RoleID: projARole.String(), ProjectID: projA.String()}}, http.StatusNoContent},
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
@@ -452,7 +296,7 @@ func TestRequireHoldsPrincipalRoles(t *testing.T) {
 					{Type: "user", ID: userID.String()}: tc.grants,
 					targetPrincipal:                     targetGrants,
 				}}
-				gate := RequireHoldsPrincipalRoles(newFakeIAM(store), iam.PrincipalServiceAccount, "serviceAccountId")
+				gate := RequireControl(newFakeIAM(store), "serviceAccountId")
 				rec, _ := serveChat(t, "/sa/{serviceAccountId}/api-keys", "/sa/"+saID.String()+"/api-keys", `{"name":"k"}`, asCaller(userID, uuid.Nil), gate)
 				if rec.Code != tc.want {
 					t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
@@ -487,7 +331,7 @@ func TestRequireHoldsPrincipalRoles(t *testing.T) {
 					{Type: "user", ID: userID.String()}: tc.grants,
 					targetPrincipal:                     targetGrants,
 				}}
-				gate := RequireHoldsPrincipalRoles(newFakeIAM(store), iam.PrincipalAgent, "agentId")
+				gate := RequireControl(newFakeIAM(store), "agentId")
 				rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+agentID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), gate)
 				if rec.Code != tc.want {
 					t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
@@ -500,13 +344,13 @@ func TestRequireHoldsPrincipalRoles(t *testing.T) {
 		userID := uuid.New()
 		targetID := uuid.New()
 
-		nilGate := RequireHoldsPrincipalRoles(nil, iam.PrincipalAgent, "agentId")
+		nilGate := RequireControl(nil, "agentId")
 		rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+targetID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), nilGate)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("nil authorizer status = %d, want 500", rec.Code)
 		}
 
-		errGate := RequireHoldsPrincipalRoles(newFakeIAM(&fakeIAMStore{err: errors.New("db")}), iam.PrincipalAgent, "agentId")
+		errGate := RequireControl(newFakeIAM(&fakeIAMStore{err: errors.New("db")}), "agentId")
 		rec, _ = serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+targetID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), errGate)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("store error status = %d, want 500", rec.Code)

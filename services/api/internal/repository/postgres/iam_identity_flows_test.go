@@ -316,7 +316,7 @@ func TestFlow_RoleReplacementThroughTheRoleService(t *testing.T) {
 	if !e.can(a, "users:read", "user/x") || e.can(a, "users:write", "user/x") {
 		t.Fatal("precondition: a new user holds USER only")
 	}
-	if _, err := roles.ReplaceUserRoles(ctx, alice, []uuid.UUID{adminRole}, &creator); err != nil {
+	if _, err := roles.ReplaceAccountRoles(ctx, roledom.AccountUser, alice, []uuid.UUID{adminRole}, &creator); err != nil {
 		t.Fatal(err)
 	}
 	if !e.can(a, "users:write", "user/x") {
@@ -340,7 +340,7 @@ func TestFlow_RoleReplacementThroughTheRoleService(t *testing.T) {
 	if !e.can(ga, "users:read", "user/x") {
 		t.Error("the default role is not effective for the new global agent")
 	}
-	if _, err := roles.ReplaceAgentRoles(ctx, g.ID, []uuid.UUID{adminRole}, &creator); err != nil {
+	if _, err := roles.ReplaceAccountRoles(ctx, roledom.AccountAgent, g.ID, []uuid.UUID{adminRole}, &creator); err != nil {
 		t.Fatal(err)
 	}
 	if !e.can(ga, "users:write", "user/x") {

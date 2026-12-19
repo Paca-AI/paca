@@ -25,6 +25,14 @@ type SimulateInput struct {
 	Attributes map[string][]string
 }
 
+// Account kinds as accountdom.Kind spells them (that package imports this
+// one).
+const (
+	AccountUser           = "user"
+	AccountAgent          = "agent"
+	AccountServiceAccount = "service_account"
+)
+
 // Service defines the role and attachment use cases. It performs validation
 // and data-integrity checks only: who may call each use case is decided by
 // the route gates and guards in the HTTP middleware.
@@ -47,12 +55,11 @@ type Service interface {
 	// SetDefault makes a platform role the default and returns it.
 	SetDefault(ctx context.Context, id uuid.UUID) (*Role, error)
 
-	ListUserRoles(ctx context.Context, userID uuid.UUID) ([]*Role, error)
-	ReplaceUserRoles(ctx context.Context, userID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*Role, error)
-	ListAgentRoles(ctx context.Context, agentID uuid.UUID) ([]*Role, error)
-	ReplaceAgentRoles(ctx context.Context, agentID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*Role, error)
-	ListServiceAccountRoles(ctx context.Context, serviceAccountID uuid.UUID) ([]*Role, error)
-	ReplaceServiceAccountRoles(ctx context.Context, serviceAccountID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*Role, error)
+	// ListAccountRoles and ReplaceAccountRoles read and set the platform-wide
+	// roles of a user, global agent or service account; kind is one of the
+	// Account* constants and picks the not-found error.
+	ListAccountRoles(ctx context.Context, kind string, id uuid.UUID) ([]*Role, error)
+	ReplaceAccountRoles(ctx context.Context, kind string, id uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*Role, error)
 	ListMemberRoles(ctx context.Context, projectID, memberID uuid.UUID) ([]*Role, error)
 	ReplaceMemberRoles(ctx context.Context, projectID, memberID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) ([]*Role, error)
 

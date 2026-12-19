@@ -35,9 +35,9 @@ type guards struct {
 	// agentScopes tells whether a project agent is a global one.
 	agentScopes httpmw.AgentScopeLookup
 	sessionEnv  httpmw.SessionEnvironmentLookup
-	// roleAttachments backs the assignment gates (which roles a request adds
-	// and removes).
-	roleAttachments httpmw.RoleAttachmentLookup
+	// roles backs the account gates: the roles a request adds and removes, and
+	// the default role.
+	roles httpmw.RoleLookup
 	// members resolves the assignees a task request names to principal ids.
 	members httpmw.MemberPrincipalLookup
 	// taskNumbers resolves GET /tasks/by-number/{n} to the task it names.
@@ -51,7 +51,7 @@ type guards struct {
 func newGuards(deps Deps) guards {
 	return guards{
 		iam: deps.IAM, agentEnvs: deps.AgentEnvironments, agentScopes: deps.AgentScopes,
-		sessionEnv: deps.SessionEnvironments, roleAttachments: deps.RoleAttachments, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, fileAreas: deps.FileAreas,
+		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, fileAreas: deps.FileAreas,
 	}
 }
 
@@ -129,6 +129,9 @@ const (
 	resGlobalAgent           = "agent/{agentId}"
 	resServiceAccount        = "service_account/{serviceAccountId}"
 	resInitiative            = "initiative/{initiativeId}"
+	// resControl names the control gate (see Control).
+	resControl     = "every role the account in the URL holds"
+	resDefaultRole = "the default role"
 
 	// resAssignRoles / resAssignProjectRoles name the assignment gates: roles:assign
 	// is authorized on the resource of each role the request adds or removes.
@@ -369,7 +372,7 @@ func (g guards) ProjectRole(actions ...iam.Action) func(http.Handler) http.Handl
 // GlobalAgentRoles requires every action on one global agent
 // ("agent/{agentId}"). Reading an agent's roles needs roles:read and
 // agents:read on it; changing them needs agents:write on it plus the
-// AssignGlobalAgentRoles gate.
+// AssignRoles gate.
 func (g guards) GlobalAgentRoles(actions ...iam.Action) func(http.Handler) http.Handler {
 	return g.PlatformEntity("agent", "agentId", resGlobalAgent, actions...)
 }
@@ -380,55 +383,44 @@ func (g guards) ServiceAccount(actions ...iam.Action) func(http.Handler) http.Ha
 	return g.PlatformEntity("service_account", "serviceAccountId", resServiceAccount, actions...)
 }
 
-// AssignServiceAccountRoles is AssignUserRoles for
-// PUT /admin/service-accounts/{serviceAccountId}/roles.
-func (g guards) AssignServiceAccountRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignRoles, httpmw.RequireAssignRoles(g.iam, httpmw.ServiceAccountRolesTarget(g.roleAttachments, "serviceAccountId")))
+// The account gates. A user, an agent and a service account are all accounts,
+// so none of these asks which kind it has: idParam is the URL parameter holding
+// the account id.
+
+// Control gates whatever would let the caller act as the account: resetting its
+// password, minting a key or token for it, changing what it runs or sends data
+// to. Every role it holds, in any project, must be one the caller holds or may
+// assign (iam.Authorizer.Controls). Declare it after the route's action gate.
+func (g guards) Control(idParam string) func(http.Handler) http.Handler {
+	return markGate(resControl, httpmw.RequireControl(g.iam, idParam))
 }
 
-// HoldServiceAccountRoles is the gate of POST
-// /admin/service-accounts/{serviceAccountId}/api-keys: a key lets its holder act
-// as the service account, so the caller must be allowed to assign every role
-// (platform and project-scoped) the account holds.
-func (g guards) HoldServiceAccountRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignRoles, httpmw.RequireHoldsPrincipalRoles(g.iam, iam.PrincipalServiceAccount, "serviceAccountId"))
+// ControlForEmail is Control for a profile update, only when it sends an email,
+// which single sign-on can link accounts by. A rename needs no control.
+func (g guards) ControlForEmail(idParam string) func(http.Handler) http.Handler {
+	return markGate(resControl, httpmw.RequireControlForEmail(g.iam, idParam))
 }
 
-// HoldGlobalAgentRoles gates minting a credential that authenticates as an
-// agent (its MCP key or ACP bridge token): the caller must be allowed to
-// assign every active role (platform and project-scoped across all projects)
-// the agent holds, or agents:write alone would let it borrow a more privileged
-// agent's authority.
-func (g guards) HoldGlobalAgentRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignRoles, httpmw.RequireHoldsPrincipalRoles(g.iam, iam.PrincipalAgent, "agentId"))
+// AssignRoles gates replacing an account's platform-wide roles: roles:assign on
+// "role/{roleId}" for each role added or removed (see
+// httpmw.RequireAssignRoles). Declare it after the route's other gates.
+func (g guards) AssignRoles(idParam string) func(http.Handler) http.Handler {
+	return markGate(resAssignRoles, httpmw.RequireAssignRoles(g.iam, httpmw.AccountRolesTarget(g.roles, idParam)))
 }
 
-// HoldProjectAgentRoles gates minting a credential for an agent inside a
-// project: the caller must be allowed to assign every role the agent holds in
-// that project ("project/{projectId}/role/{roleId}"), or agents:write alone
-// would let a project Editor borrow the authority of a project Admin agent.
-// Declare it after HoldGlobalAgentRoles, which covers the platform roles.
-func (g guards) HoldProjectAgentRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignProjectRoles, httpmw.RequireHoldsTargetRoles(g.iam, httpmw.ProjectAgentRolesTarget(g.roleAttachments, "projectId", "agentId")))
-}
-
-// AssignUserRoles is the assignment gate of PUT /admin/users/{userId}/roles:
-// roles:assign on "role/{roleId}" for each role added to or removed from the
-// user (see httpmw.RequireAssignRoles). Declare it after the route's other gates.
-func (g guards) AssignUserRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignRoles, httpmw.RequireAssignRoles(g.iam, httpmw.UserRolesTarget(g.roleAttachments, "userId")))
-}
-
-// AssignGlobalAgentRoles is AssignUserRoles for PUT /admin/agents/{agentId}/roles.
-func (g guards) AssignGlobalAgentRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignRoles, httpmw.RequireAssignRoles(g.iam, httpmw.AgentRolesTarget(g.roleAttachments, "agentId")))
+// GrantDefaultRole gates creating a user or a global agent. Both start with the
+// default role, and the creator chooses what controls them (the password; the
+// prompt and model endpoint), so the caller must hold that role or may assign
+// it. Declare it after the route's action gate.
+func (g guards) GrantDefaultRole() func(http.Handler) http.Handler {
+	return markGate(resDefaultRole, httpmw.RequireDefaultRole(g.iam, g.roles))
 }
 
 // AssignMemberRoles is the assignment gate of PUT /projects/{projectId}/members/{memberId}/roles:
 // roles:assign on "project/{projectId}/role/{roleId}" for each role added to or
 // removed from the member, whoever owns the role.
 func (g guards) AssignMemberRoles() func(http.Handler) http.Handler {
-	return markGate(resAssignProjectRoles, httpmw.RequireAssignRoles(g.iam, httpmw.MemberRolesTarget(g.roleAttachments, "projectId", "memberId")))
+	return markGate(resAssignProjectRoles, httpmw.RequireAssignRoles(g.iam, httpmw.MemberRolesTarget(g.roles, "projectId", "memberId")))
 }
 
 // AssignNewProjectPrincipalRoles is the assignment gate of the routes that

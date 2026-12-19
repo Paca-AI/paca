@@ -165,8 +165,8 @@ func (n *Node) Eval(attrs map[string][]string) bool {
 
 // CompileScope compiles the grants into a predicate over resources of kind
 // directly under projectID (resource "project/<projectID>/<kind>/<id>") that
-// holds exactly when Evaluate would allow action on them: default deny, any
-// matching Deny wins, otherwise any matching Allow allows.
+// holds exactly when Evaluate would allow action on them: some role has a
+// matching Allow and no matching Deny.
 //
 // Conditions on principal.* are decided now. A condition on an attribute of
 // another resource kind sees no such attribute, as Evaluate does: positive
@@ -190,11 +190,14 @@ func compileScope(grants []Grant, p Principal, action, projectID string, parent 
 		"principal.id":   {p.ID},
 		"principal.type": {p.Type},
 	}
-	var allows, denies []*Node
+	// One predicate per role, as Evaluate judges them: a Deny narrows only the
+	// role it is in.
+	var roles []*Node
 	for _, g := range grants {
 		if g.Policy == nil || (g.ProjectID != "" && g.ProjectID != projectID) {
 			continue
 		}
+		var allows, denies []*Node
 		for _, st := range g.Policy.Statements {
 			if !anyMatch(st.Actions, action, MatchAction) {
 				continue
@@ -218,8 +221,9 @@ func compileScope(grants []Grant, p Principal, action, projectID string, parent 
 				allows = append(allows, node)
 			}
 		}
+		roles = append(roles, And(Or(allows...), Not(Or(denies...))))
 	}
-	return And(Or(allows...), Not(Or(denies...)))
+	return Or(roles...)
 }
 
 // statementIDs returns the predicate over resource.id that the statement's

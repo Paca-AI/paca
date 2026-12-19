@@ -120,7 +120,7 @@ On create/update the conditions are checked against what the request sets: a rol
 ## Evaluation rules
 
 - Default deny: nothing is allowed unless a statement allows it.
-- An explicit Deny that matches always wins over any Allow, including Allows from other roles the person holds.
+- A Deny limits only the role it is written in: it beats that role's Allows, never another role's. A person may do whatever any of their roles allows, so to block something, put the Deny in every role that grants it.
 - A statement applies only when an action pattern AND a resource pattern match AND all its conditions hold.
 - Careful with Deny + negated conditions: a Deny conditioned on `NotIn principal.id` also applies when the attribute is missing. That is what makes "only these users" work, but double-check it is intended.
 - A project member with no role sees nothing in the project.
@@ -138,7 +138,7 @@ Role-editor note: policies with more than one statement, a Deny, conditions, or 
 
 - Whoever SAVES (creates/edits) a role, or makes it the default role, must already hold every permission it grants (no privilege escalation), and none of their own Deny statements may overlap it; otherwise they get a 403. ATTACHING an existing role to someone is different: it needs `roles:assign` on that role's resource (see example 7) and nothing else about the role is checked; changing someone's roles needs it for every role added or removed, and nothing else (changing a project member's roles does not need `project.members:write`). Adding a project member or creating a project agent still needs `project.members:write` / `agents:write` on top, because that is member management.
 - The last platform-wide full-access (`*` on `*`) assignment cannot be removed (`ROLE_LAST_FULL_ACCESS`).
-- Edits apply on the next request. Restrictions on agents/environments are expressed as Deny roles that must be attached to each person they should affect.
+- Edits apply on the next request. Restrictions on agents/environments are Deny statements inside every role that grants the access.
 - They can try the draft with the editor's Simulate button before saving.
 
 ---
@@ -205,12 +205,13 @@ Task lists return only that sprint's tasks; other sprints' tasks are refused; a 
 
 ### 3. Restrict an agent (Deny)
 
-Attach to the people who must not use the agent; the Deny beats their other Allows.
+A separate Deny-only role does nothing. Add the Deny to each role that gives the person access to the agent, next to its Allows.
 
 ```json
 {
   "version": "2026-10-01",
   "statements": [
+    { "sid": "Work", "effect": "Allow", "actions": ["*"], "resources": ["project/PROJECT_ID/*"] },
     {
       "sid": "NoSalesBot",
       "effect": "Deny",
@@ -221,7 +222,7 @@ Attach to the people who must not use the agent; the Deny beats their other Allo
 }
 ```
 
-To make the agent usable by only a few people instead, attach this to the whole team and add `"conditions": { "NotIn": { "principal.id": ["USER_ID_1", "USER_ID_2"] } }`.
+To let only a few people use the agent, add `"conditions": { "NotIn": { "principal.id": ["USER_ID_1", "USER_ID_2"] } }` to the Deny.
 
 ### 4. Deny one environment
 
@@ -229,6 +230,7 @@ To make the agent usable by only a few people instead, attach this to the whole 
 {
   "version": "2026-10-01",
   "statements": [
+    { "sid": "Environments", "effect": "Allow", "actions": ["environments:*"], "resources": ["project/PROJECT_ID/*"] },
     {
       "sid": "NoProduction",
       "effect": "Deny",
@@ -239,7 +241,7 @@ To make the agent usable by only a few people instead, attach this to the whole 
 }
 ```
 
-Use `"environments:*"` to hide it completely. Environments are denied by id; there is no "production" flag. To block a runtime everywhere (workspace role): resources `["project/*/environment/*"]` with `"conditions": { "StringEquals": { "environment.type": "kubernetes" } }`.
+Use `"environments:*"` in the Deny to hide it completely. Environments are denied by id; there is no "production" flag. To block a runtime, deny `["project/*/environment/*"]` with `"conditions": { "StringEquals": { "environment.type": "kubernetes" } }` in the roles that grant access.
 
 ### 5. Workspace role for two projects
 

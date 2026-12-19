@@ -52,9 +52,7 @@ var builtinRolePolicies = func() map[string]*iam.Policy {
 type rolePermissionStore struct{ repo *fakeUserRepo }
 
 func (s *rolePermissionStore) ListGrants(ctx context.Context, p iam.Principal) ([]iam.Grant, error) {
-	if p.Type != iam.PrincipalUser {
-		return nil, nil
-	}
+	// By id alone, as the iam.Store contract requires.
 	userID, err := uuid.Parse(p.ID)
 	if err != nil {
 		return nil, nil
@@ -86,8 +84,25 @@ func buildUserTestRouter(repo *fakeUserRepo) http.Handler {
 		Health:       handler.NewHealthHandler(),
 		Auth:         handler.NewAuthHandler(authService, testCookieCfg),
 		User:         handler.NewUserHandler(userService),
+		Roles:        userIsDefaultRole{},
 		Log:          log,
 	})
+}
+
+// userIsDefaultRole names USER as the default role; rolePermissionStore uses
+// role names as ids.
+type userIsDefaultRole struct{}
+
+func (userIsDefaultRole) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (userIsDefaultRole) MemberRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (userIsDefaultRole) DefaultRole(context.Context) (iam.Grant, error) {
+	return iam.Grant{RoleID: defaultroles.User, Policy: builtinRolePolicies[defaultroles.User]}, nil
 }
 
 // issueAdminToken issues a JWT for an admin user to authenticate admin routes.

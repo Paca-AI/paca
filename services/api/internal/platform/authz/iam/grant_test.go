@@ -44,11 +44,12 @@ func TestAuthorizerSimulate(t *testing.T) {
 	if res, _ = a.Simulate(ctx, nil, pol, "tasks:write", "project/P/task/t1", nil); res.Allowed {
 		t.Fatalf("absent attribute must not satisfy a positive operator: %+v", res)
 	}
-	// With the principal's grants: its Deny wins over the policy's Allow.
+	// With the principal's grants: the Deny of its role does not take away what
+	// the policy, as another role, allows.
 	u1 := User("u1")
 	res, err = a.Simulate(ctx, &u1, pol, "tasks:write", "project/P/task/t1", map[string][]string{"task.sprint_id": {"s1"}})
-	if err != nil || res.Allowed {
-		t.Fatalf("principal deny must win: %+v err=%v", res, err)
+	if err != nil || !res.Allowed {
+		t.Fatalf("another role's deny must not apply: %+v err=%v", res, err)
 	}
 	var sawDeny bool
 	for _, m := range res.Matched {
