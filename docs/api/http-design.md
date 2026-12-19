@@ -234,7 +234,7 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `POST` | `/api/v1/projects/:projectId/tasks` | Access token (fresh) + `tasks:write` | Create a task. |
 | `GET` | `/api/v1/projects/:projectId/tasks/:taskId` | Access token (fresh) + `tasks:read` | Get task detail. |
 | `PATCH` | `/api/v1/projects/:projectId/tasks/:taskId` | Access token (fresh) + `tasks:write` | Update a task. |
-| `DELETE` | `/api/v1/projects/:projectId/tasks/:taskId` | Access token (fresh) + `tasks:write` | Soft-delete a task. |
+| `DELETE` | `/api/v1/projects/:projectId/tasks/:taskId` | Access token (fresh) + `tasks:delete` | Soft-delete a task. |
 | `GET` | `/api/v1/projects/:projectId/task-links?link_type=blocks` | Access token (fresh) + `tasks:read` | List the project's task links of one `link_type` (`blocks`, `relates_to` or `duplicates`, required), oldest first, cursor-paginated: `{items, page_size, next_cursor}` (`cursor`, `page_size` ≤ 500, default 100). Each item is `{id, source_task_id, target_task_id, link_type, created_at}`. A link is listed only when both of its tasks are live and readable by the caller. Backs the Gantt view's dependency arrows. |
 | `GET` | `/api/v1/projects/:projectId/custom-fields` | Access token (fresh) + `tasks:read` | List custom field definitions for a project. |
 | `POST` | `/api/v1/projects/:projectId/custom-fields` | Access token (fresh) + `project.settings.custom_fields:write` | Create a custom field definition. |

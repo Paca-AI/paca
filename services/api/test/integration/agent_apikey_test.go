@@ -303,12 +303,12 @@ func TestAgentAPIKey_AddComment_Success(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 		agentPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			projectID: {
-				agentID: {iam.ActionTasksWrite},
+				agentID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 	}
@@ -370,7 +370,7 @@ func TestAgentAPIKey_AddComment_MissingAgentID_ReturnsClearError(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 	}
@@ -424,12 +424,12 @@ func TestAgentAPIKey_UpdateComment_Success(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 		agentPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			projectID: {
-				agentID: {iam.ActionTasksWrite},
+				agentID: {iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 	}
@@ -707,12 +707,12 @@ func TestAgentAPIKey_DeleteTask_Success(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksWrite, iam.ActionTasksDelete},
 			},
 		},
 		agentPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			projectID: {
-				agentID: {iam.ActionTasksWrite},
+				agentID: {iam.ActionTasksWrite, iam.ActionTasksDelete},
 			},
 		},
 	}
@@ -756,12 +756,12 @@ func TestAgentAPIKey_CommentWorkflow(t *testing.T) {
 	store := &projectPermStore{
 		userPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			botUserID: {
-				projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+				projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 		agentPerms: map[uuid.UUID]map[uuid.UUID][]iam.Action{
 			projectID: {
-				agentID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+				agentID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 			},
 		},
 	}

@@ -148,8 +148,10 @@ conditioned `tasks:write` statement yields:
 | Clone / fetch a linked repo | allowed (read credential) |
 | Push | 403 (no `git:write`) |
 
-Task comments and links are gated by `tasks:write` on the task in the route
-(`transport/http/router/router.go`), so they inherit the same condition. A link
+Links are gated by `tasks:write` on the task in the route
+(`transport/http/router/router.go`), comments by `tasks:comment` and deleting by
+`tasks:delete`. Both statements above carry all three, so they inherit the same
+condition. A link
 is authorized on the task it starts from, so a draft may link to any task.
 
 ### Refinement status
@@ -323,7 +325,7 @@ check result.
       {
         "sid": "AgentsCannotLeaveRefinement",
         "effect": "Deny",
-        "actions": ["tasks:write"],
+        "actions": ["tasks:write", "tasks:comment", "tasks:delete"],
         "resources": ["project/PROJECT_ID/task/*"],
         "conditions": {
           "In": { "principal.type": ["agent"], "task.status_category": ["refinement"] },

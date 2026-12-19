@@ -1447,7 +1447,7 @@ func TestIntegrationTasks_CRUD(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksDelete},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3202,7 +3202,7 @@ func TestActivities_AddAndListComment(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3245,7 +3245,7 @@ func TestActivities_AddComment_StringContentReturns400(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3282,7 +3282,7 @@ func TestActivities_AddComment_UnknownBlockTypeReturns400(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3348,7 +3348,7 @@ func TestActivities_UpdateComment(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3389,7 +3389,7 @@ func TestActivities_DeleteComment(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksComment},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
@@ -3699,7 +3699,7 @@ func TestIntegrationTasks_ListTotalCountExcludesDeleted(t *testing.T) {
 	projectID := uuid.New()
 	store := &projectPermStore{
 		projectPerms: map[uuid.UUID][]iam.Action{
-			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite},
+			projectID: {iam.ActionTasksRead, iam.ActionTasksWrite, iam.ActionTasksDelete},
 		},
 	}
 	r := buildTaskTestRouter(taskRepo, store)
