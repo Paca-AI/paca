@@ -435,7 +435,7 @@ export function adjustColumnTotals(
 	const sum = new Map<string, number>();
 	const add = (into: Map<string, number>, key: string, n: number) =>
 		into.set(key, (into.get(key) ?? 0) + n);
-	const moved: { row: Task; from: string[]; to: string[] }[] = [];
+	const moved: { row: Task; to: string[] }[] = [];
 	for (const before of rows.values()) {
 		const [after] = patch([before]);
 		if (after === before) continue;
@@ -443,7 +443,7 @@ export function adjustColumnTotals(
 			const from = view.columnsOf(before);
 			const to = view.columnsOf(after);
 			if (to.length > 0 && !same(from, to)) {
-				moved.push({ row: after, from, to });
+				moved.push({ row: after, to });
 			}
 		}
 		for (const [task, sign] of [
@@ -458,16 +458,12 @@ export function adjustColumnTotals(
 		}
 	}
 
-	for (const { row, from, to } of moved) {
+	for (const { row, to } of moved) {
 		// Without the new column's list there is nowhere to show it: leave it.
 		const shown = columns.some(
 			(q) => q.state.data && to.includes(String(q.queryKey[4])),
 		);
 		if (!shown) continue;
-		// The columns' rows are read one after another: keep the task on the
-		// side of its new neighbours it was on.
-		const order = columns.map((q) => String(q.queryKey[4]));
-		const fromEarlier = order.indexOf(from[0]) < order.indexOf(to[0]);
 		for (const q of columns) {
 			const key = String(q.queryKey[4]);
 			queryClient.setQueryData(q.queryKey, (old: unknown) => {
@@ -480,10 +476,8 @@ export function adjustColumnTotals(
 						: { ...old, items: items.filter((t) => t.id !== row.id) };
 				}
 				if (at !== -1) return old;
-				return {
-					...old,
-					items: fromEarlier ? [row, ...items] : [...items, row],
-				};
+				// Last, where a sorted view shows the gap it is dropped into.
+				return { ...old, items: [...items, row] };
 			});
 		}
 	}

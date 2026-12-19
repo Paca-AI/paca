@@ -187,6 +187,20 @@ describe("adjustColumnTotals", () => {
 		close();
 	});
 
+	it("lists a moved task last in its new column", async () => {
+		const { qc, close } = board();
+		const key = ["projects", P, "tasks", "col", "done", {}];
+		const there = { ...scored("there", "done", 1), version: 1 };
+		qc.setQueryData(key, (old: object) => ({ ...old, items: [there] }));
+
+		await applySavedTasks(qc, P, [{ ...scored(ID, "done", 3), version: 2 }]);
+
+		expect(
+			qc.getQueryData<{ items: Task[] }>(key)?.items.map((t) => t.id),
+		).toEqual(["there", ID]);
+		close();
+	});
+
 	it("takes a deleted task off", async () => {
 		const { qc, totals, close } = board();
 		await applyDeletedTasks(qc, P, [OTHER]);

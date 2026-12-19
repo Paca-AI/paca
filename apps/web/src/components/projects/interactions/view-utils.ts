@@ -901,9 +901,10 @@ export function inSprintScope(
 	task: Pick<Task, "sprint_id">,
 	scope: { sprintId?: string | null; sprintIds?: string[] },
 ): boolean {
-	if (scope.sprintIds?.length) {
-		return !!task.sprint_id && scope.sprintIds.includes(task.sprint_id);
-	}
-	if (scope.sprintId === null) return !task.sprint_id;
-	return !scope.sprintId || task.sprint_id === scope.sprintId;
+	// Ids from a link may be in capitals; the API takes either case.
+	const id = task.sprint_id?.toLowerCase();
+	const is = (wanted: string) => wanted.toLowerCase() === id;
+	if (scope.sprintIds?.length) return scope.sprintIds.some(is);
+	if (scope.sprintId === null) return !id;
+	return !scope.sprintId || is(scope.sprintId);
 }

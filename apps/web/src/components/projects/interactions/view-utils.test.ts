@@ -81,6 +81,11 @@ describe("inSprintScope", () => {
 		expect(inSprintScope(inBacklog, scope)).toBe(false);
 	});
 
+	it("matches ids from a link written in capitals", () => {
+		expect(inSprintScope(inA, { sprintId: "A" })).toBe(true);
+		expect(inSprintScope(inA, { sprintIds: ["A"] })).toBe(true);
+	});
+
 	it("keeps everything when the view is not scoped to a sprint", () => {
 		expect(inSprintScope(inA, {})).toBe(true);
 		expect(inSprintScope(inBacklog, { sprintIds: [] })).toBe(true);
