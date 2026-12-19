@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	bundledom "github.com/Paca-AI/api/internal/domain/configbundle"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
@@ -474,6 +475,65 @@ func TestRequireBulkTasks(t *testing.T) {
 		}
 		if rec := serveBody(t, "POST", pattern, path, `{`+ids(many...)+`}`, del); rec.Code != 400 {
 			t.Fatalf("got %d", rec.Code)
+		}
+	})
+}
+
+func TestRequireExportAgents(t *testing.T) {
+	project, devEnv, prodEnv := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	aAllowed, aAllowed2, aDeniedByID, aProdEnv := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	user := iam.User("00000000-0000-0000-0000-0000000000aa")
+	grant := projectGrant(project,
+		iam.Statement{
+			Effect: iam.EffectAllow, Actions: []string{"agents:read"}, Resources: []string{"project/*/agent/*"},
+		},
+		iam.Statement{
+			Effect: iam.EffectDeny, Actions: []string{"agents:read"}, Resources: []string{"project/" + project + "/agent/" + aDeniedByID},
+		},
+		iam.Statement{
+			Effect: iam.EffectDeny, Actions: []string{"agents:read"}, Resources: []string{"project/*/agent/*"},
+			Conditions: iam.Conditions{"StringEquals": {"agent.environment_id": {prodEnv}}},
+		},
+	)
+	a := newFakeIAM(&fakeIAMStore{grants: map[iam.Principal][]iam.Grant{user: {grant}}})
+	a.RegisterLoader(attrLoader{kind: "agent", data: map[string]map[string][]string{
+		aAllowed:    {"agent.environment_id": {devEnv}},
+		aAllowed2:   {"agent.environment_id": {devEnv}},
+		aDeniedByID: {"agent.environment_id": {devEnv}},
+		aProdEnv:    {"agent.environment_id": {prodEnv}},
+	}})
+	gate := RequireExportAgents(a, iam.ActionAgentsRead, "projectId")
+	pattern := "/projects/{projectId}/config-bundles/export"
+	path := "/projects/" + project + "/config-bundles/export"
+	ids := func(vals ...string) string { return `{"agent_ids":["` + strings.Join(vals, `","`) + `"]}` }
+
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"allowed agents export", ids(aAllowed, aAllowed2), 204},
+		{"explicit deny on one agent refuses whole export", ids(aAllowed, aDeniedByID), 403},
+		{"condition deny on agent environment_id refuses export", ids(aAllowed, aProdEnv), 403},
+		{"unknown or cross-project agent is denied", ids(uuid.NewString()), 403},
+		{"upper-case key still authorizes agent_ids", `{"AGENT_IDS":["` + aDeniedByID + `"]}`, 403},
+		{"trailing JSON value is rejected with 400", ids(aAllowed) + ` ` + ids(aDeniedByID), 400},
+		{"non-object body is left to handler", `[1]`, 204},
+		{"malformed agent_ids is left to handler", `{"agent_ids":"nope"}`, 204},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if rec := serveBody(t, "POST", pattern, path, c.body, gate); rec.Code != c.want {
+				t.Fatalf("got %d, want %d: %s", rec.Code, c.want, rec.Body)
+			}
+		})
+	}
+
+	t.Run("more than MaxResources is rejected with 400", func(t *testing.T) {
+		many := make([]string, bundledom.MaxResources+1)
+		for i := range many {
+			many[i] = aAllowed
+		}
+		if rec := serveBody(t, "POST", pattern, path, ids(many...), gate); rec.Code != 400 {
+			t.Fatalf("got %d, want 400", rec.Code)
 		}
 	})
 }
