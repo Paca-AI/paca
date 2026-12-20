@@ -219,8 +219,17 @@ export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 			return sendError(res, 429, "Too many open sessions for this key");
 		}
 		openPerKey.set(hash, open + 1);
+		let slotReleased = false;
+		const releaseOnce = () => {
+			if (!slotReleased) {
+				slotReleased = true;
+				release(hash);
+			}
+		};
 
-		let server: Awaited<ReturnType<typeof createServer>>;
+		let server: Awaited<ReturnType<typeof createServer>> | undefined;
+		let transport: StreamableHTTPServerTransport | undefined;
+		let sessionRegistered = false;
 		try {
 			server = await createServer({
 				apiKey,
@@ -228,32 +237,47 @@ export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 				gatewayURL: options.gatewayURL,
 				remote: true,
 			});
-		} catch (error) {
-			release(hash);
-			throw error;
-		}
-		const transport = new StreamableHTTPServerTransport({
-			sessionIdGenerator: () => randomUUID(),
-			onsessioninitialized: (id) => {
-				sessions.set(id, {
-					transport,
-					keyHash,
-					lastSeen: Date.now(),
-					active: 0,
-				});
-			},
-		});
-		transport.onclose = () => {
-			if (transport.sessionId && sessions.delete(transport.sessionId)) {
-				release(hash);
+			const sessionTransport = new StreamableHTTPServerTransport({
+				sessionIdGenerator: () => randomUUID(),
+				onsessioninitialized: (id) => {
+					sessionRegistered = true;
+					sessions.set(id, {
+						transport: sessionTransport,
+						keyHash,
+						lastSeen: Date.now(),
+						active: 0,
+					});
+				},
+			});
+			transport = sessionTransport;
+			sessionTransport.onclose = () => {
+				if (
+					sessionTransport.sessionId &&
+					sessions.delete(sessionTransport.sessionId)
+				) {
+					releaseOnce();
+				}
+			};
+			await server.connect(sessionTransport);
+			await sessionTransport.handleRequest(req, res, body);
+			// A rejected initialize never opens a session; don't keep its server.
+			if (!sessionRegistered) {
+				releaseOnce();
+				await server.close();
 			}
-		};
-		await server.connect(transport);
-		await transport.handleRequest(req, res, body);
-		// A rejected initialize never opens a session; don't keep its server.
-		if (!transport.sessionId) {
-			release(hash);
-			await server.close();
+		} catch (error) {
+			if (transport?.sessionId) {
+				sessions.delete(transport.sessionId);
+			}
+			if (server) {
+				try {
+					await server.close();
+				} catch {
+					// Preserve the original initialization error.
+				}
+			}
+			releaseOnce();
+			throw error;
 		}
 	}
 }
@@ -272,8 +296,10 @@ export async function serveHttp(
 	}
 	const host = env.PACA_MCP_HTTP_HOST || "127.0.0.1";
 	const idleSeconds = Number(env.PACA_MCP_SESSION_IDLE_SECONDS ?? "1800");
-	if (!(idleSeconds > 0)) {
-		throw new Error("PACA_MCP_SESSION_IDLE_SECONDS must be a positive number");
+	if (!Number.isFinite(idleSeconds) || idleSeconds <= 0) {
+		throw new Error(
+			"PACA_MCP_SESSION_IDLE_SECONDS must be a finite positive number",
+		);
 	}
 	const maxSessionsPerKey = Number(env.PACA_MCP_MAX_SESSIONS_PER_KEY ?? "10");
 	if (!Number.isInteger(maxSessionsPerKey) || maxSessionsPerKey < 1) {
@@ -287,7 +313,7 @@ export async function serveHttp(
 		!isHeaderSafeHttpURL(resourceMetadataURL)
 	) {
 		throw new Error(
-			"PACA_MCP_RESOURCE_METADATA_URL must be an http(s) URL without quotes or spaces",
+			"PACA_MCP_RESOURCE_METADATA_URL must be a printable ASCII http(s) URL without quotes, backslashes, or spaces",
 		);
 	}
 	const server = createHttpServer({
@@ -305,10 +331,15 @@ export async function serveHttp(
 	return server;
 }
 
-// The value goes inside a quoted header parameter, so refuse anything that
-// could end the quote or the header.
+// The value goes inside a quoted header parameter, so allow only visible ASCII
+// characters that cannot break out of the quotes or fail Node header validation.
 function isHeaderSafeHttpURL(raw: string): boolean {
-	if (/["\\\s]/.test(raw)) return false;
+	for (let i = 0; i < raw.length; i++) {
+		const code = raw.charCodeAt(i);
+		if (code < 0x21 || code > 0x7e || code === 0x22 || code === 0x5c) {
+			return false;
+		}
+	}
 	try {
 		return ["http:", "https:"].includes(new URL(raw).protocol);
 	} catch {
