@@ -1,6 +1,7 @@
 import { type AddressInfo, connect as connectSocket } from "node:net";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHttpServer, serveHttp } from "../../http/server.js";
 
@@ -527,6 +528,58 @@ describe("sessions", () => {
 		expect(next.status).toBe(200);
 	});
 
+	it("gives back the slot when server.connect fails during initialize", async () => {
+		const at = await listen({ maxSessionsPerKey: 1 });
+		vi.spyOn(
+			StreamableHTTPServerTransport.prototype,
+			"start",
+		).mockRejectedValueOnce(new Error("connect failed"));
+
+		const failed = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+		const next = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+
+		expect(failed.status).toBe(500);
+		expect(next.status).toBe(200);
+	});
+
+	it("gives back the slot when transport.handleRequest throws during initialize", async () => {
+		const at = await listen({ maxSessionsPerKey: 1 });
+		vi.spyOn(
+			StreamableHTTPServerTransport.prototype,
+			"handleRequest",
+		).mockRejectedValueOnce(new Error("handleRequest failed"));
+
+		const failed = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+		const next = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+
+		expect(failed.status).toBe(500);
+		expect(next.status).toBe(200);
+	});
+
+	it("releases the slot and cleans up if handleRequest throws after session initialization", async () => {
+		const at = await listen({ maxSessionsPerKey: 1 });
+		const origHandleRequest =
+			StreamableHTTPServerTransport.prototype.handleRequest;
+		let createdSessionId = "";
+		vi.spyOn(
+			StreamableHTTPServerTransport.prototype,
+			"handleRequest",
+		).mockImplementationOnce(async function (this: StreamableHTTPServerTransport, req, res, body) {
+			await origHandleRequest.call(this, req, res, body);
+			createdSessionId = this.sessionId ?? "";
+			throw new Error("post-init failure");
+		});
+
+		await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+		expect(createdSessionId).not.toBe("");
+
+		const stale = await listToolsIn(createdSessionId, KEY_A, at);
+		const next = await post({ Authorization: `Bearer ${KEY_A}` }, "/mcp", at);
+
+		expect(stale.status).toBe(404);
+		expect(next.status).toBe(200);
+	});
+
 	it("ends a session on DELETE", async () => {
 		const client = await connect(KEY_A);
 		const id = sessionOf(client);
@@ -765,6 +818,7 @@ describe("serveHttp (the serve-http command)", () => {
 	it.each([
 		["PACA_MCP_SESSION_IDLE_SECONDS", "soon"],
 		["PACA_MCP_SESSION_IDLE_SECONDS", "0"],
+		["PACA_MCP_SESSION_IDLE_SECONDS", "Infinity"],
 		["PACA_MCP_MAX_SESSIONS_PER_KEY", "0"],
 		["PACA_MCP_MAX_SESSIONS_PER_KEY", "1.5"],
 	])("refuses %s=%s", async (name, value) => {
@@ -795,6 +849,10 @@ describe("serveHttp (the serve-http command)", () => {
 		"not a url",
 		"ftp://example.com/x",
 		'https://a.example/x"; evil="1',
+		"https://a.example/\u0000",
+		"https://a.example/\u001b",
+		"https://a.example/\u007f",
+		"https://a.example/中文",
 	])("refuses PACA_MCP_RESOURCE_METADATA_URL=%s", async (value) => {
 		await expect(
 			serveHttp({
