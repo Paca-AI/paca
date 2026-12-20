@@ -243,12 +243,22 @@ func (c *Client) Myself(ctx context.Context) (User, error) {
 	return u, err
 }
 
+// User returns an account by id, for one seen only in a mention.
+func (c *Client) User(ctx context.Context, accountID string) (User, error) {
+	var u User
+	err := c.get(ctx, "/rest/api/3/user", url.Values{"accountId": {accountID}}, &u)
+	return u, err
+}
+
 // projectKey matches what Jira allows as a project key, which keeps a key
 // safe to put in a path and a JQL string.
 var projectKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,254}$`)
 
+// ValidProjectKey reports whether key has the form of a Jira project key.
+func ValidProjectKey(key string) bool { return projectKey.MatchString(key) }
+
 func checkKey(key string) error {
-	if !projectKey.MatchString(key) {
+	if !ValidProjectKey(key) {
 		return fmt.Errorf("atlassian: %q is not a Jira project key", key)
 	}
 	return nil
@@ -305,14 +315,14 @@ func (c *Client) Fields(ctx context.Context) ([]Field, error) {
 	return out, err
 }
 
-// IssueIDPage is one page of a project's issue ids.
+// IssueIDPage is one page of a project's issues, by id and key.
 type IssueIDPage struct {
-	IDs []string
+	Issues []IssueRef
 	// Next continues the listing; empty on the last page.
 	Next string
 }
 
-// ProjectIssueIDs lists the ids of a project's issues, in key order, a page
+// ProjectIssueIDs lists a project's issues by id and key, in key order, a page
 // at a time: pass the previous page's Next, or "" to start.
 func (c *Client) ProjectIssueIDs(ctx context.Context, key, next string) (IssueIDPage, error) {
 	if err := checkKey(key); err != nil {
@@ -327,19 +337,14 @@ func (c *Client) ProjectIssueIDs(ctx context.Context, key, next string) (IssueID
 		body["nextPageToken"] = next
 	}
 	var page struct {
-		Issues []struct {
-			ID string `json:"id"`
-		} `json:"issues"`
-		NextPageToken string `json:"nextPageToken"`
-		IsLast        bool   `json:"isLast"`
+		Issues        []IssueRef `json:"issues"`
+		NextPageToken string     `json:"nextPageToken"`
+		IsLast        bool       `json:"isLast"`
 	}
 	if err := c.post(ctx, "/rest/api/3/search/jql", body, &page); err != nil {
 		return IssueIDPage{}, err
 	}
-	out := IssueIDPage{IDs: make([]string, 0, len(page.Issues))}
-	for _, issue := range page.Issues {
-		out.IDs = append(out.IDs, issue.ID)
-	}
+	out := IssueIDPage{Issues: page.Issues}
 	if !page.IsLast {
 		out.Next = page.NextPageToken
 	}

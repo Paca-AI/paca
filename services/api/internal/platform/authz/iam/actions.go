@@ -27,6 +27,9 @@ const (
 	ActionProjectsWrite  Action = "projects:write"
 	ActionProjectsCreate Action = "projects:create"
 	ActionProjectsDelete Action = "projects:delete"
+	// ActionProjectsImport gates importing a project from another tool,
+	// which creates a new project: its routes require projects:create too.
+	ActionProjectsImport Action = "projects:import"
 
 	ActionProjectMembersRead  Action = "project.members:read"
 	ActionProjectMembersWrite Action = "project.members:write"
@@ -139,7 +142,7 @@ func BuiltinActions() []Action {
 		ActionUsersRead, ActionUsersWrite, ActionUsersDelete,
 		ActionServiceAccountsRead, ActionServiceAccountsWrite,
 		ActionRolesRead, ActionRolesWrite, ActionRolesAssign,
-		ActionProjectsRead, ActionProjectsWrite, ActionProjectsCreate, ActionProjectsDelete,
+		ActionProjectsRead, ActionProjectsWrite, ActionProjectsCreate, ActionProjectsDelete, ActionProjectsImport,
 		ActionProjectMembersRead, ActionProjectMembersWrite,
 		ActionProjectActivitiesRead, ActionProjectExport,
 		ActionTasksRead, ActionTasksWrite, ActionTasksDelete, ActionTasksComment,

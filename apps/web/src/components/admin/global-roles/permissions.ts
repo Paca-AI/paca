@@ -78,6 +78,12 @@ export const KNOWN_PERMISSIONS = [
 		domain: "projects",
 	},
 	{
+		key: "projects:import",
+		labelKey: "globalRoles.permissions.projectsImport.label",
+		descriptionKey: "globalRoles.permissions.projectsImport.description",
+		domain: "projects",
+	},
+	{
 		key: "projects:write",
 		labelKey: "globalRoles.permissions.projectsWrite.label",
 		descriptionKey: "globalRoles.permissions.projectsWrite.description",

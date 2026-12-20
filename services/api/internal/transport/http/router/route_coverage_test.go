@@ -91,6 +91,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Environment:         handler.NewEnvironmentHandler(nil, ""),
 		Git:                 handler.NewGitHandler(nil),
 		ProjectExport:       handler.NewProjectExportHandler(nil),
+		ProjectImport:       handler.NewProjectImportHandler(nil),
 		Annotation:          handler.NewAnnotationHandler(nil),
 		Conversation:        handler.NewConversationHandler(nil),
 		Automation:          handler.NewAutomationHandler(nil),

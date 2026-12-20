@@ -61,6 +61,8 @@ var (
 	ErrForbidden = errors.New("atlassian: the account does not have permission")
 	// ErrNotFound: Jira has no such thing, or the account cannot see it (HTTP 404).
 	ErrNotFound = errors.New("atlassian: not found")
+	// ErrUnavailable: Jira could not be reached, even after retrying.
+	ErrUnavailable = errors.New("atlassian: Jira could not be reached")
 	// ErrResponseTooLarge: a response exceeded the size limit.
 	ErrResponseTooLarge = errors.New("atlassian: response too large")
 )
@@ -256,8 +258,11 @@ func (c *Client) request(ctx context.Context, method, target string, body, out a
 
 		resp, err := c.http.Do(req)
 		if err != nil {
-			if ctx.Err() != nil || attempt == maxAttempts {
+			if ctx.Err() != nil {
 				return fmt.Errorf("atlassian: %s %s: %w", method, redact(target), err)
+			}
+			if attempt == maxAttempts {
+				return fmt.Errorf("%w: %s %s: %w", ErrUnavailable, method, redact(target), err)
 			}
 			if err := c.sleep(ctx, backoff(attempt)); err != nil {
 				return err

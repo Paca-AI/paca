@@ -234,6 +234,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Environment:        handler.NewEnvironmentHandler(nil, ""),
 		Git:                handler.NewGitHandler(nil),
 		ProjectExport:      handler.NewProjectExportHandler(nil),
+		ProjectImport:      handler.NewProjectImportHandler(nil),
 		Annotation:         handler.NewAnnotationHandler(nil),
 		Conversation:       handler.NewConversationHandler(nil),
 		Automation:         handler.NewAutomationHandler(nil),

@@ -150,6 +150,7 @@ Examples:
 | `projects` | `projects:read` | See a project and the project list. |
 | | `projects:write` | Edit project settings. |
 | | `projects:create` | Create projects. |
+| | `projects:import` | Import a project from another tool, such as Jira. Every import creates a new project, so it needs `projects:create` too. |
 | | `projects:delete` | Delete projects. |
 | `project.members` | `project.members:read` | View a project's team. |
 | | `project.members:write` | Add, remove and update members and project agents. Changing a member's roles is `roles:assign`, not this. |

@@ -283,6 +283,10 @@
 				"label": "Create Projects",
 				"description": "Create new projects"
 			},
+			"projectsImport": {
+				"label": "Import Projects",
+				"description": "Create projects from other tools, such as Jira"
+			},
 			"projectsWrite": {
 				"label": "Write Projects",
 				"description": "Update project details"

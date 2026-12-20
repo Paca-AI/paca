@@ -472,6 +472,7 @@
     "notification.mentioned": "plugin stream; recipient-routed",
     "notification.task_description_mentioned": "plugin stream; recipient-routed",
     "project.export.requested": "export stream",
+    "project.import.requested": "import stream",
     "user.created": "auth lifecycle",
     "user.deleted": "auth lifecycle",
     "user.password_reset": "auth lifecycle"

@@ -191,6 +191,11 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `GET` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | List the project's exports, newest first, by page: `{items, page, page_size, total_count}` (`page` default 1, `page_size` default 20, max 100). |
 | `GET` | `/api/v1/projects/:projectId/exports/:exportId` | Access token (fresh) + `project:export` | Get one export's status and file metadata. |
 | `GET` | `/api/v1/projects/:projectId/exports/:exportId/download` | Access token (fresh) + `project:export` | Get a short-lived presigned URL for a completed export's zip. `409 PROJECT_EXPORT_NOT_READY` until it is `completed`; `410 PROJECT_EXPORT_EXPIRED` after the retention window. |
+| `POST` | `/api/v1/imports/jira/preview` | Access token (fresh) + `projects:create` + `projects:import` | Connect to a Jira Cloud site with `site`, `email` and `api_token`, and describe the project `project_key`: name, issue types, statuses and the task prefix the new project would get. Creates nothing. See [Project Import Contracts](#project-import-contracts). |
+| `POST` | `/api/v1/imports/jira` | Access token (fresh) + `projects:create` + `projects:import` | Create a new project from a Jira Cloud project and queue the import into it. Answers `202` with the queued import. |
+| `GET` | `/api/v1/projects/:projectId/imports` | Access token (fresh) + `projects:read` | List the imports into the project, newest first: `{items}`. |
+| `GET` | `/api/v1/projects/:projectId/imports/:importId` | Access token (fresh) + `projects:read` | Get one import's status, progress and report. |
+| `POST` | `/api/v1/projects/:projectId/imports/:importId/retry` | Access token (fresh) + `projects:write` + `projects:import` | Queue a `failed` import again; it continues where it stopped. `409 PROJECT_IMPORT_NOT_RETRYABLE` otherwise. |
 | `GET` | `/api/v1/projects/:projectId/members` | Access token (fresh) + `project.members:read` | List project members, cursor-paginated: `{items, page_size, next_cursor, total_count}` (`total_count` on the first page only, i.e. when no `cursor` is sent). Query: `page_size` (1-100, default 20), `cursor`, `search` (every word must match username, name or handle), `role_id`, `member_type` (`human`, `agent`, `service_account`), `ids` (up to 100 membership or account ids — a batch lookup). |
 | `POST` | `/api/v1/projects/:projectId/members` | Access token (fresh) + `project.members:write` | Add a user (`user_id`) or invite a global agent (`agent_id`) to a project with `role_ids` (at least one, else `400 ROLE_REQUIRED`; each role must be one the caller could grant). |
 | `PATCH` | `/api/v1/projects/:projectId/members/:memberId` | Access token (fresh) + `project.members:write` | Update a member's `description`. Roles are changed with `PUT .../roles`. |
@@ -666,6 +671,58 @@ Documents are stored as BlockNote JSON and converted to Markdown by [`github.com
 The converter is given the app's public URL (`PUBLIC_URL`) so annotation cards export as a working link. Folder and document titles are sanitized into path segments (no separators or `..`) and de-duplicated, so an extracted archive can never write outside its own folder.
 
 When the web app upgrades BlockNote or its Markdown dependencies, upgrade the library's pinned versions with it (see its README, "Pinned versions").
+
+
+## Project Import Contracts
+
+An import reads a project from another tool into a **new** Paca project. Jira Cloud is the only source so far: an Atlassian account's email address and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens), classic or with scopes, are enough.
+
+1. `POST /imports/jira` checks the credentials and the project, creates the project (named after the Jira project unless `name` is given, with the Jira key as task prefix unless `task_id_prefix` is given), records a `pending` import with the credentials encrypted, appends a message to the `paca.project_imports` Valkey stream and returns `202`.
+2. `worker.ProjectImportConsumer` claims the import (`processing`) and runs it in phases, saving its progress after each step: `schema` (statuses and task types), `listing` (every issue, each given its task id), `issues` (tasks, comments and sprints, 100 issues per transaction), `relations` (parents and links), then `done`.
+3. The client polls `GET .../imports/:importId` until the import settles.
+
+What is imported:
+
+- **Issues** become tasks with the same number (`OPS-12` is task 12), title, description, type, status, priority (as importance), assignee, reporter, labels (as tags), story points, start and due dates, sprint, parent and links. Created and updated times are Jira's. Rich text goes through the Atlassian Document Format converter.
+- **Comments** keep their author and times. Comments restricted to a group or role, and internal service desk notes, are left out.
+- **Statuses and types** map by name onto the project's own (`To Do` is `Todo`); the others are created. Jira's epics become Paca epics.
+- **People** are matched to Paca users: first by the `people` map in the request (Jira account id to user id), then by email address where Jira shows it. Matched users are added to the project with the `Editor` role. The others are listed in the report; their assignments are left empty and their comments are posted by whoever started the import, starting with their name.
+- **Not yet:** attachments (counted in the report), custom fields other than story points, sprint and start date, and Confluence.
+
+Imported tasks and comments are written directly, not through the task service, so no notification, plugin event or automation fires for them.
+
+An import whose worker stops is handed back (`pending`) and picked up again; one that makes no progress for 15 minutes is queued again by the consumer's sweep. A failed import keeps its credentials so it can be retried; they are deleted when it completes. Imports need `ENCRYPTION_KEY`: without it they answer `503 PROJECT_IMPORT_UNAVAILABLE`.
+
+Errors from Jira answer `422` with `IMPORT_SOURCE_INVALID` (not a Jira Cloud site, or no email or token), `IMPORT_SOURCE_UNAUTHORIZED` (credentials refused, or no access to the project) or `IMPORT_SOURCE_NOT_FOUND` (no such project key), and `502 IMPORT_SOURCE_UNAVAILABLE` when Jira cannot be reached.
+
+### Import response
+
+```json
+{
+  "id": "4c5d...",
+  "project_id": "7d2e...",
+  "requested_by": "a3f4...",
+  "source": "jira",
+  "source_site": "acme.atlassian.net",
+  "source_key": "OPS",
+  "status": "completed",
+  "phase": "done",
+  "progress": {"issues_total": 120, "issues_done": 120, "comments": 340, "sprints": 6, "links": 41, "members": 5},
+  "report": {
+    "notes": [
+      {"code": "restricted_comment", "count": 2},
+      {"code": "link_outside_project", "detail": "Blocks", "count": 3},
+      {"code": "content_simplified", "detail": "layoutSection", "count": 1}
+    ],
+    "unmatched_people": [{"account_id": "5b10...", "name": "Cy Twombly"}]
+  },
+  "created_at": "2026-12-20T10:00:00Z",
+  "updated_at": "2026-12-20T10:04:12Z",
+  "completed_at": "2026-12-20T10:04:12Z"
+}
+```
+
+`status` is one of `pending`, `processing`, `completed`, `failed`. A `failed` import carries an `error_message` that says what to do next; the underlying cause is only logged. The credentials are never returned. Note codes: `content_unsupported`, `content_simplified`, `content_unresolved`, `restricted_comment`, `issue_unavailable`, `link_outside_project`, `parent_outside_project`, `epic_parent_dropped`, `link_type_mapped`, `attachments_skipped`.
 
 ## Sprint Lifecycle Contracts
 

@@ -378,20 +378,20 @@ func TestProjectIssueIDs(t *testing.T) {
 			t.Errorf("search body = %+v", body)
 		}
 		if body.NextPageToken == "" {
-			fmt.Fprint(w, `{"issues":[{"id":"1"},{"id":"2"}],"nextPageToken":"p2","isLast":false}`)
+			fmt.Fprint(w, `{"issues":[{"id":"1","key":"OPS-1"},{"id":"2","key":"OPS-2"}],"nextPageToken":"p2","isLast":false}`)
 			return
 		}
-		fmt.Fprint(w, `{"issues":[{"id":"3"}],"nextPageToken":"p3","isLast":true}`)
+		fmt.Fprint(w, `{"issues":[{"id":"3","key":"OPS-3"}],"nextPageToken":"p3","isLast":true}`)
 	})
 	c, _ := connected(t, f)
-	var ids []string
+	var ids []IssueRef
 	next := ""
 	for page := 0; ; page++ {
 		got, err := c.ProjectIssueIDs(context.Background(), "OPS", next)
 		if err != nil {
 			t.Fatal(err)
 		}
-		ids = append(ids, got.IDs...)
+		ids = append(ids, got.Issues...)
 		if next = got.Next; next == "" {
 			break
 		}
@@ -399,7 +399,7 @@ func TestProjectIssueIDs(t *testing.T) {
 			t.Fatal("listing does not end")
 		}
 	}
-	if !reflect.DeepEqual(ids, []string{"1", "2", "3"}) {
+	if !reflect.DeepEqual(ids, []IssueRef{{"1", "OPS-1"}, {"2", "OPS-2"}, {"3", "OPS-3"}}) {
 		t.Errorf("ids = %v", ids)
 	}
 }
@@ -531,6 +531,21 @@ func TestComments(t *testing.T) {
 	}
 }
 
+func TestUser(t *testing.T) {
+	f := newFakeJira(t, true)
+	f.route("GET /rest/api/3/user", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("accountId") != "acc 2" {
+			t.Errorf("accountId = %q", r.URL.Query().Get("accountId"))
+		}
+		fmt.Fprint(w, `{"accountId":"acc 2","displayName":"Bo","emailAddress":"bo@example.com"}`)
+	})
+	c, _ := connected(t, f)
+	u, err := c.User(context.Background(), "acc 2")
+	if err != nil || u.DisplayName != "Bo" || u.EmailAddress != "bo@example.com" {
+		t.Errorf("User = %+v, %v", u, err)
+	}
+}
+
 func TestTime(t *testing.T) {
 	for in, want := range map[string]string{
 		`"2025-03-04T10:20:30.123+0200"`: "2025-03-04T08:20:30.123Z",
@@ -556,5 +571,17 @@ func TestBackoff(t *testing.T) {
 		if d := backoff(attempt); d < base || d > base+base/4 {
 			t.Errorf("backoff(%d) = %v, want %v..%v", attempt, d, base, base+base/4)
 		}
+	}
+}
+
+func TestRequest_Unreachable(t *testing.T) {
+	f := newFakeJira(t, true)
+	c, waits := connected(t, f)
+	f.Close()
+	if _, err := c.Fields(context.Background()); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("err = %v, want ErrUnavailable", err)
+	}
+	if len(*waits) != maxAttempts-1 {
+		t.Errorf("waited %d times, want %d", len(*waits), maxAttempts-1)
 	}
 }

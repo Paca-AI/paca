@@ -62,6 +62,7 @@ var notRealtimeTopics = map[string]string{
 	"agent.message":                "published by ai-agent; checked per conversation",
 	"automation.api_trigger.fired": "webhook stream",
 	"project.export.requested":     "export stream",
+	"project.import.requested":     "import stream",
 	"environment.create":           "environment command stream",
 	"environment.start":            "environment command stream",
 	"environment.stop":             "environment command stream",
