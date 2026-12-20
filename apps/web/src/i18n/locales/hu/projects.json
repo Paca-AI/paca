@@ -449,7 +449,7 @@
 			"stepSkillMcpSkillLabel": "A skill telepítése:",
 			"stepSkillMcpConnectLabel": "Az MCP-szerver csatlakoztatása:",
 			"stepSkillMcpConnectLabelConfig": "Adja hozzá ezt a következő fájlhoz: {{file}} (ha már van „{{section}}” szakasz, abba olvassza be):",
-			"step3NotAvailable": "Az automatikus telepítés a Claude Code, a Gemini CLI és a Codex esetében érhető el. A következőhöz még nincs ismert egyéniprompt-telepítő: {{provider}} – a Paca alábbi MCP-eszközei enélkül is működnek.",
+			"step3NotAvailable": "Az automatikus telepítés a Claude Code, a Gemini CLI és a Codex esetében érhető el. A következőhöz még nincs ismert telepítő az egyéni promptokhoz: {{provider}} – a Paca alábbi MCP-eszközei enélkül is működnek.",
 			"step3ViewContent": "Skill utasításainak megtekintése",
 			"step4NoKeyYet": "A beállítási parancsok megjelenítéséhez hozzon létre egy kulcsot.",
 			"step4GenerateButton": "Kulcs létrehozása",
