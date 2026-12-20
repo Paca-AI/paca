@@ -53,9 +53,14 @@ func TestUpdateDocument_LockedAllowsSameRepositorySource(t *testing.T) {
 	svc := docsvc.New(repo, nil)
 	projectID := uuid.New()
 	d := seedLocked(t, repo, projectID)
+	// The push comes from the locker: naming the repository alone is not
+	// enough (see document_lock_permission_test.go).
+	locker := uuid.New()
+	d.LockedBy = &locker
+	_ = repo.CreateDocument(ctx, d)
 
 	src := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "def"}
-	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Content: raw(hashBlocksB), Source: src})
+	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Content: raw(hashBlocksB), Source: src, UpdatedBy: &locker})
 	if err != nil || !change.Content || !change.Source {
 		t.Fatalf("change %+v err %v", change, err)
 	}
@@ -155,7 +160,7 @@ func TestUpdateDocument_UnlockThenWrite(t *testing.T) {
 	d := seedLocked(t, repo, projectID)
 
 	unlock := false
-	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Lock: &unlock})
+	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Lock: &unlock, CanLift: true})
 	if err != nil || change != (docdom.DocChange{Lock: true}) {
 		t.Fatalf("unlock: change %+v err %v", change, err)
 	}

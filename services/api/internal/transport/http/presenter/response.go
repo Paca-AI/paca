@@ -176,6 +176,11 @@ func describeError(r *http.Request, err error) errorDescription {
 			}
 		}
 	}
+	// A refused unlock or locked edit names who holds the lock.
+	var lockForbidden *docdom.LockForbiddenError
+	if details == nil && errors.As(err, &lockForbidden) && lockForbidden.LockedBy != nil {
+		details = map[string]string{"locked_by": lockForbidden.LockedBy.String()}
+	}
 	// A refused completion names the open blockers, e.g. "12,15".
 	var blocked *taskdom.BlockedByOpenTasksError
 	if details == nil && errors.As(err, &blocked) {
@@ -523,6 +528,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeDocTitleInvalid
 	case errors.Is(err, docdom.ErrDocLocked):
 		return http.StatusConflict, apierr.CodeDocLocked
+	case errors.Is(err, docdom.ErrDocLockForbidden):
+		return http.StatusForbidden, apierr.CodeDocLockForbidden
 	case errors.Is(err, docdom.ErrDocLockNeedsSource):
 		return http.StatusBadRequest, apierr.CodeDocLockNeedsSource
 	case errors.Is(err, docdom.ErrNoteViewInvalid):

@@ -183,6 +183,9 @@ type DocumentResponse struct {
 	// for a document created in Paca.
 	Source       *DocSourceResponse `json:"source,omitempty"`
 	SourceLocked bool               `json:"source_locked"`
+	// LockedBy is the account that locked the document; absent when it is not
+	// locked, or was locked before the lock recorded who.
+	LockedBy *uuid.UUID `json:"locked_by,omitempty"`
 }
 
 // DocSourceResponse is the repository file a managed document copy comes from.
@@ -215,6 +218,9 @@ type DocumentListItemResponse struct {
 	// Source and SourceLocked let the tree mark managed copies.
 	Source       *DocSourceResponse `json:"source,omitempty"`
 	SourceLocked bool               `json:"source_locked"`
+	// LockedBy is the account that locked the document; absent when it is not
+	// locked, or was locked before the lock recorded who.
+	LockedBy *uuid.UUID `json:"locked_by,omitempty"`
 }
 
 // DocumentFromEntity maps a domain Document to a DocumentResponse DTO.
@@ -235,6 +241,7 @@ func DocumentFromEntity(d *docdom.Document) DocumentResponse {
 
 		Source:       docSourceResponse(d.Source),
 		SourceLocked: d.SourceLocked,
+		LockedBy:     d.LockedBy,
 	}
 }
 
@@ -254,6 +261,7 @@ func DocumentListItemFromEntity(d *docdom.Document) DocumentListItemResponse {
 
 		Source:       docSourceResponse(d.Source),
 		SourceLocked: d.SourceLocked,
+		LockedBy:     d.LockedBy,
 	}
 }
 

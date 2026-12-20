@@ -71,6 +71,10 @@ var (
 	ErrCommentActorUnidentified = errors.New("doc activity: request has no identifiable project member")
 )
 
+// ErrDocLockForbidden means the document is locked and the caller is neither
+// the locker nor holds docs:lock; see LockForbiddenError.
+var ErrDocLockForbidden = errors.New("document: locked; only the user who locked it or a role with docs:lock can unlock or edit it")
+
 // VersionConflictError is the ErrVersionConflict a write gets when its If-Match
 // hash is not the stored content's hash. It names the version that is stored,
 // so the caller can see what it lost to.
@@ -87,3 +91,14 @@ func (e *VersionConflictError) Error() string { return ErrVersionConflict.Error(
 
 // Is makes errors.Is(err, ErrVersionConflict) true.
 func (e *VersionConflictError) Is(target error) bool { return target == ErrVersionConflict }
+
+// LockForbiddenError is the ErrDocLockForbidden a write gets on a locked
+// document. It names the locker, so the caller can tell the user who to ask.
+type LockForbiddenError struct {
+	LockedBy *uuid.UUID // nil for a lock written before locked_by existed
+}
+
+func (e *LockForbiddenError) Error() string { return ErrDocLockForbidden.Error() }
+
+// Is makes errors.Is(err, ErrDocLockForbidden) true.
+func (e *LockForbiddenError) Is(target error) bool { return target == ErrDocLockForbidden }

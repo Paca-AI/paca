@@ -142,6 +142,9 @@ type UpsertByPathInput struct {
 	Content   json.RawMessage
 	Source    *DocSource
 	Lock      *bool
+	// CanLift reports whether the caller holds docs:lock on existing (nil when
+	// the path has no document yet); see UpdateDocumentInput.CanLift.
+	CanLift func(ctx context.Context, existing *Document) bool
 	// IfMatch is as UpdateDocumentInput.IfMatch. When the path has no
 	// document yet, any If-Match fails with a *VersionConflictError.
 	IfMatch *string
