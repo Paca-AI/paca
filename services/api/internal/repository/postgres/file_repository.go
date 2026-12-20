@@ -731,34 +731,62 @@ func (r *FileRepository) FileNodeArea(ctx context.Context, id uuid.UUID) (area s
 	return row.Area, row.Doc, nil
 }
 
+// fileRelationsTaskQuery builds the scoped SQL query for the task a project
+// file is attached to. When skip is true, the caller's task scope denies every
+// task and the query must not be executed.
+func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (query string, args []any, skip bool, err error) {
+	sink := &argList{args: []any{projectID, fileID}}
+	scope, none, err := scopeSQL(ctx, "task", taskScopeColumns, sink)
+	if err != nil {
+		return "", nil, false, err
+	}
+	if none {
+		return "", nil, true, nil
+	}
+	if scope != "" {
+		scope = " AND (" + scope + ")"
+	}
+	// Table name "tasks" (unaliased) matches taskScopeColumns; alias
+	// task_attachments as "att" so it cannot shadow task_assignees "ta" inside
+	// taskScopeColumns["task.assignee_id"].
+	query = `
+		SELECT tasks.id, tasks.task_number, COALESCE(p.task_id_prefix, '') AS task_id_prefix, tasks.title
+		  FROM task_attachments att
+		  JOIN tasks ON tasks.id = att.task_id AND tasks.deleted_at IS NULL
+		  JOIN projects p ON p.id = tasks.project_id
+		 WHERE tasks.project_id = $1 AND att.file_id = $2` + scope + `
+		 ORDER BY att.created_at LIMIT 1`
+	return query, sink.args, false, nil
+}
+
 // Relations returns the task a project file is attached to and the documents
 // of the docs tree whose content mentions its id (files://<project>/<id>) or
 // that own it (a document file is stored under docs/<docId>/...).
 func (r *FileRepository) Relations(ctx context.Context, projectID, fileID uuid.UUID) (*filedom.Relations, error) {
 	out := &filedom.Relations{Documents: []filedom.DocRef{}}
 
-	var tasks []struct {
-		ID     uuid.UUID `db:"id"`
-		Number int64     `db:"task_number"`
-		Prefix string    `db:"task_id_prefix"`
-		Title  string    `db:"title"`
+	taskQuery, taskArgs, skipTasks, err := fileRelationsTaskQuery(ctx, projectID, fileID)
+	if err != nil {
+		return nil, err
 	}
-	if err := r.db.SelectContext(ctx, &tasks, `
-		SELECT t.id, t.task_number, COALESCE(p.task_id_prefix, '') AS task_id_prefix, t.title
-		  FROM task_attachments ta
-		  JOIN tasks t ON t.id = ta.task_id AND t.deleted_at IS NULL
-		  JOIN projects p ON p.id = t.project_id
-		 WHERE t.project_id = $1 AND ta.file_id = $2
-		 ORDER BY ta.created_at LIMIT 1`, projectID, fileID); err != nil {
-		return nil, fmt.Errorf("file repo: relations tasks: %w", err)
-	}
-	if len(tasks) > 0 {
-		t := tasks[0]
-		prefix := t.Prefix
-		if prefix == "" {
-			prefix = "TASK"
+	if !skipTasks {
+		var tasks []struct {
+			ID     uuid.UUID `db:"id"`
+			Number int64     `db:"task_number"`
+			Prefix string    `db:"task_id_prefix"`
+			Title  string    `db:"title"`
 		}
-		out.Task = &filedom.TaskRef{ID: t.ID, Number: t.Number, Key: fmt.Sprintf("%s-%d", prefix, t.Number), Title: t.Title}
+		if err := r.db.SelectContext(ctx, &tasks, taskQuery, taskArgs...); err != nil {
+			return nil, fmt.Errorf("file repo: relations tasks: %w", err)
+		}
+		if len(tasks) > 0 {
+			t := tasks[0]
+			prefix := t.Prefix
+			if prefix == "" {
+				prefix = "TASK"
+			}
+			out.Task = &filedom.TaskRef{ID: t.ID, Number: t.Number, Key: fmt.Sprintf("%s-%d", prefix, t.Number), Title: t.Title}
+		}
 	}
 
 	var docs []struct {

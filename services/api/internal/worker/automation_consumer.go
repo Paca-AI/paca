@@ -649,6 +649,12 @@ func (c *AutomationConsumer) handleExternalTrigger(msg redis.XMessage) {
 			c.log.Error("automation consumer: external trigger find task", "id", msg.ID, "task_id", taskID, "err", err)
 			return
 		}
+		if task.ProjectID != projectID {
+			c.log.Warn("automation consumer: external trigger task does not belong to event project",
+				"id", msg.ID, "node_id", nodeID, "project_id", projectID, "task_id", taskID, "task_project_id", task.ProjectID)
+			c.ack(ctx, events.StreamAutomationExternalTriggers, msg.ID)
+			return
+		}
 	}
 	if err := c.executeRun(ctx, projectID, node, task); err != nil {
 		c.log.Error("automation consumer: external trigger run failed", "id", msg.ID, "node_id", nodeID, "err", err)
@@ -765,6 +771,12 @@ func (c *AutomationConsumer) handlePluginTriggerEvent(msg redis.XMessage) {
 		if err != nil {
 			c.log.Error("automation consumer: plugin trigger find task", "id", msg.ID, "task_id", taskID, "err", err)
 			return // not acked — retried via processPending
+		}
+		if task.ProjectID != projectID {
+			c.log.Warn("automation consumer: plugin trigger task does not belong to event project",
+				"id", msg.ID, "topic", topic, "project_id", projectID, "task_id", taskID, "task_project_id", task.ProjectID)
+			c.ack(ctx, events.StreamPluginTriggerEvents, msg.ID)
+			return
 		}
 	}
 

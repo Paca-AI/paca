@@ -1661,7 +1661,8 @@
 			"openSprints": "Sprints abertas",
 			"moveUp": "Mover {{name}} para cima",
 			"moveDown": "Mover {{name}} para baixo",
-			"updateFailed": "Não foi possível atualizar esta configuração."
+			"updateFailed": "Não foi possível atualizar esta configuração.",
+			"hidden": "Oculta"
 		},
 		"blockingLinks": {
 			"title": "Concluir primeiro as tarefas bloqueadoras",
@@ -1672,6 +1673,15 @@
 			"title": "Página inicial",
 			"description": "A tela em que este projeto é aberto.",
 			"sprint": "Sprint aberta, ou o backlog se não houver nenhuma",
+			"updateFailed": "Não foi possível atualizar esta configuração.",
+			"hiddenOption": "{{name}} (oculta)",
+			"hiddenNote": "Esta página está oculta, então o projeto abre na primeira página exibida."
+		},
+		"pages": {
+			"title": "Páginas",
+			"description": "As páginas exibidas na barra lateral, para todos neste projeto, inclusive administradores. Uma página oculta também sai dos atalhos de teclado e das opções de página inicial, e um link para ela abre a página inicial. Os papéis continuam decidindo o que cada pessoa pode ler.",
+			"sprints": "Sprints",
+			"show": "Mostrar {{name}} na barra lateral",
 			"updateFailed": "Não foi possível atualizar esta configuração."
 		}
 	},
@@ -2447,6 +2457,7 @@
 				"loadMoreEpics": "Carregar mais épicos",
 				"clear": "Limpar filtros",
 				"assignee": "Responsável",
+				"reporter": "Relator",
 				"sprint": "Sprint",
 				"priority": "Prioridade",
 				"tags": "Tags",
@@ -2483,6 +2494,8 @@
 			"sprintsLabel": "Sprints",
 			"statusesLabel": "Status",
 			"assigneesLabel": "Responsáveis",
+			"reportersLabel": "Relatores",
+			"allReporters": "Todos os relatores",
 			"taskTypesLabel": "Tipos de tarefa",
 			"startDateLabel": "Data de início",
 			"dueDateLabel": "Data de entrega",

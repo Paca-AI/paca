@@ -1659,7 +1659,8 @@
 			"openSprints": "进行中的冲刺",
 			"moveUp": "上移{{name}}",
 			"moveDown": "下移{{name}}",
-			"updateFailed": "无法更新此设置。"
+			"updateFailed": "无法更新此设置。",
+			"hidden": "已隐藏"
 		},
 		"blockingLinks": {
 			"title": "先完成阻塞任务",
@@ -1670,6 +1671,15 @@
 			"title": "起始页",
 			"description": "打开此项目时显示的页面。",
 			"sprint": "进行中的冲刺;没有时为待办列表",
+			"updateFailed": "无法更新此设置。",
+			"hiddenOption": "{{name}}（已隐藏）",
+			"hiddenNote": "此页面已隐藏，因此项目会在第一个显示的页面打开。"
+		},
+		"pages": {
+			"title": "页面",
+			"description": "侧边栏中显示的页面，对此项目的所有人生效，包括管理员。隐藏的页面也不会出现在键盘快捷键和起始页选项中，打开指向它的链接会转到起始页。每个人能读取哪些内容仍由角色决定。",
+			"sprints": "冲刺",
+			"show": "在侧边栏中显示{{name}}",
 			"updateFailed": "无法更新此设置。"
 		}
 	},
@@ -2445,6 +2455,7 @@
 				"loadMoreEpics": "加载更多史诗",
 				"clear": "清除筛选",
 				"assignee": "负责人",
+				"reporter": "报告人",
 				"sprint": "冲刺",
 				"priority": "优先级",
 				"tags": "标签",
@@ -2481,6 +2492,8 @@
 			"sprintsLabel": "冲刺",
 			"statusesLabel": "状态",
 			"assigneesLabel": "负责人",
+			"reportersLabel": "报告人",
+			"allReporters": "所有报告人",
 			"taskTypesLabel": "任务类型",
 			"startDateLabel": "开始日期",
 			"dueDateLabel": "截止日期",

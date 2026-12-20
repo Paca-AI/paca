@@ -4,11 +4,14 @@ import { useTranslation } from "react-i18next";
 import { InteractionLayout } from "@/components/projects/interactions/interaction-layout";
 import { parseInteractionSearch } from "@/components/projects/interactions/quick-filters";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
+import { redirectIfPageHidden } from "@/lib/project-page-guard";
 
 export const Route = createFileRoute(
 	"/_authenticated/projects/$projectId/interactions/timeline",
 )({
 	validateSearch: parseInteractionSearch,
+	beforeLoad: ({ params, context }) =>
+		redirectIfPageHidden(context.queryClient, params.projectId, "timeline"),
 	component: TimelinePage,
 });
 

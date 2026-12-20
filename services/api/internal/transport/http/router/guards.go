@@ -38,7 +38,7 @@ type guards struct {
 	// roles backs the account gates: the roles a request adds and removes, and
 	// the default role.
 	roles httpmw.RoleLookup
-	// members resolves the assignees a task request names to principal ids.
+	// members resolves the reporter and assignees a task request names to principal ids.
 	members httpmw.MemberPrincipalLookup
 	// taskNumbers resolves GET /tasks/by-number/{n} to the task it names.
 	taskNumbers httpmw.TaskNumberLookup
@@ -183,15 +183,15 @@ func (g guards) ProjectEntity(kind, idParam, resource string, actions ...iam.Act
 	return markGate(resource, g.actions(httpmw.ProjectChildResource("projectId", kind, idParam), actions))
 }
 
-// TaskCreate authorizes creating a task with the sprint, status, type and
-// assignees its body names. Declare it after the route's action gate.
+// TaskCreate authorizes creating a task with the sprint, status, type,
+// reporter (the caller by default) and assignees its body names. Declare it after the route's action gate.
 func (g guards) TaskCreate() func(http.Handler) http.Handler {
-	return markGate(resTaskAttrs, httpmw.RequireRequestAttrs(g.iam, iam.ActionTasksWrite,
-		httpmw.ProjectChildCollection("projectId", "task"), httpmw.TaskAttrs(g.members), true))
+	return markGate(resTaskAttrs, httpmw.RequireRequestAttrsFromRequest(g.iam, iam.ActionTasksWrite,
+		httpmw.ProjectChildCollection("projectId", "task"), httpmw.TaskCreateAttrs(g.members), true))
 }
 
 // TaskChange authorizes an update of one task: when the body changes its
-// sprint, status, type or assignees, the task must be allowed both before and
+// sprint, status, type, reporter or assignees, the task must be allowed both before and
 // after. Declare it after the route's action gate.
 func (g guards) TaskChange() func(http.Handler) http.Handler {
 	return markGate(resTaskAttrs, httpmw.RequireRequestAttrs(g.iam, iam.ActionTasksWrite,

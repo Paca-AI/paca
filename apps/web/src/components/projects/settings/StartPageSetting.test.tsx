@@ -85,4 +85,44 @@ describe("StartPageSetting", () => {
 		expect(select()).toHaveValue("backlog");
 		expect(select()).toBeDisabled();
 	});
+
+	it("offers no page the project hides", () => {
+		renderSetting(true, {
+			start_page: "backlog",
+			pages: { hidden: ["timeline", "sprints"] },
+		});
+		const options = screen.getAllByRole("option");
+		expect(options.map((option) => option.textContent)).toEqual([
+			"Timeline (hidden)",
+			"Open sprint, or the backlog when there is none (hidden)",
+			"Product Backlog",
+		]);
+		expect(
+			options.map((option) => (option as HTMLOptionElement).disabled),
+		).toEqual([true, true, false]);
+		expect(
+			screen.queryByText(/project opens on the first page/),
+		).not.toBeInTheDocument();
+	});
+
+	it("says a project that never chose opens elsewhere once Timeline is hidden", () => {
+		renderSetting(true, { pages: { hidden: ["timeline"] } });
+		expect(select()).toHaveValue("timeline");
+		expect(
+			screen.getByText(/project opens on the first page/),
+		).toBeInTheDocument();
+	});
+
+	it("keeps a start page hidden since and says the project opens elsewhere", () => {
+		renderSetting(true, {
+			start_page: "backlog",
+			pages: { hidden: ["backlog"] },
+		});
+		expect(select()).toHaveValue("backlog");
+		expect(
+			screen.getByText(
+				"This page is hidden, so the project opens on the first page that is shown.",
+			),
+		).toBeInTheDocument();
+	});
 });

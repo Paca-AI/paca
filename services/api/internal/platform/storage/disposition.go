@@ -13,21 +13,53 @@ import (
 func IsActiveContent(contentType, name string) bool {
 	ct, _, err := mime.ParseMediaType(contentType)
 	if err != nil {
-		base, _, _ := strings.Cut(contentType, ";")
-		ct = strings.ToLower(strings.TrimSpace(base))
-	}
-	switch ct {
-	case "text/html", "application/xhtml+xml", "image/svg+xml", "text/xml", "application/xml",
-		"text/javascript", "application/javascript", "application/x-javascript", "text/css":
+		// Fail closed on missing or malformed Content-Type values (such as
+		// "text/html text/plain"): browsers fall back to MIME sniffing on
+		// unparseable types even when X-Content-Type-Options: nosniff is set.
 		return true
 	}
-	n := strings.ToLower(name)
-	for _, ext := range []string{".html", ".htm", ".xhtml", ".svg", ".xml", ".js", ".mjs"} {
+	mediaType, subtype, ok := strings.Cut(ct, "/")
+	if !ok || mediaType == "" || subtype == "" {
+		return true
+	}
+	// Any +xml structured syntax suffix (RSS, Atom, MathML, RDF, XSLT, SVG,
+	// XHTML, etc.) is parsed as XML by browsers, allowing inline <script>
+	// execution in the XHTML namespace on the storage origin.
+	if strings.HasSuffix(ct, "+xml") {
+		return true
+	}
+	switch ct {
+	case "text/html", "text/xml", "application/xml", "text/xsl", "text/css",
+		"text/javascript", "application/javascript", "application/x-javascript", "text/x-javascript",
+		"text/ecmascript", "application/ecmascript", "application/x-ecmascript", "text/x-ecmascript",
+		"text/javascript1.0", "text/javascript1.1", "text/javascript1.2",
+		"text/javascript1.3", "text/javascript1.4", "text/javascript1.5",
+		"text/jscript", "text/livescript",
+		"multipart/related", "message/rfc822":
+		return true
+	}
+	n := strings.ToLower(strings.TrimSpace(stripControlChars(name)))
+	for _, ext := range []string{
+		".html", ".htm", ".shtml", ".xhtml", ".xht",
+		".svg", ".svgz",
+		".xml", ".xsl", ".xslt",
+		".js", ".mjs", ".cjs", ".css",
+		".mhtml", ".mht",
+	} {
 		if strings.HasSuffix(n, ext) {
 			return true
 		}
 	}
 	return false
+}
+
+func stripControlChars(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // DownloadDisposition returns the Content-Disposition value to presign into a
@@ -39,12 +71,7 @@ func DownloadDisposition(contentType, name string, force bool) string {
 		return ""
 	}
 	// Strip control characters (including CR/LF) to prevent header injection.
-	safe := strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, name)
+	safe := stripControlChars(name)
 	if safe == "" {
 		safe = "file"
 	}

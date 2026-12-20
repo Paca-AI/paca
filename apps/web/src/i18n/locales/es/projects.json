@@ -1661,7 +1661,8 @@
 			"openSprints": "Sprints abiertos",
 			"moveUp": "Subir {{name}}",
 			"moveDown": "Bajar {{name}}",
-			"updateFailed": "No se pudo actualizar este ajuste."
+			"updateFailed": "No se pudo actualizar este ajuste.",
+			"hidden": "Oculta"
 		},
 		"blockingLinks": {
 			"title": "Terminar primero las tareas bloqueantes",
@@ -1672,6 +1673,15 @@
 			"title": "Pantalla inicial",
 			"description": "La pantalla en la que se abre este proyecto.",
 			"sprint": "Sprint abierto, o el backlog si no hay ninguno",
+			"updateFailed": "No se pudo actualizar este ajuste.",
+			"hiddenOption": "{{name}} (no visible)",
+			"hiddenNote": "Esta página está oculta, así que el proyecto se abre en la primera página visible."
+		},
+		"pages": {
+			"title": "Páginas",
+			"description": "Las páginas que se muestran en la barra lateral, para todos en este proyecto, administradores incluidos. Una página oculta tampoco aparece en los atajos de teclado ni entre las opciones de pantalla inicial, y un enlace a ella abre la pantalla inicial. Los roles siguen decidiendo qué puede leer cada persona.",
+			"sprints": "Sprints",
+			"show": "Mostrar {{name}} en la barra lateral",
 			"updateFailed": "No se pudo actualizar este ajuste."
 		}
 	},
@@ -2447,6 +2457,7 @@
 				"loadMoreEpics": "Cargar más épicas",
 				"clear": "Borrar filtros",
 				"assignee": "Asignado",
+				"reporter": "Reportero",
 				"sprint": "Sprint",
 				"priority": "Prioridad",
 				"tags": "Etiquetas",
@@ -2483,6 +2494,8 @@
 			"sprintsLabel": "Sprints",
 			"statusesLabel": "Estados",
 			"assigneesLabel": "Asignados",
+			"reportersLabel": "Reporteros",
+			"allReporters": "Todos los reporteros",
 			"taskTypesLabel": "Tipos de tarea",
 			"startDateLabel": "Fecha de inicio",
 			"dueDateLabel": "Fecha de vencimiento",

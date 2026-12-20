@@ -2,6 +2,8 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/Paca-AI/api/internal/apierr"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
@@ -54,6 +57,16 @@ func (m fakeMembers) MemberPrincipalID(_ context.Context, id uuid.UUID) (string,
 		return p, nil
 	}
 	return "", http.ErrNoLocation
+}
+
+// IsProjectMember: everyone fakeMembers knows is a member of every project.
+func (m fakeMembers) IsProjectMember(_ context.Context, _ uuid.UUID, principalID string) (bool, error) {
+	for _, p := range m {
+		if p == principalID {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func serveBody(t *testing.T, method, pattern, path, body string, mw func(http.Handler) http.Handler) *httptest.ResponseRecorder {
@@ -157,6 +170,86 @@ func TestRequireRequestAttrs_TaskAssignees(t *testing.T) {
 	}
 	if rec := serveBody(t, "POST", "/projects/{projectId}/tasks", path, `{"assignee_ids":[]}`, create); rec.Code != 403 {
 		t.Fatalf("unassigned: %d", rec.Code)
+	}
+}
+
+func TestRequireRequestAttrs_TaskReporter(t *testing.T) {
+	project, me, other := uuid.NewString(), "00000000-0000-0000-0000-0000000000aa", uuid.NewString()
+	myMember, otherMember := uuid.New(), uuid.New()
+	mine, theirs := uuid.NewString(), uuid.NewString()
+	// May write only the tasks they reported.
+	grant := projectGrant(project, iam.Statement{
+		Effect: iam.EffectAllow, Actions: []string{"tasks:write"}, Resources: []string{"project/*/task/*"},
+		Conditions: iam.Conditions{"StringEquals": {"task.reporter_id": {me}}},
+	})
+	a := newFakeIAM(&fakeIAMStore{grants: map[iam.Principal][]iam.Grant{iam.User(me): {grant}}})
+	a.RegisterLoader(attrLoader{kind: "task", data: map[string]map[string][]string{
+		mine: {"task.reporter_id": {me}}, theirs: {"task.reporter_id": {other}},
+	}})
+	creator := func(members MemberPrincipalLookup) func(http.Handler) http.Handler {
+		return RequireRequestAttrsFromRequest(a, iam.ActionTasksWrite, ProjectChildCollection("projectId", "task"), TaskCreateAttrs(members), true)
+	}
+	members := fakeMembers{myMember: me, otherMember: other}
+	create, createNonMember := creator(members), creator(fakeMembers{otherMember: other})
+	change := RequireRequestAttrs(a, iam.ActionTasksWrite, ProjectChildResource("projectId", "task", "taskId"), TaskAttrs(members), false)
+	base := "/projects/" + project + "/tasks"
+	reporter := func(id uuid.UUID) string { return `{"reporter_id":"` + id.String() + `"}` }
+
+	for _, c := range []struct {
+		name, method, path, body string
+		mw                       func(http.Handler) http.Handler
+		want                     int
+	}{
+		{"create, reporter defaults to the caller", "POST", base, `{"title":"t"}`, create, 204},
+		{"create, a null reporter defaults to the caller", "POST", base, `{"reporter_id":null}`, create, 204},
+		{"create naming myself", "POST", base, reporter(myMember), create, 204},
+		{"create naming someone else", "POST", base, reporter(otherMember), create, 403},
+		{"create as a non-member has no reporter", "POST", base, `{"title":"t"}`, createNonMember, 403},
+		{"malformed reporter is a 400", "POST", base, `{"reporter_id":"nope"}`, create, 400},
+		{"keep myself as reporter", "PATCH", base + "/" + mine, reporter(myMember), change, 204},
+		{"hand my task to someone else", "PATCH", base + "/" + mine, reporter(otherMember), change, 403},
+		{"clear the reporter of my task", "PATCH", base + "/" + mine, `{"reporter_id":null}`, change, 403},
+		{"claim someone else's task", "PATCH", base + "/" + theirs, reporter(myMember), change, 403},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pattern := "/projects/{projectId}/tasks"
+			if c.method == "PATCH" {
+				pattern += "/{taskId}"
+			}
+			if rec := serveBody(t, c.method, pattern, c.path, c.body, c.mw); rec.Code != c.want {
+				t.Fatalf("got %d, want %d: %s", rec.Code, c.want, rec.Body)
+			}
+		})
+	}
+}
+
+func TestMemberRepoLookup_IsProjectMember(t *testing.T) {
+	down := errors.New("db down")
+	for _, tc := range []struct {
+		name string
+		repo stubMemberRepo
+		want bool
+		err  error
+	}{
+		{"member", stubMemberRepo{m: &projectdom.ProjectMember{}}, true, nil},
+		{"not a member", stubMemberRepo{err: projectdom.ErrMemberNotFound}, false, nil},
+		{"lookup failure is an error", stubMemberRepo{err: down}, false, down},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := MemberRepoLookup{Repo: tc.repo}.IsProjectMember(t.Context(), uuid.New(), uuid.NewString())
+			if got != tc.want || !errors.Is(err, tc.err) {
+				t.Fatalf("got %v, %v; want %v, %v", got, err, tc.want, tc.err)
+			}
+		})
+	}
+}
+
+func TestTaskAttrs_UnknownReporterAnswersLikeTheHandler(t *testing.T) {
+	_, err := TaskAttrs(MemberRepoLookup{Repo: stubMemberRepo{err: projectdom.ErrMemberNotFound}})(
+		t.Context(), map[string]json.RawMessage{"reporter_id": json.RawMessage(`"` + uuid.NewString() + `"`)})
+	var apiErr *apierr.Error
+	if !errors.As(err, &apiErr) || apiErr.Code != apierr.CodeBadRequest {
+		t.Fatalf("got %v, want a 400", err)
 	}
 }
 
@@ -325,11 +418,16 @@ func TestViewCreateAndReorderGates(t *testing.T) {
 // stubMemberRepo serves one member; the embedded interface is never reached.
 type stubMemberRepo struct {
 	projectdom.MemberRepository
-	m *projectdom.ProjectMember
+	m   *projectdom.ProjectMember
+	err error
 }
 
 func (s stubMemberRepo) FindMemberByID(context.Context, uuid.UUID) (*projectdom.ProjectMember, error) {
-	return s.m, nil
+	return s.m, s.err
+}
+
+func (s stubMemberRepo) FindMember(context.Context, uuid.UUID, uuid.UUID) (*projectdom.ProjectMember, error) {
+	return s.m, s.err
 }
 
 func TestMemberRepoLookup_UsesAccountID(t *testing.T) {

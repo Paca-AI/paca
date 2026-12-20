@@ -9,6 +9,7 @@ import { EMPTY_QUICK_FILTERS, type QuickFilters } from "./quick-filters";
  */
 export const QUICK_FILTER_BUILTIN_FIELDS = [
 	{ key: "assignee", labelKey: "layout.shell.quickFilters.assignee" },
+	{ key: "reporter", labelKey: "layout.shell.quickFilters.reporter" },
 	{ key: "type", labelKey: "layout.shell.quickFilters.type" },
 	{ key: "status", labelKey: "layout.shell.quickFilters.status" },
 	{ key: "epic", labelKey: "layout.shell.quickFilters.epic" },
@@ -54,6 +55,9 @@ export interface QuickFilterAvailability {
 	columnBy: string;
 	/** The page the view is on. */
 	context: "sprint" | "backlog" | "timeline" | string;
+	/** Whether the user may read the sprints, which the sprint filter lists.
+	 *  Unset counts as yes. */
+	canReadSprints?: boolean;
 	/**
 	 * The keys of the project's custom fields, once they are loaded. Left unset
 	 * while loading, so a saved custom field is not mistaken for a deleted one.
@@ -64,24 +68,32 @@ export interface QuickFilterAvailability {
 /**
  * The fields the bar actually offers: the view's own choice (or the default
  * set), less the ones that would do nothing here.
- *  - A view grouped by assignee, type, sprint or a custom field already splits
- *    that field across its groups, and the group picks the value.
+ *  - A view grouped by assignee, reporter, type, sprint or a custom field
+ *    already splits that field across its groups, and the group picks the value.
  *  - The timeline lists the epics themselves, which sit under no epic.
- *  - A sprint page already is one sprint.
+ *  - A sprint page already is one sprint, and a user who may not read the
+ *    sprints has none to pick.
  *  - A custom field that has since been deleted has nothing to filter on.
  * When none of the saved fields is left (say the view saved only a custom field
  * that was then deleted) the default set stands in, so the bar is never empty.
  */
 export function availableQuickFilterFields(
 	saved: string[] | undefined,
-	{ columnBy, context, customFieldKeys }: QuickFilterAvailability,
+	{
+		columnBy,
+		context,
+		canReadSprints = true,
+		customFieldKeys,
+	}: QuickFilterAvailability,
 ): string[] {
 	const usable = (key: string): boolean => {
 		switch (key) {
 			case "assignee":
+			case "reporter":
 			case "type":
+				return columnBy !== key;
 			case "sprint":
-				return columnBy !== key && !(key === "sprint" && context === "sprint");
+				return columnBy !== key && context !== "sprint" && canReadSprints;
 			case "epic":
 				return context !== "timeline";
 			default: {
@@ -96,13 +108,20 @@ export function availableQuickFilterFields(
 	return shown.length > 0 ? shown : DEFAULT_QUICK_FILTER_FIELDS.filter(usable);
 }
 
-/** Every field the settings can add to the bar, with its label. */
+/**
+ * Every field the settings can add to the bar, with its label. The sprint is
+ * left out for a user who may not read the sprints, as the bar would not show
+ * it (see availableQuickFilterFields).
+ */
 export function quickFilterFieldOptions(
 	customFields: CustomFieldDefinition[],
 	t: TFunction<"projects">,
+	{ canReadSprints = true }: { canReadSprints?: boolean } = {},
 ): { key: string; label: string }[] {
 	return [
-		...QUICK_FILTER_BUILTIN_FIELDS.map((f) => ({
+		...QUICK_FILTER_BUILTIN_FIELDS.filter(
+			(f) => canReadSprints || f.key !== "sprint",
+		).map((f) => ({
 			key: f.key as string,
 			label: t(f.labelKey),
 		})),
@@ -130,6 +149,7 @@ export function visibleQuickFilters(
 	const E = EMPTY_QUICK_FILTERS;
 	return {
 		assigneeIds: has("assignee") ? filters.assigneeIds : E.assigneeIds,
+		reporterIds: has("reporter") ? filters.reporterIds : E.reporterIds,
 		taskTypeIds: has("type") ? filters.taskTypeIds : E.taskTypeIds,
 		statusIds: has("status") ? filters.statusIds : E.statusIds,
 		epicIds: has("epic") ? filters.epicIds : E.epicIds,

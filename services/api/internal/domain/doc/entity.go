@@ -46,6 +46,9 @@ type Document struct {
 	// SourceLocked refuses content and title edits that do not come from
 	// Source's repository (see UpdateDocumentInput.Source).
 	SourceLocked bool
+	// LockedBy is the account that locked the document; nil when it is not
+	// locked or was locked before the column existed (migration 000111).
+	LockedBy *uuid.UUID
 }
 
 // DocSource is the repository file a managed document copy comes from.

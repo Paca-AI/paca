@@ -109,6 +109,9 @@ const (
 	CodeProjectPrefixTaken Code = "PROJECT_PREFIX_TAKEN"
 	// CodeProjectPrefixInvalid indicates the task ID prefix is not valid.
 	CodeProjectPrefixInvalid Code = "PROJECT_PREFIX_INVALID"
+	// CodeProjectSettingsInvalid indicates a validated key of the project's
+	// settings (such as pages.hidden) has the wrong shape or value.
+	CodeProjectSettingsInvalid Code = "PROJECT_SETTINGS_INVALID"
 
 	// CodeProjectMemberNotFound indicates the membership record was not found.
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"
@@ -299,6 +302,10 @@ const (
 	// CodeDocLocked indicates the document is a locked managed copy: its
 	// content and title change only through a push from its repository.
 	CodeDocLocked Code = "DOC_LOCKED"
+	// CodeDocLockForbidden indicates the document is locked and the caller is
+	// neither the user who locked it nor holds docs:lock. details.locked_by
+	// names the locker.
+	CodeDocLockForbidden Code = "DOC_LOCK_FORBIDDEN"
 	// CodeDocLockNeedsSource indicates a lock was asked for on a document
 	// that is not a managed copy (it has no source).
 	CodeDocLockNeedsSource Code = "DOC_LOCK_NEEDS_SOURCE"

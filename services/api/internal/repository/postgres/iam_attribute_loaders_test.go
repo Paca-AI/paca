@@ -75,6 +75,15 @@ func TestIAMAttributeLoaders(t *testing.T) {
 		if got = loadSorted(t, l, t2.String(), p.String(), "task.sprint_id", "task.assignee_id"); len(got) != 0 {
 			t.Fatalf("null attrs must be absent: %v", got)
 		}
+		// the reporter is the member's account id; a removed member is absent
+		for member, want := range map[uuid.UUID]map[string][]string{
+			um: {"task.reporter_id": {u.String()}}, gone: {},
+		} {
+			pgExec(t, db, `UPDATE tasks SET reporter_id = $2 WHERE id = $1`, t2, member)
+			if got = loadSorted(t, l, t2.String(), p.String(), "task.reporter_id"); !reflect.DeepEqual(got, want) {
+				t.Fatalf("reporter: got %v want %v", got, want)
+			}
+		}
 		// missing / malformed ids
 		for _, id := range []string{uuid.NewString(), "not-a-uuid"} {
 			if _, err := l.Load(context.Background(), id, p.String(), []string{"task.sprint_id"}); !errors.Is(err, iam.ErrResourceNotInProject) {

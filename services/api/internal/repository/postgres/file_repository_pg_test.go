@@ -8,6 +8,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	filedom "github.com/Paca-AI/api/internal/domain/file"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
 func addUploadedFile(t *testing.T, db *sqlx.DB, key, name, contentType string) uuid.UUID {
@@ -242,5 +243,38 @@ func TestFileRepository_Relations(t *testing.T) {
 	rel, err = repo.Relations(ctx, project, docFile)
 	if err != nil || rel.Task != nil || len(rel.Documents) != 1 || rel.Documents[0].ID != owner {
 		t.Fatalf("document file relations = %+v, %v; want its owning document", rel, err)
+	}
+
+	// Denied task scope hides the attached task while keeping visible documents.
+	rel, err = repo.Relations(iam.WithScope(ctx, "task", iam.False()), project, attached)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel.Task != nil {
+		t.Fatalf("deny-all task scope leaked task %+v", rel.Task)
+	}
+	if len(rel.Documents) != 1 || rel.Documents[0].ID != mention {
+		t.Fatalf("deny-all task scope dropped visible documents: %+v", rel.Documents)
+	}
+
+	// Explicit Deny on the task ID hides it; a scope allowing it returns it.
+	denyTask := iam.Not(&iam.Node{Kind: iam.NodeCond, Key: "resource.id", Op: "In", Values: iam.ValueList{task.String()}})
+	rel, err = repo.Relations(iam.WithScope(ctx, "task", denyTask), project, attached)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel.Task != nil {
+		t.Fatalf("denied task id leaked task %+v", rel.Task)
+	}
+	allowTask := &iam.Node{Kind: iam.NodeCond, Key: "resource.id", Op: "In", Values: iam.ValueList{task.String()}}
+	rel, err = repo.Relations(iam.WithScope(ctx, "task", allowTask), project, attached)
+	if err != nil || rel.Task == nil || rel.Task.ID != task {
+		t.Fatalf("allowed task id = %+v, %v; want task %s", rel, err, task)
+	}
+	// Multi-valued assignee scope executes cleanly without table alias conflicts.
+	assigneeScope := &iam.Node{Kind: iam.NodeCond, Key: "task.assignee_id", Op: "In", Values: iam.ValueList{uuid.NewString()}}
+	rel, err = repo.Relations(iam.WithScope(ctx, "task", assigneeScope), project, attached)
+	if err != nil || rel.Task != nil {
+		t.Fatalf("non-matching assignee scope = %+v, %v; want nil task", rel, err)
 	}
 }

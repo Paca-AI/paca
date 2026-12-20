@@ -176,6 +176,11 @@ func describeError(r *http.Request, err error) errorDescription {
 			}
 		}
 	}
+	// A refused unlock or locked edit names who holds the lock.
+	var lockForbidden *docdom.LockForbiddenError
+	if details == nil && errors.As(err, &lockForbidden) && lockForbidden.LockedBy != nil {
+		details = map[string]string{"locked_by": lockForbidden.LockedBy.String()}
+	}
 	// A refused completion names the open blockers, e.g. "12,15".
 	var blocked *taskdom.BlockedByOpenTasksError
 	if details == nil && errors.As(err, &blocked) {
@@ -316,6 +321,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeProjectPrefixTaken
 	case errors.Is(err, projectdom.ErrPrefixInvalid):
 		return http.StatusBadRequest, apierr.CodeProjectPrefixInvalid
+	case errors.Is(err, projectdom.ErrSettingsInvalid):
+		return http.StatusBadRequest, apierr.CodeProjectSettingsInvalid
 	case errors.Is(err, ssodom.ErrProviderNotFound):
 		return http.StatusNotFound, apierr.CodeSSOProviderNotFound
 	case errors.Is(err, ssodom.ErrSlugTaken):
@@ -523,6 +530,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeDocTitleInvalid
 	case errors.Is(err, docdom.ErrDocLocked):
 		return http.StatusConflict, apierr.CodeDocLocked
+	case errors.Is(err, docdom.ErrDocLockForbidden):
+		return http.StatusForbidden, apierr.CodeDocLockForbidden
 	case errors.Is(err, docdom.ErrDocLockNeedsSource):
 		return http.StatusBadRequest, apierr.CodeDocLockNeedsSource
 	case errors.Is(err, docdom.ErrNoteViewInvalid):
@@ -823,7 +832,8 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeProjectNameTaken, apierr.CodeProjectPrefixTaken:
 		return http.StatusConflict
 	case apierr.CodeProjectNameInvalid,
-		apierr.CodeProjectPrefixInvalid:
+		apierr.CodeProjectPrefixInvalid,
+		apierr.CodeProjectSettingsInvalid:
 		return http.StatusBadRequest
 	case apierr.CodeProjectMemberNotFound:
 		return http.StatusNotFound

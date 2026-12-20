@@ -1527,6 +1527,7 @@ func TestEvaluatePluginConditionAgainstTasks_AllModeTrueWhenEveryTaskMatches(t *
 // fakeCronRepo/fakeDueDateRepo in the sibling scheduler test files.
 type fakePluginTriggerRepo struct {
 	nodesByType map[string][]*automationdom.Node
+	node        *automationdom.Node
 	automation  *automationdom.Automation
 	listCalls   []string
 	createRuns  int
@@ -1546,6 +1547,9 @@ func (f *fakePluginTriggerRepo) FindAutomationByID(context.Context, uuid.UUID) (
 	return f.automation, nil
 }
 func (f *fakePluginTriggerRepo) FindNodeByID(context.Context, uuid.UUID) (*automationdom.Node, error) {
+	if f.node != nil {
+		return f.node, nil
+	}
 	return nil, automationdom.ErrNodeNotFound
 }
 func (f *fakePluginTriggerRepo) LoadGraph(context.Context, uuid.UUID) (*automationdom.Graph, error) {
@@ -1658,7 +1662,7 @@ func TestHandlePluginTriggerEvent_ExecutesMatchingNodeWithTaskFromPayload(t *tes
 		nodesByType: map[string][]*automationdom.Node{"github.pr_linked": {node}},
 		automation:  &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Status: automationdom.StatusActive},
 	}
-	taskReader := &fakePluginTriggerTaskReader{task: &taskdom.Task{ID: taskID}}
+	taskReader := &fakePluginTriggerTaskReader{task: &taskdom.Task{ID: taskID, ProjectID: projectID}}
 	runtime := &fakePluginRuntime{
 		triggerManifests: map[string][]plugindom.AutomationNodeManifest{
 			"github.pr_linked": {{Type: "github.pr_linked", EventTopic: "github.pr_linked"}},
@@ -1735,6 +1739,83 @@ func TestHandlePluginTriggerEvent_MissingProjectIDSkipsWithoutRunning(t *testing
 	if repo.createRuns != 0 {
 		t.Fatalf("expected no run when the event payload has no project_id, got %d", repo.createRuns)
 	}
+}
+
+func TestHandlePluginTriggerEvent_CrossProjectTaskRejected(t *testing.T) {
+	projectID := uuid.New()
+	otherProjectID := uuid.New()
+	taskID := uuid.New()
+	node := &automationdom.Node{ID: uuid.New(), Kind: automationdom.KindTrigger, Type: "github.pr_linked", Config: json.RawMessage(`{}`)}
+	repo := &fakePluginTriggerRepo{
+		nodesByType: map[string][]*automationdom.Node{"github.pr_linked": {node}},
+		automation:  &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Status: automationdom.StatusActive},
+	}
+	taskReader := &fakePluginTriggerTaskReader{task: &taskdom.Task{ID: taskID, ProjectID: otherProjectID}}
+	runtime := &fakePluginRuntime{
+		triggerManifests: map[string][]plugindom.AutomationNodeManifest{
+			"github.pr_linked": {{Type: "github.pr_linked", EventTopic: "github.pr_linked"}},
+		},
+	}
+	c, client := newTestConsumerWithRedis(t, repo, taskReader, runtime)
+	defer func() { _ = client.Close() }()
+
+	msg := redis.XMessage{ID: "1-1", Values: map[string]any{
+		"type":    "github.pr_linked",
+		"payload": fmt.Sprintf(`{"project_id":%q,"task_id":%q}`, projectID, taskID),
+	}}
+	c.handlePluginTriggerEvent(msg)
+
+	if repo.createRuns != 0 {
+		t.Fatalf("expected cross-project task to be rejected without creating runs, got %d", repo.createRuns)
+	}
+	if len(repo.listCalls) != 0 {
+		t.Fatalf("expected no trigger node lookup after cross-project task rejection, got %v", repo.listCalls)
+	}
+}
+
+func TestHandleExternalTrigger_CrossProjectTaskRejected(t *testing.T) {
+	projectID := uuid.New()
+	otherProjectID := uuid.New()
+	taskID := uuid.New()
+	node := &automationdom.Node{ID: uuid.New(), Kind: automationdom.KindTrigger, Type: string(automationdom.TriggerAPITrigger), Config: json.RawMessage(`{}`)}
+
+	t.Run("foreign project task is rejected", func(t *testing.T) {
+		repo := &fakePluginTriggerRepo{
+			node:       node,
+			automation: &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Status: automationdom.StatusActive},
+		}
+		taskReader := &fakePluginTriggerTaskReader{task: &taskdom.Task{ID: taskID, ProjectID: otherProjectID}}
+		c, client := newTestConsumerWithRedis(t, repo, taskReader, nil)
+		defer func() { _ = client.Close() }()
+
+		msg := redis.XMessage{ID: "1-1", Values: map[string]any{
+			"payload": fmt.Sprintf(`{"node_id":%q,"project_id":%q,"task_id":%q}`, node.ID, projectID, taskID),
+		}}
+		c.handleExternalTrigger(msg)
+
+		if repo.createRuns != 0 {
+			t.Fatalf("expected cross-project task to be rejected without creating runs, got %d", repo.createRuns)
+		}
+	})
+
+	t.Run("same project task runs", func(t *testing.T) {
+		repo := &fakePluginTriggerRepo{
+			node:       node,
+			automation: &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Status: automationdom.StatusActive},
+		}
+		taskReader := &fakePluginTriggerTaskReader{task: &taskdom.Task{ID: taskID, ProjectID: projectID}}
+		c, client := newTestConsumerWithRedis(t, repo, taskReader, nil)
+		defer func() { _ = client.Close() }()
+
+		msg := redis.XMessage{ID: "1-1", Values: map[string]any{
+			"payload": fmt.Sprintf(`{"node_id":%q,"project_id":%q,"task_id":%q}`, node.ID, projectID, taskID),
+		}}
+		c.handleExternalTrigger(msg)
+
+		if repo.createRuns != 1 {
+			t.Fatalf("expected same-project external trigger to create 1 run, got %d", repo.createRuns)
+		}
+	})
 }
 
 // --- call_api action ---------------------------------------------------------

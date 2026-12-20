@@ -183,9 +183,9 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `GET` | `/api/v1/roles/actions`, `/api/v1/roles/attribute-schema` | Access token (fresh) | Action catalogue and condition-attribute schema for the role editor. |
 | `POST` | `/api/v1/roles/validate`, `/api/v1/roles/simulate` | Access token (fresh); `simulate` naming a `principal` also needs `roles:read` | Validate a policy; evaluate a request against it. |
 | `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. |
-| `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. |
+| `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. An optional `settings` object is validated as on update; see [Project settings](#project-settings). |
 | `GET` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:read` | Get project details. |
-| `PATCH` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:write` | Update project name or description. |
+| `PATCH` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:write` | Update the project's `name`, `description`, `task_id_prefix` or `settings`. A `settings` object replaces the stored one as a whole. Its `pages.hidden` key is validated (`400 PROJECT_SETTINGS_INVALID`); other keys are stored as sent. See [Project settings](#project-settings). |
 | `DELETE` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:delete` | Delete a project. |
 | `POST` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | Queue an export of the project: tasks, task comments and activities as CSV files, and the documentation as Markdown files, zipped together. Answers `202` with the queued export; returns `409 PROJECT_EXPORT_IN_PROGRESS` while another is queued or running. See [Project Export Contracts](#project-export-contracts). |
 | `GET` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | List the project's exports, newest first, by page: `{items, page, page_size, total_count}` (`page` default 1, `page_size` default 20, max 100). |
@@ -221,8 +221,8 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `DELETE` | `/api/v1/projects/:projectId/sprints/:sprintId` | Access token (fresh) + `sprints:write` | Delete a sprint. Fails with `409 SPRINT_IS_ACTIVE` if the sprint is currently active. |
 | `POST` | `/api/v1/projects/:projectId/sprints/:sprintId/start` | Access token (fresh) + `sprints:write` | Start a planned sprint: set name, goal, start date, and due date, then transition `status` to `active`. Multiple sprints may be active simultaneously. Fails with `409 SPRINT_NOT_PLANNED` if the sprint is not in `planned` state. |
 | `POST` | `/api/v1/projects/:projectId/sprints/:sprintId/complete` | Access token (fresh) + `sprints:write` | Complete an active sprint: transition `status` to `completed` and move all incomplete tasks to the specified sprint (or back to no-sprint if `move_to_sprint_id` is `null`). Fails with `409 SPRINT_NOT_ACTIVE` if the sprint is not in `active` state. |
-| `GET` | `/api/v1/projects/:projectId/views?context=sprint&sprint_id=:sprintId` | Access token (fresh) + `sprints:read` | List saved view configurations. `context` must be `sprint`, `backlog`, or `timeline`; the `sprint` context requires `sprint_id`. |
-| `POST` | `/api/v1/projects/:projectId/views?context=sprint&sprint_id=:sprintId` | Access token (fresh) + `sprints:write` | Create a saved view configuration. `context` must be `sprint`, `backlog`, or `timeline`; the `sprint` context requires `sprint_id`. Sprint creation seeds one Board and one Table view with `column_by = status`, the current sprint selected, and non-system task types. Project creation seeds one backlog Table view with `column_by = sprint` plus one timeline Gantt view filtered to Epics. `view_type` is `table`, `board`, `gantt`, `calendar`, `plugin` or `note`; the former name `roadmap` is still accepted for one release and stored as `gantt`. A `calendar` view lays tasks out on a grid of days (see [Calendar view](../architecture/interaction-views.md#calendar-view)). A `note` view holds documents instead of tasks (see [Note view](../architecture/interaction-views.md#note-view)). |
+| `GET` | `/api/v1/projects/:projectId/views?context=sprint&sprint_id=:sprintId` | Access token (fresh) + `views:read` | List saved view configurations. `context` must be `sprint`, `backlog`, or `timeline`; the `sprint` context requires `sprint_id`. |
+| `POST` | `/api/v1/projects/:projectId/views?context=sprint&sprint_id=:sprintId` | Access token (fresh) + `views:write` | Create a saved view configuration. `context` must be `sprint`, `backlog`, or `timeline`; the `sprint` context requires `sprint_id`. Sprint creation seeds one Board and one Table view with `column_by = status`, the current sprint selected, and non-system task types. Project creation seeds one backlog Table view with `column_by = sprint` plus one timeline Gantt view filtered to Epics. `view_type` is `table`, `board`, `gantt`, `calendar`, `plugin` or `note`; the former name `roadmap` is still accepted for one release and stored as `gantt`. A `calendar` view lays tasks out on a grid of days (see [Calendar view](../architecture/interaction-views.md#calendar-view)). A `note` view holds documents instead of tasks (see [Note view](../architecture/interaction-views.md#note-view)). |
 | `GET` | `/api/v1/projects/:projectId/views/:viewId` | Access token (fresh) + `views:read` | Get a single view configuration. |
 | `PATCH` | `/api/v1/projects/:projectId/views/:viewId` | Access token (fresh) + `views:write` | Update a view's name or config. A note view keeps its type, and no other view can become one: `400 VIEW_NOTE_TYPE_CHANGE`. |
 | `DELETE` | `/api/v1/projects/:projectId/views/:viewId` | Access token (fresh) + `views:write` | Delete a view. Fails with `409 VIEW_IS_LAST_VIEW` if it is the only remaining view. Deleting a note view soft-deletes its notes. |
@@ -1830,6 +1830,7 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `PROJECT_NOT_FOUND` | 404 | Project with the given ID does not exist. |
 | `PROJECT_NAME_TAKEN` | 409 | A project with that name already exists. |
 | `PROJECT_NAME_INVALID` | 400 | Project name is empty or does not meet naming requirements. |
+| `PROJECT_SETTINGS_INVALID` | 400 | A validated key of the project `settings` has the wrong shape or value, for example an unknown or repeated page ID in `pages.hidden`. The message names the offending path. See [Project settings](#project-settings). |
 | `PROJECT_MEMBER_NOT_FOUND` | 404 | Membership record for the given user in this project does not exist. |
 | `PROJECT_MEMBER_ALREADY_ADDED` | 409 | User is already a member of the project. |
 | `PROJECT_MEMBERSHIP_REQUIRED` | 403 | Caller holds the action's permission but is not an active member of the project, and the action records a member identity: chat sessions, conversations, task and doc comments, assignees. A workspace-wide role such as `SUPER_ADMIN` reaches this without being a member; add the account to the project. |
@@ -1850,6 +1851,8 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `VIEW_NAME_INVALID` | 400 | View name is empty or invalid. |
 | `VIEW_TYPE_INVALID` | 400 | View type is not one of `board`, `table`, `gantt`, `calendar`, `plugin`, or `note`. |
 | `VIEW_NOTE_TYPE_CHANGE` | 400 | An update would turn a note view into another type, or another view into a note view. |
+| `DOC_LOCKED` | 409 | The document is a locked managed copy and the write changes its content or title without naming the repository it is pushed from. |
+| `DOC_LOCK_FORBIDDEN` | 403 | The document is locked and the caller is neither the account that locked it nor holds `docs:lock`, on an unlock or on a content or title edit. `details.locked_by` is the locker's account id (absent only for a lock whose last editor was unknown when migration 000111 assigned existing locks to their last editor; only `docs:lock` acts on that one). |
 | `DOC_NOTE_VIEW_TAKEN` | 409 | A note view already has its document: it holds exactly one. |
 | `VIEW_IS_LAST_VIEW` | 409 | View cannot be deleted because it is the only remaining view on the sprint. |
 | `CUSTOM_FIELD_NOT_FOUND` | 404 | Custom field definition with the given ID does not exist. |
@@ -1868,6 +1871,21 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `BAD_REQUEST` | 400 | Malformed or invalid request body. |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | The request body has a content type the endpoint does not accept (the OAuth consent decision accepts only `application/json`). |
 | `INTERNAL_ERROR` | 500 | Unexpected server error. |
+
+### Project settings
+
+`settings` is a free-form JSON object stored in `projects.settings`. Most keys
+are stored as sent. Create and update validate these keys:
+
+- `pages`: `{"hidden": ["timeline", "sprints"]}` lists the pages the web app
+  hides from navigation for everyone in the project. The allowed page IDs are
+  `timeline`, `backlog`, `sprints`, `docs` and `files`. `pages` must be an
+  object whose only key is `hidden`; `hidden`, if present, must be an array
+  of allowed page IDs with no duplicates. An empty array, or no `pages` key,
+  hides nothing. Any other value is rejected with `400
+  PROJECT_SETTINGS_INVALID`. The setting only changes navigation in the web
+  app: the API does not deny requests to a hidden page's data, and roles
+  still decide what someone can read.
 
 ### Project task ID prefixes
 

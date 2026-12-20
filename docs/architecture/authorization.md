@@ -94,6 +94,7 @@ Keys are *declared attributes*, validated on save against the attribute schema (
 | `principal.id`, `principal.type` (`user`, `agent` or `service_account`), `resource.id` | any | no |
 | `task.sprint_id`, `task.status_id`, `task.status_category`, `task.type_id` | task | no |
 | `task.assignee_id` | task | yes |
+| `task.reporter_id` | task | no |
 | `view.sprint_id` (`sprint_views.sprint_id`; NULL, so absent, for backlog and timeline views) | view | no |
 | `doc.folder_id` | doc | no |
 | `doc.ancestor_folder_ids` (the folder plus all its parents) | doc | yes |
@@ -223,7 +224,7 @@ r.With(require.Environment(iam.ActionEnvironmentsConnect)).Post("/ssh-keys", h.A
 | `ChatEnvironment()`, `SessionEnvironment()` | `environments:read` on the environment a chat will run in |
 | `PlatformEntity(root, idParam, ...)` | `user/{userId}`, `role/{roleId}`, `agent/{agentId}` |
 | `ProjectRoleCollection`, `ProjectRole` | `project/{projectId}/role/*` and `.../role/{roleId}` |
-| `TaskCreate`, `TaskChange`, `DocCreate`, `DocChange` | the attributes a request body sets (sprint, status, type, assignees, folder), old and new |
+| `TaskCreate`, `TaskChange`, `DocCreate`, `DocChange` | the attributes a request body sets (sprint, status, type, reporter, assignees, folder), old and new. A new task with no `reporter_id` is judged with the caller as its reporter |
 | `ViewCreate`, `ViewReorderItems` | a new view's sprint (the `sprint_id` query parameter; none for backlog and timeline), and every view id in a reorder body |
 | `TaskPositionItems` | `tasks:write` on each task named in the items of a bulk task-position update |
 | `TaskBulkChange` | `tasks:write` on each task named in `task_ids` of a bulk update, plus the sprint, status, type and assignees the body sets, before and after, on each task (as `TaskChange`). `add_assignee_ids` is checked as the task's current assignees plus the added ones |

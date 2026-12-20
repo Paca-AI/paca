@@ -6,6 +6,9 @@ The package version follows the main Paca repository release and is published on
 
 ## [Unreleased]
 
+### Changed
+- A locked managed copy can be unlocked or edited (a push, or an update with `source_locked: false`) only by the account that locked it or a role with `docs:lock`. Anyone else gets a 403 `DOC_LOCK_FORBIDDEN` whose details name the locker (`locked_by`); naming the same `source.repository` is no longer enough on its own, and existing locks were assigned to the document's last editor ([#967](https://github.com/Paca-AI/paca/issues/967)).
+
 ### Fixed
 - The `create_automation` and `update_automation` node descriptions list every built-in type, including the four sprint triggers, and the config of `wait`, `update_sprint` and `complete_sprint`; they name all five actions that do not need a task, and `create_automation` points to these descriptions instead of `get_automation`, which does not list config shapes.
 - `create_automation` and `update_automation` list the fields of an edge (`source`, `sourceHandle`, `target`) and describe node `type` and `config` in the schema that `tools/list` returns. The edge items had no schema and the type/config documentation sat only in the server's own validator, so an agent had to guess field names such as `source_node_id`, which the tool rejects. The `create_automation` example used the action type `assign`, which the API refuses; it now shows `update_task` with `assignee_ids`.
@@ -25,6 +28,7 @@ The package version follows the main Paca repository release and is published on
 - Malformed BlockNote links in comments degrade to recoverable plain text instead of breaking MCP task and activity reads ([#589](https://github.com/Paca-AI/paca/issues/589)).
 
 ### Added
+- `list_tasks` accepts `reporterIds` (project member IDs) and returns the tasks reported by any of them ([#1059](https://github.com/Paca-AI/paca/issues/1059)).
 - Upload files to project Files in MCP with `start_file_upload` and `complete_file_upload`: the first returns a presigned PUT URL (one per 5 MiB part for files of 5 MiB or more), the agent PUTs the bytes itself, the second marks the file uploaded. No local path is read, so both work over the remote (HTTP) transport ([#875](https://github.com/Paca-AI/paca/issues/875)).
 - Manage project Files in MCP with `create_file_folder`, `update_file` (rename and move), `trash_file`, `list_trashed_files` and `restore_file`; `trash_file` deletes files used by a task, document or annotation permanently, as the API does; other items go to the trash and can be restored. ([#875](https://github.com/Paca-AI/paca/issues/875)).
 - Browse project Files in MCP with `list_files` and retrieve expiring download links with `get_file_download_url` ([#875](https://github.com/Paca-AI/paca/issues/875)).

@@ -1659,7 +1659,8 @@
 			"openSprints": "進行中のスプリント",
 			"moveUp": "{{name}} を上へ移動",
 			"moveDown": "{{name}} を下へ移動",
-			"updateFailed": "この設定を更新できませんでした。"
+			"updateFailed": "この設定を更新できませんでした。",
+			"hidden": "非表示"
 		},
 		"blockingLinks": {
 			"title": "ブロック中のタスクを先に完了",
@@ -1670,6 +1671,15 @@
 			"title": "開始ページ",
 			"description": "このプロジェクトを開いたときに最初に表示される画面です。",
 			"sprint": "進行中のスプリント(なければバックログ)",
+			"updateFailed": "この設定を更新できませんでした。",
+			"hiddenOption": "{{name}}(非表示)",
+			"hiddenNote": "このページは非表示のため、プロジェクトは表示されている最初のページで開きます。"
+		},
+		"pages": {
+			"title": "ページ",
+			"description": "サイドバーに表示するページです。管理者を含め、このプロジェクトの全員に適用されます。非表示のページはキーボードショートカットや開始ページの選択肢からも外れ、そのページへのリンクを開くと開始ページが表示されます。誰が何を閲覧できるかは引き続きロールで決まります。",
+			"sprints": "スプリント",
+			"show": "{{name}} をサイドバーに表示",
 			"updateFailed": "この設定を更新できませんでした。"
 		}
 	},
@@ -2445,6 +2455,7 @@
 				"loadMoreEpics": "エピックをさらに読み込む",
 				"clear": "フィルターをクリア",
 				"assignee": "担当者",
+				"reporter": "報告者",
 				"sprint": "スプリント",
 				"priority": "優先度",
 				"tags": "タグ",
@@ -2481,6 +2492,8 @@
 			"sprintsLabel": "スプリント",
 			"statusesLabel": "ステータス",
 			"assigneesLabel": "担当者",
+			"reportersLabel": "報告者",
+			"allReporters": "すべての報告者",
 			"taskTypesLabel": "タスクタイプ",
 			"startDateLabel": "開始日",
 			"dueDateLabel": "期日",

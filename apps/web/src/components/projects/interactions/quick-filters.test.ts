@@ -66,6 +66,7 @@ describe("parseInteractionSearch", () => {
 		expect(
 			parseInteractionSearch({
 				assignee: `abc,${id(1)},${UNASSIGNED_ASSIGNEE_ID}`,
+				reporter: `${id(4)},${UNASSIGNED_ASSIGNEE_ID}`,
 				type: "abc",
 				status: `${id(2)},1234`,
 				epic: `${NO_EPIC_FILTER_ID},nope,${id(3)}`,
@@ -73,6 +74,7 @@ describe("parseInteractionSearch", () => {
 			}),
 		).toMatchObject({
 			assignee: `${id(1)},${UNASSIGNED_ASSIGNEE_ID}`,
+			reporter: id(4),
 			type: undefined,
 			status: id(2),
 			epic: `${NO_EPIC_FILTER_ID},${id(3)}`,
@@ -107,12 +109,14 @@ describe("quickFiltersFromSearch / quickFiltersToSearch", () => {
 		const filters = {
 			...EMPTY_QUICK_FILTERS,
 			assigneeIds: ["m1", "m2"],
+			reporterIds: ["m3"],
 			taskTypeIds: ["t1"],
 			epicIds: [NO_EPIC_FILTER_ID, "e1"],
 		};
 		const search = quickFiltersToSearch(filters);
 		expect(search).toMatchObject({
 			assignee: "m1,m2",
+			reporter: "m3",
 			type: "t1",
 			status: undefined,
 			epic: "none,e1",

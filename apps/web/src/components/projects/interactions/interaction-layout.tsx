@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
+import { useSprintReadAccess } from "@/hooks/use-interaction-page-access";
 import {
 	ApiErrorCode,
 	getApiErrorCode,
@@ -116,6 +117,7 @@ import { cn } from "@/lib/utils";
 import { BoardView } from "./board-view";
 import { BulkTaskProvider, requestBulkDelete } from "./bulk-task-provider";
 import { CalendarView } from "./calendar-view";
+import { filterConfigToIds } from "./filter-editors";
 import type { DateUpdate } from "./gantt-scale";
 import { GanttView } from "./gantt-view";
 import { ListView } from "./list-view";
@@ -162,6 +164,7 @@ import {
 	syncTaskIdSearchParam,
 	type TaskFieldUpdate,
 	type ViewContext,
+	withoutSprintColumns,
 } from "./view-utils";
 
 // ── Loading skeletons ─────────────────────────────────────────────────────────
@@ -327,6 +330,18 @@ export function InteractionLayout({
 	const qc = useQueryClient();
 	const navigate = useNavigate();
 	const router = useRouter({ warn: false });
+
+	// The backlog and the Timeline are open without sprints:read (they read
+	// views and tasks), so what they show of the sprints is left out for a
+	// user who may not read them: every sprint request would be refused.
+	// Until the user's actions are known, the sprints count as readable for
+	// what is shown, so a view grouped by sprint does not flash grouped by
+	// status; requests that need the sprints wait until it is known.
+	const { canReadSprints, mayFetchSprints, actionsLoading } =
+		useSprintReadAccess(projectId);
+	// Creating, starting or editing a sprint also needs sprints:read, as the
+	// backlog lists the sprints, and creating one counts them to name it.
+	const canChangeSprints = canManageSprints && canReadSprints;
 
 	const { data: project } = useQuery(projectQueryOptions(projectId));
 	const taskIdPrefix = project?.task_id_prefix ?? "";
@@ -562,7 +577,12 @@ export function InteractionLayout({
 	);
 	const [renameOpen, setRenameOpen] = useState(false);
 	const [settingsOpen, setSettingsOpen] = useState(false);
-	const activeViewConfig = previewConfig ?? activeView?.config;
+	const shownViewConfig = previewConfig ?? activeView?.config;
+	const activeViewConfig = useMemo(
+		() =>
+			canReadSprints ? shownViewConfig : withoutSprintColumns(shownViewConfig),
+		[canReadSprints, shownViewConfig],
+	);
 	// The Gantt view draws "blocks" links as arrows unless the view hides them.
 	const showGanttDependencies =
 		activeView?.layout === "Gantt" &&
@@ -608,9 +628,12 @@ export function InteractionLayout({
 	// The open (active + planned) sprints: the groups when columns are by
 	// sprint, and what Start Sprint checks for another active sprint. Further
 	// pages load on demand via sprintsPagination.
-	const openSprintsQuery = useInfiniteQuery(
-		sprintsInfiniteQueryOptions(projectId, { status: ["active", "planned"] }),
-	);
+	const openSprintsQuery = useInfiniteQuery({
+		...sprintsInfiniteQueryOptions(projectId, {
+			status: ["active", "planned"],
+		}),
+		enabled: mayFetchSprints,
+	});
 	const sprints = useMemo(
 		() => openSprintsQuery.data?.pages.flatMap((p) => p.items) ?? [],
 		[openSprintsQuery.data],
@@ -676,6 +699,7 @@ export function InteractionLayout({
 	// and they narrow the view's saved filters without being written to it.
 	const {
 		assignee: assigneeParam,
+		reporter: reporterParam,
 		type: typeParam,
 		status: statusParam,
 		epic: epicParam,
@@ -691,6 +715,7 @@ export function InteractionLayout({
 		() =>
 			quickFiltersFromSearch({
 				assignee: assigneeParam,
+				reporter: reporterParam,
 				type: typeParam,
 				status: statusParam,
 				epic: epicParam,
@@ -704,6 +729,7 @@ export function InteractionLayout({
 			}),
 		[
 			assigneeParam,
+			reporterParam,
 			typeParam,
 			statusParam,
 			epicParam,
@@ -784,6 +810,7 @@ export function InteractionLayout({
 			availableQuickFilterFields(activeViewConfig?.quick_filters, {
 				columnBy,
 				context,
+				canReadSprints,
 				customFieldKeys: customFieldsLoaded
 					? customFields.map((cf) => cf.field_key)
 					: undefined,
@@ -792,6 +819,7 @@ export function InteractionLayout({
 			activeViewConfig?.quick_filters,
 			columnBy,
 			context,
+			canReadSprints,
 			customFields,
 			customFieldsLoaded,
 		],
@@ -865,6 +893,16 @@ export function InteractionLayout({
 			assignee_null =
 				quickFilters.assigneeIds.includes(UNASSIGNED_ASSIGNEE_ID) || undefined;
 		}
+
+		const viewReporterIds = filterConfigToIds(
+			activeViewConfig?.filters?.reporters,
+		);
+		const reporter_ids =
+			quickFilters.reporterIds.length > 0
+				? quickFilters.reporterIds
+				: viewReporterIds.length > 0
+					? viewReporterIds
+					: undefined;
 
 		const quickEpicIds = quickFilters.epicIds.filter(
 			(id) => id !== NO_EPIC_FILTER_ID,
@@ -944,6 +982,7 @@ export function InteractionLayout({
 					: viewStatusIds,
 			assignee_ids,
 			assignee_null,
+			reporter_ids,
 			epic_ids: quickEpicIds.length > 0 ? quickEpicIds : undefined,
 			epic_null: quickFilters.epicIds.includes(NO_EPIC_FILTER_ID) || undefined,
 			task_type_ids,
@@ -996,6 +1035,7 @@ export function InteractionLayout({
 				columnBy !== "assignee" ? apiFilters.assignee_ids : undefined,
 			assigneeNull:
 				columnBy !== "assignee" ? apiFilters.assignee_null : undefined,
+			reporterIds: apiFilters.reporter_ids,
 			taskTypeIds: columnBy !== "type" ? apiFilters.task_type_ids : undefined,
 			epicIds: apiFilters.epic_ids,
 			epicNull: apiFilters.epic_null,
@@ -1078,8 +1118,13 @@ export function InteractionLayout({
 	// Guard: wait for the views, or the tasks are first fetched without view_id
 	// and briefly render in created_at order. A custom column_by waits for the
 	// fields; one that no longer exists falls back to the single list below.
+	// A view grouped by sprint also waits for the user's actions: without
+	// sprints:read it is shown grouped by status, and asking for it by sprint
+	// first would only fetch tasks to throw away.
+	const awaitingSprintAccess = columnBy === "sprint" && actionsLoading;
 	const viewEnabled =
 		!viewsQuery.isLoading &&
+		!awaitingSprintAccess &&
 		activeView?.layout !== "Gantt" &&
 		!isNoteView &&
 		!isCalendarView &&
@@ -1181,6 +1226,7 @@ export function InteractionLayout({
 			statusIds: apiFilters.status_ids,
 			assigneeIds: apiFilters.assignee_ids,
 			assigneeNull: apiFilters.assignee_null,
+			reporterIds: apiFilters.reporter_ids,
 			taskTypeIds: apiFilters.task_type_ids,
 			epicIds: apiFilters.epic_ids,
 			epicNull: apiFilters.epic_null,
@@ -1234,6 +1280,7 @@ export function InteractionLayout({
 		enabled:
 			!colQueriesEnabled &&
 			!viewsQuery.isLoading &&
+			!awaitingSprintAccess &&
 			!isNoteView &&
 			!isCalendarView,
 		// "Load more"
@@ -2092,7 +2139,7 @@ export function InteractionLayout({
 						{title}
 					</h1>
 					{headerActions}
-					{context === "backlog" && canManageSprints && (
+					{context === "backlog" && canChangeSprints && (
 						<button
 							type="button"
 							onClick={handleNewSprint}
@@ -2310,6 +2357,7 @@ export function InteractionLayout({
 							}
 							isPersonalized={activeView.is_personalized}
 							canSaveForEveryone={canManageViews}
+							canReadSprints={canReadSprints}
 							onSaveForEveryone={(viewId, config) =>
 								saveForEveryoneMutation.mutateAsync({ viewId, config })
 							}
@@ -2547,16 +2595,16 @@ export function InteractionLayout({
 								context === "backlog" ? sprintsPagination : undefined
 							}
 							onStartSprint={
-								context === "backlog" && canManageSprints
+								context === "backlog" && canChangeSprints
 									? handleStartSprint
 									: undefined
 							}
 							onCreateSprint={
-								context === "backlog" && canManageSprints
+								context === "backlog" && canChangeSprints
 									? handleNewSprint
 									: undefined
 							}
-							canEditSprint={context === "backlog" && canManageSprints}
+							canEditSprint={context === "backlog" && canChangeSprints}
 							onCollapseChange={
 								isRealView && activeView
 									? (columns) =>

@@ -1660,7 +1660,8 @@
 			"openSprints": "進行中的 Sprint",
 			"moveUp": "上移{{name}}",
 			"moveDown": "下移{{name}}",
-			"updateFailed": "無法更新此設定。"
+			"updateFailed": "無法更新此設定。",
+			"hidden": "已隱藏"
 		},
 		"blockingLinks": {
 			"title": "請先完成阻擋任務",
@@ -1671,6 +1672,15 @@
 			"title": "起始頁",
 			"description": "開啟此專案時顯示的頁面。",
 			"sprint": "進行中的 Sprint；沒有時為待辦清單",
+			"updateFailed": "無法更新此設定。",
+			"hiddenOption": "{{name}}（已隱藏）",
+			"hiddenNote": "此頁面已隱藏，因此專案會在第一個顯示的頁面開啟。"
+		},
+		"pages": {
+			"title": "頁面",
+			"description": "側邊欄中顯示的頁面，對此專案的所有人生效，包括管理員。隱藏的頁面也不會出現在鍵盤快捷鍵和起始頁選項中，開啟指向它的連結會轉到起始頁。每個人能讀取哪些內容仍由角色決定。",
+			"sprints": "Sprint",
+			"show": "在側邊欄中顯示{{name}}",
 			"updateFailed": "無法更新此設定。"
 		}
 	},
@@ -2446,6 +2456,7 @@
 				"loadMoreEpics": "載入更多 Epic 任務",
 				"clear": "清除所有篩選",
 				"assignee": "指派對象",
+				"reporter": "回報人",
 				"sprint": "Sprint",
 				"priority": "優先順序",
 				"tags": "標籤",
@@ -2482,6 +2493,8 @@
 			"sprintsLabel": "Sprint",
 			"statusesLabel": "狀態",
 			"assigneesLabel": "負責人",
+			"reportersLabel": "回報人",
+			"allReporters": "所有回報人",
 			"taskTypesLabel": "任務類型",
 			"startDateLabel": "開始日期",
 			"dueDateLabel": "到期日",

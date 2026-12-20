@@ -416,6 +416,7 @@ describe("interaction-api", () => {
 				sprintIds: ["sprint-a", "sprint-b"],
 				statusIds: ["status-a", "status-b"],
 				assigneeIds: ["user-1"],
+				reporterIds: ["user-2", "user-3"],
 				taskTypeIds: ["epic-type"],
 			});
 
@@ -427,6 +428,7 @@ describe("interaction-api", () => {
 						sprint_ids: "sprint-a,sprint-b",
 						status_ids: "status-a,status-b",
 						assignee_ids: "user-1",
+						reporter_ids: "user-2,user-3",
 						task_type_ids: "epic-type",
 					}),
 				}),

@@ -16,6 +16,7 @@ const field = (field_key: string, display_name: string) =>
 
 const everything: QuickFilters = {
 	assigneeIds: ["m1"],
+	reporterIds: ["m2"],
 	taskTypeIds: ["t1"],
 	statusIds: ["s1"],
 	epicIds: ["e1"],
@@ -62,6 +63,7 @@ describe("quickFilterFieldOptions", () => {
 		const options = quickFilterFieldOptions([field("team", "Team")], t);
 		expect(options.map((o) => o.key)).toEqual([
 			"assignee",
+			"reporter",
 			"type",
 			"status",
 			"epic",
@@ -74,6 +76,14 @@ describe("quickFilterFieldOptions", () => {
 			"cf:team",
 		]);
 		expect(options.at(-1)?.label).toBe("Team");
+	});
+
+	it("leaves the sprint out for a user who may not read the sprints", () => {
+		const t = ((key: string) => key) as never;
+		const keys = (canReadSprints: boolean) =>
+			quickFilterFieldOptions([], t, { canReadSprints }).map((o) => o.key);
+		expect(keys(false)).not.toContain("sprint");
+		expect(keys(false)).toEqual(keys(true).filter((key) => key !== "sprint"));
 	});
 });
 
@@ -88,6 +98,7 @@ describe("visibleQuickFilters", () => {
 		expect(shown.tags).toEqual(["urgent"]);
 		expect(shown.custom).toEqual({ team: { contains: "core" } });
 		expect(shown.assigneeIds).toEqual([]);
+		expect(shown.reporterIds).toEqual([]);
 		expect(shown.taskTypeIds).toEqual([]);
 		expect(shown.epicIds).toEqual([]);
 		expect(shown.sprintIds).toEqual([]);
@@ -100,6 +111,7 @@ describe("visibleQuickFilters", () => {
 	it("keeps every dimension when the bar lists every field", () => {
 		const all = [
 			"assignee",
+			"reporter",
 			"type",
 			"status",
 			"epic",
@@ -124,6 +136,7 @@ describe("availableQuickFilterFields", () => {
 	const backlog = { columnBy: "status", context: "backlog" };
 	const everything = [
 		"assignee",
+		"reporter",
 		"type",
 		"status",
 		"epic",
@@ -147,6 +160,7 @@ describe("availableQuickFilterFields", () => {
 
 	it.each([
 		"assignee",
+		"reporter",
 		"type",
 		"sprint",
 	])("leaves out %s when the view is grouped by it", (columnBy) => {
@@ -159,6 +173,15 @@ describe("availableQuickFilterFields", () => {
 		expect(
 			availableQuickFilterFields(everything, { ...backlog, columnBy: "team" }),
 		).not.toContain("cf:team");
+	});
+
+	it("leaves out sprint for a user who may not read the sprints", () => {
+		expect(
+			availableQuickFilterFields(everything, {
+				...backlog,
+				canReadSprints: false,
+			}),
+		).not.toContain("sprint");
 	});
 
 	it("keeps sprint on the backlog and the timeline, but not on a sprint page", () => {

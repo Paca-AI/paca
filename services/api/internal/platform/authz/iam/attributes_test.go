@@ -20,6 +20,7 @@ func TestNewAttributeSchemaBuiltins(t *testing.T) {
 		"task.status_category":        {"task", false},
 		"task.type_id":                {"task", false},
 		"task.assignee_id":            {"task", true},
+		"task.reporter_id":            {"task", false},
 		"view.sprint_id":              {"view", false},
 		"doc.folder_id":               {"doc", false},
 		"doc.ancestor_folder_ids":     {"doc", true},

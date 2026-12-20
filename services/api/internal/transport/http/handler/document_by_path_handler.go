@@ -139,8 +139,11 @@ func (h *DocumentHandler) PutDocumentByPath(w http.ResponseWriter, r *http.Reque
 		Content:   req.Content,
 		Source:    req.Source.Entity(),
 		Lock:      req.Lock,
-		IfMatch:   ifMatch,
-		Actor:     actor,
+		CanLift: func(ctx context.Context, existing *docdom.Document) bool {
+			return h.canLiftLock(ctx, p, projectID, existing)
+		},
+		IfMatch: ifMatch,
+		Actor:   actor,
 		Authorize: func(ctx context.Context, folderID *uuid.UUID, existing *docdom.Document) error {
 			oldDoc = existing
 			return h.authorizeDocWrite(ctx, p, projectID, folderID, existing)
@@ -170,6 +173,16 @@ func (h *DocumentHandler) PutDocumentByPath(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	presenter.OK(w, r, resp)
+}
+
+// canLiftLock reports whether the caller holds docs:lock on d, a document that
+// is locked. It is false for any other document, and when no authorizer is set.
+func (h *DocumentHandler) canLiftLock(ctx context.Context, p iam.Principal, projectID uuid.UUID, d *docdom.Document) bool {
+	if d == nil || !d.SourceLocked || h.authz == nil {
+		return false
+	}
+	res, err := h.authz.Authorize(ctx, p, string(iam.ActionDocsLock), docResource(projectID, d.ID))
+	return err == nil && res.Allowed
 }
 
 // authorizeDocWrite checks docs:write where a by-path write lands: creating a

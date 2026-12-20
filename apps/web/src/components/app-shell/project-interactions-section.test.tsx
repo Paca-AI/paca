@@ -34,11 +34,17 @@ vi.mock("@tanstack/react-router", async () => ({
 		select: (state: { location: { pathname: string } }) => unknown;
 	}) => select({ location: { pathname: "/projects/p1/interactions/backlog" } }),
 }));
+// The actions the user holds in the project; null for all of them.
+const projectActions = vi.hoisted(() => ({ granted: null as string[] | null }));
 vi.mock("@/hooks/use-permissions", () => ({
-	usePermissions: () => ({ hasPermission: () => true }),
+	usePermissions: () => ({ hasPermission: () => false }),
 }));
 vi.mock("@/hooks/use-project-permissions", () => ({
-	useProjectPermissions: () => ({ hasProjectPermission: () => true }),
+	useProjectPermissions: () => ({
+		hasProjectPermission: (action: string) =>
+			projectActions.granted === null ||
+			projectActions.granted.includes(action),
+	}),
 }));
 
 import { registerBulkTaskActions } from "@/components/projects/interactions/bulk-task-actions";
@@ -117,6 +123,7 @@ async function entries() {
 beforeEach(() => {
 	vi.resetAllMocks();
 	localStorage.clear();
+	projectActions.granted = null;
 });
 afterEach(cleanup);
 
@@ -287,5 +294,93 @@ describe("ProjectInteractionsSection", () => {
 		expect(update).toHaveBeenCalledWith(selected, { sprint_id: sprintId });
 		unregister();
 		useTaskSelectionStore.getState().clear();
+	});
+
+	describe("with only some of the pages open to the user", () => {
+		const sprintReads = () =>
+			get.mock.calls.filter(([url]) =>
+				(url as string).startsWith("/projects/p1/sprints"),
+			);
+
+		it("lists only the Timeline and the backlog without sprints:read", async () => {
+			projectActions.granted = ["tasks:read", "tasks:write", "views:read"];
+			localStorage.setItem(PINS_KEY, '["sprint:d2"]');
+			serve();
+			renderSection();
+
+			await screen.findByRole("link", { name: "Product Backlog" });
+			expect(
+				screen.getAllByRole("link").map((link) => link.textContent),
+			).toEqual(["Timeline", "Product Backlog"]);
+			expect(
+				screen.queryByRole("button", { name: /Draft Sprints/ }),
+			).not.toBeInTheDocument();
+			expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
+			expect(sprintReads()).toEqual([]);
+		});
+
+		it("leaves the sprints out without views:read, as their pages list views", async () => {
+			projectActions.granted = ["tasks:read", "sprints:read"];
+			localStorage.setItem(PINS_KEY, '["sprint:d2"]');
+			serve();
+			renderSection();
+
+			// The project is read for the pages it hides; nothing else is.
+			await vi.waitFor(() => expect(get).toHaveBeenCalledWith("/projects/p1"));
+			expect(screen.queryByText("Interactions")).not.toBeInTheDocument();
+			expect(screen.queryAllByRole("link")).toEqual([]);
+			expect(get.mock.calls.map(([url]) => url)).toEqual(["/projects/p1"]);
+		});
+
+		it("keeps the project's order among the entries it shows", async () => {
+			projectActions.granted = ["tasks:read", "views:read"];
+			serve({ interactions_menu: { order: ["backlog", "timeline"] } });
+			renderSection();
+
+			await vi.waitFor(() =>
+				expect(
+					screen.getAllByRole("link").map((link) => link.textContent),
+				).toEqual(["Product Backlog", "Timeline"]),
+			);
+		});
+
+		it("leaves the section out when none of its pages is open", () => {
+			projectActions.granted = ["tasks:read", "tasks:write"];
+			serve();
+			renderSection();
+
+			expect(screen.queryByText("Interactions")).not.toBeInTheDocument();
+			expect(screen.queryAllByRole("link")).toEqual([]);
+			expect(sprintReads()).toEqual([]);
+		});
+	});
+
+	describe("with pages the project hides", () => {
+		it("leaves out hidden entries, their pins and their sections", async () => {
+			localStorage.setItem(PINS_KEY, '["timeline","sprint:d2"]');
+			serve({ pages: { hidden: ["timeline", "sprints"] } });
+			renderSection();
+
+			await vi.waitFor(() =>
+				expect(
+					screen.getAllByRole("link").map((link) => link.textContent),
+				).toEqual(["Product Backlog"]),
+			);
+			expect(screen.queryByText("Pinned")).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: /Draft Sprints/ }),
+			).not.toBeInTheDocument();
+		});
+
+		it("leaves the section out when every page is hidden, admins included", async () => {
+			serve({ pages: { hidden: ["timeline", "backlog", "sprints"] } });
+			renderSection();
+
+			await vi.waitFor(() => expect(get).toHaveBeenCalledWith("/projects/p1"));
+			await vi.waitFor(() =>
+				expect(screen.queryByText("Interactions")).not.toBeInTheDocument(),
+			);
+			expect(screen.queryAllByRole("link")).toEqual([]);
+		});
 	});
 });

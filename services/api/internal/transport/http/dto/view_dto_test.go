@@ -1,6 +1,7 @@
 package dto_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -373,5 +374,22 @@ func TestViewFiltersDTO_NilTaskTypesPreserved(t *testing.T) {
 	}
 	if resp.Config.Filters.TaskTypes != nil {
 		t.Errorf("expected nil TaskTypes, got %+v", resp.Config.Filters.TaskTypes)
+	}
+}
+
+// TestViewConfig_ReportersFilterRoundtrip guards the saved reporter filter: a
+// key ViewFilters does not declare is dropped when a view is saved.
+func TestViewConfig_ReportersFilterRoundtrip(t *testing.T) {
+	const in = `{"filters":{"reporters":{"all":false,"items":{"m1":true}}}}`
+	var cfg sprintdom.ViewConfig
+	if err := json.Unmarshal([]byte(in), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != in {
+		t.Fatalf("got %s, want %s", out, in)
 	}
 }

@@ -6,8 +6,8 @@ Feature: Quick filters — a configurable bar above Backlog, Sprint and Timeline
   everyone, like any other view setting. Until a view picks its fields the bar
   offers Assignee, Type, Status and Epic.
 
-  Every field a view can filter on can be added to the bar: Assignee, Type,
-  Status, Epic, Sprint, Priority, Tags, Start Date, Due Date, Story Points, and
+  Every field a view can filter on can be added to the bar: Assignee,
+  Reporter, Type, Status, Epic, Sprint, Priority, Tags, Start Date, Due Date, Story Points, and
   each custom field of the project. A value picked in the bar is not part of
   the view's config: it lives in the address bar (so a link reproduces the
   list), narrows the view, and replaces the view's own saved filter on that
@@ -28,7 +28,7 @@ Feature: Quick filters — a configurable bar above Backlog, Sprint and Timeline
     Scenario: The Quick filters tab lists every filterable field
       When the user opens the view settings and selects the "Quick filters" tab
       Then "Assignee", "Type", "Status" and "Epic" are checked
-      And "Sprint", "Priority", "Tags", "Start Date", "Due Date", "Story Points", "Component" and "Notes" are listed unchecked
+      And "Reporter", "Sprint", "Priority", "Tags", "Start Date", "Due Date", "Story Points", "Component" and "Notes" are listed unchecked
 
     Scenario: Adding fields to the bar and saving
       When the user checks "Priority" and "Component" on the "Quick filters" tab

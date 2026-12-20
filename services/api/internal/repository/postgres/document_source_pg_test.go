@@ -17,10 +17,11 @@ func TestDocumentSource_StoredReadAndListed(t *testing.T) {
 	repo := NewDocumentRepository(f.db)
 
 	now := time.Now()
+	locker := uuid.New()
 	src := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "abc123"}
 	d := &docdom.Document{
 		ID: uuid.New(), ProjectID: f.p, Title: "managed", Content: json.RawMessage(`[]`),
-		Source: src, SourceLocked: true, CreatedAt: now, UpdatedAt: now,
+		Source: src, SourceLocked: true, LockedBy: &locker, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := repo.CreateDocument(ctx, d); err != nil {
 		t.Fatal(err)
@@ -29,8 +30,8 @@ func TestDocumentSource_StoredReadAndListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !docdom.SameSource(got.Source, src) || !got.SourceLocked {
-		t.Fatalf("read back source %+v locked %v", got.Source, got.SourceLocked)
+	if !docdom.SameSource(got.Source, src) || !got.SourceLocked || got.LockedBy == nil || *got.LockedBy != locker {
+		t.Fatalf("read back source %+v locked %v by %v", got.Source, got.SourceLocked, got.LockedBy)
 	}
 	docs, _, err := repo.ListDocuments(ctx, f.p, docdom.DocumentFilter{}, nil, 10)
 	if err != nil || len(docs) != 1 || !docdom.SameSource(docs[0].Source, src) || !docs[0].SourceLocked {
@@ -40,13 +41,13 @@ func TestDocumentSource_StoredReadAndListed(t *testing.T) {
 	// An update writes the source and the lock; NULL source reads as nil.
 	next := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md"}
 	if _, err := repo.UpdateDocumentAtomic(ctx, d.ID, func(cur *docdom.Document) error {
-		cur.Source, cur.SourceLocked = next, false
+		cur.Source, cur.SourceLocked, cur.LockedBy = next, false, nil
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = repo.FindDocumentByID(ctx, d.ID)
-	if !docdom.SameSource(got.Source, next) || got.SourceLocked {
+	if !docdom.SameSource(got.Source, next) || got.SourceLocked || got.LockedBy != nil {
 		t.Fatalf("after update source %+v locked %v", got.Source, got.SourceLocked)
 	}
 	var commitKey bool
