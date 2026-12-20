@@ -116,6 +116,7 @@ import { cn } from "@/lib/utils";
 import { BoardView } from "./board-view";
 import { BulkTaskProvider, requestBulkDelete } from "./bulk-task-provider";
 import { CalendarView } from "./calendar-view";
+import { filterConfigToIds } from "./filter-editors";
 import type { DateUpdate } from "./gantt-scale";
 import { GanttView } from "./gantt-view";
 import { ListView } from "./list-view";
@@ -676,6 +677,7 @@ export function InteractionLayout({
 	// and they narrow the view's saved filters without being written to it.
 	const {
 		assignee: assigneeParam,
+		reporter: reporterParam,
 		type: typeParam,
 		status: statusParam,
 		epic: epicParam,
@@ -691,6 +693,7 @@ export function InteractionLayout({
 		() =>
 			quickFiltersFromSearch({
 				assignee: assigneeParam,
+				reporter: reporterParam,
 				type: typeParam,
 				status: statusParam,
 				epic: epicParam,
@@ -704,6 +707,7 @@ export function InteractionLayout({
 			}),
 		[
 			assigneeParam,
+			reporterParam,
 			typeParam,
 			statusParam,
 			epicParam,
@@ -866,6 +870,16 @@ export function InteractionLayout({
 				quickFilters.assigneeIds.includes(UNASSIGNED_ASSIGNEE_ID) || undefined;
 		}
 
+		const viewReporterIds = filterConfigToIds(
+			activeViewConfig?.filters?.reporters,
+		);
+		const reporter_ids =
+			quickFilters.reporterIds.length > 0
+				? quickFilters.reporterIds
+				: viewReporterIds.length > 0
+					? viewReporterIds
+					: undefined;
+
 		const quickEpicIds = quickFilters.epicIds.filter(
 			(id) => id !== NO_EPIC_FILTER_ID,
 		);
@@ -944,6 +958,7 @@ export function InteractionLayout({
 					: viewStatusIds,
 			assignee_ids,
 			assignee_null,
+			reporter_ids,
 			epic_ids: quickEpicIds.length > 0 ? quickEpicIds : undefined,
 			epic_null: quickFilters.epicIds.includes(NO_EPIC_FILTER_ID) || undefined,
 			task_type_ids,
@@ -996,6 +1011,7 @@ export function InteractionLayout({
 				columnBy !== "assignee" ? apiFilters.assignee_ids : undefined,
 			assigneeNull:
 				columnBy !== "assignee" ? apiFilters.assignee_null : undefined,
+			reporterIds: apiFilters.reporter_ids,
 			taskTypeIds: columnBy !== "type" ? apiFilters.task_type_ids : undefined,
 			epicIds: apiFilters.epic_ids,
 			epicNull: apiFilters.epic_null,
@@ -1181,6 +1197,7 @@ export function InteractionLayout({
 			statusIds: apiFilters.status_ids,
 			assigneeIds: apiFilters.assignee_ids,
 			assigneeNull: apiFilters.assignee_null,
+			reporterIds: apiFilters.reporter_ids,
 			taskTypeIds: apiFilters.task_type_ids,
 			epicIds: apiFilters.epic_ids,
 			epicNull: apiFilters.epic_null,

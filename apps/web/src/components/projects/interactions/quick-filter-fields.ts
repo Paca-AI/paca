@@ -9,6 +9,7 @@ import { EMPTY_QUICK_FILTERS, type QuickFilters } from "./quick-filters";
  */
 export const QUICK_FILTER_BUILTIN_FIELDS = [
 	{ key: "assignee", labelKey: "layout.shell.quickFilters.assignee" },
+	{ key: "reporter", labelKey: "layout.shell.quickFilters.reporter" },
 	{ key: "type", labelKey: "layout.shell.quickFilters.type" },
 	{ key: "status", labelKey: "layout.shell.quickFilters.status" },
 	{ key: "epic", labelKey: "layout.shell.quickFilters.epic" },
@@ -64,8 +65,8 @@ export interface QuickFilterAvailability {
 /**
  * The fields the bar actually offers: the view's own choice (or the default
  * set), less the ones that would do nothing here.
- *  - A view grouped by assignee, type, sprint or a custom field already splits
- *    that field across its groups, and the group picks the value.
+ *  - A view grouped by assignee, reporter, type, sprint or a custom field
+ *    already splits that field across its groups, and the group picks the value.
  *  - The timeline lists the epics themselves, which sit under no epic.
  *  - A sprint page already is one sprint.
  *  - A custom field that has since been deleted has nothing to filter on.
@@ -79,6 +80,7 @@ export function availableQuickFilterFields(
 	const usable = (key: string): boolean => {
 		switch (key) {
 			case "assignee":
+			case "reporter":
 			case "type":
 			case "sprint":
 				return columnBy !== key && !(key === "sprint" && context === "sprint");
@@ -130,6 +132,7 @@ export function visibleQuickFilters(
 	const E = EMPTY_QUICK_FILTERS;
 	return {
 		assigneeIds: has("assignee") ? filters.assigneeIds : E.assigneeIds,
+		reporterIds: has("reporter") ? filters.reporterIds : E.reporterIds,
 		taskTypeIds: has("type") ? filters.taskTypeIds : E.taskTypeIds,
 		statusIds: has("status") ? filters.statusIds : E.statusIds,
 		epicIds: has("epic") ? filters.epicIds : E.epicIds,

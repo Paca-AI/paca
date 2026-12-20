@@ -184,6 +184,7 @@ export interface ViewFilters {
 	task_types?: FilterConfig;
 	statuses?: FilterConfig;
 	assignees?: FilterConfig;
+	reporters?: FilterConfig;
 	sprints?: FilterConfig;
 	custom_fields?: Record<string, CustomFieldFilterConfig>;
 	start_date?: DateRangeFilter;
@@ -240,8 +241,8 @@ export interface ViewConfig {
 	initial_page_size?: number;
 	/**
 	 * The fields offered in the quick filter bar above the view, in order: a
-	 * built-in key ("assignee", "type", "status", "epic", "sprint", "priority",
-	 * "tags", "start_date", "due_date", "story_points") or "cf:<field_key>" for a
+	 * built-in key ("assignee", "reporter", "type", "status", "epic", "sprint",
+	 * "priority", "tags", "start_date", "due_date", "story_points") or "cf:<field_key>" for a
 	 * custom field. Unset falls back to assignee, type, status and epic.
 	 */
 	quick_filters?: string[];
@@ -608,6 +609,7 @@ export interface ListTasksOptions {
 	assigneeId?: string;
 	assigneeIds?: string[];
 	assigneeNull?: boolean;
+	reporterIds?: string[];
 	taskTypeIds?: string[];
 	taskTypeNull?: boolean;
 	parentTaskId?: string;
@@ -734,6 +736,8 @@ function buildTaskQueryParams(opts: ListTasksOptions = {}) {
 	} else if (opts.assigneeIds && opts.assigneeIds.length > 0) {
 		params.assignee_ids = opts.assigneeIds.join(",");
 	}
+	if (opts.reporterIds && opts.reporterIds.length > 0)
+		params.reporter_ids = opts.reporterIds.join(",");
 	if (opts.taskTypeNull) params.task_type_id = "null";
 	else if (opts.taskTypeIds && opts.taskTypeIds.length > 0)
 		params.task_type_ids = opts.taskTypeIds.join(",");

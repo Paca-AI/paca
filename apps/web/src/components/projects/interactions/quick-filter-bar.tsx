@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getTaskTypeIconComponent } from "@/components/projects/task-types/task-type-icons";
+import { EntityAvatar } from "@/components/shared/entity-avatar";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -15,6 +16,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import { useMemberSearch } from "@/hooks/use-member-search";
 import { useSprintSearch } from "@/hooks/use-sprint-search";
 import {
 	type CustomFieldFilterConfig,
@@ -25,6 +27,7 @@ import type {
 	TaskStatus,
 	TaskType,
 } from "@/lib/project-api";
+import { memberAvatar } from "@/lib/provider-logos";
 import { cn } from "@/lib/utils";
 import { AssigneeQuickFilter } from "./assignee-quick-filter";
 import { EpicIcon, EpicPickerList } from "./epic-picker-list";
@@ -117,6 +120,16 @@ export function QuickFilterBar({
 						selectedIds={filters.assigneeIds}
 						onToggle={(id) =>
 							onChange((f) => ({ assigneeIds: toggleId(f.assigneeIds, id) }))
+						}
+					/>
+				);
+			case "reporter":
+				return (
+					<ReporterQuickFilterMenu
+						projectId={projectId}
+						selectedIds={filters.reporterIds}
+						onToggle={(id) =>
+							onChange((f) => ({ reporterIds: toggleId(f.reporterIds, id) }))
 						}
 					/>
 				);
@@ -443,6 +456,52 @@ function SprintQuickFilterMenu({
 							<span className="flex-1 truncate text-left">{sprint.name}</span>
 						),
 					}))}
+				/>
+			</PopoverContent>
+		</Popover>
+	);
+}
+
+/** The project's members, searched like the assignee list, to filter by who reported a task. */
+function ReporterQuickFilterMenu({
+	projectId,
+	selectedIds,
+	onToggle,
+}: {
+	projectId: string;
+	selectedIds: string[];
+	onToggle: (id: string) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const [open, setOpen] = useState(false);
+	const search = useMemberSearch(projectId, open);
+	return (
+		<Popover open={open} onOpenChange={setOpen}>
+			<PopoverTrigger className={triggerClass(selectedIds.length > 0)}>
+				<QuickFilterTrigger
+					label={t("layout.shell.quickFilters.reporter")}
+					count={selectedIds.length}
+				/>
+			</PopoverTrigger>
+			<PopoverContent className={cn("w-56", panelClass)} align="start">
+				<SearchableList
+					multiple
+					remote={search}
+					items={search.members.map((m) => {
+						const name = m.full_name || m.username;
+						return {
+							key: m.id,
+							label: name,
+							selected: selectedIds.includes(m.id),
+							onSelect: () => onToggle(m.id),
+							content: (
+								<>
+									<EntityAvatar {...memberAvatar(m)} size="xs" />
+									<span className="flex-1 truncate text-left">{name}</span>
+								</>
+							),
+						};
+					})}
 				/>
 			</PopoverContent>
 		</Popover>

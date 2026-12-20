@@ -14,6 +14,8 @@ import { PRIORITY_LEVELS } from "./priority";
 export interface QuickFilters {
 	/** Member ids, and UNASSIGNED_ASSIGNEE_ID for tasks assigned to nobody. */
 	assigneeIds: string[];
+	/** Member ids. */
+	reporterIds: string[];
 	taskTypeIds: string[];
 	statusIds: string[];
 	/** Epic ids, and NO_EPIC_FILTER_ID for the tasks under no epic. */
@@ -51,6 +53,7 @@ export const NO_EPIC_FILTER_ID = "none";
  *  list of ids. An absent param means no filter on that field. */
 export interface QuickFilterSearch {
 	assignee?: string;
+	reporter?: string;
 	type?: string;
 	status?: string;
 	epic?: string;
@@ -73,6 +76,7 @@ const NO_CUSTOM: Record<string, CustomFieldFilterConfig> = {};
 
 export const EMPTY_QUICK_FILTERS: QuickFilters = {
 	assigneeIds: NO_IDS,
+	reporterIds: NO_IDS,
 	taskTypeIds: NO_IDS,
 	statusIds: NO_IDS,
 	epicIds: NO_IDS,
@@ -259,6 +263,7 @@ export function parseInteractionSearch(
 			search.assignee,
 			(id) => id === UNASSIGNED_ASSIGNEE_ID || isUuid(id),
 		),
+		reporter: idsParam(search.reporter, isUuid),
 		type: idsParam(search.type, isUuid),
 		status: idsParam(search.status, isUuid),
 		epic: idsParam(search.epic, (id) => id === NO_EPIC_FILTER_ID || isUuid(id)),
@@ -278,6 +283,7 @@ export function quickFiltersFromSearch(
 ): QuickFilters {
 	return {
 		assigneeIds: parseIds(search.assignee),
+		reporterIds: parseIds(search.reporter),
 		taskTypeIds: parseIds(search.type),
 		statusIds: parseIds(search.status),
 		epicIds: parseIds(search.epic),
@@ -314,6 +320,7 @@ export function quickFiltersToSearch(filters: QuickFilters): QuickFilterSearch {
 	const param = (ids: string[]) => (ids.length > 0 ? ids.join(",") : undefined);
 	return {
 		assignee: param(filters.assigneeIds),
+		reporter: param(filters.reporterIds),
 		type: param(filters.taskTypeIds),
 		status: param(filters.statusIds),
 		epic: param(filters.epicIds),
@@ -352,6 +359,7 @@ export function updateQuickFilterSearch(
 export function hasQuickFilters(filters: QuickFilters): boolean {
 	return (
 		filters.assigneeIds.length > 0 ||
+		filters.reporterIds.length > 0 ||
 		filters.taskTypeIds.length > 0 ||
 		filters.statusIds.length > 0 ||
 		filters.epicIds.length > 0 ||

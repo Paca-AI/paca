@@ -251,6 +251,7 @@ type ViewFilters struct {
 	TaskTypes    *FilterConfig                 `json:"task_types,omitempty"`
 	Statuses     *FilterConfig                 `json:"statuses,omitempty"`
 	Assignees    *FilterConfig                 `json:"assignees,omitempty"`
+	Reporters    *FilterConfig                 `json:"reporters,omitempty"`
 	Sprints      *FilterConfig                 `json:"sprints,omitempty"`
 	CustomFields map[string]*CustomFieldFilter `json:"custom_fields,omitempty"`
 }
@@ -292,8 +293,8 @@ type ViewConfig struct {
 	// "due_date".
 	CalendarDateField string `json:"calendar_date_field,omitempty"`
 	// QuickFilters lists the fields offered in the quick filter bar above the
-	// view, in display order: a built-in key ("assignee", "type", "status",
-	// "epic", "sprint", "priority", "tags", "start_date", "due_date",
+	// view, in display order: a built-in key ("assignee", "reporter", "type",
+	// "status", "epic", "sprint", "priority", "tags", "start_date", "due_date",
 	// "story_points") or "cf:<field_key>" for a custom field. Empty means the
 	// client's default set.
 	QuickFilters []string `json:"quick_filters,omitempty"`

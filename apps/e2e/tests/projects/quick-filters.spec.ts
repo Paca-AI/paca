@@ -229,6 +229,7 @@ async function seedProject(
 
 const ALL_FIELDS = [
 	"assignee",
+	"reporter",
 	"type",
 	"status",
 	"epic",
@@ -280,6 +281,7 @@ test.describe("Choosing the quick filter fields", () => {
 			await expect(fieldCheckbox(page, label)).toBeChecked();
 		}
 		for (const label of [
+			"Reporter",
 			"Sprint",
 			"Priority",
 			"Tags",
