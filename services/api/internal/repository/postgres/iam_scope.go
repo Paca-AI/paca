@@ -52,6 +52,7 @@ var (
 		"task.assignee_id": {multi: `ARRAY(SELECT pm.account_id::text
 			FROM task_assignees ta JOIN project_members pm ON pm.id = ta.member_id
 			WHERE ta.task_id = tasks.id AND pm.deleted_at IS NULL)`},
+		"task.reporter_id": {scalar: "(SELECT pm.account_id FROM project_members pm WHERE pm.id = tasks.reporter_id AND pm.deleted_at IS NULL)"},
 	}
 	docScopeColumns = scopeColumns{
 		"resource.id":   {scalar: "documents.id"},

@@ -155,6 +155,25 @@ func TestScopedTaskListDenyAssigneeAndNoAccess(t *testing.T) {
 	}
 }
 
+func TestScopedTaskListByReporter(t *testing.T) {
+	f := newScopeFx(t)
+	other := f.fx.user(false)
+	f.fx.member(f.p, other, false)
+	mine, theirs, none := uuid.New(), uuid.New(), uuid.New()
+	for i, tk := range []struct {
+		id      uuid.UUID
+		account any
+	}{{mine, f.u}, {theirs, other}, {none, nil}} {
+		pgExec(t, f.db, `INSERT INTO tasks (id, project_id, task_number, title, reporter_id)
+			VALUES ($1,$2,$3,'t',(SELECT id FROM project_members WHERE project_id = $2 AND account_id = $4))`, tk.id, f.p, 900+i, tk.account)
+	}
+	f.role(policyJSON("Allow", "tasks:read", "project/*/task/*", `{"StringEquals":{"task.reporter_id":"`+f.u.String()+`"}}`))
+	tasks, _, err := NewTaskRepository(f.db).ListTasks(f.ctx("tasks:read", "task"), f.p, taskdom.TaskFilter{}, 50, taskdom.TaskSort{})
+	if err != nil || len(tasks) != 1 || tasks[0].ID != mine {
+		t.Fatalf("tasks = %v (%v), want only the one the caller reported", tasks, err)
+	}
+}
+
 func TestScopedDocListUsesAncestorFolders(t *testing.T) {
 	f := newScopeFx(t)
 	abc, sub, out := uuid.New(), uuid.New(), uuid.New()
