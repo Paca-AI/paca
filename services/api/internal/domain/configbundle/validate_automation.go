@@ -5,11 +5,18 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 )
 
 var automationNodeKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+const (
+	maxAutomationNameChars         = 255
+	maxAutomationNodeTypeChars     = 100
+	maxAutomationSourceHandleChars = 100
+)
 
 // validateAutomationSpec validates the portable graph of one Automation. It
 // checks structure, node keys, edge endpoints/handles and cycles; deeper
@@ -18,10 +25,13 @@ var automationNodeKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 func validateAutomationSpec(r *Resource, path string) Errors {
 	var errs Errors
 	sp := path + ".spec"
-	if strings.TrimSpace(r.Spec.Name) == "" {
+	switch {
+	case strings.TrimSpace(r.Spec.Name) == "":
 		errs = append(errs, errf(sp+".name", "required"))
-	} else if r.Spec.Name != strings.TrimSpace(r.Spec.Name) {
+	case r.Spec.Name != strings.TrimSpace(r.Spec.Name):
 		errs = append(errs, errf(sp+".name", "must not have leading or trailing spaces"))
+	case utf8.RuneCountInString(r.Spec.Name) > maxAutomationNameChars:
+		errs = append(errs, errf(sp+".name", "must be at most %d characters", maxAutomationNameChars))
 	}
 
 	nodes := make(map[string]*AutomationNode, len(r.Spec.Nodes))
@@ -35,11 +45,14 @@ func validateAutomationSpec(r *Resource, path string) Errors {
 		} else {
 			nodes[n.Key] = n
 		}
-		if !automationdom.ValidKinds[automationdom.Kind(n.Kind)] {
+		switch {
+		case !automationdom.ValidKinds[automationdom.Kind(n.Kind)]:
 			errs = append(errs, errf(np+".kind", "unsupported kind %q, want trigger, condition or action", n.Kind))
-		} else if strings.TrimSpace(n.Type) == "" {
+		case strings.TrimSpace(n.Type) == "":
 			errs = append(errs, errf(np+".type", "required"))
-		} else if !validAutomationNodeType(n.Kind, n.Type) {
+		case utf8.RuneCountInString(n.Type) > maxAutomationNodeTypeChars:
+			errs = append(errs, errf(np+".type", "must be at most %d characters", maxAutomationNodeTypeChars))
+		case !validAutomationNodeType(n.Kind, n.Type):
 			errs = append(errs, errf(np+".type", "unsupported type %q for kind %q", n.Type, n.Kind))
 		}
 		if len(n.Config) > 0 {
@@ -67,6 +80,9 @@ func validateAutomationSpec(r *Resource, path string) Errors {
 		}
 		if e.From != "" && e.From == e.To {
 			errs = append(errs, errf(ep, "an edge cannot link a node to itself"))
+		}
+		if utf8.RuneCountInString(e.SourceHandle) > maxAutomationSourceHandleChars {
+			errs = append(errs, errf(ep+".source_handle", "must be at most %d characters", maxAutomationSourceHandleChars))
 		}
 		edgeKey := e.From + "\x00" + e.SourceHandle + "\x00" + e.To
 		if prev, dup := seenEdges[edgeKey]; dup {

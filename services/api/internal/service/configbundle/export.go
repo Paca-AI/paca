@@ -17,6 +17,10 @@ import (
 type ExportOptions struct {
 	AgentIDs      []uuid.UUID
 	AutomationIDs []uuid.UUID
+	// SkipAutomations is set by the HTTP layer when the caller lacks
+	// workflows:read: the bundle then contains Agents only and dependent
+	// Automations are not included.
+	SkipAutomations bool
 }
 
 // Export builds a bundle from the given agents of a project. Every agent must
@@ -35,6 +39,9 @@ func (s *Service) ExportBundle(ctx context.Context, projectID uuid.UUID, opts Ex
 	if len(agentIDs) == 0 && len(automationIDs) == 0 {
 		return nil, fmt.Errorf("export: select at least one agent or automation")
 	}
+	if opts.SkipAutomations && len(automationIDs) > 0 {
+		return nil, fmt.Errorf("export: automation export is not allowed for this caller")
+	}
 	if len(agentIDs) > bundledom.MaxResources || len(automationIDs) > bundledom.MaxResources {
 		return nil, fmt.Errorf("export: over the limit of %d resources", bundledom.MaxResources)
 	}
@@ -50,7 +57,7 @@ func (s *Service) ExportBundle(ctx context.Context, projectID uuid.UUID, opts Ex
 	}
 	agentOrder := append([]uuid.UUID{}, agentIDs...)
 
-	graphs, err := s.collectExportGraphs(ctx, projectID, automationIDs, agents)
+	graphs, err := s.collectExportGraphs(ctx, projectID, automationIDs, agents, !opts.SkipAutomations)
 	if err != nil {
 		return nil, err
 	}
@@ -96,15 +103,23 @@ func (s *Service) ExportBundle(ctx context.Context, projectID uuid.UUID, opts Ex
 		b.Resources = append(b.Resources, resource)
 	}
 
+	if err := s.ensureAutomationMembersResolved(ctx, projectID, graphs, memberKeys); err != nil {
+		return nil, err
+	}
 	for _, graph := range graphs {
-		resource, refs, err := serializeAutomationResource(graph, memberKeys)
+		baseKey := bundledom.CanonicalKey(bundledom.KindAutomation, graph.Automation.Name)
+		resourceKey := baseKey
+		for n := 2; ; n++ {
+			if _, exists := keys[resourceKey]; !exists {
+				break
+			}
+			resourceKey = fmt.Sprintf("%s-%d", baseKey, n)
+		}
+		resource, refs, err := serializeAutomationResource(graph, memberKeys, resourceKey)
 		if err != nil {
 			return nil, fmt.Errorf("export automation %s: %w", graph.Automation.ID, err)
 		}
-		if prev, dup := keys[resource.Key]; dup {
-			return nil, fmt.Errorf("export: automation %q duplicates an already exported key (from %s)", resource.Key, prev)
-		}
-		keys[resource.Key] = graph.Automation.ID
+		keys[resourceKey] = graph.Automation.ID
 		b.Resources = append(b.Resources, resource)
 		b.References = append(b.References, refs...)
 	}

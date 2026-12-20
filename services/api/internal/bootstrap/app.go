@@ -639,7 +639,7 @@ func New(cfg *config.Config) (*App, error) {
 	if encryptor != nil {
 		configBundleService = configBundleService.WithEncryptor(encryptor)
 	}
-	configBundleHandler := handler.NewConfigBundleHandler(configBundleService)
+	configBundleHandler := handler.NewConfigBundleHandler(configBundleService).WithAuthorizer(authorizer)
 
 	// Git integration: linked repositories, webhook ingest and credential
 	// minting. Provider plugins (capability git-provider) are called in-process

@@ -150,6 +150,13 @@ func TestValidateRejectsAutomation(t *testing.T) {
 		{"duplicate reference", func(_ *testing.T, b *Bundle) {
 			b.References = append(b.References, b.References[0])
 		}, "duplicate reference"},
+		{"name too long", func(_ *testing.T, b *Bundle) {
+			automationResource(b).Spec.Name = strings.Repeat("a", 256)
+			automationResource(b).Key = "automation/" + strings.Repeat("a", 256)
+		}, "at most 255"},
+		{"node type too long", func(_ *testing.T, b *Bundle) {
+			automationResource(b).Spec.Nodes[0].Type = strings.Repeat("a", 101)
+		}, "at most 100"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -160,6 +167,15 @@ func TestValidateRejectsAutomation(t *testing.T) {
 				t.Fatalf("Validate() = %v, want error containing %q", err, c.want)
 			}
 		})
+	}
+}
+
+func TestAutomationKeyAllowsExportSuffix(t *testing.T) {
+	b := parseAutomationBundle(t)
+	automationResource(b).Key = "automation/Notify-Triage-2"
+	b.References[0].From = "automation/Notify-Triage-2#node-1/member_id"
+	if err := Validate(b); err != nil {
+		t.Fatalf("Validate() = %v", err)
 	}
 }
 

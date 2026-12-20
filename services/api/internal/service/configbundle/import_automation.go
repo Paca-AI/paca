@@ -26,32 +26,49 @@ func previewAutomationResource(b *bundledom.Bundle, r *bundledom.Resource, rp *R
 		}
 	}
 	for _, node := range r.Spec.Nodes {
+		cfg, err := bundledom.DecodeJSONConfig(node.Config)
+		if err == nil {
+			hasUUID := false
+			walkJSONStrings(cfg, func(value string) {
+				if hasUUID {
+					return
+				}
+				if _, parseErr := uuid.Parse(value); parseErr == nil {
+					hasUUID = true
+				}
+			})
+			if hasUUID {
+				rp.Warnings = append(rp.Warnings, fmt.Sprintf(
+					"automation node %q contains project-specific IDs that are not remapped; review it before activation",
+					node.Key,
+				))
+			}
+		}
 		if node.Kind != string(automationdom.KindAction) {
 			continue
 		}
-		switch automationdom.ActionType(node.Type) {
-		case automationdom.ActionCallAPI:
+		actionType := automationdom.ActionType(node.Type)
+		if actionType == automationdom.ActionCallAPI {
 			rp.Warnings = append(rp.Warnings, fmt.Sprintf(
 				"call_api action node %q makes outbound HTTP requests; review its destination and payload before activation",
 				node.Key,
 			))
-		case automationdom.ActionTriggerAIAgent:
-			cfg, err := bundledom.DecodeJSONConfig(node.Config)
-			if err != nil {
-				continue
-			}
-			member, ok := cfg["member_id"]
-			if ok && member != nil && fmt.Sprint(member) != "" {
-				rp.Warnings = append(rp.Warnings, fmt.Sprintf(
-					"trigger_ai_agent action node %q targets a project member that is not mapped by this bundle; update it before activation",
-					node.Key,
-				))
-			} else if !ok && !referenced[node.Key+"/member_id"] {
-				rp.Warnings = append(rp.Warnings, fmt.Sprintf(
-					"trigger_ai_agent action node %q has no member_id; choose an agent before activation",
-					node.Key,
-				))
-			}
+			continue
+		}
+		if actionType != automationdom.ActionTriggerAIAgent || err != nil {
+			continue
+		}
+		member := cfg["member_id"]
+		if member != nil && fmt.Sprint(member) != "" {
+			rp.Warnings = append(rp.Warnings, fmt.Sprintf(
+				"trigger_ai_agent action node %q targets a project member that is not mapped by this bundle; update it before activation",
+				node.Key,
+			))
+		} else if !referenced[node.Key+"/member_id"] {
+			rp.Warnings = append(rp.Warnings, fmt.Sprintf(
+				"trigger_ai_agent action node %q has no member_id; choose an agent before activation",
+				node.Key,
+			))
 		}
 	}
 	rp.Warnings = append(rp.Warnings, "Automation will be created inactive; review node references before activation")

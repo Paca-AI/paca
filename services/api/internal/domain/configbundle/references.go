@@ -134,7 +134,7 @@ func SetJSONPointer(value any, tokens []string, replacement any) error {
 	if len(tokens) == 0 {
 		return fmt.Errorf("empty JSON pointer")
 	}
-	var parent any = value
+	parent := value
 	for _, token := range tokens[:len(tokens)-1] {
 		switch node := parent.(type) {
 		case map[string]any:

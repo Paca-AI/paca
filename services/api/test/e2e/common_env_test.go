@@ -344,7 +344,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			WithMemberFinder(projectRepo).
 			WithBundleWriter(pgRepo.NewConfigBundleRepository(db)).
 			WithEnvironmentFinder(pgRepo.NewEnvironmentRepository(db)).
-			WithEncryptor(bundleEncryptor{})),
+			WithEncryptor(bundleEncryptor{})).WithAuthorizer(authorizer),
 		Agent:        handler.NewAgentHandler(agentService, "", "", "").WithMemberRepo(projectRepo).WithActivityLister(activityLog),
 		Conversation: handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo),
 		// Only the list/read paths of exports are exercised: nothing here

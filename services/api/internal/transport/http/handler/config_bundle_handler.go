@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -9,21 +10,50 @@ import (
 
 	"github.com/Paca-AI/api/internal/apierr"
 	bundledom "github.com/Paca-AI/api/internal/domain/configbundle"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	configbundlesvc "github.com/Paca-AI/api/internal/service/configbundle"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
 )
 
+type configBundleAuthorizer interface {
+	Authorize(ctx context.Context, p iam.Principal, action, resource string, opts ...iam.AuthzOption) (iam.Result, error)
+}
+
 // ConfigBundleHandler serves the project configuration-bundle endpoints:
 // exporting Agents and Automations as a paca.config/v1 file, and previewing or applying one.
 type ConfigBundleHandler struct {
-	svc *configbundlesvc.Service
+	svc   *configbundlesvc.Service
+	authz configBundleAuthorizer
 }
 
 // NewConfigBundleHandler builds the handler on the bundle service.
 func NewConfigBundleHandler(svc *configbundlesvc.Service) *ConfigBundleHandler {
 	return &ConfigBundleHandler{svc: svc}
+}
+
+// WithAuthorizer lets the handler require workflow permissions only when a
+// request or bundle actually uses Automations, so agent-only bundles keep
+// working for roles without workflow permissions.
+func (h *ConfigBundleHandler) WithAuthorizer(a configBundleAuthorizer) *ConfigBundleHandler {
+	h.authz = a
+	return h
+}
+
+func (h *ConfigBundleHandler) allowed(r *http.Request, projectID uuid.UUID, action iam.Action) (bool, error) {
+	if h.authz == nil {
+		return false, nil
+	}
+	p, err := middleware.IAMPrincipalFrom(r)
+	if err != nil {
+		return false, err
+	}
+	res, err := h.authz.Authorize(r.Context(), p, string(action), "project/"+projectID.String())
+	if err != nil {
+		return false, err
+	}
+	return res.Allowed, nil
 }
 
 // ExportAgents handles POST /projects/:projectId/config-bundles/export.
@@ -38,9 +68,28 @@ func (h *ConfigBundleHandler) ExportAgents(w http.ResponseWriter, r *http.Reques
 		presenter.Error(w, r, err)
 		return
 	}
-	b, err := h.svc.ExportBundle(r.Context(), projectID, configbundlesvc.ExportOptions{
+	opts := configbundlesvc.ExportOptions{
 		AgentIDs: req.AgentIDs, AutomationIDs: req.AutomationIDs,
-	})
+	}
+	if len(req.AutomationIDs) > 0 {
+		allowed, err := h.allowed(r, projectID, iam.ActionWorkflowsRead)
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		if !allowed {
+			presenter.Error(w, r, apierr.New(apierr.CodeForbidden, "insufficient permissions"))
+			return
+		}
+	} else if len(req.AgentIDs) > 0 {
+		allowed, err := h.allowed(r, projectID, iam.ActionWorkflowsRead)
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		opts.SkipAutomations = !allowed
+	}
+	b, err := h.svc.ExportBundle(r.Context(), projectID, opts)
 	if err != nil {
 		presenter.Error(w, r, bundleError(err))
 		return
@@ -71,12 +120,40 @@ func (h *ConfigBundleHandler) ApplyBundle(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
+	if bundleContainsAutomation(req.Bundle) {
+		allowed, err := h.allowed(r, projectID, iam.ActionWorkflowsWrite)
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		if !allowed {
+			presenter.Error(w, r, apierr.New(apierr.CodeForbidden, "insufficient permissions"))
+			return
+		}
+	}
 	res, err := h.svc.Apply(r.Context(), projectID, []byte(req.Bundle), importOptions(r, req))
 	if err != nil {
 		presenter.Error(w, r, bundleError(err))
 		return
 	}
 	presenter.OK(w, r, res)
+}
+
+func bundleContainsAutomation(raw string) bool {
+	var doc struct {
+		Resources []struct {
+			Kind string `json:"kind"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+		return false
+	}
+	for _, resource := range doc.Resources {
+		if resource.Kind == bundledom.KindAutomation {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *ConfigBundleHandler) decodeImport(w http.ResponseWriter, r *http.Request) (projectID uuid.UUID, req dto.ConfigBundleImportRequest, ok bool) {

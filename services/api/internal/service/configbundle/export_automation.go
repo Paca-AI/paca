@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -12,7 +13,7 @@ import (
 	bundledom "github.com/Paca-AI/api/internal/domain/configbundle"
 )
 
-func (s *Service) collectExportGraphs(ctx context.Context, projectID uuid.UUID, explicitIDs []uuid.UUID, agents map[uuid.UUID]*agentdom.Agent) ([]*automationdom.Graph, error) {
+func (s *Service) collectExportGraphs(ctx context.Context, projectID uuid.UUID, explicitIDs []uuid.UUID, agents map[uuid.UUID]*agentdom.Agent, includeDependent bool) ([]*automationdom.Graph, error) {
 	if s.automations == nil {
 		if len(explicitIDs) > 0 {
 			return nil, fmt.Errorf("export: automation export is not configured")
@@ -25,7 +26,7 @@ func (s *Service) collectExportGraphs(ctx context.Context, projectID uuid.UUID, 
 			memberSet[*a.MemberID] = struct{}{}
 		}
 	}
-	if len(explicitIDs) == 0 && len(memberSet) == 0 {
+	if len(explicitIDs) == 0 && (!includeDependent || len(memberSet) == 0) {
 		return nil, nil
 	}
 	all, err := s.automations.ListAllAutomations(ctx, projectID, nil)
@@ -57,7 +58,7 @@ func (s *Service) collectExportGraphs(ctx context.Context, projectID uuid.UUID, 
 			return nil, err
 		}
 	}
-	if len(memberSet) > 0 {
+	if includeDependent && len(memberSet) > 0 {
 		for _, a := range all {
 			if selected[a.ID] {
 				continue
@@ -126,6 +127,35 @@ func (s *Service) collectReferencedAgents(ctx context.Context, projectID uuid.UU
 	return extra, nil
 }
 
+func (s *Service) ensureAutomationMembersResolved(ctx context.Context, projectID uuid.UUID, graphs []*automationdom.Graph, memberKeys map[uuid.UUID]string) error {
+	if s.agentMembers == nil || len(graphs) == 0 {
+		return nil
+	}
+	memberSet := collectGraphMemberIDs(graphs)
+	if len(memberSet) == 0 {
+		return nil
+	}
+	memberIDs := make([]uuid.UUID, 0, len(memberSet))
+	for id := range memberSet {
+		memberIDs = append(memberIDs, id)
+	}
+	projectMembers, err := s.agentMembers.ProjectMemberIDsInProject(ctx, projectID, memberIDs)
+	if err != nil {
+		return fmt.Errorf("export: check automation members: %w", err)
+	}
+	var unresolved []string
+	for id := range projectMembers {
+		if _, ok := memberKeys[id]; !ok {
+			unresolved = append(unresolved, id.String())
+		}
+	}
+	if len(unresolved) > 0 {
+		sort.Strings(unresolved)
+		return fmt.Errorf("export: automation references project member(s) %s that cannot be remapped; only exported Agents can carry member references", strings.Join(unresolved, ", "))
+	}
+	return nil
+}
+
 func collectGraphMemberIDs(graphs []*automationdom.Graph) map[uuid.UUID]struct{} {
 	out := map[uuid.UUID]struct{}{}
 	for _, g := range graphs {
@@ -183,12 +213,11 @@ func walkJSONStrings(value any, visit func(string)) {
 	}
 }
 
-func serializeAutomationResource(graph *automationdom.Graph, memberKeys map[uuid.UUID]string) (bundledom.Resource, []bundledom.Reference, error) {
+func serializeAutomationResource(graph *automationdom.Graph, memberKeys map[uuid.UUID]string, resourceKey string) (bundledom.Resource, []bundledom.Reference, error) {
 	if graph.Automation == nil {
 		return bundledom.Resource{}, nil, fmt.Errorf("missing automation metadata")
 	}
 	a := graph.Automation
-	resourceKey := bundledom.CanonicalKey(bundledom.KindAutomation, a.Name)
 	nodes := graph.Nodes
 	nodeKeys := make(map[uuid.UUID]string, len(nodes))
 	specNodes := make([]bundledom.AutomationNode, 0, len(nodes))

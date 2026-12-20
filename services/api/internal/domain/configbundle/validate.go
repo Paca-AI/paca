@@ -56,12 +56,6 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 	} else {
 		keys[r.Key] = path
 	}
-	expectedHandle := r.Spec.Handle
-	expectedField := "spec.handle"
-	if r.Kind == KindAutomation {
-		expectedHandle = r.Spec.Name
-		expectedField = "spec.name"
-	}
 	if !keyPattern.MatchString(r.Key) {
 		errs = append(errs, errf(path+".key", "%q must look like <kind>/<handle>", r.Key))
 	} else {
@@ -71,8 +65,12 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 		}
 		if handle, err := DecodeHandle(seg); err != nil {
 			errs = append(errs, errf(path+".key", "handle is not canonical: %v", err))
-		} else if handle != expectedHandle {
-			errs = append(errs, errf(path+".key", "handle segment decodes to %q but %s is %q", handle, expectedField, expectedHandle))
+		} else if r.Kind == KindAutomation {
+			if !automationKeyMatchesName(handle, r.Spec.Name) {
+				errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.name is %q (or %q-N)", handle, r.Spec.Name, r.Spec.Name))
+			}
+		} else if handle != r.Spec.Handle {
+			errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.handle is %q", handle, r.Spec.Handle))
 		}
 	}
 	if r.Kind == KindAutomation {
@@ -171,6 +169,10 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 		}
 	}
 	return errs
+}
+
+func automationKeyMatchesName(handle, name string) bool {
+	return handle == name || strings.HasPrefix(handle, name+"-")
 }
 
 func checkUniqueEnvKeys(list []EnvVar, path string, validateKey func(string) error) Errors {

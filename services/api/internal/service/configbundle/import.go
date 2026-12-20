@@ -390,13 +390,14 @@ func (s *Service) Apply(ctx context.Context, projectID uuid.UUID, data []byte, o
 	}
 	res.Automations = appliedAutomations
 
-	if s.writer != nil {
+	switch {
+	case s.writer != nil:
 		if err := s.writer.ImportBundle(ctx, agentImports, automationImports); err != nil {
 			return nil, fmt.Errorf("apply bundle: %w", err)
 		}
-	} else if len(automationImports) > 0 {
+	case len(automationImports) > 0:
 		return nil, fmt.Errorf("%w: automation import requires a bundle writer", ErrNotReady)
-	} else if len(agentImports) > 0 {
+	case len(agentImports) > 0:
 		if err := s.agents.ImportAgents(ctx, agentImports); err != nil {
 			return nil, fmt.Errorf("apply bundle: %w", err)
 		}

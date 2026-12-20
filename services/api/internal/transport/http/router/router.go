@@ -1064,12 +1064,13 @@ func New(deps Deps) http.Handler {
 				// uploaded one.
 				if deps.ConfigBundle != nil {
 					r.Route("/config-bundles", func(r chi.Router) {
-						r.With(require.Project(iam.ActionAgentsRead, iam.ActionWorkflowsRead)).Post("/export", deps.ConfigBundle.ExportAgents)
+						r.With(require.Project(iam.ActionAgentsRead)).Post("/export", deps.ConfigBundle.ExportAgents)
 						r.With(require.Project(iam.ActionAgentsRead)).Post("/preview", deps.ConfigBundle.PreviewBundle)
 						// Apply creates agents with a membership and caller-supplied
-						// roles, plus inactive automations: the same gates as
-						// POST /agents and automation writes.
-						r.With(require.Project(iam.ActionAgentsWrite, iam.ActionProjectMembersWrite, iam.ActionWorkflowsWrite), require.AssignNewProjectPrincipalRoles()).Post("/apply", deps.ConfigBundle.ApplyBundle)
+						// roles: the same gates as POST /agents (GHSA-xxc8-ggm7-vmxp).
+						// Workflow write is checked by the handler only when the
+						// uploaded bundle contains an Automation.
+						r.With(require.Project(iam.ActionAgentsWrite, iam.ActionProjectMembersWrite), require.AssignNewProjectPrincipalRoles()).Post("/apply", deps.ConfigBundle.ApplyBundle)
 					})
 				}
 

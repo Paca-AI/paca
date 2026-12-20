@@ -32,13 +32,30 @@ func (f *fakeAutomationRepo) LoadGraph(_ context.Context, automationID uuid.UUID
 	return copied, nil
 }
 
-type fakeAgentMembers map[uuid.UUID]uuid.UUID
+type fakeAgentMembers struct {
+	agents  map[uuid.UUID]uuid.UUID
+	members map[uuid.UUID]bool
+}
 
 func (f fakeAgentMembers) VisibleAgentIDsForProjectMembers(_ context.Context, _ uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	out := map[uuid.UUID]uuid.UUID{}
 	for _, id := range memberIDs {
-		if agentID, ok := f[id]; ok {
+		if agentID, ok := f.agents[id]; ok {
 			out[id] = agentID
+		}
+	}
+	return out, nil
+}
+
+func (f fakeAgentMembers) ProjectMemberIDsInProject(_ context.Context, _ uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	out := map[uuid.UUID]bool{}
+	for _, id := range memberIDs {
+		if f.members[id] {
+			out[id] = true
+			continue
+		}
+		if _, ok := f.agents[id]; ok {
+			out[id] = true
 		}
 	}
 	return out, nil
@@ -132,7 +149,7 @@ func TestExportAutomationPullsReferencedAgent(t *testing.T) {
 	f := &fakeAgents{agents: map[uuid.UUID]*agentdom.Agent{agentID: agent}}
 	svc := New(f).
 		WithAutomationRepository(repo).
-		WithAgentMemberFinder(fakeAgentMembers{memberID: agentID})
+		WithAgentMemberFinder(fakeAgentMembers{agents: map[uuid.UUID]uuid.UUID{memberID: agentID}})
 	bundle, err := svc.ExportBundle(context.Background(), projectID, ExportOptions{AutomationIDs: []uuid.UUID{automationID}})
 	if err != nil {
 		t.Fatalf("ExportBundle() = %v", err)
@@ -170,6 +187,69 @@ func TestPreviewAutomationWarningsAndNoRolesRequired(t *testing.T) {
 	warnings := strings.Join(p.Resources[0].Warnings, "\n")
 	if !strings.Contains(warnings, "call_api") || !strings.Contains(warnings, "trigger_ai_agent") {
 		t.Fatalf("warnings = %q", warnings)
+	}
+}
+
+func TestExportDisambiguatesDuplicateAutomationNames(t *testing.T) {
+	projectID := uuid.New()
+	a1 := &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Name: "Same"}
+	a2 := &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Name: "Same"}
+	repo := &fakeAutomationRepo{
+		automations: []*automationdom.Automation{a1, a2},
+		graphs: map[uuid.UUID]*automationdom.Graph{
+			a1.ID: {Automation: a1},
+			a2.ID: {Automation: a2},
+		},
+	}
+	svc := New(&fakeAgents{}).WithAutomationRepository(repo).WithAgentMemberFinder(fakeAgentMembers{})
+	bundle, err := svc.ExportBundle(context.Background(), projectID, ExportOptions{AutomationIDs: []uuid.UUID{a1.ID, a2.ID}})
+	if err != nil {
+		t.Fatalf("ExportBundle() = %v", err)
+	}
+	if len(bundle.Resources) != 2 || bundle.Resources[0].Key == bundle.Resources[1].Key {
+		t.Fatalf("resources = %+v", bundle.Resources)
+	}
+	if bundle.Resources[0].Key != "automation/Same" || bundle.Resources[1].Key != "automation/Same-2" {
+		t.Fatalf("keys = %q, %q", bundle.Resources[0].Key, bundle.Resources[1].Key)
+	}
+}
+
+func TestExportRejectsUnresolvedHumanMemberReference(t *testing.T) {
+	projectID, humanMember := uuid.New(), uuid.New()
+	automation := &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Name: "Human-Target"}
+	graph := &automationdom.Graph{Automation: automation, Nodes: []*automationdom.Node{{
+		ID: uuid.New(), AutomationID: automation.ID, Kind: automationdom.KindAction, Type: string(automationdom.ActionTriggerAIAgent),
+		Config: json.RawMessage(`{"member_id":"` + humanMember.String() + `","message":"hi"}`),
+	}}}
+	repo := &fakeAutomationRepo{
+		automations: []*automationdom.Automation{automation},
+		graphs:      map[uuid.UUID]*automationdom.Graph{automation.ID: graph},
+	}
+	members := fakeAgentMembers{members: map[uuid.UUID]bool{humanMember: true}}
+	svc := New(&fakeAgents{}).WithAutomationRepository(repo).WithAgentMemberFinder(members)
+	_, err := svc.ExportBundle(context.Background(), projectID, ExportOptions{AutomationIDs: []uuid.UUID{automation.ID}})
+	if err == nil || !strings.Contains(err.Error(), "cannot be remapped") {
+		t.Fatalf("ExportBundle() = %v, want unresolved-member error", err)
+	}
+}
+
+func TestPreviewWarnsForUnreferencedNullAgentMember(t *testing.T) {
+	doc := `{
+	  "schema": "paca.config/v1",
+	  "resources": [{
+	    "key": "automation/Notify",
+	    "kind": "automation",
+	    "spec": {"name": "Notify", "nodes": [
+	      {"key": "node-1", "kind": "action", "type": "trigger_ai_agent", "config": {"member_id": null, "message": "hi"}}
+	    ]}
+	  }]
+	}`
+	p, err := New(&fakeAgents{}).Preview(context.Background(), uuid.New(), []byte(doc), ImportOptions{})
+	if err != nil {
+		t.Fatalf("Preview() = %v", err)
+	}
+	if !strings.Contains(strings.Join(p.Resources[0].Warnings, "\n"), "no member_id") {
+		t.Fatalf("warnings = %+v", p.Resources[0].Warnings)
 	}
 }
 

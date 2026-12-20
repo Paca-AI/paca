@@ -48,6 +48,7 @@ type AutomationRepository interface {
 // Optional: without it, exporting an Automation does not auto-include Agents.
 type AgentMemberFinder interface {
 	VisibleAgentIDsForProjectMembers(ctx context.Context, projectID uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	ProjectMemberIDsInProject(ctx context.Context, projectID uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 // MemberFinder resolves the importing user to the project membership used for
