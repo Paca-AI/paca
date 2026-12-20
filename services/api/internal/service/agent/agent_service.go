@@ -1817,7 +1817,7 @@ func (s *Service) SendConversationMessage(ctx context.Context, projectID, conver
 		return err
 	}
 
-	agent, err := s.repo.FindAgentByID(ctx, c.AgentID)
+	agent, err := s.GetAgent(ctx, projectID, c.AgentID)
 	if err != nil {
 		return err
 	}
@@ -2360,8 +2360,12 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 	if session.MemberID != memberID {
 		return nil, agentdom.ErrChatSessionNotFound
 	}
-	if err := s.requireProjectAllowed(ctx, projectID, agentID); err != nil {
+	agent, err := s.GetAgent(ctx, projectID, agentID)
+	if err != nil {
 		return nil, err
+	}
+	if !agent.AllowsProject(projectID) {
+		return nil, agentdom.ErrProjectNotAllowed
 	}
 	latest, err := s.repo.FindLatestConversationByChatSession(ctx, sessionID)
 	if err != nil {
@@ -2426,10 +2430,6 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 				return nil, agentdom.ErrConversationBusy
 			}
 		case agentdom.ConversationStatusFinished, agentdom.ConversationStatusFailed, agentdom.ConversationStatusStopped:
-			agent, err := s.repo.FindAgentByID(ctx, session.AgentID)
-			if err != nil {
-				return nil, err
-			}
 			if agent.AgentType == agentdom.AgentTypeACP || latest.EnvironmentID != nil {
 				// See the paused case's identical checkDispatchCapacity call
 				// above for why latest's own environment/folder feed in here
@@ -3113,8 +3113,12 @@ func (s *Service) RetryConversation(ctx context.Context, projectID, conversation
 		return nil, agentdom.ErrConversationRetryInProgress
 	}
 
-	if _, err := s.repo.FindAgentByID(ctx, orig.AgentID); err != nil {
+	agent, err := s.GetAgent(ctx, projectID, orig.AgentID)
+	if err != nil {
 		return nil, err
+	}
+	if !agent.AllowsProject(projectID) {
+		return nil, agentdom.ErrProjectNotAllowed
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
