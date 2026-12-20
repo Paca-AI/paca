@@ -65,12 +65,13 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 		}
 		if handle, err := DecodeHandle(seg); err != nil {
 			errs = append(errs, errf(path+".key", "handle is not canonical: %v", err))
-		} else if r.Kind == KindAutomation {
-			if !automationKeyMatchesName(handle, r.Spec.Name) {
+		} else {
+			switch {
+			case r.Kind == KindAutomation && !automationKeyMatchesName(handle, r.Spec.Name):
 				errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.name is %q (or %q-N)", handle, r.Spec.Name, r.Spec.Name))
+			case r.Kind != KindAutomation && handle != r.Spec.Handle:
+				errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.handle is %q", handle, r.Spec.Handle))
 			}
-		} else if handle != r.Spec.Handle {
-			errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.handle is %q", handle, r.Spec.Handle))
 		}
 	}
 	if r.Kind == KindAutomation {

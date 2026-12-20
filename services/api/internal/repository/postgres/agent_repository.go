@@ -915,30 +915,6 @@ func (r *AgentRepository) VisibleAgentIDsForProjectMembers(ctx context.Context, 
 	return out, nil
 }
 
-// ProjectMemberIDsInProject returns those memberIDs that are active
-// memberships of projectID.
-func (r *AgentRepository) ProjectMemberIDsInProject(ctx context.Context, projectID uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
-	out := make(map[uuid.UUID]bool)
-	if len(memberIDs) == 0 {
-		return out, nil
-	}
-	var rows []string
-	if err := r.db.SelectContext(ctx, &rows, `
-		SELECT id FROM project_members
-		WHERE project_id = $1 AND deleted_at IS NULL AND id = ANY($2::uuid[])`,
-		projectID.String(), uuidStrings(memberIDs)); err != nil {
-		return nil, err
-	}
-	for _, raw := range rows {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			return nil, err
-		}
-		out[id] = true
-	}
-	return out, nil
-}
-
 // LiveHandlesTaken returns those of handles that a live agent (in any
 // project, or a global agent) holds. Agent handles are unique across the whole
 // workspace, so a preview cannot decide a collision from one project's visible

@@ -127,31 +127,21 @@ func (s *Service) collectReferencedAgents(ctx context.Context, projectID uuid.UU
 	return extra, nil
 }
 
-func (s *Service) ensureAutomationMembersResolved(ctx context.Context, projectID uuid.UUID, graphs []*automationdom.Graph, memberKeys map[uuid.UUID]string) error {
-	if s.agentMembers == nil || len(graphs) == 0 {
+func requireExportedAgentTarget(node *automationdom.Node, cfg map[string]any, resourceKey, nodeKey string, memberKeys map[uuid.UUID]string) error {
+	if node.Kind != automationdom.KindAction || node.Type != string(automationdom.ActionTriggerAIAgent) {
 		return nil
 	}
-	memberSet := collectGraphMemberIDs(graphs)
-	if len(memberSet) == 0 {
+	raw, ok := cfg["member_id"]
+	if !ok || raw == nil {
 		return nil
 	}
-	memberIDs := make([]uuid.UUID, 0, len(memberSet))
-	for id := range memberSet {
-		memberIDs = append(memberIDs, id)
+	value, ok := raw.(string)
+	if !ok || strings.TrimSpace(value) == "" {
+		return nil
 	}
-	projectMembers, err := s.agentMembers.ProjectMemberIDsInProject(ctx, projectID, memberIDs)
-	if err != nil {
-		return fmt.Errorf("export: check automation members: %w", err)
-	}
-	var unresolved []string
-	for id := range projectMembers {
-		if _, ok := memberKeys[id]; !ok {
-			unresolved = append(unresolved, id.String())
-		}
-	}
-	if len(unresolved) > 0 {
-		sort.Strings(unresolved)
-		return fmt.Errorf("export: automation references project member(s) %s that cannot be remapped; only exported Agents can carry member references", strings.Join(unresolved, ", "))
+	id, err := uuid.Parse(value)
+	if err != nil || memberKeys[id] == "" {
+		return fmt.Errorf("%w: %s node %q targets project member %q that is not an exported Agent; export that Agent or clear the node target", ErrAgentMemberUnresolved, resourceKey, nodeKey, value)
 	}
 	return nil
 }
@@ -230,6 +220,9 @@ func serializeAutomationResource(graph *automationdom.Graph, memberKeys map[uuid
 			return bundledom.Resource{}, nil, fmt.Errorf("node %s: %w", n.ID, err)
 		}
 		sanitizeAutomationConfig(n, cfg)
+		if err := requireExportedAgentTarget(n, cfg, resourceKey, nodeKey, memberKeys); err != nil {
+			return bundledom.Resource{}, nil, err
+		}
 		replaceMemberReferences(cfg, nil, resourceKey, nodeKey, memberKeys, &refs)
 		encoded, err := bundledom.EncodeJSONConfig(cfg)
 		if err != nil {

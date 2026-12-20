@@ -3,6 +3,7 @@ package configbundle
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -33,8 +34,7 @@ func (f *fakeAutomationRepo) LoadGraph(_ context.Context, automationID uuid.UUID
 }
 
 type fakeAgentMembers struct {
-	agents  map[uuid.UUID]uuid.UUID
-	members map[uuid.UUID]bool
+	agents map[uuid.UUID]uuid.UUID
 }
 
 func (f fakeAgentMembers) VisibleAgentIDsForProjectMembers(_ context.Context, _ uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
@@ -42,20 +42,6 @@ func (f fakeAgentMembers) VisibleAgentIDsForProjectMembers(_ context.Context, _ 
 	for _, id := range memberIDs {
 		if agentID, ok := f.agents[id]; ok {
 			out[id] = agentID
-		}
-	}
-	return out, nil
-}
-
-func (f fakeAgentMembers) ProjectMemberIDsInProject(_ context.Context, _ uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
-	out := map[uuid.UUID]bool{}
-	for _, id := range memberIDs {
-		if f.members[id] {
-			out[id] = true
-			continue
-		}
-		if _, ok := f.agents[id]; ok {
-			out[id] = true
 		}
 	}
 	return out, nil
@@ -214,7 +200,7 @@ func TestExportDisambiguatesDuplicateAutomationNames(t *testing.T) {
 	}
 }
 
-func TestExportRejectsUnresolvedHumanMemberReference(t *testing.T) {
+func TestExportRejectsUnresolvedAgentTarget(t *testing.T) {
 	projectID, humanMember := uuid.New(), uuid.New()
 	automation := &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Name: "Human-Target"}
 	graph := &automationdom.Graph{Automation: automation, Nodes: []*automationdom.Node{{
@@ -225,11 +211,39 @@ func TestExportRejectsUnresolvedHumanMemberReference(t *testing.T) {
 		automations: []*automationdom.Automation{automation},
 		graphs:      map[uuid.UUID]*automationdom.Graph{automation.ID: graph},
 	}
-	members := fakeAgentMembers{members: map[uuid.UUID]bool{humanMember: true}}
-	svc := New(&fakeAgents{}).WithAutomationRepository(repo).WithAgentMemberFinder(members)
+	svc := New(&fakeAgents{}).WithAutomationRepository(repo).WithAgentMemberFinder(fakeAgentMembers{})
 	_, err := svc.ExportBundle(context.Background(), projectID, ExportOptions{AutomationIDs: []uuid.UUID{automation.ID}})
-	if err == nil || !strings.Contains(err.Error(), "cannot be remapped") {
-		t.Fatalf("ExportBundle() = %v, want unresolved-member error", err)
+	if !errors.Is(err, ErrAgentMemberUnresolved) {
+		t.Fatalf("ExportBundle() = %v, want ErrAgentMemberUnresolved", err)
+	}
+}
+
+func TestExportKeepsHumanMemberTargetsWithPreviewWarning(t *testing.T) {
+	projectID, humanMember := uuid.New(), uuid.New()
+	automation := &automationdom.Automation{ID: uuid.New(), ProjectID: projectID, Name: "Notify-Human"}
+	graph := &automationdom.Graph{Automation: automation, Nodes: []*automationdom.Node{{
+		ID: uuid.New(), AutomationID: automation.ID, Kind: automationdom.KindAction, Type: string(automationdom.ActionNotify),
+		Config: json.RawMessage(`{"notify":{"member_ids":["` + humanMember.String() + `"],"message":"hi"}}`),
+	}}}
+	repo := &fakeAutomationRepo{
+		automations: []*automationdom.Automation{automation},
+		graphs:      map[uuid.UUID]*automationdom.Graph{automation.ID: graph},
+	}
+	svc := New(&fakeAgents{}).WithAutomationRepository(repo).WithAgentMemberFinder(fakeAgentMembers{})
+	bundle, err := svc.ExportBundle(context.Background(), projectID, ExportOptions{AutomationIDs: []uuid.UUID{automation.ID}})
+	if err != nil {
+		t.Fatalf("ExportBundle() = %v", err)
+	}
+	data, err := json.Marshal(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := svc.Preview(context.Background(), projectID, data, ImportOptions{})
+	if err != nil {
+		t.Fatalf("Preview() = %v", err)
+	}
+	if !strings.Contains(strings.Join(p.Resources[0].Warnings, "\n"), "project-specific IDs") {
+		t.Fatalf("warnings = %+v", p.Resources[0].Warnings)
 	}
 }
 

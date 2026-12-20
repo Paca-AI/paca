@@ -2,6 +2,7 @@ package configbundle
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -22,6 +23,10 @@ type ExportOptions struct {
 	// Automations are not included.
 	SkipAutomations bool
 }
+
+// ErrAgentMemberUnresolved marks an Automation action that still targets a
+// project member who is not an exported Agent and cannot be remapped.
+var ErrAgentMemberUnresolved = errors.New("automation agent target cannot be exported")
 
 // Export builds a bundle from the given agents of a project. Every agent must
 // be visible in the project.
@@ -103,9 +108,6 @@ func (s *Service) ExportBundle(ctx context.Context, projectID uuid.UUID, opts Ex
 		b.Resources = append(b.Resources, resource)
 	}
 
-	if err := s.ensureAutomationMembersResolved(ctx, projectID, graphs, memberKeys); err != nil {
-		return nil, err
-	}
 	for _, graph := range graphs {
 		baseKey := bundledom.CanonicalKey(bundledom.KindAutomation, graph.Automation.Name)
 		resourceKey := baseKey

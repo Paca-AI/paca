@@ -197,7 +197,7 @@ func bundleError(err error) error {
 	if errors.As(err, &bes) {
 		return apierr.New(apierr.CodeBadRequest, bes.Error())
 	}
-	if errors.Is(err, configbundlesvc.ErrNotReady) {
+	if errors.Is(err, configbundlesvc.ErrNotReady) || errors.Is(err, configbundlesvc.ErrAgentMemberUnresolved) {
 		return apierr.New(apierr.CodeBadRequest, err.Error())
 	}
 	return err
