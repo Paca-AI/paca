@@ -589,6 +589,39 @@ func TestPreviewJira(t *testing.T) {
 	}
 }
 
+func TestPreviewJira_People(t *testing.T) {
+	h := newHarness()
+	h.opsProject()
+	anaUser := h.store.addUser("Ana", "ana@example.com")
+	h.jira.people = []atlassian.User{ana, bo, bot, {AccountID: "acc-x", EmailAddress: "x@example.com"}}
+	p, err := h.svc.PreviewJira(context.Background(), h.conn(), "OPS")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.PeopleUnavailable || p.PeopleTruncated || len(p.People) != 3 {
+		t.Fatalf("people = %+v (the app account is left out)", p)
+	}
+	if got := p.People[0]; got.Name != "Ana Pop" || got.Email != "ANA@example.com" || got.UserID == nil || *got.UserID != anaUser || got.UserName != "Ana" {
+		t.Errorf("Ana = %+v; she is matched by email, whatever its case", got)
+	}
+	if got := p.People[1]; got.Name != "Bo Li" || got.Email != "" || got.UserID != nil {
+		t.Errorf("Bo = %+v", got)
+	}
+	if got := p.People[2]; got.Name != "acc-x" || got.UserID != nil {
+		t.Errorf("a person with no name or user = %+v", got)
+	}
+
+	// Jira may refuse to list people to an account without Browse users.
+	h.jira.peopleErr = atlassian.ErrForbidden
+	if p, err = h.svc.PreviewJira(context.Background(), h.conn(), "OPS"); err != nil || !p.PeopleUnavailable || len(p.People) != 0 {
+		t.Errorf("preview without people = %+v, %v", p, err)
+	}
+	h.jira.peopleErr = atlassian.ErrUnavailable
+	if _, err = h.svc.PreviewJira(context.Background(), h.conn(), "OPS"); apiCode(err) != apierr.CodeImportSourceUnavailable {
+		t.Errorf("preview when Jira fails = %v", err)
+	}
+}
+
 func TestGetAndList(t *testing.T) {
 	h := newHarness()
 	h.opsProject()

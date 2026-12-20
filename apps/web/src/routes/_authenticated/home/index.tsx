@@ -10,6 +10,7 @@ import {
 	Bot,
 	FolderKanban,
 	GitMerge,
+	Import,
 	Layers,
 	Plus,
 	Users,
@@ -484,6 +485,7 @@ function SectionHeading({
 
 function HomePage() {
 	const { t } = useTranslation("shared");
+	const { t: tProjects } = useTranslation("projects");
 	const { data: user } = useQuery(currentUserQueryOptions);
 	const {
 		data: projectsData,
@@ -500,6 +502,7 @@ function HomePage() {
 	const [createOpen, setCreateOpen] = useState(false);
 
 	const canCreate = hasPermission("projects:create");
+	const canImport = canCreate && hasPermission("projects:import");
 	const canManageAgents = hasPermission("agents:write");
 
 	const projects = useMemo(
@@ -598,14 +601,28 @@ function HomePage() {
 					</p>
 				</div>
 				{canCreate ? (
-					<Button
-						size="sm"
-						className="shrink-0 gap-1.5 self-start shadow-sm shadow-primary/20 sm:self-auto"
-						onClick={() => setCreateOpen(true)}
-					>
-						<Plus className="size-3.5" />
-						{t("home.hero.newProject")}
-					</Button>
+					<div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
+						{canImport ? (
+							<Button
+								size="sm"
+								variant="outline"
+								className="gap-1.5"
+								nativeButton={false}
+								render={<Link to="/import/jira" />}
+							>
+								<Import className="size-3.5" />
+								{tProjects("import.entry")}
+							</Button>
+						) : null}
+						<Button
+							size="sm"
+							className="gap-1.5 shadow-sm shadow-primary/20"
+							onClick={() => setCreateOpen(true)}
+						>
+							<Plus className="size-3.5" />
+							{t("home.hero.newProject")}
+						</Button>
+					</div>
 				) : null}
 			</header>
 

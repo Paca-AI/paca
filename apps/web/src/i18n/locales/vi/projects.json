@@ -3328,5 +3328,119 @@
 			"comment": "đã bình luận về",
 			"fallback": "đã thực hiện {{type}} trên"
 		}
+	},
+	"import": {
+		"entry": "Nhập từ Jira",
+		"title": "Nhập từ Jira",
+		"subtitle": "Đưa một dự án Jira Cloud vào một dự án Paca mới, kèm theo các issue, bình luận, sprint và liên kết.",
+		"backHome": "Trang chủ",
+		"back": "Quay lại",
+		"noPermission": "Bạn cần quyền tạo và nhập dự án. Hãy hỏi quản trị viên.",
+		"steps": {
+			"connect": "Kết nối",
+			"review": "Dự án",
+			"people": "Mọi người"
+		},
+		"connect": {
+			"siteLabel": "Trang Jira",
+			"sitePlaceholder": "trang-cua-ban.atlassian.net",
+			"emailLabel": "Email tài khoản Atlassian",
+			"emailPlaceholder": "ban@example.com",
+			"tokenLabel": "API token",
+			"tokenHelp": "Dùng API token của một tài khoản xem được dự án.",
+			"tokenLink": "Tạo API token",
+			"keyLabel": "Mã dự án Jira",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "Các chữ cái đứng trước số của issue, như OPS-12.",
+			"cloudOnly": "Chỉ hỗ trợ Jira Cloud. Token được lưu mã hóa trong lúc nhập và bị xóa khi hoàn tất.",
+			"continue": "Tiếp tục"
+		},
+		"review": {
+			"issueTypes": "Loại issue",
+			"statuses": "Trạng thái",
+			"mapping": "Trạng thái và loại trùng tên với Paca được giữ nguyên; những cái còn lại được thêm vào dự án mới.",
+			"nameLabel": "Tên dự án",
+			"prefixLabel": "Tiền tố công việc",
+			"prefixHelp": "Công việc được nhập giữ nguyên số của Jira, như {{example}}.",
+			"continue": "Tiếp tục"
+		},
+		"people": {
+			"description": "Chọn mỗi người trên Jira là ai trong Paca. Những người có cùng địa chỉ email được ghép tự động. Người đã ghép sẽ tham gia dự án với vai trò biên tập viên.",
+			"chooseFor": "Người dùng Paca cho {{name}}",
+			"notMatched": "Chưa ghép",
+			"searchPlaceholder": "Tìm người dùng",
+			"noResults": "Không tìm thấy người dùng",
+			"nobody": "Không ai",
+			"unavailable": "Jira không liệt kê người trong dự án cho tài khoản này. Trong lúc nhập, mọi người vẫn được ghép theo email.",
+			"empty": "Không ai có thể được giao issue trong dự án Jira này.",
+			"truncated": "Chỉ liệt kê {{count}} người đầu tiên. Những người còn lại được ghép theo email.",
+			"noPermissionToChoose": "Bạn không xem được danh sách người dùng Paca, nên mọi người chỉ được ghép theo email.",
+			"summary": "Đã ghép {{matched}}/{{total}}",
+			"emailHidden": "Email bị ẩn",
+			"matchedByEmail": "Ghép theo email",
+			"unmatchedHint": "Issue của những người chưa ghép sẽ không có người phụ trách, và bình luận của họ được đăng dưới tên bạn.",
+			"start": "Bắt đầu nhập"
+		},
+		"errors": {
+			"invalid": "Dùng địa chỉ Jira Cloud của bạn, như trang-cua-ban.atlassian.net, cùng một email và một API token.",
+			"unauthorized": "Jira không chấp nhận email và API token này, hoặc tài khoản không xem được dự án này.",
+			"notFound": "Không có dự án Jira nào với mã này, hoặc tài khoản không xem được.",
+			"unavailable": "Không kết nối được Jira. Hãy thử lại sau giây lát.",
+			"noEncryptionKey": "Chưa thể nhập: máy chủ không có khóa mã hóa để lưu token. Hãy nhờ quản trị viên đặt ENCRYPTION_KEY.",
+			"nameTaken": "Đã có dự án mang tên này.",
+			"nameInvalid": "Tên dự án này không được phép.",
+			"prefixTaken": "Một dự án khác đã dùng tiền tố này.",
+			"prefixInvalid": "Dùng từ 1 đến 10 chữ in hoa hoặc chữ số.",
+			"generic": "Đã xảy ra lỗi. Hãy thử lại."
+		},
+		"progress": {
+			"title": "Dự án Jira {{key}}",
+			"loadError": "Không tải được lượt nhập.",
+			"background": "Việc nhập chạy ở chế độ nền. Bạn có thể rời trang này và quay lại sau.",
+			"failed": "Việc nhập đã dừng.",
+			"retry": "Thử lại",
+			"retryError": "Không thể thử lại việc nhập.",
+			"openProject": "Mở dự án",
+			"importAnother": "Nhập dự án khác",
+			"issues": "{{done}}/{{total}} issue",
+			"status": {
+				"pending": "Đang chờ",
+				"processing": "Đang nhập",
+				"completed": "Hoàn tất",
+				"failed": "Đã dừng"
+			},
+			"phase": {
+				"schema": "Thiết lập trạng thái và loại",
+				"listing": "Liệt kê issue",
+				"issues": "Nhập issue",
+				"relations": "Liên kết issue cha và issue liên quan",
+				"done": "Đang hoàn tất"
+			},
+			"counts": {
+				"issuesImported": "Issue",
+				"comments": "Bình luận",
+				"sprints": "Sprint",
+				"links": "Liên kết",
+				"members": "Thành viên đã thêm"
+			}
+		},
+		"report": {
+			"title": "Báo cáo",
+			"empty": "Đã nhập tất cả.",
+			"unmatched": "Chưa ghép với người dùng Paca",
+			"unmatchedHint": "Issue của họ không có người phụ trách, và bình luận của họ được đăng dưới tên người đã bắt đầu việc nhập.",
+			"notes": {
+				"content_unsupported": "Nội dung Paca không hiển thị được, giữ lại dưới dạng liên kết tới Jira",
+				"content_simplified": "Nội dung được giữ ở dạng đơn giản hơn",
+				"content_unresolved": "Lượt nhắc hoặc liên kết không xác định được",
+				"restricted_comment": "Bình luận bị giới hạn đã bỏ qua",
+				"issue_unavailable": "Issue bị xóa hoặc ẩn trong lúc nhập",
+				"link_outside_project": "Liên kết tới issue ở dự án khác đã bỏ qua",
+				"parent_outside_project": "Issue cha ở dự án khác đã bỏ qua",
+				"epic_parent_dropped": "Issue cha của epic đã bỏ qua",
+				"link_type_mapped": "Loại liên kết được nhập thành \"liên quan đến\"",
+				"attachments_skipped": "Tệp đính kèm, chưa được nhập"
+			}
+		}
 	}
 }

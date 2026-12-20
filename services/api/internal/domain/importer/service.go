@@ -24,6 +24,23 @@ type JiraPreview struct {
 	Statuses   []string
 	// SuggestedPrefix is the task prefix the new project would get.
 	SuggestedPrefix string
+	// People are who can be assigned issues in the project, for choosing who
+	// each one is here. PeopleUnavailable is set when Jira would not list
+	// them to this account; PeopleTruncated when there were more than listed.
+	People            []JiraPerson
+	PeopleUnavailable bool
+	PeopleTruncated   bool
+}
+
+// JiraPerson is a Jira account in a preview. Email is empty where Jira hides
+// it. UserID and UserName are the user the import would match by email, if
+// any.
+type JiraPerson struct {
+	AccountID string
+	Name      string
+	Email     string
+	UserID    *uuid.UUID
+	UserName  string
 }
 
 // StartJiraInput requests a Jira project import into a new project.

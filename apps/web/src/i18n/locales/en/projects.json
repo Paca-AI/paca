@@ -3330,5 +3330,119 @@
 			"comment": "commented on",
 			"fallback": "did {{type}} on"
 		}
+	},
+	"import": {
+		"entry": "Import from Jira",
+		"title": "Import from Jira",
+		"subtitle": "Bring a Jira Cloud project into a new Paca project, with its issues, comments, sprints and links.",
+		"backHome": "Home",
+		"back": "Back",
+		"noPermission": "You need permission to create and import projects. Ask an administrator.",
+		"steps": {
+			"connect": "Connect",
+			"review": "Project",
+			"people": "People"
+		},
+		"connect": {
+			"siteLabel": "Jira site",
+			"sitePlaceholder": "your-site.atlassian.net",
+			"emailLabel": "Atlassian account email",
+			"emailPlaceholder": "you@example.com",
+			"tokenLabel": "API token",
+			"tokenHelp": "Use an API token of an account that can see the project.",
+			"tokenLink": "Create an API token",
+			"keyLabel": "Jira project key",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "The letters before the issue numbers, as in OPS-12.",
+			"cloudOnly": "Only Jira Cloud is supported. The token is kept encrypted while the import runs and deleted when it finishes.",
+			"continue": "Continue"
+		},
+		"review": {
+			"issueTypes": "Issue types",
+			"statuses": "Statuses",
+			"mapping": "Statuses and types with the same name as Paca's are used as they are; the others are added to the new project.",
+			"nameLabel": "Project name",
+			"prefixLabel": "Task prefix",
+			"prefixHelp": "Imported tasks keep their Jira numbers, as in {{example}}.",
+			"continue": "Continue"
+		},
+		"people": {
+			"description": "Choose who each Jira person is in Paca. People with the same email address are matched for you. Matched people join the project as editors.",
+			"chooseFor": "Paca user for {{name}}",
+			"notMatched": "Not matched",
+			"searchPlaceholder": "Search users",
+			"noResults": "No users found",
+			"nobody": "No one",
+			"unavailable": "Jira didn't list the project's people to this account. People are still matched by email address during the import.",
+			"empty": "Nobody can be assigned issues in this Jira project.",
+			"truncated": "Only the first {{count}} people are listed. The others are matched by email address.",
+			"noPermissionToChoose": "You can't list Paca users, so people are matched by email address only.",
+			"summary": "{{matched}} of {{total}} matched",
+			"emailHidden": "Email address hidden",
+			"matchedByEmail": "Matched by email address",
+			"unmatchedHint": "Issues of people who aren't matched are left unassigned, and their comments are posted under your name.",
+			"start": "Start import"
+		},
+		"errors": {
+			"invalid": "Use your Jira Cloud address, such as your-site.atlassian.net, with an email address and an API token.",
+			"unauthorized": "Jira didn't accept this email address and API token, or the account can't see this project.",
+			"notFound": "There's no Jira project with this key, or the account can't see it.",
+			"unavailable": "Jira couldn't be reached. Try again in a moment.",
+			"noEncryptionKey": "Imports aren't available: the server has no encryption key to keep the token with. Ask your administrator to set ENCRYPTION_KEY.",
+			"nameTaken": "A project with this name already exists.",
+			"nameInvalid": "This project name isn't allowed.",
+			"prefixTaken": "Another project already uses this prefix.",
+			"prefixInvalid": "Use 1 to 10 capital letters or digits.",
+			"generic": "Something went wrong. Try again."
+		},
+		"progress": {
+			"title": "Jira project {{key}}",
+			"loadError": "The import couldn't be loaded.",
+			"background": "The import runs in the background. You can leave this page and come back.",
+			"failed": "The import stopped.",
+			"retry": "Retry",
+			"retryError": "The import couldn't be retried.",
+			"openProject": "Open project",
+			"importAnother": "Import another project",
+			"issues": "{{done}} of {{total}} issues",
+			"status": {
+				"pending": "Queued",
+				"processing": "Importing",
+				"completed": "Done",
+				"failed": "Stopped"
+			},
+			"phase": {
+				"schema": "Setting up statuses and types",
+				"listing": "Listing issues",
+				"issues": "Importing issues",
+				"relations": "Linking parents and related issues",
+				"done": "Finishing"
+			},
+			"counts": {
+				"issuesImported": "Issues",
+				"comments": "Comments",
+				"sprints": "Sprints",
+				"links": "Links",
+				"members": "Members added"
+			}
+		},
+		"report": {
+			"title": "Report",
+			"empty": "Everything was imported.",
+			"unmatched": "Not matched to a Paca user",
+			"unmatchedHint": "Their issues are unassigned, and their comments are posted under the name of whoever started the import.",
+			"notes": {
+				"content_unsupported": "Content Paca can't show, kept as a link to Jira",
+				"content_simplified": "Content kept in a simpler form",
+				"content_unresolved": "Mentions or links that couldn't be resolved",
+				"restricted_comment": "Restricted comments left out",
+				"issue_unavailable": "Issues deleted or hidden during the import",
+				"link_outside_project": "Links to issues in other projects left out",
+				"parent_outside_project": "Parents in other projects left out",
+				"epic_parent_dropped": "Parents of epics left out",
+				"link_type_mapped": "Link types imported as \"relates to\"",
+				"attachments_skipped": "Attachments, not imported yet"
+			}
+		}
 	}
 }

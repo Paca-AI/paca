@@ -31,14 +31,35 @@ type JiraPreviewResponse struct {
 	IssueTypes      []string `json:"issue_types"`
 	Statuses        []string `json:"statuses"`
 	SuggestedPrefix string   `json:"suggested_prefix"`
+	// People are who can be assigned issues in the Jira project; user_id is
+	// the user the import would match by email. people_unavailable is set
+	// when Jira would not list them, people_truncated when it listed only
+	// the first ones.
+	People            []JiraPersonResponse `json:"people"`
+	PeopleUnavailable bool                 `json:"people_unavailable"`
+	PeopleTruncated   bool                 `json:"people_truncated"`
+}
+
+// JiraPersonResponse is a Jira account in a preview.
+type JiraPersonResponse struct {
+	AccountID string     `json:"account_id"`
+	Name      string     `json:"name"`
+	Email     string     `json:"email,omitempty"`
+	UserID    *uuid.UUID `json:"user_id,omitempty"`
+	UserName  string     `json:"user_name,omitempty"`
 }
 
 // JiraPreviewFromDomain maps a preview to its response.
 func JiraPreviewFromDomain(p *importdom.JiraPreview) JiraPreviewResponse {
-	return JiraPreviewResponse{
+	out := JiraPreviewResponse{
 		Site: p.Site, Key: p.Key, Name: p.Name, Description: p.Description,
 		IssueTypes: nonNil(p.IssueTypes), Statuses: nonNil(p.Statuses), SuggestedPrefix: p.SuggestedPrefix,
+		People: make([]JiraPersonResponse, 0, len(p.People)), PeopleUnavailable: p.PeopleUnavailable, PeopleTruncated: p.PeopleTruncated,
 	}
+	for _, person := range p.People {
+		out.People = append(out.People, JiraPersonResponse{AccountID: person.AccountID, Name: person.Name, Email: person.Email, UserID: person.UserID, UserName: person.UserName})
+	}
+	return out
 }
 
 // StartJiraImportRequest is the body of POST /imports/jira.

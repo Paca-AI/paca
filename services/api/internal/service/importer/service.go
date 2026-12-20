@@ -37,6 +37,7 @@ type jiraSource interface {
 	Issues(ctx context.Context, ids []string) ([]atlassian.Issue, []atlassian.IssueError, error)
 	Comments(ctx context.Context, issueID string) ([]atlassian.Comment, error)
 	User(ctx context.Context, accountID string) (atlassian.User, error)
+	ProjectUsers(ctx context.Context, key string) ([]atlassian.User, error)
 }
 
 // dialJira makes a client for a connection; tests replace it.
@@ -146,7 +147,66 @@ func (s *Service) PreviewJira(ctx context.Context, conn importdom.JiraConnection
 			p.Statuses = appendUnique(p.Statuses, st.Name)
 		}
 	}
+	if err := s.previewPeople(ctx, client, key, p); err != nil {
+		return nil, err
+	}
 	return p, nil
+}
+
+// previewPeople lists who can be assigned issues in the project, each with
+// the user the import would match by email. An account that may not browse
+// users gets an empty list, not an error: the import still matches by email.
+func (s *Service) previewPeople(ctx context.Context, client jiraSource, key string, p *importdom.JiraPreview) error {
+	users, err := client.ProjectUsers(ctx, key)
+	if errors.Is(err, atlassian.ErrForbidden) || errors.Is(err, atlassian.ErrNotFound) {
+		p.PeopleUnavailable = true
+		return nil
+	}
+	if err != nil {
+		return sourceError(err)
+	}
+	p.PeopleTruncated = len(users) >= atlassian.MaxProjectUsers
+	p.People = []importdom.JiraPerson{}
+	for _, u := range users {
+		if u.AccountType == "app" {
+			continue
+		}
+		person := importdom.JiraPerson{AccountID: u.AccountID, Name: strings.TrimSpace(u.DisplayName), Email: strings.TrimSpace(u.EmailAddress)}
+		if person.Name == "" {
+			person.Name = u.AccountID
+		}
+		found, err := s.matchByEmail(ctx, u)
+		if err != nil {
+			return err
+		}
+		if found != nil {
+			person.UserID = &found.ID
+			person.UserName = found.FullName
+			if person.UserName == "" {
+				person.UserName = found.Username
+			}
+		}
+		p.People = append(p.People, person)
+	}
+	return nil
+}
+
+// matchByEmail is the user with a Jira account's email address, if Jira
+// shows it and the account is a person's. Imports match people this way when
+// no user was chosen for them.
+func (s *Service) matchByEmail(ctx context.Context, u atlassian.User) (*userdom.User, error) {
+	email := strings.TrimSpace(u.EmailAddress)
+	if u.AccountType == "app" || email == "" {
+		return nil, nil
+	}
+	found, err := s.users.FindByEmail(ctx, email)
+	if errors.Is(err, userdom.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return found, nil
 }
 
 // StartJira implements importdom.Service.

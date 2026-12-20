@@ -546,6 +546,31 @@ func TestUser(t *testing.T) {
 	}
 }
 
+func TestProjectUsers(t *testing.T) {
+	f := newFakeJira(t, true)
+	f.route("GET /rest/api/3/user/assignable/search", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("project") != "OPS" || q.Get("maxResults") != "100" {
+			t.Errorf("query = %v", q)
+		}
+		start, _ := strconv.Atoi(q.Get("startAt"))
+		// Short pages, as Jira sends when it filters people out.
+		var page []string
+		for i := start; i < min(start+3, 7); i++ {
+			page = append(page, fmt.Sprintf(`{"accountId":"a%d","displayName":"P%d"}`, i, i))
+		}
+		fmt.Fprintf(w, `[%s]`, strings.Join(page, ","))
+	})
+	c, _ := connected(t, f)
+	users, err := c.ProjectUsers(context.Background(), "OPS")
+	if err != nil || len(users) != 7 || users[6].AccountID != "a6" {
+		t.Fatalf("ProjectUsers = %+v, %v", users, err)
+	}
+	if _, err := c.ProjectUsers(context.Background(), "OPS&x=1"); err == nil {
+		t.Error("a bad key was sent")
+	}
+}
+
 func TestTime(t *testing.T) {
 	for in, want := range map[string]string{
 		`"2025-03-04T10:20:30.123+0200"`: "2025-03-04T08:20:30.123Z",

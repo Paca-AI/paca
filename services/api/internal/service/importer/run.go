@@ -16,7 +16,6 @@ import (
 	importdom "github.com/Paca-AI/api/internal/domain/importer"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
 	"github.com/Paca-AI/api/internal/pkg/adf"
 	"github.com/Paca-AI/api/internal/platform/atlassian"
 )
@@ -747,13 +746,13 @@ func (r *run) person(ctx context.Context, u atlassian.User) (person, error) {
 	p := person{name: name}
 	if id, ok := r.imp.Options.People[u.AccountID]; ok {
 		p.user = &id
-	} else if u.AccountType != "app" && strings.TrimSpace(u.EmailAddress) != "" {
-		found, err := r.s.users.FindByEmail(ctx, strings.TrimSpace(u.EmailAddress))
-		switch {
-		case err == nil:
-			p.user = &found.ID
-		case !errors.Is(err, userdom.ErrNotFound):
+	} else {
+		found, err := r.s.matchByEmail(ctx, u)
+		if err != nil {
 			return person{}, err
+		}
+		if found != nil {
+			p.user = &found.ID
 		}
 	}
 	if p.user != nil {

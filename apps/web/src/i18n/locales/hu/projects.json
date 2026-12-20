@@ -3330,5 +3330,119 @@
 			"comment": "hozzászólt ehhez:",
 			"fallback": "végrehajtotta a(z) {{type}} műveletet ezen:"
 		}
+	},
+	"import": {
+		"entry": "Importálás Jirából",
+		"title": "Importálás Jirából",
+		"subtitle": "Hozz át egy Jira Cloud-projektet egy új Paca-projektbe a feladataival, megjegyzéseivel, sprintjeivel és kapcsolataival együtt.",
+		"backHome": "Kezdőlap",
+		"back": "Vissza",
+		"noPermission": "Projektek létrehozásához és importálásához jogosultság kell. Kérd meg egy adminisztrátort.",
+		"steps": {
+			"connect": "Kapcsolódás",
+			"review": "Projekt",
+			"people": "Személyek"
+		},
+		"connect": {
+			"siteLabel": "Jira-webhely",
+			"sitePlaceholder": "a-webhelyed.atlassian.net",
+			"emailLabel": "Atlassian-fiók e-mail-címe",
+			"emailPlaceholder": "te@pelda.hu",
+			"tokenLabel": "API-token",
+			"tokenHelp": "Olyan fiók API-tokenjét használd, amely látja a projektet.",
+			"tokenLink": "API-token létrehozása",
+			"keyLabel": "Jira-projektkulcs",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "A feladatszám előtti betűk, például OPS-12.",
+			"cloudOnly": "Csak a Jira Cloud támogatott. A tokent titkosítva tároljuk az importálás alatt, és a végén töröljük.",
+			"continue": "Tovább"
+		},
+		"review": {
+			"issueTypes": "Feladattípusok",
+			"statuses": "Állapotok",
+			"mapping": "A Paca-éval azonos nevű állapotok és típusok változatlanul kerülnek át; a többit hozzáadjuk az új projekthez.",
+			"nameLabel": "Projekt neve",
+			"prefixLabel": "Feladatelőtag",
+			"prefixHelp": "Az importált feladatok megtartják a Jira-számukat, például {{example}}.",
+			"continue": "Tovább"
+		},
+		"people": {
+			"description": "Válaszd ki, hogy az egyes Jira-személyek kik a Pacában. Az azonos e-mail-című személyeket automatikusan párosítjuk. A párosított személyek szerkesztőként csatlakoznak a projekthez.",
+			"chooseFor": "Paca-felhasználó ehhez: {{name}}",
+			"notMatched": "Nincs párosítva",
+			"searchPlaceholder": "Felhasználók keresése",
+			"noResults": "Nincs találat",
+			"nobody": "Senki",
+			"unavailable": "A Jira nem listázta ennek a fióknak a projekt személyeit. Az importálás során továbbra is e-mail-cím alapján párosítunk.",
+			"empty": "Ebben a Jira-projektben senkihez sem rendelhetők feladatok.",
+			"truncated": "Csak az első {{count}} személy látható. A többieket e-mail-cím alapján párosítjuk.",
+			"noPermissionToChoose": "Nem listázhatod a Paca-felhasználókat, ezért csak e-mail-cím alapján párosítunk.",
+			"summary": "{{total}} személyből {{matched}} párosítva",
+			"emailHidden": "Rejtett e-mail-cím",
+			"matchedByEmail": "E-mail-cím alapján párosítva",
+			"unmatchedHint": "A nem párosított személyek feladatai felelős nélkül maradnak, megjegyzéseik pedig a te neveden jelennek meg.",
+			"start": "Importálás indítása"
+		},
+		"errors": {
+			"invalid": "Add meg a Jira Cloud-címedet (például a-webhelyed.atlassian.net), egy e-mail-címet és egy API-tokent.",
+			"unauthorized": "A Jira nem fogadta el ezt az e-mail-címet és API-tokent, vagy a fiók nem látja ezt a projektet.",
+			"notFound": "Nincs ilyen kulcsú Jira-projekt, vagy a fiók nem látja.",
+			"unavailable": "A Jira nem érhető el. Próbáld újra egy kicsit később.",
+			"noEncryptionKey": "Az importálás nem érhető el: a szervernek nincs titkosítási kulcsa a token tárolásához. Kérd meg az adminisztrátort, hogy állítsa be az ENCRYPTION_KEY értékét.",
+			"nameTaken": "Már létezik ilyen nevű projekt.",
+			"nameInvalid": "Ez a projektnév nem engedélyezett.",
+			"prefixTaken": "Ezt az előtagot már egy másik projekt használja.",
+			"prefixInvalid": "1–10 nagybetűt vagy számjegyet használj.",
+			"generic": "Hiba történt. Próbáld újra."
+		},
+		"progress": {
+			"title": "{{key}} Jira-projekt",
+			"loadError": "Az importálás nem tölthető be.",
+			"background": "Az importálás a háttérben fut. Elhagyhatod ezt az oldalt, és később visszajöhetsz.",
+			"failed": "Az importálás leállt.",
+			"retry": "Újrapróbálás",
+			"retryError": "Az importálás nem indítható újra.",
+			"openProject": "Projekt megnyitása",
+			"importAnother": "Másik projekt importálása",
+			"issues": "{{total}} feladatból {{done}}",
+			"status": {
+				"pending": "Sorban áll",
+				"processing": "Importálás",
+				"completed": "Kész",
+				"failed": "Leállt"
+			},
+			"phase": {
+				"schema": "Állapotok és típusok előkészítése",
+				"listing": "Feladatok listázása",
+				"issues": "Feladatok importálása",
+				"relations": "Szülő- és kapcsolódó feladatok összekötése",
+				"done": "Befejezés"
+			},
+			"counts": {
+				"issuesImported": "Feladatok",
+				"comments": "Megjegyzések",
+				"sprints": "Sprintek",
+				"links": "Kapcsolatok",
+				"members": "Hozzáadott tagok"
+			}
+		},
+		"report": {
+			"title": "Jelentés",
+			"empty": "Minden átkerült.",
+			"unmatched": "Paca-felhasználóval nem párosítva",
+			"unmatchedHint": "A feladataik felelős nélkül maradnak, megjegyzéseik pedig annak a nevén jelennek meg, aki az importálást indította.",
+			"notes": {
+				"content_unsupported": "A Paca által meg nem jeleníthető tartalom, Jira-hivatkozásként megtartva",
+				"content_simplified": "Egyszerűbb formában megtartott tartalom",
+				"content_unresolved": "Fel nem oldható említések vagy hivatkozások",
+				"restricted_comment": "Kihagyott korlátozott megjegyzések",
+				"issue_unavailable": "Az importálás közben törölt vagy elrejtett feladatok",
+				"link_outside_project": "Más projektek feladataira mutató, kihagyott kapcsolatok",
+				"parent_outside_project": "Más projektekben lévő, kihagyott szülőfeladatok",
+				"epic_parent_dropped": "Eposzok kihagyott szülőfeladatai",
+				"link_type_mapped": "„Kapcsolódik ehhez” típusként importált kapcsolattípusok",
+				"attachments_skipped": "Mellékletek, egyelőre nem importáljuk"
+			}
+		}
 	}
 }

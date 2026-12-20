@@ -513,16 +513,19 @@ func (p *fakePublisher) Append(_ context.Context, stream, eventType string, payl
 
 // fakeJira is an in-memory Jira project.
 type fakeJira struct {
-	mu        sync.Mutex
-	email     string
-	token     string
-	project   atlassian.Project
-	statuses  []atlassian.IssueTypeStatuses
-	prio      []atlassian.Priority
-	fields    []atlassian.Field
-	issues    []atlassian.Issue // in key order
-	comments  map[string][]atlassian.Comment
-	users     map[string]atlassian.User
+	mu       sync.Mutex
+	email    string
+	token    string
+	project  atlassian.Project
+	statuses []atlassian.IssueTypeStatuses
+	prio     []atlassian.Priority
+	fields   []atlassian.Field
+	issues   []atlassian.Issue // in key order
+	comments map[string][]atlassian.Comment
+	users    map[string]atlassian.User
+	// people are the assignable users; peopleErr fails listing them.
+	people    []atlassian.User
+	peopleErr error
 	gone      map[string]bool // issues listed but deleted before they are read
 	pageSize  int
 	fetches   int
@@ -629,6 +632,13 @@ func (c *jiraConn) User(_ context.Context, accountID string) (atlassian.User, er
 		return atlassian.User{}, &atlassian.Error{Status: 404}
 	}
 	return u, nil
+}
+
+func (c *jiraConn) ProjectUsers(_ context.Context, key string) ([]atlassian.User, error) {
+	if key != c.j.project.Key {
+		return nil, atlassian.ErrNotFound
+	}
+	return c.j.people, c.j.peopleErr
 }
 
 // --- harness ---

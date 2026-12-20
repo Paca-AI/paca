@@ -250,6 +250,41 @@ func (c *Client) User(ctx context.Context, accountID string) (User, error) {
 	return u, err
 }
 
+// MaxProjectUsers is the most people ProjectUsers returns.
+const MaxProjectUsers = 2000
+
+// ProjectUsers returns the people who can be assigned issues in a project,
+// at most MaxProjectUsers. Jira shows their email address only where their
+// profile allows it.
+func (c *Client) ProjectUsers(ctx context.Context, key string) ([]User, error) {
+	if err := checkKey(key); err != nil {
+		return nil, err
+	}
+	const pageSize = 100
+	var out []User
+	for len(out) < MaxProjectUsers {
+		var page []User
+		query := url.Values{
+			"project":    {key},
+			"startAt":    {strconv.Itoa(len(out))},
+			"maxResults": {strconv.Itoa(pageSize)},
+		}
+		if err := c.get(ctx, "/rest/api/3/user/assignable/search", query, &page); err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
+		// Jira may return fewer than asked for before the end, so only an
+		// empty page ends the list.
+		if len(page) == 0 {
+			break
+		}
+	}
+	if len(out) > MaxProjectUsers {
+		out = out[:MaxProjectUsers]
+	}
+	return out, nil
+}
+
 // projectKey matches what Jira allows as a project key, which keeps a key
 // safe to put in a path and a JQL string.
 var projectKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,254}$`)

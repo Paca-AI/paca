@@ -3331,5 +3331,119 @@
 			"comment": "comentou em",
 			"fallback": "realizou {{type}} em"
 		}
+	},
+	"import": {
+		"entry": "Importar do Jira",
+		"title": "Importar do Jira",
+		"subtitle": "Traga um projeto do Jira Cloud para um novo projeto no Paca, com seus itens, comentários, sprints e vínculos.",
+		"backHome": "Início",
+		"back": "Voltar",
+		"noPermission": "Você precisa de permissão para criar e importar projetos. Peça a um administrador.",
+		"steps": {
+			"connect": "Conectar",
+			"review": "Projeto",
+			"people": "Pessoas"
+		},
+		"connect": {
+			"siteLabel": "Site do Jira",
+			"sitePlaceholder": "seu-site.atlassian.net",
+			"emailLabel": "E-mail da conta Atlassian",
+			"emailPlaceholder": "voce@exemplo.com",
+			"tokenLabel": "Token de API",
+			"tokenHelp": "Use um token de API de uma conta que possa ver o projeto.",
+			"tokenLink": "Criar um token de API",
+			"keyLabel": "Chave do projeto do Jira",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "As letras antes do número dos itens, como em OPS-12.",
+			"cloudOnly": "Somente o Jira Cloud é suportado. O token fica criptografado enquanto a importação roda e é excluído ao final.",
+			"continue": "Continuar"
+		},
+		"review": {
+			"issueTypes": "Tipos de item",
+			"statuses": "Status",
+			"mapping": "Status e tipos com o mesmo nome dos do Paca são usados como estão; os demais são adicionados ao novo projeto.",
+			"nameLabel": "Nome do projeto",
+			"prefixLabel": "Prefixo das tarefas",
+			"prefixHelp": "As tarefas importadas mantêm o número do Jira, como em {{example}}.",
+			"continue": "Continuar"
+		},
+		"people": {
+			"description": "Escolha quem é cada pessoa do Jira no Paca. Pessoas com o mesmo endereço de e-mail são associadas automaticamente. As pessoas associadas entram no projeto como editoras.",
+			"chooseFor": "Usuário do Paca para {{name}}",
+			"notMatched": "Não associada",
+			"searchPlaceholder": "Buscar usuários",
+			"noResults": "Nenhum usuário encontrado",
+			"nobody": "Ninguém",
+			"unavailable": "O Jira não listou as pessoas do projeto para esta conta. Durante a importação, elas ainda são associadas pelo e-mail.",
+			"empty": "Ninguém pode receber itens neste projeto do Jira.",
+			"truncated": "Somente as primeiras {{count}} pessoas são listadas. As demais são associadas pelo e-mail.",
+			"noPermissionToChoose": "Você não pode listar os usuários do Paca, então as pessoas são associadas somente pelo e-mail.",
+			"summary": "{{matched}} de {{total}} associadas",
+			"emailHidden": "E-mail oculto",
+			"matchedByEmail": "Associada pelo e-mail",
+			"unmatchedHint": "Os itens de pessoas não associadas ficam sem responsável, e os comentários delas são publicados com o seu nome.",
+			"start": "Iniciar importação"
+		},
+		"errors": {
+			"invalid": "Use o endereço do seu Jira Cloud, como seu-site.atlassian.net, com um e-mail e um token de API.",
+			"unauthorized": "O Jira não aceitou este e-mail e token de API, ou a conta não pode ver este projeto.",
+			"notFound": "Não existe projeto do Jira com esta chave, ou a conta não pode vê-lo.",
+			"unavailable": "Não foi possível acessar o Jira. Tente novamente em instantes.",
+			"noEncryptionKey": "As importações não estão disponíveis: o servidor não tem uma chave de criptografia para guardar o token. Peça ao administrador para definir ENCRYPTION_KEY.",
+			"nameTaken": "Já existe um projeto com este nome.",
+			"nameInvalid": "Este nome de projeto não é permitido.",
+			"prefixTaken": "Outro projeto já usa este prefixo.",
+			"prefixInvalid": "Use de 1 a 10 letras maiúsculas ou dígitos.",
+			"generic": "Algo deu errado. Tente novamente."
+		},
+		"progress": {
+			"title": "Projeto do Jira {{key}}",
+			"loadError": "Não foi possível carregar a importação.",
+			"background": "A importação roda em segundo plano. Você pode sair desta página e voltar depois.",
+			"failed": "A importação parou.",
+			"retry": "Tentar novamente",
+			"retryError": "Não foi possível tentar a importação novamente.",
+			"openProject": "Abrir projeto",
+			"importAnother": "Importar outro projeto",
+			"issues": "{{done}} de {{total}} itens",
+			"status": {
+				"pending": "Na fila",
+				"processing": "Importando",
+				"completed": "Concluída",
+				"failed": "Parada"
+			},
+			"phase": {
+				"schema": "Preparando status e tipos",
+				"listing": "Listando itens",
+				"issues": "Importando itens",
+				"relations": "Vinculando itens pai e relacionados",
+				"done": "Finalizando"
+			},
+			"counts": {
+				"issuesImported": "Itens",
+				"comments": "Comentários",
+				"sprints": "Sprints",
+				"links": "Vínculos",
+				"members": "Membros adicionados"
+			}
+		},
+		"report": {
+			"title": "Relatório",
+			"empty": "Tudo foi importado.",
+			"unmatched": "Não associadas a um usuário do Paca",
+			"unmatchedHint": "Os itens delas ficam sem responsável, e os comentários são publicados com o nome de quem iniciou a importação.",
+			"notes": {
+				"content_unsupported": "Conteúdo que o Paca não consegue exibir, mantido como link para o Jira",
+				"content_simplified": "Conteúdo mantido de forma mais simples",
+				"content_unresolved": "Menções ou links que não puderam ser resolvidos",
+				"restricted_comment": "Comentários restritos não importados",
+				"issue_unavailable": "Itens excluídos ou ocultados durante a importação",
+				"link_outside_project": "Vínculos com itens de outros projetos não importados",
+				"parent_outside_project": "Itens pai de outros projetos não importados",
+				"epic_parent_dropped": "Itens pai de épicos não importados",
+				"link_type_mapped": "Tipos de vínculo importados como \"relacionado a\"",
+				"attachments_skipped": "Anexos, ainda não importados"
+			}
+		}
 	}
 }

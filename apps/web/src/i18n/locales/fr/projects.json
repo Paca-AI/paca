@@ -3331,5 +3331,119 @@
 			"comment": "a commenté",
 			"fallback": "a effectué {{type}} sur"
 		}
+	},
+	"import": {
+		"entry": "Importer depuis Jira",
+		"title": "Importer depuis Jira",
+		"subtitle": "Importez un projet Jira Cloud dans un nouveau projet Paca, avec ses tickets, commentaires, sprints et liens.",
+		"backHome": "Accueil",
+		"back": "Retour",
+		"noPermission": "Vous devez avoir le droit de créer et d'importer des projets. Demandez-le à un administrateur.",
+		"steps": {
+			"connect": "Connexion",
+			"review": "Projet",
+			"people": "Personnes"
+		},
+		"connect": {
+			"siteLabel": "Site Jira",
+			"sitePlaceholder": "votre-site.atlassian.net",
+			"emailLabel": "E-mail du compte Atlassian",
+			"emailPlaceholder": "vous@exemple.com",
+			"tokenLabel": "Jeton d'API",
+			"tokenHelp": "Utilisez le jeton d'API d'un compte qui voit le projet.",
+			"tokenLink": "Créer un jeton d'API",
+			"keyLabel": "Clé du projet Jira",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "Les lettres devant le numéro des tickets, comme dans OPS-12.",
+			"cloudOnly": "Seul Jira Cloud est pris en charge. Le jeton est conservé chiffré pendant l'import et supprimé à la fin.",
+			"continue": "Continuer"
+		},
+		"review": {
+			"issueTypes": "Types de ticket",
+			"statuses": "Statuts",
+			"mapping": "Les statuts et types qui portent le même nom que dans Paca sont repris tels quels ; les autres sont ajoutés au nouveau projet.",
+			"nameLabel": "Nom du projet",
+			"prefixLabel": "Préfixe des tâches",
+			"prefixHelp": "Les tâches importées gardent leur numéro Jira, comme {{example}}.",
+			"continue": "Continuer"
+		},
+		"people": {
+			"description": "Choisissez qui est chaque personne Jira dans Paca. Les personnes ayant la même adresse e-mail sont associées automatiquement. Les personnes associées rejoignent le projet comme éditeurs.",
+			"chooseFor": "Utilisateur Paca pour {{name}}",
+			"notMatched": "Non associée",
+			"searchPlaceholder": "Rechercher des utilisateurs",
+			"noResults": "Aucun utilisateur trouvé",
+			"nobody": "Personne",
+			"unavailable": "Jira n'a pas listé les personnes du projet pour ce compte. Elles restent associées par adresse e-mail pendant l'import.",
+			"empty": "Personne ne peut se voir attribuer de ticket dans ce projet Jira.",
+			"truncated": "Seules les {{count}} premières personnes sont listées. Les autres sont associées par adresse e-mail.",
+			"noPermissionToChoose": "Vous ne pouvez pas lister les utilisateurs Paca : les personnes sont associées uniquement par adresse e-mail.",
+			"summary": "{{matched}} sur {{total}} associées",
+			"emailHidden": "Adresse e-mail masquée",
+			"matchedByEmail": "Associée par adresse e-mail",
+			"unmatchedHint": "Les tickets des personnes non associées restent sans responsable, et leurs commentaires sont publiés sous votre nom.",
+			"start": "Lancer l'import"
+		},
+		"errors": {
+			"invalid": "Utilisez votre adresse Jira Cloud, comme votre-site.atlassian.net, avec une adresse e-mail et un jeton d'API.",
+			"unauthorized": "Jira n'a pas accepté cette adresse e-mail et ce jeton d'API, ou le compte ne voit pas ce projet.",
+			"notFound": "Aucun projet Jira n'a cette clé, ou le compte ne le voit pas.",
+			"unavailable": "Impossible de joindre Jira. Réessayez dans un instant.",
+			"noEncryptionKey": "Les imports ne sont pas disponibles : le serveur n'a pas de clé de chiffrement pour conserver le jeton. Demandez à votre administrateur de définir ENCRYPTION_KEY.",
+			"nameTaken": "Un projet porte déjà ce nom.",
+			"nameInvalid": "Ce nom de projet n'est pas autorisé.",
+			"prefixTaken": "Un autre projet utilise déjà ce préfixe.",
+			"prefixInvalid": "Utilisez de 1 à 10 lettres majuscules ou chiffres.",
+			"generic": "Un problème est survenu. Réessayez."
+		},
+		"progress": {
+			"title": "Projet Jira {{key}}",
+			"loadError": "Impossible de charger l'import.",
+			"background": "L'import s'exécute en arrière-plan. Vous pouvez quitter cette page et revenir plus tard.",
+			"failed": "L'import s'est arrêté.",
+			"retry": "Réessayer",
+			"retryError": "Impossible de relancer l'import.",
+			"openProject": "Ouvrir le projet",
+			"importAnother": "Importer un autre projet",
+			"issues": "{{done}} tickets sur {{total}}",
+			"status": {
+				"pending": "En file d'attente",
+				"processing": "En cours",
+				"completed": "Terminé",
+				"failed": "Arrêté"
+			},
+			"phase": {
+				"schema": "Préparation des statuts et types",
+				"listing": "Liste des tickets",
+				"issues": "Import des tickets",
+				"relations": "Liaison des tickets parents et associés",
+				"done": "Finalisation"
+			},
+			"counts": {
+				"issuesImported": "Tickets",
+				"comments": "Commentaires",
+				"sprints": "Sprints",
+				"links": "Liens",
+				"members": "Membres ajoutés"
+			}
+		},
+		"report": {
+			"title": "Rapport",
+			"empty": "Tout a été importé.",
+			"unmatched": "Non associées à un utilisateur Paca",
+			"unmatchedHint": "Leurs tickets restent sans responsable, et leurs commentaires sont publiés sous le nom de la personne qui a lancé l'import.",
+			"notes": {
+				"content_unsupported": "Contenu que Paca ne peut pas afficher, conservé sous forme de lien vers Jira",
+				"content_simplified": "Contenu conservé sous une forme simplifiée",
+				"content_unresolved": "Mentions ou liens non résolus",
+				"restricted_comment": "Commentaires restreints non repris",
+				"issue_unavailable": "Tickets supprimés ou masqués pendant l'import",
+				"link_outside_project": "Liens vers des tickets d'autres projets non repris",
+				"parent_outside_project": "Parents situés dans d'autres projets non repris",
+				"epic_parent_dropped": "Parents d'epics non repris",
+				"link_type_mapped": "Types de lien importés comme « lié à »",
+				"attachments_skipped": "Pièces jointes, pas encore importées"
+			}
+		}
 	}
 }

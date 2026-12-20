@@ -3330,5 +3330,119 @@
 			"comment": "留言於",
 			"fallback": "對以下目標執行了{{type}}："
 		}
+	},
+	"import": {
+		"entry": "從 Jira 匯入",
+		"title": "從 Jira 匯入",
+		"subtitle": "將 Jira Cloud 專案連同議題、留言、衝刺和連結匯入到新的 Paca 專案。",
+		"backHome": "首頁",
+		"back": "返回",
+		"noPermission": "你需要建立和匯入專案的權限。請聯絡管理員。",
+		"steps": {
+			"connect": "連線",
+			"review": "專案",
+			"people": "人員"
+		},
+		"connect": {
+			"siteLabel": "Jira 網站",
+			"sitePlaceholder": "your-site.atlassian.net",
+			"emailLabel": "Atlassian 帳號電子郵件",
+			"emailPlaceholder": "you@example.com",
+			"tokenLabel": "API 權杖",
+			"tokenHelp": "請使用能看到該專案的帳號的 API 權杖。",
+			"tokenLink": "建立 API 權杖",
+			"keyLabel": "Jira 專案代碼",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "議題編號前的字母，例如 OPS-12。",
+			"cloudOnly": "僅支援 Jira Cloud。匯入期間權杖會加密保存，完成後即刪除。",
+			"continue": "繼續"
+		},
+		"review": {
+			"issueTypes": "議題類型",
+			"statuses": "狀態",
+			"mapping": "與 Paca 同名的狀態和類型會直接沿用，其餘的會新增到新專案中。",
+			"nameLabel": "專案名稱",
+			"prefixLabel": "任務前綴",
+			"prefixHelp": "匯入的任務會保留 Jira 編號，例如 {{example}}。",
+			"continue": "繼續"
+		},
+		"people": {
+			"description": "選擇每位 Jira 成員在 Paca 中對應的使用者。電子郵件相同的人會自動配對。已配對的人會以編輯者身分加入專案。",
+			"chooseFor": "{{name}} 對應的 Paca 使用者",
+			"notMatched": "未配對",
+			"searchPlaceholder": "搜尋使用者",
+			"noResults": "找不到使用者",
+			"nobody": "無",
+			"unavailable": "Jira 未向此帳號列出專案成員。匯入時仍會依電子郵件配對。",
+			"empty": "此 Jira 專案中沒有可被指派議題的人。",
+			"truncated": "僅列出前 {{count}} 人，其餘的人會依電子郵件配對。",
+			"noPermissionToChoose": "你無法查看 Paca 使用者清單，因此只會依電子郵件配對。",
+			"summary": "已配對 {{matched}}/{{total}}",
+			"emailHidden": "電子郵件已隱藏",
+			"matchedByEmail": "依電子郵件配對",
+			"unmatchedHint": "未配對者的議題將沒有負責人，他們的留言會以你的名義發佈。",
+			"start": "開始匯入"
+		},
+		"errors": {
+			"invalid": "請填寫你的 Jira Cloud 位址（如 your-site.atlassian.net）、電子郵件和 API 權杖。",
+			"unauthorized": "Jira 未接受此電子郵件和 API 權杖，或該帳號無法查看此專案。",
+			"notFound": "沒有使用此代碼的 Jira 專案，或該帳號無法查看。",
+			"unavailable": "無法連線到 Jira，請稍後再試。",
+			"noEncryptionKey": "無法使用匯入：伺服器沒有用來保存權杖的加密金鑰。請管理員設定 ENCRYPTION_KEY。",
+			"nameTaken": "已有同名專案。",
+			"nameInvalid": "不允許使用此專案名稱。",
+			"prefixTaken": "其他專案已在使用此前綴。",
+			"prefixInvalid": "請使用 1 到 10 個大寫字母或數字。",
+			"generic": "發生問題，請再試一次。"
+		},
+		"progress": {
+			"title": "Jira 專案 {{key}}",
+			"loadError": "無法載入匯入。",
+			"background": "匯入在背景執行。你可以離開此頁面，稍後再回來。",
+			"failed": "匯入已停止。",
+			"retry": "重試",
+			"retryError": "無法重試匯入。",
+			"openProject": "開啟專案",
+			"importAnother": "匯入其他專案",
+			"issues": "{{done}}/{{total}} 個議題",
+			"status": {
+				"pending": "排隊中",
+				"processing": "匯入中",
+				"completed": "已完成",
+				"failed": "已停止"
+			},
+			"phase": {
+				"schema": "正在設定狀態和類型",
+				"listing": "正在列出議題",
+				"issues": "正在匯入議題",
+				"relations": "正在連結上層議題和相關議題",
+				"done": "即將完成"
+			},
+			"counts": {
+				"issuesImported": "議題",
+				"comments": "留言",
+				"sprints": "衝刺",
+				"links": "連結",
+				"members": "新增成員"
+			}
+		},
+		"report": {
+			"title": "報告",
+			"empty": "已全部匯入。",
+			"unmatched": "未配對到 Paca 使用者",
+			"unmatchedHint": "他們的議題沒有負責人，留言會以發起匯入者的名義發佈。",
+			"notes": {
+				"content_unsupported": "Paca 無法顯示的內容，保留為指向 Jira 的連結",
+				"content_simplified": "以較簡單形式保留的內容",
+				"content_unresolved": "無法解析的提及或連結",
+				"restricted_comment": "已略過的受限留言",
+				"issue_unavailable": "匯入期間被刪除或隱藏的議題",
+				"link_outside_project": "已略過的指向其他專案議題的連結",
+				"parent_outside_project": "已略過的其他專案中的上層議題",
+				"epic_parent_dropped": "已略過的長篇故事的上層議題",
+				"link_type_mapped": "以「相關」匯入的連結類型",
+				"attachments_skipped": "附件（尚未匯入）"
+			}
+		}
 	}
 }

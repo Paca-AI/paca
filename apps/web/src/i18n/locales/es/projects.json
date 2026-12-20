@@ -3331,5 +3331,119 @@
 			"comment": "comentó en",
 			"fallback": "realizó {{type}} en"
 		}
+	},
+	"import": {
+		"entry": "Importar desde Jira",
+		"title": "Importar desde Jira",
+		"subtitle": "Trae un proyecto de Jira Cloud a un nuevo proyecto de Paca, con sus incidencias, comentarios, sprints y vínculos.",
+		"backHome": "Inicio",
+		"back": "Atrás",
+		"noPermission": "Necesitas permiso para crear e importar proyectos. Pídeselo a un administrador.",
+		"steps": {
+			"connect": "Conectar",
+			"review": "Proyecto",
+			"people": "Personas"
+		},
+		"connect": {
+			"siteLabel": "Sitio de Jira",
+			"sitePlaceholder": "tu-sitio.atlassian.net",
+			"emailLabel": "Correo de la cuenta de Atlassian",
+			"emailPlaceholder": "tu@ejemplo.com",
+			"tokenLabel": "Token de API",
+			"tokenHelp": "Usa un token de API de una cuenta que pueda ver el proyecto.",
+			"tokenLink": "Crear un token de API",
+			"keyLabel": "Clave del proyecto de Jira",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "Las letras antes del número de las incidencias, como en OPS-12.",
+			"cloudOnly": "Solo se admite Jira Cloud. El token se guarda cifrado mientras dura la importación y se elimina al terminar.",
+			"continue": "Continuar"
+		},
+		"review": {
+			"issueTypes": "Tipos de incidencia",
+			"statuses": "Estados",
+			"mapping": "Los estados y tipos con el mismo nombre que en Paca se usan tal cual; los demás se añaden al nuevo proyecto.",
+			"nameLabel": "Nombre del proyecto",
+			"prefixLabel": "Prefijo de tareas",
+			"prefixHelp": "Las tareas importadas conservan su número de Jira, como en {{example}}.",
+			"continue": "Continuar"
+		},
+		"people": {
+			"description": "Elige quién es en Paca cada persona de Jira. Las personas con el mismo correo electrónico se emparejan automáticamente. Las personas emparejadas se unen al proyecto como editores.",
+			"chooseFor": "Usuario de Paca para {{name}}",
+			"notMatched": "Sin emparejar",
+			"searchPlaceholder": "Buscar usuarios",
+			"noResults": "No se encontraron usuarios",
+			"nobody": "Nadie",
+			"unavailable": "Jira no mostró las personas del proyecto a esta cuenta. Durante la importación se siguen emparejando por correo electrónico.",
+			"empty": "Nadie puede tener incidencias asignadas en este proyecto de Jira.",
+			"truncated": "Solo se muestran las primeras {{count}} personas. Las demás se emparejan por correo electrónico.",
+			"noPermissionToChoose": "No puedes ver la lista de usuarios de Paca, así que las personas solo se emparejan por correo electrónico.",
+			"summary": "{{matched}} de {{total}} emparejadas",
+			"emailHidden": "Correo oculto",
+			"matchedByEmail": "Emparejada por correo electrónico",
+			"unmatchedHint": "Las incidencias de las personas sin emparejar quedan sin asignar, y sus comentarios se publican con tu nombre.",
+			"start": "Iniciar importación"
+		},
+		"errors": {
+			"invalid": "Usa tu dirección de Jira Cloud, como tu-sitio.atlassian.net, con un correo electrónico y un token de API.",
+			"unauthorized": "Jira no aceptó este correo y token de API, o la cuenta no puede ver este proyecto.",
+			"notFound": "No hay ningún proyecto de Jira con esta clave, o la cuenta no puede verlo.",
+			"unavailable": "No se pudo conectar con Jira. Inténtalo de nuevo en un momento.",
+			"noEncryptionKey": "Las importaciones no están disponibles: el servidor no tiene una clave de cifrado para guardar el token. Pide a tu administrador que configure ENCRYPTION_KEY.",
+			"nameTaken": "Ya existe un proyecto con este nombre.",
+			"nameInvalid": "Este nombre de proyecto no está permitido.",
+			"prefixTaken": "Otro proyecto ya usa este prefijo.",
+			"prefixInvalid": "Usa de 1 a 10 letras mayúsculas o dígitos.",
+			"generic": "Algo salió mal. Inténtalo de nuevo."
+		},
+		"progress": {
+			"title": "Proyecto de Jira {{key}}",
+			"loadError": "No se pudo cargar la importación.",
+			"background": "La importación se ejecuta en segundo plano. Puedes salir de esta página y volver más tarde.",
+			"failed": "La importación se detuvo.",
+			"retry": "Reintentar",
+			"retryError": "No se pudo reintentar la importación.",
+			"openProject": "Abrir proyecto",
+			"importAnother": "Importar otro proyecto",
+			"issues": "{{done}} de {{total}} incidencias",
+			"status": {
+				"pending": "En cola",
+				"processing": "Importando",
+				"completed": "Terminada",
+				"failed": "Detenida"
+			},
+			"phase": {
+				"schema": "Preparando estados y tipos",
+				"listing": "Listando incidencias",
+				"issues": "Importando incidencias",
+				"relations": "Vinculando incidencias principales y relacionadas",
+				"done": "Terminando"
+			},
+			"counts": {
+				"issuesImported": "Incidencias",
+				"comments": "Comentarios",
+				"sprints": "Sprints",
+				"links": "Vínculos",
+				"members": "Miembros añadidos"
+			}
+		},
+		"report": {
+			"title": "Informe",
+			"empty": "Se importó todo.",
+			"unmatched": "Sin emparejar con un usuario de Paca",
+			"unmatchedHint": "Sus incidencias quedan sin asignar, y sus comentarios se publican con el nombre de quien inició la importación.",
+			"notes": {
+				"content_unsupported": "Contenido que Paca no puede mostrar, conservado como enlace a Jira",
+				"content_simplified": "Contenido conservado de forma más sencilla",
+				"content_unresolved": "Menciones o enlaces que no se pudieron resolver",
+				"restricted_comment": "Comentarios restringidos omitidos",
+				"issue_unavailable": "Incidencias eliminadas u ocultas durante la importación",
+				"link_outside_project": "Vínculos a incidencias de otros proyectos omitidos",
+				"parent_outside_project": "Incidencias principales de otros proyectos omitidas",
+				"epic_parent_dropped": "Incidencias principales de épicas omitidas",
+				"link_type_mapped": "Tipos de vínculo importados como «relacionada con»",
+				"attachments_skipped": "Adjuntos, aún no se importan"
+			}
+		}
 	}
 }

@@ -3328,5 +3328,119 @@
 			"comment": "评论了",
 			"fallback": "执行了 {{type}}："
 		}
+	},
+	"import": {
+		"entry": "从 Jira 导入",
+		"title": "从 Jira 导入",
+		"subtitle": "将 Jira Cloud 项目连同事务、评论、冲刺和链接导入到新的 Paca 项目中。",
+		"backHome": "首页",
+		"back": "返回",
+		"noPermission": "你需要创建和导入项目的权限。请联系管理员。",
+		"steps": {
+			"connect": "连接",
+			"review": "项目",
+			"people": "人员"
+		},
+		"connect": {
+			"siteLabel": "Jira 站点",
+			"sitePlaceholder": "your-site.atlassian.net",
+			"emailLabel": "Atlassian 账号邮箱",
+			"emailPlaceholder": "you@example.com",
+			"tokenLabel": "API 令牌",
+			"tokenHelp": "请使用能看到该项目的账号的 API 令牌。",
+			"tokenLink": "创建 API 令牌",
+			"keyLabel": "Jira 项目键",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "事务编号前的字母，例如 OPS-12。",
+			"cloudOnly": "仅支持 Jira Cloud。导入期间令牌会加密保存，完成后即删除。",
+			"continue": "继续"
+		},
+		"review": {
+			"issueTypes": "事务类型",
+			"statuses": "状态",
+			"mapping": "与 Paca 同名的状态和类型会直接使用，其余的会添加到新项目中。",
+			"nameLabel": "项目名称",
+			"prefixLabel": "任务前缀",
+			"prefixHelp": "导入的任务会保留 Jira 编号，例如 {{example}}。",
+			"continue": "继续"
+		},
+		"people": {
+			"description": "选择每位 Jira 成员在 Paca 中对应的用户。邮箱相同的人会自动匹配。已匹配的人会以编辑者身份加入项目。",
+			"chooseFor": "{{name}} 对应的 Paca 用户",
+			"notMatched": "未匹配",
+			"searchPlaceholder": "搜索用户",
+			"noResults": "未找到用户",
+			"nobody": "无",
+			"unavailable": "Jira 未向此账号列出项目成员。导入时仍会按邮箱匹配。",
+			"empty": "此 Jira 项目中没有可被分配事务的人。",
+			"truncated": "仅列出前 {{count}} 人，其余的人会按邮箱匹配。",
+			"noPermissionToChoose": "你无法查看 Paca 用户列表，因此只会按邮箱匹配。",
+			"summary": "已匹配 {{matched}}/{{total}}",
+			"emailHidden": "邮箱已隐藏",
+			"matchedByEmail": "按邮箱匹配",
+			"unmatchedHint": "未匹配的人的事务将无经办人，他们的评论会以你的名义发布。",
+			"start": "开始导入"
+		},
+		"errors": {
+			"invalid": "请填写你的 Jira Cloud 地址（如 your-site.atlassian.net）、邮箱和 API 令牌。",
+			"unauthorized": "Jira 未接受此邮箱和 API 令牌，或该账号无法查看此项目。",
+			"notFound": "不存在使用此键的 Jira 项目，或该账号无法查看。",
+			"unavailable": "无法连接 Jira，请稍后重试。",
+			"noEncryptionKey": "导入不可用：服务器没有用于保存令牌的加密密钥。请让管理员设置 ENCRYPTION_KEY。",
+			"nameTaken": "已存在同名项目。",
+			"nameInvalid": "不允许使用此项目名称。",
+			"prefixTaken": "其他项目已在使用此前缀。",
+			"prefixInvalid": "请使用 1 到 10 个大写字母或数字。",
+			"generic": "出了点问题，请重试。"
+		},
+		"progress": {
+			"title": "Jira 项目 {{key}}",
+			"loadError": "无法加载导入。",
+			"background": "导入在后台运行。你可以离开此页面，稍后再回来。",
+			"failed": "导入已停止。",
+			"retry": "重试",
+			"retryError": "无法重试导入。",
+			"openProject": "打开项目",
+			"importAnother": "导入其他项目",
+			"issues": "{{done}}/{{total}} 个事务",
+			"status": {
+				"pending": "排队中",
+				"processing": "导入中",
+				"completed": "已完成",
+				"failed": "已停止"
+			},
+			"phase": {
+				"schema": "正在设置状态和类型",
+				"listing": "正在列出事务",
+				"issues": "正在导入事务",
+				"relations": "正在关联父事务和相关事务",
+				"done": "即将完成"
+			},
+			"counts": {
+				"issuesImported": "事务",
+				"comments": "评论",
+				"sprints": "冲刺",
+				"links": "链接",
+				"members": "新增成员"
+			}
+		},
+		"report": {
+			"title": "报告",
+			"empty": "已全部导入。",
+			"unmatched": "未匹配到 Paca 用户",
+			"unmatchedHint": "他们的事务没有经办人，评论会以发起导入者的名义发布。",
+			"notes": {
+				"content_unsupported": "Paca 无法显示的内容，保留为指向 Jira 的链接",
+				"content_simplified": "以更简单形式保留的内容",
+				"content_unresolved": "无法解析的提及或链接",
+				"restricted_comment": "已跳过的受限评论",
+				"issue_unavailable": "导入期间被删除或隐藏的事务",
+				"link_outside_project": "已跳过的指向其他项目事务的链接",
+				"parent_outside_project": "已跳过的其他项目中的父事务",
+				"epic_parent_dropped": "已跳过的史诗的父事务",
+				"link_type_mapped": "以“相关”导入的链接类型",
+				"attachments_skipped": "附件（暂不导入）"
+			}
+		}
 	}
 }
