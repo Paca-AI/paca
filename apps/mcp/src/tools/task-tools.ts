@@ -9,12 +9,12 @@ import { moreNotice } from "../api/paginate.js";
 import type { Task } from "../types/index.js";
 import { formatList, formatTask, formatTaskDetail } from "../utils/index.js";
 
-// The API's date filters take a calendar date only and answer 400 to anything
-// else, so check the shape here and say what is wrong.
+// The API's date filters take a real calendar date only and answer 400 to
+// anything else, so check it here and say what is wrong.
 const DATE_ONLY = "^\\d{4}-\\d{2}-\\d{2}$";
 const dateOnly = z
 	.string()
-	.regex(new RegExp(DATE_ONLY), "Use a date in the form YYYY-MM-DD.")
+	.date("Use a date in the form YYYY-MM-DD.")
 	.optional();
 
 const ListTasksSchema = z.object({
@@ -156,7 +156,7 @@ export function getTaskTools(): Tool[] {
 						type: "array",
 						items: { type: "string" },
 						description:
-							"Filter tasks to those in any of these statuses (status IDs from list_task_statuses).",
+							"Filter tasks to those in any of these statuses (status IDs from list_task_statuses). Overrides statusId.",
 					},
 					assigneeId: {
 						type: ["string", "null"],
@@ -167,7 +167,7 @@ export function getTaskTools(): Tool[] {
 						type: "array",
 						items: { type: "string" },
 						description:
-							"Filter tasks to those assigned to any of these members. These are project MEMBER IDs (not user IDs) — use list_project_members and read the 'Member ID' field.",
+							"Filter tasks to those assigned to any of these members. These are project MEMBER IDs (not user IDs) — use list_project_members and read the 'Member ID' field. Overrides a member ID in assigneeId.",
 					},
 					reporterIds: {
 						type: "array",
@@ -188,7 +188,7 @@ export function getTaskTools(): Tool[] {
 						type: "array",
 						items: { type: "string" },
 						description:
-							"Filter tasks to those with any of these tags (exact tag text).",
+							"Filter tasks to those with any of these tags (exact tag text). The API splits the list on commas, so a tag that contains a comma can't be matched.",
 					},
 					dueDateBefore: dateFilter("due date", "before"),
 					dueDateAfter: dateFilter("due date", "after"),

@@ -198,12 +198,16 @@ describe("handleTaskTool – list_tasks", () => {
 		);
 	});
 
-	it("rejects a date that is not YYYY-MM-DD before calling the API", async () => {
+	it.each([
+		"2026-12-31T00:00:00Z",
+		"2026-2-3",
+		"2026-02-30",
+	])("rejects the date %s before calling the API", async (date) => {
 		const client = makeApiClient();
 		await expect(
 			handleTaskTool(
 				"list_tasks",
-				{ projectId: "p1", dueDateBefore: "2026-12-31T00:00:00Z" },
+				{ projectId: "p1", dueDateBefore: date },
 				client,
 			),
 		).rejects.toThrow(/YYYY-MM-DD/);

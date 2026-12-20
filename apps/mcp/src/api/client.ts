@@ -275,8 +275,8 @@ export class PacaAPIClient {
 			params.push(`status_ids=${options.statusIds.join(",")}`);
 		if (options.assigneeIds && options.assigneeIds.length > 0)
 			params.push(`assignee_ids=${options.assigneeIds.join(",")}`);
-		// The API splits tags on commas after decoding, so encode each tag and
-		// keep the commas between them as they are.
+		// Encode each tag so "&", "#", "+" and "%" survive. The API splits the
+		// decoded list on commas, so a tag containing a comma can't be sent.
 		if (options.tags && options.tags.length > 0)
 			params.push(`tags=${options.tags.map(encodeURIComponent).join(",")}`);
 		for (const [param, value] of [
