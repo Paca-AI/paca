@@ -4,23 +4,22 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 )
 
-// Parse reads and shape-checks a bundle file: size limit, strict JSON, and
-// an allowlist of field names at every level (unknown fields are rejected
-// with their path). Semantic rules live in Validate.
+const maxJSONDepth = 128
+
+// Parse reads and shape-checks a bundle file: size limit, strict JSON (no
+// duplicate object keys, bounded nesting depth, no trailing tokens), and an
+// allowlist of field names at every level (unknown fields are rejected with
+// their path). Semantic rules live in Validate.
 func Parse(data []byte) (*Bundle, error) {
 	if len(data) > MaxFileBytes {
 		return nil, errf("", "file is %d bytes, over the %d-byte limit", len(data), MaxFileBytes)
 	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-	var raw any
-	if err := dec.Decode(&raw); err != nil {
-		return nil, errf("", "invalid JSON: %v", err)
-	}
-	if dec.More() {
-		return nil, errf("", "invalid JSON: trailing data after the document")
+	raw, err := decodeStrictJSON(data)
+	if err != nil {
+		return nil, err
 	}
 	obj, ok := raw.(map[string]any)
 	if !ok {
@@ -35,6 +34,93 @@ func Parse(data []byte) (*Bundle, error) {
 		return nil, errf("", "invalid bundle: %v", err)
 	}
 	return &b, nil
+}
+
+// decodeStrictJSON decodes a single JSON document using json.Number for
+// numbers while rejecting duplicate object keys at any nesting depth,
+// excessive nesting, and trailing tokens after the root value.
+func decodeStrictJSON(data []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	val, err := decodeStrictValue(dec, "", 0)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		if err == nil {
+			return nil, errf("", "invalid JSON: trailing data after the document")
+		}
+		return nil, errf("", "invalid JSON: trailing data after the document: %v", err)
+	}
+	return val, nil
+}
+
+func decodeStrictValue(dec *json.Decoder, path string, depth int) (any, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, errf("", "invalid JSON: %v", err)
+	}
+	delim, ok := tok.(json.Delim)
+	if !ok {
+		return tok, nil
+	}
+	if depth >= maxJSONDepth {
+		return nil, errf(path, "invalid JSON: nesting depth exceeds %d", maxJSONDepth)
+	}
+	switch delim {
+	case '{':
+		obj := make(map[string]any)
+		for dec.More() {
+			ktok, err := dec.Token()
+			if err != nil {
+				return nil, errf("", "invalid JSON: %v", err)
+			}
+			key, ok := ktok.(string)
+			if !ok {
+				return nil, errf(path, "invalid JSON: expected object key string")
+			}
+			kp := key
+			if path != "" {
+				kp = path + "." + key
+			}
+			if _, dup := obj[key]; dup {
+				return nil, errf(kp, "duplicate key")
+			}
+			val, err := decodeStrictValue(dec, kp, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			obj[key] = val
+		}
+		end, err := dec.Token()
+		if err != nil {
+			return nil, errf("", "invalid JSON: %v", err)
+		}
+		if end != json.Delim('}') {
+			return nil, errf(path, "invalid JSON: expected closing '}'")
+		}
+		return obj, nil
+	case '[':
+		arr := make([]any, 0)
+		for i := 0; dec.More(); i++ {
+			ep := fmt.Sprintf("%s[%d]", path, i)
+			val, err := decodeStrictValue(dec, ep, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			arr = append(arr, val)
+		}
+		end, err := dec.Token()
+		if err != nil {
+			return nil, errf("", "invalid JSON: %v", err)
+		}
+		if end != json.Delim(']') {
+			return nil, errf(path, "invalid JSON: expected closing ']'")
+		}
+		return arr, nil
+	default:
+		return nil, errf(path, "invalid JSON: unexpected delimiter %q", delim)
+	}
 }
 
 // checkShape walks the raw document and rejects unknown field names (with

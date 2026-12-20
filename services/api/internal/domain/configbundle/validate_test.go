@@ -69,6 +69,24 @@ func TestParseRejectsShape(t *testing.T) {
 		{"sensitive field with value", `{"schema":"paca.config/v1","resources":[],"access_token":"abc"}`, "access_token"},
 		{"not an object", `[]`, "must be a JSON object"},
 		{"trailing data", `{"schema":"paca.config/v1","resources":[]} {}`, "trailing data"},
+		{"trailing closing brace", `{"schema":"paca.config/v1","resources":[]}}`, "trailing data"},
+		{"trailing closing bracket", `{"schema":"paca.config/v1","resources":[]}]`, "trailing data"},
+		{"duplicate top-level key", `{"schema":"paca.config/v1","schema":"paca.config/v1","resources":[]}`, "schema: duplicate key"},
+		{
+			"duplicate spec object smuggles disallowed fields",
+			`{"schema":"paca.config/v1","resources":[{"key":"agent/a","kind":"agent","spec":{"name":"A","handle":"a","agent_type":"llm","llm_provider":"p","llm_model":"m","description":"smuggled"},"spec":{"name":"A","handle":"a","agent_type":"llm","llm_provider":"p","llm_model":"m"}}]}`,
+			"resources[0].spec: duplicate key",
+		},
+		{
+			"duplicate nested sensitive key in automation node config",
+			`{"schema":"paca.config/v1","resources":[{"key":"automation/A","kind":"automation","spec":{"name":"A","nodes":[{"key":"n1","kind":"action","type":"call_api","config":{"headers":{"Authorization":"Bearer secret","Authorization":""}}}]}}]}`,
+			"resources[0].spec.nodes[0].config.headers.Authorization: duplicate key",
+		},
+		{
+			"excessive JSON nesting depth",
+			`{"schema":"paca.config/v1","resources":[{"key":"automation/A","kind":"automation","spec":{"name":"A","nodes":[{"key":"n1","kind":"action","type":"call_api","config":{"a":` + strings.Repeat("[", 300) + strings.Repeat("]", 300) + `}}]}}]}`,
+			"nesting depth",
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
