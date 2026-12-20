@@ -16,6 +16,7 @@ const field = (field_key: string, display_name: string) =>
 
 const everything: QuickFilters = {
 	assigneeIds: ["m1"],
+	reporterIds: ["m2"],
 	taskTypeIds: ["t1"],
 	statusIds: ["s1"],
 	epicIds: ["e1"],
@@ -62,6 +63,7 @@ describe("quickFilterFieldOptions", () => {
 		const options = quickFilterFieldOptions([field("team", "Team")], t);
 		expect(options.map((o) => o.key)).toEqual([
 			"assignee",
+			"reporter",
 			"type",
 			"status",
 			"epic",
@@ -88,6 +90,7 @@ describe("visibleQuickFilters", () => {
 		expect(shown.tags).toEqual(["urgent"]);
 		expect(shown.custom).toEqual({ team: { contains: "core" } });
 		expect(shown.assigneeIds).toEqual([]);
+		expect(shown.reporterIds).toEqual([]);
 		expect(shown.taskTypeIds).toEqual([]);
 		expect(shown.epicIds).toEqual([]);
 		expect(shown.sprintIds).toEqual([]);
@@ -100,6 +103,7 @@ describe("visibleQuickFilters", () => {
 	it("keeps every dimension when the bar lists every field", () => {
 		const all = [
 			"assignee",
+			"reporter",
 			"type",
 			"status",
 			"epic",
@@ -124,6 +128,7 @@ describe("availableQuickFilterFields", () => {
 	const backlog = { columnBy: "status", context: "backlog" };
 	const everything = [
 		"assignee",
+		"reporter",
 		"type",
 		"status",
 		"epic",
@@ -147,6 +152,7 @@ describe("availableQuickFilterFields", () => {
 
 	it.each([
 		"assignee",
+		"reporter",
 		"type",
 		"sprint",
 	])("leaves out %s when the view is grouped by it", (columnBy) => {

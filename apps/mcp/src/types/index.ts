@@ -578,6 +578,7 @@ export interface ViewFilters {
 	task_types?: FilterConfig;
 	statuses?: FilterConfig;
 	assignees?: FilterConfig;
+	reporters?: FilterConfig;
 	sprints?: FilterConfig;
 	custom_fields?: Record<string, CustomFieldFilterConfig>;
 }

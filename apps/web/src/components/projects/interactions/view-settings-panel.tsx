@@ -542,25 +542,32 @@ function StatusFilterSection({
 	);
 }
 
-// ── Assignee filter ───────────────────────────────────────────────────────────
+// ── Member filter (assignees, reporters) ───────────────────────────────────────────────────────────
 
 export const UNASSIGNED_FILTER_ID = "__unassigned";
 
-function AssigneeFilterSection({
+function MemberFilterSection({
+	idPrefix,
 	projectId,
 	selectedIds,
 	onChange,
+	allLabel,
+	unassignedLabel,
 }: {
+	idPrefix: string;
 	projectId: string;
 	selectedIds: string[];
 	onChange: (ids: string[]) => void;
+	allLabel: string;
+	/** Adds a row for the tasks with nobody in this field. */
+	unassignedLabel?: string;
 }) {
 	const { t } = useTranslation("projects");
 	const getMember = useMemberDirectory(projectId);
 	const search = useMemberSearch(projectId, true);
 	const isAll = selectedIds.length === 0;
 
-	// An empty selection means "all assignees"; otherwise the chosen people
+	// An empty selection means everyone; otherwise the chosen people
 	// (and/or Unassigned) are listed explicitly.
 	const toggle = (id: string) => {
 		if (isAll) onChange([id]);
@@ -578,7 +585,7 @@ function AssigneeFilterSection({
 	const row = (m: NonNullable<ReturnType<typeof getMember>>) => (
 		<CheckRow
 			key={m.id}
-			id={`assignee-${m.id}`}
+			id={`${idPrefix}-${m.id}`}
 			label={m.full_name || m.username}
 			checked={isAll || selectedIds.includes(m.id)}
 			onChange={() => toggle(m.id)}
@@ -601,8 +608,8 @@ function AssigneeFilterSection({
 			</div>
 			<div className="max-h-44 space-y-0.5 overflow-y-auto">
 				<CheckRow
-					id="assignee-all"
-					label={t("layout.viewSettings.assigneeFilter.allAssignees")}
+					id={`${idPrefix}-all`}
+					label={allLabel}
 					checked={isAll}
 					bold
 					onChange={() => onChange([])}
@@ -614,7 +621,7 @@ function AssigneeFilterSection({
 					) : (
 						<CheckRow
 							key={id}
-							id={`assignee-${id}`}
+							id={`${idPrefix}-${id}`}
 							label={id.slice(0, 8)}
 							checked
 							onChange={() => toggle(id)}
@@ -636,17 +643,19 @@ function AssigneeFilterSection({
 					isError={search.isError}
 					onLoadMore={search.onLoadMore}
 				/>
-				<CheckRow
-					id="assignee-unassigned"
-					label={t("layout.viewSettings.assigneeFilter.unassigned")}
-					checked={isAll || selectedIds.includes(UNASSIGNED_FILTER_ID)}
-					onChange={() => toggle(UNASSIGNED_FILTER_ID)}
-					icon={
-						<div className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground text-xs ring-1 ring-border">
-							–
-						</div>
-					}
-				/>
+				{unassignedLabel && (
+					<CheckRow
+						id={`${idPrefix}-unassigned`}
+						label={unassignedLabel}
+						checked={isAll || selectedIds.includes(UNASSIGNED_FILTER_ID)}
+						onChange={() => toggle(UNASSIGNED_FILTER_ID)}
+						icon={
+							<div className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground text-xs ring-1 ring-border">
+								–
+							</div>
+						}
+					/>
+				)}
 			</div>
 		</div>
 	);
@@ -991,6 +1000,7 @@ export function ViewSettingsPanel({
 		if (!next.sprints) delete next.sprints;
 		if (!next.statuses) delete next.statuses;
 		if (!next.assignees) delete next.assignees;
+		if (!next.reporters) delete next.reporters;
 		if (!next.task_types) delete next.task_types;
 		if (!next.custom_fields || Object.keys(next.custom_fields).length === 0) {
 			delete next.custom_fields;
@@ -1078,6 +1088,7 @@ export function ViewSettingsPanel({
 	const filterSprintIds = filterConfigToIds(draft.filters?.sprints);
 	const filterStatusIds = filterConfigToIds(draft.filters?.statuses);
 	const filterAssigneeIds = filterConfigToIds(draft.filters?.assignees);
+	const filterReporterIds = filterConfigToIds(draft.filters?.reporters);
 	const { allNormal: filterTaskTypeAllNormal, selectedIds: filterTaskTypeIds } =
 		taskTypeConfigToUI(draft.filters?.task_types);
 	const customFieldFilters = draft.filters?.custom_fields ?? {};
@@ -1100,6 +1111,7 @@ export function ViewSettingsPanel({
 		filterSprintIds.length +
 		filterStatusIds.length +
 		filterAssigneeIds.length +
+		filterReporterIds.length +
 		filterTaskTypeIds.length +
 		(filterTaskTypeAllNormal ? 1 : 0) +
 		customFieldFilterBadgeTotal +
@@ -1488,12 +1500,35 @@ export function ViewSettingsPanel({
 								badge={filterAssigneeIds.length}
 								defaultOpen={filterAssigneeIds.length > 0}
 							>
-								<AssigneeFilterSection
+								<MemberFilterSection
+									idPrefix="assignee"
 									projectId={projectId}
 									selectedIds={filterAssigneeIds}
 									onChange={(ids) =>
 										updateFilters({ assignees: idsToFilterConfig(ids) })
 									}
+									allLabel={t(
+										"layout.viewSettings.assigneeFilter.allAssignees",
+									)}
+									unassignedLabel={t(
+										"layout.viewSettings.assigneeFilter.unassigned",
+									)}
+								/>
+							</CollapsibleFilter>
+
+							<CollapsibleFilter
+								label={t("layout.viewSettings.reportersLabel")}
+								badge={filterReporterIds.length}
+								defaultOpen={filterReporterIds.length > 0}
+							>
+								<MemberFilterSection
+									idPrefix="reporter"
+									projectId={projectId}
+									selectedIds={filterReporterIds}
+									onChange={(ids) =>
+										updateFilters({ reporters: idsToFilterConfig(ids) })
+									}
+									allLabel={t("layout.viewSettings.allReporters")}
 								/>
 							</CollapsibleFilter>
 

@@ -219,6 +219,18 @@ describe("QuickFilterBar", () => {
 		]);
 	});
 
+	it("filters by reporter when the view lists that field", async () => {
+		const { change } = renderBar({
+			fields: ["reporter"],
+			filters: withFilters({ reporterIds: ["m1"] }),
+		});
+		const button = screen.getByRole("button", { name: /^Reporter/ });
+		expect(button).toHaveTextContent("Reporter1");
+		fireEvent.click(button);
+		fireEvent.click(await screen.findByText("Leo Paz"));
+		expect(change()).toEqual({ reporterIds: ["m1", "m2"] });
+	});
+
 	it("offers assignees, types and statuses", () => {
 		renderBar();
 		expect(
