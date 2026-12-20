@@ -226,7 +226,12 @@ ENV CLAUDE_CONFIG_DIR=/home/paca/workspaces/.cli-home/claude-code
 # and still exit 0, so any leftover empty directory is removed first (rmdir
 # fails the build if an installer put real content there), and every link is
 # verified afterwards.
+#
+# Cursor's installer now writes default settings and a feature-flag cache into
+# ~/.cursor. The symlink below hides that directory anyway, so those two files
+# are deleted by name; anything else there still fails the build.
 RUN set -e; \
+    rm -f /home/goose/.cursor/cli-config.json /home/goose/.cursor/statsig-cache.json; \
     for pair in claude-code:.claude codex:.codex cursor-agent:.cursor gemini-cli:.gemini; do \
       provider="${pair%%:*}"; dir="/home/goose/${pair#*:}"; \
       if [ -d "$dir" ] && [ ! -L "$dir" ]; then rmdir "$dir"; fi; \
