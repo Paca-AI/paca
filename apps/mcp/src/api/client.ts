@@ -231,10 +231,19 @@ export class PacaAPIClient {
 		options: {
 			sprintId?: string | null;
 			statusId?: string;
-			assigneeId?: string;
+			statusIds?: string[];
+			assigneeId?: string | null;
+			assigneeIds?: string[];
 			reporterIds?: string[];
 			taskTypeIds?: string[];
 			parentTaskId?: string;
+			tags?: string[];
+			dueDateBefore?: string;
+			dueDateAfter?: string;
+			startDateBefore?: string;
+			startDateAfter?: string;
+			storyPointsMin?: number;
+			storyPointsMax?: number;
 			search?: string;
 			searchContent?: boolean;
 			pageSize?: number;
@@ -262,6 +271,24 @@ export class PacaAPIClient {
 			params.push(`task_type_ids=${options.taskTypeIds.join(",")}`);
 		if (options.parentTaskId !== undefined)
 			params.push(`parent_task_id=${options.parentTaskId}`);
+		if (options.statusIds && options.statusIds.length > 0)
+			params.push(`status_ids=${options.statusIds.join(",")}`);
+		if (options.assigneeIds && options.assigneeIds.length > 0)
+			params.push(`assignee_ids=${options.assigneeIds.join(",")}`);
+		// The API splits tags on commas after decoding, so encode each tag and
+		// keep the commas between them as they are.
+		if (options.tags && options.tags.length > 0)
+			params.push(`tags=${options.tags.map(encodeURIComponent).join(",")}`);
+		for (const [param, value] of [
+			["due_date_before", options.dueDateBefore],
+			["due_date_after", options.dueDateAfter],
+			["start_date_before", options.startDateBefore],
+			["start_date_after", options.startDateAfter],
+			["story_points_min", options.storyPointsMin],
+			["story_points_max", options.storyPointsMax],
+		] as const) {
+			if (value !== undefined) params.push(`${param}=${value}`);
+		}
 		if (options.search) {
 			params.push(`search=${encodeURIComponent(options.search)}`);
 			if (options.searchContent) params.push("search_content=true");
