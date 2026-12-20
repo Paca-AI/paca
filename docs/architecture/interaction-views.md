@@ -65,6 +65,12 @@ Supported query parameters:
 - **Backlog page**: seeded with all sprints and groups by `column_by = sprint`
 - **Timeline page**: seeded with Epic-only `task_type_ids`
 
+### Permissions
+
+The Timeline and the Backlog need `tasks:read` and `views:read`. A sprint page also needs `sprints:read`. Each action counts whether it is granted globally or on the project (`lib/interaction-page-access.ts`).
+
+Without `sprints:read`, a view grouped by sprint, such as the Backlog's default, is shown grouped by status. The saved view is not changed. The page and its view settings make no sprint requests for such a user: the sprint grouping, the sprint quick filter and the sprint filter are not offered. Task detail still looks up the name of a task's sprint, and the server refuses that request without `sprints:read`, so the sprint field stays blank.
+
 Manual ordering metadata is fetched separately from the shared view task-positions endpoint.
 
 ## Saved view config
@@ -139,7 +145,7 @@ That keeps the web app predictable: open a view, read its config, send the same 
 Typical defaults are:
 
 - **Sprint**: Board and Table, both seeded with `column_by = status`, the current sprint selected, and non-system task types
-- **Backlog**: Table, seeded with `column_by = sprint`, all sprints, and non-system task types
+- **Backlog**: Table, seeded with `column_by = sprint`, all sprints, and non-system task types (shown grouped by status to a user without `sprints:read`; see [Permissions](#permissions))
 - **Timeline**: Gantt, seeded with Epic-only task types across all sprints
 
 Additional views can still be created by users per context.

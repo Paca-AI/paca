@@ -8,6 +8,7 @@ import {
 	type Sprint,
 	type Task,
 	type TaskListResult,
+	type ViewConfig,
 	type ViewLayout,
 } from "@/lib/interaction-api";
 import type {
@@ -445,6 +446,20 @@ export const BUILTIN_COLUMN_BY = [
 	{ key: "tags", labelKey: "viewUtils.columnBy.tags" },
 ] as const satisfies { key: string; labelKey: string }[];
 
+/**
+ * A view's config as a user who may not read the sprints sees it. Columns by
+ * sprint are built from the project's sprint list, which that user cannot
+ * load, so they would show only the tasks in no sprint: the view is grouped
+ * by status instead. Only what is shown changes; the saved config stays.
+ */
+export function withoutSprintColumns(
+	config: ViewConfig | undefined,
+): ViewConfig | undefined {
+	return config?.column_by === "sprint"
+		? { ...config, column_by: "status" }
+		: config;
+}
+
 export const BUILTIN_SORT_BY = [
 	{ key: "manual", labelKey: "viewUtils.sortBy.manual" },
 	{ key: "importance", labelKey: "viewUtils.sortBy.importance" },
@@ -534,9 +549,15 @@ export const DEFAULT_VISIBLE_FIELDS = [
 	"type",
 ];
 
+/**
+ * The groupings the settings offer. Grouping by sprint is left out for a user
+ * who may not read the sprints, as such a view is shown grouped by status
+ * (see withoutSprintColumns).
+ */
 export function buildColumnByOptions(
 	customFields: CustomFieldDefinition[],
 	t: TFunction<"projects">,
+	{ canReadSprints = true }: { canReadSprints?: boolean } = {},
 ): { key: string; label: string }[] {
 	const custom = customFields
 		.filter((cf) =>
@@ -544,7 +565,9 @@ export function buildColumnByOptions(
 		)
 		.map((cf) => ({ key: cf.field_key, label: cf.display_name }));
 	return [
-		...BUILTIN_COLUMN_BY.map((b) => ({ key: b.key, label: t(b.labelKey) })),
+		...BUILTIN_COLUMN_BY.filter(
+			(b) => canReadSprints || b.key !== "sprint",
+		).map((b) => ({ key: b.key, label: t(b.labelKey) })),
 		...custom,
 	];
 }
