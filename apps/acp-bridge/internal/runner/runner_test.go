@@ -1407,3 +1407,37 @@ func TestEndToEndStopDuringLateOutputGraceReportsNoStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectAuthMethod(t *testing.T) {
+	methods := []acpclient.AuthMethod{
+		{ID: "env-key", Name: "API key", Type: "env"},
+		{ID: "browser-login", Name: "Browser login", Type: "agent"},
+	}
+
+	tests := []struct {
+		name    string
+		methods []acpclient.AuthMethod
+		want    string
+		wantID  string
+	}{
+		{name: "no methods", methods: nil},
+		{name: "single method is automatic", methods: methods[:1], wantID: "env-key"},
+		{name: "several methods are ambiguous", methods: methods},
+		{name: "configured method wins", methods: methods, want: "browser-login", wantID: "browser-login"},
+		{name: "configured method must be advertised", methods: methods, want: "missing"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := selectAuthMethod(tt.methods, tt.want)
+			if tt.wantID == "" {
+				if ok {
+					t.Fatalf("selectAuthMethod(%v, %q) = %+v, true; want false", tt.methods, tt.want, got)
+				}
+				return
+			}
+			if !ok || got.ID != tt.wantID {
+				t.Fatalf("selectAuthMethod(%v, %q) = %+v, %v; want id %q, true", tt.methods, tt.want, got, ok, tt.wantID)
+			}
+		})
+	}
+}

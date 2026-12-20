@@ -95,10 +95,16 @@ connecting. Each agent has its own connection, retry loop, workspace, and ACP
 session state. All agents run under the same OS user and share its provider
 environment.
 
-`--log-level`, `--session-scope`, and `--session-idle-minutes` apply to all
-agents in the process. Single-agent flags and the `PACA_ACP_AGENT_ID`,
-`PACA_ACP_TOKEN`, and `PACA_ACP_SERVER` environment variables apply when
-running without `--config`.
+`--log-level`, `--session-scope`, `--session-idle-minutes`, and
+`--auth-method` apply to all agents in the process. Single-agent flags and the
+`PACA_ACP_AGENT_ID`, `PACA_ACP_TOKEN`, and `PACA_ACP_SERVER` environment
+variables apply when running without `--config`.
+
+When the ACP agent advertises authentication methods during the handshake,
+the bridge completes the only one automatically, or the one named by
+`--auth-method` / `PACA_ACP_AUTH_METHOD` when several are offered. An
+interactive method (a browser login, for example) may wait for you to finish
+it; the agent's own login prompt is printed to the bridge's stderr output.
 
 ## OpenCode
 
