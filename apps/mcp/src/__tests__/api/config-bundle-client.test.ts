@@ -67,6 +67,28 @@ describe("PacaAPIConfigBundleClient", () => {
 		);
 	});
 
+	it("exports automations with automation_ids", async () => {
+		const bundle = { schema: "paca.config/v1", resources: [] };
+		fetchMock.mockResolvedValue(okEnvelope(bundle));
+		const client = new PacaAPIConfigBundleClient(CONFIG);
+
+		await client.exportBundle("p1", {
+			agentIds: ["a1"],
+			automationIds: ["auto-1"],
+		});
+
+		expect(fetchMock).toHaveBeenCalledWith(
+			"https://api.example.com/api/v1/projects/p1/config-bundles/export",
+			expect.objectContaining({
+				method: "POST",
+				body: JSON.stringify({
+					agent_ids: ["a1"],
+					automation_ids: ["auto-1"],
+				}),
+			}),
+		);
+	});
+
 	it("previews a bundle with the mapped import body", async () => {
 		const preview = { can_apply: true, resources: [] };
 		fetchMock.mockResolvedValue(okEnvelope(preview));

@@ -173,7 +173,7 @@ func TestE2EBulkQueries(t *testing.T) {
 		in := bundledom.Bundle{Schema: bundledom.SchemaV1}
 		for _, n := range []string{"a", "b"} {
 			s := spec(n)
-			in.Resources = append(in.Resources, bundledom.Resource{Key: bundledom.CanonicalKey(bundledom.KindAgent, s.Handle), Kind: bundledom.KindAgent, Spec: s})
+			in.Resources = append(in.Resources, bundledom.Resource{Key: bundledom.CanonicalKey(bundledom.KindAgent, s.Handle), Kind: bundledom.KindAgent, Spec: bundledom.ResourceSpec{AgentSpec: s}})
 			key := bundledom.CanonicalKey(bundledom.KindAgent, s.Handle)
 			for _, target := range []bundledom.SecretTarget{{Key: key, Server: "srv", Var: "TOKEN_" + n}, {Key: key, Var: "KEY_" + n}} {
 				in.SecretsRequired = append(in.SecretsRequired, target.String())
@@ -195,7 +195,7 @@ func TestE2EBulkQueries(t *testing.T) {
 			t.Fatal(err)
 		}
 		for i, n := range []string{"a", "b"} {
-			got, want := out.Resources[i].Spec, spec(n)
+			got, want := out.Resources[i].Spec.AgentSpec, spec(n)
 			got.Limits = nil
 			if !reflect.DeepEqual(got.Skills, want.Skills) || !reflect.DeepEqual(got.EnvVars, want.EnvVars) ||
 				len(got.MCPServers) != 1 || !reflect.DeepEqual(got.MCPServers[0].Env, want.MCPServers[0].Env) || got.Handle != want.Handle {

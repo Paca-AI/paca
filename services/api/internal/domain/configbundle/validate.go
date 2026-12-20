@@ -35,9 +35,7 @@ func Validate(b *Bundle) error {
 		errs = append(errs, validateResource(r, fmt.Sprintf("resources[%d]", i), keys)...)
 	}
 
-	if len(b.References) > 0 {
-		errs = append(errs, errf("references", "not supported in %s (P1); Automation references are P2", SchemaV1))
-	}
+	errs = append(errs, validateReferences(b)...)
 
 	errs = append(errs, validateSecretsRequired(b)...)
 
@@ -49,8 +47,8 @@ func Validate(b *Bundle) error {
 
 func validateResource(r *Resource, path string, keys map[string]string) Errors {
 	var errs Errors
-	if r.Kind != KindAgent {
-		errs = append(errs, errf(path+".kind", "unsupported kind %q, want %q", r.Kind, KindAgent))
+	if r.Kind != KindAgent && r.Kind != KindAutomation {
+		errs = append(errs, errf(path+".kind", "unsupported kind %q, want %q or %q", r.Kind, KindAgent, KindAutomation))
 		return errs
 	}
 	if prev, ok := keys[r.Key]; ok {
@@ -67,9 +65,18 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 		}
 		if handle, err := DecodeHandle(seg); err != nil {
 			errs = append(errs, errf(path+".key", "handle is not canonical: %v", err))
-		} else if handle != r.Spec.Handle {
-			errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.handle is %q", handle, r.Spec.Handle))
+		} else {
+			switch {
+			case r.Kind == KindAutomation && !automationKeyMatchesName(handle, r.Spec.Name):
+				errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.name is %q (or %q-N)", handle, r.Spec.Name, r.Spec.Name))
+			case r.Kind != KindAutomation && handle != r.Spec.Handle:
+				errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.handle is %q", handle, r.Spec.Handle))
+			}
 		}
+	}
+	if r.Kind == KindAutomation {
+		errs = append(errs, validateAutomationSpec(r, path)...)
+		return errs
 	}
 
 	sp := path + ".spec"
@@ -163,6 +170,10 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 		}
 	}
 	return errs
+}
+
+func automationKeyMatchesName(handle, name string) bool {
+	return handle == name || strings.HasPrefix(handle, name+"-")
 }
 
 func checkUniqueEnvKeys(list []EnvVar, path string, validateKey func(string) error) Errors {

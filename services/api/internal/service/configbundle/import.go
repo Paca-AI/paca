@@ -21,6 +21,8 @@ var ErrNotReady = errors.New("bundle is not ready")
 // ResourcePreview is the per-resource outcome of a preview.
 type ResourcePreview struct {
 	Key            string   `json:"key"`
+	Kind           string   `json:"kind,omitempty"`
+	Name           string   `json:"name,omitempty"`
 	Handle         string   `json:"handle"`
 	Action         string   `json:"action"`
 	HandleConflict bool     `json:"handle_conflict"`
@@ -44,11 +46,19 @@ type AppliedAgent struct {
 	Name   string    `json:"name"`
 }
 
+// AppliedAutomation is one automation created by an apply. It is always
+// created inactive.
+type AppliedAutomation struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
 // ApplyResult is what an apply created and what still needs a value.
 type ApplyResult struct {
-	Agents          []AppliedAgent `json:"agents"`
-	SecretsRequired []string       `json:"secrets_required,omitempty"`
-	LLMKeyRequired  []string       `json:"llm_key_required,omitempty"`
+	Agents          []AppliedAgent      `json:"agents"`
+	Automations     []AppliedAutomation `json:"automations,omitempty"`
+	SecretsRequired []string            `json:"secrets_required,omitempty"`
+	LLMKeyRequired  []string            `json:"llm_key_required,omitempty"`
 }
 
 // Preview validates a bundle and reports what an apply would change. It
@@ -83,9 +93,17 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 	}
 	environmentOK := s.environmentChecker(ctx, projectID, opts.DefaultEnvironmentID)
 	hasModel := s.modelChecker(ctx)
+	hasAgent := false
 	for i := range b.Resources {
 		r := &b.Resources[i]
-		rp := ResourcePreview{Key: r.Key, Handle: r.Spec.Handle, Action: "create"}
+		rp := ResourcePreview{Key: r.Key, Kind: r.Kind, Name: r.Spec.Name, Handle: r.Spec.Handle, Action: "create"}
+		if r.Kind == bundledom.KindAutomation {
+			rp.Handle = ""
+			previewAutomationResource(b, r, &rp)
+			p.Resources = append(p.Resources, rp)
+			continue
+		}
+		hasAgent = true
 		handle := r.Spec.Handle
 		if o, ok := opts.HandleOverrides[handle]; ok {
 			handle = o
@@ -156,7 +174,7 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 		p.Resources = append(p.Resources, rp)
 	}
 
-	if len(opts.RoleIDs) == 0 {
+	if hasAgent && len(opts.RoleIDs) == 0 {
 		p.Errors = append(p.Errors, "at least one role must be chosen for the imported agents")
 	}
 	p.CanApply = len(p.Errors) == 0
@@ -172,6 +190,9 @@ func (s *Service) preview(ctx context.Context, projectID uuid.UUID, b *bundledom
 func targetHandles(b *bundledom.Bundle, opts ImportOptions) []string {
 	out := make([]string, 0, len(b.Resources))
 	for i := range b.Resources {
+		if b.Resources[i].Kind != bundledom.KindAgent {
+			continue
+		}
 		handle := b.Resources[i].Spec.Handle
 		if o, ok := opts.HandleOverrides[handle]; ok {
 			handle = o
@@ -233,10 +254,14 @@ func (s *Service) Apply(ctx context.Context, projectID uuid.UUID, data []byte, o
 	}
 
 	now := s.now()
-	imports := make([]agentdom.ImportAgent, 0, len(b.Resources))
+	agentImports := make([]agentdom.ImportAgent, 0, len(b.Resources))
 	res := &ApplyResult{SecretsRequired: b.SecretsRequired}
+	agentMembers := make(map[string]uuid.UUID)
 	for i := range b.Resources {
 		r := &b.Resources[i]
+		if r.Kind != bundledom.KindAgent {
+			continue
+		}
 		handle := r.Spec.Handle
 		if o, ok := opts.HandleOverrides[handle]; ok {
 			handle = o
@@ -287,9 +312,11 @@ func (s *Service) Apply(ctx context.Context, projectID uuid.UUID, data []byte, o
 			a.CLIAuthMode = agentdom.CLIAuthModeLogin
 		}
 
+		memberID := s.newID()
+		agentMembers[r.Key] = memberID
 		imp := agentdom.ImportAgent{
 			Agent:     a,
-			MemberID:  s.newID(),
+			MemberID:  memberID,
 			ProjectID: projectID,
 			RoleIDs:   opts.RoleIDs,
 			CreatedBy: opts.ActorID,
@@ -354,15 +381,30 @@ func (s *Service) Apply(ctx context.Context, projectID uuid.UUID, data []byte, o
 			})
 		}
 		res.Agents = append(res.Agents, AppliedAgent{ID: a.ID, Handle: handle, Name: a.Name})
-		imports = append(imports, imp)
+		agentImports = append(agentImports, imp)
 	}
 
-	if err := s.agents.ImportAgents(ctx, imports); err != nil {
-		return nil, fmt.Errorf("apply bundle: %w", err)
+	automationImports, appliedAutomations, err := s.buildAutomationImports(ctx, projectID, b, agentMembers, opts, now)
+	if err != nil {
+		return nil, err
+	}
+	res.Automations = appliedAutomations
+
+	switch {
+	case s.writer != nil:
+		if err := s.writer.ImportBundle(ctx, agentImports, automationImports); err != nil {
+			return nil, fmt.Errorf("apply bundle: %w", err)
+		}
+	case len(automationImports) > 0:
+		return nil, fmt.Errorf("%w: automation import requires a bundle writer", ErrNotReady)
+	case len(agentImports) > 0:
+		if err := s.agents.ImportAgents(ctx, agentImports); err != nil {
+			return nil, fmt.Errorf("apply bundle: %w", err)
+		}
 	}
 	// Best effort: the imported members should show up immediately.
-	if s.members != nil {
-		_ = s.members.InvalidateMembersCache(ctx, projectID)
+	if s.membersCache != nil {
+		_ = s.membersCache.InvalidateMembersCache(ctx, projectID)
 	}
 	return res, nil
 }

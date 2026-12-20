@@ -162,9 +162,9 @@ Available when a Git provider is installed. Credentials are minted per command f
 
 ### 17. Agents and Configuration Bundles (4 tools)
 - `list_agents` - List the agents visible in a project (paged); returns agent IDs for export
-- `export_config_bundle` - Export agents as a `paca.config/v1` JSON bundle (configuration only; secrets never travel)
-- `preview_config_bundle` - Validate and preview a bundle import without writing; reports conflicts, errors, warnings and required secrets
-- `apply_config_bundle` - Import a bundle as new agents in one transaction; requires `roleIds` and never maps bundle roles
+- `export_config_bundle` - Export agents and/or Automations as a `paca.config/v1` JSON bundle (configuration only; secrets, webhook tokens and `call_api` payloads never travel)
+- `preview_config_bundle` - Validate and preview a bundle import without writing; reports agent conflicts, Automation graph errors, warnings and required secrets (`roleIds` required only for agents)
+- `apply_config_bundle` - Import a bundle as new agents and inactive Automations in one transaction; never maps bundle roles
 
 ## Statistics
 

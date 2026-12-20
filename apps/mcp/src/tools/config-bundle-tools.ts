@@ -22,7 +22,7 @@ const PROJECT_ID_DESC =
 const BUNDLE_DESC =
 	"Raw paca.config/v1 JSON text, at most 1 MiB. Use export_config_bundle to produce one.";
 const ROLES_DESC =
-	"The project roles the imported agents receive (at least one). Use list_project_roles to get role IDs the caller may assign.";
+	"The project roles the imported agents receive (at least one when the bundle contains agents). Use list_project_roles to get role IDs the caller may assign.";
 const OVERRIDES_DESC =
 	"Map of source handle to new handle, applied before the collision check. Use it to resolve handle conflicts reported by preview_config_bundle.";
 const ENVIRONMENT_DESC =
@@ -31,9 +31,15 @@ const ENVIRONMENT_DESC =
 const ExportBundleSchema = z
 	.object({
 		projectId: z.string().min(1),
-		agentIds: z.array(z.string().min(1)).min(1).max(50),
+		agentIds: z.array(z.string().min(1)).min(1).max(50).optional(),
+		automationIds: z.array(z.string().min(1)).min(1).max(50).optional(),
 	})
-	.strict();
+	.strict()
+	.refine(
+		(value) =>
+			(value.agentIds?.length ?? 0) + (value.automationIds?.length ?? 0) > 0,
+		{ message: "provide at least one agentId or automationId" },
+	);
 
 const ImportBundleSchema = z
 	.object({
@@ -45,7 +51,7 @@ const ImportBundleSchema = z
 				(value) => Buffer.byteLength(value, "utf8") <= CONFIG_BUNDLE_MAX_BYTES,
 				{ message: "bundle must be at most 1 MiB" },
 			),
-		roleIds: z.array(z.string().min(1)).min(1),
+		roleIds: z.array(z.string().min(1)).optional().default([]),
 		handleOverrides: z.record(z.string(), z.string()).optional(),
 		defaultEnvironmentId: z.string().min(1).optional(),
 	})
@@ -69,7 +75,7 @@ function importInputProperties() {
 	};
 }
 
-const IMPORT_REQUIRED = ["projectId", "bundle", "roleIds"] as const;
+const IMPORT_REQUIRED = ["projectId", "bundle"] as const;
 
 /** Returns the configuration bundle import/export tools. */
 export function getConfigBundleTools(): Tool[] {
@@ -77,7 +83,7 @@ export function getConfigBundleTools(): Tool[] {
 		{
 			name: "export_config_bundle",
 			description:
-				"Export one or more agents of a project as a paca.config/v1 configuration bundle (JSON). The bundle carries configuration only: prompts, model settings, limits, enabled MCP servers, inline skills and env var names. Secrets never travel: env values and API keys must be entered again on import. Use list_agents to get agent IDs.",
+				"Export one or more agents and/or Automations of a project as a paca.config/v1 configuration bundle (JSON). The bundle carries configuration only: prompts, model settings, limits, enabled MCP servers, inline skills, env var names and Automation graphs. Automations that depend on a selected agent travel with it, and selecting an Automation pulls in the Agents it references. Secrets never travel: env values, API keys, webhook tokens and outbound call payloads are omitted and must be entered again on import. Use list_agents to get agent IDs.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -87,16 +93,25 @@ export function getConfigBundleTools(): Tool[] {
 						items: { type: "string" },
 						minItems: 1,
 						maxItems: 50,
-						description: "Agent UUIDs to export. Use list_agents to get them.",
+						description:
+							"Agent UUIDs to export. Use list_agents to get them. Provide agentIds, automationIds, or both.",
+					},
+					automationIds: {
+						type: "array",
+						items: { type: "string" },
+						minItems: 1,
+						maxItems: 50,
+						description:
+							"Automation UUIDs to export (use get_automation without automationId to list them). Referenced Agents are included automatically.",
 					},
 				},
-				required: ["projectId", "agentIds"],
+				required: ["projectId"],
 			},
 		},
 		{
 			name: "preview_config_bundle",
 			description:
-				"Validate a paca.config/v1 bundle and report what importing it would do, without writing anything. Checks the bundle schema, handle conflicts, destination model availability, environment requirements and parallelism, and warns about MCP servers, custom LLM endpoints and missing LLM keys. Fix every error before calling apply_config_bundle; preview reports can_apply false while errors or handle conflicts remain. Role assignability is checked at apply: an invalid or unassignable role can pass preview and is refused there.",
+				"Validate a paca.config/v1 bundle and report what importing it would do, without writing anything. Checks the bundle schema, agent handle conflicts, destination model availability, environment requirements and parallelism, Automation graph structure and references, and warns about MCP servers, custom LLM endpoints, missing LLM keys, call_api outbound requests and inactive Automation nodes. Fix every error before calling apply_config_bundle; preview reports can_apply false while errors or handle conflicts remain. Role assignability is checked at apply: an invalid or unassignable role can pass preview and is refused there. roleIds is required only when the bundle contains agents.",
 			inputSchema: {
 				type: "object",
 				properties: importInputProperties(),
@@ -106,7 +121,7 @@ export function getConfigBundleTools(): Tool[] {
 		{
 			name: "apply_config_bundle",
 			description:
-				"Import a paca.config/v1 bundle into a project in one transaction, creating new agents and never updating existing ones. Call preview_config_bundle first and only apply when it reports can_apply true. Returns the created agent IDs and the secrets and LLM keys that must be set on the destination. Roles are never mapped from the source bundle: imported agents receive only the roleIds passed here.",
+				"Import a paca.config/v1 bundle into a project in one transaction, creating new agents and Automations and never updating existing ones. Automations are always created inactive and must be activated later. Call preview_config_bundle first and only apply when it reports can_apply true. Returns the created agent and Automation IDs, plus secrets and LLM keys that must be set on the destination. Roles are never mapped from the source bundle: imported agents receive only the roleIds passed here.",
 			inputSchema: {
 				type: "object",
 				properties: importInputProperties(),
@@ -124,8 +139,12 @@ export async function handleConfigBundleTool(
 ): Promise<any> {
 	switch (name) {
 		case "export_config_bundle": {
-			const { projectId, agentIds } = ExportBundleSchema.parse(args);
-			const bundle = await client.exportAgents(projectId, agentIds);
+			const { projectId, agentIds, automationIds } =
+				ExportBundleSchema.parse(args);
+			const bundle = await client.exportBundle(projectId, {
+				...(agentIds ? { agentIds } : {}),
+				...(automationIds ? { automationIds } : {}),
+			});
 			return {
 				content: [
 					{

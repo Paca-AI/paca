@@ -311,7 +311,10 @@
 				"importedCount": "已创建智能体：{{count}}",
 				"openAgent": "打开智能体",
 				"llmKeyTitle": "LLM API 密钥",
-				"llmKeyHint": "这些智能体在运行前需要 LLM API 密钥。"
+				"llmKeyHint": "这些智能体在运行前需要 LLM API 密钥。",
+				"automationsCreated": "已创建自动化：{{count}}",
+				"automationInactive": "以未激活状态创建",
+				"openAutomation": "打开自动化"
 			}
 		},
 		"createDialog": {

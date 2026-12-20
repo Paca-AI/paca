@@ -801,6 +801,15 @@ func (r *AgentRepository) ImportAgents(ctx context.Context, imports []agentdom.I
 	if len(imports) == 0 {
 		return nil
 	}
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		return importAgentsTx(ctx, tx, imports)
+	})
+}
+
+func importAgentsTx(ctx context.Context, tx *sqlx.Tx, imports []agentdom.ImportAgent) error {
+	if len(imports) == 0 {
+		return nil
+	}
 	var accounts, agents, members, servers, skills, envVars [][]any
 	ids := make([]uuid.UUID, 0, len(imports))
 	for _, in := range imports {
@@ -844,33 +853,66 @@ func (r *AgentRepository) ImportAgents(ctx context.Context, imports []agentdom.I
 	// A bundle goes into one project, with one choice of roles and one actor.
 	first := imports[0]
 
-	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		if err := insertRows(ctx, tx, insertAccountsSQL, "", accounts); err != nil {
-			return fmt.Errorf("insert account: %w", err)
+	if err := insertRows(ctx, tx, insertAccountsSQL, "", accounts); err != nil {
+		return fmt.Errorf("insert account: %w", err)
+	}
+	if err := insertRows(ctx, tx, insertAgentsSQL, "", agents); err != nil {
+		if isUniqueViolation(err) {
+			return agentdom.ErrAgentHandleTaken
 		}
-		if err := insertRows(ctx, tx, insertAgentsSQL, "", agents); err != nil {
-			if isUniqueViolation(err) {
-				return agentdom.ErrAgentHandleTaken
-			}
-			return err
+		return err
+	}
+	if err := insertRows(ctx, tx, `INSERT INTO project_members (id, project_id, account_id, created_at) VALUES `, "", members); err != nil {
+		return err
+	}
+	if _, err := attachRolesToAccountsTx(ctx, tx, ids, &first.ProjectID, first.RoleIDs, first.CreatedBy); err != nil {
+		return err
+	}
+	if err := insertRows(ctx, tx, `INSERT INTO agent_mcp_servers
+		(id, agent_id, server_name, transport, command, args, url, env, is_enabled, created_at, updated_at) VALUES `, "", servers); err != nil {
+		return err
+	}
+	if err := insertRows(ctx, tx, `INSERT INTO agent_skills
+		(id, agent_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled, created_at, updated_at) VALUES `, "", skills); err != nil {
+		return err
+	}
+	return insertRows(ctx, tx, `INSERT INTO agent_environment_variables
+		(id, agent_id, key, encrypted_value, created_at, updated_at) VALUES `, "", envVars)
+}
+
+// VisibleAgentIDsForProjectMembers maps project-member IDs in projectID to
+// the visible Agents they represent. Non-agent members are omitted.
+func (r *AgentRepository) VisibleAgentIDsForProjectMembers(ctx context.Context, projectID uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := make(map[uuid.UUID]uuid.UUID)
+	if len(memberIDs) == 0 {
+		return out, nil
+	}
+	type row struct {
+		MemberID string `db:"member_id"`
+		AgentID  string `db:"agent_id"`
+	}
+	var rows []row
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT pm.id AS member_id, a.id AS agent_id
+		FROM project_members pm
+		JOIN agents a ON a.id = pm.account_id
+		JOIN accounts ac ON ac.id = a.id AND ac.deleted_at IS NULL
+		WHERE pm.project_id = $1 AND pm.deleted_at IS NULL AND pm.id = ANY($2::uuid[])`,
+		projectID.String(), uuidStrings(memberIDs)); err != nil {
+		return nil, err
+	}
+	for _, rec := range rows {
+		memberID, err := uuid.Parse(rec.MemberID)
+		if err != nil {
+			return nil, err
 		}
-		if err := insertRows(ctx, tx, `INSERT INTO project_members (id, project_id, account_id, created_at) VALUES `, "", members); err != nil {
-			return err
+		agentID, err := uuid.Parse(rec.AgentID)
+		if err != nil {
+			return nil, err
 		}
-		if _, err := attachRolesToAccountsTx(ctx, tx, ids, &first.ProjectID, first.RoleIDs, first.CreatedBy); err != nil {
-			return err
-		}
-		if err := insertRows(ctx, tx, `INSERT INTO agent_mcp_servers
-			(id, agent_id, server_name, transport, command, args, url, env, is_enabled, created_at, updated_at) VALUES `, "", servers); err != nil {
-			return err
-		}
-		if err := insertRows(ctx, tx, `INSERT INTO agent_skills
-			(id, agent_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled, created_at, updated_at) VALUES `, "", skills); err != nil {
-			return err
-		}
-		return insertRows(ctx, tx, `INSERT INTO agent_environment_variables
-			(id, agent_id, key, encrypted_value, created_at, updated_at) VALUES `, "", envVars)
-	})
+		out[memberID] = agentID
+	}
+	return out, nil
 }
 
 // LiveHandlesTaken returns those of handles that a live agent (in any

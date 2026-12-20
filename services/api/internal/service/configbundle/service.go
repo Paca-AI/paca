@@ -1,24 +1,25 @@
 // Package configbundle implements export, preview and apply of
-// paca.config/v1 configuration bundles for Agents.
+// paca.config/v1 configuration bundles for Agents and Automations.
 //
-// Export reads an Agent (and what belongs to it) and writes configuration only:
-// env values and keys never leave the instance. Preview and apply read an
-// uploaded bundle, validate it, and map it onto the destination project
-// (handle conflicts, roles, environment, model availability). Apply writes the
-// whole bundle in one database transaction.
+// Export reads Agents and Automations and writes configuration only: env
+// values, keys, tokens and webhook secrets never leave the instance. Preview
+// and apply read an uploaded bundle, validate it, and map it onto the
+// destination project (handle conflicts, roles, environment, model
+// availability and Automation graph references). Apply writes the whole
+// bundle in one database transaction; imported Automations are inactive.
 package configbundle
 
 import (
 	"context"
-	"fmt"
-	"sort"
 	"time"
 
 	"github.com/google/uuid"
 
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	bundledom "github.com/Paca-AI/api/internal/domain/configbundle"
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
+	projectdom "github.com/Paca-AI/api/internal/domain/project"
 )
 
 // AgentRepository is the part of the agent store a bundle needs. It is
@@ -33,6 +34,34 @@ type AgentRepository interface {
 	// ImportAgents inserts every agent with its membership, roles, MCP
 	// servers, skills and env vars in one transaction.
 	ImportAgents(ctx context.Context, imports []agentdom.ImportAgent) error
+}
+
+// AutomationRepository is the part of the automation store a bundle needs.
+// It is satisfied by *postgres.AutomationRepository.
+type AutomationRepository interface {
+	ListAllAutomations(ctx context.Context, projectID uuid.UUID, status *automationdom.Status) ([]*automationdom.Automation, error)
+	LoadGraph(ctx context.Context, automationID uuid.UUID) (*automationdom.Graph, error)
+}
+
+// AgentMemberFinder resolves project-member IDs that belong to visible
+// Agents, so exporting an Automation can include the Agents it references.
+// Optional: without it, exporting an Automation does not auto-include Agents.
+type AgentMemberFinder interface {
+	VisibleAgentIDsForProjectMembers(ctx context.Context, projectID uuid.UUID, memberIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+}
+
+// MemberFinder resolves the importing user to the project membership used for
+// Automation.CreatedBy. Optional: without it, imported automations have no
+// creator. It is satisfied by *postgres.ProjectRepository.
+type MemberFinder interface {
+	FindMember(ctx context.Context, projectID, accountID uuid.UUID) (*projectdom.ProjectMember, error)
+}
+
+// BundleWriter writes imported Agents and Automations in ONE transaction.
+// Optional when a bundle only contains Agents; required when it contains an
+// Automation. It is satisfied by *postgres.ConfigBundleRepository.
+type BundleWriter interface {
+	ImportBundle(ctx context.Context, agents []agentdom.ImportAgent, automations []automationdom.ImportAutomation) error
 }
 
 // EnvironmentFinder resolves a static environment by id. Optional: without
@@ -62,19 +91,48 @@ type SecretEncryptor interface {
 
 // Service implements bundle export, preview and apply.
 type Service struct {
-	agents    AgentRepository
-	envs      EnvironmentFinder
-	models    ModelChecker
-	members   MembersCacheInvalidator
-	encryptor SecretEncryptor
-	now       func() time.Time
-	newID     func() uuid.UUID
+	agents       AgentRepository
+	automations  AutomationRepository
+	agentMembers AgentMemberFinder
+	members      MemberFinder
+	writer       BundleWriter
+	envs         EnvironmentFinder
+	models       ModelChecker
+	membersCache MembersCacheInvalidator
+	encryptor    SecretEncryptor
+	now          func() time.Time
+	newID        func() uuid.UUID
 }
 
 // New builds the service on the agent repository; the optional collaborators
 // are added with the With* methods.
 func New(agents AgentRepository) *Service {
 	return &Service{agents: agents, now: time.Now, newID: uuid.New}
+}
+
+// WithAutomationRepository enables Automation export and dependent-Automation
+// discovery.
+func (s *Service) WithAutomationRepository(a AutomationRepository) *Service {
+	s.automations = a
+	return s
+}
+
+// WithAgentMemberFinder lets Automation export include referenced Agents.
+func (s *Service) WithAgentMemberFinder(f AgentMemberFinder) *Service {
+	s.agentMembers = f
+	return s
+}
+
+// WithMemberFinder resolves the importing actor's project membership.
+func (s *Service) WithMemberFinder(f MemberFinder) *Service {
+	s.members = f
+	return s
+}
+
+// WithBundleWriter lets apply write Agents and Automations atomically.
+func (s *Service) WithBundleWriter(w BundleWriter) *Service {
+	s.writer = w
+	return s
 }
 
 // WithEnvironmentFinder validates a chosen default environment.
@@ -91,7 +149,7 @@ func (s *Service) WithModelChecker(m ModelChecker) *Service {
 
 // WithMembersCacheInvalidator clears the member cache after an import.
 func (s *Service) WithMembersCacheInvalidator(m MembersCacheInvalidator) *Service {
-	s.members = m
+	s.membersCache = m
 	return s
 }
 
@@ -108,7 +166,7 @@ type ImportOptions struct {
 	// bundle handle -> new handle.
 	HandleOverrides map[string]string
 	// RoleIDs are the project roles the imported agents receive. At least one
-	// is required, same as creating an agent by hand.
+	// is required when the bundle contains Agents.
 	RoleIDs []uuid.UUID
 	// DefaultEnvironmentID is required for provider_cli agents and must be an
 	// environment of the destination project.
@@ -117,130 +175,7 @@ type ImportOptions struct {
 	ActorID *uuid.UUID
 }
 
-// Export builds a bundle from the given agents of a project. Every agent must
-// be visible in the project.
-func (s *Service) Export(ctx context.Context, projectID uuid.UUID, agentIDs []uuid.UUID) (*bundledom.Bundle, error) {
-	if len(agentIDs) == 0 {
-		return nil, fmt.Errorf("export: at least one agent id is required")
-	}
-	if len(agentIDs) > bundledom.MaxResources {
-		return nil, fmt.Errorf("export: %d agents, over the limit of %d", len(agentIDs), bundledom.MaxResources)
-	}
-
-	b := &bundledom.Bundle{
-		Schema: bundledom.SchemaV1,
-		Source: &bundledom.Source{ExportedAt: s.now().UTC().Format(time.RFC3339)},
-	}
-	// Every masked variable, by the string that names it. More than one
-	// source under one string makes the bundle ambiguous.
-	targets := map[string]map[bundledom.SecretTarget]struct{}{}
-	keys := map[string]uuid.UUID{}
-
-	agents, err := s.agents.FindVisibleAgentsInProject(ctx, projectID, agentIDs)
-	if err != nil {
-		return nil, fmt.Errorf("export: load agents: %w", err)
-	}
-	for _, id := range agentIDs {
-		a, ok := agents[id]
-		if !ok {
-			return nil, fmt.Errorf("export agent %s: %w", id, agentdom.ErrAgentNotFound)
-		}
-		spec := bundledom.AgentSpec{Name: a.Name, Handle: a.Handle}
-		switch a.AgentType {
-		case agentdom.AgentTypeLLM:
-			spec.AgentType = "llm"
-			spec.LLMProvider = a.LLMProvider
-			spec.LLMModel = a.LLMModel
-			spec.LLMBaseURL = a.LLMBaseURL
-			spec.SystemPrompt = a.SystemPrompt
-		case agentdom.AgentTypeProviderCLI:
-			spec.AgentType = "provider_cli"
-			if a.CLIProvider != nil {
-				spec.CLIProvider = *a.CLIProvider
-			}
-			spec.CLIModel = a.CLIModel
-		default:
-			return nil, fmt.Errorf("export agent %q: agent type %q cannot be exported", a.Handle, a.AgentType)
-		}
-		lim := &bundledom.Limits{
-			Parallelism:    new(a.ParallelismLimit),
-			MaxIterations:  new(a.MaxIterations),
-			TimeoutMinutes: new(a.TimeoutMinutes),
-		}
-		spec.Limits = lim
-
-		for _, srv := range a.MCPServers {
-			if !srv.IsEnabled {
-				continue
-			}
-			m := bundledom.MCPServer{Name: srv.ServerName, Type: srv.Transport, Args: srv.Args}
-			if srv.Command != nil {
-				m.Command = *srv.Command
-			}
-			if srv.URL != nil {
-				m.URL = *srv.URL
-			}
-			for k := range srv.Env {
-				m.Env = append(m.Env, bundledom.EnvVar{Key: k, Required: true})
-				addTarget(targets, bundledom.SecretTarget{Key: key(a.Handle), Server: srv.ServerName, Var: k})
-			}
-			sort.Slice(m.Env, func(i, j int) bool { return m.Env[i].Key < m.Env[j].Key })
-			spec.MCPServers = append(spec.MCPServers, m)
-		}
-
-		for _, sk := range a.Skills {
-			// Only inline skills travel; plugin-provided ones belong to the
-			// destination's plugins.
-			if sk.SkillSource != "inline" || !sk.IsEnabled {
-				continue
-			}
-			spec.Skills = append(spec.Skills, bundledom.Skill{Name: sk.SkillName, Content: sk.SkillContent})
-		}
-		sort.Slice(spec.Skills, func(i, j int) bool { return spec.Skills[i].Name < spec.Skills[j].Name })
-
-		for _, v := range a.EnvVars {
-			spec.EnvVars = append(spec.EnvVars, bundledom.EnvVar{Key: v.Key, Required: true})
-			addTarget(targets, bundledom.SecretTarget{Key: key(a.Handle), Var: v.Key})
-		}
-
-		k := key(a.Handle)
-		if prev, dup := keys[k]; dup {
-			return nil, fmt.Errorf("export: agents %s and %s map to the same key %q", prev, id, k)
-		}
-		keys[k] = id
-		b.Resources = append(b.Resources, bundledom.Resource{Key: k, Kind: bundledom.KindAgent, Spec: spec})
-	}
-
-	var ambiguous []string
-	for str, set := range targets {
-		if len(set) > 1 {
-			ambiguous = append(ambiguous, str)
-		}
-	}
-	if len(ambiguous) > 0 {
-		sort.Strings(ambiguous)
-		return nil, fmt.Errorf("export: ambiguous secret references, refusing to export: %v", ambiguous)
-	}
-	for str := range targets {
-		b.SecretsRequired = append(b.SecretsRequired, str)
-	}
-	sort.Strings(b.SecretsRequired)
-
-	if err := bundledom.Validate(b); err != nil {
-		return nil, fmt.Errorf("export produced an invalid bundle: %w", err)
-	}
-	return b, nil
-}
-
+// key returns the canonical bundle key of an Agent handle.
 func key(handle string) string {
 	return bundledom.CanonicalKey(bundledom.KindAgent, handle)
-}
-
-func addTarget(targets map[string]map[bundledom.SecretTarget]struct{}, t bundledom.SecretTarget) {
-	set, ok := targets[t.String()]
-	if !ok {
-		set = map[bundledom.SecretTarget]struct{}{}
-		targets[t.String()] = set
-	}
-	set[t] = struct{}{}
 }

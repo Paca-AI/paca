@@ -311,7 +311,10 @@
 				"importedCount": "作成されたエージェント: {{count}}",
 				"openAgent": "エージェントを開く",
 				"llmKeyTitle": "LLM API キー",
-				"llmKeyHint": "これらのエージェントは実行前に LLM API キーが必要です。"
+				"llmKeyHint": "これらのエージェントは実行前に LLM API キーが必要です。",
+				"automationsCreated": "作成された自動化: {{count}}",
+				"automationInactive": "無効状態で作成",
+				"openAutomation": "自動化を開く"
 			}
 		},
 		"createDialog": {

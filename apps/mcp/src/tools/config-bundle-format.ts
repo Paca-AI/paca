@@ -33,9 +33,11 @@ export function formatPreview(preview: ConfigBundlePreview): string {
 
 function formatResourcePreview(resource: ConfigBundleResourcePreview): string {
 	const conflict = resource.handle_conflict ? ", HANDLE CONFLICT" : "";
-	const lines = [
-		`- ${resource.key}: action=${resource.action}, handle=${resource.handle}${conflict}`,
-	];
+	const detail =
+		resource.kind === "automation"
+			? `name=${resource.name ?? ""}`
+			: `handle=${resource.handle}${conflict}`;
+	const lines = [`- ${resource.key}: action=${resource.action}, ${detail}`];
 	if (resource.warnings?.length) {
 		lines.push(`  warnings: ${resource.warnings.join("; ")}`);
 	}
@@ -53,6 +55,12 @@ export function formatApplyResult(result: ConfigBundleApplyResult): string {
 		lines.push("Agents created:");
 		for (const agent of result.agents) {
 			lines.push(`- ${agent.name} (${agent.handle}) - ID: ${agent.id}`);
+		}
+	}
+	if (result.automations && result.automations.length > 0) {
+		lines.push("Automations created (inactive):");
+		for (const automation of result.automations) {
+			lines.push(`- ${automation.name} - ID: ${automation.id}`);
 		}
 	}
 	if (result.secrets_required?.length) {

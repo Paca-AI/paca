@@ -629,13 +629,17 @@ func New(cfg *config.Config) (*App, error) {
 	// paca.config/v1 file, and preview/apply an uploaded one. The model check
 	// is the same agent-runner catalogue the agent pages list.
 	configBundleService := configbundlesvc.New(agentRepo).
+		WithAutomationRepository(rawAutomationRepo).
+		WithAgentMemberFinder(agentRepo).
+		WithMemberFinder(projectRepo).
+		WithBundleWriter(pgRepo.NewConfigBundleRepository(db)).
 		WithEnvironmentFinder(environmentRepo).
 		WithMembersCacheInvalidator(projectService).
 		WithModelChecker(configbundlesvc.NewRunnerModels(cfg.AIAgentURL, nil))
 	if encryptor != nil {
 		configBundleService = configBundleService.WithEncryptor(encryptor)
 	}
-	configBundleHandler := handler.NewConfigBundleHandler(configBundleService)
+	configBundleHandler := handler.NewConfigBundleHandler(configBundleService).WithAuthorizer(authorizer)
 
 	// Git integration: linked repositories, webhook ingest and credential
 	// minting. Provider plugins (capability git-provider) are called in-process

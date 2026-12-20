@@ -17,7 +17,7 @@ const BUNDLE = {
 
 function makeClient(overrides: Record<string, unknown> = {}) {
 	return {
-		exportAgents: vi.fn().mockResolvedValue(BUNDLE),
+		exportBundle: vi.fn().mockResolvedValue(BUNDLE),
 		preview: vi.fn().mockResolvedValue({ can_apply: true, resources: [] }),
 		apply: vi.fn().mockResolvedValue({ agents: [] }),
 		...overrides,
@@ -25,7 +25,7 @@ function makeClient(overrides: Record<string, unknown> = {}) {
 }
 
 describe("config bundle tools", () => {
-	it("exposes the three bundle tools with roleIds required", () => {
+	it("exposes the three bundle tools with roleIds optional", () => {
 		expect(CONFIG_BUNDLE_TOOL_NAMES.export_config_bundle).toBe(true);
 		expect(CONFIG_BUNDLE_TOOL_NAMES.preview_config_bundle).toBe(true);
 		expect(CONFIG_BUNDLE_TOOL_NAMES.apply_config_bundle).toBe(true);
@@ -37,15 +37,13 @@ describe("config bundle tools", () => {
 		]);
 		for (const name of ["preview_config_bundle", "apply_config_bundle"]) {
 			const tool = tools.find((t) => t.name === name);
-			expect(tool?.inputSchema.required).toEqual([
-				"projectId",
-				"bundle",
-				"roleIds",
-			]);
+			expect(tool?.inputSchema.required).toEqual(["projectId", "bundle"]);
 		}
+		const exportTool = tools.find((t) => t.name === "export_config_bundle");
+		expect(exportTool?.inputSchema.required).toEqual(["projectId"]);
 	});
 
-	it("exports with agent_ids and returns the bundle JSON", async () => {
+	it("exports with agent_ids or automation_ids and returns the bundle JSON", async () => {
 		const client = makeClient();
 
 		const result = await handleConfigBundleTool(
@@ -54,11 +52,22 @@ describe("config bundle tools", () => {
 			client,
 		);
 
-		expect(client.exportAgents).toHaveBeenCalledWith("p1", ["a1", "a2"]);
+		expect(client.exportBundle).toHaveBeenCalledWith("p1", {
+			agentIds: ["a1", "a2"],
+		});
 		const text = result.content[0].text;
 		expect(text).toContain("paca.config/v1");
 		expect(text).toContain('"agent/triage"');
 		expect(text).toContain("agent/triage.env.API_KEY");
+
+		await handleConfigBundleTool(
+			"export_config_bundle",
+			{ projectId: "p1", automationIds: ["auto-1"] },
+			client,
+		);
+		expect(client.exportBundle).toHaveBeenLastCalledWith("p1", {
+			automationIds: ["auto-1"],
+		});
 	});
 
 	it("previews with camelCase inputs mapped to the API body", async () => {
@@ -132,6 +141,7 @@ describe("config bundle tools", () => {
 		const client = makeClient({
 			apply: vi.fn().mockResolvedValue({
 				agents: [{ id: "new-a1", handle: "triage", name: "Triage" }],
+				automations: [{ id: "new-auto", name: "Notify-Triage" }],
 				secrets_required: ["agent/triage.env.API_KEY"],
 				llm_key_required: ["anthropic"],
 			}),
@@ -150,6 +160,8 @@ describe("config bundle tools", () => {
 		const text = result.content[0].text;
 		expect(text).toContain("Configuration bundle applied.");
 		expect(text).toContain("Triage (triage) - ID: new-a1");
+		expect(text).toContain("Automations created (inactive):");
+		expect(text).toContain("Notify-Triage - ID: new-auto");
 		expect(text).toContain("Secrets required: agent/triage.env.API_KEY");
 		expect(text).toContain("LLM API keys required: anthropic");
 	});
@@ -182,16 +194,25 @@ describe("config bundle tools", () => {
 		expect(client.preview).not.toHaveBeenCalled();
 	});
 
-	it("requires at least one role and rejects unknown fields", async () => {
+	it("allows preview without roles and rejects empty exports and unknown fields", async () => {
 		const client = makeClient();
 
+		await handleConfigBundleTool(
+			"preview_config_bundle",
+			{ projectId: "p1", bundle: "{}" },
+			client,
+		);
+		expect(client.preview).toHaveBeenCalledWith("p1", {
+			bundle: "{}",
+			role_ids: [],
+		});
 		await expect(
 			handleConfigBundleTool(
-				"preview_config_bundle",
-				{ projectId: "p1", bundle: "{}", roleIds: [] },
+				"export_config_bundle",
+				{ projectId: "p1" },
 				client,
 			),
-		).rejects.toThrow();
+		).rejects.toThrow("at least one");
 		await expect(
 			handleConfigBundleTool(
 				"export_config_bundle",
@@ -199,7 +220,6 @@ describe("config bundle tools", () => {
 				client,
 			),
 		).rejects.toThrow();
-		expect(client.preview).not.toHaveBeenCalled();
-		expect(client.exportAgents).not.toHaveBeenCalled();
+		expect(client.exportBundle).not.toHaveBeenCalled();
 	});
 });

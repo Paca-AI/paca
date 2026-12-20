@@ -12,6 +12,7 @@ import { AutomationCanvas } from "@/components/projects/automation/automation-ca
 import { AutomationNodeConfigPanel } from "@/components/projects/automation/automation-node-config-panel";
 import { AutomationNodePalette } from "@/components/projects/automation/automation-node-palette";
 import { AutomationRunHistoryPanel } from "@/components/projects/automation/automation-run-history-panel";
+import { ExportAutomationBundleButton } from "@/components/projects/automation/export-automation-bundle-button";
 import { getPriority } from "@/components/projects/interactions/priority";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,6 +95,9 @@ function AutomationBuilderPage() {
 	const qc = useQueryClient();
 	const { hasProjectPermission } = useProjectPermissions(projectId);
 	const canManage = hasProjectPermission("workflows:write");
+	const canExport =
+		hasProjectPermission("workflows:read") &&
+		hasProjectPermission("agents:read");
 
 	const { data: graph } = useQuery(
 		automationQueryOptions(projectId, automationId),
@@ -680,6 +684,13 @@ function AutomationBuilderPage() {
 					</div>
 
 					<div className="flex items-center gap-2 shrink-0">
+						{canExport && (
+							<ExportAutomationBundleButton
+								projectId={projectId}
+								automationId={automationId}
+								automationName={graph.automation.name}
+							/>
+						)}
 						<span className="text-xs text-muted-foreground">
 							{t(`automation.status.${graph.automation.status}`)}
 						</span>

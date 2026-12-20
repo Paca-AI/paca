@@ -113,9 +113,9 @@ func TestValidateRejects(t *testing.T) {
 		{"parallelism negative", func(_ *testing.T, b *Bundle) { n := -1; b.Resources[0].Spec.Limits.Parallelism = &n }, "limits.parallelism"},
 		{"stdio without command", func(_ *testing.T, b *Bundle) { b.Resources[0].Spec.MCPServers[1].Command = "" }, "command: required"},
 		{"duplicate server name", func(_ *testing.T, b *Bundle) { b.Resources[0].Spec.MCPServers[1].Name = "paca" }, "duplicate name"},
-		{"references in P1", func(_ *testing.T, b *Bundle) {
+		{"invalid reference path", func(_ *testing.T, b *Bundle) {
 			b.References = []Reference{{From: "agent/triage#node-1.x", To: "ref:agent/triage"}}
-		}, "references: not supported"},
+		}, "references[0].from"},
 		{"missing secret entry", func(_ *testing.T, b *Bundle) { b.SecretsRequired = b.SecretsRequired[:2] }, `missing entry for "agent/triage.mcp.jira.env.JIRA_TOKEN"`},
 		{"duplicate secret entry", func(_ *testing.T, b *Bundle) { b.SecretsRequired[1] = b.SecretsRequired[0] }, "duplicate entry"},
 		{"secret names unknown var", func(_ *testing.T, b *Bundle) { b.SecretsRequired[0] = "agent/triage.env.NOPE" }, "does not name"},

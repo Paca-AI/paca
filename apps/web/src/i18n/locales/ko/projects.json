@@ -311,7 +311,10 @@
 				"importedCount": "생성된 에이전트: {{count}}",
 				"openAgent": "에이전트 열기",
 				"llmKeyTitle": "LLM API 키",
-				"llmKeyHint": "이 에이전트들은 실행 전에 LLM API 키가 필요합니다."
+				"llmKeyHint": "이 에이전트들은 실행 전에 LLM API 키가 필요합니다.",
+				"automationsCreated": "생성된 자동화: {{count}}",
+				"automationInactive": "비활성 상태로 생성됨",
+				"openAutomation": "자동화 열기"
 			}
 		},
 		"createDialog": {

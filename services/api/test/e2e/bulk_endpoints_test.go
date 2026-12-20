@@ -524,11 +524,11 @@ func TestE2EBulkEndpoints_ConfigBundles(t *testing.T) {
 		for _, n := range names {
 			handle := n + "-" + suffix
 			key := bundledom.CanonicalKey(bundledom.KindAgent, handle)
-			b.Resources = append(b.Resources, bundledom.Resource{Key: key, Kind: bundledom.KindAgent, Spec: bundledom.AgentSpec{
+			b.Resources = append(b.Resources, bundledom.Resource{Key: key, Kind: bundledom.KindAgent, Spec: bundledom.ResourceSpec{AgentSpec: bundledom.AgentSpec{
 				Name: n, Handle: handle, AgentType: "llm", LLMProvider: "openai", LLMModel: "gpt-4",
 				Skills:  []bundledom.Skill{{Name: "s-" + n, Content: "content " + n}},
 				EnvVars: []bundledom.EnvVar{{Key: "KEY", Required: true}},
-			}})
+			}}})
 			b.SecretsRequired = append(b.SecretsRequired, bundledom.SecretTarget{Key: key, Var: "KEY"}.String())
 		}
 		slices.Sort(b.SecretsRequired)
@@ -633,6 +633,86 @@ func TestE2EBulkEndpoints_ConfigBundles(t *testing.T) {
 		})
 		if st != http.StatusOK || agentCount() != before+5 {
 			t.Errorf("status %d %+v", st, e)
+		}
+	})
+
+	t.Run("export includes dependent automation and import creates it inactive", func(t *testing.T) {
+		var sourceMemberID string
+		if err := f.env.db.GetContext(f.env.ctx, &sourceMemberID,
+			`SELECT id FROM project_members WHERE project_id = $1 AND account_id = $2`,
+			f.projID, agentIDs[0]); err != nil {
+			t.Fatal(err)
+		}
+		autoID := createAutomationViaAPI(t, f.env, f.client, f.token, f.projID, "Bundle Notify "+suffix)
+		action := addAutomationNodeViaAPI(t, f.env, f.client, f.token, f.projID, autoID, "action", "trigger_ai_agent",
+			map[string]any{"member_id": sourceMemberID, "message": "hello"})
+		if action["id"] == nil {
+			t.Fatalf("node = %v", action)
+		}
+		st, e := post("export", map[string]any{"agent_ids": []string{agentIDs[0]}})
+		if st != http.StatusOK {
+			t.Fatalf("export: %d %+v", st, e)
+		}
+		raw, _ := json.Marshal(e.Data)
+		var out bundledom.Bundle
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Resources) != 2 || out.Resources[1].Kind != bundledom.KindAutomation {
+			t.Fatalf("resources = %+v", out.Resources)
+		}
+		if len(out.References) != 1 || strings.Contains(string(raw), sourceMemberID) {
+			t.Fatalf("references = %+v, raw = %s", out.References, raw)
+		}
+		st, e = post("preview", map[string]any{
+			"bundle": string(raw), "role_ids": []string{role},
+			"handle_overrides": map[string]string{out.Resources[0].Spec.Handle: out.Resources[0].Spec.Handle + "-copy"},
+		})
+		if st != http.StatusOK || assertDataMap(t, e)["can_apply"] != true {
+			t.Fatalf("preview: %d %+v", st, e)
+		}
+		st, e = post("apply", map[string]any{
+			"bundle": string(raw), "role_ids": []string{role},
+			"handle_overrides": map[string]string{out.Resources[0].Spec.Handle: out.Resources[0].Spec.Handle + "-copy"},
+		})
+		if st != http.StatusOK {
+			t.Fatalf("apply: %d %+v", st, e)
+		}
+		res := assertDataMap(t, e)
+		createdAutomations, _ := res["automations"].([]any)
+		if len(createdAutomations) != 1 {
+			t.Fatalf("created automations = %v", res["automations"])
+		}
+		newAutoID, _ := createdAutomations[0].(map[string]any)["id"].(string)
+		var status string
+		if err := f.env.db.GetContext(f.env.ctx, &status, `SELECT status FROM automations WHERE id = $1`, newAutoID); err != nil {
+			t.Fatal(err)
+		}
+		if status != "inactive" {
+			t.Errorf("imported automation status = %q, want inactive", status)
+		}
+		newAgents, _ := res["agents"].([]any)
+		if len(newAgents) != 1 {
+			t.Fatalf("created agents = %v", res["agents"])
+		}
+		newAgentID, _ := newAgents[0].(map[string]any)["id"].(string)
+		var newMemberID string
+		if err := f.env.db.GetContext(f.env.ctx, &newMemberID,
+			`SELECT id FROM project_members WHERE project_id = $1 AND account_id = $2`,
+			f.projID, newAgentID); err != nil {
+			t.Fatal(err)
+		}
+		var nodeConfig []byte
+		if err := f.env.db.GetContext(f.env.ctx, &nodeConfig,
+			`SELECT config FROM automation_nodes WHERE automation_id = $1`, newAutoID); err != nil {
+			t.Fatal(err)
+		}
+		var cfg map[string]any
+		if err := json.Unmarshal(nodeConfig, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		if cfg["member_id"] != newMemberID {
+			t.Errorf("imported member_id = %v, want %s", cfg["member_id"], newMemberID)
 		}
 	})
 }

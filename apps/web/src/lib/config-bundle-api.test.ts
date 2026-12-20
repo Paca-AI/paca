@@ -9,6 +9,7 @@ vi.mock("./api-client", () => ({
 import {
 	applyConfigBundle,
 	exportAgentsBundle,
+	exportConfigBundle,
 	previewConfigBundle,
 } from "./config-bundle-api";
 
@@ -35,6 +36,19 @@ describe("config-bundle-api", () => {
 		expect(mockPost).toHaveBeenCalledWith(
 			"/projects/proj-1/config-bundles/export",
 			{ agent_ids: ["agent-1"] },
+		);
+	});
+
+	it("posts automation ids to export", async () => {
+		const bundle = { schema: "paca.config/v1", resources: [] };
+		mockPost.mockResolvedValue(ok(bundle));
+
+		await expect(
+			exportConfigBundle("proj-1", { automation_ids: ["auto-1"] }),
+		).resolves.toEqual(bundle);
+		expect(mockPost).toHaveBeenCalledWith(
+			"/projects/proj-1/config-bundles/export",
+			{ automation_ids: ["auto-1"] },
 		);
 	});
 

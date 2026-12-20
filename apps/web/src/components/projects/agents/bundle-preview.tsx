@@ -66,17 +66,24 @@ export function BundlePreview({
 			<div className="space-y-2">
 				{previewResources.map((rp) => {
 					const resource = resourcesByKey.get(rp.key);
-					const originalHandle = resource?.spec.handle ?? rp.handle;
+					const isAutomation = resource?.kind === "automation";
+					const originalHandle =
+						resource?.kind === "agent" ? resource.spec.handle : rp.handle;
 					const canRename =
-						rp.handle_conflict ||
-						(rp.errors ?? []).some((error) =>
-							error.toLowerCase().includes("handle"),
-						);
-					const typeLabel = agentTypeLabel(
-						resource?.spec.agent_type,
-						t("agents.configBundle.import.agentTypeLLM"),
-						t("agents.configBundle.import.agentTypeProviderCLI"),
-					);
+						resource?.kind === "agent" &&
+						(rp.handle_conflict ||
+							(rp.errors ?? []).some((error) =>
+								error.toLowerCase().includes("handle"),
+							));
+					const typeLabel = isAutomation
+						? t("automation.list.title")
+						: resource?.kind === "agent"
+							? agentTypeLabel(
+									resource.spec.agent_type,
+									t("agents.configBundle.import.agentTypeLLM"),
+									t("agents.configBundle.import.agentTypeProviderCLI"),
+								)
+							: (rp.kind ?? "");
 					return (
 						<div
 							key={rp.key}
@@ -88,7 +95,7 @@ export function BundlePreview({
 										{resource?.spec.name ?? rp.handle}
 									</p>
 									<p className="truncate text-xs text-muted-foreground">
-										@{rp.handle}
+										{isAutomation ? rp.name : `@${rp.handle}`}
 										{typeLabel ? ` - ${typeLabel}` : ""}
 									</p>
 								</div>

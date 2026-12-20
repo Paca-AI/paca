@@ -8,6 +8,8 @@
 // reduced to variable names, and the importer asks for their values again.
 package configbundle
 
+import "encoding/json"
+
 // SchemaV1 is the only bundle schema this package reads or writes.
 const SchemaV1 = "paca.config/v1"
 
@@ -17,8 +19,10 @@ const (
 	// MaxResources caps how many resources one bundle may carry.
 	MaxResources = 50
 
-	// KindAgent is the only resource kind P1 supports. Automation is P2.
+	// KindAgent is an Agent resource.
 	KindAgent = "agent"
+	// KindAutomation is an Automation resource.
+	KindAutomation = "automation"
 )
 
 // Bundle is the paca.config/v1 document.
@@ -41,13 +45,43 @@ type Source struct {
 // Resource is one portable object. Key is kind/handle (the handle
 // percent-encoded), unique within the file.
 type Resource struct {
-	Key  string    `json:"key"`
-	Kind string    `json:"kind"`
-	Spec AgentSpec `json:"spec"`
+	Key  string       `json:"key"`
+	Kind string       `json:"kind"`
+	Spec ResourceSpec `json:"spec"`
+}
+
+// ResourceSpec is the union of the per-kind spec fields. Parse and Validate
+// reject fields that do not belong to the resource's kind; the embedded
+// AgentSpec keeps the Agent fields accessible without a type assertion.
+type ResourceSpec struct {
+	AgentSpec
+	Description string           `json:"description,omitempty"`
+	Nodes       []AutomationNode `json:"nodes,omitempty"`
+	Edges       []AutomationEdge `json:"edges,omitempty"`
+}
+
+// AutomationNode is one trigger, condition or action in an Automation graph.
+// Key is local to the Automation resource; the importer allocates new UUIDs.
+type AutomationNode struct {
+	Key    string          `json:"key"`
+	Kind   string          `json:"kind"`
+	Type   string          `json:"type"`
+	Config json.RawMessage `json:"config,omitempty"`
+	PosX   float64         `json:"pos_x"`
+	PosY   float64         `json:"pos_y"`
+}
+
+// AutomationEdge links two nodes of one Automation by their local keys.
+// SourceHandle is required when the source is a condition node.
+type AutomationEdge struct {
+	From         string `json:"from"`
+	To           string `json:"to"`
+	SourceHandle string `json:"source_handle,omitempty"`
 }
 
 // Reference is a cross-resource link by internal key, never a source UUID.
-// P1 has no references (they belong to Automation, P2).
+// From is "<resource key>#<node key><JSON pointer>" and To is
+// "ref:<target resource key>".
 type Reference struct {
 	From string `json:"from"`
 	To   string `json:"to"`
@@ -57,9 +91,9 @@ type Reference struct {
 // no LLM/CLI API keys, no env values, no IDs and no environment or scope:
 // those belong to the destination instance.
 type AgentSpec struct {
-	Name         string      `json:"name"`
-	Handle       string      `json:"handle"`
-	AgentType    string      `json:"agent_type"`
+	Name         string      `json:"name,omitempty"`
+	Handle       string      `json:"handle,omitempty"`
+	AgentType    string      `json:"agent_type,omitempty"`
 	CLIProvider  string      `json:"cli_provider,omitempty"`
 	CLIModel     string      `json:"cli_model,omitempty"`
 	LLMProvider  string      `json:"llm_provider,omitempty"`

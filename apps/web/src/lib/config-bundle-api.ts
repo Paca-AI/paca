@@ -2,8 +2,8 @@ import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
 
 // Configuration bundles (`paca.config/v1`) expose three project-scoped
-// endpoints under `/projects/{projectId}/config-bundles`: export an agent's
-// configuration as JSON, preview an uploaded bundle, and apply it. Secrets
+// endpoints under `/projects/{projectId}/config-bundles`: export Agents and
+// Automations as JSON, preview an uploaded bundle, and apply it. Secrets
 // never travel in a bundle; only their names do.
 
 export const CONFIG_BUNDLE_MAX_FILE_BYTES = 1 << 20; // 1 MB, same cap as the API
@@ -50,11 +50,43 @@ export interface ConfigBundleAgentSpec {
 	role_names?: string[];
 }
 
-export interface ConfigBundleResource {
+export interface ConfigBundleAutomationNode {
 	key: string;
 	kind: string;
+	type: string;
+	config?: Record<string, unknown>;
+	pos_x: number;
+	pos_y: number;
+}
+
+export interface ConfigBundleAutomationEdge {
+	from: string;
+	to: string;
+	source_handle?: string;
+}
+
+export interface ConfigBundleAutomationSpec {
+	name: string;
+	description?: string;
+	nodes?: ConfigBundleAutomationNode[];
+	edges?: ConfigBundleAutomationEdge[];
+}
+
+export interface ConfigBundleAgentResource {
+	key: string;
+	kind: "agent";
 	spec: ConfigBundleAgentSpec;
 }
+
+export interface ConfigBundleAutomationResource {
+	key: string;
+	kind: "automation";
+	spec: ConfigBundleAutomationSpec;
+}
+
+export type ConfigBundleResource =
+	| ConfigBundleAgentResource
+	| ConfigBundleAutomationResource;
 
 export interface ConfigBundle {
 	schema: string;
@@ -62,6 +94,11 @@ export interface ConfigBundle {
 	resources: ConfigBundleResource[];
 	references?: { from: string; to: string }[];
 	secrets_required?: string[];
+}
+
+export interface ConfigBundleExportInput {
+	agent_ids?: string[];
+	automation_ids?: string[];
 }
 
 export interface ConfigBundleImportInput {
@@ -73,6 +110,8 @@ export interface ConfigBundleImportInput {
 
 export interface ConfigBundleResourcePreview {
 	key: string;
+	kind?: string;
+	name?: string;
 	handle: string;
 	action: string;
 	handle_conflict: boolean;
@@ -95,8 +134,14 @@ export interface ConfigBundleAppliedAgent {
 	name: string;
 }
 
+export interface ConfigBundleAppliedAutomation {
+	id: string;
+	name: string;
+}
+
 export interface ConfigBundleApplyResult {
 	agents: ConfigBundleAppliedAgent[] | null;
+	automations?: ConfigBundleAppliedAutomation[] | null;
 	secrets_required?: string[];
 	llm_key_required?: string[];
 }
@@ -105,16 +150,24 @@ function base(projectId: string): string {
 	return `/projects/${projectId}/config-bundles`;
 }
 
+/** Exports selected agents and/or automations as a paca.config/v1 bundle. */
+export async function exportConfigBundle(
+	projectId: string,
+	input: ConfigBundleExportInput,
+): Promise<ConfigBundle> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<ConfigBundle>>(
+		`${base(projectId)}/export`,
+		input,
+	);
+	return data.data;
+}
+
 /** Exports the given agents of a project as a paca.config/v1 bundle. */
 export async function exportAgentsBundle(
 	projectId: string,
 	agentIds: string[],
 ): Promise<ConfigBundle> {
-	const { data } = await apiClient.instance.post<SuccessEnvelope<ConfigBundle>>(
-		`${base(projectId)}/export`,
-		{ agent_ids: agentIds },
-	);
-	return data.data;
+	return exportConfigBundle(projectId, { agent_ids: agentIds });
 }
 
 /** Validates a bundle and reports what an apply would do; writes nothing. */

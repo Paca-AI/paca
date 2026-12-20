@@ -311,7 +311,10 @@
 				"importedCount": "Agents créés : {{count}}",
 				"openAgent": "Ouvrir l'agent",
 				"llmKeyTitle": "Clé d'API LLM",
-				"llmKeyHint": "Ces agents ont besoin d'une clé d'API LLM pour s'exécuter."
+				"llmKeyHint": "Ces agents ont besoin d'une clé d'API LLM pour s'exécuter.",
+				"automationsCreated": "Automatisations créées : {{count}}",
+				"automationInactive": "Créée inactive",
+				"openAutomation": "Ouvrir l'automatisation"
 			}
 		},
 		"createDialog": {
