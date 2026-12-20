@@ -1,0 +1,109 @@
+# The one pull request check to require on master: `ci-gate`.
+#
+# Path filters can't be used on required checks (a skipped workflow stays
+# "pending" forever), so this workflow always runs, calls the CI workflows the
+# change needs, and reports a single result.
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      acp-bridge: ${{ steps.detect.outputs.acp-bridge }}
+      agent-runner: ${{ steps.detect.outputs.agent-runner }}
+      api: ${{ steps.detect.outputs.api }}
+      e2e: ${{ steps.detect.outputs.e2e }}
+      extension: ${{ steps.detect.outputs.extension }}
+      mcp: ${{ steps.detect.outputs.mcp }}
+      realtime: ${{ steps.detect.outputs.realtime }}
+      scripts: ${{ steps.detect.outputs.scripts }}
+      web: ${{ steps.detect.outputs.web }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          # The merge commit and its first parent (the base branch).
+          fetch-depth: 2
+
+      - name: Test the CI scripts
+        run: python3 scripts/tests/test_ci_scripts.py
+
+      - name: Detect changed areas
+        id: detect
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git diff --name-only --no-renames HEAD^1 HEAD > changed.txt
+          else
+            # Manual run: check everything.
+            echo ".github/workflows/ci.yml" > changed.txt
+          fi
+          python3 scripts/ci/detect_changes.py < changed.txt | tee -a "$GITHUB_OUTPUT"
+
+  acp-bridge:
+    needs: changes
+    if: needs.changes.outputs.acp-bridge == 'true'
+    uses: ./.github/workflows/acp-bridge-pr-ci.yml
+
+  agent-runner:
+    needs: changes
+    if: needs.changes.outputs.agent-runner == 'true'
+    uses: ./.github/workflows/agent-runner-pr-ci.yml
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/api-pr-ci.yml
+
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    uses: ./.github/workflows/e2e-ci.yml
+
+  extension:
+    needs: changes
+    if: needs.changes.outputs.extension == 'true'
+    uses: ./.github/workflows/extension-pr-ci.yml
+
+  mcp:
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true'
+    uses: ./.github/workflows/mcp-pr-ci.yml
+
+  realtime:
+    needs: changes
+    if: needs.changes.outputs.realtime == 'true'
+    uses: ./.github/workflows/realtime-pr-ci.yml
+
+  scripts:
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    uses: ./.github/workflows/scripts-pr-ci.yml
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web-pr-ci.yml
+
+  ci-gate:
+    name: ci-gate
+    needs: [changes, acp-bridge, agent-runner, api, e2e, extension, mcp, realtime, scripts, web]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          [[ "$RESULTS" != *failure* && "$RESULTS" != *cancelled* ]]

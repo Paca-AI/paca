@@ -73,6 +73,17 @@ Every API route declares the permission it needs in `services/api/internal/trans
 - Update relevant docs when changing behavior or interfaces.
 - Avoid premature abstraction — add it when reuse is proven.
 
+## Test Before You Open a Pull Request
+
+This applies to every contributor, whether the code was written by hand or by an AI agent. You are responsible for what you submit.
+
+- Run the lint and test commands for each folder you changed. [AGENTS.md](AGENTS.md) lists them.
+- Exercise the change in the running app.
+- Fill in the pull request template: the commands you ran with their output, how you verified the change, and what you did not test.
+- For a bug fix, add a test that fails without the fix. For a UI change, add screenshots or a recording.
+
+Two checks must pass before a pull request can be merged: `ci-gate` (lint, build and tests) and `pr-evidence` (the description has the testing sections). Pull requests without real testing evidence, or that report tests that were not run, may be closed without review.
+
 ## Pull Request Checklist
 
 - The change is scoped to one concern.

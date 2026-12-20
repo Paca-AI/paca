@@ -1,18 +1,35 @@
 ## Summary
 
-Describe the change in a few sentences.
+<!-- What changed and why. Link the issue if there is one. -->
 
-## Type of Change
+## Type of change
 
-- Documentation
-- Repository structure
-- Architecture clarification
-- Scaffolding
-- Other
+<!-- Bug fix, feature, refactor, documentation, CI, ... -->
+
+## Commands run
+
+<!--
+Required. Paste the lint and test commands you ran and the end of their output
+in a code block. See AGENTS.md for the commands for each folder.
+Documentation only? Write "None: documentation only".
+-->
+
+## Manual verification
+
+<!--
+Required. How did you exercise the change in the running app
+(docker compose -f deploy/docker-compose.dev.yml up -d)? List the steps and
+what you saw. Add screenshots or a recording for UI changes.
+If it can't be exercised, say why.
+-->
+
+## Not tested
+
+<!-- Required. What you did not verify and why. Write "Nothing" if that is true. -->
 
 ## Checklist
 
-- The change is focused and scoped.
-- Related documentation is updated.
-- New structure or direction is explained clearly.
-- I avoided unnecessary detail or premature abstraction.
+- [ ] The change is focused on one concern.
+- [ ] Tests are added or updated for changed behaviour (a bug fix has a test that fails without it).
+- [ ] Related documentation is updated.
+- [ ] Everything reported above is something I actually ran or saw, including any part written by an AI agent.

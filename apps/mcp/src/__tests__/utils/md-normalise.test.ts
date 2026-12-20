@@ -194,6 +194,7 @@ describe("normaliseMarkdown", () => {
 		}
 	});
 
+	// 400 round trips: slower than the 5s default on a CI runner.
 	it("never reads a file one visible character away from the render as the render", () => {
 		let seed = Number(process.env.FUZZ_SEED) || 7;
 		const rnd = (k: number) => {
@@ -251,7 +252,7 @@ describe("normaliseMarkdown", () => {
 			checked++;
 		}
 		expect(checked).toBeGreaterThan(350);
-	});
+	}, 30_000);
 
 	it("changes nothing else", () => {
 		for (const x of [

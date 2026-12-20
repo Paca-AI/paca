@@ -1,10 +1,8 @@
 name: agent-runner-pr-ci
 
+# Called by ci.yml, which decides from the changed files whether to run it.
 on:
-  pull_request:
-    paths:
-      - "services/agent-runner/**"
-      - ".github/workflows/agent-runner-pr-ci.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -107,7 +105,7 @@ jobs:
       - name: Upload coverage report
         uses: actions/upload-artifact@v6
         with:
-          name: coverage-report
+          name: coverage-report-agent-runner
           path: services/agent-runner/coverage.out
           retention-days: 7
 
