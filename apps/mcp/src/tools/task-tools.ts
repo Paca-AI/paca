@@ -16,6 +16,7 @@ const ListTasksSchema = z.object({
 	sprintId: z.string().nullable().optional(),
 	statusId: z.string().optional(),
 	assigneeId: z.string().optional(),
+	reporterIds: z.array(z.string()).optional(),
 	taskTypeIds: z.array(z.string()).optional(),
 	parentTaskId: z.string().optional(),
 	includeDescription: z.boolean().optional(),
@@ -132,6 +133,12 @@ export function getTaskTools(): Tool[] {
 						type: "string",
 						description:
 							"Filter tasks by assignee. This is the project MEMBER ID (not the user ID) — use list_project_members and read its 'Member ID' field.",
+					},
+					reporterIds: {
+						type: "array",
+						items: { type: "string" },
+						description:
+							"Filter tasks to those reported by any of these members. These are project MEMBER IDs (not user IDs) — use list_project_members and read the 'Member ID' field.",
 					},
 					taskTypeIds: {
 						type: "array",
@@ -399,6 +406,7 @@ export async function handleTaskTool(
 				sprintId,
 				statusId,
 				assigneeId,
+				reporterIds,
 				taskTypeIds,
 				parentTaskId,
 				includeDescription,
@@ -409,6 +417,7 @@ export async function handleTaskTool(
 				sprintId,
 				statusId,
 				assigneeId,
+				reporterIds,
 				taskTypeIds,
 				parentTaskId,
 			});
