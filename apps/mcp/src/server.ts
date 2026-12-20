@@ -4,9 +4,11 @@ import {
 	ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+	PacaAPIAgentClient,
 	PacaAPIAnnotationClient,
 	PacaAPIAutomationClient,
 	PacaAPIClient,
+	PacaAPIConfigBundleClient,
 	PacaAPIConversationClient,
 	PacaAPIDocClient,
 	PacaAPIExtendedClient,
@@ -49,6 +51,8 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 	const automationClient = new PacaAPIAutomationClient(config);
 	const conversationClient = new PacaAPIConversationClient(config);
 	const annotationClient = new PacaAPIAnnotationClient(config);
+	const agentClient = new PacaAPIAgentClient(config);
+	const configBundleClient = new PacaAPIConfigBundleClient(config);
 
 	// Load plugin MCP modules from the Paca API.
 	// Failures for individual plugins are logged and skipped.
@@ -68,6 +72,8 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 		automationClient,
 		conversationClient,
 		annotationClient,
+		agentClient,
+		configBundleClient,
 	};
 
 	const server = new Server(

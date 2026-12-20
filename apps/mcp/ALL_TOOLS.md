@@ -160,10 +160,16 @@ Available when a Git provider is installed. Credentials are minted per command f
 - `create_branch_for_task` - Create a branch for a task
 - `list_task_branches` - List branches for a task
 
+### 17. Agents and Configuration Bundles (4 tools)
+- `list_agents` - List the agents visible in a project (paged); returns agent IDs for export
+- `export_config_bundle` - Export agents as a `paca.config/v1` JSON bundle (configuration only; secrets never travel)
+- `preview_config_bundle` - Validate and preview a bundle import without writing; reports conflicts, errors, warnings and required secrets
+- `apply_config_bundle` - Import a bundle as new agents in one transaction; requires `roleIds` and never maps bundle roles
+
 ## Statistics
 
-- **Total Tools**: 85 MCP tools
-- **Categories**: 16 different categories
+- **Total Tools**: 89 MCP tools
+- **Categories**: 17 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
 ## API Endpoints by Category

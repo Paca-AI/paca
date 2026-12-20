@@ -1,0 +1,155 @@
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
+import {
+	CONFIG_BUNDLE_MAX_BYTES,
+	type PacaAPIConfigBundleClient,
+} from "../api/index.js";
+import {
+	formatApplyResult,
+	formatPreview,
+	toImportInput,
+} from "./config-bundle-format.js";
+
+export const CONFIG_BUNDLE_TOOL_NAMES: Record<string, true> = {
+	export_config_bundle: true,
+	preview_config_bundle: true,
+	apply_config_bundle: true,
+};
+
+const PROJECT_ID_DESC =
+	"The technical UUID of the project (e.g., '550e8400-e29b-41d4-a716-446655440000'). Use list_projects to get the project ID. Do NOT use the project name.";
+
+const BUNDLE_DESC =
+	"Raw paca.config/v1 JSON text, at most 1 MiB. Use export_config_bundle to produce one.";
+const ROLES_DESC =
+	"The project roles the imported agents receive (at least one). Use list_project_roles to get role IDs the caller may assign.";
+const OVERRIDES_DESC =
+	"Map of source handle to new handle, applied before the collision check. Use it to resolve handle conflicts reported by preview_config_bundle.";
+const ENVIRONMENT_DESC =
+	"UUID of a static environment in the destination project. Required when the bundle contains provider_cli agents.";
+
+const ExportBundleSchema = z
+	.object({
+		projectId: z.string().min(1),
+		agentIds: z.array(z.string().min(1)).min(1).max(50),
+	})
+	.strict();
+
+const ImportBundleSchema = z
+	.object({
+		projectId: z.string().min(1),
+		bundle: z
+			.string()
+			.min(1)
+			.refine(
+				(value) => Buffer.byteLength(value, "utf8") <= CONFIG_BUNDLE_MAX_BYTES,
+				{ message: "bundle must be at most 1 MiB" },
+			),
+		roleIds: z.array(z.string().min(1)).min(1),
+		handleOverrides: z.record(z.string(), z.string()).optional(),
+		defaultEnvironmentId: z.string().min(1).optional(),
+	})
+	.strict();
+
+function importInputProperties() {
+	return {
+		projectId: { type: "string", description: PROJECT_ID_DESC },
+		bundle: { type: "string", description: BUNDLE_DESC },
+		roleIds: {
+			type: "array",
+			items: { type: "string" },
+			description: ROLES_DESC,
+		},
+		handleOverrides: {
+			type: "object",
+			additionalProperties: { type: "string" },
+			description: OVERRIDES_DESC,
+		},
+		defaultEnvironmentId: { type: "string", description: ENVIRONMENT_DESC },
+	};
+}
+
+const IMPORT_REQUIRED = ["projectId", "bundle", "roleIds"] as const;
+
+/** Returns the configuration bundle import/export tools. */
+export function getConfigBundleTools(): Tool[] {
+	return [
+		{
+			name: "export_config_bundle",
+			description:
+				"Export one or more agents of a project as a paca.config/v1 configuration bundle (JSON). The bundle carries configuration only: prompts, model settings, limits, enabled MCP servers, inline skills and env var names. Secrets never travel: env values and API keys must be entered again on import. Use list_agents to get agent IDs.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: { type: "string", description: PROJECT_ID_DESC },
+					agentIds: {
+						type: "array",
+						items: { type: "string" },
+						minItems: 1,
+						maxItems: 50,
+						description: "Agent UUIDs to export. Use list_agents to get them.",
+					},
+				},
+				required: ["projectId", "agentIds"],
+			},
+		},
+		{
+			name: "preview_config_bundle",
+			description:
+				"Validate a paca.config/v1 bundle and report what importing it would do, without writing anything. Reports handle conflicts, missing roles, models or environments, and security warnings. Fix every error before calling apply_config_bundle; apply refuses a bundle while preview reports can_apply false.",
+			inputSchema: {
+				type: "object",
+				properties: importInputProperties(),
+				required: [...IMPORT_REQUIRED],
+			},
+		},
+		{
+			name: "apply_config_bundle",
+			description:
+				"Import a paca.config/v1 bundle into a project in one transaction, creating new agents and never updating existing ones. Call preview_config_bundle first and only apply when it reports can_apply true. Returns the created agent IDs and the secrets and LLM keys that must be set on the destination. Roles are never mapped from the source bundle: imported agents receive only the roleIds passed here.",
+			inputSchema: {
+				type: "object",
+				properties: importInputProperties(),
+				required: [...IMPORT_REQUIRED],
+			},
+		},
+	];
+}
+
+/** Handles configuration bundle tool calls. */
+export async function handleConfigBundleTool(
+	name: string,
+	args: unknown,
+	client: PacaAPIConfigBundleClient,
+): Promise<any> {
+	switch (name) {
+		case "export_config_bundle": {
+			const { projectId, agentIds } = ExportBundleSchema.parse(args);
+			const bundle = await client.exportAgents(projectId, agentIds);
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Configuration bundle (paca.config/v1):\n\n${JSON.stringify(bundle, null, 2)}`,
+					},
+				],
+			};
+		}
+		case "preview_config_bundle": {
+			const { projectId, ...rest } = ImportBundleSchema.parse(args);
+			const preview = await client.preview(projectId, toImportInput(rest));
+			return {
+				content: [{ type: "text", text: formatPreview(preview) }],
+			};
+		}
+		case "apply_config_bundle": {
+			const { projectId, ...rest } = ImportBundleSchema.parse(args);
+			const result = await client.apply(projectId, toImportInput(rest));
+			return {
+				content: [{ type: "text", text: formatApplyResult(result) }],
+			};
+		}
+		default:
+			throw new Error(`Unknown config bundle tool: ${name}`);
+	}
+}
