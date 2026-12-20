@@ -1,0 +1,129 @@
+{
+	"title": "Kezdeményezések",
+	"subtitle": "Eredmények, amelyekhez több projekt munkája járul hozzá",
+	"noPermission": "Nincs hozzáférése a kezdeményezésekhez.",
+	"loadError": "Nem sikerült betölteni.",
+	"retry": "Újra",
+	"loadMore": "Továbbiak betöltése",
+	"overdue": "Lejárt",
+	"status": {
+		"proposed": "Javasolt",
+		"active": "Aktív",
+		"paused": "Szüneteltetve",
+		"completed": "Befejezve",
+		"canceled": "Megszakítva"
+	},
+	"fields": {
+		"title": "Cím",
+		"status": "Állapot",
+		"owner": "Tulajdonos",
+		"noOwner": "Nincs tulajdonos",
+		"targetDate": "Céldátum",
+		"description": "Leírás",
+		"createdAt": "Létrehozva"
+	},
+	"metric": {
+		"title": "Sikermutató",
+		"name": "Mutató",
+		"namePlaceholder": "Például válaszadási arány",
+		"unit": "Mértékegység",
+		"baseline": "Kiindulási érték",
+		"current": "Jelenlegi",
+		"target": "Cél",
+		"incomplete": "A haladás megjelenítéséhez adja meg a kiindulási, a jelenlegi és a célértéket.",
+		"updatedAt": "Utoljára frissítve: {{date}}",
+		"edit": "Mutató szerkesztése"
+	},
+	"progress": {
+		"outcome": "Eredmény",
+		"work": "Munka",
+		"hidden": "Rejtett",
+		"tasksDone": "{{done}} / {{total}} feladat"
+	},
+	"list": {
+		"new": "Új kezdeményezés",
+		"viewLabel": "Nézet",
+		"views": {
+			"table": "Táblázat",
+			"timeline": "Idővonal"
+		},
+		"allStatuses": "Minden állapot",
+		"anyOwner": "Bármely tulajdonos",
+		"ownedByMe": "Saját",
+		"empty": "Még nincs kezdeményezés",
+		"emptyHint": "A kezdeményezés több projekt epicjeit és feladatait köti egyetlen mérhető eredményhez."
+	},
+	"timeline": {
+		"initiativeColumn": "Kezdeményezés"
+	},
+	"form": {
+		"createTitle": "Új kezdeményezés",
+		"titlePlaceholder": "Kezdeményezés címe",
+		"submit": "Kezdeményezés létrehozása"
+	},
+	"detail": {
+		"notFound": "Ez a kezdeményezés nem létezik, vagy nincs jogosultsága megnyitni.",
+		"back": "Vissza a kezdeményezésekhez",
+		"editDescription": "Leírás szerkesztése",
+		"addDescription": "Leírás hozzáadása",
+		"linkedWork": "Kapcsolt munka",
+		"properties": "Tulajdonságok",
+		"progress": "Haladás",
+		"moreActions": "További műveletek",
+		"noDescription": "Még nincs leírás."
+	},
+	"delete": {
+		"title": "Törli a kezdeményezést?",
+		"description": "A(z) „{{title}}” kezdeményezés törlődik. A kapcsolt feladatok a projektjükben maradnak."
+	},
+	"work": {
+		"none": "Még nincs kapcsolt munka",
+		"allHidden": "A kapcsolt munka olyan helyeken van, amelyeket nem láthat.",
+		"partial": "A kapcsolt munka egy része rejtve van ön elől, és nem számít bele.",
+		"removeProject": "Eltávolítás: {{name}}",
+		"removeProjectHint": "A projekt feladatait is leválasztja",
+		"removeProjectTitle": "Eltávolítja a(z) {{name}} projektet a kezdeményezésből?",
+		"removeProjectDescription": "A kapcsolt feladatai is leválnak, azok is, amelyeket nem láthat. A feladatok a projektben maradnak.",
+		"chooseProject": "Válasszon projektet",
+		"add": "Munka hozzáadása",
+		"addHint": "Kapcsoljon epiceket és feladatokat. Ezek a saját projektjükben maradnak.",
+		"searchTasks": "Feladatok keresése",
+		"noResults": "Nincs találat",
+		"linked": "Már kapcsolva: {{title}}",
+		"linkTask": "Kapcsolás: {{title}}",
+		"unlink": "Leválasztás: {{title}}",
+		"task": "Feladat",
+		"assignees": "Felelősök",
+		"dueDate": "Határidő",
+		"done": "Kész",
+		"actions": "Műveletek",
+		"subtasks": "Részfeladatok: {{title}}",
+		"listView": "Lista",
+		"nothingInProject": "Ebből a projektből még nincs kapcsolva semmi",
+		"addFrom": "Munka hozzáadása innen: {{name}}",
+		"startHint": "Még nincs kapcsolt munka. Adjon hozzá epiceket vagy feladatokat bármelyik projektből."
+	},
+	"actions": {
+		"cancel": "Mégse",
+		"save": "Mentés",
+		"create": "Létrehozás",
+		"delete": "Törlés",
+		"remove": "Eltávolítás"
+	},
+	"pace": {
+		"time": "Idő",
+		"today": "Ma",
+		"update": "Érték frissítése",
+		"setMetric": "Mutató megadása",
+		"noMetric": "Még nincs sikermutató",
+		"noStart": "Nincs kezdő dátum",
+		"noTarget": "Nincs céldátum",
+		"ofTheWay": "{{percent}}% teljesítve",
+		"daysLeft_one": "{{count}} nap van hátra",
+		"daysOver_one": "{{count}} nap késés",
+		"startsIn_one": "{{count}} nap múlva kezdődik",
+		"daysLeft_other": "{{count}} nap van hátra",
+		"daysOver_other": "{{count}} nap késés",
+		"startsIn_other": "{{count}} nap múlva kezdődik"
+	}
+}

@@ -1,0 +1,141 @@
+{
+	"language": {
+		"label": "Nyelv",
+		"toggleTooltip": "Nyelv: {{language}} – kattintson a módosításhoz"
+	},
+	"brand": {
+		"logoAlt": "Paca-logó"
+	},
+	"theme": {
+		"label": "Téma",
+		"light": "Világos",
+		"dark": "Sötét",
+		"auto": "Automatikus",
+		"cycleTooltip": "Téma: {{mode}} – kattintson a váltáshoz",
+		"modeAutoTooltip": "Témamód: automatikus (rendszer). Kattintson a világos módra váltáshoz.",
+		"modeTooltip": "Témamód: {{mode}}. Kattintson a módváltáshoz."
+	},
+	"nav": {
+		"home": "Kezdőlap",
+		"myWork": "Saját munkám",
+		"administration": "Adminisztráció",
+		"globalRoles": "Globális szerepkörök",
+		"users": "Felhasználók",
+		"plugins": "Bővítmények",
+		"allProjects": "Összes projekt",
+		"project": "Projekt",
+		"agents": "Agentek",
+		"environments": "Environmentek",
+		"conversations": "Beszélgetések",
+		"automation": "Automatizálás",
+		"team": "Csapat",
+		"settings": "Beállítások",
+		"changelog": "Újdonságok",
+		"activity": "Tevékenység",
+		"serviceAccounts": "Szolgáltatásfiókok",
+		"initiatives": "Kezdeményezések"
+	},
+	"projectSwitcher": {
+		"projects": "Projektek",
+		"yourProjects": "Saját projektek",
+		"noProjectsYet": "Még nincs projekt",
+		"newProject": "Új projekt",
+		"loadingMore": "További elemek betöltése…"
+	},
+	"interactions": {
+		"title": "Interakciók",
+		"timeline": "Idővonal",
+		"productBacklog": "Termékbacklog",
+		"plannedSprints": "Sprinttervezetek",
+		"completedSprints": "Befejezett sprintek",
+		"pinned": "Rögzített",
+		"pin": "Rögzítés: {{name}}",
+		"pinOptions": "Beállítások ehhez: {{name}}",
+		"moveUp": "Mozgatás felfelé",
+		"moveDown": "Mozgatás lefelé",
+		"unpin": "Rögzítés feloldása"
+	},
+	"docs": {
+		"documentation": "Dokumentáció",
+		"noDocumentsYet": "Még nincs dokumentum",
+		"emptyFolder": "Üres mappa",
+		"add": "Hozzáadás",
+		"newDocument": "Új dokumentum",
+		"newFolder": "Új mappa",
+		"newFolderDefaultName": "Új mappa",
+		"newSubfolder": "Új almappa",
+		"rename": "Átnevezés",
+		"delete": "Törlés",
+		"untitled": "Névtelen",
+		"errors": {
+			"titleInvalid": "Ez a cím nem érvényes.",
+			"folderNameInvalid": "Ez a mappanév nem érvényes.",
+			"renameFailed": "Az átnevezés nem sikerült. Próbálja újra.",
+			"moveIntoSelf": "Egy mappa nem helyezhető át önmagába vagy valamelyik almappájába.",
+			"moveFailed": "Az elemet nem sikerült áthelyezni. Próbálja újra."
+		},
+		"moveToTop": "Áthelyezés a legfelső szintre"
+	},
+	"notifications": {
+		"title": "Értesítések",
+		"empty": "Még nincs értesítés",
+		"loadingMore": "Betöltés…",
+		"markAllAsRead": "Összes megjelölése olvasottként",
+		"muteSound": "Értesítési hang némítása",
+		"unmuteSound": "Értesítési hang visszakapcsolása",
+		"text": {
+			"assigned": "{{actor}} Önhöz rendelte a(z) #{{taskNumber}} feladatot – {{taskTitle}}",
+			"mentioned": "{{actor}} megemlítette Önt itt: #{{taskNumber}} – {{taskTitle}}",
+			"question": "{{actor}} kérdést tett fel Önnek itt: {{title}}",
+			"mentionedInDoc": "{{actor}} megemlítette Önt a következő dokumentumban: {{title}}",
+			"automation": "Automatizálás: {{message}} (#{{taskNumber}} – {{taskTitle}})"
+		},
+		"untitledConversation": "Névtelen beszélgetés",
+		"globalChat": "Globális csevegés",
+		"untitledDocument": "Névtelen dokumentum",
+		"markRead": "Megjelölés olvasottként",
+		"settings": "Értesítési beállítások",
+		"caughtUp": "Nincs több olvasnivaló",
+		"loadError": "Az értesítéseket nem sikerült betölteni.",
+		"retry": "Újra",
+		"dndOn": "A Ne zavarjanak mód be van kapcsolva",
+		"filter": {
+			"label": "Megjelenítés",
+			"all": "Összes",
+			"unread": "Olvasatlan"
+		},
+		"group": {
+			"today": "Ma",
+			"yesterday": "Tegnap",
+			"earlier": "Korábban"
+		},
+		"push": {
+			"prompt": "Kapjon értesítést akkor is, ha a Paca be van zárva.",
+			"enable": "Bekapcsolás",
+			"dismiss": "Most nem"
+		}
+	},
+	"userMenu": {
+		"signIn": "Bejelentkezés",
+		"myProfile": "Fiók",
+		"apiKeys": "API-kulcsok",
+		"logOut": "Kijelentkezés",
+		"loggingOut": "Kijelentkezés…",
+		"sendFeedback": "Visszajelzés küldése"
+	},
+	"search": {
+		"button": "Keresés",
+		"dialogTitle": "Keresés",
+		"dialogDescription": "Keressen az Ön számára elérhető projektek, feladatok és személyek között.",
+		"inputPlaceholder": "Projektek, feladatok, személyek keresése…",
+		"hint": "Gépeljen a projektek, feladatok és csapattársak közötti kereséshez. Egy feladatkulcs (például ABC-12) megadásával közvetlenül a feladatra ugorhat.",
+		"searching": "Keresés…",
+		"empty": "Nincs találat erre: „{{query}}”",
+		"error": "A keresés nem sikerült. Próbálja újra.",
+		"groups": {
+			"projects": "Projektek",
+			"tasks": "Feladatok",
+			"people": "Személyek"
+		}
+	}
+}

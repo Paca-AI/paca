@@ -1,0 +1,56 @@
+{
+	"marketplace": {
+		"loading": "Marketplace betöltése...",
+		"searchPlaceholder": "Bővítmények keresése",
+		"empty": "Nem található bővítmény a marketplace-en.",
+		"card": {
+			"installed": "Telepítve",
+			"updateAvailable": "Frissítés érhető el",
+			"source": "Forráskód",
+			"official": "Hivatalos Paca-bővítmény",
+			"upgrading": "Frissítés...",
+			"upgradeTo": "Frissítés erre: {{version}}",
+			"uninstalling": "Eltávolítás...",
+			"uninstall": "Eltávolítás",
+			"installing": "Telepítés...",
+			"install": "Telepítés",
+			"features": {
+				"backend": "Backend",
+				"frontend": "Frontend",
+				"migrations": "Migrációk",
+				"mcp": "MCP",
+				"skills": "Skillek"
+			},
+			"errors": {
+				"incompatibleHostVersion": "Ehhez a bővítményhez legalább {{required}} verziójú Paca szükséges – a jelenleg futó verzió: {{current}}.",
+				"incompatibleHostVersionGeneric": "Ehhez a bővítményhez a jelenleg futónál újabb Paca-verzió szükséges.",
+				"alreadyUpToDate": "Ez a bővítmény már naprakész.",
+				"downgradeNotAllowed": "A már telepítettnél régebbi verzió nem telepíthető.",
+				"notFound": "Ez a bővítmény már nem érhető el a marketplace-en.",
+				"nameTaken": "Már telepítve van egy ilyen nevű bővítmény.",
+				"generic": "Hiba történt. Próbálja újra."
+			},
+			"legacyPermissions": {
+				"badge": "Régi jogosultságokat használ",
+				"description": "Ez a bővítmény még a régi, requirePermissions alapú jogosultsági modellt használja. Továbbra is működik, de nem telepíthető újra és nem frissíthető, amíg a szerzője közzé nem tesz egy requireActions alapú verziót."
+			}
+		}
+	},
+	"preferences": {
+		"empty": "Nincs telepítve bővítési ponttal rendelkező bővítmény.",
+		"actions": {
+			"show": "Megjelenítés",
+			"hide": "Elrejtés"
+		},
+		"extensionPoints": {
+			"sidebarGeneral": "Oldalsáv – Általános",
+			"sidebarProject": "Oldalsáv – Projekt",
+			"taskDetail": "Feladat részletei",
+			"projectSettingsTab": "Projektbeállítások lapja",
+			"customView": "Egyéni nézet",
+			"projectPage": "Projektoldal",
+			"adminPage": "Adminisztrációs oldal",
+			"userSettingsTab": "Felhasználói beállítások lapja"
+		}
+	}
+}

@@ -1,0 +1,273 @@
+{
+	"title": "Fájlok",
+	"nav": {
+		"files": "Fájlok",
+		"recent": "Legutóbbiak",
+		"starred": "Csillagozott",
+		"trash": "Lomtár"
+	},
+	"roots": {
+		"general": "Általános",
+		"empty": "Még egyetlen fájlhoz sincs hozzáférése.",
+		"emptyHint": "Itt jelennek meg mappaként azoknak a projekteknek a fájljai, amelyeket olvashat."
+	},
+	"header": {
+		"new": "Új",
+		"newFolder": "Új mappa",
+		"uploadFile": "Fájl feltöltése",
+		"uploadFolder": "Mappa feltöltése",
+		"search": "Keresés itt: {{where}}",
+		"view": {
+			"grid": "Rácsnézet",
+			"list": "Listanézet"
+		},
+		"typeFilter": "Típus",
+		"allTypes": "Minden típus",
+		"newDocument": "Új dokumentum",
+		"untitledDocument": "Névtelen"
+	},
+	"types": {
+		"document": "Dokumentumok",
+		"spreadsheet": "Táblázatok",
+		"presentation": "Bemutatók",
+		"pdf": "PDF-fájlok",
+		"image": "Képek",
+		"video": "Videók",
+		"audio": "Hangfájlok",
+		"archive": "Tömörített fájlok"
+	},
+	"kinds": {
+		"folder": "Mappa",
+		"image": "Kép",
+		"video": "Videó",
+		"audio": "Hangfájl",
+		"pdf": "PDF",
+		"document": "Dokumentum",
+		"spreadsheet": "Táblázat",
+		"presentation": "Bemutató",
+		"archive": "Tömörített fájl",
+		"code": "Kód",
+		"text": "Szöveg",
+		"other": "Fájl"
+	},
+	"columns": {
+		"name": "Név",
+		"owner": "Tulajdonos",
+		"modified": "Utoljára módosítva",
+		"size": "Méret",
+		"location": "Hely",
+		"trashed": "Lomtárba helyezés dátuma"
+	},
+	"sections": {
+		"folders": "Mappák",
+		"files": "Fájlok"
+	},
+	"sectionTitle": {
+		"recent": "Legutóbbiak",
+		"starred": "Csillagozott",
+		"trash": "Lomtár"
+	},
+	"empty": {
+		"folder": "Ez a mappa üres",
+		"folderHint": "Húzzon ide fájlokat, vagy adjon hozzá az „Új” gombbal.",
+		"search": "Nincs a keresésnek megfelelő fájl",
+		"recent": "Nincs nemrég megnyitott fájl",
+		"recentHint": "Itt jelennek meg azok a fájlok, amelyeknek megnyitotta az előnézetét, vagy amelyeket letöltött.",
+		"starred": "Még nincs csillagozott elem",
+		"starredHint": "Csillagozza meg a fájlokat és mappákat, hogy gyorsan megtalálja őket.",
+		"trash": "A lomtár üres",
+		"trashHint": "Az elemek 30 napig maradnak itt, utána véglegesen törlődnek."
+	},
+	"actions": {
+		"open": "Megnyitás",
+		"preview": "Előnézet",
+		"download": "Letöltés",
+		"star": "Hozzáadás a csillagozottakhoz",
+		"unstar": "Eltávolítás a csillagozottak közül",
+		"rename": "Átnevezés",
+		"move": "Áthelyezés…",
+		"details": "Részletek",
+		"trash": "Áthelyezés a lomtárba",
+		"delete": "Törlés",
+		"restore": "Visszaállítás",
+		"deleteForever": "Végleges törlés",
+		"more": "További műveletek",
+		"openDocument": "Dokumentum megnyitása"
+	},
+	"system": {
+		"task_attachments": "A projekt feladataihoz csatolt fájlok.",
+		"task": "A feladat mellékletei.",
+		"docs": "A projekt dokumentumaiba ágyazott fájlok.",
+		"annotations": "Oldalakhoz fűzött hozzászólások képernyőképei."
+	},
+	"dialogs": {
+		"newFolder": {
+			"title": "Új mappa",
+			"label": "Mappa neve",
+			"default": "Névtelen mappa",
+			"create": "Létrehozás"
+		},
+		"rename": {
+			"title": "Átnevezés",
+			"label": "Név",
+			"save": "Mentés"
+		},
+		"move": {
+			"title": "Áthelyezés: {{name}}",
+			"titleMany": "{{count}} elem áthelyezése",
+			"here": "Áthelyezés ide",
+			"noFolders": "Itt nincs mappa"
+		},
+		"deleteForever": {
+			"title": "Véglegesen törli?",
+			"body": "A(z) {{name}} véglegesen törlődik. Ez a művelet nem vonható vissza.",
+			"bodyMany": "{{count}} elem véglegesen törlődik. Ez a művelet nem vonható vissza.",
+			"confirm": "Végleges törlés"
+		},
+		"cancel": "Mégse",
+		"deleteManaged": {
+			"title": "Véglegesen törli?",
+			"confirm": "Törlés",
+			"taskAttachment": "A(z) {{name}} egy feladathoz van csatolva. A törléssel a feladatból is eltűnik, és ez nem vonható vissza.",
+			"doc": "A(z) {{name}} egy dokumentumban szerepel. A törléssel véglegesen eltűnik, a dokumentumban pedig hibás fájl jelenik meg a helyén. Ez a művelet nem vonható vissza.",
+			"annotation": "A(z) {{name}} egy oldalhoz fűzött hozzászólás képernyőképe. A törléssel véglegesen eltűnik a hozzászólásból és minden feladatból, amelyhez csatolva van. Ez a művelet nem vonható vissza.",
+			"many": "A kijelölt fájlok közül {{count}} feladatban, dokumentumban vagy oldalhoz fűzött hozzászólásban szerepel. A törléssel onnan is véglegesen eltűnnek. Ez a művelet nem vonható vissza."
+		}
+	},
+	"details": {
+		"title": "Részletek",
+		"type": "Típus",
+		"size": "Méret",
+		"owner": "Tulajdonos",
+		"created": "Létrehozva",
+		"modified": "Módosítva",
+		"location": "Hely",
+		"source": "Forrás",
+		"unknownOwner": "Ismeretlen"
+	},
+	"source": {
+		"upload": "Feltöltés",
+		"task_attachment": "Feladat melléklete",
+		"doc": "Dokumentumfájl",
+		"annotation": "Megjegyzés képernyőképe"
+	},
+	"upload": {
+		"uploading": "{{count}} elem feltöltése",
+		"uploading_other": "{{count}} elem feltöltése",
+		"done": "A feltöltések elkészültek",
+		"failed": "{{count}} sikertelen",
+		"cancel": "Mégse",
+		"dropHere": "Engedje el a feltöltéshez ide: {{where}}",
+		"error": "A feltöltés nem sikerült"
+	},
+	"preview": {
+		"loading": "Előnézet betöltése…",
+		"tooLarge": "Ez a fájl túl nagy az előnézethez ({{size}}). A megnyitásához töltse le.",
+		"failed": "Az előnézetet nem sikerült betölteni.",
+		"download": "Letöltés",
+		"previous": "Előző fájl",
+		"next": "Következő fájl",
+		"close": "Bezárás"
+	},
+	"toast": {
+		"folderCreated": "Mappa létrehozva",
+		"renamed": "Átnevezve",
+		"moved": "Áthelyezve",
+		"movedMany": "{{count}} elem áthelyezve",
+		"trashed": "Áthelyezve a lomtárba",
+		"trashedMany": "{{count}} elem áthelyezve a lomtárba",
+		"restored": "Visszaállítva",
+		"deleted": "Törölve",
+		"starred": "Hozzáadva a csillagozottakhoz",
+		"unstarred": "Eltávolítva a csillagozottak közül",
+		"failed": "Hiba történt"
+	},
+	"errors": {
+		"FILE_NODE_NOT_FOUND": "Ez az elem már nem létezik.",
+		"FILE_NAME_INVALID": "A név nem lehet üres, és nem tartalmazhat perjelet.",
+		"FILE_NODE_LOCKED": "Ezt az elemet a Paca kezeli, ezért nem módosítható.",
+		"FILE_NOT_FOLDER": "Ez nem mappa.",
+		"FILE_NOT_FILE": "Ez nem fájl.",
+		"FILE_MOVE_INTO_SELF": "Mappa nem helyezhető át önmagába.",
+		"FILE_NODE_TRASHED": "Ez az elem a lomtárban van.",
+		"FILE_NODE_NOT_TRASHED": "Ez az elem nincs a lomtárban.",
+		"FILE_UPLOAD_INCOMPLETE": "A feltöltés nem fejeződött be.",
+		"FILE_TOO_LARGE": "Ez a fájl túl nagy a feltöltéshez.",
+		"FILE_TYPE_INVALID": "Ismeretlen fájltípusszűrő.",
+		"docOutsideDocumentation": "Dokumentum csak a Dokumentáción belül helyezhető át."
+	},
+	"noAccess": {
+		"title": "Ezeket a fájlokat nem tekintheti meg",
+		"body": "Kérjen hozzáférést a fájlokhoz a projekt egyik adminisztrátorától."
+	},
+	"selected": "{{count}} kijelölve",
+	"picker": {
+		"search": "Fájlok keresése",
+		"root": "Fájlok",
+		"empty": "Ebben a mappában nincs megfelelő fájl"
+	},
+	"filePanel": {
+		"tabs": {
+			"upload": "Feltöltés",
+			"files": "Fájlokból",
+			"embed": "Hivatkozás beágyazása"
+		},
+		"upload": {
+			"title": {
+				"image": "Kép feltöltése",
+				"video": "Videó feltöltése",
+				"audio": "Hangfájl feltöltése",
+				"file": "Fájl feltöltése"
+			},
+			"hint": "Húzza ide, vagy kattintson a kiválasztáshoz",
+			"uploading": "Feltöltés…",
+			"error": "A feltöltés nem sikerült. Próbálja újra."
+		},
+		"files": {
+			"hint": {
+				"image": "Válasszon képet a projekt fájljai közül",
+				"video": "Válasszon videót a projekt fájljai közül",
+				"audio": "Válasszon hangfájlt a projekt fájljai közül",
+				"file": "Válasszon fájlt a projekt fájljai közül"
+			}
+		},
+		"embed": {
+			"placeholder": "Illesszen be egy hivatkozást…",
+			"button": {
+				"image": "Kép beágyazása",
+				"video": "Videó beágyazása",
+				"audio": "Hang beágyazása",
+				"file": "Fájl beágyazása"
+			}
+		}
+	},
+	"docFolder": {
+		"actions": "Fájlműveletek",
+		"preview": "Előnézet",
+		"download": "Letöltés",
+		"details": "Részletek",
+		"showInFiles": "Megjelenítés a Fájlokban",
+		"moveTo": "Áthelyezés…",
+		"remove": "Áthelyezés a lomtárba",
+		"upload": "Fájl feltöltése",
+		"fromFiles": "Hozzáadás a projekt fájljaiból",
+		"pickTitle": "Projektfájl hozzáadása",
+		"pickHint": "Válassza ki a Fájlokból azt a fájlt, amelyet ebbe a mappába helyezne át. Egy fájl csak egy mappában lehet, ezért a jelenlegiből kikerül.",
+		"task": "Feladat",
+		"documents": "Ezekben a dokumentumokban szerepel",
+		"moveTitle": "Áthelyezés mappába",
+		"moveHint": "A fájl a kiválasztott mappába kerül.",
+		"root": "Dokumentáció",
+		"noSubfolders": "Nincs almappa",
+		"current": "Jelenlegi",
+		"moveHere": "Áthelyezés ide",
+		"toast": {
+			"failed": "Nem sikerült frissíteni a mappa fájljait",
+			"removed": "Áthelyezve a lomtárba",
+			"removedHint": "30 napon belül visszaállítható a Fájlok lomtárából.",
+			"moved": "Áthelyezve a mappába",
+			"added": "A fájl átkerült ebbe a mappába",
+			"uploaded": "Fájl feltöltve"
+		}
+	}
+}
