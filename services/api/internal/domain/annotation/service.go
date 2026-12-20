@@ -24,24 +24,24 @@ type Service interface {
 	ListForPortForward(ctx context.Context, projectID, environmentID, portForwardID uuid.UUID) ([]*PageAnnotation, error)
 	Create(ctx context.Context, projectID, environmentID, portForwardID uuid.UUID, in CreateAnnotationInput) (*PageAnnotation, error)
 	// Get returns a single annotation by ID, scoped only to projectID —
-	// backs the web app's comment detail page. Deliberately takes no
-	// environment/port-forward ID, mirroring how Resolve/Reopen/AddComment/
-	// CreateTaskFromAnnotation/CompleteScreenshotUpload/GetScreenshotURL
-	// below already scope by project+annotation alone.
+	// backs the project-level GetInProject route (used by MCP get_annotation).
 	Get(ctx context.Context, projectID, annotationID uuid.UUID) (*PageAnnotation, error)
+	// GetInPortForward returns a single annotation by ID only if it belongs
+	// to the given project, environment, and port forward.
+	GetInPortForward(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID) (*PageAnnotation, error)
 	// SearchInProject returns every annotation visible in projectID matching
 	// filter — see Repository.SearchInProject's own doc comment for why this
 	// exists alongside ListForPage/ListForPortForward.
 	SearchInProject(ctx context.Context, projectID uuid.UUID, filter SearchFilter) ([]*PageAnnotation, bool, error)
-	Resolve(ctx context.Context, projectID, annotationID, resolvedBy uuid.UUID) (*PageAnnotation, error)
-	Reopen(ctx context.Context, projectID, annotationID uuid.UUID) (*PageAnnotation, error)
-	AddComment(ctx context.Context, projectID, annotationID, createdBy uuid.UUID, body string) (*AnnotationComment, error)
+	Resolve(ctx context.Context, projectID, environmentID, portForwardID, annotationID, resolvedBy uuid.UUID) (*PageAnnotation, error)
+	Reopen(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID) (*PageAnnotation, error)
+	AddComment(ctx context.Context, projectID, environmentID, portForwardID, annotationID, createdBy uuid.UUID, body string) (*AnnotationComment, error)
 	// CreateTaskFromAnnotation creates a real task pre-filled from the
 	// annotation's comment + captured context, links the annotation's
 	// already-uploaded screenshot into the new task's attachments without
 	// re-uploading it, and sets PageAnnotation.TaskID. Returns
 	// ErrAnnotationAlreadyHasTask if one already exists.
-	CreateTaskFromAnnotation(ctx context.Context, projectID, annotationID uuid.UUID, in CreateTaskFromAnnotationInput) (*PageAnnotation, error)
+	CreateTaskFromAnnotation(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID, in CreateTaskFromAnnotationInput) (*PageAnnotation, error)
 
 	// InitiateScreenshotUpload returns a presigned PUT URL for an
 	// annotation's screenshot, called before Create (the file must exist
@@ -50,7 +50,7 @@ type Service interface {
 	// CompleteScreenshotUpload marks the presigned upload as finished and
 	// links the resulting file to annotationID. completedBy must match the
 	// file's own uploader (see ErrAnnotationScreenshotMismatch).
-	CompleteScreenshotUpload(ctx context.Context, projectID, annotationID, fileID, completedBy uuid.UUID) (*PageAnnotation, error)
+	CompleteScreenshotUpload(ctx context.Context, projectID, environmentID, portForwardID, annotationID, fileID, completedBy uuid.UUID) (*PageAnnotation, error)
 
 	// ResolvePortForward turns a raw host port into the project/
 	// environment/port-forward it currently belongs to, scoped to
@@ -60,7 +60,7 @@ type Service interface {
 	// GetScreenshotURL returns a short-lived presigned GET URL for
 	// annotationID's screenshot. Returns ErrAnnotationScreenshotNotUploaded
 	// if the annotation has no screenshot attached.
-	GetScreenshotURL(ctx context.Context, projectID, annotationID uuid.UUID) (string, error)
+	GetScreenshotURL(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID) (string, error)
 }
 
 // CreateAnnotationInput carries fields required to create a page
