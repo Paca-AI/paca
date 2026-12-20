@@ -342,6 +342,12 @@ These reads require platform-level `initiatives:read` grants. Project roles alon
 
 A note view holds one document (a note) instead of a folder of them: it is not part of the docs tree, so no path reaches it. A second document in the same view is refused (`DOC_NOTE_VIEW_TAKEN`).
 
+### 🤖 Agents and Configuration Bundles (4 tools)
+- `list_agents` - List the agents visible in a project (paged); returns the agent IDs `export_config_bundle` expects
+- `export_config_bundle` - Export agents as a `paca.config/v1` JSON bundle; configuration only, never secrets or API keys
+- `preview_config_bundle` - Validate a bundle and report schema, handle conflict, model availability, environment and parallelism errors, warnings for MCP servers, custom LLM endpoints and missing LLM keys, and required secrets without writing. Role assignability is checked at apply: an invalid or unassignable role can pass preview and is refused there
+- `apply_config_bundle` - Import a bundle in one transaction as new agents; `roleIds` is required and must be assignable by the caller (bundle roles are never mapped), `handleOverrides` resolves handle conflicts and `defaultEnvironmentId` is required for `provider_cli` agents
+
 ### 👥 Project Members (5 tools)
 - `list_project_members` - List the members of a project (paged)
 - `add_project_member` - Add a member to a project
