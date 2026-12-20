@@ -60,7 +60,7 @@ Feature: Service accounts
   Rule: Roles and access
 
     Scenario: A key is judged by the account's roles and an edit applies on the next request
-      Then a Deny from another role beats an Allow
+      Then a Deny limits only the role it is in
 
     Scenario: A service account works in a project only as a member
       Given the account is added with service_account_id

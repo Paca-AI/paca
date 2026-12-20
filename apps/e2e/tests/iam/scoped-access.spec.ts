@@ -23,6 +23,7 @@ import {
 	denyResourcePolicy,
 	newRunId,
 	projectRoleIdByName,
+	projectRoleStatements,
 	replaceMemberRoles,
 	type SeededAgent,
 } from "../helpers/e2e-api";
@@ -683,6 +684,7 @@ test.describe("Denying one agent and one environment narrows the lists", () => {
 			request,
 			projectId,
 			name("DENY_BOTH"),
+			...(await projectRoleStatements(request, projectId, [editorRole])),
 			...denyResourcePolicy(projectId, "agent", secretAgent.id, [
 				"agents:*",
 				"conversations:*",
@@ -692,7 +694,6 @@ test.describe("Denying one agent and one environment narrows the lists", () => {
 			]).statements,
 		);
 		await replaceMemberRoles(request, projectId, restricted.memberId, [
-			editorRole,
 			denyRole,
 		]);
 	});

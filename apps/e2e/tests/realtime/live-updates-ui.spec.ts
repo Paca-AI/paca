@@ -25,6 +25,7 @@ import {
 	createProject,
 	createUserWithProjectPermissions,
 	newRunId,
+	projectRoleStatements,
 	RESTRICTED_PASSWORD,
 	signIn,
 } from "../helpers/e2e-api";
@@ -199,7 +200,8 @@ test.describe("The page follows other people's changes", () => {
 		const a = await arrange(request, playwright);
 		const secretTitle = name("secret");
 		const secret = await createTask(request, a.projectId, secretTitle);
-		// Deny on top of the member's role: a second role attached to them.
+		// A Deny limits only its own role: one role with what the member's grants
+		// plus the Deny, in place of it.
 		const denyRole = await request.post(
 			`${API_URL}/projects/${a.projectId}/roles`,
 			{
@@ -209,6 +211,9 @@ test.describe("The page follows other people's changes", () => {
 					policy: {
 						version: "2026-10-01",
 						statements: [
+							...(await projectRoleStatements(request, a.projectId, [
+								a.roleId,
+							])),
 							{
 								effect: "Deny",
 								actions: ["tasks:read"],
@@ -224,7 +229,7 @@ test.describe("The page follows other people's changes", () => {
 		const put = await request.put(
 			`${API_URL}/projects/${a.projectId}/members/${a.memberId}/roles`,
 			{
-				data: { role_ids: [a.roleId, denyRoleId] },
+				data: { role_ids: [denyRoleId] },
 			},
 		);
 		expect(put.ok(), await put.text()).toBeTruthy();

@@ -438,8 +438,8 @@ test.describe("Environment cards", () => {
 		);
 
 		// An environment is restricted by a role: this member's roles allow
-		// environments.read everywhere, and one more role denies every
-		// environments action on the locked one. Deny always wins.
+		// environments.read everywhere, and the same role denies every
+		// environments action on the locked one.
 		const username = `${PREFIX}MEMBER_${RUN_ID}`;
 		const { memberId, roleId } = await createUserWithProjectPermissions(
 			request,

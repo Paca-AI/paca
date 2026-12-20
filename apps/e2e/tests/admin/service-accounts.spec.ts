@@ -256,8 +256,9 @@ test.describe("Service accounts: API keys", () => {
 			`${API_URL}/admin/service-accounts/${account.id}/api-keys`,
 		);
 		expect(
-			((await used.json()).data.items as Array<{ last_used_at: string | null }>)[0]
-				.last_used_at,
+			(
+				(await used.json()).data.items as Array<{ last_used_at: string | null }>
+			)[0].last_used_at,
 		).not.toBeNull();
 	});
 
@@ -290,7 +291,9 @@ test.describe("Service accounts: API keys", () => {
 				`${API_URL}/admin/service-accounts/${account.id}/api-keys`,
 			);
 			expect(
-				((await listed.json()).data.items as Array<{ id: string }>).map((k) => k.id),
+				((await listed.json()).data.items as Array<{ id: string }>).map(
+					(k) => k.id,
+				),
 			).toEqual([second.id]);
 		} finally {
 			await firstApi.dispose();
@@ -452,13 +455,22 @@ test.describe("Service accounts: roles and access", () => {
 			);
 			expect(listed?.roles.map((r) => r.name)).toEqual([reader.name]);
 
-			// An explicit Deny from another role beats the Allow.
+			// A Deny in another role takes nothing away.
 			const denier = await createGlobalRole(
 				request,
 				name("ROLE_DENY"),
 				policyOf(deny(["roles:read"], ["*"])),
 			);
 			await putServiceAccountRoles(request, account.id, [reader.id, denier.id]);
+			expect(await rolesReadStatus(api)).toBe(200);
+
+			// In the role that allows it, it does.
+			const limited = await createGlobalRole(
+				request,
+				name("ROLE_LIMITED"),
+				policyOf(allow(["roles:read"], ["*"]), deny(["roles:read"], ["*"])),
+			);
+			await putServiceAccountRoles(request, account.id, [limited.id]);
 			expect(await rolesReadStatus(api)).toBe(403);
 
 			await putServiceAccountRoles(request, account.id, []);

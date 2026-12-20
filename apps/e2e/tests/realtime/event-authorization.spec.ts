@@ -641,7 +641,7 @@ test.describe("Task events", () => {
 		expect(probe.eventsAbout(other, since)).toEqual([]);
 	});
 
-	test("combine roles: an Allow from one role and a Deny from another", async ({
+	test("combine roles: a Deny holds back only what its own role allows", async ({
 		request,
 		playwright,
 	}) => {
@@ -668,17 +668,43 @@ test.describe("Task events", () => {
 			name("bob"),
 			[allowRole, denyRole],
 		);
+		// Carol holds the same Allow and Deny in one role.
+		const oneRole = await projectRoleFrom(
+			request,
+			projectId,
+			name("one"),
+			readAll(projectId, "tasks"),
+			deny(["tasks:read"], [`${res(projectId)}/task/${b}`]),
+		);
+		const carol = await createMember(
+			request,
+			playwright,
+			projectId,
+			name("carol"),
+			[oneRole],
+		);
 		const { probe } = await connectAs(playwright, bob.username, projectId);
+		const { probe: limited } = await connectAs(
+			playwright,
+			carol.username,
+			projectId,
+		);
 		const admin = await adminProbe(request, projectId);
 
 		const since = Date.now();
 		await patchTask(request, projectId, b, name("x"));
 		await patchTask(request, projectId, a, name("y"));
+		// Bob's other role gives him what the Deny takes from its own.
+		for (const task of [a, b]) {
+			await expect
+				.poll(() => probe.eventsAbout(task, since).length)
+				.toBeGreaterThan(0);
+		}
 		await expect
-			.poll(() => probe.eventsAbout(a, since).length)
+			.poll(() => limited.eventsAbout(a, since).length)
 			.toBeGreaterThan(0);
 		await afterControl(admin, b, since);
-		expect(probe.eventsAbout(b, since)).toEqual([]);
+		expect(limited.eventsAbout(b, since)).toEqual([]);
 	});
 
 	test("union two roles that each allow a different sprint", async ({

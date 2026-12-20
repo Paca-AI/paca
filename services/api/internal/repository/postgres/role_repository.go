@@ -611,6 +611,11 @@ func (r *RoleRepository) DefaultRole(ctx context.Context) (iam.Grant, error) {
 // AccountRoleIDs returns the platform-wide roles attached to the account. An
 // account that does not exist has none.
 func (r *RoleRepository) AccountRoleIDs(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+	// Deleting a user leaves their attachments behind, so check the account.
+	live, err := r.exists(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id = $1::uuid AND deleted_at IS NULL)`, accountID)
+	if err != nil || !live {
+		return nil, err
+	}
 	return r.attachedIDs(ctx, accountID, nil)
 }
 

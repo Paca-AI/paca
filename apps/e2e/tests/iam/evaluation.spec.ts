@@ -26,6 +26,8 @@ import {
 	createProjectAgent,
 	newRunId,
 	projectRoleIdByName,
+	projectRoleStatements,
+	replaceMemberRoles,
 } from "../helpers/e2e-api";
 import {
 	allow,
@@ -168,7 +170,7 @@ test.describe("Evaluating a request", () => {
 		});
 	});
 
-	test("An explicit Deny wins over an Allow in the same role and in another role", async ({
+	test("An explicit Deny wins inside its role and takes nothing from another role", async ({
 		request,
 		playwright,
 	}) => {
@@ -178,6 +180,7 @@ test.describe("Evaluating a request", () => {
 			request,
 			projectId,
 			name("NOWRITES"),
+			...(await projectRoleStatements(request, projectId, [editor])),
 			deny(["tasks:write", "tasks:delete"], [`project/${projectId}/*`]),
 		);
 		const member = await createMember(
@@ -185,11 +188,11 @@ test.describe("Evaluating a request", () => {
 			playwright,
 			projectId,
 			name("DENIED"),
-			[editor, noTaskWrites],
+			[noTaskWrites],
 		);
 
 		await asUser(playwright, member.username, async (api) => {
-			// The Editor role allows both actions, the Deny role takes them away.
+			// The role allows both actions as Editor does, and its Deny takes them away.
 			expect((await postTask(api, projectId, "Created")).status()).toBe(403);
 			expect(
 				(
@@ -211,9 +214,18 @@ test.describe("Evaluating a request", () => {
 				(await postDoc(api, projectId, "Docs still writable")).status(),
 			).toBe(201);
 		});
+
+		// The Editor role next to it gives the writes back.
+		await replaceMemberRoles(request, projectId, member.memberId, [
+			noTaskWrites,
+			editor,
+		]);
+		await asUser(playwright, member.username, async (api) => {
+			expect((await postTask(api, projectId, "Created")).status()).toBe(201);
+		});
 	});
 
-	test("A Deny beats the project Admin's full access, but only where it points", async ({
+	test("A Deny beats the full access of its own role, but only where it points", async ({
 		request,
 		playwright,
 	}) => {
@@ -224,6 +236,7 @@ test.describe("Evaluating a request", () => {
 			request,
 			projectId,
 			name("NOTASKS"),
+			...(await projectRoleStatements(request, projectId, [admin])),
 			deny(["tasks:read", "tasks:write"], [`project/${projectId}/task/*`]),
 		);
 		const member = await createMember(
@@ -231,7 +244,7 @@ test.describe("Evaluating a request", () => {
 			playwright,
 			projectId,
 			name("ADMINDENIED"),
-			[admin, noTasks],
+			[noTasks],
 		);
 
 		await asUser(playwright, member.username, async (api) => {
@@ -521,14 +534,15 @@ test.describe("An agent is judged by its own roles", () => {
 			expect(await probe(api)).toEqual([200, 403]);
 		});
 
-		// With a Deny on tasks next to Admin, it reads nothing.
+		// With a Deny on tasks in its full-access role, it reads nothing.
 		const noTasks = await projectRoleFrom(
 			request,
 			projectId,
 			name("AGENT_NOTASKS"),
+			...(await projectRoleStatements(request, projectId, [adminRole])),
 			deny(["tasks:*"], [`project/${projectId}/task/*`]),
 		);
-		await putMemberRoles(request, projectId, memberId, [adminRole, noTasks]);
+		await putMemberRoles(request, projectId, memberId, [noTasks]);
 		await asAgent(playwright, key, async (api) => {
 			const page = await listTasks(api, projectId);
 			expect(page.status).toBe(200);

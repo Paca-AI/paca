@@ -48,7 +48,7 @@ Feature: The worked examples of the roles and policies guide work as written
 
   Rule: Restrict an agent
 
-    Scenario: The Deny role hides the agent from whoever holds it
+    Scenario: The role with the Deny hides the agent from whoever holds it
       Then the holder's agent list is empty and the agent's detail answers 403, while another member still sees it
 
     Scenario: The 'only these people' form denies everyone except the listed users

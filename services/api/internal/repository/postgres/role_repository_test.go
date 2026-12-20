@@ -521,6 +521,19 @@ func TestRoleRepository_TargetLookups(t *testing.T) {
 		t.Error("soft-deleted project must not exist")
 	}
 
+	// A deleted user keeps its attachments, but holds no roles.
+	role := fx.role(allowAllPolicy)
+	fx.attach(role, live, nil)
+	fx.attach(role, dead, nil)
+	for name, tc := range map[string]struct {
+		id   uuid.UUID
+		want int
+	}{"live user": {live, 1}, "soft-deleted user": {dead, 0}, "unknown user": {uuid.New(), 0}} {
+		if ids, err := repo.AccountRoleIDs(t.Context(), tc.id); err != nil || len(ids) != tc.want {
+			t.Errorf("roles of %s = %v err=%v, want %d", name, ids, err, tc.want)
+		}
+	}
+
 	// members
 	userMember := fx.member(p, live, false)
 	agentMember := fx.member(p, projectAgent, false)
