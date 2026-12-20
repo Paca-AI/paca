@@ -1,10 +1,8 @@
 name: mcp-pr-ci
 
+# Called by ci.yml, which decides from the changed files whether to run it.
 on:
-  pull_request:
-    paths:
-      - "apps/mcp/**"
-      - ".github/workflows/mcp-pr-ci.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:

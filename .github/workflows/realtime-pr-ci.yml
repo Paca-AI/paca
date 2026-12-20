@@ -1,12 +1,8 @@
 name: realtime-pr-ci
 
+# Called by ci.yml, which decides from the changed files whether to run it.
 on:
-  pull_request:
-    paths:
-      - "services/realtime/**"
-      # The merge stubs mirror this schema; a test compares them.
-      - "apps/web/src/components/shared/blocknote-schema.tsx"
-      - ".github/workflows/realtime-pr-ci.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:

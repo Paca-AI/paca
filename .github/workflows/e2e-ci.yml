@@ -1,10 +1,8 @@
 name: e2e-ci
 
+# Called by ci.yml, which decides from the changed files whether to run it.
 on:
-  pull_request:
-    paths:
-      - "apps/e2e/**"
-      - ".github/workflows/e2e-ci.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -1,10 +1,8 @@
 name: extension-pr-ci
 
+# Called by ci.yml, which decides from the changed files whether to run it.
 on:
-  pull_request:
-    paths:
-      - "apps/extension/**"
-      - ".github/workflows/extension-pr-ci.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:

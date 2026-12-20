@@ -1,23 +1,8 @@
 name: scripts-pr-ci
 
+# Called by ci.yml, which decides from the changed files whether to run it.
 on:
-  pull_request:
-    paths:
-      - "scripts/install.sh"
-      - "scripts/upgrade.sh"
-      - "scripts/install-paca-skills.sh"
-      - "scripts/migrate-storage.sh"
-      - "scripts/tests/test_external_valkey.py"
-      - "docs/guides/install-skills.md"
-      - "deploy/docker-compose.prod.yml"
-      - "deploy/caddy/Caddyfile"
-      - "deploy/caddy/Caddyfile.dev"
-      - "deploy/docker-compose.dev.yml"
-      - "scripts/tests/test_compose_remote_mcp.py"
-      - "deploy/helm/paca/files/Caddyfile"
-      - "scripts/tests/test_caddy_mcp_route.py"
-      - "scripts/tests/test_remote_mcp_scripts.py"
-      - ".github/workflows/scripts-pr-ci.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
