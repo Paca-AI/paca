@@ -197,6 +197,7 @@ Condition keys are *declared attributes* (`GET /roles/attribute-schema`). A key 
 | `task.status_id` | task | no | The task's status. |
 | `task.type_id` | task | no | The task's type. |
 | `task.assignee_id` | task | yes | The task's assignees (users or agents). |
+| `task.reporter_id` | task | no | The task's reporter (user or agent); absent when it has none. |
 | `view.sprint_id` | view | no | The sprint a view belongs to; absent for backlog and timeline views. |
 | `doc.folder_id` | doc | no | The document's folder. |
 | `doc.ancestor_folder_ids` | doc | yes | The folder and all its parents, so "in folder ABC" includes subfolders. |

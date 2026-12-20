@@ -149,9 +149,10 @@ func uuidField(body map[string]json.RawMessage, field, key string, attrs map[str
 }
 
 // TaskAttrs extracts the attributes a task create or update body sets:
-// task.sprint_id, task.status_id, task.type_id and task.assignee_id. The
-// request names assignees by project member id; members resolves them to the
-// principal ids policies compare against (principal.id).
+// task.sprint_id, task.status_id, task.type_id, task.reporter_id and
+// task.assignee_id. The request names the reporter and assignees by project
+// member id; members resolves them to the principal ids policies compare
+// against (principal.id).
 func TaskAttrs(members MemberPrincipalLookup) AttrExtractor {
 	return func(ctx context.Context, body map[string]json.RawMessage) (map[string][]string, error) {
 		attrs := map[string][]string{}
@@ -159,6 +160,24 @@ func TaskAttrs(members MemberPrincipalLookup) AttrExtractor {
 			if err := uuidField(body, field, key, attrs); err != nil {
 				return nil, err
 			}
+		}
+		if err := uuidField(body, "reporter_id", "task.reporter_id", attrs); err != nil {
+			return nil, err
+		}
+		if reporter := attrs["task.reporter_id"]; len(reporter) > 0 {
+			if members == nil {
+				return nil, apierr.New(apierr.CodeInternalError, "authorization not configured")
+			}
+			pid, err := members.MemberPrincipalID(ctx, uuid.MustParse(reporter[0]))
+			if errors.Is(err, taskdom.ErrTaskRefNotInProject) {
+				// The handler's answer for a member of another project, so a
+				// request cannot tell the two apart.
+				return nil, apierr.New(apierr.CodeBadRequest, "reporter_id must be a member of this project")
+			}
+			if err != nil {
+				return nil, err
+			}
+			attrs["task.reporter_id"] = []string{pid}
 		}
 		raw, ok := body["assignee_ids"]
 		if !ok {
@@ -182,6 +201,36 @@ func TaskAttrs(members MemberPrincipalLookup) AttrExtractor {
 			principals = append(principals, pid)
 		}
 		attrs["task.assignee_id"] = principals
+		return attrs, nil
+	}
+}
+
+// TaskCreateAttrs is TaskAttrs for a create, where a body that names no
+// reporter makes the caller the reporter, or nobody when the caller is not a
+// member of the project (see TaskHandler.CreateTask).
+func TaskCreateAttrs(members MemberPrincipalLookup) RequestAttrExtractor {
+	extract := TaskAttrs(members)
+	return func(r *http.Request, body map[string]json.RawMessage) (map[string][]string, error) {
+		attrs, err := extract(r.Context(), body)
+		// Without a member lookup the handler sets no default reporter either.
+		if err != nil || len(attrs["task.reporter_id"]) > 0 || members == nil {
+			return attrs, err
+		}
+		p, err := IAMPrincipalFrom(r)
+		if err != nil {
+			return nil, err
+		}
+		projectID, err := urlUUID(r, "projectId", "project")
+		if err != nil {
+			return nil, err
+		}
+		member, err := members.IsProjectMember(r.Context(), uuid.MustParse(projectID), p.ID)
+		if err != nil {
+			return nil, err
+		}
+		if member {
+			attrs["task.reporter_id"] = []string{p.ID}
+		}
 		return attrs, nil
 	}
 }
@@ -215,13 +264,28 @@ func (l MemberRepoLookup) MemberPrincipalID(ctx context.Context, memberID uuid.U
 	return m.AccountID.String(), nil
 }
 
+// IsProjectMember implements MemberPrincipalLookup.
+func (l MemberRepoLookup) IsProjectMember(ctx context.Context, projectID uuid.UUID, principalID string) (bool, error) {
+	accountID, err := uuid.Parse(principalID)
+	if err != nil {
+		return false, err
+	}
+	_, err = l.Repo.FindMember(ctx, projectID, accountID)
+	if errors.Is(err, projectdom.ErrMemberNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // MemberPrincipalLookup maps a project member id to the id of the account
 // (user, agent or service account) behind it, which is what a policy's
-// principal.id and task.assignee_id hold. An unknown member is an error: the
+// principal.id, task.assignee_id and task.reporter_id hold. An unknown member is an error: the
 // request names someone who does not exist, and the handler would reject it
 // too.
 type MemberPrincipalLookup interface {
 	MemberPrincipalID(ctx context.Context, memberID uuid.UUID) (string, error)
+	// IsProjectMember reports whether the account is an active member of the project.
+	IsProjectMember(ctx context.Context, projectID uuid.UUID, principalID string) (bool, error)
 }
 
 // ViewAttrs extracts the attribute a view create request sets: view.sprint_id.

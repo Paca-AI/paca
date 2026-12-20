@@ -24,6 +24,8 @@ func NewIAMAttributeLoaders(db *sqlx.DB) []iam.AttributeLoader {
 			// are per project, a category is not.
 			"task.status_category": "(SELECT category FROM task_statuses WHERE id = tasks.status_id)",
 			"task.type_id":         "task_type_id",
+			// The reporter is a project_members row too: see task.assignee_id.
+			"task.reporter_id": "(SELECT pm.account_id FROM project_members pm WHERE pm.id = tasks.reporter_id AND pm.deleted_at IS NULL)",
 		}, multi: map[string]string{
 			// Assignees are project_members rows; expose the member's
 			// account id so the value is comparable

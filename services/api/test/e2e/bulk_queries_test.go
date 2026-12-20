@@ -118,7 +118,7 @@ func TestE2EBulkQueries(t *testing.T) {
 
 	t.Run("batch attribute load matches single loads", func(t *testing.T) {
 		ids := []string{task("l1", map[string]any{"assignee_ids": []string{member}, "status_id": todoID}), task("l2", nil), uuid.NewString()}
-		keys := []string{"task.sprint_id", "task.status_id", "task.status_category", "task.type_id", "task.assignee_id"}
+		keys := []string{"task.sprint_id", "task.status_id", "task.status_category", "task.type_id", "task.reporter_id", "task.assignee_id"}
 		for _, l := range pgRepo.NewIAMAttributeLoaders(env.db) {
 			if l.Kind() != "task" {
 				continue
