@@ -1,0 +1,6 @@
+{
+	"pluginLoadFailedPrefix": "A(z)",
+	"pluginLoadFailedSuffix": "bővítmény betöltése nem sikerült",
+	"pluginNoPermissionTitle": "Nincs jogosultsága az oldal megtekintéséhez",
+	"pluginNoPermissionDescription": "Kérje meg a projekt egyik tulajdonosát vagy adminisztrátorát, hogy adjon hozzáférést ehhez: {{pluginName}}."
+}

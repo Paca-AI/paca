@@ -1,0 +1,261 @@
+{
+	"activityPane": {
+		"resize": "Tevékenységpanel átméretezése",
+		"title": "Tevékenység",
+		"actions": "Bejegyzés műveletei",
+		"empty": "Még nincs tevékenység",
+		"emptyComments": "Még nincs hozzászólás",
+		"showAllActivity": "Összes tevékenység megjelenítése",
+		"filter": {
+			"label": "Tevékenység szűrése",
+			"comments": "Hozzászólások",
+			"all": "Összes tevékenység"
+		},
+		"editingComment": "Hozzászólás szerkesztése...",
+		"cancel": "Mégse",
+		"sendHint": "Küldés: ⌘↵",
+		"systemActor": "Rendszer",
+		"editing": "Szerkesztés alatt",
+		"edit": "Szerkesztés",
+		"delete": "Törlés",
+		"viewDiff": "Eltérések megtekintése",
+		"revert": "Visszaállítás",
+		"errors": {
+			"revertFailed": "A visszaállítás nem sikerült. Próbálja újra."
+		}
+	},
+	"contentDiff": {
+		"emptyLine": "(üres sor)",
+		"noDifferences": "Nincs szöveges eltérés",
+		"diffTooLarge": "Az eltérés túl nagy az előnézethez ({{lines}} sor)",
+		"collapsedLines": "{{count}} változatlan sor elrejtve",
+		"changeDiff": "A módosítás eltérései",
+		"removed": "Eltávolítva",
+		"added": "Hozzáadva"
+	},
+	"home": {
+		"updateBanner": {
+			"title": "Frissítés érhető el",
+			"upstream": "Megjelent a Paca új verziója: {{version}}.",
+			"fork": "Elérhető a saját verziója: {{version}}.",
+			"current": "Jelenlegi verzió: {{version}}.",
+			"viewRelease": "Kiadás megtekintése",
+			"dismiss": "Elvetés"
+		},
+		"greeting": {
+			"morning": "Jó reggelt",
+			"afternoon": "Jó napot",
+			"evening": "Jó estét",
+			"fallbackName": "üdvözöljük"
+		},
+		"summary": {
+			"noneAssigned": "Nincs Önhöz rendelt feladat",
+			"assigned_one": "{{formatted}} Önhöz rendelt feladat",
+			"assigned_other": "{{formatted}} Önhöz rendelt feladat",
+			"overdue_one": "{{count}} lejárt",
+			"overdue_other": "{{count}} lejárt",
+			"dueThisWeek_one": "{{count}} esedékes a héten",
+			"dueThisWeek_other": "{{count}} esedékes a héten"
+		},
+		"hero": {
+			"subtitleEmpty": "A workspace készen áll. Hozzon létre egy projektet, hívja meg a csapatát, és kezdődhet a munka.",
+			"newProject": "Új projekt"
+		},
+		"stats": {
+			"projects": {
+				"label": "Projektek",
+				"subEmpty": "Még nincs projekt",
+				"subActive": "{{count}} aktív"
+			},
+			"openTasks": {
+				"label": "Nyitott feladatok",
+				"sub": "Az összes projektben",
+				"subAssigned_one": "{{formatted}} Önhöz rendelve",
+				"subAssigned_other": "{{formatted}} Önhöz rendelve"
+			},
+			"teamMembers": {
+				"label": "Csapattagok",
+				"sub": "Önt is beleértve"
+			},
+			"aiAgents": {
+				"label": "AI-agentek",
+				"sub": "Nincs beállítva",
+				"subActive": "{{count}} beállítva",
+				"setUp": "Beállítás"
+			},
+			"delta": "{{value}} ezen a héten",
+			"noChange": "Nincs változás ezen a héten",
+			"trendLabel_one": "{{label}} az elmúlt napban",
+			"trendLabel_other": "{{label}} az elmúlt {{count}} napban"
+		},
+		"myWork": {
+			"title": "Saját munkám",
+			"subtitle": "Minden Önhöz rendelt feladat az összes projektből, határidő szerint",
+			"groups": {
+				"overdue": "Lejárt",
+				"today": "Ma",
+				"thisWeek": "Ezen a héten",
+				"later": "Később",
+				"noDate": "Nincs határidő"
+			},
+			"projectFilterLabel": "Szűrés projekt szerint",
+			"allProjects": "Összes projekt"
+		},
+		"myTasks": {
+			"title": "Saját feladataim",
+			"subtitle": "Önhöz rendelt nyitott feladatok az összes projektből",
+			"emptyTitle": "Mindennel végzett",
+			"emptyDescription": "Jelenleg nincs Önhöz rendelt nyitott feladat.",
+			"loadError": "Nem sikerült betölteni a feladatait. Próbálja újra.",
+			"loadMore": "Továbbiak betöltése",
+			"loading": "Betöltés…",
+			"filterLabel": "Szűrés állapot szerint",
+			"filterAll": "Összes"
+		},
+		"dueSoon": {
+			"title": "Hamarosan esedékes",
+			"subtitle_one": "A következő napon belül esedékes feladatai",
+			"subtitle_other": "A következő {{count}} napban esedékes feladatai",
+			"empty": "Nincs hamarosan esedékes feladata.",
+			"overdue_one": "{{count}} napja lejárt",
+			"overdue_other": "{{count}} napja lejárt",
+			"today": "Ma esedékes",
+			"tomorrow": "Holnap esedékes",
+			"inDays_one": "{{count}} nap múlva esedékes",
+			"inDays_other": "{{count}} nap múlva esedékes"
+		},
+		"waitingTasks": {
+			"title": "Várakozó feladatok",
+			"description": "A legrégebben frissült nyitott feladatok az összes projektjéből",
+			"subtitle": "Utolsó tevékenység szerint rendezve",
+			"columns": "Oszlopok",
+			"showCount": "{{count}} megjelenítése",
+			"emptyTitle": "Semmi sem akadt el",
+			"emptyDescription": "Jelenleg egyetlen nyitott feladat sem várakozik senkire.",
+			"loadError": "Nem sikerült betölteni a várakozó feladatokat. Próbálja újra.",
+			"moreHidden": "További várakozó feladatok is vannak, amelyek nem láthatók"
+		},
+		"projectsSection": {
+			"title": "Projektek",
+			"countInWorkspace_one": "{{count}} projekt a workspace-en",
+			"countInWorkspace_other": "{{count}} projekt a workspace-en",
+			"newShort": "Új",
+			"newProjectCard": "Új projekt",
+			"loadMore": "További projektek betöltése",
+			"loadingMore": "Továbbiak betöltése…"
+		},
+		"projectCard": {
+			"noDescription": "Nincs leírás"
+		},
+		"gettingStarted": {
+			"title": "Első lépések",
+			"progress": "{{completed}} / {{total}}",
+			"subtitle": "Végezze el ezeket a lépéseket, hogy a Paca minden lehetőségét kihasználhassa.",
+			"steps": {
+				"createProject": {
+					"title": "Hozza létre első projektjét",
+					"description": "Állítson be egy scrumban táblát a csapat munkájának kezeléséhez."
+				},
+				"inviteTeam": {
+					"title": "Hívja meg a csapatát",
+					"description": "Vegyen fel emberi közreműködőket, és rendeljen hozzájuk szerepköröket."
+				},
+				"configureAgent": {
+					"title": "Állítson be egy AI-agentet",
+					"description": "Vonjon be egy AI-agentet, amely önállóan végzi el a feladatokat."
+				},
+				"runSprint": {
+					"title": "Futtassa le első sprintjét",
+					"description": "Vigye végig a feladatokat a Tervezés → Végrehajtás → Ellenőrzés → Igazítás cikluson."
+				}
+			}
+		},
+		"quickActions": {
+			"title": "Gyorsműveletek",
+			"newProject": {
+				"label": "Új projekt",
+				"description": "Scrumban tábla létrehozása"
+			},
+			"inviteTeam": {
+				"label": "Csapat meghívása",
+				"description": "Tagok vagy agentek hozzáadása"
+			},
+			"addAiAgent": {
+				"label": "AI-agent hozzáadása",
+				"description": "Automatizálás beállítása"
+			}
+		},
+		"about": {
+			"title": "Hogyan működik a Paca?",
+			"descriptionLead": "Egyesítse az emberi kreativitást és az AI gyorsaságát egy közös scrumban táblán. A feladatok a",
+			"workflow": "Tervezés → Végrehajtás → Ellenőrzés → Igazítás",
+			"descriptionTrail": "cikluson haladnak végig, és mindig átlátható, hogy ki – ember vagy AI – mit végzett el.",
+			"openSource": "Nyílt forráskódú · Apache-2.0"
+		},
+		"createDialog": {
+			"title": "Új projekt",
+			"description": "Hozzon létre scrumban projektet a csapatának. A létrehozás után meghívhat tagokat, és megadhatja a beállításokat.",
+			"nameLabel": "Projekt neve *",
+			"namePlaceholder": "pl. Platform v3",
+			"prefixLabel": "Feladatazonosító előtagja",
+			"prefixHint": "(pl. PACA)",
+			"prefixPlaceholder": "PROJ",
+			"prefixExampleLead": "A feladatok azonosítója:",
+			"descriptionLabel": "Leírás",
+			"optionalHint": "(nem kötelező)",
+			"descriptionPlaceholder": "Miről szól ez a projekt?",
+			"cancel": "Mégse",
+			"submit": "Projekt létrehozása",
+			"errors": {
+				"nameRequired": "A projekt nevének megadása kötelező.",
+				"nameTaken": "Már létezik ilyen nevű projekt.",
+				"nameInvalid": "A projekt neve üres vagy érvénytelen.",
+				"prefixTaken": "Ezt az előtagot már egy másik projekt használja.",
+				"prefixInvalid": "Az előtag 1–10 nagybetűből/számjegyből állhat (pl. PACA).",
+				"generic": "Hiba történt. Próbálja újra."
+			}
+		},
+		"legacyPluginsBanner": {
+			"title_one": "Egy bővítményt frissíteni kell",
+			"title_other": "Több bővítményt frissíteni kell",
+			"description_one": "A(z) {{names}} bővítmény még a régi requirePermissions jogosultsági modellt használja. Továbbra is működik, de nem telepíthető újra és nem frissíthető, amíg a szerzője ki nem ad egy requireActions modellt használó verziót.",
+			"description_other": "A következő bővítmények még a régi requirePermissions jogosultsági modellt használják: {{names}}. Továbbra is működnek, de nem telepíthetők újra és nem frissíthetők, amíg a szerzőik ki nem adnak requireActions modellt használó verziót.",
+			"manage": "Bővítmények kezelése",
+			"dismiss": "Elvetés"
+		}
+	},
+	"roleChange": {
+		"adding": "Hozzáadandó",
+		"removing": "Eltávolítandó",
+		"noChanges": "Még nincs módosítás. Fent jelölhet ki szerepköröket, vagy törölheti a kijelölésüket."
+	},
+	"roleBadge": {
+		"fullAccess": "Teljes hozzáférés",
+		"builtIn": "Beépített",
+		"default": "Alapértelmezett",
+		"current": "Jelenlegi",
+		"noDescription": "Nincs leírás",
+		"noRoles": "Nincs szerepkör",
+		"showMore": "További szerepkörök megjelenítése (+{{count}})",
+		"allRoles": "Összes szerepkör ({{count}})"
+	},
+	"roleSelect": {
+		"searchLabel": "Szerepkörök keresése",
+		"searchPlaceholder": "Szerepkörök keresése…",
+		"clearSearch": "Keresés törlése",
+		"noMatch": "Nincs a(z) „{{query}}” keresésnek megfelelő szerepkör",
+		"selectedCount": "Kiválasztva: {{count}}",
+		"minOne": "Legalább egy szerepkör megadása kötelező.",
+		"clear": "Kijelölés törlése",
+		"placeholder": "Szerepkörök kiválasztása"
+	},
+	"askQuestion": {
+		"otherPlaceholder": "Vagy írja be saját válaszát…",
+		"submit": "Válasz küldése",
+		"answered": "Az Ön válasza: {{answer}}"
+	},
+	"paneResize": {
+		"sidebar": "Oldalsáv átméretezése",
+		"taskColumn": "Feladatoszlop átméretezése"
+	}
+}

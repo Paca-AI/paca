@@ -1,0 +1,831 @@
+{
+	"agents": {
+		"searchPlaceholder": "Agentek keresése név vagy azonosító alapján…",
+		"header": {
+			"title": "Globális agentek",
+			"description": "Azoknak az AI-agenteknek a kezelése, amelyek a kezdőlapon és az adminisztrációs oldalakon csevegnek, és bármelyik projektbe meghívhatók.",
+			"newAgent": "Új agent"
+		},
+		"empty": {
+			"title": "Még nincs globális agent",
+			"description": "Hozzon létre egy globális agentet, hogy elérhető legyen a csevegésben, és meghívható legyen projektekbe.",
+			"createAgent": "Agent létrehozása"
+		},
+		"noPermission": {
+			"title": "Nincs jogosultsága az agentek megtekintéséhez",
+			"description": "A fenti gombbal továbbra is létrehozhat új agenteket."
+		}
+	},
+	"users": {
+		"header": {
+			"title": "Felhasználókezelés",
+			"description": "Felhasználói fiókok és a hozzájuk rendelt szerepkörök megtekintése és kezelése.",
+			"newUser": "Új felhasználó"
+		},
+		"stats": {
+			"userCount_one": "{{count}} felhasználó",
+			"userCount_other": "{{count}} felhasználó",
+			"inSystem": "a rendszerben",
+			"mustChangePassword": "felhasználónak jelszót kell cserélnie"
+		},
+		"empty": {
+			"title": "Nincs felhasználó",
+			"description": "Kezdésként hozza létre az első felhasználót.",
+			"createUser": "Felhasználó létrehozása"
+		},
+		"errors": {
+			"loadFailed": "Nem sikerült betölteni a felhasználókat",
+			"tryAgain": "Frissítse az oldalt, és próbálja újra."
+		},
+		"noPermission": {
+			"title": "Nincs jogosultsága a felhasználók megtekintéséhez",
+			"description": "A fenti gombbal továbbra is létrehozhat új felhasználókat."
+		},
+		"table": {
+			"columnUser": "Felhasználó",
+			"columnRole": "Szerepkör",
+			"columnCreated": "Létrehozva",
+			"pwdResetBadge": "jelszócsere",
+			"youBadge": "ön",
+			"noFullName": "—",
+			"resetPasswordAction": "Jelszó visszaállítása",
+			"editAction": "Felhasználó szerkesztése",
+			"changeRoleAction": "Szerepkör módosítása",
+			"deleteAction": "Felhasználó törlése",
+			"pwdResetHint": "A felhasználónak a következő bejelentkezéskor új jelszót kell megadnia",
+			"columnActions": "Műveletek",
+			"securityAction": "Biztonság"
+		},
+		"formDialog": {
+			"createdTitle": "Felhasználó létrehozva",
+			"createdDescriptionSuffix": "fiókja létrejött. Ossza meg az alábbi ideiglenes jelszót – a felhasználónak az első bejelentkezéskor meg kell változtatnia.",
+			"temporaryPasswordLabel": "Ideiglenes jelszó",
+			"hidePassword": "Jelszó elrejtése",
+			"showPassword": "Jelszó megjelenítése",
+			"copyPassword": "Jelszó másolása",
+			"passwordNotShownAgain": "Ez a jelszó többé nem jelenik meg. Másolja ki most.",
+			"done": "Kész",
+			"editTitle": "Felhasználó szerkesztése",
+			"createTitle": "Felhasználó létrehozása",
+			"editDescription": "A felhasználó megjelenített nevének és e-mail-címének módosítása.",
+			"createDescription": "A rendszer automatikusan létrehoz egy biztonságos ideiglenes jelszót. A felhasználónak az első bejelentkezéskor meg kell változtatnia.",
+			"roleStepDescription": "A(z) {{username}} felhasználó a következő szerepkörrel jött létre: {{role}}. Tartsa meg, vagy válasszon másikat.",
+			"stepIndicator": "{{step}} / {{total}}",
+			"usernameLabel": "Felhasználónév",
+			"usernamePlaceholder": "pl. kovacs.janos",
+			"fullNameLabel": "Teljes név",
+			"fullNamePlaceholder": "pl. Kovács János",
+			"emailLabel": "E-mail-cím",
+			"emailOptionalHint": "(nem kötelező – üdvözlő e-mailt küld a jelszó beállítására szolgáló hivatkozással)",
+			"emailPlaceholder": "pl. kovacs.janos@example.com",
+			"roleStep": {
+				"title": "Szerepkör"
+			},
+			"cancel": "Mégse",
+			"continue": "Folytatás",
+			"saving": "Mentés…",
+			"creating": "Létrehozás…",
+			"saveChanges": "Módosítások mentése",
+			"createUser": "Felhasználó létrehozása",
+			"errors": {
+				"fullNameRequired": "A teljes név megadása kötelező.",
+				"invalidEmail": "Adjon meg egy érvényes e-mail-címet.",
+				"usernameTaken": "Ez a felhasználónév már foglalt.",
+				"emailTaken": "Ez az e-mail-cím már használatban van.",
+				"userNotFound": "A felhasználó nem található. Lehet, hogy már törölték.",
+				"forbidden": "Nincs jogosultsága a művelet végrehajtásához.",
+				"noDefaultRole": "Nincs alapértelmezett szerepkör, amelyet az új fiók megkaphatna. Állítson be egyet a Globális szerepkörök oldalon, majd próbálja újra.",
+				"internalError": "Hiba történt a szerveren. Próbálja újra.",
+				"generic": "Hiba történt."
+			}
+		},
+		"roleDialog": {
+			"title": "Szerepkör módosítása",
+			"description": "Válasszon szerepkört a következő felhasználónak: {{username}}. A módosítás a felhasználó következő kérésétől érvényes.",
+			"assign": "Szerepkör hozzárendelése",
+			"assigning": "Hozzárendelés…",
+			"fullAccessWarning": "Ez a szerepkör teljes hozzáférést ad. Mindenre jogosít, a felhasználók és a szerepkörök kezelésére is.",
+			"selfWarning": "Ez a saját fiókja. A szerepkör módosításával elveszítheti a hozzáférését ehhez az oldalhoz.",
+			"errors": {
+				"roleNotFound": "Ez a szerepkör már nem létezik. Zárja be a párbeszédablakot, és próbálja újra."
+			}
+		},
+		"resetPasswordDialog": {
+			"title": "Jelszó visszaállítása",
+			"descriptionSuccessPrefix": "A(z)",
+			"descriptionSuccessSuffix": "felhasználó jelszava visszaállítva. Ossza meg az alábbi ideiglenes jelszót – többé nem jelenik meg.",
+			"descriptionConfirmPrefix": "A rendszer erős ideiglenes jelszót hoz létre ennek a felhasználónak:",
+			"descriptionConfirmSuffix": "A következő bejelentkezéskor meg kell változtatnia.",
+			"temporaryPasswordLabel": "Ideiglenes jelszó",
+			"hidePassword": "Jelszó elrejtése",
+			"showPassword": "Jelszó megjelenítése",
+			"copyPassword": "Jelszó másolása",
+			"notShownAgain": "⚠ Bezárás után ez a jelszó többé nem jelenik meg.",
+			"done": "Kész",
+			"cancel": "Mégse",
+			"resetting": "Visszaállítás…",
+			"resetButton": "Jelszó visszaállítása",
+			"errors": {
+				"userNotFound": "Ez a felhasználó már nem létezik.",
+				"forbidden": "Nincs jogosultsága a felhasználó jelszavának visszaállításához.",
+				"passwordLoginDisabled": "A jelszavas bejelentkezés ki van kapcsolva (csak SSO-bejelentkezés), ezért a felhasználó jelszava nem állítható vissza. A felhasználó egyszeri bejelentkezéssel (SSO) jelentkezik be.",
+				"internalError": "Hiba történt. Próbálja újra.",
+				"generic": "Hiba történt."
+			}
+		},
+		"deleteDialog": {
+			"title": "Felhasználó törlése",
+			"confirmTextPrefix": "Biztosan törli ezt a felhasználót:",
+			"confirmTextSuffix": "? A fiókja véglegesen törlődik.",
+			"cannotBeUndone": "Ez a művelet nem vonható vissza.",
+			"cancel": "Mégse",
+			"deleting": "Törlés…",
+			"confirmButton": "Felhasználó törlése",
+			"errors": {
+				"userNotFound": "Ez a felhasználó már nem létezik.",
+				"forbidden": "Nincs jogosultsága a felhasználó törléséhez.",
+				"internalError": "Hiba történt. Próbálja újra.",
+				"generic": "Hiba történt."
+			}
+		},
+		"filters": {
+			"searchPlaceholder": "Keresés név, felhasználónév vagy e-mail-cím alapján…",
+			"searchLabel": "Felhasználók keresése",
+			"roleLabel": "Szűrés szerepkör szerint",
+			"allRoles": "Összes szerepkör",
+			"clearSearch": "Keresés törlése",
+			"resultsCount": "Találatok: {{count}}",
+			"clearAll": "Szűrők törlése"
+		},
+		"noMatch": {
+			"title": "Nincs a feltételeknek megfelelő felhasználó",
+			"description": "Próbálkozzon más kereséssel vagy szerepkörszűrővel.",
+			"clear": "Szűrők törlése"
+		},
+		"security": {
+			"title": "Bejelentkezési védelem – {{name}}",
+			"description": "Itt szabályozhatja, honnan jelentkezhet be a felhasználó, és törölheti a kétlépcsős azonosítását.",
+			"ip": {
+				"label": "Engedélyezett IP-címek",
+				"hint": "Soronként egy IP-cím vagy CIDR-tartomány. Hagyja üresen, ha bármely címről engedélyezi a bejelentkezést. A jelszavas bejelentkezésre vonatkozik."
+			},
+			"mfa": {
+				"title": "Kétlépcsős azonosítás",
+				"description": "Ha a felhasználó az eszközét és a helyreállítási kódjait is elveszítette, törölje a beállítást, hogy újra beállíthassa.",
+				"reset": "Kétlépcsős azonosítás visszaállítása",
+				"confirmReset": "Igen, visszaállítom",
+				"resetDone": "A kétlépcsős azonosítás visszaállítva. A felhasználó a következő bejelentkezéskor újra beállíthatja.",
+				"resetFailed": "Nem sikerült visszaállítani a kétlépcsős azonosítást."
+			},
+			"cancel": "Mégse",
+			"save": "Mentés"
+		}
+	},
+	"globalRoles": {
+		"header": {
+			"title": "Globális szerepkörök",
+			"description": "A rendszerszintű szerepkörök és az általuk a felhasználóknak adott jogosultságok kezelése.",
+			"newRole": "Új szerepkör"
+		},
+		"stats": {
+			"roleCount_one": "{{count}} szerepkör",
+			"roleCount_other": "{{count}} szerepkör",
+			"defined": "definiálva",
+			"permissionGrants": "kiosztott jogosultság az összes szerepkörben"
+		},
+		"empty": {
+			"title": "Még nincs szerepkör definiálva",
+			"description": "A felhasználói jogosultságok kezeléséhez hozza létre az első szerepkört.",
+			"createRole": "Szerepkör létrehozása"
+		},
+		"errors": {
+			"loadFailed": "Nem sikerült betölteni a szerepköröket",
+			"tryAgain": "Frissítse az oldalt, és próbálja újra."
+		},
+		"noPermission": {
+			"title": "Nincs jogosultsága a szerepkörök megtekintéséhez",
+			"description": "A fenti gombbal továbbra is létrehozhat új szerepköröket."
+		},
+		"table": {
+			"columnName": "Név",
+			"columnDescription": "Leírás",
+			"columnDefault": "Alapértelmezett",
+			"noPermissionsAssigned": "Nincs hozzárendelt jogosultság",
+			"default": "Alapértelmezett",
+			"setDefaultAction": "Beállítás alapértelmezett szerepkörként",
+			"editAction": "Szerepkör szerkesztése",
+			"deleteAction": "Szerepkör törlése",
+			"deleteDefaultDisabled": "Az alapértelmezett szerepkör nem törölhető. Előbb tegyen alapértelmezetté egy másik szerepkört.",
+			"builtIn": "Beépített szerepkör",
+			"noDescription": "Nincs leírás"
+		},
+		"formDialog": {
+			"editTitle": "Szerepkör szerkesztése",
+			"createTitle": "Szerepkör létrehozása",
+			"editDescription": "A szerepkör nevének és jogosultságainak módosítása.",
+			"createDescription": "Új rendszerszintű szerepkör megadása és jogosultságainak beállítása.",
+			"roleNameLabel": "Szerepkör neve",
+			"roleNamePlaceholder": "pl. SECURITY_ADMIN",
+			"permissionsLabel": "Jogosultságok",
+			"enabledCount_one": "{{count}} engedélyezve",
+			"enabledCount_other": "{{count}} engedélyezve",
+			"cancel": "Mégse",
+			"saving": "Mentés…",
+			"saveChanges": "Módosítások mentése",
+			"createRole": "Szerepkör létrehozása"
+		},
+		"deleteDialog": {
+			"title": "Szerepkör törlése",
+			"confirmTextPrefix": "Biztosan törli ezt a szerepkört:",
+			"confirmTextSuffix": "? Ezzel a szerepkör összes felhasználói hozzárendelése is megszűnik.",
+			"cannotBeUndone": "Ez a művelet nem vonható vissza.",
+			"cancel": "Mégse",
+			"deleting": "Törlés…",
+			"confirmButton": "Szerepkör törlése",
+			"errors": {
+				"roleNotFound": "Ez a szerepkör már nem létezik.",
+				"isDefault": "Az alapértelmezett szerepkör nem törölhető. Előbb tegyen alapértelmezetté egy másik szerepkört.",
+				"forbidden": "Nincs jogosultsága a szerepkör törléséhez.",
+				"internalError": "Hiba történt. Próbálja újra.",
+				"generic": "Hiba történt."
+			}
+		},
+		"permissions": {
+			"globalRolesRead": {
+				"label": "Globális szerepkörök megtekintése",
+				"description": "A globális szerepkörök definícióinak megtekintése"
+			},
+			"globalRolesWrite": {
+				"label": "Globális szerepkörök módosítása",
+				"description": "Globális szerepkörök létrehozása és módosítása"
+			},
+			"globalRolesAssign": {
+				"label": "Globális szerepkörök hozzárendelése",
+				"description": "Globális szerepkörök hozzárendelése felhasználókhoz"
+			},
+			"usersRead": {
+				"label": "Felhasználók megtekintése",
+				"description": "A felhasználói profilok és a felhasználólista megtekintése"
+			},
+			"usersWrite": {
+				"label": "Felhasználók módosítása",
+				"description": "Felhasználói fiókok létrehozása és módosítása"
+			},
+			"usersDelete": {
+				"label": "Felhasználók törlése",
+				"description": "Felhasználói fiókok eltávolítása"
+			},
+			"projectsRead": {
+				"label": "Összes projekt megtekintése",
+				"description": "A workspace összes projektjének megtekintése"
+			},
+			"projectsCreate": {
+				"label": "Projektek létrehozása",
+				"description": "Új projektek létrehozása"
+			},
+			"projectsWrite": {
+				"label": "Projektek módosítása",
+				"description": "A projektek adatainak módosítása"
+			},
+			"projectsDelete": {
+				"label": "Projektek törlése",
+				"description": "Projektek végleges törlése"
+			},
+			"projectMembersRead": {
+				"label": "Projekttagok megtekintése",
+				"description": "Bármely projekt tagjainak megtekintése"
+			},
+			"projectMembersWrite": {
+				"label": "Projekttagok módosítása",
+				"description": "Tagok hozzáadása, eltávolítása és módosítása bármely projektben"
+			},
+			"projectRolesRead": {
+				"label": "Projektszerepkörök megtekintése",
+				"description": "A bármely projektben definiált szerepkörök megtekintése"
+			},
+			"projectRolesWrite": {
+				"label": "Projektszerepkörök módosítása",
+				"description": "Szerepkörök létrehozása és módosítása bármely projektben"
+			},
+			"settingsWrite": {
+				"label": "Workspace-beállítások módosítása",
+				"description": "A workspace logójának, faviconjának és elsődleges színének módosítása"
+			},
+			"settingsSsoWrite": {
+				"label": "SSO-szolgáltatók kezelése",
+				"description": "Azoknak az identity providereknek a beállítása, amelyekkel a felhasználók bejelentkezhetnek. Lehetővé teszi a más felhasználók nevében történő bejelentkezést, ezért kezelje teljes adminisztrátori hozzáférésként."
+			},
+			"agentsRead": {
+				"label": "Agentek megtekintése",
+				"description": "A workspace-szintű AI-agentek megtekintése"
+			},
+			"agentsWrite": {
+				"label": "Agentek kezelése",
+				"description": "Workspace-szintű AI-agentek létrehozása, szerkesztése és törlése"
+			},
+			"pluginsRead": {
+				"label": "Bővítmények megtekintése",
+				"description": "A telepített bővítmények megtekintése"
+			},
+			"pluginsWrite": {
+				"label": "Bővítmények kezelése",
+				"description": "Bővítmények telepítése, frissítése, engedélyezése és eltávolítása"
+			},
+			"serviceAccountsRead": {
+				"label": "Szolgáltatásfiókok megtekintése",
+				"description": "A szolgáltatásfiókok és API-kulcsaik megtekintése"
+			},
+			"serviceAccountsWrite": {
+				"label": "Szolgáltatásfiókok kezelése",
+				"description": "Szolgáltatásfiókok létrehozása, szerkesztése és törlése, valamint API-kulcsaik kiállítása és visszavonása"
+			},
+			"gitIdentitiesManage": {
+				"label": "Workspace-szintű Git-kapcsolatok kezelése",
+				"description": "A workspace összes projektje által használható GitHub Appok és hozzáférési tokenek hozzáadása és eltávolítása"
+			},
+			"settingsSecurityWrite": {
+				"label": "Bejelentkezési biztonság kezelése",
+				"description": "Annak beállítása, hogy kinek kötelező a kétlépcsős azonosítás, és mely IP-címekről lehet bejelentkezni, valamint más felhasználók kétlépcsős azonosításának visszaállítása. Ennek a védelemnek az eltávolítása egy fiókról a fiók átvételével egyenértékű, ezért kezelje teljes adminisztrátori hozzáférésként."
+			},
+			"initiativesRead": {
+				"label": "Kezdeményezések megtekintése",
+				"description": "A kezdeményezések megtekintése. A kapcsolt munkára továbbra is az egyes projektek jogosultságai érvényesek."
+			},
+			"initiativesWrite": {
+				"label": "Kezdeményezések kezelése",
+				"description": "Kezdeményezések létrehozása, szerkesztése és törlése, valamint munka kapcsolása hozzájuk"
+			}
+		},
+		"permissionGroups": {
+			"globalRoles": "Globális szerepkörök",
+			"users": "Felhasználók",
+			"agents": "AI-agentek",
+			"projects": "Projektek",
+			"plugins": "Bővítmények",
+			"settings": "Beállítások",
+			"serviceAccounts": "Szolgáltatásfiókok",
+			"git": "Git",
+			"initiatives": "Kezdeményezések"
+		},
+		"defaultDialog": {
+			"title": "Alapértelmezett szerepkör beállítása",
+			"description": "Az új felhasználók és az új globális agentek a(z) {{role}} szerepkörrel indulnak. A már meglévő fiókok megtartják a jelenlegi szerepkörüket.",
+			"fullAccessWarning": "Ez a szerepkör minden jogosultságot megad, így mostantól minden létrehozott fiók teljes hozzáféréssel indulna. Győződjön meg arról, hogy valóban ezt szeretné.",
+			"cancel": "Mégse",
+			"confirm": "Beállítás alapértelmezettként",
+			"confirming": "Mentés…",
+			"errors": {
+				"roleNotFound": "Ez a szerepkör már nem létezik.",
+				"forbidden": "Nincs jogosultsága az alapértelmezett szerepkör módosításához.",
+				"generic": "Hiba történt. Próbálja újra."
+			}
+		}
+	},
+	"rolePicker": {
+		"current": "Jelenlegi",
+		"fullAccess": "Teljes hozzáférés",
+		"loadFailed": "Nem sikerült betölteni a szerepköröket.",
+		"retry": "Újra",
+		"empty": "Még nincs létrehozott szerepkör.",
+		"default": "Alapértelmezett"
+	},
+	"plugins": {
+		"title": "Bővítménybeállítások",
+		"description": "A bővítménypanelek rendszerszintű sorrendjének és láthatóságának kezelése az összes felhasználó számára.",
+		"tabs": {
+			"marketplace": "Marketplace",
+			"layout": "Bővítési pontok elrendezése"
+		},
+		"marketplace": {
+			"title": "Marketplace",
+			"description": "Bővítmények telepítése és eltávolítása a nyilvános paca-plugins katalógusból."
+		},
+		"layout": {
+			"title": "Bővítési pontok elrendezése",
+			"description": "Húzással átrendezheti a bővítménypaneleket az egyes bővítési pontokon belül. A láthatóság kapcsolójával megjelenítheti vagy elrejtheti a paneleket az összes felhasználó számára."
+		}
+	},
+	"changelog": {
+		"title": "Újdonságok",
+		"description": "Kövesse a legújabb Paca-kiadások fejlesztéseit és kiemelt újdonságait.",
+		"current": "Jelenlegi verzió",
+		"error": "A változásnapló most nem tölthető be. Próbálja újra később.",
+		"empty": "Még nincs release notes."
+	},
+	"settings": {
+		"title": "Workspace beállításai",
+		"description": "A workspace arculata és bejelentkezési lehetőségei.",
+		"images": {
+			"title": "Logó és favicon",
+			"logo": {
+				"label": "Logó",
+				"change": "Logó cseréje",
+				"remove": "Logó eltávolítása",
+				"uploading": "Feltöltés…"
+			},
+			"favicon": {
+				"label": "Favicon",
+				"change": "Favicon cseréje",
+				"remove": "Favicon eltávolítása",
+				"uploading": "Feltöltés…"
+			},
+			"errors": {
+				"invalidType": "Válasszon PNG, JPEG, WEBP vagy GIF formátumú képet.",
+				"tooLarge": "A kép legfeljebb 5 MB méretű lehet.",
+				"uploadFailed": "Nem sikerült feltölteni a képet. Próbálja újra.",
+				"removeFailed": "Nem sikerült eltávolítani a képet. Próbálja újra."
+			}
+		},
+		"general": {
+			"title": "Általános",
+			"brandNameLabel": "Márkanév",
+			"brandNamePlaceholder": "Paca",
+			"colorsLabel": "Elsődleges szín",
+			"colorsDescription": "Válassza ki a gombokon és kiemeléseken az egész alkalmazásban használt kiemelőszínt – a világos és a sötét módhoz automatikusan igazodik.",
+			"colorPresets": {
+				"green": "Zöld",
+				"blue": "Kék",
+				"teal": "Kékeszöld",
+				"indigo": "Indigó",
+				"purple": "Lila",
+				"pink": "Rózsaszín",
+				"red": "Piros",
+				"orange": "Narancssárga"
+			},
+			"save": "Módosítások mentése",
+			"saved": "Mentve",
+			"errors": {
+				"updateFailed": "Nem sikerült menteni. Próbálja újra."
+			},
+			"feedbackLabel": "Visszajelzés",
+			"feedbackDescription": "A felhasználói menüben megjelenik a „Visszajelzés küldése”, a hibaképernyőkön pedig a „Hiba bejelentése” lehetőség; mindkettő előre kitöltött GitHub-hibajegyet nyit meg. Privát vagy saját üzemeltetésű példányoknál érdemes kikapcsolni."
+		},
+		"sso": {
+			"title": "Egyszeri bejelentkezés (SSO)",
+			"description": "A felhasználók OpenID Connect identity providerrel is bejelentkezhetnek, például a következőkkel: Google, Microsoft Entra ID, Okta vagy Keycloak.",
+			"add": "Szolgáltató hozzáadása",
+			"empty": "Még nincs SSO-szolgáltató. A felhasználók felhasználónévvel és jelszóval jelentkeznek be.",
+			"enabled": "Engedélyezve",
+			"disabled": "Letiltva",
+			"edit": "{{name}} szerkesztése",
+			"delete": "{{name}} törlése",
+			"copy": "Másolás",
+			"dialog": {
+				"createTitle": "SSO-szolgáltató hozzáadása",
+				"editTitle": "SSO-szolgáltató szerkesztése",
+				"description": "Regisztrálja a Pacát OpenID Connect-kliensként az identity providernél, majd adja meg az ott kapott adatokat.",
+				"cancel": "Mégse",
+				"save": "Mentés"
+			},
+			"fields": {
+				"displayName": "Megjelenített név",
+				"displayNamePlaceholder": "Céges SSO",
+				"slug": "Slug",
+				"slugHint": "A bejelentkezési és a callback URL-ben szerepel. Ha módosítja, a szolgáltatónál regisztrált callback URL érvényét veszti.",
+				"callbackUrl": "Callback URL",
+				"callbackUrlHint": "Ezt regisztrálja átirányítási URI-ként az identity providernél.",
+				"issuerUrl": "Issuer URL-címe",
+				"issuerUrlHint": "Az OpenID Connect issuer. A felderítési dokumentumának elérhetőnek kell lennie a Paca szerveréről.",
+				"clientId": "Kliensazonosító",
+				"clientSecret": "Kliens titkos kulcsa",
+				"clientSecretKeepHint": "Már van tárolt titkos kulcs. Hagyja üresen, ha meg szeretné tartani.",
+				"scopes": "Scope-ok",
+				"scopesHint": "Szóközzel elválasztva. Az „openid” mindig szerepel benne.",
+				"allowedDomains": "Engedélyezett e-mail-tartományok",
+				"allowedDomainsHint": "Vesszővel elválasztva. Hagyja üresen, ha bármely tartomány megengedett. Csak ellenőrzött e-mail-cím fogadható el.",
+				"groupPolicy": "Csoport vagy szerepkör megkövetelése",
+				"groupPolicyHint": "Csak azok az identitások jelentkezhetnek be, amelyek azonosító tokenje engedélyezett csoportot vagy szerepkört tartalmaz – ez a visszatérő felhasználókra is vonatkozik.",
+				"groupClaim": "Group claim",
+				"groupClaimHint": "Az azonosító token csoportokat vagy szerepköröket tartalmazó claimje, pl. groups, roles vagy realm_access.roles. Ha hiányzik vagy hibás, a bejelentkezés meghiúsul.",
+				"allowedGroups": "Engedélyezett csoportok",
+				"allowedGroupsHint": "Vesszővel elválasztva. A felhasználónak legalább az egyikben szerepelnie kell. Használjon állandó értékeket, például Entra-csoportok objektumazonosítóit. Csak a pontos egyezés számít. A csoporttúllépést (groups overage) jelző Microsoft Entra-tokenek elutasításra kerülnek.",
+				"enabled": "Engedélyezve",
+				"enabledHint": "A szolgáltató megjelenik a bejelentkezési oldalon.",
+				"autoProvision": "Fiókok automatikus létrehozása",
+				"autoProvisionHint": "Az első alkalommal bejelentkezők új fiókot kapnak az alapértelmezett szerepkörrel.",
+				"linkByEmail": "Meglévő fiókok összekapcsolása e-mail-cím alapján",
+				"linkByEmailHint": "Ha egy első alkalommal bejelentkező felhasználó ellenőrzött e-mail-címe megegyezik egy meglévő fiókéval, abba a fiókba jelentkezik be.",
+				"linkByEmailWarning": "Csak olyan szolgáltatónál kapcsolja be, amelyben teljesen megbízik: aki a szolgáltatót irányítja, bármely egyező e-mail-című fiókba bejelentkezhet, az adminisztrátorokéba is."
+			},
+			"deleteDialog": {
+				"title": "SSO-szolgáltató törlése",
+				"description": "Törli ezt: „{{name}}”? Ezzel a szolgáltatóval többé nem lehet bejelentkezni, és az általa létrehozott fiókok elveszítik a hozzá fűződő kapcsolatukat. Maguk a fiókok megmaradnak.",
+				"confirm": "Törlés"
+			},
+			"errors": {
+				"slugTaken": "Ezt a slugot már egy másik szolgáltató használja.",
+				"discoveryFailed": "Az issuer OpenID Connect felderítési dokumentuma nem érhető el. Ellenőrizze az issuer URL-címét.",
+				"invalid": "Néhány mező érvénytelen. Ellenőrizze a slugot, az issuer URL-címét, a kliensazonosítót és az e-mail-tartományokat.",
+				"saveFailed": "Nem sikerült menteni a szolgáltatót. Próbálja újra.",
+				"loadFailed": "Nem sikerült betölteni az SSO-szolgáltatókat.",
+				"deleteFailed": "Nem sikerült törölni a szolgáltatót. Próbálja újra."
+			}
+		},
+		"nav": {
+			"workspace": "Workspace",
+			"signIn": "Bejelentkezés",
+			"branding": "Arculat",
+			"sso": "Egyszeri bejelentkezés",
+			"security": "Bejelentkezési biztonság",
+			"notifications": "Értesítések kézbesítése"
+		},
+		"security": {
+			"roles": {
+				"title": "Védett szerepkörök",
+				"description": "Az alábbi szabályok azokra vonatkoznak, akik a kiválasztott szerepkörök bármelyikével rendelkeznek. Az Összes szerepkör bekapcsolásával mindenkire érvényesek lesznek, a később létrehozott szerepkörökre is.",
+				"all": "Összes szerepkör"
+			},
+			"mfa": {
+				"title": "Kétlépcsős azonosítás megkövetelése",
+				"description": "A védett szerepkörrel rendelkezőknek hitelesítő alkalmazást kell beállítaniuk, mielőtt jelszóval bejelentkezhetnek. SSO-bejelentkezésnél az identity provider saját többtényezős beállításai érvényesek.",
+				"rolloutNote": "Aki még nem állította be, azt a következő bejelentkezéskor végigvezetjük a beállításon."
+			},
+			"ip": {
+				"title": "Engedélyezett IP-címek",
+				"description": "A védett szerepkörök jelszavas bejelentkezése ezekre a címekre korlátozódik. Hagyja üresen, ha bármely cím megengedett.",
+				"hint": "Soronként egy IP-cím vagy CIDR-tartomány, például 203.0.113.0/24. Az IPv4 és az IPv6 is támogatott.",
+				"lockoutWarning": "Ügyeljen rá, hogy a saját címe is szerepeljen a listán, különben kizárhatja magát. Az SSO-bejelentkezést ez nem érinti."
+			},
+			"ssoOnly": {
+				"title": "Bejelentkezés csak SSO-val",
+				"description": "Szerepkörtől függetlenül minden fióknál kikapcsolja a jelszavas bejelentkezést, kivéve az alapértelmezett adminisztrátort (az ADMIN_USERNAME alapján létrehozott fiókot). Mindenki más egyszeri bejelentkezéssel lép be, és a jelszavát nem lehet megadni, visszaállítani vagy módosítani.",
+				"noProvider": "Előbb engedélyezzen egy SSO-szolgáltatót.",
+				"adminNote": "A bejelentkezési oldalon csak az SSO-szolgáltatók jelennek meg. Az alapértelmezett adminisztrátor a „Bejelentkezés adminisztrátorként” hivatkozással (vagy a /?admin=1 címen) lép be, például azért, hogy kikapcsolja ezt a beállítást, ha az identity provider nem érhető el."
+			},
+			"noRoles": "Még egyetlen szerepkör sem védett, így ezek a szabályok jelenleg senkire sem vonatkoznak.",
+			"errors": {
+				"invalidCidr": "Az egyik bejegyzés nem érvényes IP-cím vagy CIDR-tartomány.",
+				"selfLockout": "A saját IP-címének szerepelnie kell a listán, különben kizárná magát. Adja hozzá, majd mentsen újra.",
+				"ssoOnlyNoProvider": "A csak SSO-val történő bejelentkezéshez legalább egy engedélyezett SSO-szolgáltató szükséges.",
+				"saveFailed": "Nem sikerült menteni. Próbálja újra.",
+				"loadFailed": "Nem sikerült betölteni a bejelentkezési biztonság beállításait."
+			}
+		},
+		"notifications": {
+			"title": "Értesítések kézbesítése",
+			"description": "Célba érnek-e az értesítések: a kézbesítési sor, a hibák, a kézbesítés időtartama, és amit a háttérfolyamatok feladtak. 30 másodpercenként frissül.",
+			"refresh": "Frissítés",
+			"loadError": "Nem sikerült betölteni az értesítések állapotát.",
+			"status": {
+				"ok": "Rendben",
+				"degraded": "Akadozik",
+				"failing": "Hibás"
+			},
+			"channels": "Kézbesítési csatornák",
+			"noDeliveries": "Még nem volt kézbesítés.",
+			"channelNames": {
+				"realtime": "Valós idejű",
+				"push": "Push",
+				"email": "E-mail"
+			},
+			"columns": {
+				"channel": "Csatorna",
+				"pending": "Várakozik",
+				"overdue": "Késésben",
+				"sent": "Elküldve (1 ó)",
+				"failed": "Sikertelen (1 ó)",
+				"p50": "Medián",
+				"p95": "Leglassabb 5%",
+				"stream": "Adatfolyam",
+				"unacked": "Nyugtázatlan",
+				"oldestWait": "Leghosszabb várakozás",
+				"deadLetters": "Feladva (1 ó / összes)"
+			},
+			"noData": "—",
+			"noReason": "nincs rögzített ok",
+			"errorLine": "{{channel}}: {{count}} sikertelen – {{error}}",
+			"streams": "Háttérfolyamatok",
+			"deadCount": "{{recent}} / {{total}}",
+			"checkedAt": "Ellenőrizve: {{time}}"
+		}
+	},
+	"serviceAccounts": {
+		"searchPlaceholder": "Keresés név vagy leírás alapján…",
+		"header": {
+			"title": "Szolgáltatásfiókok",
+			"description": "Nem személyhez kötött fiókok saját API-kulcsokkal és szerepkörökkel, integrációkhoz, CI-hoz és automatizáláshoz.",
+			"newAccount": "Új szolgáltatásfiók"
+		},
+		"empty": {
+			"title": "Még nincs szolgáltatásfiók",
+			"description": "Hozzon létre egyet, hogy egy integráció saját identitást és API-kulcsot kapjon.",
+			"create": "Szolgáltatásfiók létrehozása"
+		},
+		"errors": {
+			"loadFailed": "Nem sikerült betölteni a szolgáltatásfiókokat",
+			"tryAgain": "Frissítse az oldalt, és próbálja újra."
+		},
+		"noPermission": {
+			"title": "Nincs jogosultsága a szolgáltatásfiókok megtekintéséhez",
+			"description": "Kérjen hozzáférést a workspace egyik adminisztrátorától."
+		},
+		"table": {
+			"columnAccount": "Fiók",
+			"columnActions": "Műveletek",
+			"noDescription": "Nincs leírás",
+			"changeRoleAction": "Szerepkörök módosítása",
+			"editAction": "Szolgáltatásfiók szerkesztése",
+			"deleteAction": "Szolgáltatásfiók törlése",
+			"columnRole": "Szerepkörök"
+		},
+		"formDialog": {
+			"createTitle": "Új szolgáltatásfiók",
+			"editTitle": "Szolgáltatásfiók szerkesztése",
+			"createDescription": "Kezdetben nincs semmilyen jogosultsága. Hozzon létre hozzá API-kulcsokat, majd adjon neki szerepköröket.",
+			"editDescription": "Módosíthatja a nevet, a leírást és a profilképet. Az API-kulcsok és a szerepkörök külön kezelhetők.",
+			"nameLabel": "Név",
+			"namePlaceholder": "pl. CI telepítőbot",
+			"descriptionLabel": "Leírás",
+			"descriptionPlaceholder": "Mire szolgál ez a fiók?",
+			"cancel": "Mégse",
+			"create": "Létrehozás",
+			"creating": "Létrehozás…",
+			"save": "Mentés",
+			"saving": "Mentés…",
+			"avatar": {
+				"change": "Profilkép cseréje",
+				"remove": "Profilkép eltávolítása",
+				"uploading": "Feltöltés…",
+				"errors": {
+					"invalidType": "PNG, JPEG, WebP vagy GIF formátumú képet használjon.",
+					"tooLarge": "A kép legfeljebb 5 MB méretű lehet.",
+					"uploadFailed": "Nem sikerült feltölteni a profilképet. Próbálja újra.",
+					"removeFailed": "Nem sikerült eltávolítani a profilképet. Próbálja újra."
+				}
+			},
+			"errors": {
+				"nameInvalid": "A név 1–100 karakter hosszú lehet.",
+				"descriptionTooLong": "A leírás túl hosszú (legfeljebb 1000 karakter).",
+				"notFound": "Ez a szolgáltatásfiók már nem létezik.",
+				"generic": "Hiba történt. Próbálja újra."
+			}
+		},
+		"deleteDialog": {
+			"title": "Szolgáltatásfiók törlése",
+			"description": "Törli ezt: „{{name}}”? Az API-kulcsai azonnal érvényüket vesztik, a szerepkörei és a projekttagságai pedig megszűnnek. Ez a művelet nem vonható vissza.",
+			"cancel": "Mégse",
+			"confirm": "Törlés",
+			"deleting": "Törlés…",
+			"error": "Nem sikerült törölni a szolgáltatásfiókot. Próbálja újra."
+		},
+		"keys": {
+			"nameLabel": "Kulcs neve",
+			"namePlaceholder": "pl. GitHub Actions",
+			"expiryLabel": "Lejárat",
+			"expiryOptional": "(nem kötelező)",
+			"create": "Kulcs létrehozása",
+			"creating": "Létrehozás…",
+			"empty": "Még nincs API-kulcs.",
+			"revokeAria": "A(z) {{name}} kulcs visszavonása",
+			"reveal": {
+				"title": "Másolja ki az új API-kulcsot",
+				"description": "A teljes kulcs csak most látható. Tárolja biztonságos helyen; ha elveszíti, hozzon létre újat.",
+				"copyAria": "Kulcs másolása",
+				"copied": "A vágólapra másolva",
+				"done": "Kész"
+			},
+			"errors": {
+				"nameRequired": "Adjon nevet a kulcsnak.",
+				"nameTooLong": "A kulcs neve túl hosszú (legfeljebb 100 karakter).",
+				"createFailed": "Nem sikerült létrehozni a kulcsot. Jelentkezzen be a saját fiókjával (ne API-kulccsal), és próbálja újra.",
+				"revokeFailed": "Nem sikerült visszavonni a kulcsot. Próbálja újra.",
+				"copyFailed": "Nem sikerült a vágólapra másolni. Jelölje ki a kulcsot, és másolja ki kézzel."
+			},
+			"revoke": {
+				"title": "API-kulcs visszavonása",
+				"description": "Visszavonja ezt: „{{name}}”? Minden, ami ezt a kulcsot használja, azonnal leáll. Ez a művelet nem vonható vissza.",
+				"cancel": "Mégse",
+				"confirm": "Kulcs visszavonása",
+				"revoking": "Visszavonás…"
+			},
+			"count": "API-kulcsok: {{count}}",
+			"newKey": "Új kulcs",
+			"createFirst": "Első kulcs létrehozása",
+			"createDialog": {
+				"title": "API-kulcs létrehozása",
+				"description": "A kulcs ennek a fióknak a nevében hitelesít. Csak egyszer látható, közvetlenül a létrehozása után.",
+				"cancel": "Mégse"
+			},
+			"row": {
+				"created": "Létrehozva: {{date}}",
+				"expires": "Lejár: {{date}}",
+				"noExpiry": "Nem jár le",
+				"lastUsed": "Utoljára használva: {{date}}",
+				"neverUsed": "Még nem használták"
+			}
+		},
+		"roleDialog": {
+			"title": "Szerepkörök módosítása",
+			"description": "Válassza ki a(z) {{name}} workspace-szerepköreit. A fiók pontosan azt teheti meg, amit ezek a szerepkörök engednek.",
+			"assign": "Szerepkörök mentése",
+			"assigning": "Mentés…",
+			"fullAccessWarning": "Ez a szerepkör minden jogosultságot megad. Bárki vagy bármi, aki a fiók API-kulcsát birtokolja, teljes hozzáférést kap."
+		},
+		"detail": {
+			"notFound": {
+				"title": "A szolgáltatásfiók nem található",
+				"description": "Lehet, hogy törölték."
+			},
+			"roles": {
+				"description": "Amit ez a fiók a workspace-en megtehet. Egy új fióknak még nincs szerepköre.",
+				"none": "Nincs szerepkör: ez a fiók még semmit sem tehet.",
+				"change": "Szerepkörök módosítása",
+				"noneHint": "Adjon neki szerepkört, hogy használni lehessen.",
+				"readOnly": "A fiók szerepköreit megtekintheti, de nem módosíthatja."
+			},
+			"badge": "Szolgáltatásfiók",
+			"tabs": {
+				"overview": "Áttekintés",
+				"apiKeys": "API-kulcsok",
+				"roles": "Szerepkörök"
+			},
+			"overview": {
+				"descriptionHint": "A fióklistában és a projektbe való meghíváskor jelenik meg.",
+				"saveChanges": "Módosítások mentése",
+				"saved": "Mentve",
+				"saveFailed": "Nem sikerült menteni a módosításokat. Próbálja újra.",
+				"idLabel": "ID",
+				"createdLabel": "Létrehozva",
+				"updatedLabel": "Frissítve",
+				"deleteTitle": "Szolgáltatásfiók törlése",
+				"deleteHint": "Az API-kulcsai érvényüket vesztik, a szerepkörei és a projekttagságai pedig megszűnnek."
+			}
+		}
+	},
+	"git": {
+		"cancel": "Mégse",
+		"setup": {
+			"dialogTitle": "{{provider}} beállítása itt: {{host}}",
+			"dialogDescription": "A Paca botidentitást hoz létre itt: {{host}}. Az agentek ezzel klónoznak, pusholnak, és ezzel kezelik a következőket: {{changeRequests}}. A jóváhagyáshoz átirányítjuk ide: {{host}}, majd visszakerül erre az oldalra.",
+			"name": "Alkalmazás neve (nem kötelező)",
+			"nameHelp": "Így jelenik meg a bot a platformon. Hagyja üresen az alapértelmezett név használatához.",
+			"org": "Szervezet (nem kötelező)",
+			"orgHelp": "Hagyja üresen, ha a saját fiókja alatt szeretné létrehozni.",
+			"githubOrgHelp": "Adja meg a GitHub-szervezet URL-ben szereplő azonosítóját, például acme-corp. Hagyja üresen, ha a saját fiókja alatt szeretné létrehozni.",
+			"start": "Tovább ide: {{host}}",
+			"submitToken": "Mentés",
+			"public": "Telepítés engedélyezése más fiókokra (nyilvános alkalmazás)",
+			"publicHelp": "Akkor szükséges, ha a projektek különböző felhasználók vagy szervezetek repositoryjait használják. A privát alkalmazás csak a tulajdonosa fiókjára telepíthető.",
+			"next": "Tovább",
+			"tokenDescription": "A Paca egy ott létrehozott hozzáférési tokennel csatlakozik ide: {{host}}. A következő lépésben illesztheti be.",
+			"host": "Kiszolgáló",
+			"hostHelp": "A példány címe, például gitlab.example.com.",
+			"kind": {
+				"label": "Csatlakozás módja",
+				"app": {
+					"title": "Alkalmazás",
+					"help": "A Paca alkalmazást hoz létre a szolgáltatónál ({{provider}}). A hozzáférés azokra a repositorykra korlátozódik, amelyekre telepíti."
+				},
+				"bot_user": {
+					"title": "Hozzáférési token",
+					"help": "Illesszen be egy projekt- vagy csoportszintű hozzáférési tokent. A Paca a token botfelhasználójaként jár el."
+				},
+				"token": {
+					"title": "Hozzáférési token",
+					"help": "Illesszen be egy személyes hozzáférési tokent. A token a tulajdonosa nevében jár el, ezért használjon külön gépi felhasználót."
+				}
+			},
+			"scope": {
+				"label": "Elérhető",
+				"project": {
+					"title": "Csak ebben a projektben",
+					"help": "Csak ez a projekt csatolhat rajta keresztül repositorykat."
+				},
+				"workspace": {
+					"title": "Minden projektben",
+					"help": "A workspace minden projektje csatolhat rajta keresztül repositorykat.",
+					"noPermission": "Ehhez a Git-kapcsolatok kezelésére szóló workspace-szintű jogosultság szükséges."
+				},
+				"none": "Nincs jogosultsága itt kapcsolatot hozzáadni."
+			}
+		},
+		"delete": {
+			"button": "Eltávolítás",
+			"title": "Eltávolítja ezt a kapcsolatot?",
+			"description": "A(z) {{name}} kapcsolaton keresztül csatolt repositoryk ({{host}}) nem működnek, amíg másik kapcsolaton keresztül újra nem csatlakoztatja őket. Maga az alkalmazás vagy token a platformon nem törlődik; ha már nincs rá szüksége, ott távolítsa el.",
+			"confirm": "Kapcsolat eltávolítása",
+			"usage": {
+				"title": "Repositoryk, amelyek ezt használják ({{count}}):",
+				"others": "További {{count}} más projektekben.",
+				"consequence": "Csatolva maradnak, de hitelesítő adat nélkül, így az agentek nem tudják használni őket. Utána csatlakoztassa mindegyiket egy másik kapcsolathoz."
+			}
+		},
+		"callback": {
+			"working": "Beállítás befejezése…",
+			"workingHint": "Kérjük, hagyja nyitva ezt az oldalt.",
+			"failedTitle": "A beállítást nem sikerült befejezni",
+			"back": "Vissza a Git-beállításokhoz"
+		},
+		"errors": {
+			"generic": "Hiba történt. Próbálja újra.",
+			"setupInvalid": "Ez a beállítási hivatkozás érvénytelen, lejárt, vagy már felhasználták. Kezdje újra a beállítást.",
+			"identityExists": "Itt már létezik identitás. Új beállításához előbb távolítsa el.",
+			"publicUrlRequired": "A példány nyilvános URL-címe nincs beállítva (PUBLIC_URL), ezért a platform nem tudja elérni.",
+			"providerUnavailable": "A Git-szolgáltató bővítménye nem érhető el. Ellenőrizze, hogy telepítve és engedélyezve van-e.",
+			"providerRejected": "A platform elutasította a kérést. Ellenőrizze a használt fiók jogosultságait.",
+			"notFound": "Nem található."
+		},
+		"copy": "Másolás",
+		"copied": "Másolva"
+	}
+}

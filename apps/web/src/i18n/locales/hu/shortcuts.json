@@ -1,0 +1,39 @@
+{
+	"dialog": {
+		"title": "Billentyűparancsok",
+		"footer": "A feladatokra vonatkozó billentyűparancsok a mutató alatti kártyára vagy sorra hatnak. Ugyanezek a műveletek bármely feladaton jobb kattintással is elérhetők.",
+		"menuLabel": "Billentyűparancsok"
+	},
+	"groups": {
+		"goto": "Ugrás",
+		"general": "Általános",
+		"page": "Oldal és nézetek",
+		"task": "Mutató alatti feladat",
+		"editor": "Leírás és dokumentumok"
+	},
+	"actions": {
+		"gotoHome": "Kezdőlap / összes projekt",
+		"gotoTimeline": "Idővonal",
+		"gotoBacklog": "Termékbacklog",
+		"gotoActiveSprint": "Aktív sprint",
+		"gotoAgents": "Agentek",
+		"gotoConversations": "Beszélgetések",
+		"gotoAutomation": "Automatizálás",
+		"gotoTeam": "Csapat",
+		"gotoDocs": "Dokumentumok",
+		"gotoSettings": "Projektbeállítások",
+		"help": "Ez a súgó",
+		"sidebar": "Oldalsáv be- és kikapcsolása",
+		"close": "Bezárás / elvetés",
+		"prevNextView": "Előző / következő nézet",
+		"search": "Feladatok keresése",
+		"createTask": "Feladat létrehozása",
+		"viewSettings": "Nézetbeállítások",
+		"open": "Részletek megnyitása",
+		"epic": "Epic beállítása",
+		"moveLeftRight": "Áthelyezés a bal / jobb oldali oszlopba",
+		"delete": "Feladat törlése",
+		"save": "Mentés",
+		"globalSearch": "Keresés mindenhol"
+	}
+}

@@ -1,0 +1,3334 @@
+{
+	"bulkEdit": {
+		"toolbarLabel": "Csoportos műveletek",
+		"selectTask": "Kijelölés: {{title}}",
+		"dueDate": "Határidő",
+		"clearDueDate": "Határidő törlése",
+		"clearSelection": "Kijelölés megszüntetése",
+		"selected_one": "{{count}} kijelölve",
+		"selected_other": "{{count}} kijelölve",
+		"clearHint": "Kijelölés megszüntetése (Esc)",
+		"selectGroup": "Az összes feladat kijelölése ebben a csoportban: {{group}}",
+		"menuTitle_one": "{{count}} feladat kijelölve",
+		"menuTitle_other": "{{count}} feladat kijelölve",
+		"status": "Állapot",
+		"assignee": "Felelős",
+		"assigneeMode": "A felelősök módosításának módja",
+		"addMode": "Hozzáadás",
+		"replaceMode": "Csere",
+		"addAssignee": "Felelős hozzáadása",
+		"addAssigneeHint": "Hozzáadja a személyt minden feladathoz, a többi felelős megmarad.",
+		"replaceAssigneesHint": "A személy lesz minden feladat egyetlen felelőse.",
+		"unassignAll": "Összes felelős eltávolítása",
+		"sprint": "Sprint",
+		"backlog": "Backlog (nincs sprint)",
+		"activeSprint": "Aktív",
+		"epic": "Epic",
+		"noEpic": "Nincs epic",
+		"priority": "Prioritás",
+		"type": "Típus",
+		"delete": "Törlés",
+		"deleteCount_one": "{{count}} feladat törlése",
+		"deleteCount_other": "{{count}} feladat törlése",
+		"copyIds_one": "{{count}} feladatazonosító másolása",
+		"copyIds_other": "{{count}} feladatazonosító másolása",
+		"dragging_one": "{{count}} feladat",
+		"dragging_other": "{{count}} feladat",
+		"updated_one": "{{count}} feladat frissítve",
+		"updated_other": "{{count}} feladat frissítve",
+		"updatedPartial": "{{total}} feladatból {{updated}} frissítve",
+		"failedLine": "{{tasks}}: {{reason}}",
+		"epicsSkipped_one": "{{count}} epic kimaradt: egy epic nem tartozhat másik epichez.",
+		"epicsSkipped_other": "{{count}} epic kimaradt: egy epic nem tartozhat másik epichez.",
+		"onlyEpics": "Egy epic nem tartozhat másik epichez.",
+		"deleted_one": "{{count}} feladat törölve",
+		"deleted_other": "{{count}} feladat törölve",
+		"deletedPartial": "{{total}} feladatból {{deleted}} törölve",
+		"deleteDialog": {
+			"title_one": "Töröl {{count}} feladatot?",
+			"title_other": "Töröl {{count}} feladatot?",
+			"description_one": "Ez véglegesen törli a kijelölt feladatot és minden adatát. Ez a művelet nem vonható vissza.",
+			"description_other": "Ez véglegesen törli a kijelölt {{count}} feladatot és minden adatukat. Ez a művelet nem vonható vissza.",
+			"cancel": "Mégse",
+			"delete_one": "{{count}} feladat törlése",
+			"delete_other": "{{count}} feladat törlése"
+		}
+	},
+	"project": {
+		"notFound": "A projekt nem található, vagy nincs hozzáférése.",
+		"settingsPage": {
+			"title": "Beállítások",
+			"subtitle": "A projekt beállításainak, szerepköreinek és jogosultságainak kezelése",
+			"nav": {
+				"general": "Általános",
+				"roles": "Szerepkörök",
+				"taskStatuses": "Feladatállapotok",
+				"taskTypes": "Feladattípusok",
+				"customFields": "Egyéni mezők",
+				"git": "Git",
+				"jev": "Jev AI",
+				"dangerZone": "Veszélyzóna",
+				"plugins": "Bővítmények",
+				"export": "Exportálás"
+			},
+			"pluginTab": {
+				"noPermission": {
+					"title": "Nincs jogosultsága a lap megtekintéséhez",
+					"description": "Kérje meg a projekt egyik tulajdonosát vagy adminisztrátorát, hogy adjon hozzáférést ehhez: {{pluginName}}."
+				}
+			}
+		},
+		"git": {
+			"title": "Git-repositoryk",
+			"description": "Azok a repositoryk, amelyeken a projekt agentjei dolgozhatnak; elérésük az alábbi kapcsolatokon keresztül történik.",
+			"empty": {
+				"title": "Nincs csatolt repository",
+				"description": "Csatoljon egy repositoryt, hogy a projekt agentjei olvashassák a kódját, pull requesteket nyithassanak, és válaszolhassanak az említésekre.",
+				"readOnly": "Repository csatolásához Git írási jogosultság szükséges ebben a projektben.",
+				"noConnection": "Először adjon hozzá egy kapcsolatot, majd azon keresztül csatoljon repositorykat."
+			},
+			"noProviders": "Nincs telepítve Git-szolgáltató. Kérjen meg egy adminisztrátort, hogy telepítsen egyet.",
+			"link": {
+				"platform": "Platform",
+				"repository": "Repository",
+				"placeholder": "tulajdonos/név vagy a repository URL-címe",
+				"button": "Csatolás",
+				"open": "Repository csatolása",
+				"cancel": "Mégse",
+				"help": "Illessze be a repository URL-címét, vagy írja be tulajdonos/név formában.",
+				"noConnection": "Repository csatolása előtt adjon hozzá fent egy {{provider}}-kapcsolatot.",
+				"connection": "Kapcsolat",
+				"anyConnection": "Bármelyik kapcsolat, amely látja",
+				"connectionHelp": "Válasszon egyet, ha több kapcsolat is látja a repositoryt, például két szervezet esetén.",
+				"description": "Leírás (nem kötelező)",
+				"descriptionPlaceholder": "pl. A termék webes kliense",
+				"descriptionHelp": "Elmondja az agenteknek, mire való ez a repository, hogy a megfelelőt válasszák. Legfeljebb 1000 karakter.",
+				"title": "Repository csatolása",
+				"dialogDescription": "Válassza ki a platformot és a repositoryt, amellyel a projekt agentjei dolgozzanak."
+			},
+			"picker": {
+				"browse": "Repositoryk böngészése",
+				"unsupported": "Ez a kapcsolat nem tudja listázni a repositorykat. Zárja be ezt az ablakot, és írja be az elérési utat vagy az URL-címet.",
+				"error": "A lista betöltése nem sikerült. Zárja be ezt az ablakot, és írja be az elérési utat vagy az URL-címet.",
+				"empty": "Nem található repository.",
+				"linked": "Csatolva",
+				"private": "Privát",
+				"title": "Repositoryk böngészése",
+				"description": "Görgesse végig mindazt, amit ez a kapcsolat lát, majd válasszon egyet a repository kitöltéséhez."
+			},
+			"unlink": {
+				"button": "Leválasztás",
+				"confirm": "Leválasztás megerősítése",
+				"cancel": "Mégse"
+			},
+			"resumed": "Üdv újra! Most már csatolhatja ezt a repositoryt: {{repository}}.",
+			"access": {
+				"title": "Ez a kapcsolat nem látja ezt a repositoryt",
+				"description": "A(z) {{provider}} alkalmazás csak azoknak a fiókoknak a repositoryjait látja, amelyekre telepítve van. Telepítse ide: {{owner}} (átkerül a platformra, majd visszatér ide), utána próbálja újra a csatolást.",
+				"descriptionNoOwner": "A(z) {{provider}} alkalmazás csak azoknak a fiókoknak a repositoryjait látja, amelyekre telepítve van. Válassza ki, hová telepíti (átkerül a platformra, majd visszatér ide), utána próbálja újra a csatolást.",
+				"button": "Telepítés ide: {{owner}}",
+				"buttonNoOwner": "Telepítés helyének kiválasztása",
+				"connection": "Telepítendő kapcsolat",
+				"choose": "Válasszon kapcsolatot"
+			},
+			"errors": {
+				"generic": "Hiba történt. Próbálja újra.",
+				"setupInvalid": "Ez a hivatkozás érvénytelen, lejárt, vagy már felhasználták. Kezdje újra.",
+				"identityExists": "Itt már létezik egy identitás.",
+				"publicUrlRequired": "A példány nyilvános URL-címe (PUBLIC_URL) nincs beállítva.",
+				"providerUnavailable": "A Git-szolgáltató bővítménye nem érhető el.",
+				"providerRejected": "A platform elutasította a kérést.",
+				"providerDetail": "A platformtól kapott részletek: {{message}}",
+				"notFound": "Nem található.",
+				"accessNotGranted": "A kapcsolat nem látja ezt a repositoryt.",
+				"noIdentity": "Ehhez a platformhoz még nincs elérhető kapcsolat. Adjon hozzá egyet a Kapcsolatok részben.",
+				"alreadyLinked": "Ez a repository már csatolva van a projekthez.",
+				"identityRequired": "Több kapcsolat is látja ezt a repositoryt. Válassza ki, melyiket szeretné használni.",
+				"notVisible": "A projekt egyik kapcsolata sem látja ezt a repositoryt. Adjon hozzá egy olyan kapcsolatot, amely hozzáfér (GitLab esetén az adott projekt vagy a csoportja tokenjét), majd próbálja újra.",
+				"descriptionTooLong": "A leírás túl hosszú (legfeljebb 1000 karakter)."
+			},
+			"triggerKinds": {
+				"mention": {
+					"label": "Említés",
+					"description": "Valaki megemlíti a botot egy hozzászólásban, review-ban vagy leírásban."
+				},
+				"own_cr_feedback": {
+					"label": "Visszajelzés a saját pull requestjére",
+					"description": "Review vagy hozzászólás érkezik egy olyan pull requestre, amelyet ez az agent nyitott."
+				},
+				"ci_failure": {
+					"label": "CI-hiba a saját pull requestjén",
+					"description": "Egy ellenőrzés megbukik egy olyan pull request legutóbbi commitján, amelyet ez az agent nyitott (legfeljebb néhány próbálkozás)."
+				},
+				"review_request": {
+					"label": "Review kérés",
+					"description": "A botot reviewernek kérik fel, ha a platform ezt lehetővé teszi."
+				},
+				"assignment": {
+					"label": "Hozzárendelés",
+					"description": "A botot hozzárendelik egy issue-hoz vagy pull requesthez, ha a platform ezt lehetővé teszi."
+				},
+				"label": {
+					"label": "Címke",
+					"description": "A „paca” (vagy „paca:<agent azonosítója>”) címke felkerül egy issue-ra vagy pull requestre."
+				},
+				"auto_review": {
+					"label": "Review minden pull requestre",
+					"description": "Minden új pull requestre automatikusan review-t készít. Kikapcsolva marad, amíg be nem kapcsolja; a draftokat és az agent saját pull requestjeit kihagyja."
+				}
+			},
+			"repositories": {
+				"title": "Repositoryk",
+				"description": "A projekt agentjei ezeken a repositorykon dolgozhatnak.",
+				"mention": "Említés hozzászólásokban:",
+				"noDescription": "Nincs leírás",
+				"addDescription": "Leírás hozzáadása",
+				"editDescription": "Leírás szerkesztése",
+				"saveDescription": "Leírás mentése",
+				"cancelDescription": "Mégse",
+				"descriptionLabel": "Repository leírása"
+			},
+			"automation": {
+				"title": "Automatizálás",
+				"description": "Határozza meg, hogyan indítja el a Git-tevékenység az agentjeit.",
+				"locked": "Először csatoljon egy repositoryt. Ezek a beállítások a projekthez csatolt repositorykra vonatkoznak.",
+				"responder": {
+					"label": "Alapértelmezett válaszadó",
+					"none": "Nincs alapértelmezett válaszadó",
+					"help": "Azokra az említésekre, címkékre és review kérésekre válaszol, amelyek nem neveznek meg agentet. Másik agent kiválasztásához írja az említésbe: „agent:<handle>”.",
+					"warning": "Alapértelmezett válaszadó nélkül az agentet meg nem nevező említések figyelmen kívül maradnak."
+				},
+				"minPermission": {
+					"label": "Agent indításához szükséges minimális hozzáférés",
+					"help": "Aki ennél kisebb hozzáféréssel rendelkezik a repositoryhoz, hozzászólhat, de az agent nem indul el."
+				},
+				"permission": {
+					"read": "Olvasás",
+					"triage": "Osztályozás",
+					"write": "Írás",
+					"maintain": "Karbantartás",
+					"admin": "Adminisztrátor"
+				},
+				"paused": {
+					"label": "Automatizálás szüneteltetése",
+					"help": "Szüneteltetés alatt semmilyen Git-tevékenység nem indít agentet. A már folyamatban lévő futtatások befejeződnek."
+				},
+				"save": "Mentés",
+				"saved": "Mentve.",
+				"advanced": "Speciális"
+			},
+			"usage": {
+				"title": "Használat",
+				"description": "Háromféleképpen indíthat agentet a Git-platformról.",
+				"mention": {
+					"title": "Említse meg a botot",
+					"description": "Szóljon hozzá egy issue-hoz vagy pull requesthez. Az alapértelmezett válaszadó válaszol."
+				},
+				"pick": {
+					"title": "Válasszon agentet",
+					"description": "Az agent:<handle> kiegészítést az említéshez adva megadhatja, melyik agent válaszoljon."
+				},
+				"label": {
+					"title": "Adjon hozzá címkét",
+					"description": "Tegye rá a „paca” címkét egy issue-ra vagy pull requestre."
+				},
+				"automatic": "Az agentek maguktól is elindulhatnak, például hogy nyomon kövessék saját pull requestjeiket, vagy minden új pull requestre review-t készítsenek. Ezeket az egyes agentek Git lapján kapcsolhatja be."
+			},
+			"connections": {
+				"title": "Kapcsolatok",
+				"description": "Azok a GitHub Appok és hozzáférési tokenek, amelyekkel a Paca eléri a repositoryjait. Egy projektnek több is lehet, különböző szervezetektől; mindegyik vagy minden projekt számára közös, vagy csak erre a projektre korlátozódik.",
+				"add": "{{provider}} hozzáadása",
+				"empty": {
+					"title": "Még nincs kapcsolat",
+					"description": "Adjon hozzá egy kapcsolatot, hogy a Paca elérje a repositoryjait. Használjon alkalmazást, vagy illesszen be egy hozzáférési tokent, ha a platformján nincsenek alkalmazások.",
+					"noPermission": "Kérjen meg valakit, aki kezelheti a Git-kapcsolatokat, hogy adjon hozzá egyet."
+				},
+				"scope": {
+					"shared": "Minden projekt",
+					"project": "Ez a projekt"
+				},
+				"expires": "Lejár: {{date}}",
+				"expired": "Lejárt",
+				"remove": "Eltávolítás"
+			},
+			"webhook": {
+				"title": "A repository eseményei nem jutnak el a Pacához",
+				"description": "A Paca nem tudott webhookot regisztrálni ezen a repositoryn ezen a kapcsolaton keresztül.",
+				"permissionHint": "A leggyakoribb ok, hogy a tokennek nincs jogosultsága a webhookok kezelésére (GitLabon a Maintainer szerepkör, GitHubon a Webhooks jogosultság). Adja meg a tokennek ezt a jogosultságot (GitLabon hozzon létre új tokent Maintainer szerepkörrel, és adja hozzá kapcsolatként), majd próbálja újra.",
+				"retry": "Újra",
+				"descriptionNotTried": "A Paca még nem regisztrált webhookot ezen a repositoryn (például mert a bővítmény egy korábbi verziójából került át). Az események fogadásához regisztrálja.",
+				"register": "Webhook regisztrálása",
+				"failed": "A webhook regisztrálása továbbra sem sikerült."
+			},
+			"reconnect": {
+				"title": "Ennek a repositorynak nincs kapcsolata",
+				"description": "A kapcsolatát törölték, ezért semmi sem tudja használni. Csatlakoztassa újra egy olyan kapcsolaton keresztül, amely látja.",
+				"noConnection": "A kapcsolatát törölték. Először adjon hozzá egy olyan kapcsolatot, amely látja, majd csatlakoztassa újra.",
+				"button": "Újracsatlakoztatás"
+			}
+		}
+	},
+	"agents": {
+		"configBundle": {
+			"importButton": "Importálás",
+			"export": "Exportálás",
+			"exporting": "Exportálás…",
+			"exportFailed": "Nem sikerült exportálni az agentet. Próbálja újra.",
+			"import": {
+				"title": "Konfigurációs csomag importálása",
+				"description": "Agentek importálása paca.config/v1 fájlból. A titkos kulcsokat a csomag nem tartalmazza, ezeket az importálás után kell megadni.",
+				"fileLabel": "Csomagfájl",
+				"chooseFile": "JSON-fájl kiválasztása",
+				"fileHint": "paca.config/v1 JSON-fájl, legfeljebb 1 MB.",
+				"fileTooLarge": "A fájl nagyobb, mint 1 MB.",
+				"invalidFile": "Ez a fájl nem érvényes konfigurációs csomag.",
+				"roleLabel": "Projektszerepkör",
+				"roleHint": "Az importált agentek ezt a szerepkört kapják.",
+				"roleRequired": "A folytatáshoz válasszon legalább egy szerepkört.",
+				"environmentLabel": "Alapértelmezett environment",
+				"environmentHint": "LLM-agenteknél nem kötelező; Provider CLI-agenteknél kötelező.",
+				"preview": "Előnézet",
+				"previewAgain": "Előnézet újra",
+				"previewing": "Ellenőrzés…",
+				"readyToApply": "Alkalmazásra kész",
+				"needsAttention": "Az alkalmazás előtt javítsa az alábbi hibákat",
+				"optionsChanged": "A beállítások megváltoztak. Az alkalmazáshoz kérjen új előnézetet.",
+				"handleConflict": "A(z) „{{handle}}” azonosító már létezik.",
+				"newHandleLabel": "Új azonosító",
+				"newHandlePlaceholder": "Adjon meg egy új azonosítót",
+				"actionCreate": "Létrehozás",
+				"agentTypeLLM": "LLM",
+				"agentTypeProviderCLI": "Provider CLI",
+				"secretsTitle": "Importálás után megadandó",
+				"secretsHint": "Ezeket a környezeti változókat a csomag nem tartalmazza. A nevük üres értékkel került importálásra; az értéküket az importálás után állítsa be.",
+				"apply": "Alkalmazás",
+				"applying": "Alkalmazás…",
+				"applyFailed": "Az importálás nem sikerült. Próbálja újra.",
+				"previewFailed": "Nem sikerült ellenőrizni a csomagot. Próbálja újra.",
+				"cancel": "Mégse",
+				"done": "Kész",
+				"importedTitle": "Csomag importálva",
+				"importedCount": "Létrehozott agentek: {{count}}",
+				"openAgent": "Agent megnyitása",
+				"llmKeyTitle": "LLM API-kulcs",
+				"llmKeyHint": "Ezeknek az agenteknek LLM API-kulcsra van szükségük, mielőtt futni tudnának.",
+				"automationsCreated": "Létrehozott automatizálások: {{count}}",
+				"automationInactive": "Inaktívként létrehozva",
+				"openAutomation": "Automatizálás megnyitása"
+			}
+		},
+		"createDialog": {
+			"title": "AI-agent létrehozása",
+			"step1Description": "Állítsa be az agent személyazonosságát",
+			"step2Description": "Állítsa be az agentet működtető AI-modellt",
+			"step3DescriptionGlobal": "A(z) {{name}} az alapértelmezett globális szerepkörrel jött létre. Megtarthatja, választhat másikat, vagy eltávolíthatja.",
+			"step3DescriptionProject": "Válassza ki az agent szerepkörét ebben a projektben",
+			"stepIndicator": "{{step}} / {{total}}",
+			"startFromPreset": "Kiindulás sablonból",
+			"nameLabel": "Név",
+			"handleLabel": "Azonosító",
+			"handleHint": "A névből automatikusan képződik. A hozzászólásokban @említésekhez használható.",
+			"projectRoleLabel": "Projektszerepkör",
+			"projectRoleHint": "Meghatározza, hogy az agent mit olvashat és módosíthat ebben a projektben.",
+			"agentTypeLabel": "Agenttípus",
+			"agentTypeLLM": "LLM (API-kulcs)",
+			"agentTypeLLMHint": "A Paca közvetlenül hívja a modell API-ját, és az agentet egy sandboxolt konténerben futtatja a Pacát kiszolgáló szerveren.",
+			"agentTypeACP": "ACP (helyi CLI)",
+			"agentTypeACPHint": "A munkát egy saját maga által futtatott kódoló CLI-re bízza – Claude Code, Codex, Gemini CLI vagy egyéni ACP-szerver.",
+			"agentTypeProviderCLI": "Provider CLI",
+			"agentTypeProviderCLIHint": "A Claude Code, a Codex, a Cursor vagy a Gemini CLI futtatása a Paca által üzemeltetett statikus environmentben, ugyanúgy vezérelve, mint egy LLM-agent.",
+			"agentTypeProviderCLIGlobalDisabledHint": "Csak projektagentekhez érhető el. Ezt egy projekt Agentek oldalán hozza létre.",
+			"modelSection": "Modell",
+			"providerLabel": "Szolgáltató",
+			"modelLabel": "Modell",
+			"customOption": "Egyéni…",
+			"apiKeyLabel": "API-kulcs",
+			"hideApiKey": "API-kulcs elrejtése",
+			"showApiKey": "API-kulcs megjelenítése",
+			"apiKeyHint": "Titkosítva tároljuk – API-válaszokban soha nem jelenik meg.",
+			"baseUrlLabel": "Alap URL-cím",
+			"environmentSection": "Environment",
+			"acpSection": "ACP-szerver",
+			"acpProviderLabel": "Szolgáltató",
+			"acpProviderClaudeCode": "Claude Code",
+			"acpProviderCodex": "Codex",
+			"acpProviderGeminiCli": "Gemini CLI",
+			"acpProviderGoose": "Goose",
+			"acpProviderOpenCode": "OpenCode",
+			"acpProviderCustom": "Egyéni…",
+			"acpCommandLabel": "Parancs",
+			"acpCommandPlaceholder": "npx -y my-acp-server",
+			"acpCommandHint": "Az ACP-szerver indítására szolgáló, szóközökkel tagolt parancs.",
+			"acpGuidance": "Az eszközöket, MCP-szervereket és skilleket nem itt kell beállítani – ezek az ACP-kliens saját helyi beállításaiból származnak, amely az Ön saját git/gh hitelesítő adataival fut (a klónozás, a push és a PR-ok megnyitása natívan működik). Az agent létrehozása után végigvezetjük a helyi bridge csatlakoztatásán, a Paca skill telepítésén és az MCP-szerver bekötésén.",
+			"cliSection": "Provider CLI",
+			"cliProviderLabel": "CLI-szolgáltató",
+			"cliProviderClaudeCode": "Claude Code",
+			"cliProviderCodex": "Codex",
+			"cliProviderGeminiCli": "Gemini CLI",
+			"cliProviderCursorAgent": "Cursor",
+			"cliModelLabel": "Modell",
+			"cliModelPlaceholder": "pl. sonnet, gpt-5.2-codex",
+			"cliGuidance": "Az alább beállított MCP-szerverek minden beszélgetésnél szinkronizálódnak a CLI saját konfigurációjába – a Goose csak az agent futtatására használja ezt a CLI-t, az eszközeit nem kezeli. A skillek szinkronizálása jelenleg csak a Claude Code esetében működik.",
+			"cliEnvironmentHint": "Kötelező – a CLI bejelentkezésének meg kell maradnia a beszélgetések között, amit csak statikus environment biztosít.",
+			"environmentPlaceholder": "Válasszon environmentet",
+			"cliAuthModeLabel": "Hitelesítés",
+			"cliLoginModeHint": "Ennek a CLI-nek saját, egyszeri bejelentkezésre van szüksége az agent environmentjének termináljában – az API-kulcsos hitelesítés ennél az agenttípusnál még nem érhető el.",
+			"cliLoginCommandLabel": "Bejelentkezési parancs",
+			"cliOpenTerminal": "Terminál megnyitása",
+			"cliVerifyLogin": "Bejelentkezés ellenőrzése",
+			"systemPromptLabel": "System prompt",
+			"optional": "(nem kötelező)",
+			"charsCount": "{{count}} karakter",
+			"createFailed": "Nem sikerült létrehozni az agentet. Próbálja újra.",
+			"handleTaken": "Ez az azonosító már foglalt. Lépjen vissza, és válasszon másikat.",
+			"defaultEnvironmentInvalid": "Ez az environment már nem érhető el. Lépjen vissza, és válasszon másikat.",
+			"defaultFolderInvalid": "Ez a mappa már nem érhető el. Lépjen vissza, és válasszon másikat.",
+			"cancel": "Mégse",
+			"continue": "Tovább",
+			"back": "Vissza",
+			"creating": "Létrehozás…",
+			"createAgent": "Agent létrehozása",
+			"finish": "Befejezés",
+			"namePlaceholder": "Fejlesztő Bot",
+			"systemPromptPlaceholder": "Ön egy vezető szoftvermérnök…"
+		},
+		"card": {
+			"configure": "Beállítás",
+			"delete": "Törlés",
+			"restricted": "Korlátozott",
+			"acpStatusConnected": "Online",
+			"acpStatusDisconnected": "Offline",
+			"deleteDialog": {
+				"title": "Törli ezt: {{name}}?",
+				"description": "Ez véglegesen törli az agentet, és eltávolítja a projektből. A futó beszélgetések leállnak.",
+				"descriptionGlobal": "Ez véglegesen törli az agentet, és eltávolítja minden projektből, amelybe meghívták. A futó beszélgetések leállnak.",
+				"deleteFailed": "Nem sikerült törölni az agentet. Próbálja újra.",
+				"cancel": "Mégse",
+				"delete": "Törlés"
+			}
+		},
+		"page": {
+			"searchPlaceholder": "Agentek keresése név vagy azonosító alapján…",
+			"title": "AI-agentek",
+			"subtitle": "Önálló agentek, amelyek feladatokon dolgoznak és csevegnek a csapattal",
+			"newAgent": "Új agent",
+			"noPermission": {
+				"title": "Nincs jogosultsága az agentek megtekintéséhez",
+				"description": "Kérjen meg egy projektadminisztrátort, hogy adja meg Önnek az agents.read jogosultságot."
+			},
+			"empty": {
+				"title": "Még nincsenek agentek",
+				"description": "Adjon hozzá egy AI-agentet feladatok automatizálásához, kód áttekintéséhez, dokumentáció írásához és sok máshoz.",
+				"createFirstAgent": "Az első agent létrehozása"
+			}
+		},
+		"acpSetup": {
+			"dialogTitle": "A helyi ACP bridge csatlakoztatása",
+			"dialogDescription": "A(z) {{name}} elkészült – az üzembe helyezéséhez végezze el ezeket a lépéseket a saját gépén.",
+			"panelTitle": "Helyi bridge",
+			"panelDescription": "Futtassa az agent ACP-szerverét a saját gépén, és csatlakoztassa ide.",
+			"statusConnected": "Csatlakoztatva",
+			"statusDisconnected": "Nincs csatlakoztatva",
+			"step1Title": "Az ACP bridge telepítése",
+			"step1Description": "Egy előre lefordított binárist tölt le a PATH-ra – nincs szükség Pythonra, uv-re vagy Góra.",
+			"step2Title": "A helyi bridge futtatása",
+			"step2Description": "Hozzon létre egy tokent, majd futtassa ezt a projektmappájában.",
+			"noTokenYet": "A futtatási parancs megjelenítéséhez hozzon létre egy tokent.",
+			"generateToken": "Token létrehozása",
+			"regenerateToken": "Token újbóli létrehozása",
+			"generating": "Létrehozás…",
+			"generateFailed": "Nem sikerült tokent létrehozni. Próbálja újra.",
+			"tokenWarning": "Másolja ki most – később nem jelenik meg újra.",
+			"claudeSetupTokenHint": "A Claude Code-nak saját, egyszeri bejelentkezésre is szüksége van – futtassa ezt az alábbi bridge elindítása előtt, különben a bridge-nek nem lesz mivel hitelesítenie:",
+			"claudeOauthExportHint": "Ez csak kiírja a tokent – másolja ki, és exportálja, hogy a bridge valóban használni tudja:",
+			"localAuthExportHint": "A(z) {{provider}} számára saját helyi hitelesítés is szükséges a bridge indulása előtt, különben nem lesz mivel hitelesítenie:",
+			"copy": "Másolás",
+			"copied": "Másolva!",
+			"stepSkillMcpTitle": "A skill telepítése és az MCP-szerver csatlakoztatása",
+			"stepSkillMcpDescription": "Hozza létre egyszer az agent saját MCP-kulcsát, majd futtassa az alábbi két parancsot – így a tool callok az agent tevékenységeként jelennek meg, nem az Önéként.",
+			"stepSkillMcpSkillLabel": "A skill telepítése:",
+			"stepSkillMcpConnectLabel": "Az MCP-szerver csatlakoztatása:",
+			"stepSkillMcpConnectLabelConfig": "Adja hozzá ezt a következő fájlhoz: {{file}} (ha már van „{{section}}” szakasz, abba olvassza be):",
+			"step3NotAvailable": "Az automatikus telepítés a Claude Code, a Gemini CLI és a Codex esetében érhető el. A következőhöz még nincs ismert egyéniprompt-telepítő: {{provider}} – a Paca alábbi MCP-eszközei enélkül is működnek.",
+			"step3ViewContent": "Skill utasításainak megtekintése",
+			"step4NoKeyYet": "A beállítási parancsok megjelenítéséhez hozzon létre egy kulcsot.",
+			"step4GenerateButton": "Kulcs létrehozása",
+			"step4RegenerateButton": "Kulcs újbóli létrehozása",
+			"step4Generating": "Létrehozás…",
+			"step4GenerateFailed": "Nem sikerült kulcsot létrehozni. Próbálja újra.",
+			"step4KeyWarning": "Másolja ki most – később nem jelenik meg újra, és minden korábbi kulcs azonnal érvényét veszti.",
+			"step4GenericHint": "Az MCP-szerver regisztrálásának pontos lépései CLI-nként eltérnek – ezt jellemzően a saját konfigurációs fájljából olvassa ki: {{provider}}. Használja ezt a parancsot kiindulásként:",
+			"customProviderLabel": "saját egyéni ACP-szerver",
+			"done": "Kész"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "Áttekintés",
+				"mcpServers": "MCP-szerverek",
+				"skills": "Skillek",
+				"envVars": "Környezeti változók",
+				"globalRole": "Globális szerepkör",
+				"activity": "Tevékenység",
+				"git": "Git"
+			},
+			"globalRole": {
+				"title": "Globális szerepkör",
+				"description": "Mit tehet ez az agent globális szinten, például a kezdőlapi és az adminisztrátori csevegésből. Hogy egy projekten belül mit tehet, azt az adott projektben betöltött szerepköre határozza meg.",
+				"none": "Nincs globális szerepkör",
+				"noneHint": "Ennek az agentnek nincsenek globális jogosultságai.",
+				"assign": "Szerepkör hozzárendelése",
+				"change": "Szerepkör módosítása",
+				"assigning": "Hozzárendelés…",
+				"remove": "Szerepkör eltávolítása",
+				"removing": "Eltávolítás…",
+				"removeConfirm": "Eltávolítja az agent globális szerepkörét? Az agent elveszíti a szerepkör által biztosított jogosultságokat.",
+				"cancel": "Mégse",
+				"readOnly": "Láthatja az agent globális szerepkörét, de nincs jogosultsága a módosításához.",
+				"unknownRole": "Globális szerepkör van hozzárendelve. Nincs jogosultsága a szerepkörök megtekintéséhez, ezért a neve nem jelenik meg.",
+				"fullAccessWarning": "Ez a szerepkör teljes hozzáférést biztosít. Az agent mindent megtehet, beleértve a felhasználók és szerepkörök kezelését is.",
+				"errors": {
+					"generic": "Nem sikerült frissíteni a szerepkört. Próbálja újra.",
+					"forbidden": "Nincs jogosultsága a globális szerepkörök módosításához.",
+					"roleNotFound": "Ez a szerepkör már nem létezik. Töltse újra az oldalt, és próbálja újra."
+				}
+			},
+			"header": {
+				"createdBy": "Létrehozta",
+				"createdAt": "Létrehozva",
+				"updatedAt": "Frissítve",
+				"createdByUnknown": "Ismeretlen"
+			},
+			"avatar": {
+				"change": "Profilkép módosítása",
+				"remove": "Profilkép eltávolítása",
+				"uploading": "Feltöltés…",
+				"errors": {
+					"invalidType": "Válasszon PNG, JPEG, WEBP vagy GIF képet.",
+					"tooLarge": "A kép legfeljebb 5 MB lehet.",
+					"uploadFailed": "Nem sikerült feltölteni a profilképet. Próbálja újra.",
+					"removeFailed": "Nem sikerült eltávolítani a profilképet. Próbálja újra."
+				}
+			},
+			"overview": {
+				"nameLabel": "Név",
+				"descriptionLabel": "Leírás",
+				"descriptionPlaceholder": "Mire való ez az agent?",
+				"descriptionHint": "Automatikus módban Jev ezt látja, amikor eldönti, melyik agent kezeljen egy csevegést, vagy hogy rendeljen-e hozzá feladatot. A szolgáltató és a modell automatikusan hozzáadódik.",
+				"llmConfiguration": "LLM-konfiguráció",
+				"providerLabel": "Szolgáltató",
+				"modelLabel": "Modell",
+				"customOption": "Egyéni…",
+				"apiKeyUpdateLabel": "API-kulcs frissítése",
+				"apiKeyUpdateHint": "(hagyja üresen a jelenlegi megtartásához)",
+				"baseUrlLabel": "Alap URL-cím",
+				"gitCommitterIdentity": "Git-commitoló identitása",
+				"gitCommitterHint": "Az agent által készített commitokhoz használt név és e-mail-cím.",
+				"committerNameLabel": "Commitoló neve",
+				"committerEmailLabel": "Commitoló e-mail-címe",
+				"dockerEnabledLabel": "Docker-hozzáférés",
+				"dockerEnabledHint": "Saját, privát Docker daemont ad az agentnek a sandboxán belül. Alapértelmezés szerint ki van kapcsolva – csak olyan agenteknél engedélyezze, amelyek valóban futtatnak Docker-parancsokat, mert minden beszélgetés indulási idejét megnöveli.",
+				"parallelismLimitLabel": "Párhuzamossági korlát",
+				"parallelismLimitHint": "Az agent hány beszélgetése futhat egyszerre. A többletmunka várólistán vár, amíg fel nem szabadul egy hely – az alapértelmezés 1, így a jegyek feldolgozása egyesével történik, és nem versengenek egymással ugyanabban a munkakönyvtárban.",
+				"parallelismLimitFixedHint": "Ennél az agentnél rögzítetten 1 – egyetlen megosztott könyvtárban dolgozik (egy ACP-agent helyi munkapéldányában vagy egy statikus alapértelmezett environmentben), ezért egyszerre csak egy beszélgetés futhat biztonságosan.",
+				"assignedCommentTriggerLabel": "Reagálás a hozzárendelt feladatok hozzászólásaira",
+				"assignedCommentTriggerHint": "Alapértelmezés szerint ki van kapcsolva. Bekapcsolva, ha egy személy hozzászól egy olyan feladathoz, amelynek ez az agent a felelőse, az @-említés nélkül is beszélgetést indít az agent számára. Az agentek és automatizálások hozzászólásai soha nem számítanak, az agentet már megemlítő hozzászólás pedig a szokásos módon indítja el. A valaki mást megemlítő hozzászólás neki szól, és nem indít beszélgetést.",
+				"assignedCommentWindowLabel": "Hozzászólási időablak (perc)",
+				"assignedCommentWindowHint": "Mennyi ideig gyűjtse az ugyanahhoz a feladathoz érkező további hozzászólásokat a beszélgetés indítása előtt, hogy a gyors egymásutánban érkező hozzászólások egyetlen, mindet tartalmazó körré álljanak össze. 0 esetén azonnal indul.",
+				"environmentSection": "Environment",
+				"defaultEnvironmentLabel": "Alapértelmezett environment",
+				"defaultEnvironmentHint": "Az agent beszélgetései egy statikus environmenthez kapcsolódnak, ahelyett hogy minden alkalommal új, eldobható sandboxot kapnának.",
+				"noDefaultEnvironment": "Ideiglenes environment",
+				"defaultFolderLabel": "Alapértelmezett mappa",
+				"defaultFolderHint": "Az alapértelmezett environment melyik mappájában dolgoznak az agent beszélgetései.",
+				"defaultEnvironmentInvalid": "Ez az environment már nem érhető el. Válasszon másikat.",
+				"defaultFolderInvalid": "Ez a mappa már nem érhető el. Válasszon másikat.",
+				"noDefaultFolder": "Nincs alapértelmezett mappa",
+				"saveChanges": "Módosítások mentése",
+				"saved": "Mentve",
+				"saveFailed": "A mentés nem sikerült. Próbálja újra.",
+				"systemPromptLabel": "System prompt",
+				"acpConfiguration": "ACP-konfiguráció",
+				"acpProviderLabel": "Szolgáltató",
+				"acpProviderClaudeCode": "Claude Code",
+				"acpProviderCodex": "Codex",
+				"acpProviderGeminiCli": "Gemini CLI",
+				"acpProviderGoose": "Goose",
+				"acpProviderOpenCode": "OpenCode",
+				"acpProviderCustom": "Egyéni…",
+				"acpCommandLabel": "Parancs",
+				"acpCommandHint": "Az ACP-szerver indítására szolgáló, szóközökkel tagolt parancs.",
+				"acpGuidanceBanner": "Az agent eszközeit, MCP-szervereit és skilljeit a helyi ACP-kliensben kell beállítani, amely az Ön saját git/gh hitelesítő adataival fut – nem a Pacában.",
+				"cliConfiguration": "Provider CLI-konfiguráció",
+				"cliProviderLabel": "CLI-szolgáltató",
+				"cliProviderClaudeCode": "Claude Code",
+				"cliProviderCodex": "Codex",
+				"cliProviderGeminiCli": "Gemini CLI",
+				"cliProviderCursorAgent": "Cursor",
+				"cliModelLabel": "Modell",
+				"cliModelPlaceholder": "pl. sonnet, gpt-5.2-codex",
+				"cliGuidanceBanner": "Az alább beállított MCP-szerverek minden beszélgetésnél szinkronizálódnak a CLI saját konfigurációjába – a Goose csak futtatja a CLI-t, az eszközeit nem kezeli. A skillek szinkronizálása jelenleg csak a Claude Code esetében működik.",
+				"cliLoginPanelTitle": "CLI-bejelentkezés",
+				"cliLoginPanelDescription": "Ellenőrizze, hogy az agent CLI-je jelenleg be van-e jelentkezve, vagy nyissa meg az environmentje terminálját a bejelentkezéshez.",
+				"cliLoginOpenTerminal": "Terminál megnyitása",
+				"cliLoginVerify": "Bejelentkezés ellenőrzése",
+				"cliLoginVerifiedNow": "Hitelesítve.",
+				"cliLoginNotAuthenticated": "Még nincs hitelesítve – jelentkezzen be a terminálban, majd ellenőrizze újra.",
+				"cliLoginVerifyFailed": "Nem sikerült ellenőrizni a bejelentkezés állapotát. Próbálja újra.",
+				"cliLoginLastVerified": "Utoljára ellenőrizve: {{date}}.",
+				"cliLoginNoEnvironment": "Ennek az agentnek nincs beállított environmentje – előbb válasszon egyet fent.",
+				"restrictProjectsLabel": "Korlátozás adott projektekre",
+				"restrictProjectsHint": "Bekapcsolva az agent csak a kiválasztott projektekhez adható hozzá, és csak azokban futhat.",
+				"allowedProjectsSelected_one": "{{count}} projekt kiválasztva",
+				"allowedProjectsSelected_other": "{{count}} projekt kiválasztva",
+				"loadMoreProjects": "További projektek betöltése"
+			},
+			"mcp": {
+				"serverCount_one": "{{count}} szerver beállítva",
+				"serverCount_other": "{{count}} szerver beállítva",
+				"addServer": "Szerver hozzáadása",
+				"empty": {
+					"title": "Nincs hozzáadott MCP-szerver",
+					"addFirstServer": "Az első szerver hozzáadása"
+				},
+				"addDialog": {
+					"title": "MCP-szerver hozzáadása",
+					"description": "Csatlakoztasson egy MCP-szervert az agent képességeinek bővítéséhez.",
+					"serverNameLabel": "Szerver neve",
+					"transportLabel": "Átvitel",
+					"commandLabel": "Parancs",
+					"argsLabel": "Argumentumok",
+					"argsHint": "(szóközökkel tagolva)",
+					"urlLabel": "URL",
+					"headersLabel": "Fejlécek",
+					"headersHint": "(soronként egy, Név: érték)",
+					"cancel": "Mégse",
+					"addServer": "Szerver hozzáadása"
+				},
+				"system": {
+					"title": "Rendszerszintű MCP-szerverek",
+					"description": "A Paca minden agent számára biztosítja őket. Nem szerkeszthetők.",
+					"pacaDetail": "Beépített Paca-eszközök (projektek, feladatok, dokumentumok)"
+				}
+			},
+			"envVars": {
+				"count_one": "{{count}} változó beállítva",
+				"count_other": "{{count}} változó beállítva",
+				"addVariable": "Változó hozzáadása",
+				"empty": {
+					"title": "Nincs hozzáadott környezeti változó",
+					"addFirst": "Az első változó hozzáadása"
+				},
+				"addDialog": {
+					"title": "Környezeti változó hozzáadása",
+					"description": "A titkos értékeket titkosítva tároljuk, és futáskor kerülnek be az agent sandboxába. Mentés után az érték többé nem tekinthető meg.",
+					"keyLabel": "Kulcs",
+					"keyPlaceholder": "GITHUB_TOKEN",
+					"keyHint": "(betűk, számjegyek, aláhúzásjelek – betűvel vagy aláhúzásjellel kell kezdődnie)",
+					"valueLabel": "Érték",
+					"cancel": "Mégse",
+					"addVariable": "Változó hozzáadása",
+					"keyTaken": "Ennek az agentnek már van ilyen kulcsú környezeti változója.",
+					"keyReserved": "Ez a kulcs a sandbox számára van fenntartva. Válasszon másikat.",
+					"addFailed": "Nem sikerült hozzáadni a környezeti változót. Próbálja újra."
+				}
+			},
+			"skills": {
+				"skillCount_one": "{{count}} skill csatolva",
+				"skillCount_other": "{{count}} skill csatolva",
+				"addSkill": "Skill hozzáadása",
+				"empty": {
+					"title": "Még nincsenek skillek",
+					"addFirstSkill": "Az első skill hozzáadása"
+				},
+				"addDialog": {
+					"title": "Skill hozzáadása",
+					"description": "Adjon az agentnek speciális utasításokat vagy képességeket.",
+					"skillNameLabel": "Skill neve",
+					"sourceLabel": "Forrás",
+					"sourceInline": "Beágyazott (a tartalom itt írható meg)",
+					"sourceMarketplace": "Marketplace",
+					"sourceGithubUrl": "GitHub URL-cím",
+					"skillContentLabel": "Skill tartalma (Markdown)",
+					"urlLabel": "URL",
+					"cancel": "Mégse",
+					"addSkill": "Skill hozzáadása",
+					"nameReserved": "Ez a név a Paca saját vázszerkezete számára van fenntartva. Válasszon másikat.",
+					"nameInvalid": "A skill neve nem lehet „.” vagy „..”, és nem tartalmazhat perjelet.",
+					"addFailed": "Nem sikerült hozzáadni a skillt. Próbálja újra."
+				},
+				"system": {
+					"title": "Rendszerszintű skillek",
+					"description": "A Paca részei, és minden agent számára elérhetők. Nem szerkeszthetők."
+				}
+			},
+			"activity": {
+				"commented": "hozzászólt",
+				"sourceType": {
+					"task": "Feladat",
+					"doc": "Dokumentum"
+				},
+				"empty": {
+					"title": "Még nincs tevékenység",
+					"description": "Itt jelennek meg az agent feladatokkal és dokumentumokkal kapcsolatos tevékenységei."
+				},
+				"emptyFiltered": {
+					"title": "Nincs egyező tevékenység",
+					"description": "Próbálja módosítani a szűrőket vagy a keresést."
+				},
+				"filters": {
+					"title": "Szűrők",
+					"type": "Típus",
+					"dateRange": "Dátumtartomány",
+					"searchPlaceholder": "Tevékenység keresése…",
+					"dateFrom": "Ettől",
+					"dateTo": "Eddig",
+					"clearAll": "Szűrők törlése"
+				}
+			},
+			"system": {
+				"badge": "Rendszer"
+			},
+			"git": {
+				"title": "Git-identitás",
+				"description": "Ez az agent alapértelmezés szerint a workspace megosztott Git-identitásán keresztül működik. Adjon neki saját identitást, hogy a commitjai, pull requestjei és hozzászólásai külön bot neve alatt jelenjenek meg, és telepítse ezt az identitást azokra a fiókokra és szervezetekre, amelyeknek a repositoryjain dolgozik.",
+				"providersUnavailable": "Nem sikerült betölteni a projekt Git-szolgáltatóit.",
+				"noProviders": {
+					"title": "Nincs elérhető Git-platform",
+					"description": "Kérjen meg egy workspace-adminisztrátort, hogy telepítsen és csatlakoztasson egy Git-szolgáltató bővítményt. Ezután az agentek dolgozhatnak a repositorykon."
+				},
+				"ownIdentity": "Saját identitás",
+				"usesShared": "A megosztott identitást használja",
+				"singleIdentity": "Ezen a platformon kiszolgálónként egy identitás van, ezért a megosztott identitás van használatban.",
+				"remove": "Eltávolítás",
+				"create": {
+					"title": "Saját identitás az agentnek",
+					"description": "Így a commitjai, pull requestjei és hozzászólásai külön bot neve alatt jelennek meg, és név szerint megemlíthető. A platformon kell jóváhagynia, és azonnal telepítheti.",
+					"button": "Identitás létrehozása"
+				},
+				"askAdmin": "Kérjen meg egy workspace-adminisztrátort, hogy hozzon létre egyet.",
+				"install": {
+					"label": "Telepítés másik fiókra vagy szervezetre",
+					"placeholder": "fiók vagy szervezet (nem kötelező)",
+					"button": "Telepítés",
+					"help": "Megnyitja a platform telepítési oldalát. Hagyja üresen a nevet, ha ott szeretné kiválasztani a fiókot.",
+					"title": "Telepítés másik fiókra vagy szervezetre"
+				},
+				"triggers": {
+					"title": "Git-triggerek",
+					"description": "Mely Git-események indítják el ezt az agentet. Csak azok az események szerepelnek, amelyeket a telepített Git-szolgáltatók kézbesíteni tudnak.",
+					"filters": {
+						"branches": "Csak ezek a cél-branchek",
+						"authors": "Csak ezek a szerzők",
+						"help": "Vesszővel elválasztva. Hagyja üresen, ha mindenre vonatkozzon. A botszerzőket fel kell sorolni ahhoz, hogy az agent áttekintse őket.",
+						"save": "Szűrők mentése"
+					},
+					"unsupported": "A csatlakoztatott Git-platformok nem támogatják.",
+					"groups": {
+						"requests": {
+							"title": "Válasz a kérésekre",
+							"description": "Akkor indul, ha valaki ezt az agentet kéri."
+						},
+						"followUp": {
+							"title": "Saját pull requestjeinek követése",
+							"description": "Akkor indul, ha történik valami egy olyan pull requesten, amelyet ez az agent nyitott."
+						},
+						"proactive": {
+							"title": "Önálló működés",
+							"description": "Kérés nélkül indul. Alapértelmezés szerint ki van kapcsolva."
+						}
+					}
+				},
+				"identity": {
+					"title": "Identitás",
+					"description": "Az a fiók, amelyet az agent az egyes Git-platformokon használ."
+				},
+				"own": {
+					"description": "Ennek az agentnek saját botja van, így a commitjai, pull requestjei és hozzászólásai külön név alatt jelennek meg.",
+					"mention": "Említse meg így:"
+				},
+				"shared": {
+					"description": "Ez az agent a workspace megosztott botján keresztül működik, mint a többi agent."
+				},
+				"permissions": "Hogy az agent mit tehet a Giten, az a projektszerepköréből következik: az olvasási és írási hozzáférés a szerepkör Git-jogosultságaiból származik. A pull requestek jóváhagyása és a merge alapértelmezés szerint nincs megadva."
+			}
+		},
+		"conversationView": {
+			"stop": "Leállítás",
+			"notFound": "A beszélgetés nem található",
+			"noPermission": {
+				"title": "Nincs jogosultsága a beszélgetés megtekintéséhez",
+				"description": "Kérjen meg egy projektadminisztrátort, hogy adja meg Önnek a conversations.read jogosultságot."
+			},
+			"chatSession": "Csevegési munkamenet",
+			"taskSession": "Feladat-munkamenet",
+			"task": "Feladat",
+			"pr": "PR",
+			"connect": "Csatlakozás",
+			"conversationEnded": "Ez a beszélgetés véget ért.",
+			"textOnlyMessage": "Csak szöveges üzenetek támogatottak.",
+			"chatNoPermission": "Nincs jogosultsága üzenetet küldeni ebben a beszélgetésben.",
+			"chatMembershipRequired": "A projekt agentjeivel való csevegéshez a projekt tagjának kell lennie. Adja hozzá a fiókját a projekt Csapat oldalán, majd próbálja újra.",
+			"cliProviderNeedsEnvironment": "Ez az agent CLI-szolgáltatót használ, és alapértelmezett environmentre van szüksége, de nincs használható environmentje. Kérjen meg egy projektadminisztrátort, hogy állítson be alapértelmezett environmentet az agentnek.",
+			"failed": "A beszélgetés meghiúsult",
+			"noOutput": "Az agent nem adott kimenetet.",
+			"loadingOlder": "Betöltés…",
+			"newBelow_one": "{{count}} új üzenet",
+			"newBelow_other": "{{count}} új üzenet",
+			"retry": "Újra",
+			"retryOf": "Egy korábbi futtatás megismétlése",
+			"interruptReasons": {
+				"runner_shutdown": "A runner leállt",
+				"orphaned": "A runner elveszett",
+				"timeout": "Időtúllépés",
+				"max_tool_calls": "Tool callok korlátja",
+				"provider_rate_limit": "Kéréskorlát elérve",
+				"provider_credits": "Elfogyott a kredit",
+				"sandbox_start_failed": "A sandbox indítása sikertelen",
+				"bridge_offline": "A bridge offline",
+				"error": "Hiba"
+			}
+		},
+		"busyDialog": {
+			"title": "Az agent foglalt",
+			"description": "Ennek az agentnek már {{running}}/{{limit}} beszélgetése fut. Tegye az üzenetet a várólistára, és automatikusan elindul, amint felszabadul egy hely, vagy küldje el most mindenképp.",
+			"folderDescription": "Ebben az environment mappában már dolgozik egy másik beszélgetés. Tegye az üzenetet a várólistára, és automatikusan elindul, amint az a beszélgetés befejeződik, vagy küldje el most mindenképp.",
+			"cancel": "Mégse",
+			"queue": "Várólistára",
+			"force": "Küldés most",
+			"cancelledError": "Az üzenet nem lett elküldve."
+		},
+		"thread": {
+			"composerPlaceholder": "Üzenet az agentnek…",
+			"welcomeHeading": "Miben segíthetek ma?",
+			"messageInputAriaLabel": "Üzenetbeviteli mező",
+			"voiceInput": "Hangbevitel",
+			"startVoiceInputAriaLabel": "Hangbevitel indítása",
+			"stopDictation": "Diktálás leállítása",
+			"stopVoiceInputAriaLabel": "Hangbevitel leállítása",
+			"sendMessage": "Üzenet küldése",
+			"stopGeneratingAriaLabel": "Generálás leállítása",
+			"assistantWorkingAriaLabel": "Az asszisztens dolgozik",
+			"environmentInitializing": "Az environment előkészítése…",
+			"thinking": "Gondolkodás…",
+			"copy": "Másolás",
+			"refresh": "Frissítés",
+			"more": "Továbbiak",
+			"edit": "Szerkesztés",
+			"previous": "Előző",
+			"next": "Következő",
+			"exportAsMarkdown": "Exportálás Markdownként",
+			"scrollToBottom": "Görgetés az aljára",
+			"cancel": "Mégse",
+			"update": "Frissítés",
+			"reasoning": "Gondolatmenet",
+			"reasoningWithDuration": "Gondolatmenet ({{duration}} mp)",
+			"toolCallCount_one": "{{count}} tool call",
+			"toolCallCount_other": "{{count}} tool call",
+			"usedTool": "Használt eszköz",
+			"cancelledTool": "Megszakított eszköz",
+			"resultLabel": "Eredmény:",
+			"errorLabel": "Hiba:",
+			"cancelledReasonLabel": "Megszakítás oka:",
+			"approvedByUser": "A felhasználó jóváhagyta",
+			"deniedByUser": "A felhasználó elutasította az eszköz futtatását",
+			"allow": "Engedélyezés",
+			"alwaysAllow": "Mindig engedélyezze",
+			"deny": "Elutasítás",
+			"alwaysDeny": "Mindig utasítsa el",
+			"confirm": "Megerősítés",
+			"back": "Vissza",
+			"attachmentPreview": "Melléklet előnézete",
+			"attachmentTypeImage": "Kép",
+			"attachmentTypeDocument": "Dokumentum",
+			"attachmentTypeFile": "Fájl",
+			"removeFile": "Fájl eltávolítása",
+			"imageAttachmentPreviewTitle": "Képmelléklet előnézete",
+			"attachmentAriaLabel": "Melléklet: {{type}}",
+			"attachmentAriaLabelError": "Melléklet: {{type}}, a feltöltés sikertelen",
+			"attachmentAriaLabelUploading": "Melléklet: {{type}}, feltöltés folyamatban",
+			"contextInjection": {
+				"attachContext": "Kontextus csatolása",
+				"contextSearchPlaceholder": "Feladatok, dokumentumok, beszélgetések, automatizálások keresése…",
+				"removeContextItem": "Eltávolítás: {{title}}",
+				"addCurrent": "Csatolás: {{title}}",
+				"contextTypeTask": "Feladat",
+				"contextTypeDoc": "Dokumentum",
+				"contextTypeConversation": "Beszélgetés",
+				"contextTypeAutomation": "Automatizálás",
+				"contextTypeAnnotation": "Hozzászólás",
+				"noContextResults": "Nincs találat",
+				"contextSearchMinChars": "A kereséshez írjon be legalább 2 karaktert",
+				"dialogDescription": "Keresse meg és válassza ki az agenttel megosztani kívánt elemeket. Ezeket a következő üzenetével együtt küldjük el.",
+				"done": "Kész",
+				"attachedCount": "{{count}} csatolva"
+			}
+		},
+		"acpModelEffort": {
+			"modelLabel": "Modell",
+			"modelPlaceholder": "pl. claude-sonnet-4-5",
+			"modelHint": "Nem kötelező modellnév a futtatáshoz; pontosan úgy küldjük el a szolgáltatónak, ahogyan beírta. Hagyja üresen a szolgáltató alapértelmezésének használatához.",
+			"effortLabel": "Gondolkodási szint",
+			"effortDefault": "A szolgáltató alapértelmezése",
+			"effort_low": "Alacsony",
+			"effort_medium": "Közepes",
+			"effort_high": "Magas",
+			"effort_xhigh": "Extra magas",
+			"effort_max": "Maximális",
+			"effortHint": "Nem kötelező. Csak akkor érvényesül, ha a szolgáltató támogatja a választott szintet."
+		}
+	},
+	"environments": {
+		"status": {
+			"creating": "Létrehozás alatt",
+			"starting": "Indul",
+			"running": "Fut",
+			"stopping": "Leáll",
+			"stopped": "Leállítva",
+			"suspended": "Felfüggesztve",
+			"error": "Hiba",
+			"deleting": "Törlés alatt"
+		},
+		"page": {
+			"title": "Environmentek",
+			"subtitle": "Elnevezett, hosszú életű sandboxok, amelyekhez az agentek több beszélgetésből is csatlakozhatnak",
+			"newEnvironment": "Új environment",
+			"restricted": "Korlátozott",
+			"noPermission": {
+				"title": "Nincs jogosultsága az environmentek megtekintéséhez",
+				"description": "Kérjen environments.read jogosultságot a projekt egyik adminisztrátorától."
+			},
+			"empty": {
+				"title": "Még nincsenek environmentek",
+				"description": "Hozzon létre statikus environmentet, hogy a fájlok és a háttérfolyamatok a beszélgetések között is megmaradjanak, és ne mindig új, eldobható sandbox induljon.",
+				"createFirstEnvironment": "Az első environment létrehozása"
+			}
+		},
+		"createDialog": {
+			"title": "Environment létrehozása",
+			"description": "Elnevezett, hosszú életű sandbox, amelyhez az agentek csatlakozhatnak.",
+			"nameLabel": "Név",
+			"namePlaceholder": "staging",
+			"dockerEnabledLabel": "Docker-hozzáférés",
+			"dockerEnabledHint": "Az environment saját, privát Docker daemont kap, így az agentek konténereket építhetnek és futtathatnak benne. Alapértelmezés szerint ki van kapcsolva – az environment létrehozása után már nem módosítható.",
+			"advanced": "Speciális",
+			"imageLabel": "Image",
+			"imagePlaceholder": "Alapértelmezett (agent-server)",
+			"imageHint": "A legtöbb esetben nem kell módosítani – alapértelmezés szerint a platform rögzített agent-server image-ét használja.",
+			"resourcesHint": "Hagyja üresen a platform alapértelmezett értékeinek használatához (2 vCPU, 4Gi memória, 20GB lemez).",
+			"cpuLimitInvalid": "A CPU értéke legalább 0.1 (100m) legyen.",
+			"memoryLimitInvalid": "A memória legalább 256Mi legyen.",
+			"diskLimitInvalid": "A lemez mérete pozitív egész szám legyen GB-ban.",
+			"nameRequired": "Adjon nevet az environmentnek.",
+			"createFailed": "Nem sikerült létrehozni az environmentet. Próbálja újra.",
+			"cancel": "Mégse",
+			"creating": "Létrehozás…",
+			"create": "Environment létrehozása"
+		},
+		"picker": {
+			"placeholder": "Environment kiválasztása…",
+			"temporary": "Ideiglenes environment",
+			"createNew": "Új environment létrehozása…",
+			"folderPlaceholder": "Mappa kiválasztása…",
+			"folderCreateNew": "Új mappa létrehozása…"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "Áttekintés",
+				"folders": "Mappák",
+				"portForwards": "Port forwardok"
+			},
+			"busy": "Az environment éppen indul, leáll vagy újraindul. Próbálja újra egy kis idő múlva.",
+			"actionFailed": "A művelet nem sikerült. Próbálja újra.",
+			"overview": {
+				"connect": "Csatlakozás",
+				"start": "Indítás",
+				"stop": "Leállítás",
+				"delete": "Törlés",
+				"sleepsIn_one": "{{count}} perc múlva alvó állapotba lép",
+				"sleepsIn_other": "{{count}} perc múlva alvó állapotba lép",
+				"keptAliveBySSH": "aktív SSH-munkamenet tartja ébren",
+				"vitals": {
+					"cpu": "CPU",
+					"cpuValue": "{{value}} vCPU",
+					"memory": "Memória",
+					"disk": "Lemez",
+					"diskValue": "{{value}} GB",
+					"lastActive": "Utoljára aktív"
+				},
+				"configuration": "Konfiguráció",
+				"nameLabel": "Név",
+				"backendLabel": "Háttérrendszer",
+				"imageLabel": "Image",
+				"defaultImage": "Alapértelmezett (agent-server)",
+				"dockerEnabledLabel": "Docker-hozzáférés",
+				"dockerEnabledOn": "Engedélyezve",
+				"dockerEnabledOff": "Letiltva",
+				"idleTimeoutLabel": "Tétlenségi időkorlát (perc)",
+				"idleTimeoutHint": "Az environment automatikusan leáll, ha ennyi percig nincs benne tevékenység.",
+				"portsPendingRestart": "Egy port forward hozzáadása vagy eltávolítása történt. Az alkalmazásához indítsa újra az environmentet.",
+				"portsPendingRestartLink": "Port forwardok megtekintése",
+				"saveChanges": "Módosítások mentése",
+				"saved": "Mentve",
+				"nameRequired": "Adjon nevet az environmentnek.",
+				"saveFailed": "Nem sikerült menteni. Próbálja újra.",
+				"deleteDialog": {
+					"title": "Törli a(z) {{name}} environmentet?",
+					"description": "Ezzel véglegesen törlődik az environment, a konténere és a volume-ja. Ez a művelet nem vonható vissza.",
+					"deleteFailed": "Nem sikerült törölni az environmentet. Próbálja újra.",
+					"cancel": "Mégse",
+					"delete": "Törlés"
+				}
+			},
+			"folders": {
+				"count_one": "{{count}} mappa beállítva",
+				"count_other": "{{count}} mappa beállítva",
+				"addFolder": "Mappa hozzáadása",
+				"noPermission": {
+					"title": "Nincs hozzáférése ehhez az environmenthez",
+					"description": "A mappák megtekintéséhez kérjen hozzáférést a projekt egyik adminisztrátorától."
+				},
+				"deleteFailed": "Nem sikerült törölni a mappát. Próbálja újra.",
+				"empty": {
+					"title": "Nincsenek hozzáadott mappák",
+					"addFirstFolder": "Az első mappa hozzáadása"
+				},
+				"addDialog": {
+					"title": "Mappa hozzáadása",
+					"description": "Adjon hozzá egy munkakönyvtárat, amelyet az environment agentjei használhatnak.",
+					"pathLabel": "Elérési út",
+					"pathPlaceholder": "/home/paca/workspaces/my-project",
+					"pathHint": "Abszolút elérési utat adjon meg.",
+					"browse": "Tallózás…",
+					"browsing": {
+						"empty": "Ez a mappa üres",
+						"notRunning": "A fájlok tallózásához indítsa el az environmentet."
+					},
+					"pathTaken": "Ebben az environmentben már van mappa ezzel az elérési úttal.",
+					"pathInvalid": "Az elérési útnak abszolútnak kell lennie (/ jellel kezdődjön).",
+					"addFailed": "Nem sikerült hozzáadni a mappát. Próbálja újra.",
+					"cancel": "Mégse",
+					"addFolder": "Mappa hozzáadása"
+				}
+			},
+			"portForwards": {
+				"description": "Az environment bármely belső portját – leggyakrabban a saját fejlesztői szerverét – elérhetővé teheti egy dedikált címen.",
+				"count_one": "{{count}} port forward",
+				"count_other": "{{count}} port forward",
+				"add": "Port forward hozzáadása",
+				"noPermission": {
+					"title": "Nincs hozzáférése ehhez az environmenthez",
+					"description": "A port forwardok megtekintéséhez kérjen hozzáférést a projekt egyik adminisztrátorától."
+				},
+				"deleteFailed": "Nem sikerült törölni a port forwardot. Próbálja újra.",
+				"containerPort": "Konténerport: {{port}}",
+				"unassigned": "Még nincs kiosztva",
+				"open": "Megnyitás",
+				"restart": "Újraindítás",
+				"pendingRestartRunning": "Egy port forward hozzáadása vagy eltávolítása történt. Az alkalmazásához indítsa újra az environmentet.",
+				"pendingRestartStopped": "Egy port forward hozzáadása vagy eltávolítása történt. A módosítás az environment következő indításakor lép érvénybe.",
+				"empty": {
+					"title": "Még nincsenek port forwardok",
+					"addFirst": "Port forward hozzáadása"
+				},
+				"addDialog": {
+					"title": "Port forward hozzáadása",
+					"description": "Egy konténerport elérhetővé tétele dedikált külső porton. Ha az environment már fut, az alkalmazásához újraindítás szükséges.",
+					"portLabel": "Konténerport",
+					"portHint": "Az a port, amelyen a folyamat az environmenten belül figyel (pl. 3000).",
+					"labelLabel": "Címke",
+					"labelPlaceholder": "Fejlesztői szerver",
+					"cancel": "Mégse",
+					"add": "Hozzáadás",
+					"portTaken": "Ez a konténerport már továbbítva van ebben az environmentben.",
+					"portOutOfRange": "A port értéke 1 és 65535 között legyen.",
+					"addFailed": "Nem sikerült hozzáadni a port forwardot. Próbálja újra."
+				},
+				"restartDialog": {
+					"title": "Újraindítja az environmentet?",
+					"description": "A módosított port forwardok alkalmazásához az environment konténere újraindul. A benne futó folyamatok megszakadnak; a fájljai biztonságban vannak, mert külön volume-on tárolódnak.",
+					"cancel": "Mégse",
+					"confirm": "Újraindítás",
+					"restartFailed": "Nem sikerült újraindítani az environmentet. Próbálja újra."
+				}
+			},
+			"sshKeys": {
+				"connectHint": "A <bastion-host> helyére írja be ennek a telepítésnek a beállított SSH-bastion címét.",
+				"connectUnavailable": "Ezen a telepítésen még nincs beállítva az SSH-hozzáférés.",
+				"count_one": "{{count}} kulcs beállítva",
+				"count_other": "{{count}} kulcs beállítva",
+				"addKey": "Kulcs hozzáadása",
+				"deleteFailed": "Nem sikerült törölni az SSH-kulcsot. Próbálja újra.",
+				"empty": {
+					"title": "Nincsenek hozzáadott SSH-kulcsok",
+					"addFirst": "Az első kulcs hozzáadása"
+				},
+				"addDialog": {
+					"title": "SSH-kulcs hozzáadása",
+					"description": "Engedélyezzen egy nyilvános kulcsot az SSH-n keresztüli páros programozáshoz.",
+					"generateHint": "Még nincs SSH-kulcsa? Hozzon létre egyet:",
+					"generateFollowup": "Ezután illessze be alább a ~/.ssh/id_ed25519.pub fájl tartalmát.",
+					"labelLabel": "Címke",
+					"labelPlaceholder": "Saját laptop",
+					"publicKeyLabel": "Nyilvános kulcs",
+					"cancel": "Mégse",
+					"addKey": "Kulcs hozzáadása",
+					"keyTaken": "Ez a kulcs már regisztrálva van ebben az environmentben.",
+					"keyInvalid": "Ez nem tűnik érvényes nyilvános SSH-kulcsnak.",
+					"addFailed": "Nem sikerült hozzáadni az SSH-kulcsot. Próbálja újra."
+				}
+			},
+			"terminal": {
+				"notRunning": "A terminál megnyitásához indítsa el az environmentet.",
+				"title": "paca@{{slug}} — bash",
+				"titleLoading": "bash",
+				"connecting": "Csatlakozás…",
+				"connected": "Csatlakoztatva",
+				"connectionFailed": "A csatlakozás sikertelen",
+				"disconnected": "Kapcsolat bontva"
+			}
+		},
+		"connect": {
+			"title": "Csatlakozás ehhez: {{name}}",
+			"copy": "Másolás",
+			"copied": "Másolva",
+			"tabs": {
+				"webApp": "Csatlakozás a webalkalmazásban",
+				"ssh": "Csatlakozás SSH-n keresztül"
+			},
+			"webApp": {
+				"description": "Csatlakozás böngészőben futó terminállal – nincs szükség helyi SSH-kliensre vagy kulcsra.",
+				"connect": "Csatlakozás",
+				"notRunning": "A csatlakozás előtt indítsa el az environmentet.",
+				"readOnly": "Nincs jogosultsága terminált nyitni ebben az environmentben.",
+				"restricted": "Ez az environment korlátozott – terminál megnyitásához kérjen hozzáférést a projekt egyik adminisztrátorától.",
+				"hint": "Új, teljes oldalas lapon nyílik meg.",
+				"pageTitle": "{{name}} — Terminál",
+				"pageTitleLoading": "Terminál",
+				"closeTab": "Bezárás"
+			},
+			"ssh": {
+				"step1Title": "Nyilvános kulcs hozzáadása",
+				"step1Description": "Regisztrálja annak az SSH-kulcspárnak a nyilvános kulcsát, amellyel csatlakozni szeretne.",
+				"step2Title": "Csatlakozás a terminálból",
+				"step2Description": "Futtassa ezt a parancsot a termináljában:",
+				"notRunning": "A csatlakozás előtt indítsa el az environmentet.",
+				"restricted": "Ez az environment korlátozott – az SSH-n keresztüli csatlakozáshoz kérjen hozzáférést a projekt egyik adminisztrátorától."
+			}
+		}
+	},
+	"docs": {
+		"editorPage": {
+			"notFound": {
+				"title": "A dokumentum nem található",
+				"description": "Lehet, hogy a dokumentumot törölték, vagy a hivatkozás érvénytelen."
+			},
+			"noPermission": {
+				"title": "Nincs jogosultsága a dokumentum megtekintéséhez",
+				"description": "Kérjen docs.read jogosultságot a projekt egyik adminisztrátorától."
+			},
+			"unsaved": "Nincs mentve",
+			"saving": "Mentés…",
+			"saved": "Mentve",
+			"commentsAndActivity": "Hozzászólások és tevékenység",
+			"downloadMarkdown": "Letöltés Markdownként",
+			"conflict": {
+				"title": "Valaki más módosította ezt a dokumentumot",
+				"description": "Az ő módosításait nem sikerült egyesíteni azzal, amit Ön beírt. A szövege megmaradt, de nincs mentve. Ha megtartja a saját verzióját, az felülírja az övét, amely a tevékenységelőzményekben megmarad.",
+				"keepMine": "Saját verzió megtartása"
+			}
+		},
+		"activity": {
+			"created": "létrehozta ezt a dokumentumot",
+			"updated": "módosította a dokumentumot",
+			"updatedFields": "módosította a következőket: {{fields}}",
+			"deleted": "törölte a dokumentumot",
+			"moved": "áthelyezte a dokumentumot",
+			"contentChangeDiff": "A tartalomváltozás eltérései"
+		},
+		"managedCopy": {
+			"copyOf": "A(z) {{path}} másolata a(z) {{repository}} repositoryból",
+			"copyOfAtCommit": "A(z) {{path}} másolata a(z) {{repository}} repositoryból, commit: {{commit}}",
+			"locked": "Zárolva: szerkessze a fájlt a repositoryban, majd küldje be (push).",
+			"unlocked": "Az itt végzett szerkesztéseket a következő push felülírja, hacsak nem kerülnek be a fájlba.",
+			"lock": "Zárolás",
+			"unlock": "Feloldás",
+			"editNotSaved": "A legutóbbi szerkesztése nem lett mentve."
+		}
+	},
+	"roles": {
+		"deleteDialog": {
+			"title": "Szerepkör törlése",
+			"confirmTextPrefix": "Biztosan törli a következő szerepkört:",
+			"confirmTextSuffix": "? Azok a tagok, akikhez jelenleg ez a szerepkör van rendelve, elveszítik a hozzáférésüket. Ez a művelet nem vonható vissza.",
+			"cancel": "Mégse",
+			"deleteRole": "Szerepkör törlése",
+			"errors": {
+				"notFound": "Ez a szerepkör már nem létezik.",
+				"forbidden": "Nincs jogosultsága a szerepkör törléséhez.",
+				"internalError": "Hiba történt. Próbálja újra.",
+				"generic": "Hiba történt."
+			}
+		},
+		"formDialog": {
+			"editTitle": "Szerepkör szerkesztése",
+			"createTitle": "Új szerepkör",
+			"editDescription": "Módosítsa a szerepkör nevét, és állítsa be a jogosultságait.",
+			"createDescription": "Hozzon létre új projektszerepkört, és állítsa be, mely jogosultságokat adja a tagoknak.",
+			"roleNameLabel": "Szerepkör neve",
+			"roleNamePlaceholder": "pl. PROJECT_REVIEWER",
+			"permissionsLabel": "Jogosultságok",
+			"fullAccessDescription": "Ez a szerepkör automatikusan minden jogosultságot tartalmaz, a jövőben hozzáadottakat is. Ha bármelyik kapcsolót átállítja alább, a szerepkör a mai, rögzített jogosultságkészletre vált.",
+			"enabledCount_one": "{{count}} engedélyezve",
+			"enabledCount_other": "{{count}} engedélyezve",
+			"cancel": "Mégse",
+			"saveChanges": "Módosítások mentése",
+			"createRole": "Szerepkör létrehozása"
+		},
+		"permissions": {
+			"projectsRead": {
+				"label": "Projekt megtekintése",
+				"description": "A projekt megnyitása és alapadatainak megtekintése"
+			},
+			"projectsWrite": {
+				"label": "Projekt szerkesztése",
+				"description": "A projekt nevének, leírásának és beállításainak módosítása"
+			},
+			"projectsDelete": {
+				"label": "Projekt törlése",
+				"description": "A projekt végleges törlése"
+			},
+			"membersRead": {
+				"label": "Tagok megtekintése",
+				"description": "A projekt tagjainak listázása és megtekintése"
+			},
+			"membersWrite": {
+				"label": "Tagok kezelése",
+				"description": "Projekttagok hozzáadása és eltávolítása (a szerepkörük módosításához a Szerepkörök hozzárendelése jogosultság kell)"
+			},
+			"rolesRead": {
+				"label": "Szerepkörök megtekintése",
+				"description": "A projekt szerepkör-definícióinak listázása és megtekintése"
+			},
+			"rolesWrite": {
+				"label": "Szerepkörök kezelése",
+				"description": "Projektszerepkörök létrehozása, szerkesztése és törlése"
+			},
+			"rolesAssign": {
+				"label": "Szerepkörök hozzárendelése",
+				"description": "Bármely szerepkör megadása a projekt tagjainak és agentjeinek, illetve a szerepkörök megvonása"
+			},
+			"settingsTaskTypesWrite": {
+				"label": "Feladattípusok kezelése",
+				"description": "Feladattípusok létrehozása, szerkesztése, törlése és az alapértelmezett beállítása"
+			},
+			"settingsTaskStatusesWrite": {
+				"label": "Feladatállapotok kezelése",
+				"description": "Feladatállapotok létrehozása, szerkesztése, törlése, átrendezése és az alapértelmezett beállítása"
+			},
+			"settingsCustomFieldsWrite": {
+				"label": "Egyéni mezők kezelése",
+				"description": "Egyénimező-definíciók létrehozása, szerkesztése és törlése"
+			},
+			"tasksRead": {
+				"label": "Feladatok megtekintése",
+				"description": "A projekt feladatainak böngészése és olvasása"
+			},
+			"tasksWrite": {
+				"label": "Feladatok szerkesztése",
+				"description": "Feladatok létrehozása, módosítása és áthelyezése"
+			},
+			"tasksComment": {
+				"label": "Hozzászólás a feladatokhoz",
+				"description": "Hozzászólások írása, valamint a sajátok szerkesztése és törlése"
+			},
+			"tasksDelete": {
+				"label": "Feladatok törlése",
+				"description": "Feladatok törlése egyenként vagy tömegesen"
+			},
+			"sprintsRead": {
+				"label": "Sprintek megtekintése",
+				"description": "Sprinttáblák és backlogok böngészése"
+			},
+			"sprintsWrite": {
+				"label": "Sprintek kezelése",
+				"description": "Sprintek létrehozása, módosítása és lezárása"
+			},
+			"viewsRead": {
+				"label": "Táblák megtekintése",
+				"description": "Mentett tábla- és listanézetek böngészése"
+			},
+			"viewsWrite": {
+				"label": "Táblák kezelése",
+				"description": "Tábla- és listanézetek létrehozása, szerkesztése, törlése és átrendezése"
+			},
+			"docsRead": {
+				"label": "Dokumentumok megtekintése",
+				"description": "A projekt dokumentumainak böngészése és olvasása"
+			},
+			"docsWrite": {
+				"label": "Dokumentumok szerkesztése",
+				"description": "Dokumentumok és mappák létrehozása, módosítása és törlése"
+			},
+			"agentsRead": {
+				"label": "Agentek megtekintése",
+				"description": "AI-agentek és konfigurációjuk böngészése"
+			},
+			"agentsWrite": {
+				"label": "Agentek kezelése",
+				"description": "AI-agentek létrehozása, konfigurálása és törlése"
+			},
+			"conversationsRead": {
+				"label": "Beszélgetések megtekintése",
+				"description": "Agentbeszélgetések böngészése és követése, indítás vagy válaszadás nélkül"
+			},
+			"conversationsWrite": {
+				"label": "Beszélgetések kezelése",
+				"description": "Beszélgetés indítása egy agenttel, válaszadás, valamint a beszélgetés leállítása vagy szüneteltetése"
+			},
+			"environmentsRead": {
+				"label": "Environmentek megtekintése",
+				"description": "Environmentek böngészése és konfigurációjuk megtekintése"
+			},
+			"environmentsWrite": {
+				"label": "Environmentek kezelése",
+				"description": "Environmentek, SSH-kulcsok és port forwardok létrehozása, konfigurálása és törlése"
+			},
+			"environmentsConnect": {
+				"label": "Csatlakozás environmentekhez",
+				"description": "Interaktív terminál-munkamenet megnyitása egy futó environmentben"
+			},
+			"annotationsRead": {
+				"label": "Megjegyzések megtekintése",
+				"description": "A böngészőbővítménnyel kitűzött oldalmegjegyzések megtekintése"
+			},
+			"annotationsWrite": {
+				"label": "Megjegyzések kezelése",
+				"description": "Oldalakhoz fűzött megjegyzések létrehozása, szerkesztése és törlése"
+			},
+			"annotationsResolve": {
+				"label": "Megjegyzések megoldottnak jelölése",
+				"description": "Megjegyzés megoldottnak jelölése vagy újranyitása, létrehozás és törlés nélkül"
+			},
+			"workflowsRead": {
+				"label": "Automatizálás megtekintése",
+				"description": "Automatizálások és konfigurációjuk böngészése"
+			},
+			"workflowsWrite": {
+				"label": "Automatizálás kezelése",
+				"description": "Automatizálások létrehozása, szerkesztése, aktiválása és törlése"
+			},
+			"activitiesRead": {
+				"label": "Tevékenységnapló megtekintése",
+				"description": "A projektben rögzített összes tevékenység megtekintése"
+			},
+			"projectExport": {
+				"label": "Projektadatok exportálása",
+				"description": "A projekt feladatainak (hozzászólásokkal és tevékenységekkel együtt) és dokumentációjának exportálása"
+			},
+			"gitRead": {
+				"label": "Git megtekintése",
+				"description": "A projekthez csatolt repositoryk megtekintése"
+			},
+			"gitWrite": {
+				"label": "Git kezelése",
+				"description": "Repositoryk csatolása és leválasztása, repository-hozzáférés megadása, valamint annak engedélyezése, hogy az agentek módosításokat küldjenek fel (push)"
+			},
+			"gitApprove": {
+				"label": "Módosítási kérelmek jóváhagyása",
+				"description": "Pull requestek és merge requestek jóváhagyása, ami teljesítheti a kötelező review-t. A hozzászóláshoz és a módosítások kéréséhez elég a Git kezelése jogosultság."
+			},
+			"gitMerge": {
+				"label": "Módosítási kérelmek mergelése",
+				"description": "Pull requestek és merge requestek mergelése a cél-branchükbe. A platformon beállított branchvédelem továbbra is érvényes."
+			},
+			"gitConnectionsManage": {
+				"label": "Git-kapcsolatok kezelése",
+				"description": "A csak ebben a projektben használt GitHub Appok és hozzáférési tokenek hozzáadása és eltávolítása. Repositoryk csatolásához továbbra is Git írási jogosultság szükséges."
+			}
+		},
+		"permissionGroups": {
+			"project": "Projekt",
+			"members": "Tagok",
+			"settings": "Beállítások",
+			"tasks": "Feladatok",
+			"sprints": "Sprintek",
+			"views": "Nézetek",
+			"documents": "Dokumentumok",
+			"aiAgents": "AI-agentek",
+			"conversations": "Beszélgetések",
+			"environments": "Environmentek",
+			"annotations": "Megjegyzések",
+			"workflows": "Automatizálás",
+			"plugins": "Bővítmények",
+			"git": "Git"
+		}
+	},
+	"settings": {
+		"general": {
+			"title": "Általános",
+			"avatar": {
+				"change": "Profilkép módosítása",
+				"remove": "Profilkép eltávolítása",
+				"uploading": "Feltöltés…",
+				"errors": {
+					"invalidType": "Válasszon PNG-, JPEG-, WEBP- vagy GIF-képet.",
+					"tooLarge": "A kép legfeljebb 5 MB méretű lehet.",
+					"uploadFailed": "Nem sikerült feltölteni a profilképet. Próbálja újra.",
+					"removeFailed": "Nem sikerült eltávolítani a profilképet. Próbálja újra."
+				}
+			},
+			"projectNameLabel": "Projekt neve",
+			"projectNamePlaceholder": "Az én remek projektem",
+			"taskIdPrefixLabel": "Feladatazonosító előtagja",
+			"taskIdPrefixHint": "pl. PACA → PACA-1, PACA-2…",
+			"taskIdPrefixPlaceholder": "PROJ",
+			"descriptionLabel": "Leírás",
+			"descriptionPlaceholder": "Írja le, miről szól ez a projekt…",
+			"saveChanges": "Módosítások mentése",
+			"saved": "Mentve ✓",
+			"noPermission": "Nincs jogosultsága a projekt szerkesztéséhez.",
+			"errors": {
+				"nameTaken": "Már létezik ilyen nevű projekt.",
+				"nameInvalid": "A projekt neve üres vagy érvénytelen.",
+				"prefixTaken": "Ezt az előtagot már egy másik projekt használja.",
+				"prefixInvalid": "Az előtag 1–10 nagybetűből/számjegyből állhat (pl. PACA).",
+				"updateFailed": "Nem sikerült frissíteni a projektet. Próbálja újra."
+			}
+		},
+		"roles": {
+			"title": "Projektszerepkörök",
+			"description": "A projekt tagjainak szerepkörei és jogosultságai.",
+			"newRole": "Új szerepkör",
+			"noPermission": {
+				"title": "Nincs jogosultsága a szerepkörök megtekintéséhez",
+				"description": "Kérje meg a projekt egyik adminisztrátorát, hogy adja meg a project.roles.read jogosultságot."
+			},
+			"editRole": "Szerepkör szerkesztése",
+			"deleteRole": "Szerepkör törlése",
+			"rolesDefined_one": "szerepkör megadva",
+			"rolesDefined_other": "szerepkör megadva",
+			"permissionGrants": "kiosztott jogosultság az összes szerepkörben",
+			"empty": {
+				"title": "Még nincs szerepkör megadva",
+				"description": "Hozza létre az első szerepkört, hogy jogosultságokat rendelhessen a tagokhoz.",
+				"createRole": "Szerepkör létrehozása"
+			},
+			"table": {
+				"name": "Név",
+				"description": "Leírás",
+				"created": "Létrehozva"
+			},
+			"systemRolesNote": "A workspace-ről megosztott szerepkörök csak a workspace szerepkör-beállításaiban módosíthatók.",
+			"noDescription": "Nincs leírás"
+		},
+		"taskStatuses": {
+			"title": "Feladatállapotok",
+			"description": "Adja meg, milyen workflow-állapotokon haladnak végig a feladatok ebben a projektben.",
+			"newStatus": "Új állapot",
+			"reorderFailed": "Nem sikerült menteni az új sorrendet. Próbálja újra.",
+			"reorderInvalid": "Az állapotok listája máshol megváltozott. Frissítse az oldalt, és próbálja újra.",
+			"noPermission": {
+				"title": "Nincs jogosultsága a feladatállapotok megtekintéséhez",
+				"description": "Kérje meg a projekt egyik adminisztrátorát, hogy adja meg a project.settings.task_statuses.read jogosultságot."
+			},
+			"empty": {
+				"title": "Nincs állapot megadva",
+				"description": "Hozzon létre állapotokat a projekt feladatainak workflow-jához.",
+				"createStatus": "Állapot létrehozása"
+			},
+			"table": {
+				"name": "Név",
+				"category": "Kategória",
+				"default": "Alapértelmezett"
+			},
+			"default": "Alapértelmezett",
+			"setAsDefault": "Beállítás alapértelmezett állapotként",
+			"editStatus": "Állapot szerkesztése",
+			"deleteStatus": "Állapot törlése",
+			"deleteDefaultDisabled": "Az alapértelmezett állapot nem törölhető. Előbb tegyen alapértelmezetté egy másik állapotot."
+		},
+		"taskTypes": {
+			"title": "Feladattípusok",
+			"description": "Sorolja a feladatokat egyéni típusokba (pl. Hiba, Funkció, Story).",
+			"newType": "Új típus",
+			"noPermission": {
+				"title": "Nincs jogosultsága a feladattípusok megtekintéséhez",
+				"description": "Kérje meg a projekt egyik adminisztrátorát, hogy adja meg a project.settings.task_types.read jogosultságot."
+			},
+			"empty": {
+				"title": "Nincs feladattípus megadva",
+				"description": "Hozzon létre típusokat a feladatok fajta szerinti besorolásához – pl. Hiba, Funkció, Story.",
+				"createType": "Típus létrehozása"
+			},
+			"table": {
+				"icon": "Ikon",
+				"name": "Név",
+				"description": "Leírás",
+				"default": "Alapértelmezett"
+			},
+			"default": "Alapértelmezett",
+			"setAsDefault": "Beállítás alapértelmezett típusként",
+			"editType": "Típus szerkesztése",
+			"deleteType": "Típus törlése",
+			"deleteDefaultDisabled": "Az alapértelmezett típus nem törölhető. Előbb tegyen alapértelmezetté egy másik típust."
+		},
+		"customFields": {
+			"title": "Egyéni mezők",
+			"description": "Projektszintű egyéni feladatmezők, amelyek a workflow-jához szükséges további adatokkal bővítik a feladatokat.",
+			"newField": "Új egyéni mező",
+			"noPermission": {
+				"title": "Nincs jogosultsága az egyéni mezők megtekintéséhez",
+				"description": "Kérje meg a projekt egyik adminisztrátorát, hogy adja meg a project.settings.custom_fields.read jogosultságot."
+			},
+			"empty": {
+				"title": "Még nincsenek egyéni mezők",
+				"description": "Az egyéni mezőkkel a workflow-jára jellemző adatokat rögzíthet – sprinteket, súlyossági szinteket, kiadási címkéket és egyebeket.",
+				"createFirstField": "Első mező létrehozása"
+			},
+			"table": {
+				"displayName": "Megjelenített név",
+				"fieldKey": "Mezőkulcs",
+				"type": "Típus",
+				"required": "Kötelező",
+				"useInSearch": "Keresésben használva"
+			},
+			"yes": "Igen",
+			"no": "Nem",
+			"editField": "Mező szerkesztése",
+			"deleteField": "Mező törlése",
+			"cancel": "Mégse",
+			"saveChanges": "Módosítások mentése",
+			"displayNameLabel": "Megjelenített név",
+			"displayNamePlaceholder": "pl. Kiadási címke",
+			"fieldKeyLabel": "Mezőkulcs",
+			"fieldKeyHint": "Ez az azonosítója az API-ban és az adatexportokban.",
+			"fieldKeyImmutableHint": "A mezőkulcs létrehozás után nem módosítható.",
+			"fieldTypeLabel": "Mezőtípus",
+			"fieldTypeImmutableHint": "A mezőtípus létrehozás után nem módosítható.",
+			"optionsLabel": "Választási lehetőségek",
+			"addOptionPlaceholder": "Lehetőség hozzáadása…",
+			"addOption": "Hozzáadás",
+			"optionColorLabel": "Lehetőség színe",
+			"noColor": "Nincs szín",
+			"requiredLabel": "Kötelező",
+			"requiredHint": "A felhasználóknak ki kell tölteniük ezt a mezőt feladat létrehozásakor és szerkesztésekor.",
+			"useInSearchLabel": "Használat a keresésben",
+			"useInSearchHint": "A feladatkeresés ennek a mezőnek az értékében is keres.",
+			"fieldTypes": {
+				"text": "Szöveg",
+				"number": "Szám",
+				"date": "Dátum",
+				"checkbox": "Jelölőnégyzet",
+				"select": "Választólista",
+				"multiSelect": "Többszörös választólista",
+				"url": "URL",
+				"longText": "Hosszú szöveg"
+			},
+			"createDialog": {
+				"title": "Egyéni mező létrehozása",
+				"description": "Adjon meg egy új mezőt, amellyel további adatok rögzíthetők a projekt feladatain.",
+				"createField": "Mező létrehozása",
+				"errors": {
+					"keyTaken": "Ilyen kulcsú mező már létezik a projektben.",
+					"keyInvalid": "A mezőkulcs üres vagy érvénytelen.",
+					"nameInvalid": "A megjelenített név üres vagy érvénytelen.",
+					"createFailed": "Nem sikerült létrehozni a mezőt. Próbálja újra."
+				}
+			},
+			"editDialog": {
+				"title": "Egyéni mező szerkesztése",
+				"description": "Módosítsa a mező beállításait.",
+				"errors": {
+					"nameInvalid": "A megjelenített név üres vagy érvénytelen.",
+					"saveFailed": "Nem sikerült menteni a módosításokat. Próbálja újra."
+				}
+			},
+			"deleteDialog": {
+				"title": "Egyéni mező törlése",
+				"confirmTextPrefix": "Biztosan törli a következőt:",
+				"confirmTextSuffix": "? Az ebben a mezőben tárolt feladatadatok elvesznek. Ez a művelet nem vonható vissza.",
+				"deleteFailed": "Nem sikerült törölni a mezőt. Próbálja újra.",
+				"deleteField": "Mező törlése"
+			},
+			"rowsLabel": "Látható sorok",
+			"rowsHint": "A szerkesztéskor megjelenő sorok száma ({{min}}–{{max}})."
+		},
+		"jev": {
+			"title": "Jev AI",
+			"description": "Állítsa be, hogyan segítse ezt a projektet Jev, az AI döntési motor.",
+			"credentials": {
+				"title": "Szolgáltatói hitelesítő adatok",
+				"description": "Csatlakoztassa saját, Jev-kompatibilis szolgáltatóját – a TypeSafe-et (alapértelmezett), az OpenJevet vagy más, ugyanazt az API-t megvalósító kiszolgálót –, hogy az alábbi funkciók működjenek.",
+				"configuredBadge": "Beállítva",
+				"notConfiguredBadge": "Nincs beállítva",
+				"apiKeyLabel": "API-kulcs",
+				"apiKeyPlaceholder": "Adjon meg egy API-kulcsot",
+				"apiKeyConfiguredPlaceholder": "Hagyja üresen a jelenlegi kulcs megtartásához",
+				"baseUrlLabel": "Kiszolgáló (nem kötelező)",
+				"baseUrlPlaceholder": "https://api.typesafe.ai (alapértelmezett)",
+				"modelLabel": "Modell (nem kötelező)",
+				"modelPlaceholder": "jev-latest (alapértelmezett)",
+				"saveButton": "Hitelesítő adatok mentése",
+				"testButton": "Kapcsolat tesztelése",
+				"advancedLabel": "Speciális",
+				"testSuccess": "A kapcsolódás sikerült",
+				"testFailed": "Nem sikerült kapcsolódni. Ellenőrizze a hitelesítő adatokat, és próbálja újra."
+			},
+			"autofill": {
+				"title": "Feladatok automatikus kitöltése",
+				"description": "Feladat létrehozásakor Jev kitölti az alábbi mezők közül azokat, amelyeket a létrehozó üresen hagyott.",
+				"enabledLabel": "Automatikus kitöltés engedélyezése",
+				"enabledHint": "Jev röviddel a feladat létrehozása után értékeket javasol az üres mezőkhöz.",
+				"excludedFieldsLabel": "Jev által kitölthető mezők",
+				"excludedFieldsHint": "Kapcsoljon ki egy mezőt, ha azt Jev soha ne állítsa be automatikusan.",
+				"fieldImportance": "Fontosság",
+				"fieldTaskType": "Feladattípus",
+				"fieldStoryPoints": "Sztoripont",
+				"fieldTags": "Címkék",
+				"fieldEpic": "Epic"
+			},
+			"autoAssign": {
+				"title": "Feladatok automatikus hozzárendelése",
+				"description": "Az Automatikus hozzárendelésű feladatokhoz Jev választ felelőst.",
+				"scopeLabel": "Kikhez rendelhet feladatot Jev",
+				"scopeAll": "Minden tag",
+				"scopeHuman": "Csak emberi tagok",
+				"scopeHumanHint": "Az AI-agenteket nem veszi figyelembe."
+			},
+			"saveChanges": "Módosítások mentése",
+			"saved": "Mentve ✓",
+			"noPermission": "Nincs jogosultsága a projekt szerkesztéséhez.",
+			"errors": {
+				"updateFailed": "Nem sikerült frissíteni a beállításokat. Próbálja újra."
+			},
+			"notConfigured": {
+				"title": "Jev még nincs beállítva",
+				"description": "Adja meg fent a szolgáltatói hitelesítő adatokat a feladatok automatikus kitöltésének és hozzárendelésének használatához."
+			}
+		},
+		"dangerZone": {
+			"title": "Veszélyzóna",
+			"deleteProjectTitle": "A projekt törlése",
+			"deleteProjectDescription": "A projekt és minden adatának végleges törlése. Ez a művelet nem vonható vissza.",
+			"deleteProjectButton": "Projekt törlése",
+			"deleteDialog": {
+				"title": "Projekt törlése",
+				"confirmTextPrefix": "Ezzel véglegesen törlődik a következő projekt:",
+				"confirmTextSuffix": "– minden adatával együtt, beleértve a tagokat, a szerepköröket és az interakciókat. Ez a művelet nem vonható vissza.",
+				"typeToConfirmPrefix": "A megerősítéshez írja be:",
+				"typeToConfirmSuffix": "(a projekt neve)",
+				"deleteFailed": "Nem sikerült törölni a projektet. Próbálja újra.",
+				"cancel": "Mégse",
+				"deletePermanently": "Végleges törlés"
+			}
+		},
+		"export": {
+			"title": "Exportálás",
+			"description": "Töltse le a projekt adatait. Az exportok a háttérben készülnek el, és 7 napig érhetők el.",
+			"recent": {
+				"title": "Legutóbbi exportok",
+				"empty": "Még nincs export."
+			},
+			"status": {
+				"pending": "Sorban áll",
+				"processing": "Előállítás…",
+				"completed": "Kész",
+				"failed": "Sikertelen",
+				"expired": "Lejárt"
+			},
+			"rows": "Feladatok: {{count}}",
+			"availableUntil": "Elérhető eddig: {{date}}",
+			"download": "Letöltés",
+			"failedMessage": "Az exportot nem sikerült előállítani. Próbálja újra.",
+			"errors": {
+				"inProgress": "Ehhez a projekthez már folyamatban van egy exportálás.",
+				"requestFailed": "Nem sikerült elindítani az exportálást. Próbálja újra.",
+				"downloadFailed": "Nem sikerült letölteni az exportot. Próbálja újra.",
+				"expired": "Ez az export lejárt. Kérjen újat."
+			},
+			"noPermission": {
+				"title": "Nincs jogosultsága a projekt exportálásához",
+				"description": "Kérje meg a projekt tulajdonosát vagy egyik adminisztrátorát, hogy adja meg az exportálási jogosultságot."
+			},
+			"archive": {
+				"title": "Projektadatok (ZIP)",
+				"description": "Minden feladat CSV-ben, a hozzászólások és a tevékenységek külön CSV-fájlokban, a dokumentáció pedig Markdown-fájlokban.",
+				"button": "Projekt exportálása",
+				"inProgress": "Exportálás…"
+			}
+		},
+		"interactionsMenu": {
+			"title": "Interakciók menü",
+			"description": "Az oldalsáv Interakciók menüjében lévő szakaszok sorrendje a projekt minden tagja számára.",
+			"openSprints": "Nyitott sprintek",
+			"moveUp": "Mozgatás felfelé: {{name}}",
+			"moveDown": "Mozgatás lefelé: {{name}}",
+			"updateFailed": "Nem sikerült frissíteni ezt a beállítást.",
+			"hidden": "Rejtett"
+		},
+		"blockingLinks": {
+			"title": "Előbb a blokkoló feladatok befejezése",
+			"description": "Egy feladat nem helyezhető kész állapotba, amíg egy őt blokkoló feladat még nyitott. A táblára, a feladat részleteire, az automatizálásokra és az API-ra egyaránt érvényes.",
+			"updateFailed": "Nem sikerült frissíteni ezt a beállítást."
+		},
+		"startPage": {
+			"title": "Kezdőoldal",
+			"description": "A képernyő, amelyen a projekt megnyílik.",
+			"sprint": "Nyitott sprint, ha nincs, akkor a backlog",
+			"updateFailed": "Nem sikerült frissíteni ezt a beállítást.",
+			"hiddenOption": "{{name}} (rejtett)",
+			"hiddenNote": "Ez az oldal rejtett, ezért a projekt az első megjelenített oldalon nyílik meg."
+		},
+		"pages": {
+			"title": "Oldalak",
+			"description": "Az oldalsávban megjelenő oldalak a projekt minden tagja számára, az adminisztrátorokat is beleértve. A rejtett oldal a billentyűparancsok és a választható kezdőoldalak közül is kikerül, a rá mutató hivatkozás pedig a kezdőoldalt nyitja meg. Azt, hogy ki mit olvashat, továbbra is a szerepkörök határozzák meg.",
+			"sprints": "Sprintek",
+			"show": "{{name}} megjelenítése az oldalsávban",
+			"updateFailed": "Nem sikerült frissíteni ezt a beállítást."
+		}
+	},
+	"taskStatuses": {
+		"deleteDialog": {
+			"title": "Állapot törlése",
+			"confirmTextPrefix": "Biztosan törli a következőt:",
+			"confirmTextSuffix": "? Az ilyen állapotú feladatok elveszítik az állapotukat. Ez a művelet nem vonható vissza.",
+			"deleteFailed": "Nem sikerült törölni az állapotot. Próbálja újra.",
+			"isDefault": "Az alapértelmezett állapot nem törölhető. Előbb tegyen alapértelmezetté egy másik állapotot.",
+			"inUseByAutomation": "Ezt az állapotot egy automatizálási szabály használja. Előbb módosítsa vagy távolítsa el azt a szabályt.",
+			"cancel": "Mégse",
+			"deleteStatus": "Állapot törlése"
+		},
+		"formDialog": {
+			"editTitle": "Állapot szerkesztése",
+			"createTitle": "Állapot létrehozása",
+			"editDescription": "Módosítsa ezt a workflow-állapotot.",
+			"createDescription": "Adjon új állapotot a projekt workflow-jához.",
+			"nameLabel": "Név",
+			"namePlaceholder": "pl. Ellenőrzés alatt",
+			"categoryLabel": "Kategória",
+			"colorLabel": "Szín",
+			"customColorTitle": "Egyéni szín",
+			"cancel": "Mégse",
+			"saveChanges": "Módosítások mentése",
+			"createStatus": "Állapot létrehozása",
+			"errors": {
+				"nameInvalid": "Az állapot neve üres vagy érvénytelen.",
+				"categoryInvalid": "Érvénytelen kategória van kiválasztva.",
+				"saveFailed": "Nem sikerült menteni az állapotot. Próbálja újra."
+			}
+		}
+	},
+	"team": {
+		"title": "Csapat",
+		"subtitle": "A projekt tagjainak és szerepköreinek kezelése",
+		"addMember": "Tag hozzáadása",
+		"memberCount_one": "{{count}} tag",
+		"memberCount_other": "{{count}} tag",
+		"noPermission": {
+			"title": "Nincs jogosultsága a tagok megtekintéséhez",
+			"description": "Kérje meg a projekt egyik adminisztrátorát, hogy adja meg a project.members.read jogosultságot."
+		},
+		"empty": {
+			"title": "Még nincsenek tagok",
+			"description": "Kezdésként adjon csapattársakat vagy AI-agenteket a projekthez.",
+			"addFirstMember": "Első tag hozzáadása"
+		},
+		"addMemberDialog": {
+			"title": "Tag hozzáadása",
+			"description": "Válasszon ki egy felhasználót, és rendeljen hozzá szerepkört a projektben.",
+			"modeUser": "Felhasználó",
+			"modeAgent": "AI-agent",
+			"userLabel": "Felhasználó",
+			"agentLabel": "Agent",
+			"noAgentsAvailable": "Nincs meghívható globális agent.",
+			"change": "Módosítás",
+			"searchPlaceholder": "Keresés név vagy felhasználónév alapján…",
+			"noUsersMatch": "Nincs a keresésnek megfelelő felhasználó.",
+			"noUsersAvailable": "Nincs hozzáadható felhasználó.",
+			"loadingMore": "Betöltés…",
+			"roleLabel": "Szerepkör",
+			"cancel": "Mégse",
+			"addMember": "Tag hozzáadása",
+			"errors": {
+				"addFailed": "A tag hozzáadása nem sikerült. Próbálja újra.",
+				"alreadyAdded": "Ez a felhasználó vagy agent már tagja a projektnek.",
+				"roleForbidden": "Nincs jogosultsága e szerepkörök egyikének hozzárendeléséhez.",
+				"roleNotFound": "Ez a szerepkör már nem létezik. Válasszon másikat.",
+				"agentNotInvitable": "Projekthez csak globális agent adható hozzá.",
+				"agentNotAllowed": "Ez az agent nem engedélyezett ebben a projektben."
+			},
+			"modeServiceAccount": "Szolgáltatásfiók",
+			"serviceAccountLabel": "Szolgáltatásfiók",
+			"noServiceAccountsAvailable": "Nincs hozzáadható szolgáltatásfiók.",
+			"searchAgentsPlaceholder": "Keresés név vagy azonosító alapján…",
+			"noAgentsMatch": "Nincs a keresésnek megfelelő agent.",
+			"searchServiceAccountsPlaceholder": "Keresés név vagy leírás alapján…",
+			"noServiceAccountsMatch": "Nincs a keresésnek megfelelő szolgáltatásfiók."
+		},
+		"roleChip": {
+			"changeRole": "Szerepkör módosítása",
+			"dialogDescription": "Válassza ki {{name}} szerepköreit. Egy tagnak legalább egy szerepköre mindig marad.",
+			"assign": "Szerepkör hozzárendelése",
+			"assigning": "Hozzárendelés…",
+			"errors": {
+				"memberNotFound": "Ez a tag már nem része a projektnek.",
+				"roleForbidden": "Nincs jogosultsága e szerepkörök egyikének hozzárendeléséhez vagy eltávolításához.",
+				"roleNotFound": "Ez a szerepkör már nem létezik.",
+				"changeFailed": "A szerepkör módosítása nem sikerült."
+			}
+		},
+		"memberRow": {
+			"removeMember": "Tag eltávolítása",
+			"agentBadge": "Agent",
+			"actions": "Tagműveletek",
+			"serviceAccountBadge": "Szolgáltatásfiók"
+		},
+		"descriptionChip": {
+			"edit": "Leírás szerkesztése",
+			"title": "Leírás",
+			"hint": "Jev ezt látja, amikor Automatikus módban eldönti, hogy ehhez a személyhez rendeljen-e feladatot.",
+			"placeholder": "Min dolgozik ez a személy?",
+			"save": "Mentés",
+			"saveFailed": "A leírás mentése nem sikerült."
+		},
+		"removeDialog": {
+			"title": "Tag eltávolítása",
+			"removePrefix": "Biztosan eltávolítja a következő tagot:",
+			"fromInfix": "ebből a projektből:",
+			"confirmSuffix": "? A tag azonnal elveszíti a hozzáférését.",
+			"removeFailed": "A tag eltávolítása nem sikerült. Próbálja újra.",
+			"cancel": "Mégse",
+			"remove": "Eltávolítás"
+		},
+		"filters": {
+			"searchPlaceholder": "Keresés név vagy felhasználónév alapján…",
+			"searchLabel": "Tagok keresése",
+			"roleLabel": "Szűrés szerepkör szerint",
+			"allRoles": "Összes",
+			"clearSearch": "Keresés törlése",
+			"showingOf": "{{shown}} / {{total}} látható"
+		},
+		"noMatch": {
+			"title": "Nincs találat a tagok között",
+			"description": "Próbáljon más keresést vagy szerepkörszűrőt.",
+			"clear": "Szűrők törlése"
+		}
+	},
+	"aiChat": {
+		"chatWithAgent": "Csevegés AI-agenttel",
+		"newConversation": "Új beszélgetés",
+		"agentLabel": "Agent",
+		"selectAgentPlaceholder": "Agent kiválasztása…",
+		"selectAgentFirst": "Először válasszon egy agentet.",
+		"noAgentsAvailable": "Még nincs elérhető agent.",
+		"autoAgent": "Automatikus",
+		"resolvingAgent": "Agent kiválasztása…"
+	},
+	"taskTypes": {
+		"deleteDialog": {
+			"title": "Feladattípus törlése",
+			"confirmTextPrefix": "Biztosan törli a következőt:",
+			"confirmTextSuffix": "? Az ilyen típusú feladatok elveszítik a típusbesorolásukat. Ez a művelet nem vonható vissza.",
+			"deleteFailed": "Nem sikerült törölni a feladattípust. Próbálja újra.",
+			"isDefault": "Az alapértelmezett típus nem törölhető. Előbb tegyen alapértelmezetté egy másik típust.",
+			"isSystem": "A rendszertípusok nem törölhetők.",
+			"cancel": "Mégse",
+			"deleteType": "Típus törlése"
+		},
+		"formDialog": {
+			"editTitle": "Feladattípus szerkesztése",
+			"createTitle": "Feladattípus létrehozása",
+			"editDescription": "Módosítsa ezt a feladattípust.",
+			"createDescription": "Adjon meg új típust a projekt feladatainak besorolásához.",
+			"nameLabel": "Név",
+			"namePlaceholder": "pl. Hiba, Funkció, Story",
+			"iconLabel": "Ikon",
+			"optional": "(nem kötelező)",
+			"clear": "Törlés",
+			"colorLabel": "Szín",
+			"customColorTitle": "Egyéni szín",
+			"descriptionLabel": "Leírás",
+			"descriptionPlaceholder": "Írja le, mikor érdemes ezt a típust használni…",
+			"cancel": "Mégse",
+			"saveChanges": "Módosítások mentése",
+			"createType": "Típus létrehozása",
+			"errors": {
+				"nameInvalid": "A típus neve üres vagy érvénytelen.",
+				"nameReserved": "Ez a név egy beépített típus számára van fenntartva.",
+				"saveFailed": "Nem sikerült menteni a feladattípust. Próbálja újra.",
+				"isSystem": "A rendszertípusok nem szerkeszthetők."
+			}
+		}
+	},
+	"taskDetail": {
+		"common": {
+			"empty": "Üres",
+			"dash": "—",
+			"unassigned": "Nincs felelős",
+			"none": "Nincs"
+		},
+		"notFound": {
+			"title": "A feladat nem található",
+			"description": "Lehet, hogy a feladatot törölték, vagy a hivatkozás érvénytelen.",
+			"ariaLabel": "Feladat részletei",
+			"backToProject": "Vissza a projekthez",
+			"projectFallback": "Projekt"
+		},
+		"noPermission": {
+			"title": "Nincs jogosultsága a feladat megtekintéséhez",
+			"description": "Kérje meg a projekt egyik adminisztrátorát, hogy adja meg a tasks.read jogosultságot."
+		},
+		"header": {
+			"created": "Létrehozva: {{date}}",
+			"copied": "Másolva!",
+			"share": "Megosztás",
+			"taskActions": "Feladatműveletek",
+			"delete": "Törlés",
+			"closeTaskDetail": "Feladat részleteinek bezárása",
+			"moreParents": "További szülőfeladatok",
+			"deleteDialog": {
+				"title": "Törli a feladatot?",
+				"description": "Ez véglegesen törli a(z) „{{title}}” feladatot és minden adatát. Ez a művelet nem vonható vissza.",
+				"cancel": "Mégse",
+				"delete": "Törlés"
+			}
+		},
+		"properties": {
+			"title": "Tulajdonságok",
+			"status": "Állapot",
+			"dates": "Dátumok",
+			"type": "Típus",
+			"assignees": "Felelősök",
+			"autoAssign": "Automatikus",
+			"importance": "Fontosság",
+			"none": "Nincs",
+			"storyPoints": "Sztoripont",
+			"tags": "Címkék",
+			"reporter": "Bejelentő",
+			"sprint": "Sprint",
+			"productBacklog": "Termékbacklog",
+			"sprintNotStarted": "(nem indult el)",
+			"epic": "Epic",
+			"viewEpic": "Epic megtekintése",
+			"removeEpic": "Epic eltávolítása",
+			"parent": "Szülő",
+			"viewParent": "Szülő megtekintése",
+			"removeParent": "Szülő eltávolítása",
+			"addFields": "Mezők hozzáadása",
+			"sprintGroup": {
+				"active": "Aktív",
+				"planned": "Közelgő",
+				"completed": "Befejezett"
+			}
+		},
+		"description": {
+			"title": "Leírás",
+			"writeWithAI": "Írás AI segítségével",
+			"writeWithAIDialog": {
+				"searchAgents": "Agentek keresése…",
+				"title": "Írás AI segítségével",
+				"description": "Válassza ki, melyik agent írja meg a feladat leírását.",
+				"noAgents": "Ehhez a projekthez nincs agent beállítva.",
+				"cancel": "Mégse",
+				"starting": "Indítás...",
+				"writeButton": "Leírás megírása"
+			}
+		},
+		"subtasks": {
+			"title": "Részfeladatok",
+			"addButton": "Részfeladat hozzáadása",
+			"titlePlaceholder": "Részfeladat címe…",
+			"empty": "Még nincsenek részfeladatok",
+			"loadMore": "További részfeladatok betöltése",
+			"loadingMore": "További elemek betöltése…"
+		},
+		"links": {
+			"title": "Kapcsolódó feladatok",
+			"addButton": "Kapcsolat hozzáadása",
+			"removeLink": "Kapcsolat eltávolítása",
+			"empty": "Nincsenek kapcsolódó feladatok",
+			"errors": {
+				"alreadyExists": "Ez a kapcsolat már létezik.",
+				"cannotLinkSelf": "Egy feladat nem kapcsolható önmagához.",
+				"crossProject": "Csak ugyanazon projekt feladatai kapcsolhatók össze.",
+				"createFailed": "Nem sikerült hozzáadni a kapcsolatot. Próbálja újra.",
+				"notFound": "Ezt a kapcsolatot már eltávolították.",
+				"deleteFailed": "Nem sikerült eltávolítani a kapcsolatot. Próbálja újra.",
+				"updateFailed": "Nem sikerült frissíteni a kapcsolódó feladatot. Próbálja újra.",
+				"cycle": "Ezek a feladatok körkörösen blokkolnák egymást."
+			},
+			"types": {
+				"blocks": "blokkolja",
+				"isBlockedBy": "blokkolja őt:",
+				"relatesTo": "kapcsolódik ehhez:",
+				"duplicates": "duplikálja",
+				"isDuplicatedBy": "duplikálja őt:"
+			},
+			"loadMore": "További kapcsolatok betöltése",
+			"loadingMore": "További elemek betöltése…",
+			"restricted": "Korlátozott hozzáférésű feladat"
+		},
+		"attachments": {
+			"title": "Mellékletek",
+			"uploadLabel": "Melléklet feltöltése",
+			"dropZoneTitle": "Húzza ide a fájlokat a feltöltéshez",
+			"dropZoneSubtitle": "vagy kattintson a tallózáshoz",
+			"previewLabel": "Előnézet: {{fileName}}",
+			"downloadLabel": "Letöltés: {{fileName}}",
+			"deleteLabel": "Törlés: {{fileName}}",
+			"unitBytes_one": "{{count}} B",
+			"unitBytes_other": "{{count}} B",
+			"unitKilobytes": "{{value}} KB",
+			"unitMegabytes": "{{value}} MB",
+			"errors": {
+				"invalid": "Ez a fájl nem tölthető fel. Válasszon másik fájlt.",
+				"uploadFailed": "Nem sikerült feltölteni a fájlt. Próbálja újra.",
+				"notFound": "Ezt a mellékletet már törölték.",
+				"deleteFailed": "Nem sikerült törölni a mellékletet. Próbálja újra."
+			}
+		},
+		"addFieldDialog": {
+			"title": "Egyéni mező létrehozása",
+			"displayNameLabel": "Megjelenített név",
+			"displayNamePlaceholder": "pl. Kiadási címke",
+			"fieldKeyLabel": "Mezőkulcs",
+			"fieldKeyPlaceholder": "release_tag",
+			"fieldTypeLabel": "Mezőtípus",
+			"requiredLabel": "Kötelező",
+			"cancel": "Mégse",
+			"creating": "Létrehozás…",
+			"createField": "Mező létrehozása",
+			"fieldTypes": {
+				"text": "Szöveg",
+				"number": "Szám",
+				"date": "Dátum",
+				"checkbox": "Jelölőnégyzet",
+				"select": "Választólista",
+				"multiSelect": "Többszörös választólista",
+				"url": "URL",
+				"longText": "Hosszú szöveg"
+			}
+		},
+		"addTaskLinkModal": {
+			"title": "Feladat kapcsolása",
+			"relationship": "Kapcsolat típusa",
+			"searchPlaceholder": "Feladatok keresése cím vagy szám alapján...",
+			"loadingTasks": "Feladatok betöltése…",
+			"noTasksFound": "Nem található feladat",
+			"loadError": "Nem sikerült betölteni a feladatokat. Próbálja újra.",
+			"linkTypes": {
+				"blocks": {
+					"label": "Blokkolja",
+					"description": "Ezt a feladatot kell előbb befejezni, csak utána jöhet a másik"
+				},
+				"isBlockedBy": {
+					"label": "Blokkolja őt:",
+					"description": "Ez a feladat nem kezdhető el, amíg a másik el nem készül"
+				},
+				"relatesTo": {
+					"label": "Kapcsolódik ehhez:",
+					"description": "A feladatok összefüggnek, de nem függnek egymástól"
+				},
+				"duplicates": {
+					"label": "Duplikálja",
+					"description": "Ez a feladat a másik duplikátuma"
+				}
+			}
+		},
+		"propertyField": {
+			"dateEditor": {
+				"datePlaceholder": "Dátum",
+				"clearDate": "Dátum törlése",
+				"startDate": "Kezdő dátum",
+				"dueDate": "Határidő",
+				"clearDates": "Dátumok törlése"
+			},
+			"storyPointsEditor": {
+				"decrease": "Sztoripont csökkentése",
+				"increase": "Sztoripont növelése"
+			},
+			"tagsEditor": {
+				"addTag": "Címke hozzáadása",
+				"addTagPlaceholder": "Címke hozzáadása..."
+			},
+			"multiSelectEditor": {
+				"addOption": "Lehetőség hozzáadása"
+			}
+		},
+		"panel": {
+			"priority": "Prioritás",
+			"assignee": "Felelős",
+			"assigned": "Hozzárendelve",
+			"sprint": "Sprint",
+			"created": "Létrehozva",
+			"updated": "Frissítve"
+		},
+		"activity": {
+			"none": "nincs",
+			"system": "Rendszer",
+			"created": "létrehozta ezt a feladatot",
+			"deleted": "törölte ezt a feladatot",
+			"updated": "frissítette ezt a feladatot",
+			"changedStatus": "módosította az állapotot: „{{oldVal}}” → „{{newVal}}”",
+			"setStatus": "beállította az állapotot: „{{newVal}}”",
+			"clearedStatus": "törölte az állapotot",
+			"changedType": "módosította a típust: „{{oldVal}}” → „{{newVal}}”",
+			"setType": "beállította a típust: „{{newVal}}”",
+			"clearedType": "törölte a típust",
+			"renamed": "átnevezte: „{{oldVal}}” → „{{newVal}}”",
+			"setTitle": "beállította a címet: „{{newVal}}”",
+			"changedPriority": "módosította a prioritást: {{oldVal}} → {{newVal}}",
+			"setPriority": "beállította a prioritást: {{newVal}}",
+			"changedAssignee": "módosította a felelőst: {{oldName}} → {{newName}}",
+			"assignedTo": "hozzárendelte a feladatot: {{newName}}",
+			"removedAssignee": "eltávolította a felelőst: {{oldName}}",
+			"changedReporter": "módosította a bejelentőt: {{oldName}} → {{newName}}",
+			"setReporter": "beállította a bejelentőt: {{newName}}",
+			"removedReporter": "eltávolította a bejelentőt: {{oldName}}",
+			"movedSprint": "áthelyezte másik sprintbe: „{{oldSprint}}” → „{{newSprint}}”",
+			"addedToSprint": "hozzáadta a(z) „{{newSprint}}” sprinthez",
+			"removedFromSprint": "eltávolította a(z) „{{oldSprint}}” sprintből",
+			"setParentTask": "beállította a szülőfeladatot",
+			"removedParentTask": "eltávolította a szülőfeladatot",
+			"changedDueDate": "módosította a határidőt: {{oldVal}} → {{newVal}}",
+			"setDueDate": "beállította a határidőt: {{newVal}}",
+			"removedDueDate": "eltávolította a határidőt",
+			"changedStartDate": "módosította a kezdő dátumot: {{oldVal}} → {{newVal}}",
+			"setStartDate": "beállította a kezdő dátumot: {{newVal}}",
+			"removedStartDate": "eltávolította a kezdő dátumot",
+			"updatedDescription": "frissítette a leírást",
+			"updatedTags": "frissítette a címkéket",
+			"updatedCustomFields": "frissítette az egyéni mezőket",
+			"updatedField": "frissítette ezt a mezőt: {{field}}",
+			"addedAttachment": "mellékletet adott hozzá",
+			"addedAttachmentNamed": "mellékletet adott hozzá: {{fileName}}",
+			"removedAttachment": "mellékletet távolított el",
+			"removedAttachmentNamed": "mellékletet távolított el: {{fileName}}",
+			"linkTypeBlocks": "blokkolja",
+			"linkTypeRelatedTo": "kapcsolódik",
+			"linkTypeDuplicates": "duplikálja",
+			"addedTaskLink": "feladatkapcsolatot adott hozzá ({{linkType}})",
+			"removedTaskLink": "feladatkapcsolatot távolított el",
+			"startedAiSession": "AI-munkamenetet indított",
+			"watchSession": "Munkamenet megtekintése",
+			"madeChange": "módosítást végzett",
+			"descriptionChangeDiff": "A leírás változásai",
+			"autoAssignSkippedLowConfidence": "nem tudott kellő bizonyossággal felelőst választani (bizonyosság: {{confidence}}%) – a feladat felelős nélkül maradt",
+			"autoAssignSkipped": "kihagyta az automatikus hozzárendelést – a feladat felelős nélkül maradt"
+		},
+		"searchableList": {
+			"searchPlaceholder": "Keresés…",
+			"noResults": "Nincs találat",
+			"options": "Lehetőségek"
+		},
+		"git": {
+			"branches": "Branchek",
+			"pullRequests": "Pull requestek",
+			"linkBranch": "Branch csatolása",
+			"newBranch": "Új branch",
+			"linkPullRequest": "Pull request csatolása",
+			"noBranches": "Még nincs csatolt branch.",
+			"noPullRequests": "Még nincs csatolt pull request.",
+			"by": "szerző: {{author}}",
+			"unlink": "Leválasztás",
+			"unlinkPullRequest": "Pull request leválasztása: {{name}}",
+			"unlinkBranch": "Branch leválasztása: {{name}}",
+			"copyCheckout": "Checkout parancs másolása",
+			"copy": "Másolás",
+			"copied": "Másolva",
+			"state": {
+				"open": "Nyitott",
+				"draft": "Draft",
+				"merged": "Mergelve",
+				"closed": "Lezárva"
+			},
+			"ci": {
+				"passing": "CI sikeres",
+				"failing": "CI sikertelen",
+				"pending": "CI fut",
+				"failingNames": "Sikertelen: {{names}}",
+				"counts": "{{total}} ellenőrzésből {{passed}} sikeres"
+			},
+			"forms": {
+				"selectRepository": "Válasszon repositoryt…",
+				"cancel": "Mégse",
+				"pullRequest": "Pull request",
+				"pullRequestHint": "Illessze be a pull request hivatkozását, vagy adja meg a számát.",
+				"willLink": "Csatolásra kerül: {{what}} (repository: {{repository}})",
+				"repository": "Repository",
+				"linkPullRequest": "Pull request csatolása",
+				"existingBranch": "Meglévő branch",
+				"branchHint": "Adja meg a branch nevét, vagy illessze be a hivatkozását.",
+				"linkBranch": "Branch csatolása",
+				"branchType": "Típus",
+				"branchName": "Branch neve",
+				"branchFrom": "Kiindulási branch",
+				"branchFromHint": "Nem kötelező – ha üres, a repository alapértelmezett branch lesz a kiindulás.",
+				"createBranch": "Branch létrehozása",
+				"orLocally": "Vagy hozza létre helyben"
+			},
+			"errors": {
+				"notFound": "Nem található ebben a repositoryban.",
+				"rejected": "A Git-platform elutasította a repositoryra vonatkozó kérést.",
+				"unavailable": "A Git-szolgáltató átmenetileg nem érhető el. Próbálja újra.",
+				"noIdentity": "Nincs olyan Git-identitás, amely műveletet végezhet ezen a repositoryn.",
+				"forbidden": "Ehhez nincs hozzáférése.",
+				"generic": "Hiba történt. Próbálja újra.",
+				"repoNotLinked": "A(z) „{{repository}}” repository nincs ehhez a projekthez kapcsolva.",
+				"selectRepository": "Válasszon repositoryt.",
+				"invalidNumber": "Adjon meg egy számot, vagy illesszen be egy hivatkozást.",
+				"branchRequired": "Adja meg a branch nevét, vagy illesszen be egy hivatkozást.",
+				"createRefused": "A platform nem tudta létrehozni a branchet (a név foglalt vagy érvénytelen lehet)."
+			}
+		}
+	},
+	"portForwardDetail": {
+		"notFound": {
+			"title": "A port forward nem található",
+			"description": "Lehet, hogy a port forwardot törölték, vagy a hivatkozás érvénytelen.",
+			"ariaLabel": "Port forward részletei",
+			"backToEnvironment": "Vissza az environmenthez"
+		},
+		"noPermission": {
+			"title": "Nincs hozzáférése ehhez az environmenthez",
+			"description": "A port forward megtekintéséhez kérjen hozzáférést a projekt egyik adminisztrátorától."
+		},
+		"tabs": {
+			"overview": "Áttekintés",
+			"comments": "Hozzászólások"
+		},
+		"overview": {
+			"containerPort": "Konténerport: {{port}}",
+			"hostPort": "Gazdaport",
+			"unassigned": "Még nincs kiosztva",
+			"createdAt": "Létrehozva: {{date}}",
+			"open": "Megnyitás",
+			"delete": "Törlés",
+			"deleteDialog": {
+				"title": "Törli a port forwardot?",
+				"description_one": "Ezzel a port forwardon keresztül írt {{count}} hozzászólás is törlődik. Ez a művelet nem vonható vissza.",
+				"description_other": "Ezzel a port forwardon keresztül írt {{count}} hozzászólás is törlődik. Ez a művelet nem vonható vissza.",
+				"cancel": "Mégse",
+				"confirm": "Törlés"
+			}
+		},
+		"comments": {
+			"empty": "Még nincsenek hozzászólások. Telepítse a Paca böngészőbővítményt, hogy közvetlenül a port forward előnézetének elemeihez szólhasson hozzá.",
+			"status": {
+				"open": "Nyitott",
+				"resolved": "Megoldva"
+			},
+			"replyCount_one": "{{count}} válasz",
+			"replyCount_other": "{{count}} válasz",
+			"resolve": "Megoldottnak jelölés",
+			"reopen": "Újranyitás",
+			"createTask": "Feladat létrehozása",
+			"taskCreated": "Feladat létrehozva",
+			"errors": {
+				"alreadyHasTask": "Ehhez a hozzászóláshoz már készült feladat.",
+				"creationInProgress": "Ehhez a hozzászóláshoz már folyamatban van a feladat létrehozása.",
+				"createTaskFailed": "Nem sikerült létrehozni a feladatot. Próbálja újra."
+			}
+		}
+	},
+	"commentDetail": {
+		"notFound": {
+			"title": "A hozzászólás nem található",
+			"description": "Lehet, hogy a hozzászólást törölték, vagy a hivatkozás érvénytelen.",
+			"ariaLabel": "Hozzászólás részletei",
+			"backToPortForward": "Vissza a port forwardhoz"
+		},
+		"noPermission": {
+			"title": "Nincs jogosultsága a hozzászólás megtekintéséhez",
+			"description": "Kérje meg a projekt egyik adminisztrátorát, hogy adja meg az annotations.read jogosultságot."
+		},
+		"header": {
+			"createdAt": "Hozzászólás ideje: {{date}}"
+		},
+		"context": {
+			"title": "Kontextus",
+			"pagePath": "Oldal",
+			"elementSelector": "Elemszelektor",
+			"accessibleName": "Akadálymentes név",
+			"consoleErrors": "Konzolhibák",
+			"noConsoleErrors": "Nem rögzítettünk konzolhibát",
+			"failedRequests": "Sikertelen kérések",
+			"noFailedRequests": "Nem rögzítettünk sikertelen kérést"
+		},
+		"thread": {
+			"replyPlaceholder": "Írjon választ…",
+			"reply": "Válasz",
+			"errors": {
+				"bodyEmpty": "A válasz nem lehet üres.",
+				"replyFailed": "Nem sikerült elküldeni a választ. Próbálja újra."
+			}
+		},
+		"actions": {
+			"create": "Létrehozás",
+			"createConversation": "Beszélgetés létrehozása",
+			"copyLink": "Hivatkozás másolása",
+			"linkCopied": "Másolva!"
+		}
+	},
+	"epicPicker": {
+		"searchPlaceholder": "Epicek keresése…",
+		"noEpicsFound": "Nincs a keresésnek megfelelő epic",
+		"noEpicsYet": "Ebben a projektben még nincs epic",
+		"loadingMore": "Betöltés…"
+	},
+	"board": {
+		"agentQueued": {
+			"named": "A feladat a(z) {{name}} agent várólistáján van",
+			"unnamed": "A feladat egy agent várólistáján van"
+		},
+		"agentWorking": {
+			"named": "A(z) {{name}} agent dolgozik ezen a feladaton",
+			"unnamed": "Egy agent dolgozik ezen a feladaton"
+		},
+		"common": {
+			"none": "Nincs"
+		},
+		"view": {
+			"noTasks": "Nincs feladat",
+			"loading": "Betöltés…",
+			"viewMore": "Több megjelenítése",
+			"expandColumn": "Oszlop kibontása",
+			"collapseColumn": "Oszlop összecsukása"
+		},
+		"taskCard": {
+			"unassigned": "Nincs felelős",
+			"priorityLabel": "Prioritás",
+			"reporterTitle": "Bejelentő",
+			"epicLabel": "Epic",
+			"noEpic": "Nincs epic",
+			"storyPointsTitle": "Sztoripont",
+			"moveLeft": "Áthelyezés az előző oszlopba",
+			"moveRight": "Áthelyezés a következő oszlopba"
+		},
+		"taskContextMenu": {
+			"open": "Feladat megnyitása",
+			"moveTo": "Áthelyezés ide",
+			"status": "Állapot",
+			"assignee": "Felelős",
+			"unassigned": "Nincs felelős",
+			"type": "Típus",
+			"priority": "Prioritás",
+			"epic": "Epic",
+			"noEpic": "Nincs epic",
+			"copyId": "Feladatazonosító másolása ({{id}})",
+			"copyLink": "Hivatkozás másolása",
+			"delete": "Feladat törlése"
+		},
+		"listGroup": {
+			"columnHeaders": {
+				"id": "ID",
+				"title": "Cím"
+			},
+			"loading": "Betöltés…",
+			"viewMore": "Több megjelenítése",
+			"startSprint": "Sprint indítása",
+			"newSprint": "Új sprint",
+			"noTasks": "Nincs feladat"
+		},
+		"taskRow": {
+			"columnHeaders": {
+				"type": "Típus",
+				"importance": "Fontosság",
+				"storyPoints": "SP",
+				"status": "Állapot",
+				"assignee": "Felelős",
+				"reporter": "Bejelentő",
+				"startDate": "Kezdő dátum",
+				"dueDate": "Határidő",
+				"epic": "Epic",
+				"created": "Létrehozva",
+				"waiting": "Várakozás",
+				"tags": "Címkék"
+			},
+			"unassigned": "Nincs felelős",
+			"noEpic": "Nincs epic"
+		},
+		"addTaskRow": {
+			"addTask": "Feladat hozzáadása",
+			"placeholder": "Feladat címe…",
+			"cancel": "Mégse",
+			"create": "Létrehozás"
+		},
+		"taskTypeSelector": {
+			"noType": "—"
+		},
+		"backlog": {
+			"title": "Termékbacklog",
+			"description": "Minden olyan munkaelem, amely nincs sprinthez rendelve."
+		},
+		"subtasks": {
+			"expand": "{{n}} részfeladat kibontása",
+			"collapse": "{{n}} részfeladat összecsukása",
+			"progress": "{{n}} részfeladatból {{done}} kész",
+			"loading": "Részfeladatok betöltése",
+			"loadError": "Nem sikerült betölteni a részfeladatokat.",
+			"retry": "Újra",
+			"matching": "{{total}} részfeladatból {{n}} felel meg az aktuális szűrőknek",
+			"noMatch": "Egy részfeladat sem felel meg az aktuális szűrőknek",
+			"loadMore": "További részfeladatok betöltése",
+			"add": "Részfeladat hozzáadása",
+			"addPlaceholder": "Részfeladat címe"
+		}
+	},
+	"conversationsPage": {
+		"back": "Vissza",
+		"title": "Beszélgetések",
+		"triggerChat": "Csevegés",
+		"triggerWriteDescription": "Leírás írása",
+		"triggerTask": "Feladat",
+		"triggerAutomation": "Automatizálás",
+		"usageTitle": "{{tokens}} token · {{cost}}",
+		"prOpened": "PR megnyitva",
+		"moreActions": "További műveletek",
+		"openTask": "Feladat megnyitása",
+		"rename": {
+			"menuLabel": "Átnevezés",
+			"dialogTitle": "Beszélgetés átnevezése",
+			"placeholder": "Beszélgetés neve",
+			"cancel": "Mégse",
+			"confirm": "Átnevezés",
+			"renaming": "Átnevezés…",
+			"error": "Nem sikerült átnevezni a beszélgetést. Próbálja újra."
+		},
+		"delete": {
+			"menuLabel": "Törlés",
+			"dialogTitle": "Törli a beszélgetést?",
+			"dialogDescription": "Ezzel véglegesen törlődik a(z) „{{title}}” beszélgetés és az előzményei. Ez a művelet nem vonható vissza.",
+			"cancel": "Mégse",
+			"confirm": "Törlés",
+			"error": "Nem sikerült törölni a beszélgetést. Próbálja újra."
+		},
+		"filters": {
+			"searchAgents": "Agentek keresése…",
+			"title": "Szűrők",
+			"agent": "Agent",
+			"status": "Állapot",
+			"type": "Típus",
+			"dateRange": "Időszak",
+			"searchPlaceholder": "Keresés az üzenetekben…",
+			"dateFrom": "Ettől",
+			"dateTo": "Eddig",
+			"clearAll": "Szűrők törlése",
+			"interruptedOnly": "Csak a megszakított futtatások"
+		},
+		"list": {
+			"noPermission": {
+				"title": "Nincs jogosultsága a beszélgetések megtekintéséhez",
+				"description": "Kérjen conversations.read jogosultságot a projekt egyik adminisztrátorától."
+			},
+			"empty": {
+				"title": "Még nincsenek beszélgetések",
+				"description": "Beszélgetés akkor indul, amikor egy feladatot agenthez rendelnek, vagy valaki üzenetet küld egy agentnek."
+			},
+			"emptyFiltered": {
+				"title": "Nincs a szűrőknek megfelelő beszélgetés",
+				"description": "Módosítsa vagy törölje a szűrőket."
+			}
+		},
+		"detail": {
+			"empty": {
+				"title": "Nincs kiválasztott beszélgetés",
+				"description": "A megtekintéshez válasszon egy beszélgetést a listából."
+			}
+		}
+	},
+	"layout": {
+		"shell": {
+			"newSprint": "Új sprint",
+			"renameView": "Nézet átnevezése",
+			"deleteView": "Nézet törlése",
+			"searchTasksPlaceholder": "Feladatok keresése…",
+			"assigneeQuickFilter": {
+				"label": "Szűrés felelős szerint",
+				"filterBy": "Szűrés erre: {{name}}",
+				"unassigned": "Nincs felelős",
+				"more": "További {{count}} megjelenítése",
+				"clear": "Törlés"
+			},
+			"quickFilters": {
+				"label": "Gyorsszűrők",
+				"type": "Típus",
+				"status": "Állapot",
+				"epic": "Epic",
+				"noEpic": "Nincs epic",
+				"loadMoreEpics": "További epicek betöltése",
+				"clear": "Szűrők törlése",
+				"assignee": "Felelős",
+				"reporter": "Bejelentő",
+				"sprint": "Sprint",
+				"priority": "Prioritás",
+				"tags": "Címkék",
+				"startDate": "Kezdő dátum",
+				"dueDate": "Határidő",
+				"storyPoints": "Sztoripont"
+			},
+			"pluginNotAvailable": "A bővítmény nem érhető el",
+			"columnsTruncated": "Csak az első {{max}} oszlop látható; néhány feladat egyik oszlopban sem szerepel. A többi megtekintéséhez szűkítse a nézetet egy szűrővel.",
+			"viewErrors": {
+				"isLastView": "Ez az utolsó nézet, ezért nem törölhető.",
+				"deleteFailed": "Nem sikerült törölni a nézetet. Próbálja újra.",
+				"reorderInvalid": "A nézetek listája máshol megváltozott. Frissítse az oldalt, majd próbálja újra.",
+				"reorderFailed": "Nem sikerült átrendezni a nézeteket. Próbálja újra."
+			}
+		},
+		"viewSettings": {
+			"viewSettingsAriaLabel": "Nézetbeállítások",
+			"title": "Nézetbeállítások",
+			"onlyVisibleToYou": "Csak az Ön számára látható",
+			"chooseFields": "Mezők kiválasztása",
+			"back": "← Vissza",
+			"clearFilters": "Szűrők törlése",
+			"display": "Megjelenítés",
+			"filters": "Szűrők",
+			"noSelection": "—",
+			"fieldsLabel": "Mezők",
+			"columnByLabel": "Oszlopok alapja",
+			"swimlanesLabel": "Sávok",
+			"sortByLabel": "Rendezés",
+			"fieldSumLabel": "Mezőösszeg",
+			"initialSizeLabel": "Kezdeti méret",
+			"perPageLabel": "Oldalanként",
+			"sprintsLabel": "Sprintek",
+			"statusesLabel": "Állapotok",
+			"assigneesLabel": "Felelősök",
+			"reportersLabel": "Bejelentők",
+			"allReporters": "Összes bejelentő",
+			"taskTypesLabel": "Feladattípusok",
+			"startDateLabel": "Kezdő dátum",
+			"dueDateLabel": "Határidő",
+			"importanceLabel": "Fontosság",
+			"storyPointsLabel": "Sztoripont",
+			"tagsLabel": "Címkék",
+			"reset": "Visszaállítás",
+			"saving": "Mentés…",
+			"save": "Mentés",
+			"saveOnlyForMe": "Mentés csak nekem",
+			"saveForEveryone": "Mentés mindenkinek",
+			"sprintFilter": {
+				"noSprints": "Nincsenek sprintek",
+				"allSprints": "Összes sprint"
+			},
+			"statusFilter": {
+				"noStatuses": "Nincsenek állapotok",
+				"allStatuses": "Összes állapot",
+				"clear": "Törlés",
+				"all": "Összes"
+			},
+			"assigneeFilter": {
+				"allAssignees": "Összes felelős",
+				"noMembers": "Nincsenek tagok",
+				"unassigned": "Nincs felelős"
+			},
+			"taskTypeFilter": {
+				"normalTypes": "Normál típusok",
+				"allNormalTypesDynamic": "Összes normál típus (dinamikus)",
+				"systemTypes": "Rendszertípusok",
+				"noTaskTypes": "Nincsenek feladattípusok"
+			},
+			"customFieldFilter": {
+				"allValues": "Összes érték",
+				"noOptions": "Nincsenek lehetőségek",
+				"min": "Min.",
+				"max": "Max.",
+				"containsPlaceholder": "Tartalmazza…"
+			},
+			"importanceFilter": {
+				"allLevels": "Összes szint"
+			},
+			"tagsFilter": {
+				"addTag": "Címke hozzáadása",
+				"addTagPlaceholder": "Címke hozzáadása..."
+			},
+			"subtasksLabel": "Részfeladatok",
+			"subtasksCollapsed": "Beágyazva, összecsukva",
+			"subtasksExpanded": "Beágyazva, kibontva",
+			"subtasksHidden": "Elrejtve (sima lista)",
+			"ganttDependenciesLabel": "Függőségi nyilak",
+			"ganttDependenciesShown": "Megjelenítve",
+			"ganttDependenciesHidden": "Elrejtve",
+			"calendarDateFieldLabel": "Dátumok",
+			"calendarDateFieldStartAndDue": "Kezdő dátumtól a határidőig",
+			"calendarDateFieldStartDate": "Kezdő dátum",
+			"calendarDateFieldDueDate": "Határidő",
+			"unsavedBadge": "Nem mentett módosítások",
+			"unsavedTitle": "Elveti a nem mentett módosításokat?",
+			"unsavedDescription": "Módosította a nézet beállításait, de még nem mentette őket. Mentse a módosításokat, vagy vesse el őket, hogy visszatérjen a legutóbb mentett beállításokhoz.",
+			"keepEditing": "Szerkesztés folytatása",
+			"discard": "Elvetés",
+			"quickFiltersTab": "Gyorsszűrők",
+			"quickFiltersHelp": "Válassza ki, mely mezők jelenjenek meg a nézet feletti gyorsszűrősávon, és húzással rendezze át őket.",
+			"quickFiltersDefault": "Alapértelmezett mezők használata"
+		},
+		"gantt": {
+			"taskColumnLabel": "Feladat",
+			"noTasksToDisplay": "Nincs megjeleníthető feladat",
+			"noDatesSet": "Nincs dátum megadva",
+			"dateRangeTooltip": "{{start}} → {{end}}",
+			"startDateTooltip": "Kezdés: {{date}}",
+			"dueDateTooltip": "Határidő: {{date}}",
+			"loading": "Betöltés…",
+			"viewMore": "Továbbiak megjelenítése",
+			"zoomLabel": "Nagyítás",
+			"zoom": {
+				"day": "Nap",
+				"week": "Hét",
+				"month": "Hónap",
+				"quarter": "Negyedév",
+				"year": "Év"
+			},
+			"today": "Ma",
+			"jumpToToday": "Ugrás a mai napra",
+			"quarterLabel": "{{n}}. n.év",
+			"startsBeforeBlocker": "Korábban kezdődik, mint ahogy a(z) „{{title}}” véget ér",
+			"resizeStart": "Húzza a kezdő dátum módosításához",
+			"resizeEnd": "Húzza a határidő módosításához",
+			"rescheduled": "Átütemezve: „{{title}}”",
+			"undo": "Visszavonás",
+			"rescheduleFailed": "Nem sikerült átütemezni a feladatot"
+		},
+		"calendar": {
+			"modeLabel": "Nézet",
+			"mode": {
+				"month": "Hónap",
+				"week": "Hét",
+				"day": "Nap"
+			},
+			"previous": "Előző",
+			"next": "Következő",
+			"today": "Ma",
+			"jumpToToday": "Ugrás a mai napra",
+			"noDate": "Nincs dátum",
+			"noDateHint": "Feladatok, amelyeknél hiányoznak a naptár által használt dátumok.",
+			"noDateHintDrag": "Feladatok, amelyeknél hiányoznak a naptár által használt dátumok. Az ütemezéshez húzzon egyet egy napra.",
+			"noUndatedTasks": "Minden feladatnak van dátuma.",
+			"loading": "Betöltés…",
+			"viewMore": "Továbbiak megjelenítése",
+			"loadFailed": "Nem sikerült minden feladatot betölteni. Újra",
+			"more": "+{{count}} további",
+			"taskCount_one": "{{count}} feladat",
+			"taskCount_other": "{{count}} feladat",
+			"addTaskOn": "Feladat hozzáadása erre a napra: {{date}}",
+			"taskTitle": "Feladat címe",
+			"add": "Hozzáadás",
+			"dateRange": "{{start}} → {{end}}",
+			"startDate": "Kezdés: {{date}}",
+			"dueDate": "Határidő: {{date}}",
+			"resizeStart": "Húzza a kezdő dátum módosításához",
+			"resizeEnd": "Húzza a határidő módosításához",
+			"rescheduled": "Átütemezve: „{{title}}”",
+			"undo": "Visszavonás",
+			"rescheduleFailed": "Nem sikerült átütemezni a feladatot"
+		},
+		"newViewPopover": {
+			"addView": "Nézet hozzáadása",
+			"addViewAriaLabel": "Nézet hozzáadása",
+			"title": "Új nézet",
+			"viewNameLabel": "Nézet neve",
+			"defaultName": "Új nézet: {{layout}}",
+			"layoutLabel": "Elrendezés",
+			"creating": "Létrehozás…",
+			"createView": "Nézet létrehozása",
+			"layouts": {
+				"board": "Tábla",
+				"table": "Táblázat",
+				"gantt": "Gantt",
+				"calendar": "Naptár",
+				"plugin": "Bővítmény",
+				"note": "Jegyzet"
+			}
+		},
+		"noteView": {
+			"untitled": "Névtelen",
+			"retry": "Újra",
+			"empty": {
+				"readOnly": "Ehhez a nézethez még nem tartozik dokumentum."
+			},
+			"noPermission": {
+				"title": "Ezt a dokumentumot nem tekintheti meg",
+				"description": "A nézet dokumentuma projektdokumentum. Kérjen hozzáférést a projekt dokumentumaihoz egy projektadminisztrátortól."
+			},
+			"errors": {
+				"loadFailed": "Nem sikerült betölteni a dokumentumot.",
+				"createFailed": "Nem sikerült létrehozni a dokumentumot."
+			}
+		},
+		"renameViewDialog": {
+			"title": "Nézet átnevezése",
+			"cancel": "Mégse",
+			"renaming": "Átnevezés…",
+			"rename": "Átnevezés"
+		},
+		"startSprintModal": {
+			"title": "Sprint indítása",
+			"alreadyActiveWarning": "A(z) „{{name}}” már aktív ebben a projektben. Ennek a sprintnek az indítása nem állítja le.",
+			"nameLabel": "Név",
+			"goalLabel": "Cél",
+			"optional": "(nem kötelező)",
+			"goalPlaceholder": "Mit kell elérnie ennek a sprintnek?",
+			"startDateLabel": "Kezdő dátum",
+			"endDateLabel": "Záró dátum",
+			"error": "Nem sikerült elindítani a sprintet. Próbálja újra.",
+			"cancel": "Mégse",
+			"starting": "Indítás…",
+			"startSprint": "Sprint indítása"
+		},
+		"timeline": {
+			"title": "Idővonal",
+			"description": "Epicek és hosszú távú tervezés Gantt-diagramon."
+		},
+		"sprintDetail": {
+			"notFound": "A sprint nem található, vagy nincs hozzáférése.",
+			"statusActive": "Aktív",
+			"statusPlanned": "Tervezet",
+			"statusCompleted": "Befejezve",
+			"description": "Sprint állapota: {{status}}",
+			"descriptionWithStartDate": "Sprint állapota: {{status}} · kezdés: {{date}}",
+			"editSprint": "Sprint szerkesztése",
+			"startSprint": "Sprint indítása",
+			"editSprintModal": {
+				"title": "Sprint szerkesztése",
+				"nameLabel": "Név",
+				"goalLabel": "Cél",
+				"optional": "(nem kötelező)",
+				"goalPlaceholder": "Mit kell elérnie ennek a sprintnek?",
+				"startDateLabel": "Kezdő dátum",
+				"dueDateLabel": "Határidő",
+				"dateRangeError": "A határidő nem lehet korábbi a kezdő dátumnál.",
+				"error": "Nem sikerült frissíteni a sprintet. Próbálja újra.",
+				"cancel": "Mégse",
+				"saving": "Mentés…",
+				"save": "Módosítások mentése",
+				"delete": "Sprint törlése",
+				"deleteError": "Nem sikerült törölni a sprintet. Próbálja újra."
+			},
+			"completeSprint": "Sprint befejezése",
+			"completeSprintModal": {
+				"title": "Sprint befejezése",
+				"willBeMovedTo_one": "{{count}} befejezetlen feladat ide kerül át:",
+				"willBeMovedTo_other": "{{count}} befejezetlen feladat ide kerül át:",
+				"noIncompleteTasks": "Ebben a sprintben nem maradt befejezetlen feladat.",
+				"productBacklog": "Termékbacklog",
+				"unassignedHint": "A feladatok egyik sprinthez sem lesznek hozzárendelve",
+				"cancel": "Mégse",
+				"completing": "Befejezés…",
+				"completeSprint": "Sprint befejezése",
+				"alreadyComplete": "Ez a sprint már be van fejezve.",
+				"completeFailed": "Nem sikerült befejezni a sprintet. Próbálja újra."
+			},
+			"deleteSprintModal": {
+				"title": "Törli a sprintet?",
+				"message": "A(z) „{{name}}” véglegesen törlődik. A feladatai visszakerülnek a termékbacklogba. Ez a művelet nem vonható vissza.",
+				"cancel": "Mégse",
+				"confirm": "Sprint törlése",
+				"deleting": "Törlés…"
+			}
+		},
+		"conversation": {
+			"agentsFallback": "Agentek"
+		}
+	},
+	"priority": {
+		"none": "Nincs",
+		"low": "Alacsony",
+		"medium": "Közepes",
+		"high": "Magas",
+		"critical": "Kritikus"
+	},
+	"viewUtils": {
+		"groups": {
+			"backlog": "Backlog",
+			"unassigned": "Nincs felelős",
+			"noReporter": "Nincs bejelentő",
+			"noType": "Nincs típus",
+			"none": "Nincs",
+			"yes": "Igen",
+			"no": "Nem"
+		},
+		"columnBy": {
+			"status": "Állapot",
+			"sprint": "Sprint",
+			"assignee": "Felelős",
+			"importance": "Fontosság",
+			"type": "Típus",
+			"reporter": "Bejelentő",
+			"tags": "Címkék"
+		},
+		"sortBy": {
+			"manual": "Kézi",
+			"importance": "Fontosság",
+			"storyPoints": "Sztoripont",
+			"title": "Cím",
+			"created": "Létrehozva",
+			"startDate": "Kezdő dátum",
+			"dueDate": "Határidő"
+		},
+		"swimlanes": {
+			"none": "Nincs",
+			"assignee": "Felelős",
+			"importance": "Fontosság",
+			"type": "Típus"
+		},
+		"fieldSum": {
+			"count": "Darabszám",
+			"storyPoints": "Sztoripont"
+		},
+		"fields": {
+			"assignee": "Felelős",
+			"status": "Állapot",
+			"importance": "Fontosság",
+			"storyPoints": "Sztoripont",
+			"type": "Típus",
+			"epic": "Epic",
+			"reporter": "Bejelentő",
+			"startDate": "Kezdő dátum",
+			"dueDate": "Határidő",
+			"created": "Létrehozva",
+			"tags": "Címkék"
+		}
+	},
+	"automation": {
+		"list": {
+			"title": "Automatizálás",
+			"subtitle": "Reagáljon a feladateseményekre triggerekkel, feltételekkel és műveletekkel",
+			"newAutomation": "Új automatizálás",
+			"noPermission": {
+				"title": "Nincs jogosultsága az automatizálások megtekintéséhez",
+				"description": "Kérje meg a projekt egyik adminisztrátorát, hogy adja meg a workflows.read jogosultságot."
+			},
+			"empty": {
+				"title": "Még nincs automatizálás",
+				"description": "Hozzon létre egy automatizálást, amely feltételekkel és műveletekkel reagál a feladateseményekre.",
+				"createFirst": "Első automatizálás létrehozása"
+			},
+			"noDescription": "Nincs leírás",
+			"updated": "Módosítva: {{time}}"
+		},
+		"status": {
+			"active": "Aktív",
+			"inactive": "Inaktív"
+		},
+		"createDialog": {
+			"title": "Új automatizálás",
+			"nameLabel": "Név",
+			"namePlaceholder": "pl. Hibák osztályozása",
+			"descriptionLabel": "Leírás",
+			"descriptionPlaceholder": "Nem kötelező részletek az automatizálásról…",
+			"cancel": "Mégse",
+			"create": "Létrehozás"
+		},
+		"deleteDialog": {
+			"title": "Automatizálás törlése",
+			"body": "Biztosan törli a(z) „{{name}}” automatizálást? Ez a művelet nem vonható vissza.",
+			"cancel": "Mégse",
+			"confirm": "Törlés"
+		},
+		"builder": {
+			"toggleActiveLabel": "Az automatizálás aktív állapotának be- és kikapcsolása",
+			"genericError": "Hiba történt. Próbálja újra.",
+			"taskLessTriggerConnectionError": "Ennél a triggernél nincs célfeladat beállítva, ezért csak API-hívás vagy AI-agent indítása művelethez köthető – a feltételeknek és az összes többi műveletnek feladatra van szüksége, amelyen lefuthat.",
+			"collapseSidebar": "Panel összecsukása",
+			"expandSidebar": "Panel kibontása",
+			"tabGraph": "Gráf",
+			"tabRuns": "Futtatási előzmények",
+			"tabDependencyMap": "Függőségi térkép"
+		},
+		"palette": {
+			"title": "Node hozzáadása",
+			"addTrigger": "Trigger hozzáadása",
+			"addCondition": "Feltétel hozzáadása",
+			"addAction": "Művelet hozzáadása",
+			"builtIn": "Beépített",
+			"plugins": "Bővítmények",
+			"triggerGroups": {
+				"taskEvents": "Feladatesemények",
+				"sprintEvents": "Sprintesemények",
+				"scheduleWebhook": "Ütemezés és webhook",
+				"taskActivity": "Tevékenység és részfeladatok"
+			},
+			"git": "Git",
+			"actionGroups": {
+				"taskActions": "Feladat",
+				"flowActions": "Folyamat és integrációk",
+				"sprintActions": "Sprint"
+			}
+		},
+		"nodeKind": {
+			"trigger": "Trigger",
+			"condition": "Feltétel",
+			"action": "Művelet"
+		},
+		"canvas": {
+			"deleteEdge": "Kapcsolat törlése",
+			"deleteNode": "Node törlése"
+		},
+		"triggerTypes": {
+			"status_changed": "Állapot megváltozott",
+			"task_created": "Feladat létrehozva",
+			"assignee_changed": "Felelős megváltozott",
+			"priority_changed": "Prioritás megváltozott",
+			"tag_added": "Címke hozzáadva",
+			"due_date_reached": "Határidő elérve",
+			"predecessor_done": "Előzményfeladat(ok) kész",
+			"cron": "Cron-ütemezés",
+			"api_trigger": "Webhook",
+			"sprint_created": "Sprint létrehozva",
+			"sprint_started": "Sprint elindítva",
+			"sprint_completed": "Sprint befejezve",
+			"sprint_deleted": "Sprint törölve",
+			"field_changed": "Mező megváltozott",
+			"comment_added": "Hozzászólás hozzáadva",
+			"link_added": "Kapcsolat hozzáadva",
+			"attachment_added": "Melléklet hozzáadva",
+			"child_changed": "Részfeladat megváltozott"
+		},
+		"actionTypes": {
+			"update_task": "Feladat módosítása",
+			"trigger_ai_agent": "AI-agent indítása",
+			"call_api": "API-hívás",
+			"wait": "Várakozás",
+			"update_sprint": "Sprint módosítása",
+			"complete_sprint": "Sprint befejezése",
+			"create_task": "Részfeladat létrehozása",
+			"link_task": "Feladat összekapcsolása",
+			"add_comment": "Hozzászólás hozzáadása",
+			"notify": "Értesítés küldése"
+		},
+		"conditionTypes": {
+			"jev_condition": "Jev-feltétel"
+		},
+		"nodeConfig": {
+			"save": "Mentés",
+			"cancel": "Mégse",
+			"remove": "Node eltávolítása",
+			"removeConfirmTitle": "Node eltávolítása",
+			"removeConfirmBody": "Ezzel a node az összes edge-ével együtt eltűnik a gráfból.",
+			"removeConfirmAction": "Eltávolítás",
+			"genericFormHint": "Ez a node-típus olyan bővítményből származik, amely nem adott meg konfigurációs sémát, ezért a beállításai nyers JSON-ként szerkeszthetők. Azoknál a bővítményeknél, amelyek a jegyzékfájljukban megadnak configSchema értéket, itt űrlapmezők jelennek meg.",
+			"trigger": {
+				"anyStatus": "Bármelyik állapot",
+				"noConfigNeeded": "Ezt a triggert nem kell beállítani – automatikusan elsül, valahányszor az esemény bekövetkezik.",
+				"statusLabel": "Állapot",
+				"tagLabel": "Címke",
+				"anyTag": "Bármelyik címke",
+				"dueDateOffsetLabel": "Eltolás (perc)",
+				"dueDateOffsetHint": "0 = a határidő időpontjában, negatív = előtte, pozitív = utána",
+				"watchedTasksLabel": "Figyelt feladatok",
+				"watchedTasksHint": "Akkor sül el, amikor az ÖSSZES itt megadott feladat „kész” állapotba került",
+				"addWatchedTaskPlaceholder": "Figyelendő feladat hozzáadása…",
+				"targetTaskLabel": "Célfeladat (nem kötelező)",
+				"targetTaskHint": "Az a feladat, amelyen az automatizálás lefut, amint a fenti figyelt feladatok mindegyike elkészült – ez nem az előzményfeladatok egyike, hanem egy másik feladat, amelyet a rendszer a saját aktuális állapota alapján értékel ki újra. Hagyja üresen, ha az automatizálás csak API-hívás vagy AI-agent indítása művelethez vezet, mert azokhoz nem kell feladat.",
+				"selectTaskPlaceholder": "Válasszon feladatot…",
+				"searchTaskPlaceholder": "Feladatok keresése…",
+				"noTasksFound": "Nincs egyező feladat",
+				"noTasksYet": "Ebben a projektben még nincs feladat",
+				"loadingMore": "Betöltés…",
+				"clearTargetTask": "Célfeladat törlése",
+				"cronExpressionLabel": "Cron-kifejezés",
+				"cronExpressionPlaceholder": "*/15 * * * *",
+				"cronExpressionHint": "Szabványos, ötmezős cron-kifejezés (perc, óra, a hónap napja, hónap, a hét napja), az alábbi időzóna szerint kiértékelve",
+				"cronTimezoneLabel": "Időzóna",
+				"cronTimezonePlaceholder": "UTC",
+				"cronTimezoneHint": "Az ütemezés ebben az időzónában értendő, például Europe/Berlin. Ha üresen hagyja, UTC lesz.",
+				"cronVariablesHint": "A futtatás műveleteiben használható az {{event.scheduled_date}}, az {{event.scheduled_time}} és az {{event.scheduled_weekday}} változó, például egy „Heti jelentés {{event.scheduled_date}}” című feladatban.",
+				"cronTargetTaskHint": "Az a feladat, amelyen az automatizálás minden ütemezett indításkor lefut. Hagyja üresen, ha az automatizálás csak API-hívás vagy AI-agent indítása művelethez vezet, mert azokhoz nem kell feladat.",
+				"apiTriggerTargetTaskHint": "Az a feladat, amelyen az automatizálás lefut, valahányszor meghívják az alábbi webhookot. Hagyja üresen, ha az automatizálás csak API-hívás vagy AI-agent indítása művelethez vezet, mert azokhoz nem kell feladat.",
+				"webhookUrlLabel": "Webhook URL-címe",
+				"webhookTokenLabel": "Webhook-token",
+				"generateTokenButton": "Token létrehozása",
+				"regenerateTokenButton": "Token újbóli létrehozása",
+				"tokenShownOnceWarning": "Másolja ki most a tokent – később már nem jelenik meg.",
+				"copy": "Másolás",
+				"copied": "Másolva",
+				"noTokenYet": "Még nincs token létrehozva",
+				"fieldLabel": "Figyelt mező",
+				"fieldPlaceholder": "Válasszon mezőt…",
+				"fieldChangedHint": "Akkor fut le, amikor ezt a mezőt egy feladaton módosítják.",
+				"childChangedHint": "A szülőfeladaton fut le, amikor valamelyik részfeladata létrejön vagy másik állapotba kerül. Adjon hozzá a részfeladatokra vonatkozó feltételt, ha csak akkor szeretne műveletet végezni, amikor például mindegyik elkészült.",
+				"childStatusLabel": "Amikor egy részfeladat ebbe az állapotba kerül",
+				"changedFields": {
+					"sprint": "Sprint",
+					"due_date": "Határidő",
+					"start_date": "Kezdő dátum",
+					"title": "Cím",
+					"story_points": "Sztoripont",
+					"reporter": "Bejelentő",
+					"task_type": "Feladattípus",
+					"parent_task": "Szülőfeladat",
+					"description": "Leírás",
+					"custom_fields": "Egyéni mezők"
+				}
+			},
+			"condition": {
+				"branchesTitle": "Ágak",
+				"addBranch": "Ág hozzáadása",
+				"branchLabel": "Ág címkéje",
+				"elseLabel": "Egyébként (egyik ág sem teljesült)",
+				"removeBranch": "Ág eltávolítása",
+				"field": "Mező",
+				"operator": "Operátor",
+				"value": "Érték",
+				"addGroup": "Csoport hozzáadása",
+				"addCondition": "Feltétel hozzáadása",
+				"removeCondition": "Eltávolítás",
+				"logicAnd": "ÉS",
+				"logicOr": "VAGY",
+				"logicNot": "NEM",
+				"fields": {
+					"status_id": "Állapot",
+					"task_type_id": "Feladattípus",
+					"importance": "Prioritás",
+					"assignee_ids": "Felelős",
+					"tags": "Címkék",
+					"custom_field": "Egyéni mező",
+					"title": "Cím",
+					"story_points": "Sztoripont",
+					"sprint_id": "Sprint",
+					"parent_task_id": "Szülőfeladat",
+					"reporter_id": "Bejelentő",
+					"start_date": "Kezdő dátum",
+					"due_date": "Határidő",
+					"sprint_name": "Sprint neve",
+					"sprint_status": "Sprint állapota",
+					"sprint_goal": "Sprint célja",
+					"sprint_start_date": "Sprint kezdő dátuma",
+					"sprint_end_date": "Sprint záró dátuma",
+					"child_count": "Részfeladatok száma"
+				},
+				"dateMode": {
+					"fixed": "Konkrét dátum",
+					"relative": "A mai naphoz képest"
+				},
+				"relativeHint": "Napok száma a mai naptól: 0 = most, 3 = 3 nap múlva, -1 = tegnap. A lejárt határidőhöz használja a „before” operátort 0 értékkel."
+			},
+			"jev": {
+				"answerTypeLabel": "Válasz típusa",
+				"answerTypes": {
+					"choice": "Választás – egy a több lehetőség közül",
+					"score": "Pontszám – értékelés egy skálán",
+					"noul": "Igen / Nem"
+				},
+				"answerTypeChangeHint": "Az előző választípushoz bekötött ágakat a rendszer többé nem követi – mentés után kösse be őket újra.",
+				"instructionsLabel": "Kérdés Jevnek",
+				"instructionsPlaceholder": {
+					"choice": "pl. Melyik csapat foglalkozzon ezzel?",
+					"score": "pl. Mennyire tűnik súlyosnak ez a probléma?",
+					"noul": "pl. Az ügyfél visszatérítést kér."
+				},
+				"optionsTitle": "Lehetőségek",
+				"optionKeyPlaceholder": "kulcs",
+				"optionDescriptionPlaceholder": "Mikor kell ezt a lehetőséget választani",
+				"addOption": "Lehetőség hozzáadása",
+				"levelsTitle": "Szintek (a legalacsonyabbtól a legmagasabbig)",
+				"levelPlaceholder": "Írja le ezt a szintet",
+				"addLevel": "Szint hozzáadása",
+				"confidenceThresholdLabel": "Megbízhatósági küszöb",
+				"trueThresholdLabel": "Az „Igaz” küszöbe",
+				"thresholdHint": "Ez alatt a workflow nem fogadja el a választ, hanem az Egyébként ágon halad tovább."
+			},
+			"action": {
+				"memberLabel": "Felelős",
+				"agentLabel": "Agent",
+				"statusLabel": "Állapot",
+				"importanceLabel": "Prioritás",
+				"tagLabel": "Címke",
+				"fieldKeyLabel": "Mező",
+				"valueLabel": "Érték",
+				"messageLabel": "Utasítás az agentnek",
+				"messagePlaceholder": "pl. Foglald össze ezt a feladatot, és javasolj prioritást.",
+				"methodLabel": "Metódus",
+				"urlLabel": "URL",
+				"urlPlaceholder": "https://example.com/webhook",
+				"headersLabel": "Fejlécek",
+				"headerKeyPlaceholder": "Fejléc neve",
+				"headerValuePlaceholder": "Érték",
+				"addHeader": "Fejléc hozzáadása",
+				"bodyLabel": "Törzs",
+				"waitMinutesLabel": "Várakozás (perc)",
+				"waitMinutesHint": "Ennyi ideig szünetel itt a futtatás, mielőtt a következő node-ra lépne.",
+				"updateSprintHint": "Csak az alább kitöltött mezők változnak – a sprint minden más adata érintetlen marad.",
+				"sprintNameLabel": "Név",
+				"sprintStartDateLabel": "Kezdő dátum",
+				"sprintEndDateLabel": "Záró dátum",
+				"sprintGoalLabel": "Cél",
+				"sprintStatusLabel": "Állapot",
+				"sprintStatusUnchanged": "Változatlan marad",
+				"sprintStatusPlanned": "Tervezet",
+				"sprintStatusActive": "Aktív",
+				"sprintStatusCompleted": "Befejezve",
+				"completeSprintHint": "Befejezi a sprintet, és áthelyezi a befejezetlen feladatait.",
+				"moveToSprintLabel": "Befejezetlen feladatok áthelyezése ide",
+				"moveToSprintBacklog": "Backlog",
+				"moveToSprintHint": "A sprint befejezésekor a nem kész feladatai ide kerülnek át.",
+				"variablesHint": "Használható benne a {{task.title}}, a {{sprint.name}} és az aktuális futtatás más hasonló {{variable}} helyőrzője.",
+				"updateTaskHint": "Csak az alább bekapcsolt mezők változnak – a feladat minden más adata érintetlen marad.",
+				"addFieldToUpdate": "Módosítandó mező hozzáadása…",
+				"customFieldsLabel": "Egyéni mező",
+				"enableField": "Beállítás: {{field}}",
+				"titleLabel": "Cím",
+				"storyPointsLabel": "Sztoripont",
+				"sprintLabel": "Sprint",
+				"parentTaskLabel": "Szülőfeladat",
+				"reporterLabel": "Bejelentő",
+				"startDateLabel": "Kezdő dátum",
+				"dueDateLabel": "Határidő",
+				"tagsLabel": "Címkék",
+				"tagsPlaceholder": "Címke hozzáadása…",
+				"assigneesLabel": "Felelősök",
+				"noSprint": "Nincs sprint",
+				"pluginConditionLabel": "Bővítményfeltétel",
+				"pluginConditionHint": "Az ág teljesülését nem egy feladatmező összehasonlítása dönti el, hanem egy bővítmény által biztosított feltétel.",
+				"selectPluginPlaceholder": "Válasszon bővítményfeltételt…",
+				"addCustomField": "Egyéni mező hozzáadása…",
+				"createTaskHint": "Új feladatot hoz létre az alább kiválasztott feladat részfeladataként. Adja hozzá a kívánt mezőket – mindegyik lehet rögzített érték, vagy átmásolható az automatizálást kiváltó feladatból, illetve annak szülőjéből. Ha a szülőnek már van pontosan ilyen című részfeladata, nem jön létre semmi.",
+				"createTitlePlaceholder": "{{task.title}} - Felülvizsgálat",
+				"descriptionLabel": "Leírás",
+				"ops": {
+					"set": "Beállítás erre",
+					"replace": "Csere erre",
+					"add": "Hozzáadás",
+					"remove": "Eltávolítás",
+					"clear": "Kiürítés",
+					"task": "Másolás ebből a feladatból",
+					"parent": "Másolás a szülőből",
+					"now": "Ma"
+				},
+				"clearHint": "Kiüríti ezt a mezőt.",
+				"dynamicFieldLabel": "Másolandó mező",
+				"offsetDaysLabel": "Eltolás (nap)",
+				"offsetDaysHint": "Pozitív = később, negatív = korábban.",
+				"dynamicHint": {
+					"task": "Futáskor az automatizálást kiváltó feladatból másolódik át. Ha annak a feladatnak nincs ilyen értéke, a mező változatlan marad.",
+					"parent": "Az automatizálást kiváltó feladat szülőjéből másolódik át. Ha nincs szülő, vagy nincs ilyen értéke, a mező változatlan marad.",
+					"now": "Az automatizálás futásakor aktuális mai dátum, a fent megadott számú nappal eltolva."
+				},
+				"addMember": "Tag hozzáadása…",
+				"removeMember": "Tag eltávolítása",
+				"commentHint": "Hozzászólást fűz a feladathoz az automatizálás nevében.",
+				"commentTextLabel": "Hozzászólás",
+				"commentPlaceholder": "pl. Minden részfeladat elkészült.",
+				"notifyHint": "Alkalmazáson belüli értesítést küld a feladatról az alábbi személyeknek.",
+				"notifyRecipientsLabel": "Értesítendők",
+				"notifyRecipients": {
+					"assignees": "Felelősök",
+					"reporter": "Bejelentő",
+					"parent_assignees": "A szülőfeladat felelősei"
+				},
+				"notifyMembersLabel": "További értesítendők",
+				"notifyMessageLabel": "Üzenet",
+				"notifyMessagePlaceholder": "pl. Felülvizsgálatra kész.",
+				"linkHint": "Összekapcsolja a feladatot egy másik feladattal. Az irány ennek a feladatnak a szemszögéből értendő.",
+				"linkTypeLabel": "Kapcsolat típusa",
+				"linkTypes": {
+					"blocks": "Blokkolja",
+					"is_blocked_by": "Blokkolja őt",
+					"relates_to": "Kapcsolódik",
+					"duplicates": "Duplikálja",
+					"is_duplicated_by": "Duplikálja őt"
+				},
+				"linkToLabel": "Összekapcsolás ezzel",
+				"createLinkLabel": "Kapcsolat a szülővel",
+				"createLinkNone": "Nincs kapcsolat",
+				"createLinkHint": "Az új feladat igény szerint összekapcsolható a szülőjével; az irány az új feladat szemszögéből értendő (pl. „Blokkolja” = a részfeladat blokkolja a szülőjét).",
+				"opsLabel": "A mező alkalmazásának módja"
+			},
+			"target": {
+				"label": "Erre vonatkozik",
+				"kinds": {
+					"self": "Ez a feladat",
+					"parent": "Szülőfeladat",
+					"children": "Részfeladatok",
+					"siblings": "Testvérfeladatok (a szülő többi részfeladata)",
+					"blocks": "Általa blokkolt feladatok",
+					"is_blocked_by": "Őt blokkoló feladatok",
+					"relates_to": "Kapcsolódó feladat",
+					"duplicates": "Általa duplikált feladatok",
+					"is_duplicated_by": "Őt duplikáló feladatok",
+					"other": "Másik feladat…"
+				},
+				"matchMode": {
+					"any": "Bármelyik egyezik",
+					"all": "Mindegyik egyezik"
+				}
+			},
+			"description": {
+				"dueDateAt": "A határidő időpontjában",
+				"dueDateBefore": "{{minutes}} perccel a határidő előtt",
+				"dueDateAfter": "{{minutes}} perccel a határidő után",
+				"branches": "{{count}} ág",
+				"priority": "Prioritás: {{level}}",
+				"fieldValue": "{{field}} → {{value}}",
+				"unassigned": "Nincs felelős",
+				"notConfigured": "Nincs beállítva",
+				"elseShort": "Egyébként",
+				"pluginConditionMatched": "Teljesül",
+				"jevNoulTrue": "Igen",
+				"branchFallback": "{{n}}. ág",
+				"cronSchedule": "Ütemezés: {{expression}}",
+				"webhookReady": "Webhook beállítva",
+				"callApiSummary": "{{method}} {{host}}",
+				"pluginField": "{{field}}: {{value}}",
+				"waitMinutes": "Várakozás: {{minutes}} perc",
+				"createTaskSummary": "Létrehozás: {{title}}",
+				"commentSummary": "Hozzászólás: {{text}}",
+				"notifySummary": "Értesítés: {{message}}"
+			},
+			"noConfigNeeded": "Ezt a node-ot nem kell beállítani – elvégzi a dolgát, amint az automatizálás eléri."
+		},
+		"runHistory": {
+			"title": "Futtatási előzmények",
+			"empty": "Még nincs futtatás",
+			"status": {
+				"running": "Fut",
+				"completed": "Befejezve",
+				"failed": "Sikertelen"
+			},
+			"stepStatus": {
+				"completed": "Befejezve",
+				"failed": "Sikertelen",
+				"skipped": "Kihagyva (már alkalmazva)"
+			},
+			"startedAt": "Indítva: {{time}}",
+			"viewSteps": "Lépések megtekintése",
+			"step": {
+				"executedAt": "Lefutott: {{time}}",
+				"output": "Kimenet",
+				"input": "Bemenet",
+				"truncated": "Az első {{limit}} karakter látható"
+			}
+		},
+		"dependencyMap": {
+			"title": "Függőségi térkép",
+			"subtitle": "Csak olvasható nézet minden olyan automatizálásról, amely más feladatok elkészültére vár",
+			"empty": "Még nincs előzményfüggőség beállítva",
+			"watchedTasks": "{{count}} feladatra vár"
+		}
+	},
+	"activityLog": {
+		"title": "Tevékenység",
+		"subtitle": "Minden, ami ebben a projektben történt",
+		"today": "Ma",
+		"yesterday": "Tegnap",
+		"deletedEntity": "Ezt az elemet törölték",
+		"noPermission": {
+			"title": "Nem tekintheti meg a tevékenységnaplót",
+			"description": "Kérje el egy projektmenedzsertől a „Tevékenységnapló megtekintése” jogosultságot."
+		},
+		"empty": {
+			"title": "Még nincs tevékenység",
+			"description": "A projektben végzett módosítások itt jelennek meg."
+		},
+		"emptyFiltered": {
+			"title": "Nincs egyező tevékenység",
+			"description": "Távolítson el néhány szűrőt, vagy módosítsa a keresést."
+		},
+		"filters": {
+			"title": "Szűrők",
+			"searchPlaceholder": "Keresés a tevékenységek között…",
+			"type": "Típus",
+			"people": "Személyek",
+			"source": "Forrás",
+			"dateRange": "Időszak",
+			"dateFrom": "Ettől",
+			"dateTo": "Eddig",
+			"clearAll": "Összes törlése"
+		},
+		"entityTypes": {
+			"task": "Feladatok",
+			"doc": "Dokumentumok",
+			"sprint": "Sprintek",
+			"view": "Nézetek",
+			"automation": "Automatizálások",
+			"environment": "Environmentek",
+			"member": "Tagok",
+			"role": "Szerepkörök",
+			"agent": "Agentek",
+			"project": "Projekt"
+		},
+		"origins": {
+			"user": "Felhasználó",
+			"agent": "Agent",
+			"automation": "Automatizálás",
+			"jev": "Jev",
+			"annotation": "Megjegyzés",
+			"system": "Rendszer"
+		},
+		"detail": {
+			"asRole": "{{role}} szerepkörrel",
+			"roleChange": "{{from}} → {{to}}",
+			"renamedFrom": "korábbi név: „{{name}}”",
+			"member": "{{name}} részére"
+		},
+		"projectFields": {
+			"name": "Név",
+			"description": "Leírás",
+			"task_id_prefix": "Feladatazonosító előtagja",
+			"is_public": "Láthatóság",
+			"settings": "Beállítások",
+			"jev_config": "Jev-konfiguráció"
+		},
+		"types": {
+			"sprint_created": "létrehozta a sprintet:",
+			"sprint_updated": "módosította a sprintet:",
+			"sprint_deleted": "törölte a sprintet:",
+			"sprint_completed": "befejezte a sprintet:",
+			"view_created": "létrehozta a nézetet:",
+			"view_updated": "módosította a nézetet:",
+			"view_deleted": "törölte a nézetet:",
+			"automation_created": "létrehozta az automatizálást:",
+			"automation_updated": "módosította az automatizálást:",
+			"automation_deleted": "törölte az automatizálást:",
+			"automation_activated": "aktiválta az automatizálást:",
+			"automation_deactivated": "inaktiválta az automatizálást:",
+			"automation_node_added": "lépést adott hozzá ehhez:",
+			"automation_node_removed": "lépést távolított el innen:",
+			"automation_edge_added": "lépéseket kötött össze itt:",
+			"automation_edge_removed": "lépések összeköttetését szüntette meg itt:",
+			"environment_created": "létrehozta az environmentet:",
+			"environment_updated": "módosította az environmentet:",
+			"environment_deleted": "törölte az environmentet:",
+			"environment_started": "elindította az environmentet:",
+			"environment_stopped": "leállította az environmentet:",
+			"environment_restarted": "újraindította az environmentet:",
+			"environment_ssh_key_added": "hozzáadta a(z) „{{label}}” SSH-kulcsot ehhez:",
+			"environment_ssh_key_removed": "eltávolította a(z) „{{label}}” SSH-kulcsot innen:",
+			"environment_access_granted": "hozzáférést adott ehhez:",
+			"environment_access_revoked": "visszavonta a hozzáférést ehhez:",
+			"environment_port_forward_added": "port forwardot állított be (port: {{port}}) itt:",
+			"environment_port_forward_removed": "megszüntette a port forwardot (port: {{port}}) itt:",
+			"annotation_created": "megjegyzést fűzött ehhez:",
+			"annotation_resolved": "megoldottnak jelölt egy megjegyzést itt:",
+			"annotation_reopened": "újranyitott egy megjegyzést itt:",
+			"annotation_commented": "válaszolt egy megjegyzésre itt:",
+			"member_added": "hozzáadta a tagot:",
+			"member_role_changed": "módosította a tag szerepkörét:",
+			"member_updated": "módosította a tagot:",
+			"member_removed": "eltávolította a tagot:",
+			"role_created": "létrehozta a szerepkört:",
+			"role_updated": "módosította a szerepkört:",
+			"role_deleted": "törölte a szerepkört:",
+			"project_updated": "módosította a projekt beállításait:",
+			"project_task_type_created": "létrehozta a(z) „{{name}}” feladattípust itt:",
+			"project_task_type_updated": "módosította a(z) „{{name}}” feladattípust itt:",
+			"project_task_type_deleted": "törölte a(z) „{{name}}” feladattípust itt:",
+			"project_task_type_default_set": "a(z) „{{name}}” feladattípust tette alapértelmezetté itt:",
+			"project_task_status_created": "létrehozta a(z) „{{name}}” állapotot itt:",
+			"project_task_status_updated": "módosította a(z) „{{name}}” állapotot itt:",
+			"project_task_status_deleted": "törölte a(z) „{{name}}” állapotot itt:",
+			"project_task_status_default_set": "a(z) „{{name}}” állapotot tette alapértelmezetté itt:",
+			"project_task_status_reordered": "átrendezte az állapotokat itt:",
+			"project_custom_field_created": "létrehozta a(z) „{{name}}” mezőt itt:",
+			"project_custom_field_updated": "módosította a(z) „{{name}}” mezőt itt:",
+			"project_custom_field_deleted": "törölte a(z) „{{name}}” mezőt itt:",
+			"project_agent_created": "hozzáadta az agentet:",
+			"project_agent_updated": "módosította az agentet:",
+			"project_agent_deleted": "eltávolította az agentet:",
+			"comment": "hozzászólt ehhez:",
+			"fallback": "végrehajtotta a(z) {{type}} műveletet ezen:"
+		}
+	}
+}

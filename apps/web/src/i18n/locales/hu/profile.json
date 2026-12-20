@@ -1,0 +1,278 @@
+{
+	"page": {
+		"title": "Fiók",
+		"subtitle": "Profil, bejelentkezési biztonság és hozzáférés kezelése."
+	},
+	"fields": {
+		"fullName": "Teljes név",
+		"fullNamePlaceholder": "Adja meg a teljes nevét",
+		"email": "E-mail-cím",
+		"emailPlaceholder": "Adja meg az e-mail-címét",
+		"notSet": "Nincs megadva",
+		"username": "Felhasználónév"
+	},
+	"actions": {
+		"editProfile": "Profil szerkesztése",
+		"saveChanges": "Módosítások mentése",
+		"saving": "Mentés…",
+		"cancel": "Mégse"
+	},
+	"errors": {
+		"updateFailed": "Nem sikerült frissíteni a profilt. Próbálja újra.",
+		"invalidEmail": "Adjon meg érvényes e-mail-címet.",
+		"emailTaken": "Ezt az e-mail-címet már egy másik fiók használja."
+	},
+	"avatar": {
+		"change": "Profilkép módosítása",
+		"remove": "Profilkép eltávolítása",
+		"uploading": "Feltöltés…",
+		"errors": {
+			"invalidType": "Válasszon PNG, JPEG, WEBP vagy GIF formátumú képet.",
+			"tooLarge": "A kép legfeljebb 5 MB méretű lehet.",
+			"uploadFailed": "Nem sikerült feltölteni a profilképet. Próbálja újra.",
+			"removeFailed": "Nem sikerült eltávolítani a profilképet. Próbálja újra."
+		}
+	},
+	"joinedOn": "Csatlakozott: {{date}}",
+	"changePassword": {
+		"title": "Jelszó módosítása",
+		"description": "Frissítse a fiókja jelszavát.",
+		"descriptionMustChange": "A folytatás előtt új jelszót kell beállítania.",
+		"temporaryPasswordNotice": "A fiókjához ideiglenes jelszó lett beállítva. Kérjük, módosítsa most.",
+		"success": "A jelszó sikeresen módosítva.",
+		"fields": {
+			"currentPassword": "Jelenlegi jelszó",
+			"newPassword": "Új jelszó",
+			"confirmPassword": "Új jelszó megerősítése",
+			"passwordPlaceholder": "••••••••",
+			"newPasswordHint": "Legalább 8 karaktert használjon, és a jelenlegi jelszavától eltérőt válasszon."
+		},
+		"aria": {
+			"showCurrentPassword": "Jelenlegi jelszó megjelenítése",
+			"hideCurrentPassword": "Jelenlegi jelszó elrejtése",
+			"showNewPassword": "Új jelszó megjelenítése",
+			"hideNewPassword": "Új jelszó elrejtése",
+			"showConfirmPassword": "Megerősítő jelszó megjelenítése",
+			"hideConfirmPassword": "Megerősítő jelszó elrejtése"
+		},
+		"actions": {
+			"submit": "Jelszó módosítása",
+			"updating": "Frissítés…"
+		},
+		"errors": {
+			"currentPasswordRequired": "A jelenlegi jelszó megadása kötelező.",
+			"currentPasswordIncorrect": "A jelenlegi jelszó helytelen.",
+			"passwordLoginDisabled": "Ezen a workspace-en a jelszavas bejelentkezés ki van kapcsolva, ezért a jelszó nem módosítható. Jelentkezzen be egyszeri bejelentkezéssel (SSO).",
+			"sessionExpired": "A munkamenete lejárt. Jelentkezzen be újra.",
+			"serverError": "Hiba történt a szerveren. Próbálja újra.",
+			"changeFailed": "Nem sikerült módosítani a jelszót."
+		}
+	},
+	"apiKeys": {
+		"title": "API-kulcsok",
+		"subtitle": "Az API-kulcsokkal a munkamenet-sütik használata nélkül hitelesítheti az API-kéréseket. Kezelje őket jelszóként – soha ne ossza meg őket.",
+		"empty": "Még nincs API-kulcs. Kezdésként hozzon létre egyet.",
+		"yourKeys": {
+			"title": "Saját kulcsok",
+			"description": "Az azonosításhoz a kulcsoknak csak az első 8 karaktere látható."
+		},
+		"table": {
+			"name": "Név",
+			"prefix": "Előtag",
+			"created": "Létrehozva",
+			"expires": "Lejárat",
+			"lastUsed": "Utoljára használva"
+		},
+		"actions": {
+			"newKey": "Új kulcs",
+			"cancel": "Mégse",
+			"creating": "Létrehozás…",
+			"createKey": "Kulcs létrehozása",
+			"done": "Kész",
+			"revoking": "Visszavonás…",
+			"revokeKey": "Kulcs visszavonása",
+			"revokeKeyAria": "Kulcs visszavonása",
+			"copyKeyAria": "Kulcs másolása"
+		},
+		"createDialog": {
+			"title": "API-kulcs létrehozása",
+			"description": "Adjon a kulcsnak beszédes nevet, hogy később is azonosítani tudja.",
+			"nameLabel": "Név",
+			"namePlaceholder": "pl. CI-folyamat, helyi fejlesztés",
+			"expiryLabel": "Lejárati dátum",
+			"expiryOptional": "(nem kötelező)"
+		},
+		"revealDialog": {
+			"title": "Az API-kulcs létrejött",
+			"description": "Másolja ki most az új kulcsot. Később már nem tudja megtekinteni.",
+			"copied": "Vágólapra másolva!"
+		},
+		"revokeDialog": {
+			"title": "API-kulcs visszavonása",
+			"confirmPrefix": "Biztosan visszavonja ezt a kulcsot:",
+			"confirmSuffix": "? A kulcsot használó kérések azonnal leállnak."
+		},
+		"errors": {
+			"nameRequired": "A név nem lehet üres.",
+			"nameTooLong": "A név legfeljebb 100 karakter hosszú lehet.",
+			"createFailed": "Nem sikerült létrehozni a kulcsot. Próbálja újra.",
+			"copyFailed": "A másolás nem sikerült. Másolja ki a kulcsot kézzel."
+		}
+	},
+	"nav": {
+		"profile": "Profil",
+		"security": "Biztonság",
+		"apiKeys": "API-kulcsok",
+		"preferences": "Értesítések"
+	},
+	"taskReferences": {
+		"title": "Feladathivatkozások",
+		"link": "Hivatkozás",
+		"preview": "Hivatkozás előnézettel",
+		"chip": "Szövegközi chip"
+	},
+	"preferences": {
+		"title": "Értesítések",
+		"subtitle": "Válassza ki, hogyan szeretne értesítéseket kapni.",
+		"push": {
+			"title": "Push értesítések",
+			"description": "Böngészőértesítést kap, ha valami a figyelmét igényli, akkor is, ha a Paca nincs megnyitva.",
+			"unsupported": "Ez a böngésző nem támogatja a push értesítéseket.",
+			"device": {
+				"label": "Értesítések ebben a böngészőben",
+				"description": "Engedélyezi, hogy ez a böngésző értesítéseket jelenítsen meg.",
+				"denied": "Az értesítések le vannak tiltva ezen a webhelyen. Engedélyezze őket a böngésző webhelybeállításaiban, majd próbálja újra."
+			},
+			"types": {
+				"title": "Értesítést kérek ezekről",
+				"assigned": "Hozzám rendelt feladatok",
+				"mentioned": "Említések",
+				"question": "Agentek kérdései",
+				"automation": "Automatizálási riasztások"
+			},
+			"errors": {
+				"load": "Nem sikerült betölteni a push értesítések beállításait.",
+				"enable": "Nem sikerült bekapcsolni az értesítéseket ebben a böngészőben.",
+				"disable": "Nem sikerült kikapcsolni az értesítéseket ebben a böngészőben.",
+				"save": "Nem sikerült menteni a beállítást."
+			}
+		},
+		"dnd": {
+			"title": "Ne zavarjanak",
+			"description": "Egy időre elnémítja a push értesítéseket és az értesítési hangot. Minden továbbra is megérkezik a beérkezett értesítések közé és a csengő ikonhoz.",
+			"forOneHour": "1 órára",
+			"forEightHours": "8 órára",
+			"untilMorning": "Holnap reggelig",
+			"untilOff": "Amíg ki nem kapcsolom",
+			"turnOff": "Kikapcsolás",
+			"onUntil": "A Ne zavarjanak mód eddig van bekapcsolva: {{time}}.",
+			"onIndefinitely": "A Ne zavarjanak mód be van kapcsolva, amíg ki nem kapcsolja.",
+			"errors": {
+				"load": "Nem sikerült betölteni a Ne zavarjanak beállítást.",
+				"save": "Nem sikerült módosítani a Ne zavarjanak módot."
+			}
+		}
+	},
+	"security": {
+		"title": "Biztonság",
+		"subtitle": "Védje fiókját, és szabályozza a bejelentkezés módját.",
+		"mfa": {
+			"title": "Kétlépcsős azonosítás",
+			"description": "Bejelentkezéskor a jelszó mellett egy hitelesítő alkalmazás kódját is kéri.",
+			"on": "Bekapcsolva",
+			"off": "Kikapcsolva",
+			"enable": "Kétlépcsős azonosítás beállítása",
+			"recoveryLeft": "Hátralévő helyreállítási kódok: {{count}}",
+			"recoveryLow": "Fogytán vannak a helyreállítási kódjai. Hozzon létre újakat, mielőtt elveszítené a hozzáférését.",
+			"codeOrRecovery": "Hitelesítő kód vagy helyreállítási kód",
+			"codes": {
+				"copy": "Másolás",
+				"copied": "Másolva",
+				"download": "Letöltés"
+			},
+			"errors": {
+				"generic": "Hiba történt. Próbálja újra.",
+				"invalidCode": "Ez a kód érvénytelen, vagy már felhasználták.",
+				"unavailable": "A kétlépcsős azonosítás nem érhető el: a szerveren nincs titkosítási kulcs beállítva. Forduljon az adminisztrátorhoz.",
+				"load": "Nem sikerült betölteni a kétlépcsős azonosítás állapotát."
+			},
+			"setup": {
+				"title": "Kétlépcsős azonosítás beállítása",
+				"description": "Használjon hitelesítő alkalmazást, például: 1Password, Google Authenticator vagy Authy.",
+				"scan": "Olvassa be ezt a QR-kódot a hitelesítő alkalmazással.",
+				"orEnterKey": "Nem tudja beolvasni? Adja meg helyette ezt a kulcsot.",
+				"copyKey": "Beállítási kulcs másolása",
+				"qrLabel": "QR-kód a kétlépcsős azonosítás beállításához",
+				"codeLabel": "Adja meg az alkalmazásban látható 6 jegyű kódot",
+				"verify": "Ellenőrzés és bekapcsolás",
+				"codesTitle": "Mentse el a helyreállítási kódjait",
+				"codesDescription": "Minden kód egyszer használható, ha elveszíti a hozzáférést a hitelesítő alkalmazásához.",
+				"codesWarning": "Ezek a kódok csak most láthatók. Bezárás előtt tárolja őket biztonságos helyen.",
+				"saved": "Elmentettem"
+			},
+			"disable": {
+				"button": "Kikapcsolás",
+				"title": "Kétlépcsős azonosítás kikapcsolása",
+				"description": "A fiókját ezután csak a jelszava védi. A megerősítéshez adjon meg egy érvényes kódot.",
+				"confirm": "Kikapcsolás"
+			},
+			"regenerate": {
+				"button": "Új helyreállítási kódok",
+				"title": "Új helyreállítási kódok létrehozása",
+				"description": "Ez az összes meglévő helyreállítási kódját lecseréli. A megerősítéshez adjon meg egy érvényes kódot.",
+				"confirm": "Létrehozás",
+				"doneTitle": "Az új helyreállítási kódjai"
+			}
+		},
+		"passkeys": {
+			"title": "Passkey-ek",
+			"description": "Második lépésként kód helyett ujjlenyomattal, arcfelismeréssel, képernyőzárral vagy biztonsági kulccsal jelentkezhet be.",
+			"add": "Passkey hozzáadása",
+			"unsupported": "Ez a böngésző nem támogatja a passkey-eket.",
+			"empty": "Még nem adott hozzá passkey-t.",
+			"added": "Hozzáadva: {{date}}",
+			"lastUsed": "Utoljára használva: {{date}}",
+			"neverUsed": "Még nem használták",
+			"removeLabel": "Eltávolítás: {{name}}",
+			"defaultName": "Passkey",
+			"addTitle": "Passkey hozzáadása",
+			"addDescription": "Adjon neki egy könnyen felismerhető nevet, majd kövesse a böngésző utasításait.",
+			"nameLabel": "Név",
+			"namePlaceholder": "pl. Munkahelyi laptop",
+			"continue": "Folytatás",
+			"removeTitle": "Passkey eltávolítása",
+			"removeDescription": "A(z) „{{name}}” passkey-vel a továbbiakban nem lehet bejelentkezni. A megerősítéshez az egyik passkey-jét kell használnia.",
+			"remove": "Eltávolítás",
+			"errors": {
+				"load": "Nem sikerült betölteni a passkey-eket.",
+				"cancelled": "A passkey-kérést megszakították, vagy lejárt az időkorlátja.",
+				"alreadyRegistered": "Ez az eszköz vagy kulcs már regisztrálva van passkey-ként.",
+				"limit": "Elérte a passkey-ek maximális számát. Előbb távolítson el egyet.",
+				"invalid": "A passkey-t nem sikerült ellenőrizni. Próbálja újra.",
+				"generic": "Hiba történt. Próbálja újra."
+			}
+		},
+		"sessions": {
+			"title": "Bejelentkezett eszközök",
+			"description": "A fiókjába jelenleg bejelentkezett böngészők és eszközök. Jelentkeztesse ki azokat, amelyeket nem ismer fel vagy már nem használ.",
+			"current": "Ez az eszköz",
+			"empty": "Még nincs megjeleníthető bejelentkezett eszköz.",
+			"activeNow": "Most aktív",
+			"signedIn": "Bejelentkezés: {{date}}",
+			"deviceFull": "{{browser}} ({{os}})",
+			"unknownDevice": "Ismeretlen eszköz",
+			"revoke": "Kijelentkeztetés",
+			"revokeLabel": "Kijelentkeztetés: {{name}}",
+			"revokeOthers": "Az összes többi eszköz kijelentkeztetése",
+			"revokeTitle": "Kijelentkezteti ezt az eszközt?",
+			"revokeDescription": "A következő eszköz azonnal kijelentkezik, és újra be kell jelentkezni rajta: {{name}}.",
+			"revokeOthersTitle": "Kijelentkezteti az összes többi eszközt?",
+			"revokeOthersDescription": "Ezen kívül minden eszköz azonnal kijelentkezik, és újra be kell jelentkezni rajtuk.",
+			"confirm": "Kijelentkeztetés",
+			"errors": {
+				"load": "Nem sikerült betölteni a bejelentkezett eszközöket.",
+				"generic": "Hiba történt. Próbálja újra."
+			}
+		}
+	}
+}
