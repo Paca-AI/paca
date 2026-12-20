@@ -481,35 +481,60 @@ async function fetchAsDataUrl(url: string): Promise<string> {
 	return `data:text/javascript;base64,${b64}`;
 }
 
+/** Strips the surrounding `[...]` from WHATWG URL IPv6 hostnames. */
+function stripIPv6Brackets(hostname: string): string {
+	return hostname.startsWith("[") && hostname.endsWith("]")
+		? hostname.slice(1, -1)
+		: hostname;
+}
+
 /** Returns true if the hostname is a loopback / localhost address. */
 function isLocalhostHostname(hostname: string): boolean {
-	const lower = hostname.toLowerCase();
+	const lower = stripIPv6Brackets(hostname).toLowerCase();
 	// Plain loopback names and addresses
 	if (lower === "localhost" || lower === "127.0.0.1" || lower === "::1") {
 		return true;
 	}
-	// IPv4-mapped IPv6 loopback (e.g. ::ffff:127.0.0.1)
-	if (lower.startsWith("::ffff:")) {
-		const ipv4Part = lower.slice(7);
-		return ipv4Part.startsWith("127.");
+	// 127.0.0.0/8 loopback
+	if (isIPv4(lower) && lower.startsWith("127.")) {
+		return true;
+	}
+	// IPv6 loopback (including uncompressed forms) and IPv4-mapped IPv6
+	// loopback (::ffff:127.0.0.0/104, normalized by URL.hostname to hex like
+	// ::ffff:7f00:1).
+	if (isIPv6(lower)) {
+		const bytes = parseIPv6Bytes(lower);
+		if (!bytes) return false;
+		if (bytes.slice(0, 15).every((b) => b === 0) && bytes[15] === 1) {
+			return true;
+		}
+		const isIPv4Mapped =
+			bytes.slice(0, 10).every((b) => b === 0) &&
+			bytes[10] === 0xff &&
+			bytes[11] === 0xff;
+		if (isIPv4Mapped && bytes[12] === 127) {
+			return true;
+		}
 	}
 	return false;
 }
 
 /**
  * Throws if `hostname` is an IP in a private / internal range, or if it
- * resolves via DNS to such an IP.  Mirrors the Go `isPrivateOrInternalIP`
+ * resolves via DNS to such an IP.  Mirrors the Go `IsPrivateOrInternalIP`
  * helper used by the API marketplace URL validator.
  *
  * Note: like the Go implementation this is susceptible to DNS rebinding.
  * For production deployments consider an egress proxy with allowlist filtering.
  */
 async function assertNotPrivateHost(hostname: string): Promise<void> {
-	// If the hostname is already a bare IP, check it directly.
-	if (isIPv4(hostname) || isIPv6(hostname)) {
-		if (isPrivateIP(hostname)) {
+	// URL.hostname keeps brackets around IPv6 literals (e.g. "[::1]"), which
+	// net.isIPv6 rejects; strip them before checking whether it is a bare IP.
+	const bareHost = stripIPv6Brackets(hostname);
+	if (isIPv4(bareHost) || isIPv6(bareHost)) {
+		if (isPrivateIP(bareHost)) {
 			throw new Error(
-				`Plugin entry URL hostname "${hostname}" is a private/internal IP address`,
+				`Plugin entry URL hostname "${bareHost}" is a private/internal IP address`,
 			);
 		}
 		return;
@@ -539,49 +564,135 @@ async function assertNotPrivateHost(hostname: string): Promise<void> {
 	}
 }
 
+function formatIPv4(a: number, b: number, c: number, d: number): string {
+	return `${a}.${b}.${c}.${d}`;
+}
+
 /**
- * Returns true if `ip` falls within a private / internal IPv4 or IPv6 range.
- * Covers: loopback, link-local, RFC-1918, and IPv6 unique-local / link-local.
+ * Returns true if `ip` falls within a private, internal, or non-publicly
+ * routable IPv4 or IPv6 range, including IPv6 transition mechanisms that carry
+ * an embedded private IPv4 address (IPv4-mapped, SIIT, IPv4-compatible, NAT64,
+ * 6to4, and Teredo).
  */
 function isPrivateIP(ip: string): boolean {
-	if (isIPv4(ip)) {
-		const parts = ip.split(".").map(Number);
-		const [a, b] = parts;
-		// 127.0.0.0/8 — loopback
-		if (a === 127) return true;
+	const bare = stripIPv6Brackets(ip);
+	if (isIPv4(bare)) {
+		const [a, b, c] = bare.split(".").map(Number);
+		// 0.0.0.0/8 — "this network" / unspecified (RFC 1122)
+		if (a === 0) return true;
 		// 10.0.0.0/8 — RFC 1918
 		if (a === 10) return true;
+		// 100.64.0.0/10 — CGNAT shared address space (RFC 6598)
+		if (a === 100 && b >= 64 && b <= 127) return true;
+		// 127.0.0.0/8 — loopback
+		if (a === 127) return true;
+		// 169.254.0.0/16 — link-local / cloud metadata
+		if (a === 169 && b === 254) return true;
 		// 172.16.0.0/12 — RFC 1918
 		if (a === 172 && b >= 16 && b <= 31) return true;
+		// 192.0.0.0/24 — IETF protocol assignments (RFC 6890)
+		if (a === 192 && b === 0 && c === 0) return true;
 		// 192.168.0.0/16 — RFC 1918
 		if (a === 192 && b === 168) return true;
-		// 169.254.0.0/16 — link-local
-		if (a === 169 && b === 254) return true;
+		// 198.18.0.0/15 — benchmarking (RFC 2544)
+		if (a === 198 && (b === 18 || b === 19)) return true;
+		// 224.0.0.0/4 — multicast, 240.0.0.0/4 — reserved & broadcast
+		if (a >= 224) return true;
 		return false;
 	}
 
-	if (isIPv6(ip)) {
-		const bytes = parseIPv6Bytes(ip);
-		if (!bytes) return false;
+	if (isIPv6(bare)) {
+		const bytes = parseIPv6Bytes(bare);
+		// Fail closed if an IPv6 literal cannot be normalized to 16 bytes.
+		if (!bytes) return true;
 
 		const b0 = bytes[0];
 		const b1 = bytes[1];
 
-		// ::1 — loopback (128-bit all-zeros except last bit)
-		if (bytes.slice(0, 15).every((b) => b === 0) && bytes[15] === 1)
+		// :: — unspecified, ::1 — loopback
+		if (
+			bytes.slice(0, 15).every((b) => b === 0) &&
+			(bytes[15] === 0 || bytes[15] === 1)
+		) {
 			return true;
-		// fc00::/7 — unique local: first 7 bits are 1111110x  (b0 & 0xfe === 0xfc)
+		}
+		// 100::/64 — discard-only prefix (RFC 6666)
+		if (b0 === 0x01 && bytes.slice(1, 8).every((b) => b === 0)) return true;
+		// fc00::/7 — unique local: first 7 bits are 1111110x (b0 & 0xfe === 0xfc)
 		if ((b0 & 0xfe) === 0xfc) return true;
-		// fe80::/10 — link-local: first 10 bits are 1111111010 (b0 === 0xfe, b1 high 2 bits === 10)
+		// fe80::/10 — link-local: first 10 bits are 1111111010
 		if (b0 === 0xfe && (b1 & 0xc0) === 0x80) return true;
+		// fec0::/10 — deprecated site-local (RFC 3879)
+		if (b0 === 0xfe && (b1 & 0xc0) === 0xc0) return true;
+		// ff00::/8 — multicast
+		if (b0 === 0xff) return true;
+
 		// ::ffff:0:0/96 — IPv4-mapped: delegate to IPv4 check
-		const isIPv4Mapped =
+		if (
 			bytes.slice(0, 10).every((b) => b === 0) &&
 			bytes[10] === 0xff &&
-			bytes[11] === 0xff;
-		if (isIPv4Mapped) {
-			const ipv4 = `${bytes[12]}.${bytes[13]}.${bytes[14]}.${bytes[15]}`;
-			return isPrivateIP(ipv4);
+			bytes[11] === 0xff
+		) {
+			return isPrivateIP(
+				formatIPv4(bytes[12], bytes[13], bytes[14], bytes[15]),
+			);
+		}
+		// ::ffff:0:0:0/96 — IPv4-translated SIIT (RFC 2765)
+		if (
+			bytes.slice(0, 8).every((b) => b === 0) &&
+			bytes[8] === 0xff &&
+			bytes[9] === 0xff &&
+			bytes[10] === 0 &&
+			bytes[11] === 0
+		) {
+			return isPrivateIP(
+				formatIPv4(bytes[12], bytes[13], bytes[14], bytes[15]),
+			);
+		}
+		// ::/96 — deprecated IPv4-compatible (::a.b.c.d)
+		if (bytes.slice(0, 12).every((b) => b === 0)) {
+			return isPrivateIP(
+				formatIPv4(bytes[12], bytes[13], bytes[14], bytes[15]),
+			);
+		}
+		// 64:ff9b:1::/48 — local-use NAT64 prefix (RFC 8215), always block
+		if (
+			b0 === 0x00 &&
+			b1 === 0x64 &&
+			bytes[2] === 0xff &&
+			bytes[3] === 0x9b &&
+			bytes[4] === 0x00 &&
+			bytes[5] === 0x01
+		) {
+			return true;
+		}
+		// 64:ff9b::/96 — well-known NAT64 prefix (RFC 6052)
+		if (
+			b0 === 0x00 &&
+			b1 === 0x64 &&
+			bytes[2] === 0xff &&
+			bytes[3] === 0x9b &&
+			bytes.slice(4, 12).every((b) => b === 0)
+		) {
+			return isPrivateIP(
+				formatIPv4(bytes[12], bytes[13], bytes[14], bytes[15]),
+			);
+		}
+		// 2002::/16 — 6to4 (RFC 3056) carries IPv4 in bytes 2-5
+		if (b0 === 0x20 && b1 === 0x02) {
+			return isPrivateIP(formatIPv4(bytes[2], bytes[3], bytes[4], bytes[5]));
+		}
+		// 2001::/32 — Teredo (RFC 4380) carries server IPv4 in bytes 4-7 and
+		// XOR-obfuscated client IPv4 in bytes 12-15.
+		if (b0 === 0x20 && b1 === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00) {
+			const serverIPv4 = formatIPv4(bytes[4], bytes[5], bytes[6], bytes[7]);
+			const clientIPv4 = formatIPv4(
+				bytes[12] ^ 0xff,
+				bytes[13] ^ 0xff,
+				bytes[14] ^ 0xff,
+				bytes[15] ^ 0xff,
+			);
+			return isPrivateIP(serverIPv4) || isPrivateIP(clientIPv4);
 		}
 		return false;
 	}
@@ -591,24 +702,29 @@ function isPrivateIP(ip: string): boolean {
 
 /**
  * Parse an IPv6 address string into a 16-byte Uint8Array.
- * Handles compressed (::) notation by expanding it first via the URL API,
- * which gives us reliable normalization without manual parsing.
+ * Handles compressed (::) and mixed IPv4-embedded notation by normalizing
+ * through the URL API first.
  * Returns null if parsing fails.
  */
 function parseIPv6Bytes(ip: string): Uint8Array | null {
 	try {
-		// Wrap in a URL to let the browser/Node URL parser normalize the address.
-		const u = new URL(`http://[${ip}]/`);
-		// hostname strips the brackets; the URL spec normalises IPv6 to lowercase.
-		const normalized = u.hostname;
+		const bare = stripIPv6Brackets(ip);
+		const zoneIndex = bare.indexOf("%");
+		const withoutZone = zoneIndex === -1 ? bare : bare.slice(0, zoneIndex);
+		// Wrap in a URL to let the Node URL parser normalize the address.
+		const u = new URL(`http://[${withoutZone}]/`);
+		// URL.hostname keeps brackets around IPv6 literals per the WHATWG URL spec.
+		const normalized = stripIPv6Brackets(u.hostname);
 
 		// Expand :: shorthand.
 		const halves = normalized.split("::");
+		if (halves.length > 2) return null;
 		let groups: string[];
 		if (halves.length === 2) {
 			const left = halves[0] ? halves[0].split(":") : [];
 			const right = halves[1] ? halves[1].split(":") : [];
 			const missing = 8 - left.length - right.length;
+			if (missing < 0) return null;
 			const fill = Array<string>(missing).fill("0");
 			groups = [...left, ...fill, ...right];
 		} else {
@@ -619,8 +735,8 @@ function parseIPv6Bytes(ip: string): Uint8Array | null {
 
 		const bytes = new Uint8Array(16);
 		for (let i = 0; i < 8; i++) {
+			if (!/^[0-9a-f]{1,4}$/.test(groups[i])) return null;
 			const val = Number.parseInt(groups[i], 16);
-			if (Number.isNaN(val) || val < 0 || val > 0xffff) return null;
 			bytes[i * 2] = (val >> 8) & 0xff;
 			bytes[i * 2 + 1] = val & 0xff;
 		}
