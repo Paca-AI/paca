@@ -28,6 +28,7 @@ The package version follows the main Paca repository release and is published on
 - Malformed BlockNote links in comments degrade to recoverable plain text instead of breaking MCP task and activity reads ([#589](https://github.com/Paca-AI/paca/issues/589)).
 
 ### Added
+- `list_tasks` accepts `reporterIds` (project member IDs) and returns the tasks reported by any of them ([#1059](https://github.com/Paca-AI/paca/issues/1059)).
 - Upload files to project Files in MCP with `start_file_upload` and `complete_file_upload`: the first returns a presigned PUT URL (one per 5 MiB part for files of 5 MiB or more), the agent PUTs the bytes itself, the second marks the file uploaded. No local path is read, so both work over the remote (HTTP) transport ([#875](https://github.com/Paca-AI/paca/issues/875)).
 - Manage project Files in MCP with `create_file_folder`, `update_file` (rename and move), `trash_file`, `list_trashed_files` and `restore_file`; `trash_file` deletes files used by a task, document or annotation permanently, as the API does; other items go to the trash and can be restored. ([#875](https://github.com/Paca-AI/paca/issues/875)).
 - Browse project Files in MCP with `list_files` and retrieve expiring download links with `get_file_download_url` ([#875](https://github.com/Paca-AI/paca/issues/875)).

@@ -232,6 +232,7 @@ export class PacaAPIClient {
 			sprintId?: string | null;
 			statusId?: string;
 			assigneeId?: string;
+			reporterIds?: string[];
 			taskTypeIds?: string[];
 			parentTaskId?: string;
 			search?: string;
@@ -255,6 +256,8 @@ export class PacaAPIClient {
 			params.push(`status_id=${options.statusId}`);
 		if (options.assigneeId !== undefined)
 			params.push(`assignee_id=${options.assigneeId}`);
+		if (options.reporterIds && options.reporterIds.length > 0)
+			params.push(`reporter_ids=${options.reporterIds.join(",")}`);
 		if (options.taskTypeIds && options.taskTypeIds.length > 0)
 			params.push(`task_type_ids=${options.taskTypeIds.join(",")}`);
 		if (options.parentTaskId !== undefined)

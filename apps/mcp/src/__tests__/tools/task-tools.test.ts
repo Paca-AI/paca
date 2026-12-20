@@ -100,6 +100,7 @@ describe("handleTaskTool – list_tasks", () => {
 			sprintId: undefined,
 			statusId: undefined,
 			assigneeId: undefined,
+			reporterIds: undefined,
 			taskTypeIds: undefined,
 			parentTaskId: undefined,
 		});
@@ -132,6 +133,19 @@ describe("handleTaskTool – list_tasks", () => {
 				statusId: "st1",
 				assigneeId: "u1",
 			}),
+		);
+	});
+
+	it("passes reporterIds when provided", async () => {
+		const client = makeApiClient();
+		await handleTaskTool(
+			"list_tasks",
+			{ projectId: "p1", reporterIds: ["m1", "m2"] },
+			client,
+		);
+		expect(client.listTasks).toHaveBeenCalledWith(
+			"p1",
+			expect.objectContaining({ reporterIds: ["m1", "m2"] }),
 		);
 	});
 

@@ -371,6 +371,16 @@ describe("PacaAPIClient – listTasks", () => {
 		expect(url).toContain("page_size=20");
 	});
 
+	it("sends reporter_ids only when there are some", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", { reporterIds: ["m1", "m2"] });
+		expect((fetch as any).mock.calls[0][0]).toContain("reporter_ids=m1,m2");
+
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", { reporterIds: [] });
+		expect((fetch as any).mock.calls[0][0]).not.toContain("reporter_ids");
+	});
+
 	it("sends search and search_content only when a query is given", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
 		await makeClient().listTasks("proj-1", {
