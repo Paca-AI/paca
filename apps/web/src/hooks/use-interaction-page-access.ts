@@ -1,3 +1,4 @@
+import { useHiddenPages } from "@/hooks/use-hidden-pages";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
@@ -8,16 +9,19 @@ import {
 
 /**
  * The Interactions pages (Timeline, backlog, sprints) open to the caller in a
- * project, from their workspace-wide and project actions. An empty project id
- * means "not in a project" and only the workspace-wide actions count.
+ * project, from their workspace-wide and project actions. A page the project
+ * hides counts as not open. An empty project id means "not in a project" and
+ * only the workspace-wide actions count.
  */
 export function useInteractionPageAccess(
 	projectId: string,
 ): InteractionPageAccess {
 	const { hasPermission } = usePermissions();
 	const { hasProjectPermission } = useProjectPermissions(projectId);
+	const hidden = useHiddenPages(projectId);
 	return interactionPageAccess(
 		(action) => hasPermission(action) || hasProjectPermission(action),
+		hidden,
 	);
 }
 

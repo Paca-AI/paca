@@ -10,10 +10,23 @@ import {
 } from "@/lib/interactions-menu";
 import { notifyError } from "@/lib/notify";
 import { projectQueryOptions, updateProject } from "@/lib/project-api";
+import { type ProjectPage, parseHiddenPages } from "@/lib/project-pages";
+import { cn } from "@/lib/utils";
+
+/** The page of settings.pages.hidden each section belongs to. */
+const SECTION_PAGE: Record<MenuSection, ProjectPage> = {
+	timeline: "timeline",
+	backlog: "backlog",
+	open_sprints: "sprints",
+	planned_sprints: "sprints",
+	completed_sprints: "sprints",
+};
 
 /**
  * Project-level order of the sections of the Interactions menu in the sidebar.
- * It is the same for everyone in the project; each move is saved at once.
+ * It is the same for everyone in the project; each move is saved at once. A
+ * section whose page the project hides stays in the list, dimmed and marked
+ * hidden, so it keeps its place for when the page is shown again.
  */
 export function InteractionsMenuSetting({
 	projectId,
@@ -27,6 +40,7 @@ export function InteractionsMenuSetting({
 	const queryClient = useQueryClient();
 	const { data: project } = useQuery(projectQueryOptions(projectId));
 	const order = parseMenuOrder(project?.settings);
+	const hiddenPages = parseHiddenPages(project?.settings);
 
 	const labels: Record<MenuSection, string> = {
 		timeline: tShell("interactions.timeline"),
@@ -71,7 +85,20 @@ export function InteractionsMenuSetting({
 						<span className="w-4 text-xs tabular-nums text-muted-foreground">
 							{index + 1}
 						</span>
-						<span className="min-w-0 flex-1 truncate">{labels[section]}</span>
+						<span
+							className={cn(
+								"min-w-0 flex-1 truncate",
+								hiddenPages.includes(SECTION_PAGE[section]) &&
+									"text-muted-foreground",
+							)}
+						>
+							{labels[section]}
+						</span>
+						{hiddenPages.includes(SECTION_PAGE[section]) && (
+							<span className="shrink-0 text-xs text-muted-foreground">
+								{t("settings.interactionsMenu.hidden")}
+							</span>
+						)}
 						<Button
 							type="button"
 							variant="ghost"

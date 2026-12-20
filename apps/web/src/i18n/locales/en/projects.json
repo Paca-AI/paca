@@ -1660,7 +1660,8 @@
 			"openSprints": "Open sprints",
 			"moveUp": "Move {{name}} up",
 			"moveDown": "Move {{name}} down",
-			"updateFailed": "Couldn't update this setting."
+			"updateFailed": "Couldn't update this setting.",
+			"hidden": "Hidden"
 		},
 		"blockingLinks": {
 			"title": "Finish blocking tasks first",
@@ -1671,6 +1672,15 @@
 			"title": "Start page",
 			"description": "The screen this project opens on.",
 			"sprint": "Open sprint, or the backlog when there is none",
+			"updateFailed": "Couldn't update this setting.",
+			"hiddenOption": "{{name}} (hidden)",
+			"hiddenNote": "This page is hidden, so the project opens on the first page that is shown."
+		},
+		"pages": {
+			"title": "Pages",
+			"description": "The pages shown in the sidebar, for everyone in this project, admins included. A hidden page also leaves the keyboard shortcuts and the start page choices, and a link to it opens the start page. Roles still decide what each person can read.",
+			"sprints": "Sprints",
+			"show": "Show {{name}} in the sidebar",
 			"updateFailed": "Couldn't update this setting."
 		}
 	},

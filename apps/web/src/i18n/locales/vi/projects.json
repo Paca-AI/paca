@@ -1659,7 +1659,8 @@
 			"openSprints": "Sprint đang mở",
 			"moveUp": "Chuyển {{name}} lên",
 			"moveDown": "Chuyển {{name}} xuống",
-			"updateFailed": "Không thể cập nhật cài đặt này."
+			"updateFailed": "Không thể cập nhật cài đặt này.",
+			"hidden": "Đã ẩn"
 		},
 		"blockingLinks": {
 			"title": "Hoàn thành công việc chặn trước",
@@ -1670,6 +1671,15 @@
 			"title": "Trang bắt đầu",
 			"description": "Màn hình hiển thị khi mở dự án này.",
 			"sprint": "Sprint đang mở, hoặc backlog nếu không có",
+			"updateFailed": "Không thể cập nhật cài đặt này.",
+			"hiddenOption": "{{name}} (đã ẩn)",
+			"hiddenNote": "Trang này đang bị ẩn, nên dự án sẽ mở ở trang hiển thị đầu tiên."
+		},
+		"pages": {
+			"title": "Trang",
+			"description": "Các trang hiển thị ở thanh bên, áp dụng cho mọi người trong dự án này, kể cả quản trị viên. Trang bị ẩn cũng không còn trong phím tắt và trong các lựa chọn trang bắt đầu, và liên kết đến trang đó sẽ mở trang bắt đầu. Vai trò vẫn quyết định mỗi người được đọc những gì.",
+			"sprints": "Sprint",
+			"show": "Hiển thị {{name}} ở thanh bên",
 			"updateFailed": "Không thể cập nhật cài đặt này."
 		}
 	},

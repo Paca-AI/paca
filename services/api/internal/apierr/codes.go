@@ -109,6 +109,9 @@ const (
 	CodeProjectPrefixTaken Code = "PROJECT_PREFIX_TAKEN"
 	// CodeProjectPrefixInvalid indicates the task ID prefix is not valid.
 	CodeProjectPrefixInvalid Code = "PROJECT_PREFIX_INVALID"
+	// CodeProjectSettingsInvalid indicates a validated key of the project's
+	// settings (such as pages.hidden) has the wrong shape or value.
+	CodeProjectSettingsInvalid Code = "PROJECT_SETTINGS_INVALID"
 
 	// CodeProjectMemberNotFound indicates the membership record was not found.
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"

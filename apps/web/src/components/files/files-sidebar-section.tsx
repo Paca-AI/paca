@@ -12,6 +12,7 @@ import {
 	SidebarMenuItem,
 	useSidebar,
 } from "@/components/ui/sidebar";
+import { useHiddenPages } from "@/hooks/use-hidden-pages";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { fileRootsQueryOptions } from "@/lib/files-api";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,8 @@ const ITEMS: readonly Item[] = [
 /**
  * The Files section of the sidebar: Files, Recent, Starred and Trash. Inside a
  * project it is scoped to that project; outside one it is the workspace-wide
- * Files, listed only for people who can read some files.
+ * Files, listed only for people who can read some files. A project that
+ * hides its Files page leaves the section out.
  */
 export function FilesSidebarSection({ projectId }: { projectId?: string }) {
 	const { t } = useTranslation("files");
@@ -45,6 +47,7 @@ export function FilesSidebarSection({ projectId }: { projectId?: string }) {
 	const { state, isMobile } = useSidebar();
 	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
 	const roots = useQuery({ ...fileRootsQueryOptions, enabled: !projectId });
+	const hiddenPages = useHiddenPages(projectId ?? "");
 
 	const storageKey = `paca:sidebar-files-collapsed:${projectId ?? "global"}`;
 	const [collapsed, setCollapsed] = useState(() => {
@@ -65,7 +68,7 @@ export function FilesSidebarSection({ projectId }: { projectId?: string }) {
 		});
 
 	const canRead = projectId
-		? hasProjectPermission("files:read")
+		? hasProjectPermission("files:read") && !hiddenPages.includes("files")
 		: (roots.data?.length ?? 0) > 0;
 	if (!canRead) return null;
 	// A section header with nothing to click is noise on the icon rail.

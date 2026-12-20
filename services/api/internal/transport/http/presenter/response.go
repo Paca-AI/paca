@@ -321,6 +321,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeProjectPrefixTaken
 	case errors.Is(err, projectdom.ErrPrefixInvalid):
 		return http.StatusBadRequest, apierr.CodeProjectPrefixInvalid
+	case errors.Is(err, projectdom.ErrSettingsInvalid):
+		return http.StatusBadRequest, apierr.CodeProjectSettingsInvalid
 	case errors.Is(err, ssodom.ErrProviderNotFound):
 		return http.StatusNotFound, apierr.CodeSSOProviderNotFound
 	case errors.Is(err, ssodom.ErrSlugTaken):
@@ -830,7 +832,8 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeProjectNameTaken, apierr.CodeProjectPrefixTaken:
 		return http.StatusConflict
 	case apierr.CodeProjectNameInvalid,
-		apierr.CodeProjectPrefixInvalid:
+		apierr.CodeProjectPrefixInvalid,
+		apierr.CodeProjectSettingsInvalid:
 		return http.StatusBadRequest
 	case apierr.CodeProjectMemberNotFound:
 		return http.StatusNotFound

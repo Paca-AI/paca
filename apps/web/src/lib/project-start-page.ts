@@ -6,6 +6,7 @@ import {
 	myProjectPermissionsQueryOptions,
 	projectQueryOptions,
 } from "@/lib/project-api";
+import { type ProjectPage, parseHiddenPages } from "@/lib/project-pages";
 
 /** projects.settings key for the screen a project opens on. */
 export const START_PAGE_KEY = "start_page";
@@ -29,6 +30,13 @@ export function parseStartPage(
 export type StartPageTarget =
 	| { page: "timeline" | "backlog" }
 	| { page: "sprint"; sprintId: string };
+
+/** The page of settings.pages.hidden each start page is on. */
+export const START_PAGE_PROJECT_PAGE = {
+	timeline: "timeline",
+	backlog: "backlog",
+	sprint: "sprints",
+} as const satisfies Record<StartPage, ProjectPage>;
 
 /** Whether the user may open each start page, from their actions. */
 type StartPageAccess = Record<StartPage, boolean>;
@@ -65,10 +73,12 @@ async function readStartPageAccess(
  * Where opening a project leads, from its start page setting and the pages
  * the user may open.
  *
- * A start page the user may not open gives way to the first of Timeline, the
- * backlog and the open sprint that they may. When they may open none, it is
- * Timeline, as before: the page itself then says what is missing, and nothing
- * redirects back here.
+ * A start page the user may not open, or that the project hides, gives way to
+ * the first of Timeline, the backlog and the open sprint that is neither. When
+ * none is left, it is Timeline, as before: the page itself then says what is
+ * missing. The Timeline route lets a hidden Timeline render in that case (see
+ * lib/project-page-guard.ts), so nothing redirects back here. Docs and Files
+ * are never a start page: the docs index itself redirects here.
  *
  * Nothing here fails: a project that can't be read opens on Timeline, as every
  * project did before the setting, sprints that can't be listed count as no
@@ -88,7 +98,9 @@ export async function resolveStartPage(
 		readStartPageAccess(queryClient, projectId),
 	]);
 	const configured = parseStartPage(project?.settings);
-	const allowed = (page: StartPage) => access?.[page] ?? true;
+	const hidden = parseHiddenPages(project?.settings);
+	const allowed = (page: StartPage) =>
+		(access?.[page] ?? true) && !hidden.includes(START_PAGE_PROJECT_PAGE[page]);
 
 	const candidates = [
 		...new Set<StartPage>([configured, "timeline", "backlog", "sprint"]),

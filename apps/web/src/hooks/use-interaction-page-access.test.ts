@@ -9,6 +9,8 @@ const actions = vi.hoisted(() => ({
 	globalLoading: false,
 	projectLoading: false,
 }));
+// The pages the project hides, which the hook reads from the project.
+const project = vi.hoisted(() => ({ hidden: [] as string[] }));
 
 vi.mock("@/hooks/use-permissions", () => ({
 	usePermissions: () => ({
@@ -21,6 +23,10 @@ vi.mock("@/hooks/use-project-permissions", () => ({
 		hasProjectPermission: (action: string) => actions.project.includes(action),
 		isLoading: actions.projectLoading,
 	}),
+}));
+
+vi.mock("@/hooks/use-hidden-pages", () => ({
+	useHiddenPages: () => project.hidden,
 }));
 
 import {
@@ -37,6 +43,34 @@ beforeEach(() => {
 		project: [],
 		globalLoading: false,
 		projectLoading: false,
+	});
+	project.hidden = [];
+});
+
+describe("useInteractionPageAccess", () => {
+	const pageAccess = () =>
+		renderHook(() => useInteractionPageAccess("p1")).result.current;
+
+	it("opens the pages the caller's actions allow", () => {
+		actions.global = ["tasks:read"];
+		actions.project = ["views:read", "sprints:read"];
+		expect(pageAccess()).toEqual({
+			timeline: true,
+			backlog: true,
+			sprints: true,
+			any: true,
+		});
+	});
+
+	it("closes a page the project hides", () => {
+		actions.project = ["tasks:read", "views:read", "sprints:read"];
+		project.hidden = ["timeline", "sprints"];
+		expect(pageAccess()).toEqual({
+			timeline: false,
+			backlog: true,
+			sprints: false,
+			any: true,
+		});
 	});
 });
 

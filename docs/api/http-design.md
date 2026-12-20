@@ -183,9 +183,9 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `GET` | `/api/v1/roles/actions`, `/api/v1/roles/attribute-schema` | Access token (fresh) | Action catalogue and condition-attribute schema for the role editor. |
 | `POST` | `/api/v1/roles/validate`, `/api/v1/roles/simulate` | Access token (fresh); `simulate` naming a `principal` also needs `roles:read` | Validate a policy; evaluate a request against it. |
 | `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. |
-| `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. |
+| `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. An optional `settings` object is validated as on update; see [Project settings](#project-settings). |
 | `GET` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:read` | Get project details. |
-| `PATCH` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:write` | Update project name or description. |
+| `PATCH` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:write` | Update the project's `name`, `description`, `task_id_prefix` or `settings`. A `settings` object replaces the stored one as a whole. Its `pages.hidden` key is validated (`400 PROJECT_SETTINGS_INVALID`); other keys are stored as sent. See [Project settings](#project-settings). |
 | `DELETE` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:delete` | Delete a project. |
 | `POST` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | Queue an export of the project: tasks, task comments and activities as CSV files, and the documentation as Markdown files, zipped together. Answers `202` with the queued export; returns `409 PROJECT_EXPORT_IN_PROGRESS` while another is queued or running. See [Project Export Contracts](#project-export-contracts). |
 | `GET` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | List the project's exports, newest first, by page: `{items, page, page_size, total_count}` (`page` default 1, `page_size` default 20, max 100). |
@@ -1830,6 +1830,7 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `PROJECT_NOT_FOUND` | 404 | Project with the given ID does not exist. |
 | `PROJECT_NAME_TAKEN` | 409 | A project with that name already exists. |
 | `PROJECT_NAME_INVALID` | 400 | Project name is empty or does not meet naming requirements. |
+| `PROJECT_SETTINGS_INVALID` | 400 | A validated key of the project `settings` has the wrong shape or value, for example an unknown or repeated page ID in `pages.hidden`. The message names the offending path. See [Project settings](#project-settings). |
 | `PROJECT_MEMBER_NOT_FOUND` | 404 | Membership record for the given user in this project does not exist. |
 | `PROJECT_MEMBER_ALREADY_ADDED` | 409 | User is already a member of the project. |
 | `PROJECT_MEMBERSHIP_REQUIRED` | 403 | Caller holds the action's permission but is not an active member of the project, and the action records a member identity: chat sessions, conversations, task and doc comments, assignees. A workspace-wide role such as `SUPER_ADMIN` reaches this without being a member; add the account to the project. |
@@ -1870,6 +1871,21 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `BAD_REQUEST` | 400 | Malformed or invalid request body. |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | The request body has a content type the endpoint does not accept (the OAuth consent decision accepts only `application/json`). |
 | `INTERNAL_ERROR` | 500 | Unexpected server error. |
+
+### Project settings
+
+`settings` is a free-form JSON object stored in `projects.settings`. Most keys
+are stored as sent. Create and update validate these keys:
+
+- `pages`: `{"hidden": ["timeline", "sprints"]}` lists the pages the web app
+  hides from navigation for everyone in the project. The allowed page IDs are
+  `timeline`, `backlog`, `sprints`, `docs` and `files`. `pages` must be an
+  object whose only key is `hidden`; `hidden`, if present, must be an array
+  of allowed page IDs with no duplicates. An empty array, or no `pages` key,
+  hides nothing. Any other value is rejected with `400
+  PROJECT_SETTINGS_INVALID`. The setting only changes navigation in the web
+  app: the API does not deny requests to a hidden page's data, and roles
+  still decide what someone can read.
 
 ### Project task ID prefixes
 
