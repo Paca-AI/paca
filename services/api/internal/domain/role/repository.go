@@ -53,12 +53,9 @@ type Repository interface {
 	// transaction. ErrNotFound when it is missing or not a platform role.
 	SetDefault(ctx context.Context, id uuid.UUID) error
 
-	// UserExists reports whether the user exists and is not deleted.
-	UserExists(ctx context.Context, id uuid.UUID) (bool, error)
-	// GlobalAgentExists reports whether a non-deleted global-scope agent exists.
-	GlobalAgentExists(ctx context.Context, id uuid.UUID) (bool, error)
-	// ServiceAccountExists reports whether a non-deleted service account exists.
-	ServiceAccountExists(ctx context.Context, id uuid.UUID) (bool, error)
+	// AccountExists reports whether a non-deleted account of that kind exists
+	// whose roles are platform-wide: an agent owned by a project does not count.
+	AccountExists(ctx context.Context, kind string, id uuid.UUID) (bool, error)
 	// ProjectExists reports whether the project exists and is not deleted.
 	ProjectExists(ctx context.Context, id uuid.UUID) (bool, error)
 	// FindMember returns the live member (ErrMemberNotFound otherwise).

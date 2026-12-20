@@ -13,7 +13,7 @@
 			"invalidJson": "JSON chưa hợp lệ."
 		},
 		"jsonLabel": "Chính sách (JSON)",
-		"jsonHint": "Các câu lệnh cho phép hoặc từ chối hành động trên tài nguyên. Deny luôn được ưu tiên.",
+		"jsonHint": "Các câu lệnh cho phép hoặc từ chối hành động trên tài nguyên. Deny chỉ được ưu tiên trong chính vai trò đó; quyền của nhiều vai trò được cộng lại.",
 		"validating": "Đang kiểm tra chính sách…",
 		"invalidJson": "JSON không hợp lệ: {{message}}",
 		"fullAccess": "Toàn quyền",

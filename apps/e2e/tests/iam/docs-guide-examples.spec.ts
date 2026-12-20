@@ -22,6 +22,7 @@ import {
 	createUserWithPassword,
 	globalRoleIdByName,
 	newRunId,
+	type PolicyStatement,
 	projectRoleIdByName,
 	type RolePolicy,
 	replaceMemberRoles,
@@ -93,7 +94,9 @@ function example(
 	for (const [placeholder, value] of Object.entries(values)) {
 		text = text.replaceAll(placeholder, value);
 	}
-	return JSON.parse(text) as RolePolicy;
+	// A block may be a fragment to add to a statement, such as "conditions".
+	const json = text.trim().startsWith('"') ? `{${text}}` : text;
+	return JSON.parse(json) as RolePolicy;
 }
 
 async function cleanup(request: APIRequestContext) {
@@ -468,7 +471,7 @@ test.describe('"Developer in one project"', () => {
 // ─── Restrict an agent ───────────────────────────────────────────────────────
 
 test.describe('"Restrict an agent"', () => {
-	test("The Deny role hides the agent from whoever holds it", async ({
+	test("The role with the Deny hides the agent from whoever holds it", async ({
 		request,
 		playwright,
 	}) => {
@@ -506,7 +509,6 @@ test.describe('"Restrict an agent"', () => {
 		);
 		expect(response.status(), await response.text()).toBe(201);
 		await replaceMemberRoles(request, projectId, denied.memberId, [
-			editor,
 			(await dataOf<{ id: string }>(response)).id,
 		]);
 
@@ -557,12 +559,17 @@ test.describe('"Restrict an agent"', () => {
 			[editor],
 		);
 
-		const policy = example("Restrict an agent", 1, {
+		const policy = example("Restrict an agent", 0, {
 			PROJECT_ID: projectId,
 			AGENT_ID: agent.id,
+		});
+		const { conditions } = example("Restrict an agent", 1, {
 			USER_ID_1: insider.userId,
 			USER_ID_2: "00000000-0000-4000-8000-000000000001",
-		});
+		}) as unknown as Pick<PolicyStatement, "conditions">;
+		for (const statement of policy.statements) {
+			if (statement.effect === "Deny") statement.conditions = conditions;
+		}
 		const response = await postProjectRole(
 			request,
 			projectId,
@@ -571,15 +578,9 @@ test.describe('"Restrict an agent"', () => {
 		);
 		expect(response.status(), await response.text()).toBe(201);
 		const roleId = (await dataOf<{ id: string }>(response)).id;
-		// Attached to every member of the project, as the guide says.
-		await replaceMemberRoles(request, projectId, insider.memberId, [
-			editor,
-			roleId,
-		]);
-		await replaceMemberRoles(request, projectId, outsider.memberId, [
-			editor,
-			roleId,
-		]);
+		// The only role of every member of the project, as the guide says.
+		await replaceMemberRoles(request, projectId, insider.memberId, [roleId]);
+		await replaceMemberRoles(request, projectId, outsider.memberId, [roleId]);
 
 		const detail = (api: APIRequestContext) =>
 			api

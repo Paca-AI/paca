@@ -211,7 +211,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Auth:               handler.NewAuthHandler(nil, handler.CookieConfig{}),
 		User:               handler.NewUserHandler(nil),
 		Role:               handler.NewRoleHandler(nil),
-		RoleAttachments:    noRoleAttachments{},
+		Roles:              fixedRoles{},
 		Conversations:      noConversations{},
 		AgentScopes:        noEnvironment{},
 		Project:            handler.NewProjectHandler(nil, authorizer),
@@ -374,9 +374,11 @@ func TestRoleAssignmentIsSeparatePrivilege(t *testing.T) {
 		route   string
 		allowed [][]iam.Action // any one of these grant sets opens the route
 	}{
-		{"POST /api/v1/admin/users", [][]iam.Action{{usersWrite}}},
+		// The new account starts with the default role, so it must also be
+		// assignable (or held).
+		{"POST /api/v1/admin/users", [][]iam.Action{{usersWrite, rolesAssign}}},
 		{"PATCH " + userPath, [][]iam.Action{{usersWrite}}},
-		{"POST /api/v1/admin/agents", [][]iam.Action{{agentsWrite}}},
+		{"POST /api/v1/admin/agents", [][]iam.Action{{agentsWrite, rolesAssign}}},
 		{"PATCH " + agentPath, [][]iam.Action{{agentsWrite}}},
 		{"PUT " + userPath + "/roles", [][]iam.Action{{rolesAssign}}},
 		{"PUT " + agentRolePath, [][]iam.Action{{agentsWrite, rolesAssign}}},
@@ -384,6 +386,7 @@ func TestRoleAssignmentIsSeparatePrivilege(t *testing.T) {
 	// Every grant set worth trying; a route is open to exactly the ones it lists.
 	candidates := [][]iam.Action{
 		{usersWrite}, {agentsWrite}, {rolesAssign}, {usersWrite, agentsWrite}, {agentsWrite, rolesAssign},
+		{usersWrite, rolesAssign},
 	}
 
 	token := issueAccessTokenForRouterTests(t)

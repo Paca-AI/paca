@@ -123,7 +123,26 @@ Things to know:
 
 ## Upgrading to IAM authorization (migrations 000064-000068)
 
-The release that introduced IAM-style roles ships five migrations that apply automatically the first time the new API starts: `000064_iam_roles.sql` (converts every role and membership, then self-checks before committing), `000065_plugin_manifest_actions.sql` (rewrites installed plugin manifests), `000066_relax_legacy_role_columns.sql` and `000067_project_role_resources.sql` (rewrites project-owned role policies to name only their own project) and `000068_add_roles_assign.sql` (adds `roles:assign` next to `project.members:write` so roles that could change a member's roles still can). They are up-only: **there is no down migration and no application downgrade**, so take and verify a database dump first (the bundled `db-backup` container's last dump may be hours old; see [Database backups](../../deploy/README.md#database-backups)). If the 000064 self-check finds any difference between the old and new access rules it aborts and rolls back, and the API does not start. Restricted agents and environments are **not** migrated and become open until an administrator recreates the restriction with a `Deny` role.
+The release that introduced IAM-style roles ships five migrations that apply automatically the first time the new API starts: `000064_iam_roles.sql` (converts every role and membership, then self-checks before committing), `000065_plugin_manifest_actions.sql` (rewrites installed plugin manifests), `000066_relax_legacy_role_columns.sql` and `000067_project_role_resources.sql` (rewrites project-owned role policies to name only their own project) and `000068_add_roles_assign.sql` (adds `roles:assign` next to `project.members:write` so roles that could change a member's roles still can). They are up-only: **there is no down migration and no application downgrade**, so take and verify a database dump first (the bundled `db-backup` container's last dump may be hours old; see [Database backups](../../deploy/README.md#database-backups)). If the 000064 self-check finds any difference between the old and new access rules it aborts and rolls back, and the API does not start. Restricted agents and environments are **not** migrated and become open until an administrator adds a `Deny` to every role that grants the access (see [the next section](#upgrading-deny-is-now-per-role-and-accounts-need-control-migration-000113)).
+
+## Upgrading: `Deny` is now per role, and accounts need control (migration 000113)
+
+> **Restrictions made with a `Deny`-only role stop working as soon as the new API starts.** Nothing converts them or warns about them. Check for them **before** upgrading.
+
+A `Deny` now limits only the role it is written in, and permissions add up across roles. A role holding only `Deny` statements grants and removes nothing. List the roles that have a `Deny`, and who holds them:
+
+```sql
+SELECT r.name, r.project_id, COUNT(ra.role_id) AS holders
+  FROM roles r
+  LEFT JOIN role_attachments ra ON ra.role_id = r.id
+ WHERE r.policy->'statements' @> '[{"effect": "Deny"}]'
+ GROUP BY r.id
+ ORDER BY r.name;
+```
+
+For each, copy its `Deny` statements into **every** role that grants those people the access, and make sure none of their other roles allows it. Built-in roles are reset on restart, so put the `Deny` in a copy under another name and attach that instead. `SUPER_ADMIN` cannot be restricted.
+
+Doing something that lets you act as another account (resetting a password, creating a key, configuring an agent) now also needs [control](../guides/iam-authorization.md#acting-as-another-account) of it, and creating a user or global agent needs the default role. Migration `000113` adds three `users:read` resources to built-in `ADMIN` so that it covers `USER`.
 
 ## Upgrading to unified accounts and service accounts (migration 000066)
 

@@ -604,6 +604,8 @@ test.describe("principal.id and principal.type", () => {
 			request,
 			projectId,
 			name("LOCK"),
+			openProject(projectId, ["tasks:read"]),
+			allow(["tasks:read"], [`project/${projectId}/task/*`]),
 			deny(["tasks:read"], [`project/${projectId}/*`], {
 				NotIn: { "principal.id": [insider.userId] },
 			}),
@@ -611,7 +613,7 @@ test.describe("principal.id and principal.type", () => {
 		for (const m of [insider, outsider]) {
 			const response = await request.put(
 				`${API_URL}/projects/${projectId}/members/${m.memberId}/roles`,
-				{ data: { role_ids: [reader, lock] } },
+				{ data: { role_ids: [lock] } },
 			);
 			expect(response.ok()).toBeTruthy();
 		}

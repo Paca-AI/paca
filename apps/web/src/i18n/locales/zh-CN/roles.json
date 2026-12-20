@@ -13,7 +13,7 @@
 			"invalidJson": "JSON 目前无效。"
 		},
 		"jsonLabel": "策略（JSON）",
-		"jsonHint": "语句允许或拒绝对资源的操作，Deny 始终优先。",
+		"jsonHint": "语句允许或拒绝对资源的操作。Deny 仅在其所在角色内优先；多个角色的权限相加。",
 		"validating": "正在检查策略…",
 		"invalidJson": "JSON 无效：{{message}}",
 		"fullAccess": "完全访问",

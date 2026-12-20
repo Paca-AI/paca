@@ -37,7 +37,7 @@ Where the current implementation and the schema diverge, this document calls tha
 - Protected endpoints require `Authorization: Bearer <access-token>`.
 - Access and refresh token lifecycle is handled under `/api/v1/auth`.
 - Authorization is IAM-style and enforced in middleware for protected operations: each route names the action it needs (`domain:verb`, e.g. `tasks:write`) and the resource it applies to.
-- What a caller may do comes only from the JSON policies of the roles attached to them (any number, platform-wide or per project; explicit `Deny` wins) — never from a role's name. See [authorization](../architecture/authorization.md), the [roles and policies guide](../guides/roles-and-policies.md) and the [roles and policies API](roles-and-policies.md).
+- What a caller may do comes only from the JSON policies of the roles attached to them (any number, platform-wide or per project; a `Deny` limits only the role it is in) — never from a role's name. See [authorization](../architecture/authorization.md), the [roles and policies guide](../guides/roles-and-policies.md) and the [roles and policies API](roles-and-policies.md).
 
 ### OAuth 2.1 authorization server (remote MCP)
 
@@ -165,10 +165,10 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `PATCH` | `/api/v1/users/me` | Access token (fresh) | Update mutable profile fields (`full_name`) for the caller. |
 | `GET` | `/api/v1/users/me/global-permissions` | Access token (fresh) | Return the authenticated caller's effective platform-level actions, `{"actions": [...]}`. |
 | `GET` | `/api/v1/admin/users` | Access token (fresh) + `users:read` | List users with pagination, optional `search` and `role` filters. |
-| `POST` | `/api/v1/admin/users` | Access token (fresh) + `users:write` | Create a new user account with the default role attached (the one marked `is_default`, `USER` unless changed). Sets `must_change_password = true`. A `role` in the body is rejected with `400`. Fails with `409 ROLE_NO_DEFAULT` if no role is the default. |
+| `POST` | `/api/v1/admin/users` | Access token (fresh) + `users:write` | Create a new user account with the default role attached (the one marked `is_default`, `USER` unless changed). Sets `must_change_password = true`. A `role` in the body is rejected with `400`. Fails with `409 ROLE_NO_DEFAULT` if no role is the default. The caller must also hold, or be able to assign, the default role (`403` otherwise). |
 | `GET` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:read` | Get a user profile by ID. |
-| `PATCH` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:write` | Update a user's `full_name` or `email`. A `role` in the body is rejected with `400`; change roles with `PUT .../roles`. |
-| `PATCH` | `/api/v1/admin/users/:userId/password` | Access token (fresh) + `users:write` | Admin password reset. Sets `must_change_password = true`. |
+| `PATCH` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:write` | Update a user's `full_name` or `email`. A `role` in the body is rejected with `400`; change roles with `PUT .../roles`. A request that sends `email` also needs the caller to hold, or be able to assign, every role the user holds (`403` otherwise). |
+| `PATCH` | `/api/v1/admin/users/:userId/password` | Access token (fresh) + `users:write` | Admin password reset. Sets `must_change_password = true`. The caller must also hold, or be able to assign, every role the user holds (`403` otherwise). |
 | `DELETE` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:delete` | Soft-delete a user account. |
 | `GET` | `/api/v1/admin/roles` | Access token (fresh) + `roles:read` | List platform roles with their policy documents. Exactly one carries `is_default = true`. |
 | `POST` | `/api/v1/admin/roles` | Access token (fresh) + `roles:write` | Create a platform role from a policy document. Root-equivalent: see [authorization](../architecture/authorization.md). |
@@ -602,7 +602,7 @@ Request body:
 
 - replaces a global agent's platform-wide roles;
 - requires `agents:write` on the agent and `roles:assign` on `role/:roleId` for each role added or removed;
-- the only route that sets an agent's roles: `POST /api/v1/admin/agents` and `PATCH /api/v1/admin/agents/:agentId` take no role. A new global agent starts with the default role, or none when none is the default (creating an agent never fails for lack of one);
+- the only route that sets an agent's roles: `POST /api/v1/admin/agents` and `PATCH /api/v1/admin/agents/:agentId` take no role. Creating one needs the caller to hold, or be able to assign, the default role. A new global agent starts with the default role, or none when none is the default (creating an agent never fails for lack of one);
 - same body as for users. Detach everything with `{"role_ids": []}`.
 
 ## Project Export Contracts
@@ -613,7 +613,7 @@ Exporting a project is asynchronous so a large project never holds an HTTP reque
 2. `worker.ProjectExportConsumer` (a stream consumer inside the API service) claims the export (`processing`), reads every task with the keyset cursor, builds the zip, uploads it to object storage (RustFS or S3, the same bucket attachments use) and marks it `completed` — or `failed`.
 3. The client polls `GET .../exports` until the export settles, then calls `GET .../exports/:exportId/download` for a presigned URL (valid for 10 minutes, `Content-Disposition: attachment`).
 
-All four routes require the dedicated `project:export` action, including list/get/download: an export is the whole project in one file, so it is not implied by `tasks:read`. By design it is not narrowed by the caller's `Deny` statements or conditions: the archive always holds every task, comment, activity and document of the project, so `project:export` is equivalent to full read of the project (see [Project export](../guides/iam-authorization.md#project-export)). The project `Admin` role holds it through `*`; grant it to other roles by adding `project:export` to their policy.
+All four routes require the dedicated `project:export` action, including list/get/download: an export is the whole project in one file, so it is not implied by `tasks:read`. By design it is not narrowed by any `Deny` statements or conditions: the archive always holds every task, comment, activity and document of the project, so `project:export` is equivalent to full read of the project (see [Project export](../guides/iam-authorization.md#project-export)). The project `Admin` role holds it through `*`; grant it to other roles by adding `project:export` to their policy.
 
 Only one export per project may be queued or running at a time. Files are kept for 7 days (`expires_at`), after which the consumer's hourly sweep deletes the object and the row; a failed export is kept (without a file) for the same 7 days so the failure stays visible, then swept too. Requests are serialized per project, so concurrent requests cannot queue two exports. An export stuck `pending`/`processing` for 30 minutes (its worker died) is failed by the same sweep and stops blocking new requests.
 

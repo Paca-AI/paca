@@ -501,12 +501,12 @@ func TestRoleRepository_TargetLookups(t *testing.T) {
 		got  func() (bool, error)
 		want bool
 	}{
-		{"live user", func() (bool, error) { return repo.UserExists(t.Context(), live) }, true},
-		{"soft-deleted user", func() (bool, error) { return repo.UserExists(t.Context(), dead) }, false},
-		{"unknown user", func() (bool, error) { return repo.UserExists(t.Context(), uuid.New()) }, false},
-		{"global agent", func() (bool, error) { return repo.GlobalAgentExists(t.Context(), global) }, true},
-		{"project agent is not global", func() (bool, error) { return repo.GlobalAgentExists(t.Context(), projectAgent) }, false},
-		{"soft-deleted global agent", func() (bool, error) { return repo.GlobalAgentExists(t.Context(), deadGlobal) }, false},
+		{"live user", func() (bool, error) { return repo.AccountExists(t.Context(), roledom.AccountUser, live) }, true},
+		{"soft-deleted user", func() (bool, error) { return repo.AccountExists(t.Context(), roledom.AccountUser, dead) }, false},
+		{"unknown user", func() (bool, error) { return repo.AccountExists(t.Context(), roledom.AccountUser, uuid.New()) }, false},
+		{"global agent", func() (bool, error) { return repo.AccountExists(t.Context(), roledom.AccountAgent, global) }, true},
+		{"project agent is not global", func() (bool, error) { return repo.AccountExists(t.Context(), roledom.AccountAgent, projectAgent) }, false},
+		{"soft-deleted global agent", func() (bool, error) { return repo.AccountExists(t.Context(), roledom.AccountAgent, deadGlobal) }, false},
 		{"project", func() (bool, error) { return repo.ProjectExists(t.Context(), p) }, true},
 		{"unknown project", func() (bool, error) { return repo.ProjectExists(t.Context(), uuid.New()) }, false},
 	} {
@@ -519,6 +519,19 @@ func TestRoleRepository_TargetLookups(t *testing.T) {
 	pgExec(t, db, `UPDATE projects SET deleted_at = NOW() WHERE id = $1`, gone)
 	if ok, _ := repo.ProjectExists(t.Context(), gone); ok {
 		t.Error("soft-deleted project must not exist")
+	}
+
+	// A deleted user keeps its attachments, but holds no roles.
+	role := fx.role(allowAllPolicy)
+	fx.attach(role, live, nil)
+	fx.attach(role, dead, nil)
+	for name, tc := range map[string]struct {
+		id   uuid.UUID
+		want int
+	}{"live user": {live, 1}, "soft-deleted user": {dead, 0}, "unknown user": {uuid.New(), 0}} {
+		if ids, err := repo.AccountRoleIDs(t.Context(), tc.id); err != nil || len(ids) != tc.want {
+			t.Errorf("roles of %s = %v err=%v, want %d", name, ids, err, tc.want)
+		}
 	}
 
 	// members

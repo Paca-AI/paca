@@ -22,7 +22,6 @@ import (
 	rolesvc "github.com/Paca-AI/api/internal/service/role"
 	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/router"
 	"github.com/Paca-AI/api/migrations"
 )
@@ -52,14 +51,14 @@ func newRoleAPIEnv(t *testing.T) *roleAPIEnv {
 	tokens := jwttoken.New("test-secret", 15*time.Minute, 24*time.Hour)
 	apiKeys := apikeysvc.New(pgRepo.NewAPIKeyRepository(db))
 	srv := router.New(router.Deps{
-		TokenManager:    tokens,
-		IAM:             authz,
-		Health:          handler.NewHealthHandler(),
-		APIKeyAuth:      apiKeys,
-		Role:            handler.NewRoleHandler(svc),
-		RoleAttachments: httpmw.NewRoleServiceAttachments(svc),
-		ServiceAccount:  handler.NewServiceAccountHandler(serviceaccountsvc.New(pgRepo.NewServiceAccountRepository(db)), apiKeys),
-		Log:             slog.New(slog.NewTextHandler(io.Discard, nil)),
+		TokenManager:   tokens,
+		IAM:            authz,
+		Health:         handler.NewHealthHandler(),
+		APIKeyAuth:     apiKeys,
+		Role:           handler.NewRoleHandler(svc),
+		Roles:          pgRepo.NewRoleRepository(db),
+		ServiceAccount: handler.NewServiceAccountHandler(serviceaccountsvc.New(pgRepo.NewServiceAccountRepository(db)), apiKeys),
+		Log:            slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	env := &roleAPIEnv{t: t, db: db, authz: authz, server: srv, tokens: tokens}
 	return env

@@ -62,6 +62,10 @@ To remove a plugin, run `./scripts/remove-plugin.sh <plugin-id> --api-key <your-
 
 See [scripts/README.md](scripts/README.md) for all options. You can also install published plugins from **Settings → Plugins → Marketplace** in the UI.
 
+## Authorization
+
+Every API route declares the permission it needs in `services/api/internal/transport/http/router/router.go`; handlers and services never check permissions. Before adding or changing a route, read [Adding or changing a route](docs/architecture/authorization.md#adding-or-changing-a-route). For the rules as users see them, read [IAM authorization](docs/guides/iam-authorization.md).
+
 ## Contribution Guidelines
 
 - Keep pull requests focused on one concern.

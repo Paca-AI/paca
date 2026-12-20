@@ -21,7 +21,7 @@ import (
 // An environment Deny role as an admin writes it (restricted access is no
 // longer migrated; see the roles guide) — a Deny on the
 // environment and its sub-paths with a NotIn principal.id condition,
-// attached to every project member — blocks a member who is not listed from
+// written in the role that grants the members access — blocks a member who is not listed from
 // starting a chat in that environment through the real route gates (the
 // agent gate, then the chat environment gate over the real agent
 // repository), whether the environment is named in the body or is the
@@ -51,18 +51,17 @@ func TestChatEnvironmentGateHonoursDeny(t *testing.T) {
 	agentID := fx.agent(&p, false)
 	fx.member(p, agentID, false)
 
-	memberRole := fx.role(`{"version":"1","statements":[{"effect":"Allow","actions":["conversations:write","environments:read"],"resources":["project/*"]}]}`)
-	denyPolicy, _ := json.Marshal(map[string]any{"version": "1", "statements": []any{map[string]any{
+	policy, _ := json.Marshal(map[string]any{"version": "1", "statements": []any{map[string]any{
+		"effect": "Allow", "actions": []string{"conversations:write", "environments:read"}, "resources": []string{"project/*"},
+	}, map[string]any{
 		"sid": "Restricted", "effect": "Deny",
 		"actions":    []string{"environments:read", "environments:write", "environments:connect"},
 		"resources":  []string{"project/" + p.String() + "/environment/" + locked.String() + "/*"},
 		"conditions": map[string]any{"NotIn": map[string]any{"principal.id": []string{grantee.String()}}},
 	}}})
-	restrict := fx.role(string(denyPolicy))
-	pgExec(t, db, `UPDATE roles SET project_id = $2 WHERE id = $1`, restrict, p)
+	memberRole := fx.role(string(policy))
 	for _, u := range []uuid.UUID{grantee, outsider} {
 		fx.attach(memberRole, u, &p)
-		fx.attach(restrict, u, &p)
 	}
 
 	authz := NewIAMAuthorizer(db)

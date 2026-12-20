@@ -13,7 +13,7 @@
 			"invalidJson": "JSON がまだ有効ではありません。"
 		},
 		"jsonLabel": "ポリシー（JSON）",
-		"jsonHint": "ステートメントはリソースに対するアクションを許可または拒否します。Deny が常に優先されます。",
+		"jsonHint": "ステートメントはリソースに対するアクションを許可または拒否します。Deny はそのロール内でのみ優先され、複数ロールの権限は合算されます。",
 		"validating": "ポリシーを確認しています…",
 		"invalidJson": "JSON が無効です: {{message}}",
 		"fullAccess": "フルアクセス",

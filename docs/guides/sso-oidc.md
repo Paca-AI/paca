@@ -87,7 +87,7 @@ Its password sign-in still goes through the rest of the **Login security** polic
 
 If the IdP is down or misconfigured, sign in as the default super admin at `/?admin=1` with its username and password. Then fix or disable the provider, or turn SSO-only mode off.
 
-If that password is lost, an admin who can still sign in through SSO and holds `users:write` can reset it: the default super admin's password can still be reset while the mode is on. Changing `ADMIN_PASSWORD` does not change the password of an account that already exists. As a last resort, turn the mode off in the database (`UPDATE auth_security_settings SET sso_only = FALSE;`), which restores password sign-in for every account.
+If that password is lost, an admin who can still sign in through SSO and holds `users:write` (and holds, or may assign, that account's roles) can reset it: the default super admin's password can still be reset while the mode is on. Changing `ADMIN_PASSWORD` does not change the password of an account that already exists. As a last resort, turn the mode off in the database (`UPDATE auth_security_settings SET sso_only = FALSE;`), which restores password sign-in for every account.
 
 Disabling or deleting the last enabled provider while SSO-only mode is on leaves only the default super admin able to sign in. Re-enable a provider, or turn the mode off.
 

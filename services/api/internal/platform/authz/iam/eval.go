@@ -41,29 +41,26 @@ func inProject(projectID, resource string) bool {
 	return resource == p || strings.HasPrefix(resource, p+"/")
 }
 
-// Evaluate applies default-deny, explicit-Deny-wins evaluation.
+// Evaluate applies default-deny evaluation, one role at a time: a role allows
+// the request when one of its Allow statements matches and none of its Deny
+// statements does, and the request is allowed when any attached role allows it.
+// A Deny therefore limits only the role it is written in; it never takes away
+// what another role gives.
 func Evaluate(grants []Grant, req Request) Result {
 	var res Result
-	allow, deny := false, false
 	for _, g := range grants {
-		if g.Policy == nil {
+		if g.Policy == nil || (g.ProjectID != "" && !inProject(g.ProjectID, req.Resource)) {
 			continue
 		}
-		if g.ProjectID != "" && !inProject(g.ProjectID, req.Resource) {
-			continue
-		}
+		allow, deny := false, false
 		for i, st := range g.Policy.Statements {
 			if !anyMatch(st.Actions, req.Action, MatchAction) || !anyMatch(st.Resources, req.Resource, MatchResource) {
 				continue
 			}
 			holds, known := conditionsHold(st.Conditions, req.Attrs)
+			// Unknown operator: fail closed — never grants, always denies.
 			if !known {
-				// Unknown operator: fail closed — never grants, always denies.
-				if st.Effect == EffectDeny {
-					deny = true
-					res.Matched = append(res.Matched, MatchedStatement{RoleID: g.RoleID, Sid: st.Sid, Effect: st.Effect, Index: i})
-				}
-				continue
+				holds = st.Effect == EffectDeny
 			}
 			if !holds {
 				continue
@@ -76,8 +73,8 @@ func Evaluate(grants []Grant, req Request) Result {
 				allow = true
 			}
 		}
+		res.Allowed = res.Allowed || (allow && !deny)
 	}
-	res.Allowed = allow && !deny
 	return res
 }
 

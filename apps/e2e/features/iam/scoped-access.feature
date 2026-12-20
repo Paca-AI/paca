@@ -115,7 +115,7 @@ Feature: Roles limited to part of a project
       Given the user already has a stored authenticated admin session
       And a project with agents "SECRET_BOT" and "OPEN_BOT" and environments "SECRET_ENV" and "OPEN_ENV"
       And "RESTRICTED" and "UNAFFECTED" are members with the Editor role
-      And "RESTRICTED" also holds a role denying "agents:*" and "conversations:*" on SECRET_BOT and "environments:*" on SECRET_ENV
+      And "RESTRICTED" holds instead a role with the Editor statements that also denies "agents:*" and "conversations:*" on SECRET_BOT and "environments:*" on SECRET_ENV
 
     Scenario: Both lists leave the denied resource out and keep the rest
       Then "RESTRICTED" lists only OPEN_BOT and OPEN_ENV

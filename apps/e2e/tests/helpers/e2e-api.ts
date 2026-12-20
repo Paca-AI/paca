@@ -480,7 +480,7 @@ export async function createUserWithProjectPermissions(
 /**
  * A policy that denies `actions` on one agent or environment of a project.
  * Restricting a resource is nothing special: it is an ordinary role with a
- * Deny statement, and Deny always wins over whatever other roles allow. The
+ * Deny statement, and Deny wins over the Allows of its own role only. The
  * trailing `/*` also covers what hangs off the resource (chat sessions, SSH
  * keys, port forwards).
  */
@@ -502,11 +502,29 @@ export function denyResourcePolicy(
 	};
 }
 
+/** The statements of the given project roles, to build one role out of. */
+export async function projectRoleStatements(
+	request: APIRequestContext,
+	projectId: string,
+	roleIds: string[],
+): Promise<PolicyStatement[]> {
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/roles?page_size=100`,
+	);
+	expect(response.ok()).toBeTruthy();
+	const roles: Array<{ id: string; policy: RolePolicy }> =
+		(await response.json()).data.items ?? [];
+	return roleIds.flatMap((id) => {
+		const role = roles.find((r) => r.id === id);
+		expect(role, `project role ${id} exists`).toBeTruthy();
+		return role?.policy.statements ?? [];
+	});
+}
+
 /**
- * Restricts an agent or environment for one member: creates a project role
- * that denies `actions` on it and adds that role to the member's roles
- * (`keepRoleIds` are the roles they hold already, which a role replacement
- * would otherwise drop).
+ * Restricts an agent or environment for one member. A Deny limits only the role
+ * it is in, so this creates a project role that grants what `keepRoleIds` grant
+ * and denies `actions` on the resource, and gives the member that role alone.
  */
 export async function denyResourceToMember(
 	request: APIRequestContext,
@@ -520,21 +538,22 @@ export async function denyResourceToMember(
 		actions: string[];
 	},
 ): Promise<ApiRole> {
-	const role = await createProjectRole(
+	const kept = await projectRoleStatements(
 		request,
 		opts.projectId,
-		opts.roleName,
-		denyResourcePolicy(
-			opts.projectId,
-			opts.kind,
-			opts.resourceId,
-			opts.actions,
-		),
+		opts.keepRoleIds,
 	);
-	await replaceMemberRoles(request, opts.projectId, opts.memberId, [
-		...opts.keepRoleIds,
-		role.id,
-	]);
+	const denial = denyResourcePolicy(
+		opts.projectId,
+		opts.kind,
+		opts.resourceId,
+		opts.actions,
+	);
+	const role = await createProjectRole(request, opts.projectId, opts.roleName, {
+		...denial,
+		statements: [...kept, ...denial.statements],
+	});
+	await replaceMemberRoles(request, opts.projectId, opts.memberId, [role.id]);
 	return role;
 }
 

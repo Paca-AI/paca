@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
@@ -331,19 +333,18 @@ func (r *RoleRepository) SetDefault(ctx context.Context, id uuid.UUID) error {
 	})
 }
 
-// UserExists implements roledom.Repository.
-func (r *RoleRepository) UserExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	return r.exists(ctx, `SELECT EXISTS (SELECT 1 FROM users u JOIN accounts a ON a.id = u.id WHERE u.id = $1::uuid AND a.deleted_at IS NULL)`, id)
-}
-
-// GlobalAgentExists implements roledom.Repository.
-func (r *RoleRepository) GlobalAgentExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	return r.exists(ctx, `SELECT EXISTS (SELECT 1 FROM agents g JOIN accounts a ON a.id = g.id WHERE g.id = $1::uuid AND a.deleted_at IS NULL AND g.project_id IS NULL)`, id)
-}
-
-// ServiceAccountExists implements roledom.Repository.
-func (r *RoleRepository) ServiceAccountExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	return r.exists(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id = $1::uuid AND kind = 'service_account' AND deleted_at IS NULL)`, id)
+// AccountExists implements roledom.Repository.
+func (r *RoleRepository) AccountExists(ctx context.Context, kind string, id uuid.UUID) (bool, error) {
+	var ok bool
+	err := r.db.GetContext(ctx, &ok, `
+		SELECT EXISTS (SELECT 1 FROM accounts a
+		 WHERE a.id = $1::uuid AND a.kind = $2 AND a.deleted_at IS NULL
+		   AND NOT EXISTS (SELECT 1 FROM agents g WHERE g.id = a.id AND g.project_id IS NOT NULL))`,
+		id.String(), kind)
+	if err != nil {
+		return false, fmt.Errorf("role repo: account exists: %w", err)
+	}
+	return ok, nil
 }
 
 // ProjectExists implements roledom.Repository.
@@ -584,4 +585,61 @@ func checkWildcardHolders(ctx context.Context, tx *sqlx.Tx, before int) error {
 		return roledom.ErrLastWildcard
 	}
 	return nil
+}
+
+// DefaultRole returns the platform attachment of the default role, or a zero
+// Grant when there is none. A policy that does not parse is left nil, which
+// covers nothing.
+func (r *RoleRepository) DefaultRole(ctx context.Context) (iam.Grant, error) {
+	var rows []struct {
+		ID     string `db:"id"`
+		Policy []byte `db:"policy"`
+	}
+	if err := r.db.SelectContext(ctx, &rows, `SELECT id::text AS id, policy FROM roles WHERE is_default`); err != nil {
+		return iam.Grant{}, fmt.Errorf("role repository: default role: %w", err)
+	}
+	if len(rows) == 0 {
+		return iam.Grant{}, nil
+	}
+	policy, err := iam.ParsePolicy(rows[0].Policy)
+	if err != nil {
+		policy = nil
+	}
+	return iam.Grant{RoleID: rows[0].ID, Policy: policy}, nil
+}
+
+// AccountRoleIDs returns the platform-wide roles attached to the account. An
+// account that does not exist has none.
+func (r *RoleRepository) AccountRoleIDs(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+	// Deleting a user leaves their attachments behind, so check the account.
+	live, err := r.exists(ctx, `SELECT EXISTS (SELECT 1 FROM accounts WHERE id = $1::uuid AND deleted_at IS NULL)`, accountID)
+	if err != nil || !live {
+		return nil, err
+	}
+	return r.attachedIDs(ctx, accountID, nil)
+}
+
+// MemberRoleIDs returns the roles a project member holds in the project. A
+// member that does not exist has none.
+func (r *RoleRepository) MemberRoleIDs(ctx context.Context, projectID, memberID uuid.UUID) ([]uuid.UUID, error) {
+	m, err := r.FindMember(ctx, projectID, memberID)
+	if errors.Is(err, roledom.ErrMemberNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.attachedIDs(ctx, m.AccountID, &projectID)
+}
+
+func (r *RoleRepository) attachedIDs(ctx context.Context, accountID uuid.UUID, projectID *uuid.UUID) ([]uuid.UUID, error) {
+	roles, err := r.ListAttached(ctx, accountID, projectID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(roles))
+	for i, role := range roles {
+		ids[i] = role.ID
+	}
+	return ids, nil
 }

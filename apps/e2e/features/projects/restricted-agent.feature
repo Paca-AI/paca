@@ -8,12 +8,12 @@ Feature: Restricting an agent with a role
       "actions": ["agents:*", "conversations:*"],
       "resources": ["project/<projectId>/agent/<agentId>/*"] }
 
-  Deny always wins over what the member's other roles allow, so that member
+  A Deny limits only the role it is in, so that member
   cannot see the agent (it is left out of the Agents list) or use it (every
   route on it, including its chat sessions, is refused), while another member
-  holding the same roles is unaffected. A member can hold several roles, so the
-  Deny role sits next to the one they have. Taking the role away gives the agent
-  back. Environments are restricted the same way (see environments.feature).
+  holding the same roles is unaffected. Another of their roles
+  could give the agent back, so the Deny sits in the one role that grants their
+  access. Giving back the plain role gives the agent back. Environments are restricted the same way (see environments.feature).
 
   @authenticated
   Rule: A member denied an agent by a role
@@ -25,7 +25,7 @@ Feature: Restricting an agent with a role
       And "E2E_RESTRICT_BLOCKED" and "E2E_RESTRICT_ALLOWED" are members of the project with the "Editor" role
 
     Scenario: A member denied the agent cannot see or use it, while another member can
-      Given "E2E_RESTRICT_BLOCKED" also holds a project role denying "agents:*" and "conversations:*" on the agent
+      Given "E2E_RESTRICT_BLOCKED" holds instead a project role that keeps their access but denies "agents:*" and "conversations:*" on the agent
       Then the API should leave the agent out of the Agents list of "E2E_RESTRICT_BLOCKED" and answer 403 on its detail, chat sessions and new chat
       And the API should still list the agent for "E2E_RESTRICT_ALLOWED" and accept a new chat
       When "E2E_RESTRICT_BLOCKED" signs in and opens the Agents page
@@ -34,12 +34,12 @@ Feature: Restricting an agent with a role
       Then the page should list "E2E_RESTRICT_SECRET_BOT"
 
     Scenario: Denying only conversations leaves the agent visible but not usable
-      Given "E2E_RESTRICT_BLOCKED" also holds a project role denying "conversations:*" on the agent
+      Given "E2E_RESTRICT_BLOCKED" holds instead a project role that keeps their access but denies "conversations:*" on the agent
       Then the agent should be listed for "E2E_RESTRICT_BLOCKED" and its detail should load
       But its chat sessions and new chats should be refused with 403
 
     Scenario: Taking the Deny role away gives the agent back
-      Given "E2E_RESTRICT_BLOCKED" also holds a project role denying "agents:*" and "conversations:*" on the agent
+      Given "E2E_RESTRICT_BLOCKED" holds instead a project role that keeps their access but denies "agents:*" and "conversations:*" on the agent
       When the Deny role is removed from the roles of "E2E_RESTRICT_BLOCKED"
       Then the agent should be listed for "E2E_RESTRICT_BLOCKED" and its chat sessions should load
 

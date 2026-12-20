@@ -607,7 +607,7 @@ test.describe("The built-in ADMIN role runs the workspace and every project, but
 		);
 		await asUser(playwright, username, async (api) => {
 			const list = await dataOf<{ items: Array<{ id: string }> }>(
-				await api.get(`${API_URL}/projects`),
+				await api.get(`${API_URL}/projects?page_size=100`),
 			);
 			expect(list.items.map((p) => p.id)).toContain(projectId);
 			// ADMIN is not a member, yet the project and everything inside it are
@@ -979,7 +979,10 @@ test.describe("What the permission endpoints report", () => {
 		await createGlobalRole(
 			request,
 			name("WS_NO_PLUGINS"),
-			policyOf(deny(["plugins:*"], ["plugin/*"])),
+			policyOf(
+				allow(["users:read", "plugins:read"], ["user/*", "plugin/*"]),
+				deny(["plugins:*"], ["plugin/*"]),
+			),
 		);
 		const plain = await userWithWorkspaceRole(
 			request,
@@ -990,7 +993,7 @@ test.describe("What the permission endpoints report", () => {
 		const denied = await createUserWithPassword(request, playwright, {
 			username: name("GP_DENIED"),
 			fullName: "denied",
-			roles: [name("WS_READ"), name("WS_NO_PLUGINS")],
+			roles: [name("WS_NO_PLUGINS")],
 		});
 		expect(denied).toBeTruthy();
 

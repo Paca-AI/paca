@@ -3,8 +3,8 @@
 //
 // An agent is restricted by a role, not by a setting on the agent: a project
 // role with a Deny statement on the agent's resource, held by the member it
-// should not reach. Deny always wins over what the member's other roles allow,
-// so the member loses the agent while everyone else keeps it.
+// should not reach. A Deny limits only the role it is in, so the member's one role
+// both grants their work and denies the agent; everyone else keeps it.
 //
 //   { effect: "Deny",
 //     actions: ["agents:*", "conversations:*"],
@@ -32,6 +32,7 @@ import {
 	denyResourceToMember,
 	newRunId,
 	projectRoleIdByName,
+	projectRoleStatements,
 	RESTRICTED_PASSWORD,
 	replaceMemberRoles,
 	type SeededAgent,
@@ -290,6 +291,7 @@ test.describe("Restricting an agent with a role", () => {
 			JSON.stringify({
 				version: "2026-10-01",
 				statements: [
+					...(await projectRoleStatements(request, projectId, [memberRoleId])),
 					{
 						effect: "Deny",
 						actions: ["agents:*", "conversations:*"],
@@ -304,7 +306,7 @@ test.describe("Restricting an agent with a role", () => {
 			page.getByRole("table").getByRole("row").filter({ hasText: roleName }),
 		).toBeVisible();
 
-		// It is an ordinary role: give it to the member next to the one they hold.
+		// It is an ordinary role: give it to the member in place of the one they hold.
 		const roles: Array<{
 			id: string;
 			name: string;
@@ -312,7 +314,9 @@ test.describe("Restricting an agent with a role", () => {
 		}> =
 			(
 				await (
-					await request.get(`${API_URL}/projects/${projectId}/roles?page_size=100`)
+					await request.get(
+						`${API_URL}/projects/${projectId}/roles?page_size=100`,
+					)
 				).json()
 			).data.items ?? [];
 		const denyRole = roles.find(
@@ -320,7 +324,6 @@ test.describe("Restricting an agent with a role", () => {
 		);
 		expect(denyRole, "the Deny role was saved").toBeTruthy();
 		await replaceMemberRoles(request, projectId, member.memberId, [
-			memberRoleId,
 			denyRole?.id ?? "",
 		]);
 

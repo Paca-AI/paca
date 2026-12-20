@@ -91,8 +91,8 @@ Feature: Live events follow the same policies as the API
     Scenario: tasks:read on a single task delivers only that task
       Then that task's events arrive and other tasks' do not
 
-    Scenario: An Allow from one role and a Deny from another
-      Then the Deny wins for its task and the rest is delivered
+    Scenario: A Deny holds back only what its own role allows
+      Then another role delivers the denied task, and a single role with the Deny does not
 
     Scenario: Two roles each allowing a different sprint are unioned
       Then the events of both sprints' tasks arrive

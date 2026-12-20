@@ -13,7 +13,7 @@
 			"invalidJson": "JSON이 아직 올바르지 않습니다."
 		},
 		"jsonLabel": "정책(JSON)",
-		"jsonHint": "구문은 리소스에 대한 작업을 허용하거나 거부합니다. Deny가 항상 우선합니다.",
+		"jsonHint": "구문은 리소스에 대한 작업을 허용하거나 거부합니다. Deny는 해당 역할 안에서만 우선하며, 여러 역할의 권한은 합산됩니다.",
 		"validating": "정책을 확인하는 중…",
 		"invalidJson": "JSON이 올바르지 않습니다: {{message}}",
 		"fullAccess": "전체 권한",

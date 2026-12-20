@@ -159,7 +159,11 @@ export function UserFormDialog({
 			if (isEdit && user) {
 				const updated = await updateUser(user.id, {
 					full_name: fullName.trim(),
-					email: email.trim() || undefined,
+					// Sent only when changed: changing it needs more than a rename does.
+					email:
+						email.trim() === (user.email ?? "")
+							? undefined
+							: email.trim() || undefined,
 				});
 				return { user: updated };
 			}
