@@ -96,7 +96,7 @@ export function getConfigBundleTools(): Tool[] {
 		{
 			name: "preview_config_bundle",
 			description:
-				"Validate a paca.config/v1 bundle and report what importing it would do, without writing anything. Reports handle conflicts, missing roles, models or environments, and security warnings. Fix every error before calling apply_config_bundle; apply refuses a bundle while preview reports can_apply false.",
+				"Validate a paca.config/v1 bundle and report what importing it would do, without writing anything. Checks the bundle schema, handle conflicts, destination model availability, environment requirements and parallelism, and warns about MCP servers, custom LLM endpoints and missing LLM keys. Fix every error before calling apply_config_bundle; preview reports can_apply false while errors or handle conflicts remain. Role assignability is checked at apply: an invalid or unassignable role can pass preview and is refused there.",
 			inputSchema: {
 				type: "object",
 				properties: importInputProperties(),
