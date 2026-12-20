@@ -2,6 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PluginRegistry, resolveImportUrl } from "../plugin-loader.js";
 import type { PacaConfig } from "../types/index.js";
 
+const { mockResolve4, mockResolve6 } = vi.hoisted(() => ({
+	mockResolve4: vi.fn<() => Promise<string[]>>(),
+	mockResolve6: vi.fn<() => Promise<string[]>>(),
+}));
+
+vi.mock("node:dns/promises", () => ({
+	resolve4: (...args: unknown[]) => mockResolve4(...(args as [])),
+	resolve6: (...args: unknown[]) => mockResolve6(...(args as [])),
+}));
+
 const config: PacaConfig = {
 	apiKey: "test-key",
 	baseURL: "http://localhost:8080",
@@ -208,6 +218,8 @@ describe("PluginRegistry.getToolContext", () => {
 describe("resolveImportUrl", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		mockResolve4.mockReset();
+		mockResolve6.mockReset();
 	});
 
 	function decodeDataUrl(dataUrl: string): string {
@@ -365,5 +377,143 @@ describe("resolveImportUrl", () => {
 		await expect(
 			resolveImportUrl("https://8.8.8.8/mcp.js", "https://paca.example.com"),
 		).rejects.toThrow(/Failed to fetch plugin module.*404/);
+	});
+
+	it.each([
+		["loopback ::1", "https://[::1]/mcp.js"],
+		["unspecified ::", "https://[::]/mcp.js"],
+		["link-local fe80::1", "https://[fe80::1]/mcp.js"],
+		["unique-local fc00::1", "https://[fc00::1]/mcp.js"],
+		["unique-local fd12:3456::1", "https://[fd12:3456::1]/mcp.js"],
+		["deprecated site-local fec0::1", "https://[fec0::1]/mcp.js"],
+		["multicast ff02::1", "https://[ff02::1]/mcp.js"],
+		["discard-only 100::1", "https://[100::1]/mcp.js"],
+		["IPv4-mapped loopback", "https://[::ffff:127.0.0.1]/mcp.js"],
+		["IPv4-mapped metadata", "https://[::ffff:169.254.169.254]/mcp.js"],
+		["IPv4-translated SIIT metadata", "https://[::ffff:0:169.254.169.254]/mcp.js"],
+		["deprecated IPv4-compatible loopback", "https://[::127.0.0.1]/mcp.js"],
+		["NAT64 well-known metadata", "https://[64:ff9b::169.254.169.254]/mcp.js"],
+		["NAT64 local-use prefix", "https://[64:ff9b:1::8.8.8.8]/mcp.js"],
+		["6to4 embedded metadata", "https://[2002:a9fe:a9fe::1]/mcp.js"],
+		["Teredo private server", "https://[2001:0:a9fe:a9fe::f7f7:f7f7]/mcp.js"],
+		["Teredo private client", "https://[2001:0:0808:0808::5601:5601]/mcp.js"],
+	])(
+		"rejects literal IPv6 private/internal https:// host (%s) without fetching",
+		async (_label, url) => {
+			const fetchMock = vi.fn();
+			vi.stubGlobal("fetch", fetchMock);
+
+			await expect(
+				resolveImportUrl(url, "https://paca.example.com"),
+			).rejects.toThrow(/private\/internal IP/);
+			expect(fetchMock).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each([
+		["this-network 0.0.0.0/8", "https://0.0.0.1/mcp.js"],
+		["CGNAT 100.64.0.0/10", "https://100.64.0.1/mcp.js"],
+		["Alibaba metadata in CGNAT", "https://100.100.100.200/mcp.js"],
+		["IETF protocol / Oracle metadata", "https://192.0.0.192/mcp.js"],
+		["benchmarking 198.18.0.0/15", "https://198.18.0.1/mcp.js"],
+		["multicast 224.0.0.0/4", "https://224.0.0.1/mcp.js"],
+		["reserved 240.0.0.0/4", "https://240.0.0.1/mcp.js"],
+		["limited broadcast", "https://255.255.255.255/mcp.js"],
+	])(
+		"rejects non-public special-use IPv4 https:// host (%s) without fetching",
+		async (_label, url) => {
+			const fetchMock = vi.fn();
+			vi.stubGlobal("fetch", fetchMock);
+
+			await expect(
+				resolveImportUrl(url, "https://paca.example.com"),
+			).rejects.toThrow(/private\/internal IP/);
+			expect(fetchMock).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each([
+		"::1",
+		"::",
+		"fe80::1",
+		"fe80::1%eth0",
+		"fc00::1",
+		"::ffff:127.0.0.1",
+		"::ffff:169.254.169.254",
+		"64:ff9b::169.254.169.254",
+		"2002:a9fe:a9fe::1",
+	])(
+		"rejects an https:// hostname whose AAAA record resolves to private IPv6 %s",
+		async (resolvedIP) => {
+			const fetchMock = vi.fn();
+			vi.stubGlobal("fetch", fetchMock);
+			mockResolve4.mockRejectedValue(new Error("ENODATA"));
+			mockResolve6.mockResolvedValue([resolvedIP]);
+
+			await expect(
+				resolveImportUrl(
+					"https://evil.example.com/mcp.js",
+					"https://paca.example.com",
+				),
+			).rejects.toThrow(/resolves to private\/internal IP/);
+			expect(fetchMock).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each([
+		["global unicast IPv6", "https://[2606:4700:4700::1111]/mcp.js"],
+		["public IPv4-mapped IPv6", "https://[::ffff:8.8.8.8]/mcp.js"],
+		["public NAT64 well-known", "https://[64:ff9b::8.8.8.8]/mcp.js"],
+		["public 6to4", "https://[2002:0808:0808::1]/mcp.js"],
+		["public Teredo", "https://[2001:0:0808:0808::f7f7:f7f7]/mcp.js"],
+		["adjacent public IPv4 below CGNAT", "https://100.63.255.255/mcp.js"],
+		["adjacent public IPv4 above CGNAT", "https://100.128.0.0/mcp.js"],
+		["adjacent public IPv4 above 192.0.0.0/24", "https://192.0.1.1/mcp.js"],
+		["adjacent public IPv4 above 198.18.0.0/15", "https://198.20.0.1/mcp.js"],
+	])(
+		"allows public literal IP https:// host (%s) without DNS lookup",
+		async (_label, url) => {
+			const fetchMock = vi.fn().mockResolvedValue({
+				ok: true,
+				text: async () => "export default {}",
+			});
+			vi.stubGlobal("fetch", fetchMock);
+
+			const out = await resolveImportUrl(url, "https://paca.example.com");
+
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			expect(out.startsWith("data:text/javascript;base64,")).toBe(true);
+			expect(mockResolve4).not.toHaveBeenCalled();
+			expect(mockResolve6).not.toHaveBeenCalled();
+		},
+	);
+
+	it("allows http:// on IPv6 loopback hosts and rejects non-loopback IPv6 http:// hosts", async () => {
+		const fetchMock = vi.fn().mockResolvedValue({
+			ok: true,
+			text: async () => "export default {}",
+		});
+		vi.stubGlobal("fetch", fetchMock);
+
+		await resolveImportUrl(
+			"http://[::1]:8080/mcp.js",
+			"https://paca.example.com",
+		);
+		await resolveImportUrl(
+			"http://[::ffff:127.0.0.1]:8080/mcp.js",
+			"https://paca.example.com",
+		);
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+
+		await expect(
+			resolveImportUrl(
+				"http://[::ffff:169.254.169.254]/mcp.js",
+				"https://paca.example.com",
+			),
+		).rejects.toThrow(/only allowed for localhost or the configured gateway host/);
+		await expect(
+			resolveImportUrl("http://[fe80::1]/mcp.js", "https://paca.example.com"),
+		).rejects.toThrow(/only allowed for localhost or the configured gateway host/);
+		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
 });
