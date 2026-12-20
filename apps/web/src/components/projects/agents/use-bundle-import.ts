@@ -46,16 +46,24 @@ export function useBundleImport(projectId: string) {
 			setResult(next);
 			invalidateAgentDirectory(projectId);
 			qc.invalidateQueries({ queryKey: ["projects", projectId, "agents"] });
+			qc.invalidateQueries({
+				queryKey: ["projects", projectId, "automations"],
+			});
 		},
 	});
 
 	const busy = previewMutation.isPending || applyMutation.isPending;
+	const needsRoles =
+		bundle?.resources.some((resource) => resource.kind === "agent") ?? false;
 	const needsEnvironment =
-		bundle?.resources.some((r) => r.spec?.agent_type === "provider_cli") ??
-		false;
+		bundle?.resources.some(
+			(resource) =>
+				resource.kind === "agent" &&
+				resource.spec.agent_type === "provider_cli",
+		) ?? false;
 	const canPreview =
 		bundleText !== "" &&
-		roleIds.length > 0 &&
+		(!needsRoles || roleIds.length > 0) &&
 		(!needsEnvironment || environmentId !== "");
 
 	function reset() {
@@ -178,6 +186,7 @@ export function useBundleImport(projectId: string) {
 		dirty,
 		result,
 		busy,
+		needsRoles,
 		needsEnvironment,
 		canPreview,
 		previewError,

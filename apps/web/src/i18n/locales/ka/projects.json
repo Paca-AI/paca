@@ -311,7 +311,10 @@
 				"importedCount": "შექმნილი აგენტები: {{count}}",
 				"openAgent": "აგენტის გახსნა",
 				"llmKeyTitle": "LLM API გასაღები",
-				"llmKeyHint": "ამ აგენტებს გაშვებამდე LLM API გასაღები სჭირდებათ."
+				"llmKeyHint": "ამ აგენტებს გაშვებამდე LLM API გასაღები სჭირდებათ.",
+				"automationsCreated": "Automations created: {{count}}",
+				"automationInactive": "Created inactive",
+				"openAutomation": "Open automation"
 			}
 		},
 		"createDialog": {

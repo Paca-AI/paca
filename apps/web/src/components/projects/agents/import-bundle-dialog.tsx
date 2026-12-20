@@ -70,8 +70,13 @@ export function ImportBundleDialog({
 								<>
 									<div className="space-y-1.5">
 										<Label>
-											{t("agents.configBundle.import.roleLabel")}{" "}
-											<span className="text-destructive">*</span>
+											{t("agents.configBundle.import.roleLabel")}
+											{imp.needsRoles && (
+												<>
+													{" "}
+													<span className="text-destructive">*</span>
+												</>
+											)}
 										</Label>
 										<ProjectRolePicker
 											projectId={projectId}
@@ -81,7 +86,7 @@ export function ImportBundleDialog({
 											disabled={imp.busy}
 										/>
 										<p className="text-xs text-muted-foreground">
-											{imp.roleIds.length === 0
+											{imp.needsRoles && imp.roleIds.length === 0
 												? t("agents.configBundle.import.roleRequired")
 												: t("agents.configBundle.import.roleHint")}
 										</p>

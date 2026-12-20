@@ -311,7 +311,10 @@
 				"importedCount": "Số agent đã tạo: {{count}}",
 				"openAgent": "Mở agent",
 				"llmKeyTitle": "Khóa API LLM",
-				"llmKeyHint": "Các agent này cần khóa API LLM trước khi chạy."
+				"llmKeyHint": "Các agent này cần khóa API LLM trước khi chạy.",
+				"automationsCreated": "Automation đã tạo: {{count}}",
+				"automationInactive": "Tạo ở trạng thái không hoạt động",
+				"openAutomation": "Mở automation"
 			}
 		},
 		"createDialog": {

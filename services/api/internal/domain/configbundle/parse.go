@@ -72,7 +72,12 @@ func checkShape(obj map[string]any) error {
 				if !ok {
 					return errf(path+".spec", "must be an object")
 				}
-				if err := checkAgentSpec(s, path+".spec"); err != nil {
+				kind, _ := m["kind"].(string)
+				if kind == KindAutomation {
+					if err := checkAutomationSpec(s, path+".spec"); err != nil {
+						return err
+					}
+				} else if err := checkAgentSpec(s, path+".spec"); err != nil {
 					return err
 				}
 			}
@@ -149,6 +154,78 @@ func checkAgentSpec(spec map[string]any, path string) error {
 		}
 	}
 	return checkEnvList(spec["env_vars"], path+".env_vars")
+}
+
+func checkAutomationSpec(spec map[string]any, path string) error {
+	if err := checkFields(spec, path, "name", "description", "nodes", "edges"); err != nil {
+		return err
+	}
+	if nodes, ok := spec["nodes"]; ok && nodes != nil {
+		list, ok := nodes.([]any)
+		if !ok {
+			return errf(path+".nodes", "must be an array")
+		}
+		for i, item := range list {
+			np := fmt.Sprintf("%s.nodes[%d]", path, i)
+			m, ok := item.(map[string]any)
+			if !ok {
+				return errf(np, "must be an object")
+			}
+			if err := checkFields(m, np, "key", "kind", "type", "config", "pos_x", "pos_y"); err != nil {
+				return err
+			}
+			if cfg, ok := m["config"]; ok && cfg != nil {
+				obj, ok := cfg.(map[string]any)
+				if !ok {
+					return errf(np+".config", "must be an object")
+				}
+				if err := checkSensitiveJSON(obj, np+".config"); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if edges, ok := spec["edges"]; ok && edges != nil {
+		list, ok := edges.([]any)
+		if !ok {
+			return errf(path+".edges", "must be an array")
+		}
+		for i, item := range list {
+			ep := fmt.Sprintf("%s.edges[%d]", path, i)
+			m, ok := item.(map[string]any)
+			if !ok {
+				return errf(ep, "must be an object")
+			}
+			if err := checkFields(m, ep, "from", "to", "source_handle"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkSensitiveJSON rejects a sensitive-looking key carrying a value inside
+// arbitrary Automation node config, at any nesting depth.
+func checkSensitiveJSON(v any, path string) error {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			kp := path + "." + k
+			if IsSensitiveName(k) && hasValue(val) {
+				return errf(kp, "sensitive field must be empty or null")
+			}
+			if err := checkSensitiveJSON(val, kp); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for i, item := range x {
+			if err := checkSensitiveJSON(item, fmt.Sprintf("%s[%d]", path, i)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // checkEnvList checks an optional array of {key, required} items.

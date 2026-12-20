@@ -12,6 +12,7 @@ export function BundleImportResult({
 }) {
 	const { t } = useTranslation("projects");
 	const agents = result.agents ?? [];
+	const automations = result.automations ?? [];
 
 	return (
 		<div className="space-y-4">
@@ -45,6 +46,38 @@ export function BundleImportResult({
 								</span>
 								<span className="shrink-0 text-xs text-primary">
 									{t("agents.configBundle.import.openAgent")}
+								</span>
+							</Link>
+						))}
+					</div>
+				</div>
+			)}
+
+			{automations.length > 0 && (
+				<div className="space-y-1.5">
+					<p className="text-xs text-muted-foreground">
+						{t("agents.configBundle.import.automationsCreated", {
+							count: automations.length,
+						})}
+					</p>
+					<div className="space-y-1.5">
+						{automations.map((automation) => (
+							<Link
+								key={automation.id}
+								to="/projects/$projectId/automation/$automationId"
+								params={{ projectId, automationId: automation.id }}
+								className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 py-2 transition-colors hover:bg-muted/40"
+							>
+								<span className="min-w-0">
+									<span className="block truncate text-sm font-medium">
+										{automation.name}
+									</span>
+									<span className="block truncate text-xs text-muted-foreground">
+										{t("agents.configBundle.import.automationInactive")}
+									</span>
+								</span>
+								<span className="shrink-0 text-xs text-primary">
+									{t("agents.configBundle.import.openAutomation")}
 								</span>
 							</Link>
 						))}

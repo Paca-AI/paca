@@ -38,6 +38,33 @@ describe("BundlePreview", () => {
 		expect(screen.getByText("schema: unsupported")).toBeInTheDocument();
 	});
 
+	it("renders an Automation resource without a handle override", () => {
+		const automation: ConfigBundleResource = {
+			key: "automation/Notify",
+			kind: "automation",
+			spec: { name: "Notify", nodes: [], edges: [] },
+		};
+		renderPreview(
+			{
+				can_apply: true,
+				resources: [
+					{
+						key: automation.key,
+						kind: "automation",
+						name: "Notify",
+						handle: "",
+						action: "create",
+						handle_conflict: false,
+					},
+				],
+			},
+			[automation],
+		);
+
+		expect(screen.getByText("Notify")).toBeInTheDocument();
+		expect(screen.queryByLabelText("New handle")).not.toBeInTheDocument();
+	});
+
 	it("keeps the handle override reachable for an intra-bundle collision", () => {
 		const error =
 			'handle "reviewer" is also used by resources[0] of this bundle';

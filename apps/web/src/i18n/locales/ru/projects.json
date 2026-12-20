@@ -333,7 +333,10 @@
 				"importedCount": "Создано агентов: {{count}}",
 				"openAgent": "Открыть агента",
 				"llmKeyTitle": "API-ключ LLM",
-				"llmKeyHint": "Этим агентам нужен API-ключ LLM, чтобы запуститься."
+				"llmKeyHint": "Этим агентам нужен API-ключ LLM, чтобы запуститься.",
+				"automationsCreated": "Создано автоматизаций: {{count}}",
+				"automationInactive": "Создана неактивной",
+				"openAutomation": "Открыть автоматизацию"
 			}
 		},
 		"createDialog": {

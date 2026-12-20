@@ -339,6 +339,10 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		APIKey:     handler.NewAPIKeyHandler(apiKeyService),
 		Automation: handler.NewAutomationHandler(automationService),
 		ConfigBundle: handler.NewConfigBundleHandler(configbundlesvc.New(agentRepo).
+			WithAutomationRepository(automationRepo).
+			WithAgentMemberFinder(agentRepo).
+			WithMemberFinder(projectRepo).
+			WithBundleWriter(pgRepo.NewConfigBundleRepository(db)).
 			WithEnvironmentFinder(pgRepo.NewEnvironmentRepository(db)).
 			WithEncryptor(bundleEncryptor{})),
 		Agent:        handler.NewAgentHandler(agentService, "", "", "").WithMemberRepo(projectRepo).WithActivityLister(activityLog),

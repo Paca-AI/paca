@@ -32,7 +32,7 @@ describe("config bundle tool routing", () => {
 
 	it("routes export_config_bundle to the config bundle client", async () => {
 		const configBundleClient = {
-			exportAgents: vi
+			exportBundle: vi
 				.fn()
 				.mockResolvedValue({ schema: "paca.config/v1", resources: [] }),
 		};
@@ -46,7 +46,9 @@ describe("config bundle tool routing", () => {
 			clients,
 		);
 
-		expect(configBundleClient.exportAgents).toHaveBeenCalledWith("p1", ["a1"]);
+		expect(configBundleClient.exportBundle).toHaveBeenCalledWith("p1", {
+			agentIds: ["a1"],
+		});
 		expect(result.isError).toBeUndefined();
 		expect(result.content[0].text).toContain("paca.config/v1");
 	});

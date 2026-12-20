@@ -16,7 +16,7 @@ import (
 )
 
 // ConfigBundleHandler serves the project configuration-bundle endpoints:
-// exporting Agents as a paca.config/v1 file, and previewing or applying one.
+// exporting Agents and Automations as a paca.config/v1 file, and previewing or applying one.
 type ConfigBundleHandler struct {
 	svc *configbundlesvc.Service
 }
@@ -38,7 +38,9 @@ func (h *ConfigBundleHandler) ExportAgents(w http.ResponseWriter, r *http.Reques
 		presenter.Error(w, r, err)
 		return
 	}
-	b, err := h.svc.Export(r.Context(), projectID, req.AgentIDs)
+	b, err := h.svc.ExportBundle(r.Context(), projectID, configbundlesvc.ExportOptions{
+		AgentIDs: req.AgentIDs, AutomationIDs: req.AutomationIDs,
+	})
 	if err != nil {
 		presenter.Error(w, r, bundleError(err))
 		return

@@ -6,6 +6,9 @@ import "github.com/google/uuid"
 type ConfigBundleExportRequest struct {
 	// AgentIDs are the agents to export; each must be visible in the project.
 	AgentIDs []uuid.UUID `json:"agent_ids"`
+	// AutomationIDs are the automations to export; each must belong to the
+	// project and not be deleted.
+	AutomationIDs []uuid.UUID `json:"automation_ids"`
 }
 
 // ConfigBundleImportRequest is the body of the preview and apply endpoints.

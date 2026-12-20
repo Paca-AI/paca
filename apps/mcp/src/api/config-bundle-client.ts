@@ -47,10 +47,32 @@ export interface ConfigBundleAgentSpec {
 	role_names?: string[];
 }
 
+export interface ConfigBundleAutomationNode {
+	key: string;
+	kind: string;
+	type: string;
+	config?: Record<string, unknown>;
+	pos_x: number;
+	pos_y: number;
+}
+
+export interface ConfigBundleAutomationEdge {
+	from: string;
+	to: string;
+	source_handle?: string;
+}
+
+export interface ConfigBundleAutomationSpec {
+	name: string;
+	description?: string;
+	nodes?: ConfigBundleAutomationNode[];
+	edges?: ConfigBundleAutomationEdge[];
+}
+
 export interface ConfigBundleResource {
 	key: string;
 	kind: string;
-	spec: ConfigBundleAgentSpec;
+	spec: ConfigBundleAgentSpec | ConfigBundleAutomationSpec;
 }
 
 export interface ConfigBundle {
@@ -70,6 +92,8 @@ export interface ConfigBundleImportInput {
 
 export interface ConfigBundleResourcePreview {
 	key: string;
+	kind?: string;
+	name?: string;
 	handle: string;
 	action: string;
 	handle_conflict: boolean;
@@ -92,8 +116,14 @@ export interface ConfigBundleAppliedAgent {
 	name: string;
 }
 
+export interface ConfigBundleAppliedAutomation {
+	id: string;
+	name: string;
+}
+
 export interface ConfigBundleApplyResult {
 	agents: ConfigBundleAppliedAgent[] | null;
+	automations?: ConfigBundleAppliedAutomation[] | null;
 	secrets_required?: string[];
 	llm_key_required?: string[];
 }
@@ -144,13 +174,21 @@ export class PacaAPIConfigBundleClient {
 		return `/api/v1/projects/${projectId}/config-bundles/${action}`;
 	}
 
+	async exportBundle(
+		projectId: string,
+		input: { agentIds?: string[]; automationIds?: string[] },
+	): Promise<ConfigBundle> {
+		const body: Record<string, string[]> = {};
+		if (input.agentIds?.length) body.agent_ids = input.agentIds;
+		if (input.automationIds?.length) body.automation_ids = input.automationIds;
+		return this.post(this.path(projectId, "export"), body);
+	}
+
 	async exportAgents(
 		projectId: string,
 		agentIds: string[],
 	): Promise<ConfigBundle> {
-		return this.post(this.path(projectId, "export"), {
-			agent_ids: agentIds,
-		});
+		return this.exportBundle(projectId, { agentIds });
 	}
 
 	async preview(

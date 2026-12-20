@@ -311,7 +311,10 @@
 				"importedCount": "已建立代理：{{count}}",
 				"openAgent": "開啟代理",
 				"llmKeyTitle": "LLM API 金鑰",
-				"llmKeyHint": "這些代理在執行前需要 LLM API 金鑰。"
+				"llmKeyHint": "這些代理在執行前需要 LLM API 金鑰。",
+				"automationsCreated": "已建立自動化：{{count}}",
+				"automationInactive": "以未啟用狀態建立",
+				"openAutomation": "開啟自動化"
 			}
 		},
 		"createDialog": {

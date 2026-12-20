@@ -35,9 +35,7 @@ func Validate(b *Bundle) error {
 		errs = append(errs, validateResource(r, fmt.Sprintf("resources[%d]", i), keys)...)
 	}
 
-	if len(b.References) > 0 {
-		errs = append(errs, errf("references", "not supported in %s (P1); Automation references are P2", SchemaV1))
-	}
+	errs = append(errs, validateReferences(b)...)
 
 	errs = append(errs, validateSecretsRequired(b)...)
 
@@ -49,14 +47,20 @@ func Validate(b *Bundle) error {
 
 func validateResource(r *Resource, path string, keys map[string]string) Errors {
 	var errs Errors
-	if r.Kind != KindAgent {
-		errs = append(errs, errf(path+".kind", "unsupported kind %q, want %q", r.Kind, KindAgent))
+	if r.Kind != KindAgent && r.Kind != KindAutomation {
+		errs = append(errs, errf(path+".kind", "unsupported kind %q, want %q or %q", r.Kind, KindAgent, KindAutomation))
 		return errs
 	}
 	if prev, ok := keys[r.Key]; ok {
 		errs = append(errs, errf(path+".key", "duplicate key %q, also at %s", r.Key, prev))
 	} else {
 		keys[r.Key] = path
+	}
+	expectedHandle := r.Spec.Handle
+	expectedField := "spec.handle"
+	if r.Kind == KindAutomation {
+		expectedHandle = r.Spec.Name
+		expectedField = "spec.name"
 	}
 	if !keyPattern.MatchString(r.Key) {
 		errs = append(errs, errf(path+".key", "%q must look like <kind>/<handle>", r.Key))
@@ -67,9 +71,13 @@ func validateResource(r *Resource, path string, keys map[string]string) Errors {
 		}
 		if handle, err := DecodeHandle(seg); err != nil {
 			errs = append(errs, errf(path+".key", "handle is not canonical: %v", err))
-		} else if handle != r.Spec.Handle {
-			errs = append(errs, errf(path+".key", "handle segment decodes to %q but spec.handle is %q", handle, r.Spec.Handle))
+		} else if handle != expectedHandle {
+			errs = append(errs, errf(path+".key", "handle segment decodes to %q but %s is %q", handle, expectedField, expectedHandle))
 		}
+	}
+	if r.Kind == KindAutomation {
+		errs = append(errs, validateAutomationSpec(r, path)...)
+		return errs
 	}
 
 	sp := path + ".spec"
