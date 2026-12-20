@@ -21,8 +21,8 @@ import (
 )
 
 const usage = "usage: paca-acp-bridge run --agent-id <id> --token <token> --server <url> " +
-	"[--workspace <path>] [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>]\n" +
-	"       paca-acp-bridge run --config <file> [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>]\n" +
+	"[--workspace <path>] [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>] [--auth-method <id>]\n" +
+	"       paca-acp-bridge run --config <file> [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>] [--auth-method <id>]\n" +
 	"       paca-acp-bridge version"
 
 // envOr returns os.Getenv(key) if set and non-empty, else fallback.
@@ -74,6 +74,9 @@ func Main(argv []string, version string) int {
 			"or agent (one per agent). Or PACA_SESSION_SCOPE.")
 	idleMinutes := fs.Int("session-idle-minutes", envIntOr("PACA_SESSION_IDLE_MINUTES", 30),
 		"Reclaim a session after this many idle minutes (0 disables). Or PACA_SESSION_IDLE_MINUTES.")
+	authMethod := fs.String("auth-method", os.Getenv("PACA_ACP_AUTH_METHOD"),
+		"ACP authentication method id to use when the agent advertises one (or PACA_ACP_AUTH_METHOD); "+
+			"default: the only advertised method, when there is exactly one")
 
 	if err := fs.Parse(argv[1:]); err != nil {
 		return 2
@@ -132,7 +135,9 @@ func Main(argv []string, version string) int {
 	defer stop()
 
 	return runBridges(ctx, config, version, runner.Config{
-		Scope: *sessionScope, IdleTimeout: time.Duration(*idleMinutes) * time.Minute,
+		Scope:       *sessionScope,
+		IdleTimeout: time.Duration(*idleMinutes) * time.Minute,
+		AuthMethod:  *authMethod,
 	}, newLogger(*logLevel))
 }
 

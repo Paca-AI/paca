@@ -170,6 +170,20 @@ type ConfigOption struct {
 	Category string `json:"category,omitempty"`
 }
 
+// AuthMethod is one entry of Initialize's authMethods list: a way the agent
+// can be authenticated, such as an API-key environment variable or a browser
+// login. An agent that requires authentication advertises at least one entry,
+// and Authenticate with its ID is how the client completes it.
+type AuthMethod struct {
+	ID          string `json:"id"`
+	Name        string `json:"name,omitempty"`
+	Description string `json:"description,omitempty"`
+	// Type is the spec's discriminator for what the flow looks like
+	// ("agent" for a login the agent itself drives, "env" for credentials
+	// read from the environment, ...). Kept for logging only.
+	Type string `json:"type,omitempty"`
+}
+
 // SessionModelState mirrors NewSessionResponse.models (ACP's unstable
 // model-selection state, still the only model surface some agents expose).
 // Only its presence matters here: it means session/set_model is supported.
@@ -230,6 +244,11 @@ type Client struct {
 
 	// loadSession is set by Initialize from agentCapabilities.loadSession.
 	loadSession atomic.Bool
+
+	// authMethods is Initialize's advertised authentication methods, copied
+	// out by AuthMethods. Guarded by mu: written once during the handshake,
+	// read later by the runner.
+	authMethods []AuthMethod
 
 	mu      sync.Mutex
 	pending map[int64]chan inMessage
@@ -326,9 +345,13 @@ func (c *Client) Initialize(ctx context.Context) error {
 		AgentCapabilities struct {
 			LoadSession bool `json:"loadSession"`
 		} `json:"agentCapabilities"`
+		AuthMethods []AuthMethod `json:"authMethods"`
 	}
 	if json.Unmarshal(raw, &result) == nil {
 		c.loadSession.Store(result.AgentCapabilities.LoadSession)
+		c.mu.Lock()
+		c.authMethods = result.AuthMethods
+		c.mu.Unlock()
 	}
 	return nil
 }
@@ -336,6 +359,30 @@ func (c *Client) Initialize(ctx context.Context) error {
 // SupportsLoadSession reports whether the agent advertised the loadSession
 // capability during Initialize.
 func (c *Client) SupportsLoadSession() bool { return c.loadSession.Load() }
+
+// AuthMethods returns the authentication methods the agent advertised during
+// Initialize (empty when it requires none). The slice is a copy the caller
+// may keep.
+func (c *Client) AuthMethods() []AuthMethod {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]AuthMethod(nil), c.authMethods...)
+}
+
+// Authenticate completes one of the authentication methods advertised by
+// Initialize (ACP "authenticate"). methodID must be one of AuthMethods' IDs.
+// It blocks until the agent reports the flow complete, so for an interactive
+// browser-login method it can wait on the user; bounds come from ctx, which
+// callers cancel to abandon the attempt.
+func (c *Client) Authenticate(ctx context.Context, methodID string) error {
+	if methodID == "" {
+		return fmt.Errorf("acpclient: authenticate: empty method id")
+	}
+	if _, err := c.call(ctx, "authenticate", map[string]any{"methodId": methodID}); err != nil {
+		return fmt.Errorf("acpclient: authenticate %q: %w", methodID, err)
+	}
+	return nil
+}
 
 // LoadSession resumes a previously created session (session/load) so the
 // agent restores its own conversation history. Per the ACP spec the agent

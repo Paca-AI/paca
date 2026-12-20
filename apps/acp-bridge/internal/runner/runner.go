@@ -206,6 +206,11 @@ type Config struct {
 	IdleTimeout time.Duration
 	// AgentID scopes persisted session ids to one Paca agent.
 	AgentID string
+	// AuthMethod picks which of the agent's advertised ACP authentication
+	// methods to complete (Initialize's authMethods). Empty means: use the
+	// only advertised method when there is exactly one, and otherwise skip
+	// authentication with a warning naming the available methods.
+	AuthMethod string
 	// StateDir is where session ids are persisted ("" = the OS user config
 	// dir). It is never inside the workspace.
 	StateDir string
@@ -227,6 +232,9 @@ type Runner struct {
 	log         *slog.Logger
 	scope       string
 	idleTimeout time.Duration
+	// authMethod is the configured ACP authentication method id ("" = pick
+	// automatically; see Config.AuthMethod).
+	authMethod string
 	// lateOutputGrace bounds awaitLateOutput's post-end_turn wait (see
 	// lateOutputGracePeriod). A field rather than a constant so tests can
 	// shorten it without sleeping out the real grace on every empty turn.
@@ -259,6 +267,7 @@ func New(workspace string, cfg Config, log *slog.Logger) func(bridge.SendFunc) b
 			log:             log,
 			scope:           cfg.scope(),
 			idleTimeout:     cfg.IdleTimeout,
+			authMethod:      cfg.AuthMethod,
 			lateOutputGrace: lateOutputGracePeriod,
 			conversations:   make(map[string]*conversationState),
 			convIndex:       make(map[string]string),
@@ -613,6 +622,7 @@ func (r *Runner) ensureSession(
 		_ = client.Close()
 		return nil, "", err
 	}
+	r.authenticate(ctx, client, conversationID)
 
 	var info *acpclient.SessionInfo
 	if saved := r.sessions.get(state.acpProvider, state.key); saved != "" && client.SupportsLoadSession() {
@@ -653,6 +663,68 @@ func (r *Runner) ensureSession(
 	state.sessionID = sessionID
 	state.mu.Unlock()
 	return client, sessionID, nil
+}
+
+// authenticate completes the ACP authentication step when the agent
+// advertised one (Initialize's authMethods) and a method can be chosen
+// unambiguously. Agents that gate their models behind ACP authentication
+// (Junie, for one) fail every prompt with model_not_available until
+// authenticate has run, so this happens right after the handshake and before
+// session/new. Best-effort, like the permission mode and model setup: a
+// failed authentication is logged with the agent's own method descriptions
+// and the turn continues rather than failing the whole conversation.
+//
+// Authenticate blocks until the agent's flow completes, which for an
+// interactive browser login means waiting on the user; the turn's context
+// (cancelled by Interrupt) is what abandons it.
+func (r *Runner) authenticate(ctx context.Context, client *acpclient.Client, conversationID string) {
+	methods := client.AuthMethods()
+	if len(methods) == 0 {
+		return
+	}
+	method, ok := selectAuthMethod(methods, r.authMethod)
+	if !ok {
+		reason := "agent advertises several authentication methods; set PACA_ACP_AUTH_METHOD (or --auth-method) to choose one"
+		if r.authMethod != "" {
+			reason = fmt.Sprintf("configured auth method %q is not advertised by the agent", r.authMethod)
+		}
+		r.log.Warn("runner: skipping ACP authenticate",
+			"conversation_id", conversationID, "available", authMethodIDs(methods), "reason", reason)
+		return
+	}
+	r.log.Info("runner: authenticating with the agent",
+		"conversation_id", conversationID, "auth_method", method.ID,
+		"auth_method_name", method.Name, "auth_method_description", method.Description)
+	if err := client.Authenticate(ctx, method.ID); err != nil {
+		r.log.Warn("runner: ACP authentication failed; the agent may reject prompts with model_not_available",
+			"conversation_id", conversationID, "auth_method", method.ID, "error", err)
+	}
+}
+
+// selectAuthMethod picks want when it is advertised, else the only advertised
+// method. ok is false when want is not advertised or the choice is ambiguous.
+func selectAuthMethod(methods []acpclient.AuthMethod, want string) (acpclient.AuthMethod, bool) {
+	if want != "" {
+		for _, m := range methods {
+			if m.ID == want {
+				return m, true
+			}
+		}
+		return acpclient.AuthMethod{}, false
+	}
+	if len(methods) == 1 {
+		return methods[0], true
+	}
+	return acpclient.AuthMethod{}, false
+}
+
+// authMethodIDs lists the advertised methods' ids for log lines.
+func authMethodIDs(methods []acpclient.AuthMethod) []string {
+	ids := make([]string, len(methods))
+	for i, m := range methods {
+		ids[i] = m.ID
+	}
+	return ids
 }
 
 // applyModelAndEffort requests the agent's configured model and reasoning

@@ -157,6 +157,65 @@ func TestInitializeSendsProtocolVersionAndDeclinesFsTerminal(t *testing.T) {
 	}
 }
 
+func TestInitializeRecordsAuthMethods(t *testing.T) {
+	c, peer := newTestClient(t, nil)
+	ctx := withTimeout(t)
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- c.Initialize(ctx) }()
+
+	req := peer.next()
+	if req.Method != "initialize" {
+		t.Fatalf("method = %q, want initialize", req.Method)
+	}
+	peer.respond(req.ID, map[string]any{
+		"protocolVersion": 1,
+		"authMethods": []map[string]any{
+			{"id": "browser-login", "name": "Browser login", "description": "Log in via the browser.", "type": "agent"},
+		},
+	})
+	if err := <-errCh; err != nil {
+		t.Fatalf("Initialize returned error: %v", err)
+	}
+	methods := c.AuthMethods()
+	if len(methods) != 1 || methods[0].ID != "browser-login" || methods[0].Type != "agent" {
+		t.Fatalf("AuthMethods() = %+v, want one browser-login/agent method", methods)
+	}
+}
+
+func TestAuthenticateSendsMethodID(t *testing.T) {
+	c, peer := newTestClient(t, nil)
+	ctx := withTimeout(t)
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- c.Authenticate(ctx, "browser-login") }()
+
+	req := peer.next()
+	if req.Method != "authenticate" {
+		t.Fatalf("method = %q, want authenticate", req.Method)
+	}
+	var params struct {
+		MethodID string `json:"methodId"`
+	}
+	if err := json.Unmarshal(req.Params, &params); err != nil {
+		t.Fatalf("decoding params: %v", err)
+	}
+	if params.MethodID != "browser-login" {
+		t.Errorf("methodId = %q, want browser-login", params.MethodID)
+	}
+	peer.respond(req.ID, map[string]any{})
+	if err := <-errCh; err != nil {
+		t.Fatalf("Authenticate returned error: %v", err)
+	}
+}
+
+func TestAuthenticateRejectsEmptyMethodID(t *testing.T) {
+	c, _ := newTestClient(t, nil)
+	if err := c.Authenticate(withTimeout(t), ""); err == nil {
+		t.Fatal("Authenticate with an empty method id returned nil error")
+	}
+}
+
 func TestNewSessionReturnsSessionIDAndModes(t *testing.T) {
 	c, peer := newTestClient(t, nil)
 	ctx := withTimeout(t)
