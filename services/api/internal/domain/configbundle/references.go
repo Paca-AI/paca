@@ -76,17 +76,13 @@ func FormatReferenceTarget(resourceKey string) string {
 // DecodeJSONConfig decodes an Automation node config as a JSON object. An
 // empty or null config is the empty object.
 func DecodeJSONConfig(raw []byte) (map[string]any, error) {
-	if len(bytes.TrimSpace(raw)) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return map[string]any{}, nil
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var value any
-	if err := dec.Decode(&value); err != nil {
+	value, err := decodeStrictJSON(raw)
+	if err != nil {
 		return nil, err
-	}
-	if dec.More() {
-		return nil, fmt.Errorf("trailing data after config")
 	}
 	obj, ok := value.(map[string]any)
 	if !ok {

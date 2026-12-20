@@ -204,3 +204,69 @@ func TestSetConfigPointerReplacesOnlyTargetField(t *testing.T) {
 		t.Fatalf("out = %s", out)
 	}
 }
+
+func TestDecodeJSONConfigRejectsDuplicateKeysAndTrailingTokens(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{
+			name: "duplicate top-level sensitive key",
+			raw:  `{"api_key":"sk-live-secret","api_key":""}`,
+			want: "duplicate key",
+		},
+		{
+			name: "duplicate nested key",
+			raw:  `{"headers":{"Authorization":"Bearer secret","Authorization":null}}`,
+			want: "duplicate key",
+		},
+		{
+			name: "trailing closing brace",
+			raw:  `{"message":"hi"}}`,
+			want: "trailing data",
+		},
+		{
+			name: "trailing closing bracket",
+			raw:  `{"message":"hi"}]`,
+			want: "trailing data",
+		},
+		{
+			name: "trailing JSON value",
+			raw:  `{"message":"hi"} {}`,
+			want: "trailing data",
+		},
+		{
+			name: "trailing comma in object",
+			raw:  `{"message":"hi",}`,
+			want: "invalid JSON",
+		},
+		{
+			name: "truncated object",
+			raw:  `{"message":"hi"`,
+			want: "invalid JSON",
+		},
+		{
+			name: "missing comma between keys",
+			raw:  `{"a":1 "b":2}`,
+			want: "invalid JSON",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := DecodeJSONConfig([]byte(c.raw))
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("DecodeJSONConfig(%s) = %v, want error containing %q", c.raw, err, c.want)
+			}
+		})
+	}
+}
+
+func TestValidateRejectsDuplicateSensitiveKeyInNodeConfig(t *testing.T) {
+	b := parseAutomationBundle(t)
+	automationResource(b).Spec.Nodes[0].Config = json.RawMessage(`{"member_id":null,"api_key":"sk-live-secret","api_key":""}`)
+	err := Validate(b)
+	if err == nil || !strings.Contains(allErrors(err), "duplicate key") {
+		t.Fatalf("Validate() = %v, want duplicate key error", err)
+	}
+}
