@@ -52,8 +52,8 @@ func bodyMarkdown(content []byte, origin string) string {
 
 // escapeTablePipes escapes "|" in the cells of every table, in place. BlockNote's
 // algorithm leaves it bare outside code, which ends the cell early: the file
-// gets an extra column, and importing it back drops text. The MCP server does
-// the same before its own conversion (escapeTablePipes in converters.ts).
+// gets an extra column, and importing it back drops text. The MCP server
+// escapes them too (escapeTablePipes in converters.ts).
 func escapeTablePipes(blocks []any) {
 	for _, b := range blocks {
 		block, _ := b.(map[string]any)
