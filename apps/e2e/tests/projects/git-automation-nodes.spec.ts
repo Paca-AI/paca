@@ -143,6 +143,7 @@ test.describe("Git nodes in the automation graph", () => {
 			expect(labels(types.conditions)).toEqual(
 				expect.arrayContaining([
 					"Git: Pull Request State",
+					"Git: Pull Request Review State",
 					"Git: Pull Request CI Status",
 					"Git: Pull Request Draft",
 					"Git: Pull Request Target Branch",
@@ -190,6 +191,21 @@ test.describe("Git nodes in the automation graph", () => {
 				"closed",
 				"merged",
 			]);
+		});
+
+		test("the review state condition offers the submitted review verdicts", async ({
+			request,
+		}) => {
+			const types = await dataOf<{ conditions: NodeType[] }>(
+				await request.get(api("/automation-plugin-node-types")),
+			);
+			const reviewState = types.conditions.find(
+				(c) => c.type === "git.pr_review_state",
+			);
+			expect(reviewState?.label).toBe("Git: Pull Request Review State");
+			expect(
+				reviewState?.configSchema?.properties?.expected_state?.enum,
+			).toEqual(["approved", "changes_requested", "commented"]);
 		});
 
 		test("the builder's Plugins section lists the Git triggers", async ({
@@ -516,6 +532,74 @@ test.describe("Git nodes in the automation graph", () => {
 			const steps = await stepsOf(request, automationId, run.id);
 			expect(steps.find((s) => s.node_id === update)).toBeUndefined();
 			expect(await statusOf(request, taskId)).toBe(current);
+		});
+
+		test("an approved review sets the task to the other status and other verdicts do not", async ({
+			request,
+		}) => {
+			const { taskId, current, target } = await taskAndTarget(request);
+			const automationId = await createAutomation(request);
+			const trigger = await node(
+				request,
+				automationId,
+				"trigger",
+				"git.pr_review_submitted",
+			);
+			const condition = await node(
+				request,
+				automationId,
+				"condition",
+				"git.pr_review_state",
+				{ expected_state: "approved" },
+			);
+			const update = await node(
+				request,
+				automationId,
+				"action",
+				"update_task",
+				{ update: { status_id: target } },
+			);
+			await edge(request, automationId, trigger, condition);
+			await edge(request, automationId, condition, update, "true");
+			await activate(request, automationId);
+			seedChangeRequest({ projectId, taskId, number: "11", state: "open" });
+			const event = {
+				project_id: projectId,
+				task_id: taskId,
+				number: "11",
+				reviewer: "ann",
+				review_commit_sha: "abc123",
+				head_sha: "abc123",
+			};
+
+			emitGitEvent("git.pr_review_submitted", {
+				...event,
+				review_state: "changes_requested",
+				text: "Please fix the login test.",
+			});
+			await expect
+				.poll(async () => (await runsOf(request, automationId)).length)
+				.toBe(1);
+			expect(await statusOf(request, taskId)).toBe(current);
+			const [rejected] = await runsOf(request, automationId);
+			expect(
+				(await stepsOf(request, automationId, rejected.id)).some(
+					(s) => s.node_id === update,
+				),
+			).toBeFalsy();
+
+			emitGitEvent("git.pr_review_submitted", {
+				...event,
+				review_state: "approved",
+				text: "LGTM",
+			});
+			await expect.poll(() => statusOf(request, taskId)).toBe(target);
+			await expect
+				.poll(async () => (await runsOf(request, automationId)).length)
+				.toBe(2);
+			const [approved] = await runsOf(request, automationId);
+			const steps = await stepsOf(request, automationId, approved.id);
+			expect(steps.find((s) => s.node_id === update)?.status).toBe("completed");
 		});
 
 		test("a new pull request runs its automation", async ({ request }) => {

@@ -1960,7 +1960,7 @@ func (w *walker) walkPluginCondition(ctx context.Context, node *automationdom.No
 		return
 	}
 
-	matched, input, err := w.consumer.evaluatePluginConditionAgainstTasks(ctx, w.projectID, node, tasks, cfg.MatchMode)
+	matched, input, err := w.consumer.evaluatePluginConditionAgainstTasks(ctx, w.projectID, node, tasks, cfg.MatchMode, w.eventVars)
 	if err != nil {
 		w.recordStep(ctx, node.ID, automationdom.RunStepFailed, input, nil, err.Error())
 		return
@@ -2488,7 +2488,7 @@ func (c *AutomationConsumer) runPluginAction(ctx context.Context, projectID uuid
 		return false, fmt.Errorf("unknown action type %q", node.Type)
 	}
 	idempotencyKey := fmt.Sprintf("%s:%s", runID, node.ID)
-	payload, _ := json.Marshal(pluginNodePayload(node.Type, node.Config, projectID, task, idempotencyKey))
+	payload, _ := json.Marshal(pluginNodePayload(node.Type, node.Config, projectID, task, idempotencyKey, nil))
 	resp, err := c.pluginRuntime.RunAction(ctx, pluginName, payload)
 	if err != nil {
 		return false, fmt.Errorf("plugin action %q: %w", node.Type, err)
@@ -2541,14 +2541,14 @@ func (c *AutomationConsumer) evaluatePluginCondition(ctx context.Context, node *
 // can't be considered satisfied either way. Returns the last dispatched
 // payload alongside the result, for the run step's audit trail — mirrors
 // evaluatePluginCondition's caller already recording its own input.
-func (c *AutomationConsumer) evaluatePluginConditionAgainstTasks(ctx context.Context, projectID uuid.UUID, node *automationdom.Node, tasks []*taskdom.Task, matchMode string) (bool, []byte, error) {
+func (c *AutomationConsumer) evaluatePluginConditionAgainstTasks(ctx context.Context, projectID uuid.UUID, node *automationdom.Node, tasks []*taskdom.Task, matchMode string, eventVars map[string]string) (bool, []byte, error) {
 	if len(tasks) == 0 {
 		return false, nil, nil
 	}
 	var lastInput []byte
 	requireAll := matchMode == "all"
 	for _, t := range tasks {
-		input, _ := json.Marshal(pluginNodePayload(node.Type, node.Config, projectID, t, ""))
+		input, _ := json.Marshal(pluginNodePayload(node.Type, node.Config, projectID, t, "", eventVars))
 		lastInput = input
 		matched, err := c.evaluatePluginCondition(ctx, node, input)
 		if err != nil {
@@ -2573,7 +2573,7 @@ func (c *AutomationConsumer) evaluatePluginConditionAgainstTasks(ctx context.Con
 // scope — see plugin-sdk-go's ConditionRequest.ProjectID/
 // ActionRequest.ProjectID), plus an idempotency key (RunAction only; empty
 // for EvaluateCondition since evaluation has no side effects to dedupe).
-func pluginNodePayload(nodeType string, config json.RawMessage, projectID uuid.UUID, task *taskdom.Task, idempotencyKey string) map[string]any {
+func pluginNodePayload(nodeType string, config json.RawMessage, projectID uuid.UUID, task *taskdom.Task, idempotencyKey string, eventVars map[string]string) map[string]any {
 	payload := map[string]any{
 		"node_type":  nodeType,
 		"config":     json.RawMessage(config),
@@ -2589,6 +2589,9 @@ func pluginNodePayload(nodeType string, config json.RawMessage, projectID uuid.U
 	}
 	if idempotencyKey != "" {
 		payload["idempotency_key"] = idempotencyKey
+	}
+	if len(eventVars) > 0 {
+		payload["event_vars"] = eventVars
 	}
 	return payload
 }

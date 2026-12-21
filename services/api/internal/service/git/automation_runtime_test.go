@@ -38,7 +38,7 @@ func TestAutomationRuntime_ServesGitNodesAndDefersTheRest(t *testing.T) {
 			t.Fatalf("%s must be a trigger fed by its own topic", ty)
 		}
 	}
-	if !rt.IsPluginCondition(ConditionPRState) || !rt.IsPluginAction(ActionMergePR) || !rt.IsPluginAction(ActionCommentPR) {
+	if !rt.IsPluginCondition(ConditionPRState) || !rt.IsPluginCondition(ConditionPRReviewState) || !rt.IsPluginAction(ActionMergePR) || !rt.IsPluginAction(ActionCommentPR) {
 		t.Fatal("git condition and actions must resolve")
 	}
 	if owner, ok := rt.ResolveAutomationAction(ActionMergePR); !ok || owner != AutomationOwner {

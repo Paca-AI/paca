@@ -542,18 +542,23 @@ type Addressed struct {
 
 // Event is a normalized webhook event. Text is untrusted.
 type Event struct {
-	ID        string        `json:"id"` // unique per delivery (and per fan-out item)
-	Kind      EventKind     `json:"kind"`
-	Action    string        `json:"action"`
-	Repo      RepoRef       `json:"repo"`
-	Subject   *EventSubject `json:"subject,omitempty"`
-	Actor     Actor         `json:"actor"`
-	Text      string        `json:"text,omitempty"`
-	Location  *Location     `json:"location,omitempty"`
-	Check     *CheckInfo    `json:"check,omitempty"`
-	Push      *PushInfo     `json:"push,omitempty"` // for EventPush
-	Label     string        `json:"label,omitempty"`
-	Addressed []Addressed   `json:"addressed,omitempty"`
+	ID      string        `json:"id"` // unique per delivery (and per fan-out item)
+	Kind    EventKind     `json:"kind"`
+	Action  string        `json:"action"`
+	Repo    RepoRef       `json:"repo"`
+	Subject *EventSubject `json:"subject,omitempty"`
+	Actor   Actor         `json:"actor"`
+	Text    string        `json:"text,omitempty"`
+	// ReviewState is the normalized verdict of an EventReview:
+	// approved, changes_requested, commented, dismissed or pending.
+	ReviewState string `json:"review_state,omitempty"`
+	// ReviewCommitSHA is the head commit the review was written against.
+	ReviewCommitSHA string      `json:"review_commit_sha,omitempty"`
+	Location        *Location   `json:"location,omitempty"`
+	Check           *CheckInfo  `json:"check,omitempty"`
+	Push            *PushInfo   `json:"push,omitempty"` // for EventPush
+	Label           string      `json:"label,omitempty"`
+	Addressed       []Addressed `json:"addressed,omitempty"`
 	// RawRef is a provider-private id for debugging; never shown to agents.
 	RawRef string `json:"raw_ref,omitempty"`
 }

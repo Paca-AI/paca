@@ -44,6 +44,9 @@ const (
 	// ConditionPRState compares the state of the task's newest pull/merge
 	// request with an expected one.
 	ConditionPRState = "git.pr_state"
+	// ConditionPRReviewState compares the submitted review's verdict on the
+	// triggering git.pr_review_submitted event.
+	ConditionPRReviewState = "git.pr_review_state"
 	// ConditionPRCI compares the CI result of the task's newest request.
 	ConditionPRCI = "git.pr_ci_status"
 	// ConditionPRDraft tells a draft request from one ready for review.
@@ -119,7 +122,7 @@ func (s *Service) emitTask(ctx context.Context, topic string, repo *gitdom.Repos
 func crFields(cr *gitdom.ChangeRequest) map[string]any {
 	return map[string]any{
 		"number": cr.Number, "title": cr.Title, "url": cr.URL, "state": cr.State,
-		"draft": cr.Draft, "head_ref": cr.HeadRef, "base_ref": cr.BaseRef, "author": cr.Author,
+		"draft": cr.Draft, "head_ref": cr.HeadRef, "head_sha": cr.HeadSHA, "base_ref": cr.BaseRef, "author": cr.Author,
 	}
 }
 
@@ -238,6 +241,8 @@ func AutomationNodeTypes() (triggers, conditions, actions []plugindom.Automation
 	conditions = []plugindom.AutomationNodeManifest{
 		{Type: ConditionPRState, Label: "Git: Pull Request State",
 			ConfigSchema: schema([]string{"expected_state"}, map[string]any{"expected_state": enumProp("Expected State", "open", "closed", "merged")})},
+		{Type: ConditionPRReviewState, Label: "Git: Pull Request Review State",
+			ConfigSchema: schema([]string{"expected_state"}, map[string]any{"expected_state": enumProp("Expected Review State", "approved", "changes_requested", "commented")})},
 		{Type: ConditionPRCI, Label: "Git: Pull Request CI Status",
 			ConfigSchema: schema([]string{"expected_status"}, map[string]any{"expected_status": enumProp("Expected CI Status", "passing", "failing", "pending", "none")})},
 		{Type: ConditionPRDraft, Label: "Git: Pull Request Draft",
@@ -266,10 +271,11 @@ func AutomationNodeTypes() (triggers, conditions, actions []plugindom.Automation
 // automationNode is the payload the engine sends a condition or action node
 // (the same shape it sends a plugin's).
 type automationNode struct {
-	NodeType       string          `json:"node_type"`
-	Config         json.RawMessage `json:"config"`
-	ProjectID      uuid.UUID       `json:"project_id"`
-	IdempotencyKey string          `json:"idempotency_key"`
+	NodeType       string            `json:"node_type"`
+	Config         json.RawMessage   `json:"config"`
+	ProjectID      uuid.UUID         `json:"project_id"`
+	IdempotencyKey string            `json:"idempotency_key"`
+	EventVars      map[string]string `json:"event_vars,omitempty"`
 	Task           struct {
 		ID uuid.UUID `json:"id"`
 	} `json:"task"`
@@ -319,7 +325,7 @@ func (s *Service) conditionMatches(ctx context.Context, n *automationNode) (bool
 		Branch         string `json:"branch"`
 	}
 	switch n.NodeType {
-	case ConditionPRState, ConditionPRCI, ConditionPRDraft, ConditionPRBase, ConditionHasPR:
+	case ConditionPRState, ConditionPRReviewState, ConditionPRCI, ConditionPRDraft, ConditionPRBase, ConditionHasPR:
 	default:
 		return false, fmt.Errorf("git automation: unknown condition %q", n.NodeType)
 	}
@@ -340,6 +346,8 @@ func (s *Service) conditionMatches(ctx context.Context, n *automationNode) (bool
 	switch n.NodeType {
 	case ConditionPRState:
 		return cfg.ExpectedState != "" && cr.State == cfg.ExpectedState, nil
+	case ConditionPRReviewState:
+		return cfg.ExpectedState != "" && n.EventVars["review_state"] == cfg.ExpectedState, nil
 	case ConditionPRDraft:
 		return (cfg.Expected == "draft" && cr.Draft) || (cfg.Expected == "ready" && !cr.Draft), nil
 	case ConditionPRBase:
@@ -644,6 +652,8 @@ func (s *Service) emitEventTriggers(ctx context.Context, repo *gitdom.Repository
 	case gitprovider.EventReview:
 		if ev.Action == "submitted" && human {
 			topic, extra["reviewer"], extra["text"] = TriggerPRReviewed, ev.Actor.Login, truncate(ev.Text, 2000)
+			extra["review_state"] = ev.ReviewState
+			extra["review_commit_sha"] = ev.ReviewCommitSHA
 		}
 	case gitprovider.EventComment:
 		if ev.Action == "created" && human {
