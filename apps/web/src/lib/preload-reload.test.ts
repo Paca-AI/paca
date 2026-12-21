@@ -44,6 +44,12 @@ describe("installPreloadErrorReload", () => {
 		expect(reload).not.toHaveBeenCalled();
 	});
 
+	it("does not reload after pagehide, where beforeunload never fired", () => {
+		window.dispatchEvent(new Event("pagehide"));
+		failChunk();
+		expect(reload).not.toHaveBeenCalled();
+	});
+
 	it("reloads again if the page was never left after all", () => {
 		window.dispatchEvent(new Event("beforeunload"));
 		vi.advanceTimersByTime(11_000);

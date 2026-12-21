@@ -1,3 +1,4 @@
+// spec: features/ui/navigate-while-loading.feature
 // seed: tests/seed.spec.ts
 //
 // Leaving the page while a lazy chunk is still loading makes Safari and Firefox

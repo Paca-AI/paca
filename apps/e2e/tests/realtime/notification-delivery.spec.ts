@@ -134,11 +134,25 @@ test.describe("a notification the browser was not there to hear", () => {
 
 		// Swallow the one announcement; everything else passes through.
 		let swallowed = 0;
-		// When the newest socket got in; unset while it is still connecting.
+		// When the newest socket got in; unset while it is connecting or closed.
 		let connectedAt: number | undefined;
+		let newest = 0;
 		await page.routeWebSocket(/\/ws\/socket\.io/, (ws) => {
+			const id = ++newest;
 			connectedAt = undefined;
+			const closed = () => {
+				if (id === newest) connectedAt = undefined;
+			};
 			const server = ws.connectToServer();
+			// A close handler replaces Playwright's forwarding, so pass it on.
+			ws.onClose((code, reason) => {
+				closed();
+				server.close({ code, reason });
+			});
+			server.onClose((code, reason) => {
+				closed();
+				ws.close({ code, reason });
+			});
 			ws.onMessage((message) => server.send(message));
 			server.onMessage((message) => {
 				// Socket.IO's CONNECT ack ("40"): the server has let the socket in and

@@ -1,6 +1,6 @@
 const RELOAD_KEY = "paca:preload-error-reload-at";
 const RELOAD_COOLDOWN_MS = 60_000;
-// How long after "beforeunload" the page still counts as leaving. The leave can
+// How long after starting to leave the page still counts as leaving. The leave can
 // be called off (an unsaved-changes prompt), so it cannot count forever.
 const LEAVING_MS = 10_000;
 
@@ -16,9 +16,13 @@ const LEAVING_MS = 10_000;
  */
 export function installPreloadErrorReload(): void {
 	let leftAt = Number.NEGATIVE_INFINITY;
-	window.addEventListener("beforeunload", () => {
+	const leaving = () => {
 		leftAt = Date.now();
-	});
+	};
+	// "beforeunload" comes first, but iOS Safari does not fire it; "pagehide"
+	// covers it, and a navigation slow enough to outlast LEAVING_MS.
+	window.addEventListener("beforeunload", leaving);
+	window.addEventListener("pagehide", leaving);
 	window.addEventListener("vite:preloadError", (event) => {
 		if (Date.now() - leftAt < LEAVING_MS) return;
 		try {

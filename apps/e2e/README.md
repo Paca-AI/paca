@@ -163,7 +163,7 @@ Playwright-BDD adapter is wired in.
 | `realtime/` | `event-authorization`, `iam-changes`, `token-lifecycle`, `live-updates-ui`, `sync-protocol` |
 | `security/` | `login` |
 | `session/` | `management` |
-| `ui/` | `sidebar` |
+| `ui/` | `sidebar`, `navigate-while-loading` |
 | `ux/` | `login` |
 | `validation/` | `form` |
 

@@ -61,10 +61,12 @@ const PREVIOUS_STEP_MARGIN_SECONDS = 10;
  */
 export async function freshCode(secret: string): Promise<string> {
 	for (;;) {
-		const now = currentStep();
+		// One reading of the clock, so both values describe the same step.
+		const seconds = Date.now() / 1000;
+		const now = Math.floor(seconds / PERIOD_SECONDS);
 		// The previous step stops being accepted when this one ends, so hand it
 		// out only while there is time for the code to reach the server.
-		const left = PERIOD_SECONDS - ((Date.now() / 1000) % PERIOD_SECONDS);
+		const left = PERIOD_SECONDS - (seconds % PERIOD_SECONDS);
 		const oldest = left > PREVIOUS_STEP_MARGIN_SECONDS ? now - 1 : now;
 		const next = Math.max((lastStep.get(secret) ?? 0) + 1, oldest);
 		if (next <= now + 1) {
