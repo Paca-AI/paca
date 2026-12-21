@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +21,52 @@ import (
 	"github.com/Paca-AI/agent-runner/internal/executor"
 	"github.com/Paca-AI/agent-runner/internal/registry"
 )
+
+func TestRunConversationHeartbeat_TouchesUntilCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var calls atomic.Int32
+	touched := make(chan struct{}, 1)
+	loopErr := make(chan error, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runConversationHeartbeat(ctx, 5*time.Millisecond, func(context.Context) error {
+			calls.Add(1)
+			select {
+			case touched <- struct{}{}:
+			default:
+			}
+			return context.Canceled
+		}, func(err error) {
+			select {
+			case loopErr <- err:
+			default:
+			}
+		})
+	}()
+	select {
+	case <-touched:
+	case <-time.After(time.Second):
+		t.Fatal("heartbeat never touched the conversation")
+	}
+	select {
+	case <-loopErr:
+	case <-time.After(time.Second):
+		t.Fatal("heartbeat error callback was not invoked")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("heartbeat loop did not stop after cancellation")
+	}
+	stoppedAt := calls.Load()
+	time.Sleep(20 * time.Millisecond)
+	if got := calls.Load(); got != stoppedAt {
+		t.Fatalf("heartbeat touched %d more times after cancellation", got-stoppedAt)
+	}
+}
 
 // TestResumeLock_ClosesTheHandleVsTeardownRace is a regression test for the
 // race flagged in review between Handle's "Register with InFlight, then

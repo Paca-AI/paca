@@ -153,7 +153,8 @@ func run(log *slog.Logger) error {
 		Log:                   log,
 	}
 
-	consumer := messaging.NewConsumer(redisClient, settings.WorkerConcurrency, h.Handle, h.HandleControl, log)
+	consumer := messaging.NewConsumer(redisClient, settings.WorkerConcurrency, h.Handle, h.HandleControl, log).
+		WithHeartbeat(h.StartConversationHeartbeat)
 
 	acpServer := &acpbridge.Server{
 		Registry:              acpRegistry,
@@ -198,6 +199,7 @@ func run(log *slog.Logger) error {
 	// doc comment for why blocking here used to be a crash-loop risk.
 	go reconcileEnvironmentsOnStartup(ctx, envRepo, encryptor, acpServer, settings.MCPDevSourceDir, log)
 	go reconcileRunningConversationsOnStartup(ctx, convRepo, sandboxBackend, publisher, log)
+	go reapStaleEnvironmentConversations(ctx, convRepo, publisher, log)
 	go reapIdleChatSandboxes(ctx, h, chatSandboxes, inFlight, settings.ChatSandboxIdleTimeout, log)
 	go reapIdleProviderCLIClients(ctx, h, providerCLIEnvClients, inFlight, settings.ChatSandboxIdleTimeout, log)
 	go reapIdleEnvironments(ctx, envRepo, sandboxBackend, log)
@@ -748,6 +750,13 @@ func reconcileOneEnvironment(
 // the shortest agents.timeout_minutes (30) a real turn can run for.
 const reconcileConversationGrace = 5 * time.Minute
 
+// conversationReconcileInterval is how often the background environment
+// conversation reaper rechecks running rows that were still inside the
+// grace window at startup (or whose process died later). Matches the
+// handler heartbeat interval so a stale row is noticed promptly after its
+// heartbeat stops.
+const conversationReconcileInterval = 1 * time.Minute
+
 // orphanedConversationMessage is what a reconciled row's error_message says.
 // Named rather than inlined so the "why" stays legible in the UI, which shows
 // this column verbatim.
@@ -801,64 +810,146 @@ func reconcileRunningConversationsOnStartup(
 	}
 
 	now := time.Now()
+	staleBefore := now.Add(-reconcileConversationGrace)
 	reaped := 0
 	for _, conv := range convs {
 		if !shouldReapRunningConversation(conv, live, now) {
 			continue
 		}
-		failed, err := convRepo.FailIfNotTerminal(ctx, conv.ID, orphanedConversationMessage, agent.InterruptOrphaned)
-		if err != nil {
-			log.Warn("agent-runner: failed to mark orphaned conversation failed", "conversation_id", conv.ID, "error", err)
-			continue
+		if failOrphanedRunningConversation(ctx, convRepo, publisher, log, conv, staleBefore) {
+			reaped++
 		}
-		if !failed {
-			continue // reached a real terminal status concurrently — leave it
-		}
-		reaped++
-		projectID, ownerAccountID, err := convRepo.GetConversationRealtimeContext(ctx, conv.ID)
-		if err != nil {
-			log.Warn("agent-runner: failed to resolve realtime context for orphaned conversation", "conversation_id", conv.ID, "error", err)
-		} else if err := publisher.PublishRealtime(ctx, projectID, conv.ID, "agent.conversation.failed", nil, ownerAccountID); err != nil {
-			log.Warn("agent-runner: failed to publish realtime status for orphaned conversation", "conversation_id", conv.ID, "error", err)
-		}
-		if err := publisher.PublishConversationStatus(ctx, conv.ID, "failed"); err != nil {
-			log.Warn("agent-runner: failed to publish conversation status for orphaned conversation", "conversation_id", conv.ID, "error", err)
-		}
-		log.Info("agent-runner: failed an orphaned running conversation left by a previous process",
-			"conversation_id", conv.ID, "agent_id", conv.AgentID, "untouched_since", conv.UpdatedAt)
 	}
 	if reaped > 0 {
 		log.Info("agent-runner: startup reconciliation cleared orphaned running conversations", "count", reaped)
 	}
 }
 
-// shouldReapRunningConversation decides whether conv is a leftover rather than
-// a turn someone is running right now — a pure function of the row, the
-// backend's live set and the clock so every branch is unit-tested
-// (main_test.go) without a database or a sandbox backend.
-//
-// Three reasons to leave a row alone, in the order they cost the least to
-// check:
-//   - not an llm-type agent: an acp turn runs in the operator's own daemon and
-//     a provider_cli turn inside a static environment, so neither owns a
-//     per-conversation sandbox this set could ever contain — reaping them on
-//     "no sandbox listed" would kill live turns.
-//   - environment-backed: the turn is running in that environment's Pod, whose
-//     lifecycle reconcileEnvironmentsOnStartup owns, not this pass.
-//   - within reconcileConversationGrace: a dispatch that has just marked the
-//     row "running" may not have its sandbox visible yet.
-//
-// Everything else that is absent from live is an orphan, whatever killed the
-// process that owned it.
-func shouldReapRunningConversation(conv postgres.RunningConversation, live map[string]struct{}, now time.Time) bool {
-	if conv.AgentType != agent.AgentTypeLLM {
+// failOrphanedRunningConversation marks conv failed only if it is still
+// running and its heartbeat-persisted updated_at is older than staleBefore,
+// publishes the same realtime and durable terminal-status notifications
+// handler.publishTerminalStatus does, and reports whether this call won the
+// race. The durable status lets services/api's AgentQueueConsumer advance
+// the agent/folder queue and release the slot.
+func failOrphanedRunningConversation(
+	ctx context.Context,
+	convRepo *postgres.ConversationRepository,
+	publisher *messaging.Publisher,
+	log *slog.Logger,
+	conv postgres.RunningConversation,
+	staleBefore time.Time,
+) bool {
+	failed, err := convRepo.FailStaleRunningConversation(ctx, conv.ID, staleBefore, orphanedConversationMessage, agent.InterruptOrphaned)
+	if err != nil {
+		log.Warn("agent-runner: failed to mark orphaned conversation failed", "conversation_id", conv.ID, "error", err)
 		return false
 	}
-	if conv.Environment.Valid {
+	if !failed {
+		return false // reached a real terminal status concurrently — leave it
+	}
+	projectID, ownerAccountID, err := convRepo.GetConversationRealtimeContext(ctx, conv.ID)
+	if err != nil {
+		log.Warn("agent-runner: failed to resolve realtime context for orphaned conversation", "conversation_id", conv.ID, "error", err)
+	} else if err := publisher.PublishRealtime(ctx, projectID, conv.ID, "agent.conversation.failed", nil, ownerAccountID); err != nil {
+		log.Warn("agent-runner: failed to publish realtime status for orphaned conversation", "conversation_id", conv.ID, "error", err)
+	}
+	if err := publisher.PublishConversationStatus(ctx, conv.ID, "failed"); err != nil {
+		log.Warn("agent-runner: failed to publish conversation status for orphaned conversation", "conversation_id", conv.ID, "error", err)
+	}
+	log.Info("agent-runner: failed an orphaned running conversation",
+		"conversation_id", conv.ID, "agent_id", conv.AgentID, "untouched_since", conv.UpdatedAt)
+	return true
+}
+
+// reapStaleEnvironmentConversations periodically catches environment-backed
+// runner-executed conversations whose heartbeat stopped. A live trigger keeps
+// updated_at fresh from the moment the consumer reads it; once its process
+// dies the row ages past reconcileConversationGrace and is failed here. The
+// periodic pass (not startup) owns environment-backed rows so an undispatched
+// trigger waiting in the stream can first be read and heartbeated.
+func reapStaleEnvironmentConversations(
+	ctx context.Context,
+	convRepo *postgres.ConversationRepository,
+	publisher *messaging.Publisher,
+	log *slog.Logger,
+) {
+	ticker := time.NewTicker(conversationReconcileInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			reapStaleEnvironmentConversationsOnce(ctx, convRepo, publisher, log, now)
+		}
+	}
+}
+
+// reapStaleEnvironmentConversationsOnce runs one periodic reconciliation pass.
+func reapStaleEnvironmentConversationsOnce(
+	ctx context.Context,
+	convRepo *postgres.ConversationRepository,
+	publisher *messaging.Publisher,
+	log *slog.Logger,
+	now time.Time,
+) {
+	convs, err := convRepo.ListRunningConversations(ctx)
+	if err != nil {
+		log.Warn("agent-runner: failed to list running conversations for environment reconciliation", "error", err)
+		return
+	}
+	staleBefore := now.Add(-reconcileConversationGrace)
+	reaped := 0
+	for _, conv := range convs {
+		if !shouldReapStaleEnvironmentConversation(conv, now) {
+			continue
+		}
+		if failOrphanedRunningConversation(ctx, convRepo, publisher, log, conv, staleBefore) {
+			reaped++
+		}
+	}
+	if reaped > 0 {
+		log.Info("agent-runner: periodic reconciliation cleared orphaned environment-backed conversations", "count", reaped)
+	}
+}
+
+// shouldReapRunningConversation decides whether conv is an ephemeral-sandbox
+// leftover rather than a turn someone is running right now — a pure function
+// of the row, the backend's live set and the clock so every branch is
+// unit-tested (main_test.go) without a database or a sandbox backend.
+//
+// Two reasons to leave a row alone, in the order they cost the least to
+// check:
+//   - not a runner-executed agent (llm or provider_cli): an acp turn runs in
+//     the operator's own daemon, not a sandbox this process can list.
+//   - live sandbox, or within reconcileConversationGrace: a dispatch that has
+//     just marked the row "running" may not have its sandbox visible yet.
+//
+// Environment-backed rows are deliberately left to the periodic pass: an
+// API-dispatched trigger can sit unread in the stream during a runner outage,
+// so a startup pass could mistake it for an orphan before the consumer reads
+// it and starts its heartbeat. Everything absent from live for ephemeral
+// runner-owned turns is an orphan, whatever killed the process that owned it.
+func shouldReapRunningConversation(conv postgres.RunningConversation, live map[string]struct{}, now time.Time) bool {
+	if !isRunnerOwnedAgentType(conv.AgentType) || conv.Environment.Valid {
 		return false
 	}
 	if _, ok := live[conv.ID.String()]; ok {
 		return false
 	}
 	return now.Sub(conv.UpdatedAt) > reconcileConversationGrace
+}
+
+// shouldReapStaleEnvironmentConversation is the periodic reaper's filter:
+// environment-backed runner-executed rows (llm or provider_cli) whose
+// heartbeat has stopped for longer than reconcileConversationGrace.
+func shouldReapStaleEnvironmentConversation(conv postgres.RunningConversation, now time.Time) bool {
+	if !isRunnerOwnedAgentType(conv.AgentType) || !conv.Environment.Valid {
+		return false
+	}
+	return now.Sub(conv.UpdatedAt) > reconcileConversationGrace
+}
+
+func isRunnerOwnedAgentType(agentType string) bool {
+	return agentType == agent.AgentTypeLLM || agentType == agent.AgentTypeProviderCLI
 }
