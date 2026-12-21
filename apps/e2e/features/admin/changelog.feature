@@ -49,6 +49,12 @@ Feature: Changelog
       And "@nkh0x01" should be a link to "https://github.com/nkh0x01"
       And the username link color should differ from the PR link color
 
+    Scenario: Release notes handle URL and mention edge cases
+      Given a release note contains uppercase schemes, trailing punctuation, balanced parentheses, an angle-bracket autolink, an email, a package scope and a code-span mention
+      When the user navigates to the Changelog page
+      Then each URL should link to the URL without surrounding punctuation or angle brackets
+      And the email, package scope and code-span mention should remain plain text
+
     Scenario: A release card shows its publish date and a link to the release
       When the user navigates to the Changelog page
       Then the "Paca 1.2.0" card should display the publish date "Mar 4, 2026"

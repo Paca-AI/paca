@@ -196,6 +196,46 @@ test.describe("Changelog release list", () => {
 		expect(prColor).not.toBe(userColor);
 	});
 
+	test("Release notes handle URL and mention edge cases", async ({ page }) => {
+		await stubReleases(page, [
+			{
+				...RELEASE_CURRENT,
+				body: [
+					"Upper HTTPS://example.com/upper and trailing https://example.com/trail.",
+					"Balanced https://example.com/Foo_(bar) and possessive https://example.com/possessive's and star https://example.com/star*.",
+					"<https://example.com/angle>",
+					"mail foo@bar.com and scope @scope/name and `@inCode`",
+				].join("\n"),
+			},
+		]);
+		await openChangelog(page);
+
+		const card = releaseCard(page, "Paca 1.2.0");
+		await expect(
+			card.getByRole("link", { name: "HTTPS://example.com/upper" }),
+		).toHaveAttribute("href", /^https:\/\/example\.com\/upper$/i);
+		await expect(
+			card.getByRole("link", { name: "https://example.com/trail" }),
+		).toHaveAttribute("href", "https://example.com/trail");
+		await expect(
+			card.getByRole("link", { name: "https://example.com/Foo_(bar)" }),
+		).toHaveAttribute("href", "https://example.com/Foo_(bar)");
+		await expect(
+			card.getByRole("link", { name: "https://example.com/possessive" }),
+		).toHaveAttribute("href", "https://example.com/possessive");
+		await expect(
+			card.getByRole("link", { name: "https://example.com/star" }),
+		).toHaveAttribute("href", "https://example.com/star");
+		await expect(
+			card.getByRole("link", { name: "https://example.com/angle" }),
+		).toHaveAttribute("href", "https://example.com/angle");
+		await expect(card.getByText("<https://example.com/angle>")).toHaveCount(0);
+		await expect(
+			card.getByRole("link", { name: /bar\.com|scope|inCode/ }),
+		).toHaveCount(0);
+		await expect(card.locator("code")).toHaveText("@inCode");
+	});
+
 	test("Release notes render headings, bullet lists, bold, inline code and links", async ({
 		page,
 	}) => {

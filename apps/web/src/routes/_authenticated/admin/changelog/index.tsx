@@ -41,7 +41,8 @@ const INLINE_PATTERN_SOURCE = [
 	"\\*\\*(?<bold>[^*]+)\\*\\*",
 	"`(?<code>[^`]+)`",
 	"\\[(?<linkText>[^\\]]+)\\]\\((?<linkUrl>[^)]+)\\)",
-	"(?<url>https?://[^\\s<>()]+)",
+	"<(?<angleUrl>https?://[^>\\s]+)>",
+	"(?<url>https?://[^\\s<>'\"`*]+)",
 	"(?<![\\w/])@(?<username>[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)(?![\\w/])",
 ].join("|");
 
@@ -52,9 +53,44 @@ const PR_LINK_CLASS =
 
 const USER_LINK_CLASS = "font-medium text-info hover:underline";
 
+const TRAILING_URL_PUNCTUATION = /[.,;:!?'"*]+$/;
+
+// Trim sentence punctuation and unbalanced closing brackets from a bare URL.
+function trimUrl(raw: string): string {
+	let url = raw.replace(TRAILING_URL_PUNCTUATION, "");
+	while (url.length > 1) {
+		const last = url[url.length - 1];
+		if (last !== ")" && last !== "]") break;
+		const opener = last === ")" ? "(" : "[";
+		const opens = url.split(opener).length - 1;
+		const closes = url.split(last).length - 1;
+		if (closes <= opens) break;
+		url = url.slice(0, -1).replace(TRAILING_URL_PUNCTUATION, "");
+	}
+	return url;
+}
+
+function externalLink(href: string, label: string, key: number): ReactNode {
+	return (
+		<a
+			key={key}
+			href={href}
+			target="_blank"
+			rel="noopener noreferrer"
+			className={
+				PR_URL_PATTERN.test(href)
+					? PR_LINK_CLASS
+					: "text-primary hover:underline"
+			}
+		>
+			{label}
+		</a>
+	);
+}
+
 function renderInline(text: string): ReactNode[] {
 	const nodes: ReactNode[] = [];
-	const regex = new RegExp(INLINE_PATTERN_SOURCE, "g");
+	const regex = new RegExp(INLINE_PATTERN_SOURCE, "gi");
 	let last = 0;
 	let key = 0;
 	let m: RegExpExecArray | null = regex.exec(text);
@@ -74,48 +110,21 @@ function renderInline(text: string): ReactNode[] {
 			);
 		} else if (groups.linkText !== undefined) {
 			const href = safeHref(groups.linkUrl ?? "");
-			if (href) {
-				nodes.push(
-					<a
-						key={key++}
-						href={href}
-						target="_blank"
-						rel="noopener noreferrer"
-						className={
-							PR_URL_PATTERN.test(href)
-								? PR_LINK_CLASS
-								: "text-primary hover:underline"
-						}
-					>
-						{groups.linkText}
-					</a>,
-				);
-			} else {
-				nodes.push(groups.linkText);
-			}
+			nodes.push(
+				href ? externalLink(href, groups.linkText, key++) : groups.linkText,
+			);
+		} else if (groups.angleUrl !== undefined) {
+			const href = safeHref(groups.angleUrl);
+			nodes.push(
+				href
+					? externalLink(href, groups.angleUrl, key++)
+					: `<${groups.angleUrl}>`,
+			);
 		} else if (groups.url !== undefined) {
-			const url = groups.url.replace(/[.,;:!?]+$/, "");
+			const url = trimUrl(groups.url);
 			const trailing = groups.url.slice(url.length);
 			const href = safeHref(url);
-			if (href) {
-				nodes.push(
-					<a
-						key={key++}
-						href={href}
-						target="_blank"
-						rel="noopener noreferrer"
-						className={
-							PR_URL_PATTERN.test(href)
-								? PR_LINK_CLASS
-								: "text-primary hover:underline"
-						}
-					>
-						{url}
-					</a>,
-				);
-			} else {
-				nodes.push(url);
-			}
+			nodes.push(href ? externalLink(href, url, key++) : url);
 			if (trailing) nodes.push(trailing);
 		} else if (groups.username !== undefined) {
 			nodes.push(
