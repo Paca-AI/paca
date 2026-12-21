@@ -185,6 +185,22 @@ func (h *PluginHandler) InstallMarketplacePlugin(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// Refuse a plugin that is already installed before any download.
+	// Install writes over the live plugin's folders, and the cleanup below
+	// deletes every file under the plugin's name. A repeated request (a
+	// double click, a retry, a second tab) would otherwise leave the
+	// existing plugin registered with no files. Upgrades go through
+	// UpgradeMarketplacePlugin.
+	installed, err := h.svc.ListPlugins(r.Context())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if pluginNamed(installed, req.Name) {
+		presenter.Error(w, r, apierr.New(apierr.CodePluginNameTaken, "plugin is already installed"))
+		return
+	}
+
 	entry, err := h.marketplace.FindPlugin(r.Context(), req.Name)
 	if err != nil {
 		if err == pluginrt.ErrMarketplacePluginNotFound {
@@ -224,6 +240,13 @@ func (h *PluginHandler) InstallMarketplacePlugin(w http.ResponseWriter, r *http.
 		Enabled:  enabled,
 	})
 	if err != nil {
+		if h.isRegistered(r, pluginName) {
+			// A concurrent install of the same plugin registered it after
+			// the check above (it then fails here on the plugin's IAM
+			// actions or its unique name). The files now belong to that
+			// install, so leave them in place.
+			success = true
+		}
 		presenter.Error(w, r, err)
 		return
 	}
@@ -235,6 +258,22 @@ func (h *PluginHandler) InstallMarketplacePlugin(w http.ResponseWriter, r *http.
 
 	success = true
 	presenter.Created(w, r, dto.PluginResponseFromEntity(pl))
+}
+
+func pluginNamed(plugins []*plugindom.Plugin, name string) bool {
+	for _, p := range plugins {
+		if p.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// isRegistered reports whether a plugin with this name is in the registry.
+// A lookup error counts as not registered.
+func (h *PluginHandler) isRegistered(r *http.Request, name string) bool {
+	plugins, err := h.svc.ListPlugins(r.Context())
+	return err == nil && pluginNamed(plugins, name)
 }
 
 // UpdatePlugin handles PATCH /api/v1/admin/plugins/:pluginId.
