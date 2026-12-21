@@ -53,6 +53,27 @@ func (r *ConversationRepository) TouchRunningConversation(ctx context.Context, i
 	return nil
 }
 
+// StopRunningConversation transitions a still-running conversation to
+// stopped and clears its prior error/interrupt fields. Returns false when a
+// concurrent terminal writer (for example the Git timeout cleanup marking it
+// failed) already owns the row, so the handler does not overwrite it or
+// publish a contradictory second terminal status.
+func (r *ConversationRepository) StopRunningConversation(ctx context.Context, id uuid.UUID) (bool, error) {
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE agent_conversations
+		SET status = 'stopped', error_message = NULL, interrupt_reason = NULL, updated_at = now()
+		WHERE id = $1 AND status = 'running' AND deleted_at IS NULL
+	`, id)
+	if err != nil {
+		return false, fmt.Errorf("postgres: stop running conversation %s: %w", id, err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("postgres: stop running conversation %s: rows affected: %w", id, err)
+	}
+	return n == 1, nil
+}
+
 // UpdateStatusInterrupted is UpdateStatus for a turn that ended without
 // completing: it also records why, as one of the agent.Interrupt* values
 // (stored in interrupt_reason). An empty interruptReason stores NULL.
@@ -123,6 +144,26 @@ func (r *ConversationRepository) FailIfNotTerminal(ctx context.Context, id uuid.
 	n, err := result.RowsAffected()
 	if err != nil {
 		return false, fmt.Errorf("postgres: fail-if-not-terminal conversation %s: rows affected: %w", id, err)
+	}
+	return n == 1, nil
+}
+
+// FailStaleRunningConversation atomically fails a running conversation only
+// when its heartbeat-persisted updated_at is still older than updatedBefore.
+// The timestamp predicate re-checks liveness at the UPDATE itself, so a
+// heartbeat landing after reconciliation's snapshot still protects the row.
+func (r *ConversationRepository) FailStaleRunningConversation(ctx context.Context, id uuid.UUID, updatedBefore time.Time, errorMessage, interruptReason string) (bool, error) {
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE agent_conversations
+		SET status = 'failed', error_message = $1, interrupt_reason = NULLIF($2, ''), updated_at = now()
+		WHERE id = $3 AND status = 'running' AND deleted_at IS NULL AND updated_at < $4
+	`, errorMessage, interruptReason, id, updatedBefore)
+	if err != nil {
+		return false, fmt.Errorf("postgres: fail-stale-running conversation %s: %w", id, err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("postgres: fail-stale-running conversation %s: rows affected: %w", id, err)
 	}
 	return n == 1, nil
 }

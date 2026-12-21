@@ -25,12 +25,12 @@ func TestShouldReapRunningConversation(t *testing.T) {
 		live map[string]struct{}
 		want bool
 	}{
-		"orphaned llm sandbox":        {conv: base, live: map[string]struct{}{}, want: true},
-		"live sandbox":                {conv: base, live: map[string]struct{}{id.String(): {}}, want: false},
-		"recent dispatch grace":       {conv: postgres.RunningConversation{ID: id, AgentType: agent.AgentTypeLLM, UpdatedAt: fresh}, live: map[string]struct{}{}, want: false},
-		"orphaned environment-backed": {conv: postgres.RunningConversation{ID: id, AgentType: agent.AgentTypeLLM, Environment: uuid.NullUUID{UUID: uuid.New(), Valid: true}, UpdatedAt: old}, live: map[string]struct{}{}, want: true},
-		"live environment heartbeat":  {conv: postgres.RunningConversation{ID: id, AgentType: agent.AgentTypeLLM, Environment: uuid.NullUUID{UUID: uuid.New(), Valid: true}, UpdatedAt: fresh}, live: map[string]struct{}{}, want: false},
-		"ACP agent":                   {conv: postgres.RunningConversation{ID: id, AgentType: "acp", UpdatedAt: old}, live: map[string]struct{}{}, want: false},
+		"orphaned llm sandbox":                     {conv: base, live: map[string]struct{}{}, want: true},
+		"live sandbox":                             {conv: base, live: map[string]struct{}{id.String(): {}}, want: false},
+		"recent dispatch grace":                    {conv: postgres.RunningConversation{ID: id, AgentType: agent.AgentTypeLLM, UpdatedAt: fresh}, live: map[string]struct{}{}, want: false},
+		"environment-backed left to periodic pass": {conv: postgres.RunningConversation{ID: id, AgentType: agent.AgentTypeLLM, Environment: uuid.NullUUID{UUID: uuid.New(), Valid: true}, UpdatedAt: old}, live: map[string]struct{}{}, want: false},
+		"orphaned provider_cli sandbox":            {conv: postgres.RunningConversation{ID: id, AgentType: agent.AgentTypeProviderCLI, UpdatedAt: old}, live: map[string]struct{}{}, want: true},
+		"ACP agent":                                {conv: postgres.RunningConversation{ID: id, AgentType: "acp", UpdatedAt: old}, live: map[string]struct{}{}, want: false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := shouldReapRunningConversation(tc.conv, tc.live, now); got != tc.want {
@@ -49,9 +49,10 @@ func TestShouldReapStaleEnvironmentConversation(t *testing.T) {
 		want bool
 	}{
 		"stale environment-backed":       {conv: postgres.RunningConversation{AgentType: agent.AgentTypeLLM, Environment: uuid.NullUUID{UUID: uuid.New(), Valid: true}, UpdatedAt: old}, want: true},
+		"stale provider_cli environment": {conv: postgres.RunningConversation{AgentType: agent.AgentTypeProviderCLI, Environment: uuid.NullUUID{UUID: uuid.New(), Valid: true}, UpdatedAt: old}, want: true},
 		"fresh environment-backed":       {conv: postgres.RunningConversation{AgentType: agent.AgentTypeLLM, Environment: uuid.NullUUID{UUID: uuid.New(), Valid: true}, UpdatedAt: fresh}, want: false},
 		"stale without environment":      {conv: postgres.RunningConversation{AgentType: agent.AgentTypeLLM, UpdatedAt: old}, want: false},
-		"stale non-llm with environment": {conv: postgres.RunningConversation{AgentType: "acp", Environment: uuid.NullUUID{UUID: uuid.New(), Valid: true}, UpdatedAt: old}, want: false},
+		"stale acp with environment":     {conv: postgres.RunningConversation{AgentType: "acp", Environment: uuid.NullUUID{UUID: uuid.New(), Valid: true}, UpdatedAt: old}, want: false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := shouldReapStaleEnvironmentConversation(tc.conv, now); got != tc.want {

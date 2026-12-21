@@ -69,18 +69,17 @@ func TestReconcileOrphanRealtimeRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name                                 string
-		project, actor, session, environment any
-		private                              bool
+		name                    string
+		project, actor, session any
+		private                 bool
 	}{
-		{"global", nil, owner, nil, nil, true},
-		{"private project", project, nil, session, nil, true},
-		{"shared project", project, nil, nil, nil, false},
-		{"environment-backed", nil, owner, nil, uuid.New(), true},
+		{"global", nil, owner, nil, true},
+		{"private project", project, nil, session, true},
+		{"shared project", project, nil, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			id := uuid.New()
-			_, err := db.Exec(`INSERT INTO agent_conversations (id, agent_id, project_id, updated_at, status, actor_account_id, chat_session_id, environment_id) VALUES ($1, $2, $3, $4, 'running', $5, $6, $7)`, id, agentID, tc.project, time.Now().Add(-2*reconcileConversationGrace), tc.actor, tc.session, tc.environment)
+			_, err := db.Exec(`INSERT INTO agent_conversations (id, agent_id, project_id, updated_at, status, actor_account_id, chat_session_id) VALUES ($1, $2, $3, $4, 'running', $5, $6)`, id, agentID, tc.project, time.Now().Add(-2*reconcileConversationGrace), tc.actor, tc.session)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -122,6 +121,39 @@ func TestReconcileOrphanRealtimeRouting(t *testing.T) {
 			}
 		})
 	}
+	t.Run("periodic reconciliation reaps environment-backed row", func(t *testing.T) {
+		id, envID := uuid.New(), uuid.New()
+		_, err := db.Exec(`INSERT INTO agent_conversations (id, agent_id, updated_at, status, actor_account_id, environment_id) VALUES ($1, $2, $3, 'running', $4, $5)`, id, agentID, time.Now().Add(-2*reconcileConversationGrace), owner, envID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reapStaleEnvironmentConversationsOnce(ctx, repo, messaging.NewPublisher(client), slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now())
+		wait, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		msg, err := sub.ReceiveMessage(wait)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var event struct {
+			Type    string         `json:"type"`
+			Payload map[string]any `json:"payload"`
+		}
+		if err := json.Unmarshal([]byte(msg.Payload), &event); err != nil {
+			t.Fatal(err)
+		}
+		if event.Type != "agent.conversation.failed" || event.Payload["conversation_id"] != id.String() {
+			t.Fatalf("unexpected event: %s", msg.Payload)
+		}
+		var status string
+		if err := db.Get(&status, `SELECT status FROM agent_conversations WHERE id = $1`, id); err != nil || status != "failed" {
+			t.Fatalf("status = %q, err = %v", status, err)
+		}
+		entries, err := client.XRange(ctx, messaging.StreamAgentConversationStatus, "-", "+").Result()
+		if err != nil || len(entries) == 0 || entries[len(entries)-1].Values["conversation_id"] != id.String() || entries[len(entries)-1].Values["status"] != "failed" {
+			t.Fatalf("status stream = %v, err = %v", entries, err)
+		}
+	})
+
 	t.Run("lookup failure still publishes terminal status", func(t *testing.T) {
 		id := uuid.New()
 		if _, err := db.Exec(`INSERT INTO agent_conversations (id, agent_id, updated_at, status) VALUES ($1, $2, $3, 'running')`, id, agentID, time.Now().Add(-2*reconcileConversationGrace)); err != nil {

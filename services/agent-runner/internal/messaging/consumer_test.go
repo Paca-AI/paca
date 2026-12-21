@@ -123,6 +123,69 @@ func TestConsumer_RoutesControlAndTriggerMessagesSeparately(t *testing.T) {
 	}
 }
 
+func TestConsumer_HeartbeatsTriggerBeforeHandlerAndStopsAfter(t *testing.T) {
+	client, cleanup := newTestRedisClient(t)
+	defer cleanup()
+
+	convID := uuid.New()
+	heartbeatStarted := make(chan uuid.UUID, 1)
+	heartbeatStopped := make(chan struct{}, 1)
+	handlerEntered := make(chan struct{}, 1)
+	releaseHandler := make(chan struct{})
+
+	consumer := NewConsumer(client, 1,
+		func(_ context.Context, trg agent.Trigger) error {
+			handlerEntered <- struct{}{}
+			<-releaseHandler
+			return nil
+		},
+		func(_ context.Context, _ Control) error { return nil },
+		testLogger(),
+	).WithHeartbeat(func(_ context.Context, id uuid.UUID) func() {
+		heartbeatStarted <- id
+		return func() { heartbeatStopped <- struct{}{} }
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go consumer.Run(ctx)
+	waitForGroup(t, client, StreamAgentTriggers, consumerGroup)
+
+	if err := client.XAdd(ctx, &redis.XAddArgs{
+		Stream: StreamAgentTriggers,
+		Values: map[string]any{
+			"type":            "agent.chat_message",
+			"trigger_type":    "chat_message",
+			"conversation_id": convID.String(),
+			"agent_id":        uuid.New().String(),
+			"project_id":      uuid.New().String(),
+			"message":         "hi",
+		},
+	}).Err(); err != nil {
+		t.Fatalf("XAdd trigger: %v", err)
+	}
+
+	select {
+	case got := <-heartbeatStarted:
+		if got != convID {
+			t.Fatalf("heartbeat conversation = %s, want %s", got, convID)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("heartbeat did not start before handler")
+	}
+	select {
+	case <-handlerEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("handler did not run")
+	}
+	close(releaseHandler)
+	select {
+	case <-heartbeatStopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("heartbeat did not stop after handler returned")
+	}
+}
+
 // TestConsumer_SerializesTriggersForTheSameConversation is a regression test
 // for the event_index/in-flight-registry race: two triggers for the same
 // conversation_id, published back to back (e.g. a user sending two chat

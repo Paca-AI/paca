@@ -121,12 +121,19 @@ func (h *Handler) resumeLock() *convlock.Locks {
 	return h.resumeLocks
 }
 
-// startConversationHeartbeat keeps conversationID's updated_at fresh until
-// the returned stop function is called. It returns a no-op when ConvRepo is
-// nil, keeping unit tests that construct a partial Handler safe.
-func (h *Handler) startConversationHeartbeat(ctx context.Context, conversationID uuid.UUID) func() {
+// StartConversationHeartbeat keeps conversationID's updated_at fresh until
+// the returned stop function is called. The consumer starts it as soon as a
+// trigger is read, before the per-conversation lock or worker semaphore, so a
+// dispatched turn waiting to start is not mistaken for an orphan; the first
+// touch happens immediately, then every conversationHeartbeatInterval. It
+// returns a no-op when ConvRepo is nil, keeping partial test Handlers safe.
+func (h *Handler) StartConversationHeartbeat(ctx context.Context, conversationID uuid.UUID) func() {
 	if h.ConvRepo == nil {
 		return func() {}
+	}
+	if err := h.ConvRepo.TouchRunningConversation(ctx, conversationID); err != nil && h.Log != nil {
+		h.Log.Warn("agent-runner: failed to heartbeat running conversation",
+			"conversation_id", conversationID, "error", err)
 	}
 	hbCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
@@ -270,8 +277,6 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// window where a concurrent teardown could see IsRegistered==false and
 	// stop/pop the very sandbox this turn had already read a handle to.
 	runCtx, cancelRun := context.WithCancel(ctx)
-	stopHeartbeat := h.startConversationHeartbeat(runCtx, trigger.ConversationID)
-	defer stopHeartbeat()
 
 	// Register-then-Get itself still isn't safe on its own: IsRegistered and
 	// Pop in TeardownPausedChatSandbox are two separate operations too (see
@@ -587,11 +592,13 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 			}
 
 			h.tearDownSandbox(ctx, trigger, result)
-			if err := h.ConvRepo.UpdateStatus(ctx, trigger.ConversationID, "stopped", nil); err != nil {
+			stopped, err := h.ConvRepo.StopRunningConversation(ctx, trigger.ConversationID)
+			if err != nil {
 				h.Log.Warn("agent-runner: failed to record stopped status",
 					"conversation_id", trigger.ConversationID, "error", err)
+			} else if stopped {
+				h.publishTerminalStatus(ctx, trigger.ProjectID, trigger.ConversationID, trigger.ActorAccountID, "stopped", "agent.conversation.stopped")
 			}
-			h.publishTerminalStatus(ctx, trigger.ProjectID, trigger.ConversationID, trigger.ActorAccountID, "stopped", "agent.conversation.stopped")
 			h.Log.Info("agent-runner: conversation stopped",
 				"conversation_id", trigger.ConversationID)
 			return nil

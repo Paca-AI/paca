@@ -138,9 +138,9 @@ func TestConversationInterruptAndRetry_PG(t *testing.T) {
 
 	t.Run("run timeout fails a running conversation once", func(t *testing.T) {
 		running := newConv("running", nil)
-		failed, err := repo.FailConversationIfNotTerminal(ctx, running.ID, "The run timed out.", agentdom.InterruptReasonTimeout)
-		if err != nil || !failed {
-			t.Fatalf("FailConversationIfNotTerminal = %v, %v; want true, nil", failed, err)
+		failed, wasRunning, err := repo.FailTimedOutConversation(ctx, running.ID, "The run timed out.", agentdom.InterruptReasonTimeout)
+		if err != nil || !failed || !wasRunning {
+			t.Fatalf("FailTimedOutConversation = failed %v wasRunning %v err %v; want true, true, nil", failed, wasRunning, err)
 		}
 		got, err := repo.FindConversationByID(ctx, running.ID)
 		if err != nil {
@@ -150,9 +150,31 @@ func TestConversationInterruptAndRetry_PG(t *testing.T) {
 			got.InterruptReason == nil || *got.InterruptReason != agentdom.InterruptReasonTimeout {
 			t.Fatalf("failed conversation = status %q error %v reason %v", got.Status, got.ErrorMessage, got.InterruptReason)
 		}
-		again, err := repo.FailConversationIfNotTerminal(ctx, running.ID, "The run timed out.", agentdom.InterruptReasonTimeout)
-		if err != nil || again {
-			t.Fatalf("second FailConversationIfNotTerminal = %v, %v; want false, nil", again, err)
+		again, againRunning, err := repo.FailTimedOutConversation(ctx, running.ID, "The run timed out.", agentdom.InterruptReasonTimeout)
+		if err != nil || again || againRunning {
+			t.Fatalf("second FailTimedOutConversation = %v, %v, %v; want false, false, nil", again, againRunning, err)
+		}
+	})
+
+	t.Run("run timeout fails queued conversation and removes pending trigger", func(t *testing.T) {
+		queued := newConv("queued", nil)
+		if err := repo.CreatePendingTrigger(ctx, &agentdom.PendingTrigger{
+			ID:             uuid.New(),
+			AgentID:        agentID,
+			ConversationID: queued.ID,
+			Topic:          "agent.automation_message",
+			Payload:        map[string]string{"conversation_id": queued.ID.String()},
+			CreatedAt:      time.Now(),
+		}); err != nil {
+			t.Fatalf("CreatePendingTrigger: %v", err)
+		}
+		failed, wasRunning, err := repo.FailTimedOutConversation(ctx, queued.ID, "The run timed out.", agentdom.InterruptReasonTimeout)
+		if err != nil || !failed || wasRunning {
+			t.Fatalf("FailTimedOutConversation = failed %v wasRunning %v err %v; want true, false, nil", failed, wasRunning, err)
+		}
+		pending, err := repo.DequeueOldestPendingTrigger(ctx, agentID)
+		if err != nil || pending != nil {
+			t.Fatalf("pending trigger after timeout = %+v, err %v; want nil", pending, err)
 		}
 	})
 }

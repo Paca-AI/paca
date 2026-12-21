@@ -908,8 +908,6 @@ func (r *Router) runOutcome(ctx context.Context, run *gitdom.Run) (gitdom.RunSta
 	switch st {
 	case "finished":
 		return gitdom.RunSucceeded, gitprovider.RunSuccess, "Done."
-	case "failed":
-		return gitdom.RunFailed, gitprovider.RunFailure, "The run failed."
 	case "stopped":
 		return gitdom.RunCancelled, gitprovider.RunCancelled, "The run was stopped."
 	}
@@ -921,8 +919,8 @@ func (r *Router) runOutcome(ctx context.Context, run *gitdom.Run) (gitdom.RunSta
 			return gitdom.RunRunning, "", ""
 		}
 		if !failed {
-			// The conversation left "running" concurrently (or was a paused
-			// chat): re-read once so its real terminal state wins over timing out.
+			// The conversation left the active state concurrently (or was
+			// paused): re-read once so its real terminal state wins.
 			if st, err := r.agents.ConversationStatus(ctx, *run.ConversationID); err == nil {
 				switch st {
 				case "finished":
@@ -933,10 +931,11 @@ func (r *Router) runOutcome(ctx context.Context, run *gitdom.Run) (gitdom.RunSta
 					return gitdom.RunCancelled, gitprovider.RunCancelled, "The run was stopped."
 				}
 			}
-		} else {
-			return gitdom.RunFailed, gitprovider.RunFailure, summary
 		}
 		return gitdom.RunFailed, gitprovider.RunFailure, summary
+	}
+	if st == "failed" {
+		return gitdom.RunFailed, gitprovider.RunFailure, "The run failed."
 	}
 	return gitdom.RunRunning, "", ""
 }
