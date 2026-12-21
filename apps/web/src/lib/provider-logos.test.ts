@@ -42,6 +42,18 @@ describe("resolveAvatarSrc", () => {
 				cliProvider: "codex",
 			}),
 		).toBe("/provider-logos/codex.svg");
+		expect(
+			resolveAvatarSrc("agent", null, {
+				agentType: "llm",
+				llmProvider: "opencode",
+			}),
+		).toBe("/provider-logos/opencode.svg");
+		expect(
+			resolveAvatarSrc("agent", null, {
+				agentType: "llm",
+				llmProvider: "opencode_go",
+			}),
+		).toBe("/provider-logos/opencode.svg");
 	});
 
 	it("returns no image for an unmapped provider, a service account or a human", () => {
