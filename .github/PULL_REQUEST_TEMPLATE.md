@@ -11,6 +11,8 @@
 <!--
 Required. Paste the lint and test commands you ran and the end of their output
 in a code block. See AGENTS.md for the commands for each folder.
+For a feature or bug fix, include the related e2e specs you ran
+(see "End-to-End Tests" in CONTRIBUTING.md; the full suite is not needed).
 Documentation only? Write "None: documentation only".
 -->
 
@@ -31,5 +33,6 @@ If it can't be exercised, say why.
 
 - [ ] The change is focused on one concern.
 - [ ] Tests are added or updated for changed behaviour (a bug fix has a test that fails without it).
+- [ ] A feature or bug fix has e2e tests, and the related specs pass locally.
 - [ ] Related documentation is updated.
 - [ ] Everything reported above is something I actually ran or saw, including any part written by an AI agent.
