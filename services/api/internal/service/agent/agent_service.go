@@ -1714,10 +1714,13 @@ func (s *Service) stopConversation(ctx context.Context, c *agentdom.AgentConvers
 	// on this conversation stays paused until the automation is
 	// edited/deactivated; there's no separate timeout/reaper for a pending
 	// wait today.
-	_ = s.publisher.AppendFlat(ctx, events.StreamAgentConversationStatus, map[string]any{
-		"conversation_id": c.ID.String(),
-		"status":          string(agentdom.ConversationStatusStopped),
-	})
+	if s.publisher != nil {
+		_ = s.publisher.AppendFlat(ctx, events.StreamAgentConversationStatus, map[string]any{
+			"conversation_id": c.ID.String(),
+			"status":          string(agentdom.ConversationStatusStopped),
+		})
+		s.publishConversationRealtime(ctx, c, events.TopicAgentConversationStopped)
+	}
 	if wasQueued {
 		return nil
 	}
@@ -1726,6 +1729,29 @@ func (s *Service) stopConversation(ctx context.Context, c *agentdom.AgentConvers
 		payload["project_id"] = projectID.String()
 	}
 	return s.publishTrigger(ctx, events.TopicAgentStop, payload)
+}
+
+// publishConversationRealtime sends the same realtime conversation event
+// agent-runner publishes for terminal transitions. Used by server-side state
+// changes (currently user stop) that already wrote the durable status first,
+// so the runner's conditional StopRunningConversation does not need to write
+// or publish a second contradictory terminal status.
+func (s *Service) publishConversationRealtime(ctx context.Context, c *agentdom.AgentConversation, topic string) {
+	if s.publisher == nil {
+		return
+	}
+	payload := map[string]any{"conversation_id": c.ID.String()}
+	if c.ProjectID != uuid.Nil {
+		payload["project_id"] = c.ProjectID.String()
+	}
+	if c.ActorAccountID != nil {
+		payload["actor_account_id"] = c.ActorAccountID.String()
+	}
+	events.PublishRealtime(ctx, s.publisher, events.Event{
+		Topic:     topic,
+		ProjectID: c.ProjectID,
+		Payload:   payload,
+	})
 }
 
 // UpdateConversationTitle implements agentdom.Service.UpdateConversationTitle.
