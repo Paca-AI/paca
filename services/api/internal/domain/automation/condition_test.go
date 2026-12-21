@@ -123,6 +123,38 @@ func TestConditionLeaf_Evaluate_CustomFieldEmptyList(t *testing.T) {
 	}
 }
 
+// A multi-select custom field is stored as a list, and the condition editor
+// saves the one option picked: "Labels equals api" is true for a task that has
+// it, alone or with others, as the task list filter matches these fields.
+func TestConditionLeaf_Evaluate_CustomFieldMultiSelect(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		stored any
+		value  any
+		equal  bool
+	}{
+		{"the only option", []any{"api"}, "api", true},
+		{"one of several", []any{"web", "api"}, "api", true},
+		{"other options only", []any{"web", "docs"}, "api", false},
+		{"part of an option's name", []any{"api-docs"}, "api", false},
+		{"cleared", []any{}, "api", false},
+		{"set in memory, not yet read back", []string{"web", "api"}, "api", true},
+		{"the same list, from an API client", []any{"web", "api"}, []any{"web", "api"}, true},
+		{"single select", "api", "api", true},
+		{"boolean as text", true, "true", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			task := &taskdom.Task{CustomFields: map[string]any{"labels": c.stored}}
+			for op, want := range map[Operator]bool{OpEquals: c.equal, OpNotEquals: !c.equal} {
+				l := &ConditionLeaf{Field: FieldCustomField, FieldKey: "labels", Operator: op, Value: c.value}
+				if got := l.Evaluate(task, nil); got != want {
+					t.Errorf("%v %s %v: got %v, want %v", c.stored, op, c.value, got, want)
+				}
+			}
+		})
+	}
+}
+
 // The condition editor stores a custom field's comparison value as the text
 // of its input, so "5" must compare as the number 5, as compareInt does.
 func TestConditionLeaf_Evaluate_CustomFieldNumberCompareTakesText(t *testing.T) {
