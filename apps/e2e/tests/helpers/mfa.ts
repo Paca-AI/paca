@@ -52,6 +52,7 @@ const currentStep = () => Math.floor(Date.now() / 1000 / PERIOD_SECONDS);
 // (replay protection) and within one step of its clock. Remember what each
 // secret has used so successive sign-ins in one test don't collide.
 const lastStep = new Map<string, number>();
+const PREVIOUS_STEP_MARGIN_SECONDS = 10;
 
 /**
  * A code the server will accept now and has not seen: strictly newer than the
@@ -61,7 +62,11 @@ const lastStep = new Map<string, number>();
 export async function freshCode(secret: string): Promise<string> {
 	for (;;) {
 		const now = currentStep();
-		const next = Math.max((lastStep.get(secret) ?? 0) + 1, now - 1);
+		// The previous step stops being accepted when this one ends, so hand it
+		// out only while there is time for the code to reach the server.
+		const left = PERIOD_SECONDS - ((Date.now() / 1000) % PERIOD_SECONDS);
+		const oldest = left > PREVIOUS_STEP_MARGIN_SECONDS ? now - 1 : now;
+		const next = Math.max((lastStep.get(secret) ?? 0) + 1, oldest);
 		if (next <= now + 1) {
 			lastStep.set(secret, next);
 			return totpForStep(secret, next);

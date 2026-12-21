@@ -461,6 +461,9 @@ test.describe("The Advanced view", () => {
 
 		// Allowed, by the named statement, once the condition's attribute is supplied.
 		// Picked from the suggestions, which must open above the dialog.
+		// Click first: WebKit's fill() does not scroll the field into view, and the
+		// popup of an off-screen field opens off-screen with it.
+		await action.click();
 		await action.fill("tasks:rea");
 		await page.getByRole("option", { name: "tasks:read", exact: true }).click();
 		await expect(action).toHaveValue("tasks:read");
