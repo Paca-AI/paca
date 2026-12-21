@@ -460,7 +460,10 @@ test.describe("The Advanced view", () => {
 		const result = simulate.getByRole("status");
 
 		// Allowed, by the named statement, once the condition's attribute is supplied.
-		await action.fill("tasks:read");
+		// Picked from the suggestions, which must open above the dialog.
+		await action.fill("tasks:rea");
+		await page.getByRole("option", { name: "tasks:read", exact: true }).click();
+		await expect(action).toHaveValue("tasks:read");
 		await resource.fill(task);
 		await attributes.fill(`task.sprint_id=${sprintId}`);
 		await run.click();
@@ -477,6 +480,7 @@ test.describe("The Advanced view", () => {
 
 		// An explicit Deny is named as the decider.
 		await action.fill("tasks:write");
+		await action.press("Tab");
 		await run.click();
 		await expect(result).toContainText("Denied");
 		await expect(result).toContainText("Decided by NoWrites (Deny).");

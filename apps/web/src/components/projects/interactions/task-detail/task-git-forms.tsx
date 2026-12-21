@@ -11,10 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Spinner } from "@/components/ui/spinner";
 import {
 	createTaskBranch,
@@ -97,22 +94,17 @@ function RepoSelect({
 }) {
 	const { t } = useTranslation("projects");
 	return (
-		<NativeSelect
+		<OptionSelect
 			id={id}
 			className="w-full"
 			value={value}
 			disabled={disabled}
-			onChange={(e) => onChange(e.target.value)}
-		>
-			<NativeSelectOption value="">
-				{t("taskDetail.git.forms.selectRepository")}
-			</NativeSelectOption>
-			{repos.map((r) => (
-				<NativeSelectOption key={r.id} value={r.id}>
-					{r.full_path}
-				</NativeSelectOption>
-			))}
-		</NativeSelect>
+			onValueChange={onChange}
+			options={[
+				{ value: "", label: t("taskDetail.git.forms.selectRepository") },
+				...repos.map((r) => ({ value: r.id, label: r.full_path })),
+			]}
+		/>
 	);
 }
 

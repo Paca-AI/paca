@@ -51,10 +51,7 @@ import {
 	EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -894,22 +891,20 @@ export function FilesPage({
 						</div>
 					)}
 					{section === "browse" && !atRoots && (
-						<NativeSelect
+						<OptionSelect
 							aria-label={t("header.typeFilter")}
 							value={typeFilter ?? ""}
-							onChange={(e) =>
-								void setSearch({ type: e.target.value || undefined })
+							onValueChange={(type) =>
+								void setSearch({ type: type || undefined })
 							}
-						>
-							<NativeSelectOption value="">
-								{t("header.allTypes")}
-							</NativeSelectOption>
-							{FILE_TYPE_FILTERS.map((f) => (
-								<NativeSelectOption key={f} value={f}>
-									{t(`types.${f}`)}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+							options={[
+								{ value: "", label: t("header.allTypes") },
+								...FILE_TYPE_FILTERS.map((f) => ({
+									value: f,
+									label: t(`types.${f}`),
+								})),
+							]}
+						/>
 					)}
 					{!atRoots && (
 						<ToggleGroup

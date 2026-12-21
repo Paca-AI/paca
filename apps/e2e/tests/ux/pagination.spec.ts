@@ -67,7 +67,8 @@ async function expectRange(page: Page, text: string | RegExp): Promise<void> {
 }
 
 async function setRowsPerPage(page: Page, rows: number): Promise<void> {
-	await footer(page).getByLabel("Rows per page").selectOption(String(rows));
+	await footer(page).getByLabel("Rows per page").click();
+	await page.getByRole("option", { name: String(rows), exact: true }).click();
 }
 
 /** Waits until the page's table shows exactly `count` body rows. */
@@ -107,7 +108,7 @@ async function expectTablePaging(
 	await expectBodyRows(page, 10);
 
 	await page.reload();
-	await expect(footer(page).getByLabel("Rows per page")).toHaveValue("10");
+	await expect(footer(page).getByLabel("Rows per page")).toContainText("10");
 	if (reapply) await reapply();
 	await expectRange(page, `1–10 of ${total}`);
 

@@ -41,7 +41,7 @@
 							"Checkbox",
 							"Input",
 							"Textarea",
-							"NativeSelect",
+							"OptionSelect",
 							"Switch",
 							"Select"
 						]

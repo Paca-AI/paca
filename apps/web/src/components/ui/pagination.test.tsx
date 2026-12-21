@@ -126,7 +126,8 @@ describe("Pagination with a rows-per-page menu", () => {
 	it("reports a new page size", async () => {
 		const user = userEvent.setup();
 		const props = setup();
-		await user.selectOptions(screen.getByRole("combobox"), "50");
+		await user.click(screen.getByRole("combobox", { name: "Rows per page" }));
+		await user.click(await screen.findByRole("option", { name: "50" }));
 		expect(props.onPageSizeChange).toHaveBeenCalledWith(50);
 	});
 

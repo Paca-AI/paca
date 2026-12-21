@@ -1,7 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/ui/option-select";
 import { cn } from "@/lib/utils";
 
 /** Rows-per-page choices offered by table footers. */
@@ -54,6 +56,7 @@ export function Pagination({
 	pageSizeOptions = PAGE_SIZE_OPTIONS,
 }: PaginationProps) {
 	const { t } = useTranslation("common");
+	const pageSizeId = useId();
 	const sized =
 		total !== undefined && pageSize !== undefined && !!onPageSizeChange;
 
@@ -74,20 +77,19 @@ export function Pagination({
 		>
 			{sized ? (
 				<div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-					<label className="flex items-center gap-2">
-						<span>{t("pagination.rowsPerPage")}</span>
-						<select
-							value={pageSize}
-							onChange={(e) => onPageSizeChange(Number(e.target.value))}
-							className="h-8 rounded-md border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-						>
-							{pageSizeOptions.map((size) => (
-								<option key={size} value={size}>
-									{size}
-								</option>
-							))}
-						</select>
-					</label>
+					<div className="flex items-center gap-2">
+						<label htmlFor={pageSizeId}>{t("pagination.rowsPerPage")}</label>
+						<OptionSelect
+							id={pageSizeId}
+							className="text-foreground"
+							value={String(pageSize)}
+							onValueChange={(size) => onPageSizeChange(Number(size))}
+							options={pageSizeOptions.map((size) => ({
+								value: String(size),
+								label: String(size),
+							}))}
+						/>
+					</div>
 					<p aria-live="polite">
 						{t("pagination.range", {
 							from: Math.min((page - 1) * pageSize + 1, total),
