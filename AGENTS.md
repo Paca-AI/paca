@@ -7,7 +7,7 @@ For AI coding agents and the people driving them. [CONTRIBUTING.md](CONTRIBUTING
 1. Run the checks below for every folder you changed, and fix the failures.
 2. Start the stack and exercise the change in the running app:
    `docker compose -f deploy/docker-compose.dev.yml up -d`, then open <http://localhost:3000> (`admin` / `adminpassword`). Try the failure cases too, not only the happy path.
-3. Add or update tests. A bug fix needs a test that fails without the fix.
+3. Add or update tests. A bug fix needs a test that fails without the fix. A feature or bug fix also needs [e2e tests](CONTRIBUTING.md#end-to-end-tests); run the related specs, not the full suite.
 4. Fill in the pull request template with real commands, output and steps.
 
 **Never report a command you did not run or a behaviour you did not see.** If you could not test something (no Docker, no browser, no external account), say so under "Not tested". If you are an agent and cannot do step 1 or 2, tell the person you are working for before opening the pull request.

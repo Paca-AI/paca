@@ -66,6 +66,30 @@ See [scripts/README.md](scripts/README.md) for all options. You can also install
 
 Every API route declares the permission it needs in `services/api/internal/transport/http/router/router.go`; handlers and services never check permissions. Before adding or changing a route, read [Adding or changing a route](docs/architecture/authorization.md#adding-or-changing-a-route). For the rules as users see them, read [IAM authorization](docs/guides/iam-authorization.md).
 
+## End-to-End Tests
+
+Every pull request that adds a feature or fixes a bug must include end-to-end (e2e) tests for it in `apps/e2e`:
+
+- **Feature** — cover the new behaviour, including the main failure cases.
+- **Bug fix** — add a test that fails without the fix and passes with it.
+
+Update the matching Gherkin file in `apps/e2e/features` too. Documentation-only changes and refactors that do not change behaviour need no new test.
+
+Before opening the pull request, run the tests **related to your change** and make sure they pass. You do not need to run the full suite. Related tests are the specs you added or edited, plus the existing specs for the area you touched.
+
+E2E tests need [Bun](https://bun.sh) and run against their own Docker stack, not the dev stack:
+
+```bash
+cd apps/e2e
+bun install
+bunx playwright install --with-deps chromium   # first time only
+bun run stack:up                               # run again after changing app code to rebuild
+bunx playwright test tests/<area>/<name>.spec.ts --project=chromium
+bun run stack:down                             # removes the e2e data
+```
+
+Chromium is enough unless your change is specific to another browser or to mobile. List the specs you ran in the pull request description. See [apps/e2e/README.md](apps/e2e/README.md) for conventions, such as test data prefixes.
+
 ## Contribution Guidelines
 
 - Keep pull requests focused on one concern.
@@ -87,7 +111,8 @@ Two checks must pass before a pull request can be merged: `ci-gate` (lint, build
 ## Pull Request Checklist
 
 - The change is scoped to one concern.
-- Tests are added or updated for changed behaviour.
+- Tests are added or updated for changed behaviour, including [e2e tests](#end-to-end-tests) for features and bug fixes.
+- Related e2e tests pass locally.
 - Related documentation is updated.
 - New decisions or non-obvious tradeoffs are explained clearly.
 
