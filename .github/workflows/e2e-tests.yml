@@ -101,6 +101,10 @@ jobs:
             webkit|mobile-safari) engine=webkit ;;
             *) echo "Unknown Playwright project: $E2E_BROWSER" >&2; exit 1 ;;
           esac
+          # --with-deps runs `apt-get update`, which fails as a whole when any
+          # repository on the runner does. Drop Microsoft's: nothing here needs
+          # it, and it has returned 403 and aborted the job.
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm
           bunx playwright install --with-deps "$engine"
 
       - name: Set up Docker Buildx

@@ -111,6 +111,26 @@ describe("automatic task references", () => {
 		});
 	});
 
+	it("closes the preview when its link is removed from the page", async () => {
+		vi.spyOn(apiClient.instance, "get").mockResolvedValue({
+			data: {
+				data: { id: "task-42", project_id: "p", title: "Fix signup form" },
+			},
+		});
+		renderAsReader(<CommentDisplay blocks={textToBlocks("See PACA-42.")} />);
+		const link = await screen.findByRole("link", { name: "PACA-42" });
+		act(() => link.focus());
+		expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+		// What a redraw by the editor does: no blur is delivered for it.
+		vi.spyOn(link, "isConnected", "get").mockReturnValue(false);
+		act(() => {
+			link.parentElement?.append(document.createElement("span"));
+		});
+		await waitFor(() =>
+			expect(screen.queryByRole("tooltip")).not.toBeInTheDocument(),
+		);
+	});
+
 	it("keeps unverified keys and lookalike text as plain text", async () => {
 		const get = vi
 			.spyOn(apiClient.instance, "get")
@@ -191,12 +211,16 @@ describe("automatic task references", () => {
 		fireEvent.click(link);
 		expect(navigate).not.toHaveBeenCalled();
 		expect(open).not.toHaveBeenCalled();
-		fireEvent.click(link, { ctrlKey: true });
+		// Opens on mousedown: a browser may never send the click that follows.
+		fireEvent.mouseDown(link, { ctrlKey: true });
 		expect(open).toHaveBeenCalledExactlyOnceWith(
 			"/PACA-42",
 			"_blank",
 			"noopener",
 		);
+		// The click that may follow must not open a second tab.
+		fireEvent.click(link, { ctrlKey: true });
+		expect(open).toHaveBeenCalledTimes(1);
 		expect(screen.getByRole("link", { name: "PACA-60" })).toHaveAttribute(
 			"href",
 			"https://example.com",

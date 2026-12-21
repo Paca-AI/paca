@@ -9,6 +9,7 @@ import {
 	test,
 } from "@playwright/test";
 import {
+	allowPolicy,
 	authRequest,
 	BASE_URL,
 	bindGlobalAgentRole,
@@ -16,7 +17,9 @@ import {
 	cleanupGlobalRolesByPrefix,
 	cleanupUsersByPrefix,
 	createGlobalAgent,
-	createUserWithGlobalPermissions,
+	createGlobalRole,
+	createUserWithPassword,
+	grantedActions,
 	listGlobalAgents,
 	newRunId,
 	RESTRICTED_PASSWORD,
@@ -43,17 +46,24 @@ async function cleanup(request: APIRequestContext) {
 
 async function createRestrictedUser(
 	request: APIRequestContext,
-	playwright: Parameters<typeof createUserWithGlobalPermissions>[1],
+	playwright: Parameters<typeof createUserWithPassword>[1],
 	label: string,
 	permissions: Record<string, boolean>,
+	extraRoles: string[] = [],
 ): Promise<string> {
 	const username = `${PREFIX}${label}_${RUN_ID}`;
-	await createUserWithGlobalPermissions(request, playwright, {
+	const roleName = `${PREFIX}ROLE_${label}_${RUN_ID}`;
+	// A role must grant something; projects.read is irrelevant to Agents
+	// and lets the account reach the home page after signing in.
+	await createGlobalRole(
+		request,
+		roleName,
+		allowPolicy(grantedActions({ "projects:read": true, ...permissions })),
+	);
+	await createUserWithPassword(request, playwright, {
 		username,
-		roleName: `${PREFIX}ROLE_${label}_${RUN_ID}`,
-		// A role must grant something; projects.read is irrelevant to Agents
-		// and lets the account reach the home page after signing in.
-		permissions: { "projects:read": true, ...permissions },
+		fullName: username,
+		roles: [roleName, ...extraRoles],
 	});
 	return username;
 }
@@ -483,6 +493,9 @@ test.describe("Creating a global agent with a role", () => {
 			{
 				"agents:write": true,
 			},
+			// Creating an agent needs the default role too, since the agent
+			// starts with it: holding it is enough, without roles:assign.
+			["USER"],
 		);
 
 		await signIn(page, username, RESTRICTED_PASSWORD);

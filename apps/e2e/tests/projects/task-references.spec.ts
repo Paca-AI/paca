@@ -99,6 +99,9 @@ test("edits descriptions normally and deliberately opens verified task reference
 			.locator(".bn-comment-display")
 			.getByRole("link", { name: key });
 		await expect(commentReference).toHaveCSS("cursor", "pointer");
+		// The pointer still rests on the editor's reference from the click above,
+		// whose own hover preview would be a second tooltip.
+		await page.mouse.move(0, 0);
 		await commentReference.focus();
 		await expect(page.getByRole("tooltip")).toContainText("Referenced task");
 		await page.keyboard.press("Enter");

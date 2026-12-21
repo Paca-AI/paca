@@ -15,6 +15,7 @@ import { HoverCard, HoverCardContent } from "@/components/ui/hover-card";
 import { useTaskReferenceMode } from "@/hooks/use-task-reference-mode";
 import { type Task, taskByKeyQueryOptions } from "@/lib/interaction-api";
 import { type TaskStatus, taskStatusesQueryOptions } from "@/lib/project-api";
+import { isMacPlatform } from "@/lib/shortcuts/keymap";
 import type { customSchema } from "./blocknote-schema";
 import { taskReferencePluginKey } from "./blocknote-task-reference-decorations";
 
@@ -104,6 +105,25 @@ export function TaskReferenceView({
 			),
 		[lookupKeys, tasks],
 	);
+	// ProseMirror can replace a link under the pointer or caret, and a removed
+	// element gets no pointerout or blur: forget it, or its preview stays open
+	// anchored to nothing.
+	useEffect(() => {
+		const element = wrapper.current;
+		if (!anchor || !element) return;
+		const forget = () => {
+			if (anchor.isConnected) return;
+			const drop = (current: HTMLElement | null) =>
+				current === anchor ? null : current;
+			setHovered(drop);
+			setFocused(drop);
+			setDelayedHover(drop);
+		};
+		const observer = new MutationObserver(forget);
+		observer.observe(element, { childList: true, subtree: true });
+		forget();
+		return () => observer.disconnect();
+	}, [anchor]);
 	const previewTask = previewKey ? verifiedTasks.get(previewKey) : undefined;
 	const projectIds = useMemo(
 		() => [
@@ -241,16 +261,26 @@ export function TaskReferenceView({
 					setDelayedHover(null);
 				}
 			}}
+			onMouseDownCapture={(event) => {
+				// Not on click: ProseMirror takes Mod+mousedown to select the whole
+				// block and redraws, and WebKit then never sends the click. On macOS
+				// Ctrl+click is the context menu, so only Cmd counts there.
+				const modified = event.metaKey || (event.ctrlKey && !isMacPlatform());
+				if (!editable || !modified || event.button !== 0) return;
+				const taskKey = referenceElement(event.target)?.dataset.taskReference;
+				if (!taskKey) return;
+				event.preventDefault();
+				event.stopPropagation();
+				openTask(taskKey, true);
+			}}
 			onClickCapture={(event) => {
 				const link = referenceElement(event.target);
 				const taskKey = link?.dataset.taskReference;
 				if (!link || !taskKey || event.defaultPrevented) return;
 				const modified = event.metaKey || event.ctrlKey;
 				if (editable) {
-					if (modified) {
-						event.preventDefault();
-						openTask(taskKey, true);
-					}
+					// Already opened on mousedown.
+					if (modified) event.preventDefault();
 					return;
 				}
 				if (modified || event.shiftKey || event.altKey) return;
