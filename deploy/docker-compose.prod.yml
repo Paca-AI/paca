@@ -279,8 +279,10 @@ services:
       STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-http://localhost/storage}
       STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-paca}
-      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-rustfsadmin}
-      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-rustfsadmin}
+      # No colon: the default applies only when unset, so an explicitly empty
+      # pair reaches the API and it uses the AWS default chain (IAM role).
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID-rustfsadmin}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY-rustfsadmin}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
       # 64-char hex string for encrypting plugin secrets at rest.
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}

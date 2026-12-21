@@ -182,7 +182,7 @@ In production, RustFS runs by default. To suppress the RustFS container when usi
 | `STORAGE_ENDPOINT` | `rustfs:9000` | Custom endpoint; leave empty for default AWS regional endpoints |
 | `STORAGE_REGION` | `us-east-1` | S3 region |
 | `STORAGE_BUCKET` | `paca` | Bucket name |
-| `STORAGE_ACCESS_KEY_ID` | — | Access key / RustFS root user. With `STORAGE_PROVIDER=s3`, leave both keys empty to use the AWS default credential chain (e.g. an IAM role); set both or neither |
+| `STORAGE_ACCESS_KEY_ID` | — | Access key / RustFS root user. With `STORAGE_PROVIDER=s3`, set both keys to empty (`STORAGE_ACCESS_KEY_ID=` in `.env`, not omitted) to use the AWS default credential chain (e.g. an IAM role); set both or neither |
 | `STORAGE_SECRET_ACCESS_KEY` | — | Secret key / RustFS root password. Optional with `STORAGE_ACCESS_KEY_ID` (see above) |
 | `STORAGE_USE_SSL` | `false` | Set `true` when connecting over HTTPS |
 
