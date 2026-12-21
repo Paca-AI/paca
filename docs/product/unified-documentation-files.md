@@ -125,6 +125,7 @@ Direction: a document should behave like a file, downloads as Markdown, and uplo
 - **Source of truth stays the `documents` table** (BlockNote JSON). A document is presented as the file `<title>.md` (`text/markdown`); realtime editing, snapshots, comments and mentions are unchanged. The `.md` is produced on download and consumed on upload.
 - **Only Markdown uploaded into Documentation becomes a document.** Elsewhere in Files a `.md` is an ordinary file, because a document can only live in the Documentation tree.
 - **The web app converts on upload** with BlockNote's own Markdown parser (same result as the editor and MCP). A raw API upload of a `.md` stays a plain file.
+- **A table keeps its cells when it is downloaded and uploaded again.** A `|` in a cell is written as `\|`, because a bare one ends the cell.
 - **Round trip.** A download is `# <title>` followed by the body; an upload whose first block is a level-1 heading takes it as the title and drops it from the body, any other file is titled by its name.
 
 ### Phase 6 as built (download and import)

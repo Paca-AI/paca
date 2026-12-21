@@ -42,11 +42,70 @@ func MarkdownFileName(title string) string { return SafeFileSegment(title) + ".m
 // (github.com/Paca-AI/go-blocknote2md). A body that isn't a block array renders
 // as empty, so one odd document never fails an export.
 func bodyMarkdown(content []byte, origin string) string {
-	md, err := blocknote2md.Convert(content, blocknote2md.WithOrigin(origin))
-	if err != nil {
+	var blocks []any
+	if err := json.Unmarshal(content, &blocks); err != nil {
 		return ""
 	}
-	return md
+	escapeTablePipes(blocks)
+	return blocknote2md.ConvertBlocks(blocks, blocknote2md.WithOrigin(origin))
+}
+
+// escapeTablePipes escapes "|" in the cells of every table, in place. BlockNote's
+// algorithm leaves it bare outside code, which ends the cell early: the file
+// gets an extra column, and importing it back drops text. The MCP server
+// escapes them too (escapeTablePipes in converters.ts).
+func escapeTablePipes(blocks []any) {
+	for _, b := range blocks {
+		block, _ := b.(map[string]any)
+		children, _ := block["children"].([]any)
+		escapeTablePipes(children)
+		if block["type"] != "table" {
+			continue
+		}
+		table, _ := block["content"].(map[string]any)
+		rows, _ := table["rows"].([]any)
+		for _, r := range rows {
+			row, _ := r.(map[string]any)
+			cells, _ := row["cells"].([]any)
+			escapeInlinePipes(cells)
+		}
+	}
+}
+
+// pipe matches a "|" with the backslashes before it. They are doubled, or the
+// last one would escape the added backslash instead of the pipe.
+var pipe = regexp.MustCompile(`(\\*)\|`)
+
+// escapeInlinePipes escapes "|" in a cell's inline content: text, link text, and
+// the name or title a mention shows. Code is skipped; the converter escapes it.
+func escapeInlinePipes(v any) any {
+	switch v := v.(type) {
+	case string:
+		return pipe.ReplaceAllString(v, `$1$1\|`)
+	case []any:
+		for i := range v {
+			v[i] = escapeInlinePipes(v[i])
+		}
+	case map[string]any:
+		styles, _ := v["styles"].(map[string]any)
+		switch styles["code"] {
+		case nil, false, "", 0.0:
+		default: // the converter takes any other value as code
+			return v
+		}
+		for _, key := range []string{"text", "content"} {
+			if inner, ok := v[key]; ok {
+				v[key] = escapeInlinePipes(inner)
+			}
+		}
+		props, _ := v["props"].(map[string]any)
+		for _, key := range []string{"name", "title"} {
+			if shown, ok := props[key]; ok {
+				props[key] = escapeInlinePipes(shown)
+			}
+		}
+	}
+	return v
 }
 
 // RenderMarkdown renders a document as the Markdown file it downloads as: its
