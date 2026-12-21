@@ -18,6 +18,8 @@ describe("useIsNotProjectMember", () => {
 	});
 
 	it("is true only when the API reports member: false", () => {
+		// The hook selects `member` out of the cached answer; useQuery is mocked,
+		// so data here is the selected value.
 		mockUseQuery.mockReturnValue({ data: false });
 		expect(renderHook(() => useIsNotProjectMember("p1")).result.current).toBe(
 			true,
@@ -33,18 +35,18 @@ describe("useIsNotProjectMember", () => {
 		expect(renderHook(() => useIsNotProjectMember("p1")).result.current).toBe(
 			false,
 		);
-		mockUseQuery.mockReturnValue({ data: null });
-		expect(renderHook(() => useIsNotProjectMember("p1")).result.current).toBe(
-			false,
-		);
 	});
 
-	it("queries nothing without a project id", () => {
+	it("shares the permissions query and queries nothing without a project id", () => {
 		mockUseQuery.mockReturnValue({ data: undefined });
-		renderHook(() => useIsNotProjectMember(undefined));
-		expect(mockUseQuery.mock.calls[0][0]).toMatchObject({
-			queryKey: ["projects", "", "members", "me", "membership"],
-			enabled: false,
+		renderHook(() => useIsNotProjectMember("p1"));
+		const options = mockUseQuery.mock.calls[0][0];
+		expect(options).toMatchObject({
+			queryKey: ["projects", "p1", "members", "me", "permissions"],
+			enabled: true,
 		});
+		expect(options.select({ actions: ["*"], member: false })).toBe(false);
+		renderHook(() => useIsNotProjectMember(undefined));
+		expect(mockUseQuery.mock.calls[1][0]).toMatchObject({ enabled: false });
 	});
 });

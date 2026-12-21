@@ -29,14 +29,20 @@ export interface EffectiveActions {
  * An empty-string project id means "not known yet" and queries nothing.
  */
 export function useEffectiveActions(projectId?: string): EffectiveActions {
-	const { data = NO_ACTIONS, isLoading } = useQuery(
-		projectId === undefined
-			? myPermissionsQueryOptions
-			: {
-					...myProjectPermissionsQueryOptions(projectId),
-					enabled: !!projectId,
-				},
-	);
+	// Two queries rather than one with a conditional argument: the project
+	// query selects the actions out of a larger answer (see
+	// myProjectAccessQueryOptions), so the two option types differ. Only the
+	// one in use is enabled.
+	const global = useQuery({
+		...myPermissionsQueryOptions,
+		enabled: projectId === undefined,
+	});
+	const project = useQuery({
+		...myProjectPermissionsQueryOptions(projectId ?? ""),
+		enabled: !!projectId,
+	});
+	const { data = NO_ACTIONS, isLoading } =
+		projectId === undefined ? global : project;
 
 	return {
 		actions: data,

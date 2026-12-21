@@ -2,6 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { UserPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { useCanAssignProjectRole } from "@/hooks/use-can-assign-project-role";
+import { usePermissions } from "@/hooks/use-permissions";
+import { useProjectPermissions } from "@/hooks/use-project-permissions";
+
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,6 +24,15 @@ export function ProjectMembershipNotice({
 	className?: string;
 }) {
 	const { t } = useTranslation("projects");
+	// The same gate as the Team page's add button: only a caller who may add
+	// members is told to add themselves.
+	const { hasPermission } = usePermissions();
+	const { hasProjectPermission } = useProjectPermissions(projectId);
+	const { canAssignRoles } = useCanAssignProjectRole(projectId);
+	const canAddMembers =
+		(hasPermission("project.members:write") ||
+			hasProjectPermission("project.members:write")) &&
+		canAssignRoles;
 	return (
 		<div
 			role="note"
@@ -34,13 +47,19 @@ export function ProjectMembershipNotice({
 				<p className="text-xs text-muted-foreground">
 					{t(`membershipNotice.${action}`)}
 				</p>
-				<Link
-					to="/projects/$projectId/team"
-					params={{ projectId }}
-					className="text-xs font-medium text-primary hover:underline"
-				>
-					{t("membershipNotice.openTeam")}
-				</Link>
+				{canAddMembers ? (
+					<Link
+						to="/projects/$projectId/team"
+						params={{ projectId }}
+						className="text-xs font-medium text-primary hover:underline"
+					>
+						{t("membershipNotice.openTeam")}
+					</Link>
+				) : (
+					<p className="text-xs text-muted-foreground">
+						{t("membershipNotice.askAdmin")}
+					</p>
+				)}
 			</div>
 		</div>
 	);

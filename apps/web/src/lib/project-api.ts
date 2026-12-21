@@ -213,27 +213,22 @@ export async function removeProjectMember(
 	await apiClient.instance.delete(`/projects/${projectId}/members/${memberId}`);
 }
 
-export async function getMyProjectPermissions(
-	projectId: string,
-): Promise<string[]> {
-	const { data } = await apiClient.instance.get<
-		SuccessEnvelope<{ actions: string[] }>
-	>(`/projects/${projectId}/members/me/permissions`);
-	return data.data.actions;
+export interface MyProjectAccess {
+	/** The caller's effective actions in the project. */
+	actions: string[];
+	/** Whether the caller is a member of the project. Absent when the API
+	 *  does not report it. */
+	member?: boolean;
 }
 
-/**
- * Whether the caller is a member of the project, from the "member" flag of
- * GET /projects/:id/members/me/permissions. Undefined when the API does not
- * report it.
- */
-export async function getMyProjectMembership(
+/** GET /projects/:id/members/me/permissions, the whole answer. */
+export async function getMyProjectAccess(
 	projectId: string,
-): Promise<boolean | undefined> {
+): Promise<MyProjectAccess> {
 	const { data } = await apiClient.instance.get<
-		SuccessEnvelope<{ actions: string[]; member?: boolean }>
+		SuccessEnvelope<MyProjectAccess>
 	>(`/projects/${projectId}/members/me/permissions`);
-	return data.data.member;
+	return data.data;
 }
 
 // ── Task Types ────────────────────────────────────────────────────────────────
@@ -709,22 +704,24 @@ export const existingMemberIdsQueryOptions = (
 export const projectMembersKey = (projectId: string) =>
 	["projects", projectId, "members"] as const;
 
-export const myProjectPermissionsQueryOptions = (projectId: string) =>
+/** The caller's actions and membership in a project: one request and one
+ *  cache entry, shared by myProjectPermissionsQueryOptions and
+ *  useIsNotProjectMember. Under projectMembersKey, so joining or leaving the
+ *  project refreshes it. Imperative reads (ensureQueryData) get this whole
+ *  object, since they ignore `select`. */
+export const myProjectAccessQueryOptions = (projectId: string) =>
 	queryOptions({
 		queryKey: ["projects", projectId, "members", "me", "permissions"],
-		queryFn: () => getMyProjectPermissions(projectId),
+		queryFn: () => getMyProjectAccess(projectId),
 		staleTime: 2 * 60 * 1000,
 		retry: false,
 	});
 
-// Under projectMembersKey, so joining or leaving the project refreshes it.
-export const myProjectMembershipQueryOptions = (projectId: string) =>
+/** The caller's effective actions in a project, for useQuery/useQueries. */
+export const myProjectPermissionsQueryOptions = (projectId: string) =>
 	queryOptions({
-		queryKey: ["projects", projectId, "members", "me", "membership"],
-		// null, not undefined: a query function must not resolve to undefined.
-		queryFn: async () => (await getMyProjectMembership(projectId)) ?? null,
-		staleTime: 2 * 60 * 1000,
-		retry: false,
+		...myProjectAccessQueryOptions(projectId),
+		select: (access: MyProjectAccess) => access.actions,
 	});
 
 export const taskTypesQueryOptions = (projectId: string) =>

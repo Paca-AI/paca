@@ -3336,6 +3336,7 @@
 		"title": "No eres miembro de este proyecto",
 		"chat": "Para conversar con los agentes de este proyecto necesitas ser miembro. Tu rol en el espacio de trabajo te permite ver el proyecto, pero un rol de todo el espacio de trabajo, incluido el acceso completo del superadministrador, no te hace miembro.",
 		"comment": "Para comentar necesitas ser miembro del proyecto. Tu rol en el espacio de trabajo te permite ver el proyecto, pero un rol de todo el espacio de trabajo, incluido el acceso completo del superadministrador, no te hace miembro.",
-		"openTeam": "Añádete en la página Equipo"
+		"openTeam": "Añádete en la página Equipo",
+		"askAdmin": "Pide a un administrador del proyecto que te añada."
 	}
 }

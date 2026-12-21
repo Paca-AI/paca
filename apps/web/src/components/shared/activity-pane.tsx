@@ -550,8 +550,10 @@ export function ActivityPane<T extends ActivityEntry>({
 							describeActivity={describeActivity}
 							describeActivityDetail={describeActivityDetail}
 							getCommentBlocks={getCommentBlocks}
-							updateComment={updateComment}
-							deleteComment={deleteComment}
+							// Editing, deleting and answering a question are comment
+							// writes too, refused without a membership.
+							updateComment={notMember ? undefined : updateComment}
+							deleteComment={notMember ? undefined : deleteComment}
 							onRevert={onRevert}
 							getDiffContent={getDiffContent}
 							isRevertable={isRevertable}
@@ -559,7 +561,7 @@ export function ActivityPane<T extends ActivityEntry>({
 							currentUserId={currentUserId}
 							editingCommentId={editingCommentId}
 							askAnswered={answeredAskIds.has(entry.id)}
-							onAnswerAsk={addComment ? answerAsk : undefined}
+							onAnswerAsk={addComment && !notMember ? answerAsk : undefined}
 							onStartEdit={(commentId) => {
 								setEditingCommentId(commentId);
 								editorRef.current?.focus();

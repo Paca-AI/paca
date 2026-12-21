@@ -58,24 +58,28 @@ describe("useEffectiveActions", () => {
 		expect(result.current.actions).toEqual([]);
 	});
 
+	// The hook declares both queries on every render and enables only the
+	// one in use.
+	const enabledKeys = () =>
+		mockUseQuery.mock.calls
+			.map(([options]) => options)
+			.filter((options) => options.enabled)
+			.map((options) => options.queryKey);
+
 	it("queries the project endpoint with a project id and the global one without", () => {
 		withActions([]);
 		renderHook(() => useEffectiveActions("p1"));
-		expect(mockUseQuery.mock.calls[0][0]).toMatchObject({
-			queryKey: ["projects", "p1", "members", "me", "permissions"],
-			enabled: true,
-		});
-		renderHook(() => useEffectiveActions());
-		expect(mockUseQuery.mock.calls[1][0].queryKey).toEqual([
-			"auth",
-			"me",
-			"permissions",
+		expect(enabledKeys()).toEqual([
+			["projects", "p1", "members", "me", "permissions"],
 		]);
+		mockUseQuery.mockClear();
+		renderHook(() => useEffectiveActions());
+		expect(enabledKeys()).toEqual([["auth", "me", "permissions"]]);
 	});
 
 	it("does not query a project until its id is known", () => {
 		withActions([]);
 		renderHook(() => useEffectiveActions(""));
-		expect(mockUseQuery.mock.calls[0][0]).toMatchObject({ enabled: false });
+		expect(enabledKeys()).toEqual([]);
 	});
 });
