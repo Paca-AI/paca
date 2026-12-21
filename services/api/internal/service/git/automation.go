@@ -242,7 +242,7 @@ func AutomationNodeTypes() (triggers, conditions, actions []plugindom.Automation
 		{Type: ConditionPRState, Label: "Git: Pull Request State",
 			ConfigSchema: schema([]string{"expected_state"}, map[string]any{"expected_state": enumProp("Expected State", "open", "closed", "merged")})},
 		{Type: ConditionPRReviewState, Label: "Git: Pull Request Review State",
-			ConfigSchema: schema([]string{"expected_state"}, map[string]any{"expected_state": enumProp("Expected Review State", "approved", "changes_requested", "commented", "dismissed")})},
+			ConfigSchema: schema([]string{"expected_state"}, map[string]any{"expected_state": enumProp("Expected Review State", "approved", "changes_requested", "commented")})},
 		{Type: ConditionPRCI, Label: "Git: Pull Request CI Status",
 			ConfigSchema: schema([]string{"expected_status"}, map[string]any{"expected_status": enumProp("Expected CI Status", "passing", "failing", "pending", "none")})},
 		{Type: ConditionPRDraft, Label: "Git: Pull Request Draft",
