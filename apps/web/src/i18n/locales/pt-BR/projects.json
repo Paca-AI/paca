@@ -3331,5 +3331,11 @@
 			"comment": "comentou em",
 			"fallback": "realizou {{type}} em"
 		}
+	},
+	"membershipNotice": {
+		"title": "Você não é membro deste projeto",
+		"chat": "Para conversar com os agentes deste projeto, é preciso ser membro. Seu papel no espaço de trabalho permite ver o projeto, mas um papel de todo o espaço de trabalho, incluindo o acesso total do superadministrador, não torna você membro.",
+		"comment": "Para comentar, é preciso ser membro do projeto. Seu papel no espaço de trabalho permite ver o projeto, mas um papel de todo o espaço de trabalho, incluindo o acesso total do superadministrador, não torna você membro.",
+		"openTeam": "Adicione-se na página Equipe"
 	}
 }

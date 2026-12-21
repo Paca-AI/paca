@@ -13,6 +13,7 @@ import (
 
 	accountdom "github.com/Paca-AI/api/internal/domain/account"
 	domainauth "github.com/Paca-AI/api/internal/domain/auth"
+	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
 	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
@@ -123,5 +124,46 @@ func TestAgentGetMyGlobalPermissions_ReturnsActions(t *testing.T) {
 	}
 	if _, legacy := data["permissions"]; legacy {
 		t.Errorf("legacy permissions field still emitted: %v", data)
+	}
+}
+
+// memberSet answers FindMember for a fixed set of account ids.
+type memberSet map[uuid.UUID]bool
+
+func (m memberSet) FindMember(_ context.Context, _, accountID uuid.UUID) (*projectdom.ProjectMember, error) {
+	if !m[accountID] {
+		return nil, projectdom.ErrMemberNotFound
+	}
+	return &projectdom.ProjectMember{ID: uuid.New()}, nil
+}
+
+// GET /projects/{id}/members/me/permissions says whether the caller is a
+// member, so the UI can explain why a super admin who holds "*" through a
+// workspace-wide role still cannot use actions that need a membership (#950).
+func TestGetMyProjectPermissions_ReportsMembership(t *testing.T) {
+	projectID, memberID, adminID := uuid.New(), uuid.New(), uuid.New()
+	h := handler.NewProjectHandler(nil,
+		iam.NewAuthorizer(grantsByPrincipal{}, iam.NewRegistry(), iam.NewAttributeSchema()),
+		handler.WithProjectMemberFinder(memberSet{memberID: true}),
+	)
+	serve := func(accountID uuid.UUID) map[string]any {
+		principal := httpmw.Principal{AccountID: accountID, Kind: accountdom.KindUser, Method: httpmw.MethodSession}
+		r := chi.NewRouter()
+		r.With(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				next.ServeHTTP(w, req.WithContext(httpmw.WithPrincipal(req.Context(), principal)))
+			})
+		}).Get("/projects/{projectId}/members/me/permissions", h.GetMyProjectPermissions)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/projects/"+projectID.String()+"/members/me/permissions", nil))
+		_, data := decodeActions(t, rec)
+		return data
+	}
+
+	if got := serve(memberID)["member"]; got != true {
+		t.Errorf("member: got %v, want true", got)
+	}
+	if got := serve(adminID)["member"]; got != false {
+		t.Errorf("non-member: got %v, want false", got)
 	}
 }

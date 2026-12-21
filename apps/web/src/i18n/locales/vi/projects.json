@@ -3328,5 +3328,11 @@
 			"comment": "đã bình luận về",
 			"fallback": "đã thực hiện {{type}} trên"
 		}
+	},
+	"membershipNotice": {
+		"title": "Bạn không phải thành viên của dự án này",
+		"chat": "Để trò chuyện với các agent của dự án, bạn cần là thành viên dự án. Vai trò trong không gian làm việc cho phép bạn xem dự án, nhưng một vai trò trên toàn không gian làm việc, kể cả quyền truy cập đầy đủ của quản trị viên cấp cao, không biến bạn thành thành viên.",
+		"comment": "Để bình luận, bạn cần là thành viên dự án. Vai trò trong không gian làm việc cho phép bạn xem dự án, nhưng một vai trò trên toàn không gian làm việc, kể cả quyền truy cập đầy đủ của quản trị viên cấp cao, không biến bạn thành thành viên.",
+		"openTeam": "Thêm bản thân ở trang Nhóm"
 	}
 }

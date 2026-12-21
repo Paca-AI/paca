@@ -26,6 +26,7 @@ import {
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { ProjectMembershipNotice } from "@/components/projects/project-membership-notice";
 import {
 	ACTIVITY_WIDTH_DEFAULT,
 	ACTIVITY_WIDTH_KEY_STEP,
@@ -57,6 +58,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActorAvatar } from "@/hooks/use-actor-avatar";
+import { useIsNotProjectMember } from "@/hooks/use-project-membership";
 import { extractAskQuestion } from "@/lib/ask-question";
 import { currentUserQueryOptions } from "@/lib/auth-api";
 import {
@@ -146,6 +148,9 @@ export function ActivityPane<T extends ActivityEntry>({
 	currentUserId,
 }: ActivityPaneConfig<T>) {
 	const { t } = useTranslation("shared");
+	// Commenting needs a project membership, which a workspace-wide role such
+	// as the super admin's "*" does not give (#950).
+	const notMember = useIsNotProjectMember(projectId);
 	const editorRef = useRef<CommentEditorHandle>(null);
 	const scrollAreaRef = useRef<HTMLDivElement>(null);
 	const [editorFocused, setEditorFocused] = useState(false);
@@ -564,7 +569,12 @@ export function ActivityPane<T extends ActivityEntry>({
 				</div>
 			</ScrollArea>
 
-			{addComment && (
+			{addComment && notMember && (
+				<div className="shrink-0 border-t border-border/50 p-3 bg-background/50">
+					<ProjectMembershipNotice projectId={projectId} action="comment" />
+				</div>
+			)}
+			{addComment && !notMember && (
 				<div className="shrink-0 border-t border-border/50 p-3 space-y-1 bg-background/50">
 					{editingCommentId && (
 						<div className="flex items-center gap-2 px-1 pb-1">

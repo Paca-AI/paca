@@ -222,6 +222,20 @@ export async function getMyProjectPermissions(
 	return data.data.actions;
 }
 
+/**
+ * Whether the caller is a member of the project, from the "member" flag of
+ * GET /projects/:id/members/me/permissions. Undefined when the API does not
+ * report it.
+ */
+export async function getMyProjectMembership(
+	projectId: string,
+): Promise<boolean | undefined> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ actions: string[]; member?: boolean }>
+	>(`/projects/${projectId}/members/me/permissions`);
+	return data.data.member;
+}
+
 // ── Task Types ────────────────────────────────────────────────────────────────
 
 export interface TaskType {
@@ -699,6 +713,16 @@ export const myProjectPermissionsQueryOptions = (projectId: string) =>
 	queryOptions({
 		queryKey: ["projects", projectId, "members", "me", "permissions"],
 		queryFn: () => getMyProjectPermissions(projectId),
+		staleTime: 2 * 60 * 1000,
+		retry: false,
+	});
+
+// Under projectMembersKey, so joining or leaving the project refreshes it.
+export const myProjectMembershipQueryOptions = (projectId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "members", "me", "membership"],
+		// null, not undefined: a query function must not resolve to undefined.
+		queryFn: async () => (await getMyProjectMembership(projectId)) ?? null,
 		staleTime: 2 * 60 * 1000,
 		retry: false,
 	});

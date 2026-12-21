@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -242,7 +243,26 @@ func (h *ProjectHandler) GetMyProjectPermissions(w http.ResponseWriter, r *http.
 		actions = []string{}
 	}
 
-	presenter.OK(w, r, map[string]any{"actions": actions})
+	resp := map[string]any{"actions": actions}
+	if h.members != nil {
+		// Some actions also need an active membership in the project
+		// (chatting with its agents, commenting): the actions above can
+		// come from a workspace-wide role such as SUPER_ADMIN's "*",
+		// which does not make the caller a member. The UI reads this to
+		// explain why those actions are unavailable.
+		accountID, _ := middleware.ActorIDFromContext(r.Context())
+		_, err := h.members.FindMember(r.Context(), projectID, accountID)
+		switch {
+		case err == nil:
+			resp["member"] = true
+		case errors.Is(err, projectdom.ErrMemberNotFound):
+			resp["member"] = false
+		default:
+			presenter.Error(w, r, err)
+			return
+		}
+	}
+	presenter.OK(w, r, resp)
 }
 
 // CheckMyAccess handles POST /projects/:projectId/members/me/permissions/check.
