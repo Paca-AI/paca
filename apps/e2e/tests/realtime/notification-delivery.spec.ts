@@ -134,12 +134,32 @@ test.describe("a notification the browser was not there to hear", () => {
 
 		// Swallow the one announcement; everything else passes through.
 		let swallowed = 0;
-		let received = 0;
+		// When the newest socket got in; unset while it is connecting or closed.
+		let connectedAt: number | undefined;
+		let newest = 0;
 		await page.routeWebSocket(/\/ws\/socket\.io/, (ws) => {
+			const id = ++newest;
+			connectedAt = undefined;
+			const closed = () => {
+				if (id === newest) connectedAt = undefined;
+			};
 			const server = ws.connectToServer();
+			// A close handler replaces Playwright's forwarding, so pass it on.
+			ws.onClose((code, reason) => {
+				closed();
+				server.close({ code, reason });
+			});
+			server.onClose((code, reason) => {
+				closed();
+				ws.close({ code, reason });
+			});
 			ws.onMessage((message) => server.send(message));
 			server.onMessage((message) => {
-				received++;
+				// Socket.IO's CONNECT ack ("40"): the server has let the socket in and
+				// joined its notification room. The frames before it have not.
+				if (typeof message === "string" && message.startsWith("40")) {
+					connectedAt = Date.now();
+				}
 				if (
 					typeof message === "string" &&
 					message.includes("notification.created")
@@ -153,8 +173,12 @@ test.describe("a notification the browser was not there to hear", () => {
 
 		await signIn(page, a.username, RESTRICTED_PASSWORD);
 		await expect(bell(page)).toBeVisible();
-		// The socket is up once the server has spoken to it (its handshake).
-		await expect.poll(() => received, { timeout: 20_000 }).toBeGreaterThan(0);
+		// Assigning before the socket is in would announce to nobody. A socket can
+		// also drop right after getting in and be replaced about a second later, so
+		// wait until the newest one has lasted longer than that.
+		await expect
+			.poll(() => Date.now() - (connectedAt ?? Date.now()), { timeout: 20_000 })
+			.toBeGreaterThan(2_000);
 		await assign(request, a);
 
 		// The announcement arrives, is dropped, and the bell stays empty.
