@@ -14,7 +14,7 @@ import (
 // up front.
 //
 // Every key below was cross-checked directly against aaif-goose/goose
-// v1.50.1's own provider registry (crates/goose-providers/src/*.rs plus
+// v1.51.0's own provider registry (crates/goose-providers/src/*.rs plus
 // .../declarative/definitions/*.json, and crates/goose/src/providers for
 // anthropic/openai/google/openrouter/xai, which predate the goose-providers
 // crate split) — not assumed from data/llm_models.json, which had drifted
@@ -112,13 +112,24 @@ var providerAPIKeyEnvVar = map[string]string{
 	// what OPENAI_HOST needs so Goose's openai client resolves it to
 	// {base_url}/v1/chat/completions.
 	"runcrate": "OPENAI_API_KEY",
+	// "opencode" (OpenCode Zen) and "opencode_go" (OpenCode Go) are
+	// Goose-native declarative providers (definitions opencode_zen.json /
+	// opencode_go.json, both on Goose's openai engine) — both read the same
+	// OPENCODE_API_KEY. "opencode" maps to Goose's "opencode_zen" id via
+	// gooseProviderID below; "opencode_go" matches Goose's id verbatim.
+	// OpenCode Go also requires a stable x-opencode-session header, which
+	// Goose only started sending for opencode_go in v1.51.0 (PR #11944,
+	// `session_id_header_override` in its definition) — hence the Goose pin
+	// bump in services/agent-server/Dockerfile.
+	"opencode":    "OPENCODE_API_KEY",
+	"opencode_go": "OPENCODE_API_KEY",
 }
 
 // gooseProviderID translates a Paca llm_provider value onto the provider id
 // Goose actually registers it under, for the cases where the two names
 // diverge — an unmapped GOOSE_PROVIDER value here means every conversation
 // for that provider fails to initialize its LLM provider at all. Every
-// entry verified directly against aaif-goose/goose v1.50.1's source, not
+// entry verified directly against aaif-goose/goose v1.51.0's source, not
 // just its docs (which get this wrong — see the "gemini" entry's own
 // history):
 //   - "gemini" -> "google": Paca accepts "gemini" (matching the model
@@ -151,6 +162,10 @@ var providerAPIKeyEnvVar = map[string]string{
 //     same-vendor rename like the others in this list.
 //   - "runcrate" -> "openai": same "route through Goose's own openai
 //     client" case as "fluxionai" above.
+//   - "opencode" -> "opencode_zen": Goose's bundled OpenCode Zen
+//     definition registers under "opencode_zen", not the catalog/provider
+//     name "opencode" users know. "opencode_go" already matches Goose's
+//     own id verbatim, so it needs no alias entry.
 var gooseProviderID = map[string]string{
 	"gemini":       "google",
 	"deepseek":     "custom_deepseek",
@@ -162,6 +177,7 @@ var gooseProviderID = map[string]string{
 	"aiml":         "aimlapi",
 	"fluxionai":    "openai",
 	"runcrate":     "openai",
+	"opencode":     "opencode_zen",
 }
 
 // resolveProviderEnv maps a Paca llm_provider value onto the Goose

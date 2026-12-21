@@ -61,7 +61,7 @@ func TestResolveProviderEnv_MistralResolvesToItself(t *testing.T) {
 // TestResolveProviderEnv_AliasedToDifferentGooseProviderID covers the
 // providers added alongside the Goose 1.46.0 -> 1.50.1 bump (2026-09-15)
 // whose Goose-registered id differs from Paca's own pre-existing
-// llm_provider value — verified directly against aaif-goose/goose v1.50.1's
+// llm_provider value — verified directly against aaif-goose/goose v1.51.0's
 // declarative provider definitions (declarative/definitions/*.json), same
 // as the gemini/deepseek cases above. Paca's own value is kept unchanged in
 // each case (not renamed to match Goose) so an already-configured agent's
@@ -95,6 +95,30 @@ func TestResolveProviderEnv_RuncrateRoutesThroughOpenAI(t *testing.T) {
 	provider, envVar := resolveProviderEnv("runcrate")
 	if provider != "openai" || envVar != "OPENAI_API_KEY" {
 		t.Errorf("got (%q, %q), want (openai, OPENAI_API_KEY)", provider, envVar)
+	}
+}
+
+// TestResolveProviderEnv_OpenCodeProviders covers both OpenCode providers:
+// Zen is registered by Goose as "opencode_zen" (so Paca's "opencode" needs
+// an alias), while Go matches Goose's "opencode_go" id verbatim. Both read
+// OPENCODE_API_KEY. On Goose < 1.51.0 opencode_go also failed live with 400
+// MissingSessionID because it did not send x-opencode-session — v1.51.0
+// added session_id_header_override for it (see services/agent-server/
+// Dockerfile's pin).
+func TestResolveProviderEnv_OpenCodeProviders(t *testing.T) {
+	cases := []struct {
+		llmProvider  string
+		wantProvider string
+	}{
+		{"opencode", "opencode_zen"},
+		{"opencode_go", "opencode_go"},
+	}
+	for _, c := range cases {
+		provider, envVar := resolveProviderEnv(c.llmProvider)
+		if provider != c.wantProvider || envVar != "OPENCODE_API_KEY" {
+			t.Errorf("resolveProviderEnv(%q) = (%q, %q), want (%q, OPENCODE_API_KEY)",
+				c.llmProvider, provider, envVar, c.wantProvider)
+		}
 	}
 }
 
