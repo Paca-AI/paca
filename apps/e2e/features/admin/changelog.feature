@@ -5,9 +5,12 @@ Feature: Changelog
   GET /api/v1/releases (a backend-cached mirror of the GitHub releases feed).
   Each release is rendered as a card with its name, publish date, a link to
   the release on GitHub, and its release notes — a small, safe subset of
-  markdown (headings, bullet lists, bold, inline code, and http(s)/mailto
-  links). The release matching the running version gets a "Current version"
-  badge. The page has three data states: releases available, no releases
+  markdown (headings, bullet lists, bold, inline code, http(s)/mailto links),
+  plus bare URLs and GitHub @mentions. PR links and usernames are highlighted
+  in different colors and link to the PR and the user's GitHub profile. The
+  release matching the running version gets a "Current version" badge and a
+  highlighted border around the whole card. The page has three data states:
+  releases available, no releases
   ("No release notes available yet."), and a failed request ("Couldn't load
   the changelog right now. Please try again later."). There is no real way to
   seed GitHub release data, so these scenarios stub the /releases response.
@@ -33,6 +36,24 @@ Feature: Changelog
       Then the "Paca 1.2.0" card should display a "Current version" badge
       And the "Paca 1.1.0" card should not display a "Current version" badge
       And exactly one "Current version" badge should be visible on the page
+
+    Scenario: The current release card is highlighted around its whole border
+      When the user navigates to the Changelog page
+      Then the "Paca 1.2.0" card should have a highlighted border on all four sides
+      And the "Paca 1.1.0" card should not have a highlighted border
+
+    Scenario: Release notes highlight PR links and GitHub usernames
+      Given a release note contains "by @nkh0x01 in https://github.com/Paca-AI/paca/pull/895"
+      When the user navigates to the Changelog page
+      Then the PR URL should be a highlighted link to that PR
+      And "@nkh0x01" should be a link to "https://github.com/nkh0x01"
+      And the username link color should differ from the PR link color
+
+    Scenario: Release notes handle URL and mention edge cases
+      Given a release note contains uppercase schemes, trailing punctuation, balanced parentheses, an angle-bracket autolink, an email, a package scope and a code-span mention
+      When the user navigates to the Changelog page
+      Then each URL should link to the URL without surrounding punctuation or angle brackets
+      And the email, package scope and code-span mention should remain plain text
 
     Scenario: A release card shows its publish date and a link to the release
       When the user navigates to the Changelog page

@@ -8,14 +8,16 @@ import { ReportIssueButton } from "@/components/report-issue-button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type ReleaseEntry, releasesQueryOptions } from "@/lib/changelog-api";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/changelog/")({
 	component: ChangelogPage,
 });
 
 // ── Minimal, safe markdown rendering for GitHub release notes ────────────────
-// Handles the common cases (headings, bullet lists, **bold**, `code`, links)
-// without pulling in a markdown dependency or using dangerouslySetInnerHTML.
+// Handles the common cases (headings, bullet lists, **bold**, `code`, markdown
+// links, bare URLs, and GitHub @mentions) without pulling in a markdown
+// dependency or using dangerouslySetInnerHTML.
 
 // Only http(s)/mailto links are allowed in release notes; anything else
 // (javascript:, data:, …) is rendered as plain text to avoid XSS.
@@ -35,42 +37,107 @@ function safeHref(url: string): string | undefined {
 	return undefined;
 }
 
+const INLINE_PATTERN_SOURCE = [
+	"\\*\\*(?<bold>[^*]+)\\*\\*",
+	"`(?<code>[^`]+)`",
+	"\\[(?<linkText>[^\\]]+)\\]\\((?<linkUrl>[^)]+)\\)",
+	"<(?<angleUrl>https?://[^>\\s]+)>",
+	"(?<url>https?://[^\\s<>'\"`*]+)",
+	"(?<![\\w/])@(?<username>[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)(?![\\w/])",
+].join("|");
+
+const PR_URL_PATTERN = /^https?:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/i;
+
+const PR_LINK_CLASS =
+	"font-medium text-primary underline underline-offset-2 hover:text-primary/80";
+
+const USER_LINK_CLASS = "font-medium text-info hover:underline";
+
+const TRAILING_URL_PUNCTUATION = /[.,;:!?'"*]+$/;
+
+// Trim sentence punctuation and unbalanced closing brackets from a bare URL.
+function trimUrl(raw: string): string {
+	let url = raw.replace(TRAILING_URL_PUNCTUATION, "");
+	while (url.length > 1) {
+		const last = url[url.length - 1];
+		if (last !== ")" && last !== "]") break;
+		const opener = last === ")" ? "(" : "[";
+		const opens = url.split(opener).length - 1;
+		const closes = url.split(last).length - 1;
+		if (closes <= opens) break;
+		url = url.slice(0, -1).replace(TRAILING_URL_PUNCTUATION, "");
+	}
+	return url;
+}
+
+function externalLink(href: string, label: string, key: number): ReactNode {
+	return (
+		<a
+			key={key}
+			href={href}
+			target="_blank"
+			rel="noopener noreferrer"
+			className={
+				PR_URL_PATTERN.test(href)
+					? PR_LINK_CLASS
+					: "text-primary hover:underline"
+			}
+		>
+			{label}
+		</a>
+	);
+}
+
 function renderInline(text: string): ReactNode[] {
 	const nodes: ReactNode[] = [];
-	const regex = /(\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)]+)\))/g;
+	const regex = new RegExp(INLINE_PATTERN_SOURCE, "gi");
 	let last = 0;
 	let key = 0;
 	let m: RegExpExecArray | null = regex.exec(text);
 	while (m !== null) {
 		if (m.index > last) nodes.push(text.slice(last, m.index));
-		if (m[2] !== undefined) {
-			nodes.push(<strong key={key++}>{m[2]}</strong>);
-		} else if (m[3] !== undefined) {
+		const groups = m.groups ?? {};
+		if (groups.bold !== undefined) {
+			nodes.push(<strong key={key++}>{groups.bold}</strong>);
+		} else if (groups.code !== undefined) {
 			nodes.push(
 				<code
 					key={key++}
 					className="rounded bg-muted px-1 py-0.5 text-xs font-mono"
 				>
-					{m[3]}
+					{groups.code}
 				</code>,
 			);
-		} else if (m[4] !== undefined) {
-			const href = safeHref(m[5] ?? "");
-			if (href) {
-				nodes.push(
-					<a
-						key={key++}
-						href={href}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="text-primary hover:underline"
-					>
-						{m[4]}
-					</a>,
-				);
-			} else {
-				nodes.push(m[4]);
-			}
+		} else if (groups.linkText !== undefined) {
+			const href = safeHref(groups.linkUrl ?? "");
+			nodes.push(
+				href ? externalLink(href, groups.linkText, key++) : groups.linkText,
+			);
+		} else if (groups.angleUrl !== undefined) {
+			const href = safeHref(groups.angleUrl);
+			nodes.push(
+				href
+					? externalLink(href, groups.angleUrl, key++)
+					: `<${groups.angleUrl}>`,
+			);
+		} else if (groups.url !== undefined) {
+			const url = trimUrl(groups.url);
+			const trailing = groups.url.slice(url.length);
+			const href = safeHref(url);
+			nodes.push(href ? externalLink(href, url, key++) : url);
+			if (trailing) nodes.push(trailing);
+		} else if (groups.username !== undefined) {
+			nodes.push(
+				<a
+					key={key++}
+					href={`https://github.com/${groups.username}`}
+					target="_blank"
+					rel="noopener noreferrer"
+					className={USER_LINK_CLASS}
+				>
+					@{groups.username}
+				</a>,
+			);
 		}
 		last = m.index + m[0].length;
 		m = regex.exec(text);
@@ -80,7 +147,8 @@ function renderInline(text: string): ReactNode[] {
 }
 
 function renderNotes(body: string): ReactNode {
-	const lines = body.replace(/\r\n/g, "\n").split("\n");
+	const normalized = body.replace(/\r\n/g, "\n");
+	const lines = normalized.split("\n");
 	const blocks: ReactNode[] = [];
 	let bullets: ReactNode[] = [];
 
@@ -158,10 +226,12 @@ function ReleaseCard({
 }) {
 	const { i18n } = useTranslation();
 	return (
-		<article className="relative rounded-xl border border-border bg-card p-5">
-			{release.isCurrent ? (
-				<span className="absolute inset-x-0 top-0 h-px bg-primary/50" />
-			) : null}
+		<article
+			className={cn(
+				"rounded-xl border bg-card p-5",
+				release.isCurrent ? "border-primary" : "border-border",
+			)}
+		>
 			<div className="mb-3 flex flex-wrap items-center gap-2">
 				<h2 className="text-base font-semibold text-foreground">
 					{release.name}
