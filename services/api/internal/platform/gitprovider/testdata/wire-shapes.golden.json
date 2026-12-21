@@ -486,6 +486,8 @@
         "host": "string",
         "provider_ref": "bytes"
       },
+      "review_commit_sha": "string",
+      "review_state": "string",
       "subject": {
         "author": "string",
         "base": "string",

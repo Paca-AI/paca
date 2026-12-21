@@ -113,10 +113,14 @@ func TestAutomation_NoEmitterMeansNoExtraStoreReads(t *testing.T) {
 	}
 }
 
-func nodePayload(t *testing.T, nodeType, config string, project, task uuid.UUID) []byte {
+func nodePayload(t *testing.T, nodeType, config string, project, task uuid.UUID, eventVars ...map[string]string) []byte {
 	t.Helper()
-	b, err := json.Marshal(map[string]any{"node_type": nodeType, "config": json.RawMessage(config),
-		"project_id": project, "task": map[string]any{"id": task}, "idempotency_key": "run:node"})
+	payload := map[string]any{"node_type": nodeType, "config": json.RawMessage(config),
+		"project_id": project, "task": map[string]any{"id": task}, "idempotency_key": "run:node"}
+	if len(eventVars) > 0 && len(eventVars[0]) > 0 {
+		payload["event_vars"] = eventVars[0]
+	}
+	b, err := json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,20 +230,22 @@ func TestAutomation_EventTriggersReachTheTasksOfTheRequest(t *testing.T) {
 	bot := gitprovider.Actor{Login: "ci", Kind: gitprovider.ActorBot}
 	repo := gitprovider.RepoRef{Host: "git.example", FullPath: "Acme/Web"}
 	cases := []struct {
-		name string
-		ev   gitprovider.Event
-		want string
+		name       string
+		ev         gitprovider.Event
+		want       string
+		wantFields map[string]any
 	}{
-		{"ready", gitprovider.Event{Kind: gitprovider.EventChangeRequest, Action: "ready", Actor: human}, TriggerPRReady},
-		{"review", gitprovider.Event{Kind: gitprovider.EventReview, Action: "submitted", Actor: human, Text: "lgtm"}, TriggerPRReviewed},
-		{"comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "hi"}, TriggerPRCommented},
-		{"bot comment never triggers", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: bot}, ""},
-		{"automation comment from a user identity", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "done\n\n---\n<sub>Posted by a Paca automation</sub>"}, ""},
-		{"agent comment from a user identity", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "ok\n\n---\n<sub>Posted by **Dev** via Paca</sub>"}, ""},
-		{"reply quoting a Paca comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "> ok\n> <sub>Posted by **Dev** via Paca</sub>\n\nthanks, but please redo"}, TriggerPRCommented},
-		{"edited comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "edited", Actor: human}, ""},
-		{"check", gitprovider.Event{Kind: gitprovider.EventCheck, Actor: bot, Check: &gitprovider.CheckInfo{Name: "ci/test", Conclusion: "failure"}}, TriggerPRCICompleted},
-		{"Paca's own status", gitprovider.Event{Kind: gitprovider.EventCheck, Actor: bot, Check: &gitprovider.CheckInfo{Name: runStatusPrefix + "run", Conclusion: "failure"}}, ""},
+		{"ready", gitprovider.Event{Kind: gitprovider.EventChangeRequest, Action: "ready", Actor: human}, TriggerPRReady, nil},
+		{"review", gitprovider.Event{Kind: gitprovider.EventReview, Action: "submitted", Actor: human, Text: "lgtm", ReviewState: "approved", ReviewCommitSHA: "abc123"}, TriggerPRReviewed,
+			map[string]any{"reviewer": "ann", "review_state": "approved", "review_commit_sha": "abc123"}},
+		{"comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "hi"}, TriggerPRCommented, nil},
+		{"bot comment never triggers", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: bot}, "", nil},
+		{"automation comment from a user identity", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "done\n\n---\n<sub>Posted by a Paca automation</sub>"}, "", nil},
+		{"agent comment from a user identity", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "ok\n\n---\n<sub>Posted by **Dev** via Paca</sub>"}, "", nil},
+		{"reply quoting a Paca comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "> ok\n> <sub>Posted by **Dev** via Paca</sub>\n\nthanks, but please redo"}, TriggerPRCommented, nil},
+		{"edited comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "edited", Actor: human}, "", nil},
+		{"check", gitprovider.Event{Kind: gitprovider.EventCheck, Actor: bot, Check: &gitprovider.CheckInfo{Name: "ci/test", Conclusion: "failure"}}, TriggerPRCICompleted, nil},
+		{"Paca's own status", gitprovider.Event{Kind: gitprovider.EventCheck, Actor: bot, Check: &gitprovider.CheckInfo{Name: runStatusPrefix + "run", Conclusion: "failure"}}, "", nil},
 	}
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -264,7 +270,45 @@ func TestAutomation_EventTriggersReachTheTasksOfTheRequest(t *testing.T) {
 			if len(got) != 1 || got[0].topic != c.want || got[0].payload["task_id"] != task.String() {
 				t.Fatalf("got %v, want %s", em.topics(), c.want)
 			}
+			for k, v := range c.wantFields {
+				if got[0].payload[k] != v {
+					t.Fatalf("payload[%q] = %v, want %v (payload: %+v)", k, got[0].payload[k], v, got[0].payload)
+				}
+			}
 		})
+	}
+}
+
+func TestAutomation_ReviewStateConditionUsesTriggerEvent(t *testing.T) {
+	fx, ts, svc, ref := newTaskFx(t)
+	eval := func(config string, eventVars map[string]string) bool {
+		t.Helper()
+		out, err := svc.EvaluateAutomationCondition(context.Background(), nodePayload(t, ConditionPRReviewState, config, ref.ProjectID, ref.TaskID, eventVars))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var res struct{ Matched bool }
+		_ = json.Unmarshal(out, &res)
+		return res.Matched
+	}
+	if eval(`{"expected_state":"approved"}`, map[string]string{"review_state": "approved"}) {
+		t.Fatal("a task with no linked request never matches")
+	}
+	ts.links.ChangeRequests = []*gitdom.TaskChangeRequest{{ChangeRequest: gitdom.ChangeRequest{RepositoryID: fx.repo.ID, Number: "7", State: "open"}}}
+	if !eval(`{"expected_state":"approved"}`, map[string]string{"review_state": "approved"}) {
+		t.Fatal("approved event must match")
+	}
+	if eval(`{"expected_state":"changes_requested"}`, map[string]string{"review_state": "approved"}) {
+		t.Fatal("state mismatch must not match")
+	}
+	if eval(`{"expected_state":"approved"}`, nil) {
+		t.Fatal("missing review_state must not match")
+	}
+	if eval(`{}`, map[string]string{"review_state": "approved"}) {
+		t.Fatal("missing expected_state must not match")
+	}
+	if eval(`{"expected_state":"approved"}`, map[string]string{"review_state": "commented"}) {
+		t.Fatal("commented review must not match approved")
 	}
 }
 
