@@ -2,6 +2,7 @@ package automationdom
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -358,9 +359,9 @@ func compareAny(field any, op Operator, value any) bool {
 	case OpIsNotEmpty:
 		return !isUnsetValue(field)
 	case OpEquals:
-		return fmt.Sprintf("%v", field) == fmt.Sprintf("%v", value)
+		return equalsOrHas(field, value)
 	case OpNotEquals:
-		return fmt.Sprintf("%v", field) != fmt.Sprintf("%v", value)
+		return !equalsOrHas(field, value)
 	case OpContains:
 		// Substring containment — what "contains" clearly means for a
 		// free-text field (title, sprint_name, sprint_goal). Fixes a
@@ -378,6 +379,26 @@ func compareAny(field any, op Operator, value any) bool {
 			return ff > tf
 		}
 		return ff < tf
+	default:
+		return false
+	}
+}
+
+// equalsOrHas reports whether a field value is the condition's value or, for a
+// list (a multi-select custom field), has it as one of its options. The editor
+// saves a single option, which never equals a whole list. This matches the task
+// list filter, and not_equals on tags and assignees (compareStringSlice).
+func equalsOrHas(field, value any) bool {
+	want := fmt.Sprintf("%v", value)
+	isWant := func(option any) bool { return fmt.Sprintf("%v", option) == want }
+	if isWant(field) {
+		return true
+	}
+	switch options := field.(type) {
+	case []any:
+		return slices.ContainsFunc(options, isWant)
+	case []string:
+		return slices.Contains(options, want)
 	default:
 		return false
 	}

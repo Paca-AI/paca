@@ -850,6 +850,71 @@ test.describe("Automation nodes — fields, subtasks, links, comments and notifi
 			});
 		});
 
+		test("a branch matches one option of a multi-select custom field", async ({
+			request,
+		}) => {
+			await api(request, "post", `/projects/${projectId}/custom-fields`, {
+				field_key: "labels",
+				display_name: "Labels",
+				field_type: "multi_select",
+				options: ["api", "web", "docs"],
+			});
+			const inProgress = await statusId(request, projectId, "In Progress");
+			const trigger = await addNode(request, projectId, automationId, {
+				kind: "trigger",
+				type: "status_changed",
+				config: { status_id: inProgress },
+			});
+			const leaf = (operator: string) => ({
+				field: "custom_field",
+				field_key: "labels",
+				operator,
+				value: "api",
+			});
+			const condition = await addNode(request, projectId, automationId, {
+				kind: "condition",
+				type: "condition",
+				config: {
+					branches: [
+						{ handle: "lacks", label: "No api", tree: leaf("not_equals") },
+						{ handle: "has", label: "Has api", tree: leaf("equals") },
+					],
+				},
+			});
+			await addEdge(request, projectId, automationId, trigger, condition);
+			for (const handle of ["lacks", "has"]) {
+				const action = await addNode(request, projectId, automationId, {
+					kind: "action",
+					type: "update_task",
+					config: { update: { tags: [`${handle}-api`], tags_mode: "add" } },
+				});
+				await addEdge(
+					request,
+					projectId,
+					automationId,
+					condition,
+					action,
+					handle,
+				);
+			}
+			await activate(request, projectId, automationId);
+
+			for (const [labels, tag] of [
+				[["web", "api"], "has-api"],
+				[["api"], "has-api"],
+				[["web"], "lacks-api"],
+			] as const) {
+				const task = await createTask(request, projectId, {
+					title: `Labels ${labels.join(", ")}`,
+					custom_fields: { labels },
+				});
+				await setStatus(request, projectId, task, "In Progress");
+				await expect
+					.poll(async () => (await getTask(request, projectId, task)).tags)
+					.toEqual([tag]);
+			}
+		});
+
 		test("adding a tag keeps the existing ones", async ({ request }) => {
 			const inProgress = await statusId(request, projectId, "In Progress");
 			const trigger = await addNode(request, projectId, automationId, {
