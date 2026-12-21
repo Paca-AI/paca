@@ -275,9 +275,8 @@ test.describe("Project Git automation", () => {
 			await open(page, projectId);
 			await openAutomation(page);
 
-			await page
-				.getByLabel("Default responder")
-				.selectOption({ label: agentName });
+			await page.getByLabel("Default responder").click();
+			await page.getByRole("option", { name: agentName, exact: true }).click();
 			await page.getByRole("button", { name: "Save" }).click();
 			await expect(
 				page.getByText("Git automation settings updated successfully").first(),
@@ -300,9 +299,8 @@ test.describe("Project Git automation", () => {
 			await openAutomation(page);
 
 			await page.getByText("Advanced", { exact: true }).click();
-			await page
-				.getByLabel("Minimum access to start an agent")
-				.selectOption({ label: "Admin" });
+			await page.getByLabel("Minimum access to start an agent").click();
+			await page.getByRole("option", { name: "Admin", exact: true }).click();
 			await page.getByRole("switch", { name: /pause automation/i }).click();
 			await page.getByRole("button", { name: "Save" }).click();
 			await expect(
@@ -320,7 +318,7 @@ test.describe("Project Git automation", () => {
 			await page.getByText("Advanced", { exact: true }).click();
 			await expect(
 				page.getByLabel("Minimum access to start an agent"),
-			).toHaveValue("admin");
+			).toContainText("Admin");
 			await expect(
 				page.getByRole("switch", { name: /pause automation/i }),
 			).toBeChecked();

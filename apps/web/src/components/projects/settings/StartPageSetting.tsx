@@ -1,9 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { notifyError } from "@/lib/notify";
 import { projectQueryOptions, updateProject } from "@/lib/project-api";
 import { parseHiddenPages } from "@/lib/project-pages";
@@ -69,29 +66,22 @@ export function StartPageSetting({
 						{t("settings.startPage.description")}
 					</p>
 				</div>
-				<NativeSelect
+				<OptionSelect
 					aria-label={t("settings.startPage.title")}
 					className="shrink-0"
 					value={startPage}
 					disabled={!canEdit || !project || mutation.isPending}
-					onChange={(e) =>
-						mutation.mutate(
-							parseStartPage({ [START_PAGE_KEY]: e.target.value }),
-						)
+					onValueChange={(page) =>
+						mutation.mutate(parseStartPage({ [START_PAGE_KEY]: page }))
 					}
-				>
-					{START_PAGES.map((page) => (
-						<NativeSelectOption
-							key={page}
-							value={page}
-							disabled={isHidden(page)}
-						>
-							{isHidden(page)
-								? t("settings.startPage.hiddenOption", { name: labels[page] })
-								: labels[page]}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+					options={START_PAGES.map((page) => ({
+						value: page,
+						label: isHidden(page)
+							? t("settings.startPage.hiddenOption", { name: labels[page] })
+							: labels[page],
+						disabled: isHidden(page),
+					}))}
+				/>
 			</div>
 			{isHidden(startPage) && (
 				<p className="text-xs text-muted-foreground mt-3">

@@ -313,9 +313,8 @@ test.describe("Linked work across projects", () => {
 				.first()
 				.click();
 			const dialog = page.getByRole("dialog");
-			await dialog
-				.getByRole("combobox", { name: "Choose a project" })
-				.selectOption({ label: project });
+			await dialog.getByRole("combobox", { name: "Choose a project" }).click();
+			await page.getByRole("option", { name: project, exact: true }).click();
 			await dialog
 				.getByRole("searchbox", { name: "Search tasks" })
 				.fill(task.title);

@@ -1,10 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { projectsLookupInfiniteQueryOptions } from "@/lib/project-api";
 
 /** Picks one of the projects the caller can access. */
@@ -28,19 +25,14 @@ export function ProjectSelect({
 	);
 
 	return (
-		<NativeSelect
+		<OptionSelect
 			aria-label={label}
 			value={value}
-			onChange={(e) => onChange(e.target.value)}
-		>
-			<NativeSelectOption value="">
-				{t("work.chooseProject")}
-			</NativeSelectOption>
-			{projects.map((p) => (
-				<NativeSelectOption key={p.id} value={p.id}>
-					{p.name}
-				</NativeSelectOption>
-			))}
-		</NativeSelect>
+			onValueChange={onChange}
+			options={[
+				{ value: "", label: t("work.chooseProject") },
+				...projects.map((p) => ({ value: p.id, label: p.name })),
+			]}
+		/>
 	);
 }

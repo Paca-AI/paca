@@ -425,6 +425,7 @@ describe("cron trigger", () => {
 	it("saves the time zone with the expression", async () => {
 		const onSave = renderCron({ cron_expression: "0 10 * * 1" });
 		await userEvent.type(screen.getByLabelText(/time zone/i), "Asia/Tbilisi");
+		await userEvent.tab();
 		await userEvent.click(screen.getByRole("button", { name: /save/i }));
 		expect(onSave.mock.calls[0][0]).toMatchObject({
 			cron_expression: "0 10 * * 1",

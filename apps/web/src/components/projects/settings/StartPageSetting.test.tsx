@@ -48,6 +48,10 @@ function renderSetting(
 }
 
 const select = () => screen.getByRole("combobox", { name: /start page/i });
+const openOptions = async () => {
+	await userEvent.setup().click(select());
+	return screen.findAllByRole("option");
+};
 
 beforeEach(() => {
 	vi.resetAllMocks();
@@ -55,12 +59,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("StartPageSetting", () => {
-	it("shows Timeline for a project that never chose", () => {
+	it("shows Timeline for a project that never chose", async () => {
 		renderSetting(true);
-		expect(select()).toHaveValue("timeline");
-		expect(
-			screen.getAllByRole("option").map((option) => option.textContent),
-		).toEqual([
+		expect(select()).toHaveTextContent("Timeline");
+		expect((await openOptions()).map((option) => option.textContent)).toEqual([
 			"Timeline",
 			"Open sprint, or the backlog when there is none",
 			"Product Backlog",
@@ -71,7 +73,8 @@ describe("StartPageSetting", () => {
 		updateProject.mockResolvedValue(project);
 		renderSetting(true);
 
-		await userEvent.setup().selectOptions(select(), "sprint");
+		const options = await openOptions();
+		await userEvent.setup().click(options[1]);
 
 		await waitFor(() =>
 			expect(updateProject).toHaveBeenCalledWith(project.id, {
@@ -82,23 +85,23 @@ describe("StartPageSetting", () => {
 
 	it("shows the saved page and is read-only without edit rights", () => {
 		renderSetting(false, { start_page: "backlog" });
-		expect(select()).toHaveValue("backlog");
+		expect(select()).toHaveTextContent("Product Backlog");
 		expect(select()).toBeDisabled();
 	});
 
-	it("offers no page the project hides", () => {
+	it("offers no page the project hides", async () => {
 		renderSetting(true, {
 			start_page: "backlog",
 			pages: { hidden: ["timeline", "sprints"] },
 		});
-		const options = screen.getAllByRole("option");
+		const options = await openOptions();
 		expect(options.map((option) => option.textContent)).toEqual([
 			"Timeline (hidden)",
 			"Open sprint, or the backlog when there is none (hidden)",
 			"Product Backlog",
 		]);
 		expect(
-			options.map((option) => (option as HTMLOptionElement).disabled),
+			options.map((option) => option.getAttribute("aria-disabled") === "true"),
 		).toEqual([true, true, false]);
 		expect(
 			screen.queryByText(/project opens on the first page/),
@@ -107,7 +110,7 @@ describe("StartPageSetting", () => {
 
 	it("says a project that never chose opens elsewhere once Timeline is hidden", () => {
 		renderSetting(true, { pages: { hidden: ["timeline"] } });
-		expect(select()).toHaveValue("timeline");
+		expect(select()).toHaveTextContent("Timeline (hidden)");
 		expect(
 			screen.getByText(/project opens on the first page/),
 		).toBeInTheDocument();
@@ -118,7 +121,7 @@ describe("StartPageSetting", () => {
 			start_page: "backlog",
 			pages: { hidden: ["backlog"] },
 		});
-		expect(select()).toHaveValue("backlog");
+		expect(select()).toHaveTextContent("Product Backlog");
 		expect(
 			screen.getByText(
 				"This page is hidden, so the project opens on the first page that is shown.",

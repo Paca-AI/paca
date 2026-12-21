@@ -21,10 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -381,18 +378,16 @@ function Repositories({
 					<Label htmlFor="git-link-provider">
 						{t("project.git.link.platform")}
 					</Label>
-					<NativeSelect
+					<OptionSelect
 						id="git-link-provider"
 						className="w-full"
 						value={provider?.id ?? ""}
-						onChange={(e) => setProviderId(e.target.value)}
-					>
-						{providers.map((p) => (
-							<NativeSelectOption key={p.id} value={p.id}>
-								{p.display_name}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+						onValueChange={setProviderId}
+						options={providers.map((p) => ({
+							value: p.id,
+							label: p.display_name,
+						}))}
+					/>
 				</div>
 			) : null}
 			{options.length === 0 ? (
@@ -406,22 +401,19 @@ function Repositories({
 					<Label htmlFor="git-link-connection">
 						{t("project.git.link.connection")}
 					</Label>
-					<NativeSelect
+					<OptionSelect
 						id="git-link-connection"
 						className="w-full"
 						value={chosen}
-						onChange={(e) => setIdentityId(e.target.value)}
-					>
-						<NativeSelectOption value="">
-							{t("project.git.link.anyConnection")}
-						</NativeSelectOption>
-						{options.map((c) => (
-							<NativeSelectOption key={c.id} value={c.id}>
-								{c.display_name || c.handle} ({c.host},{" "}
-								{t(`project.git.connections.scope.${c.scope}` as never)})
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+						onValueChange={setIdentityId}
+						options={[
+							{ value: "", label: t("project.git.link.anyConnection") },
+							...options.map((c) => ({
+								value: c.id,
+								label: `${c.display_name || c.handle} (${c.host}, ${t(`project.git.connections.scope.${c.scope}` as never)})`,
+							})),
+						]}
+					/>
 					<p className="text-xs text-muted-foreground">
 						{t("project.git.link.connectionHelp")}
 					</p>
@@ -500,21 +492,17 @@ function Repositories({
 							<Label htmlFor="git-access-connection">
 								{t("project.git.access.connection")}
 							</Label>
-							<NativeSelect
+							<OptionSelect
 								id="git-access-connection"
 								className="w-full"
 								value={accessTarget}
-								onChange={(e) => setIdentityId(e.target.value)}
-							>
-								<NativeSelectOption value="" disabled>
-									{t("project.git.access.choose")}
-								</NativeSelectOption>
-								{grantable.map((c) => (
-									<NativeSelectOption key={c.id} value={c.id}>
-										{c.display_name || c.handle}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
+								onValueChange={setIdentityId}
+								placeholder={t("project.git.access.choose")}
+								options={grantable.map((c) => ({
+									value: c.id,
+									label: c.display_name || c.handle,
+								}))}
+							/>
 						</div>
 					) : null}
 					<div>
@@ -890,21 +878,19 @@ function ReconnectNotice({
 					: t("project.git.reconnect.description")}
 			</p>
 			{canWrite && options.length > 1 ? (
-				<NativeSelect
+				<OptionSelect
 					aria-label={t("project.git.link.connection")}
 					className="w-full max-w-xs"
 					value={chosen}
-					onChange={(e) => setChoice(e.target.value)}
-				>
-					<NativeSelectOption value="">
-						{t("project.git.link.anyConnection")}
-					</NativeSelectOption>
-					{options.map((c) => (
-						<NativeSelectOption key={c.id} value={c.id}>
-							{c.display_name || c.handle}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+					onValueChange={setChoice}
+					options={[
+						{ value: "", label: t("project.git.link.anyConnection") },
+						...options.map((c) => ({
+							value: c.id,
+							label: c.display_name || c.handle,
+						})),
+					]}
+				/>
 			) : null}
 			{errorKey ? (
 				<div role="alert" className="flex flex-col gap-1">
@@ -1097,24 +1083,19 @@ function Automation({
 					<Label htmlFor="git-responder">
 						{t("project.git.automation.responder.label")}
 					</Label>
-					<NativeSelect
+					<OptionSelect
 						id="git-responder"
 						className="w-full"
 						disabled={disabled}
 						value={draft.default_responder_agent_id ?? ""}
-						onChange={(e) =>
-							change({ default_responder_agent_id: e.target.value || null })
+						onValueChange={(id) =>
+							change({ default_responder_agent_id: id || null })
 						}
-					>
-						<NativeSelectOption value="">
-							{t("project.git.automation.responder.none")}
-						</NativeSelectOption>
-						{agentList.map((a) => (
-							<NativeSelectOption key={a.id} value={a.id}>
-								{a.name}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+						options={[
+							{ value: "", label: t("project.git.automation.responder.none") },
+							...agentList.map((a) => ({ value: a.id, label: a.name })),
+						]}
+					/>
 					<p className="text-xs text-muted-foreground">
 						{t("project.git.automation.responder.help")}
 					</p>
@@ -1136,23 +1117,23 @@ function Automation({
 									<Label htmlFor="git-min-permission">
 										{t("project.git.automation.minPermission.label")}
 									</Label>
-									<NativeSelect
+									<OptionSelect
 										id="git-min-permission"
 										className="w-full"
 										disabled={disabled}
 										value={draft.min_actor_permission}
-										onChange={(e) =>
+										onValueChange={(permission) =>
 											change({
-												min_actor_permission: e.target.value as GitPermission,
+												min_actor_permission: permission as GitPermission,
 											})
 										}
-									>
-										{GIT_PERMISSIONS.map((p) => (
-											<NativeSelectOption key={p} value={p}>
-												{t(`project.git.automation.permission.${p}` as never)}
-											</NativeSelectOption>
-										))}
-									</NativeSelect>
+										options={GIT_PERMISSIONS.map((p) => ({
+											value: p,
+											label: t(
+												`project.git.automation.permission.${p}` as never,
+											),
+										}))}
+									/>
 									<p className="text-xs text-muted-foreground">
 										{t("project.git.automation.minPermission.help")}
 									</p>
