@@ -69,17 +69,18 @@ func TestReconcileOrphanRealtimeRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name                    string
-		project, actor, session any
-		private                 bool
+		name                                 string
+		project, actor, session, environment any
+		private                              bool
 	}{
-		{"global", nil, owner, nil, true},
-		{"private project", project, nil, session, true},
-		{"shared project", project, nil, nil, false},
+		{"global", nil, owner, nil, nil, true},
+		{"private project", project, nil, session, nil, true},
+		{"shared project", project, nil, nil, nil, false},
+		{"environment-backed", nil, owner, nil, uuid.New(), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			id := uuid.New()
-			_, err := db.Exec(`INSERT INTO agent_conversations (id, agent_id, project_id, updated_at, status, actor_account_id, chat_session_id) VALUES ($1, $2, $3, $4, 'running', $5, $6)`, id, agentID, tc.project, time.Now().Add(-2*reconcileConversationGrace), tc.actor, tc.session)
+			_, err := db.Exec(`INSERT INTO agent_conversations (id, agent_id, project_id, updated_at, status, actor_account_id, chat_session_id, environment_id) VALUES ($1, $2, $3, $4, 'running', $5, $6, $7)`, id, agentID, tc.project, time.Now().Add(-2*reconcileConversationGrace), tc.actor, tc.session, tc.environment)
 			if err != nil {
 				t.Fatal(err)
 			}

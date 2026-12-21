@@ -58,6 +58,10 @@ type gitAgentDirectory struct {
 		ListAllAgents(ctx context.Context, projectID uuid.UUID, scope agentdom.AgentScope) ([]*agentdom.Agent, error)
 		FindConversationByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentConversation, error)
 	}
+	failer interface {
+		FailConversationIfNotTerminal(ctx context.Context, id uuid.UUID, errorMessage, interruptReason string) (bool, error)
+	}
+	publisher *messaging.Publisher
 }
 
 func (d gitAgentDirectory) ProjectAgents(ctx context.Context, projectID uuid.UUID) ([]gitsvc.AgentRef, error) {
@@ -81,6 +85,29 @@ func (d gitAgentDirectory) ConversationStatus(ctx context.Context, id uuid.UUID)
 		return "", err
 	}
 	return c.Status, nil
+}
+
+// FailTimedOutConversation fails a stuck conversation and publishes the
+// terminal status event AgentQueueConsumer waits for, releasing the agent's
+// parallelism slot. Reports false when the conversation already left active
+// state.
+func (d gitAgentDirectory) FailTimedOutConversation(ctx context.Context, conversationID uuid.UUID, errorMessage string) (bool, error) {
+	if d.failer == nil {
+		return false, errors.New("git agent directory: conversation failer not configured")
+	}
+	failed, err := d.failer.FailConversationIfNotTerminal(ctx, conversationID, errorMessage, agentdom.InterruptReasonTimeout)
+	if err != nil || !failed {
+		return failed, err
+	}
+	if d.publisher != nil {
+		if err := d.publisher.AppendFlat(ctx, events.StreamAgentConversationStatus, map[string]any{
+			"conversation_id": conversationID.String(),
+			"status":          string(agentdom.ConversationStatusFailed),
+		}); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // gitRunStarter starts an agent conversation from a Git event. The event's

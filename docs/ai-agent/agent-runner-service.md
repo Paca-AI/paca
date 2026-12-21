@@ -173,10 +173,10 @@ When a turn ends without completing, agent-runner records why in `agent_conversa
 | `sandbox_start_failed` | the sandbox or the attached environment did not start (`executor.ErrSandboxStart`) |
 | `bridge_offline` | an `acp` agent's bridge was not connected at dispatch |
 | `runner_shutdown` | this process received SIGTERM mid-turn |
-| `orphaned` | startup reconciliation found a `running` conversation with no live sandbox |
+| `orphaned` | startup or periodic reconciliation found a `running` conversation with no live sandbox, or an environment-backed row whose per-minute heartbeat stopped for longer than the 5-minute grace window |
 | `error` | anything else, including a failed `turn_status` from an `acp` bridge |
 
-**Shutdown.** On SIGTERM the process context, which every turn derives from, is cancelled. `Handle` checks for that before its other failure branches and records `failed` + `runner_shutdown` on a detached context (bounded to 5 s), publishes the terminal status so services/api advances the agent's queue, and only then tears the sandbox down. `main` waits up to 8 s for in-flight triggers (`Consumer.WaitForInFlight`) before exiting, inside the 10 s `docker stop` default. A turn that can't finish in that window stays `running` and is failed as `orphaned` by the next process's startup reconciliation.
+**Shutdown.** On SIGTERM the process context, which every turn derives from, is cancelled. `Handle` checks for that before its other failure branches and records `failed` + `runner_shutdown` on a detached context (bounded to 5 s), publishes the terminal status so services/api advances the agent's queue, and only then tears the sandbox down. `main` waits up to 8 s for in-flight triggers (`Consumer.WaitForInFlight`) before exiting, inside the 10 s `docker stop` default. A turn that can't finish in that window stays `running` and is failed as `orphaned` by startup or periodic reconciliation once its heartbeat is stale. While an LLM turn executes, its handler refreshes `agent_conversations.updated_at` every minute so a live environment-backed turn on any replica stays inside that grace window; a Git run that reaches its 6-hour timeout fails its running conversation and publishes the terminal status so the queue advances.
 
 A `failed` or `stopped` non-chat conversation can be re-run with services/api's `POST /projects/:projectId/conversations/:conversationId/retry`, which replays the trigger stored on the conversation at dispatch time.
 

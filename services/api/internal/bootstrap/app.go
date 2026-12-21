@@ -648,7 +648,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithPublicURL(cfg.Server.PublicURL).
 		WithWebhookBaseURL(cfg.Server.WebhookPublicURL).
 		WithAgentNamer(gitAgentLookup{repo: agentRepo}).
-		WithAgentDirectory(gitAgentDirectory{repo: agentRepo}).
+		WithAgentDirectory(gitAgentDirectory{repo: agentRepo, failer: agentRepo, publisher: publisher}).
 		WithAutomationEmitter(gitAutomationEmitter{pub: publisher}).
 		WithTaskGitNotifier(func(ctx context.Context, projectID, taskID uuid.UUID) {
 			events.PublishRealtime(ctx, publisher, events.Event{Topic: "git.task.updated", ProjectID: projectID, TaskID: &taskID,
@@ -667,7 +667,7 @@ func New(cfg *config.Config) (*App, error) {
 		}
 	})
 	// Routes webhook events to agent runs and keeps run status current.
-	gitRouter := gitsvc.NewRouter(gitService, gitAgentDirectory{repo: agentRepo}, gitRunStarter{agents: agentService}, gitsvc.RouterOptions{}, log)
+	gitRouter := gitsvc.NewRouter(gitService, gitAgentDirectory{repo: agentRepo, failer: agentRepo, publisher: publisher}, gitRunStarter{agents: agentService}, gitsvc.RouterOptions{}, log)
 	gitHandler := handler.NewGitHandler(gitService).WithAgentLookup(gitAgentLookup{repo: agentRepo}).WithOps(gitService)
 	environmentHandler := handler.NewEnvironmentHandler(environmentService, cfg.AIAgentInternalKey).
 		WithListScoper(authorizer).

@@ -1594,6 +1594,27 @@ func (r *AgentRepository) UpdateConversationStatus(ctx context.Context, id uuid.
 	return err
 }
 
+// FailConversationIfNotTerminal atomically marks a still-active conversation
+// failed with errorMessage/interruptReason. It mirrors agent-runner's
+// ConversationRepository.FailIfNotTerminal, including leaving paused idle
+// chats alone; reports whether this call won the race.
+func (r *AgentRepository) FailConversationIfNotTerminal(ctx context.Context, id uuid.UUID, errorMessage, interruptReason string) (bool, error) {
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE agent_conversations
+		SET status = 'failed', error_message = $1, interrupt_reason = NULLIF($2, ''), updated_at = now()
+		WHERE id = $3 AND deleted_at IS NULL
+		  AND status NOT IN ('finished', 'failed', 'stopped', 'paused')
+	`, errorMessage, interruptReason, id.String())
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
+}
+
 // UpdateConversationTitle sets a user-chosen title — see this method's doc
 // comment on agentdom.ConversationRepository for why it's a narrow,
 // single-column UPDATE rather than routed through the full-record

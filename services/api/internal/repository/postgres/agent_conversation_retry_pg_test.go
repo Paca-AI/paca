@@ -135,4 +135,24 @@ func TestConversationInterruptAndRetry_PG(t *testing.T) {
 			t.Fatalf("InterruptReason after claim = %q, want nil", *got.InterruptReason)
 		}
 	})
+
+	t.Run("run timeout fails a running conversation once", func(t *testing.T) {
+		running := newConv("running", nil)
+		failed, err := repo.FailConversationIfNotTerminal(ctx, running.ID, "The run timed out.", agentdom.InterruptReasonTimeout)
+		if err != nil || !failed {
+			t.Fatalf("FailConversationIfNotTerminal = %v, %v; want true, nil", failed, err)
+		}
+		got, err := repo.FindConversationByID(ctx, running.ID)
+		if err != nil {
+			t.Fatalf("FindConversationByID: %v", err)
+		}
+		if got.Status != "failed" || got.ErrorMessage == nil || *got.ErrorMessage != "The run timed out." ||
+			got.InterruptReason == nil || *got.InterruptReason != agentdom.InterruptReasonTimeout {
+			t.Fatalf("failed conversation = status %q error %v reason %v", got.Status, got.ErrorMessage, got.InterruptReason)
+		}
+		again, err := repo.FailConversationIfNotTerminal(ctx, running.ID, "The run timed out.", agentdom.InterruptReasonTimeout)
+		if err != nil || again {
+			t.Fatalf("second FailConversationIfNotTerminal = %v, %v; want false, nil", again, err)
+		}
+	})
 }

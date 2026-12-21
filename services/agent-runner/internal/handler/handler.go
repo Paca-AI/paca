@@ -53,6 +53,12 @@ const sessionInfoTimeout = 10 * time.Second
 // the long-lived environment container.
 const sessionCloseTimeout = 5 * time.Second
 
+// conversationHeartbeatInterval is how often an executing turn refreshes its
+// conversation row's updated_at. Kept well below cmd/agent-runner's
+// reconcileConversationGrace (5m) so a live environment-backed turn on any
+// replica always stays inside the reconciliation grace window.
+const conversationHeartbeatInterval = time.Minute
+
 // Handler is messaging.Handler and messaging.ControlHandler both — one
 // instance shared across every trigger and control message the process
 // handles. Exported (unlike the "Handler" name might suggest is needed for
@@ -113,6 +119,50 @@ type Handler struct {
 func (h *Handler) resumeLock() *convlock.Locks {
 	h.resumeLocksOnce.Do(func() { h.resumeLocks = convlock.New() })
 	return h.resumeLocks
+}
+
+// startConversationHeartbeat keeps conversationID's updated_at fresh until
+// the returned stop function is called. It returns a no-op when ConvRepo is
+// nil, keeping unit tests that construct a partial Handler safe.
+func (h *Handler) startConversationHeartbeat(ctx context.Context, conversationID uuid.UUID) func() {
+	if h.ConvRepo == nil {
+		return func() {}
+	}
+	hbCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runConversationHeartbeat(hbCtx, conversationHeartbeatInterval, func(touchCtx context.Context) error {
+			return h.ConvRepo.TouchRunningConversation(touchCtx, conversationID)
+		}, func(err error) {
+			if h.Log != nil {
+				h.Log.Warn("agent-runner: failed to heartbeat running conversation",
+					"conversation_id", conversationID, "error", err)
+			}
+		})
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
+// runConversationHeartbeat calls touch every interval until ctx is done.
+// Split from Handler so the timer/cancellation loop is unit-testable without
+// a database.
+func runConversationHeartbeat(ctx context.Context, interval time.Duration, touch func(context.Context) error, onErr func(error)) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := touch(ctx); err != nil && ctx.Err() == nil && onErr != nil {
+				onErr(err)
+			}
+		}
+	}
 }
 
 // Handle runs one conversation turn for trigger, dispatching to the ACP
@@ -220,6 +270,8 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// window where a concurrent teardown could see IsRegistered==false and
 	// stop/pop the very sandbox this turn had already read a handle to.
 	runCtx, cancelRun := context.WithCancel(ctx)
+	stopHeartbeat := h.startConversationHeartbeat(runCtx, trigger.ConversationID)
+	defer stopHeartbeat()
 
 	// Register-then-Get itself still isn't safe on its own: IsRegistered and
 	// Pop in TeardownPausedChatSandbox are two separate operations too (see

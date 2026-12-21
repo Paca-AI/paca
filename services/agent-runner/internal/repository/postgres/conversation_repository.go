@@ -39,6 +39,20 @@ func (r *ConversationRepository) UpdateStatus(ctx context.Context, id uuid.UUID,
 	return r.UpdateStatusInterrupted(ctx, id, status, errorMessage, "")
 }
 
+// TouchRunningConversation bumps updated_at while a turn is still running.
+// Handler heartbeats this during an active turn so reconciliation can tell
+// a live environment-backed turn (kept fresh on whichever replica owns it)
+// from a row orphaned when its process died and stopped heartbeating.
+func (r *ConversationRepository) TouchRunningConversation(ctx context.Context, id uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE agent_conversations SET updated_at = now() WHERE id = $1 AND status = 'running' AND deleted_at IS NULL`,
+		id)
+	if err != nil {
+		return fmt.Errorf("postgres: touch running conversation %s: %w", id, err)
+	}
+	return nil
+}
+
 // UpdateStatusInterrupted is UpdateStatus for a turn that ended without
 // completing: it also records why, as one of the agent.Interrupt* values
 // (stored in interrupt_reason). An empty interruptReason stores NULL.
