@@ -170,14 +170,12 @@ func Load() (*Config, error) {
 			"config: ADMIN_PASSWORD must be at least %d characters", minPasswordLength))
 	}
 
-	storageAccessKey, err := requireEnv("STORAGE_ACCESS_KEY_ID")
-	if err != nil {
-		errs = append(errs, err)
-	}
-
-	storageSecretKey, err := requireEnv("STORAGE_SECRET_ACCESS_KEY")
-	if err != nil {
-		errs = append(errs, err)
+	// Both empty = let the AWS SDK use its default chain (e.g. an IAM role).
+	storageAccessKey := os.Getenv("STORAGE_ACCESS_KEY_ID")
+	storageSecretKey := os.Getenv("STORAGE_SECRET_ACCESS_KEY")
+	if (storageAccessKey == "") != (storageSecretKey == "") {
+		errs = append(errs, errors.New(
+			"config: STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY must be set together"))
 	}
 
 	storageUseSSL, err := strconv.ParseBool(env("STORAGE_USE_SSL", "false"))

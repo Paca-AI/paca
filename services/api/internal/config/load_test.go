@@ -393,6 +393,21 @@ func setLoadDefaults(t *testing.T) {
 	t.Setenv("AI_AGENT_INTERNAL_KEY", "internal-key")
 }
 
+func TestLoad_StorageKeysOptionalButPaired(t *testing.T) {
+	setLoadDefaults(t)
+	t.Setenv("STORAGE_ACCESS_KEY_ID", "")
+	t.Setenv("STORAGE_SECRET_ACCESS_KEY", "")
+	if _, err := Load(); err != nil {
+		t.Fatalf("no storage keys should be allowed (IAM role), got %v", err)
+	}
+
+	t.Setenv("STORAGE_ACCESS_KEY_ID", "access-key")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "must be set together") {
+		t.Fatalf("expected paired-keys error, got %v", err)
+	}
+}
+
 func TestLoadAuthRateLimit(t *testing.T) {
 	setLoadDefaults(t)
 	cfg, err := Load()
