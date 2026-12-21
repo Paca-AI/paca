@@ -3330,5 +3330,12 @@
 			"comment": "commented on",
 			"fallback": "did {{type}} on"
 		}
+	},
+	"membershipNotice": {
+		"title": "You're not a member of this project",
+		"chat": "Chatting with this project's agents needs a project membership. Your workspace role lets you see the project, but a workspace-wide role, including the super admin's full access, doesn't make you a member.",
+		"comment": "Commenting needs a project membership. Your workspace role lets you see the project, but a workspace-wide role, including the super admin's full access, doesn't make you a member.",
+		"openTeam": "Add yourself on the Team page",
+		"askAdmin": "Ask a project admin to add you to the project."
 	}
 }

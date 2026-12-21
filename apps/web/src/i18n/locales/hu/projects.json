@@ -3330,5 +3330,12 @@
 			"comment": "hozzászólt ehhez:",
 			"fallback": "végrehajtotta a(z) {{type}} műveletet ezen:"
 		}
+	},
+	"membershipNotice": {
+		"title": "Nem vagy tagja ennek a projektnek",
+		"chat": "A projekt ügynökeivel való csevegéshez projekttagság kell. A munkaterületi szereped lehetővé teszi, hogy lásd a projektet, de egy munkaterület-szintű szerep, a szuperadminisztrátor teljes hozzáférését is beleértve, nem tesz taggá.",
+		"comment": "A hozzászóláshoz projekttagság kell. A munkaterületi szereped lehetővé teszi, hogy lásd a projektet, de egy munkaterület-szintű szerep, a szuperadminisztrátor teljes hozzáférését is beleértve, nem tesz taggá.",
+		"openTeam": "Add hozzá magad a Csapat oldalon",
+		"askAdmin": "Kérd meg a projekt egyik adminisztrátorát, hogy adjon hozzá a projekthez."
 	}
 }

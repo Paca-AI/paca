@@ -213,13 +213,22 @@ export async function removeProjectMember(
 	await apiClient.instance.delete(`/projects/${projectId}/members/${memberId}`);
 }
 
-export async function getMyProjectPermissions(
+export interface MyProjectAccess {
+	/** The caller's effective actions in the project. */
+	actions: string[];
+	/** Whether the caller is a member of the project. Absent when the API
+	 *  does not report it. */
+	member?: boolean;
+}
+
+/** GET /projects/:id/members/me/permissions, the whole answer. */
+export async function getMyProjectAccess(
 	projectId: string,
-): Promise<string[]> {
+): Promise<MyProjectAccess> {
 	const { data } = await apiClient.instance.get<
-		SuccessEnvelope<{ actions: string[] }>
+		SuccessEnvelope<MyProjectAccess>
 	>(`/projects/${projectId}/members/me/permissions`);
-	return data.data.actions;
+	return data.data;
 }
 
 // ── Task Types ────────────────────────────────────────────────────────────────
@@ -695,12 +704,24 @@ export const existingMemberIdsQueryOptions = (
 export const projectMembersKey = (projectId: string) =>
 	["projects", projectId, "members"] as const;
 
-export const myProjectPermissionsQueryOptions = (projectId: string) =>
+/** The caller's actions and membership in a project: one request and one
+ *  cache entry, shared by myProjectPermissionsQueryOptions and
+ *  useIsNotProjectMember. Under projectMembersKey, so joining or leaving the
+ *  project refreshes it. Imperative reads (ensureQueryData) get this whole
+ *  object, since they ignore `select`. */
+export const myProjectAccessQueryOptions = (projectId: string) =>
 	queryOptions({
 		queryKey: ["projects", projectId, "members", "me", "permissions"],
-		queryFn: () => getMyProjectPermissions(projectId),
+		queryFn: () => getMyProjectAccess(projectId),
 		staleTime: 2 * 60 * 1000,
 		retry: false,
+	});
+
+/** The caller's effective actions in a project, for useQuery/useQueries. */
+export const myProjectPermissionsQueryOptions = (projectId: string) =>
+	queryOptions({
+		...myProjectAccessQueryOptions(projectId),
+		select: (access: MyProjectAccess) => access.actions,
 	});
 
 export const taskTypesQueryOptions = (projectId: string) =>

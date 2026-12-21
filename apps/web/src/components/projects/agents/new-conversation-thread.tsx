@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Thread } from "@/components/chat/thread";
 import type { ChatMessage } from "@/components/chat/types";
+import { ProjectMembershipNotice } from "@/components/projects/project-membership-notice";
+import { useIsNotProjectMember } from "@/hooks/use-project-membership";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	conversationQueryOptions,
@@ -94,8 +96,11 @@ export function NewConversationThread({
 	// with the "New conversation" button itself hidden elsewhere, so the
 	// composer needs its own guard too.
 	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
+	// Starting a chat also needs a project membership, which a workspace-wide
+	// role such as the super admin's "*" does not give (#950).
+	const notMember = useIsNotProjectMember(projectId);
 	const canStartConversation =
-		!projectId || hasProjectPermission("conversations:write");
+		!projectId || (hasProjectPermission("conversations:write") && !notMember);
 	const { dialog: agentBusyDialog, send: sendWithBusyPrompt } =
 		useAgentBusyPrompt();
 
@@ -195,7 +200,11 @@ export function NewConversationThread({
 					sendDisabled={!canStartConversation || !agentId || isSubmitting}
 					components={{ ComposerStart: ComposerStartRow }}
 					viewportOverlay={
-						sendError ? <ConversationErrorBox message={sendError} /> : undefined
+						projectId && notMember ? (
+							<ProjectMembershipNotice projectId={projectId} action="chat" />
+						) : sendError ? (
+							<ConversationErrorBox message={sendError} />
+						) : undefined
 					}
 				/>
 			</EnvironmentPickerContext.Provider>

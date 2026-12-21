@@ -98,6 +98,20 @@ type ProjectHandler struct {
 	// the Jev client may reach on a private network address. Nil keeps the
 	// guard strict — see WithProjectJevPrivateHosts.
 	jevPrivateHosts *netguard.PrivateHosts
+	// members backs the "member" flag of GetMyProjectPermissions. Nil leaves
+	// the flag out of the response.
+	members projectMemberFinder
+}
+
+// projectMemberFinder looks up the caller's active membership in a project.
+type projectMemberFinder interface {
+	FindMember(ctx context.Context, projectID, accountID uuid.UUID) (*projectdom.ProjectMember, error)
+}
+
+// WithProjectMemberFinder lets GetMyProjectPermissions report whether the
+// caller is a member of the project.
+func WithProjectMemberFinder(members projectMemberFinder) ProjectHandlerOption {
+	return func(h *ProjectHandler) { h.members = members }
 }
 
 // ProjectHandlerOption customizes optional project-handler dependencies.

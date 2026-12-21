@@ -3331,5 +3331,12 @@
 			"comment": "a commenté",
 			"fallback": "a effectué {{type}} sur"
 		}
+	},
+	"membershipNotice": {
+		"title": "Vous n'êtes pas membre de ce projet",
+		"chat": "Discuter avec les agents de ce projet nécessite d'en être membre. Votre rôle dans l'espace de travail vous permet de voir le projet, mais un rôle à l'échelle de l'espace de travail, y compris l'accès complet du super administrateur, ne fait pas de vous un membre.",
+		"comment": "Commenter nécessite d'être membre du projet. Votre rôle dans l'espace de travail vous permet de voir le projet, mais un rôle à l'échelle de l'espace de travail, y compris l'accès complet du super administrateur, ne fait pas de vous un membre.",
+		"openTeam": "Ajoutez-vous sur la page Équipe",
+		"askAdmin": "Demandez à un administrateur du projet de vous ajouter."
 	}
 }

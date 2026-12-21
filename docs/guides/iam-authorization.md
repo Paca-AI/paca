@@ -322,7 +322,7 @@ Full reference: [Roles and policies API](../api/roles-and-policies.md).
 | Project roles | `GET/POST /projects/{projectId}/roles`, `GET/PUT/DELETE /projects/{projectId}/roles/{roleId}` |
 | Attachments | `GET/PUT /admin/users/{id}/roles`, `GET/PUT /admin/agents/{id}/roles`, `GET/PUT /projects/{projectId}/members/{memberId}/roles` (replace-sets of `role_ids`) |
 | Editor helpers | `GET /roles/actions`, `GET /roles/attribute-schema`, `POST /roles/validate`, `POST /roles/simulate` |
-| What can I do? | `GET /users/me/global-permissions`, `GET /projects/{projectId}/members/me/permissions`, `GET /agents/me/global-permissions`; each returns `{"actions": [...]}` |
+| What can I do? | `GET /users/me/global-permissions`, `GET /projects/{projectId}/members/me/permissions`, `GET /agents/me/global-permissions`; each returns `{"actions": [...]}`, and the project one also `"member"`: whether the caller is a member of the project |
 
 The MCP server (`apps/mcp`) exposes `list_project_roles`, `create_project_role`, `update_project_role`, `delete_project_role` (a role is `name`, `description` and an IAM `policy`), `add_project_member` and `update_project_member_role` (both take `roleIds`) and `get_my_project_permissions` (the IAM actions you hold in a project). Each call is authorized by the API like any other; see [MCP server setup](mcp-server-setup.md).
 

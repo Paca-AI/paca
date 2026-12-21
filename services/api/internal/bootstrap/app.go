@@ -732,6 +732,7 @@ func New(cfg *config.Config) (*App, error) {
 			// WithProjectJevConfigService's doc comment).
 			handler.WithProjectJevConfigService(projectService, encryptor),
 			handler.WithProjectJevPrivateHosts(jevPrivateHosts),
+			handler.WithProjectMemberFinder(projectRepo),
 		),
 		Initiative: handler.NewInitiativeHandler(initiativesvc.New(pgRepo.NewInitiativeRepository(db))).
 			WithListScoper(authorizer),
