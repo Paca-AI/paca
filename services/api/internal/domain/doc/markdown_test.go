@@ -20,6 +20,14 @@ func TestRenderMarkdown_EscapesPipesInTableCells(t *testing.T) {
 			cell(`{"type":"text","text":"a|b","styles":{"code":true}}`),
 			"| `a\\|b` | next |",
 		},
+		"code marked with a value other than true": {
+			cell(`{"type":"text","text":"a|b","styles":{"code":"true"}}`),
+			"| `a\\|b` | next |",
+		},
+		"code style switched off": {
+			cell(`{"type":"text","text":"a|b","styles":{"code":false}}`),
+			`| a\|b | next |`,
+		},
 		"link text": {
 			cell(`{"type":"link","href":"https://example.com","content":[{"type":"text","text":"a|b","styles":{}}]}`),
 			`| [a\|b](https://example.com) | next |`,

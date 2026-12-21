@@ -87,7 +87,10 @@ func escapeInlinePipes(v any) any {
 			v[i] = escapeInlinePipes(v[i])
 		}
 	case map[string]any:
-		if styles, _ := v["styles"].(map[string]any); styles["code"] == true {
+		styles, _ := v["styles"].(map[string]any)
+		switch styles["code"] {
+		case nil, false, "", 0.0:
+		default: // the converter takes any other value as code
 			return v
 		}
 		for _, key := range []string{"text", "content"} {

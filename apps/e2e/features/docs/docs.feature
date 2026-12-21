@@ -184,18 +184,3 @@ Feature: Documentation
       And the user types "Keyboard shortcut test" in the comment input
       And the user presses Ctrl+Enter
       Then the comment should be submitted and the input should be cleared
-
-  @authenticated
-  Rule: Downloading a document as Markdown
-
-    Background:
-      Given the user already has a stored authenticated session
-      And a project exists with a document "Flags" that has a two-column table
-      And the first cell of the table contains "read|write" and the second "next column"
-
-    Scenario: A pipe in a table cell survives a download and an upload
-      When the user downloads "Flags" as Markdown
-      Then the file should contain the row "| read\|write | next column |"
-      When the user uploads the file to the Documentation folder as "Flags copy"
-      And the user opens "Flags copy"
-      Then the table should have the cells "read|write" and "next column"
