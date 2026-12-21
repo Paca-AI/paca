@@ -381,6 +381,62 @@ describe("PacaAPIClient – listTasks", () => {
 		expect((fetch as any).mock.calls[0][0]).not.toContain("reporter_ids");
 	});
 
+	it("sends the date, multi-ID, tag and story-point filters", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", {
+			statusIds: ["st1", "st2"],
+			assigneeIds: ["m1", "m2"],
+			dueDateBefore: "2026-12-31",
+			dueDateAfter: "2026-12-01",
+			startDateBefore: "2026-11-30",
+			startDateAfter: "2026-11-01",
+			storyPointsMin: 2,
+			storyPointsMax: 8,
+		});
+		const url = (fetch as any).mock.calls[0][0] as string;
+		expect(url).toContain("status_ids=st1,st2");
+		expect(url).toContain("assignee_ids=m1,m2");
+		expect(url).toContain("due_date_before=2026-12-31");
+		expect(url).toContain("due_date_after=2026-12-01");
+		expect(url).toContain("start_date_before=2026-11-30");
+		expect(url).toContain("start_date_after=2026-11-01");
+		expect(url).toContain("story_points_min=2");
+		expect(url).toContain("story_points_max=8");
+	});
+
+	it("sends story_points_min=0, which is a real lower bound", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", { storyPointsMin: 0 });
+		expect((fetch as any).mock.calls[0][0]).toContain("story_points_min=0");
+	});
+
+	it("encodes each tag but keeps the commas between them", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", {
+			tags: ["R&D", "needs review", "#urgent", "日本"],
+		});
+		const url = new URL((fetch as any).mock.calls[0][0] as string);
+		expect(url.searchParams.get("tags")).toBe("R&D,needs review,#urgent,日本");
+	});
+
+	it("sends assignee_id=null for unassigned tasks", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", { assigneeId: null });
+		expect((fetch as any).mock.calls[0][0]).toContain("assignee_id=null");
+	});
+
+	it("leaves out empty ID and tag lists", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", {
+			statusIds: [],
+			assigneeIds: [],
+			tags: [],
+		});
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/tasks",
+		);
+	});
+
 	it("sends search and search_content only when a query is given", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
 		await makeClient().listTasks("proj-1", {

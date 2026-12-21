@@ -9,17 +9,40 @@ import { moreNotice } from "../api/paginate.js";
 import type { Task } from "../types/index.js";
 import { formatList, formatTask, formatTaskDetail } from "../utils/index.js";
 
+// The API's date filters take a real calendar date only and answer 400 to
+// anything else, so check it here and say what is wrong.
+const DATE_ONLY = "^\\d{4}-\\d{2}-\\d{2}$";
+const dateOnly = z
+	.string()
+	.date("Use a date in the form YYYY-MM-DD.")
+	.optional();
+
 const ListTasksSchema = z.object({
 	projectId: z.string(),
 	cursor: z.string().optional(),
 	pageSize: z.number().int().positive().max(200).optional(),
 	sprintId: z.string().nullable().optional(),
 	statusId: z.string().optional(),
-	assigneeId: z.string().optional(),
+	statusIds: z.array(z.string()).optional(),
+	assigneeId: z.string().nullable().optional(),
+	assigneeIds: z.array(z.string()).optional(),
 	reporterIds: z.array(z.string()).optional(),
 	taskTypeIds: z.array(z.string()).optional(),
 	parentTaskId: z.string().optional(),
+	tags: z.array(z.string()).optional(),
+	dueDateBefore: dateOnly,
+	dueDateAfter: dateOnly,
+	startDateBefore: dateOnly,
+	startDateAfter: dateOnly,
+	storyPointsMin: z.number().int().optional(),
+	storyPointsMax: z.number().int().optional(),
 	includeDescription: z.boolean().optional(),
+});
+
+const dateFilter = (field: string, side: string) => ({
+	type: "string",
+	pattern: DATE_ONLY,
+	description: `Only tasks whose ${field} is on or ${side} this date (YYYY-MM-DD, inclusive). Tasks with no ${field} are left out.`,
 });
 
 const GetTaskSchema = z.object({
@@ -129,10 +152,22 @@ export function getTaskTools(): Tool[] {
 						type: "string",
 						description: "Filter tasks by status ID.",
 					},
-					assigneeId: {
-						type: "string",
+					statusIds: {
+						type: "array",
+						items: { type: "string" },
 						description:
-							"Filter tasks by assignee. This is the project MEMBER ID (not the user ID) — use list_project_members and read its 'Member ID' field.",
+							"Filter tasks to those in any of these statuses (status IDs from list_task_statuses). Overrides statusId.",
+					},
+					assigneeId: {
+						type: ["string", "null"],
+						description:
+							"Filter tasks by assignee. This is the project MEMBER ID (not the user ID) — use list_project_members and read its 'Member ID' field. Pass null to list unassigned tasks; with assigneeIds, null lists unassigned tasks as well as theirs.",
+					},
+					assigneeIds: {
+						type: "array",
+						items: { type: "string" },
+						description:
+							"Filter tasks to those assigned to any of these members. These are project MEMBER IDs (not user IDs) — use list_project_members and read the 'Member ID' field. Overrides a member ID in assigneeId.",
 					},
 					reporterIds: {
 						type: "array",
@@ -148,6 +183,26 @@ export function getTaskTools(): Tool[] {
 					parentTaskId: {
 						type: "string",
 						description: "Filter to subtasks of a specific parent task ID.",
+					},
+					tags: {
+						type: "array",
+						items: { type: "string" },
+						description:
+							"Filter tasks to those with any of these tags (exact tag text). The API splits the list on commas, so a tag that contains a comma can't be matched.",
+					},
+					dueDateBefore: dateFilter("due date", "before"),
+					dueDateAfter: dateFilter("due date", "after"),
+					startDateBefore: dateFilter("start date", "before"),
+					startDateAfter: dateFilter("start date", "after"),
+					storyPointsMin: {
+						type: "integer",
+						description:
+							"Only tasks with at least this many story points. Tasks with no estimate are left out.",
+					},
+					storyPointsMax: {
+						type: "integer",
+						description:
+							"Only tasks with at most this many story points. Tasks with no estimate are left out.",
 					},
 					includeDescription: {
 						type: "boolean",
@@ -399,28 +454,9 @@ export async function handleTaskTool(
 ): Promise<any> {
 	switch (toolName) {
 		case "list_tasks": {
-			const {
-				projectId,
-				cursor,
-				pageSize,
-				sprintId,
-				statusId,
-				assigneeId,
-				reporterIds,
-				taskTypeIds,
-				parentTaskId,
-				includeDescription,
-			} = ListTasksSchema.parse(args);
-			const result = await client.listTasks(projectId, {
-				cursor,
-				pageSize,
-				sprintId,
-				statusId,
-				assigneeId,
-				reporterIds,
-				taskTypeIds,
-				parentTaskId,
-			});
+			const { projectId, includeDescription, ...filters } =
+				ListTasksSchema.parse(args);
+			const result = await client.listTasks(projectId, filters);
 			const formatted = formatList(
 				result.items,
 				includeDescription ? formatTask : formatTaskSummary,
