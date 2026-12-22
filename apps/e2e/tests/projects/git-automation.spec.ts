@@ -127,6 +127,23 @@ const repositoriesPanel = (page: Page) =>
 const openAutomation = (page: Page) =>
 	page.getByRole("tab", { name: /^Automation/ }).click();
 
+/**
+ * Opens the "Advanced" section and waits for it to finish opening: a click on a
+ * control inside it while it still grows can land where the control no longer is.
+ */
+const openAdvanced = async (page: Page) => {
+	await page.getByRole("button", { name: "Advanced" }).click();
+	const panel = page
+		.locator('[data-slot="accordion-content"]')
+		.filter({ has: page.getByLabel("Minimum access to start an agent") });
+	await expect(panel).toBeVisible();
+	await panel.evaluate((element) =>
+		Promise.all(
+			element.getAnimations({ subtree: true }).map((a) => a.finished),
+		),
+	);
+};
+
 test.describe("Project Git automation", () => {
 	let projectId: string;
 	let agentName: string;
@@ -298,7 +315,7 @@ test.describe("Project Git automation", () => {
 			await open(page, projectId);
 			await openAutomation(page);
 
-			await page.getByText("Advanced", { exact: true }).click();
+			await openAdvanced(page);
 			await page.getByLabel("Minimum access to start an agent").click();
 			await page.getByRole("option", { name: "Admin", exact: true }).click();
 			await page.getByRole("switch", { name: /pause automation/i }).click();
@@ -315,7 +332,7 @@ test.describe("Project Git automation", () => {
 
 			await page.reload();
 			await openAutomation(page);
-			await page.getByText("Advanced", { exact: true }).click();
+			await openAdvanced(page);
 			await expect(
 				page.getByLabel("Minimum access to start an agent"),
 			).toContainText("Admin");
@@ -332,7 +349,7 @@ test.describe("Project Git automation", () => {
 
 			const save = page.getByRole("button", { name: "Save" });
 			await expect(save).toBeDisabled();
-			await page.getByText("Advanced", { exact: true }).click();
+			await openAdvanced(page);
 			await page.getByRole("switch", { name: /pause automation/i }).click();
 			await expect(save).toBeEnabled();
 			await page.getByRole("switch", { name: /pause automation/i }).click();

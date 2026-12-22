@@ -154,12 +154,13 @@ const openDocAddMenu = async (page: Page) => {
  * Each item row contains the name button and the options button as siblings.
  * Navigating one level up from the name button finds the row container,
  * and `.last()` selects the options button (the sibling after the name button).
- * The options trigger has `opacity-0 group-hover:opacity-100`; on touch/mobile
- * devices hover is never activated, so { force: true } bypasses visibility.
+ * The options trigger is `opacity-0 group-hover:opacity-100`, which Playwright
+ * still treats as visible. No `force`: it skips the wait for the button to stop
+ * moving, which on mobile it still is while the sidebar sheet slides in.
  */
 const openSidebarItemOptions = async (page: Page, itemName: string) => {
   const itemRow = page.getByRole('button', { name: itemName, exact: true }).locator('..');
-  await itemRow.getByRole('button').last().click({ force: true });
+  await itemRow.getByRole('button').last().click();
 };
 
 /**

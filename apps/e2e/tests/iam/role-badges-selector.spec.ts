@@ -581,6 +581,9 @@ test.describe("Role badges and the selector on the Team page", () => {
 		await expect(roleOptionIn(list, "Viewer")).toBeVisible();
 		await expect(roleOptionIn(list, "Editor")).toHaveCount(0);
 		await search.fill("");
+		// Viewer is listed filtered or not, so its click alone would not wait for
+		// the full list and could aim where it used to be.
+		await expect(roleOptionIn(list, "Editor")).toBeVisible();
 
 		await roleOptionIn(list, "Viewer").click();
 		await roleOptionIn(list, "Editor").click();
