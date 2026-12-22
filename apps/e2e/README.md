@@ -265,3 +265,8 @@ On CI (`CI=true`), the test runner uses:
 - Chromium, Firefox, WebKit, Pixel 5 (Chrome), iPhone 12 (Safari)
 
 Traces and screenshots are captured on failure and included in the HTML report.
+
+The workflow also runs `sysctl -w net.ipv6.conf.default.disable_ipv6=1` before
+starting the stack. Without it, each sandbox container the agent specs start
+makes the browser drop pending requests (`net::ERR_NETWORK_CHANGED`) and pages
+stay blank. If you see that on a Linux machine, set the same sysctl.
