@@ -40,6 +40,12 @@ Feature: Initiatives
       Then work progress counts the leaf tasks, grouped by project
       And the epic opens to its subtasks
 
+    Scenario: Task details prefer a direct initiative link over an inherited one
+      Given the epic links to two initiatives and its open subtask links to one of them
+      Then the subtask shows each initiative once and marks only the other as inherited
+      When the direct link is removed and the page reloads
+      Then the same initiative is marked as inherited and opens its own page
+
     Scenario: Unlinking a task and removing a project
       Given both are linked
       When the admin unlinks the task
