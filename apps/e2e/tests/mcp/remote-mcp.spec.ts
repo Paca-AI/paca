@@ -285,6 +285,62 @@ test.describe("Remote MCP", () => {
 		}
 	});
 
+	test("a partial graph update skips activation but keeps successful edits", async ({
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		const run = newRunId();
+		const projectId = await createProject(request, `${PREFIX}graph_${run}`);
+		const key = await createKey(request, `${PREFIX}graph_${run}`);
+		const client = await playwright.request.newContext();
+		try {
+			const session = await openSession(client, key.key);
+			const url = `${API_URL}/projects/${projectId}/automations`;
+			const created = await request.post(url, { data: { name: "Comment" } });
+			expect(created.ok()).toBeTruthy();
+			const automationId = (await created.json()).data.id;
+			const activate = (edits: Record<string, unknown> = {}) =>
+				call(client, key.key, session, "tools/call", {
+					name: "update_automation",
+					arguments: { projectId, automationId, status: "active", ...edits },
+				});
+
+			// The valid siblings alone form a graph the API would allow to run.
+			const partial = await activate({
+				nodes: {
+					set: [
+						{ ref: "bad", kind: "action", type: "unknown_action" },
+						{ ref: "t", kind: "trigger", type: "task_created" },
+						{
+							ref: "a",
+							kind: "action",
+							type: "add_comment",
+							config: { comment: { text: "Created" } },
+						},
+					],
+				},
+				edges: { add: [{ source: "t", target: "a" }] },
+			});
+			const saved = await request.get(`${url}/${automationId}`);
+			expect(saved.ok()).toBeTruthy();
+			const graph = (await saved.json()).data;
+			expect(graph.automation.status).toBe("inactive");
+			expect(graph.nodes).toHaveLength(2);
+			expect(graph.edges).toHaveLength(1);
+			expect(partial.result?.content?.[0].text).toContain("node bad");
+			expect(partial.result?.content?.[0].text).toContain("Activation skipped");
+
+			const retry = await activate();
+			expect(retry.result?.content?.[0].text).toContain("status: active");
+			await closeSession(client, key.key, session);
+		} finally {
+			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
+			await request.delete(`${API_URL}/projects/${projectId}`);
+			await client.dispose();
+		}
+	});
+
 	test("unsafe requests are refused before any work is done", async ({
 		request,
 		playwright,

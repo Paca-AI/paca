@@ -280,7 +280,7 @@ export function getAutomationTools(): Tool[] {
 						type: "string",
 						enum: ["draft", "active", "archived"],
 						description:
-							"New lifecycle status. See the tool description above for preconditions.",
+							"New lifecycle status. Activation is only attempted if every graph edit succeeds.",
 					},
 					nodes: {
 						type: "object",
@@ -613,18 +613,16 @@ export async function handleAutomationTool(
 					input.edges?.remove,
 				);
 
-				if (input.status === "active") {
+				const allFailures = nodeSetFailures.concat(
+					nodeRemoveFailures,
+					edgeAddFailures,
+					edgeRemoveFailures,
+				);
+				if (input.status === "active" && allFailures.length === 0) {
 					await client.activateAutomation(input.projectId, input.automationId);
 				} else if (input.status === "archived") {
 					await client.archiveAutomation(input.projectId, input.automationId);
 				}
-
-				const allFailures = [
-					...nodeSetFailures,
-					...nodeRemoveFailures,
-					...edgeAddFailures,
-					...edgeRemoveFailures,
-				];
 
 				const graph = await client.getAutomation(
 					input.projectId,
@@ -632,6 +630,9 @@ export async function handleAutomationTool(
 				);
 				const lines = [formatAutomationGraph(graph)];
 				if (allFailures.length > 0) {
+					if (input.status === "active") {
+						lines.push("\nActivation skipped because some graph edits failed.");
+					}
 					lines.push(
 						`\nSome items failed:\n${allFailures.map((f) => `- ${f}`).join("\n")}`,
 					);
