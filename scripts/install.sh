@@ -82,8 +82,8 @@
 #     STORAGE_PROVIDER             rustfs/s3                           (default: rustfs)
 #     STORAGE_REGION                                                   (default: us-east-1)
 #     STORAGE_BUCKET                Required if STORAGE_PROVIDER=s3     (default: paca for rustfs)
-#     STORAGE_ACCESS_KEY_ID         Required if STORAGE_PROVIDER=s3     (default: auto-generated for rustfs)
-#     STORAGE_SECRET_ACCESS_KEY     Required if STORAGE_PROVIDER=s3     (default: auto-generated for rustfs)
+#     STORAGE_ACCESS_KEY_ID         s3: both or neither (neither = IAM role) (default: auto-generated for rustfs)
+#     STORAGE_SECRET_ACCESS_KEY     s3: both or neither (neither = IAM role) (default: auto-generated for rustfs)
 #
 #   Network
 #     PACA_ADDRESS                 Domain or IP Paca is reachable at    (default: localhost)
@@ -162,8 +162,8 @@
 #     STORAGE_PROVIDER             rustfs/s3                           (default: rustfs)
 #     STORAGE_REGION                                                   (default: us-east-1)
 #     STORAGE_BUCKET                Required if STORAGE_PROVIDER=s3     (default: paca for rustfs)
-#     STORAGE_ACCESS_KEY_ID         Required if STORAGE_PROVIDER=s3     (default: auto-generated for rustfs)
-#     STORAGE_SECRET_ACCESS_KEY     Required if STORAGE_PROVIDER=s3     (default: auto-generated for rustfs)
+#     STORAGE_ACCESS_KEY_ID         s3: both or neither (neither = IAM role) (default: auto-generated for rustfs)
+#     STORAGE_SECRET_ACCESS_KEY     s3: both or neither (neither = IAM role) (default: auto-generated for rustfs)
 #
 #   Network
 #     PACA_ADDRESS                 Domain or IP Paca is reachable at    (default: localhost)
@@ -827,18 +827,23 @@ if [[ "$STORAGE_CHOICE" == *"AWS"* ]]; then
 
     ask STORAGE_REGION    "AWS region"          "${STORAGE_REGION:-us-east-1}"
     ask STORAGE_BUCKET    "S3 bucket name"      "${STORAGE_BUCKET:-}"
-    ask STORAGE_ACCESS_KEY_ID    "AWS access key ID"     "${STORAGE_ACCESS_KEY_ID:-}"
-    if [[ -n "${STORAGE_SECRET_ACCESS_KEY:-}" ]]; then
+    ask STORAGE_ACCESS_KEY_ID    "AWS access key ID (empty = use the server's IAM role)"     "${STORAGE_ACCESS_KEY_ID:-}"
+    STORAGE_SECRET_ACCESS_KEY="${STORAGE_SECRET_ACCESS_KEY:-}"
+    if [[ -n "$STORAGE_SECRET_ACCESS_KEY" ]]; then
         info "Using the AWS secret access key from the environment."
-    else
+    elif [[ -n "$STORAGE_ACCESS_KEY_ID" ]]; then
         ask_secret STORAGE_SECRET_ACCESS_KEY "AWS secret access key"
     fi
 
     if [[ -z "$STORAGE_BUCKET" ]]; then
         die "S3 bucket name is required."
     fi
-    if [[ -z "$STORAGE_ACCESS_KEY_ID" || -z "$STORAGE_SECRET_ACCESS_KEY" ]]; then
-        die "AWS credentials are required."
+    if [[ -n "$STORAGE_ACCESS_KEY_ID" && -z "$STORAGE_SECRET_ACCESS_KEY" ]] ||
+       [[ -z "$STORAGE_ACCESS_KEY_ID" && -n "$STORAGE_SECRET_ACCESS_KEY" ]]; then
+        die "Set both AWS keys, or leave both empty to use the server's IAM role."
+    fi
+    if [[ -z "$STORAGE_ACCESS_KEY_ID" ]]; then
+        info "No AWS keys: the API will use the server's IAM role."
     fi
     info "AWS S3 will be used (bucket: ${STORAGE_BUCKET}, region: ${STORAGE_REGION})."
 else

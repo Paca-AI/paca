@@ -275,12 +275,14 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required — set it in your .env file}
       # Object storage. Defaults to RustFS. Set STORAGE_PROVIDER=s3 for AWS S3.
       STORAGE_PROVIDER: ${STORAGE_PROVIDER:-rustfs}
-      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-rustfs:9000}
-      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-http://localhost/storage}
+      # No colon (here and on the keys below): defaults apply only when unset,
+      # so AWS S3 can pass an empty endpoint / public URL / key pair through.
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT-rustfs:9000}
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL-http://localhost/storage}
       STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-paca}
-      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-rustfsadmin}
-      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-rustfsadmin}
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID-rustfsadmin}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY-rustfsadmin}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
       # 64-char hex string for encrypting plugin secrets at rest.
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
