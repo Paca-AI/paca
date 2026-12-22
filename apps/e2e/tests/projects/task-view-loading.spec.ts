@@ -287,28 +287,34 @@ test.describe("Views load in one request, paged per cell", () => {
 		expect(reads.columns).toHaveLength(0);
 	});
 
-	test("A card dragged to another swimlane stays there", async ({ page }) => {
-		// Both lanes on screen: a drag can't cross a scroll.
-		await page.setViewportSize({ width: 1280, height: 2000 });
-		await openView(page, seed.projectId, "Lanes board");
-		const card = (lane: string) =>
-			cards(page, seed.quiet, lane).filter({ hasText: "Quiet low" });
-		await expect(card(LOW)).toBeVisible();
+	test.describe("Dragging between swimlanes", () => {
+		// The tall viewport below at a phone's 3x pixel ratio is over 20 million
+		// pixels a frame: too slow to sign in and drag inside the test's timeout.
+		test.use({ deviceScaleFactor: 1 });
 
-		const saved = page.waitForResponse(
-			(r) => r.request().method() === "PATCH" && r.url().includes("/tasks/"),
-		);
-		await card(LOW).dragTo(zone(page, seed.quiet, HIGH));
-		expect((await saved).ok()).toBeTruthy();
+		test("A card dragged to another swimlane stays there", async ({ page }) => {
+			// Both lanes on screen: a drag can't cross a scroll.
+			await page.setViewportSize({ width: 1280, height: 2000 });
+			await openView(page, seed.projectId, "Lanes board");
+			const card = (lane: string) =>
+				cards(page, seed.quiet, lane).filter({ hasText: "Quiet low" });
+			await expect(card(LOW)).toBeVisible();
 
-		await expect(card(HIGH)).toBeVisible();
-		await expect(card(LOW)).toHaveCount(0);
+			const saved = page.waitForResponse(
+				(r) => r.request().method() === "PATCH" && r.url().includes("/tasks/"),
+			);
+			await card(LOW).dragTo(zone(page, seed.quiet, HIGH));
+			expect((await saved).ok()).toBeTruthy();
 
-		await page.reload();
-		await page
-			.getByRole("button", { name: "Lanes board", exact: true })
-			.click();
-		await expect(card(HIGH)).toBeVisible();
-		await expect(card(LOW)).toHaveCount(0);
+			await expect(card(HIGH)).toBeVisible();
+			await expect(card(LOW)).toHaveCount(0);
+
+			await page.reload();
+			await page
+				.getByRole("button", { name: "Lanes board", exact: true })
+				.click();
+			await expect(card(HIGH)).toBeVisible();
+			await expect(card(LOW)).toHaveCount(0);
+		});
 	});
 });
