@@ -3997,6 +3997,38 @@ func TestAddMCPServer_ACPAgent_ReturnsError(t *testing.T) {
 	assert.ErrorIs(t, err, agentdom.ErrNotSupportedForACPAgent)
 }
 
+func TestUpdateMCPServer_MaskedValuesKeepStoredOnes(t *testing.T) {
+	agentID, serverID := uuid.New(), uuid.New()
+	server := &agentdom.AgentMCPServer{
+		ID: serverID, AgentID: agentID,
+		Env:     map[string]string{"DSN": "stored-dsn", "GONE": "x"},
+		Headers: map[string]string{"Cookie": "stored-cookie"},
+	}
+	var saved *agentdom.AgentMCPServer
+	repo := &mockAgentRepo{
+		findAgentByID: findAgentByIDReturning(agentdom.AgentTypeLLM),
+		findMCPServerByID: func(context.Context, uuid.UUID) (*agentdom.AgentMCPServer, error) {
+			return server, nil
+		},
+		updateMCPServer: func(_ context.Context, s *agentdom.AgentMCPServer) error {
+			saved = s
+			return nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	_, err := svc.UpdateMCPServer(context.Background(), agentID, serverID, agentdom.UpdateMCPServerInput{
+		Env:     map[string]string{"DSN": agentdom.MaskedValue, "NEW": "added"},
+		Headers: map[string]string{"Cookie": "rotated"},
+	})
+
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.Equal(t, map[string]string{"DSN": "stored-dsn", "NEW": "added"}, saved.Env)
+	assert.Equal(t, map[string]string{"Cookie": "rotated"}, saved.Headers)
+}
+
 func TestUpdateMCPServer_ACPAgent_ReturnsError(t *testing.T) {
 	agentID := uuid.New()
 	serverID := uuid.New()

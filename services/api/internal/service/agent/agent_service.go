@@ -1381,10 +1381,10 @@ func (s *Service) UpdateMCPServer(ctx context.Context, agentID, serverID uuid.UU
 		srv.URL = in.URL
 	}
 	if in.Env != nil {
-		srv.Env = in.Env
+		srv.Env = keepMaskedValues(in.Env, srv.Env)
 	}
 	if in.Headers != nil {
-		srv.Headers = in.Headers
+		srv.Headers = keepMaskedValues(in.Headers, srv.Headers)
 	}
 	if in.IsEnabled != nil {
 		srv.IsEnabled = *in.IsEnabled
@@ -1394,6 +1394,20 @@ func (s *Service) UpdateMCPServer(ctx context.Context, agentID, serverID uuid.UU
 		return nil, err
 	}
 	return srv, nil
+}
+
+// keepMaskedValues returns updated with every agentdom.MaskedValue replaced by
+// the stored value of the same name. API reads mask all values, so a client that
+// sends a map back unchanged must not overwrite the secrets with the mask.
+func keepMaskedValues(updated, stored map[string]string) map[string]string {
+	out := make(map[string]string, len(updated))
+	for k, v := range updated {
+		if old, ok := stored[k]; ok && v == agentdom.MaskedValue {
+			v = old
+		}
+		out[k] = v
+	}
+	return out
 }
 
 // DeleteMCPServer removes an MCP server after verifying ownership.

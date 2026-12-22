@@ -280,6 +280,10 @@ var CLIProvidersWithAPIKeyAuth = map[string]bool{
 	CLIProviderGeminiCLI:  true,
 }
 
+// MaskedValue stands in for a stored MCP env or header value in API responses.
+// Sent back in an update, it keeps the stored value.
+const MaskedValue = "***"
+
 // AgentMCPServer is a custom MCP server configuration attached to an agent.
 type AgentMCPServer struct {
 	ID         uuid.UUID
