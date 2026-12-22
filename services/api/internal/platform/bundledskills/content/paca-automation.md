@@ -1,12 +1,12 @@
 ---
 name: paca-automation
-description: Design, build, review and fix an automation in Paca — an event-driven graph of Trigger, Condition and Action nodes (status changed, task created, due date reached, cron, API call; assign, set status, set priority, tag, set custom field, trigger an AI agent, call an API). Use when asked to automate a process, auto-assign work, chain statuses, hand work to an agent when something happens, wire task dependencies, or to edit, pause, activate or archive an existing automation.
+description: Design, build, review and fix an automation in Paca — an event-driven graph of Trigger, Condition and Action nodes (status changed, task created, due date reached, cron, API call; assign, set status, set priority, tag, set custom field, trigger an AI agent, call an API). Use when asked to automate a process, auto-assign work, chain statuses, hand work to an agent when something happens, wire task dependencies, or to edit, pause or activate an existing automation.
 compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
 ---
 
 You are designing an automation in Paca. An automation is a directed acyclic graph: **Trigger** nodes start it, optional **Condition** nodes branch it (an N-way switch on task fields, with an `else` fallback), and **Action** nodes change things. Use Paca MCP tools throughout — never create local files.
 
-Automations act on real tasks and can notify or call external systems. **Design on paper, build as a draft, verify, and only then activate** — and confirm with the user before activating anything that calls an API or triggers an agent.
+Automations act on real tasks and can notify or call external systems. **Design on paper, build with the automation inactive, verify, and only then activate** — and confirm with the user before activating anything that calls an API or triggers an agent.
 
 **If no goal is specified**, call `get_automation` without `automationId` to list the project's automations and ask what should happen automatically.
 
@@ -42,9 +42,9 @@ Automations act on real tasks and can notify or call external systems. **Design 
 
 Actions can retarget with `target` (`parent`, `children`, `siblings` — the parent's other children, `blocks`, `is_blocked_by`, … or `other` with an id) — e.g. when the last child is done, `set_status` on the `parent`. For "close the parent when all subtasks are done": trigger `child_changed` (it runs on the PARENT, and fires when a subtask is created or enters a status), condition with a leaf on target `children` (`status_id` equals Done, `match_mode: "all"`), then `update_task` on the walked task (`self`). This also works for a parent with a single subtask. Avoid the `status_changed` + `siblings` recipe for this: `siblings` is the parent's OTHER children, so with exactly one subtask it is empty, and a condition over an empty set is always false, so the parent would never close. Use `siblings` only when you specifically mean "the other subtasks". Automation writes never trigger other automations, so this does not chain up to a grandparent. A trigger with no `target_task_id` may only connect to `call_api` / `trigger_ai_agent`.
 
-## Step 4 — Build as a draft
+## Step 4 — Build an inactive automation
 
-`create_automation` with the whole graph in one call: give every node a `ref` so edges in the same call can wire them (`{source:'t1', target:'a1'}`; for a condition source add the branch `sourceHandle`). Lay nodes out left-to-right with distinct `posX`/`posY` (≥200 apart). It starts as `draft` and the engine ignores it.
+`create_automation` with the whole graph in one call: give every node a `ref` so edges in the same call can wire them (`{source:'t1', target:'a1'}`; for a condition source add the branch `sourceHandle`). Lay nodes out left-to-right with distinct `posX`/`posY` (≥200 apart). It starts as `inactive` and the engine ignores it.
 
 For an existing automation use `update_automation` with every touched node in **one** `nodes.set` array (omit `id` to create, pass `id` to update). Each item is applied independently: read the response for `failed` items (a cycle, a bad handle) and fix them.
 
@@ -56,7 +56,7 @@ For an existing automation use `update_automation` with every touched node in **
 
 ## Pausing and retiring
 
-**Pause** = `status: "draft"` (keeps it editable). **Archive** = `status: "archived"` is permanent and locks the graph — confirm the user does not just mean pause. `delete_automation` is permanent: confirm by name.
+Pause with `update_automation` and `status: "inactive"`. The graph stays editable. To find paused automations, call `get_automation` with `status: "inactive"` and omit `automationId`. There is no archive state. `delete_automation` is permanent: confirm by name.
 
 Report back: automation name and id, the rule in one sentence, its status, and who or what it will touch.
 

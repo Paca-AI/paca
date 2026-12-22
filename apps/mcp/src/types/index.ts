@@ -961,7 +961,8 @@ export interface CreateTaskLinkInput {
 // edges — replaces the old task-dependency workflow canvas and the flat
 // trigger/condition/action rule list with one unified model.
 
-export type AutomationStatus = "draft" | "active" | "archived";
+export const AUTOMATION_STATUSES = ["active", "inactive"] as const;
+export type AutomationStatus = (typeof AUTOMATION_STATUSES)[number];
 export type AutomationNodeKind = "trigger" | "condition" | "action";
 
 export interface Automation {

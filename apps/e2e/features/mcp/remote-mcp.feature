@@ -51,6 +51,12 @@ Feature: Remote MCP over HTTP
       | a query string                           | 400    |
       | a non-initialize message with no session | 400    |
 
+  Scenario: Pause and resume an automation
+    Given a user has created and activated an automation through MCP
+    When the user calls update_automation with status inactive
+    Then get_automation lists it under inactive and no longer under active
+    And the user can resume it by setting status active
+
   Scenario: A key may hold only a limited number of sessions
     Given a key that already holds the allowed number of sessions
     When it initializes once more
