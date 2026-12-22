@@ -397,13 +397,24 @@ func TestLoad_StorageKeysOptionalButPaired(t *testing.T) {
 	setLoadDefaults(t)
 	t.Setenv("STORAGE_ACCESS_KEY_ID", "")
 	t.Setenv("STORAGE_SECRET_ACCESS_KEY", "")
-	if _, err := Load(); err != nil {
-		t.Fatalf("no storage keys should be allowed (IAM role), got %v", err)
+
+	t.Setenv("STORAGE_PROVIDER", "rustfs")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "STORAGE_ACCESS_KEY_ID must be set") {
+		t.Fatalf("rustfs without keys should fail, got %v", err)
+	}
+
+	t.Setenv("STORAGE_PROVIDER", "s3")
+	t.Setenv("STORAGE_ENDPOINT", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("s3 without keys should be allowed (IAM role), got %v", err)
+	}
+	if cfg.Storage.Endpoint != "" {
+		t.Fatalf("s3 with no endpoint should not default to RustFS, got %q", cfg.Storage.Endpoint)
 	}
 
 	t.Setenv("STORAGE_ACCESS_KEY_ID", "access-key")
-	_, err := Load()
-	if err == nil || !strings.Contains(err.Error(), "must be set together") {
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "must be set together") {
 		t.Fatalf("expected paired-keys error, got %v", err)
 	}
 }

@@ -63,7 +63,7 @@ Generate strong values yourself, e.g. `openssl rand -hex 32`.
 | `secrets.valkeyPassword` | Bundled Valkey password (required when `valkey.enabled`; with `existingSecret` use the `VALKEY_PASSWORD` key and a password-bearing `REDIS_URL`; URL-safe characters recommended; changing it rolls the Valkey, api, realtime and agent-runner pods, except with `existingSecret`, where you restart them yourself) | `""` |
 | `secrets.oauthHmacSecret` | Signs OAuth tokens; required when `mcp.enabled`, at least 32 bytes (`openssl rand -base64 48`). With `existingSecret` use the `OAUTH_HMAC_SECRET` key | `""` |
 | `secrets.oauthHmacSecretPrevious` | Comma-separated retired secrets (each at least 32 bytes) still accepted, for rotation. With `existingSecret` use the `OAUTH_HMAC_SECRET_PREVIOUS` key (optional) | `""` |
-| `secrets.storageAccessKeyId` | External S3 access key ID — only used when `rustfs.enabled: false`; the bundled RustFS uses `rustfs.secret.rustfs.access_key` instead | `""` |
+| `secrets.storageAccessKeyId` | External S3 access key ID — only used when `rustfs.enabled: false`; the bundled RustFS uses `rustfs.secret.rustfs.access_key` instead. Leave both keys empty to use the AWS default credential chain (e.g. a node IAM role) | `""` |
 | `secrets.storageSecretAccessKey` | External S3 secret access key — same condition as above | `""` |
 
 ### PostgreSQL (bundled)

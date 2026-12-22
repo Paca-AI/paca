@@ -134,7 +134,9 @@ rustfs:
 
 That last block is only for the bundled RustFS (the default — see "What's
 bundled vs. external" below); using external S3 instead needs
-`secrets.storageAccessKeyId`/`storageSecretAccessKey` in its place.
+`secrets.storageAccessKeyId`/`storageSecretAccessKey` in its place, or
+leave both empty to use the AWS default credential chain (e.g. the node's
+IAM instance role or EKS Pod Identity).
 
 Then either point DNS at your ingress controller and set
 `ingress.enabled: true` with `ingress.host`, or set
