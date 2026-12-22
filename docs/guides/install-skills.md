@@ -256,7 +256,7 @@ Shows who can do what (members, roles, effective permissions), audits access, an
 
 ### `/paca-automation <goal>`
 
-Designs and builds an automation — Trigger → Condition → Action graphs (status changes, due dates, cron, hand-off to an AI agent, API calls). Builds as a draft, verifies the graph, and activates only after confirmation. Replaces the former `/paca-workflow`.
+Designs and builds an automation — Trigger → Condition → Action graphs (status changes, due dates, cron, hand-off to an AI agent, API calls). Keeps the automation inactive while verifying the graph and activates it only after confirmation. Replaces the former `/paca-workflow`.
 
 ### `/paca-role-policy <what the role should allow>`
 
