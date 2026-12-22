@@ -16,7 +16,14 @@ ROOT = Path(__file__).resolve().parents[2]
 PROD = ROOT / "deploy/docker-compose.prod.yml"
 DEV = ROOT / "deploy/docker-compose.dev.yml"
 # Variables the prod file requires with ${VAR:?}.
-REQUIRED = {"POSTGRES_PASSWORD": "x", "VALKEY_PASSWORD": "x", "JWT_SECRET": "x", "ADMIN_PASSWORD": "x"}
+REQUIRED = {
+    "POSTGRES_PASSWORD": "x",
+    "STORAGE_ACCESS_KEY_ID": "x",
+    "STORAGE_SECRET_ACCESS_KEY": "x",
+    "VALKEY_PASSWORD": "x",
+    "JWT_SECRET": "x",
+    "ADMIN_PASSWORD": "x",
+}
 
 
 def compose(file, profile=False, **env):
