@@ -100,7 +100,8 @@ services:
   valkey:
     image: valkey/valkey:8-alpine
     ports:
-      - "6379:6379"
+      # Loopback only: the development Valkey has no password.
+      - "127.0.0.1:6379:6379"
     volumes:
       - valkey_data:/data
     healthcheck:
@@ -318,8 +319,9 @@ services:
       RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
       RUSTFS_CONSOLE_ENABLE: "true"
     ports:
-      - "9000:9000"   # S3 API
-      - "9001:9001"   # RustFS web console
+      # Loopback only: the development credentials are public.
+      - "127.0.0.1:9000:9000"   # S3 API
+      - "127.0.0.1:9001:9001"   # RustFS web console
     volumes:
       - rustfs_data:/data/rustfs0
     healthcheck:

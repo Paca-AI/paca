@@ -36,6 +36,8 @@ docker compose -f deploy/docker-compose.dev.yml down -v
 | RustFS S3 API | rustfs/rustfs | 9000 | — |
 | RustFS Console | rustfs/rustfs | 9001 | http://localhost:9001 (user: `rustfsadmin`, pass: `rustfsadmin`) |
 
+Valkey and RustFS listen on `127.0.0.1` only, so other machines on your network cannot reach them.
+
 The Caddy gateway (port 3000) routes `/api/v1/…` to the API, socket traffic to realtime, and `/storage/…` to RustFS. `apps/web` is served at the root.
 
 ---
