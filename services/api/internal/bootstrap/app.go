@@ -531,6 +531,7 @@ func New(cfg *config.Config) (*App, error) {
 			"ENCRYPTION_KEY": cfg.Security.EncryptionKey,
 			"PUBLIC_URL":     cfg.Server.PublicURL,
 		},
+		EncryptionKeyPlugins: cfg.Plugins.EncryptionKeyPlugins,
 	}, pluginrt.ResourceLimits{
 		MaxCallDuration:     cfg.Plugins.Limits.MaxCallDuration,
 		MaxMemoryPages:      cfg.Plugins.Limits.MaxMemoryPages,

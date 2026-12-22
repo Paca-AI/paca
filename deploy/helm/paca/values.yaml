@@ -301,6 +301,10 @@ api:
     # (100.64.0.0/10, e.g. Tailscale). Off by default because some cloud
     # metadata endpoints also live in this range.
     fetchAllowCGNAT: false
+    # Comma-separated plugin names that may read ENCRYPTION_KEY. Empty keeps
+    # the built-in list (the official GitHub, GitLab, SMTP and webhook
+    # plugins); a value replaces it.
+    encryptionKeyAllowlist: ""
     persistence:
       enabled: true
       accessMode: ReadWriteMany

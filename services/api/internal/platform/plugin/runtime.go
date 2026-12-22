@@ -86,6 +86,11 @@ type HostServices struct {
 	// Config contains host-side config values exposed to plugins via
 	// paca.config_get when explicitly allowlisted in plugin manifest.
 	Config map[string]string
+	// EncryptionKeyPlugins names the plugins config_get may give
+	// ENCRYPTION_KEY to. A manifest listing the key is not enough: the plugin
+	// author writes the manifest, and the key decrypts every stored secret
+	// (GHSA-rq23-8365-fj47).
+	EncryptionKeyPlugins []string
 	// HTTPClient is used by the paca.http_request host function.
 	HTTPClient *http.Client
 	// FetchPrivateHosts lists the hostnames paca.fetch may reach on a private
@@ -2629,7 +2634,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 				m.Memory().WriteUint32Le(uint32(stack[3]), 0)
 				return
 			}
-			if !isAllowedConfigKey(key, p.Manifest.Backend) {
+			if !r.mayReadConfigKey(p, key) {
 				m.Memory().WriteUint32Le(uint32(stack[2]), 0)
 				m.Memory().WriteUint32Le(uint32(stack[3]), 0)
 				return
@@ -2651,6 +2656,19 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 		}), []api.ValueType{api.ValueTypeI64, api.ValueTypeI64, api.ValueTypeI64, api.ValueTypeI64},
 			nil).
 		Export("config_get")
+}
+
+// mayReadConfigKey reports whether p's manifest asks for key and, for the
+// platform encryption key, whether the operator also lets p have it.
+func (r *Runtime) mayReadConfigKey(p plugindom.Plugin, key string) bool {
+	if !isAllowedConfigKey(key, p.Manifest.Backend) {
+		return false
+	}
+	if key != "ENCRYPTION_KEY" || slices.Contains(r.services.EncryptionKeyPlugins, p.Name) {
+		return true
+	}
+	r.log.Warn("paca.config_get: ENCRYPTION_KEY refused; add the plugin to PLUGINS_ENCRYPTION_KEY_ALLOWLIST if you trust it", "plugin", p.Name)
+	return false
 }
 
 func isAllowedConfigKey(key string, backend *plugindom.BackendManifest) bool {

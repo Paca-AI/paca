@@ -297,7 +297,9 @@ func Load() (*Config, error) {
 			MarketplaceCatalogURL: env("PLUGINS_MARKETPLACE_CATALOG_URL", "https://raw.githubusercontent.com/Paca-AI/paca-plugins/master/catalog/plugins.json"),
 			MarketplaceTimeout:    marketplaceTimeout,
 			FetchPrivateHosts:     parseCommaList(env("PLUGIN_FETCH_PRIVATE_HOSTS", "")),
-			FetchAllowCGNAT:       pluginFetchAllowCGNAT,
+			EncryptionKeyPlugins: parseCommaList(env("PLUGINS_ENCRYPTION_KEY_ALLOWLIST",
+				"com.paca.github,com.paca.gitlab,com.paca.smtp,com.paca.webhook")),
+			FetchAllowCGNAT: pluginFetchAllowCGNAT,
 			Limits: PluginLimitsConfig{
 				MaxCallDuration:     pluginMaxCallDuration,
 				MaxMemoryPages:      pluginMaxMemoryPages,
