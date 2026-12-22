@@ -22,7 +22,9 @@ function JiraImportPage() {
 		hasPermission("projects:create") && hasPermission("projects:import");
 
 	return (
-		<div className="mx-auto w-full max-w-2xl px-6 py-8">
+		// pb-24: on a phone the chat button floats over the bottom right corner,
+		// where the wizard's Continue button is.
+		<div className="mx-auto w-full max-w-2xl px-6 pt-8 pb-24">
 			<Link
 				to="/home"
 				className="mb-4 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
