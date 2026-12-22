@@ -2,7 +2,6 @@ package dto
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -418,30 +417,14 @@ type UpdateMCPServerRequest struct {
 	IsEnabled *bool             `json:"is_enabled"`
 }
 
-// secretEnvKeyPatterns lists substrings that indicate an env var holds a secret.
-// Values whose keys contain any of these (case-insensitive) are redacted in API responses.
-var secretEnvKeyPatterns = []string{"key", "token", "secret", "password", "pass", "auth", "credential", "private"}
-
-// maskSecretEnv returns a copy of env with likely-secret values replaced by "***".
-func maskSecretEnv(env map[string]string) map[string]string {
-	if len(env) == 0 {
-		return map[string]string{}
-	}
-	masked := make(map[string]string, len(env))
-	for k, v := range env {
-		kLower := strings.ToLower(k)
-		redact := false
-		for _, pat := range secretEnvKeyPatterns {
-			if strings.Contains(kLower, pat) {
-				redact = true
-				break
-			}
-		}
-		if redact {
-			masked[k] = "***"
-		} else {
-			masked[k] = v
-		}
+// maskValues returns a copy of m with every value replaced by "***". The names
+// of env vars and headers are chosen by whoever configures the server, so none
+// can be assumed to be harmless: a Cookie header or an env var called DSN holds
+// a secret just as a TOKEN does (GHSA-7h9c-82qc-cj27, GHSA-w72f-43h9-q483).
+func maskValues(m map[string]string) map[string]string {
+	masked := make(map[string]string, len(m))
+	for k := range m {
+		masked[k] = agentdom.MaskedValue
 	}
 	return masked
 }
@@ -460,8 +443,8 @@ func MCPServerFromEntity(s *agentdom.AgentMCPServer) AgentMCPServerResponse {
 		Command:    s.Command,
 		Args:       args,
 		URL:        s.URL,
-		Env:        maskSecretEnv(s.Env),
-		Headers:    maskSecretEnv(s.Headers),
+		Env:        maskValues(s.Env),
+		Headers:    maskValues(s.Headers),
 		IsEnabled:  s.IsEnabled,
 		CreatedAt:  s.CreatedAt,
 	}
