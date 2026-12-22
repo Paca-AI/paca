@@ -2,7 +2,6 @@
 // seed: tests/seed.spec.ts
 
 import { type APIRequestContext, expect, test } from "@playwright/test";
-import { AUTH_FILE } from "../../playwright.config";
 import {
 	API_URL,
 	authRequest,
@@ -94,8 +93,10 @@ test.describe("A user with full workspace access who is not a member", () => {
 		await signIn(page, USERNAME, RESTRICTED_PASSWORD);
 		await page.goto(`${BASE_URL}/projects/${projectId}/tasks/${taskId}`);
 
+		// By role: on a phone the first match for the title is the hidden
+		// breadcrumb.
 		await expect(
-			page.getByText(`${PREFIX}TASK_${RUN_ID}`).first(),
+			page.getByRole("heading", { name: `${PREFIX}TASK_${RUN_ID}` }),
 		).toBeVisible();
 		const notice = page.getByRole("note").filter({ hasText: NOTICE_TITLE });
 		await expect(notice).toBeVisible();
@@ -134,15 +135,19 @@ test.describe("A user with full workspace access who is not a member", () => {
 // ===========================================================================
 
 test.describe("A project member", () => {
-	test.use({ storageState: AUTH_FILE });
+	test.use({ storageState: { cookies: [], origins: [] } });
 
 	test("The admin who created the project sees the comment box", async ({
 		page,
 	}) => {
+		// Not AUTH_FILE: that session has gone stale by the time this file runs.
+		await signIn(page);
 		await page.goto(`${BASE_URL}/projects/${projectId}/tasks/${taskId}`);
 
+		// By role: on a phone the first match for the title is the hidden
+		// breadcrumb.
 		await expect(
-			page.getByText(`${PREFIX}TASK_${RUN_ID}`).first(),
+			page.getByRole("heading", { name: `${PREFIX}TASK_${RUN_ID}` }),
 		).toBeVisible();
 		await expect(page.getByText("Comments").first()).toBeVisible();
 		await expect(page.getByText(NOTICE_TITLE)).toHaveCount(0);

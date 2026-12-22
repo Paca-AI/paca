@@ -281,10 +281,16 @@ test.describe("tasks", () => {
 		const a = await arrange(request, playwright);
 		const taskId = await createTask(request, a.projectId, name("t"));
 		await signIn(page, a.username, RESTRICTED_PASSWORD);
+		// The Epic field's options are a task list too, asked for only once the
+		// task types have loaded: possibly after the title is already on screen.
+		const epics = page.waitForResponse((r) =>
+			r.url().includes("task_type_ids="),
+		);
 		await page.goto(`${BASE_URL}/projects/${a.projectId}/tasks/${taskId}`);
 		await expect(page.getByText(name("t")).locator("visible=true").first()).toBeVisible({
 			timeout: 15_000,
 		});
+		await epics;
 
 		const fetches = countTaskListFetches(page, a.projectId);
 		await a.api.comment(taskId, name("hello_there"));

@@ -11,6 +11,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { AxiosError, type AxiosResponse } from "axios";
 import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentConversation } from "@/lib/agent-api";
@@ -98,6 +99,18 @@ vi.mock("@/hooks/use-project-permissions", () => ({
 	}),
 }));
 
+const mockListError = vi.hoisted(() => ({ current: null as Error | null }));
+
+const mockUseIsNotProjectMember = vi.hoisted(() => vi.fn(() => false));
+
+vi.mock("@/hooks/use-project-membership", () => ({
+	useIsNotProjectMember: mockUseIsNotProjectMember,
+}));
+
+vi.mock("@/components/projects/project-membership-notice", () => ({
+	ProjectMembershipNotice: () => <div role="note">membership notice</div>,
+}));
+
 vi.mock("@/hooks/use-project-realtime", () => ({
 	useProjectRealtime: () => {},
 }));
@@ -129,7 +142,10 @@ vi.mock("@/lib/agent-api", async () => {
 		},
 		conversationsQueryOptions: () => ({
 			queryKey: ["test", "conversations"],
-			queryFn: () => Promise.resolve(page()),
+			queryFn: () =>
+				mockListError.current
+					? Promise.reject(mockListError.current)
+					: Promise.resolve(page()),
 			initialPageParam: undefined,
 			getNextPageParam: () => undefined,
 		}),
@@ -185,6 +201,8 @@ describe("ConversationsLayout", () => {
 		mockUseIsMobile.mockReturnValue(false);
 		setRoute({});
 		conversationItemsRef.current = [];
+		mockListError.current = null;
+		mockUseIsNotProjectMember.mockReturnValue(false);
 		mockGetTask.mockReset();
 		mockGetTask.mockResolvedValue({
 			id: "task-9",
@@ -193,6 +211,17 @@ describe("ConversationsLayout", () => {
 			status_id: "status-doing",
 			assignee_ids: ["member-ana", "member-gone"],
 		});
+	});
+
+	it("tells a non-member on a phone about the membership, not a missing permission", async () => {
+		const forbidden = new AxiosError("forbidden");
+		forbidden.response = { status: 403 } as AxiosResponse;
+		mockListError.current = forbidden;
+		mockUseIsNotProjectMember.mockReturnValue(true);
+		mockUseIsMobile.mockReturnValue(true);
+		render(<ConversationsLayout projectId="p1" />, { wrapper });
+		expect(await screen.findByRole("note")).toBeInTheDocument();
+		expect(screen.queryByText(/permission to view/i)).not.toBeInTheDocument();
 	});
 
 	it("shows both the list and the detail pane on desktop", () => {
