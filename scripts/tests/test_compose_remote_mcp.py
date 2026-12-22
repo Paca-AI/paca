@@ -85,5 +85,15 @@ class DevComposeTests(unittest.TestCase):
                 self.assertEqual(compose(DEV, **env)["gateway"]["environment"]["MCP_REMOTE"], want)
 
 
+class DevComposeExposureTests(unittest.TestCase):
+    def test_data_services_listen_on_loopback_only(self):
+        # Their credentials are absent or public (GHSA-crhx-xhhf-v6v8).
+        services = compose(DEV)
+        for name in ("postgres", "valkey", "rustfs"):
+            for port in services[name].get("ports", []):
+                with self.subTest(service=name, port=port["target"]):
+                    self.assertEqual(port.get("host_ip"), "127.0.0.1")
+
+
 if __name__ == "__main__":
     unittest.main()
