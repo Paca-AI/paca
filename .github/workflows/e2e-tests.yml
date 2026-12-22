@@ -118,6 +118,13 @@ jobs:
             -t paca-agent-server-goose:e2e \
             services/agent-server
 
+      # The agent specs start a sandbox container per conversation, each adding
+      # a network interface on this host. Its IPv6 link-local address makes the
+      # browser under test see the network change and abort every request still
+      # queued (net::ERR_NETWORK_CHANGED), leaving a blank page.
+      - name: Keep new container interfaces from interrupting the browser
+        run: sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
+
       - name: Start E2E stack
         run: |
           # The plugin stores are gitignored; create them so the bind mounts
