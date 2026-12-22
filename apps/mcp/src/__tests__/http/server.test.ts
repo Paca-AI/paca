@@ -388,6 +388,68 @@ describe("paca-mcp serve-http", () => {
 	});
 });
 
+describe("unauthenticated initialize requests", () => {
+	/** An API whose key check stays open until release() is called. */
+	function holdKeyChecks() {
+		const held: Array<(res: Response) => void> = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+				String(input).startsWith(API)
+					? new Promise<Response>((resolve) => held.push(resolve))
+					: realFetch(input, init),
+			),
+		);
+		return {
+			held,
+			release: () => {
+				for (const resolve of held) resolve(json(401, {}));
+			},
+		};
+	}
+
+	const open = (source: string) =>
+		post({
+			Authorization: "Bearer made-up",
+			"X-Forwarded-For": source,
+		});
+
+	it("caps how many one client address has in flight", async () => {
+		const api = holdKeyChecks();
+		const pending = Array.from({ length: 8 }, () => open("198.51.100.1"));
+		await vi.waitFor(() => expect(api.held).toHaveLength(8));
+
+		expect((await open("198.51.100.1")).status).toBe(429);
+		// Only the last entry, the one the gateway wrote, counts.
+		expect((await open("203.0.113.9, 198.51.100.1")).status).toBe(429);
+		const other = open("198.51.100.2");
+		await vi.waitFor(() => expect(api.held).toHaveLength(9));
+
+		api.release();
+		for (const res of await Promise.all([...pending, other])) {
+			expect(res.status).toBe(401);
+		}
+	});
+
+	it("caps the total and frees the slots afterwards", async () => {
+		const api = holdKeyChecks();
+		const pending = Array.from({ length: 32 }, (_, i) =>
+			open(`198.51.100.${i}`),
+		);
+		await vi.waitFor(() => expect(api.held).toHaveLength(32));
+
+		expect((await open("203.0.113.1")).status).toBe(429);
+		expect(api.held).toHaveLength(32);
+
+		api.release();
+		await Promise.all(pending);
+		const after = open("203.0.113.1");
+		await vi.waitFor(() => expect(api.held).toHaveLength(33));
+		api.release();
+		expect((await after).status).toBe(401);
+	});
+});
+
 describe("sessions", () => {
 	it("serves a session to the key that opened it", async () => {
 		const client = await connect(KEY_A);
