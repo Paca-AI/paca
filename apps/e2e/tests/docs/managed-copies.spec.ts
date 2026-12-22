@@ -515,7 +515,7 @@ test.describe("Managed copies", () => {
 		await expect(row).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId("doc-locked-marker")).toBeVisible();
 
-		await row.locator("..").getByRole("button").last().click({ force: true });
+		await row.locator("..").getByRole("button").last().click();
 		const rename = page.getByRole("menuitem", { name: /Rename/ });
 		await expect(rename).toBeDisabled();
 		await expect(rename).toHaveAttribute("title", LOCKED_TEXT);
