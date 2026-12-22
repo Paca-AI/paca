@@ -45,6 +45,9 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: "1.24"
+          # A plugin without a backend has no go.sum, and setup-go fails on a
+          # cache path that matches nothing.
+          cache: ${{ hashFiles('plugin/backend/go.sum') != '' }}
           cache-dependency-path: plugin/backend/go.sum
 
       - name: Setup TinyGo
@@ -77,8 +80,13 @@ jobs:
 
       - name: Dump stack logs
         if: failure()
+        # By container label, so it needs none of the run's compose files.
         working-directory: paca
-        run: docker compose -p paca-e2e logs --no-color > e2e-stack.log 2>&1 || true
+        run: |
+          for id in $(docker ps -aq --filter label=com.docker.compose.project=paca-e2e); do
+            echo "=== $(docker inspect -f '{{.Name}}' "$id")"
+            docker logs "$id" 2>&1
+          done > e2e-stack.log || true
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

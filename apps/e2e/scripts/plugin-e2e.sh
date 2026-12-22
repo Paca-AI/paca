@@ -91,12 +91,15 @@ if [[ -z "${E2E_SKIP_STACK:-}" ]]; then
 	echo "==> Starting the E2E stack"
 	# The gateway pulls in api, web, realtime and mcp-http; extra services a
 	# plugin defines are named explicitly. No plugin spec needs a live agent.
+	# The plugin's services are those the merged configuration adds to the base
+	# stack. Its compose file is not read alone: it uses a network the overlay
+	# defines, which Compose rejects.
+	base_services="$(COMPOSE_FILE="${COMPOSE_FILES[0]}:${COMPOSE_FILES[1]}" docker compose config --services)"
+	all_services="$(docker compose config --services)"
 	services=(gateway)
-	if [[ -f "$PLUGIN_E2E_DIR/docker-compose.yml" ]]; then
-		while IFS= read -r service; do
-			[[ "$service" == api ]] || services+=("$service")
-		done < <(docker compose -f "$PLUGIN_E2E_DIR/docker-compose.yml" config --services --no-consistency)
-	fi
+	while IFS= read -r service; do
+		grep -qxF -- "$service" <<<"$base_services" || services+=("$service")
+	done <<<"$all_services"
 	docker compose up -d --build --wait "${services[@]}"
 fi
 
