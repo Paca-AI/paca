@@ -223,7 +223,7 @@ func TestInstallMarketplacePlugin_ConcurrentInstallsSerialized_KeepsFiles(t *tes
 	r.Post("/admin/plugins/marketplace/install", h.InstallMarketplacePlugin)
 
 	doInstall := func() *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/admin/plugins/marketplace/install", strings.NewReader(`{"name":"`+name+`"}`))
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/admin/plugins/marketplace/install", strings.NewReader(`{"name":"`+name+`"}`))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
@@ -318,7 +318,7 @@ func TestInstallMarketplacePlugin_PostFailureRegistryChecks_KeepFiles(t *testing
 
 			r := chi.NewRouter()
 			r.Post("/admin/plugins/marketplace/install", h.InstallMarketplacePlugin)
-			req := httptest.NewRequest(http.MethodPost, "/admin/plugins/marketplace/install", strings.NewReader(`{"name":"`+name+`"}`))
+			req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/admin/plugins/marketplace/install", strings.NewReader(`{"name":"`+name+`"}`))
 			req.Header.Set("Content-Type", "application/json")
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, req)
@@ -410,7 +410,7 @@ func TestUpgradeMarketplacePlugin_FailedUpgradeRestoresPreviousFiles(t *testing.
 
 			r := chi.NewRouter()
 			r.Post("/admin/plugins/{pluginId}/upgrade", h.UpgradeMarketplacePlugin)
-			req := httptest.NewRequest(http.MethodPost, "/admin/plugins/"+pluginID.String()+"/upgrade", http.NoBody)
+			req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/admin/plugins/"+pluginID.String()+"/upgrade", http.NoBody)
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, req)
 
