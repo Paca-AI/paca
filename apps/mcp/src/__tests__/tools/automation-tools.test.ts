@@ -25,6 +25,56 @@ const config = {
 	],
 };
 
+describe("automation status", () => {
+	const ids = { projectId: "p", automationId: "a" };
+	it.each([
+		"get_automation",
+		"update_automation",
+	])("lists the API statuses for %s", (name) => {
+		const tool = getAutomationTools().find((t) => t.name === name);
+		expect(tool?.inputSchema.properties?.status).toMatchObject({
+			enum: ["active", "inactive"],
+		});
+	});
+
+	it("pauses before graph edits without patching empty metadata", async () => {
+		const client = {
+			updateAutomation: vi.fn(),
+			deactivateAutomation: vi.fn(),
+			updateAutomationNode: vi.fn(),
+			getAutomation: vi.fn().mockResolvedValue({
+				automation: { id: "a", name: "test", status: "inactive" },
+			}),
+		};
+		const result = await handleAutomationTool(
+			"update_automation",
+			{ ...ids, status: "inactive", nodes: { set: [{ id: "n", posX: 20 }] } },
+			client as unknown as PacaAPIAutomationClient,
+		);
+		expect(client.updateAutomation).not.toHaveBeenCalled();
+		expect(client.deactivateAutomation).toHaveBeenCalledWith("p", "a");
+		expect(client.deactivateAutomation).toHaveBeenCalledBefore(
+			client.updateAutomationNode,
+		);
+		expect(result.content[0].text).toContain("status: inactive");
+	});
+
+	it.each([
+		"draft",
+		"archived",
+	])("rejects %s before any rename", async (status) => {
+		const client = { updateAutomation: vi.fn() };
+		const result = await handleAutomationTool(
+			"update_automation",
+			{ ...ids, status, name: "changed" },
+			client as unknown as PacaAPIAutomationClient,
+		);
+		expect(result.isError).toBe(true);
+		expect(result.content[0].text).toContain("inactive");
+		expect(client.updateAutomation).not.toHaveBeenCalled();
+	});
+});
+
 describe("compound conditions", () => {
 	it("exposes the group format on both node inputs", () => {
 		const tools = getAutomationTools();
@@ -43,7 +93,7 @@ describe("compound conditions", () => {
 
 	it("passes nested comparisons through create, read and update", async () => {
 		const node = { kind: "condition", type: "condition", config };
-		const automation = { id: "a", name: "test", status: "draft" };
+		const automation = { id: "a", name: "test", status: "inactive" };
 		const client = {
 			createAutomation: vi.fn().mockResolvedValue(automation),
 			addAutomationNode: vi.fn().mockResolvedValue({ id: "n" }),
@@ -78,6 +128,65 @@ describe("compound conditions", () => {
 			"n",
 			expect.objectContaining({ config }),
 		);
+	});
+});
+
+describe("update_automation activation", () => {
+	const ids = { projectId: "p", automationId: "a" };
+	function setup(status = "inactive") {
+		return {
+			activateAutomation: vi.fn(),
+			getAutomation: vi.fn().mockResolvedValue({
+				automation: { id: "a", name: "test", status },
+				nodes: [],
+				edges: [],
+			}),
+		};
+	}
+
+	it.each([
+		["updateAutomationNode", { nodes: { set: [{ id: "n" }] } }],
+		["removeAutomationNode", { nodes: { remove: ["n"] } }],
+		["addAutomationEdge", { edges: { add: [{ source: "n", target: "m" }] } }],
+		["removeAutomationEdge", { edges: { remove: ["e"] } }],
+	] as const)("skips activation if %s fails", async (method, edits) => {
+		const client = {
+			...setup(),
+			[method]: vi.fn().mockRejectedValue(new Error("invalid edit")),
+		};
+		const result = await handleAutomationTool(
+			"update_automation",
+			{ ...ids, status: "active", ...edits },
+			client as unknown as PacaAPIAutomationClient,
+		);
+		expect(client.activateAutomation).not.toHaveBeenCalled();
+		expect(result.content[0].text).toContain("Activation skipped");
+		expect(result.content[0].text).toContain("invalid edit");
+	});
+
+	it("does not report a skipped activation when editing an active graph without a status", async () => {
+		const client = setup("active");
+		const result = await handleAutomationTool(
+			"update_automation",
+			{ ...ids, nodes: { set: [{ ref: "missing-type" }] } },
+			client as unknown as PacaAPIAutomationClient,
+		);
+		expect(result.content[0].text).toContain("status: active");
+		expect(result.content[0].text).toContain("missing-type");
+		expect(result.content[0].text).not.toContain("Activation skipped");
+	});
+
+	it("activates after successful edits", async () => {
+		const client = { ...setup("active"), removeAutomationEdge: vi.fn() };
+		await handleAutomationTool(
+			"update_automation",
+			{ ...ids, status: "active", edges: { remove: ["e"] } },
+			client as unknown as PacaAPIAutomationClient,
+		);
+		expect(client.removeAutomationEdge).toHaveBeenCalledBefore(
+			client.activateAutomation,
+		);
+		expect(client.activateAutomation).toHaveBeenCalledWith("p", "a");
 	});
 });
 

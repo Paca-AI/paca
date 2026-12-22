@@ -16,7 +16,14 @@ ROOT = Path(__file__).resolve().parents[2]
 PROD = ROOT / "deploy/docker-compose.prod.yml"
 DEV = ROOT / "deploy/docker-compose.dev.yml"
 # Variables the prod file requires with ${VAR:?}.
-REQUIRED = {"POSTGRES_PASSWORD": "x", "VALKEY_PASSWORD": "x", "JWT_SECRET": "x", "ADMIN_PASSWORD": "x"}
+REQUIRED = {
+    "POSTGRES_PASSWORD": "x",
+    "STORAGE_ACCESS_KEY_ID": "x",
+    "STORAGE_SECRET_ACCESS_KEY": "x",
+    "VALKEY_PASSWORD": "x",
+    "JWT_SECRET": "x",
+    "ADMIN_PASSWORD": "x",
+}
 
 
 def compose(file, profile=False, **env):
@@ -83,6 +90,16 @@ class DevComposeTests(unittest.TestCase):
             with self.subTest(value=value):
                 env = {} if value is None else {"MCP_REMOTE": value}
                 self.assertEqual(compose(DEV, **env)["gateway"]["environment"]["MCP_REMOTE"], want)
+
+
+class DevComposeExposureTests(unittest.TestCase):
+    def test_data_services_listen_on_loopback_only(self):
+        # Their credentials are absent or public (GHSA-crhx-xhhf-v6v8).
+        services = compose(DEV)
+        for name in ("postgres", "valkey", "rustfs"):
+            for port in services[name].get("ports", []):
+                with self.subTest(service=name, port=port["target"]):
+                    self.assertEqual(port.get("host_ip"), "127.0.0.1")
 
 
 if __name__ == "__main__":

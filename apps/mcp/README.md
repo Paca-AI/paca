@@ -507,6 +507,8 @@ the API's permission checks apply unchanged.
 | `PACA_MCP_MAX_SESSIONS_PER_KEY` | `10` | Sessions one key may hold open; past it, `429` |
 | `PACA_API_URL`, `PACA_GATEWAY_URL` | as above | Where the Paca API and plugin bundles are |
 
+Before a credential is accepted, at most 32 `initialize` requests are handled at once, 8 from one client address; past that the answer is `429`.
+
 `PACA_API_KEY` is not read in this mode.
 
 To run it behind the Paca gateway with Docker Compose, see [Remote MCP for Claude connectors](../../docs/deployment/README.md#remote-mcp-for-claude-connectors). The image is built from [`Dockerfile`](./Dockerfile) and runs `serve-http` by default.
@@ -537,6 +539,8 @@ Both tools only read and write inside the server's working directory, the system
 temp folder and any folder listed in `PACA_MCP_FILE_ROOTS` (path-delimiter
 separated); anything else is refused. `pull_docs` puts a `.gitignore` of `*` in
 the mirror folder so it is never committed.
+
+`upload_doc_file` and `upload_task_attachment` read only from the same folders.
 
 ### `pull`: mirror documents to Markdown files
 

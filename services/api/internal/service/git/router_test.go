@@ -138,6 +138,8 @@ func (s *routerStore) FindWebhookEndpoint(_ context.Context, key string) (*gitdo
 type fakeDirectory struct {
 	agents   []AgentRef
 	statuses map[uuid.UUID]string
+	timedOut []uuid.UUID
+	failErr  error
 }
 
 func (d *fakeDirectory) ProjectAgents(context.Context, uuid.UUID) ([]AgentRef, error) {
@@ -148,6 +150,17 @@ func (d *fakeDirectory) ConversationStatus(_ context.Context, id uuid.UUID) (str
 		return st, nil
 	}
 	return "running", nil
+}
+func (d *fakeDirectory) FailTimedOutConversation(_ context.Context, id uuid.UUID, _ string) (bool, error) {
+	if d.failErr != nil {
+		return false, d.failErr
+	}
+	if st, ok := d.statuses[id]; ok && st != "running" {
+		return false, nil
+	}
+	d.timedOut = append(d.timedOut, id)
+	d.statuses[id] = "failed"
+	return true, nil
 }
 
 type fakeStarter struct {
@@ -810,6 +823,40 @@ func TestRouter_RunsAreFinalizedFromTheirConversation(t *testing.T) {
 				t.Fatalf("the status must link the conversation: %q", st.URL)
 			}
 		})
+	}
+}
+
+func TestRouter_TimedOutRunFailsConversationAndFinalizes(t *testing.T) {
+	fx := newRouterFx(t)
+	fx.feed(mention("@paca-bot", prSubject("5")))
+	fx.tick()
+	run := fx.rs.runs[0]
+	if run.ConversationID == nil {
+		t.Fatal("run has no conversation")
+	}
+	fx.dir.statuses[*run.ConversationID] = "running"
+	run.CreatedAt = time.Now().Add(-fx.router.opt.RunTimeout - time.Minute)
+
+	fx.dir.failErr = errors.New("db down")
+	fx.tick()
+	if len(fx.dir.timedOut) != 0 {
+		t.Fatalf("timedOut = %v after failed transition", fx.dir.timedOut)
+	}
+	if !fx.rs.runs[0].Status.Active() {
+		t.Fatal("run finalized even though conversation failure could not be recorded")
+	}
+
+	fx.dir.failErr = nil
+	fx.tick()
+	if len(fx.dir.timedOut) != 1 || fx.dir.timedOut[0] != *run.ConversationID {
+		t.Fatalf("timedOut = %v, want [%s]", fx.dir.timedOut, *run.ConversationID)
+	}
+	if got := fx.rs.runs[0].Status; got != gitdom.RunFailed {
+		t.Fatalf("run status = %s, want failed", got)
+	}
+	st, ok := fx.pr.last.(gitprovider.SetStatusRequest)
+	if !ok || st.State != gitprovider.RunFailure || st.Summary != "The run timed out." {
+		t.Fatalf("final status = %+v", fx.pr.last)
 	}
 }
 

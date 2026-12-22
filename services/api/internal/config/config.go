@@ -203,6 +203,9 @@ type StorageConfig struct {
 
 // PluginsConfig holds runtime settings for the plugin subsystem.
 type PluginsConfig struct {
+	// EncryptionKeyPlugins names the plugins that may read ENCRYPTION_KEY
+	// through paca.config_get (PLUGINS_ENCRYPTION_KEY_ALLOWLIST).
+	EncryptionKeyPlugins []string
 	// Store selects where installed plugins live (PLUGINS_STORE): backend
 	// binaries, manifests, migrations, and the frontend, MCP and skills
 	// bundles. Accepted values: "local" (default) or "s3".

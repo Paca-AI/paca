@@ -9,85 +9,76 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
-import { Route as ChangePasswordRouteImport } from './routes/change-password'
-import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SetPasswordRouteImport } from './routes/set-password'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ChangePasswordRouteImport } from './routes/change-password'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as LoginMfaRouteImport } from './routes/login/mfa'
+import { Route as AuthenticatedConversationsRouteImport } from './routes/_authenticated/conversations'
 import { Route as AuthenticatedTaskKeyRouteImport } from './routes/_authenticated/$taskKey'
 import { Route as AuthenticatedAccountRouteRouteImport } from './routes/_authenticated/account/route'
-import { Route as AuthenticatedConversationsRouteImport } from './routes/_authenticated/conversations'
-import { Route as LoginMfaRouteImport } from './routes/login/mfa'
-import { Route as AuthenticatedAccountIndexRouteImport } from './routes/_authenticated/account/index'
-import { Route as AuthenticatedAccountApiKeysRouteImport } from './routes/_authenticated/account/api-keys'
-import { Route as AuthenticatedAccountPreferencesRouteImport } from './routes/_authenticated/account/preferences'
-import { Route as AuthenticatedAccountSecurityRouteImport } from './routes/_authenticated/account/security'
-import { Route as AuthenticatedConversationsIndexRouteImport } from './routes/_authenticated/conversations/index'
-import { Route as AuthenticatedConversationsConversationIdRouteImport } from './routes/_authenticated/conversations/$conversationId'
-import { Route as AuthenticatedFilesIndexRouteImport } from './routes/_authenticated/files/index'
-import { Route as AuthenticatedFilesRecentRouteImport } from './routes/_authenticated/files/recent'
-import { Route as AuthenticatedFilesStarredRouteImport } from './routes/_authenticated/files/starred'
-import { Route as AuthenticatedFilesTrashRouteImport } from './routes/_authenticated/files/trash'
-import { Route as AuthenticatedImportJiraRouteImport } from './routes/_authenticated/import/jira'
-import { Route as AuthenticatedHomeIndexRouteImport } from './routes/_authenticated/home/index'
-import { Route as AuthenticatedInitiativesIndexRouteImport } from './routes/_authenticated/initiatives/index'
-import { Route as AuthenticatedInitiativesInitiativeIdRouteImport } from './routes/_authenticated/initiatives/$initiativeId'
 import { Route as AuthenticatedMyWorkIndexRouteImport } from './routes/_authenticated/my-work/index'
-import { Route as AuthenticatedOauthConsentRouteImport } from './routes/_authenticated/oauth/consent'
+import { Route as AuthenticatedInitiativesIndexRouteImport } from './routes/_authenticated/initiatives/index'
+import { Route as AuthenticatedHomeIndexRouteImport } from './routes/_authenticated/home/index'
+import { Route as AuthenticatedFilesIndexRouteImport } from './routes/_authenticated/files/index'
+import { Route as AuthenticatedConversationsIndexRouteImport } from './routes/_authenticated/conversations/index'
+import { Route as AuthenticatedAccountIndexRouteImport } from './routes/_authenticated/account/index'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects/$projectId'
-import { Route as AuthenticatedAdminAgentsIndexRouteImport } from './routes/_authenticated/admin/agents/index'
-import { Route as AuthenticatedAdminChangelogIndexRouteImport } from './routes/_authenticated/admin/changelog/index'
-import { Route as AuthenticatedAdminGlobalRolesIndexRouteImport } from './routes/_authenticated/admin/global-roles/index'
-import { Route as AuthenticatedAdminPluginsIndexRouteImport } from './routes/_authenticated/admin/plugins/index'
-import { Route as AuthenticatedAdminServiceAccountsIndexRouteImport } from './routes/_authenticated/admin/service-accounts/index'
-import { Route as AuthenticatedAdminSettingsIndexRouteImport } from './routes/_authenticated/admin/settings/index'
-import { Route as AuthenticatedAdminUsersIndexRouteImport } from './routes/_authenticated/admin/users/index'
-import { Route as AuthenticatedGitSetupCallbackRouteImport } from './routes/_authenticated/git/setup/callback'
-import { Route as AuthenticatedPluginPagesPluginIdSlugRouteImport } from './routes/_authenticated/plugin-pages/$pluginId/$slug'
+import { Route as AuthenticatedOauthConsentRouteImport } from './routes/_authenticated/oauth/consent'
+import { Route as AuthenticatedInitiativesInitiativeIdRouteImport } from './routes/_authenticated/initiatives/$initiativeId'
+import { Route as AuthenticatedImportJiraRouteImport } from './routes/_authenticated/import/jira'
+import { Route as AuthenticatedFilesTrashRouteImport } from './routes/_authenticated/files/trash'
+import { Route as AuthenticatedFilesStarredRouteImport } from './routes/_authenticated/files/starred'
+import { Route as AuthenticatedFilesRecentRouteImport } from './routes/_authenticated/files/recent'
+import { Route as AuthenticatedConversationsConversationIdRouteImport } from './routes/_authenticated/conversations/$conversationId'
+import { Route as AuthenticatedAccountSecurityRouteImport } from './routes/_authenticated/account/security'
+import { Route as AuthenticatedAccountPreferencesRouteImport } from './routes/_authenticated/account/preferences'
+import { Route as AuthenticatedAccountApiKeysRouteImport } from './routes/_authenticated/account/api-keys'
 import { Route as AuthenticatedProjectsProjectIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/index'
+import { Route as AuthenticatedAdminUsersIndexRouteImport } from './routes/_authenticated/admin/users/index'
+import { Route as AuthenticatedAdminSettingsIndexRouteImport } from './routes/_authenticated/admin/settings/index'
+import { Route as AuthenticatedAdminServiceAccountsIndexRouteImport } from './routes/_authenticated/admin/service-accounts/index'
+import { Route as AuthenticatedAdminPluginsIndexRouteImport } from './routes/_authenticated/admin/plugins/index'
+import { Route as AuthenticatedAdminGlobalRolesIndexRouteImport } from './routes/_authenticated/admin/global-roles/index'
+import { Route as AuthenticatedAdminChangelogIndexRouteImport } from './routes/_authenticated/admin/changelog/index'
+import { Route as AuthenticatedAdminAgentsIndexRouteImport } from './routes/_authenticated/admin/agents/index'
 import { Route as AuthenticatedProjectsProjectIdConversationsRouteImport } from './routes/_authenticated/projects/$projectId/conversations'
-import { Route as AuthenticatedAdminAgentsAgentIdIndexRouteImport } from './routes/_authenticated/admin/agents/$agentId/index'
-import { Route as AuthenticatedAdminPluginsPluginIdSlugRouteImport } from './routes/_authenticated/admin/plugins/$pluginId/$slug'
-import { Route as AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport } from './routes/_authenticated/admin/service-accounts/$serviceAccountId/index'
-import { Route as AuthenticatedProjectsProjectIdActivityIndexRouteImport } from './routes/_authenticated/projects/$projectId/activity/index'
-import { Route as AuthenticatedProjectsProjectIdAgentsIndexRouteImport } from './routes/_authenticated/projects/$projectId/agents/index'
-import { Route as AuthenticatedProjectsProjectIdAutomationIndexRouteImport } from './routes/_authenticated/projects/$projectId/automation/index'
-import { Route as AuthenticatedProjectsProjectIdAutomationAutomationIdRouteImport } from './routes/_authenticated/projects/$projectId/automation/$automationId'
-import { Route as AuthenticatedProjectsProjectIdConversationsIndexRouteImport } from './routes/_authenticated/projects/$projectId/conversations/index'
-import { Route as AuthenticatedProjectsProjectIdConversationsConversationIdRouteImport } from './routes/_authenticated/projects/$projectId/conversations/$conversationId'
-import { Route as AuthenticatedProjectsProjectIdDocsIndexRouteImport } from './routes/_authenticated/projects/$projectId/docs/index'
-import { Route as AuthenticatedProjectsProjectIdDocsDocIdRouteImport } from './routes/_authenticated/projects/$projectId/docs/$docId'
-import { Route as AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport } from './routes/_authenticated/projects/$projectId/environments/index'
-import { Route as AuthenticatedProjectsProjectIdFilesIndexRouteImport } from './routes/_authenticated/projects/$projectId/files/index'
-import { Route as AuthenticatedProjectsProjectIdFilesRecentRouteImport } from './routes/_authenticated/projects/$projectId/files/recent'
-import { Route as AuthenticatedProjectsProjectIdFilesStarredRouteImport } from './routes/_authenticated/projects/$projectId/files/starred'
-import { Route as AuthenticatedProjectsProjectIdFilesTrashRouteImport } from './routes/_authenticated/projects/$projectId/files/trash'
-import { Route as AuthenticatedProjectsProjectIdInteractionsBacklogRouteImport } from './routes/_authenticated/projects/$projectId/interactions/backlog'
-import { Route as AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport } from './routes/_authenticated/projects/$projectId/interactions/timeline'
-import { Route as AuthenticatedProjectsProjectIdSettingsIndexRouteImport } from './routes/_authenticated/projects/$projectId/settings/index'
-import { Route as AuthenticatedProjectsProjectIdTasksTaskIdRouteImport } from './routes/_authenticated/projects/$projectId/tasks/$taskId'
+import { Route as AuthenticatedPluginPagesPluginIdSlugRouteImport } from './routes/_authenticated/plugin-pages/$pluginId/$slug'
+import { Route as AuthenticatedGitSetupCallbackRouteImport } from './routes/_authenticated/git/setup/callback'
 import { Route as AuthenticatedProjectsProjectIdTeamIndexRouteImport } from './routes/_authenticated/projects/$projectId/team/index'
-import { Route as AuthenticatedProjectsProjectIdAgentsAgentIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/agents/$agentId/index'
+import { Route as AuthenticatedProjectsProjectIdSettingsIndexRouteImport } from './routes/_authenticated/projects/$projectId/settings/index'
+import { Route as AuthenticatedProjectsProjectIdFilesIndexRouteImport } from './routes/_authenticated/projects/$projectId/files/index'
+import { Route as AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport } from './routes/_authenticated/projects/$projectId/environments/index'
+import { Route as AuthenticatedProjectsProjectIdDocsIndexRouteImport } from './routes/_authenticated/projects/$projectId/docs/index'
+import { Route as AuthenticatedProjectsProjectIdConversationsIndexRouteImport } from './routes/_authenticated/projects/$projectId/conversations/index'
+import { Route as AuthenticatedProjectsProjectIdAutomationIndexRouteImport } from './routes/_authenticated/projects/$projectId/automation/index'
+import { Route as AuthenticatedProjectsProjectIdAgentsIndexRouteImport } from './routes/_authenticated/projects/$projectId/agents/index'
+import { Route as AuthenticatedProjectsProjectIdActivityIndexRouteImport } from './routes/_authenticated/projects/$projectId/activity/index'
+import { Route as AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport } from './routes/_authenticated/admin/service-accounts/$serviceAccountId/index'
+import { Route as AuthenticatedAdminAgentsAgentIdIndexRouteImport } from './routes/_authenticated/admin/agents/$agentId/index'
+import { Route as AuthenticatedProjectsProjectIdTasksTaskIdRouteImport } from './routes/_authenticated/projects/$projectId/tasks/$taskId'
+import { Route as AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport } from './routes/_authenticated/projects/$projectId/interactions/timeline'
+import { Route as AuthenticatedProjectsProjectIdInteractionsBacklogRouteImport } from './routes/_authenticated/projects/$projectId/interactions/backlog'
+import { Route as AuthenticatedProjectsProjectIdFilesTrashRouteImport } from './routes/_authenticated/projects/$projectId/files/trash'
+import { Route as AuthenticatedProjectsProjectIdFilesStarredRouteImport } from './routes/_authenticated/projects/$projectId/files/starred'
+import { Route as AuthenticatedProjectsProjectIdFilesRecentRouteImport } from './routes/_authenticated/projects/$projectId/files/recent'
+import { Route as AuthenticatedProjectsProjectIdDocsDocIdRouteImport } from './routes/_authenticated/projects/$projectId/docs/$docId'
+import { Route as AuthenticatedProjectsProjectIdConversationsConversationIdRouteImport } from './routes/_authenticated/projects/$projectId/conversations/$conversationId'
+import { Route as AuthenticatedProjectsProjectIdAutomationAutomationIdRouteImport } from './routes/_authenticated/projects/$projectId/automation/$automationId'
+import { Route as AuthenticatedAdminPluginsPluginIdSlugRouteImport } from './routes/_authenticated/admin/plugins/$pluginId/$slug'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/index'
-import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/connect'
-import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/terminal'
-import { Route as AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRouteImport } from './routes/_authenticated/projects/$projectId/interactions/sprints/$sprintId'
+import { Route as AuthenticatedProjectsProjectIdAgentsAgentIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/agents/$agentId/index'
 import { Route as AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport } from './routes/_authenticated/projects/$projectId/plugins/$pluginId/$slug'
+import { Route as AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRouteImport } from './routes/_authenticated/projects/$projectId/interactions/sprints/$sprintId'
+import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/terminal'
+import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/connect'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/index'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdCommentsAnnotationIdRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/comments/$annotationId'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ChangePasswordRoute = ChangePasswordRouteImport.update({
-  id: '/change-password',
-  path: '/change-password',
+const SetPasswordRoute = SetPasswordRouteImport.update({
+  id: '/set-password',
+  path: '/set-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -95,11 +86,31 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SetPasswordRoute = SetPasswordRouteImport.update({
-  id: '/set-password',
-  path: '/set-password',
+const ChangePasswordRoute = ChangePasswordRouteImport.update({
+  id: '/change-password',
+  path: '/change-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginMfaRoute = LoginMfaRouteImport.update({
+  id: '/login/mfa',
+  path: '/login/mfa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedConversationsRoute =
+  AuthenticatedConversationsRouteImport.update({
+    id: '/conversations',
+    path: '/conversations',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedTaskKeyRoute = AuthenticatedTaskKeyRouteImport.update({
   id: '/$taskKey',
   path: '/$taskKey',
@@ -111,101 +122,44 @@ const AuthenticatedAccountRouteRoute =
     path: '/account',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedConversationsRoute =
-  AuthenticatedConversationsRouteImport.update({
-    id: '/conversations',
-    path: '/conversations',
+const AuthenticatedMyWorkIndexRoute =
+  AuthenticatedMyWorkIndexRouteImport.update({
+    id: '/my-work/',
+    path: '/my-work/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const LoginMfaRoute = LoginMfaRouteImport.update({
-  id: '/login/mfa',
-  path: '/login/mfa',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedAccountIndexRoute =
-  AuthenticatedAccountIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedAccountRouteRoute,
-  } as any)
-const AuthenticatedAccountApiKeysRoute =
-  AuthenticatedAccountApiKeysRouteImport.update({
-    id: '/api-keys',
-    path: '/api-keys',
-    getParentRoute: () => AuthenticatedAccountRouteRoute,
-  } as any)
-const AuthenticatedAccountPreferencesRoute =
-  AuthenticatedAccountPreferencesRouteImport.update({
-    id: '/preferences',
-    path: '/preferences',
-    getParentRoute: () => AuthenticatedAccountRouteRoute,
-  } as any)
-const AuthenticatedAccountSecurityRoute =
-  AuthenticatedAccountSecurityRouteImport.update({
-    id: '/security',
-    path: '/security',
-    getParentRoute: () => AuthenticatedAccountRouteRoute,
-  } as any)
-const AuthenticatedConversationsIndexRoute =
-  AuthenticatedConversationsIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedConversationsRoute,
-  } as any)
-const AuthenticatedConversationsConversationIdRoute =
-  AuthenticatedConversationsConversationIdRouteImport.update({
-    id: '/$conversationId',
-    path: '/$conversationId',
-    getParentRoute: () => AuthenticatedConversationsRoute,
-  } as any)
-const AuthenticatedFilesIndexRoute = AuthenticatedFilesIndexRouteImport.update({
-  id: '/files/',
-  path: '/files/',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedFilesRecentRoute =
-  AuthenticatedFilesRecentRouteImport.update({
-    id: '/files/recent',
-    path: '/files/recent',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedFilesStarredRoute =
-  AuthenticatedFilesStarredRouteImport.update({
-    id: '/files/starred',
-    path: '/files/starred',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedFilesTrashRoute = AuthenticatedFilesTrashRouteImport.update({
-  id: '/files/trash',
-  path: '/files/trash',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedImportJiraRoute = AuthenticatedImportJiraRouteImport.update({
-  id: '/import/jira',
-  path: '/import/jira',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedHomeIndexRoute = AuthenticatedHomeIndexRouteImport.update({
-  id: '/home/',
-  path: '/home/',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedInitiativesIndexRoute =
   AuthenticatedInitiativesIndexRouteImport.update({
     id: '/initiatives/',
     path: '/initiatives/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedInitiativesInitiativeIdRoute =
-  AuthenticatedInitiativesInitiativeIdRouteImport.update({
-    id: '/initiatives/$initiativeId',
-    path: '/initiatives/$initiativeId',
-    getParentRoute: () => AuthenticatedRoute,
+const AuthenticatedHomeIndexRoute = AuthenticatedHomeIndexRouteImport.update({
+  id: '/home/',
+  path: '/home/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedFilesIndexRoute = AuthenticatedFilesIndexRouteImport.update({
+  id: '/files/',
+  path: '/files/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedConversationsIndexRoute =
+  AuthenticatedConversationsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedConversationsRoute,
   } as any)
-const AuthenticatedMyWorkIndexRoute =
-  AuthenticatedMyWorkIndexRouteImport.update({
-    id: '/my-work/',
-    path: '/my-work/',
+const AuthenticatedAccountIndexRoute =
+  AuthenticatedAccountIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAccountRouteRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdRoute =
+  AuthenticatedProjectsProjectIdRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedOauthConsentRoute =
@@ -214,40 +168,68 @@ const AuthenticatedOauthConsentRoute =
     path: '/oauth/consent',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedProjectsProjectIdRoute =
-  AuthenticatedProjectsProjectIdRouteImport.update({
-    id: '/projects/$projectId',
-    path: '/projects/$projectId',
+const AuthenticatedInitiativesInitiativeIdRoute =
+  AuthenticatedInitiativesInitiativeIdRouteImport.update({
+    id: '/initiatives/$initiativeId',
+    path: '/initiatives/$initiativeId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAdminAgentsIndexRoute =
-  AuthenticatedAdminAgentsIndexRouteImport.update({
-    id: '/admin/agents/',
-    path: '/admin/agents/',
+const AuthenticatedImportJiraRoute = AuthenticatedImportJiraRouteImport.update({
+  id: '/import/jira',
+  path: '/import/jira',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedFilesTrashRoute = AuthenticatedFilesTrashRouteImport.update({
+  id: '/files/trash',
+  path: '/files/trash',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedFilesStarredRoute =
+  AuthenticatedFilesStarredRouteImport.update({
+    id: '/files/starred',
+    path: '/files/starred',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAdminChangelogIndexRoute =
-  AuthenticatedAdminChangelogIndexRouteImport.update({
-    id: '/admin/changelog/',
-    path: '/admin/changelog/',
+const AuthenticatedFilesRecentRoute =
+  AuthenticatedFilesRecentRouteImport.update({
+    id: '/files/recent',
+    path: '/files/recent',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAdminGlobalRolesIndexRoute =
-  AuthenticatedAdminGlobalRolesIndexRouteImport.update({
-    id: '/admin/global-roles/',
-    path: '/admin/global-roles/',
-    getParentRoute: () => AuthenticatedRoute,
+const AuthenticatedConversationsConversationIdRoute =
+  AuthenticatedConversationsConversationIdRouteImport.update({
+    id: '/$conversationId',
+    path: '/$conversationId',
+    getParentRoute: () => AuthenticatedConversationsRoute,
   } as any)
-const AuthenticatedAdminPluginsIndexRoute =
-  AuthenticatedAdminPluginsIndexRouteImport.update({
-    id: '/admin/plugins/',
-    path: '/admin/plugins/',
-    getParentRoute: () => AuthenticatedRoute,
+const AuthenticatedAccountSecurityRoute =
+  AuthenticatedAccountSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => AuthenticatedAccountRouteRoute,
   } as any)
-const AuthenticatedAdminServiceAccountsIndexRoute =
-  AuthenticatedAdminServiceAccountsIndexRouteImport.update({
-    id: '/admin/service-accounts/',
-    path: '/admin/service-accounts/',
+const AuthenticatedAccountPreferencesRoute =
+  AuthenticatedAccountPreferencesRouteImport.update({
+    id: '/preferences',
+    path: '/preferences',
+    getParentRoute: () => AuthenticatedAccountRouteRoute,
+  } as any)
+const AuthenticatedAccountApiKeysRoute =
+  AuthenticatedAccountApiKeysRouteImport.update({
+    id: '/api-keys',
+    path: '/api-keys',
+    getParentRoute: () => AuthenticatedAccountRouteRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdIndexRoute =
+  AuthenticatedProjectsProjectIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedAdminUsersIndexRoute =
+  AuthenticatedAdminUsersIndexRouteImport.update({
+    id: '/admin/users/',
+    path: '/admin/users/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedAdminSettingsIndexRoute =
@@ -256,10 +238,46 @@ const AuthenticatedAdminSettingsIndexRoute =
     path: '/admin/settings/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAdminUsersIndexRoute =
-  AuthenticatedAdminUsersIndexRouteImport.update({
-    id: '/admin/users/',
-    path: '/admin/users/',
+const AuthenticatedAdminServiceAccountsIndexRoute =
+  AuthenticatedAdminServiceAccountsIndexRouteImport.update({
+    id: '/admin/service-accounts/',
+    path: '/admin/service-accounts/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAdminPluginsIndexRoute =
+  AuthenticatedAdminPluginsIndexRouteImport.update({
+    id: '/admin/plugins/',
+    path: '/admin/plugins/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAdminGlobalRolesIndexRoute =
+  AuthenticatedAdminGlobalRolesIndexRouteImport.update({
+    id: '/admin/global-roles/',
+    path: '/admin/global-roles/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAdminChangelogIndexRoute =
+  AuthenticatedAdminChangelogIndexRouteImport.update({
+    id: '/admin/changelog/',
+    path: '/admin/changelog/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAdminAgentsIndexRoute =
+  AuthenticatedAdminAgentsIndexRouteImport.update({
+    id: '/admin/agents/',
+    path: '/admin/agents/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdConversationsRoute =
+  AuthenticatedProjectsProjectIdConversationsRouteImport.update({
+    id: '/conversations',
+    path: '/conversations',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedPluginPagesPluginIdSlugRoute =
+  AuthenticatedPluginPagesPluginIdSlugRouteImport.update({
+    id: '/plugin-pages/$pluginId/$slug',
+    path: '/plugin-pages/$pluginId/$slug',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedGitSetupCallbackRoute =
@@ -268,130 +286,10 @@ const AuthenticatedGitSetupCallbackRoute =
     path: '/git/setup/callback',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedPluginPagesPluginIdSlugRoute =
-  AuthenticatedPluginPagesPluginIdSlugRouteImport.update({
-    id: '/plugin-pages/$pluginId/$slug',
-    path: '/plugin-pages/$pluginId/$slug',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdIndexRoute =
-  AuthenticatedProjectsProjectIdIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdConversationsRoute =
-  AuthenticatedProjectsProjectIdConversationsRouteImport.update({
-    id: '/conversations',
-    path: '/conversations',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedAdminAgentsAgentIdIndexRoute =
-  AuthenticatedAdminAgentsAgentIdIndexRouteImport.update({
-    id: '/admin/agents/$agentId/',
-    path: '/admin/agents/$agentId/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedAdminPluginsPluginIdSlugRoute =
-  AuthenticatedAdminPluginsPluginIdSlugRouteImport.update({
-    id: '/admin/plugins/$pluginId/$slug',
-    path: '/admin/plugins/$pluginId/$slug',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute =
-  AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport.update({
-    id: '/admin/service-accounts/$serviceAccountId/',
-    path: '/admin/service-accounts/$serviceAccountId/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdActivityIndexRoute =
-  AuthenticatedProjectsProjectIdActivityIndexRouteImport.update({
-    id: '/activity/',
-    path: '/activity/',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdAgentsIndexRoute =
-  AuthenticatedProjectsProjectIdAgentsIndexRouteImport.update({
-    id: '/agents/',
-    path: '/agents/',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdAutomationIndexRoute =
-  AuthenticatedProjectsProjectIdAutomationIndexRouteImport.update({
-    id: '/automation/',
-    path: '/automation/',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdAutomationAutomationIdRoute =
-  AuthenticatedProjectsProjectIdAutomationAutomationIdRouteImport.update({
-    id: '/automation/$automationId',
-    path: '/automation/$automationId',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdConversationsIndexRoute =
-  AuthenticatedProjectsProjectIdConversationsIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedProjectsProjectIdConversationsRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdConversationsConversationIdRoute =
-  AuthenticatedProjectsProjectIdConversationsConversationIdRouteImport.update({
-    id: '/$conversationId',
-    path: '/$conversationId',
-    getParentRoute: () => AuthenticatedProjectsProjectIdConversationsRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdDocsIndexRoute =
-  AuthenticatedProjectsProjectIdDocsIndexRouteImport.update({
-    id: '/docs/',
-    path: '/docs/',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdDocsDocIdRoute =
-  AuthenticatedProjectsProjectIdDocsDocIdRouteImport.update({
-    id: '/docs/$docId',
-    path: '/docs/$docId',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdEnvironmentsIndexRoute =
-  AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport.update({
-    id: '/environments/',
-    path: '/environments/',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdFilesIndexRoute =
-  AuthenticatedProjectsProjectIdFilesIndexRouteImport.update({
-    id: '/files/',
-    path: '/files/',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdFilesRecentRoute =
-  AuthenticatedProjectsProjectIdFilesRecentRouteImport.update({
-    id: '/files/recent',
-    path: '/files/recent',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdFilesStarredRoute =
-  AuthenticatedProjectsProjectIdFilesStarredRouteImport.update({
-    id: '/files/starred',
-    path: '/files/starred',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdFilesTrashRoute =
-  AuthenticatedProjectsProjectIdFilesTrashRouteImport.update({
-    id: '/files/trash',
-    path: '/files/trash',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdInteractionsBacklogRoute =
-  AuthenticatedProjectsProjectIdInteractionsBacklogRouteImport.update({
-    id: '/interactions/backlog',
-    path: '/interactions/backlog',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdInteractionsTimelineRoute =
-  AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport.update({
-    id: '/interactions/timeline',
-    path: '/interactions/timeline',
+const AuthenticatedProjectsProjectIdTeamIndexRoute =
+  AuthenticatedProjectsProjectIdTeamIndexRouteImport.update({
+    id: '/team/',
+    path: '/team/',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
   } as any)
 const AuthenticatedProjectsProjectIdSettingsIndexRoute =
@@ -400,29 +298,151 @@ const AuthenticatedProjectsProjectIdSettingsIndexRoute =
     path: '/settings/',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
   } as any)
+const AuthenticatedProjectsProjectIdFilesIndexRoute =
+  AuthenticatedProjectsProjectIdFilesIndexRouteImport.update({
+    id: '/files/',
+    path: '/files/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdEnvironmentsIndexRoute =
+  AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport.update({
+    id: '/environments/',
+    path: '/environments/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdDocsIndexRoute =
+  AuthenticatedProjectsProjectIdDocsIndexRouteImport.update({
+    id: '/docs/',
+    path: '/docs/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdConversationsIndexRoute =
+  AuthenticatedProjectsProjectIdConversationsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdConversationsRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdAutomationIndexRoute =
+  AuthenticatedProjectsProjectIdAutomationIndexRouteImport.update({
+    id: '/automation/',
+    path: '/automation/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdAgentsIndexRoute =
+  AuthenticatedProjectsProjectIdAgentsIndexRouteImport.update({
+    id: '/agents/',
+    path: '/agents/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdActivityIndexRoute =
+  AuthenticatedProjectsProjectIdActivityIndexRouteImport.update({
+    id: '/activity/',
+    path: '/activity/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute =
+  AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport.update({
+    id: '/admin/service-accounts/$serviceAccountId/',
+    path: '/admin/service-accounts/$serviceAccountId/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedAdminAgentsAgentIdIndexRoute =
+  AuthenticatedAdminAgentsAgentIdIndexRouteImport.update({
+    id: '/admin/agents/$agentId/',
+    path: '/admin/agents/$agentId/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedProjectsProjectIdTasksTaskIdRoute =
   AuthenticatedProjectsProjectIdTasksTaskIdRouteImport.update({
     id: '/tasks/$taskId',
     path: '/tasks/$taskId',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
   } as any)
-const AuthenticatedProjectsProjectIdTeamIndexRoute =
-  AuthenticatedProjectsProjectIdTeamIndexRouteImport.update({
-    id: '/team/',
-    path: '/team/',
+const AuthenticatedProjectsProjectIdInteractionsTimelineRoute =
+  AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport.update({
+    id: '/interactions/timeline',
+    path: '/interactions/timeline',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
   } as any)
-const AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute =
-  AuthenticatedProjectsProjectIdAgentsAgentIdIndexRouteImport.update({
-    id: '/agents/$agentId/',
-    path: '/agents/$agentId/',
+const AuthenticatedProjectsProjectIdInteractionsBacklogRoute =
+  AuthenticatedProjectsProjectIdInteractionsBacklogRouteImport.update({
+    id: '/interactions/backlog',
+    path: '/interactions/backlog',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdFilesTrashRoute =
+  AuthenticatedProjectsProjectIdFilesTrashRouteImport.update({
+    id: '/files/trash',
+    path: '/files/trash',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdFilesStarredRoute =
+  AuthenticatedProjectsProjectIdFilesStarredRouteImport.update({
+    id: '/files/starred',
+    path: '/files/starred',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdFilesRecentRoute =
+  AuthenticatedProjectsProjectIdFilesRecentRouteImport.update({
+    id: '/files/recent',
+    path: '/files/recent',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdDocsDocIdRoute =
+  AuthenticatedProjectsProjectIdDocsDocIdRouteImport.update({
+    id: '/docs/$docId',
+    path: '/docs/$docId',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdConversationsConversationIdRoute =
+  AuthenticatedProjectsProjectIdConversationsConversationIdRouteImport.update({
+    id: '/$conversationId',
+    path: '/$conversationId',
+    getParentRoute: () => AuthenticatedProjectsProjectIdConversationsRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdAutomationAutomationIdRoute =
+  AuthenticatedProjectsProjectIdAutomationAutomationIdRouteImport.update({
+    id: '/automation/$automationId',
+    path: '/automation/$automationId',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedAdminPluginsPluginIdSlugRoute =
+  AuthenticatedAdminPluginsPluginIdSlugRouteImport.update({
+    id: '/admin/plugins/$pluginId/$slug',
+    path: '/admin/plugins/$pluginId/$slug',
+    getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute =
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRouteImport.update(
     {
       id: '/environments/$environmentId/',
       path: '/environments/$environmentId/',
+      getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+    } as any,
+  )
+const AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute =
+  AuthenticatedProjectsProjectIdAgentsAgentIdIndexRouteImport.update({
+    id: '/agents/$agentId/',
+    path: '/agents/$agentId/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute =
+  AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport.update({
+    id: '/plugins/$pluginId/$slug',
+    path: '/plugins/$pluginId/$slug',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute =
+  AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRouteImport.update({
+    id: '/interactions/sprints/$sprintId',
+    path: '/interactions/sprints/$sprintId',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRoute =
+  AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRouteImport.update(
+    {
+      id: '/environments/$environmentId/terminal',
+      path: '/environments/$environmentId/terminal',
       getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
     } as any,
   )
@@ -434,26 +454,6 @@ const AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRoute =
       getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
     } as any,
   )
-const AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRoute =
-  AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRouteImport.update(
-    {
-      id: '/environments/$environmentId/terminal',
-      path: '/environments/$environmentId/terminal',
-      getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-    } as any,
-  )
-const AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute =
-  AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRouteImport.update({
-    id: '/interactions/sprints/$sprintId',
-    path: '/interactions/sprints/$sprintId',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
-const AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute =
-  AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport.update({
-    id: '/plugins/$pluginId/$slug',
-    path: '/plugins/$pluginId/$slug',
-    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
-  } as any)
 const AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRoute =
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRouteImport.update(
     {
@@ -882,25 +882,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/change-password': {
-      id: '/change-password'
-      path: '/change-password'
-      fullPath: '/change-password'
-      preLoaderRoute: typeof ChangePasswordRouteImport
+    '/set-password': {
+      id: '/set-password'
+      path: '/set-password'
+      fullPath: '/set-password'
+      preLoaderRoute: typeof SetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -910,12 +896,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/set-password': {
-      id: '/set-password'
-      path: '/set-password'
-      fullPath: '/set-password'
-      preLoaderRoute: typeof SetPasswordRouteImport
+    '/change-password': {
+      id: '/change-password'
+      path: '/change-password'
+      fullPath: '/change-password'
+      preLoaderRoute: typeof ChangePasswordRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login/mfa': {
+      id: '/login/mfa'
+      path: '/login/mfa'
+      fullPath: '/login/mfa'
+      preLoaderRoute: typeof LoginMfaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/conversations': {
+      id: '/_authenticated/conversations'
+      path: '/conversations'
+      fullPath: '/conversations'
+      preLoaderRoute: typeof AuthenticatedConversationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/$taskKey': {
       id: '/_authenticated/$taskKey'
@@ -931,102 +945,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/conversations': {
-      id: '/_authenticated/conversations'
-      path: '/conversations'
-      fullPath: '/conversations'
-      preLoaderRoute: typeof AuthenticatedConversationsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/login/mfa': {
-      id: '/login/mfa'
-      path: '/login/mfa'
-      fullPath: '/login/mfa'
-      preLoaderRoute: typeof LoginMfaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/account/': {
-      id: '/_authenticated/account/'
-      path: '/'
-      fullPath: '/account/'
-      preLoaderRoute: typeof AuthenticatedAccountIndexRouteImport
-      parentRoute: typeof AuthenticatedAccountRouteRoute
-    }
-    '/_authenticated/account/api-keys': {
-      id: '/_authenticated/account/api-keys'
-      path: '/api-keys'
-      fullPath: '/account/api-keys'
-      preLoaderRoute: typeof AuthenticatedAccountApiKeysRouteImport
-      parentRoute: typeof AuthenticatedAccountRouteRoute
-    }
-    '/_authenticated/account/preferences': {
-      id: '/_authenticated/account/preferences'
-      path: '/preferences'
-      fullPath: '/account/preferences'
-      preLoaderRoute: typeof AuthenticatedAccountPreferencesRouteImport
-      parentRoute: typeof AuthenticatedAccountRouteRoute
-    }
-    '/_authenticated/account/security': {
-      id: '/_authenticated/account/security'
-      path: '/security'
-      fullPath: '/account/security'
-      preLoaderRoute: typeof AuthenticatedAccountSecurityRouteImport
-      parentRoute: typeof AuthenticatedAccountRouteRoute
-    }
-    '/_authenticated/conversations/': {
-      id: '/_authenticated/conversations/'
-      path: '/'
-      fullPath: '/conversations/'
-      preLoaderRoute: typeof AuthenticatedConversationsIndexRouteImport
-      parentRoute: typeof AuthenticatedConversationsRoute
-    }
-    '/_authenticated/conversations/$conversationId': {
-      id: '/_authenticated/conversations/$conversationId'
-      path: '/$conversationId'
-      fullPath: '/conversations/$conversationId'
-      preLoaderRoute: typeof AuthenticatedConversationsConversationIdRouteImport
-      parentRoute: typeof AuthenticatedConversationsRoute
-    }
-    '/_authenticated/files/': {
-      id: '/_authenticated/files/'
-      path: '/files'
-      fullPath: '/files/'
-      preLoaderRoute: typeof AuthenticatedFilesIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/files/recent': {
-      id: '/_authenticated/files/recent'
-      path: '/files/recent'
-      fullPath: '/files/recent'
-      preLoaderRoute: typeof AuthenticatedFilesRecentRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/files/starred': {
-      id: '/_authenticated/files/starred'
-      path: '/files/starred'
-      fullPath: '/files/starred'
-      preLoaderRoute: typeof AuthenticatedFilesStarredRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/files/trash': {
-      id: '/_authenticated/files/trash'
-      path: '/files/trash'
-      fullPath: '/files/trash'
-      preLoaderRoute: typeof AuthenticatedFilesTrashRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/import/jira': {
-      id: '/_authenticated/import/jira'
-      path: '/import/jira'
-      fullPath: '/import/jira'
-      preLoaderRoute: typeof AuthenticatedImportJiraRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/home/': {
-      id: '/_authenticated/home/'
-      path: '/home'
-      fullPath: '/home/'
-      preLoaderRoute: typeof AuthenticatedHomeIndexRouteImport
+    '/_authenticated/my-work/': {
+      id: '/_authenticated/my-work/'
+      path: '/my-work'
+      fullPath: '/my-work/'
+      preLoaderRoute: typeof AuthenticatedMyWorkIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/initiatives/': {
@@ -1036,18 +959,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInitiativesIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/initiatives/$initiativeId': {
-      id: '/_authenticated/initiatives/$initiativeId'
-      path: '/initiatives/$initiativeId'
-      fullPath: '/initiatives/$initiativeId'
-      preLoaderRoute: typeof AuthenticatedInitiativesInitiativeIdRouteImport
+    '/_authenticated/home/': {
+      id: '/_authenticated/home/'
+      path: '/home'
+      fullPath: '/home/'
+      preLoaderRoute: typeof AuthenticatedHomeIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/my-work/': {
-      id: '/_authenticated/my-work/'
-      path: '/my-work'
-      fullPath: '/my-work/'
-      preLoaderRoute: typeof AuthenticatedMyWorkIndexRouteImport
+    '/_authenticated/files/': {
+      id: '/_authenticated/files/'
+      path: '/files'
+      fullPath: '/files/'
+      preLoaderRoute: typeof AuthenticatedFilesIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/conversations/': {
+      id: '/_authenticated/conversations/'
+      path: '/'
+      fullPath: '/conversations/'
+      preLoaderRoute: typeof AuthenticatedConversationsIndexRouteImport
+      parentRoute: typeof AuthenticatedConversationsRoute
+    }
+    '/_authenticated/account/': {
+      id: '/_authenticated/account/'
+      path: '/'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AuthenticatedAccountIndexRouteImport
+      parentRoute: typeof AuthenticatedAccountRouteRoute
+    }
+    '/_authenticated/projects/$projectId': {
+      id: '/_authenticated/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/oauth/consent': {
@@ -1057,46 +1001,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOauthConsentRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/projects/$projectId': {
-      id: '/_authenticated/projects/$projectId'
-      path: '/projects/$projectId'
-      fullPath: '/projects/$projectId'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
+    '/_authenticated/initiatives/$initiativeId': {
+      id: '/_authenticated/initiatives/$initiativeId'
+      path: '/initiatives/$initiativeId'
+      fullPath: '/initiatives/$initiativeId'
+      preLoaderRoute: typeof AuthenticatedInitiativesInitiativeIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/agents/': {
-      id: '/_authenticated/admin/agents/'
-      path: '/admin/agents'
-      fullPath: '/admin/agents/'
-      preLoaderRoute: typeof AuthenticatedAdminAgentsIndexRouteImport
+    '/_authenticated/import/jira': {
+      id: '/_authenticated/import/jira'
+      path: '/import/jira'
+      fullPath: '/import/jira'
+      preLoaderRoute: typeof AuthenticatedImportJiraRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/changelog/': {
-      id: '/_authenticated/admin/changelog/'
-      path: '/admin/changelog'
-      fullPath: '/admin/changelog/'
-      preLoaderRoute: typeof AuthenticatedAdminChangelogIndexRouteImport
+    '/_authenticated/files/trash': {
+      id: '/_authenticated/files/trash'
+      path: '/files/trash'
+      fullPath: '/files/trash'
+      preLoaderRoute: typeof AuthenticatedFilesTrashRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/global-roles/': {
-      id: '/_authenticated/admin/global-roles/'
-      path: '/admin/global-roles'
-      fullPath: '/admin/global-roles/'
-      preLoaderRoute: typeof AuthenticatedAdminGlobalRolesIndexRouteImport
+    '/_authenticated/files/starred': {
+      id: '/_authenticated/files/starred'
+      path: '/files/starred'
+      fullPath: '/files/starred'
+      preLoaderRoute: typeof AuthenticatedFilesStarredRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/plugins/': {
-      id: '/_authenticated/admin/plugins/'
-      path: '/admin/plugins'
-      fullPath: '/admin/plugins/'
-      preLoaderRoute: typeof AuthenticatedAdminPluginsIndexRouteImport
+    '/_authenticated/files/recent': {
+      id: '/_authenticated/files/recent'
+      path: '/files/recent'
+      fullPath: '/files/recent'
+      preLoaderRoute: typeof AuthenticatedFilesRecentRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/service-accounts/': {
-      id: '/_authenticated/admin/service-accounts/'
-      path: '/admin/service-accounts'
-      fullPath: '/admin/service-accounts/'
-      preLoaderRoute: typeof AuthenticatedAdminServiceAccountsIndexRouteImport
+    '/_authenticated/conversations/$conversationId': {
+      id: '/_authenticated/conversations/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/conversations/$conversationId'
+      preLoaderRoute: typeof AuthenticatedConversationsConversationIdRouteImport
+      parentRoute: typeof AuthenticatedConversationsRoute
+    }
+    '/_authenticated/account/security': {
+      id: '/_authenticated/account/security'
+      path: '/security'
+      fullPath: '/account/security'
+      preLoaderRoute: typeof AuthenticatedAccountSecurityRouteImport
+      parentRoute: typeof AuthenticatedAccountRouteRoute
+    }
+    '/_authenticated/account/preferences': {
+      id: '/_authenticated/account/preferences'
+      path: '/preferences'
+      fullPath: '/account/preferences'
+      preLoaderRoute: typeof AuthenticatedAccountPreferencesRouteImport
+      parentRoute: typeof AuthenticatedAccountRouteRoute
+    }
+    '/_authenticated/account/api-keys': {
+      id: '/_authenticated/account/api-keys'
+      path: '/api-keys'
+      fullPath: '/account/api-keys'
+      preLoaderRoute: typeof AuthenticatedAccountApiKeysRouteImport
+      parentRoute: typeof AuthenticatedAccountRouteRoute
+    }
+    '/_authenticated/projects/$projectId/': {
+      id: '/_authenticated/projects/$projectId/'
+      path: '/'
+      fullPath: '/projects/$projectId/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/admin/users/': {
+      id: '/_authenticated/admin/users/'
+      path: '/admin/users'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AuthenticatedAdminUsersIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/admin/settings/': {
@@ -1106,11 +1085,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/users/': {
-      id: '/_authenticated/admin/users/'
-      path: '/admin/users'
-      fullPath: '/admin/users/'
-      preLoaderRoute: typeof AuthenticatedAdminUsersIndexRouteImport
+    '/_authenticated/admin/service-accounts/': {
+      id: '/_authenticated/admin/service-accounts/'
+      path: '/admin/service-accounts'
+      fullPath: '/admin/service-accounts/'
+      preLoaderRoute: typeof AuthenticatedAdminServiceAccountsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin/plugins/': {
+      id: '/_authenticated/admin/plugins/'
+      path: '/admin/plugins'
+      fullPath: '/admin/plugins/'
+      preLoaderRoute: typeof AuthenticatedAdminPluginsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin/global-roles/': {
+      id: '/_authenticated/admin/global-roles/'
+      path: '/admin/global-roles'
+      fullPath: '/admin/global-roles/'
+      preLoaderRoute: typeof AuthenticatedAdminGlobalRolesIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin/changelog/': {
+      id: '/_authenticated/admin/changelog/'
+      path: '/admin/changelog'
+      fullPath: '/admin/changelog/'
+      preLoaderRoute: typeof AuthenticatedAdminChangelogIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin/agents/': {
+      id: '/_authenticated/admin/agents/'
+      path: '/admin/agents'
+      fullPath: '/admin/agents/'
+      preLoaderRoute: typeof AuthenticatedAdminAgentsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/projects/$projectId/conversations': {
+      id: '/_authenticated/projects/$projectId/conversations'
+      path: '/conversations'
+      fullPath: '/projects/$projectId/conversations'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdConversationsRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/plugin-pages/$pluginId/$slug': {
+      id: '/_authenticated/plugin-pages/$pluginId/$slug'
+      path: '/plugin-pages/$pluginId/$slug'
+      fullPath: '/plugin-pages/$pluginId/$slug'
+      preLoaderRoute: typeof AuthenticatedPluginPagesPluginIdSlugRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/git/setup/callback': {
@@ -1120,151 +1141,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGitSetupCallbackRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/plugin-pages/$pluginId/$slug': {
-      id: '/_authenticated/plugin-pages/$pluginId/$slug'
-      path: '/plugin-pages/$pluginId/$slug'
-      fullPath: '/plugin-pages/$pluginId/$slug'
-      preLoaderRoute: typeof AuthenticatedPluginPagesPluginIdSlugRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/projects/$projectId/': {
-      id: '/_authenticated/projects/$projectId/'
-      path: '/'
-      fullPath: '/projects/$projectId/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/conversations': {
-      id: '/_authenticated/projects/$projectId/conversations'
-      path: '/conversations'
-      fullPath: '/projects/$projectId/conversations'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdConversationsRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/admin/agents/$agentId/': {
-      id: '/_authenticated/admin/agents/$agentId/'
-      path: '/admin/agents/$agentId'
-      fullPath: '/admin/agents/$agentId/'
-      preLoaderRoute: typeof AuthenticatedAdminAgentsAgentIdIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/admin/plugins/$pluginId/$slug': {
-      id: '/_authenticated/admin/plugins/$pluginId/$slug'
-      path: '/admin/plugins/$pluginId/$slug'
-      fullPath: '/admin/plugins/$pluginId/$slug'
-      preLoaderRoute: typeof AuthenticatedAdminPluginsPluginIdSlugRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/admin/service-accounts/$serviceAccountId/': {
-      id: '/_authenticated/admin/service-accounts/$serviceAccountId/'
-      path: '/admin/service-accounts/$serviceAccountId'
-      fullPath: '/admin/service-accounts/$serviceAccountId/'
-      preLoaderRoute: typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/projects/$projectId/activity/': {
-      id: '/_authenticated/projects/$projectId/activity/'
-      path: '/activity'
-      fullPath: '/projects/$projectId/activity/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdActivityIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/agents/': {
-      id: '/_authenticated/projects/$projectId/agents/'
-      path: '/agents'
-      fullPath: '/projects/$projectId/agents/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdAgentsIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/automation/': {
-      id: '/_authenticated/projects/$projectId/automation/'
-      path: '/automation'
-      fullPath: '/projects/$projectId/automation/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdAutomationIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/automation/$automationId': {
-      id: '/_authenticated/projects/$projectId/automation/$automationId'
-      path: '/automation/$automationId'
-      fullPath: '/projects/$projectId/automation/$automationId'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdAutomationAutomationIdRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/conversations/': {
-      id: '/_authenticated/projects/$projectId/conversations/'
-      path: '/'
-      fullPath: '/projects/$projectId/conversations/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdConversationsIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdConversationsRoute
-    }
-    '/_authenticated/projects/$projectId/conversations/$conversationId': {
-      id: '/_authenticated/projects/$projectId/conversations/$conversationId'
-      path: '/$conversationId'
-      fullPath: '/projects/$projectId/conversations/$conversationId'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdConversationsConversationIdRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdConversationsRoute
-    }
-    '/_authenticated/projects/$projectId/docs/': {
-      id: '/_authenticated/projects/$projectId/docs/'
-      path: '/docs'
-      fullPath: '/projects/$projectId/docs/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdDocsIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/docs/$docId': {
-      id: '/_authenticated/projects/$projectId/docs/$docId'
-      path: '/docs/$docId'
-      fullPath: '/projects/$projectId/docs/$docId'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdDocsDocIdRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/environments/': {
-      id: '/_authenticated/projects/$projectId/environments/'
-      path: '/environments'
-      fullPath: '/projects/$projectId/environments/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/files/': {
-      id: '/_authenticated/projects/$projectId/files/'
-      path: '/files'
-      fullPath: '/projects/$projectId/files/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdFilesIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/files/recent': {
-      id: '/_authenticated/projects/$projectId/files/recent'
-      path: '/files/recent'
-      fullPath: '/projects/$projectId/files/recent'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdFilesRecentRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/files/starred': {
-      id: '/_authenticated/projects/$projectId/files/starred'
-      path: '/files/starred'
-      fullPath: '/projects/$projectId/files/starred'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdFilesStarredRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/files/trash': {
-      id: '/_authenticated/projects/$projectId/files/trash'
-      path: '/files/trash'
-      fullPath: '/projects/$projectId/files/trash'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdFilesTrashRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/interactions/backlog': {
-      id: '/_authenticated/projects/$projectId/interactions/backlog'
-      path: '/interactions/backlog'
-      fullPath: '/projects/$projectId/interactions/backlog'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdInteractionsBacklogRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/interactions/timeline': {
-      id: '/_authenticated/projects/$projectId/interactions/timeline'
-      path: '/interactions/timeline'
-      fullPath: '/projects/$projectId/interactions/timeline'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport
+    '/_authenticated/projects/$projectId/team/': {
+      id: '/_authenticated/projects/$projectId/team/'
+      path: '/team'
+      fullPath: '/projects/$projectId/team/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdTeamIndexRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
     '/_authenticated/projects/$projectId/settings/': {
@@ -1274,6 +1155,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
+    '/_authenticated/projects/$projectId/files/': {
+      id: '/_authenticated/projects/$projectId/files/'
+      path: '/files'
+      fullPath: '/projects/$projectId/files/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdFilesIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/environments/': {
+      id: '/_authenticated/projects/$projectId/environments/'
+      path: '/environments'
+      fullPath: '/projects/$projectId/environments/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/docs/': {
+      id: '/_authenticated/projects/$projectId/docs/'
+      path: '/docs'
+      fullPath: '/projects/$projectId/docs/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdDocsIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/conversations/': {
+      id: '/_authenticated/projects/$projectId/conversations/'
+      path: '/'
+      fullPath: '/projects/$projectId/conversations/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdConversationsIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdConversationsRoute
+    }
+    '/_authenticated/projects/$projectId/automation/': {
+      id: '/_authenticated/projects/$projectId/automation/'
+      path: '/automation'
+      fullPath: '/projects/$projectId/automation/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdAutomationIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/agents/': {
+      id: '/_authenticated/projects/$projectId/agents/'
+      path: '/agents'
+      fullPath: '/projects/$projectId/agents/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdAgentsIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/activity/': {
+      id: '/_authenticated/projects/$projectId/activity/'
+      path: '/activity'
+      fullPath: '/projects/$projectId/activity/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdActivityIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/admin/service-accounts/$serviceAccountId/': {
+      id: '/_authenticated/admin/service-accounts/$serviceAccountId/'
+      path: '/admin/service-accounts/$serviceAccountId'
+      fullPath: '/admin/service-accounts/$serviceAccountId/'
+      preLoaderRoute: typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/admin/agents/$agentId/': {
+      id: '/_authenticated/admin/agents/$agentId/'
+      path: '/admin/agents/$agentId'
+      fullPath: '/admin/agents/$agentId/'
+      preLoaderRoute: typeof AuthenticatedAdminAgentsAgentIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/projects/$projectId/tasks/$taskId': {
       id: '/_authenticated/projects/$projectId/tasks/$taskId'
       path: '/tasks/$taskId'
@@ -1281,11 +1225,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdTasksTaskIdRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
-    '/_authenticated/projects/$projectId/team/': {
-      id: '/_authenticated/projects/$projectId/team/'
-      path: '/team'
-      fullPath: '/projects/$projectId/team/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdTeamIndexRouteImport
+    '/_authenticated/projects/$projectId/interactions/timeline': {
+      id: '/_authenticated/projects/$projectId/interactions/timeline'
+      path: '/interactions/timeline'
+      fullPath: '/projects/$projectId/interactions/timeline'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/interactions/backlog': {
+      id: '/_authenticated/projects/$projectId/interactions/backlog'
+      path: '/interactions/backlog'
+      fullPath: '/projects/$projectId/interactions/backlog'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdInteractionsBacklogRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/files/trash': {
+      id: '/_authenticated/projects/$projectId/files/trash'
+      path: '/files/trash'
+      fullPath: '/projects/$projectId/files/trash'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdFilesTrashRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/files/starred': {
+      id: '/_authenticated/projects/$projectId/files/starred'
+      path: '/files/starred'
+      fullPath: '/projects/$projectId/files/starred'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdFilesStarredRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/files/recent': {
+      id: '/_authenticated/projects/$projectId/files/recent'
+      path: '/files/recent'
+      fullPath: '/projects/$projectId/files/recent'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdFilesRecentRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/docs/$docId': {
+      id: '/_authenticated/projects/$projectId/docs/$docId'
+      path: '/docs/$docId'
+      fullPath: '/projects/$projectId/docs/$docId'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdDocsDocIdRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/conversations/$conversationId': {
+      id: '/_authenticated/projects/$projectId/conversations/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/projects/$projectId/conversations/$conversationId'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdConversationsConversationIdRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdConversationsRoute
+    }
+    '/_authenticated/projects/$projectId/automation/$automationId': {
+      id: '/_authenticated/projects/$projectId/automation/$automationId'
+      path: '/automation/$automationId'
+      fullPath: '/projects/$projectId/automation/$automationId'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdAutomationAutomationIdRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/admin/plugins/$pluginId/$slug': {
+      id: '/_authenticated/admin/plugins/$pluginId/$slug'
+      path: '/admin/plugins/$pluginId/$slug'
+      fullPath: '/admin/plugins/$pluginId/$slug'
+      preLoaderRoute: typeof AuthenticatedAdminPluginsPluginIdSlugRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/projects/$projectId/environments/$environmentId/': {
+      id: '/_authenticated/projects/$projectId/environments/$environmentId/'
+      path: '/environments/$environmentId'
+      fullPath: '/projects/$projectId/environments/$environmentId/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
     '/_authenticated/projects/$projectId/agents/$agentId/': {
@@ -1295,25 +1302,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
-    '/_authenticated/projects/$projectId/environments/$environmentId/': {
-      id: '/_authenticated/projects/$projectId/environments/$environmentId/'
-      path: '/environments/$environmentId'
-      fullPath: '/projects/$projectId/environments/$environmentId/'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/environments/$environmentId/connect': {
-      id: '/_authenticated/projects/$projectId/environments/$environmentId/connect'
-      path: '/environments/$environmentId/connect'
-      fullPath: '/projects/$projectId/environments/$environmentId/connect'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRouteImport
-      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
-    }
-    '/_authenticated/projects/$projectId/environments/$environmentId/terminal': {
-      id: '/_authenticated/projects/$projectId/environments/$environmentId/terminal'
-      path: '/environments/$environmentId/terminal'
-      fullPath: '/projects/$projectId/environments/$environmentId/terminal'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRouteImport
+    '/_authenticated/projects/$projectId/plugins/$pluginId/$slug': {
+      id: '/_authenticated/projects/$projectId/plugins/$pluginId/$slug'
+      path: '/plugins/$pluginId/$slug'
+      fullPath: '/projects/$projectId/plugins/$pluginId/$slug'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
     '/_authenticated/projects/$projectId/interactions/sprints/$sprintId': {
@@ -1323,11 +1316,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
-    '/_authenticated/projects/$projectId/plugins/$pluginId/$slug': {
-      id: '/_authenticated/projects/$projectId/plugins/$pluginId/$slug'
-      path: '/plugins/$pluginId/$slug'
-      fullPath: '/projects/$projectId/plugins/$pluginId/$slug'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport
+    '/_authenticated/projects/$projectId/environments/$environmentId/terminal': {
+      id: '/_authenticated/projects/$projectId/environments/$environmentId/terminal'
+      path: '/environments/$environmentId/terminal'
+      fullPath: '/projects/$projectId/environments/$environmentId/terminal'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/environments/$environmentId/connect': {
+      id: '/_authenticated/projects/$projectId/environments/$environmentId/connect'
+      path: '/environments/$environmentId/connect'
+      fullPath: '/projects/$projectId/environments/$environmentId/connect'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
     '/_authenticated/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/': {

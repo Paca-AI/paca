@@ -30,6 +30,8 @@ const LLM_PROVIDER_LOGOS: Record<string, string> = {
 	meta_llama: "/provider-logos/meta_llama.svg",
 	vertex_ai: "/provider-logos/vertex_ai.svg",
 	fluxionai: "/provider-logos/fluxionai.svg",
+	opencode: "/provider-logos/opencode.svg",
+	opencode_go: "/provider-logos/opencode.svg",
 };
 
 // "custom" has no fixed provider identity, so it's intentionally unmapped —

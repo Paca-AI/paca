@@ -16,10 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -295,22 +292,18 @@ function ProfilePage() {
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
-					<NativeSelect
+					<OptionSelect
 						aria-labelledby="task-reference-display"
 						value={mode}
-						onChange={(event) => {
-							const next = taskReferenceModes.find(
-								(value) => value === event.target.value,
-							);
+						options={taskReferenceModes.map((value) => ({
+							value,
+							label: t(`taskReferences.${value}`),
+						}))}
+						onValueChange={(value) => {
+							const next = taskReferenceModes.find((m) => m === value);
 							if (next) setMode(next);
 						}}
-					>
-						{taskReferenceModes.map((value) => (
-							<NativeSelectOption key={value} value={value}>
-								{t(`taskReferences.${value}`)}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+					/>
 				</CardContent>
 			</Card>
 		</div>

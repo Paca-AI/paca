@@ -1,5 +1,6 @@
 {
 	"title": "Initiatives",
+	"inherited": "Héritée",
 	"subtitle": "Des résultats auxquels contribue le travail de plusieurs projets",
 	"noPermission": "Vous n'avez pas accès aux initiatives.",
 	"loadError": "Impossible de charger.",

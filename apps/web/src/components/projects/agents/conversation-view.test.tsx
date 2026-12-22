@@ -1,7 +1,8 @@
-// Tests for the task link in a conversation's header (ConversationTaskLink).
+// Tests for ConversationView's refusal states and the task link in its header.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import { AxiosError, type AxiosResponse } from "axios";
 import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,7 +48,45 @@ vi.mock("@/lib/interaction-api", async () => {
 	};
 });
 
-import { ConversationTaskLink } from "./conversation-view";
+const mockUseIsNotProjectMember = vi.hoisted(() => vi.fn(() => false));
+
+vi.mock("@/hooks/use-project-membership", () => ({
+	useIsNotProjectMember: mockUseIsNotProjectMember,
+}));
+
+vi.mock("@/components/projects/project-membership-notice", () => ({
+	ProjectMembershipNotice: () => <div role="note">membership notice</div>,
+}));
+
+vi.mock("@/hooks/use-project-permissions", () => ({
+	useProjectPermissions: () => ({ hasProjectPermission: () => true }),
+}));
+
+vi.mock("@/lib/agent-directory", () => ({
+	useAgentDirectory: () => () => undefined,
+}));
+
+vi.mock("./use-conversation-event-window", () => ({
+	useConversationEventWindow: () => ({ events: [], isLoading: false }),
+}));
+
+vi.mock("@/lib/agent-api", async () => {
+	const actual =
+		await vi.importActual<typeof import("@/lib/agent-api")>("@/lib/agent-api");
+	return {
+		...actual,
+		conversationQueryOptions: () => ({
+			queryKey: ["test", "conversation"],
+			queryFn: () => {
+				const error = new AxiosError("forbidden");
+				error.response = { status: 403 } as AxiosResponse;
+				return Promise.reject(error);
+			},
+		}),
+	};
+});
+
+import { ConversationTaskLink, ConversationView } from "./conversation-view";
 
 function wrapper({ children }: { children: ReactNode }) {
 	const qc = new QueryClient({
@@ -90,5 +129,25 @@ describe("ConversationTaskLink", () => {
 		await waitFor(() =>
 			expect(screen.queryByRole("link")).not.toBeInTheDocument(),
 		);
+	});
+});
+
+describe("ConversationView on a 403", () => {
+	it("tells a non-member about the membership, not a missing permission", async () => {
+		mockUseIsNotProjectMember.mockReturnValue(true);
+		render(<ConversationView projectId="p1" conversationId="c1" />, {
+			wrapper,
+		});
+		expect(await screen.findByRole("note")).toBeInTheDocument();
+		expect(screen.queryByText(/permission to view/i)).not.toBeInTheDocument();
+	});
+
+	it("tells a member they lack permission", async () => {
+		mockUseIsNotProjectMember.mockReturnValue(false);
+		render(<ConversationView projectId="p1" conversationId="c1" />, {
+			wrapper,
+		});
+		expect(await screen.findByText(/permission to view/i)).toBeInTheDocument();
+		expect(screen.queryByRole("note")).not.toBeInTheDocument();
 	});
 });

@@ -32,6 +32,11 @@ type AgentDirectory interface {
 	// ConversationStatus returns a conversation's status (queued, running,
 	// paused, finished, failed, stopped).
 	ConversationStatus(ctx context.Context, conversationID uuid.UUID) (string, error)
+	// FailTimedOutConversation marks a still-running conversation failed when
+	// its Git run hits RunTimeout and notifies the queue, reporting whether
+	// this call actually transitioned it (false if another caller already
+	// made the conversation terminal or paused).
+	FailTimedOutConversation(ctx context.Context, conversationID uuid.UUID, errorMessage string) (bool, error)
 }
 
 // RunStarter starts an agent conversation from a Git event.
@@ -903,13 +908,34 @@ func (r *Router) runOutcome(ctx context.Context, run *gitdom.Run) (gitdom.RunSta
 	switch st {
 	case "finished":
 		return gitdom.RunSucceeded, gitprovider.RunSuccess, "Done."
-	case "failed":
-		return gitdom.RunFailed, gitprovider.RunFailure, "The run failed."
 	case "stopped":
 		return gitdom.RunCancelled, gitprovider.RunCancelled, "The run was stopped."
 	}
 	if time.Since(run.CreatedAt) > r.opt.RunTimeout {
-		return gitdom.RunFailed, gitprovider.RunFailure, "The run timed out."
+		const summary = "The run timed out."
+		failed, err := r.agents.FailTimedOutConversation(ctx, *run.ConversationID, summary)
+		if err != nil {
+			r.log.Error("git router: fail timed-out conversation", "conversation_id", *run.ConversationID, "error", err)
+			return gitdom.RunRunning, "", ""
+		}
+		if !failed {
+			// The conversation left the active state concurrently (or was
+			// paused): re-read once so its real terminal state wins.
+			if st, err := r.agents.ConversationStatus(ctx, *run.ConversationID); err == nil {
+				switch st {
+				case "finished":
+					return gitdom.RunSucceeded, gitprovider.RunSuccess, "Done."
+				case "failed":
+					return gitdom.RunFailed, gitprovider.RunFailure, "The run failed."
+				case "stopped":
+					return gitdom.RunCancelled, gitprovider.RunCancelled, "The run was stopped."
+				}
+			}
+		}
+		return gitdom.RunFailed, gitprovider.RunFailure, summary
+	}
+	if st == "failed" {
+		return gitdom.RunFailed, gitprovider.RunFailure, "The run failed."
 	}
 	return gitdom.RunRunning, "", ""
 }

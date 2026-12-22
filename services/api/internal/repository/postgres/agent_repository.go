@@ -1594,6 +1594,60 @@ func (r *AgentRepository) UpdateConversationStatus(ctx context.Context, id uuid.
 	return err
 }
 
+// FailTimedOutConversation atomically fails id when it is still running or
+// queued. A queued row is failed together with deleting its pending trigger
+// so the queue cannot later dequeue and dispatch a conversation already
+// marked failed. It reports failed and whether the row was running (meaning
+// a live agent-runner turn may need interrupting); paused/terminal rows are
+// left untouched.
+func (r *AgentRepository) FailTimedOutConversation(ctx context.Context, id uuid.UUID, errorMessage, interruptReason string) (failed, wasRunning bool, err error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return false, false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var status string
+	err = tx.GetContext(ctx, &status, `
+		SELECT status FROM agent_conversations
+		WHERE id = $1 AND deleted_at IS NULL
+		FOR UPDATE
+	`, id.String())
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	if status != "running" && status != "queued" {
+		return false, false, nil
+	}
+	if status == "queued" {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM agent_pending_triggers WHERE conversation_id = $1`, id.String()); err != nil {
+			return false, false, err
+		}
+	}
+	result, err := tx.ExecContext(ctx, `
+		UPDATE agent_conversations
+		SET status = 'failed', error_message = $1, interrupt_reason = NULLIF($2, ''), updated_at = now()
+		WHERE id = $3 AND status = $4
+	`, errorMessage, interruptReason, id.String(), status)
+	if err != nil {
+		return false, false, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return false, false, err
+	}
+	if n != 1 {
+		return false, false, nil
+	}
+	if err := tx.Commit(); err != nil {
+		return false, false, err
+	}
+	return true, status == "running", nil
+}
+
 // UpdateConversationTitle sets a user-chosen title — see this method's doc
 // comment on agentdom.ConversationRepository for why it's a narrow,
 // single-column UPDATE rather than routed through the full-record

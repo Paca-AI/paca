@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SuggestionInput } from "@/components/ui/suggestion-input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Policy } from "@/lib/policy";
 import {
@@ -138,21 +139,16 @@ export function SimulatePanel({
 					<Label htmlFor={`${id}-action`} className="text-xs">
 						{t("simulate.action")}
 					</Label>
-					<Input
+					<SuggestionInput
 						id={`${id}-action`}
-						list={`${id}-actions`}
+						suggestions={actions}
 						value={action}
-						onChange={(e) => setAction(e.target.value)}
+						onValueChange={setAction}
 						placeholder="tasks:write"
 						autoComplete="off"
 						spellCheck={false}
-						className="font-mono text-xs"
+						className="w-full [&_input]:font-mono [&_input]:text-xs"
 					/>
-					<datalist id={`${id}-actions`}>
-						{actions.map((a) => (
-							<option key={a} value={a} />
-						))}
-					</datalist>
 				</div>
 				<div className="flex flex-col gap-1.5">
 					<Label htmlFor={`${id}-resource`} className="text-xs">

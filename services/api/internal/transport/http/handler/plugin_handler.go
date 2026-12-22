@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/Paca-AI/api/internal/apierr"
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
@@ -24,6 +26,17 @@ import (
 	"github.com/google/uuid"
 )
 
+type marketplaceFinder interface {
+	List(ctx context.Context) (*pluginrt.MarketplaceCatalog, error)
+	FindPlugin(ctx context.Context, name string) (*pluginrt.MarketplacePlugin, error)
+}
+
+type artifactInstaller interface {
+	Install(ctx context.Context, item pluginrt.MarketplacePlugin, checkManifest func(plugindom.PluginManifest) error) (plugindom.PluginManifest, error)
+	Uninstall(name string) error
+	Backup(ctx context.Context, name string) (restore func() error, discard func(), err error)
+}
+
 // PluginHandler handles plugin management endpoints.
 type PluginHandler struct {
 	svc             plugindom.Service
@@ -32,9 +45,19 @@ type PluginHandler struct {
 	tokenManager    *jwttoken.Manager
 	apiKeyAuth      middleware.APIKeyAuthenticator
 	authorizer      *iam.Authorizer
-	marketplace     *pluginrt.MarketplaceClient
-	installer       *pluginrt.Installer
+	marketplace     marketplaceFinder
+	installer       artifactInstaller
 	migrationRunner *pluginrt.MigrationRunner
+	pluginLocks     sync.Map
+}
+
+// lockPlugin serializes install and upgrade operations targeting the same
+// plugin name so concurrent requests cannot interleave artifact writes.
+func (h *PluginHandler) lockPlugin(name string) func() {
+	v, _ := h.pluginLocks.LoadOrStore(name, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 // NewPluginHandler creates a PluginHandler.
@@ -61,8 +84,16 @@ func (h *PluginHandler) WithMarketplace(
 	installer *pluginrt.Installer,
 	migrationRunner *pluginrt.MigrationRunner,
 ) *PluginHandler {
-	h.marketplace = marketplace
-	h.installer = installer
+	if marketplace != nil {
+		h.marketplace = marketplace
+	} else {
+		h.marketplace = nil
+	}
+	if installer != nil {
+		h.installer = installer
+	} else {
+		h.installer = nil
+	}
 	h.migrationRunner = migrationRunner
 	return h
 }
@@ -185,6 +216,25 @@ func (h *PluginHandler) InstallMarketplacePlugin(w http.ResponseWriter, r *http.
 		return
 	}
 
+	unlock := h.lockPlugin(req.Name)
+	defer unlock()
+
+	// Refuse a plugin that is already installed before any download.
+	// Install writes over the live plugin's folders, and the cleanup below
+	// deletes every file under the plugin's name. A repeated request (a
+	// double click, a retry, a second tab) would otherwise leave the
+	// existing plugin registered with no files. Upgrades go through
+	// UpgradeMarketplacePlugin.
+	installed, err := h.svc.ListPlugins(r.Context())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if pluginNamed(installed, req.Name) {
+		presenter.Error(w, r, apierr.New(apierr.CodePluginNameTaken, "plugin is already installed"))
+		return
+	}
+
 	entry, err := h.marketplace.FindPlugin(r.Context(), req.Name)
 	if err != nil {
 		if err == pluginrt.ErrMarketplacePluginNotFound {
@@ -224,6 +274,13 @@ func (h *PluginHandler) InstallMarketplacePlugin(w http.ResponseWriter, r *http.
 		Enabled:  enabled,
 	})
 	if err != nil {
+		if h.isRegistered(r, pluginName) {
+			// A concurrent install of the same plugin registered it after
+			// the check above (it then fails here on the plugin's IAM
+			// actions or its unique name). The files now belong to that
+			// install, so leave them in place.
+			success = true
+		}
 		presenter.Error(w, r, err)
 		return
 	}
@@ -235,6 +292,27 @@ func (h *PluginHandler) InstallMarketplacePlugin(w http.ResponseWriter, r *http.
 
 	success = true
 	presenter.Created(w, r, dto.PluginResponseFromEntity(pl))
+}
+
+func pluginNamed(plugins []*plugindom.Plugin, name string) bool {
+	for _, p := range plugins {
+		if p.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// isRegistered reports whether a plugin with this name is in the registry.
+// A lookup error fails closed (returns true) so cleanup does not delete
+// artifacts that may belong to a concurrent install.
+func (h *PluginHandler) isRegistered(r *http.Request, name string) bool {
+	plugins, err := h.svc.ListPlugins(r.Context())
+	if err != nil {
+		slog.Warn("failed to check plugin registry before artifact cleanup; keeping files", "name", name, "error", err)
+		return true
+	}
+	return pluginNamed(plugins, name)
 }
 
 // UpdatePlugin handles PATCH /api/v1/admin/plugins/:pluginId.
@@ -356,6 +434,28 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 		return
 	}
 
+	unlock := h.lockPlugin(installed.Name)
+	defer unlock()
+
+	// Re-read the installed record under the per-plugin lock so a concurrent
+	// upgrade or delete is reflected before comparing versions or writing files.
+	plugins, err = h.svc.ListPlugins(r.Context())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	installed = nil
+	for _, p := range plugins {
+		if p.ID == id {
+			installed = p
+			break
+		}
+	}
+	if installed == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodePluginNotFound, "plugin not found"))
+		return
+	}
+
 	// Look up the marketplace entry by the plugin's reverse-DNS name.
 	entry, err := h.marketplace.FindPlugin(r.Context(), installed.Name)
 	if err != nil {
@@ -382,36 +482,57 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Download and overwrite existing artifacts. CheckHostCompatibility runs
-	// inside Install, before any of the currently-installed plugin's live
-	// files are touched, so an incompatible upgrade leaves them untouched
-	// entirely rather than requiring cleanup after the fact.
-	manifest, err := h.installer.Install(r.Context(), *entry, h.svc.CheckHostCompatibility)
+	// Snapshot the currently installed files before overwriting them so a
+	// failed migration, runtime reload, or DB update restores the previous
+	// artifacts instead of deleting the plugin's files.
+	restoreBackup, discardBackup, err := h.installer.Backup(r.Context(), installed.Name)
 	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "failed to back up installed plugin artifacts: "+err.Error()))
+		return
+	}
+	defer discardBackup()
+
+	// Download and overwrite existing artifacts. CheckHostCompatibility and the
+	// version check run inside Install, before any live files are touched.
+	var versionMismatchErr error
+	checkManifest := func(m plugindom.PluginManifest) error {
+		if err := h.svc.CheckHostCompatibility(m); err != nil {
+			return err
+		}
+		if m.Version != entry.Version {
+			versionMismatchErr = apierr.New(
+				apierr.CodeBadRequest,
+				fmt.Sprintf(
+					"downloaded plugin manifest version %q does not match marketplace version %q",
+					m.Version,
+					entry.Version,
+				),
+			)
+			return versionMismatchErr
+		}
+		return nil
+	}
+	manifest, err := h.installer.Install(r.Context(), *entry, checkManifest)
+	if err != nil {
+		if versionMismatchErr != nil {
+			presenter.Error(w, r, versionMismatchErr)
+			return
+		}
 		presenter.Error(w, r, installArtifactsError(err))
 		return
 	}
-	if manifest.Version != entry.Version {
-		presenter.Error(w, r, apierr.New(
-			apierr.CodeBadRequest,
-			fmt.Sprintf(
-				"downloaded plugin manifest version %q does not match marketplace version %q",
-				manifest.Version,
-				entry.Version,
-			),
-		))
-		return
+
+	restoreArtifacts := func(reason string) {
+		if restoreErr := restoreBackup(); restoreErr != nil {
+			slog.Error("plugin upgrade: failed to restore previous artifacts", "name", installed.Name, "reason", reason, "error", restoreErr)
+		}
 	}
 
 	// Capture the currently persisted plugin state so we can delay DB writes
 	// until the upgraded runtime is active and best-effort roll back on failure.
 	plugins, err = h.svc.ListPlugins(r.Context())
 	if err != nil {
-		if h.installer != nil {
-			if cleanupErr := h.installer.Uninstall(installed.Name); cleanupErr != nil {
-				slog.Error("plugin upgrade: failed to clean up installed artifacts after state lookup failure", "name", installed.Name, "error", cleanupErr)
-			}
-		}
+		restoreArtifacts("state lookup failure")
 		presenter.Error(w, r, err)
 		return
 	}
@@ -424,28 +545,15 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 		}
 	}
 	if current == nil {
-		if h.installer != nil {
-			if cleanupErr := h.installer.Uninstall(installed.Name); cleanupErr != nil {
-				slog.Error("plugin upgrade: failed to clean up installed artifacts after missing plugin state", "name", installed.Name, "error", cleanupErr)
-			}
-		}
+		restoreArtifacts("missing plugin state")
 		presenter.Error(w, r, apierr.New(apierr.CodePluginNotFound, "plugin not found"))
 		return
-	}
-
-	cleanupArtifacts := func(reason string) {
-		if h.installer == nil {
-			return
-		}
-		if cleanupErr := h.installer.Uninstall(installed.Name); cleanupErr != nil {
-			slog.Error("plugin upgrade: failed to clean up installed artifacts", "name", installed.Name, "reason", reason, "error", cleanupErr)
-		}
 	}
 
 	// Run any new migrations introduced by the upgraded version (idempotent).
 	if h.migrationRunner != nil {
 		if err := h.migrationRunner.Run(r.Context(), installed.Name); err != nil {
-			cleanupArtifacts("migration failure")
+			restoreArtifacts("migration failure")
 			presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "failed to run plugin migrations: "+err.Error()))
 			return
 		}
@@ -460,7 +568,7 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 	runtimePlugin.Manifest = manifest
 	if runtimePlugin.Enabled && h.runtime != nil {
 		if err := h.runtime.Load(r.Context(), runtimePlugin); err != nil {
-			cleanupArtifacts("runtime reload failure")
+			restoreArtifacts("runtime reload failure")
 			slog.Error("plugin upgrade: failed to reload runtime", "name", runtimePlugin.Name, "error", err)
 			presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "artifacts upgraded but runtime reload failed: "+err.Error()))
 			return
@@ -474,12 +582,12 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 		Manifest: &manifest,
 	})
 	if err != nil {
+		restoreArtifacts("db update failure")
 		if current.Enabled && h.runtime != nil {
 			if rollbackErr := h.runtime.Load(r.Context(), *current); rollbackErr != nil {
 				slog.Error("plugin upgrade: failed to roll back runtime after DB update failure", "name", current.Name, "error", rollbackErr)
 			}
 		}
-		cleanupArtifacts("db update failure")
 		presenter.Error(w, r, err)
 		return
 	}

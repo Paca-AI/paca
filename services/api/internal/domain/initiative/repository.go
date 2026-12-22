@@ -23,6 +23,9 @@ type Repository interface {
 	// keeps only those the "initiative" scope on ctx allows (iam.WithScope); a
 	// context without one sees all.
 	List(ctx context.Context, filter Filter, after *Cursor, limit int) (items []*Initiative, hasMore bool, err error)
+	// ListForTask applies both the initiative and task scopes. A missing,
+	// deleted or out-of-project task returns taskdom.ErrTaskNotFound.
+	ListForTask(ctx context.Context, projectID, taskID uuid.UUID) ([]TaskInitiative, error)
 	// FindByID returns ErrNotFound for a missing or deleted initiative.
 	FindByID(ctx context.Context, id uuid.UUID) (*Initiative, error)
 	Create(ctx context.Context, in *Initiative) error

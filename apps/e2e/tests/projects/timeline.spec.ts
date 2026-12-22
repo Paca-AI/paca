@@ -103,6 +103,8 @@ test.describe('Timeline interaction page header and navigation', () => {
 
     // Confirm sidebar link order: Timeline index < Product Backlog index
     const sidebarLinks = page.locator('[data-sidebar="sidebar"] li a');
+    // allTextContents() does not wait, and the sidebar can fill in after the page heading.
+    await expect(sidebarLinks.filter({ hasText: 'Product Backlog' })).toBeVisible();
     const allTexts = await sidebarLinks.allTextContents();
     const timelineIdx = allTexts.findIndex((t) => t.trim() === 'Timeline');
     const backlogIdx = allTexts.findIndex((t) => t.trim() === 'Product Backlog');

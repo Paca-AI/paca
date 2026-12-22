@@ -9,7 +9,9 @@ import {
 	AUTO_AGENT_ID,
 	useAgentPicker,
 } from "@/components/projects/agents/agent-picker";
+import { ProjectMembershipNotice } from "@/components/projects/project-membership-notice";
 import { Button } from "@/components/ui/button";
+import { useIsNotProjectMember } from "@/hooks/use-project-membership";
 import {
 	type AgentConversation,
 	agentQueryOptions,
@@ -260,8 +262,12 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 	// !conversationId: no conversation yet, so there's nothing to be blocked
 	// on — the composer is for starting a brand new one. See
 	// canReplyToConversation's own doc comment for every other case.
+	// Chatting needs a project membership, which a workspace-wide role such
+	// as the super admin's "*" does not give (#950).
+	const notMember = useIsNotProjectMember(projectId);
 	const canReply =
-		!conversationId || canReplyToConversation(conversation, isACP);
+		!notMember &&
+		(!conversationId || canReplyToConversation(conversation, isACP));
 
 	const showFailedBanner =
 		!!conversationId &&
@@ -403,7 +409,12 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 									// composer, which read as small print easy to miss) so a
 									// failure with a visible message still explains itself.
 									viewportOverlay={
-										conversation?.error_message || sendError ? (
+										notMember ? (
+											<ProjectMembershipNotice
+												projectId={projectId}
+												action="chat"
+											/>
+										) : conversation?.error_message || sendError ? (
 											<>
 												{conversation?.error_message && (
 													<ConversationErrorBox

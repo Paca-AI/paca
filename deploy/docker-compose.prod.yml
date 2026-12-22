@@ -104,8 +104,9 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-paca}
       POSTGRES_USER: ${POSTGRES_USER:-paca}
-      # WARNING: override this with a strong password in your .env file.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      # No default. The image refuses to initialise a new database without one.
+      # Not marked required here so --scale postgres=0 installs need not set it.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -127,7 +128,7 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
       # Standard 5-field cron syntax: minute hour day-of-month month day-of-week.
       # Interpreted in TZ below (UTC by default). Default: 02:00 daily.
@@ -236,9 +237,8 @@ services:
       rustfs-init:
         condition: service_completed_successfully
     environment:
-      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY_ID:-rustfsadmin}
-      # WARNING: override this with a strong secret in your .env file.
-      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY_ID?STORAGE_ACCESS_KEY_ID is required — set it in your .env file (openssl rand -hex 16)}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_ACCESS_KEY?STORAGE_SECRET_ACCESS_KEY is required — set it in your .env file (openssl rand -hex 32)}
       RUSTFS_VOLUMES: /data/rustfs0
       RUSTFS_ADDRESS: 0.0.0.0:9000
     volumes:
@@ -258,7 +258,7 @@ services:
       PORT: 8080
       # Defaults to the bundled postgres. Set DATABASE_URL explicitly when using
       # an external database (and scale postgres to 0).
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
       REDIS_URL: ${REDIS_URL:-redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@valkey:6379/0}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required — set it in your .env file}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
@@ -275,15 +275,22 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required — set it in your .env file}
       # Object storage. Defaults to RustFS. Set STORAGE_PROVIDER=s3 for AWS S3.
       STORAGE_PROVIDER: ${STORAGE_PROVIDER:-rustfs}
-      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-rustfs:9000}
-      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-http://localhost/storage}
+      # No colon (here and on the keys below): an empty value is passed through,
+      # as AWS S3 needs for the endpoint, public URL and key pair. The keys have
+      # no default, and RustFS refuses to start with empty ones.
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT-rustfs:9000}
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL-http://localhost/storage}
       STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-paca}
-      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-rustfsadmin}
-      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-rustfsadmin}
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID?STORAGE_ACCESS_KEY_ID is required — set it in your .env file (openssl rand -hex 16)}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY?STORAGE_SECRET_ACCESS_KEY is required — set it in your .env file (openssl rand -hex 32)}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
       # 64-char hex string for encrypting plugin secrets at rest.
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      # Plugins that may read ENCRYPTION_KEY. Empty keeps the built-in list
+      # (the official GitHub, GitLab, SMTP and webhook plugins); a value
+      # replaces it.
+      PLUGINS_ENCRYPTION_KEY_ALLOWLIST: ${PLUGINS_ENCRYPTION_KEY_ALLOWLIST:-}
       # Public base URL used by plugins for callback / webhook URLs.
       PUBLIC_URL: ${PUBLIC_URL:-}
       # Remote MCP sign-in (Claude connectors, #906). Off unless OAUTH_ENABLED=true.
@@ -463,7 +470,7 @@ services:
     # ranges those bindings are picked from.
     environment:
       VALKEY_URL: ${REDIS_URL:-redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@valkey:6379/0}
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
       # Pre-shared key authenticating services/api's calls into this
       # service's internal-only routes (/agent-bridge/status,
       # /agent-bridge/disconnect, /llm/models — see server.go).

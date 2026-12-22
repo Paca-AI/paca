@@ -151,6 +151,16 @@ async function openTab(name: RegExp) {
 	await userEvent.click(await screen.findByRole("tab", { name }));
 }
 
+/** Opens a dropdown and picks one of its options. */
+async function choose(
+	user: ReturnType<typeof userEvent.setup>,
+	trigger: HTMLElement,
+	option: string | RegExp,
+) {
+	await user.click(trigger);
+	await user.click(await screen.findByRole("option", { name: option }));
+}
+
 describe("GitSettings", () => {
 	beforeEach(() => {
 		vi.resetAllMocks();
@@ -258,7 +268,11 @@ describe("GitSettings", () => {
 		});
 		renderPanel();
 		await openLink();
-		await user.selectOptions(await screen.findByLabelText("Connection"), "i2");
+		await choose(
+			user,
+			await screen.findByLabelText("Connection"),
+			/Second org/,
+		);
 		await user.type(screen.getByLabelText("Repository"), "acme/web");
 		await user.click(screen.getByRole("button", { name: "Link" }));
 		await waitFor(() =>
@@ -432,7 +446,11 @@ describe("GitSettings", () => {
 		];
 		h.post.mockResolvedValue({ data: { data: repo } });
 		const { unmount } = renderPanel();
-		await user.selectOptions(await screen.findByLabelText("Connection"), "i2");
+		await choose(
+			user,
+			await screen.findByLabelText("Connection"),
+			/Second org/,
+		);
 		await user.click(screen.getByRole("button", { name: "Reconnect" }));
 		await waitFor(() =>
 			expect(h.post).toHaveBeenCalledWith(
@@ -821,15 +839,11 @@ describe("GitSettings", () => {
 			await screen.findByRole("button", { name: /^advanced$/i }),
 		);
 		const responder = await screen.findByLabelText(/default responder/i);
-		await screen.findByRole("option", { name: "Reviewer" });
 		const save = screen.getByRole("button", { name: /^save$/i });
 		expect(save).toBeDisabled();
 
-		await user.selectOptions(responder, "a2");
-		await user.selectOptions(
-			screen.getByLabelText(/minimum access/i),
-			"triage",
-		);
+		await choose(user, responder, "Reviewer");
+		await choose(user, screen.getByLabelText(/minimum access/i), /triage/i);
 		await user.click(screen.getByRole("switch", { name: /pause automation/i }));
 		expect(save).toBeEnabled();
 		await user.click(save);
@@ -853,8 +867,7 @@ describe("GitSettings", () => {
 		repos = [repo];
 		renderPanel();
 		await openTab(/^Automation/);
-		await screen.findByRole("option", { name: "Dev" });
-		await user.selectOptions(screen.getByLabelText(/default responder/i), "a1");
+		await choose(user, screen.getByLabelText(/default responder/i), "Dev");
 		await user.click(screen.getByRole("button", { name: /^save$/i }));
 		expect(await screen.findByRole("alert")).toBeInTheDocument();
 	});
@@ -1099,7 +1112,7 @@ describe("GitSettings", () => {
 			expect(
 				screen.queryByRole("button", { name: "Browse repositories" }),
 			).not.toBeInTheDocument();
-			await user.selectOptions(screen.getByLabelText("Connection"), "i2");
+			await choose(user, screen.getByLabelText("Connection"), /^Other/);
 			await user.click(
 				screen.getByRole("button", { name: "Browse repositories" }),
 			);

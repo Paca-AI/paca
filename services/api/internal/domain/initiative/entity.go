@@ -115,6 +115,14 @@ type Work struct {
 	Partial bool
 }
 
+// TaskInitiative is the link shown on a task. A direct link takes precedence
+// when the same initiative also links one of the task's ancestors.
+type TaskInitiative struct {
+	ID        uuid.UUID
+	Title     string
+	Inherited bool
+}
+
 // LinkedTask is a task linked directly to an initiative, with the progress of
 // the leaf tasks under it (itself when it has no subtasks).
 type LinkedTask struct {

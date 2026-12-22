@@ -163,7 +163,7 @@ Playwright-BDD adapter is wired in.
 | `realtime/` | `event-authorization`, `iam-changes`, `token-lifecycle`, `live-updates-ui`, `sync-protocol` |
 | `security/` | `login` |
 | `session/` | `management` |
-| `ui/` | `sidebar` |
+| `ui/` | `sidebar`, `navigate-while-loading` |
 | `ux/` | `login` |
 | `validation/` | `form` |
 
@@ -198,6 +198,36 @@ port-forward flows for environments are intentionally out of scope.
 
 Specs that need a user with limited permissions create one through the admin
 API (`tests/helpers/e2e-api.ts`) and sign in with an empty `storageState`.
+
+## Plugin specs
+
+Each plugin repository keeps its specs in `e2e/*.spec.ts`. They run against this
+stack with the plugin built from that repository and installed:
+
+```bash
+# from the Paca repository; needs tinygo, bun, jq and Docker
+apps/e2e/scripts/plugin-e2e.sh ../paca-plugin-checklist
+```
+
+The script builds the plugin into `plugins/local`, starts the stack, copies the
+specs to `apps/e2e/plugin-tests/<plugin id>/` (git-ignored) and runs them on
+Chromium with `playwright.plugin.config.ts`. `E2E_SKIP_BUILD=1` and
+`E2E_SKIP_STACK=1` skip those steps on a rerun. In CI the plugin repositories
+call the reusable workflow `.github/workflows/plugin-e2e.yml`.
+
+Writing specs:
+
+- import the shared helpers as `../../tests/helpers/e2e-api` and
+  `../../tests/helpers/plugin` (the path they have once copied);
+- specs share one installed plugin and run on one worker, so reset any
+  instance-wide plugin setting a test changes;
+- plugin MCP tools are served only by the local MCP server: use `openMcp`.
+
+A plugin that talks to an outside service adds `e2e/docker-compose.yml` with a
+fake of it. Put the fake on the `e2e-external` network
+(`deploy/docker-compose.e2e-plugins.yml`): its addresses are not private, so the
+API's outbound guard lets the plugin reach it. Mount the plugin's own files with
+`${PLUGIN_E2E_DIR}`.
 
 ## Authentication State
 
@@ -235,3 +265,8 @@ On CI (`CI=true`), the test runner uses:
 - Chromium, Firefox, WebKit, Pixel 5 (Chrome), iPhone 12 (Safari)
 
 Traces and screenshots are captured on failure and included in the HTML report.
+
+The workflow also runs `sysctl -w net.ipv6.conf.default.disable_ipv6=1` before
+starting the stack. Without it, each sandbox container the agent specs start
+makes the browser drop pending requests (`net::ERR_NETWORK_CHANGED`) and pages
+stay blank. If you see that on a Linux machine, set the same sysctl.

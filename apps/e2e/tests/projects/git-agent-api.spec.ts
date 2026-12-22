@@ -15,7 +15,14 @@ import {
 	newRunId,
 } from "../helpers/e2e-api";
 import { anonymous, memberWith, refused } from "../helpers/git";
-import { allow, asUser, dataOf, errorCode, policyOf } from "../helpers/iam";
+import {
+	allow,
+	asUser,
+	dataOf,
+	errorCode,
+	policyOf,
+	projectRoleFrom,
+} from "../helpers/iam";
 
 const PREFIX = "E2E_GITAGENT_";
 const RUN_ID = newRunId();
@@ -46,8 +53,23 @@ test.describe("Agent Git API", () => {
 		await authRequest(request);
 		await cleanup(request);
 		projectId = await createProject(request, `${PREFIX}PROJECT_${RUN_ID}`);
+		// Setting a trigger needs control of the agent: the caller's own roles
+		// must allow everything the agent's role does. An agent with the project's
+		// Admin role (the helper's default) would refuse every restricted writer.
+		const agentRoleId = await projectRoleFrom(
+			request,
+			projectId,
+			`${PREFIX}AGENT_ROLE_${RUN_ID}`,
+			allow(["agents:read"], [`project/${projectId}`]),
+		);
 		agentId = (
-			await createProjectAgent(request, projectId, `${PREFIX}AGENT_${RUN_ID}`)
+			await createProjectAgent(
+				request,
+				projectId,
+				`${PREFIX}AGENT_${RUN_ID}`,
+				"llm",
+				{ roleId: agentRoleId },
+			)
 		).id;
 
 		const defs: Record<string, { project: string[]; workspace: string[] }> = {

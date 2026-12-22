@@ -66,6 +66,30 @@ See [scripts/README.md](scripts/README.md) for all options. You can also install
 
 Every API route declares the permission it needs in `services/api/internal/transport/http/router/router.go`; handlers and services never check permissions. Before adding or changing a route, read [Adding or changing a route](docs/architecture/authorization.md#adding-or-changing-a-route). For the rules as users see them, read [IAM authorization](docs/guides/iam-authorization.md).
 
+## End-to-End Tests
+
+Every pull request that adds a feature or fixes a bug must include end-to-end (e2e) tests for it in `apps/e2e`:
+
+- **Feature** — cover the new behaviour, including the main failure cases.
+- **Bug fix** — add a test that fails without the fix and passes with it.
+
+Update the matching Gherkin file in `apps/e2e/features` too. Documentation-only changes and refactors that do not change behaviour need no new test.
+
+Before opening the pull request, run the tests **related to your change** and make sure they pass. You do not need to run the full suite. Related tests are the specs you added or edited, plus the existing specs for the area you touched.
+
+E2E tests need [Bun](https://bun.sh) and run against their own Docker stack, not the dev stack:
+
+```bash
+cd apps/e2e
+bun install
+bunx playwright install --with-deps chromium   # first time only
+bun run stack:up                               # run again after changing app code to rebuild
+bunx playwright test tests/<area>/<name>.spec.ts --project=chromium
+bun run stack:down                             # removes the e2e data
+```
+
+Chromium is enough unless your change is specific to another browser or to mobile. List the specs you ran in the pull request description. See [apps/e2e/README.md](apps/e2e/README.md) for conventions, such as test data prefixes.
+
 ## Contribution Guidelines
 
 - Keep pull requests focused on one concern.
@@ -80,15 +104,28 @@ This applies to every contributor, whether the code was written by hand or by an
 - Run the lint and test commands for each folder you changed. [AGENTS.md](AGENTS.md) lists them.
 - Exercise the change in the running app.
 - Fill in the pull request template: the commands you ran with their output, how you verified the change, and what you did not test.
-- For a bug fix, add a test that fails without the fix. For a UI change, add screenshots or a recording.
+- For a bug fix, add a test that fails without the fix. For a UI/UX change, [include an image or video](#screenshots-or-video-for-uiux-changes).
 
-Two checks must pass before a pull request can be merged: `ci-gate` (lint, build and tests) and `pr-evidence` (the description has the testing sections). Pull requests without real testing evidence, or that report tests that were not run, may be closed without review.
+Two checks must pass before a pull request can be merged: `ci-gate` (lint, build and tests) and `pr-evidence` (the description has the testing sections, and an image or video for UI/UX changes). Pull requests without real testing evidence, or that report tests that were not run, may be closed without review.
+
+## Screenshots or Video for UI/UX Changes
+
+Every pull request that changes what users see or how they interact with it must include an image or video in its description.
+
+- Capture it from the running app with your change applied.
+- Show before and after when you change something that already exists.
+- Use a video for interactions, animation or multi-step flows.
+- Don't include secrets or real people's data.
+
+`pr-evidence` asks for this when a pull request changes `.tsx`, `.css`, `.html` or English locale files in `apps/web` or `apps/extension`. If such a change has no visible effect (a refactor, for example), write `None: <reason>` under "Screenshots or video".
 
 ## Pull Request Checklist
 
 - The change is scoped to one concern.
-- Tests are added or updated for changed behaviour.
+- Tests are added or updated for changed behaviour, including [e2e tests](#end-to-end-tests) for features and bug fixes.
+- Related e2e tests pass locally.
 - Related documentation is updated.
+- UI/UX changes include an image or video.
 - New decisions or non-obvious tradeoffs are explained clearly.
 
 ## Discussion Areas

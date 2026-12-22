@@ -81,12 +81,12 @@ async function createDoc(
 	request: APIRequestContext,
 	projectId: string,
 	title: string,
-	opts: { folderId?: string; text?: string } = {},
+	opts: { folderId?: string; text?: string; content?: unknown[] } = {},
 ): Promise<string> {
 	const res = await request.post(`${API_URL}/projects/${projectId}/docs`, {
 		data: {
 			title,
-			content: blocks(opts.text ?? `Body of ${title}`),
+			content: opts.content ?? blocks(opts.text ?? `Body of ${title}`),
 			...(opts.folderId ? { folder_id: opts.folderId } : {}),
 		},
 	});
@@ -323,6 +323,67 @@ test.describe("Documentation in Files", () => {
 		const text = await readFile(path, "utf8");
 		expect(text.startsWith("# Charter")).toBe(true);
 		expect(text).toContain("Downloaded body text");
+	});
+
+	test("a pipe in a table cell survives a download and an upload", async ({
+		page,
+		request,
+	}) => {
+		await authRequest(request);
+		const projectId = await createProject(request, uniqueName("tablepipe"));
+		const cell = (text: string) => ({
+			type: "tableCell",
+			props: {},
+			content: [{ type: "text", text, styles: {} }],
+		});
+		const docId = await createDoc(request, projectId, "Flags", {
+			content: [
+				{
+					id: crypto.randomUUID(),
+					type: "table",
+					props: {},
+					content: {
+						type: "tableContent",
+						rows: [{ cells: [cell("read|write"), cell("next column")] }],
+					},
+					children: [],
+				},
+			],
+		});
+
+		await signIn(page);
+		await page.goto(`${BASE_URL}/projects/${projectId}/docs/${docId}`);
+		await expect(breadcrumb(page).getByText("Flags")).toBeVisible();
+		const [download] = await Promise.all([
+			page.waitForEvent("download"),
+			page.getByRole("button", { name: "Download as Markdown" }).click(),
+		]);
+		const { readFile } = await import("node:fs/promises");
+		const text = await readFile(await download.path(), "utf8");
+		expect(text).toContain("| read\\|write | next column |");
+
+		// Upload the same file back under another title.
+		await page.goto(filesUrl(projectId));
+		await openFolder(page, "Documentation");
+		await setUploadFiles(page, [
+			{
+				name: "flags-copy.md",
+				mimeType: "text/markdown",
+				body: text.replace("# Flags", "# Flags copy"),
+			},
+		]);
+		await expect(item(page, "Flags copy.md")).toBeVisible({ timeout: 30_000 });
+		await item(page, "Flags copy.md").dblclick();
+		await expect(page).toHaveURL(EDITOR_URL(projectId));
+		await expect
+			.poll(
+				async () =>
+					(await page.locator(".bn-editor :is(td, th)").allInnerTexts())
+						.map((t) => t.trim())
+						.filter(Boolean),
+				{ timeout: 30_000 },
+			)
+			.toEqual(["read|write", "next column"]);
 	});
 
 	test("the docs editor has a Download as Markdown button", async ({

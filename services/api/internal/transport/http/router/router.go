@@ -956,6 +956,11 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksWrite)).Post("/{taskId}/write-with-ai", deps.Agent.WriteTaskDescriptionWithAI)
 					}
 
+					if deps.Initiative != nil {
+						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead),
+							require.Global(iam.ActionInitiativesRead)).Get("/{taskId}/initiatives", deps.Initiative.ListForTask)
+					}
+
 					// Activities
 					r.Route("/{taskId}/activities", func(r chi.Router) {
 						r.With(require.ProjectEntity("task", "taskId", resTask, iam.ActionTasksRead)).Get("/", deps.Task.ListTaskActivities)

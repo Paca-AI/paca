@@ -34,6 +34,13 @@ Feature: Remote MCP over HTTP
     When a session calls pull_docs
     Then the tool answers with an error saying it is not available remotely
 
+  Scenario: A partially applied automation update skips activation
+    Given an inactive automation
+    When update_automation requests activation with a valid connected graph and one invalid node
+    Then the reply identifies the failed node and says activation was skipped
+    And the valid nodes and edge are saved but the automation stays inactive
+    And a subsequent activation without edits succeeds
+
   Scenario Outline: Unsafe requests are refused before any work is done
     When a client sends <request>
     Then the answer is <status>
@@ -43,6 +50,12 @@ Feature: Remote MCP over HTTP
       | a browser Origin other than the public   | 403    |
       | a query string                           | 400    |
       | a non-initialize message with no session | 400    |
+
+  Scenario: Pause and resume an automation
+    Given a user has created and activated an automation through MCP
+    When the user calls update_automation with status inactive
+    Then get_automation lists it under inactive and no longer under active
+    And the user can resume it by setting status active
 
   Scenario: A key may hold only a limited number of sessions
     Given a key that already holds the allowed number of sessions

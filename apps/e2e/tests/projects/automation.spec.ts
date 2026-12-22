@@ -867,6 +867,44 @@ test.describe("Workflow automation", () => {
 			await expect(page.getByTitle(statusName, { exact: true })).toBeVisible();
 		});
 
+		test("a cron trigger's time zone can be picked from the suggestions", async ({
+			page,
+			request,
+		}) => {
+			const nodeId = await addNode(request, projectId, automationId, {
+				kind: "trigger",
+				type: "cron",
+			});
+			await updateNodeConfig(request, projectId, automationId, nodeId, {
+				cron_expression: "0 10 * * 1",
+			});
+
+			await signIn(page);
+			await openBuilder(page, projectId, automationId, automationName);
+			await page.getByTitle("Cron schedule", { exact: true }).click();
+
+			const zone = page.getByRole("combobox", { name: "Time zone" });
+			await zone.fill("Tbil");
+			await page
+				.getByRole("option", { name: "Asia/Tbilisi", exact: true })
+				.click();
+			await expect(zone).toHaveValue("Asia/Tbilisi");
+			// Typed text is saved too, with Save clicked straight from the field:
+			// an open list hides the page from role queries but not from the mouse.
+			await zone.fill("Etc/GMT+4");
+			await page
+				.getByRole("button", {
+					name: "Save",
+					exact: true,
+					includeHidden: true,
+				})
+				.click();
+
+			await page.reload();
+			await page.getByTitle("Cron schedule", { exact: true }).click();
+			await expect(zone).toHaveValue("Etc/GMT+4");
+		});
+
 		test("removing a node asks for confirmation before deleting it", async ({
 			page,
 			request,

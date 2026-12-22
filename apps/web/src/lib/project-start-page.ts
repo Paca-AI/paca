@@ -3,7 +3,7 @@ import { myPermissionsQueryOptions } from "@/lib/admin-api";
 import { sprintsInfiniteQueryOptions } from "@/lib/interaction-api";
 import { interactionPageAccessFromActions } from "@/lib/interaction-page-access";
 import {
-	myProjectPermissionsQueryOptions,
+	myProjectAccessQueryOptions,
 	projectQueryOptions,
 } from "@/lib/project-api";
 import { type ProjectPage, parseHiddenPages } from "@/lib/project-pages";
@@ -53,7 +53,9 @@ async function readStartPageAccess(
 	try {
 		const [globalActions, projectActions] = await Promise.all([
 			queryClient.ensureQueryData(myPermissionsQueryOptions),
-			queryClient.ensureQueryData(myProjectPermissionsQueryOptions(projectId)),
+			queryClient
+				.ensureQueryData(myProjectAccessQueryOptions(projectId))
+				.then((access) => access.actions),
 		]);
 		const access = interactionPageAccessFromActions(
 			globalActions,

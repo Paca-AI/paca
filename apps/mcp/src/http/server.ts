@@ -52,6 +52,12 @@ interface Session {
 // An initialize request is small; anything bigger is refused before parsing.
 const MAX_INIT_BODY_BYTES = 1024 * 1024;
 
+// Until the API has accepted its credential, an initialize request is anonymous
+// work: a body to parse and a call to the API. These cap how much of it runs at
+// once, in total and for one client address.
+const MAX_PENDING_INITS = 32;
+const MAX_PENDING_INITS_PER_SOURCE = 8;
+
 /**
  * The remote (Streamable HTTP) mode of the Paca MCP server. Each caller
  * authenticates with their own Paca API key, or an OAuth access token from the
@@ -67,6 +73,9 @@ export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 	// Open plus still-opening sessions per key hash, so concurrent
 	// initialize requests can't race past the cap.
 	const openPerKey = new Map<string, number>();
+	// Initialize requests not yet authenticated, per client address.
+	let pendingInits = 0;
+	const pendingPerSource = new Map<string, number>();
 	const log = options.log ?? ((line: string) => console.error(line));
 	const allowedOrigin = options.publicURL
 		? new URL(options.publicURL).origin
@@ -189,16 +198,40 @@ export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 		// No session yet: only an initialize request may open one. Check that
 		// before calling the API or building a server, so a stray request
 		// costs nothing.
-		const body = req.method === "POST" ? await readJson(req) : undefined;
-		if (!isInitializeRequest(body)) {
-			return sendError(res, 400, "Expected an initialize request");
+		const source = clientAddress(req);
+		const fromSource = pendingPerSource.get(source) ?? 0;
+		if (
+			pendingInits >= MAX_PENDING_INITS ||
+			fromSource >= MAX_PENDING_INITS_PER_SOURCE
+		) {
+			res.setHeader("Retry-After", "1");
+			// The body is never read, so the connection cannot be reused.
+			res.setHeader("Connection", "close");
+			return sendError(res, 429, "Too many sessions are being opened");
 		}
-
-		const verdict = await verifyKey(
-			options.baseURL,
-			apiKey,
-			options.verifyTimeoutMs ?? 5000,
-		);
+		pendingInits++;
+		pendingPerSource.set(source, fromSource + 1);
+		const timeoutMs = options.verifyTimeoutMs ?? 5000;
+		let body: unknown;
+		let verdict: Awaited<ReturnType<typeof verifyKey>>;
+		try {
+			// A body sent too slowly would otherwise hold its slot for minutes.
+			const deadline = setTimeout(() => req.destroy(), timeoutMs);
+			try {
+				body = req.method === "POST" ? await readJson(req) : undefined;
+			} finally {
+				clearTimeout(deadline);
+			}
+			if (!isInitializeRequest(body)) {
+				return sendError(res, 400, "Expected an initialize request");
+			}
+			verdict = await verifyKey(options.baseURL, apiKey, timeoutMs);
+		} finally {
+			pendingInits--;
+			const left = (pendingPerSource.get(source) ?? 1) - 1;
+			if (left > 0) pendingPerSource.set(source, left);
+			else pendingPerSource.delete(source);
+		}
 		if (verdict === "invalid") {
 			return authFailed(res, requestId, "rejected by the API");
 		}
@@ -387,6 +420,19 @@ async function verifyKey(
 	} catch {
 		return "unavailable";
 	}
+}
+
+/**
+ * The address the gateway saw. Caddy sets X-Forwarded-For, replacing what an
+ * untrusted client sent, so its last entry is the one to believe.
+ */
+function clientAddress(req: IncomingMessage): string {
+	const header = req.headers["x-forwarded-for"];
+	const forwarded = (Array.isArray(header) ? header.join(",") : header)
+		?.split(",")
+		.pop()
+		?.trim();
+	return forwarded || req.socket.remoteAddress || "";
 }
 
 async function readJson(req: IncomingMessage): Promise<unknown> {

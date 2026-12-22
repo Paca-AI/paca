@@ -2,12 +2,123 @@ package bootstrap
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/messaging"
 )
+
+type fakeConvDirectory struct {
+	convs     map[uuid.UUID]*agentdom.AgentConversation
+	failCalls int
+}
+
+func (f *fakeConvDirectory) ListAllAgents(context.Context, uuid.UUID, agentdom.AgentScope) ([]*agentdom.Agent, error) {
+	return nil, nil
+}
+
+func (f *fakeConvDirectory) FindConversationByID(_ context.Context, id uuid.UUID) (*agentdom.AgentConversation, error) {
+	if c, ok := f.convs[id]; ok {
+		return c, nil
+	}
+	return nil, agentdom.ErrConversationNotFound
+}
+
+func (f *fakeConvDirectory) FailTimedOutConversation(_ context.Context, id uuid.UUID, errorMessage, interruptReason string) (bool, bool, error) {
+	f.failCalls++
+	c := f.convs[id]
+	if c == nil || (c.Status != "running" && c.Status != "queued") {
+		return false, false, nil
+	}
+	wasRunning := c.Status == "running"
+	c.Status = "failed"
+	msg, reason := errorMessage, interruptReason
+	c.ErrorMessage, c.InterruptReason = &msg, &reason
+	return true, wasRunning, nil
+}
+
+func TestGitAgentDirectory_FailTimedOutConversationPublishesAndRetries(t *testing.T) {
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mr.Close()
+	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer client.Close()
+	publisher := messaging.NewPublisher(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctx := t.Context()
+
+	conv := &agentdom.AgentConversation{ID: uuid.New(), ProjectID: uuid.New(), Status: "running"}
+	repo := &fakeConvDirectory{convs: map[uuid.UUID]*agentdom.AgentConversation{conv.ID: conv}}
+	dir := gitAgentDirectory{repo: repo, failer: repo, publisher: publisher}
+
+	sub := client.Subscribe(ctx, events.ChannelRealtime)
+	defer sub.Close()
+	if _, err := sub.Receive(ctx); err != nil {
+		t.Fatalf("subscribe realtime: %v", err)
+	}
+
+	failed, err := dir.FailTimedOutConversation(ctx, conv.ID, "The run timed out.")
+	if err != nil || !failed {
+		t.Fatalf("FailTimedOutConversation = %v, %v; want true, nil", failed, err)
+	}
+	if repo.failCalls != 1 {
+		t.Fatalf("failCalls = %d, want 1", repo.failCalls)
+	}
+	triggers, err := client.XRange(ctx, events.StreamAgentTriggers, "-", "+").Result()
+	if err != nil || len(triggers) != 1 || triggers[0].Values["type"] != events.TopicAgentStop || triggers[0].Values["conversation_id"] != conv.ID.String() {
+		t.Fatalf("trigger stream = %+v, err = %v", triggers, err)
+	}
+	statuses, err := client.XRange(ctx, events.StreamAgentConversationStatus, "-", "+").Result()
+	if err != nil || len(statuses) != 1 || statuses[0].Values["conversation_id"] != conv.ID.String() || statuses[0].Values["status"] != "failed" {
+		t.Fatalf("status stream = %+v, err = %v", statuses, err)
+	}
+	realtimeMsg, err := sub.ReceiveMessage(ctx)
+	if err != nil {
+		t.Fatalf("receive realtime: %v", err)
+	}
+	if !containsAll(realtimeMsg.Payload, events.TopicAgentConversationFailed, conv.ID.String()) {
+		t.Fatalf("realtime payload = %s", realtimeMsg.Payload)
+	}
+
+	// A failed publish is retried by the next router pass without re-failing
+	// the row in the repository.
+	failed, err = dir.FailTimedOutConversation(ctx, conv.ID, "The run timed out.")
+	if err != nil || !failed {
+		t.Fatalf("retry FailTimedOutConversation = %v, %v; want true, nil", failed, err)
+	}
+	if repo.failCalls != 1 {
+		t.Fatalf("retry called repository failer: failCalls = %d, want 1", repo.failCalls)
+	}
+	triggers, _ = client.XRange(ctx, events.StreamAgentTriggers, "-", "+").Result()
+	statuses, _ = client.XRange(ctx, events.StreamAgentConversationStatus, "-", "+").Result()
+	if len(triggers) != 2 || len(statuses) != 2 {
+		t.Fatalf("retry streams = %d triggers, %d statuses; want 2, 2", len(triggers), len(statuses))
+	}
+}
+
+func containsAll(s string, parts ...string) bool {
+	for _, p := range parts {
+		found := false
+		for i := 0; i+len(p) <= len(s); i++ {
+			if s[i:i+len(p)] == p {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
 
 type fakeAgentFinder struct {
 	agents map[uuid.UUID]*agentdom.Agent

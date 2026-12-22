@@ -453,7 +453,7 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, fmt.Errorf("bootstrap: plugin store: %w", err)
 	}
 
-	pluginMigrationRunner := pluginrt.NewMigrationRunner(sqlDB, pluginStore, log)
+	pluginMigrationRunner := pluginrt.NewMigrationRunner(sqlDB, cfg.Database.DSN, pluginStore, log)
 
 	// settingsReader resolves live branding for the paca.settings_get host
 	// function so plugin-rendered content reflects an admin's logo/color
@@ -541,6 +541,7 @@ func New(cfg *config.Config) (*App, error) {
 			"ENCRYPTION_KEY": cfg.Security.EncryptionKey,
 			"PUBLIC_URL":     cfg.Server.PublicURL,
 		},
+		EncryptionKeyPlugins: cfg.Plugins.EncryptionKeyPlugins,
 	}, pluginrt.ResourceLimits{
 		MaxCallDuration:     cfg.Plugins.Limits.MaxCallDuration,
 		MaxMemoryPages:      cfg.Plugins.Limits.MaxMemoryPages,
@@ -658,7 +659,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithPublicURL(cfg.Server.PublicURL).
 		WithWebhookBaseURL(cfg.Server.WebhookPublicURL).
 		WithAgentNamer(gitAgentLookup{repo: agentRepo}).
-		WithAgentDirectory(gitAgentDirectory{repo: agentRepo}).
+		WithAgentDirectory(gitAgentDirectory{repo: agentRepo, failer: agentRepo, publisher: publisher}).
 		WithAutomationEmitter(gitAutomationEmitter{pub: publisher}).
 		WithTaskGitNotifier(func(ctx context.Context, projectID, taskID uuid.UUID) {
 			events.PublishRealtime(ctx, publisher, events.Event{Topic: "git.task.updated", ProjectID: projectID, TaskID: &taskID,
@@ -677,7 +678,7 @@ func New(cfg *config.Config) (*App, error) {
 		}
 	})
 	// Routes webhook events to agent runs and keeps run status current.
-	gitRouter := gitsvc.NewRouter(gitService, gitAgentDirectory{repo: agentRepo}, gitRunStarter{agents: agentService}, gitsvc.RouterOptions{}, log)
+	gitRouter := gitsvc.NewRouter(gitService, gitAgentDirectory{repo: agentRepo, failer: agentRepo, publisher: publisher}, gitRunStarter{agents: agentService}, gitsvc.RouterOptions{}, log)
 	gitHandler := handler.NewGitHandler(gitService).WithAgentLookup(gitAgentLookup{repo: agentRepo}).WithOps(gitService)
 	environmentHandler := handler.NewEnvironmentHandler(environmentService, cfg.AIAgentInternalKey).
 		WithListScoper(authorizer).
@@ -743,6 +744,7 @@ func New(cfg *config.Config) (*App, error) {
 			// WithProjectJevConfigService's doc comment).
 			handler.WithProjectJevConfigService(projectService, encryptor),
 			handler.WithProjectJevPrivateHosts(jevPrivateHosts),
+			handler.WithProjectMemberFinder(projectRepo),
 		),
 		Initiative: handler.NewInitiativeHandler(initiativesvc.New(pgRepo.NewInitiativeRepository(db))).
 			WithListScoper(authorizer),

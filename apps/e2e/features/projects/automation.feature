@@ -239,3 +239,23 @@ Feature: Workflow automation
       Given "E2E_AUTOMATION_GRAPH" has never run
       When the user clicks the "Run history" tab
       Then the run history panel should display the "No runs yet" empty state
+
+  @authenticated
+  Rule: Conditions on a multi-select custom field compare one option
+
+    Background:
+      Given a project has a multi-select custom field "Labels" with the options "api", "web" and "docs"
+      And an active automation runs when a task's status changes to "In Progress"
+      And its condition has a branch "Labels not equals api" that adds the tag "lacks-api"
+      And its condition has a branch "Labels equals api" that adds the tag "has-api"
+
+    Scenario Outline: The branch depends on whether the task has the option
+      Given a task whose "Labels" are "<labels>"
+      When the task's status changes to "In Progress"
+      Then the task should have the tag "<tag>" and no other tag
+
+      Examples:
+        | labels   | tag       |
+        | web, api | has-api   |
+        | api      | has-api   |
+        | web      | lacks-api |

@@ -192,6 +192,11 @@ func (s *Service) RemoveTask(ctx context.Context, id, taskID uuid.UUID) error {
 	return s.repo.RemoveTask(ctx, id, taskID)
 }
 
+// ListForTask returns initiatives linked to this task or a readable ancestor.
+func (s *Service) ListForTask(ctx context.Context, projectID, taskID uuid.UUID) ([]initiativedom.TaskInitiative, error) {
+	return s.repo.ListForTask(ctx, projectID, taskID)
+}
+
 // ListTasks returns one page of the directly linked tasks.
 func (s *Service) ListTasks(ctx context.Context, id uuid.UUID, cursor string, limit int) ([]*initiativedom.LinkedTask, string, error) {
 	after, err := decodeCursor(cursor)

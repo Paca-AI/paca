@@ -3,11 +3,16 @@ package agentsvc
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/Paca-AI/api/internal/apierr"
@@ -16,6 +21,8 @@ import (
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
+	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/messaging"
 )
 
 // ---------------------------------------------------------------------------
@@ -2421,6 +2428,53 @@ func TestStopConversation_Success(t *testing.T) {
 	assert.Equal(t, "stopped", updatedStatus)
 }
 
+func TestStopConversation_PublishesRealtimeStopped(t *testing.T) {
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mr.Close()
+	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer client.Close()
+	publisher := messaging.NewPublisher(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	projectID, conversationID, owner := uuid.New(), uuid.New(), uuid.New()
+	conversation := &agentdom.AgentConversation{
+		ID:             conversationID,
+		ProjectID:      projectID,
+		ActorAccountID: &owner,
+		Status:         "running",
+	}
+	repo := &mockAgentRepo{
+		findConversationByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentConversation, error) {
+			return conversation, nil
+		},
+		updateConversationStatus: func(_ context.Context, _ uuid.UUID, _ string) error {
+			return nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, publisher, &mockPluginRepo{})
+	ctx := context.Background()
+	sub := client.Subscribe(ctx, events.ChannelRealtime)
+	defer sub.Close()
+	if _, err := sub.Receive(ctx); err != nil {
+		t.Fatalf("subscribe realtime: %v", err)
+	}
+
+	if err := svc.StopConversation(ctx, projectID, conversationID, uuid.Nil); err != nil {
+		t.Fatalf("StopConversation: %v", err)
+	}
+	wait, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	msg, err := sub.ReceiveMessage(wait)
+	if err != nil {
+		t.Fatalf("receive realtime: %v", err)
+	}
+	if !strings.Contains(msg.Payload, events.TopicAgentConversationStopped) || !strings.Contains(msg.Payload, conversationID.String()) {
+		t.Fatalf("realtime payload = %s", msg.Payload)
+	}
+}
+
 func TestStopConversation_AlreadyStopped(t *testing.T) {
 	for _, status := range []string{"finished", "stopped", "failed"} {
 		t.Run(status, func(t *testing.T) {
@@ -3941,6 +3995,38 @@ func TestAddMCPServer_ACPAgent_ReturnsError(t *testing.T) {
 	})
 
 	assert.ErrorIs(t, err, agentdom.ErrNotSupportedForACPAgent)
+}
+
+func TestUpdateMCPServer_MaskedValuesKeepStoredOnes(t *testing.T) {
+	agentID, serverID := uuid.New(), uuid.New()
+	server := &agentdom.AgentMCPServer{
+		ID: serverID, AgentID: agentID,
+		Env:     map[string]string{"DSN": "stored-dsn", "GONE": "x"},
+		Headers: map[string]string{"Cookie": "stored-cookie"},
+	}
+	var saved *agentdom.AgentMCPServer
+	repo := &mockAgentRepo{
+		findAgentByID: findAgentByIDReturning(agentdom.AgentTypeLLM),
+		findMCPServerByID: func(context.Context, uuid.UUID) (*agentdom.AgentMCPServer, error) {
+			return server, nil
+		},
+		updateMCPServer: func(_ context.Context, s *agentdom.AgentMCPServer) error {
+			saved = s
+			return nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	_, err := svc.UpdateMCPServer(context.Background(), agentID, serverID, agentdom.UpdateMCPServerInput{
+		Env:     map[string]string{"DSN": agentdom.MaskedValue, "NEW": "added"},
+		Headers: map[string]string{"Cookie": "rotated"},
+	})
+
+	if !assert.NoError(t, err) {
+		return
+	}
+	assert.Equal(t, map[string]string{"DSN": "stored-dsn", "NEW": "added"}, saved.Env)
+	assert.Equal(t, map[string]string{"Cookie": "rotated"}, saved.Headers)
 }
 
 func TestUpdateMCPServer_ACPAgent_ReturnsError(t *testing.T) {

@@ -313,9 +313,8 @@ test.describe("Linked work across projects", () => {
 				.first()
 				.click();
 			const dialog = page.getByRole("dialog");
-			await dialog
-				.getByRole("combobox", { name: "Choose a project" })
-				.selectOption({ label: project });
+			await dialog.getByRole("combobox", { name: "Choose a project" }).click();
+			await page.getByRole("option", { name: project, exact: true }).click();
 			await dialog
 				.getByRole("searchbox", { name: "Search tasks" })
 				.fill(task.title);
@@ -342,6 +341,42 @@ test.describe("Linked work across projects", () => {
 
 		const stored = await getInitiative(request, id);
 		expect(stored.work).toMatchObject({ total: 3, done: 2, partial: false });
+	});
+
+	test("Task details prefer a direct initiative link over an inherited one", async ({
+		page,
+		request,
+	}) => {
+		const inherited = await createInitiative(request, {
+			title: name("PARENT"),
+		});
+		await linkTask(request, inherited, web, epic.id);
+		await linkTask(request, id, web, epic.id);
+		await linkTask(request, id, web, open.id);
+
+		await signIn(page);
+		await page.goto(`${BASE_URL}/projects/${web}/tasks/${open.id}`);
+		const chips = page.getByRole("list", { name: "Initiatives" });
+		await expect(chips.getByRole("link")).toHaveCount(2);
+		const direct = chips.getByRole("link", { name: name("WORK"), exact: true });
+		await expect(direct).toHaveAttribute("href", `/initiatives/${id}`);
+		await expect(
+			chips.getByRole("link", { name: `${name("PARENT")} (Inherited)` }),
+		).toHaveAttribute("href", `/initiatives/${inherited}`);
+
+		const removed = await request.delete(
+			`${API_URL}/initiatives/${id}/tasks/${open.id}`,
+		);
+		expect(removed.status()).toBe(204);
+		await page.reload();
+		await expect(chips.getByRole("link")).toHaveCount(2);
+		await chips
+			.getByRole("link", { name: `${name("WORK")} (Inherited)` })
+			.click();
+		await expect(page).toHaveURL(`${BASE_URL}/initiatives/${id}`);
+		await expect(
+			page.getByRole("heading", { level: 1, name: name("WORK") }),
+		).toBeVisible();
 	});
 
 	test("Unlinking a task and removing a project", async ({ page, request }) => {

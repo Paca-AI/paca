@@ -1422,7 +1422,7 @@ func TestEvaluatePluginConditionAgainstTasks_PayloadIncludesNodeType(t *testing.
 	c.pluginRuntime = runtime
 	node := &automationdom.Node{Type: "com.acme.github.pr_status", Config: json.RawMessage(`{}`)}
 	tasks := []*taskdom.Task{{ID: uuid.New()}}
-	if _, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "any"); err != nil {
+	if _, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "any", nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	var sent struct {
@@ -1433,6 +1433,31 @@ func TestEvaluatePluginConditionAgainstTasks_PayloadIncludesNodeType(t *testing.
 	}
 	if sent.NodeType != node.Type {
 		t.Fatalf("expected node_type %q in the payload dispatched to EvaluateCondition, got %q", node.Type, sent.NodeType)
+	}
+}
+
+func TestEvaluatePluginConditionAgainstTasks_PayloadIncludesEventVars(t *testing.T) {
+	c := newTestConsumer(&fakeTaskUpdater{})
+	runtime := &fakePluginRuntime{
+		conditionPlugin: "core.git",
+		hasCondition:    true,
+		conditionResp:   []byte(`{"matched":true}`),
+	}
+	c.pluginRuntime = runtime
+	node := &automationdom.Node{Type: "git.pr_review_state", Config: json.RawMessage(`{"expected_state":"approved"}`)}
+	tasks := []*taskdom.Task{{ID: uuid.New()}}
+	eventVars := map[string]string{"review_state": "approved", "review_commit_sha": "abc123"}
+	if _, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "any", eventVars); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var sent struct {
+		EventVars map[string]string `json:"event_vars"`
+	}
+	if err := json.Unmarshal(runtime.lastConditionPayload, &sent); err != nil {
+		t.Fatalf("decode payload dispatched to EvaluateCondition: %v", err)
+	}
+	if sent.EventVars["review_state"] != "approved" || sent.EventVars["review_commit_sha"] != "abc123" {
+		t.Fatalf("expected event_vars in payload, got %+v", sent.EventVars)
 	}
 }
 
@@ -1448,7 +1473,7 @@ func TestEvaluatePluginConditionAgainstTasks_EmptyTasksIsFalse(t *testing.T) {
 	c := newTestConsumer(&fakeTaskUpdater{})
 	c.pluginRuntime = &fakePluginRuntime{conditionPlugin: "com.acme.github", hasCondition: true}
 	node := &automationdom.Node{Type: "com.acme.github.pr_status", Config: json.RawMessage(`{}`)}
-	matched, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, nil, "any")
+	matched, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, nil, "any", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1469,7 +1494,7 @@ func TestEvaluatePluginConditionAgainstTasks_AnyModeMatchesOnFirstHit(t *testing
 	}
 	node := &automationdom.Node{Type: "com.acme.github.pr_status", Config: json.RawMessage(`{}`)}
 	tasks := []*taskdom.Task{{ID: uuid.New()}, {ID: uuid.New()}, {ID: uuid.New()}}
-	matched, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "any")
+	matched, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "any", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1490,7 +1515,7 @@ func TestEvaluatePluginConditionAgainstTasks_AllModeRequiresEveryMatch(t *testin
 	}
 	node := &automationdom.Node{Type: "com.acme.github.pr_status", Config: json.RawMessage(`{}`)}
 	tasks := []*taskdom.Task{{ID: uuid.New()}, {ID: uuid.New()}}
-	matched, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "all")
+	matched, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "all", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1508,7 +1533,7 @@ func TestEvaluatePluginConditionAgainstTasks_AllModeTrueWhenEveryTaskMatches(t *
 	}
 	node := &automationdom.Node{Type: "com.acme.github.pr_status", Config: json.RawMessage(`{}`)}
 	tasks := []*taskdom.Task{{ID: uuid.New()}, {ID: uuid.New()}}
-	matched, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "all")
+	matched, _, err := c.evaluatePluginConditionAgainstTasks(context.Background(), uuid.New(), node, tasks, "all", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

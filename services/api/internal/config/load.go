@@ -170,14 +170,27 @@ func Load() (*Config, error) {
 			"config: ADMIN_PASSWORD must be at least %d characters", minPasswordLength))
 	}
 
-	storageAccessKey, err := requireEnv("STORAGE_ACCESS_KEY_ID")
-	if err != nil {
-		errs = append(errs, err)
+	storageProvider := env("STORAGE_PROVIDER", "rustfs")
+	// AWS S3 with no endpoint uses the SDK's regional endpoint, so only
+	// self-hosted stores fall back to the bundled RustFS address.
+	storageEndpoint := os.Getenv("STORAGE_ENDPOINT")
+	if storageEndpoint == "" && storageProvider != "s3" {
+		storageEndpoint = "rustfs:9000"
 	}
-
-	storageSecretKey, err := requireEnv("STORAGE_SECRET_ACCESS_KEY")
-	if err != nil {
-		errs = append(errs, err)
+	storageAccessKey := os.Getenv("STORAGE_ACCESS_KEY_ID")
+	storageSecretKey := os.Getenv("STORAGE_SECRET_ACCESS_KEY")
+	switch {
+	case storageProvider != "s3":
+		// RustFS and other self-hosted stores always need static keys.
+		for _, key := range []string{"STORAGE_ACCESS_KEY_ID", "STORAGE_SECRET_ACCESS_KEY"} {
+			if _, err := requireEnv(key); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	case (storageAccessKey == "") != (storageSecretKey == ""):
+		// Both empty = let the AWS SDK use its default chain (e.g. an IAM role).
+		errs = append(errs, errors.New(
+			"config: STORAGE_ACCESS_KEY_ID and STORAGE_SECRET_ACCESS_KEY must be set together"))
 	}
 
 	storageUseSSL, err := strconv.ParseBool(env("STORAGE_USE_SSL", "false"))
@@ -258,8 +271,8 @@ func Load() (*Config, error) {
 			Password: adminPass,
 		},
 		Storage: StorageConfig{
-			Provider:        env("STORAGE_PROVIDER", "rustfs"),
-			Endpoint:        env("STORAGE_ENDPOINT", "rustfs:9000"),
+			Provider:        storageProvider,
+			Endpoint:        storageEndpoint,
 			PublicURL:       env("STORAGE_PUBLIC_URL", ""),
 			Region:          env("STORAGE_REGION", "us-east-1"),
 			Bucket:          env("STORAGE_BUCKET", "paca"),
@@ -297,7 +310,9 @@ func Load() (*Config, error) {
 			MarketplaceCatalogURL: env("PLUGINS_MARKETPLACE_CATALOG_URL", "https://raw.githubusercontent.com/Paca-AI/paca-plugins/master/catalog/plugins.json"),
 			MarketplaceTimeout:    marketplaceTimeout,
 			FetchPrivateHosts:     parseCommaList(env("PLUGIN_FETCH_PRIVATE_HOSTS", "")),
-			FetchAllowCGNAT:       pluginFetchAllowCGNAT,
+			EncryptionKeyPlugins: parseCommaList(env("PLUGINS_ENCRYPTION_KEY_ALLOWLIST",
+				"com.paca.github,com.paca.gitlab,com.paca.smtp,com.paca.webhook")),
+			FetchAllowCGNAT: pluginFetchAllowCGNAT,
 			Limits: PluginLimitsConfig{
 				MaxCallDuration:     pluginMaxCallDuration,
 				MaxMemoryPages:      pluginMaxMemoryPages,

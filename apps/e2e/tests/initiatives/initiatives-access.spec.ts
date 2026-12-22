@@ -20,7 +20,7 @@ import {
 	RESTRICTED_PASSWORD,
 	signIn,
 } from "../helpers/e2e-api";
-import { allow, asUser, deny, policyOf } from "../helpers/iam";
+import { allow, asUser, deny, policyOf, projectRoleFrom } from "../helpers/iam";
 import {
 	cleanupInitiativesByPrefix,
 	createInitiative,
@@ -218,6 +218,67 @@ test("A Deny on one initiative hides it from the list too", async ({
 			403,
 		);
 	});
+});
+
+test("Task details omit denied initiatives and links through unreadable parents", async ({
+	page,
+	request,
+	playwright,
+}) => {
+	const project = await createProject(request, name("PROJECT"));
+	const parent = await createTaskWith(request, project, {
+		title: name("EPIC"),
+	});
+	const task = await createTaskWith(request, project, {
+		title: name("STORY"),
+		parent_task_id: parent.id,
+	});
+	const visible = await createInitiative(request, { title: name("VISIBLE") });
+	const denied = await createInitiative(request, { title: name("DENIED") });
+	const inherited = await createInitiative(request, {
+		title: name("INHERITED"),
+	});
+	await linkTask(request, visible, project, task.id);
+	await linkTask(request, denied, project, task.id);
+	await linkTask(request, inherited, project, parent.id);
+
+	const user = await userWith(
+		request,
+		playwright,
+		"LIMITED",
+		readAll,
+		deny(["initiatives:read"], [`initiative/${denied}`]),
+	);
+	const role = await projectRoleFrom(
+		request,
+		project,
+		name("TASK_READER"),
+		allow(["projects:read", "tasks:read"], [`project/${project}/*`]),
+		deny(["tasks:read"], [`project/${project}/task/${parent.id}`]),
+	);
+	await addProjectMember(request, project, user.userId, [role]);
+
+	const path = `/projects/${project}/tasks/${task.id}`;
+	await asUser(playwright, user.username, async (api) => {
+		expect(
+			(
+				await api.get(`${API_URL}/projects/${project}/tasks/${parent.id}`)
+			).status(),
+		).toBe(403);
+		expect((await api.get(`${API_URL}/initiatives/${denied}`)).status()).toBe(
+			403,
+		);
+		const response = await api.get(`${API_URL}${path}/initiatives`);
+		expect(response.status()).toBe(200);
+		expect((await response.json()).data.items).toEqual([
+			{ id: visible, title: name("VISIBLE"), inherited: false },
+		]);
+	});
+	await signIn(page, user.username, RESTRICTED_PASSWORD);
+	await page.goto(`${BASE_URL}${path}`);
+	const chips = page.getByRole("list", { name: "Initiatives" });
+	await expect(chips.getByRole("link")).toHaveCount(1);
+	await expect(chips.getByRole("link")).toHaveText(name("VISIBLE"));
 });
 
 test("Invalid values are refused and extreme ones do not break the list", async ({

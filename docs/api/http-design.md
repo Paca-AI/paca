@@ -202,7 +202,7 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `DELETE` | `/api/v1/projects/:projectId/members/:memberId` | Access token (fresh) + `project.members:write` | Remove a member from a project. |
 | `GET` | `/api/v1/projects/:projectId/members/:memberId/roles` | Access token (fresh) + `project.members:read` | The roles a member holds in the project. |
 | `PUT` | `/api/v1/projects/:projectId/members/:memberId/roles` | Access token (fresh) + `roles:assign` on `project/:projectId/role/:roleId` for each role added or removed (no `project.members:write`) | Replace the member's roles in the project with `role_ids`. |
-| `GET` | `/api/v1/projects/:projectId/members/me/permissions` | Access token (fresh) | The caller's effective actions in the project, `{"actions": [...]}`. |
+| `GET` | `/api/v1/projects/:projectId/members/me/permissions` | Access token (fresh) | The caller's effective actions in the project and whether the caller is a member, `{"actions": [...], "member": bool}`. |
 | `POST` | `/api/v1/projects/:projectId/members/me/permissions/check` | Access token (fresh) | Batch access probe for services/realtime. Body `{"checks": [{"action", "resource"}, ...]}` (1-200 pairs, each resource inside the project); returns `{"allowed": [bool, ...]}` in order, judged as the caller by the IAM engine. Gates nothing. |
 | `GET` | `/api/v1/projects/:projectId/roles` | Access token (fresh) + `roles:read` | List the project's own roles (by name) followed by the platform roles already attached inside the project, cursor-paginated like `GET /admin/roles` (`cursor`, `page_size`, `search`, `ids`). |
 | `POST` | `/api/v1/projects/:projectId/roles` | Access token (fresh) + `roles:write` | Create a role owned by the project, from a policy document. |
@@ -666,7 +666,9 @@ All three CSVs are UTF-8 with a BOM (so Excel opens them correctly). Cells begin
 
 #### Markdown conversion
 
-Documents are stored as BlockNote JSON and converted to Markdown by [`github.com/Paca-AI/go-blocknote2md`](https://github.com/Paca-AI/go-blocknote2md), a Go port of BlockNote's own `blocksToMarkdownLossy`. The output is byte-identical to what the editor's "Copy as Markdown" produces, so BlockNote's quirks are intentional: ordinary text is not escaped, bullets use `*`, lists with paragraphs are loose, tables get an empty header row unless they have header rows/columns, image captions become a separate paragraph, and mentions export as their plain name. The library's README describes how that equivalence is verified against the real BlockNote.
+Documents are stored as BlockNote JSON and converted to Markdown by [`github.com/Paca-AI/go-blocknote2md`](https://github.com/Paca-AI/go-blocknote2md), a Go port of BlockNote's own `blocksToMarkdownLossy`. The output is byte-identical to what the editor's "Copy as Markdown" produces, so BlockNote's quirks are intentional: ordinary text is not escaped (except `|` in table cells, see below), bullets use `*`, lists with paragraphs are loose, tables get an empty header row unless they have header rows/columns, image captions become a separate paragraph, and mentions export as their plain name. The library's README describes how that equivalence is verified against the real BlockNote.
+
+The one difference is a `|` in a table cell's text, link text or mention, which is exported as `\|`. BlockNote leaves it bare, which ends the cell: the table gains a column, and importing the file back drops the last one.
 
 The converter is given the app's public URL (`PUBLIC_URL`) so annotation cards export as a working link. Folder and document titles are sanitized into path segments (no separators or `..`) and de-duplicated, so an extracted archive can never write outside its own folder.
 

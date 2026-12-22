@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ProjectMembershipNotice } from "@/components/projects/project-membership-notice";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
 import { Badge } from "@/components/ui/badge";
@@ -54,6 +55,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useGlobalAgentRealtime } from "@/hooks/use-global-agent-realtime";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsNotProjectMember } from "@/hooks/use-project-membership";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { useProjectRealtime } from "@/hooks/use-project-realtime";
 import {
@@ -534,6 +536,9 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 	const isLoading = isPermissionsLoading || isDataLoading;
 	const noPermission =
 		!isPermissionsLoading && (!canRead || (isError && isForbiddenError(error)));
+	// The list also 403s for a caller who holds the permission but no
+	// membership, who must not be told to ask for that permission.
+	const needsMembership = useIsNotProjectMember(projectId) && canRead;
 	// Each conversation's agent is looked up by id as its row renders, rather
 	// than loading every agent up front.
 	const getAgent = useAgentDirectory(projectId);
@@ -664,7 +669,22 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 							ref={scrollContainerRef}
 							className="flex-1 overflow-y-auto p-2 space-y-1.5"
 						>
-							{noPermission ? (
+							{noPermission && projectId && needsMembership ? (
+								// On desktop the composer beside the list already shows
+								// the notice with its link; a phone only has the list.
+								isMobile ? (
+									<ProjectMembershipNotice
+										projectId={projectId}
+										action="chat"
+									/>
+								) : (
+									<NoPermissionState
+										icon={MessageSquare}
+										title={t("membershipNotice.title")}
+										description={t("membershipNotice.chat")}
+									/>
+								)
+							) : noPermission ? (
 								<NoPermissionState
 									icon={MessageSquare}
 									title={t("conversationsPage.list.noPermission.title")}

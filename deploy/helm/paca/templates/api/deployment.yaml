@@ -155,6 +155,8 @@ spec:
               value: {{ .Values.api.plugins.fetchPrivateHosts | quote }}
             - name: PLUGIN_FETCH_ALLOW_CGNAT
               value: {{ .Values.api.plugins.fetchAllowCGNAT | quote }}
+            - name: PLUGINS_ENCRYPTION_KEY_ALLOWLIST
+              value: {{ .Values.api.plugins.encryptionKeyAllowlist | quote }}
             - name: JEV_PRIVATE_HOSTS
               value: {{ .Values.api.jev.privateHosts | quote }}
             {{- if .Values.agentRunner.enabled }}

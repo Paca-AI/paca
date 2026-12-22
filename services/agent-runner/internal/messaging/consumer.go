@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Paca-AI/agent-runner/internal/agent"
@@ -63,6 +64,12 @@ type Consumer struct {
 	// can give them a bounded chance to record how their turn ended (see
 	// WaitForInFlight).
 	inFlight sync.WaitGroup
+	// heartbeat is started for a trigger before the per-conversation lock
+	// and worker semaphore, and stopped after its handler returns. It keeps
+	// a dispatched conversation marked running fresh even while it waits for
+	// capacity or was sitting unread in the stream, so reconciliation never
+	// mistakes an undispatched turn for an orphan.
+	heartbeat func(context.Context, uuid.UUID) func()
 }
 
 // NewConsumer builds a Consumer that reads paca:agent:triggers via a
@@ -85,6 +92,14 @@ func NewConsumer(client *redis.Client, maxConcurrency int, handler Handler, cont
 		sem:            make(chan struct{}, maxConcurrency),
 		convLocks:      convlock.New(),
 	}
+}
+
+// WithHeartbeat registers the conversation heartbeat starter the consumer
+// runs around each trigger (see Consumer.heartbeat). Optional so tests and
+// callers that do not need reconciliation heartbeats keep working unchanged.
+func (c *Consumer) WithHeartbeat(fn func(context.Context, uuid.UUID) func()) *Consumer {
+	c.heartbeat = fn
+	return c
 }
 
 // Run blocks, reading from StreamAgentTriggers until ctx is cancelled.
@@ -268,6 +283,12 @@ func (c *Consumer) processTrigger(ctx context.Context, msg redis.XMessage) {
 		c.ack(ctx, msg)
 		return
 	}
+
+	stopHeartbeat := func() {}
+	if c.heartbeat != nil {
+		stopHeartbeat = c.heartbeat(ctx, trigger.ConversationID)
+	}
+	defer stopHeartbeat()
 
 	// Serializes trigger handling per conversation_id: two triggers for the
 	// same conversation must never run Handler concurrently, or they race

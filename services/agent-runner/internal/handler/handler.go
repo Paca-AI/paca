@@ -53,6 +53,12 @@ const sessionInfoTimeout = 10 * time.Second
 // the long-lived environment container.
 const sessionCloseTimeout = 5 * time.Second
 
+// conversationHeartbeatInterval is how often an executing turn refreshes its
+// conversation row's updated_at. Kept well below cmd/agent-runner's
+// reconcileConversationGrace (5m) so a live environment-backed turn on any
+// replica always stays inside the reconciliation grace window.
+const conversationHeartbeatInterval = time.Minute
+
 // Handler is messaging.Handler and messaging.ControlHandler both — one
 // instance shared across every trigger and control message the process
 // handles. Exported (unlike the "Handler" name might suggest is needed for
@@ -113,6 +119,57 @@ type Handler struct {
 func (h *Handler) resumeLock() *convlock.Locks {
 	h.resumeLocksOnce.Do(func() { h.resumeLocks = convlock.New() })
 	return h.resumeLocks
+}
+
+// StartConversationHeartbeat keeps conversationID's updated_at fresh until
+// the returned stop function is called. The consumer starts it as soon as a
+// trigger is read, before the per-conversation lock or worker semaphore, so a
+// dispatched turn waiting to start is not mistaken for an orphan; the first
+// touch happens immediately, then every conversationHeartbeatInterval. It
+// returns a no-op when ConvRepo is nil, keeping partial test Handlers safe.
+func (h *Handler) StartConversationHeartbeat(ctx context.Context, conversationID uuid.UUID) func() {
+	if h.ConvRepo == nil {
+		return func() {}
+	}
+	if err := h.ConvRepo.TouchRunningConversation(ctx, conversationID); err != nil && h.Log != nil {
+		h.Log.Warn("agent-runner: failed to heartbeat running conversation",
+			"conversation_id", conversationID, "error", err)
+	}
+	hbCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runConversationHeartbeat(hbCtx, conversationHeartbeatInterval, func(touchCtx context.Context) error {
+			return h.ConvRepo.TouchRunningConversation(touchCtx, conversationID)
+		}, func(err error) {
+			if h.Log != nil {
+				h.Log.Warn("agent-runner: failed to heartbeat running conversation",
+					"conversation_id", conversationID, "error", err)
+			}
+		})
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
+// runConversationHeartbeat calls touch every interval until ctx is done.
+// Split from Handler so the timer/cancellation loop is unit-testable without
+// a database.
+func runConversationHeartbeat(ctx context.Context, interval time.Duration, touch func(context.Context) error, onErr func(error)) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := touch(ctx); err != nil && ctx.Err() == nil && onErr != nil {
+				onErr(err)
+			}
+		}
+	}
 }
 
 // Handle runs one conversation turn for trigger, dispatching to the ACP
@@ -535,11 +592,13 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 			}
 
 			h.tearDownSandbox(ctx, trigger, result)
-			if err := h.ConvRepo.UpdateStatus(ctx, trigger.ConversationID, "stopped", nil); err != nil {
+			stopped, err := h.ConvRepo.StopRunningConversation(ctx, trigger.ConversationID)
+			if err != nil {
 				h.Log.Warn("agent-runner: failed to record stopped status",
 					"conversation_id", trigger.ConversationID, "error", err)
+			} else if stopped {
+				h.publishTerminalStatus(ctx, trigger.ProjectID, trigger.ConversationID, trigger.ActorAccountID, "stopped", "agent.conversation.stopped")
 			}
-			h.publishTerminalStatus(ctx, trigger.ProjectID, trigger.ConversationID, trigger.ActorAccountID, "stopped", "agent.conversation.stopped")
 			h.Log.Info("agent-runner: conversation stopped",
 				"conversation_id", trigger.ConversationID)
 			return nil

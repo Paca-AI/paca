@@ -157,21 +157,12 @@ export class PacaAPIAutomationClient {
 		);
 	}
 
-	async archiveAutomation(
+	async deactivateAutomation(
 		projectId: string,
 		automationId: string,
 	): Promise<Automation> {
 		return this.post(
-			`/api/v1/projects/${projectId}/automations/${automationId}/archive`,
-		);
-	}
-
-	async revertAutomationToDraft(
-		projectId: string,
-		automationId: string,
-	): Promise<Automation> {
-		return this.post(
-			`/api/v1/projects/${projectId}/automations/${automationId}/revert-to-draft`,
+			`/api/v1/projects/${projectId}/automations/${automationId}/deactivate`,
 		);
 	}
 

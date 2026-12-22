@@ -165,6 +165,75 @@ describe("handleTaskTool – list_tasks", () => {
 		);
 	});
 
+	it("passes the date, multi-ID, tag and story-point filters", async () => {
+		const client = makeApiClient();
+		const filters = {
+			statusIds: ["st1", "st2"],
+			assigneeIds: ["m1"],
+			tags: ["backend"],
+			dueDateBefore: "2026-12-31",
+			dueDateAfter: "2026-12-01",
+			startDateBefore: "2026-11-30",
+			startDateAfter: "2026-11-01",
+			storyPointsMin: 0,
+			storyPointsMax: 5,
+		};
+		await handleTaskTool("list_tasks", { projectId: "p1", ...filters }, client);
+		expect(client.listTasks).toHaveBeenCalledWith(
+			"p1",
+			expect.objectContaining(filters),
+		);
+	});
+
+	it("passes assigneeId null to list unassigned tasks", async () => {
+		const client = makeApiClient();
+		await handleTaskTool(
+			"list_tasks",
+			{ projectId: "p1", assigneeId: null },
+			client,
+		);
+		expect(client.listTasks).toHaveBeenCalledWith(
+			"p1",
+			expect.objectContaining({ assigneeId: null }),
+		);
+	});
+
+	it.each([
+		"2026-12-31T00:00:00Z",
+		"2026-2-3",
+		"2026-02-30",
+	])("rejects the date %s before calling the API", async (date) => {
+		const client = makeApiClient();
+		await expect(
+			handleTaskTool(
+				"list_tasks",
+				{ projectId: "p1", dueDateBefore: date },
+				client,
+			),
+		).rejects.toThrow(/YYYY-MM-DD/);
+		expect(client.listTasks).not.toHaveBeenCalled();
+	});
+
+	it("advertises the new filters in the list_tasks schema", () => {
+		const listTasks = getTaskTools().find((t) => t.name === "list_tasks");
+		const props = listTasks?.inputSchema.properties as any;
+		for (const name of [
+			"statusIds",
+			"assigneeIds",
+			"tags",
+			"dueDateBefore",
+			"dueDateAfter",
+			"startDateBefore",
+			"startDateAfter",
+			"storyPointsMin",
+			"storyPointsMax",
+		]) {
+			expect(props[name], name).toBeDefined();
+		}
+		expect(props.assigneeId.type).toEqual(["string", "null"]);
+		expect(props.dueDateBefore.pattern).toBe("^\\d{4}-\\d{2}-\\d{2}$");
+	});
+
 	it("includes task count in response", async () => {
 		const result = await handleTaskTool(
 			"list_tasks",

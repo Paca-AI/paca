@@ -231,6 +231,13 @@ func InitiativeFromEntity(in *initiativedom.Initiative, work initiativedom.Work)
 	return out
 }
 
+// TaskInitiativeResponse is a link on the task detail page.
+type TaskInitiativeResponse struct {
+	ID        uuid.UUID `json:"id"`
+	Title     string    `json:"title"`
+	Inherited bool      `json:"inherited"`
+}
+
 // InitiativeTaskResponse is a directly linked task: the full task, its key,
 // and the progress of the leaf tasks under it.
 type InitiativeTaskResponse struct {

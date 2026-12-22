@@ -35,6 +35,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { SuggestionInput } from "@/components/ui/suggestion-input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useTaskPickerSearch } from "@/hooks/use-task-picker-search";
@@ -1371,21 +1372,17 @@ function TriggerConfigForm({
 					<Label htmlFor="cron-timezone">
 						{t("automation.nodeConfig.trigger.cronTimezoneLabel")}
 					</Label>
-					<Input
+					<SuggestionInput
 						id="cron-timezone"
-						list="cron-timezone-options"
+						suggestions={TIME_ZONES}
 						value={cronTimezone}
-						onChange={(e) => setCronTimezone(e.target.value)}
+						onValueChange={setCronTimezone}
 						placeholder={t(
 							"automation.nodeConfig.trigger.cronTimezonePlaceholder",
 						)}
 						disabled={!canEdit}
+						className="w-full"
 					/>
-					<datalist id="cron-timezone-options">
-						{TIME_ZONES.map((zone) => (
-							<option key={zone} value={zone} />
-						))}
-					</datalist>
 					<p className="text-xs text-muted-foreground">
 						{t("automation.nodeConfig.trigger.cronTimezoneHint")}
 					</p>

@@ -824,9 +824,10 @@ func TestEntityRoutesHonourPerEntityPolicy(t *testing.T) {
 			allow(entityActions, "project/"+project+"/"+c.kind+"/*"),
 			deny(entityActions, "project/"+project+"/"+c.kind+"/"+blocked),
 		),
-			// A few entity routes (an agent's Git identity) also need a
-			// workspace-level action; the entity policy is what varies here.
+			// Grant the extra workspace actions for an agent's Git identity
+			// and a task's initiatives. Only the entity policy varies here.
 			platformRole(allow([]string{"git.identities:manage"}, "git_identity/*")),
+			platformRole(allow([]string{"initiatives:read"}, "initiative/*")),
 		}
 		grants = append(grants, projectRole(project, allow([]string{"git:read", "git:write"}, "project/"+project)))
 		routes := walkGates(t, coverageDeps(newTestIAM(&iamUserStore{grants: grants})))

@@ -1,4 +1,5 @@
-# Requires testing evidence in the pull request description.
+# Requires testing evidence in the pull request description, including an image
+# or video for UI changes.
 # Separate from ci.yml so editing the description doesn't rerun all of CI.
 name: pr-evidence
 
@@ -8,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: pr-evidence-${{ github.event.pull_request.number }}
@@ -25,6 +27,17 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
+
+      - name: List changed files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo 'CHANGED_FILES<<END_OF_FILES'
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename'
+            echo 'END_OF_FILES'
+          } >> "$GITHUB_ENV"
 
       - name: Check the description
         env:

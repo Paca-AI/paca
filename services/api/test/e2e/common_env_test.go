@@ -124,6 +124,7 @@ type e2eEnv struct {
 	activitySvc    *tasksvc.ActivitySvc
 	redisClient    *redis.Client // shared Valkey client, for per-test worker/consumer wiring
 	db             *sqlx.DB      // raw connection for per-test service wiring
+	pgDSN          string        // of db
 }
 
 func newE2EEnv(t *testing.T) *e2eEnv {
@@ -396,6 +397,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		agentSvc:       agentService,
 		activitySvc:    activityService,
 		redisClient:    redisClient,
+		pgDSN:          pgDSN,
 		db:             db,
 	}
 }

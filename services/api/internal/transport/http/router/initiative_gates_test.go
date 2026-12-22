@@ -26,6 +26,8 @@ func TestInitiativeLinkGates(t *testing.T) {
 	link := "/api/v1/initiatives/" + initiative + "/projects/" + project + "/tasks/" + task
 	linkProject := "/api/v1/initiatives/" + initiative + "/projects/" + project
 	unlink := "/api/v1/initiatives/" + initiative + "/tasks/" + task
+	forTask := "/api/v1/projects/" + project + "/tasks/" + task + "/initiatives"
+	one := platformRole(allow([]string{"initiatives:read"}, "initiative/"+initiative))
 
 	cases := []struct {
 		name         string
@@ -43,6 +45,11 @@ func TestInitiativeLinkGates(t *testing.T) {
 		{"reader cannot unlink", []iam.Grant{reader}, http.MethodDelete, unlink, http.StatusForbidden},
 		{"project roles cannot grant initiatives", []iam.Grant{projectRole(project, allow([]string{"*"}, "project/"+project+"/*"))}, http.MethodGet, "/api/v1/initiatives", http.StatusForbidden},
 		{"reader lists", []iam.Grant{reader}, http.MethodGet, "/api/v1/initiatives", http.StatusNoContent},
+		{"reader sees a task's initiatives", []iam.Grant{reader, member}, http.MethodGet, forTask, http.StatusNoContent},
+		{"task access alone", []iam.Grant{member}, http.MethodGet, forTask, http.StatusForbidden},
+		{"one initiative grant cannot list", []iam.Grant{one, member}, http.MethodGet, forTask, http.StatusForbidden},
+		{"initiative access alone", []iam.Grant{reader}, http.MethodGet, forTask, http.StatusForbidden},
+		{"reader denied that task", []iam.Grant{reader, hidden}, http.MethodGet, forTask, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		routes := walkGates(t, coverageDeps(newTestIAM(&iamUserStore{grants: c.grants})))

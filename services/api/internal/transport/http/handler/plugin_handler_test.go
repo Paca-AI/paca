@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -373,5 +374,64 @@ func TestProxyRequest_StripsPacaSessionJWTOnPublicRoute(t *testing.T) {
 	r.ServeHTTP(w2, req2)
 	if w2.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("expected third-party JWT preserved in plugin envelope (tripping 413), got %d: %s", w2.Code, w2.Body.String())
+	}
+}
+
+// TestInstallMarketplacePlugin_AlreadyInstalled_KeepsFiles covers #987: a
+// second install request for a plugin that is already installed used to
+// overwrite its files, fail on the unique plugin name, and then delete every
+// file of the installed plugin in its cleanup step. It must now be refused
+// before anything is downloaded or deleted.
+func TestInstallMarketplacePlugin_AlreadyInstalled_KeepsFiles(t *testing.T) {
+	const name = "com.paca.time-logging"
+	roots := t.TempDir()
+	cfg := pluginrt.StoreConfig{
+		Store:       "local",
+		WASMDir:     roots + "/backend",
+		FrontendDir: roots + "/frontend",
+		MCPDir:      roots + "/mcp",
+		SkillsDir:   roots + "/skills",
+	}
+	entry := cfg.FrontendDir + "/" + name + "/assets/remoteEntry.js"
+	if err := os.MkdirAll(cfg.FrontendDir+"/"+name+"/assets", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(entry, []byte("export {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store, err := pluginrt.NewStore(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	installCalled := false
+	svc := &mockPluginSvc{
+		listPlugins: func(context.Context) ([]*plugindom.Plugin, error) {
+			return []*plugindom.Plugin{{ID: uuid.New(), Name: name, Version: "0.2.5"}}, nil
+		},
+		install: func(context.Context, plugindom.InstallInput) (*plugindom.Plugin, error) {
+			installCalled = true
+			return nil, plugindom.ErrNameTaken
+		},
+	}
+	h := handler.NewPluginHandler(svc, nil, nil).WithMarketplace(
+		// Never reached: the request must be refused before the catalog lookup.
+		pluginrt.NewMarketplaceClient("https://marketplace.invalid/catalog.json", time.Second),
+		pluginrt.NewInstaller(store, nil, nil),
+		nil,
+	)
+	r := chi.NewRouter()
+	r.Post("/admin/plugins/marketplace/install", h.InstallMarketplacePlugin)
+
+	w := doPluginRequest(t, r, http.MethodPost, "/admin/plugins/marketplace/install", map[string]any{"name": name})
+
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "PLUGIN_NAME_TAKEN") {
+		t.Fatalf("want 409 PLUGIN_NAME_TAKEN, got %d: %s", w.Code, w.Body.String())
+	}
+	if installCalled {
+		t.Error("InstallPlugin must not be called for an installed plugin")
+	}
+	if _, err := os.Stat(entry); err != nil {
+		t.Errorf("installed plugin's frontend files were removed: %v", err)
 	}
 }

@@ -45,6 +45,12 @@ func (s *scopeRecordingInitiativeSvc) ListTasks(ctx context.Context, _ uuid.UUID
 	return nil, "", nil
 }
 
+func (s *scopeRecordingInitiativeSvc) ListForTask(ctx context.Context, _, _ uuid.UUID) ([]initiativedom.TaskInitiative, error) {
+	s.listScope, s.hasList = iam.ScopeFrom(ctx, "initiative")
+	s.taskScopes, s.hasTaskScopes = iam.ProjectScopesFrom(ctx, "task")
+	return nil, nil
+}
+
 type fakeInitiativeScoper struct {
 	fakeScoper
 	platform *iam.Node
@@ -59,9 +65,32 @@ func serveInitiatives(h *handler.InitiativeHandler, target string) *httptest.Res
 	r.Use(claimsMiddleware(uuid.NewString()))
 	r.Get("/initiatives", h.List)
 	r.Get("/initiatives/{initiativeId}/tasks", h.ListTasks)
+	r.Get("/projects/{projectId}/tasks/{taskId}/initiatives", h.ListForTask)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil))
 	return rec
+}
+
+func TestInitiativeHandler_TaskInitiativeScopes(t *testing.T) {
+	project := uuid.NewString()
+	path := "/projects/" + project + "/tasks/" + uuid.NewString() + "/initiatives"
+	svc := &scopeRecordingInitiativeSvc{}
+	h := handler.NewInitiativeHandler(svc)
+	if rec := serveInitiatives(h, path); rec.Code != http.StatusOK {
+		t.Fatalf("without scoper: %d %s", rec.Code, rec.Body)
+	}
+	if !svc.hasList || !svc.listScope.DeniesAll() || !svc.hasTaskScopes || len(svc.taskScopes) != 0 {
+		t.Fatal("missing scoper must deny both lists")
+	}
+
+	onlyOne := &iam.Node{Kind: iam.NodeCond, Key: "resource.id", Op: "In", Values: iam.ValueList{uuid.NewString()}}
+	h.WithListScoper(&fakeInitiativeScoper{fakeScoper: fakeScoper{node: iam.True()}, platform: onlyOne})
+	if rec := serveInitiatives(h, path); rec.Code != http.StatusOK {
+		t.Fatalf("with scoper: %d %s", rec.Code, rec.Body)
+	}
+	if svc.listScope != onlyOne || len(svc.taskScopes) != 1 || svc.taskScopes[project] != iam.True() {
+		t.Fatalf("initiative scope %v, task scopes %v", svc.listScope, svc.taskScopes)
+	}
 }
 
 func TestInitiativeHandler_AttachesScopes(t *testing.T) {

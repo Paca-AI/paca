@@ -604,7 +604,13 @@ export async function createProjectAgent(
 	projectId: string,
 	name: string,
 	kind: "llm" | "acp" = "llm",
-	opts: { llmProvider?: string; llmModel?: string; acpProvider?: string } = {},
+	opts: {
+		llmProvider?: string;
+		llmModel?: string;
+		acpProvider?: string;
+		/** The agent's one project role; the project's Admin when omitted. */
+		roleId?: string;
+	} = {},
 ): Promise<SeededAgent> {
 	const response = await request.post(
 		`${API_URL}/projects/${projectId}/agents`,
@@ -612,7 +618,9 @@ export async function createProjectAgent(
 			data: {
 				name,
 				handle: uniqueHandleFor(name),
-				role_ids: [await firstProjectRoleId(request, projectId)],
+				role_ids: [
+					opts.roleId ?? (await firstProjectRoleId(request, projectId)),
+				],
 				...agentTypeFields(kind, opts),
 			},
 		},

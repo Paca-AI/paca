@@ -35,4 +35,9 @@ Feature: Who may see and change initiatives
 
   Scenario: With every linked project hidden, nothing about the work is shown
 
+  Scenario: Task details omit denied initiatives and links through unreadable parents
+    Given a viewer can read a task and only one of its two direct initiatives
+    And another initiative links its parent which the viewer cannot read
+    Then the task endpoint and the page show only the readable direct link
+
   Scenario: A project role cannot grant initiatives
