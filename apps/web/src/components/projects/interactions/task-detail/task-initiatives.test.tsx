@@ -74,6 +74,18 @@ describe("TaskInitiatives", () => {
 		expect(get).not.toHaveBeenCalled();
 	});
 
+	it("hides previously loaded links when a refresh is denied", async () => {
+		const client = new QueryClient();
+		const { container } = render(view(client));
+		await screen.findByRole("link", { name: "Delivery estimates" });
+
+		get.mockRejectedValueOnce(new Error("Forbidden"));
+		await client.invalidateQueries({
+			queryKey: taskInitiativesQueryOptions("p", "t").queryKey,
+		});
+		await waitFor(() => expect(container).toBeEmptyDOMElement());
+	});
+
 	it("drops the old links when switching to an unlinked task", async () => {
 		const client = new QueryClient();
 		const { container, rerender } = render(view(client));
