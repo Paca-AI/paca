@@ -104,9 +104,20 @@ This applies to every contributor, whether the code was written by hand or by an
 - Run the lint and test commands for each folder you changed. [AGENTS.md](AGENTS.md) lists them.
 - Exercise the change in the running app.
 - Fill in the pull request template: the commands you ran with their output, how you verified the change, and what you did not test.
-- For a bug fix, add a test that fails without the fix. For a UI change, add screenshots or a recording.
+- For a bug fix, add a test that fails without the fix. For a UI/UX change, [include an image or video](#screenshots-or-video-for-uiux-changes).
 
-Two checks must pass before a pull request can be merged: `ci-gate` (lint, build and tests) and `pr-evidence` (the description has the testing sections). Pull requests without real testing evidence, or that report tests that were not run, may be closed without review.
+Two checks must pass before a pull request can be merged: `ci-gate` (lint, build and tests) and `pr-evidence` (the description has the testing sections, and an image or video for UI/UX changes). Pull requests without real testing evidence, or that report tests that were not run, may be closed without review.
+
+## Screenshots or Video for UI/UX Changes
+
+Every pull request that changes what users see or how they interact with it must include an image or video in its description.
+
+- Capture it from the running app with your change applied.
+- Show before and after when you change something that already exists.
+- Use a video for interactions, animation or multi-step flows.
+- Don't include secrets or real people's data.
+
+`pr-evidence` asks for this when a pull request changes `.tsx`, `.css`, `.html` or English locale files in `apps/web` or `apps/extension`. If such a change has no visible effect (a refactor, for example), write `None: <reason>` under "Screenshots or video".
 
 ## Pull Request Checklist
 
@@ -114,6 +125,7 @@ Two checks must pass before a pull request can be merged: `ci-gate` (lint, build
 - Tests are added or updated for changed behaviour, including [e2e tests](#end-to-end-tests) for features and bug fixes.
 - Related e2e tests pass locally.
 - Related documentation is updated.
+- UI/UX changes include an image or video.
 - New decisions or non-obvious tradeoffs are explained clearly.
 
 ## Discussion Areas
