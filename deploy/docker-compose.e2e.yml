@@ -167,7 +167,7 @@ services:
       SERVER_PORT: "9090"
       JSON_CONFIG: '{"interactiveLogin": true}'
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
 
   # Remote MCP (apps/e2e/tests/mcp/remote-mcp.spec.ts). The gateway routes /mcp
   # here (MCP_REMOTE=on below). The specs sign in with user API keys
@@ -192,7 +192,7 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "127.0.0.1:80:80"
     environment:
       # Routes /mcp to the mcp-http service above.
       MCP_REMOTE: "on"
