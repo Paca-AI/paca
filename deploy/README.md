@@ -324,6 +324,12 @@ Plugins can't reach private addresses by default. To connect one to a service on
 The Jev client (autofill, auto-assign, automations, and the config test) has the same guard: a project's Jev base URL can't point at a private address. If you host a Jev-compatible gateway on your LAN, VPN or inside the cluster's network, set `JEV_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames. On Helm, set `api.jev.privateHosts`. Every other private address stays blocked; only list hosts whose exposure to project admins is acceptable, since any project's Jev base URL can then name them — requests still carry the project's own API key.
 ### Upgrading to a new version
 
+The production Compose file has no default database or object store
+credentials: set `POSTGRES_PASSWORD` (not needed with `DATABASE_URL`),
+`STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` in `.env`.
+`upgrade.sh` fills in missing ones. A database created with the old default keeps
+the password `changeme` until you rotate it; the script warns about this.
+
 **Recommended: upgrade script.** From the directory where your `docker-compose.yml` and
 `.env` live, run the same upgrade script published with each release. It backs up
 `docker-compose.yml`, `caddy/Caddyfile`, and `.env` before overwriting them, refreshes

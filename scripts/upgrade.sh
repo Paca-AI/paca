@@ -744,6 +744,37 @@ if [[ -z "$(get_env_var .env VALKEY_PASSWORD)" ]]; then
     info "Added VALKEY_PASSWORD to .env (the bundled Valkey now requires a password)."
 fi
 
+# The compose file no longer falls back to known database or object store
+# credentials. An existing database volume keeps the password it was created
+# with, so an install that relied on the old default has to keep it until the
+# operator rotates it: a new value in .env alone would lock the API out.
+if [[ -z "$(get_env_var .env DATABASE_URL)" ]]; then
+    if [[ -z "$(get_env_var .env POSTGRES_PASSWORD)" ]]; then
+        backup_env_once
+        set_env_var .env POSTGRES_PASSWORD "changeme"
+    fi
+    if [[ "$(get_env_var .env POSTGRES_PASSWORD)" == "changeme" ]]; then
+        warn "Your database still uses the publicly known password 'changeme'. Change it: run ALTER USER for the database user in psql, then set POSTGRES_PASSWORD in .env to the same value and restart."
+    fi
+elif [[ -z "$(get_env_var .env POSTGRES_PASSWORD)" ]]; then
+    backup_env_once
+    set_env_var .env POSTGRES_PASSWORD "not-used-external-db"
+fi
+
+# RustFS reads its credentials from the environment at start, so unlike the
+# database password they can be replaced outright.
+if [[ "$(get_env_var .env STORAGE_PROVIDER)" != "s3" && "$KEEP_MINIO" != "yes" ]]; then
+    for _key in STORAGE_ACCESS_KEY_ID STORAGE_SECRET_ACCESS_KEY; do
+        case "$(get_env_var .env "$_key")" in
+            ""|rustfsadmin)
+                backup_env_once
+                set_env_var .env "$_key" "$(rand_hex 32)"
+                info "Generated a random ${_key} in .env (the bundled RustFS no longer has a default)."
+                ;;
+        esac
+    done
+fi
+
 # Which optional services should stay scaled to 0 on this upgrade, so you
 # don't have to remember and re-pass the same --scale flags you used at
 # install time on every single upgrade. Anything not covered below (a custom

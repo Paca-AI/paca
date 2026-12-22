@@ -236,6 +236,27 @@ class ExternalValkeyTests(unittest.TestCase):
             self.assertNotIn(EXTERNAL_URL, output)
             self.assert_config(EXTERNAL_URL, external=True)
 
+    def test_upgrade_backfills_missing_database_and_storage_credentials(self):
+        self.run_script("install.sh")
+        env_file = self.install_dir / ".env"
+        names = ("POSTGRES_PASSWORD", "STORAGE_ACCESS_KEY_ID", "STORAGE_SECRET_ACCESS_KEY")
+        env_file.write_text(
+            "".join(
+                line + "\n"
+                for line in env_file.read_text().splitlines()
+                if not line.startswith(names)
+            )
+        )
+        output = self.run_script("upgrade.sh")
+        values = dict(
+            line.split("=", 1) for line in env_file.read_text().splitlines() if "=" in line
+        )
+        # The existing database volume still has the old default password.
+        self.assertEqual(values["POSTGRES_PASSWORD"].strip("'\""), "changeme")
+        self.assertIn("publicly known password", output)
+        for name in names[1:]:
+            self.assertGreaterEqual(len(values[name].strip("'\"")), 32, name)
+
     def test_upgrade_accepts_an_existing_unquoted_url(self):
         self.run_script("install.sh")
         url = "redis://cache.example.test:6379/3"

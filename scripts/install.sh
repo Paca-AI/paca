@@ -673,7 +673,7 @@ if [[ "$DB_CHOICE" == *"External"* ]]; then
     if [[ -z "$DATABASE_URL_OVERRIDE" || "$DATABASE_URL_OVERRIDE" == "postgres://user:pass@host:5432/dbname" ]]; then
         die "External PostgreSQL selected but no real DATABASE_URL was given. Set the DATABASE_URL env var or rerun interactively and type a real connection string."
     fi
-    # Set a placeholder so the compose's ${POSTGRES_PASSWORD:-changeme} default doesn't matter.
+    # Set a placeholder so the compose file's required POSTGRES_PASSWORD is satisfied.
     POSTGRES_PASSWORD_VALUE="not-used-external-db"
     info "External PostgreSQL will be used."
 else
