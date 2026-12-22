@@ -121,6 +121,11 @@ const (
 	TopicNotificationMentioned                = "notification.mentioned"
 	TopicNotificationDocMentioned             = "notification.doc_mentioned"
 	TopicNotificationTaskDescriptionMentioned = "notification.task_description_mentioned"
+	// TopicNotificationQuestion fires when an agent asks the owner of a
+	// conversation a question; TopicNotificationAutomation when an automation's
+	// notify action messages a member. Both also carry the text as message.
+	TopicNotificationQuestion   = "notification.question"
+	TopicNotificationAutomation = "notification.automation"
 
 	// --- Task events --------------------------------------------------------
 	TopicTaskCreated = "task.created"

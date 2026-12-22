@@ -18,9 +18,8 @@ import (
 	"github.com/Paca-AI/api/internal/events"
 )
 
-// userLookup resolves a recipient's name/email for the notification.assigned/
-// notification.mentioned/notification.doc_mentioned/
-// notification.task_description_mentioned plugin-event payloads —
+// userLookup resolves a recipient's name/email for the plugin-event payloads
+// (events.TopicNotificationAssigned and the topics next to it) —
 // ProjectMember doesn't carry email, and a subscribing plugin has no direct
 // DB access to resolve it itself.
 type userLookup interface {
@@ -40,8 +39,8 @@ type memberLookup interface {
 }
 
 // taskLookup resolves a task's title for the entity_title field of the
-// notification.{assigned,mentioned,task_description_mentioned} plugin-event
-// payloads, so a subscribing plugin (e.g. an email sender) can name the task
+// notification.{assigned,mentioned,task_description_mentioned,automation}
+// plugin-event payloads, so a subscribing plugin (e.g. an email sender) can name the task
 // a notification is about instead of only linking to it. Deliberately a
 // title-only read, not FindTaskByID, so this doesn't pull the full task row
 // (description JSONB + assignees) on the synchronous comment/update path.
@@ -83,13 +82,12 @@ func New(repo notificationdom.Repository, memberRepo memberLookup, publisher eve
 	return &Svc{repo: repo, memberRepo: memberRepo, publisher: publisher}
 }
 
-// WithEventPublishing configures publishing notification.assigned/
-// notification.mentioned/notification.doc_mentioned/
-// notification.task_description_mentioned events to the plugin event stream
+// WithEventPublishing configures publishing the plugin-stream notification
+// events (events.TopicNotificationAssigned and the topics next to it)
 // alongside this service's existing in-app notification — what, if
 // anything, a subscribing plugin does with them is up to the plugin.
 // publicURL is the workspace's public base URL, used to build a direct link
-// to the task/document. When userRepo is nil, the plugin event is skipped —
+// to the task/document/conversation. When userRepo is nil, the plugin event is skipped —
 // the in-app notification is unaffected.
 func (s *Svc) WithEventPublishing(userRepo userLookup, publicURL string) *Svc {
 	s.userRepo = userRepo
@@ -118,10 +116,15 @@ func (s *Svc) WithTitleLookup(taskRepo taskLookup, docRepo docLookup) *Svc {
 // errors are swallowed, matching publishCreated's existing convention,
 // since the in-app notification (already created by the caller, where one
 // exists) is this service's primary responsibility.
-// entityTitle is the title of the task or document the notification is about
-// (resolved via WithTitleLookup); it may be empty when no lookup is configured
-// or the entity can't be loaded, and a subscribing plugin must tolerate that.
-func (s *Svc) publishNotificationEvent(ctx context.Context, topic string, recipientAccountID uuid.UUID, actorName, linkURL, entityTitle string) {
+// entityTitle is the title of the task, document or conversation the
+// notification is about (tasks and documents are resolved via
+// WithTitleLookup); it may be empty when no lookup is configured, the entity
+// can't be loaded or it has no title yet, and a subscribing plugin must
+// tolerate that.
+// message is the notification's own text, for the kinds that have one (an
+// automation's message, an agent's question); the payload has no message key
+// when it is empty.
+func (s *Svc) publishNotificationEvent(ctx context.Context, topic string, recipientAccountID uuid.UUID, actorName, linkURL, entityTitle, message string) {
 	if s.publisher == nil || s.userRepo == nil {
 		return
 	}
@@ -142,6 +145,9 @@ func (s *Svc) publishNotificationEvent(ctx context.Context, topic string, recipi
 		"actor_name":           actorName,
 		"link_url":             linkURL,
 		"entity_title":         entityTitle,
+	}
+	if message != "" {
+		payload["message"] = message
 	}
 	if err := s.publisher.Append(ctx, events.StreamPluginEvents, topic, payload); err != nil {
 		slog.WarnContext(ctx, "notification plugin event not published", "topic", topic, "recipient_account_id", recipientAccountID, "error", err)
@@ -196,6 +202,16 @@ func (s *Svc) taskURL(projectID, taskID uuid.UUID) string {
 // docURL builds a direct link to a document.
 func (s *Svc) docURL(projectID, docID uuid.UUID) string {
 	return fmt.Sprintf("%s/projects/%s/docs/%s", strings.TrimRight(s.publicURL, "/"), projectID, docID)
+}
+
+// conversationURL builds a direct link to an agent conversation. A global-chat
+// conversation belongs to no project and has its own page.
+func (s *Svc) conversationURL(projectID, conversationID uuid.UUID) string {
+	base := strings.TrimRight(s.publicURL, "/")
+	if projectID == uuid.Nil {
+		return fmt.Sprintf("%s/conversations/%s", base, conversationID)
+	}
+	return fmt.Sprintf("%s/projects/%s/conversations/%s", base, projectID, conversationID)
 }
 
 // createRetryDelays are the waits before each retry of a failed notification
@@ -279,14 +295,15 @@ func (s *Svc) NotifyAssigned(ctx context.Context, in notificationdom.NotifyAssig
 	if actorMember != nil {
 		actorName = actorMember.FullName
 	}
-	s.publishNotificationEvent(ctx, events.TopicNotificationAssigned, assigneeMember.AccountID, actorName, s.taskURL(in.ProjectID, taskID), s.taskTitle(ctx, taskID))
+	s.publishNotificationEvent(ctx, events.TopicNotificationAssigned, assigneeMember.AccountID, actorName, s.taskURL(in.ProjectID, taskID), s.taskTitle(ctx, taskID), "")
 	return nil
 }
 
 // NotifyAutomation sends an automation notification (free text about a task)
 // to one member. Agents and service accounts have no inbox, and a member that
 // no longer exists is skipped silently, like NotifyAssigned. There is no human
-// actor: the notification is attributed to the automation by its type.
+// actor: the notification is attributed to the automation by its type, and the
+// notification.automation plugin event has an empty actor_name.
 func (s *Svc) NotifyAutomation(ctx context.Context, in notificationdom.NotifyAutomationInput) error {
 	member, err := s.memberRepo.FindMemberByID(ctx, in.RecipientMemberID)
 	if errors.Is(err, projectdom.ErrMemberNotFound) {
@@ -312,13 +329,15 @@ func (s *Svc) NotifyAutomation(ctx context.Context, in notificationdom.NotifyAut
 		return err
 	}
 	s.publishCreated(ctx, n, member.AccountID)
+	s.publishNotificationEvent(ctx, events.TopicNotificationAutomation, member.AccountID, "", s.taskURL(in.ProjectID, taskID), s.taskTitle(ctx, taskID), in.Message)
 	return nil
 }
 
 // NotifyQuestion tells the owner of an agent conversation that the agent asked
 // them a question. The actor is the agent's project membership when the
 // conversation belongs to a project (a global chat has no project, so no
-// actor member). Best-effort realtime publish, like the other notifications.
+// actor member). Best-effort realtime and plugin-event publish, like the other
+// notifications.
 func (s *Svc) NotifyQuestion(ctx context.Context, in notificationdom.NotifyQuestionInput) error {
 	if in.RecipientAccountID == uuid.Nil || in.RecipientAccountID == in.AgentID {
 		return nil
@@ -341,6 +360,7 @@ func (s *Svc) NotifyQuestion(ctx context.Context, in notificationdom.NotifyQuest
 		return err
 	}
 	s.publishCreated(ctx, n, in.RecipientAccountID)
+	s.publishNotificationEvent(ctx, events.TopicNotificationQuestion, in.RecipientAccountID, in.AgentName, s.conversationURL(in.ProjectID, conversationID), in.ConversationTitle, in.Question)
 	return nil
 }
 
@@ -432,7 +452,7 @@ func (s *Svc) NotifyMentioned(ctx context.Context, in notificationdom.NotifyMent
 			continue
 		}
 		s.publishCreated(ctx, n, mentionedUserID)
-		s.publishNotificationEvent(ctx, events.TopicNotificationMentioned, mentionedUserID, actorName, s.taskURL(in.ProjectID, taskID), taskTitle)
+		s.publishNotificationEvent(ctx, events.TopicNotificationMentioned, mentionedUserID, actorName, s.taskURL(in.ProjectID, taskID), taskTitle, "")
 	}
 	return errors.Join(createErrs...)
 }
@@ -469,7 +489,7 @@ func (s *Svc) NotifyDocCommentMentioned(ctx context.Context, in notificationdom.
 		return err
 	}
 	s.publishCreated(ctx, n, in.MentionedUserID)
-	s.publishNotificationEvent(ctx, events.TopicNotificationDocMentioned, in.MentionedUserID, s.resolveUserName(ctx, in.ActorID), s.docURL(in.ProjectID, docID), s.docTitle(ctx, docID))
+	s.publishNotificationEvent(ctx, events.TopicNotificationDocMentioned, in.MentionedUserID, s.resolveUserName(ctx, in.ActorID), s.docURL(in.ProjectID, docID), s.docTitle(ctx, docID), "")
 	return nil
 }
 
@@ -506,7 +526,7 @@ func (s *Svc) NotifyDocMentioned(ctx context.Context, mentionedUserID, actorID u
 		CreatedAt:          time.Now(),
 	})
 	actorName := s.resolveUserName(ctx, actorID)
-	s.publishNotificationEvent(ctx, events.TopicNotificationDocMentioned, mentionedUserID, actorName, s.docURL(projectID, docID), s.docTitle(ctx, docID))
+	s.publishNotificationEvent(ctx, events.TopicNotificationDocMentioned, mentionedUserID, actorName, s.docURL(projectID, docID), s.docTitle(ctx, docID), "")
 }
 
 // NotifyTaskDescriptionMentioned notifies a user newly @mentioned in a task's
@@ -533,7 +553,7 @@ func (s *Svc) NotifyTaskDescriptionMentioned(ctx context.Context, mentionedUserI
 		CreatedAt:          time.Now(),
 	})
 	actorName := s.resolveUserName(ctx, actorID)
-	s.publishNotificationEvent(ctx, events.TopicNotificationTaskDescriptionMentioned, mentionedUserID, actorName, s.taskURL(projectID, taskID), s.taskTitle(ctx, taskID))
+	s.publishNotificationEvent(ctx, events.TopicNotificationTaskDescriptionMentioned, mentionedUserID, actorName, s.taskURL(projectID, taskID), s.taskTitle(ctx, taskID), "")
 }
 
 // actorMemberID resolves the acting account to its project membership for

@@ -15,8 +15,6 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Paca-AI/api/internal/events"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
 	"github.com/Paca-AI/api/internal/worker"
 )
 
@@ -36,7 +34,7 @@ import (
 func nnStartConsumer(t *testing.T, env *e2eEnv) {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	notifier := notificationsvc.New(pgRepo.NewNotificationRepository(env.db), env.projectRepo, nil)
+	notifier := newPluginPublishingNotifier(env, log)
 	ac := worker.NewAutomationConsumer(env.redisClient, env.automationRepo, env.taskRepo, env.taskSvc, env.activitySvc, nil, log).
 		WithHTTPClient(http.DefaultClient).
 		// Jev must not share call_api's transport (see WithJevHTTPClient).
@@ -745,6 +743,21 @@ func TestE2EAutomationNew_NotifyDeliversOneNotificationPerRecipient(t *testing.T
 	}
 	if len(got) != 2 || got[assignee] != 1 || got[reporterMember] != 1 {
 		t.Fatalf("expected one notification each for the assignee and the reporter, got %v", got)
+	}
+
+	// Each notification also goes to plugins, addressed to its recipient.
+	for _, memberID := range []string{assignee, reporterMember} {
+		member, err := p.env.projectRepo.FindMemberByID(p.env.ctx, uuid.MustParse(memberID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertPluginNotification(t, p.env, member.AccountID, events.TopicNotificationAutomation, map[string]string{
+			"recipient_name": member.FullName,
+			"actor_name":     "",
+			"entity_title":   "Ship it",
+			"message":        "Ship it is in progress",
+			"link_url":       notifyPublicURL + "/projects/" + p.id + "/tasks/" + task,
+		})
 	}
 }
 

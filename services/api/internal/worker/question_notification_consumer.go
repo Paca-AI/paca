@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -31,6 +32,7 @@ const (
 
 type questionConversationFinder interface {
 	FindConversationByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentConversation, error)
+	FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
 }
 
 // QuestionNotificationConsumer watches the conversation event stream for an
@@ -161,6 +163,50 @@ func isAskQuestionResult(eventType, payload string) bool {
 		strings.Contains(payload, askResultFence)
 }
 
+// askedQuestion returns the question in an ask_user_question result, or "" when
+// it can't be read. The text holding the paca-ask block sits at a different
+// depth depending on the agent runtime, so every string in the payload is
+// looked at.
+func askedQuestion(payload string) string {
+	var root any
+	if err := json.Unmarshal([]byte(payload), &root); err != nil {
+		return ""
+	}
+	return findAskedQuestion(root)
+}
+
+func findAskedQuestion(v any) string {
+	switch v := v.(type) {
+	case string:
+		_, block, found := strings.Cut(v, askResultFence)
+		if !found {
+			return ""
+		}
+		var ask struct {
+			Question string `json:"question"`
+		}
+		// A Decoder stops after the JSON value, so the closing fence (and any
+		// backticks inside the question) need no handling.
+		if err := json.NewDecoder(strings.NewReader(block)).Decode(&ask); err != nil {
+			return ""
+		}
+		return strings.TrimSpace(ask.Question)
+	case []any:
+		for _, item := range v {
+			if q := findAskedQuestion(item); q != "" {
+				return q
+			}
+		}
+	case map[string]any:
+		for _, item := range v {
+			if q := findAskedQuestion(item); q != "" {
+				return q
+			}
+		}
+	}
+	return ""
+}
+
 func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 	ctx := context.Background()
 
@@ -191,11 +237,23 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 		}
 	}
 	if recipient != uuid.Nil {
+		// The name and title only describe the question to plugins, so a missing
+		// one doesn't hold the notification back.
+		agentName, title := "", ""
+		if agent, err := c.repo.FindAgentByID(ctx, conv.AgentID); err == nil {
+			agentName = agent.Name
+		}
+		if conv.Title != nil {
+			title = *conv.Title
+		}
 		if err := c.notificationSvc.NotifyQuestion(ctx, notificationdom.NotifyQuestionInput{
 			ConversationID:     conv.ID,
 			ProjectID:          conv.ProjectID,
 			AgentID:            conv.AgentID,
 			RecipientAccountID: recipient,
+			AgentName:          agentName,
+			ConversationTitle:  title,
+			Question:           askedQuestion(payload),
 		}); err != nil {
 			// Not acked: the reclaimer redelivers it and dead-letters it if it keeps
 			// failing, instead of dropping a question the owner never hears about.
