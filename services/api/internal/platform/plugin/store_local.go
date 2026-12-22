@@ -242,3 +242,77 @@ func (s *localStore) DeleteAll(_ context.Context, name string) error {
 	}
 	return errors.Join(errs...)
 }
+
+// Snapshot copies any existing local artifact folders for name into a temporary
+// directory and returns a restore function that puts them back verbatim.
+func (s *localStore) Snapshot(_ context.Context, name string) (func(context.Context) error, func(), error) {
+	if err := plugindom.ValidatePluginName(name); err != nil {
+		return nil, nil, err
+	}
+	tmpRoot, err := os.MkdirTemp("", "paca-plugin-snapshot-*")
+	if err != nil {
+		return nil, nil, fmt.Errorf("create plugin snapshot dir: %w", err)
+	}
+	discard := func() { _ = os.RemoveAll(tmpRoot) }
+
+	targets := []struct {
+		label string
+		root  string
+	}{
+		{"backend", s.cfg.WASMDir},
+		{"frontend", s.cfg.FrontendDir},
+		{"mcp", s.cfg.MCPDir},
+		{"skills", s.cfg.SkillsDir},
+	}
+
+	existed := make(map[string]bool, len(targets))
+	for _, t := range targets {
+		if strings.TrimSpace(t.root) == "" {
+			continue
+		}
+		dir, err := safePluginDir(t.root, name)
+		if err != nil {
+			discard()
+			return nil, nil, err
+		}
+		if _, err := os.Stat(dir); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			discard()
+			return nil, nil, fmt.Errorf("stat %s dir: %w", t.label, err)
+		}
+		if err := copyDir(dir, filepath.Join(tmpRoot, t.label)); err != nil {
+			discard()
+			return nil, nil, fmt.Errorf("snapshot %s dir: %w", t.label, err)
+		}
+		existed[t.label] = true
+	}
+
+	restore := func(_ context.Context) error {
+		var errs []error
+		for _, t := range targets {
+			if strings.TrimSpace(t.root) == "" {
+				continue
+			}
+			dir, err := safePluginDir(t.root, name)
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if err := os.RemoveAll(dir); err != nil {
+				errs = append(errs, fmt.Errorf("clear %s dir for restore: %w", t.label, err))
+				continue
+			}
+			if !existed[t.label] {
+				continue
+			}
+			if err := copyDir(filepath.Join(tmpRoot, t.label), dir); err != nil {
+				errs = append(errs, fmt.Errorf("restore %s dir: %w", t.label, err))
+			}
+		}
+		return errors.Join(errs...)
+	}
+
+	return restore, discard, nil
+}
