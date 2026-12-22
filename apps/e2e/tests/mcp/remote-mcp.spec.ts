@@ -331,6 +331,71 @@ test.describe("Remote MCP", () => {
 		}
 	});
 
+	test("a client can pause, filter and resume an automation", async ({
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		const run = newRunId();
+		const projectId = await createProject(request, `${PREFIX}pause_${run}`);
+		const key = await createKey(request, `${PREFIX}pause_${run}`);
+		const client = await playwright.request.newContext();
+		try {
+			const session = await openSession(client, key.key);
+			const tool = async (name: string, args: Record<string, unknown>) => {
+				const reply = await call(client, key.key, session, "tools/call", {
+					name,
+					arguments: { projectId, ...args },
+				});
+				const text = reply.result?.content?.[0]?.text;
+				expect(reply.result?.isError, text).toBeFalsy();
+				return text;
+			};
+			const created = await tool("create_automation", {
+				name: "Comment",
+				nodes: [
+					{ ref: "t", kind: "trigger", type: "task_created" },
+					{
+						ref: "a",
+						kind: "action",
+						type: "add_comment",
+						config: { comment: { text: "Created" } },
+					},
+				],
+				edges: [{ source: "t", target: "a" }],
+				activate: true,
+			});
+			expect(created).toContain("status: active");
+			const list = await request.get(
+				`${API_URL}/projects/${projectId}/automations`,
+			);
+			expect(list.ok()).toBeTruthy();
+			const automationId = (await list.json()).data.items[0].id;
+
+			const paused = await tool("update_automation", {
+				automationId,
+				status: "inactive",
+			});
+			expect(paused).toContain("status: inactive");
+			expect(await tool("get_automation", { status: "inactive" })).toContain(
+				automationId,
+			);
+			expect(await tool("get_automation", { status: "active" })).not.toContain(
+				automationId,
+			);
+			const resumed = await tool("update_automation", {
+				automationId,
+				status: "active",
+			});
+			expect(resumed).toContain("status: active");
+			await closeSession(client, key.key, session);
+		} finally {
+			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
+			await request.delete(`${API_URL}/projects/${projectId}`);
+			await client.dispose();
+		}
+	});
+
 	test("a key may hold only a limited number of sessions", async ({
 		request,
 		playwright,

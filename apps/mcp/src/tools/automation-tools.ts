@@ -2,7 +2,11 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { PacaAPIAutomationClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
-import type { Automation, AutomationGraph } from "../types/index.js";
+import {
+	AUTOMATION_STATUSES,
+	type Automation,
+	type AutomationGraph,
+} from "../types/index.js";
 import { formatToolError } from "../utils/index.js";
 
 const PROJECT_ID_DESC =
@@ -20,7 +24,7 @@ const MEMBER_ID_DESC =
 const CONDITION_CONFIG_DESC =
 	'For type "condition", use {branches: [{handle, label?, tree}]}. A tree is a comparison {field, operator, value?, field_key?, target?, match_mode?} or a group {op, children: [tree, ...]}. Use "and" or "or" with at least two children, "not" with exactly one. Do not mix group and comparison fields. Each branch allows 8 levels including the root and 50 comparisons. match_mode combines tasks for one comparison.';
 
-const AutomationStatusEnum = z.enum(["draft", "active", "archived"]);
+const AutomationStatusEnum = z.enum(AUTOMATION_STATUSES);
 const NodeKindEnum = z.enum(["trigger", "condition", "action"]);
 
 const TRIGGER_TYPES = [
@@ -218,7 +222,7 @@ export function getAutomationTools(): Tool[] {
 					},
 					status: {
 						type: "string",
-						enum: ["draft", "active", "archived"],
+						enum: AutomationStatusEnum.options,
 						description:
 							"Optional filter by lifecycle status. Only used when automationId is omitted.",
 					},
@@ -230,7 +234,7 @@ export function getAutomationTools(): Tool[] {
 		{
 			name: "create_automation",
 			description:
-				"Create a new automation, optionally building out its whole graph in one call: nodes (triggers/conditions/actions) and edges between them. Starts in 'draft' state — the engine ignores it until activated (pass activate: true once the graph is complete, or activate later via update_automation). Activating requires at least one Trigger node and at least one Action node, and the graph must remain acyclic.\n\n" +
+				"Create a new automation, optionally building out its whole graph in one call: nodes (triggers/conditions/actions) and edges between them. Starts inactive — the engine ignores it until activated (pass activate: true once the graph is complete, or activate later via update_automation). Activating requires at least one Trigger node and at least one Action node, and the graph must remain acyclic.\n\n" +
 				"Give each new node a `ref` (a label you choose) so edges in this SAME call can wire them together before they have real IDs — e.g. nodes: [{ref:'t1', kind:'trigger', type:'status_changed', config:{status_id:'...'}}, {ref:'a1', kind:'action', type:'update_task', config:{update:{assignee_ids:['...']}}}], edges: [{source:'t1', target:'a1'}]. The node-kind vocabulary and the config shape per type are in the `type` and `config` descriptions of the `nodes` items below; get_automation reads an existing automation's graph.\n\n" +
 				"Each entry in nodes/edges is applied independently — one bad entry (e.g. an edge that would create a cycle) doesn't block the others; check the response for any 'failed' items. activate is only attempted if every requested item above succeeded.",
 			inputSchema: {
@@ -266,8 +270,8 @@ export function getAutomationTools(): Tool[] {
 			name: "update_automation",
 			description:
 				"Update an automation: rename/describe it, change its lifecycle status, and/or edit its graph (nodes, edges) — all in one call. Use get_automation first to see the automation's current graph and node IDs.\n\n" +
-				"Graph edits work whether the automation is 'draft' or 'active'. Only 'archived' locks the graph (delete or build a new one instead). Do not call this tool once per node; pass every node you're touching as one nodes.set array in a single call.\n\n" +
-				"Pass status when you want a different lifecycle state: 'draft' to pause the engine while keeping the automation editable; 'active' to activate a currently-draft automation (requires at least one Trigger node and at least one Action node, and an acyclic graph); 'archived' to archive a currently-active one (archived automations can never be reverted — delete or build a new one instead).\n\n" +
+				"Both active and inactive automations are editable. Do not call this tool once per node; pass every node you're touching as one nodes.set array in a single call.\n\n" +
+				"Set status to 'inactive' to pause before applying graph edits, or 'active' to activate after editing. Activation requires at least one Trigger node, at least one Action node, and an acyclic graph. Omit status to leave it unchanged.\n\n" +
 				"nodes.set: pass id to update an existing node's config/position; omit id (and supply kind+type) to create a new node, optionally with a ref other edges.add entries in this same call can reference. nodes.remove deletes nodes by id (and their edges). edges.add creates new edges (source/target may be an id or a ref from nodes.set in this call); edges.remove deletes edges by id. Every item in every list is attempted independently — one item failing doesn't block its siblings.",
 			inputSchema: {
 				type: "object",
@@ -278,7 +282,7 @@ export function getAutomationTools(): Tool[] {
 					description: { type: "string", description: "New description." },
 					status: {
 						type: "string",
-						enum: ["draft", "active", "archived"],
+						enum: AutomationStatusEnum.options,
 						description:
 							"New lifecycle status. See the tool description above for preconditions.",
 					},
@@ -570,18 +574,14 @@ export async function handleAutomationTool(
 			case "update_automation": {
 				const input = UpdateAutomationSchema.parse(args);
 
-				if (
-					input.name !== undefined ||
-					input.description !== undefined ||
-					(input.status !== undefined && input.status === "draft")
-				) {
+				if (input.name !== undefined || input.description !== undefined) {
 					await client.updateAutomation(input.projectId, input.automationId, {
 						name: input.name,
 						description: input.description,
 					});
 				}
-				if (input.status === "draft") {
-					await client.revertAutomationToDraft(
+				if (input.status === "inactive") {
+					await client.deactivateAutomation(
 						input.projectId,
 						input.automationId,
 					);
@@ -615,8 +615,6 @@ export async function handleAutomationTool(
 
 				if (input.status === "active") {
 					await client.activateAutomation(input.projectId, input.automationId);
-				} else if (input.status === "archived") {
-					await client.archiveAutomation(input.projectId, input.automationId);
 				}
 
 				const allFailures = [
