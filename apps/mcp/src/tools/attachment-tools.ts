@@ -4,6 +4,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { PacaAPIViewsClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
+import { assertAllowedPath } from "../utils/allowed-paths.js";
 import { guessContentType } from "../utils/doc-files.js";
 import { formatFileSize, formatList } from "../utils/index.js";
 
@@ -172,6 +173,7 @@ export function getAttachmentTools(): Tool[] {
 				"Upload a local file as an attachment on a task. Reads the file at " +
 				"filePath from the machine this MCP server runs on (e.g. a file the " +
 				"agent just created in its workspace) and attaches it to the task. " +
+				"The file must be inside the server's working directory, the system temp folder or PACA_MCP_FILE_ROOTS. " +
 				"The file name and content type are inferred from filePath unless " +
 				"given explicitly.",
 			inputSchema: {
@@ -333,6 +335,7 @@ export async function handleAttachmentTool(
 			const { projectId, taskId, filePath, fileName, contentType } =
 				UploadTaskAttachmentSchema.parse(args);
 
+			await assertAllowedPath(filePath, "filePath");
 			let data: Buffer;
 			try {
 				data = await readFile(filePath);

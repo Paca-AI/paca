@@ -118,6 +118,22 @@ describe("upload_task_attachment", () => {
 		);
 	});
 
+	it("refuses a file outside the allowed folders without reading it", async () => {
+		vi.mocked(readFile).mockClear();
+		const client = makeClient();
+
+		await expect(
+			handleAttachmentTool(
+				"upload_task_attachment",
+				{ projectId: "p1", taskId: "t1", filePath: "/etc/passwd" },
+				client,
+			),
+		).rejects.toThrow("outside the folders");
+
+		expect(readFile).not.toHaveBeenCalled();
+		expect(client.uploadTaskAttachment).not.toHaveBeenCalled();
+	});
+
 	it("returns an error when the file cannot be read", async () => {
 		vi.mocked(readFile).mockRejectedValue(new Error("ENOENT"));
 		const client = makeClient();
