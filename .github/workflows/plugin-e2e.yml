@@ -1,0 +1,101 @@
+name: plugin-e2e
+
+# Reusable workflow for the plugin repositories: builds the plugin of the
+# calling repository, installs it on the E2E stack built from Paca's sources
+# and runs the specs in the plugin's e2e/ folder. A plugin repository calls it
+# with:
+#
+#   jobs:
+#     e2e:
+#       uses: Paca-AI/paca/.github/workflows/plugin-e2e.yml@master
+#
+# See the "Plugin specs" section of apps/e2e/README.md.
+on:
+  workflow_call:
+    inputs:
+      paca-ref:
+        description: "Branch, tag or SHA of Paca-AI/paca to run against"
+        type: string
+        required: false
+        default: master
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: Plugin e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout the plugin
+        uses: actions/checkout@v5
+        with:
+          path: plugin
+
+      - name: Checkout Paca
+        uses: actions/checkout@v5
+        with:
+          repository: Paca-AI/paca
+          ref: ${{ inputs.paca-ref }}
+          path: paca
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          # A plugin without a backend has no go.sum, and setup-go fails on a
+          # cache path that matches nothing.
+          cache: ${{ hashFiles('plugin/backend/go.sum') != '' }}
+          cache-dependency-path: plugin/backend/go.sum
+
+      - name: Setup TinyGo
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/tinygo.deb https://github.com/tinygo-org/tinygo/releases/download/v0.41.1/tinygo_0.41.1_amd64.deb
+          sudo dpkg -i /tmp/tinygo.deb
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.23"
+
+      - name: Install e2e dependencies
+        working-directory: paca/apps/e2e
+        run: |
+          bun install --frozen-lockfile
+          # --with-deps runs `apt-get update`, which fails as a whole when any
+          # repository on the runner does. Drop Microsoft's: nothing here needs it.
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm
+          bunx playwright install --with-deps chromium
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Run the plugin's e2e specs
+        env:
+          CI: "true"
+        run: paca/apps/e2e/scripts/plugin-e2e.sh plugin
+
+      - name: Dump stack logs
+        if: failure()
+        # By container label, so it needs none of the run's compose files.
+        working-directory: paca
+        run: |
+          for id in $(docker ps -aq --filter label=com.docker.compose.project=paca-e2e); do
+            echo "=== $(docker inspect -f '{{.Name}}' "$id")"
+            docker logs "$id" 2>&1
+          done > e2e-stack.log || true
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: plugin-e2e-report
+          path: |
+            paca/apps/e2e/playwright-report/
+            paca/apps/e2e/test-results/
+            paca/e2e-stack.log
+          if-no-files-found: ignore
+          retention-days: 14

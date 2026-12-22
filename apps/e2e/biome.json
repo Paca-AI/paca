@@ -12,7 +12,8 @@
 			"!**/node_modules",
 			"!**/playwright",
 			"!**/playwright-report",
-			"!**/test-results"
+			"!**/test-results",
+			"!**/plugin-tests"
 		]
 	},
 	"formatter": {

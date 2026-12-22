@@ -16,6 +16,8 @@
     "fixtures/**/*",
     "pages/**/*",
     "global-setup.ts",
+    "plugin-harness/**/*",
+    "playwright.plugin.config.ts",
     "playwright.config.ts"
   ]
 }
