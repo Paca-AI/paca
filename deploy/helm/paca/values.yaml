@@ -190,7 +190,8 @@ rustfs:
 
 storage:
   # rustfs | s3 — set s3 with real AWS credentials (storageAccessKeyId/
-  # storageSecretAccessKey below) and rustfs.enabled: false to use S3
+  # storageSecretAccessKey below, or both empty for the AWS default
+  # credential chain, e.g. a node IAM role) and rustfs.enabled: false to use S3
   # instead of the bundled RustFS, mirroring compose's `--scale rustfs=0`.
   provider: rustfs
   # Empty defaults to the bundled RustFS's in-cluster Service address.

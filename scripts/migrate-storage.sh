@@ -175,7 +175,7 @@ fi
 if [[ "$SRC_PROVIDER" != "rustfs" && "$SRC_PROVIDER" != "s3" ]]; then
     die "Unsupported current STORAGE_PROVIDER '$SRC_PROVIDER' (this script handles rustfs and s3)."
 fi
-[[ -n "$SRC_AK" && -n "$SRC_SK" ]] || die "STORAGE_ACCESS_KEY_ID / STORAGE_SECRET_ACCESS_KEY are not set in .env."
+[[ -n "$SRC_AK" && -n "$SRC_SK" ]] || die "STORAGE_ACCESS_KEY_ID / STORAGE_SECRET_ACCESS_KEY are not set in .env. This script copies objects with static keys; for an IAM-role S3 setup, set both temporarily."
 
 SRC_IS_AWS="no"
 if [[ "$SRC_PROVIDER" == "rustfs" ]]; then

@@ -48,6 +48,12 @@ class RequiredCredentialsTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(name, result.stderr)
 
+    def test_s3_with_an_iam_role_takes_empty_keys(self):
+        env = dict(COMPLETE, STORAGE_PROVIDER="s3", STORAGE_ACCESS_KEY_ID="", STORAGE_SECRET_ACCESS_KEY="")
+        result = render(env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("rustfsadmin", result.stdout)
+
     def test_external_database_needs_no_postgres_password(self):
         env = {k: v for k, v in COMPLETE.items() if k != "POSTGRES_PASSWORD"}
         env["DATABASE_URL"] = "postgres://u:p@db.example.test/paca"

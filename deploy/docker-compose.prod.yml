@@ -237,8 +237,8 @@ services:
       rustfs-init:
         condition: service_completed_successfully
     environment:
-      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY_ID:?STORAGE_ACCESS_KEY_ID is required — set it in your .env file (openssl rand -hex 16)}
-      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_ACCESS_KEY:?STORAGE_SECRET_ACCESS_KEY is required — set it in your .env file (openssl rand -hex 32)}
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY_ID?STORAGE_ACCESS_KEY_ID is required — set it in your .env file (openssl rand -hex 16)}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_ACCESS_KEY?STORAGE_SECRET_ACCESS_KEY is required — set it in your .env file (openssl rand -hex 32)}
       RUSTFS_VOLUMES: /data/rustfs0
       RUSTFS_ADDRESS: 0.0.0.0:9000
     volumes:
@@ -275,12 +275,15 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required — set it in your .env file}
       # Object storage. Defaults to RustFS. Set STORAGE_PROVIDER=s3 for AWS S3.
       STORAGE_PROVIDER: ${STORAGE_PROVIDER:-rustfs}
-      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-rustfs:9000}
-      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-http://localhost/storage}
+      # No colon (here and on the keys below): an empty value is passed through,
+      # as AWS S3 needs for the endpoint, public URL and key pair. The keys have
+      # no default, and RustFS refuses to start with empty ones.
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT-rustfs:9000}
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL-http://localhost/storage}
       STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-paca}
-      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:?STORAGE_ACCESS_KEY_ID is required — set it in your .env file (openssl rand -hex 16)}
-      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:?STORAGE_SECRET_ACCESS_KEY is required — set it in your .env file (openssl rand -hex 32)}
+      STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID?STORAGE_ACCESS_KEY_ID is required — set it in your .env file (openssl rand -hex 16)}
+      STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY?STORAGE_SECRET_ACCESS_KEY is required — set it in your .env file (openssl rand -hex 32)}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
       # 64-char hex string for encrypting plugin secrets at rest.
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}

@@ -94,8 +94,8 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | `STORAGE_PROVIDER` | `rustfs`/`s3` | `rustfs` |
 | `STORAGE_REGION` | | `us-east-1` |
 | `STORAGE_BUCKET` | Required if `STORAGE_PROVIDER=s3` | `paca` (rustfs only) |
-| `STORAGE_ACCESS_KEY_ID` | Required if `STORAGE_PROVIDER=s3` | auto-generated (rustfs only) |
-| `STORAGE_SECRET_ACCESS_KEY` | Required if `STORAGE_PROVIDER=s3` | auto-generated (rustfs only) |
+| `STORAGE_ACCESS_KEY_ID` | `s3`: set both keys, or neither to use the server's IAM role | auto-generated (rustfs only) |
+| `STORAGE_SECRET_ACCESS_KEY` | `s3`: set both keys, or neither to use the server's IAM role | auto-generated (rustfs only) |
 | `PACA_ADDRESS` | Domain or IP Paca is reachable at | `localhost` |
 | `PACA_HTTPS` | `yes`/`no`; ignored when `PACA_ADDRESS=localhost` | `yes` |
 | `GATEWAY_PORT` | Only used when serving plain HTTP | `80` |

@@ -46,11 +46,12 @@ type S3Client struct {
 // connects to AWS S3; otherwise it targets the given self-hosted
 // S3-compatible endpoint (e.g. RustFS).
 func NewS3Client(ctx context.Context, cfg S3Config) (*S3Client, error) {
-	opts := []func(*awsconfig.LoadOptions) error{
-		awsconfig.WithRegion(cfg.Region),
-		awsconfig.WithCredentialsProvider(
+	opts := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(cfg.Region)}
+	// No static keys → the SDK's default chain (env, IAM role, IRSA, ...).
+	if cfg.AccessKeyID != "" {
+		opts = append(opts, awsconfig.WithCredentialsProvider(
 			credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
-		),
+		))
 	}
 
 	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, opts...)
