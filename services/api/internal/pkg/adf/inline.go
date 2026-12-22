@@ -251,11 +251,11 @@ func (c *converter) mediaInline(n node) []inline {
 		return c.missing(firstNonEmpty(name, "attachment"))
 	}
 	name = firstNonEmpty(file.Name, name, file.URL)
+	c.report(IssueSimplified, n.Type, name)
 	if !webURL(file.URL) {
 		// A stored file's own address, such as attachment://, opens from a
 		// file block, not from a link: keep the name, and the file stays
 		// with what it is attached to.
-		c.report(IssueSimplified, n.Type, name)
 		return []inline{plain(name)}
 	}
 	return []inline{{Type: "link", Href: file.URL, Content: []inline{plain(name)}}}

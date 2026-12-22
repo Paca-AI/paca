@@ -429,6 +429,7 @@ const issueJSON = `{"id":"%d","key":"OPS-%d","fields":{
 func TestIssues(t *testing.T) {
 	f := newFakeJira(t, true)
 	var batches []int
+	refused := map[string]bool{}
 	f.route("POST /rest/api/3/issue/bulkfetch", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			IDs    []string `json:"issueIdsOrKeys"`
@@ -441,8 +442,15 @@ func TestIssues(t *testing.T) {
 		var issues []string
 		var failed []string
 		for _, id := range body.IDs {
-			if id == "250" {
-				failed = append(failed, `{"id":"250","errorMessage":"Issue does not exist"}`)
+			switch {
+			case id == "250": // deleted: Jira leaves it out of both lists
+				continue
+			case id == "120" && !refused[id]: // did not fit in the first response
+				refused[id] = true
+				failed = append(failed, `{"id":"120","errorMessage":"Payload too large"}`)
+				continue
+			case id == "121":
+				failed = append(failed, `{"id":"121","errorMessage":"Try again"}`)
 				continue
 			}
 			n, _ := strconv.Atoi(id)
@@ -450,7 +458,7 @@ func TestIssues(t *testing.T) {
 		}
 		fmt.Fprintf(w, `{"issues":[%s],"issueErrors":[%s]}`, strings.Join(issues, ","), strings.Join(failed, ","))
 	})
-	c, _ := connected(t, f)
+	c, waits := connected(t, f)
 	ids := make([]string, 250)
 	for i := range ids {
 		ids[i] = strconv.Itoa(i + 1)
@@ -459,10 +467,15 @@ func TestIssues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(batches, []int{100, 100, 50}) {
-		t.Errorf("batches = %v, want [100 100 50]", batches)
+	// The two that failed are asked for again, then the one still failing on
+	// its own, with a pause each time nothing came back.
+	if want := []int{100, 100, 2, 1, 1, 1, 50}; !reflect.DeepEqual(batches, want) {
+		t.Errorf("batches = %v, want %v", batches, want)
 	}
-	if len(issues) != 249 || !reflect.DeepEqual(failed, []IssueError{{ID: "250", Message: "Issue does not exist"}}) {
+	if len(*waits) != 2 {
+		t.Errorf("waited %d times, want 2", len(*waits))
+	}
+	if len(issues) != 248 || !reflect.DeepEqual(failed, []IssueError{{ID: "121", Message: "Try again"}}) {
 		t.Fatalf("got %d issues, failed %+v", len(issues), failed)
 	}
 
@@ -604,8 +617,12 @@ func TestRequest_Unreachable(t *testing.T) {
 	f := newFakeJira(t, true)
 	c, waits := connected(t, f)
 	f.Close()
-	if _, err := c.Fields(context.Background()); !errors.Is(err, ErrUnavailable) {
+	_, err := c.Comments(context.Background(), "1")
+	if !errors.Is(err, ErrUnavailable) {
 		t.Errorf("err = %v, want ErrUnavailable", err)
+	}
+	if err != nil && strings.Contains(err.Error(), "?") {
+		t.Errorf("err = %v, want no query string", err)
 	}
 	if len(*waits) != maxAttempts-1 {
 		t.Errorf("waited %d times, want %d", len(*waits), maxAttempts-1)

@@ -82,6 +82,7 @@ func (c *converter) block(n node) []block {
 		c.report(IssueSimplified, n.Type, macroName(n))
 		return c.blocks(n.Content)
 	case "bodiedSyncBlock":
+		c.report(IssueSimplified, n.Type, "")
 		return c.blocks(n.Content)
 	default:
 		// Node types newer than this package, and syncBlock, whose content

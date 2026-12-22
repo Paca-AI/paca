@@ -28,7 +28,8 @@ var ErrNotDocument = errors.New("adf: not an Atlassian document")
 // field is optional: whatever is not resolved is kept as text.
 type Options struct {
 	// SourceURL is the address of the issue or page the document comes from.
-	// Placeholders link to it and relative links resolve against it.
+	// Placeholders link to it and relative links resolve against it. Anything
+	// but an http or https address is ignored.
 	SourceURL string
 	// Mention finds the project member an Atlassian account was mapped to.
 	Mention func(accountID string) (Member, bool)
@@ -133,7 +134,7 @@ func Convert(raw json.RawMessage, opts Options) (Result, error) {
 	}
 
 	c := &converter{opts: opts, seen: map[Issue]int{}}
-	if u, err := url.Parse(opts.SourceURL); err == nil && u.IsAbs() {
+	if u, err := url.Parse(opts.SourceURL); err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https") {
 		c.base = u
 	}
 	blocks := c.blocks(doc.Content)

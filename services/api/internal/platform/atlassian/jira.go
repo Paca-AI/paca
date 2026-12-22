@@ -229,8 +229,8 @@ func (i *Issue) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(aux.Fields, &i.Raw)
 }
 
-// IssueError is an issue that a bulk fetch could not return, typically one
-// deleted or moved since it was listed.
+// IssueError is an issue that a bulk fetch could not return because of a
+// temporary error or because the response would have been too large.
 type IssueError struct {
 	ID      string `json:"id"`
 	Message string `json:"errorMessage"`
@@ -389,29 +389,57 @@ func (c *Client) ProjectIssueIDs(ctx context.Context, key, next string) (IssueID
 // issuesPerFetch is the most issues a bulk fetch of all fields returns.
 const issuesPerFetch = 100
 
-// Issues returns the issues with the given ids, with all their fields, in id
-// order. Ids that no longer resolve come back as IssueErrors.
+// issueAttempts is how many bulk fetches in a row may return none of the
+// issues asked for before they are given up.
+const issueAttempts = 3
+
+// Issues returns the issues with the given ids, with all their fields. Those
+// that Jira reports an error for are asked for again; the ones that keep
+// failing come back as IssueErrors. Issues that don't exist or that the
+// account can't see are in neither list: Jira leaves them out.
 func (c *Client) Issues(ctx context.Context, ids []string) ([]Issue, []IssueError, error) {
 	var (
 		issues []Issue
 		failed []IssueError
 	)
 	for start := 0; start < len(ids); start += issuesPerFetch {
-		var res struct {
-			Issues      []Issue      `json:"issues"`
-			IssueErrors []IssueError `json:"issueErrors"`
+		pending := ids[start:min(start+issuesPerFetch, len(ids))]
+		for attempt := 1; len(pending) > 0; attempt++ {
+			got, errs, err := c.bulkFetch(ctx, pending)
+			if err != nil {
+				return nil, nil, err
+			}
+			issues = append(issues, got...)
+			if len(got) > 0 && len(errs) < len(pending) {
+				attempt = 0 // fewer are left: ask for those right away
+			} else if len(errs) > 0 {
+				if attempt == issueAttempts {
+					failed = append(failed, errs...)
+					break
+				}
+				if err := c.sleep(ctx, backoff(attempt)); err != nil {
+					return nil, nil, err
+				}
+			}
+			pending = make([]string, len(errs))
+			for i, e := range errs {
+				pending[i] = e.ID
+			}
 		}
-		body := map[string]any{
-			"issueIdsOrKeys": ids[start:min(start+issuesPerFetch, len(ids))],
-			"fields":         []string{"*all"},
-		}
-		if err := c.post(ctx, "/rest/api/3/issue/bulkfetch", body, &res); err != nil {
-			return nil, nil, err
-		}
-		issues = append(issues, res.Issues...)
-		failed = append(failed, res.IssueErrors...)
 	}
 	return issues, failed, nil
+}
+
+func (c *Client) bulkFetch(ctx context.Context, ids []string) ([]Issue, []IssueError, error) {
+	var res struct {
+		Issues      []Issue      `json:"issues"`
+		IssueErrors []IssueError `json:"issueErrors"`
+	}
+	body := map[string]any{"issueIdsOrKeys": ids, "fields": []string{"*all"}}
+	if err := c.post(ctx, "/rest/api/3/issue/bulkfetch", body, &res); err != nil {
+		return nil, nil, err
+	}
+	return res.Issues, res.IssueErrors, nil
 }
 
 // Comments returns all of an issue's comments, oldest first.

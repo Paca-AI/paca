@@ -278,6 +278,10 @@ func (c *Client) send(ctx context.Context, hc *http.Client, method, target strin
 
 		resp, err := hc.Do(req)
 		if err != nil {
+			// A *url.Error repeats the whole URL, query included.
+			if ue, ok := errors.AsType[*url.Error](err); ok {
+				err = ue.Err
+			}
 			if ctx.Err() != nil {
 				return nil, fmt.Errorf("atlassian: %s %s: %w", method, redact(target), err)
 			}

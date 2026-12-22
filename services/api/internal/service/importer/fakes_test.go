@@ -620,21 +620,16 @@ func (c *jiraConn) Issues(ctx context.Context, ids []string) ([]atlassian.Issue,
 	if len(ids) > issuesPerBatch {
 		return nil, nil, fmt.Errorf("asked for %d issues at once", len(ids))
 	}
+	// Like Jira, leave out the ones that are gone without an error.
 	var out []atlassian.Issue
-	var failed []atlassian.IssueError
 	for _, id := range ids {
-		found := false
 		for _, iss := range c.j.issues {
 			if iss.ID == id && !c.j.gone[id] {
 				out = append(out, iss)
-				found = true
 			}
 		}
-		if !found {
-			failed = append(failed, atlassian.IssueError{ID: id, Message: "Issue does not exist"})
-		}
 	}
-	return out, failed, nil
+	return out, nil, nil
 }
 
 func (c *jiraConn) Comments(_ context.Context, issueID string) ([]atlassian.Comment, error) {

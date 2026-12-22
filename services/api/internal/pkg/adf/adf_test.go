@@ -184,6 +184,8 @@ func TestConvert_Blocks(t *testing.T) {
 			`[{"type":"quote","props":{"backgroundColor":"blue"},"content":` + a + `}]`, nil},
 		{"macro with a body keeps the body", `{"type":"bodiedExtension","attrs":{"extensionKey":"excerpt"},"content":[` + p + `]}`,
 			`[{"type":"paragraph","content":` + a + `}]`, []adf.Issue{{Kind: adf.IssueSimplified, Node: "bodiedExtension", Detail: "excerpt", Count: 1}}},
+		{"synced block keeps its content", `{"type":"bodiedSyncBlock","attrs":{"resourceId":"r"},"content":[` + p + `]}`,
+			`[{"type":"paragraph","content":` + a + `}]`, []adf.Issue{{Kind: adf.IssueSimplified, Node: "bodiedSyncBlock", Count: 1}}},
 		{"macro without a body", `{"type":"extension","attrs":{"extensionKey":"jira"}}`,
 			`[{"type":"paragraph","content":[{"type":"text","text":"[Not imported: jira]","styles":{}}]}]`,
 			[]adf.Issue{{Kind: adf.IssueUnsupported, Node: "extension", Detail: "jira", Count: 1}}},
@@ -262,7 +264,9 @@ func TestConvert_InlineFile(t *testing.T) {
 	assertJSON(t, res.Blocks, `[{"type":"paragraph","content":[
 		{"type":"link","href":"https://files.test/a.pdf","content":[{"type":"text","text":"a.pdf","styles":{}}]},
 		{"type":"text","text":" b.pdf","styles":{}}]}]`)
-	assertIssues(t, res.Issues, adf.Issue{Kind: adf.IssueSimplified, Node: "mediaInline", Detail: "b.pdf", Count: 1})
+	assertIssues(t, res.Issues,
+		adf.Issue{Kind: adf.IssueSimplified, Node: "mediaInline", Detail: "a.pdf", Count: 1},
+		adf.Issue{Kind: adf.IssueSimplified, Node: "mediaInline", Detail: "b.pdf", Count: 1})
 }
 
 // TestConvert_LinkToImported covers the three ways a link to another issue or
@@ -286,6 +290,11 @@ func TestConvert_LinkToImported(t *testing.T) {
 func TestConvert_PlaceholderLinksToOriginal(t *testing.T) {
 	res := convert(t, `{"type":"extension","attrs":{"extensionKey":"jira"}}`, adf.Options{SourceURL: source})
 	assertJSON(t, res.Blocks, `[{"type":"paragraph","content":[{"type":"link","href":"`+source+`","content":[{"type":"text","text":"[Not imported: jira]","styles":{}}]}]}]`)
+
+	for _, unsafe := range []string{"javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "https:x"} {
+		res := convert(t, `{"type":"extension","attrs":{"extensionKey":"jira"}}`, adf.Options{SourceURL: unsafe})
+		assertJSON(t, res.Blocks, `[{"type":"paragraph","content":[{"type":"text","text":"[Not imported: jira]","styles":{}}]}]`)
+	}
 }
 
 // tableShape is what matters about a converted table: each row as
