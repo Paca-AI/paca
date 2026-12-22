@@ -18,13 +18,14 @@ import (
 // Migrations are run in lexicographic filename order and are idempotent.
 type MigrationRunner struct {
 	db    *sql.DB
+	dsn   string // of db; the restricted migration role logs in with it
 	store Store
 	log   *slog.Logger
 }
 
 // NewMigrationRunner creates a MigrationRunner.
-func NewMigrationRunner(db *sql.DB, store Store, log *slog.Logger) *MigrationRunner {
-	return &MigrationRunner{db: db, store: store, log: log}
+func NewMigrationRunner(db *sql.DB, dsn string, store Store, log *slog.Logger) *MigrationRunner {
+	return &MigrationRunner{db: db, dsn: dsn, store: store, log: log}
 }
 
 // quoteIdentifier safely quotes a PostgreSQL identifier to prevent SQL injection.
@@ -36,7 +37,7 @@ func quoteIdentifier(name string) string {
 // Run applies any new migration files for the given plugin.
 // It creates the plugin schema and migrations tracking table if they do not
 // exist, then applies files that are not yet recorded there.
-func (mr *MigrationRunner) Run(ctx context.Context, pluginName string) error {
+func (mr *MigrationRunner) Run(ctx context.Context, pluginName string) (err error) {
 	schema := schemaName(pluginName)
 	quotedSchema := quoteIdentifier(schema)
 
@@ -91,41 +92,68 @@ func (mr *MigrationRunner) Run(ctx context.Context, pluginName string) error {
 		return fmt.Errorf("plugin migration %q: scan applied: %w", pluginName, err)
 	}
 
-	// 6. Apply pending migrations in a single transaction per file.
+	// 6. Apply pending migrations in a single transaction per file, as a role
+	// that can only reach this plugin's schema.
+	var pending []MigrationFile
 	for _, f := range files {
-		if _, ok := applied[f.Name]; ok {
-			continue // already applied
+		if _, ok := applied[f.Name]; !ok {
+			pending = append(pending, f)
 		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	sandbox, err := mr.openSandbox(ctx, pluginName)
+	if err != nil {
+		return fmt.Errorf("plugin migration %q: %w", pluginName, err)
+	}
+	defer func() {
+		if closeErr := sandbox.close(ctx); closeErr != nil && err == nil {
+			err = fmt.Errorf("plugin migration %q: %w", pluginName, closeErr)
+		}
+	}()
 
+	for _, f := range pending {
 		mr.log.Info("plugin: applying migration", "plugin", pluginName, "file", f.Name)
-
-		tx, err := mr.db.BeginTx(ctx, nil)
-		if err != nil {
-			return fmt.Errorf("plugin migration %q %q: begin tx: %w", pluginName, f.Name, err)
+		execErr := mr.apply(ctx, sandbox.db, quotedSchema, f)
+		// Checked even after a failure: the SQL may have committed on its own.
+		if checkErr := sandbox.rejectExecutableObjects(context.WithoutCancel(ctx)); checkErr != nil {
+			if _, delErr := mr.db.ExecContext(context.WithoutCancel(ctx),
+				"DELETE FROM "+quotedSchema+".plugin_schema_migrations WHERE filename = $1", f.Name); delErr != nil {
+				mr.log.Error("plugin: could not unrecord a rejected migration", "plugin", pluginName, "file", f.Name, "error", delErr)
+			}
+			return fmt.Errorf("plugin migration %q %q: %w", pluginName, f.Name, checkErr)
 		}
-
-		// Set search path so the plugin SQL can reference tables without schema prefix.
-		if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+quotedSchema+",public"); err != nil {
-			tx.Rollback() //nolint:errcheck
-			return fmt.Errorf("plugin migration %q %q: set search_path: %w", pluginName, f.Name, err)
-		}
-
-		if _, err := tx.ExecContext(ctx, f.SQL); err != nil {
-			tx.Rollback() //nolint:errcheck
-			return fmt.Errorf("plugin migration %q %q: exec: %w", pluginName, f.Name, err)
-		}
-
-		if _, err := tx.ExecContext(ctx,
-			"INSERT INTO "+quotedSchema+".plugin_schema_migrations (filename) VALUES ($1)", f.Name); err != nil {
-			tx.Rollback() //nolint:errcheck
-			return fmt.Errorf("plugin migration %q %q: record: %w", pluginName, f.Name, err)
-		}
-
-		if err := tx.Commit(); err != nil {
-			return fmt.Errorf("plugin migration %q %q: commit: %w", pluginName, f.Name, err)
+		if execErr != nil {
+			return fmt.Errorf("plugin migration %q %q: %w", pluginName, f.Name, execErr)
 		}
 		mr.log.Info("plugin: migration applied", "plugin", pluginName, "file", f.Name)
 	}
 
+	return nil
+}
+
+// apply runs one migration file and records it, on the restricted connection.
+func (mr *MigrationRunner) apply(ctx context.Context, db *sql.DB, quotedSchema string, f MigrationFile) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Set search path so the plugin SQL can reference tables without schema prefix.
+	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+quotedSchema+",public"); err != nil {
+		return fmt.Errorf("set search_path: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, f.SQL); err != nil {
+		return fmt.Errorf("exec: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		"INSERT INTO "+quotedSchema+".plugin_schema_migrations (filename) VALUES ($1)", f.Name); err != nil {
+		return fmt.Errorf("record: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
 	return nil
 }

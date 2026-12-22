@@ -302,7 +302,17 @@ The host calls the plugin's `Shutdown()` export before unloading. Plugins should
 
 ## Plugin-Owned Database Migrations
 
-Plugins declare SQL migration files in their bundle. Migrations are run by the host using a restricted migration runner that only allows DDL within the `plugin_data_{pluginId}` schema. The runner uses the same sequential migration pattern as the core (`000001_name.sql`, `000002_name.sql`, ...).
+Plugins declare SQL migration files in their bundle. Each run of pending migrations connects as a temporary database role that owns the `plugin_data_{pluginId}` schema and nothing else (see [what a migration may do](#what-a-migration-may-do)). The runner uses the same sequential migration pattern as the core (`000001_name.sql`, `000002_name.sql`, ...).
+
+### What a migration may do
+
+- Create, alter and fill tables, sequences, indexes and types in the plugin's own schema.
+- Declare foreign keys to `public.projects`, `public.tasks` and `public.project_members`. It cannot read or change their rows, or touch any other core table.
+- It may not create functions, triggers, views, materialized views or rules, or use server functions such as `pg_read_file` in defaults, constraints or indexes. A migration that does fails and those objects are removed.
+
+The official GitHub and GitLab plugins additionally get `SELECT` and `INSERT` on the core `git_*` tables their data moves into.
+
+The database user in `DATABASE_URL` needs the `CREATEROLE` attribute, and the server must let the temporary role log in with a password. The bundled PostgreSQL does both.
 
 Migrations are run:
 - On first plugin installation.
