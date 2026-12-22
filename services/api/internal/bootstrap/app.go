@@ -443,7 +443,7 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, fmt.Errorf("bootstrap: plugin store: %w", err)
 	}
 
-	pluginMigrationRunner := pluginrt.NewMigrationRunner(sqlDB, pluginStore, log)
+	pluginMigrationRunner := pluginrt.NewMigrationRunner(sqlDB, cfg.Database.DSN, pluginStore, log)
 
 	// settingsReader resolves live branding for the paca.settings_get host
 	// function so plugin-rendered content reflects an admin's logo/color
