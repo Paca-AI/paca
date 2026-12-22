@@ -538,6 +538,8 @@ temp folder and any folder listed in `PACA_MCP_FILE_ROOTS` (path-delimiter
 separated); anything else is refused. `pull_docs` puts a `.gitignore` of `*` in
 the mirror folder so it is never committed.
 
+`upload_doc_file` and `upload_task_attachment` read only from the same folders.
+
 ### `pull`: mirror documents to Markdown files
 
 `pull` writes every document you can read to `<dir>/<folder path>/<title>.md`.
