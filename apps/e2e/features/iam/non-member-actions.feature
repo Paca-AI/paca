@@ -29,6 +29,11 @@ Feature: Actions that need a project membership
       When the user opens the project's new conversation page
       Then the page says chatting with the project's agents needs a project membership
 
+    Scenario: Opening a conversation shows the same explanation
+      When the user opens a conversation of the project by its address
+      Then the page says chatting with the project's agents needs a project membership
+      And it does not say the user lacks permission to view the conversation
+
   Rule: A project member
 
     Scenario: The admin who created the project sees the comment box

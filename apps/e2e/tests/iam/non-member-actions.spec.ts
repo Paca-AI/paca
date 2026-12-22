@@ -10,10 +10,12 @@ import {
 	cleanupProjectsByPrefix,
 	cleanupUsersByPrefix,
 	createProject,
+	createProjectAgent,
 	createUserWithGlobalPermissions,
 	newRunId,
 	RESTRICTED_PASSWORD,
 	signIn,
+	startProjectChat,
 } from "../helpers/e2e-api";
 import { createTask } from "../helpers/iam";
 
@@ -24,6 +26,7 @@ const NOTICE_TITLE = "You're not a member of this project";
 
 let projectId: string;
 let taskId: string;
+let conversationId: string;
 
 async function cleanup(request: APIRequestContext) {
 	await authRequest(request);
@@ -47,6 +50,15 @@ test.beforeAll(async ({ request, playwright }) => {
 	await cleanup(request);
 	projectId = await createProject(request, `${PREFIX}PROJECT_${RUN_ID}`);
 	taskId = await createTask(request, projectId, `${PREFIX}TASK_${RUN_ID}`);
+	const agent = await createProjectAgent(
+		request,
+		projectId,
+		`${PREFIX}AGENT_${RUN_ID}`,
+		"llm",
+	);
+	conversationId = (
+		await startProjectChat(request, projectId, agent.id, "hello")
+	).id;
 	await createUserWithGlobalPermissions(request, playwright, {
 		username: USERNAME,
 		roleName: `${PREFIX}ROLE_${RUN_ID}`,
@@ -127,6 +139,25 @@ test.describe("A user with full workspace access who is not a member", () => {
 		await expect(notice).toContainText(
 			"Chatting with this project's agents needs a project membership",
 		);
+	});
+
+	test("Opening a conversation shows the same explanation", async ({ page }) => {
+		await signIn(page, USERNAME, RESTRICTED_PASSWORD);
+		await page.goto(
+			`${BASE_URL}/projects/${projectId}/conversations/${conversationId}`,
+		);
+
+		// On desktop the list beside it has its own, without the link.
+		const notice = page
+			.getByRole("note")
+			.filter({ hasText: NOTICE_TITLE })
+			.filter({ has: page.getByRole("link") });
+		await expect(notice).toContainText(
+			"Chatting with this project's agents needs a project membership",
+		);
+		await expect(
+			page.getByText("You don't have permission to view this conversation"),
+		).toHaveCount(0);
 	});
 });
 
