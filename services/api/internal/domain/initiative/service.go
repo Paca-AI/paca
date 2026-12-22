@@ -47,11 +47,11 @@ type MetricPatch struct {
 }
 
 // Service is the initiative use cases. None of its methods decides
-// permissions; Work and ListTasks follow the scopes on ctx (see Repository),
-// so a request handler attaches them for the projects ProjectIDs names before
-// calling either.
+// permissions. The handler attaches the relevant list scopes to ctx before
+// reading initiatives and linked work (see Repository).
 type Service interface {
 	List(ctx context.Context, filter Filter, cursor string, limit int) (items []*Initiative, next string, err error)
+	ListForTask(ctx context.Context, projectID, taskID uuid.UUID) ([]TaskInitiative, error)
 	Get(ctx context.Context, id uuid.UUID) (*Initiative, error)
 	Create(ctx context.Context, in CreateInput) (*Initiative, error)
 	Update(ctx context.Context, id uuid.UUID, in UpdateInput) (*Initiative, error)

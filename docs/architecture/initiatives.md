@@ -145,7 +145,7 @@ All under `/api/v1`. "Entity" means `require.PlatformEntity("initiative", "initi
 | `GET /initiatives/{initiativeId}/tasks` | Entity read |
 | `PUT /initiatives/{initiativeId}/projects/{projectId}/tasks/{taskId}` | Entity write, task `tasks:read` |
 | `DELETE /initiatives/{initiativeId}/tasks/{taskId}` | Entity write |
-| `GET /projects/{projectId}/tasks/{taskId}/initiatives` (phase 2, not built) | Task `tasks:read`, Global `initiatives:read` |
+| `GET /projects/{projectId}/tasks/{taskId}/initiatives` | Task `tasks:read`, Global `initiatives:read` |
 
 The project and task are in the link path so the router can gate them. The service must still reject a task whose `project_id` differs from the path, as `CreateTaskLink` does; otherwise a caller could pass the gate with one project and name another project's task.
 
@@ -331,6 +331,8 @@ The [prototype branch](https://github.com/nkmakes/paca/tree/initiatives-native) 
 | Home | Active initiatives with both bars and target date | 2 |
 | Task detail | Chips for the initiatives that link this task. A subtask of a linked epic shows them as inherited | 2 |
 | Project | "Initiatives" list of those this project takes part in | 2 |
+
+Task detail reads `GET /projects/{projectId}/tasks/{taskId}/initiatives`. Each item in `data.items` has `id`, `title` and `inherited`. The lookup walks up the task's parent chain and stops at a deleted or unreadable parent or a project boundary. It applies the same per-initiative scope as the initiative list. A direct link takes precedence over inherited links to the same initiative. Direct links come first, then inherited ones, each group ordered by title and id.
 
 The project list uses `GET /projects/{projectId}/initiatives`, gated by project `tasks:read` and Global `initiatives:read`. A `project_id` filter on `GET /initiatives` would instead let a caller learn which initiatives involve a project they cannot read.
 

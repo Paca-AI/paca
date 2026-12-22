@@ -47,25 +47,30 @@ func (h *InitiativeHandler) WithListScoper(s InitiativeScoper) *InitiativeHandle
 // when nothing can be resolved): the repository treats a context without them
 // as an internal, unrestricted caller.
 func (h *InitiativeHandler) workContext(r *http.Request, initiativeIDs []uuid.UUID) (context.Context, error) {
+	if h.scoper == nil {
+		return h.taskContext(r, nil)
+	}
+	projectIDs, err := h.svc.ProjectIDs(r.Context(), initiativeIDs)
+	if err != nil {
+		return nil, err
+	}
+	return h.taskContext(r, projectIDs)
+}
+
+func (h *InitiativeHandler) taskContext(r *http.Request, projectIDs []uuid.UUID) (context.Context, error) {
 	scopes := map[string]*iam.Node{}
-	if h.scoper != nil {
-		projectIDs, err := h.svc.ProjectIDs(r.Context(), initiativeIDs)
+	if h.scoper != nil && len(projectIDs) > 0 {
+		principal, err := middleware.IAMPrincipalFrom(r)
 		if err != nil {
 			return nil, err
 		}
-		if len(projectIDs) > 0 {
-			principal, err := middleware.IAMPrincipalFrom(r)
-			if err != nil {
-				return nil, err
-			}
-			ids := make([]string, len(projectIDs))
-			for i, id := range projectIDs {
-				ids[i] = id.String()
-			}
-			scopes, err = h.scoper.ListScopes(r.Context(), principal, string(iam.ActionTasksRead), ids, "task")
-			if err != nil {
-				return nil, err
-			}
+		ids := make([]string, len(projectIDs))
+		for i, id := range projectIDs {
+			ids[i] = id.String()
+		}
+		scopes, err = h.scoper.ListScopes(r.Context(), principal, string(iam.ActionTasksRead), ids, "task")
+		if err != nil {
+			return nil, err
 		}
 	}
 	return iam.WithProjectScopes(r.Context(), "task", scopes), nil
@@ -254,6 +259,41 @@ func (h *InitiativeHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	presenter.NoContent(w)
+}
+
+// ListForTask handles GET /projects/{projectId}/tasks/{taskId}/initiatives.
+func (h *InitiativeHandler) ListForTask(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	ctx, err := h.listContext(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	// The route checks the task itself. The query also walks its parents.
+	ctx, err = h.taskContext(r.WithContext(ctx), []uuid.UUID{projectID})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items, err := h.svc.ListForTask(ctx, projectID, taskID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	out := make([]dto.TaskInitiativeResponse, len(items))
+	for i, item := range items {
+		out[i] = dto.TaskInitiativeResponse{ID: item.ID, Title: item.Title, Inherited: item.Inherited}
+	}
+	presenter.OK(w, r, map[string]any{"items": out})
 }
 
 // ListTasks handles GET /initiatives/{initiativeId}/tasks.
