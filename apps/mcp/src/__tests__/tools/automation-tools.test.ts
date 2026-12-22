@@ -81,6 +81,65 @@ describe("compound conditions", () => {
 	});
 });
 
+describe("update_automation activation", () => {
+	const ids = { projectId: "p", automationId: "a" };
+	function setup(status = "inactive") {
+		return {
+			activateAutomation: vi.fn(),
+			getAutomation: vi.fn().mockResolvedValue({
+				automation: { id: "a", name: "test", status },
+				nodes: [],
+				edges: [],
+			}),
+		};
+	}
+
+	it.each([
+		["updateAutomationNode", { nodes: { set: [{ id: "n" }] } }],
+		["removeAutomationNode", { nodes: { remove: ["n"] } }],
+		["addAutomationEdge", { edges: { add: [{ source: "n", target: "m" }] } }],
+		["removeAutomationEdge", { edges: { remove: ["e"] } }],
+	] as const)("skips activation if %s fails", async (method, edits) => {
+		const client = {
+			...setup(),
+			[method]: vi.fn().mockRejectedValue(new Error("invalid edit")),
+		};
+		const result = await handleAutomationTool(
+			"update_automation",
+			{ ...ids, status: "active", ...edits },
+			client as unknown as PacaAPIAutomationClient,
+		);
+		expect(client.activateAutomation).not.toHaveBeenCalled();
+		expect(result.content[0].text).toContain("Activation skipped");
+		expect(result.content[0].text).toContain("invalid edit");
+	});
+
+	it("does not report a skipped activation when editing an active graph without a status", async () => {
+		const client = setup("active");
+		const result = await handleAutomationTool(
+			"update_automation",
+			{ ...ids, nodes: { set: [{ ref: "missing-type" }] } },
+			client as unknown as PacaAPIAutomationClient,
+		);
+		expect(result.content[0].text).toContain("status: active");
+		expect(result.content[0].text).toContain("missing-type");
+		expect(result.content[0].text).not.toContain("Activation skipped");
+	});
+
+	it("activates after successful edits", async () => {
+		const client = { ...setup("active"), removeAutomationEdge: vi.fn() };
+		await handleAutomationTool(
+			"update_automation",
+			{ ...ids, status: "active", edges: { remove: ["e"] } },
+			client as unknown as PacaAPIAutomationClient,
+		);
+		expect(client.removeAutomationEdge).toHaveBeenCalledBefore(
+			client.activateAutomation,
+		);
+		expect(client.activateAutomation).toHaveBeenCalledWith("p", "a");
+	});
+});
+
 describe("tools/list schemas", () => {
 	const tools = getAutomationTools();
 	const create = tools.find((t) => t.name === "create_automation");

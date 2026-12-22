@@ -34,6 +34,13 @@ Feature: Remote MCP over HTTP
     When a session calls pull_docs
     Then the tool answers with an error saying it is not available remotely
 
+  Scenario: A partially applied automation update skips activation
+    Given an inactive automation
+    When update_automation requests activation with a valid connected graph and one invalid node
+    Then the reply identifies the failed node and says activation was skipped
+    And the valid nodes and edge are saved but the automation stays inactive
+    And a subsequent activation without edits succeeds
+
   Scenario Outline: Unsafe requests are refused before any work is done
     When a client sends <request>
     Then the answer is <status>
