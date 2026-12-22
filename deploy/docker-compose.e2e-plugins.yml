@@ -1,0 +1,23 @@
+# Overrides for the plugin e2e runs (apps/e2e/scripts/plugin-e2e.sh), layered
+# on docker-compose.e2e.yml.
+#
+# `e2e-external` stands in for the public internet. Its subnet is TEST-NET-3,
+# which is not a private range, so the API's outbound SSRF guard lets plugins
+# reach the fake services a plugin adds on this network (a webhook receiver, an
+# SMTP server, a Git provider API) without relaxing the guard itself.
+services:
+  api:
+    # Trusts the fake HTTPS services plugin specs run (plugin-e2e.sh makes the CA).
+    environment:
+      SSL_CERT_FILE: /etc/paca-e2e-ca.crt
+    volumes:
+      - ${E2E_CERT_DIR:?run plugin specs through apps/e2e/scripts/plugin-e2e.sh}/ca.crt:/etc/paca-e2e-ca.crt:ro
+    networks:
+      default: {}
+      e2e-external: {}
+
+networks:
+  e2e-external:
+    ipam:
+      config:
+        - subnet: 203.0.113.0/24

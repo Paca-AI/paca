@@ -50,3 +50,7 @@ deploy/helm/paca/charts/*.tgz
 
 # Personal helm values files (contain live secrets) - see deploy/helm/README.md
 deploy/helm/*.values.yaml
+
+# Plugin specs copied in by apps/e2e/scripts/plugin-e2e.sh
+apps/e2e/plugin-tests/
+apps/e2e/.certs/
