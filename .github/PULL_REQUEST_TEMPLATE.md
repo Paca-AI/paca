@@ -21,8 +21,18 @@ Documentation only? Write "None: documentation only".
 <!--
 Required. How did you exercise the change in the running app
 (docker compose -f deploy/docker-compose.dev.yml up -d)? List the steps and
-what you saw. Add screenshots or a recording for UI changes.
+what you saw.
 If it can't be exercised, say why.
+-->
+
+## Screenshots or video
+
+<!--
+Required for UI/UX changes: drag and drop images or a video of the changed
+screens here, taken from the running app. Show before and after when you change
+something that already exists, and a video for interactions or animation.
+UI files changed but nothing looks or behaves differently? Write "None: <reason>".
+No UI change? Leave this empty.
 -->
 
 ## Not tested

@@ -50,5 +50,43 @@ class CheckPrBody(unittest.TestCase):
         self.assertEqual(len(problems(body)), 1)
 
 
+FILLED = "## Commands run\nNone: x\n## Manual verification\nx\n## Not tested\nx\n"
+UI = ["apps/web/src/components/board.tsx"]
+
+
+class CheckPrMedia(unittest.TestCase):
+    def test_ui_change_without_media_fails(self):
+        self.assertEqual(len(problems(FILLED, UI)), 1)
+        self.assertEqual(len(problems(TEMPLATE, UI)), 4)
+
+    def test_media_passes(self):
+        for media in (
+            "![board](https://example.com/a)",
+            '<img width="400" src="https://example.com/a">',
+            "https://github.com/user-attachments/assets/1234-abcd",
+        ):
+            self.assertEqual(problems(FILLED + media, UI), [], media)
+
+    def test_media_in_comment_or_code_does_not_count(self):
+        url = "https://github.com/user-attachments/assets/1234"
+        for hidden in (f"<!-- {url} -->", f"```\n{url}\n```", f"`{url}`"):
+            self.assertEqual(len(problems(FILLED + hidden, UI)), 1, hidden)
+
+    def test_reason_for_no_visual_change_passes(self):
+        body = FILLED + "## Screenshots or video\nNone: rename only\n"
+        self.assertEqual(problems(body, UI), [])
+
+    def test_only_ui_files_need_media(self):
+        other = [
+            "apps/web/src/lib/api.ts",
+            "apps/web/src/components/board.test.tsx",
+            "apps/web/src/i18n/locales/fr/common.json",
+            "services/api/main.go",
+        ]
+        self.assertEqual(problems(FILLED, other), [])
+        for path in ("apps/web/src/index.css", "apps/web/src/i18n/locales/en/a.json"):
+            self.assertEqual(len(problems(FILLED, [path])), 1, path)
+
+
 if __name__ == "__main__":
     unittest.main()
