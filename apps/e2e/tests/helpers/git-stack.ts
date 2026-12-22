@@ -34,7 +34,7 @@ export function stackReachable(): boolean {
 	}
 }
 
-function sql(statement: string): string {
+export function sql(statement: string): string {
 	return compose([
 		"exec",
 		"-T",
@@ -53,9 +53,9 @@ function sql(statement: string): string {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
+export const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
-function uuid(value: string): string {
+export function uuid(value: string): string {
 	if (!UUID.test(value)) throw new Error(`not a uuid: ${value}`);
 	return literal(value);
 }

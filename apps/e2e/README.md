@@ -159,7 +159,7 @@ Playwright-BDD adapter is wired in.
 | `iam/` | `evaluation`, `scoped-access`, `list-scoping`, `roles-assign`, `role-scope-rules`, `role-editor`, `role-badges-selector`, `plugin-legacy-warning`, `docs-guide-examples` |
 | `mcp/` | `remote-mcp`, `remote-mcp-oauth` |
 | `profile/` | `profile`, `api-keys` |
-| `projects/` | `agents`, `automation`, `conversations`, `custom-fields`, `environments`, `interaction-sidebar`, `interaction-views`, `management`, `roles`, `sprint-lifecycle`, `task-detail`, `task-statuses`, `task-types`, `timeline`, `view-settings`, `view-settings-fields` |
+| `projects/` | `agents`, `automation`, `conversations`, `custom-fields`, `environments`, `import-jira`, `interaction-sidebar`, `interaction-views`, `management`, `roles`, `sprint-lifecycle`, `task-detail`, `task-statuses`, `task-types`, `timeline`, `view-settings`, `view-settings-fields` |
 | `realtime/` | `event-authorization`, `iam-changes`, `token-lifecycle`, `live-updates-ui`, `sync-protocol` |
 | `security/` | `login` |
 | `session/` | `management` |
