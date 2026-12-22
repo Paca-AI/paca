@@ -1,5 +1,6 @@
 {
 	"title": "倡議",
+	"inherited": "繼承",
 	"subtitle": "由多個專案的工作共同推動的成果",
 	"noPermission": "您沒有權限存取倡議。",
 	"loadError": "無法載入。",

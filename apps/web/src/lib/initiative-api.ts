@@ -63,6 +63,12 @@ export interface InitiativeTask extends Task {
 	progress: { total: number; done: number };
 }
 
+export interface TaskInitiative {
+	id: string;
+	title: string;
+	inherited: boolean;
+}
+
 export interface InitiativePayload {
 	title?: string;
 	description?: unknown[] | null;
@@ -90,6 +96,23 @@ export interface InitiativeFilters {
 export const initiativesKey = ["initiatives"] as const;
 
 const PAGE_SIZE = 50;
+
+export const taskInitiativesQueryOptions = (
+	projectId: string,
+	taskId: string,
+) =>
+	queryOptions({
+		queryKey: [...initiativesKey, "for-task", projectId, taskId],
+		queryFn: async ({ signal }) => {
+			const { data } = await apiClient.instance.get<
+				SuccessEnvelope<{ items: TaskInitiative[] }>
+			>(`/projects/${projectId}/tasks/${taskId}/initiatives`, { signal });
+			return data.data.items;
+		},
+		staleTime: 0,
+		refetchOnWindowFocus: true,
+		retry: false,
+	});
 
 export const initiativesInfiniteQueryOptions = (
 	filters: InitiativeFilters = {},

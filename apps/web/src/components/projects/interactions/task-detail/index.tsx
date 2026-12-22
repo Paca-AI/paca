@@ -9,6 +9,7 @@ import { AlertCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { saveTaskOptimistically } from "@/lib/cache-patch";
+import { taskInitiativesQueryOptions } from "@/lib/initiative-api";
 import {
 	createTask,
 	epicTasksInfiniteQueryOptions,
@@ -40,6 +41,7 @@ import { PropertiesPanel } from "./properties-panel";
 import { SubtasksSection } from "./subtasks-section";
 import { TaskGitSection } from "./task-git-section";
 import { TaskHeader } from "./task-header";
+import { TaskInitiatives } from "./task-initiatives";
 import { TaskLinksSection } from "./task-links-section";
 import type { TaskDetailModalProps } from "./types";
 
@@ -254,8 +256,13 @@ export function TaskDetailModal({
 				updateTask(projectId, task.id, filtered),
 			);
 		},
-		onSuccess: () => {
+		onSuccess: (saved, patch) => {
 			if (!projectId) return;
+			if (patch.parent_task_id !== undefined) {
+				qc.invalidateQueries({
+					queryKey: taskInitiativesQueryOptions(projectId, saved.id).queryKey,
+				});
+			}
 			qc.invalidateQueries({
 				queryKey: ["projects", projectId],
 				predicate: (q) => {
@@ -414,6 +421,9 @@ export function TaskDetailModal({
 								>
 									{task.title}
 								</h1>
+							)}
+							{projectId && (
+								<TaskInitiatives projectId={projectId} taskId={task.id} />
 							)}
 						</div>
 

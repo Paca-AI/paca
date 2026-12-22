@@ -1,5 +1,6 @@
 {
 	"title": "举措",
+	"inherited": "继承",
 	"subtitle": "由多个项目的工作共同推动的成果",
 	"noPermission": "你无权访问举措。",
 	"loadError": "无法加载。",
