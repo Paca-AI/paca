@@ -225,6 +225,33 @@ func (i *Installer) Uninstall(name string) error {
 	return nil
 }
 
+type snapshotStore interface {
+	Snapshot(ctx context.Context, name string) (restore func(context.Context) error, discard func(), err error)
+}
+
+// Backup snapshots a plugin's currently installed artifacts so an upgrade can
+// restore them if a later step fails. When the underlying store does not
+// support snapshots, Backup returns no-op restore and discard functions.
+func (i *Installer) Backup(ctx context.Context, name string) (func() error, func(), error) {
+	if i.store == nil {
+		return nil, nil, fmt.Errorf("plugin store is not configured")
+	}
+	ss, ok := i.store.(snapshotStore)
+	if !ok {
+		return func() error { return nil }, func() {}, nil
+	}
+	restoreFn, discard, err := ss.Snapshot(ctx, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	restore := func() error {
+		rctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		return restoreFn(rctx)
+	}
+	return restore, discard, nil
+}
+
 // safePluginDir joins name onto root and verifies the cleaned result is a
 // strict descendant of root, so a crafted name can never address root itself
 // or anything outside it.
