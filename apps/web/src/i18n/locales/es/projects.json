@@ -3335,7 +3335,7 @@
 	"import": {
 		"entry": "Importar desde Jira",
 		"title": "Importar desde Jira",
-		"subtitle": "Trae un proyecto de Jira Cloud a un nuevo proyecto de Paca, con sus incidencias, comentarios, sprints y vínculos.",
+		"subtitle": "Trae un proyecto de Jira Cloud a un nuevo proyecto de Paca, con sus incidencias, comentarios, adjuntos, sprints y vínculos.",
 		"backHome": "Inicio",
 		"back": "Atrás",
 		"noPermission": "Necesitas permiso para crear e importar proyectos. Pídeselo a un administrador.",
@@ -3424,6 +3424,7 @@
 				"comments": "Comentarios",
 				"sprints": "Sprints",
 				"links": "Vínculos",
+				"attachments": "Adjuntos",
 				"members": "Miembros añadidos"
 			}
 		},
@@ -3442,7 +3443,9 @@
 				"parent_outside_project": "Incidencias principales de otros proyectos omitidas",
 				"epic_parent_dropped": "Incidencias principales de épicas omitidas",
 				"link_type_mapped": "Tipos de vínculo importados como «relacionada con»",
-				"attachments_skipped": "Adjuntos, aún no se importan"
+				"attachments_skipped": "Adjuntos omitidos: este servidor no tiene almacenamiento de archivos",
+				"attachment_too_large": "Adjuntos de más de 5 GB omitidos",
+				"attachment_unavailable": "Adjuntos que Jira no proporcionó"
 			}
 		}
 	}

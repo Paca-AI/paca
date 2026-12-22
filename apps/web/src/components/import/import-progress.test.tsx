@@ -41,6 +41,7 @@ const base: ProjectImport = {
 		comments: 30,
 		sprints: 2,
 		links: 0,
+		attachments: 17,
 		members: 3,
 	},
 	report: {},

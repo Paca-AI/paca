@@ -182,10 +182,11 @@ function Counts({ imp }: { imp: ProjectImport }) {
 		["comments", p.comments],
 		["sprints", p.sprints],
 		["links", p.links],
+		["attachments", p.attachments ?? 0],
 		["members", p.members],
 	] as const;
 	return (
-		<dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+		<dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
 			{items.map(([key, value]) => (
 				<div key={key} className="rounded-lg bg-muted/30 px-3 py-2">
 					<dt className="text-[11px] text-muted-foreground">

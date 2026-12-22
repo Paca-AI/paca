@@ -3335,7 +3335,7 @@
 	"import": {
 		"entry": "Importer depuis Jira",
 		"title": "Importer depuis Jira",
-		"subtitle": "Importez un projet Jira Cloud dans un nouveau projet Paca, avec ses tickets, commentaires, sprints et liens.",
+		"subtitle": "Importez un projet Jira Cloud dans un nouveau projet Paca, avec ses tickets, commentaires, pièces jointes, sprints et liens.",
 		"backHome": "Accueil",
 		"back": "Retour",
 		"noPermission": "Vous devez avoir le droit de créer et d'importer des projets. Demandez-le à un administrateur.",
@@ -3424,6 +3424,7 @@
 				"comments": "Commentaires",
 				"sprints": "Sprints",
 				"links": "Liens",
+				"attachments": "Pièces jointes",
 				"members": "Membres ajoutés"
 			}
 		},
@@ -3442,7 +3443,9 @@
 				"parent_outside_project": "Parents situés dans d'autres projets non repris",
 				"epic_parent_dropped": "Parents d'epics non repris",
 				"link_type_mapped": "Types de lien importés comme « lié à »",
-				"attachments_skipped": "Pièces jointes, pas encore importées"
+				"attachments_skipped": "Pièces jointes ignorées : ce serveur n'a pas de stockage de fichiers",
+				"attachment_too_large": "Pièces jointes de plus de 5 Go ignorées",
+				"attachment_unavailable": "Pièces jointes que Jira n'a pas fournies"
 			}
 		}
 	}

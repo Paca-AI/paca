@@ -251,6 +251,13 @@ func (c *converter) mediaInline(n node) []inline {
 		return c.missing(firstNonEmpty(name, "attachment"))
 	}
 	name = firstNonEmpty(file.Name, name, file.URL)
+	if !webURL(file.URL) {
+		// A stored file's own address, such as attachment://, opens from a
+		// file block, not from a link: keep the name, and the file stays
+		// with what it is attached to.
+		c.report(IssueSimplified, n.Type, name)
+		return []inline{plain(name)}
+	}
 	return []inline{{Type: "link", Href: file.URL, Content: []inline{plain(name)}}}
 }
 
@@ -302,4 +309,10 @@ func inlineText(items []inline) string {
 		}
 	}
 	return b.String()
+}
+
+// webURL reports whether a link to the address opens in a browser.
+func webURL(raw string) bool {
+	lower := strings.ToLower(raw)
+	return strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") || strings.HasPrefix(raw, "/")
 }

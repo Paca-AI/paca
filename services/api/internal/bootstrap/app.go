@@ -380,7 +380,7 @@ func New(cfg *config.Config) (*App, error) {
 	// credentials are kept with the encryptor; without one, imports are
 	// refused.
 	projectImportService := importsvc.New(pgRepo.NewProjectImportRepository(db), projectService, projectService, projectRepo,
-		userRepo, taskRepo, encryptor, publisher, log)
+		userRepo, taskRepo, encryptor, publisher, log).WithFiles(storageClient, cfg.Storage.Bucket)
 	projectImportConsumer := worker.NewProjectImportConsumer(redisClient, projectImportService, log)
 	// annotationService backs the Paca browser extension's on-page comments
 	// (apps/extension) — attachmentRepo satisfies TaskAttachmentLinker

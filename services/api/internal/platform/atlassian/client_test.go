@@ -96,6 +96,7 @@ func (f *fakeJira) client(t *testing.T, pass string) (*Client, *[]time.Duration)
 		t.Fatal(err)
 	}
 	c.http = &http.Client{CheckRedirect: c.http.CheckRedirect} // the fake is on loopback
+	c.download = &http.Client{CheckRedirect: c.http.CheckRedirect}
 	c.site, c.gateway = f.URL+"/site", f.URL+"/gateway"
 	var waits []time.Duration
 	c.sleep = func(_ context.Context, d time.Duration) error {

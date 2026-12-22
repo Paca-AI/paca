@@ -452,6 +452,25 @@ func (r *ProjectImportRepository) WriteBatch(ctx context.Context, importID, proj
 			return fmt.Errorf("project import repo: assignees: %w", err)
 		}
 
+		// A file filed under tasks/{task}/ is placed in the task's folder by
+		// the files trigger, so it goes in after the task.
+		files := make([][]any, 0, len(b.Attachments))
+		attachments := make([][]any, 0, len(b.Attachments))
+		for _, a := range b.Attachments {
+			files = append(files, []any{a.FileID.String(), a.StorageKey, a.Bucket, a.FileName, a.ContentType, a.Size,
+				"uploaded", uuidPtrString(a.AddedBy), a.CreatedAt, a.CreatedAt})
+			attachments = append(attachments, []any{a.ID.String(), a.TaskID.String(), a.FileID.String(), uuidPtrString(a.AddedBy), a.CreatedAt})
+		}
+		if err := insertRows(ctx, tx, `INSERT INTO files
+			(id, storage_key, bucket, file_name, content_type, file_size, upload_status, uploaded_by, created_at, updated_at) VALUES `,
+			` ON CONFLICT (id) DO NOTHING`, files); err != nil {
+			return fmt.Errorf("project import repo: files: %w", err)
+		}
+		if err := insertRows(ctx, tx, `INSERT INTO task_attachments (id, task_id, file_id, created_by, created_at) VALUES `,
+			` ON CONFLICT DO NOTHING`, attachments); err != nil {
+			return fmt.Errorf("project import repo: attachments: %w", err)
+		}
+
 		comments := make([][]any, 0, len(b.Comments))
 		for _, c := range b.Comments {
 			comments = append(comments, []any{

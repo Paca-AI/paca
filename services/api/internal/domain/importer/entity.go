@@ -94,6 +94,8 @@ type Progress struct {
 	Links       int `json:"links"`
 	// Members is how many people were added to the project.
 	Members int `json:"members"`
+	// Attachments is how many files were copied.
+	Attachments int `json:"attachments"`
 }
 
 // Report lists what could not be imported exactly, for the person who ran the
@@ -149,6 +151,12 @@ const (
 	// NoteLinkTypeMapped: a link type Paca does not have was imported as
 	// "relates to".
 	NoteLinkTypeMapped NoteCode = "link_type_mapped"
-	// NoteAttachmentsSkipped: attachments are not imported yet.
+	// NoteAttachmentsSkipped: attachments were not imported, because this
+	// server has no file storage for them.
 	NoteAttachmentsSkipped NoteCode = "attachments_skipped"
+	// NoteAttachmentTooLarge: an attachment was larger than Paca accepts.
+	NoteAttachmentTooLarge NoteCode = "attachment_too_large"
+	// NoteAttachmentUnavailable: Jira would not give out an attachment,
+	// usually because it was deleted meanwhile or is in a restricted comment.
+	NoteAttachmentUnavailable NoteCode = "attachment_unavailable"
 )

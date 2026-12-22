@@ -3332,7 +3332,7 @@
 	"import": {
 		"entry": "Jira에서 가져오기",
 		"title": "Jira에서 가져오기",
-		"subtitle": "Jira Cloud 프로젝트를 이슈, 댓글, 스프린트, 링크와 함께 새 Paca 프로젝트로 가져옵니다.",
+		"subtitle": "Jira Cloud 프로젝트를 이슈, 댓글, 첨부 파일, 스프린트, 링크와 함께 새 Paca 프로젝트로 가져옵니다.",
 		"backHome": "홈",
 		"back": "뒤로",
 		"noPermission": "프로젝트를 만들고 가져오려면 권한이 필요합니다. 관리자에게 요청하세요.",
@@ -3421,6 +3421,7 @@
 				"comments": "댓글",
 				"sprints": "스프린트",
 				"links": "링크",
+				"attachments": "첨부 파일",
 				"members": "추가된 멤버"
 			}
 		},
@@ -3439,7 +3440,9 @@
 				"parent_outside_project": "제외한 다른 프로젝트의 상위 이슈",
 				"epic_parent_dropped": "제외한 에픽의 상위 이슈",
 				"link_type_mapped": "'관련됨'으로 가져온 링크 유형",
-				"attachments_skipped": "첨부 파일(아직 가져오지 않음)"
+				"attachments_skipped": "이 서버에 파일 저장소가 없어 제외된 첨부 파일",
+				"attachment_too_large": "5GB를 초과하여 제외된 첨부 파일",
+				"attachment_unavailable": "Jira에서 제공하지 않은 첨부 파일"
 			}
 		}
 	}

@@ -3334,7 +3334,7 @@
 	"import": {
 		"entry": "Importálás Jirából",
 		"title": "Importálás Jirából",
-		"subtitle": "Hozz át egy Jira Cloud-projektet egy új Paca-projektbe a feladataival, megjegyzéseivel, sprintjeivel és kapcsolataival együtt.",
+		"subtitle": "Hozz át egy Jira Cloud-projektet egy új Paca-projektbe a feladataival, megjegyzéseivel, mellékleteivel, sprintjeivel és kapcsolataival együtt.",
 		"backHome": "Kezdőlap",
 		"back": "Vissza",
 		"noPermission": "Projektek létrehozásához és importálásához jogosultság kell. Kérd meg egy adminisztrátort.",
@@ -3423,6 +3423,7 @@
 				"comments": "Megjegyzések",
 				"sprints": "Sprintek",
 				"links": "Kapcsolatok",
+				"attachments": "Mellékletek",
 				"members": "Hozzáadott tagok"
 			}
 		},
@@ -3441,7 +3442,9 @@
 				"parent_outside_project": "Más projektekben lévő, kihagyott szülőfeladatok",
 				"epic_parent_dropped": "Eposzok kihagyott szülőfeladatai",
 				"link_type_mapped": "„Kapcsolódik ehhez” típusként importált kapcsolattípusok",
-				"attachments_skipped": "Mellékletek, egyelőre nem importáljuk"
+				"attachments_skipped": "Kihagyott mellékletek: ezen a kiszolgálón nincs fájltároló",
+				"attachment_too_large": "Kihagyott, 5 GB-nál nagyobb mellékletek",
+				"attachment_unavailable": "Mellékletek, amelyeket a Jira nem adott ki"
 			}
 		}
 	}

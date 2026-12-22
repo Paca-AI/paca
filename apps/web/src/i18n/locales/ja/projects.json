@@ -3332,7 +3332,7 @@
 	"import": {
 		"entry": "Jira からインポート",
 		"title": "Jira からインポート",
-		"subtitle": "Jira Cloud のプロジェクトを、課題・コメント・スプリント・リンクごと新しい Paca プロジェクトに取り込みます。",
+		"subtitle": "Jira Cloud のプロジェクトを、課題・コメント・添付ファイル・スプリント・リンクごと新しい Paca プロジェクトに取り込みます。",
 		"backHome": "ホーム",
 		"back": "戻る",
 		"noPermission": "プロジェクトを作成・インポートする権限が必要です。管理者に依頼してください。",
@@ -3421,6 +3421,7 @@
 				"comments": "コメント",
 				"sprints": "スプリント",
 				"links": "リンク",
+				"attachments": "添付ファイル",
 				"members": "追加したメンバー"
 			}
 		},
@@ -3439,7 +3440,9 @@
 				"parent_outside_project": "除外した他プロジェクトの親課題",
 				"epic_parent_dropped": "除外したエピックの親課題",
 				"link_type_mapped": "「関連」としてインポートしたリンクタイプ",
-				"attachments_skipped": "添付ファイル（まだインポートしません）"
+				"attachments_skipped": "このサーバーにファイルストレージがないため除外した添付ファイル",
+				"attachment_too_large": "5 GB を超えるため除外した添付ファイル",
+				"attachment_unavailable": "Jira から取得できなかった添付ファイル"
 			}
 		}
 	}

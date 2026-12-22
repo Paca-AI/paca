@@ -3332,7 +3332,7 @@
 	"import": {
 		"entry": "Nhập từ Jira",
 		"title": "Nhập từ Jira",
-		"subtitle": "Đưa một dự án Jira Cloud vào một dự án Paca mới, kèm theo các issue, bình luận, sprint và liên kết.",
+		"subtitle": "Đưa một dự án Jira Cloud vào một dự án Paca mới, kèm theo các issue, bình luận, tệp đính kèm, sprint và liên kết.",
 		"backHome": "Trang chủ",
 		"back": "Quay lại",
 		"noPermission": "Bạn cần quyền tạo và nhập dự án. Hãy hỏi quản trị viên.",
@@ -3421,6 +3421,7 @@
 				"comments": "Bình luận",
 				"sprints": "Sprint",
 				"links": "Liên kết",
+				"attachments": "Tệp đính kèm",
 				"members": "Thành viên đã thêm"
 			}
 		},
@@ -3439,7 +3440,9 @@
 				"parent_outside_project": "Issue cha ở dự án khác đã bỏ qua",
 				"epic_parent_dropped": "Issue cha của epic đã bỏ qua",
 				"link_type_mapped": "Loại liên kết được nhập thành \"liên quan đến\"",
-				"attachments_skipped": "Tệp đính kèm, chưa được nhập"
+				"attachments_skipped": "Tệp đính kèm bị bỏ qua: máy chủ này không có nơi lưu trữ tệp",
+				"attachment_too_large": "Tệp đính kèm trên 5 GB bị bỏ qua",
+				"attachment_unavailable": "Tệp đính kèm mà Jira không cung cấp"
 			}
 		}
 	}

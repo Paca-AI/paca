@@ -141,6 +141,12 @@ func TestProjectImportRepository_PG(t *testing.T) {
 		Progress: importdom.Progress{IssuesTotal: 3, IssuesDone: 2, Comments: 1, Sprints: 1},
 		Report:   importdom.Report{Notes: []importdom.Note{{Code: importdom.NoteRestrictedComment, Count: 1}}},
 	}
+	fileID := uuid.New()
+	attachment := importdom.Attachment{
+		ID: uuid.New(), FileID: fileID, TaskID: ids[1], StorageKey: "tasks/" + ids[1].String() + "/" + fileID.String() + "/a.png",
+		Bucket: "bucket", FileName: "a.png", ContentType: "image/png", Size: 42, AddedBy: &user, CreatedAt: created,
+	}
+	batch.Attachments = []importdom.Attachment{attachment}
 	if err := repo.WriteBatch(ctx, imp.ID, project, batch); err != nil {
 		t.Fatalf("WriteBatch: %v", err)
 	}
@@ -195,6 +201,26 @@ func TestProjectImportRepository_PG(t *testing.T) {
 	var tasks int
 	if err := db.GetContext(ctx, &tasks, `SELECT COUNT(*) FROM tasks WHERE project_id = $1`, project); err != nil || tasks != 2 {
 		t.Fatalf("%d tasks after a rerun, %v", tasks, err)
+	}
+
+	// The attachment, written once, reads back as an uploaded one and is in
+	// the task's folder of the file manager.
+	atts, _, _, err := NewAttachmentRepository(db).ListTaskAttachments(ctx, ids[1], nil, 10)
+	if err != nil || len(atts) != 1 {
+		t.Fatalf("attachments = %+v, %v", atts, err)
+	}
+	if a := atts[0]; a.ID != attachment.ID || a.CreatedBy == nil || *a.CreatedBy != user || !a.CreatedAt.Equal(created) ||
+		a.File == nil || a.File.StorageKey != attachment.StorageKey || a.File.FileSize != 42 || a.File.UploadStatus != "uploaded" {
+		t.Errorf("attachment = %+v, file %+v", a, a.File)
+	}
+	var placed struct {
+		Source  string `db:"source"`
+		Project string `db:"project_id"`
+		Folder  string `db:"system_key"`
+	}
+	if err := db.GetContext(ctx, &placed, `SELECT f.source, f.project_id, d.system_key FROM files f JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $1`, fileID); err != nil ||
+		placed.Source != "task_attachment" || placed.Project != project.String() || placed.Folder != "task" {
+		t.Errorf("file placed at %+v, %v", placed, err)
 	}
 
 	// Relations.

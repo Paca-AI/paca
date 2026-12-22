@@ -70,6 +70,7 @@ export interface ProjectImportProgress {
 	comments: number;
 	sprints: number;
 	links: number;
+	attachments: number;
 	members: number;
 }
 
@@ -83,7 +84,9 @@ export type ImportNoteCode =
 	| "parent_outside_project"
 	| "epic_parent_dropped"
 	| "link_type_mapped"
-	| "attachments_skipped";
+	| "attachments_skipped"
+	| "attachment_too_large"
+	| "attachment_unavailable";
 
 export interface ImportNote {
 	code: ImportNoteCode;

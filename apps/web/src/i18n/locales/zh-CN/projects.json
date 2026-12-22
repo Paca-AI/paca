@@ -3332,7 +3332,7 @@
 	"import": {
 		"entry": "从 Jira 导入",
 		"title": "从 Jira 导入",
-		"subtitle": "将 Jira Cloud 项目连同事务、评论、冲刺和链接导入到新的 Paca 项目中。",
+		"subtitle": "将 Jira Cloud 项目连同事务、评论、附件、冲刺和链接导入到新的 Paca 项目中。",
 		"backHome": "首页",
 		"back": "返回",
 		"noPermission": "你需要创建和导入项目的权限。请联系管理员。",
@@ -3421,6 +3421,7 @@
 				"comments": "评论",
 				"sprints": "冲刺",
 				"links": "链接",
+				"attachments": "附件",
 				"members": "新增成员"
 			}
 		},
@@ -3439,7 +3440,9 @@
 				"parent_outside_project": "已跳过的其他项目中的父事务",
 				"epic_parent_dropped": "已跳过的史诗的父事务",
 				"link_type_mapped": "以“相关”导入的链接类型",
-				"attachments_skipped": "附件（暂不导入）"
+				"attachments_skipped": "因此服务器没有文件存储而未导入的附件",
+				"attachment_too_large": "因超过 5 GB 而未导入的附件",
+				"attachment_unavailable": "Jira 未提供的附件"
 			}
 		}
 	}

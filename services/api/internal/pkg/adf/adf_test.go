@@ -248,6 +248,23 @@ func TestConvert_Inline(t *testing.T) {
 	}
 }
 
+func TestConvert_InlineFile(t *testing.T) {
+	opts := adf.Options{Media: func(m adf.MediaRef) (adf.File, bool) {
+		switch m.ID {
+		case "web":
+			return adf.File{URL: "https://files.test/a.pdf", Name: "a.pdf"}, true
+		case "stored":
+			return adf.File{URL: "attachment://p/t/a", Name: "b.pdf"}, true
+		}
+		return adf.File{}, false
+	}}
+	res := convert(t, `{"type":"paragraph","content":[{"type":"mediaInline","attrs":{"id":"web","alt":"a.pdf"}},{"type":"text","text":" "},{"type":"mediaInline","attrs":{"id":"stored","alt":"b.pdf"}}]}`, opts)
+	assertJSON(t, res.Blocks, `[{"type":"paragraph","content":[
+		{"type":"link","href":"https://files.test/a.pdf","content":[{"type":"text","text":"a.pdf","styles":{}}]},
+		{"type":"text","text":" b.pdf","styles":{}}]}]`)
+	assertIssues(t, res.Issues, adf.Issue{Kind: adf.IssueSimplified, Node: "mediaInline", Detail: "b.pdf", Count: 1})
+}
+
 // TestConvert_LinkToImported covers the three ways a link to another issue or
 // page can end up once that issue or page has been imported.
 func TestConvert_LinkToImported(t *testing.T) {

@@ -3335,7 +3335,7 @@
 	"import": {
 		"entry": "Importar do Jira",
 		"title": "Importar do Jira",
-		"subtitle": "Traga um projeto do Jira Cloud para um novo projeto no Paca, com seus itens, comentários, sprints e vínculos.",
+		"subtitle": "Traga um projeto do Jira Cloud para um novo projeto no Paca, com seus itens, comentários, anexos, sprints e vínculos.",
 		"backHome": "Início",
 		"back": "Voltar",
 		"noPermission": "Você precisa de permissão para criar e importar projetos. Peça a um administrador.",
@@ -3424,6 +3424,7 @@
 				"comments": "Comentários",
 				"sprints": "Sprints",
 				"links": "Vínculos",
+				"attachments": "Anexos",
 				"members": "Membros adicionados"
 			}
 		},
@@ -3442,7 +3443,9 @@
 				"parent_outside_project": "Itens pai de outros projetos não importados",
 				"epic_parent_dropped": "Itens pai de épicos não importados",
 				"link_type_mapped": "Tipos de vínculo importados como \"relacionado a\"",
-				"attachments_skipped": "Anexos, ainda não importados"
+				"attachments_skipped": "Anexos ignorados: este servidor não tem armazenamento de arquivos",
+				"attachment_too_large": "Anexos com mais de 5 GB ignorados",
+				"attachment_unavailable": "Anexos que o Jira não forneceu"
 			}
 		}
 	}

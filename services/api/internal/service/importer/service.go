@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -38,6 +39,14 @@ type jiraSource interface {
 	Comments(ctx context.Context, issueID string) ([]atlassian.Comment, error)
 	User(ctx context.Context, accountID string) (atlassian.User, error)
 	ProjectUsers(ctx context.Context, key string) ([]atlassian.User, error)
+	AttachmentContent(ctx context.Context, id string) (io.ReadCloser, error)
+	AttachmentMediaID(ctx context.Context, id string) (string, error)
+}
+
+// fileStore keeps copied attachments: storage.S3Client.
+type fileStore interface {
+	PutObjectStream(ctx context.Context, bucket, key, contentType string, body io.Reader) (int64, error)
+	DeleteObject(ctx context.Context, bucket, key string) error
 }
 
 // dialJira makes a client for a connection; tests replace it.
@@ -96,9 +105,13 @@ type Service struct {
 	publisher events.Publisher
 	log       *slog.Logger
 	dial      dialJira
+	files     fileStore
+	bucket    string
 	now       func() time.Time
 	// heartbeatEvery is how often a run records that it is alive.
 	heartbeatEvery time.Duration
+	// batchBytes is how much a batch of issues copies before it is written.
+	batchBytes int64
 }
 
 var _ importdom.Service = (*Service)(nil)
@@ -119,8 +132,15 @@ func New(
 	return &Service{
 		repo: repo, projects: projects, members: members, finder: finder, users: users, schema: schema,
 		enc: enc, publisher: publisher, log: log, dial: dialAtlassian, now: time.Now,
-		heartbeatEvery: heartbeatEvery,
+		heartbeatEvery: heartbeatEvery, batchBytes: defaultBatchBytes,
 	}
+}
+
+// WithFiles gives imports somewhere to copy attachments to. Without it,
+// attachments are left out and the report says so.
+func (s *Service) WithFiles(store fileStore, bucket string) *Service {
+	s.files, s.bucket = store, bucket
+	return s
 }
 
 // PreviewJira implements importdom.Service.

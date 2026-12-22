@@ -3334,7 +3334,7 @@
 	"import": {
 		"entry": "Import from Jira",
 		"title": "Import from Jira",
-		"subtitle": "Bring a Jira Cloud project into a new Paca project, with its issues, comments, sprints and links.",
+		"subtitle": "Bring a Jira Cloud project into a new Paca project, with its issues, comments, attachments, sprints and links.",
 		"backHome": "Home",
 		"back": "Back",
 		"noPermission": "You need permission to create and import projects. Ask an administrator.",
@@ -3423,6 +3423,7 @@
 				"comments": "Comments",
 				"sprints": "Sprints",
 				"links": "Links",
+				"attachments": "Attachments",
 				"members": "Members added"
 			}
 		},
@@ -3441,7 +3442,9 @@
 				"parent_outside_project": "Parents in other projects left out",
 				"epic_parent_dropped": "Parents of epics left out",
 				"link_type_mapped": "Link types imported as \"relates to\"",
-				"attachments_skipped": "Attachments, not imported yet"
+				"attachments_skipped": "Attachments left out: no file storage on this server",
+				"attachment_too_large": "Attachments over 5 GB left out",
+				"attachment_unavailable": "Attachments Jira would not provide"
 			}
 		}
 	}

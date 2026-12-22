@@ -47,7 +47,8 @@ type fakeStore struct {
 	users    map[uuid.UUID]*userdom.User
 	agents   map[uuid.UUID]bool
 
-	batches int
+	batches     int
+	attachments map[uuid.UUID]importdom.Attachment
 	// failBatch makes WriteBatch fail on the batch with this number (from 1).
 	failBatch int
 	// onTouch overrides Touch.
@@ -67,6 +68,8 @@ func newFakeStore() *fakeStore {
 		members:  map[uuid.UUID]map[uuid.UUID]uuid.UUID{},
 		users:    map[uuid.UUID]*userdom.User{},
 		agents:   map[uuid.UUID]bool{},
+
+		attachments: map[uuid.UUID]importdom.Attachment{},
 	}
 }
 
@@ -309,6 +312,12 @@ func (f *fakeStore) WriteBatch(_ context.Context, importID, projectID uuid.UUID,
 		f.tasks[t.ID] = clone(t)
 	}
 	f.comments = append(f.comments, b.Comments...)
+	for _, a := range b.Attachments {
+		if _, ok := f.tasks[a.TaskID]; !ok {
+			return fmt.Errorf("attachment %s of an unknown task", a.FileName)
+		}
+		f.attachments[a.ID] = a
+	}
 	f.putItemsLocked(importID, b.Issues, true)
 	imp := f.imports[importID]
 	imp.Phase, imp.Progress, imp.Report = importdom.PhaseIssues, b.Progress, b.Report
@@ -532,6 +541,12 @@ type fakeJira struct {
 	failFetch int // the Issues call (from 1) that fails
 	// hang makes Issues wait until its context ends.
 	hang bool
+	// files are the attachments' contents by id; one not here is missing.
+	files map[string]string
+	// mediaIDs are the attachments' media ids, and mediaCalls counts the
+	// lookups.
+	mediaIDs   map[string]string
+	mediaCalls int
 }
 
 func (j *fakeJira) dial(conn importdom.JiraConnection) (jiraSource, error) {
@@ -639,6 +654,46 @@ func (c *jiraConn) ProjectUsers(_ context.Context, key string) ([]atlassian.User
 		return nil, atlassian.ErrNotFound
 	}
 	return c.j.people, c.j.peopleErr
+}
+
+func (c *jiraConn) AttachmentContent(_ context.Context, id string) (io.ReadCloser, error) {
+	body, ok := c.j.files[id]
+	if !ok {
+		return nil, &atlassian.Error{Status: 404}
+	}
+	return io.NopCloser(strings.NewReader(body)), nil
+}
+
+func (c *jiraConn) AttachmentMediaID(_ context.Context, id string) (string, error) {
+	c.j.mediaCalls++
+	return c.j.mediaIDs[id], nil
+}
+
+// --- file storage ---
+
+// fakeFiles is an in-memory object store.
+type fakeFiles struct {
+	objects map[string]string
+	puts    int
+	failPut int // the upload (from 1) that fails
+}
+
+func (f *fakeFiles) PutObjectStream(_ context.Context, bucket, key, _ string, body io.Reader) (int64, error) {
+	f.puts++
+	if f.puts == f.failPut {
+		return 0, errors.New("storage is down")
+	}
+	b, err := io.ReadAll(body)
+	if err != nil {
+		return 0, err
+	}
+	f.objects[bucket+"/"+key] = string(b)
+	return int64(len(b)), nil
+}
+
+func (f *fakeFiles) DeleteObject(_ context.Context, bucket, key string) error {
+	delete(f.objects, bucket+"/"+key)
+	return nil
 }
 
 // --- harness ---

@@ -107,9 +107,12 @@ type Credentials struct {
 // Client reads one Jira Cloud site. It is safe for concurrent use once
 // Connect has returned.
 type Client struct {
-	http  *http.Client
-	email string
-	token string
+	http *http.Client
+	// download fetches attachments: it has no overall time limit, since a
+	// large file takes long; a download that stalls is stopped instead.
+	download *http.Client
+	email    string
+	token    string
 	// site and gateway are the two addresses Connect chooses between; tests
 	// point them at a fake server.
 	site    string
@@ -118,6 +121,7 @@ type Client struct {
 	base string
 
 	maxResponseBytes int64
+	downloadIdle     time.Duration
 	sleep            func(context.Context, time.Duration) error
 }
 
@@ -132,13 +136,18 @@ func New(creds Credentials) (*Client, error) {
 	}
 	hc := netguard.NewSafeHTTPClient(requestTimeout)
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	dlTransport := netguard.NewSafeHTTPTransport()
+	dlTransport.ResponseHeaderTimeout = requestTimeout
+	dl := &http.Client{Transport: dlTransport, CheckRedirect: hc.CheckRedirect}
 	return &Client{
 		http:             hc,
+		download:         dl,
 		email:            strings.TrimSpace(creds.Email),
 		token:            strings.TrimSpace(creds.Token),
 		site:             "https://" + host,
 		gateway:          gatewayURL,
 		maxResponseBytes: defaultMaxResponseBytes,
+		downloadIdle:     defaultDownloadIdle,
 		sleep:            sleep,
 	}, nil
 }
@@ -243,12 +252,23 @@ func (c *Client) request(ctx context.Context, method, target string, body, out a
 			return fmt.Errorf("atlassian: encode request: %w", err)
 		}
 	}
+	resp, err := c.send(ctx, c.http, method, target, payload, "application/json", auth) //nolint:bodyclose // decode closes it
+	if err != nil {
+		return err
+	}
+	return c.decode(resp, out)
+}
+
+// send sends one request with hc, retrying while Jira is rate limiting or
+// briefly unavailable, and returns the response, whatever its status. The
+// caller closes its body.
+func (c *Client) send(ctx context.Context, hc *http.Client, method, target string, payload []byte, accept string, auth bool) (*http.Response, error) {
 	for attempt := 1; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(payload))
 		if err != nil {
-			return fmt.Errorf("atlassian: build request: %w", err)
+			return nil, fmt.Errorf("atlassian: build request: %w", err)
 		}
-		req.Header.Set("Accept", "application/json")
+		req.Header.Set("Accept", accept)
 		if payload != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -256,16 +276,16 @@ func (c *Client) request(ctx context.Context, method, target string, body, out a
 			req.SetBasicAuth(c.email, c.token)
 		}
 
-		resp, err := c.http.Do(req)
+		resp, err := hc.Do(req)
 		if err != nil {
 			if ctx.Err() != nil {
-				return fmt.Errorf("atlassian: %s %s: %w", method, redact(target), err)
+				return nil, fmt.Errorf("atlassian: %s %s: %w", method, redact(target), err)
 			}
 			if attempt == maxAttempts {
-				return fmt.Errorf("%w: %s %s: %w", ErrUnavailable, method, redact(target), err)
+				return nil, fmt.Errorf("%w: %s %s: %w", ErrUnavailable, method, redact(target), err)
 			}
 			if err := c.sleep(ctx, backoff(attempt)); err != nil {
-				return err
+				return nil, err
 			}
 			continue
 		}
@@ -273,12 +293,19 @@ func (c *Client) request(ctx context.Context, method, target string, body, out a
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBodyBytes))
 			_ = resp.Body.Close()
 			if err := c.sleep(ctx, wait); err != nil {
-				return err
+				return nil, err
 			}
 			continue
 		}
-		return c.decode(resp, out)
+		return resp, nil
 	}
+}
+
+// statusError reads an error response into an *Error and closes it.
+func statusError(resp *http.Response) error {
+	defer func() { _ = resp.Body.Close() }()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
+	return &Error{Status: resp.StatusCode, Messages: errorMessages(raw)}
 }
 
 // redact drops the query from a URL for an error message.
@@ -288,11 +315,10 @@ func redact(target string) string {
 }
 
 func (c *Client) decode(resp *http.Response, out any) error {
-	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
-		return &Error{Status: resp.StatusCode, Messages: errorMessages(raw)}
+		return statusError(resp)
 	}
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, c.maxResponseBytes+1))
 	if err != nil {
 		return fmt.Errorf("atlassian: read response: %w", err)

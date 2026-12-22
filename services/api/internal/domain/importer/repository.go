@@ -50,6 +50,22 @@ type Comment struct {
 	UpdatedAt time.Time
 }
 
+// Attachment is a file copied from the source and attached to a task. Its
+// object is stored before the batch is written; the batch records it.
+type Attachment struct {
+	ID          uuid.UUID // the task attachment
+	FileID      uuid.UUID
+	TaskID      uuid.UUID
+	StorageKey  string
+	Bucket      string
+	FileName    string
+	ContentType string
+	Size        int64
+	// AddedBy is the user shown as having attached it.
+	AddedBy   *uuid.UUID
+	CreatedAt time.Time
+}
+
 // Batch is what one batch of issues writes, in one transaction.
 type Batch struct {
 	// Sprints are new sprints, each with the item that maps it.
@@ -57,6 +73,8 @@ type Batch struct {
 	SprintItems []Item
 	Tasks       []*taskdom.Task
 	Comments    []Comment
+	// Attachments are written after the tasks they belong to.
+	Attachments []Attachment
 	// Issues are the batch's issue items, done, with what PhaseRelations
 	// needs in Data.
 	Issues   []Item

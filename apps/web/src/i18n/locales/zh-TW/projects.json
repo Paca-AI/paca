@@ -3334,7 +3334,7 @@
 	"import": {
 		"entry": "從 Jira 匯入",
 		"title": "從 Jira 匯入",
-		"subtitle": "將 Jira Cloud 專案連同議題、留言、衝刺和連結匯入到新的 Paca 專案。",
+		"subtitle": "將 Jira Cloud 專案連同議題、留言、附件、衝刺和連結匯入到新的 Paca 專案。",
 		"backHome": "首頁",
 		"back": "返回",
 		"noPermission": "你需要建立和匯入專案的權限。請聯絡管理員。",
@@ -3423,6 +3423,7 @@
 				"comments": "留言",
 				"sprints": "衝刺",
 				"links": "連結",
+				"attachments": "附件",
 				"members": "新增成員"
 			}
 		},
@@ -3441,7 +3442,9 @@
 				"parent_outside_project": "已略過的其他專案中的上層議題",
 				"epic_parent_dropped": "已略過的長篇故事的上層議題",
 				"link_type_mapped": "以「相關」匯入的連結類型",
-				"attachments_skipped": "附件（尚未匯入）"
+				"attachments_skipped": "因此伺服器沒有檔案儲存空間而未匯入的附件",
+				"attachment_too_large": "因超過 5 GB 而未匯入的附件",
+				"attachment_unavailable": "Jira 未提供的附件"
 			}
 		}
 	}

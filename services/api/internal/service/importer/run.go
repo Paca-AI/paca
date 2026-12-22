@@ -154,7 +154,9 @@ type run struct {
 	requester  *uuid.UUID                // the member who started the import
 	memberRole uuid.UUID
 
-	progress  importdom.Progress
+	progress importdom.Progress
+	// copied is how many bytes of attachments the current batch copied.
+	copied    int64
 	notes     *notes
 	unmatched []importdom.Person
 	// err is the first error from a converter callback, which cannot return
@@ -455,7 +457,14 @@ func (r *run) importBatch(ctx context.Context, items []importdom.Item) error {
 		byID[issues[i].ID] = &issues[i]
 	}
 	b := &importdom.Batch{}
+	r.copied = 0
+	done := 0
 	for _, it := range items {
+		if r.copied >= r.s.batchBytes {
+			// Write what is copied; the rest is the next batch's.
+			break
+		}
+		done++
 		var data issueData
 		if iss := byID[it.SourceID]; iss == nil || it.TargetID == nil {
 			data.Missing = true
@@ -470,7 +479,7 @@ func (r *run) importBatch(ctx context.Context, items []importdom.Item) error {
 		it.Done, it.Data = true, raw
 		b.Issues = append(b.Issues, it)
 	}
-	r.progress.IssuesDone += len(items)
+	r.progress.IssuesDone += done
 	r.progress.Comments += len(b.Comments)
 	b.Progress, b.Report = r.progress, r.report()
 	return r.s.repo.WriteBatch(ctx, r.imp.ID, r.imp.ProjectID, b)
@@ -541,17 +550,20 @@ func (r *run) addIssue(ctx context.Context, b *importdom.Batch, it importdom.Ite
 			t.SprintID = r.sprint(b, *cur)
 		}
 	}
-	description, err := r.convert(ctx, f.Description, iss.Key)
+	files, err := r.copyAttachments(ctx, b, t, f.Attachments)
+	if err != nil {
+		return data, err
+	}
+	description, err := r.convert(ctx, f.Description, iss.Key, files)
 	if err != nil {
 		return data, err
 	}
 	t.Description = description
 	b.Tasks = append(b.Tasks, t)
 
-	if err := r.addComments(ctx, b, t.ID, iss); err != nil {
+	if err := r.addComments(ctx, b, t.ID, iss, files); err != nil {
 		return data, err
 	}
-	r.notes.add(importdom.NoteAttachmentsSkipped, "", len(f.Attachments))
 	if f.Parent != nil {
 		data.Parent = f.Parent.ID
 	}
@@ -559,7 +571,7 @@ func (r *run) addIssue(ctx context.Context, b *importdom.Batch, it importdom.Ite
 	return data, nil
 }
 
-func (r *run) addComments(ctx context.Context, b *importdom.Batch, taskID uuid.UUID, iss *atlassian.Issue) error {
+func (r *run) addComments(ctx context.Context, b *importdom.Batch, taskID uuid.UUID, iss *atlassian.Issue, files *issueFiles) error {
 	page := iss.Fields.Comment
 	if page == nil {
 		return nil
@@ -576,7 +588,7 @@ func (r *run) addComments(ctx context.Context, b *importdom.Batch, taskID uuid.U
 			r.notes.add(importdom.NoteRestrictedComment, "", 1)
 			continue
 		}
-		content, err := r.convert(ctx, c.Body, iss.Key)
+		content, err := r.convert(ctx, c.Body, iss.Key, files)
 		if err != nil {
 			return err
 		}
@@ -632,10 +644,11 @@ func withAuthor(content json.RawMessage, name string) (json.RawMessage, error) {
 }
 
 // convert turns rich text into blocks, nil when there is nothing.
-func (r *run) convert(ctx context.Context, raw json.RawMessage, key string) (json.RawMessage, error) {
+func (r *run) convert(ctx context.Context, raw json.RawMessage, key string, files *issueFiles) (json.RawMessage, error) {
 	res, err := adf.Convert(raw, adf.Options{
 		SourceURL: "https://" + r.site + "/browse/" + key,
 		Mention:   r.mention(ctx),
+		Media:     r.media(ctx, files),
 		Link:      r.link,
 	})
 	if r.err != nil {
