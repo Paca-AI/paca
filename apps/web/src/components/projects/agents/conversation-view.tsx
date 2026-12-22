@@ -14,11 +14,13 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Thread } from "@/components/chat/thread";
+import { ProjectMembershipNotice } from "@/components/projects/project-membership-notice";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { useIsNotProjectMember } from "@/hooks/use-project-membership";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	type AgentConversation,
@@ -341,6 +343,9 @@ export function ConversationView({
 	// 403.
 	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
 	const canControl = !projectId || hasProjectPermission("conversations:write");
+	const needsMembership =
+		useIsNotProjectMember(projectId) &&
+		hasProjectPermission("conversations:read");
 	const canReply = canControl && canReplyToConversation(conversation, isACP);
 	const { dialog: agentBusyDialog, send: sendWithBusyPrompt } =
 		useAgentBusyPrompt();
@@ -543,6 +548,21 @@ export function ConversationView({
 		return () => clearInterval(interval);
 	}, [isRunning, projectId, conversationId, qc]);
 
+	// A conversation also 403s for a caller who holds the permission but no
+	// membership, who must not be told they lack the permission.
+	const noPermissionView = (
+		<div className="flex h-full flex-col items-center justify-center p-6">
+			{projectId && needsMembership ? (
+				<ProjectMembershipNotice projectId={projectId} action="chat" />
+			) : (
+				<NoPermissionState
+					title={t("agents.conversationView.noPermission.title")}
+					description={t("agents.conversationView.noPermission.description")}
+				/>
+			)}
+		</div>
+	);
+
 	if (convLoading || eventsLoading) {
 		return (
 			<div className="flex flex-col h-full gap-4 p-6">
@@ -558,16 +578,7 @@ export function ConversationView({
 	}
 
 	if (!conversation) {
-		if (noPermission) {
-			return (
-				<div className="flex h-full flex-col items-center justify-center p-6">
-					<NoPermissionState
-						title={t("agents.conversationView.noPermission.title")}
-						description={t("agents.conversationView.noPermission.description")}
-					/>
-				</div>
-			);
-		}
+		if (noPermission) return noPermissionView;
 		return (
 			<div className="flex flex-col h-full items-center justify-center text-muted-foreground/90 gap-3">
 				<Bot className="size-10" />
@@ -581,16 +592,7 @@ export function ConversationView({
 	// while a background refetch 403s — checked ahead of the generic failure
 	// fallback below so that case reads as a permission message, not as the
 	// agent run itself having failed.
-	if (noPermission) {
-		return (
-			<div className="flex h-full flex-col items-center justify-center p-6">
-				<NoPermissionState
-					title={t("agents.conversationView.noPermission.title")}
-					description={t("agents.conversationView.noPermission.description")}
-				/>
-			</div>
-		);
-	}
+	if (noPermission) return noPermissionView;
 
 	// Show the error fallback only when the conversation failed AND produced
 	// no visible messages. When messages exist, render the Thread normally so
