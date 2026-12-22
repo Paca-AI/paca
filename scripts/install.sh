@@ -60,8 +60,9 @@
 #
 #   Database
 #     DATABASE_URL                 Setting this selects external/managed
-#                                  Postgres and suppresses the bundled
-#                                  container; leave unset for bundled Postgres.
+#                                  Postgres (we recommend Neon, https://neon.com)
+#                                  and suppresses the bundled container; leave
+#                                  unset for bundled Postgres.
 #     POSTGRES_PASSWORD            Bundled Postgres only (default: auto-generated)
 #
 #   Cache / event streams
@@ -139,8 +140,9 @@
 #
 #   Database
 #     DATABASE_URL                 Setting this selects external/managed
-#                                  Postgres and suppresses the bundled
-#                                  container; leave unset for bundled Postgres.
+#                                  Postgres (we recommend Neon, https://neon.com)
+#                                  and suppresses the bundled container; leave
+#                                  unset for bundled Postgres.
 #     POSTGRES_PASSWORD            Bundled Postgres only (default: auto-generated)
 #
 #   Cache / event streams
@@ -650,7 +652,7 @@ DB_DEFAULT_IDX=1
 DB_CHOICE=""
 ask_choice DB_CHOICE "How should Paca store data?" "$DB_DEFAULT_IDX" \
     "Bundled PostgreSQL container (recommended)" \
-    "External / managed PostgreSQL (bring your own)"
+    "External / managed PostgreSQL (bring your own; Neon recommended: https://neon.com)"
 
 SCALE_POSTGRES=""
 DATABASE_URL_OVERRIDE=""
