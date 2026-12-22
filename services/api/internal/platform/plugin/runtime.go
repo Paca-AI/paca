@@ -1446,6 +1446,13 @@ var coreSensitiveFields = map[string][]string{
 	"agents":                      {"llm_api_key_secret", "acp_bridge_token_hash"},
 	"agent_mcp_servers":           {"env", "headers"},
 	"agent_environment_variables": {"encrypted_value"},
+	"automation_webhook_tokens":   {"token_hash"},
+	"oauth_clients":               {"secret_hash"},
+	"oauth_tokens":                {"signature", "session_data", "form_data"},
+	"oidc_providers":              {"client_secret"},
+	"password_set_tokens":         {"token_hash"},
+	"push_vapid_keys":             {"private_key"},
+	"user_mfa":                    {"secret_enc"},
 }
 
 // alwaysBlockedWriteTables lists core tables that define identity and
@@ -1473,6 +1480,16 @@ var alwaysBlockedWriteTables = map[string]struct{}{
 	"accounts":            {},
 	"api_keys":            {},
 	"password_set_tokens": {},
+	// Sign-in: a row here is a way into someone's account, or decides how
+	// accounts are signed in to (GHSA-75qh-5vr2-p56q).
+	"auth_security_settings": {},
+	"oauth_clients":          {},
+	"oauth_tokens":           {},
+	"oidc_providers":         {},
+	"push_vapid_keys":        {},
+	"user_identities":        {},
+	"user_mfa":               {},
+	"user_passkeys":          {},
 }
 
 // isAlwaysBlockedWriteTable reports whether ref resolves to a core table in
