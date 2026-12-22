@@ -1,5 +1,6 @@
 {
 	"title": "이니셔티브",
+	"inherited": "상속됨",
 	"subtitle": "여러 프로젝트의 작업이 함께 기여하는 성과",
 	"noPermission": "이니셔티브에 접근할 권한이 없습니다.",
 	"loadError": "불러오지 못했습니다.",

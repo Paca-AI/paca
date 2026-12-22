@@ -88,6 +88,62 @@ func (r *initiativeRecord) entity() *initiativedom.Initiative {
 	return out
 }
 
+// ListForTask walks up the readable part of the task tree. UNION ends a
+// parent cycle. Keeping the task row even when no link is visible lets us
+// distinguish an empty list from a missing task in the same snapshot.
+func (r *InitiativeRepository) ListForTask(ctx context.Context, projectID, taskID uuid.UUID) ([]initiativedom.TaskInitiative, error) {
+	args := &argList{}
+	task := args.addArg(taskID.String())
+	project := args.addArg(projectID.String())
+	visible, err := visibleTaskSQL(ctx, args)
+	if err != nil {
+		return nil, err
+	}
+	scope, none, err := scopeSQL(ctx, "initiative", initiativeScopeColumns, args)
+	if err != nil {
+		return nil, err
+	}
+	if none {
+		scope = "FALSE"
+	} else if scope == "" {
+		scope = "TRUE"
+	}
+	live := "tasks.project_id = " + project + " AND tasks.deleted_at IS NULL AND (" + visible + ")"
+	query := `WITH RECURSIVE lineage(id, parent_task_id) AS (
+			SELECT tasks.id, tasks.parent_task_id FROM tasks
+			  JOIN projects p ON p.id = tasks.project_id AND p.deleted_at IS NULL
+			 WHERE tasks.id = ` + task + ` AND ` + live + `
+			UNION
+			SELECT tasks.id, tasks.parent_task_id FROM tasks
+			  JOIN lineage l ON tasks.id = l.parent_task_id
+			 WHERE ` + live + `
+		)
+		SELECT i.id, i.title, bool_and(l.id <> ` + task + `) AS inherited
+		  FROM lineage l
+		  LEFT JOIN initiative_tasks it ON it.task_id = l.id
+		  LEFT JOIN initiatives i ON i.id = it.initiative_id AND i.deleted_at IS NULL AND (` + scope + `)
+		 GROUP BY i.id
+		 ORDER BY inherited, i.title, i.id`
+	var rows []struct {
+		ID        *uuid.UUID
+		Title     *string
+		Inherited bool
+	}
+	if err := r.db.SelectContext(ctx, &rows, query, args.args...); err != nil {
+		return nil, fmt.Errorf("initiative repo: list for task: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, taskdom.ErrTaskNotFound
+	}
+	items := make([]initiativedom.TaskInitiative, 0, len(rows))
+	for _, row := range rows {
+		if row.ID != nil {
+			items = append(items, initiativedom.TaskInitiative{ID: *row.ID, Title: *row.Title, Inherited: row.Inherited})
+		}
+	}
+	return items, nil
+}
+
 // List returns live initiatives, newest first.
 func (r *InitiativeRepository) List(ctx context.Context, filter initiativedom.Filter, after *initiativedom.Cursor, limit int) ([]*initiativedom.Initiative, bool, error) {
 	args := &argList{}

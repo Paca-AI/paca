@@ -1,5 +1,6 @@
 {
 	"title": "Kezdeményezések",
+	"inherited": "Örökölt",
 	"subtitle": "Eredmények, amelyekhez több projekt munkája járul hozzá",
 	"noPermission": "Nincs hozzáférése a kezdeményezésekhez.",
 	"loadError": "Nem sikerült betölteni.",

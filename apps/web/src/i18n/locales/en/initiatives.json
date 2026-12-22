@@ -1,5 +1,6 @@
 {
 	"title": "Initiatives",
+	"inherited": "Inherited",
 	"subtitle": "Outcomes that work in several projects contributes to",
 	"noPermission": "You do not have access to initiatives.",
 	"loadError": "Could not load this.",

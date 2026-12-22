@@ -1,5 +1,6 @@
 {
 	"title": "Sáng kiến",
+	"inherited": "Kế thừa",
 	"subtitle": "Các kết quả mà công việc ở nhiều dự án cùng đóng góp",
 	"noPermission": "Bạn không có quyền truy cập sáng kiến.",
 	"loadError": "Không tải được nội dung này.",

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -70,6 +71,73 @@ func taskScopes(scopes map[uuid.UUID]*iam.Node) context.Context {
 		m[id.String()] = n
 	}
 	return iam.WithProjectScopes(context.Background(), "task", m)
+}
+
+func TestInitiativeListForTask_PG(t *testing.T) {
+	f := newInitFx(t)
+	project, other := f.project(), f.project()
+	epic := f.task(project, nil, nil)
+	parent := f.task(project, &epic, nil)
+	task := f.task(project, &parent, nil)
+	ctx := taskScopes(map[uuid.UUID]*iam.Node{project: iam.True()})
+	direct := f.initiative("Beta", time.Now())
+	inherited := f.initiative("Alpha", time.Now())
+	check := func(ctx context.Context, want ...initiativedom.TaskInitiative) {
+		t.Helper()
+		got, err := f.repo.ListForTask(ctx, project, task)
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatalf("list for task: got %+v, %v; want %+v", got, err, want)
+		}
+	}
+	check(ctx)
+	f.link(inherited, project, epic)
+	f.link(direct, project, parent)
+	f.link(direct, project, task)
+	beta := initiativedom.TaskInitiative{ID: direct, Title: "Beta"}
+	alpha := initiativedom.TaskInitiative{ID: inherited, Title: "Alpha", Inherited: true}
+	check(ctx, beta, alpha)
+
+	deny := func(id uuid.UUID) *iam.Node {
+		return iam.Not(&iam.Node{Kind: iam.NodeCond, Key: "resource.id", Op: "In", Values: []string{id.String()}})
+	}
+	check(iam.WithScope(ctx, "initiative", deny(direct)), alpha)
+	check(iam.WithScope(ctx, "initiative", iam.False()))
+	check(taskScopes(map[uuid.UUID]*iam.Node{project: deny(parent)}), beta)
+	if _, err := f.repo.ListForTask(taskScopes(nil), project, task); !errors.Is(err, taskdom.ErrTaskNotFound) {
+		t.Fatalf("no readable tasks: %v", err)
+	}
+	if _, err := f.repo.ListForTask(t.Context(), other, task); !errors.Is(err, taskdom.ErrTaskNotFound) {
+		t.Fatalf("wrong project: %v", err)
+	}
+
+	// A parent cycle must terminate without duplicating either link.
+	pgExec(t, f.db, "UPDATE tasks SET parent_task_id = $1 WHERE id = $2", task, epic)
+	check(ctx, beta, alpha)
+	if err := f.repo.RemoveTask(ctx, direct, task); err != nil {
+		t.Fatal(err)
+	}
+	beta.Inherited = true
+	check(ctx, alpha, beta)
+	pgExec(t, f.db, "UPDATE tasks SET deleted_at = now() WHERE id = $1", parent)
+	check(ctx)
+
+	foreign := f.task(other, nil, nil)
+	f.link(direct, other, foreign)
+	pgExec(t, f.db, "UPDATE tasks SET parent_task_id = $1 WHERE id = $2", foreign, task)
+	check(t.Context())
+	f.link(direct, project, task)
+	if err := f.repo.Delete(ctx, direct); err != nil {
+		t.Fatal(err)
+	}
+	check(ctx)
+	pgExec(t, f.db, "UPDATE projects SET deleted_at = now() WHERE id = $1", project)
+	if _, err := f.repo.ListForTask(ctx, project, task); !errors.Is(err, taskdom.ErrTaskNotFound) {
+		t.Fatalf("deleted project: %v", err)
+	}
+	pgExec(t, f.db, "UPDATE tasks SET deleted_at = now() WHERE id = $1", foreign)
+	if _, err := f.repo.ListForTask(t.Context(), other, foreign); !errors.Is(err, taskdom.ErrTaskNotFound) {
+		t.Fatalf("deleted task: %v", err)
+	}
 }
 
 func TestInitiativeWork_PG(t *testing.T) {
