@@ -171,9 +171,9 @@ export function createSocketServer(
 		// Collaborative-editing updates (Yjs) travel as binary messages; the
 		// default 1 MB limit would drop the connection on a large first sync.
 		maxHttpBufferSize: MAX_UPDATE_BYTES + 64 * 1024,
-		connectionStateRecovery: {
-			maxDisconnectionDuration: 2 * 60 * 1000,
-		},
+		// No connectionStateRecovery: it restores a dropped socket's identity and
+		// rooms to whoever presents its session id, without running the auth
+		// middleware below. Clients rejoin and catch up on reconnect instead.
 	});
 
 	// ── Auth middleware ────────────────────────────────────────────────────────
