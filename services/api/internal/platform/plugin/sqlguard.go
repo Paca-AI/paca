@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // sqlMode selects which statement shapes validatePluginSQL admits.
@@ -33,6 +34,7 @@ var forbiddenSQLIdentifierPrefixes = []string{
 	"dblink",
 	"set_config",
 	"query_to_", "cursor_to_", "table_to_", "schema_to_", "database_to_",
+	"ts_stat", "ts_rewrite", "crosstab", "connectby", "xpath_table",
 	// Planner statistics embed sampled column values (most_common_vals,
 	// histogram_bounds), so they would leak data from sensitive columns.
 	"pg_stats", "pg_statistic",
@@ -142,6 +144,22 @@ func isSQLIdentPart(c byte) bool {
 	return isSQLIdentStart(c) || (c >= '0' && c <= '9') || c == '$'
 }
 
+// maxSQLIdentLen is Postgres's NAMEDATALEN - 1.
+const maxSQLIdentLen = 63
+
+// truncateSQLIdent cuts an identifier where Postgres does, so two spellings of
+// one name don't look like two names to the guard.
+func truncateSQLIdent(name string) string {
+	if len(name) <= maxSQLIdentLen {
+		return name
+	}
+	end := maxSQLIdentLen
+	for end > 0 && !utf8.RuneStart(name[end]) {
+		end--
+	}
+	return name[:end]
+}
+
 // skipSQLLineComment advances past a PostgreSQL `--` line comment, stopping at
 // either '\n' or '\r' (matching PostgreSQL's non_newline [^\n\r] lexer rule).
 func skipSQLLineComment(s string, i int) int {
@@ -201,7 +219,7 @@ func lexSQL(s string) ([]sqlToken, error) {
 				return nil, err
 			}
 			body := strings.ReplaceAll(s[i+1:end-1], `""`, `"`)
-			toks = append(toks, sqlToken{kind: sqlTokQuotedIdent, text: strings.ToLower(body)})
+			toks = append(toks, sqlToken{kind: sqlTokQuotedIdent, text: strings.ToLower(truncateSQLIdent(body))})
 			i = end
 
 		case c == '$':
@@ -258,7 +276,7 @@ func lexSQL(s string) ([]sqlToken, error) {
 			if word == "u" && j+1 < n && s[j] == '&' && (s[j+1] == '\'' || s[j+1] == '"') {
 				return nil, fmt.Errorf("unicode escape strings and identifiers are not allowed")
 			}
-			toks = append(toks, sqlToken{kind: sqlTokWord, text: word})
+			toks = append(toks, sqlToken{kind: sqlTokWord, text: truncateSQLIdent(word)})
 			i = j
 
 		case c == ';':

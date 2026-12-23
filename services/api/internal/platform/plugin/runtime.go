@@ -1351,7 +1351,9 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 	var readCols map[string]struct{}
 	if tables, cols := r.sensitiveReadTables(caller, sqlStr); len(tables) > 0 {
 		readCols = cols
-		aliases, err = checkSensitiveReadShape(sqlStr, cols, tables)
+		aliases, err = checkSensitiveReadShape(sqlStr, cols, tables, func(table string) (map[string]struct{}, error) {
+			return r.tableColumns(ctx, tables[table], table)
+		})
 		if err != nil {
 			return nil, fmt.Errorf("paca.db_query: %w", err)
 		}
