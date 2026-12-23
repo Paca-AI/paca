@@ -28,8 +28,7 @@ import (
 
 // roleAPIEnv is the real stack behind the roles API: Postgres (all migrations
 // applied), the IAM store/authorizer (with its policy cache), the role
-// repository, service and handler, and the real router with its gates and
-// escalation guards.
+// repository, service and handler, and the real router with its gates.
 type roleAPIEnv struct {
 	t      *testing.T
 	db     *sqlx.DB

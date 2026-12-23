@@ -369,9 +369,9 @@ func New(deps Deps) http.Handler {
 				// IAM roles and attachments (platform roles, project_id NULL).
 				// Reads and writes are gated on the role named in the URL
 				// ("role/{roleId}"; collection routes on "role/*"). Saving a
-				// policy additionally passes the escalation guard, and so does
-				// making a role the default: nobody may hand out more than
-				// they hold. Attachments are replace-sets (a user's
+				// policy, or making a role the default, needs only roles:write:
+				// it is root-equivalent, and nothing compares the policy with
+				// what the caller holds. Attachments are replace-sets (a user's
 				// platform-wide roles, and a global agent's) gated like
 				// iam:PassRole: roles:assign on role/{roleId} of each role the
 				// request adds or removes; what the assigner holds is not asked.
@@ -791,9 +791,10 @@ func New(deps Deps) http.Handler {
 				// IAM roles owned by the project (plus, for listing and reading, the
 				// platform roles that may be attached here). Resources:
 				// "project/{projectId}/role/*" (list, create) and
-				// ".../role/{roleId}"; saving a policy passes the escalation
-				// guard. The helper routes mirror /roles/* and need roles:read
-				// on the project.
+				// ".../role/{roleId}"; saving a policy needs only roles:write,
+				// and the service keeps its resources inside the project. The
+				// helper routes mirror /roles/* and need roles:read on the
+				// project.
 				if deps.Role != nil {
 					r.Route("/roles", func(r chi.Router) {
 						r.With(require.ProjectRoleCollection(iam.ActionRolesRead)).Get("/", deps.Role.List)
