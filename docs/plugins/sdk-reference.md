@@ -165,6 +165,22 @@ interface TaskDetailSectionProps extends BaseExtensionProps {
 }
 ```
 
+#### `task.detail.tab`
+
+```ts
+export default function MyTaskTab(props: MyTaskTabProps) { ... }
+
+interface MyTaskTabProps {
+  taskId: string;
+  projectId: string;
+  canEdit: boolean; // whether the user may edit the task
+}
+```
+
+These are all the props the host passes here; `api`, `ui` and `meta` are not among them. The SDK does not export a type for this point yet, so declare it in your plugin.
+
+See [Tabs in the task detail](frontend-plugin-system.md#tabs-in-the-task-detail) for when the component is loaded and unmounted.
+
 #### `sidebar.general.section`
 
 ```ts

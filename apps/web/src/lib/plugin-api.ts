@@ -197,6 +197,7 @@ export type ExtensionPointId =
 	| "sidebar.general.section"
 	| "sidebar.project.section"
 	| "task.detail.section"
+	| "task.detail.tab"
 	| "project.settings.tab"
 	| "view"
 	| "project.page"

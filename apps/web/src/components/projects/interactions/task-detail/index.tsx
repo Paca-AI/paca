@@ -33,7 +33,7 @@ import { getTaskTypeIconComponent } from "../../task-types/task-type-icons";
 import { getPriority } from "../priority";
 import { TaskAgentChip } from "../task-agent-indicator";
 import type { EpicsPagination } from "../view-utils";
-import { TaskActivityPane as ActivityPane } from "./activity-pane";
+import { TaskActivityPaneWithTabs as ActivityPane } from "./activity-pane-with-tabs";
 import { AttachmentsSection } from "./attachments-section";
 import { DescriptionSection } from "./description-section";
 import { mapApiFieldToUi } from "./helpers";
