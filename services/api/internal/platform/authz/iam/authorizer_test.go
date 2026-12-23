@@ -453,6 +453,11 @@ func TestEffectiveActions(t *testing.T) {
 	if len(wantPlat) == 0 || !reflect.DeepEqual(got, wantPlat) {
 		t.Fatalf("platform: got %v want %v", got, wantPlat)
 	}
+	// global chat: reported on the workspace level when held on every agent
+	a3, _ := newTestAuthorizer([]Grant{{RoleID: "r", Policy: pol(allow("conversations:read", "agent/*", nil))}})
+	if got, _ = a3.EffectiveActions(context.Background(), u1, ""); !reflect.DeepEqual(got, []string{"conversations:read"}) {
+		t.Fatalf("conversations on agent/*: got %v", got)
+	}
 	// a plugin's own action is global-effective on plugin/<id>
 	a6, _ := newTestAuthorizer([]Grant{{RoleID: "r", Policy: pol(allow("*", "*", nil))}})
 	if err := a6.Registry().SetPluginActions("pl1", []string{"time_logging:view_all"}); err != nil {
@@ -512,7 +517,7 @@ func TestPlatformRootFor(t *testing.T) {
 		"users:read": "user/*", "users:delete": "user/*", "roles:write": "role/*", "plugins:read": "plugin/*",
 		"settings:write": "settings", "settings.sso:write": "sso", "agents:read": "agent/*",
 		"projects:create": "project", "projects:read": "project",
-		"tasks:read": "", "project.members:read": "", "project:export": "", "conversations:write": "",
+		"tasks:read": "", "project.members:read": "", "project:export": "", "conversations:write": "agent/*",
 		"plugin.jev:sync": "", "*": "", "": "",
 	}
 	for in, want := range cases {

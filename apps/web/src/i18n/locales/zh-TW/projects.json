@@ -2419,7 +2419,8 @@
 		"list": {
 			"noPermission": {
 				"title": "您沒有檢視對話的權限",
-				"description": "請要求專案管理員授予您 conversations.read 權限。"
+				"description": "請要求專案管理員授予您 conversations.read 權限。",
+				"globalDescription": "請聯絡工作區管理員，授予您全域聊天的存取權限。"
 			},
 			"empty": {
 				"title": "尚無對話",

@@ -2419,7 +2419,8 @@
 		"list": {
 			"noPermission": {
 				"title": "Nincs jogosultsága a beszélgetések megtekintéséhez",
-				"description": "Kérjen conversations.read jogosultságot a projekt egyik adminisztrátorától."
+				"description": "Kérjen conversations.read jogosultságot a projekt egyik adminisztrátorától.",
+				"globalDescription": "Kérjen hozzáférést a globális csevegéshez a workspace egyik adminisztrátorától."
 			},
 			"empty": {
 				"title": "Még nincsenek beszélgetések",

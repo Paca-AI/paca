@@ -183,9 +183,9 @@ export function useAgentPicker(
 	return { agentId, setAgentId, agents, agentsLoading, pickerState };
 }
 
-// Global-scope sibling of useAgentPicker: sources from every agent any
-// authenticated user may chat with (GET /agents, no project) instead of a
-// single project's roster. Used by the global AIChatFloat (home/admin pages).
+// Global-scope sibling of useAgentPicker: sources from the global agents
+// the caller may chat with (GET /agents?chattable=true, no project) instead of
+// a single project's roster. Used by the global AIChatFloat (home/admin pages).
 export function useGlobalAgentPicker(options?: {
 	disabled?: boolean;
 	enabled?: boolean;
@@ -196,7 +196,9 @@ export function useGlobalAgentPicker(options?: {
 	// own graceful nil-project fallback on the backend.
 	const jevEnabled = useJevEnabled(undefined);
 	const { hasPermission } = usePermissions();
-	const search = useAgentSearch(null, options?.enabled ?? true);
+	const search = useAgentSearch(null, options?.enabled ?? true, {
+		chattable: true,
+	});
 	const getAgent = useAgentDirectory(null);
 	const realAgents = search.agents;
 	const agentsLoading = search.isLoading;

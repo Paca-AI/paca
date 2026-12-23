@@ -165,7 +165,9 @@ export function ConversationFilters({
 	const [searchInput, setSearchInput] = useState(filters.search ?? "");
 	const [filtersOpen, setFiltersOpen] = useState(false);
 	// The agent list is searched and paged on the server, only while the filter
-	// panel is open; chosen agents resolve by id so they stay listed.
+	// panel is open; chosen agents resolve by id so they stay listed. Not limited
+	// to agents the caller may start a chat with: earlier conversations with the
+	// others are in the list too.
 	const agentSearch = useAgentSearch(projectId, filtersOpen);
 	const getAgent = useAgentDirectory(projectId);
 

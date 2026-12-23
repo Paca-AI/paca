@@ -101,6 +101,20 @@ export const KNOWN_PERMISSIONS = [
 		descriptionKey: "globalRoles.permissions.agentsWrite.description",
 		domain: "agents",
 	},
+	// On a workspace role these cover chat with global agents outside any
+	// project; a project's conversations are granted by its own roles.
+	{
+		key: "conversations:read",
+		labelKey: "globalRoles.permissions.conversationsRead.label",
+		descriptionKey: "globalRoles.permissions.conversationsRead.description",
+		domain: "agents",
+	},
+	{
+		key: "conversations:write",
+		labelKey: "globalRoles.permissions.conversationsWrite.label",
+		descriptionKey: "globalRoles.permissions.conversationsWrite.description",
+		domain: "agents",
+	},
 	{
 		key: "git.identities:manage",
 		labelKey: "globalRoles.permissions.gitIdentitiesManage.label",

@@ -2418,7 +2418,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "Hãy yêu cầu quản trị viên không gian làm việc cấp cho bạn quyền truy cập trò chuyện chung."
 			},
 			"empty": {
 				"title": "Chưa có hội thoại nào",

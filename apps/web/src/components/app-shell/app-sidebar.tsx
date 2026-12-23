@@ -2488,11 +2488,13 @@ export function AppSidebar() {
 												label={t("nav.initiatives")}
 											/>
 										)}
-										<NavItem
-											to="/conversations"
-											icon={MessageSquare}
-											label={t("nav.conversations")}
-										/>
+										{hasPermission("conversations:read") && (
+											<NavItem
+												to="/conversations"
+												icon={MessageSquare}
+												label={t("nav.conversations")}
+											/>
+										)}
 									</SidebarMenu>
 								</SidebarGroupContent>
 							</SidebarGroup>

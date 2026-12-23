@@ -2418,7 +2418,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "워크스페이스 관리자에게 글로벌 채팅 접근 권한을 요청하세요."
 			},
 			"empty": {
 				"title": "아직 대화가 없습니다",

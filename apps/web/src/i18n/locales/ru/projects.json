@@ -2461,7 +2461,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "Попросите администратора рабочего пространства предоставить вам доступ к общему чату."
 			},
 			"empty": {
 				"title": "Диалогов пока нет",

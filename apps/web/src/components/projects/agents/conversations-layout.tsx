@@ -53,10 +53,10 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useConversationAccess } from "@/hooks/use-conversation-access";
 import { useGlobalAgentRealtime } from "@/hooks/use-global-agent-realtime";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useIsNotProjectMember } from "@/hooks/use-project-membership";
-import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { useProjectRealtime } from "@/hooks/use-project-realtime";
 import {
 	type AgentConversation,
@@ -251,9 +251,8 @@ function ConversationListItem({
 	/** Absent for a global conversation (no project to scope the link to). */
 	projectId?: string;
 	isActive: boolean;
-	/** Whether the rename/delete menu is shown at all — conversations.write
-	 *  for a project item, always true for a global one (always the
-	 *  caller's own). */
+	/** Whether the rename/delete menu is shown at all: conversations.write,
+	 *  in the project or, for a global item, workspace-wide. */
 	canManage: boolean;
 	onRename: (conv: AgentConversation) => void;
 	onDelete: (conv: AgentConversation) => void;
@@ -496,22 +495,18 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 	const showDetail =
 		!isMobile || !!activeConversationId || !!mobileComposeIntent;
 
-	useProjectRealtime(projectId);
-	useGlobalAgentRealtime(!projectId);
+	// Both scopes are gated on the same two actions: conversations.read to
+	// browse the list, conversations.write to start or change a conversation.
+	// They come from the project's roles, or for global chat (no projectId)
+	// from the workspace roles.
+	const {
+		canRead,
+		canWrite: canStartConversation,
+		isLoading: isPermissionsLoading,
+	} = useConversationAccess(projectId);
 
-	// Global chat (no projectId) is deliberately open to any authenticated
-	// user (see router.go's global chat-session routes), so only gate
-	// starting a new one — and reading the list itself — when this is a
-	// project-scoped conversations list. A PROJECT_VIEWER (conversations.read
-	// only) may browse this list but must not be able to create a
-	// conversation.
-	const { hasProjectPermission, isLoading: isProjectPermissionsLoading } =
-		useProjectPermissions(projectId ?? "");
-	// Global chat has no project-scoped permissions to wait on.
-	const isPermissionsLoading = !!projectId && isProjectPermissionsLoading;
-	const canStartConversation =
-		!projectId || hasProjectPermission("conversations:write");
-	const canRead = !projectId || hasProjectPermission("conversations:read");
+	useProjectRealtime(projectId);
+	useGlobalAgentRealtime(!projectId && canRead);
 
 	const [filters, setFilters] = useState<ConversationFiltersState>({});
 
@@ -529,7 +524,7 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 			: globalConversationsQueryOptions(filters)),
 		enabled: canRead,
 	});
-	// While project permissions are still loading, canRead defaults to false
+	// While permissions are still loading, canRead defaults to false
 	// same as a confirmed denial — guard on isPermissionsLoading (and fold
 	// it into isLoading) so the list shows the skeleton instead of flashing
 	// NoPermissionState first.
@@ -632,6 +627,23 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 		},
 	});
 
+	// Without conversations.read there is nothing to use on the global page: no
+	// list, no transcript and no composer, so one message replaces both panes.
+	// (A project page keeps its panes: they carry the membership notice.)
+	if (!projectId && !isPermissionsLoading && !canRead) {
+		return (
+			<div className="flex flex-1 flex-col items-center justify-center p-6">
+				<NoPermissionState
+					icon={MessageSquare}
+					title={t("conversationsPage.list.noPermission.title")}
+					description={t(
+						"conversationsPage.list.noPermission.globalDescription",
+					)}
+				/>
+			</div>
+		);
+	}
+
 	return (
 		<>
 			<div className="flex flex-1 min-h-0">
@@ -689,7 +701,9 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 									icon={MessageSquare}
 									title={t("conversationsPage.list.noPermission.title")}
 									description={t(
-										"conversationsPage.list.noPermission.description",
+										projectId
+											? "conversationsPage.list.noPermission.description"
+											: "conversationsPage.list.noPermission.globalDescription",
 									)}
 								/>
 							) : isLoading ? (

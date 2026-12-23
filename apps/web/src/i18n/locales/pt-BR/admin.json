@@ -306,6 +306,14 @@
 				"label": "Gerenciar agentes",
 				"description": "Criar, editar e excluir os agentes de IA do espaço de trabalho"
 			},
+			"conversationsRead": {
+				"label": "Ver o chat global",
+				"description": "Ver a página Conversas e os próprios chats com agentes globais, fora de qualquer projeto. As conversas de um projeto dependem das funções do projeto"
+			},
+			"conversationsWrite": {
+				"label": "Usar o chat global",
+				"description": "Conversar com agentes globais fora de qualquer projeto: iniciar, responder, interromper, renomear e excluir as próprias conversas. Também requer Ver o chat global"
+			},
 			"pluginsRead": {
 				"label": "Ver plugins",
 				"description": "Ver os plugins instalados"

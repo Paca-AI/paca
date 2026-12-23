@@ -323,6 +323,14 @@
 				"label": "Agentek kezelése",
 				"description": "Workspace-szintű AI-agentek létrehozása, szerkesztése és törlése"
 			},
+			"conversationsRead": {
+				"label": "Globális csevegés megtekintése",
+				"description": "A Beszélgetések oldal és a globális agentekkel folytatott saját, projekten kívüli beszélgetések megtekintése. A projektek beszélgetéseit a projekt szerepkörei szabályozzák"
+			},
+			"conversationsWrite": {
+				"label": "Globális csevegés használata",
+				"description": "Csevegés globális agentekkel projekten kívül: saját beszélgetések indítása, megválaszolása, leállítása, átnevezése és törlése. A Globális csevegés megtekintése jogosultság is szükséges hozzá"
+			},
 			"pluginsRead": {
 				"label": "Bővítmények megtekintése",
 				"description": "A telepített bővítmények megtekintése"

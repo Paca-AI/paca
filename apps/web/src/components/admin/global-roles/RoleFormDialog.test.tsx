@@ -97,6 +97,29 @@ describe("workspace RoleFormDialog", () => {
 		expect(screen.getByRole("switch", { name: "View Tasks" })).toBeChecked();
 	});
 
+	it("opens a role with global chat in the simple view", () => {
+		render(
+			<Wrapper>
+				<RoleFormDialog
+					open
+					onOpenChange={() => {}}
+					role={role(
+						["agent", "agent/*"],
+						["conversations:read", "conversations:write"],
+					)}
+				/>
+			</Wrapper>,
+		);
+
+		expect(screen.queryByRole("status")).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("switch", { name: "View Global Chat" }),
+		).toBeChecked();
+		expect(
+			screen.getByRole("switch", { name: "Use Global Chat" }),
+		).toBeChecked();
+	});
+
 	it("still opens a workspace role on the workspace permissions", () => {
 		render(
 			<Wrapper>

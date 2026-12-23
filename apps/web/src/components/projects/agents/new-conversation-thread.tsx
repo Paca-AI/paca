@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Thread } from "@/components/chat/thread";
 import type { ChatMessage } from "@/components/chat/types";
 import { ProjectMembershipNotice } from "@/components/projects/project-membership-notice";
+import { useConversationAccess } from "@/hooks/use-conversation-access";
 import { useIsNotProjectMember } from "@/hooks/use-project-membership";
-import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	conversationQueryOptions,
 	globalConversationQueryOptions,
@@ -88,19 +88,16 @@ export function NewConversationThread({
 	// rather than silently dropped.
 	const [sendError, setSendError] = useState<string | null>(null);
 
-	// Global chat (no projectId) is deliberately open to any authenticated
-	// user (see router.go's global chat-session routes); only gate starting a
-	// project-scoped conversation, which the backend now requires
-	// conversations.write for — a PROJECT_VIEWER (conversations.read only)
-	// can land on this route directly (e.g. via the sidebar nav item) even
-	// with the "New conversation" button itself hidden elsewhere, so the
-	// composer needs its own guard too.
-	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
+	// Starting a conversation needs conversations.write, from a project role or
+	// for global chat (no projectId) from a workspace role. Someone with
+	// conversations.read only can land on this route directly (e.g. via the
+	// sidebar nav item) even with the "New conversation" button itself hidden
+	// elsewhere, so the composer needs its own guard too.
+	const { canWrite } = useConversationAccess(projectId);
 	// Starting a chat also needs a project membership, which a workspace-wide
 	// role such as the super admin's "*" does not give (#950).
 	const notMember = useIsNotProjectMember(projectId);
-	const canStartConversation =
-		!projectId || (hasProjectPermission("conversations:write") && !notMember);
+	const canStartConversation = canWrite && !notMember;
 	const { dialog: agentBusyDialog, send: sendWithBusyPrompt } =
 		useAgentBusyPrompt();
 

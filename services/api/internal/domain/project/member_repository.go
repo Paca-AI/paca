@@ -20,7 +20,8 @@ type MemberRepository interface {
 	// with an active membership across all of projectIDs, in a single query
 	// — used by the home page's workspace stats widget so an invited global
 	// agent belonging to several projects is counted once, not once per
-	// project. Human team-member counts come from userdom.Service.CountUsers
+	// project. Per-project agent scopes attached to ctx limit the count to
+	// the agents the caller may read. Human team-member counts come from userdom.Service.CountUsers
 	// instead: they aren't project-scoped, so they don't need this table.
 	CountDistinctAgentsByProjects(ctx context.Context, projectIDs []uuid.UUID) (int64, error)
 	// FindMember returns the active member record of an account (a user, an

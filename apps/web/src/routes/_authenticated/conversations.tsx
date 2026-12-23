@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ConversationsLayout } from "@/components/projects/agents/conversations-layout";
-import { globalConversationsQueryOptions } from "@/lib/agent-api";
 
 // Global sibling of routes/_authenticated/projects/$projectId/conversations —
 // same UI (see components/projects/agents/conversations-layout.tsx), reused
@@ -8,10 +7,9 @@ import { globalConversationsQueryOptions } from "@/lib/agent-api";
 // conversations (with global agents, from the home/admin pages) instead of
 // one project's.
 export const Route = createFileRoute("/_authenticated/conversations")({
-	loader: async ({ context: { queryClient } }) => {
-		await queryClient.ensureInfiniteQueryData(
-			globalConversationsQueryOptions(),
-		);
-	},
+	// The list isn't prefetched here, for the same reason as in the project
+	// sibling: ConversationsLayout fetches it only with conversations.read, and
+	// a 403 in the loader would replace the page with the error boundary
+	// instead of showing NoPermissionState.
 	component: () => <ConversationsLayout />,
 });

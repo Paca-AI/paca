@@ -303,6 +303,8 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		AgentScopes:         httpmw.AgentRepoLookups{Repo: agentRepo},
 		MemberPrincipals:    httpmw.MemberRepoLookup{Repo: projectRepo},
 		TaskNumbers:         taskRepo,
+		Conversations:       agentRepo,
+		ChatSessions:        agentRepo,
 		SessionEnvironments: httpmw.AgentRepoLookups{Repo: agentRepo},
 		Health:              handler.NewHealthHandler(),
 		Auth:                authHandler,
@@ -317,7 +319,9 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			// plus a plain transport so jev-config/test can reach a test's
 			// local fake Jev server, which the SSRF-safe default would reject.
 			handler.WithProjectJevConfigService(projectService, nil),
-			handler.WithProjectJevHTTPClient(&http.Client{Timeout: 10 * time.Second})),
+			handler.WithProjectJevHTTPClient(&http.Client{Timeout: 10 * time.Second}),
+			handler.WithProjectStatsServices(taskService, userService),
+			handler.WithProjectsScoper(authorizer)),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskAssignedProjectService(projectService),
 			// As in bootstrap/app.go: without it task lists would not be narrowed
@@ -346,8 +350,8 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			WithBundleWriter(pgRepo.NewConfigBundleRepository(db)).
 			WithEnvironmentFinder(pgRepo.NewEnvironmentRepository(db)).
 			WithEncryptor(bundleEncryptor{})).WithAuthorizer(authorizer),
-		Agent:        handler.NewAgentHandler(agentService, "", "", "").WithMemberRepo(projectRepo).WithActivityLister(activityLog),
-		Conversation: handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo),
+		Agent:        handler.NewAgentHandler(agentService, "", "", "").WithMemberRepo(projectRepo).WithActivityLister(activityLog).WithListScoper(authorizer),
+		Conversation: handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer),
 		// Only the list/read paths of exports are exercised: nothing here
 		// builds or downloads one, so no object store is attached.
 		ProjectExport: handler.NewProjectExportHandler(exportsvc.New(

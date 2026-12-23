@@ -79,9 +79,9 @@ type ProjectHandler struct {
 	userSvc      userServiceForStats
 	avatarSvc    attachmentdom.AvatarService
 	jevConfigSvc projectJevConfigService
-	// taskScoper limits the workspace open-task count to the tasks the caller
-	// may read in each project. Nil leaves it unscoped.
-	taskScoper ProjectsScoper
+	// scoper limits the workspace counts and the search to the tasks and agents
+	// the caller may read in each project. Nil leaves them unscoped.
+	scoper ProjectsScoper
 	// trend backs GetWorkspaceTrend. Nil makes it return empty series.
 	trend workspaceTrendSource
 	// search backs Search (GET /search). Nil makes it return no results.
@@ -137,11 +137,11 @@ func WithProjectStatsServices(taskSvc taskServiceForStats, userSvc userServiceFo
 	}
 }
 
-// WithProjectTaskScoper limits the workspace stats' open-task count to the
-// tasks the caller may read, per project, inside the count query (see
-// iam.WithProjectScopes).
-func WithProjectTaskScoper(s ProjectsScoper) ProjectHandlerOption {
-	return func(h *ProjectHandler) { h.taskScoper = s }
+// WithProjectsScoper limits the workspace stats' open-task and agent counts,
+// and the other queries that span projects, to what the caller may read, per
+// project, inside the query (see iam.WithProjectScopes).
+func WithProjectsScoper(s ProjectsScoper) ProjectHandlerOption {
+	return func(h *ProjectHandler) { h.scoper = s }
 }
 
 // WithProjectWorkspaceTrend wires the source of the daily series returned by
@@ -313,10 +313,16 @@ func (h *ProjectHandler) workspaceProjectIDs(r *http.Request, accountID uuid.UUI
 
 // workspaceTaskScope attaches to ctx the scope of the tasks the caller may
 // read in each of projectIDs, so a task query spanning them counts only those;
-// a project they may read no task in contributes nothing. ctx is returned
-// unchanged when no scoper is wired.
+// a project they may read no task in contributes nothing.
 func (h *ProjectHandler) workspaceTaskScope(ctx context.Context, r *http.Request, projectIDs []uuid.UUID) (context.Context, error) {
-	if h.taskScoper == nil {
+	return h.workspaceScope(ctx, r, projectIDs, iam.ActionTasksRead, "task")
+}
+
+// workspaceScope attaches to ctx the scope of the resources of kind the caller
+// may do action on in each of projectIDs. ctx is returned unchanged when no
+// scoper is wired.
+func (h *ProjectHandler) workspaceScope(ctx context.Context, r *http.Request, projectIDs []uuid.UUID, action iam.Action, kind string) (context.Context, error) {
+	if h.scoper == nil {
 		return ctx, nil
 	}
 	principal, err := middleware.IAMPrincipalFrom(r)
@@ -327,16 +333,16 @@ func (h *ProjectHandler) workspaceTaskScope(ctx context.Context, r *http.Request
 	for i, id := range projectIDs {
 		ids[i] = id.String()
 	}
-	byProject, err := h.taskScoper.ListScopes(r.Context(), principal, string(iam.ActionTasksRead), ids, "task")
+	byProject, err := h.scoper.ListScopes(r.Context(), principal, string(action), ids, kind)
 	if err != nil {
 		return nil, err
 	}
-	return iam.WithProjectScopes(ctx, "task", byProject), nil
+	return iam.WithProjectScopes(ctx, kind, byProject), nil
 }
 
 // GetWorkspaceStats handles GET /projects/workspace-stats.
 // It returns workspace-wide aggregate counts for the authenticated user:
-// open tasks and AI agents across all accessible projects, plus
+// the open tasks and AI agents they may read in all accessible projects, plus
 // TeamMemberCount — unlike the other two counters, this one is a plain
 // platform-wide user count (see userdom.Service.CountUsers), not scoped to
 // the caller's accessible projects.
@@ -367,14 +373,22 @@ func (h *ProjectHandler) GetWorkspaceStats(w http.ResponseWriter, r *http.Reques
 	// establishes the happens-before edge before stats is read below.
 	g, gctx := errgroup.WithContext(r.Context())
 
+	// Both scopes are resolved before any counter starts, so a failure answers
+	// without counting.
+	taskCtx, err := h.workspaceTaskScope(gctx, r, projectIDs)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentCtx, err := h.workspaceScope(gctx, r, projectIDs, iam.ActionAgentsRead, "agent")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
 	if h.taskSvc != nil {
-		countCtx, serr := h.workspaceTaskScope(gctx, r, projectIDs)
-		if serr != nil {
-			presenter.Error(w, r, serr)
-			return
-		}
 		g.Go(func() error {
-			count, err := h.taskSvc.CountOpenTasksByProjects(countCtx, projectIDs)
+			count, err := h.taskSvc.CountOpenTasksByProjects(taskCtx, projectIDs)
 			if err != nil {
 				return err
 			}
@@ -395,7 +409,7 @@ func (h *ProjectHandler) GetWorkspaceStats(w http.ResponseWriter, r *http.Reques
 	}
 
 	g.Go(func() error {
-		count, err := h.svc.CountDistinctAgentsByProjects(gctx, projectIDs)
+		count, err := h.svc.CountDistinctAgentsByProjects(agentCtx, projectIDs)
 		if err != nil {
 			return err
 		}

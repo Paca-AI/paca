@@ -225,7 +225,8 @@ Each action is decided by the host's IAM engine on a resource:
   one project only. Grants on `project/<projectId>/*` cover both.
 - otherwise: the action's platform root (`users:*` → `user/*`, `roles:*` →
   `role/*`, `plugins:*` → `plugin/*`, `settings:*` → `settings`,
-  `settings.sso:*` → `sso`, `agents:*` → `agent/*`, `projects:*` → `project`),
+  `settings.sso:*` → `sso`, `agents:*` and `conversations:*` → `agent/*`,
+  `projects:*` → `project`),
   or — for a plugin's own or any other non-platform action — the plugin's own
   resource `plugin/<plugin row id>` (covered by grants on `plugin/*` or `*`).
 

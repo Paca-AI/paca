@@ -144,6 +144,27 @@ For each, copy its `Deny` statements into **every** role that grants those peopl
 
 Doing something that lets you act as another account (resetting a password, creating a key, configuring an agent) now also needs [control](../guides/iam-authorization.md#acting-as-another-account) of it, and creating a user or global agent needs the default role. Migration `000113` adds three `users:read` resources to built-in `ADMIN` so that it covers `USER`.
 
+## Upgrading: global agent chat needs a permission (migration 000115)
+
+Chatting with a global agent outside any project was open to every signed-in account. It now needs `conversations:read` and `conversations:write` on `agent/*`. Migration `000115_global_chat_permission.sql` adds both to every workspace role except project templates, so everyone who holds a workspace role keeps access. Check these:
+
+- **Accounts without a workspace role lose global chat.** This includes service accounts that were given none (they start without one), and people who only hold roles inside projects. Attach `USER`, or another role with the permission, to those who need it.
+- **Existing custom roles gain the permission.** If a role is meant to be restricted, for example one for external users, remove it again after the upgrade: see [Keep external users out of global chat](../guides/roles-and-policies.md#keep-external-users-out-of-global-chat).
+- **Creating users and global agents needs it too while `USER` is the default role**, because the creator must hold everything the default role allows, or be able to assign it. The same goes for resetting the password of someone who holds `USER`. Existing workspace roles got the permission, so they keep working. If you remove it from a role that manages users, give that role `roles:assign` on the default role.
+- **A user manager role with a `Deny` can stop working.** If a role denies `conversations` actions on `agent/*` or on any one global agent (a `Deny` of `*` counts), its holders can no longer create users or global agents while `USER` is the default role, unless another of their roles covers `USER`. The migration cannot fix this, because the role's own `Deny` wins. Give the role `roles:assign` on the default role.
+- **Plugins that check `conversations:*` outside a project.** Such a route or permission check used to be checked on `plugin/<id>`. It is now checked on `agent/*`, which every holder of `USER` passes. A plugin that relied on it to restrict access should use an action of its own.
+
+To list the accounts that have no workspace role:
+
+```sql
+SELECT a.kind, a.name
+  FROM accounts a
+ WHERE a.deleted_at IS NULL
+   AND NOT EXISTS (SELECT 1 FROM role_attachments ra
+                    WHERE ra.account_id = a.id AND ra.project_id IS NULL)
+ ORDER BY a.kind, a.name;
+```
+
 ## Upgrading to unified accounts and service accounts (migration 000066)
 
 Every actor (user, agent, service account) is now one `accounts` row; see [Accounts model](../architecture/database-schema.md#accounts-model) and the [service accounts API](../api/service-accounts.md). Migration `000066_unified_accounts.sql` applies automatically on first start and is **irreversible**: **back up the database first**. It moves name, description, avatar and the soft-delete flag from `users` and `agents` to `accounts`, replaces `role_attachments.principal_type/principal_id` and `project_members.user_id/agent_id/member_type` with `account_id`, and drops the legacy `users.role_id`, `agents.global_role_id` and `project_members.project_role_id`. Role attachments whose principal no longer exists are deleted (reported as a `NOTICE` with the count).

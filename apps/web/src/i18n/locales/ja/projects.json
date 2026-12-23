@@ -2418,7 +2418,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "ワークスペースの管理者に、グローバルチャットへのアクセス権を依頼してください。"
 			},
 			"empty": {
 				"title": "会話はまだありません",

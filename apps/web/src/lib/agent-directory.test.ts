@@ -47,6 +47,9 @@ describe("AgentDirectory", () => {
 
 		expect(project).not.toHaveBeenCalled();
 		expect(global).toHaveBeenCalledTimes(1);
+		// Not narrowed to the agents the caller may chat with: an earlier
+		// conversation's agent must still resolve.
+		expect(global.mock.calls[0][0]).toEqual({ ids: ["g1"], pageSize: 100 });
 		expect(dir.get("g1")?.handle).toBe("g1");
 	});
 
