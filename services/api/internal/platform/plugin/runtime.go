@@ -1497,6 +1497,9 @@ var alwaysBlockedWriteTables = map[string]struct{}{
 	"user_identities":        {},
 	"user_mfa":               {},
 	"user_passkeys":          {},
+	// Holds what an administrator approved for each plugin: a plugin that
+	// could write it would grant itself the encryption key.
+	"plugins": {},
 }
 
 // isAlwaysBlockedWriteTable reports whether ref resolves to a core table in
