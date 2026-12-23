@@ -150,6 +150,44 @@ func TestTaskAttachments_DeleteTrashesAndRestoreBringsBack(t *testing.T) {
 		}
 	}
 
+	// A delete that loses to another one must not drop the row that keeps the
+	// attachment's id. The transaction is the winner: it has trashed the file but
+	// not committed, so the delete below finds it live and then waits for it.
+	winner, err := db.BeginTxx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = winner.Rollback() }()
+	if _, err := winner.ExecContext(t.Context(), `UPDATE files SET deleted_at = NOW() WHERE id = $1`, linked); err != nil {
+		t.Fatal(err)
+	}
+	loser := make(chan error, 1)
+	go func() { loser <- repo.DeleteTaskAttachment(t.Context(), task, oldID) }()
+	for waiting, deadline := false, time.Now().Add(10*time.Second); !waiting; time.Sleep(5 * time.Millisecond) {
+		if err := db.GetContext(t.Context(), &waiting, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')`); err != nil {
+			t.Fatal(err)
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the second delete never waited for the first")
+		}
+	}
+	if err := winner.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-loser; err != nil {
+		t.Fatal(err)
+	}
+	node, err := files.GetNode(t.Context(), linked, uuid.Nil)
+	if err != nil || node.DeletedAt == nil {
+		t.Fatalf("file after overlapping deletes = %+v, %v; want it in the trash", node, err)
+	}
+	if err := files.Restore(t.Context(), node); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.FindTaskAttachment(t.Context(), task, oldID); err != nil {
+		t.Fatalf("attachment lost its id after overlapping deletes: %v", err)
+	}
+
 	if err := repo.DeleteTaskAttachment(t.Context(), task, shotID); err != nil {
 		t.Fatal(err)
 	}

@@ -126,14 +126,16 @@ func (r *AttachmentRepository) DeleteFile(ctx context.Context, id uuid.UUID) err
 
 // taskFilesCTE defines task_files, the ids of the files attached to task $1:
 // everything in the task's folder and its subfolders, plus the files that live
-// elsewhere and are linked to it (annotation screenshots).
+// elsewhere and are linked to it (annotation screenshots). The deleted_at
+// conditions and ANY (ARRAY(...)) let Postgres use the partial indexes on
+// parent_id and folder_id; an IN over the CTE reads all of files.
 const taskFilesCTE = `
 	WITH RECURSIVE dirs AS (
 		SELECT id FROM file_folders WHERE task_id = $1
 		UNION ALL
-		SELECT c.id FROM file_folders c JOIN dirs ON c.parent_id = dirs.id
+		SELECT c.id FROM file_folders c JOIN dirs ON c.parent_id = dirs.id WHERE c.deleted_at IS NULL
 	), task_files AS (
-		SELECT id FROM files WHERE folder_id IN (SELECT id FROM dirs)
+		SELECT id FROM files WHERE folder_id = ANY (ARRAY(SELECT id FROM dirs)) AND deleted_at IS NULL
 		UNION
 		SELECT file_id FROM task_attachments WHERE task_id = $1
 	)`
@@ -228,16 +230,17 @@ func (r *AttachmentRepository) DeleteTaskAttachment(ctx context.Context, taskID,
 	if err != nil {
 		return err
 	}
-	res, err := r.db.ExecContext(ctx, taskFilesCTE+`
+	if _, err := r.db.ExecContext(ctx, taskFilesCTE+`
 		UPDATE files SET deleted_at = NOW(), updated_at = NOW()
-		WHERE id = $2 AND deleted_at IS NULL AND folder_id IN (SELECT id FROM dirs)`, taskID.String(), a.FileID.String())
-	if err != nil {
+		WHERE id = $2 AND deleted_at IS NULL AND folder_id IN (SELECT id FROM dirs)`, taskID.String(), a.FileID.String()); err != nil {
 		return fmt.Errorf("attachment repo: trash attachment file: %w", err)
 	}
-	if n, _ := res.RowsAffected(); n > 0 {
-		return nil
-	}
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM task_attachments WHERE task_id = $1 AND file_id = $2`, taskID.String(), a.FileID.String()); err != nil {
+	// Decided by where the file lives, not by whether the update found it live:
+	// a concurrent delete may have trashed it first, and its row must stay.
+	if _, err := r.db.ExecContext(ctx, taskFilesCTE+`
+		DELETE FROM task_attachments
+		WHERE task_id = $1 AND file_id = $2
+		  AND NOT EXISTS (SELECT 1 FROM files WHERE id = $2 AND folder_id IN (SELECT id FROM dirs))`, taskID.String(), a.FileID.String()); err != nil {
 		return fmt.Errorf("attachment repo: unlink task attachment: %w", err)
 	}
 	return nil
