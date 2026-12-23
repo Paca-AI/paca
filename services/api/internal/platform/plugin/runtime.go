@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -3071,7 +3072,9 @@ func isAllowedFetchHeader(name string) bool {
 // -------------------------------------------------------------------------
 
 // writeToMemory allocates space in the WASM module's linear memory and writes
-// data into it.  Returns [ptr, len] as uint64 values.
+// data into it.  Returns [ptr, len] as uint64 values. The pair is always two
+// long, and {0, 0} on error, so a host function can report it to the guest
+// without checking the error first.
 func writeToMemory(ctx context.Context, m api.Module, data []byte) ([]uint64, error) {
 	if len(data) == 0 {
 		return []uint64{0, 0}, nil
@@ -3086,32 +3089,39 @@ func writeToMemory(ctx context.Context, m api.Module, data []byte) ([]uint64, er
 		malloc = m.ExportedFunction("malloc")
 	}
 	if malloc == nil {
-		return nil, fmt.Errorf("plugin: paca_malloc or malloc not exported")
+		return []uint64{0, 0}, fmt.Errorf("plugin: paca_malloc or malloc not exported")
 	}
 	results, err := malloc.Call(ctx, uint64(len(data)))
 	if err != nil || len(results) == 0 {
-		return nil, fmt.Errorf("plugin: malloc failed: %w", err)
+		return []uint64{0, 0}, fmt.Errorf("plugin: malloc failed: %w", err)
 	}
 	ptr := results[0]
 	if ptr == 0 {
-		return nil, fmt.Errorf("plugin: malloc returned 0 (buffer exhausted)")
+		return []uint64{0, 0}, fmt.Errorf("plugin: malloc returned 0 (buffer exhausted)")
 	}
 	if !m.Memory().Write(uint32(ptr), data) {
-		return nil, fmt.Errorf("plugin: memory write out of bounds")
+		return []uint64{0, 0}, fmt.Errorf("plugin: memory write out of bounds")
 	}
 	return []uint64{ptr, uint64(len(data))}, nil
 }
 
 // readFromMemory reads len bytes from the module's linear memory at ptr.
+//
+// ptr and length come from the guest as 64-bit values while WASM memory is
+// 32-bit. A value that does not fit is refused before it is narrowed: checking
+// uint32(length) and then allocating length let a guest crash the process.
 func readFromMemory(m api.Module, ptr, length uint64) ([]byte, error) {
 	if length == 0 {
 		return nil, nil
+	}
+	if ptr > math.MaxUint32 || length > math.MaxUint32 {
+		return nil, fmt.Errorf("plugin: memory read out of bounds (ptr=%d, len=%d)", ptr, length)
 	}
 	data, ok := m.Memory().Read(uint32(ptr), uint32(length))
 	if !ok {
 		return nil, fmt.Errorf("plugin: memory read out of bounds (ptr=%d, len=%d)", ptr, length)
 	}
-	out := make([]byte, length)
+	out := make([]byte, len(data))
 	copy(out, data)
 	return out, nil
 }
