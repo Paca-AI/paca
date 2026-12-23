@@ -141,7 +141,7 @@ export function EnvironmentCreateDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleClose}>
-			<DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+			<DialogContent flush className="sm:max-w-md gap-0 overflow-hidden">
 				<div className="relative overflow-hidden border-b border-border/50">
 					<div
 						className="pointer-events-none absolute inset-0 opacity-[0.35]"

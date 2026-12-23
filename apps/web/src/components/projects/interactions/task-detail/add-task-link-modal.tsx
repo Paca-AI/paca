@@ -209,7 +209,8 @@ export function AddTaskLinkModal({
 		<Dialog open={open} onOpenChange={(next) => !next && onClose()}>
 			{/* z-60: above the task-detail overlay (z-50), below the floating chat. */}
 			<DialogContent
-				className="z-60 gap-0 p-0 sm:max-w-lg"
+				flush
+				className="z-60 gap-0 sm:max-w-lg"
 				overlayClassName="z-60"
 			>
 				<DialogHeader className="border-b border-border/50 px-5 py-4">

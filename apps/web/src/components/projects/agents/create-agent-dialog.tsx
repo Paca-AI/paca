@@ -582,7 +582,7 @@ export function CreateAgentDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleClose}>
-			<DialogContent className="sm:max-w-2xl p-0 gap-0 overflow-hidden">
+			<DialogContent flush className="sm:max-w-2xl gap-0 overflow-hidden">
 				{/* Gradient header */}
 				<div className="relative overflow-hidden border-b border-border/50">
 					<div
