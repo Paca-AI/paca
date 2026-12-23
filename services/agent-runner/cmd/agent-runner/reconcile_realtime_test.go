@@ -37,8 +37,8 @@ func TestReconcileOrphanRealtimeRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_, err = db.Exec(`CREATE TEMP TABLE agents (id uuid, agent_type text);
-        CREATE TEMP TABLE agent_conversations (id uuid, agent_id uuid, project_id uuid, environment_id uuid, updated_at timestamptz, status text, deleted_at timestamptz, error_message text, actor_account_id uuid, chat_session_id uuid);
+	_, err = db.Exec(`CREATE TEMP TABLE agents (id uuid, agent_type text, timeout_minutes int DEFAULT 30);
+        CREATE TEMP TABLE agent_conversations (id uuid, agent_id uuid, project_id uuid, environment_id uuid, updated_at timestamptz, status text, deleted_at timestamptz, error_message text, interrupt_reason text, actor_account_id uuid, chat_session_id uuid);
         CREATE TEMP TABLE agent_chat_sessions (id uuid, member_id uuid);
         CREATE TEMP TABLE project_members (id uuid, account_id uuid)`)
 	if err != nil {
@@ -127,7 +127,7 @@ func TestReconcileOrphanRealtimeRouting(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		reapStaleEnvironmentConversationsOnce(ctx, repo, messaging.NewPublisher(client), slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now())
+		reapStaleConversationsOnce(ctx, repo, messaging.NewPublisher(client), func(uuid.UUID) bool { return false }, slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now())
 		wait, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		msg, err := sub.ReceiveMessage(wait)
@@ -151,6 +151,64 @@ func TestReconcileOrphanRealtimeRouting(t *testing.T) {
 		entries, err := client.XRange(ctx, messaging.StreamAgentConversationStatus, "-", "+").Result()
 		if err != nil || len(entries) == 0 || entries[len(entries)-1].Values["conversation_id"] != id.String() || entries[len(entries)-1].Values["status"] != "failed" {
 			t.Fatalf("status stream = %v, err = %v", entries, err)
+		}
+	})
+
+	t.Run("periodic reconciliation reaps only acp rows past their timeout", func(t *testing.T) {
+		acpAgentID := uuid.New()
+		if _, err := db.Exec(`INSERT INTO agents VALUES ($1, 'acp', 30)`, acpAgentID); err != nil {
+			t.Fatal(err)
+		}
+		orphan, watched, live, paused := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+		for _, row := range []struct {
+			id     uuid.UUID
+			age    time.Duration
+			status string
+		}{
+			{orphan, 30*time.Minute + 2*reconcileConversationGrace, "running"},
+			{watched, 30*time.Minute + 2*reconcileConversationGrace, "running"},
+			{live, 30 * time.Minute, "running"},
+			{paused, 24 * time.Hour, "paused"},
+		} {
+			if _, err := db.Exec(`INSERT INTO agent_conversations (id, agent_id, project_id, updated_at, status) VALUES ($1, $2, $3, $4, $5)`, row.id, acpAgentID, project, time.Now().Add(-row.age), row.status); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before, err := client.XLen(ctx, messaging.StreamAgentConversationStatus).Result()
+		if err != nil {
+			t.Fatal(err)
+		}
+		log := slog.New(slog.NewTextHandler(io.Discard, nil))
+		reconcileRunningConversationsOnStartup(ctx, repo, emptySandbox{}, messaging.NewPublisher(client), log)
+		reapStaleConversationsOnce(ctx, repo, messaging.NewPublisher(client), func(id uuid.UUID) bool { return id == watched }, log, time.Now())
+
+		for id, want := range map[uuid.UUID]string{orphan: "failed", watched: "running", live: "running", paused: "paused"} {
+			var status string
+			if err := db.Get(&status, `SELECT status FROM agent_conversations WHERE id = $1`, id); err != nil || status != want {
+				t.Errorf("status = %q, want %q, err = %v", status, want, err)
+			}
+		}
+		var reason, message string
+		if err := db.QueryRow(`SELECT COALESCE(interrupt_reason, ''), COALESCE(error_message, '') FROM agent_conversations WHERE id = $1`, orphan).Scan(&reason, &message); err != nil {
+			t.Fatal(err)
+		}
+		if reason != "orphaned" || message != orphanedACPConversationMessage {
+			t.Errorf("interrupt_reason = %q, error_message = %q", reason, message)
+		}
+		entries, err := client.XRange(ctx, messaging.StreamAgentConversationStatus, "-", "+").Result()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if int64(len(entries)) != before+1 {
+			t.Fatalf("status stream grew by %d, want 1", int64(len(entries))-before)
+		}
+		if last := entries[len(entries)-1].Values; last["conversation_id"] != orphan.String() || last["status"] != "failed" {
+			t.Fatalf("status stream entry = %v", last)
+		}
+		wait, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		if _, err := sub.ReceiveMessage(wait); err != nil {
+			t.Fatalf("no realtime event for the reaped conversation: %v", err)
 		}
 	})
 

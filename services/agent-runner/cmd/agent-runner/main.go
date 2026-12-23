@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Paca-AI/agent-runner/internal/acpbridge"
@@ -199,7 +200,7 @@ func run(log *slog.Logger) error {
 	// doc comment for why blocking here used to be a crash-loop risk.
 	go reconcileEnvironmentsOnStartup(ctx, envRepo, encryptor, acpServer, settings.MCPDevSourceDir, log)
 	go reconcileRunningConversationsOnStartup(ctx, convRepo, sandboxBackend, publisher, log)
-	go reapStaleEnvironmentConversations(ctx, convRepo, publisher, log)
+	go reapStaleConversations(ctx, convRepo, publisher, acpDispatcher.Watching, log)
 	go reapIdleChatSandboxes(ctx, h, chatSandboxes, inFlight, settings.ChatSandboxIdleTimeout, log)
 	go reapIdleProviderCLIClients(ctx, h, providerCLIEnvClients, inFlight, settings.ChatSandboxIdleTimeout, log)
 	go reapIdleEnvironments(ctx, envRepo, sandboxBackend, log)
@@ -750,17 +751,22 @@ func reconcileOneEnvironment(
 // the shortest agents.timeout_minutes (30) a real turn can run for.
 const reconcileConversationGrace = 5 * time.Minute
 
-// conversationReconcileInterval is how often the background environment
-// conversation reaper rechecks running rows that were still inside the
-// grace window at startup (or whose process died later). Matches the
-// handler heartbeat interval so a stale row is noticed promptly after its
-// heartbeat stops.
+// conversationReconcileInterval is how often the background conversation
+// reaper rechecks environment-backed and acp running rows that were still
+// inside the grace window at startup (or whose process died later). Matches
+// the handler heartbeat interval so a stale row is noticed promptly after
+// its heartbeat stops.
 const conversationReconcileInterval = 1 * time.Minute
 
 // orphanedConversationMessage is what a reconciled row's error_message says.
 // Named rather than inlined so the "why" stays legible in the UI, which shows
 // this column verbatim.
 const orphanedConversationMessage = "agent-runner restarted while this turn was running and no sandbox survived it; the turn was lost"
+
+// orphanedACPConversationMessage is orphanedConversationMessage for an acp
+// turn, which runs in the user's own bridge daemon rather than in a sandbox.
+const orphanedACPConversationMessage = "agent-runner lost track of this ACP turn, most likely because it restarted, and " +
+	"the local bridge never reported a result. Check that `paca-acp-bridge run` is still running, then retry."
 
 // reconcileRunningConversationsOnStartup is reconcileEnvironmentsOnStartup's
 // counterpart for conversations, and closes the one gap that used to freeze
@@ -816,7 +822,7 @@ func reconcileRunningConversationsOnStartup(
 		if !shouldReapRunningConversation(conv, live, now) {
 			continue
 		}
-		if failOrphanedRunningConversation(ctx, convRepo, publisher, log, conv, staleBefore) {
+		if failOrphanedRunningConversation(ctx, convRepo, publisher, log, conv, staleBefore, orphanedConversationMessage) {
 			reaped++
 		}
 	}
@@ -838,8 +844,9 @@ func failOrphanedRunningConversation(
 	log *slog.Logger,
 	conv postgres.RunningConversation,
 	staleBefore time.Time,
+	errorMessage string,
 ) bool {
-	failed, err := convRepo.FailStaleRunningConversation(ctx, conv.ID, staleBefore, orphanedConversationMessage, agent.InterruptOrphaned)
+	failed, err := convRepo.FailStaleRunningConversation(ctx, conv.ID, staleBefore, errorMessage, agent.InterruptOrphaned)
 	if err != nil {
 		log.Warn("agent-runner: failed to mark orphaned conversation failed", "conversation_id", conv.ID, "error", err)
 		return false
@@ -861,16 +868,20 @@ func failOrphanedRunningConversation(
 	return true
 }
 
-// reapStaleEnvironmentConversations periodically catches environment-backed
-// runner-executed conversations whose heartbeat stopped. A live trigger keeps
-// updated_at fresh from the moment the consumer reads it; once its process
-// dies the row ages past reconcileConversationGrace and is failed here. The
-// periodic pass (not startup) owns environment-backed rows so an undispatched
-// trigger waiting in the stream can first be read and heartbeated.
-func reapStaleEnvironmentConversations(
+// reapStaleConversations periodically catches the running conversations no
+// sandbox listing can vouch for: environment-backed runner-executed ones
+// whose heartbeat stopped, and acp ones whose watchdog is gone. A live
+// trigger keeps updated_at fresh from the moment the consumer reads it; once
+// its process dies the row ages past reconcileConversationGrace (or, for acp,
+// acpOrphanedAfter) and is failed here. The periodic pass (not startup) owns
+// these rows so an undispatched trigger waiting in the stream can first be
+// read and heartbeated. watchedACP reports whether this process still has a
+// watchdog on an acp conversation, see acpbridge.Dispatcher.Watching.
+func reapStaleConversations(
 	ctx context.Context,
 	convRepo *postgres.ConversationRepository,
 	publisher *messaging.Publisher,
+	watchedACP func(uuid.UUID) bool,
 	log *slog.Logger,
 ) {
 	ticker := time.NewTicker(conversationReconcileInterval)
@@ -880,36 +891,43 @@ func reapStaleEnvironmentConversations(
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
-			reapStaleEnvironmentConversationsOnce(ctx, convRepo, publisher, log, now)
+			reapStaleConversationsOnce(ctx, convRepo, publisher, watchedACP, log, now)
 		}
 	}
 }
 
-// reapStaleEnvironmentConversationsOnce runs one periodic reconciliation pass.
-func reapStaleEnvironmentConversationsOnce(
+// reapStaleConversationsOnce runs one periodic reconciliation pass.
+func reapStaleConversationsOnce(
 	ctx context.Context,
 	convRepo *postgres.ConversationRepository,
 	publisher *messaging.Publisher,
+	watchedACP func(uuid.UUID) bool,
 	log *slog.Logger,
 	now time.Time,
 ) {
 	convs, err := convRepo.ListRunningConversations(ctx)
 	if err != nil {
-		log.Warn("agent-runner: failed to list running conversations for environment reconciliation", "error", err)
+		log.Warn("agent-runner: failed to list running conversations for periodic reconciliation", "error", err)
 		return
 	}
-	staleBefore := now.Add(-reconcileConversationGrace)
 	reaped := 0
 	for _, conv := range convs {
-		if !shouldReapStaleEnvironmentConversation(conv, now) {
+		var staleBefore time.Time
+		var errorMessage string
+		switch {
+		case shouldReapStaleEnvironmentConversation(conv, now):
+			staleBefore, errorMessage = now.Add(-reconcileConversationGrace), orphanedConversationMessage
+		case shouldReapStaleACPConversation(conv, now) && !watchedACP(conv.ID):
+			staleBefore, errorMessage = now.Add(-acpOrphanedAfter(conv)), orphanedACPConversationMessage
+		default:
 			continue
 		}
-		if failOrphanedRunningConversation(ctx, convRepo, publisher, log, conv, staleBefore) {
+		if failOrphanedRunningConversation(ctx, convRepo, publisher, log, conv, staleBefore, errorMessage) {
 			reaped++
 		}
 	}
 	if reaped > 0 {
-		log.Info("agent-runner: periodic reconciliation cleared orphaned environment-backed conversations", "count", reaped)
+		log.Info("agent-runner: periodic reconciliation cleared orphaned running conversations", "count", reaped)
 	}
 }
 
@@ -948,6 +966,23 @@ func shouldReapStaleEnvironmentConversation(conv postgres.RunningConversation, n
 		return false
 	}
 	return now.Sub(conv.UpdatedAt) > reconcileConversationGrace
+}
+
+// shouldReapStaleACPConversation is the periodic reaper's filter for acp rows
+// that outlived acpOrphanedAfter.
+func shouldReapStaleACPConversation(conv postgres.RunningConversation, now time.Time) bool {
+	return conv.AgentType == "acp" && now.Sub(conv.UpdatedAt) > acpOrphanedAfter(conv)
+}
+
+// acpOrphanedAfter is how long an acp row may stay "running" untouched before
+// it counts as orphaned. Nothing heartbeats an acp turn once it is dispatched,
+// so its age alone says nothing until the agent's own timeout has passed. By
+// then acpbridge.Dispatcher's in-memory watchdog has failed the turn, unless
+// the process holding it died. reconcileConversationGrace on top keeps this
+// from racing a watchdog on another replica.
+func acpOrphanedAfter(conv postgres.RunningConversation) time.Duration {
+	// Same floor as Dispatcher.DispatchTrigger.
+	return time.Duration(max(conv.TimeoutMinutes, 1))*time.Minute + reconcileConversationGrace
 }
 
 func isRunnerOwnedAgentType(agentType string) bool {
