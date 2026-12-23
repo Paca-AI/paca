@@ -1,8 +1,10 @@
 package integration_test
 
 import (
+	"database/sql"
 	"io/fs"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -12,9 +14,10 @@ import (
 
 const taskFolderMigrationFile = "000114_task_folder_owner.sql"
 
-// Before 000114 a prefix change left a task with one folder per prefix. The
-// migration links each folder to its task and merges the extra ones.
-func TestTaskFolderMigration_LinksAndMergesFolders(t *testing.T) {
+// beforeTaskFolderMigration returns a database migrated to 000113 and the SQL of
+// 000114.
+func beforeTaskFolderMigration(t *testing.T) (*sql.DB, string) {
+	t.Helper()
 	db := newMigrationTestDB(t)
 	if err := database.RunMigrationsFS(db, migrationsBefore(t, taskFolderMigrationFile)); err != nil {
 		t.Fatalf("migrate to 000113: %v", err)
@@ -23,6 +26,13 @@ func TestTaskFolderMigration_LinksAndMergesFolders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return db, string(sqlText)
+}
+
+// Before 000114 a prefix change left a task with one folder per prefix. The
+// migration links each folder to its task and merges the extra ones.
+func TestTaskFolderMigration_LinksAndMergesFolders(t *testing.T) {
+	db, sqlText := beforeTaskFolderMigration(t)
 
 	project, user := uuid.New(), uuid.New()
 	mustExec(t, db, `INSERT INTO accounts (id, kind, name) VALUES ($1, 'service_account', 'S')`, user)
@@ -55,8 +65,12 @@ func TestTaskFolderMigration_LinksAndMergesFolders(t *testing.T) {
 	extra, kept := folderNamed("OLD-1"), folderNamed("NEW-1")
 	mustExec(t, db, `INSERT INTO file_stars (user_id, item_id) VALUES ($1, $2), ($1, $3)`, user, extra, kept)
 	mustExec(t, db, `INSERT INTO file_recents (user_id, item_id) VALUES ($1, $2)`, user, extra)
+	// A folder below the extra one, with a folder of its own.
+	child, grandchild, deep := uuid.New(), uuid.New(), upload(split)
+	mustExec(t, db, `INSERT INTO file_folders (id, project_id, parent_id, name) VALUES ($1,$3,$4,'child'), ($2,$3,$1,'grandchild')`, child, grandchild, project, extra)
+	mustExec(t, db, `UPDATE files SET folder_id = $1 WHERE id = $2`, grandchild, deep)
 
-	if _, err := db.ExecContext(t.Context(), string(sqlText)); err != nil {
+	if _, err := db.ExecContext(t.Context(), sqlText); err != nil {
 		t.Fatalf("apply %s: %v", taskFolderMigrationFile, err)
 	}
 
@@ -84,6 +98,10 @@ func TestTaskFolderMigration_LinksAndMergesFolders(t *testing.T) {
 			t.Errorf("file %s is not in the merged folder", f)
 		}
 	}
+	if n := count(`SELECT COUNT(*) FROM files f JOIN file_folders g ON g.id = f.folder_id JOIN file_folders c ON c.id = g.parent_id
+		WHERE f.id = $1 AND g.id = $2 AND c.id = $3 AND c.parent_id = $4`, deep, grandchild, child, kept); n != 1 {
+		t.Error("the folders below a merged folder must move with their files")
+	}
 	if n := count(`SELECT COUNT(*) FROM files f JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $1 AND d.task_id = $2`, staleFile, stale); n != 1 {
 		t.Error("a folder with only an old name must keep its file")
 	}
@@ -99,5 +117,87 @@ func TestTaskFolderMigration_LinksAndMergesFolders(t *testing.T) {
 	mustExec(t, db, `DELETE FROM projects WHERE id = $1`, project)
 	if n := count(`SELECT COUNT(*) FROM file_folders WHERE project_id = $1`, project); n != 0 {
 		t.Errorf("%d folders left after deleting the project", n)
+	}
+}
+
+// Servers still running the old code write while the migration runs, and they
+// lock its tables in different orders: trashing a folder updates file_folders
+// before files, restoring one updates files first. Neither side may deadlock,
+// and a prefix change that is about to commit must not be missed.
+func TestTaskFolderMigration_WaitsForWritesInFlight(t *testing.T) {
+	const (
+		writeFolder  = `UPDATE file_folders SET updated_at = NOW()`
+		writeFile    = `UPDATE files SET updated_at = NOW()`
+		writeTask    = `UPDATE tasks SET updated_at = NOW()`
+		changePrefix = `UPDATE projects SET task_id_prefix = 'NEW'`
+	)
+	for name, tc := range map[string]struct{ first, second, folder string }{
+		"folder then file": {writeFolder, writeFile, "OLD-1"},
+		"file then folder": {writeFile, writeFolder, "OLD-1"},
+		"task then file":   {writeTask, writeFile, "OLD-1"},
+		// The migration's foreign key check needs a task row that an edit has locked.
+		"row lock then task": {`SELECT id FROM tasks FOR UPDATE`, writeTask, "OLD-1"},
+		"read then file":     {`SELECT id FROM file_folders`, writeFile, "OLD-1"},
+		"prefix change":      {changePrefix, `SELECT 1`, "NEW-1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, sqlText := beforeTaskFolderMigration(t)
+			project, task, file := uuid.New(), uuid.New(), uuid.New()
+			mustExec(t, db, `INSERT INTO projects (id, name, task_id_prefix) VALUES ($1, 'P', 'OLD')`, project)
+			mustExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1, $2, 1, 'task')`, task, project)
+			mustExec(t, db, `INSERT INTO files (id, storage_key, bucket, file_name, upload_status) VALUES ($1, $2, 'b', 'a.txt', 'uploaded')`,
+				file, "tasks/"+task.String()+"/"+file.String()+"/a.txt")
+
+			old, err := db.BeginTx(t.Context(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = old.Rollback() }()
+			if _, err := old.ExecContext(t.Context(), tc.first); err != nil {
+				t.Fatal(err)
+			}
+
+			conn, err := db.Conn(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			var pid int
+			if err := conn.QueryRowContext(t.Context(), `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+				t.Fatal(err)
+			}
+			migrated := make(chan error, 1)
+			go func() {
+				_, err := conn.ExecContext(t.Context(), sqlText)
+				migrated <- err
+			}()
+			// Go on once the migration waits, for a lock or between two tries.
+			for waiting, deadline := false, time.Now().Add(20*time.Second); !waiting; time.Sleep(5 * time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("the migration never waited for the open transaction")
+				}
+				if err := db.QueryRowContext(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+					WHERE pid = $1 AND state = 'active' AND wait_event_type IN ('Lock', 'Timeout'))`, pid).Scan(&waiting); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if _, err := old.ExecContext(t.Context(), tc.second); err != nil {
+				t.Fatalf("the old server's write failed: %v", err)
+			}
+			if err := old.Commit(); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-migrated; err != nil {
+				t.Fatalf("migration failed: %v", err)
+			}
+			var got string
+			if err := db.QueryRowContext(t.Context(), `SELECT name FROM file_folders WHERE task_id = $1`, task).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.folder {
+				t.Errorf("task folder = %s, want %s", got, tc.folder)
+			}
+		})
 	}
 }

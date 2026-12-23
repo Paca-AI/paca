@@ -13,9 +13,26 @@
 -- task_attachments stays: its ids are in links people have saved, and it ties
 -- an annotation's screenshot, which has its own default folder, to a task.
 
--- An upload in flight runs the old functions below; wait for it and hold new
--- ones, or it could add an unlinked folder after the backfill has passed.
-LOCK TABLE files IN SHARE ROW EXCLUSIVE MODE;
+-- Servers still running the old code write while this runs: an upload could add
+-- an unlinked folder, or a prefix change be missed, after the backfill has
+-- passed. They lock these tables in different orders (trashing a folder updates
+-- file_folders before files, restoring one updates files first), so take every
+-- lock this file needs at once and hold none while waiting: no order is safe.
+DO $$
+BEGIN
+    LOOP
+        BEGIN
+            LOCK TABLE file_folders IN ACCESS EXCLUSIVE MODE NOWAIT;
+            -- Also waits for SELECT ... FOR UPDATE: linking a folder checks its task's row.
+            LOCK TABLE tasks IN EXCLUSIVE MODE NOWAIT;
+            LOCK TABLE projects, files IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+            EXIT;
+        EXCEPTION WHEN lock_not_available THEN
+            PERFORM pg_sleep(0.05);
+        END;
+    END LOOP;
+END;
+$$;
 
 ALTER TABLE file_folders
     ADD COLUMN IF NOT EXISTS task_id UUID REFERENCES tasks(id) ON DELETE SET NULL;
@@ -30,7 +47,8 @@ $$ LANGUAGE sql IMMUTABLE;
 
 -- Every task folder is named <prefix>-<number>, and a number is never reused
 -- in a project, so the number alone finds the task whatever the prefix was.
--- Keep the folder with the current name, or else the newest.
+-- Keep the folder with the current name, or else the newest, and move what the
+-- others hold into it.
 CREATE TEMP TABLE task_folder_merge ON COMMIT DROP AS
 SELECT d.id, t.id AS task_id, file_task_folder_name(p.task_id_prefix, t.task_number) AS name,
        first_value(d.id) OVER (
@@ -45,6 +63,9 @@ SELECT d.id, t.id AS task_id, file_task_folder_name(p.task_id_prefix, t.task_num
 UPDATE files f SET folder_id = m.keep_id
   FROM task_folder_merge m
  WHERE f.folder_id = m.id AND m.id <> m.keep_id;
+UPDATE file_folders c SET parent_id = m.keep_id
+  FROM task_folder_merge m
+ WHERE c.parent_id = m.id AND m.id <> m.keep_id;
 DELETE FROM file_stars   WHERE item_id IN (SELECT id FROM task_folder_merge WHERE id <> keep_id);
 DELETE FROM file_recents WHERE item_id IN (SELECT id FROM task_folder_merge WHERE id <> keep_id);
 DELETE FROM file_folders WHERE id      IN (SELECT id FROM task_folder_merge WHERE id <> keep_id);
@@ -133,8 +154,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_file_project_prefix ON projects;
-CREATE TRIGGER trg_file_project_prefix
+CREATE OR REPLACE TRIGGER trg_file_project_prefix
     AFTER UPDATE OF task_id_prefix ON projects
     FOR EACH ROW WHEN (OLD.task_id_prefix IS DISTINCT FROM NEW.task_id_prefix)
     EXECUTE FUNCTION file_on_project_prefix_change();
