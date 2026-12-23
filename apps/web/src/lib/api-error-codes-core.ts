@@ -190,6 +190,7 @@ export const coreApiErrorCodes = {
 	// Plugin domain errors.
 	PluginNotFound: "PLUGIN_NOT_FOUND",
 	PluginNameTaken: "PLUGIN_NAME_TAKEN",
+	PluginPermissionApprovalRequired: "PLUGIN_PERMISSION_APPROVAL_REQUIRED",
 	PluginAlreadyUpToDate: "PLUGIN_ALREADY_UP_TO_DATE",
 	PluginDowngradeNotAllowed: "PLUGIN_DOWNGRADE_NOT_ALLOWED",
 	PluginIncompatibleHostVersion: "PLUGIN_INCOMPATIBLE_HOST_VERSION",

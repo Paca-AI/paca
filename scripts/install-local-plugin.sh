@@ -46,6 +46,9 @@ Options:
   --paca-dir DIR      Path to Paca project directory (default: auto-detected)
   --api-url URL       API base URL (default: http://localhost)
   --api-key KEY       API key for authentication (required)
+  --approve-encryption-key
+                      Let the plugin read ENCRYPTION_KEY, which decrypts stored
+                      secrets. Without it you are asked when the plugin needs it.
   --skip-build        Skip building (only install)
   --skip-install      Skip installing (only build)
   --go-toolchain TOOL "tinygo" (default) or "go" — most plugins build with
@@ -84,6 +87,7 @@ EOF
 # Parse arguments
 SKIP_BUILD=false
 SKIP_INSTALL=false
+APPROVE_ENCRYPTION_KEY=false
 GO_TOOLCHAIN="${GO_TOOLCHAIN:-tinygo}"
 
 while [[ $# -gt 0 ]]; do
@@ -103,6 +107,10 @@ while [[ $# -gt 0 ]]; do
         --api-key)
             API_KEY="$2"
             shift 2
+            ;;
+        --approve-encryption-key)
+            APPROVE_ENCRYPTION_KEY=true
+            shift
             ;;
         --skip-build)
             SKIP_BUILD=true
@@ -349,6 +357,17 @@ if [[ "$SKIP_INSTALL" = false ]]; then
     AUTH_HEADER="X-API-Key: $API_KEY"
     print_success "Authenticated successfully"
 
+    # A plugin that asks for ENCRYPTION_KEY gets it only if you approve.
+    APPROVED_KEYS='[]'
+    if jq -e '.backend.allowedConfigKeys // [] | index("ENCRYPTION_KEY")' "$PLUGIN_DIR/plugin.json" >/dev/null; then
+        if [[ "$APPROVE_ENCRYPTION_KEY" = false ]]; then
+            read -p "$PLUGIN_ID asks to read ENCRYPTION_KEY, which decrypts stored secrets. Allow it? (y/N) " -n 1 -r || true
+            echo
+            [[ $REPLY =~ ^[Yy]$ ]] && APPROVE_ENCRYPTION_KEY=true
+        fi
+        [[ "$APPROVE_ENCRYPTION_KEY" = true ]] && APPROVED_KEYS='["ENCRYPTION_KEY"]'
+    fi
+
     # Check if plugin already exists
     print_step "Checking if plugin already exists..."
     LIST_RESPONSE=$(curl -s -X GET "${API_ENDPOINT}/plugins" \
@@ -424,7 +443,7 @@ if [[ "$SKIP_INSTALL" = false ]]; then
             UPDATE_RESPONSE=$(curl -s -X PATCH "${API_ENDPOINT}/admin/plugins/${PLUGIN_UUID}" \
                 -H "${AUTH_HEADER}" \
                 -H "Content-Type: application/json" \
-                -d "{\"version\":\"${PLUGIN_VERSION}\",\"manifest\":${MANIFEST},\"enabled\":true}" \
+                -d "{\"version\":\"${PLUGIN_VERSION}\",\"manifest\":${MANIFEST},\"enabled\":true,\"approved_config_keys\":${APPROVED_KEYS}}" \
                 -w "\n%{http_code}")
             
             HTTP_CODE=$(echo "$UPDATE_RESPONSE" | tail -n1)
@@ -450,7 +469,7 @@ if [[ "$SKIP_INSTALL" = false ]]; then
         INSTALL_RESPONSE=$(curl -s -X POST "${API_ENDPOINT}/admin/plugins" \
             -H "${AUTH_HEADER}" \
             -H "Content-Type: application/json" \
-            -d "{\"name\":\"${PLUGIN_ID}\",\"version\":\"${PLUGIN_VERSION}\",\"manifest\":${MANIFEST},\"enabled\":true}" \
+            -d "{\"name\":\"${PLUGIN_ID}\",\"version\":\"${PLUGIN_VERSION}\",\"manifest\":${MANIFEST},\"enabled\":true,\"approved_config_keys\":${APPROVED_KEYS}}" \
             -w "\n%{http_code}")
         
         HTTP_CODE=$(echo "$INSTALL_RESPONSE" | tail -n1)

@@ -10,12 +10,14 @@ const {
 	mockInstallMarketplacePlugin,
 	mockUninstallPlugin,
 	mockUpgradePlugin,
+	mockApprovePluginConfigKeys,
 } = vi.hoisted(() => ({
 	mockListMarketplacePlugins: vi.fn(),
 	mockListPlugins: vi.fn(),
 	mockInstallMarketplacePlugin: vi.fn(),
 	mockUninstallPlugin: vi.fn(),
 	mockUpgradePlugin: vi.fn(),
+	mockApprovePluginConfigKeys: vi.fn(),
 }));
 
 vi.mock("@/lib/plugin-api", async () => {
@@ -30,6 +32,7 @@ vi.mock("@/lib/plugin-api", async () => {
 		installMarketplacePlugin: mockInstallMarketplacePlugin,
 		uninstallPlugin: mockUninstallPlugin,
 		upgradePlugin: mockUpgradePlugin,
+		approvePluginConfigKeys: mockApprovePluginConfigKeys,
 		marketplacePluginsQueryOptions: {
 			queryKey: ["plugins", "marketplace"],
 			queryFn: mockListMarketplacePlugins,
@@ -245,6 +248,124 @@ describe("PluginMarketplacePanel", () => {
 			expect(
 				screen.queryByText("Uses old permissions"),
 			).not.toBeInTheDocument();
+		});
+	});
+
+	describe("encryption key approval", () => {
+		const asks = {
+			...examplePlugin,
+			requested_config_keys: ["ENCRYPTION_KEY"],
+		};
+
+		it("installs only after the administrator allows it", async () => {
+			mockListMarketplacePlugins.mockResolvedValue([asks]);
+			mockInstallMarketplacePlugin.mockResolvedValue({});
+			renderPanel();
+
+			expect(
+				await screen.findByText("Requests access to: ENCRYPTION_KEY"),
+			).toBeInTheDocument();
+			await userEvent.click(screen.getByRole("button", { name: /install/i }));
+			expect(mockInstallMarketplacePlugin).not.toHaveBeenCalled();
+			await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+
+			await waitFor(() => {
+				expect(mockInstallMarketplacePlugin).toHaveBeenCalled();
+			});
+			expect(mockInstallMarketplacePlugin.mock.calls[0][0]).toEqual({
+				name: "com.paca.example",
+				enabled: true,
+				approved_config_keys: ["ENCRYPTION_KEY"],
+			});
+		});
+
+		it("installs nothing when the administrator cancels", async () => {
+			mockListMarketplacePlugins.mockResolvedValue([asks]);
+			renderPanel();
+
+			await screen.findByText("Plugin SDK Hello World");
+			await userEvent.click(screen.getByRole("button", { name: /install/i }));
+			await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+			expect(mockInstallMarketplacePlugin).not.toHaveBeenCalled();
+		});
+
+		it("asks when only the server knows the plugin needs the key", async () => {
+			mockInstallMarketplacePlugin.mockRejectedValueOnce({
+				response: {
+					data: {
+						error_code: "PLUGIN_PERMISSION_APPROVAL_REQUIRED",
+						error_details: { config_keys: "ENCRYPTION_KEY" },
+					},
+				},
+			});
+			mockInstallMarketplacePlugin.mockResolvedValue({});
+			renderPanel();
+
+			await screen.findByText("Plugin SDK Hello World");
+			await userEvent.click(screen.getByRole("button", { name: /install/i }));
+			await userEvent.click(
+				await screen.findByRole("button", { name: "Allow" }),
+			);
+
+			await waitFor(() => {
+				expect(mockInstallMarketplacePlugin).toHaveBeenCalledTimes(2);
+			});
+			expect(mockInstallMarketplacePlugin.mock.calls[1][0]).toMatchObject({
+				approved_config_keys: ["ENCRYPTION_KEY"],
+			});
+		});
+
+		it("approves an installed plugin the catalog does not list", async () => {
+			mockListPlugins.mockResolvedValue([
+				{
+					id: "p1",
+					name: "com.example.local",
+					version: "1.0.0",
+					manifest: {},
+					pending_config_keys: ["ENCRYPTION_KEY"],
+				},
+			]);
+			mockApprovePluginConfigKeys.mockResolvedValue({});
+			renderPanel();
+
+			await userEvent.click(
+				await screen.findByRole("button", { name: "Approve" }),
+			);
+			await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+
+			await waitFor(() => {
+				expect(mockApprovePluginConfigKeys).toHaveBeenCalled();
+			});
+			expect(mockApprovePluginConfigKeys.mock.calls[0][0]).toEqual({
+				pluginId: "p1",
+				approved_config_keys: ["ENCRYPTION_KEY"],
+			});
+		});
+
+		it("shows why approving an unlisted plugin failed", async () => {
+			mockListPlugins.mockResolvedValue([
+				{
+					id: "p1",
+					name: "com.example.local",
+					version: "1.0.0",
+					manifest: {},
+					pending_config_keys: ["ENCRYPTION_KEY"],
+				},
+			]);
+			mockApprovePluginConfigKeys.mockRejectedValue({
+				response: { data: { error: "approval went wrong" } },
+			});
+			renderPanel();
+
+			await userEvent.click(
+				await screen.findByRole("button", { name: "Approve" }),
+			);
+			await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+
+			expect(
+				await screen.findByText("approval went wrong"),
+			).toBeInTheDocument();
 		});
 	});
 });

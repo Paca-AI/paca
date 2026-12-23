@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "Usa permissões antigas",
 				"description": "Este plugin ainda usa o modelo de permissões antigo requirePermissions. Ele continua funcionando, mas não pode ser reinstalado nem atualizado até que o autor publique uma versão que use requireActions."
+			},
+			"permissions": {
+				"requests": "Solicita acesso a: {{keys}}",
+				"pending": "Precisa da sua aprovação para ler: {{keys}}",
+				"approve": "Aprovar",
+				"dialogTitle": "Permitir acesso a dados sensíveis?",
+				"dialogDescription": "{{plugin}} pede para ler {{keys}}. Essa chave descriptografa os segredos armazenados pelo Paca, incluindo tokens de outros plugins. Permita apenas se você confia no autor do plugin.",
+				"confirm": "Permitir",
+				"cancel": "Cancelar"
 			}
 		}
 	},

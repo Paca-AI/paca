@@ -26,7 +26,13 @@ export async function installPlugin(
 		name: string;
 	}>;
 	const existing = installed.find((p) => p.name === manifest.id);
-	const data = { version: manifest.version, manifest, enabled: true };
+	const data = {
+		version: manifest.version,
+		manifest,
+		enabled: true,
+		// The specs stand in for the administrator who approves the plugin.
+		approved_config_keys: ["ENCRYPTION_KEY"],
+	};
 	const response = existing
 		? await request.patch(`${API_URL}/admin/plugins/${existing.id}`, { data })
 		: await request.post(`${API_URL}/admin/plugins`, {

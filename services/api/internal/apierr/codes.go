@@ -411,6 +411,10 @@ const (
 	CodePluginNotFound Code = "PLUGIN_NOT_FOUND"
 	// CodePluginNameTaken indicates a plugin with the same reverse-DNS name is already installed.
 	CodePluginNameTaken Code = "PLUGIN_NAME_TAKEN"
+	// CodePluginPermissionApprovalRequired indicates the plugin manifest asks
+	// for a restricted config key that no administrator has approved. The
+	// details carry the keys, comma-separated, in config_keys.
+	CodePluginPermissionApprovalRequired Code = "PLUGIN_PERMISSION_APPROVAL_REQUIRED"
 	// CodePluginAlreadyUpToDate indicates the marketplace version matches the installed version.
 	CodePluginAlreadyUpToDate Code = "PLUGIN_ALREADY_UP_TO_DATE"
 	// CodePluginDowngradeNotAllowed indicates the marketplace version is older than the installed version.
