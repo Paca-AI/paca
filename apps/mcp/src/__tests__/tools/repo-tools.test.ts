@@ -424,7 +424,7 @@ describe("handleRepoTool – push_branch", () => {
 			[["--no-replace-objects", "rev-parse", "--git-path"], ".git/none\n"],
 			[["config"], ""],
 		]);
-		const inner = git.exec.getMockImplementation()!;
+		const inner = git.exec.getMockImplementation() as typeof git.exec;
 		git.exec.mockImplementation(async (args: string[], opts?: any) => {
 			if (args[0] !== "init") return inner(args, opts);
 			await mkdir(join(args.at(-1)!, "objects", "info"), { recursive: true });
