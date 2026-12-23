@@ -4,8 +4,13 @@
 // shares one network namespace, so the dind sidecar added here needs no
 // dedicated per-conversation network the way ../dind.go's Docker backend
 // does to pair a sandbox container with its sidecar — DOCKER_HOST=tcp://
-// localhost:2375 (set on the primary container in Start) already reaches
-// it directly.
+// 127.0.0.1:2375 (set on the primary container) already reaches it directly.
+//
+// The Engine API there is unauthenticated, and whoever reaches it controls a
+// privileged container, so dockerd must listen on loopback only (see
+// dindArgs). The image's default is 0.0.0.0:2375, which would publish it on
+// the Pod IP to every other Pod in the cluster and to the environment's
+// port-forward NodePorts.
 //
 // Privileged, same as ../dind.go's own sidecar and for the same reason:
 // dockerd needs to manage its own cgroups/mounts/iptables, and nothing
@@ -24,9 +29,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
@@ -35,6 +43,9 @@ import (
 const (
 	dindContainerName = "dind"
 
+	// dindDockerHost is the sandbox container's DOCKER_HOST.
+	dindDockerHost = "tcp://127.0.0.1:2375"
+
 	// dindReadyTimeout/dindReadyPollEvery mirror ../dind.go's own
 	// constants — the same dockerd startup-time reasoning applies
 	// unchanged; only the mechanism used to poll it (pods/exec here vs.
@@ -42,6 +53,39 @@ const (
 	dindReadyTimeout   = 90 * time.Second
 	dindReadyPollEvery = 500 * time.Millisecond
 )
+
+// dindArgs is the sidecar's full dockerd command line. It has to start with
+// "dockerd": given no arguments, or only flags, the image's entrypoint adds
+// --host=tcp://0.0.0.0:2375 of its own.
+func dindArgs() []string {
+	return []string{"dockerd", "--host=unix:///var/run/docker.sock", "--host=" + dindDockerHost}
+}
+
+// ensureEnvironmentDindArgs moves an environment Deployment created before
+// dindArgs existed off 0.0.0.0:2375. A Deployment keeps its Pod template for
+// life, so upgrading agent-runner alone would leave it exposed; patching it
+// replaces the Pod.
+func (m *Manager) ensureEnvironmentDindArgs(ctx context.Context, backendRef string) error {
+	dep, err := m.clientset.AppsV1().Deployments(m.namespace).Get(ctx, backendRef, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		// StartEnvironment recreates it, with the current sidecar spec.
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("sandbox/k8s: get environment deployment %s: %w", backendRef, err)
+	}
+	containers := dep.Spec.Template.Spec.Containers
+	for i := range containers {
+		if containers[i].Name != dindContainerName || slices.Equal(containers[i].Args, dindArgs()) {
+			continue
+		}
+		containers[i].Args = dindArgs()
+		if err := m.patchDeploymentContainers(ctx, backendRef, containers); err != nil {
+			return fmt.Errorf("sandbox/k8s: update environment deployment %s dind sidecar: %w", backendRef, err)
+		}
+	}
+	return nil
+}
 
 // dindContainer returns the docker:dind sidecar container spec appended to
 // a sandbox Pod's Containers when cfg.DockerEnabled. resources is the same
@@ -57,6 +101,7 @@ func dindContainer(resources corev1.ResourceRequirements) corev1.Container {
 	return corev1.Container{
 		Name:      dindContainerName,
 		Image:     sandbox.DindImage,
+		Args:      dindArgs(),
 		Env:       []corev1.EnvVar{{Name: "DOCKER_TLS_CERTDIR", Value: ""}},
 		Resources: resources,
 		SecurityContext: &corev1.SecurityContext{

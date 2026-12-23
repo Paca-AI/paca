@@ -454,6 +454,12 @@ agentRunner:
     # docker toggles. Read by both agent-runner and api, which report it on
     # GET /environments/config.
     dockerInSandbox: true
+    # NetworkPolicy on every sandbox Pod that denies ingress to 2375, the DinD
+    # sidecar's unauthenticated Engine API, and allows every other TCP/UDP port.
+    # It takes effect only if the cluster's CNI enforces NetworkPolicy, and it
+    # uses `endPort` (Kubernetes 1.25+).
+    networkPolicy:
+      enabled: true
     image:
       repository: ghcr.io/paca-ai/paca-agent-server-goose
       tag: "latest"

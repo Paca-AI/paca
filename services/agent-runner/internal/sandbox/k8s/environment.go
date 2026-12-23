@@ -261,9 +261,9 @@ func (m *Manager) buildEnvironmentDeployment(name string, cfg sandbox.Environmen
 	env = append(env, corev1.EnvVar{Name: "GOOSE_SERVER__SECRET_KEY", Value: cfg.SecretKey})
 	if cfg.DockerEnabled {
 		// Sidecar and primary container share one Pod's network namespace
-		// — see dind.go's package doc comment — so "localhost" already
+		// — see dind.go's package doc comment — so loopback already
 		// reaches it directly, same as manager.go's own ephemeral Start.
-		env = append(env, corev1.EnvVar{Name: "DOCKER_HOST", Value: "tcp://localhost:2375"})
+		env = append(env, corev1.EnvVar{Name: "DOCKER_HOST", Value: dindDockerHost})
 	}
 
 	containers := []corev1.Container{{
@@ -827,6 +827,9 @@ func (m *Manager) StartEnvironment(ctx context.Context, backendRef string, cfg s
 		return nil, err
 	}
 	if err := m.ensureEnvironmentInfraEnv(ctx, backendRef, cfg); err != nil {
+		return nil, err
+	}
+	if err := m.ensureEnvironmentDindArgs(ctx, backendRef); err != nil {
 		return nil, err
 	}
 	if err := m.scaleDeployment(ctx, backendRef, 1); err != nil {
