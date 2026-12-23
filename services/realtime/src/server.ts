@@ -6,7 +6,8 @@
 // middleware resolves the token from two locations in order:
 //   1. socket.handshake.auth.token  — preferred for programmatic clients.
 //   2. Cookie header "access_token" — automatically sent by browsers that
-//      already have an active API session.
+//      already have an active API session. Only accepted from an allowed
+//      Origin (see isAllowedOrigin).
 //
 // The token is NOT verified locally.  Instead the middleware calls
 // GET /api/v1/users/me/global-permissions on services/api.  A successful 200
@@ -62,7 +63,7 @@ import {
 	fetchProjectPermissions,
 	verifyTokenWithAPI,
 } from "./api-client.ts";
-import { extractTokenFromCookieHeader } from "./auth.ts";
+import { extractTokenFromCookieHeader, isAllowedOrigin } from "./auth.ts";
 import type { ChangeLogReader } from "./change-log.ts";
 import {
 	CollabHub,
@@ -189,8 +190,19 @@ export function createSocketServer(
 				: undefined;
 
 		// 2. Fall back to the HttpOnly cookie sent by browsers.
+		//    The browser attaches the cookie for any page, so it only counts when
+		//    the page is one of ours (a token sent by the client itself does not
+		//    depend on this: a foreign page does not have it).
 		if (!token) {
-			token = extractTokenFromCookieHeader(socket.handshake.headers.cookie);
+			const { cookie, origin, host } = socket.handshake.headers;
+			token = extractTokenFromCookieHeader(cookie);
+			if (token && !isAllowedOrigin(origin, host, config.cors.origins)) {
+				logger.warn(
+					{ socketId: socket.id, origin, host },
+					"socket refused: origin not allowed (see CORS_ORIGINS)",
+				);
+				return next(new Error("origin not allowed"));
+			}
 		}
 
 		if (!token) {
@@ -226,9 +238,9 @@ export function createSocketServer(
 
 	// Collaborative editing relay (see collab.ts), across replicas when a
 	// network is given (see collab-cluster.ts).
-	const newHub = (transport: CollabTransport) =>
+	const newHub = (transport: CollabTransport, access: AccessDecider) =>
 		new CollabHub(
-			decider,
+			access,
 			transport,
 			(err, ctx) => logger.warn({ err, ctx }, "collab error"),
 			undefined,
@@ -261,8 +273,10 @@ export function createSocketServer(
 				bus: collabNet.bus,
 				logger,
 				newHub,
+				decider,
 				local: {
 					has: (id) => io.sockets.sockets.has(id),
+					viewer: (id) => io.sockets.sockets.get(id)?.data,
 					emit: (id, event, payload) => {
 						io.to(id).emit(event, payload);
 					},
@@ -276,7 +290,7 @@ export function createSocketServer(
 					socketsIn: (room) => [...(io.sockets.adapter.rooms.get(room) ?? [])],
 				},
 			})
-		: newHub(localTransport);
+		: newHub(localTransport, decider);
 
 	// Resumable change delivery (see sync.ts).
 	const sync =

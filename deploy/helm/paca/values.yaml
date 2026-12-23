@@ -400,6 +400,10 @@ realtime:
   # ${CORS_ORIGINS:-${PUBLIC_URL:-http://localhost}}; a bare "*" is never
   # produced since a wildcard origin plus Socket.IO's credentialed CORS is
   # rejected by browsers anyway).
+  #
+  # The session cookie is accepted on the WebSocket only from the host the
+  # request was sent to and from these origins: list the public one here if an
+  # ingress rewrites the Host header ("*" is not accepted).
   corsOrigins: ""
 
 # ---------------------------------------------------------------------------

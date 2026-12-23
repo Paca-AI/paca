@@ -35,6 +35,17 @@ function requireEnv(name: string): string {
 	return value;
 }
 
+// toOrigin reduces a URL to the form a browser sends in Origin (no path, no
+// trailing slash, no default port). Anything else is kept as it is.
+function toOrigin(value: string): string {
+	try {
+		const { origin } = new URL(value);
+		return origin === "null" ? value : origin;
+	} catch {
+		return value;
+	}
+}
+
 // positiveInt reads a positive integer setting, or the default for anything else.
 function positiveInt(raw: string | undefined, fallback: number): number {
 	const n = Number.parseInt(raw ?? "", 10);
@@ -50,10 +61,12 @@ export function loadConfig(): Config {
 			url: requireEnv("REDIS_URL"),
 		},
 		cors: {
-			// Comma-separated list of allowed origins, e.g. "http://localhost:3000,https://app.example.com"
+			// Comma-separated list of allowed origins, e.g. "http://localhost:3000,https://app.example.com".
+			// Besides CORS, they are the pages (other than the gateway's own host)
+			// that may connect with the session cookie (see isAllowedOrigin).
 			origins: (process.env.CORS_ORIGINS ?? "http://localhost:3000")
 				.split(",")
-				.map((s) => s.trim())
+				.map((s) => toOrigin(s.trim()))
 				.filter(Boolean),
 		},
 		logLevel: process.env.LOG_LEVEL ?? "info",

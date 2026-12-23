@@ -91,6 +91,8 @@ export interface SocketAuth {
 	cookie?: string;
 	/** A token in the handshake `auth` payload. */
 	token?: string;
+	/** An Origin header, as a browser sends for the page that connects. */
+	origin?: string;
 }
 
 export class Probe {
@@ -150,7 +152,10 @@ export class Probe {
 		const socket = io(BASE_URL, {
 			path: SOCKET_PATH,
 			transports: ["websocket"],
-			extraHeaders: auth.cookie ? { Cookie: auth.cookie } : undefined,
+			extraHeaders: {
+				...(auth.cookie && { Cookie: auth.cookie }),
+				...(auth.origin && { Origin: auth.origin }),
+			},
 			auth: auth.token ? { token: auth.token } : undefined,
 			reconnection: false,
 			forceNew: true,
