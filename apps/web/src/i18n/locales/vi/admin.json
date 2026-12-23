@@ -617,7 +617,7 @@
 				"loadFailed": "Không tải được danh sách redirect URI."
 			},
 			"save": "Lưu thay đổi",
-			"retry": "Retry"
+			"retry": "Thử lại"
 		}
 	},
 	"serviceAccounts": {

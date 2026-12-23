@@ -617,7 +617,7 @@
 				"loadFailed": "無法載入重新導向 URI 允許清單。"
 			},
 			"save": "儲存變更",
-			"retry": "重試"
+			"retry": "再試一次"
 		}
 	},
 	"serviceAccounts": {

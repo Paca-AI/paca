@@ -617,7 +617,7 @@
 				"loadFailed": "리디렉트 URI 허용 목록을 불러오지 못했습니다."
 			},
 			"save": "변경사항 저장",
-			"retry": "Retry"
+			"retry": "다시 시도"
 		}
 	},
 	"serviceAccounts": {

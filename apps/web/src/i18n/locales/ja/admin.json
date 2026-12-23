@@ -617,7 +617,7 @@
 				"loadFailed": "リダイレクト URI の許可リストを読み込めませんでした。"
 			},
 			"save": "変更を保存",
-			"retry": "Retry"
+			"retry": "再試行"
 		}
 	},
 	"serviceAccounts": {

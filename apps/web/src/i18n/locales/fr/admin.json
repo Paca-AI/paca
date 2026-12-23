@@ -617,7 +617,7 @@
 				"loadFailed": "Impossible de charger la liste des URI de redirection autorisées."
 			},
 			"save": "Enregistrer les modifications",
-			"retry": "Retry"
+			"retry": "Réessayer"
 		}
 	},
 	"serviceAccounts": {

@@ -93,3 +93,50 @@ describe("OAuthClientsSettings", () => {
 		expect(await screen.findByDisplayValue(claudeCallback)).toBeInTheDocument();
 	});
 });
+
+it("shows a load error with retry", async () => {
+	http.get.mockRejectedValue(new Error("boom"));
+	renderWithQueries(<OAuthClientsSettings />);
+
+	expect(
+		await screen.findByText(/could not load the oauth redirect uri allowlist/i),
+	).toBeInTheDocument();
+
+	http.get.mockResolvedValue({
+		data: {
+			data: {
+				redirect_uri_allowlist: [claudeCallback],
+				defaults_from_environment: true,
+			},
+		},
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+	expect(await screen.findByDisplayValue(claudeCallback)).toBeInTheDocument();
+});
+
+it("shows the API validation message when saving fails", async () => {
+	http.get.mockResolvedValue({
+		data: {
+			data: {
+				redirect_uri_allowlist: [claudeCallback],
+				defaults_from_environment: false,
+			},
+		},
+	});
+	http.put.mockRejectedValue({
+		response: {
+			data: { error: "invalid oauth redirect uri: entry is loopback" },
+		},
+	});
+	renderWithQueries(<OAuthClientsSettings />);
+
+	fireEvent.change(await screen.findByDisplayValue(claudeCallback), {
+		target: { value: "http://localhost:3000/cb" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+	expect(
+		await screen.findByText(/invalid oauth redirect uri/i),
+	).toBeInTheDocument();
+});

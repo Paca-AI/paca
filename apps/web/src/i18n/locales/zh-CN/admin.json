@@ -617,7 +617,7 @@
 				"loadFailed": "无法加载重定向 URI 允许列表。"
 			},
 			"save": "保存更改",
-			"retry": "Retry"
+			"retry": "重试"
 		}
 	},
 	"serviceAccounts": {
