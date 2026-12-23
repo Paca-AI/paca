@@ -613,9 +613,11 @@
 			"loading": "Loading OAuth settings",
 			"errors": {
 				"saveFailed": "Could not save the redirect URI allowlist.",
-				"resetFailed": "Could not reset the redirect URI allowlist."
+				"resetFailed": "Could not reset the redirect URI allowlist.",
+				"loadFailed": "Could not load the OAuth redirect URI allowlist."
 			},
-			"save": "Save changes"
+			"save": "Save changes",
+			"retry": "Retry"
 		}
 	},
 	"serviceAccounts": {

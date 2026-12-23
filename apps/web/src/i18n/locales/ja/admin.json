@@ -613,9 +613,11 @@
 			"loading": "OAuth 設定を読み込み中",
 			"errors": {
 				"saveFailed": "リダイレクト URI の許可リストを保存できませんでした。",
-				"resetFailed": "リダイレクト URI の許可リストをリセットできませんでした。"
+				"resetFailed": "リダイレクト URI の許可リストをリセットできませんでした。",
+				"loadFailed": "リダイレクト URI の許可リストを読み込めませんでした。"
 			},
-			"save": "変更を保存"
+			"save": "変更を保存",
+			"retry": "Retry"
 		}
 	},
 	"serviceAccounts": {

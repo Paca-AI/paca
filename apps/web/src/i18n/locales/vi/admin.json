@@ -613,9 +613,11 @@
 			"loading": "Đang tải cấu hình OAuth",
 			"errors": {
 				"saveFailed": "Không lưu được danh sách redirect URI.",
-				"resetFailed": "Không đặt lại được danh sách redirect URI."
+				"resetFailed": "Không đặt lại được danh sách redirect URI.",
+				"loadFailed": "Không tải được danh sách redirect URI."
 			},
-			"save": "Lưu thay đổi"
+			"save": "Lưu thay đổi",
+			"retry": "Retry"
 		}
 	},
 	"serviceAccounts": {

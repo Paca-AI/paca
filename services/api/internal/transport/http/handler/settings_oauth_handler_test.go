@@ -38,6 +38,26 @@ func TestOAuthRedirectAllowlist_GetFallsBackToEnvDefault(t *testing.T) {
 	}
 }
 
+func TestOAuthRedirectAllowlist_PutRequiresField(t *testing.T) {
+	r := newSettingsRouter(&fakeSettingsSvc{ws: &settingsdom.WorkspaceSettings{}}, true)
+
+	for _, body := range []map[string]any{
+		{},
+		{"redirect_uri_allowlist": nil},
+	} {
+		w := doSettingsRequest(t, r, http.MethodPut, allowlistPath, body)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("body %v: expected 400, got %d: %s", body, w.Code, w.Body.String())
+		}
+	}
+
+	// An explicit empty list is a valid override (loopback clients only).
+	w := doSettingsRequest(t, r, http.MethodPut, allowlistPath, map[string]any{"redirect_uri_allowlist": []string{}})
+	if w.Code != http.StatusOK {
+		t.Errorf("empty list: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 func TestOAuthRedirectAllowlist_PutStoresAndDeleteResets(t *testing.T) {
 	svc := &fakeSettingsSvc{ws: &settingsdom.WorkspaceSettings{}}
 	r := newSettingsRouter(svc, true)

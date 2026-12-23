@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
@@ -189,8 +190,12 @@ func (h *SettingsHandler) UpdateOAuthRedirectAllowlist(w http.ResponseWriter, r 
 	if !middleware.BindJSON(w, r, &req) {
 		return
 	}
+	if req.RedirectURIAllowlist == nil {
+		presenter.Error(w, r, fmt.Errorf("%w: redirect_uri_allowlist is required; use DELETE to clear the override", settingsdom.ErrInvalidRedirectURI))
+		return
+	}
 
-	ws, err := h.svc.SetOAuthRedirectURIAllowlist(r.Context(), &req.RedirectURIAllowlist, id)
+	ws, err := h.svc.SetOAuthRedirectURIAllowlist(r.Context(), req.RedirectURIAllowlist, id)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

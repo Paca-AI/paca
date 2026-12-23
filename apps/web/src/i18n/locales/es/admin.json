@@ -613,9 +613,11 @@
 			"loading": "Cargando configuración OAuth",
 			"errors": {
 				"saveFailed": "No se pudo guardar la lista de URIs permitidas.",
-				"resetFailed": "No se pudo restablecer la lista de URIs permitidas."
+				"resetFailed": "No se pudo restablecer la lista de URIs permitidas.",
+				"loadFailed": "No se pudo cargar la lista de URIs de redirección permitidas."
 			},
-			"save": "Guardar cambios"
+			"save": "Guardar cambios",
+			"retry": "Retry"
 		}
 	},
 	"serviceAccounts": {

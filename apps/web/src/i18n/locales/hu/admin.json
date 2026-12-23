@@ -613,9 +613,11 @@
 			"loading": "OAuth beállítások betöltése",
 			"errors": {
 				"saveFailed": "Nem sikerült menteni az engedélyezett URI-k listáját.",
-				"resetFailed": "Nem sikerült visszaállítani az engedélyezett URI-k listáját."
+				"resetFailed": "Nem sikerült visszaállítani az engedélyezett URI-k listáját.",
+				"loadFailed": "Nem sikerült betölteni az engedélyezett átirányítási URI-k listáját."
 			},
-			"save": "Módosítások mentése"
+			"save": "Módosítások mentése",
+			"retry": "Újra"
 		}
 	},
 	"serviceAccounts": {

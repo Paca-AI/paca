@@ -36,9 +36,10 @@ type OAuthRedirectAllowlistResponse struct {
 
 // UpdateOAuthRedirectAllowlistRequest is the body for PUT on the same path.
 // An empty list is stored as-is (loopback clients only); use DELETE to fall
-// back to the server default.
+// back to the server default. The field is required: a missing or null value
+// is rejected instead of being stored as an empty override.
 type UpdateOAuthRedirectAllowlistRequest struct {
-	RedirectURIAllowlist []string `json:"redirect_uri_allowlist"`
+	RedirectURIAllowlist *[]string `json:"redirect_uri_allowlist"`
 }
 
 // AvatarShapedImageResponse is the response body for the logo/favicon

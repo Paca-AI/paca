@@ -613,9 +613,11 @@
 			"loading": "正在加载 OAuth 设置",
 			"errors": {
 				"saveFailed": "无法保存重定向 URI 允许列表。",
-				"resetFailed": "无法恢复重定向 URI 允许列表。"
+				"resetFailed": "无法恢复重定向 URI 允许列表。",
+				"loadFailed": "无法加载重定向 URI 允许列表。"
 			},
-			"save": "保存更改"
+			"save": "保存更改",
+			"retry": "Retry"
 		}
 	},
 	"serviceAccounts": {

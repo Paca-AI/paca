@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
 	type OAuthRedirectAllowlistResponse,
 	oauthRedirectAllowlistQueryOptions,
@@ -15,15 +16,33 @@ import {
 /** Admin card for the remote MCP OAuth redirect URI allowlist. */
 export function OAuthClientsSettings() {
 	const { t } = useTranslation("admin");
-	const { data } = useQuery(oauthRedirectAllowlistQueryOptions);
+	const query = useQuery(oauthRedirectAllowlistQueryOptions);
 
-	if (!data) {
+	if (query.isError) {
+		return (
+			<div className="rounded-xl border border-border/60 bg-card p-6">
+				<p className="text-sm text-destructive">
+					{t("settings.oauth.errors.loadFailed")}
+				</p>
+				<Button
+					size="sm"
+					variant="outline"
+					className="mt-3"
+					onClick={() => query.refetch()}
+				>
+					{t("settings.oauth.retry")}
+				</Button>
+			</div>
+		);
+	}
+	if (!query.data) {
 		return (
 			<div className="flex justify-center rounded-xl border border-border/60 bg-card p-6">
 				<Spinner aria-label={t("settings.oauth.loading")} />
 			</div>
 		);
 	}
+	const data = query.data;
 	return <OAuthAllowlistForm initial={data} />;
 }
 
@@ -51,22 +70,27 @@ function OAuthAllowlistForm({
 		setError(null);
 	}
 
+	const trimmed = entries.map((e) => e.trim());
+	const cleaned = trimmed.filter((e) => e !== "");
+
 	const save = useMutation({
-		mutationFn: () =>
-			updateOAuthRedirectAllowlist(
-				entries.map((e) => e.trim()).filter((e) => e !== ""),
-			),
+		mutationFn: () => updateOAuthRedirectAllowlist(cleaned),
 		onSuccess: apply,
-		onError: () => setError(t("settings.oauth.errors.saveFailed")),
+		onError: (error) =>
+			setError(
+				getApiErrorMessage(error) ?? t("settings.oauth.errors.saveFailed"),
+			),
 	});
 
 	const reset = useMutation({
 		mutationFn: resetOAuthRedirectAllowlist,
 		onSuccess: apply,
-		onError: () => setError(t("settings.oauth.errors.resetFailed")),
+		onError: (error) =>
+			setError(
+				getApiErrorMessage(error) ?? t("settings.oauth.errors.resetFailed"),
+			),
 	});
 
-	const cleaned = entries.map((e) => e.trim()).filter((e) => e !== "");
 	const isDirty =
 		JSON.stringify(cleaned) !== JSON.stringify(state.redirect_uri_allowlist);
 
