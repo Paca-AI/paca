@@ -51,7 +51,7 @@ type PluginHandler struct {
 	pluginLocks     sync.Map
 }
 
-// lockPlugin serializes install and upgrade operations targeting the same
+// lockPlugin serializes install, update and upgrade operations targeting the same
 // plugin name so concurrent requests cannot interleave artifact writes.
 func (h *PluginHandler) lockPlugin(name string) func() {
 	v, _ := h.pluginLocks.LoadOrStore(name, &sync.Mutex{})
@@ -326,6 +326,20 @@ func (h *PluginHandler) isRegistered(r *http.Request, name string) bool {
 	return pluginNamed(plugins, name)
 }
 
+// findPlugin returns the installed plugin with this ID.
+func (h *PluginHandler) findPlugin(ctx context.Context, id uuid.UUID) (*plugindom.Plugin, error) {
+	plugins, err := h.svc.ListPlugins(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range plugins {
+		if p.ID == id {
+			return p, nil
+		}
+	}
+	return nil, apierr.New(apierr.CodePluginNotFound, "plugin not found")
+}
+
 // UpdatePlugin handles PATCH /api/v1/admin/plugins/:pluginId.
 func (h *PluginHandler) UpdatePlugin(w http.ResponseWriter, r *http.Request) {
 	id, err := parsePluginID(r)
@@ -339,22 +353,22 @@ func (h *PluginHandler) UpdatePlugin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Capture the pre-update state so we can roll the DB record back if
-	// migrations or the runtime reload fail below.
-	plugins, err := h.svc.ListPlugins(r.Context())
+	// Updating reads the record, works out the new one and writes all of it
+	// back, so two at once could drop a key the other had just granted. Hold the
+	// same per-plugin lock as install and upgrade.
+	named, err := h.findPlugin(r.Context(), id)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	var previous *plugindom.Plugin
-	for _, p := range plugins {
-		if p.ID == id {
-			previous = p
-			break
-		}
-	}
-	if previous == nil {
-		presenter.Error(w, r, apierr.New(apierr.CodePluginNotFound, "plugin not found"))
+	unlock := h.lockPlugin(named.Name)
+	defer unlock()
+
+	// Capture the pre-update state, under the lock, so we can roll the DB record
+	// back if migrations or the runtime reload fail below.
+	previous, err := h.findPlugin(r.Context(), id)
+	if err != nil {
+		presenter.Error(w, r, err)
 		return
 	}
 

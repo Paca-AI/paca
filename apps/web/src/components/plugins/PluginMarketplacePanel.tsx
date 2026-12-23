@@ -182,33 +182,43 @@ function PendingKeysNotice({
 	pluginName,
 	keys,
 	disabled,
+	errorMessage,
 	onApprove,
 }: {
 	/** Set when the notice does not sit on the plugin's own card. */
 	pluginName?: string;
+	/** Why the last approval failed, when no card is there to say so. */
+	errorMessage?: string;
 	keys: string[];
 	disabled: boolean;
 	onApprove: () => void;
 }) {
 	const { t } = useTranslation("plugins");
 	return (
-		<div
-			role="alert"
-			className="flex items-center gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-xs text-warning"
-		>
-			<KeyRound className="size-3.5 shrink-0" />
-			<span className="flex-1">
-				{pluginName ? <strong className="mr-1">{pluginName}</strong> : null}
-				{t("marketplace.card.permissions.pending", { keys: keys.join(", ") })}
-			</span>
-			<Button
-				size="sm"
-				variant="outline"
-				disabled={disabled}
-				onClick={onApprove}
+		<div className="space-y-1">
+			<div
+				role="alert"
+				className="flex items-center gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-xs text-warning"
 			>
-				{t("marketplace.card.permissions.approve")}
-			</Button>
+				<KeyRound className="size-3.5 shrink-0" />
+				<span className="flex-1">
+					{pluginName ? <strong className="mr-1">{pluginName}</strong> : null}
+					{t("marketplace.card.permissions.pending", { keys: keys.join(", ") })}
+				</span>
+				<Button
+					size="sm"
+					variant="outline"
+					disabled={disabled}
+					onClick={onApprove}
+				>
+					{t("marketplace.card.permissions.approve")}
+				</Button>
+			</div>
+			{errorMessage ? (
+				<p role="alert" className="text-xs text-destructive">
+					{errorMessage}
+				</p>
+			) : null}
 		</div>
 	);
 }
@@ -600,6 +610,13 @@ export function PluginMarketplacePanel() {
 
 	const approveMutation = useMutation({
 		mutationFn: approvePluginConfigKeys,
+		onMutate: ({ pluginId }) => {
+			setUpgradeErrors((prev) => {
+				const next = new Map(prev);
+				next.delete(pluginId);
+				return next;
+			});
+		},
 		onError: (err, { pluginId }) => {
 			const message = resolveMutationErrorMessage(err, t);
 			setUpgradeErrors((prev) => new Map(prev).set(pluginId, message));
@@ -648,6 +665,7 @@ export function PluginMarketplacePanel() {
 				<PendingKeysNotice
 					key={p.id}
 					pluginName={p.name}
+					errorMessage={upgradeErrors.get(p.id)}
 					keys={p.pending_config_keys ?? []}
 					disabled={approveMutation.isPending}
 					onApprove={() =>

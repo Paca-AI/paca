@@ -342,5 +342,30 @@ describe("PluginMarketplacePanel", () => {
 				approved_config_keys: ["ENCRYPTION_KEY"],
 			});
 		});
+
+		it("shows why approving an unlisted plugin failed", async () => {
+			mockListPlugins.mockResolvedValue([
+				{
+					id: "p1",
+					name: "com.example.local",
+					version: "1.0.0",
+					manifest: {},
+					pending_config_keys: ["ENCRYPTION_KEY"],
+				},
+			]);
+			mockApprovePluginConfigKeys.mockRejectedValue({
+				response: { data: { error: "approval went wrong" } },
+			});
+			renderPanel();
+
+			await userEvent.click(
+				await screen.findByRole("button", { name: "Approve" }),
+			);
+			await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+
+			expect(
+				await screen.findByText("approval went wrong"),
+			).toBeInTheDocument();
+		});
 	});
 });
