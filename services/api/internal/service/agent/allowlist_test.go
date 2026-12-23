@@ -13,7 +13,11 @@ import (
 func globalAgentRepo(allowed ...uuid.UUID) *mockAgentRepo {
 	return &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id, AgentScope: agentdom.AgentScopeGlobal, AllowedProjectIDs: &allowed}, nil
+			return allTriggersEnabled(&agentdom.Agent{
+				ID:                id,
+				AgentScope:        agentdom.AgentScopeGlobal,
+				AllowedProjectIDs: &allowed,
+			}), nil
 		},
 	}
 }

@@ -2623,6 +2623,12 @@ func (c *AutomationConsumer) applyTriggerAIAgentOnTask(ctx context.Context, proj
 	if err != nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: trigger conversation: %w", err)
 	}
+	if conv == nil {
+		// The agent has the task_assigned trigger switched off, so the trigger
+		// no-opped (no conversation, no dispatch, no error). Nothing to wait
+		// for: the walk carries on.
+		return true, nil, nil
+	}
 
 	c.recordAppliedActivity(ctx, projectID, task.ID, automationName, map[string]any{
 		"agent_id":        member.AgentID,
@@ -2719,6 +2725,11 @@ func (c *AutomationConsumer) applyDirectAgentMessage(ctx context.Context, projec
 	conv, err := c.agentMessenger.TriggerDirectMessage(ctx, projectID, *member.AgentID, nil, message)
 	if err != nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: trigger direct message: %w", err)
+	}
+	if conv == nil {
+		// The agent has the automation_message trigger switched off — see
+		// applyTriggerAIAgentOnTask.
+		return true, nil, nil
 	}
 	return true, &conv.ID, nil
 }

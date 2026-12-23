@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "此代理人已關閉該觸發類型，因此沒有發起任何操作。",
 		"configBundle": {
 			"importButton": "匯入",
 			"export": "匯出",
@@ -532,6 +533,17 @@
 				"parallelismLimitFixedHint": "此代理人的並行上限固定為 1 — 它在單一共用目錄（ACP 代理人的本機簽出副本，或靜態預設環境）中工作，因此一次只能安全地執行一個對話。",
 				"assignedCommentTriggerLabel": "回應所指派任務上的留言",
 				"assignedCommentTriggerHint": "預設為關閉。開啟後，當人員在此代理人被指派的任務上留言時，即使未 @提及，也會為其啟動對話。由代理人或自動化所發的留言一律不列入，而已提及此代理人的留言則照常觸發。提及他人的留言是留給對方的，不會啟動對話。",
+				"triggersTitle": "觸發器",
+				"triggerTaskAssignedLabel": "任務指派",
+				"triggerTaskAssignedHint": "預設為開啟。關閉後，指派任務給此代理人（或自動化指向它）不會有任何動作。",
+				"triggerCommentMentionLabel": "留言提及",
+				"triggerCommentMentionHint": "預設為開啟。關閉後，在任務或文件留言中 @提及此代理人不會有任何動作。",
+				"triggerDescriptionWriteLabel": "使用 AI 撰寫",
+				"triggerDescriptionWriteHint": "預設為開啟。關閉後，要求此代理人撰寫任務描述不會有任何動作。",
+				"triggerAutomationMessageLabel": "自動化訊息",
+				"triggerAutomationMessageHint": "預設為開啟。關閉後，直接傳訊息給此代理人的自動化和 Git 事件不會有任何動作。",
+				"triggerChatMessageLabel": "聊天訊息",
+				"triggerChatMessageHint": "預設為開啟。關閉後，與此代理人聊天不會發起對話。",
 				"assignedCommentWindowLabel": "留言視窗（分鐘）",
 				"assignedCommentWindowHint": "在啟動對話之前，於同一任務上繼續蒐集後續留言的時間長度，讓一連串留言合併為包含全部內容的單一回合。設為 0 則立即啟動。",
 				"environmentSection": "環境",

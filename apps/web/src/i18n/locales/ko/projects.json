@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "이 에이전트는 이 트리거 유형이 꺼져 있어 아무것도 시작되지 않았습니다.",
 		"configBundle": {
 			"importButton": "가져오기",
 			"export": "내보내기",
@@ -529,6 +530,17 @@
 				"parallelismLimitFixedHint": "이 에이전트는 1로 고정되어 있습니다 — 하나의 공유 디렉터리(ACP 에이전트의 로컬 체크아웃 또는 고정된 기본 환경)에서 작업하므로 한 번에 하나의 대화만 안전하게 실행할 수 있습니다.",
 				"assignedCommentTriggerLabel": "할당된 작업의 댓글에 반응",
 				"assignedCommentTriggerHint": "기본값은 꺼짐입니다. 켜면 이 에이전트에게 할당된 작업에 사람이 댓글을 남길 때 @멘션 없이도 대화가 시작됩니다. 에이전트나 자동화의 댓글은 포함되지 않으며, 이미 에이전트를 멘션한 댓글은 평소처럼 트리거됩니다. 다른 사람이나 에이전트를 멘션한 댓글은 그 대상에게 보낸 것으로 보고 대화를 시작하지 않습니다.",
+				"triggersTitle": "트리거",
+				"triggerTaskAssignedLabel": "작업 할당",
+				"triggerTaskAssignedHint": "기본값은 켜짐입니다. 끄면 이 에이전트에게 작업을 할당해도(또는 이를 대상으로 하는 자동화가 실행되어도) 아무 일도 일어나지 않습니다.",
+				"triggerCommentMentionLabel": "댓글 멘션",
+				"triggerCommentMentionHint": "기본값은 켜짐입니다. 끄면 작업이나 문서 댓글에서 이 에이전트를 @멘션해도 아무 일도 일어나지 않습니다.",
+				"triggerDescriptionWriteLabel": "AI로 작성",
+				"triggerDescriptionWriteHint": "기본값은 켜짐입니다. 끄면 이 에이전트에게 작업 설명 작성을 요청해도 아무 일도 일어나지 않습니다.",
+				"triggerAutomationMessageLabel": "자동화 메시지",
+				"triggerAutomationMessageHint": "기본값은 켜짐입니다. 끄면 이 에이전트에게 직접 메시지를 보내는 자동화와 Git 이벤트는 아무 일도 하지 않습니다.",
+				"triggerChatMessageLabel": "채팅 메시지",
+				"triggerChatMessageHint": "기본값은 켜짐입니다. 끄면 이 에이전트와 채팅해도 대화가 시작되지 않습니다.",
 				"assignedCommentWindowLabel": "댓글 모으기 시간(분)",
 				"assignedCommentWindowHint": "대화를 시작하기 전에 같은 작업의 추가 댓글을 모으는 시간입니다. 연속된 댓글이 모두 담긴 한 번의 턴이 됩니다. 0이면 즉시 시작합니다.",
 				"environmentSection": "환경",

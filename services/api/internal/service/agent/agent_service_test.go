@@ -71,7 +71,7 @@ func (f *fakeAvatarService) DeleteAvatarObjects(_ context.Context, keys ...*stri
 // owning agent's type via requireGooseManagedAgent before touching the repo.
 func findAgentByIDReturning(agentType string) func(context.Context, uuid.UUID) (*agentdom.Agent, error) {
 	return func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-		return &agentdom.Agent{ID: id, AgentType: agentType}, nil
+		return allTriggersEnabled(&agentdom.Agent{ID: id, AgentType: agentType}), nil
 	}
 }
 
@@ -185,7 +185,7 @@ func (m *mockAgentRepo) FindAgentByID(ctx context.Context, id uuid.UUID) (*agent
 	// unconfigured find shouldn't fail a test that never meant to exercise
 	// "agent not found" in the first place. Tests that do care configure
 	// findAgentByID explicitly (see the many that already do).
-	return &agentdom.Agent{ID: id}, nil
+	return allTriggersEnabled(&agentdom.Agent{ID: id}), nil
 }
 
 func (m *mockAgentRepo) FindVisibleAgentInProject(ctx context.Context, projectID, agentID uuid.UUID) (*agentdom.Agent, error) {
@@ -1349,7 +1349,7 @@ func TestStartGlobalChatSession_Success(t *testing.T) {
 
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id, AgentScope: agentdom.AgentScopeGlobal}, nil
+			return allTriggersEnabled(&agentdom.Agent{ID: id, AgentScope: agentdom.AgentScopeGlobal}), nil
 		},
 		createChatSession: func(_ context.Context, s *agentdom.AgentChatSession) error {
 			createdSession = s
@@ -2836,7 +2836,7 @@ func TestStartChatSession_Success(t *testing.T) {
 
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id}, nil
+			return allTriggersEnabled(&agentdom.Agent{ID: id}), nil
 		},
 		createChatSession: func(_ context.Context, session *agentdom.AgentChatSession) error {
 			if session.AgentID != agentID || session.ProjectID != projectID || session.MemberID != memberID {
@@ -2937,7 +2937,7 @@ func TestSendChatMessage_Success(t *testing.T) {
 
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id}, nil
+			return allTriggersEnabled(&agentdom.Agent{ID: id}), nil
 		},
 		findChatSessionByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) {
 			return session, nil
@@ -2987,7 +2987,7 @@ func TestSendChatMessage_ResumesPausedConversation(t *testing.T) {
 	var claimedFrom, claimedTo string
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id}, nil
+			return allTriggersEnabled(&agentdom.Agent{ID: id}), nil
 		},
 		findChatSessionByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) {
 			return session, nil
@@ -3295,7 +3295,7 @@ func TestSendChatMessage_ResumeRaceLoses(t *testing.T) {
 
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id}, nil
+			return allTriggersEnabled(&agentdom.Agent{ID: id}), nil
 		},
 		findChatSessionByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) {
 			return session, nil
@@ -3337,7 +3337,7 @@ func TestSendChatMessage_BusyWhenQueued(t *testing.T) {
 
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id}, nil
+			return allTriggersEnabled(&agentdom.Agent{ID: id}), nil
 		},
 		findChatSessionByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) {
 			return session, nil
@@ -3377,7 +3377,7 @@ func TestSendChatMessage_BusyWhenRunning(t *testing.T) {
 
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
-			return &agentdom.Agent{ID: id}, nil
+			return allTriggersEnabled(&agentdom.Agent{ID: id}), nil
 		},
 		findChatSessionByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentChatSession, error) {
 			return session, nil

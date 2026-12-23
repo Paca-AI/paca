@@ -742,3 +742,104 @@ test.describe("Deleting a project agent", () => {
 		await expect(page.getByText(agentName, { exact: true })).toBeVisible();
 	});
 });
+
+// ===========================================================================
+// Rule: Per-agent trigger switches
+// ===========================================================================
+
+const TRIGGER_LABELS = [
+	"Task assignment",
+	"Comment mention",
+	"Write with AI",
+	"Automation message",
+	"Chat message",
+];
+
+test.describe("Per-agent trigger switches", () => {
+	const agentName = `${PROJECT_PREFIX}TRIGGER_BOT_${RUN_ID}`;
+	let projectId: string;
+	let agentId: string;
+
+	test.beforeEach(async ({ request, context, page }) => {
+		await cleanup(request);
+		projectId = await createProject(
+			request,
+			`${PROJECT_PREFIX}TRIGGERS_PROJECT_${RUN_ID}`,
+		);
+		agentId = (await createProjectAgent(request, projectId, agentName)).id;
+		await context.clearCookies();
+		await signIn(page);
+	});
+
+	test.afterEach(async ({ request }) => {
+		await cleanup(request);
+	});
+
+	const agentSettings = async (request: APIRequestContext) => {
+		const response = await request.get(
+			`${API_URL}/projects/${projectId}/agents/${agentId}`,
+		);
+		expect(response.ok()).toBeTruthy();
+		return (await response.json()).data as Record<string, boolean>;
+	};
+
+	test("A new agent starts with every trigger type enabled", async ({
+		page,
+		request,
+	}) => {
+		await page.goto(`${agentsUrl(projectId)}/${agentId}`);
+
+		for (const label of TRIGGER_LABELS) {
+			await expect(page.getByRole("switch", { name: label })).toBeChecked();
+		}
+		const settings = await agentSettings(request);
+		for (const field of [
+			"trigger_task_assigned",
+			"trigger_comment_mention",
+			"trigger_description_write",
+			"trigger_automation_message",
+			"trigger_chat_message",
+		]) {
+			expect(settings[field]).toBe(true);
+		}
+	});
+
+	test("Switching a trigger off is saved", async ({ page, request }) => {
+		await page.goto(`${agentsUrl(projectId)}/${agentId}`);
+
+		await page.getByRole("switch", { name: "Chat message" }).click();
+		await page.getByRole("button", { name: "Save changes" }).click();
+
+		await expect(
+			page.getByRole("switch", { name: "Chat message" }),
+		).not.toBeChecked();
+		await expect
+			.poll(async () => (await agentSettings(request)).trigger_chat_message)
+			.toBe(false);
+	});
+
+	test("A switched-off chat trigger starts no conversation", async ({
+		request,
+	}) => {
+		const patch = await request.patch(
+			`${API_URL}/projects/${projectId}/agents/${agentId}`,
+			{ data: { trigger_chat_message: false } },
+		);
+		expect(patch.ok()).toBeTruthy();
+
+		const start = await request.post(
+			`${API_URL}/projects/${projectId}/agents/${agentId}/chat-sessions`,
+			{ data: { message: "hello" } },
+		);
+		expect(start.ok()).toBeTruthy();
+		// The trigger no-ops: no session, no conversation, and no error.
+		expect((await start.json()).data.conversation).toBeNull();
+
+		const sessions = await request.get(
+			`${API_URL}/projects/${projectId}/agents/${agentId}/chat-sessions`,
+		);
+		expect(sessions.ok()).toBeTruthy();
+		const body = (await sessions.json()).data;
+		expect(body.items ?? body).toHaveLength(0);
+	});
+});

@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "Este agente está com esse tipo de gatilho desligado, então nada foi iniciado.",
 		"configBundle": {
 			"importButton": "Importar",
 			"export": "Exportar",
@@ -529,6 +530,17 @@
 				"parallelismLimitFixedHint": "Fixo em 1 para este agente — ele trabalha em um único diretório compartilhado (o checkout local de um agente ACP, ou um ambiente padrão estático), então apenas uma conversa pode rodar com segurança por vez.",
 				"assignedCommentTriggerLabel": "Reagir a comentários em tarefas atribuídas",
 				"assignedCommentTriggerHint": "Desligado por padrão. Quando ligado, um comentário de uma pessoa em uma tarefa atribuída a este agente inicia uma conversa para ele, sem @-menção. Comentários de agentes ou automações nunca contam, e um comentário que já menciona o agente dispara normalmente. Um comentário que menciona outra pessoa ou agente é para eles e não inicia nada.",
+				"triggersTitle": "Gatilhos",
+				"triggerTaskAssignedLabel": "Atribuição de tarefa",
+				"triggerTaskAssignedHint": "Ligado por padrão. Desligado, atribuir uma tarefa a este agente (ou uma automação que o aponte) não faz nada.",
+				"triggerCommentMentionLabel": "Menção em comentário",
+				"triggerCommentMentionHint": "Ligado por padrão. Desligado, mencionar este agente com @ em um comentário de tarefa ou documento não faz nada.",
+				"triggerDescriptionWriteLabel": "Escrever com IA",
+				"triggerDescriptionWriteHint": "Ligado por padrão. Desligado, pedir que este agente escreva a descrição de uma tarefa não faz nada.",
+				"triggerAutomationMessageLabel": "Mensagem de automação",
+				"triggerAutomationMessageHint": "Ligado por padrão. Desligado, automações e eventos do Git que enviam mensagem direta a este agente não fazem nada.",
+				"triggerChatMessageLabel": "Mensagem de chat",
+				"triggerChatMessageHint": "Ligado por padrão. Desligado, conversar com este agente não inicia nenhuma conversa.",
 				"assignedCommentWindowLabel": "Janela de comentários (minutos)",
 				"assignedCommentWindowHint": "Por quanto tempo reunir mais comentários da mesma tarefa antes de iniciar a conversa, para que uma sequência de comentários vire um único turno com todos eles. 0 inicia imediatamente.",
 				"environmentSection": "Ambiente",

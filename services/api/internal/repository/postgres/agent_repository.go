@@ -86,6 +86,14 @@ type agentRecord struct {
 	AssignedCommentTrigger       bool `db:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes int  `db:"assigned_comment_window_minutes"`
 
+	// Per-trigger-type switches — see agentdom.Agent's fields of the same
+	// names (migration 000114).
+	TriggerTaskAssigned      bool `db:"trigger_task_assigned"`
+	TriggerCommentMention    bool `db:"trigger_comment_mention"`
+	TriggerDescriptionWrite  bool `db:"trigger_description_write"`
+	TriggerAutomationMessage bool `db:"trigger_automation_message"`
+	TriggerChatMessage       bool `db:"trigger_chat_message"`
+
 	AllowedProjectIDs []byte `db:"allowed_project_ids"`
 }
 
@@ -211,6 +219,8 @@ const agentSelectColsBase = `a.id, a.project_id,
 	a.system_prompt,
 	a.max_iterations, a.timeout_minutes, a.parallelism_limit,
 	a.assigned_comment_trigger, a.assigned_comment_window_minutes,
+	a.trigger_task_assigned, a.trigger_comment_mention, a.trigger_description_write,
+	a.trigger_automation_message, a.trigger_chat_message,
 	a.git_committer_name, a.git_committer_email, a.docker_enabled, a.default_environment_id, a.default_folder_id, ac.created_by, ac.created_at, ac.updated_at, ac.deleted_at,
 	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description, a.allowed_project_ids`
 
@@ -613,7 +623,9 @@ const insertAgentsSQL = `
 		  max_iterations, timeout_minutes, parallelism_limit,
 		  git_committer_name, git_committer_email, docker_enabled, default_environment_id, default_folder_id,
 		  cli_provider, cli_model, cli_auth_mode, cli_api_key_secret, cli_login_verified_at,
-		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes, allowed_project_ids)
+		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes,
+		  trigger_task_assigned, trigger_comment_mention, trigger_description_write,
+		  trigger_automation_message, trigger_chat_message, allowed_project_ids)
 	VALUES `
 
 // agentRow is a's values in insertAgentsSQL's column order.
@@ -634,7 +646,9 @@ func agentRow(a *agentdom.Agent) ([]any, error) {
 		rec.MaxIterations, rec.TimeoutMinutes, rec.ParallelismLimit,
 		rec.GitCommitterName, rec.GitCommitterEmail, rec.DockerEnabled, rec.DefaultEnvironmentID, rec.DefaultFolderID,
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
-		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes, allowlist,
+		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes,
+		rec.TriggerTaskAssigned, rec.TriggerCommentMention, rec.TriggerDescriptionWrite,
+		rec.TriggerAutomationMessage, rec.TriggerChatMessage, allowlist,
 	}, nil
 }
 
@@ -660,8 +674,11 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			  default_environment_id=$13, default_folder_id=$14,
 			  cli_provider=$15, cli_model=$16, cli_auth_mode=$17, parallelism_limit=$18,
 			  acp_model=$19, acp_effort=$20,
-			  assigned_comment_trigger=$21, assigned_comment_window_minutes=$22
-			WHERE id=$23`,
+			  assigned_comment_trigger=$21, assigned_comment_window_minutes=$22,
+			  trigger_task_assigned=$23, trigger_comment_mention=$24,
+			  trigger_description_write=$25, trigger_automation_message=$26,
+			  trigger_chat_message=$27
+			WHERE id=$28`,
 			a.Handle, a.LLMProvider, a.LLMModel, a.LLMBaseURL,
 			rec.ACPProvider, rec.ACPCommand,
 			a.SystemPrompt,
@@ -670,7 +687,10 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			rec.DefaultEnvironmentID, rec.DefaultFolderID,
 			rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, a.ParallelismLimit,
 			rec.ACPModel, rec.ACPEffort,
-			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes, a.ID.String(),
+			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes,
+			a.TriggerTaskAssigned, a.TriggerCommentMention,
+			a.TriggerDescriptionWrite, a.TriggerAutomationMessage,
+			a.TriggerChatMessage, a.ID.String(),
 		)
 		if err != nil {
 			if isAgentHandleViolation(err) {
@@ -2272,6 +2292,12 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 
 		AssignedCommentTrigger:       row.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: row.AssignedCommentWindowMinutes,
+
+		TriggerTaskAssigned:      row.TriggerTaskAssigned,
+		TriggerCommentMention:    row.TriggerCommentMention,
+		TriggerDescriptionWrite:  row.TriggerDescriptionWrite,
+		TriggerAutomationMessage: row.TriggerAutomationMessage,
+		TriggerChatMessage:       row.TriggerChatMessage,
 	}
 	if row.AllowedProjectIDs != nil {
 		// A list that cannot be read must fail, never read as unrestricted.
@@ -2364,6 +2390,12 @@ func agentToRecord(a *agentdom.Agent) (agentRecord, error) {
 
 		AssignedCommentTrigger:       a.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: a.AssignedCommentWindowMinutes,
+
+		TriggerTaskAssigned:      a.TriggerTaskAssigned,
+		TriggerCommentMention:    a.TriggerCommentMention,
+		TriggerDescriptionWrite:  a.TriggerDescriptionWrite,
+		TriggerAutomationMessage: a.TriggerAutomationMessage,
+		TriggerChatMessage:       a.TriggerChatMessage,
 	}
 	if a.CreatedBy != nil {
 		s := a.CreatedBy.String()

@@ -311,6 +311,12 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 
 		AssignedCommentTrigger:       in.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: clampAssignedCommentWindow(in.AssignedCommentWindowMinutes),
+
+		TriggerTaskAssigned:      triggerEnabledOrDefault(in.TriggerTaskAssigned),
+		TriggerCommentMention:    triggerEnabledOrDefault(in.TriggerCommentMention),
+		TriggerDescriptionWrite:  triggerEnabledOrDefault(in.TriggerDescriptionWrite),
+		TriggerAutomationMessage: triggerEnabledOrDefault(in.TriggerAutomationMessage),
+		TriggerChatMessage:       triggerEnabledOrDefault(in.TriggerChatMessage),
 	}
 
 	switch agentType {
@@ -612,6 +618,7 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 		a.ParallelismLimit = v
 	}
 	applyAssignedCommentPatch(a, in)
+	applyTriggerTogglePatch(a, in)
 	if in.DefaultEnvironmentID != nil {
 		envID, err := s.validateDefaultEnvironment(ctx, projectID, *in.DefaultEnvironmentID, a.AgentScope)
 		if err != nil {
@@ -785,6 +792,12 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 
 		AssignedCommentTrigger:       in.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: clampAssignedCommentWindow(in.AssignedCommentWindowMinutes),
+
+		TriggerTaskAssigned:      triggerEnabledOrDefault(in.TriggerTaskAssigned),
+		TriggerCommentMention:    triggerEnabledOrDefault(in.TriggerCommentMention),
+		TriggerDescriptionWrite:  triggerEnabledOrDefault(in.TriggerDescriptionWrite),
+		TriggerAutomationMessage: triggerEnabledOrDefault(in.TriggerAutomationMessage),
+		TriggerChatMessage:       triggerEnabledOrDefault(in.TriggerChatMessage),
 	}
 
 	if agentType == agentdom.AgentTypeACP {
@@ -972,6 +985,7 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		a.ParallelismLimit = v
 	}
 	applyAssignedCommentPatch(a, in)
+	applyTriggerTogglePatch(a, in)
 	if err := agentdom.ValidateParallelismLimit(a); err != nil {
 		return nil, err
 	}
@@ -2198,8 +2212,14 @@ func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memb
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, nil, err
 	}
-	if _, err := s.GetAgent(ctx, projectID, agentID); err != nil {
+	agent, err := s.GetAgent(ctx, projectID, agentID)
+	if err != nil {
 		return nil, nil, err
+	}
+	// Switched off: no chat session, no conversation, no dispatch, and no
+	// error — see agentdom.Agent's trigger switches.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+		return nil, nil, nil
 	}
 
 	// Resolved before the capacity check below (which needs it to also
@@ -2404,6 +2424,11 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 	if err != nil {
 		return nil, err
 	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// StartChatSession.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+		return nil, nil
+	}
 	if !agent.AllowsProject(projectID) {
 		return nil, agentdom.ErrProjectNotAllowed
 	}
@@ -2575,15 +2600,21 @@ func (s *Service) ListGlobalChatSessions(ctx context.Context, agentID, actorAcco
 // StartGlobalChatSession creates a new global chat session and publishes
 // the initial message trigger.
 func (s *Service) StartGlobalChatSession(ctx context.Context, agentID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, onBusy string) (*agentdom.AgentChatSession, *agentdom.AgentConversation, error) {
-	// validateOnBusy runs before requireGlobalAgent: a malformed onBusy
+	// validateOnBusy runs before the agent is looked up: a malformed onBusy
 	// value is a client-input error that shouldn't depend on the target
 	// agent — see TestStartGlobalChatSession_RejectsInvalidOnBusy, which
 	// asserts this rejects before the agent is ever looked up.
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, nil, err
 	}
-	if err := s.requireGlobalAgent(ctx, agentID); err != nil {
+	agent, err := s.GetGlobalAgent(ctx, agentID)
+	if err != nil {
 		return nil, nil, err
+	}
+	// Switched off: no chat session, no conversation, no dispatch, and no
+	// error — see StartChatSession.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+		return nil, nil, nil
 	}
 	// See StartChatSession's identical check for why this runs unconditionally
 	// and before anything is persisted.
@@ -2637,8 +2668,14 @@ func (s *Service) SendGlobalChatMessage(ctx context.Context, sessionID, actorAcc
 	if session.ProjectID != uuid.Nil || session.ActorAccountID == nil || *session.ActorAccountID != actorAccountID {
 		return nil, agentdom.ErrChatSessionNotFound
 	}
-	if err := s.requireGlobalAgent(ctx, session.AgentID); err != nil {
+	agent, err := s.GetGlobalAgent(ctx, session.AgentID)
+	if err != nil {
 		return nil, err
+	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// StartChatSession.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+		return nil, nil
 	}
 
 	latest, err := s.repo.FindLatestConversationByChatSession(ctx, sessionID)
@@ -2868,8 +2905,15 @@ func (s *Service) TriggerTaskAssigned(ctx context.Context, projectID, agentID, t
 	// resolved agentID from a project-scoped member row before calling
 	// here, same trust boundary resolveConversationEnvironment below
 	// already relies on for this same agentID.
-	if _, err := s.repo.FindAgentByID(ctx, agentID); err != nil {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
 		return nil, err
+	}
+	// A switched-off trigger type is a no-op: no conversation, no dispatch,
+	// and no error for the caller to retry or dead-letter (see
+	// agentdom.Agent's trigger switches).
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeTaskAssigned) {
+		return nil, nil
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
@@ -2928,8 +2972,14 @@ func (s *Service) TriggerTaskAssigned(ctx context.Context, projectID, agentID, t
 func (s *Service) TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string) (*agentdom.AgentConversation, error) {
 	// FindAgentByID, not GetAgent/FindVisibleAgentInProject — see the same
 	// note on TriggerTaskAssigned above.
-	if _, err := s.repo.FindAgentByID(ctx, agentID); err != nil {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
 		return nil, err
+	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// TriggerTaskAssigned.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeAutomationMessage) {
+		return nil, nil
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
@@ -2995,8 +3045,15 @@ func (s *Service) TriggerDocCommentMention(ctx context.Context, projectID, agent
 func (s *Service) triggerCommentMention(ctx context.Context, projectID, agentID uuid.UUID, taskID, documentID *uuid.UUID, commentID, triggeredByMemberID uuid.UUID, message string) (*agentdom.AgentConversation, error) {
 	// FindAgentByID, not GetAgent/FindVisibleAgentInProject — see the same
 	// note on TriggerTaskAssigned above.
-	if _, err := s.repo.FindAgentByID(ctx, agentID); err != nil {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
 		return nil, err
+	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// TriggerTaskAssigned. Covers both mention triggers and the
+	// assigned-comment batches, which end in this same conversation.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeCommentMention) {
+		return nil, nil
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
@@ -3055,8 +3112,14 @@ func (s *Service) triggerCommentMention(ctx context.Context, projectID, agentID 
 // belongs to projectID; the caller is responsible for verifying taskID
 // belongs to projectID (this service has no task-repository dependency).
 func (s *Service) TriggerDescriptionWrite(ctx context.Context, projectID, agentID, taskID, triggeredByMemberID uuid.UUID) (*agentdom.AgentConversation, error) {
-	if _, err := s.GetAgent(ctx, projectID, agentID); err != nil {
+	agent, err := s.GetAgent(ctx, projectID, agentID)
+	if err != nil {
 		return nil, err
+	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// TriggerTaskAssigned.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeDescriptionWrite) {
+		return nil, nil
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
@@ -3301,6 +3364,33 @@ func applyAssignedCommentPatch(a *agentdom.Agent, in agentdom.UpdateAgentInput) 
 	}
 	if in.AssignedCommentWindowMinutes != nil {
 		a.AssignedCommentWindowMinutes = clampAssignedCommentWindow(*in.AssignedCommentWindowMinutes)
+	}
+}
+
+// triggerEnabledOrDefault resolves a create input's trigger switch: nil ("the
+// request didn't mention it") means the default, enabled — see
+// agentdom.Agent's trigger switches.
+func triggerEnabledOrDefault(v *bool) bool {
+	return v == nil || *v
+}
+
+// applyTriggerTogglePatch copies the trigger switches of in onto a, leaving
+// each untouched when its pointer is nil.
+func applyTriggerTogglePatch(a *agentdom.Agent, in agentdom.UpdateAgentInput) {
+	if in.TriggerTaskAssigned != nil {
+		a.TriggerTaskAssigned = *in.TriggerTaskAssigned
+	}
+	if in.TriggerCommentMention != nil {
+		a.TriggerCommentMention = *in.TriggerCommentMention
+	}
+	if in.TriggerDescriptionWrite != nil {
+		a.TriggerDescriptionWrite = *in.TriggerDescriptionWrite
+	}
+	if in.TriggerAutomationMessage != nil {
+		a.TriggerAutomationMessage = *in.TriggerAutomationMessage
+	}
+	if in.TriggerChatMessage != nil {
+		a.TriggerChatMessage = *in.TriggerChatMessage
 	}
 }
 

@@ -161,6 +161,11 @@ export function GlobalAIChatFloat() {
 					message: text,
 					contextItems,
 				});
+				// The agent has the chat_message trigger switched off: the
+				// server no-ops, so there is no session and no conversation.
+				if (!result.conversation) {
+					throw new Error(t("agents.triggerDisabled"));
+				}
 				useContextInjectionStore.getState().clear();
 				qc.setQueryData(
 					globalConversationQueryOptions(result.conversation.id).queryKey,
@@ -194,6 +199,11 @@ export function GlobalAIChatFloat() {
 				message: text,
 				contextItems,
 			});
+			// See the start-session branch above: a switched-off chat_message
+			// trigger no-ops on the server.
+			if (!result) {
+				throw new Error(t("agents.triggerDisabled"));
+			}
 			useContextInjectionStore.getState().clear();
 			if (result.id !== conversationId) {
 				qc.setQueryData(
