@@ -33,6 +33,7 @@ var forbiddenSQLIdentifierPrefixes = []string{
 	"dblink",
 	"set_config",
 	"query_to_", "cursor_to_", "table_to_", "schema_to_", "database_to_",
+	"ts_stat", "ts_rewrite", "crosstab", "connectby", "xpath_table",
 	// Planner statistics embed sampled column values (most_common_vals,
 	// histogram_bounds), so they would leak data from sensitive columns.
 	"pg_stats", "pg_statistic",
