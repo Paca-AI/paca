@@ -342,6 +342,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		Environment: handler.NewEnvironmentHandler(environmentService, ""),
 		View:        handler.NewViewHandler(viewService),
 		Attachment:  handler.NewAttachmentHandler(attachmentService),
+		DocFile:     handler.NewDocFileHandler(attachmentService),
 		File:        fileHandler,
 		FileAreas:   fileRepo,
 		APIKey:      handler.NewAPIKeyHandler(apiKeyService),

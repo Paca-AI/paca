@@ -17,6 +17,11 @@ const (
 	UploadStatusFailed   UploadStatus = "failed"
 )
 
+// MaxUploadSize is the largest file that can be uploaded: task attachments,
+// document files, annotation screenshots and the file manager. Avatars and
+// logos have the smaller MaxAvatarUploadSize.
+const MaxUploadSize int64 = 5 * 1024 * 1024 * 1024 // 5 GiB
+
 // MaxAttachmentContentSize bounds how large a file GetAttachmentContent will
 // read into memory. This is a hard backend ceiling, set comfortably above
 // the MCP server's own inline-read limits (2 MiB text / 5 MiB images) so

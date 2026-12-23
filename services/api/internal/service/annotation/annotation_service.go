@@ -507,6 +507,12 @@ func (s *Service) InitiateScreenshotUpload(ctx context.Context, projectID, envir
 	if err := s.checkPortForward(ctx, projectID, environmentID, portForwardID); err != nil {
 		return nil, err
 	}
+	if in.FileSize <= 0 {
+		return nil, attachmentdom.ErrFileSizeZero
+	}
+	if in.FileSize > attachmentdom.MaxUploadSize {
+		return nil, attachmentdom.ErrFileTooLarge
+	}
 	fileID := uuid.New()
 	storageKey := annotationScreenshotPrefix + fileID.String() + "/" + sanitizeFileName(in.FileName)
 
