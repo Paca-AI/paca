@@ -918,6 +918,8 @@
 			"cpuLimitInvalid": "CPU 至少必須為 0.1（100m）。",
 			"memoryLimitInvalid": "記憶體至少必須為 256Mi。",
 			"diskLimitInvalid": "磁碟必須為正整數的 GB 數。",
+			"imageNotAllowed": "此部署僅允許使用經核准的容器映像。",
+			"resourceLimitExceeded": "要求的 CPU、記憶體或磁碟超過了此部署允許的上限。",
 			"nameRequired": "請為環境命名。",
 			"createFailed": "環境建立失敗，請再試一次。",
 			"cancel": "取消",

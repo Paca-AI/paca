@@ -919,6 +919,8 @@
 			"cpuLimitInvalid": "Le CPU doit être d'au moins 0,1 (100m).",
 			"memoryLimitInvalid": "La mémoire doit être d'au moins 256Mi.",
 			"diskLimitInvalid": "Le disque doit être un nombre entier positif de Go.",
+			"imageNotAllowed": "Ce déploiement n'autorise que les images de conteneur approuvées.",
+			"resourceLimitExceeded": "Le CPU, la mémoire ou le disque demandés dépassent le maximum autorisé par ce déploiement.",
 			"nameRequired": "Donnez un nom à l'environnement.",
 			"createFailed": "Échec de la création de l'environnement. Veuillez réessayer.",
 			"cancel": "Annuler",

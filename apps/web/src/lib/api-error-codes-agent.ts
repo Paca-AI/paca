@@ -84,6 +84,8 @@ export const agentApiErrorCodes = {
 	EnvironmentBusy: "ENVIRONMENT_BUSY",
 	EnvironmentCPULimitInvalid: "ENVIRONMENT_CPU_LIMIT_INVALID",
 	EnvironmentMemoryLimitInvalid: "ENVIRONMENT_MEMORY_LIMIT_INVALID",
+	EnvironmentResourceLimitExceeded: "ENVIRONMENT_RESOURCE_LIMIT_EXCEEDED",
+	EnvironmentImageNotAllowed: "ENVIRONMENT_IMAGE_NOT_ALLOWED",
 	// Sent from AddFolder — see folder-create-dialog.tsx.
 	EnvironmentFolderPathTaken: "ENVIRONMENT_FOLDER_PATH_TAKEN",
 	EnvironmentFolderPathInvalid: "ENVIRONMENT_FOLDER_PATH_INVALID",

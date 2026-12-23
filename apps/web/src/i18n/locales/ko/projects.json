@@ -917,6 +917,8 @@
 			"cpuLimitInvalid": "CPU는 최소 0.1(100m) 이상이어야 합니다.",
 			"memoryLimitInvalid": "메모리는 최소 256Mi 이상이어야 합니다.",
 			"diskLimitInvalid": "디스크는 양의 정수(GB)여야 합니다.",
+			"imageNotAllowed": "이 배포에서는 승인된 컨테이너 이미지만 사용할 수 있습니다.",
+			"resourceLimitExceeded": "요청한 CPU, 메모리 또는 디스크가 이 배포에서 허용하는 최대치를 초과합니다.",
 			"nameRequired": "환경 이름을 입력하세요.",
 			"createFailed": "환경을 만들지 못했습니다. 다시 시도해 주세요.",
 			"cancel": "취소",

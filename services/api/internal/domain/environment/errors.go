@@ -31,6 +31,12 @@ var (
 	// time.
 	ErrEnvironmentCPULimitInvalid    = errors.New("cpu limit is invalid or below the minimum (100m)")
 	ErrEnvironmentMemoryLimitInvalid = errors.New("memory limit is invalid or below the minimum (256Mi)")
+	// ErrEnvironmentResourceLimitExceeded is returned when a requested CPU,
+	// memory or disk size is above the deployment's ENVIRONMENT_MAX_* cap.
+	ErrEnvironmentResourceLimitExceeded = errors.New("requested resources are above the maximum this deployment allows")
+	// ErrEnvironmentImageNotAllowed is returned when a custom image is not
+	// covered by the deployment's ENVIRONMENT_ALLOWED_IMAGES.
+	ErrEnvironmentImageNotAllowed = errors.New("image is not in this deployment's allowed image list")
 )
 
 // Folder errors

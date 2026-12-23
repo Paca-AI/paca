@@ -917,6 +917,8 @@
 			"cpuLimitInvalid": "CPUは0.1(100m)以上にしてください。",
 			"memoryLimitInvalid": "メモリは256Mi以上にしてください。",
 			"diskLimitInvalid": "ディスクは正の整数(GB)で指定してください。",
+			"imageNotAllowed": "このデプロイメントでは、承認されたコンテナイメージのみ使用できます。",
+			"resourceLimitExceeded": "要求されたCPU、メモリ、またはディスクが、このデプロイメントで許可される上限を超えています。",
 			"nameRequired": "環境に名前を付けてください。",
 			"createFailed": "環境の作成に失敗しました。もう一度お試しください。",
 			"cancel": "キャンセル",

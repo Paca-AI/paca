@@ -335,6 +335,12 @@ services:
       # frontend falls back to a placeholder host.
       SSH_BASTION_HOST: ${SSH_BASTION_HOST:-}
       PORT_FORWARD_HOST: ${PORT_FORWARD_HOST:-}
+      # What a user with environments:write may ask for — see
+      # deploy/README.md's "Limiting environments".
+      ENVIRONMENT_ALLOWED_IMAGES: ${ENVIRONMENT_ALLOWED_IMAGES:-}
+      ENVIRONMENT_MAX_CPU: ${ENVIRONMENT_MAX_CPU:-}
+      ENVIRONMENT_MAX_MEMORY: ${ENVIRONMENT_MAX_MEMORY:-}
+      ENVIRONMENT_MAX_DISK_GB: ${ENVIRONMENT_MAX_DISK_GB:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -116,6 +116,8 @@ type Service struct {
 	// services/realtime — see publishStatusChanged.
 	publisher environmentPublisher
 	activity  activitysvc.Recorder
+	// limits bounds what CreateEnvironment accepts — see WithLimits.
+	limits Limits
 }
 
 // environmentPublisher is the minimal messaging.Publisher surface this
@@ -140,6 +142,7 @@ func New(repo environmentdom.Repository, aiAgentURL, aiAgentInternalKey string) 
 		aiAgentInternalKey: aiAgentInternalKey,
 		httpClient:         &http.Client{Timeout: aiAgentHTTPTimeout},
 		activity:           activitysvc.Discard,
+		limits:             DefaultLimits(),
 	}
 }
 
@@ -147,6 +150,12 @@ func New(repo environmentdom.Repository, aiAgentURL, aiAgentInternalKey string) 
 // persisted secret key, mirroring agentsvc.Service.WithEncryptor.
 func (s *Service) WithEncryptor(enc *secret.Encryptor) *Service {
 	s.encryptor = enc
+	return s
+}
+
+// WithLimits replaces DefaultLimits with the operator's configured bounds.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
 	return s
 }
 
@@ -321,23 +330,26 @@ func (s *Service) CreateEnvironment(ctx context.Context, projectID uuid.UUID, in
 		return nil, fmt.Errorf("encrypt environment secret key: %w", err)
 	}
 
-	cpuLimit := defaultCPULimit
-	if in.CPULimit != nil && *in.CPULimit != "" {
-		if err := validateCPULimit(*in.CPULimit); err != nil {
+	image := in.Image
+	if image != nil && *image == "" {
+		image = nil
+	}
+	if image != nil {
+		if err := s.limits.checkImage(*image); err != nil {
 			return nil, err
 		}
-		cpuLimit = *in.CPULimit
 	}
-	memoryLimit := defaultMemoryLimit
-	if in.MemoryLimit != nil && *in.MemoryLimit != "" {
-		if err := validateMemoryLimit(*in.MemoryLimit); err != nil {
-			return nil, err
-		}
-		memoryLimit = *in.MemoryLimit
+	cpuLimit, err := resolveQuantity(in.CPULimit, defaultCPULimit, s.limits.MaxCPU, validateCPULimit)
+	if err != nil {
+		return nil, err
 	}
-	diskLimitGB := defaultDiskLimitGB
-	if in.DiskLimitGB != nil && *in.DiskLimitGB > 0 {
-		diskLimitGB = *in.DiskLimitGB
+	memoryLimit, err := resolveQuantity(in.MemoryLimit, defaultMemoryLimit, s.limits.MaxMemory, validateMemoryLimit)
+	if err != nil {
+		return nil, err
+	}
+	diskLimitGB, err := s.limits.resolveDiskGB(in.DiskLimitGB)
+	if err != nil {
+		return nil, err
 	}
 
 	now := time.Now()
@@ -357,7 +369,7 @@ func (s *Service) CreateEnvironment(ctx context.Context, projectID uuid.UUID, in
 		// failure before then leaves this placeholder on an
 		// already-StatusError row, which is harmless.
 		Backend:            environmentdom.BackendDocker,
-		Image:              in.Image,
+		Image:              image,
 		CPULimit:           cpuLimit,
 		MemoryLimit:        memoryLimit,
 		DiskLimitGB:        diskLimitGB,

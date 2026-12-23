@@ -197,7 +197,9 @@ added.
 | `agentRunner.sandbox.namespace` | Namespace sandbox Jobs/Pods run in. Empty defaults to this release's own namespace — see the deployment guide's RBAC section before changing this | `""` |
 | `agentRunner.sandbox.podReadyTimeout` | Positive Go duration for Kubernetes Pod-IP startup, including node provisioning (`SANDBOX_POD_READY_TIMEOUT`); separate from HTTP readiness | `5m` |
 | `agentRunner.sandbox.cpuLimit` / `.memoryLimit` | Requests == limits on every sandbox Pod's primary container | `2` / `4Gi` |
-| `agentRunner.sandbox.imagePullSecrets` | Needed when `sandbox.image` is pulled from a private registry | `[]` |
+| `agentRunner.sandbox.imagePullSecrets` | Needed when `sandbox.image` is pulled from a private registry. Environments get them only for `sandbox.image` and `environments.allowedImages` | `[]` |
+| `agentRunner.sandbox.environments.allowedImages` | Custom images an environment may use (`repo/*`, a repository, or an exact reference). Empty allows any | `[]` |
+| `agentRunner.sandbox.environments.maxCpu` / `.maxMemory` / `.maxDiskGb` | Largest environment that can be created | `8` / `16Gi` / `100` |
 
 ### Gateway (Caddy reverse proxy)
 

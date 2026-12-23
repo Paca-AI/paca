@@ -917,6 +917,8 @@
 			"cpuLimitInvalid": "CPU 至少为 0.1(100m)。",
 			"memoryLimitInvalid": "内存至少为 256Mi。",
 			"diskLimitInvalid": "磁盘必须为正整数(GB)。",
+			"imageNotAllowed": "此部署仅允许使用经批准的容器镜像。",
+			"resourceLimitExceeded": "请求的 CPU、内存或磁盘超过了此部署允许的上限。",
 			"nameRequired": "请为环境命名。",
 			"createFailed": "创建环境失败，请重试。",
 			"cancel": "取消",
