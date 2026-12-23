@@ -427,3 +427,11 @@ func TestUpgradeMarketplacePlugin_FailedUpgradeRestoresPreviousFiles(t *testing.
 		})
 	}
 }
+
+func (f *fakePluginSvc) PendingConfigKeys(string, plugindom.PluginManifest, []string) []string {
+	return nil
+}
+
+func (f *fakePluginSvc) CheckPermissions(string, plugindom.PluginManifest, []string, []string) error {
+	return nil
+}

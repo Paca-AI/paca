@@ -2683,10 +2683,12 @@ func (r *Runtime) mayReadConfigKey(p plugindom.Plugin, key string) bool {
 	if !isAllowedConfigKey(key, p.Manifest.Backend) {
 		return false
 	}
-	if key != "ENCRYPTION_KEY" || slices.Contains(r.services.EncryptionKeyPlugins, p.Name) {
+	if key != plugindom.ConfigKeyEncryption ||
+		slices.Contains(p.GrantedConfigKeys, key) ||
+		slices.Contains(r.services.EncryptionKeyPlugins, p.Name) {
 		return true
 	}
-	r.log.Warn("paca.config_get: ENCRYPTION_KEY refused; add the plugin to PLUGINS_ENCRYPTION_KEY_ALLOWLIST if you trust it", "plugin", p.Name)
+	r.log.Warn("paca.config_get: ENCRYPTION_KEY refused; an administrator has not approved it for this plugin", "plugin", p.Name)
 	return false
 }
 

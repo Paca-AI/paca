@@ -6,6 +6,7 @@ import {
 	Database,
 	Download,
 	ExternalLink,
+	KeyRound,
 	LayoutTemplate,
 	Search,
 	Server,
@@ -17,6 +18,16 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { EntityAvatar } from "@/components/shared/entity-avatar";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +38,7 @@ import {
 	getApiErrorMessage,
 } from "@/lib/api-error";
 import {
+	approvePluginConfigKeys,
 	installMarketplacePlugin,
 	type MarketplacePlugin,
 	marketplacePluginsQueryOptions,
@@ -82,6 +94,21 @@ function resolveMutationErrorMessage(
 		getApiErrorMessage(err) ??
 		t("marketplace.card.errors.generic")
 	);
+}
+
+/** The keys an approval-required error asks for; empty for any other error. */
+function keysNeedingApproval(err: unknown): string[] {
+	if (getApiErrorCode(err) !== ApiErrorCode.PluginPermissionApprovalRequired) {
+		return [];
+	}
+	return getApiErrorDetails(err)?.config_keys?.split(",") ?? [];
+}
+
+/** What the administrator is being asked to approve, and what to do then. */
+interface ApprovalRequest {
+	pluginName: string;
+	keys: string[];
+	approve: () => void;
 }
 
 function matchesQuery(plugin: MarketplacePlugin, query: string): boolean {
@@ -150,6 +177,42 @@ function FeatureBadge({ icon, label }: FeatureBadgeProps) {
 	);
 }
 
+/** An installed plugin waiting for an administrator's approval. */
+function PendingKeysNotice({
+	pluginName,
+	keys,
+	disabled,
+	onApprove,
+}: {
+	/** Set when the notice does not sit on the plugin's own card. */
+	pluginName?: string;
+	keys: string[];
+	disabled: boolean;
+	onApprove: () => void;
+}) {
+	const { t } = useTranslation("plugins");
+	return (
+		<div
+			role="alert"
+			className="flex items-center gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-xs text-warning"
+		>
+			<KeyRound className="size-3.5 shrink-0" />
+			<span className="flex-1">
+				{pluginName ? <strong className="mr-1">{pluginName}</strong> : null}
+				{t("marketplace.card.permissions.pending", { keys: keys.join(", ") })}
+			</span>
+			<Button
+				size="sm"
+				variant="outline"
+				disabled={disabled}
+				onClick={onApprove}
+			>
+				{t("marketplace.card.permissions.approve")}
+			</Button>
+		</div>
+	);
+}
+
 function PluginCard({
 	plugin,
 	isInstalled,
@@ -159,9 +222,12 @@ function PluginCard({
 	installedVersion,
 	legacyPermissions,
 	errorMessage,
+	pendingKeys,
+	isApproving,
 	onInstall,
 	onUninstall,
 	onUpgrade,
+	onApprove,
 }: {
 	plugin: MarketplacePlugin;
 	isInstalled: boolean;
@@ -172,6 +238,10 @@ function PluginCard({
 	/** The installed package still declares requirePermissions. */
 	legacyPermissions?: boolean;
 	errorMessage?: string;
+	/** Keys the installed plugin asks for and nobody has approved. */
+	pendingKeys?: string[];
+	isApproving: boolean;
+	onApprove: () => void;
 	onInstall: (name: string) => void;
 	onUninstall: (name: string) => void;
 	onUpgrade: (pluginName: string) => void;
@@ -260,6 +330,21 @@ function PluginCard({
 					<AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
 					<span>{t("marketplace.card.legacyPermissions.description")}</span>
 				</div>
+			) : null}
+
+			{pendingKeys?.length ? (
+				<PendingKeysNotice
+					keys={pendingKeys}
+					disabled={isApproving}
+					onApprove={onApprove}
+				/>
+			) : plugin.requested_config_keys?.length ? (
+				<p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+					<KeyRound className="size-3.5 shrink-0" />
+					{t("marketplace.card.permissions.requests", {
+						keys: plugin.requested_config_keys.join(", "),
+					})}
+				</p>
 			) : null}
 
 			<div className="rounded-md bg-muted/40 px-3 py-2">
@@ -405,6 +490,8 @@ export function PluginMarketplacePanel() {
 		new Map(),
 	);
 
+	const [approval, setApproval] = useState<ApprovalRequest | null>(null);
+
 	const installMutation = useMutation({
 		mutationFn: installMarketplacePlugin,
 		onMutate: (variables) => {
@@ -424,6 +511,20 @@ export function PluginMarketplacePanel() {
 			});
 		},
 		onError: (err, variables) => {
+			// The catalog may not list what the downloaded plugin asks for.
+			const keys = keysNeedingApproval(err);
+			if (keys.length) {
+				setApproval({
+					pluginName: variables.name,
+					keys,
+					approve: () =>
+						installMutation.mutate({
+							...variables,
+							approved_config_keys: keys,
+						}),
+				});
+				return;
+			}
 			const message = resolveMutationErrorMessage(err, t);
 			setInstallErrors((prev) => new Map(prev).set(variables.name, message));
 		},
@@ -457,7 +558,7 @@ export function PluginMarketplacePanel() {
 
 	const upgradeMutation = useMutation({
 		mutationFn: upgradePlugin,
-		onMutate: (pluginId) => {
+		onMutate: ({ pluginId }) => {
 			setUpgradingIds((prev) => new Set(prev).add(pluginId));
 			setUpgradeErrors((prev) => {
 				if (!prev.has(pluginId)) return prev;
@@ -466,14 +567,29 @@ export function PluginMarketplacePanel() {
 				return next;
 			});
 		},
-		onSettled: (_data, _error, pluginId) => {
+		onSettled: (_data, _error, { pluginId }) => {
 			setUpgradingIds((prev) => {
 				const next = new Set(prev);
 				next.delete(pluginId);
 				return next;
 			});
 		},
-		onError: (err, pluginId) => {
+		onError: (err, variables) => {
+			const { pluginId } = variables;
+			const keys = keysNeedingApproval(err);
+			if (keys.length) {
+				setApproval({
+					pluginName:
+						installed.find((p) => p.id === pluginId)?.name ?? pluginId,
+					keys,
+					approve: () =>
+						upgradeMutation.mutate({
+							pluginId,
+							approved_config_keys: keys,
+						}),
+				});
+				return;
+			}
 			const message = resolveMutationErrorMessage(err, t);
 			setUpgradeErrors((prev) => new Map(prev).set(pluginId, message));
 		},
@@ -481,6 +597,32 @@ export function PluginMarketplacePanel() {
 			await qc.invalidateQueries({ queryKey: ["plugins"] });
 		},
 	});
+
+	const approveMutation = useMutation({
+		mutationFn: approvePluginConfigKeys,
+		onError: (err, { pluginId }) => {
+			const message = resolveMutationErrorMessage(err, t);
+			setUpgradeErrors((prev) => new Map(prev).set(pluginId, message));
+		},
+		onSuccess: async () => {
+			await qc.invalidateQueries({ queryKey: ["plugins"] });
+		},
+	});
+
+	const askToApprove = (pluginId: string, name: string, keys: string[]) =>
+		setApproval({
+			pluginName: name,
+			keys,
+			approve: () =>
+				approveMutation.mutate({ pluginId, approved_config_keys: keys }),
+		});
+
+	// Plugins the catalog does not list have no card to be approved from.
+	const unlisted = installed.filter(
+		(p) =>
+			p.pending_config_keys?.length &&
+			!marketplace.some((m) => m.name === p.name),
+	);
 
 	if (isLoading) {
 		return (
@@ -501,6 +643,18 @@ export function PluginMarketplacePanel() {
 					className="pl-9"
 				/>
 			</div>
+
+			{unlisted.map((p) => (
+				<PendingKeysNotice
+					key={p.id}
+					pluginName={p.name}
+					keys={p.pending_config_keys ?? []}
+					disabled={approveMutation.isPending}
+					onApprove={() =>
+						askToApprove(p.id, p.name, p.pending_config_keys ?? [])
+					}
+				/>
+			))}
 
 			{filtered.length === 0 ? (
 				<div className="text-sm text-muted-foreground py-6">
@@ -526,22 +680,80 @@ export function PluginMarketplacePanel() {
 									installErrors.get(plugin.name) ??
 									(pluginId ? upgradeErrors.get(pluginId) : undefined)
 								}
-								onInstall={(name) =>
-									installMutation.mutate({ name, enabled: true })
+								pendingKeys={
+									installedByName.get(plugin.name)?.pending_config_keys
 								}
+								isApproving={approveMutation.isPending}
+								onApprove={() => {
+									const keys = installedByName.get(
+										plugin.name,
+									)?.pending_config_keys;
+									if (pluginId && keys) {
+										askToApprove(pluginId, plugin.name, keys);
+									}
+								}}
+								onInstall={(name) => {
+									const install = { name, enabled: true };
+									const keys = plugin.requested_config_keys;
+									if (!keys?.length) {
+										installMutation.mutate(install);
+										return;
+									}
+									setApproval({
+										pluginName: name,
+										keys,
+										approve: () =>
+											installMutation.mutate({
+												...install,
+												approved_config_keys: keys,
+											}),
+									});
+								}}
 								onUninstall={() => {
 									if (!pluginId) return;
 									uninstallMutation.mutate(pluginId);
 								}}
 								onUpgrade={() => {
 									if (!pluginId) return;
-									upgradeMutation.mutate(pluginId);
+									upgradeMutation.mutate({ pluginId });
 								}}
 							/>
 						);
 					})}
 				</div>
 			)}
+
+			<AlertDialog
+				open={approval !== null}
+				onOpenChange={(open) => !open && setApproval(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{t("marketplace.card.permissions.dialogTitle")}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{t("marketplace.card.permissions.dialogDescription", {
+								plugin: approval?.pluginName,
+								keys: approval?.keys.join(", "),
+							})}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>
+							{t("marketplace.card.permissions.cancel")}
+						</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() => {
+								approval?.approve();
+								setApproval(null);
+							}}
+						>
+							{t("marketplace.card.permissions.confirm")}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 }

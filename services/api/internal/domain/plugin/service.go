@@ -12,6 +12,8 @@ type InstallInput struct {
 	Version  string
 	Manifest PluginManifest
 	Enabled  bool
+	// ApprovedConfigKeys are the restricted keys the administrator approves.
+	ApprovedConfigKeys []string
 }
 
 // UpdateInput is the input for patching an existing plugin registration.
@@ -20,6 +22,11 @@ type UpdateInput struct {
 	Version  *string
 	Manifest *PluginManifest
 	Enabled  *bool
+	// ApprovedConfigKeys are the restricted keys the administrator approves.
+	ApprovedConfigKeys []string
+	// RestoreGrantedKeys puts back an earlier grant when an update is rolled
+	// back; no approval is checked. It is never taken from a request.
+	RestoreGrantedKeys *[]string
 }
 
 // UpdateExtensionSettingInput is the input for upserting a system-wide
@@ -49,6 +56,16 @@ type Service interface {
 	// this explicitly and early, before any of those side effects, so an
 	// incompatible upgrade never becomes live even briefly.
 	CheckHostCompatibility(manifest PluginManifest) error
+
+	// PendingConfigKeys returns the restricted keys the plugin's manifest asks
+	// for that nobody has approved yet.
+	PendingConfigKeys(name string, manifest PluginManifest, granted []string) []string
+
+	// CheckPermissions fails when the manifest asks for a restricted key that
+	// is neither granted already nor among approved. Like
+	// CheckHostCompatibility it persists nothing, so callers can refuse before
+	// any side effect.
+	CheckPermissions(name string, manifest PluginManifest, granted, approved []string) error
 
 	// DeletePlugin removes a plugin from the registry.
 	DeletePlugin(ctx context.Context, id uuid.UUID) error

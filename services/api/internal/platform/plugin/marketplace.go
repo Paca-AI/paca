@@ -36,6 +36,10 @@ type MarketplacePlugin struct {
 	AvatarURL     string                    `json:"avatar_url,omitempty"`
 	RepositoryURL string                    `json:"repository_url,omitempty"`
 	Artifacts     MarketplacePluginArtifact `json:"artifacts"`
+	// RequestedConfigKeys lists the restricted config keys the plugin asks
+	// for, so they can be shown before installing. The downloaded manifest,
+	// not this list, decides what needs approval.
+	RequestedConfigKeys []string `json:"requested_config_keys,omitempty"`
 }
 
 // MarketplacePluginArtifact contains downloadable plugin package URLs.

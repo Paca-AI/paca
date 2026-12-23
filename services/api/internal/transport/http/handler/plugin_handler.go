@@ -123,6 +123,7 @@ func (h *PluginHandler) ListPlugins(w http.ResponseWriter, r *http.Request) {
 	items := make([]dto.PluginResponse, 0, len(plugins))
 	for _, p := range plugins {
 		item := dto.PluginResponseFromEntityWithSettings(p, settingsByPlugin[p.ID])
+		item.PendingConfigKeys = h.svc.PendingConfigKeys(p.Name, p.Manifest, p.GrantedConfigKeys)
 		item.LegacyPermissions = p.Manifest.Backend != nil && h.runtime.UsesLegacyPermissions(r.Context(), p.Name)
 		items = append(items, item)
 	}
@@ -149,6 +150,8 @@ func (h *PluginHandler) InstallPlugin(w http.ResponseWriter, r *http.Request) {
 		Version:  req.Version,
 		Manifest: req.Manifest,
 		Enabled:  req.Enabled,
+
+		ApprovedConfigKeys: req.ApprovedConfigKeys,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -245,7 +248,13 @@ func (h *PluginHandler) InstallMarketplacePlugin(w http.ResponseWriter, r *http.
 		return
 	}
 
-	manifest, err := h.installer.Install(r.Context(), *entry, h.svc.CheckHostCompatibility)
+	// Both checks run before any file is written.
+	manifest, err := h.installer.Install(r.Context(), *entry, func(m plugindom.PluginManifest) error {
+		if err := h.svc.CheckHostCompatibility(m); err != nil {
+			return err
+		}
+		return h.svc.CheckPermissions(entry.Name, m, nil, req.ApprovedConfigKeys)
+	})
 	if err != nil {
 		presenter.Error(w, r, installArtifactsError(err))
 		return
@@ -272,6 +281,8 @@ func (h *PluginHandler) InstallMarketplacePlugin(w http.ResponseWriter, r *http.
 		Version:  entry.Version,
 		Manifest: manifest,
 		Enabled:  enabled,
+
+		ApprovedConfigKeys: req.ApprovedConfigKeys,
 	})
 	if err != nil {
 		if h.isRegistered(r, pluginName) {
@@ -351,6 +362,8 @@ func (h *PluginHandler) UpdatePlugin(w http.ResponseWriter, r *http.Request) {
 		Version:  req.Version,
 		Manifest: req.Manifest,
 		Enabled:  req.Enabled,
+
+		ApprovedConfigKeys: req.ApprovedConfigKeys,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -362,6 +375,8 @@ func (h *PluginHandler) UpdatePlugin(w http.ResponseWriter, r *http.Request) {
 			Version:  &previous.Version,
 			Manifest: &previous.Manifest,
 			Enabled:  &previous.Enabled,
+
+			RestoreGrantedKeys: &previous.GrantedConfigKeys,
 		}); rollbackErr != nil {
 			slog.Error("plugin update: failed to roll back DB record", "name", previous.Name, "reason", reason, "error", rollbackErr)
 		}
@@ -413,6 +428,13 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 	id, err := parsePluginID(r)
 	if err != nil {
 		presenter.Error(w, r, err)
+		return
+	}
+
+	// The body is optional: only an upgrade that asks for more needs one.
+	var req dto.UpgradeMarketplacePluginRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
 		return
 	}
 
@@ -510,7 +532,7 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 			)
 			return versionMismatchErr
 		}
-		return nil
+		return h.svc.CheckPermissions(installed.Name, m, installed.GrantedConfigKeys, req.ApprovedConfigKeys)
 	}
 	manifest, err := h.installer.Install(r.Context(), *entry, checkManifest)
 	if err != nil {
@@ -566,6 +588,7 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 	runtimePlugin := *current
 	runtimePlugin.Version = newVersion
 	runtimePlugin.Manifest = manifest
+	runtimePlugin.GrantedConfigKeys, _ = manifest.ResolveConfigKeys(current.GrantedConfigKeys, req.ApprovedConfigKeys)
 	if runtimePlugin.Enabled && h.runtime != nil {
 		if err := h.runtime.Load(r.Context(), runtimePlugin); err != nil {
 			restoreArtifacts("runtime reload failure")
@@ -580,6 +603,8 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 	updated, err := h.svc.UpdatePlugin(r.Context(), id, plugindom.UpdateInput{
 		Version:  &newVersion,
 		Manifest: &manifest,
+
+		ApprovedConfigKeys: req.ApprovedConfigKeys,
 	})
 	if err != nil {
 		restoreArtifacts("db update failure")

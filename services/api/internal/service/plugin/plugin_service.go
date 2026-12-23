@@ -4,6 +4,8 @@ package pluginsvc
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,6 +27,7 @@ type Service struct {
 	repo        plugindom.Repository
 	hostVersion string
 	actions     ActionRegistry
+	preapproved []string
 }
 
 // New creates a Service wired to the given repository.
@@ -39,6 +42,38 @@ func New(repo plugindom.Repository) *Service {
 func (s *Service) WithHostVersion(v string) *Service {
 	s.hostVersion = v
 	return s
+}
+
+// WithPreapprovedPlugins names the plugins the operator lets read restricted
+// config keys without an administrator's approval.
+func (s *Service) WithPreapprovedPlugins(names []string) *Service {
+	s.preapproved = names
+	return s
+}
+
+// PendingConfigKeys returns the restricted keys still waiting for approval.
+func (s *Service) PendingConfigKeys(name string, manifest plugindom.PluginManifest, granted []string) []string {
+	if slices.Contains(s.preapproved, name) {
+		return nil
+	}
+	_, pending := manifest.ResolveConfigKeys(granted, nil)
+	return pending
+}
+
+// CheckPermissions refuses a manifest that asks for a restricted key nobody has
+// approved.
+func (s *Service) CheckPermissions(name string, manifest plugindom.PluginManifest, granted, approved []string) error {
+	if slices.Contains(s.preapproved, name) {
+		return nil
+	}
+	_, pending := manifest.ResolveConfigKeys(granted, approved)
+	if len(pending) == 0 {
+		return nil
+	}
+	keys := strings.Join(pending, ",")
+	return apierr.NewWithDetails(apierr.CodePluginPermissionApprovalRequired,
+		"an administrator must approve this plugin's access to "+keys,
+		map[string]string{"plugin_id": name, "config_keys": keys})
 }
 
 // WithActionRegistry keeps reg in step with install, update and delete (and
@@ -106,6 +141,10 @@ func (s *Service) InstallPlugin(ctx context.Context, input plugindom.InstallInpu
 	if err := s.CheckHostCompatibility(input.Manifest); err != nil {
 		return nil, err
 	}
+	if err := s.CheckPermissions(input.Name, input.Manifest, nil, input.ApprovedConfigKeys); err != nil {
+		return nil, err
+	}
+	grant, _ := input.Manifest.ResolveConfigKeys(nil, input.ApprovedConfigKeys)
 	now := time.Now()
 	p := &plugindom.Plugin{
 		ID:          uuid.New(),
@@ -115,6 +154,8 @@ func (s *Service) InstallPlugin(ctx context.Context, input plugindom.InstallInpu
 		Enabled:     input.Enabled,
 		InstalledAt: now,
 		UpdatedAt:   now,
+
+		GrantedConfigKeys: grant,
 	}
 	if s.actions != nil {
 		if err := s.actions.SetPluginActions(p.ID.String(), input.Manifest.Actions()); err != nil {
@@ -138,6 +179,19 @@ func (s *Service) UpdatePlugin(ctx context.Context, id uuid.UUID, input plugindo
 	}
 	if input.Version != nil {
 		p.Version = *input.Version
+	}
+	switch {
+	case input.RestoreGrantedKeys != nil:
+		p.GrantedConfigKeys = *input.RestoreGrantedKeys
+	case input.Manifest != nil || input.ApprovedConfigKeys != nil:
+		manifest := p.Manifest
+		if input.Manifest != nil {
+			manifest = *input.Manifest
+		}
+		if err := s.CheckPermissions(p.Name, manifest, p.GrantedConfigKeys, input.ApprovedConfigKeys); err != nil {
+			return nil, err
+		}
+		p.GrantedConfigKeys, _ = manifest.ResolveConfigKeys(p.GrantedConfigKeys, input.ApprovedConfigKeys)
 	}
 	if input.Manifest != nil {
 		if err := input.Manifest.Validate(); err != nil {

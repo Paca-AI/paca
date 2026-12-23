@@ -91,6 +91,21 @@ Feature: Plugin settings
       And the "Time Logging" card should offer an "Upgrade to 1.2.0" button
 
   @authenticated
+  Rule: A plugin gets the encryption key only when an administrator allows it
+
+    Background:
+      Given the marketplace lists "Time Logging" as requesting "ENCRYPTION_KEY"
+      And the user clicks "Install" on the "Time Logging" card
+
+    Scenario: Cancelling the request installs nothing
+      When the user clicks "Cancel" in the approval dialog
+      Then no install request should be sent
+
+    Scenario: Allowing the request installs with the approved key
+      When the user clicks "Allow" in the approval dialog
+      Then the install request should approve "ENCRYPTION_KEY"
+
+  @authenticated
   Rule: Extension Point Layout tab
 
     Background:

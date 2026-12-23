@@ -92,6 +92,10 @@ export interface Plugin {
 	 *  middleware; reinstalling or upgrading that build is rejected until the
 	 *  author publishes one that uses requireActions. */
 	legacy_permissions?: boolean;
+	/** Restricted config keys an administrator has approved. */
+	granted_config_keys?: string[];
+	/** Restricted config keys the plugin asks for and does not have. */
+	pending_config_keys?: string[];
 	installed_at: string;
 	updated_at: string;
 }
@@ -134,6 +138,8 @@ export interface MarketplacePlugin {
 	avatar_url?: string;
 	repository_url?: string;
 	artifacts: MarketplacePluginArtifacts;
+	/** Restricted config keys the plugin asks an administrator to approve. */
+	requested_config_keys?: string[];
 }
 
 export async function listMarketplacePlugins(): Promise<MarketplacePlugin[]> {
@@ -146,6 +152,7 @@ export async function listMarketplacePlugins(): Promise<MarketplacePlugin[]> {
 export async function installMarketplacePlugin(payload: {
 	name: string;
 	enabled?: boolean;
+	approved_config_keys?: string[];
 }): Promise<Plugin> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Plugin>>(
 		"/admin/plugins/marketplace/install",
@@ -158,9 +165,26 @@ export async function uninstallPlugin(pluginId: string): Promise<void> {
 	await apiClient.instance.delete(`/admin/plugins/${pluginId}`);
 }
 
-export async function upgradePlugin(pluginId: string): Promise<Plugin> {
+export async function upgradePlugin(payload: {
+	pluginId: string;
+	approved_config_keys?: string[];
+}): Promise<Plugin> {
+	const { pluginId, ...body } = payload;
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Plugin>>(
 		`/admin/plugins/${pluginId}/upgrade`,
+		body,
+	);
+	return data.data;
+}
+
+export async function approvePluginConfigKeys(payload: {
+	pluginId: string;
+	approved_config_keys: string[];
+}): Promise<Plugin> {
+	const { pluginId, ...body } = payload;
+	const { data } = await apiClient.instance.patch<SuccessEnvelope<Plugin>>(
+		`/admin/plugins/${pluginId}`,
+		body,
 	);
 	return data.data;
 }

@@ -27,6 +27,9 @@ type Plugin struct {
 	Enabled     bool
 	InstalledAt time.Time
 	UpdatedAt   time.Time
+	// GrantedConfigKeys are the restricted config keys an administrator has
+	// approved for this plugin (see PluginManifest.RestrictedConfigKeys).
+	GrantedConfigKeys []string
 }
 
 // PluginManifest is the structured content of a plugin's plugin.json file.

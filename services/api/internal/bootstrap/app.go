@@ -542,7 +542,7 @@ func New(cfg *config.Config) (*App, error) {
 	installerHTTPClient := &http.Client{Timeout: cfg.Plugins.MarketplaceTimeout}
 	pluginInstaller := pluginrt.NewInstaller(pluginStore, installerHTTPClient, log)
 
-	pluginService := pluginsvc.New(pluginRepo).WithHostVersion(cfg.Release.Version).WithActionRegistry(authorizer.Registry())
+	pluginService := pluginsvc.New(pluginRepo).WithPreapprovedPlugins(cfg.Plugins.EncryptionKeyPlugins).WithHostVersion(cfg.Release.Version).WithActionRegistry(authorizer.Registry())
 
 	// Make the actions installed plugins declare known to role validation
 	// (a clash between two plugins is logged; the rest are still registered).
