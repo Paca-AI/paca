@@ -345,6 +345,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		DocFile:     handler.NewDocFileHandler(attachmentService),
 		File:        fileHandler,
 		FileAreas:   fileRepo,
+		DocTrees:    fileRepo,
 		APIKey:      handler.NewAPIKeyHandler(apiKeyService),
 		Automation:  handler.NewAutomationHandler(automationService),
 		ConfigBundle: handler.NewConfigBundleHandler(configbundlesvc.New(agentRepo).

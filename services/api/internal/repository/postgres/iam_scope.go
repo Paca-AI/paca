@@ -59,9 +59,9 @@ var (
 		"doc.folder_id": {scalar: "documents.folder_id"},
 		// The folder plus every ancestor; UNION ends a corrupt parent cycle.
 		"doc.ancestor_folder_ids": {multi: `ARRAY(WITH RECURSIVE anc(id, parent_id) AS (
-				SELECT f.id, f.parent_id FROM doc_folders f WHERE f.id = documents.folder_id
+				SELECT f.id, f.parent_id FROM ` + docFolderNodesSQL + ` f WHERE f.id = documents.folder_id
 			  UNION
-				SELECT f.id, f.parent_id FROM doc_folders f JOIN anc a ON f.id = a.parent_id
+				SELECT f.id, f.parent_id FROM ` + docFolderNodesSQL + ` f JOIN anc a ON f.id = a.parent_id
 			) SELECT id::text FROM anc)`},
 	}
 	agentScopeColumns = scopeColumns{

@@ -764,6 +764,7 @@ func New(cfg *config.Config) (*App, error) {
 		DocFile:            handler.NewDocFileHandler(attachmentService),
 		File:               handler.NewFileHandler(fileService, projectService, authorizer).WithListScoper(authorizer),
 		FileAreas:          fileRepo,
+		DocTrees:           fileRepo,
 		Notification:       handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
 		Push:               handler.NewPushHandler(pushService),
 		NotificationHealth: handler.NewNotificationHealthHandler(notificationhealthsvc.New(notificationRepo, worker.NewStreamInspector(redisClient))),
