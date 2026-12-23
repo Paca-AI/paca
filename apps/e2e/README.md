@@ -160,7 +160,7 @@ Playwright-BDD adapter is wired in.
 | `mcp/` | `remote-mcp`, `remote-mcp-oauth` |
 | `profile/` | `profile`, `api-keys` |
 | `projects/` | `agents`, `automation`, `conversations`, `custom-fields`, `environments`, `import-jira`, `interaction-sidebar`, `interaction-views`, `management`, `roles`, `sprint-lifecycle`, `task-detail`, `task-statuses`, `task-types`, `timeline`, `view-settings`, `view-settings-fields` |
-| `realtime/` | `event-authorization`, `iam-changes`, `token-lifecycle`, `live-updates-ui`, `sync-protocol` |
+| `realtime/` | `event-authorization`, `iam-changes`, `token-lifecycle`, `live-updates-ui`, `sync-protocol`, `notification-plugin-events` |
 | `security/` | `login` |
 | `session/` | `management` |
 | `ui/` | `sidebar`, `navigate-while-loading` |
@@ -198,6 +198,13 @@ port-forward flows for environments are intentionally out of scope.
 
 Specs that need a user with limited permissions create one through the admin
 API (`tests/helpers/e2e-api.ts`) and sign in with an empty `storageState`.
+
+### Plugin notification events
+
+`tests/realtime/notification-plugin-events.spec.ts` reads the plugin stream with
+`docker exec paca-e2e-valkey-1 valkey-cli` and skips itself when that is not
+available. Set `E2E_VALKEY_CONTAINER` when the stack runs under another compose
+project name.
 
 ## Plugin specs
 

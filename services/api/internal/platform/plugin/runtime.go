@@ -1448,14 +1448,16 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 var coreSensitiveFields = map[string][]string{
 	"users":                       {"password_hash"},
 	"api_keys":                    {"key_hash"},
-	"agents":                      {"llm_api_key_secret", "acp_bridge_token_hash"},
+	"agents":                      {"llm_api_key_secret", "cli_api_key_secret", "acp_bridge_token_hash", "mcp_api_key_hash"},
 	"agent_mcp_servers":           {"env", "headers"},
 	"agent_environment_variables": {"encrypted_value"},
 	"automation_webhook_tokens":   {"token_hash"},
+	"environments":                {"secret_key_encrypted"},
 	"oauth_clients":               {"secret_hash"},
 	"oauth_tokens":                {"signature", "session_data", "form_data"},
 	"oidc_providers":              {"client_secret"},
 	"password_set_tokens":         {"token_hash"},
+	"projects":                    {"jev_api_key_secret"},
 	"push_vapid_keys":             {"private_key"},
 	"user_mfa":                    {"secret_enc"},
 }

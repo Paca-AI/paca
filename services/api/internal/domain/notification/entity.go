@@ -197,6 +197,13 @@ type NotifyQuestionInput struct {
 	AgentID uuid.UUID
 	// RecipientAccountID is the conversation's owner.
 	RecipientAccountID uuid.UUID
+	// AgentName, ConversationTitle and Question describe the question in the
+	// plugin event. Each may be empty: the agent can't be loaded, the
+	// conversation is not titled yet, or the question can't be read from the
+	// agent's event.
+	AgentName         string
+	ConversationTitle string
+	Question          string
 }
 
 // NotifyMentionedInput carries data for a mention notification.
