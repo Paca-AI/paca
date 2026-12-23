@@ -40,6 +40,13 @@ All host functions are imported from the `paca` module namespace.
 
 Plugins **cannot** issue arbitrary SQL. They use typed query builders exposed by the SDK, which map to pre-approved query templates validated by the host bridge.
 
+A query that reads a table with sensitive columns the plugin has not requested (`users.password_hash`, or another plugin's `sensitiveFields`) gets those columns back as `***`, and is rejected unless each value keeps its column name:
+
+- A sensitive column or `*` may only be a plain item of the outermost `SELECT` (`AS` may rename a column).
+- A qualified name must be a column: `u.username` is allowed, `u.to_jsonb` is not, as PostgreSQL reads it as `to_jsonb(u)`.
+- The table or its alias cannot be used as a whole row (`to_jsonb(u)`, `SELECT u`).
+- `WITH`, `UNION`, `INTERSECT`, `EXCEPT`, `TABLE`, `NATURAL JOIN`, subqueries other than `IN`/`EXISTS`/`ANY`/`ALL`/`SOME` operands, column alias lists and aliases on parenthesized joins are not allowed.
+
 #### Plugin-Owned Storage
 
 Each plugin gets a dedicated namespace in the database (`plugin_data_{pluginId}`) for its own tables. Schema migrations for plugin-owned tables are declared in the plugin manifest and run by the host during plugin installation/upgrade using a restricted migration runner.
