@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "This user no longer exists.",
 				"forbidden": "You don't have permission to delete this user.",
+				"lastFullAccess": "This is the last user with full access, so they can't be deleted. Give another user full access first.",
 				"internalError": "Something went wrong. Please try again.",
 				"generic": "Something went wrong."
 			}

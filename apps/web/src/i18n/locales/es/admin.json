@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "Este usuario ya no existe.",
 				"forbidden": "No tienes permiso para eliminar a este usuario.",
+				"lastFullAccess": "Este es el último usuario con acceso total, así que no se puede eliminar. Primero da acceso total a otro usuario.",
 				"internalError": "Algo salió mal. Inténtalo de nuevo.",
 				"generic": "Algo salió mal."
 			}
