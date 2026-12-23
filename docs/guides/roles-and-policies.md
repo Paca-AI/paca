@@ -74,7 +74,7 @@ Unknown fields are rejected.
 | `plugins` | `read` `write` | Plugins |
 | _plugin namespace_ | defined by each plugin | See [Plugin actions](#plugin-actions) |
 
-`roles:write`, `roles:assign`, `settings.sso:write` and `settings.security:write` are **root-equivalent**: whoever holds one can give themselves everything. Grant them only to people you would trust as `SUPER_ADMIN`. The exception is `roles:assign` when you scope it with resources to specific roles: see [Let people assign roles](#let-people-assign-roles-rolesassign). The live list is always `GET /roles/actions`, which is also what the JSON editor autocompletes.
+`roles:write`, `roles:assign`, `settings.sso:write` and `settings.security:write` are **root-equivalent**: whoever holds one can give themselves everything. Grant them only to people you would trust as `SUPER_ADMIN`. Limiting `roles:write` to certain roles does not help, because an editable role can be rewritten to grant everything. The exception is `roles:assign` when you scope it with resources to specific roles: see [Let people assign roles](#let-people-assign-roles-rolesassign). The live list is always `GET /roles/actions`, which is also what the JSON editor autocompletes.
 
 ### Resources
 
@@ -165,7 +165,7 @@ The dialog tells you why ("It has a Deny statement.", and so on) and nothing is 
 
 `roles:assign` works like AWS IAM `iam:PassRole`. The **resource** of the statement says *which roles* the holder may attach or detach, and nothing else about the role is checked: you do not need to hold the permissions the role grants. Every role a request adds or removes must be allowed; roles that stay as they are need no permission. The project `Admin` role (`*` on `project/<id>/*`) can therefore assign any role inside its project. Because the grant can hand out anything it names, `roles:assign` on `*` is root-equivalent: scope it.
 
-Saving a role (create, edit, or make it the default) needs only `roles:write`; like assigning, it does not check that you hold what the role grants, so `roles:write` is root-equivalent: give it only to people you would trust with full access. A project's own role must name only that project (else `422 ROLE_POLICY_INVALID`). You cannot remove the last platform-wide full-access (`*` on `*`) assignment: the change fails with *This would leave nobody with full access.*
+Saving a role (create, edit, or make it the default) needs only `roles:write`; like assigning, it does not check that you hold what the role grants, so `roles:write` is root-equivalent: give it only to people you would trust with full access. A project's own role must name only that project (else `422 ROLE_POLICY_INVALID`), so `roles:write` on a project's roles gives full control of that project and nothing outside it. You cannot remove the last platform-wide full-access (`*` on `*`) assignment: the change fails with *This would leave nobody with full access.*
 
 New users and new global agents get the **default role**. Administration, Global Roles, "Set as default role" changes which role it is; the default role cannot be deleted.
 

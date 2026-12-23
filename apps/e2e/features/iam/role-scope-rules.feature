@@ -5,8 +5,8 @@ Feature: Where a role lives decides where it can be used
   is a project template that attaches per project only. New projects start with
   Admin, Editor and Viewer. Built-in roles can be edited but not deleted, the
   default role cannot be deleted, the last full-access holder stays, role names
-  follow a few rules, and a role can only be saved by someone who already holds
-  what it grants (no privilege escalation).
+  follow a few rules, and saving a role needs only roles:write in its scope,
+  whatever the role grants.
 
   These are server rules with exact status and error codes, so the scenarios
   run over the API.
@@ -132,24 +132,20 @@ Feature: Where a role lives decides where it can be used
     Scenario: A condition key tied to another kind of resource is refused
       Then using "task.sprint_id" on a document statement answers 422 ROLE_POLICY_INVALID
 
-  Rule: No privilege escalation when defining roles
+  Rule: Saving a role needs only roles:write in its scope
 
     Background:
       Given the user already has a stored authenticated admin session
 
-    Scenario: A workspace role can only be saved when its author holds what it grants
+    Scenario: A workspace role author is not bounded by what they hold themselves
       Given an author holding roles:write and users:read
-      Then they can create and update a role granting users:read
-      But granting users:write, "*", roles:assign or users:read on "*" answers 403 FORBIDDEN
-      And a Deny-only role is always accepted
+      Then they can create and update roles granting more than they hold
 
-    Scenario: A Deny of the author overlapping the grant makes it ungrantable
-      Given an author whose own Deny covers one user
-      Then granting users:read on "user/*" answers 403
-      But granting it on an unrelated user resource answers 201
+    Scenario: Without roles:write on the role, saving a role is refused
+      Given an account holding only roles:read
+      Then creating a workspace role answers 403
 
-    Scenario: Inside a project the same guard applies to project roles
-      Given a project member holding roles:write, tasks:read and a conditional docs:read
-      Then they can create a role with tasks:read and a Deny-only role
-      But tasks:write, agents:read and an unconditional docs:read answer 403
-      And a project Admin can create any role inside the project
+    Scenario: Inside a project, project roles need only roles:write on the project's roles
+      Given a project member holding roles:write and tasks:read
+      Then they can create project roles granting more than they hold
+      But a role naming resources outside the project answers 422 ROLE_POLICY_INVALID

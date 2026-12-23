@@ -134,7 +134,7 @@ Neither saving a role (create, edit, make it the default) nor attaching one asks
 
 Some actions let their holder give themselves everything, so holding one is holding `*`:
 
-- `roles:write`: define or edit any role, and choose the default (new accounts start with it);
+- `roles:write`: define or edit any role, and choose the default (new accounts start with it). Narrowing its resources to certain platform roles does not contain it: whoever may edit a role can write `*` on `*` into it, and gets everything if they hold that role. Only [project-owned roles](#role-attachments) are bounded, to their project, so on those it is full control of that project;
 - `roles:assign`: attach or detach roles, their own account included. It works like AWS IAM `iam:PassRole`: the *resource* of the statement says which roles the holder may hand out, so on `*` (or `role/*`) it is root-equivalent, while scoped to one role id it is not (see [Assigning roles](#assigning-roles-rolesassign));
 - `settings.security:write`: set the login policy or reset an account's MFA / IP allow-list, which removes the protection on that account (checked on `sso`);
 - `settings.sso:write`: configure an SSO provider that links accounts by email and sign in as anyone (see [SSO](../guides/sso-oidc.md));
