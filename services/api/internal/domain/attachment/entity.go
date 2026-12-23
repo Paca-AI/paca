@@ -44,8 +44,11 @@ type File struct {
 	UpdatedAt time.Time
 }
 
-// TaskAttachment is the join record that links a confirmed File to a Task.
+// TaskAttachment is a File of a Task: one in the task's folder, or an annotation
+// screenshot linked to the task.
 type TaskAttachment struct {
+	// ID is the id of the task_attachments row when there is one (uploads from
+	// before the folder became the source, and screenshots), else the file's id.
 	ID        uuid.UUID
 	TaskID    uuid.UUID
 	FileID    uuid.UUID

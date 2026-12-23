@@ -56,7 +56,7 @@ func (r *fakeRepo) DeleteFile(_ context.Context, _ uuid.UUID) error { return nil
 func (r *fakeRepo) ListTaskAttachments(_ context.Context, _ uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	return nil, false, 0, nil
 }
-func (r *fakeRepo) FindTaskAttachmentByID(_ context.Context, id uuid.UUID) (*attachmentdom.TaskAttachment, error) {
+func (r *fakeRepo) FindTaskAttachment(_ context.Context, _, id uuid.UUID) (*attachmentdom.TaskAttachment, error) {
 	a, ok := r.attachments[id]
 	if !ok {
 		return nil, attachmentdom.ErrAttachmentNotFound
@@ -67,7 +67,7 @@ func (r *fakeRepo) CreateTaskAttachment(_ context.Context, a *attachmentdom.Task
 	r.attachments[a.ID] = a
 	return nil
 }
-func (r *fakeRepo) DeleteTaskAttachment(_ context.Context, id uuid.UUID) error {
+func (r *fakeRepo) DeleteTaskAttachment(_ context.Context, _, id uuid.UUID) error {
 	delete(r.attachments, id)
 	return nil
 }
@@ -232,9 +232,8 @@ func TestCompleteUpload_RejectsFileFromOtherOwner(t *testing.T) {
 			svc := New(repo, fakeTaskChecker{}, fakeDocChecker{}, &fakeStore{}, "test-bucket")
 
 			_, err := svc.CompleteUpload(context.Background(), uuid.New(), attachmentdom.CompleteUploadInput{
-				TaskID:    attackerTaskID,
-				FileID:    fileID,
-				CreatedBy: uuid.New(),
+				TaskID: attackerTaskID,
+				FileID: fileID,
 			})
 			if !errors.Is(err, attachmentdom.ErrFileNotFound) {
 				t.Fatalf("got err %v, want ErrFileNotFound", err)

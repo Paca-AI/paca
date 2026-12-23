@@ -1,0 +1,225 @@
+package postgres
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+
+	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+)
+
+func attachmentIDs(t *testing.T, repo *AttachmentRepository, task uuid.UUID) []uuid.UUID {
+	t.Helper()
+	page, _, total, err := repo.ListTaskAttachments(t.Context(), task, nil, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != len(page) {
+		t.Fatalf("total = %d, listed %d", total, len(page))
+	}
+	ids := make([]uuid.UUID, len(page))
+	for i, a := range page {
+		ids[i] = a.ID
+	}
+	return ids
+}
+
+func taskFolderOf(t *testing.T, db *sqlx.DB, task uuid.UUID) (id uuid.UUID, name string) {
+	t.Helper()
+	if err := db.QueryRowContext(t.Context(), `SELECT id, name FROM file_folders WHERE task_id = $1`, task).Scan(&id, &name); err != nil {
+		t.Fatalf("folder of task: %v", err)
+	}
+	return id, name
+}
+
+// A task's attachments are the files of its folder, subfolders included. A file
+// with a task_attachments row keeps the id that existing links use.
+func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	fx := newIAMFx(t, db)
+	repo := NewAttachmentRepository(db)
+	project := fx.project()
+	task, other := uuid.New(), uuid.New()
+	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,1,'a'), ($3,$2,2,'b')`, task, project, other)
+
+	base := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	at := func(file uuid.UUID, minute int) {
+		pgExec(t, db, `UPDATE files SET created_at = $2 WHERE id = $1`, file, base.Add(time.Duration(minute)*time.Minute))
+	}
+	key := func(task uuid.UUID, name string) string {
+		return "tasks/" + task.String() + "/" + uuid.NewString() + "/" + name
+	}
+
+	plain := addUploadedFile(t, db, key(task, "plain.txt"), "plain.txt", "text/plain")
+	at(plain, 1)
+	linked := addUploadedFile(t, db, key(task, "linked.txt"), "linked.txt", "text/plain")
+	oldID := uuid.New()
+	pgExec(t, db, `INSERT INTO task_attachments (id, task_id, file_id, created_at) VALUES ($1,$2,$3,$4)`, oldID, task, linked, base.Add(2*time.Minute))
+	folder, _ := taskFolderOf(t, db, task)
+	sub := uuid.New()
+	pgExec(t, db, `INSERT INTO file_folders (id, project_id, parent_id, name) VALUES ($1,$2,$3,'Designs')`, sub, project, folder)
+	nested := addUploadedFile(t, db, key(task, "nested.txt"), "nested.txt", "text/plain")
+	pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, nested, sub)
+	at(nested, 3)
+	// A screenshot lives in its own default folder and is linked to the task.
+	shot := addUploadedFile(t, db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
+	shotID := uuid.New()
+	pgExec(t, db, `INSERT INTO task_attachments (id, task_id, file_id, created_at) VALUES ($1,$2,$3,$4)`, shotID, task, shot, base.Add(4*time.Minute))
+
+	// Not listed: a pending upload, a trashed file, another task's file.
+	pgExec(t, db, `INSERT INTO files (id, storage_key, bucket, file_name, upload_status) VALUES ($1,$2,'b','p.txt','pending')`, uuid.New(), key(task, "p.txt"))
+	trashed := addUploadedFile(t, db, key(task, "gone.txt"), "gone.txt", "text/plain")
+	pgExec(t, db, `UPDATE files SET deleted_at = NOW() WHERE id = $1`, trashed)
+	foreign := addUploadedFile(t, db, key(other, "other.txt"), "other.txt", "text/plain")
+
+	want := []uuid.UUID{plain, oldID, nested, shotID}
+	if got := attachmentIDs(t, repo, task); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("attachments = %v, want %v (plain, linked, nested, screenshot)", got, want)
+	}
+	var paged []uuid.UUID
+	var cursor *string
+	for range 10 {
+		page, more, _, err := repo.ListTaskAttachments(t.Context(), task, cursor, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		paged = append(paged, page[0].ID)
+		if !more {
+			break
+		}
+		c := attachmentdom.EncodeCursor(page[0])
+		cursor = &c
+	}
+	if fmt.Sprint(paged) != fmt.Sprint(want) {
+		t.Fatalf("paged one by one = %v, want %v", paged, want)
+	}
+
+	for id, file := range map[uuid.UUID]uuid.UUID{plain: plain, oldID: linked, nested: nested, shotID: shot} {
+		a, err := repo.FindTaskAttachment(t.Context(), task, id)
+		if err != nil || a.ID != id || a.TaskID != task || a.FileID != file || a.File == nil || a.File.ID != file {
+			t.Fatalf("find %s = %+v, %v; want file %s", id, a, err, file)
+		}
+	}
+	for name, id := range map[string]uuid.UUID{"trashed": trashed, "another task's": foreign, "unknown": uuid.New()} {
+		if _, err := repo.FindTaskAttachment(t.Context(), task, id); !errors.Is(err, attachmentdom.ErrAttachmentNotFound) {
+			t.Errorf("find %s file: err = %v, want ErrAttachmentNotFound", name, err)
+		}
+	}
+}
+
+// Deleting an attachment trashes its file; restoring the file puts it back on
+// the task under the same id. A screenshot belongs to its annotation, so it is
+// only unlinked.
+func TestTaskAttachments_DeleteTrashesAndRestoreBringsBack(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	fx := newIAMFx(t, db)
+	repo, files := NewAttachmentRepository(db), NewFileRepository(db)
+	project := fx.project()
+	task := uuid.New()
+	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,1,'a')`, task, project)
+
+	plain := addUploadedFile(t, db, "tasks/"+task.String()+"/x/a.txt", "a.txt", "text/plain")
+	linked := addUploadedFile(t, db, "tasks/"+task.String()+"/y/b.txt", "b.txt", "text/plain")
+	shot := addUploadedFile(t, db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
+	oldID, shotID := uuid.New(), uuid.New()
+	pgExec(t, db, `INSERT INTO task_attachments (id, task_id, file_id) VALUES ($1,$2,$3), ($4,$2,$5)`, oldID, task, linked, shotID, shot)
+
+	for id, file := range map[uuid.UUID]uuid.UUID{plain: plain, oldID: linked} {
+		if err := repo.DeleteTaskAttachment(t.Context(), task, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.FindTaskAttachment(t.Context(), task, id); !errors.Is(err, attachmentdom.ErrAttachmentNotFound) {
+			t.Fatalf("deleted attachment still found: %v", err)
+		}
+		if err := repo.DeleteTaskAttachment(t.Context(), task, id); !errors.Is(err, attachmentdom.ErrAttachmentNotFound) {
+			t.Fatalf("second delete: err = %v, want ErrAttachmentNotFound", err)
+		}
+		node, err := files.GetNode(t.Context(), file, uuid.Nil)
+		if err != nil || node.DeletedAt == nil {
+			t.Fatalf("file of a deleted attachment = %+v, %v; want it in the trash", node, err)
+		}
+		if err := files.Restore(t.Context(), node); err != nil {
+			t.Fatal(err)
+		}
+		if a, err := repo.FindTaskAttachment(t.Context(), task, id); err != nil || a.FileID != file {
+			t.Fatalf("restored attachment = %+v, %v; want it back under %s", a, err, id)
+		}
+	}
+
+	if err := repo.DeleteTaskAttachment(t.Context(), task, shotID); err != nil {
+		t.Fatal(err)
+	}
+	if got := attachmentIDs(t, repo, task); len(got) != 2 {
+		t.Fatalf("attachments = %v, want the two files without the screenshot", got)
+	}
+	var live bool
+	if err := db.GetContext(t.Context(), &live, `SELECT deleted_at IS NULL FROM files WHERE id = $1`, shot); err != nil || !live {
+		t.Fatalf("unlinking a screenshot must leave its file alone (live=%v, err=%v)", live, err)
+	}
+}
+
+// Changing the project's prefix renames the task's folder instead of leaving it
+// behind and starting a second one.
+func TestTaskFolder_FollowsTheProjectPrefix(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	fx := newIAMFx(t, db)
+	project, bystander := fx.project(), fx.project()
+	pgExec(t, db, `UPDATE projects SET task_id_prefix = 'OLD' WHERE id = $1`, project)
+	pgExec(t, db, `UPDATE projects SET task_id_prefix = 'STAY' WHERE id = $1`, bystander)
+	task, theirs := uuid.New(), uuid.New()
+	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,7,'a'), ($3,$4,7,'b')`, task, project, theirs, bystander)
+	addUploadedFile(t, db, "tasks/"+task.String()+"/x/a.txt", "a.txt", "text/plain")
+	addUploadedFile(t, db, "tasks/"+theirs.String()+"/x/a.txt", "a.txt", "text/plain")
+	before, name := taskFolderOf(t, db, task)
+	if name != "OLD-7" {
+		t.Fatalf("folder = %q, want OLD-7", name)
+	}
+
+	pgExec(t, db, `UPDATE projects SET task_id_prefix = 'NEW' WHERE id = $1`, project)
+	addUploadedFile(t, db, "tasks/"+task.String()+"/y/b.txt", "b.txt", "text/plain")
+
+	after, name := taskFolderOf(t, db, task)
+	if after != before || name != "NEW-7" {
+		t.Fatalf("folder = %s %q, want the same folder %s renamed NEW-7", after, name, before)
+	}
+	var folders int
+	if err := db.GetContext(t.Context(), &folders, `SELECT COUNT(*) FROM file_folders WHERE project_id = $1 AND system_key = 'task'`, project); err != nil || folders != 1 {
+		t.Fatalf("task folders = %d (err %v), want 1", folders, err)
+	}
+	if _, name := taskFolderOf(t, db, theirs); name != "STAY-7" {
+		t.Fatalf("another project's folder = %q, want STAY-7", name)
+	}
+	if got := attachmentIDs(t, NewAttachmentRepository(db), task); len(got) != 2 {
+		t.Fatalf("attachments = %v, want the files from before and after the change", got)
+	}
+}
+
+// The file's task is the one whose folder holds it, with no link row needed.
+func TestFileRepository_RelationsFollowTheTaskFolder(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	fx := newIAMFx(t, db)
+	project := fx.project()
+	pgExec(t, db, `UPDATE projects SET task_id_prefix = 'PACA' WHERE id = $1`, project)
+	task := uuid.New()
+	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,3,'Ship')`, task, project)
+	file := addUploadedFile(t, db, "tasks/"+task.String()+"/x/a.txt", "a.txt", "text/plain")
+	folder, _ := taskFolderOf(t, db, task)
+	sub := uuid.New()
+	pgExec(t, db, `INSERT INTO file_folders (id, project_id, parent_id, name) VALUES ($1,$2,$3,'Designs')`, sub, project, folder)
+
+	for _, where := range []uuid.UUID{folder, sub} {
+		pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, file, where)
+		rel, err := NewFileRepository(db).Relations(t.Context(), project, file)
+		if err != nil || rel.Task == nil || rel.Task.ID != task || rel.Task.Key != "PACA-3" {
+			t.Fatalf("relations in folder %s = %+v, %v; want PACA-3", where, rel, err)
+		}
+	}
+	pgExec(t, db, `UPDATE files SET folder_id = NULL WHERE id = $1`, file)
+	if rel, err := NewFileRepository(db).Relations(t.Context(), project, file); err != nil || rel.Task != nil {
+		t.Fatalf("relations outside the folder = %+v, %v; want no task", rel, err)
+	}
+}

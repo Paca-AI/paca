@@ -415,6 +415,20 @@ Feature: Task detail
       And the user clicks the delete button for attachment "old-file.docx"
       Then "old-file.docx" should be removed from the attachments section
 
+    Scenario: Restoring a deleted attachment from the Files trash puts it back on the task
+      Given the task "E2E_ATTACH_TASK" has an attachment named "plan.txt"
+      And the user has deleted the attachment "plan.txt" from the task
+      When the user restores "plan.txt" from the project's Files trash
+      And the user opens the task detail for "E2E_ATTACH_TASK"
+      Then the attachments section should list "plan.txt"
+
+    Scenario: A task keeps one attachments folder when the project's task ID prefix changes
+      Given the task "E2E_ATTACH_TASK" has an attachment named "before.txt"
+      And the project's task ID prefix is changed
+      When the user uploads "after.txt" to the task
+      Then "Task attachments" in the project's Files should hold one folder for the task, named after its new key
+      And that folder should contain "before.txt" and "after.txt"
+
     Scenario: A user without write permission cannot delete attachments
       Given the task "E2E_ATTACH_TASK" has an attachment named "protected-file.pdf"
       And the user does not have the "Edit Tasks" project permission in "E2E_ATTACH_PROJECT"

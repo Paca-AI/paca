@@ -4,14 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -57,15 +60,15 @@ var _ attachmentdom.DocOwnerChecker = fakeDocChecker{}
 // ---------------------------------------------------------------------------
 
 type fakeAttachmentRepo struct {
-	mu          sync.RWMutex
-	files       map[uuid.UUID]*attachmentdom.File
-	attachments map[uuid.UUID]*attachmentdom.TaskAttachment
+	mu      sync.RWMutex
+	files   map[uuid.UUID]*attachmentdom.File
+	trashed map[uuid.UUID]bool
 }
 
 func newFakeAttachmentRepo() *fakeAttachmentRepo {
 	return &fakeAttachmentRepo{
-		files:       make(map[uuid.UUID]*attachmentdom.File),
-		attachments: make(map[uuid.UUID]*attachmentdom.TaskAttachment),
+		files:   make(map[uuid.UUID]*attachmentdom.File),
+		trashed: make(map[uuid.UUID]bool),
 	}
 }
 
@@ -112,50 +115,47 @@ func (r *fakeAttachmentRepo) DeleteFile(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// taskFiles mirrors the task folder: the uploaded, live files stored under the
+// task's key prefix.
+func (r *fakeAttachmentRepo) taskFiles(taskID uuid.UUID) map[uuid.UUID]*attachmentdom.TaskAttachment {
+	out := map[uuid.UUID]*attachmentdom.TaskAttachment{}
+	for id, f := range r.files {
+		if f.UploadStatus == attachmentdom.UploadStatusUploaded && !r.trashed[id] && strings.HasPrefix(f.StorageKey, "tasks/"+taskID.String()+"/") {
+			cp := *f
+			out[id] = &attachmentdom.TaskAttachment{ID: id, TaskID: taskID, FileID: id, CreatedBy: f.UploadedBy, CreatedAt: f.CreatedAt, File: &cp}
+		}
+	}
+	return out
+}
+
 func (r *fakeAttachmentRepo) ListTaskAttachments(_ context.Context, taskID uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	var out []*attachmentdom.TaskAttachment
-	for _, a := range r.attachments {
-		if a.TaskID == taskID {
-			cp := *a
-			// Eagerly load file.
-			if f, ok := r.files[a.FileID]; ok {
-				fileCp := *f
-				cp.File = &fileCp
-			}
-			out = append(out, &cp)
-		}
-	}
+	out := slices.Collect(maps.Values(r.taskFiles(taskID)))
 	return out, false, len(out), nil
 }
 
-func (r *fakeAttachmentRepo) FindTaskAttachmentByID(_ context.Context, id uuid.UUID) (*attachmentdom.TaskAttachment, error) {
+func (r *fakeAttachmentRepo) FindTaskAttachment(_ context.Context, taskID, id uuid.UUID) (*attachmentdom.TaskAttachment, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	a, ok := r.attachments[id]
+	a, ok := r.taskFiles(taskID)[id]
 	if !ok {
 		return nil, attachmentdom.ErrAttachmentNotFound
 	}
-	cp := *a
-	return &cp, nil
+	return a, nil
 }
 
-func (r *fakeAttachmentRepo) CreateTaskAttachment(_ context.Context, a *attachmentdom.TaskAttachment) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	cp := *a
-	r.attachments[a.ID] = &cp
-	return nil
+func (r *fakeAttachmentRepo) CreateTaskAttachment(context.Context, *attachmentdom.TaskAttachment) error {
+	return errors.New("an upload to a task must not create a link row")
 }
 
-func (r *fakeAttachmentRepo) DeleteTaskAttachment(_ context.Context, id uuid.UUID) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if _, ok := r.attachments[id]; !ok {
-		return attachmentdom.ErrAttachmentNotFound
+func (r *fakeAttachmentRepo) DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error {
+	if _, err := r.FindTaskAttachment(ctx, taskID, id); err != nil {
+		return err
 	}
-	delete(r.attachments, id)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.trashed[id] = true
 	return nil
 }
 
@@ -769,7 +769,7 @@ func TestDeleteTaskAttachment(t *testing.T) {
 		t.Errorf("expected 0 items after delete, got %d", len(listEnv.Data.Items))
 	}
 
-	// File record should still exist (only unlinked, not deleted).
+	// File record should still exist (in the trash, not deleted).
 	fid, _ := uuid.Parse(fileID)
 	if _, err := repo.FindFileByID(context.Background(), fid); err != nil {
 		t.Errorf("file record should still exist after attachment delete: %v", err)
@@ -777,7 +777,7 @@ func TestDeleteTaskAttachment(t *testing.T) {
 
 	// Storage object should NOT have been deleted.
 	if len(store.deletedKeys) != 0 {
-		t.Errorf("expected 0 deleted storage keys (only unlink), got %d", len(store.deletedKeys))
+		t.Errorf("expected 0 deleted storage keys (only trashed), got %d", len(store.deletedKeys))
 	}
 }
 

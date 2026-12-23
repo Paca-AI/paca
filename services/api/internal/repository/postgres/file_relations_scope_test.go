@@ -21,7 +21,7 @@ func TestFileRelationsTaskQuery_AppliesTaskScope(t *testing.T) {
 		if len(args) != 2 {
 			t.Fatalf("args len = %d, want 2", len(args))
 		}
-		if !strings.Contains(q, "JOIN tasks ON tasks.id = att.task_id") {
+		if !strings.Contains(q, "FROM tasks\n") {
 			t.Fatalf("query must expose unaliased tasks table for taskScopeColumns: %s", q)
 		}
 	})

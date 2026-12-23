@@ -22,12 +22,19 @@ type FileRepository interface {
 
 // TaskAttachmentRepository defines persistence operations for task attachments.
 type TaskAttachmentRepository interface {
-	// ListTaskAttachments returns one page of the task's attachments with their
-	// file metadata, ordered by created_at then id ascending. cursorAfter is the
+	// ListTaskAttachments returns one page of the task's attachments (the files
+	// of its folder, and the annotation screenshots linked to it) with their file
+	// metadata, ordered by created_at then id ascending. cursorAfter is the
 	// cursor from EncodeCursor (nil for the first page); hasMore reports whether
 	// more follow and total counts every attachment of the task.
 	ListTaskAttachments(ctx context.Context, taskID uuid.UUID, cursorAfter *string, limit int) (attachments []*TaskAttachment, hasMore bool, total int, err error)
-	FindTaskAttachmentByID(ctx context.Context, id uuid.UUID) (*TaskAttachment, error)
+	// FindTaskAttachment returns ErrAttachmentNotFound for an attachment of
+	// another task.
+	FindTaskAttachment(ctx context.Context, taskID, id uuid.UUID) (*TaskAttachment, error)
+	// CreateTaskAttachment links a file that lives outside the task's folder. A
+	// file uploaded to the task needs no link: its folder makes it an attachment.
 	CreateTaskAttachment(ctx context.Context, a *TaskAttachment) error
-	DeleteTaskAttachment(ctx context.Context, id uuid.UUID) error
+	// DeleteTaskAttachment trashes a file of the task's folder and unlinks any
+	// other.
+	DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error
 }

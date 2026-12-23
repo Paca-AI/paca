@@ -31,6 +31,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000066_unified_accounts.sql` | Introduces `accounts` (one row per user, agent or service account) as the single home for identity, name, avatar and soft-delete; `users` and `agents` become extension tables keyed by the account id; `role_attachments`, `project_members`, `api_keys` and the audit columns reference `accounts`; the duplicated and legacy columns are dropped. See [Accounts model](#accounts-model). |
 | `000096_documentation_in_files.sql` | One folder tree for Documentation and Files: documentation folders move into `file_folders` (same ids) under a locked per-project `documentation` system folder (`file_folders` gains `position`, `area`, `created_by_member`); `doc_folders` becomes an updatable view over that subtree; `documents.trashed_at` for restorable deletions; `file_items` gains documents (`<title>.md`, `text/markdown`) and `area`; deleting a documentation folder trashes its subtree. See `docs/product/unified-documentation-files.md`. |
 | `000108_add_initiatives.sql` | Adds `initiatives`, `initiative_projects` and `initiative_tasks` (workspace-level outcomes linking work in several projects) and grants `ADMIN` the `initiatives:*` actions. See [initiatives](initiatives.md). |
+| `000114_task_folder_owner.sql` | Ties a task's attachments folder to the task: `file_folders.task_id` (unique). Merges the folders a change of the project's task ID prefix had split, and renames them when the prefix changes. The attachment endpoints read the folder; `task_attachments` stays for the ids of older attachments and for annotation screenshots. See `docs/product/file-management.md`. |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -329,6 +330,9 @@ Table files {
   updated_at timestamp
 }
 
+// A task's attachments are the files of its folder (file_folders.task_id). A row
+// here is only the id of an attachment made before 000114, or the link to an
+// annotation screenshot.
 Table task_attachments {
   id uuid [primary key]
   task_id uuid [not null, ref: > tasks.id]

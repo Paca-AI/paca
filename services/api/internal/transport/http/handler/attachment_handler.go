@@ -97,11 +97,6 @@ func (h *AttachmentHandler) CompleteUpload(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	creatorID, ok := requireAccountID(w, r)
-	if !ok {
-		return
-	}
-
 	parts := make([]attachmentdom.CompletedPart, 0, len(req.Parts))
 	for _, p := range req.Parts {
 		parts = append(parts, attachmentdom.CompletedPart{
@@ -111,11 +106,10 @@ func (h *AttachmentHandler) CompleteUpload(w http.ResponseWriter, r *http.Reques
 	}
 
 	attachment, err := h.svc.CompleteUpload(r.Context(), projectID, attachmentdom.CompleteUploadInput{
-		FileID:    req.FileID,
-		TaskID:    taskID,
-		CreatedBy: creatorID,
-		UploadID:  req.UploadID,
-		Parts:     parts,
+		FileID:   req.FileID,
+		TaskID:   taskID,
+		UploadID: req.UploadID,
+		Parts:    parts,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)

@@ -24,8 +24,8 @@ type Service interface {
 	// Verifies taskID belongs to projectID before proceeding.
 	InitiateUpload(ctx context.Context, projectID uuid.UUID, in InitiateUploadInput) (*UploadSession, error)
 
-	// CompleteUpload marks the File as uploaded and creates the
-	// TaskAttachment join record.  For multipart uploads the caller must
+	// CompleteUpload marks the File as uploaded and returns it as an
+	// attachment of the task.  For multipart uploads the caller must
 	// supply the completed parts so the server can call
 	// CompleteMultipartUpload on the object store.
 	// Verifies taskID belongs to projectID before proceeding.
@@ -60,9 +60,10 @@ type Service interface {
 	// Verifies taskID belongs to projectID before proceeding.
 	ListTaskAttachments(ctx context.Context, projectID, taskID uuid.UUID, cursorAfter *string, limit int) ([]*TaskAttachment, bool, int, error)
 
-	// DeleteTaskAttachment removes the task→file association for the given
-	// attachment. Verifies the attachment belongs to taskID and that taskID
-	// belongs to projectID before deleting.
+	// DeleteTaskAttachment moves the attachment's file to the trash (an
+	// annotation screenshot is only unlinked from the task). Verifies the
+	// attachment belongs to taskID and that taskID belongs to projectID before
+	// deleting.
 	DeleteTaskAttachment(ctx context.Context, projectID, taskID, attachmentID uuid.UUID) error
 }
 
@@ -95,9 +96,8 @@ type CompletedPart struct {
 
 // CompleteUploadInput carries parameters for finishing an upload.
 type CompleteUploadInput struct {
-	FileID    uuid.UUID
-	TaskID    uuid.UUID
-	CreatedBy uuid.UUID
+	FileID uuid.UUID
+	TaskID uuid.UUID
 	// UploadID and Parts are required only for multipart uploads.
 	UploadID *string
 	Parts    []CompletedPart
