@@ -165,6 +165,22 @@ interface TaskDetailSectionProps extends BaseExtensionProps {
 }
 ```
 
+#### `task.detail.tab`
+
+The host passes the same `taskId`, `projectId` and `canEdit` (whether the user may edit the task) as to `task.detail.section`. The SDK has no props type of its own for this point yet, so extend that one:
+
+```ts
+import type { TaskDetailSectionProps } from "@paca-ai/plugin-sdk-react";
+
+interface MyTaskTabProps extends TaskDetailSectionProps {
+  canEdit: boolean;
+}
+
+export default function MyTaskTab(props: MyTaskTabProps) { ... }
+```
+
+See [Tabs in the task detail](frontend-plugin-system.md#tabs-in-the-task-detail) for when the component is loaded and unmounted.
+
 #### `sidebar.general.section`
 
 ```ts
