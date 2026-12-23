@@ -126,7 +126,10 @@ export function InitiativeFormDialog({
 
 	return (
 		<Dialog open onOpenChange={(open) => !open && onClose()}>
-			<DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+			<DialogContent
+				flush
+				className="flex max-h-[90vh] flex-col gap-0 overflow-hidden sm:max-w-2xl"
+			>
 				<DialogHeader className="border-b border-border/50 bg-muted/20 px-5 py-3">
 					<DialogTitle className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
 						<Target aria-hidden className="size-3.5" />

@@ -119,7 +119,7 @@ export function RoleChangeDialog<T extends RoleOption>({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent className="gap-0 p-0 sm:max-w-md">
+			<DialogContent flush className="gap-0 sm:max-w-md">
 				<DialogHeader className="gap-3 border-b p-5 pr-12">
 					<div className="flex items-center gap-3">
 						<EntityAvatar {...person.avatar} size="lg" />
@@ -204,7 +204,7 @@ export function RoleChangeDialog<T extends RoleOption>({
 					{error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
 				</div>
 
-				<DialogFooter className="m-0 rounded-b-xl border-t p-4">
+				<DialogFooter>
 					<DialogClose render={<Button variant="outline" />}>
 						{cancelLabel}
 					</DialogClose>
