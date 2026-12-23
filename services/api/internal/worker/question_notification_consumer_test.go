@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -32,10 +33,52 @@ func TestIsAskQuestionResult(t *testing.T) {
 	}
 }
 
-type fakeQuestionConvs struct{ conv *agentdom.AgentConversation }
+func TestAskedQuestion(t *testing.T) {
+	text := func(body string) string {
+		return "Question shown to the user. Stop now and wait.\n\n```paca-ask\n" + body + "\n```"
+	}
+	payload := func(v any) string {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	ask := `{"type":"paca-ask-question","question":"Use ` + "```go```" + ` or \"TS\"?","options":[{"label":"Go"}],"multiSelect":false}`
+	want := "Use ```go``` or \"TS\"?"
+	cases := []struct {
+		name, payload, want string
+	}{
+		{"content block", payload(map[string]any{"status": "completed", "content": []any{
+			map[string]any{"type": "content", "content": map[string]any{"type": "text", "text": text(ask)}},
+		}}), want},
+		{"raw output", payload(map[string]any{"rawOutput": text(ask)}), want},
+		{"block is not JSON", payload(map[string]any{"rawOutput": text("oops")}), ""},
+		{"no question in block", payload(map[string]any{"rawOutput": text("{}")}), ""},
+		{"no block", payload(map[string]any{"rawOutput": "ok"}), ""},
+		{"payload is not JSON", askResultPrefix + " " + askResultFence, ""},
+	}
+	for _, tc := range cases {
+		if got := askedQuestion(tc.payload); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+type fakeQuestionConvs struct {
+	conv  *agentdom.AgentConversation
+	agent *agentdom.Agent
+}
 
 func (f fakeQuestionConvs) FindConversationByID(context.Context, uuid.UUID) (*agentdom.AgentConversation, error) {
 	return f.conv, nil
+}
+
+func (f fakeQuestionConvs) FindAgentByID(context.Context, uuid.UUID) (*agentdom.Agent, error) {
+	if f.agent == nil {
+		return nil, agentdom.ErrAgentNotFound
+	}
+	return f.agent, nil
 }
 
 // failingQuestionSvc embeds the interface so only NotifyQuestion need exist.
@@ -43,10 +86,12 @@ type failingQuestionSvc struct {
 	notificationdom.Service
 	err   error
 	calls int
+	got   notificationdom.NotifyQuestionInput
 }
 
-func (s *failingQuestionSvc) NotifyQuestion(context.Context, notificationdom.NotifyQuestionInput) error {
+func (s *failingQuestionSvc) NotifyQuestion(_ context.Context, in notificationdom.NotifyQuestionInput) error {
 	s.calls++
+	s.got = in
 	return s.err
 }
 
@@ -101,5 +146,22 @@ func TestQuestionConsumer_ASuccessfulNotificationIsAcked(t *testing.T) {
 	c.handle(msg)
 	if svc.calls != 1 || pendingQuestions(t, client) != 0 {
 		t.Fatalf("calls=%d pending=%d; a created notification must be acked", svc.calls, pendingQuestions(t, client))
+	}
+}
+
+func TestQuestionConsumer_DescribesTheQuestion(t *testing.T) {
+	svc := &failingQuestionSvc{}
+	c, _, msg := questionFx(t, svc)
+	title := "Login page"
+	convs := c.repo.(fakeQuestionConvs)
+	convs.conv.Title = &title
+	convs.agent = &agentdom.Agent{Name: "Builder"}
+	c.repo = convs
+	msg.Values["payload"] = `{"rawOutput":"` + askResultPrefix + `\n` + askResultFence + `\n{\"question\":\"Which color?\"}\n` + "```" + `"}`
+
+	c.handle(msg)
+
+	if svc.got.AgentName != "Builder" || svc.got.ConversationTitle != title || svc.got.Question != "Which color?" {
+		t.Fatalf("unexpected input: %+v", svc.got)
 	}
 }
