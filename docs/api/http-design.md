@@ -1874,6 +1874,8 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | The request body has a content type the endpoint does not accept (the OAuth consent decision accepts only `application/json`). |
 | `INTERNAL_ERROR` | 500 | Unexpected server error. |
 
+Deleting a locked document, or trashing or purging a folder that holds one, needs the same account or `docs:lock`; without it the route answers a plain `403 FORBIDDEN`.
+
 ### Project settings
 
 `settings` is a free-form JSON object stored in `projects.settings`. Most keys
