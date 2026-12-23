@@ -10,7 +10,7 @@ import (
 )
 
 // MaxFileSize is the largest file the file manager accepts.
-const MaxFileSize int64 = 5 * 1024 * 1024 * 1024 // 5 GiB
+const MaxFileSize = attachmentdom.MaxUploadSize
 
 // TrashRetention is how long a trashed item stays restorable.
 const TrashRetention = 30 * 24 * time.Hour

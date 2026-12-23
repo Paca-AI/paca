@@ -171,6 +171,12 @@ func (c *S3Client) PresignGetObject(ctx context.Context, bucket, key string, ttl
 // InitiateMultipartUpload begins an S3 multipart upload and returns the
 // UploadID plus pre-signed URLs for every part.
 func (c *S3Client) InitiateMultipartUpload(ctx context.Context, bucket, key, contentType string, totalSize, partSize int64, ttl time.Duration) (*MultipartUpload, error) {
+	// Every part is presigned and held in memory, so the count is bounded
+	// before anything is opened or allocated. Division avoids overflow.
+	if totalSize <= 0 || partSize <= 0 || (totalSize-1)/partSize >= MaxUploadParts {
+		return nil, fmt.Errorf("storage: multipart upload of %d bytes in parts of %d: size out of range", totalSize, partSize)
+	}
+
 	createResp, err := c.s3.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
 		Bucket:      aws.String(bucket),
 		Key:         aws.String(key),
@@ -182,7 +188,7 @@ func (c *S3Client) InitiateMultipartUpload(ctx context.Context, bucket, key, con
 
 	uploadID := aws.ToString(createResp.UploadId)
 
-	numParts := int((totalSize + partSize - 1) / partSize)
+	numParts := int((totalSize-1)/partSize) + 1
 	parts := make([]PresignedPart, 0, numParts)
 
 	for i := 1; i <= numParts; i++ {
