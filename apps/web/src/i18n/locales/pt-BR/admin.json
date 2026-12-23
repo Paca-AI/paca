@@ -518,7 +518,8 @@
 				"invalid": "Alguns campos são inválidos. Verifique o identificador, a URL do emissor, o ID do cliente e os domínios.",
 				"saveFailed": "Falha ao salvar o provedor. Tente novamente.",
 				"loadFailed": "Falha ao carregar os provedores SSO.",
-				"deleteFailed": "Falha ao excluir o provedor. Tente novamente."
+				"deleteFailed": "Falha ao excluir o provedor. Tente novamente.",
+				"secretReentry": "Informe o segredo do cliente novamente para mudar a URL do emissor."
 			}
 		},
 		"nav": {

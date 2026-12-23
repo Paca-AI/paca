@@ -580,7 +580,8 @@
 				"restrictProjectsHint": "When on, the agent can only be added to, and run in, the selected projects.",
 				"allowedProjectsSelected_one": "{{count}} project selected",
 				"allowedProjectsSelected_other": "{{count}} projects selected",
-				"loadMoreProjects": "Load more projects"
+				"loadMoreProjects": "Load more projects",
+				"apiKeyReentry": "Changing the provider or base URL sends your key somewhere else. Enter the API key again to save."
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} server configured",
@@ -629,7 +630,8 @@
 					"addVariable": "Add variable",
 					"keyTaken": "This agent already has an environment variable with that key.",
 					"keyReserved": "That key is reserved for the sandbox itself. Choose another.",
-					"addFailed": "Failed to add environment variable. Please try again."
+					"addFailed": "Failed to add environment variable. Please try again.",
+					"redirectsApiKey": "This variable changes where the stored API key is sent. Set it before adding the key, or use the base URL instead."
 				}
 			},
 			"skills": {
@@ -1599,7 +1601,8 @@
 			"saved": "Saved ✓",
 			"noPermission": "You don't have permission to edit this project.",
 			"errors": {
-				"updateFailed": "Failed to update settings. Please try again."
+				"updateFailed": "Failed to update settings. Please try again.",
+				"apiKeyReentry": "Enter the API key again to change the base URL."
 			},
 			"notConfigured": {
 				"title": "Jev isn't configured yet",

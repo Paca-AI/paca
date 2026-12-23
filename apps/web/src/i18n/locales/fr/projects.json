@@ -581,7 +581,8 @@
 				"allowedProjectsSelected_one": "{{count}} projet sélectionné",
 				"allowedProjectsSelected_many": "{{count}} projets sélectionnés",
 				"allowedProjectsSelected_other": "{{count}} projets sélectionnés",
-				"loadMoreProjects": "Charger plus de projets"
+				"loadMoreProjects": "Charger plus de projets",
+				"apiKeyReentry": "Changer de fournisseur ou d'URL de base envoie la clé vers une autre destination. Saisissez à nouveau la clé d'API pour enregistrer."
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} serveur configuré",
@@ -630,7 +631,8 @@
 					"addVariable": "Ajouter la variable",
 					"keyTaken": "Cet agent a déjà une variable d'environnement avec cette clé.",
 					"keyReserved": "Cette clé est réservée au sandbox lui-même. Choisissez-en une autre.",
-					"addFailed": "Échec de l'ajout de la variable d'environnement. Veuillez réessayer."
+					"addFailed": "Échec de l'ajout de la variable d'environnement. Veuillez réessayer.",
+					"redirectsApiKey": "Cette variable modifie la destination de la clé d'API enregistrée. Définissez-la avant d'ajouter la clé, ou utilisez l'URL de base."
 				}
 			},
 			"skills": {
@@ -1600,7 +1602,8 @@
 			"saved": "Enregistré ✓",
 			"noPermission": "Vous n'avez pas la permission de modifier ce projet.",
 			"errors": {
-				"updateFailed": "Échec de la mise à jour des paramètres. Veuillez réessayer."
+				"updateFailed": "Échec de la mise à jour des paramètres. Veuillez réessayer.",
+				"apiKeyReentry": "Saisissez à nouveau la clé d'API pour modifier l'URL de base."
 			},
 			"notConfigured": {
 				"title": "Jev n'est pas encore configuré",

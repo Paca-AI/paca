@@ -518,7 +518,8 @@
 				"invalid": "部分欄位無效。請檢查 slug、簽發者 URL、用戶端 ID 與電子郵件網域。",
 				"saveFailed": "儲存提供者失敗。請再試一次。",
 				"loadFailed": "載入 SSO 提供者失敗。",
-				"deleteFailed": "刪除提供者失敗。請再試一次。"
+				"deleteFailed": "刪除提供者失敗。請再試一次。",
+				"secretReentry": "變更發行者 URL 時請重新輸入用戶端密鑰。"
 			}
 		},
 		"nav": {

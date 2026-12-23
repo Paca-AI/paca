@@ -579,7 +579,8 @@
 				"restrictProjectsLabel": "仅限特定项目",
 				"restrictProjectsHint": "开启后，该智能体只能添加到所选项目并在其中运行。",
 				"allowedProjectsSelected_other": "已选择 {{count}} 个项目",
-				"loadMoreProjects": "加载更多项目"
+				"loadMoreProjects": "加载更多项目",
+				"apiKeyReentry": "更改提供商或基础 URL 会将密钥发送到其他地址。请重新输入 API 密钥后保存。"
 			},
 			"mcp": {
 				"serverCount_one": "已配置 {{count}} 个服务器",
@@ -628,7 +629,8 @@
 					"addVariable": "添加变量",
 					"keyTaken": "该智能体已存在使用此键的环境变量。",
 					"keyReserved": "该键已被沙箱本身保留，请选择其他键。",
-					"addFailed": "添加环境变量失败，请重试。"
+					"addFailed": "添加环境变量失败，请重试。",
+					"redirectsApiKey": "此变量会改变已保存的 API 密钥的发送地址。请在添加密钥之前设置它，或改用基础 URL。"
 				}
 			},
 			"skills": {
@@ -1598,7 +1600,8 @@
 			"saved": "已保存 ✓",
 			"noPermission": "您没有权限编辑此项目。",
 			"errors": {
-				"updateFailed": "更新设置失败，请重试。"
+				"updateFailed": "更新设置失败，请重试。",
+				"apiKeyReentry": "更改基础 URL 时请重新输入 API 密钥。"
 			},
 			"notConfigured": {
 				"title": "尚未配置 Jev",

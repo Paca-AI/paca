@@ -518,7 +518,8 @@
 				"invalid": "Certains champs sont invalides. Vérifiez l'identifiant, l'URL de l'émetteur, l'ID client et les domaines.",
 				"saveFailed": "Échec de l'enregistrement du fournisseur. Veuillez réessayer.",
 				"loadFailed": "Impossible de charger les fournisseurs SSO.",
-				"deleteFailed": "Échec de la suppression du fournisseur. Veuillez réessayer."
+				"deleteFailed": "Échec de la suppression du fournisseur. Veuillez réessayer.",
+				"secretReentry": "Saisissez à nouveau le secret client pour modifier l'URL de l'émetteur."
 			}
 		},
 		"nav": {
