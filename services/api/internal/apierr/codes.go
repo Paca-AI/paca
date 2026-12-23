@@ -488,6 +488,13 @@ const (
 	// CodeAgentOnBusyInvalid indicates on_busy was set to something other
 	// than "", "queue", or "force".
 	CodeAgentOnBusyInvalid Code = "AGENT_ON_BUSY_INVALID"
+	// CodeAgentTriggerTypeInvalid indicates allowed_trigger_types named an
+	// unknown trigger type.
+	CodeAgentTriggerTypeInvalid Code = "AGENT_TRIGGER_TYPE_INVALID"
+	// CodeAgentTriggerDisabled indicates the agent's trigger policy does
+	// not allow the requested trigger (only surfaced for interactive chat;
+	// non-interactive triggers are a silent no-op).
+	CodeAgentTriggerDisabled Code = "AGENT_TRIGGER_DISABLED"
 	// CodeAgentConversationInvalidCursor indicates a client-supplied pagination cursor failed to decode.
 	CodeAgentConversationInvalidCursor Code = "AGENT_CONVERSATION_INVALID_CURSOR"
 	// CodeAgentActivityInvalidCursor indicates a client-supplied activity feed pagination cursor failed to decode.

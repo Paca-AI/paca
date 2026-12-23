@@ -87,6 +87,10 @@ type AgentResponse struct {
 	// agentdom.Agent's fields of the same names.
 	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes int  `json:"assigned_comment_window_minutes"`
+	// AllowedTriggerTypes: null allows every trigger type; a list is an
+	// allowlist (an empty list disables every trigger). See
+	// agentdom.Agent.AllowedTriggerTypes.
+	AllowedTriggerTypes *[]string `json:"allowed_trigger_types"`
 }
 
 // ChattableAgentResponse is what any signed-in caller may see of a global
@@ -181,6 +185,9 @@ type CreateAgentRequest struct {
 	// means immediate. See agentdom.Agent's fields of the same names.
 	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes *int `json:"assigned_comment_window_minutes"`
+	// AllowedTriggerTypes: omit or null for every trigger type; a list is
+	// an allowlist. See agentdom.Agent.AllowedTriggerTypes.
+	AllowedTriggerTypes *[]string `json:"allowed_trigger_types"`
 }
 
 // UpdateAgentRequest is the body for PATCH /projects/:projectId/agents/:agentId
@@ -231,6 +238,9 @@ type UpdateAgentRequest struct {
 	// unchanged.
 	AssignedCommentTrigger       *bool `json:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes *int  `json:"assigned_comment_window_minutes"`
+	// AllowedTriggerTypes: nil means unchanged; [] disables every trigger.
+	// See agentdom.Agent.AllowedTriggerTypes.
+	AllowedTriggerTypes *[]string `json:"allowed_trigger_types"`
 }
 
 // CreateGlobalAgentRequest is the body for POST /admin/agents. Mirrors
@@ -262,8 +272,9 @@ type CreateGlobalAgentRequest struct {
 	ParallelismLimit  int          `json:"parallelism_limit"`
 
 	// See CreateAgentRequest's fields of the same names.
-	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
-	AssignedCommentWindowMinutes *int `json:"assigned_comment_window_minutes"`
+	AssignedCommentTrigger       bool      `json:"assigned_comment_trigger"`
+	AssignedCommentWindowMinutes *int      `json:"assigned_comment_window_minutes"`
+	AllowedTriggerTypes          *[]string `json:"allowed_trigger_types"`
 }
 
 // AssignedCommentWindowOrDefault returns the window a create request asked
@@ -349,6 +360,7 @@ func AgentFromEntity(a *agentdom.Agent) AgentResponse {
 
 		AssignedCommentTrigger:       a.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: a.AssignedCommentWindowMinutes,
+		AllowedTriggerTypes:          a.AllowedTriggerTypes,
 	}
 	if a.ProjectID != uuid.Nil {
 		id := a.ProjectID

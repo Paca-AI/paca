@@ -107,3 +107,57 @@ func TestAgentToRecord_GlobalAgent(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Nil(t, rec.ProjectID)
 }
+
+// TestAgentTriggerTypesRoundTrip verifies the allowed_trigger_types JSONB
+// column round-trips: nil stays NULL ("every trigger allowed"), a list is
+// stored as a JSON array and read back as a non-nil list (an empty one
+// included, which disables every trigger).
+func TestAgentTriggerTypesRoundTrip(t *testing.T) {
+	policy := []string{agentdom.TriggerChatMessage, agentdom.TriggerTaskAssigned}
+	a := &agentdom.Agent{ID: uuid.New(), Handle: "bot", AgentType: "llm", AllowedTriggerTypes: &policy}
+
+	rec, err := agentToRecord(a)
+	assert.NoError(t, err)
+	assert.JSONEq(t, `["chat_message","task_assigned"]`, string(rec.AllowedTriggerTypes))
+
+	rec.ProjectID = strPtr(uuid.New().String())
+	back, err := agentFromReadRow(rec)
+	assert.NoError(t, err)
+	assert.NotNil(t, back.AllowedTriggerTypes)
+	assert.Equal(t, policy, *back.AllowedTriggerTypes)
+
+	none := []string{}
+	a.AllowedTriggerTypes = &none
+	rec, err = agentToRecord(a)
+	assert.NoError(t, err)
+	back, err = agentFromReadRow(rec)
+	assert.NoError(t, err)
+	assert.NotNil(t, back.AllowedTriggerTypes)
+	assert.Empty(t, *back.AllowedTriggerTypes)
+
+	a.AllowedTriggerTypes = nil
+	rec, err = agentToRecord(a)
+	assert.NoError(t, err)
+	assert.Nil(t, rec.AllowedTriggerTypes)
+	back, err = agentFromReadRow(rec)
+	assert.NoError(t, err)
+	assert.Nil(t, back.AllowedTriggerTypes)
+}
+
+// TestAgentFromReadRow_MalformedTriggerTypes verifies an unreadable policy
+// fails loudly instead of reading as "every trigger allowed".
+func TestAgentFromReadRow_MalformedTriggerTypes(t *testing.T) {
+	row := agentRecord{
+		ID:                  uuid.New().String(),
+		ProjectID:           strPtr(uuid.New().String()),
+		AgentType:           "llm",
+		AllowedTriggerTypes: []byte(`not-valid-json`),
+		CreatedAt:           time.Now(),
+		UpdatedAt:           time.Now(),
+	}
+
+	a, err := agentFromReadRow(row)
+
+	assert.Error(t, err)
+	assert.Nil(t, a)
+}

@@ -65,6 +65,15 @@ var (
 	// back to "ask" semantics inside checkParallelismCapacity/
 	// checkFolderCapacity instead of surfacing the mistake.
 	ErrOnBusyInvalid = errors.New(`on_busy must be "", "queue", or "force"`)
+	// ErrTriggerTypeInvalid is returned when an agent's allowed trigger
+	// policy names a trigger type that does not exist.
+	ErrTriggerTypeInvalid = errors.New("allowed_trigger_types contains an unknown trigger type")
+	// ErrTriggerDisabled is returned when an interactive trigger (chat) is
+	// disabled by the agent's AllowedTriggerTypes policy. Non-interactive
+	// triggers (task assignment, mentions, description writes, automation
+	// messages) are a silent no-op instead, since there is no caller waiting
+	// on a response.
+	ErrTriggerDisabled = errors.New("this trigger type is disabled for this agent")
 )
 
 // Provider-CLI agent errors

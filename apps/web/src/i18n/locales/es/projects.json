@@ -531,6 +531,15 @@
 				"assignedCommentTriggerHint": "Apagado por defecto. Al activarlo, un comentario de una persona en una tarea asignada a este agente inicia una conversación para él sin necesidad de mencionarlo. Los comentarios de agentes o automatizaciones no cuentan, y un comentario que ya lo menciona dispara como siempre. Un comentario que menciona a otra persona o agente es para ellos y no inicia nada.",
 				"assignedCommentWindowLabel": "Ventana de comentarios (minutos)",
 				"assignedCommentWindowHint": "Cuánto tiempo juntar más comentarios de la misma tarea antes de iniciar la conversación, así una ráfaga de comentarios se convierte en un solo turno con todos. 0 la inicia de inmediato.",
+				"triggerPolicyLabel": "Disparadores",
+				"triggerPolicyHint": "Qué eventos pueden iniciar una conversación para este agente. Desactiva uno para que el agente lo ignore; el agente seguirá disponible para los demás. Las reacciones a comentarios asignados cuentan como menciones en comentarios.",
+				"triggerTypes": {
+					"task_assigned": "Tarea asignada",
+					"comment_mention": "Mención en comentario",
+					"description_write": "Escritura de descripción",
+					"automation_message": "Mensaje de automatización",
+					"chat_message": "Mensaje de chat"
+				},
 				"environmentSection": "Entorno",
 				"defaultEnvironmentLabel": "Entorno predeterminado",
 				"defaultEnvironmentHint": "Vincula las conversaciones de este agente a un entorno estático en lugar de un sandbox desechable nuevo cada vez.",

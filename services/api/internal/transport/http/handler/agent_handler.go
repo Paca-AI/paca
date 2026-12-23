@@ -379,6 +379,7 @@ func (h *AgentHandler) CreateAgent(w http.ResponseWriter, r *http.Request) {
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: dto.AssignedCommentWindowOrDefault(req.AssignedCommentWindowMinutes),
+		AllowedTriggerTypes:          req.AllowedTriggerTypes,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -432,6 +433,7 @@ func (h *AgentHandler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: req.AssignedCommentWindowMinutes,
+		AllowedTriggerTypes:          req.AllowedTriggerTypes,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -585,6 +587,7 @@ func (h *AgentHandler) CreateGlobalAgent(w http.ResponseWriter, r *http.Request)
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: dto.AssignedCommentWindowOrDefault(req.AssignedCommentWindowMinutes),
+		AllowedTriggerTypes:          req.AllowedTriggerTypes,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -633,6 +636,7 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: req.AssignedCommentWindowMinutes,
+		AllowedTriggerTypes:          req.AllowedTriggerTypes,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -1770,8 +1774,16 @@ func (h *AgentHandler) WriteTaskDescriptionWithAI(w http.ResponseWriter, r *http
 		presenter.Error(w, r, err)
 		return
 	}
+	if conv == nil {
+		// The agent's trigger policy disabled description_write, so the
+		// service no-oped. Unlike the background triggers, tell the caller:
+		// a person is waiting on this request (same reasoning as the chat
+		// trigger's error).
+		presenter.Error(w, r, agentdom.ErrTriggerDisabled)
+		return
+	}
 
-	if conv != nil && h.activityRec != nil {
+	if h.activityRec != nil {
 		content, _ := json.Marshal(map[string]any{
 			"conversation_id": conv.ID.String(),
 			"agent_id":        req.AgentID.String(),

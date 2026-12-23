@@ -534,6 +534,15 @@
 				"assignedCommentTriggerHint": "Off by default. When on, a comment by a person on a task this agent is assigned to starts a conversation for it, without an @-mention. Comments by agents or automations never count, and a comment that already mentions the agent triggers as usual. A comment that mentions someone else is for them, and does not start one.",
 				"assignedCommentWindowLabel": "Comment window (minutes)",
 				"assignedCommentWindowHint": "How long to collect further comments on the same task before starting the conversation, so a burst of comments becomes one turn carrying all of them. 0 starts it immediately.",
+				"triggerPolicyLabel": "Triggers",
+				"triggerPolicyHint": "Which events may start a conversation for this agent. Turn one off to make the agent ignore it; the agent stays available for the others. Assigned-comment reactions count as comment mentions.",
+				"triggerTypes": {
+					"task_assigned": "Task assigned",
+					"comment_mention": "Comment mention",
+					"description_write": "Description write",
+					"automation_message": "Automation message",
+					"chat_message": "Chat message"
+				},
 				"environmentSection": "Environment",
 				"defaultEnvironmentLabel": "Default Environment",
 				"defaultEnvironmentHint": "Attach this agent's conversations to a static environment instead of a fresh disposable sandbox each time.",

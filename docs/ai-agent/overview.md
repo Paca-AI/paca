@@ -163,6 +163,15 @@ A dedicated chat API allows users to send messages to an agent member. Internall
 }
 ```
 
+### Per-agent trigger policy
+
+Each agent has an `allowed_trigger_types` policy (agent overview → Triggers) deciding which of the five trigger types above may start a conversation for it: `task_assigned`, `comment_mention`, `description_write`, `automation_message` and `chat_message`. Unset (`null`) allows every type, which is the default and what existing agents keep; a list is an allowlist, and an empty list disables every trigger.
+
+- A disabled background trigger (`task_assigned`, `comment_mention`, `automation_message`) is a silent no-op: no conversation, pending trigger or activity row is created, and the caller continues as if the event had not happened.
+- `assigned_comment_trigger` conversations are `comment_mention`, so disabling `comment_mention` disables them too.
+- A disabled `chat_message` or `description_write` is an explicit error (`AGENT_TRIGGER_DISABLED`), because a person is waiting on the reply.
+- The policy is enforced by the API before a conversation is created or dispatched, so it also prevents a trigger from occupying a parallelism slot.
+
 ---
 
 ## Conversation Lifecycle

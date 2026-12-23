@@ -3562,6 +3562,75 @@ func TestTriggerCommentMention_Success(t *testing.T) {
 	assert.Equal(t, "comment_mention", result.TriggerType)
 }
 
+// disabledTriggerRepo returns an agent whose trigger policy is the given
+// list, and fails the test if a conversation is created for a disabled
+// trigger.
+func disabledTriggerRepo(t *testing.T, allowed ...string) *mockAgentRepo {
+	t.Helper()
+	policy := append([]string{}, allowed...)
+	return &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id, AllowedTriggerTypes: &policy}, nil
+		},
+		findVisibleAgentInProject: func(_ context.Context, _, agentID uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: agentID, AllowedTriggerTypes: &policy}, nil
+		},
+		createConversation: func(_ context.Context, conv *agentdom.AgentConversation) error {
+			t.Fatalf("a disabled trigger must not create a conversation, got %+v", conv)
+			return nil
+		},
+	}
+}
+
+func TestTriggerTaskAssigned_DisabledTriggerIsNoOp(t *testing.T) {
+	projectID, agentID, memberID := uuid.New(), uuid.New(), uuid.New()
+	svc := New(disabledTriggerRepo(t), &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	result, err := svc.TriggerTaskAssigned(context.Background(), projectID, agentID, uuid.New(), &memberID, "")
+
+	assert.NoError(t, err)
+	assert.Nil(t, result)
+}
+
+func TestTriggerDirectMessage_DisabledTriggerIsNoOp(t *testing.T) {
+	projectID, agentID := uuid.New(), uuid.New()
+	svc := New(disabledTriggerRepo(t), &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	result, err := svc.TriggerDirectMessage(context.Background(), projectID, agentID, nil, "do the thing")
+
+	assert.NoError(t, err)
+	assert.Nil(t, result)
+}
+
+func TestTriggerCommentMention_DisabledTriggerIsNoOp(t *testing.T) {
+	projectID, agentID, memberID := uuid.New(), uuid.New(), uuid.New()
+	svc := New(disabledTriggerRepo(t), &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	result, err := svc.TriggerCommentMention(context.Background(), projectID, agentID, uuid.New(), uuid.New(), memberID, "hi")
+
+	assert.NoError(t, err)
+	assert.Nil(t, result)
+}
+
+func TestTriggerDescriptionWrite_DisabledTriggerIsNoOp(t *testing.T) {
+	projectID, agentID, memberID := uuid.New(), uuid.New(), uuid.New()
+	svc := New(disabledTriggerRepo(t), &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	result, err := svc.TriggerDescriptionWrite(context.Background(), projectID, agentID, uuid.New(), memberID)
+
+	assert.NoError(t, err)
+	assert.Nil(t, result)
+}
+
+func TestStartChatSession_DisabledChatIsError(t *testing.T) {
+	projectID, agentID, memberID := uuid.New(), uuid.New(), uuid.New()
+	svc := New(disabledTriggerRepo(t), &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	_, _, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "hi", nil, nil, nil, "")
+
+	assert.ErrorIs(t, err, agentdom.ErrTriggerDisabled)
+}
+
 func TestCreateAgent_ACPInvalidAgentType(t *testing.T) {
 	projectID := uuid.New()
 

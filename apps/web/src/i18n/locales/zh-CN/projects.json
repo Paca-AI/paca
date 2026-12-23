@@ -531,6 +531,15 @@
 				"assignedCommentTriggerHint": "默认关闭。开启后，人在分配给此代理的任务上的评论会直接为其发起对话，无需 @提及。代理或自动化的评论不计入，已提及该代理的评论照常触发。提及其他人或代理的评论视为发给对方，不会发起对话。",
 				"assignedCommentWindowLabel": "评论汇总窗口（分钟）",
 				"assignedCommentWindowHint": "在发起对话前继续收集同一任务后续评论的时长，使连续的评论合并为包含全部内容的一个回合。0 表示立即发起。",
+				"triggerPolicyLabel": "触发器",
+				"triggerPolicyHint": "哪些事件可以为该智能体启动对话。关闭某一项后智能体会忽略它，但仍可响应其他项。对已分配任务的评论反应按评论提及处理。",
+				"triggerTypes": {
+					"task_assigned": "任务分配",
+					"comment_mention": "评论提及",
+					"description_write": "编写描述",
+					"automation_message": "自动化消息",
+					"chat_message": "聊天消息"
+				},
 				"environmentSection": "环境",
 				"defaultEnvironmentLabel": "默认环境",
 				"defaultEnvironmentHint": "将此智能体的对话连接到静态环境，而不是每次都创建一个一次性沙盒。",

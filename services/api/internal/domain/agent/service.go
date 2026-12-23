@@ -291,6 +291,9 @@ type CreateAgentInput struct {
 	// defaults an omitted window).
 	AssignedCommentTrigger       bool
 	AssignedCommentWindowMinutes int
+	// AllowedTriggerTypes: nil allows every trigger type. See
+	// Agent.AllowedTriggerTypes.
+	AllowedTriggerTypes *[]string
 }
 
 // CreateGlobalAgentInput carries fields required to create a global agent.
@@ -325,6 +328,7 @@ type CreateGlobalAgentInput struct {
 	// See CreateAgentInput's fields of the same names.
 	AssignedCommentTrigger       bool
 	AssignedCommentWindowMinutes int
+	AllowedTriggerTypes          *[]string
 }
 
 // ProjectAllowlist is a requested value for Agent.AllowedProjectIDs.
@@ -387,6 +391,9 @@ type UpdateAgentInput struct {
 	// unchanged. See Agent's fields of the same names.
 	AssignedCommentTrigger       *bool
 	AssignedCommentWindowMinutes *int
+	// AllowedTriggerTypes: nil means unchanged; a pointer to an empty list
+	// disables every trigger. See Agent.AllowedTriggerTypes.
+	AllowedTriggerTypes *[]string
 }
 
 // AddMCPServerInput carries fields to add an MCP server.

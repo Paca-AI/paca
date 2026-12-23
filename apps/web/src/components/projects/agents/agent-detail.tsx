@@ -56,6 +56,7 @@ import {
 	type AgentMCPServer,
 	type AgentSkill,
 	type AgentType,
+	ALL_TRIGGER_TYPES,
 	addEnvVar,
 	addGlobalEnvVar,
 	addGlobalMCPServer,
@@ -67,6 +68,7 @@ import {
 	agentQueryOptions,
 	agentSkillsQueryOptions,
 	type CLIProvider,
+	type ConversationTriggerType,
 	deleteEnvVar,
 	deleteGlobalEnvVar,
 	deleteGlobalMCPServer,
@@ -198,6 +200,19 @@ function OverviewTab({
 	const [assignedCommentWindow, setAssignedCommentWindow] = useState(
 		agent.assigned_comment_window_minutes,
 	);
+	// Null on the API means "every trigger allowed"; the editor works with
+	// the expanded list and only sends it back when something changed.
+	const savedTriggerTypes = agent.allowed_trigger_types ?? ALL_TRIGGER_TYPES;
+	const [allowedTriggerTypes, setAllowedTriggerTypes] =
+		useState<ConversationTriggerType[]>(savedTriggerTypes);
+	const orderedTriggerTypes = ALL_TRIGGER_TYPES.filter((type) =>
+		allowedTriggerTypes.includes(type),
+	);
+	const triggerTypesChanged =
+		JSON.stringify(orderedTriggerTypes) !==
+		JSON.stringify(
+			ALL_TRIGGER_TYPES.filter((type) => savedTriggerTypes.includes(type)),
+		);
 	const savedAllowedProjects = agent.allowed_project_ids ?? null;
 	const [allowedProjects, setAllowedProjects] = useState(savedAllowedProjects);
 	// Order is irrelevant; null (unrestricted) differs from an empty list.
@@ -301,6 +316,7 @@ function OverviewTab({
 		effectiveParallelismLimit !== agent.parallelism_limit ||
 		assignedCommentTrigger !== agent.assigned_comment_trigger ||
 		assignedCommentWindow !== agent.assigned_comment_window_minutes ||
+		triggerTypesChanged ||
 		(isAcp
 			? acpProviderSelect !== (agent.acp_provider ?? "claude-code") ||
 				acpCommandParts.join(" ") !== (agent.acp_command ?? []).join(" ") ||
@@ -332,6 +348,9 @@ function OverviewTab({
 				parallelism_limit: effectiveParallelismLimit,
 				assigned_comment_trigger: assignedCommentTrigger,
 				assigned_comment_window_minutes: assignedCommentWindow,
+				...(triggerTypesChanged
+					? { allowed_trigger_types: orderedTriggerTypes }
+					: {}),
 				...(isAcp
 					? {
 							acp_provider: acpProviderSelect,
@@ -457,6 +476,33 @@ function OverviewTab({
 						? t("agents.detail.overview.parallelismLimitFixedHint")
 						: t("agents.detail.overview.parallelismLimitHint")}
 				</p>
+			</div>
+
+			<div className="space-y-3">
+				<div>
+					<p className="text-sm font-medium">
+						{t("agents.detail.overview.triggerPolicyLabel")}
+					</p>
+					<p className="text-xs text-muted-foreground">
+						{t("agents.detail.overview.triggerPolicyHint")}
+					</p>
+				</div>
+				{ALL_TRIGGER_TYPES.map((type) => (
+					<div key={type} className="flex items-center justify-between gap-3">
+						<p className="text-sm">
+							{t(`agents.detail.overview.triggerTypes.${type}`)}
+						</p>
+						<Switch
+							checked={allowedTriggerTypes.includes(type)}
+							onCheckedChange={(checked) =>
+								setAllowedTriggerTypes((prev) =>
+									checked ? [...prev, type] : prev.filter((t) => t !== type),
+								)
+							}
+							disabled={!canWrite}
+						/>
+					</div>
+				))}
 			</div>
 
 			<div className="space-y-3">

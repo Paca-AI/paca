@@ -534,6 +534,15 @@
 				"assignedCommentTriggerHint": "預設為關閉。開啟後，當人員在此代理人被指派的任務上留言時，即使未 @提及，也會為其啟動對話。由代理人或自動化所發的留言一律不列入，而已提及此代理人的留言則照常觸發。提及他人的留言是留給對方的，不會啟動對話。",
 				"assignedCommentWindowLabel": "留言視窗（分鐘）",
 				"assignedCommentWindowHint": "在啟動對話之前，於同一任務上繼續蒐集後續留言的時間長度，讓一連串留言合併為包含全部內容的單一回合。設為 0 則立即啟動。",
+				"triggerPolicyLabel": "觸發器",
+				"triggerPolicyHint": "哪些事件可以為此代理啟動對話。關閉某一項後代理會忽略它，但仍可回應其他項。對已指派任務的留言反應視為留言提及。",
+				"triggerTypes": {
+					"task_assigned": "任務指派",
+					"comment_mention": "留言提及",
+					"description_write": "撰寫說明",
+					"automation_message": "自動化訊息",
+					"chat_message": "聊天訊息"
+				},
 				"environmentSection": "環境",
 				"defaultEnvironmentLabel": "預設環境",
 				"defaultEnvironmentHint": "將此代理人的對話連結至靜態環境，而非每次都使用全新的一次性沙箱。",

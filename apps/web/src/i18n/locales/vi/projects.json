@@ -531,6 +531,15 @@
 				"assignedCommentTriggerHint": "Tắt theo mặc định. Khi bật, bình luận của một người trên tác vụ được giao cho tác nhân này sẽ bắt đầu một cuộc hội thoại cho nó mà không cần @nhắc. Bình luận của tác nhân hoặc tự động hóa không bao giờ được tính, và bình luận đã nhắc đến tác nhân sẽ kích hoạt như bình thường. Bình luận nhắc đến người hoặc tác nhân khác là dành cho họ và không bắt đầu cuộc hội thoại nào.",
 				"assignedCommentWindowLabel": "Khoảng gom bình luận (phút)",
 				"assignedCommentWindowHint": "Thời gian gom thêm các bình luận trên cùng tác vụ trước khi bắt đầu hội thoại, để một loạt bình luận trở thành một lượt chứa tất cả. 0 bắt đầu ngay lập tức.",
+				"triggerPolicyLabel": "Trình kích hoạt",
+				"triggerPolicyHint": "Những sự kiện nào có thể bắt đầu hội thoại cho tác nhân này. Tắt một mục để tác nhân bỏ qua nó; tác nhân vẫn dùng được cho các mục khác. Phản ứng bình luận trên tác vụ được giao được tính là nhắc đến trong bình luận.",
+				"triggerTypes": {
+					"task_assigned": "Được giao tác vụ",
+					"comment_mention": "Nhắc đến trong bình luận",
+					"description_write": "Viết mô tả",
+					"automation_message": "Tin nhắn tự động hóa",
+					"chat_message": "Tin nhắn trò chuyện"
+				},
 				"environmentSection": "Môi trường",
 				"defaultEnvironmentLabel": "Môi trường mặc định",
 				"defaultEnvironmentHint": "Gắn các cuộc hội thoại của agent này vào một môi trường tĩnh thay vì tạo sandbox dùng một lần mỗi lần.",
