@@ -629,8 +629,8 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 
 	t.Run("JOIN USING column list is not mistaken for a table reference", func(t *testing.T) {
 		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), "SELECT id FROM tasks JOIN projects USING (users)")
-		if len(got) != 0 {
-			t.Fatalf("expected no sensitive columns for JOIN USING column named users, got %v", got)
+		if _, ok := got["password_hash"]; ok {
+			t.Fatalf("JOIN USING column named users was taken for the users table: %v", got)
 		}
 	})
 
@@ -690,7 +690,7 @@ func TestCheckWriteAllowed(t *testing.T) {
 		{"UPDATE...FROM exfiltrating from a sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE my_table SET note = u.password_hash FROM users u WHERE u.id = my_table.uid", true},
 		{"DELETE...USING referencing a sensitive table is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING users WHERE my_table.uid = users.id", true},
 		{"requesting one sensitive column does not exempt a table's other sensitive columns", callerPlugin("com.paca.a", "agents.llm_api_key_secret"), "UPDATE agents SET acp_bridge_token_hash = $1 WHERE id = $2", true},
-		{"requesting every sensitive column of a table does exempt it", callerPlugin("com.paca.a", "agents.llm_api_key_secret", "agents.acp_bridge_token_hash"), "UPDATE agents SET acp_bridge_token_hash = $1 WHERE id = $2", false},
+		{"requesting every sensitive column of a table does exempt it", callerPlugin("com.paca.a", "agents.llm_api_key_secret", "agents.cli_api_key_secret", "agents.acp_bridge_token_hash", "agents.mcp_api_key_hash"), "UPDATE agents SET acp_bridge_token_hash = $1 WHERE id = $2", false},
 		{"DELETE FROM ONLY a sensitive table is blocked", callerPlugin("com.paca.a"), "DELETE FROM ONLY users WHERE id = $1", true},
 		{"UPDATE ONLY a sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE ONLY users SET password_hash = $1 WHERE id = $2", true},
 		{"comma-joined sensitive table beyond the first is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table (stolen) SELECT password_hash FROM tasks, users", true},
@@ -710,7 +710,8 @@ func TestCheckWriteAllowed(t *testing.T) {
 		{"DELETE USING comma ONLY (users) after parenthesized JOIN is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING (tasks t JOIN projects p ON true), ONLY (users) u", true},
 		{"INSERT SELECT comma users after AS set alias is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table SELECT password_hash FROM tasks AS set, users", true},
 		{"INSERT SELECT comma users after AS values alias is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table SELECT password_hash FROM tasks AS values, users", true},
-		{"JOIN USING column named users is not misclassified as table", callerPlugin("com.paca.a"), "UPDATE my_table SET title = p.name FROM tasks t JOIN projects p USING (users)", false},
+		{"a write sourcing from projects is blocked without its secret column", callerPlugin("com.paca.a"), "UPDATE my_table SET title = p.name FROM projects p", true},
+		{"JOIN USING column named users is not misclassified as table", callerPlugin("com.paca.a", "projects.jev_api_key_secret"), "UPDATE my_table SET title = p.name FROM tasks t JOIN projects p USING (users)", false},
 	}
 
 	for _, tc := range cases {
