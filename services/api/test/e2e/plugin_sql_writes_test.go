@@ -249,7 +249,9 @@ func TestE2EPluginSQL_CoreWritingFunctionsAreRefused(t *testing.T) {
 func TestE2EPluginSQL_OwnSchemaStillWorks(t *testing.T) {
 	t.Parallel()
 	s := newSQLProbe(t)
-	s.mustSQL(t, `INSERT INTO plugins (id, name, version, manifest) VALUES ($1, 'com.paca.source', '1.0.0', '{}')`, uuid.New())
+	projectID := uuid.New()
+	s.mustSQL(t, `INSERT INTO projects (id, name) VALUES ($1, 'Source')`, projectID)
+	s.mustSQL(t, `INSERT INTO sprints (id, project_id, name) VALUES ($1, $2, 'Source')`, uuid.New(), projectID)
 
 	exec := []struct {
 		sql    string
@@ -260,7 +262,7 @@ func TestE2EPluginSQL_OwnSchemaStillWorks(t *testing.T) {
 		{`INSERT INTO ` + sqlProbeSchema + `.notes (body) VALUES ($1)`, []any{"b"}, 1},
 		{`INSERT INTO notes (body) VALUES ($1) ON CONFLICT (body) DO UPDATE SET body = EXCLUDED.body`, []any{"a"}, 1},
 		// Reading core data into the plugin's own tables is still allowed.
-		{`INSERT INTO notes (body) SELECT name FROM public.plugins`, nil, 1},
+		{`INSERT INTO notes (body) SELECT name FROM public.sprints`, nil, 1},
 		{`UPDATE notes SET body = $1 WHERE body = $2`, []any{"c", "b"}, 1},
 		{`WITH gone AS (DELETE FROM notes WHERE body = $1 RETURNING body) INSERT INTO notes (body) SELECT body || '!' FROM gone`, []any{"c"}, 1},
 		{`DELETE FROM notes WHERE body = $1`, []any{"c!"}, 1},
@@ -277,7 +279,7 @@ func TestE2EPluginSQL_OwnSchemaStillWorks(t *testing.T) {
 	if reply.Error != "" || reply.Result == nil || len(reply.Result.Rows) != 1 || reply.Result.Rows[0][0] != "d" {
 		t.Errorf("insert returning: %+v", reply)
 	}
-	reply = s.run(t, "query", `SELECT count(*) FROM public.plugins`)
+	reply = s.run(t, "query", `SELECT count(*) FROM public.sprints`)
 	if reply.Error != "" || reply.Result == nil || len(reply.Result.Rows) != 1 {
 		t.Errorf("select core table: %+v", reply)
 	}
