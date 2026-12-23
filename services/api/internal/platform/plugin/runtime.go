@@ -1030,11 +1030,11 @@ type dbQueryResult struct {
 // "public.users") regardless of search_path, and an unqualified reference
 // falls through to public too once the plugin's own schema doesn't have a
 // matching table — so search_path enforces no isolation by itself. The
-// actual boundary is column redaction on read (sensitiveColumnsForQuery)
-// and whole-statement rejection on write (checkWriteAllowed), both keyed
-// off coreSensitiveFields / a plugin's own declared SensitiveFields, plus
-// an unconditional deny for identity/authorization tables
-// (alwaysBlockedWriteTables). There is no project_id or tenant validation
+// actual boundary is column redaction on read (sensitiveColumnsForQuery),
+// and for writes the rule that a statement may modify only the plugin's own
+// schema (checkWriteTargets). checkWriteAllowed additionally keeps a write
+// from reading a sensitive table into the plugin's schema, where redaction
+// would no longer apply. There is no project_id or tenant validation
 // of plugin-authored SQL — a previous version of this comment claimed one
 // existed; it never did (GHSA-g6mx-8g92-w9v5). Callers that need real
 // project scoping should use the fixed, host-written queries in
@@ -1366,7 +1366,8 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 		}
 	}
 
-	tx, err := r.services.DB.BeginTx(ctx, nil)
+	// A SELECT can still write by calling a function, so it runs read-only.
+	tx, err := r.services.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: !isDML})
 	if err != nil {
 		return nil, fmt.Errorf("paca.db_query: %w", err)
 	}
@@ -1374,6 +1375,11 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schema+",public"); err != nil {
 		return nil, fmt.Errorf("paca.db_query: set search_path: %w", err)
+	}
+	if isDML {
+		if err := checkWriteTargets(ctx, tx, schema, sqlStr, queryParams); err != nil {
+			return nil, fmt.Errorf("paca.db_query: %w", err)
+		}
 	}
 
 	rows, err := tx.QueryContext(ctx, sqlStr, queryParams...)
@@ -2035,6 +2041,9 @@ func (r *Runtime) execStatement(ctx context.Context, caller plugindom.Plugin, sc
 
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schema+",public"); err != nil {
 		return 0, fmt.Errorf("paca.db_exec: set search_path: %w", err)
+	}
+	if err := checkWriteTargets(ctx, tx, schema, sqlStr, queryParams); err != nil {
+		return 0, fmt.Errorf("paca.db_exec: %w", err)
 	}
 
 	res, err := tx.ExecContext(ctx, sqlStr, queryParams...)

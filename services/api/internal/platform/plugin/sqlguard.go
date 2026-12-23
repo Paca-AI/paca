@@ -33,6 +33,9 @@ var forbiddenSQLIdentifierPrefixes = []string{
 	"lo_", "loread", "lowrite",
 	"dblink",
 	"set_config",
+	// Core functions that write core tables. A statement's plan does not show
+	// what a function writes (see checkWriteTargets).
+	"file_ensure_", "file_classify", "next_doc_seq", "setval",
 	"query_to_", "cursor_to_", "table_to_", "schema_to_", "database_to_",
 	"ts_stat", "ts_rewrite", "crosstab", "connectby", "xpath_table",
 	// Planner statistics embed sampled column values (most_common_vals,
