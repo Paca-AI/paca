@@ -143,7 +143,7 @@ export function ImportBundleDialog({
 					)}
 				</div>
 
-				<DialogFooter>
+				<DialogFooter className="mx-0 mb-0 px-6 py-4">
 					{imp.result ? (
 						<Button type="button" onClick={() => handleOpenChange(false)}>
 							{t("agents.configBundle.import.done")}
