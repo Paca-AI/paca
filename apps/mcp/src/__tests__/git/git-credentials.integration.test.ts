@@ -189,6 +189,47 @@ describe.skipIf(!hasGit)("git credential helper (real git)", () => {
 		).toMatch(/^[0-9a-f]{40}$/);
 	});
 
+	it("pushes from a blobless clone whose upstream has since moved on", async () => {
+		// Platforms allow both; git's own server does not by default.
+		for (const key of [
+			"uploadpack.allowFilter",
+			"uploadpack.allowAnySHA1InWant",
+		])
+			sh(join(root, "acme/web.git"), "config", key, "true");
+		const dir = join(work, "clone-blobless");
+		await prepareWorkspace(defaultGitExec, {
+			repo: repo(),
+			path: dir,
+			strategy: "clone",
+			blobless: true,
+			getCredential: cred("read"),
+		});
+		// A second version of README.md, so the clone lacks the first one's blob,
+		// then an upstream commit the clone never sees, so the push cannot skip
+		// the history below it.
+		const seed = join(work, "seed");
+		const upstream = async (file: string) => {
+			await writeFile(join(seed, file), `${file}\n`);
+			sh(seed, "add", ".");
+			sh(seed, "commit", "-qm", file);
+			sh(seed, "push", "-q", "origin", "main");
+		};
+		await upstream("README.md");
+		sh(dir, "pull", "-q", join(root, "acme/web.git"), "main");
+		await upstream("later.txt");
+		sh(dir, "checkout", "-q", "-b", "paca/blobless");
+		await writeFile(join(dir, "g.txt"), "x\n");
+		sh(dir, "add", ".");
+		sh(dir, "commit", "-qm", "feat");
+
+		const res = await pushWorkspace(defaultGitExec, {
+			repo: repo(),
+			repoDir: dir,
+			getCredential: cred("write"),
+		});
+		expect(res.ok, JSON.stringify(res)).toBe(true);
+	});
+
 	it("the broker answers only for the command's own repository", async () => {
 		let asked = 0;
 		const other = {

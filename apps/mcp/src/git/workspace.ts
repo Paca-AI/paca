@@ -1,4 +1,14 @@
-import { appendFile, mkdir, readdir, stat } from "node:fs/promises";
+import {
+	appendFile,
+	copyFile,
+	mkdir,
+	mkdtemp,
+	readdir,
+	rm,
+	stat,
+	writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { GitAuth } from "./credential-broker.js";
 import { splitRemote, stripCredentials } from "./credential-broker.js";
@@ -610,6 +620,7 @@ async function finish(
 /** Repository paths agents must not modify: CI/CD configuration can exfiltrate secrets. */
 export const CI_CONFIG_GLOBS = [
 	".github/workflows/**",
+	".github/actions/**", // composite actions run with the workflow's secrets
 	".gitlab-ci.yml",
 	".gitlab/ci/**",
 	"bitbucket-pipelines.yml",
@@ -622,6 +633,23 @@ export const CI_CONFIG_GLOBS = [
 	".travis.yml",
 ];
 
+/**
+ * Directories that hold CI configuration. A change to one of these paths
+ * itself means it became a file, symlink or submodule, which would swap out
+ * everything under it without any protected path showing up in the diff.
+ */
+const CI_CONFIG_DIRS = new Set(
+	CI_CONFIG_GLOBS.flatMap((g) => {
+		const parts = g.split("/").slice(0, -1);
+		return parts.map((_, i) =>
+			parts
+				.slice(0, i + 1)
+				.join("/")
+				.toLowerCase(),
+		);
+	}),
+);
+
 function globToRegExp(glob: string): RegExp {
 	let re = "";
 	for (let i = 0; i < glob.length; i++) {
@@ -633,14 +661,19 @@ function globToRegExp(glob: string): RegExp {
 		} else if (c === "*") re += "[^/]*";
 		else re += c.replace(/[.+^${}()|[\]\\?]/g, "\\$&");
 	}
-	return new RegExp(`^${re}$`);
+	// "i": a case-insensitive filesystem treats ".GitHub" as ".github".
+	// "s": a file name may contain a newline.
+	return new RegExp(`^${re}$`, "is");
 }
 
 export function matchesCIConfig(
 	path: string,
 	globs: string[] = CI_CONFIG_GLOBS,
 ): boolean {
-	return globs.some((g) => globToRegExp(g).test(path));
+	return (
+		CI_CONFIG_DIRS.has(path.toLowerCase()) ||
+		globs.some((g) => globToRegExp(g).test(path))
+	);
 }
 
 export interface CommitArgs {
@@ -659,6 +692,33 @@ export interface CommitResult {
 	files?: string[];
 	problem?: string;
 	hint?: string;
+}
+
+// Plumbing with NUL-separated output, so paths arrive exactly as stored (no
+// core.quotePath quoting), a rename lists both of its paths, and the
+// repository's diff.* settings and replace refs cannot hide anything.
+const DIFF_FLAGS = [
+	"--name-only",
+	"-z",
+	"--no-renames",
+	"--no-relative",
+	"--ignore-submodules=none",
+];
+
+/** Paths that differ between `from` and the index, or between `from` and `to`. */
+async function changedPaths(
+	git: GitExec,
+	cwd: string,
+	from: string,
+	to?: string,
+): Promise<string[]> {
+	const command = to
+		? ["diff-tree", "-r", ...DIFF_FLAGS, from, to]
+		: ["diff-index", "--cached", ...DIFF_FLAGS, from];
+	const { stdout } = await git(["--no-replace-objects", ...command, "--"], {
+		cwd,
+	});
+	return stdout.split("\0").filter(Boolean);
 }
 
 export async function commitWorkspace(
@@ -699,25 +759,36 @@ export async function commitWorkspace(
 		return fail(`git add failed: ${gitMessage(e)}`);
 	}
 
-	const staged = (
-		(await tryGit(git, ["diff", "--cached", "--name-only"], cwd)) ?? ""
-	)
-		.split("\n")
-		.filter(Boolean);
+	const head = await tryGit(git, ["rev-parse", "--verify", "HEAD"], cwd);
+	// On a branch with no commits yet, everything is compared to the empty tree.
+	const parent =
+		head ??
+		(
+			await git(["hash-object", "-t", "tree", "/dev/null"], { cwd })
+		).stdout.trim();
+	let staged: string[];
+	try {
+		staged = await changedPaths(git, cwd, parent);
+	} catch (e) {
+		return fail(`git diff failed: ${gitMessage(e)}`);
+	}
 	if (staged.length === 0)
 		return fail(
 			"nothing is staged.",
 			"Pass paths, or all: true to stage every change.",
 		);
+	const refuseCI = async (ci: string[]): Promise<CommitResult> => {
+		await git(["--literal-pathspecs", "reset", "-q", "--", ...ci], {
+			cwd,
+		}).catch(() => undefined);
+		return fail(
+			`refusing to commit CI/CD configuration: ${ci.join(", ")}. It was unstaged.`,
+			"Changes to pipeline configuration need a human; describe the needed change in the pull request instead.",
+		);
+	};
 	if (!a.allowCIConfig) {
 		const ci = staged.filter((f) => matchesCIConfig(f));
-		if (ci.length > 0) {
-			await git(["reset", "-q", "--", ...ci], { cwd }).catch(() => undefined);
-			return fail(
-				`refusing to commit CI/CD configuration: ${ci.join(", ")}. It was unstaged.`,
-				"Changes to pipeline configuration need a human; describe the needed change in the pull request instead.",
-			);
-		}
+		if (ci.length > 0) return refuseCI(ci);
 	}
 
 	const identity: string[] = [];
@@ -738,6 +809,20 @@ export async function commitWorkspace(
 		return fail(`git commit failed: ${gitMessage(e)}`);
 	}
 	const sha = await tryGit(git, ["rev-parse", "HEAD"], cwd);
+	if (!a.allowCIConfig) {
+		// Check what was really committed: a commit hook can add to the index
+		// after the check above.
+		const ci = (await changedPaths(git, cwd, parent, "HEAD")).filter((f) =>
+			matchesCIConfig(f),
+		);
+		if (ci.length > 0) {
+			await git(
+				head ? ["update-ref", "HEAD", head] : ["update-ref", "-d", "HEAD"],
+				{ cwd },
+			);
+			return refuseCI(ci);
+		}
+	}
 	return { ok: true, sha: sha ?? undefined, branch, files: staged };
 }
 
@@ -760,8 +845,67 @@ export interface PushResult {
 const PROTECTED_BY_NAME = new Set(["main", "master"]);
 
 /**
+ * Pushes the checkout's HEAD to `url` from a scratch repository that only
+ * borrows the checkout's objects. The agent can edit the checkout's config and
+ * hooks, and those can send a push elsewhere (url.*.pushInsteadOf), intercept
+ * it (http.proxy) or run code while the credential is reachable (pre-push), so
+ * none of them may take part.
+ */
+async function pushIsolated(
+	git: GitExec,
+	cwd: string,
+	url: string,
+	branch: string,
+	auth: GitAuth | undefined,
+): Promise<void> {
+	const read = async (...args: string[]) =>
+		(
+			await git(["--no-replace-objects", "rev-parse", ...args], { cwd })
+		).stdout.trim();
+	const sha = await read("--verify", "HEAD^{commit}");
+	const format = await read("--show-object-format");
+	const objects = resolve(cwd, await read("--git-path", "objects"));
+	const shallow = resolve(cwd, await read("--git-path", "shallow"));
+	const partial = await tryGit(
+		git,
+		["config", "--get-regexp", "^remote\\..*\\.promisor$"],
+		cwd,
+	);
+
+	const dir = await mkdtemp(join(tmpdir(), "paca-push-"));
+	try {
+		await git(
+			["init", "-q", "--bare", "--template=", `--object-format=${format}`, dir],
+			{},
+		);
+		await writeFile(join(dir, "objects", "info", "alternates"), `${objects}\n`);
+		await copyFile(shallow, join(dir, "shallow")).catch((e) => {
+			if (e.code !== "ENOENT") throw e;
+		});
+		if (partial) {
+			// A partial clone may need to fetch objects it skipped. Point that at
+			// the linked repository, not at whatever the checkout names.
+			for (const [key, value] of [
+				["core.repositoryformatversion", "1"],
+				["extensions.partialClone", "origin"],
+				["remote.origin.url", url],
+				["remote.origin.promisor", "true"],
+			])
+				await git(["config", key, value], { cwd: dir });
+		}
+		// Repository config outranks a global core.hooksPath.
+		await git(["config", "core.hooksPath", "/dev/null"], { cwd: dir });
+		await git(["push", url, `${sha}:refs/heads/${branch}`], { cwd: dir, auth });
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+}
+
+/**
  * Pushes the current (or named) branch. Never force-pushes, and never pushes
- * the repository's default branch — work lands through a change request.
+ * the repository's default branch — work lands through a change request. The
+ * checkout must be one of `a.repo`, so that one linked repository's code is not
+ * published to another.
  */
 export async function pushWorkspace(
 	git: GitExec,
@@ -799,15 +943,21 @@ export async function pushWorkspace(
 		);
 	}
 	const plainUrl = stripCredentials(a.repo.cloneUrl);
-	const auth = splitRemote(plainUrl)
-		? {
-				remoteURL: plainUrl,
-				access: "write" as const,
-				getCredential: a.getCredential,
-			}
-		: undefined;
+	const origin = await tryGit(git, ["remote", "get-url", "origin"], cwd);
+	if (!origin || repoKey(origin) !== repoKey(plainUrl)) {
+		return fail(
+			`${cwd} is a checkout of ${origin ? stripCredentials(origin) : "an unknown remote"}, not ${a.repo.fullName}.`,
+			"Pick the matching checkout from workspace_inspect.",
+		);
+	}
 	try {
-		await git(["push", plainUrl, `HEAD:refs/heads/${branch}`], { cwd, auth });
+		await pushIsolated(
+			git,
+			cwd,
+			plainUrl,
+			branch,
+			authFor(a.repo, "write", a.getCredential),
+		);
 	} catch (e) {
 		return fail(`git push failed: ${gitMessage(e)}`);
 	}

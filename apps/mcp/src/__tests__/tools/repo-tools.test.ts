@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
 	getRepoTools,
@@ -410,10 +412,31 @@ describe("handleRepoTool – clone_repository", () => {
 });
 
 describe("handleRepoTool – push_branch", () => {
+	const sha = "a".repeat(40);
+	// What the push asks of the checkout, and of git while building the scratch
+	// repository it pushes from (the fake creates no files, so make its folder).
+	const pushGit = (script: Array<[string[], string | Error]>) => {
+		const git = scriptedGit([
+			...script,
+			[["remote", "get-url"], `${widgets.clone_url}\n`],
+			[["--no-replace-objects", "rev-parse", "--verify"], `${sha}\n`],
+			[["--no-replace-objects", "rev-parse", "--show-object-format"], "sha1\n"],
+			[["--no-replace-objects", "rev-parse", "--git-path"], ".git/none\n"],
+			[["config"], ""],
+		]);
+		const inner = git.exec.getMockImplementation()!;
+		git.exec.mockImplementation(async (args: string[], opts?: any) => {
+			if (args[0] !== "init") return inner(args, opts);
+			await mkdir(join(args.at(-1)!, "objects", "info"), { recursive: true });
+			return { stdout: "", stderr: "" };
+		});
+		return git;
+	};
+
 	const mk = () => linkedClient();
 
 	it("pushes HEAD to the named branch over a credential-free URL with a write credential", async () => {
-		const git = scriptedGit([[["push"], ""]]);
+		const git = pushGit([[["push"], ""]]);
 		const result = await handleRepoTool(
 			"push_branch",
 			{
@@ -428,19 +451,23 @@ describe("handleRepoTool – push_branch", () => {
 		expect(push.args).toEqual([
 			"push",
 			"https://github.com/acme/widgets.git",
-			"HEAD:refs/heads/feature/x",
+			`${sha}:refs/heads/feature/x`,
 		]);
 		expect(push.opts.auth.access).toBe("write");
 		await expect(push.opts.auth.getCredential("write")).resolves.toMatchObject({
 			secret: "ghs_secret",
 		});
-		expect(push.opts.cwd).toBe("/home/goose/repo");
+		// Read from the checkout, pushed from a scratch repository.
+		expect(callOf(git.calls, "--no-replace-objects").opts.cwd).toBe(
+			"/home/goose/repo",
+		);
+		expect(push.opts.cwd).not.toBe("/home/goose/repo");
 		expect(push.args.join(" ")).not.toContain("--force");
 		expect(result.content[0].text).toContain("pushed to remote successfully");
 	});
 
 	it("resolves the current branch when branchName is omitted", async () => {
-		const git = scriptedGit([
+		const git = pushGit([
 			[["symbolic-ref"], "agent/work\n"],
 			[["push"], ""],
 		]);
@@ -451,12 +478,12 @@ describe("handleRepoTool – push_branch", () => {
 			git.exec as any,
 		);
 		expect(callOf(git.calls, "push").args[2]).toBe(
-			"HEAD:refs/heads/agent/work",
+			`${sha}:refs/heads/agent/work`,
 		);
 	});
 
 	it("fails without pushing when the branch cannot be resolved", async () => {
-		const git = scriptedGit([[["symbolic-ref"], new Error("detached")]]);
+		const git = pushGit([[["symbolic-ref"], new Error("detached")]]);
 		const result = await handleRepoTool(
 			"push_branch",
 			{ projectId: "p1", repoId: "r1" },
@@ -470,7 +497,7 @@ describe("handleRepoTool – push_branch", () => {
 	});
 
 	it("refuses to push the repository's default branch", async () => {
-		const git = scriptedGit([]);
+		const git = pushGit([]);
 		const result = await handleRepoTool(
 			"push_branch",
 			{
@@ -491,7 +518,7 @@ describe("handleRepoTool – push_branch", () => {
 				.fn()
 				.mockResolvedValue([{ ...widgets, default_branch: "" }]),
 		});
-		const git = scriptedGit([]);
+		const git = pushGit([]);
 		const result = await handleRepoTool(
 			"push_branch",
 			{
@@ -507,7 +534,7 @@ describe("handleRepoTool – push_branch", () => {
 	});
 
 	it("rejects option-looking branch names", async () => {
-		const git = scriptedGit([]);
+		const git = pushGit([]);
 		const result = await handleRepoTool(
 			"push_branch",
 			{
@@ -523,7 +550,7 @@ describe("handleRepoTool – push_branch", () => {
 	});
 
 	it("scrubs the token out of a git push failure message (defence in depth)", async () => {
-		const git = scriptedGit([
+		const git = pushGit([
 			[
 				["push"],
 				Object.assign(new Error("fail"), {
