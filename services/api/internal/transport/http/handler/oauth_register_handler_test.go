@@ -33,7 +33,7 @@ const claudeCallback = "https://claude.ai/api/mcp/auth_callback"
 
 func postRegister(t *testing.T, repo *fakeOAuthClientRepo, body string) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
-	h := handler.NewOAuthRegisterHandler(repo, []string{claudeCallback})
+	h := handler.NewOAuthRegisterHandler(repo, func(context.Context) []string { return []string{claudeCallback} })
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/register", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -122,6 +122,33 @@ func TestOAuthRegister_RejectsWithRFC7591Errors(t *testing.T) {
 				t.Error("a rejected client was stored")
 			}
 		})
+	}
+}
+
+func TestOAuthRegister_ReadsAllowlistPerRequest(t *testing.T) {
+	repo := &fakeOAuthClientRepo{}
+	allowed := false
+	h := handler.NewOAuthRegisterHandler(repo, func(context.Context) []string {
+		if !allowed {
+			return nil
+		}
+		return []string{claudeCallback}
+	})
+	body := `{"redirect_uris":["` + claudeCallback + `"],"client_name":"Claude","token_endpoint_auth_method":"none"}`
+	post := func() int {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/oauth/register", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.Register(rec, req)
+		return rec.Code
+	}
+
+	if code := post(); code != http.StatusBadRequest {
+		t.Fatalf("before allowlist change: status = %d, want 400", code)
+	}
+	allowed = true
+	if code := post(); code != http.StatusCreated {
+		t.Fatalf("after allowlist change: status = %d, want 201", code)
 	}
 }
 

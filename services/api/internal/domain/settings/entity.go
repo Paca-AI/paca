@@ -27,8 +27,13 @@ type WorkspaceSettings struct {
 	// FeedbackEnabled shows the in-app "Send feedback" / "Report this issue"
 	// entry points. Defaults to true.
 	FeedbackEnabled bool
-	UpdatedAt       time.Time
-	UpdatedBy       *uuid.UUID
+	// OAuthRedirectURIAllowlist is the exact non-loopback redirect URIs the
+	// remote MCP OAuth server accepts at Dynamic Client Registration. nil
+	// falls back to the OAUTH_REDIRECT_URI_ALLOWLIST env default; an empty,
+	// non-nil slice allows loopback clients only.
+	OAuthRedirectURIAllowlist []string
+	UpdatedAt                 time.Time
+	UpdatedBy                 *uuid.UUID
 }
 
 // ImageSlot discriminates the two image slots a WorkspaceSettings row holds.

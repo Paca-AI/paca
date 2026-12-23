@@ -59,11 +59,26 @@ func (f *fakeSettingsSvc) UpdateSettings(_ context.Context, brandName, light, da
 	return &settingsdom.WorkspaceSettings{BrandName: brandName, PrimaryColorLight: light, PrimaryColorDark: dark, FeedbackEnabled: feedbackEnabled == nil || *feedbackEnabled}, nil
 }
 
+func (f *fakeSettingsSvc) SetOAuthRedirectURIAllowlist(_ context.Context, allowlist *[]string, _ uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
+	if f.ws == nil {
+		f.ws = &settingsdom.WorkspaceSettings{}
+	}
+	if allowlist == nil {
+		f.ws.OAuthRedirectURIAllowlist = nil
+	} else {
+		f.ws.OAuthRedirectURIAllowlist = *allowlist
+	}
+	return f.ws, nil
+}
+
 var _ settingsdom.Service = (*fakeSettingsSvc)(nil)
 
 // ---------------------------------------------------------------------------
 // Router helper
 // ---------------------------------------------------------------------------
+
+// claudeCallbackDefault is the env-default allowlist newSettingsRouter wires.
+const claudeCallbackDefault = "https://claude.ai/api/mcp/auth_callback"
 
 // newSettingsRouter mounts GetBranding unauthenticated (as router.go does,
 // under the public /v1 routes) and the admin write endpoints behind
@@ -72,7 +87,7 @@ var _ settingsdom.Service = (*fakeSettingsSvc)(nil)
 // httpmw.Authn + RequireActions(settings:write), never reachable
 // unauthenticated in the real app.
 func newSettingsRouter(svc settingsdom.Service, authed bool) chi.Router {
-	h := handler.NewSettingsHandler(svc)
+	h := handler.NewSettingsHandler(svc).WithOAuthRedirectDefaults([]string{claudeCallbackDefault})
 	r := chi.NewRouter()
 	r.Get("/branding", h.GetBranding)
 
@@ -81,6 +96,9 @@ func newSettingsRouter(svc settingsdom.Service, authed bool) chi.Router {
 			r.Use(injectAuthClaimsMiddleware(uuid.New().String()))
 		}
 		r.Patch("/", h.UpdateSettings)
+		r.Get("/oauth-redirect-uri-allowlist", h.GetOAuthRedirectAllowlist)
+		r.Put("/oauth-redirect-uri-allowlist", h.UpdateOAuthRedirectAllowlist)
+		r.Delete("/oauth-redirect-uri-allowlist", h.ResetOAuthRedirectAllowlist)
 		r.Post("/logo/avatar/initiate-upload", h.InitiateLogoUpload)
 		r.Post("/logo/avatar/complete-upload", h.CompleteLogoUpload)
 		r.Delete("/logo/avatar", h.DeleteLogo)
@@ -227,7 +245,7 @@ func TestDeleteFavicon_Authed_ReturnsOK(t *testing.T) {
 // the test control the injected claims subject, so it can assert the
 // service received that exact user ID as updatedBy.
 func newSettingsRouterWithSubject(svc settingsdom.Service, sub string) chi.Router {
-	h := handler.NewSettingsHandler(svc)
+	h := handler.NewSettingsHandler(svc).WithOAuthRedirectDefaults([]string{claudeCallbackDefault})
 	r := chi.NewRouter()
 	r.Route("/admin/settings", func(r chi.Router) {
 		r.Use(injectAuthClaimsMiddleware(sub))

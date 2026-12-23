@@ -527,7 +527,8 @@
 			"branding": "Thương hiệu",
 			"sso": "Đăng nhập một lần (SSO)",
 			"security": "Bảo mật đăng nhập",
-			"notifications": "Gửi thông báo"
+			"notifications": "Gửi thông báo",
+			"oauth": "OAuth client cho MCP"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,26 @@
 			"streams": "Tiến trình nền",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Kiểm tra lúc {{time}}"
+		},
+		"oauth": {
+			"title": "Redirect URI OAuth",
+			"description": "Các redirect URI mà máy chủ OAuth MCP từ xa chấp nhận khi một MCP client tự đăng ký. URI loopback (localhost) luôn được chấp nhận; mọi URI khác phải khớp chính xác với một mục trong danh sách này.",
+			"defaultHint": "Chưa lưu cấu hình riêng cho workspace nên đang dùng giá trị mặc định từ biến môi trường của máy chủ.",
+			"entryLabel": "Redirect URI được phép",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "Thêm URI",
+			"remove": "Xóa URI",
+			"emptyHint": "Danh sách trống: chỉ client loopback mới đăng ký được.",
+			"reset": "Đặt lại về mặc định của máy chủ",
+			"resetHint": "Đặt lại sẽ xóa cấu hình của workspace và dùng lại giá trị mặc định từ biến môi trường của máy chủ.",
+			"loading": "Đang tải cấu hình OAuth",
+			"errors": {
+				"saveFailed": "Không lưu được danh sách redirect URI.",
+				"resetFailed": "Không đặt lại được danh sách redirect URI.",
+				"loadFailed": "Không tải được danh sách redirect URI."
+			},
+			"save": "Lưu thay đổi",
+			"retry": "Thử lại"
 		}
 	},
 	"serviceAccounts": {

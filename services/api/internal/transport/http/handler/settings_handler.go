@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
@@ -16,11 +17,21 @@ import (
 type SettingsHandler struct {
 	svc       settingsdom.Service
 	avatarSvc attachmentdom.AvatarService
+	// oauthDefaultAllowlist is the env default shown when no workspace
+	// override is stored.
+	oauthDefaultAllowlist []string
 }
 
 // NewSettingsHandler returns a SettingsHandler wired to the provided settings service.
 func NewSettingsHandler(svc settingsdom.Service) *SettingsHandler {
 	return &SettingsHandler{svc: svc}
+}
+
+// WithOAuthRedirectDefaults configures the env-default OAuth redirect URI
+// allowlist reported when the workspace has no override.
+func (h *SettingsHandler) WithOAuthRedirectDefaults(defaults []string) *SettingsHandler {
+	h.oauthDefaultAllowlist = defaults
+	return h
 }
 
 // WithAvatarService configures logo/favicon URL resolution.
@@ -154,6 +165,71 @@ func (h *SettingsHandler) CompleteFaviconUpload(w http.ResponseWriter, r *http.R
 // DeleteFavicon handles DELETE /admin/settings/favicon/avatar.
 func (h *SettingsHandler) DeleteFavicon(w http.ResponseWriter, r *http.Request) {
 	h.deleteImage(w, r, settingsdom.SlotFavicon)
+}
+
+// GetOAuthRedirectAllowlist handles
+// GET /admin/settings/oauth-redirect-uri-allowlist.
+func (h *SettingsHandler) GetOAuthRedirectAllowlist(w http.ResponseWriter, r *http.Request) {
+	ws, err := h.svc.Get(r.Context())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.oauthAllowlistResponse(ws))
+}
+
+// UpdateOAuthRedirectAllowlist handles
+// PUT /admin/settings/oauth-redirect-uri-allowlist.
+func (h *SettingsHandler) UpdateOAuthRedirectAllowlist(w http.ResponseWriter, r *http.Request) {
+	id, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+
+	var req dto.UpdateOAuthRedirectAllowlistRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if req.RedirectURIAllowlist == nil {
+		presenter.Error(w, r, fmt.Errorf("%w: redirect_uri_allowlist is required; use DELETE to clear the override", settingsdom.ErrInvalidRedirectURI))
+		return
+	}
+
+	ws, err := h.svc.SetOAuthRedirectURIAllowlist(r.Context(), req.RedirectURIAllowlist, id)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.oauthAllowlistResponse(ws))
+}
+
+// ResetOAuthRedirectAllowlist handles
+// DELETE /admin/settings/oauth-redirect-uri-allowlist, clearing the
+// workspace override so the server's env default applies again.
+func (h *SettingsHandler) ResetOAuthRedirectAllowlist(w http.ResponseWriter, r *http.Request) {
+	id, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+
+	ws, err := h.svc.SetOAuthRedirectURIAllowlist(r.Context(), nil, id)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.oauthAllowlistResponse(ws))
+}
+
+// oauthAllowlistResponse reports the effective allowlist and whether it
+// comes from the env default rather than a stored override.
+func (h *SettingsHandler) oauthAllowlistResponse(ws *settingsdom.WorkspaceSettings) dto.OAuthRedirectAllowlistResponse {
+	if ws.OAuthRedirectURIAllowlist != nil {
+		return dto.OAuthRedirectAllowlistResponse{RedirectURIAllowlist: ws.OAuthRedirectURIAllowlist}
+	}
+	return dto.OAuthRedirectAllowlistResponse{
+		RedirectURIAllowlist:    h.oauthDefaultAllowlist,
+		DefaultsFromEnvironment: true,
+	}
 }
 
 // UpdateSettings handles PATCH /admin/settings.

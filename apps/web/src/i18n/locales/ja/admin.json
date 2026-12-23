@@ -527,7 +527,8 @@
 			"branding": "ブランディング",
 			"sso": "シングルサインオン",
 			"security": "ログインセキュリティ",
-			"notifications": "通知の配信"
+			"notifications": "通知の配信",
+			"oauth": "MCP OAuth クライアント"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,26 @@
 			"streams": "バックグラウンド処理",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "{{time}} に確認"
+		},
+		"oauth": {
+			"title": "OAuth リダイレクト URI",
+			"description": "MCP クライアントが登録するときにリモート MCP OAuth サーバーが受け入れるリダイレクト URI です。ループバック (localhost) の URI は常に許可され、それ以外は以下と完全に一致する必要があります。",
+			"defaultHint": "ワークスペースの設定は保存されていないため、サーバーの環境既定値が適用されています。",
+			"entryLabel": "許可するリダイレクト URI",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "URI を追加",
+			"remove": "URI を削除",
+			"emptyHint": "リストが空です: ループバッククライアントのみ登録できます。",
+			"reset": "サーバー既定値に戻す",
+			"resetHint": "リセットするとワークスペースの設定を消し、サーバーの環境既定値に戻します。",
+			"loading": "OAuth 設定を読み込み中",
+			"errors": {
+				"saveFailed": "リダイレクト URI の許可リストを保存できませんでした。",
+				"resetFailed": "リダイレクト URI の許可リストをリセットできませんでした。",
+				"loadFailed": "リダイレクト URI の許可リストを読み込めませんでした。"
+			},
+			"save": "変更を保存",
+			"retry": "再試行"
 		}
 	},
 	"serviceAccounts": {

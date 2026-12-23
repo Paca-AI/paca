@@ -42,4 +42,10 @@ type Service interface {
 	// or ErrInvalidColor is returned. A nil feedbackEnabled leaves the
 	// feedback setting unchanged.
 	UpdateSettings(ctx context.Context, brandName, light, dark *string, feedbackEnabled *bool, updatedBy uuid.UUID) (*WorkspaceSettings, error)
+
+	// SetOAuthRedirectURIAllowlist replaces the exact non-loopback redirect
+	// URIs accepted at OAuth Dynamic Client Registration. A nil allowlist
+	// clears the workspace override (the server's env default applies
+	// again); an empty, non-nil slice allows loopback clients only.
+	SetOAuthRedirectURIAllowlist(ctx context.Context, allowlist *[]string, updatedBy uuid.UUID) (*WorkspaceSettings, error)
 }
