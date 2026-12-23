@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Paca-AI/agent-runner/internal/imageref"
 )
 
 // DefaultEventStreamMaxLen is the default for Settings.EventStreamMaxLen. It
@@ -152,6 +154,11 @@ type Settings struct {
 	// SandboxBackend is "kubernetes".
 	SandboxImagePullSecrets []string
 
+	// EnvironmentAllowedImages is services/api's ENVIRONMENT_ALLOWED_IMAGES:
+	// the custom environment images the operator trusts. The kubernetes
+	// backend attaches SandboxImagePullSecrets to no other custom image.
+	EnvironmentAllowedImages []string
+
 	// SandboxEnvironmentsStorageClass sets StorageClassName on every
 	// PersistentVolumeClaim provisioned for a static environment (see
 	// internal/sandbox/k8s's CreateEnvironment) — SANDBOX_ENVIRONMENTS_STORAGE_CLASS,
@@ -274,6 +281,15 @@ func Load() (Settings, error) {
 				s.SandboxImagePullSecrets = append(s.SandboxImagePullSecrets, name)
 			}
 		}
+	}
+
+	for _, pattern := range strings.Split(os.Getenv("ENVIRONMENT_ALLOWED_IMAGES"), ",") {
+		if pattern = strings.TrimSpace(pattern); pattern != "" {
+			s.EnvironmentAllowedImages = append(s.EnvironmentAllowedImages, pattern)
+		}
+	}
+	if err := imageref.Validate(s.EnvironmentAllowedImages); err != nil {
+		return Settings{}, fmt.Errorf("config: ENVIRONMENT_ALLOWED_IMAGES: %w", err)
 	}
 
 	for name, val := range map[string]string{

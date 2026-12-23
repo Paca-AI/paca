@@ -918,6 +918,8 @@
 			"cpuLimitInvalid": "CPU must be at least 0.1 (100m).",
 			"memoryLimitInvalid": "Memory must be at least 256Mi.",
 			"diskLimitInvalid": "Disk must be a positive whole number of GB.",
+			"imageNotAllowed": "This deployment only allows approved container images.",
+			"resourceLimitExceeded": "The requested CPU, memory or disk is above the maximum this deployment allows.",
 			"nameRequired": "Give the environment a name.",
 			"createFailed": "Failed to create environment. Please try again.",
 			"cancel": "Cancel",

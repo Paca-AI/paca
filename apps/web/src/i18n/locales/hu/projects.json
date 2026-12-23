@@ -918,6 +918,8 @@
 			"cpuLimitInvalid": "A CPU értéke legalább 0.1 (100m) legyen.",
 			"memoryLimitInvalid": "A memória legalább 256Mi legyen.",
 			"diskLimitInvalid": "A lemez mérete pozitív egész szám legyen GB-ban.",
+			"imageNotAllowed": "Ez a telepítés csak a jóváhagyott konténer-image-eket engedélyezi.",
+			"resourceLimitExceeded": "A kért CPU, memória vagy lemezméret meghaladja a telepítésben engedélyezett maximumot.",
 			"nameRequired": "Adjon nevet az environmentnek.",
 			"createFailed": "Nem sikerült létrehozni az environmentet. Próbálja újra.",
 			"cancel": "Mégse",

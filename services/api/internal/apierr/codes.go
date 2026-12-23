@@ -590,6 +590,12 @@ const (
 	// CodeEnvironmentMemoryLimitInvalid indicates the requested memory_limit
 	// override is unparseable or below the minimum (256Mi).
 	CodeEnvironmentMemoryLimitInvalid Code = "ENVIRONMENT_MEMORY_LIMIT_INVALID"
+	// CodeEnvironmentResourceLimitExceeded indicates a requested CPU, memory or
+	// disk size is above the deployment's maximum.
+	CodeEnvironmentResourceLimitExceeded Code = "ENVIRONMENT_RESOURCE_LIMIT_EXCEEDED"
+	// CodeEnvironmentImageNotAllowed indicates the custom image is not in the
+	// deployment's allowed image list.
+	CodeEnvironmentImageNotAllowed Code = "ENVIRONMENT_IMAGE_NOT_ALLOWED"
 	// CodeEnvironmentFolderNotFound indicates the requested environment folder does not exist.
 	CodeEnvironmentFolderNotFound Code = "ENVIRONMENT_FOLDER_NOT_FOUND"
 	// CodeEnvironmentFolderPathTaken indicates a folder with this path already exists in this environment.

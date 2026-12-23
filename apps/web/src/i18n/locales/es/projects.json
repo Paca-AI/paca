@@ -919,6 +919,8 @@
 			"cpuLimitInvalid": "La CPU debe ser al menos 0.1 (100m).",
 			"memoryLimitInvalid": "La memoria debe ser al menos 256Mi.",
 			"diskLimitInvalid": "El disco debe ser un número entero positivo de GB.",
+			"imageNotAllowed": "Esta instalación solo permite imágenes de contenedor aprobadas.",
+			"resourceLimitExceeded": "La CPU, la memoria o el disco solicitados superan el máximo que permite esta instalación.",
 			"nameRequired": "Ponle un nombre al entorno.",
 			"createFailed": "No se pudo crear el entorno. Inténtalo de nuevo.",
 			"cancel": "Cancelar",

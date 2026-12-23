@@ -230,6 +230,24 @@ separate bastion-wide volume to lose. Leaving
 `SSH_BASTION_PORT_RANGE_START`/`_END` unset (the default) means no
 environment is ever assigned a port and nothing is ever published for it.
 
+**Limiting environments**: anyone with `environments:write` chooses a new
+environment's image and size, and gets a shell inside it. These bound that
+(set them in `.env`; existing environments are not re-checked):
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `ENVIRONMENT_ALLOWED_IMAGES` | Comma-separated custom images: `ghcr.io/my-org/*` (anything below the path), `ghcr.io/my-org/dev` (any tag or digest), or an exact reference such as `python:3.12`. The platform's default image is always allowed | empty: any image |
+| `ENVIRONMENT_MAX_CPU` | Largest CPU limit | `8` |
+| `ENVIRONMENT_MAX_MEMORY` | Largest memory limit | `16Gi` |
+| `ENVIRONMENT_MAX_DISK_GB` | Largest disk size in GB (enforced on Kubernetes only) | `100` |
+
+With the Docker backend, an environment can also use any image already on the
+host, so set `ENVIRONMENT_ALLOWED_IMAGES` if the host holds private ones. On
+Kubernetes, set the same values under
+`agentRunner.sandbox.environments` in the chart. The same applies to images a
+node has cached, and to pull secrets on the sandbox namespace's service
+account, which Kubernetes adds to any Pod that has none.
+
 **With port forwarding** (optional, off by default): lets a user expose
 any container port inside a running static environment (their own dev
 server, most commonly) at `<this-host>:<host_port>` — the exact same

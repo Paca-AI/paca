@@ -13,6 +13,9 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"k8s.io/apimachinery/pkg/api/resource"
+
+	"github.com/Paca-AI/api/internal/pkg/imageref"
 )
 
 // Minimum lenths enforced across the entire stack — install.sh, the Go
@@ -70,6 +73,11 @@ func Load() (*Config, error) {
 	runRetentionDays, err := strconv.Atoi(env("AUTOMATION_RUN_RETENTION_DAYS", "0"))
 	if err != nil || runRetentionDays < 0 {
 		return nil, fmt.Errorf("config: AUTOMATION_RUN_RETENTION_DAYS must be a non-negative integer, got %q", env("AUTOMATION_RUN_RETENTION_DAYS", "0"))
+	}
+
+	environments, err := loadEnvironments()
+	if err != nil {
+		return nil, err
 	}
 
 	oauthEnabled, err := strconv.ParseBool(env("OAUTH_ENABLED", "false"))
@@ -335,7 +343,38 @@ func Load() (*Config, error) {
 		AIAgentInternalKey: aiAgentInternalKey,
 		SSHBastionHost:     env("SSH_BASTION_HOST", ""),
 		PortForwardHost:    env("PORT_FORWARD_HOST", ""),
+		Environments:       environments,
 	}, nil
+}
+
+// loadEnvironments reads the operator's bounds on static environments. A bad
+// value is an error: silently ignoring one would leave the operator believing
+// a restriction is in force.
+func loadEnvironments() (EnvironmentsConfig, error) {
+	c := EnvironmentsConfig{
+		AllowedImages: parseCommaList(env("ENVIRONMENT_ALLOWED_IMAGES", "")),
+		MaxCPU:        env("ENVIRONMENT_MAX_CPU", ""),
+		MaxMemory:     env("ENVIRONMENT_MAX_MEMORY", ""),
+	}
+	if err := imageref.Validate(c.AllowedImages); err != nil {
+		return c, fmt.Errorf("config: ENVIRONMENT_ALLOWED_IMAGES: %w", err)
+	}
+	for key, v := range map[string]string{"ENVIRONMENT_MAX_CPU": c.MaxCPU, "ENVIRONMENT_MAX_MEMORY": c.MaxMemory} {
+		if v == "" {
+			continue
+		}
+		if q, err := resource.ParseQuantity(v); err != nil || q.Sign() <= 0 {
+			return c, fmt.Errorf("config: %s must be a positive quantity such as 8 or 16Gi, got %q", key, v)
+		}
+	}
+	if v := env("ENVIRONMENT_MAX_DISK_GB", ""); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			return c, fmt.Errorf("config: ENVIRONMENT_MAX_DISK_GB must be a positive integer, got %q", v)
+		}
+		c.MaxDiskGB = n
+	}
+	return c, nil
 }
 
 // parseCommaList splits a comma-separated value into a list, trimming

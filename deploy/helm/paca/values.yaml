@@ -496,8 +496,10 @@ agentRunner:
     # node provisioning. Separate from agent-server HTTP readiness.
     podReadyTimeout: "5m"
     # Secrets (already present in `namespace` above, type
-    # kubernetes.io/dockerconfigjson) to attach to every sandbox Pod —
-    # needed when sandbox.image is pulled from a private registry.
+    # kubernetes.io/dockerconfigjson) — needed when sandbox.image is pulled
+    # from a private registry. Attached to conversation sandboxes and to
+    # environments running sandbox.image or an image listed in
+    # environments.allowedImages, never to any other custom image.
     imagePullSecrets: []
     # Static environments (named, long-lived sandboxes a user explicitly
     # creates — see docs/ai-agent/environment-management.md) provision
@@ -510,6 +512,18 @@ agentRunner:
       # default, or you want environments on a specific class (e.g. a
       # faster/cheaper tier than whatever's marked default).
       storageClassName: ""
+      # Custom images a user with environments:write may choose, e.g.
+      # ["ghcr.io/my-org/*", "python:3.12"]. A pattern is a repository path
+      # ending in /* (anything below it), a repository (any tag or digest),
+      # or one exact reference. Empty allows any image. Listed images also
+      # get imagePullSecrets; sandbox.image needs no entry.
+      allowedImages: []
+      # Largest environment that can be created. Requests equal limits, so an
+      # environment reserves this much of a node. Empty keeps the defaults:
+      # 8 CPU, 16Gi memory, 100 GB disk.
+      maxCpu: ""
+      maxMemory: ""
+      maxDiskGb: ""
     # NOTE — DockerEnabled agents
     # (agents.docker_enabled in the database) get a privileged
     # `docker:dind` sidecar added to their own sandbox Pod at runtime, one

@@ -917,6 +917,8 @@
 			"cpuLimitInvalid": "CPU phải tối thiểu là 0.1 (100m).",
 			"memoryLimitInvalid": "Bộ nhớ phải tối thiểu là 256Mi.",
 			"diskLimitInvalid": "Ổ đĩa phải là số nguyên dương (GB).",
+			"imageNotAllowed": "Bản triển khai này chỉ cho phép các image container đã được phê duyệt.",
+			"resourceLimitExceeded": "CPU, bộ nhớ hoặc ổ đĩa được yêu cầu vượt quá mức tối đa mà bản triển khai này cho phép.",
 			"nameRequired": "Đặt tên cho environment.",
 			"createFailed": "Tạo môi trường thất bại. Vui lòng thử lại.",
 			"cancel": "Hủy",

@@ -129,6 +129,10 @@ export function EnvironmentCreateDialog({
 						return t("environments.createDialog.cpuLimitInvalid");
 					case ApiErrorCode.EnvironmentMemoryLimitInvalid:
 						return t("environments.createDialog.memoryLimitInvalid");
+					case ApiErrorCode.EnvironmentResourceLimitExceeded:
+						return t("environments.createDialog.resourceLimitExceeded");
+					case ApiErrorCode.EnvironmentImageNotAllowed:
+						return t("environments.createDialog.imageNotAllowed");
 					default:
 						return t("environments.createDialog.createFailed");
 				}
