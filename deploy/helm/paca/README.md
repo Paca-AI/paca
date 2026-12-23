@@ -198,6 +198,7 @@ added.
 | `agentRunner.sandbox.podReadyTimeout` | Positive Go duration for Kubernetes Pod-IP startup, including node provisioning (`SANDBOX_POD_READY_TIMEOUT`); separate from HTTP readiness | `5m` |
 | `agentRunner.sandbox.cpuLimit` / `.memoryLimit` | Requests == limits on every sandbox Pod's primary container | `2` / `4Gi` |
 | `agentRunner.sandbox.imagePullSecrets` | Needed when `sandbox.image` is pulled from a private registry | `[]` |
+| `agentRunner.sandbox.networkPolicy.enabled` | Deny ingress to 2375, the DinD sidecar's unauthenticated API, on every sandbox Pod. Needs a CNI that enforces NetworkPolicy, and Kubernetes 1.25+ | `true` |
 
 ### Gateway (Caddy reverse proxy)
 

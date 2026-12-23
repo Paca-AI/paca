@@ -321,9 +321,9 @@ func (m *Manager) Start(ctx context.Context, cfg sandbox.Config) (*sandbox.Handl
 		// Sidecar and primary container share one Pod's network
 		// namespace (unlike ../dind.go's Docker backend, which needs a
 		// dedicated per-conversation network to pair the two), so
-		// "localhost" already reaches the dind sidecar directly — see
+		// loopback already reaches the dind sidecar directly — see
 		// dind.go's doc comment.
-		env = append(env, corev1.EnvVar{Name: "DOCKER_HOST", Value: "tcp://localhost:2375"})
+		env = append(env, corev1.EnvVar{Name: "DOCKER_HOST", Value: dindDockerHost})
 	}
 
 	resources := corev1.ResourceRequirements{
