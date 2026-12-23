@@ -606,6 +606,7 @@ describe("matchesCIConfig", () => {
 	it.each([
 		".github/workflows/ci.yml",
 		".github/workflows/deep/nested.yaml",
+		".github/actions/setup/action.yml",
 		".gitlab-ci.yml",
 		"bitbucket-pipelines.yml",
 		".circleci/config.yml",
