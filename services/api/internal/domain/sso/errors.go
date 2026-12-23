@@ -16,6 +16,9 @@ var (
 	// (bad slug, missing issuer/client ID, non-http(s) issuer…). Wrapped
 	// with the specific reason.
 	ErrInvalidProvider = errors.New("sso: invalid provider configuration")
+	// ErrSecretReentryRequired indicates an issuer URL change that would
+	// send the stored client secret somewhere new without carrying it.
+	ErrSecretReentryRequired = errors.New("sso: changing the issuer URL requires entering the client secret again")
 	// ErrDiscoveryFailed indicates the issuer's OIDC discovery document
 	// could not be fetched or is invalid.
 	ErrDiscoveryFailed = errors.New("sso: issuer discovery failed")

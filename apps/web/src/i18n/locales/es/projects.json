@@ -581,7 +581,8 @@
 				"allowedProjectsSelected_one": "{{count}} proyecto seleccionado",
 				"allowedProjectsSelected_many": "{{count}} proyectos seleccionados",
 				"allowedProjectsSelected_other": "{{count}} proyectos seleccionados",
-				"loadMoreProjects": "Cargar más proyectos"
+				"loadMoreProjects": "Cargar más proyectos",
+				"apiKeyReentry": "Cambiar el proveedor o la URL base envía la clave a otro destino. Vuelve a introducir la clave de API para guardar."
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} servidor configurado",
@@ -630,7 +631,8 @@
 					"addVariable": "Añadir variable",
 					"keyTaken": "Este agente ya tiene una variable de entorno con esa clave.",
 					"keyReserved": "Esa clave está reservada para el propio sandbox. Elige otra.",
-					"addFailed": "No se pudo añadir la variable de entorno. Inténtalo de nuevo."
+					"addFailed": "No se pudo añadir la variable de entorno. Inténtalo de nuevo.",
+					"redirectsApiKey": "Esta variable cambia adónde se envía la clave de API guardada. Defínela antes de añadir la clave o usa la URL base."
 				}
 			},
 			"skills": {
@@ -1602,7 +1604,8 @@
 			"saved": "Guardado ✓",
 			"noPermission": "No tienes permiso para editar este proyecto.",
 			"errors": {
-				"updateFailed": "No se pudieron actualizar los ajustes. Inténtalo de nuevo."
+				"updateFailed": "No se pudieron actualizar los ajustes. Inténtalo de nuevo.",
+				"apiKeyReentry": "Vuelve a introducir la clave de API para cambiar la URL base."
 			},
 			"notConfigured": {
 				"title": "Jev aún no está configurado",

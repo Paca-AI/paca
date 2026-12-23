@@ -519,7 +519,8 @@
 				"invalid": "Một số trường không hợp lệ. Hãy kiểm tra mã định danh, URL issuer, client ID và tên miền email.",
 				"saveFailed": "Không thể lưu nhà cung cấp. Vui lòng thử lại.",
 				"loadFailed": "Không thể tải danh sách nhà cung cấp SSO.",
-				"deleteFailed": "Không thể xóa nhà cung cấp. Vui lòng thử lại."
+				"deleteFailed": "Không thể xóa nhà cung cấp. Vui lòng thử lại.",
+				"secretReentry": "Hãy nhập lại client secret để đổi URL của nhà phát hành."
 			}
 		},
 		"nav": {

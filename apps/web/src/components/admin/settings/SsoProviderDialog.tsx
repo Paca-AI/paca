@@ -163,6 +163,8 @@ function ProviderForm({
 				setError(t("settings.sso.errors.slugTaken"));
 			} else if (code === ApiErrorCode.SSODiscoveryFailed) {
 				setError(t("settings.sso.errors.discoveryFailed"));
+			} else if (code === ApiErrorCode.SSOClientSecretReentryRequired) {
+				setError(t("settings.sso.errors.secretReentry"));
 			} else if (code === ApiErrorCode.SSOProviderInvalid) {
 				setError(t("settings.sso.errors.invalid"));
 			} else {

@@ -519,7 +519,8 @@
 				"invalid": "Some fields are invalid. Check the slug, issuer URL, client ID and email domains.",
 				"saveFailed": "Failed to save the provider. Please try again.",
 				"loadFailed": "Failed to load SSO providers.",
-				"deleteFailed": "Failed to delete the provider. Please try again."
+				"deleteFailed": "Failed to delete the provider. Please try again.",
+				"secretReentry": "Enter the client secret again to change the issuer URL."
 			}
 		},
 		"nav": {

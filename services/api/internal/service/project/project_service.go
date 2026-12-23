@@ -203,6 +203,9 @@ func (s *Service) UpdateJevConfig(ctx context.Context, projectID uuid.UUID, apiK
 	if baseURL != nil {
 		newBaseURL = strings.TrimSpace(*baseURL)
 	}
+	if apiKey == nil && p.JevAPIKeySecret != "" && newBaseURL != p.JevBaseURL {
+		return nil, projectdom.ErrJevAPIKeyReentryRequired
+	}
 	newModel := p.JevModel
 	if model != nil {
 		newModel = strings.TrimSpace(*model)

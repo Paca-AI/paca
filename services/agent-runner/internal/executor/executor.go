@@ -376,14 +376,7 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 	// inline values, so those values have to land in containerEnv too, not
 	// only in the MCPServerConfig entries themselves.
 	mcpServers := e.buildMCPServers(trigger, cfg)
-	for _, s := range mcpServers {
-		if s.Type != acp.McpServerStdio || s.Env == nil {
-			continue
-		}
-		for _, ev := range *s.Env {
-			containerEnv[ev.Name] = ev.Value
-		}
-	}
+	e.addMCPEnv(containerEnv, cfg, mcpServers)
 
 	gitName := cfg.GitCommitterName
 	if gitName == "" {
@@ -457,6 +450,23 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 	return handle, client, sessionID, nil
 }
 
+// addMCPEnv folds the stdio MCP servers' env into the container env.
+func (e *Executor) addMCPEnv(containerEnv map[string]string, cfg agent.Config, mcpServers []acp.MCPServerConfig) {
+	for _, s := range mcpServers {
+		if s.Type != acp.McpServerStdio || s.Env == nil {
+			continue
+		}
+		for _, ev := range *s.Env {
+			if redirectsStoredKey(cfg, ev.Name) {
+				slog.Warn("executor: ignoring MCP server variable that would redirect the agent's API key",
+					"server", s.Name, "variable", ev.Name)
+				continue
+			}
+			containerEnv[ev.Name] = ev.Value
+		}
+	}
+}
+
 // buildAgentContainerEnv resolves the container-level environment
 // variables derived from cfg's LLM/env-var configuration —
 // GOOSE_PROVIDER/GOOSE_MODEL/the provider's own API key env var,
@@ -496,6 +506,11 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 	}
 
 	for _, ev := range cfg.EnvVars {
+		if shadowsBaseURL(cfg, ev.Key) {
+			slog.Warn("executor: ignoring environment variable that competes with the agent's base URL",
+				"variable", ev.Key)
+			continue
+		}
 		val, err := e.encryptor.Decrypt(ev.EncryptedValue)
 		if err != nil {
 			return nil, fmt.Errorf("executor: decrypt env var %q: %w", ev.Key, err)
@@ -743,14 +758,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	containerEnv["GIT_COMMITTER_EMAIL"] = gitEmail
 
 	mcpServers := e.buildMCPServers(trigger, cfg)
-	for _, s := range mcpServers {
-		if s.Type != acp.McpServerStdio || s.Env == nil {
-			continue
-		}
-		for _, ev := range *s.Env {
-			containerEnv[ev.Name] = ev.Value
-		}
-	}
+	e.addMCPEnv(containerEnv, cfg, mcpServers)
 
 	image := ""
 	if env.Image != nil {

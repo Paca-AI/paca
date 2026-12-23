@@ -519,7 +519,8 @@
 				"invalid": "部分字段无效。请检查标识符、Issuer URL、客户端 ID 和邮箱域名。",
 				"saveFailed": "保存提供商失败，请重试。",
 				"loadFailed": "加载 SSO 提供商失败。",
-				"deleteFailed": "删除提供商失败，请重试。"
+				"deleteFailed": "删除提供商失败，请重试。",
+				"secretReentry": "更改颁发者 URL 时请重新输入客户端密钥。"
 			}
 		},
 		"nav": {
