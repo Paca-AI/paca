@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "Người dùng này không còn tồn tại.",
 				"forbidden": "Bạn không có quyền xóa người dùng này.",
+				"lastFullAccess": "Đây là người dùng cuối cùng có toàn quyền truy cập nên không thể xóa. Trước tiên hãy cấp toàn quyền cho người dùng khác.",
 				"internalError": "Đã xảy ra lỗi. Vui lòng thử lại.",
 				"generic": "Đã xảy ra lỗi."
 			}

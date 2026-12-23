@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "此使用者已不存在。",
 				"forbidden": "您沒有權限刪除此使用者。",
+				"lastFullAccess": "這是最後一位擁有完整存取權限的使用者，因此無法刪除。請先將完整存取權限授予另一位使用者。",
 				"internalError": "發生錯誤，請再試一次。",
 				"generic": "發生錯誤。"
 			}

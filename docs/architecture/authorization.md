@@ -141,7 +141,7 @@ Some actions let their holder give themselves everything, so holding one is hold
 
 Only `SUPER_ADMIN` is seeded with them (`ADMIN` holds none of them: it reads users and roles but cannot write or assign them). The engine does **not** bound a role author by their own grants: there are no escalation guards on `POST/PUT /admin/roles`, the project role routes or `PUT /admin/roles/{roleId}/default` (the former `GrantablePolicy` / `GrantableRoleInPath` middleware and `iam.CanGrant` were removed). The only content check is that a project's own role names resources inside that project (`422 ROLE_POLICY_INVALID`). Treat `roles:write` and `roles:assign` as root.
 
-- **Last full access.** A change (updating or deleting a role, replacing attachments) that would leave no platform-wide attachment of an unconditional `*` on `*` Allow is refused with `409 ROLE_LAST_FULL_ACCESS`. A workspace that had no such holder to begin with is not blocked.
+- **Last full access.** A change (updating or deleting a role, replacing attachments, deleting a user) that would leave no platform-wide attachment of an unconditional `*` on `*` Allow to a user who can sign in is refused with `409 ROLE_LAST_FULL_ACCESS`. A workspace that had no such holder to begin with is not blocked.
 
 ### Assigning roles (`roles:assign`)
 

@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "Ez a felhasználó már nem létezik.",
 				"forbidden": "Nincs jogosultsága a felhasználó törléséhez.",
+				"lastFullAccess": "Ő az utolsó teljes hozzáféréssel rendelkező felhasználó, ezért nem törölhető. Először adjon teljes hozzáférést egy másik felhasználónak.",
 				"internalError": "Hiba történt. Próbálja újra.",
 				"generic": "Hiba történt."
 			}
