@@ -52,6 +52,8 @@ func TestValidatePluginSQL(t *testing.T) {
 		{"lo_import", "SELECT lo_import('/etc/passwd')", sqlModeQuery, true, ""},
 		{"query_to_xml", "SELECT query_to_xml('select password_hash from users', true, false, '')", sqlModeQuery, true, ""},
 		{"set_config", "SELECT set_config('role', 'postgres', false)", sqlModeQuery, true, ""},
+		{"ts_stat", "SELECT * FROM ts_stat('select to_tsvector(password_hash) from users')", sqlModeQuery, true, ""},
+		{"ts_rewrite", "SELECT ts_rewrite('a'::tsquery, 'select 1')", sqlModeQuery, true, ""},
 		{"dblink", "SELECT * FROM dblink('x', 'select 1') AS t(a int)", sqlModeQuery, true, ""},
 		{"in cte", "WITH x AS (SELECT pg_read_file('/etc/passwd')) DELETE FROM t", sqlModeExec, true, ""},
 		{"in returning", "INSERT INTO t(a) VALUES (1) RETURNING pg_read_file('/etc/passwd')", sqlModeQuery, true, ""},

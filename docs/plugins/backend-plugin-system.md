@@ -347,7 +347,10 @@ Plugins declare SQL migration files in their bundle. Each run of pending migrati
 
 - Create, alter and fill tables, sequences, indexes and types in the plugin's own schema.
 - Declare foreign keys to `public.projects`, `public.tasks` and `public.project_members`. It cannot read or change their rows, or touch any other core table.
-- It may not create functions, triggers, views, materialized views or rules, or use server functions such as `pg_read_file` in defaults, constraints or indexes. A migration that does fails and those objects are removed.
+- It may not create functions, operators, triggers (including ones that call a built-in function), row level security policies, views, materialized views or rules.
+- Column and domain defaults, constraints, indexes and extended statistics may not use server functions such as `pg_read_file`, change settings with `set_config`, or call functions that run a SQL string such as `ts_rewrite`.
+
+A migration that does any of this fails and those objects are removed. The same applies to such objects left on the plugin's tables, domains or statistics by an earlier migration.
 
 The official GitHub and GitLab plugins additionally get `SELECT` and `INSERT` on the core `git_*` tables their data moves into.
 
