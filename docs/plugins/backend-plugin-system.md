@@ -33,7 +33,7 @@ All host functions are imported from the `paca` module namespace.
 | Function | Description |
 |---|---|
 | `paca.db_query(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Execute a typed read query. Results are filtered to the plugin's authorised scope. |
-| `paca.db_exec(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Execute a write (insert/update/delete) against plugin-owned tables or allowed shared tables. |
+| `paca.db_exec(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Execute a write (insert/update/delete) against plugin-owned tables. See [what a plugin may write](#what-a-plugin-may-write). |
 | `paca.db_tx_begin() → tx_id` | Begin a database transaction. |
 | `paca.db_tx_commit(tx_id)` | Commit a transaction. |
 | `paca.db_tx_rollback(tx_id)` | Roll back a transaction. |
@@ -49,6 +49,12 @@ Each plugin gets a dedicated namespace in the database (`plugin_data_{pluginId}`
 | `paca.storage_get(key_ptr, key_len, resp_ptr, max_len) → resp_len` | Get a value from the plugin's key-value store (backed by a PostgreSQL JSONB column). |
 | `paca.storage_set(key_ptr, key_len, val_ptr, val_len) → ok` | Set a value in the plugin's key-value store. |
 | `paca.storage_delete(key_ptr, key_len) → ok` | Delete a key from the plugin's key-value store. |
+
+#### What a Plugin May Write
+
+A plugin's SQL may modify only tables in its own `plugin_data_{pluginId}` schema. A write to a core table or to another plugin's schema is refused, whether it names the table directly, through a `WITH` clause or through a view, and no manifest setting unlocks it. A `db_query` `SELECT` runs in a read-only transaction, and core SQL functions that write are refused by name.
+
+This limits writes only. What a plugin may read is unchanged: core tables remain readable, with sensitive columns redacted.
 
 #### Plugin Cache (TTL, Valkey/Redis-backed)
 
