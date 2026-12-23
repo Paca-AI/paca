@@ -176,13 +176,12 @@ func runConversationHeartbeat(ctx context.Context, interval time.Duration, touch
 // bridge instead when the trigger's agent is an acp-type agent.
 func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	if !h.Gate.Allowed(trigger.AgentID) {
-		// Not ours to run — ack (via returning nil) and drop it. agent-runner
-		// is the only consumer of paca:agent:triggers now, so a
-		// disallowed agent's trigger is simply never processed by anyone —
-		// see config.Gate's doc comment on what AllowedAgentIDs is actually
-		// for now that it's no longer coordinating against a second
-		// service. Applies uniformly to llm- and acp-type triggers alike.
-		return nil
+		// Not ours to run, and agent-runner is the only consumer of
+		// paca:agent:triggers now, so nobody else will run it either — see
+		// config.Gate's doc comment on what AllowedAgentIDs is actually for
+		// now that it's no longer coordinating against a second service.
+		// Applies uniformly to llm- and acp-type triggers alike.
+		return h.failDisallowed(ctx, trigger)
 	}
 
 	// Chat conversations are owner-private: their realtime events must route
@@ -832,6 +831,45 @@ func (h *Handler) dispatchACP(ctx context.Context, trigger agent.Trigger) error 
 	return h.ACPDispatcher.DispatchTrigger(ctx, trigger, cfg)
 }
 
+// disallowedAgentMessage is the error_message of a conversation whose trigger
+// Gate rejected. The UI shows this column verbatim.
+const disallowedAgentMessage = "This agent is not in agent-runner's AGENT_RUNNER_ALLOWED_AGENT_IDS, so the turn " +
+	"was not run. Allow the agent there, restart agent-runner, then retry."
+
+// failDisallowed fails the conversation of a trigger Gate rejected, then acks
+// it by returning nil. services/api marks the conversation "running" before it
+// publishes the trigger, so dropping the trigger without a terminal status
+// would hold the agent's parallelism slot forever. FailIfNotTerminal leaves a
+// conversation the user stopped or paused in the meantime alone. Detached from
+// ctx for the same reason as recordShutdownInterruption: a shutdown between the
+// status write and its publication would leave the agent's queue stuck.
+func (h *Handler) failDisallowed(ctx context.Context, trigger agent.Trigger) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownStatusTimeout)
+	defer cancel()
+	failed, err := h.ConvRepo.FailIfNotTerminal(ctx, trigger.ConversationID, disallowedAgentMessage, agent.InterruptError)
+	if err != nil {
+		return err
+	}
+	if !failed {
+		return nil
+	}
+	h.Log.Warn("agent-runner: agent is not allowed on this runner; failing conversation",
+		"conversation_id", trigger.ConversationID, "agent_id", trigger.AgentID)
+	projectID, ownerAccountID, err := h.ConvRepo.GetConversationRealtimeContext(ctx, trigger.ConversationID)
+	if err != nil {
+		h.Log.Warn("agent-runner: failed to resolve realtime context for a disallowed agent's conversation",
+			"conversation_id", trigger.ConversationID, "error", err)
+	} else if err := h.Publisher.PublishRealtime(ctx, projectID, trigger.ConversationID, "agent.conversation.failed", nil, ownerAccountID); err != nil {
+		h.Log.Warn("agent-runner: failed to publish realtime status",
+			"conversation_id", trigger.ConversationID, "status", "failed", "error", err)
+	}
+	if err := h.Publisher.PublishConversationStatus(ctx, trigger.ConversationID, "failed"); err != nil {
+		h.Log.Warn("agent-runner: failed to publish conversation status",
+			"conversation_id", trigger.ConversationID, "status", "failed", "error", err)
+	}
+	return nil
+}
+
 // dispatchACPControl forwards a stop_turn/pause_turn control message to
 // conversationID's owning agent's bridge, if that agent turns out to be
 // acp-type — mirrors worker.py's _handle_control checking
@@ -1167,8 +1205,9 @@ func (h *Handler) TeardownIdleProviderCLIClient(conversationID uuid.UUID) bool {
 // shutting down records, alongside the "runner_shutdown" interrupt reason.
 const runnerShutdownMessage = "agent-runner shut down while this turn was running (for example a deploy or a node drain); the turn was lost. Retry it to run it again."
 
-// shutdownStatusTimeout bounds recordShutdownInterruption's writes, which
-// run on a context detached from the (already cancelled) process context.
+// shutdownStatusTimeout bounds recordShutdownInterruption's and
+// failDisallowed's writes, which run on a context detached from the (possibly
+// already cancelled) process context.
 // Kept inside messaging.Consumer.WaitForInFlight's drain window in main and
 // the 10s `docker stop` default grace period.
 const shutdownStatusTimeout = 5 * time.Second

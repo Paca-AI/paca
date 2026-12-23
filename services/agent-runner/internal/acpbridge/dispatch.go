@@ -118,6 +118,13 @@ func (d *Dispatcher) DispatchTrigger(ctx context.Context, trigger agent.Trigger,
 	return nil
 }
 
+// Watching reports whether a watchdog armed by this process still covers
+// conversationID, in which case the watchdog decides when its turn times out.
+func (d *Dispatcher) Watching(conversationID uuid.UUID) bool {
+	_, ok := d.dispatchGen.Load(conversationID)
+	return ok
+}
+
 func (d *Dispatcher) failOffline(ctx context.Context, trigger agent.Trigger) error {
 	errMsg := offlineMessage
 	if err := d.ConvRepo.UpdateStatusInterrupted(ctx, trigger.ConversationID, "failed", &errMsg, agent.InterruptBridgeOffline); err != nil {
