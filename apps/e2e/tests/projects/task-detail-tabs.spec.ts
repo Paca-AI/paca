@@ -61,12 +61,13 @@ interface Registration {
 async function stubPlugin(
 	page: Page,
 	registrations: Registration[],
-	opts: { hidden?: boolean; broken?: boolean } = {},
+	opts: { hidden?: boolean; broken?: boolean; after?: Promise<void> } = {},
 ): Promise<() => number> {
 	let requests = 0;
 	const id = "00000000-0000-4000-8000-00000000e2e7";
-	await page.route(/\/api\/v1\/plugins(\?.*)?$/, (route) =>
-		route.fulfill({
+	await page.route(/\/api\/v1\/plugins(\?.*)?$/, async (route) => {
+		await opts.after;
+		await route.fulfill({
 			json: {
 				success: true,
 				data: {
@@ -105,8 +106,8 @@ async function stubPlugin(
 					],
 				},
 			},
-		}),
-	);
+		});
+	});
 	await page.route(`**${REMOTE_ENTRY}`, (route) => {
 		requests += 1;
 		return opts.broken
@@ -120,10 +121,11 @@ async function createTask(
 	request: APIRequestContext,
 	projectId: string,
 	title: string,
+	parentTaskId?: string,
 ): Promise<string> {
 	const response = await request.post(
 		`${API_URL}/projects/${projectId}/tasks`,
-		{ data: { title } },
+		{ data: { title, parent_task_id: parentTaskId } },
 	);
 	expect(response.ok()).toBeTruthy();
 	return (await response.json()).data.id as string;
@@ -157,6 +159,21 @@ const tab = (page: Page, name: string) =>
 	page.getByRole("tab", { name, exact: true });
 const comment = (page: Page) =>
 	page.locator('fieldset [contenteditable="true"]').first();
+
+const timeline = (page: Page) =>
+	page
+		.locator('[data-slot="scroll-area-viewport"]')
+		.filter({ hasText: "comment 15 of 15" });
+
+async function expectTimelineAtEnd(page: Page) {
+	await expect
+		.poll(() =>
+			timeline(page).evaluate((el) =>
+				Math.round(el.scrollHeight - el.clientHeight - el.scrollTop),
+			),
+		)
+		.toBeLessThanOrEqual(1);
+}
 
 async function expectTabs(page: Page, names: string[]) {
 	await expect(page.getByRole("tab")).toHaveText(names);
@@ -266,7 +283,47 @@ test.describe("Plugin tabs in the task detail", () => {
 		await expect(page.getByText("added meanwhile")).toBeAttached();
 		await tab(page, "Activity").click();
 		await expect(page.getByText("added meanwhile")).toBeInViewport();
+		await expectTimelineAtEnd(page);
 		await expect(page.getByText("comment 1 of 15")).not.toBeInViewport();
+	});
+
+	test("Tabs arriving after the timeline leave it at its newest entry", async ({
+		page,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "On phones the pane scrolls with the page");
+		await authRequest(request);
+		const busyTask = await createTask(
+			request,
+			projectId,
+			`${PREFIX}LATE_${RUN_ID}`,
+		);
+		for (let i = 1; i <= 15; i++) {
+			await addComment(request, projectId, busyTask, `comment ${i} of 15`);
+		}
+		let release = () => {};
+		await stubPlugin(
+			page,
+			// Enough of them to push the filter onto a second row.
+			[NOTES, TIME, { ...NOTES, label: "A third, longer label", order: 30 }],
+			{
+				after: new Promise((resolve) => {
+					release = resolve;
+				}),
+			},
+		);
+		await signIn(page);
+		await openTask(page, projectId, busyTask);
+		await expect(page.getByText("comment 15 of 15")).toBeInViewport();
+		await expect(comment(page)).toBeVisible();
+		const heightBefore = await timeline(page).evaluate((el) => el.clientHeight);
+		release();
+		await expect(page.getByRole("tab")).toHaveCount(4);
+		expect(await timeline(page).evaluate((el) => el.clientHeight)).toBeLessThan(
+			heightBefore,
+		);
+		await expectTimelineAtEnd(page);
 	});
 
 	test("The task dialog has the tabs, and another task opens on Activity", async ({
@@ -290,6 +347,33 @@ test.describe("Plugin tabs in the task detail", () => {
 		await expect(page.getByRole("dialog", { name: other })).toBeVisible();
 		await expectTabs(page, ["Activity", "Time", "Notes"]);
 		await expect(comment(page)).toBeVisible();
+	});
+
+	test("Going from a task to its subtask opens on Activity", async ({
+		page,
+		request,
+	}) => {
+		await authRequest(request);
+		const parent = await createTask(
+			request,
+			projectId,
+			`${PREFIX}PARENT_${RUN_ID}`,
+		);
+		const childTitle = `${PREFIX}CHILD_${RUN_ID}`;
+		const child = await createTask(request, projectId, childTitle, parent);
+		await stubPlugin(page, [NOTES, TIME]);
+		await signIn(page);
+		await openTask(page, projectId, parent);
+		await tab(page, "Time").click();
+		await page.getByLabel("Time form").fill("for the parent");
+		await page.getByText(childTitle, { exact: true }).click();
+		await expect(page.getByTestId("task-title")).toHaveText(childTitle);
+		await expectTabs(page, ["Activity", "Time", "Notes"]);
+		await tab(page, "Time").click();
+		await expect(page.getByLabel("Time form")).toHaveValue("");
+		await expect(
+			page.getByRole("tabpanel", { name: "Time" }).locator("output"),
+		).toContainText(child);
 	});
 
 	test("A plugin that fails to load does not break the pane", async ({
@@ -318,25 +402,42 @@ test.describe("Plugin tabs in the task detail", () => {
 		page,
 		request,
 		playwright,
+		context,
 	}) => {
 		await authRequest(request);
-		const username = `${PREFIX}VIEWER_${RUN_ID}`.toLowerCase();
-		await createUserWithProjectPermissions(request, playwright, {
-			projectId,
-			username,
-			roleName: `${PREFIX}VIEWER_${RUN_ID}`,
-			permissions: { "tasks:read": true },
-		});
+		const viewer = `${PREFIX}VIEWER_${RUN_ID}`;
+		const editor = `${PREFIX}EDITOR_${RUN_ID}`;
+		for (const [username, permissions] of [
+			[viewer, { "tasks:read": true }],
+			[editor, { "tasks:read": true, "tasks:write": true }],
+		] as const) {
+			await createUserWithProjectPermissions(request, playwright, {
+				projectId,
+				username,
+				roleName: username,
+				permissions,
+			});
+		}
 		await stubPlugin(page, [
 			NOTES,
-			{ ...TIME, requiredPermission: "time_logging:read" },
+			{ ...TIME, requiredPermission: "tasks:write" },
 		]);
-		await signIn(page, username, RESTRICTED_PASSWORD);
+
+		await signIn(page, viewer, RESTRICTED_PASSWORD);
 		await openTask(page, projectId, taskId);
 		await expectTabs(page, ["Activity", "Notes"]);
+		await tab(page, "Notes").click();
+		await expect(
+			page.getByRole("tabpanel", { name: "Notes" }).locator("output"),
+		).toHaveText(JSON.stringify({ projectId, taskId, canEdit: false }));
+
+		await context.clearCookies();
+		await signIn(page, editor, RESTRICTED_PASSWORD);
+		await openTask(page, projectId, taskId);
+		await expectTabs(page, ["Activity", "Time", "Notes"]);
 	});
 
-	test("The tabs can be arranged in the plugin settings", async ({ page }) => {
+	test("The tabs are listed in the plugin settings", async ({ page }) => {
 		await stubPlugin(page, [NOTES, TIME]);
 		await signIn(page);
 		await page.goto(`${BASE_URL}/admin/plugins`);

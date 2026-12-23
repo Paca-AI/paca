@@ -1,8 +1,8 @@
 // Optional tabs for the shared activity pane.
 //
 // `ActivityPane` renders `PaneTabList` in its header and `PaneTabBody` around
-// its content. Both do nothing unless a `PaneTabsProvider` above the pane
-// supplies tabs, so a pane without a provider (docs) is unchanged.
+// its content. Without a `PaneTabsProvider` above the pane both only render
+// their children, so such a pane (docs) is unchanged.
 //
 // Inactive panels stay laid out from `lg` up and are only made invisible:
 // `display: none` would drop scroll positions and break the timeline's
@@ -13,6 +13,8 @@ import {
 	type ReactNode,
 	useContext,
 	useId,
+	useLayoutEffect,
+	useRef,
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -68,11 +70,19 @@ export function PaneTabsProvider({
 		setStored(current);
 	}
 
-	const { openedIds, activityHeight } = current;
-	// The open tab's plugin may have been disabled meanwhile.
-	const activeId = tabs.some((tab) => tab.id === current.activeId)
-		? current.activeId
-		: null;
+	// Forget a tab whose plugin was disabled or hidden meanwhile. If it comes
+	// back, it must not open by itself while the user is in Activity.
+	const isListed = (id: string | null) => tabs.some((tab) => tab.id === id);
+	if (!current.openedIds.every(isListed)) {
+		current = {
+			...current,
+			activeId: isListed(current.activeId) ? current.activeId : null,
+			openedIds: current.openedIds.filter(isListed),
+		};
+		setStored(current);
+	}
+
+	const { activeId, openedIds, activityHeight } = current;
 	const select = (id: string | null) => {
 		const height = document.getElementById(
 			panelDomId(domId, ACTIVITY_VALUE),
@@ -100,6 +110,37 @@ export function PaneTabsProvider({
 /** Whether a tab other than Activity is open. */
 export function useIsExtraPaneTabOpen(): boolean {
 	return !!useContext(PaneTabsContext)?.activeId;
+}
+
+// The comment box can finish loading after the first scroll to the newest entry
+// and leave the timeline a little short of its end.
+const NEAR_END_PX = 32;
+
+/**
+ * Keeps the timeline at its newest entry when its height changes, as it does
+ * when tabs arrive after it and make the header taller. Does nothing without
+ * tabs.
+ */
+export function useKeepTimelineAtEnd(getViewport: () => HTMLElement | null) {
+	const hasTabs = !!useContext(PaneTabsContext)?.tabs.length;
+	const lastHeight = useRef<number | null>(null);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the viewport is the same element while mounted
+	useLayoutEffect(() => {
+		const viewport = getViewport();
+		if (!viewport || !("ResizeObserver" in window)) return;
+		const observer = new ResizeObserver(() => {
+			const { clientHeight, scrollHeight, scrollTop } = viewport;
+			const before = lastHeight.current;
+			lastHeight.current = clientHeight;
+			if (!hasTabs || before === null || before === clientHeight) return;
+			if (scrollHeight - before - scrollTop <= NEAR_END_PX) {
+				viewport.scrollTop = scrollHeight;
+			}
+		});
+		observer.observe(viewport);
+		return () => observer.disconnect();
+	}, [hasTabs]);
 }
 
 const tabDomId = (domId: string, id: string) => `${domId}-tab-${id}`;

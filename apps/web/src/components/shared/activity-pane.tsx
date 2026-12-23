@@ -51,6 +51,7 @@ import {
 	PaneTabBody,
 	PaneTabList,
 	useIsExtraPaneTabOpen,
+	useKeepTimelineAtEnd,
 } from "@/components/shared/pane-tabs";
 import { Button } from "@/components/ui/button";
 import {
@@ -294,6 +295,8 @@ export function ActivityPane<T extends ActivityEntry>({
 		}
 		heightBeforeOlder.current = null;
 	}, [oldestId]);
+
+	useKeepTimelineAtEnd(getViewport);
 
 	const addMutation = useMutation({
 		mutationFn: ({

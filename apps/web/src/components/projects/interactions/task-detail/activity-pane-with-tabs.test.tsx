@@ -7,6 +7,10 @@ import { DocActivityPane } from "@/components/projects/docs/doc-activity-pane";
 import type { Plugin } from "@/lib/plugin-api";
 import type { RemoteComponentProps } from "@/lib/plugins/loader";
 import { PluginRegistryProvider } from "@/lib/plugins/registry";
+import {
+	type MyProjectAccess,
+	myProjectAccessQueryOptions,
+} from "@/lib/project-api";
 
 const activityPage = vi.hoisted(() => ({
 	items: [
@@ -100,12 +104,16 @@ function setup(
 			canComment
 		/>
 	),
+	projectActions: string[] = [],
 ) {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false, staleTime: Infinity } },
 	});
 	const setPlugins = (next: Plugin[]) => client.setQueryData(["plugins"], next);
 	setPlugins(plugins);
+	client.setQueryData(myProjectAccessQueryOptions("p1").queryKey, {
+		actions: projectActions,
+	} as MyProjectAccess);
 	const ui = (taskId: string) => (
 		<QueryClientProvider client={client}>
 			<PluginRegistryProvider>{pane(taskId)}</PluginRegistryProvider>
@@ -148,6 +156,32 @@ describe("task.detail.tab extension point", () => {
 			plugin([{ ...FILES, requiredPermission: "sample:read" }]),
 		]);
 		expectNoTabs();
+	});
+
+	it("shows a tab to a user whose project role grants its permission", () => {
+		setup(
+			[plugin([{ ...FILES, requiredPermission: "sample:read" }])],
+			undefined,
+			["sample:read"],
+		);
+		expect(tab("Files tab")).toBeInTheDocument();
+	});
+
+	it("tells the plugin when the user may not edit the task", async () => {
+		const { user } = setup([plugin([NOTES])], (taskId) => (
+			<TaskActivityPaneWithTabs
+				projectId="p1"
+				taskId={taskId}
+				canEdit={false}
+				canComment
+			/>
+		));
+		await user.click(tab("Notes tab"));
+		expect(mounts).toHaveBeenCalledExactlyOnceWith("Notes", {
+			projectId: "p1",
+			taskId: "t1",
+			canEdit: false,
+		});
 	});
 
 	it("lists the registrations by order after Activity, which is selected", () => {
@@ -232,6 +266,19 @@ describe("task.detail.tab extension point", () => {
 		act(() => setPlugins([]));
 		await waitFor(expectNoTabs);
 		expect(screen.getByLabelText("composer")).toBe(composer);
+	});
+
+	it("does not reopen a tab that disappeared and came back", async () => {
+		const { user, setPlugins } = setup([plugin([NOTES, FILES])]);
+		await user.click(tab("Notes tab"));
+		act(() => setPlugins([plugin([FILES])]));
+		await waitFor(() =>
+			expect(tab("Activity")).toHaveAttribute("aria-selected", "true"),
+		);
+		act(() => setPlugins([plugin([NOTES, FILES])]));
+		await waitFor(() => expect(tab("Notes tab")).toBeInTheDocument());
+		expect(tab("Activity")).toHaveAttribute("aria-selected", "true");
+		expect(screen.queryByLabelText("form Notes")).not.toBeInTheDocument();
 	});
 
 	it("does not add tabs to the docs activity pane", async () => {
