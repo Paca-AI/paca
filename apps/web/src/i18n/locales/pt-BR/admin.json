@@ -527,7 +527,8 @@
 			"branding": "Identidade visual",
 			"sso": "Login único",
 			"security": "Segurança de login",
-			"notifications": "Entrega de notificações"
+			"notifications": "Entrega de notificações",
+			"oauth": "Clientes OAuth do MCP"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,24 @@
 			"streams": "Processos em segundo plano",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Verificado às {{time}}"
+		},
+		"oauth": {
+			"title": "URIs de redirecionamento OAuth",
+			"description": "URIs de redirecionamento que o servidor OAuth MCP remoto aceita quando um cliente MCP se registra. URIs de loopback (localhost) são sempre aceitas; qualquer outra precisa corresponder exatamente a uma destas.",
+			"defaultHint": "Nenhuma configuração do espaço de trabalho está salva, então vale o padrão de ambiente do servidor.",
+			"entryLabel": "URIs de redirecionamento permitidas",
+			"entryPlaceholder": "https://exemplo.com/oauth/callback",
+			"addEntry": "Adicionar URI",
+			"remove": "Remover URI",
+			"emptyHint": "Lista vazia: apenas clientes de loopback podem se registrar.",
+			"reset": "Restaurar o padrão do servidor",
+			"resetHint": "Restaurar apaga a configuração do espaço de trabalho e volta ao padrão de ambiente do servidor.",
+			"loading": "Carregando configurações OAuth",
+			"errors": {
+				"saveFailed": "Não foi possível salvar a lista de URIs permitidas.",
+				"resetFailed": "Não foi possível restaurar a lista de URIs permitidas."
+			},
+			"save": "Salvar alterações"
 		}
 	},
 	"serviceAccounts": {

@@ -527,7 +527,8 @@
 			"branding": "Arculat",
 			"sso": "Egyszeri bejelentkezés",
 			"security": "Bejelentkezési biztonság",
-			"notifications": "Értesítések kézbesítése"
+			"notifications": "Értesítések kézbesítése",
+			"oauth": "MCP OAuth kliensek"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,24 @@
 			"streams": "Háttérfolyamatok",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Ellenőrizve: {{time}}"
+		},
+		"oauth": {
+			"title": "OAuth átirányítási URI-k",
+			"description": "Az átirányítási URI-k, amelyeket a távoli MCP OAuth szerver elfogad, amikor egy MCP kliens regisztrál. A loopback (localhost) URI-k mindig elfogadottak; minden más URI-nak pontosan egyeznie kell valamelyikkel.",
+			"defaultHint": "Nincs munkaterületi felülírás, ezért a szerver környezeti alapértéke érvényes.",
+			"entryLabel": "Engedélyezett átirányítási URI-k",
+			"entryPlaceholder": "https://pelda.hu/oauth/callback",
+			"addEntry": "URI hozzáadása",
+			"remove": "URI eltávolítása",
+			"emptyHint": "Üres lista: csak loopback kliensek regisztrálhatnak.",
+			"reset": "Visszaállítás a szerver alapértékére",
+			"resetHint": "A visszaállítás törli a munkaterületi felülírást, és ismét a szerver környezeti alapértéke érvényes.",
+			"loading": "OAuth beállítások betöltése",
+			"errors": {
+				"saveFailed": "Nem sikerült menteni az engedélyezett URI-k listáját.",
+				"resetFailed": "Nem sikerült visszaállítani az engedélyezett URI-k listáját."
+			},
+			"save": "Módosítások mentése"
 		}
 	},
 	"serviceAccounts": {

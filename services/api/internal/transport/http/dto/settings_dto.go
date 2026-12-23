@@ -26,6 +26,21 @@ type UpdateSettingsRequest struct {
 	FeedbackEnabled *bool `json:"feedback_enabled"`
 }
 
+// OAuthRedirectAllowlistResponse is the body for the OAuth redirect URI
+// allowlist endpoints. DefaultsFromEnvironment is true when no workspace
+// override is stored and RedirectURIAllowlist echoes the env default.
+type OAuthRedirectAllowlistResponse struct {
+	RedirectURIAllowlist    []string `json:"redirect_uri_allowlist"`
+	DefaultsFromEnvironment bool     `json:"defaults_from_environment"`
+}
+
+// UpdateOAuthRedirectAllowlistRequest is the body for PUT on the same path.
+// An empty list is stored as-is (loopback clients only); use DELETE to fall
+// back to the server default.
+type UpdateOAuthRedirectAllowlistRequest struct {
+	RedirectURIAllowlist []string `json:"redirect_uri_allowlist"`
+}
+
 // AvatarShapedImageResponse is the response body for the logo/favicon
 // initiate/complete/delete endpoints. It's deliberately shaped as
 // {avatar_url, avatar_thumb_url} — the same generic shape every other

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -24,13 +25,18 @@ const maxRegisterBody = 16 << 10
 // itself before any user is involved, so what it may register is bounded by
 // the redirect URI allow-list, not by who calls.
 type OAuthRegisterHandler struct {
-	repo      oauthdom.ClientRepository
-	allowlist []string
+	repo oauthdom.ClientRepository
+	// allowlist returns the operator's exact non-loopback redirect URIs. It
+	// is called per request so an admin change applies without a restart.
+	allowlist RedirectURIAllowlist
 }
 
+// RedirectURIAllowlist returns the redirect URIs accepted at registration.
+type RedirectURIAllowlist func(ctx context.Context) []string
+
 // NewOAuthRegisterHandler returns a handler storing clients in repo.
-// allowlist is the operator's exact non-loopback redirect URIs.
-func NewOAuthRegisterHandler(repo oauthdom.ClientRepository, allowlist []string) *OAuthRegisterHandler {
+// allowlist returns the operator's exact non-loopback redirect URIs.
+func NewOAuthRegisterHandler(repo oauthdom.ClientRepository, allowlist RedirectURIAllowlist) *OAuthRegisterHandler {
 	return &OAuthRegisterHandler{repo: repo, allowlist: allowlist}
 }
 
@@ -43,7 +49,7 @@ func (h *OAuthRegisterHandler) Register(w http.ResponseWriter, r *http.Request) 
 		writeOAuthError(w, http.StatusBadRequest, oauthdom.ErrInvalidClientMetadata, "request body must be a JSON object of at most 16 KiB")
 		return
 	}
-	c, err := oauthdom.ValidateRegistration(req, h.allowlist)
+	c, err := oauthdom.ValidateRegistration(req, h.allowlist(r.Context()))
 	if err != nil {
 		var re *oauthdom.RegistrationError
 		if errors.As(err, &re) {

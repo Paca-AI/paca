@@ -65,7 +65,7 @@ The protocol endpoints live under `/oauth/`. Implemented so far:
 
 Refresh tokens are single-use and rotate on every refresh. Submitting the same refresh token twice is handled in two ways. Requests that **overlap** (the second arrives before the first has finished rotating) are safe: exactly one rotates the token and the others get `400 {"error":"invalid_request"}` with a "retry" hint; nothing is revoked and the winner's new tokens work. A request that arrives **after** the token was rotated is a replay: it answers `invalid_grant` and revokes the whole grant (every access and refresh token of that authorization), because a rotated token showing up again may mean it leaked. The retry hint therefore applies to a client that lost a race and then refreshes with the token it was *given*; resending the already-rotated one is a replay. (Covered at the store level by `TestOAuthFlowPG_ConcurrentIdenticalRefreshTokensRotateOnce`, through `POST /oauth/token` by `TestOAuthTokenHTTPPG_ConcurrentIdenticalRefreshTokens`, and the replay test in `oauth_flow_pg_test.go`.)
 
-`OAUTH_REDIRECT_URI_ALLOWLIST` is a comma-separated list of exact redirect URIs; it defaults to the Claude connector callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`). Loopback redirect URIs are always allowed.
+`OAUTH_REDIRECT_URI_ALLOWLIST` is a comma-separated list of exact redirect URIs; it defaults to the Claude connector callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`). Loopback redirect URIs are always allowed. An instance admin can override the list at runtime from Admin → Settings → MCP OAuth clients (`GET`/`PUT`/`DELETE /api/v1/admin/settings/oauth-redirect-uri-allowlist`, `settings:write`): a stored value in `workspace_settings.oauth_redirect_uri_allowlist` wins over the env default, `PUT` with an empty list allows loopback clients only, and `DELETE` clears the override. Registration reads it per request, so a change applies without restarting the API.
 
 Tokens are signed with `OAUTH_HMAC_SECRET`, which is required when `OAUTH_ENABLED=true` and must be at least 32 bytes (for example `openssl rand -base64 48`); startup fails otherwise. `OAUTH_HMAC_SECRET_PREVIOUS` (comma-separated, each at least 32 bytes) lists retired secrets that are still accepted, for rotation. Lifetimes: `OAUTH_ACCESS_TOKEN_TTL` (default `1h`) and `OAUTH_REFRESH_TOKEN_TTL` (default `720h`); authorization codes live 5 minutes.
 
@@ -81,7 +81,7 @@ Tokens are signed with `OAUTH_HMAC_SECRET`, which is required when `OAUTH_ENABLE
 | `PUBLIC_URL` | | The issuer. Must be an `https` origin (loopback `http` allowed). |
 | `OAUTH_HMAC_SECRET` | | At least 32 bytes; required when enabled. |
 | `OAUTH_HMAC_SECRET_PREVIOUS` | | Retired secrets still accepted, for rotation. |
-| `OAUTH_REDIRECT_URI_ALLOWLIST` | the two Claude callbacks | Exact non-loopback redirect URIs clients may register. |
+| `OAUTH_REDIRECT_URI_ALLOWLIST` | the two Claude callbacks | Exact non-loopback redirect URIs clients may register when no workspace override is stored. |
 | `OAUTH_ACCESS_TOKEN_TTL` | `1h` | |
 | `OAUTH_REFRESH_TOKEN_TTL` | `720h` | |
 | `PACA_MCP_RESOURCE_METADATA_URL` (`apps/mcp`) | unset | Adds `resource_metadata` to the MCP 401. |

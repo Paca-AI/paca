@@ -527,7 +527,8 @@
 			"branding": "Identité visuelle",
 			"sso": "Authentification unique",
 			"security": "Sécurité de connexion",
-			"notifications": "Livraison des notifications"
+			"notifications": "Livraison des notifications",
+			"oauth": "Clients OAuth MCP"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,24 @@
 			"streams": "Tâches de fond",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Vérifié à {{time}}"
+		},
+		"oauth": {
+			"title": "URI de redirection OAuth",
+			"description": "URI de redirection acceptées par le serveur OAuth MCP distant lors de l'enregistrement d'un client MCP. Les URI de bouclage (localhost) sont toujours acceptées ; toute autre URI doit correspondre exactement à l'une de celles-ci.",
+			"defaultHint": "Aucun réglage de l'espace de travail n'est enregistré : la valeur par défaut de l'environnement du serveur s'applique.",
+			"entryLabel": "URI de redirection autorisées",
+			"entryPlaceholder": "https://exemple.com/oauth/callback",
+			"addEntry": "Ajouter une URI",
+			"remove": "Supprimer l'URI",
+			"emptyHint": "Liste vide : seuls les clients de bouclage peuvent s'enregistrer.",
+			"reset": "Rétablir la valeur du serveur",
+			"resetHint": "Le bouton rétablit la valeur du serveur et supprime le réglage de l'espace de travail.",
+			"loading": "Chargement des réglages OAuth",
+			"errors": {
+				"saveFailed": "Impossible d'enregistrer la liste des URI autorisées.",
+				"resetFailed": "Impossible de rétablir la liste des URI autorisées."
+			},
+			"save": "Enregistrer les modifications"
 		}
 	},
 	"serviceAccounts": {

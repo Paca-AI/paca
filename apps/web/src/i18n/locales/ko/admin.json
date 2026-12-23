@@ -527,7 +527,8 @@
 			"branding": "브랜딩",
 			"sso": "싱글 사인온",
 			"security": "로그인 보안",
-			"notifications": "알림 전달"
+			"notifications": "알림 전달",
+			"oauth": "MCP OAuth 클라이언트"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,24 @@
 			"streams": "백그라운드 작업",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "{{time}}에 확인"
+		},
+		"oauth": {
+			"title": "OAuth 리디렉트 URI",
+			"description": "MCP 클라이언트가 등록할 때 원격 MCP OAuth 서버가 허용하는 리디렉트 URI입니다. 루프백(localhost) URI는 항상 허용되며, 그 외 URI는 아래 목록과 정확히 일치해야 합니다.",
+			"defaultHint": "워크스페이스 설정이 저장되어 있지 않아 서버 환경 기본값이 적용됩니다.",
+			"entryLabel": "허용된 리디렉트 URI",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "URI 추가",
+			"remove": "URI 삭제",
+			"emptyHint": "목록이 비어 있습니다: 루프백 클라이언트만 등록할 수 있습니다.",
+			"reset": "서버 기본값으로 재설정",
+			"resetHint": "재설정하면 워크스페이스 설정이 지워지고 서버 환경 기본값이 다시 적용됩니다.",
+			"loading": "OAuth 설정 불러오는 중",
+			"errors": {
+				"saveFailed": "리디렉트 URI 허용 목록을 저장하지 못했습니다.",
+				"resetFailed": "리디렉트 URI 허용 목록을 재설정하지 못했습니다."
+			},
+			"save": "변경사항 저장"
 		}
 	},
 	"serviceAccounts": {

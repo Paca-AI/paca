@@ -110,3 +110,41 @@ export function setBrandingQueryData(
 		},
 	);
 }
+
+export interface OAuthRedirectAllowlistResponse {
+	redirect_uri_allowlist: string[];
+	/** True when no workspace override is stored and the server env default applies. */
+	defaults_from_environment: boolean;
+}
+
+const OAUTH_ALLOWLIST_PATH = "/admin/settings/oauth-redirect-uri-allowlist";
+
+export async function getOAuthRedirectAllowlist(): Promise<OAuthRedirectAllowlistResponse> {
+	const { data } =
+		await apiClient.instance.get<
+			SuccessEnvelope<OAuthRedirectAllowlistResponse>
+		>(OAUTH_ALLOWLIST_PATH);
+	return data.data;
+}
+
+export async function updateOAuthRedirectAllowlist(
+	redirectUriAllowlist: string[],
+): Promise<OAuthRedirectAllowlistResponse> {
+	const { data } = await apiClient.instance.put<
+		SuccessEnvelope<OAuthRedirectAllowlistResponse>
+	>(OAUTH_ALLOWLIST_PATH, { redirect_uri_allowlist: redirectUriAllowlist });
+	return data.data;
+}
+
+export async function resetOAuthRedirectAllowlist(): Promise<OAuthRedirectAllowlistResponse> {
+	const { data } =
+		await apiClient.instance.delete<
+			SuccessEnvelope<OAuthRedirectAllowlistResponse>
+		>(OAUTH_ALLOWLIST_PATH);
+	return data.data;
+}
+
+export const oauthRedirectAllowlistQueryOptions = queryOptions({
+	queryKey: ["oauth-redirect-allowlist"],
+	queryFn: getOAuthRedirectAllowlist,
+});

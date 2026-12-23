@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -15,21 +16,24 @@ import (
 
 // settingsColumns is shared between Get and WithLock's locked read so the
 // two queries can't drift apart.
-const settingsColumns = `logo_key, logo_thumb_key, favicon_key, favicon_thumb_key, primary_color_light, primary_color_dark, brand_name, feedback_enabled, updated_at, updated_by`
+const settingsColumns = `logo_key, logo_thumb_key, favicon_key, favicon_thumb_key, primary_color_light, primary_color_dark, brand_name, feedback_enabled, oauth_redirect_uri_allowlist, updated_at, updated_by`
 
 // workspaceSettingsRecord is the sqlx write model for the singleton
 // workspace_settings row.
 type workspaceSettingsRecord struct {
-	LogoKey           *string   `db:"logo_key"`
-	LogoThumbKey      *string   `db:"logo_thumb_key"`
-	FaviconKey        *string   `db:"favicon_key"`
-	FaviconThumbKey   *string   `db:"favicon_thumb_key"`
-	PrimaryColorLight *string   `db:"primary_color_light"`
-	PrimaryColorDark  *string   `db:"primary_color_dark"`
-	BrandName         *string   `db:"brand_name"`
-	FeedbackEnabled   bool      `db:"feedback_enabled"`
-	UpdatedAt         time.Time `db:"updated_at"`
-	UpdatedBy         *string   `db:"updated_by"`
+	LogoKey           *string `db:"logo_key"`
+	LogoThumbKey      *string `db:"logo_thumb_key"`
+	FaviconKey        *string `db:"favicon_key"`
+	FaviconThumbKey   *string `db:"favicon_thumb_key"`
+	PrimaryColorLight *string `db:"primary_color_light"`
+	PrimaryColorDark  *string `db:"primary_color_dark"`
+	BrandName         *string `db:"brand_name"`
+	FeedbackEnabled   bool    `db:"feedback_enabled"`
+	// OAuthRedirectURIAllowlist is the raw JSONB value: JSON array of
+	// strings, or NULL when unset.
+	OAuthRedirectURIAllowlist []byte    `db:"oauth_redirect_uri_allowlist"`
+	UpdatedAt                 time.Time `db:"updated_at"`
+	UpdatedBy                 *string   `db:"updated_by"`
 }
 
 func workspaceSettingsToEntity(r *workspaceSettingsRecord) (*settingsdom.WorkspaceSettings, error) {
@@ -41,17 +45,24 @@ func workspaceSettingsToEntity(r *workspaceSettingsRecord) (*settingsdom.Workspa
 		}
 		updatedBy = &id
 	}
+	var oauthAllowlist []string
+	if r.OAuthRedirectURIAllowlist != nil {
+		if err := json.Unmarshal(r.OAuthRedirectURIAllowlist, &oauthAllowlist); err != nil {
+			return nil, fmt.Errorf("settings repo: parse oauth_redirect_uri_allowlist: %w", err)
+		}
+	}
 	return &settingsdom.WorkspaceSettings{
-		LogoKey:           r.LogoKey,
-		LogoThumbKey:      r.LogoThumbKey,
-		FaviconKey:        r.FaviconKey,
-		FaviconThumbKey:   r.FaviconThumbKey,
-		PrimaryColorLight: r.PrimaryColorLight,
-		PrimaryColorDark:  r.PrimaryColorDark,
-		BrandName:         r.BrandName,
-		FeedbackEnabled:   r.FeedbackEnabled,
-		UpdatedAt:         r.UpdatedAt,
-		UpdatedBy:         updatedBy,
+		LogoKey:                   r.LogoKey,
+		LogoThumbKey:              r.LogoThumbKey,
+		FaviconKey:                r.FaviconKey,
+		FaviconThumbKey:           r.FaviconThumbKey,
+		PrimaryColorLight:         r.PrimaryColorLight,
+		PrimaryColorDark:          r.PrimaryColorDark,
+		BrandName:                 r.BrandName,
+		FeedbackEnabled:           r.FeedbackEnabled,
+		OAuthRedirectURIAllowlist: oauthAllowlist,
+		UpdatedAt:                 r.UpdatedAt,
+		UpdatedBy:                 updatedBy,
 	}, nil
 }
 
@@ -133,8 +144,16 @@ func updateRow(ctx context.Context, tx *sqlx.Tx, s *settingsdom.WorkspaceSetting
 		id := s.UpdatedBy.String()
 		updatedBy = &id
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE workspace_settings SET logo_key = $1, logo_thumb_key = $2, favicon_key = $3, favicon_thumb_key = $4, primary_color_light = $5, primary_color_dark = $6, brand_name = $7, feedback_enabled = $8, updated_at = $9, updated_by = $10 WHERE id = true`,
-		s.LogoKey, s.LogoThumbKey, s.FaviconKey, s.FaviconThumbKey, s.PrimaryColorLight, s.PrimaryColorDark, s.BrandName, s.FeedbackEnabled, s.UpdatedAt, updatedBy,
+	var oauthAllowlist []byte
+	if s.OAuthRedirectURIAllowlist != nil {
+		b, err := json.Marshal(s.OAuthRedirectURIAllowlist)
+		if err != nil {
+			return fmt.Errorf("settings repo: encode oauth_redirect_uri_allowlist: %w", err)
+		}
+		oauthAllowlist = b
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE workspace_settings SET logo_key = $1, logo_thumb_key = $2, favicon_key = $3, favicon_thumb_key = $4, primary_color_light = $5, primary_color_dark = $6, brand_name = $7, feedback_enabled = $8, oauth_redirect_uri_allowlist = $9, updated_at = $10, updated_by = $11 WHERE id = true`,
+		s.LogoKey, s.LogoThumbKey, s.FaviconKey, s.FaviconThumbKey, s.PrimaryColorLight, s.PrimaryColorDark, s.BrandName, s.FeedbackEnabled, oauthAllowlist, s.UpdatedAt, updatedBy,
 	)
 	if err != nil {
 		return fmt.Errorf("settings repo: update: %w", err)
