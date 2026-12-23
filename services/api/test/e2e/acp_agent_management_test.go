@@ -284,6 +284,49 @@ func TestE2EACPAgent_CreateValidation(t *testing.T) {
 	})
 }
 
+// TestE2EACPAgent_TriggerPolicy covers the per-agent allowed_trigger_types
+// policy over the HTTP API: create with an allowlist, read it back, replace it
+// with an empty list (disable everything), and reject an unknown type.
+func TestE2EACPAgent_TriggerPolicy(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	client, token, projID, roleID := seedACPUser(t, env)
+
+	handle := "trigger-policy-" + uuid.NewString()
+	status, e := createAgentRequest(t, env, client, token, projID, acpAgentBody(roleID, handle, map[string]any{
+		"allowed_trigger_types": []string{"chat_message"},
+	}))
+	if status != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %+v", status, e)
+	}
+	data := assertDataMap(t, e)
+	agentID, _ := data["id"].(string)
+	if types, _ := data["allowed_trigger_types"].([]any); len(types) != 1 || types[0] != "chat_message" {
+		t.Fatalf("expected [chat_message], got %v", data["allowed_trigger_types"])
+	}
+
+	status, e = patchAgentRequest(t, env, client, token, projID, agentID, map[string]any{
+		"allowed_trigger_types": []string{},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %+v", status, e)
+	}
+	getStatus, getEnv := getAgentRequest(t, env, client, token, projID, agentID)
+	if getStatus != http.StatusOK {
+		t.Fatalf("expected 200 on GET, got %d", getStatus)
+	}
+	if types, ok := assertDataMap(t, getEnv)["allowed_trigger_types"].([]any); !ok || len(types) != 0 {
+		t.Fatalf("expected an empty policy, got %v", assertDataMap(t, getEnv)["allowed_trigger_types"])
+	}
+
+	status, e = patchAgentRequest(t, env, client, token, projID, agentID, map[string]any{
+		"allowed_trigger_types": []string{"not-a-trigger"},
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("expected 400 for an unknown trigger type, got %d: %+v", status, e)
+	}
+}
+
 // TestE2EACPAgent_LLMBaseURLNotRequired guards against a regression of the
 // fix that stopped rejecting llm_base_url == "" — the agents.llm_base_url
 // column defaults to ” and several LLM providers resolve their own default,

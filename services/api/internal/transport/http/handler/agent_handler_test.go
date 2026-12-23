@@ -57,6 +57,7 @@ type mockAgentSvc struct {
 	generateGlobalACPBridgeToken  func(ctx context.Context, agentID uuid.UUID) (string, error)
 	generateGlobalAgentMCPKey     func(ctx context.Context, agentID uuid.UUID) (string, error)
 	verifyCLILogin                func(ctx context.Context, projectID, agentID uuid.UUID) (bool, error)
+	triggerDescriptionWrite       func(ctx context.Context, projectID, agentID, taskID, memberID uuid.UUID) (*agentdom.AgentConversation, error)
 
 	// recorded by ListAgents / ListGlobalAgents
 	listFilter       agentdom.AgentFilter
@@ -108,7 +109,10 @@ func (m *mockAgentSvc) VerifyCLILogin(ctx context.Context, projectID, agentID uu
 func (m *mockAgentSvc) DeleteAgent(_ context.Context, _, _ uuid.UUID) error {
 	return agentdom.ErrAgentNotFound
 }
-func (m *mockAgentSvc) TriggerDescriptionWrite(_ context.Context, _, _, _, _ uuid.UUID) (*agentdom.AgentConversation, error) {
+func (m *mockAgentSvc) TriggerDescriptionWrite(ctx context.Context, projectID, agentID, taskID, memberID uuid.UUID) (*agentdom.AgentConversation, error) {
+	if m.triggerDescriptionWrite != nil {
+		return m.triggerDescriptionWrite(ctx, projectID, agentID, taskID, memberID)
+	}
 	return nil, agentdom.ErrAgentNotFound
 }
 func (m *mockAgentSvc) ListMCPServers(_ context.Context, _ uuid.UUID) ([]*agentdom.AgentMCPServer, error) {
@@ -880,6 +884,44 @@ func TestWriteTaskDescriptionWithAI_WrongProject_Returns404(t *testing.T) {
 		map[string]any{"agent_id": uuid.New().String()})
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for cross-project taskID, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// TestWriteTaskDescriptionWithAI_DisabledTrigger_Returns403 guards the
+// description_write policy: the service no-ops (nil conversation, nil error)
+// when the agent disabled the trigger, and the handler must report that
+// instead of dereferencing the nil conversation. A person is waiting on this
+// request, so it is an error like the chat trigger, not a silent no-op.
+func TestWriteTaskDescriptionWithAI_DisabledTrigger_Returns403(t *testing.T) {
+	svc := &mockAgentSvc{
+		triggerDescriptionWrite: func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (*agentdom.AgentConversation, error) {
+			return nil, nil
+		},
+	}
+	memberID := uuid.New()
+	h := handler.NewAgentHandler(svc, "", "", "").
+		WithTaskChecker(fakeAgentTaskChecker{}).
+		WithMemberRepo(&fakeMemberRepo{
+			findMember: func(_ context.Context, projectID, _ uuid.UUID) (*projectdom.ProjectMember, error) {
+				return &projectdom.ProjectMember{ID: memberID, ProjectID: projectID}, nil
+			},
+		})
+	r := chi.NewRouter()
+	r.Use(claimsMiddleware(uuid.New().String()))
+	r.Route("/projects/{projectId}/tasks/{taskId}", func(r chi.Router) {
+		r.Post("/write-with-ai", h.WriteTaskDescriptionWithAI)
+	})
+	projectID := uuid.New()
+	taskID := uuid.New()
+
+	w := doAgentRequest(t, r, http.MethodPost,
+		"/projects/"+projectID.String()+"/tasks/"+taskID.String()+"/write-with-ai",
+		map[string]any{"agent_id": uuid.New().String()})
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when description_write is disabled, got %d: %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "AGENT_TRIGGER_DISABLED") {
+		t.Errorf("expected the AGENT_TRIGGER_DISABLED code, got %s", w.Body.String())
 	}
 }
 

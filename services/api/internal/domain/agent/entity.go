@@ -200,6 +200,57 @@ type Agent struct {
 	// same conversation (see PendingCommentTrigger). 0 starts the
 	// conversation immediately. Clamped to [0, AssignedCommentWindowCap].
 	AssignedCommentWindowMinutes int
+	// AllowedTriggerTypes, when non-nil, is the set of trigger types
+	// (see TriggerTaskAssigned, TriggerCommentMention, TriggerDescriptionWrite,
+	// TriggerDirectMessage and the chat entry points StartChatSession /
+	// SendChatMessage) allowed to start a conversation for this agent.
+	// nil means every type is allowed — the default, and what every agent
+	// created before this setting existed gets. A non-nil empty list
+	// disables every trigger.
+	// The assigned-comment trigger (AssignedCommentTrigger above) still
+	// counts as comment_mention: disabling comment_mention disables it too.
+	AllowedTriggerTypes *[]string
+}
+
+// Conversation trigger types (agent_conversations.trigger_type and the
+// allowed_trigger_types agent policy).
+const (
+	TriggerTaskAssigned      = "task_assigned"
+	TriggerCommentMention    = "comment_mention"
+	TriggerChatMessage       = "chat_message"
+	TriggerDescriptionWrite  = "description_write"
+	TriggerAutomationMessage = "automation_message"
+)
+
+// AllTriggerTypes is every trigger type AllowedTriggerTypes may name, in the
+// order the API and UI present them.
+var AllTriggerTypes = []string{
+	TriggerTaskAssigned,
+	TriggerCommentMention,
+	TriggerDescriptionWrite,
+	TriggerAutomationMessage,
+	TriggerChatMessage,
+}
+
+// AllowsTrigger reports whether this agent's trigger policy allows
+// triggerType to start a conversation. See AllowedTriggerTypes.
+func (a *Agent) AllowsTrigger(triggerType string) bool {
+	if a.AllowedTriggerTypes == nil {
+		return true
+	}
+	return slices.Contains(*a.AllowedTriggerTypes, triggerType)
+}
+
+// ValidateTriggerTypes rejects a trigger policy naming an unknown type. An
+// empty list is valid (it disables every trigger); nil is "no policy", also
+// valid.
+func ValidateTriggerTypes(types []string) error {
+	for _, t := range types {
+		if !slices.Contains(AllTriggerTypes, t) {
+			return fmt.Errorf("%w: %q", ErrTriggerTypeInvalid, t)
+		}
+	}
+	return nil
 }
 
 // AgentType values.

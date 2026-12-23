@@ -534,6 +534,15 @@
 				"assignedCommentTriggerHint": "Alapértelmezés szerint ki van kapcsolva. Bekapcsolva, ha egy személy hozzászól egy olyan feladathoz, amelynek ez az agent a felelőse, az @-említés nélkül is beszélgetést indít az agent számára. Az agentek és automatizálások hozzászólásai soha nem számítanak, az agentet már megemlítő hozzászólás pedig a szokásos módon indítja el. A valaki mást megemlítő hozzászólás neki szól, és nem indít beszélgetést.",
 				"assignedCommentWindowLabel": "Hozzászólási időablak (perc)",
 				"assignedCommentWindowHint": "Mennyi ideig gyűjtse az ugyanahhoz a feladathoz érkező további hozzászólásokat a beszélgetés indítása előtt, hogy a gyors egymásutánban érkező hozzászólások egyetlen, mindet tartalmazó körré álljanak össze. 0 esetén azonnal indul.",
+				"triggerPolicyLabel": "Kiváltók",
+				"triggerPolicyHint": "Mely események indíthatnak beszélgetést ennél az agentnél. Kapcsolj ki egyet, hogy az agent hagyja figyelmen kívül; az agent a többihez elérhető marad. A hozzárendelt feladathoz tartozó hozzászólások megemlítésnek számítanak.",
+				"triggerTypes": {
+					"task_assigned": "Feladat hozzárendelve",
+					"comment_mention": "Megemlítés hozzászólásban",
+					"description_write": "Leírás írása",
+					"automation_message": "Automatizálási üzenet",
+					"chat_message": "Csevegőüzenet"
+				},
 				"environmentSection": "Environment",
 				"defaultEnvironmentLabel": "Alapértelmezett environment",
 				"defaultEnvironmentHint": "Az agent beszélgetései egy statikus environmenthez kapcsolódnak, ahelyett hogy minden alkalommal új, eldobható sandboxot kapnának.",

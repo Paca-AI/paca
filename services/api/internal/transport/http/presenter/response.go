@@ -655,6 +655,10 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAgentParallelismLimitUnsupported
 	case errors.Is(err, agentdom.ErrOnBusyInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentOnBusyInvalid
+	case errors.Is(err, agentdom.ErrTriggerTypeInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentTriggerTypeInvalid
+	case errors.Is(err, agentdom.ErrTriggerDisabled):
+		return http.StatusForbidden, apierr.CodeAgentTriggerDisabled
 	case errors.Is(err, agentdom.ErrCLIProviderInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentCLIProviderInvalid
 	case errors.Is(err, agentdom.ErrCLIAuthModeInvalid):

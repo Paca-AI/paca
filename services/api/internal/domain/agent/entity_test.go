@@ -91,3 +91,48 @@ func TestValidateContextItems_TitleLimitCountsCharacters(t *testing.T) {
 		t.Errorf("expected an error for a %d-character title", MaxContextItemTitleLength+1)
 	}
 }
+
+func TestAllowsTrigger_NoPolicyAllowsEverything(t *testing.T) {
+	a := &Agent{}
+	for _, trigger := range AllTriggerTypes {
+		if !a.AllowsTrigger(trigger) {
+			t.Errorf("expected %q to be allowed with no policy", trigger)
+		}
+	}
+}
+
+func TestAllowsTrigger_EmptyPolicyAllowsNothing(t *testing.T) {
+	none := []string{}
+	a := &Agent{AllowedTriggerTypes: &none}
+	for _, trigger := range AllTriggerTypes {
+		if a.AllowsTrigger(trigger) {
+			t.Errorf("expected %q to be disabled by an empty policy", trigger)
+		}
+	}
+}
+
+func TestAllowsTrigger_Allowlist(t *testing.T) {
+	only := []string{TriggerTaskAssigned, TriggerChatMessage}
+	a := &Agent{AllowedTriggerTypes: &only}
+	if !a.AllowsTrigger(TriggerTaskAssigned) || !a.AllowsTrigger(TriggerChatMessage) {
+		t.Error("expected listed trigger types to be allowed")
+	}
+	if a.AllowsTrigger(TriggerCommentMention) {
+		t.Error("expected an unlisted trigger type to be disabled")
+	}
+}
+
+func TestValidateTriggerTypes(t *testing.T) {
+	if err := ValidateTriggerTypes(nil); err != nil {
+		t.Errorf("nil policy should be valid, got %v", err)
+	}
+	if err := ValidateTriggerTypes([]string{}); err != nil {
+		t.Errorf("empty policy should be valid, got %v", err)
+	}
+	if err := ValidateTriggerTypes(AllTriggerTypes); err != nil {
+		t.Errorf("all known trigger types should be valid, got %v", err)
+	}
+	if err := ValidateTriggerTypes([]string{"not-a-trigger"}); err == nil {
+		t.Error("expected an unknown trigger type to be rejected")
+	}
+}

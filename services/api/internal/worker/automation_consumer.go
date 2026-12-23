@@ -2623,6 +2623,11 @@ func (c *AutomationConsumer) applyTriggerAIAgentOnTask(ctx context.Context, proj
 	if err != nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: trigger conversation: %w", err)
 	}
+	// The agent's trigger policy can disable this trigger entirely; there
+	// is then no conversation to record. See agentdom.Agent.AllowedTriggerTypes.
+	if conv == nil {
+		return false, nil, nil
+	}
 
 	c.recordAppliedActivity(ctx, projectID, task.ID, automationName, map[string]any{
 		"agent_id":        member.AgentID,
@@ -2719,6 +2724,11 @@ func (c *AutomationConsumer) applyDirectAgentMessage(ctx context.Context, projec
 	conv, err := c.agentMessenger.TriggerDirectMessage(ctx, projectID, *member.AgentID, nil, message)
 	if err != nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: trigger direct message: %w", err)
+	}
+	// Disabled automation_message: nothing was started. See
+	// agentdom.Agent.AllowedTriggerTypes.
+	if conv == nil {
+		return false, nil, nil
 	}
 	return true, &conv.ID, nil
 }

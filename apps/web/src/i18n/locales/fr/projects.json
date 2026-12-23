@@ -531,6 +531,15 @@
 				"assignedCommentTriggerHint": "Désactivé par défaut. Une fois activé, un commentaire d'une personne sur une tâche assignée à cet agent démarre une conversation pour lui, sans @-mention. Les commentaires d'agents ou d'automatisations ne comptent jamais, et un commentaire qui mentionne déjà l'agent se déclenche comme d'habitude. Un commentaire qui mentionne quelqu'un d'autre lui est destiné et ne démarre rien.",
 				"assignedCommentWindowLabel": "Fenêtre de commentaires (minutes)",
 				"assignedCommentWindowHint": "Durée pendant laquelle les commentaires suivants sur la même tâche sont regroupés avant de démarrer la conversation, pour qu'une rafale de commentaires devienne un seul tour les contenant tous. 0 la démarre immédiatement.",
+				"triggerPolicyLabel": "Déclencheurs",
+				"triggerPolicyHint": "Quels événements peuvent démarrer une conversation pour cet agent. Désactivez-en un pour que l'agent l'ignore ; l'agent reste disponible pour les autres. Les réactions aux commentaires assignés comptent comme des mentions de commentaire.",
+				"triggerTypes": {
+					"task_assigned": "Tâche assignée",
+					"comment_mention": "Mention dans un commentaire",
+					"description_write": "Écriture de description",
+					"automation_message": "Message d'automatisation",
+					"chat_message": "Message de chat"
+				},
 				"environmentSection": "Environnement",
 				"defaultEnvironmentLabel": "Environnement par défaut",
 				"defaultEnvironmentHint": "Rattache les conversations de cet agent à un environnement statique au lieu d'un sandbox jetable à chaque fois.",

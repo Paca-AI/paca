@@ -181,6 +181,10 @@ func (s gitRunStarter) StartRun(ctx context.Context, projectID, agentID uuid.UUI
 	if err != nil {
 		return uuid.Nil, err
 	}
+	// Disabled automation_message: no conversation was started.
+	if c == nil {
+		return uuid.Nil, nil
+	}
 	return c.ID, nil
 }
 

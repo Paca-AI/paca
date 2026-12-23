@@ -531,6 +531,15 @@
 				"assignedCommentTriggerHint": "既定ではオフです。オンにすると、このエージェントが担当するタスクへの人によるコメントが、@メンションなしでも会話を開始します。エージェントや自動化によるコメントは対象外で、すでにメンションを含むコメントは通常どおり起動します。他の人やエージェントをメンションしたコメントはその相手宛てとみなし、会話を開始しません。",
 				"assignedCommentWindowLabel": "コメントの集約時間（分）",
 				"assignedCommentWindowHint": "会話を開始する前に、同じタスクへの追加コメントを集める時間です。連続したコメントがすべてを含む1回のターンになります。0 を指定するとすぐに開始します。",
+				"triggerPolicyLabel": "トリガー",
+				"triggerPolicyHint": "このエージェントで会話を開始できるイベントです。オフにした種類は無視されますが、他の種類には引き続き応答します。割り当てられたタスクへのコメント反応はコメントメンションとして扱われます。",
+				"triggerTypes": {
+					"task_assigned": "タスクの割り当て",
+					"comment_mention": "コメントでのメンション",
+					"description_write": "説明の作成",
+					"automation_message": "自動化メッセージ",
+					"chat_message": "チャットメッセージ"
+				},
 				"environmentSection": "環境",
 				"defaultEnvironmentLabel": "デフォルト環境",
 				"defaultEnvironmentHint": "このエージェントの会話を、毎回使い捨てのサンドボックスを作成する代わりに静的環境に接続します。",

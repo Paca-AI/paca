@@ -815,6 +815,15 @@ func (r *Router) launch(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 		_ = r.svc.store.UpdateRun(ctx, run)
 		return fmt.Errorf("start agent run: %w", err)
 	}
+	// The agent's trigger policy can disable automation_message; StartRun
+	// then returns no conversation. Cancel the run record instead of
+	// leaving it running forever.
+	if conv == uuid.Nil {
+		run.Status = gitdom.RunCancelled
+		_ = r.svc.store.UpdateRun(ctx, run)
+		out.ignore("%s has automation messages disabled", d.agent.Handle)
+		return nil
+	}
 	run.ConversationID = &conv
 	_ = r.svc.store.UpdateRun(ctx, run)
 	out.started++

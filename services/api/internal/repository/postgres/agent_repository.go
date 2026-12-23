@@ -87,6 +87,10 @@ type agentRecord struct {
 	AssignedCommentWindowMinutes int  `db:"assigned_comment_window_minutes"`
 
 	AllowedProjectIDs []byte `db:"allowed_project_ids"`
+	// AllowedTriggerTypes is agents.allowed_trigger_types (migration
+	// 000114) as JSON: NULL means every trigger type is allowed, an array is
+	// an allowlist. See agentdom.Agent.AllowedTriggerTypes.
+	AllowedTriggerTypes []byte `db:"allowed_trigger_types"`
 }
 
 type agentMCPServerRecord struct {
@@ -212,7 +216,7 @@ const agentSelectColsBase = `a.id, a.project_id,
 	a.max_iterations, a.timeout_minutes, a.parallelism_limit,
 	a.assigned_comment_trigger, a.assigned_comment_window_minutes,
 	a.git_committer_name, a.git_committer_email, a.docker_enabled, a.default_environment_id, a.default_folder_id, ac.created_by, ac.created_at, ac.updated_at, ac.deleted_at,
-	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description, a.allowed_project_ids`
+	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description, a.allowed_project_ids, a.allowed_trigger_types`
 
 // agentFrom is the FROM clause of every agent read: the extension row joined
 // to its account.
@@ -613,7 +617,7 @@ const insertAgentsSQL = `
 		  max_iterations, timeout_minutes, parallelism_limit,
 		  git_committer_name, git_committer_email, docker_enabled, default_environment_id, default_folder_id,
 		  cli_provider, cli_model, cli_auth_mode, cli_api_key_secret, cli_login_verified_at,
-		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes, allowed_project_ids)
+		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes, allowed_project_ids, allowed_trigger_types)
 	VALUES `
 
 // agentRow is a's values in insertAgentsSQL's column order.
@@ -634,8 +638,18 @@ func agentRow(a *agentdom.Agent) ([]any, error) {
 		rec.MaxIterations, rec.TimeoutMinutes, rec.ParallelismLimit,
 		rec.GitCommitterName, rec.GitCommitterEmail, rec.DockerEnabled, rec.DefaultEnvironmentID, rec.DefaultFolderID,
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
-		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes, allowlist,
+		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes, allowlist, jsonbArg(rec.AllowedTriggerTypes),
 	}, nil
+}
+
+// jsonbArg passes a marshalled JSONB value to the driver as text (nil stays
+// SQL NULL) — the same shape allowlistJSON produces for
+// allowed_project_ids.
+func jsonbArg(b []byte) any {
+	if b == nil {
+		return nil
+	}
+	return string(b)
 }
 
 // UpdateAgent patches the mutable fields of an existing agent.
@@ -660,8 +674,9 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			  default_environment_id=$13, default_folder_id=$14,
 			  cli_provider=$15, cli_model=$16, cli_auth_mode=$17, parallelism_limit=$18,
 			  acp_model=$19, acp_effort=$20,
-			  assigned_comment_trigger=$21, assigned_comment_window_minutes=$22
-			WHERE id=$23`,
+			  assigned_comment_trigger=$21, assigned_comment_window_minutes=$22,
+			  allowed_trigger_types=$23::jsonb
+			WHERE id=$24`,
 			a.Handle, a.LLMProvider, a.LLMModel, a.LLMBaseURL,
 			rec.ACPProvider, rec.ACPCommand,
 			a.SystemPrompt,
@@ -670,7 +685,7 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			rec.DefaultEnvironmentID, rec.DefaultFolderID,
 			rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, a.ParallelismLimit,
 			rec.ACPModel, rec.ACPEffort,
-			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes, a.ID.String(),
+			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes, jsonbArg(rec.AllowedTriggerTypes), a.ID.String(),
 		)
 		if err != nil {
 			if isAgentHandleViolation(err) {
@@ -2279,6 +2294,15 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 			return nil, fmt.Errorf("agent %s: allowed_project_ids: %w", row.ID, err)
 		}
 	}
+	if row.AllowedTriggerTypes != nil {
+		// Same rule: a policy that cannot be read must fail, never read as
+		// "every trigger allowed".
+		var types []string
+		if err := json.Unmarshal(row.AllowedTriggerTypes, &types); err != nil {
+			return nil, fmt.Errorf("agent %s: allowed_trigger_types: %w", row.ID, err)
+		}
+		a.AllowedTriggerTypes = &types
+	}
 	if row.ACPBridgeTokenHash != nil {
 		a.ACPBridgeTokenHash = *row.ACPBridgeTokenHash
 	}
@@ -2376,6 +2400,13 @@ func agentToRecord(a *agentdom.Agent) (agentRecord, error) {
 	if a.DefaultFolderID != nil {
 		s := a.DefaultFolderID.String()
 		rec.DefaultFolderID = &s
+	}
+	if a.AllowedTriggerTypes != nil {
+		b, err := json.Marshal(*a.AllowedTriggerTypes)
+		if err != nil {
+			return agentRecord{}, fmt.Errorf("marshal allowed_trigger_types for agent %s: %w", a.ID, err)
+		}
+		rec.AllowedTriggerTypes = b
 	}
 	return rec, nil
 }

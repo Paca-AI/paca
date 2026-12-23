@@ -236,6 +236,10 @@ export interface Agent {
 	// conversation, 0 means immediately.
 	assigned_comment_trigger: boolean;
 	assigned_comment_window_minutes: number;
+	// Which trigger types may start a conversation for this agent. Null
+	// means every type is allowed; an empty list disables every trigger.
+	// See agentdom.Agent.AllowedTriggerTypes on the API side.
+	allowed_trigger_types?: ConversationTriggerType[] | null;
 	// Static environment this agent attaches to by default when starting a
 	// new conversation, instead of the ephemeral per-conversation sandbox —
 	// see environment-api.ts / environment-detail.tsx. Null for a global
@@ -272,6 +276,15 @@ export type ConversationTriggerType =
 	| "chat_message"
 	| "description_write"
 	| "automation_message";
+
+/** Every trigger type, in the order the API and UI present them. */
+export const ALL_TRIGGER_TYPES: ConversationTriggerType[] = [
+	"task_assigned",
+	"comment_mention",
+	"description_write",
+	"automation_message",
+	"chat_message",
+];
 
 /**
  * Why a conversation's last turn ended without completing — set by
@@ -447,6 +460,7 @@ export async function createAgent(
 		parallelism_limit?: number;
 		assigned_comment_trigger?: boolean;
 		assigned_comment_window_minutes?: number;
+		allowed_trigger_types?: ConversationTriggerType[] | null;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 		role_ids: string[];
@@ -485,6 +499,7 @@ export async function updateAgent(
 		parallelism_limit?: number;
 		assigned_comment_trigger?: boolean;
 		assigned_comment_window_minutes?: number;
+		allowed_trigger_types?: ConversationTriggerType[] | null;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 	},
@@ -541,6 +556,7 @@ export interface CreateGlobalAgentPayload {
 	parallelism_limit?: number;
 	assigned_comment_trigger?: boolean;
 	assigned_comment_window_minutes?: number;
+	allowed_trigger_types?: ConversationTriggerType[] | null;
 	// Always omitted in practice — a global agent has no project to default
 	// an environment from, and the UI never shows this field at global scope
 	// (see agent-detail.tsx's OverviewTab). Kept here only for type parity
@@ -584,6 +600,7 @@ export interface UpdateGlobalAgentPayload {
 	parallelism_limit?: number;
 	assigned_comment_trigger?: boolean;
 	assigned_comment_window_minutes?: number;
+	allowed_trigger_types?: ConversationTriggerType[] | null;
 	// See CreateGlobalAgentPayload.default_environment_id above — unused at
 	// global scope, kept only for DTO type parity.
 	default_environment_id?: string | null;

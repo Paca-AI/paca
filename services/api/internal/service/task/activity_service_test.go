@@ -675,6 +675,17 @@ func TestActivitySvc_AssignedComment_SettingOff_DoesNothing(t *testing.T) {
 	}
 }
 
+func TestActivitySvc_AssignedComment_CommentMentionDisabled_DoesNothing(t *testing.T) {
+	none := []string{}
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AllowedTriggerTypes: &none})
+
+	f.comment(t, f.humanID, textCommentContent("hello"))
+
+	if n := f.fire(t); n != 0 || len(f.trigger.calls) != 0 || len(f.pending.rows) != 0 {
+		t.Errorf("expected no trigger and nothing queued, got fired=%d calls=%v rows=%d", n, f.trigger.calls, len(f.pending.rows))
+	}
+}
+
 func TestActivitySvc_AssignedComment_CommentByAgent_DoesNothing(t *testing.T) {
 	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true})
 
@@ -921,6 +932,21 @@ func TestActivitySvc_FireDue_SettingTurnedOffDuringWindow_DropsBatch(t *testing.
 	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
 	f.comment(t, f.humanID, textCommentContent("hello"))
 	f.agent.AssignedCommentTrigger = false
+	f.now = f.now.Add(3 * time.Minute)
+
+	if n := f.fire(t); n != 0 {
+		t.Fatalf("expected nothing fired, got %d", n)
+	}
+	if len(f.trigger.calls) != 0 || len(f.pending.rows) != 0 {
+		t.Errorf("expected no trigger and the batch dropped, got calls=%v rows=%d", f.trigger.calls, len(f.pending.rows))
+	}
+}
+
+func TestActivitySvc_FireDue_CommentMentionDisabledDuringWindow_DropsBatch(t *testing.T) {
+	f := newAssignedCommentFixture(t, &agentdom.Agent{AssignedCommentTrigger: true, AssignedCommentWindowMinutes: 2})
+	f.comment(t, f.humanID, textCommentContent("hello"))
+	none := []string{}
+	f.agent.AllowedTriggerTypes = &none
 	f.now = f.now.Add(3 * time.Minute)
 
 	if n := f.fire(t); n != 0 {

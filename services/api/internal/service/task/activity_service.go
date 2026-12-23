@@ -389,7 +389,7 @@ func (s *ActivitySvc) HandleAssignedComment(ctx context.Context, projectID, task
 		if err != nil {
 			return queued, err
 		}
-		if !agent.AssignedCommentTrigger {
+		if !agent.AssignedCommentTrigger || !agent.AllowsTrigger(agentdom.TriggerCommentMention) {
 			continue
 		}
 		window := time.Duration(max(agent.AssignedCommentWindowMinutes, 0)) * time.Minute
@@ -468,7 +468,7 @@ func (s *ActivitySvc) pendingCommentStillWanted(ctx context.Context, p *agentdom
 	if err != nil {
 		return false, err
 	}
-	if !agent.AssignedCommentTrigger {
+	if !agent.AssignedCommentTrigger || !agent.AllowsTrigger(agentdom.TriggerCommentMention) {
 		return false, nil
 	}
 	task, err := s.taskRepo.FindTaskByID(ctx, p.TaskID)
