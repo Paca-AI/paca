@@ -248,14 +248,15 @@ Created: 2026-01-02T03:04:05Z`);
 	});
 
 	it("still shows the page when one entry's rich text cannot be converted", async () => {
-		const mention = { type: "teamMention", props: { id: "m1", name: "Bob" } };
+		// An inline type the converter does not know.
+		const unknown = { type: "futureChip", props: { id: "m1", name: "Bob" } };
 		const inTable = [
 			{
 				type: "table",
 				content: {
 					type: "tableContent",
 					rows: [
-						{ cells: [[{ type: "text", text: "Ask", styles: {} }, mention]] },
+						{ cells: [[{ type: "text", text: "Ask", styles: {} }, unknown]] },
 					],
 				},
 			},

@@ -2,7 +2,8 @@
 //
 // API only (the `request` fixture, no page): runs the MCP server's own
 // edit_doc code with an API key, then checks that the nine blocks the edit
-// did not touch are stored exactly as before.
+// did not touch are stored exactly as before. Also reads and edits a document
+// whose table mentions someone.
 //
 // The MCP code is loaded from its build (apps/mcp/build: run `bun install`
 // and `bun run build` in apps/mcp first) with a native import(): Playwright
@@ -197,4 +198,108 @@ test.describe("MCP edit_doc", () => {
 			}
 		});
 	}
+
+	test("a document with a mention in a table cell can be read, and an edit next to the table leaves it as stored", async ({
+		request,
+	}) => {
+		const { PacaAPIClient, PacaAPIDocClient, PacaAPIExtendedClient } =
+			await loadMcp("api/index.js");
+		const { handleFilesystemDocTool } = await loadMcp(
+			"tools/filesystem-doc-tools.js",
+		);
+		const title = `${PREFIX}table_${newRunId()}`;
+		await authRequest(request);
+		const projectId = await createProject(request, title);
+		const keyRes = await request.post(`${API_URL}/users/me/api-keys`, {
+			data: { name: title },
+		});
+		expect(keyRes.ok()).toBeTruthy();
+		const key = (await keyRes.json()).data as { id: string; key: string };
+
+		try {
+			const cell = (content: unknown[]) => ({
+				type: "tableCell",
+				props: { ...props, colspan: 1, rowspan: 1 },
+				content,
+			});
+			const created = await request.post(
+				`${API_URL}/projects/${projectId}/docs`,
+				{
+					data: {
+						title,
+						content: [
+							{
+								id: "mcp-table-b0",
+								type: "table",
+								props: { textColor: "default" },
+								content: {
+									type: "tableContent",
+									columnWidths: [null, null],
+									headerRows: 1,
+									rows: [
+										{ cells: [cell([text("Area")]), cell([text("Owner")])] },
+										{
+											cells: [
+												cell([text("Billing")]),
+												cell([
+													{
+														type: "teamMention",
+														props: { id: "u1", name: "Ann", avatar: "" },
+													},
+												]),
+											],
+										},
+									],
+								},
+								children: [],
+							},
+							{
+								id: "mcp-table-b1",
+								type: "paragraph",
+								props,
+								content: [text("Ask before Friday.")],
+								children: [],
+							},
+						],
+					},
+				},
+			);
+			expect(created.ok()).toBeTruthy();
+			const docId = (await created.json()).data.id as string;
+			const readBlocks = async () => {
+				const res = await request.get(
+					`${API_URL}/projects/${projectId}/docs/${docId}`,
+				);
+				expect(res.ok()).toBeTruthy();
+				return (await res.json()).data.content as unknown[];
+			};
+			const before = await readBlocks();
+
+			const config = { baseURL: BASE_URL, apiKey: key.key };
+			const call = (tool: string, args: Record<string, unknown>) =>
+				handleFilesystemDocTool(
+					tool,
+					{ projectId, docId, ...args },
+					new PacaAPIClient(config),
+					new PacaAPIDocClient(config),
+					new PacaAPIExtendedClient(config),
+				);
+
+			const read = await call("read_doc", {});
+			expect(read.isError, read.content?.[0]?.text).toBeFalsy();
+			expect(read.content[0].text).toMatch(/Billing\s*\|\s*@Ann \(id: u1\)/);
+
+			const edited = await call("edit_doc", {
+				old_string: "Friday",
+				new_string: "Monday",
+			});
+			expect(edited.isError, edited.content?.[0]?.text).toBeFalsy();
+			const after = await readBlocks();
+			expect(JSON.stringify(after[1])).toContain("Ask before Monday.");
+			expect(JSON.stringify(after[0])).toBe(JSON.stringify(before[0]));
+		} finally {
+			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
+			await request.delete(`${API_URL}/projects/${projectId}`);
+		}
+	});
 });
