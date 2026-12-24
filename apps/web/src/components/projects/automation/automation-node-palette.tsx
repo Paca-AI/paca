@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { GitBranch, Plus, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -17,13 +16,13 @@ import {
 	CONDITION_NODE_TYPE,
 	JEV_CONDITION_NODE_TYPE,
 	type PluginNodeType,
-	pluginNodeTypesQueryOptions,
 	TRIGGER_TYPE_GROUPS,
 } from "@/lib/automation-api";
 import {
 	gitNodeShortLabel,
 	isGitNodeType,
 } from "@/lib/automation-plugin-config";
+import { useLocalizedPluginNodeTypes } from "@/lib/plugins/localize";
 
 interface AutomationNodePaletteProps {
 	projectId: string;
@@ -41,9 +40,7 @@ export function AutomationNodePalette({
 	onAddAction,
 }: AutomationNodePaletteProps) {
 	const { t } = useTranslation("projects");
-	const { data: pluginTypes } = useQuery(
-		pluginNodeTypesQueryOptions(projectId),
-	);
+	const { data: pluginTypes } = useLocalizedPluginNodeTypes(projectId);
 	const jevEnabled = useJevEnabled(projectId);
 	if (!canEdit) return null;
 

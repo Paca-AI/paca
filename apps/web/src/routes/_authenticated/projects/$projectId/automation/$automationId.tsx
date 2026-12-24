@@ -37,7 +37,6 @@ import {
 	JEV_CONDITION_NODE_TYPE,
 	type JevConditionConfig,
 	type PluginNodeConfigSchema,
-	pluginNodeTypesQueryOptions,
 	removeAutomationEdge,
 	removeAutomationNode,
 	TRIGGER_TYPES,
@@ -52,6 +51,7 @@ import {
 } from "@/lib/automation-plugin-config";
 import { useMemberDirectory } from "@/lib/member-directory";
 import { showErrorToast } from "@/lib/notify";
+import { useLocalizedPluginNodeTypes } from "@/lib/plugins/localize";
 import {
 	customFieldsQueryOptions,
 	taskStatusesQueryOptions,
@@ -137,9 +137,7 @@ function AutomationBuilderPage() {
 		() => runPages?.pages.flatMap((p) => p.items) ?? [],
 		[runPages],
 	);
-	const { data: pluginTypes } = useQuery(
-		pluginNodeTypesQueryOptions(projectId),
-	);
+	const { data: pluginTypes } = useLocalizedPluginNodeTypes(projectId);
 
 	const [tab, setTab] = useState<"graph" | "runs">("graph");
 	const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);

@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import {
 	buildNavItems,
@@ -7,8 +6,8 @@ import {
 	type PluginNavRegistration,
 	type PluginNavScope,
 	type PluginRegistration,
-	pluginsQueryOptions,
 } from "@/lib/plugin-api";
+import { useLocalizedPlugins } from "@/lib/plugins/localize";
 
 // ── Context ───────────────────────────────────────────────────────────────────
 
@@ -29,7 +28,7 @@ const PluginRegistryContext = createContext<PluginRegistryContextValue>({
 // ── Provider ──────────────────────────────────────────────────────────────────
 
 export function PluginRegistryProvider({ children }: { children: ReactNode }) {
-	const { data: plugins = [], isLoading } = useQuery(pluginsQueryOptions);
+	const { data: plugins = [], isLoading } = useLocalizedPlugins();
 
 	const registryMap = useMemo(() => buildRegistryMap(plugins), [plugins]);
 	const projectNavItems = useMemo(
