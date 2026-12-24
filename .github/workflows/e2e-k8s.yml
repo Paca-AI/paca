@@ -11,6 +11,10 @@ on:
       - "apps/e2e/k8s/**"
       - "apps/e2e/scripts/k8s-*.sh"
       - "apps/e2e/playwright.k8s.config.ts"
+      # Shared with the Compose specs, and imported or installed by these.
+      - "apps/e2e/tests/helpers/**"
+      - "apps/e2e/package.json"
+      - "apps/e2e/bun.lock"
       - ".github/workflows/e2e-k8s.yml"
   workflow_dispatch:
 

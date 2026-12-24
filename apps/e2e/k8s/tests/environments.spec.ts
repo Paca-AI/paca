@@ -41,11 +41,30 @@ async function waitForStatus(request: APIRequestContext, status: string) {
 		.toBe(status);
 }
 
+/**
+ * Deleting an environment leaves its port forwards' rows behind, and each keeps
+ * its host port. kind.yaml publishes only five, so give them back first.
+ */
+async function releasePortForwards(request: APIRequestContext) {
+	if (!environmentUrl) return;
+	const response = await request.get(`${environmentUrl}/port-forwards`);
+	if (response.status() === 404) return; // already deleted
+	expect(response.ok()).toBeTruthy();
+	for (const { id } of (await response.json()).data.items) {
+		const removed = await request.delete(
+			`${environmentUrl}/port-forwards/${id}`,
+		);
+		expect(removed.ok()).toBeTruthy();
+	}
+}
+
 test.beforeEach(async ({ request }) => {
 	await authRequest(request);
 });
 
 test.afterAll(async ({ request }) => {
+	await authRequest(request);
+	await releasePortForwards(request);
 	await cleanupEnvironmentsInProjectsByPrefix(request, PREFIX);
 	await cleanupProjectsByPrefix(request, PREFIX);
 });
@@ -170,6 +189,7 @@ test("stop and start scale the Deployment and keep the volume", async ({
 });
 
 test("deleting the environment removes its objects", async ({ request }) => {
+	await releasePortForwards(request);
 	expect((await request.delete(environmentUrl)).ok()).toBeTruthy();
 
 	for (const kind of ["deployments", "services", "persistentvolumeclaims"]) {
