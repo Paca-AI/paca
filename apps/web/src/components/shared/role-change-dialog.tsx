@@ -113,6 +113,7 @@ export function RoleChangeDialog<T extends RoleOption>({
 	);
 
 	const handleOpenChange = (next: boolean) => {
+		if (isPending) return;
 		if (!next) setPick(null);
 		onOpenChange(next);
 	};
@@ -205,7 +206,9 @@ export function RoleChangeDialog<T extends RoleOption>({
 				</div>
 
 				<DialogFooter>
-					<DialogClose render={<Button variant="outline" />}>
+					<DialogClose
+						render={<Button variant="outline" disabled={isPending} />}
+					>
 						{cancelLabel}
 					</DialogClose>
 					<Button
