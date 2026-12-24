@@ -35,6 +35,7 @@ const PLATFORM_ROOTS: Record<string, readonly string[]> = {
 	agents: ["agent", "agent/*"],
 	conversations: ["agent", "agent/*"],
 	projects: ["project"],
+	project_groups: ["project_group", "project_group/*"],
 	"git.identities": ["git_identity/*"],
 	files: ["file/*"],
 	initiatives: ["initiative/*"],
@@ -66,9 +67,7 @@ function resourcesFor(
 ): string[] {
 	if (scope === "platform") {
 		// Full access to everything, including resources outside the roots.
-		return actions.length === 1 && actions[0] === "*"
-			? ["*"]
-			: platformResourcesOf(actions);
+		return actions.includes("*") ? ["*"] : platformResourcesOf(actions);
 	}
 	// A project's own role only ever names its own project, which the API
 	// enforces. Without a project (a template) it is "project/*".
@@ -142,10 +141,13 @@ function resourcesAreCanonical(
 ): boolean {
 	if (scope === "platform") {
 		// The resources the actions are checked on, or the full set of roots
-		// the checkboxes used to write for every platform action.
+		// the checkboxes used to write for every platform action. The latter
+		// only stands for a checkbox whose own roots are all in it: saving any
+		// other one would grant more than the policy did.
 		return (
 			sameSet(resources, resourcesFor(scope, actions)) ||
-			sameSet(resources, PLATFORM_RESOURCES)
+			(sameSet(resources, PLATFORM_RESOURCES) &&
+				resourcesFor(scope, actions).every((r) => resources.includes(r)))
 		);
 	}
 	if (resources.length === 0) return false;

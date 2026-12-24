@@ -346,6 +346,14 @@
 			"initiativesWrite": {
 				"label": "Quản lý sáng kiến",
 				"description": "Tạo, sửa, xóa sáng kiến và liên kết công việc vào đó"
+			},
+			"projectGroupsRead": {
+				"label": "Xem nhóm dự án",
+				"description": "Xem mọi nhóm dự án, kể cả nhóm không có dự án nào bạn mở được"
+			},
+			"projectGroupsWrite": {
+				"label": "Quản lý nhóm dự án",
+				"description": "Tạo, đổi tên và xóa nhóm dự án"
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +365,8 @@
 			"settings": "Cài đặt",
 			"serviceAccounts": "Tài khoản dịch vụ",
 			"git": "Git",
-			"initiatives": "Sáng kiến"
+			"initiatives": "Sáng kiến",
+			"projectGroups": "Nhóm dự án"
 		},
 		"defaultDialog": {
 			"title": "Đặt vai trò mặc định",

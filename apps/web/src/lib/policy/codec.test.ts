@@ -60,6 +60,24 @@ describe("actionsToPolicy", () => {
 			expect(actionsToPolicy(back.actions, "platform")).toEqual(policy);
 		}
 	});
+	it("puts project groups on their own resources, not on projects", () => {
+		const p = actionsToPolicy(
+			["projects:create", "project_groups:*"],
+			"platform",
+		);
+		expect(p.statements).toEqual([
+			{
+				effect: "Allow",
+				actions: ["projects:create"],
+				resources: ["project"],
+			},
+			{
+				effect: "Allow",
+				actions: ["project_groups:*"],
+				resources: ["project_group", "project_group/*"],
+			},
+		]);
+	});
 	it("still reads a platform policy written on every root", () => {
 		const legacy: Policy = {
 			statements: [
@@ -74,6 +92,19 @@ describe("actionsToPolicy", () => {
 			ok: true,
 			actions: ["users:read", "dashboard:view"],
 		});
+	});
+	it.each([
+		["project_groups:write"],
+		["service_accounts:read"],
+		["*"],
+		["*", "users:read"],
+	])("does not take %j on those roots for a checkbox, which would grant more", (...actions) => {
+		const policy: Policy = {
+			statements: [
+				{ effect: "Allow", actions, resources: [...PLATFORM_RESOURCES] },
+			],
+		};
+		expect(policyToActions(policy, "platform").ok).toBe(false);
 	});
 	it("writes project/* for a project role", () => {
 		const p = actionsToPolicy(["tasks:read"], "project");

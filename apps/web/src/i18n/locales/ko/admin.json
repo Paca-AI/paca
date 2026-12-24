@@ -346,6 +346,14 @@
 			"initiativesWrite": {
 				"label": "이니셔티브 관리",
 				"description": "이니셔티브를 만들고 편집·삭제하며 작업을 연결합니다"
+			},
+			"projectGroupsRead": {
+				"label": "프로젝트 그룹 보기",
+				"description": "열 수 있는 프로젝트가 없는 그룹을 포함해 모든 프로젝트 그룹을 봅니다"
+			},
+			"projectGroupsWrite": {
+				"label": "프로젝트 그룹 관리",
+				"description": "프로젝트 그룹을 만들고 이름을 바꾸고 삭제합니다"
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +365,8 @@
 			"settings": "설정",
 			"serviceAccounts": "서비스 계정",
 			"git": "Git",
-			"initiatives": "이니셔티브"
+			"initiatives": "이니셔티브",
+			"projectGroups": "프로젝트 그룹"
 		},
 		"defaultDialog": {
 			"title": "기본 역할 설정",

@@ -363,6 +363,14 @@
 			"initiativesWrite": {
 				"label": "Kezdeményezések kezelése",
 				"description": "Kezdeményezések létrehozása, szerkesztése és törlése, valamint munka kapcsolása hozzájuk"
+			},
+			"projectGroupsRead": {
+				"label": "Projektcsoportok megtekintése",
+				"description": "Az összes projektcsoport megtekintése, azoké is, amelyekben nincs megnyitható projektje"
+			},
+			"projectGroupsWrite": {
+				"label": "Projektcsoportok kezelése",
+				"description": "Projektcsoportok létrehozása, átnevezése és törlése"
 			}
 		},
 		"permissionGroups": {
@@ -374,7 +382,8 @@
 			"settings": "Beállítások",
 			"serviceAccounts": "Szolgáltatásfiókok",
 			"git": "Git",
-			"initiatives": "Kezdeményezések"
+			"initiatives": "Kezdeményezések",
+			"projectGroups": "Projektcsoportok"
 		},
 		"defaultDialog": {
 			"title": "Alapértelmezett szerepkör beállítása",

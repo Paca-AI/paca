@@ -346,6 +346,14 @@
 			"initiativesWrite": {
 				"label": "管理举措",
 				"description": "创建、编辑和删除举措，并为其关联工作"
+			},
+			"projectGroupsRead": {
+				"label": "查看项目群组",
+				"description": "查看所有项目群组，包括其中没有您可打开项目的群组"
+			},
+			"projectGroupsWrite": {
+				"label": "管理项目群组",
+				"description": "创建、重命名和删除项目群组"
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +365,8 @@
 			"settings": "设置",
 			"serviceAccounts": "服务账号",
 			"git": "Git",
-			"initiatives": "举措"
+			"initiatives": "举措",
+			"projectGroups": "项目群组"
 		},
 		"defaultDialog": {
 			"title": "设置默认角色",

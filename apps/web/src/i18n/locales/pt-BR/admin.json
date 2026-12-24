@@ -346,6 +346,14 @@
 			"initiativesWrite": {
 				"label": "Gerenciar iniciativas",
 				"description": "Criar, editar e excluir iniciativas e vincular trabalho a elas"
+			},
+			"projectGroupsRead": {
+				"label": "Ver grupos de projetos",
+				"description": "Ver todos os grupos de projetos, inclusive os que não têm nenhum projeto que você possa abrir"
+			},
+			"projectGroupsWrite": {
+				"label": "Gerenciar grupos de projetos",
+				"description": "Criar, renomear e excluir grupos de projetos"
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +365,8 @@
 			"settings": "Configurações",
 			"serviceAccounts": "Contas de serviço",
 			"git": "Git",
-			"initiatives": "Iniciativas"
+			"initiatives": "Iniciativas",
+			"projectGroups": "Grupos de projetos"
 		},
 		"defaultDialog": {
 			"title": "Definir função padrão",

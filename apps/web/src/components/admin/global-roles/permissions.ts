@@ -1,6 +1,7 @@
 import {
 	Bot,
 	FolderKanban,
+	Folders,
 	GitBranch,
 	KeyRound,
 	type LucideIcon,
@@ -88,6 +89,18 @@ export const KNOWN_PERMISSIONS = [
 		labelKey: "globalRoles.permissions.projectsDelete.label",
 		descriptionKey: "globalRoles.permissions.projectsDelete.description",
 		domain: "projects",
+	},
+	{
+		key: "project_groups:read",
+		labelKey: "globalRoles.permissions.projectGroupsRead.label",
+		descriptionKey: "globalRoles.permissions.projectGroupsRead.description",
+		domain: "project_groups",
+	},
+	{
+		key: "project_groups:write",
+		labelKey: "globalRoles.permissions.projectGroupsWrite.label",
+		descriptionKey: "globalRoles.permissions.projectGroupsWrite.description",
+		domain: "project_groups",
 	},
 	{
 		key: "agents:read",
@@ -196,6 +209,11 @@ export const PERMISSION_GROUPS = [
 		domain: "projects",
 		labelKey: "globalRoles.permissionGroups.projects",
 		Icon: FolderKanban,
+	},
+	{
+		domain: "project_groups",
+		labelKey: "globalRoles.permissionGroups.projectGroups",
+		Icon: Folders,
 	},
 	{
 		domain: "initiatives",

@@ -363,6 +363,14 @@
 			"initiativesWrite": {
 				"label": "Manage initiatives",
 				"description": "Create, edit and delete initiatives and link work to them"
+			},
+			"projectGroupsRead": {
+				"label": "View project groups",
+				"description": "See every project group, including those without a project you can open"
+			},
+			"projectGroupsWrite": {
+				"label": "Manage project groups",
+				"description": "Create, rename and delete project groups"
 			}
 		},
 		"permissionGroups": {
@@ -374,7 +382,8 @@
 			"settings": "Settings",
 			"serviceAccounts": "Service Accounts",
 			"git": "Git",
-			"initiatives": "Initiatives"
+			"initiatives": "Initiatives",
+			"projectGroups": "Project groups"
 		},
 		"defaultDialog": {
 			"title": "Set default role",
