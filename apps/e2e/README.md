@@ -32,6 +32,35 @@ It also runs a mock OpenID Connect provider (`mock-oidc`,
 specs. The API reaches it at `http://mock-oidc:9090`, and it is published on host port
 `9090` for the browser (override the host URL with `E2E_MOCK_OIDC_URL`).
 
+## Kubernetes e2e tests
+
+`k8s/tests` installs `deploy/helm/paca` into a throwaway
+[kind](https://kind.sigs.k8s.io/) cluster and checks what only a Kubernetes
+deployment can break: the workloads coming up, the agent-runner's RBAC, gateway
+routing (API, web, realtime, remote MCP, file uploads), data surviving pod
+replacement, and environments (PVC, Deployment, NodePort port forwards and the
+sandbox NetworkPolicy). Needs Docker, `kind`, `kubectl` and `helm`.
+
+```bash
+bun run stack:k8s:up     # build the images, create the cluster, install the chart
+bun run test:k8s
+bun run stack:k8s:down   # delete the cluster and its data
+```
+
+The gateway is published on `http://localhost:8088`, so the Compose stacks can
+keep running. The cluster has its own kubeconfig (`.k8s/kubeconfig`), and the
+specs only ever talk to that one. Run `stack:k8s:up` again to apply a change;
+`SKIP_BUILD=1` skips the image builds.
+
+Sandboxes run a stub image (`k8s/agent-server-stub`) in place of the
+multi-gigabyte agent-server, so environments are provisioned for real but no
+agent conversation can run. Not covered: Ingress and TLS, several nodes (and so
+ReadWriteMany plugin storage), SSH access, Docker-in-sandbox and upgrades from
+an earlier chart release.
+
+CI runs these from `.github/workflows/e2e-k8s.yml` when the chart, the sandbox
+backend or these specs change.
+
 ## Setup
 
 ```bash

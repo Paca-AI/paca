@@ -1,0 +1,94 @@
+name: e2e-k8s
+
+# Installs deploy/helm/paca into a throwaway kind cluster, built from this
+# commit, and runs apps/e2e/k8s/tests against it. Not part of ci-gate: it runs
+# on its own when the Kubernetes deployment changes, or by hand.
+on:
+  pull_request:
+    paths:
+      - "deploy/helm/paca/**"
+      - "services/agent-runner/internal/sandbox/**"
+      - "apps/e2e/k8s/**"
+      - "apps/e2e/scripts/k8s-*.sh"
+      - "apps/e2e/playwright.k8s.config.ts"
+      - ".github/workflows/e2e-k8s.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-k8s-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-k8s:
+    name: Helm chart on kind
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.23"
+
+      - name: Install kind
+        uses: helm/kind-action@v1
+        with:
+          version: v0.33.0
+          install_only: true
+
+      - name: Install dependencies
+        working-directory: apps/e2e
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        working-directory: apps/e2e
+        run: |
+          # See e2e-tests.yml: Microsoft's apt repository can abort --with-deps.
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm
+          bunx playwright install --with-deps chromium
+
+      - name: Start the kind stack
+        working-directory: apps/e2e
+        run: bun run stack:k8s:up
+
+      - name: Run Kubernetes e2e tests
+        working-directory: apps/e2e
+        env:
+          CI: "true"
+        run: bun run test:k8s
+
+      - name: Dump cluster state
+        if: failure()
+        env:
+          KUBECONFIG: apps/e2e/.k8s/kubeconfig
+        run: |
+          {
+            kubectl get pods,deployments,statefulsets,services,pvc -A -o wide
+            kubectl get events -A --sort-by=.lastTimestamp
+            for namespace in paca paca-sandbox; do
+              for pod in $(kubectl get pods -n "$namespace" -o name); do
+                echo "=== $namespace $pod"
+                kubectl logs -n "$namespace" "$pod" --all-containers --tail=500
+              done
+            done
+          } > k8s-cluster.log 2>&1 || true
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report-k8s
+          path: |
+            apps/e2e/playwright-report/
+            apps/e2e/test-results/
+            k8s-cluster.log
+          if-no-files-found: ignore
+          retention-days: 14
