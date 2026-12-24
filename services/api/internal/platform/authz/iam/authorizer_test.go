@@ -770,11 +770,11 @@ func TestAuthorizeMany_MatchesAuthorizeAndReadsGrantsOnce(t *testing.T) {
 		deny("tasks:read", "project/p1/task/secret", nil),
 	)}})
 	queries := []Query{
-		{"tasks:read", "project/p1/task/t1"},
-		{"tasks:read", "project/p1/task/secret"},
-		{"tasks:write", "project/p1/task/secret"},
-		{"docs:read", "project/p1/doc/d1"},
-		{"tasks:read", "project/p2/task/t1"},
+		{"tasks:read", "project/p1/task/t1", nil},
+		{"tasks:read", "project/p1/task/secret", nil},
+		{"tasks:write", "project/p1/task/secret", nil},
+		{"docs:read", "project/p1/doc/d1", nil},
+		{"tasks:read", "project/p2/task/t1", nil},
 	}
 	st.calls = 0
 	got, err := a.AuthorizeMany(context.Background(), u1, queries)

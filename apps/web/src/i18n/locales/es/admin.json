@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "Este usuario ya no existe.",
 				"forbidden": "No tienes permiso para eliminar a este usuario.",
+				"lastFullAccess": "Este es el último usuario con acceso total, así que no se puede eliminar. Primero da acceso total a otro usuario.",
 				"internalError": "Algo salió mal. Inténtalo de nuevo.",
 				"generic": "Algo salió mal."
 			}
@@ -518,7 +519,8 @@
 				"invalid": "Algunos campos no son válidos. Revisa el identificador, la URL del emisor, el ID de cliente y los dominios.",
 				"saveFailed": "No se pudo guardar el proveedor. Inténtalo de nuevo.",
 				"loadFailed": "No se pudieron cargar los proveedores SSO.",
-				"deleteFailed": "No se pudo eliminar el proveedor. Inténtalo de nuevo."
+				"deleteFailed": "No se pudo eliminar el proveedor. Inténtalo de nuevo.",
+				"secretReentry": "Vuelve a introducir el secreto de cliente para cambiar la URL del emisor."
 			}
 		},
 		"nav": {

@@ -244,6 +244,7 @@ func newSandboxBackend(settings config.Settings) (sandbox.FullBackend, error) {
 			MemoryLimit:      settings.SandboxMemoryLimit,
 			PodReadyTimeout:  settings.SandboxPodReadyTimeout,
 			ImagePullSecrets: settings.SandboxImagePullSecrets,
+			AllowedImages:    settings.EnvironmentAllowedImages,
 			// Read only by CreateEnvironment/StartEnvironment as the
 			// fallback when sandbox.EnvironmentConfig.Image is empty — see
 			// that field's own doc comment. Every ephemeral-sandbox call

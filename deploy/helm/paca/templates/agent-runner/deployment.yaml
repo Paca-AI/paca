@@ -100,6 +100,10 @@ spec:
             - name: SANDBOX_IMAGE_PULL_SECRETS
               value: {{ join "," .Values.agentRunner.sandbox.imagePullSecrets | quote }}
             {{- end }}
+            {{- if .Values.agentRunner.sandbox.environments.allowedImages }}
+            - name: ENVIRONMENT_ALLOWED_IMAGES
+              value: {{ join "," .Values.agentRunner.sandbox.environments.allowedImages | quote }}
+            {{- end }}
             {{- else }}
             - name: DOCKER_SOCKET
               value: /var/run/docker.sock

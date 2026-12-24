@@ -10,6 +10,8 @@ var (
 	ErrInvalidCursor    = errors.New("attachment: invalid cursor")
 	ErrUploadNotPending = errors.New("file upload is not in pending state")
 	ErrFileSizeZero     = errors.New("file size must be greater than zero")
+	// ErrFileTooLarge is returned when an upload exceeds MaxUploadSize.
+	ErrFileTooLarge     = errors.New("file exceeds the maximum upload size")
 	ErrFileNameEmpty    = errors.New("file name must not be empty")
 	ErrContentTypeEmpty = errors.New("content type must not be empty")
 

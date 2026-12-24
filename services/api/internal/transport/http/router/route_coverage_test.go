@@ -16,6 +16,7 @@ import (
 
 	"github.com/Paca-AI/api/internal/config"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	docdom "github.com/Paca-AI/api/internal/domain/doc"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
@@ -61,6 +62,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		AgentScopes:         noEnvironment{},
 		Conversations:       noConversations{},
 		FileAreas:           noFileAreas{},
+		DocTrees:            noDocTrees{},
 		TaskNumbers:         noTaskNumbers{},
 		SessionEnvironments: noEnvironment{},
 		Health:              handler.NewHealthHandler(),
@@ -423,13 +425,24 @@ func (noFileAreas) FileNodeArea(context.Context, uuid.UUID) (string, bool, error
 	return "", false, nil
 }
 
+// noDocTrees holds no documentation folder or document.
+type noDocTrees struct{}
+
+func (noDocTrees) DocTree(context.Context, uuid.UUID, uuid.UUID) (*docdom.Tree, error) {
+	return nil, nil
+}
+
+func (noDocTrees) DocFolderAncestors(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
 // isAttrsGate reports whether resource names a request-attribute gate, which
 // sits after the route's action gate and authorizes what the request names.
 func isAttrsGate(resource string) bool {
 	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems || resource == resTaskLinkTarget ||
 		resource == resTaskBulkChange || resource == resTaskBulkItems ||
 		resource == resViewAttrs || resource == resViewReorderItems || resource == resDocView ||
-		resource == resFileDocsArea || resource == resConfigBundleExportAgents
+		resource == resFileDocsArea || resource == resDocTree || resource == resConfigBundleExportAgents
 }
 
 func isAssignGate(resource string) bool {

@@ -77,7 +77,10 @@ type Deps struct {
 	Conversations httpmw.ConversationLookup
 	// FileAreas tells which file manager nodes sit in a project's Documentation
 	// subtree, so those routes also require the docs action.
-	FileAreas        httpmw.FileAreaLookup
+	FileAreas httpmw.FileAreaLookup
+	// DocTrees reads what a documentation folder holds, so that moving,
+	// trashing or purging one is authorized on its documents.
+	DocTrees         httpmw.DocTreeLookup
 	MemberPrincipals httpmw.MemberPrincipalLookup
 	// ChangeHeads stamps project reads with the change-log head (X-Change-Seq),
 	// so a realtime client can start its feed where its data was read. Optional.
@@ -369,9 +372,9 @@ func New(deps Deps) http.Handler {
 				// IAM roles and attachments (platform roles, project_id NULL).
 				// Reads and writes are gated on the role named in the URL
 				// ("role/{roleId}"; collection routes on "role/*"). Saving a
-				// policy additionally passes the escalation guard, and so does
-				// making a role the default: nobody may hand out more than
-				// they hold. Attachments are replace-sets (a user's
+				// policy, or making a role the default, needs only roles:write:
+				// it is root-equivalent, and nothing compares the policy with
+				// what the caller holds. Attachments are replace-sets (a user's
 				// platform-wide roles, and a global agent's) gated like
 				// iam:PassRole: roles:assign on role/{roleId} of each role the
 				// request adds or removes; what the assigner holds is not asked.
@@ -550,7 +553,7 @@ func New(deps Deps) http.Handler {
 				if deps.File != nil {
 					r.Route("/files", func(r chi.Router) {
 						r.Get("/roots", deps.File.Roots)
-						mountFileRoutes(r, deps.File, require.Global(iam.ActionFilesRead), require.Global(iam.ActionFilesWrite), nil, nil)
+						mountFileRoutes(r, deps.File, require.Global(iam.ActionFilesRead), require.Global(iam.ActionFilesWrite), nil, nil, nil)
 					})
 				}
 			})
@@ -794,9 +797,10 @@ func New(deps Deps) http.Handler {
 				// IAM roles owned by the project (plus, for listing and reading, the
 				// platform roles that may be attached here). Resources:
 				// "project/{projectId}/role/*" (list, create) and
-				// ".../role/{roleId}"; saving a policy passes the escalation
-				// guard. The helper routes mirror /roles/* and need roles:read
-				// on the project.
+				// ".../role/{roleId}"; saving a policy needs only roles:write,
+				// and the service keeps its resources inside the project. The
+				// helper routes mirror /roles/* and need roles:read on the
+				// project.
 				if deps.Role != nil {
 					r.Route("/roles", func(r chi.Router) {
 						r.With(require.ProjectRoleCollection(iam.ActionRolesRead)).Get("/", deps.Role.List)
@@ -1005,8 +1009,8 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionDocsRead)).Get("/", deps.Document.ListFolders)
 						r.With(require.Project(iam.ActionDocsRead)).Get("/{folderId}/path", deps.Document.GetFolderPath)
 						r.With(require.Project(iam.ActionDocsWrite)).Post("/", deps.Document.CreateFolder)
-						r.With(require.Project(iam.ActionDocsWrite)).Patch("/{folderId}", deps.Document.UpdateFolder)
-						r.With(require.Project(iam.ActionDocsWrite)).Delete("/{folderId}", deps.Document.DeleteFolder)
+						r.With(require.Project(iam.ActionDocsWrite), require.DocTree(httpmw.DocTreeMove, "folderId")).Patch("/{folderId}", deps.Document.UpdateFolder)
+						r.With(require.Project(iam.ActionDocsWrite), require.DocTree(httpmw.DocTreeTrash, "folderId")).Delete("/{folderId}", deps.Document.DeleteFolder)
 					})
 
 					// Documents — search (registered before /{docId} so "search"
@@ -1035,7 +1039,7 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsRead)).Get("/", deps.Document.GetDocument)
 						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsRead)).Get("/markdown", deps.Document.DownloadMarkdown)
 						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsWrite), require.DocChange()).Patch("/", deps.Document.UpdateDocument)
-						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsWrite)).Delete("/", deps.Document.DeleteDocument)
+						r.With(require.ProjectEntity("doc", "docId", resDoc, iam.ActionDocsWrite), require.DocTree(httpmw.DocTreeTrash, "docId")).Delete("/", deps.Document.DeleteDocument)
 
 						// Snapshots
 						r.Route("/snapshots", func(r chi.Router) {
@@ -1063,7 +1067,7 @@ func New(deps Deps) http.Handler {
 				// the default folders for task attachments, doc files and screenshots.
 				if deps.File != nil {
 					r.Route("/files", func(r chi.Router) {
-						mountFileRoutes(r, deps.File, require.Project(iam.ActionFilesRead), require.Project(iam.ActionFilesWrite), require.FileDocs, require.Project(iam.ActionTasksRead))
+						mountFileRoutes(r, deps.File, require.Project(iam.ActionFilesRead), require.Project(iam.ActionFilesWrite), require.FileDocs, require.DocTree, require.Project(iam.ActionTasksRead))
 					})
 				}
 
@@ -1592,7 +1596,7 @@ func sameHostnameOrigin(origin, host string) bool {
 // mountFileRoutes registers the file manager routes of one scope. read and
 // write are that scope's gates (a project's files:*, or the general scope's
 // platform-root files:*). Starring is per-user state, so it only needs read.
-func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http.Handler) http.Handler, docs func(iam.Action, ...httpmw.FileTarget) func(http.Handler) http.Handler, tasksRead func(http.Handler) http.Handler) {
+func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http.Handler) http.Handler, docs func(iam.Action, ...httpmw.FileTarget) func(http.Handler) http.Handler, docTree func(httpmw.DocTreeOp, string) func(http.Handler) http.Handler, tasksRead func(http.Handler) http.Handler) {
 	// Relations names the task a file is attached to, so a project also needs
 	// tasks:read for it. tasksRead is nil for the general scope.
 	if tasksRead == nil {
@@ -1613,6 +1617,13 @@ func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http
 		}
 		return docs(iam.ActionDocsWrite, targets...)
 	}
+	// Acting on a documentation folder is also authorized on everything in it.
+	tree := func(op httpmw.DocTreeOp) func(http.Handler) http.Handler {
+		if docTree == nil {
+			return func(next http.Handler) http.Handler { return next }
+		}
+		return docTree(op, "nodeId")
+	}
 	node := httpmw.FileURLNode("nodeId")
 
 	r.With(read, docsRead(httpmw.FileQueryParent)).Get("/nodes", h.List)
@@ -1627,10 +1638,10 @@ func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http
 	r.With(read).Get("/trash", h.ListTrash)
 
 	r.With(write, docsWrite(httpmw.FileBodyField("parent_id"))).Post("/folders", h.CreateFolder)
-	r.With(write, docsWrite(node, httpmw.FileBodyField("parent_id"))).Patch("/nodes/{nodeId}", h.Update)
-	r.With(write, docsWrite(node)).Delete("/nodes/{nodeId}", h.Trash)
-	r.With(write, docsWrite(node)).Post("/nodes/{nodeId}/restore", h.Restore)
-	r.With(write, docsWrite(node)).Delete("/nodes/{nodeId}/permanent", h.DeletePermanently)
+	r.With(write, docsWrite(node, httpmw.FileBodyField("parent_id")), tree(httpmw.DocTreeFileMove)).Patch("/nodes/{nodeId}", h.Update)
+	r.With(write, docsWrite(node), tree(httpmw.DocTreeTrash)).Delete("/nodes/{nodeId}", h.Trash)
+	r.With(write, docsWrite(node), tree(httpmw.DocTreeRestore)).Post("/nodes/{nodeId}/restore", h.Restore)
+	r.With(write, docsWrite(node), tree(httpmw.DocTreePurge)).Delete("/nodes/{nodeId}/permanent", h.DeletePermanently)
 	r.With(write, docsWrite(httpmw.FileBodyField("parent_id"))).Post("/uploads/initiate", h.InitiateUpload)
 	r.With(write, docsWrite(httpmw.FileBodyField("file_id"))).Post("/uploads/complete", h.CompleteUpload)
 }

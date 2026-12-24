@@ -88,6 +88,22 @@ describe("DeleteUserDialog", () => {
 		});
 	});
 
+	it("explains why the last full-access user can't be deleted", async () => {
+		render(
+			<DeleteUserDialog user={mockUser} open={true} onOpenChange={vi.fn()} />,
+		);
+
+		mocks.onError?.({
+			response: { data: { error_code: "ROLE_LAST_FULL_ACCESS" } },
+		});
+
+		await waitFor(() => {
+			expect(
+				screen.getByText(/last user with full access/i),
+			).toBeInTheDocument();
+		});
+	});
+
 	it("calls onOpenChange(false) on successful deletion", async () => {
 		const onOpenChange = vi.fn();
 		render(

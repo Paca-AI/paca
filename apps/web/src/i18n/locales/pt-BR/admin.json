@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "Este usuário não existe mais.",
 				"forbidden": "Você não tem permissão para excluir este usuário.",
+				"lastFullAccess": "Este é o último usuário com acesso total, por isso não pode ser excluído. Primeiro conceda acesso total a outro usuário.",
 				"internalError": "Algo deu errado. Tente novamente.",
 				"generic": "Algo deu errado."
 			}
@@ -518,7 +519,8 @@
 				"invalid": "Alguns campos são inválidos. Verifique o identificador, a URL do emissor, o ID do cliente e os domínios.",
 				"saveFailed": "Falha ao salvar o provedor. Tente novamente.",
 				"loadFailed": "Falha ao carregar os provedores SSO.",
-				"deleteFailed": "Falha ao excluir o provedor. Tente novamente."
+				"deleteFailed": "Falha ao excluir o provedor. Tente novamente.",
+				"secretReentry": "Informe o segredo do cliente novamente para mudar a URL do emissor."
 			}
 		},
 		"nav": {

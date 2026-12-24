@@ -1,0 +1,107 @@
+// Command hostargsplugin is a WASI-reactor fixture that calls paca host
+// functions with whatever pointer and length the incoming request asks for,
+// the way a hostile plugin could. Used by runtime_hostargs_test.go and
+// test/e2e/plugin_hostargs_test.go.
+//
+// The request's query selects the call:
+//
+//	fn          log | db_exec | permission_check
+//	ptr, len    passed to the host function unchanged; by default they
+//	            describe a small valid string
+//	malloc=fail makes paca_malloc return 0, so the host cannot write back
+//
+// A response of status 200 means the host function returned to the guest.
+//
+// Rebuild after editing with:
+//
+//	GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared \
+//	  -o ../hostargs.wasm .
+package main
+
+import (
+	"encoding/json"
+	"strconv"
+	"unsafe"
+)
+
+//go:wasmimport paca log
+func hostLog(level uint32, msgPtr, msgLen uint64)
+
+//go:wasmimport paca db_exec
+func hostDBExec(sqlPtr, sqlLen, paramsPtr, paramsLen, rowsPtr, errPtrPtr, errLenPtr uint64)
+
+//go:wasmimport paca permission_check
+func hostPermissionCheck(actionPtr, actionLen uint64) uint32
+
+var (
+	arena      [1 << 20]byte
+	offset     uint32
+	failMalloc bool
+)
+
+//go:wasmexport paca_malloc
+func malloc(size uint32) uint32 {
+	if failMalloc {
+		return 0
+	}
+	ptr := addr(&arena[0]) + offset
+	offset += size
+	return ptr
+}
+
+//go:wasmexport ResetAllocator
+func resetAllocator() {
+	offset = 0
+	failMalloc = false
+}
+
+func addr(p *byte) uint32 {
+	return uint32(uintptr(unsafe.Pointer(p)))
+}
+
+//go:wasmexport HandleRequest
+func handleRequest(reqPtr, reqLen uint32) uint64 {
+	var req struct {
+		Query map[string]string `json:"query"`
+	}
+	_ = json.Unmarshal(unsafe.Slice((*byte)(unsafe.Pointer(uintptr(reqPtr))), int(reqLen)), &req)
+
+	// A statement the host refuses, so db_exec has an error to report.
+	text := []byte("DROP TABLE hostargs")
+	ptr, length := uint64(addr(&text[0])), uint64(len(text))
+	if v, err := strconv.ParseUint(req.Query["ptr"], 10, 64); err == nil {
+		ptr = v
+	}
+	if v, err := strconv.ParseUint(req.Query["len"], 10, 64); err == nil {
+		length = v
+	}
+	failMalloc = req.Query["malloc"] == "fail"
+
+	// What the host writes back: rows affected, then error ptr and len.
+	var rows uint64
+	var errPtr, errLen uint32
+	switch req.Query["fn"] {
+	case "log":
+		hostLog(1, ptr, length)
+	case "db_exec":
+		hostDBExec(ptr, length, 0, 0,
+			uint64(uintptr(unsafe.Pointer(&rows))),
+			uint64(uintptr(unsafe.Pointer(&errPtr))),
+			uint64(uintptr(unsafe.Pointer(&errLen))))
+	case "permission_check":
+		hostPermissionCheck(ptr, length)
+	}
+	failMalloc = false
+
+	body, _ := json.Marshal(map[string]uint32{"error_len": errLen})
+	resp, _ := json.Marshal(map[string]any{
+		"status":  200,
+		"headers": map[string]string{"Content-Type": "application/json"},
+		"body":    body,
+	})
+	out := malloc(uint32(len(resp)))
+	copy(unsafe.Slice((*byte)(unsafe.Pointer(uintptr(out))), len(resp)), resp)
+	return uint64(out)<<32 | uint64(len(resp))
+}
+
+func main() {}

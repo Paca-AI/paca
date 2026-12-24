@@ -351,6 +351,29 @@ test.describe("Unified accounts", () => {
 		}
 	});
 
+	test("The users route deletes users only", async ({
+		request,
+		playwright,
+	}) => {
+		for (const kind of ["agent", "service_account"] as const) {
+			const actor = await createActor(request, playwright, kind, "USERDEL");
+
+			const response = await request.delete(
+				`${API_URL}/admin/users/${actor.id}`,
+			);
+			expect(response.status(), kind).toBe(404);
+			expect((await response.json()).error_code).toBe("USER_NOT_FOUND");
+
+			// The account is still there.
+			const collection = kind === "agent" ? "agents" : "service-accounts";
+			const survivor = await request.get(
+				`${API_URL}/admin/${collection}/${actor.id}`,
+			);
+			expect(survivor.status(), kind).toBe(200);
+			await actor.remove();
+		}
+	});
+
 	test("Usernames are unique among live users only", async ({
 		request,
 		playwright,

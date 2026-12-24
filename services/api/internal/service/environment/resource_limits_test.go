@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 )
@@ -56,4 +57,35 @@ func TestValidateMemoryLimit(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestResolveQuantity(t *testing.T) {
+	ptr := func(s string) *string { return &s }
+	limit := resource.MustParse("8")
+
+	for _, raw := range []string{"9", "8001m", "1e100", "99999999999999999999"} {
+		_, err := resolveQuantity(ptr(raw), "2", limit, validateCPULimit)
+		assert.ErrorIs(t, err, environmentdom.ErrEnvironmentResourceLimitExceeded, raw)
+	}
+
+	got, err := resolveQuantity(ptr("8"), "2", limit, validateCPULimit)
+	assert.NoError(t, err)
+	assert.Equal(t, "8", got)
+
+	// A cap below the default lowers what an omitted field gets.
+	got, err = resolveQuantity(nil, "2", resource.MustParse("1"), validateCPULimit)
+	assert.NoError(t, err)
+	assert.Equal(t, "1", got)
+}
+
+func TestResolveDiskGB(t *testing.T) {
+	limits := DefaultLimits()
+	over := limits.MaxDiskGB + 1
+	_, err := limits.resolveDiskGB(&over)
+	assert.ErrorIs(t, err, environmentdom.ErrEnvironmentResourceLimitExceeded)
+
+	limits.MaxDiskGB = 5
+	got, err := limits.resolveDiskGB(nil)
+	assert.NoError(t, err)
+	assert.Equal(t, 5, got)
 }

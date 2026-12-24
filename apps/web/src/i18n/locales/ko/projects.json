@@ -579,7 +579,8 @@
 				"restrictProjectsLabel": "특정 프로젝트로 제한",
 				"restrictProjectsHint": "켜면 선택한 프로젝트에만 에이전트를 추가하고 실행할 수 있습니다.",
 				"allowedProjectsSelected_other": "프로젝트 {{count}}개 선택됨",
-				"loadMoreProjects": "프로젝트 더 불러오기"
+				"loadMoreProjects": "프로젝트 더 불러오기",
+				"apiKeyReentry": "제공업체나 기본 URL을 변경하면 키가 다른 곳으로 전송됩니다. 저장하려면 API 키를 다시 입력하세요."
 			},
 			"mcp": {
 				"serverCount_one": "서버 {{count}}개 구성됨",
@@ -628,7 +629,8 @@
 					"addVariable": "변수 추가",
 					"keyTaken": "이 에이전트에는 이미 해당 키를 가진 환경 변수가 있습니다.",
 					"keyReserved": "해당 키는 샌드박스 자체를 위해 예약되어 있습니다. 다른 키를 선택하세요.",
-					"addFailed": "환경 변수를 추가하지 못했습니다. 다시 시도해 주세요."
+					"addFailed": "환경 변수를 추가하지 못했습니다. 다시 시도해 주세요.",
+					"redirectsApiKey": "이 변수는 저장된 API 키가 전송되는 위치를 바꿉니다. 키를 추가하기 전에 설정하거나 기본 URL을 사용하세요."
 				}
 			},
 			"skills": {
@@ -917,6 +919,8 @@
 			"cpuLimitInvalid": "CPU는 최소 0.1(100m) 이상이어야 합니다.",
 			"memoryLimitInvalid": "메모리는 최소 256Mi 이상이어야 합니다.",
 			"diskLimitInvalid": "디스크는 양의 정수(GB)여야 합니다.",
+			"imageNotAllowed": "이 배포에서는 승인된 컨테이너 이미지만 사용할 수 있습니다.",
+			"resourceLimitExceeded": "요청한 CPU, 메모리 또는 디스크가 이 배포에서 허용하는 최대치를 초과합니다.",
 			"nameRequired": "환경 이름을 입력하세요.",
 			"createFailed": "환경을 만들지 못했습니다. 다시 시도해 주세요.",
 			"cancel": "취소",
@@ -1598,7 +1602,8 @@
 			"saved": "저장됨 ✓",
 			"noPermission": "이 프로젝트를 수정할 권한이 없습니다.",
 			"errors": {
-				"updateFailed": "설정 업데이트에 실패했습니다. 다시 시도해 주세요."
+				"updateFailed": "설정 업데이트에 실패했습니다. 다시 시도해 주세요.",
+				"apiKeyReentry": "기본 URL을 변경하려면 API 키를 다시 입력하세요."
 			},
 			"notConfigured": {
 				"title": "Jev가 아직 설정되지 않았습니다",

@@ -45,5 +45,9 @@ type Repository interface {
 	CountUsersMustChangePassword(ctx context.Context) (int64, error)
 	Create(ctx context.Context, u *User) error
 	Update(ctx context.Context, u *User) error
+	// Delete soft-deletes a user. ErrNotFound when id is not a live user
+	// (agents and service accounts are accounts too, but not users),
+	// roledom.ErrLastWildcard when no user with platform-wide full access would
+	// remain.
 	Delete(ctx context.Context, id uuid.UUID) error
 }

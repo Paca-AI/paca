@@ -21,8 +21,7 @@ type RoleRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Policy is the IAM policy document, kept as raw JSON: the service parses
-	// and validates it, and the escalation guard in the middleware reads the
-	// same bytes.
+	// and validates it.
 	Policy json.RawMessage `json:"policy"`
 }
 

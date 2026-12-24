@@ -57,6 +57,9 @@ func (s *Service) InitiateUpload(ctx context.Context, projectID uuid.UUID, in at
 	if in.FileSize <= 0 {
 		return nil, attachmentdom.ErrFileSizeZero
 	}
+	if in.FileSize > attachmentdom.MaxUploadSize {
+		return nil, attachmentdom.ErrFileTooLarge
+	}
 
 	fileID := uuid.New()
 	// Build a storage key that is unique per file and organised by task.

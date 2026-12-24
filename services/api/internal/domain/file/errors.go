@@ -1,6 +1,10 @@
 package filedom
 
-import "errors"
+import (
+	"errors"
+
+	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+)
 
 // Sentinel errors returned by the file manager.
 var (
@@ -29,7 +33,7 @@ var (
 	// initiated in another scope.
 	ErrUploadScopeMismatch = errors.New("file upload does not belong to this scope")
 	// ErrFileTooLarge is returned when an upload exceeds MaxFileSize.
-	ErrFileTooLarge = errors.New("file exceeds the maximum upload size")
+	ErrFileTooLarge = attachmentdom.ErrFileTooLarge
 	// ErrInvalidType is returned for an unknown type filter.
 	ErrInvalidType = errors.New("unknown file type filter")
 )

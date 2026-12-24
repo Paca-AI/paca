@@ -639,8 +639,8 @@ func agentRow(a *agentdom.Agent) ([]any, error) {
 }
 
 // UpdateAgent patches the mutable fields of an existing agent.
-// When LLMAPIKeySecret is non-empty it is updated atomically with the rest of
-// the fields inside a single transaction so no partial update is possible.
+// The API keys are written in the same transaction as the rest of the fields,
+// so no partial update is possible; an empty key clears the stored one.
 func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) error {
 	rec, err := agentToRecord(a)
 	if err != nil {
@@ -678,19 +678,16 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			}
 			return err
 		}
-		if a.LLMAPIKeySecret != "" {
-			_, err = tx.ExecContext(ctx, `UPDATE agents SET llm_api_key_secret=$1 WHERE id=$2`, a.LLMAPIKeySecret, a.ID.String())
-			if err != nil {
-				return err
-			}
-		}
+		// Every read loads both keys, so writing them back is safe, and an empty
+		// one has to clear the stored key: the service lets the base URL or
+		// provider change on that basis (GHSA-q6g7-6rw4-r4ff HIGH-04).
+		//
 		// cli_login_verified_at is deliberately NOT touched by the general
 		// UpdateAgent path — only SetCLILoginVerifiedAt writes it, so an
 		// unrelated name/model edit never resets or backdates a previously
 		// verified login.
-		if a.CLIAPIKeySecret != "" {
-			_, err = tx.ExecContext(ctx, `UPDATE agents SET cli_api_key_secret=$1 WHERE id=$2`, a.CLIAPIKeySecret, a.ID.String())
-		}
+		_, err = tx.ExecContext(ctx, `UPDATE agents SET llm_api_key_secret=$1, cli_api_key_secret=$2 WHERE id=$3`,
+			a.LLMAPIKeySecret, a.CLIAPIKeySecret, a.ID.String())
 		return err
 	})
 }

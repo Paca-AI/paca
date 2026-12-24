@@ -1,11 +1,11 @@
 // Package rolesvc implements the IAM role and attachment use cases.
 //
 // The service validates input and protects data-integrity invariants (system
-// roles are read-only, the default role stays, the last platform-wide full
+// roles cannot be deleted, the default role stays, the last platform-wide full
 // access attachment stays, names are unique per scope, attachments name
 // existing roles in an allowed scope and live principals). It makes NO
 // authorization decisions: who may call each use case is decided by the route
-// gates, the roles:assign gate and the escalation guards in the HTTP middleware.
+// gates and the roles:assign gate in the HTTP middleware.
 package rolesvc
 
 import (
