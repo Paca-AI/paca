@@ -175,6 +175,8 @@ func TestE2EPluginSQL_CannotWriteOutsideOwnSchema(t *testing.T) {
 		{"quoted identifiers", "exec", `UPDATE "public"."projects" SET name = 'owned'`},
 		{"project into a group", "exec", fmt.Sprintf(`UPDATE projects SET project_group_id = '%s'`, groupID)},
 		{"project groups", "exec", `UPDATE project_groups SET name = 'owned'`},
+		{"project group members", "exec", fmt.Sprintf(`INSERT INTO project_group_members (group_id, account_id, role_id)
+			SELECT '%s', a.id, r.id FROM accounts a, roles r`, groupID)},
 		{"environments", "exec", `DELETE FROM environments`},
 		{"environment ssh keys", "exec", `DELETE FROM environment_ssh_keys`},
 		{"tasks", "exec", `DELETE FROM tasks`},
@@ -199,6 +201,7 @@ func TestE2EPluginSQL_CannotWriteOutsideOwnSchema(t *testing.T) {
 	for query, want := range map[string]int{
 		`SELECT count(*) FROM projects WHERE name = 'victim' AND project_group_id IS NULL`:            1,
 		`SELECT count(*) FROM project_groups WHERE name = 'victims'`:                                  1,
+		`SELECT count(*) FROM project_group_members`:                                                  0,
 		`SELECT count(*) FROM plugins WHERE name = 'com.paca.victim' AND enabled AND manifest = '{}'`: 1,
 		`SELECT count(*) FROM plugin_data_com_paca_other.items`:                                       0,
 		`SELECT count(*) FROM ` + sqlProbeSchema + `.notes`:                                           0,

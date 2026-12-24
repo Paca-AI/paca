@@ -9,7 +9,7 @@ import (
 
 func TestMemberCursor_RoundTrip(t *testing.T) {
 	m := &ProjectMember{ID: uuid.New(), Username: "Ada"}
-	key, got, err := DecodeMemberCursor(EncodeMemberCursor(m))
+	key, got, err := DecodeMemberCursor(EncodeMemberCursor(m.SortKey(), m.ID))
 	if err != nil || got != m.ID || key != "Ada" {
 		t.Fatalf("got %q %v, %v; want Ada %v", key, got, err, m.ID)
 	}

@@ -390,7 +390,11 @@ func (r *ProjectRepository) ListAllMembers(ctx context.Context, projectID uuid.U
 	return members, nil
 }
 
-const memberNameSortKey = `LOWER(COALESCE(u.username, a.handle, ac.name))`
+// memberSortKey is ProjectMember.SortKey in SQL; lists order by its lowercase.
+const (
+	memberSortKey     = `COALESCE(u.username, a.handle, ac.name)`
+	memberNameSortKey = `LOWER(` + memberSortKey + `)`
+)
 
 // memberListWhere builds the WHERE clause (and args, numbered from $1) for a
 // project's member list.
@@ -400,7 +404,7 @@ func memberListWhere(projectID uuid.UUID, filter projectdom.MemberFilter) (strin
 	if filter.RoleID != nil {
 		args = append(args, filter.RoleID.String())
 		where += fmt.Sprintf(` AND EXISTS (
-			SELECT 1 FROM role_attachments ra
+			SELECT 1 FROM effective_role_attachments ra
 			WHERE ra.project_id = pm.project_id AND ra.account_id = pm.account_id
 			  AND ra.role_id = $%d::uuid)`, len(args))
 	}
@@ -477,8 +481,9 @@ func (r *ProjectRepository) ListMembers(ctx context.Context, projectID uuid.UUID
 	return members, hasMore, nil
 }
 
-// loadMemberRoles fills in Roles on members of one project: for each member,
-// the roles attached to its principal inside that project, sorted by name.
+// loadMemberRoles fills in Roles and GroupRoles on members of one project: for
+// each member, the roles its principal holds inside that project directly and
+// through the project's group, sorted by name.
 func (r *ProjectRepository) loadMemberRoles(ctx context.Context, projectID uuid.UUID, members []*projectdom.ProjectMember) error {
 	if len(members) == 0 {
 		return nil
@@ -491,27 +496,34 @@ func (r *ProjectRepository) loadMemberRoles(ctx context.Context, projectID uuid.
 		AccountID string `db:"account_id"`
 		RoleID    string `db:"role_id"`
 		Name      string `db:"name"`
+		ViaGroup  bool   `db:"via_group"`
 	}
 	if err := r.db.SelectContext(ctx, &rows, `
-		SELECT ra.account_id::text AS account_id, r.id::text AS role_id, r.name
-		FROM role_attachments ra JOIN roles r ON r.id = ra.role_id
+		SELECT ra.account_id::text AS account_id, r.id::text AS role_id, r.name,
+		       ra.project_group_id IS NOT NULL AS via_group
+		FROM effective_role_attachments ra JOIN roles r ON r.id = ra.role_id
 		WHERE ra.project_id = $1::uuid AND ra.account_id = ANY($2::uuid[])
 		ORDER BY r.name, r.id`, projectID.String(), accounts); err != nil {
 		return fmt.Errorf("project repo: load member roles: %w", err)
 	}
-	byAccount := make(map[string][]roledom.Summary, len(rows))
+	direct, viaGroup := make(map[string][]roledom.Summary, len(rows)), make(map[string][]roledom.Summary)
 	for _, row := range rows {
 		rid, err := uuid.Parse(row.RoleID)
 		if err != nil {
 			return fmt.Errorf("project repo: load member roles: bad role id %q: %w", row.RoleID, err)
 		}
+		byAccount := direct
+		if row.ViaGroup {
+			byAccount = viaGroup
+		}
 		byAccount[row.AccountID] = append(byAccount[row.AccountID], roledom.Summary{ID: rid, Name: row.Name})
 	}
 	for _, m := range members {
-		m.Roles = byAccount[m.AccountID.String()]
+		m.Roles = direct[m.AccountID.String()]
 		if m.Roles == nil {
 			m.Roles = []roledom.Summary{}
 		}
+		m.GroupRoles = viaGroup[m.AccountID.String()]
 	}
 	return nil
 }

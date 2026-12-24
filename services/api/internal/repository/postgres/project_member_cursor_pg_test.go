@@ -43,7 +43,8 @@ func TestListMembers_PagesAndFilters(t *testing.T) {
 		if !more {
 			break
 		}
-		c := projectdom.EncodeMemberCursor(ms[len(ms)-1])
+		last := ms[len(ms)-1]
+		c := projectdom.EncodeMemberCursor(last.SortKey(), last.ID)
 		cursor = &c
 	}
 	want := []string{"alice", "bob", "carol", "creator", "dave"}
