@@ -75,6 +75,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Project:             handler.NewProjectHandler(nil, iamAuth),
 		Task:                handler.NewTaskHandler(nil, nil, nil),
 		Initiative:          handler.NewInitiativeHandler(nil),
+		ProjectGroup:        handler.NewProjectGroupHandler(nil, iamAuth),
 		Sprint:              handler.NewSprintHandler(nil, nil),
 		View:                handler.NewViewHandler(nil),
 		Attachment:          handler.NewAttachmentHandler(nil),
@@ -272,6 +273,12 @@ var initiativeRoutes = map[string]string{
 	"DELETE /api/v1/initiatives/{initiativeId}/tasks/{taskId}":                   resInitiative,
 }
 
+// projectGroupRoutes are the routes on one project group.
+var projectGroupRoutes = map[string]string{
+	"PATCH /api/v1/project-groups/{groupId}":  resProjectGroup,
+	"DELETE /api/v1/project-groups/{groupId}": resProjectGroup,
+}
+
 // globalChatRoutes are the routes of a chat with one global agent.
 var globalChatRoutes = map[string]string{
 	"GET /api/v1/agents/{agentId}/chat-sessions":                   resGlobalAgent,
@@ -287,7 +294,7 @@ var globalChatRoutes = map[string]string{
 	"DELETE /api/v1/agents/conversations/{conversationId}":         resConversationByID,
 }
 
-var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, globalChatRoutes, map[string]string{
+var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, projectGroupRoutes, globalChatRoutes, map[string]string{
 	"GET /api/v1/agents/me/conversations/{conversationId}":                                                                                    resConversationByID,
 	"GET /api/v1/agents/me/conversations/{conversationId}/events":                                                                             resConversationByID,
 	"GET /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions":                                                                         resAgent,

@@ -417,3 +417,21 @@ func TestCachedProject_UpdateJevConfig_IsWiredByName(t *testing.T) {
 		t.Errorf("expected ErrJevConfigUnsupported against an unwired service, got %v", err)
 	}
 }
+
+// Deleting the group a project is in changes the cached entity.
+func TestCachedProject_InvalidateProjects(t *testing.T) {
+	ctx := context.Background()
+	projectID := uuid.New()
+	stub := &stubProjectSvc{}
+	svc := projectsvc.NewCachedService(stub, newCacheStore(t), projectTTL, discardLogger())
+	if _, err := svc.GetByID(ctx, projectID); err != nil {
+		t.Fatal(err)
+	}
+	svc.InvalidateProjects(ctx, uuid.New(), projectID)
+	if _, err := svc.GetByID(ctx, projectID); err != nil {
+		t.Fatal(err)
+	}
+	if stub.getByIDCalls != 2 {
+		t.Fatalf("expected 2 stub calls, got %d", stub.getByIDCalls)
+	}
+}

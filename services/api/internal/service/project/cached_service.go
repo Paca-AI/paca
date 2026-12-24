@@ -134,6 +134,18 @@ func (c *CachedService) Update(ctx context.Context, id uuid.UUID, in projectdom.
 	return p, nil
 }
 
+// InvalidateProjects drops the cached projects. Deleting a project group calls
+// it, because that changes projects without going through this service.
+func (c *CachedService) InvalidateProjects(ctx context.Context, projectIDs ...uuid.UUID) {
+	keys := make([]string, len(projectIDs))
+	for i, id := range projectIDs {
+		keys[i] = projectKey(id)
+	}
+	if err := c.st.Delete(ctx, keys...); err != nil {
+		c.log.WarnContext(ctx, "cache: InvalidateProjects delete", "err", err)
+	}
+}
+
 // Delete delegates to the underlying service and invalidates all related cache entries.
 func (c *CachedService) Delete(ctx context.Context, id uuid.UUID) error {
 	if err := c.svc.Delete(ctx, id); err != nil {

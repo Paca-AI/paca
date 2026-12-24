@@ -138,6 +138,9 @@ var openRouteGroups = []struct {
 			"GET /api/v1/projects",
 			"GET /api/v1/projects/workspace-stats",
 			"GET /api/v1/projects/workspace-trend",
+			// Only the groups the caller sees a project in, or holds a group
+			// action on; the scope runs inside the query (ProjectGroupHandler).
+			"GET /api/v1/project-groups",
 			"GET /api/v1/search",
 			"GET /api/v1/files/roots",
 			"GET /api/v1/port-forwards/resolve",
@@ -204,6 +207,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		ChatSessions:       noChatSessions{},
 		AgentScopes:        noEnvironment{},
 		Project:            handler.NewProjectHandler(nil, authorizer),
+		ProjectGroup:       handler.NewProjectGroupHandler(nil, authorizer),
 		Task:               handler.NewTaskHandler(nil, nil, nil),
 		Sprint:             handler.NewSprintHandler(nil, nil),
 		View:               handler.NewViewHandler(nil),

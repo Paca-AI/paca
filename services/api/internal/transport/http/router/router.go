@@ -41,11 +41,13 @@ type Deps struct {
 	Task    *handler.TaskHandler
 	// Initiative serves /initiatives and its links; optional.
 	Initiative *handler.InitiativeHandler
-	Sprint     *handler.SprintHandler
-	View       *handler.ViewHandler
-	Attachment *handler.AttachmentHandler
-	Document   *handler.DocumentHandler
-	DocFile    *handler.DocFileHandler
+	// ProjectGroup serves /project-groups; optional.
+	ProjectGroup *handler.ProjectGroupHandler
+	Sprint       *handler.SprintHandler
+	View         *handler.ViewHandler
+	Attachment   *handler.AttachmentHandler
+	Document     *handler.DocumentHandler
+	DocFile      *handler.DocFileHandler
 	// File serves the Drive-style file manager (/files and
 	// /projects/{projectId}/files); optional.
 	File         *handler.FileHandler
@@ -568,6 +570,19 @@ func New(deps Deps) http.Handler {
 					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
 					r.Use(httpmw.RequireFreshPassword())
 					mountInitiativeRoutes(r, require, deps.Initiative)
+				})
+			}
+
+			// Project groups: names that keep projects together. Which groups the
+			// list holds is decided in the handler (see openRouteGroups).
+			if deps.ProjectGroup != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					r.Get("/project-groups", deps.ProjectGroup.List)
+					r.With(require.Global(iam.ActionProjectGroupsWrite)).Post("/project-groups", deps.ProjectGroup.Create)
+					r.With(require.ProjectGroup(iam.ActionProjectGroupsWrite)).Patch("/project-groups/{groupId}", deps.ProjectGroup.Rename)
+					r.With(require.ProjectGroup(iam.ActionProjectGroupsWrite)).Delete("/project-groups/{groupId}", deps.ProjectGroup.Delete)
 				})
 			}
 

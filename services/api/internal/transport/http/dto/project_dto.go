@@ -47,6 +47,9 @@ type ProjectResponse struct {
 	AvatarThumbURL *string    `json:"avatar_thumb_url,omitempty"`
 	CreatedBy      *uuid.UUID `json:"created_by,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
+	// ProjectGroupID is the group the project is in, null for none. The group's
+	// name is not here: GET /project-groups says who may see it.
+	ProjectGroupID *uuid.UUID `json:"project_group_id"`
 }
 
 // WorkspaceStatsResponse is the public representation of workspace-level
@@ -76,16 +79,17 @@ func ProjectFromEntity(p *projectdom.Project) ProjectResponse {
 		settings = map[string]any{}
 	}
 	return ProjectResponse{
-		ID:            p.ID,
-		Name:          p.Name,
-		Description:   p.Description,
-		TaskIDPrefix:  p.TaskIDPrefix,
-		Settings:      settings,
-		JevConfigured: p.JevConfigured(),
-		JevBaseURL:    p.JevBaseURL,
-		JevModel:      p.JevModel,
-		CreatedBy:     p.CreatedBy,
-		CreatedAt:     p.CreatedAt,
+		ID:             p.ID,
+		Name:           p.Name,
+		Description:    p.Description,
+		TaskIDPrefix:   p.TaskIDPrefix,
+		Settings:       settings,
+		JevConfigured:  p.JevConfigured(),
+		JevBaseURL:     p.JevBaseURL,
+		JevModel:       p.JevModel,
+		CreatedBy:      p.CreatedBy,
+		CreatedAt:      p.CreatedAt,
+		ProjectGroupID: p.ProjectGroupID,
 	}
 }
 

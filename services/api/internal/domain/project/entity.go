@@ -29,6 +29,8 @@ type Project struct {
 	// when no avatar has been uploaded. See attachmentdom.AvatarService.
 	AvatarKey      *string
 	AvatarThumbKey *string
+	// ProjectGroupID is the group the project is in, if any.
+	ProjectGroupID *uuid.UUID
 	CreatedBy      *uuid.UUID
 	CreatedAt      time.Time
 	DeletedAt      *time.Time // non-nil = soft-deleted

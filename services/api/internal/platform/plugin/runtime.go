@@ -1492,6 +1492,7 @@ var alwaysBlockedWriteTables = map[string]struct{}{
 	"roles":               {},
 	"role_attachments":    {},
 	"project_members":     {},
+	"project_groups":      {},
 	"users":               {},
 	"accounts":            {},
 	"api_keys":            {},

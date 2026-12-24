@@ -95,6 +95,12 @@ const (
 	ActionInitiativesRead  Action = "initiatives:read"
 	ActionInitiativesWrite Action = "initiatives:write"
 
+	// Project groups: a workspace-level name projects are filed under. Read
+	// covers a group in which the caller sees no project; write covers create,
+	// rename and delete. Neither grants anything on the projects in the group.
+	ActionProjectGroupsRead  Action = "project_groups:read"
+	ActionProjectGroupsWrite Action = "project_groups:write"
+
 	ActionSettingsWrite Action = "settings:write"
 	// ActionSettingsSSOWrite is root-equivalent: a provider that links
 	// accounts by email signs in as any account with a matching email.
@@ -150,6 +156,7 @@ func BuiltinActions() []Action {
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,
 		ActionInitiativesRead, ActionInitiativesWrite,
+		ActionProjectGroupsRead, ActionProjectGroupsWrite,
 		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsSecurityWrite, ActionPluginsRead, ActionPluginsWrite,
 		ActionGitRead, ActionGitWrite, ActionGitApprove, ActionGitMerge, ActionGitConnectionsManage, ActionGitIdentitiesManage,
 	}

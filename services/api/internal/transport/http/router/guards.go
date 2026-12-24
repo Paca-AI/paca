@@ -142,6 +142,7 @@ const (
 	resGlobalAgent           = "agent/{agentId}"
 	resServiceAccount        = "service_account/{serviceAccountId}"
 	resInitiative            = "initiative/{initiativeId}"
+	resProjectGroup          = "project_group/{groupId}"
 	// resControl names the control gate (see Control).
 	resControl     = "every role the account in the URL holds"
 	resDefaultRole = "the default role"
@@ -391,6 +392,12 @@ func (g guards) PlatformEntity(root, idParam, resource string, actions ...iam.Ac
 // ("initiative/{initiativeId}").
 func (g guards) Initiative(actions ...iam.Action) func(http.Handler) http.Handler {
 	return g.PlatformEntity("initiative", "initiativeId", resInitiative, actions...)
+}
+
+// ProjectGroup requires every action on one project group
+// ("project_group/{groupId}").
+func (g guards) ProjectGroup(actions ...iam.Action) func(http.Handler) http.Handler {
+	return g.PlatformEntity("project_group", "groupId", resProjectGroup, actions...)
 }
 
 // ProjectRoleCollection requires the actions on every role owned by the
