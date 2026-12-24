@@ -1031,8 +1031,10 @@ func customFieldNumericExpr(keyP string) string {
 }
 
 // customFieldDateExpr is the date-typed counterpart of customFieldNumericExpr.
+// The web app stores a picked date as "YYYY-MM-DDT00:00:00Z", API clients may
+// send a bare "YYYY-MM-DD"; both name the calendar day in the first 10 characters.
 func customFieldDateExpr(keyP string) string {
-	return "(CASE WHEN custom_fields->>" + keyP + " ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (custom_fields->>" + keyP + ")::date END)"
+	return "(CASE WHEN custom_fields->>" + keyP + " ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?$' THEN left(custom_fields->>" + keyP + ", 10)::date END)"
 }
 
 // escapeLikePattern escapes the LIKE/ILIKE wildcard characters (% and _) and
