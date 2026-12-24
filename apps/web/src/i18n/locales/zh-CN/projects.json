@@ -2423,7 +2423,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "请联系工作区管理员授予您全局聊天的访问权限。"
 			},
 			"empty": {
 				"title": "暂无对话",

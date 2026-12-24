@@ -73,8 +73,10 @@ type Deps struct {
 	// MemberPrincipals resolves the assignees of a task request to principals.
 	TaskNumbers httpmw.TaskNumberLookup
 	// Conversations resolves a conversation addressed by id alone (the agent
-	// API) to its project, for the conversations:read gate.
+	// API and global chat) to its project or global agent, and ChatSessions a
+	// global chat session to its agent, for the conversations gates.
 	Conversations httpmw.ConversationLookup
+	ChatSessions  httpmw.ChatSessionLookup
 	// FileAreas tells which file manager nodes sit in a project's Documentation
 	// subtree, so those routes also require the docs action.
 	FileAreas httpmw.FileAreaLookup
@@ -583,8 +585,10 @@ func New(deps Deps) http.Handler {
 				})
 			}
 
-			// LLM models, global agents, and global chat — accessible to any
-			// authenticated user (human or agent-API-key). Static children
+			// LLM models, the global agents to pick from, and global chat.
+			// Every route needs a signed-in caller (human or agent-API-key);
+			// chatting also needs conversations:read / conversations:write on
+			// the agent. Static children
 			// ("llm-models", "skill-templates", "me", "chat-sessions",
 			// "conversations") are matched before the "{agentId}" wildcard
 			// branch — chi, like any radix-tree router, always prefers a
@@ -598,12 +602,13 @@ func New(deps Deps) http.Handler {
 					r.Get("/llm-models", deps.Agent.GetLLMModels)
 					r.Get("/skill-templates", deps.Agent.ListSkillTemplates)
 
-					// Any authenticated human may browse global agents (to chat
-					// with one) — unlike /admin/agents, this is intentionally
-					// not permission-gated, so it has its own handler returning
-					// only what picking an agent needs. Never mount the admin
-					// listing here: an agent's configuration and roles need
-					// agents:read.
+					// The global agents to pick from, open to any signed-in
+					// caller — also one who may not chat with them: the
+					// project "add member" dialog lists them here too
+					// (chattable=true leaves out the agents they may not chat
+					// with). So it has its own handler returning only what
+					// picking an agent needs. Never mount the admin listing here:
+					// an agent's configuration and roles need agents:read.
 					r.Get("/", deps.Agent.ListChattableAgents)
 
 					// Agent self-service (authenticated with the agent's
@@ -627,32 +632,33 @@ func New(deps Deps) http.Handler {
 					}
 
 					// Global chat — chatting with a global agent from the home
-					// page / admin pages, no project context. Any authenticated
-					// human may chat with any global agent, same as any project
-					// member may chat with a project agent — deliberately not
-					// gated behind PermissionConversationsRead (a regular
-					// USER-role human has no global conversations.* permission
-					// by default, and this chat is meant to be available to
-					// every user).
-					// Auto mode's resolve step for global chat — ungated like the
-					// routes below it (every global agent is a candidate, no
-					// per-caller filtering needed — see ResolveGlobalAutoAgent's
-					// doc comment).
-					r.Post("/resolve-auto", deps.Agent.ResolveGlobalAutoAgent)
-					r.Get("/{agentId}/chat-sessions", deps.Agent.ListGlobalChatSessions)
-					r.Post("/{agentId}/chat-sessions", deps.Agent.StartGlobalChatSession)
-					r.Post("/chat-sessions/{sessionId}/messages", deps.Agent.SendGlobalChatMessage)
+					// page / admin pages, no project context. Reading needs
+					// conversations:read and chatting conversations:write, on
+					// the agent ("agent/<id>"); the built-in USER role holds
+					// both on every global agent. The gates decide which agents
+					// a caller may chat with; the services still limit every
+					// session and conversation to the caller's own.
+					//
+					// The two collection routes need the action on "agent/*",
+					// and the handler narrows the result to the agents it is
+					// allowed on.
+					r.With(require.Global(iam.ActionConversationsWrite)).Post("/resolve-auto", deps.Agent.ResolveGlobalAutoAgent)
+					r.With(require.PlatformEntity("agent", "agentId", resGlobalAgent, iam.ActionConversationsRead)).Get("/{agentId}/chat-sessions", deps.Agent.ListGlobalChatSessions)
+					r.With(require.PlatformEntity("agent", "agentId", resGlobalAgent, iam.ActionConversationsWrite)).Post("/{agentId}/chat-sessions", deps.Agent.StartGlobalChatSession)
+					r.With(require.GlobalChatSession("sessionId", iam.ActionConversationsWrite)).Post("/chat-sessions/{sessionId}/messages", deps.Agent.SendGlobalChatMessage)
 
 					if deps.Conversation != nil {
-						r.Get("/conversations", deps.Conversation.ListGlobalConversations)
-						r.Get("/conversations/{conversationId}", deps.Conversation.GetGlobalConversation)
-						r.Get("/conversations/{conversationId}/events", deps.Conversation.GetGlobalConversationEvents)
-						r.Post("/conversations/{conversationId}/stop", deps.Conversation.StopGlobalConversation)
-						r.Post("/conversations/{conversationId}/pause", deps.Conversation.PauseGlobalConversation)
-						r.Post("/conversations/{conversationId}/heartbeat", deps.Conversation.GlobalConversationHeartbeat)
-						r.Post("/conversations/{conversationId}/messages", deps.Conversation.SendGlobalConversationMessage)
-						r.Patch("/conversations/{conversationId}", deps.Conversation.UpdateGlobalConversation)
-						r.Delete("/conversations/{conversationId}", deps.Conversation.DeleteGlobalConversation)
+						readConversation := require.ConversationByID("conversationId", iam.ActionConversationsRead)
+						writeConversation := require.ConversationByID("conversationId", iam.ActionConversationsWrite)
+						r.With(require.Global(iam.ActionConversationsRead)).Get("/conversations", deps.Conversation.ListGlobalConversations)
+						r.With(readConversation).Get("/conversations/{conversationId}", deps.Conversation.GetGlobalConversation)
+						r.With(readConversation).Get("/conversations/{conversationId}/events", deps.Conversation.GetGlobalConversationEvents)
+						r.With(writeConversation).Post("/conversations/{conversationId}/stop", deps.Conversation.StopGlobalConversation)
+						r.With(writeConversation).Post("/conversations/{conversationId}/pause", deps.Conversation.PauseGlobalConversation)
+						r.With(readConversation).Post("/conversations/{conversationId}/heartbeat", deps.Conversation.GlobalConversationHeartbeat)
+						r.With(writeConversation).Post("/conversations/{conversationId}/messages", deps.Conversation.SendGlobalConversationMessage)
+						r.With(writeConversation).Patch("/conversations/{conversationId}", deps.Conversation.UpdateGlobalConversation)
+						r.With(writeConversation).Delete("/conversations/{conversationId}", deps.Conversation.DeleteGlobalConversation)
 					}
 				})
 			}

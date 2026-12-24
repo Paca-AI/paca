@@ -85,7 +85,7 @@ Feature: How a request is decided
 
     Scenario: A global agent has the permissions of its own roles, not those of the bot behind the key
       Given a global agent that holds the default role
-      Then, acting as the agent, its own permissions are "users:read"
+      Then, acting as the agent, its own permissions are "users:read", "conversations:read" and "conversations:write"
       When the agent is given a role that only allows "plugins:read"
       Then its permissions are exactly "plugins:read" and listing users is refused
       And the same key without an agent id is the shared bot user with many more permissions

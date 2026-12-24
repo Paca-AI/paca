@@ -324,6 +324,14 @@
 				"label": "Manage Agents",
 				"description": "Create, edit and delete workspace-level AI agents"
 			},
+			"conversationsRead": {
+				"label": "View Global Chat",
+				"description": "See the Conversations page and one's own chats with global agents, outside any project. Conversations in a project are set by the project's roles"
+			},
+			"conversationsWrite": {
+				"label": "Use Global Chat",
+				"description": "Chat with global agents outside any project: start, reply to, stop, rename and delete one's own conversations. Needs View Global Chat too"
+			},
 			"pluginsRead": {
 				"label": "Read Plugins",
 				"description": "View installed plugins"

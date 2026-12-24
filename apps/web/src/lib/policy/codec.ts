@@ -33,6 +33,7 @@ const PLATFORM_ROOTS: Record<string, readonly string[]> = {
 	"settings.sso": ["sso"],
 	"settings.security": ["sso"],
 	agents: ["agent", "agent/*"],
+	conversations: ["agent", "agent/*"],
 	projects: ["project"],
 	"git.identities": ["git_identity/*"],
 	files: ["file/*"],

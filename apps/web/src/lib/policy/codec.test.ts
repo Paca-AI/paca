@@ -40,6 +40,26 @@ describe("actionsToPolicy", () => {
 			actions: ["dashboard:view"],
 		});
 	});
+	it("keeps global chat in one statement on the agent resources", () => {
+		const policy: Policy = {
+			version: "2026-10-01",
+			statements: [
+				{
+					effect: "Allow",
+					actions: ["conversations:read", "conversations:write"],
+					resources: ["agent", "agent/*"],
+				},
+			],
+		};
+		const back = policyToActions(policy, "platform");
+		expect(back).toEqual({
+			ok: true,
+			actions: ["conversations:read", "conversations:write"],
+		});
+		if (back.ok) {
+			expect(actionsToPolicy(back.actions, "platform")).toEqual(policy);
+		}
+	});
 	it("still reads a platform policy written on every root", () => {
 		const legacy: Policy = {
 			statements: [

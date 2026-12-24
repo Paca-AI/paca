@@ -158,28 +158,15 @@ var openRouteGroups = []struct {
 		},
 	},
 	{
-		reason: "global agents and chat: any authenticated human may chat with a " +
-			"global agent, like any project member may with a project agent; " +
-			"the /agents/me/* routes are the agent API key's own self-service",
+		reason: "global agents to pick from (id and card only; the project add-member " +
+			"dialog lists them too) and static lists; chatting with one is gated. " +
+			"The /agents/me/* routes are the agent API key's own self-service",
 		routes: []string{
 			"GET /api/v1/agents/",
 			"GET /api/v1/agents/llm-models",
 			"GET /api/v1/agents/skill-templates",
 			"GET /api/v1/agents/me/global-permissions",
 			"GET /api/v1/agents/me/projects",
-			"POST /api/v1/agents/resolve-auto",
-			"GET /api/v1/agents/{agentId}/chat-sessions",
-			"POST /api/v1/agents/{agentId}/chat-sessions",
-			"POST /api/v1/agents/chat-sessions/{sessionId}/messages",
-			"GET /api/v1/agents/conversations",
-			"GET /api/v1/agents/conversations/{conversationId}",
-			"GET /api/v1/agents/conversations/{conversationId}/events",
-			"POST /api/v1/agents/conversations/{conversationId}/stop",
-			"POST /api/v1/agents/conversations/{conversationId}/pause",
-			"POST /api/v1/agents/conversations/{conversationId}/heartbeat",
-			"POST /api/v1/agents/conversations/{conversationId}/messages",
-			"PATCH /api/v1/agents/conversations/{conversationId}",
-			"DELETE /api/v1/agents/conversations/{conversationId}",
 		},
 	},
 }
@@ -214,6 +201,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Role:               handler.NewRoleHandler(nil),
 		Roles:              fixedRoles{},
 		Conversations:      noConversations{},
+		ChatSessions:       noChatSessions{},
 		AgentScopes:        noEnvironment{},
 		Project:            handler.NewProjectHandler(nil, authorizer),
 		Task:               handler.NewTaskHandler(nil, nil, nil),

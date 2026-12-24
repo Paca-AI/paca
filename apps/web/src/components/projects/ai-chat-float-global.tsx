@@ -99,10 +99,9 @@ export function GlobalAIChatFloat() {
 		conversationId: conversationId ?? "",
 		ready: !!conversationId,
 	});
-	// GET /agents (chattableAgentsQueryOptions) rather than the admin-only
-	// GET /admin/agents/:id — any user chatting with a global agent may not
-	// have agents.read, but this list is deliberately unrestricted (see
-	// lib/agent-api.ts's listChattableAgents).
+	// Looked up in GET /agents rather than the admin-only GET
+	// /admin/agents/:id: someone chatting with a global agent may not have
+	// agents.read (see lib/agent-api.ts's listChattableAgents).
 	const getGlobalAgent = useAgentDirectory(null);
 	const agent = getGlobalAgent(conversation?.agent_id);
 	const isACP = agent?.agent_type === "acp";

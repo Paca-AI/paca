@@ -399,7 +399,7 @@ func PlatformRootFor(action string) string {
 		return "settings"
 	case "settings.sso", "settings.security":
 		return "sso"
-	case "agents":
+	case "agents", "conversations": // conversations: chat with a global agent
 		return "agent/*"
 	case "projects":
 		return "project"

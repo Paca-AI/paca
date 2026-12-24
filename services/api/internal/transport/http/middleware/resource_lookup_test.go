@@ -259,3 +259,81 @@ func TestProjectAgentManageResource(t *testing.T) {
 		}
 	})
 }
+
+type fakeChatSessionLookup struct {
+	session *agentdom.AgentChatSession
+	err     error
+}
+
+func (f fakeChatSessionLookup) FindChatSessionByID(context.Context, uuid.UUID) (*agentdom.AgentChatSession, error) {
+	return f.session, f.err
+}
+
+func TestGlobalChatSessionResource(t *testing.T) {
+	agentID, sessionID := uuid.New(), uuid.New()
+	for _, tc := range []struct {
+		name    string
+		id      string
+		lookup  ChatSessionLookup
+		want    string
+		wantErr bool
+	}{
+		{"global session: its agent", sessionID.String(), fakeChatSessionLookup{session: &agentdom.AgentChatSession{ID: sessionID, AgentID: agentID}}, "agent/" + agentID.String(), false},
+		{"project session: every global agent", sessionID.String(), fakeChatSessionLookup{session: &agentdom.AgentChatSession{ID: sessionID, AgentID: agentID, ProjectID: uuid.New()}}, "agent/*", false},
+		{"missing session: the same", sessionID.String(), fakeChatSessionLookup{err: agentdom.ErrChatSessionNotFound}, "agent/*", false},
+		{"lookup failure", sessionID.String(), fakeChatSessionLookup{err: errors.New("db down")}, "", true},
+		{"malformed id", "nope", fakeChatSessionLookup{}, "", true},
+		{"no lookup configured", sessionID.String(), nil, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got string
+			var err error
+			r := chi.NewRouter()
+			r.Post("/chat-sessions/{sessionId}/messages", func(_ http.ResponseWriter, req *http.Request) {
+				got, err = GlobalChatSessionResource(tc.lookup, "sessionId")(req)
+			})
+			r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/chat-sessions/"+tc.id+"/messages", nil))
+			if got != tc.want || (err != nil) != tc.wantErr {
+				t.Errorf("got %q, %v; want %q, error %v", got, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+type fakeConversationLookup struct {
+	conversation *agentdom.AgentConversation
+	err          error
+}
+
+func (f fakeConversationLookup) FindConversationByID(context.Context, uuid.UUID) (*agentdom.AgentConversation, error) {
+	return f.conversation, f.err
+}
+
+func TestConversationResource(t *testing.T) {
+	agentID, convID, projectID := uuid.New(), uuid.New(), uuid.New()
+	for _, tc := range []struct {
+		name    string
+		lookup  ConversationLookup
+		want    string
+		wantErr bool
+	}{
+		{"global chat: its agent", fakeConversationLookup{conversation: &agentdom.AgentConversation{ID: convID, AgentID: agentID}}, "agent/" + agentID.String(), false},
+		{"project conversation", fakeConversationLookup{conversation: &agentdom.AgentConversation{ID: convID, AgentID: agentID, ProjectID: projectID}}, "project/" + projectID.String() + "/conversation/" + convID.String(), false},
+		{"missing: every global agent", fakeConversationLookup{err: agentdom.ErrConversationNotFound}, "agent/*", false},
+		{"lookup failure", fakeConversationLookup{err: errors.New("db down")}, "", true},
+		{"no lookup configured", nil, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got string
+			var err error
+			r := chi.NewRouter()
+			r.Get("/conversations/{conversationId}", func(_ http.ResponseWriter, req *http.Request) {
+				got, err = ConversationResource(tc.lookup, "conversationId")(req)
+			})
+			r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/conversations/"+convID.String(), nil))
+			if got != tc.want || (err != nil) != tc.wantErr {
+				t.Errorf("got %q, %v; want %q, error %v", got, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}

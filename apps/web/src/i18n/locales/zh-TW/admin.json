@@ -324,6 +324,14 @@
 				"label": "管理代理人",
 				"description": "建立、編輯和刪除工作區層級的 AI 代理人"
 			},
+			"conversationsRead": {
+				"label": "檢視全域聊天",
+				"description": "檢視對話頁面，以及自己在專案之外與全域代理人的聊天。專案中的對話由專案角色設定"
+			},
+			"conversationsWrite": {
+				"label": "使用全域聊天",
+				"description": "在專案之外與全域代理人聊天：發起、回覆、停止、重新命名和刪除自己的對話。另需「檢視全域聊天」權限"
+			},
 			"pluginsRead": {
 				"label": "讀取外掛",
 				"description": "檢視已安裝的外掛"

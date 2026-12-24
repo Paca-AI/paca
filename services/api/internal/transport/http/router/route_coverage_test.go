@@ -42,7 +42,7 @@ import (
 // automation webhooks), the plugin proxy (gated per-manifest inside the
 // handler), self-service /users/me/*, handler-scoped listings (/projects,
 // workspace-stats and workspace-trend, search, port-forward resolve, members/me/permissions and its batch check) and the
-// global-agent chat surface.
+// list of global agents to pick from.
 
 // routeGates is one walked route and the gates declared on it.
 type routeGates struct {
@@ -61,6 +61,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		AgentEnvironments:   noEnvironment{},
 		AgentScopes:         noEnvironment{},
 		Conversations:       noConversations{},
+		ChatSessions:        noChatSessions{},
 		FileAreas:           noFileAreas{},
 		DocTrees:            noDocTrees{},
 		TaskNumbers:         noTaskNumbers{},
@@ -271,7 +272,22 @@ var initiativeRoutes = map[string]string{
 	"DELETE /api/v1/initiatives/{initiativeId}/tasks/{taskId}":                   resInitiative,
 }
 
-var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, map[string]string{
+// globalChatRoutes are the routes of a chat with one global agent.
+var globalChatRoutes = map[string]string{
+	"GET /api/v1/agents/{agentId}/chat-sessions":                   resGlobalAgent,
+	"POST /api/v1/agents/{agentId}/chat-sessions":                  resGlobalAgent,
+	"POST /api/v1/agents/chat-sessions/{sessionId}/messages":       resGlobalChatSession,
+	"GET /api/v1/agents/conversations/{conversationId}":            resConversationByID,
+	"GET /api/v1/agents/conversations/{conversationId}/events":     resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/stop":      resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/pause":     resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/heartbeat": resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/messages":  resConversationByID,
+	"PATCH /api/v1/agents/conversations/{conversationId}":          resConversationByID,
+	"DELETE /api/v1/agents/conversations/{conversationId}":         resConversationByID,
+}
+
+var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, globalChatRoutes, map[string]string{
 	"GET /api/v1/agents/me/conversations/{conversationId}":                                                                                    resConversationByID,
 	"GET /api/v1/agents/me/conversations/{conversationId}/events":                                                                             resConversationByID,
 	"GET /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions":                                                                         resAgent,
@@ -457,6 +473,13 @@ type noConversations struct{}
 
 func (noConversations) FindConversationByID(context.Context, uuid.UUID) (*agentdom.AgentConversation, error) {
 	return nil, agentdom.ErrConversationNotFound
+}
+
+// noChatSessions resolves every chat session as missing.
+type noChatSessions struct{}
+
+func (noChatSessions) FindChatSessionByID(context.Context, uuid.UUID) (*agentdom.AgentChatSession, error) {
+	return nil, agentdom.ErrChatSessionNotFound
 }
 
 // noTaskNumbers resolves every task number or key as missing.

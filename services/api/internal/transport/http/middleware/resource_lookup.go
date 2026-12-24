@@ -17,6 +17,7 @@ import (
 	"github.com/Paca-AI/api/internal/apierr"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
 // maxPeekBody bounds how much of a request body a resolver reads to find the
@@ -203,6 +204,14 @@ func TaskByKeyResource(lookup TaskNumberLookup, keyParam string) ResourceResolve
 	}
 }
 
+// missingChatResource is what an id that names no conversation or global chat
+// session resolves to: every global agent ("agent/*"), as on the collection
+// routes. Whoever may chat with global agents passes the gate and gets the
+// service's 404, like for a deleted chat or someone else's; everyone else gets
+// the gate's 403. Safe only while each handler behind these resolvers looks the
+// id up before it does anything.
+var missingChatResource = iam.PlatformRootFor(string(iam.ActionConversationsRead))
+
 // ConversationLookup finds a conversation by id.
 type ConversationLookup interface {
 	FindConversationByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentConversation, error)
@@ -210,11 +219,10 @@ type ConversationLookup interface {
 
 // ConversationResource names the conversation in the URL from where it lives,
 // for routes that address one by id alone (no project in the URL, as on the
-// agent API): "project/<P>/conversation/<C>" for a project conversation, or
-// the owning agent's platform resource "agent/<A>" for a global chat. A
-// conversation that does not exist resolves to a resource no policy names, so
-// the caller is refused exactly as for one it may not read, and cannot tell
-// the two apart.
+// agent API and the global chat routes): "project/<P>/conversation/<C>" for a
+// project conversation, or the owning agent's platform resource "agent/<A>"
+// for a global chat. A conversation that does not exist resolves to
+// missingChatResource.
 func ConversationResource(lookup ConversationLookup, idParam string) ResourceResolver {
 	return func(r *http.Request) (string, error) {
 		id, err := urlUUID(r, idParam, "conversation")
@@ -226,7 +234,7 @@ func ConversationResource(lookup ConversationLookup, idParam string) ResourceRes
 		}
 		c, err := lookup.FindConversationByID(r.Context(), uuid.MustParse(id))
 		if errors.Is(err, agentdom.ErrConversationNotFound) {
-			return "conversation/" + id, nil
+			return missingChatResource, nil
 		}
 		if err != nil {
 			return "", err
@@ -235,6 +243,36 @@ func ConversationResource(lookup ConversationLookup, idParam string) ResourceRes
 			return "agent/" + c.AgentID.String(), nil
 		}
 		return "project/" + c.ProjectID.String() + "/conversation/" + c.ID.String(), nil
+	}
+}
+
+// ChatSessionLookup finds a chat session by id.
+type ChatSessionLookup interface {
+	FindChatSessionByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentChatSession, error)
+}
+
+// GlobalChatSessionResource names the agent a global chat session belongs to,
+// "agent/<A>", for the route that addresses the session by id alone. A session
+// that does not exist and one that belongs to a project (which has its own
+// routes) both resolve to missingChatResource, and the service answers 404 for
+// both.
+func GlobalChatSessionResource(lookup ChatSessionLookup, idParam string) ResourceResolver {
+	return func(r *http.Request) (string, error) {
+		id, err := urlUUID(r, idParam, "chat session")
+		if err != nil {
+			return "", err
+		}
+		if lookup == nil {
+			return "", apierr.New(apierr.CodeInternalError, "authorization not configured")
+		}
+		s, err := lookup.FindChatSessionByID(r.Context(), uuid.MustParse(id))
+		if err != nil && !errors.Is(err, agentdom.ErrChatSessionNotFound) {
+			return "", err
+		}
+		if err != nil || s.ProjectID != uuid.Nil {
+			return missingChatResource, nil
+		}
+		return "agent/" + s.AgentID.String(), nil
 	}
 }
 

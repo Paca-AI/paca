@@ -2425,7 +2425,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "Pide a un administrador del espacio de trabajo que te dé acceso al chat global."
 			},
 			"empty": {
 				"title": "Aún no hay conversaciones",

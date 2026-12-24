@@ -376,6 +376,9 @@ export interface AgentListOptions {
 	ids?: string[];
 	/** GET /agents only: agents whose project allowlist permits this project. */
 	allowedInProject?: string;
+	/** GET /agents only: agents the caller may start a chat with
+	 *  (conversations:write on the agent). */
+	chattable?: boolean;
 	cursor?: string;
 	pageSize?: number;
 }
@@ -389,6 +392,7 @@ function agentListParams(
 	if (opts.search?.trim()) params.search = opts.search.trim();
 	if (opts.ids?.length) params.ids = opts.ids.join(",");
 	if (opts.allowedInProject) params.allowed_in_project = opts.allowedInProject;
+	if (opts.chattable) params.chattable = "true";
 	if (opts.cursor) params.cursor = opts.cursor;
 	return params;
 }
@@ -630,8 +634,10 @@ export interface ChattableAgentPage {
 	next_cursor: string | null;
 }
 
-// Any authenticated human may browse global agents (to chat with one) —
-// unlike listGlobalAgents (/admin/agents) above, this isn't permission-gated.
+// The global agents, open to any signed-in person — unlike listGlobalAgents
+// (/admin/agents) above. By default it lists all of them, also those the caller
+// may not chat with: the "add member" dialog and the id → agent directory need
+// that. Pass `chattable` for a list to start a chat from.
 export async function listChattableAgents(
 	opts: AgentListOptions = {},
 ): Promise<ChattableAgentPage> {
@@ -1872,8 +1878,10 @@ export const globalAgentsInfiniteQueryOptions = (search = "") =>
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 	});
 
-/** allowedInProject narrows the list to agents whose project allowlist permits
- *  that project — for the invite picker. */
+/** Every global agent, whether or not the caller may chat with it (see
+ *  globalChatAgentsInfiniteQueryOptions for that). allowedInProject narrows the
+ *  list to agents whose project allowlist permits that project — for the invite
+ *  picker. */
 export const chattableAgentsInfiniteQueryOptions = (
 	search = "",
 	allowedInProject?: string,
@@ -1887,6 +1895,23 @@ export const chattableAgentsInfiniteQueryOptions = (
 		] as const,
 		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
 			listChattableAgents({ search, cursor: pageParam, allowedInProject }),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+	});
+
+/** The global agents the caller may start a chat with — for the global chat
+ *  agent picker. The object in the key keeps it apart from every key of
+ *  chattableAgentsInfiniteQueryOptions, while invalidating their shared prefix
+ *  still reaches both. */
+export const globalChatAgentsInfiniteQueryOptions = (search = "") =>
+	infiniteQueryOptions({
+		queryKey: [
+			...globalAgentsKey,
+			"chattable",
+			{ chattable: true, search },
+		] as const,
+		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+			listChattableAgents({ search, cursor: pageParam, chattable: true }),
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 	});

@@ -307,6 +307,14 @@
 				"label": "Quản lý tác nhân",
 				"description": "Tạo, sửa và xóa các tác nhân AI cấp không gian làm việc"
 			},
+			"conversationsRead": {
+				"label": "Xem trò chuyện chung",
+				"description": "Xem trang Hội thoại và các cuộc trò chuyện của chính mình với agent toàn cục, ngoài mọi dự án. Cuộc trò chuyện trong dự án do vai trò của dự án quyết định"
+			},
+			"conversationsWrite": {
+				"label": "Dùng trò chuyện chung",
+				"description": "Trò chuyện với agent toàn cục ngoài mọi dự án: bắt đầu, trả lời, dừng, đổi tên và xóa các cuộc trò chuyện của chính mình. Cũng cần quyền Xem trò chuyện chung"
+			},
 			"pluginsRead": {
 				"label": "Xem plugin",
 				"description": "Xem các plugin đã cài đặt"

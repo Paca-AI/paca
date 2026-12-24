@@ -481,21 +481,32 @@ func (r *ProjectRepository) memberWithRoles(ctx context.Context, m *projectdom.P
 // CountDistinctAgentsByProjects returns the number of distinct agents with
 // an active membership across all of projectIDs, in a single query — the
 // cross-project equivalent of calling ListAllMembers once per project and
-// deduping agent_id in application code.
+// deduping agent_id in application code. The per-project agent scopes attached
+// to ctx (iam.WithProjectScopes) limit it to the agents the caller may read.
 func (r *ProjectRepository) CountDistinctAgentsByProjects(ctx context.Context, projectIDs []uuid.UUID) (int64, error) {
 	if len(projectIDs) == 0 {
 		return 0, nil
 	}
 
 	b := newQueryBuilder()
-	b.addInClause("project_id", uuidSliceToStrSlice(projectIDs))
+	b.addInClause("pm.project_id", uuidSliceToStrSlice(projectIDs))
+	clause, none, err := projectScopesSQL(ctx, "agent", memberAgentScopeColumns, "pm.project_id", b)
+	if err != nil {
+		return 0, err
+	}
+	if none {
+		return 0, nil
+	}
+	if clause != "" {
+		b.whereClauses = append(b.whereClauses, clause)
+	}
 
 	var count int64
 	query := `
 		SELECT COUNT(DISTINCT pm.account_id)
 		FROM project_members pm
 		JOIN accounts ac ON ac.id = pm.account_id AND ac.kind = 'agent'
-		WHERE pm.deleted_at IS NULL AND pm.` + b.whereClauses[0]
+		WHERE pm.deleted_at IS NULL AND ` + strings.Join(b.whereClauses, " AND ")
 	if err := r.db.GetContext(ctx, &count, query, b.args...); err != nil {
 		return 0, fmt.Errorf("project repo: count distinct agents: %w", err)
 	}

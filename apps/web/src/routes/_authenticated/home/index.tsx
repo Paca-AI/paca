@@ -42,7 +42,9 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useConversationAccess } from "@/hooks/use-conversation-access";
 import { usePermissions } from "@/hooks/use-permissions";
+import { myPermissionsQueryOptions } from "@/lib/admin-api";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { currentUserQueryOptions } from "@/lib/auth-api";
 import { formatDate } from "@/lib/format-date";
@@ -63,6 +65,9 @@ export const Route = createFileRoute("/_authenticated/home/")({
 			queryClient.ensureInfiniteQueryData(projectsInfiniteQueryOptions()),
 			queryClient.ensureQueryData(workspaceStatsQueryOptions()),
 			queryClient.ensureInfiniteQueryData(assignedTasksQueryOptions()),
+			// Decides whether the AI Agents card shows, so it is ready before the
+			// cards are laid out. Never throws: a failure counts as no permission.
+			queryClient.prefetchQuery(myPermissionsQueryOptions),
 		]);
 		// Not awaited: the charts are a nice-to-have and shouldn't hold up the
 		// page; the cards render without them until the series arrive.
@@ -497,6 +502,7 @@ function HomePage() {
 		assignedTasksQueryOptions(),
 	);
 	const { hasPermission } = usePermissions();
+	const { canWrite: canUseGlobalChat } = useConversationAccess();
 	const [createOpen, setCreateOpen] = useState(false);
 
 	const canCreate = hasPermission("projects:create");
@@ -518,6 +524,11 @@ function HomePage() {
 	const openTaskCount = workspaceStats?.open_task_count ?? 0;
 	const teamMemberCount = workspaceStats?.team_member_count ?? 0;
 	const aiAgentCount = workspaceStats?.ai_agent_count ?? 0;
+	// The count covers the agents of the caller's projects, not global agents.
+	// At zero the card is only useful to someone who can reach agents another
+	// way: by managing the global ones or by chatting with them.
+	const showAiAgents =
+		aiAgentCount > 0 || hasPermission("agents:read") || canUseGlobalChat;
 	// Only the loaded pages are counted; "50+" says there are more.
 	const assignedLabel = hasMoreAssigned
 		? `${assignedTasks.length}+`
@@ -611,7 +622,17 @@ function HomePage() {
 
 			<div className="flex flex-col gap-6 p-6">
 				{/* Stats row */}
-				<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+				<div
+					className={cn(
+						"grid gap-3 sm:grid-cols-2",
+						// Three cards share one row as soon as each is as wide as a card
+						// of the four-column row; below that the last one spans the
+						// second row, so it leaves no gap.
+						showAiAgents
+							? "xl:grid-cols-4"
+							: "lg:grid-cols-3 sm:max-lg:[&>:last-child]:col-span-2",
+					)}
+				>
 					<StatCard
 						icon={FolderKanban}
 						label={t("home.stats.projects.label")}
@@ -648,33 +669,35 @@ function HomePage() {
 						iconClass="bg-muted text-muted-foreground"
 						trend={trend?.team_members}
 					/>
-					<StatCard
-						icon={Bot}
-						label={t("home.stats.aiAgents.label")}
-						value={aiAgentCount}
-						sub={
-							aiAgentCount > 0 ? (
-								t("home.stats.aiAgents.subActive", { count: aiAgentCount })
-							) : (
-								<>
-									{t("home.stats.aiAgents.sub")}
-									{canManageAgents ? (
-										<>
-											<Dot />
-											<Link
-												to="/admin/agents"
-												search={{ create: true }}
-												className="font-medium text-primary hover:underline"
-											>
-												{t("home.stats.aiAgents.setUp")}
-											</Link>
-										</>
-									) : null}
-								</>
-							)
-						}
-						iconClass="bg-muted text-muted-foreground"
-					/>
+					{showAiAgents ? (
+						<StatCard
+							icon={Bot}
+							label={t("home.stats.aiAgents.label")}
+							value={aiAgentCount}
+							sub={
+								aiAgentCount > 0 ? (
+									t("home.stats.aiAgents.subActive", { count: aiAgentCount })
+								) : (
+									<>
+										{t("home.stats.aiAgents.sub")}
+										{canManageAgents ? (
+											<>
+												<Dot />
+												<Link
+													to="/admin/agents"
+													search={{ create: true }}
+													className="font-medium text-primary hover:underline"
+												>
+													{t("home.stats.aiAgents.setUp")}
+												</Link>
+											</>
+										) : null}
+									</>
+								)
+							}
+							iconClass="bg-muted text-muted-foreground"
+						/>
+					) : null}
 				</div>
 
 				{projectCount > 0 ? (

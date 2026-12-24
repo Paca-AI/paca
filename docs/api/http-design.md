@@ -182,6 +182,17 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `PUT` | `/api/v1/admin/agents/:agentId/roles` | Access token (fresh) + `agents:write` + `roles:assign` | Replace a global agent's roles with `role_ids`. The only route that sets them. Root-equivalent. |
 | `GET` | `/api/v1/roles/actions`, `/api/v1/roles/attribute-schema` | Access token (fresh) | Action catalogue and condition-attribute schema for the role editor. |
 | `POST` | `/api/v1/roles/validate`, `/api/v1/roles/simulate` | Access token (fresh); `simulate` naming a `principal` also needs `roles:read` | Validate a policy; evaluate a request against it. |
+| `GET` | `/api/v1/agents` | Access token (fresh) | List the global agents, with only what is needed to pick one. Needs no permission. `chattable=true` lists only the agents the caller may chat with (`conversations:write`). |
+| `POST` | `/api/v1/agents/resolve-auto` | Access token (fresh) + `conversations:write` | Pick a global agent for a message, among those the caller may chat with. |
+| `GET` | `/api/v1/agents/:agentId/chat-sessions` | Access token (fresh) + `conversations:read` on the agent | List the caller's chat sessions with a global agent. |
+| `POST` | `/api/v1/agents/:agentId/chat-sessions` | Access token (fresh) + `conversations:write` on the agent | Start a chat with a global agent. |
+| `POST` | `/api/v1/agents/chat-sessions/:sessionId/messages` | Access token (fresh) + `conversations:write` on the session's agent | Send a message in one of the caller's global chat sessions. |
+| `GET` | `/api/v1/agents/conversations` | Access token (fresh) + `conversations:read` | List the caller's own global conversations, limited to the agents they may read conversations on. |
+| `GET` | `/api/v1/agents/conversations/:conversationId`, `.../events` | Access token (fresh) + `conversations:read` on its agent | Read one of the caller's global conversations. |
+| `POST` | `/api/v1/agents/conversations/:conversationId/heartbeat` | Access token (fresh) + `conversations:read` on its agent | Keep an open global conversation from going idle. |
+| `POST` | `/api/v1/agents/conversations/:conversationId/stop`, `.../pause`, `.../messages` | Access token (fresh) + `conversations:write` on its agent | Control, or send a message to, one of the caller's global conversations. |
+| `PATCH`, `DELETE` | `/api/v1/agents/conversations/:conversationId` | Access token (fresh) + `conversations:write` on its agent | Rename or delete one of the caller's global conversations. |
+| `GET` | `/api/v1/projects/workspace-stats` | Access token (fresh) | Workspace counts: `open_task_count` and `ai_agent_count` cover the tasks and agents the caller may read in the projects they can see (an agent in several projects counts once); `team_member_count` is every user. |
 | `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. |
 | `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. An optional `settings` object is validated as on update; see [Project settings](#project-settings). |
 | `GET` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:read` | Get project details. |

@@ -2084,10 +2084,10 @@ func (s *Service) ListGlobalConversations(ctx context.Context, actorAccountID uu
 // GetGlobalConversation returns a single conversation after verifying it is
 // both a global-chat conversation (ProjectID == uuid.Nil) AND owned by
 // actorAccountID — the global-chat equivalent of GetConversation's projectID
-// ownership check. Without the actor check, any authenticated user could
-// read, control, or inject messages into another user's global-chat
-// conversation simply by knowing its ID, since global conversations have no
-// project-team membership to gate access the way project conversations do.
+// ownership check. The route's gate only decides which agents a caller may
+// chat with: without the actor check, anyone allowed to chat with the same
+// agent could read, control, or inject messages into another user's
+// global-chat conversation simply by knowing its ID.
 func (s *Service) GetGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) (*agentdom.AgentConversation, error) {
 	c, err := s.repo.FindConversationByID(ctx, conversationID)
 	if err != nil {
@@ -2631,8 +2631,9 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 // -------------------------------------------------------------------------
 
 // requireGlobalAgent fails with ErrAgentNotFound when agentID does not exist
-// or is not a global-scope agent. Global chat routes have no project
-// membership gate, so they must never reach project-scoped agents.
+// or is not a global-scope agent. Global chat routes are authorized on the
+// platform resource "agent/<id>", not on the agent's project, so they must
+// never reach project-scoped agents.
 func (s *Service) requireGlobalAgent(ctx context.Context, agentID uuid.UUID) error {
 	_, err := s.GetGlobalAgent(ctx, agentID)
 	return err
