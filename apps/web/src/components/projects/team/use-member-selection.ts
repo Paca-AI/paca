@@ -19,7 +19,7 @@ export function useMemberSelection({
 	/** Called after every pick, so the caller can clear its error. */
 	onChange: () => void;
 }) {
-	const { hasPermission: can } = usePermissions();
+	const { hasPermission: can, isLoading } = usePermissions();
 	const canInviteServiceAccounts = can("service_accounts:read");
 	const [mode, setMode] = useState<AddMemberMode>("user");
 	const [user, setUser] = useState<User | null>(null);
@@ -65,6 +65,8 @@ export function useMemberSelection({
 		roleIds,
 		onRoleIdsChange: withOnChange(setRoleIds),
 		canInviteServiceAccounts,
+		/** Without this right there is nobody to pick from, however many exist. */
+		mayNotReadUsers: !isLoading && !can("users:read"),
 		candidates,
 		/** The account picked in the current mode. */
 		pickedId: { user, agent, service_account: serviceAccount }[mode]?.id,

@@ -1775,7 +1775,8 @@
 			"searchAgentsPlaceholder": "Tìm theo tên hoặc handle…",
 			"noAgentsMatch": "Không có agent nào khớp với tìm kiếm.",
 			"searchServiceAccountsPlaceholder": "Tìm theo tên hoặc mô tả…",
-			"noServiceAccountsMatch": "Không có tài khoản dịch vụ nào khớp với tìm kiếm."
+			"noServiceAccountsMatch": "Không có tài khoản dịch vụ nào khớp với tìm kiếm.",
+			"noUserAccess": "Bạn không có quyền xem người dùng của không gian làm việc nên không thể chọn người dùng tại đây. Hãy nhờ quản trị viên thêm thành viên."
 		},
 		"roleChip": {
 			"changeRole": "Đổi vai trò",

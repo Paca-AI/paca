@@ -1780,7 +1780,8 @@
 			"searchAgentsPlaceholder": "依名稱或帳號搜尋…",
 			"noAgentsMatch": "沒有符合搜尋條件的代理人。",
 			"searchServiceAccountsPlaceholder": "依名稱或描述搜尋…",
-			"noServiceAccountsMatch": "沒有符合搜尋條件的服務帳號。"
+			"noServiceAccountsMatch": "沒有符合搜尋條件的服務帳號。",
+			"noUserAccess": "您沒有檢視工作區使用者的權限，因此無法在此選擇使用者。請由管理員新增該成員。"
 		},
 		"roleChip": {
 			"changeRole": "變更角色",

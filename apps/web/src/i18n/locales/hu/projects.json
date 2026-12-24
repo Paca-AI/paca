@@ -1780,7 +1780,8 @@
 			"searchAgentsPlaceholder": "Keresés név vagy azonosító alapján…",
 			"noAgentsMatch": "Nincs a keresésnek megfelelő agent.",
 			"searchServiceAccountsPlaceholder": "Keresés név vagy leírás alapján…",
-			"noServiceAccountsMatch": "Nincs a keresésnek megfelelő szolgáltatásfiók."
+			"noServiceAccountsMatch": "Nincs a keresésnek megfelelő szolgáltatásfiók.",
+			"noUserAccess": "Nincs jogosultsága a munkaterület felhasználóinak megtekintéséhez, ezért itt nem választhat felhasználót. Kérje meg az egyik adminisztrátort a tag hozzáadására."
 		},
 		"roleChip": {
 			"changeRole": "Szerepkör módosítása",

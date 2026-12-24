@@ -1775,7 +1775,8 @@
 			"searchAgentsPlaceholder": "이름 또는 핸들로 검색…",
 			"noAgentsMatch": "검색과 일치하는 에이전트가 없습니다.",
 			"searchServiceAccountsPlaceholder": "이름 또는 설명으로 검색…",
-			"noServiceAccountsMatch": "검색과 일치하는 서비스 계정이 없습니다."
+			"noServiceAccountsMatch": "검색과 일치하는 서비스 계정이 없습니다.",
+			"noUserAccess": "워크스페이스의 사용자를 볼 권한이 없어 여기에서 사용자를 선택할 수 없습니다. 관리자에게 멤버 추가를 요청하세요."
 		},
 		"roleChip": {
 			"changeRole": "역할 변경",

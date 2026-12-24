@@ -1775,7 +1775,8 @@
 			"searchAgentsPlaceholder": "名前またはハンドルで検索…",
 			"noAgentsMatch": "検索に一致するエージェントはありません。",
 			"searchServiceAccountsPlaceholder": "名前または説明で検索…",
-			"noServiceAccountsMatch": "検索に一致するサービスアカウントはありません。"
+			"noServiceAccountsMatch": "検索に一致するサービスアカウントはありません。",
+			"noUserAccess": "ワークスペースのユーザーを表示する権限がないため、ここでユーザーを選択できません。メンバーの追加を管理者に依頼してください。"
 		},
 		"roleChip": {
 			"changeRole": "ロールを変更",

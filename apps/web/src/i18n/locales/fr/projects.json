@@ -1777,7 +1777,8 @@
 			"searchAgentsPlaceholder": "Rechercher par nom ou identifiant…",
 			"noAgentsMatch": "Aucun agent ne correspond à votre recherche.",
 			"searchServiceAccountsPlaceholder": "Rechercher par nom ou description…",
-			"noServiceAccountsMatch": "Aucun compte de service ne correspond à votre recherche."
+			"noServiceAccountsMatch": "Aucun compte de service ne correspond à votre recherche.",
+			"noUserAccess": "Vous n’avez pas l’autorisation de voir les utilisateurs de l’espace de travail et ne pouvez donc pas en choisir un ici. Demandez à un administrateur d’ajouter le membre."
 		},
 		"roleChip": {
 			"changeRole": "Changer de rôle",

@@ -1775,7 +1775,8 @@
 			"searchAgentsPlaceholder": "按名称或用户名搜索…",
 			"noAgentsMatch": "没有符合搜索条件的智能体。",
 			"searchServiceAccountsPlaceholder": "按名称或描述搜索…",
-			"noServiceAccountsMatch": "没有符合搜索条件的服务账号。"
+			"noServiceAccountsMatch": "没有符合搜索条件的服务账号。",
+			"noUserAccess": "您没有权限查看工作区的用户，因此无法在此选择用户。请让管理员添加该成员。"
 		},
 		"roleChip": {
 			"changeRole": "更改角色",

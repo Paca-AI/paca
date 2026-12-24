@@ -1,5 +1,6 @@
 import { Bot, KeyRound, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { InlineNotice } from "@/components/shared/inline-notice";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddMemberAgentPicker } from "./add-member-agent-picker";
 import { AddMemberServiceAccountPicker } from "./add-member-service-account-picker";
@@ -63,6 +64,10 @@ export function MemberPicker({ selection }: { selection: MemberSelection }) {
 					isError={candidates.isMoreAgentsError}
 					onLoadMore={() => void candidates.fetchMoreAgents()}
 				/>
+			) : selection.mayNotReadUsers ? (
+				<InlineNotice tone="info">
+					{t("team.addMemberDialog.noUserAccess")}
+				</InlineNotice>
 			) : (
 				<AddMemberUserPicker
 					users={candidates.filteredUsers}

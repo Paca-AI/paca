@@ -1780,7 +1780,8 @@
 			"searchAgentsPlaceholder": "Search by name or handle…",
 			"noAgentsMatch": "No agents match your search.",
 			"searchServiceAccountsPlaceholder": "Search by name or description…",
-			"noServiceAccountsMatch": "No service accounts match your search."
+			"noServiceAccountsMatch": "No service accounts match your search.",
+			"noUserAccess": "You don't have permission to see the users of this workspace, so you can't choose one here. Ask an administrator to add the member."
 		},
 		"roleChip": {
 			"changeRole": "Change role",
