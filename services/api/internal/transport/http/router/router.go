@@ -284,6 +284,7 @@ func New(deps Deps) http.Handler {
 					r.Get("/me", deps.User.GetMe)
 					r.Patch("/me", deps.User.UpdateMe)
 					r.Get("/me/global-permissions", deps.User.GetMyGlobalPermissions)
+					r.Get("/me/project-shortlist", deps.Project.GetMyProjectShortlist)
 					if deps.MFA != nil {
 						r.Group(func(r chi.Router) {
 							r.Use(httpmw.RequireJWTAuth())
@@ -772,6 +773,9 @@ func New(deps Deps) http.Handler {
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/", deps.Project.UpdateProject)
 				r.With(require.Project(iam.ActionProjectsDelete)).Delete("/", deps.Project.DeleteProject)
 				r.With(require.Project(iam.ActionProjectsWrite), require.ProjectMove()).Put("/group", deps.Project.MoveProject)
+				// The caller's own shortcuts: whoever may open the project may keep one.
+				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Put("/star", deps.Project.StarProject)
+				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Put("/opened", deps.Project.RecordProjectOpened)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/jev-config", deps.Project.UpdateJevConfig)
 				r.With(require.Project(iam.ActionProjectsWrite)).Post("/jev-config/test", deps.Project.TestJevConfig)
 

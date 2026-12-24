@@ -101,6 +101,8 @@ type ProjectHandler struct {
 	// members backs the "member" flag of GetMyProjectPermissions. Nil leaves
 	// the flag out of the response.
 	members projectMemberFinder
+	// shortlist backs the star, opened and shortlist endpoints.
+	shortlist projectShortlist
 }
 
 // projectMemberFinder looks up the caller's active membership in a project.
@@ -230,6 +232,14 @@ func (h *ProjectHandler) toProjectResponse(ctx context.Context, p *projectdom.Pr
 	return resp
 }
 
+func (h *ProjectHandler) toProjectResponses(ctx context.Context, projects []*projectdom.Project) []dto.ProjectResponse {
+	resp := make([]dto.ProjectResponse, 0, len(projects))
+	for _, p := range projects {
+		resp = append(resp, h.toProjectResponse(ctx, p))
+	}
+	return resp
+}
+
 // ListProjects handles GET /projects.
 // Users with the global projects.read permission receive all projects.
 // All other authenticated users receive only the projects they are a member of.
@@ -272,10 +282,7 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := make([]dto.ProjectResponse, 0, len(projects))
-	for _, p := range projects {
-		resp = append(resp, h.toProjectResponse(r.Context(), p))
-	}
+	resp := h.toProjectResponses(r.Context(), projects)
 	presenter.OK(w, r, map[string]any{"items": resp, "total": total, "page": page, "page_size": pageSize})
 }
 

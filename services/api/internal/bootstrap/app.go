@@ -723,6 +723,7 @@ func New(cfg *config.Config) (*App, error) {
 			handler.WithProjectStatsServices(taskService, userService),
 			handler.WithProjectsScoper(authorizer),
 			handler.WithProjectWorkspaceTrend(pgRepo.NewWorkspaceTrendRepository(db)),
+			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
 			handler.WithProjectSearch(pgRepo.NewSearchRepository(db)),
 			handler.WithProjectAvatarService(attachmentService),
 			// projectService, the cached wrapper — not projectServiceBase.

@@ -141,6 +141,8 @@ var openRouteGroups = []struct {
 			// Only the groups the caller sees a project in, or holds a group
 			// action on; the scope runs inside the query (ProjectGroupHandler).
 			"GET /api/v1/project-groups",
+			// The caller's own shortcuts, limited to what GET /projects lists.
+			"GET /api/v1/users/me/project-shortlist",
 			"GET /api/v1/search",
 			"GET /api/v1/files/roots",
 			"GET /api/v1/port-forwards/resolve",

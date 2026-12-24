@@ -90,6 +90,11 @@ func TestE2EProjectGroups_NoLeakToOutsiders(t *testing.T) {
 		{http.MethodPut, base + "/group", moveTo(secret), http.StatusForbidden},
 		{http.MethodPut, base + "/group", moveTo(unknown), http.StatusForbidden},
 		{http.MethodPut, "/api/v1/projects/" + theirs + "/group", moveTo(nil), http.StatusForbidden},
+		{http.MethodPut, "/api/v1/projects/" + theirs + "/star", map[string]any{"starred": true}, http.StatusForbidden},
+		{http.MethodPut, "/api/v1/projects/" + theirs + "/opened", nil, http.StatusForbidden},
+		{http.MethodPut, base + "/star", map[string]any{"starred": true}, http.StatusNoContent},
+		{http.MethodPut, base + "/opened", nil, http.StatusNoContent},
+		{http.MethodGet, "/api/v1/users/me/project-shortlist", nil, http.StatusOK},
 		{http.MethodGet, base, nil, http.StatusOK},
 		{http.MethodPatch, base, map[string]any{"name": "Mine Now"}, http.StatusOK},
 	} {
@@ -224,5 +229,39 @@ func TestE2EProjectGroups_Managing(t *testing.T) {
 		if out := mustDoJSON(t, env, admin, method, groupsPath+"/"+beta, map[string]any{"name": "x"}, http.StatusNotFound); out.ErrorCode != "PROJECT_GROUP_NOT_FOUND" {
 			t.Errorf("%s a deleted group: %q", method, out.ErrorCode)
 		}
+	}
+}
+
+func TestE2EProjectShortlist(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	owner := newOwner(t, env)
+	userID := newUser(t, env, "reader")
+	reader := newLoggedInClient(t, env, "reader", rulesPassword)
+
+	projects, memberIDs := map[string]string{}, map[string]string{}
+	for _, name := range []string{"Starred", "Opened", "Lost", "Deleted"} {
+		id := createProject(t, env, owner, name)
+		projects[name] = id
+		memberIDs[name] = addMember(t, env, owner, id, userID, builtinProjectRole(t, env, id, "Viewer"))
+	}
+	at := func(name string) string { return "/api/v1/projects/" + projects[name] }
+	for _, name := range []string{"Starred", "Lost", "Deleted"} {
+		mustDoJSON(t, env, reader, http.MethodPut, at(name)+"/star", map[string]any{"starred": true}, http.StatusNoContent)
+	}
+	for _, name := range []string{"Starred", "Opened", "Lost"} {
+		mustDoJSON(t, env, reader, http.MethodPut, at(name)+"/opened", nil, http.StatusNoContent)
+	}
+	expectStatus(t, env, reader, http.MethodPut, at("Starred")+"/star", map[string]any{}, http.StatusBadRequest)
+
+	mustDoJSON(t, env, owner, http.MethodDelete, at("Lost")+"/members/"+memberIDs["Lost"], nil, http.StatusOK)
+	mustDoJSON(t, env, owner, http.MethodDelete, at("Deleted"), nil, http.StatusOK)
+	out := mustDoJSON(t, env, reader, http.MethodGet, "/api/v1/users/me/project-shortlist", nil, http.StatusOK)
+	if starred, recent := namesOf(itemsOf(t, out, "starred")), namesOf(itemsOf(t, out, "recent")); !slices.Equal(starred, []string{"Starred"}) || !slices.Equal(recent, []string{"Opened"}) {
+		t.Errorf("starred %v, recent %v", starred, recent)
+	}
+	mine := mustDoJSON(t, env, owner, http.MethodGet, "/api/v1/users/me/project-shortlist", nil, http.StatusOK)
+	if len(itemsOf(t, mine, "starred")) != 0 || len(itemsOf(t, mine, "recent")) != 0 {
+		t.Errorf("another account's shortlist = %v", mine.Data)
 	}
 }

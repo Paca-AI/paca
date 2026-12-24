@@ -334,6 +334,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			handler.WithProjectJevConfigService(projectService, nil),
 			handler.WithProjectJevHTTPClient(&http.Client{Timeout: 10 * time.Second}),
 			handler.WithProjectStatsServices(taskService, userService),
+			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
 			handler.WithProjectsScoper(authorizer)),
 		ProjectGroup: handler.NewProjectGroupHandler(
 			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), noProjectCache{}, activitysvc.Discard), authorizer),

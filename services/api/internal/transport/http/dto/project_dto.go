@@ -35,6 +35,17 @@ type MoveProjectRequest struct {
 	ProjectGroupID OptionalUUID `json:"project_group_id"`
 }
 
+// StarProjectRequest is the body for PUT /projects/:projectId/star.
+type StarProjectRequest struct {
+	Starred *bool `json:"starred"`
+}
+
+// ProjectShortlistResponse is the caller's own shortcuts to projects.
+type ProjectShortlistResponse struct {
+	Starred []ProjectResponse `json:"starred"`
+	Recent  []ProjectResponse `json:"recent"`
+}
+
 // ProjectResponse is the public representation of a project.
 type ProjectResponse struct {
 	ID           uuid.UUID      `json:"id"`
