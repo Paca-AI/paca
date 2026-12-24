@@ -518,6 +518,8 @@ test.describe('Task detail – Attachments section – activity log and live ref
     const fileName = path.basename(FIXTURE_FILE_1);
     await signIn(page);
     await openTaskDetail(page, projectId, taskId);
+    // The activity pane shows only comments by default. exact: the empty state has a "Show all activity" button.
+    await page.getByRole('button', { name: 'All activity', exact: true }).click();
 
     const [fileChooser] = await Promise.all([
       page.waitForEvent('filechooser'),

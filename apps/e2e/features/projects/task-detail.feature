@@ -417,6 +417,7 @@ Feature: Task detail
 
     Scenario: Uploading and deleting an attachment are listed in the activity log
       When the user opens the task detail for "E2E_ATTACH_TASK"
+      And the user chooses "All activity" in the activity pane
       And the user uploads a file named "mockup.png" through the attachments section
       Then the activity log should show "added attachment: mockup.png"
       When the user clicks the delete button for attachment "mockup.png"
