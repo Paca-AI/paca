@@ -7,13 +7,7 @@ import {
 	Plus,
 	Trash2,
 } from "lucide-react";
-import {
-	type ReactNode,
-	type RefObject,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CountBadge, GroupHeader } from "@/components/initiatives/group-header";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
@@ -40,7 +34,9 @@ import {
 	projectGroupsQueryOptions,
 } from "@/lib/project-group-api";
 import { DeleteGroupDialog, GroupNameDialog } from "./group-dialogs";
+import { LoadError } from "./load-error";
 import { ProjectCard } from "./project-card";
+import { useFocusFallback } from "./use-focus-fallback";
 
 const NO_GROUPS: ProjectGroup[] = [];
 /** As many columns as fit cards wide enough for a long project name. */
@@ -151,21 +147,13 @@ export function ProjectsPage() {
 						))}
 					</div>
 				) : !projectsQuery.data || !groupsQuery.data ? (
-					<div className="mx-4 mt-6 rounded-xl border border-destructive/20 bg-destructive/5 py-10 text-center text-sm text-destructive">
-						{t("projectGroups.loadError")}
-						<div className="mt-2">
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => {
-									if (projectsQuery.isError) void projectsQuery.refetch();
-									if (groupsQuery.isError) void groupsQuery.refetch();
-								}}
-							>
-								{t("projectGroups.retry")}
-							</Button>
-						</div>
-					</div>
+					<LoadError
+						message={t("projectGroups.loadError")}
+						onRetry={() => {
+							if (projectsQuery.isError) void projectsQuery.refetch();
+							if (groupsQuery.isError) void groupsQuery.refetch();
+						}}
+					/>
 				) : isEmpty ? (
 					<div className="mx-4 mt-6 flex flex-col items-center gap-2 rounded-xl border border-dashed border-border/50 px-4 py-12 text-center">
 						<FolderKanban className="size-6 text-muted-foreground" />
@@ -243,26 +231,6 @@ export function ProjectsPage() {
 			)}
 		</div>
 	);
-}
-
-/** Moving a project, removing its star or deleting a group can take the element
- *  that has the focus off the page. `target` takes the focus then. */
-function useFocusFallback(target: RefObject<HTMLElement | null>) {
-	const last = useRef<EventTarget | null>(null);
-	useEffect(() => {
-		const remember = (e: FocusEvent) => {
-			last.current = e.target;
-		};
-		document.addEventListener("focusin", remember);
-		return () => document.removeEventListener("focusin", remember);
-	}, []);
-	// After every render, as any of them may have removed the element.
-	useEffect(() => {
-		const removed = last.current instanceof Node && !last.current.isConnected;
-		if (removed && document.activeElement === document.body) {
-			target.current?.focus({ preventScroll: true });
-		}
-	});
 }
 
 /** One collapsible group of project cards. */
