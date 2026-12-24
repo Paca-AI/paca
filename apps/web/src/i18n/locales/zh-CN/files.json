@@ -166,7 +166,8 @@
 		"download": "下载",
 		"previous": "上一个文件",
 		"next": "下一个文件",
-		"close": "关闭"
+		"close": "关闭",
+		"unsupported": "无法预览此类型的文件。请下载后打开。"
 	},
 	"toast": {
 		"folderCreated": "已创建文件夹",

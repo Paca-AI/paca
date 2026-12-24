@@ -167,7 +167,8 @@
 		"download": "下載",
 		"previous": "上一個檔案",
 		"next": "下一個檔案",
-		"close": "關閉"
+		"close": "關閉",
+		"unsupported": "無法預覽此類型的檔案。請下載後開啟。"
 	},
 	"toast": {
 		"folderCreated": "已建立資料夾",
