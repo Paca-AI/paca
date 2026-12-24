@@ -32,8 +32,7 @@ CREATE TABLE file_folders (
 ALTER TABLE files ADD COLUMN project_id UUID REFERENCES projects ON DELETE CASCADE,
                   ADD COLUMN folder_id  UUID REFERENCES file_folders ON DELETE CASCADE,
                   ADD COLUMN source TEXT NOT NULL DEFAULT 'other',  -- upload | task_attachment | doc | annotation | other
-                  ADD COLUMN task_id UUID REFERENCES tasks ON DELETE SET NULL,  -- the task of a linked screenshot (000115)
-                  ADD COLUMN attachment_id UUID,                                -- id of an attachment from before 000115
+                  ADD COLUMN attachment_id UUID,  -- id of an attachment from before 000115
                   ADD COLUMN deleted_at TIMESTAMPTZ, ADD COLUMN deleted_by UUID;
 ```
 
@@ -41,11 +40,11 @@ ALTER TABLE files ADD COLUMN project_id UUID REFERENCES projects ON DELETE CASCA
 - A file is **visible in the manager** when it is uploaded and either `source = 'upload'` or it has a `folder_id`. Pending uploads and unclassified rows stay hidden.
 - Names are **not unique** within a folder (Drive allows duplicates), which also suits doc images that are all called `image.png`.
 - **Default folders** per project, created by a trigger on `projects` (and backfilled): `Task attachments` (with one subfolder per task, `PACA-12`), `Document files`, `Annotation screenshots`. They carry a `system_key`, are locked (no rename, move or delete) and nothing can be created or moved into them.
-- A `BEFORE INSERT` trigger on `files` classifies a new row from its storage-key prefix (`tasks/`, `docs/`, `annotations/`, `files/`) and, for tasks and docs, resolves the project and default folder, so the existing upload services keep working unchanged. Annotation screenshots get their folder when attached to an annotation (trigger on `page_annotations`). Existing rows are backfilled.
+- A `BEFORE INSERT` trigger on `files` classifies a new row from its storage-key prefix (`tasks/`, `docs/`, `annotations/`, `files/`) and, for tasks and docs, resolves the project and default folder, so the existing upload services keep working unchanged. Annotation screenshots get their default folder when attached to an annotation (trigger on `page_annotations`). Existing rows are backfilled.
 - **Task attachments are the files of the task's folder**, subfolders included (migration `000114`). `file_folders.task_id` ties the folder to its task, so there is one per task and a change of the project's task ID prefix renames it. The attachment endpoints read the folder: an upload appears on the task once complete, and a file restored from the trash is back on its task.
 - **There is no attachment table** (dropped in migration `000115`). An attachment's id is its file id. One from before that migration keeps the id it had, in `files.attachment_id`, because saved links (`attachment://{projectId}/{taskId}/{attachmentId}`) use it.
-- An annotation screenshot stays in its own default folder. `files.task_id` ties it to the task made from the annotation.
-- Deleting an attachment from its task trashes the file. A screenshot is only unlinked, because its annotation still uses it.
+- Making a task from an annotation moves the annotation's screenshot into the task's folder. The annotation finds its screenshot by file id, so it keeps it.
+- Deleting an attachment from its task trashes the file. A screenshot goes back to `Annotation screenshots` instead, because its annotation still uses it.
 - **Locked files**: files inside a default folder can be previewed, downloaded and starred but not renamed or moved.
 - **Deleting files that something else uses.** A task attachment, a document file or an annotation screenshot is referenced by its owner (the task, the document content, `page_annotations.screenshot_file_id`). Deleting one from the manager deletes it **for good**, and the web UI asks for confirmation first, naming what it is used by. It is not trashed: a trash entry would only postpone, silently, the moment the owner loses the file (when the 30-day retention ends). A screenshot lets go of its annotation through the foreign key on `files`. Plain uploads go to the trash as usual.
 - **Trash** is `deleted_at` on the folder and every item in its subtree with one shared timestamp, so restore brings back exactly that subtree. A worker purges after 30 days and deletes the objects.

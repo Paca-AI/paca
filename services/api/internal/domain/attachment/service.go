@@ -61,9 +61,9 @@ type Service interface {
 	ListTaskAttachments(ctx context.Context, projectID, taskID uuid.UUID, cursorAfter *string, limit int) ([]*TaskAttachment, bool, int, error)
 
 	// DeleteTaskAttachment moves the attachment's file to the trash (an
-	// annotation screenshot is only unlinked from the task). Verifies the
-	// attachment belongs to taskID and that taskID belongs to projectID before
-	// deleting.
+	// annotation screenshot goes back to the project's screenshot folder).
+	// Verifies the attachment belongs to taskID and that taskID belongs to
+	// projectID before deleting.
 	DeleteTaskAttachment(ctx context.Context, projectID, taskID, attachmentID uuid.UUID) error
 }
 

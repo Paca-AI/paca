@@ -49,8 +49,7 @@ type File struct {
 	UpdatedAt time.Time
 }
 
-// TaskAttachment is a File of a Task: one in the task's folder, or an annotation
-// screenshot linked to the task.
+// TaskAttachment is a File of a Task: one in the task's folder or a subfolder.
 type TaskAttachment struct {
 	// ID is the file's id, or for an attachment from before migration 000115 the
 	// id it had then, which saved links use.

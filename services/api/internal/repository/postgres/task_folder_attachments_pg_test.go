@@ -3,6 +3,7 @@ package postgres
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	filedom "github.com/Paca-AI/api/internal/domain/file"
 )
 
 func attachmentIDs(t *testing.T, repo *AttachmentRepository, task uuid.UUID) []uuid.UUID {
@@ -36,9 +38,8 @@ func taskFolderOf(t *testing.T, db *sqlx.DB, task uuid.UUID) (id uuid.UUID, name
 	return id, name
 }
 
-// A task's attachments are the files of its folder, subfolders included, and the
-// screenshots linked to it. A file with an attachment_id is known by that id,
-// which existing links use.
+// A task's attachments are the files of its folder, subfolders included. A file
+// with an attachment_id is known by that id, which existing links use.
 func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 	db := newIAMPGTestDB(t)
 	fx := newIAMFx(t, db)
@@ -67,17 +68,23 @@ func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 	nested := addUploadedFile(t, db, key(task, "nested.txt"), "nested.txt", "text/plain")
 	pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, nested, sub)
 	at(nested, 3)
-	// A screenshot lives in its own default folder and is linked to the task.
+	// A screenshot moves into the folder of the task made from its annotation.
 	shot := addUploadedFile(t, db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
 	at(shot, 4)
-	// The newest link wins.
+	// The other task has no folder yet, so the move creates it. The last move wins.
 	for _, id := range []uuid.UUID{other, task} {
-		if err := repo.LinkFileToTask(t.Context(), id, shot); err != nil {
+		if err := repo.MoveFileToTaskFolder(t.Context(), id, shot); err != nil {
 			t.Fatal(err)
 		}
+		if got := attachmentIDs(t, repo, id); !slices.Contains(got, shot) {
+			t.Fatalf("attachments of %s = %v, want the screenshot %s", id, got, shot)
+		}
 	}
-	if err := repo.LinkFileToTask(t.Context(), task, uuid.New()); !errors.Is(err, attachmentdom.ErrFileNotFound) {
-		t.Fatalf("link an unknown file: err = %v, want ErrFileNotFound", err)
+	if got := attachmentIDs(t, repo, other); len(got) != 0 {
+		t.Fatalf("attachments of the task the screenshot left = %v, want none", got)
+	}
+	if err := repo.MoveFileToTaskFolder(t.Context(), task, uuid.New()); !errors.Is(err, attachmentdom.ErrFileNotFound) {
+		t.Fatalf("move an unknown file: err = %v, want ErrFileNotFound", err)
 	}
 
 	// Not listed: a pending upload, a trashed file, another task's file.
@@ -122,8 +129,8 @@ func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 }
 
 // Deleting an attachment trashes its file; restoring the file puts it back on
-// the task under the same id. A screenshot belongs to its annotation, so it is
-// only unlinked.
+// the task under the same id. An annotation still uses its screenshot, so that one
+// goes back to the screenshots' folder instead.
 func TestTaskAttachments_DeleteTrashesAndRestoreBringsBack(t *testing.T) {
 	db := newIAMPGTestDB(t)
 	fx := newIAMFx(t, db)
@@ -137,7 +144,10 @@ func TestTaskAttachments_DeleteTrashesAndRestoreBringsBack(t *testing.T) {
 	shot := addUploadedFile(t, db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
 	oldID, shotID := uuid.New(), uuid.New()
 	pgExec(t, db, `UPDATE files SET attachment_id = $2 WHERE id = $1`, linked, oldID)
-	pgExec(t, db, `UPDATE files SET attachment_id = $2, task_id = $3 WHERE id = $1`, shot, shotID, task)
+	pgExec(t, db, `UPDATE files SET attachment_id = $2, project_id = $3 WHERE id = $1`, shot, shotID, project)
+	if err := repo.MoveFileToTaskFolder(t.Context(), task, shot); err != nil {
+		t.Fatal(err)
+	}
 
 	// Not through another task.
 	for _, id := range []uuid.UUID{plain, oldID, shotID} {
@@ -177,9 +187,51 @@ func TestTaskAttachments_DeleteTrashesAndRestoreBringsBack(t *testing.T) {
 	if got := attachmentIDs(t, repo, task); len(got) != 2 {
 		t.Fatalf("attachments = %v, want the two files without the screenshot", got)
 	}
-	var live bool
-	if err := db.GetContext(t.Context(), &live, `SELECT deleted_at IS NULL FROM files WHERE id = $1`, shot); err != nil || !live {
-		t.Fatalf("unlinking a screenshot must leave its file alone (live=%v, err=%v)", live, err)
+	var back bool
+	if err := db.GetContext(t.Context(), &back, `
+		SELECT f.deleted_at IS NULL AND d.system_key = 'annotations' AND d.project_id = $2
+		  FROM files f JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $1`, shot, project); err != nil || !back {
+		t.Fatalf("a screenshot removed from a task must go back to the screenshots' folder, not the trash (back=%v, err=%v)", back, err)
+	}
+}
+
+// Making a task from an annotation moves the screenshot into the task's folder,
+// where the task and Files both list it. Setting the same screenshot on the
+// annotation again must not pull it back out.
+func TestTaskAttachments_AnnotationScreenshotMovesToTheTask(t *testing.T) {
+	f := newScopeFx(t)
+	repo, files := NewAttachmentRepository(f.db), NewFileRepository(f.db)
+	project := uuid.MustParse(fmt.Sprint(f.p))
+	// The file was first used by an annotation of another project.
+	elsewhere := uuid.New()
+	pgExec(t, f.db, `INSERT INTO projects (id, name) VALUES ($1, 'Elsewhere')`, elsewhere)
+	_, _, ids := f.annotations(1)
+	shot := addUploadedFile(t, f.db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
+	pgExec(t, f.db, `UPDATE files SET project_id = $2, folder_id = file_ensure_system_folder($2, 'annotations', 'Annotation screenshots') WHERE id = $1`, shot, elsewhere)
+	pgExec(t, f.db, `UPDATE page_annotations SET screenshot_file_id = $2 WHERE id = $1`, ids[0], shot)
+	task := uuid.New()
+	pgExec(t, f.db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,900,'a')`, task, project)
+
+	if err := repo.MoveFileToTaskFolder(t.Context(), task, shot); err != nil {
+		t.Fatal(err)
+	}
+	pgExec(t, f.db, `UPDATE page_annotations SET screenshot_file_id = $2 WHERE id = $1`, ids[0], shot)
+
+	if got := attachmentIDs(t, repo, task); len(got) != 1 || got[0] != shot {
+		t.Fatalf("attachments = %v, want the screenshot %s", got, shot)
+	}
+	folder, _ := taskFolderOf(t, f.db, task)
+	inFiles, _, err := files.List(t.Context(), filedom.ListParams{Scope: filedom.Scope{ProjectID: &project}, ParentID: &folder})
+	if err != nil || len(inFiles) != 1 || inFiles[0].ID != shot {
+		t.Fatalf("task folder in Files = %v, %v; want the screenshot", namesOf(inFiles), err)
+	}
+
+	// An unknown task must not cost the file its folder.
+	if err := repo.MoveFileToTaskFolder(t.Context(), uuid.New(), shot); !errors.Is(err, attachmentdom.ErrFileNotFound) {
+		t.Fatalf("move to an unknown task: err = %v, want ErrFileNotFound", err)
+	}
+	if got := attachmentIDs(t, repo, task); len(got) != 1 {
+		t.Fatalf("attachments after the failed move = %v, want the screenshot still there", got)
 	}
 }
 
@@ -219,7 +271,7 @@ func TestTaskFolder_FollowsTheProjectPrefix(t *testing.T) {
 	}
 }
 
-// A file's task is the one whose folder holds it, or the one it is linked to.
+// A file's task is the one whose folder holds it.
 func TestFileRepository_RelationsFollowTheTaskFolder(t *testing.T) {
 	db := newIAMPGTestDB(t)
 	fx := newIAMFx(t, db)
@@ -242,11 +294,5 @@ func TestFileRepository_RelationsFollowTheTaskFolder(t *testing.T) {
 	pgExec(t, db, `UPDATE files SET folder_id = NULL WHERE id = $1`, file)
 	if rel, err := NewFileRepository(db).Relations(t.Context(), project, file); err != nil || rel.Task != nil {
 		t.Fatalf("relations outside the folder = %+v, %v; want no task", rel, err)
-	}
-	if err := NewAttachmentRepository(db).LinkFileToTask(t.Context(), task, file); err != nil {
-		t.Fatal(err)
-	}
-	if rel, err := NewFileRepository(db).Relations(t.Context(), project, file); err != nil || rel.Task == nil || rel.Task.ID != task {
-		t.Fatalf("relations of a linked file = %+v, %v; want PACA-3", rel, err)
 	}
 }

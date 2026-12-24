@@ -124,10 +124,9 @@ func (r *AttachmentRepository) DeleteFile(ctx context.Context, id uuid.UUID) err
 // --- Task attachments ------------------------------------------------------
 
 // taskFilesCTE defines task_files, the ids of the files attached to task $1:
-// everything in the task's folder and its subfolders, plus the files that live
-// elsewhere and are linked to it (annotation screenshots). The deleted_at
-// conditions and ANY (ARRAY(...)) let Postgres use the partial indexes on
-// parent_id and folder_id; an IN over the CTE reads all of files.
+// everything in the task's folder and its subfolders. The deleted_at conditions
+// and ANY (ARRAY(...)) let Postgres use the partial indexes on parent_id and
+// folder_id; an IN over the CTE reads all of files.
 const taskFilesCTE = `
 	WITH RECURSIVE dirs AS (
 		SELECT id FROM file_folders WHERE task_id = $1
@@ -135,8 +134,6 @@ const taskFilesCTE = `
 		SELECT c.id FROM file_folders c JOIN dirs ON c.parent_id = dirs.id WHERE c.deleted_at IS NULL
 	), task_files AS (
 		SELECT id FROM files WHERE folder_id = ANY (ARRAY(SELECT id FROM dirs)) AND deleted_at IS NULL
-		UNION
-		SELECT id FROM files WHERE task_id = $1
 	)`
 
 // taskAttachmentFromSQL selects the attachments of task $1.
@@ -207,12 +204,16 @@ func (r *AttachmentRepository) FindTaskAttachment(ctx context.Context, taskID, i
 	return taskAttachmentWithFileRowToEntity(&row), nil
 }
 
-// LinkFileToTask attaches a file that lives outside the task's folder, taking it
-// from the task it was linked to before, if any.
-func (r *AttachmentRepository) LinkFileToTask(ctx context.Context, taskID, fileID uuid.UUID) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE files SET task_id = $1 WHERE id = $2`, taskID.String(), fileID.String())
+// MoveFileToTaskFolder attaches an existing file to the task by moving it into
+// the task's folder, which is created if the task has none yet.
+func (r *AttachmentRepository) MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error {
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE files f
+		   SET folder_id = file_ensure_task_folder(t.id), project_id = t.project_id, updated_at = NOW()
+		  FROM tasks t
+		 WHERE t.id = $1 AND f.id = $2`, taskID.String(), fileID.String())
 	if err != nil {
-		return fmt.Errorf("attachment repo: link file to task: %w", err)
+		return fmt.Errorf("attachment repo: move file to task folder: %w", err)
 	}
 	if n, _ := result.RowsAffected(); n == 0 {
 		return attachmentdom.ErrFileNotFound
@@ -221,13 +222,15 @@ func (r *AttachmentRepository) LinkFileToTask(ctx context.Context, taskID, fileI
 }
 
 // DeleteTaskAttachment moves the attachment's file to the trash; restoring it
-// brings the attachment back. A file that lives outside the task's folder (an
-// annotation's screenshot) is only unlinked.
+// brings the attachment back. A screenshot goes back to the project's screenshot
+// folder instead: its annotation still uses it, and the trash is emptied.
 func (r *AttachmentRepository) DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error {
 	result, err := r.db.ExecContext(ctx, taskFilesCTE+`
 		UPDATE files f
-		   SET task_id = NULL, updated_at = NOW(),
-		       deleted_at = CASE WHEN f.folder_id IN (SELECT id FROM dirs) THEN NOW() END
+		   SET updated_at = NOW(),
+		       deleted_at = CASE WHEN f.source <> 'annotation' THEN NOW() END,
+		       folder_id  = CASE WHEN f.source <> 'annotation' THEN f.folder_id
+		                         ELSE file_ensure_system_folder(f.project_id, 'annotations', 'Annotation screenshots') END
 		 WHERE f.id IN (SELECT id FROM task_files) AND `+taskAttachmentIDSQL+` = $2
 		   AND f.upload_status = 'uploaded' AND f.deleted_at IS NULL`, taskID.String(), id.String())
 	if err != nil {

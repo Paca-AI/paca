@@ -270,8 +270,8 @@ func (s *Service) ListTaskAttachments(ctx context.Context, projectID, taskID uui
 }
 
 // DeleteTaskAttachment moves the attachment's file to the Files trash, from
-// where it can be restored onto the task. An annotation screenshot is only
-// unlinked from the task.
+// where it can be restored onto the task. An annotation screenshot goes back to
+// the project's screenshot folder instead.
 func (s *Service) DeleteTaskAttachment(ctx context.Context, projectID, taskID, attachmentID uuid.UUID) error {
 	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
 		return err

@@ -32,7 +32,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000096_documentation_in_files.sql` | One folder tree for Documentation and Files: documentation folders move into `file_folders` (same ids) under a locked per-project `documentation` system folder (`file_folders` gains `position`, `area`, `created_by_member`); `doc_folders` becomes an updatable view over that subtree; `documents.trashed_at` for restorable deletions; `file_items` gains documents (`<title>.md`, `text/markdown`) and `area`; deleting a documentation folder trashes its subtree. See `docs/product/unified-documentation-files.md`. |
 | `000108_add_initiatives.sql` | Adds `initiatives`, `initiative_projects` and `initiative_tasks` (workspace-level outcomes linking work in several projects) and grants `ADMIN` the `initiatives:*` actions. See [initiatives](initiatives.md). |
 | `000114_task_folder_owner.sql` | Ties a task's attachments folder to the task: `file_folders.task_id` (unique). Merges the folders a change of the project's task ID prefix had split, and renames them when the prefix changes. The attachment endpoints read the folder. See `docs/product/file-management.md`. |
-| `000115_drop_task_attachments.sql` | Drops `task_attachments`. The id an older attachment had there moves to `files.attachment_id`, and the task of an annotation screenshot to `files.task_id`. |
+| `000115_drop_task_attachments.sql` | Drops `task_attachments`. The id an older attachment had there moves to `files.attachment_id`, and a file attached from outside the task's folder moves into it. |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -327,9 +327,7 @@ Table files {
   upload_status text [not null, default: 'pending', note: 'pending | uploaded | failed']
   multipart_upload_id text [null, note: 'Non-null only while a multipart upload is in progress']
   uploaded_by uuid [ref: > accounts.id, note: 'Any account (a service account can upload).']
-  // A task's attachments are the files of its folder (file_folders.task_id) and
-  // the files linked to it by task_id.
-  task_id uuid [null, ref: > tasks.id, note: "Set only for a file outside the task's folder: an annotation screenshot"]
+  // A task's attachments are the files of its folder (file_folders.task_id).
   attachment_id uuid [null, note: 'Id the attachment had before 000115, which saved links use']
   created_at timestamp
   updated_at timestamp

@@ -145,8 +145,8 @@ func (r *fakeAttachmentRepo) FindTaskAttachment(_ context.Context, taskID, id uu
 	return a, nil
 }
 
-func (r *fakeAttachmentRepo) LinkFileToTask(context.Context, uuid.UUID, uuid.UUID) error {
-	return errors.New("an upload to a task must not be linked: its folder makes it an attachment")
+func (r *fakeAttachmentRepo) MoveFileToTaskFolder(context.Context, uuid.UUID, uuid.UUID) error {
+	return errors.New("an upload to a task must not be moved: it is already in the folder")
 }
 
 func (r *fakeAttachmentRepo) DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error {

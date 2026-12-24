@@ -63,7 +63,7 @@ func (r *fakeRepo) FindTaskAttachment(_ context.Context, _, id uuid.UUID) (*atta
 	}
 	return a, nil
 }
-func (r *fakeRepo) LinkFileToTask(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+func (r *fakeRepo) MoveFileToTaskFolder(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 func (r *fakeRepo) DeleteTaskAttachment(_ context.Context, _, id uuid.UUID) error {
 	delete(r.attachments, id)
 	return nil

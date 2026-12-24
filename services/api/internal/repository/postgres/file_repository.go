@@ -727,9 +727,8 @@ func (r *FileRepository) FileNodeArea(ctx context.Context, id uuid.UUID) (area s
 }
 
 // fileRelationsTaskQuery builds the scoped SQL query for the task a project
-// file is attached to: the owner of the task folder it is in, or the task an
-// annotation screenshot is linked to. When skip is true, the caller's task scope denies every
-// task and the query must not be executed.
+// file is attached to: the owner of the task folder it is in. When skip is true,
+// the caller's task scope denies every task and the query must not be executed.
 func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (query string, args []any, skip bool, err error) {
 	sink := &argList{args: []any{projectID, fileID}}
 	scope, none, err := scopeSQL(ctx, "task", taskScopeColumns, sink)
@@ -753,7 +752,7 @@ func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (q
 		  FROM tasks
 		  JOIN projects p ON p.id = tasks.project_id
 		 WHERE tasks.project_id = $1 AND tasks.deleted_at IS NULL
-		   AND tasks.id IN (SELECT task_id FROM up UNION SELECT task_id FROM files WHERE id = $2)` + scope + `
+		   AND tasks.id IN (SELECT task_id FROM up)` + scope + `
 		 ORDER BY tasks.task_number LIMIT 1`
 	return query, sink.args, false, nil
 }

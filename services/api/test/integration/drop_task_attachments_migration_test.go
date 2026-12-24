@@ -40,9 +40,9 @@ func (fx attachmentFixture) attach(t *testing.T, task, file uuid.UUID) uuid.UUID
 	return id
 }
 
-// What task_attachments held moves onto the files: the id that saved links use,
-// and the task of a file outside the task's folder.
-func TestDropTaskAttachmentsMigration_MovesIDsAndLinks(t *testing.T) {
+// The id that saved links use moves onto the file, and a file attached from
+// outside the task's folder moves into it.
+func TestDropTaskAttachmentsMigration_MovesIDsAndFiles(t *testing.T) {
 	db, sqlText := beforeMigration(t, dropTaskAttachmentsMigrationFile)
 	fx := newAttachmentFixture(t, db)
 	inFolder := "tasks/" + fx.task.String()
@@ -52,7 +52,8 @@ func TestDropTaskAttachmentsMigration_MovesIDsAndLinks(t *testing.T) {
 	mustExec(t, db, `UPDATE files SET deleted_at = NOW() WHERE id = $1`, trashed)
 	shot := fx.file(t, "annotations")
 	shotID := fx.attach(t, fx.task, shot)
-	// One file on two tasks: the newest keeps it, unless the file is in the
+	loose := fx.file(t, "annotations")
+	// One file on two tasks: the newest gets it, unless the file is in the
 	// folder of the other.
 	shared := fx.file(t, "annotations")
 	fx.attach(t, fx.task, shared)
@@ -60,6 +61,11 @@ func TestDropTaskAttachmentsMigration_MovesIDsAndLinks(t *testing.T) {
 	owned := fx.file(t, inFolder)
 	ownedID := fx.attach(t, fx.task, owned)
 	fx.attach(t, fx.second, owned)
+	// A deleted task does not take the file from a live one.
+	deleted, contested := uuid.New(), fx.file(t, "annotations")
+	mustExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title, deleted_at) SELECT $1, project_id, 3, 'c', NOW() FROM tasks WHERE id = $2`, deleted, fx.task)
+	contestedID := fx.attach(t, fx.task, contested)
+	fx.attach(t, deleted, contested)
 
 	if _, err := db.ExecContext(t.Context(), sqlText); err != nil {
 		t.Fatalf("apply %s: %v", dropTaskAttachmentsMigrationFile, err)
@@ -67,49 +73,52 @@ func TestDropTaskAttachmentsMigration_MovesIDsAndLinks(t *testing.T) {
 
 	none := uuid.Nil
 	for name, want := range map[string]struct{ file, attachmentID, task uuid.UUID }{
-		"in the task's folder":     {attached, attachedID, none},
-		"in the trash":             {trashed, trashedID, none},
-		"never attached":           {unattached, none, none},
-		"screenshot":               {shot, shotID, fx.task},
-		"screenshot of two tasks":  {shared, sharedID, fx.second},
-		"in the folder, two tasks": {owned, ownedID, none},
+		"in the task's folder":             {attached, attachedID, fx.task},
+		"in the trash":                     {trashed, trashedID, fx.task},
+		"never attached":                   {unattached, none, fx.task},
+		"screenshot":                       {shot, shotID, fx.task},
+		"screenshot of two tasks":          {shared, sharedID, fx.second},
+		"in the folder, two tasks":         {owned, ownedID, fx.task},
+		"screenshot of no task":            {loose, none, none},
+		"screenshot of a deleted task too": {contested, contestedID, fx.task},
 	} {
 		var id, task uuid.NullUUID
-		if err := db.QueryRowContext(t.Context(), `SELECT attachment_id, task_id FROM files WHERE id = $1`, want.file).Scan(&id, &task); err != nil {
+		var sameProject bool
+		if err := db.QueryRowContext(t.Context(), `
+			SELECT f.attachment_id, d.task_id, f.project_id IS NOT DISTINCT FROM d.project_id
+			  FROM files f LEFT JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $1`, want.file).Scan(&id, &task, &sameProject); err != nil {
 			t.Fatal(err)
 		}
-		if id.UUID != want.attachmentID || task.UUID != want.task {
-			t.Errorf("%s: attachment_id = %s, task_id = %s; want %s, %s", name, id.UUID, task.UUID, want.attachmentID, want.task)
+		if id.UUID != want.attachmentID || task.UUID != want.task || !sameProject {
+			t.Errorf("%s: attachment_id = %s, in the folder of %s, same project %v; want %s, %s, true", name, id.UUID, task.UUID, sameProject, want.attachmentID, want.task)
 		}
 	}
 	var left bool
 	if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('task_attachments') IS NOT NULL OR to_regproc('file_on_task_attachment_delete') IS NOT NULL`).Scan(&left); err != nil || left {
 		t.Errorf("the table or its trigger function is still there (err %v)", err)
 	}
-	// The link ends with the task; the screenshot stays.
-	mustExec(t, db, `DELETE FROM tasks WHERE id = $1`, fx.task)
-	var linked bool
-	if err := db.QueryRowContext(t.Context(), `SELECT task_id IS NOT NULL FROM files WHERE id = $1`, shot).Scan(&linked); err != nil || linked {
-		t.Errorf("screenshot still linked to a deleted task (err %v)", err)
-	}
 }
 
-// Dropping the table also locks files, tasks and accounts, which running servers
-// lock in their own order. Neither side may deadlock, and an attachment that is
+// Dropping the table also locks files, tasks and accounts, and moving a screenshot
+// into a new task folder checks its project and parent folder. Running servers
+// lock all of these in their own order. Neither side may deadlock, and an attachment that is
 // about to commit must keep its id.
 func TestDropTaskAttachmentsMigration_WaitsForWritesInFlight(t *testing.T) {
-	const attach = `INSERT INTO task_attachments (id, task_id, file_id) SELECT '11111111-1111-1111-1111-111111111111', t.id, f.id FROM tasks t, files f WHERE t.task_number = 1`
+	const attach = `INSERT INTO task_attachments (id, task_id, file_id) SELECT '11111111-1111-1111-1111-111111111111', t.id, f.id FROM tasks t, files f WHERE t.task_number = 1 AND f.storage_key LIKE 'tasks/%'`
 	for name, tc := range map[string]struct{ first, second string }{
 		"file then attachment":    {`UPDATE files SET updated_at = NOW()`, attach},
 		"attachment then file":    {attach, `UPDATE files SET updated_at = NOW()`},
 		"task then attachment":    {`UPDATE tasks SET updated_at = NOW()`, attach},
 		"account then attachment": {`SELECT id FROM accounts`, attach},
 		"attachment then account": {attach, `UPDATE accounts SET name = name`},
+		"project then attachment": {`SELECT id FROM projects FOR UPDATE`, attach},
+		"folder then attachment":  {`SELECT id FROM file_folders FOR UPDATE`, attach},
 	} {
 		t.Run(name, func(t *testing.T) {
 			db, sqlText := beforeMigration(t, dropTaskAttachmentsMigrationFile)
 			fx := newAttachmentFixture(t, db)
 			file := fx.file(t, "tasks/"+fx.task.String())
+			fx.attach(t, fx.second, fx.file(t, "annotations"))
 
 			migrateDuring(t, db, sqlText, tc.first, tc.second)
 

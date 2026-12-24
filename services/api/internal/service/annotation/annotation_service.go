@@ -49,11 +49,11 @@ type TaskCreator interface {
 	CreateTask(ctx context.Context, in taskdom.CreateTaskInput) (*taskdom.Task, error)
 }
 
-// TaskAttachmentLinker is the minimal attachment-repository surface needed
-// to link an already-uploaded screenshot file into a newly created task's
-// own attachments, without re-uploading it.
-type TaskAttachmentLinker interface {
-	LinkFileToTask(ctx context.Context, taskID, fileID uuid.UUID) error
+// TaskFolderMover is the minimal attachment-repository surface needed
+// to move an already-uploaded screenshot file into a newly created task's
+// own folder, without re-uploading it.
+type TaskFolderMover interface {
+	MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error
 }
 
 // FileFinder is the minimal attachment-repository surface needed to look
@@ -119,7 +119,7 @@ type Service struct {
 	repo        annotationdom.Repository
 	envSvc      environmentdom.Service
 	tasks       TaskCreator
-	attach      TaskAttachmentLinker
+	attach      TaskFolderMover
 	files       FileFinder
 	store       ObjectStore
 	bucket      string
@@ -194,7 +194,7 @@ func (s *Service) WithActivityRecorder(r TaskActivityRecorder) *Service {
 // performs, reused here rather than duplicated. files/store are typically
 // the same *postgres.AttachmentRepository and *storage.S3Client instances
 // already wired for the attachment domain, not new ones.
-func New(repo annotationdom.Repository, envSvc environmentdom.Service, tasks TaskCreator, attach TaskAttachmentLinker, files FileFinder, store ObjectStore, bucket string) *Service {
+func New(repo annotationdom.Repository, envSvc environmentdom.Service, tasks TaskCreator, attach TaskFolderMover, files FileFinder, store ObjectStore, bucket string) *Service {
 	return &Service{repo: repo, envSvc: envSvc, tasks: tasks, attach: attach, files: files, store: store, bucket: bucket}
 }
 
@@ -451,9 +451,9 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 	}
 
 	if a.ScreenshotFileID != nil {
-		if err := s.attach.LinkFileToTask(ctx, task.ID, *a.ScreenshotFileID); err != nil {
+		if err := s.attach.MoveFileToTaskFolder(ctx, task.ID, *a.ScreenshotFileID); err != nil {
 			// The task already exists at this point — a failed screenshot
-			// link shouldn't roll that back or fail the whole action; the
+			// move shouldn't roll that back or fail the whole action; the
 			// task is just missing the screenshot a user can still attach
 			// manually.
 			_ = err
