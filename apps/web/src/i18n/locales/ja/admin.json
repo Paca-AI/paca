@@ -354,6 +354,10 @@
 			"projectGroupsWrite": {
 				"label": "プロジェクトグループの管理",
 				"description": "プロジェクトグループの作成・名前の変更・削除"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "グループ内でのプロジェクトの作成",
+				"description": "任意のプロジェクトグループでのプロジェクトの作成と、グループへのプロジェクトの移動"
 			}
 		},
 		"permissionGroups": {

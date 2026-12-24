@@ -371,6 +371,10 @@
 			"projectGroupsWrite": {
 				"label": "管理專案群組",
 				"description": "建立、重新命名和刪除專案群組"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "在群組中建立專案",
+				"description": "在任何專案群組中建立專案，並將專案移至其中"
 			}
 		},
 		"permissionGroups": {

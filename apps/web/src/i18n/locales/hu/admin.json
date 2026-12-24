@@ -371,6 +371,10 @@
 			"projectGroupsWrite": {
 				"label": "Projektcsoportok kezelése",
 				"description": "Projektcsoportok létrehozása, átnevezése és törlése"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Projektek létrehozása csoportokban",
+				"description": "Projektek létrehozása bármelyik projektcsoportban, és projektek áthelyezése oda"
 			}
 		},
 		"permissionGroups": {

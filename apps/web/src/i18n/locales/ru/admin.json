@@ -360,6 +360,10 @@
 			"projectGroupsWrite": {
 				"label": "Управление группами проектов",
 				"description": "Создание, переименование и удаление групп проектов"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Создание проектов в группах",
+				"description": "Создание проектов в любой группе проектов и перемещение проектов в неё"
 			}
 		},
 		"permissionGroups": {

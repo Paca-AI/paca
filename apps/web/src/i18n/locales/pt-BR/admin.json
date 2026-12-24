@@ -354,6 +354,10 @@
 			"projectGroupsWrite": {
 				"label": "Gerenciar grupos de projetos",
 				"description": "Criar, renomear e excluir grupos de projetos"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Criar projetos em grupos",
+				"description": "Criar projetos em qualquer grupo de projetos e mover projetos para ele"
 			}
 		},
 		"permissionGroups": {

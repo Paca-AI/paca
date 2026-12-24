@@ -371,6 +371,10 @@
 			"projectGroupsWrite": {
 				"label": "პროექტების ჯგუფების მართვა",
 				"description": "პროექტების ჯგუფების შექმნა, გადარქმევა და წაშლა"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "პროექტების შექმნა ჯგუფებში",
+				"description": "პროექტების შექმნა პროექტების ნებისმიერ ჯგუფში და პროექტების იქ გადატანა"
 			}
 		},
 		"permissionGroups": {

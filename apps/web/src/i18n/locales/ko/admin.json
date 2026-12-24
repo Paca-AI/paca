@@ -354,6 +354,10 @@
 			"projectGroupsWrite": {
 				"label": "프로젝트 그룹 관리",
 				"description": "프로젝트 그룹을 만들고 이름을 바꾸고 삭제합니다"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "그룹에 프로젝트 생성",
+				"description": "모든 프로젝트 그룹에 프로젝트를 만들고 프로젝트를 그룹으로 이동합니다"
 			}
 		},
 		"permissionGroups": {

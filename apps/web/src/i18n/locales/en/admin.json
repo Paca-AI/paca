@@ -371,6 +371,10 @@
 			"projectGroupsWrite": {
 				"label": "Manage project groups",
 				"description": "Create, rename and delete project groups"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Create projects in groups",
+				"description": "Create projects in any project group and move projects there"
 			}
 		},
 		"permissionGroups": {

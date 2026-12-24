@@ -354,6 +354,10 @@
 			"projectGroupsWrite": {
 				"label": "管理项目群组",
 				"description": "创建、重命名和删除项目群组"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "在群组中创建项目",
+				"description": "在任意项目群组中创建项目，并将项目移到其中"
 			}
 		},
 		"permissionGroups": {
