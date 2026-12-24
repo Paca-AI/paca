@@ -99,5 +99,25 @@ describe("error toasts", () => {
 		t = lastToast();
 		expect(t.title).toMatch(/loop/i);
 		expect(t.actionProps).toBeUndefined();
+
+		notifyError({
+			response: {
+				status: 409,
+				data: { error_code: "PROJECT_GROUP_HAS_MEMBERS" },
+			},
+		});
+		t = lastToast();
+		expect(t.title).toMatch(/still has members/);
+		expect(t.actionProps).toBeUndefined();
+
+		notifyError({
+			response: {
+				status: 409,
+				data: { error_code: "ROLE_USED_BY_PROJECT_GROUP" },
+			},
+		});
+		t = lastToast();
+		expect(t.title).toMatch(/used in a project group/);
+		expect(t.actionProps).toBeUndefined();
 	});
 });

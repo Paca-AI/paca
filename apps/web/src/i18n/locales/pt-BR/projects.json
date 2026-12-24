@@ -3405,6 +3405,34 @@
 			"failed": "Não foi possível mover o projeto",
 			"forbidden": "Você precisa de permissão para atribuir todas as funções deste projeto e para criar projetos no grupo.",
 			"notAllowed": "Você não pode mover este projeto. É preciso ter permissão para editá-lo e para atribuir as funções dele."
+		},
+		"members": "Membros",
+		"membersPage": {
+			"subtitle": "Os membros deste grupo de projetos têm seus papéis em todos os projetos do grupo, inclusive nos que forem adicionados depois.",
+			"loadError": "Não foi possível carregar os membros do grupo.",
+			"notFound": "Este grupo de projetos não existe ou você não pode vê-lo.",
+			"back": "Voltar aos projetos",
+			"noPermission": "Você não tem permissão para ver os membros deste grupo",
+			"emptyHint": "Adicione pessoas, agentes ou contas de serviço para dar a eles acesso a todos os projetos deste grupo de uma só vez.",
+			"limited": "Limitado",
+			"limitedHint": "Este agente só é permitido em alguns projetos do grupo. Ele não tem acesso aos demais pelo grupo.",
+			"deleted": "Excluído",
+			"addDescription": "Escolha quem entra neste grupo e os papéis que terá nos projetos do grupo.",
+			"noRoleAccess": "Você não tem permissão para ver os papéis do espaço de trabalho e por isso não pode escolher um aqui. Peça ajuda a um administrador.",
+			"roleDescription": "Escolha os papéis de {{name}} nos projetos deste grupo. Um membro mantém pelo menos um papel.",
+			"directRoles": "Os papéis atribuídos diretamente em um projeto não mudam.",
+			"agentProjects": "Um agente só tem acesso aos projetos em que é permitido.",
+			"impact": {
+				"add": "O novo membro passa a ter acesso a todos os projetos deste grupo, inclusive aos que forem adicionados depois.",
+				"change": "A alteração vale para todos os projetos deste grupo, inclusive para os que forem adicionados depois.",
+				"remove": "{{name}} perde o acesso por este grupo a todos os projetos dele e não terá acesso aos que forem adicionados depois.",
+				"projects_one": "O grupo tem {{count}} projeto.",
+				"projects_other": "O grupo tem {{count}} projetos.",
+				"noProjects": "O grupo ainda não tem projetos.",
+				"hiddenProjects": "O grupo também pode ter projetos que você não pode ver."
+			},
+			"removeTitle": "Remover do grupo?",
+			"removeDeleted": "A conta de {{name}} foi excluída e não tem acesso. Esta ação a retira do grupo."
 		}
 	}
 }

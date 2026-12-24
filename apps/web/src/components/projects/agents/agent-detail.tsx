@@ -98,6 +98,7 @@ import {
 	environmentQueryOptions,
 } from "@/lib/environment-api";
 import { notifyError } from "@/lib/notify";
+import { invalidateGroupAccess } from "@/lib/project-group-api";
 import { splitShellCommand } from "@/lib/shell-command";
 import { AgentGitTab } from "./AgentGitTab";
 import { AcpBridgeSetup } from "./acp-bridge-setup";
@@ -407,6 +408,8 @@ function OverviewTab({
 		},
 		onSuccess: (updated) => {
 			invalidateAgentDirectory(projectId ?? null);
+			// Its allowed projects decide where it has access through a group.
+			if (!projectId) void invalidateGroupAccess(qc);
 			qc.setQueryData(
 				(projectId
 					? agentQueryOptions(projectId, agent.id)

@@ -3404,6 +3404,34 @@
 			"failed": "Could not move the project",
 			"forbidden": "You need the right to assign every role in this project, and to create projects in the group.",
 			"notAllowed": "You can't move this project. That takes the right to edit it and to assign its roles."
+		},
+		"members": "Members",
+		"membersPage": {
+			"subtitle": "Members of this project group have their roles in every project of the group, also in projects added later.",
+			"loadError": "Could not load the group members.",
+			"notFound": "This project group does not exist, or you cannot see it.",
+			"back": "Back to projects",
+			"noPermission": "You don't have permission to see the members of this group",
+			"emptyHint": "Add people, agents or service accounts to give them access to all projects of this group at once.",
+			"limited": "Limited",
+			"limitedHint": "This agent is only allowed in some projects of the group. It gets no access to the others through the group.",
+			"deleted": "Deleted",
+			"addDescription": "Choose who joins this group, and their roles in its projects.",
+			"noRoleAccess": "You don't have permission to see the workspace roles, so you can't choose one here. Ask an administrator for help.",
+			"roleDescription": "Choose the roles {{name}} has in the projects of this group. A member keeps at least one role.",
+			"directRoles": "Roles given directly in a project stay as they are.",
+			"agentProjects": "An agent only gets access to the projects it is allowed in.",
+			"impact": {
+				"add": "The new member gets access to every project in this group, also to those added later.",
+				"change": "The change applies to every project in this group, also to those added later.",
+				"remove": "{{name}} loses the access they have through this group to all of its projects, and gets none to projects added later.",
+				"projects_one": "The group has {{count}} project.",
+				"projects_other": "The group has {{count}} projects.",
+				"noProjects": "The group has no projects yet.",
+				"hiddenProjects": "The group may also have projects you cannot see."
+			},
+			"removeTitle": "Remove from the group?",
+			"removeDeleted": "The account of {{name}} is deleted and has no access. This takes it out of the group."
 		}
 	}
 }

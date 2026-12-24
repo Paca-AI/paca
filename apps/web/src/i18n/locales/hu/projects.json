@@ -3404,6 +3404,34 @@
 			"failed": "Nem sikerült áthelyezni a projektet",
 			"forbidden": "Ehhez jogosultság kell a projekt összes szerepkörének kiosztásához, valamint projektek létrehozásához a csoportban.",
 			"notAllowed": "Ezt a projektet nem helyezheti át. Ehhez a szerkesztéséhez és a szerepköreinek kiosztásához is jogosultság kell."
+		},
+		"members": "Tagok",
+		"membersPage": {
+			"subtitle": "A projektcsoport tagjai a csoport minden projektjében megkapják a szerepköreiket, a később hozzáadott projektekben is.",
+			"loadError": "Nem sikerült betölteni a csoport tagjait.",
+			"notFound": "Ez a projektcsoport nem létezik, vagy Ön nem láthatja.",
+			"back": "Vissza a projektekhez",
+			"noPermission": "Nincs jogosultsága a csoport tagjainak megtekintéséhez",
+			"emptyHint": "Adjon hozzá felhasználókat, agenteket vagy szolgáltatásfiókokat, hogy egyszerre hozzáférjenek a csoport minden projektjéhez.",
+			"limited": "Korlátozott",
+			"limitedHint": "Ez az agent a csoportnak csak egyes projektjeiben engedélyezett. A többihez a csoporton keresztül sem kap hozzáférést.",
+			"deleted": "Törölt",
+			"addDescription": "Válassza ki, ki kerüljön a csoportba, és milyen szerepkörei legyenek a csoport projektjeiben.",
+			"noRoleAccess": "Nincs jogosultsága a munkaterület szerepköreinek megtekintéséhez, ezért itt nem választhat szerepkört. Kérjen segítséget egy adminisztrátortól.",
+			"roleDescription": "Válassza ki {{name}} szerepköreit a csoport projektjeiben. Egy tagnak legalább egy szerepköre mindig marad.",
+			"directRoles": "A közvetlenül egy-egy projektben kapott szerepkörök nem változnak.",
+			"agentProjects": "Az agent csak azokhoz a projektekhez fér hozzá, amelyekben engedélyezett.",
+			"impact": {
+				"add": "Az új tag hozzáférést kap a csoport összes projektjéhez, a később hozzáadottakhoz is.",
+				"change": "A módosítás a csoport összes projektjére vonatkozik, a később hozzáadottakra is.",
+				"remove": "{{name}} elveszíti a csoporton keresztüli hozzáférését a csoport összes projektjéhez, és a később hozzáadott projektekhez sem fér majd hozzá.",
+				"projects_one": "A csoportban {{count}} projekt van.",
+				"projects_other": "A csoportban {{count}} projekt van.",
+				"noProjects": "A csoportban még nincs projekt.",
+				"hiddenProjects": "A csoportban lehetnek olyan projektek is, amelyeket Ön nem lát."
+			},
+			"removeTitle": "Eltávolítja a csoportból?",
+			"removeDeleted": "{{name}} fiókja törölve van, és nincs hozzáférése. Ez a művelet kiveszi a csoportból."
 		}
 	}
 }

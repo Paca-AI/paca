@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
 	FolderKanban,
 	FolderPlus,
@@ -6,6 +7,7 @@ import {
 	Pencil,
 	Plus,
 	Trash2,
+	Users,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +32,7 @@ import {
 import {
 	canAddProjectsTo,
 	canManageGroup,
+	canReadGroupMembers,
 	type ProjectGroup,
 	projectGroupsQueryOptions,
 } from "@/lib/project-group-api";
@@ -176,7 +179,7 @@ export function ProjectsPage() {
 								key={group.id}
 								name={group.name}
 								count={group.project_count}
-								menu={canManageGroup(group) && <GroupMenu group={group} />}
+								menu={<GroupMenu group={group} />}
 							>
 								{items.length > 0 ? (
 									cards(items)
@@ -263,6 +266,9 @@ function Section({
 function GroupMenu({ group }: { group: ProjectGroup }) {
 	const { t } = useTranslation("projects");
 	const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
+	const canRead = canReadGroupMembers(group);
+	const canManage = canManageGroup(group);
+	if (!canRead && !canManage) return null;
 	return (
 		<>
 			<DropdownMenu>
@@ -281,17 +287,35 @@ function GroupMenu({ group }: { group: ProjectGroup }) {
 					<MoreHorizontal className="size-3.5" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-auto">
-					<DropdownMenuItem onClick={() => setDialog("rename")}>
-						<Pencil />
-						{t("projectGroups.rename")}
-					</DropdownMenuItem>
-					<DropdownMenuItem
-						variant="destructive"
-						onClick={() => setDialog("delete")}
-					>
-						<Trash2 />
-						{t("projectGroups.delete")}
-					</DropdownMenuItem>
+					{canRead && (
+						<DropdownMenuItem
+							className="text-foreground"
+							render={
+								<Link
+									to="/project-groups/$groupId"
+									params={{ groupId: group.id }}
+								/>
+							}
+						>
+							<Users />
+							{t("projectGroups.members")}
+						</DropdownMenuItem>
+					)}
+					{canManage && (
+						<>
+							<DropdownMenuItem onClick={() => setDialog("rename")}>
+								<Pencil />
+								{t("projectGroups.rename")}
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								variant="destructive"
+								onClick={() => setDialog("delete")}
+							>
+								<Trash2 />
+								{t("projectGroups.delete")}
+							</DropdownMenuItem>
+						</>
+					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
 			{dialog === "rename" && (

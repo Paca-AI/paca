@@ -60,6 +60,11 @@ export function invalidateMemberDirectory(projectId: string): void {
 	directories.get(projectId)?.invalidate();
 }
 
+/** The same for every project, after a change that reaches several of them. */
+export function invalidateAllMemberDirectories(): void {
+	for (const directory of directories.values()) directory.invalidate();
+}
+
 /** Lazy id → member lookup for a project. The returned `getMember` changes
  *  identity whenever new members resolve, so memos and callbacks that depend
  *  on it recompute. */

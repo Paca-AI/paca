@@ -18,10 +18,13 @@ vi.mock("@tanstack/react-router", async () => ({
 		...rest
 	}: {
 		to: string;
-		params?: { projectId: string };
+		params?: Record<string, string>;
 		children?: ReactNode;
 	}) => (
-		<a href={to.replace("$projectId", params?.projectId ?? "")} {...rest}>
+		<a
+			href={to.replace(/\$(\w+)/g, (_, name) => params?.[name] ?? "")}
+			{...rest}
+		>
 			{children}
 		</a>
 	),
@@ -170,6 +173,8 @@ const sections = () =>
 	});
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const menuItem = (name: string) => screen.findByRole("menuitem", { name });
+const menuItems = () =>
+	screen.getAllByRole("menuitem").map((item) => item.textContent);
 
 describe("sections", () => {
 	it("draws a group once its first card is loaded, and empty ones after the last page", async () => {
@@ -539,14 +544,25 @@ describe("what one may do", () => {
 			project("a", "Customer portal", "g1"),
 			project("b", "Telemedicine", "g2"),
 		];
-		renderPage();
-		expect(
-			await button("Actions for group Acme Logistics"),
-		).toBeInTheDocument();
+		const user = renderPage();
 		expect(await button("New project")).toBeInTheDocument();
-		for (const name of ["New group", "Actions for group Globex Health"]) {
-			expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-		}
+		expect(
+			screen.queryByRole("button", { name: "New group" }),
+		).not.toBeInTheDocument();
+		await user.click(await button("Actions for group Acme Logistics"));
+		await menuItem("Members");
+		expect(menuItems()).toEqual(["Members", "Rename", "Delete"]);
+	});
+
+	it("leads someone who may only read a group to its members", async () => {
+		api.groups = [group("g2", "Globex Health", 1, ["project_groups:read"])];
+		const user = renderPage();
+		await user.click(await button("Actions for group Globex Health"));
+		expect(await menuItem("Members")).toHaveAttribute(
+			"href",
+			"/project-groups/g2",
+		);
+		expect(menuItems()).toEqual(["Members"]);
 	});
 
 	it.each([

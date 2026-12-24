@@ -3402,6 +3402,34 @@
 			"failed": "Không chuyển được dự án",
 			"forbidden": "Bạn cần có quyền gán mọi vai trò trong dự án này và quyền tạo dự án trong nhóm.",
 			"notAllowed": "Bạn không thể chuyển dự án này. Cần có quyền chỉnh sửa dự án và gán các vai trò của dự án."
+		},
+		"members": "Thành viên",
+		"membersPage": {
+			"subtitle": "Thành viên của nhóm dự án này có vai trò của mình trong mọi dự án của nhóm, kể cả các dự án được thêm sau này.",
+			"loadError": "Không tải được thành viên của nhóm.",
+			"notFound": "Nhóm dự án này không tồn tại hoặc bạn không xem được.",
+			"back": "Quay lại danh sách dự án",
+			"noPermission": "Bạn không có quyền xem thành viên của nhóm này",
+			"emptyHint": "Thêm người dùng, agent hoặc tài khoản dịch vụ để cấp cho họ quyền truy cập mọi dự án của nhóm này cùng một lúc.",
+			"limited": "Bị giới hạn",
+			"limitedHint": "Agent này chỉ được phép trong một số dự án của nhóm. Agent không có quyền truy cập các dự án còn lại qua nhóm.",
+			"deleted": "Đã xóa",
+			"addDescription": "Chọn người tham gia nhóm này và vai trò của họ trong các dự án của nhóm.",
+			"noRoleAccess": "Bạn không có quyền xem các vai trò của không gian làm việc nên không thể chọn vai trò tại đây. Hãy nhờ quản trị viên hỗ trợ.",
+			"roleDescription": "Chọn vai trò của {{name}} trong các dự án của nhóm này. Thành viên luôn giữ ít nhất một vai trò.",
+			"directRoles": "Các vai trò được gán trực tiếp trong một dự án vẫn giữ nguyên.",
+			"agentProjects": "Agent chỉ có quyền truy cập các dự án cho phép agent đó.",
+			"impact": {
+				"add": "Thành viên mới sẽ có quyền truy cập mọi dự án trong nhóm này, kể cả các dự án được thêm sau này.",
+				"change": "Thay đổi áp dụng cho mọi dự án trong nhóm này, kể cả các dự án được thêm sau này.",
+				"remove": "{{name}} sẽ mất quyền truy cập qua nhóm này vào mọi dự án của nhóm và không có quyền truy cập các dự án được thêm sau này.",
+				"projects_one": "Nhóm có {{count}} dự án.",
+				"projects_other": "Nhóm có {{count}} dự án.",
+				"noProjects": "Nhóm chưa có dự án nào.",
+				"hiddenProjects": "Nhóm cũng có thể có những dự án bạn không xem được."
+			},
+			"removeTitle": "Xóa khỏi nhóm?",
+			"removeDeleted": "Tài khoản của {{name}} đã bị xóa và không có quyền truy cập. Thao tác này đưa tài khoản ra khỏi nhóm."
 		}
 	}
 }
