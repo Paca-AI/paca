@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -470,8 +471,26 @@ func (h *AgentHandler) ListGlobalAgents(w http.ResponseWriter, r *http.Request) 
 
 // ListChattableAgents handles GET /agents — the same page of global agents as
 // ListGlobalAgents, open to any signed-in caller and therefore limited to
-// what is needed to pick one (see dto.ChattableAgentResponse).
+// what is needed to pick one (see dto.ChattableAgentResponse). By default it
+// lists every global agent, because the project "add member" dialog uses it too.
+// chattable=true narrows it, inside the query, to the agents the caller may
+// chat with (conversations:write): none for a caller without the permission.
 func (h *AgentHandler) ListChattableAgents(w http.ResponseWriter, r *http.Request) {
+	if raw := strings.TrimSpace(r.URL.Query().Get("chattable")); raw != "" {
+		chattable, err := strconv.ParseBool(raw)
+		if err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid chattable: "+raw))
+			return
+		}
+		if chattable {
+			ctx, err := platformScopedContext(r, h.listScoper, iam.ActionConversationsWrite, "agent")
+			if err != nil {
+				presenter.Error(w, r, err)
+				return
+			}
+			r = r.WithContext(ctx)
+		}
+	}
 	listGlobalAgentPage(h, w, r, h.toChattableAgentResponse)
 }
 
@@ -1595,7 +1614,8 @@ func (h *AgentHandler) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 // --- Global Chat Sessions -----------------------------------------------------
 //
 // Chatting with a global agent from the home page / admin pages — no
-// project context. The caller is always a JWT-authenticated human; there is
+// project context. The router requires conversations:read / conversations:write
+// on the agent. The caller is always a JWT-authenticated human; there is
 // no project_members.id to resolve (unlike resolveMemberID above), only the
 // raw user ID from the JWT subject (see callerAccountID).
 
@@ -1624,10 +1644,9 @@ func (h *AgentHandler) ListGlobalChatSessions(w http.ResponseWriter, r *http.Req
 }
 
 // ResolveGlobalAutoAgent handles POST /agents/resolve-auto (global) — Auto
-// mode's first step for a global (no-project) chat. Global chat routes are
-// deliberately ungated (see the router's own comment: "any authenticated
-// human may chat with any global agent"), so unlike ResolveAutoAgent this
-// needs no per-caller access filtering — every global agent is a candidate.
+// mode's first step for a global (no-project) chat. Like ResolveAutoAgent, it
+// only picks among the agents the caller may write conversations on, so it
+// never names one that starting the chat would then refuse.
 func (h *AgentHandler) ResolveGlobalAutoAgent(w http.ResponseWriter, r *http.Request) {
 	var req dto.ResolveAutoAgentRequest
 	if !middleware.BindJSON(w, r, &req) {
@@ -1638,7 +1657,12 @@ func (h *AgentHandler) ResolveGlobalAutoAgent(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	agents, err := h.svc.ListAllGlobalAgents(r.Context())
+	ctx, err := platformScopedContext(r, h.listScoper, iam.ActionConversationsWrite, "agent")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agents, err := h.svc.ListAllGlobalAgents(ctx)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1700,7 +1724,7 @@ func (h *AgentHandler) SendGlobalChatMessage(w http.ResponseWriter, r *http.Requ
 	}
 	var req dto.SendChatMessageRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid request body"))
 		return
 	}
 	if req.Message == "" {

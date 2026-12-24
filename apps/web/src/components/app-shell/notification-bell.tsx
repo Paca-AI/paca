@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { useConversationAccess } from "@/hooks/use-conversation-access";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { isDoNotDisturbActive } from "@/lib/do-not-disturb";
 import {
@@ -156,6 +157,11 @@ export function NotificationBell() {
 			queryClient.invalidateQueries({ queryKey: ["notifications"] }),
 	});
 
+	// A question from a global-chat conversation outlives the permission to open
+	// it; without conversations.read its link would only lead to a 403.
+	const globalChat = useConversationAccess();
+	const globalChatDenied = !globalChat.isLoading && !globalChat.canRead;
+
 	const handleNotificationClick = useCallback(
 		(n: Notification) => {
 			if (!n.read_at) markRead(n.id);
@@ -168,7 +174,7 @@ export function NotificationBell() {
 							conversationId: n.conversation_id,
 						},
 					});
-				} else {
+				} else if (!globalChatDenied) {
 					navigate({
 						to: "/conversations/$conversationId",
 						params: { conversationId: n.conversation_id },
@@ -193,7 +199,7 @@ export function NotificationBell() {
 				});
 			}
 		},
-		[markRead, navigate],
+		[globalChatDenied, markRead, navigate],
 	);
 
 	// Opening something closes the list, so the page it opens is not left

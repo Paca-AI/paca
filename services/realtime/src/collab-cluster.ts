@@ -21,10 +21,17 @@
 //     takes the lease and re-syncs from the state it holds, exactly as after a
 //     restart of a single replica.
 //
+// No access token ever travels between replicas: Valkey carries every message in
+// the clear to whoever can read it. The owner gets a remote member's user id
+// only, and asks the replica holding the socket to run each access check with the
+// token it has in memory (`check` / `checkResult`). The owner caches the answers
+// like any other (access.ts).
+//
 // If Valkey cannot be reached, a replica behaves as the owner of what it is
 // asked about, which is the single-replica behaviour this service always had.
 
-import type { Viewer } from "./access.ts";
+import type { AccessDecider, Viewer } from "./access.ts";
+import type { AccessQuery } from "./api-client.ts";
 import {
 	asBytes,
 	type CollabErrorReason,
@@ -70,6 +77,8 @@ export interface ClusterBus {
 // What the replica that holds a socket does for the cluster.
 export interface LocalSockets {
 	has(socketId: string): boolean;
+	// viewer is the account behind a local socket, with its token.
+	viewer(socketId: string): Viewer | undefined;
 	emit(socketId: string, event: string, payload: unknown): void;
 	emitToRoom(
 		room: string,
@@ -90,10 +99,20 @@ export type ClusterMessage =
 			corr: string;
 			from: string;
 			socketId: string;
-			viewer: Viewer;
+			userId: string;
 			req: unknown;
 	  }
 	| { type: "joinResult"; corr: string; result: unknown }
+	| {
+			type: "check";
+			corr: string;
+			from: string;
+			socketId: string;
+			projectId: string;
+			queries: AccessQuery[];
+	  }
+	// allowed is absent when the check could not be made.
+	| { type: "checkResult"; corr: string; allowed?: boolean[] }
 	| {
 			type: "update" | "awareness";
 			from: string;
@@ -154,7 +173,9 @@ export interface CollabClusterOptions {
 	local: LocalSockets;
 	logger: Logger;
 	// newHub builds the hub on the transport the cluster provides.
-	newHub: (transport: CollabTransport) => CollabHub;
+	newHub: (transport: CollabTransport, decider: AccessDecider) => CollabHub;
+	// decider answers the access checks, the hub's and other replicas'.
+	decider: AccessDecider;
 	rpcTimeoutMs?: number;
 }
 
@@ -176,6 +197,7 @@ export class CollabCluster {
 	private readonly bus: ClusterBus;
 	private readonly local: LocalSockets;
 	private readonly logger: Logger;
+	private readonly decider: AccessDecider;
 	private readonly rpcTimeoutMs: number;
 
 	// Owner side: sockets of other replicas that are members of rooms we hold.
@@ -194,7 +216,8 @@ export class CollabCluster {
 		this.local = opts.local;
 		this.logger = opts.logger;
 		this.rpcTimeoutMs = opts.rpcTimeoutMs ?? RPC_TIMEOUT_MS;
-		this.hub = opts.newHub(this.transport());
+		this.decider = opts.decider;
+		this.hub = opts.newHub(this.transport(), opts.decider);
 	}
 
 	async start(): Promise<void> {
@@ -386,24 +409,57 @@ export class CollabCluster {
 		viewer: Viewer,
 		req: CollabJoinRequest,
 	): Promise<CollabJoinResult | null> {
+		return this.request(owner, (corr) => ({
+			type: "join",
+			corr,
+			from: this.id,
+			socketId,
+			userId: viewer.userId,
+			req: encodeBinary(req),
+		})).then((result) =>
+			result === null ? null : (decodeBinary(result) as CollabJoinResult),
+		);
+	}
+
+	// remoteCheck asks the replica holding a member's socket what its account
+	// may do.
+	private async remoteCheck(
+		replica: string,
+		socketId: string,
+		projectId: string,
+		queries: AccessQuery[],
+	): Promise<boolean[]> {
+		const allowed = await this.request(replica, (corr) => ({
+			type: "check",
+			corr,
+			from: this.id,
+			socketId,
+			projectId,
+			queries,
+		}));
+		if (!Array.isArray(allowed) || allowed.length !== queries.length) {
+			throw new Error(`replica ${replica} could not check access`);
+		}
+		return allowed as boolean[];
+	}
+
+	// request sends a message that is answered by correlation id; null when no
+	// answer comes in time.
+	private request(
+		replica: string,
+		message: (corr: string) => ClusterMessage,
+	): Promise<unknown> {
 		const corr = `${this.id}:${++this.corr}`;
 		return new Promise((resolve) => {
 			const timer = setTimeout(() => {
 				this.waiting.delete(corr);
 				resolve(null);
 			}, this.rpcTimeoutMs);
-			this.waiting.set(corr, (result) => {
+			this.waiting.set(corr, (answer) => {
 				clearTimeout(timer);
-				resolve(decodeBinary(result) as CollabJoinResult);
+				resolve(answer);
 			});
-			this.send(owner, {
-				type: "join",
-				corr,
-				from: this.id,
-				socketId,
-				viewer,
-				req: encodeBinary(req),
-			});
+			this.send(replica, message(corr));
 		});
 	}
 
@@ -427,8 +483,13 @@ export class CollabCluster {
 				void this.onRemoteJoin(m);
 				return;
 			case "joinResult":
-				this.waiting.get(m.corr)?.(m.result);
-				this.waiting.delete(m.corr);
+				this.answer(m.corr, m.result);
+				return;
+			case "check":
+				void this.onCheck(m);
+				return;
+			case "checkResult":
+				this.answer(m.corr, m.allowed);
 				return;
 			case "update":
 				this.hub.update(m.socketId, m.room, decodeBinary(m.update));
@@ -465,6 +526,27 @@ export class CollabCluster {
 		}
 	}
 
+	private answer(corr: string, result: unknown): void {
+		this.waiting.get(corr)?.(result);
+		this.waiting.delete(corr);
+	}
+
+	// onCheck (member side) runs an owner's access check for a socket held here.
+	private async onCheck(
+		m: Extract<ClusterMessage, { type: "check" }>,
+	): Promise<void> {
+		const viewer = this.local.viewer(m.socketId);
+		let allowed: boolean[] | undefined;
+		if (viewer) {
+			try {
+				allowed = await this.decider.ask(viewer, m.projectId, m.queries);
+			} catch (err) {
+				this.logger.warn({ err }, "remote collab access check failed");
+			}
+		}
+		this.send(m.from, { type: "checkResult", corr: m.corr, allowed });
+	}
+
 	private async onRemoteJoin(
 		m: Extract<ClusterMessage, { type: "join" }>,
 	): Promise<void> {
@@ -476,7 +558,13 @@ export class CollabCluster {
 		if (name) this.addRemoteRoom(m.socketId, m.from, name);
 		let result: CollabJoinResult;
 		try {
-			result = await this.hub.join(m.socketId, m.viewer, req, {
+			const viewer: Viewer = {
+				userId: m.userId,
+				rawToken: "",
+				check: (projectId, queries) =>
+					this.remoteCheck(m.from, m.socketId, projectId, queries),
+			};
+			result = await this.hub.join(m.socketId, viewer, req, {
 				enter: () => {},
 				isAlive: () => true,
 			});

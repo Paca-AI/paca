@@ -57,7 +57,7 @@ Request body for create and update (`name` is trimmed, 1 to 100 characters; `des
 | `DELETE` | `/admin/roles/:roleId` | `roles:write` on the role | Delete a role; its attachments are removed with it. `204`. |
 | `PUT` | `/admin/roles/:roleId/default` | `roles:write` on the role | Make the role the default for new accounts. Returns the role. |
 
-`roles:write` is root-equivalent. Saving a role (create, update, make it the default) needs **only** `roles:write` on the role's scope: what the policy grants is not compared with what the caller holds, so there is no escalation guard on these routes. Updating or deleting a role cannot remove the last platform-wide full-access (`*` on `*`) assignment.
+`roles:write` is root-equivalent. Saving a role (create, update, make it the default) needs **only** `roles:write` on the role's scope: what the policy grants is not compared with what the caller holds, so there is no escalation guard on these routes. Limiting it to one platform role does not contain it, since that role can be rewritten to grant everything; on a project's roles it is bounded to the project. Updating or deleting a role cannot remove the last platform-wide full-access (`*` on `*`) assignment.
 
 ## Project roles
 

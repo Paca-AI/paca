@@ -338,6 +338,18 @@ func (f *fakeDocMemberLookup) FindMember(_ context.Context, _, actorID uuid.UUID
 	return &projectdom.ProjectMember{ID: actorID}, nil
 }
 
+// noDocTreesIT leaves the DocTree gate nothing to authorize: these tests cover
+// the handlers, and the gate has its own (middleware and e2e).
+type noDocTreesIT struct{}
+
+func (noDocTreesIT) DocTree(context.Context, uuid.UUID, uuid.UUID) (*docdom.Tree, error) {
+	return nil, nil
+}
+
+func (noDocTreesIT) DocFolderAncestors(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
 // ---------------------------------------------------------------------------
 // Router builder
 // ---------------------------------------------------------------------------
@@ -373,6 +385,7 @@ func buildDocTestRouter(docRepo *fakeDocRepoIT, store *projectPermStore) http.Ha
 		Sprint:       handler.NewSprintHandler(sprintService, viewService),
 		View:         handler.NewViewHandler(viewService),
 		Document:     handler.NewDocumentHandler(docService, docActivityService),
+		DocTrees:     noDocTreesIT{},
 		Log:          log,
 	})
 }

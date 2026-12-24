@@ -373,7 +373,7 @@ func compareAny(field any, op Operator, value any) bool {
 		ff, fok := toFloat(field)
 		tf, tok := toFloat(value)
 		if !fok || !tok {
-			return false
+			return compareDateText(field, op, value)
 		}
 		if op == OpGreaterThan {
 			return ff > tf
@@ -391,7 +391,7 @@ func compareAny(field any, op Operator, value any) bool {
 func equalsOrHas(field, value any) bool {
 	want := fmt.Sprintf("%v", value)
 	isWant := func(option any) bool { return fmt.Sprintf("%v", option) == want }
-	if isWant(field) {
+	if isWant(field) || compareDateText(field, OpEquals, value) {
 		return true
 	}
 	switch options := field.(type) {
@@ -402,6 +402,30 @@ func equalsOrHas(field, value any) bool {
 	default:
 		return false
 	}
+}
+
+// compareDateText compares a date custom field with a condition value, as
+// compareTimePtr does for the built-in dates. The task page stores a picked date
+// as "2026-11-24T00:00:00Z", while the condition editor saves the text typed,
+// usually "2026-11-24". It is false when either side is not a date.
+func compareDateText(field any, op Operator, value any) bool {
+	stored, _ := field.(string)
+	wanted, _ := value.(string)
+	date, err := time.Parse(time.RFC3339, dayToRFC3339(stored))
+	if err != nil {
+		return false
+	}
+	return compareTimePtr(&date, op, dayToRFC3339(wanted))
+}
+
+// dayToRFC3339 turns a bare "YYYY-MM-DD" into UTC midnight of that day and
+// returns any other text unchanged.
+func dayToRFC3339(s string) string {
+	s = strings.TrimSpace(s)
+	if _, err := time.Parse(time.DateOnly, s); err != nil {
+		return s
+	}
+	return s + "T00:00:00Z"
 }
 
 // isUnsetValue reports whether a field value holds nothing: nil, an empty

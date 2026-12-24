@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/ory/fosite"
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
 	"github.com/Paca-AI/api/internal/config"
@@ -237,6 +238,7 @@ func New(cfg *config.Config) (*App, error) {
 	// CreateAgent/UpdateAgent's default_environment_id validation and
 	// StartChatSession/StartGlobalChatSession's environment-attach flow.
 	environmentService := environmentsvc.New(environmentRepo, cfg.AIAgentURL, cfg.AIAgentInternalKey).
+		WithLimits(environmentLimits(cfg.Environments)).
 		WithPublisher(publisher).
 		WithRedisClient(redisClient)
 	agentService = agentService.WithEnvironmentService(environmentService)
@@ -700,6 +702,7 @@ func New(cfg *config.Config) (*App, error) {
 		ChangeHeads:         publisher,
 		TaskNumbers:         taskRepo,
 		Conversations:       agentRepo,
+		ChatSessions:        agentRepo,
 		SessionEnvironments: httpmw.AgentRepoLookups{Repo: agentRepo},
 		Health:              handler.NewHealthHandler(),
 		Version:             handler.NewVersionHandler(cfg.Release, cacheStore, log),
@@ -717,7 +720,7 @@ func New(cfg *config.Config) (*App, error) {
 			authorizer,
 			handler.WithProjectDefaultViews(viewService, taskService),
 			handler.WithProjectStatsServices(taskService, userService),
-			handler.WithProjectTaskScoper(authorizer),
+			handler.WithProjectsScoper(authorizer),
 			handler.WithProjectWorkspaceTrend(pgRepo.NewWorkspaceTrendRepository(db)),
 			handler.WithProjectSearch(pgRepo.NewSearchRepository(db)),
 			handler.WithProjectAvatarService(attachmentService),
@@ -762,6 +765,7 @@ func New(cfg *config.Config) (*App, error) {
 		DocFile:            handler.NewDocFileHandler(attachmentService),
 		File:               handler.NewFileHandler(fileService, projectService, authorizer).WithListScoper(authorizer),
 		FileAreas:          fileRepo,
+		DocTrees:           fileRepo,
 		Notification:       handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
 		Push:               handler.NewPushHandler(pushService),
 		NotificationHealth: handler.NewNotificationHealthHandler(notificationhealthsvc.New(notificationRepo, worker.NewStreamInspector(redisClient))),
@@ -931,4 +935,21 @@ func (a *App) Shutdown(ctx context.Context) error {
 		a.publisher.Close()
 	}
 	return a.server.Shutdown(ctx)
+}
+
+// environmentLimits overlays the operator's configuration on the service's
+// defaults. config.Load has already validated the quantities.
+func environmentLimits(c config.EnvironmentsConfig) environmentsvc.Limits {
+	limits := environmentsvc.DefaultLimits()
+	limits.AllowedImages = c.AllowedImages
+	if c.MaxCPU != "" {
+		limits.MaxCPU = resource.MustParse(c.MaxCPU)
+	}
+	if c.MaxMemory != "" {
+		limits.MaxMemory = resource.MustParse(c.MaxMemory)
+	}
+	if c.MaxDiskGB > 0 {
+		limits.MaxDiskGB = c.MaxDiskGB
+	}
+	return limits
 }

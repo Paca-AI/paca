@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -223,6 +224,27 @@ func rejectLLMOnlyFields(f llmOnlyFields) error {
 		return nil
 	}
 	return &agentdom.FieldNotSupportedError{Fields: fields}
+}
+
+// redirectsStoredAPIKey reports whether in moves a's stored model API key to
+// another destination without entering it again. Call it before applying in.
+func redirectsStoredAPIKey(a *agentdom.Agent, in agentdom.UpdateAgentInput) bool {
+	if a.LLMAPIKeySecret != "" && in.LLMAPIKey == nil &&
+		(in.LLMProvider != nil && !strings.EqualFold(*in.LLMProvider, a.LLMProvider) ||
+			in.LLMBaseURL != nil && *in.LLMBaseURL != a.LLMBaseURL) {
+		return true
+	}
+	return a.CLIAPIKeySecret != "" && in.CLIAPIKey == nil &&
+		in.CLIProvider != nil && (a.CLIProvider == nil || *in.CLIProvider != *a.CLIProvider)
+}
+
+// checkEnvVarDestination rejects a variable that would change where the
+// agent's stored API key is sent.
+func checkEnvVarDestination(a *agentdom.Agent, key string) error {
+	if a.HasStoredAPIKey() && agentdom.EnvVarRedirectsAPIKey(key) {
+		return agentdom.ErrEnvVarRedirectsAPIKey
+	}
+	return nil
 }
 
 // encryptKey encrypts plaintext if an encryptor is configured; otherwise returns plaintext unchanged.
@@ -461,6 +483,9 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 	a, err := s.GetAgent(ctx, projectID, agentID)
 	if err != nil {
 		return nil, err
+	}
+	if redirectsStoredAPIKey(a, in) {
+		return nil, agentdom.ErrAPIKeyReentryRequired
 	}
 
 	if in.Name != nil {
@@ -861,6 +886,9 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 	a, err := s.GetGlobalAgent(ctx, agentID)
 	if err != nil {
 		return nil, err
+	}
+	if redirectsStoredAPIKey(a, in) {
+		return nil, agentdom.ErrAPIKeyReentryRequired
 	}
 
 	if in.Name != nil {
@@ -1301,14 +1329,19 @@ func (s *Service) removeAvatar(ctx context.Context, a *agentdom.Agent) (*agentdo
 // Read (List*) operations are left permissive for every type since
 // returning an empty list is harmless.
 func (s *Service) requireGooseManagedAgent(ctx context.Context, agentID uuid.UUID) error {
+	_, err := s.gooseManagedAgent(ctx, agentID)
+	return err
+}
+
+func (s *Service) gooseManagedAgent(ctx context.Context, agentID uuid.UUID) (*agentdom.Agent, error) {
 	agent, err := s.repo.FindAgentByID(ctx, agentID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if agent.AgentType == agentdom.AgentTypeACP {
-		return agentdom.ErrNotSupportedForACPAgent
+		return nil, agentdom.ErrNotSupportedForACPAgent
 	}
-	return nil
+	return agent, nil
 }
 
 // -------------------------------------------------------------------------
@@ -1371,6 +1404,9 @@ func (s *Service) UpdateMCPServer(ctx context.Context, agentID, serverID uuid.UU
 	if err := s.requireGooseManagedAgent(ctx, agentID); err != nil {
 		return nil, err
 	}
+	if redirectsStoredMCPValues(srv, in) {
+		return nil, agentdom.ErrMCPSecretsReentryRequired
+	}
 	if in.Command != nil {
 		srv.Command = in.Command
 	}
@@ -1394,6 +1430,37 @@ func (s *Service) UpdateMCPServer(ctx context.Context, agentID, serverID uuid.UU
 		return nil, err
 	}
 	return srv, nil
+}
+
+// redirectsStoredMCPValues reports whether in changes where srv's stored values
+// go (headers to the URL, env to the command line) while keeping any of them.
+func redirectsStoredMCPValues(srv *agentdom.AgentMCPServer, in agentdom.UpdateMCPServerInput) bool {
+	deref := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	if in.URL != nil && *in.URL != deref(srv.URL) && keepsStoredValue(in.Headers, srv.Headers) {
+		return true
+	}
+	commandChanged := in.Command != nil && *in.Command != deref(srv.Command) ||
+		in.Args != nil && !slices.Equal(in.Args, srv.Args)
+	return commandChanged && keepsStoredValue(in.Env, srv.Env)
+}
+
+// keepsStoredValue reports whether applying updated (see keepMaskedValues)
+// would carry any stored value over. A nil map leaves them all in place.
+func keepsStoredValue(updated, stored map[string]string) bool {
+	for k, old := range stored {
+		if old == "" {
+			continue // an import's "must be filled" placeholder
+		}
+		if v, ok := updated[k]; updated == nil || ok && v == agentdom.MaskedValue {
+			return true
+		}
+	}
+	return false
 }
 
 // keepMaskedValues returns updated with every agentdom.MaskedValue replaced by
@@ -1523,7 +1590,11 @@ func (s *Service) AddEnvVar(ctx context.Context, agentID uuid.UUID, in agentdom.
 	if err := agentdom.ValidateEnvVarKey(key); err != nil {
 		return nil, err
 	}
-	if err := s.requireGooseManagedAgent(ctx, agentID); err != nil {
+	agent, err := s.gooseManagedAgent(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkEnvVarDestination(agent, key); err != nil {
 		return nil, err
 	}
 	if existing, err := s.repo.FindEnvVarByKey(ctx, agentID, key); err == nil && existing != nil {
@@ -1557,7 +1628,11 @@ func (s *Service) UpdateEnvVar(ctx context.Context, agentID, envVarID uuid.UUID,
 	if v.AgentID != agentID {
 		return nil, agentdom.ErrEnvVarNotFound
 	}
-	if err := s.requireGooseManagedAgent(ctx, agentID); err != nil {
+	agent, err := s.gooseManagedAgent(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkEnvVarDestination(agent, v.Key); err != nil {
 		return nil, err
 	}
 	encryptedValue, err := s.encryptKey(in.Value)
@@ -2009,10 +2084,10 @@ func (s *Service) ListGlobalConversations(ctx context.Context, actorAccountID uu
 // GetGlobalConversation returns a single conversation after verifying it is
 // both a global-chat conversation (ProjectID == uuid.Nil) AND owned by
 // actorAccountID — the global-chat equivalent of GetConversation's projectID
-// ownership check. Without the actor check, any authenticated user could
-// read, control, or inject messages into another user's global-chat
-// conversation simply by knowing its ID, since global conversations have no
-// project-team membership to gate access the way project conversations do.
+// ownership check. The route's gate only decides which agents a caller may
+// chat with: without the actor check, anyone allowed to chat with the same
+// agent could read, control, or inject messages into another user's
+// global-chat conversation simply by knowing its ID.
 func (s *Service) GetGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) (*agentdom.AgentConversation, error) {
 	c, err := s.repo.FindConversationByID(ctx, conversationID)
 	if err != nil {
@@ -2556,8 +2631,9 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 // -------------------------------------------------------------------------
 
 // requireGlobalAgent fails with ErrAgentNotFound when agentID does not exist
-// or is not a global-scope agent. Global chat routes have no project
-// membership gate, so they must never reach project-scoped agents.
+// or is not a global-scope agent. Global chat routes are authorized on the
+// platform resource "agent/<id>", not on the agent's project, so they must
+// never reach project-scoped agents.
 func (s *Service) requireGlobalAgent(ctx context.Context, agentID uuid.UUID) error {
 	_, err := s.GetGlobalAgent(ctx, agentID)
 	return err

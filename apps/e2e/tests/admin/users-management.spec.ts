@@ -741,7 +741,15 @@ test.describe('Role assignment is a separate permission from managing users', ()
       username: writer,
       roleName,
       // users.read shows the page and users.write creates; nothing for roles.
-      permissions: { 'projects:read': true, 'users:read': true, 'users:write': true },
+      // A new account gets the default role (USER), so its creator must hold what
+      // that allows: users.read and global chat.
+      permissions: {
+        'projects:read': true,
+        'users:read': true,
+        'users:write': true,
+        'conversations:read': true,
+        'conversations:write': true,
+      },
     });
     const created = uniqueUsername('BY_WRITER');
 

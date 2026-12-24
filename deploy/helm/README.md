@@ -78,7 +78,13 @@ is deleted.
 
 If an agent has `docker_enabled: true` in the database, its sandbox Pod
 additionally gets a privileged `docker:dind` sidecar so it can run Docker
-commands. That's the same trade-off `docker-compose.prod.yml`'s own
+commands. The sidecar's Engine API has no authentication, so it listens on the
+Pod's loopback interface only, and `agentRunner.sandbox.networkPolicy` (on by
+default) denies ingress to port 2375 on every sandbox Pod as a second layer.
+A docker-enabled environment created by an earlier release keeps the old
+sidecar, listening on the Pod IP, until it is next stopped and started (or a
+conversation attaches to it), which replaces its Pod; restart those after
+upgrading, especially if your CNI does not enforce NetworkPolicy. That's the same trade-off `docker-compose.prod.yml`'s own
 per-conversation sidecar makes, just running inside the sandbox's own Pod
 instead of a paired container — see `agentRunner.sandbox` in `values.yaml`
 if you plan to use `docker_enabled` agents.

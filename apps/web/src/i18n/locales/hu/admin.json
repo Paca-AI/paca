@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "Ez a felhasználó már nem létezik.",
 				"forbidden": "Nincs jogosultsága a felhasználó törléséhez.",
+				"lastFullAccess": "Ő az utolsó teljes hozzáféréssel rendelkező felhasználó, ezért nem törölhető. Először adjon teljes hozzáférést egy másik felhasználónak.",
 				"internalError": "Hiba történt. Próbálja újra.",
 				"generic": "Hiba történt."
 			}
@@ -322,6 +323,14 @@
 			"agentsWrite": {
 				"label": "Agentek kezelése",
 				"description": "Workspace-szintű AI-agentek létrehozása, szerkesztése és törlése"
+			},
+			"conversationsRead": {
+				"label": "Globális csevegés megtekintése",
+				"description": "A Beszélgetések oldal és a globális agentekkel folytatott saját, projekten kívüli beszélgetések megtekintése. A projektek beszélgetéseit a projekt szerepkörei szabályozzák"
+			},
+			"conversationsWrite": {
+				"label": "Globális csevegés használata",
+				"description": "Csevegés globális agentekkel projekten kívül: saját beszélgetések indítása, megválaszolása, leállítása, átnevezése és törlése. A Globális csevegés megtekintése jogosultság is szükséges hozzá"
 			},
 			"pluginsRead": {
 				"label": "Bővítmények megtekintése",
@@ -518,7 +527,8 @@
 				"invalid": "Néhány mező érvénytelen. Ellenőrizze a slugot, az issuer URL-címét, a kliensazonosítót és az e-mail-tartományokat.",
 				"saveFailed": "Nem sikerült menteni a szolgáltatót. Próbálja újra.",
 				"loadFailed": "Nem sikerült betölteni az SSO-szolgáltatókat.",
-				"deleteFailed": "Nem sikerült törölni a szolgáltatót. Próbálja újra."
+				"deleteFailed": "Nem sikerült törölni a szolgáltatót. Próbálja újra.",
+				"secretReentry": "A kibocsátó URL-jének módosításához add meg újra a kliens titkot."
 			}
 		},
 		"nav": {

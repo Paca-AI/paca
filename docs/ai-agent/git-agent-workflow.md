@@ -376,8 +376,8 @@ A run's status is not a tool: core alone writes it.
 | `clone_repository`, `push_branch` | Simple clone into an empty folder; push a branch. |
 | `workspace_inspect` | Read-only: the checkouts under the working directory (path, token-free origin, branch, ahead/behind, dirty, last fetch) and which linked repository each is. Never uses the network. |
 | `workspace_prepare` | `repoId`, `path?`, `ref`, `createBranch?`, `strategy: reuse \| clone`, `worktree?`, `stash?`, `blobless?`. Reuse = fetch, check out, fast-forward; it refuses a dirty tree unless told to stash or use a worktree, and never resets a diverged branch. |
-| `git_commit` | Stages the named paths (or all) and commits, with a `Paca-Run:` trailer naming the conversation. CI/CD configuration (`ci_config_globs`) is unstaged and refused. |
-| `git_push` | Pushes the current or named branch. Never force-pushes and never pushes the repository's default branch. |
+| `git_commit` | Stages the named paths (or all) and commits, with a `Paca-Run:` trailer naming the conversation. CI/CD configuration (`ci_config_globs`) is unstaged and refused, including by rename, symlinked directory or a commit hook. |
+| `git_push` | Pushes the checkout's HEAD to the current or named branch, only from a checkout whose `origin` is that repository. The push runs from a scratch repository, so the checkout's config and hooks take no part (a `pre-push` hook does not run, and Git LFS objects are not uploaded). Never force-pushes and never pushes the repository's default branch. |
 
 ---
 
@@ -492,6 +492,7 @@ Each Git screen explains itself when nothing is set up: an empty state says what
 
 * `git_push` refuses the default branch and never force-pushes; changes land through a change request.
 * `git_commit` refuses CI/CD configuration (`ci_config_globs`) unless the operator's environment allows it; an agent cannot unlock it.
+* Both checks guard the Paca tools, not the machine. An agent with a shell can commit a pipeline change itself and `git_push` does not re-check it, copy another repository's files into this checkout, or change `origin`. Scripts that a pipeline calls (`Makefile`, `package.json`, …) are not covered. The control that holds is on the Git platform: do not give the credential permission to change workflows, and protect the default branch.
 * Approving and merging are separate permissions that no role template grants.
 * A change request from a fork is flagged in the prompt: the agent cannot push to it and is told to review and comment only.
 

@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "Người dùng này không còn tồn tại.",
 				"forbidden": "Bạn không có quyền xóa người dùng này.",
+				"lastFullAccess": "Đây là người dùng cuối cùng có toàn quyền truy cập nên không thể xóa. Trước tiên hãy cấp toàn quyền cho người dùng khác.",
 				"internalError": "Đã xảy ra lỗi. Vui lòng thử lại.",
 				"generic": "Đã xảy ra lỗi."
 			}
@@ -305,6 +306,14 @@
 			"agentsWrite": {
 				"label": "Quản lý tác nhân",
 				"description": "Tạo, sửa và xóa các tác nhân AI cấp không gian làm việc"
+			},
+			"conversationsRead": {
+				"label": "Xem trò chuyện chung",
+				"description": "Xem trang Hội thoại và các cuộc trò chuyện của chính mình với agent toàn cục, ngoài mọi dự án. Cuộc trò chuyện trong dự án do vai trò của dự án quyết định"
+			},
+			"conversationsWrite": {
+				"label": "Dùng trò chuyện chung",
+				"description": "Trò chuyện với agent toàn cục ngoài mọi dự án: bắt đầu, trả lời, dừng, đổi tên và xóa các cuộc trò chuyện của chính mình. Cũng cần quyền Xem trò chuyện chung"
 			},
 			"pluginsRead": {
 				"label": "Xem plugin",
@@ -518,7 +527,8 @@
 				"invalid": "Một số trường không hợp lệ. Hãy kiểm tra mã định danh, URL issuer, client ID và tên miền email.",
 				"saveFailed": "Không thể lưu nhà cung cấp. Vui lòng thử lại.",
 				"loadFailed": "Không thể tải danh sách nhà cung cấp SSO.",
-				"deleteFailed": "Không thể xóa nhà cung cấp. Vui lòng thử lại."
+				"deleteFailed": "Không thể xóa nhà cung cấp. Vui lòng thử lại.",
+				"secretReentry": "Hãy nhập lại client secret để đổi URL của nhà phát hành."
 			}
 		},
 		"nav": {

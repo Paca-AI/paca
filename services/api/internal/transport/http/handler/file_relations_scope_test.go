@@ -60,6 +60,10 @@ func (s *kindScoper) ListScope(_ context.Context, p iam.Principal, action, proje
 	return s.nodes[kind], nil
 }
 
+func (s *kindScoper) ListPlatformScope(ctx context.Context, p iam.Principal, action, kind string) (*iam.Node, error) {
+	return s.ListScope(ctx, p, action, "", kind)
+}
+
 func (s *kindScoper) ListScopes(_ context.Context, _ iam.Principal, _ string, _ []string, _ string) (map[string]*iam.Node, error) {
 	return nil, nil
 }

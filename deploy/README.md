@@ -100,6 +100,7 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | `PACA_HTTPS` | `yes`/`no`; ignored when `PACA_ADDRESS=localhost` | `yes` |
 | `GATEWAY_PORT` | Only used when serving plain HTTP | `80` |
 | `PUBLIC_URL` | Full public URL, no trailing slash | derived from the above |
+| `CORS_ORIGINS` | Comma-separated origins whose pages may open the live-update WebSocket with the session cookie, besides the host the request was sent to. Set it (in `.env`) when a proxy in front of Paca rewrites the `Host` header or the web app is served from another origin; `*` is not accepted | `PUBLIC_URL` |
 | `GIT_WEBHOOK_PUBLIC_URL` | Optional origin Git providers deliver webhooks to, when it differs from `PUBLIC_URL`. Existing hooks retain their URL: update each GitHub App's webhook URL or unlink and relink each repository, and remove any stale hooks | `PUBLIC_URL` |
 | `PASSKEY_RP_ID` | Optional WebAuthn relying-party ID for passkeys; override only to share passkeys across subdomains (use a parent domain of `PUBLIC_URL`'s host). Passkeys are off when `PUBLIC_URL` is unset, and changing this invalidates every registered passkey | host of `PUBLIC_URL` |
 | `PACA_WEB` | `bundled`/`external` | `bundled` |
@@ -229,6 +230,24 @@ workspace volume, so it survives restarts the same way its files do — no
 separate bastion-wide volume to lose. Leaving
 `SSH_BASTION_PORT_RANGE_START`/`_END` unset (the default) means no
 environment is ever assigned a port and nothing is ever published for it.
+
+**Limiting environments**: anyone with `environments:write` chooses a new
+environment's image and size, and gets a shell inside it. These bound that
+(set them in `.env`; existing environments are not re-checked):
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `ENVIRONMENT_ALLOWED_IMAGES` | Comma-separated custom images: `ghcr.io/my-org/*` (anything below the path), `ghcr.io/my-org/dev` (any tag or digest), or an exact reference such as `python:3.12`. The platform's default image is always allowed | empty: any image |
+| `ENVIRONMENT_MAX_CPU` | Largest CPU limit | `8` |
+| `ENVIRONMENT_MAX_MEMORY` | Largest memory limit | `16Gi` |
+| `ENVIRONMENT_MAX_DISK_GB` | Largest disk size in GB (enforced on Kubernetes only) | `100` |
+
+With the Docker backend, an environment can also use any image already on the
+host, so set `ENVIRONMENT_ALLOWED_IMAGES` if the host holds private ones. On
+Kubernetes, set the same values under
+`agentRunner.sandbox.environments` in the chart. The same applies to images a
+node has cached, and to pull secrets on the sandbox namespace's service
+account, which Kubernetes adds to any Pod that has none.
 
 **With port forwarding** (optional, off by default): lets a user expose
 any container port inside a running static environment (their own dev

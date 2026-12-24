@@ -68,9 +68,9 @@ var fileDocScopeColumns = scopeColumns{
 	"resource.id":   {scalar: "n.id"},
 	"doc.folder_id": {scalar: "(SELECT dx.folder_id FROM documents dx WHERE dx.id = n.id)"},
 	"doc.ancestor_folder_ids": {multi: `ARRAY(WITH RECURSIVE anc(id, parent_id) AS (
-			SELECT f.id, f.parent_id FROM doc_folders f WHERE f.id = (SELECT dx.folder_id FROM documents dx WHERE dx.id = n.id)
+			SELECT f.id, f.parent_id FROM ` + docFolderNodesSQL + ` f WHERE f.id = (SELECT dx.folder_id FROM documents dx WHERE dx.id = n.id)
 		  UNION
-			SELECT f.id, f.parent_id FROM doc_folders f JOIN anc a ON f.id = a.parent_id
+			SELECT f.id, f.parent_id FROM ` + docFolderNodesSQL + ` f JOIN anc a ON f.id = a.parent_id
 		) SELECT id::text FROM anc)`},
 }
 

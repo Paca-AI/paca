@@ -581,7 +581,8 @@
 				"allowedProjectsSelected_one": "{{count}} projeto selecionado",
 				"allowedProjectsSelected_many": "{{count}} projetos selecionados",
 				"allowedProjectsSelected_other": "{{count}} projetos selecionados",
-				"loadMoreProjects": "Carregar mais projetos"
+				"loadMoreProjects": "Carregar mais projetos",
+				"apiKeyReentry": "Mudar o provedor ou a URL base envia a chave para outro destino. Informe a chave de API novamente para salvar."
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} servidor configurado",
@@ -630,7 +631,8 @@
 					"addVariable": "Adicionar variável",
 					"keyTaken": "Este agente já tem uma variável de ambiente com essa chave.",
 					"keyReserved": "Essa chave é reservada para o próprio sandbox. Escolha outra.",
-					"addFailed": "Falha ao adicionar a variável de ambiente. Tente novamente."
+					"addFailed": "Falha ao adicionar a variável de ambiente. Tente novamente.",
+					"redirectsApiKey": "Esta variável muda para onde a chave de API armazenada é enviada. Defina-a antes de adicionar a chave ou use a URL base."
 				}
 			},
 			"skills": {
@@ -919,6 +921,8 @@
 			"cpuLimitInvalid": "A CPU deve ser de no mínimo 0,1 (100m).",
 			"memoryLimitInvalid": "A memória deve ser de no mínimo 256Mi.",
 			"diskLimitInvalid": "O disco deve ser um número inteiro positivo de GB.",
+			"imageNotAllowed": "Esta implantação permite apenas imagens de contêiner aprovadas.",
+			"resourceLimitExceeded": "A CPU, a memória ou o disco solicitados excedem o máximo permitido por esta implantação.",
 			"nameRequired": "Dê um nome ao ambiente.",
 			"createFailed": "Falha ao criar o ambiente. Tente novamente.",
 			"cancel": "Cancelar",
@@ -1600,7 +1604,8 @@
 			"saved": "Salvo ✓",
 			"noPermission": "Você não tem permissão para editar este projeto.",
 			"errors": {
-				"updateFailed": "Falha ao atualizar as configurações. Tente novamente."
+				"updateFailed": "Falha ao atualizar as configurações. Tente novamente.",
+				"apiKeyReentry": "Informe a chave de API novamente para mudar a URL base."
 			},
 			"notConfigured": {
 				"title": "O Jev ainda não foi configurado",
@@ -2420,7 +2425,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "Peça a um administrador do espaço de trabalho acesso ao chat global."
 			},
 			"empty": {
 				"title": "Nenhuma conversa ainda",

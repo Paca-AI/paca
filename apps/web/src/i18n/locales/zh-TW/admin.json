@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "此使用者已不存在。",
 				"forbidden": "您沒有權限刪除此使用者。",
+				"lastFullAccess": "這是最後一位擁有完整存取權限的使用者，因此無法刪除。請先將完整存取權限授予另一位使用者。",
 				"internalError": "發生錯誤，請再試一次。",
 				"generic": "發生錯誤。"
 			}
@@ -322,6 +323,14 @@
 			"agentsWrite": {
 				"label": "管理代理人",
 				"description": "建立、編輯和刪除工作區層級的 AI 代理人"
+			},
+			"conversationsRead": {
+				"label": "檢視全域聊天",
+				"description": "檢視對話頁面，以及自己在專案之外與全域代理人的聊天。專案中的對話由專案角色設定"
+			},
+			"conversationsWrite": {
+				"label": "使用全域聊天",
+				"description": "在專案之外與全域代理人聊天：發起、回覆、停止、重新命名和刪除自己的對話。另需「檢視全域聊天」權限"
 			},
 			"pluginsRead": {
 				"label": "讀取外掛",
@@ -518,7 +527,8 @@
 				"invalid": "部分欄位無效。請檢查 slug、簽發者 URL、用戶端 ID 與電子郵件網域。",
 				"saveFailed": "儲存提供者失敗。請再試一次。",
 				"loadFailed": "載入 SSO 提供者失敗。",
-				"deleteFailed": "刪除提供者失敗。請再試一次。"
+				"deleteFailed": "刪除提供者失敗。請再試一次。",
+				"secretReentry": "變更發行者 URL 時請重新輸入用戶端密鑰。"
 			}
 		},
 		"nav": {

@@ -47,6 +47,9 @@ export function DeleteUserDialog({
 					"users.deleteDialog.errors.userNotFound",
 				),
 				[ApiErrorCode.Forbidden]: t("users.deleteDialog.errors.forbidden"),
+				[ApiErrorCode.RoleLastFullAccess]: t(
+					"users.deleteDialog.errors.lastFullAccess",
+				),
 				[ApiErrorCode.InternalError]: t(
 					"users.deleteDialog.errors.internalError",
 				),

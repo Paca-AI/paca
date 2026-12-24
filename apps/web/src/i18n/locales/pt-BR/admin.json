@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "Este usuário não existe mais.",
 				"forbidden": "Você não tem permissão para excluir este usuário.",
+				"lastFullAccess": "Este é o último usuário com acesso total, por isso não pode ser excluído. Primeiro conceda acesso total a outro usuário.",
 				"internalError": "Algo deu errado. Tente novamente.",
 				"generic": "Algo deu errado."
 			}
@@ -305,6 +306,14 @@
 			"agentsWrite": {
 				"label": "Gerenciar agentes",
 				"description": "Criar, editar e excluir os agentes de IA do espaço de trabalho"
+			},
+			"conversationsRead": {
+				"label": "Ver o chat global",
+				"description": "Ver a página Conversas e os próprios chats com agentes globais, fora de qualquer projeto. As conversas de um projeto dependem das funções do projeto"
+			},
+			"conversationsWrite": {
+				"label": "Usar o chat global",
+				"description": "Conversar com agentes globais fora de qualquer projeto: iniciar, responder, interromper, renomear e excluir as próprias conversas. Também requer Ver o chat global"
 			},
 			"pluginsRead": {
 				"label": "Ver plugins",
@@ -518,7 +527,8 @@
 				"invalid": "Alguns campos são inválidos. Verifique o identificador, a URL do emissor, o ID do cliente e os domínios.",
 				"saveFailed": "Falha ao salvar o provedor. Tente novamente.",
 				"loadFailed": "Falha ao carregar os provedores SSO.",
-				"deleteFailed": "Falha ao excluir o provedor. Tente novamente."
+				"deleteFailed": "Falha ao excluir o provedor. Tente novamente.",
+				"secretReentry": "Informe o segredo do cliente novamente para mudar a URL do emissor."
 			}
 		},
 		"nav": {

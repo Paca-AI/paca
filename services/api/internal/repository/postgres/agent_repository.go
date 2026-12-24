@@ -388,7 +388,8 @@ func (r *AgentRepository) ListGlobalAgents(ctx context.Context, filter agentdom.
 	return r.listGlobalAgents(ctx, filter, cursorAfter, &limit)
 }
 
-// ListAllGlobalAgents returns every global-scope agent. Not exposed over the API.
+// ListAllGlobalAgents returns every global-scope agent within the caller's
+// scope, when one is attached to ctx. Not exposed over the API.
 func (r *AgentRepository) ListAllGlobalAgents(ctx context.Context) ([]*agentdom.Agent, error) {
 	agents, _, err := r.listGlobalAgents(ctx, agentdom.AgentFilter{}, nil, nil)
 	return agents, err
@@ -400,6 +401,18 @@ func (r *AgentRepository) listGlobalAgents(ctx context.Context, filter agentdom.
 		FROM ` + agentFrom + `
 		WHERE a.project_id IS NULL AND ac.deleted_at IS NULL`
 	sink := &argList{}
+	// As in listAgents. Auto mode and the chat picker attach the agents the
+	// caller may chat with.
+	clause, none, err := scopeSQL(ctx, "agent", agentScopeColumns, sink)
+	if err != nil {
+		return nil, false, err
+	}
+	if none {
+		return []*agentdom.Agent{}, false, nil
+	}
+	if clause != "" {
+		query += " AND " + clause
+	}
 	query += agentFilterSQL(filter, sink)
 	if limit != nil {
 		cur, err := agentCursorSQL(cursorAfter, sink)
@@ -639,8 +652,8 @@ func agentRow(a *agentdom.Agent) ([]any, error) {
 }
 
 // UpdateAgent patches the mutable fields of an existing agent.
-// When LLMAPIKeySecret is non-empty it is updated atomically with the rest of
-// the fields inside a single transaction so no partial update is possible.
+// The API keys are written in the same transaction as the rest of the fields,
+// so no partial update is possible; an empty key clears the stored one.
 func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) error {
 	rec, err := agentToRecord(a)
 	if err != nil {
@@ -678,19 +691,16 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			}
 			return err
 		}
-		if a.LLMAPIKeySecret != "" {
-			_, err = tx.ExecContext(ctx, `UPDATE agents SET llm_api_key_secret=$1 WHERE id=$2`, a.LLMAPIKeySecret, a.ID.String())
-			if err != nil {
-				return err
-			}
-		}
+		// Every read loads both keys, so writing them back is safe, and an empty
+		// one has to clear the stored key: the service lets the base URL or
+		// provider change on that basis (GHSA-q6g7-6rw4-r4ff HIGH-04).
+		//
 		// cli_login_verified_at is deliberately NOT touched by the general
 		// UpdateAgent path — only SetCLILoginVerifiedAt writes it, so an
 		// unrelated name/model edit never resets or backdates a previously
 		// verified login.
-		if a.CLIAPIKeySecret != "" {
-			_, err = tx.ExecContext(ctx, `UPDATE agents SET cli_api_key_secret=$1 WHERE id=$2`, a.CLIAPIKeySecret, a.ID.String())
-		}
+		_, err = tx.ExecContext(ctx, `UPDATE agents SET llm_api_key_secret=$1, cli_api_key_secret=$2 WHERE id=$3`,
+			a.LLMAPIKeySecret, a.CLIAPIKeySecret, a.ID.String())
 		return err
 	})
 }
@@ -1386,7 +1396,7 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 		b.args = append(b.args, in.ProjectID.String())
 		b.whereClauses = append(b.whereClauses, "project_id = "+p)
 		// The caller's IAM scope narrows the query itself, ahead of the cursor
-		// and LIMIT. (Global chat has no project and no scope.)
+		// and LIMIT.
 		clause, none, err := scopeSQL(ctx, "conversation", conversationScopeColumns, b)
 		if err != nil {
 			return nil, false, err
@@ -1399,6 +1409,18 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 		}
 	} else if in.GlobalOnly {
 		b.whereClauses = append(b.whereClauses, "project_id IS NULL")
+		// A global chat is authorized on its agent ("agent/<id>"), so the scope
+		// attached for agents applies to the agent of each conversation.
+		clause, none, err := scopeSQL(ctx, "agent", globalConversationAgentScopeColumns, b)
+		if err != nil {
+			return nil, false, err
+		}
+		if none {
+			return []*agentdom.AgentConversation{}, false, nil
+		}
+		if clause != "" {
+			b.whereClauses = append(b.whereClauses, clause)
+		}
 	}
 	if in.ActorAccountID != nil {
 		p := b.placeholder()

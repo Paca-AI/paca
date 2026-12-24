@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "该用户已不存在。",
 				"forbidden": "您没有权限删除该用户。",
+				"lastFullAccess": "这是最后一个拥有完全访问权限的用户，因此无法删除。请先将完全访问权限授予另一个用户。",
 				"internalError": "出现错误，请重试。",
 				"generic": "出现错误。"
 			}
@@ -305,6 +306,14 @@
 			"agentsWrite": {
 				"label": "管理智能体",
 				"description": "创建、编辑和删除工作区级别的 AI 智能体"
+			},
+			"conversationsRead": {
+				"label": "查看全局聊天",
+				"description": "查看对话页面以及自己在项目之外与全局智能体的聊天。项目中的对话由项目角色设置"
+			},
+			"conversationsWrite": {
+				"label": "使用全局聊天",
+				"description": "在项目之外与全局智能体聊天：发起、回复、停止、重命名和删除自己的对话。还需要“查看全局聊天”权限"
 			},
 			"pluginsRead": {
 				"label": "查看插件",
@@ -518,7 +527,8 @@
 				"invalid": "部分字段无效。请检查标识符、Issuer URL、客户端 ID 和邮箱域名。",
 				"saveFailed": "保存提供商失败，请重试。",
 				"loadFailed": "加载 SSO 提供商失败。",
-				"deleteFailed": "删除提供商失败，请重试。"
+				"deleteFailed": "删除提供商失败，请重试。",
+				"secretReentry": "更改颁发者 URL 时请重新输入客户端密钥。"
 			}
 		},
 		"nav": {

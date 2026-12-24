@@ -126,9 +126,15 @@ END $sandbox$`, s.role))
 }
 
 // rejectExecutableObjects drops whatever the sandbox role created that would
-// later run with the application's rights rather than the role's: triggers and
-// expressions run as whoever writes the row, views and rules as their owner,
-// who is the application again after close(). It returns an error naming them.
+// later run with the application's rights rather than the role's: triggers,
+// policies and expressions run as whoever touches the row, views, rules and
+// statistics as their owner, who is the application again after close(). It
+// returns an error naming them.
+//
+// Every catalog column holding an expression (type pg_node_tree) is either
+// checked here or cannot hold one that matters: routine bodies go with their
+// routine, partition keys and generated columns must be immutable, partition
+// bounds are stored as constants, and publications need a database privilege.
 func (s *migrationSandbox) rejectExecutableObjects(ctx context.Context) error {
 	rows, err := s.admin.QueryContext(ctx, `
 		SELECT 'ROUTINE ' || p.oid::regprocedure FROM pg_proc p WHERE p.proowner = $1::regrole
@@ -138,7 +144,22 @@ func (s *migrationSandbox) rejectExecutableObjects(ctx context.Context) error {
 		UNION ALL
 		SELECT 'RULE ' || quote_ident(r.rulename) || ' ON ' || c.oid::regclass
 			FROM pg_rewrite r JOIN pg_class c ON c.oid = r.ev_class
-			WHERE c.relowner = $1::regrole AND c.relkind IN ('r', 'p')`, s.role)
+			WHERE c.relowner = $1::regrole AND c.relkind IN ('r', 'p')
+		UNION ALL
+		-- Even without a forbidden name: a policy's subqueries are checked for
+		-- privileges only when the application runs them.
+		SELECT 'POLICY ' || quote_ident(p.polname) || ' ON ' || c.oid::regclass
+			FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+			WHERE c.relowner = $1::regrole
+		UNION ALL
+		-- Built-in trigger functions need no CREATE FUNCTION. A partition's copy
+		-- of a trigger goes with its parent.
+		SELECT 'TRIGGER ' || quote_ident(g.tgname) || ' ON ' || c.oid::regclass
+			FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid
+			WHERE c.relowner = $1::regrole AND NOT g.tgisinternal AND g.tgparentid = 0
+		UNION ALL
+		-- Another name for a function, hiding it from the guard on plugin queries.
+		SELECT 'OPERATOR ' || o.oid::regoperator FROM pg_operator o WHERE o.oprowner = $1::regrole`, s.role)
 	if err != nil {
 		return err
 	}
@@ -152,8 +173,8 @@ func (s *migrationSandbox) rejectExecutableObjects(ctx context.Context) error {
 		}
 	}
 
-	// Defaults, constraints and indexes may call server functions that only
-	// the application's role is allowed to execute.
+	// Defaults, constraints, indexes and statistics may call functions that
+	// change the application's session or need its rights.
 	rows, err = s.admin.QueryContext(ctx, `
 		SELECT format('ALTER TABLE %s ALTER COLUMN %I DROP DEFAULT', c.oid::regclass, a.attname),
 		       pg_get_expr(d.adbin, d.adrelid)
@@ -170,7 +191,14 @@ func (s *migrationSandbox) rejectExecutableObjects(ctx context.Context) error {
 			WHERE COALESCE(c.relowner, t.typowner) = $1::regrole
 		UNION ALL
 		SELECT 'DROP INDEX ' || i.indexrelid::regclass, pg_get_indexdef(i.indexrelid)
-			FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid WHERE c.relowner = $1::regrole`, s.role)
+			FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid WHERE c.relowner = $1::regrole
+		UNION ALL
+		SELECT format('ALTER DOMAIN %s DROP DEFAULT', t.oid::regtype), pg_get_expr(t.typdefaultbin, 0)
+			FROM pg_type t WHERE t.typowner = $1::regrole AND t.typdefaultbin IS NOT NULL
+		UNION ALL
+		SELECT format('DROP STATISTICS %I.%I', n.nspname, x.stxname), pg_get_statisticsobjdef(x.oid)
+			FROM pg_statistic_ext x JOIN pg_namespace n ON n.oid = x.stxnamespace
+			WHERE x.stxowner = $1::regrole`, s.role)
 	if err != nil {
 		return err
 	}
@@ -196,7 +224,7 @@ func (s *migrationSandbox) rejectExecutableObjects(ctx context.Context) error {
 	}
 
 	if len(found) > 0 {
-		return fmt.Errorf("migrations may not create functions, triggers, views or rules, or call server functions; removed: %s", strings.Join(found, ", "))
+		return fmt.Errorf("migrations may not create functions, operators, triggers, policies, views or rules, or call server functions; removed: %s", strings.Join(found, ", "))
 	}
 	return nil
 }

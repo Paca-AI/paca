@@ -169,7 +169,7 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `GET` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:read` | Get a user profile by ID. |
 | `PATCH` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:write` | Update a user's `full_name` or `email`. A `role` in the body is rejected with `400`; change roles with `PUT .../roles`. A request that sends `email` also needs the caller to hold, or be able to assign, every role the user holds (`403` otherwise). |
 | `PATCH` | `/api/v1/admin/users/:userId/password` | Access token (fresh) + `users:write` | Admin password reset. Sets `must_change_password = true`. The caller must also hold, or be able to assign, every role the user holds (`403` otherwise). |
-| `DELETE` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:delete` | Soft-delete a user account. |
+| `DELETE` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:delete` | Soft-delete a user account. The id must be a user's (`404 USER_NOT_FOUND` for an agent, a service account or an unknown or already deleted id). Deleting the last user with full access answers `409 ROLE_LAST_FULL_ACCESS`. |
 | `GET` | `/api/v1/admin/roles` | Access token (fresh) + `roles:read` | List platform roles with their policy documents. Exactly one carries `is_default = true`. |
 | `POST` | `/api/v1/admin/roles` | Access token (fresh) + `roles:write` | Create a platform role from a policy document. Root-equivalent: see [authorization](../architecture/authorization.md). |
 | `GET` | `/api/v1/admin/roles/:roleId` | Access token (fresh) + `roles:read` | Get a platform role. |
@@ -182,6 +182,17 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `PUT` | `/api/v1/admin/agents/:agentId/roles` | Access token (fresh) + `agents:write` + `roles:assign` | Replace a global agent's roles with `role_ids`. The only route that sets them. Root-equivalent. |
 | `GET` | `/api/v1/roles/actions`, `/api/v1/roles/attribute-schema` | Access token (fresh) | Action catalogue and condition-attribute schema for the role editor. |
 | `POST` | `/api/v1/roles/validate`, `/api/v1/roles/simulate` | Access token (fresh); `simulate` naming a `principal` also needs `roles:read` | Validate a policy; evaluate a request against it. |
+| `GET` | `/api/v1/agents` | Access token (fresh) | List the global agents, with only what is needed to pick one. Needs no permission. `chattable=true` lists only the agents the caller may chat with (`conversations:write`). |
+| `POST` | `/api/v1/agents/resolve-auto` | Access token (fresh) + `conversations:write` | Pick a global agent for a message, among those the caller may chat with. |
+| `GET` | `/api/v1/agents/:agentId/chat-sessions` | Access token (fresh) + `conversations:read` on the agent | List the caller's chat sessions with a global agent. |
+| `POST` | `/api/v1/agents/:agentId/chat-sessions` | Access token (fresh) + `conversations:write` on the agent | Start a chat with a global agent. |
+| `POST` | `/api/v1/agents/chat-sessions/:sessionId/messages` | Access token (fresh) + `conversations:write` on the session's agent | Send a message in one of the caller's global chat sessions. |
+| `GET` | `/api/v1/agents/conversations` | Access token (fresh) + `conversations:read` | List the caller's own global conversations, limited to the agents they may read conversations on. |
+| `GET` | `/api/v1/agents/conversations/:conversationId`, `.../events` | Access token (fresh) + `conversations:read` on its agent | Read one of the caller's global conversations. |
+| `POST` | `/api/v1/agents/conversations/:conversationId/heartbeat` | Access token (fresh) + `conversations:read` on its agent | Keep an open global conversation from going idle. |
+| `POST` | `/api/v1/agents/conversations/:conversationId/stop`, `.../pause`, `.../messages` | Access token (fresh) + `conversations:write` on its agent | Control, or send a message to, one of the caller's global conversations. |
+| `PATCH`, `DELETE` | `/api/v1/agents/conversations/:conversationId` | Access token (fresh) + `conversations:write` on its agent | Rename or delete one of the caller's global conversations. |
+| `GET` | `/api/v1/projects/workspace-stats` | Access token (fresh) | Workspace counts: `open_task_count` and `ai_agent_count` cover the tasks and agents the caller may read in the projects they can see (an agent in several projects counts once); `team_member_count` is every user. |
 | `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. |
 | `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. An optional `settings` object is validated as on update; see [Project settings](#project-settings). |
 | `GET` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:read` | Get project details. |
@@ -1873,6 +1884,8 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `BAD_REQUEST` | 400 | Malformed or invalid request body. |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | The request body has a content type the endpoint does not accept (the OAuth consent decision accepts only `application/json`). |
 | `INTERNAL_ERROR` | 500 | Unexpected server error. |
+
+Deleting a locked document, or trashing or purging a folder that holds one, needs the same account or `docs:lock`; without it the route answers a plain `403 FORBIDDEN`.
 
 ### Project settings
 

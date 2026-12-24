@@ -187,6 +187,7 @@ export function getWorkspaceTools(): Tool[] {
 			name: "git_push",
 			description:
 				"Push the current branch (or branchName) to the repository's remote. " +
+				"The checkout must be of that repository (its origin). " +
 				"Never force-pushes and refuses the repository's default branch — " +
 				"push a feature branch and open a pull/merge request. Credentials " +
 				"are handled for you; you never see or need a token.",

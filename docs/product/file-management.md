@@ -13,6 +13,7 @@ Status: implemented — migration `000093`, the API, IAM, the trash purge worker
 
 - The `files` table and the S3 `storage.Client` (presigned PUT/GET, multipart from 5 MiB) hold every upload: user uploads, task attachments, doc images and annotation screenshots.
 - A task's attachments are the files of its folder (`Task attachments/<KEY-n>`). Storage key is `tasks/<taskId>/<fileId>/<name>`.
+- **Upload size limit: 5 GiB per file** (`attachmentdom.MaxUploadSize`), the same for the file manager, task attachments, document files and annotation screenshots. A larger declared `file_size` is refused at initiation with `413 FILE_TOO_LARGE`, before a row or a multipart upload is created. Uploads are split into 5 MiB parts, so the limit also bounds how many part URLs one request can ask for (1,024); the storage client additionally refuses anything over S3's 10,000 parts. Avatars and logos are limited to 5 MiB.
 - Doc folders (`doc_folders`) are a separate, docs-only tree and are left alone.
 - IAM is resource-based: gates in the router (`require.Project(action)`, `require.Global(action)`), actions in `iam/actions.go`, roots in `PlatformRootFor`, default roles in `bootstrap/defaultroles/policies`.
 

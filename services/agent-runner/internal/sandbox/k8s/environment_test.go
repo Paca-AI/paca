@@ -714,8 +714,8 @@ func TestBuildEnvironmentDeployment_AddsDindSidecarWhenDockerEnabled(t *testing.
 	for _, ev := range dep.Spec.Template.Spec.Containers[0].Env {
 		gotEnv[ev.Name] = ev.Value
 	}
-	if gotEnv["DOCKER_HOST"] != "tcp://localhost:2375" {
-		t.Errorf("container env[DOCKER_HOST] = %q, want tcp://localhost:2375 when DockerEnabled", gotEnv["DOCKER_HOST"])
+	if gotEnv["DOCKER_HOST"] != "tcp://127.0.0.1:2375" {
+		t.Errorf("container env[DOCKER_HOST] = %q, want tcp://127.0.0.1:2375 when DockerEnabled", gotEnv["DOCKER_HOST"])
 	}
 }
 

@@ -14,10 +14,14 @@ export interface BackendManifest {
 	eventSubscriptions?: string[];
 }
 
+/** Translations of one manifest text, keyed by locale code ("hu", "pt-BR"). */
+export type Translations = Record<string, string>;
+
 export interface ExtensionPointRegistration {
 	point: string;
 	component: string;
 	label?: string;
+	labels?: Translations;
 	order?: number;
 	/** See `PluginNavItem.requiredPermission` — same semantics, applied to an embedded registration instead of a full page. */
 	requiredPermission?: string;
@@ -34,6 +38,7 @@ export interface PluginNavItem {
 	scope: "project" | "admin" | "app";
 	slug: string;
 	label: string;
+	labels?: Translations;
 	component: string;
 	icon?: string;
 	/**
@@ -75,7 +80,9 @@ export interface PluginManifest {
 export interface PluginCustomPermission {
 	key: string;
 	label: string;
+	labels?: Translations;
 	description?: string;
+	descriptions?: Translations;
 	/** Which role editor this permission appears in; "both" lists it in the
 	 *  project and the global one. Defaults to "project". */
 	scope?: "project" | "global" | "both";

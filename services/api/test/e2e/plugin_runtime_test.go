@@ -267,10 +267,16 @@ func (p *pluginRuntimeE2EEnv) doRawBody(t *testing.T, method, path, token string
 // runtime, mirroring what happens for a real deployment after a restart.
 func (p *pluginRuntimeE2EEnv) installAndLoad(t *testing.T, token, pluginName string, routes []map[string]any, enabled bool) string {
 	t.Helper()
+	return p.installAndLoadWASM(t, token, pluginName, buildEchoPluginFixture(t), routes, enabled)
+}
 
-	wasmBytes, err := os.ReadFile(buildEchoPluginFixture(t))
+// installAndLoadWASM is installAndLoad for a fixture other than echoplugin.
+func (p *pluginRuntimeE2EEnv) installAndLoadWASM(t *testing.T, token, pluginName, wasmPath string, routes []map[string]any, enabled bool) string {
+	t.Helper()
+
+	wasmBytes, err := os.ReadFile(wasmPath)
 	if err != nil {
-		t.Fatalf("read echoplugin fixture: %v", err)
+		t.Fatalf("read plugin fixture: %v", err)
 	}
 	pluginDir := filepath.Join(p.wasmDir, pluginName)
 	if err := os.MkdirAll(pluginDir, 0o755); err != nil {

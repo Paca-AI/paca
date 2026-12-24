@@ -182,6 +182,45 @@ func TestConditionLeaf_Evaluate_CustomFieldNumberCompareTakesText(t *testing.T) 
 	}
 }
 
+// The task page stores a date custom field as "2026-11-24T00:00:00Z" and the
+// condition editor saves the date as typed, so both forms name the same day.
+func TestConditionLeaf_Evaluate_CustomFieldDate(t *testing.T) {
+	today := time.Now().UTC()
+	day := func(offset int) string {
+		return today.AddDate(0, 0, offset).Format(time.DateOnly) + "T00:00:00Z"
+	}
+	for _, c := range []struct {
+		stored any
+		op     Operator
+		value  any
+		want   bool
+	}{
+		{"2026-11-24T00:00:00Z", OpLessThan, "2026-12-25", true},
+		{"2026-11-24T00:00:00Z", OpLessThan, "2026-11-24", false},
+		{"2026-11-24T00:00:00Z", OpGreaterThan, "2026-11-23", true},
+		{"2026-11-24T00:00:00Z", OpGreaterThan, "2026-12-25", false},
+		{"2026-11-24T00:00:00Z", OpLessThan, "2026-12-25T00:00:00Z", true},
+		{"2026-11-24", OpLessThan, "2026-12-25T00:00:00Z", true},
+		{"2026-11-24T00:00:00Z", OpEquals, "2026-11-24", true},
+		{"2026-11-24T00:00:00Z", OpEquals, "2026-11-25", false},
+		{"2026-11-24T00:00:00Z", OpNotEquals, "2026-11-24", false},
+		{"2026-11-24T00:00:00Z", OpNotEquals, "2026-11-25", true},
+		{day(-1), OpLessThan, "now", true},
+		{day(1), OpLessThan, "now", false},
+		{day(1), OpGreaterThan, "now", true},
+		{day(1), OpLessThan, "now+3d", true},
+		{"2026-11-24T00:00:00Z", OpLessThan, "soon", false},
+		{"v2", OpLessThan, "2026-12-25", false},
+		{nil, OpLessThan, "2026-12-25", false},
+	} {
+		task := &taskdom.Task{CustomFields: map[string]any{"review": c.stored}}
+		l := &ConditionLeaf{Field: FieldCustomField, FieldKey: "review", Operator: c.op, Value: c.value}
+		if got := l.Evaluate(task, nil); got != c.want {
+			t.Errorf("review=%v %s %v: got %v, want %v", c.stored, c.op, c.value, got, c.want)
+		}
+	}
+}
+
 // Dates travel over the wire as RFC 3339 strings everywhere else in this
 // API (see compareTimePtr's doc comment) — the automation config panel's
 // start_date/due_date pickers must send that shape, not a bare

@@ -580,7 +580,8 @@
 				"restrictProjectsHint": "開啟後，此代理人只能加入所選的專案，且只能在這些專案中執行。",
 				"allowedProjectsSelected_one": "已選取 {{count}} 個專案",
 				"allowedProjectsSelected_other": "已選取 {{count}} 個專案",
-				"loadMoreProjects": "載入更多專案"
+				"loadMoreProjects": "載入更多專案",
+				"apiKeyReentry": "變更供應商或基礎 URL 會將金鑰傳送到其他位址。請重新輸入 API 金鑰後再儲存。"
 			},
 			"mcp": {
 				"serverCount_one": "已設定 {{count}} 個伺服器",
@@ -629,7 +630,8 @@
 					"addVariable": "新增變數",
 					"keyTaken": "此代理人已有使用該鍵的環境變數。",
 					"keyReserved": "該名稱已保留給沙箱本身使用，請改用其他名稱。",
-					"addFailed": "新增環境變數失敗，請再試一次。"
+					"addFailed": "新增環境變數失敗，請再試一次。",
+					"redirectsApiKey": "此變數會改變已儲存的 API 金鑰的傳送位址。請在新增金鑰之前設定，或改用基礎 URL。"
 				}
 			},
 			"skills": {
@@ -918,6 +920,8 @@
 			"cpuLimitInvalid": "CPU 至少必須為 0.1（100m）。",
 			"memoryLimitInvalid": "記憶體至少必須為 256Mi。",
 			"diskLimitInvalid": "磁碟必須為正整數的 GB 數。",
+			"imageNotAllowed": "此部署僅允許使用經核准的容器映像。",
+			"resourceLimitExceeded": "要求的 CPU、記憶體或磁碟超過了此部署允許的上限。",
 			"nameRequired": "請為環境命名。",
 			"createFailed": "環境建立失敗，請再試一次。",
 			"cancel": "取消",
@@ -1599,7 +1603,8 @@
 			"saved": "已儲存 ✓",
 			"noPermission": "您沒有權限編輯此專案。",
 			"errors": {
-				"updateFailed": "更新設定失敗。請再試一次。"
+				"updateFailed": "更新設定失敗。請再試一次。",
+				"apiKeyReentry": "變更基礎 URL 時請重新輸入 API 金鑰。"
 			},
 			"notConfigured": {
 				"title": "Jev 尚未設定",
@@ -2419,7 +2424,8 @@
 		"list": {
 			"noPermission": {
 				"title": "您沒有檢視對話的權限",
-				"description": "請要求專案管理員授予您 conversations.read 權限。"
+				"description": "請要求專案管理員授予您 conversations.read 權限。",
+				"globalDescription": "請聯絡工作區管理員，授予您全域聊天的存取權限。"
 			},
 			"empty": {
 				"title": "尚無對話",

@@ -74,8 +74,9 @@ type ConversationHandler struct {
 	listScoper ListScoper
 }
 
-// WithConversationListScoper limits the project's conversation list to the
-// conversations the caller may read, inside the query (see scopedContext).
+// WithConversationListScoper limits the project and global conversation lists
+// to the conversations the caller may read, inside the query (see
+// scopedContext and platformScopedContext).
 func (h *ConversationHandler) WithConversationListScoper(s ListScoper) *ConversationHandler {
 	h.listScoper = s
 	return h
@@ -227,8 +228,9 @@ func (h *ConversationHandler) ListConversations(w http.ResponseWriter, r *http.R
 }
 
 // ListGlobalConversations handles GET /agents/conversations. Returns only
-// the caller's own global-chat conversations — see
-// agentdom.Service.ListGlobalConversations.
+// the caller's own global-chat conversations (see
+// agentdom.Service.ListGlobalConversations), and of those the ones with an
+// agent the caller may read conversations on.
 func (h *ConversationHandler) ListGlobalConversations(w http.ResponseWriter, r *http.Request) {
 	accountID, err := callerAccountID(r)
 	if err != nil {
@@ -241,7 +243,13 @@ func (h *ConversationHandler) ListGlobalConversations(w http.ResponseWriter, r *
 		return
 	}
 
-	convs, hasMore, err := h.svc.ListGlobalConversations(r.Context(), accountID, filter, pageSize)
+	// A global chat is authorized on its agent, so that is what scopes the list.
+	ctx, err := platformScopedContext(r, h.listScoper, iam.ActionConversationsRead, "agent")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convs, hasMore, err := h.svc.ListGlobalConversations(ctx, accountID, filter, pageSize)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -829,7 +837,7 @@ func (h *ConversationHandler) SendGlobalConversationMessage(w http.ResponseWrite
 	}
 	var req dto.SendMessageRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid request body"))
 		return
 	}
 	if err := agentdom.ValidateContextItems(req.ContextItems); err != nil {

@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "This user no longer exists.",
 				"forbidden": "You don't have permission to delete this user.",
+				"lastFullAccess": "This is the last user with full access, so they can't be deleted. Give another user full access first.",
 				"internalError": "Something went wrong. Please try again.",
 				"generic": "Something went wrong."
 			}
@@ -322,6 +323,14 @@
 			"agentsWrite": {
 				"label": "Manage Agents",
 				"description": "Create, edit and delete workspace-level AI agents"
+			},
+			"conversationsRead": {
+				"label": "View Global Chat",
+				"description": "See the Conversations page and one's own chats with global agents, outside any project. Conversations in a project are set by the project's roles"
+			},
+			"conversationsWrite": {
+				"label": "Use Global Chat",
+				"description": "Chat with global agents outside any project: start, reply to, stop, rename and delete one's own conversations. Needs View Global Chat too"
 			},
 			"pluginsRead": {
 				"label": "Read Plugins",
@@ -518,7 +527,8 @@
 				"invalid": "Some fields are invalid. Check the slug, issuer URL, client ID and email domains.",
 				"saveFailed": "Failed to save the provider. Please try again.",
 				"loadFailed": "Failed to load SSO providers.",
-				"deleteFailed": "Failed to delete the provider. Please try again."
+				"deleteFailed": "Failed to delete the provider. Please try again.",
+				"secretReentry": "Enter the client secret again to change the issuer URL."
 			}
 		},
 		"nav": {

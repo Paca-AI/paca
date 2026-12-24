@@ -18,7 +18,7 @@ Paca controls who can do what with **roles**. A role is a JSON *policy*: a list 
 - **Role names mean nothing.** Only the policy counts. Edits apply on the next request.
 - **A project member with no role sees nothing** in the project.
 
-Built-in roles: platform roles `SUPER_ADMIN` (everything), `ADMIN` (everything except managing users and workspace roles: full access to every project, global agents, plugins, workspace settings, git identities, general files and initiatives; reads users, roles and service accounts; cannot change SSO or login security) and `USER` (the default every new account starts with). Every new project gets the project roles `Admin`, `Editor`, `Analyst` and `Viewer`. `Analyst` is meant for PM / business-analyst agents: it reads the project and its code (`git:read`), writes docs and chats, and writes tasks only while they are in a refinement-category status and have no assignee or sprint, so it can draft work but cannot push code, hand a draft to anyone, or move it out of Refinement. Auto-assign skips drafts until they leave Refinement (see [PM / business analyst agent](../ai-agent/pm-agent.md)). Built-in roles marked *system* can be edited like any other role (by anyone allowed to write roles) but cannot be deleted; Paca creates them if missing and resets them to the shipped policy on every restart, so an edit does not last: put a custom policy in a role with another name. A project's Roles page lists the project's own roles plus the workspace roles already attached to someone inside that project.
+Built-in roles: platform roles `SUPER_ADMIN` (everything), `ADMIN` (everything except managing users and workspace roles: full access to every project, global agents, plugins, workspace settings, git identities, general files and initiatives; reads users, roles and service accounts; cannot change SSO or login security) and `USER` (the default every new account starts with: reads the workspace lists and chats with global agents). Every new project gets the project roles `Admin`, `Editor`, `Analyst` and `Viewer`. `Analyst` is meant for PM / business-analyst agents: it reads the project and its code (`git:read`), writes docs and chats, and writes tasks only while they are in a refinement-category status and have no assignee or sprint, so it can draft work but cannot push code, hand a draft to anyone, or move it out of Refinement. Auto-assign skips drafts until they leave Refinement (see [PM / business analyst agent](../ai-agent/pm-agent.md)). Built-in roles marked *system* can be edited like any other role (by anyone allowed to write roles) but cannot be deleted; Paca creates them if missing and resets them to the shipped policy on every restart, so an edit does not last: put a custom policy in a role with another name. A project's Roles page lists the project's own roles plus the workspace roles already attached to someone inside that project.
 
 ## Policy reference
 
@@ -66,7 +66,7 @@ Unknown fields are rejected.
 | `sprints` `views` `docs` `workflows` | `read` `write` | Sprints, views, documents, automations |
 | `annotations` | `read` `write` `resolve` | Page annotations |
 | `agents` | `read` `write` | Agent configuration |
-| `conversations` | `read` `write` | Agent chats |
+| `conversations` | `read` `write` | Agent chats: in a project on `project/<id>/...`, with global agents on `agent/*` |
 | `environments` | `read` `write` `connect` | Environments; `connect` is an interactive shell/SSH key |
 | `settings` | `write` | Workspace settings |
 | `settings.sso` | `write` | SSO providers |
@@ -74,7 +74,7 @@ Unknown fields are rejected.
 | `plugins` | `read` `write` | Plugins |
 | _plugin namespace_ | defined by each plugin | See [Plugin actions](#plugin-actions) |
 
-`roles:write`, `roles:assign`, `settings.sso:write` and `settings.security:write` are **root-equivalent**: whoever holds one can give themselves everything. Grant them only to people you would trust as `SUPER_ADMIN`. The exception is `roles:assign` when you scope it with resources to specific roles: see [Let people assign roles](#let-people-assign-roles-rolesassign). The live list is always `GET /roles/actions`, which is also what the JSON editor autocompletes.
+`roles:write`, `roles:assign`, `settings.sso:write` and `settings.security:write` are **root-equivalent**: whoever holds one can give themselves everything. Grant them only to people you would trust as `SUPER_ADMIN`. Limiting `roles:write` to certain roles does not help, because an editable role can be rewritten to grant everything. The exception is `roles:assign` when you scope it with resources to specific roles: see [Let people assign roles](#let-people-assign-roles-rolesassign). The live list is always `GET /roles/actions`, which is also what the JSON editor autocompletes.
 
 ### Resources
 
@@ -165,7 +165,7 @@ The dialog tells you why ("It has a Deny statement.", and so on) and nothing is 
 
 `roles:assign` works like AWS IAM `iam:PassRole`. The **resource** of the statement says *which roles* the holder may attach or detach, and nothing else about the role is checked: you do not need to hold the permissions the role grants. Every role a request adds or removes must be allowed; roles that stay as they are need no permission. The project `Admin` role (`*` on `project/<id>/*`) can therefore assign any role inside its project. Because the grant can hand out anything it names, `roles:assign` on `*` is root-equivalent: scope it.
 
-Saving a role (create, edit, or make it the default) needs only `roles:write`; like assigning, it does not check that you hold what the role grants, so `roles:write` is root-equivalent: give it only to people you would trust with full access. A project's own role must name only that project (else `422 ROLE_POLICY_INVALID`). You cannot remove the last platform-wide full-access (`*` on `*`) assignment: the change fails with *This would leave nobody with full access.*
+Saving a role (create, edit, or make it the default) needs only `roles:write`; like assigning, it does not check that you hold what the role grants, so `roles:write` is root-equivalent: give it only to people you would trust with full access. A project's own role must name only that project (else `422 ROLE_POLICY_INVALID`), so `roles:write` on a project's roles gives full control of that project and nothing outside it. You cannot remove the last platform-wide full-access (`*` on `*`) assignment, nor delete the last user who holds one: the change fails with *This would leave nobody with full access.*
 
 New users and new global agents get the **default role**. Administration, Global Roles, "Set as default role" changes which role it is; the default role cannot be deleted.
 
@@ -314,6 +314,42 @@ The agent disappears from their agent list and its chats and configuration are r
 ```
 
 The old *restricted access* setting is **not migrated** on upgrade: a restricted agent or environment is open until the roles that grant access carry such a `Deny` (the old grant lists remain in the `agent_access_grants` and `environment_access_grants` tables until a later migration drops them). The built-in `SUPER_ADMIN` allows everything and cannot be restricted this way. Environments work the same way, see [Deny production environments](#deny-production-environments).
+
+### Keep external users out of global chat
+
+Chatting with a global agent outside any project needs `conversations:read` and `conversations:write` on `agent/*`. The built-in `USER` role has both. Permissions add up across roles, so a second role cannot take them away: people who should not chat must not hold `USER` at all.
+
+1. Create a workspace role without those actions, for example `External`:
+
+   ```json
+   {
+     "version": "2026-10-01",
+     "statements": [
+       { "sid": "ReadUsers", "effect": "Allow", "actions": ["users:read"], "resources": ["user", "user/*"] }
+     ]
+   }
+   ```
+
+2. On each external user, **replace** `USER` with it (Administration, Users, change role). Check that none of their other workspace roles allows the actions.
+3. New accounts get the default role, which is `USER`. Replace it on every external account you create. If most new accounts are external, make `External` the default role and give `USER` to your own people instead. New global agents start with the default role too.
+
+Do not edit `USER` itself: it is reset on every restart. Project chats are separate: they follow the user's roles in each project. External users can still see the names of the global agents, because the list for adding one to a project is open to every signed-in user.
+
+To allow some global agents only, allow `agent/*` and deny the others in the same role:
+
+```json
+{
+  "version": "2026-10-01",
+  "statements": [
+    { "sid": "ChatWithGlobalAgents", "effect": "Allow", "actions": ["conversations:read", "conversations:write"], "resources": ["agent", "agent/*"] },
+    { "sid": "NotTheOpsBot", "effect": "Deny", "actions": ["conversations:*"], "resources": ["agent/AGENT_ID"] }
+  ]
+}
+```
+
+`GET /api/v1/agents?chattable=true` then lists only the agents that person may chat with. Without the parameter it lists every global agent.
+
+A role that allows only `agent/AGENT_ID` is not enough: the chat list and Auto mode need the action on `agent/*`.
 
 ### Keep agents out of drafts
 
@@ -539,6 +575,6 @@ In the Advanced editor, **Simulate** asks "would this request be allowed?" for a
 | `403` saving a role | You lack `roles:write` on the role's scope (platform roles, or the project's roles). What the role grants is not checked. |
 | `422 ROLE_POLICY_INVALID` saving a project role | The policy names a resource outside the project. |
 | `403` assigning (or removing) a role | You need `roles:assign` on that role's resource (`role/<id>`, or `project/<projectId>/role/<id>` inside a project) for every role the request adds or removes. Adding a project member additionally needs `project.members:write`, and creating a project agent `agents:write`. |
-| `409 ROLE_LAST_FULL_ACCESS` | The change would remove the last platform-wide full-access assignment. Attach another full-access role first. |
+| `409 ROLE_LAST_FULL_ACCESS` | The change would remove the last platform-wide full-access assignment, or delete the last user holding one. Give another user a full-access role first. |
 | A member sees an empty project | They have no role attached in that project, or none of their roles allows anything there. |
 | A `Deny` does not seem to apply | Another of their roles allows the same thing. A `Deny` limits only the role it is in, so put it in every role that grants the access. |

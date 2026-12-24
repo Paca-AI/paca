@@ -11,8 +11,9 @@ import {
 
 /** Resolves agent ids to agents without loading the whole agent list. With a
  *  projectId it looks agents up among those visible in that project; with
- *  null, among the global agents anyone may chat with. The latter carry no
- *  configuration, so entries are typed as what both lookups return. */
+ *  null, among all global agents — also those the caller may not chat with,
+ *  whose earlier conversations still need a name and avatar. The latter carry
+ *  no configuration, so entries are typed as what both lookups return. */
 export class AgentDirectory extends IdDirectory<ChattableAgent> {
 	constructor(projectId: string | null) {
 		super(

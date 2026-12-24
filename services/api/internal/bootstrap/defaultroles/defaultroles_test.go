@@ -187,8 +187,21 @@ func TestPlatformRoles(t *testing.T) {
 	}
 
 	user := parse(t, byName[defaultroles.User])
-	if got, want := actionsOf(user), []string{"users:read"}; !slices.Equal(got, want) {
+	if got, want := actionsOf(user), []string{"conversations:read", "conversations:write", "users:read"}; !slices.Equal(got, want) {
 		t.Errorf("USER actions = %v, want %v", got, want)
+	}
+	// Global chat only: a statement of its own, on exactly the resources the
+	// role editor's checkboxes and migration 000115 use.
+	for _, s := range user.Statements {
+		if slices.Contains(s.Actions, "conversations:read") &&
+			(len(s.Actions) != 2 || !slices.Equal(s.Resources, []string{"agent", "agent/*"})) {
+			t.Errorf("USER chat statement = %+v", s)
+		}
+	}
+	for _, a := range []string{"conversations:read", "conversations:write"} {
+		if !allows(user, a, "agent/"+uuid.NewString()) || allows(user, a, pid+"/agent/"+uuid.NewString()) {
+			t.Errorf("USER must allow %s on global agents and on no project's", a)
+		}
 	}
 	if !byName[defaultroles.User].Default {
 		t.Error("USER must be the default role")

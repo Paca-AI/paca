@@ -44,14 +44,18 @@ type guards struct {
 	taskNumbers httpmw.TaskNumberLookup
 	// conversations resolves a conversation addressed by id alone to where it lives.
 	conversations httpmw.ConversationLookup
+	// chatSessions resolves a global chat session addressed by id alone to its agent.
+	chatSessions httpmw.ChatSessionLookup
 	// fileAreas tells which file manager nodes are in the Documentation subtree.
 	fileAreas httpmw.FileAreaLookup
+	// docTrees reads what an operation on a documentation folder reaches.
+	docTrees httpmw.DocTreeLookup
 }
 
 func newGuards(deps Deps) guards {
 	return guards{
 		iam: deps.IAM, agentEnvs: deps.AgentEnvironments, agentScopes: deps.AgentScopes,
-		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, fileAreas: deps.FileAreas,
+		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, chatSessions: deps.ChatSessions, fileAreas: deps.FileAreas, docTrees: deps.DocTrees,
 	}
 }
 
@@ -81,11 +85,14 @@ const (
 	resView         = "project/{projectId}/view/{viewId}"
 	resWorkflow     = "project/{projectId}/workflow/{automationId}"
 	resConversation = "project/{projectId}/conversation/{conversationId}"
-	// resConversationByID: the agent API addresses a conversation by id alone,
-	// so its project (or, for a global chat, its agent) comes from the
-	// conversation itself.
+	// resConversationByID: the agent API and the global chat routes address a
+	// conversation by id alone, so its project (or, for a global chat, its
+	// agent) comes from the conversation itself.
 	resConversationByID = "project/{its project}/conversation/{conversationId}, or agent/{its agent} for a global chat"
-	resAnnotation       = "project/{projectId}/annotation/{annotationId}"
+	// resGlobalChatSession: a message to a global chat session names the
+	// session only, so its agent comes from the session itself.
+	resGlobalChatSession = "agent/{its agent} of the global chat session {sessionId}"
+	resAnnotation        = "project/{projectId}/annotation/{annotationId}"
 
 	// Request-attribute gates (see TaskCreate/TaskChange/DocCreate/DocChange):
 	// they authorize the attribute values a request body sets.
@@ -98,6 +105,9 @@ const (
 	// resFileDocsArea: a file manager request that touches the Documentation
 	// subtree also needs the docs action on the project.
 	resFileDocsArea = "project/{projectId} (docs action) when the node the request names is in Documentation"
+	// resDocTree: an operation on a documentation folder (or a document a
+	// folder operation could reach) is authorized on everything in it.
+	resDocTree = "every document and folder in the documentation node the request acts on"
 	// resViewReorderItems: a view reorder names its views in the body, and
 	// each one is authorized individually.
 	resViewReorderItems = "views named in view_ids of a view reorder"
@@ -269,6 +279,13 @@ func (g guards) FileDocs(action iam.Action, targets ...httpmw.FileTarget) func(h
 	return markGate(resFileDocsArea, httpmw.RequireFileDocsArea(g.iam, g.fileAreas, action, "projectId", targets...))
 }
 
+// DocTree authorizes op on the documentation folder or document the URL
+// parameter names, and on everything in it (see RequireDocTree). Declare it
+// after the route's action gate.
+func (g guards) DocTree(op httpmw.DocTreeOp, nodeParam string) func(http.Handler) http.Handler {
+	return markGate(resDocTree, httpmw.RequireDocTree(g.iam, g.docTrees, op, "projectId", nodeParam))
+}
+
 // DocChange authorizes an update of one document: moving it to another folder
 // needs the document allowed both where it is and where it goes.
 func (g guards) DocChange() func(http.Handler) http.Handler {
@@ -277,10 +294,19 @@ func (g guards) DocChange() func(http.Handler) http.Handler {
 }
 
 // ConversationByID requires the actions on the conversation the URL names by
-// id alone (the agent API): the conversation is looked up to find its project,
-// then authorized as project/<P>/conversation/<C> like the human routes.
+// id alone (the agent API and global chat): the conversation is looked up to
+// find where it lives, then authorized as project/<P>/conversation/<C> like the
+// project routes, or as agent/<A> for a global chat. A missing one is checked on
+// agent/*, so a caller who holds the actions there gets the handler's 404.
 func (g guards) ConversationByID(idParam string, actions ...iam.Action) func(http.Handler) http.Handler {
 	return markGate(resConversationByID, g.actions(httpmw.ConversationResource(g.conversations, idParam), actions))
+}
+
+// GlobalChatSession requires the actions on the agent of the global chat session
+// the URL names by id alone. A missing session, or a project's, is checked on
+// agent/*, so a caller who holds the actions there gets the handler's 404.
+func (g guards) GlobalChatSession(idParam string, actions ...iam.Action) func(http.Handler) http.Handler {
+	return markGate(resGlobalChatSession, g.actions(httpmw.GlobalChatSessionResource(g.chatSessions, idParam), actions))
 }
 
 // TaskByNumber is ProjectEntity for the route that addresses a task by its
