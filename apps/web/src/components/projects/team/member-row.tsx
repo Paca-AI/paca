@@ -1,4 +1,5 @@
 import { MoreHorizontal, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { HighlightMatch } from "@/components/shared/highlight-match";
@@ -12,12 +13,35 @@ import {
 import type { ProjectMember } from "@/lib/project-api";
 import { memberAvatar } from "@/lib/provider-logos";
 import type { Role } from "@/lib/role-api";
+import { cn } from "@/lib/utils";
 import { DescriptionChip } from "./description-chip";
 import { RoleChip } from "./member-role-control";
 
 /** The roles a member holds, as one label. */
 function memberRoleNames(member: ProjectMember): string {
 	return member.roles.map((r) => r.name).join(", ");
+}
+
+/** A short remark next to a member's name. */
+export function MemberTag({
+	tone = "muted",
+	children,
+}: {
+	tone?: "muted" | "warning";
+	children: ReactNode;
+}) {
+	return (
+		<span
+			className={cn(
+				"shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none",
+				tone === "warning"
+					? "bg-warning/10 text-warning"
+					: "bg-muted text-muted-foreground",
+			)}
+		>
+			{children}
+		</span>
+	);
 }
 
 // ── Member Row ─────────────────────────────────────────────────────────────────
@@ -60,14 +84,10 @@ export function MemberRow({
 						<HighlightMatch text={display} query={highlight} />
 					</span>
 					{isBot ? (
-						<span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">
-							{t("team.memberRow.agentBadge")}
-						</span>
+						<MemberTag>{t("team.memberRow.agentBadge")}</MemberTag>
 					) : null}
 					{isServiceAccount ? (
-						<span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">
-							{t("team.memberRow.serviceAccountBadge")}
-						</span>
+						<MemberTag>{t("team.memberRow.serviceAccountBadge")}</MemberTag>
 					) : null}
 				</p>
 				{isServiceAccount ? null : (

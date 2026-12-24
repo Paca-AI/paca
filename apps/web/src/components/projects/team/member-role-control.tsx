@@ -6,11 +6,11 @@ import { projectPermissionBadgeClass } from "@/components/projects/roles/utils";
 import { enrichRoles } from "@/components/shared/role-badge";
 import { RoleChangeDialog } from "@/components/shared/role-change-dialog";
 import { RoleChangeTrigger } from "@/components/shared/role-change-trigger";
-import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { invalidateMemberDirectory } from "@/lib/member-directory";
 import { type ProjectMember, projectMembersKey } from "@/lib/project-api";
 import { memberAvatar } from "@/lib/provider-logos";
 import { type Role, replaceMemberRoles } from "@/lib/role-api";
+import { memberRolesErrorKey } from "./member-errors";
 
 // ── Member role control (badges + a button that opens a dialog) ──────────────
 //
@@ -78,21 +78,11 @@ function MemberRoleDialog({
 		mutationFn: (roleIds: string[]) =>
 			replaceMemberRoles(projectId, member.id, roleIds),
 		onError: (err: unknown) => {
-			const code = getApiErrorCode(err);
 			void queryClient.invalidateQueries({
 				queryKey: projectMembersKey(projectId),
 			});
 			invalidateMemberDirectory(projectId);
-			setError(
-				code === ApiErrorCode.ProjectMemberNotFound
-					? t("team.roleChip.errors.memberNotFound")
-					: code === ApiErrorCode.Forbidden
-						? t("team.roleChip.errors.roleForbidden")
-						: code === ApiErrorCode.RoleNotAttachable ||
-								code === ApiErrorCode.RoleNotFound
-							? t("team.roleChip.errors.roleNotFound")
-							: t("team.roleChip.errors.changeFailed"),
-			);
+			setError(t(memberRolesErrorKey(err) as never));
 		},
 		// Close once the list has the new roles, so the badges never flash the
 		// old ones behind a closing dialog.
