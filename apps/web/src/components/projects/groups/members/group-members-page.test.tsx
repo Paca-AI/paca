@@ -117,7 +117,9 @@ function answer(url: string, params: Record<string, string> = {}): unknown {
 		case "/admin/roles":
 			return page(
 				api.roles.filter(
-					(r) => !params.ids || params.ids.split(",").includes(r.id),
+					(r) =>
+						(!params.ids || params.ids.split(",").includes(r.id)) &&
+						r.name.toLowerCase().includes((params.search ?? "").toLowerCase()),
 				),
 			);
 		case "/admin/users/cursor":
@@ -497,6 +499,24 @@ describe("adding a member", () => {
 		expect(await dialog.findByText("Triage Bot")).toBeInTheDocument();
 	});
 
+	it("keeps showing a picked role after a search for another one", async () => {
+		const { user, dialog } = await openDialog();
+		await toggleRole(/Viewer/);
+		await user.type(
+			await screen.findByRole("combobox", { name: "Search roles" }),
+			"delivery",
+		);
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("option", { name: "Viewer" }),
+			).not.toBeInTheDocument(),
+		);
+		await toggleRole(/Delivery editor/);
+		expect(
+			dialog.getByRole("combobox", { name: /role/i, hidden: true }),
+		).toHaveTextContent(/Viewer.*Delivery editor/);
+	});
+
 	it("submits once, and stays open until it is done", async () => {
 		const settle = holdPut();
 		const { user, dialog, submit } = await openDialog();
@@ -589,6 +609,28 @@ describe("changing the roles of a member", () => {
 			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
 		);
 		expect(rows()[0]).not.toHaveTextContent("Delivery editor");
+	});
+
+	it("keeps showing what is added after a search for another role", async () => {
+		const user = await openDialog();
+		await toggleRole(/Viewer/);
+		await user.type(
+			screen.getByRole("combobox", { name: "Search roles" }),
+			"delivery",
+		);
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("option", { name: "Viewer" }),
+			).not.toBeInTheDocument(),
+		);
+		expect(screen.getByText(/Adding/).parentElement).toHaveTextContent(
+			"Viewer",
+		);
+		// Also after a pick from the new list.
+		await toggleRole(/Delivery editor/);
+		expect(screen.getByText(/Adding/).parentElement).toHaveTextContent(
+			"Viewer",
+		);
 	});
 
 	it("keeps the last role: leaving the group is its own action", async () => {
