@@ -18,7 +18,7 @@ export function MemberPicker({ selection }: { selection: MemberSelection }) {
 				onValueChange={(m) => selection.onModeChange(m as AddMemberMode)}
 			>
 				<TabsList
-					className={`grid h-auto w-full ${canInviteServiceAccounts ? "grid-cols-3" : "grid-cols-2"}`}
+					className={`grid h-auto w-full max-sm:[&_svg]:hidden ${canInviteServiceAccounts ? "grid-cols-3" : "grid-cols-2"}`}
 				>
 					<TabsTrigger value="user" className="py-1.5 text-xs">
 						<UserRound />
