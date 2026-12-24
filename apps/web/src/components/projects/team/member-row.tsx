@@ -79,8 +79,8 @@ export function MemberRow({
 		<div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border/50 bg-card px-4 py-3 transition-colors hover:bg-muted/30">
 			<EntityAvatar {...memberAvatar(member)} size="lg" className="size-9" />
 			<div className="min-w-0 flex-1 basis-40">
-				<p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-					<span className="truncate">
+				<p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-medium">
+					<span className="min-w-0 break-words">
 						<HighlightMatch text={display} query={highlight} />
 					</span>
 					{isBot ? (
@@ -104,7 +104,7 @@ export function MemberRow({
 					{canAssignRoles ? (
 						<RoleChip member={member} projectId={projectId} roles={roles} />
 					) : (
-						<RoleBadgeList roles={memberRoles} max={3} />
+						<RoleBadgeList roles={memberRoles} max={3} fullNameOnPhone />
 					)}
 				</div>
 				{canManage ? (
