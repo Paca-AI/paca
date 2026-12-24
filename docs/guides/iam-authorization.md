@@ -135,6 +135,8 @@ Examples:
 
 **Using an agent is different from configuring it.** Anyone who may chat with an agent can ask it to do whatever its own roles allow, including things they cannot do themselves. Give agents narrow roles, and limit who may use a powerful one with [a `Deny` or a resource-scoped role](roles-and-policies.md#restrict-an-agent).
 
+**Writing an automation lends the system's authority.** An automation is not checked against anyone's roles when it runs. Whoever holds `workflows:write` can have it change tasks and sprints, start any agent in the project and send HTTP requests from the server, including things their own roles do not allow or explicitly deny. Grant it as carefully as the access it opens, and leave it out of restricted roles. See [what `workflows:write` lets someone do](../architecture/automation-workflows.md#what-workflowswrite-lets-someone-do).
+
 ## Actions reference
 
 `domain:verb`. `*` matches every action and `domain:*` every action of a domain; no other wildcard form exists. An action that is not in the registry is rejected when a role is saved. The live list is `GET /roles/actions`.
