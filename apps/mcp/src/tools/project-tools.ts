@@ -2,7 +2,11 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { PacaAPIClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
-import { formatList, formatProject } from "../utils/index.js";
+import {
+	formatList,
+	formatProject,
+	formatProjectGroup,
+} from "../utils/index.js";
 
 const GetProjectSchema = z.object({
 	projectId: z.string(),
@@ -11,6 +15,12 @@ const GetProjectSchema = z.object({
 const CreateProjectSchema = z.object({
 	name: z.string(),
 	description: z.string().optional(),
+	project_group_id: z.string().optional(),
+});
+
+const MoveProjectToGroupSchema = z.object({
+	projectId: z.string(),
+	project_group_id: z.string().nullable(),
 });
 
 const UpdateProjectSchema = z.object({
@@ -69,6 +79,11 @@ export function getProjectTools(): Tool[] {
 						type: "string",
 						description: "The description of the project",
 					},
+					project_group_id: {
+						type: "string",
+						description:
+							"The UUID of the project group to create the project in. Use list_project_groups to get it. Omit to create the project without a group.",
+					},
 				},
 				required: ["name"],
 			},
@@ -109,6 +124,36 @@ export function getProjectTools(): Tool[] {
 					},
 				},
 				required: ["projectId"],
+			},
+		},
+		{
+			name: "list_project_groups",
+			description:
+				"List the project groups visible to the authenticated user, ordered by name, with the number of projects the user can see in each and what the user may do on it.",
+			inputSchema: {
+				type: "object",
+				properties: {},
+			},
+		},
+		{
+			name: "move_project_to_group",
+			description:
+				"Move a project into a project group, or remove it from its group. A project is in at most one group.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project (e.g., '550e8400-e29b-41d4-a716-446655440000'). Use list_projects to get the project ID. Do NOT use the project name.",
+					},
+					project_group_id: {
+						type: ["string", "null"],
+						description:
+							"The UUID of the target project group (use list_project_groups to get it), or null to remove the project from its group.",
+					},
+				},
+				required: ["projectId", "project_group_id"],
 			},
 		},
 	];
@@ -155,8 +200,13 @@ export async function handleProjectTool(
 		}
 
 		case "create_project": {
-			const { name, description } = CreateProjectSchema.parse(args);
-			const project = await client.createProject({ name, description });
+			const { name, description, project_group_id } =
+				CreateProjectSchema.parse(args);
+			const project = await client.createProject({
+				name,
+				description,
+				project_group_id,
+			});
 			return {
 				content: [
 					{
@@ -191,6 +241,35 @@ export async function handleProjectTool(
 					{
 						type: "text",
 						text: `Project ${projectId} deleted successfully`,
+					},
+				],
+			};
+		}
+
+		case "list_project_groups": {
+			const groups = await client.listProjectGroups();
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Project groups:\n\n${formatList(groups, formatProjectGroup)}`,
+					},
+				],
+			};
+		}
+
+		case "move_project_to_group": {
+			const { projectId, project_group_id } =
+				MoveProjectToGroupSchema.parse(args);
+			const project = await client.moveProjectToGroup(
+				projectId,
+				project_group_id,
+			);
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Project moved successfully:\n\n${formatProject(project)}`,
 					},
 				],
 			};

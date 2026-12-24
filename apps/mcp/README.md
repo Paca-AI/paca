@@ -291,12 +291,14 @@ A tree can be a single comparison or a group. Use `and` or `or` with at least tw
 
 Groups evaluate left to right and stop as soon as the result is known. The first matching branch wins, with `else` as the fallback. Run history records one `matched_handle` for the condition node. In the canvas, use **Add group** on an existing comparison, select **AND** or **OR**, and use **NOT** to negate a comparison or a group.
 
-### 📁 Project Management (6 tools)
+### 📁 Project Management (8 tools)
 - `list_projects` - List accessible projects (paged)
 - `get_project` - Get details of a specific project
-- `create_project` - Create a new project
+- `create_project` - Create a new project, optionally in a project group (`project_group_id`)
 - `update_project` - Update an existing project
 - `delete_project` - Delete a project
+- `list_project_groups` - List the visible project groups, by name, with their project counts
+- `move_project_to_group` - Move a project into a group, or remove it from its group (`project_group_id: null`)
 - `list_project_activities` - List what changed across a project (newest first, one page per call), filtered by entity type, actor, origin, activity type, time or text
 
 ### Initiatives (3 tools)

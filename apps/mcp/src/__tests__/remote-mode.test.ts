@@ -18,6 +18,8 @@ const REVIEWED_REMOTE_SAFE = new Set([
 	"create_project",
 	"update_project",
 	"delete_project",
+	"list_project_groups",
+	"move_project_to_group",
 	"list_project_activities",
 	"list_initiatives",
 	"get_initiative",
