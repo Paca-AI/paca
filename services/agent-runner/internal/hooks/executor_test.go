@@ -102,6 +102,9 @@ func TestHookTimeoutIsCapped(t *testing.T) {
 	if got := (Hook{TimeoutSeconds: 999}).Timeout(); got != MaxTimeout {
 		t.Fatalf("timeout = %s", got)
 	}
+	if got := (Hook{TimeoutSeconds: int(^uint(0) >> 1)}).Timeout(); got != MaxTimeout {
+		t.Fatalf("overflow timeout = %s", got)
+	}
 	if got := (Hook{}).Timeout(); got != DefaultTimeout {
 		t.Fatalf("default timeout = %s", got)
 	}

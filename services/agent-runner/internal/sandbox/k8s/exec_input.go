@@ -24,6 +24,9 @@ func (m *Manager) ExecWithInput(ctx context.Context, containerID, workdir string
 }
 
 func (m *Manager) streamExecWithWorkdir(ctx context.Context, podName, container, workdir string, cmd []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if workdir == "" {
+		return m.streamExec(ctx, podName, container, cmd, stdin, stdout, stderr)
+	}
 	wrapped := append([]string{"sh", "-c", `cd -- "$1" && shift && exec "$@"`, "sh", workdir}, cmd...)
 	return m.streamExec(ctx, podName, container, wrapped, stdin, stdout, stderr)
 }
