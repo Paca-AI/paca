@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
+import { isAllowedRemoteEntryUrl } from "./plugins/remote-entry-url";
 
 // ── Shapes ────────────────────────────────────────────────────────────────────
 
@@ -254,6 +255,12 @@ export function buildRegistryMap(
 		const ext = plugin.manifest.frontend?.extensionPoints;
 		const remoteEntryUrl = plugin.manifest.frontend?.remoteEntryUrl;
 		if (!ext || !remoteEntryUrl) continue;
+		if (!isAllowedRemoteEntryUrl(remoteEntryUrl)) {
+			console.warn(
+				`Plugin ${plugin.name}: not loading its frontend, remoteEntryUrl is not allowed: ${remoteEntryUrl}`,
+			);
+			continue;
+		}
 		const settingsByPoint = new Map(
 			(plugin.extension_settings ?? []).map((s) => [s.extension_point, s]),
 		);

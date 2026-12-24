@@ -469,6 +469,8 @@ A redirect to a listed host must meet the same conditions; redirects to other ho
 
 ## Security Considerations
 
+- **Route responses are never active content.** They share the app's origin, so the host adds `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'` and `X-Content-Type-Options: nosniff` to every response, serves JavaScript content types as `text/plain`, and drops a plugin's own CSP, `Service-Worker-Allowed` and `Clear-Site-Data` headers. JSON and file downloads work as before; an HTML response renders without scripts, styles or images. Ship UI in the frontend bundle instead.
+
 - WASM modules have **no filesystem access** (wazero's WASI filesystem is not mounted).
 - WASM modules have **no raw network access**; all external communication must go through host functions.
 - All DB host functions enforce **project-scope isolation** — a plugin enabled for project A cannot query project B data.

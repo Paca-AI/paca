@@ -23,7 +23,7 @@ At application startup the host fetches the list of enabled plugins from the API
 interface InstalledPlugin {
   id: string;               // e.g. "com.paca.bdd"
   version: string;          // semver
-  remoteEntryUrl: string;   // CDN URL to remoteEntry.js
+  remoteEntryUrl: string;   // /plugins/<id>/… or an https:// CDN URL
   extensionPoints: ExtensionPointRegistration[];
   config: Record<string, unknown>; // plugin-defined public config
 }
@@ -36,6 +36,14 @@ interface ExtensionPointRegistration {
   scope?: string;           // e.g. a projectId for project-scoped points
 }
 ```
+
+`remoteEntryUrl` is executed in the signed-in app, so only these are accepted, both by the API at install and by the host before it loads the bundle:
+
+- a path under `/plugins/` (where the gateway serves installed bundles);
+- an `https://` URL; or
+- an `http://localhost` URL, for a dev server, when Paca is also opened on `localhost`.
+
+Other paths on Paca's own origin, such as `/api/v1/plugins/…`, are refused, as are `data:`, `blob:` and protocol-relative URLs.
 
 The host builds an **Extension Point Registry** — a `Map<ExtensionPointId, ExtensionPointRegistration[]>` — and makes it available to all host components via a React context (`PluginRegistryContext`).
 

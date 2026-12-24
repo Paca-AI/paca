@@ -714,6 +714,9 @@ func (h *PluginHandler) UpdateExtensionSetting(w http.ResponseWriter, r *http.Re
 // /api/v1/plugins/:pluginId/* and dispatches it to the
 // matching plugin's HandleRequest WASM export.
 func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
+	// Set before anything can write, so no response from this route lacks them.
+	setPluginResponseSecurityHeaders(w)
+
 	if h.runtime == nil {
 		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "plugin runtime not available"))
 		return
@@ -963,7 +966,7 @@ func (h *PluginHandler) ProxyRequest(w http.ResponseWriter, r *http.Request) {
 
 	writePluginResponseHeaders(w, pluginResp.Headers)
 
-	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Type", inertContentType(contentType))
 	w.WriteHeader(statusCode)
 	_, _ = w.Write(pluginResp.Body)
 }
@@ -1183,6 +1186,33 @@ func sanitizePluginRequestHeaders(raw http.Header, stripAuthorization bool, tm *
 	return headers
 }
 
+// pluginResponseCSP gives a plugin response an opaque origin with no scripts and
+// no subresources. A plugin picks its own Content-Type and body but is served
+// from the app's origin, so a browser that opens one as a page must not run it
+// with the user's session.
+const pluginResponseCSP = "sandbox; default-src 'none'; frame-ancestors 'none'"
+
+func setPluginResponseSecurityHeaders(w http.ResponseWriter) {
+	w.Header().Set("Content-Security-Policy", pluginResponseCSP)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+}
+
+// inertContentType turns a script type into text/plain. CSP sandboxes documents
+// only; with nosniff, this is what stops a plugin response from being run by a
+// <script>, an import() or a worker.
+func inertContentType(contentType string) string {
+	mediaType, _, _ := strings.Cut(contentType, ";")
+	mediaType = strings.ToLower(mediaType)
+	// Matches every JavaScript MIME type browsers execute (text/javascript,
+	// application/x-ecmascript, text/jscript, text/livescript, ...).
+	for _, script := range []string{"javascript", "ecmascript", "jscript", "livescript"} {
+		if strings.Contains(mediaType, script) {
+			return "text/plain; charset=utf-8"
+		}
+	}
+	return contentType
+}
+
 // writePluginResponseHeaders copies safe plugin-supplied response headers onto
 // w, blocking headers that can plant cookies on the API origin, overwrite host
 // CORS or security policy, or interfere with HTTP framing.
@@ -1199,6 +1229,9 @@ func writePluginResponseHeaders(w http.ResponseWriter, headers map[string]string
 			"content-security-policy",
 			"content-security-policy-report-only",
 			"x-frame-options",
+			"x-content-type-options",
+			"service-worker-allowed",
+			"clear-site-data",
 			"www-authenticate",
 			"proxy-authenticate",
 			"content-length",

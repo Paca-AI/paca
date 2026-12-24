@@ -395,7 +395,7 @@ If you want your plugin's functionality to be accessible to AI clients (Claude, 
 }
 ```
 
-> During local development you can use `"http://localhost:5174/mcp.js"` and serve it with `vite --config vite.mcp.config.ts`.
+> During local development you can use `"http://localhost:5174/mcp.js"` and serve it with `vite --config vite.mcp.config.ts`, with Paca itself on `localhost`. See [allowed URLs](mcp-plugin-system.md#allowed-urls).
 
 ### Install the SDK
 

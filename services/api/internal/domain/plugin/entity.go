@@ -168,6 +168,9 @@ func (m PluginManifest) Validate() error {
 	if err := m.validateRequiredPermissions(); err != nil {
 		return err
 	}
+	if err := m.validateRemoteEntries(); err != nil {
+		return err
+	}
 	if m.Skills != nil {
 		if err := m.Skills.validate(); err != nil {
 			return err
