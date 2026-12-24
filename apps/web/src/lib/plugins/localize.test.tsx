@@ -38,7 +38,7 @@ function plugin(translations?: Translations): Plugin {
 			displayName: "Sample",
 			version: "1.0.0",
 			frontend: {
-				remoteEntryUrl: "/remoteEntry.js",
+				remoteEntryUrl: "/plugins/com.example/remoteEntry.js",
 				extensionPoints: [
 					{ point: "project.page", component: "Page", ...text },
 					{ point: "view", component: "TimeView", ...text },
@@ -110,7 +110,7 @@ describe("localizePlugins", () => {
 	it("still falls back to the component name of a registration without a label", () => {
 		const sample = plugin();
 		sample.manifest.frontend = {
-			remoteEntryUrl: "/remoteEntry.js",
+			remoteEntryUrl: "/plugins/com.example/remoteEntry.js",
 			extensionPoints: [
 				{ point: "view", component: "TimeView", labels: { hu: "Idő" } },
 			],
