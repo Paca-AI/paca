@@ -46,6 +46,7 @@ type commandExitError int
 func (e commandExitError) Error() string { return fmt.Sprintf("exit status %d", int(e)) }
 func (e commandExitError) ExitCode() int { return int(e) }
 
+// Run executes the adapted hook command.
 func (f CommandRunnerFunc) Run(ctx context.Context, command, workdir string, stdin io.Reader, stdout, stderr io.Writer) error {
 	return f(ctx, command, workdir, stdin, stdout, stderr)
 }
