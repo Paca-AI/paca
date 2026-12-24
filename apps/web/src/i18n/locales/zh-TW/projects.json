@@ -3287,7 +3287,8 @@
 			"asRole": "以 {{role}} 身分",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "從「{{name}}」重新命名",
-			"member": "針對 {{name}}"
+			"member": "針對 {{name}}",
+			"viaGroup": "透過專案所屬的群組"
 		},
 		"projectFields": {
 			"name": "名稱",
@@ -3295,7 +3296,8 @@
 			"task_id_prefix": "任務 ID 前綴",
 			"is_public": "可見度",
 			"settings": "設定",
-			"jev_config": "Jev 設定"
+			"jev_config": "Jev 設定",
+			"project_group": "專案群組"
 		},
 		"types": {
 			"sprint_created": "建立了 Sprint",
@@ -3410,7 +3412,16 @@
 			"label": "移至群組",
 			"failed": "無法移動專案",
 			"forbidden": "您需要有權指派此專案中的所有角色，並有權在該群組中建立專案。",
-			"notAllowed": "您無法移動此專案。需要有權編輯該專案並指派其角色。"
+			"notAllowed": "您無法移動此專案。需要有權編輯該專案並指派其角色。",
+			"confirm": {
+				"title": "要將「{{name}}」移至「{{group}}」嗎？",
+				"titleOut": "要將「{{name}}」移出群組嗎？",
+				"gain": "新群組的成員將取得此專案的存取權限，並使用他們在群組中的角色。",
+				"lose": "目前群組的成員將失去透過該群組取得的存取權限。",
+				"directRoles": "直接在此專案中指派的角色維持不變。",
+				"submit": "移動專案",
+				"submitOut": "移出群組"
+			}
 		},
 		"members": "成員",
 		"membersPage": {

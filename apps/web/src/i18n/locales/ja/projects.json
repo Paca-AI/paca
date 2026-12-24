@@ -3285,7 +3285,8 @@
 			"asRole": "ロール: {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "旧名「{{name}}」",
-			"member": "対象: {{name}}"
+			"member": "対象: {{name}}",
+			"viaGroup": "プロジェクトのグループ経由"
 		},
 		"projectFields": {
 			"name": "名前",
@@ -3293,7 +3294,8 @@
 			"task_id_prefix": "タスクIDプレフィックス",
 			"is_public": "公開設定",
 			"settings": "設定",
-			"jev_config": "Jev の設定"
+			"jev_config": "Jev の設定",
+			"project_group": "プロジェクトグループ"
 		},
 		"types": {
 			"sprint_created": "スプリントを作成:",
@@ -3408,7 +3410,16 @@
 			"label": "グループに移動",
 			"failed": "プロジェクトを移動できませんでした",
 			"forbidden": "このプロジェクトのすべてのロールを割り当てる権限と、グループにプロジェクトを作成する権限が必要です。",
-			"notAllowed": "このプロジェクトは移動できません。編集する権限と、ロールを割り当てる権限が必要です。"
+			"notAllowed": "このプロジェクトは移動できません。編集する権限と、ロールを割り当てる権限が必要です。",
+			"confirm": {
+				"title": "「{{name}}」を「{{group}}」に移動しますか？",
+				"titleOut": "「{{name}}」をグループから外しますか？",
+				"gain": "新しいグループのメンバーは、グループでのロールでこのプロジェクトにアクセスできるようになります。",
+				"lose": "現在のグループのメンバーは、そのグループ経由のアクセス権を失います。",
+				"directRoles": "このプロジェクトで直接割り当てられたロールは変わりません。",
+				"submit": "プロジェクトを移動",
+				"submitOut": "グループから外す"
+			}
 		},
 		"members": "メンバー",
 		"membersPage": {

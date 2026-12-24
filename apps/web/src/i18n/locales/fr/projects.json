@@ -3288,7 +3288,8 @@
 			"asRole": "en tant que {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "anciennement « {{name}} »",
-			"member": "pour {{name}}"
+			"member": "pour {{name}}",
+			"viaGroup": "via le groupe du projet"
 		},
 		"projectFields": {
 			"name": "Nom",
@@ -3296,7 +3297,8 @@
 			"task_id_prefix": "Préfixe d'ID de tâche",
 			"is_public": "Visibilité",
 			"settings": "Paramètres",
-			"jev_config": "Configuration de Jev"
+			"jev_config": "Configuration de Jev",
+			"project_group": "Groupe de projets"
 		},
 		"types": {
 			"sprint_created": "a créé le sprint",
@@ -3411,7 +3413,16 @@
 			"label": "Déplacer vers un groupe",
 			"failed": "Impossible de déplacer le projet",
 			"forbidden": "Vous devez pouvoir attribuer tous les rôles de ce projet et créer des projets dans le groupe.",
-			"notAllowed": "Vous ne pouvez pas déplacer ce projet. Il faut pouvoir le modifier et attribuer ses rôles."
+			"notAllowed": "Vous ne pouvez pas déplacer ce projet. Il faut pouvoir le modifier et attribuer ses rôles.",
+			"confirm": {
+				"title": "Déplacer « {{name}} » vers « {{group}} » ?",
+				"titleOut": "Sortir « {{name}} » de son groupe ?",
+				"gain": "Les membres du nouveau groupe obtiennent l’accès à ce projet, avec les rôles qu’ils ont dans le groupe.",
+				"lose": "Les membres du groupe actuel perdent l’accès qu’ils ont via ce groupe.",
+				"directRoles": "Les rôles attribués directement dans ce projet ne changent pas.",
+				"submit": "Déplacer le projet",
+				"submitOut": "Sortir du groupe"
+			}
 		},
 		"members": "Membres",
 		"membersPage": {

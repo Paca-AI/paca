@@ -3285,7 +3285,8 @@
 			"asRole": "với vai trò {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "tên cũ “{{name}}”",
-			"member": "cho {{name}}"
+			"member": "cho {{name}}",
+			"viaGroup": "qua nhóm của dự án"
 		},
 		"projectFields": {
 			"name": "Tên",
@@ -3293,7 +3294,8 @@
 			"task_id_prefix": "Tiền tố ID công việc",
 			"is_public": "Chế độ hiển thị",
 			"settings": "Cài đặt",
-			"jev_config": "Cấu hình Jev"
+			"jev_config": "Cấu hình Jev",
+			"project_group": "Nhóm dự án"
 		},
 		"types": {
 			"sprint_created": "đã tạo sprint",
@@ -3408,7 +3410,16 @@
 			"label": "Chuyển vào nhóm",
 			"failed": "Không chuyển được dự án",
 			"forbidden": "Bạn cần có quyền gán mọi vai trò trong dự án này và quyền tạo dự án trong nhóm.",
-			"notAllowed": "Bạn không thể chuyển dự án này. Cần có quyền chỉnh sửa dự án và gán các vai trò của dự án."
+			"notAllowed": "Bạn không thể chuyển dự án này. Cần có quyền chỉnh sửa dự án và gán các vai trò của dự án.",
+			"confirm": {
+				"title": "Chuyển \"{{name}}\" vào \"{{group}}\"?",
+				"titleOut": "Đưa \"{{name}}\" ra khỏi nhóm?",
+				"gain": "Thành viên của nhóm mới sẽ có quyền truy cập dự án này, với các vai trò họ có trong nhóm.",
+				"lose": "Thành viên của nhóm hiện tại sẽ mất quyền truy cập mà họ có qua nhóm đó.",
+				"directRoles": "Các vai trò được gán trực tiếp trong dự án này vẫn giữ nguyên.",
+				"submit": "Chuyển dự án",
+				"submitOut": "Đưa ra khỏi nhóm"
+			}
 		},
 		"members": "Thành viên",
 		"membersPage": {

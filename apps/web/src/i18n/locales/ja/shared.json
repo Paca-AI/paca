@@ -218,7 +218,8 @@
 			"groupLabel": "プロジェクトグループ",
 			"noGroup": "グループなし",
 			"chooseGroup": "グループを選択",
-			"groupRequired": "プロジェクトはグループの中にのみ作成できます。"
+			"groupRequired": "プロジェクトはグループの中にのみ作成できます。",
+			"groupAccess": "このグループのメンバーは、グループでのロールでこのプロジェクトにアクセスできるようになります。"
 		},
 		"legacyPluginsBanner": {
 			"title_one": "プラグインの更新が必要です",

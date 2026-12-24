@@ -3288,7 +3288,8 @@
 			"asRole": "como {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "antes “{{name}}”",
-			"member": "para {{name}}"
+			"member": "para {{name}}",
+			"viaGroup": "a través del grupo del proyecto"
 		},
 		"projectFields": {
 			"name": "Nombre",
@@ -3296,7 +3297,8 @@
 			"task_id_prefix": "Prefijo de ID de tarea",
 			"is_public": "Visibilidad",
 			"settings": "Configuración",
-			"jev_config": "Configuración de Jev"
+			"jev_config": "Configuración de Jev",
+			"project_group": "Grupo de proyectos"
 		},
 		"types": {
 			"sprint_created": "creó el sprint",
@@ -3411,7 +3413,16 @@
 			"label": "Mover a un grupo",
 			"failed": "No se pudo mover el proyecto",
 			"forbidden": "Necesitas permiso para asignar todos los roles de este proyecto y para crear proyectos en el grupo.",
-			"notAllowed": "No puedes mover este proyecto. Hace falta permiso para editarlo y para asignar sus roles."
+			"notAllowed": "No puedes mover este proyecto. Hace falta permiso para editarlo y para asignar sus roles.",
+			"confirm": {
+				"title": "¿Mover «{{name}}» a «{{group}}»?",
+				"titleOut": "¿Sacar «{{name}}» de su grupo?",
+				"gain": "Los miembros del nuevo grupo obtienen acceso a este proyecto con los roles que tienen en el grupo.",
+				"lose": "Los miembros del grupo actual pierden el acceso que tienen a través de ese grupo.",
+				"directRoles": "Los roles asignados directamente en este proyecto no cambian.",
+				"submit": "Mover proyecto",
+				"submitOut": "Sacar del grupo"
+			}
 		},
 		"members": "Miembros",
 		"membersPage": {

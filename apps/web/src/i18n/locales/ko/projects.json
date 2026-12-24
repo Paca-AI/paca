@@ -3285,7 +3285,8 @@
 			"asRole": "역할: {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "이전 이름 “{{name}}”",
-			"member": "대상: {{name}}"
+			"member": "대상: {{name}}",
+			"viaGroup": "프로젝트의 그룹을 통해"
 		},
 		"projectFields": {
 			"name": "이름",
@@ -3293,7 +3294,8 @@
 			"task_id_prefix": "작업 ID 접두사",
 			"is_public": "공개 범위",
 			"settings": "설정",
-			"jev_config": "Jev 구성"
+			"jev_config": "Jev 구성",
+			"project_group": "프로젝트 그룹"
 		},
 		"types": {
 			"sprint_created": "스프린트 생성:",
@@ -3408,7 +3410,16 @@
 			"label": "그룹으로 이동",
 			"failed": "프로젝트를 이동하지 못했습니다",
 			"forbidden": "이 프로젝트의 모든 역할을 할당하고 그룹에 프로젝트를 만들 수 있는 권한이 필요합니다.",
-			"notAllowed": "이 프로젝트를 이동할 수 없습니다. 프로젝트를 편집하고 역할을 할당할 수 있는 권한이 필요합니다."
+			"notAllowed": "이 프로젝트를 이동할 수 없습니다. 프로젝트를 편집하고 역할을 할당할 수 있는 권한이 필요합니다.",
+			"confirm": {
+				"title": "\"{{name}}\"을(를) \"{{group}}\"(으)로 이동할까요?",
+				"titleOut": "\"{{name}}\"을(를) 그룹에서 뺄까요?",
+				"gain": "새 그룹의 멤버는 그룹에서 가진 역할로 이 프로젝트에 접근할 수 있게 됩니다.",
+				"lose": "현재 그룹의 멤버는 그 그룹을 통한 접근 권한을 잃게 됩니다.",
+				"directRoles": "이 프로젝트에서 직접 할당된 역할은 그대로 유지됩니다.",
+				"submit": "프로젝트 이동",
+				"submitOut": "그룹에서 빼기"
+			}
 		},
 		"members": "멤버",
 		"membersPage": {

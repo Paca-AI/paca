@@ -3287,7 +3287,8 @@
 			"asRole": "{{role}} szerepkörrel",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "korábbi név: „{{name}}”",
-			"member": "{{name}} részére"
+			"member": "{{name}} részére",
+			"viaGroup": "a projekt csoportján keresztül"
 		},
 		"projectFields": {
 			"name": "Név",
@@ -3295,7 +3296,8 @@
 			"task_id_prefix": "Feladatazonosító előtagja",
 			"is_public": "Láthatóság",
 			"settings": "Beállítások",
-			"jev_config": "Jev-konfiguráció"
+			"jev_config": "Jev-konfiguráció",
+			"project_group": "Projektcsoport"
 		},
 		"types": {
 			"sprint_created": "létrehozta a sprintet:",
@@ -3410,7 +3412,16 @@
 			"label": "Áthelyezés csoportba",
 			"failed": "Nem sikerült áthelyezni a projektet",
 			"forbidden": "Ehhez jogosultság kell a projekt összes szerepkörének kiosztásához, valamint projektek létrehozásához a csoportban.",
-			"notAllowed": "Ezt a projektet nem helyezheti át. Ehhez a szerkesztéséhez és a szerepköreinek kiosztásához is jogosultság kell."
+			"notAllowed": "Ezt a projektet nem helyezheti át. Ehhez a szerkesztéséhez és a szerepköreinek kiosztásához is jogosultság kell.",
+			"confirm": {
+				"title": "Áthelyezi a(z) „{{name}}” projektet a(z) „{{group}}” csoportba?",
+				"titleOut": "Kiveszi a(z) „{{name}}” projektet a csoportjából?",
+				"gain": "Az új csoport tagjai hozzáférést kapnak ehhez a projekthez, a csoportbeli szerepköreikkel.",
+				"lose": "A jelenlegi csoport tagjai elveszítik a csoporton keresztüli hozzáférésüket.",
+				"directRoles": "A közvetlenül ebben a projektben kapott szerepkörök nem változnak.",
+				"submit": "Projekt áthelyezése",
+				"submitOut": "Kivétel a csoportból"
+			}
 		},
 		"members": "Tagok",
 		"membersPage": {

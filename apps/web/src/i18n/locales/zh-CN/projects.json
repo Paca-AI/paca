@@ -3285,7 +3285,8 @@
 			"asRole": "角色为 {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "原名“{{name}}”",
-			"member": "对象：{{name}}"
+			"member": "对象：{{name}}",
+			"viaGroup": "通过项目所在的群组"
 		},
 		"projectFields": {
 			"name": "名称",
@@ -3293,7 +3294,8 @@
 			"task_id_prefix": "任务 ID 前缀",
 			"is_public": "可见性",
 			"settings": "设置",
-			"jev_config": "Jev 配置"
+			"jev_config": "Jev 配置",
+			"project_group": "项目群组"
 		},
 		"types": {
 			"sprint_created": "创建了迭代",
@@ -3408,7 +3410,16 @@
 			"label": "移到群组",
 			"failed": "无法移动项目",
 			"forbidden": "您需要有权分配此项目中的所有角色，并有权在该群组中创建项目。",
-			"notAllowed": "您无法移动此项目。需要有权编辑该项目并分配其角色。"
+			"notAllowed": "您无法移动此项目。需要有权编辑该项目并分配其角色。",
+			"confirm": {
+				"title": "将“{{name}}”移到“{{group}}”？",
+				"titleOut": "将“{{name}}”移出群组？",
+				"gain": "新群组的成员将获得此项目的访问权限，并使用他们在群组中的角色。",
+				"lose": "当前群组的成员将失去通过该群组获得的访问权限。",
+				"directRoles": "直接在此项目中分配的角色保持不变。",
+				"submit": "移动项目",
+				"submitOut": "移出群组"
+			}
 		},
 		"members": "成员",
 		"membersPage": {

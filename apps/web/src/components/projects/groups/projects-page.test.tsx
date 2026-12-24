@@ -605,6 +605,7 @@ describe("moving a project", () => {
 		return async (name: string) => {
 			screen.getByRole("menuitemradio", { name }).focus();
 			await user.keyboard("{Enter}");
+			return user;
 		};
 	}
 
@@ -629,16 +630,122 @@ describe("moving a project", () => {
 		expect(options[0]).toBeChecked();
 	});
 
+	const GAIN =
+		"The members of the new group get access to this project, with the roles they have in the group.";
+	const LOSE =
+		"The members of the current group lose the access they have through that group.";
+	const DIRECT = "Roles given directly in this project stay as they are.";
+
 	it.each([
-		["Internal", "g3"],
-		["No group", null],
-	])("moves it to %s", async (name, id) => {
+		{
+			from: "g1",
+			to: "Internal",
+			title: 'Move "Customer portal" to "Internal"?',
+			text: [GAIN, LOSE, DIRECT],
+			submit: "Move project",
+			id: "g3",
+		},
+		{
+			from: null,
+			to: "Internal",
+			title: 'Move "Customer portal" to "Internal"?',
+			text: [GAIN, DIRECT],
+			submit: "Move project",
+			id: "g3",
+		},
+		{
+			from: "g1",
+			to: "No group",
+			title: 'Take "Customer portal" out of its group?',
+			text: [LOSE, DIRECT],
+			submit: "Take out of group",
+			id: null,
+		},
+	])("from $from to $to, after saying who gets and who loses access", async ({
+		from,
+		to,
+		title,
+		text,
+		submit,
+		id,
+	}) => {
+		api.projects = [project("a", "Customer portal", from)];
 		const pick = await openGroups();
-		await pick(name);
+		const user = await pick(to);
+		const dialog = await screen.findByRole("alertdialog", { name: title });
+		expect(dialog).toHaveAccessibleDescription(text.join(" "));
+		expect(http.put).not.toHaveBeenCalled();
+		await user.click(within(dialog).getByRole("button", { name: submit }));
 		expect(http.put.mock.calls).toEqual([
 			["/projects/a/group", { project_group_id: id }],
 		]);
-		await waitFor(() => expect(staleProject()).toBe(true));
+		await waitFor(() => expect(dialog).not.toBeInTheDocument());
+		expect(staleProject()).toBe(true);
+	});
+
+	it("leaves it where it is when cancelled", async () => {
+		const pick = await openGroups();
+		const user = await pick("Internal");
+		await user.click(await button("Cancel"));
+		await waitFor(() =>
+			expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+		);
+		expect(http.put).not.toHaveBeenCalled();
+	});
+
+	it("moves it once, and stays open while it does", async () => {
+		http.put.mockReturnValue(new Promise(() => {}));
+		const pick = await openGroups();
+		const user = await pick("Internal");
+		const submit = await button("Move project");
+		await user.click(submit);
+		await user.click(submit);
+		await user.keyboard("{Escape}");
+		expect(http.put).toHaveBeenCalledTimes(1);
+		expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+	});
+
+	it("keeps saying what is lost while the lists show the project moved", async () => {
+		// The starred card stays where it is while the lists are fetched again.
+		api.starred = api.projects as Project[];
+		const user = renderPage();
+		await user.click(
+			(
+				await screen.findAllByRole("button", {
+					name: "More actions for Customer portal",
+				})
+			)[0],
+		);
+		const move = await menuItem("Move to group");
+		await waitFor(() => expect(move).not.toHaveAttribute("aria-disabled"));
+		move.focus();
+		await user.keyboard("{ArrowRight}");
+		(await screen.findByRole("menuitemradio", { name: "No group" })).focus();
+		await user.keyboard("{Enter}");
+		const dialog = await screen.findByRole("alertdialog");
+
+		// The starred list arrives, the other one does not yet.
+		const moved = [project("a", "Customer portal")];
+		http.put.mockImplementation(async () => {
+			api.projects = moved;
+			api.starred = moved;
+			const get = http.get.getMockImplementation() as typeof http.get;
+			http.get.mockImplementation((url: string, config: unknown) =>
+				url === "/projects" ? new Promise(() => {}) : get(url, config),
+			);
+			return { data: { data: {} } };
+		});
+		await user.click(
+			within(dialog).getByRole("button", { name: "Take out of group" }),
+		);
+		await waitFor(() =>
+			expect(
+				within(
+					screen.getByRole("region", { name: "Starred", hidden: true }),
+				).queryByText(/Acme Logistics/),
+			).not.toBeInTheDocument(),
+		);
+		expect(dialog).toHaveAccessibleDescription(`${LOSE} ${DIRECT}`);
 	});
 
 	it("does nothing when the current group is picked", async () => {
@@ -650,7 +757,8 @@ describe("moving a project", () => {
 	it("says which right is missing when the API refuses", async () => {
 		http.put.mockRejectedValue(refusal(403, "FORBIDDEN"));
 		const pick = await openGroups();
-		await pick("Internal");
+		const user = await pick("Internal");
+		await user.click(await button("Move project"));
 		await waitFor(() =>
 			expect(showErrorToast).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -809,6 +917,8 @@ describe("keyboard focus", () => {
 		move.focus();
 		await user.keyboard("{ArrowRight}");
 		(await screen.findByRole("menuitemradio", { name: "Internal" })).focus();
+		await user.keyboard("{Enter}");
+		(await button("Move project")).focus();
 		api.projects = [driver, { ...portal, project_group_id: "g3" }];
 		await user.keyboard("{Enter}");
 		await waitFor(() => expect(title()).toHaveFocus());
@@ -874,10 +984,14 @@ describe("creating a project", () => {
 		];
 		const user = await openDialog();
 		await waitFor(() => expect(picker()).toHaveTextContent("No group"));
+		expect(picker()).not.toHaveAccessibleDescription();
 		await user.click(picker() as HTMLElement);
 		await screen.findByRole("option", { name: "Acme Logistics" });
 		expect(options()).toEqual(["No group", "Acme Logistics"]);
 		await user.click(screen.getByRole("option", { name: "Acme Logistics" }));
+		expect(picker()).toHaveAccessibleDescription(
+			"The members of this group get access to the project, with the roles they have in the group.",
+		);
 		await user.click(await button("Create project"));
 		expect(created()).toBe("g1");
 	});
