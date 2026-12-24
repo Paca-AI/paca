@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -79,6 +80,51 @@ func TestBuildMCPServersJSONSkipsDisabledAndOAuth(t *testing.T) {
 	}
 	if servers["remote"].Type != "http" || servers["remote"].URL != "https://example.com/mcp" {
 		t.Errorf("remote entry wrong shape: %+v", servers["remote"])
+	}
+}
+
+// TestJSONAdaptersWriteRemoteServerHeaders: the headers configured for a
+// remote MCP server carry its credentials, so without them in the CLI's own
+// config file every request to that server goes out unauthenticated.
+func TestJSONAdaptersWriteRemoteServerHeaders(t *testing.T) {
+	headers := map[string]string{"Authorization": "Bearer test-token", "X-Team": "core"}
+	adapters := []struct {
+		adapter Adapter
+		file    string
+	}{
+		{claudeCode{}, claudeCodeConfigFile},
+		{geminiCLI{}, geminiCLISettingsFile},
+		{cursorAgent{}, cursorAgentMCPFile},
+	}
+	for _, tc := range adapters {
+		t.Run(tc.adapter.Name(), func(t *testing.T) {
+			files, err := tc.adapter.SyncFiles(nil, []agent.MCPServer{
+				{ServerName: "http-one", Transport: "http", URL: "https://example.com/mcp", Headers: headers, IsEnabled: true},
+				{ServerName: "sse-one", Transport: "sse", URL: "https://example.com/sse", Headers: headers, IsEnabled: true},
+				{ServerName: "no-headers", Transport: "http", URL: "https://example.com/open", IsEnabled: true},
+			}, nil)
+			if err != nil {
+				t.Fatalf("SyncFiles: %v", err)
+			}
+			if len(files) != 1 || files[0].RelPath != tc.file {
+				t.Fatalf("expected only %s, got %+v", tc.file, files)
+			}
+			var got struct {
+				MCPServers map[string]map[string]any `json:"mcpServers"`
+			}
+			if err := json.Unmarshal([]byte(files[0].Content), &got); err != nil {
+				t.Fatalf("unmarshal %s: %v", tc.file, err)
+			}
+			want := map[string]any{"Authorization": "Bearer test-token", "X-Team": "core"}
+			for _, name := range []string{"http-one", "sse-one"} {
+				if !reflect.DeepEqual(got.MCPServers[name]["headers"], want) {
+					t.Errorf("%s headers = %v, want %v", name, got.MCPServers[name]["headers"], want)
+				}
+			}
+			if _, ok := got.MCPServers["no-headers"]["headers"]; ok {
+				t.Errorf("a server without headers got a headers key: %v", got.MCPServers["no-headers"])
+			}
+		})
 	}
 }
 

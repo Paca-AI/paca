@@ -11,13 +11,14 @@ import (
 // mcpServerJSON is the "Claude Desktop config"-derived MCP server entry
 // shape — Claude Code, Gemini CLI, and Cursor's own JSON MCP config files
 // all converged on essentially these same fields (stdio: command/args/env;
-// remote: type/url).
+// remote: type/url/headers).
 type mcpServerJSON struct {
 	Type    string            `json:"type,omitempty"`
 	Command string            `json:"command,omitempty"`
 	Args    []string          `json:"args,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
 	URL     string            `json:"url,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
 }
 
 // buildMCPServersJSON renders enabled MCP servers into the shared
@@ -35,7 +36,7 @@ func buildMCPServersJSON(servers []agent.MCPServer) map[string]mcpServerJSON {
 		case "stdio":
 			out[s.ServerName] = mcpServerJSON{Type: "stdio", Command: s.Command, Args: s.Args, Env: s.Env}
 		case "http", "sse":
-			out[s.ServerName] = mcpServerJSON{Type: s.Transport, URL: s.URL}
+			out[s.ServerName] = mcpServerJSON{Type: s.Transport, URL: s.URL, Headers: s.Headers}
 		}
 	}
 	return out
