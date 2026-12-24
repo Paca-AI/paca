@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -126,7 +128,7 @@ func TestProjectGroupHandler_ListEmpty(t *testing.T) {
 	}
 }
 
-func TestListProjects_Sort(t *testing.T) {
+func TestListProjects_SortAndInclude(t *testing.T) {
 	user := uuid.New()
 	var member *uuid.UUID
 	called := false
@@ -154,8 +156,133 @@ func TestListProjects_Sort(t *testing.T) {
 	if code := serve(nil, ""); code != http.StatusOK || called {
 		t.Errorf("the default order: %d, by group %v", code, called)
 	}
-	if code := serve(nil, "&sort=name"); code != http.StatusOK || called {
-		t.Errorf("an unknown sort: %d, by group %v; want it ignored", code, called)
+	for _, query := range []string{"&sort=name", "&include=tasks", "&sort=name&include=open_task_count,tasks"} {
+		if code := serve(nil, query); code != http.StatusOK || called {
+			t.Errorf("%s: %d, by group %v; unknown values are ignored", query, code, called)
+		}
+	}
+}
+
+type fakeOpenTaskCounter struct {
+	asked  [][]uuid.UUID
+	counts map[uuid.UUID]int64
+	err    error
+}
+
+func (f *fakeOpenTaskCounter) CountOpenTasksPerProject(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	f.asked = append(f.asked, ids)
+	return f.counts, f.err
+}
+
+// A count is given only where the caller reads every task: a partial count
+// would pass for the project's own. All of them come from one query.
+func TestListProjects_OpenTaskCount(t *testing.T) {
+	user := uuid.New()
+	all, none, partial, empty := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	ids := []uuid.UUID{all, none, partial, empty}
+	tasksIn := func(id uuid.UUID, denied ...string) iam.Grant {
+		sts := []iam.Statement{{Effect: iam.EffectAllow, Actions: []string{"tasks:read"}, Resources: []string{"project/" + id.String() + "/*"}}}
+		if len(denied) > 0 {
+			sts = append(sts, iam.Statement{Effect: iam.EffectDeny, Actions: []string{"tasks:read"}, Resources: denied})
+		}
+		return iam.Grant{RoleID: uuid.NewString(), ProjectID: id.String(), Policy: &iam.Policy{Statements: sts}}
+	}
+	authorizer := iam.NewAuthorizer(grantsByPrincipal{iam.User(user.String()): {
+		tasksIn(all), tasksIn(empty), tasksIn(partial, "project/"+partial.String()+"/task/"+uuid.NewString()),
+	}}, iam.NewRegistry(), iam.NewAttributeSchema())
+	svc := &mockProjectSvc{listAccessible: func(context.Context, uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+		out := make([]*projectdom.Project, len(ids))
+		for i, id := range ids {
+			out[i] = &projectdom.Project{ID: id}
+		}
+		return out, int64(len(out)), nil
+	}}
+	counter := &fakeOpenTaskCounter{counts: map[uuid.UUID]int64{all: 3, none: 5, partial: 7}}
+	serve := func(query string, opts ...handler.ProjectHandlerOption) (int, map[uuid.UUID]*int64) {
+		t.Helper()
+		r := userRouter(user)
+		r.Get("/projects", handler.NewProjectHandler(svc, authorizer, opts...).ListProjects)
+		w := do(t, r, http.MethodGet, "/projects"+query, nil)
+		got := map[uuid.UUID]*int64{}
+		for _, p := range dataOf[struct{ Items []dto.ProjectResponse }](t, w.Body.Bytes()).Items {
+			got[p.ID] = p.OpenTaskCount
+		}
+		return w.Code, got
+	}
+
+	_, got := serve("?include=open_task_count", handler.WithProjectsScoper(authorizer), handler.WithProjectOpenTaskCounts(counter))
+	if got[all] == nil || *got[all] != 3 || got[empty] == nil || *got[empty] != 0 {
+		t.Errorf("readable projects: %v, %v", got[all], got[empty])
+	}
+	if got[none] != nil || got[partial] != nil {
+		t.Errorf("counted tasks the caller may not all read: %v, %v", got[none], got[partial])
+	}
+	if len(counter.asked) != 1 || !slices.Equal(counter.asked[0], []uuid.UUID{all, empty}) {
+		t.Errorf("queries = %v", counter.asked)
+	}
+
+	counter.asked = nil
+	_, plain := serve("", handler.WithProjectsScoper(authorizer), handler.WithProjectOpenTaskCounts(counter))
+	_, unscoped := serve("?include=open_task_count", handler.WithProjectOpenTaskCounts(counter))
+	if plain[all] != nil || unscoped[all] != nil || len(counter.asked) != 0 {
+		t.Errorf("counted without being asked, or without a scope: %v, %v, %v", plain[all], unscoped[all], counter.asked)
+	}
+
+	counter.err = errors.New("db down")
+	if code, _ := serve("?include=open_task_count", handler.WithProjectsScoper(authorizer), handler.WithProjectOpenTaskCounts(counter)); code != http.StatusInternalServerError {
+		t.Errorf("a failed count: %d, want 500", code)
+	}
+}
+
+type fakeShortlist struct{ starred, recent []*projectdom.Project }
+
+func (fakeShortlist) SetStarred(context.Context, uuid.UUID, uuid.UUID, bool) error { return nil }
+func (fakeShortlist) RecordOpened(context.Context, uuid.UUID, uuid.UUID) error     { return nil }
+func (f fakeShortlist) List(context.Context, uuid.UUID, bool) (starred, recent []*projectdom.Project, err error) {
+	return f.starred, f.recent, nil
+}
+
+func TestProjectShortlist_OpenTaskCount(t *testing.T) {
+	user, starred, hidden, recent := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	readsTasks := func(id uuid.UUID) iam.Grant {
+		return iam.Grant{RoleID: uuid.NewString(), ProjectID: id.String(), Policy: &iam.Policy{Statements: []iam.Statement{
+			{Effect: iam.EffectAllow, Actions: []string{"tasks:read"}, Resources: []string{"project/" + id.String() + "/*"}},
+		}}}
+	}
+	authorizer := iam.NewAuthorizer(grantsByPrincipal{iam.User(user.String()): {readsTasks(starred), readsTasks(recent)}}, iam.NewRegistry(), iam.NewAttributeSchema())
+	counter := &fakeOpenTaskCounter{counts: map[uuid.UUID]int64{starred: 1, hidden: 2, recent: 3}}
+	r := userRouter(user)
+	r.Get("/shortlist", handler.NewProjectHandler(&mockProjectSvc{}, authorizer,
+		handler.WithProjectsScoper(authorizer), handler.WithProjectOpenTaskCounts(counter),
+		handler.WithProjectShortlist(fakeShortlist{
+			starred: []*projectdom.Project{{ID: starred}, {ID: hidden}},
+			recent:  []*projectdom.Project{{ID: recent}},
+		})).GetMyProjectShortlist)
+
+	w := do(t, r, http.MethodGet, "/shortlist?include=open_task_count", nil)
+	got := dataOf[dto.ProjectShortlistResponse](t, w.Body.Bytes())
+	if len(got.Starred) != 2 || len(got.Recent) != 1 || got.Starred[0].ID != starred || got.Recent[0].ID != recent {
+		t.Fatalf("shortlist: %d %s", w.Code, w.Body)
+	}
+	if c := got.Starred[0].OpenTaskCount; c == nil || *c != 1 {
+		t.Errorf("starred count = %v", c)
+	}
+	if c := got.Recent[0].OpenTaskCount; c == nil || *c != 3 {
+		t.Errorf("recent count = %v", c)
+	}
+	if got.Starred[1].OpenTaskCount != nil {
+		t.Error("counted tasks the caller may not read")
+	}
+	if len(counter.asked) != 1 {
+		t.Errorf("%d queries, want 1", len(counter.asked))
+	}
+
+	plain := dataOf[dto.ProjectShortlistResponse](t, do(t, r, http.MethodGet, "/shortlist", nil).Body.Bytes())
+	if plain.Starred[0].OpenTaskCount != nil || len(counter.asked) != 1 {
+		t.Error("counted without being asked")
+	}
+	if w := do(t, r, http.MethodGet, "/shortlist?include=tasks", nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "open_task_count") {
+		t.Errorf("unknown include: %d %s, want it ignored", w.Code, w.Body)
 	}
 }
 

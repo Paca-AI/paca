@@ -3392,7 +3392,9 @@
 		},
 		"card": {
 			"star": "{{name}} にスターを付ける",
-			"moreActions": "{{name}} のその他の操作"
+			"moreActions": "{{name}} のその他の操作",
+			"openTasks_one": "未完了タスク <n>{{count}}</n> 件",
+			"openTasks_other": "未完了タスク <n>{{count}}</n> 件"
 		},
 		"move": {
 			"label": "グループに移動",

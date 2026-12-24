@@ -3394,7 +3394,9 @@
 		},
 		"card": {
 			"star": "Star {{name}}",
-			"moreActions": "More actions for {{name}}"
+			"moreActions": "More actions for {{name}}",
+			"openTasks_one": "<n>{{count}}</n> open task",
+			"openTasks_other": "<n>{{count}}</n> open tasks"
 		},
 		"move": {
 			"label": "Move to group",

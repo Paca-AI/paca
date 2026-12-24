@@ -70,6 +70,9 @@ type ProjectResponse struct {
 	// ProjectGroupID is the group the project is in, null for none. The group's
 	// name is not here: GET /project-groups says who may see it.
 	ProjectGroupID *uuid.UUID `json:"project_group_id"`
+	// OpenTaskCount is set only when the request asked to include it, and
+	// only for projects whose tasks the caller may all read.
+	OpenTaskCount *int64 `json:"open_task_count,omitempty"`
 }
 
 // WorkspaceStatsResponse is the public representation of workspace-level

@@ -101,6 +101,8 @@ type ProjectHandler struct {
 	// members backs the "member" flag of GetMyProjectPermissions. Nil leaves
 	// the flag out of the response.
 	members projectMemberFinder
+	// openTasks backs include=open_task_count. Nil leaves the counts out.
+	openTasks openTaskCounter
 	// shortlist backs the star, opened and shortlist endpoints.
 	shortlist projectShortlist
 }
@@ -283,6 +285,12 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := h.toProjectResponses(r.Context(), projects)
+	if includesOpenTaskCount(r) {
+		if err := h.addOpenTaskCounts(r, resp); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+	}
 	presenter.OK(w, r, map[string]any{"items": resp, "total": total, "page": page, "page_size": pageSize})
 }
 

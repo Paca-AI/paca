@@ -3395,7 +3395,9 @@
 		},
 		"card": {
 			"star": "Mettre {{name}} en favori",
-			"moreActions": "Plus d’actions pour {{name}}"
+			"moreActions": "Plus d’actions pour {{name}}",
+			"openTasks_one": "<n>{{count}}</n> tâche ouverte",
+			"openTasks_other": "<n>{{count}}</n> tâches ouvertes"
 		},
 		"move": {
 			"label": "Déplacer vers un groupe",

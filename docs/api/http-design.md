@@ -194,7 +194,7 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `POST` | `/api/v1/agents/conversations/:conversationId/stop`, `.../pause`, `.../messages` | Access token (fresh) + `conversations:write` on its agent | Control, or send a message to, one of the caller's global conversations. |
 | `PATCH`, `DELETE` | `/api/v1/agents/conversations/:conversationId` | Access token (fresh) + `conversations:write` on its agent | Rename or delete one of the caller's global conversations. |
 | `GET` | `/api/v1/projects/workspace-stats` | Access token (fresh) | Workspace counts: `open_task_count` and `ai_agent_count` cover the tasks and agents the caller may read in the projects they can see (an agent in several projects counts once); `team_member_count` is every user. |
-| `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. `sort=group` orders them by group. See [Project groups](#project-groups). |
+| `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. `sort=group` orders them by group; `include=open_task_count` adds the number of open tasks. See [Project groups](#project-groups). |
 | `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create`, on the group when `project_group_id` is given | Create a new project, optionally in a group (`project_group_id`). An optional `settings` object is validated as on update; see [Project settings](#project-settings). |
 | `GET` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:read` | Get project details. |
 | `PATCH` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:write` | Update the project's `name`, `description`, `task_id_prefix` or `settings`. A `settings` object replaces the stored one as a whole. Its `pages.hidden` key is validated (`400 PROJECT_SETTINGS_INVALID`); other keys are stored as sent. See [Project settings](#project-settings). |
@@ -657,7 +657,8 @@ Every group visible to the caller, by name. There are no pages.
 ### Projects in groups
 
 - Every project carries `project_group_id`, or `null`. The name comes only from `GET /project-groups`.
-- `GET /api/v1/projects?sort=group` lists projects in groups first, by group name and then project name, and projects without a group last. The groups come in the order of `GET /project-groups`. Without `sort` the order is unchanged. Unknown values of `sort` are ignored.
+- `GET /api/v1/projects?sort=group` lists projects in groups first, by group name and then project name, and projects without a group last. The groups come in the order of `GET /project-groups`. Without `sort` the order is unchanged. Unknown values of `sort` and `include` are ignored.
+- `include=open_task_count` adds the number of tasks whose status is not in a done category. The field is left out for a project whose tasks the caller may not all read.
 
 ### `PUT /api/v1/projects/:projectId/group`
 
@@ -669,7 +670,7 @@ Every group visible to the caller, by name. There are no pages.
 
 ### `GET /api/v1/users/me/project-shortlist`
 
-`{"starred": [project, ...], "recent": [project, ...]}`. `starred` is ordered by name. `recent` holds at most three other projects, last opened first. A project the caller can no longer see is left out.
+`{"starred": [project, ...], "recent": [project, ...]}`. `starred` is ordered by name. `recent` holds at most three other projects, last opened first. A project the caller can no longer see is left out. Accepts `include=open_task_count` like the project list.
 
 ## Project Export Contracts
 

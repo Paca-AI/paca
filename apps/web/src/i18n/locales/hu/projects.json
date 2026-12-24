@@ -3394,7 +3394,9 @@
 		},
 		"card": {
 			"star": "{{name}} csillagozása",
-			"moreActions": "További műveletek: {{name}}"
+			"moreActions": "További műveletek: {{name}}",
+			"openTasks_one": "<n>{{count}}</n> nyitott feladat",
+			"openTasks_other": "<n>{{count}}</n> nyitott feladat"
 		},
 		"move": {
 			"label": "Áthelyezés csoportba",

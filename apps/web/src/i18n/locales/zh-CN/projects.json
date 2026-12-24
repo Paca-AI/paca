@@ -3392,7 +3392,9 @@
 		},
 		"card": {
 			"star": "为 {{name}} 加星标",
-			"moreActions": "{{name}} 的更多操作"
+			"moreActions": "{{name}} 的更多操作",
+			"openTasks_one": "<n>{{count}}</n> 个未完成任务",
+			"openTasks_other": "<n>{{count}}</n> 个未完成任务"
 		},
 		"move": {
 			"label": "移到群组",

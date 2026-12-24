@@ -3394,7 +3394,9 @@
 		},
 		"card": {
 			"star": "為 {{name}} 加上星號",
-			"moreActions": "{{name}} 的更多操作"
+			"moreActions": "{{name}} 的更多操作",
+			"openTasks_one": "<n>{{count}}</n> 個未完成任務",
+			"openTasks_other": "<n>{{count}}</n> 個未完成任務"
 		},
 		"move": {
 			"label": "移至群組",

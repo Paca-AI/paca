@@ -317,7 +317,12 @@ describe("project-api", () => {
 			}) => Promise<ProjectListResult>;
 			expect(await queryFn({ pageParam: 2 })).toEqual(page);
 			expect(mockGet).toHaveBeenCalledWith("/projects", {
-				params: { page: 2, page_size: 50, sort: "group" },
+				params: {
+					page: 2,
+					page_size: 50,
+					sort: "group",
+					include: "open_task_count",
+				},
 			});
 			// Under the project lists, so a created or deleted project refreshes it.
 			expect(opts.queryKey.slice(0, 2)).toEqual(["projects", "all"]);

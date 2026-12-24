@@ -3440,7 +3440,11 @@
 		},
 		"card": {
 			"star": "Пометить {{name}}",
-			"moreActions": "Другие действия: {{name}}"
+			"moreActions": "Другие действия: {{name}}",
+			"openTasks_one": "<n>{{count}}</n> открытая задача",
+			"openTasks_few": "<n>{{count}}</n> открытые задачи",
+			"openTasks_many": "<n>{{count}}</n> открытых задач",
+			"openTasks_other": "<n>{{count}}</n> открытой задачи"
 		},
 		"move": {
 			"label": "Переместить в группу",

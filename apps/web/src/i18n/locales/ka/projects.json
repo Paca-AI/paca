@@ -3394,7 +3394,9 @@
 		},
 		"card": {
 			"star": "რჩეულებში: {{name}}",
-			"moreActions": "სხვა მოქმედებები: {{name}}"
+			"moreActions": "სხვა მოქმედებები: {{name}}",
+			"openTasks_one": "<n>{{count}}</n> ღია ამოცანა",
+			"openTasks_other": "<n>{{count}}</n> ღია ამოცანა"
 		},
 		"move": {
 			"label": "ჯგუფში გადატანა",

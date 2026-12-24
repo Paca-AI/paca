@@ -3392,7 +3392,9 @@
 		},
 		"card": {
 			"star": "Gắn dấu sao cho {{name}}",
-			"moreActions": "Thao tác khác cho {{name}}"
+			"moreActions": "Thao tác khác cho {{name}}",
+			"openTasks_one": "<n>{{count}}</n> nhiệm vụ đang mở",
+			"openTasks_other": "<n>{{count}}</n> nhiệm vụ đang mở"
 		},
 		"move": {
 			"label": "Chuyển vào nhóm",

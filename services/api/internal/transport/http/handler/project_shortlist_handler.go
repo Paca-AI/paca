@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -90,9 +91,17 @@ func (h *ProjectHandler) GetMyProjectShortlist(w http.ResponseWriter, r *http.Re
 		presenter.Error(w, r, err)
 		return
 	}
+	// Counted together, so that both lists cost one query.
+	projects := h.toProjectResponses(r.Context(), slices.Concat(starred, recent))
+	if includesOpenTaskCount(r) {
+		if err := h.addOpenTaskCounts(r, projects); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+	}
 	presenter.OK(w, r, dto.ProjectShortlistResponse{
-		Starred: h.toProjectResponses(r.Context(), starred),
-		Recent:  h.toProjectResponses(r.Context(), recent),
+		Starred: projects[:len(starred)],
+		Recent:  projects[len(starred):],
 	})
 }
 

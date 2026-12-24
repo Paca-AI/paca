@@ -21,6 +21,8 @@ export interface Project {
 	avatar_thumb_url?: string | null;
 	/** The project group it is in. The name comes from GET /project-groups. */
 	project_group_id?: string | null;
+	/** Only in answers asked for with `include=open_task_count`. */
+	open_task_count?: number;
 	created_by?: string;
 	created_at: string;
 }
@@ -99,7 +101,7 @@ export interface ProjectMember {
 export async function listProjects(
 	page = 1,
 	pageSize = 50,
-	options: { sort?: "group" } = {},
+	options: { sort?: "group"; include?: "open_task_count" } = {},
 ): Promise<ProjectListResult> {
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<ProjectListResult>
@@ -185,10 +187,12 @@ export async function markProjectOpened(projectId: string): Promise<void> {
 	await apiClient.instance.put(`/projects/${projectId}/opened`);
 }
 
-export async function getProjectShortlist(): Promise<ProjectShortlist> {
+export async function getProjectShortlist(
+	options: { include?: "open_task_count" } = {},
+): Promise<ProjectShortlist> {
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<ProjectShortlist>
-	>("/users/me/project-shortlist");
+	>("/users/me/project-shortlist", { params: options });
 	return data.data;
 }
 
@@ -632,14 +636,24 @@ export const projectsByGroupInfiniteQueryOptions = () =>
 	infiniteQueryOptions({
 		queryKey: ["projects", "all", "by-group"],
 		queryFn: ({ pageParam }: { pageParam: number }) =>
-			listProjects(pageParam, PROJECTS_PAGE_SIZE, { sort: "group" }),
+			listProjects(pageParam, PROJECTS_PAGE_SIZE, {
+				sort: "group",
+				include: "open_task_count",
+			}),
 		initialPageParam: 1,
 		getNextPageParam: getNextProjectsPageParam,
 	});
 
 export const projectShortlistQueryOptions = queryOptions({
 	queryKey: ["projects", "all", "shortlist"],
-	queryFn: getProjectShortlist,
+	queryFn: () => getProjectShortlist(),
+});
+
+/** The shortlist for project cards, which show the open task count. Keyed
+ *  under the plain one, so that one refresh covers both. */
+export const projectShortlistCardsQueryOptions = queryOptions({
+	queryKey: [...projectShortlistQueryOptions.queryKey, "cards"],
+	queryFn: () => getProjectShortlist({ include: "open_task_count" }),
 });
 
 export const workspaceStatsQueryOptions = () =>

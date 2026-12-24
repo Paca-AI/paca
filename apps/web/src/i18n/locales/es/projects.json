@@ -3395,7 +3395,9 @@
 		},
 		"card": {
 			"star": "Destacar {{name}}",
-			"moreActions": "Más acciones para {{name}}"
+			"moreActions": "Más acciones para {{name}}",
+			"openTasks_one": "<n>{{count}}</n> tarea abierta",
+			"openTasks_other": "<n>{{count}}</n> tareas abiertas"
 		},
 		"move": {
 			"label": "Mover a un grupo",

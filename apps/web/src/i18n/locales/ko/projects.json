@@ -3392,7 +3392,9 @@
 		},
 		"card": {
 			"star": "{{name}} 별표 표시",
-			"moreActions": "{{name}}에 대한 추가 작업"
+			"moreActions": "{{name}}에 대한 추가 작업",
+			"openTasks_one": "열린 작업 <n>{{count}}</n>개",
+			"openTasks_other": "열린 작업 <n>{{count}}</n>개"
 		},
 		"move": {
 			"label": "그룹으로 이동",

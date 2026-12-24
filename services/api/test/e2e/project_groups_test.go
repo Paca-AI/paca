@@ -84,7 +84,7 @@ func TestE2EProjectGroups_NoLeakToOutsiders(t *testing.T) {
 		{http.MethodDelete, groupsPath + "/" + secret, nil, http.StatusForbidden},
 		{http.MethodDelete, groupsPath + "/" + unknown, nil, http.StatusForbidden},
 		{http.MethodGet, "/api/v1/projects", nil, http.StatusOK},
-		{http.MethodGet, "/api/v1/projects?sort=group", nil, http.StatusOK},
+		{http.MethodGet, "/api/v1/projects?sort=group&include=open_task_count", nil, http.StatusOK},
 		{http.MethodPost, "/api/v1/projects", map[string]any{"name": "New", "project_group_id": secret}, http.StatusForbidden},
 		{http.MethodPost, "/api/v1/projects", map[string]any{"name": "New", "project_group_id": unknown}, http.StatusForbidden},
 		{http.MethodPut, base + "/group", moveTo(secret), http.StatusForbidden},
@@ -232,7 +232,7 @@ func TestE2EProjectGroups_Managing(t *testing.T) {
 	}
 }
 
-func TestE2EProjectShortlist(t *testing.T) {
+func TestE2EProjectShortlistAndOpenTasks(t *testing.T) {
 	t.Parallel()
 	env := newE2EEnv(t)
 	owner := newOwner(t, env)
@@ -240,10 +240,15 @@ func TestE2EProjectShortlist(t *testing.T) {
 	reader := newLoggedInClient(t, env, "reader", rulesPassword)
 
 	projects, memberIDs := map[string]string{}, map[string]string{}
-	for _, name := range []string{"Starred", "Opened", "Lost", "Deleted"} {
+	for _, name := range []string{"Starred", "Opened", "Lost", "Deleted", "Hidden Tasks"} {
 		id := createProject(t, env, owner, name)
 		projects[name] = id
-		memberIDs[name] = addMember(t, env, owner, id, userID, builtinProjectRole(t, env, id, "Viewer"))
+		role := builtinProjectRole(t, env, id, "Viewer")
+		if name == "Hidden Tasks" {
+			role = createRole(t, env, owner, "/api/v1/projects/"+id+"/roles", "No tasks", policyOf(allow([]string{"projects:read"}, "project/"+id)))
+		}
+		memberIDs[name] = addMember(t, env, owner, id, userID, role)
+		mustDoJSON(t, env, owner, http.MethodPost, "/api/v1/projects/"+id+"/tasks", map[string]any{"title": "open"}, http.StatusCreated)
 	}
 	at := func(name string) string { return "/api/v1/projects/" + projects[name] }
 	for _, name := range []string{"Starred", "Lost", "Deleted"} {
@@ -260,8 +265,22 @@ func TestE2EProjectShortlist(t *testing.T) {
 	if starred, recent := namesOf(itemsOf(t, out, "starred")), namesOf(itemsOf(t, out, "recent")); !slices.Equal(starred, []string{"Starred"}) || !slices.Equal(recent, []string{"Opened"}) {
 		t.Errorf("starred %v, recent %v", starred, recent)
 	}
+	counted := itemsOf(t, mustDoJSON(t, env, reader, http.MethodGet, "/api/v1/users/me/project-shortlist?include=open_task_count", nil, http.StatusOK), "starred")
+	if len(counted) != 1 || counted[0]["open_task_count"] != float64(1) {
+		t.Errorf("starred with counts = %v", counted)
+	}
 	mine := mustDoJSON(t, env, owner, http.MethodGet, "/api/v1/users/me/project-shortlist", nil, http.StatusOK)
 	if len(itemsOf(t, mine, "starred")) != 0 || len(itemsOf(t, mine, "recent")) != 0 {
 		t.Errorf("another account's shortlist = %v", mine.Data)
+	}
+
+	counts := map[string]any{}
+	for _, p := range itemsOf(t, mustDoJSON(t, env, reader, http.MethodGet, "/api/v1/projects?include=open_task_count", nil, http.StatusOK), "items") {
+		if count, ok := p["open_task_count"]; ok {
+			counts[p["name"].(string)] = count
+		}
+	}
+	if len(counts) != 2 || counts["Starred"] != float64(1) || counts["Opened"] != float64(1) {
+		t.Errorf("open task counts = %v, want one each where the tasks are readable", counts)
 	}
 }

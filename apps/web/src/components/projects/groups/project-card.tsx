@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FolderInput, FolderKanban, MoreHorizontal, Star } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -106,6 +106,18 @@ export function ProjectCard({
 			{project.description && (
 				<p className="line-clamp-2 text-xs leading-relaxed break-words text-muted-foreground">
 					{project.description}
+				</p>
+			)}
+			{project.open_task_count !== undefined && (
+				<p className="mt-auto text-xs text-muted-foreground">
+					<Trans
+						t={t}
+						i18nKey="projectGroups.card.openTasks"
+						count={project.open_task_count}
+						components={{
+							n: <span className="font-medium tabular-nums text-foreground" />,
+						}}
+					/>
 				</p>
 			)}
 		</li>

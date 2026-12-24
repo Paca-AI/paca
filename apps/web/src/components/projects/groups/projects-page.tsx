@@ -30,7 +30,7 @@ import { useCanCreateProject } from "@/hooks/use-can-create-project";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
 	type Project,
-	projectShortlistQueryOptions,
+	projectShortlistCardsQueryOptions,
 	projectsByGroupInfiniteQueryOptions,
 } from "@/lib/project-api";
 import {
@@ -53,7 +53,7 @@ export function ProjectsPage() {
 	const { hasPermission } = usePermissions();
 	const projectsQuery = useInfiniteQuery(projectsByGroupInfiniteQueryOptions());
 	const groupsQuery = useQuery(projectGroupsQueryOptions);
-	const shortlistQuery = useQuery(projectShortlistQueryOptions);
+	const shortlistQuery = useQuery(projectShortlistCardsQueryOptions);
 	const [dialog, setDialog] = useState<"project" | "group" | null>(null);
 	const titleRef = useRef<HTMLHeadingElement>(null);
 	useFocusFallback(titleRef);

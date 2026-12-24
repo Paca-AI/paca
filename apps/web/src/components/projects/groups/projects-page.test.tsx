@@ -65,7 +65,7 @@ const project = (id: string, name: string, groupId: string | null = null) => ({
 	settings: {},
 	created_at: "2026-01-01T00:00:00Z",
 });
-type Project = ReturnType<typeof project>;
+type Project = ReturnType<typeof project> & { open_task_count?: number };
 
 /** What the stand-in answers; an Error fails the request. */
 let api: {
@@ -311,6 +311,25 @@ describe("sections", () => {
 		expect(heading).toHaveAttribute("aria-expanded", "false");
 		expect(screen.queryByRole("link")).not.toBeInTheDocument();
 	});
+});
+
+it("shows the open task count only when the API sends one", async () => {
+	api.projects = [
+		{ ...project("a", "One"), open_task_count: 1 },
+		{ ...project("b", "None"), open_task_count: 0 },
+		project("c", "Unknown"),
+	];
+	renderPage();
+	await screen.findByRole("link", { name: "One" });
+	const cards = screen.getAllByRole("listitem");
+	expect(cards[0]).toHaveTextContent("1 open task");
+	expect(cards[1]).toHaveTextContent("0 open tasks");
+	expect(cards[2]).not.toHaveTextContent("open task");
+	for (const url of ["/projects", "/users/me/project-shortlist"]) {
+		expect(http.get).toHaveBeenCalledWith(url, {
+			params: expect.objectContaining({ include: "open_task_count" }),
+		});
+	}
 });
 
 describe("states", () => {

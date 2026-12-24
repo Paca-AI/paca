@@ -80,3 +80,29 @@ func TestProjectShortlist_PG(t *testing.T) {
 		}
 	}
 }
+
+func TestCountOpenTasksPerProject_PG(t *testing.T) {
+	f := newInitFx(t)
+	repo := NewTaskRepository(f.db)
+	busy, idle, other := f.project(), f.project(), f.project()
+	todo, doing, done := f.status(busy, "todo"), f.status(busy, "inprogress"), f.status(busy, "done")
+	f.task(busy, nil, &todo)
+	f.task(busy, nil, &doing)
+	f.task(busy, nil, &done)
+	f.task(busy, nil, nil)
+	pgExec(t, f.db, `UPDATE tasks SET deleted_at = NOW() WHERE id = $1`, f.task(busy, nil, &todo))
+	otherTodo := f.status(other, "todo")
+	f.task(other, nil, &otherTodo)
+
+	got, err := repo.CountOpenTasksPerProject(t.Context(), []uuid.UUID{busy, idle})
+	if err != nil || len(got) != 1 || got[busy] != 2 {
+		t.Errorf("counts = %v, %v", got, err)
+	}
+	// The same rule as the workspace counter.
+	if total, err := repo.CountOpenTasksByProjects(t.Context(), []uuid.UUID{busy, idle}); err != nil || total != 2 {
+		t.Errorf("workspace count = %d, %v", total, err)
+	}
+	if got, err := repo.CountOpenTasksPerProject(t.Context(), nil); err != nil || len(got) != 0 {
+		t.Errorf("no projects: %v, %v", got, err)
+	}
+}
