@@ -16,18 +16,20 @@ export function RoleChangeTrigger({
 	label,
 	onClick,
 	max = 2,
+	emptyLabel,
 	className,
 }: {
 	roles: RoleBadgeData[];
 	label: string;
 	onClick: () => void;
 	max?: number;
+	/** Shown when there are no roles. */
+	emptyLabel?: string;
 	className?: string;
 }) {
 	// The name says what the control does and which roles are held now.
-	const accessibleName = roles.length
-		? `${label}: ${roles.map((r) => r.name).join(", ")}`
-		: label;
+	const held = roles.map((r) => r.name).join(", ") || emptyLabel;
+	const accessibleName = held ? `${label}: ${held}` : label;
 	return (
 		<button
 			type="button"
@@ -43,6 +45,7 @@ export function RoleChangeTrigger({
 				roles={roles}
 				max={max}
 				interactive={false}
+				emptyLabel={emptyLabel}
 				fullNameOnPhone
 			/>
 			<Pencil

@@ -1790,13 +1790,17 @@
 				"roleForbidden": "Você não tem permissão para atribuir ou remover um desses papéis.",
 				"roleNotFound": "Esse papel não existe mais.",
 				"changeFailed": "Falha ao alterar o papel."
-			}
+			},
+			"dialogDescriptionInGroup": "Escolha os papéis que {{name}} tem diretamente neste projeto. Os papéis obtidos pelo grupo não mudam."
 		},
 		"memberRow": {
 			"removeMember": "Remover membro",
 			"agentBadge": "Agente",
 			"actions": "Ações do membro",
-			"serviceAccountBadge": "Conta de serviço"
+			"serviceAccountBadge": "Conta de serviço",
+			"fromGroup": "Tem acesso pelo grupo de projetos \"{{group}}\" e só pode ser removido por lá.",
+			"fromHiddenGroup": "Tem acesso pelo grupo do projeto e só pode ser removido por quem gerencia esse grupo.",
+			"openGroupMembers": "Abrir membros do grupo"
 		},
 		"removeDialog": {
 			"title": "Remover membro",
@@ -1805,7 +1809,8 @@
 			"confirmSuffix": "? Ele perderá o acesso imediatamente.",
 			"removeFailed": "Falha ao remover o membro. Tente novamente.",
 			"cancel": "Cancelar",
-			"remove": "Remover"
+			"remove": "Remover",
+			"fromGroup": "Este membro agora tem acesso pelo grupo do projeto e só pode ser removido por lá."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1831,7 +1836,9 @@
 			"title": "Nenhum membro encontrado",
 			"description": "Tente outra pesquisa ou filtro de função.",
 			"clear": "Limpar filtros"
-		}
+		},
+		"groupRoles": "Pelo grupo:",
+		"noDirectRole": "Nenhum papel direto"
 	},
 	"aiChat": {
 		"chatWithAgent": "Conversar com o agente de IA",

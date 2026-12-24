@@ -70,6 +70,7 @@ const mockMember: ProjectMember = {
 	project_id: "p1",
 	user_id: "u1",
 	roles: [{ id: "r1", name: "Developer" }],
+	group_roles: [],
 	username: "alice",
 	full_name: "Alice Smith",
 	description: "",

@@ -1790,13 +1790,17 @@
 				"roleForbidden": "Vous n'avez pas l'autorisation d'attribuer ou de retirer l'un de ces rôles.",
 				"roleNotFound": "Ce rôle n'existe plus.",
 				"changeFailed": "Échec du changement de rôle."
-			}
+			},
+			"dialogDescriptionInGroup": "Choisissez les rôles que {{name}} a directement dans ce projet. Les rôles obtenus via le groupe ne changent pas."
 		},
 		"memberRow": {
 			"removeMember": "Retirer le membre",
 			"agentBadge": "Agent",
 			"actions": "Actions du membre",
-			"serviceAccountBadge": "Compte de service"
+			"serviceAccountBadge": "Compte de service",
+			"fromGroup": "A accès via le groupe de projets « {{group}} » et ne peut être retiré que là.",
+			"fromHiddenGroup": "A accès via le groupe du projet et ne peut être retiré que par une personne qui gère ce groupe.",
+			"openGroupMembers": "Ouvrir les membres du groupe"
 		},
 		"removeDialog": {
 			"title": "Retirer le membre",
@@ -1805,7 +1809,8 @@
 			"confirmSuffix": " ? Il perdra immédiatement l'accès.",
 			"removeFailed": "Échec du retrait du membre. Veuillez réessayer.",
 			"cancel": "Annuler",
-			"remove": "Retirer"
+			"remove": "Retirer",
+			"fromGroup": "Ce membre a désormais accès via le groupe du projet et ne peut être retiré que là."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1831,7 +1836,9 @@
 			"title": "Aucun membre ne correspond",
 			"description": "Essayez une autre recherche ou un autre filtre de rôle.",
 			"clear": "Effacer les filtres"
-		}
+		},
+		"groupRoles": "Via le groupe :",
+		"noDirectRole": "Aucun rôle direct"
 	},
 	"aiChat": {
 		"chatWithAgent": "Discuter avec l'agent IA",

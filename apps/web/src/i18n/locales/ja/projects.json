@@ -1788,13 +1788,17 @@
 				"roleForbidden": "これらのロールの一部を割り当てまたは解除する権限がありません。",
 				"roleNotFound": "そのロールはもう存在しません。",
 				"changeFailed": "ロールの変更に失敗しました。"
-			}
+			},
+			"dialogDescriptionInGroup": "{{name}} がこのプロジェクトで直接持つロールを選択します。グループ経由のロールは変わりません。"
 		},
 		"memberRow": {
 			"removeMember": "メンバーを削除",
 			"agentBadge": "エージェント",
 			"actions": "メンバーの操作",
-			"serviceAccountBadge": "サービスアカウント"
+			"serviceAccountBadge": "サービスアカウント",
+			"fromGroup": "プロジェクトグループ「{{group}}」経由でアクセスしています。削除はグループからのみ行えます。",
+			"fromHiddenGroup": "このプロジェクトのグループ経由でアクセスしています。削除できるのは、そのグループを管理する人だけです。",
+			"openGroupMembers": "グループのメンバーを開く"
 		},
 		"removeDialog": {
 			"title": "メンバーを削除",
@@ -1803,7 +1807,8 @@
 			"confirmSuffix": "から削除しますか？このメンバーはすぐにアクセス権を失います。",
 			"removeFailed": "メンバーの削除に失敗しました。もう一度お試しください。",
 			"cancel": "キャンセル",
-			"remove": "削除"
+			"remove": "削除",
+			"fromGroup": "このメンバーはプロジェクトのグループ経由でアクセスするようになりました。削除はグループからのみ行えます。"
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1829,7 +1834,9 @@
 			"title": "一致するメンバーがいません",
 			"description": "別の検索語やロールフィルターをお試しください。",
 			"clear": "フィルターをクリア"
-		}
+		},
+		"groupRoles": "グループ経由：",
+		"noDirectRole": "直接のロールなし"
 	},
 	"aiChat": {
 		"chatWithAgent": "AIエージェントとチャット",

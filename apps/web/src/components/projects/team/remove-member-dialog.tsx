@@ -11,20 +11,21 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import type { ProjectMember } from "@/lib/project-api";
 
 export function RemoveMemberDialog({
 	member,
 	projectName,
 	isPending,
-	isError,
+	error,
 	onClose,
 	onRemove,
 }: {
 	member: ProjectMember | null;
 	projectName?: string;
 	isPending: boolean;
-	isError: boolean;
+	error: unknown;
 	onClose: () => void;
 	onRemove: () => void;
 }) {
@@ -33,7 +34,7 @@ export function RemoveMemberDialog({
 		<Dialog
 			open={!!member}
 			onOpenChange={(open) => {
-				if (!open) onClose();
+				if (!open && !isPending) onClose();
 			}}
 		>
 			<DialogContent className="sm:max-w-sm">
@@ -52,9 +53,11 @@ export function RemoveMemberDialog({
 						{t("team.removeDialog.confirmSuffix")}
 					</DialogDescription>
 				</DialogHeader>
-				{isError ? (
+				{error ? (
 					<p className="text-xs text-destructive bg-destructive/10 rounded-lg px-3 py-2">
-						{t("team.removeDialog.removeFailed")}
+						{getApiErrorCode(error) === ApiErrorCode.ProjectMemberFromGroup
+							? t("team.removeDialog.fromGroup")
+							: t("team.removeDialog.removeFailed")}
 					</p>
 				) : null}
 				<DialogFooter>

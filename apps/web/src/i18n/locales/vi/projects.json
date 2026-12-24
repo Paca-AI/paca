@@ -1788,13 +1788,17 @@
 				"roleForbidden": "Bạn không có quyền gán hoặc gỡ một trong các vai trò này.",
 				"roleNotFound": "Vai trò đó không còn tồn tại.",
 				"changeFailed": "Đổi vai trò thất bại."
-			}
+			},
+			"dialogDescriptionInGroup": "Chọn các vai trò mà {{name}} có trực tiếp trong dự án này. Các vai trò có được qua nhóm vẫn giữ nguyên."
 		},
 		"memberRow": {
 			"removeMember": "Xóa thành viên",
 			"agentBadge": "Tác nhân",
 			"actions": "Thao tác với thành viên",
-			"serviceAccountBadge": "Tài khoản dịch vụ"
+			"serviceAccountBadge": "Tài khoản dịch vụ",
+			"fromGroup": "Có quyền truy cập qua nhóm dự án \"{{group}}\" và chỉ có thể xóa tại đó.",
+			"fromHiddenGroup": "Có quyền truy cập qua nhóm của dự án và chỉ người quản lý nhóm đó mới có thể xóa.",
+			"openGroupMembers": "Mở danh sách thành viên nhóm"
 		},
 		"removeDialog": {
 			"title": "Xóa thành viên",
@@ -1803,7 +1807,8 @@
 			"confirmSuffix": "? Họ sẽ mất quyền truy cập ngay lập tức.",
 			"removeFailed": "Xóa thành viên thất bại. Vui lòng thử lại.",
 			"cancel": "Hủy",
-			"remove": "Xóa"
+			"remove": "Xóa",
+			"fromGroup": "Thành viên này hiện có quyền truy cập qua nhóm của dự án và chỉ có thể xóa tại đó."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1829,7 +1834,9 @@
 			"title": "Không có thành viên phù hợp",
 			"description": "Hãy thử từ khóa hoặc bộ lọc vai trò khác.",
 			"clear": "Xóa bộ lọc"
-		}
+		},
+		"groupRoles": "Qua nhóm:",
+		"noDirectRole": "Không có vai trò trực tiếp"
 	},
 	"aiChat": {
 		"chatWithAgent": "Trò chuyện với AI Agent",

@@ -34,6 +34,9 @@ export function RoleChip({
 			<RoleChangeTrigger
 				roles={enrichRoles(member.roles, roles)}
 				label={t("team.roleChip.changeRole")}
+				emptyLabel={
+					member.group_roles.length > 0 ? t("team.noDirectRole") : undefined
+				}
 				onClick={() => setOpen(true)}
 			/>
 			<MemberRoleDialog
@@ -61,6 +64,7 @@ function MemberRoleDialog({
 	const queryClient = useQueryClient();
 	const [error, setError] = useState<string | null>(null);
 	const currentIds = member.roles.map((r) => r.id);
+	const isFromGroup = member.group_roles.length > 0;
 	// Every role assignable in the project, not just those held by loaded members.
 	const { roles, knownRoles, remote, status } = useRoleChoices(
 		open,
@@ -100,9 +104,12 @@ function MemberRoleDialog({
 			open={open}
 			onOpenChange={handleOpenChange}
 			title={t("team.roleChip.changeRole")}
-			description={t("team.roleChip.dialogDescription", {
-				name: member.full_name || member.username,
-			})}
+			description={t(
+				isFromGroup
+					? "team.roleChip.dialogDescriptionInGroup"
+					: "team.roleChip.dialogDescription",
+				{ name: member.full_name || member.username },
+			)}
 			person={{ avatar: memberAvatar(member), handle: member.username }}
 			roles={roles}
 			knownRoles={knownRoles}
@@ -110,8 +117,8 @@ function MemberRoleDialog({
 			status={status}
 			currentIds={currentIds}
 			// A member keeps at least one role: with none they could do nothing,
-			// and removing them is its own action.
-			minSelected={1}
+			// and removing them is its own action. Not so with roles from the group.
+			minSelected={isFromGroup ? 0 : 1}
 			badgeClass={projectPermissionBadgeClass}
 			saveLabel={t("team.roleChip.assign")}
 			savingLabel={t("team.roleChip.assigning")}

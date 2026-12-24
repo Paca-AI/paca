@@ -1790,13 +1790,17 @@
 				"roleForbidden": "No tienes permiso para asignar o quitar uno de estos roles.",
 				"roleNotFound": "Ese rol ya no existe.",
 				"changeFailed": "No se pudo cambiar el rol."
-			}
+			},
+			"dialogDescriptionInGroup": "Elige los roles que {{name}} tiene directamente en este proyecto. Los roles obtenidos a través del grupo no cambian."
 		},
 		"memberRow": {
 			"removeMember": "Eliminar miembro",
 			"agentBadge": "Agente",
 			"actions": "Acciones del miembro",
-			"serviceAccountBadge": "Cuenta de servicio"
+			"serviceAccountBadge": "Cuenta de servicio",
+			"fromGroup": "Tiene acceso a través del grupo de proyectos «{{group}}» y solo se puede eliminar allí.",
+			"fromHiddenGroup": "Tiene acceso a través del grupo del proyecto y solo puede eliminarlo quien gestione ese grupo.",
+			"openGroupMembers": "Abrir los miembros del grupo"
 		},
 		"removeDialog": {
 			"title": "Eliminar miembro",
@@ -1805,7 +1809,8 @@
 			"confirmSuffix": "? Perderá el acceso de inmediato.",
 			"removeFailed": "No se pudo eliminar al miembro. Inténtalo de nuevo.",
 			"cancel": "Cancelar",
-			"remove": "Eliminar"
+			"remove": "Eliminar",
+			"fromGroup": "Este miembro tiene ahora acceso a través del grupo del proyecto y solo se puede eliminar allí."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1831,7 +1836,9 @@
 			"title": "Ningún miembro coincide",
 			"description": "Prueba con otra búsqueda o filtro de rol.",
 			"clear": "Borrar filtros"
-		}
+		},
+		"groupRoles": "A través del grupo:",
+		"noDirectRole": "Sin rol directo"
 	},
 	"aiChat": {
 		"chatWithAgent": "Chatear con agente de IA",

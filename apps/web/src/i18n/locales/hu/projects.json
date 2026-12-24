@@ -1793,13 +1793,17 @@
 				"roleForbidden": "Nincs jogosultsága e szerepkörök egyikének hozzárendeléséhez vagy eltávolításához.",
 				"roleNotFound": "Ez a szerepkör már nem létezik.",
 				"changeFailed": "A szerepkör módosítása nem sikerült."
-			}
+			},
+			"dialogDescriptionInGroup": "Válassza ki azokat a szerepköröket, amelyeket {{name}} közvetlenül ebben a projektben kap. A csoporton keresztüli szerepkörei nem változnak."
 		},
 		"memberRow": {
 			"removeMember": "Tag eltávolítása",
 			"agentBadge": "Agent",
 			"actions": "Tagműveletek",
-			"serviceAccountBadge": "Szolgáltatásfiók"
+			"serviceAccountBadge": "Szolgáltatásfiók",
+			"fromGroup": "A(z) „{{group}}” projektcsoporton keresztül fér hozzá, és csak ott távolítható el.",
+			"fromHiddenGroup": "A projekt csoportján keresztül fér hozzá, és csak a csoport kezelője távolíthatja el.",
+			"openGroupMembers": "Csoporttagok megnyitása"
 		},
 		"descriptionChip": {
 			"edit": "Leírás szerkesztése",
@@ -1816,7 +1820,8 @@
 			"confirmSuffix": "? A tag azonnal elveszíti a hozzáférését.",
 			"removeFailed": "A tag eltávolítása nem sikerült. Próbálja újra.",
 			"cancel": "Mégse",
-			"remove": "Eltávolítás"
+			"remove": "Eltávolítás",
+			"fromGroup": "Ez a tag időközben a projekt csoportján keresztül kapott hozzáférést, és csak ott távolítható el."
 		},
 		"filters": {
 			"searchPlaceholder": "Keresés név vagy felhasználónév alapján…",
@@ -1830,7 +1835,9 @@
 			"title": "Nincs találat a tagok között",
 			"description": "Próbáljon más keresést vagy szerepkörszűrőt.",
 			"clear": "Szűrők törlése"
-		}
+		},
+		"groupRoles": "A csoporton keresztül:",
+		"noDirectRole": "Nincs közvetlen szerepkör"
 	},
 	"aiChat": {
 		"chatWithAgent": "Csevegés AI-agenttel",

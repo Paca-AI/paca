@@ -36,6 +36,9 @@ export class MemberDirectory extends IdDirectory<ProjectMember> {
 				return {
 					...m,
 					roles: m.roles?.length ? m.roles : known.roles,
+					group_roles: m.group_roles?.length
+						? m.group_roles
+						: known.group_roles,
 					description: m.description || known.description,
 				};
 			}),

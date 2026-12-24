@@ -1788,13 +1788,17 @@
 				"roleForbidden": "이 역할 중 일부를 할당하거나 제거할 권한이 없습니다.",
 				"roleNotFound": "해당 역할이 더 이상 존재하지 않습니다.",
 				"changeFailed": "역할 변경에 실패했습니다."
-			}
+			},
+			"dialogDescriptionInGroup": "이 프로젝트에서 {{name}}에게 직접 할당할 역할을 선택하세요. 그룹을 통한 역할은 그대로 유지됩니다."
 		},
 		"memberRow": {
 			"removeMember": "멤버 제거",
 			"agentBadge": "에이전트",
 			"actions": "멤버 작업",
-			"serviceAccountBadge": "서비스 계정"
+			"serviceAccountBadge": "서비스 계정",
+			"fromGroup": "프로젝트 그룹 \"{{group}}\"을(를) 통해 접근하므로 해당 그룹에서만 제거할 수 있습니다.",
+			"fromHiddenGroup": "이 프로젝트의 그룹을 통해 접근하므로 그 그룹을 관리하는 사람만 제거할 수 있습니다.",
+			"openGroupMembers": "그룹 멤버 열기"
 		},
 		"removeDialog": {
 			"title": "멤버 제거",
@@ -1803,7 +1807,8 @@
 			"confirmSuffix": "? 즉시 접근 권한을 잃게 됩니다.",
 			"removeFailed": "멤버 제거에 실패했습니다. 다시 시도해 주세요.",
 			"cancel": "취소",
-			"remove": "제거"
+			"remove": "제거",
+			"fromGroup": "이 멤버는 이제 프로젝트의 그룹을 통해 접근하므로 해당 그룹에서만 제거할 수 있습니다."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1829,7 +1834,9 @@
 			"title": "일치하는 멤버가 없습니다",
 			"description": "다른 검색어나 역할 필터를 시도해 보세요.",
 			"clear": "필터 지우기"
-		}
+		},
+		"groupRoles": "그룹을 통해:",
+		"noDirectRole": "직접 할당된 역할 없음"
 	},
 	"aiChat": {
 		"chatWithAgent": "AI 에이전트와 채팅",

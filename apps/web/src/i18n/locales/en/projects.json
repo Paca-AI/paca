@@ -1793,13 +1793,17 @@
 				"roleForbidden": "You don't have permission to assign or remove one of these roles.",
 				"roleNotFound": "That role no longer exists.",
 				"changeFailed": "Failed to change role."
-			}
+			},
+			"dialogDescriptionInGroup": "Choose the roles {{name}} has directly in this project. The roles through the group stay as they are."
 		},
 		"memberRow": {
 			"removeMember": "Remove member",
 			"agentBadge": "Agent",
 			"actions": "Member actions",
-			"serviceAccountBadge": "Service account"
+			"serviceAccountBadge": "Service account",
+			"fromGroup": "Has access through the project group \"{{group}}\" and can only be removed there.",
+			"fromHiddenGroup": "Has access through the project's group and can only be removed by someone who manages that group.",
+			"openGroupMembers": "Open group members"
 		},
 		"descriptionChip": {
 			"edit": "Edit description",
@@ -1816,7 +1820,8 @@
 			"confirmSuffix": "? They will lose access immediately.",
 			"removeFailed": "Failed to remove member. Please try again.",
 			"cancel": "Cancel",
-			"remove": "Remove"
+			"remove": "Remove",
+			"fromGroup": "This member now has access through the project's group and can only be removed there."
 		},
 		"filters": {
 			"searchPlaceholder": "Search by name or username…",
@@ -1830,7 +1835,9 @@
 			"title": "No members match",
 			"description": "Try a different search or role filter.",
 			"clear": "Clear filters"
-		}
+		},
+		"groupRoles": "Through the group:",
+		"noDirectRole": "No direct role"
 	},
 	"aiChat": {
 		"chatWithAgent": "Chat with AI Agent",

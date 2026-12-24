@@ -34,6 +34,9 @@ function ruleRefusalMessage(error: unknown): string | null {
 	if (code === ApiErrorCode.ProjectGroupHasMembers) {
 		return i18n.t("common.errors.projectGroupHasMembers");
 	}
+	if (code === ApiErrorCode.ProjectMemberFromGroup) {
+		return i18n.t("projects:team.removeDialog.fromGroup");
+	}
 	if (code === ApiErrorCode.RoleUsedByProjectGroup) {
 		return i18n.t("roles:errors.usedByProjectGroup");
 	}

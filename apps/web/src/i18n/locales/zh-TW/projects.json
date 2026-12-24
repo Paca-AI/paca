@@ -1793,13 +1793,17 @@
 				"roleForbidden": "您沒有權限指派或移除其中一個角色。",
 				"roleNotFound": "該角色已不存在。",
 				"changeFailed": "變更角色失敗。"
-			}
+			},
+			"dialogDescriptionInGroup": "選擇 {{name}} 在此專案中直接擁有的角色。透過群組取得的角色維持不變。"
 		},
 		"memberRow": {
 			"removeMember": "移除成員",
 			"agentBadge": "代理人",
 			"actions": "成員動作",
-			"serviceAccountBadge": "服務帳號"
+			"serviceAccountBadge": "服務帳號",
+			"fromGroup": "透過專案群組「{{group}}」取得存取權限，只能在該群組中移除。",
+			"fromHiddenGroup": "透過專案所屬的群組取得存取權限，只有管理該群組的人才能移除。",
+			"openGroupMembers": "開啟群組成員"
 		},
 		"descriptionChip": {
 			"edit": "編輯描述",
@@ -1816,7 +1820,8 @@
 			"confirmSuffix": " 移除？該成員將立即失去存取權限。",
 			"removeFailed": "移除成員失敗，請再試一次。",
 			"cancel": "取消",
-			"remove": "移除"
+			"remove": "移除",
+			"fromGroup": "此成員現在透過專案所屬的群組取得存取權限，只能在該群組中移除。"
 		},
 		"filters": {
 			"searchPlaceholder": "依名稱或使用者名稱搜尋…",
@@ -1830,7 +1835,9 @@
 			"title": "沒有符合的成員",
 			"description": "請嘗試其他搜尋字詞或角色篩選條件。",
 			"clear": "清除所有篩選"
-		}
+		},
+		"groupRoles": "透過群組：",
+		"noDirectRole": "無直接角色"
 	},
 	"aiChat": {
 		"chatWithAgent": "與 AI 代理人對話",

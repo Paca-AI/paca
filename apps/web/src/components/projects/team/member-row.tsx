@@ -1,9 +1,14 @@
-import { MoreHorizontal, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { MoreHorizontal, Trash2, Users } from "lucide-react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { HighlightMatch } from "@/components/shared/highlight-match";
-import { enrichRoles, RoleBadgeList } from "@/components/shared/role-badge";
+import {
+	enrichRoles,
+	RoleBadge,
+	RoleBadgeList,
+} from "@/components/shared/role-badge";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -11,6 +16,10 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ProjectMember } from "@/lib/project-api";
+import {
+	canReadGroupMembers,
+	type ProjectGroup,
+} from "@/lib/project-group-api";
 import { memberAvatar } from "@/lib/provider-logos";
 import type { Role } from "@/lib/role-api";
 import { cn } from "@/lib/utils";
@@ -49,6 +58,7 @@ export function MemberTag({
 export function MemberRow({
 	member,
 	projectId,
+	group,
 	roles,
 	canManage,
 	canAssignRoles,
@@ -57,6 +67,8 @@ export function MemberRow({
 }: {
 	member: ProjectMember;
 	projectId: string;
+	/** The project's group, when the viewer can see it. */
+	group?: ProjectGroup;
 	roles: Role[];
 	canManage: boolean;
 	/** Whether the viewer may change roles (roles:assign alone; not members:write). */
@@ -74,9 +86,12 @@ export function MemberRow({
 	const isServiceAccount = member.member_type === "service_account";
 
 	const memberRoles = enrichRoles(member.roles, roles);
+	const groupRoles = enrichRoles(member.group_roles, roles);
+	const isFromGroup = groupRoles.length > 0;
+	const groupRolesLabelId = useId();
 
 	return (
-		<div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border/50 bg-card px-4 py-3 transition-colors hover:bg-muted/30">
+		<div className="flex flex-wrap content-center items-center gap-x-3 gap-y-2 rounded-xl border border-border/50 bg-card px-4 py-3 transition-colors hover:bg-muted/30">
 			<EntityAvatar {...memberAvatar(member)} size="lg" className="size-9" />
 			<div className="min-w-0 flex-1 basis-40">
 				<p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-medium">
@@ -103,7 +118,7 @@ export function MemberRow({
 				<div className="flex min-w-0 flex-1 justify-end max-sm:justify-start">
 					{canAssignRoles ? (
 						<RoleChip member={member} projectId={projectId} roles={roles} />
-					) : (
+					) : isFromGroup && memberRoles.length === 0 ? null : (
 						<RoleBadgeList roles={memberRoles} max={3} fullNameOnPhone />
 					)}
 				</div>
@@ -115,18 +130,61 @@ export function MemberRow({
 						>
 							<MoreHorizontal className="size-4" />
 						</DropdownMenuTrigger>
-						<DropdownMenuContent align="end" className="w-44">
-							<DropdownMenuItem
-								className="text-destructive focus:text-destructive focus:bg-destructive/10"
-								onClick={() => onRemove(member)}
-							>
-								<Trash2 className="size-3.5 mr-2" />
-								{t("team.memberRow.removeMember")}
-							</DropdownMenuItem>
-						</DropdownMenuContent>
+						{isFromGroup ? (
+							<DropdownMenuContent align="end" className="w-64">
+								{/* Takes the place of "Remove", so it has to stay readable. */}
+								<DropdownMenuItem
+									disabled
+									className="text-xs break-words data-disabled:opacity-100"
+								>
+									{group
+										? t("team.memberRow.fromGroup", { group: group.name })
+										: t("team.memberRow.fromHiddenGroup")}
+								</DropdownMenuItem>
+								{group && canReadGroupMembers(group) ? (
+									<DropdownMenuItem
+										className="text-foreground"
+										render={
+											<Link
+												to="/project-groups/$groupId"
+												params={{ groupId: group.id }}
+											/>
+										}
+									>
+										<Users className="size-3.5 mr-2" />
+										{t("team.memberRow.openGroupMembers")}
+									</DropdownMenuItem>
+								) : null}
+							</DropdownMenuContent>
+						) : (
+							<DropdownMenuContent align="end" className="w-44">
+								<DropdownMenuItem
+									className="text-destructive focus:text-destructive focus:bg-destructive/10"
+									onClick={() => onRemove(member)}
+								>
+									<Trash2 className="size-3.5 mr-2" />
+									{t("team.memberRow.removeMember")}
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						)}
 					</DropdownMenu>
 				) : null}
 			</div>
+			{isFromGroup ? (
+				<div className="flex w-full flex-wrap items-center gap-1.5 pl-12 text-xs text-muted-foreground max-sm:order-last">
+					<span id={groupRolesLabelId}>{t("team.groupRoles")}</span>
+					<ul
+						aria-labelledby={groupRolesLabelId}
+						className="flex min-w-0 flex-wrap gap-1.5"
+					>
+						{groupRoles.map((role) => (
+							<li key={role.id} className="flex min-w-0 max-w-full">
+								<RoleBadge role={role} fullNameOnPhone className="max-w-full" />
+							</li>
+						))}
+					</ul>
+				</div>
+			) : null}
 		</div>
 	);
 }
