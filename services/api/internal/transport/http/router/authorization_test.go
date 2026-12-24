@@ -210,6 +210,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		AgentScopes:        noEnvironment{},
 		Project:            handler.NewProjectHandler(nil, authorizer),
 		ProjectGroup:       handler.NewProjectGroupHandler(nil, authorizer),
+		GroupRoles:         noGroupRoles{},
 		Task:               handler.NewTaskHandler(nil, nil, nil),
 		Sprint:             handler.NewSprintHandler(nil, nil),
 		View:               handler.NewViewHandler(nil),

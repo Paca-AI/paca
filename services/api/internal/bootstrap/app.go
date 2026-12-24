@@ -150,6 +150,7 @@ func New(cfg *config.Config) (*App, error) {
 	// cached policies after every committed change, and simulates through the
 	// same engine and action registry the gates use.
 	roleRepo := pgRepo.NewRoleRepository(db)
+	projectGroupRepo := pgRepo.NewProjectGroupRepository(db)
 	// Role and attachment changes, and accounts losing their access, are
 	// announced to services/realtime so open sockets are re-checked at once.
 	iamNotifier := events.NotifyIAMChanges(authorizer, publisher)
@@ -744,7 +745,8 @@ func New(cfg *config.Config) (*App, error) {
 		Initiative: handler.NewInitiativeHandler(initiativesvc.New(pgRepo.NewInitiativeRepository(db))).
 			WithListScoper(authorizer),
 		ProjectGroup: handler.NewProjectGroupHandler(
-			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), projectService, activityRecorder), authorizer),
+			projectgroupsvc.New(projectGroupRepo, projectService, activityRecorder), authorizer),
+		GroupRoles: projectGroupRepo,
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),
 			handler.WithTaskPublisher(publisher),

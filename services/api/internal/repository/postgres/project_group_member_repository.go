@@ -13,6 +13,7 @@ import (
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	projectgroupdom "github.com/Paca-AI/api/internal/domain/projectgroup"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
 type projectGroupMemberRow struct {
@@ -23,6 +24,7 @@ type projectGroupMemberRow struct {
 	SortKey   string    `db:"sort_key"`
 	Roles     []byte    `db:"roles"`
 	Limited   bool      `db:"limited"`
+	Deleted   bool      `db:"deleted"`
 }
 
 // ListMembers implements projectgroupdom.Repository.
@@ -80,7 +82,8 @@ func groupMembers(ctx context.Context, q sqlx.QueryerContext, where string, args
 		           SELECT 1 FROM projects p
 		           WHERE p.project_group_id = $1 AND p.deleted_at IS NULL
 		             AND NOT EXISTS (SELECT 1 FROM effective_role_attachments e
-		                             WHERE e.project_id = p.id AND e.account_id = ac.id AND e.project_group_id = $1)) AS limited
+		                             WHERE e.project_id = p.id AND e.account_id = ac.id AND e.project_group_id = $1)) AS limited,
+		       ac.deleted_at IS NOT NULL AS deleted
 		FROM accounts ac
 		LEFT JOIN users u ON u.id = ac.id
 		LEFT JOIN agents a ON a.id = ac.id
@@ -93,11 +96,45 @@ func groupMembers(ctx context.Context, q sqlx.QueryerContext, where string, args
 }
 
 func (r *projectGroupMemberRow) entity() (*projectgroupdom.Member, error) {
-	m := &projectgroupdom.Member{AccountID: r.AccountID, Type: r.Type, Name: r.Name, Username: r.Username, LimitedByAllowlist: r.Limited}
+	m := &projectgroupdom.Member{AccountID: r.AccountID, Type: r.Type, Name: r.Name, Username: r.Username, LimitedByAllowlist: r.Limited, Deleted: r.Deleted}
 	if err := json.Unmarshal(r.Roles, &m.Roles); err != nil {
 		return nil, fmt.Errorf("project group repo: read member roles: %w", err)
 	}
 	return m, nil
+}
+
+// GroupRoleIDs returns the roles an account holds in a project group.
+func (r *ProjectGroupRepository) GroupRoleIDs(ctx context.Context, groupID, accountID uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	if err := r.db.SelectContext(ctx, &ids, `
+		SELECT role_id FROM project_group_members WHERE group_id = $1 AND account_id = $2`, groupID, accountID); err != nil {
+		return nil, fmt.Errorf("project group repo: list role ids: %w", err)
+	}
+	return ids, nil
+}
+
+// GroupGrants implements iam.GroupRoles.
+func (r *ProjectGroupRepository) GroupGrants(ctx context.Context, accountID string) ([]iam.GroupGrant, error) {
+	var rows []struct {
+		GroupID string `db:"group_id"`
+		RoleID  string `db:"role_id"`
+		Policy  []byte `db:"policy"`
+	}
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT gm.group_id::text AS group_id, gm.role_id::text AS role_id, r.policy
+		FROM project_group_members gm JOIN roles r ON r.id = gm.role_id
+		WHERE gm.account_id = $1::uuid`, accountID); err != nil {
+		return nil, fmt.Errorf("project group repo: list grants: %w", err)
+	}
+	grants := make([]iam.GroupGrant, len(rows))
+	for i, row := range rows {
+		policy, err := iam.ParsePolicy(row.Policy)
+		if err != nil {
+			policy = nil
+		}
+		grants[i] = iam.GroupGrant{GroupID: row.GroupID, RoleID: row.RoleID, Policy: policy}
+	}
+	return grants, nil
 }
 
 // SetMember implements projectgroupdom.Repository.

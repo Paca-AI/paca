@@ -339,6 +339,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			handler.WithProjectsScoper(authorizer)),
 		ProjectGroup: handler.NewProjectGroupHandler(
 			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), noProjectCache{}, activitysvc.Discard), authorizer),
+		GroupRoles: pgRepo.NewProjectGroupRepository(db),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskAssignedProjectService(projectService),
 			// As in bootstrap/app.go: without it task lists would not be narrowed

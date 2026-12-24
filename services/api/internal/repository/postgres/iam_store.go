@@ -37,7 +37,8 @@ func NewIAMStore(db *sqlx.DB) *IAMStore {
 //     the account has an active (deleted_at IS NULL) project_members row in that
 //     project.
 const listGrantsSQL = `
-SELECT ra.role_id::text AS role_id, COALESCE(ra.project_id::text, '') AS project_id
+SELECT ra.role_id::text AS role_id, COALESCE(ra.project_id::text, '') AS project_id,
+       ra.project_group_id IS NOT NULL AS via_group
 FROM effective_role_attachments ra
 WHERE ra.account_id = $1::uuid
   AND EXISTS (SELECT 1 FROM roles r WHERE r.id = ra.role_id AND (r.project_id IS NULL OR r.project_id = ra.project_id))
@@ -55,6 +56,7 @@ func (s *IAMStore) ListGrants(ctx context.Context, p iam.Principal) ([]iam.Grant
 	var rows []struct {
 		RoleID    string `db:"role_id"`
 		ProjectID string `db:"project_id"`
+		ViaGroup  bool   `db:"via_group"`
 	}
 	if err := s.db.SelectContext(ctx, &rows, listGrantsSQL, p.ID); err != nil {
 		return nil, fmt.Errorf("iam store: list attachments: %w", err)
@@ -108,7 +110,7 @@ func (s *IAMStore) ListGrants(ctx context.Context, p iam.Principal) ([]iam.Grant
 
 	grants := make([]iam.Grant, 0, len(rows))
 	for _, r := range rows {
-		grants = append(grants, iam.Grant{RoleID: r.RoleID, ProjectID: r.ProjectID, Policy: policies[r.RoleID]})
+		grants = append(grants, iam.Grant{RoleID: r.RoleID, ProjectID: r.ProjectID, Policy: policies[r.RoleID], ViaGroup: r.ViaGroup})
 	}
 	return grants, nil
 }

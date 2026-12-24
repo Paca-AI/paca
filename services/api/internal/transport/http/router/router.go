@@ -43,11 +43,13 @@ type Deps struct {
 	Initiative *handler.InitiativeHandler
 	// ProjectGroup serves /project-groups; optional.
 	ProjectGroup *handler.ProjectGroupHandler
-	Sprint       *handler.SprintHandler
-	View         *handler.ViewHandler
-	Attachment   *handler.AttachmentHandler
-	Document     *handler.DocumentHandler
-	DocFile      *handler.DocFileHandler
+	// GroupRoles backs the gates on the roles somebody holds in project groups.
+	GroupRoles httpmw.GroupRoleLookup
+	Sprint     *handler.SprintHandler
+	View       *handler.ViewHandler
+	Attachment *handler.AttachmentHandler
+	Document   *handler.DocumentHandler
+	DocFile    *handler.DocFileHandler
 	// File serves the Drive-style file manager (/files and
 	// /projects/{projectId}/files); optional.
 	File         *handler.FileHandler
@@ -431,6 +433,8 @@ func New(deps Deps) http.Handler {
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents", deps.Agent.ListGlobalAgents)
 					r.With(require.Global(iam.ActionAgentsWrite), require.GrantDefaultRole()).Post("/agents", deps.Agent.CreateGlobalAgent)
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}", deps.Agent.GetGlobalAgent)
+					// Whoever edits an agent controls what it does, so every edit asks for
+					// control, a new name as well as a new allow-list.
 					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}", deps.Agent.UpdateGlobalAgent)
 					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}", deps.Agent.DeleteGlobalAgent)
 
@@ -584,6 +588,9 @@ func New(deps Deps) http.Handler {
 					r.With(require.Global(iam.ActionProjectGroupsWrite)).Post("/project-groups", deps.ProjectGroup.Create)
 					r.With(require.ProjectGroup(iam.ActionProjectGroupsWrite)).Patch("/project-groups/{groupId}", deps.ProjectGroup.Rename)
 					r.With(require.ProjectGroup(iam.ActionProjectGroupsWrite)).Delete("/project-groups/{groupId}", deps.ProjectGroup.Delete)
+					r.With(require.ProjectGroup(iam.ActionProjectGroupsRead)).Get("/project-groups/{groupId}/members", deps.ProjectGroup.ListMembers)
+					r.With(require.ProjectGroup(iam.ActionProjectGroupsWrite, iam.ActionProjectGroupsRead), require.AssignGroupMemberRoles()).
+						Put("/project-groups/{groupId}/members/{accountId}", deps.ProjectGroup.SetMember)
 				})
 			}
 

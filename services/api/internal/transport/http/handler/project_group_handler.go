@@ -23,6 +23,7 @@ var projectGroupActions = []iam.Action{iam.ActionProjectGroupsRead, iam.ActionPr
 type ProjectGroupAuthorizer interface {
 	iam.Checker
 	AuthorizeMany(ctx context.Context, p iam.Principal, queries []iam.Query) ([]iam.Result, error)
+	PossiblyAllowedOn(ctx context.Context, p iam.Principal, action iam.Action, resources []string) ([]bool, error)
 	ListPlatformScope(ctx context.Context, p iam.Principal, action, kind string) (*iam.Node, error)
 }
 
@@ -66,7 +67,8 @@ func (h *ProjectGroupHandler) view(r *http.Request) (context.Context, projectgro
 	return iam.WithScope(ctx, "project_group", iam.Or(scopes...)), viewer, nil
 }
 
-// response renders groups with the caller's actions on each.
+// response renders groups with the caller's actions on each: projectGroupActions,
+// and roles:assign when there is a role they may assign in the group.
 func (h *ProjectGroupHandler) response(r *http.Request, groups []*projectgroupdom.Group) ([]dto.ProjectGroupResponse, error) {
 	if len(groups) == 0 {
 		return []dto.ProjectGroupResponse{}, nil
@@ -76,12 +78,18 @@ func (h *ProjectGroupHandler) response(r *http.Request, groups []*projectgroupdo
 		return nil, err
 	}
 	queries := make([]iam.Query, 0, len(groups)*len(projectGroupActions))
-	for _, g := range groups {
+	groupRoles := make([]string, len(groups))
+	for i, g := range groups {
+		groupRoles[i] = "project_group/" + g.ID.String() + "/role/*"
 		for _, action := range projectGroupActions {
 			queries = append(queries, iam.Query{Action: string(action), Resource: "project_group/" + g.ID.String()})
 		}
 	}
 	results, err := h.authorizer.AuthorizeMany(r.Context(), principal, queries)
+	if err != nil {
+		return nil, err
+	}
+	assigns, err := h.authorizer.PossiblyAllowedOn(r.Context(), principal, iam.ActionRolesAssign, groupRoles)
 	if err != nil {
 		return nil, err
 	}
@@ -92,6 +100,9 @@ func (h *ProjectGroupHandler) response(r *http.Request, groups []*projectgroupdo
 			if results[i*len(projectGroupActions)+j].Allowed {
 				actions = append(actions, string(action))
 			}
+		}
+		if assigns[i] {
+			actions = append(actions, string(iam.ActionRolesAssign))
 		}
 		out[i] = dto.ProjectGroupFromEntity(g, actions)
 	}
@@ -182,6 +193,66 @@ func (h *ProjectGroupHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	presenter.NoContent(w)
+}
+
+// ListMembers handles GET /project-groups/{groupId}/members.
+func (h *ProjectGroupHandler) ListMembers(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectGroupID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 20, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	members, next, err := h.svc.ListMembers(r.Context(), id, r.URL.Query().Get("search"), pageSize, parseCursorParam(r))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items := make([]dto.ProjectGroupMemberResponse, len(members))
+	for i, m := range members {
+		items[i] = dto.ProjectGroupMemberFromEntity(m)
+	}
+	presenter.OK(w, r, map[string]any{"items": items, "next_cursor": next})
+}
+
+// SetMember handles PUT /project-groups/{groupId}/members/{accountId}. An empty
+// role_ids takes the account out of the group.
+func (h *ProjectGroupHandler) SetMember(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectGroupID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := uuid.Parse(chi.URLParam(r, "accountId"))
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid account id"))
+		return
+	}
+	var req dto.SetProjectGroupMemberRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	// A forgotten field must not take somebody's access away.
+	if req.RoleIDs == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "role_ids is required"))
+		return
+	}
+	member, err := h.svc.SetMember(r.Context(), projectgroupdom.SetMemberInput{
+		GroupID: id, AccountID: accountID, RoleIDs: req.RoleIDs, By: callerIDPtr(r),
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if member == nil {
+		presenter.NoContent(w)
+		return
+	}
+	presenter.OK(w, r, dto.ProjectGroupMemberFromEntity(member))
 }
 
 func parseProjectGroupID(r *http.Request) (uuid.UUID, error) {

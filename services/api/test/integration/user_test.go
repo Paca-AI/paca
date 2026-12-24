@@ -85,9 +85,19 @@ func buildUserTestRouter(repo *fakeUserRepo) http.Handler {
 		Auth:         handler.NewAuthHandler(authService, testCookieCfg),
 		User:         handler.NewUserHandler(userService),
 		Roles:        userIsDefaultRole{},
+		GroupRoles:   noGroupRoles{},
 		Log:          log,
 	})
 }
+
+// noGroupRoles is a workspace where nobody is in a project group.
+type noGroupRoles struct{}
+
+func (noGroupRoles) GroupRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noGroupRoles) GroupGrants(context.Context, string) ([]iam.GroupGrant, error) { return nil, nil }
 
 // userIsDefaultRole names USER as the default role; rolePermissionStore uses
 // role names as ids.
@@ -751,6 +761,7 @@ func TestAdminResetPassword_SetsMustChangePassword(t *testing.T) {
 		Health:       handler.NewHealthHandler(),
 		Auth:         handler.NewAuthHandler(authService, testCookieCfg),
 		User:         handler.NewUserHandler(userService, authService),
+		GroupRoles:   noGroupRoles{},
 		Log:          log,
 	})
 
@@ -852,6 +863,7 @@ func TestMustChangePassword_ChangeAllowedAndUnblocks(t *testing.T) {
 		Health:       handler.NewHealthHandler(),
 		Auth:         handler.NewAuthHandler(authService, testCookieCfg),
 		User:         handler.NewUserHandler(userService, authService),
+		GroupRoles:   noGroupRoles{},
 		Log:          log,
 	})
 

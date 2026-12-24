@@ -87,6 +87,17 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// ListMembers returns a page of the group's members, by name.
+func (s *Service) ListMembers(ctx context.Context, id uuid.UUID, search string, limit int, cursorAfter *string) ([]*projectgroupdom.Member, *string, error) {
+	return s.repo.ListMembers(ctx, id, search, limit, cursorAfter)
+}
+
+// SetMember replaces the roles an account holds in the group, and with them its
+// access to every project of the group.
+func (s *Service) SetMember(ctx context.Context, in projectgroupdom.SetMemberInput) (*projectgroupdom.Member, error) {
+	return s.repo.SetMember(ctx, in)
+}
+
 func validName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n == 0 || n > projectgroupdom.MaxNameLength {

@@ -236,6 +236,13 @@ func TestProjectGroupMember_AgentAllowlist_PG(t *testing.T) {
 		t.Error("a member of a project outside the allow-list")
 	}
 
+	// What the list hides is still there to be judged: whoever controls the
+	// agent can change the list.
+	hidden, err := f.groups.GroupGrants(t.Context(), a.String())
+	if err != nil || len(hidden) != 1 || hidden[0].GroupID != group.String() || hidden[0].RoleID != role.String() || hidden[0].Policy == nil {
+		t.Errorf("group grants = %+v, %v", hidden, err)
+	}
+
 	allow(p)
 	wantStrings(t, "grants after the list changed", f.grants(a), grantIn(role, p), grantIn(given, r))
 	allow()
@@ -377,7 +384,7 @@ func TestProjectGroupMember_Deletions_PG(t *testing.T) {
 	}
 	wantStrings(t, "grants of the deleted user", f.grants(u))
 	members, _, err := f.groups.ListMembers(t.Context(), group, "", 10, nil)
-	if err != nil || len(members) != 1 || members[0].AccountID != u {
+	if err != nil || len(members) != 1 || members[0].AccountID != u || !members[0].Deleted {
 		t.Fatalf("members = %+v, %v; want only the deleted user", members, err)
 	}
 	pgExec(t, f.db, `UPDATE accounts SET deleted_at = NULL WHERE id = $1`, u)

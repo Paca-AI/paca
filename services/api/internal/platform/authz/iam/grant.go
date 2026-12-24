@@ -73,6 +73,21 @@ func (a *Authorizer) Simulate(ctx context.Context, p *Principal, policy *Policy,
 // a nil policy yields nil. Used to judge whether a caller may assign a role
 // inside one project: what matters is what the attachment can do there.
 func NarrowToProject(policy *Policy, projectID string) *Policy {
+	return narrowPolicy(policy, func(r string) (string, bool) { return narrowResource(r, projectID) })
+}
+
+// narrowToProjects is NarrowToProject for a role attached in projects that are
+// not known: it keeps whatever the policy says about any project.
+func narrowToProjects(policy *Policy) *Policy {
+	return narrowPolicy(policy, func(r string) (string, bool) {
+		if r == "*" {
+			return "project/*", true
+		}
+		return r, strings.HasPrefix(r, "project/")
+	})
+}
+
+func narrowPolicy(policy *Policy, narrow func(resource string) (string, bool)) *Policy {
 	if policy == nil {
 		return nil
 	}
@@ -80,7 +95,7 @@ func NarrowToProject(policy *Policy, projectID string) *Policy {
 	for _, st := range policy.Statements {
 		var resources []string
 		for _, r := range st.Resources {
-			if n, ok := narrowResource(r, projectID); ok && !containsString(resources, n) {
+			if n, ok := narrow(r); ok && !containsString(resources, n) {
 				resources = append(resources, n)
 			}
 		}

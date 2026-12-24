@@ -140,7 +140,7 @@ func describeError(r *http.Request, err error) errorDescription {
 	}
 
 	// For internal/unexpected errors, avoid leaking implementation details to clients.
-	publicMsg := err.Error()
+	publicMsg := strings.TrimPrefix(err.Error(), "tx: ") // added by postgres.WithTx
 	if status == http.StatusInternalServerError || code == apierr.CodeInternalError {
 		slog.Error("unhandled error", "error", err, "request_id", httpx.RequestIDFromContext(r.Context()))
 		publicMsg = "internal server error"
@@ -290,6 +290,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeRoleIsSystem
 	case errors.Is(err, roledom.ErrIsDefault):
 		return http.StatusConflict, apierr.CodeRoleIsDefault
+	case errors.Is(err, roledom.ErrUsedByProjectGroup):
+		return http.StatusConflict, apierr.CodeRoleUsedByProjectGroup
 	case errors.Is(err, roledom.ErrLastWildcard):
 		return http.StatusConflict, apierr.CodeRoleLastAdmin
 	case errors.Is(err, roledom.ErrNotAttachable):
@@ -344,6 +346,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeProjectMemberNotFound
 	case errors.Is(err, projectdom.ErrMemberAlreadyAdded):
 		return http.StatusConflict, apierr.CodeProjectMemberAlreadyAdded
+	case errors.Is(err, projectdom.ErrMemberFromGroup):
+		return http.StatusConflict, apierr.CodeProjectMemberFromGroup
 	case errors.Is(err, projectdom.ErrAgentNotInvitable):
 		return http.StatusConflict, apierr.CodeProjectAgentNotInvitable
 	case errors.Is(err, taskdom.ErrVersionConflict), errors.Is(err, sprintdom.ErrVersionConflict), errors.Is(err, docdom.ErrVersionConflict):
@@ -366,6 +370,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeProjectGroupNotFound
 	case errors.Is(err, projectgroupdom.ErrNameInvalid):
 		return http.StatusBadRequest, apierr.CodeProjectGroupNameInvalid
+	case errors.Is(err, projectgroupdom.ErrHasMembers):
+		return http.StatusConflict, apierr.CodeProjectGroupHasMembers
 	case errors.Is(err, taskdom.ErrTaskTitleInvalid):
 		return http.StatusBadRequest, apierr.CodeTaskTitleInvalid
 	case errors.Is(err, taskdom.ErrEpicCannotHaveParent):
@@ -842,6 +848,7 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeRoleNotFound:
 		return http.StatusNotFound
 	case apierr.CodeRoleNameTaken, apierr.CodeRoleIsSystem, apierr.CodeRoleIsDefault, apierr.CodeRoleLastAdmin,
+		apierr.CodeRoleUsedByProjectGroup,
 		apierr.CodeRoleNoDefault:
 		return http.StatusConflict
 	case apierr.CodeRoleNameInvalid, apierr.CodeRoleRequired:
@@ -859,6 +866,8 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeProjectMemberNotFound:
 		return http.StatusNotFound
 	case apierr.CodeProjectMemberAlreadyAdded,
+		apierr.CodeProjectMemberFromGroup,
+		apierr.CodeProjectGroupHasMembers,
 		apierr.CodeProjectAgentNotInvitable:
 		return http.StatusConflict
 	case apierr.CodeProjectMembershipRequired:

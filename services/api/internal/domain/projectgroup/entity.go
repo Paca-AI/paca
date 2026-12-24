@@ -51,6 +51,9 @@ type Member struct {
 	// LimitedByAllowlist is true for an agent whose allow-list leaves out a
 	// project of the group. It has no access there through the group.
 	LimitedByAllowlist bool
+	// Deleted is true for a deleted user. They keep their roles, which give no
+	// access any more.
+	Deleted bool
 }
 
 // SetMemberInput replaces the roles an account holds in a group. No roles means
