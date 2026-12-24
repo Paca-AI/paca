@@ -272,7 +272,7 @@ func sameSchedule(a, b json.RawMessage) bool {
 	if json.Unmarshal(a, &ca) != nil || json.Unmarshal(b, &cb) != nil {
 		return false
 	}
-	return ca.CronExpression == cb.CronExpression && ca.Timezone == cb.Timezone
+	return strings.TrimSpace(ca.CronExpression) == strings.TrimSpace(cb.CronExpression) && ca.Timezone == cb.Timezone
 }
 
 // Deactivate transitions an automation to inactive, stopping it from firing
