@@ -58,7 +58,7 @@ Unknown fields are rejected.
 | `users` | `read` `write` `delete` | Users (`write` includes resetting any user's password) |
 | `roles` | `read` `write` `assign` | Reading roles, creating/editing them, attaching them |
 | `projects` | `read` `write` `create` `delete` | Projects |
-| `project_groups` | `read` `write` | Project groups: `read` shows a group that has no project you can see; `write` creates, renames and deletes groups |
+| `project_groups` | `read` `write` | Project groups: `read` shows a group that has no project you can see, and the members of a group; `write` creates, renames and deletes groups. Changing the members also takes `roles:assign` on the group |
 | `project.members` | `read` `write` | Project team |
 | `project.activities` | `read` | The project activity log |
 | `project` | `export` | Exporting a project |
@@ -95,6 +95,7 @@ Paths. `*` in the middle matches exactly one segment; a trailing `*` matches eve
 | `settings`, `sso` | Workspace settings, SSO providers |
 | `project` | The project list itself (list projects, create projects without a group) |
 | `project_group/<id>`, `project_group/*` | One project group, every project group. `projects:create` on a group allows creating projects in it |
+| `project_group/<id>/role/<id>`, `project_group/<id>/role/*` | One role, or every role, in a group: for `roles:assign`, to say which roles somebody may give the members |
 
 You can copy a project, agent or environment id from its URL in the web app.
 
@@ -491,9 +492,21 @@ Create a workspace role (Administration, Roles, or `POST /admin/roles`) that nam
 
 The same policy on a project's own Roles page is refused (`422 ROLE_POLICY_INVALID`, issue at `statements[0].resources[1]`), because a project role may only name its own project.
 
+### Give someone access to all projects of a group
+
+No role of your own is needed. Open **Projects**, choose **Members** in the menu of the group, and add the person with the roles they should have. They get these roles in every project of the group, also in projects added later, and see the projects on their **Projects** page.
+
+- Roles through the group and roles given in one project add up. Removing someone from the group leaves the roles given to them in a project.
+- Any workspace role works here, and applies only inside the projects.
+- On the **Team** page of a project, roles through the group are listed separately. Change or remove them in the group.
+- An agent gets access only to the projects of the group it is allowed in.
+- Moving a project to another group gives access to the members of that group, and takes it from those who had it only through the old one. The app says so before it moves the project.
+
+A group with members, and a role that is used in a group, cannot be deleted. Take the members out, or give them another role, first.
+
 ### Let someone lead one project group
 
-A workspace role for someone who looks after one [project group](../architecture/project-groups.md). They can rename or delete the group and create projects in it, and become `Admin` of each project they create. The role gives no access to projects that are already in the group:
+A workspace role for someone who looks after one [project group](../architecture/project-groups.md). They can rename the group, create projects in it, and add and remove its members. They become `Admin` of each project they create. The role itself gives no access to projects that are already in the group:
 
 ```json
 {
@@ -504,14 +517,38 @@ A workspace role for someone who looks after one [project group](../architecture
       "effect": "Allow",
       "actions": ["project_groups:read", "project_groups:write", "projects:create"],
       "resources": ["project_group/GROUP_ID"]
+    },
+    {
+      "sid": "GiveTheseRolesInTheGroup",
+      "effect": "Allow",
+      "actions": ["roles:assign"],
+      "resources": ["project_group/GROUP_ID/role/EDITOR_ID", "project_group/GROUP_ID/role/VIEWER_ID"]
+    },
+    {
+      "sid": "ChooseRoles",
+      "effect": "Allow",
+      "actions": ["roles:read"],
+      "resources": ["role/*"]
     }
   ]
 }
 ```
 
-With `project_group/*` instead of one id, the role covers every group and can also create new ones. The Simple editor writes that form with the switches under **Project groups**.
+`EDITOR_ID` and `VIEWER_ID` are workspace roles. The lead can give and take only these; removing someone who has another role in the group is refused. **Whoever may assign a role in a group can give it to themselves**, in all of the group's projects, so leave out a role that the lead may not have. `project_group/GROUP_ID/*` instead of the two ids allows every role.
 
-To move an existing project into the group, they also need to be able to edit that project and assign every role in it, as a project's `Admin` can.
+In the Simple editor, **Manage group members**, under **Project groups**, allows assigning every role in every group (`roles:assign` on `project_group/*`). Changing members takes three switches there: **View project groups**, **Manage project groups** and **Manage group members**. **Read Global Roles** and **Read Users** are needed to choose a role and a person, see below. Someone with these five looks after all groups and can also create new ones. A lead for one group, or for some roles only, needs the JSON above.
+
+Adding members takes these rights besides those on the group. Each of them shows more than the group:
+
+| Right | Needed | What it shows |
+|---|---|---|
+| `roles:read` on `role/*` | Always, to choose a role. One role (`role/<id>`) is not enough | All workspace roles, with their policies and how often they are used |
+| `users:read` on `user/*` | To choose a person. The built-in `USER` role has it; add it when your default role does not | All users of the workspace, with their username, email address and workspace roles |
+| `service_accounts:read` on `service_account/*` | Only to add service accounts | All service accounts |
+
+Global agents can be chosen without a further right. To change and remove members who are already in the group, `roles:read` is needed only for choosing another role.
+
+To move an existing project into the group, the lead also needs to be able to edit that project and assign every role in it, as a project's `Admin` can.
 
 ### Let project leads assign only Editor and Viewer
 
