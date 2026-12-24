@@ -647,6 +647,16 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeAgentEnvVarKeyTaken
 	case errors.Is(err, agentdom.ErrEnvVarKeyInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentEnvVarKeyInvalid
+	case errors.Is(err, agentdom.ErrAPIKeyReentryRequired):
+		return http.StatusBadRequest, apierr.CodeAgentAPIKeyReentryRequired
+	case errors.Is(err, agentdom.ErrEnvVarRedirectsAPIKey):
+		return http.StatusBadRequest, apierr.CodeAgentEnvVarRedirectsAPIKey
+	case errors.Is(err, agentdom.ErrMCPSecretsReentryRequired):
+		return http.StatusBadRequest, apierr.CodeAgentMCPSecretsReentryRequired
+	case errors.Is(err, projectdom.ErrJevAPIKeyReentryRequired):
+		return http.StatusBadRequest, apierr.CodeProjectJevAPIKeyReentryRequired
+	case errors.Is(err, ssodom.ErrSecretReentryRequired):
+		return http.StatusBadRequest, apierr.CodeSSOClientSecretReentryRequired
 	case errors.Is(err, agentdom.ErrEnvVarKeyReserved):
 		return http.StatusBadRequest, apierr.CodeAgentEnvVarKeyReserved
 	case errors.Is(err, agentdom.ErrDefaultEnvironmentInvalid):
@@ -715,6 +725,10 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeEnvironmentCPULimitInvalid
 	case errors.Is(err, environmentdom.ErrEnvironmentMemoryLimitInvalid):
 		return http.StatusBadRequest, apierr.CodeEnvironmentMemoryLimitInvalid
+	case errors.Is(err, environmentdom.ErrEnvironmentResourceLimitExceeded):
+		return http.StatusBadRequest, apierr.CodeEnvironmentResourceLimitExceeded
+	case errors.Is(err, environmentdom.ErrEnvironmentImageNotAllowed):
+		return http.StatusBadRequest, apierr.CodeEnvironmentImageNotAllowed
 	case errors.Is(err, environmentdom.ErrFolderNotFound):
 		return http.StatusNotFound, apierr.CodeEnvironmentFolderNotFound
 	case errors.Is(err, environmentdom.ErrFolderPathTaken):
@@ -1037,7 +1051,9 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeEnvironmentSSHKeyInvalid,
 		apierr.CodeEnvironmentPortForwardContainerPortInvalid,
 		apierr.CodeEnvironmentCPULimitInvalid,
-		apierr.CodeEnvironmentMemoryLimitInvalid:
+		apierr.CodeEnvironmentMemoryLimitInvalid,
+		apierr.CodeEnvironmentResourceLimitExceeded,
+		apierr.CodeEnvironmentImageNotAllowed:
 		return http.StatusBadRequest
 	case apierr.CodeAutomationNotFound,
 		apierr.CodeAutomationNodeNotFound,

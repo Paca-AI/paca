@@ -169,7 +169,7 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `GET` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:read` | Get a user profile by ID. |
 | `PATCH` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:write` | Update a user's `full_name` or `email`. A `role` in the body is rejected with `400`; change roles with `PUT .../roles`. A request that sends `email` also needs the caller to hold, or be able to assign, every role the user holds (`403` otherwise). |
 | `PATCH` | `/api/v1/admin/users/:userId/password` | Access token (fresh) + `users:write` | Admin password reset. Sets `must_change_password = true`. The caller must also hold, or be able to assign, every role the user holds (`403` otherwise). |
-| `DELETE` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:delete` | Soft-delete a user account. |
+| `DELETE` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:delete` | Soft-delete a user account. The id must be a user's (`404 USER_NOT_FOUND` for an agent, a service account or an unknown or already deleted id). Deleting the last user with full access answers `409 ROLE_LAST_FULL_ACCESS`. |
 | `GET` | `/api/v1/admin/roles` | Access token (fresh) + `roles:read` | List platform roles with their policy documents. Exactly one carries `is_default = true`. |
 | `POST` | `/api/v1/admin/roles` | Access token (fresh) + `roles:write` | Create a platform role from a policy document. Root-equivalent: see [authorization](../architecture/authorization.md). |
 | `GET` | `/api/v1/admin/roles/:roleId` | Access token (fresh) + `roles:read` | Get a platform role. |
@@ -1884,6 +1884,8 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `BAD_REQUEST` | 400 | Malformed or invalid request body. |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | The request body has a content type the endpoint does not accept (the OAuth consent decision accepts only `application/json`). |
 | `INTERNAL_ERROR` | 500 | Unexpected server error. |
+
+Deleting a locked document, or trashing or purging a folder that holds one, needs the same account or `docs:lock`; without it the route answers a plain `403 FORBIDDEN`.
 
 ### Project settings
 

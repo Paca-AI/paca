@@ -1,0 +1,39 @@
+{{/*
+A docker-enabled sandbox Pod carries a privileged DinD sidecar whose Engine
+API (2375) has no authentication. agent-runner binds it to the Pod's loopback
+interface; this policy is the second layer, and covers environment Pods still
+running the older spec that listened on the Pod IP. It denies ingress to 2375
+from every source and leaves every other TCP and UDP port open, so agent-runner,
+port-forward and SSH NodePorts keep working.
+
+NetworkPolicies only add up: any other allow rule matching these Pods widens
+them, and this one already allows every port but 2375, so tightening sandbox
+ingress further means changing this policy, not adding another beside it.
+*/}}
+{{- if and .Values.agentRunner.enabled (eq .Values.agentRunner.sandbox.backend "kubernetes") .Values.agentRunner.sandbox.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "paca.fullname" . }}-sandbox-ingress
+  namespace: {{ include "paca.sandboxNamespace" . }}
+  labels:
+    {{- include "paca.componentLabels" (dict "root" . "component" "agent-runner") | nindent 4 }}
+spec:
+  # Every Job and environment Pod agent-runner creates carries this label.
+  podSelector:
+    matchLabels:
+      paca.ai/managed-by: agent-runner
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 1
+          endPort: 2374
+        - protocol: TCP
+          port: 2376
+          endPort: 65535
+        - protocol: UDP
+          port: 1
+          endPort: 65535
+{{- end }}

@@ -259,3 +259,24 @@ Feature: Workflow automation
         | web, api | has-api   |
         | api      | has-api   |
         | web      | lacks-api |
+
+  @authenticated
+  Rule: Conditions on a date custom field compare calendar days
+
+    Background:
+      Given a project has a date custom field "Review"
+      And an active automation runs when a task's status changes to "In Progress"
+      And its condition has a branch "Review less than 2026-06-01" that adds the tag "before"
+      And its condition has a branch "Review equals 2026-06-01" that adds the tag "on"
+      And its condition has a branch "Review greater than 2026-06-01" that adds the tag "after"
+
+    Scenario Outline: The branch depends on the day picked on the task page
+      Given a task whose "Review" date is <review>
+      When the task's status changes to "In Progress"
+      Then the task should have the tag "<tag>" and no other tag
+
+      Examples:
+        | review     | tag    |
+        | 2026-05-31 | before |
+        | 2026-06-01 | on     |
+        | 2026-06-02 | after  |

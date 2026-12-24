@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -1030,11 +1031,11 @@ type dbQueryResult struct {
 // "public.users") regardless of search_path, and an unqualified reference
 // falls through to public too once the plugin's own schema doesn't have a
 // matching table — so search_path enforces no isolation by itself. The
-// actual boundary is column redaction on read (sensitiveColumnsForQuery)
-// and whole-statement rejection on write (checkWriteAllowed), both keyed
-// off coreSensitiveFields / a plugin's own declared SensitiveFields, plus
-// an unconditional deny for identity/authorization tables
-// (alwaysBlockedWriteTables). There is no project_id or tenant validation
+// actual boundary is column redaction on read (sensitiveColumnsForQuery),
+// and for writes the rule that a statement may modify only the plugin's own
+// schema (checkWriteTargets). checkWriteAllowed additionally keeps a write
+// from reading a sensitive table into the plugin's schema, where redaction
+// would no longer apply. There is no project_id or tenant validation
 // of plugin-authored SQL — a previous version of this comment claimed one
 // existed; it never did (GHSA-g6mx-8g92-w9v5). Callers that need real
 // project scoping should use the fixed, host-written queries in
@@ -1351,7 +1352,9 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 	var readCols map[string]struct{}
 	if tables, cols := r.sensitiveReadTables(caller, sqlStr); len(tables) > 0 {
 		readCols = cols
-		aliases, err = checkSensitiveReadShape(sqlStr, cols, tables)
+		aliases, err = checkSensitiveReadShape(sqlStr, cols, tables, func(table string) (map[string]struct{}, error) {
+			return r.tableColumns(ctx, tables[table], table)
+		})
 		if err != nil {
 			return nil, fmt.Errorf("paca.db_query: %w", err)
 		}
@@ -1364,7 +1367,8 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 		}
 	}
 
-	tx, err := r.services.DB.BeginTx(ctx, nil)
+	// A SELECT can still write by calling a function, so it runs read-only.
+	tx, err := r.services.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: !isDML})
 	if err != nil {
 		return nil, fmt.Errorf("paca.db_query: %w", err)
 	}
@@ -1372,6 +1376,11 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schema+",public"); err != nil {
 		return nil, fmt.Errorf("paca.db_query: set search_path: %w", err)
+	}
+	if isDML {
+		if err := checkWriteTargets(ctx, tx, schema, sqlStr, queryParams); err != nil {
+			return nil, fmt.Errorf("paca.db_query: %w", err)
+		}
 	}
 
 	rows, err := tx.QueryContext(ctx, sqlStr, queryParams...)
@@ -2033,6 +2042,9 @@ func (r *Runtime) execStatement(ctx context.Context, caller plugindom.Plugin, sc
 
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schema+",public"); err != nil {
 		return 0, fmt.Errorf("paca.db_exec: set search_path: %w", err)
+	}
+	if err := checkWriteTargets(ctx, tx, schema, sqlStr, queryParams); err != nil {
+		return 0, fmt.Errorf("paca.db_exec: %w", err)
 	}
 
 	res, err := tx.ExecContext(ctx, sqlStr, queryParams...)
@@ -3076,7 +3088,9 @@ func isAllowedFetchHeader(name string) bool {
 // -------------------------------------------------------------------------
 
 // writeToMemory allocates space in the WASM module's linear memory and writes
-// data into it.  Returns [ptr, len] as uint64 values.
+// data into it.  Returns [ptr, len] as uint64 values. The pair is always two
+// long, and {0, 0} on error, so a host function can report it to the guest
+// without checking the error first.
 func writeToMemory(ctx context.Context, m api.Module, data []byte) ([]uint64, error) {
 	if len(data) == 0 {
 		return []uint64{0, 0}, nil
@@ -3091,32 +3105,39 @@ func writeToMemory(ctx context.Context, m api.Module, data []byte) ([]uint64, er
 		malloc = m.ExportedFunction("malloc")
 	}
 	if malloc == nil {
-		return nil, fmt.Errorf("plugin: paca_malloc or malloc not exported")
+		return []uint64{0, 0}, fmt.Errorf("plugin: paca_malloc or malloc not exported")
 	}
 	results, err := malloc.Call(ctx, uint64(len(data)))
 	if err != nil || len(results) == 0 {
-		return nil, fmt.Errorf("plugin: malloc failed: %w", err)
+		return []uint64{0, 0}, fmt.Errorf("plugin: malloc failed: %w", err)
 	}
 	ptr := results[0]
 	if ptr == 0 {
-		return nil, fmt.Errorf("plugin: malloc returned 0 (buffer exhausted)")
+		return []uint64{0, 0}, fmt.Errorf("plugin: malloc returned 0 (buffer exhausted)")
 	}
 	if !m.Memory().Write(uint32(ptr), data) {
-		return nil, fmt.Errorf("plugin: memory write out of bounds")
+		return []uint64{0, 0}, fmt.Errorf("plugin: memory write out of bounds")
 	}
 	return []uint64{ptr, uint64(len(data))}, nil
 }
 
 // readFromMemory reads len bytes from the module's linear memory at ptr.
+//
+// ptr and length come from the guest as 64-bit values while WASM memory is
+// 32-bit. A value that does not fit is refused before it is narrowed: checking
+// uint32(length) and then allocating length let a guest crash the process.
 func readFromMemory(m api.Module, ptr, length uint64) ([]byte, error) {
 	if length == 0 {
 		return nil, nil
+	}
+	if ptr > math.MaxUint32 || length > math.MaxUint32 {
+		return nil, fmt.Errorf("plugin: memory read out of bounds (ptr=%d, len=%d)", ptr, length)
 	}
 	data, ok := m.Memory().Read(uint32(ptr), uint32(length))
 	if !ok {
 		return nil, fmt.Errorf("plugin: memory read out of bounds (ptr=%d, len=%d)", ptr, length)
 	}
-	out := make([]byte, length)
+	out := make([]byte, len(data))
 	copy(out, data)
 	return out, nil
 }

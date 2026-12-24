@@ -126,7 +126,11 @@ func (a *Authorizer) Authorize(ctx context.Context, p Principal, action, resourc
 }
 
 // Query is one action-on-resource question for AuthorizeMany.
-type Query struct{ Action, Resource string }
+type Query struct {
+	Action, Resource string
+	// Attrs overrides attributes of the resource's own kind, as WithAttrs does.
+	Attrs map[string][]string
+}
 
 // AuthorizeMany answers several Authorize questions for one principal,
 // fetching the principal's grants once. The results are in query order. As
@@ -142,7 +146,7 @@ func (a *Authorizer) AuthorizeMany(ctx context.Context, p Principal, queries []Q
 		return nil, fmt.Errorf("iam: list grants: %w", err)
 	}
 	for i, q := range queries {
-		if out[i], err = a.evaluate(ctx, grants, p, q.Action, q.Resource, nil); err != nil {
+		if out[i], err = a.evaluate(ctx, grants, p, q.Action, q.Resource, q.Attrs); err != nil {
 			return nil, err
 		}
 	}

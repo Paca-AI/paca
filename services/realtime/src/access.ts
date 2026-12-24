@@ -28,6 +28,9 @@ const SWEEP_THRESHOLD = 10_000;
 export interface Viewer {
 	userId: string;
 	rawToken: string;
+	// Set for a socket held by another replica: its token stays there (rawToken
+	// is empty here) and that replica asks the API (see collab-cluster.ts).
+	check?: (projectId: string, queries: AccessQuery[]) => Promise<boolean[]>;
 	// Projects this socket receives through the sync protocol (see sync.ts).
 	// For those, a logged event reaches the socket as a "sync:changes" batch,
 	// not as a legacy "event".
@@ -95,6 +98,16 @@ export class AccessDecider {
 		return allowed;
 	}
 
+	// ask puts the queries to the API with the viewer's own token, past the
+	// cache and in the order given: for a check another replica caches.
+	async ask(
+		viewer: Viewer,
+		projectId: string,
+		queries: AccessQuery[],
+	): Promise<boolean[]> {
+		return this.check(this.apiUrl, viewer.rawToken, projectId, queries);
+	}
+
 	// flush forgets every cached answer. Called when the API announces that a
 	// role or an attachment changed: the next event is checked afresh. A check
 	// already in flight still answers its own waiters, but is no longer cached.
@@ -123,12 +136,10 @@ export class AccessDecider {
 		for (let i = 0; i < batch.waiters.length; i += MAX_BATCH) {
 			const chunk = batch.waiters.slice(i, i + MAX_BATCH);
 			try {
-				const answers = await this.check(
-					this.apiUrl,
-					batch.viewer.rawToken,
-					batch.projectId,
-					chunk.map((w) => w.query),
-				);
+				const queries = chunk.map((w) => w.query);
+				const answers = batch.viewer.check
+					? await batch.viewer.check(batch.projectId, queries)
+					: await this.ask(batch.viewer, batch.projectId, queries);
 				chunk.forEach((w, j) => {
 					w.resolve(answers[j] === true);
 				});

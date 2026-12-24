@@ -29,6 +29,9 @@ func (s *Service) InitiateDocUpload(ctx context.Context, projectID uuid.UUID, in
 	if in.FileSize <= 0 {
 		return nil, attachmentdom.ErrFileSizeZero
 	}
+	if in.FileSize > attachmentdom.MaxUploadSize {
+		return nil, attachmentdom.ErrFileTooLarge
+	}
 
 	fileID := uuid.New()
 	safeFileName := sanitizeFileName(in.FileName)

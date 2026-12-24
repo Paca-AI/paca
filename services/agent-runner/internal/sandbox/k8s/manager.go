@@ -94,9 +94,13 @@ type Options struct {
 	CPULimit    string
 	MemoryLimit string
 	// ImagePullSecrets names Secrets (of type kubernetes.io/dockerconfigjson)
-	// already present in Namespace, attached to every sandbox Pod — needed
-	// when the sandbox image is pulled from a private registry.
+	// already present in Namespace — needed when a sandbox image is pulled
+	// from a private registry. Attached only to Pods running an image the
+	// operator chose: see pullSecretsFor.
 	ImagePullSecrets []string
+	// AllowedImages is config.Settings.EnvironmentAllowedImages: the custom
+	// environment images that also get ImagePullSecrets.
+	AllowedImages []string
 
 	// AgentServerImage is config.Settings.AgentServerImage — the same
 	// pinned image ephemeral conversation sandboxes run. Unlike Start,
@@ -138,6 +142,7 @@ type Manager struct {
 	memoryLimit resource.Quantity
 
 	imagePullSecrets []corev1.LocalObjectReference
+	allowedImages    []string
 
 	// agentServerImage/environmentsStorageClassName back environment.go's
 	// CreateEnvironment/StartEnvironment defaulting only — Start itself
@@ -211,6 +216,7 @@ func NewManager(opts Options) (*Manager, error) {
 		cpuLimit:                     cpuQty,
 		memoryLimit:                  memQty,
 		imagePullSecrets:             pullSecrets,
+		allowedImages:                opts.AllowedImages,
 		agentServerImage:             opts.AgentServerImage,
 		environmentsStorageClassName: opts.EnvironmentsStorageClassName,
 		dockerInSandbox:              opts.DockerInSandbox,
@@ -321,9 +327,9 @@ func (m *Manager) Start(ctx context.Context, cfg sandbox.Config) (*sandbox.Handl
 		// Sidecar and primary container share one Pod's network
 		// namespace (unlike ../dind.go's Docker backend, which needs a
 		// dedicated per-conversation network to pair the two), so
-		// "localhost" already reaches the dind sidecar directly — see
+		// loopback already reaches the dind sidecar directly — see
 		// dind.go's doc comment.
-		env = append(env, corev1.EnvVar{Name: "DOCKER_HOST", Value: "tcp://localhost:2375"})
+		env = append(env, corev1.EnvVar{Name: "DOCKER_HOST", Value: dindDockerHost})
 	}
 
 	resources := corev1.ResourceRequirements{

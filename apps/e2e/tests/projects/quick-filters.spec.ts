@@ -182,8 +182,8 @@ interface Seed {
 /**
  * A project whose backlog holds three tasks that differ on every filterable
  * field, so each filter leaves exactly one of them:
- *   A  Critical · tag "urgent" · 8 points · due 2026-03-10 · Component Backend
- *   B  Low      · tag "later"  · 2 points · due 2026-06-10 · Component Frontend
+ *   A  Critical · tag "urgent" · 8 points · due 2026-03-10 · Component Backend  · Review 2026-03-12
+ *   B  Low      · tag "later"  · 2 points · due 2026-06-10 · Component Frontend · Review 2026-06-12
  *   C  None     · no tag · no points · no due date · Notes "api gateway"
  */
 async function seedProject(
@@ -198,6 +198,7 @@ async function seedProject(
 		options: ["Frontend", "Backend"],
 	});
 	await createCustomField(request, projectId, { name: "Notes", type: "text" });
+	await createCustomField(request, projectId, { name: "Review", type: "date" });
 	const titles = {
 		a: `QF_A_${RUN_ID}`,
 		b: `QF_B_${RUN_ID}`,
@@ -209,7 +210,8 @@ async function seedProject(
 		tags: ["urgent"],
 		story_points: 8,
 		due_date: "2026-03-10T00:00:00Z",
-		custom_fields: { component: "Backend" },
+		// The value the task page's date picker saves.
+		custom_fields: { component: "Backend", review: "2026-03-12T00:00:00Z" },
 	});
 	await createTask(request, projectId, {
 		title: titles.b,
@@ -217,7 +219,7 @@ async function seedProject(
 		tags: ["later"],
 		story_points: 2,
 		due_date: "2026-06-10T00:00:00Z",
-		custom_fields: { component: "Frontend" },
+		custom_fields: { component: "Frontend", review: "2026-06-12T00:00:00Z" },
 	});
 	await createTask(request, projectId, {
 		title: titles.c,
@@ -241,6 +243,7 @@ const ALL_FIELDS = [
 	"story_points",
 	"cf:component",
 	"cf:notes",
+	"cf:review",
 ];
 
 // Each test signs in afresh: the session global-setup saved is long gone (or
@@ -491,6 +494,19 @@ test.describe("Filtering with the quick filter bar", () => {
 		await barButton(page, "Notes").click();
 		await page.getByRole("textbox").fill("gateway");
 		await expectListed(page, [seed.titles.c], all);
+	});
+
+	test("A date custom field", async ({ page }) => {
+		await barButton(page, "Review").click();
+		await page.getByPlaceholder("Min").fill("2026-06-01");
+		await expectListed(page, [seed.titles.b], all);
+
+		await page.getByPlaceholder("Max").fill("2026-06-05");
+		await expectListed(page, [], all);
+
+		// Both ends are inclusive.
+		await page.getByPlaceholder("Max").fill("2026-06-12");
+		await expectListed(page, [seed.titles.b], all);
 	});
 
 	test("Sprint narrows the list to the picked sprint's tasks", async ({

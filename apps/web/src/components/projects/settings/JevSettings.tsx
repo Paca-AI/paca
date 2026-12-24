@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import {
 	customFieldsQueryOptions,
 	projectQueryOptions,
@@ -111,7 +112,12 @@ export function JevSettings({
 			testMutation.reset();
 			setTimeout(() => setCredentialsSaved(false), 2500);
 		},
-		onError: () => setCredentialsError(t("settings.jev.errors.updateFailed")),
+		onError: (err) =>
+			setCredentialsError(
+				getApiErrorCode(err) === ApiErrorCode.ProjectJevApiKeyReentryRequired
+					? t("settings.jev.errors.apiKeyReentry")
+					: t("settings.jev.errors.updateFailed"),
+			),
 	});
 
 	const credentialsDirty =

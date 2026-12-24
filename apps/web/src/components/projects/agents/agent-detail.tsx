@@ -406,6 +406,8 @@ function OverviewTab({
 	// load and submit.
 	const saveErrorMessage = (err: unknown) => {
 		switch (getApiErrorCode(err)) {
+			case ApiErrorCode.AgentApiKeyReentryRequired:
+				return t("agents.detail.overview.apiKeyReentry");
 			case ApiErrorCode.AgentDefaultEnvironmentInvalid:
 				return t("agents.detail.overview.defaultEnvironmentInvalid");
 			case ApiErrorCode.AgentDefaultFolderInvalid:
@@ -1849,6 +1851,8 @@ function AddEnvVarDialog({
 						return t("agents.detail.envVars.addDialog.keyTaken");
 					case ApiErrorCode.AgentEnvVarKeyReserved:
 						return t("agents.detail.envVars.addDialog.keyReserved");
+					case ApiErrorCode.AgentEnvVarRedirectsApiKey:
+						return t("agents.detail.envVars.addDialog.redirectsApiKey");
 					case ApiErrorCode.Forbidden:
 						return (
 							getApiErrorMessage(addMutation.error) ??

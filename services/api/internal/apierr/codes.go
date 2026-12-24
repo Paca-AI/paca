@@ -508,6 +508,16 @@ const (
 	CodeAgentEnvVarKeyInvalid Code = "AGENT_ENV_VAR_KEY_INVALID"
 	// CodeAgentEnvVarKeyReserved indicates the environment variable key collides with an internal sandbox variable.
 	CodeAgentEnvVarKeyReserved Code = "AGENT_ENV_VAR_KEY_RESERVED"
+	// CodeAgentAPIKeyReentryRequired indicates a provider or base URL change without the stored API key.
+	CodeAgentAPIKeyReentryRequired Code = "AGENT_API_KEY_REENTRY_REQUIRED"
+	// CodeAgentEnvVarRedirectsAPIKey indicates a variable that would change where the stored API key is sent.
+	CodeAgentEnvVarRedirectsAPIKey Code = "AGENT_ENV_VAR_REDIRECTS_API_KEY"
+	// CodeAgentMCPSecretsReentryRequired indicates an MCP destination change without the stored values.
+	CodeAgentMCPSecretsReentryRequired Code = "AGENT_MCP_SECRETS_REENTRY_REQUIRED"
+	// CodeProjectJevAPIKeyReentryRequired indicates a Jev base URL change without the stored API key.
+	CodeProjectJevAPIKeyReentryRequired Code = "PROJECT_JEV_API_KEY_REENTRY_REQUIRED"
+	// CodeSSOClientSecretReentryRequired indicates an issuer URL change without the stored client secret.
+	CodeSSOClientSecretReentryRequired Code = "SSO_CLIENT_SECRET_REENTRY_REQUIRED"
 	// CodeAgentDefaultEnvironmentInvalid indicates default_environment_id does not
 	// resolve to a static environment in the agent's own project, or was set on a
 	// global-scope agent (which has no single project to default from).
@@ -590,6 +600,12 @@ const (
 	// CodeEnvironmentMemoryLimitInvalid indicates the requested memory_limit
 	// override is unparseable or below the minimum (256Mi).
 	CodeEnvironmentMemoryLimitInvalid Code = "ENVIRONMENT_MEMORY_LIMIT_INVALID"
+	// CodeEnvironmentResourceLimitExceeded indicates a requested CPU, memory or
+	// disk size is above the deployment's maximum.
+	CodeEnvironmentResourceLimitExceeded Code = "ENVIRONMENT_RESOURCE_LIMIT_EXCEEDED"
+	// CodeEnvironmentImageNotAllowed indicates the custom image is not in the
+	// deployment's allowed image list.
+	CodeEnvironmentImageNotAllowed Code = "ENVIRONMENT_IMAGE_NOT_ALLOWED"
 	// CodeEnvironmentFolderNotFound indicates the requested environment folder does not exist.
 	CodeEnvironmentFolderNotFound Code = "ENVIRONMENT_FOLDER_NOT_FOUND"
 	// CodeEnvironmentFolderPathTaken indicates a folder with this path already exists in this environment.

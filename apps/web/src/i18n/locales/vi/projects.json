@@ -579,7 +579,8 @@
 				"restrictProjectsLabel": "Giới hạn trong các dự án cụ thể",
 				"restrictProjectsHint": "Khi bật, agent chỉ có thể được thêm vào và chạy trong các dự án đã chọn.",
 				"allowedProjectsSelected_other": "Đã chọn {{count}} dự án",
-				"loadMoreProjects": "Tải thêm dự án"
+				"loadMoreProjects": "Tải thêm dự án",
+				"apiKeyReentry": "Đổi nhà cung cấp hoặc URL gốc sẽ gửi khóa đến nơi khác. Hãy nhập lại khóa API để lưu."
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} máy chủ đã cấu hình",
@@ -628,7 +629,8 @@
 					"addVariable": "Thêm biến",
 					"keyTaken": "Agent này đã có một biến môi trường với khóa đó.",
 					"keyReserved": "Khóa đó được dành riêng cho chính sandbox. Hãy chọn một khóa khác.",
-					"addFailed": "Không thể thêm biến môi trường. Vui lòng thử lại."
+					"addFailed": "Không thể thêm biến môi trường. Vui lòng thử lại.",
+					"redirectsApiKey": "Biến này thay đổi nơi khóa API đã lưu được gửi đến. Hãy đặt biến trước khi thêm khóa, hoặc dùng URL gốc."
 				}
 			},
 			"skills": {
@@ -917,6 +919,8 @@
 			"cpuLimitInvalid": "CPU phải tối thiểu là 0.1 (100m).",
 			"memoryLimitInvalid": "Bộ nhớ phải tối thiểu là 256Mi.",
 			"diskLimitInvalid": "Ổ đĩa phải là số nguyên dương (GB).",
+			"imageNotAllowed": "Bản triển khai này chỉ cho phép các image container đã được phê duyệt.",
+			"resourceLimitExceeded": "CPU, bộ nhớ hoặc ổ đĩa được yêu cầu vượt quá mức tối đa mà bản triển khai này cho phép.",
 			"nameRequired": "Đặt tên cho environment.",
 			"createFailed": "Tạo môi trường thất bại. Vui lòng thử lại.",
 			"cancel": "Hủy",
@@ -1598,7 +1602,8 @@
 			"saved": "Đã lưu ✓",
 			"noPermission": "Bạn không có quyền chỉnh sửa dự án này.",
 			"errors": {
-				"updateFailed": "Cập nhật cài đặt thất bại. Vui lòng thử lại."
+				"updateFailed": "Cập nhật cài đặt thất bại. Vui lòng thử lại.",
+				"apiKeyReentry": "Hãy nhập lại khóa API để đổi URL gốc."
 			},
 			"notConfigured": {
 				"title": "Jev chưa được cấu hình",

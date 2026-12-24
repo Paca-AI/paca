@@ -579,7 +579,8 @@
 				"restrictProjectsLabel": "特定のプロジェクトに制限",
 				"restrictProjectsHint": "オンの場合、エージェントは選択したプロジェクトにのみ追加でき、そこでのみ実行されます。",
 				"allowedProjectsSelected_other": "{{count}} 件のプロジェクトを選択中",
-				"loadMoreProjects": "プロジェクトをさらに読み込む"
+				"loadMoreProjects": "プロジェクトをさらに読み込む",
+				"apiKeyReentry": "プロバイダーまたはベース URL を変更すると、キーの送信先が変わります。保存するには API キーをもう一度入力してください。"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}}件のサーバーを設定済み",
@@ -628,7 +629,8 @@
 					"addVariable": "変数を追加",
 					"keyTaken": "このエージェントには同じキーの環境変数がすでに存在します。",
 					"keyReserved": "そのキーはサンドボックス自体のために予約されています。別のキーを選択してください。",
-					"addFailed": "環境変数の追加に失敗しました。もう一度お試しください。"
+					"addFailed": "環境変数の追加に失敗しました。もう一度お試しください。",
+					"redirectsApiKey": "この変数は保存済みの API キーの送信先を変更します。キーを追加する前に設定するか、ベース URL を使用してください。"
 				}
 			},
 			"skills": {
@@ -917,6 +919,8 @@
 			"cpuLimitInvalid": "CPUは0.1(100m)以上にしてください。",
 			"memoryLimitInvalid": "メモリは256Mi以上にしてください。",
 			"diskLimitInvalid": "ディスクは正の整数(GB)で指定してください。",
+			"imageNotAllowed": "このデプロイメントでは、承認されたコンテナイメージのみ使用できます。",
+			"resourceLimitExceeded": "要求されたCPU、メモリ、またはディスクが、このデプロイメントで許可される上限を超えています。",
 			"nameRequired": "環境に名前を付けてください。",
 			"createFailed": "環境の作成に失敗しました。もう一度お試しください。",
 			"cancel": "キャンセル",
@@ -1598,7 +1602,8 @@
 			"saved": "保存しました ✓",
 			"noPermission": "このプロジェクトを編集する権限がありません。",
 			"errors": {
-				"updateFailed": "設定の更新に失敗しました。もう一度お試しください。"
+				"updateFailed": "設定の更新に失敗しました。もう一度お試しください。",
+				"apiKeyReentry": "ベース URL を変更するには、API キーをもう一度入力してください。"
 			},
 			"notConfigured": {
 				"title": "Jev はまだ設定されていません",

@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "该用户已不存在。",
 				"forbidden": "您没有权限删除该用户。",
+				"lastFullAccess": "这是最后一个拥有完全访问权限的用户，因此无法删除。请先将完全访问权限授予另一个用户。",
 				"internalError": "出现错误，请重试。",
 				"generic": "出现错误。"
 			}
@@ -526,7 +527,8 @@
 				"invalid": "部分字段无效。请检查标识符、Issuer URL、客户端 ID 和邮箱域名。",
 				"saveFailed": "保存提供商失败，请重试。",
 				"loadFailed": "加载 SSO 提供商失败。",
-				"deleteFailed": "删除提供商失败，请重试。"
+				"deleteFailed": "删除提供商失败，请重试。",
+				"secretReentry": "更改颁发者 URL 时请重新输入客户端密钥。"
 			}
 		},
 		"nav": {

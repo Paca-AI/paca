@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "Cet utilisateur n'existe plus.",
 				"forbidden": "Vous n'avez pas la permission de supprimer cet utilisateur.",
+				"lastFullAccess": "C'est le dernier utilisateur disposant d'un accès complet, il ne peut donc pas être supprimé. Accordez d'abord l'accès complet à un autre utilisateur.",
 				"internalError": "Une erreur s'est produite. Veuillez réessayer.",
 				"generic": "Une erreur s'est produite."
 			}
@@ -526,7 +527,8 @@
 				"invalid": "Certains champs sont invalides. Vérifiez l'identifiant, l'URL de l'émetteur, l'ID client et les domaines.",
 				"saveFailed": "Échec de l'enregistrement du fournisseur. Veuillez réessayer.",
 				"loadFailed": "Impossible de charger les fournisseurs SSO.",
-				"deleteFailed": "Échec de la suppression du fournisseur. Veuillez réessayer."
+				"deleteFailed": "Échec de la suppression du fournisseur. Veuillez réessayer.",
+				"secretReentry": "Saisissez à nouveau le secret client pour modifier l'URL de l'émetteur."
 			}
 		},
 		"nav": {

@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "Ez a felhasználó már nem létezik.",
 				"forbidden": "Nincs jogosultsága a felhasználó törléséhez.",
+				"lastFullAccess": "Ő az utolsó teljes hozzáféréssel rendelkező felhasználó, ezért nem törölhető. Először adjon teljes hozzáférést egy másik felhasználónak.",
 				"internalError": "Hiba történt. Próbálja újra.",
 				"generic": "Hiba történt."
 			}
@@ -526,7 +527,8 @@
 				"invalid": "Néhány mező érvénytelen. Ellenőrizze a slugot, az issuer URL-címét, a kliensazonosítót és az e-mail-tartományokat.",
 				"saveFailed": "Nem sikerült menteni a szolgáltatót. Próbálja újra.",
 				"loadFailed": "Nem sikerült betölteni az SSO-szolgáltatókat.",
-				"deleteFailed": "Nem sikerült törölni a szolgáltatót. Próbálja újra."
+				"deleteFailed": "Nem sikerült törölni a szolgáltatót. Próbálja újra.",
+				"secretReentry": "A kibocsátó URL-jének módosításához add meg újra a kliens titkot."
 			}
 		},
 		"nav": {

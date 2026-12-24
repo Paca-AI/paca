@@ -394,13 +394,36 @@ func userRepoErr(op string, err error) error {
 	return fmt.Errorf("user repo: %s: %w", op, err)
 }
 
-// Delete soft-deletes the user by setting deleted_at.
+// Delete soft-deletes the user by setting deleted_at. An id that is not a live
+// user (including an agent's or a service account's) is userdom.ErrNotFound, and
+// deleting the last user with platform-wide full access is
+// roledom.ErrLastWildcard, as when that access is taken away through roles.
 func (r *UserRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	now := time.Now().UTC()
-	if err := softDeleteAccount(ctx, r.db, id, now); err != nil {
-		return fmt.Errorf("user repo: delete: %w", err)
-	}
-	return nil
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// Serializes with every other change to the set of full-access holders.
+		if err := lockKey(ctx, tx, lockWildcardHolders); err != nil {
+			return err
+		}
+		before, err := wildcardHolders(ctx, tx)
+		if err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `
+			UPDATE accounts SET deleted_at = $1, updated_at = $1
+			WHERE id = $2 AND kind = 'user' AND deleted_at IS NULL`, now, id.String())
+		if err != nil {
+			return fmt.Errorf("user repo: delete: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("user repo: delete: %w", err)
+		}
+		if n == 0 {
+			return userdom.ErrNotFound
+		}
+		return checkWildcardHolders(ctx, tx, before)
+	})
 }
 
 // -- mapping helpers ---------------------------------------------------------

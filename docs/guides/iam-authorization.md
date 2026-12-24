@@ -165,7 +165,7 @@ Examples:
 | `sprints` | `sprints:read`, `sprints:write` | View / manage sprints. |
 | `views` | `views:read`, `views:write` | View / manage board, backlog and timeline views. |
 | `docs` | `docs:read`, `docs:write` | View / manage documents and folders. Also required, on top of `files:*`, for anything in the project's Documentation folder when reached through Files (folders, documents and the files inside it). |
-| | `docs:lock` | Unlock a locked managed copy, or edit one, whoever locked it. The account that locked a document can do both without it. Locks that existed before the lock recorded who were assigned to the document's last editor. Project admins hold it through `*`; the project editor role does not. |
+| | `docs:lock` | Unlock a locked managed copy, or edit, trash or purge one, whoever locked it. The account that locked a document can do both without it. Locks that existed before the lock recorded who were assigned to the document's last editor. Project admins hold it through `*`; the project editor role does not. |
 | `initiatives` | `initiatives:read`, `initiatives:write` | View workspace initiatives / create, edit, delete them and link work. Checked on the platform root `initiative/*`. The linked work itself is still filtered by each project's `tasks:read`. |
 | `files` | `files:read`, `files:write` | Browse, preview and download files / upload, organise, trash and restore them. A project's files are checked on the project; the general (workspace) files on the platform root `file/*`. |
 | `workflows` | `workflows:read`, `workflows:write` | View / manage automations. |
@@ -280,7 +280,7 @@ Exactly one platform role is the **default**; it cannot be deleted and cannot be
 
 ## Guard rails
 
-- **Defining roles needs only `roles:write`.** You can save a role, or make it the default, without holding what it grants (the same trust model as assigning below), so `roles:write` is root-equivalent. A project's own role must name only that project (`422 ROLE_POLICY_INVALID` otherwise).
+- **Defining roles needs only `roles:write`.** You can save a role, or make it the default, without holding what it grants (the same trust model as assigning below), so `roles:write` is root-equivalent, even when limited to one platform role: whoever holds that role can rewrite it to grant everything. A project's own role must name only that project (`422 ROLE_POLICY_INVALID` otherwise), so `roles:write` on a project's roles reaches no further than that project.
 - **Acting as an account needs control of it.** See [Acting as another account](#acting-as-another-account).
 - **Assigning works like `iam:PassRole`.** To attach or detach a role you need `roles:assign` on the resource of that role (`role/<roleId>` platform-wide, `project/<projectId>/role/<roleId>` inside a project). You do **not** need to hold what the role grants, so a project `Admin` can give a member any role inside the project, and `roles:assign` on `*` is root-equivalent. Scope it with resources: see [Roles and policies](roles-and-policies.md#let-people-assign-roles-rolesassign).
 - **Last full access.** A change that would leave no platform-wide unconditional `*` on `*` attachment is refused with `409 ROLE_LAST_FULL_ACCESS` ("This would leave nobody with full access."). A workspace that never had such a holder is not blocked.
