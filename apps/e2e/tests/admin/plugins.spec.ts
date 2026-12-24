@@ -41,6 +41,7 @@ interface StubMarketplacePlugin {
 	description: string;
 	version: string;
 	artifacts: Record<string, string>;
+	requested_config_keys?: string[];
 }
 
 const TIME_LOGGING: StubMarketplacePlugin = {
@@ -326,6 +327,58 @@ test.describe("Installed plugins on marketplace cards", () => {
 		await expect(
 			card.getByRole("button", { name: "Upgrade to 1.2.0" }),
 		).toBeVisible();
+	});
+});
+
+// ===========================================================================
+// Rule: A plugin gets the encryption key only when an administrator allows it
+// ===========================================================================
+
+test.describe("Encryption key approval", () => {
+	const ASKS = {
+		...TIME_LOGGING,
+		requested_config_keys: ["ENCRYPTION_KEY"],
+	};
+	const INSTALL_URL = /\/api\/v1\/admin\/plugins\/marketplace\/install$/;
+
+	// The install call is stubbed; what it was sent is what is checked.
+	async function openAndClickInstall(page: Page): Promise<unknown[]> {
+		const sent: unknown[] = [];
+		await page.route(INSTALL_URL, (route) => {
+			sent.push(route.request().postDataJSON());
+			return route.fulfill({
+				status: 201,
+				contentType: "application/json",
+				body: JSON.stringify({ success: true, data: {} }),
+			});
+		});
+		await stubPlugins(page, { marketplace: [ASKS] });
+		await openPluginsPage(page);
+		const card = pluginCard(page, "Time Logging");
+		await expect(
+			card.getByText("Requests access to: ENCRYPTION_KEY"),
+		).toBeVisible();
+		await card.getByRole("button", { name: "Install" }).click();
+		await expect(page.getByRole("alertdialog")).toBeVisible();
+		return sent;
+	}
+
+	test("Cancelling the request installs nothing", async ({ page }) => {
+		const sent = await openAndClickInstall(page);
+		await page.getByRole("button", { name: "Cancel" }).click();
+		await expect(page.getByRole("alertdialog")).toHaveCount(0);
+		expect(sent).toEqual([]);
+	});
+
+	test("Allowing the request installs with the approved key", async ({
+		page,
+	}) => {
+		const sent = await openAndClickInstall(page);
+		await page.getByRole("button", { name: "Allow" }).click();
+		await expect.poll(() => sent.length).toBe(1);
+		expect(sent[0]).toMatchObject({
+			approved_config_keys: ["ENCRYPTION_KEY"],
+		});
 	});
 });
 

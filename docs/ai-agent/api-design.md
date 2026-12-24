@@ -334,7 +334,7 @@ A conversation carries `interrupt_reason` when its last turn ended without compl
 | Value | Meaning |
 |---|---|
 | `runner_shutdown` | agent-runner was shut down (deploy, node drain) mid-turn |
-| `orphaned` | agent-runner died mid-turn; its startup reconciliation found no live sandbox |
+| `orphaned` | agent-runner died mid-turn; its reconciliation found no live sandbox, or an `acp` turn well past the agent's timeout |
 | `timeout` | the turn hit the agent's timeout |
 | `max_tool_calls` | the turn hit the agent's tool-call cap |
 | `provider_rate_limit` | the LLM provider rate-limited the run |

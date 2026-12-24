@@ -1,19 +1,26 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { Activity, KeyRound, Lock, Palette } from "lucide-react";
+import { Activity, KeyRound, Lock, Palette, Plug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
 import { LoginSecuritySettings } from "@/components/admin/settings/LoginSecuritySettings";
 import { NotificationHealthSettings } from "@/components/admin/settings/NotificationHealthSettings";
+import { OAuthClientsSettings } from "@/components/admin/settings/OAuthClientsSettings";
 import { SsoSettings } from "@/components/admin/settings/SsoSettings";
 import { myPermissionsQueryOptions } from "@/lib/admin-api";
 import { hasPermission } from "@/lib/permissions";
 import { brandingQueryOptions } from "@/lib/settings-api";
 import { cn } from "@/lib/utils";
 
-type Section = "branding" | "notifications" | "sso" | "security";
+type Section = "branding" | "notifications" | "oauth" | "sso" | "security";
 
-const SECTIONS: Section[] = ["branding", "notifications", "sso", "security"];
+const SECTIONS: Section[] = [
+	"branding",
+	"notifications",
+	"oauth",
+	"sso",
+	"security",
+];
 
 export const Route = createFileRoute("/_authenticated/admin/settings/")({
 	validateSearch: (search: Record<string, unknown>): { section?: Section } => ({
@@ -28,10 +35,17 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			branding: hasPermission(permissions, "settings:write"),
 			// Operational diagnostics: gated like changing instance settings.
 			notifications: hasPermission(permissions, "settings:write"),
+			oauth: hasPermission(permissions, "settings:write"),
 			sso: hasPermission(permissions, "settings.sso:write"),
 			security: hasPermission(permissions, "settings.security:write"),
 		};
-		if (!can.branding && !can.notifications && !can.sso && !can.security) {
+		if (
+			!can.branding &&
+			!can.notifications &&
+			!can.oauth &&
+			!can.sso &&
+			!can.security
+		) {
 			throw redirect({ to: "/home" });
 		}
 		return { can };
@@ -45,6 +59,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 const ICONS = {
 	branding: Palette,
 	notifications: Activity,
+	oauth: Plug,
 	sso: KeyRound,
 	security: Lock,
 } as const;
@@ -61,7 +76,9 @@ function SettingsPage() {
 	const groups: { label: string; items: Section[] }[] = [
 		{
 			label: t("settings.nav.workspace"),
-			items: visible.filter((s) => s === "branding" || s === "notifications"),
+			items: visible.filter(
+				(s) => s === "branding" || s === "notifications" || s === "oauth",
+			),
 		},
 		{
 			label: t("settings.nav.signIn"),
@@ -119,6 +136,7 @@ function SettingsPage() {
 				<main className="min-w-0 flex-1">
 					{active === "branding" ? <BrandingSettings /> : null}
 					{active === "notifications" ? <NotificationHealthSettings /> : null}
+					{active === "oauth" ? <OAuthClientsSettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
 					{active === "security" ? <LoginSecuritySettings /> : null}
 				</main>

@@ -164,6 +164,9 @@ func (f *fakeSettingsSvc) RemoveImage(context.Context, settingsdom.ImageSlot, uu
 func (f *fakeSettingsSvc) UpdateSettings(context.Context, *string, *string, *string, *bool, uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
 	return &settingsdom.WorkspaceSettings{}, nil
 }
+func (f *fakeSettingsSvc) SetOAuthRedirectURIAllowlist(context.Context, *[]string, uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
+	return &settingsdom.WorkspaceSettings{}, nil
+}
 
 // The router tests describe callers as a platform role holding these
 // actions and a project role holding those, served to the IAM engine shaped

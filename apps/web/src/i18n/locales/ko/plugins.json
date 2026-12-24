@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "이전 권한 사용",
 				"description": "이 플러그인은 이전 권한 모델인 requirePermissions를 아직 사용합니다. 계속 작동하지만, 작성자가 requireActions를 사용하는 버전을 게시할 때까지 다시 설치하거나 업그레이드할 수 없습니다."
+			},
+			"permissions": {
+				"requests": "액세스 요청: {{keys}}",
+				"pending": "{{keys}}을(를) 읽으려면 승인이 필요합니다",
+				"approve": "승인",
+				"dialogTitle": "민감한 데이터에 대한 액세스를 허용할까요?",
+				"dialogDescription": "{{plugin}}이(가) {{keys}} 읽기를 요청합니다. 이 키는 다른 플러그인의 토큰을 포함해 Paca가 저장한 비밀 정보를 복호화합니다. 플러그인 작성자를 신뢰하는 경우에만 허용하세요.",
+				"confirm": "허용",
+				"cancel": "취소"
 			}
 		}
 	},
@@ -46,6 +55,7 @@
 			"sidebarGeneral": "사이드바 — 일반",
 			"sidebarProject": "사이드바 — 프로젝트",
 			"taskDetail": "작업 상세",
+			"taskDetailTab": "작업 상세 탭",
 			"projectSettingsTab": "프로젝트 설정 탭",
 			"customView": "커스텀 뷰",
 			"projectPage": "프로젝트 페이지",

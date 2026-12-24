@@ -5,6 +5,7 @@ package pluginsvc_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -727,4 +728,66 @@ func TestPluginActions_SyncAtStartup(t *testing.T) {
 	if !reg.HasAction("time_logging:manage_all") {
 		t.Fatal("installed plugins' actions must be registered at startup")
 	}
+}
+
+func TestEncryptionKeyNeedsApproval(t *testing.T) {
+	ctx := context.Background()
+	key := []string{plugindom.ConfigKeyEncryption}
+	asks := plugindom.PluginManifest{ID: "com.example.vault", Backend: &plugindom.BackendManifest{AllowedConfigKeys: key}}
+	plain := plugindom.PluginManifest{ID: "com.example.vault"}
+	install := func(svc *pluginsvc.Service, m plugindom.PluginManifest, approved []string) (*plugindom.Plugin, error) {
+		return svc.InstallPlugin(ctx, plugindom.InstallInput{Name: "com.example.vault", Version: "1.0.0", Manifest: m, ApprovedConfigKeys: approved})
+	}
+	needsApproval := func(t *testing.T, err error) {
+		t.Helper()
+		var apiErr *apierr.Error
+		if !errors.As(err, &apiErr) || apiErr.Code != apierr.CodePluginPermissionApprovalRequired {
+			t.Fatalf("err = %v, want %s", err, apierr.CodePluginPermissionApprovalRequired)
+		}
+	}
+
+	t.Run("install is refused until approved", func(t *testing.T) {
+		svc := pluginsvc.New(newFakePluginRepo())
+		_, err := install(svc, asks, nil)
+		needsApproval(t, err)
+		p, err := install(svc, asks, key)
+		if err != nil || !slices.Equal(p.GrantedConfigKeys, key) {
+			t.Fatalf("approved install: %+v %v", p, err)
+		}
+	})
+
+	t.Run("an update that starts asking needs approval", func(t *testing.T) {
+		repo := newFakePluginRepo()
+		svc := pluginsvc.New(repo)
+		p, err := install(svc, plain, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = svc.UpdatePlugin(ctx, p.ID, plugindom.UpdateInput{Manifest: &asks})
+		needsApproval(t, err)
+		if stored, _ := repo.FindByID(ctx, p.ID); stored.Manifest.Backend != nil {
+			t.Fatal("a refused update must not be stored")
+		}
+		p, err = svc.UpdatePlugin(ctx, p.ID, plugindom.UpdateInput{Manifest: &asks, ApprovedConfigKeys: key})
+		if err != nil || !slices.Equal(p.GrantedConfigKeys, key) {
+			t.Fatalf("approved update: %+v %v", p, err)
+		}
+		// An approval carries over to later versions.
+		if p, err = svc.UpdatePlugin(ctx, p.ID, plugindom.UpdateInput{Manifest: &asks}); err != nil {
+			t.Fatal(err)
+		}
+		if p, err = svc.UpdatePlugin(ctx, p.ID, plugindom.UpdateInput{Manifest: &plain}); err != nil || len(p.GrantedConfigKeys) != 0 {
+			t.Fatalf("a key no longer asked for is dropped: %+v %v", p, err)
+		}
+	})
+
+	t.Run("the operator can approve in advance", func(t *testing.T) {
+		svc := pluginsvc.New(newFakePluginRepo()).WithPreapprovedPlugins([]string{"com.example.vault"})
+		if _, err := install(svc, asks, nil); err != nil {
+			t.Fatal(err)
+		}
+		if pending := svc.PendingConfigKeys("com.example.vault", asks, nil); len(pending) != 0 {
+			t.Fatalf("pending = %v", pending)
+		}
+	})
 }

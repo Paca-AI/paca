@@ -79,6 +79,7 @@ See [marketplace.md](marketplace.md) for schema and operational details.
 | `sidebar.general.section` | General sidebar | Adds a collapsible section to the global left navigation. |
 | `sidebar.project.section` | Project sidebar | Adds a collapsible section inside a project's sidebar navigation. |
 | `task.detail.section` | Task detail panel | Adds a panel below the description in the task drawer/page. |
+| `task.detail.tab` | Task detail side pane | Adds a tab next to Activity in the right-hand pane of the task drawer/page. Use it for a list or tool of its own that would make the task too long as a section. |
 | `project.settings.tab` | Project settings | Adds a tab to the project settings page. |
 | `view` | Main content area | Registers a full view (e.g., Calendar, Workload) as a selectable board view. |
 | `project.page` / `admin.page` | Project / admin sidebar | A full page reached from a `navItems` entry in the project or admin sidebar. |

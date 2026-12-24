@@ -287,9 +287,8 @@ services:
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
       # 64-char hex string for encrypting plugin secrets at rest.
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
-      # Plugins that may read ENCRYPTION_KEY. Empty keeps the built-in list
-      # (the official GitHub, GitLab, SMTP and webhook plugins); a value
-      # replaces it.
+      # Plugins approved in advance to read ENCRYPTION_KEY. Empty by default:
+      # an administrator approves each plugin when installing it.
       PLUGINS_ENCRYPTION_KEY_ALLOWLIST: ${PLUGINS_ENCRYPTION_KEY_ALLOWLIST:-}
       # Public base URL used by plugins for callback / webhook URLs.
       PUBLIC_URL: ${PUBLIC_URL:-}

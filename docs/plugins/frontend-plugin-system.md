@@ -126,8 +126,18 @@ The following host components become **aware** of extension points after impleme
 | `app-sidebar.tsx` | `sidebar.general.section` |
 | Project sidebar section in `app-sidebar.tsx` | `sidebar.project.section` |
 | Task detail drawer/page | `task.detail.section` |
+| Task detail side pane, next to Activity | `task.detail.tab` |
 | Project settings page | `project.settings.tab` |
 | View selector / board area | `view` |
+
+### Tabs in the task detail
+
+Each `task.detail.tab` registration is a tab in the task detail's side pane, after Activity, sorted by `order`. The tab's text is the registration's `label`. Without any registration the pane shows its plain Activity title.
+
+- A task always opens on Activity. The component is loaded when its tab is first opened.
+- An opened tab stays mounted while the same task is shown, so a half-filled form survives switching tabs. Showing another task unmounts it.
+- The panel has no padding of its own and scrolls vertically. On small screens the pane is below the task and scrolls with the page.
+- `requiredPermission` and hiding work as at the other extension points: a tab the user may not see is not listed.
 
 ### Deep-linking to a settings tab
 

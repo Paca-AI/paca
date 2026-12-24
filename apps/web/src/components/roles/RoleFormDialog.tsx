@@ -158,7 +158,10 @@ export function RoleFormDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent className="flex max-h-[92svh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+			<DialogContent
+				flush
+				className="flex max-h-[92svh] flex-col gap-0 overflow-hidden sm:max-w-2xl"
+			>
 				<DialogHeader className="gap-0 border-b px-5 py-4 pr-12 sm:px-6">
 					<div className="flex items-center gap-3">
 						<div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -262,7 +265,7 @@ export function RoleFormDialog({
 					) : null}
 				</div>
 
-				<DialogFooter className="mx-0 mb-0 px-5 py-3 sm:px-6">
+				<DialogFooter className="px-5 py-3 sm:px-6">
 					<DialogClose render={<Button variant="outline" />}>
 						{labels.cancel}
 					</DialogClose>

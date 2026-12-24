@@ -527,7 +527,8 @@
 			"branding": "品牌",
 			"sso": "单点登录",
 			"security": "登录安全",
-			"notifications": "通知投递"
+			"notifications": "通知投递",
+			"oauth": "MCP OAuth 客户端"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,26 @@
 			"streams": "后台任务",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "检查于 {{time}}"
+		},
+		"oauth": {
+			"title": "OAuth 重定向 URI",
+			"description": "MCP 客户端注册时，远程 MCP OAuth 服务器接受的重定向 URI。回环（localhost）URI 始终允许；其他 URI 必须与下列条目完全一致。",
+			"defaultHint": "尚未保存工作区设置，当前使用服务器环境变量的默认值。",
+			"entryLabel": "允许的重定向 URI",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "添加 URI",
+			"remove": "删除 URI",
+			"emptyHint": "列表为空：只有回环客户端可以注册。",
+			"reset": "恢复服务器默认值",
+			"resetHint": "恢复将清除工作区设置，重新使用服务器环境变量的默认值。",
+			"loading": "正在加载 OAuth 设置",
+			"errors": {
+				"saveFailed": "无法保存重定向 URI 允许列表。",
+				"resetFailed": "无法恢复重定向 URI 允许列表。",
+				"loadFailed": "无法加载重定向 URI 允许列表。"
+			},
+			"save": "保存更改",
+			"retry": "重试"
 		}
 	},
 	"serviceAccounts": {

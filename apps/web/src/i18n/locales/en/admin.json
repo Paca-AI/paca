@@ -527,7 +527,8 @@
 			"branding": "Branding",
 			"sso": "Single sign-on",
 			"security": "Login security",
-			"notifications": "Notification delivery"
+			"notifications": "Notification delivery",
+			"oauth": "MCP OAuth clients"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,26 @@
 			"streams": "Background workers",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Checked at {{time}}"
+		},
+		"oauth": {
+			"title": "OAuth redirect URIs",
+			"description": "Redirect URIs the remote MCP OAuth server accepts when an MCP client registers itself. Loopback (localhost) URIs are always accepted; every other URI must match one of these exactly.",
+			"defaultHint": "No workspace override is stored, so the server's environment default is in effect.",
+			"entryLabel": "Allowed redirect URIs",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "Add URI",
+			"remove": "Remove URI",
+			"emptyHint": "Empty list: only loopback clients can register.",
+			"reset": "Reset to server default",
+			"resetHint": "Reset clears the workspace override and uses the server's environment default again.",
+			"loading": "Loading OAuth settings",
+			"errors": {
+				"saveFailed": "Could not save the redirect URI allowlist.",
+				"resetFailed": "Could not reset the redirect URI allowlist.",
+				"loadFailed": "Could not load the OAuth redirect URI allowlist."
+			},
+			"save": "Save changes",
+			"retry": "Retry"
 		}
 	},
 	"serviceAccounts": {

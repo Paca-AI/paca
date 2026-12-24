@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -239,7 +240,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Automation:         handler.NewAutomationHandler(nil),
 		Settings:           handler.NewSettingsHandler(nil),
 		OAuthMetadata:      handler.NewOAuthMetadataHandler("https://paca.example.com"),
-		OAuthRegister:      handler.NewOAuthRegisterHandler(nil, nil),
+		OAuthRegister:      handler.NewOAuthRegisterHandler(nil, func(context.Context) []string { return nil }),
 		OAuthAuthorize:     handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
 		OAuthConsent:       handler.NewOAuthConsentHandler(nil, nil, "https://paca.example.com"),
 		OAuthToken:         handler.NewOAuthTokenHandler(nil, "https://paca.example.com"),

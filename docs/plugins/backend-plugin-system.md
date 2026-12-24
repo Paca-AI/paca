@@ -296,6 +296,32 @@ When an HTTP request matches a plugin-registered route:
 2. The host calls the plugin's exported `HandleEvent(event_id)` function in the plugin's WASM instance.
 3. The plugin processes the event (e.g., deleting orphan BDD scenarios when a task is deleted).
 
+#### Notification events
+
+These events are addressed to one person: core publishes one per recipient, next to the notification in that person's inbox. Subscribe to them to deliver notifications somewhere else, such as email or a chat app.
+
+| Topic | Published when | `entity_title` | `link_url` opens | `message` |
+|---|---|---|---|---|
+| `notification.assigned` | A task is assigned to the recipient | Task title | The task | - |
+| `notification.mentioned` | The recipient is @mentioned in a task comment | Task title | The task | - |
+| `notification.task_description_mentioned` | The recipient is @mentioned in a task's description | Task title | The task | - |
+| `notification.doc_mentioned` | The recipient is @mentioned in a document or a document comment | Document title | The document | - |
+| `notification.question` | An agent asks the recipient a question in their conversation | Conversation title | The conversation | The question |
+| `notification.automation` | An automation's notify action messages the recipient | Task title | The task | The automation's message |
+
+Every payload has these string fields:
+
+| Field | Value |
+|---|---|
+| `recipient_account_id` | The recipient's account ID |
+| `recipient_email` | The recipient's email address, empty when they have none |
+| `recipient_name` | The recipient's full name |
+| `actor_name` | The person or agent behind the notification. Empty for `notification.automation`, and when the name can't be resolved |
+| `link_url` | A direct link, built from the instance's public URL |
+| `entity_title` | See the table above. Empty when the title can't be resolved, or when a conversation has no title yet |
+
+`notification.question` and `notification.automation` also carry `message`. The key is missing when a question's text can't be read, so handle that case. The question comes from a private conversation and an automation's message is free text: send them only to the recipient.
+
 ### Shutdown / Cleanup
 
 The host calls the plugin's `Shutdown()` export before unloading. Plugins should flush any buffered state and release resources.
@@ -434,3 +460,4 @@ A redirect to a listed host must meet the same conditions; redirects to other ho
 - WASM execution errors are caught by wazero and converted to 500 responses; the host never panics due to a plugin crash.
 - Inbound request bodies are capped (see Resource Limits) before being handed to a plugin. Plugin SDK allocators are simple bump allocators with no bounds checking of their own, so an oversized payload would otherwise advance a plugin's allocator cursor past the end of its memory; the host always resets a plugin's allocator after each call, including on failure, so a single bad request cannot leave an instance unable to serve later ones.
 - Secrets (e.g., API keys the plugin needs) are stored encrypted in the host's secrets store and passed to the plugin through `paca.config_get` — never baked into the WASM binary.
+- `config_get` returns `ENCRYPTION_KEY` only to a plugin that lists it in `backend.allowedConfigKeys` **and** that an administrator approved (see [Permissions](marketplace.md#permissions)).

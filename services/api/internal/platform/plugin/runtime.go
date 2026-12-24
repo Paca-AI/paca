@@ -1448,14 +1448,16 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 var coreSensitiveFields = map[string][]string{
 	"users":                       {"password_hash"},
 	"api_keys":                    {"key_hash"},
-	"agents":                      {"llm_api_key_secret", "acp_bridge_token_hash"},
+	"agents":                      {"llm_api_key_secret", "cli_api_key_secret", "acp_bridge_token_hash", "mcp_api_key_hash"},
 	"agent_mcp_servers":           {"env", "headers"},
 	"agent_environment_variables": {"encrypted_value"},
 	"automation_webhook_tokens":   {"token_hash"},
+	"environments":                {"secret_key_encrypted"},
 	"oauth_clients":               {"secret_hash"},
 	"oauth_tokens":                {"signature", "session_data", "form_data"},
 	"oidc_providers":              {"client_secret"},
 	"password_set_tokens":         {"token_hash"},
+	"projects":                    {"jev_api_key_secret"},
 	"push_vapid_keys":             {"private_key"},
 	"user_mfa":                    {"secret_enc"},
 }
@@ -1495,6 +1497,9 @@ var alwaysBlockedWriteTables = map[string]struct{}{
 	"user_identities":        {},
 	"user_mfa":               {},
 	"user_passkeys":          {},
+	// Holds what an administrator approved for each plugin: a plugin that
+	// could write it would grant itself the encryption key.
+	"plugins": {},
 }
 
 // isAlwaysBlockedWriteTable reports whether ref resolves to a core table in
@@ -2681,10 +2686,12 @@ func (r *Runtime) mayReadConfigKey(p plugindom.Plugin, key string) bool {
 	if !isAllowedConfigKey(key, p.Manifest.Backend) {
 		return false
 	}
-	if key != "ENCRYPTION_KEY" || slices.Contains(r.services.EncryptionKeyPlugins, p.Name) {
+	if key != plugindom.ConfigKeyEncryption ||
+		slices.Contains(p.GrantedConfigKeys, key) ||
+		slices.Contains(r.services.EncryptionKeyPlugins, p.Name) {
 		return true
 	}
-	r.log.Warn("paca.config_get: ENCRYPTION_KEY refused; add the plugin to PLUGINS_ENCRYPTION_KEY_ALLOWLIST if you trust it", "plugin", p.Name)
+	r.log.Warn("paca.config_get: ENCRYPTION_KEY refused; an administrator has not approved it for this plugin", "plugin", p.Name)
 	return false
 }
 

@@ -62,6 +62,31 @@ func TestShouldReapStaleEnvironmentConversation(t *testing.T) {
 	}
 }
 
+func TestShouldReapStaleACPConversation(t *testing.T) {
+	now := time.Now()
+	const timeoutMinutes = 30
+	pastTimeout := now.Add(-timeoutMinutes*time.Minute - time.Second)
+	pastGrace := pastTimeout.Add(-reconcileConversationGrace)
+	for name, tc := range map[string]struct {
+		conv postgres.RunningConversation
+		want bool
+	}{
+		"past timeout and grace":            {conv: postgres.RunningConversation{AgentType: "acp", TimeoutMinutes: timeoutMinutes, UpdatedAt: pastGrace}, want: true},
+		"past timeout, watchdog may be due": {conv: postgres.RunningConversation{AgentType: "acp", TimeoutMinutes: timeoutMinutes, UpdatedAt: pastTimeout}, want: false},
+		"still within timeout":              {conv: postgres.RunningConversation{AgentType: "acp", TimeoutMinutes: timeoutMinutes, UpdatedAt: now.Add(-2 * reconcileConversationGrace)}, want: false},
+		"longer timeout":                    {conv: postgres.RunningConversation{AgentType: "acp", TimeoutMinutes: 2 * timeoutMinutes, UpdatedAt: pastGrace}, want: false},
+		"no timeout, within the floor":      {conv: postgres.RunningConversation{AgentType: "acp", UpdatedAt: now.Add(-reconcileConversationGrace - time.Second)}, want: false},
+		"llm agent":                         {conv: postgres.RunningConversation{AgentType: agent.AgentTypeLLM, TimeoutMinutes: timeoutMinutes, UpdatedAt: pastGrace}, want: false},
+		"provider_cli agent":                {conv: postgres.RunningConversation{AgentType: agent.AgentTypeProviderCLI, TimeoutMinutes: timeoutMinutes, UpdatedAt: pastGrace}, want: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := shouldReapStaleACPConversation(tc.conv, now); got != tc.want {
+				t.Errorf("shouldReapStaleACPConversation() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestClassifyReconcileResult_NilErrorMeansClaimRunning covers
 // reconcileOneEnvironment's success path: StartEnvironmentByID returning
 // no error (the environment was already fine, or was just self-healed)

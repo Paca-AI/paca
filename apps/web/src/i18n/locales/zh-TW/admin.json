@@ -527,7 +527,8 @@
 			"branding": "品牌",
 			"sso": "單一登入",
 			"security": "登入安全性",
-			"notifications": "通知傳送"
+			"notifications": "通知傳送",
+			"oauth": "MCP OAuth 用戶端"
 		},
 		"security": {
 			"roles": {
@@ -597,6 +598,26 @@
 			"streams": "背景工作處理程序",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "檢查時間：{{time}}"
+		},
+		"oauth": {
+			"title": "OAuth 重新導向 URI",
+			"description": "MCP 用戶端註冊時，遠端 MCP OAuth 伺服器接受的重新導向 URI。回環（localhost）URI 一律允許；其他 URI 必須與下列項目完全一致。",
+			"defaultHint": "尚未儲存工作區設定，目前使用伺服器環境變數的預設值。",
+			"entryLabel": "允許的重新導向 URI",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "新增 URI",
+			"remove": "移除 URI",
+			"emptyHint": "清單為空：只有回環用戶端可以註冊。",
+			"reset": "還原伺服器預設值",
+			"resetHint": "還原會清除工作區設定，重新使用伺服器環境變數的預設值。",
+			"loading": "正在載入 OAuth 設定",
+			"errors": {
+				"saveFailed": "無法儲存重新導向 URI 允許清單。",
+				"resetFailed": "無法還原重新導向 URI 允許清單。",
+				"loadFailed": "無法載入重新導向 URI 允許清單。"
+			},
+			"save": "儲存變更",
+			"retry": "再試一次"
 		}
 	},
 	"serviceAccounts": {

@@ -474,6 +474,9 @@ func New(deps Deps) http.Handler {
 				if deps.Settings != nil {
 					write := require.Global(iam.ActionSettingsWrite)
 					r.With(write).Patch("/settings", deps.Settings.UpdateSettings)
+					r.With(write).Get("/settings/oauth-redirect-uri-allowlist", deps.Settings.GetOAuthRedirectAllowlist)
+					r.With(write).Put("/settings/oauth-redirect-uri-allowlist", deps.Settings.UpdateOAuthRedirectAllowlist)
+					r.With(write).Delete("/settings/oauth-redirect-uri-allowlist", deps.Settings.ResetOAuthRedirectAllowlist)
 					r.With(write).Post("/settings/logo/avatar/initiate-upload", deps.Settings.InitiateLogoUpload)
 					r.With(write).Post("/settings/logo/avatar/complete-upload", deps.Settings.CompleteLogoUpload)
 					r.With(write).Delete("/settings/logo/avatar", deps.Settings.DeleteLogo)

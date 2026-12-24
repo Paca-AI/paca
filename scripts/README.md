@@ -51,6 +51,7 @@ export API_KEY=your-api-key-here
 - `--paca-dir DIR`: Path to Paca project directory (default: auto-detected)
 - `--api-url URL`: API base URL (default: http://localhost)
 - `--api-key KEY`: API key for authentication (required)
+- `--approve-encryption-key`: Let the plugin read `ENCRYPTION_KEY`, which decrypts stored secrets. Without it you are asked when the plugin needs it
 - `--skip-build`: Skip building (only install via API)
 - `--skip-install`: Skip API installation (only build)
 - `--go-toolchain TOOL`: `tinygo` (default) or `go` — use `go` only if your plugin hits a TinyGo stdlib limitation

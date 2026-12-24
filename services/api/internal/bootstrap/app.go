@@ -542,7 +542,7 @@ func New(cfg *config.Config) (*App, error) {
 	installerHTTPClient := &http.Client{Timeout: cfg.Plugins.MarketplaceTimeout}
 	pluginInstaller := pluginrt.NewInstaller(pluginStore, installerHTTPClient, log)
 
-	pluginService := pluginsvc.New(pluginRepo).WithHostVersion(cfg.Release.Version).WithActionRegistry(authorizer.Registry())
+	pluginService := pluginsvc.New(pluginRepo).WithPreapprovedPlugins(cfg.Plugins.EncryptionKeyPlugins).WithHostVersion(cfg.Release.Version).WithActionRegistry(authorizer.Registry())
 
 	// Make the actions installed plugins declare known to role validation
 	// (a clash between two plugins is logged; the rest are still registered).
@@ -777,7 +777,7 @@ func New(cfg *config.Config) (*App, error) {
 		Annotation:         annotationHandler,
 		Conversation:       convHandler,
 		Automation:         automationHandler,
-		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService),
+		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService).WithOAuthRedirectDefaults(cfg.OAuth.RedirectURIAllowlist),
 		Log:                log,
 		CORSAllowedOrigins: cfg.Server.CORSAllowedOrigins,
 		AuthRateLimit:      cfg.Server.AuthRateLimit,
@@ -786,7 +786,21 @@ func New(cfg *config.Config) (*App, error) {
 	if cfg.OAuth.Enabled {
 		deps.OAuthMetadata = handler.NewOAuthMetadataHandler(cfg.Server.PublicURL)
 		oauthClients := pgRepo.NewOAuthClientRepository(db)
-		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, cfg.OAuth.RedirectURIAllowlist)
+		// Read per registration so an admin change to the workspace allowlist
+		// applies without restarting the API; an unreadable setting falls back
+		// to the env default rather than blocking registration.
+		redirectAllowlist := func(ctx context.Context) []string {
+			ws, err := settingsService.Get(ctx)
+			if err != nil {
+				log.Warn("oauth redirect allowlist: read settings failed, using env default", "error", err)
+				return cfg.OAuth.RedirectURIAllowlist
+			}
+			if ws.OAuthRedirectURIAllowlist != nil {
+				return ws.OAuthRedirectURIAllowlist
+			}
+			return cfg.OAuth.RedirectURIAllowlist
+		}
+		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, redirectAllowlist)
 		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
 		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
 		deps.OAuthToken = handler.NewOAuthTokenHandler(oauthProvider, cfg.Server.PublicURL)

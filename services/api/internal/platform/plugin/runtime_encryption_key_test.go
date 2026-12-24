@@ -29,4 +29,10 @@ func TestMayReadConfigKey(t *testing.T) {
 			t.Errorf("%s reading %s = %v, want %v", tc.name, tc.key, got, tc.want)
 		}
 	}
+
+	approved := plugin("com.example.approved")
+	approved.GrantedConfigKeys = []string{"ENCRYPTION_KEY"}
+	if !rt.mayReadConfigKey(approved, "ENCRYPTION_KEY") {
+		t.Error("a plugin an administrator approved must read ENCRYPTION_KEY")
+	}
 }
