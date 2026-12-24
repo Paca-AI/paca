@@ -48,12 +48,17 @@ type ProjectRepository interface {
 	// Create inserts the project and, in the same transaction, the roles and
 	// the creator's membership described by setup, so a project never exists
 	// without them. A ProjectGroupID that names no group is
-	// projectgroupdom.ErrNotFound.
+	// projectgroupdom.ErrNotFound; a group gives its members the project, which
+	// the caller has to announce as after MoveToGroup.
 	Create(ctx context.Context, p *Project, setup ProjectSetup) error
 	Update(ctx context.Context, p *Project) error
 	// MoveToGroup puts the project into a group, or takes it out of its group
 	// when groupID is nil. moved is false when it already was there, or does not
 	// exist. An unknown group is projectgroupdom.ErrNotFound.
+	//
+	// The members of the groups gain and lose the project. The caller drops the
+	// cached member list, has open connections checked again and records who came
+	// and went; the project service's MoveToGroup does.
 	MoveToGroup(ctx context.Context, projectID uuid.UUID, groupID *uuid.UUID) (moved bool, err error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	// UpdateJevConfig sets a project's Jev credentials (see Project.

@@ -419,7 +419,29 @@ func (r *ProjectRepository) ListAllMembers(ctx context.Context, projectID uuid.U
 	for i := range rows {
 		members = append(members, toMemberEntity(&rows[i]))
 	}
-	if err := r.loadMemberRoles(ctx, projectID, members); err != nil {
+	if err := r.loadMemberRoles(ctx, members); err != nil {
+		return nil, err
+	}
+	return members, nil
+}
+
+// ListMembershipsOfAccount returns the active memberships of one account, with
+// their roles, in every project that is not deleted.
+func (r *ProjectRepository) ListMembershipsOfAccount(ctx context.Context, accountID uuid.UUID) ([]*projectdom.ProjectMember, error) {
+	var rows []projectMemberReadRow
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT `+projectMemberCols+`
+		FROM `+projectMemberFrom+`
+		JOIN projects p ON p.id = pm.project_id AND p.deleted_at IS NULL
+		WHERE pm.account_id = $1 AND pm.deleted_at IS NULL
+		ORDER BY pm.project_id`, accountID.String()); err != nil {
+		return nil, fmt.Errorf("project repo: list memberships of account: %w", err)
+	}
+	members := make([]*projectdom.ProjectMember, 0, len(rows))
+	for i := range rows {
+		members = append(members, toMemberEntity(&rows[i]))
+	}
+	if err := r.loadMemberRoles(ctx, members); err != nil {
 		return nil, err
 	}
 	return members, nil
@@ -517,63 +539,67 @@ func (r *ProjectRepository) ListMembers(ctx context.Context, projectID uuid.UUID
 		members = append(members, toMemberEntity(&rows[i]))
 	}
 	if !filter.SkipRoles {
-		if err := r.loadMemberRoles(ctx, projectID, members); err != nil {
+		if err := r.loadMemberRoles(ctx, members); err != nil {
 			return nil, false, err
 		}
 	}
 	return members, hasMore, nil
 }
 
-// loadMemberRoles fills in Roles and GroupRoles on members of one project: for
-// each member, the roles its principal holds inside that project directly and
-// through the project's group, sorted by name.
-func (r *ProjectRepository) loadMemberRoles(ctx context.Context, projectID uuid.UUID, members []*projectdom.ProjectMember) error {
+// loadMemberRoles fills in Roles and GroupRoles: for each member, the roles its
+// principal holds inside its project directly and through the project's group,
+// sorted by name.
+func (r *ProjectRepository) loadMemberRoles(ctx context.Context, members []*projectdom.ProjectMember) error {
 	if len(members) == 0 {
 		return nil
 	}
-	accounts := make([]string, 0, len(members))
+	type key struct{ project, account string }
+	projects, accounts := make([]string, 0, len(members)), make([]string, 0, len(members))
 	for _, m := range members {
-		accounts = append(accounts, m.AccountID.String())
+		projects, accounts = append(projects, m.ProjectID.String()), append(accounts, m.AccountID.String())
 	}
 	var rows []struct {
+		ProjectID string `db:"project_id"`
 		AccountID string `db:"account_id"`
 		RoleID    string `db:"role_id"`
 		Name      string `db:"name"`
 		ViaGroup  bool   `db:"via_group"`
 	}
 	if err := r.db.SelectContext(ctx, &rows, `
-		SELECT ra.account_id::text AS account_id, r.id::text AS role_id, r.name,
+		SELECT ra.project_id::text AS project_id, ra.account_id::text AS account_id, r.id::text AS role_id, r.name,
 		       ra.project_group_id IS NOT NULL AS via_group
 		FROM effective_role_attachments ra JOIN roles r ON r.id = ra.role_id
-		WHERE ra.project_id = $1::uuid AND ra.account_id = ANY($2::uuid[])
-		ORDER BY r.name, r.id`, projectID.String(), accounts); err != nil {
+		WHERE ra.project_id = ANY($1::uuid[]) AND ra.account_id = ANY($2::uuid[])
+		ORDER BY r.name, r.id`, projects, accounts); err != nil {
 		return fmt.Errorf("project repo: load member roles: %w", err)
 	}
-	direct, viaGroup := make(map[string][]roledom.Summary, len(rows)), make(map[string][]roledom.Summary)
+	direct, viaGroup := make(map[key][]roledom.Summary, len(rows)), make(map[key][]roledom.Summary)
 	for _, row := range rows {
 		rid, err := uuid.Parse(row.RoleID)
 		if err != nil {
 			return fmt.Errorf("project repo: load member roles: bad role id %q: %w", row.RoleID, err)
 		}
-		byAccount := direct
+		roles := direct
 		if row.ViaGroup {
-			byAccount = viaGroup
+			roles = viaGroup
 		}
-		byAccount[row.AccountID] = append(byAccount[row.AccountID], roledom.Summary{ID: rid, Name: row.Name})
+		k := key{row.ProjectID, row.AccountID}
+		roles[k] = append(roles[k], roledom.Summary{ID: rid, Name: row.Name})
 	}
 	for _, m := range members {
-		m.Roles = direct[m.AccountID.String()]
+		k := key{m.ProjectID.String(), m.AccountID.String()}
+		m.Roles = direct[k]
 		if m.Roles == nil {
 			m.Roles = []roledom.Summary{}
 		}
-		m.GroupRoles = viaGroup[m.AccountID.String()]
+		m.GroupRoles = viaGroup[k]
 	}
 	return nil
 }
 
 // memberWithRoles loads the roles of a single member read.
 func (r *ProjectRepository) memberWithRoles(ctx context.Context, m *projectdom.ProjectMember) (*projectdom.ProjectMember, error) {
-	if err := r.loadMemberRoles(ctx, m.ProjectID, []*projectdom.ProjectMember{m}); err != nil {
+	if err := r.loadMemberRoles(ctx, []*projectdom.ProjectMember{m}); err != nil {
 		return nil, err
 	}
 	return m, nil

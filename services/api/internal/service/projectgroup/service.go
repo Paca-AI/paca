@@ -24,14 +24,16 @@ type Service struct {
 	repo     projectgroupdom.Repository
 	projects ProjectCache
 	activity activitysvc.Recorder
+	access   *projectsvc.GroupAccess
 }
 
 var _ projectgroupdom.Service = (*Service)(nil)
 
 // New returns a Service over repo. Deleting a group changes its projects, so it
-// also drops them from projects and records the change in activity.
-func New(repo projectgroupdom.Repository, projects ProjectCache, activity activitysvc.Recorder) *Service {
-	return &Service{repo: repo, projects: projects, activity: activity}
+// also drops them from projects and records the change in activity. access does
+// what follows a change of a member's roles.
+func New(repo projectgroupdom.Repository, projects ProjectCache, activity activitysvc.Recorder, access *projectsvc.GroupAccess) *Service {
+	return &Service{repo: repo, projects: projects, activity: activity, access: access}
 }
 
 // List returns the groups viewer sees, by name.
@@ -94,8 +96,12 @@ func (s *Service) ListMembers(ctx context.Context, id uuid.UUID, search string, 
 
 // SetMember replaces the roles an account holds in the group, and with them its
 // access to every project of the group.
-func (s *Service) SetMember(ctx context.Context, in projectgroupdom.SetMemberInput) (*projectgroupdom.Member, error) {
-	return s.repo.SetMember(ctx, in)
+func (s *Service) SetMember(ctx context.Context, in projectgroupdom.SetMemberInput) (m *projectgroupdom.Member, err error) {
+	err = s.access.Change(ctx, in.AccountID, func() error {
+		m, err = s.repo.SetMember(ctx, in)
+		return err
+	})
+	return m, err
 }
 
 func validName(name string) (string, error) {

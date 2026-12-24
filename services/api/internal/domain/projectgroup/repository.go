@@ -37,5 +37,9 @@ type Repository interface {
 	// roles fails with roledom.ErrUserNotFound for a missing or deleted account,
 	// projectdom.ErrAgentNotInvitable for an agent that belongs to one project,
 	// and roledom.ErrNotAttachable for a role that is not a workspace role.
+	//
+	// Call it inside GroupAccess.Change (package projectsvc), which drops the
+	// cached member lists, has open connections checked again and records who came
+	// and went.
 	SetMember(ctx context.Context, in SetMemberInput) (*Member, error)
 }

@@ -473,3 +473,40 @@ func TestProjectGroupMember_List_PG(t *testing.T) {
 		t.Errorf("bad cursor: %v", err)
 	}
 }
+
+// What one account is a member of, over all its projects at once.
+func TestListMembershipsOfAccount_PG(t *testing.T) {
+	f := newProjectGroupFx(t)
+	group := f.group("g")
+	both, viaGroup, direct, deleted := f.projectIn("both", &group), f.projectIn("group", &group), f.projectIn("direct", nil), f.projectIn("deleted", &group)
+	f.projectIn("outside", nil)
+	viewer, editor := f.role(rolePolicyRead), f.role(rolePolicyRead)
+	u, other := f.user(false), f.user(false)
+	f.addDirect(both, u, viewer)
+	f.addDirect(direct, u, viewer)
+	f.addDirect(direct, other, editor)
+	f.setMember(group, u, editor)
+	f.setMember(group, other, viewer)
+	pgExec(t, f.db, `UPDATE projects SET deleted_at = NOW() WHERE id = $1`, deleted)
+
+	members, err := f.projects.ListMembershipsOfAccount(t.Context(), u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(roles []roledom.Summary) (out []uuid.UUID) {
+		for _, r := range roles {
+			out = append(out, r.ID)
+		}
+		return out
+	}
+	want := map[uuid.UUID][2][]uuid.UUID{both: {{viewer}, {editor}}, viaGroup: {nil, {editor}}, direct: {{viewer}, nil}}
+	for _, m := range members {
+		w, ok := want[m.ProjectID]
+		if !ok || m.AccountID != u || m.ID != f.memberID(m.ProjectID, u) || !slices.Equal(ids(m.Roles), w[0]) || !slices.Equal(ids(m.GroupRoles), w[1]) {
+			t.Errorf("membership = %+v", m)
+		}
+	}
+	if len(members) != len(want) {
+		t.Errorf("%d memberships, want %d", len(members), len(want))
+	}
+}

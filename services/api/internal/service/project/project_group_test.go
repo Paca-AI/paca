@@ -19,33 +19,43 @@ func (r *recordedEntries) Record(ctx context.Context, e activitysvc.Entry) {
 	}
 }
 
-// hangUpRepo is a repository whose client goes away right after the move.
+// hangUpRepo is a repository whose client goes away right after the move, and
+// which cannot be read any more either.
 type hangUpRepo struct {
 	*fakeProjectRepo
 	hangUp context.CancelFunc
+	moved  *bool
 }
 
 func (r hangUpRepo) MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (bool, error) {
 	defer r.hangUp()
+	*r.moved = true
 	return r.fakeProjectRepo.MoveToGroup(ctx, id, groupID)
 }
 
 func (r hangUpRepo) FindByID(ctx context.Context, id uuid.UUID) (*projectdom.Project, error) {
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
+	if *r.moved {
+		return nil, errors.New("no connection")
 	}
 	return r.fakeProjectRepo.FindByID(ctx, id)
 }
 
-func TestMoveToGroup_SurvivesACancelledRequest(t *testing.T) {
+func (r hangUpRepo) ListAllMembers(ctx context.Context, id uuid.UUID) ([]*projectdom.ProjectMember, error) {
+	if *r.moved {
+		return nil, errors.New("no connection")
+	}
+	return r.fakeProjectRepo.ListAllMembers(ctx, id)
+}
+
+func TestMoveToGroup_AlwaysAnnouncesAStoredMove(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	repo := hangUpRepo{newFakeProjectRepo(), cancel}
+	repo := hangUpRepo{newFakeProjectRepo(), cancel, new(bool)}
 	project := &projectdom.Project{ID: uuid.New(), Name: "Website"}
 	repo.projects[project.ID] = project
-	var entries recordedEntries
-	group := uuid.New()
-	if _, err := New(repo, nil, nil).WithActivityRecorder(&entries).MoveToGroup(ctx, project.ID, &group); err != nil || len(entries) != 1 {
-		t.Errorf("move: %v, %d entries", err, len(entries))
+	inv, entries, group := &countingInvalidator{}, recordedEntries{}, uuid.New()
+	_, err := New(repo, nil, nil).WithActivityRecorder(&entries).WithRoleInvalidator(inv).MoveToGroup(ctx, project.ID, &group)
+	if err != nil || len(entries) != 1 || inv.calls != 1 {
+		t.Errorf("move: %v, %d entries, %d announcements", err, len(entries), inv.calls)
 	}
 }
 

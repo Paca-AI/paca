@@ -35,6 +35,12 @@ type projectMemberWriter interface {
 	InvalidateMembersCache(ctx context.Context, projectID uuid.UUID) error
 }
 
+// groupAccess stores a change of an agent's allow-list and does what follows from
+// it in the agent's project groups; *projectsvc.GroupAccess implements it.
+type groupAccess interface {
+	Change(ctx context.Context, accountID uuid.UUID, change func() error) error
+}
+
 // pluginFinder is the minimal interface to find VCS plugins.
 type pluginFinder interface {
 	FindByCapability(ctx context.Context, capability string) ([]*plugindom.Plugin, error)
@@ -71,6 +77,9 @@ type Service struct {
 	// grants is told when an agent's access is revoked (a deleted agent loses
 	// its attachments and memberships). Nil: nothing is announced.
 	grants events.PolicyInvalidator
+	// groupAccess is what follows a changed allow-list, which decides in which
+	// projects of its groups an agent is a member. Nil: the list cannot change.
+	groupAccess groupAccess
 }
 
 // New returns a configured agent service.
@@ -102,6 +111,13 @@ func (s *Service) WithEnvironmentService(svc environmentdom.Service) *Service {
 // announces the change to services/realtime.
 func (s *Service) WithGrantsNotifier(inv events.PolicyInvalidator) *Service {
 	s.grants = inv
+	return s
+}
+
+// WithGroupAccess sets what follows a change of a global agent's allow-list.
+// Without it UpdateGlobalAgent refuses such a change.
+func (s *Service) WithGroupAccess(access groupAccess) *Service {
+	s.groupAccess = access
 	return s
 }
 
@@ -904,6 +920,9 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 // UpdateGlobalAgent patches mutable fields of an existing global agent. Its
 // roles are not among them — they change through PUT /admin/agents/{agentId}/roles.
 func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in agentdom.UpdateAgentInput) (*agentdom.Agent, error) {
+	if in.AllowedProjectIDs != nil && s.groupAccess == nil {
+		return nil, errors.New("agent svc: the allow-list cannot change without WithGroupAccess")
+	}
 	a, err := s.GetGlobalAgent(ctx, agentID)
 	if err != nil {
 		return nil, err
@@ -1031,7 +1050,9 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		return nil, err
 	}
 	if in.AllowedProjectIDs != nil {
-		if err := s.repo.SetAllowedProjectIDs(ctx, a.ID, in.AllowedProjectIDs.IDs); err != nil {
+		if err := s.groupAccess.Change(ctx, a.ID, func() error {
+			return s.repo.SetAllowedProjectIDs(ctx, a.ID, in.AllowedProjectIDs.IDs)
+		}); err != nil {
 			return nil, err
 		}
 		a.AllowedProjectIDs = in.AllowedProjectIDs.IDs

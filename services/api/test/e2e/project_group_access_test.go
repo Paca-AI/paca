@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
+	"github.com/Paca-AI/api/internal/events"
 )
 
 const adminRolesPath = "/api/v1/admin/roles"
@@ -25,6 +27,39 @@ func roleSet(ids ...string) map[string]any {
 	return map[string]any{"role_ids": ids}
 }
 
+// groupActivity returns the members the activity log was told came or went with a
+// group, as "topic project role". projects maps ids to names; no entry of theirs
+// may contain secret.
+func groupActivity(t *testing.T, env *e2eEnv, projects map[string]string, secret string) []string {
+	t.Helper()
+	entries, err := env.redisClient.XRange(env.ctx, events.StreamActivities, "-", "+").Result()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, entry := range entries {
+		project, ok := projects[fmt.Sprint(entry.Values["project_id"])]
+		if !ok {
+			continue // of another test
+		}
+		raw := fmt.Sprint(entry.Values["payload"])
+		if strings.Contains(raw, secret) {
+			t.Errorf("an entry of %s names the group: %s", project, raw)
+		}
+		var payload struct {
+			ViaGroup bool   `json:"via_group"`
+			RoleName string `json:"role_name"`
+		}
+		if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload.ViaGroup {
+			out = append(out, fmt.Sprint(entry.Values["type"], " ", project, " ", payload.RoleName))
+		}
+	}
+	return out
+}
+
 func projectNames(t *testing.T, env *e2eEnv, client *http.Client) []string {
 	t.Helper()
 	names := namesOf(itemsOf(t, mustDoJSON(t, env, client, http.MethodGet, "/api/v1/projects", nil, http.StatusOK), "items"))
@@ -38,7 +73,7 @@ func TestE2EProjectGroupAccess_FollowsTheGroup(t *testing.T) {
 	t.Parallel()
 	env := newE2EEnv(t)
 	owner := newOwner(t, env)
-	group, other := createGroup(t, env, owner, "Group"), createGroup(t, env, owner, "Other")
+	group, other := createGroup(t, env, owner, "Secret Clients"), createGroup(t, env, owner, "Other")
 	one, two := createProjectIn(t, env, owner, "One", group), createProjectIn(t, env, owner, "Two", group)
 	createProject(t, env, owner, "Outside")
 	member := createRole(t, env, owner, adminRolesPath, "Group member",
@@ -91,6 +126,20 @@ func TestE2EProjectGroupAccess_FollowsTheGroup(t *testing.T) {
 	}
 	expectProjects("left")
 	mustDoJSON(t, env, owner, http.MethodPut, path, roleSet(), http.StatusNoContent)
+
+	// One entry for every time they came to a project or left it, not for the
+	// change of role in between.
+	want := []string{
+		"member.added One Group member", "member.added Two Group member", "member.added Three Group member",
+		"member.removed Two Group member", "member.added Two Group member",
+		"member.removed One Group reader", "member.removed Two Group reader", "member.removed Three Group reader",
+	}
+	got := groupActivity(t, env, map[string]string{one: "One", two: "Two", three: "Three"}, "Secret Clients")
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("activity = %v, want %v", got, want)
+	}
 }
 
 // A group lead hands out the roles their roles:assign names, in their group. A
@@ -228,7 +277,7 @@ func TestE2EProjectGroupAccess_AgentAllowlist(t *testing.T) {
 	owner := newOwner(t, env)
 	group := createGroup(t, env, owner, "Group")
 	one := createProjectIn(t, env, owner, "One", group)
-	createProjectIn(t, env, owner, "Two", group)
+	two := createProjectIn(t, env, owner, "Two", group)
 	role := createRole(t, env, owner, adminRolesPath, "Agent role", policyOf(allow([]string{"projects:read"}, "project/*")))
 	agentPath := "/api/v1/admin/agents"
 	id := createdID(t, mustDoJSON(t, env, owner, http.MethodPost, agentPath, map[string]any{
@@ -267,6 +316,17 @@ func TestE2EProjectGroupAccess_AgentAllowlist(t *testing.T) {
 	mustDoJSON(t, env, owner, http.MethodPatch, agentPath, map[string]any{"allowed_project_ids": nil}, http.StatusOK)
 	if got := in(); !slices.Equal(got, []string{"One", "Two"}) {
 		t.Errorf("in %v", got)
+	}
+	want := []string{"member.added One Agent role", "member.added Two Agent role"}
+	if got := groupActivity(t, env, map[string]string{one: "One", two: "Two"}, group); !slices.Equal(got, want) {
+		t.Errorf("activity = %v, want %v", got, want)
+	}
+
+	// Deleting it in one project takes it out of the group and the other project.
+	mustDoJSON(t, env, owner, http.MethodDelete, "/api/v1/projects/"+one+"/agents/"+id, nil, http.StatusOK)
+	members := itemsOf(t, mustDoJSON(t, env, owner, http.MethodGet, groupsPath+"/"+group+"/members", nil, http.StatusOK), "items")
+	if got := in(); len(got) != 0 || len(members) != 0 {
+		t.Errorf("the deleted agent is still in %v, group members %v", got, members)
 	}
 }
 
