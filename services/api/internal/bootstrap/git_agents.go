@@ -183,9 +183,9 @@ func (s gitRunStarter) StartRun(ctx context.Context, projectID, agentID uuid.UUI
 	}
 	if c == nil {
 		// The agent has the automation_message trigger switched off, so the
-		// trigger no-opped. There is no conversation for this run to follow,
-		// so the run fails rather than being recorded against a nil one.
-		return uuid.Nil, fmt.Errorf("agent %s has the automation_message trigger disabled", agentID)
+		// trigger no-opped. Signal it distinctly so the router records the
+		// run as cancelled/ignored, not failed.
+		return uuid.Nil, fmt.Errorf("agent %s: %w", agentID, gitdom.ErrTriggerDisabled)
 	}
 	return c.ID, nil
 }

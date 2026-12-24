@@ -724,10 +724,10 @@ export async function sendGlobalChatMessage(
 		contextItems?: ContextItem[];
 		on_busy?: "queue" | "force";
 	},
-): Promise<AgentConversation> {
+): Promise<AgentConversation | null> {
 	const { contextItems, ...rest } = payload;
 	const { data } = await apiClient.instance.post<
-		SuccessEnvelope<{ conversation: AgentConversation }>
+		SuccessEnvelope<{ conversation: AgentConversation | null }>
 	>(
 		`/agents/chat-sessions/${sessionId}/messages`,
 		withContextItems(rest, contextItems),
@@ -1013,9 +1013,9 @@ export async function writeTaskDescriptionWithAI(
 	projectId: string,
 	taskId: string,
 	agentId: string,
-): Promise<AgentConversation> {
+): Promise<AgentConversation | null> {
 	const { data } = await apiClient.instance.post<
-		SuccessEnvelope<{ conversation: AgentConversation }>
+		SuccessEnvelope<{ conversation: AgentConversation | null }>
 	>(`/projects/${projectId}/tasks/${taskId}/write-with-ai`, {
 		agent_id: agentId,
 	});
@@ -1642,8 +1642,10 @@ export async function resolveAutoAgent(
 }
 
 export interface StartChatSessionResponse {
-	session: AgentChatSession;
-	conversation: AgentConversation;
+	// Null when the agent's chat_message trigger switch is off: the server
+	// no-ops instead of starting a session (see Agent's trigger switches).
+	session: AgentChatSession | null;
+	conversation: AgentConversation | null;
 }
 
 export async function startChatSession(
@@ -1687,10 +1689,10 @@ export async function sendChatMessage(
 		contextItems?: ContextItem[];
 		on_busy?: "queue" | "force";
 	},
-): Promise<AgentConversation> {
+): Promise<AgentConversation | null> {
 	const { contextItems, ...rest } = payload;
 	const { data } = await apiClient.instance.post<
-		SuccessEnvelope<{ conversation: AgentConversation }>
+		SuccessEnvelope<{ conversation: AgentConversation | null }>
 	>(
 		`/projects/${projectId}/agents/${agentId}/chat-sessions/${sessionId}/messages`,
 		withContextItems(rest, contextItems),

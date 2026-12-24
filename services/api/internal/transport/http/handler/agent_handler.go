@@ -1499,6 +1499,10 @@ func (h *AgentHandler) ResolveAutoAgent(w http.ResponseWriter, r *http.Request) 
 	}
 
 	agentID, confidence := resolveAutoAgent(r.Context(), h.jevClientForProject(r.Context(), projectID), agents, req.Message)
+	if agentID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeAgentNotFound, "no agents available to choose from"))
+		return
+	}
 	presenter.OK(w, r, dto.ResolveAutoAgentResponse{AgentID: agentID, Confidence: confidence})
 }
 
@@ -1533,6 +1537,15 @@ func (h *AgentHandler) jevClientForProject(ctx context.Context, projectID uuid.U
 // candidates[0] — arbitrary but deterministic, so Auto mode always resolves
 // to *someone* rather than blocking the chat.
 func resolveAutoAgent(ctx context.Context, jevClient *jev.Client, candidates []*agentdom.Agent, message string) (agentID uuid.UUID, confidence float64) {
+	// An agent whose chat_message trigger is off would only no-op the send,
+	// so Auto must never resolve to one.
+	enabled := candidates[:0:0]
+	for _, a := range candidates {
+		if a.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+			enabled = append(enabled, a)
+		}
+	}
+	candidates = enabled
 	if len(candidates) == 0 {
 		return uuid.Nil, 0
 	}
@@ -1677,6 +1690,10 @@ func (h *AgentHandler) ResolveGlobalAutoAgent(w http.ResponseWriter, r *http.Req
 	// credentials to draw on — resolves deterministically (candidates[0]),
 	// same as any project that simply hasn't configured Jev.
 	agentID, confidence := resolveAutoAgent(r.Context(), nil, agents, req.Message)
+	if agentID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeAgentNotFound, "no agents available to choose from"))
+		return
+	}
 	presenter.OK(w, r, dto.ResolveAutoAgentResponse{AgentID: agentID, Confidence: confidence})
 }
 

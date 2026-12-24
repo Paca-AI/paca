@@ -810,6 +810,14 @@ func (r *Router) launch(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 		Terms: info.Terms, HeadSHA: headSHA, AgentName: d.agent.Name, Permission: perm})
 
 	conv, err := r.runs.StartRun(ctx, repo.ProjectID, d.agent.ID, message)
+	if errors.Is(err, gitdom.ErrTriggerDisabled) {
+		// The agent's automation_message switch is off: the event no-ops,
+		// so the run is cancelled rather than failed.
+		run.Status = gitdom.RunCancelled
+		_ = r.svc.store.UpdateRun(ctx, run)
+		out.ignore("%s has the automation_message trigger disabled", d.agent.Handle)
+		return nil
+	}
 	if err != nil {
 		run.Status = gitdom.RunFailed
 		_ = r.svc.store.UpdateRun(ctx, run)
