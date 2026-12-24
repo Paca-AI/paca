@@ -98,6 +98,7 @@ const (
 	// Project groups: a workspace-level name projects are filed under. Read
 	// covers a group in which the caller sees no project; write covers create,
 	// rename and delete. Neither grants anything on the projects in the group.
+	// Putting a project into a group is projects:create on "project_group/<id>".
 	ActionProjectGroupsRead  Action = "project_groups:read"
 	ActionProjectGroupsWrite Action = "project_groups:write"
 

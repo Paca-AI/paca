@@ -273,10 +273,13 @@ var initiativeRoutes = map[string]string{
 	"DELETE /api/v1/initiatives/{initiativeId}/tasks/{taskId}":                   resInitiative,
 }
 
-// projectGroupRoutes are the routes on one project group.
+// projectGroupRoutes are the routes on one project group, and those that put a
+// project into one.
 var projectGroupRoutes = map[string]string{
 	"PATCH /api/v1/project-groups/{groupId}":  resProjectGroup,
 	"DELETE /api/v1/project-groups/{groupId}": resProjectGroup,
+	"POST /api/v1/projects":                   resProjectCreate,
+	"PUT /api/v1/projects/{projectId}/group":  resProjectMove,
 }
 
 // globalChatRoutes are the routes of a chat with one global agent.

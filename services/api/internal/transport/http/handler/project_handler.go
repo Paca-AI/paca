@@ -239,6 +239,7 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
+	byGroup := r.URL.Query().Get("sort") == "group"
 
 	var (
 		projects []*projectdom.Project
@@ -256,9 +257,14 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if hasGlobalRead {
+	switch {
+	case byGroup && hasGlobalRead:
+		projects, total, err = h.svc.ListByGroup(r.Context(), nil, page, pageSize)
+	case byGroup:
+		projects, total, err = h.svc.ListByGroup(r.Context(), &accountID, page, pageSize)
+	case hasGlobalRead:
 		projects, total, err = h.svc.List(r.Context(), page, pageSize)
-	} else {
+	default:
 		projects, total, err = h.svc.ListAccessible(r.Context(), accountID, page, pageSize)
 	}
 	if err != nil {
@@ -459,11 +465,12 @@ func (h *ProjectHandler) CreateProject(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p, err := h.svc.Create(r.Context(), projectdom.CreateProjectInput{
-		Name:         req.Name,
-		Description:  req.Description,
-		TaskIDPrefix: req.TaskIDPrefix,
-		Settings:     req.Settings,
-		CreatedBy:    createdBy,
+		Name:           req.Name,
+		Description:    req.Description,
+		TaskIDPrefix:   req.TaskIDPrefix,
+		Settings:       req.Settings,
+		CreatedBy:      createdBy,
+		ProjectGroupID: req.ProjectGroupID,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -499,6 +506,29 @@ func (h *ProjectHandler) UpdateProject(w http.ResponseWriter, r *http.Request) {
 		TaskIDPrefix: req.TaskIDPrefix,
 		Settings:     req.Settings,
 	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toProjectResponse(r.Context(), p))
+}
+
+// MoveProject handles PUT /projects/:projectId/group.
+func (h *ProjectHandler) MoveProject(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.MoveProjectRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if !req.ProjectGroupID.Set {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "project_group_id is required (null for no group)"))
+		return
+	}
+	p, err := h.svc.MoveToGroup(r.Context(), id, req.ProjectGroupID.Value)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

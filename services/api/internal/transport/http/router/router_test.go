@@ -96,6 +96,12 @@ func (s *stubProjectSvc) List(context.Context, int, int) ([]*projectdom.Project,
 func (s *stubProjectSvc) ListAccessible(context.Context, uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
 	return nil, 0, nil
 }
+func (s *stubProjectSvc) ListByGroup(context.Context, *uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+	return nil, 0, nil
+}
+func (s *stubProjectSvc) MoveToGroup(context.Context, uuid.UUID, *uuid.UUID) (*projectdom.Project, error) {
+	return nil, projectdom.ErrNotFound
+}
 func (s *stubProjectSvc) GetByID(context.Context, uuid.UUID) (*projectdom.Project, error) {
 	return nil, projectdom.ErrNotFound
 }

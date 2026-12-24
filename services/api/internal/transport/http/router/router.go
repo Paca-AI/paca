@@ -547,7 +547,7 @@ func New(deps Deps) http.Handler {
 				r.Get("/projects/workspace-trend", deps.Project.GetWorkspaceTrend)
 				// Workspace-wide search; results are scoped in the handler.
 				r.Get("/search", deps.Project.Search)
-				r.With(require.Global(iam.ActionProjectsCreate)).Post("/projects", deps.Project.CreateProject)
+				r.With(require.ProjectCreate()).Post("/projects", deps.Project.CreateProject)
 				if deps.Task != nil {
 					r.With(require.TaskByKey(iam.ActionTasksRead)).Get("/tasks/by-key/{taskKey}", deps.Task.GetTaskByKey)
 				}
@@ -771,6 +771,7 @@ func New(deps Deps) http.Handler {
 				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Get("/", deps.Project.GetProject)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/", deps.Project.UpdateProject)
 				r.With(require.Project(iam.ActionProjectsDelete)).Delete("/", deps.Project.DeleteProject)
+				r.With(require.Project(iam.ActionProjectsWrite), require.ProjectMove()).Put("/group", deps.Project.MoveProject)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/jev-config", deps.Project.UpdateJevConfig)
 				r.With(require.Project(iam.ActionProjectsWrite)).Post("/jev-config/test", deps.Project.TestJevConfig)
 

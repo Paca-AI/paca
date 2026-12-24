@@ -3,6 +3,7 @@ package postgres
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -54,6 +55,80 @@ func (f *projectGroupFx) groupOf(project uuid.UUID) *uuid.UUID {
 		f.t.Fatal(err)
 	}
 	return p.ProjectGroupID
+}
+
+// Every page continues where the one before ended, also between projects and
+// groups of the same name, and in the order GET /project-groups has.
+func TestProjectListByGroup_PG(t *testing.T) {
+	f := newProjectGroupFx(t)
+	member := f.user(false)
+
+	// Two groups named alike apart from case, and one that sorts first.
+	beta, betaToo, alpha := f.group("Beta"), f.group("beta"), f.group("alpha")
+	for i := range 60 {
+		group := []*uuid.UUID{&beta, &betaToo, &alpha, nil}[i%4]
+		// Project names are unique apart from case.
+		id := f.projectIn(fmt.Sprintf("%s %02d", []string{"site", "Site"}[i%2], i/2), group)
+		if i%3 == 0 {
+			f.member(id, member, false)
+		}
+	}
+	f.member(f.projectIn("left", &alpha), member, true)
+	gone := f.projectIn("gone", &alpha)
+	f.member(gone, member, false)
+	pgExec(t, f.db, `UPDATE projects SET deleted_at = NOW() WHERE id = $1`, gone)
+
+	groups, err := f.groups.List(iam.WithScope(t.Context(), "project_group", iam.True()), projectgroupdom.Viewer{AllProjects: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupOrder := make([]uuid.UUID, len(groups))
+	for i, g := range groups {
+		groupOrder[i] = g.ID
+	}
+	if len(groups) != 3 || groups[0].ID != alpha {
+		t.Fatalf("groups = %+v", groups)
+	}
+
+	for _, tc := range []struct {
+		name      string
+		accountID *uuid.UUID
+		total     int64
+	}{{"everyone's", nil, 61}, {"a member's", &member, 20}} {
+		t.Run(tc.name, func(t *testing.T) {
+			all, total, err := f.projects.ListByGroup(t.Context(), tc.accountID, 0, 100)
+			if err != nil || total != tc.total || int64(len(all)) != tc.total {
+				t.Fatalf("%d of %d, %v; want %d", len(all), total, err, tc.total)
+			}
+			var paged []uuid.UUID
+			for offset := 0; offset < len(all); offset += 7 {
+				page, _, err := f.projects.ListByGroup(t.Context(), tc.accountID, offset, 7)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, p := range page {
+					paged = append(paged, p.ID)
+				}
+			}
+			rank := func(p *projectdom.Project) int {
+				if p.ProjectGroupID == nil {
+					return len(groupOrder)
+				}
+				return slices.Index(groupOrder, *p.ProjectGroupID)
+			}
+			for i, p := range all {
+				if paged[i] != p.ID {
+					t.Fatalf("the pages differ from the whole list at %d", i)
+				}
+				if i > 0 && rank(all[i-1]) > rank(p) {
+					t.Errorf("%q comes after a project of a later group", p.Name)
+				}
+			}
+			if first := all[0].Name; tc.accountID == nil && first != "left" {
+				t.Errorf("first project = %q, want the first by name of the first group", first)
+			}
+		})
+	}
 }
 
 // A viewer sees the groups of the projects they see, and those the scope
@@ -125,6 +200,173 @@ func TestProjectGroupDelete_PG(t *testing.T) {
 	}
 	if err := f.groups.Rename(t.Context(), group, "x"); !errors.Is(err, projectgroupdom.ErrNotFound) {
 		t.Errorf("renamed after the delete: %v", err)
+	}
+}
+
+func TestProjectMoveToGroup_PG(t *testing.T) {
+	f := newProjectGroupFx(t)
+	a, b, unknown := f.group("a"), f.group("b"), uuid.New()
+	project := f.projectIn("p", nil)
+	for _, tc := range []struct {
+		name  string
+		to    *uuid.UUID
+		moved bool
+		err   error
+		want  *uuid.UUID
+	}{
+		{"nothing to take out", nil, false, nil, nil},
+		{"into a group", &a, true, nil, &a},
+		{"into the same group", &a, false, nil, &a},
+		{"into another group", &b, true, nil, &b},
+		{"into an unknown group", &unknown, false, projectgroupdom.ErrNotFound, &b},
+		{"out", nil, true, nil, nil},
+	} {
+		moved, err := f.projects.MoveToGroup(t.Context(), project, tc.to)
+		if moved != tc.moved || !errors.Is(err, tc.err) {
+			t.Errorf("%s: moved %v, %v", tc.name, moved, err)
+		}
+		if got := f.groupOf(project); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: in %v, want %v", tc.name, got, tc.want)
+		}
+	}
+
+	// A project read before the move and written after it keeps the new group.
+	stale, err := f.projects.FindByID(t.Context(), project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.projects.MoveToGroup(t.Context(), project, &a); err != nil {
+		t.Fatal(err)
+	}
+	stale.Name = "renamed"
+	if err := f.projects.Update(t.Context(), stale); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.groupOf(project); got == nil || *got != a {
+		t.Errorf("an edit undid the move: %v", got)
+	}
+
+	pgExec(t, f.db, `UPDATE projects SET deleted_at = NOW() WHERE id = $1`, project)
+	if moved, err := f.projects.MoveToGroup(t.Context(), project, &b); moved || err != nil {
+		t.Errorf("a deleted project: moved %v, %v", moved, err)
+	}
+	err = f.projects.Create(t.Context(), &projectdom.Project{ID: uuid.New(), Name: "new", CreatedAt: time.Now(), ProjectGroupID: &unknown}, projectdom.ProjectSetup{})
+	if !errors.Is(err, projectgroupdom.ErrNotFound) {
+		t.Errorf("created in an unknown group: %v", err)
+	}
+}
+
+// Moves, renames and deletes of groups at the same time neither lose a change
+// nor wait for each other in a circle.
+func TestProjectGroupConcurrency_PG(t *testing.T) {
+	f := newProjectGroupFx(t)
+	a, b := f.group("a"), f.group("b")
+	projects := make([]uuid.UUID, 6)
+	for i := range projects {
+		projects[i] = f.projectIn(fmt.Sprintf("p%d", i), &a)
+	}
+
+	errs := make(chan error)
+	run := func(times int, do func(int) error) {
+		go func() {
+			var err error
+			for i := range times {
+				err = errors.Join(err, do(i))
+			}
+			errs <- err
+		}()
+	}
+	for i, project := range projects {
+		run(10, func(n int) error {
+			_, err := f.projects.MoveToGroup(t.Context(), project, []*uuid.UUID{&a, &b, nil}[(i+n)%3])
+			return err
+		})
+		run(10, func(n int) error {
+			_, err := f.db.ExecContext(t.Context(), `UPDATE projects SET description = $2 WHERE id = $1`, project, fmt.Sprint(n))
+			return err
+		})
+	}
+	run(20, func(n int) error { return f.groups.Rename(t.Context(), a, fmt.Sprintf("a%d", n)) })
+	run(20, func(n int) error { return f.groups.Rename(t.Context(), b, fmt.Sprintf("b%d", n)) })
+	run(20, func(n int) error {
+		g := &projectgroupdom.Group{ID: uuid.New(), Name: "short-lived", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+		if err := f.groups.Create(t.Context(), g); err != nil {
+			return err
+		}
+		_, err := f.groups.Delete(t.Context(), g.ID)
+		return err
+	})
+	for range 2*len(projects) + 3 {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	for i, project := range projects {
+		if got, want := f.groupOf(project), []*uuid.UUID{&a, &b, nil}[(i+9)%3]; !reflect.DeepEqual(got, want) {
+			t.Errorf("project %d is in %v, want %v", i, got, want)
+		}
+	}
+	groups, err := f.groups.List(iam.WithScope(t.Context(), "project_group", iam.True()), projectgroupdom.Viewer{})
+	if err != nil || len(groups) != 2 || groups[0].Name != "a19" || groups[1].Name != "b19" {
+		t.Errorf("groups = %+v, %v", groups, err)
+	}
+}
+
+// A group is deleted while a project moves through it. Whoever comes first,
+// neither side fails, and a project that lost its group to the delete is one the
+// delete reports.
+func TestProjectGroupDeleteDuringMoves_PG(t *testing.T) {
+	f := newProjectGroupFx(t)
+	next := f.group("next")
+	for name, moves := range map[string][]string{
+		"in":                  {"in"},
+		"in and on":           {"in", "on"},
+		"in, on and back":     {"in", "on", "in", "on", "in"},
+		"in, out and back in": {"in", "out", "in"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			project := f.projectIn(name, nil)
+			for round := range 40 {
+				group := f.group("short-lived")
+				to := map[string]*uuid.UUID{"in": &group, "on": &next, "out": nil}
+				start := make(chan struct{})
+				type result struct {
+					projects []projectgroupdom.Project
+					err      error
+				}
+				deleted := make(chan result, 1)
+				go func() {
+					<-start
+					projects, err := f.groups.Delete(t.Context(), group)
+					deleted <- result{projects, err}
+				}()
+				close(start)
+				inGroup := false
+				for _, move := range moves {
+					_, err := f.projects.MoveToGroup(t.Context(), project, to[move])
+					if err != nil && (move != "in" || !errors.Is(err, projectgroupdom.ErrNotFound)) {
+						t.Errorf("round %d: move %s: %v", round, move, err)
+					}
+					if err == nil {
+						inGroup = move == "in"
+					}
+				}
+				r := <-deleted
+				if r.err != nil {
+					t.Fatalf("round %d: delete: %v", round, r.err)
+				}
+				reported := slices.ContainsFunc(r.projects, func(p projectgroupdom.Project) bool { return p.ID == project })
+				if inGroup && !reported {
+					t.Errorf("round %d: the project lost its group and the delete did not say so", round)
+				}
+				if got := f.groupOf(project); got != nil && *got == group {
+					t.Fatalf("round %d: still in the deleted group", round)
+				}
+				if _, err := f.projects.MoveToGroup(t.Context(), project, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
 	}
 }
 

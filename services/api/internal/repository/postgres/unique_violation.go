@@ -33,3 +33,10 @@ func uniqueViolationConstraint(err error) (string, bool) {
 	}
 	return "", false
 }
+
+// isMissingProjectGroup reports whether err is a write to projects that names a
+// project group that does not exist.
+func isMissingProjectGroup(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503" && pgErr.ConstraintName == "projects_project_group_id_fkey"
+}

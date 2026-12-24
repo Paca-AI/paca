@@ -93,6 +93,11 @@ func (c *CachedService) ListAccessible(ctx context.Context, accountID uuid.UUID,
 	return c.svc.ListAccessible(ctx, accountID, page, pageSize)
 }
 
+// ListByGroup delegates directly to the underlying service (not cached).
+func (c *CachedService) ListByGroup(ctx context.Context, accountID *uuid.UUID, page, pageSize int) ([]*projectdom.Project, int64, error) {
+	return c.svc.ListByGroup(ctx, accountID, page, pageSize)
+}
+
 // GetByID returns a project by its ID, reading from cache when available and
 // populating it on a miss.
 func (c *CachedService) GetByID(ctx context.Context, id uuid.UUID) (*projectdom.Project, error) {
@@ -132,6 +137,15 @@ func (c *CachedService) Update(ctx context.Context, id uuid.UUID, in projectdom.
 		c.log.WarnContext(ctx, "cache: UpdateProject delete", "err", err)
 	}
 	return p, nil
+}
+
+// MoveToGroup delegates to the underlying service and invalidates the project
+// cache entry, also after an error: the move may be stored even though reading
+// the result failed.
+func (c *CachedService) MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*projectdom.Project, error) {
+	p, err := c.svc.MoveToGroup(ctx, id, groupID)
+	c.InvalidateProjects(context.WithoutCancel(ctx), id)
+	return p, err
 }
 
 // InvalidateProjects drops the cached projects. Deleting a project group calls

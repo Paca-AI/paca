@@ -16,6 +16,8 @@ type CreateProjectRequest struct {
 	Description  string         `json:"description"`
 	TaskIDPrefix string         `json:"task_id_prefix"`
 	Settings     map[string]any `json:"settings"`
+	// ProjectGroupID puts the new project into a group.
+	ProjectGroupID *uuid.UUID `json:"project_group_id"`
 }
 
 // UpdateProjectRequest is the body for PATCH /projects/:projectId.
@@ -24,6 +26,13 @@ type UpdateProjectRequest struct {
 	Description  string         `json:"description"`
 	TaskIDPrefix string         `json:"task_id_prefix"`
 	Settings     map[string]any `json:"settings"`
+}
+
+// MoveProjectRequest is the body for PUT /projects/:projectId/group. A null
+// project_group_id takes the project out of its group; leaving it out is an
+// error, so that an empty body changes nothing.
+type MoveProjectRequest struct {
+	ProjectGroupID OptionalUUID `json:"project_group_id"`
 }
 
 // ProjectResponse is the public representation of a project.
