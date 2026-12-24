@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 )
 
@@ -382,6 +383,64 @@ func TestE2ETaskFilters_CustomFieldDate(t *testing.T) {
 		data := listTasksPage(t, env, client, token, projID, url.Values{"custom_field_filters": {raw}})
 		if got := itemIDs(data); !idsEqualSet(got, []string{idOf(mid)}) {
 			t.Fatalf("expected exact-day boundary match, got %v", got)
+		}
+	})
+}
+
+// The web app's date picker stores a custom date as "YYYY-MM-DDT00:00:00Z",
+// API clients may send a bare "YYYY-MM-DD". Filter, sort and the sort's cursor
+// treat both as the same calendar day.
+func TestE2ETaskFilters_CustomFieldDateFromWebPicker(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	seedTaskMemberUser(t, env, "cf-picked-date-user", "cfpickedpass1")
+	client, token := taskMemberLogin(t, env, "cf-picked-date-user", "cfpickedpass1")
+	projID := createProjectForTasksViaAPI(t, env, client, token)
+
+	createCustomFieldViaAPI(t, env, client, token, projID, map[string]any{
+		"field_key": "review_date", "display_name": "Review Date", "field_type": "date",
+	})
+	create := func(title string, fields map[string]any) string {
+		return idOf(createTaskViaAPIWithBody(t, env, client, token, projID, map[string]any{
+			"title": title, "custom_fields": fields,
+		}))
+	}
+	unset := create("Unset", map[string]any{})
+	late := create("Late", map[string]any{"review_date": "2024-06-15T00:00:00Z"})
+	mid := create("Mid", map[string]any{"review_date": "2024-03-15"})
+	early := create("Early", map[string]any{"review_date": "2024-01-15T00:00:00Z"})
+
+	for name, c := range map[string]struct {
+		filter map[string]any
+		want   []string
+	}{
+		"after":     {map[string]any{"after": "2024-03-01"}, []string{mid, late}},
+		"before":    {map[string]any{"before": "2024-03-01"}, []string{early}},
+		"exact_day": {map[string]any{"after": "2024-06-15", "before": "2024-06-15"}, []string{late}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := mustJSONString(t, map[string]any{"review_date": c.filter})
+			data := listTasksPage(t, env, client, token, projID, url.Values{"custom_field_filters": {raw}})
+			if got := itemIDs(data); !idsEqualSet(got, c.want) {
+				t.Fatalf("expected %v, got %v", c.want, got)
+			}
+		})
+	}
+
+	t.Run("sort_across_pages", func(t *testing.T) {
+		var got []string
+		q := url.Values{"sort_by": {"review_date"}, "page_size": {"1"}}
+		for range 5 {
+			data := listTasksPage(t, env, client, token, projID, q)
+			got = append(got, itemIDs(data)...)
+			cursor := nextCursorStr(data)
+			if cursor == "" {
+				break
+			}
+			q.Set("cursor", cursor)
+		}
+		if want := []string{early, mid, late, unset}; !slices.Equal(got, want) {
+			t.Fatalf("expected order %v, got %v", want, got)
 		}
 	})
 }

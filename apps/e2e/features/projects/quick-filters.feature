@@ -20,7 +20,7 @@ Feature: Quick filters — a configurable bar above Backlog, Sprint and Timeline
 
   Background:
     Given the user is signed in as an admin
-    And a project with a custom "Component" select field (Frontend, Backend) and a custom "Notes" text field
+    And a project with a custom "Component" select field (Frontend, Backend), a custom "Notes" text field and a custom "Review" date field
     And the project's backlog has the tasks "QF_A", "QF_B" and "QF_C"
 
   Rule: The fields of the bar are chosen in the view settings
@@ -88,6 +88,15 @@ Feature: Quick filters — a configurable bar above Backlog, Sprint and Timeline
     Scenario: A text custom field
       When the user types "gateway" in the "Notes" filter
       Then only "QF_C" is listed
+
+    Scenario: A date custom field
+      Given "Review" was picked on the task page as 2026-03-12 for "QF_A" and as 2026-06-12 for "QF_B"
+      When the user sets the "Review" range to start on 2026-06-01
+      Then only "QF_B" is listed
+      When the user sets the range to end on 2026-06-05
+      Then no task is listed
+      When the user sets the range to end on 2026-06-12
+      Then only "QF_B" is listed
 
     Scenario: Sprint
       Given the view is grouped by status
