@@ -1,4 +1,17 @@
 {
+  "aigrow": {
+    "models": [
+      "claude-haiku-5.5",
+      "claude-opus-5.6",
+      "claude-sonnet-5.6",
+      "gemini-4-argon",
+      "gpt-6.1-sol",
+      "gpt-6.2-astra",
+      "gpt-6.3-astra",
+      "kimi-k3.1-pro"
+    ],
+    "base_url": "https://aigrow.gg"
+  },
   "aiml": {
     "models": [
       "alibaba/qwen3.8-max",
