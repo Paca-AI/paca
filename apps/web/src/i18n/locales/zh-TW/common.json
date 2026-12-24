@@ -15,6 +15,7 @@
 			"added": "{{subject}} 已成功新增",
 			"deleted": "{{subject}} 已成功刪除",
 			"renamed": "{{subject}} 已成功重新命名",
+			"moved": "{{subject}} 已成功移動",
 			"removed": "{{subject}} 已成功移除",
 			"started": "{{subject}} 已成功啟動",
 			"stopped": "{{subject}} 已成功停止",
@@ -78,7 +79,8 @@
 				"memberRoles": "成員角色",
 				"memberDescription": "成員描述",
 				"generic": "項目",
-				"initiative": "倡議"
+				"initiative": "倡議",
+				"projectGroup": "專案群組"
 			}
 		},
 		"copyFailed": "無法複製到剪貼簿。",

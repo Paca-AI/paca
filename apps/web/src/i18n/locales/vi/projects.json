@@ -3353,5 +3353,52 @@
 		"comment": "Để bình luận, bạn cần là thành viên dự án. Vai trò trong không gian làm việc cho phép bạn xem dự án, nhưng một vai trò trên toàn không gian làm việc, kể cả quyền truy cập đầy đủ của quản trị viên cấp cao, không biến bạn thành thành viên.",
 		"openTeam": "Thêm bản thân ở trang Nhóm",
 		"askAdmin": "Hãy nhờ quản trị viên dự án thêm bạn vào dự án."
+	},
+	"projectGroups": {
+		"title": "Dự án",
+		"subtitle": "Tất cả dự án bạn có quyền truy cập",
+		"newGroup": "Nhóm mới",
+		"newProject": "Dự án mới",
+		"starred": "Có gắn dấu sao",
+		"allProjects": "Tất cả dự án",
+		"noGroup": "Không có nhóm",
+		"loadError": "Không tải được các dự án.",
+		"retry": "Thử lại",
+		"empty": "Chưa có dự án nào",
+		"emptyHintCreate": "Tạo dự án đầu tiên để bắt đầu.",
+		"emptyHintAsk": "Dự án sẽ xuất hiện tại đây khi có người thêm bạn vào.",
+		"emptyGroup": "Nhóm này không có dự án nào bạn mở được.",
+		"emptyGroupHint": "Chưa có dự án nào trong nhóm này. Hãy tạo mới hoặc chuyển một dự án vào đây từ menu của dự án.",
+		"groupActions": "Thao tác với nhóm {{name}}",
+		"rename": "Đổi tên",
+		"delete": "Xóa",
+		"cancel": "Hủy",
+		"nameLabel": "Tên nhóm",
+		"namePlaceholder": "vd: Ứng dụng di động",
+		"createDialog": {
+			"title": "Nhóm dự án mới",
+			"description": "Gom các dự án liên quan lại với nhau, ví dụ các dự án của cùng một khách hàng hoặc sản phẩm.",
+			"submit": "Tạo nhóm"
+		},
+		"renameDialog": {
+			"title": "Đổi tên nhóm dự án",
+			"description": "Mọi người thấy nhóm này sẽ thấy tên mới.",
+			"submit": "Đổi tên"
+		},
+		"deleteDialog": {
+			"title": "Xóa nhóm dự án?",
+			"description": "\"{{name}}\" sẽ bị xóa. Các dự án trong nhóm được giữ lại và chỉ không còn thuộc nhóm, kể cả những dự án bạn không xem được.",
+			"submit": "Xóa nhóm"
+		},
+		"card": {
+			"star": "Gắn dấu sao cho {{name}}",
+			"moreActions": "Thao tác khác cho {{name}}"
+		},
+		"move": {
+			"label": "Chuyển vào nhóm",
+			"failed": "Không chuyển được dự án",
+			"forbidden": "Bạn cần có quyền gán mọi vai trò trong dự án này và quyền tạo dự án trong nhóm.",
+			"notAllowed": "Bạn không thể chuyển dự án này. Cần có quyền chỉnh sửa dự án và gán các vai trò của dự án."
+		}
 	}
 }

@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { useCanCreateProject } from "@/hooks/use-can-create-project";
 import { useConversationAccess } from "@/hooks/use-conversation-access";
 import { usePermissions } from "@/hooks/use-permissions";
 import { myPermissionsQueryOptions } from "@/lib/admin-api";
@@ -247,7 +248,7 @@ function HomePage() {
 	const { canWrite: canUseGlobalChat } = useConversationAccess();
 	const [createOpen, setCreateOpen] = useState(false);
 
-	const canCreate = hasPermission("projects:create");
+	const canCreate = useCanCreateProject();
 	const canManageAgents = hasPermission("agents:write");
 
 	const projects = useMemo(

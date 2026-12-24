@@ -212,8 +212,13 @@
 				"nameInvalid": "Project name is empty or invalid.",
 				"prefixTaken": "This prefix is already used by another project.",
 				"prefixInvalid": "Prefix must be 1–10 uppercase letters/digits (e.g. PACA).",
-				"generic": "Something went wrong. Please try again."
-			}
+				"generic": "Something went wrong. Please try again.",
+				"groupNotFound": "This group no longer exists. Choose another one."
+			},
+			"groupLabel": "Project group",
+			"noGroup": "No group",
+			"chooseGroup": "Choose a group",
+			"groupRequired": "You can only create projects in a group."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Plugin needs an update",

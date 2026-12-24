@@ -15,6 +15,7 @@
 			"added": "{{subject}} sikeresen hozzáadva",
 			"deleted": "{{subject}} sikeresen törölve",
 			"renamed": "{{subject}} sikeresen átnevezve",
+			"moved": "{{subject}} sikeresen áthelyezve",
 			"removed": "{{subject}} sikeresen eltávolítva",
 			"started": "{{subject}} sikeresen elindítva",
 			"stopped": "{{subject}} sikeresen leállítva",
@@ -78,7 +79,8 @@
 				"memberRoles": "Tag szerepkörei",
 				"memberDescription": "Tag leírása",
 				"generic": "Elem",
-				"initiative": "Kezdeményezés"
+				"initiative": "Kezdeményezés",
+				"projectGroup": "Projektcsoport"
 			}
 		},
 		"copyFailed": "Nem sikerült a vágólapra másolni",

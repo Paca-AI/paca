@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderKanban, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,10 +14,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { usePermissions } from "@/hooks/use-permissions";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { createProject } from "@/lib/project-api";
+import {
+	canAddProjectsTo,
+	projectGroupsQueryOptions,
+} from "@/lib/project-group-api";
 import { cn } from "@/lib/utils";
 
 /** Mirrors the backend suggestPrefix logic: first letter of each word (up to 4)
@@ -46,6 +52,14 @@ export function CreateProjectDialog({
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [prefix, setPrefix] = useState("");
+	const { hasPermission } = usePermissions();
+	const { data: allGroups } = useQuery(projectGroupsQueryOptions);
+	const groups = allGroups?.filter(canAddProjectsTo) ?? [];
+	// "" stands for no group, which takes the workspace-wide right to create.
+	const [groupId, setGroupId] = useState("");
+	const [groupError, setGroupError] = useState<string | null>(null);
+	const hasGroupField = groups.length > 0 || !!groupError;
+	const mustPickGroup = hasGroupField && !hasPermission("projects:create");
 	const [prefixTouched, setPrefixTouched] = useState(false);
 	const [nameError, setNameError] = useState<string | null>(null);
 	const [prefixError, setPrefixError] = useState<string | null>(null);
@@ -55,6 +69,8 @@ export function CreateProjectDialog({
 		setName("");
 		setDescription("");
 		setPrefix("");
+		setGroupId("");
+		setGroupError(null);
 		setPrefixTouched(false);
 		setNameError(null);
 		setPrefixError(null);
@@ -69,6 +85,7 @@ export function CreateProjectDialog({
 				name: name.trim(),
 				description: description.trim() || undefined,
 				task_id_prefix: prefixTouched ? prefix.trim() || undefined : undefined,
+				project_group_id: groupId || undefined,
 			});
 		},
 		onSuccess: async () => {
@@ -79,6 +96,7 @@ export function CreateProjectDialog({
 		onError: (err: unknown) => {
 			setNameError(null);
 			setPrefixError(null);
+			setGroupError(null);
 			setError(null);
 			if ((err as Error).message === "name_required") {
 				setNameError(t("home.createDialog.errors.nameRequired"));
@@ -101,14 +119,25 @@ export function CreateProjectDialog({
 				setPrefixError(t("home.createDialog.errors.prefixInvalid"));
 				return;
 			}
+			if (code === ApiErrorCode.ProjectGroupNotFound) {
+				setGroupId("");
+				setGroupError(t("home.createDialog.errors.groupNotFound"));
+				void queryClient.invalidateQueries({
+					queryKey: projectGroupsQueryOptions.queryKey,
+				});
+				return;
+			}
 			setError(t("home.createDialog.errors.generic"));
 		},
 	});
+
+	const canSubmit = !mutation.isPending && !(mustPickGroup && !groupId);
 
 	return (
 		<Dialog
 			open={open}
 			onOpenChange={(o) => {
+				if (mutation.isPending) return;
 				onOpenChange(o);
 				if (!o) reset();
 			}}
@@ -150,7 +179,7 @@ export function CreateProjectDialog({
 									: ""
 							}
 							onKeyDown={(e) => {
-								if (e.key === "Enter") mutation.mutate();
+								if (e.key === "Enter" && canSubmit) mutation.mutate();
 							}}
 						/>
 						{nameError ? (
@@ -205,6 +234,46 @@ export function CreateProjectDialog({
 							<p className="text-xs text-destructive">{prefixError}</p>
 						) : null}
 					</div>
+					{hasGroupField ? (
+						<div className="space-y-1.5">
+							<Label htmlFor="project-group">
+								{t("home.createDialog.groupLabel")}
+							</Label>
+							<OptionSelect
+								id="project-group"
+								className="w-full"
+								// Would hide the "no group" option, whose value is empty.
+								placeholder={
+									mustPickGroup ? t("home.createDialog.chooseGroup") : undefined
+								}
+								aria-describedby={
+									mustPickGroup ? "project-group-hint" : undefined
+								}
+								value={groupId}
+								onValueChange={(id) => {
+									setGroupId(id);
+									setGroupError(null);
+								}}
+								options={[
+									...(mustPickGroup
+										? []
+										: [{ value: "", label: t("home.createDialog.noGroup") }]),
+									...groups.map((g) => ({ value: g.id, label: g.name })),
+								]}
+							/>
+							{mustPickGroup ? (
+								<p
+									id="project-group-hint"
+									className="text-xs text-muted-foreground"
+								>
+									{t("home.createDialog.groupRequired")}
+								</p>
+							) : null}
+							{groupError ? (
+								<p className="text-xs text-destructive">{groupError}</p>
+							) : null}
+						</div>
+					) : null}
 					<div className="space-y-1.5">
 						<Label htmlFor="project-description">
 							{t("home.createDialog.descriptionLabel")}{" "}
@@ -241,7 +310,7 @@ export function CreateProjectDialog({
 					</DialogClose>
 					<Button
 						size="sm"
-						disabled={mutation.isPending || !name.trim()}
+						disabled={!canSubmit || !name.trim()}
 						onClick={() => mutation.mutate()}
 						className="gap-1.5 shadow-sm shadow-primary/20"
 					>
