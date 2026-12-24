@@ -77,7 +77,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Initiative:          handler.NewInitiativeHandler(nil),
 		Sprint:              handler.NewSprintHandler(nil, nil),
 		View:                handler.NewViewHandler(nil),
-		Attachment:          handler.NewAttachmentHandler(nil),
+		Attachment:          handler.NewAttachmentHandler(nil, nil),
 		Document:            handler.NewDocumentHandler(nil, nil),
 		DocFile:             handler.NewDocFileHandler(nil),
 		File:                handler.NewFileHandler(nil, nil, nil),

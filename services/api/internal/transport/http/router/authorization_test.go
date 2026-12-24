@@ -207,7 +207,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Task:               handler.NewTaskHandler(nil, nil, nil),
 		Sprint:             handler.NewSprintHandler(nil, nil),
 		View:               handler.NewViewHandler(nil),
-		Attachment:         handler.NewAttachmentHandler(nil),
+		Attachment:         handler.NewAttachmentHandler(nil, nil),
 		Document:           handler.NewDocumentHandler(nil, nil),
 		DocFile:            handler.NewDocFileHandler(nil),
 		File:               handler.NewFileHandler(nil, nil, nil),
