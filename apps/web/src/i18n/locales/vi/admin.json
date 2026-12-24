@@ -349,15 +349,19 @@
 			},
 			"projectGroupsRead": {
 				"label": "Xem nhóm dự án",
-				"description": "Xem mọi nhóm dự án, kể cả nhóm không có dự án nào bạn mở được"
+				"description": "Xem mọi nhóm dự án và thành viên của nhóm, kể cả nhóm không có dự án nào bạn mở được. Thành viên của nhóm có quyền truy cập các dự án của nhóm."
 			},
 			"projectGroupsWrite": {
 				"label": "Quản lý nhóm dự án",
-				"description": "Tạo, đổi tên và xóa nhóm dự án"
+				"description": "Tạo, đổi tên và xóa nhóm dự án. Thành viên của nhóm được quyền truy cập các dự án của nhóm."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Quản lý thành viên nhóm",
+				"description": "Thêm và xóa thành viên trong mọi nhóm dự án và gán cho họ bất kỳ vai trò nào, kể cả cho chính bạn. Thành viên được quyền truy cập các dự án của nhóm. Cần có thêm quyền \"Xem nhóm dự án\" và \"Quản lý nhóm dự án\"."
 			},
 			"projectGroupsCreateProjects": {
 				"label": "Tạo dự án trong nhóm",
-				"description": "Tạo dự án trong bất kỳ nhóm dự án nào và chuyển dự án vào đó"
+				"description": "Tạo dự án trong bất kỳ nhóm dự án nào và chuyển dự án vào đó. Thành viên của nhóm được quyền truy cập các dự án này."
 			}
 		},
 		"permissionGroups": {

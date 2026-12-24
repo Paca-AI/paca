@@ -163,6 +163,55 @@ describe("workspace RoleFormDialog", () => {
 		]);
 	});
 
+	it("grants managing group members, and shows it again after saving", async () => {
+		const update = vi.mocked(updateRole).mockResolvedValue({} as Role);
+		update.mockClear();
+		const user = userEvent.setup();
+		// Holds the right to assign workspace roles, which stays as narrow as it is.
+		const before = role(["role", "role/*"], ["roles:assign"]);
+		const { unmount } = render(
+			<Wrapper>
+				<RoleFormDialog open onOpenChange={() => {}} role={before} />
+			</Wrapper>,
+		);
+		const manage = () =>
+			screen.getByRole("switch", { name: "Manage group members" });
+		expect(manage()).not.toBeChecked();
+		await user.click(manage());
+		await user.click(
+			screen.getByRole("switch", { name: "Create projects in groups" }),
+		);
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		const saved = update.mock.calls[0][1].policy;
+		expect(saved.statements).toEqual([
+			{
+				effect: "Allow",
+				actions: ["roles:assign", "projects:create"],
+				resources: ["project_group/*"],
+			},
+			{
+				effect: "Allow",
+				actions: ["roles:assign"],
+				resources: ["role", "role/*"],
+			},
+		]);
+
+		unmount();
+		render(
+			<Wrapper>
+				<RoleFormDialog
+					open
+					onOpenChange={() => {}}
+					role={{ ...before, policy: saved }}
+				/>
+			</Wrapper>,
+		);
+		expect(manage()).toBeChecked();
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		expect(update.mock.calls[1][1].policy).toEqual(saved);
+	});
+
 	it("still opens a workspace role on the workspace permissions", () => {
 		render(
 			<Wrapper>
