@@ -18,7 +18,7 @@ Paca controls who can do what with **roles**. A role is a JSON *policy*: a list 
 - **Role names mean nothing.** Only the policy counts. Edits apply on the next request.
 - **A project member with no role sees nothing** in the project.
 
-Built-in roles: platform roles `SUPER_ADMIN` (everything), `ADMIN` (everything except managing users and workspace roles: full access to every project, global agents, plugins, workspace settings, git identities, general files and initiatives; reads users, roles and service accounts; cannot change SSO or login security) and `USER` (the default every new account starts with: reads the workspace lists and chats with global agents). Every new project gets the project roles `Admin`, `Editor`, `Analyst` and `Viewer`. `Analyst` is meant for PM / business-analyst agents: it reads the project and its code (`git:read`), writes docs and chats, and writes tasks only while they are in a refinement-category status and have no assignee or sprint, so it can draft work but cannot push code, hand a draft to anyone, or move it out of Refinement. Auto-assign skips drafts until they leave Refinement (see [PM / business analyst agent](../ai-agent/pm-agent.md)). Built-in roles marked *system* can be edited like any other role (by anyone allowed to write roles) but cannot be deleted; Paca creates them if missing and resets them to the shipped policy on every restart, so an edit does not last: put a custom policy in a role with another name. A project's Roles page lists the project's own roles plus the workspace roles already attached to someone inside that project.
+Built-in roles: platform roles `SUPER_ADMIN` (everything), `ADMIN` (everything except managing users and workspace roles: full access to every project, global agents, plugins, workspace settings, git identities, general files, initiatives and project groups; reads users, roles and service accounts; cannot change SSO or login security) and `USER` (the default every new account starts with: reads the workspace lists and chats with global agents). Every new project gets the project roles `Admin`, `Editor`, `Analyst` and `Viewer`. `Analyst` is meant for PM / business-analyst agents: it reads the project and its code (`git:read`), writes docs and chats, and writes tasks only while they are in a refinement-category status and have no assignee or sprint, so it can draft work but cannot push code, hand a draft to anyone, or move it out of Refinement. Auto-assign skips drafts until they leave Refinement (see [PM / business analyst agent](../ai-agent/pm-agent.md)). Built-in roles marked *system* can be edited like any other role (by anyone allowed to write roles) but cannot be deleted; Paca creates them if missing and resets them to the shipped policy on every restart, so an edit does not last: put a custom policy in a role with another name. A project's Roles page lists the project's own roles plus the workspace roles already attached to someone inside that project.
 
 ## Policy reference
 
@@ -58,6 +58,7 @@ Unknown fields are rejected.
 | `users` | `read` `write` `delete` | Users (`write` includes resetting any user's password) |
 | `roles` | `read` `write` `assign` | Reading roles, creating/editing them, attaching them |
 | `projects` | `read` `write` `create` `delete` | Projects |
+| `project_groups` | `read` `write` | Project groups: `read` shows a group that has no project you can see; `write` creates, renames and deletes groups |
 | `project.members` | `read` `write` | Project team |
 | `project.activities` | `read` | The project activity log |
 | `project` | `export` | Exporting a project |
@@ -92,7 +93,8 @@ Paths. `*` in the middle matches exactly one segment; a trailing `*` matches eve
 | `project/<id>/agent/*` | Every agent in a project |
 | `user/*`, `role/*`, `agent/*`, `plugin/*` | Platform users, roles, global agents, plugins (`user/<id>` for one) |
 | `settings`, `sso` | Workspace settings, SSO providers |
-| `project` | The project list itself (list and create projects) |
+| `project` | The project list itself (list projects, create projects without a group) |
+| `project_group/<id>`, `project_group/*` | One project group, every project group. `projects:create` on a group allows creating projects in it |
 
 You can copy a project, agent or environment id from its URL in the web app.
 
@@ -488,6 +490,28 @@ Create a workspace role (Administration, Roles, or `POST /admin/roles`) that nam
 ```
 
 The same policy on a project's own Roles page is refused (`422 ROLE_POLICY_INVALID`, issue at `statements[0].resources[1]`), because a project role may only name its own project.
+
+### Let someone lead one project group
+
+A workspace role for someone who looks after one [project group](../architecture/project-groups.md). They can rename or delete the group and create projects in it, and become `Admin` of each project they create. The role gives no access to projects that are already in the group:
+
+```json
+{
+  "version": "2026-10-01",
+  "statements": [
+    {
+      "sid": "LeadOneGroup",
+      "effect": "Allow",
+      "actions": ["project_groups:read", "project_groups:write", "projects:create"],
+      "resources": ["project_group/GROUP_ID"]
+    }
+  ]
+}
+```
+
+With `project_group/*` instead of one id, the role covers every group and can also create new ones. The Simple editor writes that form with the switches under **Project groups**.
+
+To move an existing project into the group, they also need to be able to edit that project and assign every role in it, as a project's `Admin` can.
 
 ### Let project leads assign only Editor and Viewer
 
