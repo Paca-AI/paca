@@ -534,12 +534,8 @@ func TestE2EListPagination_TaskLinksAndAttachments(t *testing.T) {
 		var want []string // oldest first
 		for i := 0; i < 5; i++ {
 			fileID, attID := uuid.New(), uuid.New()
-			if _, err := env.db.ExecContext(env.ctx, `INSERT INTO files (id, storage_key, bucket, file_name, upload_status) VALUES ($1,$2,'b',$3,'uploaded')`,
-				fileID, "pag/"+fileID.String(), fmt.Sprintf("pag-%d.txt", i)); err != nil {
-				t.Fatalf("insert file: %v", err)
-			}
-			if _, err := env.db.ExecContext(env.ctx, `INSERT INTO task_attachments (id, task_id, file_id, created_at) VALUES ($1,$2,$3,$4)`,
-				attID, hub, fileID, base.Add(time.Duration(i)*time.Minute)); err != nil {
+			if _, err := env.db.ExecContext(env.ctx, `INSERT INTO files (id, storage_key, bucket, file_name, upload_status, attachment_id, task_id, created_at) VALUES ($1,$2,'b',$3,'uploaded',$4,$5,$6)`,
+				fileID, "pag/"+fileID.String(), fmt.Sprintf("pag-%d.txt", i), attID, hub, base.Add(time.Duration(i)*time.Minute)); err != nil {
 				t.Fatalf("insert attachment: %v", err)
 			}
 			want = append(want, attID.String())

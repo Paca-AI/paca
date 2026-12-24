@@ -47,8 +47,8 @@ type File struct {
 // TaskAttachment is a File of a Task: one in the task's folder, or an annotation
 // screenshot linked to the task.
 type TaskAttachment struct {
-	// ID is the id of the task_attachments row when there is one (uploads from
-	// before the folder became the source, and screenshots), else the file's id.
+	// ID is the file's id, or for an attachment from before migration 000115 the
+	// id it had then, which saved links use.
 	ID        uuid.UUID
 	TaskID    uuid.UUID
 	FileID    uuid.UUID

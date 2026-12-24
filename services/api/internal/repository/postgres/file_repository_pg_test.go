@@ -84,8 +84,9 @@ func TestFileRepository_DefaultFoldersAndClassification(t *testing.T) {
 	}
 
 	// Removing the attachment from its task sends the file to the trash.
-	pgExec(t, db, `INSERT INTO task_attachments (task_id, file_id) VALUES ($1, $2)`, task, taskFile)
-	pgExec(t, db, `DELETE FROM task_attachments WHERE file_id = $1`, taskFile)
+	if err := NewAttachmentRepository(db).DeleteTaskAttachment(t.Context(), task, taskFile); err != nil {
+		t.Fatal(err)
+	}
 	inTask, _, _ = repo.List(t.Context(), filedom.ListParams{Scope: scope, UserID: user, ParentID: &taskFolders[0].ID})
 	if len(inTask) != 0 {
 		t.Fatalf("detached attachment still listed: %+v", inTask)
@@ -223,7 +224,6 @@ func TestFileRepository_Relations(t *testing.T) {
 	pgExec(t, db, `UPDATE projects SET task_id_prefix = 'PACA' WHERE id = $1`, project)
 	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1, $2, 12, 'Evaluate')`, task, project)
 	attached := addUploadedFile(t, db, "tasks/"+task.String()+"/x/a.pdf", "a.pdf", "application/pdf")
-	pgExec(t, db, `INSERT INTO task_attachments (task_id, file_id) VALUES ($1, $2)`, task, attached)
 	pgExec(t, db, `INSERT INTO documents (id, project_id, title, content) VALUES ($1, $2, 'Method', $3::jsonb)`,
 		mention, project, `[{"type":"file","props":{"url":"files://`+project.String()+`/`+attached.String()+`"}}]`)
 	pgExec(t, db, `INSERT INTO documents (id, project_id, title) VALUES ($1, $2, 'Unrelated')`, owner, project)

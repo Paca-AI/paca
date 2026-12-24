@@ -145,8 +145,8 @@ func (r *fakeAttachmentRepo) FindTaskAttachment(_ context.Context, taskID, id uu
 	return a, nil
 }
 
-func (r *fakeAttachmentRepo) CreateTaskAttachment(context.Context, *attachmentdom.TaskAttachment) error {
-	return errors.New("an upload to a task must not create a link row")
+func (r *fakeAttachmentRepo) LinkFileToTask(context.Context, uuid.UUID, uuid.UUID) error {
+	return errors.New("an upload to a task must not be linked: its folder makes it an attachment")
 }
 
 func (r *fakeAttachmentRepo) DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error {

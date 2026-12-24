@@ -427,6 +427,31 @@ func TestCreateTaskFromAnnotation_TransientSetTaskIDFailure_RecoversWithoutDupli
 	}
 }
 
+type fakeLinker struct{ links map[uuid.UUID]uuid.UUID } // file -> task
+
+func (l *fakeLinker) LinkFileToTask(_ context.Context, taskID, fileID uuid.UUID) error {
+	l.links[fileID] = taskID
+	return nil
+}
+
+// The task made from an annotation gets its screenshot as an attachment.
+func TestCreateTaskFromAnnotation_LinksTheScreenshot(t *testing.T) {
+	projectID, annotationID, fileID := uuid.New(), uuid.New(), uuid.New()
+	repo := &fakeAnnotationRepo{annotations: map[uuid.UUID]*annotationdom.PageAnnotation{
+		annotationID: {ID: annotationID, ProjectID: projectID, Body: "fix this", ScreenshotFileID: &fileID},
+	}}
+	linker := &fakeLinker{links: map[uuid.UUID]uuid.UUID{}}
+	svc := New(repo, nil, &fakeTaskCreator{}, linker, nil, nil, "test-bucket")
+
+	a, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.TaskID == nil || linker.links[fileID] != *a.TaskID {
+		t.Fatalf("links = %v, want the screenshot %s on task %v", linker.links, fileID, a.TaskID)
+	}
+}
+
 func TestNestedAnnotationOperations_RejectWrongEnvironmentOrPortForward(t *testing.T) {
 	projectID := uuid.New()
 	envID := uuid.New()

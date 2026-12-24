@@ -36,8 +36,9 @@ func taskFolderOf(t *testing.T, db *sqlx.DB, task uuid.UUID) (id uuid.UUID, name
 	return id, name
 }
 
-// A task's attachments are the files of its folder, subfolders included. A file
-// with a task_attachments row keeps the id that existing links use.
+// A task's attachments are the files of its folder, subfolders included, and the
+// screenshots linked to it. A file with an attachment_id is known by that id,
+// which existing links use.
 func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 	db := newIAMPGTestDB(t)
 	fx := newIAMFx(t, db)
@@ -57,8 +58,9 @@ func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 	plain := addUploadedFile(t, db, key(task, "plain.txt"), "plain.txt", "text/plain")
 	at(plain, 1)
 	linked := addUploadedFile(t, db, key(task, "linked.txt"), "linked.txt", "text/plain")
+	at(linked, 2)
 	oldID := uuid.New()
-	pgExec(t, db, `INSERT INTO task_attachments (id, task_id, file_id, created_at) VALUES ($1,$2,$3,$4)`, oldID, task, linked, base.Add(2*time.Minute))
+	pgExec(t, db, `UPDATE files SET attachment_id = $2 WHERE id = $1`, linked, oldID)
 	folder, _ := taskFolderOf(t, db, task)
 	sub := uuid.New()
 	pgExec(t, db, `INSERT INTO file_folders (id, project_id, parent_id, name) VALUES ($1,$2,$3,'Designs')`, sub, project, folder)
@@ -67,8 +69,16 @@ func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 	at(nested, 3)
 	// A screenshot lives in its own default folder and is linked to the task.
 	shot := addUploadedFile(t, db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
-	shotID := uuid.New()
-	pgExec(t, db, `INSERT INTO task_attachments (id, task_id, file_id, created_at) VALUES ($1,$2,$3,$4)`, shotID, task, shot, base.Add(4*time.Minute))
+	at(shot, 4)
+	// The newest link wins.
+	for _, id := range []uuid.UUID{other, task} {
+		if err := repo.LinkFileToTask(t.Context(), id, shot); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := repo.LinkFileToTask(t.Context(), task, uuid.New()); !errors.Is(err, attachmentdom.ErrFileNotFound) {
+		t.Fatalf("link an unknown file: err = %v, want ErrFileNotFound", err)
+	}
 
 	// Not listed: a pending upload, a trashed file, another task's file.
 	pgExec(t, db, `INSERT INTO files (id, storage_key, bucket, file_name, upload_status) VALUES ($1,$2,'b','p.txt','pending')`, uuid.New(), key(task, "p.txt"))
@@ -76,7 +86,7 @@ func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 	pgExec(t, db, `UPDATE files SET deleted_at = NOW() WHERE id = $1`, trashed)
 	foreign := addUploadedFile(t, db, key(other, "other.txt"), "other.txt", "text/plain")
 
-	want := []uuid.UUID{plain, oldID, nested, shotID}
+	want := []uuid.UUID{plain, oldID, nested, shot}
 	if got := attachmentIDs(t, repo, task); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("attachments = %v, want %v (plain, linked, nested, screenshot)", got, want)
 	}
@@ -98,7 +108,7 @@ func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 		t.Fatalf("paged one by one = %v, want %v", paged, want)
 	}
 
-	for id, file := range map[uuid.UUID]uuid.UUID{plain: plain, oldID: linked, nested: nested, shotID: shot} {
+	for id, file := range map[uuid.UUID]uuid.UUID{plain: plain, oldID: linked, nested: nested, shot: shot} {
 		a, err := repo.FindTaskAttachment(t.Context(), task, id)
 		if err != nil || a.ID != id || a.TaskID != task || a.FileID != file || a.File == nil || a.File.ID != file {
 			t.Fatalf("find %s = %+v, %v; want file %s", id, a, err, file)
@@ -119,14 +129,25 @@ func TestTaskAttachments_DeleteTrashesAndRestoreBringsBack(t *testing.T) {
 	fx := newIAMFx(t, db)
 	repo, files := NewAttachmentRepository(db), NewFileRepository(db)
 	project := fx.project()
-	task := uuid.New()
-	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,1,'a')`, task, project)
+	task, other := uuid.New(), uuid.New()
+	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,1,'a'), ($3,$2,2,'b')`, task, project, other)
 
 	plain := addUploadedFile(t, db, "tasks/"+task.String()+"/x/a.txt", "a.txt", "text/plain")
 	linked := addUploadedFile(t, db, "tasks/"+task.String()+"/y/b.txt", "b.txt", "text/plain")
 	shot := addUploadedFile(t, db, "annotations/"+uuid.NewString()+"/s.png", "s.png", "image/png")
 	oldID, shotID := uuid.New(), uuid.New()
-	pgExec(t, db, `INSERT INTO task_attachments (id, task_id, file_id) VALUES ($1,$2,$3), ($4,$2,$5)`, oldID, task, linked, shotID, shot)
+	pgExec(t, db, `UPDATE files SET attachment_id = $2 WHERE id = $1`, linked, oldID)
+	pgExec(t, db, `UPDATE files SET attachment_id = $2, task_id = $3 WHERE id = $1`, shot, shotID, task)
+
+	// Not through another task.
+	for _, id := range []uuid.UUID{plain, oldID, shotID} {
+		if err := repo.DeleteTaskAttachment(t.Context(), other, id); !errors.Is(err, attachmentdom.ErrAttachmentNotFound) {
+			t.Fatalf("delete through another task: err = %v, want ErrAttachmentNotFound", err)
+		}
+	}
+	if got := attachmentIDs(t, repo, task); len(got) != 3 {
+		t.Fatalf("attachments = %v, want all three untouched", got)
+	}
 
 	for id, file := range map[uuid.UUID]uuid.UUID{plain: plain, oldID: linked} {
 		if err := repo.DeleteTaskAttachment(t.Context(), task, id); err != nil {
@@ -148,44 +169,6 @@ func TestTaskAttachments_DeleteTrashesAndRestoreBringsBack(t *testing.T) {
 		if a, err := repo.FindTaskAttachment(t.Context(), task, id); err != nil || a.FileID != file {
 			t.Fatalf("restored attachment = %+v, %v; want it back under %s", a, err, id)
 		}
-	}
-
-	// A delete that loses to another one must not drop the row that keeps the
-	// attachment's id. The transaction is the winner: it has trashed the file but
-	// not committed, so the delete below finds it live and then waits for it.
-	winner, err := db.BeginTxx(t.Context(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = winner.Rollback() }()
-	if _, err := winner.ExecContext(t.Context(), `UPDATE files SET deleted_at = NOW() WHERE id = $1`, linked); err != nil {
-		t.Fatal(err)
-	}
-	loser := make(chan error, 1)
-	go func() { loser <- repo.DeleteTaskAttachment(t.Context(), task, oldID) }()
-	for waiting, deadline := false, time.Now().Add(10*time.Second); !waiting; time.Sleep(5 * time.Millisecond) {
-		if err := db.GetContext(t.Context(), &waiting, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')`); err != nil {
-			t.Fatal(err)
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the second delete never waited for the first")
-		}
-	}
-	if err := winner.Commit(); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-loser; err != nil {
-		t.Fatal(err)
-	}
-	node, err := files.GetNode(t.Context(), linked, uuid.Nil)
-	if err != nil || node.DeletedAt == nil {
-		t.Fatalf("file after overlapping deletes = %+v, %v; want it in the trash", node, err)
-	}
-	if err := files.Restore(t.Context(), node); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := repo.FindTaskAttachment(t.Context(), task, oldID); err != nil {
-		t.Fatalf("attachment lost its id after overlapping deletes: %v", err)
 	}
 
 	if err := repo.DeleteTaskAttachment(t.Context(), task, shotID); err != nil {
@@ -236,7 +219,7 @@ func TestTaskFolder_FollowsTheProjectPrefix(t *testing.T) {
 	}
 }
 
-// The file's task is the one whose folder holds it, with no link row needed.
+// A file's task is the one whose folder holds it, or the one it is linked to.
 func TestFileRepository_RelationsFollowTheTaskFolder(t *testing.T) {
 	db := newIAMPGTestDB(t)
 	fx := newIAMFx(t, db)
@@ -259,5 +242,11 @@ func TestFileRepository_RelationsFollowTheTaskFolder(t *testing.T) {
 	pgExec(t, db, `UPDATE files SET folder_id = NULL WHERE id = $1`, file)
 	if rel, err := NewFileRepository(db).Relations(t.Context(), project, file); err != nil || rel.Task != nil {
 		t.Fatalf("relations outside the folder = %+v, %v; want no task", rel, err)
+	}
+	if err := NewAttachmentRepository(db).LinkFileToTask(t.Context(), task, file); err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := NewFileRepository(db).Relations(t.Context(), project, file); err != nil || rel.Task == nil || rel.Task.ID != task {
+		t.Fatalf("relations of a linked file = %+v, %v; want PACA-3", rel, err)
 	}
 }

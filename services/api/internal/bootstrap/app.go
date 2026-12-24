@@ -374,7 +374,7 @@ func New(cfg *config.Config) (*App, error) {
 	projectExportConsumer := worker.NewProjectExportConsumer(redisClient, projectExportService, log)
 	// annotationService backs the Paca browser extension's on-page comments
 	// (apps/extension) — attachmentRepo satisfies TaskAttachmentLinker
-	// directly (its own CreateTaskAttachment), and taskService/
+	// directly (its own LinkFileToTask), and taskService/
 	// environmentService/storageClient are the same instances already
 	// wired above, not new ones.
 	annotationService := annotationsvc.New(annotationRepo, environmentService, taskService, attachmentRepo, attachmentRepo, storageClient, cfg.Storage.Bucket).

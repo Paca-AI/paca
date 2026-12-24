@@ -53,7 +53,7 @@ type TaskCreator interface {
 // to link an already-uploaded screenshot file into a newly created task's
 // own attachments, without re-uploading it.
 type TaskAttachmentLinker interface {
-	CreateTaskAttachment(ctx context.Context, a *attachmentdom.TaskAttachment) error
+	LinkFileToTask(ctx context.Context, taskID, fileID uuid.UUID) error
 }
 
 // FileFinder is the minimal attachment-repository surface needed to look
@@ -451,13 +451,7 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 	}
 
 	if a.ScreenshotFileID != nil {
-		if err := s.attach.CreateTaskAttachment(ctx, &attachmentdom.TaskAttachment{
-			ID:        uuid.New(),
-			TaskID:    task.ID,
-			FileID:    *a.ScreenshotFileID,
-			CreatedBy: &in.ReporterID,
-			CreatedAt: time.Now(),
-		}); err != nil {
+		if err := s.attach.LinkFileToTask(ctx, task.ID, *a.ScreenshotFileID); err != nil {
 			// The task already exists at this point — a failed screenshot
 			// link shouldn't roll that back or fail the whole action; the
 			// task is just missing the screenshot a user can still attach

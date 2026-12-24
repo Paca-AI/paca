@@ -31,10 +31,12 @@ type TaskAttachmentRepository interface {
 	// FindTaskAttachment returns ErrAttachmentNotFound for an attachment of
 	// another task.
 	FindTaskAttachment(ctx context.Context, taskID, id uuid.UUID) (*TaskAttachment, error)
-	// CreateTaskAttachment links a file that lives outside the task's folder. A
-	// file uploaded to the task needs no link: its folder makes it an attachment.
-	CreateTaskAttachment(ctx context.Context, a *TaskAttachment) error
+	// LinkFileToTask attaches a file that lives outside the task's folder. A file
+	// uploaded to the task needs no link: its folder makes it an attachment. The
+	// newest link wins: retrying to make a task from an annotation can leave the
+	// screenshot on a first task that the annotation does not point to.
+	LinkFileToTask(ctx context.Context, taskID, fileID uuid.UUID) error
 	// DeleteTaskAttachment trashes a file of the task's folder and unlinks any
-	// other.
+	// other. Returns ErrAttachmentNotFound for an attachment of another task.
 	DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error
 }

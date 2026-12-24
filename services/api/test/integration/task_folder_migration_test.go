@@ -14,15 +14,15 @@ import (
 
 const taskFolderMigrationFile = "000114_task_folder_owner.sql"
 
-// beforeTaskFolderMigration returns a database migrated to 000113 and the SQL of
-// 000114.
-func beforeTaskFolderMigration(t *testing.T) (*sql.DB, string) {
+// beforeMigration returns a database with every migration before file applied,
+// and the SQL of file.
+func beforeMigration(t *testing.T, file string) (*sql.DB, string) {
 	t.Helper()
 	db := newMigrationTestDB(t)
-	if err := database.RunMigrationsFS(db, migrationsBefore(t, taskFolderMigrationFile)); err != nil {
-		t.Fatalf("migrate to 000113: %v", err)
+	if err := database.RunMigrationsFS(db, migrationsBefore(t, file)); err != nil {
+		t.Fatalf("migrate up to %s: %v", file, err)
 	}
-	sqlText, err := fs.ReadFile(migrations.FS, taskFolderMigrationFile)
+	sqlText, err := fs.ReadFile(migrations.FS, file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func beforeTaskFolderMigration(t *testing.T) (*sql.DB, string) {
 // Before 000114 a prefix change left a task with one folder per prefix. The
 // migration links each folder to its task and merges the extra ones.
 func TestTaskFolderMigration_LinksAndMergesFolders(t *testing.T) {
-	db, sqlText := beforeTaskFolderMigration(t)
+	db, sqlText := beforeMigration(t, taskFolderMigrationFile)
 
 	project, user := uuid.New(), uuid.New()
 	mustExec(t, db, `INSERT INTO accounts (id, kind, name) VALUES ($1, 'service_account', 'S')`, user)
@@ -141,56 +141,14 @@ func TestTaskFolderMigration_WaitsForWritesInFlight(t *testing.T) {
 		"prefix change":      {changePrefix, `SELECT 1`, "NEW-1"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db, sqlText := beforeTaskFolderMigration(t)
+			db, sqlText := beforeMigration(t, taskFolderMigrationFile)
 			project, task, file := uuid.New(), uuid.New(), uuid.New()
 			mustExec(t, db, `INSERT INTO projects (id, name, task_id_prefix) VALUES ($1, 'P', 'OLD')`, project)
 			mustExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1, $2, 1, 'task')`, task, project)
 			mustExec(t, db, `INSERT INTO files (id, storage_key, bucket, file_name, upload_status) VALUES ($1, $2, 'b', 'a.txt', 'uploaded')`,
 				file, "tasks/"+task.String()+"/"+file.String()+"/a.txt")
 
-			old, err := db.BeginTx(t.Context(), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = old.Rollback() }()
-			if _, err := old.ExecContext(t.Context(), tc.first); err != nil {
-				t.Fatal(err)
-			}
-
-			conn, err := db.Conn(t.Context())
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = conn.Close() }()
-			var pid int
-			if err := conn.QueryRowContext(t.Context(), `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
-				t.Fatal(err)
-			}
-			migrated := make(chan error, 1)
-			go func() {
-				_, err := conn.ExecContext(t.Context(), sqlText)
-				migrated <- err
-			}()
-			// Go on once the migration waits, for a lock or between two tries.
-			for waiting, deadline := false, time.Now().Add(20*time.Second); !waiting; time.Sleep(5 * time.Millisecond) {
-				if time.Now().After(deadline) {
-					t.Fatal("the migration never waited for the open transaction")
-				}
-				if err := db.QueryRowContext(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-					WHERE pid = $1 AND state = 'active' AND wait_event_type IN ('Lock', 'Timeout'))`, pid).Scan(&waiting); err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			if _, err := old.ExecContext(t.Context(), tc.second); err != nil {
-				t.Fatalf("the old server's write failed: %v", err)
-			}
-			if err := old.Commit(); err != nil {
-				t.Fatal(err)
-			}
-			if err := <-migrated; err != nil {
-				t.Fatalf("migration failed: %v", err)
-			}
+			migrateDuring(t, db, sqlText, tc.first, tc.second)
 			var got string
 			if err := db.QueryRowContext(t.Context(), `SELECT name FROM file_folders WHERE task_id = $1`, task).Scan(&got); err != nil {
 				t.Fatal(err)
@@ -199,5 +157,55 @@ func TestTaskFolderMigration_WaitsForWritesInFlight(t *testing.T) {
 				t.Errorf("task folder = %s, want %s", got, tc.folder)
 			}
 		})
+	}
+}
+
+// migrateDuring runs a migration while a server still on the old code has a
+// transaction open: it has run first, and runs second and commits once the
+// migration waits for it. Both must succeed.
+func migrateDuring(t *testing.T, db *sql.DB, sqlText, first, second string) {
+	t.Helper()
+	old, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = old.Rollback() }()
+	if _, err := old.ExecContext(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+
+	conn, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	var pid int
+	if err := conn.QueryRowContext(t.Context(), `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+		t.Fatal(err)
+	}
+	migrated := make(chan error, 1)
+	go func() {
+		_, err := conn.ExecContext(t.Context(), sqlText)
+		migrated <- err
+	}()
+	// Go on once the migration waits, for a lock or between two tries.
+	for waiting, deadline := false, time.Now().Add(20*time.Second); !waiting; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the migration never waited for the open transaction")
+		}
+		if err := db.QueryRowContext(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+			WHERE pid = $1 AND state = 'active' AND wait_event_type IN ('Lock', 'Timeout'))`, pid).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := old.ExecContext(t.Context(), second); err != nil {
+		t.Fatalf("the old server's write failed: %v", err)
+	}
+	if err := old.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-migrated; err != nil {
+		t.Fatalf("migration failed: %v", err)
 	}
 }

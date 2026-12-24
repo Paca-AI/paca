@@ -10,8 +10,7 @@
 --   * folders a prefix change had split are merged;
 --   * a prefix change renames the project's task folders.
 --
--- task_attachments stays: its ids are in links people have saved, and it ties
--- an annotation's screenshot, which has its own default folder, to a task.
+-- 000115 moves what task_attachments still holds onto files and drops it.
 
 -- Servers still running the old code write while this runs: an upload could add
 -- an unlinked folder, or a prefix change be missed, after the backfill has

@@ -607,11 +607,6 @@ func purgeTx(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) ([]filedom.Stora
 		return nil, err
 	}
 	if len(files) > 0 {
-		// A file a task still lists as an attachment is unlinked in the same
-		// transaction, so the task and the file never end up half-deleted.
-		if _, err := tx.ExecContext(ctx, `DELETE FROM task_attachments WHERE file_id = ANY($1::uuid[])`, fileIDStrings(files, func(f fileObj) uuid.UUID { return f.ID })); err != nil {
-			return nil, err
-		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM files WHERE id = ANY($1::uuid[])`, fileIDStrings(files, func(f fileObj) uuid.UUID { return f.ID })); err != nil {
 			return nil, err
 		}
@@ -758,7 +753,7 @@ func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (q
 		  FROM tasks
 		  JOIN projects p ON p.id = tasks.project_id
 		 WHERE tasks.project_id = $1 AND tasks.deleted_at IS NULL
-		   AND tasks.id IN (SELECT task_id FROM up UNION SELECT task_id FROM task_attachments WHERE file_id = $2)` + scope + `
+		   AND tasks.id IN (SELECT task_id FROM up UNION SELECT task_id FROM files WHERE id = $2)` + scope + `
 		 ORDER BY tasks.task_number LIMIT 1`
 	return query, sink.args, false, nil
 }
