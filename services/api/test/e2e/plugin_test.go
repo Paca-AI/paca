@@ -8,6 +8,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -217,6 +218,67 @@ func TestE2EPlugin_Install_Success(t *testing.T) {
 	plugins, _ := listData["plugins"].([]any)
 	if len(plugins) != 1 {
 		t.Errorf("expected 1 plugin after install, got %d", len(plugins))
+	}
+}
+
+func TestE2EPlugin_Install_KeepsManifestTranslations(t *testing.T) {
+	t.Parallel()
+	p := newPluginE2EEnv(t)
+	token := p.issueAdminToken(t)
+
+	const name = "com.paca.translated"
+	labels := map[string]any{"hu": "Idő", "pt-BR": "Tempo"}
+	descriptions := map[string]any{"hu": "Láthatja az időt"}
+	installResp := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", token, map[string]any{
+		"name": name, "version": "1.0.0", "enabled": true,
+		"manifest": map[string]any{
+			"id": name, "displayName": "Translated", "version": "1.0.0",
+			"frontend": map[string]any{
+				"remoteEntryUrl":  "/plugins/translated/assets/remoteEntry.js",
+				"extensionPoints": []any{map[string]any{"point": "project.page", "component": "Page", "label": "Time", "labels": labels}},
+				"navItems":        []any{map[string]any{"scope": "project", "slug": "time", "component": "Page", "label": "Time", "labels": labels}},
+			},
+			"customPermissions": []any{map[string]any{
+				"key": "translated:read", "label": "Time", "labels": labels,
+				"description": "See the time", "descriptions": descriptions,
+			}},
+		},
+	})
+	defer func() { _ = installResp.Body.Close() }()
+	assertStatus(t, installResp, http.StatusCreated)
+
+	listResp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins", token, nil)
+	defer func() { _ = listResp.Body.Close() }()
+	assertStatus(t, listResp, http.StatusOK)
+	var body struct {
+		Data struct {
+			Plugins []struct {
+				Manifest struct {
+					Frontend struct {
+						ExtensionPoints []map[string]any `json:"extensionPoints"`
+						NavItems        []map[string]any `json:"navItems"`
+					} `json:"frontend"`
+					CustomPermissions []map[string]any `json:"customPermissions"`
+				} `json:"manifest"`
+			} `json:"plugins"`
+		} `json:"data"`
+	}
+	decodeJSON(t, listResp, &body)
+	if len(body.Data.Plugins) != 1 {
+		t.Fatalf("expected 1 plugin, got %d", len(body.Data.Plugins))
+	}
+	manifest := body.Data.Plugins[0].Manifest
+	for what, items := range map[string][]map[string]any{
+		"extensionPoints":   manifest.Frontend.ExtensionPoints,
+		"navItems":          manifest.Frontend.NavItems,
+		"customPermissions": manifest.CustomPermissions,
+	} {
+		if len(items) != 1 || !reflect.DeepEqual(items[0]["labels"], labels) {
+			t.Errorf("%s = %v, want labels %v", what, items, labels)
+		}
+	}
+	if got := manifest.CustomPermissions[0]["descriptions"]; !reflect.DeepEqual(got, descriptions) {
+		t.Errorf("descriptions = %v, want %v", got, descriptions)
 	}
 }
 

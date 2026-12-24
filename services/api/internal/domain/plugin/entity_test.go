@@ -401,6 +401,52 @@ func TestManifestCustomPermissionsAreActions(t *testing.T) {
 	}
 }
 
+// The registry stores the re-marshalled struct, not the raw plugin.json, so a
+// field missing from the structs would be dropped on install.
+func TestManifestRoundTrip_KeepsTranslations(t *testing.T) {
+	const raw = `{
+		"id": "com.example.sample", "displayName": "Sample", "version": "1.0.0",
+		"frontend": {
+			"navItems": [{"scope": "project", "slug": "a", "component": "A", "label": "Nav", "labels": {"hu": "Menü", "pt-BR": "Navegação"}}],
+			"extensionPoints": [
+				{"point": "task.detail.tab", "component": "B", "label": "Tab", "labels": {"hu": "Fül"}},
+				{"point": "view", "component": "C", "label": "Plain"}
+			]
+		},
+		"automation": {"actions": [{"type": "sample.do", "label": "Do", "labels": {"hu": "Csináld"}}]},
+		"customPermissions": [{
+			"key": "sample:read",
+			"label": "Read", "labels": {"hu": "Olvasás"},
+			"description": "See it", "descriptions": {"hu": "Láthatja"}
+		}]
+	}`
+	manifest, err := UnmarshalManifest([]byte(raw))
+	if err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if err := manifest.Validate(); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	stored, err := manifest.MarshalManifest()
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	for _, want := range []string{
+		`"labels":{"hu":"Menü","pt-BR":"Navegação"}`,
+		`"labels":{"hu":"Fül"}`,
+		`"labels":{"hu":"Csináld"}`,
+		`"labels":{"hu":"Olvasás"}`,
+		`"descriptions":{"hu":"Láthatja"}`,
+	} {
+		if !strings.Contains(string(stored), want) {
+			t.Errorf("stored manifest lost %s:\n%s", want, stored)
+		}
+	}
+	if n := strings.Count(string(stored), `"labels"`); n != 4 {
+		t.Errorf("labels must stay absent where not declared, found %d in:\n%s", n, stored)
+	}
+}
+
 func TestManifestJSONUsesRequirePermissions(t *testing.T) {
 	cases := []struct {
 		name, raw string

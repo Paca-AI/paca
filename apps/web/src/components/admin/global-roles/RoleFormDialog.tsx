@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -6,11 +5,8 @@ import {
 	PROJECT_PERMISSION_GROUPS,
 } from "@/components/projects/roles/permissions";
 import { RoleFormDialog as SharedRoleFormDialog } from "@/components/roles/RoleFormDialog";
-import {
-	collectPluginCustomPermissions,
-	type Plugin,
-	pluginsQueryOptions,
-} from "@/lib/plugin-api";
+import { collectPluginCustomPermissions, type Plugin } from "@/lib/plugin-api";
+import { useLocalizedPlugins } from "@/lib/plugins/localize";
 import { isProjectTemplate } from "@/lib/policy";
 import { platformRolesKey, type Role } from "@/lib/role-api";
 
@@ -39,7 +35,7 @@ export function RoleFormDialog({
 }: RoleFormDialogProps) {
 	const { t } = useTranslation("admin");
 	const { t: tProjects } = useTranslation("projects");
-	const { data: plugins = EMPTY_PLUGINS } = useQuery(pluginsQueryOptions);
+	const { data: plugins = EMPTY_PLUGINS } = useLocalizedPlugins();
 	// A role that names only project resources (project/*) is a project-role
 	// template, such as a converted project role. It has no owning project, so
 	// it is listed here, but its permissions are the project ones.
