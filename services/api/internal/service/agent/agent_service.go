@@ -695,11 +695,19 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 	return a, nil
 }
 
-// DeleteAgent soft-deletes an agent and its membership.
+// DeleteAgent soft-deletes an agent and its membership. A global agent goes the
+// way DeleteGlobalAgent takes, out of every project and project group.
 func (s *Service) DeleteAgent(ctx context.Context, projectID, agentID uuid.UUID) error {
 	a, err := s.GetAgent(ctx, projectID, agentID)
 	if err != nil {
 		return err
+	}
+	if a.AgentScope == agentdom.AgentScopeGlobal {
+		if err := s.DeleteGlobalAgent(ctx, a.ID); err != nil {
+			return err
+		}
+		s.recordAgent(ctx, projectID, a, TopicProjectAgentDeleted)
+		return nil
 	}
 	// Atomically soft-delete the agent and its project membership in one transaction.
 	if err := s.repo.SoftDeleteAgentWithMembership(ctx, projectID, a.ID); err != nil {

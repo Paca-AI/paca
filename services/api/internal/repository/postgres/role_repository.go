@@ -323,8 +323,12 @@ func (r *RoleRepository) Delete(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		// role_attachments rows go with the role (ON DELETE CASCADE).
+		// role_attachments rows go with the role (ON DELETE CASCADE), a role held
+		// through a project group stays (ON DELETE RESTRICT).
 		if _, err := tx.ExecContext(ctx, `DELETE FROM roles WHERE id = $1::uuid`, id.String()); err != nil {
+			if isRoleUsedByProjectGroup(err) {
+				return roledom.ErrUsedByProjectGroup
+			}
 			return fmt.Errorf("role repo: delete: %w", err)
 		}
 		return checkWildcardHolders(ctx, tx, before)
@@ -431,6 +435,8 @@ func (r *RoleRepository) ReplaceAttachments(ctx context.Context, in roledom.Repl
 			if err := lockKey(ctx, tx, lockWildcardHolders); err != nil {
 				return err
 			}
+		} else if err := lockMembershipTx(ctx, tx, *in.ProjectID, in.AccountID); err != nil {
+			return err
 		}
 		// The requested roles must exist and be attachable in this scope. FOR
 		// SHARE keeps them from being deleted while the attachments are written.
@@ -528,6 +534,25 @@ func (r *RoleRepository) ReplaceAttachments(ctx context.Context, in roledom.Repl
 		return nil, err
 	}
 	return changed, nil
+}
+
+// lockMembershipTx keeps the account's membership in the project as it is while
+// roles are attached to it. It is ErrMemberNotFound when the membership ended
+// since the caller looked it up: the roles would count for nothing.
+func lockMembershipTx(ctx context.Context, tx *sqlx.Tx, projectID, accountID uuid.UUID) error {
+	if err := lockProjectMembersTx(ctx, tx, projectID); err != nil {
+		return err
+	}
+	var ended bool
+	if err := tx.GetContext(ctx, &ended, `
+		SELECT COALESCE(bool_and(deleted_at IS NOT NULL), false) FROM project_members
+		WHERE project_id = $1 AND account_id = $2`, projectID, accountID); err != nil {
+		return fmt.Errorf("role repo: check member: %w", err)
+	}
+	if ended {
+		return roledom.ErrMemberNotFound
+	}
+	return nil
 }
 
 // RolePolicies implements roledom.Repository.
