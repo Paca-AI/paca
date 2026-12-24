@@ -76,6 +76,8 @@ Unknown fields are rejected.
 
 `roles:write`, `roles:assign`, `settings.sso:write` and `settings.security:write` are **root-equivalent**: whoever holds one can give themselves everything. Grant them only to people you would trust as `SUPER_ADMIN`. Limiting `roles:write` to certain roles does not help, because an editable role can be rewritten to grant everything. The exception is `roles:assign` when you scope it with resources to specific roles: see [Let people assign roles](#let-people-assign-roles-rolesassign). The live list is always `GET /roles/actions`, which is also what the JSON editor autocompletes.
 
+`workflows:write` is not root-equivalent, but it reaches further than its name suggests: automations run without permission checks, so its holder can change tasks and sprints, start the project's agents and send HTTP requests even where their other permissions say no. See [what `workflows:write` lets someone do](../architecture/automation-workflows.md#what-workflowswrite-lets-someone-do).
+
 ### Resources
 
 Paths. `*` in the middle matches exactly one segment; a trailing `*` matches everything below, and the parent itself.

@@ -285,6 +285,39 @@ The shipped project roles carry them: `Admin` (everything), `Editor`
 `internal/bootstrap/defaultroles`. Projects that existed before the IAM
 migration (`000064_iam_roles.sql`) kept the grants their old project roles had.
 
+### What `workflows:write` lets someone do
+
+**An automation does not run with its author's permissions.** The engine runs
+it as the system: no role is consulted when a node runs, whoever wrote it,
+activated it or caused it to fire. Treat `workflows:write` as permission to do
+everything the nodes can do, anywhere in the project:
+
+- change, create, link and comment on tasks, and send notifications;
+- update and complete sprints;
+- start any agent in the project with instructions of the author's choosing.
+  The agent acts with its own roles, and neither `conversations:write` on it
+  nor `environments:read` on its environment is checked, because a run has no
+  member behind it (`internal/transport/triggergate`);
+- send HTTP requests from the server (`call_api`), which can carry task and
+  sprint fields in the URL, headers or body. No other permission covers this;
+- run the actions that installed plugins add.
+
+So a role with `workflows:write` but without `tasks:write` can still change
+tasks, and a `Deny` on a task, sprint, agent or environment does not stop an
+automation. The same applies in these cases:
+
+- Granting `workflows:write` on one workflow limits which graph can be edited,
+  not what that graph can do.
+- Anyone who may write a workflow can change what someone else's active
+  workflow does.
+- A workflow stays active after its author loses access or leaves the project.
+  Deactivate it if that is not wanted.
+
+Grant `workflows:write` only to people and agents you trust with all of the
+above, and leave it out of roles that are meant to be restricted. The shipped
+`Editor` role has it. A member who should not have it needs a role without it:
+a `Deny` in one role does not override an `Allow` in another.
+
 ## AI agent integration
 
 Workflow management is exposed to AI agents as ordinary MCP tools in the

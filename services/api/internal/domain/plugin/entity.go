@@ -131,6 +131,10 @@ func ValidatePluginName(name string) error {
 
 var skillNamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
+// KeyNamespace is the short namespace of a plugin ID, which prefixes its
+// permission keys, automation node types and event topics.
+func KeyNamespace(pluginID string) string { return pluginKeyNamespace(pluginID) }
+
 // pluginKeyNamespace derives the required custom-permission key prefix from a
 // plugin's reverse-DNS ID: its last dot-separated segment, snake_cased (e.g.
 // "com.paca.time-logging" -> "time_logging").
@@ -176,6 +180,9 @@ func (m PluginManifest) Validate() error {
 		return err
 	}
 	if err := m.validateRequiredPermissions(); err != nil {
+		return err
+	}
+	if err := m.validateRemoteEntries(); err != nil {
 		return err
 	}
 	if m.Skills != nil {

@@ -210,6 +210,9 @@ func TestWritePluginResponseHeaders(t *testing.T) {
 		"X-Frame-Options":                  "ALLOWALL",
 		"Content-Type":                     "text/html",
 		"Content-Length":                   "0",
+		"X-Content-Type-Options":           "off",
+		"Service-Worker-Allowed":           "/",
+		"Clear-Site-Data":                  `"cookies"`,
 		"X-Custom-Plugin":                  "ok",
 	})
 
@@ -225,12 +228,28 @@ func TestWritePluginResponseHeaders(t *testing.T) {
 	if got := w.Header().Get("Access-Control-Expose-Headers"); got != "" {
 		t.Fatalf("expected plugin Access-Control-* header blocked, got %q", got)
 	}
-	for _, blocked := range []string{"Strict-Transport-Security", "Content-Security-Policy", "X-Frame-Options", "Content-Type", "Content-Length"} {
+	for _, blocked := range []string{"Strict-Transport-Security", "Content-Security-Policy", "X-Frame-Options", "Content-Type", "Content-Length", "X-Content-Type-Options", "Service-Worker-Allowed", "Clear-Site-Data"} {
 		if got := w.Header().Get(blocked); got != "" {
 			t.Fatalf("expected %s blocked, got %q", blocked, got)
 		}
 	}
 	if got := w.Header().Get("X-Custom-Plugin"); got != "ok" {
 		t.Fatalf("expected safe custom header preserved, got %q", got)
+	}
+}
+
+func TestInertContentType(t *testing.T) {
+	for _, script := range []string{
+		"text/javascript", "Application/JavaScript; charset=utf-8", "application/x-ecmascript",
+		"text/jscript", "text/livescript", " text/javascript1.5 ",
+	} {
+		if got := inertContentType(script); got != "text/plain; charset=utf-8" {
+			t.Errorf("inertContentType(%q) = %q, want text/plain", script, got)
+		}
+	}
+	for _, other := range []string{"application/json", "text/html", "text/csv", "image/png"} {
+		if got := inertContentType(other); got != other {
+			t.Errorf("inertContentType(%q) = %q, want it unchanged", other, got)
+		}
 	}
 }

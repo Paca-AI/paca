@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Paca-AI/api/internal/platform/messaging"
 	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
 	"github.com/Paca-AI/api/internal/platform/storage"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
@@ -144,7 +145,9 @@ func newPluginRuntimeE2EEnv(t *testing.T, limits pluginrt.ResourceLimits) *plugi
 	store, s3Mode := newPluginE2EStore(t, env.ctx, wasmDir)
 
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	runtime := pluginrt.NewRuntime(store, pluginrt.HostServices{DB: db.DB, Log: log}, limits, log)
+	runtime := pluginrt.NewRuntime(store, pluginrt.HostServices{
+		DB: db.DB, Log: log, Publisher: messaging.NewPublisher(env.redisClient, log),
+	}, limits, log)
 
 	authorizer := pgRepo.NewIAMAuthorizer(db)
 	pluginRepo := pgRepo.NewPluginRepository(db)

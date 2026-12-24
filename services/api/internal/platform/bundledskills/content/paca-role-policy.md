@@ -63,6 +63,8 @@ Plugins can add actions named `<plugin namespace>:<verb>` (checked on `project/<
 
 **Root-equivalent actions** (whoever holds one can give themselves everything): `roles:write`, `roles:assign`, `settings.sso:write`, `settings.security:write`, `users:write` (includes resetting any password). Never add them unasked; if requested, warn that they equal full admin. `roles:assign` works like AWS IAM `iam:PassRole`: its RESOURCES say WHICH roles the holder may attach to people or agents (`role/<id>` workspace role platform-wide, `project/<projectId>/role/<id>` for an attachment inside one project, `role/*` / `project/<id>/role/*` for all of them). Granted on `*` it is root-equivalent, so always scope it to the roles it should hand out; the assigner does NOT need to hold the permissions of those roles.
 
+**`workflows:write` is broader than it looks**: automations run without permission checks, so whoever holds it can change tasks and sprints, start any agent in the project and send HTTP requests from the server, even where the same role (or a `Deny` in it) says otherwise. Do not add it to a role that is meant to be restricted, and tell the user this when they ask for both.
+
 ## Resources
 
 Slash-separated paths, no empty segments. A middle `*` matches exactly one segment; a trailing `*` matches everything below AND the parent itself (so `project/p1/*` also covers `project/p1`).
