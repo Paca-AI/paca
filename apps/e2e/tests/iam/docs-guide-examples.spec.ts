@@ -28,6 +28,7 @@ import {
 	replaceMemberRoles,
 } from "../helpers/e2e-api";
 import {
+	allow,
 	asUser,
 	createDoc,
 	createFolder,
@@ -41,6 +42,7 @@ import {
 	listTasks,
 	listViewIds,
 	policyIssues,
+	policyOf,
 	postDoc,
 	postGlobalRole,
 	postProjectRole,
@@ -51,9 +53,12 @@ import {
 	sprintViewIds,
 } from "../helpers/iam";
 import {
+	addGroupMember,
 	cleanupProjectGroupsByPrefix,
 	createProjectGroup,
 	createProjectInGroup,
+	listGroupMembers,
+	putGroupMember,
 } from "../helpers/project-groups";
 
 const PREFIX = "E2E_IAMDOCS_";
@@ -615,7 +620,11 @@ test.describe('"Let someone lead one project group"', () => {
 		const role = await createGlobalRole(
 			request,
 			name("GROUP_LEAD"),
-			example("Let someone lead one project group", 0, { GROUP_ID: led }),
+			example("Let someone lead one project group", 0, {
+				GROUP_ID: led,
+				EDITOR_ID: led,
+				VIEWER_ID: led,
+			}),
 		);
 		const lead = name("LEAD_OF_GROUP");
 		await createUserWithPassword(request, playwright, {
@@ -646,6 +655,60 @@ test.describe('"Let someone lead one project group"', () => {
 			}
 			expect((await api.delete(groupUrl(led))).status()).toBe(204);
 		});
+	});
+
+	test("The lead adds and removes members with the two roles, and no other role or group", async ({
+		request,
+		playwright,
+	}) => {
+		const led = await createProjectGroup(request, name("LED"));
+		const other = await createProjectGroup(request, name("OTHER"));
+		const projectId = await createProjectInGroup(request, name("IN"), led);
+		const roleId = async (label: string, action: string) => {
+			const policy = policyOf(allow([action], ["project/*"]));
+			return (await createGlobalRole(request, name(label), policy)).id;
+		};
+		const editor = await roleId("EDITOR", "projects:write");
+		const viewer = await roleId("VIEWER", "projects:read");
+		const admin = await roleId("ADMIN", "*");
+		const leadRole = await createGlobalRole(
+			request,
+			name("GROUP_LEAD"),
+			example("Let someone lead one project group", 0, {
+				GROUP_ID: led,
+				EDITOR_ID: editor,
+				VIEWER_ID: viewer,
+			}),
+		);
+		const lead = await createPerson(request, playwright, name("LEAD"));
+		await putUserRoles(request, lead.userId, [leadRole.id]);
+		const person = await createPerson(request, playwright, name("PERSON"));
+		const boss = await createPerson(request, playwright, name("BOSS"));
+		await addGroupMember(request, led, boss.userId, [admin]);
+
+		await asUser(playwright, lead.username, async (api) => {
+			const put = async (group: string, userId: string, roles: string[]) =>
+				(await putGroupMember(api, group, userId, roles)).status();
+			// "To choose a role": the dialog reads the workspace roles.
+			expect((await api.get(`${API_URL}/admin/roles`)).status()).toBe(200);
+
+			expect(await put(led, person.userId, [editor, viewer])).toBe(200);
+			expect(await put(led, person.userId, [admin])).toBe(403);
+			expect(await put(led, boss.userId, [])).toBe(403);
+			expect(await put(other, person.userId, [viewer])).toBe(403);
+
+			// "Whoever may assign a role in a group can give it to themselves."
+			const project = `${API_URL}/projects/${projectId}`;
+			expect((await api.get(project)).status()).toBe(403);
+			expect(await put(led, lead.userId, [viewer])).toBe(200);
+			expect((await api.get(project)).status()).toBe(200);
+
+			expect(await put(led, person.userId, [])).toBe(204);
+		});
+		const left = (await listGroupMembers(request, led)).map(
+			(m) => m.account_id,
+		);
+		expect(left).not.toContain(person.userId);
 	});
 });
 

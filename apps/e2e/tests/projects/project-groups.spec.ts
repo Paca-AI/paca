@@ -103,6 +103,18 @@ async function openMoveMenu(page: Page, projectName: string) {
 	await page.getByRole("menuitem", { name: "Move to group" }).click();
 }
 
+/** Moves a project to a group from its menu, and confirms the question. */
+async function moveToGroup(page: Page, projectName: string, groupName: string) {
+	await openMoveMenu(page, projectName);
+	await page
+		.getByRole("menuitemradio", { name: groupName, exact: true })
+		.click();
+	await page
+		.getByRole("alertdialog")
+		.getByRole("button", { name: "Move project" })
+		.click();
+}
+
 test("Create a group, fill it, and find a project through its star", async ({
 	page,
 	request,
@@ -130,10 +142,7 @@ test("Create a group, fill it, and find a project through its star", async ({
 	).toBeVisible();
 	await expect(group.getByRole("link", { name: name("MOVED") })).toHaveCount(0);
 
-	await openMoveMenu(page, name("MOVED"));
-	await page
-		.getByRole("menuitemradio", { name: name("GROUP"), exact: true })
-		.click();
+	await moveToGroup(page, name("MOVED"), name("GROUP"));
 	await expect(group.getByRole("link", { name: name("MOVED") })).toBeVisible();
 	const groups = await listProjectGroups(request);
 	expect(groups.find((g) => g.name === name("GROUP"))?.project_count).toBe(2);
@@ -426,14 +435,15 @@ test("Moving a project needs the right to assign every role in it", async ({
 
 	await signIn(page, user.username, RESTRICTED_PASSWORD);
 	await openProjectsPage(page);
-	await openMoveMenu(page, name("GUARDED"));
-	await page
-		.getByRole("menuitemradio", { name: name("TARGET"), exact: true })
-		.click();
+	await moveToGroup(page, name("GUARDED"), name("TARGET"));
 	await expect(page.getByText("Could not move the project")).toBeVisible();
 	await expect(
 		page.getByText("You need the right to assign every role in this project"),
 	).toBeVisible();
+	await page
+		.getByRole("alertdialog")
+		.getByRole("button", { name: "Cancel" })
+		.click();
 	await expect(
 		section(page, "No group").getByRole("link", { name: name("GUARDED") }),
 	).toBeVisible();
