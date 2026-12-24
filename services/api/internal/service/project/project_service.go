@@ -389,9 +389,8 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in projectdom.Update
 	if name != "" {
 		p.Name = name
 	}
-	desc := strings.TrimSpace(in.Description)
-	if desc != "" {
-		p.Description = desc
+	if in.Description != nil {
+		p.Description = strings.TrimSpace(*in.Description)
 	}
 	if rawPrefix := strings.ToUpper(strings.TrimSpace(in.TaskIDPrefix)); rawPrefix != "" {
 		if err := validatePrefix(rawPrefix); err != nil {
@@ -420,7 +419,7 @@ func projectChangedFields(in projectdom.UpdateProjectInput) []string {
 	if strings.TrimSpace(in.Name) != "" {
 		out = append(out, "name")
 	}
-	if strings.TrimSpace(in.Description) != "" {
+	if in.Description != nil {
 		out = append(out, "description")
 	}
 	if strings.TrimSpace(in.TaskIDPrefix) != "" {
