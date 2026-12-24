@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "Ennél az agentnél ez az indítótípus ki van kapcsolva, ezért semmi sem indult el.",
 		"configBundle": {
 			"importButton": "Importálás",
 			"export": "Exportálás",
@@ -532,6 +533,17 @@
 				"parallelismLimitFixedHint": "Ennél az agentnél rögzítetten 1 – egyetlen megosztott könyvtárban dolgozik (egy ACP-agent helyi munkapéldányában vagy egy statikus alapértelmezett environmentben), ezért egyszerre csak egy beszélgetés futhat biztonságosan.",
 				"assignedCommentTriggerLabel": "Reagálás a hozzárendelt feladatok hozzászólásaira",
 				"assignedCommentTriggerHint": "Alapértelmezés szerint ki van kapcsolva. Bekapcsolva, ha egy személy hozzászól egy olyan feladathoz, amelynek ez az agent a felelőse, az @-említés nélkül is beszélgetést indít az agent számára. Az agentek és automatizálások hozzászólásai soha nem számítanak, az agentet már megemlítő hozzászólás pedig a szokásos módon indítja el. A valaki mást megemlítő hozzászólás neki szól, és nem indít beszélgetést.",
+				"triggersTitle": "Eseményindítók",
+				"triggerTaskAssignedLabel": "Feladat hozzárendelése",
+				"triggerTaskAssignedHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva a feladat agenthez rendelése (vagy egy erre irányuló automatizálás) nem csinál semmit.",
+				"triggerCommentMentionLabel": "Megemlítés hozzászólásban",
+				"triggerCommentMentionHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva az agent @-megemlítése egy feladat- vagy dokumentumhozzászólásban nem csinál semmit.",
+				"triggerDescriptionWriteLabel": "Írás AI segítségével",
+				"triggerDescriptionWriteHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva a feladatleírás megírására kérés nem csinál semmit.",
+				"triggerAutomationMessageLabel": "Automatizálási üzenet",
+				"triggerAutomationMessageHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva az agentnek közvetlen üzenetet küldő automatizálások és Git-események nem csinálnak semmit.",
+				"triggerChatMessageLabel": "Csevegőüzenet",
+				"triggerChatMessageHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva az agenttel folytatott csevegés nem indít beszélgetést.",
 				"assignedCommentWindowLabel": "Hozzászólási időablak (perc)",
 				"assignedCommentWindowHint": "Mennyi ideig gyűjtse az ugyanahhoz a feladathoz érkező további hozzászólásokat a beszélgetés indítása előtt, hogy a gyors egymásutánban érkező hozzászólások egyetlen, mindet tartalmazó körré álljanak össze. 0 esetén azonnal indul.",
 				"environmentSection": "Environment",

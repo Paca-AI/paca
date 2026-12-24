@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "Tác nhân này đã tắt loại trình kích hoạt này nên không có gì được bắt đầu.",
 		"configBundle": {
 			"importButton": "Nhập",
 			"export": "Xuất",
@@ -529,6 +530,17 @@
 				"parallelismLimitFixedHint": "Cố định ở mức 1 cho agent này — nó làm việc trong một thư mục dùng chung duy nhất (bản checkout cục bộ của agent ACP, hoặc một môi trường mặc định tĩnh), nên chỉ một cuộc hội thoại có thể chạy an toàn tại một thời điểm.",
 				"assignedCommentTriggerLabel": "Phản hồi bình luận trên các tác vụ được giao",
 				"assignedCommentTriggerHint": "Tắt theo mặc định. Khi bật, bình luận của một người trên tác vụ được giao cho tác nhân này sẽ bắt đầu một cuộc hội thoại cho nó mà không cần @nhắc. Bình luận của tác nhân hoặc tự động hóa không bao giờ được tính, và bình luận đã nhắc đến tác nhân sẽ kích hoạt như bình thường. Bình luận nhắc đến người hoặc tác nhân khác là dành cho họ và không bắt đầu cuộc hội thoại nào.",
+				"triggersTitle": "Trình kích hoạt",
+				"triggerTaskAssignedLabel": "Giao tác vụ",
+				"triggerTaskAssignedHint": "Bật theo mặc định. Khi tắt, việc giao tác vụ cho tác nhân này (hoặc một tự động hóa nhắm tới nó) sẽ không làm gì.",
+				"triggerCommentMentionLabel": "Nhắc đến trong bình luận",
+				"triggerCommentMentionHint": "Bật theo mặc định. Khi tắt, việc @-nhắc đến tác nhân này trong bình luận tác vụ hoặc tài liệu sẽ không làm gì.",
+				"triggerDescriptionWriteLabel": "Viết bằng AI",
+				"triggerDescriptionWriteHint": "Bật theo mặc định. Khi tắt, việc yêu cầu tác nhân này viết mô tả tác vụ sẽ không làm gì.",
+				"triggerAutomationMessageLabel": "Tin nhắn tự động hóa",
+				"triggerAutomationMessageHint": "Bật theo mặc định. Khi tắt, các tự động hóa và sự kiện Git gửi tin nhắn trực tiếp cho tác nhân này sẽ không làm gì.",
+				"triggerChatMessageLabel": "Tin nhắn trò chuyện",
+				"triggerChatMessageHint": "Bật theo mặc định. Khi tắt, trò chuyện với tác nhân này sẽ không bắt đầu cuộc hội thoại nào.",
 				"assignedCommentWindowLabel": "Khoảng gom bình luận (phút)",
 				"assignedCommentWindowHint": "Thời gian gom thêm các bình luận trên cùng tác vụ trước khi bắt đầu hội thoại, để một loạt bình luận trở thành một lượt chứa tất cả. 0 bắt đầu ngay lập tức.",
 				"environmentSection": "Môi trường",

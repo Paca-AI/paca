@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "This agent has this trigger type switched off, so nothing was started.",
 		"configBundle": {
 			"importButton": "Import",
 			"export": "Export",
@@ -532,6 +533,17 @@
 				"parallelismLimitFixedHint": "Fixed at 1 for this agent — it works in a single shared directory (an ACP agent's local checkout, or a static default environment), so only one conversation can safely run at a time.",
 				"assignedCommentTriggerLabel": "React to comments on assigned tasks",
 				"assignedCommentTriggerHint": "Off by default. When on, a comment by a person on a task this agent is assigned to starts a conversation for it, without an @-mention. Comments by agents or automations never count, and a comment that already mentions the agent triggers as usual. A comment that mentions someone else is for them, and does not start one.",
+				"triggersTitle": "Triggers",
+				"triggerTaskAssignedLabel": "Task assignment",
+				"triggerTaskAssignedHint": "On by default. When off, assigning a task to this agent (or an automation pointing it at one) does nothing.",
+				"triggerCommentMentionLabel": "Comment mention",
+				"triggerCommentMentionHint": "On by default. When off, @-mentioning this agent in a task or document comment does nothing.",
+				"triggerDescriptionWriteLabel": "Write with AI",
+				"triggerDescriptionWriteHint": "On by default. When off, asking this agent to write a task description does nothing.",
+				"triggerAutomationMessageLabel": "Automation message",
+				"triggerAutomationMessageHint": "On by default. When off, automations and Git events that message this agent directly do nothing.",
+				"triggerChatMessageLabel": "Chat message",
+				"triggerChatMessageHint": "On by default. When off, chatting with this agent starts no conversation.",
 				"assignedCommentWindowLabel": "Comment window (minutes)",
 				"assignedCommentWindowHint": "How long to collect further comments on the same task before starting the conversation, so a burst of comments becomes one turn carrying all of them. 0 starts it immediately.",
 				"environmentSection": "Environment",

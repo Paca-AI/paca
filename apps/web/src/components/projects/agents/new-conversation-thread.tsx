@@ -132,6 +132,12 @@ export function NewConversationThread({
 						on_busy: onBusy,
 					}),
 				);
+				// The agent has the chat_message trigger switched off: the
+				// server no-ops, so there is no session and no conversation.
+				if (!result.conversation) {
+					setSendError(t("agents.triggerDisabled"));
+					return;
+				}
 				useContextInjectionStore.getState().clear();
 				qc.setQueryData(
 					conversationQueryOptions(projectId, result.conversation.id).queryKey,
@@ -152,6 +158,12 @@ export function NewConversationThread({
 						on_busy: onBusy,
 					}),
 				);
+				// See the project branch above: a switched-off chat_message
+				// trigger no-ops on the server.
+				if (!result.conversation) {
+					setSendError(t("agents.triggerDisabled"));
+					return;
+				}
 				useContextInjectionStore.getState().clear();
 				qc.setQueryData(
 					globalConversationQueryOptions(result.conversation.id).queryKey,

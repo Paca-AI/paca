@@ -200,6 +200,51 @@ type Agent struct {
 	// same conversation (see PendingCommentTrigger). 0 starts the
 	// conversation immediately. Clamped to [0, AssignedCommentWindowCap].
 	AssignedCommentWindowMinutes int
+
+	// The trigger types this agent may be started by, one switch per
+	// trigger_type — see AllowsTriggerType. All five are on by default
+	// (migration 000114), so an agent that never touched them behaves
+	// exactly as before; a type that is off makes its trigger a no-op: no
+	// conversation row, no dispatch, and no error. Unlike the fields above
+	// these default to true, so a directly-constructed Agent (config-bundle
+	// import, tests) must set them explicitly — every read path fills them
+	// from the database.
+	TriggerTaskAssigned      bool
+	TriggerCommentMention    bool
+	TriggerDescriptionWrite  bool
+	TriggerAutomationMessage bool
+	TriggerChatMessage       bool
+}
+
+// Trigger type values — the agent_conversations.trigger_type strings the
+// per-agent switches above gate (see Agent.AllowsTriggerType).
+const (
+	TriggerTypeTaskAssigned      = "task_assigned"
+	TriggerTypeCommentMention    = "comment_mention"
+	TriggerTypeDescriptionWrite  = "description_write"
+	TriggerTypeAutomationMessage = "automation_message"
+	TriggerTypeChatMessage       = "chat_message"
+)
+
+// AllowsTriggerType reports whether a conversation of the given trigger type
+// may be started for this agent (see Agent's trigger switches). A type with no
+// switch of its own is always allowed, so a trigger type added later keeps
+// working until it is given one.
+func (a *Agent) AllowsTriggerType(triggerType string) bool {
+	switch triggerType {
+	case TriggerTypeTaskAssigned:
+		return a.TriggerTaskAssigned
+	case TriggerTypeCommentMention:
+		return a.TriggerCommentMention
+	case TriggerTypeDescriptionWrite:
+		return a.TriggerDescriptionWrite
+	case TriggerTypeAutomationMessage:
+		return a.TriggerAutomationMessage
+	case TriggerTypeChatMessage:
+		return a.TriggerChatMessage
+	default:
+		return true
+	}
 }
 
 // AgentType values.

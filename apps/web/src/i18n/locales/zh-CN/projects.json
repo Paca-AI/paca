@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "此代理已关闭该触发类型，因此没有发起任何操作。",
 		"configBundle": {
 			"importButton": "导入",
 			"export": "导出",
@@ -529,6 +530,17 @@
 				"parallelismLimitFixedHint": "该代理固定为 1——它在单一共享目录中工作(ACP 代理的本地检出目录,或静态默认环境),因此一次只能安全运行一个对话。",
 				"assignedCommentTriggerLabel": "响应已分配任务的评论",
 				"assignedCommentTriggerHint": "默认关闭。开启后，人在分配给此代理的任务上的评论会直接为其发起对话，无需 @提及。代理或自动化的评论不计入，已提及该代理的评论照常触发。提及其他人或代理的评论视为发给对方，不会发起对话。",
+				"triggersTitle": "触发器",
+				"triggerTaskAssignedLabel": "任务分配",
+				"triggerTaskAssignedHint": "默认开启。关闭后，给此代理分配任务（或自动化指向它）不会有任何动作。",
+				"triggerCommentMentionLabel": "评论提及",
+				"triggerCommentMentionHint": "默认开启。关闭后，在任务或文档评论中 @提及此代理不会有任何动作。",
+				"triggerDescriptionWriteLabel": "用 AI 撰写",
+				"triggerDescriptionWriteHint": "默认开启。关闭后，让此代理撰写任务描述不会有任何动作。",
+				"triggerAutomationMessageLabel": "自动化消息",
+				"triggerAutomationMessageHint": "默认开启。关闭后，直接给此代理发消息的自动化和 Git 事件不会有任何动作。",
+				"triggerChatMessageLabel": "聊天消息",
+				"triggerChatMessageHint": "默认开启。关闭后，与此代理聊天不会发起对话。",
 				"assignedCommentWindowLabel": "评论汇总窗口（分钟）",
 				"assignedCommentWindowHint": "在发起对话前继续收集同一任务后续评论的时长，使连续的评论合并为包含全部内容的一个回合。0 表示立即发起。",
 				"environmentSection": "环境",
