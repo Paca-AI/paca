@@ -166,7 +166,8 @@
 		"download": "Tải xuống",
 		"previous": "Tệp trước",
 		"next": "Tệp sau",
-		"close": "Đóng"
+		"close": "Đóng",
+		"unsupported": "Không thể xem trước loại tệp này. Hãy tải xuống để mở."
 	},
 	"toast": {
 		"folderCreated": "Đã tạo thư mục",

@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="60" onload="void((window.opener||window.top).__pacaXss='svg')"><script>void((window.opener||window.top).__pacaXss='svg')</script><image href="https://attacker.invalid/pixel.png"/><text x="10" y="35">Diagram</text></svg>
