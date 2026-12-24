@@ -40,7 +40,9 @@
 		"yourProjects": "Tus proyectos",
 		"noProjectsYet": "Aún no hay proyectos",
 		"newProject": "Nuevo proyecto",
-		"loadingMore": "Cargando más…"
+		"loadingMore": "Cargando más…",
+		"starred": "Destacados",
+		"recent": "Recientes"
 	},
 	"interactions": {
 		"title": "Interacciones",

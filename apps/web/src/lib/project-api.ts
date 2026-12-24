@@ -180,6 +180,11 @@ export async function setProjectStarred(
 	await apiClient.instance.put(`/projects/${projectId}/star`, { starred });
 }
 
+/** Records that the caller opened the project, for the "recent" shortlist. */
+export async function markProjectOpened(projectId: string): Promise<void> {
+	await apiClient.instance.put(`/projects/${projectId}/opened`);
+}
+
 export async function getProjectShortlist(): Promise<ProjectShortlist> {
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<ProjectShortlist>
