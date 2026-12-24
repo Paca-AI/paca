@@ -435,7 +435,10 @@ export interface ProjectMember {
 	id: string;
 	project_id: string;
 	user_id: string;
+	/** The roles given to the member in this very project. */
 	roles: MemberRoleSummary[];
+	/** The roles held through the project's group. */
+	group_roles?: MemberRoleSummary[];
 	username: string;
 	full_name: string;
 	joined_at?: string;
