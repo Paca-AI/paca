@@ -2097,8 +2097,8 @@ func (r *Runtime) loadTaskAssigneeIDs(ctx context.Context, taskIDs []uuid.UUID) 
 
 // registerCoreFunctions adds paca.tasks_list, paca.task_get,
 // paca.project_get, paca.members_list to the host module builder.
-// All results are scoped to the authorised project extracted from the
-// request context value set by the Gin auth middleware.
+// While serving a request in a project they return that project's data only;
+// otherwise the plugin names the project, as it can through db_query.
 func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.Plugin) {
 	// paca.tasks_list(projectIdPtr, projectIdLen) -> (jsonPtr, jsonLen)
 	b.NewFunctionBuilder().
@@ -2107,6 +2107,10 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 			projectID, err := uuid.Parse(projectIDStr)
 			if err != nil {
 				copy(stack, writeErrorResult(ctx, m, fmt.Errorf("paca.tasks_list: invalid project_id: %w", err)))
+				return
+			}
+			if err := checkRequestProject(ctx, projectID); err != nil {
+				copy(stack, writeErrorResult(ctx, m, fmt.Errorf("paca.tasks_list: %w", err)))
 				return
 			}
 
@@ -2173,9 +2177,14 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 				return
 			}
 
-			row := r.services.DB.QueryRowContext(ctx,
-				`SELECT id, project_id, title, status_id, task_number
-				 FROM tasks WHERE id = $1 AND deleted_at IS NULL`, taskID)
+			query := `SELECT id, project_id, title, status_id, task_number
+				 FROM tasks WHERE id = $1 AND deleted_at IS NULL`
+			args := []any{taskID}
+			if scope := requestProject(ctx); scope != "" {
+				query += ` AND project_id = $2`
+				args = append(args, scope)
+			}
+			row := r.services.DB.QueryRowContext(ctx, query, args...)
 			var (
 				id, projectID uuid.UUID
 				title         string
@@ -2208,6 +2217,10 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 				copy(stack, writeErrorResult(ctx, m, err))
 				return
 			}
+			if err := checkRequestProject(ctx, projectID); err != nil {
+				copy(stack, writeErrorResult(ctx, m, fmt.Errorf("paca.project_get: %w", err)))
+				return
+			}
 
 			row := r.services.DB.QueryRowContext(ctx,
 				`SELECT id, name, description, task_id_prefix FROM projects WHERE id = $1`, projectID)
@@ -2231,6 +2244,10 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 			projectID, err := uuid.Parse(projectIDStr)
 			if err != nil {
 				copy(stack, writeErrorResult(ctx, m, err))
+				return
+			}
+			if err := checkRequestProject(ctx, projectID); err != nil {
+				copy(stack, writeErrorResult(ctx, m, fmt.Errorf("paca.members_list: %w", err)))
 				return
 			}
 
@@ -2477,6 +2494,8 @@ func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.
 
 func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
 	// paca.event_emit(topicPtr, topicLen, payloadPtr, payloadLen) -> (ok i32)
+	// Refused (ok = 0) for a topic that is not the plugin's own, and for a
+	// payload naming another project than the request's — see hostscope.go.
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			topic, _ := readString(m, stack[0], stack[1])
@@ -2487,6 +2506,16 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 				_ = json.Unmarshal([]byte(payload), &v)
 				if v == nil {
 					v = map[string]any{}
+				}
+				if !mayEmitTopic(p.Name, topic) {
+					r.log.Warn("paca.event_emit: topic is not the plugin's own", "plugin", p.Name, "topic", topic)
+					stack[0] = 0
+					return
+				}
+				if err := checkPayloadProject(ctx, v); err != nil {
+					r.log.Warn("paca.event_emit", "plugin", p.Name, "topic", topic, "error", err)
+					stack[0] = 0
+					return
 				}
 				if err := r.services.Publisher.Publish(ctx, "paca.events", map[string]any{
 					"type":    topic,
@@ -2547,6 +2576,13 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			taskID, err := uuid.Parse(inp.TaskID)
 			if err != nil {
 				r.log.Warn("paca.activity_record: invalid task_id", "plugin", p.Name, "task_id", inp.TaskID)
+				stack[0] = 0
+				return
+			}
+
+			if !mayRecordActivity(p.Name, inp.ActivityType) {
+				r.log.Warn("paca.activity_record: activity type is not the plugin's to record",
+					"plugin", p.Name, "activity_type", inp.ActivityType)
 				stack[0] = 0
 				return
 			}

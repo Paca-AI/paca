@@ -77,17 +77,26 @@ Backed by the host's shared Valkey/Redis instance, keyed under a per-plugin name
 
 | Function | Description |
 |---|---|
-| `paca.tasks_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List tasks for the authorised project(s) with filter options. |
-| `paca.task_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get a single task by ID (project scope enforced). |
+| `paca.tasks_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List a project's tasks. |
+| `paca.task_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get a single task by ID. |
 | `paca.project_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get project metadata. |
 | `paca.members_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List project members. |
+
+While a plugin serves a request on a route with a project-scoped `requireActions` gate, these four return that project's data only. Elsewhere (event handlers, automation nodes, global routes) the plugin names the project: plugins are trusted with data across projects.
 
 #### Event System
 
 | Function | Description |
 |---|---|
 | `paca.event_subscribe(event_ptr, event_len) → ok` | Subscribe to a named core domain event (e.g., `task.created`, `sprint.closed`). Events are delivered at plugin startup based on manifest declarations. |
-| `paca.event_emit(req_ptr, req_len) → ok` | Emit a plugin-namespaced event (e.g., `com.paca.bdd.scenario_created`) to the Valkey Stream for consumption by the realtime service or other listeners. |
+| `paca.event_emit(req_ptr, req_len) → ok` | Emit a plugin-namespaced event (e.g., `com.paca.bdd.scenario_created`) to the realtime channel and, when it is an automation trigger's `eventTopic`, to the automation engine. |
+| `paca.activity_record(payload_ptr, payload_len) → ok` | Record an activity on a task of the request's project, attributed to the caller. |
+
+What a plugin may emit or record is limited; a refused call returns `ok = 0` and is logged:
+
+- An event topic starts with the plugin's ID (`com.paca.example.`) or its short namespace, the ID's last segment in snake_case (`time_logging.` for `com.paca.time-logging`). The first segment cannot be one the core uses (`task`, `doc`, `notification`, `iam`, `agent`, `git`, ...), and a plugin cannot emit another plugin's trigger topic.
+- In a project request, a `project_id` in the event payload must be that project.
+- An activity type is either a topic of the plugin's own or a `task.` type the core does not use, such as `task.checklist.created`. `task.created`, `task.updated`, `task.comment.*`, `task.link.*`, `task.attachment.*` and `comment` are refused.
 
 #### HTTP Response (used inside route handlers)
 
