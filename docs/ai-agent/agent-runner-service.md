@@ -214,6 +214,7 @@ The three internal endpoints require `X-Internal-Token` matching `INTERNAL_API_K
 | `INTERNAL_API_KEY` | ✅ | Shared secret for `services/api`'s calls into the internal HTTP endpoints above; must equal `services/api`'s `AI_AGENT_INTERNAL_KEY` |
 | `AGENT_RUNNER_ALLOWED_AGENT_IDS` | ✅ | Comma-separated agent UUIDs, or `*` for every agent — see `config.Gate`'s doc comment. A conversation triggered for any other agent is marked `failed` |
 | `PACA_API_URL` / `PACA_GATEWAY_URL` | | Internal URLs the Paca MCP server calls out to |
+| `SANDBOX_NETWORK` | | `docker` backend, when agent-runner runs in a container: the Docker network sandboxes and environments join, apart from the one holding Postgres and Valkey. agent-runner must be on it too, and refuses to start otherwise. At startup it moves existing sandboxes off its other networks. Unset: they share agent-runner's network |
 | `PORT_POOL_START` / `PORT_POOL_SIZE` | | Container port pool. Default: `10000` / `100` |
 | `WORKER_CONCURRENCY` | | Trigger goroutines in flight at once. Default: `5` |
 | `CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES` | | Idle timeout before the reaper tears down a paused chat sandbox. Default: `3` |

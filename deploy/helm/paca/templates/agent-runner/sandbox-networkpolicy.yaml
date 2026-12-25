@@ -1,5 +1,5 @@
 {{/*
-A docker-enabled sandbox Pod carries a privileged DinD sidecar whose Engine
+Ingress: a docker-enabled sandbox Pod carries a privileged DinD sidecar whose Engine
 API (2375) has no authentication. agent-runner binds it to the Pod's loopback
 interface; this policy is the second layer, and covers environment Pods still
 running the older spec that listened on the Pod IP. It denies ingress to 2375
@@ -9,11 +9,21 @@ port-forward and SSH NodePorts keep working.
 NetworkPolicies only add up: any other allow rule matching these Pods widens
 them, and this one already allows every port but 2375, so tightening sandbox
 ingress further means changing this policy, not adding another beside it.
+
+Egress: sandboxes run code an LLM wrote. They may resolve DNS, call any Pod
+outside their own namespace, any non-sandbox Pod inside it, and any address
+outside the cluster except blockedCIDRs (cloud instance metadata by default).
+The data stores and agent-runner are closed off from the receiving side, by
+control-plane-networkpolicy.yaml, which needs no cluster-specific CIDRs.
+The ipBlock rules don't match Pods on every CNI (Cilium), hence the two
+selector rules.
 */}}
 {{- if and .Values.agentRunner.enabled (eq .Values.agentRunner.sandbox.backend "kubernetes") .Values.agentRunner.sandbox.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  # The name predates the egress rules; renaming it would leave the policy off
+  # for a moment during an upgrade.
   name: {{ include "paca.fullname" . }}-sandbox-ingress
   namespace: {{ include "paca.sandboxNamespace" . }}
   labels:
@@ -25,6 +35,43 @@ spec:
       paca.ai/managed-by: agent-runner
   policyTypes:
     - Ingress
+    - Egress
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: NotIn
+                values:
+                  - {{ include "paca.sandboxNamespace" . }}
+        # Only matters when the sandbox namespace is the release namespace.
+        - podSelector:
+            matchExpressions:
+              - key: paca.ai/managed-by
+                operator: DoesNotExist
+    - to:
+        {{- $v4 := list }}
+        {{- $v6 := list }}
+        {{- range .Values.agentRunner.sandbox.networkPolicy.blockedCIDRs }}
+        {{- if contains ":" . }}{{- $v6 = append $v6 . }}{{- else }}{{- $v4 = append $v4 . }}{{- end }}
+        {{- end }}
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            {{- with $v4 }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+        - ipBlock:
+            cidr: ::/0
+            {{- with $v6 }}
+            except:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
   ingress:
     - ports:
         - protocol: TCP

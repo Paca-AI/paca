@@ -270,6 +270,12 @@ func newSandboxBackend(settings config.Settings) (sandbox.FullBackend, error) {
 		// construction time, so it's set directly on the returned *Manager
 		// instead.
 		mgr.AgentServerImage = settings.AgentServerImage
+		mgr.SandboxNetwork = settings.SandboxNetwork
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := mgr.IsolateSandboxes(ctx); err != nil {
+			return nil, err
+		}
 		return mgr, nil
 	default:
 		return nil, fmt.Errorf("main: unknown SANDBOX_BACKEND %q", settings.SandboxBackend)

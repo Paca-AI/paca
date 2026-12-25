@@ -324,6 +324,7 @@ func (m *Manager) buildEnvironmentDeployment(name string, cfg sandbox.Environmen
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
 				Spec: corev1.PodSpec{
 					AutomountServiceAccountToken:  ptr.To(false),
+					EnableServiceLinks:            ptr.To(false),
 					TerminationGracePeriodSeconds: &terminationGrace,
 					ImagePullSecrets:              m.pullSecretsFor(image),
 					Containers:                    containers,

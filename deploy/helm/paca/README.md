@@ -200,7 +200,9 @@ added.
 | `agentRunner.sandbox.imagePullSecrets` | Needed when `sandbox.image` is pulled from a private registry. Environments get them only for `sandbox.image` and `environments.allowedImages` | `[]` |
 | `agentRunner.sandbox.environments.allowedImages` | Custom images an environment may use (`repo/*`, a repository, or an exact reference). Empty allows any | `[]` |
 | `agentRunner.sandbox.environments.maxCpu` / `.maxMemory` / `.maxDiskGb` | Largest environment that can be created | `8` / `16Gi` / `100` |
-| `agentRunner.sandbox.networkPolicy.enabled` | Deny ingress to 2375, the DinD sidecar's unauthenticated API, on every sandbox Pod. Needs a CNI that enforces NetworkPolicy, and Kubernetes 1.25+ | `true` |
+| `agentRunner.sandbox.networkPolicy.enabled` | Isolate sandbox Pods: deny ingress to 2375 (the DinD sidecar's unauthenticated API) and limit egress. Needs a CNI that enforces NetworkPolicy, and Kubernetes 1.25+ | `true` |
+| `agentRunner.sandbox.networkPolicy.protectControlPlane` | Deny sandbox Pods access to Postgres, Valkey, RustFS and agent-runner | `true` |
+| `agentRunner.sandbox.networkPolicy.blockedCIDRs` | Addresses sandboxes may not reach. Add an external database or cache's range | cloud metadata endpoints |
 
 ### Gateway (Caddy reverse proxy)
 
