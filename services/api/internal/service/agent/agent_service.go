@@ -2102,6 +2102,14 @@ func (s *Service) resumeConversationMessage(ctx context.Context, projectID uuid.
 		"message":         message,
 		"repo_plugin_ids": strings.Join(s.gatherRepoPluginIDs(ctx), ","),
 	}
+	// The bridge finds the agent session by task_id (see sessionKeyFor in
+	// apps/cli), so a resume must name the same task as the first turn.
+	if c.TaskID != nil {
+		payload["task_id"] = c.TaskID.String()
+	}
+	if c.CommentID != nil {
+		payload["comment_id"] = c.CommentID.String()
+	}
 	if envID != nil {
 		payload["environment_id"] = envID.String()
 		payload["workdir"] = workdir

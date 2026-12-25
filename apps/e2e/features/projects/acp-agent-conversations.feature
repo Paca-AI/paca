@@ -42,6 +42,14 @@ Feature: Conversations with an ACP agent
       And the conversation should be "stopped"
       And the conversation badge should read "Stopped"
 
+  Rule: Replying in a finished conversation
+
+    Scenario: A reply in a finished task conversation names the same task to the bridge
+      Given a task was assigned to the agent and the bridge has finished that turn
+      When the user replies in the conversation with "now also add a test"
+      Then the bridge should receive a "start_turn" for that conversation with the reply
+      And it should name the same task as the first turn, so the bridge continues that session
+
   # That the bridge itself reports nothing after a stop (and "finished" after a
   # pause, including when a stop supersedes a pause) is covered by the
   # acp-bridge runner tests, since the fake bridge here plays the daemon.
