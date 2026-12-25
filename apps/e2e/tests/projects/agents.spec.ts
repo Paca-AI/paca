@@ -598,7 +598,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 			}),
 		).toBeVisible();
 		await expect(
-			setup.getByText(/paca-acp-bridge run --agent-id/),
+			setup.getByText(/^PACA_ACP_TOKEN=\S+ paca-acp-bridge run/),
 		).toBeVisible();
 		await expect(setup.getByText("Not connected")).toBeVisible();
 
@@ -656,9 +656,14 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 				exact: true,
 			}),
 		).toBeVisible();
+		// The token travels in the environment, never as a --token flag.
 		await expect(
-			page.getByText(/paca-acp-bridge run --agent-id/),
+			page.getByText(/^PACA_ACP_TOKEN=\S+ paca-acp-bridge run --agent-id/),
 		).toBeVisible();
+		await expect(
+			page.getByText(/^\$env:PACA_ACP_TOKEN='[^']+'; paca-acp-bridge run/),
+		).toBeVisible();
+		await expect(page.getByText(/--token/)).toHaveCount(0);
 		await expect(page.getByText("Not connected")).toBeVisible();
 	});
 

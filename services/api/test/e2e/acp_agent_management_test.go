@@ -396,6 +396,9 @@ func TestE2EACPAgent_BridgeTokenLifecycle(t *testing.T) {
 		if !strings.Contains(runCommand, agentID) || !strings.Contains(runCommand, tok) {
 			t.Errorf("expected run_command to reference the agent id and token, got %q", runCommand)
 		}
+		if !strings.HasPrefix(runCommand, "PACA_ACP_TOKEN="+tok+" ") || strings.Contains(runCommand, "--token") {
+			t.Errorf("expected the token in the environment, not a flag, got %q", runCommand)
+		}
 		firstToken = tok
 
 		gotHash := bridgeTokenHash(t, env, agentID)

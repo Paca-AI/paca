@@ -151,7 +151,8 @@ Issue a new local-bridge connection token, invalidating any previous one. The pl
 ```json
 {
   "token": "<plaintext-token>",
-  "run_command": "paca-acp-bridge run --agent-id <agent-id> --token <plaintext-token> --server https://your-paca-instance.example.com"
+  "run_command": "PACA_ACP_TOKEN=<plaintext-token> paca-acp-bridge run --agent-id <agent-id> --server https://your-paca-instance.example.com",
+  "run_command_powershell": "$env:PACA_ACP_TOKEN='<plaintext-token>'; paca-acp-bridge run --agent-id <agent-id> --server https://your-paca-instance.example.com"
 }
 ```
 

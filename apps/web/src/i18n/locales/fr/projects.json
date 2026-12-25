@@ -440,6 +440,7 @@
 			"generating": "Génération…",
 			"generateFailed": "Impossible de générer un token. Veuillez réessayer.",
 			"tokenWarning": "Copiez-le maintenant — il ne sera plus jamais affiché.",
+			"powershellHint": "Sous PowerShell (Windows), exécutez plutôt ceci :",
 			"claudeSetupTokenHint": "Claude Code nécessite également sa propre connexion unique — exécutez ceci avant de démarrer le pont ci-dessous, sinon le pont n'aura rien avec quoi s'authentifier :",
 			"claudeOauthExportHint": "Cette commande ne fait qu'afficher le jeton — copiez-le et exportez-le pour que le pont puisse réellement l'utiliser :",
 			"localAuthExportHint": "{{provider}} a également besoin de sa propre authentification locale avant que le pont démarre, sinon il n'aura rien avec quoi s'authentifier :",

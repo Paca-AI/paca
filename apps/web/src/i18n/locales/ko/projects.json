@@ -440,6 +440,7 @@
 			"generating": "생성 중…",
 			"generateFailed": "토큰을 생성하지 못했습니다. 다시 시도해 주세요.",
 			"tokenWarning": "지금 복사하세요 — 다시 표시되지 않습니다.",
+			"powershellHint": "Windows PowerShell에서는 대신 다음을 실행하세요:",
 			"claudeSetupTokenHint": "Claude Code는 별도의 1회성 로그인도 필요합니다 — 아래 브리지를 시작하기 전에 이것을 실행하세요. 그렇지 않으면 브리지가 인증할 대상이 없습니다:",
 			"claudeOauthExportHint": "이 명령어는 토큰을 출력하기만 합니다 — 복사한 다음 브리지가 실제로 사용할 수 있도록 내보내세요(export):",
 			"localAuthExportHint": "{{provider}}도 브리지가 시작되기 전에 자체 로컬 인증이 필요합니다. 그렇지 않으면 인증할 대상이 없습니다:",

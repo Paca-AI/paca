@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	offlineMessage = "Local ACP bridge is not connected. Run `paca-acp-bridge run --agent-id " +
-		"<id> --token <token>` in your project folder, then try again."
+	offlineMessage = "Local ACP bridge is not connected. Run `PACA_ACP_TOKEN=<token> paca-acp-bridge run " +
+		"--agent-id <id>` in your project folder, then try again."
 	timeoutMessage = "ACP turn timed out waiting for a result from the local bridge. Check " +
 		"that `paca-acp-bridge run` is still running and reachable, then retry."
 )
