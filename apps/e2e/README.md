@@ -61,8 +61,8 @@ an earlier chart release.
 CI runs these from `.github/workflows/e2e-k8s.yml` when the chart, the sandbox
 backend or these specs change.
 
-The same cluster can serve the main specs. In CI, run the `e2e-tests` workflow
-with `deployment: k8s`; locally:
+The same cluster can serve the main specs. The `e2e-tests` workflow does that in
+its `Playwright (chromium, k8s)` job; locally:
 
 ```bash
 E2E_BASE_URL=http://localhost:8088 E2E_MOCK_OIDC_URL=http://localhost:9091 \
