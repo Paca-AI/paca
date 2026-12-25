@@ -4,9 +4,10 @@ import { z } from "zod";
  *  maximum is 100-200). */
 export const LIST_PAGE_SIZE = 50;
 
-/** One page of a cursor-paginated list. Lists are never read to the end on the
- *  caller's behalf: a tool returns one page and tells the agent how to ask for
- *  the next one (`nextCursor`). */
+/** One page of a cursor-paginated list. An MCP tool never reads a list to the
+ *  end on the caller's behalf: it returns one page and tells the agent how to
+ *  ask for the next one (`nextCursor`). `collectPages` is for the command line
+ *  and for finding things by name. */
 export interface Page<T> {
 	items: T[];
 	/** Pass back as `cursor` for the next page; null on the last page. */
@@ -65,6 +66,36 @@ export function toPage<T>(response: any): Page<T> {
 	const total = response?.total_count ?? response?.total;
 	if (typeof total === "number") page.total = total;
 	return page;
+}
+
+/** Reads pages until `limit` items are in or the list ends. The page size stays
+ *  the same throughout, because projects page by number. */
+export async function collectPages<T>(
+	fetchPage: (opts: PageOptions) => Promise<Page<T>>,
+	limit = Number.POSITIVE_INFINITY,
+): Promise<Collected<T>> {
+	const pageSize = Math.min(limit, 100);
+	const items: T[] = [];
+	let cursor: string | undefined;
+	let total: number | undefined;
+	do {
+		const page = await fetchPage({ cursor, pageSize });
+		items.push(...page.items);
+		total ??= page.total;
+		cursor = page.nextCursor ?? undefined;
+	} while (cursor && items.length < limit);
+	return {
+		items: items.slice(0, limit),
+		more: cursor !== undefined || items.length > limit,
+		total,
+	};
+}
+
+export interface Collected<T> {
+	items: T[];
+	/** The list goes on after `items`. */
+	more: boolean;
+	total?: number;
 }
 
 /** Appends `page_size` and `cursor` to a list path. */

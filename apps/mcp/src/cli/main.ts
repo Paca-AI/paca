@@ -1,5 +1,6 @@
 import { type CommandTable, type Context, runCommand } from "./command.js";
 import { auth } from "./commands/auth.js";
+import { project } from "./commands/project.js";
 import { CliError, describeError } from "./errors.js";
 import {
 	commandHelp,
@@ -12,7 +13,7 @@ import { print, printError } from "./output.js";
 import { EXIT } from "./state.js";
 import { suggest } from "./suggest.js";
 
-const COMMANDS: CommandTable = { auth };
+const COMMANDS: CommandTable = { project, auth };
 
 /** Runs one `paca` command and returns its exit code. */
 export async function runPaca(

@@ -1,4 +1,7 @@
+import { PacaAPIClient } from "../api/client.js";
+import { resolveProject } from "../resolve/project.js";
 import type { PacaConfig } from "../types/index.js";
+import type { Context } from "./command.js";
 import { type Config, configPath, loadConfig } from "./config.js";
 import { CliError } from "./errors.js";
 import { EXIT } from "./state.js";
@@ -108,6 +111,37 @@ export function apiConfig(
 	};
 }
 
+/** Opens the API with the server and key that `values` and the environment
+ *  select. */
+export async function connect(ctx: Context, values: { url?: string }) {
+	const session = await resolveSession(ctx.env, values.url);
+	return { session, client: new PacaAPIClient(apiConfig(session)) };
+}
+
+/** What names the project: -p, then PACA_PROJECT_ID, then the default saved for
+ *  the server. */
+export function projectRef(
+	env: NodeJS.ProcessEnv,
+	session: Pick<Session, "savedProject">,
+	flag?: string,
+): string | undefined {
+	return flag ?? (env.PACA_PROJECT_ID || session.savedProject);
+}
+
+/** `connect`, plus the project. */
+export async function openProject(
+	ctx: Context,
+	values: { url?: string; project?: string },
+) {
+	const { session, client } = await connect(ctx, values);
+	const ref = projectRef(ctx.env, session, values.project);
+	if (!ref)
+		throw new CliError(
+			"Name a project with -p, or save a default: paca project use <project>",
+		);
+	return { session, client, project: await resolveProject(client, ref) };
+}
+
 /** The flag every command that talks to a server has. */
 export const serverFlags = {
 	url: {
@@ -115,4 +149,18 @@ export const serverFlags = {
 		value: "<url>",
 		help: "Server to use, one you are signed in to",
 	},
+} as const;
+
+export const projectFlags = {
+	project: {
+		type: "string",
+		short: "p",
+		value: "<project>",
+		help: "Project prefix, name or ID",
+	},
+	...serverFlags,
+} as const;
+
+export const jsonFlag = {
+	json: { type: "boolean", help: "Print JSON" },
 } as const;

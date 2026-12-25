@@ -541,10 +541,23 @@ together: a key from the environment is only ever sent to `PACA_API_URL`, and a
 saved key only to the server it was saved for. The MCP server itself never
 reads the saved sign-in.
 
+### Projects
+
+```bash
+paca project list
+paca project view WEB
+paca project use WEB    # the default for commands without -p
+```
+
+A project is named by its task prefix, its name or its ID. `-p` wins over
+`PACA_PROJECT_ID`, which wins over the saved default.
+
 ### Output and exit codes
 
 Data goes to stdout and everything else to stderr. Lists are tables in a
-terminal and tab-separated lines without a header in a pipe.
+terminal and tab-separated lines without a header in a pipe. `--json` prints
+what the API returns plus a few fields such as `url`; a list is an array. Lists
+stop at 30 entries and say so; `--limit <n>` and `--all` change that.
 
 | Code | Meaning |
 |---|---|

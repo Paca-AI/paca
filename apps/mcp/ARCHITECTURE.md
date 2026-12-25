@@ -64,7 +64,7 @@
 - **Responsibilities**:
   - `main.ts` finds the command, `command.ts` parses its flags with `node:util` `parseArgs`, `help.ts` prints the help from the same definitions, `errors.ts` turns an error into a message and an exit code
   - `session.ts` picks the server and its API key as a pair from one source (the environment or `config.ts`); the MCP server never reads the config file
-  - `commands/*.ts` hold parsing and printing only. Requests belong in `api/`. `__tests__/cli/imports.test.ts` fails if a command statically imports a tool, the MCP SDK or the BlockNote converter, which would make every command slow to start
+  - `commands/*.ts` hold parsing and printing only. Requests belong in `api/` and finding things by name in `resolve/`, where MCP tools can use them too. `__tests__/cli/imports.test.ts` fails if a command statically imports a tool, the MCP SDK or the BlockNote converter, which would make every command slow to start
 - `pull.ts` and `push.ts` are older and have their own entry, `cli/index.ts`
 
 ### Server Layer (`server.ts`)

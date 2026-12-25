@@ -10,6 +10,7 @@ import {
 	noServer,
 	parseKey,
 	parseOrigin,
+	projectRef,
 	resolveSession,
 	savedHost,
 	serverFlags,
@@ -117,7 +118,7 @@ const status = defineCommand({
 	async run(ctx, values) {
 		const session = await resolveSession(ctx.env, values.url);
 		const account = await accountName(new PacaAPIClient(apiConfig(session)));
-		const project = ctx.env.PACA_PROJECT_ID || session.savedProject;
+		const project = projectRef(ctx.env, session);
 		const config = await loadConfig(ctx.env);
 		printFields(ctx, [
 			["Server", session.origin],
