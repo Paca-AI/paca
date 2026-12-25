@@ -98,6 +98,11 @@ function setWidth(text: string, columns: number): string {
 	return kept + " ".repeat(columns - width(kept));
 }
 
+/** Prints text that may have several lines. */
+export function printText(ctx: Context, text: string): void {
+	print(ctx, ctx.stdout.isTTY ? stripControl(text) : text);
+}
+
 export function printJSON(ctx: Context, value: unknown): void {
 	print(ctx, JSON.stringify(value, null, 2));
 }

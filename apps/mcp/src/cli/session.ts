@@ -1,6 +1,8 @@
 import { PacaAPIClient } from "../api/client.js";
+import { PacaAPIExtendedClient } from "../api/extended-client.js";
 import { resolveProject } from "../resolve/project.js";
-import type { PacaConfig } from "../types/index.js";
+import { resolveTask } from "../resolve/task.js";
+import type { PacaConfig, Project } from "../types/index.js";
 import type { Context } from "./command.js";
 import { type Config, configPath, loadConfig } from "./config.js";
 import { CliError } from "./errors.js";
@@ -115,7 +117,12 @@ export function apiConfig(
  *  select. */
 export async function connect(ctx: Context, values: { url?: string }) {
 	const session = await resolveSession(ctx.env, values.url);
-	return { session, client: new PacaAPIClient(apiConfig(session)) };
+	const config = apiConfig(session);
+	return {
+		session,
+		client: new PacaAPIClient(config),
+		extended: new PacaAPIExtendedClient(config),
+	};
 }
 
 /** What names the project: -p, then PACA_PROJECT_ID, then the default saved for
@@ -133,13 +140,45 @@ export async function openProject(
 	ctx: Context,
 	values: { url?: string; project?: string },
 ) {
-	const { session, client } = await connect(ctx, values);
+	const clients = await connect(ctx, values);
+	return { ...clients, project: await findProject(ctx, clients, values) };
+}
+
+/** `connect`, plus a task. A key like ABC-12 names it without a project, but it
+ *  must be in the project that -p gives. */
+export async function openTask(
+	ctx: Context,
+	values: { url?: string; project?: string },
+	ref: string,
+) {
+	const clients = await connect(ctx, values);
+	const given =
+		values.project === undefined
+			? undefined
+			: await findProject(ctx, clients, values);
+	const { task, key } = await resolveTask(
+		clients.client,
+		ref,
+		async () => given ?? findProject(ctx, clients, values),
+	);
+	if (given && task.project_id !== given.id)
+		throw new CliError(
+			`${key} is not in the project ${given.name}. Leave out -p, or name the task's own project.`,
+		);
+	return { ...clients, task, key };
+}
+
+async function findProject(
+	ctx: Context,
+	{ session, client }: Awaited<ReturnType<typeof connect>>,
+	values: { project?: string },
+): Promise<Project> {
 	const ref = projectRef(ctx.env, session, values.project);
 	if (!ref)
 		throw new CliError(
 			"Name a project with -p, or save a default: paca project use <project>",
 		);
-	return { session, client, project: await resolveProject(client, ref) };
+	return resolveProject(client, ref);
 }
 
 /** The flag every command that talks to a server has. */

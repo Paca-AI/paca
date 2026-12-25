@@ -30,3 +30,9 @@ async function loadQuietly() {
 export async function toBlocks(markdown: string): Promise<any[]> {
 	return (await loadConverter()).markdownToBlocknote(markdown);
 }
+
+/** Converts a description or a comment to Markdown, "" when it is empty. */
+export async function toMarkdown(content: unknown): Promise<string> {
+	if (!content || (Array.isArray(content) && content.length === 0)) return "";
+	return (await loadConverter()).blocknoteToMarkdown(content as any[]).trim();
+}

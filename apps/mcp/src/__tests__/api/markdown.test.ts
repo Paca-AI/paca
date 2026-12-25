@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { toBlocks } from "../../api/markdown.js";
+import { toBlocks, toMarkdown } from "../../api/markdown.js";
 
 const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 afterEach(() => {
@@ -20,6 +20,7 @@ it("loads the converter without a look at localStorage, which Node warns about",
 	};
 	Object.defineProperty(globalThis, "localStorage", storage);
 
+	expect(await toMarkdown([{ type: "paragraph", content: "Hi" }])).toBe("Hi");
 	const [blocks] = await Promise.all([toBlocks("Hello"), toBlocks("World")]);
 	expect(blocks).toMatchObject([{ type: "paragraph" }]);
 	expect(looks).toBe(0);

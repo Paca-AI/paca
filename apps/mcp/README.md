@@ -552,11 +552,26 @@ paca project use WEB    # the default for commands without -p
 A project is named by its task prefix, its name or its ID. `-p` wins over
 `PACA_PROJECT_ID`, which wins over the saved default.
 
+### Tasks
+
+```bash
+paca task list -p WEB --status "In progress" --assignee @me
+paca task list --state all --tag api --json
+paca task view WEB-123 --comments
+paca task view 123 -p WEB --web
+```
+
+`task list` shows open tasks: those whose status is not in the "done" category,
+and those without a status. `--state closed` and `--state all` change that.
+Statuses, types, sprints and members are given by name or ID; `paca status
+list`, `type list`, `sprint list` and `member list` show what a project has.
+`@me` is the person the API key belongs to.
+
 ### Output and exit codes
 
 Data goes to stdout and everything else to stderr. Lists are tables in a
 terminal and tab-separated lines without a header in a pipe. `--json` prints
-what the API returns plus a few fields such as `url`; a list is an array. Lists
+what the API returns plus a few fields such as `url` and `status_name`; a list is an array. Lists
 stop at 30 entries and say so; `--limit <n>` and `--all` change that.
 
 | Code | Meaning |

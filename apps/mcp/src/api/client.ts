@@ -17,6 +17,7 @@ import type {
 	ProjectGroup,
 	Sprint,
 	Task,
+	TaskFilters,
 	UpdateDocumentInput,
 	UpdateProjectInput,
 	UpdateSprintInput,
@@ -219,32 +220,13 @@ export class PacaAPIClient {
 
 	async listTasks(
 		projectId: string,
-		options: {
-			sprintId?: string | null;
-			statusId?: string;
-			statusIds?: string[];
-			assigneeId?: string | null;
-			assigneeIds?: string[];
-			reporterIds?: string[];
-			taskTypeIds?: string[];
-			parentTaskId?: string;
-			tags?: string[];
-			dueDateBefore?: string;
-			dueDateAfter?: string;
-			startDateBefore?: string;
-			startDateAfter?: string;
-			storyPointsMin?: number;
-			storyPointsMax?: number;
-			search?: string;
-			searchContent?: boolean;
+		options: TaskFilters & {
+			/** Embed the people in each task as `assignees` and `reporter`. */
+			include?: ("assignees" | "reporter")[];
 			pageSize?: number;
 			cursor?: string;
 		} = {},
-	): Promise<{
-		items: Task[];
-		nextCursor?: string | null;
-		total?: number;
-	}> {
+	): Promise<Page<Task>> {
 		const params: string[] = [];
 		if (options.pageSize !== undefined)
 			params.push(`page_size=${options.pageSize}`);
@@ -285,6 +267,11 @@ export class PacaAPIClient {
 			if (options.searchContent) params.push("search_content=true");
 		}
 
+		if (options.withoutStatus)
+			params.push("group_by=status", "group_key=__none");
+		if (options.include?.length)
+			params.push(`include=${options.include.join(",")}`);
+
 		const queryString = params.length > 0 ? `?${params.join("&")}` : "";
 		const response = await this.get(
 			`/api/v1/projects/${projectId}/tasks${queryString}`,
@@ -308,6 +295,11 @@ export class PacaAPIClient {
 		return this.get(
 			`/api/v1/projects/${projectId}/tasks/by-number/${taskNumber}`,
 		);
+	}
+
+	/** Finds a task by its key, such as "ABC-12", in any project. */
+	async getTaskByKey(key: string): Promise<Task> {
+		return this.get(`/api/v1/tasks/by-key/${encodeURIComponent(key)}`);
 	}
 
 	async createTask(input: CreateTaskInput): Promise<Task> {

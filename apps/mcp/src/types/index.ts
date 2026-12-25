@@ -195,6 +195,37 @@ export interface Task {
 	updated_at: string;
 	/** Row version, raised by every update; the If-Match value for writes. */
 	version?: number;
+	/** The people behind assignee_ids and reporter_id; only in lists that ask
+	 *  for them. */
+	assignees?: ProjectMember[];
+	reporter?: ProjectMember;
+}
+
+/** What a task list can be narrowed to. Filters combine with AND. */
+export interface TaskFilters {
+	/** null: tasks in no sprint. */
+	sprintId?: string | null;
+	statusId?: string;
+	statusIds?: string[];
+	/** Tasks that have no status; cannot be combined with the status filters. */
+	withoutStatus?: boolean;
+	/** null: tasks assigned to nobody. */
+	assigneeId?: string | null;
+	assigneeIds?: string[];
+	reporterIds?: string[];
+	taskTypeIds?: string[];
+	parentTaskId?: string;
+	/** Tasks with any of these tags. */
+	tags?: string[];
+	dueDateBefore?: string;
+	dueDateAfter?: string;
+	startDateBefore?: string;
+	startDateAfter?: string;
+	storyPointsMin?: number;
+	storyPointsMax?: number;
+	/** Text in the title, or "#" and the task's number. */
+	search?: string;
+	searchContent?: boolean;
 }
 
 export interface TaskListResult {
@@ -460,6 +491,7 @@ export interface ProjectMember {
 	roles: MemberRoleSummary[];
 	username: string;
 	full_name: string;
+	member_type?: "human" | "agent" | "service_account";
 	joined_at?: string;
 }
 

@@ -14,6 +14,8 @@ export interface FakeAnswer {
 	/** Sent as it is when a string, as JSON otherwise. */
 	body?: unknown;
 	headers?: Record<string, string>;
+	/** Close the connection after the body instead of ending the answer. */
+	cut?: true;
 }
 
 /** An API error in the server's envelope. */
@@ -49,11 +51,13 @@ export async function startServer(
 			body: text ? JSON.parse(text) : undefined,
 		};
 		requests.push(request);
-		const { status, body, headers } =
+		const { status, body, headers, cut } =
 			answer(request) ??
 			failure(404, "NOT_FOUND", `no route ${request.method} ${request.path}`);
 		res.writeHead(status, headers);
-		res.end(typeof body === "string" ? body : JSON.stringify(body));
+		const sent = typeof body === "string" ? body : JSON.stringify(body);
+		if (cut) res.write(sent, () => res.destroy());
+		else res.end(sent);
 	});
 	await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 	return {

@@ -66,17 +66,16 @@ export class PacaAPIExtendedClient {
 
 	async listProjectMembers(
 		projectId: string,
-		opts: PageOptions & { search?: string } = {},
+		/** `ids` are membership or account IDs. */
+		opts: PageOptions & { search?: string; ids?: string[] } = {},
 	): Promise<Page<ProjectMember>> {
+		const filters = new URLSearchParams();
+		if (opts.search) filters.set("search", opts.search);
+		if (opts.ids?.length) filters.set("ids", opts.ids.join(","));
 		const path = `/api/v1/projects/${projectId}/members`;
 		return toPage<ProjectMember>(
 			await this.get(
-				withPaging(
-					opts.search
-						? `${path}?search=${encodeURIComponent(opts.search)}`
-						: path,
-					opts,
-				),
+				withPaging(filters.size ? `${path}?${filters}` : path, opts),
 			),
 		);
 	}
