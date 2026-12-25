@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { MoreHorizontal, Trash2, Users } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { MoreHorizontal, PenLine, Trash2, Users } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { HighlightMatch } from "@/components/shared/highlight-match";
@@ -23,7 +23,7 @@ import {
 import { memberAvatar } from "@/lib/provider-logos";
 import type { Role } from "@/lib/role-api";
 import { cn } from "@/lib/utils";
-import { DescriptionChip } from "./description-chip";
+import { DescriptionDialog } from "./description-dialog";
 import { RoleChip } from "./member-role-control";
 
 /** The roles a member holds, as one label. */
@@ -90,6 +90,15 @@ export function MemberRow({
 	const isFromGroup = groupRoles.length > 0;
 	const groupRolesLabelId = useId();
 
+	const [editingDescription, setEditingDescription] = useState(false);
+	const canEditDescription = canManage && !isBot && !isServiceAccount;
+	const editDescriptionItem = canEditDescription ? (
+		<DropdownMenuItem onClick={() => setEditingDescription(true)}>
+			<PenLine className="size-3.5 mr-2" />
+			{t("team.descriptionChip.edit")}
+		</DropdownMenuItem>
+	) : null;
+
 	return (
 		<div className="flex flex-wrap content-center items-center gap-x-3 gap-y-2 rounded-xl border border-border/50 bg-card px-4 py-3 transition-colors hover:bg-muted/30">
 			<EntityAvatar {...memberAvatar(member)} size="lg" className="size-9" />
@@ -112,9 +121,6 @@ export function MemberRow({
 				)}
 			</div>
 			<div className="ml-auto flex min-w-0 max-w-full items-center gap-1.5 max-sm:order-last max-sm:w-full max-sm:pl-12">
-				{canManage && !isBot && !isServiceAccount ? (
-					<DescriptionChip member={member} projectId={projectId} />
-				) : null}
 				<div className="flex min-w-0 flex-1 justify-end max-sm:justify-start">
 					{canAssignRoles ? (
 						<RoleChip member={member} projectId={projectId} roles={roles} />
@@ -132,6 +138,7 @@ export function MemberRow({
 						</DropdownMenuTrigger>
 						{isFromGroup ? (
 							<DropdownMenuContent align="end" className="w-64">
+								{editDescriptionItem}
 								{/* Takes the place of "Remove", so it has to stay readable. */}
 								<DropdownMenuItem
 									disabled
@@ -158,6 +165,7 @@ export function MemberRow({
 							</DropdownMenuContent>
 						) : (
 							<DropdownMenuContent align="end" className="w-44">
+								{editDescriptionItem}
 								<DropdownMenuItem
 									className="text-destructive focus:text-destructive focus:bg-destructive/10"
 									onClick={() => onRemove(member)}
@@ -168,6 +176,14 @@ export function MemberRow({
 							</DropdownMenuContent>
 						)}
 					</DropdownMenu>
+				) : null}
+				{canEditDescription ? (
+					<DescriptionDialog
+						member={member}
+						projectId={projectId}
+						open={editingDescription}
+						onClose={() => setEditingDescription(false)}
+					/>
 				) : null}
 			</div>
 			{isFromGroup ? (

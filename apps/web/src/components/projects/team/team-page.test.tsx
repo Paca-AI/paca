@@ -1,7 +1,7 @@
 // The Team page of a project in a group, against a small stand-in for the API.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +28,7 @@ vi.mock("@tanstack/react-router", async () => ({
 const http = vi.hoisted(() => ({
 	get: vi.fn(),
 	put: vi.fn(),
+	patch: vi.fn(),
 	delete: vi.fn(),
 }));
 vi.mock("@/lib/api-client", () => ({ apiClient: { instance: http } }));
@@ -51,6 +52,7 @@ const member = (
 	username: id,
 	full_name: name,
 	member_type: "human",
+	description: "",
 	roles,
 	group_roles,
 });
@@ -105,6 +107,7 @@ beforeEach(() => {
 		data: { data: answer(url) },
 	}));
 	http.put.mockResolvedValue({ data: { data: [] } });
+	http.patch.mockResolvedValue({ data: { data: {} } });
 	http.delete.mockResolvedValue({ data: {} });
 });
 
@@ -142,7 +145,8 @@ async function openMenu(handle: string) {
 	await user.click(await (await row(handle)).findByRole("button", actions));
 	await screen.findByRole("menu");
 	const items = screen.getAllByRole("menuitem");
-	return { user, items, texts: items.map((item) => item.textContent) };
+	const item = (name: string) => screen.getByRole("menuitem", { name });
+	return { user, item, texts: items.map((item) => item.textContent) };
 }
 
 describe("roles", () => {
@@ -195,28 +199,36 @@ describe("roles", () => {
 describe("removing a member", () => {
 	it("is offered for someone added to the project itself", async () => {
 		const { texts } = await openMenu("dana");
-		expect(texts).toEqual(["Remove member"]);
+		expect(texts).toEqual(["Edit description", "Remove member"]);
 	});
 
 	it("explains where to remove someone who is in the group", async () => {
-		const { items, texts } = await openMenu("noor");
+		const { item, texts } = await openMenu("noor");
 		expect(texts).toEqual([
+			"Edit description",
 			'Has access through the project group "Acme Logistics" and can only be removed there.',
 			"Open group members",
 		]);
-		expect(items[1]).toHaveAttribute("href", "/project-groups/g1");
+		expect(item("Open group members")).toHaveAttribute(
+			"href",
+			"/project-groups/g1",
+		);
 	});
 
 	it("has no link for someone who may not see the group's members", async () => {
 		api.groups[0].actions = [];
 		const { texts } = await openMenu("noor");
-		expect(texts).toEqual([expect.stringContaining("Acme Logistics")]);
+		expect(texts).toEqual([
+			"Edit description",
+			expect.stringContaining("Acme Logistics"),
+		]);
 	});
 
 	it("does not name a group the viewer cannot see", async () => {
 		api.groups = [];
 		const { texts } = await openMenu("ada");
 		expect(texts).toEqual([
+			"Edit description",
 			"Has access through the project's group and can only be removed by someone who manages that group.",
 		]);
 	});
@@ -228,8 +240,8 @@ describe("removing a member", () => {
 				data: { error_code: "PROJECT_MEMBER_FROM_GROUP" },
 			},
 		});
-		const { user, items } = await openMenu("dana");
-		await user.click(items[0]);
+		const { user, item } = await openMenu("dana");
+		await user.click(item("Remove member"));
 		api.members = [member("dana", "Dana Fox", [EDITOR], [VIEWER])];
 		await user.click(await screen.findByRole("button", { name: "Remove" }));
 		expect(
@@ -243,10 +255,104 @@ describe("removing a member", () => {
 
 	it("stays open while the request runs", async () => {
 		http.delete.mockReturnValue(new Promise(() => {}));
-		const { user, items } = await openMenu("dana");
-		await user.click(items[0]);
+		const { user, item } = await openMenu("dana");
+		await user.click(item("Remove member"));
 		await user.click(await screen.findByRole("button", { name: "Remove" }));
 		await user.keyboard("{Escape}");
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
+	});
+});
+
+describe("the description of a member", () => {
+	const text = () => screen.getByRole("textbox", { name: "Description" });
+	const save = () => screen.getByRole("button", { name: "Save" });
+
+	async function openEditor(handle: string) {
+		const { user, item } = await openMenu(handle);
+		await user.click(item("Edit description"));
+		await screen.findByRole("dialog", { name: "Edit description" });
+		return user;
+	}
+
+	it.each([
+		["an agent", { member_type: "agent" }],
+		["a service account", { member_type: "service_account" }],
+	])("cannot be edited for %s", async (_, type) => {
+		api.members = [{ ...member("helper", "Helper", [EDITOR]), ...type }];
+		const user = renderPage();
+		await user.click(
+			await screen.findByRole("button", { name: "Member actions" }),
+		);
+		expect(
+			(await screen.findAllByRole("menuitem")).map((i) => i.textContent),
+		).toEqual(["Remove member"]);
+	});
+
+	it("is not offered to someone who may only assign roles", async () => {
+		api.actions = ["project.members:read", "roles:assign", "roles:read"];
+		renderPage();
+		const dana = await row("dana");
+		await dana.findByRole("button", { name: /^Change role/ });
+		expect(
+			dana.queryByRole("button", { name: "Member actions" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("is saved, and the focus goes back to the menu button", async () => {
+		const user = await openEditor("noor");
+		expect(save()).toBeDisabled();
+		await user.type(text(), " Mobile app ");
+		await user.click(save());
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		expect(http.patch).toHaveBeenCalledWith("/projects/p1/members/noor", {
+			description: "Mobile app",
+		});
+		await waitFor(async () =>
+			expect(
+				(await row("noor")).getByRole("button", { name: "Member actions" }),
+			).toHaveFocus(),
+		);
+	});
+
+	it("stays open while the request runs, and sends it once", async () => {
+		http.patch.mockReturnValue(new Promise(() => {}));
+		const user = await openEditor("dana");
+		await user.type(text(), "Mobile app");
+		await user.dblClick(save());
+		await user.keyboard("{Escape}");
+		expect(
+			screen.getByRole("dialog", { name: "Edit description" }),
+		).toBeInTheDocument();
+		expect(http.patch).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps the text when saving fails, and forgets it on closing", async () => {
+		api.members[0].description = "Backend";
+		http.patch.mockRejectedValue(new Error("offline"));
+		const user = await openEditor("dana");
+		await user.type(text(), " and data");
+		await user.click(save());
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Failed to save description.",
+		);
+		expect(text()).toHaveValue("Backend and data");
+
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		await user.click(
+			(await row("dana")).getByRole("button", { name: "Member actions" }),
+		);
+		await user.click(
+			await screen.findByRole("menuitem", { name: "Edit description" }),
+		);
+		await screen.findByRole("dialog");
+		expect(text()).toHaveValue("Backend");
+		expect(
+			screen.queryByText("Failed to save description."),
+		).not.toBeInTheDocument();
 	});
 });

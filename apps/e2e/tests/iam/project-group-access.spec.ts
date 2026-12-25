@@ -341,6 +341,35 @@ test("The Team page tells the roles through the group apart", async ({
 	expect(await projectsOf(playwright, member.username)).toEqual([ONE, TWO]);
 });
 
+test("The description of a member of the group is edited from their menu", async ({
+	page,
+	request,
+	playwright,
+}) => {
+	const member = await createGroupMember(request, playwright, "MEMBER");
+	await signIn(page);
+	await page.goto(`${BASE_URL}/projects/${one}/team`);
+	const actions = memberRow(page, member.username).getByRole("button", {
+		name: "Member actions",
+	});
+	const dialog = page.getByRole("dialog", { name: "Edit description" });
+	const text = dialog.getByRole("textbox", { name: "Description" });
+	const openEditor = async () => {
+		await actions.click();
+		await page.getByRole("menuitem", { name: "Edit description" }).click();
+		await expect(dialog).toBeVisible();
+	};
+
+	await openEditor();
+	await text.fill("Looks after the mobile app");
+	await dialog.getByRole("button", { name: "Save" }).click();
+	await expect(dialog).toBeHidden();
+
+	await page.reload();
+	await openEditor();
+	await expect(text).toHaveValue("Looks after the mobile app");
+});
+
 test("Moving a project changes who has access, after a question", async ({
 	page,
 	request,

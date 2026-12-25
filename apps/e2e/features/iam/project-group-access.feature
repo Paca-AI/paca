@@ -36,6 +36,11 @@ Feature: Access through a project group
     When the administrator takes away the role in the project itself
     Then the member keeps the access through the group
 
+  Scenario: The description of a member of the group is edited from their menu
+    Given a member of the group
+    When the administrator edits their description from the member's menu on a project's Team page
+    Then the description is still there after a reload
+
   Scenario: Moving a project changes who has access, after a question
     Given a member of the group and a member of another group
     When the administrator moves a project from the first group to the second one
