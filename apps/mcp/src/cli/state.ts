@@ -10,12 +10,14 @@ export interface CliIO {
 	err(line: string): void;
 }
 
-/** Exit codes shared by pull and push. */
+/** Exit codes shared by every command. */
 export const EXIT = {
 	ok: 0,
 	error: 1,
 	conflict: 2,
 	unreachable: 3,
+	/** No API key, or one the server refused (401). Never a 403. */
+	notSignedIn: 4,
 } as const;
 
 export const TOO_OLD = "this Paca server is too old for pull/push";
@@ -23,11 +25,16 @@ export const TOO_OLD = "this Paca server is too old for pull/push";
 /** Thrown when the Paca server cannot be reached (exit 3). */
 export class UnreachableError extends Error {
 	constructor(cause: unknown) {
-		super(
-			`cannot reach the Paca server: ${cause instanceof Error ? (cause.cause instanceof Error ? cause.cause.message : cause.message) : String(cause)}`,
-		);
+		super(`cannot reach the Paca server: ${reason(cause)}`);
 		this.name = "UnreachableError";
 	}
+}
+
+function reason(err: unknown): string {
+	if (!(err instanceof Error)) return String(err);
+	if (err.cause instanceof Error) return reason(err.cause);
+	// A host with several addresses fails with an AggregateError: a code only.
+	return err.message || String((err as NodeJS.ErrnoException).code);
 }
 
 /** Runs one API call; a network failure (fetch could not connect) becomes

@@ -150,11 +150,14 @@ describe("runCli", () => {
 
 describe("index.ts dispatch", () => {
 	const argv = process.argv;
+	const { isTTY } = process.stdin;
 	beforeEach(() => {
 		vi.resetModules();
+		process.stdin.isTTY = false;
 	});
 	afterEach(() => {
 		process.argv = argv;
+		process.stdin.isTTY = isTTY;
 		process.exitCode = undefined;
 		vi.doUnmock("../../cli/index.js");
 		vi.doUnmock("../../server.js");

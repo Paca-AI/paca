@@ -39,9 +39,6 @@ refused a mirror file until a pull settles it), 3 server unreachable.
 
 Removing a mirrored file does not revoke copies already made of it.`;
 
-/** The commands `index.ts` hands to `runCli` instead of starting the server. */
-export const CLI_COMMANDS = ["pull", "push"] as const;
-
 export interface CliDeps {
 	pull?: (opts: PullOptions, client: PullClient, io: CliIO) => Promise<number>;
 	push?: (opts: PushOptions, client: PushClient, io: CliIO) => Promise<number>;

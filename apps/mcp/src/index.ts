@@ -1,56 +1,77 @@
 #!/usr/bin/env node
 
 import { createRequire } from "node:module";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { createServer } from "./server.js";
+import { helpAsFlag, route } from "./cli/route.js";
 import type { PacaConfig } from "./types/index.js";
 
 const require = createRequire(import.meta.url);
 
 /**
- * Main entry point for the Paca MCP server.
- * Initializes the API clients and starts the MCP server.
+ * Main entry point of the `paca` binary: starts the MCP server, or the command
+ * the arguments name. Each branch imports its own code, so that a command does
+ * not wait for the server's modules.
  */
 async function main() {
-	// `pull` and `push` are command-line tools, not the server.
-	const command = process.argv[2];
-	if (command === "pull" || command === "push") {
-		const { runCli } = await import("./cli/index.js");
-		const code = await runCli(process.argv.slice(2), process.env, {
-			out: (line) => console.log(line),
-			err: (line) => console.error(line),
-		});
-		// Not process.exit: it can drop output still waiting on a pipe.
-		process.exitCode = code;
-		return;
-	}
-	// Experimental and off by default: the remote (Streamable HTTP) mode,
-	// where each caller authenticates with their own API key. Dispatched
-	// before the PACA_API_KEY check below because it must not use one.
-	if (command === "serve-http") {
-		const { serveHttp } = await import("./http/server.js");
-		const server = await serveHttp();
-		console.error(`Paca MCP listening on ${JSON.stringify(server.address())}`);
-		for (const signal of ["SIGINT", "SIGTERM"] as const) {
-			process.once(signal, () => {
-				void server.shutdown().then(() => process.exit(0));
-			});
+	const args = helpAsFlag(process.argv.slice(2));
+	const target = route(args, process.stdin.isTTY === true);
+	switch (target.to) {
+		case "docs":
+			return runDocsCommand(args);
+		case "cli":
+			return runCommandLine(args);
+		case "serve-http":
+			return startHttpServer();
+		case "version": {
+			const { version } = require("../package.json") as { version: string };
+			console.log(version);
+			return;
 		}
-		return;
+		case "server":
+			if (target.warning) console.error(target.warning);
+			return startStdioServer();
 	}
-	if (process.argv.includes("--help") || process.argv.includes("-h")) {
-		const { USAGE } = await import("./cli/index.js");
-		console.log(USAGE);
-		return;
-	}
+}
 
-	// Handle --version flag
-	if (process.argv.includes("--version") || process.argv.includes("-v")) {
-		const { version } = require("../package.json") as { version: string };
-		console.log(version);
+/** `pull` and `push`. */
+async function runDocsCommand(args: string[]) {
+	// Their modules load the converter too; this way it stays quiet.
+	const { loadConverter } = await import("./api/markdown.js");
+	await loadConverter();
+	const { runCli } = await import("./cli/index.js");
+	const code = await runCli(args, process.env, {
+		out: (line) => console.log(line),
+		err: (line) => console.error(line),
+	});
+	// Not process.exit: it can drop output still waiting on a pipe.
+	process.exitCode = code;
+}
+
+async function runCommandLine(args: string[]) {
+	// `paca task list | head` closes the pipe early; that is not a failure.
+	process.stdout.on("error", (err: NodeJS.ErrnoException) => {
+		if (err.code !== "EPIPE") throw err;
 		process.exit(0);
-	}
+	});
+	const { runPaca } = await import("./cli/main.js");
+	process.exitCode = await runPaca(args, process);
+}
 
+/** Experimental and off by default: the remote (Streamable HTTP) mode, where
+ *  each caller authenticates with their own API key. It must not use a
+ *  PACA_API_KEY of its own. */
+async function startHttpServer() {
+	const { serveHttp } = await import("./http/server.js");
+	const server = await serveHttp();
+	console.error(`Paca MCP listening on ${JSON.stringify(server.address())}`);
+	for (const signal of ["SIGINT", "SIGTERM"] as const) {
+		process.once(signal, () => {
+			void server.shutdown().then(() => process.exit(0));
+		});
+	}
+}
+
+/** The MCP server on stdin and stdout, configured by the environment only. */
+async function startStdioServer() {
 	// Get configuration from environment variables
 	const apiKey = process.env.PACA_API_KEY;
 	const baseURL = process.env.PACA_API_URL || "http://localhost:8080";
@@ -98,6 +119,11 @@ async function main() {
 		conversationId,
 		repoPluginIds,
 	};
+
+	const { StdioServerTransport } = await import(
+		"@modelcontextprotocol/sdk/server/stdio.js"
+	);
+	const { createServer } = await import("./server.js");
 
 	// Create and configure MCP server (loads plugin modules asynchronously)
 	const server = await createServer(config);

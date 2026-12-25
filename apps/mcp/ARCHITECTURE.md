@@ -52,6 +52,8 @@
 ### Entry Layer (`index.ts`)
 - **Purpose**: Application bootstrap
 - **Responsibilities**:
+  - Let `cli/route.ts` decide what the arguments start: the MCP server or a command. MCP clients run the bare binary, so without arguments it is the server unless stdin is a terminal
+  - Import only the code of what it starts, so a command does not wait for the server's modules
   - Load environment variables
   - Validate configuration
   - Initialize server (awaits plugin loading)
