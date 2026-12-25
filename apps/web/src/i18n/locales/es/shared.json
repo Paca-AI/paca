@@ -212,8 +212,13 @@
 				"nameInvalid": "El nombre del proyecto está vacío o no es válido.",
 				"prefixTaken": "Otro proyecto ya utiliza este prefijo.",
 				"prefixInvalid": "El prefijo debe tener entre 1 y 10 letras mayúsculas/dígitos (p. ej. PACA).",
-				"generic": "Algo salió mal. Inténtalo de nuevo."
-			}
+				"generic": "Algo salió mal. Inténtalo de nuevo.",
+				"groupNotFound": "Este grupo ya no existe. Elige otro."
+			},
+			"groupLabel": "Grupo de proyectos",
+			"noGroup": "Sin grupo",
+			"chooseGroup": "Elige un grupo",
+			"groupRequired": "Solo puedes crear proyectos dentro de un grupo."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Un plugin necesita actualizarse",

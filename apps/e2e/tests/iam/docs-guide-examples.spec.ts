@@ -45,10 +45,16 @@ import {
 	postGlobalRole,
 	postProjectRole,
 	postTask,
+	projectActions,
 	putMemberRoles,
 	putUserRoles,
 	sprintViewIds,
 } from "../helpers/iam";
+import {
+	cleanupProjectGroupsByPrefix,
+	createProjectGroup,
+	createProjectInGroup,
+} from "../helpers/project-groups";
 
 const PREFIX = "E2E_IAMDOCS_";
 const RUN_ID = newRunId();
@@ -101,6 +107,7 @@ function example(
 
 async function cleanup(request: APIRequestContext) {
 	await cleanupProjectsByPrefix(request, PREFIX);
+	await cleanupProjectGroupsByPrefix(request, PREFIX);
 	await cleanupUsersByPrefix(request, PREFIX);
 	await cleanupGlobalRolesByPrefix(request, PREFIX);
 }
@@ -596,6 +603,51 @@ test.describe('"Restrict an agent"', () => {
 });
 
 // ─── roles:assign examples ───────────────────────────────────────────────────
+
+test.describe('"Let someone lead one project group"', () => {
+	test("The lead manages that group and creates projects in it, but gets nothing on another group", async ({
+		request,
+		playwright,
+	}) => {
+		const led = await createProjectGroup(request, name("LED"));
+		const other = await createProjectGroup(request, name("OTHER"));
+		const existing = await createProjectInGroup(request, name("EXISTING"), led);
+		const role = await createGlobalRole(
+			request,
+			name("GROUP_LEAD"),
+			example("Let someone lead one project group", 0, { GROUP_ID: led }),
+		);
+		const lead = name("LEAD_OF_GROUP");
+		await createUserWithPassword(request, playwright, {
+			username: lead,
+			fullName: lead,
+			roles: [role.name],
+		});
+
+		await asUser(playwright, lead, async (api) => {
+			const groupUrl = (id: string) => `${API_URL}/project-groups/${id}`;
+			const rename = { data: { name: name("RENAMED") } };
+			expect((await api.patch(groupUrl(led), rename)).status()).toBe(200);
+			const created = await createProjectInGroup(api, name("NEW"), led);
+			expect(await projectActions(api, created)).toContain("roles:assign");
+
+			expect((await api.get(`${API_URL}/projects/${existing}`)).status()).toBe(
+				403,
+			);
+			expect((await api.patch(groupUrl(other), rename)).status()).toBe(403);
+			expect(
+				(await api.post(`${API_URL}/project-groups`, rename)).status(),
+			).toBe(403);
+			for (const project_group_id of [other, undefined]) {
+				const refused = await api.post(`${API_URL}/projects`, {
+					data: { name: name("REFUSED"), project_group_id },
+				});
+				expect(refused.status()).toBe(403);
+			}
+			expect((await api.delete(groupUrl(led))).status()).toBe(204);
+		});
+	});
+});
 
 test.describe('"Let project leads assign only Editor and Viewer"', () => {
 	test("The lead assigns Editor and Viewer; Admin, in either direction, is refused with 403", async ({

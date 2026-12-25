@@ -40,7 +40,9 @@
 		"yourProjects": "Saját projektek",
 		"noProjectsYet": "Még nincs projekt",
 		"newProject": "Új projekt",
-		"loadingMore": "További elemek betöltése…"
+		"loadingMore": "További elemek betöltése…",
+		"starred": "Csillagozott",
+		"recent": "Legutóbbiak"
 	},
 	"interactions": {
 		"title": "Interakciók",

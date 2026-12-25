@@ -43,6 +43,19 @@ func (s *Service) record(ctx context.Context, projectID uuid.UUID, entity events
 	})
 }
 
+// GroupChangedEntry is the activity entry of a project that was put into a
+// project group or taken out of one. It names no group: whoever reads the log may
+// not be allowed to see it, and the entry outlives the next move.
+func GroupChangedEntry(projectID uuid.UUID, name string) activitysvc.Entry {
+	return activitysvc.Entry{
+		ProjectID:  projectID,
+		EntityType: events.EntityProject,
+		EntityID:   projectID,
+		Topic:      TopicProjectUpdated,
+		Payload:    map[string]any{"name": name, "changes": []string{"project_group"}},
+	}
+}
+
 // memberPayload carries the member's display name so the entry still reads
 // correctly after the member is removed.
 func memberPayload(m *projectdom.ProjectMember) map[string]any {

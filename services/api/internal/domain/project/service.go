@@ -15,6 +15,8 @@ type CreateProjectInput struct {
 	TaskIDPrefix string
 	Settings     map[string]any
 	CreatedBy    *uuid.UUID
+	// ProjectGroupID is the group to create the project in, if any.
+	ProjectGroupID *uuid.UUID
 }
 
 // UpdateProjectInput carries mutable project fields.
@@ -37,9 +39,15 @@ type ProjectService interface {
 	List(ctx context.Context, page, pageSize int) ([]*Project, int64, error)
 	// ListAccessible returns only the projects the given user is a member of.
 	ListAccessible(ctx context.Context, accountID uuid.UUID, page, pageSize int) ([]*Project, int64, error)
+	// ListByGroup is List, or ListAccessible when accountID is set, ordered by
+	// group name and then project name. Projects without a group come last.
+	ListByGroup(ctx context.Context, accountID *uuid.UUID, page, pageSize int) ([]*Project, int64, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*Project, error)
 	Create(ctx context.Context, in CreateProjectInput) (*Project, error)
 	Update(ctx context.Context, id uuid.UUID, in UpdateProjectInput) (*Project, error)
+	// MoveToGroup puts the project into a group, or takes it out of its group
+	// when groupID is nil.
+	MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*Project, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 
 	// InitiateAvatarUpload starts an avatar upload for the project and

@@ -40,7 +40,9 @@
 		"yourProjects": "내 프로젝트",
 		"noProjectsYet": "아직 프로젝트가 없습니다",
 		"newProject": "새 프로젝트",
-		"loadingMore": "불러오는 중…"
+		"loadingMore": "불러오는 중…",
+		"starred": "별표 표시",
+		"recent": "최근"
 	},
 	"interactions": {
 		"title": "인터랙션",

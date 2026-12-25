@@ -138,6 +138,11 @@ const (
 	// CodeInitiativeDatesInvalid indicates a start date after the target date.
 	CodeInitiativeDatesInvalid Code = "INITIATIVE_DATES_INVALID"
 
+	// CodeProjectGroupNotFound indicates the requested project group does not exist.
+	CodeProjectGroupNotFound Code = "PROJECT_GROUP_NOT_FOUND"
+	// CodeProjectGroupNameInvalid indicates an empty or too long project group name.
+	CodeProjectGroupNameInvalid Code = "PROJECT_GROUP_NAME_INVALID"
+
 	// CodeTaskNotFound indicates the requested task does not exist.
 	CodeTaskNotFound Code = "TASK_NOT_FOUND"
 	// CodeTaskTitleInvalid indicates an empty or invalid task title.

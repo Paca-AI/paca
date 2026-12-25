@@ -3356,5 +3356,54 @@
 		"comment": "A hozzászóláshoz projekttagság kell. A munkaterületi szereped lehetővé teszi, hogy lásd a projektet, de egy munkaterület-szintű szerep, a szuperadminisztrátor teljes hozzáférését is beleértve, nem tesz taggá.",
 		"openTeam": "Add hozzá magad a Csapat oldalon",
 		"askAdmin": "Kérd meg a projekt egyik adminisztrátorát, hogy adjon hozzá a projekthez."
+	},
+	"projectGroups": {
+		"title": "Projektek",
+		"subtitle": "Az összes projekt, amelyhez hozzáférése van",
+		"newGroup": "Új csoport",
+		"newProject": "Új projekt",
+		"starred": "Csillagozott",
+		"allProjects": "Összes projekt",
+		"noGroup": "Csoport nélkül",
+		"loadError": "Nem sikerült betölteni a projekteket.",
+		"retry": "Újra",
+		"empty": "Még nincs projekt",
+		"emptyHintCreate": "Kezdésként hozza létre az első projektjét.",
+		"emptyHintAsk": "A projektek itt jelennek meg, amint valaki hozzáadja Önt hozzájuk.",
+		"emptyGroup": "Ebben a csoportban nincs olyan projekt, amelyet megnyithat.",
+		"emptyGroupHint": "Ebben a csoportban még nincs projekt. Hozzon létre egyet, vagy helyezzen át ide egy projektet a menüjéből.",
+		"groupActions": "{{name}} csoport műveletei",
+		"rename": "Átnevezés",
+		"delete": "Törlés",
+		"cancel": "Mégse",
+		"nameLabel": "Csoport neve",
+		"namePlaceholder": "pl. Mobilalkalmazások",
+		"createDialog": {
+			"title": "Új projektcsoport",
+			"description": "Tartsa együtt az összetartozó projekteket, például egy ügyfél vagy egy termék projektjeit.",
+			"submit": "Csoport létrehozása"
+		},
+		"renameDialog": {
+			"title": "Projektcsoport átnevezése",
+			"description": "Mindenki az új nevet fogja látni, aki látja a csoportot.",
+			"submit": "Átnevezés"
+		},
+		"deleteDialog": {
+			"title": "Törli a projektcsoportot?",
+			"description": "A(z) „{{name}}” csoport törlődik. A projektjei megmaradnak, csak a csoportjukat veszítik el, azok is, amelyeket Ön nem lát.",
+			"submit": "Csoport törlése"
+		},
+		"card": {
+			"star": "{{name}} csillagozása",
+			"moreActions": "További műveletek: {{name}}",
+			"openTasks_one": "<n>{{count}}</n> nyitott feladat",
+			"openTasks_other": "<n>{{count}}</n> nyitott feladat"
+		},
+		"move": {
+			"label": "Áthelyezés csoportba",
+			"failed": "Nem sikerült áthelyezni a projektet",
+			"forbidden": "Ehhez jogosultság kell a projekt összes szerepkörének kiosztásához, valamint projektek létrehozásához a csoportban.",
+			"notAllowed": "Ezt a projektet nem helyezheti át. Ehhez a szerkesztéséhez és a szerepköreinek kiosztásához is jogosultság kell."
+		}
 	}
 }

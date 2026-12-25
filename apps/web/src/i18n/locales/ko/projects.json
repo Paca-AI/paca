@@ -3354,5 +3354,54 @@
 		"comment": "댓글을 달려면 프로젝트 구성원이어야 합니다. 워크스페이스 역할로 프로젝트를 볼 수는 있지만, 슈퍼 관리자의 전체 액세스를 포함한 워크스페이스 전체 역할은 구성원 자격을 주지 않습니다.",
 		"openTeam": "팀 페이지에서 본인을 추가하세요",
 		"askAdmin": "프로젝트 관리자에게 프로젝트에 추가해 달라고 요청하세요."
+	},
+	"projectGroups": {
+		"title": "프로젝트",
+		"subtitle": "접근할 수 있는 모든 프로젝트",
+		"newGroup": "새 그룹",
+		"newProject": "새 프로젝트",
+		"starred": "별표 표시",
+		"allProjects": "모든 프로젝트",
+		"noGroup": "그룹 없음",
+		"loadError": "프로젝트를 불러오지 못했습니다.",
+		"retry": "다시 시도",
+		"empty": "아직 프로젝트가 없습니다",
+		"emptyHintCreate": "첫 프로젝트를 만들어 시작하세요.",
+		"emptyHintAsk": "누군가 프로젝트에 추가하면 여기에 표시됩니다.",
+		"emptyGroup": "이 그룹에는 열 수 있는 프로젝트가 없습니다.",
+		"emptyGroupHint": "이 그룹에는 아직 프로젝트가 없습니다. 새로 만들거나 프로젝트 메뉴에서 이곳으로 이동하세요.",
+		"groupActions": "{{name}} 그룹 작업",
+		"rename": "이름 바꾸기",
+		"delete": "삭제",
+		"cancel": "취소",
+		"nameLabel": "그룹 이름",
+		"namePlaceholder": "예: 모바일 앱",
+		"createDialog": {
+			"title": "새 프로젝트 그룹",
+			"description": "같은 고객이나 제품처럼 서로 관련된 프로젝트를 한데 모읍니다.",
+			"submit": "그룹 만들기"
+		},
+		"renameDialog": {
+			"title": "프로젝트 그룹 이름 바꾸기",
+			"description": "이 그룹을 볼 수 있는 모든 사람에게 새 이름이 표시됩니다.",
+			"submit": "이름 바꾸기"
+		},
+		"deleteDialog": {
+			"title": "프로젝트 그룹을 삭제할까요?",
+			"description": "\"{{name}}\"이(가) 삭제됩니다. 볼 수 없는 프로젝트를 포함해 모든 프로젝트는 유지되고 그룹만 해제됩니다.",
+			"submit": "그룹 삭제"
+		},
+		"card": {
+			"star": "{{name}} 별표 표시",
+			"moreActions": "{{name}}에 대한 추가 작업",
+			"openTasks_one": "열린 작업 <n>{{count}}</n>개",
+			"openTasks_other": "열린 작업 <n>{{count}}</n>개"
+		},
+		"move": {
+			"label": "그룹으로 이동",
+			"failed": "프로젝트를 이동하지 못했습니다",
+			"forbidden": "이 프로젝트의 모든 역할을 할당하고 그룹에 프로젝트를 만들 수 있는 권한이 필요합니다.",
+			"notAllowed": "이 프로젝트를 이동할 수 없습니다. 프로젝트를 편집하고 역할을 할당할 수 있는 권한이 필요합니다."
+		}
 	}
 }

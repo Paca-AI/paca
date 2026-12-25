@@ -75,6 +75,7 @@ export interface Project {
 	settings: Record<string, unknown>;
 	created_by?: string;
 	created_at: string;
+	project_group_id?: string | null;
 }
 
 export interface ProjectListResult {
@@ -88,12 +89,20 @@ export interface CreateProjectInput {
 	name: string;
 	description?: string;
 	task_id_prefix?: string;
+	project_group_id?: string;
 }
 
 export interface UpdateProjectInput {
 	name?: string;
 	description?: string;
 	task_id_prefix?: string;
+}
+
+export interface ProjectGroup {
+	id: string;
+	name: string;
+	project_count: number;
+	actions: string[];
 }
 
 // ==================== Initiative ====================

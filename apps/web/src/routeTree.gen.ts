@@ -18,6 +18,7 @@ import { Route as LoginMfaRouteImport } from './routes/login/mfa'
 import { Route as AuthenticatedConversationsRouteImport } from './routes/_authenticated/conversations'
 import { Route as AuthenticatedTaskKeyRouteImport } from './routes/_authenticated/$taskKey'
 import { Route as AuthenticatedAccountRouteRouteImport } from './routes/_authenticated/account/route'
+import { Route as AuthenticatedProjectsIndexRouteImport } from './routes/_authenticated/projects/index'
 import { Route as AuthenticatedMyWorkIndexRouteImport } from './routes/_authenticated/my-work/index'
 import { Route as AuthenticatedInitiativesIndexRouteImport } from './routes/_authenticated/initiatives/index'
 import { Route as AuthenticatedHomeIndexRouteImport } from './routes/_authenticated/home/index'
@@ -119,6 +120,12 @@ const AuthenticatedAccountRouteRoute =
   AuthenticatedAccountRouteRouteImport.update({
     id: '/account',
     path: '/account',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedProjectsIndexRoute =
+  AuthenticatedProjectsIndexRouteImport.update({
+    id: '/projects/',
+    path: '/projects/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedMyWorkIndexRoute =
@@ -490,6 +497,7 @@ export interface FileRoutesByFullPath {
   '/home/': typeof AuthenticatedHomeIndexRoute
   '/initiatives/': typeof AuthenticatedInitiativesIndexRoute
   '/my-work/': typeof AuthenticatedMyWorkIndexRoute
+  '/projects/': typeof AuthenticatedProjectsIndexRoute
   '/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
   '/projects/$projectId/conversations': typeof AuthenticatedProjectsProjectIdConversationsRouteWithChildren
@@ -553,6 +561,7 @@ export interface FileRoutesByTo {
   '/home': typeof AuthenticatedHomeIndexRoute
   '/initiatives': typeof AuthenticatedInitiativesIndexRoute
   '/my-work': typeof AuthenticatedMyWorkIndexRoute
+  '/projects': typeof AuthenticatedProjectsIndexRoute
   '/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
   '/admin/agents': typeof AuthenticatedAdminAgentsIndexRoute
@@ -620,6 +629,7 @@ export interface FileRoutesById {
   '/_authenticated/home/': typeof AuthenticatedHomeIndexRoute
   '/_authenticated/initiatives/': typeof AuthenticatedInitiativesIndexRoute
   '/_authenticated/my-work/': typeof AuthenticatedMyWorkIndexRoute
+  '/_authenticated/projects/': typeof AuthenticatedProjectsIndexRoute
   '/_authenticated/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/_authenticated/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
   '/_authenticated/projects/$projectId/conversations': typeof AuthenticatedProjectsProjectIdConversationsRouteWithChildren
@@ -688,6 +698,7 @@ export interface FileRouteTypes {
     | '/home/'
     | '/initiatives/'
     | '/my-work/'
+    | '/projects/'
     | '/git/setup/callback'
     | '/plugin-pages/$pluginId/$slug'
     | '/projects/$projectId/conversations'
@@ -751,6 +762,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/initiatives'
     | '/my-work'
+    | '/projects'
     | '/git/setup/callback'
     | '/plugin-pages/$pluginId/$slug'
     | '/admin/agents'
@@ -817,6 +829,7 @@ export interface FileRouteTypes {
     | '/_authenticated/home/'
     | '/_authenticated/initiatives/'
     | '/_authenticated/my-work/'
+    | '/_authenticated/projects/'
     | '/_authenticated/git/setup/callback'
     | '/_authenticated/plugin-pages/$pluginId/$slug'
     | '/_authenticated/projects/$projectId/conversations'
@@ -931,6 +944,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AuthenticatedAccountRouteRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/projects/': {
+      id: '/_authenticated/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof AuthenticatedProjectsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/my-work/': {
@@ -1487,6 +1507,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedHomeIndexRoute: typeof AuthenticatedHomeIndexRoute
   AuthenticatedInitiativesIndexRoute: typeof AuthenticatedInitiativesIndexRoute
   AuthenticatedMyWorkIndexRoute: typeof AuthenticatedMyWorkIndexRoute
+  AuthenticatedProjectsIndexRoute: typeof AuthenticatedProjectsIndexRoute
   AuthenticatedGitSetupCallbackRoute: typeof AuthenticatedGitSetupCallbackRoute
   AuthenticatedPluginPagesPluginIdSlugRoute: typeof AuthenticatedPluginPagesPluginIdSlugRoute
   AuthenticatedAdminAgentsIndexRoute: typeof AuthenticatedAdminAgentsIndexRoute
@@ -1517,6 +1538,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedHomeIndexRoute: AuthenticatedHomeIndexRoute,
   AuthenticatedInitiativesIndexRoute: AuthenticatedInitiativesIndexRoute,
   AuthenticatedMyWorkIndexRoute: AuthenticatedMyWorkIndexRoute,
+  AuthenticatedProjectsIndexRoute: AuthenticatedProjectsIndexRoute,
   AuthenticatedGitSetupCallbackRoute: AuthenticatedGitSetupCallbackRoute,
   AuthenticatedPluginPagesPluginIdSlugRoute:
     AuthenticatedPluginPagesPluginIdSlugRoute,

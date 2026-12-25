@@ -19,6 +19,10 @@ export interface Project {
 	jev_model: string;
 	avatar_url?: string | null;
 	avatar_thumb_url?: string | null;
+	/** The project group it is in. The name comes from GET /project-groups. */
+	project_group_id?: string | null;
+	/** Only in answers asked for with `include=open_task_count`. */
+	open_task_count?: number;
 	created_by?: string;
 	created_at: string;
 }
@@ -36,6 +40,13 @@ export interface ProjectListResult {
 	total: number;
 	page: number;
 	page_size: number;
+}
+
+/** The caller's own shortcuts, from GET /users/me/project-shortlist. */
+export interface ProjectShortlist {
+	starred: Project[];
+	/** The last few opened, without the starred ones. */
+	recent: Project[];
 }
 
 export interface WorkspaceStats {
@@ -90,10 +101,11 @@ export interface ProjectMember {
 export async function listProjects(
 	page = 1,
 	pageSize = 50,
+	options: { sort?: "group"; include?: "open_task_count" } = {},
 ): Promise<ProjectListResult> {
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<ProjectListResult>
-	>("/projects", { params: { page, page_size: pageSize } });
+	>("/projects", { params: { page, page_size: pageSize, ...options } });
 	return data.data;
 }
 
@@ -122,6 +134,7 @@ export async function createProject(payload: {
 	name: string;
 	description?: string;
 	task_id_prefix?: string;
+	project_group_id?: string;
 }): Promise<Project> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Project>>(
 		"/projects",
@@ -148,6 +161,39 @@ export async function updateProject(
 
 export async function deleteProject(projectId: string): Promise<void> {
 	await apiClient.instance.delete(`/projects/${projectId}`);
+}
+
+/** Moves the project into a project group, or out of any with null. */
+export async function moveProjectToGroup(
+	projectId: string,
+	groupId: string | null,
+): Promise<Project> {
+	const { data } = await apiClient.instance.put<SuccessEnvelope<Project>>(
+		`/projects/${projectId}/group`,
+		{ project_group_id: groupId },
+	);
+	return data.data;
+}
+
+export async function setProjectStarred(
+	projectId: string,
+	starred: boolean,
+): Promise<void> {
+	await apiClient.instance.put(`/projects/${projectId}/star`, { starred });
+}
+
+/** Records that the caller opened the project, for the "recent" shortlist. */
+export async function markProjectOpened(projectId: string): Promise<void> {
+	await apiClient.instance.put(`/projects/${projectId}/opened`);
+}
+
+export async function getProjectShortlist(
+	options: { include?: "open_task_count" } = {},
+): Promise<ProjectShortlist> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<ProjectShortlist>
+	>("/users/me/project-shortlist", { params: options });
+	return data.data;
 }
 
 /** Sets this project's Jev credentials/host/model. Each field is
@@ -582,6 +628,33 @@ export const projectsLookupInfiniteQueryOptions = () =>
 		initialPageParam: 1,
 		getNextPageParam: getNextProjectsPageParam,
 	});
+
+/** The Projects page's list: the server puts projects of one group next to
+ *  each other, in the order of GET /project-groups, and those without a group
+ *  last. */
+export const projectsByGroupInfiniteQueryOptions = () =>
+	infiniteQueryOptions({
+		queryKey: ["projects", "all", "by-group"],
+		queryFn: ({ pageParam }: { pageParam: number }) =>
+			listProjects(pageParam, PROJECTS_PAGE_SIZE, {
+				sort: "group",
+				include: "open_task_count",
+			}),
+		initialPageParam: 1,
+		getNextPageParam: getNextProjectsPageParam,
+	});
+
+export const projectShortlistQueryOptions = queryOptions({
+	queryKey: ["projects", "all", "shortlist"],
+	queryFn: () => getProjectShortlist(),
+});
+
+/** The shortlist for project cards, which show the open task count. Keyed
+ *  under the plain one, so that one refresh covers both. */
+export const projectShortlistCardsQueryOptions = queryOptions({
+	queryKey: [...projectShortlistQueryOptions.queryKey, "cards"],
+	queryFn: () => getProjectShortlist({ include: "open_task_count" }),
+});
 
 export const workspaceStatsQueryOptions = () =>
 	queryOptions({

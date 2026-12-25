@@ -1,3 +1,4 @@
+import { actionDomain, matchAction } from "./actions";
 import type { Policy, RoleScope, Statement } from "./types";
 
 export const POLICY_VERSION = "2026-10-01";
@@ -22,6 +23,11 @@ export const PLATFORM_RESOURCES = [
  *  "project/*" covers the project and everything in it. */
 export const PROJECT_RESOURCES = ["project/*"] as const;
 
+/** The checkbox for `projects:create` on every project group. The same action on
+ *  "project" is a checkbox of its own, so this one is named after its resource;
+ *  the name never gets into a policy. */
+export const CREATE_PROJECTS_IN_GROUPS = "project_group/projects:create";
+
 /** The platform roots a built-in workspace action is checked on, by domain
  *  (mirrors the server's iam.PlatformRootFor). */
 const PLATFORM_ROOTS: Record<string, readonly string[]> = {
@@ -35,6 +41,8 @@ const PLATFORM_ROOTS: Record<string, readonly string[]> = {
 	agents: ["agent", "agent/*"],
 	conversations: ["agent", "agent/*"],
 	projects: ["project"],
+	project_groups: ["project_group", "project_group/*"],
+	[actionDomain(CREATE_PROJECTS_IN_GROUPS)]: ["project_group/*"],
 	"git.identities": ["git_identity/*"],
 	files: ["file/*"],
 	initiatives: ["initiative/*"],
@@ -43,9 +51,7 @@ const PLATFORM_ROOTS: Record<string, readonly string[]> = {
 /** Where a workspace-wide check of one action lands: its platform root, or
  *  for a plugin's own action (no root) the plugin resources. */
 function platformRootsOf(action: string): readonly string[] {
-	const i = action.indexOf(":");
-	const domain = i === -1 ? action : action.slice(0, i);
-	return PLATFORM_ROOTS[domain] ?? ["plugin/*"];
+	return PLATFORM_ROOTS[actionDomain(action)] ?? ["plugin/*"];
 }
 
 /** The resources a set of platform actions is checked on, in the canonical
@@ -59,6 +65,14 @@ function platformResourcesOf(actions: readonly string[]): string[] {
 	];
 }
 
+/** The action a checkbox stands for. As the only one of its domain,
+ *  CREATE_PROJECTS_IN_GROUPS may come as that domain's wildcard. */
+function policyAction(checked: string): string {
+	return checked !== "*" && matchAction(checked, CREATE_PROJECTS_IN_GROUPS)
+		? "projects:create"
+		: checked;
+}
+
 function resourcesFor(
 	scope: RoleScope,
 	actions: readonly string[],
@@ -66,9 +80,7 @@ function resourcesFor(
 ): string[] {
 	if (scope === "platform") {
 		// Full access to everything, including resources outside the roots.
-		return actions.length === 1 && actions[0] === "*"
-			? ["*"]
-			: platformResourcesOf(actions);
+		return actions.includes("*") ? ["*"] : platformResourcesOf(actions);
 	}
 	// A project's own role only ever names its own project, which the API
 	// enforces. Without a project (a template) it is "project/*".
@@ -101,7 +113,7 @@ export function actionsToPolicy(
 		version: POLICY_VERSION,
 		statements: [...groups.values()].map((acts) => ({
 			effect: "Allow" as const,
-			actions: acts,
+			actions: acts.map(policyAction),
 			resources: resourcesFor(scope, acts, projectId),
 		})),
 	};
@@ -142,10 +154,13 @@ function resourcesAreCanonical(
 ): boolean {
 	if (scope === "platform") {
 		// The resources the actions are checked on, or the full set of roots
-		// the checkboxes used to write for every platform action.
+		// the checkboxes used to write for every platform action. The latter
+		// only stands for a checkbox whose own roots are all in it: saving any
+		// other one would grant more than the policy did.
 		return (
 			sameSet(resources, resourcesFor(scope, actions)) ||
-			sameSet(resources, PLATFORM_RESOURCES)
+			(sameSet(resources, PLATFORM_RESOURCES) &&
+				resourcesFor(scope, actions).every((r) => resources.includes(r)))
 		);
 	}
 	if (resources.length === 0) return false;
@@ -184,7 +199,17 @@ export function policyToActions(
 			return { ok: false, reason: "The role has conditions." };
 		}
 		const acts = st.actions ?? [];
-		if (!resourcesAreCanonical(scope, acts, st.resources ?? [], projectId)) {
+		let resources = st.resources ?? [];
+		if (
+			scope === "platform" &&
+			sameSet(acts, ["projects:create"]) &&
+			resources.includes("project_group/*")
+		) {
+			actions.add(CREATE_PROJECTS_IN_GROUPS);
+			resources = resources.filter((r) => r !== "project_group/*");
+			if (resources.length === 0) continue;
+		}
+		if (!resourcesAreCanonical(scope, acts, resources, projectId)) {
 			return {
 				ok: false,
 				reason: "The role applies to specific resources.",

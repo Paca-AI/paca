@@ -3,6 +3,7 @@ package iam
 import (
 	"context"
 	"fmt"
+	"slices"
 )
 
 // Controls reports whether caller may do something that lets them act as the
@@ -44,6 +45,22 @@ func (a *Authorizer) HoldsOrMayAssign(ctx context.Context, caller Principal, gra
 		return false, fmt.Errorf("iam: list grants: %w", err)
 	}
 	return a.coversAll(ctx, caller, own, []Grant{grant})
+}
+
+// AuthorizeAll reports whether caller may do action on every resource matching
+// resourcePattern, such as "project/<id>/role/*", where Authorize answers for
+// one resource. One role has to allow all of it: a conditional Allow does not
+// count, and any Deny in that role that touches the pattern refuses. An error
+// means the answer is unknown: deny.
+func (a *Authorizer) AuthorizeAll(ctx context.Context, caller Principal, action Action, resourcePattern string) (bool, error) {
+	if !caller.valid() {
+		return false, nil
+	}
+	own, err := a.store.ListGrants(ctx, caller)
+	if err != nil {
+		return false, fmt.Errorf("iam: list grants: %w", err)
+	}
+	return slices.ContainsFunc(own, func(g Grant) bool { return roleCovers(g, string(action), resourcePattern) }), nil
 }
 
 // coversAll reports whether caller, whose grants are own, holds or may assign

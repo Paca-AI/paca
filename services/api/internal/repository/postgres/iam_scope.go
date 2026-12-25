@@ -78,6 +78,9 @@ var (
 	initiativeScopeColumns = scopeColumns{
 		"resource.id": {scalar: "i.id"},
 	}
+	projectGroupScopeColumns = scopeColumns{
+		"resource.id": {scalar: "g.id"},
+	}
 	sprintScopeColumns = scopeColumns{
 		"resource.id": {scalar: "sprints.id"},
 	}

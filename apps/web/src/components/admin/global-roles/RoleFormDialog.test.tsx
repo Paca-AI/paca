@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -14,7 +15,12 @@ vi.mock("@/lib/plugin-api", async () => {
 	};
 });
 
-import type { Role } from "@/lib/role-api";
+vi.mock("@/lib/role-api", async () => ({
+	...(await vi.importActual<typeof import("@/lib/role-api")>("@/lib/role-api")),
+	updateRole: vi.fn(),
+}));
+
+import { type Role, updateRole } from "@/lib/role-api";
 import { RoleFormDialog } from "./RoleFormDialog";
 
 function Wrapper({ children }: { children: ReactNode }) {
@@ -118,6 +124,43 @@ describe("workspace RoleFormDialog", () => {
 		expect(
 			screen.getByRole("switch", { name: "Use Global Chat" }),
 		).toBeChecked();
+	});
+
+	it("grants creating projects in groups apart from creating them elsewhere", async () => {
+		const update = vi.mocked(updateRole).mockResolvedValue({} as Role);
+		const user = userEvent.setup();
+		render(
+			<Wrapper>
+				<RoleFormDialog
+					open
+					onOpenChange={() => {}}
+					role={role(["project"], ["projects:create"])}
+				/>
+			</Wrapper>,
+		);
+		expect(
+			screen.getByRole("switch", { name: "Create Projects" }),
+		).toBeChecked();
+		const inGroups = screen.getByRole("switch", {
+			name: "Create projects in groups",
+		});
+		expect(inGroups).not.toBeChecked();
+
+		await user.click(inGroups);
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(update.mock.calls[0][1].policy.statements).toEqual([
+			{
+				effect: "Allow",
+				actions: ["projects:create"],
+				resources: ["project_group/*"],
+			},
+			{
+				effect: "Allow",
+				actions: ["projects:create"],
+				resources: ["project"],
+			},
+		]);
 	});
 
 	it("still opens a workspace role on the workspace permissions", () => {

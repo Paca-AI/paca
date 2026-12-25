@@ -3357,5 +3357,54 @@
 		"comment": "Para comentar, é preciso ser membro do projeto. Seu papel no espaço de trabalho permite ver o projeto, mas um papel de todo o espaço de trabalho, incluindo o acesso total do superadministrador, não torna você membro.",
 		"openTeam": "Adicione-se na página Equipe",
 		"askAdmin": "Peça a um administrador do projeto que adicione você."
+	},
+	"projectGroups": {
+		"title": "Projetos",
+		"subtitle": "Todos os projetos a que você tem acesso",
+		"newGroup": "Novo grupo",
+		"newProject": "Novo projeto",
+		"starred": "Com estrela",
+		"allProjects": "Todos os projetos",
+		"noGroup": "Sem grupo",
+		"loadError": "Não foi possível carregar os projetos.",
+		"retry": "Tentar novamente",
+		"empty": "Nenhum projeto ainda",
+		"emptyHintCreate": "Crie seu primeiro projeto para começar.",
+		"emptyHintAsk": "Os projetos aparecem aqui quando alguém adicionar você a eles.",
+		"emptyGroup": "Não há neste grupo nenhum projeto que você possa abrir.",
+		"emptyGroupHint": "Ainda não há projetos neste grupo. Crie um ou mova um projeto para cá pelo menu dele.",
+		"groupActions": "Ações do grupo {{name}}",
+		"rename": "Renomear",
+		"delete": "Excluir",
+		"cancel": "Cancelar",
+		"nameLabel": "Nome do grupo",
+		"namePlaceholder": "ex.: Aplicativos móveis",
+		"createDialog": {
+			"title": "Novo grupo de projetos",
+			"description": "Mantenha juntos os projetos relacionados, por exemplo os de um cliente ou de um produto.",
+			"submit": "Criar grupo"
+		},
+		"renameDialog": {
+			"title": "Renomear grupo de projetos",
+			"description": "Todos que veem o grupo verão o novo nome.",
+			"submit": "Renomear"
+		},
+		"deleteDialog": {
+			"title": "Excluir grupo de projetos?",
+			"description": "\"{{name}}\" será excluído. Os projetos dele são mantidos e só perdem o grupo, inclusive os que você não pode ver.",
+			"submit": "Excluir grupo"
+		},
+		"card": {
+			"star": "Marcar {{name}} com estrela",
+			"moreActions": "Mais ações para {{name}}",
+			"openTasks_one": "<n>{{count}}</n> tarefa aberta",
+			"openTasks_other": "<n>{{count}}</n> tarefas abertas"
+		},
+		"move": {
+			"label": "Mover para um grupo",
+			"failed": "Não foi possível mover o projeto",
+			"forbidden": "Você precisa de permissão para atribuir todas as funções deste projeto e para criar projetos no grupo.",
+			"notAllowed": "Você não pode mover este projeto. É preciso ter permissão para editá-lo e para atribuir as funções dele."
+		}
 	}
 }

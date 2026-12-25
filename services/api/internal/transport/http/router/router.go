@@ -41,11 +41,13 @@ type Deps struct {
 	Task    *handler.TaskHandler
 	// Initiative serves /initiatives and its links; optional.
 	Initiative *handler.InitiativeHandler
-	Sprint     *handler.SprintHandler
-	View       *handler.ViewHandler
-	Attachment *handler.AttachmentHandler
-	Document   *handler.DocumentHandler
-	DocFile    *handler.DocFileHandler
+	// ProjectGroup serves /project-groups; optional.
+	ProjectGroup *handler.ProjectGroupHandler
+	Sprint       *handler.SprintHandler
+	View         *handler.ViewHandler
+	Attachment   *handler.AttachmentHandler
+	Document     *handler.DocumentHandler
+	DocFile      *handler.DocFileHandler
 	// File serves the Drive-style file manager (/files and
 	// /projects/{projectId}/files); optional.
 	File         *handler.FileHandler
@@ -282,6 +284,7 @@ func New(deps Deps) http.Handler {
 					r.Get("/me", deps.User.GetMe)
 					r.Patch("/me", deps.User.UpdateMe)
 					r.Get("/me/global-permissions", deps.User.GetMyGlobalPermissions)
+					r.Get("/me/project-shortlist", deps.Project.GetMyProjectShortlist)
 					if deps.MFA != nil {
 						r.Group(func(r chi.Router) {
 							r.Use(httpmw.RequireJWTAuth())
@@ -545,7 +548,7 @@ func New(deps Deps) http.Handler {
 				r.Get("/projects/workspace-trend", deps.Project.GetWorkspaceTrend)
 				// Workspace-wide search; results are scoped in the handler.
 				r.Get("/search", deps.Project.Search)
-				r.With(require.Global(iam.ActionProjectsCreate)).Post("/projects", deps.Project.CreateProject)
+				r.With(require.ProjectCreate()).Post("/projects", deps.Project.CreateProject)
 				if deps.Task != nil {
 					r.With(require.TaskByKey(iam.ActionTasksRead)).Get("/tasks/by-key/{taskKey}", deps.Task.GetTaskByKey)
 				}
@@ -568,6 +571,19 @@ func New(deps Deps) http.Handler {
 					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
 					r.Use(httpmw.RequireFreshPassword())
 					mountInitiativeRoutes(r, require, deps.Initiative)
+				})
+			}
+
+			// Project groups: names that keep projects together. Which groups the
+			// list holds is decided in the handler (see openRouteGroups).
+			if deps.ProjectGroup != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					r.Get("/project-groups", deps.ProjectGroup.List)
+					r.With(require.Global(iam.ActionProjectGroupsWrite)).Post("/project-groups", deps.ProjectGroup.Create)
+					r.With(require.ProjectGroup(iam.ActionProjectGroupsWrite)).Patch("/project-groups/{groupId}", deps.ProjectGroup.Rename)
+					r.With(require.ProjectGroup(iam.ActionProjectGroupsWrite)).Delete("/project-groups/{groupId}", deps.ProjectGroup.Delete)
 				})
 			}
 
@@ -756,6 +772,10 @@ func New(deps Deps) http.Handler {
 				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Get("/", deps.Project.GetProject)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/", deps.Project.UpdateProject)
 				r.With(require.Project(iam.ActionProjectsDelete)).Delete("/", deps.Project.DeleteProject)
+				r.With(require.Project(iam.ActionProjectsWrite), require.ProjectMove()).Put("/group", deps.Project.MoveProject)
+				// The caller's own shortcuts: whoever may open the project may keep one.
+				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Put("/star", deps.Project.StarProject)
+				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Put("/opened", deps.Project.RecordProjectOpened)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/jev-config", deps.Project.UpdateJevConfig)
 				r.With(require.Project(iam.ActionProjectsWrite)).Post("/jev-config/test", deps.Project.TestJevConfig)
 

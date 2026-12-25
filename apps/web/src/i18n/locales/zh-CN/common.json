@@ -15,6 +15,7 @@
 			"added": "{{subject}}已添加",
 			"deleted": "{{subject}}已删除",
 			"renamed": "{{subject}}已重命名",
+			"moved": "{{subject}}已移动",
 			"removed": "{{subject}}已移除",
 			"started": "{{subject}}已启动",
 			"stopped": "{{subject}}已停止",
@@ -78,7 +79,8 @@
 				"memberRoles": "成员角色",
 				"memberDescription": "成员描述",
 				"generic": "项目",
-				"initiative": "举措"
+				"initiative": "举措",
+				"projectGroup": "项目群组"
 			}
 		},
 		"copyFailed": "无法复制到剪贴板",

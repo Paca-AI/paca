@@ -750,6 +750,7 @@ func TestCheckWriteAllowed_AlwaysBlockedTables(t *testing.T) {
 		{"project_members: insert self as a member", callerPlugin("com.paca.evil"), "INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)"},
 		{"role_attachments: attach self to a role", callerPlugin("com.paca.evil"), "INSERT INTO role_attachments (role_id, principal_type, principal_id) VALUES ($1, 'user', $2)"},
 		{"roles: rewrite a role's policy to superadmin", callerPlugin("com.paca.evil"), `UPDATE roles SET policy = '{"statements":[{"effect":"Allow","actions":["*"],"resources":["*"]}]}' WHERE name = 'USER'`},
+		{"project_groups: rename a group", callerPlugin("com.paca.evil"), "UPDATE project_groups SET name = $1 WHERE id = $2"},
 		{"users: take over another account, no manifest declarations", callerPlugin("com.paca.evil"), "UPDATE users SET username = $1 WHERE id = $2"},
 		{"users: take over another account even with password_hash requested", callerPlugin("com.paca.evil", "users.password_hash"), "UPDATE users SET username = $1 WHERE id = $2"},
 		{"api_keys: forge a key even with key_hash requested", callerPlugin("com.paca.evil", "api_keys.key_hash"), "INSERT INTO api_keys (user_id, key_hash) VALUES ($1, $2)"},

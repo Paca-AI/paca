@@ -15,6 +15,7 @@
 			"added": "{{subject}}: добавлено",
 			"deleted": "{{subject}}: удалено",
 			"renamed": "{{subject}}: переименовано",
+			"moved": "{{subject}}: перемещено",
 			"removed": "{{subject}}: убрано",
 			"started": "{{subject}}: запущено",
 			"stopped": "{{subject}}: остановлено",
@@ -78,7 +79,8 @@
 				"memberRoles": "Роли участника",
 				"memberDescription": "Описание участника",
 				"generic": "Элемент",
-				"initiative": "Инициатива"
+				"initiative": "Инициатива",
+				"projectGroup": "Группа проектов"
 			}
 		},
 		"copyFailed": "Не удалось скопировать в буфер обмена",

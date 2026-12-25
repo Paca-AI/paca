@@ -54,6 +54,7 @@ Form `domain:verb`. Wildcards: `*` (every action) and `domain:*` (every action o
 - planning and content: `sprints:read` `sprints:write` `views:read` `views:write` `docs:read` `docs:write` `docs:lock` `files:read` `files:write` `workflows:read` `workflows:write`
 - annotations: `annotations:read` `annotations:write` `annotations:resolve`
 - initiatives (workspace roles only): `initiatives:read` `initiatives:write` (on `initiative/*` or `initiative/<id>`; they show nothing of the linked work by themselves, which still needs `tasks:read` in its project)
+- project groups (workspace roles only): `project_groups:read` `project_groups:write` (on `project_group/*` or `project_group/<id>`; creating a project in a group needs `projects:create` on that group)
 - agents: `agents:read` `agents:write` `conversations:read` `conversations:write` (chats; on `agent/*` they mean chatting with global agents outside any project, which the built-in `USER` role allows)
 - environments: `environments:read` `environments:write` `environments:connect` (connect = interactive shell / SSH key, separate from configuring)
 - git: `git:read` `git:write` `git:approve` `git:merge` (linked repositories; read = list, read changes/issues/CI and read-only credentials; write = link/unlink, comment, review, open change requests and credentials that can push; approve and merge are separate so a role can review without satisfying a required review or landing code), `git.connections:manage` (project-level: create/delete the Git connections — GitHub Apps, access tokens — that only this project can use), `git.identities:manage` (workspace-level: create/delete the connections every project can use)
@@ -81,10 +82,11 @@ Slash-separated paths, no empty segments. A middle `*` matches exactly one segme
 | `project/*/environment/*` | Environments in every project |
 | `user/*` `service_account/*` `role/*` `agent/*` `plugin/*` | Platform users, service accounts, roles, global agents, plugins (`user/<id>` for one) |
 | `initiative/*`, `initiative/<id>` | Initiatives |
+| `project_group/*`, `project_group/<id>` | Project groups. They give nothing inside the projects of the group |
 | `settings`, `sso` | Workspace settings, SSO providers |
-| `project` | The project list itself (listing and creating projects) |
+| `project` | The project list itself (listing projects, creating them without a group) |
 
-Valid roots are only: `project` `user` `role` `plugin` `agent` `initiative` `settings` `sso` (or the bare `*`). Anything else is rejected.
+Valid roots are only: `project` `project_group` `user` `role` `plugin` `agent` `initiative` `settings` `sso` (or the bare `*`). Anything else is rejected.
 
 Gate rule: project-wide actions are first checked on the project (`project/<id>`) to let a request in, then on the specific thing (`project/<id>/task/<taskId>`). `project/<id>/*` covers both. When you limit access to part of a project (a sprint, a folder, one agent), ALSO add a statement giving the needed actions on exactly `project/<id>` (usually `projects:read`, plus the task/doc read actions the list screens need), as in the sprint example. Listing global chats and letting Auto mode pick an agent are checked on `agent/*`, so to allow only some global agents, allow `conversations:read` and `conversations:write` on `agent/*` and Deny the others by id in the same role. To keep someone out of global chat, none of their roles may allow it: replace `USER`, do not add a role. Naming an action on a platform resource (e.g. `projects:write` on `project`) does not open any project's contents; only `*` on `*` or statements on `project/...` reach inside projects.
 

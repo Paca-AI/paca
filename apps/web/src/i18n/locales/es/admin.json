@@ -346,6 +346,18 @@
 			"initiativesWrite": {
 				"label": "Gestionar iniciativas",
 				"description": "Crear, editar y eliminar iniciativas y vincularles trabajo"
+			},
+			"projectGroupsRead": {
+				"label": "Ver grupos de proyectos",
+				"description": "Ver todos los grupos de proyectos, incluidos los que no tienen ningún proyecto que puedas abrir"
+			},
+			"projectGroupsWrite": {
+				"label": "Gestionar grupos de proyectos",
+				"description": "Crear, renombrar y eliminar grupos de proyectos"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Crear proyectos en grupos",
+				"description": "Crear proyectos en cualquier grupo de proyectos y mover proyectos a él"
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +369,8 @@
 			"settings": "Configuración",
 			"serviceAccounts": "Cuentas de servicio",
 			"git": "Git",
-			"initiatives": "Iniciativas"
+			"initiatives": "Iniciativas",
+			"projectGroups": "Grupos de proyectos"
 		},
 		"defaultDialog": {
 			"title": "Establecer rol predeterminado",

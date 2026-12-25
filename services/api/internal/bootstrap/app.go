@@ -48,6 +48,7 @@ import (
 	oauthsvc "github.com/Paca-AI/api/internal/service/oauth"
 	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
+	projectgroupsvc "github.com/Paca-AI/api/internal/service/projectgroup"
 	pushsvc "github.com/Paca-AI/api/internal/service/push"
 	rolesvc "github.com/Paca-AI/api/internal/service/role"
 	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
@@ -722,6 +723,8 @@ func New(cfg *config.Config) (*App, error) {
 			handler.WithProjectStatsServices(taskService, userService),
 			handler.WithProjectsScoper(authorizer),
 			handler.WithProjectWorkspaceTrend(pgRepo.NewWorkspaceTrendRepository(db)),
+			handler.WithProjectOpenTaskCounts(taskRepo),
+			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
 			handler.WithProjectSearch(pgRepo.NewSearchRepository(db)),
 			handler.WithProjectAvatarService(attachmentService),
 			// projectService, the cached wrapper — not projectServiceBase.
@@ -740,6 +743,8 @@ func New(cfg *config.Config) (*App, error) {
 		),
 		Initiative: handler.NewInitiativeHandler(initiativesvc.New(pgRepo.NewInitiativeRepository(db))).
 			WithListScoper(authorizer),
+		ProjectGroup: handler.NewProjectGroupHandler(
+			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), projectService, activityRecorder), authorizer),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),
 			handler.WithTaskPublisher(publisher),

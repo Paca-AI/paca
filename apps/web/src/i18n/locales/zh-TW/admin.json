@@ -363,6 +363,18 @@
 			"initiativesWrite": {
 				"label": "管理倡議",
 				"description": "建立、編輯和刪除倡議，並為其連結工作"
+			},
+			"projectGroupsRead": {
+				"label": "查看專案群組",
+				"description": "查看所有專案群組，包括其中沒有您可開啟專案的群組"
+			},
+			"projectGroupsWrite": {
+				"label": "管理專案群組",
+				"description": "建立、重新命名和刪除專案群組"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "在群組中建立專案",
+				"description": "在任何專案群組中建立專案，並將專案移至其中"
 			}
 		},
 		"permissionGroups": {
@@ -374,7 +386,8 @@
 			"settings": "設定",
 			"serviceAccounts": "服務帳號",
 			"git": "Git",
-			"initiatives": "倡議"
+			"initiatives": "倡議",
+			"projectGroups": "專案群組"
 		},
 		"defaultDialog": {
 			"title": "設定預設角色",

@@ -253,6 +253,19 @@ func (s *Service) ListAccessible(ctx context.Context, accountID uuid.UUID, page,
 	return s.repo.ListAccessible(ctx, accountID, offset, pageSize)
 }
 
+// ListByGroup is List, or ListAccessible when accountID is set, ordered by group
+// name and then project name.
+func (s *Service) ListByGroup(ctx context.Context, accountID *uuid.UUID, page, pageSize int) ([]*projectdom.Project, int64, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+	return s.repo.ListByGroup(ctx, accountID, offset, pageSize)
+}
+
 // GetByID returns the project with the given ID.
 func (s *Service) GetByID(ctx context.Context, id uuid.UUID) (*projectdom.Project, error) {
 	return s.repo.FindByID(ctx, id)
@@ -283,13 +296,14 @@ func (s *Service) Create(ctx context.Context, in projectdom.CreateProjectInput) 
 
 	now := time.Now()
 	p := &projectdom.Project{
-		ID:           uuid.New(),
-		Name:         name,
-		Description:  strings.TrimSpace(in.Description),
-		TaskIDPrefix: prefix,
-		Settings:     cloneSettings(in.Settings),
-		CreatedBy:    in.CreatedBy,
-		CreatedAt:    now,
+		ID:             uuid.New(),
+		Name:           name,
+		Description:    strings.TrimSpace(in.Description),
+		TaskIDPrefix:   prefix,
+		Settings:       cloneSettings(in.Settings),
+		CreatedBy:      in.CreatedBy,
+		CreatedAt:      now,
+		ProjectGroupID: in.ProjectGroupID,
 	}
 
 	setup := projectdom.ProjectSetup{Creator: in.CreatedBy, CreatorRole: defaultroles.ProjectAdmin}
@@ -409,6 +423,25 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in projectdom.Update
 		"name":    p.Name,
 		"changes": projectChangedFields(in),
 	})
+	return p, nil
+}
+
+// MoveToGroup puts the project into a group, or takes it out of its group when
+// groupID is nil.
+func (s *Service) MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*projectdom.Project, error) {
+	moved, err := s.repo.MoveToGroup(ctx, id, groupID)
+	if err != nil {
+		return nil, err
+	}
+	// The move is stored; a request cancelled now must not lose its entry.
+	ctx = context.WithoutCancel(ctx)
+	p, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if moved {
+		s.activity.Record(ctx, GroupChangedEntry(p.ID, p.Name))
+	}
 	return p, nil
 }
 

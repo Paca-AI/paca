@@ -69,9 +69,9 @@ type sqlProbeReply struct {
 	} `json:"result"`
 }
 
-// newSQLProbe loads the fixture with a manifest that asks for no sensitive
-// field, and gives it a schema holding one table.
-func newSQLProbe(t *testing.T) *sqlProbe {
+// newSQLProbe loads the fixture with a manifest that asks for the given sensitive
+// fields, and gives it a schema holding one table.
+func newSQLProbe(t *testing.T, sensitiveFields ...string) *sqlProbe {
 	t.Helper()
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	probe := &sqlProbe{p: p}
@@ -93,7 +93,7 @@ func newSQLProbe(t *testing.T) *sqlProbe {
 		ID:       uuid.New(),
 		Name:     sqlProbeName,
 		Enabled:  true,
-		Manifest: plugindom.PluginManifest{Backend: &plugindom.BackendManifest{}},
+		Manifest: plugindom.PluginManifest{Backend: &plugindom.BackendManifest{RequestedSensitiveFields: sensitiveFields}},
 	}); err != nil {
 		t.Fatalf("load sqlplugin: %v", err)
 	}
@@ -159,6 +159,8 @@ func TestE2EPluginSQL_CannotWriteOutsideOwnSchema(t *testing.T) {
 
 	projectID := uuid.New()
 	s.mustSQL(t, `INSERT INTO projects (id, name) VALUES ($1, 'victim')`, projectID)
+	groupID := uuid.New()
+	s.mustSQL(t, `INSERT INTO project_groups (id, name) VALUES ($1, 'victims')`, groupID)
 	s.mustSQL(t, `INSERT INTO plugins (id, name, version, manifest) VALUES ($1, 'com.paca.victim', '1.0.0', '{}')`, uuid.New())
 	s.mustSQL(t, `CREATE SCHEMA plugin_data_com_paca_other`)
 	s.mustSQL(t, `CREATE TABLE plugin_data_com_paca_other.items (body TEXT)`)
@@ -171,6 +173,8 @@ func TestE2EPluginSQL_CannotWriteOutsideOwnSchema(t *testing.T) {
 		{"plugins returning", "query", `UPDATE public.plugins SET enabled = false RETURNING name`},
 		{"projects delete", "exec", `DELETE FROM projects`},
 		{"quoted identifiers", "exec", `UPDATE "public"."projects" SET name = 'owned'`},
+		{"project into a group", "exec", fmt.Sprintf(`UPDATE projects SET project_group_id = '%s'`, groupID)},
+		{"project groups", "exec", `UPDATE project_groups SET name = 'owned'`},
 		{"environments", "exec", `DELETE FROM environments`},
 		{"environment ssh keys", "exec", `DELETE FROM environment_ssh_keys`},
 		{"tasks", "exec", `DELETE FROM tasks`},
@@ -193,7 +197,8 @@ func TestE2EPluginSQL_CannotWriteOutsideOwnSchema(t *testing.T) {
 	}
 
 	for query, want := range map[string]int{
-		`SELECT count(*) FROM projects WHERE name = 'victim'`:                                         1,
+		`SELECT count(*) FROM projects WHERE name = 'victim' AND project_group_id IS NULL`:            1,
+		`SELECT count(*) FROM project_groups WHERE name = 'victims'`:                                  1,
 		`SELECT count(*) FROM plugins WHERE name = 'com.paca.victim' AND enabled AND manifest = '{}'`: 1,
 		`SELECT count(*) FROM plugin_data_com_paca_other.items`:                                       0,
 		`SELECT count(*) FROM ` + sqlProbeSchema + `.notes`:                                           0,
@@ -202,6 +207,31 @@ func TestE2EPluginSQL_CannotWriteOutsideOwnSchema(t *testing.T) {
 		if got := s.count(t, query); got != want {
 			t.Errorf("%s = %d, want %d", query, got, want)
 		}
+	}
+}
+
+// Being allowed to read the sensitive field of a core table allows no write to
+// that table.
+func TestE2EPluginSQL_SensitiveFieldAllowsNoWrite(t *testing.T) {
+	t.Parallel()
+	s := newSQLProbe(t, "projects.jev_api_key_secret")
+	groupID := uuid.New()
+	s.mustSQL(t, `INSERT INTO project_groups (id, name) VALUES ($1, 'victims')`, groupID)
+	s.mustSQL(t, `INSERT INTO projects (id, name) VALUES ($1, 'victim')`, uuid.New())
+
+	if reply := s.run(t, "query", `SELECT jev_api_key_secret FROM projects`); reply.Error != "" {
+		t.Fatalf("the requested field cannot be read: %s", reply.Error)
+	}
+	for _, sql := range []string{
+		fmt.Sprintf(`UPDATE projects SET project_group_id = '%s'`, groupID),
+		`UPDATE projects SET jev_api_key_secret = 'owned'`,
+	} {
+		if reply := s.run(t, "exec", sql); reply.Error == "" {
+			t.Errorf("%q was allowed", sql)
+		}
+	}
+	if n := s.count(t, `SELECT count(*) FROM projects WHERE project_group_id IS NULL AND jev_api_key_secret IS DISTINCT FROM 'owned'`); n != 1 {
+		t.Errorf("the project was changed")
 	}
 }
 

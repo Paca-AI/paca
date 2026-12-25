@@ -65,6 +65,12 @@
       "resources": [
         "initiative/*"
       ]
+    },
+    {
+      "sid": "ProjectGroups",
+      "effect": "Allow",
+      "actions": ["*"],
+      "resources": ["project_group", "project_group/*"]
     }
   ]
 }

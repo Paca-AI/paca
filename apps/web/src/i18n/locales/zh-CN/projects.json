@@ -3354,5 +3354,54 @@
 		"comment": "发表评论需要项目成员身份。你的工作区角色允许你查看此项目，但工作区范围的角色（包括超级管理员的完全访问权限）不会让你成为成员。",
 		"openTeam": "在团队页面添加自己",
 		"askAdmin": "请让项目管理员将你添加到项目中。"
+	},
+	"projectGroups": {
+		"title": "项目",
+		"subtitle": "您有权访问的所有项目",
+		"newGroup": "新建群组",
+		"newProject": "新建项目",
+		"starred": "已加星标",
+		"allProjects": "所有项目",
+		"noGroup": "未分组",
+		"loadError": "无法加载项目。",
+		"retry": "重试",
+		"empty": "暂无项目",
+		"emptyHintCreate": "创建您的第一个项目即可开始。",
+		"emptyHintAsk": "有人将您加入项目后，项目会显示在这里。",
+		"emptyGroup": "此群组中没有您可以打开的项目。",
+		"emptyGroupHint": "此群组中还没有项目。新建一个，或从项目菜单中将项目移到这里。",
+		"groupActions": "群组“{{name}}”的操作",
+		"rename": "重命名",
+		"delete": "删除",
+		"cancel": "取消",
+		"nameLabel": "群组名称",
+		"namePlaceholder": "例如：移动应用",
+		"createDialog": {
+			"title": "新建项目群组",
+			"description": "将相关项目放在一起，例如同一客户或同一产品的项目。",
+			"submit": "创建群组"
+		},
+		"renameDialog": {
+			"title": "重命名项目群组",
+			"description": "所有能看到该群组的人都会看到新名称。",
+			"submit": "重命名"
+		},
+		"deleteDialog": {
+			"title": "删除项目群组？",
+			"description": "“{{name}}”将被删除。其中的项目（包括您看不到的项目）会保留，只是不再属于该群组。",
+			"submit": "删除群组"
+		},
+		"card": {
+			"star": "为 {{name}} 加星标",
+			"moreActions": "{{name}} 的更多操作",
+			"openTasks_one": "<n>{{count}}</n> 个未完成任务",
+			"openTasks_other": "<n>{{count}}</n> 个未完成任务"
+		},
+		"move": {
+			"label": "移到群组",
+			"failed": "无法移动项目",
+			"forbidden": "您需要有权分配此项目中的所有角色，并有权在该群组中创建项目。",
+			"notAllowed": "您无法移动此项目。需要有权编辑该项目并分配其角色。"
+		}
 	}
 }

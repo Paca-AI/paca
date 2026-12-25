@@ -82,6 +82,22 @@ func (r *fakeProjectRepo) List(_ context.Context, _, _ int) ([]*projectdom.Proje
 func (r *fakeProjectRepo) ListAccessible(_ context.Context, _ uuid.UUID, _, _ int) ([]*projectdom.Project, int64, error) {
 	return nil, 0, nil
 }
+func (r *fakeProjectRepo) ListByGroup(context.Context, *uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+	return nil, 0, nil
+}
+func (r *fakeProjectRepo) MoveToGroup(_ context.Context, id uuid.UUID, groupID *uuid.UUID) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.projects[id]
+	if !ok {
+		return false, projectdom.ErrNotFound
+	}
+	if p.ProjectGroupID == groupID {
+		return false, nil
+	}
+	p.ProjectGroupID = groupID
+	return true, nil
+}
 func (r *fakeProjectRepo) FindByID(_ context.Context, id uuid.UUID) (*projectdom.Project, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
