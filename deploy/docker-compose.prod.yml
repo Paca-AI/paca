@@ -251,6 +251,10 @@ services:
 
   # ── API (Go backend) ────────────────────────────────────────────────────────
   api:
+    # Also on the sandbox network: agents call the API from inside a sandbox.
+    networks:
+      - default
+      - sandbox
     image: ${PACA_API_IMAGE:-pacaai/paca-api:latest}
     restart: unless-stopped
     environment:
@@ -411,6 +415,9 @@ services:
 
   # ── Gateway (Caddy reverse proxy) ───────────────────────────────────────────
   gateway:
+    networks:
+      - default
+      - sandbox
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
@@ -462,6 +469,9 @@ services:
   # this service on a host you're comfortable dedicating to agent
   # execution, not a shared multi-tenant one.
   agent-runner:
+    networks:
+      - default
+      - sandbox
     image: ${PACA_AGENT_RUNNER_IMAGE:-pacaai/paca-agent-runner:latest}
     restart: unless-stopped
     # No ports: block here, deliberately — unlike an earlier in-process
@@ -474,6 +484,8 @@ services:
     # "Port forwarding" comment blocks near the top of this file for the
     # ranges those bindings are picked from.
     environment:
+      # The only network agent sandboxes join — see the networks section.
+      SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-paca}_sandbox
       VALKEY_URL: ${REDIS_URL:-redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@valkey:6379/0}
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
       # Pre-shared key authenticating services/api's calls into this
@@ -542,6 +554,15 @@ services:
         required: false
       api:
         condition: service_healthy
+
+networks:
+  default: {}
+  # Agent sandboxes run code an LLM wrote. They join this network instead of
+  # "default", so they reach api, gateway and agent-runner (which calls them),
+  # plus the internet, but not Postgres, Valkey or object storage. A service
+  # your agents must call by name (a local LLM, a self-hosted Git server) has
+  # to join this network too.
+  sandbox: {}
 
 volumes:
   postgres_data:

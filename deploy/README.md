@@ -341,6 +341,35 @@ docker compose --env-file .env up -d --scale postgres=0 --scale rustfs=0
 Plugins can't reach private addresses by default. To connect one to a service on your LAN or VPN, such as a self-hosted GitLab, set `PLUGIN_FETCH_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames and add the same host to the plugin's `allowedOutboundDomains`. On Helm, set `api.plugins.fetchPrivateHosts`. If the service is only reachable over a CGNAT range (`100.64.0.0/10`, such as Tailscale), also set `PLUGIN_FETCH_ALLOW_CGNAT=true` (or `api.plugins.fetchAllowCGNAT: true` on Helm); it stays off by default because some cloud metadata endpoints live in that range, and only applies to hosts already listed in `PLUGIN_FETCH_PRIVATE_HOSTS`. The service must use `https` with a certificate the API container trusts. Loopback and link-local addresses, including cloud metadata endpoints, stay blocked. Read the requirements and security notes in [`docs/plugins/backend-plugin-system.md`](../docs/plugins/backend-plugin-system.md#hosts-on-a-private-network) first.
 
 The Jev client (autofill, auto-assign, automations, and the config test) has the same guard: a project's Jev base URL can't point at a private address. If you host a Jev-compatible gateway on your LAN, VPN or inside the cluster's network, set `JEV_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames. On Helm, set `api.jev.privateHosts`. Every other private address stays blocked; only list hosts whose exposure to project admins is acceptable, since any project's Jev base URL can then name them — requests still carry the project's own API key.
+### What agent sandboxes can reach
+
+Agent sandboxes and environments run code an LLM wrote. In
+`docker-compose.prod.yml` they join a separate `sandbox` network: they reach
+`api`, `gateway`, `agent-runner` and the internet (Git hosts, LLM providers,
+package registries, your LAN), but not Postgres, Valkey or object storage.
+
+If your agents call another service **by its Compose name**, such as a local LLM
+or a Git server in the same project, add it to both networks in your
+`docker-compose.yml`:
+
+```yaml
+  ollama:
+    networks: [default, sandbox]
+```
+
+This does not cover ports published on the host, which a sandbox can still reach
+through the host's address (the development Compose file publishes Postgres and
+Valkey), or your cloud provider's instance metadata endpoint
+(`169.254.169.254`), which needs a host firewall rule, for example in the
+`DOCKER-USER` chain. Sandboxes on one host can also reach each other.
+
+**Upgrading:** replace `docker-compose.yml` (`upgrade.sh` does) and restart.
+`agent-runner` then moves existing environments onto the `sandbox` network,
+running ones included, which drops their open connections. A customised Compose
+file needs the `sandbox` network and `SANDBOX_NETWORK` from
+`docker-compose.prod.yml`; without them `agent-runner` logs a warning and
+sandboxes keep sharing its network.
+
 ### Upgrading to a new version
 
 The production Compose file has no default database or object store

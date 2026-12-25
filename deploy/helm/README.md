@@ -76,6 +76,28 @@ agent-runner submits next: an environment created while it was still
 docker-enabled keeps its existing privileged Deployment until that environment
 is deleted.
 
+### What agent sandboxes can reach
+
+With `agentRunner.sandbox.networkPolicy.enabled` (the default), sandbox Pods
+reach DNS, `api`, `gateway`, other Pods in the cluster and the internet, but not
+`postgres`, `valkey`, `rustfs` or `agent-runner`, and not the cloud instance
+metadata endpoints in `networkPolicy.blockedCIDRs`. This needs a CNI that
+enforces NetworkPolicy (Amazon VPC CNI and Flannel do not by default).
+
+Check these before upgrading:
+
+- **External database or cache** (RDS, ElastiCache, ...): add its address range
+  to `blockedCIDRs`. The chart cannot know it.
+- **Agents that used instance metadata for cloud credentials** now can't. Remove
+  the range from `blockedCIDRs` to allow it again.
+- **A hostNetwork ingress controller or a node-level client** connecting straight
+  to RustFS, Postgres or Valkey is refused, as it is not a Pod. Set
+  `networkPolicy.protectControlPlane=false` if you need that.
+- **Your own NetworkPolicies** that admit sandbox Pods to those services still
+  do: policies only add up.
+
+Sandboxes can still reach each other and other workloads in the cluster.
+
 If an agent has `docker_enabled: true` in the database, its sandbox Pod
 additionally gets a privileged `docker:dind` sidecar so it can run Docker
 commands. The sidecar's Engine API has no authentication, so it listens on the

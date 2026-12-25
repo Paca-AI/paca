@@ -458,12 +458,33 @@ agentRunner:
     # docker toggles. Read by both agent-runner and api, which report it on
     # GET /environments/config.
     dockerInSandbox: true
-    # NetworkPolicy on every sandbox Pod that denies ingress to 2375, the DinD
-    # sidecar's unauthenticated Engine API, and allows every other TCP/UDP port.
-    # It takes effect only if the cluster's CNI enforces NetworkPolicy, and it
-    # uses `endPort` (Kubernetes 1.25+).
+    # NetworkPolicies that isolate sandboxes. They take effect only if the
+    # cluster's CNI enforces NetworkPolicy, and use `endPort` and the
+    # `kubernetes.io/metadata.name` namespace label (Kubernetes 1.25+).
+    #
+    # On every sandbox Pod: ingress to 2375 (the DinD sidecar's unauthenticated
+    # Engine API) is denied, and egress is limited to DNS, Pods, and addresses
+    # outside blockedCIDRs.
+    # On postgres, valkey, rustfs and agent-runner: ingress from sandbox Pods
+    # is denied. So is ingress from anything that is not a Pod (a node, or a
+    # hostNetwork ingress controller in front of RustFS).
     networkPolicy:
       enabled: true
+      # Set false to leave the data stores and agent-runner reachable from any
+      # Pod, sandboxes included.
+      protectControlPlane: true
+      # Destinations outside the cluster that sandboxes may not reach, IPv4 or
+      # IPv6. The default is the cloud instance metadata endpoints, which hand
+      # out the node's credentials. Add the address ranges of an external
+      # database or cache (Amazon RDS, ElastiCache, ...), which the policies
+      # above know nothing about. Port 53 stays open to every address.
+      blockedCIDRs:
+        - 169.254.169.254/32
+        - 169.254.170.2/32
+        - 169.254.170.23/32
+        - 100.100.100.200/32
+        - fd00:ec2::254/128
+        - fd00:ec2::23/128
     image:
       repository: ghcr.io/paca-ai/paca-agent-server-goose
       tag: "latest"
