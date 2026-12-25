@@ -5,7 +5,7 @@ Thanks for contributing to Paca.
 ## Repository Shape
 
 - `apps/web` — React + TanStack Start + shadcn/ui frontend.
-- `apps/mcp` — MCP server (`@paca-ai/paca-mcp` npm package).
+- `apps/mcp` — MCP server and `paca` command line (`@paca-ai/paca-mcp` npm package).
 - `apps/e2e` — Playwright end-to-end test suite.
 - `services/api` — Go + Gin application backend.
 - `services/realtime` — Node.js + Socket.IO real-time event fan-out.

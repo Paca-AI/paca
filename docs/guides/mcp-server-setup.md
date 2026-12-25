@@ -8,7 +8,7 @@ Before setting up the MCP server, ensure you have:
 
 - A running Paca API instance (local or deployed)
 - An API key from your Paca instance (generate it in user settings)
-- Node.js 18+ installed (required by MCP clients)
+- Node.js 20.19+, 22.13+ or 24+ installed (required by MCP clients)
 
 ## Quick Start
 
@@ -260,7 +260,7 @@ npm run inspector
 - **Solution**: Verify `PACA_API_KEY` is valid and that the user or agent behind it has a role allowing the action (`403` means no attached role allows it; see [IAM authorization](iam-authorization.md#troubleshooting-and-faq))
 
 **Issue**: "npx: command not found" error
-- **Solution**: Ensure Node.js 18+ is installed and npx is in your PATH
+- **Solution**: Ensure Node.js 20.19+, 22.13+ or 24+ is installed and npx is in your PATH
 
 **Issue**: Claude Desktop doesn't show Paca tools
 - **Solution**: Check config file path, verify JSON syntax, and restart Claude Desktop
@@ -291,6 +291,7 @@ Then run the MCP server to see detailed logs.
 - Explore the [complete tool documentation](../../apps/mcp/ALL_TOOLS.md)
 - Learn about the [MCP server architecture](../../apps/mcp/ARCHITECTURE.md)
 - Review [Paca API documentation](../api/README.md) for deeper integration
+- Work from a terminal or a script with the [command line](cli.md) in the same package
 - Check the [main MCP README](../../apps/mcp/README.md) for development guide
 
 ## Getting Help

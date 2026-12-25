@@ -16,11 +16,12 @@ Concerns:
 
 ## apps/mcp
 
-Responsible for AI agent integration via the Model Context Protocol.
+Responsible for AI agent integration via the Model Context Protocol, and for the `paca` command line.
 
 Concerns:
 
 - MCP server implementation (`@paca-ai/paca-mcp` npm package);
+- the `paca` [command line](../guides/cli.md) in the same package, which shares the API clients and types with the MCP tools;
 - translating MCP tool calls into REST calls to `services/api`, which enforces permissions per call (user mode and agent mode alike) and returns 403 for anything the caller isn't allowed to do;
 - dynamic loading of plugin-contributed MCP tools at startup;
 - BlockNote ↔ Markdown format conversion for descriptions and documents.

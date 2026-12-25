@@ -281,6 +281,7 @@ Plan  →  Act  →  Check  →  Adapt
 - **BDD Collaboration** — Gherkin scenario editor co-authored by POs, BAs, and AI agents
 - **System Design Documents (SDD)** — living architecture docs that keep AI agents contextually grounded
 - **MCP Server** — connect Claude, custom agents, or any MCP-compatible tool directly into Paca's data layer, locally with `npx` or remotely at `https://<your-host>/mcp` (Claude connectors and Claude Code sign in through Paca)
+- **Command line** — list, create and update tasks from a terminal, a script or CI with [`paca`](docs/guides/cli.md)
 - **Claude Code skill** — `/paca` slash command for Claude Code; manage tasks, docs, and sprints in plain English without leaving your editor
 - **Real-time updates** — Socket.IO delivery; everyone sees changes the moment they happen
 - **OpenHands-powered agents** — AI agents run on the [OpenHands](https://github.com/All-Hands-AI/OpenHands) SDK; each agent executes inside its own isolated sandbox container so your host environment is never touched
@@ -520,7 +521,7 @@ For full setup options and command reference, see [docs/guides/install-skills.md
 
 ```
 apps/web              React + TanStack Start + shadcn/ui — user interface
-apps/mcp              @paca-ai/paca-mcp — MCP server for AI agent integration
+apps/mcp              @paca-ai/paca-mcp — MCP server for AI agent integration, and the paca command line
 services/api          Go + Gin — core business logic and REST API
 services/realtime     Node.js + Socket.IO — real-time event fan-out
 services/agent-runner Go — AI agent execution (Goose over ACP)
@@ -553,6 +554,7 @@ But Paca is built from conviction: human-AI collaboration in a real Scrum team s
 | [docs/guides/getting-started.md](docs/guides/getting-started.md) | Getting started (install, Docker, local dev) |
 | [docs/guides/local-development.md](docs/guides/local-development.md) | Contributor dev environment setup |
 | [docs/guides/mcp-server-setup.md](docs/guides/mcp-server-setup.md) | Connect AI agents via MCP |
+| [docs/guides/cli.md](docs/guides/cli.md) | `paca` command line — tasks from a terminal, a script or CI |
 | [docs/guides/install-skills.md](docs/guides/install-skills.md) | `/paca` skill for Claude Code — manage Paca from your editor |
 | [apps/extension/README.md](apps/extension/README.md) | Browser extension — comment on environment preview pages, turn comments into tasks |
 | [docs/plugins/](docs/plugins/) | Plugin system: backend (WASM) and frontend |

@@ -14,7 +14,7 @@ paca/
 ├── docs/                       # Architecture, guides, API, and plugin documentation
 ├── apps/
 │   ├── web/                    # React + TanStack Start + shadcn/ui frontend
-│   ├── mcp/                    # @paca-ai/paca-mcp MCP server (npm package)
+│   ├── mcp/                    # @paca-ai/paca-mcp MCP server and paca command line (npm package)
 │   └── e2e/                    # Playwright end-to-end test suite
 ├── services/
 │   ├── api/                    # Go + Gin application backend

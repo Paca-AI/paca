@@ -232,7 +232,7 @@ Tool names must match `[a-z][a-z0-9_]*`.
 | Aspect | Frontend (Module Federation) | MCP (Dynamic Import) |
 |---|---|---|
 | Load time | Lazy — on first navigation | Eager — at server startup |
-| Runtime | Browser (ES modules) | Node.js 18+ |
+| Runtime | Browser (ES modules) | Node.js 20.19+, 22.13+ or 24+ |
 | SDK | `@paca-ai/plugin-sdk-react` | `@paca-ai/plugin-sdk-mcp` |
 | Entry field | `frontend.remoteEntryUrl` | `mcp.remoteEntryUrl` |
 | Sandboxing | Browser origin isolation | Same process (v1) |

@@ -104,6 +104,7 @@ See [mcp-server-setup.md](mcp-server-setup.md) for platform-specific instruction
 | [local-development.md](local-development.md) | Setting up a contributor environment |
 | [iam-authorization.md](iam-authorization.md) | Understanding roles, permissions and who can do what |
 | [mcp-server-setup.md](mcp-server-setup.md) | Connecting AI agents via MCP |
+| [cli.md](cli.md) | Working with tasks from a terminal, a script or CI |
 | [../architecture/overview.md](../architecture/overview.md) | Understanding the system architecture |
 | [../plugins/overview.md](../plugins/overview.md) | Writing or installing plugins |
 | [../../deploy/README.md](../../deploy/README.md) | Production deployment reference |
