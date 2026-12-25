@@ -32,6 +32,19 @@ It also runs a mock OpenID Connect provider (`mock-oidc`,
 specs. The API reaches it at `http://mock-oidc:9090`, and it is published on host port
 `9090` for the browser (override the host URL with `E2E_MOCK_OIDC_URL`).
 
+## CLI tests
+
+`tests/cli` runs the real `paca` binary against the same stack: sign-in, everyday
+commands and an agent's bridge (with a stand-in coding CLI, no model). They need:
+
+- Go, to build `apps/cli` (or `PACA_CLI_BIN` naming a build of it);
+- Node.js 22 or later on the `PATH`;
+- `apps/mcp` built (`bun install && bun run build` there), which `paca doc edit`
+  runs (or `PACA_MCP_COMMAND` naming another).
+
+Each test has a config directory of its own, so your own `paca` sign-ins are
+never read or changed.
+
 ## Kubernetes e2e tests
 
 `k8s/tests` installs `deploy/helm/paca` into a throwaway
