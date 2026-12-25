@@ -10,6 +10,7 @@ The package version follows the main Paca repository release and is published on
 - Project groups: the `list_project_groups` and `move_project_to_group` tools, an optional `project_group_id` on `create_project`, and the group ID in project output ([#1165](https://github.com/Paca-AI/paca/issues/1165)).
 
 ### Changed
+- `package.json` states the Node.js versions the package runs on (20.19+, 22.13+ or 24+), which is what its jsdom dependency needs. The README said 18+.
 - A locked managed copy can be unlocked or edited (a push, or an update with `source_locked: false`) only by the account that locked it or a role with `docs:lock`. Anyone else gets a 403 `DOC_LOCK_FORBIDDEN` whose details name the locker (`locked_by`); naming the same `source.repository` is no longer enough on its own, and existing locks were assigned to the document's last editor ([#967](https://github.com/Paca-AI/paca/issues/967)).
 
 ### Fixed

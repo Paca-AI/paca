@@ -8,7 +8,7 @@ Connect your AI assistant (Claude, Cursor, VS Code Copilot, etc.) to your Paca w
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.19+, 22.13+ or 24+
 - A running Paca instance (local or deployed)
 - A Paca API key (generate one in your Paca user settings)
 

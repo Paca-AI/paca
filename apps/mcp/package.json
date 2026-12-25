@@ -51,6 +51,9 @@
     "url": "https://github.com/Paca-AI/paca/issues"
   },
   "license": "Apache-2.0",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24.0.0"
+  },
   "keywords": [
     "mcp",
     "model-context-protocol",
