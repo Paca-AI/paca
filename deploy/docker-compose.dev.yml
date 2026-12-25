@@ -274,6 +274,8 @@ services:
       # "on" routes /mcp to the mcp-http service. Passed with a default because
       # Caddy's own {$MCP_REMOTE:off} default ignores a set-but-empty value.
       MCP_REMOTE: ${MCP_REMOTE:-off}
+      # IPs/CIDRs of proxies in front of this gateway. Empty trusts none.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
       - ./caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
       # Frontend plugin store — built JS bundles, served at /plugins/.

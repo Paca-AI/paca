@@ -428,6 +428,9 @@ services:
       # "on" routes /mcp to the mcp-http service. Passed with a default because
       # Caddy's own {$MCP_REMOTE:off} default ignores a set-but-empty value.
       MCP_REMOTE: ${MCP_REMOTE:-off}
+      # IPs/CIDRs of proxies or load balancers in front of this gateway,
+      # space-separated. Empty trusts none. See .env.production.example.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
       # Caddyfile must exist alongside this docker-compose.yml.
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro

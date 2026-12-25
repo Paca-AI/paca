@@ -48,6 +48,8 @@ jobs:
           fetch-depth: 1
       - name: Adapt the three Caddyfiles with MCP_REMOTE unset, off and on
         run: python3 scripts/tests/test_caddy_mcp_route.py
+      - name: Check the client address the gateway hands to the API
+        run: python3 scripts/tests/test_caddy_trusted_proxies.py
       - name: Check the remote MCP Compose service and defaults
         run: python3 scripts/tests/test_compose_remote_mcp.py
       - name: Check the production Compose file has no default credentials

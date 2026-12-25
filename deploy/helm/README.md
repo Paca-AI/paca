@@ -149,6 +149,16 @@ Then either point DNS at your ingress controller and set
 `gateway.service.type: LoadBalancer` to expose the gateway directly without
 an Ingress controller at all.
 
+Behind an Ingress, load balancer or mesh, also set `gateway.trustedProxies` to
+that proxy's address range (for an ingress controller, usually its Pod CIDR).
+Otherwise every user appears to come from it and they all share one sign-in
+rate limit. See [Behind a proxy or load balancer](../README.md#behind-a-proxy-or-load-balancer).
+
+```yaml
+gateway:
+  trustedProxies: "10.244.0.0/16"
+```
+
 If you don't have a domain yet and leave `publicUrl` empty for a
 ClusterIP/NodePort-only deployment, the gateway has nothing to
 auto-provision HTTPS for and serves plain HTTP — also set
