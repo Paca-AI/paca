@@ -148,9 +148,11 @@ func (c *Client) Send(ctx context.Context, msg map[string]any) error {
 // RunForever connects, reconnects with exponential backoff on any failure,
 // and dispatches inbound messages to the Handler until ctx is done.
 func (c *Client) RunForever(ctx context.Context) error {
+	// The sender ends with this function, which can return before ctx is done.
+	ctx, cancel := context.WithCancel(ctx)
 	senderDone := make(chan struct{})
 	go func() { defer close(senderDone); c.senderLoop(ctx) }()
-	defer func() { <-senderDone }()
+	defer func() { cancel(); <-senderDone }()
 
 	backoff := initialBackoff
 	for {

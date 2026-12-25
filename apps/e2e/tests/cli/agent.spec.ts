@@ -132,7 +132,8 @@ test.describe("Running an agent on this computer", () => {
 		expect(signedIn.code, signedIn.stderr).toBe(0);
 		expect(signedIn.stderr).toContain(`paca agent bridge ${agent.id}`);
 
-		cli.start(["agent", "bridge", agent.id]);
+		// The handle that signed in names the agent to the bridge too.
+		const bridge = cli.start(["agent", "bridge", agent.handle]);
 		await expect
 			.poll(() => connected(cli, agent.handle), {
 				message: "the bridge to connect",
@@ -182,6 +183,10 @@ test.describe("Running an agent on this computer", () => {
 		await expect
 			.poll(() => connected(cli, agent.handle), { timeout: 30_000 })
 			.toBe(false);
+		// With its sign-in gone, the bridge says so and stops.
+		const ended = await bridge.result();
+		expect(ended.code, ended.stderr).toBe(1);
+		expect(ended.stderr).toContain("sign in again");
 	});
 
 	test("a bridge token from before still works, under the old variable names", async ({

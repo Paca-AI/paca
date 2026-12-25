@@ -41,6 +41,9 @@ paca api <METHOD> <path>              # any endpoint, like `gh api`
   status, type, sprint, member, role, agent or environment. An id always works.
 - Output for people shows those names too. `--json` is what the API sent.
 - `edit` also answers to `update`.
+- An edit changes only what is given. Where the API replaces the whole object
+  (roles, Git settings and triggers, SSO providers, the sign-in policy), the CLI
+  reads it first and sends the rest back as it is.
 
 `paca repo clone` makes `paca` the clone's git credential helper for that host.
 Git then asks for a short-lived credential when it needs one, and none is stored.
@@ -128,6 +131,9 @@ config of the old bridge.
 - With an agent sign-in, each connect exchanges the token for a bridge ticket
   (`POST /api/v1/agents/me/bridge-ticket`) that lasts 60 seconds, signed like
   the terminal tickets, which `agent-runner` verifies.
+- `agent-runner` checks every 30 seconds that a connected bridge's sign-in or
+  token still stands, so revoking it takes effect even if the API's disconnect
+  call does not arrive.
 - It hands the coding CLI a Paca MCP server in ACP `session/new`
   (`paca mcp --agent <id>`), so there is no key to paste and no `mcp add` step.
   `--no-mcp` turns this off.

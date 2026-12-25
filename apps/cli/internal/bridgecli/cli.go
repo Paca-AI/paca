@@ -24,7 +24,7 @@ import (
 )
 
 const usage = `Usage:
-  paca agent bridge [<agent-id>] [flags]     run an agent signed in here (paca agent login)
+  paca agent bridge [<agent>] [flags]        run an agent signed in here (paca agent login)
   paca agent bridge --config <file> [flags]  run several agents
   PACA_ACP_TOKEN=<token> paca agent bridge --agent-id <id> --server <url>
                                              run with a bridge token from the web app`
@@ -35,6 +35,8 @@ type SignIn interface {
 	Server() string
 	// Agents are the ids of the agents signed in to server.
 	Agents(server string) []string
+	// Find is the id of the signed-in agent with that handle or name, or "".
+	Find(ctx context.Context, server, ref string) (string, error)
 	// Credential connects as an agent that is signed in.
 	Credential(server, agentID string) bridge.Credential
 	// MCPServers is what the sessions of a signed-in agent run to reach Paca.
@@ -53,8 +55,11 @@ type Options struct {
 
 type noSignIn struct{}
 
-func (noSignIn) Server() string                              { return "" }
-func (noSignIn) Agents(string) []string                      { return nil }
+func (noSignIn) Server() string         { return "" }
+func (noSignIn) Agents(string) []string { return nil }
+func (noSignIn) Find(context.Context, string, string) (string, error) {
+	return "", nil
+}
 func (noSignIn) Credential(string, string) bridge.Credential { return nil }
 func (noSignIn) Env(string, string) []string                 { return nil }
 func (noSignIn) MCPServers(string, string) func(string, string) []acpclient.MCPServer {
@@ -205,10 +210,19 @@ func Main(ctx context.Context, args []string, opts Options) int {
 
 	config.server = strings.TrimRight(config.server, "/")
 	signed := opts.SignIn.Agents(config.server)
-	for _, agent := range config.agents {
-		if agent.token == "" && !slices.Contains(signed, agent.id) {
+	for i, agent := range config.agents {
+		if agent.token != "" || slices.Contains(signed, agent.id) {
+			continue
+		}
+		// What was typed to sign in, a handle or name, names the agent too.
+		id, err := opts.SignIn.Find(ctx, config.server, agent.id)
+		if err != nil {
+			return fail("looking for agent %s: %v", agent.id, err)
+		}
+		if id == "" {
 			return fail("agent %s is not signed in: run paca agent login %s, or give its bridge token", agent.id, agent.id)
 		}
+		config.agents[i].id = id
 	}
 
 	if tokenFlag {

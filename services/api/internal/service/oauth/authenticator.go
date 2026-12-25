@@ -74,36 +74,36 @@ func (a *Authenticator) WithUseTracker(t UseTracker) *Authenticator {
 // store row and expiry, so revocation is immediate), granted for this server's
 // MCP resource: with the mcp scope for a user that still exists, or with the
 // agent scope for an ACP agent, approved by a user, both still there.
-func (a *Authenticator) AuthenticateAccessToken(ctx context.Context, token string) (uuid.UUID, accountdom.Kind, error) {
+func (a *Authenticator) AuthenticateAccessToken(ctx context.Context, token string) (uuid.UUID, accountdom.Kind, string, error) {
 	// fosite's introspection falls back to the refresh token handler whatever
 	// the hint says, so check what kind of token it actually was.
 	use, ar, err := a.provider.IntrospectToken(ctx, token, fosite.AccessToken, &fosite.DefaultSession{})
 	if err != nil || use != fosite.AccessToken || !ar.GetGrantedAudience().Has(a.resource) {
-		return uuid.Nil, "", ErrInvalidAccessToken
+		return uuid.Nil, "", "", ErrInvalidAccessToken
 	}
 	id, err := uuid.Parse(ar.GetSession().GetSubject())
 	if err != nil {
-		return uuid.Nil, "", ErrInvalidAccessToken
+		return uuid.Nil, "", "", ErrInvalidAccessToken
 	}
 	var kind accountdom.Kind
 	switch {
 	case ar.GetGrantedScopes().Has(ScopeAgent):
 		if !a.agentStillGranted(ctx, id, ar.GetSession()) {
-			return uuid.Nil, "", ErrInvalidAccessToken
+			return uuid.Nil, "", "", ErrInvalidAccessToken
 		}
 		kind = accountdom.KindAgent
 	case ar.GetGrantedScopes().Has(ScopeMCP):
 		if _, err := a.users.FindByID(ctx, id); err != nil {
-			return uuid.Nil, "", ErrInvalidAccessToken
+			return uuid.Nil, "", "", ErrInvalidAccessToken
 		}
 		kind = accountdom.KindUser
 	default:
-		return uuid.Nil, "", ErrInvalidAccessToken
+		return uuid.Nil, "", "", ErrInvalidAccessToken
 	}
 	if a.tracker != nil {
 		_ = a.tracker.TouchAccessToken(ctx, ar.GetID()) // best-effort: bookkeeping must not fail auth
 	}
-	return id, kind, nil
+	return id, kind, ar.GetID(), nil
 }
 
 // agentStillGranted reports whether the agent of a grant, and the user who

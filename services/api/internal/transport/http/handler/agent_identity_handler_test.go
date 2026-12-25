@@ -18,6 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	accountdom "github.com/Paca-AI/api/internal/domain/account"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
 	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
@@ -71,14 +72,15 @@ func TestAgentGetMe(t *testing.T) {
 }
 
 // The ticket has the format agent-runner verifies: base64url of
-// "bridge|<agent>|<expiry>|<hmac>".
+// "bridge|<agent>|<expiry>|<grant>|<hmac>".
 func TestAgentBridgeTicket(t *testing.T) {
 	const key = "internal-key"
 	agentID := uuid.New()
 	h := handler.NewAgentHandler(nil, "", key, "")
 
 	rec := httptest.NewRecorder()
-	h.BridgeTicket(rec, asAgent(http.MethodPost, "/agents/me/bridge-ticket", agentID))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/agents/me/bridge-ticket", nil)
+	h.BridgeTicket(rec, withPrincipal(req, httpmw.Principal{AccountID: agentID, Kind: accountdom.KindAgent, Method: httpmw.MethodOAuth, GrantID: "grant-1"}))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body %s", rec.Code, rec.Body)
 	}
@@ -95,7 +97,7 @@ func TestAgentBridgeTicket(t *testing.T) {
 		t.Fatal(err)
 	}
 	parts := strings.Split(string(raw), "|")
-	if len(parts) != 4 || parts[0] != "bridge" || parts[1] != agentID.String() {
+	if len(parts) != 5 || parts[0] != "bridge" || parts[1] != agentID.String() || parts[3] != "grant-1" {
 		t.Fatalf("ticket = %q", raw)
 	}
 	expires, err := strconv.ParseInt(parts[2], 10, 64)
@@ -103,8 +105,8 @@ func TestAgentBridgeTicket(t *testing.T) {
 		t.Errorf("expires = %q", parts[2])
 	}
 	mac := hmac.New(sha256.New, []byte(key))
-	mac.Write([]byte(strings.Join(parts[:3], "|")))
-	if parts[3] != hex.EncodeToString(mac.Sum(nil)) {
+	mac.Write([]byte(strings.Join(parts[:4], "|")))
+	if parts[4] != hex.EncodeToString(mac.Sum(nil)) {
 		t.Error("bad signature")
 	}
 }

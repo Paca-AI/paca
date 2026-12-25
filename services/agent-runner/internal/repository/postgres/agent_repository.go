@@ -265,6 +265,27 @@ func (r *AgentRepository) FindByBridgeTokenHash(ctx context.Context, tokenHash s
 	return rec.toACPConfig()
 }
 
+// AgentGrantLive reports whether the OAuth grant still lets someone run the
+// agent: its tokens are there and in use, and neither the agent nor the user
+// who approved it has been deleted. services/api owns the table; revoking a
+// sign-in deletes its rows. An expired token still counts, as a connection
+// outlives the token that opened it.
+func (r *AgentRepository) AgentGrantLive(ctx context.Context, agentID uuid.UUID, grantID string) (bool, error) {
+	var live bool
+	err := r.db.GetContext(ctx, &live, `
+		SELECT EXISTS (
+			SELECT 1 FROM oauth_tokens t
+			JOIN accounts agent ON agent.id = t.account_id AND agent.deleted_at IS NULL
+			JOIN accounts approver ON approver.id = t.granted_by AND approver.deleted_at IS NULL
+			WHERE t.request_id = $1 AND t.account_id = $2 AND t.active
+				AND t.kind IN ('access_token', 'refresh_token')
+		)`, grantID, agentID)
+	if err != nil {
+		return false, fmt.Errorf("postgres: check grant of agent %s: %w", agentID, err)
+	}
+	return live, nil
+}
+
 // FindACPByID loads one acp-type agent's dispatch configuration by ID —
 // used by acpdispatch to resolve the agent a trigger names, after the
 // caller has already established (via handler.Handler's own agent_type

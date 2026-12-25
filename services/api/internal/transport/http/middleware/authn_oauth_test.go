@@ -22,15 +22,15 @@ type stubOAuth struct {
 	calls int
 }
 
-func (s *stubOAuth) AuthenticateAccessToken(_ context.Context, tok string) (uuid.UUID, accountdom.Kind, error) {
+func (s *stubOAuth) AuthenticateAccessToken(_ context.Context, tok string) (uuid.UUID, accountdom.Kind, string, error) {
 	s.calls++
 	if tok != s.token {
-		return uuid.Nil, "", errors.New("invalid")
+		return uuid.Nil, "", "", errors.New("invalid")
 	}
 	if s.kind == "" {
-		return s.id, accountdom.KindUser, nil
+		return s.id, accountdom.KindUser, "grant-1", nil
 	}
-	return s.id, s.kind, nil
+	return s.id, s.kind, "grant-1", nil
 }
 
 const oauthTok = "ory_at_abc.def"
@@ -73,7 +73,7 @@ func TestAuthn_OAuth_AgentTokenIsThatAgent(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("code %d", code)
 	}
-	if got.Kind != string(accountdom.KindAgent) || got.Method != MethodOAuth || !got.AgentOK {
+	if got.Kind != string(accountdom.KindAgent) || got.Method != MethodOAuth || !got.AgentOK || got.GrantID != "grant-1" {
 		t.Fatalf("principal = %+v", got)
 	}
 }

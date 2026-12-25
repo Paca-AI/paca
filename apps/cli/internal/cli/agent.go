@@ -51,10 +51,11 @@ func (a *App) addAgentCommands(root *cobra.Command) {
 	login.Flags().BoolVar(&noBrowser, "no-browser", false, "print the sign-in URL instead of opening it")
 
 	run := &cobra.Command{
-		Use:   "bridge [<agent-id>] [flags]",
+		Use:   "bridge [<agent>] [flags]",
 		Short: "Connect agents to a coding CLI on this computer",
 		Long: "Run ACP agents: take their work from Paca and give it to Claude Code, Codex,\n" +
-			"Gemini CLI, OpenCode or Goose here. See paca agent bridge --help for flags.",
+			"Gemini CLI, OpenCode or Goose here. <agent> is an id, or the handle or name of\n" +
+			"a signed-in agent. See paca agent bridge --help for flags.",
 		// The bridge reads its own flags: it keeps the command line of the
 		// paca-acp-bridge program.
 		DisableFlagParsing: true,
@@ -216,6 +217,38 @@ func (s signIns) Agents(server string) []string {
 		return nil
 	}
 	return slices.Sorted(maps.Keys(srv.Agents))
+}
+
+// Find asks each signed-in agent who it is, and returns the one ref names.
+func (s signIns) Find(ctx context.Context, server, ref string) (string, error) {
+	normal, err := normalizeServer(server)
+	if err != nil {
+		return "", err
+	}
+	ref = strings.TrimPrefix(ref, "@")
+	var found []string
+	var failed error
+	for _, id := range s.Agents(server) {
+		var who agentIdentity
+		c := client.New(normal, &client.Stored{Server: normal, AgentID: id})
+		if err := c.Get(ctx, "/agents/me", nil, &who); err != nil {
+			// A sign-in that has ended names nobody.
+			if !signInEnded(err) {
+				failed = err
+			}
+			continue
+		}
+		if strings.EqualFold(who.Handle, ref) || strings.EqualFold(who.Name, ref) {
+			found = append(found, id)
+		}
+	}
+	switch {
+	case len(found) == 1:
+		return found[0], nil
+	case len(found) > 1:
+		return "", fmt.Errorf("several signed-in agents are called %q; use an id: %s", ref, strings.Join(found, ", "))
+	}
+	return "", failed
 }
 
 // Credential asks, before each connection, for a short-lived bridge ticket

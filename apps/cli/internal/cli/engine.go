@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -259,6 +260,14 @@ func (a *App) runOp(cmd *cobra.Command, o op, values *opValues, got []string) er
 		}
 		query.Add(k, v)
 	}
+	if o.fill != nil {
+		o.fill(query)
+	}
+	if o.current != nil {
+		if err := keepCurrent(ctx, c, *o.current, params, body); err != nil {
+			return err
+		}
+	}
 
 	if method == http.MethodDelete || strings.HasSuffix(o.cmd, "bulk-delete") || strings.HasSuffix(o.cmd, " purge") {
 		if err := a.confirm(o.cmd + " " + strings.Join(got, " ")); err != nil {
@@ -278,6 +287,55 @@ func (a *App) runOp(cmd *cobra.Command, o op, values *opValues, got []string) er
 		return err
 	}
 	return a.show(r, res, o)
+}
+
+// keepCurrent adds to body the fields that the command does not set, as the
+// object has them now.
+func keepCurrent(ctx context.Context, c *client.Client, cur current, params map[string]string, body map[string]any) error {
+	unset := func(key string) bool {
+		_, set := body[key]
+		return !set
+	}
+	if !slices.ContainsFunc(cur.keep, unset) {
+		return nil
+	}
+	path, pick := cur.from, cur.pick
+	for name, v := range params {
+		path = strings.ReplaceAll(path, "{"+name+"}", url.PathEscape(v))
+		pick = strings.ReplaceAll(pick, "{"+name+"}", v)
+	}
+	res, err := c.Do(ctx, client.Request{Method: http.MethodGet, Path: path})
+	if err != nil {
+		return fmt.Errorf("reading what is there now: %w", err)
+	}
+	now := map[string]json.RawMessage{}
+	if pick == "" {
+		err = json.Unmarshal(res.Data, &now)
+	} else {
+		var items []map[string]json.RawMessage
+		err = json.Unmarshal(res.Data, &items)
+		field, want, _ := strings.Cut(pick, "=")
+		found := slices.IndexFunc(items, func(item map[string]json.RawMessage) bool {
+			var got string
+			return json.Unmarshal(item[field], &got) == nil && strings.EqualFold(got, want)
+		})
+		if err == nil && found < 0 {
+			return fmt.Errorf("there is nothing here with %s %q", field, want)
+		}
+		if found >= 0 {
+			now = items[found]
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("reading what is there now: %w", err)
+	}
+	for _, key := range cur.keep {
+		// null and {} are how nothing is stored, and need not be sent.
+		if v := string(now[key]); unset(key) && v != "" && v != "null" && v != "{}" {
+			body[key] = now[key]
+		}
+	}
+	return nil
 }
 
 // agentList is where the agents a workspace route means are listed.
@@ -457,7 +515,7 @@ func (a *App) flagValue(r *resolver, s flagSpec, values *opValues) (any, error) 
 
 	v := *values.raw[s.name]
 	// "none" clears a reference or a date.
-	clearable := s.kind == "date" || s.kind == "status" || s.kind == "tasktype" || s.kind == "sprint" || s.kind == "task" || s.kind == "member" || s.kind == "environment" || s.kind == "group"
+	clearable := s.kind == "date" || s.kind == "status" || s.kind == "tasktype" || s.kind == "sprint" || s.kind == "task" || s.kind == "member" || s.kind == "environment" || s.kind == "group" || s.kind == "agent"
 	if clearable && (v == "none" || v == "") {
 		return nil, nil
 	}

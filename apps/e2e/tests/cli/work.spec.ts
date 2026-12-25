@@ -13,10 +13,14 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import {
 	API_URL,
+	allowPolicy,
 	authRequest,
 	BASE_URL,
 	cleanupProjectsByPrefix,
+	cleanupUsersByPrefix,
+	createUserWithPassword,
 	newRunId,
+	RESTRICTED_PASSWORD,
 	signIn,
 	USERNAME,
 } from "../helpers/e2e-api";
@@ -79,6 +83,7 @@ test.describe("Working from the terminal", () => {
 		await authRequest(request);
 		await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
 		await cleanupProjectsByPrefix(request, PREFIX);
+		await cleanupUsersByPrefix(request, PREFIX);
 	});
 
 	const titles = async (...args: string[]) =>
@@ -159,6 +164,163 @@ test.describe("Working from the terminal", () => {
 			).toBeVisible();
 		}
 		await expect(page.getByText("the terminal", { exact: true })).toBeVisible();
+	});
+
+	test("views and boards are asked for the way the server reads them", async () => {
+		await cli.ok("sprint", "create", "--name", "Sprint one");
+		await cli.ok("task", "create", "--title", "Alpha", "--type", "Bug");
+
+		// Without a sprint or a context, the backlog's views are meant.
+		const create = (name: string, ...args: string[]) =>
+			cli.json<{ id: string }>(
+				"view",
+				"create",
+				"--name",
+				name,
+				"--type",
+				"table",
+				...args,
+			);
+		const first = await create("First of the backlog");
+		const second = await create("Second of the backlog");
+		await create("Of the sprint", "--sprint", "Sprint one");
+		await create("Of the timeline", "--context", "timeline");
+
+		const views = async (...args: string[]) =>
+			(await cli.ok("view", "list", ...args)).stdout;
+		expect(await views()).toContain("First of the backlog");
+		expect(await views()).not.toContain("Of the sprint");
+		expect(await views("--sprint", "Sprint one")).toContain("Of the sprint");
+		expect(await views("--context", "timeline")).toContain("Of the timeline");
+
+		// An order names every view of its context; a new project has some.
+		const all = await cli.json<Page<{ id: string }>>("view", "list");
+		const others = all.items
+			.map((view) => view.id)
+			.filter((id) => id !== first.id && id !== second.id);
+		await cli.ok(
+			"view",
+			"reorder",
+			"--view",
+			[second.id, first.id, ...others].join(","),
+		);
+		const reordered = await views();
+		expect(reordered.indexOf("Second of the backlog")).toBeLessThan(
+			reordered.indexOf("First of the backlog"),
+		);
+
+		const board = (await cli.ok("task", "board", "--swimlane-by", "type"))
+			.stdout;
+		expect(board).toContain("swimlanes");
+	});
+
+	test("an edit changes only what it is given", async ({
+		request,
+		playwright,
+	}) => {
+		// Git settings are replaced as a whole by the API.
+		await cli.ok("git", "settings", "set", "--min-actor-permission", "admin");
+		await cli.ok("git", "settings", "set", "--paused");
+		expect(await cli.json("git", "settings", "view")).toMatchObject({
+			paused: true,
+			min_actor_permission: "admin",
+		});
+
+		// So is a role.
+		await cli.ok(
+			"role",
+			"create",
+			"--name",
+			"Testers",
+			"--description",
+			"They test",
+			"--policy",
+			JSON.stringify(allowPolicy(["projects:read"], { projectId })),
+		);
+		await cli.ok("role", "edit", "Testers", "--name", "Checkers");
+		expect(await cli.json("role", "view", "Checkers")).toMatchObject({
+			description: "They test",
+		});
+
+		// And a single sign-on provider, whose limits must not be lifted.
+		const slug = `e2e-cli-${newRunId()}`.toLowerCase().replaceAll("_", "-");
+		const provider = await cli.json<{ id: string }>(
+			"admin",
+			"sso",
+			"create",
+			"--slug",
+			slug,
+			"--display-name",
+			"From the terminal",
+			"--issuer-url",
+			`http://mock-oidc:9090/${slug}`,
+			"--client-id",
+			"paca",
+			"--client-secret",
+			"secret",
+			"--allowed-domains",
+			"example.com",
+			"--group-policy-enabled",
+			"--group-claim",
+			"groups",
+			"--allowed-groups",
+			"staff",
+		);
+		try {
+			const edited = await cli.json(
+				"admin",
+				"sso",
+				"edit",
+				provider.id,
+				"--display-name",
+				"Renamed",
+			);
+			expect(edited).toMatchObject({
+				display_name: "Renamed",
+				has_client_secret: true,
+				allowed_domains: ["example.com"],
+				group_policy_enabled: true,
+				allowed_groups: ["staff"],
+				enabled: false,
+			});
+		} finally {
+			await cli.ok("admin", "sso", "delete", provider.id, "--yes");
+		}
+
+		// Changing only the email leaves the name alone.
+		await authRequest(request);
+		const username = `${PREFIX}USER_${newRunId()}`;
+		await createUserWithPassword(request, playwright, {
+			username,
+			fullName: "Sam Keeps Name",
+		});
+		const theirs = await playwright.request.newContext();
+		await theirs.post(`${API_URL}/auth/login`, {
+			data: { username, password: RESTRICTED_PASSWORD, rememberMe: false },
+		});
+		const minted = await theirs.post(`${API_URL}/users/me/api-keys`, {
+			data: { name: `${PREFIX}KEY_${newRunId()}` },
+		});
+		expect(minted.ok(), await minted.text()).toBeTruthy();
+		const person = new PacaCli({
+			PACA_API_URL: BASE_URL,
+			PACA_API_KEY: (await minted.json()).data.key,
+		});
+		try {
+			await person.ok(
+				"profile",
+				"edit",
+				"--email",
+				`${slug}@example.com`.toLowerCase(),
+			);
+			expect(await person.json("profile", "view")).toMatchObject({
+				full_name: "Sam Keeps Name",
+				email: `${slug}@example.com`,
+			});
+		} finally {
+			await person.dispose();
+			await theirs.dispose();
+		}
 	});
 
 	test("a document is written, edited and mirrored as Markdown", async ({

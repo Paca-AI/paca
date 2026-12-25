@@ -10,6 +10,15 @@ Feature: Working from the terminal
     And a task is shown and changed by its number
     And the web app shows the task, its status and its comment
 
+  Scenario: Views and boards
+    When views are created, listed and reordered without naming a context
+    Then they are the backlog's, and a sprint's or the timeline's when asked for
+    And the board can be split into swimlanes
+
+  Scenario: An edit changes only what it is given
+    When one field of Git settings, a role, a sign-in provider and a profile is changed
+    Then the other fields are as they were
+
   Scenario: A document is written, edited and mirrored as Markdown
     When Markdown is written to a path, twice
     Then the second write changes nothing

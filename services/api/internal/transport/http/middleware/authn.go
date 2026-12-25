@@ -53,6 +53,9 @@ type Principal struct {
 	// Method is how the caller authenticated (MethodSession, MethodAPIKey or
 	// MethodOAuth).
 	Method string
+	// GrantID names the OAuth sign-in the access token belongs to. It stays
+	// the same as the tokens are refreshed; empty for any other method.
+	GrantID string
 }
 
 // APIKeyAuthenticator validates a raw API key string and returns the key record.
@@ -70,7 +73,7 @@ var errNotOAuthBearer = errors.New("authn: no OAuth authenticator for this crede
 // it was granted for: a user, or an agent. It is satisfied by
 // oauthsvc.Authenticator.
 type OAuthAuthenticator interface {
-	AuthenticateAccessToken(ctx context.Context, token string) (uuid.UUID, accountdom.Kind, error)
+	AuthenticateAccessToken(ctx context.Context, token string) (id uuid.UUID, kind accountdom.Kind, grantID string, err error)
 }
 
 type withOAuth struct {
@@ -211,9 +214,10 @@ func applyAuthn(w http.ResponseWriter, r *http.Request, tm *jwttoken.Manager, ap
 		oauth, _ := apiKeyAuthenticator.(OAuthAuthenticator)
 		var id uuid.UUID
 		var kind accountdom.Kind
+		var grantID string
 		err := errNotOAuthBearer
 		if oauth != nil && isBearer {
-			id, kind, err = oauth.AuthenticateAccessToken(r.Context(), tokenStr)
+			id, kind, grantID, err = oauth.AuthenticateAccessToken(r.Context(), tokenStr)
 		}
 		if err != nil {
 			if optional {
@@ -222,7 +226,7 @@ func applyAuthn(w http.ResponseWriter, r *http.Request, tm *jwttoken.Manager, ap
 			presenter.Error(w, r, apierr.New(apierr.CodeTokenInvalid, "invalid or expired OAuth token"))
 			return r, false
 		}
-		return withPrincipal(r, Principal{AccountID: id, Kind: kind, Method: MethodOAuth}, nil), true
+		return withPrincipal(r, Principal{AccountID: id, Kind: kind, Method: MethodOAuth, GrantID: grantID}, nil), true
 	}
 
 	if isAPIKey {

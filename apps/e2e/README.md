@@ -35,7 +35,16 @@ specs. The API reaches it at `http://mock-oidc:9090`, and it is published on hos
 ## CLI tests
 
 `tests/cli` runs the real `paca` binary against the same stack: sign-in, everyday
-commands and an agent's bridge (with a stand-in coding CLI, no model). They need:
+commands and an agent's bridge (with a stand-in coding CLI, no model). They are
+the `cli` project, which no browser project includes:
+
+```bash
+bunx playwright test --project=cli
+```
+
+The `e2e-tests` workflow runs them in their own `Playwright (CLI)` job, beside
+the browser jobs, and also against the kind cluster. Unlike two browsers, they
+share no test data with a browser project, so they may run beside one. They need:
 
 - Go, to build `apps/cli` (or `PACA_CLI_BIN` naming a build of it);
 - Node.js 22 or later on the `PATH`;
@@ -79,7 +88,7 @@ its `Playwright (chromium, k8s)` job; locally:
 
 ```bash
 E2E_BASE_URL=http://localhost:8088 E2E_MOCK_OIDC_URL=http://localhost:9091 \
-  bunx playwright test --project=chromium
+  bunx playwright test --project=chromium --project=cli
 ```
 
 Specs that reach into the Compose containers with `docker` skip themselves, so
@@ -103,7 +112,7 @@ cp .env.example .env
 ## Running Tests
 
 ```bash
-# Run the full suite (headless, every browser one after another, 3 parallel workers each)
+# Run the full suite (headless, every project one after another, 3 parallel workers each)
 bun run test
 
 # Chromium only
@@ -312,7 +321,7 @@ fully isolated.
 | `E2E_USERNAME` | `admin`                | Test user username             |
 | `E2E_PASSWORD` | `e2e-admin-password`   | Test user password             |
 | `E2E_WORKERS`  | `3` (`2` on CI)        | Parallel workers per browser   |
-| `E2E_BROWSERS` | all five projects      | Browsers run by `bun run test` |
+| `E2E_BROWSERS` | all projects           | Projects run by `bun run test` |
 
 Copy `.env.example` to `.env` and adjust these values for your environment.
 **Never commit `.env`.**

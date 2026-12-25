@@ -65,6 +65,9 @@ type Server struct {
 	// LLMModelsPath is the path to the static provider/model catalog file
 	// (data/llm_models.json) served verbatim at GET /llm/models.
 	LLMModelsPath string
+	// RecheckInterval is how often an open bridge connection's credential is
+	// checked again; zero means credentialRecheckInterval.
+	RecheckInterval time.Duration
 
 	// SandboxMgr/EnvironmentRepo back the static-environment endpoints in
 	// environment_handlers.go (server-to-server, internal-token-guarded)
@@ -155,33 +158,45 @@ type helloFrame struct {
 	Ticket  string `json:"ticket"`
 }
 
-// authenticateHello returns the agent the hello proves to be, or nil.
-func (s *Server) authenticateHello(ctx context.Context, hello helloFrame, agentID uuid.UUID) *agent.ACPConfig {
+// authenticateHello returns the agent the hello proves to be, or nil, and how
+// to ask later whether the credential it used still does.
+func (s *Server) authenticateHello(ctx context.Context, hello helloFrame, agentID uuid.UUID) (*agent.ACPConfig, stillValid) {
 	if hello.Token != "" {
-		cfg, err := s.AgentRepo.FindByBridgeTokenHash(ctx, hashToken(hello.Token))
+		hash := hashToken(hello.Token)
+		cfg, err := s.AgentRepo.FindByBridgeTokenHash(ctx, hash)
 		if err != nil {
 			s.Log.Warn("acpbridge: bridge token lookup failed", "error", err)
-			return nil
+			return nil, nil
 		}
 		if cfg == nil || cfg.ID != agentID {
-			return nil
+			return nil, nil
 		}
-		return cfg
+		return cfg, func(ctx context.Context) (bool, error) {
+			now, err := s.AgentRepo.FindByBridgeTokenHash(ctx, hash)
+			return now != nil && now.ID == agentID, err
+		}
 	}
 	// An empty key would make every ticket forgeable.
 	if s.InternalToken == "" {
-		return nil
+		return nil, nil
 	}
-	if err := verifyTicket([]byte(s.InternalToken), ticketPurposeBridge, hello.Ticket, agentID); err != nil {
+	grantID, err := verifyBridgeTicket([]byte(s.InternalToken), hello.Ticket, agentID)
+	if err != nil {
 		s.Log.Warn("acpbridge: bridge ticket refused", "agent_id", agentID, "error", err)
-		return nil
+		return nil, nil
+	}
+	live := func(ctx context.Context) (bool, error) { return s.AgentRepo.AgentGrantLive(ctx, agentID, grantID) }
+	// The grant may have been revoked since the ticket was signed.
+	if ok, err := live(ctx); err != nil || !ok {
+		s.Log.Warn("acpbridge: bridge ticket's sign-in is gone", "agent_id", agentID, "error", err)
+		return nil, nil
 	}
 	cfg, err := s.AgentRepo.FindACPByID(ctx, agentID)
 	if err != nil {
 		s.Log.Warn("acpbridge: agent of bridge ticket not found", "agent_id", agentID, "error", err)
-		return nil
+		return nil, nil
 	}
-	return cfg
+	return cfg, live
 }
 
 // handleWS is the bridge daemon's WebSocket endpoint — mirrors
@@ -230,7 +245,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cfg := s.authenticateHello(r.Context(), hello, agentID)
+	cfg, valid := s.authenticateHello(r.Context(), hello, agentID)
 	if cfg == nil {
 		_ = conn.Close(4401, "unauthorized")
 		return
@@ -256,7 +271,10 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.relayMessages(r.Context(), conn, agentID, sessionID)
+	relayCtx, stopRecheck := context.WithCancel(r.Context())
+	defer stopRecheck()
+	go s.recheck(relayCtx, conn, agentID, valid)
+	s.relayMessages(relayCtx, conn, agentID, sessionID)
 
 	s.Registry.Unregister(context.WithoutCancel(r.Context()), agentID, cfg.ProjectID, sessionID)
 	s.Log.Info("acpbridge: bridge disconnected", "agent_id", agentID)

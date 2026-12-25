@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -329,5 +330,27 @@ func TestReconnectsAfterConnectionDrop(t *testing.T) {
 		handshake(t, second)
 	case <-time.After(testTimeout):
 		t.Fatal("timed out waiting for a reconnect attempt")
+	}
+}
+
+// A revoked sign-in ends the bridge: nothing else would cancel its context.
+func TestRunForeverReturnsAFatalCredentialError(t *testing.T) {
+	ended := errors.New("the sign-in has ended")
+	client := New("http://127.0.0.1:1", "agent-1",
+		func(context.Context) (map[string]string, error) { return nil, Fatal(ended) },
+		"/workspace", testLogger(), func(SendFunc) Handler { return &fakeHandler{} })
+	done := make(chan error, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	go func() { done <- client.RunForever(ctx) }()
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, ended) {
+			t.Fatalf("got %v, want the credential's error", err)
+		}
+	case <-time.After(testTimeout):
+		t.Fatal("RunForever did not return")
 	}
 }

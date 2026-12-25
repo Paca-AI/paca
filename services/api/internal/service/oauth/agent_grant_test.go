@@ -60,7 +60,7 @@ func TestAuthenticator_AgentGrant(t *testing.T) {
 	t.Run("acts as the agent", func(t *testing.T) {
 		p, at, agentID := agentToken(t, approved)
 		a := NewAuthenticator(p, fakeUsers{approver: true}, testPublicURL).WithAgents(acp(agentID))
-		id, kind, err := a.AuthenticateAccessToken(t.Context(), at)
+		id, kind, _, err := a.AuthenticateAccessToken(t.Context(), at)
 		if err != nil || id != agentID || kind != accountdom.KindAgent {
 			t.Fatalf("got (%v, %v, %v), want agent %v", id, kind, err, agentID)
 		}
@@ -79,7 +79,7 @@ func TestAuthenticator_AgentGrant(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p, at, agentID := agentToken(t, tc.extra)
 			a := NewAuthenticator(p, tc.users, testPublicURL).WithAgents(tc.agents(agentID))
-			if _, _, err := a.AuthenticateAccessToken(t.Context(), at); err == nil {
+			if _, _, _, err := a.AuthenticateAccessToken(t.Context(), at); err == nil {
 				t.Fatal("accepted")
 			}
 		})
@@ -89,7 +89,7 @@ func TestAuthenticator_AgentGrant(t *testing.T) {
 		p, at, agentID := agentToken(t, approved)
 		// Even if the agent's id were also a user's.
 		a := NewAuthenticator(p, fakeUsers{approver: true, agentID: true}, testPublicURL)
-		if _, _, err := a.AuthenticateAccessToken(t.Context(), at); err == nil {
+		if _, _, _, err := a.AuthenticateAccessToken(t.Context(), at); err == nil {
 			t.Fatal("accepted")
 		}
 	})

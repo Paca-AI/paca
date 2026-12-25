@@ -2,9 +2,7 @@ package e2e_test
 
 import (
 	"context"
-	"crypto/hmac"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -324,12 +322,7 @@ func TestACPBridgeTicketHello(t *testing.T) {
 	httpSrv := httptest.NewServer(acpServer.Routes())
 	t.Cleanup(httpSrv.Close)
 
-	ticket := func(id uuid.UUID) string {
-		payload := fmt.Sprintf("bridge|%s|%d", id, time.Now().Add(time.Minute).Unix())
-		mac := hmac.New(sha256.New, []byte(acpDispatchInternalToken))
-		mac.Write([]byte(payload))
-		return base64.RawURLEncoding.EncodeToString([]byte(payload + "|" + hex.EncodeToString(mac.Sum(nil))))
-	}
+	seedAgentGrants(t, env, agentID)("grant-1")
 	hello := func(id uuid.UUID) (map[string]string, error) {
 		conn, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(httpSrv.URL, "http")+"/agent-bridge/ws", nil)
 		if err != nil {
@@ -339,7 +332,7 @@ func TestACPBridgeTicketHello(t *testing.T) {
 			_ = resp.Body.Close()
 		}
 		t.Cleanup(func() { _ = conn.CloseNow() })
-		if err := wsjson.Write(ctx, conn, map[string]string{"type": "hello", "agent_id": id.String(), "ticket": ticket(id)}); err != nil {
+		if err := wsjson.Write(ctx, conn, map[string]string{"type": "hello", "agent_id": id.String(), "ticket": bridgeTicket(id, "grant-1")}); err != nil {
 			t.Fatalf("send hello: %v", err)
 		}
 		var ack map[string]string

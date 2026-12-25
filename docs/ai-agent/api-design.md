@@ -186,7 +186,7 @@ The signed-in agent: `id`, `name`, `handle`, `agent_type`, `scope`, `project_id`
 
 ### `POST /api/v1/agents/me/bridge-ticket`
 
-For an agent's OAuth sign-in only (not an agent API key). Returns `{"ticket": "...", "expires_in": 60}`; the bridge sends the ticket in its `hello` frame, and `services/agent-runner` verifies it with the shared internal key.
+For an agent's OAuth sign-in only (not an agent API key). Returns `{"ticket": "...", "expires_in": 60}`; the bridge sends the ticket in its `hello` frame, and `services/agent-runner` verifies it with the shared internal key. The ticket names the sign-in it was asked for under; `agent-runner` refuses it, and drops a connection it opened, once that sign-in is revoked.
 
 ---
 

@@ -777,8 +777,17 @@ func (h *EnvironmentHandler) StatsTicket(w http.ResponseWriter, r *http.Request)
 // environment_id+expiry tickets.
 func mintRunnerTicket(internalKey, purpose string, environmentID uuid.UUID, ttl time.Duration) string {
 	expiresAt := time.Now().Add(ttl).Unix()
-	payload := fmt.Sprintf("%s|%s|%d", purpose, environmentID.String(), expiresAt)
+	return signRunnerTicket(internalKey, fmt.Sprintf("%s|%s|%d", purpose, environmentID.String(), expiresAt))
+}
 
+// mintBridgeTicket is a ticket for an agent's bridge connection, with the
+// OAuth grant it was asked for under as a fourth signed field.
+func mintBridgeTicket(internalKey string, agentID uuid.UUID, grantID string, ttl time.Duration) string {
+	expiresAt := time.Now().Add(ttl).Unix()
+	return signRunnerTicket(internalKey, fmt.Sprintf("%s|%s|%d|%s", ticketPurposeBridge, agentID.String(), expiresAt, grantID))
+}
+
+func signRunnerTicket(internalKey, payload string) string {
 	mac := hmac.New(sha256.New, []byte(internalKey))
 	mac.Write([]byte(payload))
 	sig := hex.EncodeToString(mac.Sum(nil))

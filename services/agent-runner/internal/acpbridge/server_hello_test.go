@@ -109,11 +109,13 @@ func TestHandleWSRefusesBadBridgeTickets(t *testing.T) {
 	agentID := uuid.New()
 	in := time.Now().Add(time.Minute)
 	for name, tc := range map[string]struct{ serverKey, ticket string }{
-		"wrong key":            {key, mintTicket([]byte("other"), ticketPurposeBridge, agentID, in)},
-		"another agent's":      {key, mintTicket([]byte(key), ticketPurposeBridge, uuid.New(), in)},
+		"wrong key":            {key, mintBridgeTicket([]byte("other"), agentID, "g", in)},
+		"another agent's":      {key, mintBridgeTicket([]byte(key), uuid.New(), "g", in)},
 		"a terminal ticket":    {key, mintTicket([]byte(key), ticketPurposeTerminal, agentID, in)},
-		"expired":              {key, mintTicket([]byte(key), ticketPurposeBridge, agentID, time.Now().Add(-time.Minute))},
-		"no key on the server": {"", mintTicket(nil, ticketPurposeBridge, agentID, in)},
+		"no grant":             {key, mintBridgeTicket([]byte(key), agentID, "", in)},
+		"no grant field":       {key, mintTicket([]byte(key), ticketPurposeBridge, agentID, in)},
+		"expired":              {key, mintBridgeTicket([]byte(key), agentID, "g", time.Now().Add(-time.Minute))},
+		"no key on the server": {"", mintBridgeTicket(nil, agentID, "g", in)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := &Server{InternalToken: tc.serverKey, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}

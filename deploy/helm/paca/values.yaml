@@ -342,6 +342,15 @@ web:
       memory: 256Mi
 
 # ---------------------------------------------------------------------------
+# OAuth sign-in for the paca CLI and agents. It is on by itself once
+# secrets.oauthHmacSecret is set and publicUrl is https. With
+# secrets.existingSecret the chart cannot tell whether your Secret holds
+# OAUTH_HMAC_SECRET, so turn it on here; the API pods need that key to start.
+# ---------------------------------------------------------------------------
+oauth:
+  enabled: false
+
+# ---------------------------------------------------------------------------
 # Remote MCP server (Claude connectors) — apps/mcp's serve-http, reachable at
 # <publicUrl>/mcp. Off by default. Enabling it also turns on the API's OAuth
 # sign-in and makes the gateway route /mcp, /oauth/* and the OAuth discovery

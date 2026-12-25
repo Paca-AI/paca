@@ -89,7 +89,7 @@ bunx playwright test tests/<area>/<name>.spec.ts --project=chromium
 bun run stack:down                             # removes the e2e data
 ```
 
-Chromium is enough unless your change is specific to another browser or to mobile. List the specs you ran in the pull request description. See [apps/e2e/README.md](apps/e2e/README.md) for conventions, such as test data prefixes.
+Chromium is enough unless your change is specific to another browser or to mobile. The CLI specs are a project of their own: run them with `--project=cli`. List the specs you ran in the pull request description. See [apps/e2e/README.md](apps/e2e/README.md) for conventions, such as test data prefixes.
 
 ## Contribution Guidelines
 

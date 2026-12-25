@@ -60,8 +60,8 @@ func TestOAuthRevokeMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
 
 type stubOAuthTokens struct{ account uuid.UUID }
 
-func (s stubOAuthTokens) AuthenticateAccessToken(context.Context, string) (uuid.UUID, accountdom.Kind, error) {
-	return s.account, accountdom.KindUser, nil
+func (s stubOAuthTokens) AuthenticateAccessToken(context.Context, string) (uuid.UUID, accountdom.Kind, string, error) {
+	return s.account, accountdom.KindUser, "grant", nil
 }
 
 type fakeConnectorStore struct{ listed, revoked int }

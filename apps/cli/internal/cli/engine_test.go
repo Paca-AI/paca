@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -294,6 +295,173 @@ func TestParseField(t *testing.T) {
 	for _, bad := range []string{"", "novalue", "=x", ":=1", "n:=nope"} {
 		_, _, err = parseField(bad)
 		assert.Error(t, err, bad)
+	}
+}
+
+// The routes below replace the whole object, so what a command does not set
+// has to be read and sent back, or it is reset.
+func TestEditsOfReplacedObjectsKeepWhatTheyDoNotSet(t *testing.T) {
+	project := "/api/v1/projects/" + projectUUID
+	// The last request's body, as sent.
+	sent := func(paca *fakePaca, key string) string {
+		t.Helper()
+		calls := paca.calls(key)
+		require.NotEmpty(t, calls, key)
+		return calls[len(calls)-1].Body
+	}
+
+	t.Run("git settings", func(t *testing.T) {
+		paca, env := engineSetup(t)
+		path := project + "/git/settings"
+		paca.data("GET "+path, map[string]any{"default_responder_agent_id": agentUUID, "paused": false, "min_actor_permission": "admin"})
+		paca.data("PUT "+path, map[string]any{})
+
+		code, _, stderr := run(t, env, "git", "settings", "set", "-p", "PACA", "--paused")
+		require.Equal(t, exitOK, code, stderr)
+		assert.JSONEq(t, `{"default_responder_agent_id":"`+agentUUID+`","paused":true,"min_actor_permission":"admin"}`, sent(paca, "PUT "+path))
+
+		code, _, stderr = run(t, env, "git", "settings", "set", "-p", "PACA", "--responder", "none")
+		require.Equal(t, exitOK, code, stderr)
+		assert.JSONEq(t, `{"default_responder_agent_id":null,"paused":false,"min_actor_permission":"admin"}`, sent(paca, "PUT "+path))
+	})
+
+	t.Run("git trigger filters", func(t *testing.T) {
+		paca, env := engineSetup(t)
+		agent := project + "/agents/" + agentUUID
+		paca.data("GET "+agent+"/git/triggers", []any{
+			map[string]any{"kind": "review_requested", "enabled": true, "config": map[string]any{}},
+			map[string]any{"kind": "auto_review", "enabled": true, "config": map[string]any{"branches": []string{"main"}}},
+		})
+		for _, kind := range []string{"review_requested", "auto_review"} {
+			paca.data("PUT "+agent+"/git/triggers/"+kind, []any{})
+			code, _, stderr := run(t, env, "agent", "git", "trigger", "set", agentUUID, kind, "-p", "PACA", "--enabled=false")
+			require.Equal(t, exitOK, code, stderr)
+		}
+		assert.JSONEq(t, `{"enabled":false}`, sent(paca, "PUT "+agent+"/git/triggers/review_requested"))
+		assert.JSONEq(t, `{"enabled":false,"config":{"branches":["main"]}}`, sent(paca, "PUT "+agent+"/git/triggers/auto_review"))
+	})
+
+	t.Run("sso provider", func(t *testing.T) {
+		paca, env := engineSetup(t)
+		stored := map[string]any{
+			"id": agentUUID, "slug": "okta", "display_name": "Okta", "issuer_url": "https://id.example.com", "client_id": "c",
+			"has_client_secret": true, "scopes": []string{"openid"}, "enabled": true, "auto_provision": true, "link_by_email": false,
+			"allowed_domains": []string{"example.com"}, "group_policy_enabled": true, "group_claim": "groups", "allowed_groups": []string{"staff"},
+		}
+		paca.data("GET /api/v1/admin/sso/providers", []any{stored})
+		path := "PUT /api/v1/admin/sso/providers/" + agentUUID
+		paca.data(path, stored)
+
+		code, _, stderr := run(t, env, "admin", "sso", "edit", agentUUID, "--display-name", "Company sign-in")
+		require.Equal(t, exitOK, code, stderr)
+		assert.JSONEq(t, `{"slug":"okta","display_name":"Company sign-in","issuer_url":"https://id.example.com","client_id":"c",
+			"scopes":["openid"],"enabled":true,"auto_provision":true,"link_by_email":false,"allowed_domains":["example.com"],
+			"group_policy_enabled":true,"group_claim":"groups","allowed_groups":["staff"]}`, sent(paca, path))
+
+		code, _, stderr = run(t, env, "admin", "sso", "edit", projectUUID, "--enabled=false")
+		assert.Equal(t, exitError, code)
+		assert.Contains(t, stderr, "there is nothing here with id")
+	})
+
+	t.Run("role", func(t *testing.T) {
+		paca, env := engineSetup(t)
+		path := "/api/v1/admin/roles/" + agentUUID
+		policy := map[string]any{"Statement": []any{}}
+		paca.data("GET "+path, map[string]any{"id": agentUUID, "name": "Editor", "description": "Edits", "policy": policy})
+		paca.data("PUT "+path, map[string]any{})
+
+		code, _, stderr := run(t, env, "admin", "role", "edit", agentUUID, "--name", "Writer")
+		require.Equal(t, exitOK, code, stderr)
+		assert.JSONEq(t, `{"name":"Writer","description":"Edits","policy":{"Statement":[]}}`, sent(paca, "PUT "+path))
+	})
+
+	t.Run("sign-in policy", func(t *testing.T) {
+		paca, env := engineSetup(t)
+		path := "/api/v1/admin/auth-security"
+		paca.data("GET "+path, map[string]any{"privileged_roles": []string{"r"}, "require_mfa": false, "ip_allow_list": []string{"10.0.0.0/8"}, "sso_only": true})
+		paca.data("PUT "+path, map[string]any{})
+
+		code, _, stderr := run(t, env, "admin", "security", "set", "-f", "require_mfa:=true")
+		require.Equal(t, exitOK, code, stderr)
+		assert.JSONEq(t, `{"privileged_roles":["r"],"require_mfa":true,"ip_allow_list":["10.0.0.0/8"],"sso_only":true}`, sent(paca, "PUT "+path))
+	})
+
+	t.Run("nothing is sent when the current object cannot be read", func(t *testing.T) {
+		paca, env := engineSetup(t)
+		path := project + "/git/settings"
+		paca.data("PUT "+path, map[string]any{})
+
+		code, _, _ := run(t, env, "git", "settings", "set", "-p", "PACA", "--paused")
+		assert.NotEqual(t, exitOK, code)
+		assert.Empty(t, paca.calls("PUT "+path))
+	})
+}
+
+func TestViewsAreTheBacklogsUnlessASprintOrContextSaysOtherwise(t *testing.T) {
+	paca, env := engineSetup(t)
+	views := "/api/v1/projects/" + projectUUID + "/views"
+	paca.data("GET "+views, []any{})
+	paca.data("POST "+views, map[string]any{})
+	paca.data("PUT "+views+"/positions", nil)
+	paca.data("GET /api/v1/projects/"+projectUUID+"/sprints", map[string]any{"items": []any{}})
+
+	for _, c := range []struct {
+		args  []string
+		route string
+		query string
+	}{
+		{[]string{"view", "list"}, "GET " + views, "context=backlog"},
+		{[]string{"view", "create", "--name", "A", "--type", "board"}, "POST " + views, "context=backlog"},
+		{[]string{"view", "create", "--name", "A", "--type", "board", "--context", "timeline"}, "POST " + views, "context=timeline"},
+		{[]string{"view", "create", "--name", "A", "--type", "board", "--sprint", agentUUID}, "POST " + views, "context=sprint&sprint_id=" + agentUUID},
+		{[]string{"view", "reorder", "--view", agentUUID}, "PUT " + views + "/positions", "context=backlog"},
+	} {
+		code, _, stderr := run(t, env, append(c.args, "-p", "PACA")...)
+		require.Equal(t, exitOK, code, stderr)
+		calls := paca.calls(c.route)
+		assert.Equal(t, c.query, calls[len(calls)-1].Query, strings.Join(c.args, " "))
+	}
+}
+
+// The board ignores group_by and group_key, so it has no flags for them.
+func TestBoardGroupsByColumnsAndSwimlanes(t *testing.T) {
+	paca, env := engineSetup(t)
+	board := "GET /api/v1/projects/" + projectUUID + "/tasks/view"
+	paca.data(board, map[string]any{})
+
+	code, _, stderr := run(t, env, "task", "board", "-p", "PACA", "--column-by", "status", "--swimlane-by", "assignee", "--column-keys", `["a"]`)
+	require.Equal(t, exitOK, code, stderr)
+	calls := paca.calls(board)
+	require.Len(t, calls, 1)
+	query, err := url.ParseQuery(calls[0].Query)
+	require.NoError(t, err)
+	assert.Equal(t, url.Values{"column_by": {"status"}, "swimlane_by": {"assignee"}, "column_keys": {`["a"]`}}, query)
+
+	code, _, _ = run(t, env, "task", "board", "-p", "PACA", "--group-by", "status")
+	assert.NotEqual(t, exitOK, code)
+}
+
+// Each of these is refused by the server without the flag, so the command says
+// so itself and sends nothing.
+func TestInputsTheServerAlwaysNeedsAreRequired(t *testing.T) {
+	paca, env := engineSetup(t)
+	for flag, args := range map[string][]string{
+		"--role":        {"member", "add", "-p", "PACA", "--user", agentUUID},
+		"--description": {"member", "edit", agentUUID, "-p", "PACA"},
+		"--handle":      {"agent", "create", "-p", "PACA", "--name", "A"},
+		"--provider":    {"environment", "cli-login", "verify", agentUUID, "-p", "PACA"},
+		"--password":    {"admin", "user", "create", "--username", "u", "--name", "U"},
+		"--selector":    {"annotation", "port", "create", agentUUID, agentUUID, "-p", "PACA", "--page-path", "/", "--body", "b"},
+	} {
+		code, _, stderr := run(t, env, args...)
+		assert.Equal(t, exitError, code, strings.Join(args, " "))
+		assert.Contains(t, stderr, flag+" is required", strings.Join(args, " "))
+	}
+	code, _, stderr := run(t, env, "agent", "git", "identity", "delete", agentUUID, "-p", "PACA", "--yes")
+	assert.Equal(t, exitError, code)
+	assert.Contains(t, stderr, "--provider is required")
+	for _, r := range paca.requests {
+		assert.Equal(t, http.MethodGet, r.Method, r.Path)
 	}
 }
 

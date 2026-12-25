@@ -16,6 +16,12 @@ export const AUTH_FILE = path.join(__dirname, "playwright/.auth/user.json");
  *   E2E_PASSWORD — test user password            (default: e2e-admin-password)
  *   E2E_WORKERS  — parallel workers               (default: 3 locally, 2 on CI)
  */
+/*
+ * The `paca` CLI specs run the CLI, not the app in a browser, so they are a
+ * project of their own and no browser project runs them.
+ */
+const CLI_SPECS = "cli/**";
+
 export default defineConfig({
 	testDir: "./tests",
 
@@ -55,25 +61,37 @@ export default defineConfig({
 		/* Desktop browsers */
 		{
 			name: "chromium",
+			testIgnore: CLI_SPECS,
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			name: "firefox",
+			testIgnore: CLI_SPECS,
 			use: { ...devices["Desktop Firefox"] },
 		},
 		{
 			name: "webkit",
+			testIgnore: CLI_SPECS,
 			use: { ...devices["Desktop Safari"] },
 		},
 
 		/* Mobile browsers */
 		{
 			name: "mobile-chrome",
+			testIgnore: CLI_SPECS,
 			use: { ...devices["Pixel 5"] },
 		},
 		{
 			name: "mobile-safari",
+			testIgnore: CLI_SPECS,
 			use: { ...devices["iPhone 12"] },
+		},
+
+		/* The CLI. Its browser only answers consent pages and reads the web app. */
+		{
+			name: "cli",
+			testMatch: `${CLI_SPECS}/*.spec.ts`,
+			use: { ...devices["Desktop Chrome"] },
 		},
 	],
 });

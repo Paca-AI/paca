@@ -98,6 +98,26 @@ func TestBridgeStopsWhenTheSignInHasEnded(t *testing.T) {
 	assert.Contains(t, err.Error(), "paca agent login "+agentUUID)
 }
 
+// paca agent login takes a handle, so the bridge does too.
+func TestBridgeTakesTheHandleOfASignedInAgent(t *testing.T) {
+	t.Setenv("PACA_CONFIG_DIR", t.TempDir())
+	paca := newFakePaca(t)
+	store(t, paca.URL, func(s *config.Server) {
+		s.Agents = map[string]*config.Credential{agentUUID: grant("ory_at_agent")}
+	})
+	paca.data("GET /api/v1/agents/me", map[string]any{"id": agentUUID, "name": "Builder", "handle": "builder"})
+	// Ends the run once the bridge has asked for a ticket.
+	paca.on("POST /api/v1/agents/me/bridge-ticket", plainJSON(http.StatusForbidden, map[string]any{"success": false, "error": "no"}))
+
+	_, _, stderr := run(t, nil, "agent", "bridge", "@Builder", "--workspace", t.TempDir())
+
+	assert.NotContains(t, stderr, "is not signed in")
+	assert.Len(t, paca.calls("POST /api/v1/agents/me/bridge-ticket"), 1)
+
+	_, _, stderr = run(t, nil, "agent", "bridge", "reviewer", "--workspace", t.TempDir())
+	assert.Contains(t, stderr, "agent reviewer is not signed in")
+}
+
 // An agent run from a shell that has the person's API key must stay the agent,
 // and an agent that is not signed in must never become the person.
 func TestCredentialOfAnAgent(t *testing.T) {

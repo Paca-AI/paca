@@ -61,7 +61,7 @@ Generate strong values yourself, e.g. `openssl rand -hex 32`.
 | `secrets.internalApiKey` | Pre-shared key authenticating `api` <-> `agent-runner`'s internal routes (only required when `agentRunner.enabled`) | `""` |
 | `secrets.postgresPassword` | PostgreSQL password | `""` |
 | `secrets.valkeyPassword` | Bundled Valkey password (required when `valkey.enabled`; with `existingSecret` use the `VALKEY_PASSWORD` key and a password-bearing `REDIS_URL`; URL-safe characters recommended; changing it rolls the Valkey, api, realtime and agent-runner pods, except with `existingSecret`, where you restart them yourself) | `""` |
-| `secrets.oauthHmacSecret` | Signs OAuth tokens. With an `https` `publicUrl`, setting it turns on OAuth sign-in for the `paca` CLI and agents; required when `mcp.enabled`. At least 32 bytes (`openssl rand -base64 48`). With `existingSecret` use the `OAUTH_HMAC_SECRET` key | `""` |
+| `secrets.oauthHmacSecret` | Signs OAuth tokens. With an `https` `publicUrl`, setting it turns on OAuth sign-in for the `paca` CLI and agents; required when `mcp.enabled`. At least 32 bytes (`openssl rand -base64 48`). With `existingSecret` put it under the `OAUTH_HMAC_SECRET` key and set `oauth.enabled` | `""` |
 | `secrets.oauthHmacSecretPrevious` | Comma-separated retired secrets (each at least 32 bytes) still accepted, for rotation. With `existingSecret` use the `OAUTH_HMAC_SECRET_PREVIOUS` key (optional) | `""` |
 | `secrets.storageAccessKeyId` | External S3 access key ID — only used when `rustfs.enabled: false`; the bundled RustFS uses `rustfs.secret.rustfs.access_key` instead. Leave both keys empty to use the AWS default credential chain (e.g. a node IAM role) | `""` |
 | `secrets.storageSecretAccessKey` | External S3 secret access key — same condition as above | `""` |
@@ -161,6 +161,7 @@ added.
 
 | Parameter | Description | Default |
 |---|---|---|
+| `oauth.enabled` | Turn on OAuth sign-in for the `paca` CLI and agents when the signing secret is in `secrets.existingSecret` (not needed with `secrets.oauthHmacSecret` or `mcp.enabled`). Needs an `https` `publicUrl` | `false` |
 | `mcp.enabled` | Run the remote MCP server (Claude connectors) at `<publicUrl>/mcp` and turn on the API's OAuth sign-in. The gateway's `/mcp` route is switched on with it (the OAuth routes are always served). Needs an `https` `publicUrl` (plain `http` only on a loopback host) and `secrets.oauthHmacSecret`; the install fails otherwise | `false` |
 | `mcp.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/paca-ai/paca-mcp` / `latest` / `IfNotPresent` |
 | `mcp.resources` | Requests/limits for the MCP Pod. It always runs one replica, since sessions live in the process | see `values.yaml` |

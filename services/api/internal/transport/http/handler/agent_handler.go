@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/apierr"
+	accountdom "github.com/Paca-AI/api/internal/domain/account"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
@@ -149,11 +150,12 @@ const bridgeTicketTTL = 60 * time.Second
 
 // BridgeTicket handles POST /api/v1/agents/me/bridge-ticket: a signed-in
 // agent gets a short-lived ticket that authenticates its bridge connection to
-// agent-runner, in place of the long-lived bridge token.
+// agent-runner, in place of the long-lived bridge token. The ticket names the
+// sign-in, so that agent-runner can drop the connection once it is revoked.
 func (h *AgentHandler) BridgeTicket(w http.ResponseWriter, r *http.Request) {
-	agentID, ok := middleware.AgentIDFromRequest(r)
-	if !ok {
-		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+	p, ok := middleware.PrincipalFrom(r)
+	if !ok || p.Kind != accountdom.KindAgent || p.GrantID == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent sign-in required"))
 		return
 	}
 	if h.aiAgentInternalKey == "" {
@@ -162,7 +164,7 @@ func (h *AgentHandler) BridgeTicket(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	presenter.OK(w, r, map[string]any{
-		"ticket":     mintRunnerTicket(h.aiAgentInternalKey, ticketPurposeBridge, agentID, bridgeTicketTTL),
+		"ticket":     mintBridgeTicket(h.aiAgentInternalKey, p.AccountID, p.GrantID, bridgeTicketTTL),
 		"expires_in": int(bridgeTicketTTL.Seconds()),
 	})
 }

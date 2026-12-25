@@ -40,6 +40,10 @@
 //	    base64.RawURLEncoding; Node: Buffer.from(str).toString('base64url'),
 //	    which is unpadded by default).
 //
+// A bridge ticket carries a fourth signed field, the OAuth grant it was asked
+// for under: purpose|agent_id|expires_unix_ts|grant_id|signature. The
+// connection it opens is dropped once that grant is revoked (see recheck.go).
+//
 // Known, accepted limitation: a ticket is neither single-use nor
 // re-checked against the connecting user's current authorization at
 // connect time — only its own purpose, expiry, and signature are
@@ -87,6 +91,13 @@ func mintTicket(secret []byte, purpose string, environmentID uuid.UUID, expiresA
 	return base64.RawURLEncoding.EncodeToString([]byte(raw))
 }
 
+// mintBridgeTicket is mintTicket for a bridge ticket (see services/api's
+// function of the same name).
+func mintBridgeTicket(secret []byte, agentID uuid.UUID, grantID string, expiresAt time.Time) string {
+	payload := ticketPayload(ticketPurposeBridge, agentID.String(), expiresAt.Unix()) + "|" + grantID
+	return base64.RawURLEncoding.EncodeToString([]byte(payload + "|" + ticketSignature(secret, payload)))
+}
+
 func ticketPayload(purpose, environmentID string, expiresUnix int64) string {
 	return purpose + "|" + environmentID + "|" + strconv.FormatInt(expiresUnix, 10)
 }
@@ -104,39 +115,59 @@ func ticketSignature(secret []byte, payload string) string {
 // wantPurpose, an environment_id that doesn't match wantEnvironmentID, or
 // an expiry in the past.
 func verifyTicket(secret []byte, wantPurpose string, ticket string, wantEnvironmentID uuid.UUID) error {
+	_, err := openTicket(secret, wantPurpose, ticket, wantEnvironmentID, 3)
+	return err
+}
+
+// verifyBridgeTicket is verifyTicket for a bridge ticket, and returns the
+// OAuth grant the ticket names.
+func verifyBridgeTicket(secret []byte, ticket string, agentID uuid.UUID) (grantID string, err error) {
+	fields, err := openTicket(secret, ticketPurposeBridge, ticket, agentID, 4)
+	if err != nil {
+		return "", err
+	}
+	if fields[3] == "" {
+		return "", fmt.Errorf("acpbridge: ticket names no grant")
+	}
+	return fields[3], nil
+}
+
+// openTicket returns the signed fields of a ticket that has n of them and
+// checks out.
+func openTicket(secret []byte, wantPurpose, ticket string, wantID uuid.UUID, n int) ([]string, error) {
 	if ticket == "" {
-		return fmt.Errorf("acpbridge: missing ticket")
+		return nil, fmt.Errorf("acpbridge: missing ticket")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(ticket)
 	if err != nil {
-		return fmt.Errorf("acpbridge: malformed ticket encoding: %w", err)
+		return nil, fmt.Errorf("acpbridge: malformed ticket encoding: %w", err)
 	}
-	parts := strings.SplitN(string(raw), "|", 4)
-	if len(parts) != 4 {
-		return fmt.Errorf("acpbridge: malformed ticket shape")
+	parts := strings.Split(string(raw), "|")
+	if len(parts) != n+1 {
+		return nil, fmt.Errorf("acpbridge: malformed ticket shape")
 	}
-	purpose, environmentIDStr, expiresStr, gotSig := parts[0], parts[1], parts[2], parts[3]
+	fields, gotSig := parts[:n], parts[n]
 
-	expectedSig := ticketSignature(secret, purpose+"|"+environmentIDStr+"|"+expiresStr)
+	expectedSig := ticketSignature(secret, strings.Join(fields, "|"))
 	if !hmac.Equal([]byte(gotSig), []byte(expectedSig)) {
-		return fmt.Errorf("acpbridge: invalid ticket signature")
+		return nil, fmt.Errorf("acpbridge: invalid ticket signature")
 	}
 
-	if purpose != wantPurpose {
-		return fmt.Errorf("acpbridge: ticket purpose mismatch")
+	if fields[0] != wantPurpose {
+		return nil, fmt.Errorf("acpbridge: ticket purpose mismatch")
 	}
 
-	environmentID, err := uuid.Parse(environmentIDStr)
-	if err != nil || environmentID != wantEnvironmentID {
-		return fmt.Errorf("acpbridge: ticket environment_id mismatch")
+	id, err := uuid.Parse(fields[1])
+	if err != nil || id != wantID {
+		return nil, fmt.Errorf("acpbridge: ticket environment_id mismatch")
 	}
 
-	expiresUnix, err := strconv.ParseInt(expiresStr, 10, 64)
+	expiresUnix, err := strconv.ParseInt(fields[2], 10, 64)
 	if err != nil {
-		return fmt.Errorf("acpbridge: malformed ticket expiry")
+		return nil, fmt.Errorf("acpbridge: malformed ticket expiry")
 	}
 	if time.Now().Unix() > expiresUnix {
-		return fmt.Errorf("acpbridge: ticket expired")
+		return nil, fmt.Errorf("acpbridge: ticket expired")
 	}
-	return nil
+	return fields, nil
 }
