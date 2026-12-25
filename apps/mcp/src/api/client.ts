@@ -48,18 +48,23 @@ export class PacaAPIClient {
 	 * @param method - HTTP method
 	 * @param path - API path
 	 * @param body - Request body (optional)
+	 * @param extraHeaders - Headers for this request only (optional)
 	 * @returns Response data (extracted from SuccessEnvelope)
 	 */
 	private async request(
 		method: string,
 		path: string,
 		body?: any,
+		extraHeaders: Record<string, string> = {},
 	): Promise<any> {
 		// Lets core attribute what the agent posts to this conversation; core
 		// ignores it unless the calling agent owns the conversation.
 		const headers: Record<string, string> = this.config.conversationId
-			? { "X-Paca-Conversation-Id": this.config.conversationId }
-			: {};
+			? {
+					"X-Paca-Conversation-Id": this.config.conversationId,
+					...extraHeaders,
+				}
+			: extraHeaders;
 		return request(this.config, method, path, body, headers);
 	}
 
@@ -313,6 +318,8 @@ export class PacaAPIClient {
 		if (input.sprint_id !== undefined) body.sprint_id = input.sprint_id;
 		if (input.assignee_id !== undefined)
 			body.assignee_ids = input.assignee_id ? [input.assignee_id] : [];
+		if (input.assignee_ids !== undefined)
+			body.assignee_ids = input.assignee_ids;
 		if (input.parent_task_id !== undefined)
 			body.parent_task_id = input.parent_task_id;
 		if (input.importance !== undefined) body.importance = input.importance;
@@ -327,10 +334,13 @@ export class PacaAPIClient {
 		return this.post(`/api/v1/projects/${input.project_id}/tasks`, body);
 	}
 
+	/** Updates a task. `ifMatch` is the row version the task must still have; a
+	 *  mismatch throws a PacaAPIError with status 412 and nothing is changed. */
 	async updateTask(
 		projectId: string,
 		taskId: string,
 		input: UpdateTaskInput,
+		opts: { ifMatch?: number } = {},
 	): Promise<Task> {
 		const body: any = {};
 
@@ -346,6 +356,8 @@ export class PacaAPIClient {
 		if (input.sprint_id !== undefined) body.sprint_id = input.sprint_id;
 		if (input.assignee_id !== undefined)
 			body.assignee_ids = input.assignee_id ? [input.assignee_id] : [];
+		if (input.assignee_ids !== undefined)
+			body.assignee_ids = input.assignee_ids;
 		if (input.reporter_id !== undefined) body.reporter_id = input.reporter_id;
 		if (input.parent_task_id !== undefined)
 			body.parent_task_id = input.parent_task_id;
@@ -358,7 +370,12 @@ export class PacaAPIClient {
 		if (input.custom_fields !== undefined)
 			body.custom_fields = input.custom_fields;
 
-		return this.patch(`/api/v1/projects/${projectId}/tasks/${taskId}`, body);
+		return this.request(
+			"PATCH",
+			`/api/v1/projects/${projectId}/tasks/${taskId}`,
+			body,
+			opts.ifMatch === undefined ? {} : { "If-Match": String(opts.ifMatch) },
+		);
 	}
 
 	async deleteTask(projectId: string, taskId: string): Promise<void> {

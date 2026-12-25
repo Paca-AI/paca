@@ -621,6 +621,39 @@ describe("PacaAPIClient – updateTask", () => {
 	});
 });
 
+describe("PacaAPIClient – several assignees and If-Match", () => {
+	it("sends assignee_ids on create and update, over assignee_id", async () => {
+		const input = { assignee_id: "m0", assignee_ids: ["m1", "m2"] };
+		const body = () =>
+			JSON.parse((fetch as any).mock.calls[0][1].body as string);
+
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await makeClient().createTask({ project_id: "p", title: "T", ...input });
+		expect(body().assignee_ids).toEqual(["m1", "m2"]);
+
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await makeClient().updateTask("p", "t1", input);
+		expect(body()).toEqual({ assignee_ids: ["m1", "m2"] });
+	});
+
+	it("sends the version as If-Match only when asked to", async () => {
+		const headers = () => (fetch as any).mock.calls[0][1].headers;
+		const client = makeClient({ conversationId: "c1" });
+
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await client.updateTask("p", "t1", { tags: ["a"] }, { ifMatch: 7 });
+		expect(headers()).toMatchObject({
+			"If-Match": "7",
+			"X-Paca-Conversation-Id": "c1",
+			"X-API-Key": "test-key",
+		});
+
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await client.updateTask("p", "t1", { tags: ["a"] });
+		expect(headers()).not.toHaveProperty("If-Match");
+	});
+});
+
 describe("PacaAPIClient – deleteTask", () => {
 	it("calls DELETE /api/v1/projects/:id/tasks/:taskId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk(null));

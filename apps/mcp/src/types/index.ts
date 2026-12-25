@@ -186,6 +186,8 @@ export interface Task {
 	view_group_key?: string | null;
 	created_at: string;
 	updated_at: string;
+	/** Row version, raised by every update; the If-Match value for writes. */
+	version?: number;
 }
 
 export interface TaskListResult {
@@ -203,6 +205,8 @@ export interface CreateTaskInput {
 	task_type_id?: string | null;
 	sprint_id?: string | null;
 	assignee_id?: string | null;
+	/** Project member IDs; replaces the whole set and wins over assignee_id. */
+	assignee_ids?: string[];
 	parent_task_id?: string | null;
 	importance?: number;
 	story_points?: number | null;
@@ -219,6 +223,8 @@ export interface UpdateTaskInput {
 	task_type_id?: string | null;
 	sprint_id?: string | null;
 	assignee_id?: string | null;
+	/** Project member IDs; replaces the whole set and wins over assignee_id. */
+	assignee_ids?: string[];
 	reporter_id?: string | null;
 	parent_task_id?: string | null;
 	importance?: number;
