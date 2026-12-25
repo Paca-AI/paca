@@ -86,7 +86,8 @@
 		"copyFailed": "クリップボードにコピーできませんでした",
 		"errors": {
 			"taskBlockedByOpenTasks": "このタスクはまだ完了できません：未完了の {{tasks}} にブロックされています。",
-			"taskLinkCycle": "依存関係がループになります：タスクが互いにブロックし合います。"
+			"taskLinkCycle": "依存関係がループになります：タスクが互いにブロックし合います。",
+			"projectGroupHasMembers": "このグループにはまだメンバーがいます。先にメンバーを削除してから、グループを削除してください。"
 		}
 	},
 	"dialog": {

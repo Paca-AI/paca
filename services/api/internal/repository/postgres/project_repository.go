@@ -183,13 +183,14 @@ func (r *ProjectRepository) FindByTaskIDPrefix(ctx context.Context, prefix strin
 
 // Create persists a new project together with what setup describes — its
 // roles and the creator's membership and role attachment — in one
-// transaction, so a project never exists without them.
+// transaction, so a project never exists without them. The members of its group
+// become members too.
 func (r *ProjectRepository) Create(ctx context.Context, p *projectdom.Project, setup projectdom.ProjectSetup) error {
 	rec, err := fromProjectEntity(p)
 	if err != nil {
 		return err
 	}
-	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+	create := func(tx *sqlx.Tx) error {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO projects (id, name, description, task_id_prefix, settings, created_by, created_at, project_group_id)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -201,9 +202,6 @@ func (r *ProjectRepository) Create(ctx context.Context, p *projectdom.Project, s
 			}
 			if isUniqueViolation(err) {
 				return projectdom.ErrNameTaken
-			}
-			if isMissingProjectGroup(err) {
-				return projectgroupdom.ErrNotFound
 			}
 			return fmt.Errorf("project repo: create: %w", err)
 		}
@@ -243,6 +241,19 @@ func (r *ProjectRepository) Create(ctx context.Context, p *projectdom.Project, s
 		_, err := attachRolesTx(ctx, tx, *setup.Creator, &p.ID,
 			[]uuid.UUID{creatorRole}, setup.Creator)
 		return err
+	}
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if p.ProjectGroupID == nil {
+			return create(tx)
+		}
+		groups, err := lockGroupsTx(ctx, tx, *p.ProjectGroupID)
+		if err != nil {
+			return err
+		}
+		if len(groups) == 0 {
+			return projectgroupdom.ErrNotFound
+		}
+		return changeGroupAccessTx(ctx, tx, accessOfProject, p.ID, groups, func() error { return create(tx) })
 	})
 }
 
@@ -306,23 +317,47 @@ func (r *ProjectRepository) UpdateJevConfig(ctx context.Context, projectID uuid.
 }
 
 // MoveToGroup puts a live project into a group, or takes it out of its group
-// when groupID is nil. moved is false when nothing had to change, which includes
-// a project that does not exist.
+// when groupID is nil. The people of the old group lose the access they had
+// through it, and those of the new one gain it. moved is false when nothing had
+// to change, which includes a project that does not exist.
 func (r *ProjectRepository) MoveToGroup(ctx context.Context, projectID uuid.UUID, groupID *uuid.UUID) (moved bool, err error) {
-	res, err := r.db.ExecContext(ctx, `
-		UPDATE projects SET project_group_id = $2
-		WHERE id = $1 AND deleted_at IS NULL AND project_group_id IS DISTINCT FROM $2`, projectID, groupID)
-	if isMissingProjectGroup(err) {
-		return false, projectgroupdom.ErrNotFound
-	}
-	if err != nil {
-		return false, fmt.Errorf("project repo: move to group: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("project repo: move to group: %w", err)
-	}
-	return n > 0, nil
+	err = WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// The lock an UPDATE of the project takes, only earlier: FOR UPDATE would
+		// deadlock with an insert that refers to the project.
+		var from *uuid.UUID
+		err := tx.GetContext(ctx, &from, `
+			SELECT project_group_id FROM projects WHERE id = $1 AND deleted_at IS NULL FOR NO KEY UPDATE`, projectID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("project repo: move to group: %w", err)
+		}
+		if from == groupID || (from != nil && groupID != nil && *from == *groupID) {
+			return nil
+		}
+		var ids []uuid.UUID
+		for _, id := range []*uuid.UUID{from, groupID} {
+			if id != nil {
+				ids = append(ids, *id)
+			}
+		}
+		groups, err := lockGroupsTx(ctx, tx, ids...)
+		if err != nil {
+			return err
+		}
+		if len(groups) < len(ids) { // the old one cannot go while a project is in it
+			return projectgroupdom.ErrNotFound
+		}
+		moved = true
+		return changeGroupAccessTx(ctx, tx, accessOfProject, projectID, groups, func() error {
+			if _, err := tx.ExecContext(ctx, `UPDATE projects SET project_group_id = $2 WHERE id = $1`, projectID, groupID); err != nil {
+				return fmt.Errorf("project repo: move to group: %w", err)
+			}
+			return nil
+		})
+	})
+	return moved && err == nil, err
 }
 
 // Delete soft-deletes a project by setting deleted_at.
@@ -384,13 +419,39 @@ func (r *ProjectRepository) ListAllMembers(ctx context.Context, projectID uuid.U
 	for i := range rows {
 		members = append(members, toMemberEntity(&rows[i]))
 	}
-	if err := r.loadMemberRoles(ctx, projectID, members); err != nil {
+	if err := r.loadMemberRoles(ctx, members); err != nil {
 		return nil, err
 	}
 	return members, nil
 }
 
-const memberNameSortKey = `LOWER(COALESCE(u.username, a.handle, ac.name))`
+// ListMembershipsOfAccount returns the active memberships of one account, with
+// their roles, in every project that is not deleted.
+func (r *ProjectRepository) ListMembershipsOfAccount(ctx context.Context, accountID uuid.UUID) ([]*projectdom.ProjectMember, error) {
+	var rows []projectMemberReadRow
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT `+projectMemberCols+`
+		FROM `+projectMemberFrom+`
+		JOIN projects p ON p.id = pm.project_id AND p.deleted_at IS NULL
+		WHERE pm.account_id = $1 AND pm.deleted_at IS NULL
+		ORDER BY pm.project_id`, accountID.String()); err != nil {
+		return nil, fmt.Errorf("project repo: list memberships of account: %w", err)
+	}
+	members := make([]*projectdom.ProjectMember, 0, len(rows))
+	for i := range rows {
+		members = append(members, toMemberEntity(&rows[i]))
+	}
+	if err := r.loadMemberRoles(ctx, members); err != nil {
+		return nil, err
+	}
+	return members, nil
+}
+
+// memberSortKey is ProjectMember.SortKey in SQL; lists order by its lowercase.
+const (
+	memberSortKey     = `COALESCE(u.username, a.handle, ac.name)`
+	memberNameSortKey = `LOWER(` + memberSortKey + `)`
+)
 
 // memberListWhere builds the WHERE clause (and args, numbered from $1) for a
 // project's member list.
@@ -400,7 +461,7 @@ func memberListWhere(projectID uuid.UUID, filter projectdom.MemberFilter) (strin
 	if filter.RoleID != nil {
 		args = append(args, filter.RoleID.String())
 		where += fmt.Sprintf(` AND EXISTS (
-			SELECT 1 FROM role_attachments ra
+			SELECT 1 FROM effective_role_attachments ra
 			WHERE ra.project_id = pm.project_id AND ra.account_id = pm.account_id
 			  AND ra.role_id = $%d::uuid)`, len(args))
 	}
@@ -416,12 +477,20 @@ func memberListWhere(projectID uuid.UUID, filter projectdom.MemberFilter) (strin
 		args = append(args, ids)
 		where += fmt.Sprintf(` AND (pm.account_id = ANY($%[1]d::uuid[]) OR pm.id = ANY($%[1]d::uuid[]))`, len(args))
 	}
-	for _, word := range strings.Fields(filter.Search) {
-		args = append(args, "%"+escapeLike(word)+"%")
-		n := len(args)
-		where += fmt.Sprintf(` AND (LOWER(COALESCE(u.username, '')) LIKE LOWER($%[1]d) ESCAPE '\' OR LOWER(ac.name) LIKE LOWER($%[1]d) ESCAPE '\' OR LOWER(COALESCE(a.handle, '')) LIKE LOWER($%[1]d) ESCAPE '\')`, n)
+	list := &argList{args: args}
+	where += memberSearchSQL(filter.Search, list)
+	return where, list.args
+}
+
+// memberSearchSQL is the condition that every word of search is in the name of
+// the account ac, the username of its user row u or the handle of its agent row a.
+func memberSearchSQL(search string, args *argList) string {
+	var where string
+	for _, word := range strings.Fields(search) {
+		p := args.addArg("%" + escapeLike(word) + "%")
+		where += ` AND (LOWER(COALESCE(u.username, '')) LIKE LOWER(` + p + `) ESCAPE '\' OR LOWER(ac.name) LIKE LOWER(` + p + `) ESCAPE '\' OR LOWER(COALESCE(a.handle, '')) LIKE LOWER(` + p + `) ESCAPE '\')`
 	}
-	return where, args
+	return where
 }
 
 // CountMembers returns the number of active members of the project matching filter.
@@ -470,55 +539,67 @@ func (r *ProjectRepository) ListMembers(ctx context.Context, projectID uuid.UUID
 		members = append(members, toMemberEntity(&rows[i]))
 	}
 	if !filter.SkipRoles {
-		if err := r.loadMemberRoles(ctx, projectID, members); err != nil {
+		if err := r.loadMemberRoles(ctx, members); err != nil {
 			return nil, false, err
 		}
 	}
 	return members, hasMore, nil
 }
 
-// loadMemberRoles fills in Roles on members of one project: for each member,
-// the roles attached to its principal inside that project, sorted by name.
-func (r *ProjectRepository) loadMemberRoles(ctx context.Context, projectID uuid.UUID, members []*projectdom.ProjectMember) error {
+// loadMemberRoles fills in Roles and GroupRoles: for each member, the roles its
+// principal holds inside its project directly and through the project's group,
+// sorted by name.
+func (r *ProjectRepository) loadMemberRoles(ctx context.Context, members []*projectdom.ProjectMember) error {
 	if len(members) == 0 {
 		return nil
 	}
-	accounts := make([]string, 0, len(members))
+	type key struct{ project, account string }
+	projects, accounts := make([]string, 0, len(members)), make([]string, 0, len(members))
 	for _, m := range members {
-		accounts = append(accounts, m.AccountID.String())
+		projects, accounts = append(projects, m.ProjectID.String()), append(accounts, m.AccountID.String())
 	}
 	var rows []struct {
+		ProjectID string `db:"project_id"`
 		AccountID string `db:"account_id"`
 		RoleID    string `db:"role_id"`
 		Name      string `db:"name"`
+		ViaGroup  bool   `db:"via_group"`
 	}
 	if err := r.db.SelectContext(ctx, &rows, `
-		SELECT ra.account_id::text AS account_id, r.id::text AS role_id, r.name
-		FROM role_attachments ra JOIN roles r ON r.id = ra.role_id
-		WHERE ra.project_id = $1::uuid AND ra.account_id = ANY($2::uuid[])
-		ORDER BY r.name, r.id`, projectID.String(), accounts); err != nil {
+		SELECT ra.project_id::text AS project_id, ra.account_id::text AS account_id, r.id::text AS role_id, r.name,
+		       ra.project_group_id IS NOT NULL AS via_group
+		FROM effective_role_attachments ra JOIN roles r ON r.id = ra.role_id
+		WHERE ra.project_id = ANY($1::uuid[]) AND ra.account_id = ANY($2::uuid[])
+		ORDER BY r.name, r.id`, projects, accounts); err != nil {
 		return fmt.Errorf("project repo: load member roles: %w", err)
 	}
-	byAccount := make(map[string][]roledom.Summary, len(rows))
+	direct, viaGroup := make(map[key][]roledom.Summary, len(rows)), make(map[key][]roledom.Summary)
 	for _, row := range rows {
 		rid, err := uuid.Parse(row.RoleID)
 		if err != nil {
 			return fmt.Errorf("project repo: load member roles: bad role id %q: %w", row.RoleID, err)
 		}
-		byAccount[row.AccountID] = append(byAccount[row.AccountID], roledom.Summary{ID: rid, Name: row.Name})
+		roles := direct
+		if row.ViaGroup {
+			roles = viaGroup
+		}
+		k := key{row.ProjectID, row.AccountID}
+		roles[k] = append(roles[k], roledom.Summary{ID: rid, Name: row.Name})
 	}
 	for _, m := range members {
-		m.Roles = byAccount[m.AccountID.String()]
+		k := key{m.ProjectID.String(), m.AccountID.String()}
+		m.Roles = direct[k]
 		if m.Roles == nil {
 			m.Roles = []roledom.Summary{}
 		}
+		m.GroupRoles = viaGroup[k]
 	}
 	return nil
 }
 
 // memberWithRoles loads the roles of a single member read.
 func (r *ProjectRepository) memberWithRoles(ctx context.Context, m *projectdom.ProjectMember) (*projectdom.ProjectMember, error) {
-	if err := r.loadMemberRoles(ctx, m.ProjectID, []*projectdom.ProjectMember{m}); err != nil {
+	if err := r.loadMemberRoles(ctx, []*projectdom.ProjectMember{m}); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -600,6 +681,9 @@ func (r *ProjectRepository) FindMemberByID(ctx context.Context, memberID uuid.UU
 // the project are dropped first, so the member starts with exactly roleIDs.
 func (r *ProjectRepository) AddMember(ctx context.Context, m *projectdom.ProjectMember, roleIDs []uuid.UUID, createdBy *uuid.UUID) error {
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockProjectMembersTx(ctx, tx, m.ProjectID); err != nil {
+			return err
+		}
 		// First try to restore a previously soft-deleted membership for this
 		// project+user pair, updating its description (preserving original
 		// created_at).
@@ -636,6 +720,9 @@ func (r *ProjectRepository) AddMember(ctx context.Context, m *projectdom.Project
 // roleIDs to the agent inside the project, in one transaction.
 func (r *ProjectRepository) AddAgentMember(ctx context.Context, memberID, projectID, agentID uuid.UUID, roleIDs []uuid.UUID, createdBy *uuid.UUID) error {
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockProjectMembersTx(ctx, tx, projectID); err != nil {
+			return err
+		}
 		result, err := tx.ExecContext(ctx, `
 			INSERT INTO project_members (id, project_id, account_id, created_at, deleted_at)
 			VALUES ($1, $2, $3, NOW(), NULL)
@@ -669,26 +756,19 @@ func replaceProjectAttachmentsTx(ctx context.Context, tx *sqlx.Tx, accountID, pr
 
 // RemoveAgentMember soft-deletes the membership row for the given agent.
 func (r *ProjectRepository) RemoveAgentMember(ctx context.Context, projectID, agentID uuid.UUID) error {
-	now := time.Now().UTC()
-	var n int64
-	err := r.db.QueryRowContext(ctx, removeMembersSQL(`project_id = $2 AND account_id = $3`),
-		now, projectID.String(), agentID.String()).Scan(&n)
-	if err != nil {
-		return fmt.Errorf("project repo: remove agent member: %w", err)
-	}
-	return nil
+	_, err := r.removeMember(ctx, projectID, agentID)
+	return err
 }
 
-// removeMembersSQL soft-deletes the project_members rows matching where
-// (with $1 = deleted_at) and, in the same statement, deletes the removed
-// principals' role_attachments scoped to that project, so a removed member
+// removeMemberSQL soft-deletes the active project_members row of a project and
+// account (with $1 = deleted_at) and, in the same statement, deletes the removed
+// principal's role_attachments scoped to that project, so a removed member
 // keeps no IAM role there (re-adding them starts from nothing). It returns
-// the number of membership rows removed.
-func removeMembersSQL(where string) string {
-	return `
+// whether there was such a row.
+const removeMemberSQL = `
 		WITH removed AS (
 			UPDATE project_members SET deleted_at = $1
-			WHERE ` + where + ` AND deleted_at IS NULL
+			WHERE project_id = $2 AND account_id = $3 AND deleted_at IS NULL
 			RETURNING project_id, account_id
 		), detached AS (
 			DELETE FROM role_attachments ra
@@ -696,19 +776,38 @@ func removeMembersSQL(where string) string {
 			WHERE ra.project_id = m.project_id AND ra.account_id = m.account_id
 			RETURNING 1
 		)
-		SELECT count(*) FROM removed`
+		SELECT EXISTS (SELECT 1 FROM removed)`
+
+// removeMember ends a membership and reports whether there was one. A member who
+// has access through the project's group stays: ErrMemberFromGroup.
+func (r *ProjectRepository) removeMember(ctx context.Context, projectID, accountID uuid.UUID) (removed bool, err error) {
+	err = WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockProjectMembersTx(ctx, tx, projectID); err != nil {
+			return err
+		}
+		viaGroup, err := hasGroupRoleTx(ctx, tx, projectID, accountID)
+		if err != nil {
+			return err
+		}
+		if viaGroup {
+			return projectdom.ErrMemberFromGroup
+		}
+		if err := tx.GetContext(ctx, &removed, removeMemberSQL,
+			time.Now().UTC(), projectID.String(), accountID.String()); err != nil {
+			return fmt.Errorf("project repo: remove member: %w", err)
+		}
+		return nil
+	})
+	return removed, err
 }
 
 // RemoveMember soft-deletes the membership row for the given project + user.
 func (r *ProjectRepository) RemoveMember(ctx context.Context, projectID, accountID uuid.UUID) error {
-	now := time.Now().UTC()
-	var n int64
-	err := r.db.QueryRowContext(ctx, removeMembersSQL(`project_id = $2 AND account_id = $3`),
-		now, projectID.String(), accountID.String()).Scan(&n)
+	removed, err := r.removeMember(ctx, projectID, accountID)
 	if err != nil {
-		return fmt.Errorf("project repo: remove member: %w", err)
+		return err
 	}
-	if n == 0 {
+	if !removed {
 		return projectdom.ErrMemberNotFound
 	}
 	return nil
@@ -732,16 +831,19 @@ func (r *ProjectRepository) UpdateMemberDescription(ctx context.Context, memberI
 
 // RemoveMemberByMemberID soft-deletes the membership row for the given member ID.
 func (r *ProjectRepository) RemoveMemberByMemberID(ctx context.Context, memberID uuid.UUID) error {
-	now := time.Now().UTC()
-	var n int64
-	err := r.db.QueryRowContext(ctx, removeMembersSQL(`id = $2`), now, memberID.String()).Scan(&n)
+	var m struct {
+		ProjectID uuid.UUID `db:"project_id"`
+		AccountID uuid.UUID `db:"account_id"`
+	}
+	err := r.db.GetContext(ctx, &m, `
+		SELECT project_id, account_id FROM project_members WHERE id = $1 AND deleted_at IS NULL`, memberID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return projectdom.ErrMemberNotFound
+	}
 	if err != nil {
 		return fmt.Errorf("project repo: remove member: %w", err)
 	}
-	if n == 0 {
-		return projectdom.ErrMemberNotFound
-	}
-	return nil
+	return r.RemoveMember(ctx, m.ProjectID, m.AccountID)
 }
 
 // --- Mapping helpers --------------------------------------------------------

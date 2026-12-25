@@ -126,6 +126,12 @@ func TestRequireAssignRoles_FailsClosedWhenNotWired(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("no authorizer: %d", rec.Code)
 	}
+	// no lookup for a project group
+	rec, _ = serveChat(t, "/g/{groupId}/{accountId}", "/g/"+uuid.NewString()+"/"+uuid.NewString(), idsBody(a), asCaller(userID, uuid.Nil),
+		RequireAssignRoles(newFakeIAM(store), GroupMemberRolesTarget(nil, "groupId", "accountId")))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("no group lookup: %d", rec.Code)
+	}
 	// unauthenticated
 	rec, _ = serveChat(t, "/u/{userId}", "/u/"+uuid.NewString(), idsBody(a),
 		RequireAssignRoles(newFakeIAM(store), AccountRolesTarget(&fakeAttachments{}, "userId")))
@@ -296,7 +302,7 @@ func TestRequireControl_CredentialRoutes(t *testing.T) {
 					{Type: "user", ID: userID.String()}: tc.grants,
 					targetPrincipal:                     targetGrants,
 				}}
-				gate := RequireControl(newFakeIAM(store), "serviceAccountId")
+				gate := RequireControl(newFakeIAM(store), groupRoles{}, "serviceAccountId")
 				rec, _ := serveChat(t, "/sa/{serviceAccountId}/api-keys", "/sa/"+saID.String()+"/api-keys", `{"name":"k"}`, asCaller(userID, uuid.Nil), gate)
 				if rec.Code != tc.want {
 					t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
@@ -331,7 +337,7 @@ func TestRequireControl_CredentialRoutes(t *testing.T) {
 					{Type: "user", ID: userID.String()}: tc.grants,
 					targetPrincipal:                     targetGrants,
 				}}
-				gate := RequireControl(newFakeIAM(store), "agentId")
+				gate := RequireControl(newFakeIAM(store), groupRoles{}, "agentId")
 				rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+agentID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), gate)
 				if rec.Code != tc.want {
 					t.Fatalf("status = %d (%s), want %d", rec.Code, rec.Body.String(), tc.want)
@@ -344,13 +350,13 @@ func TestRequireControl_CredentialRoutes(t *testing.T) {
 		userID := uuid.New()
 		targetID := uuid.New()
 
-		nilGate := RequireControl(nil, "agentId")
+		nilGate := RequireControl(nil, groupRoles{}, "agentId")
 		rec, _ := serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+targetID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), nilGate)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("nil authorizer status = %d, want 500", rec.Code)
 		}
 
-		errGate := RequireControl(newFakeIAM(&fakeIAMStore{err: errors.New("db")}), "agentId")
+		errGate := RequireControl(newFakeIAM(&fakeIAMStore{err: errors.New("db")}), groupRoles{}, "agentId")
 		rec, _ = serveChat(t, "/agents/{agentId}/mcp-agent-key", "/agents/"+targetID.String()+"/mcp-agent-key", `{}`, asCaller(userID, uuid.Nil), errGate)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("store error status = %d, want 500", rec.Code)

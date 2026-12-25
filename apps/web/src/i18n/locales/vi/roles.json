@@ -71,6 +71,7 @@
 		"required": "Hãy chọn ít nhất một vai trò.",
 		"forbidden": "Bạn không có quyền thực hiện thao tác này.",
 		"internal": "Máy chủ gặp lỗi. Hãy thử lại.",
-		"generic": "Đã xảy ra lỗi. Hãy thử lại."
+		"generic": "Đã xảy ra lỗi. Hãy thử lại.",
+		"usedByProjectGroup": "Vai trò này đang được dùng trong một nhóm dự án. Hãy gỡ vai trò khỏi các thành viên của nhóm trước."
 	}
 }

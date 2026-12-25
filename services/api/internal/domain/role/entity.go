@@ -27,7 +27,9 @@ type Role struct {
 	// At most one role is the default; it cannot be deleted.
 	IsDefault bool
 	// AttachmentCount is how many attachments reference the role (all scopes
-	// for platform listings; inside the project for project listings).
+	// for platform listings; inside the project for project listings). People
+	// who hold it through a project group count too: once per group in platform
+	// listings, and in the projects of the group.
 	AttachmentCount int
 	CreatedAt       time.Time
 	UpdatedAt       time.Time

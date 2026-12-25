@@ -366,15 +366,19 @@
 			},
 			"projectGroupsRead": {
 				"label": "View project groups",
-				"description": "See every project group, including those without a project you can open"
+				"description": "See every project group and its members, also groups without a project you can open. Members of a group have access to its projects."
 			},
 			"projectGroupsWrite": {
 				"label": "Manage project groups",
-				"description": "Create, rename and delete project groups"
+				"description": "Create, rename and delete project groups. Members of a group get access to its projects."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Manage group members",
+				"description": "Add and remove members of every project group and give them any role, yourself included. Members get access to the group's projects. Also needs \"View project groups\" and \"Manage project groups\"."
 			},
 			"projectGroupsCreateProjects": {
 				"label": "Create projects in groups",
-				"description": "Create projects in any project group and move projects there"
+				"description": "Create projects in any project group and move projects there. The members of the group get access to these projects."
 			}
 		},
 		"permissionGroups": {

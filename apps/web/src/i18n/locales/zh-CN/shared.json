@@ -218,7 +218,8 @@
 			"groupLabel": "项目群组",
 			"noGroup": "未分组",
 			"chooseGroup": "选择群组",
-			"groupRequired": "您只能在群组中创建项目。"
+			"groupRequired": "您只能在群组中创建项目。",
+			"groupAccess": "此群组的成员将获得该项目的访问权限，并使用他们在群组中的角色。"
 		},
 		"legacyPluginsBanner": {
 			"title_one": "有插件需要更新",

@@ -150,6 +150,7 @@ func New(cfg *config.Config) (*App, error) {
 	// cached policies after every committed change, and simulates through the
 	// same engine and action registry the gates use.
 	roleRepo := pgRepo.NewRoleRepository(db)
+	projectGroupRepo := pgRepo.NewProjectGroupRepository(db)
 	// Role and attachment changes, and accounts losing their access, are
 	// announced to services/realtime so open sockets are re-checked at once.
 	iamNotifier := events.NotifyIAMChanges(authorizer, publisher)
@@ -223,6 +224,7 @@ func New(cfg *config.Config) (*App, error) {
 	projectService := projectsvc.NewCachedService(projectServiceBase, cacheStore, cfg.Cache.ProjectTTL, log)
 	// Member lists show each member's roles, so changing them drops the cache.
 	roleService = roleService.WithMembersCache(projectService)
+	groupAccess := projectsvc.NewGroupAccess(projectRepo, projectService, iamNotifier, activityRecorder)
 	taskService := tasksvc.NewCachedService(tasksvc.New(taskRepo).WithAutomationStatusChecker(rawAutomationRepo).WithReferenceLookups(sprintRepo, projectRepo).WithActivityRecorder(activityRecorder), cacheStore, cfg.Cache.ConfigTTL, log)
 	sprintService := sprintsvc.NewCachedSprintService(sprintsvc.New(sprintRepo, taskRepo, publisher), cacheStore, cfg.Cache.SprintTTL, log)
 	viewService := sprintsvc.NewCachedViewService(sprintsvc.NewViewService(viewRepo, sprintRepo, taskRepo, publisher), cacheStore, cfg.Cache.SprintTTL, log)
@@ -244,6 +246,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithRedisClient(redisClient)
 	agentService = agentService.WithEnvironmentService(environmentService)
 	agentService = agentService.WithGrantsNotifier(iamNotifier)
+	agentService = agentService.WithGroupAccess(groupAccess)
 	// Every agent run started without an HTTP request of its own (task
 	// assignment, automation, comment mention) and the description-write
 	// trigger go through this gate — see package triggergate. The agent
@@ -744,7 +747,8 @@ func New(cfg *config.Config) (*App, error) {
 		Initiative: handler.NewInitiativeHandler(initiativesvc.New(pgRepo.NewInitiativeRepository(db))).
 			WithListScoper(authorizer),
 		ProjectGroup: handler.NewProjectGroupHandler(
-			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), projectService, activityRecorder), authorizer),
+			projectgroupsvc.New(projectGroupRepo, projectService, activityRecorder, groupAccess), authorizer),
+		GroupRoles: projectGroupRepo,
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),
 			handler.WithTaskPublisher(publisher),

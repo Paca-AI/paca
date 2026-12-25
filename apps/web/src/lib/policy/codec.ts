@@ -23,10 +23,17 @@ export const PLATFORM_RESOURCES = [
  *  "project/*" covers the project and everything in it. */
 export const PROJECT_RESOURCES = ["project/*"] as const;
 
-/** The checkbox for `projects:create` on every project group. The same action on
- *  "project" is a checkbox of its own, so this one is named after its resource;
- *  the name never gets into a policy. */
+/** The checkboxes for `projects:create` and `roles:assign` on every project
+ *  group. The same actions on "project" and "role" are checkboxes of their own,
+ *  so these are named after their resource; the names never get into a policy. */
 export const CREATE_PROJECTS_IN_GROUPS = "project_group/projects:create";
+export const MANAGE_GROUP_MEMBERS = "project_group/roles:assign";
+
+/** The checkbox of each of these actions. */
+const GROUP_CHECKBOXES = new Map([
+	["projects:create", CREATE_PROJECTS_IN_GROUPS],
+	["roles:assign", MANAGE_GROUP_MEMBERS],
+]);
 
 /** The platform roots a built-in workspace action is checked on, by domain
  *  (mirrors the server's iam.PlatformRootFor). */
@@ -43,6 +50,7 @@ const PLATFORM_ROOTS: Record<string, readonly string[]> = {
 	projects: ["project"],
 	project_groups: ["project_group", "project_group/*"],
 	[actionDomain(CREATE_PROJECTS_IN_GROUPS)]: ["project_group/*"],
+	[actionDomain(MANAGE_GROUP_MEMBERS)]: ["project_group/*"],
 	"git.identities": ["git_identity/*"],
 	files: ["file/*"],
 	initiatives: ["initiative/*"],
@@ -65,12 +73,14 @@ function platformResourcesOf(actions: readonly string[]): string[] {
 	];
 }
 
-/** The action a checkbox stands for. As the only one of its domain,
- *  CREATE_PROJECTS_IN_GROUPS may come as that domain's wildcard. */
+/** The action a checkbox stands for. As the only one of its domain, a group
+ *  checkbox may come as that domain's wildcard. */
 function policyAction(checked: string): string {
-	return checked !== "*" && matchAction(checked, CREATE_PROJECTS_IN_GROUPS)
-		? "projects:create"
-		: checked;
+	if (checked === "*") return checked;
+	const group = [...GROUP_CHECKBOXES].find(([, key]) =>
+		matchAction(checked, key),
+	);
+	return group ? group[0] : checked;
 }
 
 function resourcesFor(
@@ -202,10 +212,11 @@ export function policyToActions(
 		let resources = st.resources ?? [];
 		if (
 			scope === "platform" &&
-			sameSet(acts, ["projects:create"]) &&
+			acts.length > 0 &&
+			acts.every((a) => GROUP_CHECKBOXES.has(a)) &&
 			resources.includes("project_group/*")
 		) {
-			actions.add(CREATE_PROJECTS_IN_GROUPS);
+			for (const a of acts) actions.add(GROUP_CHECKBOXES.get(a) ?? a);
 			resources = resources.filter((r) => r !== "project_group/*");
 			if (resources.length === 0) continue;
 		}

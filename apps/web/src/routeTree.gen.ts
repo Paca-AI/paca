@@ -26,6 +26,7 @@ import { Route as AuthenticatedFilesIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedConversationsIndexRouteImport } from './routes/_authenticated/conversations/index'
 import { Route as AuthenticatedAccountIndexRouteImport } from './routes/_authenticated/account/index'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects/$projectId'
+import { Route as AuthenticatedProjectGroupsGroupIdRouteImport } from './routes/_authenticated/project-groups/$groupId'
 import { Route as AuthenticatedOauthConsentRouteImport } from './routes/_authenticated/oauth/consent'
 import { Route as AuthenticatedInitiativesInitiativeIdRouteImport } from './routes/_authenticated/initiatives/$initiativeId'
 import { Route as AuthenticatedFilesTrashRouteImport } from './routes/_authenticated/files/trash'
@@ -166,6 +167,12 @@ const AuthenticatedProjectsProjectIdRoute =
   AuthenticatedProjectsProjectIdRouteImport.update({
     id: '/projects/$projectId',
     path: '/projects/$projectId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedProjectGroupsGroupIdRoute =
+  AuthenticatedProjectGroupsGroupIdRouteImport.update({
+    id: '/project-groups/$groupId',
+    path: '/project-groups/$groupId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedOauthConsentRoute =
@@ -490,6 +497,7 @@ export interface FileRoutesByFullPath {
   '/files/trash': typeof AuthenticatedFilesTrashRoute
   '/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/oauth/consent': typeof AuthenticatedOauthConsentRoute
+  '/project-groups/$groupId': typeof AuthenticatedProjectGroupsGroupIdRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
   '/account/': typeof AuthenticatedAccountIndexRoute
   '/conversations/': typeof AuthenticatedConversationsIndexRoute
@@ -555,6 +563,7 @@ export interface FileRoutesByTo {
   '/files/trash': typeof AuthenticatedFilesTrashRoute
   '/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/oauth/consent': typeof AuthenticatedOauthConsentRoute
+  '/project-groups/$groupId': typeof AuthenticatedProjectGroupsGroupIdRoute
   '/account': typeof AuthenticatedAccountIndexRoute
   '/conversations': typeof AuthenticatedConversationsIndexRoute
   '/files': typeof AuthenticatedFilesIndexRoute
@@ -622,6 +631,7 @@ export interface FileRoutesById {
   '/_authenticated/files/trash': typeof AuthenticatedFilesTrashRoute
   '/_authenticated/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/_authenticated/oauth/consent': typeof AuthenticatedOauthConsentRoute
+  '/_authenticated/project-groups/$groupId': typeof AuthenticatedProjectGroupsGroupIdRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRouteWithChildren
   '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
   '/_authenticated/conversations/': typeof AuthenticatedConversationsIndexRoute
@@ -691,6 +701,7 @@ export interface FileRouteTypes {
     | '/files/trash'
     | '/initiatives/$initiativeId'
     | '/oauth/consent'
+    | '/project-groups/$groupId'
     | '/projects/$projectId'
     | '/account/'
     | '/conversations/'
@@ -756,6 +767,7 @@ export interface FileRouteTypes {
     | '/files/trash'
     | '/initiatives/$initiativeId'
     | '/oauth/consent'
+    | '/project-groups/$groupId'
     | '/account'
     | '/conversations'
     | '/files'
@@ -822,6 +834,7 @@ export interface FileRouteTypes {
     | '/_authenticated/files/trash'
     | '/_authenticated/initiatives/$initiativeId'
     | '/_authenticated/oauth/consent'
+    | '/_authenticated/project-groups/$groupId'
     | '/_authenticated/projects/$projectId'
     | '/_authenticated/account/'
     | '/_authenticated/conversations/'
@@ -1000,6 +1013,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId'
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/project-groups/$groupId': {
+      id: '/_authenticated/project-groups/$groupId'
+      path: '/project-groups/$groupId'
+      fullPath: '/project-groups/$groupId'
+      preLoaderRoute: typeof AuthenticatedProjectGroupsGroupIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/oauth/consent': {
@@ -1502,6 +1522,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedFilesTrashRoute: typeof AuthenticatedFilesTrashRoute
   AuthenticatedInitiativesInitiativeIdRoute: typeof AuthenticatedInitiativesInitiativeIdRoute
   AuthenticatedOauthConsentRoute: typeof AuthenticatedOauthConsentRoute
+  AuthenticatedProjectGroupsGroupIdRoute: typeof AuthenticatedProjectGroupsGroupIdRoute
   AuthenticatedProjectsProjectIdRoute: typeof AuthenticatedProjectsProjectIdRouteWithChildren
   AuthenticatedFilesIndexRoute: typeof AuthenticatedFilesIndexRoute
   AuthenticatedHomeIndexRoute: typeof AuthenticatedHomeIndexRoute
@@ -1532,6 +1553,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedInitiativesInitiativeIdRoute:
     AuthenticatedInitiativesInitiativeIdRoute,
   AuthenticatedOauthConsentRoute: AuthenticatedOauthConsentRoute,
+  AuthenticatedProjectGroupsGroupIdRoute:
+    AuthenticatedProjectGroupsGroupIdRoute,
   AuthenticatedProjectsProjectIdRoute:
     AuthenticatedProjectsProjectIdRouteWithChildren,
   AuthenticatedFilesIndexRoute: AuthenticatedFilesIndexRoute,

@@ -467,3 +467,24 @@ func TestCachedProject_GroupChangesInvalidateGetByID(t *testing.T) {
 		})
 	}
 }
+
+// The members of a project change with its group.
+func TestCachedService_MoveToGroup_DropsTheMemberList(t *testing.T) {
+	ctx, projectID, stub := context.Background(), uuid.New(), &stubProjectSvc{}
+	svc := projectsvc.NewCachedService(stub, newCacheStore(t), projectTTL, discardLogger())
+	list := func() {
+		t.Helper()
+		if _, err := svc.ListAllMembers(ctx, projectID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list()
+	list()
+	if _, err := svc.MoveToGroup(ctx, projectID, nil); err != nil {
+		t.Fatal(err)
+	}
+	list()
+	if stub.listMembersCalls != 2 {
+		t.Errorf("read the members %d times, want 2", stub.listMembersCalls)
+	}
+}

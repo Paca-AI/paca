@@ -71,6 +71,7 @@
 		"required": "Choisissez au moins un rôle.",
 		"forbidden": "Vous n'avez pas l'autorisation de faire cela.",
 		"internal": "Une erreur est survenue côté serveur. Réessayez.",
-		"generic": "Une erreur est survenue. Réessayez."
+		"generic": "Une erreur est survenue. Réessayez.",
+		"usedByProjectGroup": "Ce rôle est utilisé dans un groupe de projets. Retirez-le d’abord aux membres du groupe."
 	}
 }

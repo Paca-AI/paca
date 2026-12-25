@@ -218,7 +218,8 @@
 			"groupLabel": "專案群組",
 			"noGroup": "未分組",
 			"chooseGroup": "選擇群組",
-			"groupRequired": "您只能在群組中建立專案。"
+			"groupRequired": "您只能在群組中建立專案。",
+			"groupAccess": "此群組的成員將取得該專案的存取權限，並使用他們在群組中的角色。"
 		},
 		"legacyPluginsBanner": {
 			"title_one": "外掛需要更新",

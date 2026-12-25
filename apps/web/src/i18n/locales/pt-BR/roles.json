@@ -71,6 +71,7 @@
 		"required": "Escolha pelo menos um papel.",
 		"forbidden": "Você não tem permissão para fazer isso.",
 		"internal": "Algo deu errado no servidor. Tente novamente.",
-		"generic": "Algo deu errado. Tente novamente."
+		"generic": "Algo deu errado. Tente novamente.",
+		"usedByProjectGroup": "Este papel é usado em um grupo de projetos. Retire-o primeiro dos membros do grupo."
 	}
 }

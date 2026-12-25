@@ -30,6 +30,7 @@ type recordingGroupSvc struct {
 	viewer projectgroupdom.Viewer
 	scope  *iam.Node
 	scoped bool
+	set    []projectgroupdom.SetMemberInput
 }
 
 func (s *recordingGroupSvc) List(ctx context.Context, v projectgroupdom.Viewer) ([]*projectgroupdom.Group, error) {
@@ -82,6 +83,11 @@ func TestProjectGroupHandler_List(t *testing.T) {
 		{name: "creates in one group", grants: []iam.Grant{platformAllow("project_group/"+a.String(), "projects:create")}, actionsOnA: []string{"projects:create"}},
 		{name: "manages groups", grants: []iam.Grant{platformAllow("project_group/*", "project_groups:*")},
 			actionsOnA: []string{"project_groups:read", "project_groups:write"}},
+		{name: "assigns one role in one group", grants: []iam.Grant{platformAllow("project_group/"+a.String()+"/role/"+uuid.NewString(), "roles:assign")},
+			denied: true, actionsOnA: []string{"roles:assign"}},
+		{name: "assigns in another group and in projects", grants: []iam.Grant{
+			platformAllow("project_group/"+b.String()+"/role/*", "roles:assign"), platformAllow("project/*", "roles:assign"), platformAllow("role/*", "roles:assign")},
+			denied: true, actionsOnA: []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := &recordingGroupSvc{groups: []*projectgroupdom.Group{{ID: a, Name: "A", ProjectCount: 2}, {ID: b, Name: "B"}}}
@@ -125,6 +131,56 @@ func TestProjectGroupHandler_ListEmpty(t *testing.T) {
 	w := do(t, r, http.MethodGet, "/project-groups", nil)
 	if items := dataOf[map[string]any](t, w.Body.Bytes())["items"]; w.Code != http.StatusOK || items == nil {
 		t.Errorf("%d %s, want an empty list", w.Code, w.Body)
+	}
+}
+
+func (s *recordingGroupSvc) SetMember(_ context.Context, in projectgroupdom.SetMemberInput) (*projectgroupdom.Member, error) {
+	s.set = append(s.set, in)
+	if len(in.RoleIDs) == 0 {
+		return nil, nil
+	}
+	return &projectgroupdom.Member{AccountID: in.AccountID, Type: "human", Name: "Ann"}, nil
+}
+
+// Only an explicit empty list takes somebody out of a group.
+func TestProjectGroupHandler_SetMember(t *testing.T) {
+	user, group, account, role := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	target := "/project-groups/" + group.String() + "/members/"
+	for _, tc := range []struct {
+		name, path, body string
+		want             int
+		roles            []uuid.UUID
+	}{
+		{"roles", target + account.String(), `{"role_ids":["` + role.String() + `"]}`, http.StatusOK, []uuid.UUID{role}},
+		{"no roles", target + account.String(), `{"role_ids":[]}`, http.StatusNoContent, []uuid.UUID{}},
+		{"field missing", target + account.String(), `{}`, http.StatusBadRequest, nil},
+		{"field null", target + account.String(), `{"role_ids":null}`, http.StatusBadRequest, nil},
+		{"not a role id", target + account.String(), `{"role_ids":["x"]}`, http.StatusBadRequest, nil},
+		{"no body", target + account.String(), ``, http.StatusBadRequest, nil},
+		{"bad account", target + "x", `{"role_ids":[]}`, http.StatusBadRequest, nil},
+		{"bad group", "/project-groups/x/members/" + account.String(), `{"role_ids":[]}`, http.StatusBadRequest, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &recordingGroupSvc{}
+			r := userRouter(user)
+			r.Put("/project-groups/{groupId}/members/{accountId}", handler.NewProjectGroupHandler(svc, nil).SetMember)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, tc.path, strings.NewReader(tc.body))
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != tc.want {
+				t.Fatalf("%d %s, want %d", w.Code, w.Body, tc.want)
+			}
+			if tc.roles == nil {
+				if len(svc.set) != 0 {
+					t.Errorf("stored %+v", svc.set)
+				}
+				return
+			}
+			if len(svc.set) != 1 || svc.set[0].GroupID != group || svc.set[0].AccountID != account || !slices.Equal(svc.set[0].RoleIDs, tc.roles) ||
+				svc.set[0].By == nil || *svc.set[0].By != user {
+				t.Errorf("stored %+v", svc.set)
+			}
+		})
 	}
 }
 

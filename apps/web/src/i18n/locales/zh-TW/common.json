@@ -86,7 +86,8 @@
 		"copyFailed": "無法複製到剪貼簿。",
 		"errors": {
 			"taskBlockedByOpenTasks": "尚無法完成此任務：仍被 {{tasks}} 阻擋，該任務尚未完成。",
-			"taskLinkCycle": "這樣會產生相依性循環：任務之間將互相阻擋。"
+			"taskLinkCycle": "這樣會產生相依性循環：任務之間將互相阻擋。",
+			"projectGroupHasMembers": "此群組仍有成員。請先移除成員，再刪除群組。"
 		}
 	},
 	"dialog": {

@@ -71,8 +71,11 @@ export interface ProjectMember {
 	id: string;
 	project_id: string;
 	user_id: string;
-	/** The roles the member holds inside the project, sorted by name. */
+	/** The roles given to the member in this very project, sorted by name. */
 	roles: RoleSummary[];
+	/** The roles the member holds through the project's group. While there are
+	 *  any, the member cannot be removed from the project alone. */
+	group_roles: RoleSummary[];
 	username: string;
 	full_name: string;
 	member_type?: string; // "human" | "agent" | "service_account"

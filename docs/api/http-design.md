@@ -205,17 +205,19 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `GET` | `/api/v1/project-groups` | Access token (fresh) | List the project groups visible to the caller. |
 | `POST` | `/api/v1/project-groups` | Access token (fresh) + `project_groups:write` | Create a project group. |
 | `PATCH` | `/api/v1/project-groups/:groupId` | Access token (fresh) + `project_groups:write` on the group | Rename a project group. |
-| `DELETE` | `/api/v1/project-groups/:groupId` | Access token (fresh) + `project_groups:write` on the group | Delete a project group. Its projects stay, without a group. |
+| `DELETE` | `/api/v1/project-groups/:groupId` | Access token (fresh) + `project_groups:write` on the group | Delete a project group. Its projects stay, without a group. `409 PROJECT_GROUP_HAS_MEMBERS` while it has members. |
+| `GET` | `/api/v1/project-groups/:groupId/members` | Access token (fresh) + `project_groups:read` on the group | List the members of a project group, cursor-paginated. |
+| `PUT` | `/api/v1/project-groups/:groupId/members/:accountId` | Access token (fresh) + `project_groups:read` and `project_groups:write` on the group + `roles:assign` on `project_group/:groupId/role/:roleId` for each role added or removed | Add a member, replace their roles, or remove them with an empty `role_ids`. |
 | `POST` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | Queue an export of the project: tasks, task comments and activities as CSV files, and the documentation as Markdown files, zipped together. Answers `202` with the queued export; returns `409 PROJECT_EXPORT_IN_PROGRESS` while another is queued or running. See [Project Export Contracts](#project-export-contracts). |
 | `GET` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | List the project's exports, newest first, by page: `{items, page, page_size, total_count}` (`page` default 1, `page_size` default 20, max 100). |
 | `GET` | `/api/v1/projects/:projectId/exports/:exportId` | Access token (fresh) + `project:export` | Get one export's status and file metadata. |
 | `GET` | `/api/v1/projects/:projectId/exports/:exportId/download` | Access token (fresh) + `project:export` | Get a short-lived presigned URL for a completed export's zip. `409 PROJECT_EXPORT_NOT_READY` until it is `completed`; `410 PROJECT_EXPORT_EXPIRED` after the retention window. |
-| `GET` | `/api/v1/projects/:projectId/members` | Access token (fresh) + `project.members:read` | List project members, cursor-paginated: `{items, page_size, next_cursor, total_count}` (`total_count` on the first page only, i.e. when no `cursor` is sent). Query: `page_size` (1-100, default 20), `cursor`, `search` (every word must match username, name or handle), `role_id`, `member_type` (`human`, `agent`, `service_account`), `ids` (up to 100 membership or account ids — a batch lookup). |
+| `GET` | `/api/v1/projects/:projectId/members` | Access token (fresh) + `project.members:read` | List project members, cursor-paginated: `{items, page_size, next_cursor, total_count}` (`total_count` on the first page only, i.e. when no `cursor` is sent). Query: `page_size` (1-100, default 20), `cursor`, `search` (every word must match username, name or handle), `role_id`, `member_type` (`human`, `agent`, `service_account`), `ids` (up to 100 membership or account ids — a batch lookup). `roles` are the roles given in the project; `group_roles` (always present) are those held through the project's group. `role_id` matches both. |
 | `POST` | `/api/v1/projects/:projectId/members` | Access token (fresh) + `project.members:write` | Add a user (`user_id`) or invite a global agent (`agent_id`) to a project with `role_ids` (at least one, else `400 ROLE_REQUIRED`; each role must be one the caller could grant). |
 | `PATCH` | `/api/v1/projects/:projectId/members/:memberId` | Access token (fresh) + `project.members:write` | Update a member's `description`. Roles are changed with `PUT .../roles`. |
-| `DELETE` | `/api/v1/projects/:projectId/members/:memberId` | Access token (fresh) + `project.members:write` | Remove a member from a project. |
-| `GET` | `/api/v1/projects/:projectId/members/:memberId/roles` | Access token (fresh) + `project.members:read` | The roles a member holds in the project. |
-| `PUT` | `/api/v1/projects/:projectId/members/:memberId/roles` | Access token (fresh) + `roles:assign` on `project/:projectId/role/:roleId` for each role added or removed (no `project.members:write`) | Replace the member's roles in the project with `role_ids`. |
+| `DELETE` | `/api/v1/projects/:projectId/members/:memberId` | Access token (fresh) + `project.members:write` | Remove a member from a project. `409 PROJECT_MEMBER_FROM_GROUP` for somebody who has a role through the project's group. |
+| `GET` | `/api/v1/projects/:projectId/members/:memberId/roles` | Access token (fresh) + `project.members:read` | The roles given to a member in the project, without those through its group. |
+| `PUT` | `/api/v1/projects/:projectId/members/:memberId/roles` | Access token (fresh) + `roles:assign` on `project/:projectId/role/:roleId` for each role added or removed (no `project.members:write`) | Replace the member's roles in the project with `role_ids`. Roles held through the project's group do not change. |
 | `GET` | `/api/v1/projects/:projectId/members/me/permissions` | Access token (fresh) | The caller's effective actions in the project and whether the caller is a member, `{"actions": [...], "member": bool}`. |
 | `POST` | `/api/v1/projects/:projectId/members/me/permissions/check` | Access token (fresh) | Batch access probe for services/realtime. Body `{"checks": [{"action", "resource"}, ...]}` (1-200 pairs, each resource inside the project); returns `{"allowed": [bool, ...]}` in order, judged as the caller by the IAM engine. Gates nothing. |
 | `GET` | `/api/v1/projects/:projectId/roles` | Access token (fresh) + `roles:read` | List the project's own roles (by name) followed by the platform roles already attached inside the project, cursor-paginated like `GET /admin/roles` (`cursor`, `page_size`, `search`, `ids`). |
@@ -592,6 +594,7 @@ Request body:
 - removes the role together with its attachments;
 - `409 ROLE_IS_DEFAULT` for the default role (new users and global agents start with it; make another role the default first);
 - `409 ROLE_IS_SYSTEM` for system roles (they can be edited, not deleted);
+- `409 ROLE_USED_BY_PROJECT_GROUP` while a member of a project group holds the role;
 - `409 ROLE_LAST_FULL_ACCESS` if it would leave no platform-wide `*` on `*` assignment.
 
 ### `PUT /api/v1/admin/roles/:roleId/default`
@@ -626,7 +629,7 @@ Request body:
 
 ## Project Groups
 
-A project group is a name that projects are filed under. A project is in at most one group, and being in one gives nobody access. See [project groups](../architecture/project-groups.md).
+A project group is a name that projects are filed under. A project is in at most one group, and only the members of a group get access through it. See [project groups](../architecture/project-groups.md).
 
 ### `GET /api/v1/project-groups`
 
@@ -641,7 +644,7 @@ Every group visible to the caller, by name. There are no pages.
         "id": "uuid",
         "name": "Aurora Health",
         "project_count": 3,
-        "actions": ["project_groups:read", "project_groups:write", "projects:create"]
+        "actions": ["project_groups:read", "project_groups:write", "projects:create", "roles:assign"]
       }
     ]
   },
@@ -650,9 +653,49 @@ Every group visible to the caller, by name. There are no pages.
 ```
 
 - `project_count` counts only projects the caller can see.
-- `actions` lists what the caller may do with this group, any of the three above. `GET /users/me/global-permissions` cannot show a right on a single group.
+- `actions` lists what the caller may do with this group, any of the four above. `roles:assign` means that there is at least one role they may give in it; which ones is decided for each role when the members are changed. The three others make a group visible, `roles:assign` does not. `GET /users/me/global-permissions` cannot show a right on a single group.
 
-`POST` (201) and `PATCH` (200) take `{"name": "Aurora Health"}` and answer with one such object. The name is trimmed and must have 1 to 100 characters. Two groups may have the same name. `DELETE` answers 204.
+`POST` (201) and `PATCH` (200) take `{"name": "Aurora Health"}` and answer with one such object. The name is trimmed and must have 1 to 100 characters. Two groups may have the same name. `DELETE` answers 204, or `409 PROJECT_GROUP_HAS_MEMBERS` while the group has members.
+
+### `GET /api/v1/project-groups/:groupId/members`
+
+The people, agents and service accounts who have access through the group. Query: `page_size` (1 to 100, default 20), `cursor`, `search` (name, username or handle). `next_cursor` is `null` on the last page. There is no `total_count`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "account_id": "uuid",
+        "type": "human",
+        "name": "Nora Lind",
+        "username": "nora",
+        "roles": [{ "id": "uuid", "name": "Project Viewer" }],
+        "limited_by_allowlist": false,
+        "deleted": false
+      }
+    ],
+    "next_cursor": null
+  },
+  "request_id": "..."
+}
+```
+
+- `type` is `human`, `agent` or `service_account`.
+- `username` is the login name of a person, the handle of an agent, and empty for a service account.
+- `limited_by_allowlist` is true when an agent's allow-list keeps it out of at least one project that is in the group now.
+- `deleted` is true for a deleted user. They stay in the list, without access, until taken out with `role_ids: []`, the only change accepted for them, and do not become members of projects that come into the group later. Deleted agents and service accounts leave their groups.
+
+### `PUT /api/v1/project-groups/:groupId/members/:accountId`
+
+```json
+{ "role_ids": ["uuid"] }
+```
+
+Replaces the roles the account has in the group, and adds the account when it is not a member yet. Answers with the member. `[]` removes the member and answers 204, also when there was none; there is no `DELETE` route. A missing or `null` `role_ids` answers `400`, so a forgotten field takes nobody's access away.
+
+Errors: `404 PROJECT_GROUP_NOT_FOUND`; `404 USER_NOT_FOUND` for an unknown or deleted account of any type; `409 PROJECT_AGENT_NOT_INVITABLE` for an agent that belongs to one project; `422 ROLE_NOT_ATTACHABLE` for a role that is unknown or belongs to a project.
 
 ### Projects in groups
 
@@ -1892,6 +1935,7 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `ROLE_POLICY_INVALID` | 422 | The policy document is invalid; `issues` lists `{path, message}` problems. A role owned by a project that names a resource outside that project (`*`, `project/*`, another project) is rejected with an issue at `statements[i].resources[j]`. |
 | `ROLE_IS_SYSTEM` | 409 | System roles cannot be deleted (they can be edited). |
 | `ROLE_IS_DEFAULT` | 409 | The default role cannot be deleted; make another role the default first. |
+| `ROLE_USED_BY_PROJECT_GROUP` | 409 | A member of a project group holds the role, so it cannot be deleted. |
 | `ROLE_NO_DEFAULT` | 409 | No role is the default, so a new user cannot be given one. Creating a global agent does not fail: it is created without a role. |
 | `ROLE_LAST_FULL_ACCESS` | 409 | The change would leave no platform-wide full-access (`*` on `*`) assignment. |
 | `ROLE_NOT_ATTACHABLE` | 422 | A role id is unknown or cannot be attached in this scope, including a project-role template (every resource has a wildcard project segment, e.g. `project/*`) attached platform-wide or made the default. |
@@ -1901,6 +1945,8 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `PROJECT_NAME_INVALID` | 400 | Project name is empty or does not meet naming requirements. |
 | `PROJECT_GROUP_NOT_FOUND` | 404 | Project group with the given ID does not exist. |
 | `PROJECT_GROUP_NAME_INVALID` | 400 | Project group name is empty or longer than 100 characters. |
+| `PROJECT_GROUP_HAS_MEMBERS` | 409 | A project group with members cannot be deleted; remove the members first. |
+| `PROJECT_MEMBER_FROM_GROUP` | 409 | The member has access through the project's group and cannot be removed in the project. |
 | `PROJECT_SETTINGS_INVALID` | 400 | A validated key of the project `settings` has the wrong shape or value, for example an unknown or repeated page ID in `pages.hidden`. The message names the offending path. See [Project settings](#project-settings). |
 | `PROJECT_MEMBER_NOT_FOUND` | 404 | Membership record for the given user in this project does not exist. |
 | `PROJECT_MEMBER_ALREADY_ADDED` | 409 | User is already a member of the project. |

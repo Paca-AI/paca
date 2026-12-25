@@ -135,7 +135,7 @@ Update agent configuration. `agent_type` itself is immutable after creation — 
 
 ### `DELETE /api/v1/projects/:projectId/agents/:agentId`
 
-Soft-delete the agent and its corresponding project member. Stops any running conversations for this agent.
+Soft-delete the agent and its corresponding project member. Stops any running conversations for this agent. A global agent is deleted everywhere, as by `DELETE /api/v1/admin/agents/:agentId`: it leaves every project and project group, not only this project.
 
 ---
 

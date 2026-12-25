@@ -1,13 +1,23 @@
 package router
 
 import (
+	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
+
+// noGroupRoles is a lookup where nobody is in a project group.
+type noGroupRoles struct{}
+
+func (noGroupRoles) GroupRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+func (noGroupRoles) GroupGrants(context.Context, string) ([]iam.GroupGrant, error) { return nil, nil }
 
 type bodyGateCase struct {
 	name               string
@@ -100,6 +110,83 @@ func TestProjectGroupGates(t *testing.T) {
 		{"read does not rename", grant("project_groups:read", "project_group/*"), http.MethodPatch, one, `{}`, http.StatusForbidden},
 		{"projects:create does not rename", grant("projects:create", "project_group/*"), http.MethodPatch, one, `{}`, http.StatusForbidden},
 		{"a project role gives nothing", []iam.Grant{projectRole(uuid.NewString(), allow([]string{"*"}, "*"))}, http.MethodPatch, one, `{}`, http.StatusForbidden},
+		{"read shows the members", grant("project_groups:read", "project_group/"+group), http.MethodGet, one + "/members", "", http.StatusNoContent},
+		{"write does not show the members", grant("project_groups:write", "project_group/"+group), http.MethodGet, one + "/members", "", http.StatusForbidden},
+		{"read on another group does not", grant("project_groups:read", "project_group/"+uuid.NewString()), http.MethodGet, one + "/members", "", http.StatusForbidden},
+		{"projects:create does not", grant("projects:create", "project_group/*"), http.MethodGet, one + "/members", "", http.StatusForbidden},
+		{"a project role does not", []iam.Grant{projectRole(uuid.NewString(), allow([]string{"*"}, "*"))}, http.MethodGet, one + "/members", "", http.StatusForbidden},
 		{"everyone may ask for the list", nil, http.MethodGet, all, "", http.StatusNoContent},
 	})
+}
+
+// Changing who is in a group needs project_groups:write and project_groups:read on
+// it, as the answer shows a member, and roles:assign, as a role of that group, for
+// every role that is given or taken.
+func TestProjectGroupMemberGates(t *testing.T) {
+	group, other, role, held := uuid.NewString(), uuid.NewString(), uuid.NewString(), groupRoleHeld.String()
+	target := "/api/v1/project-groups/" + group + "/members/" + uuid.NewString()
+	write := allow([]string{"project_groups:write", "project_groups:read"}, "project_group/"+group)
+	lead := func(resources ...string) []iam.Grant {
+		return []iam.Grant{platformRole(write, allow([]string{"roles:assign"}, resources...))}
+	}
+	in := func(group, role string) string { return "project_group/" + group + "/role/" + role }
+	add, keep, remove := `{"role_ids":["`+held+`","`+role+`"]}`, `{"role_ids":["`+held+`"]}`, `{"role_ids":[]}`
+	runBodyGateCases(t, []bodyGateCase{
+		{"gives a role they may assign", lead(in(group, role)), http.MethodPut, target, add, http.StatusNoContent},
+		{"gives any role", lead(in(group, "*")), http.MethodPut, target, add, http.StatusNoContent},
+		{"everything in the group", lead("project_group/" + group + "/*"), http.MethodPut, target, remove, http.StatusNoContent},
+		{"gives a role they may not assign", lead(in(group, uuid.NewString())), http.MethodPut, target, add, http.StatusForbidden},
+		{"takes a role they may not assign", lead(in(group, role)), http.MethodPut, target, remove, http.StatusForbidden},
+		{"takes one by leaving role_ids out", lead(in(group, role)), http.MethodPut, target, `{}`, http.StatusForbidden},
+		{"swaps a role they may not take", lead(in(group, role)), http.MethodPut, target, `{"role_ids":["` + role + `"]}`, http.StatusForbidden},
+		{"takes a role they may assign", lead(in(group, held)), http.MethodPut, target, remove, http.StatusNoContent},
+		{"changes nothing", []iam.Grant{platformRole(write)}, http.MethodPut, target, keep, http.StatusNoContent},
+		{"assigns in another group", lead(in(other, "*")), http.MethodPut, target, add, http.StatusForbidden},
+		{"assigns the role platform-wide", lead("role/*"), http.MethodPut, target, add, http.StatusForbidden},
+		{"assigns the role in projects", lead("project/*"), http.MethodPut, target, add, http.StatusForbidden},
+		{"one role denied", []iam.Grant{platformRole(write, allow([]string{"roles:assign"}, in(group, "*")),
+			deny([]string{"roles:assign"}, in(group, role)))}, http.MethodPut, target, add, http.StatusForbidden},
+		{"assigns without managing the group", []iam.Grant{platformRole(allow([]string{"roles:assign"}, in(group, "*")))}, http.MethodPut, target, add, http.StatusForbidden},
+		{"manages without reading the group", []iam.Grant{platformRole(allow([]string{"project_groups:write"}, "project_group/"+group),
+			allow([]string{"roles:assign"}, in(group, "*")))}, http.MethodPut, target, add, http.StatusForbidden},
+		{"manages another group", []iam.Grant{platformRole(allow([]string{"project_groups:write", "project_groups:read"}, "project_group/"+other),
+			allow([]string{"roles:assign"}, in(group, "*")))}, http.MethodPut, target, add, http.StatusForbidden},
+		{"reads the group", []iam.Grant{platformRole(allow([]string{"project_groups:read"}, "project_group/"+group),
+			allow([]string{"roles:assign"}, in(group, "*")))}, http.MethodPut, target, add, http.StatusForbidden},
+		{"a project role gives nothing", []iam.Grant{projectRole(uuid.NewString(), allow([]string{"*"}, "*"))}, http.MethodPut, target, add, http.StatusForbidden},
+		// The handler answers this with 400.
+		{"a body that does not decode", []iam.Grant{platformRole(write)}, http.MethodPut, target, `{"role_ids":["x"]}`, http.StatusNoContent},
+	})
+}
+
+// The roles an account holds in a project group count on every route that lets
+// the caller act as it, one of each kind here, whether or not the group has a
+// project yet.
+func TestAccountChangesNeedControlOfItsGroupRoles(t *testing.T) {
+	account, project := groupAccount.String(), "/api/v1/projects/"+uuid.NewString()
+	everythingElse := platformRole(allow([]string{"*"}, "*"), deny([]string{"roles:assign"}, "*"))
+	assign := platformRole(allow([]string{"roles:assign"}, "project_group/"+heldGroup.String()+"/role/"+groupRoleHeld.String()))
+	routes := [][3]string{
+		{http.MethodPatch, "/api/v1/admin/users/" + account + "/password", `{}`},
+		{http.MethodPatch, "/api/v1/admin/users/" + account, `{"email":"a@b.co"}`},
+		{http.MethodPost, "/api/v1/admin/service-accounts/" + account + "/api-keys", `{}`},
+	}
+	for _, agent := range []string{"/api/v1/admin/agents/" + account, project + "/agents/" + account} {
+		routes = append(routes,
+			[3]string{http.MethodPatch, agent, `{"allowed_project_ids":null}`},
+			[3]string{http.MethodPost, agent + "/mcp-agent-key", ``},
+			[3]string{http.MethodPost, agent + "/acp-bridge-token", ``},
+			[3]string{http.MethodPost, agent + "/mcp-servers", `{}`},
+			[3]string{http.MethodPost, agent + "/skills", `{}`},
+			[3]string{http.MethodPost, agent + "/env-vars", `{}`})
+	}
+	var cases []bodyGateCase
+	for _, r := range routes {
+		stranger := strings.ReplaceAll(r[1], account, uuid.NewString())
+		cases = append(cases,
+			bodyGateCase{"no right on the role: " + r[0] + " " + r[1], []iam.Grant{everythingElse}, r[0], r[1], r[2], http.StatusForbidden},
+			bodyGateCase{"may assign it: " + r[0] + " " + r[1], []iam.Grant{everythingElse, assign}, r[0], r[1], r[2], http.StatusNoContent},
+			bodyGateCase{"in no group: " + r[0] + " " + r[1], []iam.Grant{everythingElse}, r[0], stranger, r[2], http.StatusNoContent})
+	}
+	runBodyGateCases(t, cases)
 }

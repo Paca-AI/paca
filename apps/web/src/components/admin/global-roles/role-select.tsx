@@ -395,7 +395,10 @@ export function RoleMultiSelect<T extends RoleOption>({
 }: RoleMultiSelectProps<T>) {
 	const { t } = useTranslation("shared");
 	const [open, setOpen] = useState(false);
-	const picked = [...(panel.knownRoles ?? []), ...panel.roles]
+	// Another search takes the picked roles out of `roles`.
+	const [pickedBefore, setPickedBefore] = useState<T[]>([]);
+	const knownRoles = [...(panel.knownRoles ?? []), ...pickedBefore];
+	const picked = [...knownRoles, ...panel.roles]
 		.filter(
 			(r, i, all) =>
 				panel.values.includes(r.id) &&
@@ -434,7 +437,15 @@ export function RoleMultiSelect<T extends RoleOption>({
 				className="w-(--anchor-width) min-w-72 p-2.5"
 				initialFocus={false}
 			>
-				<RoleSelectPanel {...panel} autoFocus />
+				<RoleSelectPanel
+					{...panel}
+					knownRoles={knownRoles}
+					onChange={(ids, roles) => {
+						setPickedBefore(roles);
+						panel.onChange(ids, roles);
+					}}
+					autoFocus
+				/>
 			</PopoverContent>
 		</Popover>
 	);

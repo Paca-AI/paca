@@ -1778,7 +1778,8 @@
 			"searchAgentsPlaceholder": "Buscar por nome ou identificador…",
 			"noAgentsMatch": "Nenhum agente corresponde à sua busca.",
 			"searchServiceAccountsPlaceholder": "Buscar por nome ou descrição…",
-			"noServiceAccountsMatch": "Nenhuma conta de serviço corresponde à sua busca."
+			"noServiceAccountsMatch": "Nenhuma conta de serviço corresponde à sua busca.",
+			"noUserAccess": "Você não tem permissão para ver os usuários do espaço de trabalho e por isso não pode escolher um aqui. Peça a um administrador que adicione o membro."
 		},
 		"roleChip": {
 			"changeRole": "Alterar papel",
@@ -1790,13 +1791,17 @@
 				"roleForbidden": "Você não tem permissão para atribuir ou remover um desses papéis.",
 				"roleNotFound": "Esse papel não existe mais.",
 				"changeFailed": "Falha ao alterar o papel."
-			}
+			},
+			"dialogDescriptionInGroup": "Escolha os papéis que {{name}} tem diretamente neste projeto. Os papéis obtidos pelo grupo não mudam."
 		},
 		"memberRow": {
 			"removeMember": "Remover membro",
 			"agentBadge": "Agente",
 			"actions": "Ações do membro",
-			"serviceAccountBadge": "Conta de serviço"
+			"serviceAccountBadge": "Conta de serviço",
+			"fromGroup": "Tem acesso pelo grupo de projetos \"{{group}}\" e só pode ser removido por lá.",
+			"fromHiddenGroup": "Tem acesso pelo grupo do projeto e só pode ser removido por quem gerencia esse grupo.",
+			"openGroupMembers": "Abrir membros do grupo"
 		},
 		"removeDialog": {
 			"title": "Remover membro",
@@ -1805,7 +1810,8 @@
 			"confirmSuffix": "? Ele perderá o acesso imediatamente.",
 			"removeFailed": "Falha ao remover o membro. Tente novamente.",
 			"cancel": "Cancelar",
-			"remove": "Remover"
+			"remove": "Remover",
+			"fromGroup": "Este membro agora tem acesso pelo grupo do projeto e só pode ser removido por lá."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1831,7 +1837,9 @@
 			"title": "Nenhum membro encontrado",
 			"description": "Tente outra pesquisa ou filtro de função.",
 			"clear": "Limpar filtros"
-		}
+		},
+		"groupRoles": "Pelo grupo:",
+		"noDirectRole": "Nenhum papel direto"
 	},
 	"aiChat": {
 		"chatWithAgent": "Conversar com o agente de IA",
@@ -3281,7 +3289,8 @@
 			"asRole": "como {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "antes “{{name}}”",
-			"member": "para {{name}}"
+			"member": "para {{name}}",
+			"viaGroup": "pelo grupo do projeto"
 		},
 		"projectFields": {
 			"name": "Nome",
@@ -3289,7 +3298,8 @@
 			"task_id_prefix": "Prefixo do ID de tarefa",
 			"is_public": "Visibilidade",
 			"settings": "Configurações",
-			"jev_config": "Configuração do Jev"
+			"jev_config": "Configuração do Jev",
+			"project_group": "Grupo de projetos"
 		},
 		"types": {
 			"sprint_created": "criou o sprint",
@@ -3404,7 +3414,44 @@
 			"label": "Mover para um grupo",
 			"failed": "Não foi possível mover o projeto",
 			"forbidden": "Você precisa de permissão para atribuir todas as funções deste projeto e para criar projetos no grupo.",
-			"notAllowed": "Você não pode mover este projeto. É preciso ter permissão para editá-lo e para atribuir as funções dele."
+			"notAllowed": "Você não pode mover este projeto. É preciso ter permissão para editá-lo e para atribuir as funções dele.",
+			"confirm": {
+				"title": "Mover \"{{name}}\" para \"{{group}}\"?",
+				"titleOut": "Tirar \"{{name}}\" do grupo?",
+				"gain": "Os membros do novo grupo passam a ter acesso a este projeto, com as funções que têm no grupo.",
+				"lose": "Os membros do grupo atual perdem o acesso que têm por esse grupo.",
+				"directRoles": "As funções atribuídas diretamente neste projeto não mudam.",
+				"submit": "Mover projeto",
+				"submitOut": "Tirar do grupo"
+			}
+		},
+		"members": "Membros",
+		"membersPage": {
+			"subtitle": "Os membros deste grupo de projetos têm seus papéis em todos os projetos do grupo, inclusive nos que forem adicionados depois.",
+			"loadError": "Não foi possível carregar os membros do grupo.",
+			"notFound": "Este grupo de projetos não existe ou você não pode vê-lo.",
+			"back": "Voltar aos projetos",
+			"noPermission": "Você não tem permissão para ver os membros deste grupo",
+			"emptyHint": "Adicione pessoas, agentes ou contas de serviço para dar a eles acesso a todos os projetos deste grupo de uma só vez.",
+			"limited": "Limitado",
+			"limitedHint": "Este agente só é permitido em alguns projetos do grupo. Ele não tem acesso aos demais pelo grupo.",
+			"deleted": "Excluído",
+			"addDescription": "Escolha quem entra neste grupo e os papéis que terá nos projetos do grupo.",
+			"noRoleAccess": "Você não tem permissão para ver os papéis do espaço de trabalho e por isso não pode escolher um aqui. Peça ajuda a um administrador.",
+			"roleDescription": "Escolha os papéis de {{name}} nos projetos deste grupo. Um membro mantém pelo menos um papel.",
+			"directRoles": "Os papéis atribuídos diretamente em um projeto não mudam.",
+			"agentProjects": "Um agente só tem acesso aos projetos em que é permitido.",
+			"impact": {
+				"add": "O novo membro passa a ter acesso a todos os projetos deste grupo, inclusive aos que forem adicionados depois.",
+				"change": "A alteração vale para todos os projetos deste grupo, inclusive para os que forem adicionados depois.",
+				"remove": "{{name}} perde o acesso por este grupo a todos os projetos dele e não terá acesso aos que forem adicionados depois.",
+				"projects_one": "O grupo tem {{count}} projeto.",
+				"projects_other": "O grupo tem {{count}} projetos.",
+				"noProjects": "O grupo ainda não tem projetos.",
+				"hiddenProjects": "O grupo também pode ter projetos que você não pode ver."
+			},
+			"removeTitle": "Remover do grupo?",
+			"removeDeleted": "A conta de {{name}} foi excluída e não tem acesso. Esta ação a retira do grupo."
 		}
 	}
 }

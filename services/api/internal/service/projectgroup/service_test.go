@@ -62,7 +62,7 @@ func TestNames(t *testing.T) {
 		{strings.Repeat("a", projectgroupdom.MaxNameLength+1), ""},
 	} {
 		repo := &fakeRepo{}
-		svc := New(repo, nil, nil)
+		svc := New(repo, nil, nil, nil)
 		_, createErr := svc.Create(t.Context(), tc.in, nil)
 		renameErr := svc.Rename(t.Context(), uuid.New(), tc.in)
 		if tc.want == "" {
@@ -83,7 +83,7 @@ func TestNames(t *testing.T) {
 func TestDelete_FollowsUpOnTheProjects(t *testing.T) {
 	a, b := projectgroupdom.Project{ID: uuid.New(), Name: "A"}, projectgroupdom.Project{ID: uuid.New(), Name: "B"}
 	repo, after := &fakeRepo{projects: []projectgroupdom.Project{a, b}}, &followUp{}
-	svc := New(repo, after, after)
+	svc := New(repo, after, after, nil)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := svc.Delete(ctx, uuid.New()); err != nil {

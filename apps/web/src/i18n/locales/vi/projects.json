@@ -1776,7 +1776,8 @@
 			"searchAgentsPlaceholder": "Tìm theo tên hoặc handle…",
 			"noAgentsMatch": "Không có agent nào khớp với tìm kiếm.",
 			"searchServiceAccountsPlaceholder": "Tìm theo tên hoặc mô tả…",
-			"noServiceAccountsMatch": "Không có tài khoản dịch vụ nào khớp với tìm kiếm."
+			"noServiceAccountsMatch": "Không có tài khoản dịch vụ nào khớp với tìm kiếm.",
+			"noUserAccess": "Bạn không có quyền xem người dùng của không gian làm việc nên không thể chọn người dùng tại đây. Hãy nhờ quản trị viên thêm thành viên."
 		},
 		"roleChip": {
 			"changeRole": "Đổi vai trò",
@@ -1788,13 +1789,17 @@
 				"roleForbidden": "Bạn không có quyền gán hoặc gỡ một trong các vai trò này.",
 				"roleNotFound": "Vai trò đó không còn tồn tại.",
 				"changeFailed": "Đổi vai trò thất bại."
-			}
+			},
+			"dialogDescriptionInGroup": "Chọn các vai trò mà {{name}} có trực tiếp trong dự án này. Các vai trò có được qua nhóm vẫn giữ nguyên."
 		},
 		"memberRow": {
 			"removeMember": "Xóa thành viên",
 			"agentBadge": "Tác nhân",
 			"actions": "Thao tác với thành viên",
-			"serviceAccountBadge": "Tài khoản dịch vụ"
+			"serviceAccountBadge": "Tài khoản dịch vụ",
+			"fromGroup": "Có quyền truy cập qua nhóm dự án \"{{group}}\" và chỉ có thể xóa tại đó.",
+			"fromHiddenGroup": "Có quyền truy cập qua nhóm của dự án và chỉ người quản lý nhóm đó mới có thể xóa.",
+			"openGroupMembers": "Mở danh sách thành viên nhóm"
 		},
 		"removeDialog": {
 			"title": "Xóa thành viên",
@@ -1803,7 +1808,8 @@
 			"confirmSuffix": "? Họ sẽ mất quyền truy cập ngay lập tức.",
 			"removeFailed": "Xóa thành viên thất bại. Vui lòng thử lại.",
 			"cancel": "Hủy",
-			"remove": "Xóa"
+			"remove": "Xóa",
+			"fromGroup": "Thành viên này hiện có quyền truy cập qua nhóm của dự án và chỉ có thể xóa tại đó."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1829,7 +1835,9 @@
 			"title": "Không có thành viên phù hợp",
 			"description": "Hãy thử từ khóa hoặc bộ lọc vai trò khác.",
 			"clear": "Xóa bộ lọc"
-		}
+		},
+		"groupRoles": "Qua nhóm:",
+		"noDirectRole": "Không có vai trò trực tiếp"
 	},
 	"aiChat": {
 		"chatWithAgent": "Trò chuyện với AI Agent",
@@ -3278,7 +3286,8 @@
 			"asRole": "với vai trò {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "tên cũ “{{name}}”",
-			"member": "cho {{name}}"
+			"member": "cho {{name}}",
+			"viaGroup": "qua nhóm của dự án"
 		},
 		"projectFields": {
 			"name": "Tên",
@@ -3286,7 +3295,8 @@
 			"task_id_prefix": "Tiền tố ID công việc",
 			"is_public": "Chế độ hiển thị",
 			"settings": "Cài đặt",
-			"jev_config": "Cấu hình Jev"
+			"jev_config": "Cấu hình Jev",
+			"project_group": "Nhóm dự án"
 		},
 		"types": {
 			"sprint_created": "đã tạo sprint",
@@ -3401,7 +3411,44 @@
 			"label": "Chuyển vào nhóm",
 			"failed": "Không chuyển được dự án",
 			"forbidden": "Bạn cần có quyền gán mọi vai trò trong dự án này và quyền tạo dự án trong nhóm.",
-			"notAllowed": "Bạn không thể chuyển dự án này. Cần có quyền chỉnh sửa dự án và gán các vai trò của dự án."
+			"notAllowed": "Bạn không thể chuyển dự án này. Cần có quyền chỉnh sửa dự án và gán các vai trò của dự án.",
+			"confirm": {
+				"title": "Chuyển \"{{name}}\" vào \"{{group}}\"?",
+				"titleOut": "Đưa \"{{name}}\" ra khỏi nhóm?",
+				"gain": "Thành viên của nhóm mới sẽ có quyền truy cập dự án này, với các vai trò họ có trong nhóm.",
+				"lose": "Thành viên của nhóm hiện tại sẽ mất quyền truy cập mà họ có qua nhóm đó.",
+				"directRoles": "Các vai trò được gán trực tiếp trong dự án này vẫn giữ nguyên.",
+				"submit": "Chuyển dự án",
+				"submitOut": "Đưa ra khỏi nhóm"
+			}
+		},
+		"members": "Thành viên",
+		"membersPage": {
+			"subtitle": "Thành viên của nhóm dự án này có vai trò của mình trong mọi dự án của nhóm, kể cả các dự án được thêm sau này.",
+			"loadError": "Không tải được thành viên của nhóm.",
+			"notFound": "Nhóm dự án này không tồn tại hoặc bạn không xem được.",
+			"back": "Quay lại danh sách dự án",
+			"noPermission": "Bạn không có quyền xem thành viên của nhóm này",
+			"emptyHint": "Thêm người dùng, agent hoặc tài khoản dịch vụ để cấp cho họ quyền truy cập mọi dự án của nhóm này cùng một lúc.",
+			"limited": "Bị giới hạn",
+			"limitedHint": "Agent này chỉ được phép trong một số dự án của nhóm. Agent không có quyền truy cập các dự án còn lại qua nhóm.",
+			"deleted": "Đã xóa",
+			"addDescription": "Chọn người tham gia nhóm này và vai trò của họ trong các dự án của nhóm.",
+			"noRoleAccess": "Bạn không có quyền xem các vai trò của không gian làm việc nên không thể chọn vai trò tại đây. Hãy nhờ quản trị viên hỗ trợ.",
+			"roleDescription": "Chọn vai trò của {{name}} trong các dự án của nhóm này. Thành viên luôn giữ ít nhất một vai trò.",
+			"directRoles": "Các vai trò được gán trực tiếp trong một dự án vẫn giữ nguyên.",
+			"agentProjects": "Agent chỉ có quyền truy cập các dự án cho phép agent đó.",
+			"impact": {
+				"add": "Thành viên mới sẽ có quyền truy cập mọi dự án trong nhóm này, kể cả các dự án được thêm sau này.",
+				"change": "Thay đổi áp dụng cho mọi dự án trong nhóm này, kể cả các dự án được thêm sau này.",
+				"remove": "{{name}} sẽ mất quyền truy cập qua nhóm này vào mọi dự án của nhóm và không có quyền truy cập các dự án được thêm sau này.",
+				"projects_one": "Nhóm có {{count}} dự án.",
+				"projects_other": "Nhóm có {{count}} dự án.",
+				"noProjects": "Nhóm chưa có dự án nào.",
+				"hiddenProjects": "Nhóm cũng có thể có những dự án bạn không xem được."
+			},
+			"removeTitle": "Xóa khỏi nhóm?",
+			"removeDeleted": "Tài khoản của {{name}} đã bị xóa và không có quyền truy cập. Thao tác này đưa tài khoản ra khỏi nhóm."
 		}
 	}
 }

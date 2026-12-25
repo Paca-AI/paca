@@ -738,16 +738,30 @@ func allowlistJSON(ids *[]uuid.UUID) (any, error) {
 	return string(b), nil
 }
 
-// SetAllowedProjectIDs replaces a global agent's project allowlist.
+// SetAllowedProjectIDs replaces a global agent's project allowlist. The agent
+// leaves and joins the projects of its groups accordingly.
 func (r *AgentRepository) SetAllowedProjectIDs(ctx context.Context, agentID uuid.UUID, ids *[]uuid.UUID) error {
 	v, err := allowlistJSON(ids)
 	if err != nil {
 		return err
 	}
-	_, err = r.db.ExecContext(ctx,
-		`UPDATE agents SET allowed_project_ids=$1::jsonb WHERE id=$2 AND project_id IS NULL`,
-		v, agentID.String())
-	return err
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// The account before its groups, as when somebody is put into one. That
+		// also keeps the agent from joining another group meanwhile.
+		if _, err := tx.ExecContext(ctx, `SELECT 1 FROM accounts WHERE id = $1 FOR NO KEY UPDATE`, agentID); err != nil {
+			return err
+		}
+		groups, err := lockGroupsOfTx(ctx, tx, agentID)
+		if err != nil {
+			return err
+		}
+		return changeGroupAccessTx(ctx, tx, accessOfAccount, agentID, groups, func() error {
+			_, err := tx.ExecContext(ctx,
+				`UPDATE agents SET allowed_project_ids=$1::jsonb WHERE id=$2 AND project_id IS NULL`,
+				v, agentID.String())
+			return err
+		})
+	})
 }
 
 // SoftDeleteAgent marks the agent's account deleted.
@@ -1101,12 +1115,15 @@ func (r *AgentRepository) SoftDeleteGlobalAgentCascade(ctx context.Context, agen
 			WHERE id=$2 AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM agents WHERE id=$2 AND project_id IS NULL)`, now, agentID.String()); err != nil {
 			return err
 		}
+		if err := leaveGroupsTx(ctx, tx, agentID); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE project_members SET deleted_at=$1
 			WHERE account_id=$2 AND deleted_at IS NULL`, now, agentID.String()); err != nil {
 			return err
 		}
-		// Every role the agent held, platform-wide and in each project.
+		// Every role given to the agent, platform-wide and in each project.
 		_, err := tx.ExecContext(ctx, `
 			DELETE FROM role_attachments WHERE account_id = $1::uuid`, agentID.String())
 		return err

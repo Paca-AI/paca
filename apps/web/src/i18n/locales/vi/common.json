@@ -86,7 +86,8 @@
 		"copyFailed": "Không thể sao chép vào bộ nhớ tạm",
 		"errors": {
 			"taskBlockedByOpenTasks": "Chưa thể hoàn thành công việc này: đang bị chặn bởi {{tasks}}, vẫn còn mở.",
-			"taskLinkCycle": "Thao tác này sẽ tạo vòng lặp phụ thuộc: các công việc sẽ chặn lẫn nhau."
+			"taskLinkCycle": "Thao tác này sẽ tạo vòng lặp phụ thuộc: các công việc sẽ chặn lẫn nhau.",
+			"projectGroupHasMembers": "Nhóm này vẫn còn thành viên. Hãy xóa họ trước rồi mới xóa nhóm."
 		}
 	},
 	"dialog": {

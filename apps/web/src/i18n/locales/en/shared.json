@@ -218,7 +218,8 @@
 			"groupLabel": "Project group",
 			"noGroup": "No group",
 			"chooseGroup": "Choose a group",
-			"groupRequired": "You can only create projects in a group."
+			"groupRequired": "You can only create projects in a group.",
+			"groupAccess": "The members of this group get access to the project, with the roles they have in the group."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Plugin needs an update",

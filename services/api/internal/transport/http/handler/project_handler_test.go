@@ -807,7 +807,7 @@ func TestListMembers_Paged_PassesFiltersAndReturnsNextCursor(t *testing.T) {
 	if len(resp.Data.Items) != 1 || resp.Data.NextCursor == nil {
 		t.Fatalf("response = %s", w.Body.String())
 	}
-	if want := projectdom.EncodeMemberCursor(last); *resp.Data.NextCursor != want {
+	if want := projectdom.EncodeMemberCursor(last.SortKey(), last.ID); *resp.Data.NextCursor != want {
 		t.Errorf("next_cursor = %q, want %q", *resp.Data.NextCursor, want)
 	}
 }

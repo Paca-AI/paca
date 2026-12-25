@@ -1162,6 +1162,26 @@ func TestDeleteAgent_Success(t *testing.T) {
 	assert.True(t, projRepo.invalidateMembersCacheCalled)
 }
 
+// A global agent is deleted as a whole, also through one of its projects.
+func TestDeleteAgent_GlobalAgentLeavesEveryProject(t *testing.T) {
+	agent := &agentdom.Agent{ID: uuid.New(), AgentScope: agentdom.AgentScopeGlobal, Name: "Test Agent"}
+	cascaded := false
+	svc := New(&mockAgentRepo{
+		findAgentByID: func(context.Context, uuid.UUID) (*agentdom.Agent, error) { return agent, nil },
+		softDeleteAgentWithMembership: func(context.Context, uuid.UUID, uuid.UUID) error {
+			t.Error("only the membership of one project was deleted")
+			return nil
+		},
+		softDeleteGlobalAgentCascade: func(_ context.Context, id uuid.UUID) error {
+			cascaded = id == agent.ID
+			return nil
+		},
+	}, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	assert.NoError(t, svc.DeleteAgent(context.Background(), uuid.New(), agent.ID))
+	assert.True(t, cascaded)
+}
+
 // ---------------------------------------------------------------------------
 // Global agents
 // ---------------------------------------------------------------------------

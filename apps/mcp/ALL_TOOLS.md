@@ -57,11 +57,11 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `search_tasks` - Keyword search over task title, `#number` and description text; returns excerpts
 
 ### 5. Project Members (5 tools)
-- `list_project_members` - List the members of a project (paged)
+- `list_project_members` - List the members of a project (paged), with their roles in the project and through its project group
 - `add_project_member` - Add a member to a project
 - `get_my_project_permissions` - Get the IAM actions the current user may perform in a project
-- `update_project_member_role` - Replace the set of roles a project member holds
-- `remove_project_member` - Remove a member from a project
+- `update_project_member_role` - Replace the set of roles a member is given in the project itself
+- `remove_project_member` - Remove a member from a project (not one who is there through its project group)
 
 ### 6. Project Roles (4 tools)
 - `list_project_roles` - List all roles in a project

@@ -351,11 +351,11 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `apply_config_bundle` - Import a bundle in one transaction as new agents and inactive Automations; `roleIds` is required for agents and must be assignable by the caller (bundle roles are never mapped), `handleOverrides` resolves agent handle conflicts and `defaultEnvironmentId` is required for `provider_cli` agents
 
 ### 👥 Project Members (5 tools)
-- `list_project_members` - List the members of a project (paged)
+- `list_project_members` - List the members of a project (paged), with their roles in the project and through its project group
 - `add_project_member` - Add a member to a project
 - `get_my_project_permissions` - List the IAM actions (e.g. `tasks:write`) the caller may perform in a project
-- `update_project_member_role` - Replace the set of roles (`roleIds`) a member holds in the project
-- `remove_project_member` - Remove a member from a project
+- `update_project_member_role` - Replace the set of roles (`roleIds`) a member is given in the project itself
+- `remove_project_member` - Remove a member from a project (not one who is there through its project group)
 
 ### 🎭 Project Roles (4 tools)
 - `list_project_roles` - List the roles available in a project (its own roles plus attachable workspace roles)

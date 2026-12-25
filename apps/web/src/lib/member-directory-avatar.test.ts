@@ -15,6 +15,7 @@ const member = (avatarUrl: string): ProjectMember =>
 		project_id: "p",
 		user_id: "u1",
 		roles: [],
+		group_roles: [],
 		username: "alice",
 		full_name: "Alice",
 		description: "",

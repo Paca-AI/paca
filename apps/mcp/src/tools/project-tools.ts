@@ -82,7 +82,7 @@ export function getProjectTools(): Tool[] {
 					project_group_id: {
 						type: "string",
 						description:
-							"The UUID of the project group to create the project in. Use list_project_groups to get it. Omit to create the project without a group.",
+							"The UUID of the project group to create the project in. Use list_project_groups to get it. The members of the group get access to the project. Omit to create the project without a group.",
 					},
 				},
 				required: ["name"],
@@ -138,7 +138,7 @@ export function getProjectTools(): Tool[] {
 		{
 			name: "move_project_to_group",
 			description:
-				"Move a project into a project group, or remove it from its group. A project is in at most one group.",
+				"Move a project into a project group, or remove it from its group. A project is in at most one group. This changes who has access: the members of the new group get it, those of the old group lose the roles they had through it.",
 			inputSchema: {
 				type: "object",
 				properties: {

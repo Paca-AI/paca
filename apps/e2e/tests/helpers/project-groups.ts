@@ -1,4 +1,8 @@
-import { type APIRequestContext, expect } from "@playwright/test";
+import {
+	type APIRequestContext,
+	type APIResponse,
+	expect,
+} from "@playwright/test";
 import { API_URL, authRequest } from "./e2e-api";
 
 export interface ProjectGroup {
@@ -49,6 +53,49 @@ export async function groupOfProject(
 	return (await response.json()).data.project_group_id ?? null;
 }
 
+export interface ProjectGroupMember {
+	account_id: string;
+	name: string;
+	username: string;
+	roles: Array<{ id: string; name: string }>;
+	limited_by_allowlist: boolean;
+}
+
+export async function listGroupMembers(
+	request: APIRequestContext,
+	groupId: string,
+): Promise<ProjectGroupMember[]> {
+	const response = await request.get(
+		`${API_URL}/project-groups/${groupId}/members`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items as ProjectGroupMember[];
+}
+
+/** Sets the roles of an account in a group (none removes it); returns the raw response. */
+export function putGroupMember(
+	request: APIRequestContext,
+	groupId: string,
+	accountId: string,
+	roleIds: string[],
+): Promise<APIResponse> {
+	return request.put(
+		`${API_URL}/project-groups/${groupId}/members/${accountId}`,
+		{ data: { role_ids: roleIds } },
+	);
+}
+
+export async function addGroupMember(
+	request: APIRequestContext,
+	groupId: string,
+	accountId: string,
+	roleIds: string[],
+): Promise<void> {
+	const response = await putGroupMember(request, groupId, accountId, roleIds);
+	expect(response.ok(), await response.text()).toBeTruthy();
+}
+
+/** Deletes the groups whose name starts with `prefix`, and their members. */
 export async function cleanupProjectGroupsByPrefix(
 	request: APIRequestContext,
 	prefix: string,
@@ -58,6 +105,12 @@ export async function cleanupProjectGroupsByPrefix(
 	await Promise.all(
 		groups
 			.filter((g) => g.name.startsWith(prefix))
-			.map((g) => request.delete(`${API_URL}/project-groups/${g.id}`)),
+			.map(async (g) => {
+				// A group with members cannot be deleted.
+				for (const member of await listGroupMembers(request, g.id)) {
+					await putGroupMember(request, g.id, member.account_id, []);
+				}
+				await request.delete(`${API_URL}/project-groups/${g.id}`);
+			}),
 	);
 }

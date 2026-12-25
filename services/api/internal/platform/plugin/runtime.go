@@ -1489,14 +1489,15 @@ var coreSensitiveFields = map[string][]string{
 // by coreSensitiveFields as before — these tables have no sensitive value
 // column to redact, so an ordinary SELECT already returns everything.
 var alwaysBlockedWriteTables = map[string]struct{}{
-	"roles":               {},
-	"role_attachments":    {},
-	"project_members":     {},
-	"project_groups":      {},
-	"users":               {},
-	"accounts":            {},
-	"api_keys":            {},
-	"password_set_tokens": {},
+	"roles":                 {},
+	"role_attachments":      {},
+	"project_members":       {},
+	"project_groups":        {},
+	"project_group_members": {},
+	"users":                 {},
+	"accounts":              {},
+	"api_keys":              {},
+	"password_set_tokens":   {},
 	// Sign-in: a row here is a way into someone's account, or decides how
 	// accounts are signed in to (GHSA-75qh-5vr2-p56q).
 	"auth_security_settings": {},
@@ -2255,9 +2256,10 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 			rows, err := r.services.DB.QueryContext(ctx,
 				`SELECT pm.id, u.username, ac.name AS full_name,
 				        COALESCE((SELECT string_agg(r.name, ', ' ORDER BY r.name)
-				                    FROM role_attachments ra JOIN roles r ON r.id = ra.role_id
-				                   WHERE ra.project_id = pm.project_id
-				                     AND ra.account_id = pm.account_id), '') AS role_name
+				                    FROM roles r
+				                   WHERE r.id IN (SELECT ra.role_id FROM effective_role_attachments ra
+				                                   WHERE ra.project_id = pm.project_id
+				                                     AND ra.account_id = pm.account_id)), '') AS role_name
 				 FROM project_members pm
 				 JOIN users u ON u.id = pm.account_id
 				 JOIN accounts ac ON ac.id = u.id

@@ -1776,7 +1776,8 @@
 			"searchAgentsPlaceholder": "按名称或用户名搜索…",
 			"noAgentsMatch": "没有符合搜索条件的智能体。",
 			"searchServiceAccountsPlaceholder": "按名称或描述搜索…",
-			"noServiceAccountsMatch": "没有符合搜索条件的服务账号。"
+			"noServiceAccountsMatch": "没有符合搜索条件的服务账号。",
+			"noUserAccess": "您没有权限查看工作区的用户，因此无法在此选择用户。请让管理员添加该成员。"
 		},
 		"roleChip": {
 			"changeRole": "更改角色",
@@ -1788,13 +1789,17 @@
 				"roleForbidden": "你没有权限分配或移除其中某个角色。",
 				"roleNotFound": "该角色已不存在。",
 				"changeFailed": "更改角色失败。"
-			}
+			},
+			"dialogDescriptionInGroup": "选择 {{name}} 在此项目中直接拥有的角色。通过群组获得的角色保持不变。"
 		},
 		"memberRow": {
 			"removeMember": "移除成员",
 			"agentBadge": "代理",
 			"actions": "成员操作",
-			"serviceAccountBadge": "服务账号"
+			"serviceAccountBadge": "服务账号",
+			"fromGroup": "通过项目群组“{{group}}”获得访问权限，只能在该群组中移除。",
+			"fromHiddenGroup": "通过项目所在的群组获得访问权限，只有管理该群组的人才能移除。",
+			"openGroupMembers": "打开群组成员"
 		},
 		"removeDialog": {
 			"title": "移除成员",
@@ -1803,7 +1808,8 @@
 			"confirmSuffix": "中移除？该成员将立即失去访问权限。",
 			"removeFailed": "移除成员失败，请重试。",
 			"cancel": "取消",
-			"remove": "移除"
+			"remove": "移除",
+			"fromGroup": "该成员现在通过项目所在的群组获得访问权限，只能在该群组中移除。"
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1829,7 +1835,9 @@
 			"title": "没有匹配的成员",
 			"description": "请尝试其他搜索词或角色筛选。",
 			"clear": "清除筛选"
-		}
+		},
+		"groupRoles": "通过群组：",
+		"noDirectRole": "无直接角色"
 	},
 	"aiChat": {
 		"chatWithAgent": "与 AI 智能体聊天",
@@ -3278,7 +3286,8 @@
 			"asRole": "角色为 {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "原名“{{name}}”",
-			"member": "对象：{{name}}"
+			"member": "对象：{{name}}",
+			"viaGroup": "通过项目所在的群组"
 		},
 		"projectFields": {
 			"name": "名称",
@@ -3286,7 +3295,8 @@
 			"task_id_prefix": "任务 ID 前缀",
 			"is_public": "可见性",
 			"settings": "设置",
-			"jev_config": "Jev 配置"
+			"jev_config": "Jev 配置",
+			"project_group": "项目群组"
 		},
 		"types": {
 			"sprint_created": "创建了迭代",
@@ -3401,7 +3411,44 @@
 			"label": "移到群组",
 			"failed": "无法移动项目",
 			"forbidden": "您需要有权分配此项目中的所有角色，并有权在该群组中创建项目。",
-			"notAllowed": "您无法移动此项目。需要有权编辑该项目并分配其角色。"
+			"notAllowed": "您无法移动此项目。需要有权编辑该项目并分配其角色。",
+			"confirm": {
+				"title": "将“{{name}}”移到“{{group}}”？",
+				"titleOut": "将“{{name}}”移出群组？",
+				"gain": "新群组的成员将获得此项目的访问权限，并使用他们在群组中的角色。",
+				"lose": "当前群组的成员将失去通过该群组获得的访问权限。",
+				"directRoles": "直接在此项目中分配的角色保持不变。",
+				"submit": "移动项目",
+				"submitOut": "移出群组"
+			}
+		},
+		"members": "成员",
+		"membersPage": {
+			"subtitle": "此项目群组的成员在群组的所有项目中都拥有各自的角色，包括以后添加的项目。",
+			"loadError": "无法加载群组成员。",
+			"notFound": "此项目群组不存在，或者您无法查看。",
+			"back": "返回项目",
+			"noPermission": "您没有权限查看此群组的成员",
+			"emptyHint": "添加用户、智能体或服务账号，一次性授予他们此群组所有项目的访问权限。",
+			"limited": "受限",
+			"limitedHint": "此智能体仅被允许加入群组中的部分项目。对于其余项目，它也无法通过群组获得访问权限。",
+			"deleted": "已删除",
+			"addDescription": "选择加入此群组的成员，以及他们在群组项目中的角色。",
+			"noRoleAccess": "您没有权限查看工作区的角色，因此无法在此选择角色。请联系管理员。",
+			"roleDescription": "选择 {{name}} 在此群组各项目中的角色。成员至少保留一个角色。",
+			"directRoles": "直接在项目中分配的角色保持不变。",
+			"agentProjects": "智能体只能访问允许其加入的项目。",
+			"impact": {
+				"add": "新成员将获得此群组中所有项目的访问权限，包括以后添加的项目。",
+				"change": "此更改适用于此群组中的所有项目，包括以后添加的项目。",
+				"remove": "{{name}} 将失去通过此群组对其中所有项目的访问权限，也无法访问以后添加的项目。",
+				"projects_one": "此群组有 {{count}} 个项目。",
+				"projects_other": "此群组有 {{count}} 个项目。",
+				"noProjects": "此群组中还没有项目。",
+				"hiddenProjects": "此群组中可能还有您看不到的项目。"
+			},
+			"removeTitle": "从群组中移除？",
+			"removeDeleted": "{{name}} 的账号已删除，没有访问权限。此操作会将其移出群组。"
 		}
 	}
 }

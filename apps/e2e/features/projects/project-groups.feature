@@ -1,13 +1,13 @@
 @projects @project-groups @iam
 Feature: Project groups
-  A project group is a name that projects are filed under. It gives nobody
-  access to a project, and its name is shown only to people who can see a
-  project in it or who hold a permission on it.
+  A project group is a name that projects are filed under. Its name is shown
+  only to people who can see a project in it or who hold a permission on it.
+  What the members of a group may do is in iam/project-group-access.feature.
 
   Scenario: Create a group, fill it, and find a project through its star
     Given the administrator is on the Projects page
     When they create a group and create a project in it
-    And they move an existing project into the group from the project's menu
+    And they move an existing project into the group from the project's menu, and confirm
     Then the group lists both projects and counts 2
     When they star the moved project
     Then it is also listed under "Starred"
@@ -46,5 +46,5 @@ Feature: Project groups
 
   Scenario: Moving a project needs the right to assign every role in it
     Given a group lead who may edit a project but assign only one of its roles
-    When they move the project into a group
+    When they move the project into a group, and confirm
     Then they are told which right is missing and the project stays where it was

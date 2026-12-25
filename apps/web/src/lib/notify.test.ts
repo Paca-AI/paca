@@ -99,5 +99,25 @@ describe("error toasts", () => {
 		t = lastToast();
 		expect(t.title).toMatch(/loop/i);
 		expect(t.actionProps).toBeUndefined();
+
+		notifyError({
+			response: {
+				status: 409,
+				data: { error_code: "PROJECT_GROUP_HAS_MEMBERS" },
+			},
+		});
+		t = lastToast();
+		expect(t.title).toMatch(/still has members/);
+		expect(t.actionProps).toBeUndefined();
+
+		for (const [error_code, text] of [
+			["PROJECT_MEMBER_FROM_GROUP", /can only be removed there/],
+			["ROLE_USED_BY_PROJECT_GROUP", /used in a project group/],
+		] as const) {
+			notifyError({ response: { status: 409, data: { error_code } } });
+			t = lastToast();
+			expect(t.title).toMatch(text);
+			expect(t.actionProps).toBeUndefined();
+		}
 	});
 });

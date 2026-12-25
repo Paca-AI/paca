@@ -1776,7 +1776,8 @@
 			"searchAgentsPlaceholder": "이름 또는 핸들로 검색…",
 			"noAgentsMatch": "검색과 일치하는 에이전트가 없습니다.",
 			"searchServiceAccountsPlaceholder": "이름 또는 설명으로 검색…",
-			"noServiceAccountsMatch": "검색과 일치하는 서비스 계정이 없습니다."
+			"noServiceAccountsMatch": "검색과 일치하는 서비스 계정이 없습니다.",
+			"noUserAccess": "워크스페이스의 사용자를 볼 권한이 없어 여기에서 사용자를 선택할 수 없습니다. 관리자에게 멤버 추가를 요청하세요."
 		},
 		"roleChip": {
 			"changeRole": "역할 변경",
@@ -1788,13 +1789,17 @@
 				"roleForbidden": "이 역할 중 일부를 할당하거나 제거할 권한이 없습니다.",
 				"roleNotFound": "해당 역할이 더 이상 존재하지 않습니다.",
 				"changeFailed": "역할 변경에 실패했습니다."
-			}
+			},
+			"dialogDescriptionInGroup": "이 프로젝트에서 {{name}}에게 직접 할당할 역할을 선택하세요. 그룹을 통한 역할은 그대로 유지됩니다."
 		},
 		"memberRow": {
 			"removeMember": "멤버 제거",
 			"agentBadge": "에이전트",
 			"actions": "멤버 작업",
-			"serviceAccountBadge": "서비스 계정"
+			"serviceAccountBadge": "서비스 계정",
+			"fromGroup": "프로젝트 그룹 \"{{group}}\"을(를) 통해 접근하므로 해당 그룹에서만 제거할 수 있습니다.",
+			"fromHiddenGroup": "이 프로젝트의 그룹을 통해 접근하므로 그 그룹을 관리하는 사람만 제거할 수 있습니다.",
+			"openGroupMembers": "그룹 멤버 열기"
 		},
 		"removeDialog": {
 			"title": "멤버 제거",
@@ -1803,7 +1808,8 @@
 			"confirmSuffix": "? 즉시 접근 권한을 잃게 됩니다.",
 			"removeFailed": "멤버 제거에 실패했습니다. 다시 시도해 주세요.",
 			"cancel": "취소",
-			"remove": "제거"
+			"remove": "제거",
+			"fromGroup": "이 멤버는 이제 프로젝트의 그룹을 통해 접근하므로 해당 그룹에서만 제거할 수 있습니다."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1829,7 +1835,9 @@
 			"title": "일치하는 멤버가 없습니다",
 			"description": "다른 검색어나 역할 필터를 시도해 보세요.",
 			"clear": "필터 지우기"
-		}
+		},
+		"groupRoles": "그룹을 통해:",
+		"noDirectRole": "직접 할당된 역할 없음"
 	},
 	"aiChat": {
 		"chatWithAgent": "AI 에이전트와 채팅",
@@ -3278,7 +3286,8 @@
 			"asRole": "역할: {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "이전 이름 “{{name}}”",
-			"member": "대상: {{name}}"
+			"member": "대상: {{name}}",
+			"viaGroup": "프로젝트의 그룹을 통해"
 		},
 		"projectFields": {
 			"name": "이름",
@@ -3286,7 +3295,8 @@
 			"task_id_prefix": "작업 ID 접두사",
 			"is_public": "공개 범위",
 			"settings": "설정",
-			"jev_config": "Jev 구성"
+			"jev_config": "Jev 구성",
+			"project_group": "프로젝트 그룹"
 		},
 		"types": {
 			"sprint_created": "스프린트 생성:",
@@ -3401,7 +3411,44 @@
 			"label": "그룹으로 이동",
 			"failed": "프로젝트를 이동하지 못했습니다",
 			"forbidden": "이 프로젝트의 모든 역할을 할당하고 그룹에 프로젝트를 만들 수 있는 권한이 필요합니다.",
-			"notAllowed": "이 프로젝트를 이동할 수 없습니다. 프로젝트를 편집하고 역할을 할당할 수 있는 권한이 필요합니다."
+			"notAllowed": "이 프로젝트를 이동할 수 없습니다. 프로젝트를 편집하고 역할을 할당할 수 있는 권한이 필요합니다.",
+			"confirm": {
+				"title": "\"{{name}}\"을(를) \"{{group}}\"(으)로 이동할까요?",
+				"titleOut": "\"{{name}}\"을(를) 그룹에서 뺄까요?",
+				"gain": "새 그룹의 멤버는 그룹에서 가진 역할로 이 프로젝트에 접근할 수 있게 됩니다.",
+				"lose": "현재 그룹의 멤버는 그 그룹을 통한 접근 권한을 잃게 됩니다.",
+				"directRoles": "이 프로젝트에서 직접 할당된 역할은 그대로 유지됩니다.",
+				"submit": "프로젝트 이동",
+				"submitOut": "그룹에서 빼기"
+			}
+		},
+		"members": "멤버",
+		"membersPage": {
+			"subtitle": "이 프로젝트 그룹의 멤버는 나중에 추가되는 프로젝트를 포함해 그룹의 모든 프로젝트에서 자신의 역할을 갖습니다.",
+			"loadError": "그룹 멤버를 불러오지 못했습니다.",
+			"notFound": "이 프로젝트 그룹이 존재하지 않거나 볼 수 있는 권한이 없습니다.",
+			"back": "프로젝트로 돌아가기",
+			"noPermission": "이 그룹의 멤버를 볼 권한이 없습니다",
+			"emptyHint": "사용자, 에이전트 또는 서비스 계정을 추가하면 이 그룹의 모든 프로젝트에 한 번에 접근 권한을 줄 수 있습니다.",
+			"limited": "제한됨",
+			"limitedHint": "이 에이전트는 그룹의 일부 프로젝트에서만 허용됩니다. 나머지 프로젝트에는 그룹을 통해서도 접근할 수 없습니다.",
+			"deleted": "삭제됨",
+			"addDescription": "이 그룹에 추가할 멤버와 그룹 프로젝트에서의 역할을 선택하세요.",
+			"noRoleAccess": "워크스페이스의 역할을 볼 권한이 없어 여기에서 역할을 선택할 수 없습니다. 관리자에게 도움을 요청하세요.",
+			"roleDescription": "이 그룹의 프로젝트에서 {{name}}의 역할을 선택하세요. 멤버는 최소 하나의 역할을 유지합니다.",
+			"directRoles": "프로젝트에서 직접 할당된 역할은 그대로 유지됩니다.",
+			"agentProjects": "에이전트는 허용된 프로젝트에만 접근할 수 있습니다.",
+			"impact": {
+				"add": "새 멤버는 나중에 추가되는 프로젝트를 포함해 이 그룹의 모든 프로젝트에 접근할 수 있게 됩니다.",
+				"change": "변경 사항은 나중에 추가되는 프로젝트를 포함해 이 그룹의 모든 프로젝트에 적용됩니다.",
+				"remove": "{{name}}은(는) 이 그룹의 모든 프로젝트에 대해 그룹을 통한 접근 권한을 잃고, 나중에 추가되는 프로젝트에도 접근할 수 없습니다.",
+				"projects_one": "이 그룹에는 프로젝트가 {{count}}개 있습니다.",
+				"projects_other": "이 그룹에는 프로젝트가 {{count}}개 있습니다.",
+				"noProjects": "이 그룹에는 아직 프로젝트가 없습니다.",
+				"hiddenProjects": "이 그룹에는 내가 볼 수 없는 프로젝트도 있을 수 있습니다."
+			},
+			"removeTitle": "그룹에서 제거할까요?",
+			"removeDeleted": "{{name}}의 계정은 삭제되어 접근 권한이 없습니다. 이 작업은 해당 계정을 그룹에서 제거합니다."
 		}
 	}
 }

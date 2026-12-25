@@ -76,6 +76,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Task:                handler.NewTaskHandler(nil, nil, nil),
 		Initiative:          handler.NewInitiativeHandler(nil),
 		ProjectGroup:        handler.NewProjectGroupHandler(nil, iamAuth),
+		GroupRoles:          fixedRoles{},
 		Sprint:              handler.NewSprintHandler(nil, nil),
 		View:                handler.NewViewHandler(nil),
 		Attachment:          handler.NewAttachmentHandler(nil),
@@ -276,10 +277,12 @@ var initiativeRoutes = map[string]string{
 // projectGroupRoutes are the routes on one project group, and those that put a
 // project into one.
 var projectGroupRoutes = map[string]string{
-	"PATCH /api/v1/project-groups/{groupId}":  resProjectGroup,
-	"DELETE /api/v1/project-groups/{groupId}": resProjectGroup,
-	"POST /api/v1/projects":                   resProjectCreate,
-	"PUT /api/v1/projects/{projectId}/group":  resProjectMove,
+	"PATCH /api/v1/project-groups/{groupId}":                   resProjectGroup,
+	"DELETE /api/v1/project-groups/{groupId}":                  resProjectGroup,
+	"GET /api/v1/project-groups/{groupId}/members":             resProjectGroup,
+	"PUT /api/v1/project-groups/{groupId}/members/{accountId}": resProjectGroup,
+	"POST /api/v1/projects":                                    resProjectCreate,
+	"PUT /api/v1/projects/{projectId}/group":                   resProjectMove,
 }
 
 // globalChatRoutes are the routes of a chat with one global agent.
@@ -421,14 +424,15 @@ var assignGates = map[string]string{
 	"POST /api/v1/projects/{projectId}/members/":                  resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/agents/":                   resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/config-bundles/apply":      resAssignProjectRoles,
+	"PUT /api/v1/project-groups/{groupId}/members/{accountId}":    resAssignGroupRoles,
 }
 
 // assignBody is a body naming one role, so the assignment gate has something
 // to authorize in the behavioural sweep.
 const assignBody = `{"role_ids":["11111111-1111-1111-1111-111111111111"]}`
 
-// fixedRoles is a lookup where no target holds a role and one role is the
-// default.
+// fixedRoles is a lookup where no target holds a role, except in a project group,
+// and one role is the default.
 type fixedRoles struct{}
 
 func (fixedRoles) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
@@ -437,6 +441,25 @@ func (fixedRoles) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error
 
 func (fixedRoles) MemberRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
 	return nil, nil
+}
+
+// groupRoleHeld is the role everybody holds in every project group. Only
+// groupAccount is in one, heldGroup.
+var (
+	groupRoleHeld = uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	heldGroup     = uuid.MustParse("33333333-3333-3333-3333-333333333333")
+	groupAccount  = uuid.MustParse("44444444-4444-4444-4444-444444444444")
+)
+
+func (fixedRoles) GroupRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return []uuid.UUID{groupRoleHeld}, nil
+}
+
+func (fixedRoles) GroupGrants(_ context.Context, accountID string) ([]iam.GroupGrant, error) {
+	if accountID != groupAccount.String() {
+		return nil, nil
+	}
+	return []iam.GroupGrant{{GroupID: heldGroup.String(), RoleID: groupRoleHeld.String()}}, nil
 }
 
 // The default role's policy is left nil, so no caller covers it by permissions.
@@ -472,7 +495,7 @@ func isAttrsGate(resource string) bool {
 }
 
 func isAssignGate(resource string) bool {
-	return resource == resAssignRoles || resource == resAssignProjectRoles
+	return resource == resAssignRoles || resource == resAssignProjectRoles || resource == resAssignGroupRoles
 }
 
 // noEnvironment is a lookup for agents and sessions that have no environment.

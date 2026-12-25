@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -115,21 +116,56 @@ func (r *ProjectGroupRepository) Rename(ctx context.Context, id uuid.UUID, name 
 	return requireRow(res, projectgroupdom.ErrNotFound)
 }
 
+// errProjectJoined means a project came into the group before it was locked.
+var errProjectJoined = errors.New("project group repo: a project joined the group")
+
 // Delete removes a group and returns the live projects that were in it.
 func (r *ProjectGroupRepository) Delete(ctx context.Context, id uuid.UUID) ([]projectgroupdom.Project, error) {
+	projects, err := r.deleteOnce(ctx, id)
+	for range 4 {
+		if !errors.Is(err, errProjectJoined) {
+			break
+		}
+		projects, err = r.deleteOnce(ctx, id)
+	}
+	return projects, err
+}
+
+func (r *ProjectGroupRepository) deleteOnce(ctx context.Context, id uuid.UUID) ([]projectgroupdom.Project, error) {
 	var records []struct {
 		ID   uuid.UUID `db:"id"`
 		Name string    `db:"name"`
 	}
 	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// Projects before their group, as when one is moved (see
+		// project_group_sync.go). Deleted projects too: the foreign key below
+		// writes to them.
+		var locked []uuid.UUID
+		if err := tx.SelectContext(ctx, &locked, `
+			SELECT id FROM projects WHERE project_group_id = $1 ORDER BY id FOR NO KEY UPDATE`, id); err != nil {
+			return fmt.Errorf("project group repo: lock projects: %w", err)
+		}
 		// Holding the group keeps projects from moving in after they were taken
 		// out; the foreign key would take those out without reporting them.
-		res, err := tx.ExecContext(ctx, `SELECT 1 FROM project_groups WHERE id = $1 FOR UPDATE`, id)
+		groups, err := lockGroupsTx(ctx, tx, id)
 		if err != nil {
-			return fmt.Errorf("project group repo: lock: %w", err)
-		}
-		if err := requireRow(res, projectgroupdom.ErrNotFound); err != nil {
 			return err
+		}
+		if len(groups) == 0 {
+			return projectgroupdom.ErrNotFound
+		}
+		var members, joined bool
+		if err := tx.QueryRowxContext(ctx, `
+			SELECT EXISTS (SELECT 1 FROM project_group_members WHERE group_id = $1),
+			       EXISTS (SELECT 1 FROM projects WHERE project_group_id = $1 AND id <> ALL($2::uuid[]))`,
+			id, uuidStrings(locked)).Scan(&members, &joined); err != nil {
+			return fmt.Errorf("project group repo: read what is left: %w", err)
+		}
+		if members {
+			return projectgroupdom.ErrHasMembers
+		}
+		if joined { // locking it now would be the wrong order, so start over
+			return errProjectJoined
 		}
 		if err := tx.SelectContext(ctx, &records, `
 			UPDATE projects SET project_group_id = NULL
