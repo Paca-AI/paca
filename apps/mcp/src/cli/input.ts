@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import type { Context } from "./command.js";
@@ -40,4 +41,26 @@ export async function readStdin(ctx: Context): Promise<Buffer> {
 	const chunks: Buffer[] = [];
 	for await (const chunk of ctx.stdin) chunks.push(Buffer.from(chunk));
 	return Buffer.concat(chunks);
+}
+
+/** The text of --body or --body-file, undefined when neither was given. */
+export async function readBody(
+	ctx: Context,
+	values: { body?: string; "body-file"?: string },
+): Promise<string | undefined> {
+	const file = values["body-file"];
+	if (file === undefined) return values.body;
+	if (values.body !== undefined)
+		throw new CliError("Use either --body or --body-file, not both.");
+	return (await readInput(ctx, file)).toString();
+}
+
+/** The bytes of a file, or of stdin for "-". */
+export async function readInput(ctx: Context, file: string): Promise<Buffer> {
+	if (file === "-") return readStdin(ctx);
+	try {
+		return await readFile(file);
+	} catch (err) {
+		throw new CliError(`Cannot read ${file}: ${(err as Error).message}`);
+	}
 }

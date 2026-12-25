@@ -559,6 +559,9 @@ paca task list -p WEB --status "In progress" --assignee @me
 paca task list --state all --tag api --json
 paca task view WEB-123 --comments
 paca task view 123 -p WEB --web
+paca task create -p WEB -t "Fix the login" --body-file notes.md --assignee @me --tag api
+paca task update WEB-123 --status Done --add-tag released --due none
+paca task comment WEB-123 --body "Deployed to staging"
 ```
 
 `task list` shows open tasks: those whose status is not in the "done" category,
@@ -566,6 +569,12 @@ and those without a status. `--state closed` and `--state all` change that.
 Statuses, types, sprints and members are given by name or ID; `paca status
 list`, `type list`, `sprint list` and `member list` show what a project has.
 `@me` is the person the API key belongs to.
+
+`create`, `update` and `comment` print the task's address. Descriptions and
+comments are Markdown. A Markdown text cannot carry the mentions, images and
+other embeds a description may have, so `task update --body` refuses to replace
+one that has any unless you pass `--force`. Assigning a task to an agent may
+start it working, and the command says so.
 
 ### Output and exit codes
 

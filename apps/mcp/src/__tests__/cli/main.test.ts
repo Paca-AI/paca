@@ -124,7 +124,7 @@ describe("runPaca", () => {
 			[new CliError("no"), 1, "no"],
 			[new Error("boom"), 1, "boom"],
 			[new PacaAPIError("denied", 403, "FORBIDDEN"), 1, "denied"],
-			[new PacaAPIError("changed", 412, "VERSION_CONFLICT"), 2, "changed"],
+			[new PacaAPIError("changed", 412, "VERSION_CONFLICT"), 2, "again"],
 			[refused, 3, "ECONNREFUSED"],
 			[new TypeError("terminated"), 3, "broke off"],
 			[new DOMException("aborted", "TimeoutError"), 3, "in time"],

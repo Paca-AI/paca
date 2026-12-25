@@ -48,11 +48,17 @@ function describeAPIError(err: PacaAPIError) {
 			message: `Paca refused the API key: ${err.message}. Sign in with a new key: paca auth login`,
 			exitCode: EXIT.notSignedIn,
 		};
+	if (err.status === 412)
+		return {
+			message:
+				"Someone else keeps changing this at the same time, so nothing was saved. Run the command again.",
+			exitCode: EXIT.conflict,
+		};
 	return {
 		// Without a code it is not Paca's own error but, say, a proxy's page.
 		message: err.code
 			? err.message
 			: `The server answered HTTP ${err.status} without a Paca error message.`,
-		exitCode: err.status === 412 ? EXIT.conflict : EXIT.error,
+		exitCode: EXIT.error,
 	};
 }

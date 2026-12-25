@@ -22,6 +22,12 @@ export function formatDate(date: string | null | undefined): string {
 	return date?.slice(0, 10) ?? "";
 }
 
+export function parseWholeNumber(flag: string, text: string): number {
+	if (!/^\d{1,9}$/.test(text))
+		throw new CliError(`--${flag} must be a whole number, not "${text}".`);
+	return Number(text);
+}
+
 /** Waits for a lookup that a flag's value needs. People and sprints have
  *  permissions of their own, so the server's bare 403 would not say why a task
  *  command asked for them. */
