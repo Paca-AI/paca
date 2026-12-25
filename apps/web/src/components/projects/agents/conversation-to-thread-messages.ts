@@ -446,7 +446,7 @@ export function eventsToThreadMessages(
 		// user_message / agent_message_chunk / agent_thought_chunk / tool_call
 		// / tool_call_update / turn_end are the shared ACP event vocabulary
 		// services/agent-runner's internal/handler established for `llm`-type
-		// (Goose-in-sandbox) agents and apps/acp-bridge's Go daemon reuses
+		// (Goose-in-sandbox) agents and apps/cli's Go daemon reuses
 		// as-is for `acp`-type (local bridge) agents — both ultimately relay
 		// the same raw ACP session/update notifications, so there was never a
 		// reason for the local-bridge path to invent a second, OpenHands-

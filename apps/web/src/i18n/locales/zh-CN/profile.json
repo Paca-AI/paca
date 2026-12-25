@@ -273,6 +273,23 @@
 				"load": "无法加载已登录的设备。",
 				"generic": "出了点问题，请重试。"
 			}
+		},
+		"connectedApps": {
+			"title": "已连接的应用",
+			"description": "你通过 OAuth 授权使用 Paca 的应用：MCP 客户端、Paca CLI 以及在你电脑上运行的代理。",
+			"empty": "没有已连接的应用。",
+			"asAgent": "以代理 {{agent}} 身份",
+			"connected": "{{date}} 连接",
+			"lastUsed": "上次使用 {{date}}",
+			"revoke": "断开连接",
+			"revokeLabel": "断开 {{name}}",
+			"revokeTitle": "要断开此应用吗？",
+			"revokeDescription": "{{name}} 会立即失去访问权限，需要重新授权。",
+			"confirm": "断开连接",
+			"errors": {
+				"load": "无法加载已连接的应用。",
+				"revoke": "无法断开应用，请重试。"
+			}
 		}
 	}
 }

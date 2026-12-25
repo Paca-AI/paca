@@ -430,8 +430,8 @@
 			"panelDescription": "このエージェントのACPサーバーを自分のマシンで実行し、ここに接続します。",
 			"statusConnected": "接続済み",
 			"statusDisconnected": "未接続",
-			"step1Title": "ACPブリッジをインストール",
-			"step1Description": "ビルド済みバイナリをPATHにダウンロードします — Python、uv、Goは不要です。",
+			"step1Title": "Paca CLI をインストール",
+			"step1Description": "paca コマンドを PATH にダウンロードします。Go、Python、uv は不要です。コーディング CLI には Node.js 22 以降が必要です。",
 			"step2Title": "ローカルブリッジを実行",
 			"step2Description": "トークンを生成し、プロジェクトフォルダでこれを実行します。",
 			"noTokenYet": "トークンを生成すると実行コマンドが表示されます。",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "今すぐコピーしてください — 二度と表示されず、以前のキーは即座に使用できなくなります。",
 			"step4GenericHint": "MCPサーバーの登録手順はCLIによって異なります — {{provider}}は通常、独自の設定ファイルから読み込みます。参考としてこのコマンドを使用してください:",
 			"customProviderLabel": "お使いのカスタムACPサーバー",
-			"done": "完了"
+			"done": "完了",
+			"providerAuthTitle": "コーディング CLI にサインイン",
+			"providerAuthDescription": "API キーの代わりに {{provider}} のアカウントを使います。サインイン済みならこの手順は不要です。",
+			"providerAuthCustomDescription": "続ける前に、{{provider}} のドキュメントに従ってサインインしてください。",
+			"connectTitle": "このコンピューターを接続",
+			"connectDescription": "プロジェクトフォルダーで実行してください。1 つ目はブラウザーを開いて承認を求め、2 つ目はエージェントを実行して Paca のツールを渡します。トークンも API キーも不要です。",
+			"optionalSkillLabel": "任意：Paca のスキルをインストール：",
+			"useToken": "代わりにトークンと API キーを使う",
+			"useSignIn": "代わりに OAuth でサインイン"
 		},
 		"detail": {
 			"tabs": {

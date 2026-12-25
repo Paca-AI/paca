@@ -273,6 +273,23 @@
 				"load": "ログイン中のデバイスを読み込めませんでした。",
 				"generic": "問題が発生しました。もう一度お試しください。"
 			}
+		},
+		"connectedApps": {
+			"title": "連携中のアプリ",
+			"description": "OAuth で Paca の利用を許可したアプリ：MCP クライアント、Paca CLI、お使いのコンピューターで動くエージェント。",
+			"empty": "連携中のアプリはありません。",
+			"asAgent": "エージェント {{agent}} として",
+			"connected": "{{date}} に連携",
+			"lastUsed": "最終使用日 {{date}}",
+			"revoke": "連携解除",
+			"revokeLabel": "{{name}} の連携を解除",
+			"revokeTitle": "このアプリの連携を解除しますか？",
+			"revokeDescription": "{{name}} はすぐにアクセスできなくなり、もう一度承認が必要になります。",
+			"confirm": "連携解除",
+			"errors": {
+				"load": "連携中のアプリを読み込めませんでした。",
+				"revoke": "アプリの連携を解除できませんでした。もう一度お試しください。"
+			}
 		}
 	}
 }

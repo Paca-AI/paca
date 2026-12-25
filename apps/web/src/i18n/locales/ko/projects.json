@@ -430,8 +430,8 @@
 			"panelDescription": "이 에이전트의 ACP 서버를 사용자의 컴퓨터에서 실행하고 여기에 연결하세요.",
 			"statusConnected": "연결됨",
 			"statusDisconnected": "연결되지 않음",
-			"step1Title": "ACP 브리지 설치",
-			"step1Description": "미리 빌드된 바이너리를 PATH에 다운로드합니다 — Python, uv, Go가 필요하지 않습니다.",
+			"step1Title": "Paca CLI 설치",
+			"step1Description": "paca 명령을 PATH에 다운로드합니다. Go, Python, uv는 필요 없으며 코딩 CLI에는 Node.js 22 이상이 필요합니다.",
 			"step2Title": "로컬 브리지 실행",
 			"step2Description": "토큰을 생성한 다음 프로젝트 폴더에서 이를 실행하세요.",
 			"noTokenYet": "토큰을 생성하면 실행 명령어가 표시됩니다.",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "지금 복사하세요 — 다시 표시되지 않으며, 이전 키는 즉시 사용할 수 없게 됩니다.",
 			"step4GenericHint": "MCP 서버를 등록하는 정확한 방법은 CLI마다 다릅니다 — {{provider}}는 일반적으로 자체 구성 파일에서 이를 읽습니다. 이 명령어를 참고로 사용하세요:",
 			"customProviderLabel": "사용자 지정 ACP 서버",
-			"done": "완료"
+			"done": "완료",
+			"providerAuthTitle": "코딩 CLI에 로그인",
+			"providerAuthDescription": "API 키 대신 {{provider}} 계정을 사용합니다. 이미 로그인되어 있으면 건너뛰세요.",
+			"providerAuthCustomDescription": "계속하기 전에 문서에 안내된 방법으로 {{provider}}에 로그인하세요.",
+			"connectTitle": "이 컴퓨터 연결",
+			"connectDescription": "프로젝트 폴더에서 실행하세요. 첫 번째는 브라우저를 열어 승인을 받고, 두 번째는 토큰이나 API 키 없이 에이전트를 실행해 Paca 도구를 제공합니다.",
+			"optionalSkillLabel": "선택 사항: Paca 스킬 설치:",
+			"useToken": "대신 토큰과 API 키 사용",
+			"useSignIn": "대신 OAuth로 로그인"
 		},
 		"detail": {
 			"tabs": {

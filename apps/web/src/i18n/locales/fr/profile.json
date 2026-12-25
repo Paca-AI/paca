@@ -273,6 +273,23 @@
 				"load": "Impossible de charger vos appareils connectés.",
 				"generic": "Une erreur s'est produite. Veuillez réessayer."
 			}
+		},
+		"connectedApps": {
+			"title": "Applications connectées",
+			"description": "Les applications que vous avez autorisées à utiliser Paca avec OAuth : clients MCP, la CLI Paca et les agents qui tournent sur vos ordinateurs.",
+			"empty": "Aucune application connectée.",
+			"asAgent": "en tant que l'agent {{agent}}",
+			"connected": "Connectée le {{date}}",
+			"lastUsed": "Dernière utilisation le {{date}}",
+			"revoke": "Déconnecter",
+			"revokeLabel": "Déconnecter {{name}}",
+			"revokeTitle": "Déconnecter cette application ?",
+			"revokeDescription": "{{name}} perd immédiatement l'accès et devra être de nouveau autorisée.",
+			"confirm": "Déconnecter",
+			"errors": {
+				"load": "Impossible de charger vos applications connectées.",
+				"revoke": "Impossible de déconnecter l'application. Veuillez réessayer."
+			}
 		}
 	}
 }
