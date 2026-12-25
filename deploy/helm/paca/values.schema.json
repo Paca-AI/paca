@@ -330,6 +330,7 @@
         "image": { "$ref": "#/definitions/image" },
         "resources": { "$ref": "#/definitions/resources" },
         "autoHttps": { "type": "boolean" },
+        "trustedProxies": { "type": "string" },
         "service": {
           "type": "object",
           "additionalProperties": true,

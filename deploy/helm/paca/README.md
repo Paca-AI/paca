@@ -211,6 +211,7 @@ added.
 | `gateway.resources` | Requests/limits for the gateway Pod | see `values.yaml` |
 | `gateway.service.type` | `ClusterIP` (pair with `ingress.enabled`) or `LoadBalancer` (standalone, no ingress controller needed) | `ClusterIP` |
 | `gateway.service.port` | | `80` |
+| `gateway.trustedProxies` | Space-separated IPs/CIDRs of the proxies in front of the gateway (ingress controller, load balancer); `private_ranges` also works. Set it whenever there is one, or all users share the proxy's address and one sign-in rate limit. List only proxies: a listed address can claim to be any client | `""` (trust none) |
 | `gateway.autoHttps` | Caddy automatic HTTPS for `publicUrl`'s host when `ingress.enabled` is false. Set `false` to serve plain HTTP behind external TLS termination (Istio, Gateway API, tunnel) with no Ingress; `publicUrl` and `api.cookieSecure` are unchanged, so the external proxy must terminate TLS (cookies stay `Secure`) | `true` |
 
 ### Ingress (optional)

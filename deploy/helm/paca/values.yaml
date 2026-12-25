@@ -265,7 +265,8 @@ api:
   cookieSecure: true
   # Requests per minute one client IP may make to each login / password-set
   # / SSO endpoint (token refresh gets 3x). 0 disables the limit. The client
-  # IP is the rightmost X-Forwarded-For entry, which the gateway sets.
+  # IP is the rightmost X-Forwarded-For entry, which the gateway sets (behind
+  # an ingress or load balancer, set gateway.trustedProxies too).
   authRateLimitPerMinute: 20
   # Reverse proxies in front of the API appending to X-Forwarded-For (0 = none).
   # Drives the client address used by IP allow-lists and rate limits.
@@ -619,6 +620,13 @@ gateway:
   # Ingress. Does not change publicUrl or api.cookieSecure. Ignored (HTTP is
   # used) when ingress.enabled is true.
   autoHttps: true
+  # IPs/CIDRs of the proxies in front of the gateway (ingress controller,
+  # load balancer, mesh), space-separated. Set it whenever there is one:
+  # otherwise every user appears to come from that proxy and all share one
+  # sign-in rate limit. For an Ingress this is usually the controller's Pod
+  # CIDR. List only proxies: any address listed here can claim to be any
+  # client. api.trustedProxyHops stays 1.
+  trustedProxies: ""
 
 # ---------------------------------------------------------------------------
 # SSH access / Port forwarding host display — see agentRunner.sshBastion/

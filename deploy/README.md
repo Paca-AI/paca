@@ -99,6 +99,7 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | `PACA_ADDRESS` | Domain or IP Paca is reachable at | `localhost` |
 | `PACA_HTTPS` | `yes`/`no`; ignored when `PACA_ADDRESS=localhost` | `yes` |
 | `GATEWAY_PORT` | Only used when serving plain HTTP | `80` |
+| `TRUSTED_PROXIES` | IPs/CIDRs of proxies or load balancers in front of the gateway, space-separated. See [Behind a proxy or load balancer](#behind-a-proxy-or-load-balancer) | none trusted |
 | `PUBLIC_URL` | Full public URL, no trailing slash | derived from the above |
 | `CORS_ORIGINS` | Comma-separated origins whose pages may open the live-update WebSocket with the session cookie, besides the host the request was sent to. Set it (in `.env`) when a proxy in front of Paca rewrites the `Host` header or the web app is served from another origin; `*` is not accepted | `PUBLIC_URL` |
 | `GIT_WEBHOOK_PUBLIC_URL` | Optional origin Git providers deliver webhooks to, when it differs from `PUBLIC_URL`. Existing hooks retain their URL: update each GitHub App's webhook URL or unlink and relink each repository, and remove any stale hooks | `PUBLIC_URL` |
@@ -201,6 +202,30 @@ Either way, certificates persist in the `caddy_data` volume across restarts.
 Without `SITE_ADDRESS` (or set to a bare port like `:80`), the gateway serves plain
 HTTP — the simplest option, and the right one when another proxy or load balancer in
 front of this server already terminates TLS.
+
+### Behind a proxy or load balancer
+
+The API limits sign-in attempts per client IP, and IP allow-lists use the same
+address. By default the gateway takes it from the connection and ignores any
+`X-Forwarded-For` a client sends. Behind a load balancer, CDN, tunnel or another
+reverse proxy, that is the proxy's address for every user, so they all share one
+limit. Name the proxies in `.env` (Helm: `gateway.trustedProxies`):
+
+```bash
+TRUSTED_PROXIES=10.0.0.5 192.168.10.0/24
+```
+
+The gateway then reads `X-Forwarded-For` from the right, skipping those
+addresses, and passes the API the first one that is left (`TRUSTED_PROXY_HOPS`
+stays `1`). The proxy must append the address it saw to that header.
+
+- List only the proxies, never a range clients connect from: a client in a listed
+  range can claim any address.
+- `private_ranges` trusts every private address. Use it only if nothing but the
+  proxy reaches the gateway from one.
+- A load balancer that rewrites the source address without adding
+  `X-Forwarded-For` (plain TCP forwarding) is not helped by this setting; have it
+  preserve the source address instead.
 
 **With SSH access** (optional, off by default): lets a user `ssh` directly
 into a running static environment's own real sshd for pair programming —

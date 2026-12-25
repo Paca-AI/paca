@@ -57,6 +57,28 @@
 # sync the way an earlier version of this feature had.
 # =============================================================================
 
+# -- Client address ---------------------------------------------------------------
+#
+# TRUSTED_PROXIES: space-separated IPs/CIDRs of the reverse proxies or load
+# balancers in front of this gateway (the keyword private_ranges also works).
+# Empty (the default) trusts none: the client is whoever opened the connection.
+# Behind a proxy, set it, or the API sees the proxy's address for every user and
+# they all share one sign-in rate limit. List only the proxies, never a range
+# clients connect from: anyone in it can claim any address.
+# trusted_proxies_strict reads X-Forwarded-For from the right, so entries a
+# client wrote itself are not believed. forward_client_ip hands the upstream
+# just the resulting address (the API reads the rightmost entry).
+{
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES}
+		trusted_proxies_strict
+	}
+}
+
+(forward_client_ip) {
+	header_up X-Forwarded-For {client_ip}
+}
+
 (plugin_mcp_skills_local) {
 	# -- MCP plugin bundles -------------------------------------------------------
 	#
@@ -129,12 +151,16 @@
 (plugin_mcp_skills_s3) {
 	handle_path /plugins-mcp/* {
 		rewrite * /api/v1/plugin-assets/mcp{path}
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 
 	handle_path /plugins-skills/* {
 		rewrite * /api/v1/plugin-assets/skills{path}
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 }
 
@@ -152,11 +178,13 @@
 (mcp_route_on) {
 	handle /mcp {
 		reverse_proxy {$MCP_UPSTREAM:mcp-http:3100} {
+			import forward_client_ip
 			flush_interval -1
 		}
 	}
 	handle /mcp/* {
 		reverse_proxy {$MCP_UPSTREAM:mcp-http:3100} {
+			import forward_client_ip
 			flush_interval -1
 		}
 	}
@@ -175,7 +203,9 @@
 (plugin_frontend_s3) {
 	handle_path /plugins/* {
 		rewrite * /api/v1/plugin-assets/frontend{path}
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 }
 
@@ -254,10 +284,14 @@
 		reverse_proxy {$WEB_UPSTREAM:web:3000}
 	}
 	handle /oauth/* {
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 	handle /.well-known/oauth-* {
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 
 	# -- API routes ---------------------------------------------------------------
@@ -266,7 +300,9 @@
 	#   /api/v1/users  →  /api/v1/users
 	#   /api/healthz   →  /api/healthz
 	handle /api/* {
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 
 	# -- Agent Runner local ACP bridge ---------------------------------------------
