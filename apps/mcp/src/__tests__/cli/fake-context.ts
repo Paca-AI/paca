@@ -5,7 +5,7 @@ import { runPaca } from "../../cli/main.js";
 export interface RunOptions {
 	env?: NodeJS.ProcessEnv;
 	/** What arrives on stdin. */
-	input?: string;
+	input?: string | Uint8Array;
 	/** Stdout is a terminal. */
 	terminal?: boolean;
 	columns?: number;

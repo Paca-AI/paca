@@ -1,4 +1,9 @@
-import type { Command, CommandTable, Flag } from "./command.js";
+import {
+	type Command,
+	type CommandTable,
+	type Flag,
+	isCommand,
+} from "./command.js";
 
 /** Commands that index.ts starts itself; listed here for the help only. */
 const OTHER_COMMANDS: Record<string, string> = {
@@ -39,15 +44,19 @@ function flagRow([name, flag]: [string, Flag]): [string, string] {
 	];
 }
 
-function groupRows(name: string, table: CommandTable): [string, string][] {
-	return Object.entries(table[name]).map(([sub, command]) => [
+function commandRows([name, entry]: [string, CommandTable[string]]): [
+	string,
+	string,
+][] {
+	if (isCommand(entry)) return [[name, entry.summary]];
+	return Object.entries(entry).map(([sub, command]) => [
 		`${name} ${sub}`,
 		command.summary,
 	]);
 }
 
 export function rootHelp(table: CommandTable): string {
-	const rows = Object.keys(table).flatMap((name) => groupRows(name, table));
+	const rows = Object.entries(table).flatMap(commandRows);
 	return `Work with Paca from the command line.
 
 Usage: paca <command> [options]
@@ -66,11 +75,14 @@ Started without a command by a program instead of from a terminal, paca is
 the MCP server.`;
 }
 
-export function groupHelp(name: string, table: CommandTable): string {
+export function groupHelp(
+	name: string,
+	group: Record<string, Command>,
+): string {
 	return `Usage: paca ${name} <command> [options]
 
 Commands:
-${columns(groupRows(name, table))}
+${columns(commandRows([name, group]))}
 
 See: paca ${name} <command> --help`;
 }

@@ -56,8 +56,14 @@ export function defineCommand<const F extends Flags>(
 	return spec as unknown as Command;
 }
 
-/** Commands by name, one level deep: `{ task: { list, view } }`. */
-export type CommandTable = Record<string, Record<string, Command>>;
+type CommandGroup = Record<string, Command>;
+
+/** Commands by name: `{ task: { list, view }, api }`. */
+export type CommandTable = Record<string, Command | CommandGroup>;
+
+export function isCommand(entry: Command | CommandGroup): entry is Command {
+	return typeof entry.run === "function";
+}
 
 /** Parses and checks what follows the command's name, then runs it. */
 export async function runCommand(

@@ -7,8 +7,19 @@ export interface FakeRequest {
 	path: string;
 	query: URLSearchParams;
 	headers: http.IncomingHttpHeaders;
+	/** The parsed JSON, or the bytes of anything else. */
 	body: any;
 }
+
+function parseBody(bytes: Buffer): unknown {
+	if (bytes.length === 0) return undefined;
+	try {
+		return JSON.parse(bytes.toString());
+	} catch {
+		return bytes;
+	}
+}
+
 export interface FakeAnswer {
 	status: number;
 	/** Sent as it is when a string, as JSON otherwise. */
@@ -41,14 +52,13 @@ export async function startServer(
 	const server = http.createServer(async (req, res) => {
 		const chunks: Buffer[] = [];
 		for await (const chunk of req) chunks.push(chunk);
-		const text = Buffer.concat(chunks).toString();
 		const url = new URL(req.url ?? "/", "http://fake");
 		const request: FakeRequest = {
 			method: req.method ?? "",
 			path: url.pathname,
 			query: url.searchParams,
 			headers: req.headers,
-			body: text ? JSON.parse(text) : undefined,
+			body: parseBody(Buffer.concat(chunks)),
 		};
 		requests.push(request);
 		const { status, body, headers, cut } =

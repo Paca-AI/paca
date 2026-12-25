@@ -576,6 +576,18 @@ other embeds a description may have, so `task update --body` refuses to replace
 one that has any unless you pass `--force`. Assigning a task to an agent may
 start it working, and the command says so.
 
+### Everything else: `paca api`
+
+```bash
+paca api /projects
+paca api /projects/<id>/tasks -f title="Fix the login"
+paca api /projects/<id>/views -X POST --input view.json
+```
+
+`paca api` sends one request with your sign-in and prints the answer as it
+comes. `/projects` is short for `/api/v1/projects`. `-f` fields are strings;
+send other types as JSON with `--input <file>`, or `-` for stdin.
+
 ### Output and exit codes
 
 Data goes to stdout and everything else to stderr. Lists are tables in a
