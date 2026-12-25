@@ -71,7 +71,7 @@ curl -X POST http://localhost/api/v1/admin/plugins \
 - Go compiler
 - Bun package manager
 - Paca services running
-- API key (required - see [API Key Guide](./API_KEY_GUIDE.md))
+- API key (required - see [How to Get an API Key](#how-to-get-an-api-key))
 
 ## Troubleshooting
 
@@ -105,9 +105,9 @@ export API_KEY=your-api-key-here
 
 ## How to Get an API Key
 
-1. Log in to Paca web interface
-2. Go to Settings → API Keys
-3. Create a new API key
+1. Log in to Paca, click your avatar and choose **Account**
+2. Open **API keys** and click **New key**
+3. Enter a name and click **Create key**
 4. Copy the key and use it with the `--api-key` option or `API_KEY` environment variable
 
-For detailed instructions, see [API Key Guide](./API_KEY_GUIDE.md).
+For details, see [Getting an API Key](./README.md#getting-an-api-key).

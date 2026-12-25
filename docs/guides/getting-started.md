@@ -108,4 +108,4 @@ See [mcp-server-setup.md](mcp-server-setup.md) for platform-specific instruction
 | [../plugins/overview.md](../plugins/overview.md) | Writing or installing plugins |
 | [../../deploy/README.md](../../deploy/README.md) | Production deployment reference |
 | [../../deploy/helm/README.md](../../deploy/helm/README.md) | Kubernetes / Helm chart deployment reference |
-| [../../CHANGELOG.md](../../CHANGELOG.md) | Release history |
+| [GitHub releases](https://github.com/Paca-AI/paca/releases) | Release history |

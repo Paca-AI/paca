@@ -462,7 +462,7 @@ Installed Paca plugins can contribute additional MCP tools. When the server star
 
 Plugin tools appear alongside core tools — there is no distinction from the AI client's perspective.
 
-To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](../../plugin-sdk-mcp/README.md) SDK.
+To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](https://github.com/Paca-AI/plugin-sdk-mcp) SDK.
 
 ## Remote mode (experimental)
 
@@ -1004,7 +1004,7 @@ To test with the MCP Inspector:
 npm run inspector
 ```
 
-For detailed information about the codebase structure, how to add new tools, and code style guidelines, see [DEVELOPMENT.md](./DEVELOPMENT.md).
+For the codebase structure and how to add new tools, see [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## License
 

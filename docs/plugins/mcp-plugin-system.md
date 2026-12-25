@@ -188,7 +188,7 @@ The `@paca-ai/plugin-sdk-mcp` package provides:
 - **`textResult(text)`** / **`errorResult(message)`** — helpers for building tool results.
 - **`Tool`** — re-exported MCP tool definition type.
 
-See the [SDK README](../../plugin-sdk-mcp/README.md) and [sdk-reference.md](sdk-reference.md) for full API documentation.
+See the [SDK README](https://github.com/Paca-AI/plugin-sdk-mcp#readme) and [sdk-reference.md](sdk-reference.md) for full API documentation.
 
 ## Tool Naming
 
