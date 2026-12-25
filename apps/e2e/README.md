@@ -168,6 +168,7 @@ apps/e2e/
     │                       # sync.ts: change helpers and feed assertions)
     ├── admin/              # users, global roles, agents, settings, plugins, changelog
     ├── auth/               # login flows, forced password change
+    ├── cli/                # the `paca` command line (needs a built apps/mcp)
     ├── docs/               # project documentation (folders, editor, history, comments)
     ├── iam/                # IAM authorization: evaluation, scoped access, roles:assign,
     │                       # role scope rules, role editor, badges, plugin legacy warning
@@ -196,6 +197,7 @@ Playwright-BDD adapter is wired in.
 | ---- | ------------- |
 | `admin/` | `agents`, `changelog`, `global-roles`, `plugins`, `settings`, `users` |
 | `auth/` | `login`, `change-password` |
+| `cli/` | `cli` |
 | `docs/` | `docs` |
 | `iam/` | `evaluation`, `scoped-access`, `list-scoping`, `roles-assign`, `role-scope-rules`, `role-editor`, `role-badges-selector`, `plugin-legacy-warning`, `docs-guide-examples`, `global-chat-permission` |
 | `mcp/` | `remote-mcp`, `remote-mcp-oauth` |
