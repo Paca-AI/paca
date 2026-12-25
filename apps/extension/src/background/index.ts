@@ -6,9 +6,9 @@ import type { FailedRequest } from "../shared/types";
 // doc comment for the full division of responsibility. Both content
 // scripts are declared statically in manifest.json (matches: <all_urls>),
 // so unlike an earlier version of this file there's no per-host
-// registration to manage here: every page gets the script, and the
-// paca_port cookie check inside it (see content/index.ts) is what decides
-// whether it actually does anything on a given page.
+// registration to manage here: every page gets the script, and the checks
+// inside it (see content/index.ts) are what decide whether it actually does
+// anything on a given page.
 
 // --- Failed-request capture (chrome.webRequest is background-only) -------
 
@@ -61,17 +61,10 @@ chrome.webRequest.onErrorOccurred.addListener(
 	{ urls: ["<all_urls>"] },
 );
 
-// --- Per-tab "is this an activated Paca preview" state --------------------
-// Reported by the content script itself (see content/index.ts and
-// shared/messages.ts's SetActiveStateRequest) rather than derived here from
-// the paca_port cookie, since that cookie is host-wide and so also present
-// on the Paca app's own tabs — only the content script knows whether
-// resolvePortForward actually found a match on this exact page.
-const activeByTab = new Map<number, boolean>();
+// --- Cleanup ---------------------------------------------------------------
 
 chrome.tabs.onRemoved.addListener((tabId) => {
 	failedRequestsByTab.delete(tabId);
-	activeByTab.delete(tabId);
 });
 
 // --- Message handling ------------------------------------------------------
@@ -106,30 +99,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			});
 			return undefined;
 		}
-		case "PACA_SET_ACTIVE_STATE": {
+		case "PACA_DISCARD_FAILED_REQUESTS": {
+			// The content script sends this almost immediately on every page load
+			// (see content/index.ts's main()). onBeforeRequest/onCompleted/
+			// onErrorOccurred above have to listen on <all_urls> to have any
+			// history ready *before* a comment can be made, so this is what
+			// bounds how long a non-preview tab's data sticks around instead of
+			// just relying on tab-close.
 			const tabId = sender.tab?.id;
-			if (tabId !== undefined) {
-				const active = message.active === true;
-				activeByTab.set(tabId, active);
-				// The content script calls this with false almost immediately on
-				// every non-Paca page (see content/index.ts's main()), right after
-				// the cheap synchronous paca_port cookie check fails — as soon as
-				// we know that, there's no reason to go on holding this tab's
-				// buffered request URLs/statuses (onBeforeRequest/onCompleted/
-				// onErrorOccurred below have to listen on <all_urls> to have any
-				// history ready *before* a comment can be made, so this is what
-				// bounds how long a non-preview tab's data sticks around instead
-				// of just relying on tab-close).
-				if (!active) failedRequestsByTab.delete(tabId);
-			}
-			return undefined;
-		}
-		case "PACA_GET_ACTIVE_STATE": {
-			const tabId = message.tabId;
-			sendResponse({
-				active:
-					typeof tabId === "number" ? (activeByTab.get(tabId) ?? false) : false,
-			});
+			if (tabId !== undefined) failedRequestsByTab.delete(tabId);
 			return undefined;
 		}
 		default:

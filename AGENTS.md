@@ -25,7 +25,7 @@ Run these from the folder itself.
 | `services/realtime` | `bun run lint && bun run check && bun test` |
 | `apps/web` | `bun run lint && bun run test && bun run build` |
 | `apps/mcp` | `bun run lint && bun run build && bun run test` |
-| `apps/extension` | `npm run lint && npm run build` |
+| `apps/extension` | `npm run lint && npm run build && npm test` |
 | `apps/e2e` | `bun run lint` |
 
 For `scripts` and `deploy` changes, run the tests in `scripts/tests/` that cover them.

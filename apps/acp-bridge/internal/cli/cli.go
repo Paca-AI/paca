@@ -20,7 +20,7 @@ import (
 	"github.com/Paca-AI/paca/apps/acp-bridge/internal/runner"
 )
 
-const usage = "usage: paca-acp-bridge run --agent-id <id> --token <token> --server <url> " +
+const usage = "usage: PACA_ACP_TOKEN=<token> paca-acp-bridge run --agent-id <id> --server <url> " +
 	"[--workspace <path>] [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>] [--auth-method <id>]\n" +
 	"       paca-acp-bridge run --config <file> [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>] [--auth-method <id>]\n" +
 	"       paca-acp-bridge version"
@@ -60,8 +60,9 @@ func Main(argv []string, version string) int {
 	configPath := fs.String("config", "", "JSON configuration for running multiple ACP agents")
 	agentID := fs.String("agent-id", os.Getenv("PACA_ACP_AGENT_ID"),
 		"The ACP agent's id (or PACA_ACP_AGENT_ID)")
-	token := fs.String("token", os.Getenv("PACA_ACP_TOKEN"),
-		"The agent's local-bridge token, generated in Paca's UI (or PACA_ACP_TOKEN)")
+	// No default from the environment: flag usage output prints defaults.
+	token := fs.String("token", "",
+		"Deprecated, visible in the process list: set PACA_ACP_TOKEN instead")
 	server := fs.String("server", os.Getenv("PACA_ACP_SERVER"),
 		"Your Paca instance's base URL, e.g. https://paca.example.com (or PACA_ACP_SERVER)")
 	cwd, _ := os.Getwd()
@@ -82,7 +83,7 @@ func Main(argv []string, version string) int {
 		return 2
 	}
 
-	var useConfig bool
+	var useConfig, tokenFlag bool
 	var conflicts []string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
@@ -91,7 +92,12 @@ func Main(argv []string, version string) int {
 		case "agent-id", "token", "server", "workspace":
 			conflicts = append(conflicts, "--"+f.Name)
 		}
+		tokenFlag = tokenFlag || f.Name == "token"
 	})
+	if !tokenFlag {
+		*token = os.Getenv("PACA_ACP_TOKEN")
+	}
+	log := newLogger(*logLevel)
 
 	var config bridgeConfig
 	if useConfig {
@@ -111,7 +117,7 @@ func Main(argv []string, version string) int {
 		}
 	} else {
 		if *agentID == "" || *token == "" {
-			fmt.Fprintln(os.Stderr, "error: --agent-id and --token are required (or PACA_ACP_AGENT_ID / PACA_ACP_TOKEN)")
+			fmt.Fprintln(os.Stderr, "error: --agent-id (or PACA_ACP_AGENT_ID) and PACA_ACP_TOKEN are required")
 			return 2
 		}
 		if *server == "" {
@@ -131,6 +137,14 @@ func Main(argv []string, version string) int {
 	// was mid-flight) would be torn down with no chance to close cleanly
 	// at all — this at least gives RunForever's own cleanup (closing the
 	// WebSocket) a chance to run before the process exits.
+	if tokenFlag {
+		log.Warn("--token is deprecated: it is visible to other processes on this machine. " +
+			"Set the PACA_ACP_TOKEN environment variable instead")
+	}
+	if err := protectProcess(); err != nil {
+		log.Warn("could not hide the bridge's memory from other processes", "error", err)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -138,7 +152,7 @@ func Main(argv []string, version string) int {
 		Scope:       *sessionScope,
 		IdleTimeout: time.Duration(*idleMinutes) * time.Minute,
 		AuthMethod:  *authMethod,
-	}, newLogger(*logLevel))
+	}, log)
 }
 
 func runBridges(ctx context.Context, config bridgeConfig, version string, settings runner.Config, log *slog.Logger) int {

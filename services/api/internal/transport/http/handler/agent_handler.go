@@ -1978,14 +1978,22 @@ func (h *AgentHandler) GenerateACPBridgeToken(w http.ResponseWriter, r *http.Req
 	// Run in the background (own context, not r.Context()) so a slow or
 	// unreachable ai-agent doesn't add latency to token generation itself.
 	go h.disconnectACPBridge(agentID)
-	runCommand := fmt.Sprintf("paca-acp-bridge run --agent-id %s --token %s", agentID, token)
+	presenter.OK(w, r, h.acpBridgeTokenResponse(agentID, token))
+}
+
+// acpBridgeTokenResponse builds the commands that start the bridge. The token
+// goes in the environment, not in a flag, so it never shows in the process
+// list and the bridge keeps it from the agent it spawns.
+func (h *AgentHandler) acpBridgeTokenResponse(agentID uuid.UUID, token string) dto.GenerateACPBridgeTokenResponse {
+	run := fmt.Sprintf("paca-acp-bridge run --agent-id %s", agentID)
 	if h.publicURL != "" {
-		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
+		run += fmt.Sprintf(" --server %s", h.publicURL)
 	}
-	presenter.OK(w, r, dto.GenerateACPBridgeTokenResponse{
-		Token:      token,
-		RunCommand: runCommand,
-	})
+	return dto.GenerateACPBridgeTokenResponse{
+		Token:                token,
+		RunCommand:           fmt.Sprintf("PACA_ACP_TOKEN=%s %s", token, run),
+		RunCommandPowerShell: fmt.Sprintf("$env:PACA_ACP_TOKEN='%s'; %s", token, run),
+	}
 }
 
 // --- Provider CLI ------------------------------------------------------------
@@ -2032,14 +2040,7 @@ func (h *AgentHandler) GenerateGlobalACPBridgeToken(w http.ResponseWriter, r *ht
 		return
 	}
 	go h.disconnectACPBridge(agentID)
-	runCommand := fmt.Sprintf("paca-acp-bridge run --agent-id %s --token %s", agentID, token)
-	if h.publicURL != "" {
-		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
-	}
-	presenter.OK(w, r, dto.GenerateACPBridgeTokenResponse{
-		Token:      token,
-		RunCommand: runCommand,
-	})
+	presenter.OK(w, r, h.acpBridgeTokenResponse(agentID, token))
 }
 
 // disconnectACPBridge best-effort force-closes any bridge session currently

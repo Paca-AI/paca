@@ -372,6 +372,7 @@ func (m *Manager) Start(ctx context.Context, cfg sandbox.Config) (*sandbox.Handl
 				Spec: corev1.PodSpec{
 					RestartPolicy:                 corev1.RestartPolicyNever,
 					AutomountServiceAccountToken:  ptr.To(false),
+					EnableServiceLinks:            ptr.To(false),
 					TerminationGracePeriodSeconds: &terminationGrace,
 					ImagePullSecrets:              m.imagePullSecrets,
 					Containers:                    containers,

@@ -128,7 +128,7 @@ A `Job` (`BackoffLimit: 0`, run-to-completion) is the wrong primitive for someth
 
 ### Hardening
 
-Root stays the default — a blanket non-root flip would regress today's mid-task `apt-get install` capability, which matters even more for multi-hour/multi-day environments — but it doesn't stay unhardened: `CapDrop: ["ALL"]` with a narrow add-back (`CHOWN`, `SETUID`, `SETGID`, `DAC_OVERRIDE`, `FOWNER`) on both backends, plus a PID limit as a cheap fork-bomb bound. Seccomp/AppArmor profiles and network-egress restriction are explicitly deferred past Phase 1 — a profile that still permits `apt`/`npm`/`pip` while blocking real danger is its own project, not something to improvise here.
+Root stays the default — a blanket non-root flip would regress today's mid-task `apt-get install` capability, which matters even more for multi-hour/multi-day environments — but it doesn't stay unhardened: `CapDrop: ["ALL"]` with a narrow add-back (`CHOWN`, `SETUID`, `SETGID`, `DAC_OVERRIDE`, `FOWNER`) on both backends, plus a PID limit as a cheap fork-bomb bound. Sandboxes are kept off the control plane's network (see [What agent sandboxes can reach](../../deploy/README.md#what-agent-sandboxes-can-reach)). Seccomp/AppArmor profiles and general network-egress restriction are explicitly deferred past Phase 1 — a profile that still permits `apt`/`npm`/`pip` while blocking real danger is its own project, not something to improvise here.
 
 ### Folders
 

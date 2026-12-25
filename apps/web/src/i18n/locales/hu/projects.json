@@ -440,6 +440,7 @@
 			"generating": "Létrehozás…",
 			"generateFailed": "Nem sikerült tokent létrehozni. Próbálja újra.",
 			"tokenWarning": "Másolja ki most – később nem jelenik meg újra.",
+			"powershellHint": "Windows PowerShell alatt inkább ezt futtassa:",
 			"claudeSetupTokenHint": "A Claude Code-nak saját, egyszeri bejelentkezésre is szüksége van – futtassa ezt az alábbi bridge elindítása előtt, különben a bridge-nek nem lesz mivel hitelesítenie:",
 			"claudeOauthExportHint": "Ez csak kiírja a tokent – másolja ki, és exportálja, hogy a bridge valóban használni tudja:",
 			"localAuthExportHint": "A(z) {{provider}} számára saját helyi hitelesítés is szükséges a bridge indulása előtt, különben nem lesz mivel hitelesítenie:",

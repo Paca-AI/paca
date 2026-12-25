@@ -76,6 +76,28 @@ agent-runner submits next: an environment created while it was still
 docker-enabled keeps its existing privileged Deployment until that environment
 is deleted.
 
+### What agent sandboxes can reach
+
+With `agentRunner.sandbox.networkPolicy.enabled` (the default), sandbox Pods
+reach DNS, `api`, `gateway`, other Pods in the cluster and the internet, but not
+`postgres`, `valkey`, `rustfs` or `agent-runner`, and not the cloud instance
+metadata endpoints in `networkPolicy.blockedCIDRs`. This needs a CNI that
+enforces NetworkPolicy (Amazon VPC CNI and Flannel do not by default).
+
+Check these before upgrading:
+
+- **External database or cache** (RDS, ElastiCache, ...): add its address range
+  to `blockedCIDRs`. The chart cannot know it.
+- **Agents that used instance metadata for cloud credentials** now can't. Remove
+  the range from `blockedCIDRs` to allow it again.
+- **A hostNetwork ingress controller or a node-level client** connecting straight
+  to RustFS, Postgres or Valkey is refused, as it is not a Pod. Set
+  `networkPolicy.protectControlPlane=false` if you need that.
+- **Your own NetworkPolicies** that admit sandbox Pods to those services still
+  do: policies only add up.
+
+Sandboxes can still reach each other and other workloads in the cluster.
+
 If an agent has `docker_enabled: true` in the database, its sandbox Pod
 additionally gets a privileged `docker:dind` sidecar so it can run Docker
 commands. The sidecar's Engine API has no authentication, so it listens on the
@@ -148,6 +170,16 @@ Then either point DNS at your ingress controller and set
 `ingress.enabled: true` with `ingress.host`, or set
 `gateway.service.type: LoadBalancer` to expose the gateway directly without
 an Ingress controller at all.
+
+Behind an Ingress, load balancer or mesh, also set `gateway.trustedProxies` to
+that proxy's address range (for an ingress controller, usually its Pod CIDR).
+Otherwise every user appears to come from it and they all share one sign-in
+rate limit. See [Behind a proxy or load balancer](../README.md#behind-a-proxy-or-load-balancer).
+
+```yaml
+gateway:
+  trustedProxies: "10.244.0.0/16"
+```
 
 If you don't have a domain yet and leave `publicUrl` empty for a
 ClusterIP/NodePort-only deployment, the gateway has nothing to

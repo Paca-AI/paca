@@ -91,6 +91,11 @@ type Manager struct {
 	// on the *Manager it gets back in one line instead.
 	AgentServerImage string
 
+	// SandboxNetwork is the Docker network sandboxes join when this process
+	// runs in a container (SANDBOX_NETWORK) — see network.go. Empty keeps them
+	// on agent-runner's own network.
+	SandboxNetwork string
+
 	// confirmedImages caches which image refs ensureImage has already
 	// confirmed present on this Docker host (via ImageList or a successful
 	// ImagePull) — see ensureImage's doc comment.
@@ -299,7 +304,7 @@ func (m *Manager) Start(ctx context.Context, cfg sandbox.Config) (*sandbox.Handl
 
 	if insideDocker {
 		var err error
-		ownNetName, err = m.ownNetworkName(ctx)
+		ownNetName, err = m.sandboxNetwork(ctx)
 		if err != nil {
 			return nil, err
 		}

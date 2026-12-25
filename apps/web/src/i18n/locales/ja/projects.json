@@ -440,6 +440,7 @@
 			"generating": "生成中…",
 			"generateFailed": "トークンを生成できませんでした。もう一度お試しください。",
 			"tokenWarning": "今すぐコピーしてください — 二度と表示されません。",
+			"powershellHint": "Windows の PowerShell では、代わりに次を実行してください：",
 			"claudeSetupTokenHint": "Claude Codeには別途1回限りのサインインも必要です — 下のブリッジを開始する前にこれを実行してください。そうしないと、ブリッジには認証する対象がありません:",
 			"claudeOauthExportHint": "このコマンドはトークンを表示するだけです — コピーして、ブリッジが実際に使用できるようにエクスポートしてください:",
 			"localAuthExportHint": "{{provider}}もブリッジが開始する前に独自のローカル認証が必要です。そうしないと、認証する対象がありません:",

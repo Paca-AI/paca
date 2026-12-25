@@ -36,6 +36,8 @@ jobs:
           fetch-depth: 1
       - name: Render the Helm chart and check the sandbox NetworkPolicy
         run: python3 scripts/tests/test_helm_sandbox_networkpolicy.py
+      - name: Check Compose keeps sandboxes off the data stores' network
+        run: python3 scripts/tests/test_compose_sandbox_network.py
 
   caddy-mcp-route:
     name: Remote MCP gateway route is off by default
@@ -48,6 +50,8 @@ jobs:
           fetch-depth: 1
       - name: Adapt the three Caddyfiles with MCP_REMOTE unset, off and on
         run: python3 scripts/tests/test_caddy_mcp_route.py
+      - name: Check the client address the gateway hands to the API
+        run: python3 scripts/tests/test_caddy_trusted_proxies.py
       - name: Check the remote MCP Compose service and defaults
         run: python3 scripts/tests/test_compose_remote_mcp.py
       - name: Check the production Compose file has no default credentials
