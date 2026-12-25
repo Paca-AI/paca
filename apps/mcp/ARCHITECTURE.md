@@ -59,6 +59,14 @@
   - Initialize server (awaits plugin loading)
   - Handle startup errors
 
+### Command Line (`cli/`)
+- **Purpose**: `paca <command>` for people and scripts, on the same API clients as the MCP tools
+- **Responsibilities**:
+  - `main.ts` finds the command, `command.ts` parses its flags with `node:util` `parseArgs`, `help.ts` prints the help from the same definitions, `errors.ts` turns an error into a message and an exit code
+  - `session.ts` picks the server and its API key as a pair from one source (the environment or `config.ts`); the MCP server never reads the config file
+  - `commands/*.ts` hold parsing and printing only. Requests belong in `api/`. `__tests__/cli/imports.test.ts` fails if a command statically imports a tool, the MCP SDK or the BlockNote converter, which would make every command slow to start
+- `pull.ts` and `push.ts` are older and have their own entry, `cli/index.ts`
+
 ### Server Layer (`server.ts`)
 - **Purpose**: MCP protocol implementation
 - **Responsibilities**:
@@ -199,7 +207,12 @@ API stores BlockNote JSON
 
 ```
 index.ts
-  └── server.ts
+  ├── cli/route.ts
+  ├── cli/main.ts (loaded on demand)
+  │     └── cli/commands/*.ts
+  │           ├── cli/session.ts, cli/output.ts, …
+  │           └── api/client.ts
+  └── server.ts (loaded on demand)
         └── tools/index.ts
               ├── tools/project-tools.ts
               ├── tools/task-tools.ts

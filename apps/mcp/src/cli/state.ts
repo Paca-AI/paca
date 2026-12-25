@@ -74,6 +74,7 @@ export const WRITE_TMP_RE = /^\.paca-tmp-w-[0-9a-f]{16}$/;
 export async function writeFileAtomic(
 	file: string,
 	data: string | Uint8Array,
+	mode = 0o666,
 ): Promise<void> {
 	await fs.mkdir(path.dirname(file), { recursive: true });
 	const tmp = path.join(
@@ -81,7 +82,7 @@ export async function writeFileAtomic(
 		`${WRITE_TMP_PREFIX}${randomBytes(8).toString("hex")}`,
 	);
 	try {
-		await fs.writeFile(tmp, data);
+		await fs.writeFile(tmp, data, { mode });
 		await fs.rename(tmp, file);
 	} catch (err) {
 		await fs.rm(tmp, { force: true });

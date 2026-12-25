@@ -20,3 +20,20 @@ export function stripControl(text: string): string {
 		"",
 	);
 }
+
+/** Text for one table cell or field: on one line, and harmless on a terminal. */
+export function cell(ctx: Context, text: string): string {
+	const line = text.replace(/\s*[\t\r\n]+\s*/g, " ");
+	return ctx.stdout.isTTY ? stripControl(line) : line;
+}
+
+/** Prints labelled values: lined up on a terminal, tab-separated otherwise. */
+export function printFields(ctx: Context, fields: [string, string][]): void {
+	const width = Math.max(...fields.map(([label]) => label.length)) + 1;
+	for (const [label, value] of fields) {
+		const start = ctx.stdout.isTTY
+			? `${`${label}:`.padEnd(width)}  `
+			: `${label}\t`;
+		print(ctx, start + cell(ctx, value));
+	}
+}

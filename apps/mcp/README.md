@@ -515,6 +515,45 @@ Before a credential is accepted, at most 32 `initialize` requests are handled at
 
 To run it behind the Paca gateway with Docker Compose, see [Remote MCP for Claude connectors](../../docs/deployment/README.md#remote-mcp-for-claude-connectors). The image is built from [`Dockerfile`](./Dockerfile) and runs `serve-http` by default.
 
+## Command line
+
+The same package is a command line for people and scripts. `paca --help` lists
+the commands and `paca <command> --help` explains one.
+
+```bash
+npm install -g @paca-ai/paca-mcp
+paca auth login --url https://paca.example.com
+```
+
+Without arguments `paca` prints its help in a terminal and is the MCP server
+when a program starts it; `paca mcp` starts the server explicitly.
+
+### Sign-in
+
+`paca auth login` asks for an API key, checks it and saves it in
+`~/.config/paca/config.json` (under `$XDG_CONFIG_HOME` if that is set;
+`%APPDATA%\paca\config.json` on Windows), readable only by you. You can be
+signed in to several servers: `paca auth switch <url>` changes the current one,
+`--url <url>` picks one for a single command.
+
+In scripts and CI set `PACA_API_URL` and `PACA_API_KEY` instead. The two go
+together: a key from the environment is only ever sent to `PACA_API_URL`, and a
+saved key only to the server it was saved for. The MCP server itself never
+reads the saved sign-in.
+
+### Output and exit codes
+
+Data goes to stdout and everything else to stderr. Lists are tables in a
+terminal and tab-separated lines without a header in a pipe.
+
+| Code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | Error, including wrong usage |
+| 2 | Conflict with someone else's change |
+| 3 | The server could not be reached |
+| 4 | Not signed in, or the server refused the key |
+
 ## Command line: `pull` and `push`
 
 The package also runs two commands for working with documents as files. They

@@ -7,6 +7,7 @@ The package version follows the main Paca repository release and is published on
 ## [Unreleased]
 
 ### Added
+- A command line for people and scripts in the same `paca` binary. `paca auth login` saves an API key per server, `auth status`, `auth switch` and `auth logout` manage them ([#1151](https://github.com/Paca-AI/paca/issues/1151)).
 - Project groups: the `list_project_groups` and `move_project_to_group` tools, an optional `project_group_id` on `create_project`, and the group ID in project output ([#1165](https://github.com/Paca-AI/paca/issues/1165)).
 
 ### Changed

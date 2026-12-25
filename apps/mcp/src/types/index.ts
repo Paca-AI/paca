@@ -74,6 +74,13 @@ export interface ApiErrorEnvelope {
 
 export type ApiEnvelope<T> = SuccessEnvelope<T> | ApiErrorEnvelope;
 
+/** The person an API key belongs to. */
+export interface CurrentUser {
+	id: string;
+	username: string;
+	full_name: string;
+}
+
 // ==================== Project ====================
 
 export interface Project {

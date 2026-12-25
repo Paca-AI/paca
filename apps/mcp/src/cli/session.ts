@@ -1,0 +1,118 @@
+import type { PacaConfig } from "../types/index.js";
+import { type Config, configPath, loadConfig } from "./config.js";
+import { CliError } from "./errors.js";
+import { EXIT } from "./state.js";
+
+/** Long enough for the slowest endpoints, short enough to notice a dead one. */
+const REQUEST_TIMEOUT_MS = 120_000;
+
+/** The server a command talks to and the key it uses there. */
+export interface Session {
+	origin: string;
+	apiKey: string;
+	/** Where the key came from, for `auth status`. */
+	keySource: string;
+	/** The default project saved for this server. */
+	savedProject?: string;
+}
+
+/** `https://paca.example.com` out of any address on that server. */
+export function parseOrigin(address: string): string {
+	const url = URL.canParse(address) ? new URL(address) : undefined;
+	if (url?.protocol !== "http:" && url?.protocol !== "https:")
+		throw new CliError(
+			`"${address}" is not a server address. Use one like https://paca.example.com.`,
+		);
+	return url.origin;
+}
+
+/** Checks a key before it goes into a header: fetch's own error for a bad
+ *  header value would print the key. */
+export function parseKey(raw: string): string {
+	const key = raw.trim();
+	if (!/^[\x21-\x7e]+$/.test(key))
+		throw new CliError(
+			"That is not an API key: a key is one word without spaces.",
+			EXIT.notSignedIn,
+		);
+	return key;
+}
+
+/**
+ * Picks the server and its key. The two always come as a pair from one source,
+ * so that a key is never sent to a server it was not made for: PACA_API_KEY
+ * goes only to PACA_API_URL, and a saved key only to the server it was saved
+ * for.
+ */
+export async function resolveSession(
+	env: NodeJS.ProcessEnv,
+	urlFlag?: string,
+): Promise<Session> {
+	const envOrigin = env.PACA_API_URL && parseOrigin(env.PACA_API_URL);
+	if (env.PACA_API_KEY && !envOrigin)
+		throw new CliError(
+			"PACA_API_KEY is set without PACA_API_URL. Set both, or unset PACA_API_KEY to use your saved sign-in.",
+			EXIT.notSignedIn,
+		);
+
+	const config = await loadConfig(env);
+	const origin = urlFlag ? parseOrigin(urlFlag) : envOrigin || config.current;
+	if (!origin) throw noServer(config);
+
+	const saved = savedHost(config, origin);
+	const savedProject = saved?.project;
+	if (env.PACA_API_KEY && origin === envOrigin)
+		return {
+			origin,
+			apiKey: parseKey(env.PACA_API_KEY),
+			keySource: "PACA_API_KEY",
+			savedProject,
+		};
+	if (!saved)
+		throw new CliError(
+			`You are not signed in to ${origin}. Run: paca auth login --url ${origin}`,
+			EXIT.notSignedIn,
+		);
+	return {
+		origin,
+		apiKey: parseKey(saved.api_key),
+		keySource: configPath(env),
+		savedProject,
+	};
+}
+
+/** The error for when nothing says which server to use. */
+export function noServer(config: Config): CliError {
+	const saved = Object.keys(config.hosts);
+	return new CliError(
+		saved.length > 0
+			? `No server is selected. You are signed in to ${saved.join(", ")}. Choose one: paca auth switch <url>`
+			: "You are not signed in. Run: paca auth login (or set PACA_API_URL and PACA_API_KEY)",
+		EXIT.notSignedIn,
+	);
+}
+
+export function savedHost(config: Config, origin: string) {
+	return Object.hasOwn(config.hosts, origin) ? config.hosts[origin] : undefined;
+}
+
+/** The API client settings for a session. */
+export function apiConfig(
+	session: Pick<Session, "origin" | "apiKey">,
+): PacaConfig {
+	return {
+		apiKey: session.apiKey,
+		baseURL: session.origin,
+		refuseRedirects: true,
+		timeoutMs: REQUEST_TIMEOUT_MS,
+	};
+}
+
+/** The flag every command that talks to a server has. */
+export const serverFlags = {
+	url: {
+		type: "string",
+		value: "<url>",
+		help: "Server to use, one you are signed in to",
+	},
+} as const;

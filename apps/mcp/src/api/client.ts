@@ -4,6 +4,7 @@ import type {
 	CreateProjectInput,
 	CreateSprintInput,
 	CreateTaskInput,
+	CurrentUser,
 	Document,
 	GitCredential,
 	GitRepository,
@@ -86,6 +87,14 @@ export class PacaAPIClient {
 
 	private async delete(path: string): Promise<any> {
 		return this.request("DELETE", path);
+	}
+
+	// ==================== Account Methods ====================
+
+	/** The person the API key belongs to. A key of an agent or a service
+	 *  account belongs to nobody and gets a 404. */
+	async getCurrentUser(): Promise<CurrentUser> {
+		return this.get("/api/v1/users/me");
 	}
 
 	// ==================== Initiative Methods ====================
