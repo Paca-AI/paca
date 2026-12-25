@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   extension-quality:
-    name: Lint and build browser extension
+    name: Lint, build and test browser extension
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -43,3 +43,9 @@ jobs:
 
       - name: Typecheck and build
         run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Run browser tests
+        run: npm test

@@ -15,6 +15,13 @@ The gateway is only reachable inside the cluster (gateway.service.type: {{ .Valu
 then open http://localhost:8080
 {{- end }}
 
+{{- if and .Values.ingress.enabled (not .Values.gateway.trustedProxies) }}
+
+WARNING: gateway.trustedProxies is empty, so every user appears to come from the
+ingress controller and all of them share one sign-in rate limit. Set it to the
+controller's address range (see gateway.trustedProxies in values.yaml).
+{{- end }}
+
 {{- if .Values.agentRunner.enabled }}
 
 {{- if eq .Values.agentRunner.sandbox.backend "kubernetes" }}

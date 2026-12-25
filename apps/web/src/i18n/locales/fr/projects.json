@@ -440,6 +440,7 @@
 			"generating": "Génération…",
 			"generateFailed": "Impossible de générer un token. Veuillez réessayer.",
 			"tokenWarning": "Copiez-le maintenant — il ne sera plus jamais affiché.",
+			"powershellHint": "Sous PowerShell (Windows), exécutez plutôt ceci :",
 			"claudeSetupTokenHint": "Claude Code nécessite également sa propre connexion unique — exécutez ceci avant de démarrer le pont ci-dessous, sinon le pont n'aura rien avec quoi s'authentifier :",
 			"claudeOauthExportHint": "Cette commande ne fait qu'afficher le jeton — copiez-le et exportez-le pour que le pont puisse réellement l'utiliser :",
 			"localAuthExportHint": "{{provider}} a également besoin de sa propre authentification locale avant que le pont démarre, sinon il n'aura rien avec quoi s'authentifier :",
@@ -3356,5 +3357,54 @@
 		"comment": "Commenter nécessite d'être membre du projet. Votre rôle dans l'espace de travail vous permet de voir le projet, mais un rôle à l'échelle de l'espace de travail, y compris l'accès complet du super administrateur, ne fait pas de vous un membre.",
 		"openTeam": "Ajoutez-vous sur la page Équipe",
 		"askAdmin": "Demandez à un administrateur du projet de vous ajouter."
+	},
+	"projectGroups": {
+		"title": "Projets",
+		"subtitle": "Tous les projets auxquels vous avez accès",
+		"newGroup": "Nouveau groupe",
+		"newProject": "Nouveau projet",
+		"starred": "Favoris",
+		"allProjects": "Tous les projets",
+		"noGroup": "Sans groupe",
+		"loadError": "Impossible de charger les projets.",
+		"retry": "Réessayer",
+		"empty": "Aucun projet pour le moment",
+		"emptyHintCreate": "Créez votre premier projet pour commencer.",
+		"emptyHintAsk": "Les projets apparaîtront ici dès que quelqu’un vous y ajoutera.",
+		"emptyGroup": "Ce groupe ne contient aucun projet que vous pouvez ouvrir.",
+		"emptyGroupHint": "Aucun projet dans ce groupe pour l’instant. Créez-en un, ou déplacez un projet ici depuis son menu.",
+		"groupActions": "Actions du groupe {{name}}",
+		"rename": "Renommer",
+		"delete": "Supprimer",
+		"cancel": "Annuler",
+		"nameLabel": "Nom du groupe",
+		"namePlaceholder": "ex. Applications mobiles",
+		"createDialog": {
+			"title": "Nouveau groupe de projets",
+			"description": "Rassemblez les projets liés, par exemple ceux d’un même client ou d’un même produit.",
+			"submit": "Créer le groupe"
+		},
+		"renameDialog": {
+			"title": "Renommer le groupe de projets",
+			"description": "Toutes les personnes qui voient le groupe verront le nouveau nom.",
+			"submit": "Renommer"
+		},
+		"deleteDialog": {
+			"title": "Supprimer le groupe de projets ?",
+			"description": "« {{name}} » sera supprimé. Ses projets sont conservés et perdent seulement leur groupe, y compris ceux que vous ne voyez pas.",
+			"submit": "Supprimer le groupe"
+		},
+		"card": {
+			"star": "Mettre {{name}} en favori",
+			"moreActions": "Plus d’actions pour {{name}}",
+			"openTasks_one": "<n>{{count}}</n> tâche ouverte",
+			"openTasks_other": "<n>{{count}}</n> tâches ouvertes"
+		},
+		"move": {
+			"label": "Déplacer vers un groupe",
+			"failed": "Impossible de déplacer le projet",
+			"forbidden": "Vous devez pouvoir attribuer tous les rôles de ce projet et créer des projets dans le groupe.",
+			"notAllowed": "Vous ne pouvez pas déplacer ce projet. Il faut pouvoir le modifier et attribuer ses rôles."
+		}
 	}
 }

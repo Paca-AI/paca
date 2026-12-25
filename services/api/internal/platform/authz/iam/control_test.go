@@ -59,3 +59,50 @@ func TestControls(t *testing.T) {
 		})
 	}
 }
+
+func TestAuthorizeAll(t *testing.T) {
+	proj, other := uuid.NewString(), uuid.NewString()
+	caller := User(uuid.NewString())
+	every := "project/" + proj + "/role/*"
+	assign := []string{string(ActionRolesAssign)}
+	one := []string{"project/" + proj + "/role/" + uuid.NewString()}
+	cond := Conditions{"StringEquals": {"principal.id": {caller.ID}}}
+
+	cases := []struct {
+		name string
+		held []Grant
+		want bool
+	}{
+		{"no roles", nil, false},
+		{"everything", []Grant{grantOf("", allowStmt([]string{"*"}, []string{"*"}, nil))}, true},
+		{"every project", []Grant{grantOf("", allowStmt([]string{"*"}, []string{"project", "project/*"}, nil))}, true},
+		{"project role on the whole project", []Grant{grantOf(proj, allowStmt([]string{"*"}, []string{"project/" + proj + "/*"}, nil))}, true},
+		{"every role of the project", []Grant{grantOf(proj, allowStmt(assign, []string{every}, nil))}, true},
+		{"one role only", []Grant{grantOf(proj, allowStmt(assign, one, nil))}, false},
+		{"another action", []Grant{grantOf(proj, allowStmt([]string{"roles:write"}, []string{every}, nil))}, false},
+		{"workspace roles only", []Grant{grantOf("", allowStmt(assign, []string{"role/*"}, nil))}, false},
+		{"conditional", []Grant{grantOf(proj, allowStmt(assign, []string{every}, cond))}, false},
+		{"one role denied", []Grant{grantOf(proj, allowStmt(assign, []string{every}, nil), denyStmt(assign, one, nil))}, false},
+		{"one role denied on a condition", []Grant{grantOf(proj, allowStmt(assign, []string{every}, nil), denyStmt(assign, one, cond))}, false},
+		{"held in another project", []Grant{grantOf(other, allowStmt([]string{"*"}, []string{"*"}, nil))}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{grants: map[string][]Grant{caller.ID: tc.held}}
+			a := NewAuthorizer(store, NewRegistry(), NewAttributeSchema())
+			got, err := a.AuthorizeAll(context.Background(), caller, ActionRolesAssign, every)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Fatalf("AuthorizeAll = %v, want %v", got, tc.want)
+			}
+		})
+	}
+
+	store := &fakeStore{grants: map[string][]Grant{"": {grantOf("", allowStmt([]string{"*"}, []string{"*"}, nil))}}}
+	a := NewAuthorizer(store, NewRegistry(), NewAttributeSchema())
+	if got, err := a.AuthorizeAll(context.Background(), Principal{}, ActionRolesAssign, every); got || err != nil {
+		t.Fatalf("without a caller: %v, %v; want refused", got, err)
+	}
+}

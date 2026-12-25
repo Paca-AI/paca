@@ -52,6 +52,7 @@ import (
 	filesvc "github.com/Paca-AI/api/internal/service/file"
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
+	projectgroupsvc "github.com/Paca-AI/api/internal/service/projectgroup"
 	rolesvc "github.com/Paca-AI/api/internal/service/role"
 	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
 	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
@@ -62,6 +63,12 @@ import (
 	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/router"
 )
+
+// noProjectCache stands in for the project cache, which this environment does
+// not have.
+type noProjectCache struct{}
+
+func (noProjectCache) InvalidateProjects(context.Context, ...uuid.UUID) {}
 
 // noopMemberCacheInvalidator satisfies agentsvc's projectMemberWriter
 // dependency without wiring a real members cache into the e2e harness — the
@@ -327,7 +334,11 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			handler.WithProjectJevConfigService(projectService, nil),
 			handler.WithProjectJevHTTPClient(&http.Client{Timeout: 10 * time.Second}),
 			handler.WithProjectStatsServices(taskService, userService),
+			handler.WithProjectOpenTaskCounts(taskRepo),
+			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
 			handler.WithProjectsScoper(authorizer)),
+		ProjectGroup: handler.NewProjectGroupHandler(
+			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), noProjectCache{}, activitysvc.Discard), authorizer),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskAssignedProjectService(projectService),
 			// As in bootstrap/app.go: without it task lists would not be narrowed

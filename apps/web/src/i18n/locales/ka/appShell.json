@@ -40,7 +40,9 @@
 		"yourProjects": "თქვენი პროექტები",
 		"noProjectsYet": "პროექტები ჯერ არ არის",
 		"newProject": "ახალი პროექტი",
-		"loadingMore": "იტვირთება კიდევ…"
+		"loadingMore": "იტვირთება კიდევ…",
+		"starred": "რჩეულები",
+		"recent": "ბოლოს გახსნილი"
 	},
 	"interactions": {
 		"title": "ინტერაქციები",

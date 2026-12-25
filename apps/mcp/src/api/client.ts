@@ -13,6 +13,7 @@ import type {
 	Project,
 	ProjectActivity,
 	ProjectActivityFilters,
+	ProjectGroup,
 	Sprint,
 	SuccessEnvelope,
 	Task,
@@ -114,6 +115,10 @@ export class PacaAPIClient {
 		return this.request("POST", path, body);
 	}
 
+	private async put(path: string, body: any): Promise<any> {
+		return this.request("PUT", path, body);
+	}
+
 	private async patch(path: string, body: any): Promise<any> {
 		return this.request("PATCH", path, body);
 	}
@@ -194,6 +199,22 @@ export class PacaAPIClient {
 
 	async deleteProject(projectId: string): Promise<void> {
 		await this.delete(`/api/v1/projects/${projectId}`);
+	}
+
+	/** Every project group the caller can see, ordered by name (not paged). */
+	async listProjectGroups(): Promise<ProjectGroup[]> {
+		const response = await this.get("/api/v1/project-groups");
+		return response.items ?? [];
+	}
+
+	/** Moves a project into a group; null removes it from its group. */
+	async moveProjectToGroup(
+		projectId: string,
+		projectGroupId: string | null,
+	): Promise<Project> {
+		return this.put(`/api/v1/projects/${projectId}/group`, {
+			project_group_id: projectGroupId,
+		});
 	}
 
 	/** One page of the project's activity log, newest first. */

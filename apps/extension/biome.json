@@ -7,7 +7,13 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**/src/**/*", "**/*.ts", "**/index.html", "!**/dist"]
+		"includes": [
+			"**/src/**/*",
+			"**/*.ts",
+			"test/*.mjs",
+			"**/index.html",
+			"!**/dist"
+		]
 	},
 	"formatter": {
 		"enabled": true,

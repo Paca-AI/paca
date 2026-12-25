@@ -440,6 +440,7 @@
 			"generating": "Generando…",
 			"generateFailed": "No se pudo generar el token. Inténtalo de nuevo.",
 			"tokenWarning": "Cópialo ahora — no volverá a mostrarse.",
+			"powershellHint": "En PowerShell en Windows, ejecuta esto en su lugar:",
 			"claudeSetupTokenHint": "Claude Code también necesita su propio inicio de sesión único — ejecuta esto antes de iniciar el puente de abajo, o el puente no tendrá con qué autenticarse:",
 			"claudeOauthExportHint": "Este comando solo muestra el token — cópialo y expórtalo para que el puente pueda usarlo realmente:",
 			"localAuthExportHint": "{{provider}} también necesita su propia autenticación local antes de que se inicie el puente, o no tendrá con qué autenticarse:",
@@ -3356,5 +3357,54 @@
 		"comment": "Para comentar necesitas ser miembro del proyecto. Tu rol en el espacio de trabajo te permite ver el proyecto, pero un rol de todo el espacio de trabajo, incluido el acceso completo del superadministrador, no te hace miembro.",
 		"openTeam": "Añádete en la página Equipo",
 		"askAdmin": "Pide a un administrador del proyecto que te añada."
+	},
+	"projectGroups": {
+		"title": "Proyectos",
+		"subtitle": "Todos los proyectos a los que tienes acceso",
+		"newGroup": "Nuevo grupo",
+		"newProject": "Nuevo proyecto",
+		"starred": "Destacados",
+		"allProjects": "Todos los proyectos",
+		"noGroup": "Sin grupo",
+		"loadError": "No se pudieron cargar los proyectos.",
+		"retry": "Reintentar",
+		"empty": "Aún no hay proyectos",
+		"emptyHintCreate": "Crea tu primer proyecto para empezar.",
+		"emptyHintAsk": "Los proyectos aparecerán aquí cuando alguien te añada a ellos.",
+		"emptyGroup": "En este grupo no hay ningún proyecto que puedas abrir.",
+		"emptyGroupHint": "Aún no hay proyectos en este grupo. Crea uno o mueve aquí un proyecto desde su menú.",
+		"groupActions": "Acciones del grupo {{name}}",
+		"rename": "Cambiar nombre",
+		"delete": "Eliminar",
+		"cancel": "Cancelar",
+		"nameLabel": "Nombre del grupo",
+		"namePlaceholder": "p. ej., Aplicaciones móviles",
+		"createDialog": {
+			"title": "Nuevo grupo de proyectos",
+			"description": "Mantén juntos los proyectos relacionados, por ejemplo los de un cliente o un producto.",
+			"submit": "Crear grupo"
+		},
+		"renameDialog": {
+			"title": "Cambiar el nombre del grupo de proyectos",
+			"description": "Todos los que ven el grupo verán el nuevo nombre.",
+			"submit": "Cambiar nombre"
+		},
+		"deleteDialog": {
+			"title": "¿Eliminar el grupo de proyectos?",
+			"description": "Se eliminará «{{name}}». Sus proyectos se conservan y solo pierden el grupo, incluidos los que no puedes ver.",
+			"submit": "Eliminar grupo"
+		},
+		"card": {
+			"star": "Destacar {{name}}",
+			"moreActions": "Más acciones para {{name}}",
+			"openTasks_one": "<n>{{count}}</n> tarea abierta",
+			"openTasks_other": "<n>{{count}}</n> tareas abiertas"
+		},
+		"move": {
+			"label": "Mover a un grupo",
+			"failed": "No se pudo mover el proyecto",
+			"forbidden": "Necesitas permiso para asignar todos los roles de este proyecto y para crear proyectos en el grupo.",
+			"notAllowed": "No puedes mover este proyecto. Hace falta permiso para editarlo y para asignar sus roles."
+		}
 	}
 }

@@ -1,6 +1,7 @@
 import {
 	Bot,
 	FolderKanban,
+	Folders,
 	GitBranch,
 	KeyRound,
 	type LucideIcon,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 
 import type { PluginKnownPermission } from "@/lib/plugin-api";
+import { CREATE_PROJECTS_IN_GROUPS } from "@/lib/policy";
 
 export { toPluginKnownPermissions } from "@/lib/plugin-api";
 export type KnownPermission = PluginKnownPermission;
@@ -88,6 +90,25 @@ export const KNOWN_PERMISSIONS = [
 		labelKey: "globalRoles.permissions.projectsDelete.label",
 		descriptionKey: "globalRoles.permissions.projectsDelete.description",
 		domain: "projects",
+	},
+	{
+		key: "project_groups:read",
+		labelKey: "globalRoles.permissions.projectGroupsRead.label",
+		descriptionKey: "globalRoles.permissions.projectGroupsRead.description",
+		domain: "project_groups",
+	},
+	{
+		key: "project_groups:write",
+		labelKey: "globalRoles.permissions.projectGroupsWrite.label",
+		descriptionKey: "globalRoles.permissions.projectGroupsWrite.description",
+		domain: "project_groups",
+	},
+	{
+		key: CREATE_PROJECTS_IN_GROUPS,
+		labelKey: "globalRoles.permissions.projectGroupsCreateProjects.label",
+		descriptionKey:
+			"globalRoles.permissions.projectGroupsCreateProjects.description",
+		domain: "project_groups",
 	},
 	{
 		key: "agents:read",
@@ -196,6 +217,11 @@ export const PERMISSION_GROUPS = [
 		domain: "projects",
 		labelKey: "globalRoles.permissionGroups.projects",
 		Icon: FolderKanban,
+	},
+	{
+		domain: "project_groups",
+		labelKey: "globalRoles.permissionGroups.projectGroups",
+		Icon: Folders,
 	},
 	{
 		domain: "initiatives",

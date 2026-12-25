@@ -212,8 +212,13 @@
 				"nameInvalid": "Tên dự án trống hoặc không hợp lệ.",
 				"prefixTaken": "Tiền tố này đã được một dự án khác sử dụng.",
 				"prefixInvalid": "Tiền tố phải gồm 1–10 chữ in hoa/chữ số (vd: PACA).",
-				"generic": "Đã xảy ra lỗi. Vui lòng thử lại."
-			}
+				"generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
+				"groupNotFound": "Nhóm này không còn tồn tại. Hãy chọn nhóm khác."
+			},
+			"groupLabel": "Nhóm dự án",
+			"noGroup": "Không có nhóm",
+			"chooseGroup": "Chọn nhóm",
+			"groupRequired": "Bạn chỉ có thể tạo dự án trong một nhóm."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Một plugin cần được cập nhật",

@@ -42,6 +42,8 @@ spec:
               value: {{ .Values.api.plugins.store | default "local" | quote }}
             - name: SITE_ADDRESS
               value: {{ include "paca.gatewaySiteAddress" . | quote }}
+            - name: TRUSTED_PROXIES
+              value: {{ .Values.gateway.trustedProxies | default "" | quote }}
             - name: API_UPSTREAM
               value: "{{ include "paca.fullname" . }}-api:8080"
             - name: REALTIME_UPSTREAM

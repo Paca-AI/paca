@@ -73,6 +73,14 @@ func (s *stubProjectSvc) ListAccessible(ctx context.Context, userID uuid.UUID, p
 	return nil, 0, nil
 }
 
+func (s *stubProjectSvc) ListByGroup(context.Context, *uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+	return nil, 0, nil
+}
+
+func (s *stubProjectSvc) MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*projectdom.Project, error) {
+	return &projectdom.Project{ID: id, ProjectGroupID: groupID}, ctx.Err()
+}
+
 func (s *stubProjectSvc) GetByID(ctx context.Context, id uuid.UUID) (*projectdom.Project, error) {
 	s.getByIDCalls++
 	if s.getByID != nil {
@@ -415,5 +423,47 @@ func TestCachedProject_UpdateJevConfig_IsWiredByName(t *testing.T) {
 	notWired := projectsvc.NewCachedService(nil, newCacheStore(t), projectTTL, discardLogger())
 	if _, err := notWired.UpdateJevConfig(context.Background(), uuid.New(), nil, nil, nil); !errors.Is(err, projectsvc.ErrJevConfigUnsupported) {
 		t.Errorf("expected ErrJevConfigUnsupported against an unwired service, got %v", err)
+	}
+}
+
+// Moving a project, and deleting the group it is in, both change the cached
+// entity.
+func TestCachedProject_GroupChangesInvalidateGetByID(t *testing.T) {
+	ctx := context.Background()
+	for name, change := range map[string]func(*projectsvc.CachedService, uuid.UUID) error{
+		"move": func(svc *projectsvc.CachedService, id uuid.UUID) error {
+			_, err := svc.MoveToGroup(ctx, id, nil)
+			return err
+		},
+		"move whose result cannot be read": func(svc *projectsvc.CachedService, id uuid.UUID) error {
+			cancelled, cancel := context.WithCancel(ctx)
+			cancel()
+			if _, err := svc.MoveToGroup(cancelled, id, nil); err == nil {
+				return errors.New("the stub answered a cancelled request")
+			}
+			return nil
+		},
+		"group deleted": func(svc *projectsvc.CachedService, id uuid.UUID) error {
+			svc.InvalidateProjects(ctx, uuid.New(), id)
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			projectID := uuid.New()
+			stub := &stubProjectSvc{}
+			svc := projectsvc.NewCachedService(stub, newCacheStore(t), projectTTL, discardLogger())
+			if _, err := svc.GetByID(ctx, projectID); err != nil {
+				t.Fatal(err)
+			}
+			if err := change(svc, projectID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.GetByID(ctx, projectID); err != nil {
+				t.Fatal(err)
+			}
+			if stub.getByIDCalls != 2 {
+				t.Fatalf("expected 2 stub calls, got %d", stub.getByIDCalls)
+			}
+		})
 	}
 }

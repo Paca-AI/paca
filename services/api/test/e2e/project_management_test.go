@@ -160,6 +160,27 @@ func TestE2EProjectManagement_AdminProjectCRUD(t *testing.T) {
 		}
 	})
 
+	t.Run("clear_description", func(t *testing.T) {
+		patch := func(fields map[string]any) string {
+			req := mustRequest(env.ctx, t, http.MethodPatch, env.base+"/api/v1/projects/"+projID, jsonBody(t, fields))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+token)
+			resp := mustDo(t, client, req)
+			defer func() { _ = resp.Body.Close() }()
+			assertStatus(t, resp, http.StatusOK)
+			var env2 envelope
+			decodeJSON(t, resp, &env2)
+			description, _ := assertDataMap(t, env2)["description"].(string)
+			return description
+		}
+		if got := patch(map[string]any{"name": "My E2E Project Updated"}); got != "updated description" {
+			t.Errorf("an omitted description should be unchanged, got %q", got)
+		}
+		if got := patch(map[string]any{"description": ""}); got != "" {
+			t.Errorf("an empty description should clear it, got %q", got)
+		}
+	})
+
 	t.Run("delete_project", func(t *testing.T) {
 		req := mustRequest(env.ctx, t, http.MethodDelete,
 			env.base+"/api/v1/projects/"+projID, nil)

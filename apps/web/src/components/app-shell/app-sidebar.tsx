@@ -109,6 +109,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useBranding } from "@/hooks/use-branding";
+import { useCanCreateProject } from "@/hooks/use-can-create-project";
 import { useHiddenPages } from "@/hooks/use-hidden-pages";
 import { useInteractionPageAccess } from "@/hooks/use-interaction-page-access";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -152,9 +153,12 @@ import { ExtensionPoint } from "@/lib/plugins/extension-point";
 import { resolvePluginIcon } from "@/lib/plugins/icon-resolver";
 import { usePluginRegistry } from "@/lib/plugins/registry";
 import {
+	type Project,
 	projectQueryOptions,
+	projectShortlistQueryOptions,
 	projectsInfiniteQueryOptions,
 } from "@/lib/project-api";
+import { projectGroupsQueryOptions } from "@/lib/project-group-api";
 import { projectAvatar } from "@/lib/provider-logos";
 import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
 import { cn } from "@/lib/utils";
@@ -1258,23 +1262,48 @@ function ProjectSwitcher({
 }) {
 	const { t } = useTranslation("appShell");
 	const [open, setOpen] = useState(false);
-	const {
-		data: projectsData,
-		fetchNextPage,
-		hasNextPage,
-		isFetchingNextPage,
-	} = useInfiniteQuery(projectsInfiniteQueryOptions());
 	const { data: currentProject } = useQuery({
 		...projectQueryOptions(currentProjectId ?? ""),
 		enabled: !!currentProjectId,
 	});
 
+	const { data: groups, isPending: groupsPending } = useQuery(
+		projectGroupsQueryOptions,
+	);
+	const { data: shortlist, isPending: shortlistPending } = useQuery(
+		projectShortlistQueryOptions,
+	);
+	// Once there are groups, the switcher is a shortlist and the Projects page
+	// has the rest. Without groups, or with nothing to put on the shortlist, it
+	// lists every project.
+	const isShortlist =
+		!!groups?.length &&
+		!!shortlist &&
+		shortlist.starred.length + shortlist.recent.length > 0;
+	const {
+		data: projectsData,
+		isPending: projectsPending,
+		fetchNextPage,
+		hasNextPage,
+		isFetchingNextPage,
+	} = useInfiniteQuery({
+		...projectsInfiniteQueryOptions(),
+		enabled: !groupsPending && !shortlistPending && !isShortlist,
+	});
 	const projects = useMemo(
 		() => projectsData?.pages.flatMap((p) => p.items) ?? [],
 		[projectsData],
 	);
+	const isLoading =
+		groupsPending || shortlistPending || (!isShortlist && projectsPending);
+	const sections = isShortlist
+		? [
+				{ label: t("projectSwitcher.starred"), items: shortlist.starred },
+				{ label: t("projectSwitcher.recent"), items: shortlist.recent },
+			].filter((section) => section.items.length > 0)
+		: [{ label: t("projectSwitcher.yourProjects"), items: projects }];
 	const handleProjectsScroll = createLoadMoreScrollHandler({
-		hasMore: !!hasNextPage,
+		hasMore: !isShortlist && !!hasNextPage,
 		isLoadingMore: isFetchingNextPage,
 		onLoadMore: () => void fetchNextPage(),
 	});
@@ -1319,6 +1348,37 @@ function ProjectSwitcher({
 			</span>
 		</>
 	);
+	const projectItem = (p: Project) => {
+		const groupName = groups?.find((g) => g.id === p.project_group_id)?.name;
+		return (
+			<DropdownMenuItem
+				key={p.id}
+				// text-popover-foreground beats the global link colour.
+				className="gap-2 p-2 text-popover-foreground"
+				render={<Link to="/projects/$projectId" params={{ projectId: p.id }} />}
+			>
+				<div className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-xs border">
+					<EntityAvatar
+						{...projectAvatar(p)}
+						size="xs"
+						shape="inherit"
+						className="after:hidden **:data-[slot=avatar-fallback]:bg-transparent **:data-[slot=avatar-fallback]:text-foreground"
+					/>
+				</div>
+				<div className="min-w-0">
+					<p className="line-clamp-2 break-words">{p.name}</p>
+					{groupName && (
+						<p className="truncate text-xs text-muted-foreground">
+							{groupName}
+						</p>
+					)}
+				</div>
+				{p.id === currentProjectId && (
+					<span className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" />
+				)}
+			</DropdownMenuItem>
+		);
+	};
 	// sidebar-10's team switcher is only as wide as its content.
 	const buttonClassName = "w-fit max-w-full";
 
@@ -1343,44 +1403,28 @@ function ProjectSwitcher({
 			</SidebarMenuButton>
 			<DropdownMenuContent
 				align="start"
-				className="w-64"
+				className="w-72"
 				onScroll={handleProjectsScroll}
 			>
-				<DropdownMenuGroup>
-					<DropdownMenuLabel>
-						{t("projectSwitcher.yourProjects")}
-					</DropdownMenuLabel>
-					{projects.map((p) => (
-						<DropdownMenuItem
-							key={p.id}
-							// text-popover-foreground beats the global link colour.
-							className="gap-2 p-2 text-popover-foreground"
-							render={
-								<Link to="/projects/$projectId" params={{ projectId: p.id }} />
-							}
-						>
-							<div className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-xs border">
-								<EntityAvatar
-									{...projectAvatar(p)}
-									size="xs"
-									shape="inherit"
-									className="after:hidden **:data-[slot=avatar-fallback]:bg-transparent **:data-[slot=avatar-fallback]:text-foreground"
-								/>
-							</div>
-							<span className="truncate">{p.name}</span>
-							{p.id === currentProjectId && (
-								<span className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" />
-							)}
-						</DropdownMenuItem>
-					))}
-					{isFetchingNextPage ? (
-						<div className="flex items-center justify-center gap-1.5 py-2 text-xs text-muted-foreground">
-							<Spinner aria-hidden="true" className="size-3" />
-							{t("projectSwitcher.loadingMore")}
-						</div>
-					) : null}
-				</DropdownMenuGroup>
-				{projects.length === 0 && (
+				{isLoading ? (
+					<div className="flex justify-center py-4 text-muted-foreground">
+						<Spinner className="size-4" />
+					</div>
+				) : (
+					sections.map(({ label: name, items }) => (
+						<DropdownMenuGroup key={name}>
+							<DropdownMenuLabel>{name}</DropdownMenuLabel>
+							{items.map(projectItem)}
+						</DropdownMenuGroup>
+					))
+				)}
+				{!isLoading && !isShortlist && isFetchingNextPage ? (
+					<div className="flex items-center justify-center gap-1.5 py-2 text-xs text-muted-foreground">
+						<Spinner aria-hidden="true" className="size-3" />
+						{t("projectSwitcher.loadingMore")}
+					</div>
+				) : null}
+				{!isLoading && !isShortlist && projects.length === 0 && (
 					<div className="flex flex-col items-center gap-1 px-3 py-4">
 						<div className="flex size-8 items-center justify-center rounded-md bg-muted">
 							<FolderKanban className="size-4 text-muted-foreground" />
@@ -1390,9 +1434,25 @@ function ProjectSwitcher({
 						</p>
 					</div>
 				)}
-				{canCreate ? (
+				{isShortlist && (
 					<>
 						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							className="gap-2 p-2 text-popover-foreground"
+							render={<Link to="/projects" />}
+						>
+							<div className="flex size-6 shrink-0 items-center justify-center rounded-md border bg-background">
+								<FolderKanban className="size-4" />
+							</div>
+							<span className="font-medium text-muted-foreground">
+								{t("nav.allProjects")}
+							</span>
+						</DropdownMenuItem>
+					</>
+				)}
+				{canCreate ? (
+					<>
+						{!isShortlist && <DropdownMenuSeparator />}
 						<DropdownMenuItem
 							className="gap-2 p-2 text-popover-foreground"
 							render={<Link to="/home" />}
@@ -1506,7 +1566,7 @@ function ProjectNav() {
 					<SidebarMenuItem>
 						<SidebarMenuButton
 							tooltip={t("nav.allProjects")}
-							render={<Link to="/home" />}
+							render={<Link to="/projects" />}
 							className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60 transition-all"
 						>
 							<ArrowLeft className="size-4" />
@@ -2406,7 +2466,7 @@ export function AppSidebar() {
 		hasPermission("settings.sso:write") ||
 		hasPermission("settings.security:write");
 
-	const canCreateProject = hasPermission("projects:create");
+	const canCreateProject = useCanCreateProject();
 
 	// A plugin admin nav item is only listed for callers who hold its
 	// declared `requiredPermission` (the same fallback as AdminPluginPage:
@@ -2476,6 +2536,11 @@ export function AppSidebar() {
 								<SidebarGroupContent>
 									<SidebarMenu>
 										<NavItem to="/home" icon={Home} label={t("nav.home")} />
+										<NavItem
+											to="/projects"
+											icon={FolderKanban}
+											label={t("projectSwitcher.projects")}
+										/>
 										<NavItem
 											to="/my-work"
 											icon={ListChecks}

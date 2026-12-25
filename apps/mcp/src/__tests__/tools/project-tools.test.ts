@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../utils/index.js", () => ({
 	formatProject: vi.fn((p: any) => `project:${p.id}`),
 	formatList: vi.fn((items: any[], fn: any) => items.map(fn).join("---")),
+	formatProjectGroup: vi.fn((g: any) => `group:${g.id}`),
 }));
 
 import {
@@ -28,6 +29,8 @@ function makeClient(overrides: Record<string, any> = {}) {
 		createProject: vi.fn().mockResolvedValue(proj),
 		updateProject: vi.fn().mockResolvedValue({ ...proj, name: "Beta" }),
 		deleteProject: vi.fn().mockResolvedValue(undefined),
+		listProjectGroups: vi.fn().mockResolvedValue([{ id: "g1" }]),
+		moveProjectToGroup: vi.fn().mockResolvedValue(proj),
 		...overrides,
 	} as any;
 }
@@ -37,8 +40,8 @@ function makeClient(overrides: Record<string, any> = {}) {
 // ---------------------------------------------------------------------------
 
 describe("getProjectTools", () => {
-	it("returns exactly 5 tools", () => {
-		expect(getProjectTools()).toHaveLength(5);
+	it("returns exactly 7 tools", () => {
+		expect(getProjectTools()).toHaveLength(7);
 	});
 
 	it("includes list_projects, get_project, create_project, update_project, delete_project", () => {
@@ -48,6 +51,12 @@ describe("getProjectTools", () => {
 		expect(names).toContain("create_project");
 		expect(names).toContain("update_project");
 		expect(names).toContain("delete_project");
+	});
+
+	it("includes list_project_groups and move_project_to_group", () => {
+		const names = getProjectTools().map((t) => t.name);
+		expect(names).toContain("list_project_groups");
+		expect(names).toContain("move_project_to_group");
 	});
 });
 
@@ -128,6 +137,19 @@ describe("handleProjectTool – create_project", () => {
 		});
 	});
 
+	it("passes project_group_id to client.createProject", async () => {
+		const client = makeClient();
+		await handleProjectTool(
+			"create_project",
+			{ name: "Alpha", project_group_id: "g1" },
+			client,
+		);
+		expect(client.createProject).toHaveBeenCalledWith({
+			name: "Alpha",
+			project_group_id: "g1",
+		});
+	});
+
 	it("includes 'created successfully' in the response", async () => {
 		const result = await handleProjectTool(
 			"create_project",
@@ -190,6 +212,40 @@ describe("handleProjectTool – delete_project", () => {
 			makeClient(),
 		);
 		expect(result.content[0].text).toContain("deleted successfully");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleProjectTool – project groups
+// ---------------------------------------------------------------------------
+
+describe("handleProjectTool – list_project_groups", () => {
+	it("calls client.listProjectGroups and returns formatted text", async () => {
+		const client = makeClient();
+		const result = await handleProjectTool("list_project_groups", {}, client);
+		expect(client.listProjectGroups).toHaveBeenCalledTimes(1);
+		expect(result.content[0].text).toContain("group:g1");
+	});
+});
+
+describe("handleProjectTool – move_project_to_group", () => {
+	it.each(["g1", null])("passes the group id %s to the client", async (id) => {
+		const client = makeClient();
+		const result = await handleProjectTool(
+			"move_project_to_group",
+			{ projectId: "p1", project_group_id: id },
+			client,
+		);
+		expect(client.moveProjectToGroup).toHaveBeenCalledWith("p1", id);
+		expect(result.content[0].text).toContain("moved successfully");
+	});
+
+	it("throws instead of removing the group when project_group_id is missing", async () => {
+		const client = makeClient();
+		await expect(
+			handleProjectTool("move_project_to_group", { projectId: "p1" }, client),
+		).rejects.toThrow();
+		expect(client.moveProjectToGroup).not.toHaveBeenCalled();
 	});
 });
 

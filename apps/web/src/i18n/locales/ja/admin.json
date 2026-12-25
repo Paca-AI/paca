@@ -346,6 +346,18 @@
 			"initiativesWrite": {
 				"label": "イニシアチブの管理",
 				"description": "イニシアチブの作成・編集・削除と作業のリンク"
+			},
+			"projectGroupsRead": {
+				"label": "プロジェクトグループの閲覧",
+				"description": "開けるプロジェクトがないものも含め、すべてのプロジェクトグループを閲覧します"
+			},
+			"projectGroupsWrite": {
+				"label": "プロジェクトグループの管理",
+				"description": "プロジェクトグループの作成・名前の変更・削除"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "グループ内でのプロジェクトの作成",
+				"description": "任意のプロジェクトグループでのプロジェクトの作成と、グループへのプロジェクトの移動"
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +369,8 @@
 			"settings": "設定",
 			"serviceAccounts": "サービスアカウント",
 			"git": "Git",
-			"initiatives": "イニシアチブ"
+			"initiatives": "イニシアチブ",
+			"projectGroups": "プロジェクトグループ"
 		},
 		"defaultDialog": {
 			"title": "既定のロールを設定",

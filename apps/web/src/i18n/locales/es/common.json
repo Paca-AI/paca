@@ -15,6 +15,7 @@
 			"added": "{{subject}}: añadido correctamente",
 			"deleted": "{{subject}}: eliminado correctamente",
 			"renamed": "{{subject}}: renombrado correctamente",
+			"moved": "{{subject}}: movido correctamente",
 			"removed": "{{subject}}: quitado correctamente",
 			"started": "{{subject}}: iniciado correctamente",
 			"stopped": "{{subject}}: detenido correctamente",
@@ -78,7 +79,8 @@
 				"memberRoles": "Roles del miembro",
 				"memberDescription": "Descripción del miembro",
 				"generic": "Elemento",
-				"initiative": "Iniciativa"
+				"initiative": "Iniciativa",
+				"projectGroup": "Grupo de proyectos"
 			}
 		},
 		"copyFailed": "No se pudo copiar al portapapeles",

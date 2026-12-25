@@ -440,6 +440,7 @@
 			"generating": "Generating…",
 			"generateFailed": "Couldn't generate a token. Please try again.",
 			"tokenWarning": "Copy this now — it won't be shown again.",
+			"powershellHint": "In PowerShell on Windows, run this instead:",
 			"claudeSetupTokenHint": "Claude Code also needs its own one-time sign-in — run this before starting the bridge below, or the bridge won't have anything to authenticate with:",
 			"claudeOauthExportHint": "This only prints the token — copy it and export it so the bridge can actually use it:",
 			"localAuthExportHint": "{{provider}} also needs its own local auth before the bridge starts, or it won't have anything to authenticate with:",
@@ -3355,5 +3356,54 @@
 		"comment": "Commenting needs a project membership. Your workspace role lets you see the project, but a workspace-wide role, including the super admin's full access, doesn't make you a member.",
 		"openTeam": "Add yourself on the Team page",
 		"askAdmin": "Ask a project admin to add you to the project."
+	},
+	"projectGroups": {
+		"title": "Projects",
+		"subtitle": "All projects you have access to",
+		"newGroup": "New group",
+		"newProject": "New project",
+		"starred": "Starred",
+		"allProjects": "All projects",
+		"noGroup": "No group",
+		"loadError": "Could not load the projects.",
+		"retry": "Retry",
+		"empty": "No projects yet",
+		"emptyHintCreate": "Create your first project to get started.",
+		"emptyHintAsk": "Projects appear here once someone adds you to them.",
+		"emptyGroup": "There is no project in this group that you can open.",
+		"emptyGroupHint": "No projects in this group yet. Create one, or move a project here from its menu.",
+		"groupActions": "Actions for group {{name}}",
+		"rename": "Rename",
+		"delete": "Delete",
+		"cancel": "Cancel",
+		"nameLabel": "Group name",
+		"namePlaceholder": "e.g. Mobile apps",
+		"createDialog": {
+			"title": "New project group",
+			"description": "Keep related projects together, for example those of one client or one product.",
+			"submit": "Create group"
+		},
+		"renameDialog": {
+			"title": "Rename project group",
+			"description": "Everyone who sees the group will see the new name.",
+			"submit": "Rename"
+		},
+		"deleteDialog": {
+			"title": "Delete project group?",
+			"description": "\"{{name}}\" will be deleted. Its projects stay and only lose the group, including any you cannot see.",
+			"submit": "Delete group"
+		},
+		"card": {
+			"star": "Star {{name}}",
+			"moreActions": "More actions for {{name}}",
+			"openTasks_one": "<n>{{count}}</n> open task",
+			"openTasks_other": "<n>{{count}}</n> open tasks"
+		},
+		"move": {
+			"label": "Move to group",
+			"failed": "Could not move the project",
+			"forbidden": "You need the right to assign every role in this project, and to create projects in the group.",
+			"notAllowed": "You can't move this project. That takes the right to edit it and to assign its roles."
+		}
 	}
 }

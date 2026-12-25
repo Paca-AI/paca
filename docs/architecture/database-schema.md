@@ -31,6 +31,8 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000066_unified_accounts.sql` | Introduces `accounts` (one row per user, agent or service account) as the single home for identity, name, avatar and soft-delete; `users` and `agents` become extension tables keyed by the account id; `role_attachments`, `project_members`, `api_keys` and the audit columns reference `accounts`; the duplicated and legacy columns are dropped. See [Accounts model](#accounts-model). |
 | `000096_documentation_in_files.sql` | One folder tree for Documentation and Files: documentation folders move into `file_folders` (same ids) under a locked per-project `documentation` system folder (`file_folders` gains `position`, `area`, `created_by_member`); `doc_folders` becomes an updatable view over that subtree; `documents.trashed_at` for restorable deletions; `file_items` gains documents (`<title>.md`, `text/markdown`) and `area`; deleting a documentation folder trashes its subtree. See `docs/product/unified-documentation-files.md`. |
 | `000108_add_initiatives.sql` | Adds `initiatives`, `initiative_projects` and `initiative_tasks` (workspace-level outcomes linking work in several projects) and grants `ADMIN` the `initiatives:*` actions. See [initiatives](initiatives.md). |
+| `000116_project_groups.sql` | Adds `project_groups` and `projects.project_group_id` (a project is in at most one group). Grants `ADMIN` every action on project groups. See [project groups](project-groups.md). |
+| `000117_project_shortlist.sql` | Adds `project_shortlist`: the projects each account starred, and when it last opened one. |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -160,8 +162,34 @@ Table projects {
   description text [not null, default: '']
   task_id_prefix varchar [not null, default: '', note: 'Short uppercase alphanumeric tag prepended to task_number to form human-readable task ID, e.g. "PACA" → "PACA-1"']
   settings jsonb [not null, default: '{}', note: 'Free-form project settings. Validated keys: pages.hidden (see docs/api/http-design.md, Project settings).']
+  project_group_id uuid [null, ref: > project_groups.id, note: 'ON DELETE SET NULL: deleting a group keeps its projects.']
   created_by uuid [ref: > accounts.id]
   created_at timestamp
+
+  indexes {
+    project_group_id [note: 'Partial: WHERE project_group_id IS NOT NULL']
+  }
+}
+
+// Workspace-level names that projects are filed under. Flat, and no access follows from them.
+Table project_groups {
+  id uuid [primary key]
+  name text [not null, note: '1 to 100 characters. Not unique.']
+  created_by uuid [null, ref: > accounts.id, note: 'ON DELETE SET NULL']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+}
+
+// One account's own shortcuts to projects. Never read for authorization.
+Table project_shortlist {
+  account_id uuid [not null, ref: > accounts.id, note: 'ON DELETE CASCADE']
+  project_id uuid [not null, ref: > projects.id, note: 'ON DELETE CASCADE']
+  starred_at timestamp [null]
+  last_opened_at timestamp [null]
+
+  indexes {
+    (account_id, project_id) [pk]
+  }
 }
 
 // LEGACY since 000064: converted into roles; no longer read for authorization.

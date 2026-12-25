@@ -212,8 +212,13 @@
 				"nameInvalid": "O nome do projeto está vazio ou é inválido.",
 				"prefixTaken": "Este prefixo já é usado por outro projeto.",
 				"prefixInvalid": "O prefixo deve ter de 1 a 10 letras maiúsculas/dígitos (ex.: PACA).",
-				"generic": "Algo deu errado. Tente novamente."
-			}
+				"generic": "Algo deu errado. Tente novamente.",
+				"groupNotFound": "Este grupo não existe mais. Escolha outro."
+			},
+			"groupLabel": "Grupo de projetos",
+			"noGroup": "Sem grupo",
+			"chooseGroup": "Escolha um grupo",
+			"groupRequired": "Você só pode criar projetos dentro de um grupo."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Um plugin precisa de atualização",

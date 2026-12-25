@@ -15,6 +15,7 @@
 			"added": "{{subject}}을(를) 추가했습니다",
 			"deleted": "{{subject}}을(를) 삭제했습니다",
 			"renamed": "{{subject}}의 이름을 변경했습니다",
+			"moved": "{{subject}}을(를) 이동했습니다",
 			"removed": "{{subject}}을(를) 제거했습니다",
 			"started": "{{subject}}을(를) 시작했습니다",
 			"stopped": "{{subject}}을(를) 중지했습니다",
@@ -78,7 +79,8 @@
 				"memberRoles": "멤버 역할",
 				"memberDescription": "멤버 설명",
 				"generic": "항목",
-				"initiative": "이니셔티브"
+				"initiative": "이니셔티브",
+				"projectGroup": "프로젝트 그룹"
 			}
 		},
 		"copyFailed": "클립보드에 복사하지 못했습니다",

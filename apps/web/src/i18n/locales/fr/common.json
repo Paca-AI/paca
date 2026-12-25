@@ -15,6 +15,7 @@
 			"added": "{{subject}} : ajout réussi",
 			"deleted": "{{subject}} : suppression réussie",
 			"renamed": "{{subject}} : renommage réussi",
+			"moved": "{{subject}} : déplacement réussi",
 			"removed": "{{subject}} : retrait réussi",
 			"started": "{{subject}} : démarrage réussi",
 			"stopped": "{{subject}} : arrêt réussi",
@@ -78,7 +79,8 @@
 				"memberRoles": "Rôles du membre",
 				"memberDescription": "Description du membre",
 				"generic": "Élément",
-				"initiative": "Initiative"
+				"initiative": "Initiative",
+				"projectGroup": "Groupe de projets"
 			}
 		},
 		"copyFailed": "Impossible de copier dans le presse-papiers",

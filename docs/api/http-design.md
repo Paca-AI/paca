@@ -164,6 +164,7 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `GET` | `/api/v1/users/me` | Access token (fresh) | Return the authenticated caller's own profile. |
 | `PATCH` | `/api/v1/users/me` | Access token (fresh) | Update mutable profile fields (`full_name`) for the caller. |
 | `GET` | `/api/v1/users/me/global-permissions` | Access token (fresh) | Return the authenticated caller's effective platform-level actions, `{"actions": [...]}`. |
+| `GET` | `/api/v1/users/me/project-shortlist` | Access token (fresh) | The caller's starred and recently opened projects. See [Project groups](#project-groups). |
 | `GET` | `/api/v1/admin/users` | Access token (fresh) + `users:read` | List users with pagination, optional `search` and `role` filters. |
 | `POST` | `/api/v1/admin/users` | Access token (fresh) + `users:write` | Create a new user account with the default role attached (the one marked `is_default`, `USER` unless changed). Sets `must_change_password = true`. A `role` in the body is rejected with `400`. Fails with `409 ROLE_NO_DEFAULT` if no role is the default. The caller must also hold, or be able to assign, the default role (`403` otherwise). |
 | `GET` | `/api/v1/admin/users/:userId` | Access token (fresh) + `users:read` | Get a user profile by ID. |
@@ -193,11 +194,18 @@ In the **Auth** column, actions joined by `+` are all required, and the action a
 | `POST` | `/api/v1/agents/conversations/:conversationId/stop`, `.../pause`, `.../messages` | Access token (fresh) + `conversations:write` on its agent | Control, or send a message to, one of the caller's global conversations. |
 | `PATCH`, `DELETE` | `/api/v1/agents/conversations/:conversationId` | Access token (fresh) + `conversations:write` on its agent | Rename or delete one of the caller's global conversations. |
 | `GET` | `/api/v1/projects/workspace-stats` | Access token (fresh) | Workspace counts: `open_task_count` and `ai_agent_count` cover the tasks and agents the caller may read in the projects they can see (an agent in several projects counts once); `team_member_count` is every user. |
-| `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. |
-| `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create` | Create a new project. An optional `settings` object is validated as on update; see [Project settings](#project-settings). |
+| `GET` | `/api/v1/projects` | Access token (fresh) | List projects visible to the caller. `sort=group` orders them by group; `include=open_task_count` adds the number of open tasks. See [Project groups](#project-groups). |
+| `POST` | `/api/v1/projects` | Access token (fresh) + `projects:create`, on the group when `project_group_id` is given | Create a new project, optionally in a group (`project_group_id`). An optional `settings` object is validated as on update; see [Project settings](#project-settings). |
 | `GET` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:read` | Get project details. |
-| `PATCH` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:write` | Update the project's `name`, `description`, `task_id_prefix` or `settings`. A `settings` object replaces the stored one as a whole. Its `pages.hidden` key is validated (`400 PROJECT_SETTINGS_INVALID`); other keys are stored as sent. See [Project settings](#project-settings). |
+| `PATCH` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:write` | Update the project's `name`, `description`, `task_id_prefix` or `settings`. Omitted fields are left unchanged; an empty `description` clears it. A `settings` object replaces the stored one as a whole. Its `pages.hidden` key is validated (`400 PROJECT_SETTINGS_INVALID`); other keys are stored as sent. See [Project settings](#project-settings). |
 | `DELETE` | `/api/v1/projects/:projectId` | Access token (fresh) + `projects:delete` | Delete a project. |
+| `PUT` | `/api/v1/projects/:projectId/group` | Access token (fresh) + `projects:write` + `roles:assign` on every role in the project + `projects:create` on the target group | Move a project into a group, or out of its group. |
+| `PUT` | `/api/v1/projects/:projectId/star` | Access token (fresh) + `projects:read` | Star or unstar a project for the caller, `{"starred": true}`. |
+| `PUT` | `/api/v1/projects/:projectId/opened` | Access token (fresh) + `projects:read` | Record that the caller opened the project. No body. |
+| `GET` | `/api/v1/project-groups` | Access token (fresh) | List the project groups visible to the caller. |
+| `POST` | `/api/v1/project-groups` | Access token (fresh) + `project_groups:write` | Create a project group. |
+| `PATCH` | `/api/v1/project-groups/:groupId` | Access token (fresh) + `project_groups:write` on the group | Rename a project group. |
+| `DELETE` | `/api/v1/project-groups/:groupId` | Access token (fresh) + `project_groups:write` on the group | Delete a project group. Its projects stay, without a group. |
 | `POST` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | Queue an export of the project: tasks, task comments and activities as CSV files, and the documentation as Markdown files, zipped together. Answers `202` with the queued export; returns `409 PROJECT_EXPORT_IN_PROGRESS` while another is queued or running. See [Project Export Contracts](#project-export-contracts). |
 | `GET` | `/api/v1/projects/:projectId/exports` | Access token (fresh) + `project:export` | List the project's exports, newest first, by page: `{items, page, page_size, total_count}` (`page` default 1, `page_size` default 20, max 100). |
 | `GET` | `/api/v1/projects/:projectId/exports/:exportId` | Access token (fresh) + `project:export` | Get one export's status and file metadata. |
@@ -615,6 +623,54 @@ Request body:
 - requires `agents:write` on the agent and `roles:assign` on `role/:roleId` for each role added or removed;
 - the only route that sets an agent's roles: `POST /api/v1/admin/agents` and `PATCH /api/v1/admin/agents/:agentId` take no role. Creating one needs the caller to hold, or be able to assign, the default role. A new global agent starts with the default role, or none when none is the default (creating an agent never fails for lack of one);
 - same body as for users. Detach everything with `{"role_ids": []}`.
+
+## Project Groups
+
+A project group is a name that projects are filed under. A project is in at most one group, and being in one gives nobody access. See [project groups](../architecture/project-groups.md).
+
+### `GET /api/v1/project-groups`
+
+Every group visible to the caller, by name. There are no pages.
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "uuid",
+        "name": "Aurora Health",
+        "project_count": 3,
+        "actions": ["project_groups:read", "project_groups:write", "projects:create"]
+      }
+    ]
+  },
+  "request_id": "..."
+}
+```
+
+- `project_count` counts only projects the caller can see.
+- `actions` lists what the caller may do with this group, any of the three above. `GET /users/me/global-permissions` cannot show a right on a single group.
+
+`POST` (201) and `PATCH` (200) take `{"name": "Aurora Health"}` and answer with one such object. The name is trimmed and must have 1 to 100 characters. Two groups may have the same name. `DELETE` answers 204.
+
+### Projects in groups
+
+- Every project carries `project_group_id`, or `null`. The name comes only from `GET /project-groups`.
+- `GET /api/v1/projects?sort=group` lists projects in groups first, by group name and then project name, and projects without a group last. The groups come in the order of `GET /project-groups`. Without `sort` the order is unchanged. Unknown values of `sort` and `include` are ignored.
+- `include=open_task_count` adds the number of tasks whose status is not in a done category. The field is left out for a project whose tasks the caller may not all read.
+
+### `PUT /api/v1/projects/:projectId/group`
+
+```json
+{ "project_group_id": "uuid" }
+```
+
+`null` takes the project out of its group. Answers with the project. Permissions are checked before the group is looked up, so someone without rights gets `403` for an unknown group too.
+
+### `GET /api/v1/users/me/project-shortlist`
+
+`{"starred": [project, ...], "recent": [project, ...]}`. `starred` is ordered by name. `recent` holds at most three other projects, last opened first. A project the caller can no longer see is left out. Accepts `include=open_task_count` like the project list.
 
 ## Project Export Contracts
 
@@ -1843,6 +1899,8 @@ The schema and HTTP contract are consistent. Before adding the next slice (proje
 | `PROJECT_NOT_FOUND` | 404 | Project with the given ID does not exist. |
 | `PROJECT_NAME_TAKEN` | 409 | A project with that name already exists. |
 | `PROJECT_NAME_INVALID` | 400 | Project name is empty or does not meet naming requirements. |
+| `PROJECT_GROUP_NOT_FOUND` | 404 | Project group with the given ID does not exist. |
+| `PROJECT_GROUP_NAME_INVALID` | 400 | Project group name is empty or longer than 100 characters. |
 | `PROJECT_SETTINGS_INVALID` | 400 | A validated key of the project `settings` has the wrong shape or value, for example an unknown or repeated page ID in `pages.hidden`. The message names the offending path. See [Project settings](#project-settings). |
 | `PROJECT_MEMBER_NOT_FOUND` | 404 | Membership record for the given user in this project does not exist. |
 | `PROJECT_MEMBER_ALREADY_ADDED` | 409 | User is already a member of the project. |

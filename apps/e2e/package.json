@@ -14,7 +14,10 @@
     "format": "biome format --write .",
     "check": "biome check --write .",
     "stack:up": "bash scripts/stack-up.sh",
-    "stack:down": "bash scripts/stack-down.sh"
+    "stack:down": "bash scripts/stack-down.sh",
+    "stack:k8s:up": "bash scripts/k8s-up.sh",
+    "stack:k8s:down": "bash scripts/k8s-down.sh",
+    "test:k8s": "playwright test --config=playwright.k8s.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.9",

@@ -13,6 +13,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	projectgroupdom "github.com/Paca-AI/api/internal/domain/projectgroup"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
 )
 
@@ -32,6 +33,7 @@ type projectRecord struct {
 	JevAPIKeySecret string     `db:"jev_api_key_secret"`
 	JevBaseURL      string     `db:"jev_base_url"`
 	JevModel        string     `db:"jev_model"`
+	ProjectGroupID  *uuid.UUID `db:"project_group_id"`
 }
 
 // projectMemberReadRow is the result of the SELECT … JOIN query.
@@ -72,8 +74,8 @@ func NewProjectRepository(db *sqlx.DB) *ProjectRepository {
 	return &ProjectRepository{db: db}
 }
 
-const projectSelectCols = `id, name, description, task_id_prefix, settings, avatar_key, avatar_thumb_key, created_by, created_at, deleted_at, jev_api_key_secret, jev_base_url, jev_model`
-const projectSelectColsQualified = `projects.id, projects.name, projects.description, projects.task_id_prefix, projects.settings, projects.avatar_key, projects.avatar_thumb_key, projects.created_by, projects.created_at, projects.deleted_at, projects.jev_api_key_secret, projects.jev_base_url, projects.jev_model`
+const projectSelectCols = `id, name, description, task_id_prefix, settings, avatar_key, avatar_thumb_key, created_by, created_at, deleted_at, jev_api_key_secret, jev_base_url, jev_model, project_group_id`
+const projectSelectColsQualified = `projects.id, projects.name, projects.description, projects.task_id_prefix, projects.settings, projects.avatar_key, projects.avatar_thumb_key, projects.created_by, projects.created_at, projects.deleted_at, projects.jev_api_key_secret, projects.jev_base_url, projects.jev_model, projects.project_group_id`
 
 // --- Projects ---------------------------------------------------------------
 
@@ -89,15 +91,8 @@ func (r *ProjectRepository) List(ctx context.Context, offset, limit int) ([]*pro
 		return nil, 0, fmt.Errorf("project repo: list: %w", err)
 	}
 
-	projects := make([]*projectdom.Project, 0, len(records))
-	for i := range records {
-		p, err := toProjectEntity(&records[i])
-		if err != nil {
-			return nil, 0, err
-		}
-		projects = append(projects, p)
-	}
-	return projects, total, nil
+	projects, err := toProjectEntities(records)
+	return projects, total, err
 }
 
 // ListAccessible returns the projects that the given user is an active member of.
@@ -119,15 +114,43 @@ func (r *ProjectRepository) ListAccessible(ctx context.Context, accountID uuid.U
 		return nil, 0, fmt.Errorf("project repo: list accessible: %w", err)
 	}
 
-	projects := make([]*projectdom.Project, 0, len(records))
-	for i := range records {
-		p, err := toProjectEntity(&records[i])
-		if err != nil {
-			return nil, 0, err
-		}
-		projects = append(projects, p)
+	projects, err := toProjectEntities(records)
+	return projects, total, err
+}
+
+// ListByGroup is List, or ListAccessible when accountID is set, in the order of
+// the groups: grouped projects first, by the name of their group, then their
+// own. The ids give equal names one order on every page.
+func (r *ProjectRepository) ListByGroup(ctx context.Context, accountID *uuid.UUID, offset, limit int) ([]*projectdom.Project, int64, error) {
+	args := &argList{}
+	visible := visibleProjectSQL(accountID, args)
+
+	var total int64
+	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM projects WHERE `+visible, args.args...); err != nil {
+		return nil, 0, fmt.Errorf("project repo: list by group count: %w", err)
 	}
-	return projects, total, nil
+
+	var records []projectRecord
+	if err := r.db.SelectContext(ctx, &records, `
+		SELECT `+projectSelectColsQualified+` FROM projects
+		LEFT JOIN project_groups g ON g.id = projects.project_group_id
+		WHERE `+visible+`
+		ORDER BY g.id IS NULL, lower(g.name), g.id, lower(projects.name), projects.id
+		OFFSET `+args.addArg(offset)+` LIMIT `+args.addArg(limit), args.args...); err != nil {
+		return nil, 0, fmt.Errorf("project repo: list by group: %w", err)
+	}
+	projects, err := toProjectEntities(records)
+	return projects, total, err
+}
+
+// visibleProjectSQL is the rule of GET /projects over the projects table: live,
+// and with accountID set one that account is an active member of.
+func visibleProjectSQL(accountID *uuid.UUID, args *argList) string {
+	if accountID == nil {
+		return `projects.deleted_at IS NULL`
+	}
+	return `projects.deleted_at IS NULL AND EXISTS (SELECT 1 FROM project_members pm
+		WHERE pm.project_id = projects.id AND pm.deleted_at IS NULL AND pm.account_id = ` + args.addArg(*accountID) + `)`
 }
 
 // FindByID returns a project by its primary key.
@@ -168,16 +191,19 @@ func (r *ProjectRepository) Create(ctx context.Context, p *projectdom.Project, s
 	}
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO projects (id, name, description, task_id_prefix, settings, created_by, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			INSERT INTO projects (id, name, description, task_id_prefix, settings, created_by, created_at, project_group_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			rec.ID, rec.Name, rec.Description, rec.TaskIDPrefix,
-			rec.Settings, rec.CreatedBy, rec.CreatedAt,
+			rec.Settings, rec.CreatedBy, rec.CreatedAt, rec.ProjectGroupID,
 		); err != nil {
 			if constraint, ok := uniqueViolationConstraint(err); ok && constraint == "idx_projects_task_id_prefix" {
 				return projectdom.ErrPrefixTaken
 			}
 			if isUniqueViolation(err) {
 				return projectdom.ErrNameTaken
+			}
+			if isMissingProjectGroup(err) {
+				return projectgroupdom.ErrNotFound
 			}
 			return fmt.Errorf("project repo: create: %w", err)
 		}
@@ -220,7 +246,7 @@ func (r *ProjectRepository) Create(ctx context.Context, p *projectdom.Project, s
 	})
 }
 
-// Update saves changes to a project.
+// Update saves changes to a project, except the group it is in (MoveToGroup).
 func (r *ProjectRepository) Update(ctx context.Context, p *projectdom.Project) error {
 	settings, err := json.Marshal(p.Settings)
 	if err != nil {
@@ -277,6 +303,26 @@ func (r *ProjectRepository) UpdateJevConfig(ctx context.Context, projectID uuid.
 		return projectdom.ErrNotFound
 	}
 	return nil
+}
+
+// MoveToGroup puts a live project into a group, or takes it out of its group
+// when groupID is nil. moved is false when nothing had to change, which includes
+// a project that does not exist.
+func (r *ProjectRepository) MoveToGroup(ctx context.Context, projectID uuid.UUID, groupID *uuid.UUID) (moved bool, err error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE projects SET project_group_id = $2
+		WHERE id = $1 AND deleted_at IS NULL AND project_group_id IS DISTINCT FROM $2`, projectID, groupID)
+	if isMissingProjectGroup(err) {
+		return false, projectgroupdom.ErrNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("project repo: move to group: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("project repo: move to group: %w", err)
+	}
+	return n > 0, nil
 }
 
 // Delete soft-deletes a project by setting deleted_at.
@@ -731,7 +777,20 @@ func toProjectEntity(rec *projectRecord) (*projectdom.Project, error) {
 		JevAPIKeySecret: rec.JevAPIKeySecret,
 		JevBaseURL:      rec.JevBaseURL,
 		JevModel:        rec.JevModel,
+		ProjectGroupID:  rec.ProjectGroupID,
 	}, nil
+}
+
+func toProjectEntities(records []projectRecord) ([]*projectdom.Project, error) {
+	projects := make([]*projectdom.Project, len(records))
+	for i := range records {
+		p, err := toProjectEntity(&records[i])
+		if err != nil {
+			return nil, err
+		}
+		projects[i] = p
+	}
+	return projects, nil
 }
 
 func fromProjectEntity(p *projectdom.Project) (*projectRecord, error) {
@@ -745,13 +804,14 @@ func fromProjectEntity(p *projectdom.Project) (*projectRecord, error) {
 		createdBy = &s
 	}
 	return &projectRecord{
-		ID:           p.ID.String(),
-		Name:         p.Name,
-		Description:  p.Description,
-		TaskIDPrefix: p.TaskIDPrefix,
-		Settings:     settings,
-		CreatedBy:    createdBy,
-		CreatedAt:    p.CreatedAt,
+		ID:             p.ID.String(),
+		Name:           p.Name,
+		Description:    p.Description,
+		TaskIDPrefix:   p.TaskIDPrefix,
+		Settings:       settings,
+		CreatedBy:      createdBy,
+		CreatedAt:      p.CreatedAt,
+		ProjectGroupID: p.ProjectGroupID,
 	}, nil
 }
 

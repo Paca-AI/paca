@@ -28,6 +28,7 @@ import (
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
 	pluginom "github.com/Paca-AI/api/internal/domain/plugin"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	projectgroupdom "github.com/Paca-AI/api/internal/domain/projectgroup"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
 	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
@@ -361,6 +362,10 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		errors.Is(err, initiativedom.ErrOwnerInvalid),
 		errors.Is(err, initiativedom.ErrInvalidCursor):
 		return http.StatusBadRequest, apierr.CodeBadRequest
+	case errors.Is(err, projectgroupdom.ErrNotFound):
+		return http.StatusNotFound, apierr.CodeProjectGroupNotFound
+	case errors.Is(err, projectgroupdom.ErrNameInvalid):
+		return http.StatusBadRequest, apierr.CodeProjectGroupNameInvalid
 	case errors.Is(err, taskdom.ErrTaskTitleInvalid):
 		return http.StatusBadRequest, apierr.CodeTaskTitleInvalid
 	case errors.Is(err, taskdom.ErrEpicCannotHaveParent):
@@ -863,6 +868,10 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeInitiativeTitleInvalid,
 		apierr.CodeInitiativeStatusInvalid,
 		apierr.CodeInitiativeDatesInvalid:
+		return http.StatusBadRequest
+	case apierr.CodeProjectGroupNotFound:
+		return http.StatusNotFound
+	case apierr.CodeProjectGroupNameInvalid:
 		return http.StatusBadRequest
 	case apierr.CodeTaskNotFound,
 		apierr.CodeTaskTypeNotFound,

@@ -40,12 +40,21 @@ type ProjectRepository interface {
 	List(ctx context.Context, offset, limit int) ([]*Project, int64, error)
 	// ListAccessible returns only projects the given user is a member of.
 	ListAccessible(ctx context.Context, accountID uuid.UUID, offset, limit int) ([]*Project, int64, error)
+	// ListByGroup returns every project, or those accountID is a member of when
+	// it is set, ordered by group name and then project name. Projects without a
+	// group come last.
+	ListByGroup(ctx context.Context, accountID *uuid.UUID, offset, limit int) ([]*Project, int64, error)
 	FindByID(ctx context.Context, id uuid.UUID) (*Project, error)
 	// Create inserts the project and, in the same transaction, the roles and
 	// the creator's membership described by setup, so a project never exists
-	// without them.
+	// without them. A ProjectGroupID that names no group is
+	// projectgroupdom.ErrNotFound.
 	Create(ctx context.Context, p *Project, setup ProjectSetup) error
 	Update(ctx context.Context, p *Project) error
+	// MoveToGroup puts the project into a group, or takes it out of its group
+	// when groupID is nil. moved is false when it already was there, or does not
+	// exist. An unknown group is projectgroupdom.ErrNotFound.
+	MoveToGroup(ctx context.Context, projectID uuid.UUID, groupID *uuid.UUID) (moved bool, err error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	// UpdateJevConfig sets a project's Jev credentials (see Project.
 	// JevAPIKeySecret's doc comment) — a dedicated method, not folded into

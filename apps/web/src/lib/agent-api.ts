@@ -894,6 +894,7 @@ export async function sendGlobalConversationMessage(
 export interface AcpBridgeToken {
 	token: string;
 	run_command: string;
+	run_command_powershell: string;
 }
 
 export async function generateAcpBridgeToken(

@@ -78,6 +78,10 @@ export const coreApiErrorCodes = {
 	// Project domain errors.
 	ProjectNotFound: "PROJECT_NOT_FOUND",
 
+	// Project group domain errors.
+	ProjectGroupNotFound: "PROJECT_GROUP_NOT_FOUND",
+	ProjectGroupNameInvalid: "PROJECT_GROUP_NAME_INVALID",
+
 	// Initiative domain errors.
 	InitiativeNotFound: "INITIATIVE_NOT_FOUND",
 	ProjectNameTaken: "PROJECT_NAME_TAKEN",

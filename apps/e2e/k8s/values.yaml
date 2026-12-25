@@ -1,0 +1,90 @@
+# Helm values of the Kubernetes e2e tests. Like docker-compose.e2e.yml, every
+# credential here is public and weak on purpose: never use them elsewhere.
+
+# Plain HTTP on the port kind.yaml publishes on the host.
+publicUrl: "http://localhost:8088"
+
+secrets:
+  jwtSecret: e2e-jwt-secret-not-for-production
+  adminPassword: e2e-admin-password
+  encryptionKey: "3b4a93a4f2ffa732a5f7cf44b9a37050e49f5f9c3f105c3995432b9dd49e28ac"
+  internalApiKey: e2e-internal-api-key
+  postgresPassword: e2e-postgres-password
+  valkeyPassword: e2e-valkey-password
+  oauthHmacSecret: e2e-oauth-hmac-secret-not-for-production-0123456789
+
+postgres:
+  persistence:
+    size: 1Gi
+
+valkey:
+  persistence:
+    size: 1Gi
+
+rustfs:
+  secret:
+    rustfs:
+      access_key: e2e-rustfs-access-key
+      secret_key: e2e-rustfs-secret-key
+  storageclass:
+    dataStorageSize: 1Gi
+    logStorageSize: 256Mi
+
+gateway:
+  autoHttps: false
+  service:
+    type: NodePort
+
+api:
+  cookieSecure: false
+  authRateLimitPerMinute: 0
+  image:
+    repository: paca-api
+    tag: k8s-e2e
+    pullPolicy: Never
+  plugins:
+    persistence:
+      # kind's default StorageClass has no ReadWriteMany. ReadWriteOnce is
+      # enough on its single node, where api and gateway share the volume.
+      accessMode: ReadWriteOnce
+      size: 1Gi
+
+web:
+  image:
+    repository: paca-web
+    tag: k8s-e2e
+    pullPolicy: Never
+
+realtime:
+  image:
+    repository: paca-realtime
+    tag: k8s-e2e
+    pullPolicy: Never
+
+mcp:
+  enabled: true
+  # tests/mcp/remote-mcp.spec.ts fills this cap.
+  maxSessionsPerKey: 3
+  image:
+    repository: paca-mcp
+    tag: k8s-e2e
+    pullPolicy: Never
+
+agentRunner:
+  image:
+    repository: paca-agent-runner
+    tag: k8s-e2e
+    pullPolicy: Never
+  sandbox:
+    # A stand-in for the multi-gigabyte agent-server image (see
+    # agent-server-stub/): it answers the readiness probe, nothing more.
+    image:
+      repository: paca-agent-server-stub
+      tag: k8s-e2e
+    dockerInSandbox: false
+  portForward:
+    portRangeStart: 30300
+    portRangeEnd: 30304
+
+environments:
+  portForwardHost: localhost

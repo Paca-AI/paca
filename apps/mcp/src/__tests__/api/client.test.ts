@@ -248,6 +248,30 @@ describe("PacaAPIClient – getProject", () => {
 	});
 });
 
+describe("PacaAPIClient – project groups", () => {
+	it("returns the items of GET /api/v1/project-groups", async () => {
+		const groups = [{ id: "g1", name: "A", project_count: 0, actions: [] }];
+		vi.stubGlobal("fetch", mockFetchOk({ items: groups }));
+		await expect(makeClient().listProjectGroups()).resolves.toEqual(groups);
+		const [url] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(url).toBe("http://api.test/api/v1/project-groups");
+	});
+
+	it("sends an explicit null to PUT the project's group", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "p1" }));
+		await makeClient().moveProjectToGroup("p1", null);
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/p1/group");
+		expect(options.method).toBe("PUT");
+		expect(JSON.parse(options.body as string)).toEqual({
+			project_group_id: null,
+		});
+	});
+});
+
 describe("PacaAPIClient – createProject", () => {
 	it("calls POST /api/v1/projects with the input body", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "new-proj" }));

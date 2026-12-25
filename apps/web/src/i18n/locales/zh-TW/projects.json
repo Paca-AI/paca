@@ -440,6 +440,7 @@
 			"generating": "產生中…",
 			"generateFailed": "無法產生權杖。請再試一次。",
 			"tokenWarning": "請立即複製——之後不會再顯示。",
+			"powershellHint": "在 Windows 的 PowerShell 中，請改為執行：",
 			"claudeSetupTokenHint": "Claude Code 也需要自己的一次性登入——請在啟動下方的橋接器之前執行這個指令，否則橋接器將沒有可用於身分驗證的憑證：",
 			"claudeOauthExportHint": "這只會印出權杖——請複製並匯出它，讓橋接器能實際使用：",
 			"localAuthExportHint": "{{provider}} 在橋接器啟動前也需要先完成自己的本機驗證，否則橋接器將沒有可用於身分驗證的憑證：",
@@ -3355,5 +3356,54 @@
 		"comment": "發表留言需要專案成員身分。你的工作區角色允許你檢視此專案，但工作區範圍的角色（包括超級管理員的完整存取權限）不會讓你成為成員。",
 		"openTeam": "在團隊頁面新增自己",
 		"askAdmin": "請專案管理員將你新增至專案。"
+	},
+	"projectGroups": {
+		"title": "專案",
+		"subtitle": "您有權存取的所有專案",
+		"newGroup": "新增群組",
+		"newProject": "新增專案",
+		"starred": "已加星號",
+		"allProjects": "所有專案",
+		"noGroup": "未分組",
+		"loadError": "無法載入專案。",
+		"retry": "重試",
+		"empty": "尚無專案",
+		"emptyHintCreate": "建立您的第一個專案即可開始。",
+		"emptyHintAsk": "有人將您加入專案後，專案會顯示在這裡。",
+		"emptyGroup": "此群組中沒有您可以開啟的專案。",
+		"emptyGroupHint": "此群組中還沒有專案。新增一個，或從專案選單將專案移到這裡。",
+		"groupActions": "群組「{{name}}」的操作",
+		"rename": "重新命名",
+		"delete": "刪除",
+		"cancel": "取消",
+		"nameLabel": "群組名稱",
+		"namePlaceholder": "例如：行動應用程式",
+		"createDialog": {
+			"title": "新增專案群組",
+			"description": "將相關專案放在一起，例如同一客戶或同一產品的專案。",
+			"submit": "建立群組"
+		},
+		"renameDialog": {
+			"title": "重新命名專案群組",
+			"description": "所有能看到此群組的人都會看到新名稱。",
+			"submit": "重新命名"
+		},
+		"deleteDialog": {
+			"title": "刪除專案群組？",
+			"description": "「{{name}}」將被刪除。其中的專案（包括您看不到的專案）會保留，只是不再屬於該群組。",
+			"submit": "刪除群組"
+		},
+		"card": {
+			"star": "為 {{name}} 加上星號",
+			"moreActions": "{{name}} 的更多操作",
+			"openTasks_one": "<n>{{count}}</n> 個未完成任務",
+			"openTasks_other": "<n>{{count}}</n> 個未完成任務"
+		},
+		"move": {
+			"label": "移至群組",
+			"failed": "無法移動專案",
+			"forbidden": "您需要有權指派此專案中的所有角色，並有權在該群組中建立專案。",
+			"notAllowed": "您無法移動此專案。需要有權編輯該專案並指派其角色。"
+		}
 	}
 }

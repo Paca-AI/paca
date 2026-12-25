@@ -89,6 +89,16 @@ func (r *fakeProjectRepo) List(_ context.Context, offset, limit int) ([]*project
 	return all[offset:end], total, nil
 }
 
+// ListByGroup and MoveToGroup need a database; see the project group tests in
+// repository/postgres.
+func (r *fakeProjectRepo) ListByGroup(context.Context, *uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+	return nil, 0, nil
+}
+
+func (r *fakeProjectRepo) MoveToGroup(context.Context, uuid.UUID, *uuid.UUID) (bool, error) {
+	return false, nil
+}
+
 func (r *fakeProjectRepo) ListAccessible(_ context.Context, userID uuid.UUID, offset, limit int) ([]*projectdom.Project, int64, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

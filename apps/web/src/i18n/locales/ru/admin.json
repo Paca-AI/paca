@@ -352,6 +352,18 @@
 			"initiativesWrite": {
 				"label": "Управление инициативами",
 				"description": "Создание, изменение и удаление инициатив и привязка работы"
+			},
+			"projectGroupsRead": {
+				"label": "Просмотр групп проектов",
+				"description": "Просмотр всех групп проектов, включая те, где нет доступных вам проектов"
+			},
+			"projectGroupsWrite": {
+				"label": "Управление группами проектов",
+				"description": "Создание, переименование и удаление групп проектов"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Создание проектов в группах",
+				"description": "Создание проектов в любой группе проектов и перемещение проектов в неё"
 			}
 		},
 		"permissionGroups": {
@@ -363,7 +375,8 @@
 			"settings": "Настройки",
 			"serviceAccounts": "Сервисные аккаунты",
 			"git": "Git",
-			"initiatives": "Инициативы"
+			"initiatives": "Инициативы",
+			"projectGroups": "Группы проектов"
 		},
 		"defaultDialog": {
 			"title": "Роль по умолчанию",

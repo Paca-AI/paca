@@ -49,6 +49,7 @@ Built-in actions:
 | `users` | `read`, `write`, `delete` |
 | `roles` | `read`, `write`, `assign` |
 | `projects` | `read`, `write`, `create`, `delete` |
+| `project_groups` | `read`, `write` |
 | `project.members` | `read`, `write` |
 | `project.activities` | `read` |
 | `project` | `export` |
@@ -74,14 +75,17 @@ project/<id>                        a project
 project/<id>/<kind>/<id>            a project child; kinds: task, sprint, doc, view,
                                     workflow, annotation, conversation, agent,
                                     environment, role, plugin
+project_group/<id>                  a project group
 user/<id>  role/<id>  agent/<id>  plugin/<id>  settings  sso     platform level, outside any project
 ```
 
-`iam.ParseResource` splits a name into kind, id and project. Anything with an empty segment, or whose root is not one of `project`, `user`, `role`, `plugin`, `agent`, `settings`, `sso`, is rejected on save.
+`iam.ParseResource` splits a name into kind, id and project. Anything with an empty segment, or whose root is not one of `project`, `project_group`, `user`, `role`, `plugin`, `agent`, `settings`, `sso`, is rejected on save.
 
-Project-level actions (`tasks:read`, `docs:write`, ...) are checked on `project/<id>` for a collection-level request (list, create) and on `project/<id>/<kind>/<id>` for a request about one entity. Platform actions are checked on their *platform root* (`iam.PlatformRootFor`): `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` and `conversations` (chat with a global agent) on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`, `files` on `file/*`, `initiatives` on `initiative/*`. An action with no platform root is checked on `*`, so only a `*` holder passes (fail closed).
+Project-level actions (`tasks:read`, `docs:write`, ...) are checked on `project/<id>` for a collection-level request (list, create) and on `project/<id>/<kind>/<id>` for a request about one entity. Platform actions are checked on their *platform root* (`iam.PlatformRootFor`): `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` and `conversations` (chat with a global agent) on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`, `project_groups` on `project_group/*`, `files` on `file/*`, `initiatives` on `initiative/*`. An action with no platform root is checked on `*`, so only a `*` holder passes (fail closed).
 
 A statement on `*` or a platform root applies at platform level. A *named* action granted on a platform root does not open a project (this is the fix for GHSA-hjcj-373w-vq8m): only `*` on `*`, or a grant on `project/...`, reaches inside projects.
+
+`projects:create` is the one action checked on two roots: on `project` for a project without a group, and on `project_group/<id>` for one that is created in a group or moved into it. A grant on `project` alone does not reach into a group. A grant on `project_group/...` gives nothing inside the projects of the group.
 
 ### Conditions
 
@@ -126,7 +130,7 @@ Attachments are managed as *replace-sets* (`PUT .../roles` with `role_ids`), see
 
 `internal/bootstrap/defaultroles` embeds the shipped policies. Platform roles `SUPER_ADMIN` (`*` on `*`), `ADMIN` and `USER` are `is_system`. Startup seeding creates any of them that is missing and **reconciles** an existing one to the shipped policy and description, rewriting it whenever they differ, so the built-in roles always match the release. System roles **can be edited** by anyone allowed to write roles, but such an edit lasts only until the next restart; for a custom policy, create a role with another name. They **cannot be deleted** (`409 ROLE_IS_SYSTEM`). Migrations that change a shipped platform policy also set it in the database (e.g. 000104 for `ADMIN`), so the migrated policy equals the shipped one. Reconciliation is by name, so the roles migration 000064 converted keep their ids and holders. Project templates (`Admin`, `Analyst`, `Editor`, `Viewer`) are instantiated into every new project as project-owned roles (`PROJECT_ID` replaced by the real id); the project `Admin` is `is_system`.
 
-`ADMIN` has everything except managing users and workspace roles: `*` on projects (`project`, `project/*`), global agents, plugins, workspace settings, git identities, general files and initiatives, and read-only access to users, service accounts and workspace roles. It does not hold `users:write`, `users:delete`, `roles:write` or `roles:assign` on the platform roots, nor `service_accounts:write`, `settings.sso:write` and `settings.security:write`; the last two are root-equivalent and would let it get around those limits. `USER` has `users:read` on the platform roots, and `conversations:read` and `conversations:write` on `agent/*`, which let every account with the default role chat with global agents. `ADMIN` is written as Allow statements only (no Deny), because a Deny would also bind a person who holds ADMIN together with SUPER_ADMIN. Its project access is an explicit `project/*` grant, not a side effect of a platform-root grant (see GHSA-hjcj-373w-vq8m above).
+`ADMIN` has everything except managing users and workspace roles: `*` on projects (`project`, `project/*`), global agents, plugins, workspace settings, git identities, general files, initiatives and project groups, and read-only access to users, service accounts and workspace roles. It does not hold `users:write`, `users:delete`, `roles:write` or `roles:assign` on the platform roots, nor `service_accounts:write`, `settings.sso:write` and `settings.security:write`; the last two are root-equivalent and would let it get around those limits. `USER` has `users:read` on the platform roots, and `conversations:read` and `conversations:write` on `agent/*`, which let every account with the default role chat with global agents. `ADMIN` is written as Allow statements only (no Deny), because a Deny would also bind a person who holds ADMIN together with SUPER_ADMIN. Its project access is an explicit `project/*` grant, not a side effect of a platform-root grant (see GHSA-hjcj-373w-vq8m above).
 
 ### Root-equivalent actions
 
@@ -160,6 +164,15 @@ Assignment follows `iam:PassRole`. A caller holding `roles:assign` may assign **
 - The gate sits next to the route's other gates, it does not replace them: global agent roles still need `agents:write` on `agent/<id>`, project agent creation still needs `agents:write` and `project.members:write`, and adding a project member still needs `project.members:write`. Changing an existing project member's roles (`PUT .../members/{memberId}/roles`) is only role assignment: `roles:assign` per role, nothing else. Migration 000068 added `roles:assign` next to `project.members:write` in existing Allow statements that reach role resources, so roles that could change member roles before still can. Fail closed: a lookup or authorizer error is `500`, a refusal `403 FORBIDDEN`.
 - Shipped roles: the project `Admin` (`*` on `project/<id>/*`) can assign any role inside its project; `Editor` and `Viewer` hold no `roles:assign`; workspace `ADMIN` does not hold it; `SUPER_ADMIN` holds everything.
 - A request that changes nothing (every `role_ids` entry unchanged) needs no `roles:assign`, but still passes through the route's other gates.
+
+### Moving a project between groups
+
+`PUT /projects/{projectId}/group` needs `projects:write` on the project and passes the `ProjectMove` gate, which asks for:
+
+1. `roles:assign` on **every** role inside the project, `project/<projectId>/role/*`, with no `Deny` in the way;
+2. `projects:create` on the target group, `project_group/<groupId>`. Taking a project out of its group needs only the first.
+
+The first rule cannot be asked with `Authorize`, which answers for one resource. `Authorizer.AuthorizeAll` answers whether a role covers a whole resource pattern. A conditional `Allow` does not count and a conditional `Deny` does, so it errs towards refusing. The project `Admin` and workspace `ADMIN` roles pass. Someone who may assign only some of the project's roles does not. See [project groups](project-groups.md#moving-a-project).
 
 ### Controlling an account
 
@@ -263,6 +276,7 @@ Annotation by-id routes (`/annotations/{id}` and every route nested under a port
 ### What is not decided in the router
 
 - **Which results a caller sees** beyond the list scoping above. `GET /projects`, `GET /projects/workspace-stats` and `GET /projects/workspace-trend` are open to every authenticated user and return every project to a holder of `projects:read` on `project`, and only the caller's own projects otherwise (a data-scoping query inside the handler). The workspace open-task count and its history are further limited to the tasks the caller may read in each project, and the agent count to the agents they may read (see the list scoping above).
+- **Project groups.** `GET /project-groups` is open to every authenticated user. It returns a group only to a caller who sees a project in it (the rule of `GET /projects`), or who holds `project_groups:read`, `project_groups:write` or `projects:create` on it. The filter runs in the query, and `project_count` counts only projects the caller sees. `GET /users/me/project-shortlist` is open as well and holds only projects `GET /projects` would list.
 - **Picking a global agent.** `GET /agents` lists the global agents to every authenticated user, with only what is needed to pick one, also when the caller may not chat with them: the project "add member" dialog uses it too. With `chattable=true` it is scoped like the lists above, to the agents the caller holds `conversations:write` on. `GET /agents/llm-models`, `GET /agents/skill-templates` and an agent's own `GET /agents/me/global-permissions` and `/me/projects` are open as well.
 - **Workspace search.** `GET /search` is open to every authenticated user and decides what it returns inside the handler, from the same project set: projects the caller holds `projects:read` on; tasks they may read in each project (the list scoping above); and people who are live members of a project whose member list the caller may read (`project.members:read`), so a regular user finds only their teammates. A user admin (platform-wide `users:write`) finds every user. `users:read` does not lift the team limit, because the built-in default role (`USER`) gives it to everyone. The per-project checks are answered with one `Authorizer.AuthorizeMany` call; an authorizer error is a `500`, never a wider result.
 - **Plugin routes.** A plugin declares its middleware policy in its manifest, applied when the request arrives (`PluginHandler.applyPluginRouteMiddlewares`, `requireActions`).

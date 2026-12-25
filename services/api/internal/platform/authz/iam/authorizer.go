@@ -409,6 +409,8 @@ func PlatformRootFor(action string) string {
 		return "file/*"
 	case "initiatives":
 		return "initiative/*"
+	case "project_groups":
+		return "project_group/*"
 	}
 	return ""
 }

@@ -142,6 +142,10 @@ const (
 	resGlobalAgent           = "agent/{agentId}"
 	resServiceAccount        = "service_account/{serviceAccountId}"
 	resInitiative            = "initiative/{initiativeId}"
+	resProjectGroup          = "project_group/{groupId}"
+	// Where a project is put (see ProjectCreate and ProjectMove).
+	resProjectCreate = "project_group/{project_group_id of the body}, or project when it names none"
+	resProjectMove   = "every role inside project/{projectId}, and project_group/{project_group_id of the body}"
 	// resControl names the control gate (see Control).
 	resControl     = "every role the account in the URL holds"
 	resDefaultRole = "the default role"
@@ -391,6 +395,35 @@ func (g guards) PlatformEntity(root, idParam, resource string, actions ...iam.Ac
 // ("initiative/{initiativeId}").
 func (g guards) Initiative(actions ...iam.Action) func(http.Handler) http.Handler {
 	return g.PlatformEntity("initiative", "initiativeId", resInitiative, actions...)
+}
+
+// ProjectGroup requires every action on one project group
+// ("project_group/{groupId}").
+func (g guards) ProjectGroup(actions ...iam.Action) func(http.Handler) http.Handler {
+	return g.PlatformEntity("project_group", "groupId", resProjectGroup, actions...)
+}
+
+// ProjectCreate gates creating a project: projects:create on the group the body
+// puts it into, or on the project collection when it names none. The right to
+// create on "project" alone does not reach into a group.
+func (g guards) ProjectCreate() func(http.Handler) http.Handler {
+	return markGate(resProjectCreate, httpmw.RequireAction(g.iam, iam.ActionProjectsCreate, httpmw.BodyProjectGroup("project")))
+}
+
+// ProjectMove gates putting a project into a group or taking it out. The caller
+// must be able to assign every role inside the project, and a target group also
+// needs projects:create on it. Declare it after the route's projects:write gate.
+//
+// Groups grant nothing yet, so today the first condition protects nothing. It is
+// here because access through groups is planned (discussion #897): a move then
+// changes who holds which role in the project, and asking for more only at that
+// point would break callers of a released API.
+func (g guards) ProjectMove() func(http.Handler) http.Handler {
+	everyRole := httpmw.RequireAssignEveryRole(g.iam, "projectId")
+	target := httpmw.RequireAction(g.iam, iam.ActionProjectsCreate, httpmw.BodyProjectGroup(""))
+	return markGate(resProjectMove, func(next http.Handler) http.Handler {
+		return everyRole(target(next))
+	})
 }
 
 // ProjectRoleCollection requires the actions on every role owned by the

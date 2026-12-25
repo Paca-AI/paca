@@ -15,6 +15,7 @@
 			"added": "Đã thêm {{subject}}",
 			"deleted": "Đã xóa {{subject}}",
 			"renamed": "Đã đổi tên {{subject}}",
+			"moved": "Đã chuyển {{subject}}",
 			"removed": "Đã gỡ {{subject}}",
 			"started": "Đã bắt đầu {{subject}}",
 			"stopped": "Đã dừng {{subject}}",
@@ -78,7 +79,8 @@
 				"memberRoles": "Vai trò thành viên",
 				"memberDescription": "Mô tả thành viên",
 				"generic": "Mục",
-				"initiative": "Sáng kiến"
+				"initiative": "Sáng kiến",
+				"projectGroup": "Nhóm dự án"
 			}
 		},
 		"copyFailed": "Không thể sao chép vào bộ nhớ tạm",

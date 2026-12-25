@@ -39,6 +39,10 @@ services:
       retries: 20
 
   api:
+    # Also on the sandbox network: agents call the API from inside a sandbox.
+    networks:
+      - default
+      - sandbox
     image: paca-api:e2e
     build:
       context: ../services/api
@@ -189,6 +193,9 @@ services:
         condition: service_healthy
 
   gateway:
+    networks:
+      - default
+      - sandbox
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
@@ -260,12 +267,17 @@ services:
       retries: 20
 
   agent-runner:
+    networks:
+      - default
+      - sandbox
     image: paca-agent-runner:e2e
     build:
       context: ../services/agent-runner
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
+      # The only network agent sandboxes join — see the networks section.
+      SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-paca-e2e}_sandbox
       VALKEY_URL: redis://valkey:6379/0
       DATABASE_URL: postgres://paca:e2e-postgres-password@postgres:5432/paca
       INTERNAL_API_KEY: e2e-internal-api-key
@@ -298,6 +310,15 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
+
+networks:
+  default: {}
+  # Agent sandboxes run code an LLM wrote. They join this network instead of
+  # "default", so they reach api, gateway and agent-runner (which calls them),
+  # plus the internet, but not Postgres, Valkey or object storage. A service
+  # your agents must call by name (a local LLM, a self-hosted Git server) has
+  # to join this network too.
+  sandbox: {}
 
 volumes:
   postgres_data:
