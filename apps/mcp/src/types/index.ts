@@ -48,6 +48,15 @@ export interface PacaConfig {
 	 * entirely — see server.ts's tool-listing handler.
 	 */
 	repoPluginIds?: string[];
+	/**
+	 * Answer a redirect with an error instead of following it. fetch sends
+	 * X-API-Key to wherever a redirect points and repeats a redirected POST as
+	 * a GET. The command line sets this; the MCP server does not, because
+	 * setups with an http:// address that redirects to https:// work today.
+	 */
+	refuseRedirects?: boolean;
+	/** Give up on a request after this long. Unset: no limit of our own. */
+	timeoutMs?: number;
 }
 
 export interface SuccessEnvelope<T> {

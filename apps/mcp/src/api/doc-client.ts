@@ -8,15 +8,15 @@ import type {
 	DocumentSearchHit,
 	DocumentSnapshot,
 	PacaConfig,
-	SuccessEnvelope,
 	UpdateFolderInput,
 } from "../types/index.js";
-import { formatApiRequestError } from "../utils/api-error.js";
 import { fileNameFromUrl } from "../utils/doc-files.js";
-import { authHeader } from "./auth-header.js";
 import { toBlocks } from "./markdown.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
+import { NotPacaError, PacaAPIError, request, sendOk } from "./request.js";
 import { type UploadInput, uploadFile } from "./upload.js";
+
+export { PacaAPIError };
 
 /** A document file larger than the caller asked to read. `bytes` is its
  *  size when the storage said it up front. */
@@ -67,19 +67,6 @@ async function readUpTo(
 		at += c.byteLength;
 	}
 	return data;
-}
-
-/** An error answer from the Paca API, with its status, code and details. */
-export class PacaAPIError extends Error {
-	constructor(
-		message: string,
-		readonly status: number,
-		readonly code?: string,
-		readonly details?: Record<string, string>,
-	) {
-		super(message);
-		this.name = "PacaAPIError";
-	}
 }
 
 /** One document in the change feed (metadata only). A tombstone has
@@ -182,50 +169,7 @@ export class PacaAPIDocClient {
 		path: string,
 		body?: any,
 	): Promise<any> {
-		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			...authHeader(this.config.apiKey),
-		};
-
-		const options: RequestInit = {
-			method,
-			headers,
-		};
-
-		if (body) {
-			options.body = JSON.stringify(body);
-		}
-
-		const response = await fetch(url, options);
-
-		if (!response.ok) {
-			const errorText = await response.text();
-			throw new Error(
-				formatApiRequestError(response.status, response.statusText, errorText),
-			);
-		}
-
-		if (response.status === 204) {
-			return undefined;
-		}
-
-		const jsonResponse = await response.json();
-
-		// Handle SuccessEnvelope wrapper
-		if (
-			jsonResponse &&
-			typeof jsonResponse === "object" &&
-			"success" in jsonResponse
-		) {
-			const envelope = jsonResponse as SuccessEnvelope<any>;
-			if (envelope.success) {
-				return envelope.data;
-			}
-		}
-
-		// Fallback for responses not wrapped in SuccessEnvelope
-		return jsonResponse;
+		return request(this.config, method, path, body);
 	}
 
 	/** Sends a request and returns its status, headers and unwrapped data; an
@@ -236,39 +180,17 @@ export class PacaAPIDocClient {
 		body?: unknown,
 		extraHeaders: Record<string, string> = {},
 	): Promise<{ status: number; headers: Headers | undefined; data: any }> {
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			...authHeader(this.config.apiKey),
-			...extraHeaders,
-		};
-		const response = await fetch(`${this.config.baseURL}${path}`, {
-			method,
-			headers,
-			body: body === undefined ? undefined : JSON.stringify(body),
+		const response = await sendOk(this.config, method, path, {
+			headers: extraHeaders,
+			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 		});
-		if (!response.ok) {
-			const text = await response.text();
-			let code: string | undefined;
-			let details: Record<string, string> | undefined;
-			try {
-				const parsed = JSON.parse(text);
-				if (parsed && typeof parsed === "object") {
-					if (typeof parsed.error_code === "string") code = parsed.error_code;
-					if (parsed.error_details && typeof parsed.error_details === "object")
-						details = parsed.error_details;
-				}
-			} catch {
-				// Not the JSON error envelope.
-			}
-			throw new PacaAPIError(
-				formatApiRequestError(response.status, response.statusText, text),
-				response.status,
-				code,
-				details,
-			);
-		}
 		const text = await response.text();
-		const json = text ? JSON.parse(text) : undefined;
+		let json: any;
+		try {
+			json = text ? JSON.parse(text) : undefined;
+		} catch {
+			throw new NotPacaError(this.config.baseURL);
+		}
 		const data =
 			json && typeof json === "object" && "success" in json ? json.data : json;
 		return { status: response.status, headers: response.headers, data };

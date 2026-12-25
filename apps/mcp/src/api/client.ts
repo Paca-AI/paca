@@ -15,15 +15,12 @@ import type {
 	ProjectActivityFilters,
 	ProjectGroup,
 	Sprint,
-	SuccessEnvelope,
 	Task,
 	UpdateDocumentInput,
 	UpdateProjectInput,
 	UpdateSprintInput,
 	UpdateTaskInput,
 } from "../types/index.js";
-import { formatApiRequestError } from "../utils/api-error.js";
-import { authHeader } from "./auth-header.js";
 import { toBlocks } from "./markdown.js";
 import {
 	LIST_PAGE_SIZE,
@@ -32,6 +29,7 @@ import {
 	toPage,
 	withPaging,
 } from "./paginate.js";
+import { request } from "./request.js";
 
 /**
  * Paca API client for interacting with the Paca backend.
@@ -57,55 +55,12 @@ export class PacaAPIClient {
 		path: string,
 		body?: any,
 	): Promise<any> {
-		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			...authHeader(this.config.apiKey),
-		};
 		// Lets core attribute what the agent posts to this conversation; core
 		// ignores it unless the calling agent owns the conversation.
-		if (this.config.conversationId) {
-			headers["X-Paca-Conversation-Id"] = this.config.conversationId;
-		}
-
-		const options: RequestInit = {
-			method,
-			headers,
-		};
-
-		if (body) {
-			options.body = JSON.stringify(body);
-		}
-
-		const response = await fetch(url, options);
-
-		if (!response.ok) {
-			const errorText = await response.text();
-			throw new Error(
-				formatApiRequestError(response.status, response.statusText, errorText),
-			);
-		}
-
-		if (response.status === 204) {
-			return undefined;
-		}
-
-		const jsonResponse = await response.json();
-
-		// Handle SuccessEnvelope wrapper
-		if (
-			jsonResponse &&
-			typeof jsonResponse === "object" &&
-			"success" in jsonResponse
-		) {
-			const envelope = jsonResponse as SuccessEnvelope<any>;
-			if (envelope.success) {
-				return envelope.data;
-			}
-		}
-
-		// Fallback for responses not wrapped in SuccessEnvelope
-		return jsonResponse;
+		const headers: Record<string, string> = this.config.conversationId
+			? { "X-Paca-Conversation-Id": this.config.conversationId }
+			: {};
+		return request(this.config, method, path, body, headers);
 	}
 
 	private async get(path: string): Promise<any> {

@@ -9,7 +9,6 @@ import type {
 	ProjectMember,
 	ProjectRole,
 	ReplaceMemberRolesInput,
-	SuccessEnvelope,
 	TaskStatus,
 	TaskType,
 	UpdateCustomFieldInput,
@@ -17,9 +16,8 @@ import type {
 	UpdateTaskStatusInput,
 	UpdateTaskTypeInput,
 } from "../types/index.js";
-import { formatApiRequestError } from "../utils/api-error.js";
-import { authHeader } from "./auth-header.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
+import { request } from "./request.js";
 
 /**
  * Extended API client methods for additional Paca endpoints.
@@ -41,50 +39,7 @@ export class PacaAPIExtendedClient {
 		path: string,
 		body?: any,
 	): Promise<any> {
-		const url = `${this.config.baseURL}${path}`;
-		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			...authHeader(this.config.apiKey),
-		};
-
-		const options: RequestInit = {
-			method,
-			headers,
-		};
-
-		if (body) {
-			options.body = JSON.stringify(body);
-		}
-
-		const response = await fetch(url, options);
-
-		if (!response.ok) {
-			const errorText = await response.text();
-			throw new Error(
-				formatApiRequestError(response.status, response.statusText, errorText),
-			);
-		}
-
-		if (response.status === 204) {
-			return undefined;
-		}
-
-		const jsonResponse = await response.json();
-
-		// Handle SuccessEnvelope wrapper
-		if (
-			jsonResponse &&
-			typeof jsonResponse === "object" &&
-			"success" in jsonResponse
-		) {
-			const envelope = jsonResponse as SuccessEnvelope<any>;
-			if (envelope.success) {
-				return envelope.data;
-			}
-		}
-
-		// Fallback for responses not wrapped in SuccessEnvelope
-		return jsonResponse;
+		return request(this.config, method, path, body);
 	}
 
 	private async get(path: string): Promise<any> {
