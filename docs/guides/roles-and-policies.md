@@ -494,7 +494,9 @@ The same policy on a project's own Roles page is refused (`422 ROLE_POLICY_INVAL
 
 ### Give someone access to all projects of a group
 
-No role of your own is needed. Open **Projects**, choose **Members** in the menu of the group, and add the person with the roles they should have. They get these roles in every project of the group, also in projects added later, and see the projects on their **Projects** page.
+Members of a group get workspace roles; a project's own roles, such as `Editor`, cannot be used. The built-in workspace roles are not meant for this, so create one first: under Administration, **Global Roles**, choose **New Role**, switch to **Advanced (JSON)**, and paste the policy of the [read-only role](#read-only-role) or the [developer role](#developer-in-one-project), with `"resources": ["project/*"]` in every statement.
+
+Then open **Projects**, choose **Members** in the menu of the group, and add the person with the roles they should have. They get these roles in every project of the group, also in projects added later, and see the projects on their **Projects** page.
 
 - Roles through the group and roles given in one project add up. Removing someone from the group leaves the roles given to them in a project.
 - Any workspace role works here, and applies only inside the projects.
