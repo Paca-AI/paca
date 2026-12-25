@@ -143,6 +143,23 @@ Feature: AI agent management
       Then the create agent dialog should close
       And the Agents page should list "E2E_AGENTS_LLM_CREATED"
 
+    Scenario: A TrustedRouter agent offers the catalog models and saves a custom model id
+      When the user clicks the "New Agent" button
+      And the user fills the agent name with "E2E_AGENTS_TRUSTEDROUTER"
+      And the user clicks "Continue"
+      And the user selects the "trustedrouter" provider
+      Then the base URL should be "https://api.trustedrouter.com"
+      And the model select should offer "anthropic/claude-sonnet-5.6" and "deepseek/deepseek-v4-flash"
+      When the user selects the "Custom…" model and types "trustedrouter/auto"
+      Then the "Continue" button should be disabled
+      When the user fills in the LLM API key
+      And the user clicks "Continue"
+      And the user selects a project role for the new agent
+      And the user clicks "Create Agent"
+      Then the create agent dialog should close
+      When the user reloads the page
+      Then the card for "E2E_AGENTS_TRUSTEDROUTER" should display the model "trustedrouter/trustedrouter/auto"
+
     Scenario: The project agent joins the project with the role chosen in step 3
       When the user clicks the "New Agent" button
       And the user fills the agent name with "E2E_AGENTS_ROLE_CHOSEN"
