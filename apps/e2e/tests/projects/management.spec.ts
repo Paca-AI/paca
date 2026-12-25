@@ -1,7 +1,7 @@
 // spec: features/projects/management.feature
 // seed: tests/seed.spec.ts
 
-import { ensureLoginForm } from '../helpers/e2e-api';
+import { authRequest, ensureLoginForm } from '../helpers/e2e-api';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { openRoleSelect, roleOptionIn } from '../helpers/role-select';
 
@@ -338,6 +338,34 @@ test.describe('Project Management', () => {
 
       // The description should reflect the new value
       await expect(page.getByRole('textbox', { name: 'Description' })).toHaveValue('Updated description');
+    });
+
+    test('Clearing the description removes it', async ({ page, request }) => {
+      await signInAndGoToHomePage(page);
+      await authRequest(request);
+      const created = await request.post(`${BASE_URL}/api/v1/projects`, {
+        data: { name: `E2E_DESC_SETTINGS_CLEAR_${Date.now()}`, description: 'Old description' },
+      });
+      expect(created.ok()).toBeTruthy();
+      const { id } = (await created.json()).data as { id: string };
+
+      await page.goto(`${BASE_URL}/projects/${id}/settings`);
+      await page.getByRole('button', { name: 'General' }).click();
+      const description = page.getByRole('textbox', { name: 'Description' });
+      await expect(description).toHaveValue('Old description');
+
+      await description.clear();
+      const saved = page.waitForResponse(
+        (response) => response.request().method() === 'PATCH' && response.url().endsWith(`/projects/${id}`),
+      );
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      expect((await saved).ok()).toBeTruthy();
+      await expect(description).toHaveValue('');
+
+      await page.reload();
+      await page.getByRole('button', { name: 'General' }).click();
+      await expect(page.getByRole('textbox', { name: 'Project name' })).not.toHaveValue('');
+      await expect(description).toHaveValue('');
     });
 
     test('Clearing the project name disables "Save changes"', async ({ page }) => {

@@ -21,7 +21,7 @@ type CreateProjectRequest struct {
 // UpdateProjectRequest is the body for PATCH /projects/:projectId.
 type UpdateProjectRequest struct {
 	Name         string         `json:"name"`
-	Description  string         `json:"description"`
+	Description  *string        `json:"description"`
 	TaskIDPrefix string         `json:"task_id_prefix"`
 	Settings     map[string]any `json:"settings"`
 }

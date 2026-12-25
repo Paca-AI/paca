@@ -20,7 +20,7 @@ type CreateProjectInput struct {
 // UpdateProjectInput carries mutable project fields.
 type UpdateProjectInput struct {
 	Name         string
-	Description  string
+	Description  *string // nil = unchanged, empty = cleared
 	TaskIDPrefix string
 	Settings     map[string]any
 }

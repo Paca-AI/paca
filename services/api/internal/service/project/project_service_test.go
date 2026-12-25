@@ -476,6 +476,36 @@ func TestUpdate_PrefixUpdated(t *testing.T) {
 	}
 }
 
+func TestUpdate_Description(t *testing.T) {
+	text := func(s string) *string { return &s }
+	for name, c := range map[string]struct {
+		in   *string
+		want string
+	}{
+		"omitted is unchanged": {nil, "Old text"},
+		"empty clears it":      {text(""), ""},
+		"blank clears it":      {text("  "), ""},
+		"new text is trimmed":  {text(" New text "), "New text"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			svc := New(newFakeProjectRepo(), nil, nil)
+			p, _ := svc.Create(ctx, projectdom.CreateProjectInput{Name: "MyProj", Description: "Old text"})
+
+			if _, err := svc.Update(ctx, p.ID, projectdom.UpdateProjectInput{Name: "MyProj", Description: c.in}); err != nil {
+				t.Fatalf("Update error: %v", err)
+			}
+			stored, err := svc.GetByID(ctx, p.ID)
+			if err != nil {
+				t.Fatalf("GetByID error: %v", err)
+			}
+			if stored.Description != c.want {
+				t.Errorf("description = %q, want %q", stored.Description, c.want)
+			}
+		})
+	}
+}
+
 func TestUpdate_InvalidPrefixReturnsError(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakeProjectRepo()

@@ -598,8 +598,8 @@ func TestUpdateProject_PreservesOmittedFields(t *testing.T) {
 		update: func(_ context.Context, id uuid.UUID, in projectdom.UpdateProjectInput) (*projectdom.Project, error) {
 			// Simulate service PATCH semantics: only overwrite description when provided.
 			desc := existingDesc
-			if strings.TrimSpace(in.Description) != "" {
-				desc = strings.TrimSpace(in.Description)
+			if in.Description != nil {
+				desc = *in.Description
 			}
 			return &projectdom.Project{ID: id, Name: in.Name, Description: desc}, nil
 		},
