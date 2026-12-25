@@ -1,4 +1,4 @@
-name: acp-bridge-pr-ci
+name: cli-pr-ci
 
 # Called by ci.yml, which decides from the changed files whether to run it.
 on:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: acp-bridge-pr-ci-${{ github.event.pull_request.number || github.ref }}
+  group: cli-pr-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -26,7 +26,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/acp-bridge
+        working-directory: apps/cli
 
     steps:
       - name: Checkout repository
@@ -38,7 +38,7 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: apps/acp-bridge/go.sum
+          cache-dependency-path: apps/cli/go.sum
 
       - name: Install golangci-lint
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
@@ -56,7 +56,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/acp-bridge
+        working-directory: apps/cli
 
     steps:
       - name: Checkout repository
@@ -68,17 +68,17 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: apps/acp-bridge/go.sum
+          cache-dependency-path: apps/cli/go.sum
 
       - name: Build all packages
         run: go build ./...
 
   # ---------------------------------------------------------------------------
-  # 3. Unit tests — no external services needed: the ACP subprocess and the
-  #    bridge's own WebSocket server are both faked in-process (an io.Pipe
-  #    stand-in for the ACP CLI, an httptest.Server for the bridge), plus a
-  #    couple of end-to-end cases that re-exec this test binary itself as a
-  #    scripted fake agent (see internal/runner/runner_test.go's TestMain).
+  # 3. Unit tests — no external services needed: the Paca server is an
+  #    httptest.Server, the ACP CLI an io.Pipe stand-in, plus a couple of
+  #    end-to-end cases that re-exec the test binary itself as a scripted fake
+  #    agent (see internal/runner/runner_test.go's TestMain). Two tests keep
+  #    the commands in step with the API's routes and the MCP server's tools.
   # ---------------------------------------------------------------------------
   test:
     name: Unit tests
@@ -87,7 +87,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/acp-bridge
+        working-directory: apps/cli
 
     steps:
       - name: Checkout repository
@@ -99,7 +99,7 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: apps/acp-bridge/go.sum
+          cache-dependency-path: apps/cli/go.sum
 
       - name: Run tests (race detector)
         run: go test -race -timeout 120s -coverprofile=coverage.out ./...
@@ -107,6 +107,6 @@ jobs:
       - name: Upload coverage report
         uses: actions/upload-artifact@v6
         with:
-          name: coverage-report-acp-bridge
-          path: apps/acp-bridge/coverage.out
+          name: coverage-report-cli
+          path: apps/cli/coverage.out
           retention-days: 7

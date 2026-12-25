@@ -125,8 +125,9 @@ spec:
                   key: ENCRYPTION_KEY
             - name: PUBLIC_URL
               value: {{ .Values.publicUrl | quote }}
-            {{- if .Values.mcp.enabled }}
-            # Remote MCP sign-in (Claude connectors). Needs an https publicUrl.
+            {{- if include "paca.oauthEnabled" . }}
+            # OAuth sign-in: remote MCP (Claude connectors), the paca CLI and
+            # agents. Needs an https publicUrl.
             - name: OAUTH_ENABLED
               value: "true"
             - name: OAUTH_HMAC_SECRET

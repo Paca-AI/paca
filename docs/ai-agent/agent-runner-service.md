@@ -1,6 +1,6 @@
 # Agent Runner — `services/agent-runner` Implementation
 
-The `services/agent-runner` service is a Go service responsible for executing `llm`-type agent conversations using [Goose](https://github.com/block/goose) (via [ACP](https://agentclientprotocol.com/), the Agent Client Protocol) as the execution engine, and for brokering `acp`-type agent conversations to a user's own local coding CLI via `apps/acp-bridge`. It consumes trigger events from a Valkey Stream, manages Docker container lifecycles for `llm`-type agents, and streams conversation events back.
+The `services/agent-runner` service is a Go service responsible for executing `llm`-type agent conversations using [Goose](https://github.com/block/goose) (via [ACP](https://agentclientprotocol.com/), the Agent Client Protocol) as the execution engine, and for brokering `acp`-type agent conversations to a user's own local coding CLI via `paca agent bridge` (`apps/cli`). It consumes trigger events from a Valkey Stream, manages Docker container lifecycles for `llm`-type agents, and streams conversation events back.
 
 It replaced `services/ai-agent` (Python, OpenHands SDK), which has been fully removed from the repository.
 
@@ -192,7 +192,7 @@ A `failed` or `stopped` non-chat conversation can be re-run with services/api's 
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/agent-bridge/ws` | WebSocket endpoint an `apps/acp-bridge` daemon connects to for `acp`-type agent dispatch |
+| `GET` | `/agent-bridge/ws` | WebSocket endpoint `paca agent bridge` connects to for `acp`-type agent dispatch. Its `hello` frame carries the agent's bridge `token`, or a `ticket` from `POST /api/v1/agents/me/bridge-ticket` |
 | `GET` | `/agent-bridge/status/{agentId}` | Internal — is this agent's bridge daemon currently connected? Proxied by `services/api` |
 | `POST` | `/agent-bridge/disconnect/{agentId}` | Internal — force-disconnect an agent's bridge daemon. Proxied by `services/api` |
 | `GET` | `/llm/models` | Static provider/model catalog (`data/llm_models.json`), proxied by `services/api`'s `GetLLMModels` |
