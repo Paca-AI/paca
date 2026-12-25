@@ -443,6 +443,45 @@ test.describe("Creating an LLM-type agent", () => {
 		await expect(page.getByText(agentName, { exact: true })).toBeVisible();
 	});
 
+	test("A TrustedRouter agent offers the catalog models and saves a custom model id", async ({
+		page,
+	}) => {
+		const agentName = `${PROJECT_PREFIX}TRUSTEDROUTER_${RUN_ID}`;
+		const dialog = await openCreateDialog(page);
+		await fillAgentName(dialog, agentName);
+		await continueToStep2(dialog);
+
+		const option = (name: string) =>
+			page.getByRole("option", { name, exact: true });
+		await dialog.getByRole("combobox").nth(0).click();
+		await option("trustedrouter").click();
+		await expect(
+			dialog.getByRole("textbox", { name: /^Base URL/ }),
+		).toHaveValue("https://api.trustedrouter.com");
+
+		await dialog.getByRole("combobox").nth(1).click();
+		await expect(option("anthropic/claude-sonnet-5.6")).toBeVisible();
+		await expect(option("deepseek/deepseek-v4-flash")).toBeVisible();
+		await option("Custom…").click();
+		await dialog.getByPlaceholder("my-model-name").fill("trustedrouter/auto");
+
+		// Without a key the wizard cannot continue.
+		const continueButton = dialog.getByRole("button", { name: "Continue" });
+		await expect(continueButton).toBeDisabled();
+		await dialog.getByLabel(/^API Key/).fill("sk-tr-v1-e2e-placeholder-key");
+		await expect(continueButton).toBeEnabled();
+
+		await continueToRoleStep(dialog);
+		await selectProjectRole(dialog);
+		await dialog.getByRole("button", { name: "Create Agent" }).click();
+		await expect(dialog).not.toBeVisible();
+
+		await page.reload();
+		await expect(
+			agentCard(page, agentName).getByText("trustedrouter/trustedrouter/auto"),
+		).toBeVisible();
+	});
+
 	test("The project agent joins the project with the role chosen in step 3", async ({
 		page,
 		request,

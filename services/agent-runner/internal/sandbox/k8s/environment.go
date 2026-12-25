@@ -613,6 +613,12 @@ func infraEnvKeysFor(cfg sandbox.EnvironmentConfig, existing map[string]string) 
 	if cfg.LLMKeyEnvVar != "" {
 		keys = append(keys, cfg.LLMKeyEnvVar)
 	}
+	// TrustedRouter's app title must not stay behind when an agent on
+	// another openai-routed provider attaches; other values are left alone.
+	const headers = "OPENAI_CUSTOM_HEADERS"
+	if cfg.Env[headers] == sandbox.TrustedRouterHeaders || existing[headers] == sandbox.TrustedRouterHeaders {
+		keys = append(keys, headers)
+	}
 	return keys
 }
 

@@ -127,6 +127,14 @@ var providerAPIKeyEnvVar = map[string]string{
 	// base_url without a path ("https://api.martllm.com") for OPENAI_HOST, so
 	// Goose's openai client calls {base_url}/v1/chat/completions.
 	"martllm": "OPENAI_API_KEY",
+	// "trustedrouter" (trustedrouter.com) is an OpenAI-compatible router for
+	// models from many vendors behind one key. Same route as "fluxionai"
+	// above: OPENAI_API_KEY here, the "openai" alias below (gooseProviderID),
+	// and a data/llm_models.json base_url without a path
+	// ("https://api.trustedrouter.com") for OPENAI_HOST. Goose's openai
+	// client then calls /v1/chat/completions, or /v1/responses for the
+	// GPT-6 models; TrustedRouter serves both.
+	"trustedrouter": "OPENAI_API_KEY",
 	// "opencode" (OpenCode Zen) and "opencode_go" (OpenCode Go) are
 	// Goose-native declarative providers (definitions opencode_zen.json /
 	// opencode_go.json, both on Goose's openai engine) — both read the same
@@ -186,6 +194,8 @@ var providerAPIKeyEnvVar = map[string]string{
 //     case as "fluxionai" above.
 //   - "martllm" -> "openai": same "route through Goose's own openai
 //     client" case as "fluxionai" above.
+//   - "trustedrouter" -> "openai": same "route through Goose's own openai
+//     client" case as "fluxionai" above.
 //   - "opencode" -> "opencode_zen": Goose's bundled OpenCode Zen
 //     definition registers under "opencode_zen", not the catalog/provider
 //     name "opencode" users know. "opencode_go" already matches Goose's
@@ -194,20 +204,21 @@ var providerAPIKeyEnvVar = map[string]string{
 //     BEDROCK_PROVIDER_NAME = "aws_bedrock" (crates/goose/src/providers/
 //     bedrock.rs, v1.51.0), not the catalog/vendor name "bedrock".
 var gooseProviderID = map[string]string{
-	"gemini":       "google",
-	"deepseek":     "custom_deepseek",
-	"fireworks_ai": "fireworks-ai",
-	"friendliai":   "friendli",
-	"together_ai":  "together",
-	"nvidia_nim":   "nvidia",
-	"dashscope":    "alibaba",
-	"aiml":         "aimlapi",
-	"fluxionai":    "openai",
-	"runcrate":     "openai",
-	"aigrow":       "openai",
-	"martllm":      "openai",
-	"opencode":     "opencode_zen",
-	"bedrock":      "aws_bedrock",
+	"gemini":        "google",
+	"deepseek":      "custom_deepseek",
+	"fireworks_ai":  "fireworks-ai",
+	"friendliai":    "friendli",
+	"together_ai":   "together",
+	"nvidia_nim":    "nvidia",
+	"dashscope":     "alibaba",
+	"aiml":          "aimlapi",
+	"fluxionai":     "openai",
+	"runcrate":      "openai",
+	"aigrow":        "openai",
+	"martllm":       "openai",
+	"trustedrouter": "openai",
+	"opencode":      "opencode_zen",
+	"bedrock":       "aws_bedrock",
 }
 
 // resolveProviderEnv maps a Paca llm_provider value onto the Goose

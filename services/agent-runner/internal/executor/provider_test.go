@@ -116,6 +116,15 @@ func TestResolveProviderEnv_MartllmRoutesThroughOpenAI(t *testing.T) {
 	}
 }
 
+// TestResolveProviderEnv_TrustedRouterRoutesThroughOpenAI confirms
+// trustedrouter is served by Goose's own openai client, like martllm above.
+func TestResolveProviderEnv_TrustedRouterRoutesThroughOpenAI(t *testing.T) {
+	provider, envVar := resolveProviderEnv("trustedrouter")
+	if provider != "openai" || envVar != "OPENAI_API_KEY" {
+		t.Errorf("got (%q, %q), want (openai, OPENAI_API_KEY)", provider, envVar)
+	}
+}
+
 // TestResolveProviderEnv_OpenCodeProviders covers both OpenCode providers:
 // Zen is registered by Goose as "opencode_zen" (so Paca's "opencode" needs
 // an alias), while Go matches Goose's "opencode_go" id verbatim. Both read
