@@ -64,7 +64,7 @@ type rpcNotification struct {
 }
 
 // cancelParams is session/cancel's payload — the same shape
-// apps/acp-bridge's acpclient.Cancel sends.
+// apps/cli's acpclient.Cancel sends.
 type cancelParams struct {
 	SessionID string `json:"sessionId"`
 }

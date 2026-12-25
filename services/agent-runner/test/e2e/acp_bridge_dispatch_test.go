@@ -2,7 +2,9 @@ package e2e_test
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -301,4 +303,56 @@ func postDisconnect(ctx context.Context, baseURL string, agentID uuid.UUID) erro
 		return fmt.Errorf("disconnect endpoint returned %d: %s", resp.StatusCode, body)
 	}
 	return nil
+}
+
+// A bridge signed in with `paca agent login` connects with a ticket signed by
+// services/api instead of the agent's bridge token.
+func TestACPBridgeTicketHello(t *testing.T) {
+	env := newE2EEnv(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	agentID, _ := seedACPAgentAndConversation(t, env)
+
+	acpServer := &acpbridge.Server{
+		Registry:      acpbridge.New(env.redisClient, messaging.NewPublisher(env.redisClient), log),
+		AgentRepo:     postgres.NewAgentRepository(env.db),
+		ConvRepo:      postgres.NewConversationRepository(env.db),
+		InternalToken: acpDispatchInternalToken,
+		Log:           log,
+	}
+	httpSrv := httptest.NewServer(acpServer.Routes())
+	t.Cleanup(httpSrv.Close)
+
+	ticket := func(id uuid.UUID) string {
+		payload := fmt.Sprintf("bridge|%s|%d", id, time.Now().Add(time.Minute).Unix())
+		mac := hmac.New(sha256.New, []byte(acpDispatchInternalToken))
+		mac.Write([]byte(payload))
+		return base64.RawURLEncoding.EncodeToString([]byte(payload + "|" + hex.EncodeToString(mac.Sum(nil))))
+	}
+	hello := func(id uuid.UUID) (map[string]string, error) {
+		conn, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(httpSrv.URL, "http")+"/agent-bridge/ws", nil)
+		if err != nil {
+			t.Fatalf("dial bridge ws: %v", err)
+		}
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
+		t.Cleanup(func() { _ = conn.CloseNow() })
+		if err := wsjson.Write(ctx, conn, map[string]string{"type": "hello", "agent_id": id.String(), "ticket": ticket(id)}); err != nil {
+			t.Fatalf("send hello: %v", err)
+		}
+		var ack map[string]string
+		err = wsjson.Read(ctx, conn, &ack)
+		return ack, err
+	}
+
+	ack, err := hello(agentID)
+	if err != nil || ack["type"] != "hello_ack" {
+		t.Fatalf("got %v, %v, want hello_ack", ack, err)
+	}
+	// A good signature for an agent that does not exist gets nothing.
+	if _, err := hello(uuid.New()); websocket.CloseStatus(err) != 4401 {
+		t.Fatalf("unknown agent: err = %v, want close 4401", err)
+	}
 }

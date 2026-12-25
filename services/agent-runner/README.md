@@ -3,7 +3,7 @@
 Go service that executes `llm`-type agent conversations using [Goose](https://github.com/block/goose)
 (driven over [ACP](https://agentclientprotocol.com/), the Agent Client Protocol) as the execution
 engine, and brokers `acp`-type agent conversations to a user's own local coding CLI via
-`apps/acp-bridge`. It consumes trigger events from a Valkey Stream, manages a dedicated Docker
+`apps/cli`. It consumes trigger events from a Valkey Stream, manages a dedicated Docker
 container per `llm`-type conversation, and streams conversation events back through Postgres and a
 `paca.events` Pub/Sub channel for `services/realtime`.
 
@@ -23,7 +23,7 @@ covers day-to-day orientation and local development instead.
   image), drive it over ACP, and persist/publish every `session/update` event.
 - Keep a paused chat conversation's sandbox alive between turns (`internal/chatsandbox`) instead of
   cold-starting a new container on every reply, reaped after an idle timeout.
-- Broker `acp`-type conversations to a user's locally-running `apps/acp-bridge` daemon over a
+- Broker `acp`-type conversations to a user's locally-running `apps/cli` daemon over a
   WebSocket connection (`internal/acpbridge`).
 - Never clone a repository itself — all git operations happen inside the sandbox via the agent's own
   tool calls against the Paca MCP server (`apps/mcp`).

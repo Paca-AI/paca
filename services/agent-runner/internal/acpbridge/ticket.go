@@ -64,12 +64,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// ticketPurposeTerminal/ticketPurposeStats are the only two values
-// purpose can take — see this file's own doc comment on why a ticket is
-// scoped to exactly one.
+// ticketPurposeTerminal/ticketPurposeStats/ticketPurposeBridge are the only
+// values purpose can take — see this file's own doc comment on why a ticket
+// is scoped to exactly one. A bridge ticket names an agent rather than an
+// environment: it authenticates the hello of /agent-bridge/ws.
 const (
 	ticketPurposeTerminal = "terminal"
 	ticketPurposeStats    = "stats"
+	ticketPurposeBridge   = "bridge"
 )
 
 // mintTicket builds a ticket for purpose/environmentID, expiring at

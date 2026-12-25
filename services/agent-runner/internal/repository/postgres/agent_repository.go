@@ -16,7 +16,7 @@ import (
 // ErrNotLLMAgent is returned by FindByID for an agent that exists but isn't
 // agent_type='llm' or 'provider_cli' — this service only ever executes
 // those two types (both run through the same goose-serve-over-ACP path;
-// acp-type agents stay entirely on apps/acp-bridge instead), so a caller
+// acp-type agents stay entirely on apps/cli instead), so a caller
 // that reaches this for an acp agent has a routing bug upstream, not a
 // data problem to paper over here. Name kept as-is despite now covering
 // two types, not one — provider_cli reuses this exact same execution path

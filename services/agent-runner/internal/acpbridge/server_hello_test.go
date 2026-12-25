@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/google/uuid"
 )
 
 func newHelloTestServer(t *testing.T) *httptest.Server {
@@ -98,5 +99,38 @@ func TestHandleWSReleasesHandshakeSlotAfterRejectedHello(t *testing.T) {
 			t.Fatalf("handshake slot not released, %d still held", len(helloSlots))
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// A ticket that does not verify is refused before any agent is looked up (the
+// server here has no repository).
+func TestHandleWSRefusesBadBridgeTickets(t *testing.T) {
+	const key = "internal-key"
+	agentID := uuid.New()
+	in := time.Now().Add(time.Minute)
+	for name, tc := range map[string]struct{ serverKey, ticket string }{
+		"wrong key":            {key, mintTicket([]byte("other"), ticketPurposeBridge, agentID, in)},
+		"another agent's":      {key, mintTicket([]byte(key), ticketPurposeBridge, uuid.New(), in)},
+		"a terminal ticket":    {key, mintTicket([]byte(key), ticketPurposeTerminal, agentID, in)},
+		"expired":              {key, mintTicket([]byte(key), ticketPurposeBridge, agentID, time.Now().Add(-time.Minute))},
+		"no key on the server": {"", mintTicket(nil, ticketPurposeBridge, agentID, in)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &Server{InternalToken: tc.serverKey, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+			ts := httptest.NewServer(s.Routes())
+			defer ts.Close()
+			conn := dialBridge(t, ts)
+
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			hello := `{"type":"hello","agent_id":"` + agentID.String() + `","ticket":"` + tc.ticket + `"}`
+			if err := conn.Write(ctx, websocket.MessageText, []byte(hello)); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err := conn.Read(ctx)
+			if status := websocket.CloseStatus(err); status != 4401 {
+				t.Fatalf("close status = %d, want 4401 (err=%v)", status, err)
+			}
+		})
 	}
 }

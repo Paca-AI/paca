@@ -66,7 +66,7 @@
   - Connect to transport
 
 ### HTTP Layer (`http/server.ts`, experimental)
-- **Purpose**: The remote mode, `paca serve-http`: MCP over Streamable HTTP (the SDK's `StreamableHTTPServerTransport` on `node:http`). Off by default and unreleased ([#906](https://github.com/Paca-AI/paca/issues/906))
+- **Purpose**: The remote mode, `paca-mcp serve-http`: MCP over Streamable HTTP (the SDK's `StreamableHTTPServerTransport` on `node:http`). Off by default and unreleased ([#906](https://github.com/Paca-AI/paca/issues/906))
 - **Responsibilities**:
   - Check `Origin`, then take the caller's Paca API key from `Authorization: Bearer` (never the query string) and check it with `GET /api/v1/users/me` before a session opens
   - Build one `createServer({ apiKey, remote: true })` per session, so each caller's API calls carry their own key and local-only tools (`tools/remote-safety.ts`) are hidden and refused; plugins are not loaded in this mode, since their code runs in-process
