@@ -47,8 +47,7 @@ type Repository interface {
 	// the scope root when the parent is still trashed.
 	Trash(ctx context.Context, n *Node, by uuid.UUID, at time.Time) error
 	Restore(ctx context.Context, n *Node) error
-	// PurgeSubtree permanently removes the node (and a folder's contents),
-	// unlinking any task attachment that uses a file in the same transaction, and
+	// PurgeSubtree permanently removes the node (and a folder's contents) and
 	// returns the objects to delete from the object store.
 	PurgeSubtree(ctx context.Context, n *Node) ([]StorageObject, error)
 	// PurgeTrashedBefore does the same for every trashed subtree older than t.

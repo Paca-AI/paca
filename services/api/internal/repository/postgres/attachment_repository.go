@@ -33,7 +33,6 @@ type fileRecord struct {
 
 // taskAttachmentWithFileRow is the flat join result for task attachment + file.
 type taskAttachmentWithFileRow struct {
-	// task_attachments columns
 	ID        string    `db:"id"`
 	TaskID    string    `db:"task_id"`
 	FileID    string    `db:"file_id"`
@@ -124,16 +123,37 @@ func (r *AttachmentRepository) DeleteFile(ctx context.Context, id uuid.UUID) err
 
 // --- Task attachments ------------------------------------------------------
 
-const taskAttachmentJoinSQL = `
+// taskFilesCTE defines task_files, the ids of the files attached to task $1:
+// everything in the task's folder and its subfolders. The deleted_at conditions
+// and ANY (ARRAY(...)) let Postgres use the partial indexes on parent_id and
+// folder_id; an IN over the CTE reads all of files.
+const taskFilesCTE = `
+	WITH RECURSIVE dirs AS (
+		SELECT id FROM file_folders WHERE task_id = $1
+		UNION ALL
+		SELECT c.id FROM file_folders c JOIN dirs ON c.parent_id = dirs.id WHERE c.deleted_at IS NULL
+	), task_files AS (
+		SELECT id FROM files WHERE folder_id = ANY (ARRAY(SELECT id FROM dirs)) AND deleted_at IS NULL
+	)`
+
+// taskAttachmentFromSQL selects the attachments of task $1.
+const taskAttachmentFromSQL = `
+	FROM task_files
+	JOIN files f ON f.id = task_files.id AND f.upload_status = 'uploaded' AND f.deleted_at IS NULL`
+
+// taskAttachmentIDSQL is the id an attachment is known by: the one it had before
+// 000115 when there is one, because saved links use it, else its file's.
+const taskAttachmentIDSQL = `COALESCE(f.attachment_id, f.id)`
+
+const taskAttachmentSelectSQL = taskFilesCTE + `
 	SELECT
-		ta.id, ta.task_id, ta.file_id, ta.created_by, ta.created_at,
+		` + taskAttachmentIDSQL + ` AS id, $1::uuid AS task_id, f.id AS file_id,
+		f.uploaded_by AS created_by, f.created_at AS created_at,
 		f.id AS file_id_join, f.storage_key AS file_storage_key, f.bucket AS file_bucket,
 		f.file_name AS file_file_name, f.content_type AS file_content_type,
 		f.file_size AS file_file_size, f.upload_status AS file_upload_status,
 		f.multipart_upload_id AS file_multipart_upload_id, f.uploaded_by AS file_uploaded_by,
-		f.created_at AS file_created_at, f.updated_at AS file_updated_at
-	FROM task_attachments ta
-	JOIN files f ON f.id = ta.file_id`
+		f.created_at AS file_created_at, f.updated_at AS file_updated_at` + taskAttachmentFromSQL
 
 // ListTaskAttachments returns one page of the task's attachments, with the
 // associated file metadata eagerly loaded, ordered by (created_at, id)
@@ -143,19 +163,19 @@ func (r *AttachmentRepository) ListTaskAttachments(ctx context.Context, taskID u
 		limit = 30
 	}
 	var total int
-	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM task_attachments WHERE task_id = $1`, taskID.String()); err != nil {
+	if err := r.db.GetContext(ctx, &total, taskFilesCTE+` SELECT COUNT(*)`+taskAttachmentFromSQL, taskID.String()); err != nil {
 		return nil, false, 0, fmt.Errorf("attachment repo: count task attachments: %w", err)
 	}
-	q := taskAttachmentJoinSQL + ` WHERE ta.task_id = $1`
+	q := taskAttachmentSelectSQL
 	sink := &argList{args: []any{taskID.String()}}
 	if cursorAfter != nil {
 		at, id, err := attachmentdom.DecodeCursor(*cursorAfter)
 		if err != nil {
 			return nil, false, 0, err
 		}
-		q += ` AND (ta.created_at, ta.id) > (` + sink.addArg(at) + `, ` + sink.addArg(id.String()) + `::uuid)`
+		q += ` WHERE (f.created_at, ` + taskAttachmentIDSQL + `) > (` + sink.addArg(at) + `, ` + sink.addArg(id.String()) + `::uuid)`
 	}
-	q += ` ORDER BY ta.created_at ASC, ta.id ASC LIMIT ` + sink.addArg(limit+1)
+	q += ` ORDER BY f.created_at, ` + taskAttachmentIDSQL + ` LIMIT ` + sink.addArg(limit+1)
 	var rows []taskAttachmentWithFileRow
 	if err := r.db.SelectContext(ctx, &rows, q, sink.args...); err != nil {
 		return nil, false, 0, fmt.Errorf("attachment repo: list task attachments: %w", err)
@@ -171,10 +191,10 @@ func (r *AttachmentRepository) ListTaskAttachments(ctx context.Context, taskID u
 	return result, hasMore, total, nil
 }
 
-// FindTaskAttachmentByID returns a single task attachment by ID.
-func (r *AttachmentRepository) FindTaskAttachmentByID(ctx context.Context, id uuid.UUID) (*attachmentdom.TaskAttachment, error) {
+// FindTaskAttachment returns one attachment of the task.
+func (r *AttachmentRepository) FindTaskAttachment(ctx context.Context, taskID, id uuid.UUID) (*attachmentdom.TaskAttachment, error) {
 	var row taskAttachmentWithFileRow
-	err := r.db.GetContext(ctx, &row, taskAttachmentJoinSQL+` WHERE ta.id = $1`, id.String())
+	err := r.db.GetContext(ctx, &row, taskAttachmentSelectSQL+` WHERE `+taskAttachmentIDSQL+` = $2`, taskID.String(), id.String())
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, attachmentdom.ErrAttachmentNotFound
 	}
@@ -184,28 +204,39 @@ func (r *AttachmentRepository) FindTaskAttachmentByID(ctx context.Context, id uu
 	return taskAttachmentWithFileRowToEntity(&row), nil
 }
 
-// CreateTaskAttachment inserts a new task-attachment join record.
-func (r *AttachmentRepository) CreateTaskAttachment(ctx context.Context, a *attachmentdom.TaskAttachment) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO task_attachments (id, task_id, file_id, created_by, created_at)
-		VALUES ($1, $2, $3, $4, $5)`,
-		a.ID.String(), a.TaskID.String(), a.FileID.String(),
-		uuidPtrToStringPtr(a.CreatedBy), a.CreatedAt,
-	)
+// MoveFileToTaskFolder attaches an existing file to the task by moving it into
+// the task's folder, which is created if the task has none yet.
+func (r *AttachmentRepository) MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error {
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE files f
+		   SET folder_id = file_ensure_task_folder(t.id), project_id = t.project_id, updated_at = NOW()
+		  FROM tasks t
+		 WHERE t.id = $1 AND f.id = $2`, taskID.String(), fileID.String())
 	if err != nil {
-		return fmt.Errorf("attachment repo: create task attachment: %w", err)
+		return fmt.Errorf("attachment repo: move file to task folder: %w", err)
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return attachmentdom.ErrFileNotFound
 	}
 	return nil
 }
 
-// DeleteTaskAttachment removes a task attachment by ID.
-func (r *AttachmentRepository) DeleteTaskAttachment(ctx context.Context, id uuid.UUID) error {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM task_attachments WHERE id = $1`, id.String())
+// DeleteTaskAttachment moves the attachment's file to the trash; restoring it
+// brings the attachment back. A screenshot goes back to the project's screenshot
+// folder instead: its annotation still uses it, and the trash is emptied.
+func (r *AttachmentRepository) DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error {
+	result, err := r.db.ExecContext(ctx, taskFilesCTE+`
+		UPDATE files f
+		   SET updated_at = NOW(),
+		       deleted_at = CASE WHEN f.source <> 'annotation' THEN NOW() END,
+		       folder_id  = CASE WHEN f.source <> 'annotation' THEN f.folder_id
+		                         ELSE file_ensure_system_folder(f.project_id, 'annotations', 'Annotation screenshots') END
+		 WHERE f.id IN (SELECT id FROM task_files) AND `+taskAttachmentIDSQL+` = $2
+		   AND f.upload_status = 'uploaded' AND f.deleted_at IS NULL`, taskID.String(), id.String())
 	if err != nil {
 		return fmt.Errorf("attachment repo: delete task attachment: %w", err)
 	}
-	n, _ := result.RowsAffected()
-	if n == 0 {
+	if n, _ := result.RowsAffected(); n == 0 {
 		return attachmentdom.ErrAttachmentNotFound
 	}
 	return nil

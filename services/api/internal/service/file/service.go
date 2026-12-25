@@ -281,9 +281,8 @@ func (s *Service) Trash(ctx context.Context, scope filedom.Scope, actor, id uuid
 // uses, for good, and the bytes with it. These files are never trashed: the
 // owner would lose the file when the retention period ended, with nothing
 // having told the user so when they asked for the delete (the web UI confirms
-// it up front). The repository unlinks a task attachment in the same
-// transaction as the delete, so the task loses it too; an annotation screenshot's row also detaches from its annotation and task
-// through the foreign keys on files.
+// it up front). The task loses it with the row; an annotation lets go of its
+// screenshot through the foreign key on files.
 func (s *Service) deleteReferencedFile(ctx context.Context, n *filedom.Node) error {
 	objs, err := s.repo.PurgeSubtree(ctx, n)
 	if err != nil {

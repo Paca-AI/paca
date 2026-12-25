@@ -607,11 +607,6 @@ func purgeTx(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) ([]filedom.Stora
 		return nil, err
 	}
 	if len(files) > 0 {
-		// A file a task still lists as an attachment is unlinked in the same
-		// transaction, so the task and the file never end up half-deleted.
-		if _, err := tx.ExecContext(ctx, `DELETE FROM task_attachments WHERE file_id = ANY($1::uuid[])`, fileIDStrings(files, func(f fileObj) uuid.UUID { return f.ID })); err != nil {
-			return nil, err
-		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM files WHERE id = ANY($1::uuid[])`, fileIDStrings(files, func(f fileObj) uuid.UUID { return f.ID })); err != nil {
 			return nil, err
 		}
@@ -732,8 +727,8 @@ func (r *FileRepository) FileNodeArea(ctx context.Context, id uuid.UUID) (area s
 }
 
 // fileRelationsTaskQuery builds the scoped SQL query for the task a project
-// file is attached to. When skip is true, the caller's task scope denies every
-// task and the query must not be executed.
+// file is attached to: the owner of the task folder it is in. When skip is true,
+// the caller's task scope denies every task and the query must not be executed.
 func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (query string, args []any, skip bool, err error) {
 	sink := &argList{args: []any{projectID, fileID}}
 	scope, none, err := scopeSQL(ctx, "task", taskScopeColumns, sink)
@@ -746,16 +741,19 @@ func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (q
 	if scope != "" {
 		scope = " AND (" + scope + ")"
 	}
-	// Table name "tasks" (unaliased) matches taskScopeColumns; alias
-	// task_attachments as "att" so it cannot shadow task_assignees "ta" inside
-	// taskScopeColumns["task.assignee_id"].
+	// Table name "tasks" (unaliased) matches taskScopeColumns.
 	query = `
+		WITH RECURSIVE up AS (
+			SELECT d.parent_id, d.task_id FROM files f JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $2
+			UNION ALL
+			SELECT d.parent_id, d.task_id FROM file_folders d JOIN up ON d.id = up.parent_id
+		)
 		SELECT tasks.id, tasks.task_number, COALESCE(p.task_id_prefix, '') AS task_id_prefix, tasks.title
-		  FROM task_attachments att
-		  JOIN tasks ON tasks.id = att.task_id AND tasks.deleted_at IS NULL
+		  FROM tasks
 		  JOIN projects p ON p.id = tasks.project_id
-		 WHERE tasks.project_id = $1 AND att.file_id = $2` + scope + `
-		 ORDER BY att.created_at LIMIT 1`
+		 WHERE tasks.project_id = $1 AND tasks.deleted_at IS NULL
+		   AND tasks.id IN (SELECT task_id FROM up)` + scope + `
+		 ORDER BY tasks.task_number LIMIT 1`
 	return query, sink.args, false, nil
 }
 

@@ -15,9 +15,8 @@ type DocOwnerChecker interface {
 }
 
 // DocFileService manages files attached directly to documents.
-// Unlike the task attachment flow, there is no join table — files are stored
-// in the shared `files` table and referenced by their ID directly from the
-// BlockNote document content.
+// They are stored in the shared `files` table and referenced by their ID
+// directly from the BlockNote document content.
 type DocFileService interface {
 	// InitiateDocUpload creates a pending File record and returns a presigned
 	// upload session (single-part or multipart). Verifies in.DocID belongs to
