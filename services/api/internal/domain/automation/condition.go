@@ -507,6 +507,12 @@ func compareTimePtr(field *time.Time, op Operator, value any) bool {
 	if err != nil {
 		return false
 	}
+	if strings.HasPrefix(strings.TrimSpace(s), "now") && (op == OpEquals || op == OpNotEquals) {
+		// A relative value has the current time of day, while a picked date is
+		// UTC midnight, so "is in 3 days" can only compare the UTC days.
+		sameDay := field.UTC().Format(time.DateOnly) == target.UTC().Format(time.DateOnly)
+		return sameDay == (op == OpEquals)
+	}
 	switch op {
 	case OpEquals:
 		return field.Equal(target)
