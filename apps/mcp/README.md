@@ -607,14 +607,17 @@ stop at 30 entries and say so; `--limit <n>` and `--all` change that.
 
 The package also runs two commands for working with documents as files. They
 read the same environment as the server: `PACA_API_KEY`, `PACA_API_URL` and
-`PACA_PROJECT_ID` (or `--project <id>`). `PACA_CLIENT` sets the client label
-sent with writes (default `paca-cli`). They need a Paca server with the
-document change feed and by-path routes; an older server answers "this Paca
-server is too old for pull/push".
+`PACA_PROJECT_ID` (or `--project <project>`: a task prefix, a name or an ID).
+Without `PACA_API_KEY` they use the sign-in saved by `paca auth login` and its
+default project. `PACA_CLIENT` sets the client label sent with writes (default
+`paca-cli`). They do not follow redirects, so `PACA_API_URL` must be the
+server's own address. They need a Paca server with the document change feed and
+by-path routes; an older server answers "this Paca server is too old for
+pull/push".
 
 ```bash
-npx @paca-ai/paca-mcp pull [--project <id>] [--dir .paca/docs] [--force] [--images]
-npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <id>] [--note "…"] [--task PACA-88] [--lock] [--force] [--dry-run] [--prune-images]
+npx @paca-ai/paca-mcp pull [--project <project>] [--dir .paca/docs] [--force] [--images]
+npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <project>] [--note "…"] [--task PACA-88] [--lock] [--force] [--dry-run] [--prune-images]
 ```
 
 The server also has a `pull_docs` tool (`projectId`, optional `dir`, optional
@@ -947,6 +950,7 @@ when the file has no uncommitted changes.
 | 1 | Error (bad arguments, server error, server too old) |
 | 2 | Conflict: the Paca copy changed since the last push or pull; `pull` merged with conflict markers or kept a file edited here that it could not merge; or `push` refused a mirror file until a pull settles it (an interrupted pull left it unfinished, or the version it was edited from is not known) |
 | 3 | The server could not be reached; nothing was recorded |
+| 4 | Not signed in, or the server refused the API key |
 
 ## Images in documents
 

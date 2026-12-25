@@ -1,12 +1,25 @@
+/** The entry of `pull` and `push` only; the other commands start in main.ts. */
+
 import { parseArgs } from "node:util";
-import { PacaAPIDocClient, PacaAPIError } from "../api/doc-client.js";
+import { PacaAPIClient } from "../api/client.js";
+import { PacaAPIDocClient } from "../api/doc-client.js";
+import { resolveProjectId } from "../resolve/project.js";
+import { describeError } from "./errors.js";
+import { stripControl } from "./output.js";
 import { type PullClient, type PullOptions, runPull } from "./pull.js";
 import { type PushClient, type PushOptions, runPush } from "./push.js";
-import { type CliIO, EXIT, UnreachableError } from "./state.js";
+import {
+	apiConfig,
+	parseKey,
+	projectRef,
+	resolveSession,
+	type Session,
+} from "./session.js";
+import { type CliIO, EXIT } from "./state.js";
 
 export const USAGE = `Usage:
   npx @paca-ai/paca-mcp                 start the MCP server (stdio)
-  npx @paca-ai/paca-mcp pull [--project <id>] [--dir .paca/docs] [--force]
+  npx @paca-ai/paca-mcp pull [--project <project>] [--dir .paca/docs] [--force]
       [--images]
       Mirror the project's documents to Markdown files in --dir.
       A file edited here is merged with the changes made in Paca.
@@ -15,7 +28,7 @@ export const USAGE = `Usage:
       --images downloads the images of the documents this pull writes to
       .paca-assets/<document id>/ next to each file, and names them by
       that path in the Markdown instead of their docfile:// URI.
-  npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <id>]
+  npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <project>]
       [--note "..."] [--task PACA-88] [--lock] [--force] [--dry-run]
       [--prune-images]
       Write a repository file to the document at --path (default
@@ -29,13 +42,15 @@ export const USAGE = `Usage:
       PACA_MCP_FILE_ROOTS. --prune-images deletes from Paca the images an
       earlier push uploaded and the file no longer shows.
 
-Environment: PACA_API_KEY (required), PACA_API_URL (default
-http://localhost:8080), PACA_PROJECT_ID (or --project), PACA_CLIENT (client
-label sent with writes, default paca-cli).
+Environment: PACA_API_KEY, PACA_API_URL (default http://localhost:8080),
+PACA_PROJECT_ID (or --project; the project's prefix, name or ID), PACA_CLIENT
+(client label sent with writes, default paca-cli). Without PACA_API_KEY they
+use the sign-in saved by paca auth login and its default project.
 
 Exit codes: 0 done or unchanged, 1 error, 2 conflict (the Paca copy changed;
 pull merged with conflict markers or kept a file it could not merge; or push
-refused a mirror file until a pull settles it), 3 server unreachable.
+refused a mirror file until a pull settles it), 3 server unreachable, 4 not
+signed in.
 
 Removing a mirrored file does not revoke copies already made of it.`;
 
@@ -67,20 +82,17 @@ export async function runCli(
 	}
 	const { values, positionals } = parsed;
 
-	const apiKey = env.PACA_API_KEY;
-	if (!apiKey) {
-		io.err("PACA_API_KEY is required (your Paca API key).");
-		return EXIT.error;
-	}
-	const projectId = values.project || env.PACA_PROJECT_ID;
-	if (!projectId) {
-		io.err("Set PACA_PROJECT_ID or pass --project <id>.");
-		return EXIT.error;
-	}
-	const baseURL = env.PACA_API_URL || "http://localhost:8080";
-	const client = new PacaAPIDocClient({ apiKey, baseURL });
-
 	try {
+		const session = await signIn(env);
+		const ref = projectRef(env, session, values.project);
+		if (!ref?.trim()) {
+			io.err("Set PACA_PROJECT_ID or pass --project <project>.");
+			return EXIT.error;
+		}
+		const config = apiConfig(session);
+		const projectId = await resolveProjectId(new PacaAPIClient(config), ref);
+		const client = new PacaAPIDocClient(config);
+
 		if (command === "pull") {
 			if (positionals.length) {
 				io.err(`pull takes no file: ${positionals.join(" ")}`);
@@ -114,7 +126,7 @@ export async function runCli(
 				force: values.force === true,
 				dryRun: values["dry-run"] === true,
 				client: env.PACA_CLIENT || "paca-cli",
-				server: baseURL,
+				server: config.baseURL,
 			};
 			if (values.path) opts.path = values.path;
 			if (values.note !== undefined) opts.note = values.note;
@@ -126,17 +138,23 @@ export async function runCli(
 		io.err(USAGE);
 		return EXIT.error;
 	} catch (err) {
-		if (err instanceof UnreachableError) {
-			io.err(err.message);
-			return EXIT.unreachable;
-		}
-		io.err(
-			err instanceof PacaAPIError
-				? err.message
-				: String((err as Error)?.message ?? err),
-		);
-		return EXIT.error;
+		const { message, exitCode } = describeError(err);
+		io.err(stripControl(message));
+		return exitCode;
 	}
+}
+
+/** The server and key from the environment, as these commands always took
+ *  them, or else the sign-in saved by `paca auth login`. */
+async function signIn(
+	env: NodeJS.ProcessEnv,
+): Promise<Pick<Session, "origin" | "apiKey" | "savedProject">> {
+	if (!env.PACA_API_KEY) return resolveSession(env);
+	return {
+		// Not parseOrigin: Paca may be served under a path.
+		origin: (env.PACA_API_URL || "http://localhost:8080").replace(/\/+$/, ""),
+		apiKey: parseKey(env.PACA_API_KEY),
+	};
 }
 
 const COMMON = {

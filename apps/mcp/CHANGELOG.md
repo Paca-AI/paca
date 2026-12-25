@@ -11,6 +11,8 @@ The package version follows the main Paca repository release and is published on
 - Project groups: the `list_project_groups` and `move_project_to_group` tools, an optional `project_group_id` on `create_project`, and the group ID in project output ([#1165](https://github.com/Paca-AI/paca/issues/1165)).
 
 ### Changed
+- `paca pull` and `paca push` use the sign-in and default project saved by `paca auth login` when `PACA_API_KEY` is not set. Without a key, or with one the server refuses, they exit with 4 instead of 1. The project can be given by its task prefix or name as well as its ID.
+- `paca pull` and `paca push` no longer follow redirects, which could hand the API key to another server: they stop and name the address to use. A request without an answer ends after two minutes. The `pull_docs` and `push_docs` tools work as before.
 - `paca` started from a terminal without arguments prints its help. Started by a program (stdin is not a terminal) it is the MCP server, as before; `paca mcp` starts the server either way. An unknown command is an error with a suggestion instead of starting the server; an unknown option still starts it, with a warning on stderr.
 - `package.json` states the Node.js versions the package runs on (20.19+, 22.13+ or 24+), which is what its jsdom dependency needs. The README said 18+.
 - A locked managed copy can be unlocked or edited (a push, or an update with `source_locked: false`) only by the account that locked it or a role with `docs:lock`. Anyone else gets a 403 `DOC_LOCK_FORBIDDEN` whose details name the locker (`locked_by`); naming the same `source.repository` is no longer enough on its own, and existing locks were assigned to the document's last editor ([#967](https://github.com/Paca-AI/paca/issues/967)).
