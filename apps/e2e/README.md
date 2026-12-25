@@ -61,6 +61,18 @@ an earlier chart release.
 CI runs these from `.github/workflows/e2e-k8s.yml` when the chart, the sandbox
 backend or these specs change.
 
+The same cluster can serve the main specs. In CI, run the `e2e-tests` workflow
+with `deployment: k8s`; locally:
+
+```bash
+E2E_BASE_URL=http://localhost:8088 E2E_MOCK_OIDC_URL=http://localhost:9091 \
+  bunx playwright test --project=chromium
+```
+
+Specs that reach into the Compose containers with `docker` skip themselves, so
+stop the Compose e2e stack first. A cluster created before a change to
+`k8s/kind.yaml` has to be recreated (`bun run stack:k8s:down`).
+
 ## Setup
 
 ```bash

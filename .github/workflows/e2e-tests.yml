@@ -1,12 +1,21 @@
 name: e2e-tests
 
-# Runs the Playwright specs in apps/e2e against the dedicated E2E docker stack
-# (deploy/docker-compose.e2e.yml). Manual trigger only: the stack builds every
-# service from source, so a run takes a while. Each selected browser runs as
-# its own parallel job with its own stack.
+# Runs the Playwright specs in apps/e2e against a throwaway stack: the dedicated
+# E2E docker stack (deploy/docker-compose.e2e.yml), or deploy/helm/paca on a
+# kind cluster. Manual trigger only: the stack builds every service from source,
+# so a run takes a while. Each selected browser runs as its own parallel job
+# with its own stack. The specs about Kubernetes itself are in e2e-k8s.yml.
 on:
   workflow_dispatch:
     inputs:
+      deployment:
+        description: "How to deploy the app under test"
+        type: choice
+        options:
+          - compose
+          - k8s
+        required: true
+        default: compose
       browsers:
         description: "Space-separated Playwright projects (chromium firefox webkit mobile-chrome mobile-safari)"
         required: true
@@ -20,7 +29,7 @@ on:
         required: false
         default: "2"
       build_agent_server:
-        description: "Also build the paca-agent-server-goose:e2e sandbox image (large, only needed for real agent runs)"
+        description: "Also build the paca-agent-server-goose:e2e sandbox image (large, only needed for real agent runs; compose only)"
         type: boolean
         required: false
         default: true
@@ -29,7 +38,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-tests-${{ github.ref }}
+  group: e2e-tests-${{ inputs.deployment }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -54,7 +63,7 @@ jobs:
           echo "browsers=$json" >> "$GITHUB_OUTPUT"
 
   e2e:
-    name: Playwright (${{ matrix.browser }})
+    name: Playwright (${{ matrix.browser }}, ${{ inputs.deployment }})
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -108,10 +117,18 @@ jobs:
           bunx playwright install --with-deps "$engine"
 
       - name: Set up Docker Buildx
+        if: ${{ inputs.deployment == 'compose' }}
         uses: docker/setup-buildx-action@v4
 
+      - name: Install kind
+        if: ${{ inputs.deployment == 'k8s' }}
+        uses: helm/kind-action@v1
+        with:
+          version: v0.33.0
+          install_only: true
+
       - name: Build agent-server sandbox image
-        if: ${{ inputs.build_agent_server }}
+        if: ${{ inputs.deployment == 'compose' && inputs.build_agent_server }}
         run: |
           docker build \
             -f services/agent-server/Dockerfile \
@@ -126,17 +143,24 @@ jobs:
         run: sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
 
       - name: Start E2E stack
+        if: ${{ inputs.deployment == 'compose' }}
         run: |
           # The plugin stores are gitignored; create them so the bind mounts
           # are owned by the runner user rather than created as root by Docker.
           mkdir -p plugins/local/{backend,frontend,mcp,skills}
           docker compose -f deploy/docker-compose.e2e.yml up -d --build --wait
 
+      - name: Start the kind stack
+        if: ${{ inputs.deployment == 'k8s' }}
+        working-directory: apps/e2e
+        run: bun run stack:k8s:up
+
       - name: Run Playwright tests
         working-directory: apps/e2e
         env:
           CI: "true"
-          E2E_BASE_URL: http://localhost
+          E2E_BASE_URL: ${{ inputs.deployment == 'k8s' && 'http://localhost:8088' || 'http://localhost' }}
+          E2E_MOCK_OIDC_URL: ${{ inputs.deployment == 'k8s' && 'http://localhost:9091' || 'http://localhost:9090' }}
           E2E_BROWSER: ${{ matrix.browser }}
           E2E_WORKERS: ${{ inputs.workers }}
           E2E_SPECS: ${{ inputs.specs }}
@@ -146,14 +170,30 @@ jobs:
             bunx playwright test --project="$E2E_BROWSER" --output="test-results/$E2E_BROWSER" $E2E_SPECS
 
       - name: Dump stack logs
-        if: failure()
+        if: ${{ failure() && inputs.deployment == 'compose' }}
         run: docker compose -f deploy/docker-compose.e2e.yml logs --no-color > e2e-stack.log 2>&1 || true
+
+      - name: Dump cluster state
+        if: ${{ failure() && inputs.deployment == 'k8s' }}
+        env:
+          KUBECONFIG: apps/e2e/.k8s/kubeconfig
+        run: |
+          {
+            kubectl get pods,deployments,statefulsets,services,pvc -A -o wide
+            kubectl get events -A --sort-by=.lastTimestamp
+            for namespace in paca paca-sandbox; do
+              for pod in $(kubectl get pods -n "$namespace" -o name); do
+                echo "=== $namespace $pod"
+                kubectl logs -n "$namespace" "$pod" --all-containers --tail=2000
+              done
+            done
+          } > e2e-stack.log 2>&1 || true
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ inputs.deployment }}-${{ matrix.browser }}
           path: |
             apps/e2e/playwright-report/
             apps/e2e/test-results/
@@ -162,5 +202,5 @@ jobs:
           retention-days: 14
 
       - name: Tear down E2E stack
-        if: always()
+        if: ${{ always() && inputs.deployment == 'compose' }}
         run: docker compose -f deploy/docker-compose.e2e.yml down -v

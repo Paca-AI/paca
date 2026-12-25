@@ -61,6 +61,8 @@ helm upgrade --install paca "$CHART_DIR" \
   --namespace "$NAMESPACE" --create-namespace \
   --values "$K8S_DIR/values.yaml"
 
+kubectl -n "$NAMESPACE" apply -f "$K8S_DIR/mock-oidc.yaml"
+
 # The chart does not set a NodePort; pin the one kind.yaml publishes.
 kubectl -n "$NAMESPACE" patch service paca-gateway --type strategic \
   --patch '{"spec":{"ports":[{"port":80,"nodePort":30080}]}}'

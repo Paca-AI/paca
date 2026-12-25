@@ -63,6 +63,8 @@ realtime:
 
 mcp:
   enabled: true
+  # tests/mcp/remote-mcp.spec.ts fills this cap.
+  maxSessionsPerKey: 3
   image:
     repository: paca-mcp
     tag: k8s-e2e
