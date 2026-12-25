@@ -1,6 +1,6 @@
 # Privacy Policy — Paca Browser Extension
 
-_Last updated: 2026-09-03_
+_Last updated: 2026-12-25_
 
 Paca is a browser extension that lets you comment directly on elements of
 your own self-hosted Paca instance's environment preview pages, and turn
@@ -13,7 +13,9 @@ The extension's scripts load on every page you visit — a technical
 requirement of how browser extensions work, not a choice to run everywhere
 — but on any page that isn't your own Paca instance's forwarded environment
 preview, all they do is check for a Paca-specific cookie and stop; nothing
-is captured or sent anywhere unless that check finds one. Only on a
+is sent anywhere unless that cookie points at a Paca instance you have
+approved in the extension's popup. The approved addresses are the only
+setting the extension stores, locally in your browser. Only on a
 forwarded preview page does the extension let you pin comments to page
 elements and send them directly to your own Paca instance's API.
 

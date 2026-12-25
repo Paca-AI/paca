@@ -24,18 +24,24 @@ in one click.
   reachable on (it can be anything, not just 443/80 — a local dev server on
   `:3000`, say), which the same-hostname trick above makes visible on a
   forwarded preview page too. The content script always takes the port
-  from this cookie rather than trusting an earlier snapshot, so it keeps
-  working even if Paca later moves to a different port. Its presence is
-  also the *entire* activation signal — there is no separate per-site
-  enable step: the extension holds broad host permissions from install
-  (see Install) and simply stays dormant, everywhere, until this cookie
-  shows up.
+  from this cookie rather than trusting an earlier snapshot.
 - A sibling cookie, `paca_scheme`, records whether the Paca app answers on
   `http` or `https` — needed because a forwarded preview's own scheme (a
   project's dev server might run its own local HTTPS, or might not) has no
   necessary relationship to the Paca app's. The content script uses this
   instead of assuming its own page's scheme, exactly the same "always read
   fresh from the cookie" reasoning as `paca_port` above.
+- The cookies only say where Paca *claims* to be. Any page can write them
+  with `document.cookie` — a random website, or whatever a forwarded preview
+  serves — so the extension does nothing until you have approved that exact
+  origin (scheme, host and port) in its popup. The popup is extension UI,
+  which no page can reach. If your instance moves to another address, approve
+  the new one.
+- The on-page toolbar is a *closed* shadow root and element picking ignores
+  synthetic events, so the previewed app cannot press the extension's buttons
+  to post comments or capture screenshots. That app can still hide or restyle
+  the toolbar as a whole, and (being on an allowed hostname, see below) call
+  the annotation endpoints itself with your session.
 - Two pairs of auth cookies exist, and which one the browser actually
   attaches depends on that scheme comparison. `access_token`/`refresh_token`
   (the same pair the main web app uses) ride along when the forwarded
@@ -72,10 +78,11 @@ zip; install it as an unpacked extension:
    folder. Chrome will show an install-time prompt for reading/changing
    data on all sites — that's the `<all_urls>` permission above; the
    content script itself stays inert everywhere except where the
-   `paca_port` cookie above actually shows up.
-3. Log into your Paca instance in a normal tab. That's it — no extension
-   UI to click through. The next time you open a forwarded environment
-   preview on the same hostname, the toolbar appears on its own.
+   `paca_port` cookie above points at an instance you have approved.
+3. Log into your Paca instance in a normal tab, click the extension's icon,
+   check that the address shown is the one you open Paca on, and click
+   **Trust this instance**. This is needed once. Forwarded environment
+   previews on the same hostname then show the toolbar on their own.
 4. Make sure your deployment's `PORT_FORWARD_HOST` (Helm) / `PORT_FORWARD_HOST`
    (Compose) points at that *same hostname* the Paca app itself is served
    from (just a different port per environment). If it points somewhere
@@ -100,8 +107,8 @@ Then "Load unpacked" against `dist/` in place of the downloaded
 
 If a forwarded preview doesn't show the toolbar and you expected it to,
 open DevTools' console on that page and filter for `[Paca]` — the content
-script logs exactly which check it failed (no cookie, or the
-`port-forwards/resolve` API call itself, with the underlying error) instead
+script logs exactly which check it failed (no cookie, an instance you have
+not approved, or the `port-forwards/resolve` API call itself, with the underlying error) instead
 of failing silently.
 
 ## Development
@@ -116,4 +123,6 @@ ES-module background worker and the plain (script-free) HTML options page.
 ```bash
 npm run build   # tsc -b, then all 4 Vite builds, then copy manifest.json
 npm run lint
+npx playwright-core install chromium   # once, for the tests
+npm test        # runs the built dist/ in a real Chromium
 ```

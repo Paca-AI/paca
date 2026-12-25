@@ -128,6 +128,34 @@
 			.pill.inactive::before {
 				background: var(--muted-foreground);
 			}
+			[hidden] { display: none; }
+			.origin {
+				margin: 8px 0 0;
+				font-family: ui-monospace, monospace;
+				font-weight: 600;
+				overflow-wrap: anywhere;
+			}
+			button {
+				margin-top: 12px;
+				padding: 6px 12px;
+				border-radius: var(--radius);
+				font: inherit;
+				font-weight: 600;
+				cursor: pointer;
+				overflow-wrap: anywhere;
+			}
+			#trust-button {
+				border: 1px solid var(--primary);
+				background: var(--primary);
+				color: var(--primary-foreground);
+			}
+			#revoke-button {
+				display: block;
+				border: 1px solid var(--border);
+				background: transparent;
+				color: var(--muted-foreground);
+			}
+			#revoke-button[hidden] { display: none; }
 		</style>
 	</head>
 	<body>
@@ -190,15 +218,21 @@
 				<span class="tagline">On-page comments</span>
 			</div>
 			<p class="hint">
-				Log into your Paca instance once in this browser and Paca activates
-				automatically wherever it's relevant — including an environment's
-				forwarded preview — with nothing to enable here.
-			</p>
-			<p class="hint">
-				Look for a small toolbar at the bottom of the page on an active
-				preview to comment on an element.
+				Log into your Paca instance, then approve its address here once. After
+				that, a small toolbar appears at the bottom of its environment previews
+				so you can comment on an element.
 			</p>
 			<span class="pill inactive" id="status-pill">Checking this page…</span>
+			<div id="trust-panel" hidden>
+				<p class="hint">This page says your Paca instance is at:</p>
+				<p class="origin" id="trust-origin"></p>
+				<p class="hint">
+					Approve it only if this is the address you open Paca on. An approved
+					instance receives your comments, screenshots and failed requests.
+				</p>
+				<button type="button" id="trust-button">Trust this instance</button>
+			</div>
+			<button type="button" id="revoke-button" hidden></button>
 		</div>
 		<script type="module" src="./main.ts"></script>
 	</body>
