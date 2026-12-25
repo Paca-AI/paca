@@ -39,15 +39,19 @@ Then run it from your project's directory:
 
 ```sh
 cd /path/to/your/project
-paca-acp-bridge run \
+PACA_ACP_TOKEN=<token> paca-acp-bridge run \
   --agent-id <agent-id> \
-  --token <token> \
   --server https://your-paca-instance.example.com
 ```
 
-`--agent-id`, `--token`, and `--server` can also be set via
-`PACA_ACP_AGENT_ID`, `PACA_ACP_TOKEN`, and `PACA_ACP_SERVER`. The agent id and
-token are shown once when you generate (or regenerate) the local bridge token
+In PowerShell on Windows:
+
+```powershell
+$env:PACA_ACP_TOKEN='<token>'; paca-acp-bridge run --agent-id <agent-id> --server <url>
+```
+
+`--agent-id` and `--server` can also be set via `PACA_ACP_AGENT_ID` and
+`PACA_ACP_SERVER`. The agent id and token are shown once when you generate (or regenerate) the local bridge token
 for an ACP agent in Paca's Agents UI — copy the run command shown there.
 
 By default the ACP server operates on your current directory; pass
@@ -58,8 +62,20 @@ Building from source instead (requires Go 1.26+):
 ```sh
 cd apps/acp-bridge
 go build -o paca-acp-bridge ./cmd/paca-acp-bridge
-./paca-acp-bridge run --agent-id <agent-id> --token <token> --server <url>
+PACA_ACP_TOKEN=<token> ./paca-acp-bridge run --agent-id <agent-id> --server <url>
 ```
+
+### Keeping the bridge token private
+
+The bridge takes `PACA_ACP_TOKEN` out of the environment of every process it
+spawns, and on Linux also stops those processes from reading it through
+`/proc`. The older `--token <token>` flag still works but is deprecated: any
+local user can read it in the process list.
+
+This does not sandbox the agent. It runs as your OS user, so it can read any
+file you can, including a `token_file` (see below) or a shell history that
+holds the command. On macOS it can also read the bridge's environment (`ps -E`).
+Regenerate the token in Paca if you think it has leaked.
 
 ## Run several agents together
 

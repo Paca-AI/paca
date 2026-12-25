@@ -33,6 +33,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -280,9 +281,27 @@ func newClient(stdin io.WriteCloser, stdout io.Reader, wait func() error, kill f
 	return c
 }
 
+// bridgeTokenEnv authenticates the bridge itself to Paca. No subprocess may
+// inherit it: the agent runs whatever its prompt leads it to run, and with the
+// token it could connect to Paca as this bridge.
+const bridgeTokenEnv = "PACA_ACP_TOKEN"
+
+// childEnv is environ without the bridge token, followed by extraEnv.
+func childEnv(environ, extraEnv []string) []string {
+	env := make([]string, 0, len(environ)+len(extraEnv))
+	for _, entry := range environ {
+		// Variable names are case-insensitive on Windows.
+		if name, _, _ := strings.Cut(entry, "="); strings.EqualFold(name, bridgeTokenEnv) {
+			continue
+		}
+		env = append(env, entry)
+	}
+	return append(env, extraEnv...) // later entries win
+}
+
 // Spawn starts command as a subprocess rooted at workspace (with extraEnv
-// KEY=VALUE entries added to the inherited environment) and returns a
-// Client ready for Initialize. onUpdate is called synchronously on the
+// KEY=VALUE entries added to the inherited environment, minus the bridge's
+// own token) and returns a Client ready for Initialize. onUpdate is called synchronously on the
 // connection's single read goroutine for every session/update notification
 // received for the lifetime of the Client — it must not block for long (queue
 // work elsewhere if needed), since it holds up processing of the next line
@@ -294,7 +313,7 @@ func Spawn(command []string, workspace string, extraEnv []string, onUpdate func(
 	}
 	cmd := exec.Command(command[0], command[1:]...)
 	cmd.Dir = workspace
-	cmd.Env = append(os.Environ(), extraEnv...) // later entries win
+	cmd.Env = childEnv(os.Environ(), extraEnv)
 	cmd.Stderr = os.Stderr
 
 	stdin, err := cmd.StdinPipe()

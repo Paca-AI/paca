@@ -440,6 +440,7 @@
 			"generating": "Generating…",
 			"generateFailed": "Couldn't generate a token. Please try again.",
 			"tokenWarning": "Copy this now — it won't be shown again.",
+			"powershellHint": "In PowerShell on Windows, run this instead:",
 			"claudeSetupTokenHint": "Claude Code also needs its own one-time sign-in — run this before starting the bridge below, or the bridge won't have anything to authenticate with:",
 			"claudeOauthExportHint": "This only prints the token — copy it and export it so the bridge can actually use it:",
 			"localAuthExportHint": "{{provider}} also needs its own local auth before the bridge starts, or it won't have anything to authenticate with:",

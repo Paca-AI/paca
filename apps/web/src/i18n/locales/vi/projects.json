@@ -440,6 +440,7 @@
 			"generating": "Đang tạo…",
 			"generateFailed": "Không thể tạo token. Vui lòng thử lại.",
 			"tokenWarning": "Hãy sao chép ngay bây giờ — nó sẽ không hiển thị lại lần nữa.",
+			"powershellHint": "Trên PowerShell của Windows, hãy chạy lệnh sau:",
 			"claudeSetupTokenHint": "Claude Code cũng cần đăng nhập một lần riêng — hãy chạy lệnh này trước khi khởi động cầu nối bên dưới, nếu không cầu nối sẽ không có gì để xác thực:",
 			"claudeOauthExportHint": "Lệnh này chỉ in ra token — hãy sao chép và export nó để cầu nối có thể thực sự sử dụng:",
 			"localAuthExportHint": "{{provider}} cũng cần xác thực cục bộ riêng trước khi cầu nối khởi động, nếu không sẽ không có gì để xác thực:",

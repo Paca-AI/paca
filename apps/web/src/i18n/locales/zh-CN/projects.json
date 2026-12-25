@@ -440,6 +440,7 @@
 			"generating": "正在生成…",
 			"generateFailed": "无法生成令牌，请重试。",
 			"tokenWarning": "请立即复制 — 它不会再次显示。",
+			"powershellHint": "在 Windows 的 PowerShell 中，请改为运行：",
 			"claudeSetupTokenHint": "Claude Code 还需要单独进行一次登录 — 请在启动下面的桥接程序之前运行此命令，否则桥接程序将没有可用于身份验证的凭据：",
 			"claudeOauthExportHint": "此命令只会打印令牌 — 请复制它并导出，以便桥接程序能够真正使用它：",
 			"localAuthExportHint": "{{provider}} 在桥接程序启动前也需要进行自己的本地身份验证，否则将没有可用于身份验证的凭据：",

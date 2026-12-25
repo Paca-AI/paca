@@ -440,6 +440,7 @@
 			"generating": "Gerando…",
 			"generateFailed": "Não foi possível gerar um token. Tente novamente.",
 			"tokenWarning": "Copie agora — ele não será mostrado novamente.",
+			"powershellHint": "No PowerShell do Windows, execute este comando:",
 			"claudeSetupTokenHint": "O Claude Code também precisa de seu próprio login único — execute isto antes de iniciar a ponte abaixo, ou a ponte não terá com o que se autenticar:",
 			"claudeOauthExportHint": "Este comando apenas exibe o token — copie-o e exporte-o para que a ponte possa realmente usá-lo:",
 			"localAuthExportHint": "O {{provider}} também precisa de sua própria autenticação local antes que a ponte inicie, ou ela não terá com o que se autenticar:",

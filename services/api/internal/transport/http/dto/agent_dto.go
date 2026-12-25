@@ -310,8 +310,9 @@ func AssignedCommentWindowOrDefault(v *int) int {
 // /projects/:projectId/agents/:agentId/acp-bridge-token. Token is shown once
 // and cannot be retrieved again — only its hash is persisted.
 type GenerateACPBridgeTokenResponse struct {
-	Token      string `json:"token"`
-	RunCommand string `json:"run_command"`
+	Token                string `json:"token"`
+	RunCommand           string `json:"run_command"`
+	RunCommandPowerShell string `json:"run_command_powershell"`
 }
 
 // GenerateMCPAgentKeyResponse is the body returned for POST

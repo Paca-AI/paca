@@ -251,6 +251,7 @@ function buildMcpConnectCommand(
 type CopyField =
 	| "install"
 	| "run"
+	| "runPowershell"
 	| "skill"
 	| "mcp"
 	| "claudeSetupToken"
@@ -634,6 +635,16 @@ export function AcpBridgeSetup({
 								command={revealed.run_command}
 								copied={copiedField === "run"}
 								onCopy={() => copy("run", revealed.run_command)}
+							/>
+							<p className="text-xs text-muted-foreground">
+								{t("agents.acpSetup.powershellHint")}
+							</p>
+							<CommandBox
+								command={revealed.run_command_powershell}
+								copied={copiedField === "runPowershell"}
+								onCopy={() =>
+									copy("runPowershell", revealed.run_command_powershell)
+								}
 							/>
 						</div>
 					)}

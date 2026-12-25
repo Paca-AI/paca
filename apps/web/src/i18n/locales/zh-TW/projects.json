@@ -440,6 +440,7 @@
 			"generating": "產生中…",
 			"generateFailed": "無法產生權杖。請再試一次。",
 			"tokenWarning": "請立即複製——之後不會再顯示。",
+			"powershellHint": "在 Windows 的 PowerShell 中，請改為執行：",
 			"claudeSetupTokenHint": "Claude Code 也需要自己的一次性登入——請在啟動下方的橋接器之前執行這個指令，否則橋接器將沒有可用於身分驗證的憑證：",
 			"claudeOauthExportHint": "這只會印出權杖——請複製並匯出它，讓橋接器能實際使用：",
 			"localAuthExportHint": "{{provider}} 在橋接器啟動前也需要先完成自己的本機驗證，否則橋接器將沒有可用於身分驗證的憑證：",
