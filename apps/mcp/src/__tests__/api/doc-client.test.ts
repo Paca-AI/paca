@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../utils/index.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../../utils/index.js")>();
+vi.mock("../../utils/converters.js", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../../utils/converters.js")>();
 	return {
 		...actual,
 		markdownToBlocknote: vi.fn((md: string) => [

@@ -1,5 +1,5 @@
 import type { UploadSession } from "../types/index.js";
-import { formatApiRequestError } from "../utils/index.js";
+import { formatApiRequestError } from "../utils/api-error.js";
 
 /** A file to upload: its name, MIME type and bytes. */
 export interface UploadInput {

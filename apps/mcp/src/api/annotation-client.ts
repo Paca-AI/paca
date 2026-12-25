@@ -4,7 +4,7 @@ import type {
 	PageAnnotation,
 	SuccessEnvelope,
 } from "../types/index.js";
-import { formatApiRequestError } from "../utils/index.js";
+import { formatApiRequestError } from "../utils/api-error.js";
 import { authHeader } from "./auth-header.js";
 
 /**

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../utils/index.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../../utils/index.js")>();
+vi.mock("../../utils/converters.js", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../../utils/converters.js")>();
 	return {
 		...actual,
 		markdownToBlocknote: vi.fn((md: string) => [
@@ -147,7 +148,7 @@ describe("PacaAPITaskExtendedClient", () => {
 		});
 
 		it("converts markdown content to blocknote blocks", async () => {
-			const { markdownToBlocknote } = await import("../../utils/index.js");
+			const { markdownToBlocknote } = await import("../../utils/converters.js");
 			const client = new PacaAPITaskExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "c1" }));
 			await client.addTaskComment("p1", "t1", { content: "# Heading" });
@@ -173,7 +174,7 @@ describe("PacaAPITaskExtendedClient", () => {
 		});
 
 		it("converts markdown content to blocknote blocks on update", async () => {
-			const { markdownToBlocknote } = await import("../../utils/index.js");
+			const { markdownToBlocknote } = await import("../../utils/converters.js");
 			const client = new PacaAPITaskExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "c1" }));
 			await client.updateTaskComment("p1", "t1", "c1", {

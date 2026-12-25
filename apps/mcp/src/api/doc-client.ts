@@ -11,9 +11,10 @@ import type {
 	SuccessEnvelope,
 	UpdateFolderInput,
 } from "../types/index.js";
+import { formatApiRequestError } from "../utils/api-error.js";
 import { fileNameFromUrl } from "../utils/doc-files.js";
-import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
+import { toBlocks } from "./markdown.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 import { type UploadInput, uploadFile } from "./upload.js";
 
@@ -527,7 +528,7 @@ export class PacaAPIDocClient {
 		docId: string,
 		content: string,
 	): Promise<DocumentActivity> {
-		const contentBlocks = content ? markdownToBlocknote(content) : null;
+		const contentBlocks = content ? await toBlocks(content) : null;
 		return this.post(`/api/v1/projects/${projectId}/docs/${docId}/comments`, {
 			content: contentBlocks,
 		});
@@ -539,7 +540,7 @@ export class PacaAPIDocClient {
 		commentId: string,
 		content: string,
 	): Promise<DocumentActivity> {
-		const contentBlocks = content ? markdownToBlocknote(content) : null;
+		const contentBlocks = content ? await toBlocks(content) : null;
 		return this.patch(
 			`/api/v1/projects/${projectId}/docs/${docId}/comments/${commentId}`,
 			{ content: contentBlocks },

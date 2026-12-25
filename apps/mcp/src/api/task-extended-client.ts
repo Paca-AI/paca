@@ -7,13 +7,10 @@ import type {
 	TaskLink,
 	UpdateCommentInput,
 } from "../types/index.js";
-import {
-	formatApiRequestError,
-	linkTeamMentions,
-	type MentionableMember,
-	markdownToBlocknote,
-} from "../utils/index.js";
+import { formatApiRequestError } from "../utils/api-error.js";
+import type { MentionableMember } from "../utils/converters.js";
 import { authHeader } from "./auth-header.js";
+import { toBlocks } from "./markdown.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 
 /**
@@ -121,6 +118,7 @@ export class PacaAPITaskExtendedClient {
 	private async linkMentions(projectId: string, blocks: any[]): Promise<any[]> {
 		if (!JSON.stringify(blocks).includes("@")) return blocks;
 		try {
+			const { linkTeamMentions } = await import("../utils/converters.js");
 			const members: MentionableMember[] = [];
 			let cursor: string | undefined;
 			// Bounded: a project has no fixed upper bound on members.
@@ -149,7 +147,7 @@ export class PacaAPITaskExtendedClient {
 		input: CreateCommentInput,
 	): Promise<TaskActivity> {
 		const contentBlocks = input.content
-			? await this.linkMentions(projectId, markdownToBlocknote(input.content))
+			? await this.linkMentions(projectId, await toBlocks(input.content))
 			: null;
 
 		const body: any = {
@@ -169,7 +167,7 @@ export class PacaAPITaskExtendedClient {
 		input: UpdateCommentInput,
 	): Promise<TaskActivity> {
 		const contentBlocks = input.content
-			? await this.linkMentions(projectId, markdownToBlocknote(input.content))
+			? await this.linkMentions(projectId, await toBlocks(input.content))
 			: null;
 
 		const body: any = {

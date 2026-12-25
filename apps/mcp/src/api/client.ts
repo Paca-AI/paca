@@ -22,8 +22,9 @@ import type {
 	UpdateSprintInput,
 	UpdateTaskInput,
 } from "../types/index.js";
-import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
+import { formatApiRequestError } from "../utils/api-error.js";
 import { authHeader } from "./auth-header.js";
+import { toBlocks } from "./markdown.js";
 import {
 	LIST_PAGE_SIZE,
 	type Page,
@@ -342,7 +343,7 @@ export class PacaAPIClient {
 
 	async createTask(input: CreateTaskInput): Promise<Task> {
 		const descriptionBlocks = input.description
-			? markdownToBlocknote(input.description)
+			? await toBlocks(input.description)
 			: null;
 
 		const body: any = {
@@ -381,7 +382,7 @@ export class PacaAPIClient {
 		if (input.title !== undefined) body.title = input.title;
 		if (input.description !== undefined) {
 			body.description = input.description
-				? markdownToBlocknote(input.description)
+				? await toBlocks(input.description)
 				: null;
 		}
 		if (input.status_id !== undefined) body.status_id = input.status_id;
@@ -513,9 +514,7 @@ export class PacaAPIClient {
 	}
 
 	async createDocument(input: CreateDocumentInput): Promise<Document> {
-		const contentBlocks = input.content
-			? markdownToBlocknote(input.content)
-			: null;
+		const contentBlocks = input.content ? await toBlocks(input.content) : null;
 
 		const body: any = {
 			project_id: input.project_id,
@@ -542,7 +541,7 @@ export class PacaAPIClient {
 
 		if (input.title !== undefined) body.title = input.title;
 		if (input.content !== undefined) {
-			body.content = input.content ? markdownToBlocknote(input.content) : null;
+			body.content = input.content ? await toBlocks(input.content) : null;
 		}
 		if (input.folder_id !== undefined) body.folder_id = input.folder_id;
 		if (input.position !== undefined) body.position = input.position;

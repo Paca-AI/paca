@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock markdownToBlocknote so tests don't need a live BlockNote editor, while
-// keeping the real formatApiRequestError (used by the error-handling tests
-// below). client.ts imports from "../utils/index.js" (relative to src/api/),
-// which resolves to the same absolute path as "../../utils/index.js" here.
-vi.mock("../../utils/index.js", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../../utils/index.js")>();
+// Mock markdownToBlocknote so tests don't need a live BlockNote editor.
+// toBlocks (src/api/markdown.ts) imports it on first use.
+vi.mock("../../utils/converters.js", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../../utils/converters.js")>();
 	return {
 		...actual,
 		markdownToBlocknote: vi.fn((md: string) => [
@@ -551,7 +550,7 @@ describe("PacaAPIClient – createTask", () => {
 	});
 
 	it("converts markdown description via markdownToBlocknote", async () => {
-		const { markdownToBlocknote } = await import("../../utils/index.js");
+		const { markdownToBlocknote } = await import("../../utils/converters.js");
 		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
 		await makeClient().createTask({
 			project_id: "proj-1",
@@ -586,7 +585,7 @@ describe("PacaAPIClient – updateTask", () => {
 	});
 
 	it("converts description markdown when provided", async () => {
-		const { markdownToBlocknote } = await import("../../utils/index.js");
+		const { markdownToBlocknote } = await import("../../utils/converters.js");
 		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
 		await makeClient().updateTask("proj-1", "t1", {
 			description: "**Update**",
@@ -814,7 +813,7 @@ describe("PacaAPIClient – createDocument", () => {
 	});
 
 	it("converts content markdown to blocknote when provided", async () => {
-		const { markdownToBlocknote } = await import("../../utils/index.js");
+		const { markdownToBlocknote } = await import("../../utils/converters.js");
 		vi.stubGlobal("fetch", mockFetchOk({ id: "doc-1" }));
 		await makeClient().createDocument({
 			project_id: "proj-1",
