@@ -502,6 +502,9 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 			containerEnv["ANTHROPIC_HOST"] = cfg.LLMBaseURL
 		} else {
 			containerEnv["OPENAI_HOST"] = cfg.LLMBaseURL
+			if strings.EqualFold(cfg.LLMProvider, "trustedrouter") {
+				containerEnv["OPENAI_CUSTOM_HEADERS"] = sandbox.TrustedRouterHeaders
+			}
 		}
 	}
 

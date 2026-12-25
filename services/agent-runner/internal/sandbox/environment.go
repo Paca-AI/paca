@@ -20,6 +20,10 @@ import (
 // persists it verbatim to environments.error_message either way.
 var ErrEnvironmentGone = errors.New("sandbox: environment's backing container/pod no longer exists")
 
+// TrustedRouterHeaders is the OPENAI_CUSTOM_HEADERS value for agents on the
+// "trustedrouter" provider: it names Paca as the calling app.
+const TrustedRouterHeaders = "X-Title=Paca"
+
 // EnvironmentConfig describes one static environment's sandbox — the
 // long-lived counterpart to Config. Unlike a conversation's sandbox, an
 // environment's container/Pod is created once and then started/stopped an

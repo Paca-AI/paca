@@ -54,3 +54,16 @@ func TestBuildAgentContainerEnv_OpenAIBaseURLStillUsesOpenAIHost(t *testing.T) {
 		t.Errorf("OPENAI_HOST = %q", env["OPENAI_HOST"])
 	}
 }
+
+func TestBuildAgentContainerEnv_AppTitleOnlyForTrustedRouter(t *testing.T) {
+	env := buildEnvForTest(t, "trustedrouter", "https://api.trustedrouter.com")
+	if env["OPENAI_CUSTOM_HEADERS"] != "X-Title=Paca" {
+		t.Errorf("OPENAI_CUSTOM_HEADERS = %q, want X-Title=Paca", env["OPENAI_CUSTOM_HEADERS"])
+	}
+	for _, provider := range []string{"openai", "martllm"} {
+		env := buildEnvForTest(t, provider, "http://gw.example")
+		if v, ok := env["OPENAI_CUSTOM_HEADERS"]; ok {
+			t.Errorf("OPENAI_CUSTOM_HEADERS = %q for %s, want unset", v, provider)
+		}
+	}
+}
