@@ -75,7 +75,7 @@ upgrading manually.
 
 After Paca is running:
 
-1. Generate an API key: **Settings → API Keys → New Key**
+1. Generate an API key: **Account → API keys → New key**
 2. Add the Paca MCP server to your agent config (Claude Desktop example):
 
 ```json

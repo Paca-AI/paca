@@ -416,7 +416,7 @@ Any client that speaks MCP works. Typical configuration:
 
 | Variable | Required | Default | Description |
 |:--|:--|:--|:--|
-| `PACA_API_KEY` | Yes | — | API key from your Paca instance (Settings → API Keys) |
+| `PACA_API_KEY` | Yes | — | API key from your Paca instance (Account → API keys) |
 | `PACA_API_URL` | No | `http://localhost:8080` | URL of your Paca API |
 
 ### Remote MCP
@@ -431,7 +431,7 @@ claude mcp add --transport http paca https://your-paca-host/mcp
 
 **Claude (custom connector)** — add `https://your-paca-host/mcp` as a custom connector and choose automatic registration. Paca signs you in with OAuth.
 
-**Any client with a bearer token** — send your API key (Settings → API Keys) as `Authorization: Bearer <key>`:
+**Any client with a bearer token** — send your API key (Account → API keys) as `Authorization: Bearer <key>`:
 
 ```bash
 claude mcp add --transport http paca https://your-paca-host/mcp \

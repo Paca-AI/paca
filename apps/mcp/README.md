@@ -181,7 +181,7 @@ Generate it from the agent's setup page in the Paca UI (Project → Agents → t
 
 When `PACA_AGENT_ID` is not set:
 
-1. **Authentication**: Uses user's personal API key (from Settings → API Keys)
+1. **Authentication**: Uses user's personal API key (from Account → API keys)
 2. **No Impersonation**: Acts as the authenticated user directly
 
 **Configuration:**

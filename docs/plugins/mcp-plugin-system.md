@@ -37,7 +37,7 @@ Paca MCP Server (apps/mcp)
 | `plugin-loader.ts` | `apps/mcp/src/` | Fetches plugin list, imports modules, builds `PluginRegistry` |
 | `PluginRegistry` | `apps/mcp/src/plugin-loader.ts` | Holds loaded plugins, merges tools, routes calls |
 | `server.ts` | `apps/mcp/src/` | Async server factory; integrates plugin registry |
-| `@paca-ai/plugin-sdk-mcp` | `plugin-sdk-mcp/` | SDK for plugin developers |
+| `@paca-ai/plugin-sdk-mcp` | [Paca-AI/plugin-sdk-mcp](https://github.com/Paca-AI/plugin-sdk-mcp) | SDK for plugin developers |
 
 ## Plugin Manifest
 

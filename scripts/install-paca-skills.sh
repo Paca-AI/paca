@@ -579,7 +579,7 @@ if ! fetch_with_status "${PACA_API_URL%/}/api/v1/skills" "${skills_json}" "${PAC
   if [[ "${LAST_FETCH_STATUS}" == "401" ]]; then
     error "${PACA_API_URL}/api/v1/skills rejected the request (401 Unauthorized)."
     error "Either PACA_API_KEY is wrong, or this deployment requires authentication that wasn't provided."
-    error "Check the key (Paca → Settings → API Keys) and re-run."
+    error "Check the key (Paca → Account → API keys) and re-run."
   else
     error "Could not fetch skills from ${PACA_API_URL}/api/v1/skills (status: ${LAST_FETCH_STATUS})."
     error "Check the URL is correct and the instance is reachable, then re-run."
@@ -682,7 +682,7 @@ if fetch_with_status "${PACA_API_URL%/}/api/v1/plugins" "${plugins_json}" "${PAC
 elif [[ "${LAST_FETCH_STATUS}" == "401" ]]; then
   error "${PACA_API_URL}/api/v1/plugins rejected the request (401 Unauthorized)."
   error "Either PACA_API_KEY is wrong, or this deployment requires authentication that wasn't provided."
-  error "Check the key (Paca → Settings → API Keys) and re-run."
+  error "Check the key (Paca → Account → API keys) and re-run."
   FATAL_ERROR="Authentication to ${PACA_API_URL} failed (401) — plugin-contributed skills were not installed."
 else
   warn "Could not reach ${PACA_API_URL}/api/v1/plugins — skipping plugin-contributed skills."

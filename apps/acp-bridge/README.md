@@ -169,7 +169,7 @@ PACA_API_URL=<your-paca-url> \
 
 `PACA_API_URL` is required here — the installer fetches skill content from
 that instance's API (matching the exact version it's running) rather than
-GitHub. `PACA_API_KEY` (from Paca → Settings → API Keys) is optional, but
+GitHub. `PACA_API_KEY` (from Paca → Account → API keys) is optional, but
 also pulls in skills contributed by any plugins enabled on that instance.
 Run this from the same project directory you'll run the ACP bridge from —
 Claude Code and Gemini CLI pick the skills up globally either way, but
