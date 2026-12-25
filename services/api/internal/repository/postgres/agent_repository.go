@@ -1376,7 +1376,7 @@ func (r *AgentRepository) DeleteEnvVar(ctx context.Context, id uuid.UUID) error 
 // all. 'tool_call' is what both of today's live runtimes count as one
 // "iteration": services/agent-runner's native Go ACP path
 // (internal/handler/handler.go, for llm-type/Goose conversations) and
-// apps/acp-bridge's own Go daemon (for acp-type conversations) both persist
+// apps/cli's own Go daemon (for acp-type conversations) both persist
 // the raw ACP SessionUpdateKind directly, with no OpenHands SDK underneath
 // either one — see executor.go's maxToolCalls, the same cap
 // agent_service.go's MaxIterations applies against this count.
@@ -1390,7 +1390,7 @@ func (r *AgentRepository) DeleteEnvVar(ctx context.Context, id uuid.UUID) error 
 // live rather than stored, for the identical reason iteration_count is, and
 // from the identical two origins: services/agent-runner's handler.Handler
 // (llm-type/Goose conversations, see its own doc comment) and
-// apps/acp-bridge's runner package (acp-type conversations, see
+// apps/cli's runner package (acp-type conversations, see
 // runner.emitTurnUsage) each persist one 'turn_usage' event per turn with a
 // JSON payload of {input_tokens, output_tokens, total_tokens, cost_usd} —
 // the first three are that turn's own token counts (ACP's

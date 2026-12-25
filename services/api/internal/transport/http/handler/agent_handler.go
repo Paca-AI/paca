@@ -75,6 +75,8 @@ type AgentHandler struct {
 	// guard strict — see WithJevPrivateHosts.
 	jevPrivateHosts *netguard.PrivateHosts
 	listScoper      ListScoper
+	identities      agentByIDReader
+	agentGrants     agentGrantRevoker
 }
 
 // NewAgentHandler returns an AgentHandler wired to the agent service.
@@ -90,6 +92,88 @@ func NewAgentHandler(svc agentdom.Service, aiAgentURL, aiAgentInternalKey, publi
 		publicURL:          publicURL,
 		httpClient:         &http.Client{Timeout: aiAgentHTTPTimeout},
 	}
+}
+
+// agentByIDReader reads the agent an agent caller is.
+type agentByIDReader interface {
+	FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
+}
+
+// agentGrantRevoker ends the OAuth grants that act as an agent.
+type agentGrantRevoker interface {
+	RevokeAgentGrants(ctx context.Context, agentID uuid.UUID) error
+}
+
+// WithIdentityReader sets what GET /agents/me reads.
+func (h *AgentHandler) WithIdentityReader(r agentByIDReader) *AgentHandler {
+	h.identities = r
+	return h
+}
+
+// WithAgentGrantRevoker sets what a new bridge token uses to also end the
+// agent's OAuth sign-ins (only wired when OAuth is enabled).
+func (h *AgentHandler) WithAgentGrantRevoker(r agentGrantRevoker) *AgentHandler {
+	h.agentGrants = r
+	return h
+}
+
+// GetMe handles GET /api/v1/agents/me: who the calling agent is.
+func (h *AgentHandler) GetMe(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	if h.identities == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "agent reader not available"))
+		return
+	}
+	a, err := h.identities.FindAgentByID(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	out := map[string]any{
+		"id": a.ID, "name": a.Name, "handle": a.Handle,
+		"agent_type": a.AgentType, "scope": a.AgentScope, "project_id": nil,
+	}
+	if a.ProjectID != uuid.Nil {
+		out["project_id"] = a.ProjectID
+	}
+	presenter.OK(w, r, out)
+}
+
+// bridgeTicketTTL is how long a bridge ticket opens a connection for. The
+// bridge asks for a new one each time it connects.
+const bridgeTicketTTL = 60 * time.Second
+
+// BridgeTicket handles POST /api/v1/agents/me/bridge-ticket: a signed-in
+// agent gets a short-lived ticket that authenticates its bridge connection to
+// agent-runner, in place of the long-lived bridge token.
+func (h *AgentHandler) BridgeTicket(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	if h.aiAgentInternalKey == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "the agent runner is not configured"))
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	presenter.OK(w, r, map[string]any{
+		"ticket":     mintRunnerTicket(h.aiAgentInternalKey, ticketPurposeBridge, agentID, bridgeTicketTTL),
+		"expires_in": int(bridgeTicketTTL.Seconds()),
+	})
+}
+
+// revokeAgentGrants ends the agent's OAuth sign-ins along with a replaced
+// bridge token, so that "new token" cuts off every computer running it.
+func (h *AgentHandler) revokeAgentGrants(ctx context.Context, agentID uuid.UUID) error {
+	if h.agentGrants == nil {
+		return nil
+	}
+	return h.agentGrants.RevokeAgentGrants(ctx, agentID)
 }
 
 // WithListScoper limits agent listings to the agents the caller may read,
@@ -1969,6 +2053,9 @@ func (h *AgentHandler) GenerateACPBridgeToken(w http.ResponseWriter, r *http.Req
 		return
 	}
 	token, err := h.svc.GenerateACPBridgeToken(r.Context(), projectID, agentID)
+	if err == nil {
+		err = h.revokeAgentGrants(r.Context(), agentID)
+	}
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1985,7 +2072,7 @@ func (h *AgentHandler) GenerateACPBridgeToken(w http.ResponseWriter, r *http.Req
 // goes in the environment, not in a flag, so it never shows in the process
 // list and the bridge keeps it from the agent it spawns.
 func (h *AgentHandler) acpBridgeTokenResponse(agentID uuid.UUID, token string) dto.GenerateACPBridgeTokenResponse {
-	run := fmt.Sprintf("paca-acp-bridge run --agent-id %s", agentID)
+	run := fmt.Sprintf("paca agent bridge --agent-id %s", agentID)
 	if h.publicURL != "" {
 		run += fmt.Sprintf(" --server %s", h.publicURL)
 	}
@@ -2035,6 +2122,9 @@ func (h *AgentHandler) GenerateGlobalACPBridgeToken(w http.ResponseWriter, r *ht
 		return
 	}
 	token, err := h.svc.GenerateGlobalACPBridgeToken(r.Context(), agentID)
+	if err == nil {
+		err = h.revokeAgentGrants(r.Context(), agentID)
+	}
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -2042,6 +2132,10 @@ func (h *AgentHandler) GenerateGlobalACPBridgeToken(w http.ResponseWriter, r *ht
 	go h.disconnectACPBridge(agentID)
 	presenter.OK(w, r, h.acpBridgeTokenResponse(agentID, token))
 }
+
+// DisconnectACPBridge is disconnectACPBridge for whoever else ends an agent's
+// access.
+func (h *AgentHandler) DisconnectACPBridge(agentID uuid.UUID) { h.disconnectACPBridge(agentID) }
 
 // disconnectACPBridge best-effort force-closes any bridge session currently
 // connected for agentID by calling ai-agent's internal POST

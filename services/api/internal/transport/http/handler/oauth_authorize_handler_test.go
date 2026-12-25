@@ -51,6 +51,14 @@ func newTestOAuthProvider(t *testing.T) (*handler.OAuthAuthorizeHandler, fosite.
 		},
 		TokenEndpointAuthMethod: "none",
 	}
+	store.Clients["cli"] = &fosite.DefaultOpenIDConnectClient{
+		DefaultClient: &fosite.DefaultClient{
+			ID: "cli", RedirectURIs: []string{"http://127.0.0.1/cb"},
+			GrantTypes: []string{"authorization_code", "refresh_token"}, ResponseTypes: []string{"code"},
+			Scopes: []string{"agent", "mcp", "offline_access"}, Audience: []string{authzResource}, Public: true,
+		},
+		TokenEndpointAuthMethod: "none",
+	}
 	p, err := oauthsvc.NewProvider(authzPublicURL, config.OAuthConfig{
 		Enabled: true, HMACSecret: []byte(strings.Repeat("s", 32)),
 		AccessTokenTTL: time.Hour, RefreshTokenTTL: time.Hour,

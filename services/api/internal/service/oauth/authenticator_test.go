@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/ory/fosite"
 
+	accountdom "github.com/Paca-AI/api/internal/domain/account"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
 )
 
@@ -48,9 +49,9 @@ func TestAuthenticator_AcceptsAValidAccessTokenForItsUser(t *testing.T) {
 	users := fakeUsers{}
 	at, _, _, sub := issue(t, p, users, nil)
 
-	got, err := NewAuthenticator(p, users, testPublicURL).AuthenticateAccessToken(t.Context(), at)
-	if err != nil || got != sub {
-		t.Fatalf("got (%v, %v), want %v", got, err, sub)
+	got, kind, err := NewAuthenticator(p, users, testPublicURL).AuthenticateAccessToken(t.Context(), at)
+	if err != nil || got != sub || kind != accountdom.KindUser {
+		t.Fatalf("got (%v, %v, %v), want user %v", got, kind, err, sub)
 	}
 }
 
@@ -137,7 +138,7 @@ func TestAuthenticator_RefusesEverythingElse(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			tok, a := tc.token(t)
-			if id, err := a.AuthenticateAccessToken(ctx, tok); err == nil {
+			if id, _, err := a.AuthenticateAccessToken(ctx, tok); err == nil {
 				t.Fatalf("accepted, as %v", id)
 			}
 		})
@@ -148,7 +149,7 @@ func TestAuthenticator_ErrorNeverEchoesTheToken(t *testing.T) {
 	p, _ := newTestProvider(t, testConfig())
 	users := fakeUsers{}
 	at, _, _, _ := issue(t, p, users, nil)
-	_, err := NewAuthenticator(p, users, "https://other.example.com").AuthenticateAccessToken(t.Context(), at)
+	_, _, err := NewAuthenticator(p, users, "https://other.example.com").AuthenticateAccessToken(t.Context(), at)
 	if err == nil || strings.Contains(err.Error(), at) {
 		t.Fatalf("err = %v", err)
 	}
@@ -175,7 +176,7 @@ func TestAuthenticator_RecordsUseOfAnAcceptedToken(t *testing.T) {
 	touch := &fakeToucher{}
 	a := NewAuthenticator(p, users, testPublicURL).WithUseTracker(touch)
 
-	if got, err := a.AuthenticateAccessToken(t.Context(), at); err != nil || got != sub {
+	if got, _, err := a.AuthenticateAccessToken(t.Context(), at); err != nil || got != sub {
 		t.Fatalf("got (%v, %v), want %v", got, err, sub)
 	}
 	var want string
@@ -193,7 +194,7 @@ func TestAuthenticator_UseTrackingFailureDoesNotFailAuth(t *testing.T) {
 	at, _, _, sub := issue(t, p, users, nil)
 	a := NewAuthenticator(p, users, testPublicURL).WithUseTracker(&fakeToucher{err: errors.New("db down")})
 
-	if got, err := a.AuthenticateAccessToken(t.Context(), at); err != nil || got != sub {
+	if got, _, err := a.AuthenticateAccessToken(t.Context(), at); err != nil || got != sub {
 		t.Fatalf("got (%v, %v), want %v", got, err, sub)
 	}
 }
@@ -205,7 +206,7 @@ func TestAuthenticator_DoesNotRecordRefusedTokens(t *testing.T) {
 	delete(users, sub)
 	touch := &fakeToucher{}
 
-	_, err := NewAuthenticator(p, users, testPublicURL).WithUseTracker(touch).AuthenticateAccessToken(t.Context(), at)
+	_, _, err := NewAuthenticator(p, users, testPublicURL).WithUseTracker(touch).AuthenticateAccessToken(t.Context(), at)
 	if err == nil || len(touch.ids) != 0 {
 		t.Fatalf("err = %v, touched %v", err, touch.ids)
 	}

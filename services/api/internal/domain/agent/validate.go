@@ -57,7 +57,7 @@ func ValidateEnvVarKey(key string) error {
 // same shared working directory:
 //
 //   - ACP agents always run against the user's own local checkout through
-//     apps/acp-bridge, whose session model rejects a second concurrent turn
+//     apps/cli, whose session model rejects a second concurrent turn
 //     on the same session key rather than queueing it.
 //   - Any agent (LLM or provider_cli) attached to a static
 //     DefaultEnvironmentID shares that environment's filesystem across

@@ -60,8 +60,8 @@ func TestOAuthRevokeMountedOnlyWhenEnabledAndRateLimited(t *testing.T) {
 
 type stubOAuthTokens struct{ account uuid.UUID }
 
-func (s stubOAuthTokens) AuthenticateAccessToken(context.Context, string) (uuid.UUID, error) {
-	return s.account, nil
+func (s stubOAuthTokens) AuthenticateAccessToken(context.Context, string) (uuid.UUID, accountdom.Kind, error) {
+	return s.account, accountdom.KindUser, nil
 }
 
 type fakeConnectorStore struct{ listed, revoked int }
@@ -71,9 +71,9 @@ func (f *fakeConnectorStore) ListConnectors(context.Context, uuid.UUID) ([]oauth
 	return nil, nil
 }
 
-func (f *fakeConnectorStore) RevokeConnector(context.Context, uuid.UUID, string) error {
+func (f *fakeConnectorStore) RevokeConnector(context.Context, uuid.UUID, string) ([]uuid.UUID, error) {
 	f.revoked++
-	return nil
+	return nil, nil
 }
 
 // The connector routes exist only with OAUTH_ENABLED, and only a human's web
