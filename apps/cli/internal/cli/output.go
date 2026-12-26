@@ -19,7 +19,7 @@ import (
 )
 
 // listOf reads a list answer: a bare array, or an object holding "items" (or
-// "data") beside its paging fields.
+// "data", or the list's own name) beside its paging fields.
 func listOf(data json.RawMessage) (items []any, meta map[string]any, ok bool) {
 	var v any
 	if json.Unmarshal(data, &v) != nil {
@@ -29,7 +29,7 @@ func listOf(data json.RawMessage) (items []any, meta map[string]any, ok bool) {
 	case []any:
 		return t, map[string]any{}, true
 	case map[string]any:
-		for _, k := range []string{"items", "data"} {
+		for _, k := range []string{"items", "data", "annotations", "plugins"} {
 			if list, ok := t[k].([]any); ok {
 				return list, t, true
 			}
@@ -146,11 +146,21 @@ func (a *App) table(out io.Writer, items []any, cols string) {
 				row[i] = cell(said(m[c.key]))
 				continue
 			}
-			row[i] = cell(m[c.key])
+			row[i] = cell(at(m, c.key))
 		}
 		_, _ = fmt.Fprintln(w, strings.Join(row, "\t"))
 	}
 	_ = w.Flush()
+}
+
+// at is the value of a column, whose key may reach into an object: "file.name".
+func at(m map[string]any, key string) any {
+	head, rest, nested := strings.Cut(key, ".")
+	if !nested {
+		return m[key]
+	}
+	inner, _ := m[head].(map[string]any)
+	return at(inner, rest)
 }
 
 // maxCell is the widest a table cell gets.

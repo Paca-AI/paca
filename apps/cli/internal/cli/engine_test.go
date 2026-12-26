@@ -126,10 +126,11 @@ func TestDocumentsTakeAPathAndShowTheirFolder(t *testing.T) {
 	doc := map[string]any{"id": agentUUID, "project_id": projectUUID, "title": "Deploying", "folder_id": "f-2"}
 	paca.data("GET "+base+"/docs/by-path", doc)
 	paca.data("GET "+base+"/docs/"+agentUUID, doc)
-	paca.data("GET "+base+"/docs/folders", []any{
-		map[string]any{"id": "f-2", "name": "Ops", "parent_id": "f-1"},
+	// Folders are listed a level at a time, so this one is asked for its path.
+	paca.data("GET "+base+"/docs/folders/f-2/path", map[string]any{"items": []any{
 		map[string]any{"id": "f-1", "name": "Guides"},
-	})
+		map[string]any{"id": "f-2", "name": "Ops", "parent_id": "f-1"},
+	}})
 
 	code, out, stderr := run(t, env, "doc", "view", "Guides/Ops/Deploying", "-p", projectUUID)
 
@@ -157,6 +158,48 @@ func TestDownloadSavesUnderTheFilesOwnNameAndKeepsExistingFiles(t *testing.T) {
 	code, _, stderr = run(t, env, "file", "download", agentUUID, "-p", projectUUID)
 	assert.Equal(t, exitError, code)
 	assert.Contains(t, stderr, "exists")
+}
+
+func TestAColumnCanReachIntoAnObject(t *testing.T) {
+	paca, env := engineSetup(t)
+	paca.data("GET /api/v1/projects/"+projectUUID+"/tasks/"+agentUUID+"/attachments", map[string]any{"items": []any{
+		map[string]any{"id": "a-1", "file": map[string]any{"file_name": "table.csv", "file_size": 19}},
+	}})
+
+	code, out, stderr := run(t, env, "task", "attachment", "list", agentUUID, "-p", projectUUID)
+
+	require.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "table.csv")
+	assert.Contains(t, out, "19")
+}
+
+func TestAListUnderItsOwnNameIsPrintedAsATable(t *testing.T) {
+	paca, env := engineSetup(t)
+	paca.data("GET /api/v1/plugins", map[string]any{"plugins": []any{
+		map[string]any{"id": "p-1", "name": "com.paca.github", "version": "1.2.0", "enabled": true},
+	}})
+
+	code, out, stderr := run(t, env, "plugin", "list")
+
+	require.Equal(t, exitOK, code, stderr)
+	assert.Regexp(t, `^NAME +VERSION +ENABLED +ID\ncom\.paca\.github +1\.2\.0 +true +p-1\n$`, out)
+}
+
+func TestAPluginIsNamedByItsName(t *testing.T) {
+	paca, env := engineSetup(t)
+	paca.data("GET /api/v1/plugins", map[string]any{"plugins": []any{map[string]any{"id": agentUUID, "name": "com.paca.gitea"}}})
+	paca.data("PATCH /api/v1/admin/plugins/"+agentUUID, map[string]any{"id": agentUUID})
+
+	code, _, stderr := run(t, env, "admin", "plugin", "edit", "com.paca.gitea", "--enabled", "false")
+
+	require.Equal(t, exitOK, code, stderr)
+	require.Len(t, paca.calls("PATCH /api/v1/admin/plugins/"+agentUUID), 1)
+
+	paca.data("PATCH /api/v1/admin/plugin-extension-settings", map[string]any{})
+	code, _, stderr = run(t, env, "admin", "plugin", "extension-settings", "--plugin", "com.paca.gitea", "--point", "sidebar", "--settings", "{}")
+
+	require.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, paca.calls("PATCH /api/v1/admin/plugin-extension-settings")[0].Body, `"plugin_id":"`+agentUUID+`"`)
 }
 
 func TestRolesAreNamedInTheirOwnScope(t *testing.T) {
@@ -189,6 +232,60 @@ func TestArgumentsTakeNames(t *testing.T) {
 	code, _, stderr = run(t, env, "agent", "view", "nobody", "-p", projectUUID)
 	assert.Equal(t, exitError, code)
 	assert.Contains(t, stderr, `no agent called "nobody"`)
+}
+
+func TestRepositoriesAreNamedByTheirPath(t *testing.T) {
+	paca, env := engineSetup(t)
+	base := "/api/v1/projects/" + projectUUID
+	paca.data("GET "+base+"/git/repositories", []any{map[string]any{"id": agentUUID, "full_path": "acme/widgets"}})
+	paca.data("GET "+base+"/git/repositories/"+agentUUID+"/issues", map[string]any{"items": []any{}})
+	paca.data("POST "+base+"/tasks/"+projectUUID+"/git/branches", map[string]any{})
+
+	code, stdout, stderr := run(t, env, "repo", "list", "-p", projectUUID)
+	require.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, stdout, "acme/widgets")
+
+	code, _, stderr = run(t, env, "issue", "list", "acme/widgets", "-p", projectUUID)
+	require.Equal(t, exitOK, code, stderr)
+	require.Len(t, paca.calls("GET "+base+"/git/repositories/"+agentUUID+"/issues"), 1)
+
+	code, _, stderr = run(t, env, "task", "git", "link-branch", projectUUID, "--repository", "acme/widgets", "--branch", "main", "-p", projectUUID)
+	require.Equal(t, exitOK, code, stderr)
+	calls := paca.calls("POST " + base + "/tasks/" + projectUUID + "/git/branches")
+	require.Len(t, calls, 1)
+	assert.Contains(t, calls[0].Body, agentUUID)
+}
+
+func TestAFileOrDiffIsPrintedAsItIs(t *testing.T) {
+	paca, env := engineSetup(t)
+	repo := "/api/v1/projects/" + projectUUID + "/git/repositories/" + agentUUID
+	paca.data("GET "+repo+"/files", map[string]any{"path": "a.txt", "content": []byte("line one\nline two\n")})
+	paca.data("GET "+repo+"/change-requests/7/diff", map[string]any{"text": "--- a\n+++ b\n"})
+
+	code, stdout, stderr := run(t, env, "repo", "file", agentUUID, "--path", "a.txt", "-p", projectUUID)
+	require.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, "line one\nline two\n", stdout)
+
+	code, stdout, stderr = run(t, env, "pr", "diff", agentUUID, "7", "-p", projectUUID)
+	require.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, "--- a\n+++ b\n", stdout)
+
+	code, stdout, stderr = run(t, env, "pr", "diff", agentUUID, "7", "--json", "-p", projectUUID)
+	require.Equal(t, exitOK, code, stderr)
+	assert.JSONEq(t, `{"text":"--- a\n+++ b\n"}`, stdout)
+}
+
+// The approvals route refuses a request with no body at all.
+func TestAWriteWithNothingToSetStillSendsAnObject(t *testing.T) {
+	paca, env := engineSetup(t)
+	approvals := "/api/v1/projects/" + projectUUID + "/git/repositories/" + agentUUID + "/change-requests/7/approvals"
+	paca.data("POST "+approvals, map[string]any{})
+
+	code, _, stderr := run(t, env, "pr", "approve", agentUUID, "7", "-p", projectUUID)
+	require.Equal(t, exitOK, code, stderr)
+	calls := paca.calls("POST " + approvals)
+	require.Len(t, calls, 1)
+	assert.JSONEq(t, `{}`, calls[0].Body)
 }
 
 // A spec written in the wrong order would put its markers in the flag's name.

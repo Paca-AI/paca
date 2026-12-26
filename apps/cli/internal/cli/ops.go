@@ -8,8 +8,8 @@ type op struct {
 	cmd string
 	// route is "METHOD /path". {project} comes from --project (or is an
 	// optional argument of the project commands); every other {name} is a
-	// required argument, in order. {task}, {project}, {sprint}, {status},
-	// {tasktype} and {member} also accept a name or number.
+	// required argument, in order. Those naming something (see resolve) also
+	// accept a name or number.
 	route string
 	short string
 	// flags is a comma-separated list of "name[=key][:type][!]", sent in the
@@ -17,6 +17,9 @@ type op struct {
 	flags string
 	// cols are the columns of a list.
 	cols string
+	// text and base64 name the field of an answer that is what was asked for,
+	// such as a diff or a file. People get that alone; --json gets everything.
+	text, base64 string
 	// current is set on a route that replaces the whole object, where what is
 	// not sent is reset.
 	current *current
@@ -88,7 +91,12 @@ const (
 	eventCols = "event_type:TYPE,event_source:FROM,payload:WHAT"
 	roleBody  = "name!,description,policy:j"
 	sprintOk  = "goal,start-date:date,end-date:date,status"
-	fileCols  = "name:NAME,type:TYPE,file_size:SIZE,updated_at:UPDATED,id:ID"
+	fileCols  = "name:NAME,kind:KIND,size:SIZE,updated_at:UPDATED,id:ID"
+
+	chatCols       = "created_at:CREATED,last_message_at:LAST,id:ID"
+	activityCols   = "created_at:WHEN,activity_type:TYPE,actor_name:WHO,id:ID"
+	providerCols   = "display_name:NAME,id:ID"
+	connectionCols = "handle:HANDLE,display_name:NAME,host:HOST,id:ID"
 
 	initiativeBody = "description:md,status,importance:i,owner=owner_id,start-date:date,target-date:date,metric:j"
 	ssoBody        = "slug,display-name,issuer-url,client-id,client-secret,scopes:ss,enabled:b,auto-provision:b," +
@@ -104,7 +112,7 @@ var ops = []op{
 	{cmd: "project delete", route: "DELETE /projects/{project}", short: "Delete a project"},
 	{cmd: "project stats", route: "GET /projects/workspace-stats", short: "Task counts across projects"},
 	{cmd: "project trend", route: "GET /projects/workspace-trend", short: "Created and completed tasks over time", flags: "?days:i"},
-	{cmd: "project activity", route: "GET /projects/{project}/activities", short: "What happened in a project", flags: "?actor=actor_id,?type=activity_type,?search,?after=created_after,?before=created_before," + cursorFlags},
+	{cmd: "project activity", route: "GET /projects/{project}/activities", short: "What happened in a project", flags: "?actor=actor_id,?type=activity_type,?search,?after=created_after,?before=created_before," + cursorFlags, cols: activityCols},
 	{cmd: "project jev set", route: "PATCH /projects/{project}/jev-config", short: "Configure the project's Jev model", flags: "api-key,base-url,model"},
 	{cmd: "project jev test", route: "POST /projects/{project}/jev-config/test", short: "Test the project's Jev model"},
 	{cmd: "project avatar remove", route: "DELETE /projects/{project}/avatar", short: "Remove a project's picture"},
@@ -138,28 +146,28 @@ var ops = []op{
 	{cmd: "task waiting", route: "GET /users/me/waiting-tasks", short: "Tasks waiting on you", flags: "?limit=page_size:i", cols: taskCols},
 	{cmd: "task initiatives", route: "GET /projects/{project}/tasks/{task}/initiatives", short: "Initiatives a task belongs to"},
 
-	{cmd: "task activity", route: "GET /projects/{project}/tasks/{task}/activities", short: "Comments and history of a task", flags: cursorFlags, cols: "created_at:WHEN,activity_type:TYPE,actor_name:WHO,id:ID"},
+	{cmd: "task activity", route: "GET /projects/{project}/tasks/{task}/activities", short: "Comments and history of a task", flags: cursorFlags, cols: activityCols},
 	{cmd: "task comment add", route: "POST /projects/{project}/tasks/{task}/activities/comments", short: "Comment on a task", flags: "body=content:md!"},
 	{cmd: "task comment edit", route: "PATCH /projects/{project}/tasks/{task}/activities/comments/{comment}", short: "Change a comment", flags: "body=content:md!"},
 	{cmd: "task comment delete", route: "DELETE /projects/{project}/tasks/{task}/activities/comments/{comment}", short: "Delete a comment"},
 
-	{cmd: "task link list", route: "GET /projects/{project}/tasks/{task}/links", short: "Links of a task"},
+	{cmd: "task link list", route: "GET /projects/{project}/tasks/{task}/links", short: "Links of a task", cols: "display_link_type:LINK,linked_task.task_number:NUMBER,linked_task.title:TITLE,id:ID"},
 	{cmd: "task link add", route: "POST /projects/{project}/tasks/{task}/links", short: "Link a task to another", flags: "to=target_task_id:task!,type=link_type!"},
 	{cmd: "task link remove", route: "DELETE /projects/{project}/tasks/{task}/links/{link}", short: "Remove a link"},
-	{cmd: "task link all", route: "GET /projects/{project}/task-links", short: "Every link between tasks of the project"},
+	{cmd: "task link all", route: "GET /projects/{project}/task-links", short: "Every link of one type between the project's tasks", flags: "?type=link_type!"},
 
-	{cmd: "task attachment list", route: "GET /projects/{project}/tasks/{task}/attachments", short: "Files attached to a task", cols: "file_name:NAME,file_size:SIZE,content_type:TYPE,id:ID"},
+	{cmd: "task attachment list", route: "GET /projects/{project}/tasks/{task}/attachments", short: "Files attached to a task", cols: "file.file_name:NAME,file.file_size:SIZE,file.content_type:TYPE,id:ID"},
 	{cmd: "task attachment view", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}", short: "Show an attachment"},
 	{cmd: "task attachment url", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}/download-url", short: "A download link"},
 	{cmd: "task attachment read", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}/content", short: "Print an attachment"},
 	{cmd: "task attachment delete", route: "DELETE /projects/{project}/tasks/{task}/attachments/{attachment}", short: "Delete an attachment"},
 
 	{cmd: "task git view", route: "GET /projects/{project}/tasks/{task}/git", short: "Pull requests and branches of a task"},
-	{cmd: "task git link-pr", route: "POST /projects/{project}/tasks/{task}/git/change-requests", short: "Link a pull request", flags: "repository=repository_id!,number!"},
-	{cmd: "task git unlink-pr", route: "DELETE /projects/{project}/tasks/{task}/git/change-requests/{number}", short: "Unlink a pull request", flags: "?repository=repository_id!"},
-	{cmd: "task git link-branch", route: "POST /projects/{project}/tasks/{task}/git/branches", short: "Link a branch", flags: "repository=repository_id!,branch!"},
-	{cmd: "task git create-branch", route: "POST /projects/{project}/tasks/{task}/git/branches/new", short: "Create a branch for a task", flags: "repository=repository_id!,branch!,from"},
-	{cmd: "task git unlink-branch", route: "DELETE /projects/{project}/tasks/{task}/git/branches", short: "Unlink a branch", flags: "?repository=repository_id!,?branch!"},
+	{cmd: "task git link-pr", route: "POST /projects/{project}/tasks/{task}/git/change-requests", short: "Link a pull request", flags: "repository=repository_id:repo!,number!"},
+	{cmd: "task git unlink-pr", route: "DELETE /projects/{project}/tasks/{task}/git/change-requests/{number}", short: "Unlink a pull request", flags: "?repository=repository_id:repo!"},
+	{cmd: "task git link-branch", route: "POST /projects/{project}/tasks/{task}/git/branches", short: "Link a branch", flags: "repository=repository_id:repo!,branch!"},
+	{cmd: "task git create-branch", route: "POST /projects/{project}/tasks/{task}/git/branches/new", short: "Create a branch for a task", flags: "repository=repository_id:repo!,branch!,from"},
+	{cmd: "task git unlink-branch", route: "DELETE /projects/{project}/tasks/{task}/git/branches", short: "Unlink a branch", flags: "?repository=repository_id:repo!,?branch!"},
 
 	// Statuses, types and custom fields.
 	{cmd: "status list", route: "GET /projects/{project}/task-statuses", short: "List task statuses", cols: "name:NAME,category:CATEGORY,position:POSITION,id:ID"},
@@ -219,7 +227,7 @@ var ops = []op{
 	{cmd: "role actions", route: "GET /projects/{project}/roles/actions", short: "Actions a project role can grant"},
 	{cmd: "role attributes", route: "GET /projects/{project}/roles/attribute-schema", short: "Attributes a condition can use"},
 	{cmd: "role validate", route: "POST /projects/{project}/roles/validate", short: "Check a policy", flags: "policy:j!"},
-	{cmd: "role simulate", route: "POST /projects/{project}/roles/simulate", short: "What a policy would allow", flags: "policy:j,principal:j,action!,resource,attributes:j"},
+	{cmd: "role simulate", route: "POST /projects/{project}/roles/simulate", short: "What a policy would allow", flags: "policy:j,principal:j,action!,resource!,attributes:j"},
 
 	// Automations.
 	{cmd: "automation list", route: "GET /projects/{project}/automations", short: "List automations", flags: "?status,?search," + cursorFlags, cols: "name:NAME,status:STATUS,id:ID"},
@@ -235,8 +243,8 @@ var ops = []op{
 	{cmd: "automation node webhook-token", route: "POST /projects/{project}/automations/{automation}/nodes/{node}/webhook-token", short: "New webhook token of a node"},
 	{cmd: "automation edge add", route: "POST /projects/{project}/automations/{automation}/edges", short: "Connect two nodes", flags: "from=source_node_id!,handle=source_handle,to=target_node_id!"},
 	{cmd: "automation edge remove", route: "DELETE /projects/{project}/automations/{automation}/edges/{edge}", short: "Disconnect two nodes"},
-	{cmd: "automation runs", route: "GET /projects/{project}/automations/{automation}/runs", short: "Runs of an automation", flags: cursorFlags},
-	{cmd: "automation steps", route: "GET /projects/{project}/automations/{automation}/runs/{run}/steps", short: "Steps of a run"},
+	{cmd: "automation runs", route: "GET /projects/{project}/automations/{automation}/runs", short: "Runs of an automation", flags: cursorFlags, cols: "status:STATUS,started_at:STARTED,finished_at:FINISHED,id:ID"},
+	{cmd: "automation steps", route: "GET /projects/{project}/automations/{automation}/runs/{run}/steps", short: "Steps of a run", cols: "status:STATUS,node_id:NODE,error:ERROR,executed_at:WHEN,id:ID"},
 	{cmd: "automation dependencies", route: "GET /projects/{project}/automation-dependency-map", short: "Which automations trigger which"},
 	{cmd: "automation node-types", route: "GET /projects/{project}/automation-plugin-node-types", short: "Node types plugins add"},
 
@@ -250,14 +258,14 @@ var ops = []op{
 	{cmd: "doc search", route: "GET /projects/{project}/docs/search", short: "Search documents", flags: "?q!,?limit:i"},
 	{cmd: "doc changes", route: "GET /projects/{project}/docs/changes", short: "What changed since a cursor", flags: "?since"},
 	{cmd: "doc batch", route: "POST /projects/{project}/docs/batch-get", short: "Read several documents", flags: "id=ids:ss!"},
-	{cmd: "doc folder list", route: "GET /projects/{project}/docs/folders", short: "List folders", cols: "name:NAME,parent:PARENT,id:ID"},
+	{cmd: "doc folder list", route: "GET /projects/{project}/docs/folders", short: "List the folders at the top, or inside another", flags: "?parent=parent_id,?name," + cursorFlags, cols: "name:NAME,parent:PARENT,id:ID"},
 	{cmd: "doc folder path", route: "GET /projects/{project}/docs/folders/{folder}/path", short: "A folder and its parents"},
 	{cmd: "doc folder create", route: "POST /projects/{project}/docs/folders", short: "Create a folder", flags: "name!,parent=parent_id"},
 	{cmd: "doc folder edit", route: "PATCH /projects/{project}/docs/folders/{folder}", short: "Rename or move a folder", flags: "name,parent=parent_id,position:i"},
 	{cmd: "doc folder delete", route: "DELETE /projects/{project}/docs/folders/{folder}", short: "Delete a folder"},
 	{cmd: "doc history list", route: "GET /projects/{project}/docs/{doc}/snapshots", short: "Versions of a document", cols: "created_at:WHEN,title:TITLE,id:ID"},
 	{cmd: "doc history view", route: "GET /projects/{project}/docs/{doc}/snapshots/{snapshot}", short: "Show a version"},
-	{cmd: "doc activity", route: "GET /projects/{project}/docs/{doc}/activities", short: "Comments and history of a document", flags: cursorFlags},
+	{cmd: "doc activity", route: "GET /projects/{project}/docs/{doc}/activities", short: "Comments and history of a document", flags: cursorFlags, cols: activityCols},
 	{cmd: "doc comment add", route: "POST /projects/{project}/docs/{doc}/comments", short: "Comment on a document", flags: "body=content:md!"},
 	{cmd: "doc comment edit", route: "PATCH /projects/{project}/docs/{doc}/comments/{comment}", short: "Change a comment", flags: "body=content:md!"},
 	{cmd: "doc comment delete", route: "DELETE /projects/{project}/docs/{doc}/comments/{comment}", short: "Delete a comment"},
@@ -317,19 +325,19 @@ var ops = []op{
 	{cmd: "agent create", route: "POST /projects/{project}/agents", short: "Create an agent", flags: "name!,handle!," + agentFields + "," + agentType + "," + agentCLI + "," + agentPlace + ",role=role_ids:roles!"},
 	{cmd: "agent edit", route: "PATCH /projects/{project}/agents/{agent}", short: "Change an agent", flags: "name,handle," + agentFields + "," + agentCLI + "," + agentPlace + "," + agentReach},
 	{cmd: "agent delete", route: "DELETE /projects/{project}/agents/{agent}", short: "Delete an agent"},
-	{cmd: "agent activity", route: "GET /projects/{project}/agents/{agent}/activities", short: "What an agent did", flags: "?search,?after=created_after,?before=created_before," + cursorFlags},
+	{cmd: "agent activity", route: "GET /projects/{project}/agents/{agent}/activities", short: "What an agent did", flags: "?search,?after=created_after,?before=created_before," + cursorFlags, cols: activityCols},
 	{cmd: "agent status", route: "GET /projects/{project}/agents/{agent}/acp-bridge-status", short: "Whether an ACP agent's bridge is connected"},
 	{cmd: "agent cli-login verify", route: "POST /projects/{project}/agents/{agent}/verify-cli-login", short: "Check a CLI agent's login"},
 	{cmd: "agent avatar remove", route: "DELETE /projects/{project}/agents/{agent}/avatar", short: "Remove an agent's picture"},
-	{cmd: "agent mcp-server list", route: "GET /projects/{project}/agents/{agent}/mcp-servers", short: "MCP servers of an agent"},
+	{cmd: "agent mcp-server list", route: "GET /projects/{project}/agents/{agent}/mcp-servers", short: "MCP servers of an agent", cols: "server_name:NAME,transport:TRANSPORT,is_enabled:ENABLED,id:ID"},
 	{cmd: "agent mcp-server add", route: "POST /projects/{project}/agents/{agent}/mcp-servers", short: "Add an MCP server", flags: "name=server_name!,transport!,command,args:ss,url,env:j,headers:j"},
 	{cmd: "agent mcp-server edit", route: "PATCH /projects/{project}/agents/{agent}/mcp-servers/{server}", short: "Change an MCP server", flags: "command,args:ss,url,env:j,headers:j,enabled=is_enabled:b"},
 	{cmd: "agent mcp-server remove", route: "DELETE /projects/{project}/agents/{agent}/mcp-servers/{server}", short: "Remove an MCP server"},
-	{cmd: "agent skill list", route: "GET /projects/{project}/agents/{agent}/skills", short: "Skills of an agent"},
+	{cmd: "agent skill list", route: "GET /projects/{project}/agents/{agent}/skills", short: "Skills of an agent", cols: "skill_name:NAME,skill_source:SOURCE,is_enabled:ENABLED,id:ID"},
 	{cmd: "agent skill add", route: "POST /projects/{project}/agents/{agent}/skills", short: "Add a skill", flags: "name=skill_name!,source=skill_source!,content=skill_content:text,url=source_url,triggers:ss"},
 	{cmd: "agent skill edit", route: "PATCH /projects/{project}/agents/{agent}/skills/{skill}", short: "Change a skill", flags: "content=skill_content:text,triggers:ss,enabled=is_enabled:b"},
 	{cmd: "agent skill remove", route: "DELETE /projects/{project}/agents/{agent}/skills/{skill}", short: "Remove a skill"},
-	{cmd: "agent env list", route: "GET /projects/{project}/agents/{agent}/env-vars", short: "Environment variables of an agent"},
+	{cmd: "agent env list", route: "GET /projects/{project}/agents/{agent}/env-vars", short: "Environment variables of an agent", cols: "key:KEY,id:ID"},
 	{cmd: "agent env add", route: "POST /projects/{project}/agents/{agent}/env-vars", short: "Add a variable", flags: "key!,value!"},
 	{cmd: "agent env edit", route: "PATCH /projects/{project}/agents/{agent}/env-vars/{var}", short: "Change a variable", flags: "value!"},
 	{cmd: "agent env remove", route: "DELETE /projects/{project}/agents/{agent}/env-vars/{var}", short: "Remove a variable"},
@@ -343,7 +351,7 @@ var ops = []op{
 
 	// Chat and conversations in a project.
 	{cmd: "chat resolve-agent", route: "POST /projects/{project}/agents/resolve-auto", short: "Which agent would answer a message", flags: "message:text!"},
-	{cmd: "chat list", route: "GET /projects/{project}/agents/{agent}/chat-sessions", short: "Your chats with an agent"},
+	{cmd: "chat list", route: "GET /projects/{project}/agents/{agent}/chat-sessions", short: "Your chats with an agent", cols: chatCols},
 	{cmd: "chat start", route: "POST /projects/{project}/agents/{agent}/chat-sessions", short: "Start a chat with an agent", flags: startBody},
 	{cmd: "chat send", route: "POST /projects/{project}/agents/{agent}/chat-sessions/{session}/messages", short: "Send a message in a chat", flags: chatBody},
 	{cmd: "conversation list", route: "GET /projects/{project}/conversations", short: "List conversations", flags: convFilter, cols: convCols},
@@ -360,7 +368,7 @@ var ops = []op{
 	// Chat with global agents, outside a project.
 	{cmd: "global-chat agents", route: "GET /agents", short: "Global agents you can pick", flags: "?chattable:b", cols: agentCols},
 	{cmd: "global-chat resolve-agent", route: "POST /agents/resolve-auto", short: "Which agent would answer a message", flags: "message:text!"},
-	{cmd: "global-chat list", route: "GET /agents/{agent}/chat-sessions", short: "Your chats with a global agent"},
+	{cmd: "global-chat list", route: "GET /agents/{agent}/chat-sessions", short: "Your chats with a global agent", cols: chatCols},
 	{cmd: "global-chat start", route: "POST /agents/{agent}/chat-sessions", short: "Start a chat", flags: startBody},
 	{cmd: "global-chat send", route: "POST /agents/chat-sessions/{session}/messages", short: "Send a message", flags: chatBody},
 	{cmd: "global-chat conversations", route: "GET /agents/conversations", short: "Your conversations", flags: convFilter, cols: convCols},
@@ -396,22 +404,22 @@ var ops = []op{
 	{cmd: "environment keep-alive", route: "POST /projects/{project}/environments/{environment}/heartbeat", short: "Keep it running"},
 	{cmd: "environment cli-login verify", route: "POST /projects/{project}/environments/{environment}/verify-cli-login", short: "Check a coding CLI's login", flags: "?provider=cli_provider!"},
 	{cmd: "environment browse", route: "GET /projects/{project}/environments/{environment}/browse", short: "List a directory", flags: "?path"},
-	{cmd: "environment folder list", route: "GET /projects/{project}/environments/{environment}/folders", short: "Working folders"},
+	{cmd: "environment folder list", route: "GET /projects/{project}/environments/{environment}/folders", short: "Working folders", cols: "path:PATH,id:ID"},
 	{cmd: "environment folder add", route: "POST /projects/{project}/environments/{environment}/folders", short: "Add a folder", flags: "path!"},
 	{cmd: "environment folder remove", route: "DELETE /projects/{project}/environments/{environment}/folders/{folder}", short: "Remove a folder"},
-	{cmd: "environment ssh-key list", route: "GET /projects/{project}/environments/{environment}/ssh-keys", short: "SSH keys"},
+	{cmd: "environment ssh-key list", route: "GET /projects/{project}/environments/{environment}/ssh-keys", short: "SSH keys", cols: "label:LABEL,fingerprint:FINGERPRINT,id:ID"},
 	{cmd: "environment ssh-key add", route: "POST /projects/{project}/environments/{environment}/ssh-keys", short: "Add a public key", flags: "label!,key=public_key:text!"},
 	{cmd: "environment ssh-key remove", route: "DELETE /projects/{project}/environments/{environment}/ssh-keys/{sshkey}", short: "Remove a key"},
-	{cmd: "environment port list", route: "GET /projects/{project}/environments/{environment}/port-forwards", short: "Forwarded ports"},
+	{cmd: "environment port list", route: "GET /projects/{project}/environments/{environment}/port-forwards", short: "Forwarded ports", cols: "label:LABEL,container_port:PORT,host_port:HOST PORT,id:ID"},
 	{cmd: "environment port view", route: "GET /projects/{project}/environments/{environment}/port-forwards/{port}", short: "Show a port forward"},
 	{cmd: "environment port add", route: "POST /projects/{project}/environments/{environment}/port-forwards", short: "Forward a port", flags: "label!,port=container_port:i!"},
 	{cmd: "environment port remove", route: "DELETE /projects/{project}/environments/{environment}/port-forwards/{port}", short: "Stop forwarding"},
 	{cmd: "environment port resolve", route: "GET /port-forwards/resolve", short: "What a preview address points to", flags: "?host-port=host_port:i!"},
 
 	// Page annotations.
-	{cmd: "annotation list", route: "GET /projects/{project}/annotations", short: "Annotations of the project", flags: "?status,?search,?environment=environment_id:environment,?port-forward=port_forward_id," + cursorFlags},
+	{cmd: "annotation list", route: "GET /projects/{project}/annotations", short: "Annotations of the project", flags: "?status,?search,?environment=environment_id:environment,?port-forward=port_forward_id," + cursorFlags, cols: "body:BODY,status:STATUS,page_path:PAGE,id:ID"},
 	{cmd: "annotation view", route: "GET /projects/{project}/annotations/{annotation}", short: "Show an annotation"},
-	{cmd: "annotation port list", route: "GET /projects/{project}/environments/{environment}/port-forwards/{port}/annotations", short: "Annotations of a preview", flags: "?page-path=page_path"},
+	{cmd: "annotation port list", route: "GET /projects/{project}/environments/{environment}/port-forwards/{port}/annotations", short: "Annotations of a preview", flags: "?page-path=page_path", cols: "body:BODY,status:STATUS,page_path:PAGE,id:ID"},
 	{cmd: "annotation port view", route: "GET /projects/{project}/environments/{environment}/port-forwards/{port}/annotations/{annotation}", short: "Show an annotation"},
 	{cmd: "annotation port create", route: "POST /projects/{project}/environments/{environment}/port-forwards/{port}/annotations", short: "Annotate a page", flags: "page-path!,selector=element_selector!,box=bounding_box:j,snapshot=element_snapshot:j,body:text!,screenshot=screenshot_file_id"},
 	{cmd: "annotation comment", route: "POST /projects/{project}/environments/{environment}/port-forwards/{port}/annotations/{annotation}/comments", short: "Comment on an annotation", flags: "body:text!"},
@@ -421,20 +429,20 @@ var ops = []op{
 	{cmd: "annotation screenshot url", route: "GET /projects/{project}/environments/{environment}/port-forwards/{port}/annotations/{annotation}/screenshot-url", short: "Link to the screenshot"},
 
 	// Git.
-	{cmd: "git provider list", route: "GET /projects/{project}/git/providers", short: "Git providers you can link"},
-	{cmd: "git connection list", route: "GET /projects/{project}/git/connections", short: "Connections of the project"},
+	{cmd: "git provider list", route: "GET /projects/{project}/git/providers", short: "Git providers you can link", cols: providerCols},
+	{cmd: "git connection list", route: "GET /projects/{project}/git/connections", short: "Connections of the project", cols: connectionCols},
 	{cmd: "git connection setup", route: "POST /projects/{project}/git/connections/setup", short: "Start connecting a provider", flags: "provider=provider_id!,host,return-url=return_url,params:j"},
 	{cmd: "git connection complete", route: "POST /projects/{project}/git/connections/setup/complete", short: "Finish connecting", flags: "state!,params:j"},
 	{cmd: "git connection delete", route: "DELETE /projects/{project}/git/connections/{identity}", short: "Remove a connection"},
-	{cmd: "git connection repos", route: "GET /projects/{project}/git/connections/{identity}/repositories", short: "Repositories a connection can see", flags: "?search=q,?cursor"},
+	{cmd: "git connection repos", route: "GET /projects/{project}/git/connections/{identity}/repositories", short: "Repositories a connection can see", flags: "?search=q,?cursor", cols: "full_path:REPOSITORY,default_branch:BRANCH,private:PRIVATE"},
 	{cmd: "git access begin", route: "POST /projects/{project}/git/access/begin", short: "Ask for access to an owner", flags: "provider=provider_id!,host,owner!,return-url=return_url,identity=identity_id"},
 	{cmd: "git access complete", route: "POST /projects/{project}/git/access/complete", short: "Finish asking", flags: "state!,params:j"},
 	{cmd: "git settings view", route: "GET /projects/{project}/git/settings", short: "Git automation settings"},
 	{cmd: "git settings set", route: "PUT /projects/{project}/git/settings", short: "Change them", flags: "responder=default_responder_agent_id:agent,paused:b,min-actor-permission=min_actor_permission",
 		current: &current{from: "/projects/{project}/git/settings", keep: []string{"default_responder_agent_id", "paused", "min_actor_permission"}}},
-	{cmd: "git runs", route: "GET /projects/{project}/git/runs", short: "Agent runs started by Git events", flags: "?limit:i"},
+	{cmd: "git runs", route: "GET /projects/{project}/git/runs", short: "Agent runs started by Git events", flags: "?limit:i", cols: "trigger:TRIGGER,repository:REPOSITORY,subject_number:NUMBER,status:STATUS,id:ID"},
 
-	{cmd: "repo list", route: "GET /projects/{project}/git/repositories", short: "Linked repositories", cols: "full_name:REPOSITORY,provider_id:PROVIDER,id:ID"},
+	{cmd: "repo list", route: "GET /projects/{project}/git/repositories", short: "Linked repositories", cols: "full_path:REPOSITORY,provider_id:PROVIDER,id:ID"},
 	{cmd: "repo link", route: "POST /projects/{project}/git/repositories", short: "Link a repository", flags: "provider=provider_id!,host,path=path_or_url!,identity=identity_id,description"},
 	{cmd: "repo edit", route: "PATCH /projects/{project}/git/repositories/{repo}", short: "Change its description", flags: "description!"},
 	{cmd: "repo unlink", route: "DELETE /projects/{project}/git/repositories/{repo}", short: "Unlink a repository"},
@@ -442,28 +450,28 @@ var ops = []op{
 	{cmd: "repo reconnect", route: "POST /projects/{project}/git/repositories/{repo}/reconnect", short: "Use another connection", flags: "identity=identity_id"},
 	{cmd: "repo credential read", route: "POST /projects/{project}/git/repositories/{repo}/credential/read", short: "A short-lived read credential"},
 	{cmd: "repo credential write", route: "POST /projects/{project}/git/repositories/{repo}/credential/write", short: "A short-lived push credential"},
-	{cmd: "repo file", route: "GET /projects/{project}/git/repositories/{repo}/files", short: "Read a file of the repository", flags: "?path!,?ref"},
-	{cmd: "repo search", route: "GET /projects/{project}/git/repositories/{repo}/code-search", short: "Search the code", flags: "?q!"},
+	{cmd: "repo file", route: "GET /projects/{project}/git/repositories/{repo}/files", short: "Read a file of the repository", flags: "?path!,?ref", base64: "content"},
+	{cmd: "repo search", route: "GET /projects/{project}/git/repositories/{repo}/code-search", short: "Search the code", flags: "?q!", cols: "path:PATH,line:LINE,snippet:TEXT"},
 
 	{cmd: "pr open", route: "POST /projects/{project}/git/repositories/{repo}/change-requests", short: "Open a pull request", flags: "title!,body:text,head!,base!,draft:b,label=labels:ss,reviewer=reviewers:ss"},
 	{cmd: "pr view", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}", short: "Show a pull request"},
 	{cmd: "pr edit", route: "PATCH /projects/{project}/git/repositories/{repo}/change-requests/{number}", short: "Change a pull request", flags: "title,body:text,draft:b,state"},
-	{cmd: "pr files", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}/files", short: "Changed files", flags: "?cursor"},
-	{cmd: "pr diff", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}/diff", short: "The diff", flags: "?path"},
-	{cmd: "pr threads", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}/threads", short: "Review threads", flags: "?cursor"},
-	{cmd: "pr reviews", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}/reviews", short: "Reviews", flags: "?cursor"},
+	{cmd: "pr files", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}/files", short: "Changed files", flags: "?cursor", cols: "path:PATH,status:STATUS,additions:ADDED,deletions:REMOVED"},
+	{cmd: "pr diff", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}/diff", short: "The diff", flags: "?path", text: "text"},
+	{cmd: "pr threads", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}/threads", short: "Review threads", flags: "?cursor", cols: "path:PATH,line:LINE,resolved:RESOLVED,id:ID"},
+	{cmd: "pr reviews", route: "GET /projects/{project}/git/repositories/{repo}/change-requests/{number}/reviews", short: "Reviews", flags: "?cursor", cols: "author:BY,state:STATE,body:BODY,id:ID"},
 	{cmd: "pr review", route: "POST /projects/{project}/git/repositories/{repo}/change-requests/{number}/reviews", short: "Submit a review", flags: "verdict!,summary:text,comments:j,head-sha=head_sha"},
 	{cmd: "pr approve", route: "POST /projects/{project}/git/repositories/{repo}/change-requests/{number}/approvals", short: "Approve"},
 	{cmd: "pr merge", route: "POST /projects/{project}/git/repositories/{repo}/change-requests/{number}/merge", short: "Merge", flags: "method,head-sha=expected_head_sha"},
 	{cmd: "pr request-review", route: "POST /projects/{project}/git/repositories/{repo}/change-requests/{number}/reviewers", short: "Ask for reviews", flags: "login=logins:ss!"},
 	{cmd: "pr reply", route: "POST /projects/{project}/git/repositories/{repo}/change-requests/{number}/threads/{thread}/replies", short: "Reply to a thread", flags: "body:text!"},
 	{cmd: "pr resolve", route: "POST /projects/{project}/git/repositories/{repo}/change-requests/{number}/threads/{thread}/resolution", short: "Resolve or reopen a thread", flags: "resolved:b!"},
-	{cmd: "pr checks", route: "GET /projects/{project}/git/repositories/{repo}/checks", short: "Checks of a ref", flags: "?ref,?change-request=change_request"},
-	{cmd: "pr check-logs", route: "GET /projects/{project}/git/repositories/{repo}/checks/{check}/logs", short: "Log of a check"},
+	{cmd: "pr checks", route: "GET /projects/{project}/git/repositories/{repo}/checks", short: "Checks of a ref", flags: "?ref,?change-request=change_request", cols: "name:NAME,state:STATE,required:REQUIRED,id:ID"},
+	{cmd: "pr check-logs", route: "GET /projects/{project}/git/repositories/{repo}/checks/{check}/logs", short: "Log of a check", text: "text"},
 	{cmd: "pr rerun", route: "POST /projects/{project}/git/repositories/{repo}/checks/rerun", short: "Run checks again", flags: "ref,check=check_id"},
-	{cmd: "issue list", route: "GET /projects/{project}/git/repositories/{repo}/issues", short: "Issues at the provider", flags: "?state,?cursor"},
+	{cmd: "issue list", route: "GET /projects/{project}/git/repositories/{repo}/issues", short: "Issues at the provider", flags: "?state,?cursor", cols: "number:NUMBER,title:TITLE,state:STATE"},
 	{cmd: "issue view", route: "GET /projects/{project}/git/repositories/{repo}/issues/{number}", short: "Show an issue"},
-	{cmd: "repo comments", route: "GET /projects/{project}/git/repositories/{repo}/subjects/{kind}/{number}/comments", short: "Comments (kind: issue or change_request)", flags: "?cursor"},
+	{cmd: "repo comments", route: "GET /projects/{project}/git/repositories/{repo}/subjects/{kind}/{number}/comments", short: "Comments (kind: issue or change_request)", flags: "?cursor", cols: "author:BY,body:BODY,id:ID"},
 	{cmd: "repo comment", route: "POST /projects/{project}/git/repositories/{repo}/subjects/{kind}/{number}/comments", short: "Comment", flags: "body:text!"},
 	{cmd: "repo label", route: "POST /projects/{project}/git/repositories/{repo}/subjects/{kind}/{number}/labels", short: "Add labels", flags: "label=labels:ss!"},
 	{cmd: "repo assign", route: "PUT /projects/{project}/git/repositories/{repo}/subjects/{kind}/{number}/assignees", short: "Set assignees", flags: "login=logins:ss!"},
@@ -480,7 +488,7 @@ var ops = []op{
 		current: &current{from: "/users/me", keep: []string{"full_name"}}},
 	{cmd: "profile permissions", route: "GET /users/me/global-permissions", short: "Your global permissions"},
 	{cmd: "profile avatar remove", route: "DELETE /users/me/avatar", short: "Remove your picture"},
-	{cmd: "notification list", route: "GET /users/me/notifications", short: "Your notifications", flags: cursorFlags, cols: "created_at:WHEN,type:TYPE,is_read:READ,id:ID"},
+	{cmd: "notification list", route: "GET /users/me/notifications", short: "Your notifications", flags: cursorFlags, cols: "created_at:WHEN,type:TYPE,actor_full_name:FROM,task_title:TASK,read_at:READ,id:ID"},
 	{cmd: "notification read", route: "PATCH /users/me/notifications/{notification}/read", short: "Mark one as read"},
 	{cmd: "notification read-all", route: "POST /users/me/notifications/read-all", short: "Mark all as read"},
 	{cmd: "notification settings", route: "GET /users/me/push", short: "Push notification settings"},
@@ -492,7 +500,7 @@ var ops = []op{
 	{cmd: "server version", route: "GET /version", short: "Server version and updates"},
 	{cmd: "server releases", route: "GET /releases", short: "Release notes"},
 	{cmd: "server branding", route: "GET /branding", short: "Workspace name and colours"},
-	{cmd: "plugin list", route: "GET /plugins", short: "Enabled plugins"},
+	{cmd: "plugin list", route: "GET /plugins", short: "Enabled plugins", cols: "name:NAME,version:VERSION,enabled:ENABLED,id:ID"},
 
 	// Administration.
 	{cmd: "admin user list", route: "GET /admin/users", short: "List users", flags: "?search,?role," + pageFlags, cols: "username:USERNAME,full_name:NAME,email:EMAIL,id:ID"},
@@ -518,7 +526,7 @@ var ops = []op{
 	{cmd: "admin role actions", route: "GET /roles/actions", short: "Actions a role can grant"},
 	{cmd: "admin role attributes", route: "GET /roles/attribute-schema", short: "Attributes a condition can use"},
 	{cmd: "admin role validate", route: "POST /roles/validate", short: "Check a policy", flags: "policy:j!"},
-	{cmd: "admin role simulate", route: "POST /roles/simulate", short: "What a policy would allow", flags: "policy:j,principal:j,action!,resource,attributes:j"},
+	{cmd: "admin role simulate", route: "POST /roles/simulate", short: "What a policy would allow", flags: "policy:j,principal:j,action!,resource!,attributes:j"},
 
 	{cmd: "admin service-account list", route: "GET /admin/service-accounts", short: "List service accounts", cols: "name:NAME,description:DESCRIPTION,id:ID"},
 	{cmd: "admin service-account view", route: "GET /admin/service-accounts/{account}", short: "Show one"},
@@ -538,21 +546,21 @@ var ops = []op{
 	{cmd: "admin agent set-roles", route: "PUT /admin/agents/{agent}/roles", short: "Replace them", flags: "role=role_ids:roles!"},
 	{cmd: "admin agent status", route: "GET /admin/agents/{agent}/acp-bridge-status", short: "Whether its bridge is connected"},
 	{cmd: "admin agent avatar remove", route: "DELETE /admin/agents/{agent}/avatar", short: "Remove its picture"},
-	{cmd: "admin agent mcp-server list", route: "GET /admin/agents/{agent}/mcp-servers", short: "MCP servers"},
+	{cmd: "admin agent mcp-server list", route: "GET /admin/agents/{agent}/mcp-servers", short: "MCP servers", cols: "server_name:NAME,transport:TRANSPORT,is_enabled:ENABLED,id:ID"},
 	{cmd: "admin agent mcp-server add", route: "POST /admin/agents/{agent}/mcp-servers", short: "Add one", flags: "name=server_name!,transport!,command,args:ss,url,env:j,headers:j"},
 	{cmd: "admin agent mcp-server edit", route: "PATCH /admin/agents/{agent}/mcp-servers/{server}", short: "Change one", flags: "command,args:ss,url,env:j,headers:j,enabled=is_enabled:b"},
 	{cmd: "admin agent mcp-server remove", route: "DELETE /admin/agents/{agent}/mcp-servers/{server}", short: "Remove one"},
-	{cmd: "admin agent skill list", route: "GET /admin/agents/{agent}/skills", short: "Skills"},
+	{cmd: "admin agent skill list", route: "GET /admin/agents/{agent}/skills", short: "Skills", cols: "skill_name:NAME,skill_source:SOURCE,is_enabled:ENABLED,id:ID"},
 	{cmd: "admin agent skill add", route: "POST /admin/agents/{agent}/skills", short: "Add one", flags: "name=skill_name!,source=skill_source!,content=skill_content:text,url=source_url,triggers:ss"},
 	{cmd: "admin agent skill edit", route: "PATCH /admin/agents/{agent}/skills/{skill}", short: "Change one", flags: "content=skill_content:text,triggers:ss,enabled=is_enabled:b"},
 	{cmd: "admin agent skill remove", route: "DELETE /admin/agents/{agent}/skills/{skill}", short: "Remove one"},
-	{cmd: "admin agent env list", route: "GET /admin/agents/{agent}/env-vars", short: "Environment variables"},
+	{cmd: "admin agent env list", route: "GET /admin/agents/{agent}/env-vars", short: "Environment variables", cols: "key:KEY,id:ID"},
 	{cmd: "admin agent env add", route: "POST /admin/agents/{agent}/env-vars", short: "Add one", flags: "key!,value!"},
 	{cmd: "admin agent env edit", route: "PATCH /admin/agents/{agent}/env-vars/{var}", short: "Change one", flags: "value!"},
 	{cmd: "admin agent env remove", route: "DELETE /admin/agents/{agent}/env-vars/{var}", short: "Remove one"},
 
-	{cmd: "admin git provider list", route: "GET /git/providers", short: "Git providers"},
-	{cmd: "admin git identity list", route: "GET /git/identities", short: "Workspace Git connections"},
+	{cmd: "admin git provider list", route: "GET /git/providers", short: "Git providers", cols: providerCols},
+	{cmd: "admin git identity list", route: "GET /git/identities", short: "Workspace Git connections", cols: connectionCols},
 	{cmd: "admin git identity setup", route: "POST /git/identities/setup", short: "Start a connection", flags: "provider=provider_id!,host,return-url=return_url,params:j"},
 	{cmd: "admin git identity complete", route: "POST /git/identities/setup/complete", short: "Finish it", flags: "state!,params:j"},
 	{cmd: "admin git identity delete", route: "DELETE /git/identities/{identity}", short: "Remove one"},
@@ -566,7 +574,7 @@ var ops = []op{
 	{cmd: "admin security view", route: "GET /admin/auth-security", short: "Sign-in policy"},
 	{cmd: "admin security set", route: "PUT /admin/auth-security", short: "Change the sign-in policy (-f or --data)",
 		current: &current{from: "/admin/auth-security", keep: []string{"privileged_roles", "require_mfa", "ip_allow_list", "sso_only"}}},
-	{cmd: "admin sso list", route: "GET /admin/sso/providers", short: "Single sign-on providers"},
+	{cmd: "admin sso list", route: "GET /admin/sso/providers", short: "Single sign-on providers", cols: "slug:SLUG,display_name:NAME,enabled:ENABLED,id:ID"},
 	{cmd: "admin sso create", route: "POST /admin/sso/providers", short: "Add a provider", flags: ssoBody},
 	{cmd: "admin sso edit", route: "PUT /admin/sso/providers/{provider}", short: "Change a provider", flags: ssoBody,
 		current: &current{from: "/admin/sso/providers", pick: "id={provider}", keep: ssoFields}},
@@ -579,5 +587,5 @@ var ops = []op{
 	{cmd: "admin plugin upgrade", route: "POST /admin/plugins/{plugin}/upgrade", short: "Upgrade", flags: "approve=approved_config_keys:ss"},
 	{cmd: "admin plugin edit", route: "PATCH /admin/plugins/{plugin}", short: "Enable, disable or change", flags: "version,manifest:j,enabled:b,approve=approved_config_keys:ss"},
 	{cmd: "admin plugin delete", route: "DELETE /admin/plugins/{plugin}", short: "Uninstall"},
-	{cmd: "admin plugin extension-settings", route: "PATCH /admin/plugin-extension-settings", short: "Order a plugin's extensions", flags: "plugin=plugin_id!,point=extension_point!,settings:j!"},
+	{cmd: "admin plugin extension-settings", route: "PATCH /admin/plugin-extension-settings", short: "Order a plugin's extensions", flags: "plugin=plugin_id:plugin!,point=extension_point!,settings:j!"},
 }

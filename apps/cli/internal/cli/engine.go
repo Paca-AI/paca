@@ -40,7 +40,7 @@ var flagKinds = map[string]string{
 	"role": "role name or id", "roles": "role names or ids", "projects": "project names, prefixes or ids",
 	"tasktypes": "type names or ids", "sprints": "sprint names or ids", "agent": "handle, name or id",
 	"user": "username or id", "account": "name or id", "environment": "environment name or id",
-	"group": "project group name or id",
+	"group": "project group name or id", "repo": "owner/name or id", "plugin": "plugin name or id",
 }
 
 func parseFlags(spec string) []flagSpec {
@@ -276,7 +276,9 @@ func (a *App) runOp(cmd *cobra.Command, o op, values *opValues, got []string) er
 	}
 
 	req := client.Request{Method: method, Path: path, Query: query}
-	if len(body) > 0 || (method != http.MethodGet && method != http.MethodDelete && len(values.specs) > 0) {
+	// A write sends an object even when it sets nothing: some routes, such as
+	// approving a pull request, refuse a request with no body.
+	if len(body) > 0 || (method != http.MethodGet && method != http.MethodDelete) {
 		req.Body = body
 	}
 	if values.all {
@@ -348,6 +350,11 @@ func agentList(path string) string {
 
 // show prints an operation's answer.
 func (a *App) show(r *resolver, res *client.Response, o op) error {
+	if !a.jsonOut && (o.text != "" || o.base64 != "") {
+		if raw, ok := field(res.Data, o); ok {
+			return a.print(&client.Response{Status: res.Status, Raw: raw}, "")
+		}
+	}
 	var refs []idRef
 	switch {
 	case strings.HasPrefix(o.cmd, "task "):
@@ -373,6 +380,22 @@ func (a *App) show(r *resolver, res *client.Response, o op) error {
 		_, _ = fmt.Fprintln(a.Err, hint)
 	}
 	return nil
+}
+
+// field is the text or file an answer holds, as bytes.
+func field(data json.RawMessage, o op) ([]byte, bool) {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(data, &m) != nil {
+		return nil, false
+	}
+	if o.base64 != "" {
+		var content []byte // encoding/json reads base64 into bytes
+		err := json.Unmarshal(m[o.base64], &content)
+		return content, err == nil
+	}
+	var text string
+	err := json.Unmarshal(m[o.text], &text)
+	return []byte(text), err == nil
 }
 
 // pages reports whether the command has the flag, to page its list with.
@@ -549,7 +572,7 @@ func (a *App) flagValue(r *resolver, s flagSpec, values *opValues) (any, error) 
 			return nil, errors.New("use 2006-01-02 or RFC 3339")
 		}
 		return v, nil
-	case "status", "tasktype", "sprint", "task", "member", "role", "agent", "user", "account", "environment", "group":
+	case "status", "tasktype", "sprint", "task", "member", "role", "agent", "user", "account", "environment", "group", "repo", "plugin":
 		return r.resolve(s.kind, v)
 	}
 	return v, nil

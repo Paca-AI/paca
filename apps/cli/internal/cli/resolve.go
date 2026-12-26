@@ -190,6 +190,8 @@ func (r *resolver) resolve(kind, ref string) (string, error) {
 		return r.named("environment", "/environments", ref, "name")
 	case "automation":
 		return r.named("automation", "/automations", ref, "name")
+	case "repo":
+		return r.named("repository", "/git/repositories", ref, "full_path")
 	case "member":
 		return r.named("member", "/members", strings.TrimPrefix(ref, "@"), "username", "agent_handle", "full_name", "agent_name")
 	case "role":
@@ -208,6 +210,8 @@ func (r *resolver) resolve(kind, ref string) (string, error) {
 		return id, err
 	case "who":
 		return r.groupAccount(strings.TrimPrefix(ref, "@"))
+	case "plugin":
+		return r.inWorkspace("plugin", "/plugins", ref, "name")
 	case "initiative":
 		return r.inWorkspace("initiative", "/initiatives", ref, "name", "title")
 	case "account":
@@ -277,9 +281,12 @@ var (
 		{"task_type_id", "type", "/task-types"},
 		{"sprint_id", "sprint", "/sprints"},
 	}
-	docRefs    = []idRef{{"folder_id", "folder", "/docs/folders"}}
-	folderRefs = []idRef{{"parent_id", "parent", "/docs/folders"}}
+	docRefs    = []idRef{{"folder_id", "folder", folderList}}
+	folderRefs = []idRef{{"parent_id", "parent", folderList}}
 )
+
+// folderList is where document folders are listed, a level of the tree at a time.
+const folderList = "/docs/folders"
 
 // withNames shows the ids in an answer by name, for people to read. A folder is
 // named by its path, which is what the other commands take. An id that cannot
@@ -310,10 +317,8 @@ func (r *resolver) withNames(data json.RawMessage, refs []idRef) json.RawMessage
 			}
 			delete(m, ref.field)
 			m[ref.as] = id
-			if named, err := r.all("/projects/" + project + ref.list); err == nil {
-				if name := pathOf(named, id); name != "" {
-					m[ref.as] = name
-				}
+			if name := r.nameOf("/projects/"+project+ref.list, ref.list, id); name != "" {
+				m[ref.as] = name
 			}
 		}
 	}
@@ -324,25 +329,22 @@ func (r *resolver) withNames(data json.RawMessage, refs []idRef) json.RawMessage
 	return out
 }
 
-// pathOf is the name of the item with id, after its parents' names when the
-// list is a tree.
-func pathOf(items []map[string]any, id string) string {
+// nameOf is what the item with id is called in the list at path, or "" when
+// that cannot be read. A folder is named by its path: the list holds one level
+// of the tree only, so the folder is asked for its own.
+func (r *resolver) nameOf(path, list, id string) string {
+	if list == folderList {
+		path += "/" + url.PathEscape(id) + "/path"
+	}
+	items, err := r.all(path)
+	if err != nil {
+		return ""
+	}
 	var names []string
-	// A list that loops back on itself ends after as many steps as it has items.
-	for range items {
-		var found map[string]any
-		for _, it := range items {
-			if it["id"] == id {
-				found = it
-				break
-			}
+	for _, it := range items {
+		if name, _ := it["name"].(string); name != "" && (list == folderList || it["id"] == id) {
+			names = append(names, name)
 		}
-		name, _ := found["name"].(string)
-		if name == "" {
-			break
-		}
-		names = append([]string{name}, names...)
-		id, _ = found["parent_id"].(string)
 	}
 	return strings.Join(names, "/")
 }
