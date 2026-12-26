@@ -468,12 +468,12 @@ To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plug
 
 ## Remote mode (experimental)
 
-> **Experimental.** `paca serve-http` only runs when you start it, but the
+> **Experimental.** `paca-mcp serve-http` only runs when you start it, but the
 > Docker installer (`install.sh`, `upgrade.sh`) starts it for you by default;
 > `PACA_REMOTE_MCP=no` turns that off. Its interface may still change
 > ([#906](https://github.com/Paca-AI/paca/issues/906)).
 
-`paca serve-http` serves the same tools over MCP Streamable HTTP at `/mcp`,
+`paca-mcp serve-http` serves the same tools over MCP Streamable HTTP at `/mcp`,
 for clients that cannot launch a local process. There is no shared instance
 key: each caller sends their own Paca API key as
 `Authorization: Bearer <key>`, and every API call runs as that caller, so

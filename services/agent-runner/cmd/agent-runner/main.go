@@ -773,7 +773,7 @@ const orphanedConversationMessage = "agent-runner restarted while this turn was 
 // orphanedACPConversationMessage is orphanedConversationMessage for an acp
 // turn, which runs in the user's own bridge daemon rather than in a sandbox.
 const orphanedACPConversationMessage = "agent-runner lost track of this ACP turn, most likely because it restarted, and " +
-	"the local bridge never reported a result. Check that `paca-acp-bridge run` is still running, then retry."
+	"the local bridge never reported a result. Check that `paca agent bridge` is still running, then retry."
 
 // reconcileRunningConversationsOnStartup is reconcileEnvironmentsOnStartup's
 // counterpart for conversations, and closes the one gap that used to freeze

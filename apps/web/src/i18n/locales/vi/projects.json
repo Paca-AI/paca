@@ -430,8 +430,8 @@
 			"panelDescription": "Chạy máy chủ ACP của agent này trên máy của bạn và kết nối tại đây.",
 			"statusConnected": "Đã kết nối",
 			"statusDisconnected": "Chưa kết nối",
-			"step1Title": "Cài đặt ACP bridge",
-			"step1Description": "Tải xuống một binary dựng sẵn vào PATH của bạn — không cần Python, uv hoặc Go.",
+			"step1Title": "Cài đặt Paca CLI",
+			"step1Description": "Tải lệnh paca vào PATH. Không cần Go, Python hay uv; CLI lập trình cần Node.js 22 trở lên.",
 			"step2Title": "Chạy bridge cục bộ",
 			"step2Description": "Tạo một token, sau đó chạy lệnh này trong thư mục dự án của bạn.",
 			"noTokenYet": "Tạo một token để hiển thị lệnh chạy.",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "Hãy sao chép ngay bây giờ — nó sẽ không hiển thị lại, và khóa trước đó sẽ ngừng hoạt động ngay lập tức.",
 			"step4GenericHint": "Các bước chính xác để đăng ký máy chủ MCP khác nhau tùy theo CLI — {{provider}} thường đọc thông tin này từ tệp cấu hình riêng. Hãy dùng lệnh này để tham khảo:",
 			"customProviderLabel": "máy chủ ACP tùy chỉnh của bạn",
-			"done": "Xong"
+			"done": "Xong",
+			"providerAuthTitle": "Đăng nhập CLI lập trình",
+			"providerAuthDescription": "Dùng tài khoản {{provider}} thay cho API key. Bỏ qua nếu đã đăng nhập.",
+			"providerAuthCustomDescription": "Trước khi tiếp tục, hãy đăng nhập {{provider}} theo tài liệu của nó.",
+			"connectTitle": "Kết nối máy này",
+			"connectDescription": "Chạy trong thư mục dự án. Lệnh đầu mở trình duyệt để bạn chấp thuận; lệnh sau chạy agent và cấp cho nó công cụ Paca, không cần token hay API key.",
+			"optionalSkillLabel": "Tùy chọn: cài skill của Paca:",
+			"useToken": "Dùng token và API key thay thế",
+			"useSignIn": "Đăng nhập bằng OAuth thay thế"
 		},
 		"detail": {
 			"tabs": {

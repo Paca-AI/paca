@@ -14,16 +14,16 @@ import (
 )
 
 const (
-	offlineMessage = "Local ACP bridge is not connected. Run `PACA_ACP_TOKEN=<token> paca-acp-bridge run " +
-		"--agent-id <id>` in your project folder, then try again."
+	offlineMessage = "Local ACP bridge is not connected. Run `paca agent bridge` in your " +
+		"project folder (the agent's page shows how to set it up), then try again."
 	timeoutMessage = "ACP turn timed out waiting for a result from the local bridge. Check " +
-		"that `paca-acp-bridge run` is still running and reachable, then retry."
+		"that `paca agent bridge` is still running and reachable, then retry."
 )
 
 // Dispatcher routes triggers for acp-type agents to their connected local
 // bridge — mirrors agent/acp_dispatch.py's role for LLM agents
 // (executor.Run/handler.Handler), but never spins up a sandbox: the ACP CLI
-// runs entirely on the user's own machine via apps/acp-bridge, connected
+// runs entirely on the user's own machine via apps/cli, connected
 // through Registry/server.go. Auth, MCP servers, and skills are all the
 // user's own local responsibility — nothing is forwarded from Paca.
 type Dispatcher struct {

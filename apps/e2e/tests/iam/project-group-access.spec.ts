@@ -46,6 +46,7 @@ import {
 	putGroupMember,
 } from "../helpers/project-groups";
 import { setRole } from "../helpers/role-select";
+import { openSidebarOnPhone } from "../helpers/sidebar";
 
 const PREFIX = "E2E_PGACCESS_";
 const RUN_ID = newRunId();
@@ -194,6 +195,7 @@ test("One addition gives access to every project of the group, also to later one
 		await expect(section.getByRole("link", { name: TWO })).toBeVisible();
 		await section.getByRole("link", { name: ONE }).click();
 		await expect(tab).toHaveURL(new RegExp(`/projects/${one}`));
+		await openSidebarOnPhone(tab);
 		await tab
 			.locator('[data-sidebar="header"]')
 			.getByRole("button", { name: ONE })

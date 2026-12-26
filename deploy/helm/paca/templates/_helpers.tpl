@@ -65,6 +65,23 @@ one themselves (see values.yaml's own doc comment on that field).
 {{- end -}}
 
 {{/*
+OAuth sign-in (remote MCP, the paca CLI and agents) is on with mcp.enabled, with
+oauth.enabled, or when secrets.oauthHmacSecret is set and publicUrl is https:
+the API refuses to start with OAuth on any other URL that is not loopback. Empty
+means off. oauth.enabled is for secrets.existingSecret, whose keys the chart
+cannot read.
+*/}}
+{{- define "paca.oauthEnabled" -}}
+{{- $asked := (.Values.oauth | default dict).enabled -}}
+{{- if and $asked (not (regexMatch "^(https://[^/@?#]+|http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?)$" (.Values.publicUrl | trimSuffix "/"))) -}}
+{{- fail (printf "publicUrl must be an https origin (http only on localhost) when oauth.enabled, got %q" .Values.publicUrl) -}}
+{{- end -}}
+{{- if or .Values.mcp.enabled $asked (and .Values.secrets.oauthHmacSecret (hasPrefix "https://" .Values.publicUrl)) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 Derived connection strings/URLs — computed once here so every template
 that needs one (Secret, Deployments, NOTES.txt) agrees, instead of each
 hand-rolling its own copy that could drift.

@@ -251,7 +251,7 @@ Plan  →  Act  →  Check  →  Adapt
 
 ## What's New in v0.10.0
 
-- **ACP agent support** — connect any [Agent Client Protocol](https://agentclientprotocol.com) coding CLI as a Paca AI agent: Claude Code, Codex, Gemini CLI, or a custom ACP server. A lightweight local bridge (`paca-acp-bridge`) runs from your project's source directory and streams the conversation back to Paca over an authenticated WebSocket — no code is cloned into a cloud sandbox, and the agent uses your own local auth, git/`gh` credentials, and whatever MCP servers or skills you've already set up for that CLI. See [apps/acp-bridge/README.md](apps/acp-bridge/README.md) for setup.
+- **ACP agent support** — connect any [Agent Client Protocol](https://agentclientprotocol.com) coding CLI as a Paca AI agent: Claude Code, Codex, Gemini CLI, or a custom ACP server. A lightweight local bridge (`paca agent bridge`) runs from your project's source directory and streams the conversation back to Paca over an authenticated WebSocket — no code is cloned into a cloud sandbox, and the agent uses your own local auth, git/`gh` credentials, and whatever MCP servers or skills you've already set up for that CLI. You sign in to Paca and to the coding CLI in the browser, with no API key to copy. See [apps/cli/README.md](apps/cli/README.md) for setup.
 
 ---
 
@@ -463,6 +463,21 @@ For a complete reference and advanced configuration (agent-mode, plugin tools, p
 
 ---
 
+## `paca` — the command line
+
+`paca` works with projects, tasks and documents from a terminal or a script, signs in in the browser (or with an API key), and runs your `acp` agents on your own computer.
+
+```bash
+curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install-cli.sh | bash
+paca auth login --server https://your-paca-instance.example.com
+paca task list -p PACA
+claude mcp add paca -- paca mcp   # MCP with no API key to paste
+```
+
+See [apps/cli/README.md](apps/cli/README.md).
+
+---
+
 ## `/paca` skills — Claude Code, Gemini CLI, Cursor, and more
 
 Install the Paca skill set and manage your entire Paca workspace through natural-language slash commands — without leaving your editor and without creating local files. Every command reads your Paca documentation first to understand the project before acting.
@@ -523,6 +538,7 @@ For full setup options and command reference, see [docs/guides/install-skills.md
 ```
 apps/web              React + TanStack Start + shadcn/ui — user interface
 apps/mcp              @paca-ai/paca-mcp — MCP server for AI agent integration
+apps/cli              paca — command line, including the local ACP bridge
 services/api          Go + Gin — core business logic and REST API
 services/realtime     Node.js + Socket.IO — real-time event fan-out
 services/agent-runner Go — AI agent execution (Goose over ACP)

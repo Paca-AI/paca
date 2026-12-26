@@ -102,7 +102,8 @@ _Goal: deliver the features that make Paca meaningfully different from standard 
 ### AI Agent Collaboration
 - ✅ In-app chat with agents — send messages directly to an agent on a task, get replies in the activity feed
 - ✅ Agent-to-human handoff workflow (agent flags tasks it cannot complete, notifies assignee with context)
-- ✅ ACP agent support — connect Claude Code, Codex, Gemini CLI, or any custom Agent Client Protocol server as a Paca agent via a local bridge (`paca-acp-bridge`), streaming over an authenticated WebSocket using your own local auth and git/`gh` credentials
+- ✅ ACP agent support — connect Claude Code, Codex, Gemini CLI, or any custom Agent Client Protocol server as a Paca agent via a local bridge (`paca agent bridge`), streaming over an authenticated WebSocket using your own local auth and git/`gh` credentials
+- ✅ `paca` command line — projects, tasks and documents from a terminal, OAuth sign-in, MCP without an API key, and the local bridge
 - ✅ Global agents — agents not bound to a single project, managed from Admin → Agents
 - ✅ Agent-scoped MCP API keys and identity verification for programmatic agent authentication
 - ✅ PM / business analyst agent — discusses requirements in plain or technical terms, reads the code, and drafts tasks in Refinement that only a human can approve (`paca-analyst` skill + Analyst role)

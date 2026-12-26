@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      acp-bridge: ${{ steps.detect.outputs.acp-bridge }}
+      cli: ${{ steps.detect.outputs.cli }}
       agent-runner: ${{ steps.detect.outputs.agent-runner }}
       api: ${{ steps.detect.outputs.api }}
       e2e: ${{ steps.detect.outputs.e2e }}
@@ -49,10 +49,10 @@ jobs:
           fi
           python3 scripts/ci/detect_changes.py < changed.txt | tee -a "$GITHUB_OUTPUT"
 
-  acp-bridge:
+  cli:
     needs: changes
-    if: needs.changes.outputs.acp-bridge == 'true'
-    uses: ./.github/workflows/acp-bridge-pr-ci.yml
+    if: needs.changes.outputs.cli == 'true'
+    uses: ./.github/workflows/cli-pr-ci.yml
 
   agent-runner:
     needs: changes
@@ -96,7 +96,7 @@ jobs:
 
   ci-gate:
     name: ci-gate
-    needs: [changes, acp-bridge, agent-runner, api, e2e, extension, mcp, realtime, scripts, web]
+    needs: [changes, cli, agent-runner, api, e2e, extension, mcp, realtime, scripts, web]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

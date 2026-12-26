@@ -23,7 +23,7 @@ import (
 //	  hex(hmac_sha256(key, purpose + "|" + environment_id + "|" + expires_unix_ts)) )
 //
 // This test independently recomputes the expected ticket byte-for-byte and
-// compares, rather than merely checking mintEnvironmentTicket doesn't panic —
+// compares, rather than merely checking mintRunnerTicket doesn't panic —
 // a regression in field order, separator, digest case, or padding would
 // otherwise slip through unnoticed until it broke against the real
 // agent-runner verifier.
@@ -34,7 +34,7 @@ func TestMintEnvironmentTicket_Format(t *testing.T) {
 	ttl := 60 * time.Second
 
 	before := time.Now().Add(ttl).Unix()
-	ticket := mintEnvironmentTicket(key, purpose, envID, ttl)
+	ticket := mintRunnerTicket(key, purpose, envID, ttl)
 	after := time.Now().Add(ttl).Unix()
 
 	// Decode with RawURLEncoding (unpadded base64url) — the format must not
@@ -76,8 +76,8 @@ func TestMintEnvironmentTicket_DifferentKeysProduceDifferentTickets(t *testing.T
 	envID := uuid.New()
 	ttl := 60 * time.Second
 
-	t1 := mintEnvironmentTicket("key-one", ticketPurposeTerminal, envID, ttl)
-	t2 := mintEnvironmentTicket("key-two", ticketPurposeTerminal, envID, ttl)
+	t1 := mintRunnerTicket("key-one", ticketPurposeTerminal, envID, ttl)
+	t2 := mintRunnerTicket("key-two", ticketPurposeTerminal, envID, ttl)
 
 	assert.NotEqual(t, t1, t2)
 }
@@ -91,8 +91,8 @@ func TestMintEnvironmentTicket_DifferentPurposesProduceDifferentTickets(t *testi
 	envID := uuid.New()
 	ttl := 60 * time.Second
 
-	terminal := mintEnvironmentTicket(key, ticketPurposeTerminal, envID, ttl)
-	stats := mintEnvironmentTicket(key, ticketPurposeStats, envID, ttl)
+	terminal := mintRunnerTicket(key, ticketPurposeTerminal, envID, ttl)
+	stats := mintRunnerTicket(key, ticketPurposeStats, envID, ttl)
 
 	assert.NotEqual(t, terminal, stats)
 }

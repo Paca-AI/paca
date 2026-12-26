@@ -296,7 +296,8 @@ services:
       PLUGINS_ENCRYPTION_KEY_ALLOWLIST: ${PLUGINS_ENCRYPTION_KEY_ALLOWLIST:-}
       # Public base URL used by plugins for callback / webhook URLs.
       PUBLIC_URL: ${PUBLIC_URL:-}
-      # Remote MCP sign-in (Claude connectors, #906). Off unless OAUTH_ENABLED=true.
+      # OAuth sign-in: remote MCP (Claude connectors, #906), the paca CLI and
+      # agents. Off unless OAUTH_ENABLED=true (install.sh and upgrade.sh set it).
       # OAUTH_HMAC_SECRET has no default on purpose: generate one per install
       # (openssl rand -base64 48). PUBLIC_URL must then be https.
       OAUTH_ENABLED: ${OAUTH_ENABLED:-false}

@@ -35,8 +35,9 @@ const (
 	// MethodAPIKey is a stored API key looked up by its hash.
 	MethodAPIKey = "apikey"
 	// MethodOAuth is an OAuth access token (ory_at_...) issued to a connector
-	// such as a remote MCP client. It acts as the user, but like an API key
-	// it is not a session: RequireJWTAuth routes refuse it.
+	// such as a remote MCP client or the paca CLI. It acts as the user (or as
+	// an agent the user granted), but like an API key it is not a session:
+	// RequireJWTAuth routes refuse it.
 	MethodOAuth = "oauth"
 )
 
@@ -52,6 +53,9 @@ type Principal struct {
 	// Method is how the caller authenticated (MethodSession, MethodAPIKey or
 	// MethodOAuth).
 	Method string
+	// GrantID names the OAuth sign-in the access token belongs to. It stays
+	// the same as the tokens are refreshed; empty for any other method.
+	GrantID string
 }
 
 // APIKeyAuthenticator validates a raw API key string and returns the key record.
@@ -65,10 +69,11 @@ const oauthTokenPrefix = "ory_at_"
 
 var errNotOAuthBearer = errors.New("authn: no OAuth authenticator for this credential")
 
-// OAuthAuthenticator validates an OAuth access token and returns the user it
-// was granted to. It is satisfied by oauthsvc.Authenticator.
+// OAuthAuthenticator validates an OAuth access token and returns the account
+// it was granted for: a user, or an agent. It is satisfied by
+// oauthsvc.Authenticator.
 type OAuthAuthenticator interface {
-	AuthenticateAccessToken(ctx context.Context, token string) (uuid.UUID, error)
+	AuthenticateAccessToken(ctx context.Context, token string) (id uuid.UUID, kind accountdom.Kind, grantID string, err error)
 }
 
 type withOAuth struct {
@@ -208,9 +213,11 @@ func applyAuthn(w http.ResponseWriter, r *http.Request, tm *jwttoken.Manager, ap
 	if strings.HasPrefix(tokenStr, oauthTokenPrefix) && (isBearer || isAPIKey) {
 		oauth, _ := apiKeyAuthenticator.(OAuthAuthenticator)
 		var id uuid.UUID
+		var kind accountdom.Kind
+		var grantID string
 		err := errNotOAuthBearer
 		if oauth != nil && isBearer {
-			id, err = oauth.AuthenticateAccessToken(r.Context(), tokenStr)
+			id, kind, grantID, err = oauth.AuthenticateAccessToken(r.Context(), tokenStr)
 		}
 		if err != nil {
 			if optional {
@@ -219,7 +226,7 @@ func applyAuthn(w http.ResponseWriter, r *http.Request, tm *jwttoken.Manager, ap
 			presenter.Error(w, r, apierr.New(apierr.CodeTokenInvalid, "invalid or expired OAuth token"))
 			return r, false
 		}
-		return withPrincipal(r, Principal{AccountID: id, Kind: accountdom.KindUser, Method: MethodOAuth}, nil), true
+		return withPrincipal(r, Principal{AccountID: id, Kind: kind, Method: MethodOAuth, GrantID: grantID}, nil), true
 	}
 
 	if isAPIKey {
@@ -397,6 +404,22 @@ func IsAPIKeyAuth(r *http.Request) bool {
 // AgentIDFromRequest returns the caller's id when it is an agent account.
 func AgentIDFromRequest(r *http.Request) (uuid.UUID, bool) {
 	return AgentIDFromContext(r.Context())
+}
+
+// RequireAgentSignIn admits only an agent signed in through OAuth (`paca agent
+// login`). Not an agent's API key: that one is handed to the coding agent
+// itself, which must not be able to take the bridge's place.
+func RequireAgentSignIn() func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			p, ok := PrincipalFrom(r)
+			if !ok || p.Kind != accountdom.KindAgent || p.Method != MethodOAuth {
+				presenter.Error(w, r, apierr.New(apierr.CodeForbidden, "this endpoint requires an agent sign-in (paca agent login)"))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // RequireJWTAuth rejects requests that were authenticated via an API key.

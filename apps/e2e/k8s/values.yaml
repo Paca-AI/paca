@@ -82,6 +82,10 @@ agentRunner:
       repository: paca-agent-server-stub
       tag: k8s-e2e
     dockerInSandbox: false
+    # Requested as well as capped, on a single node: at the default 2 CPUs a
+    # second sandbox never gets scheduled, and the specs time out waiting.
+    cpuLimit: "100m"
+    memoryLimit: "128Mi"
   portForward:
     portRangeStart: 30300
     portRangeEnd: 30304

@@ -29,7 +29,7 @@ function renderWithQueryClient(ui: ReactNode) {
 }
 
 // Regression coverage: an ACP-type agent runs entirely through the user's
-// own local ACP client (apps/acp-bridge) and never attaches to one of the
+// own local ACP client (apps/cli) and never attaches to one of the
 // project's static environments — see useEnvironmentPicker's own `hidden`
 // doc comment and agent-detail.tsx's identical `!isAcp` gate on its own
 // Environment section. The inline pickers docked in the "new conversation"

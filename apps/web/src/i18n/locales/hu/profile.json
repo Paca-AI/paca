@@ -273,6 +273,23 @@
 				"load": "Nem sikerült betölteni a bejelentkezett eszközöket.",
 				"generic": "Hiba történt. Próbálja újra."
 			}
+		},
+		"connectedApps": {
+			"title": "Csatlakoztatott alkalmazások",
+			"description": "Alkalmazások, amelyeknek OAuth-tal engedélyezte a Paca használatát: MCP-kliensek, a Paca CLI és a számítógépein futó ügynökök.",
+			"empty": "Nincs csatlakoztatott alkalmazás.",
+			"asAgent": "{{agent}} ügynökként",
+			"connected": "Csatlakoztatva: {{date}}",
+			"lastUsed": "Utoljára használva: {{date}}",
+			"revoke": "Leválasztás",
+			"revokeLabel": "{{name}} leválasztása",
+			"revokeTitle": "Leválasztja ezt az alkalmazást?",
+			"revokeDescription": "A(z) {{name}} azonnal elveszíti a hozzáférést, és újra jóvá kell hagyni.",
+			"confirm": "Leválasztás",
+			"errors": {
+				"load": "A csatlakoztatott alkalmazások betöltése nem sikerült.",
+				"revoke": "Az alkalmazás leválasztása nem sikerült. Próbálja újra."
+			}
 		}
 	}
 }

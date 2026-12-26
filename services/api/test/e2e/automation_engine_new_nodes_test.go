@@ -412,9 +412,11 @@ func TestE2EAutomationNew_CreateTaskSubtaskInheritsAndLinksWithoutRecursing(t *t
 	if !nnSameSet(nnTags(child), []string{"qa"}) {
 		t.Fatalf("static tags should be applied, got %v", nnTags(child))
 	}
-	if links := p.links(t, parent); len(links) != 1 {
-		t.Fatalf("the new subtask should be linked to its parent, got %d links", len(links))
-	}
+	// The subtask is created first and linked after, so the link can still be on
+	// its way when the subtask shows up.
+	waitFor(t, 20*time.Second, "the new subtask to be linked to its parent", func() bool {
+		return len(p.links(t, parent)) == 1
+	})
 
 	// The created subtask must not fire task_created again (origin=automation),
 	// so there is still exactly one child after the engine has had time to loop.

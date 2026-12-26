@@ -159,7 +159,7 @@ export type ACPProvider =
 // agent-runner's own sandbox/environment container (Goose's "CLI providers"
 // feature, GOOSE_PROVIDER=<CLIProvider>) — a distinct concept from
 // ACPProvider, which names the ACP client the *user's own machine* runs via
-// apps/acp-bridge. Only meaningful for agent_type === "provider_cli".
+// apps/cli. Only meaningful for agent_type === "provider_cli".
 export type CLIProvider =
 	| "claude-code"
 	| "codex"

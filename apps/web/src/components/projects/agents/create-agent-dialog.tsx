@@ -83,6 +83,7 @@ import {
 	environmentConfigQueryOptions,
 	environmentQueryOptions,
 } from "@/lib/environment-api";
+import { oauthEnabledQueryOptions } from "@/lib/oauth-api";
 import type { Role } from "@/lib/role-api";
 import { splitShellCommand } from "@/lib/shell-command";
 import { cn } from "@/lib/utils";
@@ -447,6 +448,11 @@ export function CreateAgentDialog({
 			// other's result is unaffected — fall through with that one null
 			// so the setup dialog offers a manual retry for just that value
 			// instead of failing the whole creation.
+			// With OAuth the agent is signed in from the user's computer, so no
+			// long-lived token or key is made for it.
+			if (await qc.fetchQuery(oauthEnabledQueryOptions)) {
+				return { agent, token: null, mcpKey: null };
+			}
 			const [tokenResult, mcpKeyResult] = await Promise.allSettled([
 				projectId
 					? generateAcpBridgeToken(projectId, agent.id)

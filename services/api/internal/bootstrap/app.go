@@ -415,7 +415,9 @@ func New(cfg *config.Config) (*App, error) {
 		if err != nil {
 			return nil, fmt.Errorf("oauth provider: %w", err)
 		}
-		apiKeyAuth = httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, cfg.Server.PublicURL).WithUseTracker(oauthStore))
+		apiKeyAuth = httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, cfg.Server.PublicURL).
+			WithAgents(agentRepo).
+			WithUseTracker(oauthStore))
 	}
 	// Dead OAuth rows (#906) are removed hourly when the server is on.
 	var oauthCleaner *worker.OAuthCleaner
@@ -631,7 +633,8 @@ func New(cfg *config.Config) (*App, error) {
 		WithGlobalPermissionReader(permissionStore).
 		WithAvatarService(attachmentService).
 		WithTaskChecker(attachmentsvc.NewTaskOwnerChecker(taskRepo)).
-		WithJevProjectService(projectService, encryptor)
+		WithJevProjectService(projectService, encryptor).
+		WithIdentityReader(agentRepo)
 	// Configuration bundles: export an Agent's configuration as a
 	// paca.config/v1 file, and preview/apply an uploaded one. The model check
 	// is the same agent-runner catalogue the agent pages list.
@@ -815,10 +818,11 @@ func New(cfg *config.Config) (*App, error) {
 		}
 		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, redirectAllowlist)
 		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
-		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
+		agentHandler.WithAgentGrantRevoker(oauthStore)
+		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL).WithAgents(agentService)
 		deps.OAuthToken = handler.NewOAuthTokenHandler(oauthProvider, cfg.Server.PublicURL)
 		deps.OAuthRevoke = handler.NewOAuthRevokeHandler(oauthProvider)
-		deps.OAuthConnectors = handler.NewOAuthConnectorHandler(oauthStore)
+		deps.OAuthConnectors = handler.NewOAuthConnectorHandler(oauthStore).WithAgentDisconnect(agentHandler.DisconnectACPBridge)
 	}
 
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)

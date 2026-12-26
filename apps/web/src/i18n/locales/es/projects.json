@@ -430,8 +430,8 @@
 			"panelDescription": "Ejecuta el servidor ACP de este agente en tu propia máquina y conéctalo aquí.",
 			"statusConnected": "Conectado",
 			"statusDisconnected": "No conectado",
-			"step1Title": "Instala el bridge ACP",
-			"step1Description": "Descarga un binario precompilado a tu PATH — no requiere Python, uv ni Go.",
+			"step1Title": "Instala la CLI de Paca",
+			"step1Description": "Descarga el comando paca en tu PATH. No se necesita Go, Python ni uv; la CLI de programación necesita Node.js 22 o posterior.",
 			"step2Title": "Ejecuta el bridge local",
 			"step2Description": "Genera un token y luego ejecuta esto en la carpeta de tu proyecto.",
 			"noTokenYet": "Genera un token para revelar el comando de ejecución.",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "Cópiala ahora — no volverá a mostrarse, y la clave anterior dejará de funcionar de inmediato.",
 			"step4GenericHint": "Los pasos exactos para registrar un servidor MCP varían según la CLI — {{provider}} normalmente lo lee desde su propio archivo de configuración. Usa este comando como referencia:",
 			"customProviderLabel": "tu servidor ACP personalizado",
-			"done": "Listo"
+			"done": "Listo",
+			"providerAuthTitle": "Inicia sesión en tu CLI de programación",
+			"providerAuthDescription": "Usa tu cuenta de {{provider}} en lugar de una clave de API. Omite este paso si ya has iniciado sesión.",
+			"providerAuthCustomDescription": "Antes de continuar, inicia sesión en {{provider}} como indique su documentación.",
+			"connectTitle": "Conecta este equipo",
+			"connectDescription": "Ejecútalos en la carpeta de tu proyecto. El primero abre el navegador para aprobar; el segundo ejecuta el agente y le da las herramientas de Paca, sin token ni clave de API.",
+			"optionalSkillLabel": "Opcional: instala la skill de Paca:",
+			"useToken": "Usar un token y una clave de API",
+			"useSignIn": "Iniciar sesión con OAuth"
 		},
 		"detail": {
 			"tabs": {

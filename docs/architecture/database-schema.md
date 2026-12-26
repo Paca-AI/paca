@@ -34,6 +34,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000116_project_groups.sql` | Adds `project_groups` and `projects.project_group_id` (a project is in at most one group). Grants `ADMIN` every action on project groups. See [project groups](project-groups.md). |
 | `000117_project_shortlist.sql` | Adds `project_shortlist`: the projects each account starred, and when it last opened one. |
 | `000118_project_group_members.sql` | Adds `project_group_members` (the roles an account has in every project of a group) and the view `effective_role_attachments` (direct roles and roles through a group). See [members of a project group](project-groups.md#members). |
+| `000119_oauth_agent_grants.sql` | Lets an OAuth grant act as an agent (`paca agent login`): `oauth_tokens.account_id` may name any account, and the new `granted_by` names the user who approved the grant. See [the CLI](cli.md). |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 

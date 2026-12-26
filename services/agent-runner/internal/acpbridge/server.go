@@ -29,7 +29,7 @@ import (
 const helloTimeout = 10 * time.Second
 
 // helloReadLimit bounds the pre-auth frame. A hello carries only an agent id
-// and a token, so a peer that has not authenticated yet must not be able to
+// and a token or ticket, so a peer that has not authenticated yet must not be able to
 // allocate the full bridge budget. The limit is raised once the token checks
 // out, below in handleWS.
 const helloReadLimit = 1 << 10
@@ -65,6 +65,9 @@ type Server struct {
 	// LLMModelsPath is the path to the static provider/model catalog file
 	// (data/llm_models.json) served verbatim at GET /llm/models.
 	LLMModelsPath string
+	// RecheckInterval is how often an open bridge connection's credential is
+	// checked again; zero means credentialRecheckInterval.
+	RecheckInterval time.Duration
 
 	// SandboxMgr/EnvironmentRepo back the static-environment endpoints in
 	// environment_handlers.go (server-to-server, internal-token-guarded)
@@ -145,10 +148,55 @@ func (s *Server) requireInternalToken(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// helloFrame proves who is connecting with one of two credentials: the
+// agent's long-lived bridge token, or a short-lived ticket services/api signs
+// for an agent signed in with `paca agent login` (see ticket.go).
 type helloFrame struct {
 	Type    string `json:"type"`
 	AgentID string `json:"agent_id"`
 	Token   string `json:"token"`
+	Ticket  string `json:"ticket"`
+}
+
+// authenticateHello returns the agent the hello proves to be, or nil, and how
+// to ask later whether the credential it used still does.
+func (s *Server) authenticateHello(ctx context.Context, hello helloFrame, agentID uuid.UUID) (*agent.ACPConfig, stillValid) {
+	if hello.Token != "" {
+		hash := hashToken(hello.Token)
+		cfg, err := s.AgentRepo.FindByBridgeTokenHash(ctx, hash)
+		if err != nil {
+			s.Log.Warn("acpbridge: bridge token lookup failed", "error", err)
+			return nil, nil
+		}
+		if cfg == nil || cfg.ID != agentID {
+			return nil, nil
+		}
+		return cfg, func(ctx context.Context) (bool, error) {
+			now, err := s.AgentRepo.FindByBridgeTokenHash(ctx, hash)
+			return now != nil && now.ID == agentID, err
+		}
+	}
+	// An empty key would make every ticket forgeable.
+	if s.InternalToken == "" {
+		return nil, nil
+	}
+	grantID, err := verifyBridgeTicket([]byte(s.InternalToken), hello.Ticket, agentID)
+	if err != nil {
+		s.Log.Warn("acpbridge: bridge ticket refused", "agent_id", agentID, "error", err)
+		return nil, nil
+	}
+	live := func(ctx context.Context) (bool, error) { return s.AgentRepo.AgentGrantLive(ctx, agentID, grantID) }
+	// The grant may have been revoked since the ticket was signed.
+	if ok, err := live(ctx); err != nil || !ok {
+		s.Log.Warn("acpbridge: bridge ticket's sign-in is gone", "agent_id", agentID, "error", err)
+		return nil, nil
+	}
+	cfg, err := s.AgentRepo.FindACPByID(ctx, agentID)
+	if err != nil {
+		s.Log.Warn("acpbridge: agent of bridge ticket not found", "agent_id", agentID, "error", err)
+		return nil, nil
+	}
+	return cfg, live
 }
 
 // handleWS is the bridge daemon's WebSocket endpoint — mirrors
@@ -186,7 +234,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	var hello helloFrame
 	err = wsjson.Read(helloCtx, conn, &hello)
 	cancel()
-	if err != nil || hello.Type != "hello" || hello.AgentID == "" || hello.Token == "" {
+	if err != nil || hello.Type != "hello" || hello.AgentID == "" || (hello.Token == "" && hello.Ticket == "") {
 		_ = conn.Close(4400, "invalid or missing hello frame")
 		return
 	}
@@ -197,14 +245,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tokenHash := hashToken(hello.Token)
-	cfg, err := s.AgentRepo.FindByBridgeTokenHash(r.Context(), tokenHash)
-	if err != nil {
-		s.Log.Warn("acpbridge: bridge token lookup failed", "error", err)
-		_ = conn.Close(4401, "unauthorized")
-		return
-	}
-	if cfg == nil || cfg.ID != agentID {
+	cfg, valid := s.authenticateHello(r.Context(), hello, agentID)
+	if cfg == nil {
 		_ = conn.Close(4401, "unauthorized")
 		return
 	}
@@ -229,7 +271,10 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.relayMessages(r.Context(), conn, agentID, sessionID)
+	relayCtx, stopRecheck := context.WithCancel(r.Context())
+	defer stopRecheck()
+	go s.recheck(relayCtx, conn, agentID, valid)
+	s.relayMessages(relayCtx, conn, agentID, sessionID)
 
 	s.Registry.Unregister(context.WithoutCancel(r.Context()), agentID, cfg.ProjectID, sessionID)
 	s.Log.Info("acpbridge: bridge disconnected", "agent_id", agentID)
@@ -305,7 +350,7 @@ func (s *Server) handleEventMessage(ctx context.Context, agentID uuid.UUID, msg 
 	// paca_acp_bridge.runner._event_payload serializes the ACP event once
 	// with Pydantic and sends it as a JSON *string* (byte-for-byte, so it
 	// never diverges from the SDK's own encoding — see commit 59fea550's
-	// message on apps/acp-bridge). Re-marshaling that string here would
+	// message on apps/cli). Re-marshaling that string here would
 	// wrap it in another layer of quotes, turning the stored/broadcast
 	// payload into a JSON string instead of the object it actually is —
 	// which is exactly what made GET .../events 500 with "cannot unmarshal

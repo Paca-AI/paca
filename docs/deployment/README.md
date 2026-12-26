@@ -42,7 +42,7 @@ That makes it a better open-source baseline: users can run the full platform imm
 
 ## Remote MCP for Claude connectors
 
-The remote MCP server (`paca serve-http`) lets a client such as Claude connect to `https://<your-host>/mcp` and sign in through Paca. It is tracked in [#906](https://github.com/Paca-AI/paca/issues/906). `install.sh` and `upgrade.sh` turn it on by default, as they do for the other optional services (bundled database, Valkey, storage, Agent Runner), and you can turn it off with one setting. It needs a public https address, because the API refuses OAuth over plain http (except on localhost).
+The remote MCP server (`paca-mcp serve-http`) lets a client such as Claude connect to `https://<your-host>/mcp` and sign in through Paca. It is tracked in [#906](https://github.com/Paca-AI/paca/issues/906). `install.sh` and `upgrade.sh` turn it on by default, as they do for the other optional services (bundled database, Valkey, storage, Agent Runner), and you can turn it off with one setting. It needs a public https address, because the API refuses OAuth over plain http (except on localhost).
 
 `mcp-http` is a normal Compose service, switched on and off with `--scale` like `web`, `agent-runner`, `postgres` and `valkey`: the scripts pass `--scale mcp-http=0` whenever remote MCP is off. "On" means three settings in `.env`: `MCP_REMOTE=on` (the gateway routes `/mcp` to the service), `OAUTH_ENABLED=true` and an `OAUTH_HMAC_SECRET` (the API signs Claude in). The scripts set them together and record the choice as `PACA_REMOTE_MCP=yes` or `no`, next to `PACA_WEB` and `PACA_AGENT_RUNNER`, so later upgrades keep to it.
 
@@ -73,9 +73,13 @@ PACA_YES=1 PACA_REMOTE_MCP=yes bash upgrade.sh
 PACA_YES=1 PACA_REMOTE_MCP=no bash upgrade.sh
 ```
 
-Yes sets `MCP_REMOTE=on` and `OAUTH_ENABLED=true`, and generates `OAUTH_HMAC_SECRET` if `.env` has none (the secret is never printed). No sets `MCP_REMOTE=off` and `OAUTH_ENABLED=false`, scales `mcp-http` to 0 (which also stops a container an earlier run started), and keeps the secret, so turning it on again does not break connections that already exist. Delete the line yourself to rotate it. Running either again changes nothing.
+Yes sets `MCP_REMOTE=on` and `OAUTH_ENABLED=true`, and generates `OAUTH_HMAC_SECRET` if `.env` has none (the secret is never printed). No sets `MCP_REMOTE=off`, scales `mcp-http` to 0 (which also stops a container an earlier run started), and keeps the secret, so turning it on again does not break connections that already exist. Delete the line yourself to rotate it. Running either again changes nothing.
 
 Remote MCP stays off when it cannot work on the host: the public URL is plain http on a real host, an existing `OAUTH_HMAC_SECRET` is shorter than 32 bytes, or the release has no `mcp-http` service. The scripts print why and carry on. They record nothing in that case, even with `PACA_REMOTE_MCP=yes`, so the next run asks again once the cause is fixed. They never turn OAuth on in a state where the API would refuse to start.
+
+### OAuth sign-in without remote MCP
+
+OAuth is also how the [`paca` command line](../../apps/cli/README.md) and agents running on people's own computers sign in. So with remote MCP off, the scripts still set `OAUTH_ENABLED=true` (and generate the secret) wherever `PUBLIC_URL` is https or a loopback address. `PACA_OAUTH=no` turns it off and is recorded in `.env`; API keys and bridge tokens keep working. Remote MCP needs OAuth and turns it on whatever `PACA_OAUTH` says.
 
 Both scripts also pin `PACA_MCP_IMAGE` next to the other images, so the MCP image follows the version you install or upgrade to.
 
@@ -117,7 +121,7 @@ Things to know:
 - **No published port.** `mcp-http` has no `ports:` entry; only the gateway reaches it. Do not add one.
 - **Gateway switch.** `MCP_REMOTE` must be `on` or `off`. The Compose file defaults it to `off`, so an empty value is also safe there. If you run your own Caddy, any other value, including an empty one, stops it from starting.
 - **Check this first if the API will not start.** With `OAUTH_ENABLED=true`, a `PUBLIC_URL` that is plain http on a real host, or a secret shorter than 32 bytes, stops the API.
-- **Turn it off by hand.** Set `MCP_REMOTE=off` and `OAUTH_ENABLED=false` in `.env` (and `PACA_REMOTE_MCP=no`), then run `docker compose --env-file .env up -d --scale mcp-http=0`. Without `--scale`, a plain `docker compose up -d` starts the service again, as it does for every other service. The scripts do all of this for you.
+- **Turn it off by hand.** Set `MCP_REMOTE=off` in `.env` (and `PACA_REMOTE_MCP=no`; add `OAUTH_ENABLED=false` and `PACA_OAUTH=no` to turn OAuth off too), then run `docker compose --env-file .env up -d --scale mcp-http=0`. Without `--scale`, a plain `docker compose up -d` starts the service again, as it does for every other service. The scripts do all of this for you.
 - **Helm.** Set `mcp.enabled=true`; see [Remote MCP server](../../deploy/helm/paca/README.md#remote-mcp-server-optional) in the chart's README.
 - **Development.** `docker-compose.dev.yml` still keeps `mcp-http` behind the `remote-mcp` profile (there are no install scripts in development), so start it with `--profile remote-mcp`. It runs the build written by the `mcp` watcher, and needs `docker compose restart mcp-http` after a rebuild.
 

@@ -38,6 +38,9 @@ const environmentTicketTTL = 60 * time.Second
 const (
 	ticketPurposeTerminal = "terminal"
 	ticketPurposeStats    = "stats"
+	// ticketPurposeBridge opens an agent's bridge connection; the ticket's id
+	// is the agent's.
+	ticketPurposeBridge = "bridge"
 )
 
 // EnvironmentHandler handles static environment management endpoints (see
@@ -683,7 +686,7 @@ func (h *EnvironmentHandler) DeletePortForward(w http.ResponseWriter, r *http.Re
 // requires environments.connect (a shell is a live interactive session)
 // and unlocks only the terminal; StatsTicket only requires
 // environments.read (viewing usage numbers isn't) and unlocks only the
-// live-stats stream — see mintEnvironmentTicket's own doc comment for why
+// live-stats stream — see mintRunnerTicket's own doc comment for why
 // a ticket can't be used for the other endpoint.
 //
 // Ticket format (must match agent-runner's verifier exactly — confirmed
@@ -725,7 +728,7 @@ func (h *EnvironmentHandler) TerminalTicket(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	ticket := mintEnvironmentTicket(h.aiAgentInternalKey, ticketPurposeTerminal, env.ID, environmentTicketTTL)
+	ticket := mintRunnerTicket(h.aiAgentInternalKey, ticketPurposeTerminal, env.ID, environmentTicketTTL)
 	presenter.OK(w, r, dto.EnvironmentTicketResponse{
 		Ticket: ticket,
 		// Relative path — the frontend resolves it against its own origin,
@@ -757,14 +760,14 @@ func (h *EnvironmentHandler) StatsTicket(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	ticket := mintEnvironmentTicket(h.aiAgentInternalKey, ticketPurposeStats, env.ID, environmentTicketTTL)
+	ticket := mintRunnerTicket(h.aiAgentInternalKey, ticketPurposeStats, env.ID, environmentTicketTTL)
 	presenter.OK(w, r, dto.EnvironmentTicketResponse{
 		Ticket: ticket,
 		WSURL:  fmt.Sprintf("/environments/%s/stats/ws?ticket=%s", env.ID, ticket),
 	})
 }
 
-// mintEnvironmentTicket builds a signed, time-limited ticket for
+// mintRunnerTicket builds a signed, time-limited ticket for
 // environmentID, scoped to purpose — see this file's "Environment
 // tickets" section doc comment for the exact wire format. Binding the
 // signature to purpose is what stops a ticket minted for one endpoint
@@ -772,10 +775,19 @@ func (h *EnvironmentHandler) StatsTicket(w http.ResponseWriter, r *http.Request)
 // against the other (the stats endpoint, gated on the weaker agents.read)
 // even though both are otherwise identical HMAC-signed
 // environment_id+expiry tickets.
-func mintEnvironmentTicket(internalKey, purpose string, environmentID uuid.UUID, ttl time.Duration) string {
+func mintRunnerTicket(internalKey, purpose string, environmentID uuid.UUID, ttl time.Duration) string {
 	expiresAt := time.Now().Add(ttl).Unix()
-	payload := fmt.Sprintf("%s|%s|%d", purpose, environmentID.String(), expiresAt)
+	return signRunnerTicket(internalKey, fmt.Sprintf("%s|%s|%d", purpose, environmentID.String(), expiresAt))
+}
 
+// mintBridgeTicket is a ticket for an agent's bridge connection, with the
+// OAuth grant it was asked for under as a fourth signed field.
+func mintBridgeTicket(internalKey string, agentID uuid.UUID, grantID string, ttl time.Duration) string {
+	expiresAt := time.Now().Add(ttl).Unix()
+	return signRunnerTicket(internalKey, fmt.Sprintf("%s|%s|%d|%s", ticketPurposeBridge, agentID.String(), expiresAt, grantID))
+}
+
+func signRunnerTicket(internalKey, payload string) string {
 	mac := hmac.New(sha256.New, []byte(internalKey))
 	mac.Write([]byte(payload))
 	sig := hex.EncodeToString(mac.Sum(nil))
