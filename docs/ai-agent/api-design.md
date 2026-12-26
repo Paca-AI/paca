@@ -7,7 +7,7 @@ All endpoints follow the existing Paca API conventions: JWT authentication, proj
 Every agent has an `agent_type` of either `llm` or `acp` (default `llm` when omitted). The two types are mutually exclusive in both configuration and execution:
 
 - **`llm`** — Paca runs the conversation itself, in an isolated Docker container, using the `llm_provider`/`llm_model`/`llm_api_key`/`llm_base_url` fields. See [overview.md](overview.md) for the sandboxed execution model.
-- **`acp`** — the conversation runs on the user's own machine via the [`paca-acp-bridge`](../../apps/acp-bridge/README.md) daemon, connecting to a coding CLI (Claude Code, Codex, Gemini CLI, or a custom [ACP](https://agentclientprotocol.com) server) the user already has installed and authenticated there. Paca never sees, stores, or requests an LLM credential for `acp` agents — `llm_api_key` is neither required nor read for this type. The only credential Paca manages is the bridge connection token described below, which authenticates the WebSocket link, not the LLM.
+- **`acp`** — the conversation runs on the user's own machine via the [`paca agent bridge`](../../apps/cli/README.md) daemon, connecting to a coding CLI (Claude Code, Codex, Gemini CLI, or a custom [ACP](https://agentclientprotocol.com) server) the user already has installed and authenticated there. Paca never sees, stores, or requests an LLM credential for `acp` agents — `llm_api_key` is neither required nor read for this type. The only credential Paca manages is the one that connects the bridge (the agent's OAuth sign-in or its bridge token, both described below); it authenticates the WebSocket link, not the LLM.
 
 ---
 
@@ -85,7 +85,7 @@ Create a new agent. This also creates the corresponding `project_members` row wi
 }
 ```
 
-`acp_provider` (one of `claude-code`, `codex`, `gemini-cli`, `goose`, `opencode`, `custom`) is required when `agent_type` is `acp`. `acp_command` is required only when `acp_provider` is `custom` — built-in providers resolve a default launch command themselves, via a small registry in the bridge daemon itself (`apps/acp-bridge/internal/provider`, e.g. `"goose"` → `["goose", "acp"]`), not anything Paca's own backend knows about. `acp_model` and `acp_effort` are optional strings (`acp` agents only; accepted on create and update, project-scoped and global, and returned on the agent when non-empty). The bridge passes each to the agent exactly as stored when it starts a session, so they take effect on the next session rather than one already running; Paca trims both and rejects a value longer than 200 bytes or containing control characters with `400` and code `AGENT_ACP_MODEL_INVALID`, but does not check that the provider supports it: a value the agent rejects is logged by the bridge and the provider default is used. An empty string clears a value on update. None of the `llm_*` fields apply to `acp` agents, nor do `system_prompt`, `git_committer_name`, or `git_committer_email` — the local ACP client owns its own system prompt and git identity, so Paca rejects a non-empty value for any of those fields on a non-`llm` agent (create and update, project-scoped and global) with `400` and code `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`. The message and `error_details.fields` (comma-separated) name the offending fields, e.g. `field not supported for this agent type: system_prompt, git_committer_email`. Empty values are accepted, so clients that echo defaults keep working. The same applies to `provider_cli` agents (project-scoped only).
+`acp_provider` (one of `claude-code`, `codex`, `gemini-cli`, `goose`, `opencode`, `custom`) is required when `agent_type` is `acp`. `acp_command` is required only when `acp_provider` is `custom` — built-in providers resolve a default launch command themselves, via a small registry in the bridge daemon itself (`apps/cli/internal/provider`, e.g. `"goose"` → `["goose", "acp"]`), not anything Paca's own backend knows about. `acp_model` and `acp_effort` are optional strings (`acp` agents only; accepted on create and update, project-scoped and global, and returned on the agent when non-empty). The bridge passes each to the agent exactly as stored when it starts a session, so they take effect on the next session rather than one already running; Paca trims both and rejects a value longer than 200 bytes or containing control characters with `400` and code `AGENT_ACP_MODEL_INVALID`, but does not check that the provider supports it: a value the agent rejects is logged by the bridge and the provider default is used. An empty string clears a value on update. None of the `llm_*` fields apply to `acp` agents, nor do `system_prompt`, `git_committer_name`, or `git_committer_email` — the local ACP client owns its own system prompt and git identity, so Paca rejects a non-empty value for any of those fields on a non-`llm` agent (create and update, project-scoped and global) with `400` and code `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`. The message and `error_details.fields` (comma-separated) name the offending fields, e.g. `field not supported for this agent type: system_prompt, git_committer_email`. Empty values are accepted, so clients that echo defaults keep working. The same applies to `provider_cli` agents (project-scoped only).
 
 **Response:** `201 Created` with the created agent object.
 
@@ -135,7 +135,7 @@ Update agent configuration. `agent_type` itself is immutable after creation — 
 
 ### `DELETE /api/v1/projects/:projectId/agents/:agentId`
 
-Soft-delete the agent and its corresponding project member. Stops any running conversations for this agent.
+Soft-delete the agent and its corresponding project member. Stops any running conversations for this agent. A global agent is deleted everywhere, as by `DELETE /api/v1/admin/agents/:agentId`: it leaves every project and project group, not only this project.
 
 ---
 
@@ -145,14 +145,14 @@ Endpoints for `acp`-type agents only; return an error for `llm`-type agents.
 
 ### `POST /api/v1/projects/:projectId/agents/:agentId/acp-bridge-token`
 
-Issue a new local-bridge connection token, invalidating any previous one. The plaintext token is returned once — only its hash is persisted, so it cannot be retrieved again after this response.
+Issue a new local-bridge connection token, invalidating any previous one and ending every OAuth sign-in as this agent. The plaintext token is returned once — only its hash is persisted, so it cannot be retrieved again after this response.
 
 **Response:**
 ```json
 {
   "token": "<plaintext-token>",
-  "run_command": "PACA_ACP_TOKEN=<plaintext-token> paca-acp-bridge run --agent-id <agent-id> --server https://your-paca-instance.example.com",
-  "run_command_powershell": "$env:PACA_ACP_TOKEN='<plaintext-token>'; paca-acp-bridge run --agent-id <agent-id> --server https://your-paca-instance.example.com"
+  "run_command": "PACA_ACP_TOKEN=<plaintext-token> paca agent bridge --agent-id <agent-id> --server https://your-paca-instance.example.com",
+  "run_command_powershell": "$env:PACA_ACP_TOKEN='<plaintext-token>'; paca agent bridge --agent-id <agent-id> --server https://your-paca-instance.example.com"
 }
 ```
 
@@ -166,6 +166,27 @@ Live connected/disconnected status for the agent's local bridge, proxied from `s
 ```json
 { "connected": true }
 ```
+
+---
+
+## Agent sign-in (OAuth)
+
+`paca agent login <agent>` signs a computer in as one `acp` agent, so the bridge needs no token or API key. It is an authorization code + PKCE flow of the API's OAuth server with the scope `agent offline_access` and the parameters `agent_id` and, for an agent of a project, `project_id`. The `agent` scope is never combined with `mcp`, and is not listed in the server's metadata.
+
+### `GET` / `POST /api/v1/projects/:projectId/agents/:agentId/oauth-consent`
+### `GET` / `POST /api/v1/admin/agents/:agentId/oauth-consent`
+
+What the consent page reads and posts for such a request. Signed-in session only, and the same permission as generating an agent's key (`agents:write` and control of the agent). The query's `agent_id` and `project_id` must be the ones in the path. The general `/api/v1/oauth/consent` can only deny an agent request.
+
+The tokens act as the agent. They stop working when the agent or the approving person is deleted, when that person disconnects it under Connected apps, or when a bridge token is generated for the agent.
+
+### `GET /api/v1/agents/me`
+
+The signed-in agent: `id`, `name`, `handle`, `agent_type`, `scope`, `project_id`.
+
+### `POST /api/v1/agents/me/bridge-ticket`
+
+For an agent's OAuth sign-in only (not an agent API key). Returns `{"ticket": "...", "expires_in": 60}`; the bridge sends the ticket in its `hello` frame, and `services/agent-runner` verifies it with the shared internal key. The ticket names the sign-in it was asked for under; `agent-runner` refuses it, and drops a connection it opened, once that sign-in is revoked.
 
 ---
 

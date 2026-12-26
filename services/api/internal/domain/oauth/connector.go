@@ -7,9 +7,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// Connector is one live grant of a user to a registered client, as the user
-// sees it in their connector list.
+// Connector is one live grant a user gave a registered client, for their own
+// account or for an agent, as the user sees it in their connector list.
 type Connector struct {
+	// AgentID and AgentName are set when the grant acts as an agent.
+	AgentID      *uuid.UUID
+	AgentName    string
 	ClientID     string
 	ClientName   string
 	RedirectURIs []string
@@ -21,12 +24,13 @@ type Connector struct {
 }
 
 // ConnectorStore lists and revokes a user's connectors. Every method is
-// scoped to the account, so one user can never see or end another's grant.
+// scoped to the user, so one user can never see or end another's grant.
 type ConnectorStore interface {
-	// ListConnectors returns the account's grants that still hold a live
-	// (active, unexpired) access or refresh token, newest first.
+	// ListConnectors returns the grants the user holds or approved that still
+	// have a live (active, unexpired) access or refresh token, newest first.
 	ListConnectors(ctx context.Context, account uuid.UUID) ([]Connector, error)
-	// RevokeConnector deletes every token row of (account, client). It is
-	// idempotent: no rows is not an error.
-	RevokeConnector(ctx context.Context, account uuid.UUID, clientID string) error
+	// RevokeConnector deletes every token row of the client the user holds or
+	// approved, and returns the agents that lost a grant. It is idempotent: no
+	// rows is not an error.
+	RevokeConnector(ctx context.Context, account uuid.UUID, clientID string) ([]uuid.UUID, error)
 }

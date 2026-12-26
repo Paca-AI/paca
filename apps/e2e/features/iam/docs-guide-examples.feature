@@ -60,6 +60,10 @@ Feature: The worked examples of the roles and policies guide work as written
       Then the lead renames the group and creates a project in it, and is its Admin
       But a project already in the group, another group, a new group and a project without a group answer 403
 
+    Scenario: The lead adds and removes members with the two roles, and no other role or group
+      Then the lead gives a person the two roles and takes them away, and may give one to themselves
+      But another role, somebody who holds another role, and another group answer 403
+
   Rule: Let project leads assign only Editor and Viewer
 
     Scenario: The lead assigns Editor and Viewer; Admin, in either direction, is refused with 403

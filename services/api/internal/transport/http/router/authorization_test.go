@@ -172,6 +172,9 @@ var openRouteGroups = []struct {
 			"GET /api/v1/agents/skill-templates",
 			"GET /api/v1/agents/me/global-permissions",
 			"GET /api/v1/agents/me/projects",
+			"GET /api/v1/agents/me",
+			// Admits only an agent's own OAuth sign-in (RequireAgentSignIn).
+			"POST /api/v1/agents/me/bridge-ticket",
 		},
 	},
 }
@@ -210,6 +213,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		AgentScopes:        noEnvironment{},
 		Project:            handler.NewProjectHandler(nil, authorizer),
 		ProjectGroup:       handler.NewProjectGroupHandler(nil, authorizer),
+		GroupRoles:         noGroupRoles{},
 		Task:               handler.NewTaskHandler(nil, nil, nil),
 		Sprint:             handler.NewSprintHandler(nil, nil),
 		View:               handler.NewViewHandler(nil),

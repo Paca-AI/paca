@@ -1478,6 +1478,7 @@ function NavItem({
 	label,
 	badge,
 	exact,
+	alsoUnder,
 }: {
 	to: string;
 	icon: ComponentType<{ className?: string }>;
@@ -1487,11 +1488,15 @@ function NavItem({
 	 * a deeper route (e.g. a plugin page under this segment) has its own
 	 * distinct nav item and shouldn't also light up this one. */
 	exact?: boolean;
+	/** Another path whose sub-routes belong to this item. */
+	alsoUnder?: string;
 }) {
 	const location = useRouterState({ select: (s) => s.location.pathname });
 	const isActive = exact
 		? location === to
-		: location === to || location.startsWith(`${to}/`);
+		: location === to ||
+			location.startsWith(`${to}/`) ||
+			(!!alsoUnder && location.startsWith(`${alsoUnder}/`));
 
 	return (
 		<SidebarMenuItem>
@@ -2538,6 +2543,7 @@ export function AppSidebar() {
 										<NavItem to="/home" icon={Home} label={t("nav.home")} />
 										<NavItem
 											to="/projects"
+											alsoUnder="/project-groups"
 											icon={FolderKanban}
 											label={t("projectSwitcher.projects")}
 										/>

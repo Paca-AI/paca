@@ -218,7 +218,8 @@
 			"groupLabel": "Projektcsoport",
 			"noGroup": "Csoport nélkül",
 			"chooseGroup": "Válasszon csoportot",
-			"groupRequired": "Csak csoportban hozhat létre projektet."
+			"groupRequired": "Csak csoportban hozhat létre projektet.",
+			"groupAccess": "A csoport tagjai hozzáférést kapnak a projekthez, a csoportbeli szerepköreikkel."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Egy bővítményt frissíteni kell",

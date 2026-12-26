@@ -430,8 +430,8 @@
 			"panelDescription": "Ejecuta el servidor ACP de este agente en tu propia máquina y conéctalo aquí.",
 			"statusConnected": "Conectado",
 			"statusDisconnected": "No conectado",
-			"step1Title": "Instala el bridge ACP",
-			"step1Description": "Descarga un binario precompilado a tu PATH — no requiere Python, uv ni Go.",
+			"step1Title": "Instala la CLI de Paca",
+			"step1Description": "Descarga el comando paca en tu PATH. No se necesita Go, Python ni uv; la CLI de programación necesita Node.js 22 o posterior.",
 			"step2Title": "Ejecuta el bridge local",
 			"step2Description": "Genera un token y luego ejecuta esto en la carpeta de tu proyecto.",
 			"noTokenYet": "Genera un token para revelar el comando de ejecución.",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "Cópiala ahora — no volverá a mostrarse, y la clave anterior dejará de funcionar de inmediato.",
 			"step4GenericHint": "Los pasos exactos para registrar un servidor MCP varían según la CLI — {{provider}} normalmente lo lee desde su propio archivo de configuración. Usa este comando como referencia:",
 			"customProviderLabel": "tu servidor ACP personalizado",
-			"done": "Listo"
+			"done": "Listo",
+			"providerAuthTitle": "Inicia sesión en tu CLI de programación",
+			"providerAuthDescription": "Usa tu cuenta de {{provider}} en lugar de una clave de API. Omite este paso si ya has iniciado sesión.",
+			"providerAuthCustomDescription": "Antes de continuar, inicia sesión en {{provider}} como indique su documentación.",
+			"connectTitle": "Conecta este equipo",
+			"connectDescription": "Ejecútalos en la carpeta de tu proyecto. El primero abre el navegador para aprobar; el segundo ejecuta el agente y le da las herramientas de Paca, sin token ni clave de API.",
+			"optionalSkillLabel": "Opcional: instala la skill de Paca:",
+			"useToken": "Usar un token y una clave de API",
+			"useSignIn": "Iniciar sesión con OAuth"
 		},
 		"detail": {
 			"tabs": {
@@ -1778,7 +1786,8 @@
 			"searchAgentsPlaceholder": "Buscar por nombre o identificador…",
 			"noAgentsMatch": "Ningún agente coincide con tu búsqueda.",
 			"searchServiceAccountsPlaceholder": "Buscar por nombre o descripción…",
-			"noServiceAccountsMatch": "Ninguna cuenta de servicio coincide con tu búsqueda."
+			"noServiceAccountsMatch": "Ninguna cuenta de servicio coincide con tu búsqueda.",
+			"noUserAccess": "No tienes permiso para ver los usuarios del espacio de trabajo, así que no puedes elegir uno aquí. Pide a un administrador que añada al miembro."
 		},
 		"roleChip": {
 			"changeRole": "Cambiar rol",
@@ -1790,13 +1799,17 @@
 				"roleForbidden": "No tienes permiso para asignar o quitar uno de estos roles.",
 				"roleNotFound": "Ese rol ya no existe.",
 				"changeFailed": "No se pudo cambiar el rol."
-			}
+			},
+			"dialogDescriptionInGroup": "Elige los roles que {{name}} tiene directamente en este proyecto. Los roles obtenidos a través del grupo no cambian."
 		},
 		"memberRow": {
 			"removeMember": "Eliminar miembro",
 			"agentBadge": "Agente",
 			"actions": "Acciones del miembro",
-			"serviceAccountBadge": "Cuenta de servicio"
+			"serviceAccountBadge": "Cuenta de servicio",
+			"fromGroup": "Tiene acceso a través del grupo de proyectos «{{group}}» y solo se puede eliminar allí.",
+			"fromHiddenGroup": "Tiene acceso a través del grupo del proyecto y solo puede eliminarlo quien gestione ese grupo.",
+			"openGroupMembers": "Abrir los miembros del grupo"
 		},
 		"removeDialog": {
 			"title": "Eliminar miembro",
@@ -1805,7 +1818,8 @@
 			"confirmSuffix": "? Perderá el acceso de inmediato.",
 			"removeFailed": "No se pudo eliminar al miembro. Inténtalo de nuevo.",
 			"cancel": "Cancelar",
-			"remove": "Eliminar"
+			"remove": "Eliminar",
+			"fromGroup": "Este miembro tiene ahora acceso a través del grupo del proyecto y solo se puede eliminar allí."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1831,7 +1845,9 @@
 			"title": "Ningún miembro coincide",
 			"description": "Prueba con otra búsqueda o filtro de rol.",
 			"clear": "Borrar filtros"
-		}
+		},
+		"groupRoles": "A través del grupo:",
+		"noDirectRole": "Sin rol directo"
 	},
 	"aiChat": {
 		"chatWithAgent": "Chatear con agente de IA",
@@ -3281,7 +3297,8 @@
 			"asRole": "como {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "antes “{{name}}”",
-			"member": "para {{name}}"
+			"member": "para {{name}}",
+			"viaGroup": "a través del grupo del proyecto"
 		},
 		"projectFields": {
 			"name": "Nombre",
@@ -3289,7 +3306,8 @@
 			"task_id_prefix": "Prefijo de ID de tarea",
 			"is_public": "Visibilidad",
 			"settings": "Configuración",
-			"jev_config": "Configuración de Jev"
+			"jev_config": "Configuración de Jev",
+			"project_group": "Grupo de proyectos"
 		},
 		"types": {
 			"sprint_created": "creó el sprint",
@@ -3404,7 +3422,44 @@
 			"label": "Mover a un grupo",
 			"failed": "No se pudo mover el proyecto",
 			"forbidden": "Necesitas permiso para asignar todos los roles de este proyecto y para crear proyectos en el grupo.",
-			"notAllowed": "No puedes mover este proyecto. Hace falta permiso para editarlo y para asignar sus roles."
+			"notAllowed": "No puedes mover este proyecto. Hace falta permiso para editarlo y para asignar sus roles.",
+			"confirm": {
+				"title": "¿Mover «{{name}}» a «{{group}}»?",
+				"titleOut": "¿Sacar «{{name}}» de su grupo?",
+				"gain": "Los miembros del nuevo grupo obtienen acceso a este proyecto con los roles que tienen en el grupo.",
+				"lose": "Los miembros del grupo actual pierden el acceso que tienen a través de ese grupo.",
+				"directRoles": "Los roles asignados directamente en este proyecto no cambian.",
+				"submit": "Mover proyecto",
+				"submitOut": "Sacar del grupo"
+			}
+		},
+		"members": "Miembros",
+		"membersPage": {
+			"subtitle": "Los miembros de este grupo de proyectos tienen sus roles en todos los proyectos del grupo, también en los que se añadan más adelante.",
+			"loadError": "No se pudieron cargar los miembros del grupo.",
+			"notFound": "Este grupo de proyectos no existe o no puedes verlo.",
+			"back": "Volver a los proyectos",
+			"noPermission": "No tienes permiso para ver los miembros de este grupo",
+			"emptyHint": "Añade personas, agentes o cuentas de servicio para darles acceso a todos los proyectos de este grupo a la vez.",
+			"limited": "Limitado",
+			"limitedHint": "Este agente solo está permitido en algunos proyectos del grupo. No obtiene acceso a los demás a través del grupo.",
+			"deleted": "Eliminado",
+			"addDescription": "Elige quién se une a este grupo y qué roles tendrá en sus proyectos.",
+			"noRoleAccess": "No tienes permiso para ver los roles del espacio de trabajo, así que no puedes elegir uno aquí. Pide ayuda a un administrador.",
+			"roleDescription": "Elige los roles de {{name}} en los proyectos de este grupo. Un miembro conserva al menos un rol.",
+			"directRoles": "Los roles asignados directamente en un proyecto no cambian.",
+			"agentProjects": "Un agente solo obtiene acceso a los proyectos en los que está permitido.",
+			"impact": {
+				"add": "El nuevo miembro obtiene acceso a todos los proyectos de este grupo, también a los que se añadan más adelante.",
+				"change": "El cambio se aplica a todos los proyectos de este grupo, también a los que se añadan más adelante.",
+				"remove": "{{name}} pierde el acceso a través de este grupo a todos sus proyectos y no tendrá acceso a los que se añadan más adelante.",
+				"projects_one": "El grupo tiene {{count}} proyecto.",
+				"projects_other": "El grupo tiene {{count}} proyectos.",
+				"noProjects": "El grupo aún no tiene proyectos.",
+				"hiddenProjects": "Es posible que el grupo tenga también proyectos que no puedes ver."
+			},
+			"removeTitle": "¿Eliminar del grupo?",
+			"removeDeleted": "La cuenta de {{name}} está eliminada y no tiene acceso. Esta acción la quita del grupo."
 		}
 	}
 }

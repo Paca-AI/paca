@@ -65,6 +65,7 @@ type RoleResponse struct {
 	IsDefault bool       `json:"is_default"`
 	// AttachmentCount is how many attachments reference the role: all of
 	// them in platform listings, those inside the project in project listings.
+	// Holding it through a project group counts too.
 	AttachmentCount int       `json:"attachment_count"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`

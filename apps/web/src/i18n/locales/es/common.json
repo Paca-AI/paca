@@ -86,7 +86,8 @@
 		"copyFailed": "No se pudo copiar al portapapeles",
 		"errors": {
 			"taskBlockedByOpenTasks": "Aún no se puede completar esta tarea: la bloquea {{tasks}}, que sigue abierta.",
-			"taskLinkCycle": "Esto crearía un ciclo de dependencias: las tareas se bloquearían entre sí."
+			"taskLinkCycle": "Esto crearía un ciclo de dependencias: las tareas se bloquearían entre sí.",
+			"projectGroupHasMembers": "Este grupo aún tiene miembros. Elimínalos primero y después elimina el grupo."
 		}
 	},
 	"dialog": {

@@ -251,7 +251,7 @@ Plan  →  Act  →  Check  →  Adapt
 
 ## What's New in v0.10.0
 
-- **ACP agent support** — connect any [Agent Client Protocol](https://agentclientprotocol.com) coding CLI as a Paca AI agent: Claude Code, Codex, Gemini CLI, or a custom ACP server. A lightweight local bridge (`paca-acp-bridge`) runs from your project's source directory and streams the conversation back to Paca over an authenticated WebSocket — no code is cloned into a cloud sandbox, and the agent uses your own local auth, git/`gh` credentials, and whatever MCP servers or skills you've already set up for that CLI. See [apps/acp-bridge/README.md](apps/acp-bridge/README.md) for setup.
+- **ACP agent support** — connect any [Agent Client Protocol](https://agentclientprotocol.com) coding CLI as a Paca AI agent: Claude Code, Codex, Gemini CLI, or a custom ACP server. A lightweight local bridge (`paca agent bridge`) runs from your project's source directory and streams the conversation back to Paca over an authenticated WebSocket — no code is cloned into a cloud sandbox, and the agent uses your own local auth, git/`gh` credentials, and whatever MCP servers or skills you've already set up for that CLI. You sign in to Paca and to the coding CLI in the browser, with no API key to copy. See [apps/cli/README.md](apps/cli/README.md) for setup.
 
 ---
 
@@ -431,6 +431,8 @@ claude mcp add --transport http paca https://your-paca-host/mcp
 
 **Claude (custom connector)** — add `https://your-paca-host/mcp` as a custom connector and choose automatic registration. Paca signs you in with OAuth.
 
+**Other hosted clients that use OAuth (such as Gemini Apps)** — an admin has to allow the client's redirect URI first. See [Allow clients other than Claude](docs/deployment/README.md#allow-clients-other-than-claude).
+
 **Any client with a bearer token** — send your API key (Account → API keys) as `Authorization: Bearer <key>`:
 
 ```bash
@@ -458,6 +460,21 @@ The server exposes tools across these categories:
 | Plugin tools | Installed plugins can register additional tools at runtime |
 
 For a complete reference and advanced configuration (agent-mode, plugin tools, programmatic usage), see [docs/guides/mcp-server-setup.md](docs/guides/mcp-server-setup.md).
+
+---
+
+## `paca` — the command line
+
+`paca` works with projects, tasks and documents from a terminal or a script, signs in in the browser (or with an API key), and runs your `acp` agents on your own computer.
+
+```bash
+curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install-cli.sh | bash
+paca auth login --server https://your-paca-instance.example.com
+paca task list -p PACA
+claude mcp add paca -- paca mcp   # MCP with no API key to paste
+```
+
+See [apps/cli/README.md](apps/cli/README.md).
 
 ---
 
@@ -521,6 +538,7 @@ For full setup options and command reference, see [docs/guides/install-skills.md
 ```
 apps/web              React + TanStack Start + shadcn/ui — user interface
 apps/mcp              @paca-ai/paca-mcp — MCP server for AI agent integration
+apps/cli              paca — command line, including the local ACP bridge
 services/api          Go + Gin — core business logic and REST API
 services/realtime     Node.js + Socket.IO — real-time event fan-out
 services/agent-runner Go — AI agent execution (Goose over ACP)

@@ -135,6 +135,14 @@ func TestE2EPluginRuntime_CoreReads_StayInTheRequestsProject(t *testing.T) {
 	other := createProjectForTasksViaAPI(t, env, client, token)
 	myTask := createTaskViaAPI(t, env, client, token, mine, "Mine")
 	otherTask := createTaskViaAPI(t, env, client, token, other, "Theirs")
+	if _, err := env.db.ExecContext(t.Context(), `
+		WITH g AS (INSERT INTO project_groups (name) VALUES ('g') RETURNING id),
+		r AS (INSERT INTO roles (name, policy) VALUES ('Group reader', '{"version":"2026-10-01","statements":[]}') RETURNING id),
+		p AS (UPDATE projects SET project_group_id = (SELECT id FROM g) WHERE id = $1)
+		INSERT INTO project_group_members (group_id, account_id, role_id)
+		SELECT g.id, u.id, r.id FROM g, r, users u WHERE u.username = 'corereads-user'`, mine); err != nil {
+		t.Fatal(err)
+	}
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	wasmDir := t.TempDir()
@@ -174,6 +182,9 @@ func TestE2EPluginRuntime_CoreReads_StayInTheRequestsProject(t *testing.T) {
 			own, err := rt.HandleRequest(ctx, name, []byte(args.own))
 			if err != nil || refused(own) {
 				t.Fatalf("own project: %s %v", own, err)
+			}
+			if fn == "members_list" && !strings.Contains(string(own), `"role_name":"Admin, Group reader"`) {
+				t.Errorf("members without the role held through the project's group: %s", own)
 			}
 			foreign, err := rt.HandleRequest(ctx, name, []byte(args.foreign))
 			if err != nil || !refused(foreign) {

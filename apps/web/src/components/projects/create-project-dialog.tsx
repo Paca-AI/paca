@@ -60,6 +60,11 @@ export function CreateProjectDialog({
 	const [groupError, setGroupError] = useState<string | null>(null);
 	const hasGroupField = groups.length > 0 || !!groupError;
 	const mustPickGroup = hasGroupField && !hasPermission("projects:create");
+	const groupHint = groupId
+		? t("home.createDialog.groupAccess")
+		: mustPickGroup
+			? t("home.createDialog.groupRequired")
+			: null;
 	const [prefixTouched, setPrefixTouched] = useState(false);
 	const [nameError, setNameError] = useState<string | null>(null);
 	const [prefixError, setPrefixError] = useState<string | null>(null);
@@ -246,9 +251,7 @@ export function CreateProjectDialog({
 								placeholder={
 									mustPickGroup ? t("home.createDialog.chooseGroup") : undefined
 								}
-								aria-describedby={
-									mustPickGroup ? "project-group-hint" : undefined
-								}
+								aria-describedby={groupHint ? "project-group-hint" : undefined}
 								value={groupId}
 								onValueChange={(id) => {
 									setGroupId(id);
@@ -261,12 +264,12 @@ export function CreateProjectDialog({
 									...groups.map((g) => ({ value: g.id, label: g.name })),
 								]}
 							/>
-							{mustPickGroup ? (
+							{groupHint ? (
 								<p
 									id="project-group-hint"
 									className="text-xs text-muted-foreground"
 								>
-									{t("home.createDialog.groupRequired")}
+									{groupHint}
 								</p>
 							) : null}
 							{groupError ? (

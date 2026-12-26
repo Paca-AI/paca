@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FolderInput, FolderKanban, MoreHorizontal, Star } from "lucide-react";
+import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { Button } from "@/components/ui/button";
@@ -18,10 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useCanAssignProjectRole } from "@/hooks/use-can-assign-project-role";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
-import { isForbiddenError } from "@/lib/api-error";
-import { showErrorToast } from "@/lib/notify";
 import {
-	moveProjectToGroup,
 	type Project,
 	projectShortlistQueryOptions,
 	setProjectStarred,
@@ -29,6 +27,7 @@ import {
 import { canAddProjectsTo, type ProjectGroup } from "@/lib/project-group-api";
 import { projectAvatar } from "@/lib/provider-logos";
 import { cn } from "@/lib/utils";
+import { MoveProjectDialog } from "./move-project-dialog";
 
 export function ProjectCard({
 	project,
@@ -132,22 +131,10 @@ function CardMenu({
 	groups: ProjectGroup[];
 }) {
 	const { t } = useTranslation("projects");
-	const queryClient = useQueryClient();
-	const move = useMutation({
-		meta: { success: "moved", subject: "project" },
-		mutationFn: (groupId: string | null) =>
-			moveProjectToGroup(project.id, groupId),
-		onError: (error) =>
-			showErrorToast({
-				title: t("projectGroups.move.failed"),
-				description: isForbiddenError(error)
-					? t("projectGroups.move.forbidden")
-					: undefined,
-				error,
-			}),
-		// Also after a refusal: the group may be gone.
-		onSettled: () => queryClient.invalidateQueries({ queryKey: ["projects"] }),
-	});
+	// Where to, while the move is being confirmed; a null group takes it out.
+	const [target, setTarget] = useState<{ group: ProjectGroup | null } | null>(
+		null,
+	);
 
 	const current = project.project_group_id ?? null;
 	// The current group stays in the list, checked, also when nothing may be
@@ -156,32 +143,39 @@ function CardMenu({
 	if (targets.length === 0) return null;
 
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
-				render={
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						aria-label={t("projectGroups.card.moreActions", {
-							name: project.name,
-						})}
-						disabled={move.isPending}
-						focusableWhenDisabled
-						className="text-muted-foreground"
+		<>
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					render={
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							aria-label={t("projectGroups.card.moreActions", {
+								name: project.name,
+							})}
+							className="text-muted-foreground"
+						/>
+					}
+				>
+					<MoreHorizontal className="size-3.5" />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end" className="w-auto max-w-64">
+					<MoveToGroupSubmenu
+						projectId={project.id}
+						groups={targets}
+						current={current}
+						onMove={(group) => setTarget({ group })}
 					/>
-				}
-			>
-				<MoreHorizontal className="size-3.5" />
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="w-auto max-w-64">
-				<MoveToGroupSubmenu
-					projectId={project.id}
-					groups={targets}
-					current={current}
-					onMove={move.mutate}
+				</DropdownMenuContent>
+			</DropdownMenu>
+			{target && (
+				<MoveProjectDialog
+					project={project}
+					group={target.group}
+					onClose={() => setTarget(null)}
 				/>
-			</DropdownMenuContent>
-		</DropdownMenu>
+			)}
+		</>
 	);
 }
 
@@ -197,7 +191,7 @@ function MoveToGroupSubmenu({
 	projectId: string;
 	groups: ProjectGroup[];
 	current: string | null;
-	onMove: (groupId: string | null) => void;
+	onMove: (group: ProjectGroup | null) => void;
 }) {
 	const { t } = useTranslation("projects");
 	const { hasProjectPermission } = useProjectPermissions(projectId);
@@ -222,7 +216,8 @@ function MoveToGroupSubmenu({
 					// "" stands for no group.
 					value={current ?? ""}
 					onValueChange={(groupId: string) => {
-						if (groupId !== (current ?? "")) onMove(groupId || null);
+						if (groupId === (current ?? "")) return;
+						onMove(groups.find((g) => g.id === groupId) ?? null);
 					}}
 				>
 					{groups.map((g) => (

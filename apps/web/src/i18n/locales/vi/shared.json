@@ -218,7 +218,8 @@
 			"groupLabel": "Nhóm dự án",
 			"noGroup": "Không có nhóm",
 			"chooseGroup": "Chọn nhóm",
-			"groupRequired": "Bạn chỉ có thể tạo dự án trong một nhóm."
+			"groupRequired": "Bạn chỉ có thể tạo dự án trong một nhóm.",
+			"groupAccess": "Thành viên của nhóm này sẽ có quyền truy cập dự án, với các vai trò họ có trong nhóm."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Một plugin cần được cập nhật",

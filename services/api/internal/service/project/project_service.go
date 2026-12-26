@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
@@ -336,6 +337,10 @@ func (s *Service) Create(ctx context.Context, in projectdom.CreateProjectInput) 
 		p.TaskIDPrefix = base + digits
 	}
 
+	if p.ProjectGroupID != nil {
+		s.groupAccessChanged(context.WithoutCancel(ctx), p.ID, nil)
+	}
+
 	// Bootstrap default task types and statuses.
 	if s.taskRepo != nil {
 		if err := s.seedDefaultTaskTypes(ctx, p.ID, now); err != nil {
@@ -427,22 +432,43 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in projectdom.Update
 }
 
 // MoveToGroup puts the project into a group, or takes it out of its group when
-// groupID is nil.
+// groupID is nil. The members of the groups gain and lose the project with it.
 func (s *Service) MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*projectdom.Project, error) {
-	moved, err := s.repo.MoveToGroup(ctx, id, groupID)
-	if err != nil {
-		return nil, err
-	}
-	// The move is stored; a request cancelled now must not lose its entry.
-	ctx = context.WithoutCancel(ctx)
+	// Everything that can fail comes before the move: a stored one has to be
+	// announced.
 	p, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
+	before, err := s.repo.ListAllMembers(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	moved, err := s.repo.MoveToGroup(ctx, id, groupID)
+	if err != nil {
+		return nil, err
+	}
+	p.ProjectGroupID = groupID
 	if moved {
+		// A request cancelled now must not skip this either.
+		ctx = context.WithoutCancel(ctx)
 		s.activity.Record(ctx, GroupChangedEntry(p.ID, p.Name))
+		s.groupAccessChanged(ctx, p.ID, before)
 	}
 	return p, nil
+}
+
+// groupAccessChanged is called after a project was stored in another group than
+// before: open connections are checked again, and the members that came and went
+// with the groups are recorded.
+func (s *Service) groupAccessChanged(ctx context.Context, projectID uuid.UUID, before []*projectdom.ProjectMember) {
+	s.accessRevoked()
+	after, err := s.repo.ListAllMembers(ctx, projectID)
+	if err != nil {
+		slog.WarnContext(ctx, "changes of project group access not recorded", "project_id", projectID, "error", err)
+		return
+	}
+	recordGroupAccess(ctx, s.activity, before, after)
 }
 
 // projectChangedFields lists the fields an update touched, for the activity

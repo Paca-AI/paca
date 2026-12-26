@@ -455,6 +455,22 @@ func TestUpdateProfile_Success(t *testing.T) {
 	}
 }
 
+func TestUpdateProfile_KeepsTheNameWhenNoneIsSent(t *testing.T) {
+	id := uuid.New()
+	original := &userdom.User{ID: id, Username: "alice", FullName: "Old Name"}
+	svc := usersvc.New(&stubRepo{
+		findByID: func(_ context.Context, _ uuid.UUID) (*userdom.User, error) { return original, nil },
+	})
+
+	got, err := svc.UpdateProfile(context.Background(), id, userdom.UpdateProfileInput{Email: "alice@example.com"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.FullName != "Old Name" {
+		t.Fatalf("expected the name to be kept, got %q", got.FullName)
+	}
+}
+
 func TestUpdateProfile_NotFound(t *testing.T) {
 	svc := usersvc.New(&stubRepo{})
 	_, err := svc.UpdateProfile(context.Background(), uuid.New(), userdom.UpdateProfileInput{FullName: "X"})

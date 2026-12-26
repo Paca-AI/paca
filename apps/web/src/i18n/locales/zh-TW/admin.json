@@ -366,15 +366,19 @@
 			},
 			"projectGroupsRead": {
 				"label": "查看專案群組",
-				"description": "查看所有專案群組，包括其中沒有您可開啟專案的群組"
+				"description": "查看所有專案群組及其成員，包括其中沒有您可開啟專案的群組。群組成員可以存取該群組的專案。"
 			},
 			"projectGroupsWrite": {
 				"label": "管理專案群組",
-				"description": "建立、重新命名和刪除專案群組"
+				"description": "建立、重新命名和刪除專案群組。群組成員將取得該群組專案的存取權限。"
+			},
+			"projectGroupsManageMembers": {
+				"label": "管理群組成員",
+				"description": "在所有專案群組中新增和移除成員，並指派任何角色，也包括給自己。成員將取得群組專案的存取權限。還需要「查看專案群組」和「管理專案群組」權限。"
 			},
 			"projectGroupsCreateProjects": {
 				"label": "在群組中建立專案",
-				"description": "在任何專案群組中建立專案，並將專案移至其中"
+				"description": "在任何專案群組中建立專案，並將專案移至其中。群組成員將取得這些專案的存取權限。"
 			}
 		},
 		"permissionGroups": {

@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import { useExistingMemberIds } from "@/hooks/use-existing-member-ids";
-import { type User, usersInfiniteQueryOptions } from "@/lib/admin-api";
+import { usersInfiniteQueryOptions } from "@/lib/admin-api";
 import { chattableAgentsInfiniteQueryOptions } from "@/lib/agent-api";
 import { serviceAccountsInfiniteQueryOptions } from "@/lib/service-account-api";
 
@@ -10,16 +10,41 @@ const MIN_VISIBLE_USER_ROWS = 5;
 
 export type AddMemberMode = "user" | "agent" | "service_account";
 
+/** Where to add somebody. The members of a project are looked up; elsewhere the
+ *  caller knows them, or not yet. */
+export type MemberTarget =
+	| { projectId: string; existingIds?: undefined }
+	| { projectId?: undefined; existingIds: Set<string> | undefined };
+
+/** The candidates that are no members yet. Those not looked up so far are held
+ *  back. */
+function useNewcomers<T extends { id: string }>(
+	{ projectId = "", existingIds }: MemberTarget,
+	candidates: T[],
+	enabled: boolean,
+): T[] {
+	const ids = useMemo(() => candidates.map((c) => c.id), [candidates]);
+	const lookup = useExistingMemberIds(projectId, ids, enabled && !!projectId);
+	return useMemo(
+		() =>
+			candidates.filter(({ id }) =>
+				existingIds
+					? !existingIds.has(id)
+					: lookup.resolvedIds.has(id) && !lookup.existingIds.has(id),
+			),
+		[candidates, existingIds, lookup],
+	);
+}
+
 export function useAddMemberCandidates({
 	open,
 	mode,
-	projectId,
 	canReadUsers,
 	canInviteServiceAccounts,
-}: {
+	...target
+}: MemberTarget & {
 	open: boolean;
 	mode: AddMemberMode;
-	projectId: string;
 	canReadUsers: boolean;
 	canInviteServiceAccounts: boolean;
 }) {
@@ -45,7 +70,10 @@ export function useAddMemberCandidates({
 		isFetchingNextPage: isFetchingMoreAgents,
 		isFetchNextPageError: isMoreAgentsError,
 	} = useInfiniteQuery({
-		...chattableAgentsInfiniteQueryOptions(debouncedAgentSearch, projectId),
+		...chattableAgentsInfiniteQueryOptions(
+			debouncedAgentSearch,
+			target.projectId,
+		),
 		enabled: open && mode === "agent",
 		placeholderData: keepPreviousData,
 	});
@@ -53,11 +81,10 @@ export function useAddMemberCandidates({
 		() => agentPages?.pages.flatMap((p) => p.items) ?? [],
 		[agentPages],
 	);
-	const agentIds = useMemo(() => allAgents.map((a) => a.id), [allAgents]);
-	const { existingIds: existingAgentIds, resolvedIds: resolvedAgentIds } =
-		useExistingMemberIds(projectId, agentIds, open && mode === "agent");
-	const availableAgents = allAgents.filter(
-		(a) => resolvedAgentIds.has(a.id) && !existingAgentIds.has(a.id),
+	const availableAgents = useNewcomers(
+		target,
+		allAgents,
+		open && mode === "agent",
 	);
 
 	const {
@@ -76,22 +103,10 @@ export function useAddMemberCandidates({
 		() => serviceAccountPages?.pages.flatMap((p) => p.items) ?? [],
 		[serviceAccountPages],
 	);
-	const serviceAccountIds = useMemo(
-		() => allServiceAccounts.map((a) => a.id),
-		[allServiceAccounts],
-	);
-	const {
-		existingIds: existingServiceAccountIds,
-		resolvedIds: resolvedServiceAccountIds,
-	} = useExistingMemberIds(
-		projectId,
-		serviceAccountIds,
+	const availableServiceAccounts = useNewcomers(
+		target,
+		allServiceAccounts,
 		open && mode === "service_account",
-	);
-	const availableServiceAccounts = allServiceAccounts.filter(
-		(a) =>
-			resolvedServiceAccountIds.has(a.id) &&
-			!existingServiceAccountIds.has(a.id),
 	);
 
 	const {
@@ -111,16 +126,10 @@ export function useAddMemberCandidates({
 		() => usersPages?.pages.flatMap((page) => page.items) ?? [],
 		[usersPages],
 	);
-	const userIds = useMemo(() => usersData.map((u) => u.id), [usersData]);
-	const { existingIds: existingMemberIds, resolvedIds: resolvedUserIds } =
-		useExistingMemberIds(projectId, userIds, open && mode === "user");
-
-	const filteredUsers = useMemo<User[]>(
-		() =>
-			usersData.filter(
-				(u) => resolvedUserIds.has(u.id) && !existingMemberIds.has(u.id),
-			),
-		[usersData, existingMemberIds, resolvedUserIds],
+	const filteredUsers = useNewcomers(
+		target,
+		usersData,
+		open && mode === "user",
 	);
 
 	useEffect(() => {

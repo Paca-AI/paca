@@ -22,6 +22,9 @@ type ProjectMember struct {
 	// Roles are the roles attached to the member inside this project (their
 	// project-scoped role attachments), sorted by name. Populated by reads.
 	Roles []roledom.Summary
+	// GroupRoles are the roles the member holds here through the project's
+	// group. They are changed in the group, not in the project.
+	GroupRoles []roledom.Summary
 	// Populated by JOIN for display purposes.
 	Username  string
 	FullName  string
@@ -76,7 +79,7 @@ func (m *ProjectMember) DisplayName() string {
 	return m.FullName
 }
 
-// RoleNames returns the names of the member's roles in the project.
+// RoleNames returns the names of the roles given to the member in the project.
 func (m *ProjectMember) RoleNames() []string {
 	out := make([]string, 0, len(m.Roles))
 	for _, r := range m.Roles {
@@ -92,7 +95,8 @@ type MemberFilter struct {
 	// (case-insensitively) in the member's username, display name or agent
 	// handle.
 	Search string
-	// RoleID, when set, keeps only members holding that project role.
+	// RoleID, when set, keeps only members holding that role, directly or
+	// through the project's group.
 	RoleID *uuid.UUID
 	// MemberType, when non-empty, is "human", "agent" or "service_account".
 	MemberType string
@@ -100,7 +104,7 @@ type MemberFilter struct {
 	// membership id is listed — the batch lookup used to resolve known ids to
 	// names/avatars (feeds carry either kind of id).
 	AccountIDs []uuid.UUID
-	// SkipRoles leaves ProjectMember.Roles empty, saving the roles lookup for
+	// SkipRoles leaves ProjectMember.Roles and GroupRoles empty, saving the roles lookup for
 	// callers that only need who a member is (names, avatars).
 	SkipRoles bool
 }
@@ -125,16 +129,15 @@ func (m *ProjectMember) SortKey() string {
 	return m.FullName
 }
 
-// EncodeMemberCursor builds an opaque cursor from the last member on a page.
-// It carries the sort key and membership id, so it stays valid even if that
+// EncodeMemberCursor builds an opaque cursor from the sort key and id of the
+// last member on a page. It carries both, so it stays valid even if that
 // member's row disappears between page loads.
-func EncodeMemberCursor(m *ProjectMember) string {
-	k := m.SortKey()
-	b, _ := json.Marshal(memberCursor{Key: &k, ID: m.ID.String()})
+func EncodeMemberCursor(key string, id uuid.UUID) string {
+	b, _ := json.Marshal(memberCursor{Key: &key, ID: id.String()})
 	return base64.URLEncoding.EncodeToString(b)
 }
 
-// DecodeMemberCursor returns the (sort key, membership id) position in a token
+// DecodeMemberCursor returns the (sort key, id) position in a token
 // produced by EncodeMemberCursor. Any failure wraps ErrInvalidMemberCursor.
 func DecodeMemberCursor(s string) (string, uuid.UUID, error) {
 	b, err := base64.URLEncoding.DecodeString(s)

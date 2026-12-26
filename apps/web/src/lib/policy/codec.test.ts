@@ -4,6 +4,7 @@ import {
 	actionsToPolicy,
 	allowedActionsOf,
 	CREATE_PROJECTS_IN_GROUPS,
+	MANAGE_GROUP_MEMBERS,
 	PLATFORM_RESOURCES,
 	policyToActions,
 } from "./codec";
@@ -150,6 +151,57 @@ describe("policyToActions round trip", () => {
 		expect(back).toEqual({ ok: true, actions });
 		// and the other way: re-encoding what we read gives the same document
 		if (back.ok) expect(actionsToPolicy(back.actions, scope)).toEqual(policy);
+	});
+});
+
+describe("managing the members of groups", () => {
+	const assign = (...resources: string[]) => ({
+		effect: "Allow" as const,
+		actions: ["roles:assign"],
+		resources,
+	});
+	const workspace = assign("role", "role/*");
+	const inGroups = assign("project_group/*");
+	const createToo = {
+		...inGroups,
+		actions: ["projects:create", "roles:assign"],
+	};
+
+	it.each([
+		["of workspace roles", [workspace], ["roles:assign"]],
+		["in groups", [inGroups], [MANAGE_GROUP_MEMBERS]],
+		["in both", [workspace, inGroups], ["roles:assign", MANAGE_GROUP_MEMBERS]],
+		[
+			"in groups, next to creating projects there",
+			[createToo],
+			[CREATE_PROJECTS_IN_GROUPS, MANAGE_GROUP_MEMBERS],
+		],
+	])("keeps the right %s as it is", (_name, statements, actions) => {
+		const policy: Policy = { version: "2026-10-01", statements };
+		expect(policyToActions(policy, "platform")).toEqual({ ok: true, actions });
+		expect(actionsToPolicy(actions, "platform")).toEqual(policy);
+	});
+
+	it.each([
+		["one group", assign("project_group/g1/*")],
+		["some roles", assign("project_group/*/role/r1")],
+		[
+			"workspace roles and one project",
+			assign("project_group/*", "project/p1"),
+		],
+		[
+			"rights of both kinds",
+			{ ...createToo, resources: ["project_group/*", "project"] },
+		],
+		[
+			"the groups themselves too",
+			{ ...inGroups, actions: ["roles:assign", "project_groups:read"] },
+		],
+		["no action", { ...inGroups, actions: [] }],
+	])("leaves a statement on %s to the JSON view", (_name, statement) => {
+		expect(policyToActions({ statements: [statement] }, "platform").ok).toBe(
+			false,
+		);
 	});
 });
 

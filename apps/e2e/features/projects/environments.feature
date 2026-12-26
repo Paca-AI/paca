@@ -67,7 +67,8 @@ Feature: Project environments
     Scenario: The create dialog offers a name, a Docker access switch, and an Advanced section
       When the user clicks the "New Environment" button
       Then the "Create Environment" dialog should open
-      And it should show a required "Name" field, a "Docker access" switch, and an "Advanced" disclosure
+      And it should show a required "Name" field and an "Advanced" disclosure
+      And a "Docker access" switch where the deployment allows Docker in a sandbox
 
     Scenario: The "Create Environment" button is disabled until a name is entered
       When the user clicks the "New Environment" button

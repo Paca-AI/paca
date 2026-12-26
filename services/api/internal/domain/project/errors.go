@@ -13,6 +13,9 @@ var (
 	ErrPrefixInvalid            = errors.New("project: task ID prefix must be 1–10 uppercase letters/digits")
 	ErrMemberAlreadyAdded       = errors.New("project: user is already a member")
 	ErrMemberNotFound           = errors.New("project: member not found")
+	// ErrMemberFromGroup means the member has access through the project's
+	// group, so removing them from this one project would change nothing.
+	ErrMemberFromGroup = errors.New("project: the member has access through the project's group")
 	// ErrInvalidMemberCursor is returned when a client-supplied member list
 	// cursor cannot be decoded or no longer points at a member of the project.
 	ErrInvalidMemberCursor = errors.New("project: invalid member cursor")

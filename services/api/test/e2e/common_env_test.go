@@ -245,6 +245,9 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	// e2e test too (no consumer group drains it unless a test starts one),
 	// so it doesn't affect their behavior or teardown time.
 	publisher := messaging.NewPublisher(redisClient, log)
+	activityRecorder := activitysvc.NewRecorder(publisher)
+	projectService = projectService.WithActivityRecorder(activityRecorder)
+	groupAccess := projectsvc.NewGroupAccess(projectRepo, noopMemberCacheInvalidator{}, authorizer, activityRecorder)
 	sprintRepo := pgRepo.NewSprintRepository(db)
 	sprintService := sprintsvc.New(sprintRepo, taskRepo, publisher)
 	viewRepo := pgRepo.NewViewRepository(db)
@@ -260,7 +263,8 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	automationRepo := pgRepo.NewAutomationRepository(db)
 	automationService := automationsvc.New(automationRepo, taskRepo, projectRepo, publisher)
 	pluginRepoForAgent := pgRepo.NewPluginRepository(db)
-	agentService := agentsvc.New(agentRepo, noopMemberCacheInvalidator{Service: projectService}, publisher, pluginRepoForAgent)
+	agentService := agentsvc.New(agentRepo, noopMemberCacheInvalidator{Service: projectService}, publisher, pluginRepoForAgent).
+		WithGroupAccess(groupAccess)
 	// No agent-runner behind it: creating an environment only writes the row
 	// and queues the provisioning command, which nothing here consumes.
 	environmentService := environmentsvc.New(pgRepo.NewEnvironmentRepository(db), "", "").
@@ -338,7 +342,8 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
 			handler.WithProjectsScoper(authorizer)),
 		ProjectGroup: handler.NewProjectGroupHandler(
-			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), noProjectCache{}, activitysvc.Discard), authorizer),
+			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), noProjectCache{}, activityRecorder, groupAccess), authorizer),
+		GroupRoles: pgRepo.NewProjectGroupRepository(db),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskAssignedProjectService(projectService),
 			// As in bootstrap/app.go: without it task lists would not be narrowed

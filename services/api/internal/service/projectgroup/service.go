@@ -24,14 +24,16 @@ type Service struct {
 	repo     projectgroupdom.Repository
 	projects ProjectCache
 	activity activitysvc.Recorder
+	access   *projectsvc.GroupAccess
 }
 
 var _ projectgroupdom.Service = (*Service)(nil)
 
 // New returns a Service over repo. Deleting a group changes its projects, so it
-// also drops them from projects and records the change in activity.
-func New(repo projectgroupdom.Repository, projects ProjectCache, activity activitysvc.Recorder) *Service {
-	return &Service{repo: repo, projects: projects, activity: activity}
+// also drops them from projects and records the change in activity. access does
+// what follows a change of a member's roles.
+func New(repo projectgroupdom.Repository, projects ProjectCache, activity activitysvc.Recorder, access *projectsvc.GroupAccess) *Service {
+	return &Service{repo: repo, projects: projects, activity: activity, access: access}
 }
 
 // List returns the groups viewer sees, by name.
@@ -85,6 +87,21 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		s.activity.Record(ctx, projectsvc.GroupChangedEntry(p.ID, p.Name))
 	}
 	return nil
+}
+
+// ListMembers returns a page of the group's members, by name.
+func (s *Service) ListMembers(ctx context.Context, id uuid.UUID, search string, limit int, cursorAfter *string) ([]*projectgroupdom.Member, *string, error) {
+	return s.repo.ListMembers(ctx, id, search, limit, cursorAfter)
+}
+
+// SetMember replaces the roles an account holds in the group, and with them its
+// access to every project of the group.
+func (s *Service) SetMember(ctx context.Context, in projectgroupdom.SetMemberInput) (m *projectgroupdom.Member, err error) {
+	err = s.access.Change(ctx, in.AccountID, func() error {
+		m, err = s.repo.SetMember(ctx, in)
+		return err
+	})
+	return m, err
 }
 
 func validName(name string) (string, error) {

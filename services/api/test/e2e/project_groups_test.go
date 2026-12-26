@@ -187,7 +187,7 @@ func TestE2EProjectGroups_Managing(t *testing.T) {
 
 	created := assertDataMap(t, mustDoJSON(t, env, admin, http.MethodPost, groupsPath, map[string]any{"name": "  beta "}, http.StatusCreated))
 	beta, _ := created["id"].(string)
-	if created["name"] != "beta" || created["project_count"] != float64(0) || len(created["actions"].([]any)) != 3 {
+	if created["name"] != "beta" || created["project_count"] != float64(0) || len(created["actions"].([]any)) != 4 {
 		t.Errorf("created = %v", created)
 	}
 	alpha := createGroup(t, env, admin, "Zulu")

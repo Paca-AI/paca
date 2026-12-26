@@ -349,15 +349,19 @@
 			},
 			"projectGroupsRead": {
 				"label": "Ver grupos de projetos",
-				"description": "Ver todos os grupos de projetos, inclusive os que não têm nenhum projeto que você possa abrir"
+				"description": "Ver todos os grupos de projetos e seus membros, inclusive os grupos sem nenhum projeto que você possa abrir. Os membros de um grupo têm acesso aos projetos dele."
 			},
 			"projectGroupsWrite": {
 				"label": "Gerenciar grupos de projetos",
-				"description": "Criar, renomear e excluir grupos de projetos"
+				"description": "Criar, renomear e excluir grupos de projetos. Os membros de um grupo passam a ter acesso aos projetos dele."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Gerenciar membros de grupos",
+				"description": "Adicionar e remover membros de todos os grupos de projetos e dar a eles qualquer papel, inclusive a você. Os membros passam a ter acesso aos projetos do grupo. Também exige \"Ver grupos de projetos\" e \"Gerenciar grupos de projetos\"."
 			},
 			"projectGroupsCreateProjects": {
 				"label": "Criar projetos em grupos",
-				"description": "Criar projetos em qualquer grupo de projetos e mover projetos para ele"
+				"description": "Criar projetos em qualquer grupo de projetos e mover projetos para ele. Os membros do grupo passam a ter acesso a esses projetos."
 			}
 		},
 		"permissionGroups": {

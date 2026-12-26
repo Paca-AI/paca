@@ -86,7 +86,8 @@
 		"copyFailed": "Nem sikerült a vágólapra másolni",
 		"errors": {
 			"taskBlockedByOpenTasks": "A feladat még nem fejezhető be: még nyitott feladat blokkolja ({{tasks}}).",
-			"taskLinkCycle": "Ez függőségi kört hozna létre: a feladatok kölcsönösen blokkolnák egymást."
+			"taskLinkCycle": "Ez függőségi kört hozna létre: a feladatok kölcsönösen blokkolnák egymást.",
+			"projectGroupHasMembers": "Ennek a csoportnak még vannak tagjai. Előbb távolítsa el őket, majd törölje a csoportot."
 		}
 	},
 	"dialog": {

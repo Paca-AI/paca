@@ -119,6 +119,8 @@ Whoever can act as an account can use its roles. So the operations below need th
 - your other roles allow everything it allows. Each permission must be covered by one of your roles without a condition, and without a `Deny` in that same role that touches it;
 - you may `roles:assign` it there.
 
+**Roles held through a project group count for the group**, not only for the projects it has today, so also while it has no project, or while an agent's allowed projects leave them all out. For each such role you must hold it platform-wide or in the same group (or have other roles there that allow everything it allows in any project), or be able to `roles:assign` it in that group (`project_group/<id>/role/<roleId>`) or in every project (`project/*/role/<roleId>`).
+
 You always control your own account, and an account with no roles needs nothing extra. Looking at an account, deleting it or revoking its keys does not need control.
 
 **Creating a user or a global agent** works the same way: it starts with the default role, and you choose its password or prompt, so you must hold the default role or be able to assign it. While the default is `USER`, a custom role for creating users therefore also needs what `USER` allows: `users:read`, and `conversations:read` and `conversations:write` on `agent/*`.
@@ -153,8 +155,8 @@ Examples:
 | | `projects:write` | Edit project settings. |
 | | `projects:create` | Create projects. On `project`: projects without a group. On `project_group/<id>`: projects in that group, and one of the rights needed to move a project into it. |
 | | `projects:delete` | Delete projects. |
-| `project_groups` | `project_groups:read` | See a project group, also when it holds no project you can see. |
-| | `project_groups:write` | Create, rename and delete project groups. Checked on `project_group/<id>`, and on `project_group/*` to create one. |
+| `project_groups` | `project_groups:read` | See a project group, also when it holds no project you can see, and its members. |
+| | `project_groups:write` | Create, rename and delete project groups. Checked on `project_group/<id>`, and on `project_group/*` to create one. Changing the members of a group also takes `project_groups:read` on it and `roles:assign` on `project_group/<id>/role/<roleId>` for each role given or taken. |
 | `project.members` | `project.members:read` | View a project's team. |
 | | `project.members:write` | Add, remove and update members and project agents. Changing a member's roles is `roles:assign`, not this. |
 | `project.activities` | `project.activities:read` | Read the project activity log. |
@@ -199,6 +201,7 @@ Resource names are paths. A `*` in the middle matches exactly one segment; a tra
 | `project` | The project collection (list projects, create projects without a group). |
 | `project/<id>` | One project. |
 | `project_group/<id>` | One project group. |
+| `project_group/<id>/role/<id>` | One role in a project group, for `roles:assign`. |
 | `project/<id>/task/<id>` | One task. |
 | `project/<id>/sprint/<id>` | One sprint. |
 | `project/<id>/doc/<id>` | One document. |
@@ -383,7 +386,7 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 |---|---|
 | `422 ROLE_NOT_ATTACHABLE` ("role is not attachable") | You tried to attach a project template (all resources `project/*`) platform-wide or make it the default, or attach a project-owned role outside its project. Attach it per project, or write a workspace role that names specific projects. |
 | `422 ROLE_POLICY_INVALID` ("policy is not valid") | See the `issues` list; each has a `path`. Typical: `unknown action` (typo, or the plugin that defines it is not installed), `invalid resource ...: empty segment` or `unknown root`, a condition key that fits none of the statement's resources, an unknown operator, unknown fields. On a project's Roles page, `statements[i].resources[j]` means the resource is outside the project. |
-| `403` resetting a password, creating a key, configuring an agent or creating a user although you have the action | You do not [control](#acting-as-another-account) the account: it holds (or would start with) a role you neither hold nor may assign. |
+| `403` resetting a password, creating a key, configuring an agent or creating a user although you have the action | You do not [control](#acting-as-another-account) the account: it holds (or would start with) a role you neither hold nor may assign, perhaps through a project group. |
 | `403` when saving or attaching a role | You lack `roles:write` (saving) or `roles:assign` on the role's resource (attaching). What the role grants is not checked. |
 | `409 ROLE_LAST_FULL_ACCESS` | The change would remove the last platform-wide `*` on `*`. Attach another full-access role first. |
 | `409 ROLE_IS_SYSTEM` / `ROLE_IS_DEFAULT` | Built-in roles and the default role cannot be deleted. Make another role the default first. |

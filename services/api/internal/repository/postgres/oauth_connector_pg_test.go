@@ -79,8 +79,9 @@ func TestOAuthConnectorsPG_RevokeDeletesTheCallersRowsOnlyAndIsIdempotent(t *tes
 	}
 
 	for i := 0; i < 2; i++ {
-		if err := fx.store.RevokeConnector(ctx, fx.account, fx.clientID); err != nil {
-			t.Fatalf("revoke #%d: %v", i+1, err)
+		agents, err := fx.store.RevokeConnector(ctx, fx.account, fx.clientID)
+		if err != nil || len(agents) != 0 {
+			t.Fatalf("revoke #%d: agents %v, err %v", i+1, agents, err)
 		}
 	}
 	for _, k := range []string{oauthKindAccess, oauthKindRefresh, oauthKindCode} {

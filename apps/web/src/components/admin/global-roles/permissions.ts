@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import type { PluginKnownPermission } from "@/lib/plugin-api";
-import { CREATE_PROJECTS_IN_GROUPS } from "@/lib/policy";
+import { CREATE_PROJECTS_IN_GROUPS, MANAGE_GROUP_MEMBERS } from "@/lib/policy";
 
 export { toPluginKnownPermissions } from "@/lib/plugin-api";
 export type KnownPermission = PluginKnownPermission;
@@ -101,6 +101,13 @@ export const KNOWN_PERMISSIONS = [
 		key: "project_groups:write",
 		labelKey: "globalRoles.permissions.projectGroupsWrite.label",
 		descriptionKey: "globalRoles.permissions.projectGroupsWrite.description",
+		domain: "project_groups",
+	},
+	{
+		key: MANAGE_GROUP_MEMBERS,
+		labelKey: "globalRoles.permissions.projectGroupsManageMembers.label",
+		descriptionKey:
+			"globalRoles.permissions.projectGroupsManageMembers.description",
 		domain: "project_groups",
 	},
 	{

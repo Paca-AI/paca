@@ -38,6 +38,8 @@ type guards struct {
 	// roles backs the account gates: the roles a request adds and removes, and
 	// the default role.
 	roles httpmw.RoleLookup
+	// groupRoles reads the roles somebody holds in project groups.
+	groupRoles httpmw.GroupRoleLookup
 	// members resolves the reporter and assignees a task request names to principal ids.
 	members httpmw.MemberPrincipalLookup
 	// taskNumbers resolves GET /tasks/by-number/{n} to the task it names.
@@ -55,7 +57,7 @@ type guards struct {
 func newGuards(deps Deps) guards {
 	return guards{
 		iam: deps.IAM, agentEnvs: deps.AgentEnvironments, agentScopes: deps.AgentScopes,
-		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, chatSessions: deps.ChatSessions, fileAreas: deps.FileAreas, docTrees: deps.DocTrees,
+		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, groupRoles: deps.GroupRoles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, chatSessions: deps.ChatSessions, fileAreas: deps.FileAreas, docTrees: deps.DocTrees,
 	}
 }
 
@@ -154,6 +156,7 @@ const (
 	// is authorized on the resource of each role the request adds or removes.
 	resAssignRoles        = "roles:assign on role/{roleId} for each role the request adds or removes"
 	resAssignProjectRoles = "roles:assign on project/{projectId}/role/{roleId} for each role the request adds or removes"
+	resAssignGroupRoles   = "roles:assign on project_group/{groupId}/role/{roleId} for each role the request adds or removes"
 )
 
 // Global requires permissions held at platform level: the admin surface
@@ -414,10 +417,9 @@ func (g guards) ProjectCreate() func(http.Handler) http.Handler {
 // must be able to assign every role inside the project, and a target group also
 // needs projects:create on it. Declare it after the route's projects:write gate.
 //
-// Groups grant nothing yet, so today the first condition protects nothing. It is
-// here because access through groups is planned (discussion #897): a move then
-// changes who holds which role in the project, and asking for more only at that
-// point would break callers of a released API.
+// A move hands the project to everybody in the group, now and later. Somebody who
+// may only edit the project could otherwise move it into a group they lead and
+// give themselves any role in it.
 func (g guards) ProjectMove() func(http.Handler) http.Handler {
 	everyRole := httpmw.RequireAssignEveryRole(g.iam, "projectId")
 	target := httpmw.RequireAction(g.iam, iam.ActionProjectsCreate, httpmw.BodyProjectGroup(""))
@@ -458,16 +460,16 @@ func (g guards) ServiceAccount(actions ...iam.Action) func(http.Handler) http.Ha
 
 // Control gates whatever would let the caller act as the account: resetting its
 // password, minting a key or token for it, changing what it runs or sends data
-// to. Every role it holds, in any project, must be one the caller holds or may
-// assign (iam.Authorizer.Controls). Declare it after the route's action gate.
+// to. Every role it holds, in any project or project group, must be one the
+// caller holds or may assign (iam.Authorizer.Controls). Declare it after the route's action gate.
 func (g guards) Control(idParam string) func(http.Handler) http.Handler {
-	return markGate(resControl, httpmw.RequireControl(g.iam, idParam))
+	return markGate(resControl, httpmw.RequireControl(g.iam, g.groupRoles, idParam))
 }
 
 // ControlForEmail is Control for a profile update, only when it sends an email,
 // which single sign-on can link accounts by. A rename needs no control.
 func (g guards) ControlForEmail(idParam string) func(http.Handler) http.Handler {
-	return markGate(resControl, httpmw.RequireControlForEmail(g.iam, idParam))
+	return markGate(resControl, httpmw.RequireControlForEmail(g.iam, g.groupRoles, idParam))
 }
 
 // AssignRoles gates replacing an account's platform-wide roles: roles:assign on
@@ -490,6 +492,15 @@ func (g guards) GrantDefaultRole() func(http.Handler) http.Handler {
 // removed from the member, whoever owns the role.
 func (g guards) AssignMemberRoles() func(http.Handler) http.Handler {
 	return markGate(resAssignProjectRoles, httpmw.RequireAssignRoles(g.iam, httpmw.MemberRolesTarget(g.roles, "projectId", "memberId")))
+}
+
+// AssignGroupMemberRoles is the assignment gate of
+// PUT /project-groups/{groupId}/members/{accountId}: roles:assign on
+// "project_group/{groupId}/role/{roleId}" for each role added or removed. Roles
+// held inside a project of the group give no right here. Declare it after
+// ProjectGroup.
+func (g guards) AssignGroupMemberRoles() func(http.Handler) http.Handler {
+	return markGate(resAssignGroupRoles, httpmw.RequireAssignRoles(g.iam, httpmw.GroupMemberRolesTarget(g.groupRoles, "groupId", "accountId")))
 }
 
 // AssignNewProjectPrincipalRoles is the assignment gate of the routes that

@@ -316,7 +316,7 @@ export function createHttpServer(options: HttpServerOptions): PacaHttpServer {
 }
 
 /**
- * `paca serve-http`: starts the remote mode from environment variables.
+ * `paca-mcp serve-http`: starts the remote mode from environment variables.
  * PACA_API_KEY is deliberately not read: every caller brings their own key,
  * and there is no shared instance identity.
  */

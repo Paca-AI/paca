@@ -32,6 +32,42 @@ It also runs a mock OpenID Connect provider (`mock-oidc`,
 specs. The API reaches it at `http://mock-oidc:9090`, and it is published on host port
 `9090` for the browser (override the host URL with `E2E_MOCK_OIDC_URL`).
 
+## CLI tests
+
+`tests/cli` runs the real `paca` binary against the same stack, every command of
+it, with stand-ins for a coding CLI (no model) and a Git provider. They are the
+`cli` project, which no browser project includes:
+
+```bash
+bunx playwright test --project=cli
+bunx playwright test --project=cli-coverage   # the same, then the check below
+```
+
+`cli-coverage` walks `paca --help` and fails on a command no spec ran, on one
+that never succeeded, and on a list column that was empty everywhere (a column
+the API does not send shows as `-`). A new command needs a spec. One that this
+stack cannot make succeed is listed with its reason in
+`tests/cli-coverage/coverage.spec.ts`.
+
+The `e2e-tests` workflow runs them in their own `Playwright (CLI)` job, beside
+the browser jobs, and also against the kind cluster. Unlike two browsers, they
+share no test data with a browser project. On a Compose stack, though, do not run
+them beside one: the workspace-settings scenarios change the logo for a moment.
+They need:
+
+- Go, to build `apps/cli` (or `PACA_CLI_BIN` naming a build of it);
+- Node.js 22 or later on the `PATH`;
+- `apps/mcp` built (`bun install && bun run build` there), which `paca doc edit`
+  runs (or `PACA_MCP_COMMAND` naming another);
+- the sandbox image, for the environment commands (they are skipped without it):
+  `docker build -f services/agent-server/Dockerfile -t paca-agent-server-goose:e2e services/agent-server`.
+
+The Git, environment and workspace-settings scenarios reach into the Compose
+containers, so they are skipped on the kind cluster.
+
+Each test has a config directory of its own, so your own `paca` sign-ins are
+never read or changed.
+
 ## Kubernetes e2e tests
 
 `k8s/tests` installs `deploy/helm/paca` into a throwaway
@@ -66,7 +102,7 @@ its `Playwright (chromium, k8s)` job; locally:
 
 ```bash
 E2E_BASE_URL=http://localhost:8088 E2E_MOCK_OIDC_URL=http://localhost:9091 \
-  bunx playwright test --project=chromium
+  bunx playwright test --project=chromium --project=cli
 ```
 
 Specs that reach into the Compose containers with `docker` skip themselves, so
@@ -90,7 +126,7 @@ cp .env.example .env
 ## Running Tests
 
 ```bash
-# Run the full suite (headless, every browser one after another, 3 parallel workers each)
+# Run the full suite (headless, every project one after another, 3 parallel workers each)
 bun run test
 
 # Chromium only
@@ -197,7 +233,7 @@ Playwright-BDD adapter is wired in.
 | `admin/` | `agents`, `changelog`, `global-roles`, `plugins`, `settings`, `users` |
 | `auth/` | `login`, `change-password` |
 | `docs/` | `docs` |
-| `iam/` | `evaluation`, `scoped-access`, `list-scoping`, `roles-assign`, `role-scope-rules`, `role-editor`, `role-badges-selector`, `plugin-legacy-warning`, `docs-guide-examples`, `global-chat-permission` |
+| `iam/` | `evaluation`, `scoped-access`, `list-scoping`, `roles-assign`, `role-scope-rules`, `role-editor`, `role-badges-selector`, `plugin-legacy-warning`, `docs-guide-examples`, `global-chat-permission`, `project-group-access` |
 | `mcp/` | `remote-mcp`, `remote-mcp-oauth` |
 | `profile/` | `profile`, `api-keys` |
 | `projects/` | `agents`, `automation`, `conversations`, `custom-fields`, `environments`, `interaction-sidebar`, `interaction-views`, `management`, `project-groups`, `roles`, `sprint-lifecycle`, `task-detail`, `task-detail-tabs`, `task-statuses`, `task-types`, `timeline`, `view-settings`, `view-settings-fields` |
@@ -299,7 +335,7 @@ fully isolated.
 | `E2E_USERNAME` | `admin`                | Test user username             |
 | `E2E_PASSWORD` | `e2e-admin-password`   | Test user password             |
 | `E2E_WORKERS`  | `3` (`2` on CI)        | Parallel workers per browser   |
-| `E2E_BROWSERS` | all five projects      | Browsers run by `bun run test` |
+| `E2E_BROWSERS` | all projects           | Projects run by `bun run test` |
 
 Copy `.env.example` to `.env` and adjust these values for your environment.
 **Never commit `.env`.**

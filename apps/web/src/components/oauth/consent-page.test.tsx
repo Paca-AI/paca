@@ -169,4 +169,53 @@ describe("ConsentPage", () => {
 		expect(await screen.findByRole("alert")).toBeInTheDocument();
 		expect(mockGetConsent).not.toHaveBeenCalled();
 	});
+
+	describe("an agent sign-in", () => {
+		const AGENT_QUERY = "?client_id=c1&scope=agent+offline_access&agent_id=a1";
+		const agentInfo = {
+			...info,
+			clientName: "Paca CLI (laptop)",
+			redirectHost: "127.0.0.1:5000",
+			loopbackOnly: true,
+			scopes: ["agent", "offline_access"],
+			agent: { id: "a1", name: "Builder", handle: "builder" },
+		};
+
+		it("says which agent the client will run", async () => {
+			mockGetConsent.mockResolvedValue(agentInfo);
+			renderPage(AGENT_QUERY);
+
+			expect(
+				await screen.findByRole("heading", {
+					name: "Let Paca CLI (laptop) run Builder?",
+				}),
+			).toBeInTheDocument();
+			expect(screen.getByText(/@builder/)).toBeInTheDocument();
+			expect(screen.getByText(/Act as this agent/)).toBeInTheDocument();
+		});
+
+		it.each([
+			[403, /don't have permission/i],
+			[404, /was not found/i],
+		])("lets the user turn it down after a %i", async (status, message) => {
+			mockGetConsent.mockRejectedValue(apiError(status));
+			mockDecide.mockResolvedValue("http://127.0.0.1:5000/cb?error=denied");
+			renderPage(AGENT_QUERY);
+
+			const alert = await screen.findByRole("alert");
+			expect(alert).toHaveTextContent(message);
+			expect(alert).not.toHaveTextContent("secret server detail");
+			expect(
+				screen.queryByRole("button", { name: "Approve" }),
+			).not.toBeInTheDocument();
+			await userEvent.click(screen.getByRole("button", { name: "Deny" }));
+
+			expect(mockDecide).toHaveBeenCalledWith(AGENT_QUERY, false);
+			await waitFor(() =>
+				expect(assign).toHaveBeenCalledWith(
+					"http://127.0.0.1:5000/cb?error=denied",
+				),
+			);
+		});
+	});
 });

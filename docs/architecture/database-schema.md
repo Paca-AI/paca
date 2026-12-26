@@ -33,6 +33,8 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000108_add_initiatives.sql` | Adds `initiatives`, `initiative_projects` and `initiative_tasks` (workspace-level outcomes linking work in several projects) and grants `ADMIN` the `initiatives:*` actions. See [initiatives](initiatives.md). |
 | `000116_project_groups.sql` | Adds `project_groups` and `projects.project_group_id` (a project is in at most one group). Grants `ADMIN` every action on project groups. See [project groups](project-groups.md). |
 | `000117_project_shortlist.sql` | Adds `project_shortlist`: the projects each account starred, and when it last opened one. |
+| `000118_project_group_members.sql` | Adds `project_group_members` (the roles an account has in every project of a group) and the view `effective_role_attachments` (direct roles and roles through a group). See [members of a project group](project-groups.md#members). |
+| `000119_oauth_agent_grants.sql` | Lets an OAuth grant act as an agent (`paca agent login`): `oauth_tokens.account_id` may name any account, and the new `granted_by` names the user who approved the grant. See [the CLI](cli.md). |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -41,7 +43,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 Migration `000066` gives every actor (user, agent, service account) one `accounts` row, so API keys, role attachments, project membership and the authn/authz middleware each deal with one kind of principal. Rules:
 
 1. **Every fact is stored once.** No mirrored `deleted_at`, no derived flags, no legacy column kept next to its replacement.
-2. **Each rule has one owner.** Credentials resolve in one function, permissions come from `role_attachments` only, "is this account alive" is answered by `accounts` only.
+2. **Each rule has one owner.** Credentials resolve in one function, permissions come from `role_attachments` and, through a project group, `project_group_members`, "is this account alive" is answered by `accounts` only.
 3. **Type-specific data stays out of `accounts`.** It holds only what every kind has.
 
 | Table | Holds |
@@ -51,7 +53,7 @@ Migration `000066` gives every actor (user, agent, service account) one `account
 | `agents` | `project_id` (NULL = global agent), `handle` and all agent configuration, including `acp_bridge_token_hash` (a bridge-to-API transport secret, not an account credential). |
 | service accounts | No extension table: they need nothing beyond `accounts` plus `api_keys` and `role_attachments`. |
 | `api_keys` | `account_id` (was `user_id`) and `created_by` (who minted it; the admin for a service account). An agent's MCP key is an ordinary `api_keys` row (`agents.mcp_api_key_hash` was migrated into it, named `MCP key`). |
-| `role_attachments` | `account_id` replaces `principal_type` + `principal_id`, so the type is no longer stored twice and a deleted account can no longer leave orphans. Roles are the only source of permission: `users.role_id`, `agents.global_role_id`, `project_members.project_role_id` and the legacy role tables are gone. |
+| `role_attachments` | `account_id` replaces `principal_type` + `principal_id`, so the type is no longer stored twice and a deleted account can no longer leave orphans. It holds direct roles; those held through a project group are in `project_group_members`. Roles are the only source of permission: `users.role_id`, `agents.global_role_id`, `project_members.project_role_id` and the legacy role tables are gone. |
 | `project_members` | `account_id` replaces `user_id` + `agent_id` + `member_type`. `project_members.id` is unchanged, so tasks, activities, assignees, docs and conversations still reference it as the actor. Active membership is unique on `(project_id, account_id)`. |
 
 `users` and `agents` carry a constant `kind` column with a composite FK `(id, kind) -> accounts (id, kind)`, so an extension row can only point at an account of its own kind. Audit columns that name an actor (`files.uploaded_by`, `task_attachments.created_by`, `environments.created_by`, `page_annotations.created_by/resolved_by`, `project_exports.requested_by`, `workspace_settings.updated_by`, ...) now reference `accounts(id)`, because a service account can upload a file.
@@ -132,6 +134,11 @@ Table role_attachments {
   }
 }
 
+// The view effective_role_attachments (role_id, account_id, project_id, project_group_id,
+// created_at) is role_attachments plus one row per project for each role held through the
+// project's group; project_group_id is NULL for a direct role. Authorization reads the view.
+// An agent with an allow-list (agents.allowed_project_ids) has rows only for its projects.
+
 // --- USER & GLOBAL ROLE MANAGEMENT ---
 // Human-only data. name, avatar and soft-delete live on accounts.
 Table users {
@@ -171,13 +178,29 @@ Table projects {
   }
 }
 
-// Workspace-level names that projects are filed under. Flat, and no access follows from them.
+// Workspace-level names that projects are filed under. Flat. Access follows only for project_group_members.
 Table project_groups {
   id uuid [primary key]
   name text [not null, note: '1 to 100 characters. Not unique.']
   created_by uuid [null, ref: > accounts.id, note: 'ON DELETE SET NULL']
   created_at timestamp [not null]
   updated_at timestamp [not null]
+}
+
+// The roles an account has in every project of a group: one row per role. Read through
+// effective_role_attachments. The matching project_members rows are kept by the API.
+Table project_group_members {
+  group_id uuid [not null, ref: > project_groups.id, note: 'ON DELETE RESTRICT: a group with members cannot be deleted.']
+  account_id uuid [not null, ref: > accounts.id, note: 'ON DELETE CASCADE']
+  role_id uuid [not null, ref: > roles.id, note: 'ON DELETE RESTRICT: a role used in a group cannot be deleted.']
+  created_by uuid [null, ref: > accounts.id, note: 'ON DELETE SET NULL']
+  created_at timestamp [not null]
+
+  indexes {
+    (group_id, account_id, role_id) [pk]
+    (account_id)
+    (role_id)
+  }
 }
 
 // One account's own shortcuts to projects. Never read for authorization.

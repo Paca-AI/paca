@@ -36,6 +36,8 @@ jobs:
           fetch-depth: 1
       - name: Render the Helm chart and check the sandbox NetworkPolicy
         run: python3 scripts/tests/test_helm_sandbox_networkpolicy.py
+      - name: Check when the chart turns on OAuth sign-in
+        run: python3 scripts/tests/test_helm_oauth.py
       - name: Check Compose keeps sandboxes off the data stores' network
         run: python3 scripts/tests/test_compose_sandbox_network.py
 
@@ -72,7 +74,7 @@ jobs:
           fetch-depth: 1
 
       - name: Run shellcheck
-        run: shellcheck --shell=bash scripts/install.sh scripts/upgrade.sh scripts/install-paca-skills.sh scripts/migrate-storage.sh
+        run: shellcheck --shell=bash scripts/install.sh scripts/upgrade.sh scripts/install-cli.sh scripts/install-paca-skills.sh scripts/migrate-storage.sh
 
   # ---------------------------------------------------------------------------
   # 2. install.sh smoke test — runs the real script fully non-interactively

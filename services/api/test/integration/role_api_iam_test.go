@@ -56,6 +56,7 @@ func newRoleAPIEnv(t *testing.T) *roleAPIEnv {
 		APIKeyAuth:     apiKeys,
 		Role:           handler.NewRoleHandler(svc),
 		Roles:          pgRepo.NewRoleRepository(db),
+		GroupRoles:     pgRepo.NewProjectGroupRepository(db),
 		ServiceAccount: handler.NewServiceAccountHandler(serviceaccountsvc.New(pgRepo.NewServiceAccountRepository(db)), apiKeys),
 		Log:            slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})

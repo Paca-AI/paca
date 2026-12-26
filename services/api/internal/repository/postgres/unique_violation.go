@@ -34,9 +34,11 @@ func uniqueViolationConstraint(err error) (string, bool) {
 	return "", false
 }
 
-// isMissingProjectGroup reports whether err is a write to projects that names a
-// project group that does not exist.
-func isMissingProjectGroup(err error) bool {
+// isRoleUsedByProjectGroup reports whether err is the refusal to delete a role
+// that people hold through a project group. Postgres 18 reports ON DELETE
+// RESTRICT with a code of its own (23001).
+func isRoleUsedByProjectGroup(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23503" && pgErr.ConstraintName == "projects_project_group_id_fkey"
+	return errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "23001") &&
+		pgErr.ConstraintName == "project_group_members_role_id_fkey"
 }

@@ -1189,8 +1189,8 @@ func TestGenerateGlobalACPBridgeToken_ReturnsRunCommand(t *testing.T) {
 		!strings.Contains(resp.Data.RunCommand, "plaintext-token") {
 		t.Errorf("expected run_command to embed agent id and token, got %q", resp.Data.RunCommand)
 	}
-	if !strings.HasPrefix(resp.Data.RunCommand, "PACA_ACP_TOKEN=plaintext-token paca-acp-bridge run ") ||
-		!strings.HasPrefix(resp.Data.RunCommandPowerShell, "$env:PACA_ACP_TOKEN='plaintext-token'; paca-acp-bridge run ") {
+	if !strings.HasPrefix(resp.Data.RunCommand, "PACA_ACP_TOKEN=plaintext-token paca agent bridge ") ||
+		!strings.HasPrefix(resp.Data.RunCommandPowerShell, "$env:PACA_ACP_TOKEN='plaintext-token'; paca agent bridge ") {
 		t.Errorf("expected the token in the environment, got %q and %q",
 			resp.Data.RunCommand, resp.Data.RunCommandPowerShell)
 	}

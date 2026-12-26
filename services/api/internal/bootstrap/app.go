@@ -150,6 +150,7 @@ func New(cfg *config.Config) (*App, error) {
 	// cached policies after every committed change, and simulates through the
 	// same engine and action registry the gates use.
 	roleRepo := pgRepo.NewRoleRepository(db)
+	projectGroupRepo := pgRepo.NewProjectGroupRepository(db)
 	// Role and attachment changes, and accounts losing their access, are
 	// announced to services/realtime so open sockets are re-checked at once.
 	iamNotifier := events.NotifyIAMChanges(authorizer, publisher)
@@ -223,6 +224,7 @@ func New(cfg *config.Config) (*App, error) {
 	projectService := projectsvc.NewCachedService(projectServiceBase, cacheStore, cfg.Cache.ProjectTTL, log)
 	// Member lists show each member's roles, so changing them drops the cache.
 	roleService = roleService.WithMembersCache(projectService)
+	groupAccess := projectsvc.NewGroupAccess(projectRepo, projectService, iamNotifier, activityRecorder)
 	taskService := tasksvc.NewCachedService(tasksvc.New(taskRepo).WithAutomationStatusChecker(rawAutomationRepo).WithReferenceLookups(sprintRepo, projectRepo).WithActivityRecorder(activityRecorder), cacheStore, cfg.Cache.ConfigTTL, log)
 	sprintService := sprintsvc.NewCachedSprintService(sprintsvc.New(sprintRepo, taskRepo, publisher), cacheStore, cfg.Cache.SprintTTL, log)
 	viewService := sprintsvc.NewCachedViewService(sprintsvc.NewViewService(viewRepo, sprintRepo, taskRepo, publisher), cacheStore, cfg.Cache.SprintTTL, log)
@@ -244,6 +246,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithRedisClient(redisClient)
 	agentService = agentService.WithEnvironmentService(environmentService)
 	agentService = agentService.WithGrantsNotifier(iamNotifier)
+	agentService = agentService.WithGroupAccess(groupAccess)
 	// Every agent run started without an HTTP request of its own (task
 	// assignment, automation, comment mention) and the description-write
 	// trigger go through this gate — see package triggergate. The agent
@@ -412,7 +415,9 @@ func New(cfg *config.Config) (*App, error) {
 		if err != nil {
 			return nil, fmt.Errorf("oauth provider: %w", err)
 		}
-		apiKeyAuth = httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, cfg.Server.PublicURL).WithUseTracker(oauthStore))
+		apiKeyAuth = httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, cfg.Server.PublicURL).
+			WithAgents(agentRepo).
+			WithUseTracker(oauthStore))
 	}
 	// Dead OAuth rows (#906) are removed hourly when the server is on.
 	var oauthCleaner *worker.OAuthCleaner
@@ -628,7 +633,8 @@ func New(cfg *config.Config) (*App, error) {
 		WithGlobalPermissionReader(permissionStore).
 		WithAvatarService(attachmentService).
 		WithTaskChecker(attachmentsvc.NewTaskOwnerChecker(taskRepo)).
-		WithJevProjectService(projectService, encryptor)
+		WithJevProjectService(projectService, encryptor).
+		WithIdentityReader(agentRepo)
 	// Configuration bundles: export an Agent's configuration as a
 	// paca.config/v1 file, and preview/apply an uploaded one. The model check
 	// is the same agent-runner catalogue the agent pages list.
@@ -744,7 +750,8 @@ func New(cfg *config.Config) (*App, error) {
 		Initiative: handler.NewInitiativeHandler(initiativesvc.New(pgRepo.NewInitiativeRepository(db))).
 			WithListScoper(authorizer),
 		ProjectGroup: handler.NewProjectGroupHandler(
-			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), projectService, activityRecorder), authorizer),
+			projectgroupsvc.New(projectGroupRepo, projectService, activityRecorder, groupAccess), authorizer),
+		GroupRoles: projectGroupRepo,
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),
 			handler.WithTaskPublisher(publisher),
@@ -811,10 +818,11 @@ func New(cfg *config.Config) (*App, error) {
 		}
 		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, redirectAllowlist)
 		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
-		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
+		agentHandler.WithAgentGrantRevoker(oauthStore)
+		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL).WithAgents(agentService)
 		deps.OAuthToken = handler.NewOAuthTokenHandler(oauthProvider, cfg.Server.PublicURL)
 		deps.OAuthRevoke = handler.NewOAuthRevokeHandler(oauthProvider)
-		deps.OAuthConnectors = handler.NewOAuthConnectorHandler(oauthStore)
+		deps.OAuthConnectors = handler.NewOAuthConnectorHandler(oauthStore).WithAgentDisconnect(agentHandler.DisconnectACPBridge)
 	}
 
 	httpmw.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)

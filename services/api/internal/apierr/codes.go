@@ -117,6 +117,8 @@ const (
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"
 	// CodeProjectMemberAlreadyAdded indicates the user is already a member of the project.
 	CodeProjectMemberAlreadyAdded Code = "PROJECT_MEMBER_ALREADY_ADDED"
+	// CodeProjectMemberFromGroup indicates an attempt to remove a member who has access through the project's group.
+	CodeProjectMemberFromGroup Code = "PROJECT_MEMBER_FROM_GROUP"
 	// CodeProjectAgentNotInvitable indicates only global-scope agents can be
 	// invited into a project; a project-scoped agent already belongs to one.
 	CodeProjectAgentNotInvitable Code = "PROJECT_AGENT_NOT_INVITABLE"
@@ -142,6 +144,8 @@ const (
 	CodeProjectGroupNotFound Code = "PROJECT_GROUP_NOT_FOUND"
 	// CodeProjectGroupNameInvalid indicates an empty or too long project group name.
 	CodeProjectGroupNameInvalid Code = "PROJECT_GROUP_NAME_INVALID"
+	// CodeProjectGroupHasMembers indicates an attempt to delete a project group that people are still in.
+	CodeProjectGroupHasMembers Code = "PROJECT_GROUP_HAS_MEMBERS"
 
 	// CodeTaskNotFound indicates the requested task does not exist.
 	CodeTaskNotFound Code = "TASK_NOT_FOUND"
@@ -718,6 +722,8 @@ const (
 	CodeRoleIsSystem Code = "ROLE_IS_SYSTEM"
 	// CodeRoleIsDefault indicates an attempt to delete the default role.
 	CodeRoleIsDefault Code = "ROLE_IS_DEFAULT"
+	// CodeRoleUsedByProjectGroup indicates an attempt to delete a role that people hold through a project group.
+	CodeRoleUsedByProjectGroup Code = "ROLE_USED_BY_PROJECT_GROUP"
 	// CodeRoleLastAdmin indicates the change would leave no platform-wide
 	// full-access ("*" on "*") attachment.
 	CodeRoleLastAdmin Code = "ROLE_LAST_FULL_ACCESS"

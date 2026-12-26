@@ -123,6 +123,13 @@ test.describe("File preview of hostile files", () => {
 					.not.toBeNull();
 			}
 			if (clicks) {
+				// On a phone the EPUB reader's contents lie over the page.
+				const contents = dialog.locator(".epub-toc");
+				const width = page.viewportSize()?.width ?? 1280;
+				if (width <= 720 && (await contents.isVisible())) {
+					await dialog.locator(".epub-toolbar button.active").click();
+					await expect(contents).toBeHidden();
+				}
 				const frame = await frameShowing(page, clicks);
 				await frame?.getByText(clicks).last().click();
 			}

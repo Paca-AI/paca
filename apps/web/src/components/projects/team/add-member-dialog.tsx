@@ -1,4 +1,4 @@
-import { Bot, KeyRound, Plus, UserRound, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { RoleOptionList } from "@/components/admin/global-roles/role-option-list";
 import { useRoleChoices } from "@/components/admin/global-roles/use-role-choices";
@@ -14,12 +14,8 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { AddMemberAgentPicker } from "./add-member-agent-picker";
-import { AddMemberServiceAccountPicker } from "./add-member-service-account-picker";
-import { AddMemberUserPicker } from "./add-member-user-picker";
-import type { AddMemberMode } from "./use-add-member-candidates";
+import { MemberPicker } from "./member-picker";
 import { useAddMemberDialog } from "./use-add-member-dialog";
 
 export function AddMemberDialog({
@@ -39,21 +35,10 @@ export function AddMemberDialog({
 		status: roleStatus,
 	} = useRoleChoices(open, [], projectId);
 	const {
-		mode,
-		handleModeChange,
-		selectedUser,
-		handleSelectUser,
-		selectedAgent,
-		handleSelectAgent,
-		selectedServiceAccount,
-		handleSelectServiceAccount,
-		selectedRoleIds,
-		handleRoleChange,
+		selection,
 		description,
 		setDescription,
 		error,
-		canInviteServiceAccounts,
-		candidates,
 		isSubmitting,
 		handleSubmit,
 		canSubmit,
@@ -79,69 +64,7 @@ export function AddMemberDialog({
 				</DialogHeader>
 
 				<div className="space-y-4 py-1">
-					<Tabs
-						value={mode}
-						onValueChange={(m) => handleModeChange(m as AddMemberMode)}
-					>
-						<TabsList
-							className={`grid h-auto w-full ${canInviteServiceAccounts ? "grid-cols-3" : "grid-cols-2"}`}
-						>
-							<TabsTrigger value="user" className="py-1.5 text-xs">
-								<UserRound />
-								{t("team.addMemberDialog.modeUser")}
-							</TabsTrigger>
-							<TabsTrigger value="agent" className="py-1.5 text-xs">
-								<Bot />
-								{t("team.addMemberDialog.modeAgent")}
-							</TabsTrigger>
-							{canInviteServiceAccounts ? (
-								<TabsTrigger value="service_account" className="py-1.5 text-xs">
-									<KeyRound />
-									{t("team.addMemberDialog.modeServiceAccount")}
-								</TabsTrigger>
-							) : null}
-						</TabsList>
-					</Tabs>
-
-					{mode === "service_account" ? (
-						<AddMemberServiceAccountPicker
-							availableServiceAccounts={candidates.availableServiceAccounts}
-							selectedServiceAccount={selectedServiceAccount}
-							onSelect={handleSelectServiceAccount}
-							search={candidates.serviceAccountSearch}
-							onSearchChange={candidates.onServiceAccountSearchChange}
-							isLoading={candidates.isLoadingServiceAccounts}
-							hasMore={!!candidates.hasMoreServiceAccounts}
-							isLoadingMore={candidates.isFetchingMoreServiceAccounts}
-							isError={candidates.isMoreServiceAccountsError}
-							onLoadMore={() => void candidates.fetchMoreServiceAccounts()}
-						/>
-					) : mode === "agent" ? (
-						<AddMemberAgentPicker
-							availableAgents={candidates.availableAgents}
-							selectedAgent={selectedAgent}
-							onSelect={handleSelectAgent}
-							search={candidates.agentSearch}
-							onSearchChange={candidates.onAgentSearchChange}
-							isLoading={candidates.isLoadingAgents}
-							hasMore={!!candidates.hasMoreAgents}
-							isLoadingMore={candidates.isFetchingMoreAgents}
-							isError={candidates.isMoreAgentsError}
-							onLoadMore={() => void candidates.fetchMoreAgents()}
-						/>
-					) : (
-						<AddMemberUserPicker
-							users={candidates.filteredUsers}
-							selectedUser={selectedUser}
-							onSelect={handleSelectUser}
-							search={candidates.userSearch}
-							onSearchChange={candidates.onUserSearchChange}
-							isLoading={candidates.isLoadingUsers}
-							hasNextPage={!!candidates.hasNextPage}
-							isFetchingNextPage={candidates.isFetchingNextPage}
-							onLoadMore={() => void candidates.fetchNextPage()}
-						/>
-					)}
+					<MemberPicker selection={selection} />
 
 					<div className="space-y-1.5">
 						<p className="text-sm font-medium">
@@ -152,15 +75,15 @@ export function AddMemberDialog({
 								roles={roles}
 								knownRoles={knownRoleChoices}
 								remote={roleRemote}
-								values={selectedRoleIds}
-								onChange={handleRoleChange}
+								values={selection.roleIds}
+								onChange={selection.onRoleIdsChange}
 								label={t("team.addMemberDialog.roleLabel")}
 								badgeClass={projectPermissionBadgeClass}
 							/>
 						)}
 					</div>
 
-					{mode === "user" && (
+					{selection.mode === "user" && (
 						<div className="space-y-1.5">
 							<p className="text-sm font-medium">
 								{t("team.descriptionChip.title")}

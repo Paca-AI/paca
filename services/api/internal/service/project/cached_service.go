@@ -140,11 +140,15 @@ func (c *CachedService) Update(ctx context.Context, id uuid.UUID, in projectdom.
 }
 
 // MoveToGroup delegates to the underlying service and invalidates the project
-// cache entry, also after an error: the move may be stored even though reading
-// the result failed.
+// and its member list, which changes with the group, also after an error: the
+// move may be stored all the same.
 func (c *CachedService) MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*projectdom.Project, error) {
 	p, err := c.svc.MoveToGroup(ctx, id, groupID)
-	c.InvalidateProjects(context.WithoutCancel(ctx), id)
+	ctx = context.WithoutCancel(ctx)
+	c.InvalidateProjects(ctx, id)
+	if err := c.InvalidateMembersCache(ctx, id); err != nil {
+		c.log.WarnContext(ctx, "cache: MoveToGroup delete members", "err", err)
+	}
 	return p, err
 }
 

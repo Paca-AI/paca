@@ -17,6 +17,7 @@ import (
 	"github.com/ory/fosite/storage"
 
 	oauthdom "github.com/Paca-AI/api/internal/domain/oauth"
+	oauthsvc "github.com/Paca-AI/api/internal/service/oauth"
 )
 
 // The fosite (v0.49.0) storage interfaces the OAuth provider composes:
@@ -290,6 +291,7 @@ type oauthTokenRow struct {
 	RequestID       string          `db:"request_id"`
 	ClientID        string          `db:"client_id"`
 	AccountID       uuid.UUID       `db:"account_id"`
+	GrantedBy       *uuid.UUID      `db:"granted_by"`
 	RequestedAt     time.Time       `db:"requested_at"`
 	ExpiresAt       time.Time       `db:"expires_at"`
 	Scopes          textArray       `db:"scopes"`
@@ -319,10 +321,15 @@ func toOAuthTokenRow(kind, signature string, req fosite.Requester) (oauthTokenRo
 	if sess == nil {
 		return oauthTokenRow{}, errors.New("oauth store: requester has no session")
 	}
-	// Only Paca users hold grants: the subject is the account ID.
+	// The subject is the account the grant acts as: the user's own, or an
+	// agent's, in which case the session names the user who approved it.
 	account, err := uuid.Parse(sess.GetSubject())
 	if err != nil {
 		return oauthTokenRow{}, errors.New("oauth store: session subject is not an account ID")
+	}
+	grantedBy, err := grantedByOf(sess)
+	if err != nil {
+		return oauthTokenRow{}, err
 	}
 	// Also refuses an unknown kind, whose zero TokenType has no expiry.
 	exp := sess.GetExpiresAt(tokenTypeOf[kind])
@@ -343,6 +350,7 @@ func toOAuthTokenRow(kind, signature string, req fosite.Requester) (oauthTokenRo
 		RequestID:       req.GetID(),
 		ClientID:        req.GetClient().GetID(),
 		AccountID:       account,
+		GrantedBy:       grantedBy,
 		RequestedAt:     req.GetRequestedAt(),
 		ExpiresAt:       exp,
 		Scopes:          textArray(req.GetRequestedScopes()),
@@ -353,6 +361,24 @@ func toOAuthTokenRow(kind, signature string, req fosite.Requester) (oauthTokenRo
 		SessionData:     sessJSON,
 		Active:          true,
 	}, nil
+}
+
+// grantedByOf reads who approved an agent's grant; nil for a user's own.
+func grantedByOf(sess fosite.Session) (*uuid.UUID, error) {
+	s, ok := sess.(*fosite.DefaultSession)
+	if !ok {
+		return nil, nil
+	}
+	v, present := s.Extra[oauthsvc.GrantedByExtra]
+	if !present {
+		return nil, nil
+	}
+	raw, _ := v.(string)
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, errors.New("oauth store: session approver is not an account ID")
+	}
+	return &id, nil
 }
 
 // requester decodes the row into session (fosite passes the concrete type to
@@ -385,10 +411,10 @@ func (s *OAuthStore) create(ctx context.Context, kind, signature string, req fos
 		return err
 	}
 	_, err = s.q(ctx).ExecContext(ctx, `
-		INSERT INTO oauth_tokens (kind, signature, request_id, client_id, account_id, requested_at, expires_at,
+		INSERT INTO oauth_tokens (kind, signature, request_id, client_id, account_id, granted_by, requested_at, expires_at,
 		                          scopes, granted_scopes, audience, granted_audience, form_data, session_data)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9::text[], $10::text[], $11::text[], $12::jsonb, $13::jsonb)`,
-		r.Kind, r.Signature, r.RequestID, r.ClientID, r.AccountID, r.RequestedAt, r.ExpiresAt,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[], $10::text[], $11::text[], $12::text[], $13::jsonb, $14::jsonb)`,
+		r.Kind, r.Signature, r.RequestID, r.ClientID, r.AccountID, r.GrantedBy, r.RequestedAt, r.ExpiresAt,
 		nonNil(r.Scopes), nonNil(r.GrantedScopes), nonNil(r.Audience), nonNil(r.GrantedAudience),
 		r.FormData, r.SessionData)
 	if err != nil {

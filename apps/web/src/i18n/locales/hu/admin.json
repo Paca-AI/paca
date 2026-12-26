@@ -366,15 +366,19 @@
 			},
 			"projectGroupsRead": {
 				"label": "Projektcsoportok megtekintése",
-				"description": "Az összes projektcsoport megtekintése, azoké is, amelyekben nincs megnyitható projektje"
+				"description": "Az összes projektcsoport és tagjaik megtekintése, azoké is, amelyekben nincs megnyitható projektje. Egy csoport tagjai hozzáférnek a csoport projektjeihez."
 			},
 			"projectGroupsWrite": {
 				"label": "Projektcsoportok kezelése",
-				"description": "Projektcsoportok létrehozása, átnevezése és törlése"
+				"description": "Projektcsoportok létrehozása, átnevezése és törlése. Egy csoport tagjai hozzáférést kapnak a csoport projektjeihez."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Csoporttagok kezelése",
+				"description": "Tagok hozzáadása és eltávolítása bármelyik projektcsoportban, bármilyen szerepkörrel, akár saját magának is. A tagok hozzáférést kapnak a csoport projektjeihez. Szükséges hozzá a „Projektcsoportok megtekintése” és a „Projektcsoportok kezelése” is."
 			},
 			"projectGroupsCreateProjects": {
 				"label": "Projektek létrehozása csoportokban",
-				"description": "Projektek létrehozása bármelyik projektcsoportban, és projektek áthelyezése oda"
+				"description": "Projektek létrehozása bármelyik projektcsoportban, és projektek áthelyezése oda. A csoport tagjai hozzáférést kapnak ezekhez a projektekhez."
 			}
 		},
 		"permissionGroups": {

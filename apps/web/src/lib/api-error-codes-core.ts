@@ -81,6 +81,9 @@ export const coreApiErrorCodes = {
 	// Project group domain errors.
 	ProjectGroupNotFound: "PROJECT_GROUP_NOT_FOUND",
 	ProjectGroupNameInvalid: "PROJECT_GROUP_NAME_INVALID",
+	ProjectGroupHasMembers: "PROJECT_GROUP_HAS_MEMBERS",
+	ProjectMemberFromGroup: "PROJECT_MEMBER_FROM_GROUP",
+	RoleUsedByProjectGroup: "ROLE_USED_BY_PROJECT_GROUP",
 
 	// Initiative domain errors.
 	InitiativeNotFound: "INITIATIVE_NOT_FOUND",

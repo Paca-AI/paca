@@ -273,6 +273,23 @@
 				"load": "로그인된 기기를 불러오지 못했습니다.",
 				"generic": "문제가 발생했습니다. 다시 시도해 주세요."
 			}
+		},
+		"connectedApps": {
+			"title": "연결된 앱",
+			"description": "OAuth로 Paca 사용을 허용한 앱입니다: MCP 클라이언트, Paca CLI, 내 컴퓨터에서 실행 중인 에이전트.",
+			"empty": "연결된 앱이 없습니다.",
+			"asAgent": "에이전트 {{agent}}(으)로",
+			"connected": "{{date}} 연결",
+			"lastUsed": "마지막 사용 {{date}}",
+			"revoke": "연결 해제",
+			"revokeLabel": "{{name}} 연결 해제",
+			"revokeTitle": "이 앱의 연결을 해제할까요?",
+			"revokeDescription": "{{name}}은(는) 즉시 접근 권한을 잃으며 다시 승인해야 합니다.",
+			"confirm": "연결 해제",
+			"errors": {
+				"load": "연결된 앱을 불러오지 못했습니다.",
+				"revoke": "앱 연결을 해제하지 못했습니다. 다시 시도하세요."
+			}
 		}
 	}
 }

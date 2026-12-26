@@ -35,6 +35,12 @@ type projectMemberWriter interface {
 	InvalidateMembersCache(ctx context.Context, projectID uuid.UUID) error
 }
 
+// groupAccess stores a change of an agent's allow-list and does what follows from
+// it in the agent's project groups; *projectsvc.GroupAccess implements it.
+type groupAccess interface {
+	Change(ctx context.Context, accountID uuid.UUID, change func() error) error
+}
+
 // pluginFinder is the minimal interface to find VCS plugins.
 type pluginFinder interface {
 	FindByCapability(ctx context.Context, capability string) ([]*plugindom.Plugin, error)
@@ -71,6 +77,9 @@ type Service struct {
 	// grants is told when an agent's access is revoked (a deleted agent loses
 	// its attachments and memberships). Nil: nothing is announced.
 	grants events.PolicyInvalidator
+	// groupAccess is what follows a changed allow-list, which decides in which
+	// projects of its groups an agent is a member. Nil: the list cannot change.
+	groupAccess groupAccess
 }
 
 // New returns a configured agent service.
@@ -102,6 +111,13 @@ func (s *Service) WithEnvironmentService(svc environmentdom.Service) *Service {
 // announces the change to services/realtime.
 func (s *Service) WithGrantsNotifier(inv events.PolicyInvalidator) *Service {
 	s.grants = inv
+	return s
+}
+
+// WithGroupAccess sets what follows a change of a global agent's allow-list.
+// Without it UpdateGlobalAgent refuses such a change.
+func (s *Service) WithGroupAccess(access groupAccess) *Service {
+	s.groupAccess = access
 	return s
 }
 
@@ -695,11 +711,19 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 	return a, nil
 }
 
-// DeleteAgent soft-deletes an agent and its membership.
+// DeleteAgent soft-deletes an agent and its membership. A global agent goes the
+// way DeleteGlobalAgent takes, out of every project and project group.
 func (s *Service) DeleteAgent(ctx context.Context, projectID, agentID uuid.UUID) error {
 	a, err := s.GetAgent(ctx, projectID, agentID)
 	if err != nil {
 		return err
+	}
+	if a.AgentScope == agentdom.AgentScopeGlobal {
+		if err := s.DeleteGlobalAgent(ctx, a.ID); err != nil {
+			return err
+		}
+		s.recordAgent(ctx, projectID, a, TopicProjectAgentDeleted)
+		return nil
 	}
 	// Atomically soft-delete the agent and its project membership in one transaction.
 	if err := s.repo.SoftDeleteAgentWithMembership(ctx, projectID, a.ID); err != nil {
@@ -896,6 +920,9 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 // UpdateGlobalAgent patches mutable fields of an existing global agent. Its
 // roles are not among them — they change through PUT /admin/agents/{agentId}/roles.
 func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in agentdom.UpdateAgentInput) (*agentdom.Agent, error) {
+	if in.AllowedProjectIDs != nil && s.groupAccess == nil {
+		return nil, errors.New("agent svc: the allow-list cannot change without WithGroupAccess")
+	}
 	a, err := s.GetGlobalAgent(ctx, agentID)
 	if err != nil {
 		return nil, err
@@ -1023,7 +1050,9 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		return nil, err
 	}
 	if in.AllowedProjectIDs != nil {
-		if err := s.repo.SetAllowedProjectIDs(ctx, a.ID, in.AllowedProjectIDs.IDs); err != nil {
+		if err := s.groupAccess.Change(ctx, a.ID, func() error {
+			return s.repo.SetAllowedProjectIDs(ctx, a.ID, in.AllowedProjectIDs.IDs)
+		}); err != nil {
 			return nil, err
 		}
 		a.AllowedProjectIDs = in.AllowedProjectIDs.IDs
@@ -1327,7 +1356,7 @@ func (s *Service) removeAvatar(ctx context.Context, a *agentdom.Agent) (*agentdo
 // variable mutations targeting an ACP-type agent (renamed from
 // requireNonACPAgent — the name now reflects what it actually permits, not
 // just what it excludes). ACP agents run entirely in the user's own local
-// CLI via paca-acp-bridge; services/ai-agent's acp_dispatch.py never reads
+// CLI via paca agent bridge; services/ai-agent's acp_dispatch.py never reads
 // any of these tables when dispatching an ACP turn, so accepting the write
 // here would silently no-op rather than have any effect — better to reject
 // it outright.
@@ -2461,7 +2490,7 @@ func (s *Service) resolveWorkdirForConversation(ctx context.Context, projectID u
 // ACP-type agents get the same treatment even once a conversation goes
 // terminal (finished/failed/stopped): unlike an LLM agent's cloud sandbox,
 // which is gone for good once its chat conversation ends, an ACP agent's
-// local bridge daemon (apps/acp-bridge) keeps the underlying Conversation
+// local bridge daemon (apps/cli) keeps the underlying Conversation
 // object alive in memory for as long as the daemon keeps running. So a reply
 // can always continue the *same* conversation_id, no matter how long ago it
 // went terminal — see runner.ConversationRunner.start_turn's resume branch.

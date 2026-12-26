@@ -86,7 +86,8 @@
 		"copyFailed": "无法复制到剪贴板",
 		"errors": {
 			"taskBlockedByOpenTasks": "暂时无法完成此任务：它被仍未完成的 {{tasks}} 阻塞。",
-			"taskLinkCycle": "这会形成依赖循环：这些任务将互相阻塞。"
+			"taskLinkCycle": "这会形成依赖循环：这些任务将互相阻塞。",
+			"projectGroupHasMembers": "此群组仍有成员。请先移除成员，再删除群组。"
 		}
 	},
 	"dialog": {

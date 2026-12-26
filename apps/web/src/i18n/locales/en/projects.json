@@ -430,8 +430,8 @@
 			"panelDescription": "Run this agent's ACP server on your own machine and connect it here.",
 			"statusConnected": "Connected",
 			"statusDisconnected": "Not connected",
-			"step1Title": "Install the ACP bridge",
-			"step1Description": "Downloads a prebuilt binary to your PATH — no Python, uv, or Go required.",
+			"step1Title": "Install the Paca CLI",
+			"step1Description": "Downloads the paca command to your PATH. No Go, Python or uv required; the coding CLI needs Node.js 22 or later.",
 			"step2Title": "Run the local bridge",
 			"step2Description": "Generate a token, then run this in your project folder.",
 			"noTokenYet": "Generate a token to reveal the run command.",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "Copy this now — it won't be shown again, and any previous key stops working immediately.",
 			"step4GenericHint": "The exact steps to register an MCP server vary by CLI — {{provider}} typically reads this from its own config file. Use this command as a reference:",
 			"customProviderLabel": "your custom ACP server",
-			"done": "Done"
+			"done": "Done",
+			"providerAuthTitle": "Sign your coding CLI in",
+			"providerAuthDescription": "Use your {{provider}} account instead of an API key. Skip this if it is already signed in.",
+			"providerAuthCustomDescription": "Sign {{provider}} in the way its documentation describes before you continue.",
+			"connectTitle": "Connect this computer",
+			"connectDescription": "Run these in your project folder. The first opens your browser to approve; the second runs the agent and gives it the Paca tools, with no token or API key.",
+			"optionalSkillLabel": "Optional: install Paca's skill:",
+			"useToken": "Use a token and API key instead",
+			"useSignIn": "Sign in with OAuth instead"
 		},
 		"detail": {
 			"tabs": {
@@ -1781,7 +1789,8 @@
 			"searchAgentsPlaceholder": "Search by name or handle…",
 			"noAgentsMatch": "No agents match your search.",
 			"searchServiceAccountsPlaceholder": "Search by name or description…",
-			"noServiceAccountsMatch": "No service accounts match your search."
+			"noServiceAccountsMatch": "No service accounts match your search.",
+			"noUserAccess": "You don't have permission to see the users of this workspace, so you can't choose one here. Ask an administrator to add the member."
 		},
 		"roleChip": {
 			"changeRole": "Change role",
@@ -1793,13 +1802,17 @@
 				"roleForbidden": "You don't have permission to assign or remove one of these roles.",
 				"roleNotFound": "That role no longer exists.",
 				"changeFailed": "Failed to change role."
-			}
+			},
+			"dialogDescriptionInGroup": "Choose the roles {{name}} has directly in this project. The roles through the group stay as they are."
 		},
 		"memberRow": {
 			"removeMember": "Remove member",
 			"agentBadge": "Agent",
 			"actions": "Member actions",
-			"serviceAccountBadge": "Service account"
+			"serviceAccountBadge": "Service account",
+			"fromGroup": "Has access through the project group \"{{group}}\" and can only be removed there.",
+			"fromHiddenGroup": "Has access through the project's group and can only be removed by someone who manages that group.",
+			"openGroupMembers": "Open group members"
 		},
 		"descriptionChip": {
 			"edit": "Edit description",
@@ -1816,7 +1829,8 @@
 			"confirmSuffix": "? They will lose access immediately.",
 			"removeFailed": "Failed to remove member. Please try again.",
 			"cancel": "Cancel",
-			"remove": "Remove"
+			"remove": "Remove",
+			"fromGroup": "This member now has access through the project's group and can only be removed there."
 		},
 		"filters": {
 			"searchPlaceholder": "Search by name or username…",
@@ -1830,7 +1844,9 @@
 			"title": "No members match",
 			"description": "Try a different search or role filter.",
 			"clear": "Clear filters"
-		}
+		},
+		"groupRoles": "Through the group:",
+		"noDirectRole": "No direct role"
 	},
 	"aiChat": {
 		"chatWithAgent": "Chat with AI Agent",
@@ -3280,7 +3296,8 @@
 			"asRole": "as {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "renamed from “{{name}}”",
-			"member": "for {{name}}"
+			"member": "for {{name}}",
+			"viaGroup": "through the project's group"
 		},
 		"projectFields": {
 			"name": "Name",
@@ -3288,7 +3305,8 @@
 			"task_id_prefix": "Task ID prefix",
 			"is_public": "Visibility",
 			"settings": "Settings",
-			"jev_config": "Jev configuration"
+			"jev_config": "Jev configuration",
+			"project_group": "Project group"
 		},
 		"types": {
 			"sprint_created": "created sprint",
@@ -3403,7 +3421,44 @@
 			"label": "Move to group",
 			"failed": "Could not move the project",
 			"forbidden": "You need the right to assign every role in this project, and to create projects in the group.",
-			"notAllowed": "You can't move this project. That takes the right to edit it and to assign its roles."
+			"notAllowed": "You can't move this project. That takes the right to edit it and to assign its roles.",
+			"confirm": {
+				"title": "Move \"{{name}}\" to \"{{group}}\"?",
+				"titleOut": "Take \"{{name}}\" out of its group?",
+				"gain": "The members of the new group get access to this project, with the roles they have in the group.",
+				"lose": "The members of the current group lose the access they have through that group.",
+				"directRoles": "Roles given directly in this project stay as they are.",
+				"submit": "Move project",
+				"submitOut": "Take out of group"
+			}
+		},
+		"members": "Members",
+		"membersPage": {
+			"subtitle": "Members of this project group have their roles in every project of the group, also in projects added later.",
+			"loadError": "Could not load the group members.",
+			"notFound": "This project group does not exist, or you cannot see it.",
+			"back": "Back to projects",
+			"noPermission": "You don't have permission to see the members of this group",
+			"emptyHint": "Add people, agents or service accounts to give them access to all projects of this group at once.",
+			"limited": "Limited",
+			"limitedHint": "This agent is only allowed in some projects of the group. It gets no access to the others through the group.",
+			"deleted": "Deleted",
+			"addDescription": "Choose who joins this group, and their roles in its projects.",
+			"noRoleAccess": "You don't have permission to see the workspace roles, so you can't choose one here. Ask an administrator for help.",
+			"roleDescription": "Choose the roles {{name}} has in the projects of this group. A member keeps at least one role.",
+			"directRoles": "Roles given directly in a project stay as they are.",
+			"agentProjects": "An agent only gets access to the projects it is allowed in.",
+			"impact": {
+				"add": "The new member gets access to every project in this group, also to those added later.",
+				"change": "The change applies to every project in this group, also to those added later.",
+				"remove": "{{name}} loses the access they have through this group to all of its projects, and gets none to projects added later.",
+				"projects_one": "The group has {{count}} project.",
+				"projects_other": "The group has {{count}} projects.",
+				"noProjects": "The group has no projects yet.",
+				"hiddenProjects": "The group may also have projects you cannot see."
+			},
+			"removeTitle": "Remove from the group?",
+			"removeDeleted": "The account of {{name}} is deleted and has no access. This takes it out of the group."
 		}
 	}
 }

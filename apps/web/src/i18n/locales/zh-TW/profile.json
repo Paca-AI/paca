@@ -273,6 +273,23 @@
 				"load": "無法載入您已登入的裝置。",
 				"generic": "發生錯誤，請再試一次。"
 			}
+		},
+		"connectedApps": {
+			"title": "已連結的應用程式",
+			"description": "你透過 OAuth 授權使用 Paca 的應用程式：MCP 用戶端、Paca CLI，以及在你電腦上執行的代理。",
+			"empty": "沒有已連結的應用程式。",
+			"asAgent": "以代理 {{agent}} 身分",
+			"connected": "{{date}} 連結",
+			"lastUsed": "上次使用 {{date}}",
+			"revoke": "中斷連結",
+			"revokeLabel": "中斷與 {{name}} 的連結",
+			"revokeTitle": "要中斷與此應用程式的連結嗎？",
+			"revokeDescription": "{{name}} 會立即失去存取權，需要重新授權。",
+			"confirm": "中斷連結",
+			"errors": {
+				"load": "無法載入已連結的應用程式。",
+				"revoke": "無法中斷連結，請再試一次。"
+			}
 		}
 	}
 }

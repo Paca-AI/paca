@@ -288,7 +288,10 @@ func (s *Service) UpdateProfile(ctx context.Context, id uuid.UUID, in userdom.Up
 		return nil, err
 	}
 
-	u.FullName = in.FullName
+	// A PATCH: a name that is not sent leaves the stored one alone.
+	if in.FullName != "" {
+		u.FullName = in.FullName
+	}
 	if in.Email != "" && (u.Email == nil || *u.Email != in.Email) {
 		if err := s.checkEmailAvailable(ctx, in.Email, u.ID); err != nil {
 			return nil, err

@@ -1162,6 +1162,26 @@ func TestDeleteAgent_Success(t *testing.T) {
 	assert.True(t, projRepo.invalidateMembersCacheCalled)
 }
 
+// A global agent is deleted as a whole, also through one of its projects.
+func TestDeleteAgent_GlobalAgentLeavesEveryProject(t *testing.T) {
+	agent := &agentdom.Agent{ID: uuid.New(), AgentScope: agentdom.AgentScopeGlobal, Name: "Test Agent"}
+	cascaded := false
+	svc := New(&mockAgentRepo{
+		findAgentByID: func(context.Context, uuid.UUID) (*agentdom.Agent, error) { return agent, nil },
+		softDeleteAgentWithMembership: func(context.Context, uuid.UUID, uuid.UUID) error {
+			t.Error("only the membership of one project was deleted")
+			return nil
+		},
+		softDeleteGlobalAgentCascade: func(_ context.Context, id uuid.UUID) error {
+			cascaded = id == agent.ID
+			return nil
+		},
+	}, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	assert.NoError(t, svc.DeleteAgent(context.Background(), uuid.New(), agent.ID))
+	assert.True(t, cascaded)
+}
+
 // ---------------------------------------------------------------------------
 // Global agents
 // ---------------------------------------------------------------------------
@@ -3663,10 +3683,8 @@ func TestCreateAgent_ACPGooseProviderSuccess(t *testing.T) {
 	svc := New(repo, projectRepoWithRole(projectID), nil, &mockPluginRepo{})
 
 	// Unlike ACPProviderCustom, goose is a built-in provider — no
-	// acp_command is required from the caller. apps/acp-bridge's runner.py
-	// resolves the default `goose acp` command itself (the OpenHands SDK's
-	// own provider registry doesn't know about goose, so this can't be
-	// resolved the same way claude-code/codex/gemini-cli are).
+	// acp_command is required from the caller: apps/cli's provider package
+	// resolves the default `goose acp` command itself.
 	result, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:        "Goose Agent",
 		Handle:      "goose-agent",
@@ -3695,7 +3713,7 @@ func TestCreateAgent_ACPOpenCodeProviderSuccess(t *testing.T) {
 	}
 	svc := New(repo, projectRepoWithRole(projectID), nil, &mockPluginRepo{})
 
-	// opencode is a built-in provider — apps/acp-bridge resolves
+	// opencode is a built-in provider — apps/cli resolves
 	// `opencode acp` itself, so no acp_command is required.
 	result, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:        "OpenCode Agent",
@@ -4856,7 +4874,7 @@ func TestVerifyCLILogin_NotAuthenticated_DoesNotPersistTimestamp(t *testing.T) {
 //
 // The tests below lock in two fixes made after a deliberate review for
 // cross-component races/conflicts (services/api, agent-runner,
-// apps/acp-bridge):
+// apps/cli):
 //
 //  1. Dispatch (fresh, resumed, or dequeued from agent_pending_triggers)
 //     must atomically claim a conversation from "queued" to "running"
@@ -4867,7 +4885,7 @@ func TestVerifyCLILogin_NotAuthenticated_DoesNotPersistTimestamp(t *testing.T) {
 //     AdvanceQueue's dequeue of the very conversation being stopped).
 //  2. parallelism_limit above 1 is rejected outright for an agent that
 //     can't safely run more than one conversation at once — an ACP-type
-//     agent (apps/acp-bridge's own Runner session model, keyed by task_id
+//     agent (apps/cli's own Runner session model, keyed by task_id
 //     or agent_id rather than conversation_id, rejects a second concurrent
 //     turn sharing that key instead of queueing it) or any agent attached
 //     to a static default_environment_id (its filesystem is shared across
