@@ -118,8 +118,30 @@ Things to know:
 - **Gateway switch.** `MCP_REMOTE` must be `on` or `off`. The Compose file defaults it to `off`, so an empty value is also safe there. If you run your own Caddy, any other value, including an empty one, stops it from starting.
 - **Check this first if the API will not start.** With `OAUTH_ENABLED=true`, a `PUBLIC_URL` that is plain http on a real host, or a secret shorter than 32 bytes, stops the API.
 - **Turn it off by hand.** Set `MCP_REMOTE=off` and `OAUTH_ENABLED=false` in `.env` (and `PACA_REMOTE_MCP=no`), then run `docker compose --env-file .env up -d --scale mcp-http=0`. Without `--scale`, a plain `docker compose up -d` starts the service again, as it does for every other service. The scripts do all of this for you.
-- **Helm.** The Helm gateway keeps the route off. A Helm install of this feature is not available yet.
+- **Helm.** Set `mcp.enabled=true`; see [Remote MCP server](../../deploy/helm/paca/README.md#remote-mcp-server-optional) in the chart's README.
 - **Development.** `docker-compose.dev.yml` still keeps `mcp-http` behind the `remote-mcp` profile (there are no install scripts in development), so start it with `--profile remote-mcp`. It runs the build written by the `mcp` watcher, and needs `docker compose restart mcp-http` after a rebuild.
+
+### Allow clients other than Claude
+
+A client that signs in with OAuth registers itself first, and Paca only accepts redirect URIs it knows. These work without any setup:
+
+| Client | Redirect URI |
+|---|---|
+| Claude connectors | `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` |
+| Clients on your own machine, such as Claude Code | Any loopback address (`localhost`, `127.0.0.1`) |
+
+Any other hosted client is refused with `invalid_redirect_uri` ("is not on this server's allow-list") until you add its redirect URI:
+
+1. Find the exact redirect URI in the client's documentation. Gemini Apps use `https://oauth-redirect.googleusercontent.com/r/<client-id>`.
+2. Sign in to Paca with an account that has `settings:write`, and open **Admin → Settings → MCP OAuth clients**.
+3. Select **Add URI**, paste the redirect URI, and select **Save changes**. Leave the Claude entries in place if you use Claude connectors.
+4. Connect the client again. The change applies at once, with no restart.
+
+The URI must use https and match exactly, including any trailing slash. Wildcards are not accepted. Add only clients you trust: Paca sends the sign-in code to that address.
+
+Removing a URI stops new registrations only. A client that has already registered keeps working.
+
+You can also change the default list with `OAUTH_REDIRECT_URI_ALLOWLIST` (comma-separated) in `.env`, or `mcp.oauth.redirectUriAllowlist` with Helm. It replaces the built-in list, so include the two Claude URIs to keep them. After changing `.env`, run `docker compose --env-file .env up -d`; a plain `restart` does not read the new value. A list saved in the settings page takes priority over it; **Reset to server default** removes the saved list.
 
 ## Upgrading to IAM authorization (migrations 000064-000068)
 
