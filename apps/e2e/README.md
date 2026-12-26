@@ -34,22 +34,36 @@ specs. The API reaches it at `http://mock-oidc:9090`, and it is published on hos
 
 ## CLI tests
 
-`tests/cli` runs the real `paca` binary against the same stack: sign-in, everyday
-commands and an agent's bridge (with a stand-in coding CLI, no model). They are
-the `cli` project, which no browser project includes:
+`tests/cli` runs the real `paca` binary against the same stack, every command of
+it, with stand-ins for a coding CLI (no model) and a Git provider. They are the
+`cli` project, which no browser project includes:
 
 ```bash
 bunx playwright test --project=cli
+bunx playwright test --project=cli-coverage   # the same, then the check below
 ```
+
+`cli-coverage` walks `paca --help` and fails on a command no spec ran, on one
+that never succeeded, and on a list column that was empty everywhere (a column
+the API does not send shows as `-`). A new command needs a spec. One that this
+stack cannot make succeed is listed with its reason in
+`tests/cli-coverage/coverage.spec.ts`.
 
 The `e2e-tests` workflow runs them in their own `Playwright (CLI)` job, beside
 the browser jobs, and also against the kind cluster. Unlike two browsers, they
-share no test data with a browser project, so they may run beside one. They need:
+share no test data with a browser project. On a Compose stack, though, do not run
+them beside one: the workspace-settings scenarios change the logo for a moment.
+They need:
 
 - Go, to build `apps/cli` (or `PACA_CLI_BIN` naming a build of it);
 - Node.js 22 or later on the `PATH`;
 - `apps/mcp` built (`bun install && bun run build` there), which `paca doc edit`
-  runs (or `PACA_MCP_COMMAND` naming another).
+  runs (or `PACA_MCP_COMMAND` naming another);
+- the sandbox image, for the environment commands (they are skipped without it):
+  `docker build -f services/agent-server/Dockerfile -t paca-agent-server-goose:e2e services/agent-server`.
+
+The Git, environment and workspace-settings scenarios reach into the Compose
+containers, so they are skipped on the kind cluster.
 
 Each test has a config directory of its own, so your own `paca` sign-ins are
 never read or changed.

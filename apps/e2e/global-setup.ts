@@ -1,6 +1,7 @@
-import { chromium, firefox, type FullConfig, webkit } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { chromium, type FullConfig, firefox, webkit } from "@playwright/test";
+import { RUNS_DIR } from "./tests/helpers/paca-cli";
 
 const AUTH_FILE = path.join(__dirname, "playwright/.auth/user.json");
 
@@ -24,6 +25,9 @@ export default async function globalSetup(config: FullConfig) {
 	const baseURL = process.env.E2E_BASE_URL ?? "http://localhost";
 	const username = process.env.E2E_USERNAME ?? "admin";
 	const password = process.env.E2E_PASSWORD ?? "e2e-admin-password";
+
+	// tests/cli-coverage counts the commands of this run only.
+	fs.rmSync(RUNS_DIR, { recursive: true, force: true });
 
 	// Ensure the target directory exists before Playwright tries to write the file.
 	fs.mkdirSync(path.dirname(AUTH_FILE), { recursive: true });

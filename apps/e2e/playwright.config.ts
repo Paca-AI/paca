@@ -1,5 +1,5 @@
-import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
+import { defineConfig, devices } from "@playwright/test";
 
 /**
  * Path to the saved browser auth state produced by `global-setup.ts`.
@@ -21,6 +21,7 @@ export const AUTH_FILE = path.join(__dirname, "playwright/.auth/user.json");
  * project of their own and no browser project runs them.
  */
 const CLI_SPECS = "cli/**";
+const CLI_COVERAGE = "cli-coverage/**";
 
 export default defineConfig({
 	testDir: "./tests",
@@ -61,29 +62,29 @@ export default defineConfig({
 		/* Desktop browsers */
 		{
 			name: "chromium",
-			testIgnore: CLI_SPECS,
+			testIgnore: [CLI_SPECS, CLI_COVERAGE],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		{
 			name: "firefox",
-			testIgnore: CLI_SPECS,
+			testIgnore: [CLI_SPECS, CLI_COVERAGE],
 			use: { ...devices["Desktop Firefox"] },
 		},
 		{
 			name: "webkit",
-			testIgnore: CLI_SPECS,
+			testIgnore: [CLI_SPECS, CLI_COVERAGE],
 			use: { ...devices["Desktop Safari"] },
 		},
 
 		/* Mobile browsers */
 		{
 			name: "mobile-chrome",
-			testIgnore: CLI_SPECS,
+			testIgnore: [CLI_SPECS, CLI_COVERAGE],
 			use: { ...devices["Pixel 5"] },
 		},
 		{
 			name: "mobile-safari",
-			testIgnore: CLI_SPECS,
+			testIgnore: [CLI_SPECS, CLI_COVERAGE],
 			use: { ...devices["iPhone 12"] },
 		},
 
@@ -92,6 +93,15 @@ export default defineConfig({
 			name: "cli",
 			testMatch: `${CLI_SPECS}/*.spec.ts`,
 			use: { ...devices["Desktop Chrome"] },
+			// A scenario is many commands, each a process, some waiting on a
+			// sandbox or a bridge; the first also builds the binary.
+			timeout: 180_000,
+		},
+		/* Runs after all of them, and fails on a command none of them ran. */
+		{
+			name: "cli-coverage",
+			testMatch: `${CLI_COVERAGE}/*.spec.ts`,
+			dependencies: ["cli"],
 		},
 	],
 });

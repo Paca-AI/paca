@@ -10,6 +10,9 @@ import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 const CLI_DIR = path.resolve(__dirname, "../../../cli");
+// Every command the specs run, for tests/cli-coverage to count. Emptied by
+// global-setup.ts at the start of a run.
+export const RUNS_DIR = path.resolve(__dirname, "../../playwright/.cli-runs");
 const MCP_ENTRY = path.resolve(__dirname, "../../../mcp/build/index.js");
 
 let built: string | undefined;
@@ -29,6 +32,60 @@ export function buildPaca(): string {
 		);
 	}
 	return built;
+}
+
+export interface CliRun {
+	args: string[];
+	code: number;
+	/** For a printed table: whether each column had a value in some row. */
+	columns?: Record<string, boolean>;
+}
+
+/** The rows of a table paca printed, or nothing for any other output. */
+function parseTable(stdout: string): Record<string, string>[] | undefined {
+	const [head = "", ...rows] = stdout.trimEnd().split("\n");
+	if (!/^[A-Z]+( [A-Z]+)*( {2,}[A-Z]+( [A-Z]+)*)*$/.test(head)) return;
+	const columns = [...head.matchAll(/[A-Z]+( [A-Z]+)*/g)];
+	return rows.map((row) =>
+		Object.fromEntries(
+			columns.map((column, i) => [
+				column[0],
+				row.slice(column.index, columns[i + 1]?.index).trim(),
+			]),
+		),
+	);
+}
+
+function filledColumns(stdout: string): CliRun["columns"] {
+	const rows = parseTable(stdout);
+	if (!rows?.length) return;
+	return Object.fromEntries(
+		Object.keys(rows[0]).map((column) => [
+			column,
+			rows.some((row) => row[column] !== "-" && row[column] !== ""),
+		]),
+	);
+}
+
+function record(run: CliRun): void {
+	fs.mkdirSync(RUNS_DIR, { recursive: true });
+	// One file per worker process, so that no two write to one at once.
+	fs.appendFileSync(
+		path.join(RUNS_DIR, `${process.pid}.jsonl`),
+		`${JSON.stringify(run)}\n`,
+	);
+}
+
+/** What the specs of this run have run so far. */
+export function recordedRuns(): CliRun[] {
+	if (!fs.existsSync(RUNS_DIR)) return [];
+	return fs
+		.readdirSync(RUNS_DIR)
+		.flatMap((file) =>
+			fs.readFileSync(path.join(RUNS_DIR, file), "utf8").trim().split("\n"),
+		)
+		.filter(Boolean)
+		.map((line) => JSON.parse(line) as CliRun);
 }
 
 export interface CliResult {
@@ -122,7 +179,7 @@ export class PacaCli {
 	private readonly processes: PacaProcess[] = [];
 
 	/** `env` is added to every command. */
-	constructor(private readonly env: Record<string, string> = {}) {}
+	constructor(readonly env: Record<string, string> = {}) {}
 
 	get configFile(): string {
 		return path.join(this.home, "config", "config.json");
@@ -144,6 +201,13 @@ export class PacaCli {
 			},
 		});
 		const running = new PacaProcess(child, `paca ${args.join(" ")}`);
+		child.once("close", (code) =>
+			record({
+				args,
+				code: code ?? 128,
+				columns: filledColumns(running.stdout),
+			}),
+		);
 		this.processes.push(running);
 		return running;
 	}
@@ -162,6 +226,31 @@ export class PacaCli {
 	async ok(...args: string[]): Promise<CliResult> {
 		const result = await this.run(args);
 		expect(result.code, `paca ${args.join(" ")}\n${result.stderr}`).toBe(0);
+		return result;
+	}
+
+	/** Runs a command and reads the table it printed, a record per row. */
+	async table(...args: string[]): Promise<Record<string, string>[]> {
+		const { stdout } = await this.ok(...args);
+		return parseTable(stdout) ?? [];
+	}
+
+	/** Runs a command that lists things and returns them. */
+	async items<T = { id: string }>(...args: string[]): Promise<T[]> {
+		// As a person sees it too, so that tests/cli-coverage checks its columns.
+		await this.ok(...args);
+		const answer = await this.json<T[] | Record<string, unknown>>(...args);
+		// A list is bare, or the one array of the answer: {items}, {plugins}.
+		return Array.isArray(answer)
+			? answer
+			: ((Object.values(answer).find(Array.isArray) as T[] | undefined) ?? []);
+	}
+
+	/** Runs a command the server must refuse, and returns what it said. */
+	async refused(pattern: RegExp, ...args: string[]): Promise<CliResult> {
+		const result = await this.run(args);
+		expect(result.code, `paca ${args.join(" ")}\n${result.stdout}`).not.toBe(0);
+		expect(result.stderr, `paca ${args.join(" ")}`).toMatch(pattern);
 		return result;
 	}
 

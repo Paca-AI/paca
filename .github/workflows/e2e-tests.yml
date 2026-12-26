@@ -20,7 +20,7 @@ on:
         required: false
         default: "2"
       build_agent_server:
-        description: "Also build the paca-agent-server-goose:e2e sandbox image (large, only needed for real agent runs)"
+        description: "Also build the paca-agent-server-goose:e2e sandbox image for the browser jobs (large, only needed for real agent runs; the CLI job always builds it)"
         type: boolean
         required: false
         default: true
@@ -167,7 +167,7 @@ jobs:
         run: docker compose -f deploy/docker-compose.e2e.yml down -v
 
   # tests/cli: the real `paca` binary against its own stack. No browser project
-  # includes these. No sandbox runs here, so the agent-server image is not built.
+  # includes these.
   e2e-cli:
     name: Playwright (CLI)
     runs-on: ubuntu-latest
@@ -223,6 +223,14 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      # The environment commands start real sandboxes.
+      - name: Build agent-server sandbox image
+        run: |
+          docker build \
+            -f services/agent-server/Dockerfile \
+            -t paca-agent-server-goose:e2e \
+            services/agent-server
+
       - name: Start E2E stack
         run: |
           # The plugin stores are gitignored; create them so the bind mounts
@@ -238,9 +246,13 @@ jobs:
           E2E_WORKERS: ${{ inputs.workers }}
           E2E_SPECS: ${{ inputs.specs }}
         # E2E_SPECS is left unquoted on purpose so several paths split into args.
+        # With every spec run, cli-coverage (which runs tests/cli first) also
+        # checks that each command of the CLI was among them.
         run: |
+          project=cli-coverage
+          if [ -n "$E2E_SPECS" ]; then project=cli; fi
           PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/cli" PLAYWRIGHT_HTML_OPEN=never \
-            bunx playwright test --project=cli --output="test-results/cli" \
+            bunx playwright test --project="$project" --output="test-results/cli" \
             ${E2E_SPECS:+--pass-with-no-tests} $E2E_SPECS
 
       - name: Dump stack logs

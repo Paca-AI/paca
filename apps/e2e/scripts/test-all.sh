@@ -13,6 +13,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 status=0
 for project in ${E2E_BROWSERS:-chromium firefox webkit mobile-chrome mobile-safari cli}; do
+  # With every spec run, also check that each command of the CLI was among them.
+  if [[ $project == cli && $# -eq 0 ]]; then project=cli-coverage; fi
   echo "==> $project"
   bunx playwright test --project="$project" "$@" || status=1
 done
