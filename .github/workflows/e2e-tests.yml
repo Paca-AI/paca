@@ -164,3 +164,95 @@ jobs:
       - name: Tear down E2E stack
         if: always()
         run: docker compose -f deploy/docker-compose.e2e.yml down -v
+
+  # The same specs in Chrome, with the app installed from deploy/helm/paca on a
+  # kind cluster. The specs about Kubernetes itself are in e2e-k8s.yml.
+  e2e-k8s:
+    name: Playwright (chromium, k8s)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.23"
+
+      - name: Cache Bun packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('apps/e2e/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        working-directory: apps/e2e
+        run: bun install --frozen-lockfile
+
+      - name: Build the MCP server (tests/docs/mcp-edit-doc.spec.ts runs its edit_doc)
+        working-directory: apps/mcp
+        run: bun install --frozen-lockfile && bun run build
+
+      - name: Install Chromium
+        working-directory: apps/e2e
+        run: |
+          # See the e2e job: Microsoft's apt repository can abort --with-deps.
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm
+          bunx playwright install --with-deps chromium
+
+      - name: Install kind
+        uses: helm/kind-action@v1
+        with:
+          version: v0.33.0
+          install_only: true
+
+      - name: Start the kind stack
+        working-directory: apps/e2e
+        run: bun run stack:k8s:up
+
+      - name: Run Playwright tests
+        working-directory: apps/e2e
+        env:
+          CI: "true"
+          E2E_BASE_URL: http://localhost:8088
+          E2E_MOCK_OIDC_URL: http://localhost:9091
+          E2E_WORKERS: ${{ inputs.workers }}
+          E2E_SPECS: ${{ inputs.specs }}
+        # E2E_SPECS is left unquoted on purpose so several paths split into args.
+        run: |
+          PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/chromium" PLAYWRIGHT_HTML_OPEN=never \
+            bunx playwright test --project=chromium --output="test-results/chromium" $E2E_SPECS
+
+      - name: Dump cluster state
+        if: failure()
+        env:
+          KUBECONFIG: apps/e2e/.k8s/kubeconfig
+        run: |
+          {
+            kubectl get pods,deployments,statefulsets,services,pvc -A -o wide
+            kubectl get events -A --sort-by=.lastTimestamp
+            for namespace in paca paca-sandbox; do
+              for pod in $(kubectl get pods -n "$namespace" -o name); do
+                echo "=== $namespace $pod"
+                kubectl logs -n "$namespace" "$pod" --all-containers --tail=2000
+              done
+            done
+          } > k8s-cluster.log 2>&1 || true
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report-k8s-chromium
+          path: |
+            apps/e2e/playwright-report/
+            apps/e2e/test-results/
+            k8s-cluster.log
+          if-no-files-found: ignore
+          retention-days: 14

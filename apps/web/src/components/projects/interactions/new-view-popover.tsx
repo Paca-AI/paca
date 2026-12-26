@@ -74,7 +74,12 @@ export function NewViewPopover({
 	const activeLabel =
 		selected.type === "builtin"
 			? t(LAYOUT_LABEL_KEYS[selected.layout])
-			: selected.registration.label;
+			: // The selection outlives a language switch, its label must not.
+				(pluginRegistrations.find(
+					(reg) =>
+						reg.pluginId === selected.registration.pluginId &&
+						reg.component === selected.registration.component,
+				)?.label ?? selected.registration.label);
 
 	const submit = async () => {
 		if (selected.type === "builtin") {
@@ -84,10 +89,7 @@ export function NewViewPopover({
 			);
 		} else {
 			await onSubmit(
-				name ||
-					t("layout.newViewPopover.defaultName", {
-						layout: selected.registration.label,
-					}),
+				name || t("layout.newViewPopover.defaultName", { layout: activeLabel }),
 				"Plugin",
 				selected.registration,
 			);

@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
+import { isAllowedRemoteEntryUrl } from "./plugins/remote-entry-url";
 
 // ── Shapes ────────────────────────────────────────────────────────────────────
 
@@ -14,10 +15,14 @@ export interface BackendManifest {
 	eventSubscriptions?: string[];
 }
 
+/** Translations of one manifest text, keyed by locale code ("hu", "pt-BR"). */
+export type Translations = Record<string, string>;
+
 export interface ExtensionPointRegistration {
 	point: string;
 	component: string;
 	label?: string;
+	labels?: Translations;
 	order?: number;
 	/** See `PluginNavItem.requiredPermission` — same semantics, applied to an embedded registration instead of a full page. */
 	requiredPermission?: string;
@@ -34,6 +39,7 @@ export interface PluginNavItem {
 	scope: "project" | "admin" | "app";
 	slug: string;
 	label: string;
+	labels?: Translations;
 	component: string;
 	icon?: string;
 	/**
@@ -75,7 +81,9 @@ export interface PluginManifest {
 export interface PluginCustomPermission {
 	key: string;
 	label: string;
+	labels?: Translations;
 	description?: string;
+	descriptions?: Translations;
 	/** Which role editor this permission appears in; "both" lists it in the
 	 *  project and the global one. Defaults to "project". */
 	scope?: "project" | "global" | "both";
@@ -92,6 +100,10 @@ export interface Plugin {
 	 *  middleware; reinstalling or upgrading that build is rejected until the
 	 *  author publishes one that uses requireActions. */
 	legacy_permissions?: boolean;
+	/** Restricted config keys an administrator has approved. */
+	granted_config_keys?: string[];
+	/** Restricted config keys the plugin asks for and does not have. */
+	pending_config_keys?: string[];
 	installed_at: string;
 	updated_at: string;
 }
@@ -134,6 +146,8 @@ export interface MarketplacePlugin {
 	avatar_url?: string;
 	repository_url?: string;
 	artifacts: MarketplacePluginArtifacts;
+	/** Restricted config keys the plugin asks an administrator to approve. */
+	requested_config_keys?: string[];
 }
 
 export async function listMarketplacePlugins(): Promise<MarketplacePlugin[]> {
@@ -146,6 +160,7 @@ export async function listMarketplacePlugins(): Promise<MarketplacePlugin[]> {
 export async function installMarketplacePlugin(payload: {
 	name: string;
 	enabled?: boolean;
+	approved_config_keys?: string[];
 }): Promise<Plugin> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Plugin>>(
 		"/admin/plugins/marketplace/install",
@@ -158,9 +173,26 @@ export async function uninstallPlugin(pluginId: string): Promise<void> {
 	await apiClient.instance.delete(`/admin/plugins/${pluginId}`);
 }
 
-export async function upgradePlugin(pluginId: string): Promise<Plugin> {
+export async function upgradePlugin(payload: {
+	pluginId: string;
+	approved_config_keys?: string[];
+}): Promise<Plugin> {
+	const { pluginId, ...body } = payload;
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Plugin>>(
 		`/admin/plugins/${pluginId}/upgrade`,
+		body,
+	);
+	return data.data;
+}
+
+export async function approvePluginConfigKeys(payload: {
+	pluginId: string;
+	approved_config_keys: string[];
+}): Promise<Plugin> {
+	const { pluginId, ...body } = payload;
+	const { data } = await apiClient.instance.patch<SuccessEnvelope<Plugin>>(
+		`/admin/plugins/${pluginId}`,
+		body,
 	);
 	return data.data;
 }
@@ -197,6 +229,7 @@ export type ExtensionPointId =
 	| "sidebar.general.section"
 	| "sidebar.project.section"
 	| "task.detail.section"
+	| "task.detail.tab"
 	| "project.settings.tab"
 	| "view"
 	| "project.page"
@@ -229,6 +262,12 @@ export function buildRegistryMap(
 		const ext = plugin.manifest.frontend?.extensionPoints;
 		const remoteEntryUrl = plugin.manifest.frontend?.remoteEntryUrl;
 		if (!ext || !remoteEntryUrl) continue;
+		if (!isAllowedRemoteEntryUrl(remoteEntryUrl)) {
+			console.warn(
+				`Plugin ${plugin.name}: not loading its frontend, remoteEntryUrl is not allowed: ${remoteEntryUrl}`,
+			);
+			continue;
+		}
 		const settingsByPoint = new Map(
 			(plugin.extension_settings ?? []).map((s) => [s.extension_point, s]),
 		);

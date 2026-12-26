@@ -166,7 +166,8 @@
 		"download": "다운로드",
 		"previous": "이전 파일",
 		"next": "다음 파일",
-		"close": "닫기"
+		"close": "닫기",
+		"unsupported": "이 형식의 파일은 미리 볼 수 없습니다. 다운로드하여 여세요."
 	},
 	"toast": {
 		"folderCreated": "폴더를 만들었습니다",

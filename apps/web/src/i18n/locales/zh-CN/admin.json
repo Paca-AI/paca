@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "该用户已不存在。",
 				"forbidden": "您没有权限删除该用户。",
+				"lastFullAccess": "这是最后一个拥有完全访问权限的用户，因此无法删除。请先将完全访问权限授予另一个用户。",
 				"internalError": "出现错误，请重试。",
 				"generic": "出现错误。"
 			}
@@ -310,6 +311,14 @@
 				"label": "管理智能体",
 				"description": "创建、编辑和删除工作区级别的 AI 智能体"
 			},
+			"conversationsRead": {
+				"label": "查看全局聊天",
+				"description": "查看对话页面以及自己在项目之外与全局智能体的聊天。项目中的对话由项目角色设置"
+			},
+			"conversationsWrite": {
+				"label": "使用全局聊天",
+				"description": "在项目之外与全局智能体聊天：发起、回复、停止、重命名和删除自己的对话。还需要“查看全局聊天”权限"
+			},
 			"pluginsRead": {
 				"label": "查看插件",
 				"description": "查看已安装的插件"
@@ -341,6 +350,22 @@
 			"initiativesWrite": {
 				"label": "管理举措",
 				"description": "创建、编辑和删除举措，并为其关联工作"
+			},
+			"projectGroupsRead": {
+				"label": "查看项目群组",
+				"description": "查看所有项目群组及其成员，包括其中没有您可打开项目的群组。群组成员可以访问该群组的项目。"
+			},
+			"projectGroupsWrite": {
+				"label": "管理项目群组",
+				"description": "创建、重命名和删除项目群组。群组成员将获得该群组项目的访问权限。"
+			},
+			"projectGroupsManageMembers": {
+				"label": "管理群组成员",
+				"description": "在所有项目群组中添加和移除成员，并授予任意角色，也包括给自己。成员将获得群组项目的访问权限。还需要“查看项目群组”和“管理项目群组”权限。"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "在群组中创建项目",
+				"description": "在任意项目群组中创建项目，并将项目移到其中。群组成员将获得这些项目的访问权限。"
 			}
 		},
 		"permissionGroups": {
@@ -352,7 +377,8 @@
 			"settings": "设置",
 			"serviceAccounts": "服务账号",
 			"git": "Git",
-			"initiatives": "举措"
+			"initiatives": "举措",
+			"projectGroups": "项目群组"
 		},
 		"defaultDialog": {
 			"title": "设置默认角色",
@@ -522,7 +548,8 @@
 				"invalid": "部分字段无效。请检查标识符、Issuer URL、客户端 ID 和邮箱域名。",
 				"saveFailed": "保存提供商失败，请重试。",
 				"loadFailed": "加载 SSO 提供商失败。",
-				"deleteFailed": "删除提供商失败，请重试。"
+				"deleteFailed": "删除提供商失败，请重试。",
+				"secretReentry": "更改颁发者 URL 时请重新输入客户端密钥。"
 			}
 		},
 		"nav": {
@@ -531,7 +558,8 @@
 			"branding": "品牌",
 			"sso": "单点登录",
 			"security": "登录安全",
-			"notifications": "通知投递"
+			"notifications": "通知投递",
+			"oauth": "MCP OAuth 客户端"
 		},
 		"security": {
 			"roles": {
@@ -601,6 +629,26 @@
 			"streams": "后台任务",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "检查于 {{time}}"
+		},
+		"oauth": {
+			"title": "OAuth 重定向 URI",
+			"description": "MCP 客户端注册时，远程 MCP OAuth 服务器接受的重定向 URI。回环（localhost）URI 始终允许；其他 URI 必须与下列条目完全一致。",
+			"defaultHint": "尚未保存工作区设置，当前使用服务器环境变量的默认值。",
+			"entryLabel": "允许的重定向 URI",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "添加 URI",
+			"remove": "删除 URI",
+			"emptyHint": "列表为空：只有回环客户端可以注册。",
+			"reset": "恢复服务器默认值",
+			"resetHint": "恢复将清除工作区设置，重新使用服务器环境变量的默认值。",
+			"loading": "正在加载 OAuth 设置",
+			"errors": {
+				"saveFailed": "无法保存重定向 URI 允许列表。",
+				"resetFailed": "无法恢复重定向 URI 允许列表。",
+				"loadFailed": "无法加载重定向 URI 允许列表。"
+			},
+			"save": "保存更改",
+			"retry": "重试"
 		}
 	},
 	"serviceAccounts": {

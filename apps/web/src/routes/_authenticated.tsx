@@ -17,6 +17,7 @@ import {
 	SidebarProvider,
 	SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { useConversationAccess } from "@/hooks/use-conversation-access";
 import { useNotificationCatchUp } from "@/hooks/use-notification-catch-up";
 import { onTokenRefreshed } from "@/lib/api-client";
 import { isPasswordChangeRequired } from "@/lib/api-error";
@@ -93,10 +94,13 @@ function AuthenticatedLayout() {
 	const { data: user } = useQuery(currentUserQueryOptions);
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const sidebarPane = usePaneWidth(SIDEBAR_PANE);
-	// Global agent chat is available everywhere except inside a project
-	// (project pages already mount their own project-scoped AIChatFloat, see
+	// Global agent chat needs both conversations.read and conversations.write
+	// (canWrite covers the two): the widget also loads the conversation it
+	// starts. It is available everywhere except inside a project (project pages
+	// already mount their own project-scoped AIChatFloat, see
 	// routes/_authenticated/projects/$projectId.tsx) or on the global
 	// Conversations page itself (see CONVERSATIONS_ROUTE_RE above).
+	const { canWrite: canUseGlobalChat } = useConversationAccess();
 	// Keeps Do Not Disturb in the cache, so the chime below can honour it the
 	// moment a notification arrives.
 	useQuery({
@@ -106,6 +110,7 @@ function AuthenticatedLayout() {
 	});
 	const showGlobalChat =
 		!!user &&
+		canUseGlobalChat &&
 		!PROJECT_ROUTE_RE.test(pathname) &&
 		!CONVERSATIONS_ROUTE_RE.test(pathname);
 

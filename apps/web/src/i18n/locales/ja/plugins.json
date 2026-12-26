@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "旧式の権限を使用",
 				"description": "このプラグインは旧式の権限モデル requirePermissions を使用しています。動作は続きますが、作者が requireActions を使うバージョンを公開するまで、再インストールもアップグレードもできません。"
+			},
+			"permissions": {
+				"requests": "アクセスを要求: {{keys}}",
+				"pending": "{{keys}} の読み取りには承認が必要です",
+				"approve": "承認",
+				"dialogTitle": "機密データへのアクセスを許可しますか？",
+				"dialogDescription": "{{plugin}} が {{keys}} の読み取りを求めています。このキーは、他のプラグインのトークンを含め、Paca が保存するシークレットを復号できます。プラグインの作者を信頼できる場合のみ許可してください。",
+				"confirm": "許可",
+				"cancel": "キャンセル"
 			}
 		}
 	},
@@ -46,6 +55,7 @@
 			"sidebarGeneral": "サイドバー — 一般",
 			"sidebarProject": "サイドバー — プロジェクト",
 			"taskDetail": "タスク詳細",
+			"taskDetailTab": "タスク詳細タブ",
 			"projectSettingsTab": "プロジェクト設定タブ",
 			"customView": "カスタムビュー",
 			"projectPage": "プロジェクトページ",

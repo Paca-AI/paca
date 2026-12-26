@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "Este agente está com esse tipo de gatilho desligado, então nada foi iniciado.",
 		"configBundle": {
 			"importButton": "Importar",
 			"export": "Exportar",
@@ -439,6 +440,7 @@
 			"generating": "Gerando…",
 			"generateFailed": "Não foi possível gerar um token. Tente novamente.",
 			"tokenWarning": "Copie agora — ele não será mostrado novamente.",
+			"powershellHint": "No PowerShell do Windows, execute este comando:",
 			"claudeSetupTokenHint": "O Claude Code também precisa de seu próprio login único — execute isto antes de iniciar a ponte abaixo, ou a ponte não terá com o que se autenticar:",
 			"claudeOauthExportHint": "Este comando apenas exibe o token — copie-o e exporte-o para que a ponte possa realmente usá-lo:",
 			"localAuthExportHint": "O {{provider}} também precisa de sua própria autenticação local antes que a ponte inicie, ou ela não terá com o que se autenticar:",
@@ -529,6 +531,17 @@
 				"parallelismLimitFixedHint": "Fixo em 1 para este agente — ele trabalha em um único diretório compartilhado (o checkout local de um agente ACP, ou um ambiente padrão estático), então apenas uma conversa pode rodar com segurança por vez.",
 				"assignedCommentTriggerLabel": "Reagir a comentários em tarefas atribuídas",
 				"assignedCommentTriggerHint": "Desligado por padrão. Quando ligado, um comentário de uma pessoa em uma tarefa atribuída a este agente inicia uma conversa para ele, sem @-menção. Comentários de agentes ou automações nunca contam, e um comentário que já menciona o agente dispara normalmente. Um comentário que menciona outra pessoa ou agente é para eles e não inicia nada.",
+				"triggersTitle": "Gatilhos",
+				"triggerTaskAssignedLabel": "Atribuição de tarefa",
+				"triggerTaskAssignedHint": "Ligado por padrão. Desligado, atribuir uma tarefa a este agente (ou uma automação que o aponte) não faz nada.",
+				"triggerCommentMentionLabel": "Menção em comentário",
+				"triggerCommentMentionHint": "Ligado por padrão. Desligado, mencionar este agente com @ em um comentário de tarefa ou documento não faz nada.",
+				"triggerDescriptionWriteLabel": "Escrever com IA",
+				"triggerDescriptionWriteHint": "Ligado por padrão. Desligado, pedir que este agente escreva a descrição de uma tarefa não faz nada.",
+				"triggerAutomationMessageLabel": "Mensagem de automação",
+				"triggerAutomationMessageHint": "Ligado por padrão. Desligado, automações e eventos do Git que enviam mensagem direta a este agente não fazem nada.",
+				"triggerChatMessageLabel": "Mensagem de chat",
+				"triggerChatMessageHint": "Ligado por padrão. Desligado, conversar com este agente não inicia nenhuma conversa.",
 				"assignedCommentWindowLabel": "Janela de comentários (minutos)",
 				"assignedCommentWindowHint": "Por quanto tempo reunir mais comentários da mesma tarefa antes de iniciar a conversa, para que uma sequência de comentários vire um único turno com todos eles. 0 inicia imediatamente.",
 				"environmentSection": "Ambiente",
@@ -581,7 +594,8 @@
 				"allowedProjectsSelected_one": "{{count}} projeto selecionado",
 				"allowedProjectsSelected_many": "{{count}} projetos selecionados",
 				"allowedProjectsSelected_other": "{{count}} projetos selecionados",
-				"loadMoreProjects": "Carregar mais projetos"
+				"loadMoreProjects": "Carregar mais projetos",
+				"apiKeyReentry": "Mudar o provedor ou a URL base envia a chave para outro destino. Informe a chave de API novamente para salvar."
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} servidor configurado",
@@ -630,7 +644,8 @@
 					"addVariable": "Adicionar variável",
 					"keyTaken": "Este agente já tem uma variável de ambiente com essa chave.",
 					"keyReserved": "Essa chave é reservada para o próprio sandbox. Escolha outra.",
-					"addFailed": "Falha ao adicionar a variável de ambiente. Tente novamente."
+					"addFailed": "Falha ao adicionar a variável de ambiente. Tente novamente.",
+					"redirectsApiKey": "Esta variável muda para onde a chave de API armazenada é enviada. Defina-a antes de adicionar a chave ou use a URL base."
 				}
 			},
 			"skills": {
@@ -919,6 +934,8 @@
 			"cpuLimitInvalid": "A CPU deve ser de no mínimo 0,1 (100m).",
 			"memoryLimitInvalid": "A memória deve ser de no mínimo 256Mi.",
 			"diskLimitInvalid": "O disco deve ser um número inteiro positivo de GB.",
+			"imageNotAllowed": "Esta implantação permite apenas imagens de contêiner aprovadas.",
+			"resourceLimitExceeded": "A CPU, a memória ou o disco solicitados excedem o máximo permitido por esta implantação.",
 			"nameRequired": "Dê um nome ao ambiente.",
 			"createFailed": "Falha ao criar o ambiente. Tente novamente.",
 			"cancel": "Cancelar",
@@ -1600,7 +1617,8 @@
 			"saved": "Salvo ✓",
 			"noPermission": "Você não tem permissão para editar este projeto.",
 			"errors": {
-				"updateFailed": "Falha ao atualizar as configurações. Tente novamente."
+				"updateFailed": "Falha ao atualizar as configurações. Tente novamente.",
+				"apiKeyReentry": "Informe a chave de API novamente para mudar a URL base."
 			},
 			"notConfigured": {
 				"title": "O Jev ainda não foi configurado",
@@ -1760,7 +1778,8 @@
 			"searchAgentsPlaceholder": "Buscar por nome ou identificador…",
 			"noAgentsMatch": "Nenhum agente corresponde à sua busca.",
 			"searchServiceAccountsPlaceholder": "Buscar por nome ou descrição…",
-			"noServiceAccountsMatch": "Nenhuma conta de serviço corresponde à sua busca."
+			"noServiceAccountsMatch": "Nenhuma conta de serviço corresponde à sua busca.",
+			"noUserAccess": "Você não tem permissão para ver os usuários do espaço de trabalho e por isso não pode escolher um aqui. Peça a um administrador que adicione o membro."
 		},
 		"roleChip": {
 			"changeRole": "Alterar papel",
@@ -1772,13 +1791,17 @@
 				"roleForbidden": "Você não tem permissão para atribuir ou remover um desses papéis.",
 				"roleNotFound": "Esse papel não existe mais.",
 				"changeFailed": "Falha ao alterar o papel."
-			}
+			},
+			"dialogDescriptionInGroup": "Escolha os papéis que {{name}} tem diretamente neste projeto. Os papéis obtidos pelo grupo não mudam."
 		},
 		"memberRow": {
 			"removeMember": "Remover membro",
 			"agentBadge": "Agente",
 			"actions": "Ações do membro",
-			"serviceAccountBadge": "Conta de serviço"
+			"serviceAccountBadge": "Conta de serviço",
+			"fromGroup": "Tem acesso pelo grupo de projetos \"{{group}}\" e só pode ser removido por lá.",
+			"fromHiddenGroup": "Tem acesso pelo grupo do projeto e só pode ser removido por quem gerencia esse grupo.",
+			"openGroupMembers": "Abrir membros do grupo"
 		},
 		"removeDialog": {
 			"title": "Remover membro",
@@ -1787,7 +1810,8 @@
 			"confirmSuffix": "? Ele perderá o acesso imediatamente.",
 			"removeFailed": "Falha ao remover o membro. Tente novamente.",
 			"cancel": "Cancelar",
-			"remove": "Remover"
+			"remove": "Remover",
+			"fromGroup": "Este membro agora tem acesso pelo grupo do projeto e só pode ser removido por lá."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1813,7 +1837,9 @@
 			"title": "Nenhum membro encontrado",
 			"description": "Tente outra pesquisa ou filtro de função.",
 			"clear": "Limpar filtros"
-		}
+		},
+		"groupRoles": "Pelo grupo:",
+		"noDirectRole": "Nenhum papel direto"
 	},
 	"aiChat": {
 		"chatWithAgent": "Conversar com o agente de IA",
@@ -2420,7 +2446,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "Peça a um administrador do espaço de trabalho acesso ao chat global."
 			},
 			"empty": {
 				"title": "Nenhuma conversa ainda",
@@ -3262,7 +3289,8 @@
 			"asRole": "como {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "antes “{{name}}”",
-			"member": "para {{name}}"
+			"member": "para {{name}}",
+			"viaGroup": "pelo grupo do projeto"
 		},
 		"projectFields": {
 			"name": "Nome",
@@ -3270,7 +3298,8 @@
 			"task_id_prefix": "Prefixo do ID de tarefa",
 			"is_public": "Visibilidade",
 			"settings": "Configurações",
-			"jev_config": "Configuração do Jev"
+			"jev_config": "Configuração do Jev",
+			"project_group": "Grupo de projetos"
 		},
 		"types": {
 			"sprint_created": "criou o sprint",
@@ -3455,5 +3484,91 @@
 		"comment": "Para comentar, é preciso ser membro do projeto. Seu papel no espaço de trabalho permite ver o projeto, mas um papel de todo o espaço de trabalho, incluindo o acesso total do superadministrador, não torna você membro.",
 		"openTeam": "Adicione-se na página Equipe",
 		"askAdmin": "Peça a um administrador do projeto que adicione você."
+	},
+	"projectGroups": {
+		"title": "Projetos",
+		"subtitle": "Todos os projetos a que você tem acesso",
+		"newGroup": "Novo grupo",
+		"newProject": "Novo projeto",
+		"starred": "Com estrela",
+		"allProjects": "Todos os projetos",
+		"noGroup": "Sem grupo",
+		"loadError": "Não foi possível carregar os projetos.",
+		"retry": "Tentar novamente",
+		"empty": "Nenhum projeto ainda",
+		"emptyHintCreate": "Crie seu primeiro projeto para começar.",
+		"emptyHintAsk": "Os projetos aparecem aqui quando alguém adicionar você a eles.",
+		"emptyGroup": "Não há neste grupo nenhum projeto que você possa abrir.",
+		"emptyGroupHint": "Ainda não há projetos neste grupo. Crie um ou mova um projeto para cá pelo menu dele.",
+		"groupActions": "Ações do grupo {{name}}",
+		"rename": "Renomear",
+		"delete": "Excluir",
+		"cancel": "Cancelar",
+		"nameLabel": "Nome do grupo",
+		"namePlaceholder": "ex.: Aplicativos móveis",
+		"createDialog": {
+			"title": "Novo grupo de projetos",
+			"description": "Mantenha juntos os projetos relacionados, por exemplo os de um cliente ou de um produto.",
+			"submit": "Criar grupo"
+		},
+		"renameDialog": {
+			"title": "Renomear grupo de projetos",
+			"description": "Todos que veem o grupo verão o novo nome.",
+			"submit": "Renomear"
+		},
+		"deleteDialog": {
+			"title": "Excluir grupo de projetos?",
+			"description": "\"{{name}}\" será excluído. Os projetos dele são mantidos e só perdem o grupo, inclusive os que você não pode ver.",
+			"submit": "Excluir grupo"
+		},
+		"card": {
+			"star": "Marcar {{name}} com estrela",
+			"moreActions": "Mais ações para {{name}}",
+			"openTasks_one": "<n>{{count}}</n> tarefa aberta",
+			"openTasks_other": "<n>{{count}}</n> tarefas abertas"
+		},
+		"move": {
+			"label": "Mover para um grupo",
+			"failed": "Não foi possível mover o projeto",
+			"forbidden": "Você precisa de permissão para atribuir todas as funções deste projeto e para criar projetos no grupo.",
+			"notAllowed": "Você não pode mover este projeto. É preciso ter permissão para editá-lo e para atribuir as funções dele.",
+			"confirm": {
+				"title": "Mover \"{{name}}\" para \"{{group}}\"?",
+				"titleOut": "Tirar \"{{name}}\" do grupo?",
+				"gain": "Os membros do novo grupo passam a ter acesso a este projeto, com as funções que têm no grupo.",
+				"lose": "Os membros do grupo atual perdem o acesso que têm por esse grupo.",
+				"directRoles": "As funções atribuídas diretamente neste projeto não mudam.",
+				"submit": "Mover projeto",
+				"submitOut": "Tirar do grupo"
+			}
+		},
+		"members": "Membros",
+		"membersPage": {
+			"subtitle": "Os membros deste grupo de projetos têm seus papéis em todos os projetos do grupo, inclusive nos que forem adicionados depois.",
+			"loadError": "Não foi possível carregar os membros do grupo.",
+			"notFound": "Este grupo de projetos não existe ou você não pode vê-lo.",
+			"back": "Voltar aos projetos",
+			"noPermission": "Você não tem permissão para ver os membros deste grupo",
+			"emptyHint": "Adicione pessoas, agentes ou contas de serviço para dar a eles acesso a todos os projetos deste grupo de uma só vez.",
+			"limited": "Limitado",
+			"limitedHint": "Este agente só é permitido em alguns projetos do grupo. Ele não tem acesso aos demais pelo grupo.",
+			"deleted": "Excluído",
+			"addDescription": "Escolha quem entra neste grupo e os papéis que terá nos projetos do grupo.",
+			"noRoleAccess": "Você não tem permissão para ver os papéis do espaço de trabalho e por isso não pode escolher um aqui. Peça ajuda a um administrador.",
+			"roleDescription": "Escolha os papéis de {{name}} nos projetos deste grupo. Um membro mantém pelo menos um papel.",
+			"directRoles": "Os papéis atribuídos diretamente em um projeto não mudam.",
+			"agentProjects": "Um agente só tem acesso aos projetos em que é permitido.",
+			"impact": {
+				"add": "O novo membro passa a ter acesso a todos os projetos deste grupo, inclusive aos que forem adicionados depois.",
+				"change": "A alteração vale para todos os projetos deste grupo, inclusive para os que forem adicionados depois.",
+				"remove": "{{name}} perde o acesso por este grupo a todos os projetos dele e não terá acesso aos que forem adicionados depois.",
+				"projects_one": "O grupo tem {{count}} projeto.",
+				"projects_other": "O grupo tem {{count}} projetos.",
+				"noProjects": "O grupo ainda não tem projetos.",
+				"hiddenProjects": "O grupo também pode ter projetos que você não pode ver."
+			},
+			"removeTitle": "Remover do grupo?",
+			"removeDeleted": "A conta de {{name}} foi excluída e não tem acesso. Esta ação a retira do grupo."
+		}
 	}
 }

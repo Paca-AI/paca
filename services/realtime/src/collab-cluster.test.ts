@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import * as Y from "yjs";
-import type { AccessDecider } from "./access.ts";
+import { AccessDecider, type Viewer } from "./access.ts";
+import type { checkAccess } from "./api-client.ts";
 import { COLLAB_FRAGMENT, CollabHub, type CollabJoinResult } from "./collab.ts";
 import {
 	type ClusterBus,
@@ -54,10 +55,12 @@ class FakeBus {
 	handlers = new Map<string, (m: ClusterMessage) => void>();
 	dropped = new Set<string>(); // replicas that no longer answer
 	sentTypes: string[] = [];
+	wire: string[] = []; // every message as Valkey carries it
 	for(): ClusterBus {
 		return {
 			send: async (to, message) => {
 				this.sentTypes.push(message.type);
+				this.wire.push(JSON.stringify(message));
 				if (this.dropped.has(to)) return;
 				// Through JSON, as the real bus does.
 				const copy = JSON.parse(JSON.stringify(message)) as ClusterMessage;
@@ -76,6 +79,8 @@ class FakeSockets implements LocalSockets {
 	sockets = new Set<string>();
 	emitted: { id: string; event: string; payload: unknown }[] = [];
 	has = (id: string) => this.sockets.has(id);
+	viewers = new Map<string, Viewer>();
+	viewer = (id: string) => this.viewers.get(id);
 	emit = (id: string, event: string, payload: unknown) => {
 		this.emitted.push({ id, event, payload });
 	};
@@ -112,9 +117,13 @@ function replica(
 	id: string,
 	valkey: FakeValkey,
 	bus: FakeBus,
-	opts: { rpcTimeoutMs?: number } = {},
+	opts: { rpcTimeoutMs?: number; check?: typeof checkAccess } = {},
 ) {
 	const sockets = new FakeSockets();
+	const decider = new AccessDecider("http://api", {
+		check:
+			opts.check ?? (async (_url, _token, _project, q) => q.map(() => true)),
+	});
 	const cluster = new CollabCluster({
 		replicaId: id,
 		leases: valkey,
@@ -122,15 +131,11 @@ function replica(
 		local: sockets,
 		logger,
 		rpcTimeoutMs: opts.rpcTimeoutMs ?? 200,
-		newHub: (transport) =>
-			new CollabHub(
-				{ can: async () => true } as unknown as AccessDecider,
-				transport,
-				undefined,
-				10_000,
-			),
+		decider,
+		newHub: (transport, access) =>
+			new CollabHub(access, transport, undefined, 10_000),
 	});
-	return { id, cluster, sockets };
+	return { id, cluster, sockets, decider };
 }
 
 async function join(
@@ -139,6 +144,7 @@ async function join(
 	stateVector?: Uint8Array,
 ) {
 	r.sockets.connect(socketId);
+	r.sockets.viewers.set(socketId, viewer);
 	return r.cluster.join(
 		socketId,
 		viewer,
@@ -147,11 +153,11 @@ async function join(
 	);
 }
 
-async function pair() {
+async function pair(opts: Parameters<typeof replica>[3] = {}) {
 	const valkey = new FakeValkey();
 	const bus = new FakeBus();
 	const a = replica("A", valkey, bus);
-	const b = replica("B", valkey, bus);
+	const b = replica("B", valkey, bus, opts);
 	await a.cluster.start();
 	await b.cluster.start();
 	return { valkey, bus, a, b };
@@ -250,6 +256,55 @@ describe("CollabCluster", () => {
 		expect(copy.getXmlFragment(COLLAB_FRAGMENT).toString()).toBe(
 			doc.getXmlFragment(COLLAB_FRAGMENT).toString(),
 		);
+	});
+
+	test("a remote member's access is checked with its token where the socket is", async () => {
+		const asked: string[] = [];
+		let allow = true;
+		const { bus, a, b } = await pair({
+			check: async (_url, token, _project, queries) => {
+				asked.push(token);
+				return queries.map(() => allow);
+			},
+		});
+		okResult(await join(a, "sa"));
+		b.sockets.connect("sb");
+		const member = { userId: "u2", rawToken: "secret-jwt" };
+		b.sockets.viewers.set("sb", member);
+		okResult(
+			await b.cluster.join("sb", member, ref, {
+				enter: (room) => b.sockets.enter("sb", room),
+			}),
+		);
+		b.cluster.update("sb", ref, docWith("x").update);
+		await settle();
+		expect(asked).toEqual(["secret-jwt"]);
+		expect(a.sockets.got("sa", "collab:update").length).toBe(1);
+		expect(bus.wire.join("\n")).not.toContain("secret-jwt");
+
+		// The owner re-asks after an IAM change and evicts on the new answer.
+		allow = false;
+		a.decider.flush();
+		await a.cluster.recheck();
+		await settle();
+		expect(b.sockets.got("sb", "collab:revoked").length).toBe(1);
+	});
+
+	test("a remote member whose access cannot be checked is not let in", async () => {
+		const { a, b } = await pair({
+			check: async () => {
+				throw new Error("API unreachable");
+			},
+		});
+		okResult(await join(a, "sa"));
+		b.sockets.connect("sb");
+		b.sockets.viewers.set("sb", { userId: "u2", rawToken: "t2" });
+		const res = await b.cluster.join(
+			"sb",
+			{ userId: "u2", rawToken: "t2" },
+			ref,
+		);
+		expect(res).toEqual({ ok: false, reason: "unavailable" });
 	});
 
 	test("awareness crosses replicas too", async () => {

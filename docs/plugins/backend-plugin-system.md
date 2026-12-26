@@ -33,12 +33,19 @@ All host functions are imported from the `paca` module namespace.
 | Function | Description |
 |---|---|
 | `paca.db_query(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Execute a typed read query. Results are filtered to the plugin's authorised scope. |
-| `paca.db_exec(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Execute a write (insert/update/delete) against plugin-owned tables or allowed shared tables. |
+| `paca.db_exec(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Execute a write (insert/update/delete) against plugin-owned tables. See [what a plugin may write](#what-a-plugin-may-write). |
 | `paca.db_tx_begin() → tx_id` | Begin a database transaction. |
 | `paca.db_tx_commit(tx_id)` | Commit a transaction. |
 | `paca.db_tx_rollback(tx_id)` | Roll back a transaction. |
 
 Plugins **cannot** issue arbitrary SQL. They use typed query builders exposed by the SDK, which map to pre-approved query templates validated by the host bridge.
+
+A query that reads a table with sensitive columns the plugin has not requested (`users.password_hash`, or another plugin's `sensitiveFields`) gets those columns back as `***`, and is rejected unless each value keeps its column name:
+
+- A sensitive column or `*` may only be a plain item of the outermost `SELECT` (`AS` may rename a column).
+- A qualified name must be a column: `u.username` is allowed, `u.to_jsonb` is not, as PostgreSQL reads it as `to_jsonb(u)`.
+- The table or its alias cannot be used as a whole row (`to_jsonb(u)`, `SELECT u`).
+- `WITH`, `UNION`, `INTERSECT`, `EXCEPT`, `TABLE`, `NATURAL JOIN`, subqueries other than `IN`/`EXISTS`/`ANY`/`ALL`/`SOME` operands, column alias lists and aliases on parenthesized joins are not allowed.
 
 #### Plugin-Owned Storage
 
@@ -49,6 +56,12 @@ Each plugin gets a dedicated namespace in the database (`plugin_data_{pluginId}`
 | `paca.storage_get(key_ptr, key_len, resp_ptr, max_len) → resp_len` | Get a value from the plugin's key-value store (backed by a PostgreSQL JSONB column). |
 | `paca.storage_set(key_ptr, key_len, val_ptr, val_len) → ok` | Set a value in the plugin's key-value store. |
 | `paca.storage_delete(key_ptr, key_len) → ok` | Delete a key from the plugin's key-value store. |
+
+#### What a Plugin May Write
+
+A plugin's SQL may modify only tables in its own `plugin_data_{pluginId}` schema. A write to a core table or to another plugin's schema is refused, whether it names the table directly, through a `WITH` clause or through a view, and no manifest setting unlocks it. A `db_query` `SELECT` runs in a read-only transaction, and core SQL functions that write are refused by name.
+
+This limits writes only. What a plugin may read is unchanged: core tables remain readable, with sensitive columns redacted.
 
 #### Plugin Cache (TTL, Valkey/Redis-backed)
 
@@ -64,17 +77,26 @@ Backed by the host's shared Valkey/Redis instance, keyed under a per-plugin name
 
 | Function | Description |
 |---|---|
-| `paca.tasks_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List tasks for the authorised project(s) with filter options. |
-| `paca.task_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get a single task by ID (project scope enforced). |
+| `paca.tasks_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List a project's tasks. |
+| `paca.task_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get a single task by ID. |
 | `paca.project_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get project metadata. |
 | `paca.members_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List project members. |
+
+While a plugin serves a request on a route with a project-scoped `requireActions` gate, these four return that project's data only. Elsewhere (event handlers, automation nodes, global routes) the plugin names the project: plugins are trusted with data across projects.
 
 #### Event System
 
 | Function | Description |
 |---|---|
 | `paca.event_subscribe(event_ptr, event_len) → ok` | Subscribe to a named core domain event (e.g., `task.created`, `sprint.closed`). Events are delivered at plugin startup based on manifest declarations. |
-| `paca.event_emit(req_ptr, req_len) → ok` | Emit a plugin-namespaced event (e.g., `com.paca.bdd.scenario_created`) to the Valkey Stream for consumption by the realtime service or other listeners. |
+| `paca.event_emit(req_ptr, req_len) → ok` | Emit a plugin-namespaced event (e.g., `com.paca.bdd.scenario_created`) to the realtime channel and, when it is an automation trigger's `eventTopic`, to the automation engine. |
+| `paca.activity_record(payload_ptr, payload_len) → ok` | Record an activity on a task of the request's project, attributed to the caller. |
+
+What a plugin may emit or record is limited; a refused call returns `ok = 0` and is logged:
+
+- An event topic starts with the plugin's ID (`com.paca.example.`) or its short namespace, the ID's last segment in snake_case (`time_logging.` for `com.paca.time-logging`). The first segment cannot be one the core uses (`task`, `doc`, `notification`, `iam`, `agent`, `git`, ...), and a plugin cannot emit another plugin's trigger topic.
+- In a project request, a `project_id` in the event payload must be that project.
+- An activity type is either a topic of the plugin's own or a `task.` type the core does not use, such as `task.checklist.created`. `task.created`, `task.updated`, `task.comment.*`, `task.link.*`, `task.attachment.*` and `comment` are refused.
 
 #### HTTP Response (used inside route handlers)
 
@@ -225,7 +247,8 @@ Each action is decided by the host's IAM engine on a resource:
   one project only. Grants on `project/<projectId>/*` cover both.
 - otherwise: the action's platform root (`users:*` → `user/*`, `roles:*` →
   `role/*`, `plugins:*` → `plugin/*`, `settings:*` → `settings`,
-  `settings.sso:*` → `sso`, `agents:*` → `agent/*`, `projects:*` → `project`),
+  `settings.sso:*` → `sso`, `agents:*` and `conversations:*` → `agent/*`,
+  `projects:*` → `project`),
   or — for a plugin's own or any other non-platform action — the plugin's own
   resource `plugin/<plugin row id>` (covered by grants on `plugin/*` or `*`).
 
@@ -236,7 +259,9 @@ an IAM action of the form `<namespace>:<verb>`, where the namespace is the last
 segment of the plugin id with `-` replaced by `_` (`com.paca.time-logging` →
 `time_logging:manage_all`). Declared actions are known to the host while the
 plugin is installed: role policies may name them, the role editor lists them,
-and `requireActions`/`paca.permission_check` can check them. `scope` decides which role editor lists the permission: `project` (default), `global`, or `both` for an action checked inside a project and across projects (plugins that used `both` must be reinstalled to pick up the manifest). Two plugins cannot
+and `requireActions`/`paca.permission_check` can check them. The `label` and
+`description` shown in the role editor
+[can be translated](frontend-plugin-system.md#translating-labels-and-descriptions). `scope` decides which role editor lists the permission: `project` (default), `global`, or `both` for an action checked inside a project and across projects (plugins that used `both` must be reinstalled to pick up the manifest). Two plugins cannot
 declare the same action. A nav item's or extension point's `requiredPermission` is
 an action too, built-in or the plugin's own, and must have the form
 `<domain>:<verb>`: a malformed value (such as `settings.write`) would lock the
@@ -334,7 +359,10 @@ Plugins declare SQL migration files in their bundle. Each run of pending migrati
 
 - Create, alter and fill tables, sequences, indexes and types in the plugin's own schema.
 - Declare foreign keys to `public.projects`, `public.tasks` and `public.project_members`. It cannot read or change their rows, or touch any other core table.
-- It may not create functions, triggers, views, materialized views or rules, or use server functions such as `pg_read_file` in defaults, constraints or indexes. A migration that does fails and those objects are removed.
+- It may not create functions, operators, triggers (including ones that call a built-in function), row level security policies, views, materialized views or rules.
+- Column and domain defaults, constraints, indexes and extended statistics may not use server functions such as `pg_read_file`, change settings with `set_config`, or call functions that run a SQL string such as `ts_rewrite`.
+
+A migration that does any of this fails and those objects are removed. The same applies to such objects left on the plugin's tables, domains or statistics by an earlier migration.
 
 The official GitHub and GitLab plugins additionally get `SELECT` and `INSERT` on the core `git_*` tables their data moves into.
 
@@ -453,6 +481,8 @@ A redirect to a listed host must meet the same conditions; redirects to other ho
 
 ## Security Considerations
 
+- **Route responses are never active content.** They share the app's origin, so the host adds `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'` and `X-Content-Type-Options: nosniff` to every response, serves JavaScript content types as `text/plain`, and drops a plugin's own CSP, `Service-Worker-Allowed` and `Clear-Site-Data` headers. JSON and file downloads work as before; an HTML response renders without scripts, styles or images. Ship UI in the frontend bundle instead.
+
 - WASM modules have **no filesystem access** (wazero's WASI filesystem is not mounted).
 - WASM modules have **no raw network access**; all external communication must go through host functions.
 - All DB host functions enforce **project-scope isolation** — a plugin enabled for project A cannot query project B data.
@@ -460,3 +490,4 @@ A redirect to a listed host must meet the same conditions; redirects to other ho
 - WASM execution errors are caught by wazero and converted to 500 responses; the host never panics due to a plugin crash.
 - Inbound request bodies are capped (see Resource Limits) before being handed to a plugin. Plugin SDK allocators are simple bump allocators with no bounds checking of their own, so an oversized payload would otherwise advance a plugin's allocator cursor past the end of its memory; the host always resets a plugin's allocator after each call, including on failure, so a single bad request cannot leave an instance unable to serve later ones.
 - Secrets (e.g., API keys the plugin needs) are stored encrypted in the host's secrets store and passed to the plugin through `paca.config_get` — never baked into the WASM binary.
+- `config_get` returns `ENCRYPTION_KEY` only to a plugin that lists it in `backend.allowedConfigKeys` **and** that an administrator approved (see [Permissions](marketplace.md#permissions)).

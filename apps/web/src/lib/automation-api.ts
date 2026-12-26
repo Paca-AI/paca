@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
+import type { Translations } from "./plugin-api";
 
 // ── API shapes ────────────────────────────────────────────────────────────────
 
@@ -217,6 +218,7 @@ export interface PluginNodeConfigSchema {
 export interface PluginNodeType {
 	type: string;
 	label: string;
+	labels?: Translations;
 	configSchema?: PluginNodeConfigSchema;
 	eventTopic?: string;
 	/** A trigger whose events carry no task (an opened issue). */

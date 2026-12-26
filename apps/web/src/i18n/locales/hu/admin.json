@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "Ez a felhasználó már nem létezik.",
 				"forbidden": "Nincs jogosultsága a felhasználó törléséhez.",
+				"lastFullAccess": "Ő az utolsó teljes hozzáféréssel rendelkező felhasználó, ezért nem törölhető. Először adjon teljes hozzáférést egy másik felhasználónak.",
 				"internalError": "Hiba történt. Próbálja újra.",
 				"generic": "Hiba történt."
 			}
@@ -327,6 +328,14 @@
 				"label": "Agentek kezelése",
 				"description": "Workspace-szintű AI-agentek létrehozása, szerkesztése és törlése"
 			},
+			"conversationsRead": {
+				"label": "Globális csevegés megtekintése",
+				"description": "A Beszélgetések oldal és a globális agentekkel folytatott saját, projekten kívüli beszélgetések megtekintése. A projektek beszélgetéseit a projekt szerepkörei szabályozzák"
+			},
+			"conversationsWrite": {
+				"label": "Globális csevegés használata",
+				"description": "Csevegés globális agentekkel projekten kívül: saját beszélgetések indítása, megválaszolása, leállítása, átnevezése és törlése. A Globális csevegés megtekintése jogosultság is szükséges hozzá"
+			},
 			"pluginsRead": {
 				"label": "Bővítmények megtekintése",
 				"description": "A telepített bővítmények megtekintése"
@@ -358,6 +367,22 @@
 			"initiativesWrite": {
 				"label": "Kezdeményezések kezelése",
 				"description": "Kezdeményezések létrehozása, szerkesztése és törlése, valamint munka kapcsolása hozzájuk"
+			},
+			"projectGroupsRead": {
+				"label": "Projektcsoportok megtekintése",
+				"description": "Az összes projektcsoport és tagjaik megtekintése, azoké is, amelyekben nincs megnyitható projektje. Egy csoport tagjai hozzáférnek a csoport projektjeihez."
+			},
+			"projectGroupsWrite": {
+				"label": "Projektcsoportok kezelése",
+				"description": "Projektcsoportok létrehozása, átnevezése és törlése. Egy csoport tagjai hozzáférést kapnak a csoport projektjeihez."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Csoporttagok kezelése",
+				"description": "Tagok hozzáadása és eltávolítása bármelyik projektcsoportban, bármilyen szerepkörrel, akár saját magának is. A tagok hozzáférést kapnak a csoport projektjeihez. Szükséges hozzá a „Projektcsoportok megtekintése” és a „Projektcsoportok kezelése” is."
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Projektek létrehozása csoportokban",
+				"description": "Projektek létrehozása bármelyik projektcsoportban, és projektek áthelyezése oda. A csoport tagjai hozzáférést kapnak ezekhez a projektekhez."
 			}
 		},
 		"permissionGroups": {
@@ -369,7 +394,8 @@
 			"settings": "Beállítások",
 			"serviceAccounts": "Szolgáltatásfiókok",
 			"git": "Git",
-			"initiatives": "Kezdeményezések"
+			"initiatives": "Kezdeményezések",
+			"projectGroups": "Projektcsoportok"
 		},
 		"defaultDialog": {
 			"title": "Alapértelmezett szerepkör beállítása",
@@ -522,7 +548,8 @@
 				"invalid": "Néhány mező érvénytelen. Ellenőrizze a slugot, az issuer URL-címét, a kliensazonosítót és az e-mail-tartományokat.",
 				"saveFailed": "Nem sikerült menteni a szolgáltatót. Próbálja újra.",
 				"loadFailed": "Nem sikerült betölteni az SSO-szolgáltatókat.",
-				"deleteFailed": "Nem sikerült törölni a szolgáltatót. Próbálja újra."
+				"deleteFailed": "Nem sikerült törölni a szolgáltatót. Próbálja újra.",
+				"secretReentry": "A kibocsátó URL-jének módosításához add meg újra a kliens titkot."
 			}
 		},
 		"nav": {
@@ -531,7 +558,8 @@
 			"branding": "Arculat",
 			"sso": "Egyszeri bejelentkezés",
 			"security": "Bejelentkezési biztonság",
-			"notifications": "Értesítések kézbesítése"
+			"notifications": "Értesítések kézbesítése",
+			"oauth": "MCP OAuth kliensek"
 		},
 		"security": {
 			"roles": {
@@ -601,6 +629,26 @@
 			"streams": "Háttérfolyamatok",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Ellenőrizve: {{time}}"
+		},
+		"oauth": {
+			"title": "OAuth átirányítási URI-k",
+			"description": "Az átirányítási URI-k, amelyeket a távoli MCP OAuth szerver elfogad, amikor egy MCP kliens regisztrál. A loopback (localhost) URI-k mindig elfogadottak; minden más URI-nak pontosan egyeznie kell valamelyikkel.",
+			"defaultHint": "Nincs munkaterületi felülírás, ezért a szerver környezeti alapértéke érvényes.",
+			"entryLabel": "Engedélyezett átirányítási URI-k",
+			"entryPlaceholder": "https://pelda.hu/oauth/callback",
+			"addEntry": "URI hozzáadása",
+			"remove": "URI eltávolítása",
+			"emptyHint": "Üres lista: csak loopback kliensek regisztrálhatnak.",
+			"reset": "Visszaállítás a szerver alapértékére",
+			"resetHint": "A visszaállítás törli a munkaterületi felülírást, és ismét a szerver környezeti alapértéke érvényes.",
+			"loading": "OAuth beállítások betöltése",
+			"errors": {
+				"saveFailed": "Nem sikerült menteni az engedélyezett URI-k listáját.",
+				"resetFailed": "Nem sikerült visszaállítani az engedélyezett URI-k listáját.",
+				"loadFailed": "Nem sikerült betölteni az engedélyezett átirányítási URI-k listáját."
+			},
+			"save": "Módosítások mentése",
+			"retry": "Újra"
 		}
 	},
 	"serviceAccounts": {

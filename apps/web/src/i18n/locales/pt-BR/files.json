@@ -167,7 +167,8 @@
 		"download": "Baixar",
 		"previous": "Arquivo anterior",
 		"next": "Próximo arquivo",
-		"close": "Fechar"
+		"close": "Fechar",
+		"unsupported": "Não é possível visualizar este tipo de arquivo. Baixe-o para abrir."
 	},
 	"toast": {
 		"folderCreated": "Pasta criada",

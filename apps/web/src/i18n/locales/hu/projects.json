@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "Ennél az agentnél ez az indítótípus ki van kapcsolva, ezért semmi sem indult el.",
 		"configBundle": {
 			"importButton": "Importálás",
 			"export": "Exportálás",
@@ -439,6 +440,7 @@
 			"generating": "Létrehozás…",
 			"generateFailed": "Nem sikerült tokent létrehozni. Próbálja újra.",
 			"tokenWarning": "Másolja ki most – később nem jelenik meg újra.",
+			"powershellHint": "Windows PowerShell alatt inkább ezt futtassa:",
 			"claudeSetupTokenHint": "A Claude Code-nak saját, egyszeri bejelentkezésre is szüksége van – futtassa ezt az alábbi bridge elindítása előtt, különben a bridge-nek nem lesz mivel hitelesítenie:",
 			"claudeOauthExportHint": "Ez csak kiírja a tokent – másolja ki, és exportálja, hogy a bridge valóban használni tudja:",
 			"localAuthExportHint": "A(z) {{provider}} számára saját helyi hitelesítés is szükséges a bridge indulása előtt, különben nem lesz mivel hitelesítenie:",
@@ -532,6 +534,17 @@
 				"parallelismLimitFixedHint": "Ennél az agentnél rögzítetten 1 – egyetlen megosztott könyvtárban dolgozik (egy ACP-agent helyi munkapéldányában vagy egy statikus alapértelmezett environmentben), ezért egyszerre csak egy beszélgetés futhat biztonságosan.",
 				"assignedCommentTriggerLabel": "Reagálás a hozzárendelt feladatok hozzászólásaira",
 				"assignedCommentTriggerHint": "Alapértelmezés szerint ki van kapcsolva. Bekapcsolva, ha egy személy hozzászól egy olyan feladathoz, amelynek ez az agent a felelőse, az @-említés nélkül is beszélgetést indít az agent számára. Az agentek és automatizálások hozzászólásai soha nem számítanak, az agentet már megemlítő hozzászólás pedig a szokásos módon indítja el. A valaki mást megemlítő hozzászólás neki szól, és nem indít beszélgetést.",
+				"triggersTitle": "Eseményindítók",
+				"triggerTaskAssignedLabel": "Feladat hozzárendelése",
+				"triggerTaskAssignedHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva a feladat agenthez rendelése (vagy egy erre irányuló automatizálás) nem csinál semmit.",
+				"triggerCommentMentionLabel": "Megemlítés hozzászólásban",
+				"triggerCommentMentionHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva az agent @-megemlítése egy feladat- vagy dokumentumhozzászólásban nem csinál semmit.",
+				"triggerDescriptionWriteLabel": "Írás AI segítségével",
+				"triggerDescriptionWriteHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva a feladatleírás megírására kérés nem csinál semmit.",
+				"triggerAutomationMessageLabel": "Automatizálási üzenet",
+				"triggerAutomationMessageHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva az agentnek közvetlen üzenetet küldő automatizálások és Git-események nem csinálnak semmit.",
+				"triggerChatMessageLabel": "Csevegőüzenet",
+				"triggerChatMessageHint": "Alapértelmezés szerint be van kapcsolva. Kikapcsolva az agenttel folytatott csevegés nem indít beszélgetést.",
 				"assignedCommentWindowLabel": "Hozzászólási időablak (perc)",
 				"assignedCommentWindowHint": "Mennyi ideig gyűjtse az ugyanahhoz a feladathoz érkező további hozzászólásokat a beszélgetés indítása előtt, hogy a gyors egymásutánban érkező hozzászólások egyetlen, mindet tartalmazó körré álljanak össze. 0 esetén azonnal indul.",
 				"environmentSection": "Environment",
@@ -580,7 +593,8 @@
 				"restrictProjectsHint": "Bekapcsolva az agent csak a kiválasztott projektekhez adható hozzá, és csak azokban futhat.",
 				"allowedProjectsSelected_one": "{{count}} projekt kiválasztva",
 				"allowedProjectsSelected_other": "{{count}} projekt kiválasztva",
-				"loadMoreProjects": "További projektek betöltése"
+				"loadMoreProjects": "További projektek betöltése",
+				"apiKeyReentry": "A szolgáltató vagy az alap URL módosítása máshová küldi a kulcsot. A mentéshez add meg újra az API-kulcsot."
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} szerver beállítva",
@@ -629,7 +643,8 @@
 					"addVariable": "Változó hozzáadása",
 					"keyTaken": "Ennek az agentnek már van ilyen kulcsú környezeti változója.",
 					"keyReserved": "Ez a kulcs a sandbox számára van fenntartva. Válasszon másikat.",
-					"addFailed": "Nem sikerült hozzáadni a környezeti változót. Próbálja újra."
+					"addFailed": "Nem sikerült hozzáadni a környezeti változót. Próbálja újra.",
+					"redirectsApiKey": "Ez a változó megváltoztatja, hová kerül a tárolt API-kulcs. Állítsd be a kulcs hozzáadása előtt, vagy használd az alap URL-t."
 				}
 			},
 			"skills": {
@@ -918,6 +933,8 @@
 			"cpuLimitInvalid": "A CPU értéke legalább 0.1 (100m) legyen.",
 			"memoryLimitInvalid": "A memória legalább 256Mi legyen.",
 			"diskLimitInvalid": "A lemez mérete pozitív egész szám legyen GB-ban.",
+			"imageNotAllowed": "Ez a telepítés csak a jóváhagyott konténer-image-eket engedélyezi.",
+			"resourceLimitExceeded": "A kért CPU, memória vagy lemezméret meghaladja a telepítésben engedélyezett maximumot.",
 			"nameRequired": "Adjon nevet az environmentnek.",
 			"createFailed": "Nem sikerült létrehozni az environmentet. Próbálja újra.",
 			"cancel": "Mégse",
@@ -1599,7 +1616,8 @@
 			"saved": "Mentve ✓",
 			"noPermission": "Nincs jogosultsága a projekt szerkesztéséhez.",
 			"errors": {
-				"updateFailed": "Nem sikerült frissíteni a beállításokat. Próbálja újra."
+				"updateFailed": "Nem sikerült frissíteni a beállításokat. Próbálja újra.",
+				"apiKeyReentry": "Az alap URL módosításához add meg újra az API-kulcsot."
 			},
 			"notConfigured": {
 				"title": "Jev még nincs beállítva",
@@ -1763,7 +1781,8 @@
 			"searchAgentsPlaceholder": "Keresés név vagy azonosító alapján…",
 			"noAgentsMatch": "Nincs a keresésnek megfelelő agent.",
 			"searchServiceAccountsPlaceholder": "Keresés név vagy leírás alapján…",
-			"noServiceAccountsMatch": "Nincs a keresésnek megfelelő szolgáltatásfiók."
+			"noServiceAccountsMatch": "Nincs a keresésnek megfelelő szolgáltatásfiók.",
+			"noUserAccess": "Nincs jogosultsága a munkaterület felhasználóinak megtekintéséhez, ezért itt nem választhat felhasználót. Kérje meg az egyik adminisztrátort a tag hozzáadására."
 		},
 		"roleChip": {
 			"changeRole": "Szerepkör módosítása",
@@ -1775,13 +1794,17 @@
 				"roleForbidden": "Nincs jogosultsága e szerepkörök egyikének hozzárendeléséhez vagy eltávolításához.",
 				"roleNotFound": "Ez a szerepkör már nem létezik.",
 				"changeFailed": "A szerepkör módosítása nem sikerült."
-			}
+			},
+			"dialogDescriptionInGroup": "Válassza ki azokat a szerepköröket, amelyeket {{name}} közvetlenül ebben a projektben kap. A csoporton keresztüli szerepkörei nem változnak."
 		},
 		"memberRow": {
 			"removeMember": "Tag eltávolítása",
 			"agentBadge": "Agent",
 			"actions": "Tagműveletek",
-			"serviceAccountBadge": "Szolgáltatásfiók"
+			"serviceAccountBadge": "Szolgáltatásfiók",
+			"fromGroup": "A(z) „{{group}}” projektcsoporton keresztül fér hozzá, és csak ott távolítható el.",
+			"fromHiddenGroup": "A projekt csoportján keresztül fér hozzá, és csak a csoport kezelője távolíthatja el.",
+			"openGroupMembers": "Csoporttagok megnyitása"
 		},
 		"descriptionChip": {
 			"edit": "Leírás szerkesztése",
@@ -1798,7 +1821,8 @@
 			"confirmSuffix": "? A tag azonnal elveszíti a hozzáférését.",
 			"removeFailed": "A tag eltávolítása nem sikerült. Próbálja újra.",
 			"cancel": "Mégse",
-			"remove": "Eltávolítás"
+			"remove": "Eltávolítás",
+			"fromGroup": "Ez a tag időközben a projekt csoportján keresztül kapott hozzáférést, és csak ott távolítható el."
 		},
 		"filters": {
 			"searchPlaceholder": "Keresés név vagy felhasználónév alapján…",
@@ -1812,7 +1836,9 @@
 			"title": "Nincs találat a tagok között",
 			"description": "Próbáljon más keresést vagy szerepkörszűrőt.",
 			"clear": "Szűrők törlése"
-		}
+		},
+		"groupRoles": "A csoporton keresztül:",
+		"noDirectRole": "Nincs közvetlen szerepkör"
 	},
 	"aiChat": {
 		"chatWithAgent": "Csevegés AI-agenttel",
@@ -2419,7 +2445,8 @@
 		"list": {
 			"noPermission": {
 				"title": "Nincs jogosultsága a beszélgetések megtekintéséhez",
-				"description": "Kérjen conversations.read jogosultságot a projekt egyik adminisztrátorától."
+				"description": "Kérjen conversations.read jogosultságot a projekt egyik adminisztrátorától.",
+				"globalDescription": "Kérjen hozzáférést a globális csevegéshez a workspace egyik adminisztrátorától."
 			},
 			"empty": {
 				"title": "Még nincsenek beszélgetések",
@@ -3261,7 +3288,8 @@
 			"asRole": "{{role}} szerepkörrel",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "korábbi név: „{{name}}”",
-			"member": "{{name}} részére"
+			"member": "{{name}} részére",
+			"viaGroup": "a projekt csoportján keresztül"
 		},
 		"projectFields": {
 			"name": "Név",
@@ -3269,7 +3297,8 @@
 			"task_id_prefix": "Feladatazonosító előtagja",
 			"is_public": "Láthatóság",
 			"settings": "Beállítások",
-			"jev_config": "Jev-konfiguráció"
+			"jev_config": "Jev-konfiguráció",
+			"project_group": "Projektcsoport"
 		},
 		"types": {
 			"sprint_created": "létrehozta a sprintet:",
@@ -3454,5 +3483,91 @@
 		"comment": "A hozzászóláshoz projekttagság kell. A munkaterületi szereped lehetővé teszi, hogy lásd a projektet, de egy munkaterület-szintű szerep, a szuperadminisztrátor teljes hozzáférését is beleértve, nem tesz taggá.",
 		"openTeam": "Add hozzá magad a Csapat oldalon",
 		"askAdmin": "Kérd meg a projekt egyik adminisztrátorát, hogy adjon hozzá a projekthez."
+	},
+	"projectGroups": {
+		"title": "Projektek",
+		"subtitle": "Az összes projekt, amelyhez hozzáférése van",
+		"newGroup": "Új csoport",
+		"newProject": "Új projekt",
+		"starred": "Csillagozott",
+		"allProjects": "Összes projekt",
+		"noGroup": "Csoport nélkül",
+		"loadError": "Nem sikerült betölteni a projekteket.",
+		"retry": "Újra",
+		"empty": "Még nincs projekt",
+		"emptyHintCreate": "Kezdésként hozza létre az első projektjét.",
+		"emptyHintAsk": "A projektek itt jelennek meg, amint valaki hozzáadja Önt hozzájuk.",
+		"emptyGroup": "Ebben a csoportban nincs olyan projekt, amelyet megnyithat.",
+		"emptyGroupHint": "Ebben a csoportban még nincs projekt. Hozzon létre egyet, vagy helyezzen át ide egy projektet a menüjéből.",
+		"groupActions": "{{name}} csoport műveletei",
+		"rename": "Átnevezés",
+		"delete": "Törlés",
+		"cancel": "Mégse",
+		"nameLabel": "Csoport neve",
+		"namePlaceholder": "pl. Mobilalkalmazások",
+		"createDialog": {
+			"title": "Új projektcsoport",
+			"description": "Tartsa együtt az összetartozó projekteket, például egy ügyfél vagy egy termék projektjeit.",
+			"submit": "Csoport létrehozása"
+		},
+		"renameDialog": {
+			"title": "Projektcsoport átnevezése",
+			"description": "Mindenki az új nevet fogja látni, aki látja a csoportot.",
+			"submit": "Átnevezés"
+		},
+		"deleteDialog": {
+			"title": "Törli a projektcsoportot?",
+			"description": "A(z) „{{name}}” csoport törlődik. A projektjei megmaradnak, csak a csoportjukat veszítik el, azok is, amelyeket Ön nem lát.",
+			"submit": "Csoport törlése"
+		},
+		"card": {
+			"star": "{{name}} csillagozása",
+			"moreActions": "További műveletek: {{name}}",
+			"openTasks_one": "<n>{{count}}</n> nyitott feladat",
+			"openTasks_other": "<n>{{count}}</n> nyitott feladat"
+		},
+		"move": {
+			"label": "Áthelyezés csoportba",
+			"failed": "Nem sikerült áthelyezni a projektet",
+			"forbidden": "Ehhez jogosultság kell a projekt összes szerepkörének kiosztásához, valamint projektek létrehozásához a csoportban.",
+			"notAllowed": "Ezt a projektet nem helyezheti át. Ehhez a szerkesztéséhez és a szerepköreinek kiosztásához is jogosultság kell.",
+			"confirm": {
+				"title": "Áthelyezi a(z) „{{name}}” projektet a(z) „{{group}}” csoportba?",
+				"titleOut": "Kiveszi a(z) „{{name}}” projektet a csoportjából?",
+				"gain": "Az új csoport tagjai hozzáférést kapnak ehhez a projekthez, a csoportbeli szerepköreikkel.",
+				"lose": "A jelenlegi csoport tagjai elveszítik a csoporton keresztüli hozzáférésüket.",
+				"directRoles": "A közvetlenül ebben a projektben kapott szerepkörök nem változnak.",
+				"submit": "Projekt áthelyezése",
+				"submitOut": "Kivétel a csoportból"
+			}
+		},
+		"members": "Tagok",
+		"membersPage": {
+			"subtitle": "A projektcsoport tagjai a csoport minden projektjében megkapják a szerepköreiket, a később hozzáadott projektekben is.",
+			"loadError": "Nem sikerült betölteni a csoport tagjait.",
+			"notFound": "Ez a projektcsoport nem létezik, vagy Ön nem láthatja.",
+			"back": "Vissza a projektekhez",
+			"noPermission": "Nincs jogosultsága a csoport tagjainak megtekintéséhez",
+			"emptyHint": "Adjon hozzá felhasználókat, agenteket vagy szolgáltatásfiókokat, hogy egyszerre hozzáférjenek a csoport minden projektjéhez.",
+			"limited": "Korlátozott",
+			"limitedHint": "Ez az agent a csoportnak csak egyes projektjeiben engedélyezett. A többihez a csoporton keresztül sem kap hozzáférést.",
+			"deleted": "Törölt",
+			"addDescription": "Válassza ki, ki kerüljön a csoportba, és milyen szerepkörei legyenek a csoport projektjeiben.",
+			"noRoleAccess": "Nincs jogosultsága a munkaterület szerepköreinek megtekintéséhez, ezért itt nem választhat szerepkört. Kérjen segítséget egy adminisztrátortól.",
+			"roleDescription": "Válassza ki {{name}} szerepköreit a csoport projektjeiben. Egy tagnak legalább egy szerepköre mindig marad.",
+			"directRoles": "A közvetlenül egy-egy projektben kapott szerepkörök nem változnak.",
+			"agentProjects": "Az agent csak azokhoz a projektekhez fér hozzá, amelyekben engedélyezett.",
+			"impact": {
+				"add": "Az új tag hozzáférést kap a csoport összes projektjéhez, a később hozzáadottakhoz is.",
+				"change": "A módosítás a csoport összes projektjére vonatkozik, a később hozzáadottakra is.",
+				"remove": "{{name}} elveszíti a csoporton keresztüli hozzáférését a csoport összes projektjéhez, és a később hozzáadott projektekhez sem fér majd hozzá.",
+				"projects_one": "A csoportban {{count}} projekt van.",
+				"projects_other": "A csoportban {{count}} projekt van.",
+				"noProjects": "A csoportban még nincs projekt.",
+				"hiddenProjects": "A csoportban lehetnek olyan projektek is, amelyeket Ön nem lát."
+			},
+			"removeTitle": "Eltávolítja a csoportból?",
+			"removeDeleted": "{{name}} fiókja törölve van, és nincs hozzáférése. Ez a művelet kiveszi a csoportból."
+		}
 	}
 }

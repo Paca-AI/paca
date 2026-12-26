@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
@@ -203,6 +204,9 @@ func (s *Service) UpdateJevConfig(ctx context.Context, projectID uuid.UUID, apiK
 	if baseURL != nil {
 		newBaseURL = strings.TrimSpace(*baseURL)
 	}
+	if apiKey == nil && p.JevAPIKeySecret != "" && newBaseURL != p.JevBaseURL {
+		return nil, projectdom.ErrJevAPIKeyReentryRequired
+	}
 	newModel := p.JevModel
 	if model != nil {
 		newModel = strings.TrimSpace(*model)
@@ -250,6 +254,19 @@ func (s *Service) ListAccessible(ctx context.Context, accountID uuid.UUID, page,
 	return s.repo.ListAccessible(ctx, accountID, offset, pageSize)
 }
 
+// ListByGroup is List, or ListAccessible when accountID is set, ordered by group
+// name and then project name.
+func (s *Service) ListByGroup(ctx context.Context, accountID *uuid.UUID, page, pageSize int) ([]*projectdom.Project, int64, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+	return s.repo.ListByGroup(ctx, accountID, offset, pageSize)
+}
+
 // GetByID returns the project with the given ID.
 func (s *Service) GetByID(ctx context.Context, id uuid.UUID) (*projectdom.Project, error) {
 	return s.repo.FindByID(ctx, id)
@@ -280,13 +297,14 @@ func (s *Service) Create(ctx context.Context, in projectdom.CreateProjectInput) 
 
 	now := time.Now()
 	p := &projectdom.Project{
-		ID:           uuid.New(),
-		Name:         name,
-		Description:  strings.TrimSpace(in.Description),
-		TaskIDPrefix: prefix,
-		Settings:     cloneSettings(in.Settings),
-		CreatedBy:    in.CreatedBy,
-		CreatedAt:    now,
+		ID:             uuid.New(),
+		Name:           name,
+		Description:    strings.TrimSpace(in.Description),
+		TaskIDPrefix:   prefix,
+		Settings:       cloneSettings(in.Settings),
+		CreatedBy:      in.CreatedBy,
+		CreatedAt:      now,
+		ProjectGroupID: in.ProjectGroupID,
 	}
 
 	setup := projectdom.ProjectSetup{Creator: in.CreatedBy, CreatorRole: defaultroles.ProjectAdmin}
@@ -317,6 +335,10 @@ func (s *Service) Create(ctx context.Context, in projectdom.CreateProjectInput) 
 			base = base[:10-len(digits)]
 		}
 		p.TaskIDPrefix = base + digits
+	}
+
+	if p.ProjectGroupID != nil {
+		s.groupAccessChanged(context.WithoutCancel(ctx), p.ID, nil)
 	}
 
 	// Bootstrap default task types and statuses.
@@ -386,9 +408,8 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in projectdom.Update
 	if name != "" {
 		p.Name = name
 	}
-	desc := strings.TrimSpace(in.Description)
-	if desc != "" {
-		p.Description = desc
+	if in.Description != nil {
+		p.Description = strings.TrimSpace(*in.Description)
 	}
 	if rawPrefix := strings.ToUpper(strings.TrimSpace(in.TaskIDPrefix)); rawPrefix != "" {
 		if err := validatePrefix(rawPrefix); err != nil {
@@ -410,6 +431,46 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in projectdom.Update
 	return p, nil
 }
 
+// MoveToGroup puts the project into a group, or takes it out of its group when
+// groupID is nil. The members of the groups gain and lose the project with it.
+func (s *Service) MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*projectdom.Project, error) {
+	// Everything that can fail comes before the move: a stored one has to be
+	// announced.
+	p, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	before, err := s.repo.ListAllMembers(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	moved, err := s.repo.MoveToGroup(ctx, id, groupID)
+	if err != nil {
+		return nil, err
+	}
+	p.ProjectGroupID = groupID
+	if moved {
+		// A request cancelled now must not skip this either.
+		ctx = context.WithoutCancel(ctx)
+		s.activity.Record(ctx, GroupChangedEntry(p.ID, p.Name))
+		s.groupAccessChanged(ctx, p.ID, before)
+	}
+	return p, nil
+}
+
+// groupAccessChanged is called after a project was stored in another group than
+// before: open connections are checked again, and the members that came and went
+// with the groups are recorded.
+func (s *Service) groupAccessChanged(ctx context.Context, projectID uuid.UUID, before []*projectdom.ProjectMember) {
+	s.accessRevoked()
+	after, err := s.repo.ListAllMembers(ctx, projectID)
+	if err != nil {
+		slog.WarnContext(ctx, "changes of project group access not recorded", "project_id", projectID, "error", err)
+		return
+	}
+	recordGroupAccess(ctx, s.activity, before, after)
+}
+
 // projectChangedFields lists the fields an update touched, for the activity
 // log. Settings are not diffed — the log only says they changed.
 func projectChangedFields(in projectdom.UpdateProjectInput) []string {
@@ -417,7 +478,7 @@ func projectChangedFields(in projectdom.UpdateProjectInput) []string {
 	if strings.TrimSpace(in.Name) != "" {
 		out = append(out, "name")
 	}
-	if strings.TrimSpace(in.Description) != "" {
+	if in.Description != nil {
 		out = append(out, "description")
 	}
 	if strings.TrimSpace(in.TaskIDPrefix) != "" {

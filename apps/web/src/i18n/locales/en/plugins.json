@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "Uses old permissions",
 				"description": "This plugin still uses the old requirePermissions permission model. It keeps working, but it can't be reinstalled or upgraded until its author publishes a version that uses requireActions."
+			},
+			"permissions": {
+				"requests": "Requests access to: {{keys}}",
+				"pending": "Needs your approval to read: {{keys}}",
+				"approve": "Approve",
+				"dialogTitle": "Allow access to sensitive data?",
+				"dialogDescription": "{{plugin}} asks to read {{keys}}. This key decrypts the secrets Paca stores, including other plugins' tokens. Allow it only if you trust the plugin's author.",
+				"confirm": "Allow",
+				"cancel": "Cancel"
 			}
 		}
 	},
@@ -46,6 +55,7 @@
 			"sidebarGeneral": "Sidebar — General",
 			"sidebarProject": "Sidebar — Project",
 			"taskDetail": "Task Detail",
+			"taskDetailTab": "Task Detail Tab",
 			"projectSettingsTab": "Project Settings Tab",
 			"customView": "Custom View",
 			"projectPage": "Project Page",

@@ -13,6 +13,7 @@ Status: implemented — migration `000093`, the API, IAM, the trash purge worker
 
 - The `files` table and the S3 `storage.Client` (presigned PUT/GET, multipart from 5 MiB) hold every upload: user uploads, task attachments, doc images and annotation screenshots.
 - `task_attachments` joins a file to a task. Storage key is `tasks/<taskId>/<fileId>/<name>`.
+- **Upload size limit: 5 GiB per file** (`attachmentdom.MaxUploadSize`), the same for the file manager, task attachments, document files and annotation screenshots. A larger declared `file_size` is refused at initiation with `413 FILE_TOO_LARGE`, before a row or a multipart upload is created. Uploads are split into 5 MiB parts, so the limit also bounds how many part URLs one request can ask for (1,024); the storage client additionally refuses anything over S3's 10,000 parts. Avatars and logos are limited to 5 MiB.
 - Doc folders (`doc_folders`) are a separate, docs-only tree and are left alone.
 - IAM is resource-based: gates in the router (`require.Project(action)`, `require.Global(action)`), actions in `iam/actions.go`, roots in `PlatformRootFor`, default roles in `bootstrap/defaultroles/policies`.
 
@@ -78,14 +79,27 @@ Storage key: `files/<project-or-general>/<fileId>/<safeName>`.
 
 ## Preview
 
-The viewer is **`@eternalheart/react-file-preview`** (MIT). One dependency covers images, video and audio, PDF (pdf.js), Word (mammoth), Excel (exceljs), PowerPoint (pptx-preview), Markdown, code and more, with a full-screen `FilePreviewModal` (zoom, keyboard, download). It is used in [`file-preview.tsx`](../../apps/web/src/components/files/file-preview.tsx).
+Most types are shown by **[file-viewer](https://github.com/flyfish-dev/file-viewer)** (`@file-viewer/*`, Apache-2.0). [`preview-kind.ts`](../../apps/web/src/components/files/preview/preview-kind.ts) decides what each file gets; [`file-preview.tsx`](../../apps/web/src/components/files/file-preview.tsx) is the full-screen dialog around it.
 
-- The viewer takes `{id, name, type, url, size}`. The presigned URL is fetched for the file being shown only (not the whole folder), through a `resolveUrl` the caller can supply. The file manager uses `download-url`; task attachments and description files use the task attachment API, so access follows the task and not `files:read`.
-- The package (about 14 MB with three.js, exceljs, video.js, pdf.js) is loaded with `React.lazy` only when a preview opens.
-- The PDF worker is served from our own origin (`pdfjs-dist` is pinned to the library's version), so PDFs work offline and under a strict CSP. pdf.js' cmaps and fonts still come from its default CDN.
+| Types | Shown by |
+|---|---|
+| Office (including 97–2003), OpenDocument, PDF, OFD, images, HEIC, TIFF, PSD, fonts, Markdown, code and text, HTML, JSON, XML, CSV, archives, email, EPUB, FB2 | file-viewer |
+| Video, audio | The browser's own player, so only codecs the browser supports |
+| Camera RAW, JPEG 2000, DXF | Converted in the browser to a picture, then shown by file-viewer. RAW shows the camera's embedded preview; DXF does not draw text entities |
+| MOBI, AZW3 | `foliate-js` parser, sanitised, in a frame that cannot run script |
+| Anything else, such as DWG or 3D models | A message offering the download |
+
+**Uploaded files are hostile input.** A preview runs in the app's origin, so nothing in a file may run script, restyle the app or make a request. `apps/e2e/tests/files/file-preview-xss.spec.ts` checks this with files built by `__fixtures__/build.mjs`. Add a case there when adding a renderer, and run it when upgrading any `@file-viewer/*` package.
+
+**Do not add `@file-viewer/preset-all`, `preset-engineering` or `renderer-cad`.** They pull in DWG engines licensed AGPL-3.0, which Paca (Apache-2.0) does not ship.
+
+- The presigned URL is fetched for the file being shown only (not the whole folder), through a `resolveUrl` the caller can supply. The file manager uses `download-url`; task attachments and description files use the task attachment API, so access follows the task and not `files:read`.
+- The viewers are loaded with `React.lazy` only when a preview opens.
+- Workers, WASM and fonts are served from our own origin, so previews work offline and under a strict CSP. `bun run assets` (part of `dev` and `build`) copies them to `public/file-viewer/`, only for the renderers we ship.
 - The object store must allow the web origin on GET (CORS), because the viewers `fetch` the presigned URL.
-- Files over 50 MiB skip the viewer and show a download prompt. Formats the library cannot render fall back to its unsupported-file view with a download button.
+- Files over 50 MiB skip the viewer and show a download prompt.
 - Office documents are rendered client-side and are approximate for complex layouts. The fallback, if that proves insufficient, is a server-side PDF conversion (Gotenberg) behind the same URL resolver; nothing else would change.
+- file-viewer requires Safari 27 or later on desktop (18.4 on iOS), Chrome 113, Edge 111 or Firefox 114.
 
 ## Web UI
 

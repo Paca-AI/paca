@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "此使用者已不存在。",
 				"forbidden": "您沒有權限刪除此使用者。",
+				"lastFullAccess": "這是最後一位擁有完整存取權限的使用者，因此無法刪除。請先將完整存取權限授予另一位使用者。",
 				"internalError": "發生錯誤，請再試一次。",
 				"generic": "發生錯誤。"
 			}
@@ -327,6 +328,14 @@
 				"label": "管理代理人",
 				"description": "建立、編輯和刪除工作區層級的 AI 代理人"
 			},
+			"conversationsRead": {
+				"label": "檢視全域聊天",
+				"description": "檢視對話頁面，以及自己在專案之外與全域代理人的聊天。專案中的對話由專案角色設定"
+			},
+			"conversationsWrite": {
+				"label": "使用全域聊天",
+				"description": "在專案之外與全域代理人聊天：發起、回覆、停止、重新命名和刪除自己的對話。另需「檢視全域聊天」權限"
+			},
 			"pluginsRead": {
 				"label": "讀取外掛",
 				"description": "檢視已安裝的外掛"
@@ -358,6 +367,22 @@
 			"initiativesWrite": {
 				"label": "管理倡議",
 				"description": "建立、編輯和刪除倡議，並為其連結工作"
+			},
+			"projectGroupsRead": {
+				"label": "查看專案群組",
+				"description": "查看所有專案群組及其成員，包括其中沒有您可開啟專案的群組。群組成員可以存取該群組的專案。"
+			},
+			"projectGroupsWrite": {
+				"label": "管理專案群組",
+				"description": "建立、重新命名和刪除專案群組。群組成員將取得該群組專案的存取權限。"
+			},
+			"projectGroupsManageMembers": {
+				"label": "管理群組成員",
+				"description": "在所有專案群組中新增和移除成員，並指派任何角色，也包括給自己。成員將取得群組專案的存取權限。還需要「查看專案群組」和「管理專案群組」權限。"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "在群組中建立專案",
+				"description": "在任何專案群組中建立專案，並將專案移至其中。群組成員將取得這些專案的存取權限。"
 			}
 		},
 		"permissionGroups": {
@@ -369,7 +394,8 @@
 			"settings": "設定",
 			"serviceAccounts": "服務帳號",
 			"git": "Git",
-			"initiatives": "倡議"
+			"initiatives": "倡議",
+			"projectGroups": "專案群組"
 		},
 		"defaultDialog": {
 			"title": "設定預設角色",
@@ -522,7 +548,8 @@
 				"invalid": "部分欄位無效。請檢查 slug、簽發者 URL、用戶端 ID 與電子郵件網域。",
 				"saveFailed": "儲存提供者失敗。請再試一次。",
 				"loadFailed": "載入 SSO 提供者失敗。",
-				"deleteFailed": "刪除提供者失敗。請再試一次。"
+				"deleteFailed": "刪除提供者失敗。請再試一次。",
+				"secretReentry": "變更發行者 URL 時請重新輸入用戶端密鑰。"
 			}
 		},
 		"nav": {
@@ -531,7 +558,8 @@
 			"branding": "品牌",
 			"sso": "單一登入",
 			"security": "登入安全性",
-			"notifications": "通知傳送"
+			"notifications": "通知傳送",
+			"oauth": "MCP OAuth 用戶端"
 		},
 		"security": {
 			"roles": {
@@ -601,6 +629,26 @@
 			"streams": "背景工作處理程序",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "檢查時間：{{time}}"
+		},
+		"oauth": {
+			"title": "OAuth 重新導向 URI",
+			"description": "MCP 用戶端註冊時，遠端 MCP OAuth 伺服器接受的重新導向 URI。回環（localhost）URI 一律允許；其他 URI 必須與下列項目完全一致。",
+			"defaultHint": "尚未儲存工作區設定，目前使用伺服器環境變數的預設值。",
+			"entryLabel": "允許的重新導向 URI",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "新增 URI",
+			"remove": "移除 URI",
+			"emptyHint": "清單為空：只有回環用戶端可以註冊。",
+			"reset": "還原伺服器預設值",
+			"resetHint": "還原會清除工作區設定，重新使用伺服器環境變數的預設值。",
+			"loading": "正在載入 OAuth 設定",
+			"errors": {
+				"saveFailed": "無法儲存重新導向 URI 允許清單。",
+				"resetFailed": "無法還原重新導向 URI 允許清單。",
+				"loadFailed": "無法載入重新導向 URI 允許清單。"
+			},
+			"save": "儲存變更",
+			"retry": "再試一次"
 		}
 	},
 	"serviceAccounts": {

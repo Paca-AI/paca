@@ -44,7 +44,23 @@ type Config struct {
 	// itself lives in agent-runner, which refuses the sandbox before
 	// submitting it.
 	DockerInSandbox bool
+	Environments    EnvironmentsConfig
 	Env             string // development | production
+}
+
+// EnvironmentsConfig bounds what a user with environments:write may ask of a
+// new static environment.
+type EnvironmentsConfig struct {
+	// AllowedImages restricts custom images (ENVIRONMENT_ALLOWED_IMAGES,
+	// comma-separated — see imageref.Allowed). Empty allows any. agent-runner
+	// reads the same variable to decide which images get pull secrets.
+	AllowedImages []string
+	// MaxCPU/MaxMemory/MaxDiskGB cap one environment's size
+	// (ENVIRONMENT_MAX_CPU, ENVIRONMENT_MAX_MEMORY, ENVIRONMENT_MAX_DISK_GB).
+	// Zero values keep environmentsvc.DefaultLimits.
+	MaxCPU    string
+	MaxMemory string
+	MaxDiskGB int
 }
 
 // OAuthConfig holds the OAuth 2.1 authorization server settings (remote MCP,
@@ -203,8 +219,9 @@ type StorageConfig struct {
 
 // PluginsConfig holds runtime settings for the plugin subsystem.
 type PluginsConfig struct {
-	// EncryptionKeyPlugins names the plugins that may read ENCRYPTION_KEY
-	// through paca.config_get (PLUGINS_ENCRYPTION_KEY_ALLOWLIST).
+	// EncryptionKeyPlugins names plugins the operator approves in advance to
+	// read ENCRYPTION_KEY (PLUGINS_ENCRYPTION_KEY_ALLOWLIST). Empty by default:
+	// an administrator approves each plugin when installing it.
 	EncryptionKeyPlugins []string
 	// Store selects where installed plugins live (PLUGINS_STORE): backend
 	// binaries, manifests, migrations, and the frontend, MCP and skills

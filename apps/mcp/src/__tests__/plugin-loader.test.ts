@@ -2,15 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PluginRegistry, resolveImportUrl } from "../plugin-loader.js";
 import type { PacaConfig } from "../types/index.js";
 
-const { mockResolve4, mockResolve6 } = vi.hoisted(() => ({
-	mockResolve4: vi.fn<() => Promise<string[]>>(),
-	mockResolve6: vi.fn<() => Promise<string[]>>(),
+const { mockFetch } = vi.hoisted(() => ({
+	mockFetch:
+		vi.fn<
+			(url: string, isBlocked?: (ip: string) => boolean) => Promise<string>
+		>(),
 }));
 
-vi.mock("node:dns/promises", () => ({
-	resolve4: (...args: unknown[]) => mockResolve4(...(args as [])),
-	resolve6: (...args: unknown[]) => mockResolve6(...(args as [])),
-}));
+vi.mock("../plugin-fetch.js", () => ({ fetchModuleSource: mockFetch }));
 
 const config: PacaConfig = {
 	apiKey: "test-key",
@@ -217,9 +216,7 @@ describe("PluginRegistry.getToolContext", () => {
 
 describe("resolveImportUrl", () => {
 	afterEach(() => {
-		vi.unstubAllGlobals();
-		mockResolve4.mockReset();
-		mockResolve6.mockReset();
+		mockFetch.mockReset();
 	});
 
 	function decodeDataUrl(dataUrl: string): string {
@@ -229,11 +226,7 @@ describe("resolveImportUrl", () => {
 	}
 
 	it("fetches an https:// entry and returns it as a data: URL (Node can't import() https)", async () => {
-		const fetchMock = vi.fn().mockResolvedValue({
-			ok: true,
-			text: async () => "export default { hello: 1 }",
-		});
-		vi.stubGlobal("fetch", fetchMock);
+		mockFetch.mockResolvedValue("export default { hello: 1 }");
 
 		// Bare *public* IP host: passes the SSRF guard without any DNS lookup.
 		const out = await resolveImportUrl(
@@ -241,46 +234,31 @@ describe("resolveImportUrl", () => {
 			"https://paca.example.com",
 		);
 
-		// redirect: "error" is required — following a redirect would skip the
-		// private-IP guard and reopen the SSRF hole.
-		expect(fetchMock).toHaveBeenCalledWith(
-			"https://8.8.8.8/plugins-mcp/x/mcp.js",
-			{
-				redirect: "error",
-			},
-		);
+		// Not the baseURL host, so the connection is made with the address guard.
+		expect(mockFetch).toHaveBeenCalledWith(
+			"https://8.8.8.8/plugins-mcp/x/mcp.js", expect.any(Function));
 		expect(decodeDataUrl(out)).toBe("export default { hello: 1 }");
 	});
 
 	it("resolves a path-only entry against baseURL, then fetches it", async () => {
-		const fetchMock = vi.fn().mockResolvedValue({
-			ok: true,
-			text: async () => "export default {}",
-		});
-		vi.stubGlobal("fetch", fetchMock);
+		mockFetch.mockResolvedValue("export default {}");
 
 		const out = await resolveImportUrl(
 			"/plugins-mcp/x/mcp.js",
 			"https://8.8.8.8",
 		);
 
-		expect(fetchMock).toHaveBeenCalledWith(
-			"https://8.8.8.8/plugins-mcp/x/mcp.js",
-			{
-				redirect: "error",
-			},
-		);
+		expect(mockFetch).toHaveBeenCalledWith(
+			"https://8.8.8.8/plugins-mcp/x/mcp.js", undefined);
 		expect(out.startsWith("data:text/javascript;base64,")).toBe(true);
 	});
 
 	it("rejects an https:// host that is a private IP (SSRF) without fetching", async () => {
-		const fetchMock = vi.fn();
-		vi.stubGlobal("fetch", fetchMock);
-
+		
 		await expect(
 			resolveImportUrl("https://10.0.0.5/mcp.js", "https://paca.example.com"),
 		).rejects.toThrow(/private\/internal IP/);
-		expect(fetchMock).not.toHaveBeenCalled();
+		expect(mockFetch).not.toHaveBeenCalled();
 	});
 
 	it("trusts the configured baseURL host over https:// even when it resolves to a private IP", async () => {
@@ -288,40 +266,31 @@ describe("resolveImportUrl", () => {
 		// resolves to 192.168.x.x. Every plugin's path-only remoteEntryUrl
 		// resolves against that same host, so rejecting it would mean no
 		// plugin tools ever load. The http:// branch already trusts this host.
-		const fetchMock = vi.fn().mockResolvedValue({
-			ok: true,
-			text: async () => "export default {}",
-		});
-		vi.stubGlobal("fetch", fetchMock);
+		mockFetch.mockResolvedValue("export default {}");
 
 		const out = await resolveImportUrl(
 			"/plugins-mcp/com.paca.bdd/mcp.js",
 			"https://paca.example.lan",
 		);
 
-		// No DNS lookup is attempted for the trusted host — the test would
-		// otherwise fail on name resolution for this non-existent name.
-		expect(fetchMock).toHaveBeenCalledWith(
+		// No address guard for the trusted host.
+		expect(mockFetch).toHaveBeenCalledWith(
 			"https://paca.example.lan/plugins-mcp/com.paca.bdd/mcp.js",
-			{ redirect: "error" },
+			undefined,
 		);
 		expect(out.startsWith("data:text/javascript;base64,")).toBe(true);
 	});
 
 	it("still applies the private-IP guard to an https:// host that is NOT the baseURL host", async () => {
-		const fetchMock = vi.fn();
-		vi.stubGlobal("fetch", fetchMock);
-
+		
 		await expect(
 			resolveImportUrl("https://192.168.1.10/mcp.js", "https://paca.example.lan"),
 		).rejects.toThrow(/private\/internal IP/);
-		expect(fetchMock).not.toHaveBeenCalled();
+		expect(mockFetch).not.toHaveBeenCalled();
 	});
 
 	it("does not trust a different port on the baseURL host (host match includes the port)", async () => {
-		const fetchMock = vi.fn();
-		vi.stubGlobal("fetch", fetchMock);
-
+		
 		// Same hostname as baseURL but another port: the private-IP guard
 		// applies again. A bare private IP makes that observable without DNS.
 		await expect(
@@ -330,53 +299,36 @@ describe("resolveImportUrl", () => {
 				"https://192.168.1.10",
 			),
 		).rejects.toThrow(/private\/internal IP/);
-		expect(fetchMock).not.toHaveBeenCalled();
+		expect(mockFetch).not.toHaveBeenCalled();
 
 		// http:// branch shares the rule: another port on the gateway host is
 		// not the configured gateway.
 		await expect(
 			resolveImportUrl("http://gateway:9000/mcp.js", "http://gateway:8080"),
 		).rejects.toThrow(/only allowed for localhost or the configured gateway host/);
-		expect(fetchMock).not.toHaveBeenCalled();
+		expect(mockFetch).not.toHaveBeenCalled();
 	});
 
 	it("matches the baseURL host with its explicit port (internal gateway over http)", async () => {
-		const fetchMock = vi.fn().mockResolvedValue({
-			ok: true,
-			text: async () => "export default {}",
-		});
-		vi.stubGlobal("fetch", fetchMock);
+		mockFetch.mockResolvedValue("export default {}");
 
 		const out = await resolveImportUrl(
 			"/plugins-mcp/com.paca.bdd/mcp.js",
 			"http://paca-gateway.paca-ns.svc:8080",
 		);
 
-		expect(fetchMock).toHaveBeenCalledWith(
+		expect(mockFetch).toHaveBeenCalledWith(
 			"http://paca-gateway.paca-ns.svc:8080/plugins-mcp/com.paca.bdd/mcp.js",
-			{ redirect: "error" },
+			undefined,
 		);
 		expect(out.startsWith("data:text/javascript;base64,")).toBe(true);
 	});
 
-	it("passes a file:// entry through unchanged (import()-able as-is)", async () => {
-		const out = await resolveImportUrl(
-			"file:///tmp/mcp.js",
-			"https://paca.example.com",
-		);
-		expect(out).toBe("file:///tmp/mcp.js");
-	});
-
-	it("throws when the fetch fails", async () => {
-		vi.stubGlobal(
-			"fetch",
-			vi
-				.fn()
-				.mockResolvedValue({ ok: false, status: 404, statusText: "Not Found" }),
-		);
+	it("refuses a file:// entry: the server must not pick local files to run", async () => {
 		await expect(
-			resolveImportUrl("https://8.8.8.8/mcp.js", "https://paca.example.com"),
-		).rejects.toThrow(/Failed to fetch plugin module.*404/);
+			resolveImportUrl("file:///tmp/mcp.js", "https://paca.example.com"),
+		).rejects.toThrow(/scheme "file" is not allowed/);
+		expect(mockFetch).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -400,13 +352,11 @@ describe("resolveImportUrl", () => {
 	])(
 		"rejects literal IPv6 private/internal https:// host (%s) without fetching",
 		async (_label, url) => {
-			const fetchMock = vi.fn();
-			vi.stubGlobal("fetch", fetchMock);
-
+			
 			await expect(
 				resolveImportUrl(url, "https://paca.example.com"),
 			).rejects.toThrow(/private\/internal IP/);
-			expect(fetchMock).not.toHaveBeenCalled();
+			expect(mockFetch).not.toHaveBeenCalled();
 		},
 	);
 
@@ -422,41 +372,11 @@ describe("resolveImportUrl", () => {
 	])(
 		"rejects non-public special-use IPv4 https:// host (%s) without fetching",
 		async (_label, url) => {
-			const fetchMock = vi.fn();
-			vi.stubGlobal("fetch", fetchMock);
-
+			
 			await expect(
 				resolveImportUrl(url, "https://paca.example.com"),
 			).rejects.toThrow(/private\/internal IP/);
-			expect(fetchMock).not.toHaveBeenCalled();
-		},
-	);
-
-	it.each([
-		"::1",
-		"::",
-		"fe80::1",
-		"fe80::1%eth0",
-		"fc00::1",
-		"::ffff:127.0.0.1",
-		"::ffff:169.254.169.254",
-		"64:ff9b::169.254.169.254",
-		"2002:a9fe:a9fe::1",
-	])(
-		"rejects an https:// hostname whose AAAA record resolves to private IPv6 %s",
-		async (resolvedIP) => {
-			const fetchMock = vi.fn();
-			vi.stubGlobal("fetch", fetchMock);
-			mockResolve4.mockRejectedValue(new Error("ENODATA"));
-			mockResolve6.mockResolvedValue([resolvedIP]);
-
-			await expect(
-				resolveImportUrl(
-					"https://evil.example.com/mcp.js",
-					"https://paca.example.com",
-				),
-			).rejects.toThrow(/resolves to private\/internal IP/);
-			expect(fetchMock).not.toHaveBeenCalled();
+			expect(mockFetch).not.toHaveBeenCalled();
 		},
 	);
 
@@ -471,49 +391,37 @@ describe("resolveImportUrl", () => {
 		["adjacent public IPv4 above 192.0.0.0/24", "https://192.0.1.1/mcp.js"],
 		["adjacent public IPv4 above 198.18.0.0/15", "https://198.20.0.1/mcp.js"],
 	])(
-		"allows public literal IP https:// host (%s) without DNS lookup",
+		"allows public literal IP https:// host (%s)",
 		async (_label, url) => {
-			const fetchMock = vi.fn().mockResolvedValue({
-				ok: true,
-				text: async () => "export default {}",
-			});
-			vi.stubGlobal("fetch", fetchMock);
+			mockFetch.mockResolvedValue("export default {}");
 
 			const out = await resolveImportUrl(url, "https://paca.example.com");
 
-			expect(fetchMock).toHaveBeenCalledTimes(1);
+			expect(mockFetch).toHaveBeenCalledTimes(1);
 			expect(out.startsWith("data:text/javascript;base64,")).toBe(true);
-			expect(mockResolve4).not.toHaveBeenCalled();
-			expect(mockResolve6).not.toHaveBeenCalled();
 		},
 	);
 
-	it("allows http:// on IPv6 loopback hosts and rejects non-loopback IPv6 http:// hosts", async () => {
-		const fetchMock = vi.fn().mockResolvedValue({
-			ok: true,
-			text: async () => "export default {}",
-		});
-		vi.stubGlobal("fetch", fetchMock);
+	it("allows http:// on IPv6 loopback hosts next to a loopback baseURL only", async () => {
+		mockFetch.mockResolvedValue("export default {}");
 
+		await resolveImportUrl("http://[::1]:5174/mcp.js", "http://localhost:8080");
 		await resolveImportUrl(
-			"http://[::1]:8080/mcp.js",
-			"https://paca.example.com",
+			"http://[::ffff:127.0.0.1]:5174/mcp.js",
+			"http://localhost:8080",
 		);
-		await resolveImportUrl(
-			"http://[::ffff:127.0.0.1]:8080/mcp.js",
-			"https://paca.example.com",
-		);
-		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(mockFetch).toHaveBeenCalledTimes(2);
 
-		await expect(
-			resolveImportUrl(
-				"http://[::ffff:169.254.169.254]/mcp.js",
-				"https://paca.example.com",
-			),
-		).rejects.toThrow(/only allowed for localhost or the configured gateway host/);
-		await expect(
-			resolveImportUrl("http://[fe80::1]/mcp.js", "https://paca.example.com"),
-		).rejects.toThrow(/only allowed for localhost or the configured gateway host/);
-		expect(fetchMock).toHaveBeenCalledTimes(2);
+		for (const [url, base] of [
+			["http://[::1]:8080/mcp.js", "https://paca.example.com"],
+			["http://localhost:5174/mcp.js", "http://gateway:8080"],
+			["http://[::ffff:169.254.169.254]/mcp.js", "http://localhost:8080"],
+			["http://[fe80::1]/mcp.js", "http://localhost:8080"],
+		]) {
+			await expect(resolveImportUrl(url, base)).rejects.toThrow(
+				/only allowed for localhost or the configured gateway host/,
+			);
+		}
+		expect(mockFetch).toHaveBeenCalledTimes(2);
 	});
 });

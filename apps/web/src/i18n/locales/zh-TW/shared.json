@@ -212,8 +212,14 @@
 				"nameInvalid": "專案名稱空白或無效。",
 				"prefixTaken": "此前綴已被其他專案使用。",
 				"prefixInvalid": "前綴必須為 1–10 個大寫英文字母或數字（例如 PACA）。",
-				"generic": "發生錯誤，請再試一次。"
-			}
+				"generic": "發生錯誤，請再試一次。",
+				"groupNotFound": "此群組已不存在，請選擇其他群組。"
+			},
+			"groupLabel": "專案群組",
+			"noGroup": "未分組",
+			"chooseGroup": "選擇群組",
+			"groupRequired": "您只能在群組中建立專案。",
+			"groupAccess": "此群組的成員將取得該專案的存取權限，並使用他們在群組中的角色。"
 		},
 		"legacyPluginsBanner": {
 			"title_one": "外掛需要更新",

@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "This agent has this trigger type switched off, so nothing was started.",
 		"configBundle": {
 			"importButton": "Import",
 			"export": "Export",
@@ -439,6 +440,7 @@
 			"generating": "Generating…",
 			"generateFailed": "Couldn't generate a token. Please try again.",
 			"tokenWarning": "Copy this now — it won't be shown again.",
+			"powershellHint": "In PowerShell on Windows, run this instead:",
 			"claudeSetupTokenHint": "Claude Code also needs its own one-time sign-in — run this before starting the bridge below, or the bridge won't have anything to authenticate with:",
 			"claudeOauthExportHint": "This only prints the token — copy it and export it so the bridge can actually use it:",
 			"localAuthExportHint": "{{provider}} also needs its own local auth before the bridge starts, or it won't have anything to authenticate with:",
@@ -532,6 +534,17 @@
 				"parallelismLimitFixedHint": "Fixed at 1 for this agent — it works in a single shared directory (an ACP agent's local checkout, or a static default environment), so only one conversation can safely run at a time.",
 				"assignedCommentTriggerLabel": "React to comments on assigned tasks",
 				"assignedCommentTriggerHint": "Off by default. When on, a comment by a person on a task this agent is assigned to starts a conversation for it, without an @-mention. Comments by agents or automations never count, and a comment that already mentions the agent triggers as usual. A comment that mentions someone else is for them, and does not start one.",
+				"triggersTitle": "Triggers",
+				"triggerTaskAssignedLabel": "Task assignment",
+				"triggerTaskAssignedHint": "On by default. When off, assigning a task to this agent (or an automation pointing it at one) does nothing.",
+				"triggerCommentMentionLabel": "Comment mention",
+				"triggerCommentMentionHint": "On by default. When off, @-mentioning this agent in a task or document comment does nothing.",
+				"triggerDescriptionWriteLabel": "Write with AI",
+				"triggerDescriptionWriteHint": "On by default. When off, asking this agent to write a task description does nothing.",
+				"triggerAutomationMessageLabel": "Automation message",
+				"triggerAutomationMessageHint": "On by default. When off, automations and Git events that message this agent directly do nothing.",
+				"triggerChatMessageLabel": "Chat message",
+				"triggerChatMessageHint": "On by default. When off, chatting with this agent starts no conversation.",
 				"assignedCommentWindowLabel": "Comment window (minutes)",
 				"assignedCommentWindowHint": "How long to collect further comments on the same task before starting the conversation, so a burst of comments becomes one turn carrying all of them. 0 starts it immediately.",
 				"environmentSection": "Environment",
@@ -580,7 +593,8 @@
 				"restrictProjectsHint": "When on, the agent can only be added to, and run in, the selected projects.",
 				"allowedProjectsSelected_one": "{{count}} project selected",
 				"allowedProjectsSelected_other": "{{count}} projects selected",
-				"loadMoreProjects": "Load more projects"
+				"loadMoreProjects": "Load more projects",
+				"apiKeyReentry": "Changing the provider or base URL sends your key somewhere else. Enter the API key again to save."
 			},
 			"mcp": {
 				"serverCount_one": "{{count}} server configured",
@@ -629,7 +643,8 @@
 					"addVariable": "Add variable",
 					"keyTaken": "This agent already has an environment variable with that key.",
 					"keyReserved": "That key is reserved for the sandbox itself. Choose another.",
-					"addFailed": "Failed to add environment variable. Please try again."
+					"addFailed": "Failed to add environment variable. Please try again.",
+					"redirectsApiKey": "This variable changes where the stored API key is sent. Set it before adding the key, or use the base URL instead."
 				}
 			},
 			"skills": {
@@ -918,6 +933,8 @@
 			"cpuLimitInvalid": "CPU must be at least 0.1 (100m).",
 			"memoryLimitInvalid": "Memory must be at least 256Mi.",
 			"diskLimitInvalid": "Disk must be a positive whole number of GB.",
+			"imageNotAllowed": "This deployment only allows approved container images.",
+			"resourceLimitExceeded": "The requested CPU, memory or disk is above the maximum this deployment allows.",
 			"nameRequired": "Give the environment a name.",
 			"createFailed": "Failed to create environment. Please try again.",
 			"cancel": "Cancel",
@@ -1599,7 +1616,8 @@
 			"saved": "Saved ✓",
 			"noPermission": "You don't have permission to edit this project.",
 			"errors": {
-				"updateFailed": "Failed to update settings. Please try again."
+				"updateFailed": "Failed to update settings. Please try again.",
+				"apiKeyReentry": "Enter the API key again to change the base URL."
 			},
 			"notConfigured": {
 				"title": "Jev isn't configured yet",
@@ -1763,7 +1781,8 @@
 			"searchAgentsPlaceholder": "Search by name or handle…",
 			"noAgentsMatch": "No agents match your search.",
 			"searchServiceAccountsPlaceholder": "Search by name or description…",
-			"noServiceAccountsMatch": "No service accounts match your search."
+			"noServiceAccountsMatch": "No service accounts match your search.",
+			"noUserAccess": "You don't have permission to see the users of this workspace, so you can't choose one here. Ask an administrator to add the member."
 		},
 		"roleChip": {
 			"changeRole": "Change role",
@@ -1775,13 +1794,17 @@
 				"roleForbidden": "You don't have permission to assign or remove one of these roles.",
 				"roleNotFound": "That role no longer exists.",
 				"changeFailed": "Failed to change role."
-			}
+			},
+			"dialogDescriptionInGroup": "Choose the roles {{name}} has directly in this project. The roles through the group stay as they are."
 		},
 		"memberRow": {
 			"removeMember": "Remove member",
 			"agentBadge": "Agent",
 			"actions": "Member actions",
-			"serviceAccountBadge": "Service account"
+			"serviceAccountBadge": "Service account",
+			"fromGroup": "Has access through the project group \"{{group}}\" and can only be removed there.",
+			"fromHiddenGroup": "Has access through the project's group and can only be removed by someone who manages that group.",
+			"openGroupMembers": "Open group members"
 		},
 		"descriptionChip": {
 			"edit": "Edit description",
@@ -1798,7 +1821,8 @@
 			"confirmSuffix": "? They will lose access immediately.",
 			"removeFailed": "Failed to remove member. Please try again.",
 			"cancel": "Cancel",
-			"remove": "Remove"
+			"remove": "Remove",
+			"fromGroup": "This member now has access through the project's group and can only be removed there."
 		},
 		"filters": {
 			"searchPlaceholder": "Search by name or username…",
@@ -1812,7 +1836,9 @@
 			"title": "No members match",
 			"description": "Try a different search or role filter.",
 			"clear": "Clear filters"
-		}
+		},
+		"groupRoles": "Through the group:",
+		"noDirectRole": "No direct role"
 	},
 	"aiChat": {
 		"chatWithAgent": "Chat with AI Agent",
@@ -2419,7 +2445,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "Ask a workspace administrator to grant you access to global chat."
 			},
 			"empty": {
 				"title": "No conversations yet",
@@ -3261,7 +3288,8 @@
 			"asRole": "as {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "renamed from “{{name}}”",
-			"member": "for {{name}}"
+			"member": "for {{name}}",
+			"viaGroup": "through the project's group"
 		},
 		"projectFields": {
 			"name": "Name",
@@ -3269,7 +3297,8 @@
 			"task_id_prefix": "Task ID prefix",
 			"is_public": "Visibility",
 			"settings": "Settings",
-			"jev_config": "Jev configuration"
+			"jev_config": "Jev configuration",
+			"project_group": "Project group"
 		},
 		"types": {
 			"sprint_created": "created sprint",
@@ -3454,5 +3483,91 @@
 		"comment": "Commenting needs a project membership. Your workspace role lets you see the project, but a workspace-wide role, including the super admin's full access, doesn't make you a member.",
 		"openTeam": "Add yourself on the Team page",
 		"askAdmin": "Ask a project admin to add you to the project."
+	},
+	"projectGroups": {
+		"title": "Projects",
+		"subtitle": "All projects you have access to",
+		"newGroup": "New group",
+		"newProject": "New project",
+		"starred": "Starred",
+		"allProjects": "All projects",
+		"noGroup": "No group",
+		"loadError": "Could not load the projects.",
+		"retry": "Retry",
+		"empty": "No projects yet",
+		"emptyHintCreate": "Create your first project to get started.",
+		"emptyHintAsk": "Projects appear here once someone adds you to them.",
+		"emptyGroup": "There is no project in this group that you can open.",
+		"emptyGroupHint": "No projects in this group yet. Create one, or move a project here from its menu.",
+		"groupActions": "Actions for group {{name}}",
+		"rename": "Rename",
+		"delete": "Delete",
+		"cancel": "Cancel",
+		"nameLabel": "Group name",
+		"namePlaceholder": "e.g. Mobile apps",
+		"createDialog": {
+			"title": "New project group",
+			"description": "Keep related projects together, for example those of one client or one product.",
+			"submit": "Create group"
+		},
+		"renameDialog": {
+			"title": "Rename project group",
+			"description": "Everyone who sees the group will see the new name.",
+			"submit": "Rename"
+		},
+		"deleteDialog": {
+			"title": "Delete project group?",
+			"description": "\"{{name}}\" will be deleted. Its projects stay and only lose the group, including any you cannot see.",
+			"submit": "Delete group"
+		},
+		"card": {
+			"star": "Star {{name}}",
+			"moreActions": "More actions for {{name}}",
+			"openTasks_one": "<n>{{count}}</n> open task",
+			"openTasks_other": "<n>{{count}}</n> open tasks"
+		},
+		"move": {
+			"label": "Move to group",
+			"failed": "Could not move the project",
+			"forbidden": "You need the right to assign every role in this project, and to create projects in the group.",
+			"notAllowed": "You can't move this project. That takes the right to edit it and to assign its roles.",
+			"confirm": {
+				"title": "Move \"{{name}}\" to \"{{group}}\"?",
+				"titleOut": "Take \"{{name}}\" out of its group?",
+				"gain": "The members of the new group get access to this project, with the roles they have in the group.",
+				"lose": "The members of the current group lose the access they have through that group.",
+				"directRoles": "Roles given directly in this project stay as they are.",
+				"submit": "Move project",
+				"submitOut": "Take out of group"
+			}
+		},
+		"members": "Members",
+		"membersPage": {
+			"subtitle": "Members of this project group have their roles in every project of the group, also in projects added later.",
+			"loadError": "Could not load the group members.",
+			"notFound": "This project group does not exist, or you cannot see it.",
+			"back": "Back to projects",
+			"noPermission": "You don't have permission to see the members of this group",
+			"emptyHint": "Add people, agents or service accounts to give them access to all projects of this group at once.",
+			"limited": "Limited",
+			"limitedHint": "This agent is only allowed in some projects of the group. It gets no access to the others through the group.",
+			"deleted": "Deleted",
+			"addDescription": "Choose who joins this group, and their roles in its projects.",
+			"noRoleAccess": "You don't have permission to see the workspace roles, so you can't choose one here. Ask an administrator for help.",
+			"roleDescription": "Choose the roles {{name}} has in the projects of this group. A member keeps at least one role.",
+			"directRoles": "Roles given directly in a project stay as they are.",
+			"agentProjects": "An agent only gets access to the projects it is allowed in.",
+			"impact": {
+				"add": "The new member gets access to every project in this group, also to those added later.",
+				"change": "The change applies to every project in this group, also to those added later.",
+				"remove": "{{name}} loses the access they have through this group to all of its projects, and gets none to projects added later.",
+				"projects_one": "The group has {{count}} project.",
+				"projects_other": "The group has {{count}} projects.",
+				"noProjects": "The group has no projects yet.",
+				"hiddenProjects": "The group may also have projects you cannot see."
+			},
+			"removeTitle": "Remove from the group?",
+			"removeDeleted": "The account of {{name}} is deleted and has no access. This takes it out of the group."
+		}
 	}
 }

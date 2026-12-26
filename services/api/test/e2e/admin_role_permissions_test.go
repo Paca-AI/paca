@@ -234,9 +234,16 @@ func TestUserRoleAssignmentIsItsOwnPrivilege(t *testing.T) {
 		}); got != http.StatusForbidden {
 			t.Errorf("create user without the default role: want 403, got %d", got)
 		}
-		// USER allows only users:read. Given that, the editor holds it without
-		// having the role.
+		// USER allows users:read and chatting with global agents. users:read
+		// alone does not cover it.
 		setPlatformRoleActions(t, env, "USER_EDITOR", "users:read", "users:write")
+		if got, _ := doJSON(t, env, client, http.MethodPost, "/api/v1/admin/users", map[string]any{
+			"username": "early", "password": "supersecret", "full_name": "Early",
+		}); got != http.StatusForbidden {
+			t.Errorf("create user without the default role's conversations actions: want 403, got %d", got)
+		}
+		// Given all of it, the editor holds USER without having the role.
+		setPlatformRoleActions(t, env, "USER_EDITOR", "users:read", "users:write", "conversations:read", "conversations:write")
 		if got, _ := doJSON(t, env, client, http.MethodPost, "/api/v1/admin/users", map[string]any{
 			"username": "plain", "password": "supersecret", "full_name": "Plain",
 		}); got != http.StatusCreated {

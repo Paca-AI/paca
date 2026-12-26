@@ -44,7 +44,7 @@ export function ImportBundleDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
+			<DialogContent flush className="gap-0 overflow-hidden sm:max-w-2xl">
 				<div className="border-b border-border/50 px-6 py-5">
 					<DialogHeader>
 						<DialogTitle>{t("agents.configBundle.import.title")}</DialogTitle>
@@ -143,7 +143,7 @@ export function ImportBundleDialog({
 					)}
 				</div>
 
-				<DialogFooter>
+				<DialogFooter className="px-6 py-4">
 					{imp.result ? (
 						<Button type="button" onClick={() => handleOpenChange(false)}>
 							{t("agents.configBundle.import.done")}

@@ -139,6 +139,16 @@ describe("agent-api", () => {
 				params: { page_size: 30, cursor: "c" },
 			});
 		});
+
+		it("asks for only the agents to chat with when told to", async () => {
+			mockGet.mockResolvedValue(
+				ok({ items: [], page_size: 30, next_cursor: null }),
+			);
+			await listChattableAgents({ chattable: true });
+			expect(mockGet).toHaveBeenCalledWith("/agents", {
+				params: { page_size: 30, chattable: "true" },
+			});
+		});
 	});
 
 	describe("listConversations", () => {

@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "Dùng quyền cũ",
 				"description": "Plugin này vẫn dùng mô hình quyền cũ requirePermissions. Plugin vẫn hoạt động, nhưng không thể cài lại hoặc nâng cấp cho đến khi tác giả phát hành phiên bản dùng requireActions."
+			},
+			"permissions": {
+				"requests": "Yêu cầu quyền truy cập: {{keys}}",
+				"pending": "Cần bạn chấp thuận để đọc: {{keys}}",
+				"approve": "Chấp thuận",
+				"dialogTitle": "Cho phép truy cập dữ liệu nhạy cảm?",
+				"dialogDescription": "{{plugin}} yêu cầu đọc {{keys}}. Khóa này giải mã các bí mật mà Paca lưu trữ, bao gồm cả token của plugin khác. Chỉ cho phép nếu bạn tin tưởng tác giả plugin.",
+				"confirm": "Cho phép",
+				"cancel": "Hủy"
 			}
 		}
 	},
@@ -46,6 +55,7 @@
 			"sidebarGeneral": "Thanh bên — Chung",
 			"sidebarProject": "Thanh bên — Dự án",
 			"taskDetail": "Chi tiết nhiệm vụ",
+			"taskDetailTab": "Tab chi tiết nhiệm vụ",
 			"projectSettingsTab": "Tab cài đặt dự án",
 			"customView": "Chế độ xem tùy chỉnh",
 			"projectPage": "Trang dự án",

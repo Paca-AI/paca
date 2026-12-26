@@ -27,6 +27,9 @@ type Plugin struct {
 	Enabled     bool
 	InstalledAt time.Time
 	UpdatedAt   time.Time
+	// GrantedConfigKeys are the restricted config keys an administrator has
+	// approved for this plugin (see PluginManifest.RestrictedConfigKeys).
+	GrantedConfigKeys []string
 }
 
 // PluginManifest is the structured content of a plugin's plugin.json file.
@@ -67,6 +70,12 @@ type PluginManifest struct {
 	CustomPermissions []CustomPermission `json:"customPermissions,omitempty"`
 }
 
+// Translations holds translations of one manifest text, keyed by locale code
+// (e.g. "hu", "pt-BR"). The web app picks the text for the user's language:
+// the exact locale, then its base language ("pt-BR" -> "pt"), then the
+// untranslated field.
+type Translations map[string]string
+
 // CustomPermission describes a permission key a plugin declares beyond the
 // host's built-in permission set. Grants for these keys live in role
 // policies (roles.policy) like any other action, so no schema change is
@@ -80,8 +89,12 @@ type CustomPermission struct {
 	Key string `json:"key"`
 	// Label is the human-readable name shown in the role editor.
 	Label string `json:"label"`
+	// Labels holds optional translations of Label.
+	Labels Translations `json:"labels,omitempty"`
 	// Description explains what the permission grants.
 	Description string `json:"description,omitempty"`
+	// Descriptions holds optional translations of Description.
+	Descriptions Translations `json:"descriptions,omitempty"`
 	// Scope determines which role editor the permission appears in:
 	// "project" (per-project roles), "global" (global roles) or "both" (an
 	// action checked inside a project and across projects). Defaults to
@@ -117,6 +130,10 @@ func ValidatePluginName(name string) error {
 }
 
 var skillNamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// KeyNamespace is the short namespace of a plugin ID, which prefixes its
+// permission keys, automation node types and event topics.
+func KeyNamespace(pluginID string) string { return pluginKeyNamespace(pluginID) }
 
 // pluginKeyNamespace derives the required custom-permission key prefix from a
 // plugin's reverse-DNS ID: its last dot-separated segment, snake_cased (e.g.
@@ -163,6 +180,9 @@ func (m PluginManifest) Validate() error {
 		return err
 	}
 	if err := m.validateRequiredPermissions(); err != nil {
+		return err
+	}
+	if err := m.validateRemoteEntries(); err != nil {
 		return err
 	}
 	if m.Skills != nil {
@@ -277,6 +297,8 @@ type AutomationNodeManifest struct {
 	Type string `json:"type"`
 	// Label is the human-readable name shown in the node palette.
 	Label string `json:"label"`
+	// Labels holds optional translations of Label.
+	Labels Translations `json:"labels,omitempty"`
 	// ConfigSchema is a JSON Schema describing the node's config shape, used
 	// by the frontend's generic config-form renderer. Plugins wanting a
 	// richer custom UI can additionally register a component at the
@@ -521,6 +543,8 @@ type NavItem struct {
 	Slug string `json:"slug"`
 	// Label is the human-readable sidebar link text.
 	Label string `json:"label"`
+	// Labels holds optional translations of Label.
+	Labels Translations `json:"labels,omitempty"`
 	// Icon is a lucide-react icon name (PascalCase), e.g. "Clock".
 	Icon string `json:"icon,omitempty"`
 	// Component is the exported React component name from the remote entry,
@@ -595,6 +619,8 @@ type ExtensionPointRegistration struct {
 	// registration as a user-facing choice (e.g. the "New view" picker for
 	// the "view" extension point). Falls back to Component when omitted.
 	Label string `json:"label,omitempty"`
+	// Labels holds optional translations of Label.
+	Labels Translations `json:"labels,omitempty"`
 	// Order is the default display order within the extension point.
 	Order int `json:"order,omitempty"`
 	// RequiredPermission is the IAM action (built-in or one from this

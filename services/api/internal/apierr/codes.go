@@ -117,6 +117,8 @@ const (
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"
 	// CodeProjectMemberAlreadyAdded indicates the user is already a member of the project.
 	CodeProjectMemberAlreadyAdded Code = "PROJECT_MEMBER_ALREADY_ADDED"
+	// CodeProjectMemberFromGroup indicates an attempt to remove a member who has access through the project's group.
+	CodeProjectMemberFromGroup Code = "PROJECT_MEMBER_FROM_GROUP"
 	// CodeProjectAgentNotInvitable indicates only global-scope agents can be
 	// invited into a project; a project-scoped agent already belongs to one.
 	CodeProjectAgentNotInvitable Code = "PROJECT_AGENT_NOT_INVITABLE"
@@ -137,6 +139,13 @@ const (
 	CodeInitiativeStatusInvalid Code = "INITIATIVE_STATUS_INVALID"
 	// CodeInitiativeDatesInvalid indicates a start date after the target date.
 	CodeInitiativeDatesInvalid Code = "INITIATIVE_DATES_INVALID"
+
+	// CodeProjectGroupNotFound indicates the requested project group does not exist.
+	CodeProjectGroupNotFound Code = "PROJECT_GROUP_NOT_FOUND"
+	// CodeProjectGroupNameInvalid indicates an empty or too long project group name.
+	CodeProjectGroupNameInvalid Code = "PROJECT_GROUP_NAME_INVALID"
+	// CodeProjectGroupHasMembers indicates an attempt to delete a project group that people are still in.
+	CodeProjectGroupHasMembers Code = "PROJECT_GROUP_HAS_MEMBERS"
 
 	// CodeTaskNotFound indicates the requested task does not exist.
 	CodeTaskNotFound Code = "TASK_NOT_FOUND"
@@ -411,6 +420,10 @@ const (
 	CodePluginNotFound Code = "PLUGIN_NOT_FOUND"
 	// CodePluginNameTaken indicates a plugin with the same reverse-DNS name is already installed.
 	CodePluginNameTaken Code = "PLUGIN_NAME_TAKEN"
+	// CodePluginPermissionApprovalRequired indicates the plugin manifest asks
+	// for a restricted config key that no administrator has approved. The
+	// details carry the keys, comma-separated, in config_keys.
+	CodePluginPermissionApprovalRequired Code = "PLUGIN_PERMISSION_APPROVAL_REQUIRED"
 	// CodePluginAlreadyUpToDate indicates the marketplace version matches the installed version.
 	CodePluginAlreadyUpToDate Code = "PLUGIN_ALREADY_UP_TO_DATE"
 	// CodePluginDowngradeNotAllowed indicates the marketplace version is older than the installed version.
@@ -504,6 +517,16 @@ const (
 	CodeAgentEnvVarKeyInvalid Code = "AGENT_ENV_VAR_KEY_INVALID"
 	// CodeAgentEnvVarKeyReserved indicates the environment variable key collides with an internal sandbox variable.
 	CodeAgentEnvVarKeyReserved Code = "AGENT_ENV_VAR_KEY_RESERVED"
+	// CodeAgentAPIKeyReentryRequired indicates a provider or base URL change without the stored API key.
+	CodeAgentAPIKeyReentryRequired Code = "AGENT_API_KEY_REENTRY_REQUIRED"
+	// CodeAgentEnvVarRedirectsAPIKey indicates a variable that would change where the stored API key is sent.
+	CodeAgentEnvVarRedirectsAPIKey Code = "AGENT_ENV_VAR_REDIRECTS_API_KEY"
+	// CodeAgentMCPSecretsReentryRequired indicates an MCP destination change without the stored values.
+	CodeAgentMCPSecretsReentryRequired Code = "AGENT_MCP_SECRETS_REENTRY_REQUIRED"
+	// CodeProjectJevAPIKeyReentryRequired indicates a Jev base URL change without the stored API key.
+	CodeProjectJevAPIKeyReentryRequired Code = "PROJECT_JEV_API_KEY_REENTRY_REQUIRED"
+	// CodeSSOClientSecretReentryRequired indicates an issuer URL change without the stored client secret.
+	CodeSSOClientSecretReentryRequired Code = "SSO_CLIENT_SECRET_REENTRY_REQUIRED"
 	// CodeAgentDefaultEnvironmentInvalid indicates default_environment_id does not
 	// resolve to a static environment in the agent's own project, or was set on a
 	// global-scope agent (which has no single project to default from).
@@ -586,6 +609,12 @@ const (
 	// CodeEnvironmentMemoryLimitInvalid indicates the requested memory_limit
 	// override is unparseable or below the minimum (256Mi).
 	CodeEnvironmentMemoryLimitInvalid Code = "ENVIRONMENT_MEMORY_LIMIT_INVALID"
+	// CodeEnvironmentResourceLimitExceeded indicates a requested CPU, memory or
+	// disk size is above the deployment's maximum.
+	CodeEnvironmentResourceLimitExceeded Code = "ENVIRONMENT_RESOURCE_LIMIT_EXCEEDED"
+	// CodeEnvironmentImageNotAllowed indicates the custom image is not in the
+	// deployment's allowed image list.
+	CodeEnvironmentImageNotAllowed Code = "ENVIRONMENT_IMAGE_NOT_ALLOWED"
 	// CodeEnvironmentFolderNotFound indicates the requested environment folder does not exist.
 	CodeEnvironmentFolderNotFound Code = "ENVIRONMENT_FOLDER_NOT_FOUND"
 	// CodeEnvironmentFolderPathTaken indicates a folder with this path already exists in this environment.
@@ -716,6 +745,8 @@ const (
 	CodeRoleIsSystem Code = "ROLE_IS_SYSTEM"
 	// CodeRoleIsDefault indicates an attempt to delete the default role.
 	CodeRoleIsDefault Code = "ROLE_IS_DEFAULT"
+	// CodeRoleUsedByProjectGroup indicates an attempt to delete a role that people hold through a project group.
+	CodeRoleUsedByProjectGroup Code = "ROLE_USED_BY_PROJECT_GROUP"
 	// CodeRoleLastAdmin indicates the change would leave no platform-wide
 	// full-access ("*" on "*") attachment.
 	CodeRoleLastAdmin Code = "ROLE_LAST_FULL_ACCESS"

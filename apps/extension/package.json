@@ -8,11 +8,13 @@
     "dev": "vite build --watch -c vite.config.content.ts",
     "build": "tsc -b && vite build -c vite.config.content.ts && vite build -c vite.config.console-hook.ts && vite build -c vite.config.background.ts && vite build -c vite.config.options.ts && node scripts/copy-manifest.mjs",
     "lint": "biome check .",
+    "test": "node --test test/*.test.mjs",
     "format": "biome format --write ."
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.12",
     "@types/chrome": "^0.1.31",
+    "playwright-core": "^1.64.1",
     "typescript": "~5.9.3",
     "vite": "^8.3.7"
   },

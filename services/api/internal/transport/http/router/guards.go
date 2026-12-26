@@ -38,20 +38,26 @@ type guards struct {
 	// roles backs the account gates: the roles a request adds and removes, and
 	// the default role.
 	roles httpmw.RoleLookup
+	// groupRoles reads the roles somebody holds in project groups.
+	groupRoles httpmw.GroupRoleLookup
 	// members resolves the reporter and assignees a task request names to principal ids.
 	members httpmw.MemberPrincipalLookup
 	// taskNumbers resolves GET /tasks/by-number/{n} to the task it names.
 	taskNumbers httpmw.TaskNumberLookup
 	// conversations resolves a conversation addressed by id alone to where it lives.
 	conversations httpmw.ConversationLookup
+	// chatSessions resolves a global chat session addressed by id alone to its agent.
+	chatSessions httpmw.ChatSessionLookup
 	// fileAreas tells which file manager nodes are in the Documentation subtree.
 	fileAreas httpmw.FileAreaLookup
+	// docTrees reads what an operation on a documentation folder reaches.
+	docTrees httpmw.DocTreeLookup
 }
 
 func newGuards(deps Deps) guards {
 	return guards{
 		iam: deps.IAM, agentEnvs: deps.AgentEnvironments, agentScopes: deps.AgentScopes,
-		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, fileAreas: deps.FileAreas,
+		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, groupRoles: deps.GroupRoles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, chatSessions: deps.ChatSessions, fileAreas: deps.FileAreas, docTrees: deps.DocTrees,
 	}
 }
 
@@ -81,11 +87,14 @@ const (
 	resView         = "project/{projectId}/view/{viewId}"
 	resWorkflow     = "project/{projectId}/workflow/{automationId}"
 	resConversation = "project/{projectId}/conversation/{conversationId}"
-	// resConversationByID: the agent API addresses a conversation by id alone,
-	// so its project (or, for a global chat, its agent) comes from the
-	// conversation itself.
+	// resConversationByID: the agent API and the global chat routes address a
+	// conversation by id alone, so its project (or, for a global chat, its
+	// agent) comes from the conversation itself.
 	resConversationByID = "project/{its project}/conversation/{conversationId}, or agent/{its agent} for a global chat"
-	resAnnotation       = "project/{projectId}/annotation/{annotationId}"
+	// resGlobalChatSession: a message to a global chat session names the
+	// session only, so its agent comes from the session itself.
+	resGlobalChatSession = "agent/{its agent} of the global chat session {sessionId}"
+	resAnnotation        = "project/{projectId}/annotation/{annotationId}"
 
 	// Request-attribute gates (see TaskCreate/TaskChange/DocCreate/DocChange):
 	// they authorize the attribute values a request body sets.
@@ -98,6 +107,9 @@ const (
 	// resFileDocsArea: a file manager request that touches the Documentation
 	// subtree also needs the docs action on the project.
 	resFileDocsArea = "project/{projectId} (docs action) when the node the request names is in Documentation"
+	// resDocTree: an operation on a documentation folder (or a document a
+	// folder operation could reach) is authorized on everything in it.
+	resDocTree = "every document and folder in the documentation node the request acts on"
 	// resViewReorderItems: a view reorder names its views in the body, and
 	// each one is authorized individually.
 	resViewReorderItems = "views named in view_ids of a view reorder"
@@ -132,6 +144,10 @@ const (
 	resGlobalAgent           = "agent/{agentId}"
 	resServiceAccount        = "service_account/{serviceAccountId}"
 	resInitiative            = "initiative/{initiativeId}"
+	resProjectGroup          = "project_group/{groupId}"
+	// Where a project is put (see ProjectCreate and ProjectMove).
+	resProjectCreate = "project_group/{project_group_id of the body}, or project when it names none"
+	resProjectMove   = "every role inside project/{projectId}, and project_group/{project_group_id of the body}"
 	// resControl names the control gate (see Control).
 	resControl     = "every role the account in the URL holds"
 	resDefaultRole = "the default role"
@@ -140,6 +156,7 @@ const (
 	// is authorized on the resource of each role the request adds or removes.
 	resAssignRoles        = "roles:assign on role/{roleId} for each role the request adds or removes"
 	resAssignProjectRoles = "roles:assign on project/{projectId}/role/{roleId} for each role the request adds or removes"
+	resAssignGroupRoles   = "roles:assign on project_group/{groupId}/role/{roleId} for each role the request adds or removes"
 )
 
 // Global requires permissions held at platform level: the admin surface
@@ -269,6 +286,13 @@ func (g guards) FileDocs(action iam.Action, targets ...httpmw.FileTarget) func(h
 	return markGate(resFileDocsArea, httpmw.RequireFileDocsArea(g.iam, g.fileAreas, action, "projectId", targets...))
 }
 
+// DocTree authorizes op on the documentation folder or document the URL
+// parameter names, and on everything in it (see RequireDocTree). Declare it
+// after the route's action gate.
+func (g guards) DocTree(op httpmw.DocTreeOp, nodeParam string) func(http.Handler) http.Handler {
+	return markGate(resDocTree, httpmw.RequireDocTree(g.iam, g.docTrees, op, "projectId", nodeParam))
+}
+
 // DocChange authorizes an update of one document: moving it to another folder
 // needs the document allowed both where it is and where it goes.
 func (g guards) DocChange() func(http.Handler) http.Handler {
@@ -277,10 +301,19 @@ func (g guards) DocChange() func(http.Handler) http.Handler {
 }
 
 // ConversationByID requires the actions on the conversation the URL names by
-// id alone (the agent API): the conversation is looked up to find its project,
-// then authorized as project/<P>/conversation/<C> like the human routes.
+// id alone (the agent API and global chat): the conversation is looked up to
+// find where it lives, then authorized as project/<P>/conversation/<C> like the
+// project routes, or as agent/<A> for a global chat. A missing one is checked on
+// agent/*, so a caller who holds the actions there gets the handler's 404.
 func (g guards) ConversationByID(idParam string, actions ...iam.Action) func(http.Handler) http.Handler {
 	return markGate(resConversationByID, g.actions(httpmw.ConversationResource(g.conversations, idParam), actions))
+}
+
+// GlobalChatSession requires the actions on the agent of the global chat session
+// the URL names by id alone. A missing session, or a project's, is checked on
+// agent/*, so a caller who holds the actions there gets the handler's 404.
+func (g guards) GlobalChatSession(idParam string, actions ...iam.Action) func(http.Handler) http.Handler {
+	return markGate(resGlobalChatSession, g.actions(httpmw.GlobalChatSessionResource(g.chatSessions, idParam), actions))
 }
 
 // TaskByNumber is ProjectEntity for the route that addresses a task by its
@@ -367,6 +400,34 @@ func (g guards) Initiative(actions ...iam.Action) func(http.Handler) http.Handle
 	return g.PlatformEntity("initiative", "initiativeId", resInitiative, actions...)
 }
 
+// ProjectGroup requires every action on one project group
+// ("project_group/{groupId}").
+func (g guards) ProjectGroup(actions ...iam.Action) func(http.Handler) http.Handler {
+	return g.PlatformEntity("project_group", "groupId", resProjectGroup, actions...)
+}
+
+// ProjectCreate gates creating a project: projects:create on the group the body
+// puts it into, or on the project collection when it names none. The right to
+// create on "project" alone does not reach into a group.
+func (g guards) ProjectCreate() func(http.Handler) http.Handler {
+	return markGate(resProjectCreate, httpmw.RequireAction(g.iam, iam.ActionProjectsCreate, httpmw.BodyProjectGroup("project")))
+}
+
+// ProjectMove gates putting a project into a group or taking it out. The caller
+// must be able to assign every role inside the project, and a target group also
+// needs projects:create on it. Declare it after the route's projects:write gate.
+//
+// A move hands the project to everybody in the group, now and later. Somebody who
+// may only edit the project could otherwise move it into a group they lead and
+// give themselves any role in it.
+func (g guards) ProjectMove() func(http.Handler) http.Handler {
+	everyRole := httpmw.RequireAssignEveryRole(g.iam, "projectId")
+	target := httpmw.RequireAction(g.iam, iam.ActionProjectsCreate, httpmw.BodyProjectGroup(""))
+	return markGate(resProjectMove, func(next http.Handler) http.Handler {
+		return everyRole(target(next))
+	})
+}
+
 // ProjectRoleCollection requires the actions on every role owned by the
 // project: "project/{projectId}/role/*" (list and create).
 func (g guards) ProjectRoleCollection(actions ...iam.Action) func(http.Handler) http.Handler {
@@ -399,16 +460,16 @@ func (g guards) ServiceAccount(actions ...iam.Action) func(http.Handler) http.Ha
 
 // Control gates whatever would let the caller act as the account: resetting its
 // password, minting a key or token for it, changing what it runs or sends data
-// to. Every role it holds, in any project, must be one the caller holds or may
-// assign (iam.Authorizer.Controls). Declare it after the route's action gate.
+// to. Every role it holds, in any project or project group, must be one the
+// caller holds or may assign (iam.Authorizer.Controls). Declare it after the route's action gate.
 func (g guards) Control(idParam string) func(http.Handler) http.Handler {
-	return markGate(resControl, httpmw.RequireControl(g.iam, idParam))
+	return markGate(resControl, httpmw.RequireControl(g.iam, g.groupRoles, idParam))
 }
 
 // ControlForEmail is Control for a profile update, only when it sends an email,
 // which single sign-on can link accounts by. A rename needs no control.
 func (g guards) ControlForEmail(idParam string) func(http.Handler) http.Handler {
-	return markGate(resControl, httpmw.RequireControlForEmail(g.iam, idParam))
+	return markGate(resControl, httpmw.RequireControlForEmail(g.iam, g.groupRoles, idParam))
 }
 
 // AssignRoles gates replacing an account's platform-wide roles: roles:assign on
@@ -431,6 +492,15 @@ func (g guards) GrantDefaultRole() func(http.Handler) http.Handler {
 // removed from the member, whoever owns the role.
 func (g guards) AssignMemberRoles() func(http.Handler) http.Handler {
 	return markGate(resAssignProjectRoles, httpmw.RequireAssignRoles(g.iam, httpmw.MemberRolesTarget(g.roles, "projectId", "memberId")))
+}
+
+// AssignGroupMemberRoles is the assignment gate of
+// PUT /project-groups/{groupId}/members/{accountId}: roles:assign on
+// "project_group/{groupId}/role/{roleId}" for each role added or removed. Roles
+// held inside a project of the group give no right here. Declare it after
+// ProjectGroup.
+func (g guards) AssignGroupMemberRoles() func(http.Handler) http.Handler {
+	return markGate(resAssignGroupRoles, httpmw.RequireAssignRoles(g.iam, httpmw.GroupMemberRolesTarget(g.groupRoles, "groupId", "accountId")))
 }
 
 // AssignNewProjectPrincipalRoles is the assignment gate of the routes that

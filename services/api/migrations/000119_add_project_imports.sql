@@ -1,4 +1,4 @@
--- 000114_add_project_imports.sql
+-- 000119_add_project_imports.sql
 -- Imports from other tools, Jira Cloud first. An import always creates a new
 -- project and fills it in batches from a worker; project_import_items maps
 -- each thing read from the source to what was written for it, so a batch can
@@ -58,13 +58,21 @@ CREATE INDEX IF NOT EXISTS idx_project_import_items_pending
 
 -- projects:import is new. Roles that list projects:create by name get it, so
 -- whoever could create a project before can import one; "*" and
--- "projects:*" already cover it.
+-- "projects:*" already cover it. Statements about project groups only are left
+-- as they are: an import creates its project outside any group.
 UPDATE roles r
    SET policy = jsonb_set(r.policy, '{statements}', (
         SELECT jsonb_agg(
             CASE WHEN jsonb_typeof(s->'actions') = 'array'
                       AND (s->'actions') ? 'projects:create'
-                      AND NOT (s->'actions') ? 'projects:import' THEN
+                      AND NOT (s->'actions') ? 'projects:import'
+                      AND NOT (jsonb_typeof(s->'resources') = 'array'
+                               AND s->'resources' <> '[]'::jsonb
+                               AND NOT EXISTS (
+                                    SELECT 1 FROM jsonb_array_elements_text(
+                                        CASE WHEN jsonb_typeof(s->'resources') = 'array'
+                                             THEN s->'resources' ELSE '[]'::jsonb END) AS res
+                                     WHERE res <> 'project_group' AND NOT starts_with(res, 'project_group/'))) THEN
                 jsonb_set(s, '{actions}', (s->'actions') || '["projects:import"]'::jsonb)
             ELSE s END ORDER BY ord)
           FROM jsonb_array_elements(r.policy->'statements') WITH ORDINALITY AS t(s, ord)))

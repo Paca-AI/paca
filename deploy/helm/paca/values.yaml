@@ -265,7 +265,8 @@ api:
   cookieSecure: true
   # Requests per minute one client IP may make to each login / password-set
   # / SSO endpoint (token refresh gets 3x). 0 disables the limit. The client
-  # IP is the rightmost X-Forwarded-For entry, which the gateway sets.
+  # IP is the rightmost X-Forwarded-For entry, which the gateway sets (behind
+  # an ingress or load balancer, set gateway.trustedProxies too).
   authRateLimitPerMinute: 20
   # Reverse proxies in front of the API appending to X-Forwarded-For (0 = none).
   # Drives the client address used by IP allow-lists and rate limits.
@@ -302,9 +303,8 @@ api:
     # (100.64.0.0/10, e.g. Tailscale). Off by default because some cloud
     # metadata endpoints also live in this range.
     fetchAllowCGNAT: false
-    # Comma-separated plugin names that may read ENCRYPTION_KEY. Empty keeps
-    # the built-in list (the official GitHub, GitLab, SMTP and webhook
-    # plugins); a value replaces it.
+    # Comma-separated plugin names approved in advance to read ENCRYPTION_KEY.
+    # Empty by default: an administrator approves each plugin when installing it.
     encryptionKeyAllowlist: ""
     persistence:
       enabled: true
@@ -401,6 +401,10 @@ realtime:
   # ${CORS_ORIGINS:-${PUBLIC_URL:-http://localhost}}; a bare "*" is never
   # produced since a wildcard origin plus Socket.IO's credentialed CORS is
   # rejected by browsers anyway).
+  #
+  # The session cookie is accepted on the WebSocket only from the host the
+  # request was sent to and from these origins: list the public one here if an
+  # ingress rewrites the Host header ("*" is not accepted).
   corsOrigins: ""
 
 # ---------------------------------------------------------------------------
@@ -455,6 +459,33 @@ agentRunner:
     # docker toggles. Read by both agent-runner and api, which report it on
     # GET /environments/config.
     dockerInSandbox: true
+    # NetworkPolicies that isolate sandboxes. They take effect only if the
+    # cluster's CNI enforces NetworkPolicy, and use `endPort` and the
+    # `kubernetes.io/metadata.name` namespace label (Kubernetes 1.25+).
+    #
+    # On every sandbox Pod: ingress to 2375 (the DinD sidecar's unauthenticated
+    # Engine API) is denied, and egress is limited to DNS, Pods, and addresses
+    # outside blockedCIDRs.
+    # On postgres, valkey, rustfs and agent-runner: ingress from sandbox Pods
+    # is denied. So is ingress from anything that is not a Pod (a node, or a
+    # hostNetwork ingress controller in front of RustFS).
+    networkPolicy:
+      enabled: true
+      # Set false to leave the data stores and agent-runner reachable from any
+      # Pod, sandboxes included.
+      protectControlPlane: true
+      # Destinations outside the cluster that sandboxes may not reach, IPv4 or
+      # IPv6. The default is the cloud instance metadata endpoints, which hand
+      # out the node's credentials. Add the address ranges of an external
+      # database or cache (Amazon RDS, ElastiCache, ...), which the policies
+      # above know nothing about. Port 53 stays open to every address.
+      blockedCIDRs:
+        - 169.254.169.254/32
+        - 169.254.170.2/32
+        - 169.254.170.23/32
+        - 100.100.100.200/32
+        - fd00:ec2::254/128
+        - fd00:ec2::23/128
     image:
       repository: ghcr.io/paca-ai/paca-agent-server-goose
       tag: "latest"
@@ -491,8 +522,10 @@ agentRunner:
     # node provisioning. Separate from agent-server HTTP readiness.
     podReadyTimeout: "5m"
     # Secrets (already present in `namespace` above, type
-    # kubernetes.io/dockerconfigjson) to attach to every sandbox Pod —
-    # needed when sandbox.image is pulled from a private registry.
+    # kubernetes.io/dockerconfigjson) — needed when sandbox.image is pulled
+    # from a private registry. Attached to conversation sandboxes and to
+    # environments running sandbox.image or an image listed in
+    # environments.allowedImages, never to any other custom image.
     imagePullSecrets: []
     # Static environments (named, long-lived sandboxes a user explicitly
     # creates — see docs/ai-agent/environment-management.md) provision
@@ -505,6 +538,18 @@ agentRunner:
       # default, or you want environments on a specific class (e.g. a
       # faster/cheaper tier than whatever's marked default).
       storageClassName: ""
+      # Custom images a user with environments:write may choose, e.g.
+      # ["ghcr.io/my-org/*", "python:3.12"]. A pattern is a repository path
+      # ending in /* (anything below it), a repository (any tag or digest),
+      # or one exact reference. Empty allows any image. Listed images also
+      # get imagePullSecrets; sandbox.image needs no entry.
+      allowedImages: []
+      # Largest environment that can be created. Requests equal limits, so an
+      # environment reserves this much of a node. Empty keeps the defaults:
+      # 8 CPU, 16Gi memory, 100 GB disk.
+      maxCpu: ""
+      maxMemory: ""
+      maxDiskGb: ""
     # NOTE — DockerEnabled agents
     # (agents.docker_enabled in the database) get a privileged
     # `docker:dind` sidecar added to their own sandbox Pod at runtime, one
@@ -596,6 +641,13 @@ gateway:
   # Ingress. Does not change publicUrl or api.cookieSecure. Ignored (HTTP is
   # used) when ingress.enabled is true.
   autoHttps: true
+  # IPs/CIDRs of the proxies in front of the gateway (ingress controller,
+  # load balancer, mesh), space-separated. Set it whenever there is one:
+  # otherwise every user appears to come from that proxy and all share one
+  # sign-in rate limit. For an Ingress this is usually the controller's Pod
+  # CIDR. List only proxies: any address listed here can claim to be any
+  # client. api.trustedProxyHops stays 1.
+  trustedProxies: ""
 
 # ---------------------------------------------------------------------------
 # SSH access / Port forwarding host display — see agentRunner.sshBastion/

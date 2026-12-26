@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "Usa permisos antiguos",
 				"description": "Este plugin todavía usa el modelo de permisos antiguo requirePermissions. Sigue funcionando, pero no se puede reinstalar ni actualizar hasta que su autor publique una versión que use requireActions."
+			},
+			"permissions": {
+				"requests": "Solicita acceso a: {{keys}}",
+				"pending": "Necesita tu aprobación para leer: {{keys}}",
+				"approve": "Aprobar",
+				"dialogTitle": "¿Permitir el acceso a datos sensibles?",
+				"dialogDescription": "{{plugin}} solicita leer {{keys}}. Esta clave descifra los secretos que Paca almacena, incluidos los tokens de otros plugins. Permítelo solo si confías en el autor del plugin.",
+				"confirm": "Permitir",
+				"cancel": "Cancelar"
 			}
 		}
 	},
@@ -46,6 +55,7 @@
 			"sidebarGeneral": "Barra lateral — General",
 			"sidebarProject": "Barra lateral — Proyecto",
 			"taskDetail": "Detalle de tarea",
+			"taskDetailTab": "Pestaña de detalle de tarea",
 			"projectSettingsTab": "Pestaña de configuración del proyecto",
 			"customView": "Vista personalizada",
 			"projectPage": "Página del Proyecto",

@@ -38,7 +38,7 @@ All paths are under `/api/v1`. Every route needs an access token with a fresh pa
 - A role with a `project_id` (created on `/projects/:projectId/roles`) may only name resources inside its own project: `project/<projectId>` or `project/<projectId>/...`. `POST /projects/:projectId/roles`, `PUT /projects/:projectId/roles/:roleId` and `POST /projects/:projectId/roles/validate` reject anything else (`*`, `project/*`, another project, `user/*`) with `422 ROLE_POLICY_INVALID` and an issue at `statements[i].resources[j]`. A platform role (`/admin/roles`) may name any resource, including specific projects (`project/<id>/*`) or all of them (`project/*`).
 - A **project-role template** (no `project_id`, and *every* policy resource has a wildcard project segment, such as `project/*` or `project/*/task/*`) can only be attached per project. Attaching it platform-wide or making it the default is refused with `ROLE_NOT_ATTACHABLE`. A platform role that names specific projects is not a template and can be attached platform-wide; it reaches exactly those projects.
 - `is_default` marks the one platform role every new user and new global agent starts with.
-- `attachment_count` is the number of attachments of the role (all scopes in platform listings; inside the project in project listings).
+- `attachment_count` is the number of attachments of the role (all scopes in platform listings; inside the project in project listings). Accounts that hold the role through a project group count too.
 
 Request body for create and update (`name` is trimmed, 1 to 100 characters; `description` optional):
 
@@ -54,10 +54,10 @@ Request body for create and update (`name` is trimmed, 1 to 100 characters; `des
 | `POST` | `/admin/roles` | `roles:write` | Create a platform role. `201` with the role. |
 | `GET` | `/admin/roles/:roleId` | `roles:read` on the role | Get a role. |
 | `PUT` | `/admin/roles/:roleId` | `roles:write` on the role | Replace name, description and policy. |
-| `DELETE` | `/admin/roles/:roleId` | `roles:write` on the role | Delete a role; its attachments are removed with it. `204`. |
+| `DELETE` | `/admin/roles/:roleId` | `roles:write` on the role | Delete a role; its attachments are removed with it. `204`, or `409 ROLE_USED_BY_PROJECT_GROUP` while a member of a project group holds it. |
 | `PUT` | `/admin/roles/:roleId/default` | `roles:write` on the role | Make the role the default for new accounts. Returns the role. |
 
-`roles:write` is root-equivalent. Saving a role (create, update, make it the default) needs **only** `roles:write` on the role's scope: what the policy grants is not compared with what the caller holds, so there is no escalation guard on these routes. Updating or deleting a role cannot remove the last platform-wide full-access (`*` on `*`) assignment.
+`roles:write` is root-equivalent. Saving a role (create, update, make it the default) needs **only** `roles:write` on the role's scope: what the policy grants is not compared with what the caller holds, so there is no escalation guard on these routes. Limiting it to one platform role does not contain it, since that role can be rewritten to grant everything; on a project's roles it is bounded to the project. Updating or deleting a role cannot remove the last platform-wide full-access (`*` on `*`) assignment.
 
 ## Project roles
 
@@ -151,17 +151,18 @@ Attachments are managed as **replace-sets**: `PUT` sends the complete list of ro
 | `PUT` | `/admin/users/:userId/roles` | `roles:assign` on `role/:roleId` for each role added or removed | Replace the user's platform-wide roles. |
 | `GET` | `/admin/agents/:agentId/roles` | `roles:read` + `agents:read` | A global agent's platform-wide roles. |
 | `PUT` | `/admin/agents/:agentId/roles` | `agents:write` on the agent + `roles:assign` on `role/:roleId` for each role added or removed | Replace a global agent's roles. |
-| `GET` | `/projects/:projectId/members/:memberId/roles` | `project.members:read` | The roles a member (human or agent) holds in the project. |
+| `GET` | `/projects/:projectId/members/:memberId/roles` | `project.members:read` | The roles given to a member (human or agent) in the project. |
 | `PUT` | `/projects/:projectId/members/:memberId/roles` | `roles:assign` on `project/:projectId/role/:roleId` for each role added or removed (`project.members:write` is not needed) | Replace the member's roles in the project. |
+| `PUT` | `/project-groups/:groupId/members/:accountId` | `project_groups:read` and `project_groups:write` on the group + `roles:assign` on `project_group/:groupId/role/:roleId` for each role added or removed | Replace the roles of a member in a [project group](http-design.md#project-groups). Answers with the member; `204` when an empty list removes them. |
 
 Rules:
 
 - The ids must name existing roles that can be attached in that scope: a platform role anywhere (except a project-role template, whose resources all have a wildcard project segment and which is attachable only on the project routes), a project-owned role only inside its project. Otherwise `422 ROLE_NOT_ATTACHABLE`. This also applies to `PUT /admin/roles/:roleId/default` and `POST /admin/users`. Duplicates are ignored.
-- Assignment works like AWS IAM `iam:PassRole`. `roles:assign` is authorized on the resource of **each role the request adds or removes** (the symmetric difference of the roles held now and `role_ids`; unchanged roles need nothing, and an empty `role_ids` needs it for each role removed): `role/:roleId` on the platform routes, `project/:projectId/role/:roleId` on project routes, for every role whoever owns it. `403 FORBIDDEN` when one is not allowed. The caller does **not** need to hold the permissions of the roles, and `roles:assign` on `*` is root-equivalent: scope it with resources (for example `project/:projectId/role/:editorId`). Unknown ids are checked the same way and then answered with `422`. There is no endpoint that lists the roles a caller may assign.
+- Assignment works like AWS IAM `iam:PassRole`. `roles:assign` is authorized on the resource of **each role the request adds or removes** (the symmetric difference of the roles held now and `role_ids`; unchanged roles need nothing, and an empty `role_ids` needs it for each role removed): `role/:roleId` on the platform routes, `project/:projectId/role/:roleId` on project routes, for every role whoever owns it, and `project_group/:groupId/role/:roleId` for the members of a project group. `403 FORBIDDEN` when one is not allowed. The caller does **not** need to hold the permissions of the roles, and `roles:assign` on `*` is root-equivalent: scope it with resources (for example `project/:projectId/role/:editorId`). Unknown ids are checked the same way and then answered with `422`. There is no endpoint that lists the roles a caller may assign.
 - A replace that would leave no platform-wide full-access attachment answers `409 ROLE_LAST_FULL_ACCESS`.
-- An empty `role_ids` is accepted on these routes and detaches everything in that scope; a member with no roles sees nothing in the project.
+- An empty `role_ids` is accepted on these routes and detaches everything in that scope; a member with no roles, here or through the project's group, sees nothing in the project. The routes of a project change only the roles given there.
 - Other routes set roles at creation: `POST /projects/:projectId/members` and `POST /projects/:projectId/agents` require `role_ids` (at least one, else `400 ROLE_REQUIRED`) and need `roles:assign` on `project/:projectId/role/:roleId` for each role in `role_ids` (next to their own gate); `POST /admin/users` and `POST /admin/agents` take no role and attach the default role (`409 ROLE_NO_DEFAULT` for a user when none is set). `PATCH /admin/users/:userId` and the agent create/update bodies do not accept roles.
-- Responses that describe a principal carry the attached roles as `roles: [{ "id": "...", "name": "..." }]` (users: platform-wide roles; project members: roles in that project; global agents: platform-wide roles).
+- Responses that describe a principal carry the attached roles as `roles: [{ "id": "...", "name": "..." }]` (users: platform-wide roles; project members: roles given in that project, with those through its group in `group_roles`; global agents: platform-wide roles).
 
 ## My permissions
 
@@ -170,6 +171,7 @@ These report the caller's effective IAM actions so the UI can show or hide featu
 | Method | Path | Auth | Returns |
 |---|---|---|---|
 | `GET` | `/users/me/global-permissions` | any authenticated user | The caller's platform-level actions. |
+| `GET` | `/project-groups` | any authenticated caller | The visible project groups, each with the caller's `actions` on it. |
 | `GET` | `/projects/:projectId/members/me/permissions` | any authenticated caller | The caller's effective actions in the project, and `member`: whether the caller is a member of it. |
 | `POST` | `/projects/:projectId/members/me/permissions/check` | any authenticated caller | Whether the caller may perform each `{action, resource}` pair (resources inside the project); `{"allowed": [...]}`. Used by realtime to authorize each event. |
 | `GET` | `/agents/me/global-permissions` | the agent's own API key | The calling agent's own platform-level actions. |
@@ -190,6 +192,7 @@ Inside a project an action is listed when it is allowed on the project, or *poss
 | `ROLE_POLICY_INVALID` | 422 | The policy is not valid. The response carries `issues: [{ "path", "message" }]`. On a project role this includes a resource outside the project (issue at `statements[i].resources[j]`). |
 | `ROLE_IS_SYSTEM` | 409 | System roles cannot be deleted (they can be edited). |
 | `ROLE_IS_DEFAULT` | 409 | The default role cannot be deleted; make another role the default first. |
+| `ROLE_USED_BY_PROJECT_GROUP` | 409 | A member of a project group holds the role. Take it away there first. |
 | `ROLE_LAST_FULL_ACCESS` | 409 | The change would leave no platform-wide `*` on `*` assignment. |
 | `ROLE_NOT_ATTACHABLE` | 422 | A role id is unknown or cannot be attached in this scope, including a project-role template (all resources have a wildcard project segment) attached platform-wide or made the default. |
 | `ROLE_NO_DEFAULT` | 409 | No role is the default, so a new account has none to start with. |

@@ -266,6 +266,12 @@ func TestScopeColumnsCoverTheSchema(t *testing.T) {
 			t.Errorf("attribute %s has no SQL mapping for kind %s", def.Key, def.ResourceKind)
 		}
 	}
+	// Queries over rows that name an agent express the same attributes.
+	for key := range agentScopeColumns {
+		if _, ok := agentScopeColumnsOf("x")[key]; !ok {
+			t.Errorf("agentScopeColumnsOf has no SQL mapping for %s", key)
+		}
+	}
 }
 
 func TestScopedViewWorkflowConversationLists(t *testing.T) {

@@ -65,6 +65,8 @@ Migration `000042_add_environments.sql` adds four tables plus a couple of column
 
 `image` is nullable and defaults to the platform's pinned agent-server image (`config.AgentServerImage`, the same one ephemeral conversation sandboxes already use) — a static environment is meant to be a drop-in replacement for the ephemeral sandbox an agent would otherwise get, so it needs the same Goose/ACP runtime by default, not a bespoke one. Advanced users can override `image` at creation time (e.g. to pre-bake extra tooling into a custom image), but this is an opt-in escape hatch, not something the create flow requires filling in.
 
+The creator of an environment picks its image and size and then has a shell in it, so the operator bounds both: `ENVIRONMENT_ALLOWED_IMAGES` restricts custom images (empty allows any) and `ENVIRONMENT_MAX_CPU` / `_MEMORY` / `_DISK_GB` cap the size (defaults 8 CPU, 16Gi, 100 GB). `services/api` enforces them at creation; existing environments are not re-checked. On Kubernetes, `SANDBOX_IMAGE_PULL_SECRETS` are attached only to the default image and to images in the allowed list, so a custom image from a private registry must be listed there. See [`deploy/README.md`](../../deploy/README.md).
+
 `secret_key_encrypted` is worth calling out: an ephemeral conversation's sandbox gets a fresh random secret key on every `Start` (`sandbox.RandomHex(32)`) because it never survives a restart anyway. An environment's `goose serve` process must accept the *same* key across a stop/start cycle so a resumed session doesn't need re-provisioning — generated once at creation, encrypted with the same `secret.Encryptor` already used for `agents.llm_api_key_secret`.
 
 **`environment_folders`** — id, `environment_id` (FK, cascade), `name`, `path` (absolute path inside the container), `repo_plugin_id`, `repo_clone_url`, `default_branch`, `created_by`, timestamps; unique on `(environment_id, path)`. This is what the folder-picker at chat-start reads, and what lets one environment host multiple repos.
@@ -126,7 +128,7 @@ A `Job` (`BackoffLimit: 0`, run-to-completion) is the wrong primitive for someth
 
 ### Hardening
 
-Root stays the default — a blanket non-root flip would regress today's mid-task `apt-get install` capability, which matters even more for multi-hour/multi-day environments — but it doesn't stay unhardened: `CapDrop: ["ALL"]` with a narrow add-back (`CHOWN`, `SETUID`, `SETGID`, `DAC_OVERRIDE`, `FOWNER`) on both backends, plus a PID limit as a cheap fork-bomb bound. Seccomp/AppArmor profiles and network-egress restriction are explicitly deferred past Phase 1 — a profile that still permits `apt`/`npm`/`pip` while blocking real danger is its own project, not something to improvise here.
+Root stays the default — a blanket non-root flip would regress today's mid-task `apt-get install` capability, which matters even more for multi-hour/multi-day environments — but it doesn't stay unhardened: `CapDrop: ["ALL"]` with a narrow add-back (`CHOWN`, `SETUID`, `SETGID`, `DAC_OVERRIDE`, `FOWNER`) on both backends, plus a PID limit as a cheap fork-bomb bound. Sandboxes are kept off the control plane's network (see [What agent sandboxes can reach](../../deploy/README.md#what-agent-sandboxes-can-reach)). Seccomp/AppArmor profiles and general network-egress restriction are explicitly deferred past Phase 1 — a profile that still permits `apt`/`npm`/`pip` while blocking real danger is its own project, not something to improvise here.
 
 ### Folders
 

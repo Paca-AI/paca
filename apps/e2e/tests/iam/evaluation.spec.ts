@@ -471,9 +471,14 @@ test.describe("An agent is judged by its own roles", () => {
 			policyOf(allow(["plugins:read"], ["plugin", "plugin/*"])),
 		);
 
-		// A new global agent starts with the default role (users:read).
+		// A new global agent starts with the default role (users:read and global
+		// chat).
 		await asAgent(playwright, key, async (api) => {
-			expect(await agentGlobalActions(api)).toEqual(["users:read"]);
+			expect(await agentGlobalActions(api)).toEqual([
+				"conversations:read",
+				"conversations:write",
+				"users:read",
+			]);
 			expect((await api.get(`${API_URL}/admin/users`)).status()).toBe(200);
 			expect((await api.get(`${API_URL}/admin/roles`)).status()).toBe(403);
 		});

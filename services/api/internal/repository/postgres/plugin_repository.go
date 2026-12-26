@@ -25,6 +25,8 @@ type pluginModel struct {
 	Enabled     bool            `db:"enabled"`
 	InstalledAt time.Time       `db:"installed_at"`
 	UpdatedAt   time.Time       `db:"updated_at"`
+
+	GrantedConfigKeys json.RawMessage `db:"granted_config_keys"`
 }
 
 type pluginExtensionSettingModel struct {
@@ -50,7 +52,15 @@ func pluginFromModel(m *pluginModel) (*plugindom.Plugin, error) {
 			return nil, err
 		}
 	}
+	var granted []string
+	if len(m.GrantedConfigKeys) > 0 {
+		if err := json.Unmarshal(m.GrantedConfigKeys, &granted); err != nil {
+			return nil, err
+		}
+	}
 	return &plugindom.Plugin{
+		GrantedConfigKeys: granted,
+
 		ID:          id,
 		Name:        m.Name,
 		Version:     m.Version,
@@ -66,14 +76,23 @@ func pluginToModel(p *plugindom.Plugin) (*pluginModel, error) {
 	if err != nil {
 		return nil, err
 	}
+	granted := p.GrantedConfigKeys
+	if granted == nil {
+		granted = []string{}
+	}
+	grantedBytes, err := json.Marshal(granted)
+	if err != nil {
+		return nil, err
+	}
 	return &pluginModel{
-		ID:          p.ID.String(),
-		Name:        p.Name,
-		Version:     p.Version,
-		Manifest:    json.RawMessage(manifestBytes),
-		Enabled:     p.Enabled,
-		InstalledAt: p.InstalledAt,
-		UpdatedAt:   p.UpdatedAt,
+		GrantedConfigKeys: grantedBytes,
+		ID:                p.ID.String(),
+		Name:              p.Name,
+		Version:           p.Version,
+		Manifest:          json.RawMessage(manifestBytes),
+		Enabled:           p.Enabled,
+		InstalledAt:       p.InstalledAt,
+		UpdatedAt:         p.UpdatedAt,
 	}, nil
 }
 
@@ -115,7 +134,7 @@ func NewPluginRepository(db *sqlx.DB) *PluginRepository {
 	return &PluginRepository{db: db}
 }
 
-const pluginSelectCols = `id, name, version, manifest, enabled, installed_at, updated_at`
+const pluginSelectCols = `id, name, version, manifest, enabled, installed_at, updated_at, granted_config_keys`
 
 // List returns all plugins ordered by name.
 func (r *PluginRepository) List(ctx context.Context) ([]*plugindom.Plugin, error) {
@@ -189,9 +208,9 @@ func (r *PluginRepository) Create(ctx context.Context, p *plugindom.Plugin) erro
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO plugins (id, name, version, manifest, enabled, installed_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		m.ID, m.Name, m.Version, m.Manifest, m.Enabled, m.InstalledAt, m.UpdatedAt,
+		INSERT INTO plugins (id, name, version, manifest, enabled, installed_at, updated_at, granted_config_keys)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		m.ID, m.Name, m.Version, m.Manifest, m.Enabled, m.InstalledAt, m.UpdatedAt, m.GrantedConfigKeys,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -208,9 +227,17 @@ func (r *PluginRepository) Update(ctx context.Context, p *plugindom.Plugin) erro
 	if err != nil {
 		return err
 	}
+	granted := p.GrantedConfigKeys
+	if granted == nil {
+		granted = []string{}
+	}
+	grantedBytes, err := json.Marshal(granted)
+	if err != nil {
+		return err
+	}
 	result, err := r.db.ExecContext(ctx, `
-		UPDATE plugins SET version = $1, manifest = $2, enabled = $3, updated_at = $4 WHERE id = $5`,
-		p.Version, json.RawMessage(manifestBytes), p.Enabled, p.UpdatedAt, p.ID.String(),
+		UPDATE plugins SET version = $1, manifest = $2, enabled = $3, updated_at = $4, granted_config_keys = $5 WHERE id = $6`,
+		p.Version, json.RawMessage(manifestBytes), p.Enabled, p.UpdatedAt, json.RawMessage(grantedBytes), p.ID.String(),
 	)
 	if err != nil {
 		return err

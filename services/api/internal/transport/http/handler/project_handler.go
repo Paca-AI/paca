@@ -79,9 +79,9 @@ type ProjectHandler struct {
 	userSvc      userServiceForStats
 	avatarSvc    attachmentdom.AvatarService
 	jevConfigSvc projectJevConfigService
-	// taskScoper limits the workspace open-task count to the tasks the caller
-	// may read in each project. Nil leaves it unscoped.
-	taskScoper ProjectsScoper
+	// scoper limits the workspace counts and the search to the tasks and agents
+	// the caller may read in each project. Nil leaves them unscoped.
+	scoper ProjectsScoper
 	// trend backs GetWorkspaceTrend. Nil makes it return empty series.
 	trend workspaceTrendSource
 	// search backs Search (GET /search). Nil makes it return no results.
@@ -101,6 +101,10 @@ type ProjectHandler struct {
 	// members backs the "member" flag of GetMyProjectPermissions. Nil leaves
 	// the flag out of the response.
 	members projectMemberFinder
+	// openTasks backs include=open_task_count. Nil leaves the counts out.
+	openTasks openTaskCounter
+	// shortlist backs the star, opened and shortlist endpoints.
+	shortlist projectShortlist
 }
 
 // projectMemberFinder looks up the caller's active membership in a project.
@@ -137,11 +141,11 @@ func WithProjectStatsServices(taskSvc taskServiceForStats, userSvc userServiceFo
 	}
 }
 
-// WithProjectTaskScoper limits the workspace stats' open-task count to the
-// tasks the caller may read, per project, inside the count query (see
-// iam.WithProjectScopes).
-func WithProjectTaskScoper(s ProjectsScoper) ProjectHandlerOption {
-	return func(h *ProjectHandler) { h.taskScoper = s }
+// WithProjectsScoper limits the workspace stats' open-task and agent counts,
+// and the other queries that span projects, to what the caller may read, per
+// project, inside the query (see iam.WithProjectScopes).
+func WithProjectsScoper(s ProjectsScoper) ProjectHandlerOption {
+	return func(h *ProjectHandler) { h.scoper = s }
 }
 
 // WithProjectWorkspaceTrend wires the source of the daily series returned by
@@ -230,6 +234,14 @@ func (h *ProjectHandler) toProjectResponse(ctx context.Context, p *projectdom.Pr
 	return resp
 }
 
+func (h *ProjectHandler) toProjectResponses(ctx context.Context, projects []*projectdom.Project) []dto.ProjectResponse {
+	resp := make([]dto.ProjectResponse, 0, len(projects))
+	for _, p := range projects {
+		resp = append(resp, h.toProjectResponse(ctx, p))
+	}
+	return resp
+}
+
 // ListProjects handles GET /projects.
 // Users with the global projects.read permission receive all projects.
 // All other authenticated users receive only the projects they are a member of.
@@ -239,6 +251,7 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
+	byGroup := r.URL.Query().Get("sort") == "group"
 
 	var (
 		projects []*projectdom.Project
@@ -256,9 +269,14 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if hasGlobalRead {
+	switch {
+	case byGroup && hasGlobalRead:
+		projects, total, err = h.svc.ListByGroup(r.Context(), nil, page, pageSize)
+	case byGroup:
+		projects, total, err = h.svc.ListByGroup(r.Context(), &accountID, page, pageSize)
+	case hasGlobalRead:
 		projects, total, err = h.svc.List(r.Context(), page, pageSize)
-	} else {
+	default:
 		projects, total, err = h.svc.ListAccessible(r.Context(), accountID, page, pageSize)
 	}
 	if err != nil {
@@ -266,9 +284,12 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := make([]dto.ProjectResponse, 0, len(projects))
-	for _, p := range projects {
-		resp = append(resp, h.toProjectResponse(r.Context(), p))
+	resp := h.toProjectResponses(r.Context(), projects)
+	if includesOpenTaskCount(r) {
+		if err := h.addOpenTaskCounts(r, resp); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
 	}
 	presenter.OK(w, r, map[string]any{"items": resp, "total": total, "page": page, "page_size": pageSize})
 }
@@ -313,10 +334,16 @@ func (h *ProjectHandler) workspaceProjectIDs(r *http.Request, accountID uuid.UUI
 
 // workspaceTaskScope attaches to ctx the scope of the tasks the caller may
 // read in each of projectIDs, so a task query spanning them counts only those;
-// a project they may read no task in contributes nothing. ctx is returned
-// unchanged when no scoper is wired.
+// a project they may read no task in contributes nothing.
 func (h *ProjectHandler) workspaceTaskScope(ctx context.Context, r *http.Request, projectIDs []uuid.UUID) (context.Context, error) {
-	if h.taskScoper == nil {
+	return h.workspaceScope(ctx, r, projectIDs, iam.ActionTasksRead, "task")
+}
+
+// workspaceScope attaches to ctx the scope of the resources of kind the caller
+// may do action on in each of projectIDs. ctx is returned unchanged when no
+// scoper is wired.
+func (h *ProjectHandler) workspaceScope(ctx context.Context, r *http.Request, projectIDs []uuid.UUID, action iam.Action, kind string) (context.Context, error) {
+	if h.scoper == nil {
 		return ctx, nil
 	}
 	principal, err := middleware.IAMPrincipalFrom(r)
@@ -327,16 +354,16 @@ func (h *ProjectHandler) workspaceTaskScope(ctx context.Context, r *http.Request
 	for i, id := range projectIDs {
 		ids[i] = id.String()
 	}
-	byProject, err := h.taskScoper.ListScopes(r.Context(), principal, string(iam.ActionTasksRead), ids, "task")
+	byProject, err := h.scoper.ListScopes(r.Context(), principal, string(action), ids, kind)
 	if err != nil {
 		return nil, err
 	}
-	return iam.WithProjectScopes(ctx, "task", byProject), nil
+	return iam.WithProjectScopes(ctx, kind, byProject), nil
 }
 
 // GetWorkspaceStats handles GET /projects/workspace-stats.
 // It returns workspace-wide aggregate counts for the authenticated user:
-// open tasks and AI agents across all accessible projects, plus
+// the open tasks and AI agents they may read in all accessible projects, plus
 // TeamMemberCount — unlike the other two counters, this one is a plain
 // platform-wide user count (see userdom.Service.CountUsers), not scoped to
 // the caller's accessible projects.
@@ -367,14 +394,22 @@ func (h *ProjectHandler) GetWorkspaceStats(w http.ResponseWriter, r *http.Reques
 	// establishes the happens-before edge before stats is read below.
 	g, gctx := errgroup.WithContext(r.Context())
 
+	// Both scopes are resolved before any counter starts, so a failure answers
+	// without counting.
+	taskCtx, err := h.workspaceTaskScope(gctx, r, projectIDs)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentCtx, err := h.workspaceScope(gctx, r, projectIDs, iam.ActionAgentsRead, "agent")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
 	if h.taskSvc != nil {
-		countCtx, serr := h.workspaceTaskScope(gctx, r, projectIDs)
-		if serr != nil {
-			presenter.Error(w, r, serr)
-			return
-		}
 		g.Go(func() error {
-			count, err := h.taskSvc.CountOpenTasksByProjects(countCtx, projectIDs)
+			count, err := h.taskSvc.CountOpenTasksByProjects(taskCtx, projectIDs)
 			if err != nil {
 				return err
 			}
@@ -395,7 +430,7 @@ func (h *ProjectHandler) GetWorkspaceStats(w http.ResponseWriter, r *http.Reques
 	}
 
 	g.Go(func() error {
-		count, err := h.svc.CountDistinctAgentsByProjects(gctx, projectIDs)
+		count, err := h.svc.CountDistinctAgentsByProjects(agentCtx, projectIDs)
 		if err != nil {
 			return err
 		}
@@ -445,11 +480,12 @@ func (h *ProjectHandler) CreateProject(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p, err := h.svc.Create(r.Context(), projectdom.CreateProjectInput{
-		Name:         req.Name,
-		Description:  req.Description,
-		TaskIDPrefix: req.TaskIDPrefix,
-		Settings:     req.Settings,
-		CreatedBy:    createdBy,
+		Name:           req.Name,
+		Description:    req.Description,
+		TaskIDPrefix:   req.TaskIDPrefix,
+		Settings:       req.Settings,
+		CreatedBy:      createdBy,
+		ProjectGroupID: req.ProjectGroupID,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -485,6 +521,29 @@ func (h *ProjectHandler) UpdateProject(w http.ResponseWriter, r *http.Request) {
 		TaskIDPrefix: req.TaskIDPrefix,
 		Settings:     req.Settings,
 	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toProjectResponse(r.Context(), p))
+}
+
+// MoveProject handles PUT /projects/:projectId/group.
+func (h *ProjectHandler) MoveProject(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.MoveProjectRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if !req.ProjectGroupID.Set {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "project_group_id is required (null for no group)"))
+		return
+	}
+	p, err := h.svc.MoveToGroup(r.Context(), id, req.ProjectGroupID.Value)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

@@ -6,6 +6,10 @@ The package version follows the main Paca repository release and is published on
 
 ## [Unreleased]
 
+### Added
+- Project groups: the `list_project_groups` and `move_project_to_group` tools, an optional `project_group_id` on `create_project`, and the group ID in project output ([#1165](https://github.com/Paca-AI/paca/issues/1165)).
+- `list_project_members` shows the roles a member has through the project's group, apart from those given in the project itself, and `update_project_member_role` accepts an empty list for them ([#897](https://github.com/Paca-AI/paca/discussions/897)).
+
 ### Changed
 - A locked managed copy can be unlocked or edited (a push, or an update with `source_locked: false`) only by the account that locked it or a role with `docs:lock`. Anyone else gets a 403 `DOC_LOCK_FORBIDDEN` whose details name the locker (`locked_by`); naming the same `source.repository` is no longer enough on its own, and existing locks were assigned to the document's last editor ([#967](https://github.com/Paca-AI/paca/issues/967)).
 

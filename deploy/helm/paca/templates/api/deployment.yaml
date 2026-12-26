@@ -39,6 +39,16 @@ spec:
             # GET /environments/config so the UI can hide the docker toggles.
             - name: SANDBOX_DOCKER_IN_SANDBOX
               value: {{ .Values.agentRunner.sandbox.dockerInSandbox | quote }}
+            {{- with .Values.agentRunner.sandbox.environments }}
+            - name: ENVIRONMENT_ALLOWED_IMAGES
+              value: {{ join "," .allowedImages | quote }}
+            - name: ENVIRONMENT_MAX_CPU
+              value: {{ .maxCpu | toString | quote }}
+            - name: ENVIRONMENT_MAX_MEMORY
+              value: {{ .maxMemory | quote }}
+            - name: ENVIRONMENT_MAX_DISK_GB
+              value: {{ .maxDiskGb | toString | quote }}
+            {{- end }}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

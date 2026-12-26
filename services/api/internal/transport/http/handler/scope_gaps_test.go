@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -212,69 +214,100 @@ func TestListTags_AttachesTaskScopeForTheRepository(t *testing.T) {
 	}
 }
 
-// fakeProjectsScoper answers ListScopes from a fixed map.
+// fakeProjectsScoper answers ListScopes per kind from fixed maps and errors.
 type fakeProjectsScoper struct {
-	byProject map[string]*iam.Node
-	err       error
+	byKind map[string]map[string]*iam.Node
+	errs   map[string]error
+	calls  map[string]projectsScopeCall
+}
 
-	gotAction, gotKind string
-	gotProjects        []string
-	gotPrincipal       iam.Principal
+type projectsScopeCall struct {
+	action    string
+	projects  []string
+	principal iam.Principal
 }
 
 func (f *fakeProjectsScoper) ListScopes(_ context.Context, p iam.Principal, action string, projectIDs []string, kind string) (map[string]*iam.Node, error) {
-	f.gotPrincipal, f.gotAction, f.gotProjects, f.gotKind = p, action, projectIDs, kind
-	return f.byProject, f.err
+	if f.calls == nil {
+		f.calls = map[string]projectsScopeCall{}
+	}
+	f.calls[kind] = projectsScopeCall{action, projectIDs, p}
+	return f.byKind[kind], f.errs[kind]
 }
 
-func TestGetWorkspaceStats_OpenTaskCountRunsUnderThePerProjectTaskScopes(t *testing.T) {
+// Both counts of the workspace stats run under the caller's per-project
+// scopes: open tasks under tasks:read, agents under agents:read.
+func TestGetWorkspaceStats_CountsRunUnderThePerProjectScopes(t *testing.T) {
 	proj1, proj2 := uuid.New(), uuid.New()
 	onlyS5 := &iam.Node{Kind: iam.NodeCond, Key: "task.sprint_id", Op: "In", Values: iam.ValueList{"s5"}}
-	run := func(scoper *fakeProjectsScoper) (code int, counted bool, seen map[string]*iam.Node, ok bool) {
+	onlyA1 := &iam.Node{Kind: iam.NodeCond, Key: "resource.id", Op: "In", Values: iam.ValueList{"a1"}}
+	type result struct {
+		code int
+		// seen holds the scopes each count that ran saw, by kind; nil when
+		// none were attached.
+		seen map[string]map[string]*iam.Node
+	}
+	run := func(scoper *fakeProjectsScoper) result {
+		var mu sync.Mutex
+		res := result{seen: map[string]map[string]*iam.Node{}}
+		record := func(ctx context.Context, kind string) {
+			scopes, _ := iam.ProjectScopesFrom(ctx, kind)
+			mu.Lock()
+			defer mu.Unlock()
+			res.seen[kind] = scopes
+		}
 		projectSvc := &mockProjectSvc{
 			list: func(_ context.Context, _, _ int) ([]*projectdom.Project, int64, error) {
 				return []*projectdom.Project{{ID: proj1}, {ID: proj2}}, 2, nil
 			},
-			countDistinctAgents: func(context.Context, []uuid.UUID) (int64, error) { return 0, nil },
+			countDistinctAgents: func(ctx context.Context, _ []uuid.UUID) (int64, error) {
+				record(ctx, "agent")
+				return 0, nil
+			},
 		}
 		taskSvc := &mockTaskStatsSvc{countOpenTasksByProjects: func(ctx context.Context, _ []uuid.UUID) (int64, error) {
-			counted = true
-			seen, ok = iam.ProjectScopesFrom(ctx, "task")
+			record(ctx, "task")
 			return 3, nil
 		}}
 		opts := []handler.ProjectHandlerOption{handler.WithProjectStatsServices(taskSvc, &mockUserStatsSvc{countUsers: func(context.Context) (int64, error) { return 1, nil }})}
 		if scoper != nil {
-			opts = append(opts, handler.WithProjectTaskScoper(scoper))
+			opts = append(opts, handler.WithProjectsScoper(scoper))
 		}
 		r := chi.NewRouter()
 		r.Use(adminClaimsMiddleware())
 		r.Get("/projects/workspace-stats", handler.NewProjectHandler(projectSvc, adminAuthorizer(), opts...).GetWorkspaceStats)
-		return do(t, r, http.MethodGet, "/projects/workspace-stats", nil).Code, counted, seen, ok
+		res.code = do(t, r, http.MethodGet, "/projects/workspace-stats", nil).Code
+		return res
 	}
 
-	t.Run("each project's scope reaches the count", func(t *testing.T) {
-		scoper := &fakeProjectsScoper{byProject: map[string]*iam.Node{proj1.String(): onlyS5, proj2.String(): iam.False()}}
-		code, counted, seen, ok := run(scoper)
-		if code != http.StatusOK || !counted || !ok {
-			t.Fatalf("status %d, counted %v, scopes attached %v", code, counted, ok)
+	t.Run("each project's scope reaches the counts", func(t *testing.T) {
+		scoper := &fakeProjectsScoper{byKind: map[string]map[string]*iam.Node{
+			"task":  {proj1.String(): onlyS5, proj2.String(): iam.False()},
+			"agent": {proj1.String(): iam.False(), proj2.String(): onlyA1},
+		}}
+		res := run(scoper)
+		if res.code != http.StatusOK || !reflect.DeepEqual(res.seen, scoper.byKind) {
+			t.Fatalf("status %d, counts saw scopes %+v", res.code, res.seen)
 		}
-		if seen[proj1.String()] != onlyS5 || !seen[proj2.String()].DeniesAll() {
-			t.Fatalf("count saw scopes %+v", seen)
-		}
-		if scoper.gotAction != "tasks:read" || scoper.gotKind != "task" || len(scoper.gotProjects) != 2 || scoper.gotPrincipal.Type != "user" {
-			t.Fatalf("scoper asked %+v", scoper)
-		}
-	})
-	t.Run("a scoping failure fails closed without counting", func(t *testing.T) {
-		code, counted, _, _ := run(&fakeProjectsScoper{err: errors.New("db down")})
-		if code != http.StatusInternalServerError || counted {
-			t.Fatalf("status %d, counted %v: want 500 and no count", code, counted)
+		for kind, action := range map[string]string{"task": "tasks:read", "agent": "agents:read"} {
+			c := scoper.calls[kind]
+			if c.action != action || len(c.projects) != 2 || c.principal.Type != "user" {
+				t.Errorf("scoper asked %+v for %s", c, kind)
+			}
 		}
 	})
-	t.Run("without a scoper the count is unscoped", func(t *testing.T) {
-		code, counted, _, ok := run(nil)
-		if code != http.StatusOK || !counted || ok {
-			t.Fatalf("status %d, counted %v, scopes attached %v", code, counted, ok)
+	for _, kind := range []string{"task", "agent"} {
+		t.Run("a failure scoping by "+kind+" fails closed without counting", func(t *testing.T) {
+			res := run(&fakeProjectsScoper{errs: map[string]error{kind: errors.New("db down")}})
+			if res.code != http.StatusInternalServerError || len(res.seen) != 0 {
+				t.Fatalf("status %d, counts run %v: want 500 and none", res.code, res.seen)
+			}
+		})
+	}
+	t.Run("without a scoper the counts are unscoped", func(t *testing.T) {
+		res := run(nil)
+		if res.code != http.StatusOK || len(res.seen) != 2 || res.seen["task"] != nil || res.seen["agent"] != nil {
+			t.Fatalf("status %d, counts saw %v", res.code, res.seen)
 		}
 	})
 }

@@ -212,8 +212,14 @@
 				"nameInvalid": "Le nom du projet est vide ou invalide.",
 				"prefixTaken": "Ce préfixe est déjà utilisé par un autre projet.",
 				"prefixInvalid": "Le préfixe doit comporter entre 1 et 10 lettres majuscules/chiffres (ex. PACA).",
-				"generic": "Une erreur s'est produite. Veuillez réessayer."
-			}
+				"generic": "Une erreur s'est produite. Veuillez réessayer.",
+				"groupNotFound": "Ce groupe n’existe plus. Choisissez-en un autre."
+			},
+			"groupLabel": "Groupe de projets",
+			"noGroup": "Sans groupe",
+			"chooseGroup": "Choisissez un groupe",
+			"groupRequired": "Vous ne pouvez créer des projets que dans un groupe.",
+			"groupAccess": "Les membres de ce groupe obtiennent l’accès au projet, avec les rôles qu’ils ont dans le groupe."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Un plugin doit être mis à jour",

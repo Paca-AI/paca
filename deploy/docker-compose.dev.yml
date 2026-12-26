@@ -111,6 +111,10 @@ services:
       retries: 10
 
   api:
+    # Also on the sandbox network: agents call the API from inside a sandbox.
+    networks:
+      - default
+      - sandbox
     build:
       context: ../services/api
       dockerfile: Dockerfile.dev
@@ -262,6 +266,9 @@ services:
         condition: service_started
   
   gateway:
+    networks:
+      - default
+      - sandbox
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
@@ -274,6 +281,8 @@ services:
       # "on" routes /mcp to the mcp-http service. Passed with a default because
       # Caddy's own {$MCP_REMOTE:off} default ignores a set-but-empty value.
       MCP_REMOTE: ${MCP_REMOTE:-off}
+      # IPs/CIDRs of proxies in front of this gateway. Empty trusts none.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     volumes:
       - ./caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
       # Frontend plugin store — built JS bundles, served at /plugins/.
@@ -371,6 +380,9 @@ services:
   # the binary on any .go change instead of requiring a full `docker compose
   # up --build agent-runner`.
   agent-runner:
+    networks:
+      - default
+      - sandbox
     build:
       context: ../services/agent-runner
       dockerfile: Dockerfile.dev
@@ -387,6 +399,8 @@ services:
     # SSH_BASTION_PORT_RANGE_START/_END below for the range those bindings
     # are picked from.
     environment:
+      # The only network agent sandboxes join — see the networks section.
+      SANDBOX_NETWORK: ${COMPOSE_PROJECT_NAME:-paca-dev}_sandbox
       # Limit parallel package compilation to avoid OOM kills on memory-constrained
       # Docker Desktop VMs (mirrors the -p=1 flag used in the production Dockerfile).
       GOFLAGS: "-p=1"
@@ -508,6 +522,15 @@ services:
         condition: service_started
       mcp:
         condition: service_healthy
+
+networks:
+  default: {}
+  # Agent sandboxes run code an LLM wrote. They join this network instead of
+  # "default", so they reach api, gateway and agent-runner (which calls them),
+  # plus the internet, but not Postgres, Valkey or object storage. A service
+  # your agents must call by name (a local LLM, a self-hosted Git server) has
+  # to join this network too.
+  sandbox: {}
 
 volumes:
   postgres_data:

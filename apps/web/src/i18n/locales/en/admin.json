@@ -144,6 +144,7 @@
 			"errors": {
 				"userNotFound": "This user no longer exists.",
 				"forbidden": "You don't have permission to delete this user.",
+				"lastFullAccess": "This is the last user with full access, so they can't be deleted. Give another user full access first.",
 				"internalError": "Something went wrong. Please try again.",
 				"generic": "Something went wrong."
 			}
@@ -327,6 +328,14 @@
 				"label": "Manage Agents",
 				"description": "Create, edit and delete workspace-level AI agents"
 			},
+			"conversationsRead": {
+				"label": "View Global Chat",
+				"description": "See the Conversations page and one's own chats with global agents, outside any project. Conversations in a project are set by the project's roles"
+			},
+			"conversationsWrite": {
+				"label": "Use Global Chat",
+				"description": "Chat with global agents outside any project: start, reply to, stop, rename and delete one's own conversations. Needs View Global Chat too"
+			},
 			"pluginsRead": {
 				"label": "Read Plugins",
 				"description": "View installed plugins"
@@ -358,6 +367,22 @@
 			"initiativesWrite": {
 				"label": "Manage initiatives",
 				"description": "Create, edit and delete initiatives and link work to them"
+			},
+			"projectGroupsRead": {
+				"label": "View project groups",
+				"description": "See every project group and its members, also groups without a project you can open. Members of a group have access to its projects."
+			},
+			"projectGroupsWrite": {
+				"label": "Manage project groups",
+				"description": "Create, rename and delete project groups. Members of a group get access to its projects."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Manage group members",
+				"description": "Add and remove members of every project group and give them any role, yourself included. Members get access to the group's projects. Also needs \"View project groups\" and \"Manage project groups\"."
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Create projects in groups",
+				"description": "Create projects in any project group and move projects there. The members of the group get access to these projects."
 			}
 		},
 		"permissionGroups": {
@@ -369,7 +394,8 @@
 			"settings": "Settings",
 			"serviceAccounts": "Service Accounts",
 			"git": "Git",
-			"initiatives": "Initiatives"
+			"initiatives": "Initiatives",
+			"projectGroups": "Project groups"
 		},
 		"defaultDialog": {
 			"title": "Set default role",
@@ -522,7 +548,8 @@
 				"invalid": "Some fields are invalid. Check the slug, issuer URL, client ID and email domains.",
 				"saveFailed": "Failed to save the provider. Please try again.",
 				"loadFailed": "Failed to load SSO providers.",
-				"deleteFailed": "Failed to delete the provider. Please try again."
+				"deleteFailed": "Failed to delete the provider. Please try again.",
+				"secretReentry": "Enter the client secret again to change the issuer URL."
 			}
 		},
 		"nav": {
@@ -531,7 +558,8 @@
 			"branding": "Branding",
 			"sso": "Single sign-on",
 			"security": "Login security",
-			"notifications": "Notification delivery"
+			"notifications": "Notification delivery",
+			"oauth": "MCP OAuth clients"
 		},
 		"security": {
 			"roles": {
@@ -601,6 +629,26 @@
 			"streams": "Background workers",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Checked at {{time}}"
+		},
+		"oauth": {
+			"title": "OAuth redirect URIs",
+			"description": "Redirect URIs the remote MCP OAuth server accepts when an MCP client registers itself. Loopback (localhost) URIs are always accepted; every other URI must match one of these exactly.",
+			"defaultHint": "No workspace override is stored, so the server's environment default is in effect.",
+			"entryLabel": "Allowed redirect URIs",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "Add URI",
+			"remove": "Remove URI",
+			"emptyHint": "Empty list: only loopback clients can register.",
+			"reset": "Reset to server default",
+			"resetHint": "Reset clears the workspace override and uses the server's environment default again.",
+			"loading": "Loading OAuth settings",
+			"errors": {
+				"saveFailed": "Could not save the redirect URI allowlist.",
+				"resetFailed": "Could not reset the redirect URI allowlist.",
+				"loadFailed": "Could not load the OAuth redirect URI allowlist."
+			},
+			"save": "Save changes",
+			"retry": "Retry"
 		}
 	},
 	"serviceAccounts": {

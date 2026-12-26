@@ -28,6 +28,7 @@ import (
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
 	pluginom "github.com/Paca-AI/api/internal/domain/plugin"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	projectgroupdom "github.com/Paca-AI/api/internal/domain/projectgroup"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
 	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
@@ -139,7 +140,7 @@ func describeError(r *http.Request, err error) errorDescription {
 	}
 
 	// For internal/unexpected errors, avoid leaking implementation details to clients.
-	publicMsg := err.Error()
+	publicMsg := strings.TrimPrefix(err.Error(), "tx: ") // added by postgres.WithTx
 	if status == http.StatusInternalServerError || code == apierr.CodeInternalError {
 		slog.Error("unhandled error", "error", err, "request_id", httpx.RequestIDFromContext(r.Context()))
 		publicMsg = "internal server error"
@@ -289,6 +290,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeRoleIsSystem
 	case errors.Is(err, roledom.ErrIsDefault):
 		return http.StatusConflict, apierr.CodeRoleIsDefault
+	case errors.Is(err, roledom.ErrUsedByProjectGroup):
+		return http.StatusConflict, apierr.CodeRoleUsedByProjectGroup
 	case errors.Is(err, roledom.ErrLastWildcard):
 		return http.StatusConflict, apierr.CodeRoleLastAdmin
 	case errors.Is(err, roledom.ErrNotAttachable):
@@ -335,12 +338,16 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, settingsdom.ErrBrandNameTooLong):
 		return http.StatusBadRequest, apierr.CodeBadRequest
+	case errors.Is(err, settingsdom.ErrInvalidRedirectURI):
+		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, projectdom.ErrInvalidMemberCursor):
 		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, projectdom.ErrMemberNotFound):
 		return http.StatusNotFound, apierr.CodeProjectMemberNotFound
 	case errors.Is(err, projectdom.ErrMemberAlreadyAdded):
 		return http.StatusConflict, apierr.CodeProjectMemberAlreadyAdded
+	case errors.Is(err, projectdom.ErrMemberFromGroup):
+		return http.StatusConflict, apierr.CodeProjectMemberFromGroup
 	case errors.Is(err, projectdom.ErrAgentNotInvitable):
 		return http.StatusConflict, apierr.CodeProjectAgentNotInvitable
 	case errors.Is(err, taskdom.ErrVersionConflict), errors.Is(err, sprintdom.ErrVersionConflict), errors.Is(err, docdom.ErrVersionConflict):
@@ -359,6 +366,12 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		errors.Is(err, initiativedom.ErrOwnerInvalid),
 		errors.Is(err, initiativedom.ErrInvalidCursor):
 		return http.StatusBadRequest, apierr.CodeBadRequest
+	case errors.Is(err, projectgroupdom.ErrNotFound):
+		return http.StatusNotFound, apierr.CodeProjectGroupNotFound
+	case errors.Is(err, projectgroupdom.ErrNameInvalid):
+		return http.StatusBadRequest, apierr.CodeProjectGroupNameInvalid
+	case errors.Is(err, projectgroupdom.ErrHasMembers):
+		return http.StatusConflict, apierr.CodeProjectGroupHasMembers
 	case errors.Is(err, taskdom.ErrTaskTitleInvalid):
 		return http.StatusBadRequest, apierr.CodeTaskTitleInvalid
 	case errors.Is(err, taskdom.ErrEpicCannotHaveParent):
@@ -645,6 +658,16 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeAgentEnvVarKeyTaken
 	case errors.Is(err, agentdom.ErrEnvVarKeyInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentEnvVarKeyInvalid
+	case errors.Is(err, agentdom.ErrAPIKeyReentryRequired):
+		return http.StatusBadRequest, apierr.CodeAgentAPIKeyReentryRequired
+	case errors.Is(err, agentdom.ErrEnvVarRedirectsAPIKey):
+		return http.StatusBadRequest, apierr.CodeAgentEnvVarRedirectsAPIKey
+	case errors.Is(err, agentdom.ErrMCPSecretsReentryRequired):
+		return http.StatusBadRequest, apierr.CodeAgentMCPSecretsReentryRequired
+	case errors.Is(err, projectdom.ErrJevAPIKeyReentryRequired):
+		return http.StatusBadRequest, apierr.CodeProjectJevAPIKeyReentryRequired
+	case errors.Is(err, ssodom.ErrSecretReentryRequired):
+		return http.StatusBadRequest, apierr.CodeSSOClientSecretReentryRequired
 	case errors.Is(err, agentdom.ErrEnvVarKeyReserved):
 		return http.StatusBadRequest, apierr.CodeAgentEnvVarKeyReserved
 	case errors.Is(err, agentdom.ErrDefaultEnvironmentInvalid):
@@ -713,6 +736,10 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeEnvironmentCPULimitInvalid
 	case errors.Is(err, environmentdom.ErrEnvironmentMemoryLimitInvalid):
 		return http.StatusBadRequest, apierr.CodeEnvironmentMemoryLimitInvalid
+	case errors.Is(err, environmentdom.ErrEnvironmentResourceLimitExceeded):
+		return http.StatusBadRequest, apierr.CodeEnvironmentResourceLimitExceeded
+	case errors.Is(err, environmentdom.ErrEnvironmentImageNotAllowed):
+		return http.StatusBadRequest, apierr.CodeEnvironmentImageNotAllowed
 	case errors.Is(err, environmentdom.ErrFolderNotFound):
 		return http.StatusNotFound, apierr.CodeEnvironmentFolderNotFound
 	case errors.Is(err, environmentdom.ErrFolderPathTaken):
@@ -821,6 +848,7 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeRoleNotFound:
 		return http.StatusNotFound
 	case apierr.CodeRoleNameTaken, apierr.CodeRoleIsSystem, apierr.CodeRoleIsDefault, apierr.CodeRoleLastAdmin,
+		apierr.CodeRoleUsedByProjectGroup,
 		apierr.CodeRoleNoDefault:
 		return http.StatusConflict
 	case apierr.CodeRoleNameInvalid, apierr.CodeRoleRequired:
@@ -838,6 +866,8 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeProjectMemberNotFound:
 		return http.StatusNotFound
 	case apierr.CodeProjectMemberAlreadyAdded,
+		apierr.CodeProjectMemberFromGroup,
+		apierr.CodeProjectGroupHasMembers,
 		apierr.CodeProjectAgentNotInvitable:
 		return http.StatusConflict
 	case apierr.CodeProjectMembershipRequired:
@@ -847,6 +877,10 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeInitiativeTitleInvalid,
 		apierr.CodeInitiativeStatusInvalid,
 		apierr.CodeInitiativeDatesInvalid:
+		return http.StatusBadRequest
+	case apierr.CodeProjectGroupNotFound:
+		return http.StatusNotFound
+	case apierr.CodeProjectGroupNameInvalid:
 		return http.StatusBadRequest
 	case apierr.CodeTaskNotFound,
 		apierr.CodeTaskTypeNotFound,
@@ -953,6 +987,7 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodePluginNotFound:
 		return http.StatusNotFound
 	case apierr.CodePluginNameTaken,
+		apierr.CodePluginPermissionApprovalRequired,
 		apierr.CodePluginAlreadyUpToDate,
 		apierr.CodePluginDowngradeNotAllowed,
 		apierr.CodePluginIncompatibleHostVersion:
@@ -1046,7 +1081,9 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeEnvironmentSSHKeyInvalid,
 		apierr.CodeEnvironmentPortForwardContainerPortInvalid,
 		apierr.CodeEnvironmentCPULimitInvalid,
-		apierr.CodeEnvironmentMemoryLimitInvalid:
+		apierr.CodeEnvironmentMemoryLimitInvalid,
+		apierr.CodeEnvironmentResourceLimitExceeded,
+		apierr.CodeEnvironmentImageNotAllowed:
 		return http.StatusBadRequest
 	case apierr.CodeAutomationNotFound,
 		apierr.CodeAutomationNodeNotFound,

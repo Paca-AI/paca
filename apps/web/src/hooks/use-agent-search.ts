@@ -6,18 +6,20 @@ import {
 	type AgentScope,
 	agentsInfiniteQueryOptions,
 	chattableAgentsInfiniteQueryOptions,
+	globalChatAgentsInfiniteQueryOptions,
 } from "@/lib/agent-api";
 import { getAgentDirectory } from "@/lib/agent-directory";
 
 /** Server-side searchable, cursor-paged agent list for pickers: a project's
- *  agents when projectId is given, otherwise the global agents anyone may chat
- *  with. Nothing is fetched until `enabled`; typing re-queries the server after
- *  a short pause while the pages already loaded stay on screen. Loaded agents
- *  also seed the id → agent directory. */
+ *  agents when projectId is given, otherwise the global agents — all of them, or
+ *  with `chattable` only those the caller may start a chat with. Nothing is
+ *  fetched until `enabled`; typing re-queries the server after a short pause
+ *  while the pages already loaded stay on screen. Loaded agents also seed the
+ *  id → agent directory. */
 export function useAgentSearch(
 	projectId: string | null | undefined,
 	enabled: boolean,
-	opts: { scope?: AgentScope } = {},
+	opts: { scope?: AgentScope; chattable?: boolean } = {},
 ) {
 	const [query, setQuery] = useState("");
 	const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -33,10 +35,19 @@ export function useAgentSearch(
 	});
 	const globalQuery = useInfiniteQuery({
 		...chattableAgentsInfiniteQueryOptions(debouncedQuery),
-		enabled: enabled && !projectId,
+		enabled: enabled && !projectId && !opts.chattable,
 		placeholderData: keepPreviousData,
 	});
-	const active = projectId ? projectQuery : globalQuery;
+	const globalChatQuery = useInfiniteQuery({
+		...globalChatAgentsInfiniteQueryOptions(debouncedQuery),
+		enabled: enabled && !projectId && !!opts.chattable,
+		placeholderData: keepPreviousData,
+	});
+	const active = projectId
+		? projectQuery
+		: opts.chattable
+			? globalChatQuery
+			: globalQuery;
 
 	const agents = useMemo(
 		() => active.data?.pages.flatMap((p) => p.items) ?? [],

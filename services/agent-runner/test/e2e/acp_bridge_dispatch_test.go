@@ -153,6 +153,9 @@ func TestACPBridgeDispatch(t *testing.T) {
 	if status != "running" {
 		t.Fatalf("status after dispatch = %q, want %q", status, "running")
 	}
+	if !h.ACPDispatcher.Watching(convID) {
+		t.Fatal("no watchdog on the conversation after dispatch")
+	}
 
 	// --- Report a turn_status back, as the real daemon would ---------------
 

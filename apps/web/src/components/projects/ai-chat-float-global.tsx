@@ -80,6 +80,7 @@ export function GlobalAIChatFloat() {
 	const [open, setOpen] = useState(false);
 	const [conversationId, setConversationId] = useState<string | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [sendError, setSendError] = useState<string | null>(null);
 	const qc = useQueryClient();
 
 	useGlobalAgentRealtime();
@@ -99,10 +100,9 @@ export function GlobalAIChatFloat() {
 		conversationId: conversationId ?? "",
 		ready: !!conversationId,
 	});
-	// GET /agents (chattableAgentsQueryOptions) rather than the admin-only
-	// GET /admin/agents/:id — any user chatting with a global agent may not
-	// have agents.read, but this list is deliberately unrestricted (see
-	// lib/agent-api.ts's listChattableAgents).
+	// Looked up in GET /agents rather than the admin-only GET
+	// /admin/agents/:id: someone chatting with a global agent may not have
+	// agents.read (see lib/agent-api.ts's listChattableAgents).
 	const getGlobalAgent = useAgentDirectory(null);
 	const agent = getGlobalAgent(conversation?.agent_id);
 	const isACP = agent?.agent_type === "acp";
@@ -147,6 +147,7 @@ export function GlobalAIChatFloat() {
 		const contextItems = useContextInjectionStore.getState().items;
 
 		setIsSubmitting(true);
+		setSendError(null);
 		optimistic.begin({ text, contextItems });
 		try {
 			if (!conversationId) {
@@ -161,6 +162,13 @@ export function GlobalAIChatFloat() {
 					message: text,
 					contextItems,
 				});
+				// The agent has the chat_message trigger switched off: the
+				// server no-ops, so there is no session and no conversation.
+				if (!result.conversation) {
+					setSendError(t("agents.triggerDisabled"));
+					optimistic.discard();
+					return;
+				}
 				useContextInjectionStore.getState().clear();
 				qc.setQueryData(
 					globalConversationQueryOptions(result.conversation.id).queryKey,
@@ -194,6 +202,13 @@ export function GlobalAIChatFloat() {
 				message: text,
 				contextItems,
 			});
+			// See the start-session branch above: a switched-off chat_message
+			// trigger no-ops on the server.
+			if (!result) {
+				setSendError(t("agents.triggerDisabled"));
+				optimistic.discard();
+				return;
+			}
 			useContextInjectionStore.getState().clear();
 			if (result.id !== conversationId) {
 				qc.setQueryData(
@@ -334,7 +349,9 @@ export function GlobalAIChatFloat() {
 									// composer, which read as small print easy to miss) so a
 									// failure with a visible message still explains itself.
 									viewportOverlay={
-										conversation?.error_message ? (
+										sendError ? (
+											<ConversationErrorBox message={sendError} />
+										) : conversation?.error_message ? (
 											<ConversationErrorBox
 												message={conversation.error_message}
 											/>

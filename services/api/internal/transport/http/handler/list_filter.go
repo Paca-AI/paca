@@ -16,6 +16,8 @@ import (
 // tasks) must also constrain what the list returns.
 type ListScoper interface {
 	ListScope(ctx context.Context, p iam.Principal, action, projectID, kind string) (*iam.Node, error)
+	// ListPlatformScope is ListScope for resources outside any project.
+	ListPlatformScope(ctx context.Context, p iam.Principal, action, kind string) (*iam.Node, error)
 	ListScopes(ctx context.Context, p iam.Principal, action string, projectIDs []string, kind string) (map[string]*iam.Node, error)
 }
 
@@ -56,6 +58,23 @@ func scopedContext(r *http.Request, s ListScoper, action iam.Action, projectID u
 		return nil, err
 	}
 	n, err := s.ListScope(r.Context(), principal, string(action), projectID.String(), kind)
+	if err != nil {
+		return nil, err
+	}
+	return iam.WithScope(r.Context(), kind, n), nil
+}
+
+// platformScopedContext is scopedContext for a list of platform resources
+// ("agent/<id>"), which belong to no project.
+func platformScopedContext(r *http.Request, s ListScoper, action iam.Action, kind string) (context.Context, error) {
+	if s == nil {
+		return r.Context(), nil
+	}
+	principal, err := middleware.IAMPrincipalFrom(r)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.ListPlatformScope(r.Context(), principal, string(action), kind)
 	if err != nil {
 		return nil, err
 	}

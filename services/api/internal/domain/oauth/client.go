@@ -157,17 +157,27 @@ func ValidateRegistration(req RegistrationRequest, allowlist []string) (*Client,
 	return c, nil
 }
 
-func validateRedirectURI(raw string, allowlist []string) error {
+// parseRedirectURI checks the shape every redirect URI must have and
+// returns the parsed URL.
+func parseRedirectURI(raw string) (*url.URL, error) {
 	if len(raw) > MaxRedirectURILen {
-		return badRedirect("redirect URI longer than %d bytes", MaxRedirectURILen)
+		return nil, badRedirect("redirect URI longer than %d bytes", MaxRedirectURILen)
 	}
 	// "#" also catches an empty fragment, which url.URL does not record.
 	if strings.ContainsAny(raw, "#*") {
-		return badRedirect("redirect URI %q must not contain a fragment or wildcard", raw)
+		return nil, badRedirect("redirect URI %q must not contain a fragment or wildcard", raw)
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return badRedirect("redirect URI %q must be an absolute http(s) URL without userinfo", raw)
+		return nil, badRedirect("redirect URI %q must be an absolute http(s) URL without userinfo", raw)
+	}
+	return u, nil
+}
+
+func validateRedirectURI(raw string, allowlist []string) error {
+	u, err := parseRedirectURI(raw)
+	if err != nil {
+		return err
 	}
 	if IsLoopbackHost(u.Hostname()) {
 		return nil
@@ -177,6 +187,25 @@ func validateRedirectURI(raw string, allowlist []string) error {
 	}
 	if !slices.Contains(allowlist, raw) {
 		return badRedirect("redirect URI %q is not on this server's allow-list", raw)
+	}
+	return nil
+}
+
+// ValidateRedirectURIAllowlistEntry checks that raw can be an entry of the
+// operator's redirect URI allowlist: an exact non-loopback https URL that
+// validateRedirectURI accepts when listed. Loopback redirect URIs are always
+// allowed, so listing one is a mistake and is rejected. The error is a
+// *RegistrationError carrying the RFC 7591 redirect-URI description.
+func ValidateRedirectURIAllowlistEntry(raw string) error {
+	u, err := parseRedirectURI(raw)
+	if err != nil {
+		return err
+	}
+	if IsLoopbackHost(u.Hostname()) {
+		return badRedirect("allowlist entry %q is loopback: loopback redirects are always allowed", raw)
+	}
+	if u.Scheme != "https" {
+		return badRedirect("allowlist entry %q must use https", raw)
 	}
 	return nil
 }

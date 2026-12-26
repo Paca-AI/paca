@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "使用旧权限",
 				"description": "此插件仍在使用旧的 requirePermissions 权限模型。它仍可正常运行，但在作者发布使用 requireActions 的版本之前，无法重新安装或升级。"
+			},
+			"permissions": {
+				"requests": "请求访问：{{keys}}",
+				"pending": "读取 {{keys}} 需要你的批准",
+				"approve": "批准",
+				"dialogTitle": "允许访问敏感数据？",
+				"dialogDescription": "{{plugin}} 请求读取 {{keys}}。该密钥可解密 Paca 存储的机密信息，包括其他插件的令牌。仅当你信任插件作者时才允许。",
+				"confirm": "允许",
+				"cancel": "取消"
 			}
 		}
 	},
@@ -46,6 +55,7 @@
 			"sidebarGeneral": "侧边栏 — 通用",
 			"sidebarProject": "侧边栏 — 项目",
 			"taskDetail": "任务详情",
+			"taskDetailTab": "任务详情标签页",
 			"projectSettingsTab": "项目设置标签页",
 			"customView": "自定义视图",
 			"projectPage": "项目页面",

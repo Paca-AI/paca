@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "Régi jogosultságokat használ",
 				"description": "Ez a bővítmény még a régi, requirePermissions alapú jogosultsági modellt használja. Továbbra is működik, de nem telepíthető újra és nem frissíthető, amíg a szerzője közzé nem tesz egy requireActions alapú verziót."
+			},
+			"permissions": {
+				"requests": "Hozzáférést kér ehhez: {{keys}}",
+				"pending": "Jóváhagyás szükséges az olvasásához: {{keys}}",
+				"approve": "Jóváhagyás",
+				"dialogTitle": "Engedélyezi a hozzáférést érzékeny adatokhoz?",
+				"dialogDescription": "A(z) {{plugin}} olvasni szeretné ezt: {{keys}}. Ez a kulcs visszafejti a Paca által tárolt titkokat, köztük más bővítmények tokenjeit. Csak akkor engedélyezze, ha megbízik a bővítmény szerzőjében.",
+				"confirm": "Engedélyezés",
+				"cancel": "Mégse"
 			}
 		}
 	},
@@ -46,6 +55,7 @@
 			"sidebarGeneral": "Oldalsáv – Általános",
 			"sidebarProject": "Oldalsáv – Projekt",
 			"taskDetail": "Feladat részletei",
+			"taskDetailTab": "Feladat részleteinek lapja",
 			"projectSettingsTab": "Projektbeállítások lapja",
 			"customView": "Egyéni nézet",
 			"projectPage": "Projektoldal",

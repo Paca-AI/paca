@@ -15,6 +15,7 @@
 			"added": "{{subject}} sikeresen hozzáadva",
 			"deleted": "{{subject}} sikeresen törölve",
 			"renamed": "{{subject}} sikeresen átnevezve",
+			"moved": "{{subject}} sikeresen áthelyezve",
 			"removed": "{{subject}} sikeresen eltávolítva",
 			"started": "{{subject}} sikeresen elindítva",
 			"stopped": "{{subject}} sikeresen leállítva",
@@ -78,13 +79,15 @@
 				"memberRoles": "Tag szerepkörei",
 				"memberDescription": "Tag leírása",
 				"generic": "Elem",
-				"initiative": "Kezdeményezés"
+				"initiative": "Kezdeményezés",
+				"projectGroup": "Projektcsoport"
 			}
 		},
 		"copyFailed": "Nem sikerült a vágólapra másolni",
 		"errors": {
 			"taskBlockedByOpenTasks": "A feladat még nem fejezhető be: még nyitott feladat blokkolja ({{tasks}}).",
-			"taskLinkCycle": "Ez függőségi kört hozna létre: a feladatok kölcsönösen blokkolnák egymást."
+			"taskLinkCycle": "Ez függőségi kört hozna létre: a feladatok kölcsönösen blokkolnák egymást.",
+			"projectGroupHasMembers": "Ennek a csoportnak még vannak tagjai. Előbb távolítsa el őket, majd törölje a csoportot."
 		}
 	},
 	"dialog": {

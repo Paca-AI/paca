@@ -435,3 +435,11 @@ func TestInstallMarketplacePlugin_AlreadyInstalled_KeepsFiles(t *testing.T) {
 		t.Errorf("installed plugin's frontend files were removed: %v", err)
 	}
 }
+
+func (m *mockPluginSvc) PendingConfigKeys(string, plugindom.PluginManifest, []string) []string {
+	return nil
+}
+
+func (m *mockPluginSvc) CheckPermissions(string, plugindom.PluginManifest, []string, []string) error {
+	return nil
+}

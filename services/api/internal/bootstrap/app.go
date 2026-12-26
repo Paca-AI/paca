@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/ory/fosite"
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
 	"github.com/Paca-AI/api/internal/config"
@@ -48,6 +49,7 @@ import (
 	oauthsvc "github.com/Paca-AI/api/internal/service/oauth"
 	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
+	projectgroupsvc "github.com/Paca-AI/api/internal/service/projectgroup"
 	pushsvc "github.com/Paca-AI/api/internal/service/push"
 	rolesvc "github.com/Paca-AI/api/internal/service/role"
 	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
@@ -150,6 +152,7 @@ func New(cfg *config.Config) (*App, error) {
 	// cached policies after every committed change, and simulates through the
 	// same engine and action registry the gates use.
 	roleRepo := pgRepo.NewRoleRepository(db)
+	projectGroupRepo := pgRepo.NewProjectGroupRepository(db)
 	// Role and attachment changes, and accounts losing their access, are
 	// announced to services/realtime so open sockets are re-checked at once.
 	iamNotifier := events.NotifyIAMChanges(authorizer, publisher)
@@ -223,6 +226,7 @@ func New(cfg *config.Config) (*App, error) {
 	projectService := projectsvc.NewCachedService(projectServiceBase, cacheStore, cfg.Cache.ProjectTTL, log)
 	// Member lists show each member's roles, so changing them drops the cache.
 	roleService = roleService.WithMembersCache(projectService)
+	groupAccess := projectsvc.NewGroupAccess(projectRepo, projectService, iamNotifier, activityRecorder)
 	taskService := tasksvc.NewCachedService(tasksvc.New(taskRepo).WithAutomationStatusChecker(rawAutomationRepo).WithReferenceLookups(sprintRepo, projectRepo).WithActivityRecorder(activityRecorder), cacheStore, cfg.Cache.ConfigTTL, log)
 	sprintService := sprintsvc.NewCachedSprintService(sprintsvc.New(sprintRepo, taskRepo, publisher), cacheStore, cfg.Cache.SprintTTL, log)
 	viewService := sprintsvc.NewCachedViewService(sprintsvc.NewViewService(viewRepo, sprintRepo, taskRepo, publisher), cacheStore, cfg.Cache.SprintTTL, log)
@@ -239,10 +243,12 @@ func New(cfg *config.Config) (*App, error) {
 	// CreateAgent/UpdateAgent's default_environment_id validation and
 	// StartChatSession/StartGlobalChatSession's environment-attach flow.
 	environmentService := environmentsvc.New(environmentRepo, cfg.AIAgentURL, cfg.AIAgentInternalKey).
+		WithLimits(environmentLimits(cfg.Environments)).
 		WithPublisher(publisher).
 		WithRedisClient(redisClient)
 	agentService = agentService.WithEnvironmentService(environmentService)
 	agentService = agentService.WithGrantsNotifier(iamNotifier)
+	agentService = agentService.WithGroupAccess(groupAccess)
 	// Every agent run started without an HTTP request of its own (task
 	// assignment, automation, comment mention) and the description-write
 	// trigger go through this gate — see package triggergate. The agent
@@ -552,7 +558,7 @@ func New(cfg *config.Config) (*App, error) {
 	installerHTTPClient := &http.Client{Timeout: cfg.Plugins.MarketplaceTimeout}
 	pluginInstaller := pluginrt.NewInstaller(pluginStore, installerHTTPClient, log)
 
-	pluginService := pluginsvc.New(pluginRepo).WithHostVersion(cfg.Release.Version).WithActionRegistry(authorizer.Registry())
+	pluginService := pluginsvc.New(pluginRepo).WithPreapprovedPlugins(cfg.Plugins.EncryptionKeyPlugins).WithHostVersion(cfg.Release.Version).WithActionRegistry(authorizer.Registry())
 
 	// Make the actions installed plugins declare known to role validation
 	// (a clash between two plugins is logged; the rest are still registered).
@@ -710,6 +716,7 @@ func New(cfg *config.Config) (*App, error) {
 		ChangeHeads:         publisher,
 		TaskNumbers:         taskRepo,
 		Conversations:       agentRepo,
+		ChatSessions:        agentRepo,
 		SessionEnvironments: httpmw.AgentRepoLookups{Repo: agentRepo},
 		Health:              handler.NewHealthHandler(),
 		Version:             handler.NewVersionHandler(cfg.Release, cacheStore, log),
@@ -728,8 +735,10 @@ func New(cfg *config.Config) (*App, error) {
 			authorizer,
 			handler.WithProjectDefaultViews(viewService, taskService),
 			handler.WithProjectStatsServices(taskService, userService),
-			handler.WithProjectTaskScoper(authorizer),
+			handler.WithProjectsScoper(authorizer),
 			handler.WithProjectWorkspaceTrend(pgRepo.NewWorkspaceTrendRepository(db)),
+			handler.WithProjectOpenTaskCounts(taskRepo),
+			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
 			handler.WithProjectSearch(pgRepo.NewSearchRepository(db)),
 			handler.WithProjectAvatarService(attachmentService),
 			// projectService, the cached wrapper — not projectServiceBase.
@@ -748,6 +757,9 @@ func New(cfg *config.Config) (*App, error) {
 		),
 		Initiative: handler.NewInitiativeHandler(initiativesvc.New(pgRepo.NewInitiativeRepository(db))).
 			WithListScoper(authorizer),
+		ProjectGroup: handler.NewProjectGroupHandler(
+			projectgroupsvc.New(projectGroupRepo, projectService, activityRecorder, groupAccess), authorizer),
+		GroupRoles: projectGroupRepo,
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),
 			handler.WithTaskPublisher(publisher),
@@ -773,6 +785,7 @@ func New(cfg *config.Config) (*App, error) {
 		DocFile:            handler.NewDocFileHandler(attachmentService),
 		File:               handler.NewFileHandler(fileService, projectService, authorizer).WithListScoper(authorizer),
 		FileAreas:          fileRepo,
+		DocTrees:           fileRepo,
 		Notification:       handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
 		Push:               handler.NewPushHandler(pushService),
 		NotificationHealth: handler.NewNotificationHealthHandler(notificationhealthsvc.New(notificationRepo, worker.NewStreamInspector(redisClient))),
@@ -788,7 +801,7 @@ func New(cfg *config.Config) (*App, error) {
 		Annotation:         annotationHandler,
 		Conversation:       convHandler,
 		Automation:         automationHandler,
-		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService),
+		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService).WithOAuthRedirectDefaults(cfg.OAuth.RedirectURIAllowlist),
 		Log:                log,
 		CORSAllowedOrigins: cfg.Server.CORSAllowedOrigins,
 		AuthRateLimit:      cfg.Server.AuthRateLimit,
@@ -797,7 +810,21 @@ func New(cfg *config.Config) (*App, error) {
 	if cfg.OAuth.Enabled {
 		deps.OAuthMetadata = handler.NewOAuthMetadataHandler(cfg.Server.PublicURL)
 		oauthClients := pgRepo.NewOAuthClientRepository(db)
-		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, cfg.OAuth.RedirectURIAllowlist)
+		// Read per registration so an admin change to the workspace allowlist
+		// applies without restarting the API; an unreadable setting falls back
+		// to the env default rather than blocking registration.
+		redirectAllowlist := func(ctx context.Context) []string {
+			ws, err := settingsService.Get(ctx)
+			if err != nil {
+				log.Warn("oauth redirect allowlist: read settings failed, using env default", "error", err)
+				return cfg.OAuth.RedirectURIAllowlist
+			}
+			if ws.OAuthRedirectURIAllowlist != nil {
+				return ws.OAuthRedirectURIAllowlist
+			}
+			return cfg.OAuth.RedirectURIAllowlist
+		}
+		deps.OAuthRegister = handler.NewOAuthRegisterHandler(oauthClients, redirectAllowlist)
 		deps.OAuthAuthorize = handler.NewOAuthAuthorizeHandler(oauthProvider, cfg.Server.PublicURL)
 		deps.OAuthConsent = handler.NewOAuthConsentHandler(oauthProvider, oauthClients, cfg.Server.PublicURL)
 		deps.OAuthToken = handler.NewOAuthTokenHandler(oauthProvider, cfg.Server.PublicURL)
@@ -930,4 +957,21 @@ func (a *App) Shutdown(ctx context.Context) error {
 		a.publisher.Close()
 	}
 	return a.server.Shutdown(ctx)
+}
+
+// environmentLimits overlays the operator's configuration on the service's
+// defaults. config.Load has already validated the quantities.
+func environmentLimits(c config.EnvironmentsConfig) environmentsvc.Limits {
+	limits := environmentsvc.DefaultLimits()
+	limits.AllowedImages = c.AllowedImages
+	if c.MaxCPU != "" {
+		limits.MaxCPU = resource.MustParse(c.MaxCPU)
+	}
+	if c.MaxMemory != "" {
+		limits.MaxMemory = resource.MustParse(c.MaxMemory)
+	}
+	if c.MaxDiskGB > 0 {
+		limits.MaxDiskGB = c.MaxDiskGB
+	}
+	return limits
 }

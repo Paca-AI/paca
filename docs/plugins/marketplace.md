@@ -57,6 +57,19 @@ Optional but recommended:
 - `display_name`
 - `avatar_url`
 - `repository_url`
+- `requested_config_keys`: the restricted config keys the plugin asks for (today only `ENCRYPTION_KEY`), so the marketplace can show them before installing
+
+## Permissions
+
+A plugin that lists `ENCRYPTION_KEY` in `backend.allowedConfigKeys` in its `plugin.json` is asking for the key that decrypts the secrets Paca stores. Asking is not enough: an administrator has to approve it.
+
+- Installing or upgrading without approval fails with `PLUGIN_PERMISSION_APPROVAL_REQUIRED` before any file is written. `error_details.config_keys` lists the keys.
+- To approve, send `"approved_config_keys": ["ENCRYPTION_KEY"]` with the install, upgrade or update request. The web app asks for confirmation and sends it.
+- The approval is stored with the plugin. It carries over to later versions, is dropped when a version stops asking, and is deleted when the plugin is uninstalled.
+- An installed plugin that asks for a key it was not given is marked in the marketplace, where an administrator can approve it.
+- Operators can approve plugins in advance with `PLUGINS_ENCRYPTION_KEY_ALLOWLIST` (empty by default).
+
+Whatever the catalog says, the downloaded `plugin.json` decides what needs approval.
 
 ## Install Flow
 
@@ -82,6 +95,7 @@ If runtime load fails, DB registration is rolled back.
 
 - `GET /api/v1/admin/plugins/marketplace`: list marketplace catalog entries.
 - `POST /api/v1/admin/plugins/marketplace/install`: install one plugin by name.
+- `POST /api/v1/admin/plugins/:pluginId/upgrade`: upgrade to the catalog's version.
 
 Existing plugin endpoints remain unchanged:
 

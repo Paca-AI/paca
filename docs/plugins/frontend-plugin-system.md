@@ -23,7 +23,7 @@ At application startup the host fetches the list of enabled plugins from the API
 interface InstalledPlugin {
   id: string;               // e.g. "com.paca.bdd"
   version: string;          // semver
-  remoteEntryUrl: string;   // CDN URL to remoteEntry.js
+  remoteEntryUrl: string;   // /plugins/<id>/… or an https:// CDN URL
   extensionPoints: ExtensionPointRegistration[];
   config: Record<string, unknown>; // plugin-defined public config
 }
@@ -32,10 +32,19 @@ interface ExtensionPointRegistration {
   point: ExtensionPointId;  // e.g. "task.detail.section"
   component: string;        // exported component name in the remote module
   label: string;            // display label used in drag-to-reorder UIs
+  labels?: Record<string, string>; // translations of label, by locale code
   order: number;            // default render position (ascending)
   scope?: string;           // e.g. a projectId for project-scoped points
 }
 ```
+
+`remoteEntryUrl` is executed in the signed-in app, so only these are accepted, both by the API at install and by the host before it loads the bundle:
+
+- a path under `/plugins/` (where the gateway serves installed bundles);
+- an `https://` URL; or
+- an `http://localhost` URL, for a dev server, when Paca is also opened on `localhost`.
+
+Other paths on Paca's own origin, such as `/api/v1/plugins/…`, are refused, as are `data:`, `blob:` and protocol-relative URLs.
 
 The host builds an **Extension Point Registry** — a `Map<ExtensionPointId, ExtensionPointRegistration[]>` — and makes it available to all host components via a React context (`PluginRegistryContext`).
 
@@ -126,8 +135,43 @@ The following host components become **aware** of extension points after impleme
 | `app-sidebar.tsx` | `sidebar.general.section` |
 | Project sidebar section in `app-sidebar.tsx` | `sidebar.project.section` |
 | Task detail drawer/page | `task.detail.section` |
+| Task detail side pane, next to Activity | `task.detail.tab` |
 | Project settings page | `project.settings.tab` |
 | View selector / board area | `view` |
+
+### Tabs in the task detail
+
+Each `task.detail.tab` registration is a tab in the task detail's side pane, after Activity, sorted by `order`. The tab's text is the registration's `label`. Without any registration the pane shows its plain Activity title.
+
+- A task always opens on Activity. The component is loaded when its tab is first opened.
+- An opened tab stays mounted while the same task is shown, so a half-filled form survives switching tabs. Showing another task unmounts it.
+- The panel has no padding of its own and scrolls vertically. On small screens the pane is below the task and scrolls with the page.
+- `requiredPermission` and hiding work as at the other extension points: a tab the user may not see is not listed.
+
+### Translating labels and descriptions
+
+The host shows some of the manifest's texts before the plugin's own code runs. An optional map next to such a text translates it, keyed by locale code:
+
+```json
+{
+  "label": "Project time",
+  "labels": { "hu": "Projekt ideje", "pt-BR": "Tempo do projeto" }
+}
+```
+
+| Where | Translatable |
+|---|---|
+| `frontend.navItems[]` | `labels` |
+| `frontend.extensionPoints[]` | `labels` |
+| `customPermissions[]` | `labels`, `descriptions` |
+| `automation.triggers[]`, `conditions[]`, `actions[]` | `labels` |
+
+- The host uses the text for the user's exact locale, then for its base language (`pt-BR` → `pt`), then the untranslated field, so always set `label`. An empty translation counts as missing.
+- Paca's locales are `en`, `vi`, `ko`, `zh-CN`, `zh-TW`, `ja`, `es`, `fr`, `ru`, `pt-BR`, `ka` and `hu`.
+- The texts follow a language switch without a reload.
+- A `project.settings.tab` shows the plugin's `displayName` in the settings menu; its label appears only where the extension points are listed for reordering and hiding.
+- `displayName`, the plugin's `description` and the field titles in a node's `configSchema` cannot be translated.
+- A Paca version that doesn't know these maps ignores them, and drops them when it installs the plugin. After Paca is upgraded, the translations appear once the plugin is upgraded or reinstalled.
 
 ### Deep-linking to a settings tab
 

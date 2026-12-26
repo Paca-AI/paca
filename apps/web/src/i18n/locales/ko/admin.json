@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "이 사용자는 더 이상 존재하지 않습니다.",
 				"forbidden": "이 사용자를 삭제할 권한이 없습니다.",
+				"lastFullAccess": "전체 액세스 권한을 가진 마지막 사용자이므로 삭제할 수 없습니다. 먼저 다른 사용자에게 전체 액세스 권한을 부여하세요.",
 				"internalError": "문제가 발생했습니다. 다시 시도해 주세요.",
 				"generic": "문제가 발생했습니다."
 			}
@@ -310,6 +311,14 @@
 				"label": "에이전트 관리",
 				"description": "워크스페이스 수준 AI 에이전트 생성, 편집, 삭제"
 			},
+			"conversationsRead": {
+				"label": "글로벌 채팅 보기",
+				"description": "프로젝트 밖에서 전역 에이전트와 나눈 자신의 채팅과 대화 페이지를 봅니다. 프로젝트의 대화는 프로젝트 역할로 설정합니다"
+			},
+			"conversationsWrite": {
+				"label": "글로벌 채팅 사용",
+				"description": "프로젝트 밖에서 전역 에이전트와 채팅합니다. 자신의 대화를 시작하고, 답장하고, 중지하고, 이름을 바꾸고, 삭제할 수 있습니다. 글로벌 채팅 보기 권한도 필요합니다"
+			},
 			"pluginsRead": {
 				"label": "플러그인 보기",
 				"description": "설치된 플러그인 보기"
@@ -341,6 +350,22 @@
 			"initiativesWrite": {
 				"label": "이니셔티브 관리",
 				"description": "이니셔티브를 만들고 편집·삭제하며 작업을 연결합니다"
+			},
+			"projectGroupsRead": {
+				"label": "프로젝트 그룹 보기",
+				"description": "열 수 있는 프로젝트가 없는 그룹을 포함해 모든 프로젝트 그룹과 그 멤버를 봅니다. 그룹의 멤버는 그 그룹의 프로젝트에 접근할 수 있습니다."
+			},
+			"projectGroupsWrite": {
+				"label": "프로젝트 그룹 관리",
+				"description": "프로젝트 그룹을 만들고 이름을 바꾸고 삭제합니다. 그룹의 멤버는 그 그룹의 프로젝트에 접근할 수 있게 됩니다."
+			},
+			"projectGroupsManageMembers": {
+				"label": "그룹 멤버 관리",
+				"description": "모든 프로젝트 그룹에서 멤버를 추가하고 제거하며, 자신을 포함해 누구에게나 어떤 역할이든 부여합니다. 멤버는 그룹의 프로젝트에 접근할 수 있게 됩니다. \"프로젝트 그룹 보기\"와 \"프로젝트 그룹 관리\"도 필요합니다."
+			},
+			"projectGroupsCreateProjects": {
+				"label": "그룹에 프로젝트 생성",
+				"description": "모든 프로젝트 그룹에 프로젝트를 만들고 프로젝트를 그룹으로 이동합니다. 그룹의 멤버는 이 프로젝트에 접근할 수 있게 됩니다."
 			}
 		},
 		"permissionGroups": {
@@ -352,7 +377,8 @@
 			"settings": "설정",
 			"serviceAccounts": "서비스 계정",
 			"git": "Git",
-			"initiatives": "이니셔티브"
+			"initiatives": "이니셔티브",
+			"projectGroups": "프로젝트 그룹"
 		},
 		"defaultDialog": {
 			"title": "기본 역할 설정",
@@ -522,7 +548,8 @@
 				"invalid": "일부 항목이 올바르지 않습니다. 슬러그, 발급자 URL, 클라이언트 ID, 이메일 도메인을 확인하세요.",
 				"saveFailed": "공급자를 저장하지 못했습니다. 다시 시도하세요.",
 				"loadFailed": "SSO 공급자를 불러오지 못했습니다.",
-				"deleteFailed": "공급자를 삭제하지 못했습니다. 다시 시도하세요."
+				"deleteFailed": "공급자를 삭제하지 못했습니다. 다시 시도하세요.",
+				"secretReentry": "발급자 URL을 변경하려면 클라이언트 시크릿을 다시 입력하세요."
 			}
 		},
 		"nav": {
@@ -531,7 +558,8 @@
 			"branding": "브랜딩",
 			"sso": "싱글 사인온",
 			"security": "로그인 보안",
-			"notifications": "알림 전달"
+			"notifications": "알림 전달",
+			"oauth": "MCP OAuth 클라이언트"
 		},
 		"security": {
 			"roles": {
@@ -601,6 +629,26 @@
 			"streams": "백그라운드 작업",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "{{time}}에 확인"
+		},
+		"oauth": {
+			"title": "OAuth 리디렉트 URI",
+			"description": "MCP 클라이언트가 등록할 때 원격 MCP OAuth 서버가 허용하는 리디렉트 URI입니다. 루프백(localhost) URI는 항상 허용되며, 그 외 URI는 아래 목록과 정확히 일치해야 합니다.",
+			"defaultHint": "워크스페이스 설정이 저장되어 있지 않아 서버 환경 기본값이 적용됩니다.",
+			"entryLabel": "허용된 리디렉트 URI",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "URI 추가",
+			"remove": "URI 삭제",
+			"emptyHint": "목록이 비어 있습니다: 루프백 클라이언트만 등록할 수 있습니다.",
+			"reset": "서버 기본값으로 재설정",
+			"resetHint": "재설정하면 워크스페이스 설정이 지워지고 서버 환경 기본값이 다시 적용됩니다.",
+			"loading": "OAuth 설정 불러오는 중",
+			"errors": {
+				"saveFailed": "리디렉트 URI 허용 목록을 저장하지 못했습니다.",
+				"resetFailed": "리디렉트 URI 허용 목록을 재설정하지 못했습니다.",
+				"loadFailed": "리디렉트 URI 허용 목록을 불러오지 못했습니다."
+			},
+			"save": "변경사항 저장",
+			"retry": "다시 시도"
 		}
 	},
 	"serviceAccounts": {

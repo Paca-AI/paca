@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Paca-AI/api/internal/platform/messaging"
 	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
 	"github.com/Paca-AI/api/internal/platform/storage"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
@@ -144,7 +145,9 @@ func newPluginRuntimeE2EEnv(t *testing.T, limits pluginrt.ResourceLimits) *plugi
 	store, s3Mode := newPluginE2EStore(t, env.ctx, wasmDir)
 
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	runtime := pluginrt.NewRuntime(store, pluginrt.HostServices{DB: db.DB, Log: log}, limits, log)
+	runtime := pluginrt.NewRuntime(store, pluginrt.HostServices{
+		DB: db.DB, Log: log, Publisher: messaging.NewPublisher(env.redisClient, log),
+	}, limits, log)
 
 	authorizer := pgRepo.NewIAMAuthorizer(db)
 	pluginRepo := pgRepo.NewPluginRepository(db)
@@ -267,10 +270,16 @@ func (p *pluginRuntimeE2EEnv) doRawBody(t *testing.T, method, path, token string
 // runtime, mirroring what happens for a real deployment after a restart.
 func (p *pluginRuntimeE2EEnv) installAndLoad(t *testing.T, token, pluginName string, routes []map[string]any, enabled bool) string {
 	t.Helper()
+	return p.installAndLoadWASM(t, token, pluginName, buildEchoPluginFixture(t), routes, enabled)
+}
 
-	wasmBytes, err := os.ReadFile(buildEchoPluginFixture(t))
+// installAndLoadWASM is installAndLoad for a fixture other than echoplugin.
+func (p *pluginRuntimeE2EEnv) installAndLoadWASM(t *testing.T, token, pluginName, wasmPath string, routes []map[string]any, enabled bool) string {
+	t.Helper()
+
+	wasmBytes, err := os.ReadFile(wasmPath)
 	if err != nil {
-		t.Fatalf("read echoplugin fixture: %v", err)
+		t.Fatalf("read plugin fixture: %v", err)
 	}
 	pluginDir := filepath.Join(p.wasmDir, pluginName)
 	if err := os.MkdirAll(pluginDir, 0o755); err != nil {

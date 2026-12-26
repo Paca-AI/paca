@@ -212,8 +212,14 @@
 				"nameInvalid": "A projekt neve üres vagy érvénytelen.",
 				"prefixTaken": "Ezt az előtagot már egy másik projekt használja.",
 				"prefixInvalid": "Az előtag 1–10 nagybetűből/számjegyből állhat (pl. PACA).",
-				"generic": "Hiba történt. Próbálja újra."
-			}
+				"generic": "Hiba történt. Próbálja újra.",
+				"groupNotFound": "Ez a csoport már nem létezik. Válasszon másikat."
+			},
+			"groupLabel": "Projektcsoport",
+			"noGroup": "Csoport nélkül",
+			"chooseGroup": "Válasszon csoportot",
+			"groupRequired": "Csak csoportban hozhat létre projektet.",
+			"groupAccess": "A csoport tagjai hozzáférést kapnak a projekthez, a csoportbeli szerepköreikkel."
 		},
 		"legacyPluginsBanner": {
 			"title_one": "Egy bővítményt frissíteni kell",

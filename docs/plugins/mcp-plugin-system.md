@@ -56,7 +56,24 @@ Add an `mcp` section to your `plugin.json`:
 
 `remoteEntryUrl` points to the plugin's MCP entry module — a Node.js-compatible ESM bundle built from your plugin source. The MCP server dynamically imports it via `import(url)`.
 
-> **Local development:** `http://` URLs are supported. The server fetches the source over HTTP and re-evaluates it internally. Use `https://` or `file://` in production.
+> **Local development:** `http://localhost` URLs work when the Paca server itself is on `localhost`. Use a bundle path or `https://` in production.
+
+### Allowed URLs
+
+The module runs inside the MCP server process, so the URL is restricted twice.
+
+The API refuses to install or update a plugin unless `mcp.remoteEntryUrl` is:
+
+- a path under `/plugins-mcp/` (the gateway's bundle folder);
+- an `https://` URL; or
+- an `http://` URL on `localhost`, or with a path under `/plugins-mcp/`.
+
+The MCP server then applies its own rules to what it was given:
+
+- only `https://` and `http://` (no `file://` or `data:`);
+- an `https://` host other than the Paca server must not be, or resolve to, a private address;
+- an `http://` host other than the Paca server must be `localhost`, and only if the Paca server is too;
+- redirects are not followed, and a module over 10 MiB is refused.
 
 ## Plugin MCP Entry Module
 
@@ -199,7 +216,7 @@ Tool names must match `[a-z][a-z0-9_]*`.
 - Plugin MCP modules run in the **same Node.js process** as the MCP server with no sandboxing (v1). Only install plugins from trusted sources.
 - The `PluginAPIClient` authenticates using the MCP server's API key. Plugin access is scoped by Paca's existing authorization model (routes under `/api/v1/plugins/{pluginId}/`).
 - The server fetches `remoteEntryUrl` at startup — not at every tool call — so the module is cached for the server's lifetime.
-- `http://` URLs are permitted for local development only. In production, all `remoteEntryUrl` values should use `https://`.
+- `remoteEntryUrl` is restricted as described under [Allowed URLs](#allowed-urls).
 
 ## Error Handling
 

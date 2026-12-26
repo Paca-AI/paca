@@ -915,6 +915,77 @@ test.describe("Automation nodes — fields, subtasks, links, comments and notifi
 			}
 		});
 
+		test("a branch compares a date custom field by day", async ({
+			request,
+		}) => {
+			await api(request, "post", `/projects/${projectId}/custom-fields`, {
+				field_key: "review",
+				display_name: "Review",
+				field_type: "date",
+			});
+			const inProgress = await statusId(request, projectId, "In Progress");
+			const trigger = await addNode(request, projectId, automationId, {
+				kind: "trigger",
+				type: "status_changed",
+				config: { status_id: inProgress },
+			});
+			const branches = [
+				["before", "less_than"],
+				["on", "equals"],
+				["after", "greater_than"],
+			] as const;
+			const condition = await addNode(request, projectId, automationId, {
+				kind: "condition",
+				type: "condition",
+				config: {
+					branches: branches.map(([handle, operator]) => ({
+						handle,
+						label: handle,
+						tree: {
+							field: "custom_field",
+							field_key: "review",
+							operator,
+							// The editor saves the text typed into its value input.
+							value: "2026-06-01",
+						},
+					})),
+				},
+			});
+			await addEdge(request, projectId, automationId, trigger, condition);
+			for (const [handle] of branches) {
+				const action = await addNode(request, projectId, automationId, {
+					kind: "action",
+					type: "update_task",
+					config: { update: { tags: [handle], tags_mode: "add" } },
+				});
+				await addEdge(
+					request,
+					projectId,
+					automationId,
+					condition,
+					action,
+					handle,
+				);
+			}
+			await activate(request, projectId, automationId);
+
+			for (const [day, tag] of [
+				["2026-05-31", "before"],
+				["2026-06-01", "on"],
+				["2026-06-02", "after"],
+			] as const) {
+				const task = await createTask(request, projectId, {
+					title: `Review ${day}`,
+					// The value the task page's date picker saves.
+					custom_fields: { review: `${day}T00:00:00Z` },
+				});
+				await setStatus(request, projectId, task, "In Progress");
+				await expect
+					.poll(async () => (await getTask(request, projectId, task)).tags)
+					.toEqual([tag]);
+			}
+		});
+
 		test("adding a tag keeps the existing ones", async ({ request }) => {
 			const inProgress = await statusId(request, projectId, "In Progress");
 			const trigger = await addNode(request, projectId, automationId, {

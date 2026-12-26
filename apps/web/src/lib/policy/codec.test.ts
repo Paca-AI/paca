@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
 	actionsToPolicy,
 	allowedActionsOf,
+	CREATE_PROJECTS_IN_GROUPS,
+	MANAGE_GROUP_MEMBERS,
 	PLATFORM_RESOURCES,
 	policyToActions,
 } from "./codec";
@@ -40,6 +42,44 @@ describe("actionsToPolicy", () => {
 			actions: ["dashboard:view"],
 		});
 	});
+	it("keeps global chat in one statement on the agent resources", () => {
+		const policy: Policy = {
+			version: "2026-10-01",
+			statements: [
+				{
+					effect: "Allow",
+					actions: ["conversations:read", "conversations:write"],
+					resources: ["agent", "agent/*"],
+				},
+			],
+		};
+		const back = policyToActions(policy, "platform");
+		expect(back).toEqual({
+			ok: true,
+			actions: ["conversations:read", "conversations:write"],
+		});
+		if (back.ok) {
+			expect(actionsToPolicy(back.actions, "platform")).toEqual(policy);
+		}
+	});
+	it("puts project groups on their own resources, not on projects", () => {
+		const p = actionsToPolicy(
+			["projects:create", "project_groups:*"],
+			"platform",
+		);
+		expect(p.statements).toEqual([
+			{
+				effect: "Allow",
+				actions: ["projects:create"],
+				resources: ["project"],
+			},
+			{
+				effect: "Allow",
+				actions: ["project_groups:*"],
+				resources: ["project_group", "project_group/*"],
+			},
+		]);
+	});
 	it("still reads a platform policy written on every root", () => {
 		const legacy: Policy = {
 			statements: [
@@ -54,6 +94,19 @@ describe("actionsToPolicy", () => {
 			ok: true,
 			actions: ["users:read", "dashboard:view"],
 		});
+	});
+	it.each([
+		["project_groups:write"],
+		["service_accounts:read"],
+		["*"],
+		["*", "users:read"],
+	])("does not take %j on those roots for a checkbox, which would grant more", (...actions) => {
+		const policy: Policy = {
+			statements: [
+				{ effect: "Allow", actions, resources: [...PLATFORM_RESOURCES] },
+			],
+		};
+		expect(policyToActions(policy, "platform").ok).toBe(false);
 	});
 	it("writes project/* for a project role", () => {
 		const p = actionsToPolicy(["tasks:read"], "project");
@@ -98,6 +151,105 @@ describe("policyToActions round trip", () => {
 		expect(back).toEqual({ ok: true, actions });
 		// and the other way: re-encoding what we read gives the same document
 		if (back.ok) expect(actionsToPolicy(back.actions, scope)).toEqual(policy);
+	});
+});
+
+describe("managing the members of groups", () => {
+	const assign = (...resources: string[]) => ({
+		effect: "Allow" as const,
+		actions: ["roles:assign"],
+		resources,
+	});
+	const workspace = assign("role", "role/*");
+	const inGroups = assign("project_group/*");
+	const createToo = {
+		...inGroups,
+		actions: ["projects:create", "roles:assign"],
+	};
+
+	it.each([
+		["of workspace roles", [workspace], ["roles:assign"]],
+		["in groups", [inGroups], [MANAGE_GROUP_MEMBERS]],
+		["in both", [workspace, inGroups], ["roles:assign", MANAGE_GROUP_MEMBERS]],
+		[
+			"in groups, next to creating projects there",
+			[createToo],
+			[CREATE_PROJECTS_IN_GROUPS, MANAGE_GROUP_MEMBERS],
+		],
+	])("keeps the right %s as it is", (_name, statements, actions) => {
+		const policy: Policy = { version: "2026-10-01", statements };
+		expect(policyToActions(policy, "platform")).toEqual({ ok: true, actions });
+		expect(actionsToPolicy(actions, "platform")).toEqual(policy);
+	});
+
+	it.each([
+		["one group", assign("project_group/g1/*")],
+		["some roles", assign("project_group/*/role/r1")],
+		[
+			"workspace roles and one project",
+			assign("project_group/*", "project/p1"),
+		],
+		[
+			"rights of both kinds",
+			{ ...createToo, resources: ["project_group/*", "project"] },
+		],
+		[
+			"the groups themselves too",
+			{ ...inGroups, actions: ["roles:assign", "project_groups:read"] },
+		],
+		["no action", { ...inGroups, actions: [] }],
+	])("leaves a statement on %s to the JSON view", (_name, statement) => {
+		expect(policyToActions({ statements: [statement] }, "platform").ok).toBe(
+			false,
+		);
+	});
+});
+
+describe("creating projects in groups", () => {
+	const create = (...resources: string[]) => ({
+		effect: "Allow" as const,
+		actions: ["projects:create"],
+		resources,
+	});
+	const onProject = create("project");
+	const inGroups = create("project_group/*");
+
+	it.each([
+		["outside groups", [onProject], ["projects:create"]],
+		["in groups", [inGroups], [CREATE_PROJECTS_IN_GROUPS]],
+		[
+			"in both",
+			[onProject, inGroups],
+			["projects:create", CREATE_PROJECTS_IN_GROUPS],
+		],
+	])("keeps the right %s as it is", (_name, statements, actions) => {
+		const policy: Policy = { version: "2026-10-01", statements };
+		expect(policyToActions(policy, "platform")).toEqual({ ok: true, actions });
+		expect(actionsToPolicy(actions, "platform")).toEqual(policy);
+	});
+
+	it("reads both rights from one statement", () => {
+		expect(
+			policyToActions(
+				{ statements: [create("project_group/*", "project")] },
+				"platform",
+			),
+		).toEqual({
+			ok: true,
+			actions: [CREATE_PROJECTS_IN_GROUPS, "projects:create"],
+		});
+	});
+
+	it.each([
+		["one group", create("project_group/g1")],
+		["other resources too", create("project_group/*", "project/p1")],
+		[
+			"other actions too",
+			{ ...inGroups, actions: ["projects:create", "projects:read"] },
+		],
+	])("leaves a statement on %s to the JSON view", (_name, statement) => {
+		const policy: Policy = { statements: [statement] };
+		expect(policyToActions(policy, "platform").ok).toBe(false);
 	});
 });
 

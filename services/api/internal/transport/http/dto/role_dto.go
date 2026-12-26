@@ -21,8 +21,7 @@ type RoleRequest struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Policy is the IAM policy document, kept as raw JSON: the service parses
-	// and validates it, and the escalation guard in the middleware reads the
-	// same bytes.
+	// and validates it.
 	Policy json.RawMessage `json:"policy"`
 }
 
@@ -66,6 +65,7 @@ type RoleResponse struct {
 	IsDefault bool       `json:"is_default"`
 	// AttachmentCount is how many attachments reference the role: all of
 	// them in platform listings, those inside the project in project listings.
+	// Holding it through a project group counts too.
 	AttachmentCount int       `json:"attachment_count"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`

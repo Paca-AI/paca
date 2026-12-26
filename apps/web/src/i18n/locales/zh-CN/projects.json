@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "此代理已关闭该触发类型，因此没有发起任何操作。",
 		"configBundle": {
 			"importButton": "导入",
 			"export": "导出",
@@ -439,6 +440,7 @@
 			"generating": "正在生成…",
 			"generateFailed": "无法生成令牌，请重试。",
 			"tokenWarning": "请立即复制 — 它不会再次显示。",
+			"powershellHint": "在 Windows 的 PowerShell 中，请改为运行：",
 			"claudeSetupTokenHint": "Claude Code 还需要单独进行一次登录 — 请在启动下面的桥接程序之前运行此命令，否则桥接程序将没有可用于身份验证的凭据：",
 			"claudeOauthExportHint": "此命令只会打印令牌 — 请复制它并导出，以便桥接程序能够真正使用它：",
 			"localAuthExportHint": "{{provider}} 在桥接程序启动前也需要进行自己的本地身份验证，否则将没有可用于身份验证的凭据：",
@@ -529,6 +531,17 @@
 				"parallelismLimitFixedHint": "该代理固定为 1——它在单一共享目录中工作(ACP 代理的本地检出目录,或静态默认环境),因此一次只能安全运行一个对话。",
 				"assignedCommentTriggerLabel": "响应已分配任务的评论",
 				"assignedCommentTriggerHint": "默认关闭。开启后，人在分配给此代理的任务上的评论会直接为其发起对话，无需 @提及。代理或自动化的评论不计入，已提及该代理的评论照常触发。提及其他人或代理的评论视为发给对方，不会发起对话。",
+				"triggersTitle": "触发器",
+				"triggerTaskAssignedLabel": "任务分配",
+				"triggerTaskAssignedHint": "默认开启。关闭后，给此代理分配任务（或自动化指向它）不会有任何动作。",
+				"triggerCommentMentionLabel": "评论提及",
+				"triggerCommentMentionHint": "默认开启。关闭后，在任务或文档评论中 @提及此代理不会有任何动作。",
+				"triggerDescriptionWriteLabel": "用 AI 撰写",
+				"triggerDescriptionWriteHint": "默认开启。关闭后，让此代理撰写任务描述不会有任何动作。",
+				"triggerAutomationMessageLabel": "自动化消息",
+				"triggerAutomationMessageHint": "默认开启。关闭后，直接给此代理发消息的自动化和 Git 事件不会有任何动作。",
+				"triggerChatMessageLabel": "聊天消息",
+				"triggerChatMessageHint": "默认开启。关闭后，与此代理聊天不会发起对话。",
 				"assignedCommentWindowLabel": "评论汇总窗口（分钟）",
 				"assignedCommentWindowHint": "在发起对话前继续收集同一任务后续评论的时长，使连续的评论合并为包含全部内容的一个回合。0 表示立即发起。",
 				"environmentSection": "环境",
@@ -579,7 +592,8 @@
 				"restrictProjectsLabel": "仅限特定项目",
 				"restrictProjectsHint": "开启后，该智能体只能添加到所选项目并在其中运行。",
 				"allowedProjectsSelected_other": "已选择 {{count}} 个项目",
-				"loadMoreProjects": "加载更多项目"
+				"loadMoreProjects": "加载更多项目",
+				"apiKeyReentry": "更改提供商或基础 URL 会将密钥发送到其他地址。请重新输入 API 密钥后保存。"
 			},
 			"mcp": {
 				"serverCount_one": "已配置 {{count}} 个服务器",
@@ -628,7 +642,8 @@
 					"addVariable": "添加变量",
 					"keyTaken": "该智能体已存在使用此键的环境变量。",
 					"keyReserved": "该键已被沙箱本身保留，请选择其他键。",
-					"addFailed": "添加环境变量失败，请重试。"
+					"addFailed": "添加环境变量失败，请重试。",
+					"redirectsApiKey": "此变量会改变已保存的 API 密钥的发送地址。请在添加密钥之前设置它，或改用基础 URL。"
 				}
 			},
 			"skills": {
@@ -917,6 +932,8 @@
 			"cpuLimitInvalid": "CPU 至少为 0.1(100m)。",
 			"memoryLimitInvalid": "内存至少为 256Mi。",
 			"diskLimitInvalid": "磁盘必须为正整数(GB)。",
+			"imageNotAllowed": "此部署仅允许使用经批准的容器镜像。",
+			"resourceLimitExceeded": "请求的 CPU、内存或磁盘超过了此部署允许的上限。",
 			"nameRequired": "请为环境命名。",
 			"createFailed": "创建环境失败，请重试。",
 			"cancel": "取消",
@@ -1598,7 +1615,8 @@
 			"saved": "已保存 ✓",
 			"noPermission": "您没有权限编辑此项目。",
 			"errors": {
-				"updateFailed": "更新设置失败，请重试。"
+				"updateFailed": "更新设置失败，请重试。",
+				"apiKeyReentry": "更改基础 URL 时请重新输入 API 密钥。"
 			},
 			"notConfigured": {
 				"title": "尚未配置 Jev",
@@ -1758,7 +1776,8 @@
 			"searchAgentsPlaceholder": "按名称或用户名搜索…",
 			"noAgentsMatch": "没有符合搜索条件的智能体。",
 			"searchServiceAccountsPlaceholder": "按名称或描述搜索…",
-			"noServiceAccountsMatch": "没有符合搜索条件的服务账号。"
+			"noServiceAccountsMatch": "没有符合搜索条件的服务账号。",
+			"noUserAccess": "您没有权限查看工作区的用户，因此无法在此选择用户。请让管理员添加该成员。"
 		},
 		"roleChip": {
 			"changeRole": "更改角色",
@@ -1770,13 +1789,17 @@
 				"roleForbidden": "你没有权限分配或移除其中某个角色。",
 				"roleNotFound": "该角色已不存在。",
 				"changeFailed": "更改角色失败。"
-			}
+			},
+			"dialogDescriptionInGroup": "选择 {{name}} 在此项目中直接拥有的角色。通过群组获得的角色保持不变。"
 		},
 		"memberRow": {
 			"removeMember": "移除成员",
 			"agentBadge": "代理",
 			"actions": "成员操作",
-			"serviceAccountBadge": "服务账号"
+			"serviceAccountBadge": "服务账号",
+			"fromGroup": "通过项目群组“{{group}}”获得访问权限，只能在该群组中移除。",
+			"fromHiddenGroup": "通过项目所在的群组获得访问权限，只有管理该群组的人才能移除。",
+			"openGroupMembers": "打开群组成员"
 		},
 		"removeDialog": {
 			"title": "移除成员",
@@ -1785,7 +1808,8 @@
 			"confirmSuffix": "中移除？该成员将立即失去访问权限。",
 			"removeFailed": "移除成员失败，请重试。",
 			"cancel": "取消",
-			"remove": "移除"
+			"remove": "移除",
+			"fromGroup": "该成员现在通过项目所在的群组获得访问权限，只能在该群组中移除。"
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1811,7 +1835,9 @@
 			"title": "没有匹配的成员",
 			"description": "请尝试其他搜索词或角色筛选。",
 			"clear": "清除筛选"
-		}
+		},
+		"groupRoles": "通过群组：",
+		"noDirectRole": "无直接角色"
 	},
 	"aiChat": {
 		"chatWithAgent": "与 AI 智能体聊天",
@@ -2418,7 +2444,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "请联系工作区管理员授予您全局聊天的访问权限。"
 			},
 			"empty": {
 				"title": "暂无对话",
@@ -3259,7 +3286,8 @@
 			"asRole": "角色为 {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "原名“{{name}}”",
-			"member": "对象：{{name}}"
+			"member": "对象：{{name}}",
+			"viaGroup": "通过项目所在的群组"
 		},
 		"projectFields": {
 			"name": "名称",
@@ -3267,7 +3295,8 @@
 			"task_id_prefix": "任务 ID 前缀",
 			"is_public": "可见性",
 			"settings": "设置",
-			"jev_config": "Jev 配置"
+			"jev_config": "Jev 配置",
+			"project_group": "项目群组"
 		},
 		"types": {
 			"sprint_created": "创建了迭代",
@@ -3452,5 +3481,91 @@
 		"comment": "发表评论需要项目成员身份。你的工作区角色允许你查看此项目，但工作区范围的角色（包括超级管理员的完全访问权限）不会让你成为成员。",
 		"openTeam": "在团队页面添加自己",
 		"askAdmin": "请让项目管理员将你添加到项目中。"
+	},
+	"projectGroups": {
+		"title": "项目",
+		"subtitle": "您有权访问的所有项目",
+		"newGroup": "新建群组",
+		"newProject": "新建项目",
+		"starred": "已加星标",
+		"allProjects": "所有项目",
+		"noGroup": "未分组",
+		"loadError": "无法加载项目。",
+		"retry": "重试",
+		"empty": "暂无项目",
+		"emptyHintCreate": "创建您的第一个项目即可开始。",
+		"emptyHintAsk": "有人将您加入项目后，项目会显示在这里。",
+		"emptyGroup": "此群组中没有您可以打开的项目。",
+		"emptyGroupHint": "此群组中还没有项目。新建一个，或从项目菜单中将项目移到这里。",
+		"groupActions": "群组“{{name}}”的操作",
+		"rename": "重命名",
+		"delete": "删除",
+		"cancel": "取消",
+		"nameLabel": "群组名称",
+		"namePlaceholder": "例如：移动应用",
+		"createDialog": {
+			"title": "新建项目群组",
+			"description": "将相关项目放在一起，例如同一客户或同一产品的项目。",
+			"submit": "创建群组"
+		},
+		"renameDialog": {
+			"title": "重命名项目群组",
+			"description": "所有能看到该群组的人都会看到新名称。",
+			"submit": "重命名"
+		},
+		"deleteDialog": {
+			"title": "删除项目群组？",
+			"description": "“{{name}}”将被删除。其中的项目（包括您看不到的项目）会保留，只是不再属于该群组。",
+			"submit": "删除群组"
+		},
+		"card": {
+			"star": "为 {{name}} 加星标",
+			"moreActions": "{{name}} 的更多操作",
+			"openTasks_one": "<n>{{count}}</n> 个未完成任务",
+			"openTasks_other": "<n>{{count}}</n> 个未完成任务"
+		},
+		"move": {
+			"label": "移到群组",
+			"failed": "无法移动项目",
+			"forbidden": "您需要有权分配此项目中的所有角色，并有权在该群组中创建项目。",
+			"notAllowed": "您无法移动此项目。需要有权编辑该项目并分配其角色。",
+			"confirm": {
+				"title": "将“{{name}}”移到“{{group}}”？",
+				"titleOut": "将“{{name}}”移出群组？",
+				"gain": "新群组的成员将获得此项目的访问权限，并使用他们在群组中的角色。",
+				"lose": "当前群组的成员将失去通过该群组获得的访问权限。",
+				"directRoles": "直接在此项目中分配的角色保持不变。",
+				"submit": "移动项目",
+				"submitOut": "移出群组"
+			}
+		},
+		"members": "成员",
+		"membersPage": {
+			"subtitle": "此项目群组的成员在群组的所有项目中都拥有各自的角色，包括以后添加的项目。",
+			"loadError": "无法加载群组成员。",
+			"notFound": "此项目群组不存在，或者您无法查看。",
+			"back": "返回项目",
+			"noPermission": "您没有权限查看此群组的成员",
+			"emptyHint": "添加用户、智能体或服务账号，一次性授予他们此群组所有项目的访问权限。",
+			"limited": "受限",
+			"limitedHint": "此智能体仅被允许加入群组中的部分项目。对于其余项目，它也无法通过群组获得访问权限。",
+			"deleted": "已删除",
+			"addDescription": "选择加入此群组的成员，以及他们在群组项目中的角色。",
+			"noRoleAccess": "您没有权限查看工作区的角色，因此无法在此选择角色。请联系管理员。",
+			"roleDescription": "选择 {{name}} 在此群组各项目中的角色。成员至少保留一个角色。",
+			"directRoles": "直接在项目中分配的角色保持不变。",
+			"agentProjects": "智能体只能访问允许其加入的项目。",
+			"impact": {
+				"add": "新成员将获得此群组中所有项目的访问权限，包括以后添加的项目。",
+				"change": "此更改适用于此群组中的所有项目，包括以后添加的项目。",
+				"remove": "{{name}} 将失去通过此群组对其中所有项目的访问权限，也无法访问以后添加的项目。",
+				"projects_one": "此群组有 {{count}} 个项目。",
+				"projects_other": "此群组有 {{count}} 个项目。",
+				"noProjects": "此群组中还没有项目。",
+				"hiddenProjects": "此群组中可能还有您看不到的项目。"
+			},
+			"removeTitle": "从群组中移除？",
+			"removeDeleted": "{{name}} 的账号已删除，没有访问权限。此操作会将其移出群组。"
+		}
 	}
 }

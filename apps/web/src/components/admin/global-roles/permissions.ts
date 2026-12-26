@@ -1,6 +1,7 @@
 import {
 	Bot,
 	FolderKanban,
+	Folders,
 	GitBranch,
 	KeyRound,
 	type LucideIcon,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 
 import type { PluginKnownPermission } from "@/lib/plugin-api";
+import { CREATE_PROJECTS_IN_GROUPS, MANAGE_GROUP_MEMBERS } from "@/lib/policy";
 
 export { toPluginKnownPermissions } from "@/lib/plugin-api";
 export type KnownPermission = PluginKnownPermission;
@@ -96,6 +98,32 @@ export const KNOWN_PERMISSIONS = [
 		domain: "projects",
 	},
 	{
+		key: "project_groups:read",
+		labelKey: "globalRoles.permissions.projectGroupsRead.label",
+		descriptionKey: "globalRoles.permissions.projectGroupsRead.description",
+		domain: "project_groups",
+	},
+	{
+		key: "project_groups:write",
+		labelKey: "globalRoles.permissions.projectGroupsWrite.label",
+		descriptionKey: "globalRoles.permissions.projectGroupsWrite.description",
+		domain: "project_groups",
+	},
+	{
+		key: MANAGE_GROUP_MEMBERS,
+		labelKey: "globalRoles.permissions.projectGroupsManageMembers.label",
+		descriptionKey:
+			"globalRoles.permissions.projectGroupsManageMembers.description",
+		domain: "project_groups",
+	},
+	{
+		key: CREATE_PROJECTS_IN_GROUPS,
+		labelKey: "globalRoles.permissions.projectGroupsCreateProjects.label",
+		descriptionKey:
+			"globalRoles.permissions.projectGroupsCreateProjects.description",
+		domain: "project_groups",
+	},
+	{
 		key: "agents:read",
 		labelKey: "globalRoles.permissions.agentsRead.label",
 		descriptionKey: "globalRoles.permissions.agentsRead.description",
@@ -105,6 +133,20 @@ export const KNOWN_PERMISSIONS = [
 		key: "agents:write",
 		labelKey: "globalRoles.permissions.agentsWrite.label",
 		descriptionKey: "globalRoles.permissions.agentsWrite.description",
+		domain: "agents",
+	},
+	// On a workspace role these cover chat with global agents outside any
+	// project; a project's conversations are granted by its own roles.
+	{
+		key: "conversations:read",
+		labelKey: "globalRoles.permissions.conversationsRead.label",
+		descriptionKey: "globalRoles.permissions.conversationsRead.description",
+		domain: "agents",
+	},
+	{
+		key: "conversations:write",
+		labelKey: "globalRoles.permissions.conversationsWrite.label",
+		descriptionKey: "globalRoles.permissions.conversationsWrite.description",
 		domain: "agents",
 	},
 	{
@@ -188,6 +230,11 @@ export const PERMISSION_GROUPS = [
 		domain: "projects",
 		labelKey: "globalRoles.permissionGroups.projects",
 		Icon: FolderKanban,
+	},
+	{
+		domain: "project_groups",
+		labelKey: "globalRoles.permissionGroups.projectGroups",
+		Icon: Folders,
 	},
 	{
 		domain: "initiatives",

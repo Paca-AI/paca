@@ -31,7 +31,9 @@ export function dispatchPrimary(
 		name === "get_project" ||
 		name === "create_project" ||
 		name === "update_project" ||
-		name === "delete_project"
+		name === "delete_project" ||
+		name === "list_project_groups" ||
+		name === "move_project_to_group"
 	) {
 		return handleProjectTool(name, args, clients.apiClient);
 	}

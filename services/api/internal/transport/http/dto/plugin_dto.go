@@ -27,6 +27,10 @@ type PluginResponse struct {
 	LegacyPermissions bool      `json:"legacy_permissions,omitempty"`
 	InstalledAt       time.Time `json:"installed_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
+	// GrantedConfigKeys are the restricted keys an administrator approved;
+	// PendingConfigKeys those the plugin asks for and does not have.
+	GrantedConfigKeys []string `json:"granted_config_keys,omitempty"`
+	PendingConfigKeys []string `json:"pending_config_keys,omitempty"`
 }
 
 // PluginResponseFromEntity maps a domain Plugin to its DTO.
@@ -46,6 +50,7 @@ func PluginResponseFromEntityWithSettings(
 	}
 
 	return PluginResponse{
+		GrantedConfigKeys: p.GrantedConfigKeys,
 		ID:                p.ID,
 		Name:              p.Name,
 		Version:           p.Version,
@@ -85,6 +90,9 @@ type InstallPluginRequest struct {
 	Manifest plugindom.PluginManifest `json:"manifest" binding:"required"`
 	// Enabled controls whether the plugin is active immediately after install.
 	Enabled bool `json:"enabled"`
+
+	// ApprovedConfigKeys are the restricted keys the administrator approves.
+	ApprovedConfigKeys []string `json:"approved_config_keys,omitempty"`
 }
 
 // -------------------------------------------------------------------------
@@ -97,6 +105,9 @@ type UpdatePluginRequest struct {
 	Version  *string                   `json:"version"`
 	Manifest *plugindom.PluginManifest `json:"manifest"`
 	Enabled  *bool                     `json:"enabled"`
+
+	// ApprovedConfigKeys are the restricted keys the administrator approves.
+	ApprovedConfigKeys []string `json:"approved_config_keys,omitempty"`
 }
 
 // -------------------------------------------------------------------------
@@ -144,6 +155,8 @@ type MarketplacePluginResponse struct {
 	AvatarURL     string                            `json:"avatar_url,omitempty"`
 	RepositoryURL string                            `json:"repository_url,omitempty"`
 	Artifacts     MarketplacePluginArtifactResponse `json:"artifacts"`
+
+	RequestedConfigKeys []string `json:"requested_config_keys,omitempty"`
 }
 
 // MarketplacePluginArtifactResponse contains downloadable tar.gz URLs.
@@ -166,12 +179,13 @@ func MarketplacePluginListResponseFromCatalog(catalog *pluginrt.MarketplaceCatal
 	items := make([]MarketplacePluginResponse, 0, len(catalog.Plugins))
 	for _, p := range catalog.Plugins {
 		items = append(items, MarketplacePluginResponse{
-			Name:          p.Name,
-			DisplayName:   p.DisplayName,
-			Description:   p.Description,
-			Version:       p.Version,
-			AvatarURL:     p.AvatarURL,
-			RepositoryURL: p.RepositoryURL,
+			RequestedConfigKeys: p.RequestedConfigKeys,
+			Name:                p.Name,
+			DisplayName:         p.DisplayName,
+			Description:         p.Description,
+			Version:             p.Version,
+			AvatarURL:           p.AvatarURL,
+			RepositoryURL:       p.RepositoryURL,
 			Artifacts: MarketplacePluginArtifactResponse{
 				BackendTarGzURL:    p.Artifacts.BackendTarGzURL,
 				FrontendTarGzURL:   p.Artifacts.FrontendTarGzURL,
@@ -189,4 +203,12 @@ func MarketplacePluginListResponseFromCatalog(catalog *pluginrt.MarketplaceCatal
 type InstallMarketplacePluginRequest struct {
 	Name    string `json:"name" binding:"required"`
 	Enabled *bool  `json:"enabled,omitempty"`
+
+	// ApprovedConfigKeys are the restricted keys the administrator approves.
+	ApprovedConfigKeys []string `json:"approved_config_keys,omitempty"`
+}
+
+// UpgradeMarketplacePluginRequest is the optional body of a marketplace upgrade.
+type UpgradeMarketplacePluginRequest struct {
+	ApprovedConfigKeys []string `json:"approved_config_keys,omitempty"`
 }

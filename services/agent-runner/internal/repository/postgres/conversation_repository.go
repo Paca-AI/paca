@@ -88,12 +88,12 @@ func (r *ConversationRepository) UpdateStatusInterrupted(ctx context.Context, id
 }
 
 // RunningConversation is one agent_conversations row still marked "running",
-// with just the fields agent-runner's startup reconciliation needs to decide
+// with just the fields agent-runner's reconciliation passes need to decide
 // whether the row is a leftover from a previous process or a turn some live
 // replica is actually running — see ListRunningConversations.
 type RunningConversation struct {
 	ID uuid.UUID `db:"id"`
-	// AgentID/AgentType come from the owning agent; AgentType gates the
+	// AgentID/AgentType come from the owning agent; AgentType picks the
 	// check (only llm-type turns get a per-conversation sandbox at all —
 	// acp and provider_cli turns run inside a daemon or a static
 	// environment).
@@ -101,19 +101,22 @@ type RunningConversation struct {
 	AgentType   string        `db:"agent_type"`
 	ProjectID   uuid.NullUUID `db:"project_id"`
 	Environment uuid.NullUUID `db:"environment_id"`
-	UpdatedAt   time.Time     `db:"updated_at"`
+	// TimeoutMinutes is the owning agent's turn timeout. Only acp rows need
+	// it: nothing heartbeats them once their turn is dispatched.
+	TimeoutMinutes int       `db:"timeout_minutes"`
+	UpdatedAt      time.Time `db:"updated_at"`
 }
 
 // ListRunningConversations returns every conversation currently marked
 // "running", across agents and projects — the input to agent-runner's
-// startup reconciliation (see cmd/agent-runner's
-// reconcileRunningConversationsOnStartup). Unfiltered on purpose: which of
+// startup and periodic reconciliation (see cmd/agent-runner's
+// reconcileRunningConversationsOnStartup and reapStaleConversations). Unfiltered on purpose: which of
 // these are genuinely orphaned is a decision the caller makes against the
 // sandbox backend's own live set, not something this query can know.
 func (r *ConversationRepository) ListRunningConversations(ctx context.Context) ([]RunningConversation, error) {
 	var rows []RunningConversation
 	err := r.db.SelectContext(ctx, &rows, `
-		SELECT c.id, c.agent_id, a.agent_type, c.project_id, c.environment_id, c.updated_at
+		SELECT c.id, c.agent_id, a.agent_type, c.project_id, c.environment_id, a.timeout_minutes, c.updated_at
 		FROM agent_conversations c
 		JOIN agents a ON a.id = c.agent_id
 		WHERE c.status = 'running' AND c.deleted_at IS NULL

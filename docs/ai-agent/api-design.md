@@ -17,7 +17,7 @@ Every agent has an `agent_type` of either `llm` or `acp` (default `llm` when omi
 
 List the agents visible in a project, ordered by name and cursor-paginated: the project's own agents plus any global agents invited into it. Query: `page_size` (1-100, default 30), `cursor` (the previous page's `next_cursor`), `search` (every word must appear in the name, handle or description), `ids` (up to 100 agent ids — a batch lookup), and `scope` (`project` or `global`) to keep only one kind. The same pagination applies to `GET /api/v1/admin/agents` and `GET /api/v1/agents` (the global agents).
 
-The two global listings differ in what they return. `GET /api/v1/admin/agents` needs `agents:read` and returns each agent's full configuration. `GET /api/v1/agents` is open to every signed-in caller, so that anyone can pick a global agent to chat with or invite into a project, and returns only `id`, `agent_scope`, `name`, `handle`, `description`, `avatar_url`, `avatar_thumb_url`, `agent_type`, `llm_provider`, `acp_provider` and `cli_provider`.
+The two global listings differ in what they return. `GET /api/v1/admin/agents` needs `agents:read` and returns each agent's full configuration. `GET /api/v1/agents` is open to every signed-in caller, so that anyone can pick a global agent to invite into a project or chat with (chatting itself needs a permission, see [Global Chat](#global-chat)), and returns only `id`, `agent_scope`, `name`, `handle`, `description`, `avatar_url`, `avatar_thumb_url`, `agent_type`, `llm_provider`, `acp_provider` and `cli_provider`. By default it lists every global agent. With `chattable=true` it lists only those the caller may chat with (`conversations:write`), so none for a caller without the permission; an invalid value answers `400`.
 
 **Project allowlist.** `POST /api/v1/admin/agents` and `PATCH /api/v1/admin/agents/:agentId` accept `allowed_project_ids`: a list of project ids, or `null` for unrestricted (on `PATCH`, omit it to leave it unchanged). Only the `/admin/agents` responses include it, and the project-level agent routes cannot change it. `GET /api/v1/agents?allowed_in_project=<projectId>` returns only agents that may be invited into that project. Inviting or running an excluded agent fails with `403 AGENT_PROJECT_NOT_ALLOWED`.
 
@@ -135,7 +135,7 @@ Update agent configuration. `agent_type` itself is immutable after creation — 
 
 ### `DELETE /api/v1/projects/:projectId/agents/:agentId`
 
-Soft-delete the agent and its corresponding project member. Stops any running conversations for this agent.
+Soft-delete the agent and its corresponding project member. Stops any running conversations for this agent. A global agent is deleted everywhere, as by `DELETE /api/v1/admin/agents/:agentId`: it leaves every project and project group, not only this project.
 
 ---
 
@@ -151,7 +151,8 @@ Issue a new local-bridge connection token, invalidating any previous one. The pl
 ```json
 {
   "token": "<plaintext-token>",
-  "run_command": "paca-acp-bridge run --agent-id <agent-id> --token <plaintext-token> --server https://your-paca-instance.example.com"
+  "run_command": "PACA_ACP_TOKEN=<plaintext-token> paca-acp-bridge run --agent-id <agent-id> --server https://your-paca-instance.example.com",
+  "run_command_powershell": "$env:PACA_ACP_TOKEN='<plaintext-token>'; paca-acp-bridge run --agent-id <agent-id> --server https://your-paca-instance.example.com"
 }
 ```
 
@@ -253,6 +254,22 @@ Remove a skill.
 
 ---
 
+## Stored Secrets and Their Destination
+
+API keys and MCP header and env values are write-only, so whoever changes where one is sent has to send it again, or drop it. Each of these returns `400`:
+
+| Change | Error code |
+|---|---|
+| `llm_provider`, `llm_base_url` or `cli_provider` without `llm_api_key` / `cli_api_key`, while a key is stored (`""` removes the key) | `AGENT_API_KEY_REENTRY_REQUIRED` |
+| Adding or replacing an endpoint, proxy or CA variable (`OPENAI_HOST`, `ANTHROPIC_BASE_URL`, `HTTPS_PROXY`, `SSL_CERT_FILE`, …) while a key is stored | `AGENT_ENV_VAR_REDIRECTS_API_KEY` |
+| An MCP server's `url` while keeping stored headers, or its `command`/`args` while keeping stored env values | `AGENT_MCP_SECRETS_REENTRY_REQUIRED` |
+| A project's Jev `base_url` without `api_key` | `PROJECT_JEV_API_KEY_REENTRY_REQUIRED` |
+| An SSO provider's `issuer_url` without `client_secret` | `SSO_CLIENT_SECRET_REENTRY_REQUIRED` |
+
+To point an agent at an endpoint that only a variable can express, remove the key, set the variable, then enter the key again. This does not contain the key inside the sandbox: whoever can change what the agent runs or is told can still read it there.
+
+---
+
 ## Agent Environment Variables
 
 `llm`-type agents only — secret environment variables injected into the agent's sandbox container at conversation start (e.g., a repo-specific token an MCP server needs). Unsupported for `acp` agents, which run entirely in the user's own local environment instead.
@@ -334,7 +351,7 @@ A conversation carries `interrupt_reason` when its last turn ended without compl
 | Value | Meaning |
 |---|---|
 | `runner_shutdown` | agent-runner was shut down (deploy, node drain) mid-turn |
-| `orphaned` | agent-runner died mid-turn; its startup reconciliation found no live sandbox |
+| `orphaned` | agent-runner died mid-turn; its reconciliation found no live sandbox, or an `acp` turn well past the agent's timeout |
 | `timeout` | the turn hit the agent's timeout |
 | `max_tool_calls` | the turn hit the agent's tool-call cap |
 | `provider_rate_limit` | the LLM provider rate-limited the run |
@@ -487,3 +504,24 @@ Start a new chat session with an agent.
 ### `POST /api/v1/projects/:projectId/agents/:agentId/chat-sessions/:sessionId/messages`
 
 Send a follow-up message in an existing chat session. **Response:** `201 Created` `{"conversation": {...}}` — the (possibly new) conversation this message triggered. There is no separate "list messages" endpoint — a session's `conversation_id` links to its conversation, whose message history is read via the conversation events endpoint above.
+
+---
+
+## Global Chat
+
+Chatting with a global agent outside any project. The routes mirror the project ones above, without the project:
+
+| Route | Permission |
+|---|---|
+| `GET /api/v1/agents/:agentId/chat-sessions` | `conversations:read` on `agent/<agentId>` |
+| `POST /api/v1/agents/:agentId/chat-sessions` | `conversations:write` on `agent/<agentId>` |
+| `POST /api/v1/agents/chat-sessions/:sessionId/messages` | `conversations:write` on the session's agent |
+| `GET /api/v1/agents/conversations` | `conversations:read` on `agent/*` |
+| `GET /api/v1/agents/conversations/:conversationId`, `GET .../events`, `POST .../heartbeat` | `conversations:read` on the conversation's agent |
+| `POST /api/v1/agents/conversations/:conversationId/stop`, `.../pause`, `.../messages` | `conversations:write` on the conversation's agent |
+| `PATCH`, `DELETE /api/v1/agents/conversations/:conversationId` | `conversations:write` on the conversation's agent |
+| `POST /api/v1/agents/resolve-auto` | `conversations:write` on `agent/*` |
+
+The built-in `USER` role, which every new account starts with, holds both actions on every global agent. A caller without the permission gets `403 FORBIDDEN`. A conversation or session that does not exist answers `404` to a caller who holds the action on `agent/*`, and `403` to everyone else. A project's chat session counts as one that does not exist here.
+
+Callers only ever see their own sessions and conversations: someone else's answers `404`, even with the permission. The conversation list, and the agents `resolve-auto` picks from, leave out agents the caller's roles deny. When none is left, `resolve-auto` answers `404 AGENT_NOT_FOUND`.

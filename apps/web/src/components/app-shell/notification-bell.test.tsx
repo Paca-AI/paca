@@ -15,6 +15,11 @@ const mocks = vi.hoisted(() => ({
 	markNotificationAsReadMock: vi.fn(),
 	markAllNotificationsAsReadMock: vi.fn(),
 	pushSettingsMock: vi.fn(),
+	globalChat: { canRead: true, canWrite: true, isLoading: false },
+}));
+
+vi.mock("@/hooks/use-conversation-access", () => ({
+	useConversationAccess: () => mocks.globalChat,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -100,6 +105,7 @@ async function renderAndOpen() {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 beforeEach(() => {
+	mocks.globalChat.canRead = true;
 	mocks.navigateMock.mockReset();
 	mocks.listNotificationsMock.mockReset();
 	mocks.markNotificationAsReadMock.mockReset().mockResolvedValue(undefined);
@@ -187,6 +193,36 @@ describe("NotificationBell", () => {
 			to: "/projects/$projectId/conversations/$conversationId",
 			params: { projectId: "proj-a", conversationId: "conv-p" },
 		});
+	});
+
+	it("only marks a global question as read when the caller cannot open global chat", async () => {
+		mocks.globalChat.canRead = false;
+		mocks.listNotificationsMock.mockResolvedValue({
+			items: [
+				makeNotification({
+					id: "n-global",
+					type: "question",
+					task_id: null,
+					project_id: null,
+					project_name: "",
+					conversation_id: "conv-g",
+					conversation_title: "Plan the release",
+				}),
+			],
+			page_size: 20,
+			next_cursor: null,
+			unread_count: 1,
+		});
+
+		await renderAndOpen();
+		await userEvent.click(
+			await screen.findByText(/asked you a question in Plan the release/),
+		);
+
+		expect(mocks.markNotificationAsReadMock.mock.calls[0]?.[0]).toBe(
+			"n-global",
+		);
+		expect(mocks.navigateMock).not.toHaveBeenCalled();
 	});
 
 	it("renders an actor's initials and the assigned/mentioned badge icon", async () => {

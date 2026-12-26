@@ -574,6 +574,21 @@ func TestUpdateProvider_NilSecretKeepsStored(t *testing.T) {
 	}
 }
 
+// GHSA-q6g7-6rw4-r4ff HIGH-04: the issuer decides where the stored secret goes.
+func TestUpdateProvider_IssuerChangeNeedsTheSecretAgain(t *testing.T) {
+	svc, repo, _ := newTestService(t, newFakeUsers())
+	p := createCorp(t, svc, "https://idp.example", func(in *ssodom.ProviderInput) { in.Enabled = false })
+	_, err := svc.UpdateProvider(context.Background(), p.ID, ssodom.ProviderInput{
+		Slug: "corp", DisplayName: "Corp", IssuerURL: "https://attacker.example", ClientID: "paca-client",
+	})
+	if !errors.Is(err, ssodom.ErrSecretReentryRequired) {
+		t.Fatalf("err = %v", err)
+	}
+	if got := repo.providers[p.ID].IssuerURL; got != "https://idp.example" {
+		t.Errorf("issuer = %q, want it unchanged", got)
+	}
+}
+
 func TestResolveUser(t *testing.T) {
 	ctx := context.Background()
 	existingEmail := "boss@corp.example"

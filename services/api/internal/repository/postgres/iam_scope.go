@@ -59,21 +59,27 @@ var (
 		"doc.folder_id": {scalar: "documents.folder_id"},
 		// The folder plus every ancestor; UNION ends a corrupt parent cycle.
 		"doc.ancestor_folder_ids": {multi: `ARRAY(WITH RECURSIVE anc(id, parent_id) AS (
-				SELECT f.id, f.parent_id FROM doc_folders f WHERE f.id = documents.folder_id
+				SELECT f.id, f.parent_id FROM ` + docFolderNodesSQL + ` f WHERE f.id = documents.folder_id
 			  UNION
-				SELECT f.id, f.parent_id FROM doc_folders f JOIN anc a ON f.id = a.parent_id
+				SELECT f.id, f.parent_id FROM ` + docFolderNodesSQL + ` f JOIN anc a ON f.id = a.parent_id
 			) SELECT id::text FROM anc)`},
 	}
 	agentScopeColumns = scopeColumns{
 		"resource.id":          {scalar: "a.id"},
 		"agent.environment_id": {scalar: "a.default_environment_id"},
 	}
-	environmentScopeColumns = scopeColumns{
+	// The agent of a global chat conversation, and of a project membership.
+	globalConversationAgentScopeColumns = agentScopeColumnsOf("agent_conversations.agent_id")
+	memberAgentScopeColumns             = agentScopeColumnsOf("pm.account_id")
+	environmentScopeColumns             = scopeColumns{
 		"resource.id":      {scalar: "environments.id"},
 		"environment.type": {scalar: "environments.backend"},
 	}
 	initiativeScopeColumns = scopeColumns{
 		"resource.id": {scalar: "i.id"},
+	}
+	projectGroupScopeColumns = scopeColumns{
+		"resource.id": {scalar: "g.id"},
 	}
 	sprintScopeColumns = scopeColumns{
 		"resource.id": {scalar: "sprints.id"},
@@ -97,6 +103,15 @@ var (
 		"conversation.agent_id":       {scalar: "agent_conversations.agent_id"},
 	}
 )
+
+// agentScopeColumnsOf is agentScopeColumns for a query over rows that name an
+// agent in idCol instead of over the agents themselves.
+func agentScopeColumnsOf(idCol string) scopeColumns {
+	return scopeColumns{
+		"resource.id":          {scalar: idCol},
+		"agent.environment_id": {scalar: "(SELECT ag.default_environment_id FROM agents ag WHERE ag.id = " + idCol + ")"},
+	}
+}
 
 // scopeFromContext returns the scope attached to ctx for kind. ok is false
 // when none is attached (workers and internal callers), meaning unrestricted.

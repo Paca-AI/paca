@@ -120,7 +120,7 @@ func newSearchFixture(t *testing.T, platformActions ...string) *searchFixture {
 		},
 	}
 	h := handler.NewProjectHandler(svc, authorizer,
-		handler.WithProjectTaskScoper(authorizer),
+		handler.WithProjectsScoper(authorizer),
 		handler.WithProjectSearch(f.src))
 
 	principal := httpmw.Principal{AccountID: f.user, Kind: accountdom.KindUser, Method: httpmw.MethodSession}

@@ -1,0 +1,18 @@
+# kind cluster for the Kubernetes e2e tests (scripts/k8s-up.sh).
+#
+# Host port 8088 (not 80, which the Docker Compose e2e stack uses) reaches the
+# gateway's NodePort. 30300-30304 are the NodePorts agent-runner hands out for
+# environment port forwards; keep them in step with values.yaml. 9091 is the mock
+# OIDC provider of mock-oidc.yaml.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8088, listenAddress: "127.0.0.1" }
+      - { containerPort: 30090, hostPort: 9091, listenAddress: "127.0.0.1" }
+      - { containerPort: 30300, hostPort: 30300, listenAddress: "127.0.0.1" }
+      - { containerPort: 30301, hostPort: 30301, listenAddress: "127.0.0.1" }
+      - { containerPort: 30302, hostPort: 30302, listenAddress: "127.0.0.1" }
+      - { containerPort: 30303, hostPort: 30303, listenAddress: "127.0.0.1" }
+      - { containerPort: 30304, hostPort: 30304, listenAddress: "127.0.0.1" }

@@ -15,7 +15,7 @@ var errNotControllable = apierr.New(apierr.CodeForbidden,
 // RequireControl admits a caller who controls the account named by idParam
 // (see iam.Authorizer.Controls). It gates changes to what an account executes,
 // next to the route's action gate, never instead of it.
-func RequireControl(a *iam.Authorizer, idParam string) func(http.Handler) http.Handler {
+func RequireControl(a *iam.Authorizer, groups iam.GroupRoles, idParam string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			caller, err := IAMPrincipalFrom(r)
@@ -28,11 +28,11 @@ func RequireControl(a *iam.Authorizer, idParam string) func(http.Handler) http.H
 				presenter.Error(w, r, err)
 				return
 			}
-			if a == nil {
+			if a == nil || groups == nil {
 				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
 				return
 			}
-			ok, err := a.Controls(r.Context(), caller, targetID)
+			ok, err := a.Controls(r.Context(), caller, targetID, groups)
 			if err != nil {
 				presenter.Error(w, r, err)
 				return
@@ -54,8 +54,8 @@ const maxEmailPeekBody = 64 << 10
 // sends an email: single sign-on can link accounts by it, so changing it can
 // hand over the account, while changing a name cannot. A body it cannot read
 // is left to the handler's own 400, which decodes it the same way.
-func RequireControlForEmail(a *iam.Authorizer, idParam string) func(http.Handler) http.Handler {
-	control := RequireControl(a, idParam)
+func RequireControlForEmail(a *iam.Authorizer, groups iam.GroupRoles, idParam string) func(http.Handler) http.Handler {
+	control := RequireControl(a, groups, idParam)
 	return func(next http.Handler) http.Handler {
 		gated := control(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

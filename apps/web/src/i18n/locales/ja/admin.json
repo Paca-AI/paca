@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "このユーザーは既に存在しません。",
 				"forbidden": "このユーザーを削除する権限がありません。",
+				"lastFullAccess": "フルアクセスを持つ最後のユーザーのため、削除できません。先に別のユーザーにフルアクセスを付与してください。",
 				"internalError": "問題が発生しました。もう一度お試しください。",
 				"generic": "問題が発生しました。"
 			}
@@ -310,6 +311,14 @@
 				"label": "エージェントの管理",
 				"description": "ワークスペースレベルの AI エージェントを作成・編集・削除"
 			},
+			"conversationsRead": {
+				"label": "グローバルチャットの閲覧",
+				"description": "会話ページと、プロジェクト外でのグローバルエージェントとの自分のチャットを表示します。プロジェクト内の会話はプロジェクトのロールで設定します"
+			},
+			"conversationsWrite": {
+				"label": "グローバルチャットの利用",
+				"description": "プロジェクト外でグローバルエージェントとチャットします。自分の会話の開始、返信、停止、名前の変更、削除ができます。「グローバルチャットの閲覧」も必要です"
+			},
 			"pluginsRead": {
 				"label": "プラグインの閲覧",
 				"description": "インストール済みのプラグインを表示"
@@ -341,6 +350,22 @@
 			"initiativesWrite": {
 				"label": "イニシアチブの管理",
 				"description": "イニシアチブの作成・編集・削除と作業のリンク"
+			},
+			"projectGroupsRead": {
+				"label": "プロジェクトグループの閲覧",
+				"description": "開けるプロジェクトがないグループも含め、すべてのプロジェクトグループとそのメンバーを閲覧します。グループのメンバーは、そのグループのプロジェクトにアクセスできます。"
+			},
+			"projectGroupsWrite": {
+				"label": "プロジェクトグループの管理",
+				"description": "プロジェクトグループの作成・名前の変更・削除を行います。グループのメンバーは、そのグループのプロジェクトにアクセスできるようになります。"
+			},
+			"projectGroupsManageMembers": {
+				"label": "グループメンバーの管理",
+				"description": "すべてのプロジェクトグループでメンバーを追加・削除し、自分自身を含めて任意のロールを割り当てます。メンバーはグループのプロジェクトにアクセスできるようになります。「プロジェクトグループの閲覧」と「プロジェクトグループの管理」も必要です。"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "グループ内でのプロジェクトの作成",
+				"description": "任意のプロジェクトグループでプロジェクトを作成し、グループへプロジェクトを移動します。グループのメンバーは、それらのプロジェクトにアクセスできるようになります。"
 			}
 		},
 		"permissionGroups": {
@@ -352,7 +377,8 @@
 			"settings": "設定",
 			"serviceAccounts": "サービスアカウント",
 			"git": "Git",
-			"initiatives": "イニシアチブ"
+			"initiatives": "イニシアチブ",
+			"projectGroups": "プロジェクトグループ"
 		},
 		"defaultDialog": {
 			"title": "既定のロールを設定",
@@ -522,7 +548,8 @@
 				"invalid": "無効な項目があります。スラッグ、発行者 URL、クライアント ID、メールドメインを確認してください。",
 				"saveFailed": "プロバイダーを保存できませんでした。もう一度お試しください。",
 				"loadFailed": "SSO プロバイダーを読み込めませんでした。",
-				"deleteFailed": "プロバイダーを削除できませんでした。もう一度お試しください。"
+				"deleteFailed": "プロバイダーを削除できませんでした。もう一度お試しください。",
+				"secretReentry": "発行者 URL を変更するには、クライアントシークレットをもう一度入力してください。"
 			}
 		},
 		"nav": {
@@ -531,7 +558,8 @@
 			"branding": "ブランディング",
 			"sso": "シングルサインオン",
 			"security": "ログインセキュリティ",
-			"notifications": "通知の配信"
+			"notifications": "通知の配信",
+			"oauth": "MCP OAuth クライアント"
 		},
 		"security": {
 			"roles": {
@@ -601,6 +629,26 @@
 			"streams": "バックグラウンド処理",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "{{time}} に確認"
+		},
+		"oauth": {
+			"title": "OAuth リダイレクト URI",
+			"description": "MCP クライアントが登録するときにリモート MCP OAuth サーバーが受け入れるリダイレクト URI です。ループバック (localhost) の URI は常に許可され、それ以外は以下と完全に一致する必要があります。",
+			"defaultHint": "ワークスペースの設定は保存されていないため、サーバーの環境既定値が適用されています。",
+			"entryLabel": "許可するリダイレクト URI",
+			"entryPlaceholder": "https://example.com/oauth/callback",
+			"addEntry": "URI を追加",
+			"remove": "URI を削除",
+			"emptyHint": "リストが空です: ループバッククライアントのみ登録できます。",
+			"reset": "サーバー既定値に戻す",
+			"resetHint": "リセットするとワークスペースの設定を消し、サーバーの環境既定値に戻します。",
+			"loading": "OAuth 設定を読み込み中",
+			"errors": {
+				"saveFailed": "リダイレクト URI の許可リストを保存できませんでした。",
+				"resetFailed": "リダイレクト URI の許可リストをリセットできませんでした。",
+				"loadFailed": "リダイレクト URI の許可リストを読み込めませんでした。"
+			},
+			"save": "変更を保存",
+			"retry": "再試行"
 		}
 	},
 	"serviceAccounts": {

@@ -12,10 +12,10 @@ import { isFeedbackEnabledCached } from "@/lib/settings-api";
 
 /**
  * The translated message for a request the server refused because of a
- * workflow rule (a task still blocked by an open one, a dependency loop), or
- * null for any other error. These are expected outcomes, not faults: the
- * toast says what the rule is instead of "Something went wrong" and offers no
- * bug report.
+ * workflow rule (a task still blocked by an open one, a dependency loop, a
+ * project group with members, a role a group still uses), or null for any other
+ * error. These are expected outcomes, not faults: the toast says what the rule
+ * is instead of "Something went wrong" and offers no bug report.
  */
 function ruleRefusalMessage(error: unknown): string | null {
 	const code = getApiErrorCode(error);
@@ -30,6 +30,15 @@ function ruleRefusalMessage(error: unknown): string | null {
 	}
 	if (code === ApiErrorCode.TaskLinkCycle) {
 		return i18n.t("common.errors.taskLinkCycle");
+	}
+	if (code === ApiErrorCode.ProjectGroupHasMembers) {
+		return i18n.t("common.errors.projectGroupHasMembers");
+	}
+	if (code === ApiErrorCode.ProjectMemberFromGroup) {
+		return i18n.t("projects:team.removeDialog.fromGroup");
+	}
+	if (code === ApiErrorCode.RoleUsedByProjectGroup) {
+		return i18n.t("roles:errors.usedByProjectGroup");
 	}
 	return null;
 }

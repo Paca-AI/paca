@@ -72,15 +72,24 @@ export const coreApiErrorCodes = {
 	SSOProviderNotFound: "SSO_PROVIDER_NOT_FOUND",
 	SSOProviderSlugTaken: "SSO_PROVIDER_SLUG_TAKEN",
 	SSOProviderInvalid: "SSO_PROVIDER_INVALID",
+	SSOClientSecretReentryRequired: "SSO_CLIENT_SECRET_REENTRY_REQUIRED",
 	SSODiscoveryFailed: "SSO_DISCOVERY_FAILED",
 
 	// Project domain errors.
 	ProjectNotFound: "PROJECT_NOT_FOUND",
 
+	// Project group domain errors.
+	ProjectGroupNotFound: "PROJECT_GROUP_NOT_FOUND",
+	ProjectGroupNameInvalid: "PROJECT_GROUP_NAME_INVALID",
+	ProjectGroupHasMembers: "PROJECT_GROUP_HAS_MEMBERS",
+	ProjectMemberFromGroup: "PROJECT_MEMBER_FROM_GROUP",
+	RoleUsedByProjectGroup: "ROLE_USED_BY_PROJECT_GROUP",
+
 	// Initiative domain errors.
 	InitiativeNotFound: "INITIATIVE_NOT_FOUND",
 	ProjectNameTaken: "PROJECT_NAME_TAKEN",
 	ProjectNameInvalid: "PROJECT_NAME_INVALID",
+	ProjectJevApiKeyReentryRequired: "PROJECT_JEV_API_KEY_REENTRY_REQUIRED",
 	ProjectPrefixTaken: "PROJECT_PREFIX_TAKEN",
 	ProjectPrefixInvalid: "PROJECT_PREFIX_INVALID",
 	// A validated key of the project's settings (such as pages.hidden) has the
@@ -190,6 +199,7 @@ export const coreApiErrorCodes = {
 	// Plugin domain errors.
 	PluginNotFound: "PLUGIN_NOT_FOUND",
 	PluginNameTaken: "PLUGIN_NAME_TAKEN",
+	PluginPermissionApprovalRequired: "PLUGIN_PERMISSION_APPROVAL_REQUIRED",
 	PluginAlreadyUpToDate: "PLUGIN_ALREADY_UP_TO_DATE",
 	PluginDowngradeNotAllowed: "PLUGIN_DOWNGRADE_NOT_ALLOWED",
 	PluginIncompatibleHostVersion: "PLUGIN_INCOMPATIBLE_HOST_VERSION",

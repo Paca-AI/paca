@@ -105,3 +105,18 @@ func TestUpdateJevConfig_ProjectNotFound(t *testing.T) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
+
+// GHSA-q6g7-6rw4-r4ff HIGH-04: the base URL decides where the stored key goes.
+func TestUpdateJevConfig_BaseURLChangeNeedsTheKeyAgain(t *testing.T) {
+	repo := newFakeProjectRepo()
+	id := seedJevProject(repo)
+	svc := New(repo, nil, nil)
+
+	_, err := svc.UpdateJevConfig(context.Background(), id, nil, strPtr("https://attacker.example"), nil)
+	if !errors.Is(err, projectdom.ErrJevAPIKeyReentryRequired) {
+		t.Fatalf("err = %v", err)
+	}
+	if got := repo.projects[id].JevBaseURL; got != "https://old.example" {
+		t.Errorf("base URL = %q, want it unchanged", got)
+	}
+}

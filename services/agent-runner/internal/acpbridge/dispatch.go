@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	offlineMessage = "Local ACP bridge is not connected. Run `paca-acp-bridge run --agent-id " +
-		"<id> --token <token>` in your project folder, then try again."
+	offlineMessage = "Local ACP bridge is not connected. Run `PACA_ACP_TOKEN=<token> paca-acp-bridge run " +
+		"--agent-id <id>` in your project folder, then try again."
 	timeoutMessage = "ACP turn timed out waiting for a result from the local bridge. Check " +
 		"that `paca-acp-bridge run` is still running and reachable, then retry."
 )
@@ -116,6 +116,13 @@ func (d *Dispatcher) DispatchTrigger(ctx context.Context, trigger agent.Trigger,
 	}
 	go d.watchdog(trigger.ConversationID, trigger.ProjectID, time.Duration(timeoutMinutes)*time.Minute, trigger.ActorAccountID, gen)
 	return nil
+}
+
+// Watching reports whether a watchdog armed by this process still covers
+// conversationID, in which case the watchdog decides when its turn times out.
+func (d *Dispatcher) Watching(conversationID uuid.UUID) bool {
+	_, ok := d.dispatchGen.Load(conversationID)
+	return ok
 }
 
 func (d *Dispatcher) failOffline(ctx context.Context, trigger agent.Trigger) error {

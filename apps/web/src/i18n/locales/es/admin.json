@@ -127,6 +127,7 @@
 			"errors": {
 				"userNotFound": "Este usuario ya no existe.",
 				"forbidden": "No tienes permiso para eliminar a este usuario.",
+				"lastFullAccess": "Este es el último usuario con acceso total, así que no se puede eliminar. Primero da acceso total a otro usuario.",
 				"internalError": "Algo salió mal. Inténtalo de nuevo.",
 				"generic": "Algo salió mal."
 			}
@@ -310,6 +311,14 @@
 				"label": "Gestionar agentes",
 				"description": "Crear, editar y eliminar los agentes de IA del espacio de trabajo"
 			},
+			"conversationsRead": {
+				"label": "Ver el chat global",
+				"description": "Ver la página Conversaciones y los chats propios con agentes globales, fuera de cualquier proyecto. Las conversaciones de un proyecto dependen de los roles del proyecto"
+			},
+			"conversationsWrite": {
+				"label": "Usar el chat global",
+				"description": "Chatear con agentes globales fuera de cualquier proyecto: iniciar, responder, detener, renombrar y eliminar las conversaciones propias. También requiere Ver el chat global"
+			},
 			"pluginsRead": {
 				"label": "Ver plugins",
 				"description": "Ver los plugins instalados"
@@ -341,6 +350,22 @@
 			"initiativesWrite": {
 				"label": "Gestionar iniciativas",
 				"description": "Crear, editar y eliminar iniciativas y vincularles trabajo"
+			},
+			"projectGroupsRead": {
+				"label": "Ver grupos de proyectos",
+				"description": "Ver todos los grupos de proyectos y sus miembros, incluidos los grupos sin ningún proyecto que puedas abrir. Los miembros de un grupo tienen acceso a sus proyectos."
+			},
+			"projectGroupsWrite": {
+				"label": "Gestionar grupos de proyectos",
+				"description": "Crear, renombrar y eliminar grupos de proyectos. Los miembros de un grupo obtienen acceso a sus proyectos."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Gestionar miembros de grupos",
+				"description": "Añadir y quitar miembros de todos los grupos de proyectos y darles cualquier rol, también a ti mismo. Los miembros obtienen acceso a los proyectos del grupo. También requiere «Ver grupos de proyectos» y «Gestionar grupos de proyectos»."
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Crear proyectos en grupos",
+				"description": "Crear proyectos en cualquier grupo de proyectos y mover proyectos a él. Los miembros del grupo obtienen acceso a esos proyectos."
 			}
 		},
 		"permissionGroups": {
@@ -352,7 +377,8 @@
 			"settings": "Configuración",
 			"serviceAccounts": "Cuentas de servicio",
 			"git": "Git",
-			"initiatives": "Iniciativas"
+			"initiatives": "Iniciativas",
+			"projectGroups": "Grupos de proyectos"
 		},
 		"defaultDialog": {
 			"title": "Establecer rol predeterminado",
@@ -522,7 +548,8 @@
 				"invalid": "Algunos campos no son válidos. Revisa el identificador, la URL del emisor, el ID de cliente y los dominios.",
 				"saveFailed": "No se pudo guardar el proveedor. Inténtalo de nuevo.",
 				"loadFailed": "No se pudieron cargar los proveedores SSO.",
-				"deleteFailed": "No se pudo eliminar el proveedor. Inténtalo de nuevo."
+				"deleteFailed": "No se pudo eliminar el proveedor. Inténtalo de nuevo.",
+				"secretReentry": "Vuelve a introducir el secreto de cliente para cambiar la URL del emisor."
 			}
 		},
 		"nav": {
@@ -531,7 +558,8 @@
 			"branding": "Marca",
 			"sso": "Inicio de sesión único",
 			"security": "Seguridad de acceso",
-			"notifications": "Entrega de notificaciones"
+			"notifications": "Entrega de notificaciones",
+			"oauth": "Clientes OAuth de MCP"
 		},
 		"security": {
 			"roles": {
@@ -601,6 +629,26 @@
 			"streams": "Procesos en segundo plano",
 			"deadCount": "{{recent}} / {{total}}",
 			"checkedAt": "Comprobado a las {{time}}"
+		},
+		"oauth": {
+			"title": "URIs de redirección OAuth",
+			"description": "URIs de redirección que el servidor OAuth de MCP remoto acepta cuando un cliente MCP se registra. Las URIs de loopback (localhost) siempre se aceptan; cualquier otra debe coincidir exactamente con una de estas.",
+			"defaultHint": "No hay una configuración propia del espacio de trabajo guardada, se aplica el valor por defecto del entorno del servidor.",
+			"entryLabel": "URIs de redirección permitidas",
+			"entryPlaceholder": "https://ejemplo.com/oauth/callback",
+			"addEntry": "Añadir URI",
+			"remove": "Quitar URI",
+			"emptyHint": "Lista vacía: solo pueden registrarse clientes de loopback.",
+			"reset": "Restablecer al valor del servidor",
+			"resetHint": "Restablecer borra la configuración del espacio de trabajo y vuelve a usar el valor del entorno del servidor.",
+			"loading": "Cargando configuración OAuth",
+			"errors": {
+				"saveFailed": "No se pudo guardar la lista de URIs permitidas.",
+				"resetFailed": "No se pudo restablecer la lista de URIs permitidas.",
+				"loadFailed": "No se pudo cargar la lista de URIs de redirección permitidas."
+			},
+			"save": "Guardar cambios",
+			"retry": "Reintentar"
 		}
 	},
 	"serviceAccounts": {

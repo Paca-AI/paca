@@ -54,7 +54,8 @@ Form `domain:verb`. Wildcards: `*` (every action) and `domain:*` (every action o
 - planning and content: `sprints:read` `sprints:write` `views:read` `views:write` `docs:read` `docs:write` `docs:lock` `files:read` `files:write` `workflows:read` `workflows:write`
 - annotations: `annotations:read` `annotations:write` `annotations:resolve`
 - initiatives (workspace roles only): `initiatives:read` `initiatives:write` (on `initiative/*` or `initiative/<id>`; they show nothing of the linked work by themselves, which still needs `tasks:read` in its project)
-- agents: `agents:read` `agents:write` `conversations:read` `conversations:write`
+- project groups (workspace roles only): `project_groups:read` `project_groups:write` (on `project_group/*` or `project_group/<id>`; creating a project in a group needs `projects:create` on that group)
+- agents: `agents:read` `agents:write` `conversations:read` `conversations:write` (chats; on `agent/*` they mean chatting with global agents outside any project, which the built-in `USER` role allows)
 - environments: `environments:read` `environments:write` `environments:connect` (connect = interactive shell / SSH key, separate from configuring)
 - git: `git:read` `git:write` `git:approve` `git:merge` (linked repositories; read = list, read changes/issues/CI and read-only credentials; write = link/unlink, comment, review, open change requests and credentials that can push; approve and merge are separate so a role can review without satisfying a required review or landing code), `git.connections:manage` (project-level: create/delete the Git connections — GitHub Apps, access tokens — that only this project can use), `git.identities:manage` (workspace-level: create/delete the connections every project can use)
 - workspace: `settings:write` `settings.sso:write` `settings.security:write` `plugins:read` `plugins:write`
@@ -62,6 +63,8 @@ Form `domain:verb`. Wildcards: `*` (every action) and `domain:*` (every action o
 Plugins can add actions named `<plugin namespace>:<verb>` (checked on `project/<id>/plugin/<pluginId>` inside a project). Only use one if the user names it or a live list shows it.
 
 **Root-equivalent actions** (whoever holds one can give themselves everything): `roles:write`, `roles:assign`, `settings.sso:write`, `settings.security:write`, `users:write` (includes resetting any password). Never add them unasked; if requested, warn that they equal full admin. `roles:assign` works like AWS IAM `iam:PassRole`: its RESOURCES say WHICH roles the holder may attach to people or agents (`role/<id>` workspace role platform-wide, `project/<projectId>/role/<id>` for an attachment inside one project, `role/*` / `project/<id>/role/*` for all of them). Granted on `*` it is root-equivalent, so always scope it to the roles it should hand out; the assigner does NOT need to hold the permissions of those roles.
+
+**`workflows:write` is broader than it looks**: automations run without permission checks, so whoever holds it can change tasks and sprints, start any agent in the project and send HTTP requests from the server, even where the same role (or a `Deny` in it) says otherwise. Do not add it to a role that is meant to be restricted, and tell the user this when they ask for both.
 
 ## Resources
 
@@ -79,12 +82,13 @@ Slash-separated paths, no empty segments. A middle `*` matches exactly one segme
 | `project/*/environment/*` | Environments in every project |
 | `user/*` `service_account/*` `role/*` `agent/*` `plugin/*` | Platform users, service accounts, roles, global agents, plugins (`user/<id>` for one) |
 | `initiative/*`, `initiative/<id>` | Initiatives |
+| `project_group/*`, `project_group/<id>` | Project groups. They give nothing inside the projects of the group |
 | `settings`, `sso` | Workspace settings, SSO providers |
-| `project` | The project list itself (listing and creating projects) |
+| `project` | The project list itself (listing projects, creating them without a group) |
 
-Valid roots are only: `project` `user` `role` `plugin` `agent` `initiative` `settings` `sso` (or the bare `*`). Anything else is rejected.
+Valid roots are only: `project` `project_group` `user` `role` `plugin` `agent` `initiative` `settings` `sso` (or the bare `*`). Anything else is rejected.
 
-Gate rule: project-wide actions are first checked on the project (`project/<id>`) to let a request in, then on the specific thing (`project/<id>/task/<taskId>`). `project/<id>/*` covers both. When you limit access to part of a project (a sprint, a folder, one agent), ALSO add a statement giving the needed actions on exactly `project/<id>` (usually `projects:read`, plus the task/doc read actions the list screens need), as in the sprint example. Naming an action on a platform resource (e.g. `projects:write` on `project`) does not open any project's contents; only `*` on `*` or statements on `project/...` reach inside projects.
+Gate rule: project-wide actions are first checked on the project (`project/<id>`) to let a request in, then on the specific thing (`project/<id>/task/<taskId>`). `project/<id>/*` covers both. When you limit access to part of a project (a sprint, a folder, one agent), ALSO add a statement giving the needed actions on exactly `project/<id>` (usually `projects:read`, plus the task/doc read actions the list screens need), as in the sprint example. Listing global chats and letting Auto mode pick an agent are checked on `agent/*`, so to allow only some global agents, allow `conversations:read` and `conversations:write` on `agent/*` and Deny the others by id in the same role. To keep someone out of global chat, none of their roles may allow it: replace `USER`, do not add a role. Naming an action on a platform resource (e.g. `projects:write` on `project`) does not open any project's contents; only `*` on `*` or statements on `project/...` reach inside projects.
 
 ## Conditions
 
@@ -137,7 +141,7 @@ Role-editor note: policies with more than one statement, a Deny, conditions, or 
 
 ## Guard rails to tell the user about
 
-- Whoever SAVES (creates/edits) a role, or makes it the default role, must already hold every permission it grants (no privilege escalation), and none of their own Deny statements may overlap it; otherwise they get a 403. ATTACHING an existing role to someone is different: it needs `roles:assign` on that role's resource (see example 7) and nothing else about the role is checked; changing someone's roles needs it for every role added or removed, and nothing else (changing a project member's roles does not need `project.members:write`). Adding a project member or creating a project agent still needs `project.members:write` / `agents:write` on top, because that is member management.
+- SAVING (creating/editing) a role, or making it the default role, needs only `roles:write` on the role. Nothing checks that the saver holds what the role grants, so whoever may edit a role can write `*` into it: `roles:write` is root-equivalent even when its resources name one workspace role they hold. On a project's own roles it is bounded to that project. ATTACHING an existing role to someone is different: it needs `roles:assign` on that role's resource (see example 7) and nothing else about the role is checked; changing someone's roles needs it for every role added or removed, and nothing else (changing a project member's roles does not need `project.members:write`). Adding a project member or creating a project agent still needs `project.members:write` / `agents:write` on top, because that is member management.
 - The last platform-wide full-access (`*` on `*`) assignment cannot be removed (`ROLE_LAST_FULL_ACCESS`).
 - Edits apply on the next request. Restrictions on agents/environments are Deny statements inside every role that grants the access.
 - They can try the draft with the editor's Simulate button before saving.

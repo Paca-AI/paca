@@ -83,3 +83,6 @@ const MultipartThreshold = 5 * 1024 * 1024 // 5 MiB
 
 // DefaultPartSize is the chunk size used for each part of a multipart upload.
 const DefaultPartSize = 5 * 1024 * 1024 // 5 MiB
+
+// MaxUploadParts is the most parts S3 allows in one multipart upload.
+const MaxUploadParts = 10_000

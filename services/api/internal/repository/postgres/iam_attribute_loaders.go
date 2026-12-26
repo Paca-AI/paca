@@ -51,11 +51,11 @@ func NewIAMAttributeLoaders(db *sqlx.DB) []iam.AttributeLoader {
 			// depth column) deduplicates rows, so a corrupt parent cycle
 			// terminates instead of recursing forever.
 			"doc.ancestor_folder_ids": `WITH RECURSIVE anc(id, parent_id) AS (
-					SELECT f.id, f.parent_id FROM doc_folders f
+					SELECT f.id, f.parent_id FROM ` + docFolderNodesSQL + ` f
 					WHERE f.id = (SELECT d.folder_id FROM documents d WHERE d.id = $1::uuid AND (d.deleted_at IS NULL OR d.trashed_at IS NOT NULL))
 					  AND ($2::text = '' OR f.project_id::text = $2::text)
 				  UNION
-					SELECT f.id, f.parent_id FROM doc_folders f JOIN anc a ON f.id = a.parent_id
+					SELECT f.id, f.parent_id FROM ` + docFolderNodesSQL + ` f JOIN anc a ON f.id = a.parent_id
 					WHERE ($2::text = '' OR f.project_id::text = $2::text)
 				) SELECT id::text FROM anc`,
 		}}},

@@ -20,8 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { useConversationAccess } from "@/hooks/use-conversation-access";
 import { useIsNotProjectMember } from "@/hooks/use-project-membership";
-import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	type AgentConversation,
 	agentQueryOptions,
@@ -109,7 +109,7 @@ export function ConversationControls({
 	projectId?: string;
 	conversation: AgentConversation;
 	isACP: boolean;
-	/** False for a project member who can view but not drive this conversation (conversations.read only). */
+	/** False for a caller who can view but not drive this conversation (conversations.read only). */
 	canControl: boolean;
 }) {
 	const { t } = useTranslation("projects");
@@ -278,12 +278,12 @@ export function ConversationView({
 			? conversationQueryOptions(projectId, conversationId)
 			: globalConversationQueryOptions(conversationId),
 	);
-	// A conversation that's owner-private to a different member, or whose
-	// agent is now access-restricted, 403s the same way a genuinely invalid
-	// conversationId 404s (both leave `data` undefined, or stale data plus
-	// isError true on a later refetch) — checked so a member who's simply
-	// not allowed to see it gets told why, instead of a "not found"/"failed"
-	// message implying the conversation itself is broken or gone.
+	// 403: the caller may not read this conversation (for global chat, may not
+	// read conversations with its agent). 404: it does not exist, was deleted,
+	// or is someone else's private chat. Both leave `data` undefined, or stale
+	// data plus isError true on a later refetch — told apart so a caller who's
+	// simply not allowed to see it gets told why, instead of a "not found"/
+	// "failed" message implying the conversation itself is broken or gone.
 	const noPermission = isError && isForbiddenError(conversationError);
 	const {
 		events,
@@ -302,9 +302,10 @@ export function ConversationView({
 	});
 	// Project scope: GET /projects/:id/agents/:agentId (project members may
 	// always read their own project's agents). Global scope: the caller may
-	// not have agents.read (admin-gated), so this uses the unrestricted
-	// "browse global agents to chat with" list instead (same as
-	// ai-chat-float-global.tsx) and finds the agent by id client-side.
+	// not have agents.read (admin-gated), so this looks the
+	// agent up by id in the list open to everyone instead (same as
+	// ai-chat-float-global.tsx), which also has agents the caller may no longer
+	// chat with.
 	const { data: projectAgent } = useQuery({
 		...agentQueryOptions(projectId ?? "", conversation?.agent_id ?? ""),
 		enabled: !!projectId && !!conversation?.agent_id,
@@ -335,17 +336,16 @@ export function ConversationView({
 		conversation?.status === "finished" ||
 		conversation?.status === "failed" ||
 		conversation?.status === "stopped";
-	// Global chat (no projectId) stays open to any authenticated user by
-	// design (see router.go's global chat/conversation routes); a
-	// project-scoped conversation now requires conversations.write on the
-	// backend to reply/stop/pause, so a PROJECT_VIEWER (conversations.read
-	// only) gets a read-only view here instead of controls that would just
-	// 403.
-	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
-	const canControl = !projectId || hasProjectPermission("conversations:write");
-	const needsMembership =
-		useIsNotProjectMember(projectId) &&
-		hasProjectPermission("conversations:read");
+	// The backend requires conversations.write to reply/stop/pause, from a
+	// project role or for global chat (no projectId) from a workspace role, so
+	// a caller with conversations.read only gets a read-only view here instead
+	// of controls that would just 403.
+	const {
+		canRead,
+		canWrite: canControl,
+		isLoading: accessLoading,
+	} = useConversationAccess(projectId);
+	const needsMembership = useIsNotProjectMember(projectId) && canRead;
 	const canReply = canControl && canReplyToConversation(conversation, isACP);
 	const { dialog: agentBusyDialog, send: sendWithBusyPrompt } =
 		useAgentBusyPrompt();
@@ -440,6 +440,13 @@ export function ConversationView({
 							}),
 				busyHooks,
 			);
+			// The agent has the chat_message trigger switched off: the server
+			// no-ops, so there is no conversation to follow.
+			if (!result) {
+				optimistic.discard();
+				setSendError(t("agents.triggerDisabled"));
+				return;
+			}
 			useContextInjectionStore.getState().clear();
 			// The previous conversation may have already ended (explicitly
 			// stopped, or reaped after 3 minutes with no heartbeat) — replying
@@ -557,13 +564,19 @@ export function ConversationView({
 			) : (
 				<NoPermissionState
 					title={t("agents.conversationView.noPermission.title")}
-					description={t("agents.conversationView.noPermission.description")}
+					description={t(
+						projectId
+							? "agents.conversationView.noPermission.description"
+							: "conversationsPage.list.noPermission.globalDescription",
+					)}
 				/>
 			)}
 		</div>
 	);
 
-	if (convLoading || eventsLoading) {
+	// Waits for the permissions too, so a failed run does not first render as a
+	// dead end, nor the thread without its composer.
+	if (convLoading || eventsLoading || accessLoading) {
 		return (
 			<div className="flex flex-col h-full gap-4 p-6">
 				<Skeleton className="h-10 w-full rounded-xl" />

@@ -36,6 +36,7 @@ import (
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/utils/ptr"
 
+	"github.com/Paca-AI/agent-runner/internal/imageref"
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
 )
 
@@ -94,6 +95,17 @@ func resolveEnvironmentImage(cfgImage, fallback string) string {
 		return cfgImage
 	}
 	return fallback
+}
+
+// pullSecretsFor returns the operator's registry credentials for the images
+// the operator chose — the platform default and AllowedImages — and none for
+// any other. An environment's creator picks its image and gets a shell in it,
+// so sharing the credentials would let them read any image those can pull.
+func (m *Manager) pullSecretsFor(image string) []corev1.LocalObjectReference {
+	if image == m.agentServerImage || imageref.Allowed(image, m.allowedImages) {
+		return m.imagePullSecrets
+	}
+	return nil
 }
 
 // resolveEnvironmentDiskLimitGB returns cfgLimit if positive, otherwise
@@ -261,9 +273,9 @@ func (m *Manager) buildEnvironmentDeployment(name string, cfg sandbox.Environmen
 	env = append(env, corev1.EnvVar{Name: "GOOSE_SERVER__SECRET_KEY", Value: cfg.SecretKey})
 	if cfg.DockerEnabled {
 		// Sidecar and primary container share one Pod's network namespace
-		// — see dind.go's package doc comment — so "localhost" already
+		// — see dind.go's package doc comment — so loopback already
 		// reaches it directly, same as manager.go's own ephemeral Start.
-		env = append(env, corev1.EnvVar{Name: "DOCKER_HOST", Value: "tcp://localhost:2375"})
+		env = append(env, corev1.EnvVar{Name: "DOCKER_HOST", Value: dindDockerHost})
 	}
 
 	containers := []corev1.Container{{
@@ -312,8 +324,9 @@ func (m *Manager) buildEnvironmentDeployment(name string, cfg sandbox.Environmen
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
 				Spec: corev1.PodSpec{
 					AutomountServiceAccountToken:  ptr.To(false),
+					EnableServiceLinks:            ptr.To(false),
 					TerminationGracePeriodSeconds: &terminationGrace,
-					ImagePullSecrets:              m.imagePullSecrets,
+					ImagePullSecrets:              m.pullSecretsFor(image),
 					Containers:                    containers,
 					Volumes: []corev1.Volume{{
 						Name: "workspace",
@@ -827,6 +840,9 @@ func (m *Manager) StartEnvironment(ctx context.Context, backendRef string, cfg s
 		return nil, err
 	}
 	if err := m.ensureEnvironmentInfraEnv(ctx, backendRef, cfg); err != nil {
+		return nil, err
+	}
+	if err := m.ensureEnvironmentDindArgs(ctx, backendRef); err != nil {
 		return nil, err
 	}
 	if err := m.scaleDeployment(ctx, backendRef, 1); err != nil {

@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "此代理人已關閉該觸發類型，因此沒有發起任何操作。",
 		"configBundle": {
 			"importButton": "匯入",
 			"export": "匯出",
@@ -439,6 +440,7 @@
 			"generating": "產生中…",
 			"generateFailed": "無法產生權杖。請再試一次。",
 			"tokenWarning": "請立即複製——之後不會再顯示。",
+			"powershellHint": "在 Windows 的 PowerShell 中，請改為執行：",
 			"claudeSetupTokenHint": "Claude Code 也需要自己的一次性登入——請在啟動下方的橋接器之前執行這個指令，否則橋接器將沒有可用於身分驗證的憑證：",
 			"claudeOauthExportHint": "這只會印出權杖——請複製並匯出它，讓橋接器能實際使用：",
 			"localAuthExportHint": "{{provider}} 在橋接器啟動前也需要先完成自己的本機驗證，否則橋接器將沒有可用於身分驗證的憑證：",
@@ -532,6 +534,17 @@
 				"parallelismLimitFixedHint": "此代理人的並行上限固定為 1 — 它在單一共用目錄（ACP 代理人的本機簽出副本，或靜態預設環境）中工作，因此一次只能安全地執行一個對話。",
 				"assignedCommentTriggerLabel": "回應所指派任務上的留言",
 				"assignedCommentTriggerHint": "預設為關閉。開啟後，當人員在此代理人被指派的任務上留言時，即使未 @提及，也會為其啟動對話。由代理人或自動化所發的留言一律不列入，而已提及此代理人的留言則照常觸發。提及他人的留言是留給對方的，不會啟動對話。",
+				"triggersTitle": "觸發器",
+				"triggerTaskAssignedLabel": "任務指派",
+				"triggerTaskAssignedHint": "預設為開啟。關閉後，指派任務給此代理人（或自動化指向它）不會有任何動作。",
+				"triggerCommentMentionLabel": "留言提及",
+				"triggerCommentMentionHint": "預設為開啟。關閉後，在任務或文件留言中 @提及此代理人不會有任何動作。",
+				"triggerDescriptionWriteLabel": "使用 AI 撰寫",
+				"triggerDescriptionWriteHint": "預設為開啟。關閉後，要求此代理人撰寫任務描述不會有任何動作。",
+				"triggerAutomationMessageLabel": "自動化訊息",
+				"triggerAutomationMessageHint": "預設為開啟。關閉後，直接傳訊息給此代理人的自動化和 Git 事件不會有任何動作。",
+				"triggerChatMessageLabel": "聊天訊息",
+				"triggerChatMessageHint": "預設為開啟。關閉後，與此代理人聊天不會發起對話。",
 				"assignedCommentWindowLabel": "留言視窗（分鐘）",
 				"assignedCommentWindowHint": "在啟動對話之前，於同一任務上繼續蒐集後續留言的時間長度，讓一連串留言合併為包含全部內容的單一回合。設為 0 則立即啟動。",
 				"environmentSection": "環境",
@@ -580,7 +593,8 @@
 				"restrictProjectsHint": "開啟後，此代理人只能加入所選的專案，且只能在這些專案中執行。",
 				"allowedProjectsSelected_one": "已選取 {{count}} 個專案",
 				"allowedProjectsSelected_other": "已選取 {{count}} 個專案",
-				"loadMoreProjects": "載入更多專案"
+				"loadMoreProjects": "載入更多專案",
+				"apiKeyReentry": "變更供應商或基礎 URL 會將金鑰傳送到其他位址。請重新輸入 API 金鑰後再儲存。"
 			},
 			"mcp": {
 				"serverCount_one": "已設定 {{count}} 個伺服器",
@@ -629,7 +643,8 @@
 					"addVariable": "新增變數",
 					"keyTaken": "此代理人已有使用該鍵的環境變數。",
 					"keyReserved": "該名稱已保留給沙箱本身使用，請改用其他名稱。",
-					"addFailed": "新增環境變數失敗，請再試一次。"
+					"addFailed": "新增環境變數失敗，請再試一次。",
+					"redirectsApiKey": "此變數會改變已儲存的 API 金鑰的傳送位址。請在新增金鑰之前設定，或改用基礎 URL。"
 				}
 			},
 			"skills": {
@@ -918,6 +933,8 @@
 			"cpuLimitInvalid": "CPU 至少必須為 0.1（100m）。",
 			"memoryLimitInvalid": "記憶體至少必須為 256Mi。",
 			"diskLimitInvalid": "磁碟必須為正整數的 GB 數。",
+			"imageNotAllowed": "此部署僅允許使用經核准的容器映像。",
+			"resourceLimitExceeded": "要求的 CPU、記憶體或磁碟超過了此部署允許的上限。",
 			"nameRequired": "請為環境命名。",
 			"createFailed": "環境建立失敗，請再試一次。",
 			"cancel": "取消",
@@ -1599,7 +1616,8 @@
 			"saved": "已儲存 ✓",
 			"noPermission": "您沒有權限編輯此專案。",
 			"errors": {
-				"updateFailed": "更新設定失敗。請再試一次。"
+				"updateFailed": "更新設定失敗。請再試一次。",
+				"apiKeyReentry": "變更基礎 URL 時請重新輸入 API 金鑰。"
 			},
 			"notConfigured": {
 				"title": "Jev 尚未設定",
@@ -1763,7 +1781,8 @@
 			"searchAgentsPlaceholder": "依名稱或帳號搜尋…",
 			"noAgentsMatch": "沒有符合搜尋條件的代理人。",
 			"searchServiceAccountsPlaceholder": "依名稱或描述搜尋…",
-			"noServiceAccountsMatch": "沒有符合搜尋條件的服務帳號。"
+			"noServiceAccountsMatch": "沒有符合搜尋條件的服務帳號。",
+			"noUserAccess": "您沒有檢視工作區使用者的權限，因此無法在此選擇使用者。請由管理員新增該成員。"
 		},
 		"roleChip": {
 			"changeRole": "變更角色",
@@ -1775,13 +1794,17 @@
 				"roleForbidden": "您沒有權限指派或移除其中一個角色。",
 				"roleNotFound": "該角色已不存在。",
 				"changeFailed": "變更角色失敗。"
-			}
+			},
+			"dialogDescriptionInGroup": "選擇 {{name}} 在此專案中直接擁有的角色。透過群組取得的角色維持不變。"
 		},
 		"memberRow": {
 			"removeMember": "移除成員",
 			"agentBadge": "代理人",
 			"actions": "成員動作",
-			"serviceAccountBadge": "服務帳號"
+			"serviceAccountBadge": "服務帳號",
+			"fromGroup": "透過專案群組「{{group}}」取得存取權限，只能在該群組中移除。",
+			"fromHiddenGroup": "透過專案所屬的群組取得存取權限，只有管理該群組的人才能移除。",
+			"openGroupMembers": "開啟群組成員"
 		},
 		"descriptionChip": {
 			"edit": "編輯描述",
@@ -1798,7 +1821,8 @@
 			"confirmSuffix": " 移除？該成員將立即失去存取權限。",
 			"removeFailed": "移除成員失敗，請再試一次。",
 			"cancel": "取消",
-			"remove": "移除"
+			"remove": "移除",
+			"fromGroup": "此成員現在透過專案所屬的群組取得存取權限，只能在該群組中移除。"
 		},
 		"filters": {
 			"searchPlaceholder": "依名稱或使用者名稱搜尋…",
@@ -1812,7 +1836,9 @@
 			"title": "沒有符合的成員",
 			"description": "請嘗試其他搜尋字詞或角色篩選條件。",
 			"clear": "清除所有篩選"
-		}
+		},
+		"groupRoles": "透過群組：",
+		"noDirectRole": "無直接角色"
 	},
 	"aiChat": {
 		"chatWithAgent": "與 AI 代理人對話",
@@ -2419,7 +2445,8 @@
 		"list": {
 			"noPermission": {
 				"title": "您沒有檢視對話的權限",
-				"description": "請要求專案管理員授予您 conversations.read 權限。"
+				"description": "請要求專案管理員授予您 conversations.read 權限。",
+				"globalDescription": "請聯絡工作區管理員，授予您全域聊天的存取權限。"
 			},
 			"empty": {
 				"title": "尚無對話",
@@ -3261,7 +3288,8 @@
 			"asRole": "以 {{role}} 身分",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "從「{{name}}」重新命名",
-			"member": "針對 {{name}}"
+			"member": "針對 {{name}}",
+			"viaGroup": "透過專案所屬的群組"
 		},
 		"projectFields": {
 			"name": "名稱",
@@ -3269,7 +3297,8 @@
 			"task_id_prefix": "任務 ID 前綴",
 			"is_public": "可見度",
 			"settings": "設定",
-			"jev_config": "Jev 設定"
+			"jev_config": "Jev 設定",
+			"project_group": "專案群組"
 		},
 		"types": {
 			"sprint_created": "建立了 Sprint",
@@ -3454,5 +3483,91 @@
 		"comment": "發表留言需要專案成員身分。你的工作區角色允許你檢視此專案，但工作區範圍的角色（包括超級管理員的完整存取權限）不會讓你成為成員。",
 		"openTeam": "在團隊頁面新增自己",
 		"askAdmin": "請專案管理員將你新增至專案。"
+	},
+	"projectGroups": {
+		"title": "專案",
+		"subtitle": "您有權存取的所有專案",
+		"newGroup": "新增群組",
+		"newProject": "新增專案",
+		"starred": "已加星號",
+		"allProjects": "所有專案",
+		"noGroup": "未分組",
+		"loadError": "無法載入專案。",
+		"retry": "重試",
+		"empty": "尚無專案",
+		"emptyHintCreate": "建立您的第一個專案即可開始。",
+		"emptyHintAsk": "有人將您加入專案後，專案會顯示在這裡。",
+		"emptyGroup": "此群組中沒有您可以開啟的專案。",
+		"emptyGroupHint": "此群組中還沒有專案。新增一個，或從專案選單將專案移到這裡。",
+		"groupActions": "群組「{{name}}」的操作",
+		"rename": "重新命名",
+		"delete": "刪除",
+		"cancel": "取消",
+		"nameLabel": "群組名稱",
+		"namePlaceholder": "例如：行動應用程式",
+		"createDialog": {
+			"title": "新增專案群組",
+			"description": "將相關專案放在一起，例如同一客戶或同一產品的專案。",
+			"submit": "建立群組"
+		},
+		"renameDialog": {
+			"title": "重新命名專案群組",
+			"description": "所有能看到此群組的人都會看到新名稱。",
+			"submit": "重新命名"
+		},
+		"deleteDialog": {
+			"title": "刪除專案群組？",
+			"description": "「{{name}}」將被刪除。其中的專案（包括您看不到的專案）會保留，只是不再屬於該群組。",
+			"submit": "刪除群組"
+		},
+		"card": {
+			"star": "為 {{name}} 加上星號",
+			"moreActions": "{{name}} 的更多操作",
+			"openTasks_one": "<n>{{count}}</n> 個未完成任務",
+			"openTasks_other": "<n>{{count}}</n> 個未完成任務"
+		},
+		"move": {
+			"label": "移至群組",
+			"failed": "無法移動專案",
+			"forbidden": "您需要有權指派此專案中的所有角色，並有權在該群組中建立專案。",
+			"notAllowed": "您無法移動此專案。需要有權編輯該專案並指派其角色。",
+			"confirm": {
+				"title": "要將「{{name}}」移至「{{group}}」嗎？",
+				"titleOut": "要將「{{name}}」移出群組嗎？",
+				"gain": "新群組的成員將取得此專案的存取權限，並使用他們在群組中的角色。",
+				"lose": "目前群組的成員將失去透過該群組取得的存取權限。",
+				"directRoles": "直接在此專案中指派的角色維持不變。",
+				"submit": "移動專案",
+				"submitOut": "移出群組"
+			}
+		},
+		"members": "成員",
+		"membersPage": {
+			"subtitle": "此專案群組的成員在群組的所有專案中都擁有各自的角色，包括之後加入的專案。",
+			"loadError": "無法載入群組成員。",
+			"notFound": "此專案群組不存在，或您無法檢視。",
+			"back": "返回專案",
+			"noPermission": "您沒有檢視此群組成員的權限",
+			"emptyHint": "新增使用者、代理人或服務帳號，一次授予他們此群組所有專案的存取權限。",
+			"limited": "受限",
+			"limitedHint": "此代理人僅被允許加入群組中的部分專案。對於其餘專案，它也無法透過群組取得存取權限。",
+			"deleted": "已刪除",
+			"addDescription": "選擇要加入此群組的成員，以及他們在群組專案中的角色。",
+			"noRoleAccess": "您沒有檢視工作區角色的權限，因此無法在此選擇角色。請聯絡管理員。",
+			"roleDescription": "選擇 {{name}} 在此群組各專案中的角色。成員至少需保留一個角色。",
+			"directRoles": "直接在專案中指派的角色維持不變。",
+			"agentProjects": "代理人只能存取允許其加入的專案。",
+			"impact": {
+				"add": "新成員將取得此群組中所有專案的存取權限，包括之後加入的專案。",
+				"change": "此變更適用於此群組中的所有專案，包括之後加入的專案。",
+				"remove": "{{name}} 將失去透過此群組對其中所有專案的存取權限，也無法存取之後加入的專案。",
+				"projects_one": "此群組有 {{count}} 個專案。",
+				"projects_other": "此群組有 {{count}} 個專案。",
+				"noProjects": "此群組中還沒有專案。",
+				"hiddenProjects": "此群組中可能還有您看不到的專案。"
+			},
+			"removeTitle": "要從群組中移除嗎？",
+			"removeDeleted": "{{name}} 的帳號已刪除，沒有存取權限。此操作會將其移出群組。"
+		}
 	}
 }

@@ -16,14 +16,34 @@ type CreateProjectRequest struct {
 	Description  string         `json:"description"`
 	TaskIDPrefix string         `json:"task_id_prefix"`
 	Settings     map[string]any `json:"settings"`
+	// ProjectGroupID puts the new project into a group.
+	ProjectGroupID *uuid.UUID `json:"project_group_id"`
 }
 
 // UpdateProjectRequest is the body for PATCH /projects/:projectId.
 type UpdateProjectRequest struct {
 	Name         string         `json:"name"`
-	Description  string         `json:"description"`
+	Description  *string        `json:"description"`
 	TaskIDPrefix string         `json:"task_id_prefix"`
 	Settings     map[string]any `json:"settings"`
+}
+
+// MoveProjectRequest is the body for PUT /projects/:projectId/group. A null
+// project_group_id takes the project out of its group; leaving it out is an
+// error, so that an empty body changes nothing.
+type MoveProjectRequest struct {
+	ProjectGroupID OptionalUUID `json:"project_group_id"`
+}
+
+// StarProjectRequest is the body for PUT /projects/:projectId/star.
+type StarProjectRequest struct {
+	Starred *bool `json:"starred"`
+}
+
+// ProjectShortlistResponse is the caller's own shortcuts to projects.
+type ProjectShortlistResponse struct {
+	Starred []ProjectResponse `json:"starred"`
+	Recent  []ProjectResponse `json:"recent"`
 }
 
 // ProjectResponse is the public representation of a project.
@@ -47,6 +67,12 @@ type ProjectResponse struct {
 	AvatarThumbURL *string    `json:"avatar_thumb_url,omitempty"`
 	CreatedBy      *uuid.UUID `json:"created_by,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
+	// ProjectGroupID is the group the project is in, null for none. The group's
+	// name is not here: GET /project-groups says who may see it.
+	ProjectGroupID *uuid.UUID `json:"project_group_id"`
+	// OpenTaskCount is set only when the request asked to include it, and
+	// only for projects whose tasks the caller may all read.
+	OpenTaskCount *int64 `json:"open_task_count,omitempty"`
 }
 
 // WorkspaceStatsResponse is the public representation of workspace-level
@@ -76,16 +102,17 @@ func ProjectFromEntity(p *projectdom.Project) ProjectResponse {
 		settings = map[string]any{}
 	}
 	return ProjectResponse{
-		ID:            p.ID,
-		Name:          p.Name,
-		Description:   p.Description,
-		TaskIDPrefix:  p.TaskIDPrefix,
-		Settings:      settings,
-		JevConfigured: p.JevConfigured(),
-		JevBaseURL:    p.JevBaseURL,
-		JevModel:      p.JevModel,
-		CreatedBy:     p.CreatedBy,
-		CreatedAt:     p.CreatedAt,
+		ID:             p.ID,
+		Name:           p.Name,
+		Description:    p.Description,
+		TaskIDPrefix:   p.TaskIDPrefix,
+		Settings:       settings,
+		JevConfigured:  p.JevConfigured(),
+		JevBaseURL:     p.JevBaseURL,
+		JevModel:       p.JevModel,
+		CreatedBy:      p.CreatedBy,
+		CreatedAt:      p.CreatedAt,
+		ProjectGroupID: p.ProjectGroupID,
 	}
 }
 

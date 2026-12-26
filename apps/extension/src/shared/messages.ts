@@ -29,31 +29,29 @@ export interface GetFailedRequestsResponse {
 	requests: FailedRequest[];
 }
 
-// Reported by the content script once it knows whether THIS page is an
-// actually-activated Paca preview (i.e. resolvePortForward found a match) —
-// not just whether the paca_port cookie is present, which is host-wide and
-// so also true on the Paca app's own tabs. The popup reads this back
-// instead of re-deriving (and getting wrong) the same answer from the
-// cookie itself.
-export interface SetActiveStateRequest {
-	type: "PACA_SET_ACTIVE_STATE";
-	active: boolean;
-}
-
-export interface GetActiveStateRequest {
-	type: "PACA_GET_ACTIVE_STATE";
-	tabId: number;
-}
-
-export interface GetActiveStateResponse {
-	active: boolean;
+// Sent by the content script on every page load: unless this page turns out to
+// be an activated preview, the background worker has no reason to keep the
+// failed requests it buffered for the tab.
+export interface DiscardFailedRequestsRequest {
+	type: "PACA_DISCARD_FAILED_REQUESTS";
 }
 
 export type ExtensionRequest =
 	| CaptureScreenshotRequest
 	| GetFailedRequestsRequest
-	| SetActiveStateRequest
-	| GetActiveStateRequest;
+	| DiscardFailedRequestsRequest;
+
+// Asked by the popup, of the tab's content script (chrome.tabs.sendMessage).
+export interface PageStatusRequest {
+	type: "PACA_GET_PAGE_STATUS";
+}
+
+export interface PageStatus {
+	/** The Paca origin this page's cookies point at, or null without them. */
+	origin: string | null;
+	trusted: boolean;
+	active: boolean;
+}
 
 export async function captureScreenshot(): Promise<string | null> {
 	const resp = (await chrome.runtime.sendMessage({
@@ -71,19 +69,10 @@ export async function getFailedRequests(): Promise<FailedRequest[]> {
 
 // Fire-and-forget from the content script's side — the background worker
 // attributes it to sender.tab.id, so there's nothing to await here.
-export function setActiveState(active: boolean): void {
+export function discardFailedRequests(): void {
 	chrome.runtime
 		.sendMessage({
-			type: "PACA_SET_ACTIVE_STATE",
-			active,
-		} satisfies SetActiveStateRequest)
+			type: "PACA_DISCARD_FAILED_REQUESTS",
+		} satisfies DiscardFailedRequestsRequest)
 		.catch(() => {});
-}
-
-export async function getActiveState(tabId: number): Promise<boolean> {
-	const resp = (await chrome.runtime.sendMessage({
-		type: "PACA_GET_ACTIVE_STATE",
-		tabId,
-	} satisfies GetActiveStateRequest)) as GetActiveStateResponse;
-	return resp?.active ?? false;
 }

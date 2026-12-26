@@ -15,6 +15,7 @@
 			"added": "{{subject}} added successfully",
 			"deleted": "{{subject}} deleted successfully",
 			"renamed": "{{subject}} renamed successfully",
+			"moved": "{{subject}} moved successfully",
 			"removed": "{{subject}} removed successfully",
 			"started": "{{subject}} started successfully",
 			"stopped": "{{subject}} stopped successfully",
@@ -78,13 +79,15 @@
 				"memberRoles": "Member roles",
 				"memberDescription": "Member description",
 				"generic": "Item",
-				"initiative": "Initiative"
+				"initiative": "Initiative",
+				"projectGroup": "Project group"
 			}
 		},
 		"copyFailed": "Couldn't copy to the clipboard",
 		"errors": {
 			"taskBlockedByOpenTasks": "Can't complete this task yet: blocked by {{tasks}}, which is still open.",
-			"taskLinkCycle": "This would create a dependency loop: the tasks would block each other."
+			"taskLinkCycle": "This would create a dependency loop: the tasks would block each other.",
+			"projectGroupHasMembers": "This group still has members. Remove them first, then delete the group."
 		}
 	},
 	"dialog": {

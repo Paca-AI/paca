@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -379,6 +380,12 @@ func (h *AgentHandler) CreateAgent(w http.ResponseWriter, r *http.Request) {
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: dto.AssignedCommentWindowOrDefault(req.AssignedCommentWindowMinutes),
+
+		TriggerTaskAssigned:      req.TriggerTaskAssigned,
+		TriggerCommentMention:    req.TriggerCommentMention,
+		TriggerDescriptionWrite:  req.TriggerDescriptionWrite,
+		TriggerAutomationMessage: req.TriggerAutomationMessage,
+		TriggerChatMessage:       req.TriggerChatMessage,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -432,6 +439,12 @@ func (h *AgentHandler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: req.AssignedCommentWindowMinutes,
+
+		TriggerTaskAssigned:      req.TriggerTaskAssigned,
+		TriggerCommentMention:    req.TriggerCommentMention,
+		TriggerDescriptionWrite:  req.TriggerDescriptionWrite,
+		TriggerAutomationMessage: req.TriggerAutomationMessage,
+		TriggerChatMessage:       req.TriggerChatMessage,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -470,8 +483,26 @@ func (h *AgentHandler) ListGlobalAgents(w http.ResponseWriter, r *http.Request) 
 
 // ListChattableAgents handles GET /agents — the same page of global agents as
 // ListGlobalAgents, open to any signed-in caller and therefore limited to
-// what is needed to pick one (see dto.ChattableAgentResponse).
+// what is needed to pick one (see dto.ChattableAgentResponse). By default it
+// lists every global agent, because the project "add member" dialog uses it too.
+// chattable=true narrows it, inside the query, to the agents the caller may
+// chat with (conversations:write): none for a caller without the permission.
 func (h *AgentHandler) ListChattableAgents(w http.ResponseWriter, r *http.Request) {
+	if raw := strings.TrimSpace(r.URL.Query().Get("chattable")); raw != "" {
+		chattable, err := strconv.ParseBool(raw)
+		if err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid chattable: "+raw))
+			return
+		}
+		if chattable {
+			ctx, err := platformScopedContext(r, h.listScoper, iam.ActionConversationsWrite, "agent")
+			if err != nil {
+				presenter.Error(w, r, err)
+				return
+			}
+			r = r.WithContext(ctx)
+		}
+	}
 	listGlobalAgentPage(h, w, r, h.toChattableAgentResponse)
 }
 
@@ -585,6 +616,12 @@ func (h *AgentHandler) CreateGlobalAgent(w http.ResponseWriter, r *http.Request)
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: dto.AssignedCommentWindowOrDefault(req.AssignedCommentWindowMinutes),
+
+		TriggerTaskAssigned:      req.TriggerTaskAssigned,
+		TriggerCommentMention:    req.TriggerCommentMention,
+		TriggerDescriptionWrite:  req.TriggerDescriptionWrite,
+		TriggerAutomationMessage: req.TriggerAutomationMessage,
+		TriggerChatMessage:       req.TriggerChatMessage,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -633,6 +670,12 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 
 		AssignedCommentTrigger:       req.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: req.AssignedCommentWindowMinutes,
+
+		TriggerTaskAssigned:      req.TriggerTaskAssigned,
+		TriggerCommentMention:    req.TriggerCommentMention,
+		TriggerDescriptionWrite:  req.TriggerDescriptionWrite,
+		TriggerAutomationMessage: req.TriggerAutomationMessage,
+		TriggerChatMessage:       req.TriggerChatMessage,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -1436,10 +1479,9 @@ func (h *AgentHandler) StartChatSession(w http.ResponseWriter, r *http.Request) 
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, map[string]any{
-		"session":      dto.ChatSessionFromEntity(session),
-		"conversation": dto.ConversationFromEntity(conv),
-	})
+	// A switched-off chat_message trigger makes the service no-op: no session,
+	// no conversation, and no error.
+	presenter.Created(w, r, chatSessionResponse(session, conv))
 }
 
 // ResolveAutoAgent handles POST /projects/:projectId/agents/resolve-auto —
@@ -1476,6 +1518,10 @@ func (h *AgentHandler) ResolveAutoAgent(w http.ResponseWriter, r *http.Request) 
 	}
 
 	agentID, confidence := resolveAutoAgent(r.Context(), h.jevClientForProject(r.Context(), projectID), agents, req.Message)
+	if agentID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeAgentNotFound, "no agents available to choose from"))
+		return
+	}
 	presenter.OK(w, r, dto.ResolveAutoAgentResponse{AgentID: agentID, Confidence: confidence})
 }
 
@@ -1510,6 +1556,15 @@ func (h *AgentHandler) jevClientForProject(ctx context.Context, projectID uuid.U
 // candidates[0] — arbitrary but deterministic, so Auto mode always resolves
 // to *someone* rather than blocking the chat.
 func resolveAutoAgent(ctx context.Context, jevClient *jev.Client, candidates []*agentdom.Agent, message string) (agentID uuid.UUID, confidence float64) {
+	// An agent whose chat_message trigger is off would only no-op the send,
+	// so Auto must never resolve to one.
+	enabled := candidates[:0:0]
+	for _, a := range candidates {
+		if a.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+			enabled = append(enabled, a)
+		}
+	}
+	candidates = enabled
 	if len(candidates) == 0 {
 		return uuid.Nil, 0
 	}
@@ -1589,13 +1644,16 @@ func (h *AgentHandler) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv)})
+	// See StartChatSession: a switched-off chat_message trigger no-ops, and
+	// the conversation is null rather than an error.
+	presenter.Created(w, r, map[string]any{"conversation": conversationOrNil(conv)})
 }
 
 // --- Global Chat Sessions -----------------------------------------------------
 //
 // Chatting with a global agent from the home page / admin pages — no
-// project context. The caller is always a JWT-authenticated human; there is
+// project context. The router requires conversations:read / conversations:write
+// on the agent. The caller is always a JWT-authenticated human; there is
 // no project_members.id to resolve (unlike resolveMemberID above), only the
 // raw user ID from the JWT subject (see callerAccountID).
 
@@ -1624,10 +1682,9 @@ func (h *AgentHandler) ListGlobalChatSessions(w http.ResponseWriter, r *http.Req
 }
 
 // ResolveGlobalAutoAgent handles POST /agents/resolve-auto (global) — Auto
-// mode's first step for a global (no-project) chat. Global chat routes are
-// deliberately ungated (see the router's own comment: "any authenticated
-// human may chat with any global agent"), so unlike ResolveAutoAgent this
-// needs no per-caller access filtering — every global agent is a candidate.
+// mode's first step for a global (no-project) chat. Like ResolveAutoAgent, it
+// only picks among the agents the caller may write conversations on, so it
+// never names one that starting the chat would then refuse.
 func (h *AgentHandler) ResolveGlobalAutoAgent(w http.ResponseWriter, r *http.Request) {
 	var req dto.ResolveAutoAgentRequest
 	if !middleware.BindJSON(w, r, &req) {
@@ -1638,7 +1695,12 @@ func (h *AgentHandler) ResolveGlobalAutoAgent(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	agents, err := h.svc.ListAllGlobalAgents(r.Context())
+	ctx, err := platformScopedContext(r, h.listScoper, iam.ActionConversationsWrite, "agent")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agents, err := h.svc.ListAllGlobalAgents(ctx)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1652,6 +1714,10 @@ func (h *AgentHandler) ResolveGlobalAutoAgent(w http.ResponseWriter, r *http.Req
 	// credentials to draw on — resolves deterministically (candidates[0]),
 	// same as any project that simply hasn't configured Jev.
 	agentID, confidence := resolveAutoAgent(r.Context(), nil, agents, req.Message)
+	if agentID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeAgentNotFound, "no agents available to choose from"))
+		return
+	}
 	presenter.OK(w, r, dto.ResolveAutoAgentResponse{AgentID: agentID, Confidence: confidence})
 }
 
@@ -1685,10 +1751,8 @@ func (h *AgentHandler) StartGlobalChatSession(w http.ResponseWriter, r *http.Req
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, map[string]any{
-		"session":      dto.ChatSessionFromEntity(session),
-		"conversation": dto.ConversationFromEntity(conv),
-	})
+	// See StartChatSession: a switched-off chat_message trigger no-ops.
+	presenter.Created(w, r, chatSessionResponse(session, conv))
 }
 
 // SendGlobalChatMessage handles POST /agents/chat-sessions/:sessionId/messages (global).
@@ -1700,7 +1764,7 @@ func (h *AgentHandler) SendGlobalChatMessage(w http.ResponseWriter, r *http.Requ
 	}
 	var req dto.SendChatMessageRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		presenter.Error(w, r, err)
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid request body"))
 		return
 	}
 	if req.Message == "" {
@@ -1721,7 +1785,8 @@ func (h *AgentHandler) SendGlobalChatMessage(w http.ResponseWriter, r *http.Requ
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv)})
+	// See StartChatSession: a switched-off chat_message trigger no-ops.
+	presenter.Created(w, r, map[string]any{"conversation": conversationOrNil(conv)})
 }
 
 // --- Write with AI ----------------------------------------------------------
@@ -1787,7 +1852,32 @@ func (h *AgentHandler) WriteTaskDescriptionWithAI(w http.ResponseWriter, r *http
 		})
 	}
 
-	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv)})
+	presenter.Created(w, r, map[string]any{"conversation": conversationOrNil(conv)})
+}
+
+// conversationOrNil renders a trigger's conversation, or null when the
+// trigger no-opped because its type is switched off for the agent (see
+// agentdom.Agent's trigger switches) — ConversationFromEntity dereferences
+// its argument.
+func conversationOrNil(conv *agentdom.AgentConversation) any {
+	if conv == nil {
+		return nil
+	}
+	return dto.ConversationFromEntity(conv)
+}
+
+// chatSessionResponse renders a start-chat-session response. Both fields are
+// null when the agent's chat_message trigger is switched off, which makes the
+// service no-op without an error.
+func chatSessionResponse(session *agentdom.AgentChatSession, conv *agentdom.AgentConversation) map[string]any {
+	body := map[string]any{"session": nil, "conversation": nil}
+	if session != nil {
+		body["session"] = dto.ChatSessionFromEntity(session)
+	}
+	if conv != nil {
+		body["conversation"] = dto.ConversationFromEntity(conv)
+	}
+	return body
 }
 
 // --- helpers ----------------------------------------------------------------
@@ -1888,14 +1978,22 @@ func (h *AgentHandler) GenerateACPBridgeToken(w http.ResponseWriter, r *http.Req
 	// Run in the background (own context, not r.Context()) so a slow or
 	// unreachable ai-agent doesn't add latency to token generation itself.
 	go h.disconnectACPBridge(agentID)
-	runCommand := fmt.Sprintf("paca-acp-bridge run --agent-id %s --token %s", agentID, token)
+	presenter.OK(w, r, h.acpBridgeTokenResponse(agentID, token))
+}
+
+// acpBridgeTokenResponse builds the commands that start the bridge. The token
+// goes in the environment, not in a flag, so it never shows in the process
+// list and the bridge keeps it from the agent it spawns.
+func (h *AgentHandler) acpBridgeTokenResponse(agentID uuid.UUID, token string) dto.GenerateACPBridgeTokenResponse {
+	run := fmt.Sprintf("paca-acp-bridge run --agent-id %s", agentID)
 	if h.publicURL != "" {
-		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
+		run += fmt.Sprintf(" --server %s", h.publicURL)
 	}
-	presenter.OK(w, r, dto.GenerateACPBridgeTokenResponse{
-		Token:      token,
-		RunCommand: runCommand,
-	})
+	return dto.GenerateACPBridgeTokenResponse{
+		Token:                token,
+		RunCommand:           fmt.Sprintf("PACA_ACP_TOKEN=%s %s", token, run),
+		RunCommandPowerShell: fmt.Sprintf("$env:PACA_ACP_TOKEN='%s'; %s", token, run),
+	}
 }
 
 // --- Provider CLI ------------------------------------------------------------
@@ -1942,14 +2040,7 @@ func (h *AgentHandler) GenerateGlobalACPBridgeToken(w http.ResponseWriter, r *ht
 		return
 	}
 	go h.disconnectACPBridge(agentID)
-	runCommand := fmt.Sprintf("paca-acp-bridge run --agent-id %s --token %s", agentID, token)
-	if h.publicURL != "" {
-		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
-	}
-	presenter.OK(w, r, dto.GenerateACPBridgeTokenResponse{
-		Token:      token,
-		RunCommand: runCommand,
-	})
+	presenter.OK(w, r, h.acpBridgeTokenResponse(agentID, token))
 }
 
 // disconnectACPBridge best-effort force-closes any bridge session currently

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -1030,11 +1031,11 @@ type dbQueryResult struct {
 // "public.users") regardless of search_path, and an unqualified reference
 // falls through to public too once the plugin's own schema doesn't have a
 // matching table — so search_path enforces no isolation by itself. The
-// actual boundary is column redaction on read (sensitiveColumnsForQuery)
-// and whole-statement rejection on write (checkWriteAllowed), both keyed
-// off coreSensitiveFields / a plugin's own declared SensitiveFields, plus
-// an unconditional deny for identity/authorization tables
-// (alwaysBlockedWriteTables). There is no project_id or tenant validation
+// actual boundary is column redaction on read (sensitiveColumnsForQuery),
+// and for writes the rule that a statement may modify only the plugin's own
+// schema (checkWriteTargets). checkWriteAllowed additionally keeps a write
+// from reading a sensitive table into the plugin's schema, where redaction
+// would no longer apply. There is no project_id or tenant validation
 // of plugin-authored SQL — a previous version of this comment claimed one
 // existed; it never did (GHSA-g6mx-8g92-w9v5). Callers that need real
 // project scoping should use the fixed, host-written queries in
@@ -1351,7 +1352,9 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 	var readCols map[string]struct{}
 	if tables, cols := r.sensitiveReadTables(caller, sqlStr); len(tables) > 0 {
 		readCols = cols
-		aliases, err = checkSensitiveReadShape(sqlStr, cols, tables)
+		aliases, err = checkSensitiveReadShape(sqlStr, cols, tables, func(table string) (map[string]struct{}, error) {
+			return r.tableColumns(ctx, tables[table], table)
+		})
 		if err != nil {
 			return nil, fmt.Errorf("paca.db_query: %w", err)
 		}
@@ -1364,7 +1367,8 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 		}
 	}
 
-	tx, err := r.services.DB.BeginTx(ctx, nil)
+	// A SELECT can still write by calling a function, so it runs read-only.
+	tx, err := r.services.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: !isDML})
 	if err != nil {
 		return nil, fmt.Errorf("paca.db_query: %w", err)
 	}
@@ -1372,6 +1376,11 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schema+",public"); err != nil {
 		return nil, fmt.Errorf("paca.db_query: set search_path: %w", err)
+	}
+	if isDML {
+		if err := checkWriteTargets(ctx, tx, schema, sqlStr, queryParams); err != nil {
+			return nil, fmt.Errorf("paca.db_query: %w", err)
+		}
 	}
 
 	rows, err := tx.QueryContext(ctx, sqlStr, queryParams...)
@@ -1457,6 +1466,7 @@ var coreSensitiveFields = map[string][]string{
 	"oauth_tokens":                {"signature", "session_data", "form_data"},
 	"oidc_providers":              {"client_secret"},
 	"password_set_tokens":         {"token_hash"},
+	"project_imports":             {"credentials"},
 	"projects":                    {"jev_api_key_secret"},
 	"push_vapid_keys":             {"private_key"},
 	"user_mfa":                    {"secret_enc"},
@@ -1480,13 +1490,15 @@ var coreSensitiveFields = map[string][]string{
 // by coreSensitiveFields as before — these tables have no sensitive value
 // column to redact, so an ordinary SELECT already returns everything.
 var alwaysBlockedWriteTables = map[string]struct{}{
-	"roles":               {},
-	"role_attachments":    {},
-	"project_members":     {},
-	"users":               {},
-	"accounts":            {},
-	"api_keys":            {},
-	"password_set_tokens": {},
+	"roles":                 {},
+	"role_attachments":      {},
+	"project_members":       {},
+	"project_groups":        {},
+	"project_group_members": {},
+	"users":                 {},
+	"accounts":              {},
+	"api_keys":              {},
+	"password_set_tokens":   {},
 	// Sign-in: a row here is a way into someone's account, or decides how
 	// accounts are signed in to (GHSA-75qh-5vr2-p56q).
 	"auth_security_settings": {},
@@ -1497,6 +1509,9 @@ var alwaysBlockedWriteTables = map[string]struct{}{
 	"user_identities":        {},
 	"user_mfa":               {},
 	"user_passkeys":          {},
+	// Holds what an administrator approved for each plugin: a plugin that
+	// could write it would grant itself the encryption key.
+	"plugins": {},
 }
 
 // isAlwaysBlockedWriteTable reports whether ref resolves to a core table in
@@ -2031,6 +2046,9 @@ func (r *Runtime) execStatement(ctx context.Context, caller plugindom.Plugin, sc
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schema+",public"); err != nil {
 		return 0, fmt.Errorf("paca.db_exec: set search_path: %w", err)
 	}
+	if err := checkWriteTargets(ctx, tx, schema, sqlStr, queryParams); err != nil {
+		return 0, fmt.Errorf("paca.db_exec: %w", err)
+	}
 
 	res, err := tx.ExecContext(ctx, sqlStr, queryParams...)
 	if err != nil {
@@ -2082,8 +2100,8 @@ func (r *Runtime) loadTaskAssigneeIDs(ctx context.Context, taskIDs []uuid.UUID) 
 
 // registerCoreFunctions adds paca.tasks_list, paca.task_get,
 // paca.project_get, paca.members_list to the host module builder.
-// All results are scoped to the authorised project extracted from the
-// request context value set by the Gin auth middleware.
+// While serving a request in a project they return that project's data only;
+// otherwise the plugin names the project, as it can through db_query.
 func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.Plugin) {
 	// paca.tasks_list(projectIdPtr, projectIdLen) -> (jsonPtr, jsonLen)
 	b.NewFunctionBuilder().
@@ -2092,6 +2110,10 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 			projectID, err := uuid.Parse(projectIDStr)
 			if err != nil {
 				copy(stack, writeErrorResult(ctx, m, fmt.Errorf("paca.tasks_list: invalid project_id: %w", err)))
+				return
+			}
+			if err := checkRequestProject(ctx, projectID); err != nil {
+				copy(stack, writeErrorResult(ctx, m, fmt.Errorf("paca.tasks_list: %w", err)))
 				return
 			}
 
@@ -2158,9 +2180,14 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 				return
 			}
 
-			row := r.services.DB.QueryRowContext(ctx,
-				`SELECT id, project_id, title, status_id, task_number
-				 FROM tasks WHERE id = $1 AND deleted_at IS NULL`, taskID)
+			query := `SELECT id, project_id, title, status_id, task_number
+				 FROM tasks WHERE id = $1 AND deleted_at IS NULL`
+			args := []any{taskID}
+			if scope := requestProject(ctx); scope != "" {
+				query += ` AND project_id = $2`
+				args = append(args, scope)
+			}
+			row := r.services.DB.QueryRowContext(ctx, query, args...)
 			var (
 				id, projectID uuid.UUID
 				title         string
@@ -2193,6 +2220,10 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 				copy(stack, writeErrorResult(ctx, m, err))
 				return
 			}
+			if err := checkRequestProject(ctx, projectID); err != nil {
+				copy(stack, writeErrorResult(ctx, m, fmt.Errorf("paca.project_get: %w", err)))
+				return
+			}
 
 			row := r.services.DB.QueryRowContext(ctx,
 				`SELECT id, name, description, task_id_prefix FROM projects WHERE id = $1`, projectID)
@@ -2218,13 +2249,18 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 				copy(stack, writeErrorResult(ctx, m, err))
 				return
 			}
+			if err := checkRequestProject(ctx, projectID); err != nil {
+				copy(stack, writeErrorResult(ctx, m, fmt.Errorf("paca.members_list: %w", err)))
+				return
+			}
 
 			rows, err := r.services.DB.QueryContext(ctx,
 				`SELECT pm.id, u.username, ac.name AS full_name,
 				        COALESCE((SELECT string_agg(r.name, ', ' ORDER BY r.name)
-				                    FROM role_attachments ra JOIN roles r ON r.id = ra.role_id
-				                   WHERE ra.project_id = pm.project_id
-				                     AND ra.account_id = pm.account_id), '') AS role_name
+				                    FROM roles r
+				                   WHERE r.id IN (SELECT ra.role_id FROM effective_role_attachments ra
+				                                   WHERE ra.project_id = pm.project_id
+				                                     AND ra.account_id = pm.account_id)), '') AS role_name
 				 FROM project_members pm
 				 JOIN users u ON u.id = pm.account_id
 				 JOIN accounts ac ON ac.id = u.id
@@ -2462,6 +2498,8 @@ func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.
 
 func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
 	// paca.event_emit(topicPtr, topicLen, payloadPtr, payloadLen) -> (ok i32)
+	// Refused (ok = 0) for a topic that is not the plugin's own, and for a
+	// payload naming another project than the request's — see hostscope.go.
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			topic, _ := readString(m, stack[0], stack[1])
@@ -2472,6 +2510,16 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 				_ = json.Unmarshal([]byte(payload), &v)
 				if v == nil {
 					v = map[string]any{}
+				}
+				if !mayEmitTopic(p.Name, topic) {
+					r.log.Warn("paca.event_emit: topic is not the plugin's own", "plugin", p.Name, "topic", topic)
+					stack[0] = 0
+					return
+				}
+				if err := checkPayloadProject(ctx, v); err != nil {
+					r.log.Warn("paca.event_emit", "plugin", p.Name, "topic", topic, "error", err)
+					stack[0] = 0
+					return
 				}
 				if err := r.services.Publisher.Publish(ctx, "paca.events", map[string]any{
 					"type":    topic,
@@ -2532,6 +2580,13 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			taskID, err := uuid.Parse(inp.TaskID)
 			if err != nil {
 				r.log.Warn("paca.activity_record: invalid task_id", "plugin", p.Name, "task_id", inp.TaskID)
+				stack[0] = 0
+				return
+			}
+
+			if !mayRecordActivity(p.Name, inp.ActivityType) {
+				r.log.Warn("paca.activity_record: activity type is not the plugin's to record",
+					"plugin", p.Name, "activity_type", inp.ActivityType)
 				stack[0] = 0
 				return
 			}
@@ -2683,10 +2738,12 @@ func (r *Runtime) mayReadConfigKey(p plugindom.Plugin, key string) bool {
 	if !isAllowedConfigKey(key, p.Manifest.Backend) {
 		return false
 	}
-	if key != "ENCRYPTION_KEY" || slices.Contains(r.services.EncryptionKeyPlugins, p.Name) {
+	if key != plugindom.ConfigKeyEncryption ||
+		slices.Contains(p.GrantedConfigKeys, key) ||
+		slices.Contains(r.services.EncryptionKeyPlugins, p.Name) {
 		return true
 	}
-	r.log.Warn("paca.config_get: ENCRYPTION_KEY refused; add the plugin to PLUGINS_ENCRYPTION_KEY_ALLOWLIST if you trust it", "plugin", p.Name)
+	r.log.Warn("paca.config_get: ENCRYPTION_KEY refused; an administrator has not approved it for this plugin", "plugin", p.Name)
 	return false
 }
 
@@ -3071,7 +3128,9 @@ func isAllowedFetchHeader(name string) bool {
 // -------------------------------------------------------------------------
 
 // writeToMemory allocates space in the WASM module's linear memory and writes
-// data into it.  Returns [ptr, len] as uint64 values.
+// data into it.  Returns [ptr, len] as uint64 values. The pair is always two
+// long, and {0, 0} on error, so a host function can report it to the guest
+// without checking the error first.
 func writeToMemory(ctx context.Context, m api.Module, data []byte) ([]uint64, error) {
 	if len(data) == 0 {
 		return []uint64{0, 0}, nil
@@ -3086,32 +3145,39 @@ func writeToMemory(ctx context.Context, m api.Module, data []byte) ([]uint64, er
 		malloc = m.ExportedFunction("malloc")
 	}
 	if malloc == nil {
-		return nil, fmt.Errorf("plugin: paca_malloc or malloc not exported")
+		return []uint64{0, 0}, fmt.Errorf("plugin: paca_malloc or malloc not exported")
 	}
 	results, err := malloc.Call(ctx, uint64(len(data)))
 	if err != nil || len(results) == 0 {
-		return nil, fmt.Errorf("plugin: malloc failed: %w", err)
+		return []uint64{0, 0}, fmt.Errorf("plugin: malloc failed: %w", err)
 	}
 	ptr := results[0]
 	if ptr == 0 {
-		return nil, fmt.Errorf("plugin: malloc returned 0 (buffer exhausted)")
+		return []uint64{0, 0}, fmt.Errorf("plugin: malloc returned 0 (buffer exhausted)")
 	}
 	if !m.Memory().Write(uint32(ptr), data) {
-		return nil, fmt.Errorf("plugin: memory write out of bounds")
+		return []uint64{0, 0}, fmt.Errorf("plugin: memory write out of bounds")
 	}
 	return []uint64{ptr, uint64(len(data))}, nil
 }
 
 // readFromMemory reads len bytes from the module's linear memory at ptr.
+//
+// ptr and length come from the guest as 64-bit values while WASM memory is
+// 32-bit. A value that does not fit is refused before it is narrowed: checking
+// uint32(length) and then allocating length let a guest crash the process.
 func readFromMemory(m api.Module, ptr, length uint64) ([]byte, error) {
 	if length == 0 {
 		return nil, nil
+	}
+	if ptr > math.MaxUint32 || length > math.MaxUint32 {
+		return nil, fmt.Errorf("plugin: memory read out of bounds (ptr=%d, len=%d)", ptr, length)
 	}
 	data, ok := m.Memory().Read(uint32(ptr), uint32(length))
 	if !ok {
 		return nil, fmt.Errorf("plugin: memory read out of bounds (ptr=%d, len=%d)", ptr, length)
 	}
-	out := make([]byte, length)
+	out := make([]byte, len(data))
 	copy(out, data)
 	return out, nil
 }

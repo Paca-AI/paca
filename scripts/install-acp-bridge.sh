@@ -95,4 +95,4 @@ fi
 
 echo ""
 bold "Next: copy the run command from Paca's Agents UI (or see apps/acp-bridge/README.md), e.g."
-echo "  $INSTALL_DIR/paca-acp-bridge run --agent-id <id> --token <token> --server <your-paca-url>"
+echo "  PACA_ACP_TOKEN=<token> $INSTALL_DIR/paca-acp-bridge run --agent-id <id> --server <your-paca-url>"

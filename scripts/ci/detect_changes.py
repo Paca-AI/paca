@@ -41,11 +41,11 @@ PATTERNS = {
     ],
     "scripts": [
         r"scripts/(install|upgrade|install-paca-skills|migrate-storage)\.sh$",
-        r"scripts/tests/test_(external_valkey|compose_remote_mcp|caddy_mcp_route|remote_mcp_scripts)\.py$",
+        r"scripts/tests/test_(external_valkey|compose_remote_mcp|caddy_mcp_route|remote_mcp_scripts|helm_sandbox_networkpolicy)\.py$",
         r"docs/guides/install-skills\.md$",
         r"deploy/docker-compose\.(prod|dev)\.yml$",
         r"deploy/caddy/Caddyfile(\.dev)?$",
-        r"deploy/helm/paca/files/Caddyfile$",
+        r"deploy/helm/paca/",
         r"\.github/workflows/scripts-pr-ci\.yml$",
     ],
     "web": [

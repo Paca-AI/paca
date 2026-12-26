@@ -47,10 +47,12 @@ import (
 	authsvc "github.com/Paca-AI/api/internal/service/auth"
 	automationsvc "github.com/Paca-AI/api/internal/service/automation"
 	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	environmentsvc "github.com/Paca-AI/api/internal/service/environment"
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
 	filesvc "github.com/Paca-AI/api/internal/service/file"
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
+	projectgroupsvc "github.com/Paca-AI/api/internal/service/projectgroup"
 	rolesvc "github.com/Paca-AI/api/internal/service/role"
 	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
 	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
@@ -61,6 +63,12 @@ import (
 	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/router"
 )
+
+// noProjectCache stands in for the project cache, which this environment does
+// not have.
+type noProjectCache struct{}
+
+func (noProjectCache) InvalidateProjects(context.Context, ...uuid.UUID) {}
 
 // noopMemberCacheInvalidator satisfies agentsvc's projectMemberWriter
 // dependency without wiring a real members cache into the e2e harness — the
@@ -121,6 +129,7 @@ type e2eEnv struct {
 	automationSvc  *automationsvc.Service
 	agentRepo      *pgRepo.AgentRepository
 	agentSvc       *agentsvc.Service
+	environmentSvc *environmentsvc.Service
 	activitySvc    *tasksvc.ActivitySvc
 	redisClient    *redis.Client // shared Valkey client, for per-test worker/consumer wiring
 	db             *sqlx.DB      // raw connection for per-test service wiring
@@ -236,6 +245,9 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	// e2e test too (no consumer group drains it unless a test starts one),
 	// so it doesn't affect their behavior or teardown time.
 	publisher := messaging.NewPublisher(redisClient, log)
+	activityRecorder := activitysvc.NewRecorder(publisher)
+	projectService = projectService.WithActivityRecorder(activityRecorder)
+	groupAccess := projectsvc.NewGroupAccess(projectRepo, noopMemberCacheInvalidator{}, authorizer, activityRecorder)
 	sprintRepo := pgRepo.NewSprintRepository(db)
 	sprintService := sprintsvc.New(sprintRepo, taskRepo, publisher)
 	viewRepo := pgRepo.NewViewRepository(db)
@@ -251,7 +263,12 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	automationRepo := pgRepo.NewAutomationRepository(db)
 	automationService := automationsvc.New(automationRepo, taskRepo, projectRepo, publisher)
 	pluginRepoForAgent := pgRepo.NewPluginRepository(db)
-	agentService := agentsvc.New(agentRepo, noopMemberCacheInvalidator{Service: projectService}, publisher, pluginRepoForAgent)
+	agentService := agentsvc.New(agentRepo, noopMemberCacheInvalidator{Service: projectService}, publisher, pluginRepoForAgent).
+		WithGroupAccess(groupAccess)
+	// No agent-runner behind it: creating an environment only writes the row
+	// and queues the provisioning command, which nothing here consumes.
+	environmentService := environmentsvc.New(pgRepo.NewEnvironmentRepository(db), "", "").
+		WithPublisher(publisher)
 	var attachmentService *attachmentsvc.Service
 	fileRepo := pgRepo.NewFileRepository(db)
 	var fileHandler *handler.FileHandler
@@ -303,6 +320,8 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		AgentScopes:         httpmw.AgentRepoLookups{Repo: agentRepo},
 		MemberPrincipals:    httpmw.MemberRepoLookup{Repo: projectRepo},
 		TaskNumbers:         taskRepo,
+		Conversations:       agentRepo,
+		ChatSessions:        agentRepo,
 		SessionEnvironments: httpmw.AgentRepoLookups{Repo: agentRepo},
 		Health:              handler.NewHealthHandler(),
 		Auth:                authHandler,
@@ -317,7 +336,14 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			// plus a plain transport so jev-config/test can reach a test's
 			// local fake Jev server, which the SSRF-safe default would reject.
 			handler.WithProjectJevConfigService(projectService, nil),
-			handler.WithProjectJevHTTPClient(&http.Client{Timeout: 10 * time.Second})),
+			handler.WithProjectJevHTTPClient(&http.Client{Timeout: 10 * time.Second}),
+			handler.WithProjectStatsServices(taskService, userService),
+			handler.WithProjectOpenTaskCounts(taskRepo),
+			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
+			handler.WithProjectsScoper(authorizer)),
+		ProjectGroup: handler.NewProjectGroupHandler(
+			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), noProjectCache{}, activityRecorder, groupAccess), authorizer),
+		GroupRoles: pgRepo.NewProjectGroupRepository(db),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskAssignedProjectService(projectService),
 			// As in bootstrap/app.go: without it task lists would not be narrowed
@@ -333,12 +359,15 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			WithDocListScoper(authorizer).
 			WithDocAuthorizer(authorizer).
 			WithDocChanges(docsvc.NewChangesService(docRepo)),
-		View:       handler.NewViewHandler(viewService),
-		Attachment: handler.NewAttachmentHandler(attachmentService),
-		File:       fileHandler,
-		FileAreas:  fileRepo,
-		APIKey:     handler.NewAPIKeyHandler(apiKeyService),
-		Automation: handler.NewAutomationHandler(automationService),
+		Environment: handler.NewEnvironmentHandler(environmentService, ""),
+		View:        handler.NewViewHandler(viewService),
+		Attachment:  handler.NewAttachmentHandler(attachmentService),
+		DocFile:     handler.NewDocFileHandler(attachmentService),
+		File:        fileHandler,
+		FileAreas:   fileRepo,
+		DocTrees:    fileRepo,
+		APIKey:      handler.NewAPIKeyHandler(apiKeyService),
+		Automation:  handler.NewAutomationHandler(automationService),
 		ConfigBundle: handler.NewConfigBundleHandler(configbundlesvc.New(agentRepo).
 			WithAutomationRepository(automationRepo).
 			WithAgentMemberFinder(agentRepo).
@@ -346,8 +375,8 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 			WithBundleWriter(pgRepo.NewConfigBundleRepository(db)).
 			WithEnvironmentFinder(pgRepo.NewEnvironmentRepository(db)).
 			WithEncryptor(bundleEncryptor{})).WithAuthorizer(authorizer),
-		Agent:        handler.NewAgentHandler(agentService, "", "", "").WithMemberRepo(projectRepo).WithActivityLister(activityLog),
-		Conversation: handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo),
+		Agent:        handler.NewAgentHandler(agentService, "", "", "").WithMemberRepo(projectRepo).WithActivityLister(activityLog).WithListScoper(authorizer),
+		Conversation: handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer),
 		// Only the list/read paths of exports are exercised: nothing here
 		// builds or downloads one, so no object store is attached.
 		ProjectExport: handler.NewProjectExportHandler(exportsvc.New(
@@ -395,6 +424,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		automationSvc:  automationService,
 		agentRepo:      agentRepo,
 		agentSvc:       agentService,
+		environmentSvc: environmentService,
 		activitySvc:    activityService,
 		redisClient:    redisClient,
 		pgDSN:          pgDSN,

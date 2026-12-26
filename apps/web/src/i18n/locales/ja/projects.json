@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "このエージェントではこのトリガー種別がオフのため、何も開始されませんでした。",
 		"configBundle": {
 			"importButton": "インポート",
 			"export": "エクスポート",
@@ -439,6 +440,7 @@
 			"generating": "生成中…",
 			"generateFailed": "トークンを生成できませんでした。もう一度お試しください。",
 			"tokenWarning": "今すぐコピーしてください — 二度と表示されません。",
+			"powershellHint": "Windows の PowerShell では、代わりに次を実行してください：",
 			"claudeSetupTokenHint": "Claude Codeには別途1回限りのサインインも必要です — 下のブリッジを開始する前にこれを実行してください。そうしないと、ブリッジには認証する対象がありません:",
 			"claudeOauthExportHint": "このコマンドはトークンを表示するだけです — コピーして、ブリッジが実際に使用できるようにエクスポートしてください:",
 			"localAuthExportHint": "{{provider}}もブリッジが開始する前に独自のローカル認証が必要です。そうしないと、認証する対象がありません:",
@@ -529,6 +531,17 @@
 				"parallelismLimitFixedHint": "このエージェントでは1に固定されています。単一の共有ディレクトリ(ACPエージェントのローカルチェックアウト、または静的なデフォルト環境)で作業するため、安全に実行できる会話は一度に1つだけです。",
 				"assignedCommentTriggerLabel": "担当タスクのコメントに反応する",
 				"assignedCommentTriggerHint": "既定ではオフです。オンにすると、このエージェントが担当するタスクへの人によるコメントが、@メンションなしでも会話を開始します。エージェントや自動化によるコメントは対象外で、すでにメンションを含むコメントは通常どおり起動します。他の人やエージェントをメンションしたコメントはその相手宛てとみなし、会話を開始しません。",
+				"triggersTitle": "トリガー",
+				"triggerTaskAssignedLabel": "タスクの割り当て",
+				"triggerTaskAssignedHint": "既定ではオンです。オフにすると、このエージェントへのタスクの割り当て（またはそれを対象とする自動化）は何もしません。",
+				"triggerCommentMentionLabel": "コメントでのメンション",
+				"triggerCommentMentionHint": "既定ではオンです。オフにすると、タスクやドキュメントのコメントで @メンションしても何もしません。",
+				"triggerDescriptionWriteLabel": "AIで作成",
+				"triggerDescriptionWriteHint": "既定ではオンです。オフにすると、このエージェントにタスクの説明を書かせても何もしません。",
+				"triggerAutomationMessageLabel": "自動化メッセージ",
+				"triggerAutomationMessageHint": "既定ではオンです。オフにすると、このエージェントに直接メッセージを送る自動化や Git イベントは何もしません。",
+				"triggerChatMessageLabel": "チャットメッセージ",
+				"triggerChatMessageHint": "既定ではオンです。オフにすると、このエージェントとチャットしても会話は開始されません。",
 				"assignedCommentWindowLabel": "コメントの集約時間（分）",
 				"assignedCommentWindowHint": "会話を開始する前に、同じタスクへの追加コメントを集める時間です。連続したコメントがすべてを含む1回のターンになります。0 を指定するとすぐに開始します。",
 				"environmentSection": "環境",
@@ -579,7 +592,8 @@
 				"restrictProjectsLabel": "特定のプロジェクトに制限",
 				"restrictProjectsHint": "オンの場合、エージェントは選択したプロジェクトにのみ追加でき、そこでのみ実行されます。",
 				"allowedProjectsSelected_other": "{{count}} 件のプロジェクトを選択中",
-				"loadMoreProjects": "プロジェクトをさらに読み込む"
+				"loadMoreProjects": "プロジェクトをさらに読み込む",
+				"apiKeyReentry": "プロバイダーまたはベース URL を変更すると、キーの送信先が変わります。保存するには API キーをもう一度入力してください。"
 			},
 			"mcp": {
 				"serverCount_one": "{{count}}件のサーバーを設定済み",
@@ -628,7 +642,8 @@
 					"addVariable": "変数を追加",
 					"keyTaken": "このエージェントには同じキーの環境変数がすでに存在します。",
 					"keyReserved": "そのキーはサンドボックス自体のために予約されています。別のキーを選択してください。",
-					"addFailed": "環境変数の追加に失敗しました。もう一度お試しください。"
+					"addFailed": "環境変数の追加に失敗しました。もう一度お試しください。",
+					"redirectsApiKey": "この変数は保存済みの API キーの送信先を変更します。キーを追加する前に設定するか、ベース URL を使用してください。"
 				}
 			},
 			"skills": {
@@ -917,6 +932,8 @@
 			"cpuLimitInvalid": "CPUは0.1(100m)以上にしてください。",
 			"memoryLimitInvalid": "メモリは256Mi以上にしてください。",
 			"diskLimitInvalid": "ディスクは正の整数(GB)で指定してください。",
+			"imageNotAllowed": "このデプロイメントでは、承認されたコンテナイメージのみ使用できます。",
+			"resourceLimitExceeded": "要求されたCPU、メモリ、またはディスクが、このデプロイメントで許可される上限を超えています。",
 			"nameRequired": "環境に名前を付けてください。",
 			"createFailed": "環境の作成に失敗しました。もう一度お試しください。",
 			"cancel": "キャンセル",
@@ -1598,7 +1615,8 @@
 			"saved": "保存しました ✓",
 			"noPermission": "このプロジェクトを編集する権限がありません。",
 			"errors": {
-				"updateFailed": "設定の更新に失敗しました。もう一度お試しください。"
+				"updateFailed": "設定の更新に失敗しました。もう一度お試しください。",
+				"apiKeyReentry": "ベース URL を変更するには、API キーをもう一度入力してください。"
 			},
 			"notConfigured": {
 				"title": "Jev はまだ設定されていません",
@@ -1758,7 +1776,8 @@
 			"searchAgentsPlaceholder": "名前またはハンドルで検索…",
 			"noAgentsMatch": "検索に一致するエージェントはありません。",
 			"searchServiceAccountsPlaceholder": "名前または説明で検索…",
-			"noServiceAccountsMatch": "検索に一致するサービスアカウントはありません。"
+			"noServiceAccountsMatch": "検索に一致するサービスアカウントはありません。",
+			"noUserAccess": "ワークスペースのユーザーを表示する権限がないため、ここでユーザーを選択できません。メンバーの追加を管理者に依頼してください。"
 		},
 		"roleChip": {
 			"changeRole": "ロールを変更",
@@ -1770,13 +1789,17 @@
 				"roleForbidden": "これらのロールの一部を割り当てまたは解除する権限がありません。",
 				"roleNotFound": "そのロールはもう存在しません。",
 				"changeFailed": "ロールの変更に失敗しました。"
-			}
+			},
+			"dialogDescriptionInGroup": "{{name}} がこのプロジェクトで直接持つロールを選択します。グループ経由のロールは変わりません。"
 		},
 		"memberRow": {
 			"removeMember": "メンバーを削除",
 			"agentBadge": "エージェント",
 			"actions": "メンバーの操作",
-			"serviceAccountBadge": "サービスアカウント"
+			"serviceAccountBadge": "サービスアカウント",
+			"fromGroup": "プロジェクトグループ「{{group}}」経由でアクセスしています。削除はグループからのみ行えます。",
+			"fromHiddenGroup": "このプロジェクトのグループ経由でアクセスしています。削除できるのは、そのグループを管理する人だけです。",
+			"openGroupMembers": "グループのメンバーを開く"
 		},
 		"removeDialog": {
 			"title": "メンバーを削除",
@@ -1785,7 +1808,8 @@
 			"confirmSuffix": "から削除しますか？このメンバーはすぐにアクセス権を失います。",
 			"removeFailed": "メンバーの削除に失敗しました。もう一度お試しください。",
 			"cancel": "キャンセル",
-			"remove": "削除"
+			"remove": "削除",
+			"fromGroup": "このメンバーはプロジェクトのグループ経由でアクセスするようになりました。削除はグループからのみ行えます。"
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1811,7 +1835,9 @@
 			"title": "一致するメンバーがいません",
 			"description": "別の検索語やロールフィルターをお試しください。",
 			"clear": "フィルターをクリア"
-		}
+		},
+		"groupRoles": "グループ経由：",
+		"noDirectRole": "直接のロールなし"
 	},
 	"aiChat": {
 		"chatWithAgent": "AIエージェントとチャット",
@@ -2418,7 +2444,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "ワークスペースの管理者に、グローバルチャットへのアクセス権を依頼してください。"
 			},
 			"empty": {
 				"title": "会話はまだありません",
@@ -3259,7 +3286,8 @@
 			"asRole": "ロール: {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "旧名「{{name}}」",
-			"member": "対象: {{name}}"
+			"member": "対象: {{name}}",
+			"viaGroup": "プロジェクトのグループ経由"
 		},
 		"projectFields": {
 			"name": "名前",
@@ -3267,7 +3295,8 @@
 			"task_id_prefix": "タスクIDプレフィックス",
 			"is_public": "公開設定",
 			"settings": "設定",
-			"jev_config": "Jev の設定"
+			"jev_config": "Jev の設定",
+			"project_group": "プロジェクトグループ"
 		},
 		"types": {
 			"sprint_created": "スプリントを作成:",
@@ -3452,5 +3481,91 @@
 		"comment": "コメントするには、プロジェクトのメンバーである必要があります。ワークスペースのロールでプロジェクトを閲覧できますが、スーパー管理者のフルアクセスを含むワークスペース全体のロールでは、メンバーにはなりません。",
 		"openTeam": "チームページで自分を追加する",
 		"askAdmin": "プロジェクト管理者に、プロジェクトへの追加を依頼してください。"
+	},
+	"projectGroups": {
+		"title": "プロジェクト",
+		"subtitle": "アクセスできるすべてのプロジェクト",
+		"newGroup": "新しいグループ",
+		"newProject": "新しいプロジェクト",
+		"starred": "スター付き",
+		"allProjects": "すべてのプロジェクト",
+		"noGroup": "グループなし",
+		"loadError": "プロジェクトを読み込めませんでした。",
+		"retry": "再試行",
+		"empty": "プロジェクトはまだありません",
+		"emptyHintCreate": "最初のプロジェクトを作成して始めましょう。",
+		"emptyHintAsk": "誰かがあなたをプロジェクトに追加すると、ここに表示されます。",
+		"emptyGroup": "このグループには開けるプロジェクトがありません。",
+		"emptyGroupHint": "このグループにはまだプロジェクトがありません。新しく作成するか、プロジェクトのメニューからここに移動してください。",
+		"groupActions": "グループ「{{name}}」の操作",
+		"rename": "名前を変更",
+		"delete": "削除",
+		"cancel": "キャンセル",
+		"nameLabel": "グループ名",
+		"namePlaceholder": "例: モバイルアプリ",
+		"createDialog": {
+			"title": "新しいプロジェクトグループ",
+			"description": "同じクライアントや製品など、関連するプロジェクトをまとめます。",
+			"submit": "グループを作成"
+		},
+		"renameDialog": {
+			"title": "プロジェクトグループの名前を変更",
+			"description": "このグループが見えるすべての人に、新しい名前が表示されます。",
+			"submit": "名前を変更"
+		},
+		"deleteDialog": {
+			"title": "プロジェクトグループを削除しますか？",
+			"description": "「{{name}}」を削除します。表示されていないものも含め、プロジェクトは残り、グループだけが外れます。",
+			"submit": "グループを削除"
+		},
+		"card": {
+			"star": "{{name}} にスターを付ける",
+			"moreActions": "{{name}} のその他の操作",
+			"openTasks_one": "未完了タスク <n>{{count}}</n> 件",
+			"openTasks_other": "未完了タスク <n>{{count}}</n> 件"
+		},
+		"move": {
+			"label": "グループに移動",
+			"failed": "プロジェクトを移動できませんでした",
+			"forbidden": "このプロジェクトのすべてのロールを割り当てる権限と、グループにプロジェクトを作成する権限が必要です。",
+			"notAllowed": "このプロジェクトは移動できません。編集する権限と、ロールを割り当てる権限が必要です。",
+			"confirm": {
+				"title": "「{{name}}」を「{{group}}」に移動しますか？",
+				"titleOut": "「{{name}}」をグループから外しますか？",
+				"gain": "新しいグループのメンバーは、グループでのロールでこのプロジェクトにアクセスできるようになります。",
+				"lose": "現在のグループのメンバーは、そのグループ経由のアクセス権を失います。",
+				"directRoles": "このプロジェクトで直接割り当てられたロールは変わりません。",
+				"submit": "プロジェクトを移動",
+				"submitOut": "グループから外す"
+			}
+		},
+		"members": "メンバー",
+		"membersPage": {
+			"subtitle": "このプロジェクトグループのメンバーは、後から追加されるものも含め、グループのすべてのプロジェクトで自分のロールを持ちます。",
+			"loadError": "グループのメンバーを読み込めませんでした。",
+			"notFound": "このプロジェクトグループは存在しないか、表示する権限がありません。",
+			"back": "プロジェクトに戻る",
+			"noPermission": "このグループのメンバーを表示する権限がありません",
+			"emptyHint": "ユーザー、エージェント、サービスアカウントを追加すると、このグループのすべてのプロジェクトへのアクセス権をまとめて付与できます。",
+			"limited": "制限あり",
+			"limitedHint": "このエージェントは、グループの一部のプロジェクトでのみ許可されています。それ以外のプロジェクトには、グループ経由でもアクセスできません。",
+			"deleted": "削除済み",
+			"addDescription": "このグループに加えるメンバーと、グループのプロジェクトでのロールを選択します。",
+			"noRoleAccess": "ワークスペースのロールを表示する権限がないため、ここでロールを選択できません。管理者に相談してください。",
+			"roleDescription": "このグループのプロジェクトでの {{name}} のロールを選択します。メンバーは少なくとも1つのロールを持ちます。",
+			"directRoles": "プロジェクトで直接割り当てられたロールは変わりません。",
+			"agentProjects": "エージェントがアクセスできるのは、許可されているプロジェクトだけです。",
+			"impact": {
+				"add": "新しいメンバーは、後から追加されるものも含め、このグループのすべてのプロジェクトにアクセスできるようになります。",
+				"change": "この変更は、後から追加されるものも含め、このグループのすべてのプロジェクトに適用されます。",
+				"remove": "{{name}} は、このグループのすべてのプロジェクトについてグループ経由のアクセス権を失い、後から追加されるプロジェクトにもアクセスできません。",
+				"projects_one": "このグループには {{count}} 件のプロジェクトがあります。",
+				"projects_other": "このグループには {{count}} 件のプロジェクトがあります。",
+				"noProjects": "このグループにはまだプロジェクトがありません。",
+				"hiddenProjects": "このグループには、あなたに表示されていないプロジェクトもある可能性があります。"
+			},
+			"removeTitle": "グループから削除しますか？",
+			"removeDeleted": "{{name}} のアカウントは削除されており、アクセス権はありません。この操作でグループから外します。"
+		}
 	}
 }

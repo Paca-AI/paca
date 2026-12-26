@@ -33,6 +33,15 @@
 			"legacyPermissions": {
 				"badge": "使用舊版權限",
 				"description": "此外掛仍使用舊的 requirePermissions 權限模型。它仍可正常運作，但在作者發布使用 requireActions 的版本之前，將無法重新安裝或升級。"
+			},
+			"permissions": {
+				"requests": "要求存取：{{keys}}",
+				"pending": "讀取 {{keys}} 需要你的核准",
+				"approve": "核准",
+				"dialogTitle": "允許存取敏感資料？",
+				"dialogDescription": "{{plugin}} 要求讀取 {{keys}}。此金鑰可解密 Paca 儲存的機密資訊，包括其他外掛的權杖。僅在你信任外掛作者時才允許。",
+				"confirm": "允許",
+				"cancel": "取消"
 			}
 		}
 	},
@@ -46,6 +55,7 @@
 			"sidebarGeneral": "側邊欄 — 一般",
 			"sidebarProject": "側邊欄 — 專案",
 			"taskDetail": "任務詳情",
+			"taskDetailTab": "任務詳情分頁",
 			"projectSettingsTab": "專案設定分頁",
 			"customView": "自訂檢視",
 			"projectPage": "專案頁面",

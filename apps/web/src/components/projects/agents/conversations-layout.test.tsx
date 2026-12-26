@@ -92,12 +92,23 @@ vi.mock("@/lib/member-directory", () => ({
 			: undefined,
 }));
 
-vi.mock("@/hooks/use-project-permissions", () => ({
-	useProjectPermissions: () => ({
-		hasProjectPermission: () => true,
-		isLoading: false,
-	}),
+// The caller's effective actions, in the project or workspace-wide alike.
+const mockAccess = vi.hoisted(() => ({
+	actions: ["*"] as string[],
+	isLoading: false,
 }));
+
+vi.mock("@/hooks/use-effective-actions", async () => {
+	const { hasAction } = await vi.importActual<
+		typeof import("@/lib/policy/actions")
+	>("@/lib/policy/actions");
+	return {
+		useEffectiveActions: () => ({
+			has: (action: string) => hasAction(mockAccess.actions, action),
+			isLoading: mockAccess.isLoading,
+		}),
+	};
+});
 
 const mockListError = vi.hoisted(() => ({ current: null as Error | null }));
 
@@ -115,9 +126,13 @@ vi.mock("@/hooks/use-project-realtime", () => ({
 	useProjectRealtime: () => {},
 }));
 
+const mockGlobalRealtime = vi.hoisted(() => vi.fn());
+
 vi.mock("@/hooks/use-global-agent-realtime", () => ({
-	useGlobalAgentRealtime: () => {},
+	useGlobalAgentRealtime: mockGlobalRealtime,
 }));
+
+const mockListGlobal = vi.hoisted(() => vi.fn());
 
 // agentsQueryOptions/conversationsQueryOptions call their fetchers from
 // within the *same* module, so mocking just the fetcher export doesn't
@@ -151,7 +166,12 @@ vi.mock("@/lib/agent-api", async () => {
 		}),
 		globalConversationsQueryOptions: () => ({
 			queryKey: ["test", "global-conversations"],
-			queryFn: () => Promise.resolve(page()),
+			queryFn: () => {
+				mockListGlobal();
+				return mockListError.current
+					? Promise.reject(mockListError.current)
+					: Promise.resolve(page());
+			},
 			initialPageParam: undefined,
 			getNextPageParam: () => undefined,
 		}),
@@ -202,6 +222,10 @@ describe("ConversationsLayout", () => {
 		setRoute({});
 		conversationItemsRef.current = [];
 		mockListError.current = null;
+		mockAccess.actions = ["*"];
+		mockAccess.isLoading = false;
+		mockGlobalRealtime.mockReset();
+		mockListGlobal.mockReset();
 		mockUseIsNotProjectMember.mockReturnValue(false);
 		mockGetTask.mockReset();
 		mockGetTask.mockResolvedValue({
@@ -263,6 +287,72 @@ describe("ConversationsLayout", () => {
 		expect(screen.queryByText("Conversations")).not.toBeInTheDocument();
 		expect(screen.getByTestId("outlet-pane")).toBeInTheDocument();
 		expect(screen.getByText("Back")).toBeInTheDocument();
+	});
+
+	describe("global chat permissions", () => {
+		const NO_PERMISSION = "You don't have permission to view conversations";
+		const newConversation = () =>
+			screen.queryByRole("button", { name: "New conversation" });
+
+		it("replaces the page with the no-permission state without conversations:read", () => {
+			mockAccess.actions = ["users:read"];
+			render(<ConversationsLayout />, { wrapper });
+			expect(screen.getByText(NO_PERMISSION)).toBeInTheDocument();
+			expect(screen.getByText(/workspace administrator/)).toBeInTheDocument();
+			expect(screen.queryByTestId("outlet-pane")).not.toBeInTheDocument();
+			expect(newConversation()).not.toBeInTheDocument();
+			expect(mockListGlobal).not.toHaveBeenCalled();
+			expect(mockGlobalRealtime).toHaveBeenLastCalledWith(false);
+		});
+
+		it("treats conversations:write alone as no access", () => {
+			mockAccess.actions = ["conversations:write"];
+			render(<ConversationsLayout />, { wrapper });
+			expect(screen.getByText(NO_PERMISSION)).toBeInTheDocument();
+			expect(newConversation()).not.toBeInTheDocument();
+		});
+
+		it("does not flash the no-permission state while permissions load", () => {
+			mockAccess.actions = [];
+			mockAccess.isLoading = true;
+			render(<ConversationsLayout />, { wrapper });
+			expect(screen.queryByText(NO_PERMISSION)).not.toBeInTheDocument();
+			expect(screen.getByText("Conversations")).toBeInTheDocument();
+			expect(mockListGlobal).not.toHaveBeenCalled();
+		});
+
+		it("shows the list without any way to change it with conversations:read only", async () => {
+			mockAccess.actions = ["conversations:read"];
+			conversationItemsRef.current = [fakeConversation({ title: "My chat" })];
+			render(<ConversationsLayout />, { wrapper });
+			expect(
+				await screen.findByRole("link", { name: "My chat" }),
+			).toHaveAttribute("href", "/conversations/conv-1");
+			expect(screen.getByTestId("outlet-pane")).toBeInTheDocument();
+			expect(newConversation()).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: "More actions" }),
+			).not.toBeInTheDocument();
+			expect(mockGlobalRealtime).toHaveBeenLastCalledWith(true);
+		});
+
+		it("offers starting and managing conversations with both actions", async () => {
+			mockAccess.actions = ["conversations:read", "conversations:write"];
+			conversationItemsRef.current = [fakeConversation({ title: "My chat" })];
+			render(<ConversationsLayout />, { wrapper });
+			expect(
+				await screen.findByRole("button", { name: "More actions" }),
+			).toBeInTheDocument();
+			expect(newConversation()).toBeInTheDocument();
+		});
+
+		it("shows the no-permission state in the list when the API refuses it", async () => {
+			const forbidden = new AxiosError("forbidden");
+			forbidden.response = { status: 403 } as AxiosResponse;
+			mockListError.current = forbidden;
+			render(<ConversationsLayout />, { wrapper });
+			expect(await screen.findByText(NO_PERMISSION)).toBeInTheDocument();
+		});
 	});
 
 	describe("conversation naming", () => {

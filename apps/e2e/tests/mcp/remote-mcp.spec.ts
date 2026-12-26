@@ -166,7 +166,7 @@ test.describe("Remote MCP", () => {
 				expect(challenge).toContain('Bearer realm="paca"');
 				// How an OAuth-capable client finds the authorization server.
 				expect(challenge).toContain(
-					'resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp"',
+					`resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource/mcp"`,
 				);
 			}
 		} finally {

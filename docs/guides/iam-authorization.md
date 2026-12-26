@@ -119,9 +119,11 @@ Whoever can act as an account can use its roles. So the operations below need th
 - your other roles allow everything it allows. Each permission must be covered by one of your roles without a condition, and without a `Deny` in that same role that touches it;
 - you may `roles:assign` it there.
 
+**Roles held through a project group count for the group**, not only for the projects it has today, so also while it has no project, or while an agent's allowed projects leave them all out. For each such role you must hold it platform-wide or in the same group (or have other roles there that allow everything it allows in any project), or be able to `roles:assign` it in that group (`project_group/<id>/role/<roleId>`) or in every project (`project/*/role/<roleId>`).
+
 You always control your own account, and an account with no roles needs nothing extra. Looking at an account, deleting it or revoking its keys does not need control.
 
-**Creating a user or a global agent** works the same way: it starts with the default role, and you choose its password or prompt, so you must hold the default role or be able to assign it.
+**Creating a user or a global agent** works the same way: it starts with the default role, and you choose its password or prompt, so you must hold the default role or be able to assign it. While the default is `USER`, a custom role for creating users therefore also needs what `USER` allows: `users:read`, and `conversations:read` and `conversations:write` on `agent/*`.
 
 Examples:
 
@@ -134,6 +136,8 @@ Examples:
 | `ADMIN` only | a new global agent (default role `USER`) | Allowed: `ADMIN` covers everything `USER` allows. With a custom default role that `ADMIN` does not cover, it is refused. |
 
 **Using an agent is different from configuring it.** Anyone who may chat with an agent can ask it to do whatever its own roles allow, including things they cannot do themselves. Give agents narrow roles, and limit who may use a powerful one with [a `Deny` or a resource-scoped role](roles-and-policies.md#restrict-an-agent).
+
+**Writing an automation lends the system's authority.** An automation is not checked against anyone's roles when it runs. Whoever holds `workflows:write` can have it change tasks and sprints, start any agent in the project and send HTTP requests from the server, including things their own roles do not allow or explicitly deny. Grant it as carefully as the access it opens, and leave it out of restricted roles. See [what `workflows:write` lets someone do](../architecture/automation-workflows.md#what-workflowswrite-lets-someone-do).
 
 ## Actions reference
 
@@ -149,9 +153,11 @@ Examples:
 | | `roles:assign` | Attach or detach roles, like AWS IAM `iam:PassRole`: the statement's resource says which roles. **Root-equivalent when granted on `*` or `role/*`**; scope it with resources. |
 | `projects` | `projects:read` | See a project and the project list. |
 | | `projects:write` | Edit project settings. |
-| | `projects:create` | Create projects. |
-| | `projects:import` | Import a project from another tool, such as Jira. Every import creates a new project, so it needs `projects:create` too. |
+| | `projects:create` | Create projects. On `project`: projects without a group. On `project_group/<id>`: projects in that group, and one of the rights needed to move a project into it. |
+| | `projects:import` | Import a project from another tool, such as Jira. Every import creates a new project without a group, so it needs `projects:create` on `project` too. |
 | | `projects:delete` | Delete projects. |
+| `project_groups` | `project_groups:read` | See a project group, also when it holds no project you can see, and its members. |
+| | `project_groups:write` | Create, rename and delete project groups. Checked on `project_group/<id>`, and on `project_group/*` to create one. Changing the members of a group also takes `project_groups:read` on it and `roles:assign` on `project_group/<id>/role/<roleId>` for each role given or taken. |
 | `project.members` | `project.members:read` | View a project's team. |
 | | `project.members:write` | Add, remove and update members and project agents. Changing a member's roles is `roles:assign`, not this. |
 | `project.activities` | `project.activities:read` | Read the project activity log. |
@@ -166,7 +172,7 @@ Examples:
 | `sprints` | `sprints:read`, `sprints:write` | View / manage sprints. |
 | `views` | `views:read`, `views:write` | View / manage board, backlog and timeline views. |
 | `docs` | `docs:read`, `docs:write` | View / manage documents and folders. Also required, on top of `files:*`, for anything in the project's Documentation folder when reached through Files (folders, documents and the files inside it). |
-| | `docs:lock` | Unlock a locked managed copy, or edit one, whoever locked it. The account that locked a document can do both without it. Locks that existed before the lock recorded who were assigned to the document's last editor. Project admins hold it through `*`; the project editor role does not. |
+| | `docs:lock` | Unlock a locked managed copy, or edit, trash or purge one, whoever locked it. The account that locked a document can do both without it. Locks that existed before the lock recorded who were assigned to the document's last editor. Project admins hold it through `*`; the project editor role does not. |
 | `initiatives` | `initiatives:read`, `initiatives:write` | View workspace initiatives / create, edit, delete them and link work. Checked on the platform root `initiative/*`. The linked work itself is still filtered by each project's `tasks:read`. |
 | `files` | `files:read`, `files:write` | Browse, preview and download files / upload, organise, trash and restore them. A project's files are checked on the project; the general (workspace) files on the platform root `file/*`. |
 | `workflows` | `workflows:read`, `workflows:write` | View / manage automations. |
@@ -174,7 +180,7 @@ Examples:
 | | `annotations:write` | Create and edit annotations. |
 | | `annotations:resolve` | Resolve annotations. |
 | `agents` | `agents:read`, `agents:write` | View / configure agents. |
-| `conversations` | `conversations:read`, `conversations:write` | View / take part in agent chats. |
+| `conversations` | `conversations:read`, `conversations:write` | View / take part in agent chats. On `project/<id>/...` these are a project's chats; on `agent/*` (or `agent/<id>`) they are chats with global agents outside any project. |
 | `environments` | `environments:read` | View environments. |
 | | `environments:write` | Create and edit environments. |
 | | `environments:connect` | Open an interactive shell or manage SSH keys on an environment. |
@@ -193,8 +199,10 @@ Resource names are paths. A `*` in the middle matches exactly one segment; a tra
 | Form | Names |
 |---|---|
 | `*` | Everything. |
-| `project` | The project collection (list and create projects). |
+| `project` | The project collection (list projects, create projects without a group). |
 | `project/<id>` | One project. |
+| `project_group/<id>` | One project group. |
+| `project_group/<id>/role/<id>` | One role in a project group, for `roles:assign`. |
 | `project/<id>/task/<id>` | One task. |
 | `project/<id>/sprint/<id>` | One sprint. |
 | `project/<id>/doc/<id>` | One document. |
@@ -209,7 +217,7 @@ Resource names are paths. A `*` in the middle matches exactly one segment; a tra
 | `user/<id>`, `role/<id>`, `agent/<id>`, `plugin/<id>` | Platform-level users, roles, global agents and plugins. |
 | `settings`, `sso` | Workspace settings and SSO providers. |
 
-Project-wide actions are checked on `project/<id>` for list and create requests and on `project/<id>/<kind>/<id>` for a request about one entity, so give a project role `project/<id>/*` (which covers both). Platform actions are checked on their platform root: `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`, `initiatives` on `initiative/*`. A name with an empty segment, or whose first segment is not `project`, `user`, `role`, `plugin`, `agent`, `settings`, `sso` or `initiative`, is rejected on save.
+Project-wide actions are checked on `project/<id>` for list and create requests and on `project/<id>/<kind>/<id>` for a request about one entity, so give a project role `project/<id>/*` (which covers both). Platform actions are checked on their platform root: `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` and `conversations` (global chat) on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`, `project_groups` on `project_group/*`, `initiatives` on `initiative/*`. A name with an empty segment, or whose first segment is not `project`, `project_group`, `user`, `role`, `plugin`, `agent`, `settings`, `sso` or `initiative`, is rejected on save.
 
 ## Conditions and attributes
 
@@ -268,8 +276,8 @@ Paca ships these roles. Startup creates any that is missing and **resets** an ex
 | Role | Kind | Policy |
 |---|---|---|
 | `SUPER_ADMIN` | Platform, system | `*` on `*`. The only role seeded with the root-equivalent actions. |
-| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities, general files and initiatives (`initiative/*`); read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It also holds everything `USER` allows. It cannot create, edit or delete users, define or assign workspace roles, or hold `service_accounts:write`, `settings.sso:write` and `settings.security:write` (the last two are root-equivalent and would undo those limits); those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
-| `USER` | Platform, system, **default** | `users:read` on the platform roots. Every new user and new global agent starts with the default role. |
+| `ADMIN` | Platform, system | Everything except managing users and workspace roles. `*` on every project (`project`, `project/*`, the same as each project's own `Admin`), global agents (`agent`, `agent/*`), plugins, workspace settings (`settings`), git identities, general files, initiatives (`initiative/*`) and project groups (`project_group/*`); read-only on users (`users:read`), service accounts (`service_accounts:read`) and workspace roles (`roles:read`, also on `user/*`, `agent/*`, `service_account/*` to see who holds what). It also holds everything `USER` allows. It cannot create, edit or delete users, define or assign workspace roles, or hold `service_accounts:write`, `settings.sso:write` and `settings.security:write` (the last two are root-equivalent and would undo those limits); those stay with `SUPER_ADMIN`. The policy uses Allow statements only, so it never takes anything away from someone who also holds `SUPER_ADMIN`. |
+| `USER` | Platform, system, **default** | `users:read` on the platform roots, and `conversations:read` and `conversations:write` on `agent`, `agent/*` (chat with global agents). Every new user and new global agent starts with the default role. |
 | `Admin` | Project, system | `projects:read` on the project and `*` on `project/<id>/*`. |
 | `Editor` | Project | `projects:read` on the project; read/write on agents, annotations (including resolve), conversations, docs, environments (including connect), sprints, tasks (including comment and delete), views and workflows, plus `project.members:read`, on `project/<id>/*`; `roles:read` on `project/<id>/role/*`. |
 | `Analyst` | Project | For PM / business-analyst agents. `projects:read` on the project; read on agents, annotations, conversations, docs, environments, `git:read`, `project.members:read`, sprints, tasks, views and workflows on `project/<id>/*`; write on conversations and docs; `tasks:write`, `tasks:comment` and `tasks:delete` on the project (to create tasks) and on `project/<id>/task/*` only while `task.status_category` is `refinement` and the task has no assignee and no sprint; `roles:read` on `project/<id>/role/*`. It drafts tasks in Refinement but cannot move them out, assign them or plan them into a sprint. |
@@ -281,7 +289,7 @@ Exactly one platform role is the **default**; it cannot be deleted and cannot be
 
 ## Guard rails
 
-- **Defining roles needs only `roles:write`.** You can save a role, or make it the default, without holding what it grants (the same trust model as assigning below), so `roles:write` is root-equivalent. A project's own role must name only that project (`422 ROLE_POLICY_INVALID` otherwise).
+- **Defining roles needs only `roles:write`.** You can save a role, or make it the default, without holding what it grants (the same trust model as assigning below), so `roles:write` is root-equivalent, even when limited to one platform role: whoever holds that role can rewrite it to grant everything. A project's own role must name only that project (`422 ROLE_POLICY_INVALID` otherwise), so `roles:write` on a project's roles reaches no further than that project.
 - **Acting as an account needs control of it.** See [Acting as another account](#acting-as-another-account).
 - **Assigning works like `iam:PassRole`.** To attach or detach a role you need `roles:assign` on the resource of that role (`role/<roleId>` platform-wide, `project/<projectId>/role/<roleId>` inside a project). You do **not** need to hold what the role grants, so a project `Admin` can give a member any role inside the project, and `roles:assign` on `*` is root-equivalent. Scope it with resources: see [Roles and policies](roles-and-policies.md#let-people-assign-roles-rolesassign).
 - **Last full access.** A change that would leave no platform-wide unconditional `*` on `*` attachment is refused with `409 ROLE_LAST_FULL_ACCESS` ("This would leave nobody with full access."). A workspace that never had such a holder is not blocked.
@@ -298,9 +306,9 @@ Treat `project:export` as equivalent to full read access to the project. Grant i
 
 ## List scoping
 
-A route gate on `project/<id>` cannot hide individual rows, so list endpoints also apply the caller's **scope** inside the SQL query, before pagination and counts. A `Deny` on one agent hides it from lists; a role limited to Sprint 5 lists only Sprint 5's tasks. Scoped kinds: agents, environments, tasks (including "assigned to me" and manual task positions), docs, sprints, views, workflows, conversations and annotations. The workspace open-task count only counts tasks the caller may read in each project. A condition that cannot be expressed in SQL for a kind fails the request closed.
+A route gate on `project/<id>` cannot hide individual rows, so list endpoints also apply the caller's **scope** inside the SQL query, before pagination and counts. A `Deny` on one agent hides it from lists; a role limited to Sprint 5 lists only Sprint 5's tasks. Scoped kinds: agents, environments, tasks (including "assigned to me" and manual task positions), docs, sprints, views, workflows, conversations and annotations. The workspace open-task and agent counts only count the tasks and agents the caller may read in each project. The global chat list, and the agents Auto mode picks from, only cover global agents the caller may chat with. A condition that cannot be expressed in SQL for a kind fails the request closed.
 
-`GET /projects` shows every project to holders of `projects:read` on `project`, and otherwise only the caller's own projects.
+`GET /projects` shows every project to holders of `projects:read` on `project`, and otherwise only the caller's own projects. `GET /project-groups` shows a group to anyone who sees a project in it, and to holders of `project_groups:read`, `project_groups:write` or `projects:create` on it.
 
 ## In the web app
 
@@ -332,6 +340,8 @@ The MCP server (`apps/mcp`) exposes `list_project_roles`, `create_project_role`,
 Plugin manifests declare authorization with `requireActions` and IAM actions; `customPermissions[].key` are actions in the plugin's namespace, registered while the plugin is installed. `requirePermissions` is rejected at install. An installed plugin whose package still declares it is flagged `legacy_permissions` by `GET /api/v1/plugins`. See [backend plugin system](../plugins/backend-plugin-system.md#route-middleware-policy).
 
 ## Upgrade notes
+
+**Chatting with global agents now needs a permission** (migration `000115`). It was open to every signed-in account. Existing workspace roles got `conversations:read` and `conversations:write` on `agent/*`, so their holders keep access. Accounts without a workspace role, such as new service accounts, lose it. If you keep a restricted role, for example for external users, remove the permission from it: see [Keep external users out of global chat](roles-and-policies.md#keep-external-users-out-of-global-chat).
 
 **Check these when upgrading to the release with account control:**
 
@@ -377,7 +387,7 @@ Upgrading from the old flat-permission model is a breaking release with one-way 
 |---|---|
 | `422 ROLE_NOT_ATTACHABLE` ("role is not attachable") | You tried to attach a project template (all resources `project/*`) platform-wide or make it the default, or attach a project-owned role outside its project. Attach it per project, or write a workspace role that names specific projects. |
 | `422 ROLE_POLICY_INVALID` ("policy is not valid") | See the `issues` list; each has a `path`. Typical: `unknown action` (typo, or the plugin that defines it is not installed), `invalid resource ...: empty segment` or `unknown root`, a condition key that fits none of the statement's resources, an unknown operator, unknown fields. On a project's Roles page, `statements[i].resources[j]` means the resource is outside the project. |
-| `403` resetting a password, creating a key, configuring an agent or creating a user although you have the action | You do not [control](#acting-as-another-account) the account: it holds (or would start with) a role you neither hold nor may assign. |
+| `403` resetting a password, creating a key, configuring an agent or creating a user although you have the action | You do not [control](#acting-as-another-account) the account: it holds (or would start with) a role you neither hold nor may assign, perhaps through a project group. |
 | `403` when saving or attaching a role | You lack `roles:write` (saving) or `roles:assign` on the role's resource (attaching). What the role grants is not checked. |
 | `409 ROLE_LAST_FULL_ACCESS` | The change would remove the last platform-wide `*` on `*`. Attach another full-access role first. |
 | `409 ROLE_IS_SYSTEM` / `ROLE_IS_DEFAULT` | Built-in roles and the default role cannot be deleted. Make another role the default first. |

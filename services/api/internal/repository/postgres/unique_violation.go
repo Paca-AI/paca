@@ -33,3 +33,12 @@ func uniqueViolationConstraint(err error) (string, bool) {
 	}
 	return "", false
 }
+
+// isRoleUsedByProjectGroup reports whether err is the refusal to delete a role
+// that people hold through a project group. Postgres 18 reports ON DELETE
+// RESTRICT with a code of its own (23001).
+func isRoleUsedByProjectGroup(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "23001") &&
+		pgErr.ConstraintName == "project_group_members_role_id_fkey"
+}

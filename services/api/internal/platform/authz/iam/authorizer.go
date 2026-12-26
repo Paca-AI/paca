@@ -126,7 +126,11 @@ func (a *Authorizer) Authorize(ctx context.Context, p Principal, action, resourc
 }
 
 // Query is one action-on-resource question for AuthorizeMany.
-type Query struct{ Action, Resource string }
+type Query struct {
+	Action, Resource string
+	// Attrs overrides attributes of the resource's own kind, as WithAttrs does.
+	Attrs map[string][]string
+}
 
 // AuthorizeMany answers several Authorize questions for one principal,
 // fetching the principal's grants once. The results are in query order. As
@@ -142,7 +146,7 @@ func (a *Authorizer) AuthorizeMany(ctx context.Context, p Principal, queries []Q
 		return nil, fmt.Errorf("iam: list grants: %w", err)
 	}
 	for i, q := range queries {
-		if out[i], err = a.evaluate(ctx, grants, p, q.Action, q.Resource, nil); err != nil {
+		if out[i], err = a.evaluate(ctx, grants, p, q.Action, q.Resource, q.Attrs); err != nil {
 			return nil, err
 		}
 	}
@@ -395,7 +399,7 @@ func PlatformRootFor(action string) string {
 		return "settings"
 	case "settings.sso", "settings.security":
 		return "sso"
-	case "agents":
+	case "agents", "conversations": // conversations: chat with a global agent
 		return "agent/*"
 	case "projects":
 		return "project"
@@ -405,6 +409,8 @@ func PlatformRootFor(action string) string {
 		return "file/*"
 	case "initiatives":
 		return "initiative/*"
+	case "project_groups":
+		return "project_group/*"
 	}
 	return ""
 }
@@ -435,6 +441,22 @@ func PossiblyAllowed(grants []Grant, action, resource string) bool {
 		}
 		return policyPossiblyAllows(g.Policy, action, resource)
 	})
+}
+
+// PossiblyAllowedOn answers PossiblyAllowed for p's grants and each of resources.
+func (a *Authorizer) PossiblyAllowedOn(ctx context.Context, p Principal, action Action, resources []string) ([]bool, error) {
+	out := make([]bool, len(resources))
+	if !p.valid() {
+		return out, nil
+	}
+	grants, err := a.store.ListGrants(ctx, p)
+	if err != nil {
+		return nil, fmt.Errorf("iam: list grants: %w", err)
+	}
+	for i, resource := range resources {
+		out[i] = PossiblyAllowed(grants, string(action), resource)
+	}
+	return out, nil
 }
 
 func policyPossiblyAllows(policy *Policy, action, resource string) bool {

@@ -281,24 +281,26 @@ func TestProjectImportRepository_PG(t *testing.T) {
 	}
 }
 
-// TestProjectsImportGrant_PG runs migration 000114's grant over custom roles:
+// TestProjectsImportGrant_PG runs migration 000119's grant over custom roles:
 // a statement that names projects:create gains projects:import, once, and
-// nothing else changes.
+// nothing else changes. One about project groups only does not: an import
+// creates its project outside any group.
 func TestProjectsImportGrant_PG(t *testing.T) {
 	db := newIAMPGTestDB(t)
-	raw, err := migrations.FS.ReadFile("000114_add_project_imports.sql")
+	raw, err := migrations.FS.ReadFile("000119_add_project_imports.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	grant := string(raw[strings.Index(string(raw), "UPDATE roles"):])
 
-	creator, other, wildcard := uuid.New(), uuid.New(), uuid.New()
+	creator, other, wildcard, inGroups := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	pgExec(t, db, `INSERT INTO roles (id, name, policy) VALUES
 		($1, 'Creators', '{"statements":[{"effect":"Allow","actions":["projects:read","projects:create"],"resources":["project"]},{"effect":"Deny","actions":["projects:create"],"resources":["project/x"],"conditions":{"a":"b"}}]}'),
 		($2, 'Readers',  '{"statements":[{"effect":"Allow","actions":["projects:read"],"resources":["project"]}]}'),
-		($3, 'Wild',     '{"statements":[{"effect":"Allow","actions":"*","resources":["*"]}]}')`, creator, other, wildcard)
+		($3, 'Wild',     '{"statements":[{"effect":"Allow","actions":"*","resources":["*"]}]}'),
+		($4, 'In groups', '{"statements":[{"effect":"Allow","actions":["projects:create"],"resources":["project_group/*"]}]}')`, creator, other, wildcard, inGroups)
 	before := map[uuid.UUID]string{}
-	for _, id := range []uuid.UUID{other, wildcard} {
+	for _, id := range []uuid.UUID{other, wildcard, inGroups} {
 		var p string
 		if err := db.GetContext(t.Context(), &p, `SELECT policy::text FROM roles WHERE id = $1`, id); err != nil {
 			t.Fatal(err)

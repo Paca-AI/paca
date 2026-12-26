@@ -117,3 +117,54 @@ describe("buildNavItems", () => {
 		expect(buildNavItems([plugin], "app")).toEqual([]);
 	});
 });
+
+// GHSA-q6g7 HIGH-08: remoteEntryUrl is import()ed into the signed-in app.
+describe("remoteEntryUrl", () => {
+	const registrations = (remoteEntryUrl: string) =>
+		buildRegistryMap([
+			makePlugin({
+				manifest: {
+					id: "com.paca.example",
+					displayName: "Example",
+					version: "1.0.0",
+					frontend: {
+						remoteEntryUrl,
+						extensionPoints: [
+							{ point: "project.settings.tab", component: "SettingsTab" },
+						],
+					},
+				},
+			}),
+		]).get("project.settings.tab") ?? [];
+
+	it.each([
+		"/plugins/com.paca.example/assets/remoteEntry.js",
+		"https://cdn.example.com/my-plugin/0.1.0/remoteEntry.js",
+		`${window.location.origin}/plugins/com.paca.example/assets/remoteEntry.js`,
+		"http://localhost:5173/assets/remoteEntry.js",
+	])("registers a plugin bundle at %s", (url) => {
+		expect(registrations(url)).toHaveLength(1);
+	});
+
+	it.each([
+		"data:text/javascript,alert(1)",
+		"blob:https://example.test/1234",
+		"javascript:alert(1)",
+		"file:///tmp/remoteEntry.js",
+		"remoteEntry.js",
+		"//evil.example.com/remoteEntry.js",
+		"/\\evil.example.com/remoteEntry.js",
+		"/\t/evil.example.com/remoteEntry.js",
+		"https:evil.example.com/remoteEntry.js",
+		"http://evil.example.com/remoteEntry.js",
+		"https://user:pw@cdn.example.com/remoteEntry.js",
+		"/api/v1/plugins/com.paca.example/entry.js",
+		"/storage/bucket/upload.js",
+		"/plugins/../api/v1/plugins/x/entry.js",
+		"/plugins/%2e%2e/api/v1/plugins/x/entry.js",
+		"/plugins/..%2Fapi/v1/plugins/x/entry.js",
+		`${window.location.origin}/api/v1/plugins/x/entry.js`,
+	])("never loads %s", (url) => {
+		expect(registrations(url)).toHaveLength(0);
+	});
+});

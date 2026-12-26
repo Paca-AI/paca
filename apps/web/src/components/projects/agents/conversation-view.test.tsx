@@ -14,6 +14,7 @@ vi.mock("@tanstack/react-router", async () => {
 	);
 	return {
 		...actual,
+		useParams: () => ({}),
 		Link: ({
 			children,
 			to,
@@ -58,16 +59,34 @@ vi.mock("@/components/projects/project-membership-notice", () => ({
 	ProjectMembershipNotice: () => <div role="note">membership notice</div>,
 }));
 
-vi.mock("@/hooks/use-project-permissions", () => ({
-	useProjectPermissions: () => ({ hasProjectPermission: () => true }),
+// The caller's effective actions, in the project or workspace-wide alike.
+const mockAccess = vi.hoisted(() => ({
+	actions: ["*"] as string[],
+	isLoading: false,
 }));
+
+vi.mock("@/hooks/use-effective-actions", async () => {
+	const { hasAction } = await vi.importActual<
+		typeof import("@/lib/policy/actions")
+	>("@/lib/policy/actions");
+	return {
+		useEffectiveActions: () => ({
+			has: (action: string) => hasAction(mockAccess.actions, action),
+			isLoading: mockAccess.isLoading,
+		}),
+	};
+});
 
 vi.mock("@/lib/agent-directory", () => ({
 	useAgentDirectory: () => () => undefined,
 }));
 
 vi.mock("./use-conversation-event-window", () => ({
-	useConversationEventWindow: () => ({ events: [], isLoading: false }),
+	useConversationEventWindow: () => ({
+		events: [],
+		isLoading: false,
+		setFollowing: () => {},
+	}),
 }));
 
 vi.mock("@/lib/agent-api", async () => {
@@ -83,8 +102,15 @@ vi.mock("@/lib/agent-api", async () => {
 				return Promise.reject(error);
 			},
 		}),
+		globalConversationQueryOptions: () => ({
+			queryKey: ["test", "global-conversation"],
+			queryFn: () => mockGetGlobalConversation(),
+		}),
+		heartbeatGlobalConversation: () => Promise.resolve(),
 	};
 });
+
+const mockGetGlobalConversation = vi.hoisted(() => vi.fn());
 
 import { ConversationTaskLink, ConversationView } from "./conversation-view";
 
@@ -149,5 +175,71 @@ describe("ConversationView on a 403", () => {
 		});
 		expect(await screen.findByText(/permission to view/i)).toBeInTheDocument();
 		expect(screen.queryByRole("note")).not.toBeInTheDocument();
+	});
+});
+
+describe("ConversationView in global chat", () => {
+	const composer = () =>
+		screen.queryByRole("textbox", { name: "Message input" });
+	const stop = () => screen.queryByRole("button", { name: "Stop" });
+
+	beforeEach(() => {
+		mockUseIsNotProjectMember.mockReturnValue(false);
+		mockAccess.actions = ["*"];
+		mockAccess.isLoading = false;
+		mockGetGlobalConversation.mockReset().mockResolvedValue({
+			id: "c1",
+			agent_id: "agent-1",
+			chat_session_id: "session-1",
+			trigger_type: "chat_message",
+			status: "paused",
+		});
+	});
+
+	it("offers the composer and controls with conversations:write", async () => {
+		mockAccess.actions = ["conversations:read", "conversations:write"];
+		render(<ConversationView conversationId="c1" />, { wrapper });
+		expect(await screen.findByText("Chat session")).toBeInTheDocument();
+		expect(composer()).toBeInTheDocument();
+		expect(stop()).toBeInTheDocument();
+	});
+
+	it("is read-only with conversations:read alone", async () => {
+		mockAccess.actions = ["conversations:read"];
+		render(<ConversationView conversationId="c1" />, { wrapper });
+		expect(await screen.findByText("Chat session")).toBeInTheDocument();
+		expect(composer()).not.toBeInTheDocument();
+		expect(stop()).not.toBeInTheDocument();
+	});
+
+	it("keeps the loading state until the permissions are known", async () => {
+		mockAccess.actions = [];
+		mockAccess.isLoading = true;
+		render(<ConversationView conversationId="c1" />, { wrapper });
+		await waitFor(() => expect(mockGetGlobalConversation).toHaveBeenCalled());
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(screen.queryByText("Chat session")).not.toBeInTheDocument();
+		expect(screen.queryByText(/permission to view/i)).not.toBeInTheDocument();
+	});
+
+	it("says an unknown conversation was not found", async () => {
+		const error = new AxiosError("not found");
+		error.response = { status: 404 } as AxiosResponse;
+		mockGetGlobalConversation.mockRejectedValue(error);
+		render(<ConversationView conversationId="c1" />, { wrapper });
+		expect(
+			await screen.findByText("Conversation not found"),
+		).toBeInTheDocument();
+		expect(screen.queryByText(/permission to view/i)).not.toBeInTheDocument();
+	});
+
+	it("points a refused caller to a workspace administrator", async () => {
+		mockAccess.actions = [];
+		const error = new AxiosError("forbidden");
+		error.response = { status: 403 } as AxiosResponse;
+		mockGetGlobalConversation.mockRejectedValue(error);
+		render(<ConversationView conversationId="c1" />, { wrapper });
+		expect(await screen.findByText(/permission to view/i)).toBeInTheDocument();
+		expect(screen.getByText(/workspace administrator/)).toBeInTheDocument();
 	});
 });

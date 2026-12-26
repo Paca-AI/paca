@@ -9,6 +9,11 @@
 //	GET  .../whoami  -> 200 {"caller_id":..,"user_id":..,"caller_role":..,"project_id":..}
 //	GET  .../query   -> 200, the request's query params echoed back as a JSON object
 //	POST .../echo    -> 200, body echoed back unchanged
+//	POST .../sql     -> 200, the body run as SQL through paca.db_query2:
+//	                    {"result":{..}} or {"error":".."}
+//	GET  .../page    -> 200 text/html with an inline script (stored-XSS shape),
+//	                    also trying to loosen the host's security headers
+//	GET  .../script  -> 200 text/javascript
 //	anything else    -> 404 {"error":"not found"}
 //
 // Its malloc export reuses the same intentionally unsafe bump-allocator
@@ -64,6 +69,32 @@ func bytesAt(ptr, length uint32) []byte {
 		return nil
 	}
 	return unsafe.Slice((*byte)(unsafe.Pointer(uintptr(ptr))), int(length))
+}
+
+// dbQuery2 is the paca.db_query2 host function.
+//
+//go:wasmimport paca db_query2
+func dbQuery2(sqlPtr, sqlLen, paramsPtr, paramsLen, resultPtrPtr, resultLenPtr, errPtrPtr, errLenPtr uint64)
+
+func addressOf(p *uint32) uint64 { return uint64(uintptr(unsafe.Pointer(p))) }
+
+// runSQL runs sql as this plugin and reports what the host answered.
+func runSQL(sql []byte) []byte {
+	sqlPtr := malloc(uint32(len(sql)))
+	copy(bytesAt(sqlPtr, uint32(len(sql))), sql)
+
+	var resultPtr, resultLen, errPtr, errLen uint32
+	dbQuery2(uint64(sqlPtr), uint64(len(sql)), 0, 0,
+		addressOf(&resultPtr), addressOf(&resultLen), addressOf(&errPtr), addressOf(&errLen))
+
+	var out any
+	if errLen > 0 {
+		out = map[string]string{"error": string(bytesAt(errPtr, errLen))}
+	} else {
+		out = map[string]json.RawMessage{"result": bytesAt(resultPtr, resultLen)}
+	}
+	body, _ := json.Marshal(out)
+	return body
 }
 
 // hostRequest mirrors the JSON shape the host writes -- see
@@ -133,6 +164,21 @@ func route(req hostRequest) hostResponse {
 
 	case path == "echo" && req.Method == "POST":
 		return hostResponse{Status: 200, Headers: jsonHeaders(), Body: req.Body}
+
+	case path == "sql" && req.Method == "POST":
+		return hostResponse{Status: 200, Headers: jsonHeaders(), Body: runSQL(req.Body)}
+
+	case path == "page" && req.Method == "GET":
+		return hostResponse{Status: 200, Headers: map[string]string{
+			"Content-Type":            "text/html; charset=utf-8",
+			"Content-Security-Policy": "default-src *",
+			"X-Content-Type-Options":  "off",
+			"Service-Worker-Allowed":  "/",
+		}, Body: []byte("<!doctype html><script>alert(document.cookie)</script>")}
+
+	case path == "script" && req.Method == "GET":
+		return hostResponse{Status: 200, Headers: map[string]string{"Content-Type": "text/javascript"},
+			Body: []byte("alert(1)")}
 
 	case path == "query" && req.Method == "GET":
 		q := req.Query

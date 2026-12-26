@@ -42,8 +42,11 @@ type ProjectMemberResponse struct {
 	UserID    uuid.UUID `json:"user_id"`
 	Username  string    `json:"username"`
 	FullName  string    `json:"full_name"`
-	// Roles are the roles the member holds in the project, sorted by name.
-	Roles      []RoleSummaryResponse `json:"roles"`
+	// Roles are the roles given to the member in the project, sorted by name.
+	Roles []RoleSummaryResponse `json:"roles"`
+	// GroupRoles are the roles the member holds through the project's group,
+	// sorted by name. They are changed there, not in the project.
+	GroupRoles []RoleSummaryResponse `json:"group_roles"`
 	MemberType string                `json:"member_type"`
 	AgentID    *uuid.UUID            `json:"agent_id,omitempty"`
 	// ServiceAccountID is the member's account when MemberType is
@@ -76,6 +79,7 @@ func ProjectMemberFromEntity(m *projectdom.ProjectMember) ProjectMemberResponse 
 		ProjectID:   m.ProjectID,
 		UserID:      m.UserID,
 		Roles:       RoleSummariesFromEntities(m.Roles),
+		GroupRoles:  RoleSummariesFromEntities(m.GroupRoles),
 		MemberType:  m.MemberType,
 		AgentID:     m.AgentID,
 		AgentName:   m.AgentName,

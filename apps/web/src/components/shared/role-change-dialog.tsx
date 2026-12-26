@@ -89,9 +89,12 @@ export function RoleChangeDialog<T extends RoleOption>({
 	// `base` is the held roles the picks were made against: if they change
 	// underneath (a refetch, another admin), the picks no longer apply.
 	const heldKey = [...currentIds].sort().join(",");
-	const [pick, setPick] = useState<{ base: string; ids: string[] } | null>(
-		null,
-	);
+	// `roles` are the picked ones: another search takes them out of the list.
+	const [pick, setPick] = useState<{
+		base: string;
+		ids: string[];
+		roles: T[];
+	} | null>(null);
 	const picked = pick && pick.base === heldKey ? pick.ids : null;
 	const ids = picked ?? currentIds;
 	const change = picked && !sameSet(picked, currentIds) ? picked : null;
@@ -102,8 +105,9 @@ export function RoleChangeDialog<T extends RoleOption>({
 		if (!open) setPick(null);
 	}, [open]);
 
+	const resolvedRoles = [...knownRoles, ...(pick?.roles ?? [])];
 	const allRoles = [
-		...new Map([...knownRoles, ...roles].map((r) => [r.id, r])).values(),
+		...new Map([...resolvedRoles, ...roles].map((r) => [r.id, r])).values(),
 	];
 	const added = allRoles.filter(
 		(r) => ids.includes(r.id) && !currentIds.includes(r.id),
@@ -113,13 +117,14 @@ export function RoleChangeDialog<T extends RoleOption>({
 	);
 
 	const handleOpenChange = (next: boolean) => {
+		if (isPending) return;
 		if (!next) setPick(null);
 		onOpenChange(next);
 	};
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent className="gap-0 p-0 sm:max-w-md">
+			<DialogContent flush className="gap-0 sm:max-w-md">
 				<DialogHeader className="gap-3 border-b p-5 pr-12">
 					<div className="flex items-center gap-3">
 						<EntityAvatar {...person.avatar} size="lg" />
@@ -143,7 +148,7 @@ export function RoleChangeDialog<T extends RoleOption>({
 						<>
 							<RoleSelectPanel
 								roles={roles}
-								knownRoles={knownRoles}
+								knownRoles={resolvedRoles}
 								remote={remote}
 								values={ids}
 								currentRoleIds={currentIds}
@@ -151,8 +156,8 @@ export function RoleChangeDialog<T extends RoleOption>({
 								badgeClass={badgeClass}
 								minSelected={minSelected}
 								disabled={isPending}
-								onChange={(next) => {
-									setPick({ base: heldKey, ids: next });
+								onChange={(next, nextRoles) => {
+									setPick({ base: heldKey, ids: next, roles: nextRoles });
 									onPick?.();
 								}}
 							/>
@@ -204,8 +209,10 @@ export function RoleChangeDialog<T extends RoleOption>({
 					{error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
 				</div>
 
-				<DialogFooter className="m-0 rounded-b-xl border-t p-4">
-					<DialogClose render={<Button variant="outline" />}>
+				<DialogFooter>
+					<DialogClose
+						render={<Button variant="outline" disabled={isPending} />}
+					>
 						{cancelLabel}
 					</DialogClose>
 					<Button

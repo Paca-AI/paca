@@ -236,8 +236,13 @@ func (s *Service) UpdateProvider(ctx context.Context, id uuid.UUID, in ssodom.Pr
 	if err := s.decryptSecret(p); err != nil {
 		return nil, err
 	}
+	// The client secret goes to the token endpoint the issuer advertises.
+	issuer, hadSecret := p.IssuerURL, p.ClientSecret != ""
 	if err := applyInput(p, in); err != nil {
 		return nil, err
+	}
+	if hadSecret && in.ClientSecret == nil && p.IssuerURL != issuer {
+		return nil, ssodom.ErrSecretReentryRequired
 	}
 	p.UpdatedAt = time.Now().UTC()
 	if err := s.checkDiscovery(ctx, p); err != nil {

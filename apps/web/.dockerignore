@@ -8,3 +8,5 @@ dist/
 .git/
 .vscode/
 .idea/
+
+public/file-viewer/

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,6 +33,12 @@ import (
 // member list cache after an agent is added or removed.
 type projectMemberWriter interface {
 	InvalidateMembersCache(ctx context.Context, projectID uuid.UUID) error
+}
+
+// groupAccess stores a change of an agent's allow-list and does what follows from
+// it in the agent's project groups; *projectsvc.GroupAccess implements it.
+type groupAccess interface {
+	Change(ctx context.Context, accountID uuid.UUID, change func() error) error
 }
 
 // pluginFinder is the minimal interface to find VCS plugins.
@@ -70,6 +77,9 @@ type Service struct {
 	// grants is told when an agent's access is revoked (a deleted agent loses
 	// its attachments and memberships). Nil: nothing is announced.
 	grants events.PolicyInvalidator
+	// groupAccess is what follows a changed allow-list, which decides in which
+	// projects of its groups an agent is a member. Nil: the list cannot change.
+	groupAccess groupAccess
 }
 
 // New returns a configured agent service.
@@ -101,6 +111,13 @@ func (s *Service) WithEnvironmentService(svc environmentdom.Service) *Service {
 // announces the change to services/realtime.
 func (s *Service) WithGrantsNotifier(inv events.PolicyInvalidator) *Service {
 	s.grants = inv
+	return s
+}
+
+// WithGroupAccess sets what follows a change of a global agent's allow-list.
+// Without it UpdateGlobalAgent refuses such a change.
+func (s *Service) WithGroupAccess(access groupAccess) *Service {
+	s.groupAccess = access
 	return s
 }
 
@@ -225,6 +242,27 @@ func rejectLLMOnlyFields(f llmOnlyFields) error {
 	return &agentdom.FieldNotSupportedError{Fields: fields}
 }
 
+// redirectsStoredAPIKey reports whether in moves a's stored model API key to
+// another destination without entering it again. Call it before applying in.
+func redirectsStoredAPIKey(a *agentdom.Agent, in agentdom.UpdateAgentInput) bool {
+	if a.LLMAPIKeySecret != "" && in.LLMAPIKey == nil &&
+		(in.LLMProvider != nil && !strings.EqualFold(*in.LLMProvider, a.LLMProvider) ||
+			in.LLMBaseURL != nil && *in.LLMBaseURL != a.LLMBaseURL) {
+		return true
+	}
+	return a.CLIAPIKeySecret != "" && in.CLIAPIKey == nil &&
+		in.CLIProvider != nil && (a.CLIProvider == nil || *in.CLIProvider != *a.CLIProvider)
+}
+
+// checkEnvVarDestination rejects a variable that would change where the
+// agent's stored API key is sent.
+func checkEnvVarDestination(a *agentdom.Agent, key string) error {
+	if a.HasStoredAPIKey() && agentdom.EnvVarRedirectsAPIKey(key) {
+		return agentdom.ErrEnvVarRedirectsAPIKey
+	}
+	return nil
+}
+
 // encryptKey encrypts plaintext if an encryptor is configured; otherwise returns plaintext unchanged.
 func (s *Service) encryptKey(plaintext string) (string, error) {
 	if s.encryptor == nil || plaintext == "" {
@@ -311,6 +349,12 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 
 		AssignedCommentTrigger:       in.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: clampAssignedCommentWindow(in.AssignedCommentWindowMinutes),
+
+		TriggerTaskAssigned:      triggerEnabledOrDefault(in.TriggerTaskAssigned),
+		TriggerCommentMention:    triggerEnabledOrDefault(in.TriggerCommentMention),
+		TriggerDescriptionWrite:  triggerEnabledOrDefault(in.TriggerDescriptionWrite),
+		TriggerAutomationMessage: triggerEnabledOrDefault(in.TriggerAutomationMessage),
+		TriggerChatMessage:       triggerEnabledOrDefault(in.TriggerChatMessage),
 	}
 
 	switch agentType {
@@ -462,6 +506,9 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
+	if redirectsStoredAPIKey(a, in) {
+		return nil, agentdom.ErrAPIKeyReentryRequired
+	}
 
 	if in.Name != nil {
 		a.Name = strings.TrimSpace(*in.Name)
@@ -612,6 +659,7 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 		a.ParallelismLimit = v
 	}
 	applyAssignedCommentPatch(a, in)
+	applyTriggerTogglePatch(a, in)
 	if in.DefaultEnvironmentID != nil {
 		envID, err := s.validateDefaultEnvironment(ctx, projectID, *in.DefaultEnvironmentID, a.AgentScope)
 		if err != nil {
@@ -663,11 +711,19 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 	return a, nil
 }
 
-// DeleteAgent soft-deletes an agent and its membership.
+// DeleteAgent soft-deletes an agent and its membership. A global agent goes the
+// way DeleteGlobalAgent takes, out of every project and project group.
 func (s *Service) DeleteAgent(ctx context.Context, projectID, agentID uuid.UUID) error {
 	a, err := s.GetAgent(ctx, projectID, agentID)
 	if err != nil {
 		return err
+	}
+	if a.AgentScope == agentdom.AgentScopeGlobal {
+		if err := s.DeleteGlobalAgent(ctx, a.ID); err != nil {
+			return err
+		}
+		s.recordAgent(ctx, projectID, a, TopicProjectAgentDeleted)
+		return nil
 	}
 	// Atomically soft-delete the agent and its project membership in one transaction.
 	if err := s.repo.SoftDeleteAgentWithMembership(ctx, projectID, a.ID); err != nil {
@@ -785,6 +841,12 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 
 		AssignedCommentTrigger:       in.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: clampAssignedCommentWindow(in.AssignedCommentWindowMinutes),
+
+		TriggerTaskAssigned:      triggerEnabledOrDefault(in.TriggerTaskAssigned),
+		TriggerCommentMention:    triggerEnabledOrDefault(in.TriggerCommentMention),
+		TriggerDescriptionWrite:  triggerEnabledOrDefault(in.TriggerDescriptionWrite),
+		TriggerAutomationMessage: triggerEnabledOrDefault(in.TriggerAutomationMessage),
+		TriggerChatMessage:       triggerEnabledOrDefault(in.TriggerChatMessage),
 	}
 
 	if agentType == agentdom.AgentTypeACP {
@@ -858,9 +920,15 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 // UpdateGlobalAgent patches mutable fields of an existing global agent. Its
 // roles are not among them — they change through PUT /admin/agents/{agentId}/roles.
 func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in agentdom.UpdateAgentInput) (*agentdom.Agent, error) {
+	if in.AllowedProjectIDs != nil && s.groupAccess == nil {
+		return nil, errors.New("agent svc: the allow-list cannot change without WithGroupAccess")
+	}
 	a, err := s.GetGlobalAgent(ctx, agentID)
 	if err != nil {
 		return nil, err
+	}
+	if redirectsStoredAPIKey(a, in) {
+		return nil, agentdom.ErrAPIKeyReentryRequired
 	}
 
 	if in.Name != nil {
@@ -972,6 +1040,7 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		a.ParallelismLimit = v
 	}
 	applyAssignedCommentPatch(a, in)
+	applyTriggerTogglePatch(a, in)
 	if err := agentdom.ValidateParallelismLimit(a); err != nil {
 		return nil, err
 	}
@@ -981,7 +1050,9 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		return nil, err
 	}
 	if in.AllowedProjectIDs != nil {
-		if err := s.repo.SetAllowedProjectIDs(ctx, a.ID, in.AllowedProjectIDs.IDs); err != nil {
+		if err := s.groupAccess.Change(ctx, a.ID, func() error {
+			return s.repo.SetAllowedProjectIDs(ctx, a.ID, in.AllowedProjectIDs.IDs)
+		}); err != nil {
 			return nil, err
 		}
 		a.AllowedProjectIDs = in.AllowedProjectIDs.IDs
@@ -1301,14 +1372,19 @@ func (s *Service) removeAvatar(ctx context.Context, a *agentdom.Agent) (*agentdo
 // Read (List*) operations are left permissive for every type since
 // returning an empty list is harmless.
 func (s *Service) requireGooseManagedAgent(ctx context.Context, agentID uuid.UUID) error {
+	_, err := s.gooseManagedAgent(ctx, agentID)
+	return err
+}
+
+func (s *Service) gooseManagedAgent(ctx context.Context, agentID uuid.UUID) (*agentdom.Agent, error) {
 	agent, err := s.repo.FindAgentByID(ctx, agentID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if agent.AgentType == agentdom.AgentTypeACP {
-		return agentdom.ErrNotSupportedForACPAgent
+		return nil, agentdom.ErrNotSupportedForACPAgent
 	}
-	return nil
+	return agent, nil
 }
 
 // -------------------------------------------------------------------------
@@ -1371,6 +1447,9 @@ func (s *Service) UpdateMCPServer(ctx context.Context, agentID, serverID uuid.UU
 	if err := s.requireGooseManagedAgent(ctx, agentID); err != nil {
 		return nil, err
 	}
+	if redirectsStoredMCPValues(srv, in) {
+		return nil, agentdom.ErrMCPSecretsReentryRequired
+	}
 	if in.Command != nil {
 		srv.Command = in.Command
 	}
@@ -1394,6 +1473,37 @@ func (s *Service) UpdateMCPServer(ctx context.Context, agentID, serverID uuid.UU
 		return nil, err
 	}
 	return srv, nil
+}
+
+// redirectsStoredMCPValues reports whether in changes where srv's stored values
+// go (headers to the URL, env to the command line) while keeping any of them.
+func redirectsStoredMCPValues(srv *agentdom.AgentMCPServer, in agentdom.UpdateMCPServerInput) bool {
+	deref := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	if in.URL != nil && *in.URL != deref(srv.URL) && keepsStoredValue(in.Headers, srv.Headers) {
+		return true
+	}
+	commandChanged := in.Command != nil && *in.Command != deref(srv.Command) ||
+		in.Args != nil && !slices.Equal(in.Args, srv.Args)
+	return commandChanged && keepsStoredValue(in.Env, srv.Env)
+}
+
+// keepsStoredValue reports whether applying updated (see keepMaskedValues)
+// would carry any stored value over. A nil map leaves them all in place.
+func keepsStoredValue(updated, stored map[string]string) bool {
+	for k, old := range stored {
+		if old == "" {
+			continue // an import's "must be filled" placeholder
+		}
+		if v, ok := updated[k]; updated == nil || ok && v == agentdom.MaskedValue {
+			return true
+		}
+	}
+	return false
 }
 
 // keepMaskedValues returns updated with every agentdom.MaskedValue replaced by
@@ -1523,7 +1633,11 @@ func (s *Service) AddEnvVar(ctx context.Context, agentID uuid.UUID, in agentdom.
 	if err := agentdom.ValidateEnvVarKey(key); err != nil {
 		return nil, err
 	}
-	if err := s.requireGooseManagedAgent(ctx, agentID); err != nil {
+	agent, err := s.gooseManagedAgent(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkEnvVarDestination(agent, key); err != nil {
 		return nil, err
 	}
 	if existing, err := s.repo.FindEnvVarByKey(ctx, agentID, key); err == nil && existing != nil {
@@ -1557,7 +1671,11 @@ func (s *Service) UpdateEnvVar(ctx context.Context, agentID, envVarID uuid.UUID,
 	if v.AgentID != agentID {
 		return nil, agentdom.ErrEnvVarNotFound
 	}
-	if err := s.requireGooseManagedAgent(ctx, agentID); err != nil {
+	agent, err := s.gooseManagedAgent(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkEnvVarDestination(agent, v.Key); err != nil {
 		return nil, err
 	}
 	encryptedValue, err := s.encryptKey(in.Value)
@@ -2009,10 +2127,10 @@ func (s *Service) ListGlobalConversations(ctx context.Context, actorAccountID uu
 // GetGlobalConversation returns a single conversation after verifying it is
 // both a global-chat conversation (ProjectID == uuid.Nil) AND owned by
 // actorAccountID — the global-chat equivalent of GetConversation's projectID
-// ownership check. Without the actor check, any authenticated user could
-// read, control, or inject messages into another user's global-chat
-// conversation simply by knowing its ID, since global conversations have no
-// project-team membership to gate access the way project conversations do.
+// ownership check. The route's gate only decides which agents a caller may
+// chat with: without the actor check, anyone allowed to chat with the same
+// agent could read, control, or inject messages into another user's
+// global-chat conversation simply by knowing its ID.
 func (s *Service) GetGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) (*agentdom.AgentConversation, error) {
 	c, err := s.repo.FindConversationByID(ctx, conversationID)
 	if err != nil {
@@ -2198,8 +2316,14 @@ func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memb
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, nil, err
 	}
-	if _, err := s.GetAgent(ctx, projectID, agentID); err != nil {
+	agent, err := s.GetAgent(ctx, projectID, agentID)
+	if err != nil {
 		return nil, nil, err
+	}
+	// Switched off: no chat session, no conversation, no dispatch, and no
+	// error — see agentdom.Agent's trigger switches.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+		return nil, nil, nil
 	}
 
 	// Resolved before the capacity check below (which needs it to also
@@ -2404,6 +2528,11 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 	if err != nil {
 		return nil, err
 	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// StartChatSession.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+		return nil, nil
+	}
 	if !agent.AllowsProject(projectID) {
 		return nil, agentdom.ErrProjectNotAllowed
 	}
@@ -2556,8 +2685,9 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 // -------------------------------------------------------------------------
 
 // requireGlobalAgent fails with ErrAgentNotFound when agentID does not exist
-// or is not a global-scope agent. Global chat routes have no project
-// membership gate, so they must never reach project-scoped agents.
+// or is not a global-scope agent. Global chat routes are authorized on the
+// platform resource "agent/<id>", not on the agent's project, so they must
+// never reach project-scoped agents.
 func (s *Service) requireGlobalAgent(ctx context.Context, agentID uuid.UUID) error {
 	_, err := s.GetGlobalAgent(ctx, agentID)
 	return err
@@ -2575,15 +2705,21 @@ func (s *Service) ListGlobalChatSessions(ctx context.Context, agentID, actorAcco
 // StartGlobalChatSession creates a new global chat session and publishes
 // the initial message trigger.
 func (s *Service) StartGlobalChatSession(ctx context.Context, agentID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, onBusy string) (*agentdom.AgentChatSession, *agentdom.AgentConversation, error) {
-	// validateOnBusy runs before requireGlobalAgent: a malformed onBusy
+	// validateOnBusy runs before the agent is looked up: a malformed onBusy
 	// value is a client-input error that shouldn't depend on the target
 	// agent — see TestStartGlobalChatSession_RejectsInvalidOnBusy, which
 	// asserts this rejects before the agent is ever looked up.
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, nil, err
 	}
-	if err := s.requireGlobalAgent(ctx, agentID); err != nil {
+	agent, err := s.GetGlobalAgent(ctx, agentID)
+	if err != nil {
 		return nil, nil, err
+	}
+	// Switched off: no chat session, no conversation, no dispatch, and no
+	// error — see StartChatSession.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+		return nil, nil, nil
 	}
 	// See StartChatSession's identical check for why this runs unconditionally
 	// and before anything is persisted.
@@ -2637,8 +2773,14 @@ func (s *Service) SendGlobalChatMessage(ctx context.Context, sessionID, actorAcc
 	if session.ProjectID != uuid.Nil || session.ActorAccountID == nil || *session.ActorAccountID != actorAccountID {
 		return nil, agentdom.ErrChatSessionNotFound
 	}
-	if err := s.requireGlobalAgent(ctx, session.AgentID); err != nil {
+	agent, err := s.GetGlobalAgent(ctx, session.AgentID)
+	if err != nil {
 		return nil, err
+	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// StartChatSession.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeChatMessage) {
+		return nil, nil
 	}
 
 	latest, err := s.repo.FindLatestConversationByChatSession(ctx, sessionID)
@@ -2868,8 +3010,15 @@ func (s *Service) TriggerTaskAssigned(ctx context.Context, projectID, agentID, t
 	// resolved agentID from a project-scoped member row before calling
 	// here, same trust boundary resolveConversationEnvironment below
 	// already relies on for this same agentID.
-	if _, err := s.repo.FindAgentByID(ctx, agentID); err != nil {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
 		return nil, err
+	}
+	// A switched-off trigger type is a no-op: no conversation, no dispatch,
+	// and no error for the caller to retry or dead-letter (see
+	// agentdom.Agent's trigger switches).
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeTaskAssigned) {
+		return nil, nil
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
@@ -2928,8 +3077,14 @@ func (s *Service) TriggerTaskAssigned(ctx context.Context, projectID, agentID, t
 func (s *Service) TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string) (*agentdom.AgentConversation, error) {
 	// FindAgentByID, not GetAgent/FindVisibleAgentInProject — see the same
 	// note on TriggerTaskAssigned above.
-	if _, err := s.repo.FindAgentByID(ctx, agentID); err != nil {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
 		return nil, err
+	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// TriggerTaskAssigned.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeAutomationMessage) {
+		return nil, nil
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
@@ -2995,8 +3150,15 @@ func (s *Service) TriggerDocCommentMention(ctx context.Context, projectID, agent
 func (s *Service) triggerCommentMention(ctx context.Context, projectID, agentID uuid.UUID, taskID, documentID *uuid.UUID, commentID, triggeredByMemberID uuid.UUID, message string) (*agentdom.AgentConversation, error) {
 	// FindAgentByID, not GetAgent/FindVisibleAgentInProject — see the same
 	// note on TriggerTaskAssigned above.
-	if _, err := s.repo.FindAgentByID(ctx, agentID); err != nil {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
 		return nil, err
+	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// TriggerTaskAssigned. Covers both mention triggers and the
+	// assigned-comment batches, which end in this same conversation.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeCommentMention) {
+		return nil, nil
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
@@ -3055,8 +3217,14 @@ func (s *Service) triggerCommentMention(ctx context.Context, projectID, agentID 
 // belongs to projectID; the caller is responsible for verifying taskID
 // belongs to projectID (this service has no task-repository dependency).
 func (s *Service) TriggerDescriptionWrite(ctx context.Context, projectID, agentID, taskID, triggeredByMemberID uuid.UUID) (*agentdom.AgentConversation, error) {
-	if _, err := s.GetAgent(ctx, projectID, agentID); err != nil {
+	agent, err := s.GetAgent(ctx, projectID, agentID)
+	if err != nil {
 		return nil, err
+	}
+	// Switched off: no conversation, no dispatch, no error — see
+	// TriggerTaskAssigned.
+	if !agent.AllowsTriggerType(agentdom.TriggerTypeDescriptionWrite) {
+		return nil, nil
 	}
 
 	repoPlugins := s.gatherRepoPlugins(ctx)
@@ -3301,6 +3469,33 @@ func applyAssignedCommentPatch(a *agentdom.Agent, in agentdom.UpdateAgentInput) 
 	}
 	if in.AssignedCommentWindowMinutes != nil {
 		a.AssignedCommentWindowMinutes = clampAssignedCommentWindow(*in.AssignedCommentWindowMinutes)
+	}
+}
+
+// triggerEnabledOrDefault resolves a create input's trigger switch: nil ("the
+// request didn't mention it") means the default, enabled — see
+// agentdom.Agent's trigger switches.
+func triggerEnabledOrDefault(v *bool) bool {
+	return v == nil || *v
+}
+
+// applyTriggerTogglePatch copies the trigger switches of in onto a, leaving
+// each untouched when its pointer is nil.
+func applyTriggerTogglePatch(a *agentdom.Agent, in agentdom.UpdateAgentInput) {
+	if in.TriggerTaskAssigned != nil {
+		a.TriggerTaskAssigned = *in.TriggerTaskAssigned
+	}
+	if in.TriggerCommentMention != nil {
+		a.TriggerCommentMention = *in.TriggerCommentMention
+	}
+	if in.TriggerDescriptionWrite != nil {
+		a.TriggerDescriptionWrite = *in.TriggerDescriptionWrite
+	}
+	if in.TriggerAutomationMessage != nil {
+		a.TriggerAutomationMessage = *in.TriggerAutomationMessage
+	}
+	if in.TriggerChatMessage != nil {
+		a.TriggerChatMessage = *in.TriggerChatMessage
 	}
 }
 

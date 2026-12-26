@@ -15,8 +15,8 @@ import (
 )
 
 // RoleHandler serves the IAM roles and attachments API. It contains no
-// authorization: every route is gated, and the roles:assign gate and the
-// escalation guards run, in the router's middleware.
+// authorization: every route is gated, and the roles:assign gate runs, in the
+// router's middleware.
 //
 // The same handlers serve the platform routes (/admin/roles) and the project
 // routes (/projects/{projectId}/roles): the scope is the project id in the

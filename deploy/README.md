@@ -99,7 +99,9 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | `PACA_ADDRESS` | Domain or IP Paca is reachable at | `localhost` |
 | `PACA_HTTPS` | `yes`/`no`; ignored when `PACA_ADDRESS=localhost` | `yes` |
 | `GATEWAY_PORT` | Only used when serving plain HTTP | `80` |
+| `TRUSTED_PROXIES` | IPs/CIDRs of proxies or load balancers in front of the gateway, space-separated. See [Behind a proxy or load balancer](#behind-a-proxy-or-load-balancer) | none trusted |
 | `PUBLIC_URL` | Full public URL, no trailing slash | derived from the above |
+| `CORS_ORIGINS` | Comma-separated origins whose pages may open the live-update WebSocket with the session cookie, besides the host the request was sent to. Set it (in `.env`) when a proxy in front of Paca rewrites the `Host` header or the web app is served from another origin; `*` is not accepted | `PUBLIC_URL` |
 | `GIT_WEBHOOK_PUBLIC_URL` | Optional origin Git providers deliver webhooks to, when it differs from `PUBLIC_URL`. Existing hooks retain their URL: update each GitHub App's webhook URL or unlink and relink each repository, and remove any stale hooks | `PUBLIC_URL` |
 | `PASSKEY_RP_ID` | Optional WebAuthn relying-party ID for passkeys; override only to share passkeys across subdomains (use a parent domain of `PUBLIC_URL`'s host). Passkeys are off when `PUBLIC_URL` is unset, and changing this invalidates every registered passkey | host of `PUBLIC_URL` |
 | `PACA_WEB` | `bundled`/`external` | `bundled` |
@@ -201,6 +203,30 @@ Without `SITE_ADDRESS` (or set to a bare port like `:80`), the gateway serves pl
 HTTP — the simplest option, and the right one when another proxy or load balancer in
 front of this server already terminates TLS.
 
+### Behind a proxy or load balancer
+
+The API limits sign-in attempts per client IP, and IP allow-lists use the same
+address. By default the gateway takes it from the connection and ignores any
+`X-Forwarded-For` a client sends. Behind a load balancer, CDN, tunnel or another
+reverse proxy, that is the proxy's address for every user, so they all share one
+limit. Name the proxies in `.env` (Helm: `gateway.trustedProxies`):
+
+```bash
+TRUSTED_PROXIES=10.0.0.5 192.168.10.0/24
+```
+
+The gateway then reads `X-Forwarded-For` from the right, skipping those
+addresses, and passes the API the first one that is left (`TRUSTED_PROXY_HOPS`
+stays `1`). The proxy must append the address it saw to that header.
+
+- List only the proxies, never a range clients connect from: a client in a listed
+  range can claim any address.
+- `private_ranges` trusts every private address. Use it only if nothing but the
+  proxy reaches the gateway from one.
+- A load balancer that rewrites the source address without adding
+  `X-Forwarded-For` (plain TCP forwarding) is not helped by this setting; have it
+  preserve the source address instead.
+
 **With SSH access** (optional, off by default): lets a user `ssh` directly
 into a running static environment's own real sshd for pair programming —
 see
@@ -229,6 +255,24 @@ workspace volume, so it survives restarts the same way its files do — no
 separate bastion-wide volume to lose. Leaving
 `SSH_BASTION_PORT_RANGE_START`/`_END` unset (the default) means no
 environment is ever assigned a port and nothing is ever published for it.
+
+**Limiting environments**: anyone with `environments:write` chooses a new
+environment's image and size, and gets a shell inside it. These bound that
+(set them in `.env`; existing environments are not re-checked):
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `ENVIRONMENT_ALLOWED_IMAGES` | Comma-separated custom images: `ghcr.io/my-org/*` (anything below the path), `ghcr.io/my-org/dev` (any tag or digest), or an exact reference such as `python:3.12`. The platform's default image is always allowed | empty: any image |
+| `ENVIRONMENT_MAX_CPU` | Largest CPU limit | `8` |
+| `ENVIRONMENT_MAX_MEMORY` | Largest memory limit | `16Gi` |
+| `ENVIRONMENT_MAX_DISK_GB` | Largest disk size in GB (enforced on Kubernetes only) | `100` |
+
+With the Docker backend, an environment can also use any image already on the
+host, so set `ENVIRONMENT_ALLOWED_IMAGES` if the host holds private ones. On
+Kubernetes, set the same values under
+`agentRunner.sandbox.environments` in the chart. The same applies to images a
+node has cached, and to pull secrets on the sandbox namespace's service
+account, which Kubernetes adds to any Pod that has none.
 
 **With port forwarding** (optional, off by default): lets a user expose
 any container port inside a running static environment (their own dev
@@ -322,6 +366,35 @@ docker compose --env-file .env up -d --scale postgres=0 --scale rustfs=0
 Plugins can't reach private addresses by default. To connect one to a service on your LAN or VPN, such as a self-hosted GitLab, set `PLUGIN_FETCH_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames and add the same host to the plugin's `allowedOutboundDomains`. On Helm, set `api.plugins.fetchPrivateHosts`. If the service is only reachable over a CGNAT range (`100.64.0.0/10`, such as Tailscale), also set `PLUGIN_FETCH_ALLOW_CGNAT=true` (or `api.plugins.fetchAllowCGNAT: true` on Helm); it stays off by default because some cloud metadata endpoints live in that range, and only applies to hosts already listed in `PLUGIN_FETCH_PRIVATE_HOSTS`. The service must use `https` with a certificate the API container trusts. Loopback and link-local addresses, including cloud metadata endpoints, stay blocked. Read the requirements and security notes in [`docs/plugins/backend-plugin-system.md`](../docs/plugins/backend-plugin-system.md#hosts-on-a-private-network) first.
 
 The Jev client (autofill, auto-assign, automations, and the config test) has the same guard: a project's Jev base URL can't point at a private address. If you host a Jev-compatible gateway on your LAN, VPN or inside the cluster's network, set `JEV_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames. On Helm, set `api.jev.privateHosts`. Every other private address stays blocked; only list hosts whose exposure to project admins is acceptable, since any project's Jev base URL can then name them — requests still carry the project's own API key.
+### What agent sandboxes can reach
+
+Agent sandboxes and environments run code an LLM wrote. In
+`docker-compose.prod.yml` they join a separate `sandbox` network: they reach
+`api`, `gateway`, `agent-runner` and the internet (Git hosts, LLM providers,
+package registries, your LAN), but not Postgres, Valkey or object storage.
+
+If your agents call another service **by its Compose name**, such as a local LLM
+or a Git server in the same project, add it to both networks in your
+`docker-compose.yml`:
+
+```yaml
+  ollama:
+    networks: [default, sandbox]
+```
+
+This does not cover ports published on the host, which a sandbox can still reach
+through the host's address (the development Compose file publishes Postgres and
+Valkey), or your cloud provider's instance metadata endpoint
+(`169.254.169.254`), which needs a host firewall rule, for example in the
+`DOCKER-USER` chain. Sandboxes on one host can also reach each other.
+
+**Upgrading:** replace `docker-compose.yml` (`upgrade.sh` does) and restart.
+`agent-runner` then moves existing environments onto the `sandbox` network,
+running ones included, which drops their open connections. A customised Compose
+file needs the `sandbox` network and `SANDBOX_NETWORK` from
+`docker-compose.prod.yml`; without them `agent-runner` logs a warning and
+sandboxes keep sharing its network.
+
 ### Upgrading to a new version
 
 The production Compose file has no default database or object store

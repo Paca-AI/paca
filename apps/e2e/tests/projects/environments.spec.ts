@@ -319,6 +319,24 @@ test.describe("Creating an environment", () => {
 		await expect(submitButton(dialog)).toBeDisabled();
 	});
 
+	test("Resources above the deployment's maximum are refused with a clear message", async ({
+		page,
+		request,
+	}) => {
+		const dialog = await openCreateDialog(page);
+		await fillEnvironmentName(dialog, `${PREFIX}HUGE_${RUN_ID}`);
+		await expandAdvanced(dialog);
+		await dialog.getByRole("textbox", { name: "CPU" }).fill("1000");
+		await submitButton(dialog).click();
+
+		await expect(
+			dialog.getByText(
+				"The requested CPU, memory or disk is above the maximum this deployment allows.",
+			),
+		).toBeVisible();
+		expect(await listEnvironments(request, projectId)).toHaveLength(0);
+	});
+
 	test("Cancelling the create dialog discards the in-progress environment", async ({
 		page,
 		request,

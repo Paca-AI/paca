@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "이 에이전트는 이 트리거 유형이 꺼져 있어 아무것도 시작되지 않았습니다.",
 		"configBundle": {
 			"importButton": "가져오기",
 			"export": "내보내기",
@@ -439,6 +440,7 @@
 			"generating": "생성 중…",
 			"generateFailed": "토큰을 생성하지 못했습니다. 다시 시도해 주세요.",
 			"tokenWarning": "지금 복사하세요 — 다시 표시되지 않습니다.",
+			"powershellHint": "Windows PowerShell에서는 대신 다음을 실행하세요:",
 			"claudeSetupTokenHint": "Claude Code는 별도의 1회성 로그인도 필요합니다 — 아래 브리지를 시작하기 전에 이것을 실행하세요. 그렇지 않으면 브리지가 인증할 대상이 없습니다:",
 			"claudeOauthExportHint": "이 명령어는 토큰을 출력하기만 합니다 — 복사한 다음 브리지가 실제로 사용할 수 있도록 내보내세요(export):",
 			"localAuthExportHint": "{{provider}}도 브리지가 시작되기 전에 자체 로컬 인증이 필요합니다. 그렇지 않으면 인증할 대상이 없습니다:",
@@ -529,6 +531,17 @@
 				"parallelismLimitFixedHint": "이 에이전트는 1로 고정되어 있습니다 — 하나의 공유 디렉터리(ACP 에이전트의 로컬 체크아웃 또는 고정된 기본 환경)에서 작업하므로 한 번에 하나의 대화만 안전하게 실행할 수 있습니다.",
 				"assignedCommentTriggerLabel": "할당된 작업의 댓글에 반응",
 				"assignedCommentTriggerHint": "기본값은 꺼짐입니다. 켜면 이 에이전트에게 할당된 작업에 사람이 댓글을 남길 때 @멘션 없이도 대화가 시작됩니다. 에이전트나 자동화의 댓글은 포함되지 않으며, 이미 에이전트를 멘션한 댓글은 평소처럼 트리거됩니다. 다른 사람이나 에이전트를 멘션한 댓글은 그 대상에게 보낸 것으로 보고 대화를 시작하지 않습니다.",
+				"triggersTitle": "트리거",
+				"triggerTaskAssignedLabel": "작업 할당",
+				"triggerTaskAssignedHint": "기본값은 켜짐입니다. 끄면 이 에이전트에게 작업을 할당해도(또는 이를 대상으로 하는 자동화가 실행되어도) 아무 일도 일어나지 않습니다.",
+				"triggerCommentMentionLabel": "댓글 멘션",
+				"triggerCommentMentionHint": "기본값은 켜짐입니다. 끄면 작업이나 문서 댓글에서 이 에이전트를 @멘션해도 아무 일도 일어나지 않습니다.",
+				"triggerDescriptionWriteLabel": "AI로 작성",
+				"triggerDescriptionWriteHint": "기본값은 켜짐입니다. 끄면 이 에이전트에게 작업 설명 작성을 요청해도 아무 일도 일어나지 않습니다.",
+				"triggerAutomationMessageLabel": "자동화 메시지",
+				"triggerAutomationMessageHint": "기본값은 켜짐입니다. 끄면 이 에이전트에게 직접 메시지를 보내는 자동화와 Git 이벤트는 아무 일도 하지 않습니다.",
+				"triggerChatMessageLabel": "채팅 메시지",
+				"triggerChatMessageHint": "기본값은 켜짐입니다. 끄면 이 에이전트와 채팅해도 대화가 시작되지 않습니다.",
 				"assignedCommentWindowLabel": "댓글 모으기 시간(분)",
 				"assignedCommentWindowHint": "대화를 시작하기 전에 같은 작업의 추가 댓글을 모으는 시간입니다. 연속된 댓글이 모두 담긴 한 번의 턴이 됩니다. 0이면 즉시 시작합니다.",
 				"environmentSection": "환경",
@@ -579,7 +592,8 @@
 				"restrictProjectsLabel": "특정 프로젝트로 제한",
 				"restrictProjectsHint": "켜면 선택한 프로젝트에만 에이전트를 추가하고 실행할 수 있습니다.",
 				"allowedProjectsSelected_other": "프로젝트 {{count}}개 선택됨",
-				"loadMoreProjects": "프로젝트 더 불러오기"
+				"loadMoreProjects": "프로젝트 더 불러오기",
+				"apiKeyReentry": "제공업체나 기본 URL을 변경하면 키가 다른 곳으로 전송됩니다. 저장하려면 API 키를 다시 입력하세요."
 			},
 			"mcp": {
 				"serverCount_one": "서버 {{count}}개 구성됨",
@@ -628,7 +642,8 @@
 					"addVariable": "변수 추가",
 					"keyTaken": "이 에이전트에는 이미 해당 키를 가진 환경 변수가 있습니다.",
 					"keyReserved": "해당 키는 샌드박스 자체를 위해 예약되어 있습니다. 다른 키를 선택하세요.",
-					"addFailed": "환경 변수를 추가하지 못했습니다. 다시 시도해 주세요."
+					"addFailed": "환경 변수를 추가하지 못했습니다. 다시 시도해 주세요.",
+					"redirectsApiKey": "이 변수는 저장된 API 키가 전송되는 위치를 바꿉니다. 키를 추가하기 전에 설정하거나 기본 URL을 사용하세요."
 				}
 			},
 			"skills": {
@@ -917,6 +932,8 @@
 			"cpuLimitInvalid": "CPU는 최소 0.1(100m) 이상이어야 합니다.",
 			"memoryLimitInvalid": "메모리는 최소 256Mi 이상이어야 합니다.",
 			"diskLimitInvalid": "디스크는 양의 정수(GB)여야 합니다.",
+			"imageNotAllowed": "이 배포에서는 승인된 컨테이너 이미지만 사용할 수 있습니다.",
+			"resourceLimitExceeded": "요청한 CPU, 메모리 또는 디스크가 이 배포에서 허용하는 최대치를 초과합니다.",
 			"nameRequired": "환경 이름을 입력하세요.",
 			"createFailed": "환경을 만들지 못했습니다. 다시 시도해 주세요.",
 			"cancel": "취소",
@@ -1598,7 +1615,8 @@
 			"saved": "저장됨 ✓",
 			"noPermission": "이 프로젝트를 수정할 권한이 없습니다.",
 			"errors": {
-				"updateFailed": "설정 업데이트에 실패했습니다. 다시 시도해 주세요."
+				"updateFailed": "설정 업데이트에 실패했습니다. 다시 시도해 주세요.",
+				"apiKeyReentry": "기본 URL을 변경하려면 API 키를 다시 입력하세요."
 			},
 			"notConfigured": {
 				"title": "Jev가 아직 설정되지 않았습니다",
@@ -1758,7 +1776,8 @@
 			"searchAgentsPlaceholder": "이름 또는 핸들로 검색…",
 			"noAgentsMatch": "검색과 일치하는 에이전트가 없습니다.",
 			"searchServiceAccountsPlaceholder": "이름 또는 설명으로 검색…",
-			"noServiceAccountsMatch": "검색과 일치하는 서비스 계정이 없습니다."
+			"noServiceAccountsMatch": "검색과 일치하는 서비스 계정이 없습니다.",
+			"noUserAccess": "워크스페이스의 사용자를 볼 권한이 없어 여기에서 사용자를 선택할 수 없습니다. 관리자에게 멤버 추가를 요청하세요."
 		},
 		"roleChip": {
 			"changeRole": "역할 변경",
@@ -1770,13 +1789,17 @@
 				"roleForbidden": "이 역할 중 일부를 할당하거나 제거할 권한이 없습니다.",
 				"roleNotFound": "해당 역할이 더 이상 존재하지 않습니다.",
 				"changeFailed": "역할 변경에 실패했습니다."
-			}
+			},
+			"dialogDescriptionInGroup": "이 프로젝트에서 {{name}}에게 직접 할당할 역할을 선택하세요. 그룹을 통한 역할은 그대로 유지됩니다."
 		},
 		"memberRow": {
 			"removeMember": "멤버 제거",
 			"agentBadge": "에이전트",
 			"actions": "멤버 작업",
-			"serviceAccountBadge": "서비스 계정"
+			"serviceAccountBadge": "서비스 계정",
+			"fromGroup": "프로젝트 그룹 \"{{group}}\"을(를) 통해 접근하므로 해당 그룹에서만 제거할 수 있습니다.",
+			"fromHiddenGroup": "이 프로젝트의 그룹을 통해 접근하므로 그 그룹을 관리하는 사람만 제거할 수 있습니다.",
+			"openGroupMembers": "그룹 멤버 열기"
 		},
 		"removeDialog": {
 			"title": "멤버 제거",
@@ -1785,7 +1808,8 @@
 			"confirmSuffix": "? 즉시 접근 권한을 잃게 됩니다.",
 			"removeFailed": "멤버 제거에 실패했습니다. 다시 시도해 주세요.",
 			"cancel": "취소",
-			"remove": "제거"
+			"remove": "제거",
+			"fromGroup": "이 멤버는 이제 프로젝트의 그룹을 통해 접근하므로 해당 그룹에서만 제거할 수 있습니다."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1811,7 +1835,9 @@
 			"title": "일치하는 멤버가 없습니다",
 			"description": "다른 검색어나 역할 필터를 시도해 보세요.",
 			"clear": "필터 지우기"
-		}
+		},
+		"groupRoles": "그룹을 통해:",
+		"noDirectRole": "직접 할당된 역할 없음"
 	},
 	"aiChat": {
 		"chatWithAgent": "AI 에이전트와 채팅",
@@ -2418,7 +2444,8 @@
 		"list": {
 			"noPermission": {
 				"title": "You don't have permission to view conversations",
-				"description": "Ask a project admin to grant you the conversations.read permission."
+				"description": "Ask a project admin to grant you the conversations.read permission.",
+				"globalDescription": "워크스페이스 관리자에게 글로벌 채팅 접근 권한을 요청하세요."
 			},
 			"empty": {
 				"title": "아직 대화가 없습니다",
@@ -3259,7 +3286,8 @@
 			"asRole": "역할: {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "이전 이름 “{{name}}”",
-			"member": "대상: {{name}}"
+			"member": "대상: {{name}}",
+			"viaGroup": "프로젝트의 그룹을 통해"
 		},
 		"projectFields": {
 			"name": "이름",
@@ -3267,7 +3295,8 @@
 			"task_id_prefix": "작업 ID 접두사",
 			"is_public": "공개 범위",
 			"settings": "설정",
-			"jev_config": "Jev 구성"
+			"jev_config": "Jev 구성",
+			"project_group": "프로젝트 그룹"
 		},
 		"types": {
 			"sprint_created": "스프린트 생성:",
@@ -3452,5 +3481,91 @@
 		"comment": "댓글을 달려면 프로젝트 구성원이어야 합니다. 워크스페이스 역할로 프로젝트를 볼 수는 있지만, 슈퍼 관리자의 전체 액세스를 포함한 워크스페이스 전체 역할은 구성원 자격을 주지 않습니다.",
 		"openTeam": "팀 페이지에서 본인을 추가하세요",
 		"askAdmin": "프로젝트 관리자에게 프로젝트에 추가해 달라고 요청하세요."
+	},
+	"projectGroups": {
+		"title": "프로젝트",
+		"subtitle": "접근할 수 있는 모든 프로젝트",
+		"newGroup": "새 그룹",
+		"newProject": "새 프로젝트",
+		"starred": "별표 표시",
+		"allProjects": "모든 프로젝트",
+		"noGroup": "그룹 없음",
+		"loadError": "프로젝트를 불러오지 못했습니다.",
+		"retry": "다시 시도",
+		"empty": "아직 프로젝트가 없습니다",
+		"emptyHintCreate": "첫 프로젝트를 만들어 시작하세요.",
+		"emptyHintAsk": "누군가 프로젝트에 추가하면 여기에 표시됩니다.",
+		"emptyGroup": "이 그룹에는 열 수 있는 프로젝트가 없습니다.",
+		"emptyGroupHint": "이 그룹에는 아직 프로젝트가 없습니다. 새로 만들거나 프로젝트 메뉴에서 이곳으로 이동하세요.",
+		"groupActions": "{{name}} 그룹 작업",
+		"rename": "이름 바꾸기",
+		"delete": "삭제",
+		"cancel": "취소",
+		"nameLabel": "그룹 이름",
+		"namePlaceholder": "예: 모바일 앱",
+		"createDialog": {
+			"title": "새 프로젝트 그룹",
+			"description": "같은 고객이나 제품처럼 서로 관련된 프로젝트를 한데 모읍니다.",
+			"submit": "그룹 만들기"
+		},
+		"renameDialog": {
+			"title": "프로젝트 그룹 이름 바꾸기",
+			"description": "이 그룹을 볼 수 있는 모든 사람에게 새 이름이 표시됩니다.",
+			"submit": "이름 바꾸기"
+		},
+		"deleteDialog": {
+			"title": "프로젝트 그룹을 삭제할까요?",
+			"description": "\"{{name}}\"이(가) 삭제됩니다. 볼 수 없는 프로젝트를 포함해 모든 프로젝트는 유지되고 그룹만 해제됩니다.",
+			"submit": "그룹 삭제"
+		},
+		"card": {
+			"star": "{{name}} 별표 표시",
+			"moreActions": "{{name}}에 대한 추가 작업",
+			"openTasks_one": "열린 작업 <n>{{count}}</n>개",
+			"openTasks_other": "열린 작업 <n>{{count}}</n>개"
+		},
+		"move": {
+			"label": "그룹으로 이동",
+			"failed": "프로젝트를 이동하지 못했습니다",
+			"forbidden": "이 프로젝트의 모든 역할을 할당하고 그룹에 프로젝트를 만들 수 있는 권한이 필요합니다.",
+			"notAllowed": "이 프로젝트를 이동할 수 없습니다. 프로젝트를 편집하고 역할을 할당할 수 있는 권한이 필요합니다.",
+			"confirm": {
+				"title": "\"{{name}}\"을(를) \"{{group}}\"(으)로 이동할까요?",
+				"titleOut": "\"{{name}}\"을(를) 그룹에서 뺄까요?",
+				"gain": "새 그룹의 멤버는 그룹에서 가진 역할로 이 프로젝트에 접근할 수 있게 됩니다.",
+				"lose": "현재 그룹의 멤버는 그 그룹을 통한 접근 권한을 잃게 됩니다.",
+				"directRoles": "이 프로젝트에서 직접 할당된 역할은 그대로 유지됩니다.",
+				"submit": "프로젝트 이동",
+				"submitOut": "그룹에서 빼기"
+			}
+		},
+		"members": "멤버",
+		"membersPage": {
+			"subtitle": "이 프로젝트 그룹의 멤버는 나중에 추가되는 프로젝트를 포함해 그룹의 모든 프로젝트에서 자신의 역할을 갖습니다.",
+			"loadError": "그룹 멤버를 불러오지 못했습니다.",
+			"notFound": "이 프로젝트 그룹이 존재하지 않거나 볼 수 있는 권한이 없습니다.",
+			"back": "프로젝트로 돌아가기",
+			"noPermission": "이 그룹의 멤버를 볼 권한이 없습니다",
+			"emptyHint": "사용자, 에이전트 또는 서비스 계정을 추가하면 이 그룹의 모든 프로젝트에 한 번에 접근 권한을 줄 수 있습니다.",
+			"limited": "제한됨",
+			"limitedHint": "이 에이전트는 그룹의 일부 프로젝트에서만 허용됩니다. 나머지 프로젝트에는 그룹을 통해서도 접근할 수 없습니다.",
+			"deleted": "삭제됨",
+			"addDescription": "이 그룹에 추가할 멤버와 그룹 프로젝트에서의 역할을 선택하세요.",
+			"noRoleAccess": "워크스페이스의 역할을 볼 권한이 없어 여기에서 역할을 선택할 수 없습니다. 관리자에게 도움을 요청하세요.",
+			"roleDescription": "이 그룹의 프로젝트에서 {{name}}의 역할을 선택하세요. 멤버는 최소 하나의 역할을 유지합니다.",
+			"directRoles": "프로젝트에서 직접 할당된 역할은 그대로 유지됩니다.",
+			"agentProjects": "에이전트는 허용된 프로젝트에만 접근할 수 있습니다.",
+			"impact": {
+				"add": "새 멤버는 나중에 추가되는 프로젝트를 포함해 이 그룹의 모든 프로젝트에 접근할 수 있게 됩니다.",
+				"change": "변경 사항은 나중에 추가되는 프로젝트를 포함해 이 그룹의 모든 프로젝트에 적용됩니다.",
+				"remove": "{{name}}은(는) 이 그룹의 모든 프로젝트에 대해 그룹을 통한 접근 권한을 잃고, 나중에 추가되는 프로젝트에도 접근할 수 없습니다.",
+				"projects_one": "이 그룹에는 프로젝트가 {{count}}개 있습니다.",
+				"projects_other": "이 그룹에는 프로젝트가 {{count}}개 있습니다.",
+				"noProjects": "이 그룹에는 아직 프로젝트가 없습니다.",
+				"hiddenProjects": "이 그룹에는 내가 볼 수 없는 프로젝트도 있을 수 있습니다."
+			},
+			"removeTitle": "그룹에서 제거할까요?",
+			"removeDeleted": "{{name}}의 계정은 삭제되어 접근 권한이 없습니다. 이 작업은 해당 계정을 그룹에서 제거합니다."
+		}
 	}
 }

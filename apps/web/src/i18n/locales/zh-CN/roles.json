@@ -71,6 +71,7 @@
 		"required": "请至少选择一个角色。",
 		"forbidden": "你没有权限执行此操作。",
 		"internal": "服务器出错，请重试。",
-		"generic": "出现问题，请重试。"
+		"generic": "出现问题，请重试。",
+		"usedByProjectGroup": "此角色正在项目群组中使用。请先从群组成员中移除该角色。"
 	}
 }

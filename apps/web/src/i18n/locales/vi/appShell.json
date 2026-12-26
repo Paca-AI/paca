@@ -40,7 +40,9 @@
 		"yourProjects": "Dự án của bạn",
 		"noProjectsYet": "Chưa có dự án nào",
 		"newProject": "Dự án mới",
-		"loadingMore": "Đang tải thêm…"
+		"loadingMore": "Đang tải thêm…",
+		"starred": "Có gắn dấu sao",
+		"recent": "Gần đây"
 	},
 	"interactions": {
 		"title": "Tương tác",

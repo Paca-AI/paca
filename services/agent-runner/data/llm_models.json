@@ -1,4 +1,17 @@
 {
+  "aigrow": {
+    "models": [
+      "claude-haiku-5.5",
+      "claude-opus-5.6",
+      "claude-sonnet-5.6",
+      "gemini-4-argon",
+      "gpt-6.1-sol",
+      "gpt-6.2-astra",
+      "gpt-6.3-astra",
+      "kimi-k3.1-pro"
+    ],
+    "base_url": "https://aigrow.gg"
+  },
   "aiml": {
     "models": [
       "alibaba/qwen3.8-max",
@@ -263,6 +276,17 @@
       "mercury-coder"
     ],
     "base_url": "https://api.inceptionlabs.ai"
+  },
+  "martllm": {
+    "models": [
+      "deepseek/deepseek-v4-pro",
+      "google/gemini-3.1-pro-preview",
+      "moonshotai/kimi-k3.1-pro",
+      "qwen/qwen3.7-max",
+      "x-ai/grok-4.6",
+      "z-ai/glm-5.3"
+    ],
+    "base_url": "https://api.martllm.com"
   },
   "minimax": {
     "models": [

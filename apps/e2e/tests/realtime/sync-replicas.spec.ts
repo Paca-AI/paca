@@ -3,7 +3,7 @@
 // Valkey, so two members of the same room can sit on different replicas.
 // Needs `docker` and the stack of deploy/docker-compose.e2e.yml.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -35,6 +35,15 @@ const EDITOR = {
 
 const docker = (args: string[]) =>
 	execFileSync("docker", args, { encoding: "utf8", timeout: 60_000 }).trim();
+
+function composeStackRunning(): boolean {
+	try {
+		docker(["inspect", "paca-e2e-realtime-1"]);
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 function startReplicaB(): void {
 	try {
@@ -179,6 +188,10 @@ async function until(fn: () => boolean, ms = 8_000) {
 
 test.describe("collaborative editing across replicas", () => {
 	test.describe.configure({ mode: "serial" });
+	test.skip(
+		!composeStackRunning(),
+		"starts a second replica with `docker`, next to the Compose stack's",
+	);
 	test.beforeAll(async () => {
 		startReplicaB();
 		await waitUp();
@@ -241,6 +254,47 @@ test.describe("collaborative editing across replicas", () => {
 		expect(late.text()).toBe(a.text());
 
 		for (const m of [a, b, late]) m.socket.close();
+	});
+
+	// HIGH-11 of GHSA-q6g7-6rw4-r4ff: anyone who can read Valkey must not learn
+	// a member's session token from the replicas talking to each other.
+	test("no access token is published to Valkey", async ({
+		request,
+		playwright,
+	}) => {
+		const { room, ann, bob } = await arrange(request, playwright);
+		const monitor = spawn("docker", [
+			"exec",
+			"paca-e2e-valkey-1",
+			"valkey-cli",
+			"MONITOR",
+		]);
+		let commands = "";
+		monitor.stdout.on("data", (chunk) => {
+			commands += chunk;
+		});
+		try {
+			await until(() => commands.startsWith("OK"));
+			const a = await member(playwright, ann, false, room);
+			const b = await member(playwright, bob, true, room);
+			expect((await a.join()).ok).toBe(true);
+			expect((await b.join()).ok).toBe(true);
+			// Both directions, so whichever replica owns the room has to check
+			// the other's member.
+			a.type("from-a ");
+			await until(() => b.text().includes("from-a"));
+			b.type("from-b");
+			await until(() => a.text().includes("from-b"));
+			expect(a.text()).toBe("from-a from-b");
+			for (const m of [a, b]) m.socket.close();
+		} finally {
+			monitor.kill();
+		}
+		// The monitor did see the replicas' traffic, and no JWT in any of it.
+		expect(commands).toContain("paca:collab:in:");
+		expect(commands.match(/eyJ[\w-]+\.eyJ[\w-]+\./g)).toBeNull();
+		// The owner asked the member's replica instead.
+		expect(commands).toContain('\\"type\\":\\"check\\"');
 	});
 
 	test("the room survives its owner replica going away", async ({

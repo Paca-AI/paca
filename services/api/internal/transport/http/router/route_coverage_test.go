@@ -16,6 +16,7 @@ import (
 
 	"github.com/Paca-AI/api/internal/config"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	docdom "github.com/Paca-AI/api/internal/domain/doc"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
@@ -41,7 +42,7 @@ import (
 // automation webhooks), the plugin proxy (gated per-manifest inside the
 // handler), self-service /users/me/*, handler-scoped listings (/projects,
 // workspace-stats and workspace-trend, search, port-forward resolve, members/me/permissions and its batch check) and the
-// global-agent chat surface.
+// list of global agents to pick from.
 
 // routeGates is one walked route and the gates declared on it.
 type routeGates struct {
@@ -60,7 +61,9 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		AgentEnvironments:   noEnvironment{},
 		AgentScopes:         noEnvironment{},
 		Conversations:       noConversations{},
+		ChatSessions:        noChatSessions{},
 		FileAreas:           noFileAreas{},
+		DocTrees:            noDocTrees{},
 		TaskNumbers:         noTaskNumbers{},
 		SessionEnvironments: noEnvironment{},
 		Health:              handler.NewHealthHandler(),
@@ -72,6 +75,8 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Project:             handler.NewProjectHandler(nil, iamAuth),
 		Task:                handler.NewTaskHandler(nil, nil, nil),
 		Initiative:          handler.NewInitiativeHandler(nil),
+		ProjectGroup:        handler.NewProjectGroupHandler(nil, iamAuth),
+		GroupRoles:          fixedRoles{},
 		Sprint:              handler.NewSprintHandler(nil, nil),
 		View:                handler.NewViewHandler(nil),
 		Attachment:          handler.NewAttachmentHandler(nil),
@@ -99,7 +104,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		SSO:                 handler.NewSSOHandler(nil, nil, ""),
 		MFA:                 handler.NewMFAHandler(nil, nil),
 		OAuthMetadata:       handler.NewOAuthMetadataHandler("https://paca.example.com"),
-		OAuthRegister:       handler.NewOAuthRegisterHandler(nil, nil),
+		OAuthRegister:       handler.NewOAuthRegisterHandler(nil, func(context.Context) []string { return nil }),
 		OAuthAuthorize:      handler.NewOAuthAuthorizeHandler(nil, "https://paca.example.com"),
 		OAuthConsent:        handler.NewOAuthConsentHandler(nil, nil, "https://paca.example.com"),
 		OAuthRevoke:         handler.NewOAuthRevokeHandler(nil),
@@ -270,7 +275,33 @@ var initiativeRoutes = map[string]string{
 	"DELETE /api/v1/initiatives/{initiativeId}/tasks/{taskId}":                   resInitiative,
 }
 
-var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, map[string]string{
+// projectGroupRoutes are the routes on one project group, and those that put a
+// project into one.
+var projectGroupRoutes = map[string]string{
+	"PATCH /api/v1/project-groups/{groupId}":                   resProjectGroup,
+	"DELETE /api/v1/project-groups/{groupId}":                  resProjectGroup,
+	"GET /api/v1/project-groups/{groupId}/members":             resProjectGroup,
+	"PUT /api/v1/project-groups/{groupId}/members/{accountId}": resProjectGroup,
+	"POST /api/v1/projects":                                    resProjectCreate,
+	"PUT /api/v1/projects/{projectId}/group":                   resProjectMove,
+}
+
+// globalChatRoutes are the routes of a chat with one global agent.
+var globalChatRoutes = map[string]string{
+	"GET /api/v1/agents/{agentId}/chat-sessions":                   resGlobalAgent,
+	"POST /api/v1/agents/{agentId}/chat-sessions":                  resGlobalAgent,
+	"POST /api/v1/agents/chat-sessions/{sessionId}/messages":       resGlobalChatSession,
+	"GET /api/v1/agents/conversations/{conversationId}":            resConversationByID,
+	"GET /api/v1/agents/conversations/{conversationId}/events":     resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/stop":      resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/pause":     resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/heartbeat": resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/messages":  resConversationByID,
+	"PATCH /api/v1/agents/conversations/{conversationId}":          resConversationByID,
+	"DELETE /api/v1/agents/conversations/{conversationId}":         resConversationByID,
+}
+
+var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, projectGroupRoutes, globalChatRoutes, map[string]string{
 	"GET /api/v1/agents/me/conversations/{conversationId}":                                                                                    resConversationByID,
 	"GET /api/v1/agents/me/conversations/{conversationId}/events":                                                                             resConversationByID,
 	"GET /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions":                                                                         resAgent,
@@ -394,14 +425,15 @@ var assignGates = map[string]string{
 	"POST /api/v1/projects/{projectId}/members/":                  resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/agents/":                   resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/config-bundles/apply":      resAssignProjectRoles,
+	"PUT /api/v1/project-groups/{groupId}/members/{accountId}":    resAssignGroupRoles,
 }
 
 // assignBody is a body naming one role, so the assignment gate has something
 // to authorize in the behavioural sweep.
 const assignBody = `{"role_ids":["11111111-1111-1111-1111-111111111111"]}`
 
-// fixedRoles is a lookup where no target holds a role and one role is the
-// default.
+// fixedRoles is a lookup where no target holds a role, except in a project group,
+// and one role is the default.
 type fixedRoles struct{}
 
 func (fixedRoles) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
@@ -410,6 +442,25 @@ func (fixedRoles) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error
 
 func (fixedRoles) MemberRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
 	return nil, nil
+}
+
+// groupRoleHeld is the role everybody holds in every project group. Only
+// groupAccount is in one, heldGroup.
+var (
+	groupRoleHeld = uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	heldGroup     = uuid.MustParse("33333333-3333-3333-3333-333333333333")
+	groupAccount  = uuid.MustParse("44444444-4444-4444-4444-444444444444")
+)
+
+func (fixedRoles) GroupRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return []uuid.UUID{groupRoleHeld}, nil
+}
+
+func (fixedRoles) GroupGrants(_ context.Context, accountID string) ([]iam.GroupGrant, error) {
+	if accountID != groupAccount.String() {
+		return nil, nil
+	}
+	return []iam.GroupGrant{{GroupID: heldGroup.String(), RoleID: groupRoleHeld.String()}}, nil
 }
 
 // The default role's policy is left nil, so no caller covers it by permissions.
@@ -424,17 +475,28 @@ func (noFileAreas) FileNodeArea(context.Context, uuid.UUID) (string, bool, error
 	return "", false, nil
 }
 
+// noDocTrees holds no documentation folder or document.
+type noDocTrees struct{}
+
+func (noDocTrees) DocTree(context.Context, uuid.UUID, uuid.UUID) (*docdom.Tree, error) {
+	return nil, nil
+}
+
+func (noDocTrees) DocFolderAncestors(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
 // isAttrsGate reports whether resource names a request-attribute gate, which
 // sits after the route's action gate and authorizes what the request names.
 func isAttrsGate(resource string) bool {
 	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems || resource == resTaskLinkTarget ||
 		resource == resTaskBulkChange || resource == resTaskBulkItems ||
 		resource == resViewAttrs || resource == resViewReorderItems || resource == resDocView ||
-		resource == resFileDocsArea || resource == resConfigBundleExportAgents
+		resource == resFileDocsArea || resource == resDocTree || resource == resConfigBundleExportAgents
 }
 
 func isAssignGate(resource string) bool {
-	return resource == resAssignRoles || resource == resAssignProjectRoles
+	return resource == resAssignRoles || resource == resAssignProjectRoles || resource == resAssignGroupRoles
 }
 
 // noEnvironment is a lookup for agents and sessions that have no environment.
@@ -445,6 +507,13 @@ type noConversations struct{}
 
 func (noConversations) FindConversationByID(context.Context, uuid.UUID) (*agentdom.AgentConversation, error) {
 	return nil, agentdom.ErrConversationNotFound
+}
+
+// noChatSessions resolves every chat session as missing.
+type noChatSessions struct{}
+
+func (noChatSessions) FindChatSessionByID(context.Context, uuid.UUID) (*agentdom.AgentChatSession, error) {
+	return nil, agentdom.ErrChatSessionNotFound
 }
 
 // noTaskNumbers resolves every task number or key as missing.

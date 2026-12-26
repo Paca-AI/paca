@@ -1,0 +1,34 @@
+# Mock OpenID Connect provider for tests/admin/sso.spec.ts, as in
+# deploy/docker-compose.e2e.yml: the API reaches it as http://mock-oidc:9090,
+# the browser on the port kind.yaml publishes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-oidc
+spec:
+  selector:
+    matchLabels: { app: mock-oidc }
+  template:
+    metadata:
+      labels: { app: mock-oidc }
+    spec:
+      containers:
+        - name: mock-oidc
+          image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+          env:
+            - { name: SERVER_PORT, value: "9090" }
+            - { name: JSON_CONFIG, value: '{"interactiveLogin": true}' }
+          ports:
+            - containerPort: 9090
+          readinessProbe:
+            tcpSocket: { port: 9090 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-oidc
+spec:
+  type: NodePort
+  selector: { app: mock-oidc }
+  ports:
+    - { port: 9090, targetPort: 9090, nodePort: 30090 }

@@ -8,6 +8,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -217,6 +218,67 @@ func TestE2EPlugin_Install_Success(t *testing.T) {
 	plugins, _ := listData["plugins"].([]any)
 	if len(plugins) != 1 {
 		t.Errorf("expected 1 plugin after install, got %d", len(plugins))
+	}
+}
+
+func TestE2EPlugin_Install_KeepsManifestTranslations(t *testing.T) {
+	t.Parallel()
+	p := newPluginE2EEnv(t)
+	token := p.issueAdminToken(t)
+
+	const name = "com.paca.translated"
+	labels := map[string]any{"hu": "Idő", "pt-BR": "Tempo"}
+	descriptions := map[string]any{"hu": "Láthatja az időt"}
+	installResp := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", token, map[string]any{
+		"name": name, "version": "1.0.0", "enabled": true,
+		"manifest": map[string]any{
+			"id": name, "displayName": "Translated", "version": "1.0.0",
+			"frontend": map[string]any{
+				"remoteEntryUrl":  "/plugins/translated/assets/remoteEntry.js",
+				"extensionPoints": []any{map[string]any{"point": "project.page", "component": "Page", "label": "Time", "labels": labels}},
+				"navItems":        []any{map[string]any{"scope": "project", "slug": "time", "component": "Page", "label": "Time", "labels": labels}},
+			},
+			"customPermissions": []any{map[string]any{
+				"key": "translated:read", "label": "Time", "labels": labels,
+				"description": "See the time", "descriptions": descriptions,
+			}},
+		},
+	})
+	defer func() { _ = installResp.Body.Close() }()
+	assertStatus(t, installResp, http.StatusCreated)
+
+	listResp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins", token, nil)
+	defer func() { _ = listResp.Body.Close() }()
+	assertStatus(t, listResp, http.StatusOK)
+	var body struct {
+		Data struct {
+			Plugins []struct {
+				Manifest struct {
+					Frontend struct {
+						ExtensionPoints []map[string]any `json:"extensionPoints"`
+						NavItems        []map[string]any `json:"navItems"`
+					} `json:"frontend"`
+					CustomPermissions []map[string]any `json:"customPermissions"`
+				} `json:"manifest"`
+			} `json:"plugins"`
+		} `json:"data"`
+	}
+	decodeJSON(t, listResp, &body)
+	if len(body.Data.Plugins) != 1 {
+		t.Fatalf("expected 1 plugin, got %d", len(body.Data.Plugins))
+	}
+	manifest := body.Data.Plugins[0].Manifest
+	for what, items := range map[string][]map[string]any{
+		"extensionPoints":   manifest.Frontend.ExtensionPoints,
+		"navItems":          manifest.Frontend.NavItems,
+		"customPermissions": manifest.CustomPermissions,
+	} {
+		if len(items) != 1 || !reflect.DeepEqual(items[0]["labels"], labels) {
+			t.Errorf("%s = %v, want labels %v", what, items, labels)
+		}
+	}
+	if got := manifest.CustomPermissions[0]["descriptions"]; !reflect.DeepEqual(got, descriptions) {
+		t.Errorf("descriptions = %v, want %v", got, descriptions)
 	}
 }
 
@@ -490,5 +552,86 @@ func TestE2EPlugin_ListPlugins_Multiple(t *testing.T) {
 	plugins, _ := listData["plugins"].([]any)
 	if len(plugins) != 3 {
 		t.Errorf("expected 3 plugins, got %d", len(plugins))
+	}
+}
+
+// A plugin that asks for ENCRYPTION_KEY is installed only once an
+// administrator approves it, and the approval is stored.
+func TestE2EPlugin_Install_EncryptionKeyNeedsApproval(t *testing.T) {
+	t.Parallel()
+	p := newPluginE2EEnv(t)
+	token := p.issueAdminToken(t)
+	payload := map[string]any{
+		"name":    "com.paca.e2e-vault",
+		"version": "1.0.0",
+		"manifest": map[string]any{
+			"id": "com.paca.e2e-vault", "displayName": "Vault", "version": "1.0.0",
+			"backend": map[string]any{"allowedConfigKeys": []string{"ENCRYPTION_KEY"}},
+		},
+		"enabled": false,
+	}
+	list := func() []any {
+		resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins", token, nil)
+		defer func() { _ = resp.Body.Close() }()
+		assertStatus(t, resp, http.StatusOK)
+		var env envelope
+		decodeJSON(t, resp, &env)
+		plugins, _ := assertDataMap(t, env)["plugins"].([]any)
+		return plugins
+	}
+
+	refused := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", token, payload)
+	defer func() { _ = refused.Body.Close() }()
+	assertStatus(t, refused, http.StatusConflict)
+	if plugins := list(); len(plugins) != 0 {
+		t.Fatalf("a refused install must leave nothing behind: %v", plugins)
+	}
+
+	payload["approved_config_keys"] = []string{"ENCRYPTION_KEY"}
+	approved := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", token, payload)
+	defer func() { _ = approved.Body.Close() }()
+	assertStatus(t, approved, http.StatusCreated)
+
+	plugins := list()
+	if len(plugins) != 1 {
+		t.Fatalf("plugins = %v", plugins)
+	}
+	got, _ := plugins[0].(map[string]any)
+	if granted, _ := got["granted_config_keys"].([]any); len(granted) != 1 || granted[0] != "ENCRYPTION_KEY" {
+		t.Errorf("granted_config_keys = %v", got["granted_config_keys"])
+	}
+	if _, pending := got["pending_config_keys"]; pending {
+		t.Errorf("nothing should be pending: %v", got["pending_config_keys"])
+	}
+
+	// A later version that stops asking loses the grant, and asking again needs
+	// a new approval, which the update stores.
+	path := "/api/v1/admin/plugins/" + got["id"].(string)
+	asking := payload["manifest"]
+	patch := func(body map[string]any, want int) {
+		t.Helper()
+		resp := p.doPlugin(t, http.MethodPatch, path, token, body)
+		defer func() { _ = resp.Body.Close() }()
+		assertStatus(t, resp, want)
+	}
+	stored := func() []any {
+		t.Helper()
+		plugin, _ := list()[0].(map[string]any)
+		granted, _ := plugin["granted_config_keys"].([]any)
+		return granted
+	}
+	patch(map[string]any{"version": "1.1.0", "manifest": map[string]any{
+		"id": "com.paca.e2e-vault", "displayName": "Vault", "version": "1.1.0",
+	}}, http.StatusOK)
+	if granted := stored(); len(granted) != 0 {
+		t.Errorf("a version that stops asking keeps %v", granted)
+	}
+	patch(map[string]any{"version": "1.2.0", "manifest": asking}, http.StatusConflict)
+	patch(map[string]any{
+		"version": "1.2.0", "manifest": asking,
+		"approved_config_keys": []string{"ENCRYPTION_KEY"},
+	}, http.StatusOK)
+	if granted := stored(); len(granted) != 1 {
+		t.Errorf("the approval given on update was not stored: %v", granted)
 	}
 }

@@ -47,6 +47,12 @@ import {
 import { ContentDiffDialog } from "@/components/shared/content-diff";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
+import {
+	PaneTabBody,
+	PaneTabList,
+	useIsExtraPaneTabOpen,
+	useKeepTimelineAtEnd,
+} from "@/components/shared/pane-tabs";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -151,6 +157,7 @@ export function ActivityPane<T extends ActivityEntry>({
 	// Commenting needs a project membership, which a workspace-wide role such
 	// as the super admin's "*" does not give (#950).
 	const notMember = useIsNotProjectMember(projectId);
+	const extraTabOpen = useIsExtraPaneTabOpen();
 	const editorRef = useRef<CommentEditorHandle>(null);
 	const scrollAreaRef = useRef<HTMLDivElement>(null);
 	const [editorFocused, setEditorFocused] = useState(false);
@@ -288,6 +295,8 @@ export function ActivityPane<T extends ActivityEntry>({
 		}
 		heightBeforeOlder.current = null;
 	}, [oldestId]);
+
+	useKeepTimelineAtEnd(getViewport);
 
 	const addMutation = useMutation({
 		mutationFn: ({
@@ -478,12 +487,16 @@ export function ActivityPane<T extends ActivityEntry>({
 						storeActivityWidth(widthRef.current);
 				}}
 			/>
-			<div className="flex shrink-0 items-center gap-2.5 border-b border-border/50 px-5 py-3 bg-muted/20">
-				<MessageSquare className="size-3.5 text-muted-foreground" />
-				<span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-					{t("activityPane.title")}
-				</span>
-				{hasNonCommentActivity && (
+			{/* With tabs the filter may wrap below them. */}
+			<div className="flex shrink-0 items-center gap-2.5 border-b border-border/50 px-5 py-3 bg-muted/20 has-data-[slot=tabs]:flex-wrap">
+				<PaneTabList>
+					<MessageSquare className="size-3.5 text-muted-foreground" />
+					<span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+						{t("activityPane.title")}
+					</span>
+				</PaneTabList>
+				{/* The filter belongs to the Activity tab. */}
+				{hasNonCommentActivity && !extraTabOpen && (
 					<ToggleGroup
 						className="ml-auto"
 						aria-label={t("activityPane.filter.label")}
@@ -509,136 +522,138 @@ export function ActivityPane<T extends ActivityEntry>({
 				)}
 			</div>
 
-			<ScrollArea
-				ref={scrollAreaRef}
-				className="lg:flex-1 lg:min-h-0 px-4 py-4"
-			>
-				<div className="space-y-3">
-					<LoadMoreSentinel
-						compact
-						hasMore={!!hasNextPage}
-						isLoadingMore={isFetchingNextPage}
-						isError={isFetchNextPageError}
-						onLoadMore={loadOlder}
-					/>
-					{sorted.length === 0 && (
-						<div className="flex flex-col items-center py-8 text-muted-foreground/90">
-							<MessageSquare className="size-6 mb-2" />
-							<p className="text-xs font-medium">{t("activityPane.empty")}</p>
-						</div>
-					)}
-					{sorted.length > 0 && visible.length === 0 && (
-						<div className="flex flex-col items-center py-8 text-muted-foreground/90">
-							<MessageSquare className="size-6 mb-2" />
-							<p className="text-xs font-medium">
-								{t("activityPane.emptyComments")}
-							</p>
+			<PaneTabBody>
+				<ScrollArea
+					ref={scrollAreaRef}
+					className="lg:flex-1 lg:min-h-0 px-4 py-4"
+				>
+					<div className="space-y-3">
+						<LoadMoreSentinel
+							compact
+							hasMore={!!hasNextPage}
+							isLoadingMore={isFetchingNextPage}
+							isError={isFetchNextPageError}
+							onLoadMore={loadOlder}
+						/>
+						{sorted.length === 0 && (
+							<div className="flex flex-col items-center py-8 text-muted-foreground/90">
+								<MessageSquare className="size-6 mb-2" />
+								<p className="text-xs font-medium">{t("activityPane.empty")}</p>
+							</div>
+						)}
+						{sorted.length > 0 && visible.length === 0 && (
+							<div className="flex flex-col items-center py-8 text-muted-foreground/90">
+								<MessageSquare className="size-6 mb-2" />
+								<p className="text-xs font-medium">
+									{t("activityPane.emptyComments")}
+								</p>
+								<button
+									type="button"
+									onClick={() => handleFilterChange("all")}
+									className="mt-2 text-xs font-medium text-primary hover:underline"
+								>
+									{t("activityPane.showAllActivity")}
+								</button>
+							</div>
+						)}
+						{visible.map((entry) => (
+							<ActivityItemInner
+								projectId={projectId}
+								key={entry.id}
+								entry={entry}
+								describeActivity={describeActivity}
+								describeActivityDetail={describeActivityDetail}
+								getCommentBlocks={getCommentBlocks}
+								// Editing, deleting and answering a question are comment
+								// writes too, refused without a membership.
+								updateComment={notMember ? undefined : updateComment}
+								deleteComment={notMember ? undefined : deleteComment}
+								onRevert={onRevert}
+								getDiffContent={getDiffContent}
+								isRevertable={isRevertable}
+								queryKey={queryKey}
+								currentUserId={currentUserId}
+								editingCommentId={editingCommentId}
+								askAnswered={answeredAskIds.has(entry.id)}
+								onAnswerAsk={addComment && !notMember ? answerAsk : undefined}
+								onStartEdit={(commentId) => {
+									setEditingCommentId(commentId);
+									editorRef.current?.focus();
+								}}
+							/>
+						))}
+					</div>
+				</ScrollArea>
+
+				{addComment && notMember && (
+					<div className="shrink-0 border-t border-border/50 p-3 bg-background/50">
+						<ProjectMembershipNotice projectId={projectId} action="comment" />
+					</div>
+				)}
+				{addComment && !notMember && (
+					<div className="shrink-0 border-t border-border/50 p-3 space-y-1 bg-background/50">
+						{editingCommentId && (
+							<div className="flex items-center gap-2 px-1 pb-1">
+								<span className="text-xs font-medium text-foreground/70">
+									{t("activityPane.editingComment")}
+								</span>
+								<Button
+									variant="ghost"
+									size="sm"
+									className="h-5 text-xs rounded-md px-2"
+									onClick={handleCancelEdit}
+								>
+									{t("activityPane.cancel")}
+								</Button>
+							</div>
+						)}
+						<fieldset
+							className={cn(
+								"min-w-0 rounded-xl border border-border/50 bg-card/80 transition-all duration-200 overflow-hidden",
+								editorFocused && "border-primary/25 shadow-sm shadow-primary/5",
+								"[&_.bn-editor]:min-h-6 [&_.bn-editor]:max-h-48 [&_.bn-editor]:overflow-y-auto [&_.bn-editor]:py-1.5 [&_.bn-editor]:px-3 [&_.bn-editor]:text-sm [&_.bn-editor]:leading-relaxed",
+							)}
+							onFocus={() => setEditorFocused(true)}
+							onBlur={(e) => {
+								if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+									const blocks = editorRef.current?.getBlocks() ?? [];
+									const text = blocksToText(blocks).trim();
+									if (!text) setEditorFocused(false);
+								}
+							}}
+						>
+							<CommentEditor
+								key={editingCommentId ?? draftKey ?? "composer"}
+								ref={editorRef}
+								initialBlocks={editingCommentBlocks}
+								onSubmit={handleSend}
+								onChange={handleComposerChange}
+								projectId={projectId}
+								attachmentTaskId={attachmentTaskId}
+							/>
+						</fieldset>
+						<div className="flex items-center justify-between">
+							{editorFocused && (
+								<p className="text-xs text-muted-foreground/90 pl-1">
+									{t("activityPane.sendHint")}
+								</p>
+							)}
 							<button
 								type="button"
-								onClick={() => handleFilterChange("all")}
-								className="mt-2 text-xs font-medium text-primary hover:underline"
+								onClick={handleSend}
+								disabled={addMutation.isPending || updateMutation.isPending}
+								className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground disabled:opacity-40 hover:bg-primary/90 transition-all duration-150 shadow-sm disabled:shadow-none ml-auto"
 							>
-								{t("activityPane.showAllActivity")}
+								{addMutation.isPending || updateMutation.isPending ? (
+									<Spinner aria-hidden="true" className="size-3" />
+								) : (
+									<Send className="size-3" />
+								)}
 							</button>
 						</div>
-					)}
-					{visible.map((entry) => (
-						<ActivityItemInner
-							projectId={projectId}
-							key={entry.id}
-							entry={entry}
-							describeActivity={describeActivity}
-							describeActivityDetail={describeActivityDetail}
-							getCommentBlocks={getCommentBlocks}
-							// Editing, deleting and answering a question are comment
-							// writes too, refused without a membership.
-							updateComment={notMember ? undefined : updateComment}
-							deleteComment={notMember ? undefined : deleteComment}
-							onRevert={onRevert}
-							getDiffContent={getDiffContent}
-							isRevertable={isRevertable}
-							queryKey={queryKey}
-							currentUserId={currentUserId}
-							editingCommentId={editingCommentId}
-							askAnswered={answeredAskIds.has(entry.id)}
-							onAnswerAsk={addComment && !notMember ? answerAsk : undefined}
-							onStartEdit={(commentId) => {
-								setEditingCommentId(commentId);
-								editorRef.current?.focus();
-							}}
-						/>
-					))}
-				</div>
-			</ScrollArea>
-
-			{addComment && notMember && (
-				<div className="shrink-0 border-t border-border/50 p-3 bg-background/50">
-					<ProjectMembershipNotice projectId={projectId} action="comment" />
-				</div>
-			)}
-			{addComment && !notMember && (
-				<div className="shrink-0 border-t border-border/50 p-3 space-y-1 bg-background/50">
-					{editingCommentId && (
-						<div className="flex items-center gap-2 px-1 pb-1">
-							<span className="text-xs font-medium text-foreground/70">
-								{t("activityPane.editingComment")}
-							</span>
-							<Button
-								variant="ghost"
-								size="sm"
-								className="h-5 text-xs rounded-md px-2"
-								onClick={handleCancelEdit}
-							>
-								{t("activityPane.cancel")}
-							</Button>
-						</div>
-					)}
-					<fieldset
-						className={cn(
-							"min-w-0 rounded-xl border border-border/50 bg-card/80 transition-all duration-200 overflow-hidden",
-							editorFocused && "border-primary/25 shadow-sm shadow-primary/5",
-							"[&_.bn-editor]:min-h-6 [&_.bn-editor]:max-h-48 [&_.bn-editor]:overflow-y-auto [&_.bn-editor]:py-1.5 [&_.bn-editor]:px-3 [&_.bn-editor]:text-sm [&_.bn-editor]:leading-relaxed",
-						)}
-						onFocus={() => setEditorFocused(true)}
-						onBlur={(e) => {
-							if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-								const blocks = editorRef.current?.getBlocks() ?? [];
-								const text = blocksToText(blocks).trim();
-								if (!text) setEditorFocused(false);
-							}
-						}}
-					>
-						<CommentEditor
-							key={editingCommentId ?? draftKey ?? "composer"}
-							ref={editorRef}
-							initialBlocks={editingCommentBlocks}
-							onSubmit={handleSend}
-							onChange={handleComposerChange}
-							projectId={projectId}
-							attachmentTaskId={attachmentTaskId}
-						/>
-					</fieldset>
-					<div className="flex items-center justify-between">
-						{editorFocused && (
-							<p className="text-xs text-muted-foreground/90 pl-1">
-								{t("activityPane.sendHint")}
-							</p>
-						)}
-						<button
-							type="button"
-							onClick={handleSend}
-							disabled={addMutation.isPending || updateMutation.isPending}
-							className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground disabled:opacity-40 hover:bg-primary/90 transition-all duration-150 shadow-sm disabled:shadow-none ml-auto"
-						>
-							{addMutation.isPending || updateMutation.isPending ? (
-								<Spinner aria-hidden="true" className="size-3" />
-							) : (
-								<Send className="size-3" />
-							)}
-						</button>
 					</div>
-				</div>
-			)}
+				)}
+			</PaneTabBody>
 		</div>
 	);
 }

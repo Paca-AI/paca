@@ -127,6 +127,10 @@ var (
 	ErrEnvVarKeyTaken    = errors.New("environment variable key already in use on this agent")
 	ErrEnvVarKeyInvalid  = errors.New("environment variable key must start with a letter or underscore and contain only letters, digits, and underscores")
 	ErrEnvVarKeyReserved = errors.New("environment variable key is reserved for internal sandbox configuration")
+	// The three below enforce one rule, see redirect.go.
+	ErrAPIKeyReentryRequired     = errors.New("changing the provider or base URL requires entering the API key again")
+	ErrEnvVarRedirectsAPIKey     = errors.New("this variable changes where the stored API key is sent; remove the key first, set the variable, then enter the key again")
+	ErrMCPSecretsReentryRequired = errors.New("changing the URL, command or arguments requires entering the stored header or environment values again")
 )
 
 // Conversation errors
