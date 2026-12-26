@@ -165,7 +165,7 @@ if [[ "$REMOVE_ARTIFACTS_ONLY" = false ]]; then
     if [[ -z "$API_KEY" ]]; then
         print_error "API key is required for authentication"
         print_info "Set API key via --api-key option or API_KEY environment variable"
-        print_info "See scripts/API_KEY_GUIDE.md for help creating an API key"
+        print_info "See \"Getting an API Key\" in scripts/README.md for help creating an API key"
         exit 1
     fi
 

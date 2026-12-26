@@ -37,7 +37,7 @@ Paca MCP Server (apps/mcp)
 | `plugin-loader.ts` | `apps/mcp/src/` | Fetches plugin list, imports modules, builds `PluginRegistry` |
 | `PluginRegistry` | `apps/mcp/src/plugin-loader.ts` | Holds loaded plugins, merges tools, routes calls |
 | `server.ts` | `apps/mcp/src/` | Async server factory; integrates plugin registry |
-| `@paca-ai/plugin-sdk-mcp` | `plugin-sdk-mcp/` | SDK for plugin developers |
+| `@paca-ai/plugin-sdk-mcp` | [Paca-AI/plugin-sdk-mcp](https://github.com/Paca-AI/plugin-sdk-mcp) | SDK for plugin developers |
 
 ## Plugin Manifest
 
@@ -188,7 +188,7 @@ The `@paca-ai/plugin-sdk-mcp` package provides:
 - **`textResult(text)`** / **`errorResult(message)`** — helpers for building tool results.
 - **`Tool`** — re-exported MCP tool definition type.
 
-See the [SDK README](../../plugin-sdk-mcp/README.md) and [sdk-reference.md](sdk-reference.md) for full API documentation.
+See the [SDK README](https://github.com/Paca-AI/plugin-sdk-mcp#readme) and [sdk-reference.md](sdk-reference.md) for full API documentation.
 
 ## Tool Naming
 

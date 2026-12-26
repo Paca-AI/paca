@@ -188,7 +188,7 @@ Do you want to update the existing plugin? (y/N)
 
 - Ensure Paca services are running: `docker compose -f deploy/docker-compose.dev.yml up -d`
 - Verify the API URL is correct: `curl http://localhost/api/v1/health`
-- Check API key is valid and not revoked: see [API Key Guide](./API_KEY_GUIDE.md)
+- Check API key is valid and not revoked: see [Getting an API Key](#getting-an-api-key)
 
 ### Permissions
 
@@ -200,8 +200,19 @@ The script needs write permissions to the `plugins/local/` directory and its sub
 - **Bun** (for building frontend)
 - **jq** (for JSON parsing, used when checking existing plugins)
 - **curl** (for API calls)
-- **Paca API key** (required - see [API Key Guide](./API_KEY_GUIDE.md))
+- **Paca API key** (required - see [Getting an API Key](#getting-an-api-key))
 - Paca API services running and accessible
+
+## Getting an API Key
+
+1. Log in to Paca, click your avatar and choose **Account**.
+2. Open **API keys** (`/account/api-keys`) and click **New key**.
+3. Enter a name and, if you like, an expiration date, then click **Create key**.
+4. Copy the key right away. It is shown only once.
+
+Installing and removing plugins needs the `plugins:write` permission, so create the key with an account that has it. See [IAM authorization](../docs/guides/iam-authorization.md).
+
+Pass the key with `--api-key` or in the `API_KEY` environment variable. If a key leaks or is no longer needed, revoke it on the same page.
 
 ## Integration with Development Workflow
 
@@ -221,7 +232,7 @@ paca-remove com.paca.example
 
 ## Removing Plugins
 
-For detailed information about removing plugins, see [Plugin Removal Guide](./REMOVE_PLUGIN_GUIDE.md).
+Run `./scripts/remove-plugin.sh --help` for all options.
 
 ### Quick Examples
 
@@ -253,8 +264,6 @@ export API_KEY=your-api-key
 - Database tables created by plugin migrations
 - Data stored by the plugin
 - Plugin configuration (reused on reinstall)
-
-See [Plugin Removal Guide](./REMOVE_PLUGIN_GUIDE.md) for complete documentation.
 
 Then use:
 

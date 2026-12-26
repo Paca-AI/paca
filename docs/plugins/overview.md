@@ -141,5 +141,4 @@ The Plugin SDKs are now maintained in separate repositories:
 - [Frontend Plugin System](frontend-plugin-system.md) — module federation, extension point registry, SDK API for UI.
 - [Backend Plugin System](backend-plugin-system.md) — WASM runtime, host function bridge, route registration.
 - [SDK Reference](sdk-reference.md) — full API reference for both SDKs.
-- [First-Party Plugins](first-party-plugins.md) — migration plan for BDD, Checklist, GitHub, and Time Tracking.
 - [Developer Guide](developer-guide.md) — step-by-step guide to writing your first plugin.

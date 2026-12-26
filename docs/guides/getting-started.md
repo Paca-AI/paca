@@ -75,7 +75,7 @@ upgrading manually.
 
 After Paca is running:
 
-1. Generate an API key: **Settings → API Keys → New Key**
+1. Generate an API key: **Account → API keys → New key**
 2. Add the Paca MCP server to your agent config (Claude Desktop example):
 
 ```json
@@ -108,4 +108,4 @@ See [mcp-server-setup.md](mcp-server-setup.md) for platform-specific instruction
 | [../plugins/overview.md](../plugins/overview.md) | Writing or installing plugins |
 | [../../deploy/README.md](../../deploy/README.md) | Production deployment reference |
 | [../../deploy/helm/README.md](../../deploy/helm/README.md) | Kubernetes / Helm chart deployment reference |
-| [../../CHANGELOG.md](../../CHANGELOG.md) | Release history |
+| [GitHub releases](https://github.com/Paca-AI/paca/releases) | Release history |
