@@ -96,6 +96,8 @@ type Progress struct {
 	Members int `json:"members"`
 	// Attachments is how many files were copied.
 	Attachments int `json:"attachments"`
+	// Fields is how many custom fields were created.
+	Fields int `json:"fields"`
 }
 
 // Report lists what could not be imported exactly, for the person who ran the
@@ -140,6 +142,12 @@ const (
 	// NoteIssueUnavailable: an issue listed at first could not be read later,
 	// usually because it was deleted or moved meanwhile.
 	NoteIssueUnavailable NoteCode = "issue_unavailable"
+	// NoteIssueFailed: Jira kept answering with an error for an issue, so it
+	// was not imported. Detail is its key.
+	NoteIssueFailed NoteCode = "issue_failed"
+	// NoteIssueRenumbered: a task made in the project meanwhile already had
+	// an issue's number, so the issue got a new one. Detail is its key.
+	NoteIssueRenumbered NoteCode = "issue_renumbered"
 	// NoteLinkOutside: a link to an issue outside the imported project was
 	// not imported.
 	NoteLinkOutside NoteCode = "link_outside_project"
@@ -159,4 +167,24 @@ const (
 	// NoteAttachmentUnavailable: Jira would not give out an attachment,
 	// usually because it was deleted meanwhile or is in a restricted comment.
 	NoteAttachmentUnavailable NoteCode = "attachment_unavailable"
+	// NoteFieldSkipped: an issue's value for a custom field was left out,
+	// because Paca has no type that can hold it. Detail is the field's name.
+	NoteFieldSkipped NoteCode = "field_skipped"
+	// NoteFieldSimplified: a custom field's value lost some of its form: the
+	// time of a date, or the formatting of a text.
+	NoteFieldSimplified NoteCode = "field_simplified"
+	// NoteStoryPointsRounded: an issue's story points were not a whole
+	// number.
+	NoteStoryPointsRounded NoteCode = "story_points_rounded"
+	// NoteEarlierSprints: an issue was in several sprints; only the current
+	// one was kept.
+	NoteEarlierSprints NoteCode = "earlier_sprints"
+	// NoteSecurityDropped: an issue only some people could see in Jira is
+	// visible to the whole project here. Detail is the security level.
+	NoteSecurityDropped NoteCode = "security_dropped"
+	// NoteTimeTracking, NoteWatchers and NoteVotes: an issue had estimates or
+	// logged work, watchers or votes, which were not imported.
+	NoteTimeTracking NoteCode = "time_tracking_skipped"
+	NoteWatchers     NoteCode = "watchers_skipped"
+	NoteVotes        NoteCode = "votes_skipped"
 )

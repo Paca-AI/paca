@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -144,14 +145,14 @@ type run struct {
 	site string
 
 	fields     fieldIDs
-	statuses   map[string]uuid.UUID      // Jira status id -> status
-	types      map[string]typeTarget     // Jira issue type id -> task type
-	importance map[string]int            // Jira priority id -> importance
-	issues     map[string]importdom.Item // Jira issue id -> its item
-	keys       map[string]uuid.UUID      // Jira issue key -> task
-	sprints    map[string]uuid.UUID      // Jira sprint id -> sprint
-	people     map[string]person         // Jira account id -> who they are here
-	requester  *uuid.UUID                // the member who started the import
+	custom     customFields
+	statuses   map[string]uuid.UUID  // Jira status id -> status
+	types      map[string]typeTarget // Jira issue type id -> task type
+	importance map[string]int        // Jira priority id -> importance
+	keys       map[string]uuid.UUID  // Jira issue key -> task
+	sprints    map[string]uuid.UUID  // Jira sprint id -> sprint
+	people     map[string]person     // Jira account id -> who they are here
+	requester  *uuid.UUID            // the member who started the import
 	memberRole uuid.UUID
 
 	progress importdom.Progress
@@ -181,6 +182,8 @@ type person struct {
 type personData struct {
 	UserID *uuid.UUID `json:"user_id,omitempty"`
 	Name   string     `json:"name"`
+	// Added: the import added them to the project.
+	Added bool `json:"added,omitempty"`
 }
 
 func (r *run) run(ctx context.Context) error {
@@ -206,9 +209,6 @@ func (r *run) run(ctx context.Context) error {
 	case importdom.PhaseDone:
 		// Only the completion was left.
 	}
-	if err := r.s.repo.RaiseTaskCounter(ctx, r.imp.ProjectID); err != nil {
-		return err
-	}
 	return r.s.repo.MarkCompleted(ctx, r.imp.ID, r.progress, r.report())
 }
 
@@ -217,11 +217,15 @@ func (r *run) report() importdom.Report {
 }
 
 // loadPeople reads the people earlier runs found, and who started the import.
+// People are recorded one by one, but the report only with each batch, so a
+// run that failed in between left the report without them.
 func (r *run) loadPeople(ctx context.Context) error {
 	items, err := r.s.repo.Items(ctx, r.imp.ID, importdom.ItemPerson)
 	if err != nil {
 		return err
 	}
+	r.progress.Members = 0
+	var missing []importdom.Person
 	for id, it := range items {
 		var d personData
 		if len(it.Data) > 0 {
@@ -230,7 +234,15 @@ func (r *run) loadPeople(ctx context.Context) error {
 			}
 		}
 		r.people[id] = person{member: it.TargetID, user: d.UserID, name: d.Name}
+		if d.Added {
+			r.progress.Members++
+		}
+		if it.TargetID == nil && !slices.ContainsFunc(r.unmatched, func(p importdom.Person) bool { return p.AccountID == id }) {
+			missing = append(missing, importdom.Person{AccountID: id, Name: d.Name})
+		}
 	}
+	slices.SortFunc(missing, func(a, b importdom.Person) int { return strings.Compare(a.Name, b.Name) })
+	r.unmatched = append(r.unmatched, missing...)
 	if r.imp.RequestedBy != nil {
 		m, err := r.s.finder.FindMember(ctx, r.imp.ProjectID, *r.imp.RequestedBy)
 		switch {
@@ -268,7 +280,11 @@ func (r *run) loadSchema(ctx context.Context) error {
 	if err := r.mapStatuses(ctx, jiraStatuses); err != nil {
 		return err
 	}
-	return r.mapTypes(ctx, project.IssueTypes)
+	if err := r.mapTypes(ctx, project.IssueTypes); err != nil {
+		return err
+	}
+	r.s.schemaChanged(ctx, r.imp.ProjectID)
+	return r.loadFields(ctx, fields)
 }
 
 func (r *run) mapStatuses(ctx context.Context, jira []atlassian.IssueTypeStatuses) error {
@@ -414,11 +430,28 @@ func (r *run) list(ctx context.Context) error {
 		}
 		next = page.Next
 	}
-	r.issues = issues
+	if err := r.s.repo.ReserveNumbers(ctx, r.imp.ID, r.imp.ProjectID); err != nil {
+		return err
+	}
+	if issues, err = r.s.repo.Items(ctx, r.imp.ID, importdom.ItemIssue); err != nil {
+		return err
+	}
+	var renumbered []string
 	for _, it := range issues {
 		if it.SourceKey != "" && it.TargetID != nil {
 			r.keys[it.SourceKey] = *it.TargetID
 		}
+		if it.Position != issueNumber(it.SourceKey) {
+			renumbered = append(renumbered, it.SourceKey)
+		}
+	}
+	r.notes.drop(importdom.NoteIssueRenumbered)
+	slices.Sort(renumbered)
+	for _, key := range renumbered {
+		r.notes.add(importdom.NoteIssueRenumbered, key, 1)
+	}
+	if r.sprints, err = r.s.repo.Sprints(ctx, r.imp.ID); err != nil {
+		return err
 	}
 	total, done, err := r.s.repo.CountIssues(ctx, r.imp.ID)
 	if err != nil {
@@ -448,9 +481,14 @@ func (r *run) importBatch(ctx context.Context, items []importdom.Item) error {
 	for i, it := range items {
 		ids[i] = it.SourceID
 	}
-	issues, _, err := r.jira.Issues(ctx, ids)
+	issues, errs, err := r.jira.Issues(ctx, ids)
 	if err != nil {
 		return err
+	}
+	failed := make(map[string]bool, len(errs))
+	for _, e := range errs {
+		failed[e.ID] = true
+		r.s.log.Warn("project import: Jira could not send an issue", "import_id", r.imp.ID, "issue_id", e.ID, "err", e.Message)
 	}
 	byID := make(map[string]*atlassian.Issue, len(issues))
 	for i := range issues {
@@ -468,7 +506,11 @@ func (r *run) importBatch(ctx context.Context, items []importdom.Item) error {
 		var data issueData
 		if iss := byID[it.SourceID]; iss == nil || it.TargetID == nil {
 			data.Missing = true
-			r.notes.add(importdom.NoteIssueUnavailable, "", 1)
+			if failed[it.SourceID] {
+				r.notes.add(importdom.NoteIssueFailed, it.SourceKey, 1)
+			} else {
+				r.notes.add(importdom.NoteIssueUnavailable, "", 1)
+			}
 		} else if data, err = r.addIssue(ctx, b, it, iss); err != nil {
 			return fmt.Errorf("import: issue %s: %w", it.SourceKey, err)
 		}
@@ -482,7 +524,13 @@ func (r *run) importBatch(ctx context.Context, items []importdom.Item) error {
 	r.progress.IssuesDone += done
 	r.progress.Comments += len(b.Comments)
 	b.Progress, b.Report = r.progress, r.report()
-	return r.s.repo.WriteBatch(ctx, r.imp.ID, r.imp.ProjectID, b)
+	if err := r.s.repo.WriteBatch(ctx, r.imp.ID, r.imp.ProjectID, b); err != nil {
+		return err
+	}
+	if len(b.Fields) > 0 || len(b.FieldOptions) > 0 {
+		r.s.schemaChanged(ctx, r.imp.ProjectID)
+	}
+	return nil
 }
 
 // addIssue adds an issue's task, comments and new sprint to the batch, and
@@ -497,7 +545,6 @@ func (r *run) addIssue(ctx context.Context, b *importdom.Batch, it importdom.Ite
 		Title:        strings.TrimSpace(f.Summary),
 		CustomFields: map[string]any{},
 		Tags:         append([]string(nil), f.Labels...),
-		StoryPoints:  storyPoints(iss.Raw, r.fields.storyPoints),
 		StartDate:    dateField(iss.Raw, r.fields.startDate),
 		DueDate:      datePtr(f.DueDate),
 		CreatedAt:    f.Created.Time,
@@ -505,6 +552,10 @@ func (r *run) addIssue(ctx context.Context, b *importdom.Batch, it importdom.Ite
 	}
 	if t.Title == "" {
 		t.Title = iss.Key
+	}
+	points, rounded := storyPoints(iss.Raw, r.fields.storyPoints)
+	if t.StoryPoints = points; rounded {
+		r.notes.add(importdom.NoteStoryPointsRounded, "", 1)
 	}
 	if t.CreatedAt.IsZero() {
 		t.CreatedAt = now
@@ -548,8 +599,15 @@ func (r *run) addIssue(ctx context.Context, b *importdom.Batch, it importdom.Ite
 			r.notes.add(importdom.NoteContentUnsupported, "sprint field", 1)
 		} else if cur := currentSprint(sprints); cur != nil {
 			t.SprintID = r.sprint(b, *cur)
+			if len(sprints) > 1 {
+				r.notes.add(importdom.NoteEarlierSprints, "", 1)
+			}
 		}
 	}
+	if err := r.addCustomFields(b, t, iss); err != nil {
+		return data, err
+	}
+	r.noteLeftOut(iss)
 	files, err := r.copyAttachments(ctx, b, t, f.Attachments)
 	if err != nil {
 		return data, err
@@ -734,7 +792,8 @@ func (r *run) personByID(ctx context.Context, accountID string) (person, error) 
 		return p, nil
 	}
 	u, err := r.jira.User(ctx, accountID)
-	if errors.Is(err, atlassian.ErrNotFound) {
+	if atlassian.IsMissing(err) {
+		// Deleted, or this account may not look people up.
 		u, err = atlassian.User{AccountID: accountID, DisplayName: accountID}, nil
 	}
 	if err != nil {
@@ -756,7 +815,7 @@ func (r *run) person(ctx context.Context, u atlassian.User) (person, error) {
 	if name == "" {
 		name = u.AccountID
 	}
-	p := person{name: name}
+	p, added := person{name: name}, false
 	if id, ok := r.imp.Options.People[u.AccountID]; ok {
 		p.user = &id
 	} else {
@@ -769,8 +828,11 @@ func (r *run) person(ctx context.Context, u atlassian.User) (person, error) {
 		}
 	}
 	if p.user != nil {
-		member, err := r.member(ctx, *p.user)
-		if err != nil {
+		var (
+			member *uuid.UUID
+			err    error
+		)
+		if member, added, err = r.member(ctx, *p.user); err != nil {
 			return person{}, err
 		}
 		if member == nil {
@@ -778,7 +840,7 @@ func (r *run) person(ctx context.Context, u atlassian.User) (person, error) {
 		}
 		p.member = member
 	}
-	data, err := json.Marshal(personData{UserID: p.user, Name: name})
+	data, err := json.Marshal(personData{UserID: p.user, Name: name, Added: added})
 	if err != nil {
 		return person{}, err
 	}
@@ -786,6 +848,9 @@ func (r *run) person(ctx context.Context, u atlassian.User) (person, error) {
 		Kind: importdom.ItemPerson, SourceID: u.AccountID, TargetID: p.member, SourceKey: name, Done: true, Data: data,
 	}}); err != nil {
 		return person{}, err
+	}
+	if added {
+		r.progress.Members++
 	}
 	if p.member == nil {
 		r.unmatched = append(r.unmatched, importdom.Person{AccountID: u.AccountID, Name: name})
@@ -796,18 +861,18 @@ func (r *run) person(ctx context.Context, u atlassian.User) (person, error) {
 
 // member returns the user's membership of the project, adding them as an
 // editor when they are not a member yet. It returns nil for an account that
-// cannot be a member, such as an agent's.
-func (r *run) member(ctx context.Context, userID uuid.UUID) (*uuid.UUID, error) {
+// cannot be a member, such as an agent's. added is whether they were added.
+func (r *run) member(ctx context.Context, userID uuid.UUID) (id *uuid.UUID, added bool, err error) {
 	m, err := r.s.finder.FindMember(ctx, r.imp.ProjectID, userID)
 	if err == nil {
-		return &m.ID, nil
+		return &m.ID, false, nil
 	}
 	if !errors.Is(err, projectdom.ErrMemberNotFound) {
-		return nil, err
+		return nil, false, err
 	}
 	if r.memberRole == uuid.Nil {
 		if r.memberRole, err = r.s.repo.ProjectRoleID(ctx, r.imp.ProjectID, MemberRole); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	m, err = r.s.members.AddMember(ctx, r.imp.ProjectID, projectdom.AddMemberInput{
@@ -815,17 +880,16 @@ func (r *run) member(ctx context.Context, userID uuid.UUID) (*uuid.UUID, error) 
 	})
 	switch {
 	case err == nil:
-		r.progress.Members++
-		return &m.ID, nil
+		return &m.ID, true, nil
 	case errors.Is(err, projectdom.ErrMemberAlreadyAdded):
 		if m, err = r.s.finder.FindMember(ctx, r.imp.ProjectID, userID); err != nil {
-			return nil, err
+			return nil, false, err
 		}
-		return &m.ID, nil
+		return &m.ID, false, nil
 	case errors.Is(err, projectdom.ErrAgentNotInvitable):
-		return nil, nil
+		return nil, false, nil
 	}
-	return nil, err
+	return nil, false, err
 }
 
 // relations sets parents and writes links once every issue is in. It reads

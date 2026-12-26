@@ -27,6 +27,8 @@ const (
 	// ItemPerson maps a source account to a project member; TargetID is
 	// nil for a person with no matching user.
 	ItemPerson ItemKind = "person"
+	// ItemField maps a source field to the custom field made for it.
+	ItemField ItemKind = "field"
 )
 
 // Item maps one thing read from the source to what was written for it.
@@ -71,8 +73,13 @@ type Batch struct {
 	// Sprints are new sprints, each with the item that maps it.
 	Sprints     []*sprintdom.Sprint
 	SprintItems []Item
-	Tasks       []*taskdom.Task
-	Comments    []Comment
+	// Fields are new custom fields, each with the item that maps it, and
+	// FieldOptions are options to add to fields written before, by id.
+	Fields       []*taskdom.CustomFieldDefinition
+	FieldItems   []Item
+	FieldOptions map[uuid.UUID][]taskdom.CustomFieldOption
+	Tasks        []*taskdom.Task
+	Comments     []Comment
 	// Attachments are written after the tasks they belong to.
 	Attachments []Attachment
 	// Issues are the batch's issue items, done, with what PhaseRelations
@@ -145,9 +152,13 @@ type Repository interface {
 	SetParents(ctx context.Context, projectID uuid.UUID, parents map[uuid.UUID]uuid.UUID) error
 	// WriteLinks writes task links.
 	WriteLinks(ctx context.Context, links []Link) error
-	// RaiseTaskCounter makes sure new tasks are numbered after every
-	// imported one.
-	RaiseTaskCounter(ctx context.Context, projectID uuid.UUID) error
+	// ReserveNumbers makes sure new tasks are numbered after every listed
+	// issue. An issue not done yet whose number is already another task's
+	// gets a new one, as its Position.
+	ReserveNumbers(ctx context.Context, importID, projectID uuid.UUID) error
+	// Sprints returns the sprints written so far that still exist, keyed by
+	// source id.
+	Sprints(ctx context.Context, importID uuid.UUID) (map[string]uuid.UUID, error)
 	// ProjectRoleID returns the id of the project's role with the name.
 	ProjectRoleID(ctx context.Context, projectID uuid.UUID, name string) (uuid.UUID, error)
 }

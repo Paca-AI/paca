@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -147,6 +148,13 @@ func TestProjectImportRepository_PG(t *testing.T) {
 		Bucket: "bucket", FileName: "a.png", ContentType: "image/png", Size: 42, AddedBy: &user, CreatedAt: created,
 	}
 	batch.Attachments = []importdom.Attachment{attachment}
+	severity := &taskdom.CustomFieldDefinition{
+		ID: uuid.New(), FieldKey: "severity", DisplayName: "Severity", FieldType: taskdom.FieldTypeSelect,
+		Options: []taskdom.CustomFieldOption{{Value: "High"}}, Rows: taskdom.DefaultLongTextRows, CreatedAt: now, UpdatedAt: now,
+	}
+	batch.Fields = []*taskdom.CustomFieldDefinition{severity}
+	batch.FieldItems = []importdom.Item{{Kind: importdom.ItemField, SourceID: "cf_7", TargetID: &severity.ID, SourceKey: "Severity", Done: true}}
+	batch.Tasks[1].CustomFields = map[string]any{"severity": "High"}
 	if err := repo.WriteBatch(ctx, imp.ID, project, batch); err != nil {
 		t.Fatalf("WriteBatch: %v", err)
 	}
@@ -203,6 +211,40 @@ func TestProjectImportRepository_PG(t *testing.T) {
 		t.Fatalf("%d tasks after a rerun, %v", tasks, err)
 	}
 
+	// The custom field, written once, gets the options a later batch adds,
+	// next to one added by hand and without repeating any.
+	taskRepo := NewTaskRepository(db)
+	byHand, red := *severity, "#ff0000"
+	byHand.Options = append(slices.Clone(severity.Options), taskdom.CustomFieldOption{Value: "Medium", Color: &red})
+	if err := taskRepo.UpdateCustomFieldDefinition(ctx, &byHand); err != nil {
+		t.Fatal(err)
+	}
+	more := &importdom.Batch{Progress: batch.Progress, Report: batch.Report, FieldOptions: map[uuid.UUID][]taskdom.CustomFieldOption{
+		severity.ID: {{Value: "Medium"}, {Value: "Low"}},
+	}}
+	for range 2 {
+		if err := repo.WriteBatch(ctx, imp.ID, project, more); err != nil {
+			t.Fatalf("WriteBatch with options: %v", err)
+		}
+	}
+	defs, err := taskRepo.ListCustomFieldDefinitions(ctx, project)
+	if err != nil || len(defs) != 1 {
+		t.Fatalf("custom fields = %+v, %v", defs, err)
+	}
+	wantOptions := []taskdom.CustomFieldOption{{Value: "High"}, {Value: "Medium", Color: &red}, {Value: "Low"}}
+	if d := defs[0]; d.ID != severity.ID || d.FieldKey != "severity" || d.DisplayName != "Severity" ||
+		d.FieldType != taskdom.FieldTypeSelect || !reflect.DeepEqual(d.Options, wantOptions) {
+		t.Errorf("custom field = %+v", d)
+	}
+	fieldItems, err := repo.Items(ctx, imp.ID, importdom.ItemField)
+	if err != nil || len(fieldItems) != 1 || *fieldItems["cf_7"].TargetID != severity.ID {
+		t.Errorf("field items = %+v, %v", fieldItems, err)
+	}
+	story, err := taskRepo.FindTaskByID(ctx, ids[1])
+	if err != nil || story.CustomFields["severity"] != "High" {
+		t.Errorf("story custom fields = %+v, %v", story, err)
+	}
+
 	// The attachment, written once, reads back as an uploaded one and is in
 	// the task's folder of the file manager.
 	atts, _, _, err := NewAttachmentRepository(db).ListTaskAttachments(ctx, ids[1], nil, 10)
@@ -241,17 +283,60 @@ func TestProjectImportRepository_PG(t *testing.T) {
 		t.Fatalf("%d links, %v", links, err)
 	}
 
-	// Counter, then a new task numbered after the import.
+	// Numbers: a task made here took OPS-3's, so that issue gets a new one,
+	// and new tasks are numbered after it. Running it again changes nothing.
+	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1, $2, 3, 'Made here')`, uuid.New(), project)
 	pgExec(t, db, `INSERT INTO task_counters (project_id, last_value) VALUES ($1, 1)`, project)
 	for range 2 {
-		if err := repo.RaiseTaskCounter(ctx, project); err != nil {
+		if err := repo.ReserveNumbers(ctx, imp.ID, project); err != nil {
 			t.Fatal(err)
 		}
 	}
-	var counter int64
-	if err := db.GetContext(ctx, &counter, `SELECT last_value FROM task_counters WHERE project_id = $1`, project); err != nil || counter != 2 {
-		t.Fatalf("counter = %d, %v", counter, err)
+	numbers := func(want map[string]int64, wantCounter int64) {
+		t.Helper()
+		items, err := repo.Items(ctx, imp.ID, importdom.ItemIssue)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for id, n := range want {
+			if items[id].Position != n {
+				t.Errorf("issue %s has number %d, want %d", id, items[id].Position, n)
+			}
+		}
+		var counter int64
+		if err := db.GetContext(ctx, &counter, `SELECT last_value FROM task_counters WHERE project_id = $1`, project); err != nil || counter != wantCounter {
+			t.Errorf("counter = %d, %v, want %d", counter, err, wantCounter)
+		}
 	}
+	numbers(map[string]int64{"101": 1, "102": 2, "103": 4}, 4)
+	// OPS-4 comes up in Jira later: its number is OPS-3's by now.
+	ops4 := uuid.New()
+	if err := repo.PutItems(ctx, imp.ID, []importdom.Item{{Kind: importdom.ItemIssue, SourceID: "104", SourceKey: "OPS-4", TargetID: &ops4, Position: 4}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.ReserveNumbers(ctx, imp.ID, project); err != nil {
+		t.Fatal(err)
+	}
+	numbers(map[string]int64{"103": 4, "104": 5}, 5)
+
+	// Sprints, until one is deleted.
+	if got, err := repo.Sprints(ctx, imp.ID); err != nil || len(got) != 1 || got["2"] != sprint.ID {
+		t.Errorf("Sprints = %v, %v", got, err)
+	}
+	pgExec(t, db, `DELETE FROM sprints WHERE id = $1`, sprint.ID)
+	if got, err := repo.Sprints(ctx, imp.ID); err != nil || len(got) != 0 {
+		t.Errorf("Sprints after deleting it = %v, %v", got, err)
+	}
+
+	// A service account can run an import too.
+	service := uuid.New()
+	pgExec(t, db, `INSERT INTO accounts (id, kind, name) VALUES ($1, 'service_account', 'CI')`, service)
+	byService := *imp
+	byService.ID, byService.RequestedBy = uuid.New(), &service
+	if err := repo.Create(ctx, &byService, "sealed"); err != nil {
+		t.Errorf("Create by a service account: %v", err)
+	}
+	pgExec(t, db, `DELETE FROM project_imports WHERE id = $1`, byService.ID)
 
 	if err := repo.MarkCompleted(ctx, imp.ID, importdom.Progress{IssuesDone: 3}, importdom.Report{}); err != nil {
 		t.Fatal(err)

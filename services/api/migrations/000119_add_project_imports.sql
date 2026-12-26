@@ -9,7 +9,7 @@
 CREATE TABLE IF NOT EXISTS project_imports (
     id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     project_id    UUID        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-    requested_by  UUID        REFERENCES users(id) ON DELETE SET NULL,
+    requested_by  UUID        REFERENCES accounts(id) ON DELETE SET NULL,
     source        TEXT        NOT NULL CHECK (source IN ('jira')),
     -- The source's address and the project read from it, e.g.
     -- acme.atlassian.net and OPS.
@@ -38,7 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_project_imports_active
 
 CREATE TABLE IF NOT EXISTS project_import_items (
     import_id  UUID    NOT NULL REFERENCES project_imports(id) ON DELETE CASCADE,
-    -- What the row maps: issue, sprint, status, type or person.
+    -- What the row maps: issue, sprint, status, type, person or field.
     kind       TEXT    NOT NULL,
     source_id  TEXT    NOT NULL,
     -- What it was written as. NULL when nothing was, such as a person with

@@ -95,11 +95,14 @@ func TestCurrentSprint(t *testing.T) {
 
 func TestStoryPoints(t *testing.T) {
 	raw := map[string]json.RawMessage{"a": json.RawMessage(`null`), "b": json.RawMessage(`2.5`), "c": json.RawMessage(`-1`)}
-	if p := storyPoints(raw, []string{"a", "c", "b"}); p == nil || *p != 3 {
-		t.Errorf("points = %v, want 3", p)
+	if p, rounded := storyPoints(raw, []string{"a", "c", "b"}); p == nil || *p != 3 || !rounded {
+		t.Errorf("points = %v, rounded %v, want 3, rounded", p, rounded)
 	}
-	if p := storyPoints(raw, []string{"a", "missing"}); p != nil {
+	if p, _ := storyPoints(raw, []string{"a", "missing"}); p != nil {
 		t.Errorf("points = %v, want none", *p)
+	}
+	if p, rounded := storyPoints(map[string]json.RawMessage{"a": json.RawMessage(`5.0`)}, []string{"a"}); p == nil || *p != 5 || rounded {
+		t.Errorf("points = %v, rounded %v, want 5, not rounded", p, rounded)
 	}
 }
 

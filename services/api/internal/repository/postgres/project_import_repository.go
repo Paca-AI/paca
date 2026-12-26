@@ -408,7 +408,12 @@ func (r *ProjectImportRepository) WriteBatch(ctx context.Context, importID, proj
 			` ON CONFLICT (id) DO NOTHING`, sprints); err != nil {
 			return fmt.Errorf("project import repo: sprints: %w", err)
 		}
-		if err := putItems(ctx, tx, importID, b.SprintItems, ` ON CONFLICT (import_id, kind, source_id) DO NOTHING`); err != nil {
+		if err := putItems(ctx, tx, importID, b.SprintItems, ` ON CONFLICT (import_id, kind, source_id) DO UPDATE
+			SET target_id = EXCLUDED.target_id`); err != nil {
+			return err
+		}
+
+		if err := writeFields(ctx, tx, importID, projectID, b); err != nil {
 			return err
 		}
 
@@ -492,6 +497,51 @@ func (r *ProjectImportRepository) WriteBatch(ctx context.Context, importID, proj
 	})
 }
 
+// writeFields writes a batch's custom fields, and the options it adds to
+// fields written before.
+func writeFields(ctx context.Context, tx *sqlx.Tx, importID, projectID uuid.UUID, b *importdom.Batch) error {
+	fields := make([][]any, 0, len(b.Fields))
+	for _, f := range b.Fields {
+		opts, err := marshalOptions(f.Options)
+		if err != nil {
+			return err
+		}
+		fields = append(fields, []any{f.ID.String(), projectID.String(), f.FieldKey, f.DisplayName, string(f.FieldType),
+			opts, f.IsRequired, f.UseInSearch, f.Rows, f.CreatedAt, f.UpdatedAt})
+	}
+	if err := insertRows(ctx, tx, `INSERT INTO custom_field_definitions
+		(id, project_id, field_key, display_name, field_type, options, is_required, use_in_search, rows, created_at, updated_at) VALUES `,
+		` ON CONFLICT (id) DO NOTHING`, fields); err != nil {
+		return fmt.Errorf("project import repo: custom fields: %w", err)
+	}
+	// A field deleted during the import is made again: its item then names
+	// the new one.
+	if err := putItems(ctx, tx, importID, b.FieldItems, ` ON CONFLICT (import_id, kind, source_id) DO UPDATE
+		SET target_id = EXCLUDED.target_id`); err != nil {
+		return err
+	}
+	for id, options := range b.FieldOptions {
+		opts, err := marshalOptions(options)
+		if err != nil {
+			return err
+		}
+		// Added to what is there now, which someone may have edited since.
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE custom_field_definitions d
+			   SET options = COALESCE(d.options, '[]'::jsonb) || (
+			           SELECT COALESCE(jsonb_agg(o ORDER BY ord), '[]'::jsonb)
+			             FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS n(o, ord)
+			            WHERE NOT EXISTS (
+			                SELECT 1 FROM jsonb_array_elements(COALESCE(d.options, '[]'::jsonb)) AS e
+			                 WHERE e->>'value' = o->>'value')),
+			       updated_at = now()
+			 WHERE d.id = $1 AND d.project_id = $2`, id.String(), projectID.String(), string(opts)); err != nil {
+			return fmt.Errorf("project import repo: custom field options: %w", err)
+		}
+	}
+	return nil
+}
+
 // relationChunk bounds how many rows one relation statement writes.
 const relationChunk = 1000
 
@@ -538,16 +588,61 @@ func (r *ProjectImportRepository) WriteLinks(ctx context.Context, links []import
 	})
 }
 
-// RaiseTaskCounter implements importdom.Repository.
-func (r *ProjectImportRepository) RaiseTaskCounter(ctx context.Context, projectID uuid.UUID) error {
-	if _, err := r.db.ExecContext(ctx, `
-		INSERT INTO task_counters (project_id, last_value)
-		SELECT $1, COALESCE(MAX(task_number), 0) FROM tasks WHERE project_id = $1
-		ON CONFLICT (project_id) DO UPDATE
-		  SET last_value = GREATEST(task_counters.last_value, EXCLUDED.last_value)`, projectID.String()); err != nil {
-		return fmt.Errorf("project import repo: raise task counter: %w", err)
+// ReserveNumbers implements importdom.Repository.
+func (r *ProjectImportRepository) ReserveNumbers(ctx context.Context, importID, projectID uuid.UUID) error {
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// This locks the counter, which creating a task does too: from here
+		// on, every task with a number up to the last issue's is visible.
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO task_counters (project_id, last_value)
+			SELECT $1, GREATEST(
+			    (SELECT COALESCE(MAX(task_number), 0) FROM tasks WHERE project_id = $1),
+			    (SELECT COALESCE(MAX(position), 0) FROM project_import_items WHERE import_id = $2 AND kind = 'issue'))
+			ON CONFLICT (project_id) DO UPDATE
+			  SET last_value = GREATEST(task_counters.last_value, EXCLUDED.last_value)`, projectID.String(), importID.String()); err != nil {
+			return fmt.Errorf("project import repo: raise task counter: %w", err)
+		}
+		// The second EXISTS is for an issue that was given the number of
+		// one created in Jira later.
+		if _, err := tx.ExecContext(ctx, `
+			WITH taken AS (
+			    SELECT i.source_id, ROW_NUMBER() OVER (ORDER BY i.position, i.source_id) AS n
+			      FROM project_import_items i
+			     WHERE i.import_id = $2 AND i.kind = 'issue' AND NOT i.done
+			       AND (EXISTS (SELECT 1 FROM tasks t
+			                     WHERE t.project_id = $1 AND t.task_number = i.position AND t.id IS DISTINCT FROM i.target_id)
+			         OR EXISTS (SELECT 1 FROM project_import_items o
+			                     WHERE o.import_id = $2 AND o.kind = 'issue' AND NOT o.done
+			                       AND o.position = i.position AND o.source_id < i.source_id))
+			), moved AS (
+			    UPDATE project_import_items i SET position = c.last_value + taken.n
+			      FROM taken, task_counters c
+			     WHERE i.import_id = $2 AND i.kind = 'issue' AND i.source_id = taken.source_id AND c.project_id = $1
+			)
+			UPDATE task_counters SET last_value = last_value + (SELECT COUNT(*) FROM taken)
+			 WHERE project_id = $1`, projectID.String(), importID.String()); err != nil {
+			return fmt.Errorf("project import repo: renumber issues: %w", err)
+		}
+		return nil
+	})
+}
+
+// Sprints implements importdom.Repository.
+func (r *ProjectImportRepository) Sprints(ctx context.Context, importID uuid.UUID) (map[string]uuid.UUID, error) {
+	var recs []struct {
+		SourceID string    `db:"source_id"`
+		ID       uuid.UUID `db:"id"`
 	}
-	return nil
+	if err := r.db.SelectContext(ctx, &recs, `
+		SELECT i.source_id, s.id FROM project_import_items i JOIN sprints s ON s.id = i.target_id
+		 WHERE i.import_id = $1 AND i.kind = 'sprint'`, importID.String()); err != nil {
+		return nil, fmt.Errorf("project import repo: sprints: %w", err)
+	}
+	out := make(map[string]uuid.UUID, len(recs))
+	for _, rec := range recs {
+		out[rec.SourceID] = rec.ID
+	}
+	return out, nil
 }
 
 // ProjectRoleID implements importdom.Repository.

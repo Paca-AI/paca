@@ -83,6 +83,14 @@ type userFinder interface {
 type schemaReader interface {
 	ListTaskStatuses(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskStatus, error)
 	ListTaskTypes(ctx context.Context, projectID uuid.UUID) ([]*taskdom.TaskType, error)
+	ListCustomFieldDefinitions(ctx context.Context, projectID uuid.UUID) ([]*taskdom.CustomFieldDefinition, error)
+}
+
+// schemaCache holds copies of projects' statuses, types and custom fields.
+type schemaCache interface {
+	// ForgetSchema drops the project's copies, after the import wrote
+	// around them.
+	ForgetSchema(ctx context.Context, projectID uuid.UUID)
 }
 
 // ErrClaim wraps a failure to claim an import (the database was
@@ -107,6 +115,7 @@ type Service struct {
 	dial      dialJira
 	files     fileStore
 	bucket    string
+	cache     schemaCache
 	now       func() time.Time
 	// heartbeatEvery is how often a run records that it is alive.
 	heartbeatEvery time.Duration
@@ -141,6 +150,20 @@ func New(
 func (s *Service) WithFiles(store fileStore, bucket string) *Service {
 	s.files, s.bucket = store, bucket
 	return s
+}
+
+// WithSchemaCache names the cache to clear when an import adds to a
+// project's statuses, types or custom fields.
+func (s *Service) WithSchemaCache(c schemaCache) *Service {
+	s.cache = c
+	return s
+}
+
+// schemaChanged clears the cached schema of a project.
+func (s *Service) schemaChanged(ctx context.Context, projectID uuid.UUID) {
+	if s.cache != nil {
+		s.cache.ForgetSchema(ctx, projectID)
+	}
 }
 
 // PreviewJira implements importdom.Service.

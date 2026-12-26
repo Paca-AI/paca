@@ -38,6 +38,7 @@ type fakeStore struct {
 	projects map[uuid.UUID]*projectdom.Project
 	statuses []*taskdom.TaskStatus
 	types    []*taskdom.TaskType
+	fields   []*taskdom.CustomFieldDefinition
 	tasks    map[uuid.UUID]*taskdom.Task
 	comments []importdom.Comment
 	sprints  map[uuid.UUID]*sprintdom.Sprint
@@ -48,6 +49,7 @@ type fakeStore struct {
 	agents   map[uuid.UUID]bool
 
 	batches     int
+	forgotten   int
 	attachments map[uuid.UUID]importdom.Attachment
 	// failBatch makes WriteBatch fail on the batch with this number (from 1).
 	failBatch int
@@ -299,7 +301,20 @@ func (f *fakeStore) WriteBatch(_ context.Context, importID, projectID uuid.UUID,
 			f.sprints[s.ID] = c
 		}
 	}
-	f.putItemsLocked(importID, b.SprintItems, false)
+	f.putItemsLocked(importID, b.SprintItems, true)
+	for _, d := range b.Fields {
+		c := clone(d)
+		c.Options = slices.Clone(d.Options)
+		f.fields = append(f.fields, c)
+	}
+	f.putItemsLocked(importID, b.FieldItems, true)
+	for id, opts := range b.FieldOptions {
+		for _, d := range f.fields {
+			if d.ID == id {
+				d.Options = append(d.Options, opts...)
+			}
+		}
+	}
 	for _, t := range b.Tasks {
 		if _, ok := f.tasks[t.ID]; ok {
 			continue
@@ -343,15 +358,43 @@ func (f *fakeStore) WriteLinks(_ context.Context, links []importdom.Link) error 
 	return nil
 }
 
-func (f *fakeStore) RaiseTaskCounter(_ context.Context, projectID uuid.UUID) error {
+func (f *fakeStore) ReserveNumbers(_ context.Context, importID, projectID uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	last := f.counter[projectID]
+	taken := map[int64]uuid.UUID{}
 	for _, t := range f.tasks {
 		if t.ProjectID == projectID {
-			f.counter[projectID] = max(f.counter[projectID], t.TaskNumber)
+			last, taken[t.TaskNumber] = max(last, t.TaskNumber), t.ID
 		}
 	}
+	issues := f.items[importID][importdom.ItemIssue]
+	for _, it := range issues {
+		last = max(last, it.Position)
+	}
+	for _, id := range slices.Sorted(maps.Keys(issues)) {
+		it := issues[id]
+		if other, ok := taken[it.Position]; ok && !it.Done && other != *it.TargetID {
+			last++
+			it.Position = last
+			issues[id] = it
+		}
+		taken[it.Position] = *it.TargetID
+	}
+	f.counter[projectID] = last
 	return nil
+}
+
+func (f *fakeStore) Sprints(_ context.Context, importID uuid.UUID) (map[string]uuid.UUID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := map[string]uuid.UUID{}
+	for id, it := range f.items[importID][importdom.ItemSprint] {
+		if _, ok := f.sprints[*it.TargetID]; ok {
+			out[id] = *it.TargetID
+		}
+	}
+	return out, nil
 }
 
 var editorRole = uuid.MustParse("00000000-0000-0000-0000-0000000000ed")
@@ -490,6 +533,21 @@ func (f *fakeStore) ListTaskTypes(_ context.Context, projectID uuid.UUID) ([]*ta
 	return out, nil
 }
 
+func (f *fakeStore) ListCustomFieldDefinitions(_ context.Context, projectID uuid.UUID) ([]*taskdom.CustomFieldDefinition, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*taskdom.CustomFieldDefinition
+	for _, d := range f.fields {
+		if d.ProjectID == projectID {
+			out = append(out, clone(d))
+		}
+	}
+	return out, nil
+}
+
+// ForgetSchema counts how often the cached schema was cleared.
+func (f *fakeStore) ForgetSchema(context.Context, uuid.UUID) { f.forgotten++ }
+
 // userService splits the user lookups off the store, whose FindByID is the
 // import's.
 type userService struct{ *fakeStore }
@@ -536,6 +594,8 @@ type fakeJira struct {
 	people    []atlassian.User
 	peopleErr error
 	gone      map[string]bool // issues listed but deleted before they are read
+	broken    map[string]bool // issues Jira keeps failing on
+	userErr   error           // what looking a person up fails with
 	pageSize  int
 	fetches   int
 	failFetch int // the Issues call (from 1) that fails
@@ -621,15 +681,22 @@ func (c *jiraConn) Issues(ctx context.Context, ids []string) ([]atlassian.Issue,
 		return nil, nil, fmt.Errorf("asked for %d issues at once", len(ids))
 	}
 	// Like Jira, leave out the ones that are gone without an error.
-	var out []atlassian.Issue
+	var (
+		out    []atlassian.Issue
+		failed []atlassian.IssueError
+	)
 	for _, id := range ids {
+		if c.j.broken[id] {
+			failed = append(failed, atlassian.IssueError{ID: id, Message: "too large"})
+			continue
+		}
 		for _, iss := range c.j.issues {
 			if iss.ID == id && !c.j.gone[id] {
 				out = append(out, iss)
 			}
 		}
 	}
-	return out, nil, nil
+	return out, failed, nil
 }
 
 func (c *jiraConn) Comments(_ context.Context, issueID string) ([]atlassian.Comment, error) {
@@ -637,6 +704,9 @@ func (c *jiraConn) Comments(_ context.Context, issueID string) ([]atlassian.Comm
 }
 
 func (c *jiraConn) User(_ context.Context, accountID string) (atlassian.User, error) {
+	if c.j.userErr != nil {
+		return atlassian.User{}, c.j.userErr
+	}
 	u, ok := c.j.users[accountID]
 	if !ok {
 		return atlassian.User{}, &atlassian.Error{Status: 404}
@@ -713,6 +783,7 @@ func newHarness() *harness {
 	svc := New(store, projectsFake{store}, store, store, userService{store}, store, enc, pub,
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
 	svc.dial = jira.dial
+	svc.WithSchemaCache(store)
 	h := &harness{store: store, jira: jira, pub: pub, svc: svc}
 	h.admin = store.addUser("Admin", "admin@example.com")
 	return h

@@ -342,6 +342,8 @@ func TestImportJira(t *testing.T) {
 		"parent_outside_project/":      1,
 		"epic_parent_dropped/":         1,
 		"content_unresolved/mention":   1,
+		"earlier_sprints/":             1,
+		"story_points_rounded/":        1,
 	} {
 		if notes[key] != want {
 			t.Errorf("note %s = %d, want %d (all: %v)", key, notes[key], want, notes)

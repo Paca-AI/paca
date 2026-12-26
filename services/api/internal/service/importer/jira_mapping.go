@@ -223,16 +223,16 @@ func findFields(fields []atlassian.Field) fieldIDs {
 
 // storyPoints reads the first story point field with a value. Paca keeps
 // whole points, so a fraction is rounded.
-func storyPoints(raw map[string]json.RawMessage, ids []string) *int {
+func storyPoints(raw map[string]json.RawMessage, ids []string) (points *int, rounded bool) {
 	for _, id := range ids {
 		var v *float64
 		if json.Unmarshal(raw[id], &v) != nil || v == nil || *v < 0 || *v > math.MaxInt32 {
 			continue
 		}
 		n := int(math.Round(*v))
-		return &n
+		return &n, float64(n) != *v
 	}
-	return nil
+	return nil, false
 }
 
 // dateField reads a date field.
