@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 1
 
@@ -33,10 +33,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          # File names come from the pull request, so the delimiter is random: a
+          # file named like a fixed one would end the value early and let the
+          # names after it set other variables.
+          delimiter="END_OF_FILES_$(openssl rand -hex 16)"
           {
-            echo 'CHANGED_FILES<<END_OF_FILES'
+            echo "CHANGED_FILES<<$delimiter"
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename'
-            echo 'END_OF_FILES'
+            echo "$delimiter"
           } >> "$GITHUB_ENV"
 
       - name: Check the description
