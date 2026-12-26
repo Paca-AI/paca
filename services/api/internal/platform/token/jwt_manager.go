@@ -23,8 +23,8 @@ type Manager struct {
 	lastWarn   atomic.Int64 // unix seconds of the last lookup-failure log
 }
 
-// RevocationCheck reports whether a session family has been revoked.
-type RevocationCheck func(ctx context.Context, familyID string) (bool, error)
+// RevocationCheck reports whether a user's session family has been revoked.
+type RevocationCheck func(ctx context.Context, userID, familyID string) (bool, error)
 
 // WithRevocationCheck installs the lookup IsRevoked consults. Without one no
 // family is ever considered revoked.
@@ -40,11 +40,11 @@ func (m *Manager) WithRevocationCheck(check RevocationCheck) *Manager {
 // A failing lookup counts as not revoked: a cache outage must not sign every
 // user out, and the refresh path (which does fail closed) still ends the
 // session within one access-token lifetime.
-func (m *Manager) IsRevoked(ctx context.Context, familyID string) bool {
+func (m *Manager) IsRevoked(ctx context.Context, userID, familyID string) bool {
 	if m.revoked == nil || familyID == "" {
 		return false
 	}
-	revoked, err := m.revoked(ctx, familyID)
+	revoked, err := m.revoked(ctx, userID, familyID)
 	if err != nil {
 		// During an outage every request fails; log at most once a minute.
 		now := time.Now().Unix()
