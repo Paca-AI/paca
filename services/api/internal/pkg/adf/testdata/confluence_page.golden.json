@@ -1,0 +1,492 @@
+{
+  "blocks": [
+    {
+      "type": "heading",
+      "props": {
+        "level": 1,
+        "textAlignment": "center"
+      },
+      "content": [
+        {
+          "styles": {},
+          "text": "Release runbook",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "styles": {},
+          "text": "Owner: ",
+          "type": "text"
+        },
+        {
+          "props": {
+            "id": "member-1",
+            "name": "Ana Pop"
+          },
+          "type": "teamMention"
+        },
+        {
+          "styles": {},
+          "text": " and @Dan, due 2026-01-01 ",
+          "type": "text"
+        },
+        {
+          "styles": {
+            "backgroundColor": "yellow",
+            "bold": true
+          },
+          "text": "IN REVIEW",
+          "type": "text"
+        },
+        {
+          "styles": {},
+          "text": " 🚀",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "quote",
+      "props": {
+        "backgroundColor": "yellow"
+      },
+      "content": [
+        {
+          "styles": {},
+          "text": "Freeze the ",
+          "type": "text"
+        },
+        {
+          "styles": {
+            "code": true
+          },
+          "text": "main",
+          "type": "text"
+        },
+        {
+          "styles": {},
+          "text": " branch first.",
+          "type": "text"
+        }
+      ],
+      "children": [
+        {
+          "type": "bulletListItem",
+          "content": [
+            {
+              "styles": {},
+              "text": "Announce it",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "numberedListItem",
+      "props": {
+        "start": 3
+      },
+      "content": [
+        {
+          "styles": {},
+          "text": "Build",
+          "type": "text"
+        }
+      ],
+      "children": [
+        {
+          "type": "codeBlock",
+          "props": {
+            "language": "bash"
+          },
+          "content": [
+            {
+              "styles": {},
+              "text": "make build\nmake test",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "numberedListItem",
+      "content": [
+        {
+          "styles": {},
+          "text": "Deploy",
+          "type": "text"
+        }
+      ],
+      "children": [
+        {
+          "type": "bulletListItem",
+          "content": [
+            {
+              "styles": {},
+              "text": "staging",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "checkListItem",
+      "props": {
+        "checked": true
+      },
+      "content": [
+        {
+          "styles": {},
+          "text": "Changelog",
+          "type": "text"
+        }
+      ],
+      "children": [
+        {
+          "type": "checkListItem",
+          "props": {
+            "checked": false
+          },
+          "content": [
+            {
+              "styles": {},
+              "text": "Screenshots",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletListItem",
+      "content": [
+        {
+          "styles": {
+            "bold": true
+          },
+          "text": "Decision: ",
+          "type": "text"
+        },
+        {
+          "styles": {},
+          "text": "Ship on Monday",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "content": {
+        "type": "tableContent",
+        "columnWidths": [
+          120,
+          200,
+          90
+        ],
+        "headerRows": 1,
+        "rows": [
+          {
+            "cells": [
+              {
+                "type": "tableCell",
+                "props": {
+                  "colspan": 1,
+                  "rowspan": 1
+                },
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "Step",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "props": {
+                  "backgroundColor": "blue",
+                  "colspan": 2,
+                  "rowspan": 1
+                },
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "Details",
+                    "type": "text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "type": "tableCell",
+                "props": {
+                  "colspan": 1,
+                  "rowspan": 2
+                },
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "1",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "props": {
+                  "colspan": 1,
+                  "rowspan": 1
+                },
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "Check:\n• ",
+                    "type": "text"
+                  },
+                  {
+                    "styles": {
+                      "bold": true
+                    },
+                    "text": "logs",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "props": {
+                  "colspan": 1,
+                  "rowspan": 1
+                },
+                "content": [
+                  {
+                    "styles": {},
+                    "text": "[graph.png]",
+                    "type": "text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "cells": [
+              {
+                "type": "tableCell",
+                "props": {
+                  "colspan": 1,
+                  "rowspan": 1
+                },
+                "content": []
+              },
+              {
+                "type": "tableCell",
+                "props": {
+                  "colspan": 1,
+                  "rowspan": 1
+                },
+                "content": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "image",
+      "props": {
+        "name": "graph.png",
+        "textAlignment": "center",
+        "url": "/files/1"
+      }
+    },
+    {
+      "type": "image",
+      "props": {
+        "caption": "Error rate",
+        "name": "graph.png",
+        "previewWidth": 400,
+        "textAlignment": "center",
+        "url": "/files/1"
+      }
+    },
+    {
+      "type": "file",
+      "props": {
+        "name": "spec.pdf",
+        "url": "/files/2"
+      }
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "content": [
+            {
+              "styles": {},
+              "text": "[Not imported: lost.zip]",
+              "type": "text"
+            }
+          ],
+          "href": "https://acme.atlassian.net/wiki/spaces/OPS/pages/1",
+          "type": "link"
+        }
+      ]
+    },
+    {
+      "type": "toggleListItem",
+      "content": [
+        {
+          "styles": {},
+          "text": "Rollback",
+          "type": "text"
+        }
+      ],
+      "children": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "styles": {},
+              "text": "See ",
+              "type": "text"
+            },
+            {
+              "props": {
+                "id": "task-7",
+                "title": "Fix deploy"
+              },
+              "type": "taskReference"
+            },
+            {
+              "styles": {},
+              "text": " or ",
+              "type": "text"
+            },
+            {
+              "content": [
+                {
+                  "styles": {
+                    "bold": true
+                  },
+                  "text": "the old guide\n",
+                  "type": "text"
+                }
+              ],
+              "href": "/projects/p/docs/doc-2",
+              "type": "link"
+            },
+            {
+              "styles": {},
+              "text": "then retry.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "styles": {},
+          "text": "Left",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "styles": {},
+          "text": "Right",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "content": [
+            {
+              "styles": {},
+              "text": "[Not imported: Child pages]",
+              "type": "text"
+            }
+          ],
+          "href": "https://acme.atlassian.net/wiki/spaces/OPS/pages/1",
+          "type": "link"
+        }
+      ]
+    },
+    {
+      "type": "quote",
+      "content": [
+        {
+          "styles": {
+            "italic": true,
+            "textColor": "purple"
+          },
+          "text": "Done is better than perfect.",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "kind": "unsupported",
+      "node": "extension",
+      "detail": "Table of Contents",
+      "count": 1
+    },
+    {
+      "kind": "unresolved",
+      "node": "mention",
+      "detail": "Dan",
+      "count": 1
+    },
+    {
+      "kind": "simplified",
+      "node": "decisionList",
+      "count": 1
+    },
+    {
+      "kind": "simplified",
+      "node": "tableCell",
+      "detail": "file moved below the table",
+      "count": 1
+    },
+    {
+      "kind": "unresolved",
+      "node": "media",
+      "detail": "lost.zip",
+      "count": 1
+    },
+    {
+      "kind": "simplified",
+      "node": "layoutSection",
+      "count": 1
+    },
+    {
+      "kind": "unsupported",
+      "node": "extension",
+      "detail": "Child pages",
+      "count": 1
+    }
+  ]
+}

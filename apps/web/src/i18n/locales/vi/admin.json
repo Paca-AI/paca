@@ -267,6 +267,10 @@
 				"label": "Tạo dự án",
 				"description": "Tạo dự án mới"
 			},
+			"projectsImport": {
+				"label": "Nhập dự án",
+				"description": "Tạo dự án từ các công cụ khác, chẳng hạn như Jira"
+			},
 			"projectsWrite": {
 				"label": "Sửa dự án",
 				"description": "Cập nhật thông tin dự án"

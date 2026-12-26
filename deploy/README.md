@@ -627,8 +627,15 @@ and use Docker Compose only for PostgreSQL and Valkey.
 | Static environment SSH | 2200-2299 | One port per running environment, on by default in dev — see the warning below |
 | Static environment port forwards | 2300-2399 | One port per user-added forward, on by default in dev — see the warning below |
 
-Unlike `docker-compose.prod.yml` (opt-in, empty by default), the two ranges
-above are **on by default** in dev for convenience. Docker publishes them
+The gateway, Valkey and RustFS ports accept connections from this machine only.
+The dev stack runs the Vite dev server, a Valkey without a password and default
+credentials, so it must not be reachable from the internet. A tunnel running on
+this machine still works. To open the gateway to a network you trust, for example
+to test on a phone, set `DEV_BIND_HOST=0.0.0.0`. Valkey and RustFS always stay
+on this machine.
+
+Unlike `docker-compose.prod.yml` (opt-in, empty by default), the two
+environment ranges above are **on by default** in dev for convenience. Docker publishes them
 on `0.0.0.0`, so any environment you create against this dev stack is
 reachable from your whole LAN, not just `localhost`, for as long as it's
 running — fine on a trusted network, but worth knowing. Set

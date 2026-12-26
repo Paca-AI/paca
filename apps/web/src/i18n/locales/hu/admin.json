@@ -284,6 +284,10 @@
 				"label": "Projektek létrehozása",
 				"description": "Új projektek létrehozása"
 			},
+			"projectsImport": {
+				"label": "Projektek importálása",
+				"description": "Projektek létrehozása más eszközökből, például a Jirából"
+			},
 			"projectsWrite": {
 				"label": "Projektek módosítása",
 				"description": "A projektek adatainak módosítása"

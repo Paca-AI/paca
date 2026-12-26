@@ -66,9 +66,9 @@ func TestLegacyBuiltinKeysMapOntoBuiltinActions(t *testing.T) {
 	}
 	for _, a := range iam.BuiltinActions() {
 		// Service accounts, the file manager, the Git integration, login
-		// security, initiatives, project groups and the doc lock did not exist
-		// when the legacy keys did; deleting and commenting on tasks were part of tasks.write.
-		if strings.HasPrefix(string(a), "service_accounts:") || strings.HasPrefix(string(a), "files:") || strings.HasPrefix(string(a), "git") || strings.HasPrefix(string(a), "settings.security:") || strings.HasPrefix(string(a), "initiatives:") || strings.HasPrefix(string(a), "project_groups:") || a == iam.ActionDocsLock || a == "tasks:delete" || a == "tasks:comment" {
+		// security, initiatives, project groups, the doc lock and project imports did
+		// not exist when the legacy keys did; deleting and commenting on tasks were part of tasks.write.
+		if strings.HasPrefix(string(a), "service_accounts:") || strings.HasPrefix(string(a), "files:") || strings.HasPrefix(string(a), "git") || strings.HasPrefix(string(a), "settings.security:") || strings.HasPrefix(string(a), "initiatives:") || strings.HasPrefix(string(a), "project_groups:") || a == iam.ActionDocsLock || a == iam.ActionProjectsImport || a == "tasks:delete" || a == "tasks:comment" {
 			continue
 		}
 		want = append(want, string(a))

@@ -273,7 +273,7 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "3000:80"
+      - "${DEV_BIND_HOST:-127.0.0.1}:3000:80"
     environment:
       # Must match the API's PLUGINS_STORE: "s3" makes the gateway forward
       # /plugins/*, /plugins-mcp/* and /plugins-skills/* to the API instead of

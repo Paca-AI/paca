@@ -267,6 +267,10 @@
 				"label": "プロジェクトの作成",
 				"description": "新しいプロジェクトを作成します"
 			},
+			"projectsImport": {
+				"label": "プロジェクトのインポート",
+				"description": "Jira などの他のツールからプロジェクトを作成します"
+			},
 			"projectsWrite": {
 				"label": "プロジェクトの編集",
 				"description": "プロジェクトの詳細を更新します"

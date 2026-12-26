@@ -12,6 +12,7 @@ func TestSensitiveColumns_ProjectAgentEnvironmentSecrets(t *testing.T) {
 		{"agents", "mcp_api_key_hash"},
 		{"environments", "secret_key_encrypted"},
 		{"projects", "jev_api_key_secret"},
+		{"project_imports", "credentials"},
 	} {
 		for _, sql := range []string{
 			"SELECT " + c.column + " FROM " + c.table,

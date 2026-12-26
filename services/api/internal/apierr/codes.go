@@ -648,6 +648,29 @@ const (
 	// retention window and has been (or is about to be) removed.
 	CodeProjectExportExpired Code = "PROJECT_EXPORT_EXPIRED"
 
+	// --- Project import errors -------------------------------------------------
+
+	// CodeProjectImportNotFound indicates the requested project import does not exist.
+	CodeProjectImportNotFound Code = "PROJECT_IMPORT_NOT_FOUND"
+	// CodeProjectImportNotRetryable indicates the import is not failed, or
+	// no longer has the credentials to run again.
+	CodeProjectImportNotRetryable Code = "PROJECT_IMPORT_NOT_RETRYABLE"
+	// CodeProjectImportUnavailable indicates imports cannot run on this
+	// instance: it has no encryption key to keep the source credentials with.
+	CodeProjectImportUnavailable Code = "PROJECT_IMPORT_UNAVAILABLE"
+	// CodeImportSourceInvalid indicates the source address is not one an
+	// import can read from, such as a Jira site outside atlassian.net.
+	CodeImportSourceInvalid Code = "IMPORT_SOURCE_INVALID"
+	// CodeImportSourceUnauthorized indicates the source refused the
+	// credentials, or the account may not read the project.
+	CodeImportSourceUnauthorized Code = "IMPORT_SOURCE_UNAUTHORIZED"
+	// CodeImportSourceNotFound indicates the source has no such project, or
+	// the account cannot see it.
+	CodeImportSourceNotFound Code = "IMPORT_SOURCE_NOT_FOUND"
+	// CodeImportSourceUnavailable indicates the source could not be reached
+	// or answered with an error.
+	CodeImportSourceUnavailable Code = "IMPORT_SOURCE_UNAVAILABLE"
+
 	// --- Automation errors -----------------------------------------------------
 
 	// CodeAutomationNotFound indicates the requested automation does not exist.

@@ -87,6 +87,11 @@ const StreamEnvironmentCommands = "paca.environment_commands"
 // request open while its tasks are read and serialized.
 const StreamProjectExports = "paca.project_exports"
 
+// StreamProjectImports is the Valkey Stream key importsvc.Service appends to
+// when a project import is queued — worker.ProjectImportConsumer reads it and
+// runs the import, a batch at a time.
+const StreamProjectImports = "paca.project_imports"
+
 // Event type constants used in both Pub/Sub messages and Stream entries.
 const (
 	// --- IAM events ---------------------------------------------------------
@@ -248,6 +253,11 @@ const (
 	// TopicProjectExportRequested is StreamProjectExports' event type for a
 	// queued project export, consumed by worker.ProjectExportConsumer.
 	TopicProjectExportRequested = "project.export.requested"
+
+	// --- Project import events ----------------------------------------------
+	// TopicProjectImportRequested is StreamProjectImports' event type for a
+	// queued project import, consumed by worker.ProjectImportConsumer.
+	TopicProjectImportRequested = "project.import.requested"
 
 	// --- Environment lifecycle events ---------------------------------------
 	// TopicEnvironmentCreate is StreamEnvironmentCommands' event type for a

@@ -1040,6 +1040,18 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusConflict
 	case apierr.CodeProjectExportExpired:
 		return http.StatusGone
+	case apierr.CodeProjectImportNotFound:
+		return http.StatusNotFound
+	case apierr.CodeProjectImportNotRetryable:
+		return http.StatusConflict
+	case apierr.CodeProjectImportUnavailable:
+		return http.StatusServiceUnavailable
+	case apierr.CodeImportSourceInvalid, apierr.CodeImportSourceUnauthorized, apierr.CodeImportSourceNotFound:
+		// Not 401/404: the caller is signed in and the route exists; it is
+		// the source that refused.
+		return http.StatusUnprocessableEntity
+	case apierr.CodeImportSourceUnavailable:
+		return http.StatusBadGateway
 	case apierr.CodeGitNotFound:
 		return http.StatusNotFound
 	case apierr.CodeGitAlreadyLinked, apierr.CodeGitNoIdentity, apierr.CodeGitIdentityExists, apierr.CodeGitAccessNotGranted, apierr.CodeGitRepositoryNotVisible:

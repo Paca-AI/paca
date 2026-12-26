@@ -1466,6 +1466,7 @@ var coreSensitiveFields = map[string][]string{
 	"oauth_tokens":                {"signature", "session_data", "form_data"},
 	"oidc_providers":              {"client_secret"},
 	"password_set_tokens":         {"token_hash"},
+	"project_imports":             {"credentials"},
 	"projects":                    {"jev_api_key_secret"},
 	"push_vapid_keys":             {"private_key"},
 	"user_mfa":                    {"secret_enc"},

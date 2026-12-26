@@ -104,6 +104,8 @@ type Deps struct {
 	MFA             *handler.MFAHandler
 	ProjectActivity *handler.ProjectActivityHandler
 	ProjectExport   *handler.ProjectExportHandler
+	// ProjectImport serves imports from other tools; optional.
+	ProjectImport *handler.ProjectImportHandler
 	// OAuthMetadata serves the OAuth discovery documents for remote MCP;
 	// optional: nil (OAUTH_ENABLED=false) mounts none of the OAuth routes.
 	OAuthMetadata *handler.OAuthMetadataHandler
@@ -559,6 +561,16 @@ func New(deps Deps) http.Handler {
 				// Workspace-wide search; results are scoped in the handler.
 				r.Get("/search", deps.Project.Search)
 				r.With(require.ProjectCreate()).Post("/projects", deps.Project.CreateProject)
+				// Imports from other tools. Each one creates a project without a
+				// group, so it needs projects:create on the project collection
+				// as well as projects:import.
+				if deps.ProjectImport != nil {
+					r.Route("/imports/jira", func(r chi.Router) {
+						r.Use(require.Global(iam.ActionProjectsCreate), require.Global(iam.ActionProjectsImport))
+						r.Post("/preview", deps.ProjectImport.PreviewJira)
+						r.Post("/", deps.ProjectImport.StartJira)
+					})
+				}
 				if deps.Task != nil {
 					r.With(require.TaskByKey(iam.ActionTasksRead)).Get("/tasks/by-key/{taskKey}", deps.Task.GetTaskByKey)
 				}
@@ -814,6 +826,19 @@ func New(deps Deps) http.Handler {
 					r.With(require.Project(iam.ActionProjectExport)).Get("/{exportId}", deps.ProjectExport.GetExport)
 					r.With(require.Project(iam.ActionProjectExport)).Get("/{exportId}/download", deps.ProjectExport.DownloadExport)
 				})
+
+				// Imports into the project: anyone who can read the project
+				// can follow one; retrying runs it again with the stored
+				// credentials, which takes projects:import and project write
+				// access.
+				if deps.ProjectImport != nil {
+					r.Route("/imports", func(r chi.Router) {
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/", deps.ProjectImport.ListImports)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/{importId}", deps.ProjectImport.GetImport)
+						r.With(require.Project(iam.ActionProjectsWrite), require.Global(iam.ActionProjectsImport)).
+							Post("/{importId}/retry", deps.ProjectImport.RetryImport)
+					})
+				}
 
 				// Members
 				r.Route("/members", func(r chi.Router) {

@@ -214,6 +214,8 @@ GET /api/v1/projects/{projectId}/git/repositories/{repositoryId}/issues/{number}
 GET /api/v1/projects/{projectId}/git/repositories/{repositoryId}/subjects/{kind}/{number}/comments
 GET /api/v1/projects/{projectId}/git/runs
 GET /api/v1/projects/{projectId}/git/settings
+GET /api/v1/projects/{projectId}/imports/
+GET /api/v1/projects/{projectId}/imports/{importId}
 GET /api/v1/projects/{projectId}/members/
 GET /api/v1/projects/{projectId}/members/me/permissions
 GET /api/v1/projects/{projectId}/members/{memberId}/roles
@@ -359,6 +361,8 @@ POST /api/v1/files/uploads/initiate
 POST /api/v1/git/identities/setup
 POST /api/v1/git/identities/setup/complete
 POST /api/v1/git/webhooks/{endpointKey}
+POST /api/v1/imports/jira/
+POST /api/v1/imports/jira/preview
 POST /api/v1/initiatives
 POST /api/v1/oauth/consent
 POST /api/v1/plugins/{pluginId}/*
@@ -443,6 +447,7 @@ POST /api/v1/projects/{projectId}/git/repositories/{repositoryId}/reconnect
 POST /api/v1/projects/{projectId}/git/repositories/{repositoryId}/subjects/{kind}/{number}/comments
 POST /api/v1/projects/{projectId}/git/repositories/{repositoryId}/subjects/{kind}/{number}/labels
 POST /api/v1/projects/{projectId}/git/repositories/{repositoryId}/webhook
+POST /api/v1/projects/{projectId}/imports/{importId}/retry
 POST /api/v1/projects/{projectId}/jev-config/test
 POST /api/v1/projects/{projectId}/members/
 POST /api/v1/projects/{projectId}/members/me/permissions/check

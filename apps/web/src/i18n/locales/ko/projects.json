@@ -3366,6 +3366,135 @@
 			"fallback": "{{type}}:"
 		}
 	},
+	"import": {
+		"entry": "Jira에서 가져오기",
+		"title": "Jira에서 가져오기",
+		"subtitle": "Jira Cloud 프로젝트를 이슈, 댓글, 첨부 파일, 스프린트, 링크와 함께 새 Paca 프로젝트로 가져옵니다.",
+		"backHome": "홈",
+		"back": "뒤로",
+		"noPermission": "프로젝트를 만들고 가져오려면 권한이 필요합니다. 관리자에게 요청하세요.",
+		"steps": {
+			"connect": "연결",
+			"review": "프로젝트",
+			"people": "사람"
+		},
+		"connect": {
+			"siteLabel": "Jira 사이트",
+			"sitePlaceholder": "your-site.atlassian.net",
+			"emailLabel": "Atlassian 계정 이메일",
+			"emailPlaceholder": "you@example.com",
+			"tokenLabel": "API 토큰",
+			"tokenHelp": "프로젝트를 볼 수 있는 계정의 API 토큰을 사용하세요.",
+			"tokenLink": "API 토큰 만들기",
+			"keyLabel": "Jira 프로젝트 키",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "OPS-12처럼 이슈 번호 앞에 붙는 글자입니다.",
+			"cloudOnly": "Jira Cloud만 지원합니다. 토큰은 가져오는 동안 암호화되어 보관되며 완료되면 삭제됩니다.",
+			"continue": "계속"
+		},
+		"review": {
+			"issueTypes": "이슈 유형",
+			"statuses": "상태",
+			"mapping": "Paca와 이름이 같은 상태와 유형은 그대로 사용되고, 나머지는 새 프로젝트에 추가됩니다.",
+			"nameLabel": "프로젝트 이름",
+			"prefixLabel": "작업 접두사",
+			"prefixHelp": "가져온 작업은 {{example}}처럼 Jira 번호를 그대로 유지합니다.",
+			"continue": "계속"
+		},
+		"people": {
+			"description": "Jira의 각 사람이 Paca에서 누구인지 선택하세요. 이메일 주소가 같은 사람은 자동으로 연결됩니다. 연결된 사람은 편집자로 프로젝트에 참여합니다.",
+			"chooseFor": "{{name}}의 Paca 사용자",
+			"notMatched": "연결 안 됨",
+			"searchPlaceholder": "사용자 검색",
+			"noResults": "사용자를 찾을 수 없습니다",
+			"nobody": "없음",
+			"unavailable": "Jira가 이 계정에 프로젝트 사람 목록을 보여 주지 않았습니다. 가져오는 동안에도 이메일 주소로 연결됩니다.",
+			"empty": "이 Jira 프로젝트에는 이슈를 배정받을 수 있는 사람이 없습니다.",
+			"truncated": "처음 {{count}}명만 표시됩니다. 나머지는 이메일 주소로 연결됩니다.",
+			"noPermissionToChoose": "Paca 사용자 목록을 볼 수 없어서 이메일 주소로만 연결됩니다.",
+			"summary": "{{total}}명 중 {{matched}}명 연결됨",
+			"emailHidden": "이메일 숨김",
+			"matchedByEmail": "이메일 주소로 연결됨",
+			"unmatchedHint": "연결되지 않은 사람의 이슈는 담당자 없이 남고, 그 사람의 댓글은 내 이름으로 게시됩니다.",
+			"start": "가져오기 시작"
+		},
+		"errors": {
+			"invalid": "your-site.atlassian.net 같은 Jira Cloud 주소와 이메일 주소, API 토큰을 입력하세요.",
+			"unauthorized": "Jira가 이 이메일 주소와 API 토큰을 받아들이지 않았거나, 계정이 이 프로젝트를 볼 수 없습니다.",
+			"notFound": "이 키를 가진 Jira 프로젝트가 없거나 계정이 볼 수 없습니다.",
+			"unavailable": "Jira에 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
+			"noEncryptionKey": "가져오기를 사용할 수 없습니다. 서버에 토큰을 보관할 암호화 키가 없습니다. 관리자에게 ENCRYPTION_KEY 설정을 요청하세요.",
+			"nameTaken": "이 이름의 프로젝트가 이미 있습니다.",
+			"nameInvalid": "이 프로젝트 이름은 사용할 수 없습니다.",
+			"prefixTaken": "다른 프로젝트가 이미 이 접두사를 사용하고 있습니다.",
+			"prefixInvalid": "영문 대문자나 숫자 1~10자를 사용하세요.",
+			"generic": "문제가 발생했습니다. 다시 시도하세요."
+		},
+		"progress": {
+			"title": "Jira 프로젝트 {{key}}",
+			"loadError": "가져오기를 불러올 수 없습니다.",
+			"background": "가져오기는 백그라운드에서 실행됩니다. 이 페이지를 떠났다가 나중에 다시 와도 됩니다.",
+			"failed": "가져오기가 중단되었습니다.",
+			"retry": "다시 시도",
+			"retryError": "가져오기를 다시 시도할 수 없습니다.",
+			"openProject": "프로젝트 열기",
+			"importAnother": "다른 프로젝트 가져오기",
+			"issues": "이슈 {{total}}개 중 {{done}}개",
+			"status": {
+				"pending": "대기 중",
+				"processing": "가져오는 중",
+				"completed": "완료",
+				"failed": "중단됨"
+			},
+			"phase": {
+				"schema": "상태와 유형 준비 중",
+				"listing": "이슈 목록 가져오는 중",
+				"issues": "이슈 가져오는 중",
+				"relations": "상위 이슈와 관련 이슈 연결 중",
+				"done": "마무리 중"
+			},
+			"counts": {
+				"issuesImported": "이슈",
+				"comments": "댓글",
+				"sprints": "스프린트",
+				"links": "링크",
+				"attachments": "첨부 파일",
+				"fields": "사용자 정의 필드",
+				"members": "추가된 멤버"
+			}
+		},
+		"report": {
+			"title": "보고서",
+			"empty": "검토할 항목이 없습니다.",
+			"never": "변경 기록, 웹 링크, 연결된 브랜치나 풀 리퀘스트는 가져오지 않으며 Jira에 그대로 남습니다.",
+			"unmatched": "Paca 사용자와 연결되지 않은 사람",
+			"unmatchedHint": "이들의 이슈는 담당자 없이 남고, 댓글은 가져오기를 시작한 사람의 이름으로 게시됩니다.",
+			"notes": {
+				"content_unsupported": "Paca에서 표시할 수 없어 Jira 링크로 남긴 내용",
+				"content_simplified": "더 단순한 형태로 남긴 내용",
+				"content_unresolved": "확인할 수 없었던 멘션이나 링크",
+				"restricted_comment": "제외한 제한된 댓글",
+				"issue_unavailable": "가져오는 동안 삭제되었거나 숨겨진 이슈",
+				"issue_failed": "Jira가 보내지 못해 제외한 이슈",
+				"issue_renumbered": "번호를 이미 Paca 작업이 사용 중이어서 새 번호를 받은 이슈",
+				"link_outside_project": "제외한 다른 프로젝트 이슈로의 링크",
+				"parent_outside_project": "제외한 다른 프로젝트의 상위 이슈",
+				"epic_parent_dropped": "제외한 에픽의 상위 이슈",
+				"link_type_mapped": "'관련됨'으로 가져온 링크 유형",
+				"attachments_skipped": "이 서버에 파일 저장소가 없어 제외된 첨부 파일",
+				"attachment_too_large": "5GB를 초과하여 제외된 첨부 파일",
+				"attachment_unavailable": "Jira에서 제공하지 않은 첨부 파일",
+				"field_skipped": "제외한 사용자 정의 필드 값",
+				"field_simplified": "시간이나 서식을 뺀 사용자 정의 필드 값",
+				"story_points_rounded": "정수로 반올림한 스토리 포인트",
+				"earlier_sprints": "여러 스프린트에 있어 현재 스프린트에만 남긴 이슈",
+				"security_dropped": "Jira에서 접근이 제한되었으나 이제 프로젝트 전체에 표시되는 이슈",
+				"time_tracking_skipped": "추정치와 작업 기록을 제외한 이슈",
+				"watchers_skipped": "지켜보는 사람을 제외한 이슈",
+				"votes_skipped": "투표를 제외한 이슈"
+			}
+		}
+	},
 	"membershipNotice": {
 		"title": "이 프로젝트의 구성원이 아닙니다",
 		"chat": "이 프로젝트의 에이전트와 대화하려면 프로젝트 구성원이어야 합니다. 워크스페이스 역할로 프로젝트를 볼 수는 있지만, 슈퍼 관리자의 전체 액세스를 포함한 워크스페이스 전체 역할은 구성원 자격을 주지 않습니다.",

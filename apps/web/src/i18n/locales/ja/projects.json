@@ -3366,6 +3366,135 @@
 			"fallback": "{{type}}:"
 		}
 	},
+	"import": {
+		"entry": "Jira からインポート",
+		"title": "Jira からインポート",
+		"subtitle": "Jira Cloud のプロジェクトを、課題・コメント・添付ファイル・スプリント・リンクごと新しい Paca プロジェクトに取り込みます。",
+		"backHome": "ホーム",
+		"back": "戻る",
+		"noPermission": "プロジェクトを作成・インポートする権限が必要です。管理者に依頼してください。",
+		"steps": {
+			"connect": "接続",
+			"review": "プロジェクト",
+			"people": "メンバー"
+		},
+		"connect": {
+			"siteLabel": "Jira サイト",
+			"sitePlaceholder": "your-site.atlassian.net",
+			"emailLabel": "Atlassian アカウントのメールアドレス",
+			"emailPlaceholder": "you@example.com",
+			"tokenLabel": "API トークン",
+			"tokenHelp": "プロジェクトを閲覧できるアカウントの API トークンを使用してください。",
+			"tokenLink": "API トークンを作成",
+			"keyLabel": "Jira プロジェクトキー",
+			"keyPlaceholder": "OPS",
+			"keyHelp": "OPS-12 のように、課題番号の前にある英字です。",
+			"cloudOnly": "対応しているのは Jira Cloud のみです。トークンはインポート中は暗号化して保管され、完了すると削除されます。",
+			"continue": "次へ"
+		},
+		"review": {
+			"issueTypes": "課題タイプ",
+			"statuses": "ステータス",
+			"mapping": "Paca と同じ名前のステータスとタイプはそのまま使われ、それ以外は新しいプロジェクトに追加されます。",
+			"nameLabel": "プロジェクト名",
+			"prefixLabel": "タスクのプレフィックス",
+			"prefixHelp": "インポートしたタスクは {{example}} のように Jira の番号を引き継ぎます。",
+			"continue": "次へ"
+		},
+		"people": {
+			"description": "Jira の各メンバーが Paca の誰にあたるかを選んでください。メールアドレスが同じ人は自動で対応付けられます。対応付けられた人は編集者としてプロジェクトに追加されます。",
+			"chooseFor": "{{name}} に対応する Paca ユーザー",
+			"notMatched": "未対応",
+			"searchPlaceholder": "ユーザーを検索",
+			"noResults": "ユーザーが見つかりません",
+			"nobody": "なし",
+			"unavailable": "このアカウントには Jira がプロジェクトのメンバーを表示しませんでした。インポート中もメールアドレスでの対応付けは行われます。",
+			"empty": "この Jira プロジェクトには課題を割り当てられる人がいません。",
+			"truncated": "最初の {{count}} 人のみ表示しています。それ以外の人はメールアドレスで対応付けられます。",
+			"noPermissionToChoose": "Paca のユーザー一覧を表示する権限がないため、メールアドレスでのみ対応付けます。",
+			"summary": "{{total}} 人中 {{matched}} 人を対応付け済み",
+			"emailHidden": "メールアドレス非公開",
+			"matchedByEmail": "メールアドレスで対応付け",
+			"unmatchedHint": "対応付けられていない人の課題は担当者なしになり、コメントはあなたの名前で投稿されます。",
+			"start": "インポートを開始"
+		},
+		"errors": {
+			"invalid": "your-site.atlassian.net のような Jira Cloud のアドレスと、メールアドレス、API トークンを入力してください。",
+			"unauthorized": "Jira がこのメールアドレスと API トークンを受け付けなかったか、アカウントがこのプロジェクトを閲覧できません。",
+			"notFound": "このキーの Jira プロジェクトがないか、アカウントが閲覧できません。",
+			"unavailable": "Jira に接続できませんでした。しばらくしてからもう一度お試しください。",
+			"noEncryptionKey": "インポートを利用できません。サーバーにトークンを保管するための暗号化キーがありません。管理者に ENCRYPTION_KEY の設定を依頼してください。",
+			"nameTaken": "この名前のプロジェクトはすでにあります。",
+			"nameInvalid": "このプロジェクト名は使用できません。",
+			"prefixTaken": "このプレフィックスは別のプロジェクトで使われています。",
+			"prefixInvalid": "大文字の英字または数字を 1〜10 文字で入力してください。",
+			"generic": "問題が発生しました。もう一度お試しください。"
+		},
+		"progress": {
+			"title": "Jira プロジェクト {{key}}",
+			"loadError": "インポートを読み込めませんでした。",
+			"background": "インポートはバックグラウンドで実行されます。このページを離れて、あとで戻ってきても大丈夫です。",
+			"failed": "インポートが停止しました。",
+			"retry": "再試行",
+			"retryError": "インポートを再試行できませんでした。",
+			"openProject": "プロジェクトを開く",
+			"importAnother": "別のプロジェクトをインポート",
+			"issues": "{{total}} 件中 {{done}} 件の課題",
+			"status": {
+				"pending": "待機中",
+				"processing": "インポート中",
+				"completed": "完了",
+				"failed": "停止"
+			},
+			"phase": {
+				"schema": "ステータスとタイプを準備中",
+				"listing": "課題を一覧取得中",
+				"issues": "課題をインポート中",
+				"relations": "親課題と関連課題をリンク中",
+				"done": "仕上げ中"
+			},
+			"counts": {
+				"issuesImported": "課題",
+				"comments": "コメント",
+				"sprints": "スプリント",
+				"links": "リンク",
+				"attachments": "添付ファイル",
+				"fields": "カスタムフィールド",
+				"members": "追加したメンバー"
+			}
+		},
+		"report": {
+			"title": "レポート",
+			"empty": "確認が必要な項目はありません。",
+			"never": "変更履歴、Web リンク、関連付けられたブランチやプルリクエストはインポートされず、Jira に残ります。",
+			"unmatched": "Paca ユーザーに対応付けられていない人",
+			"unmatchedHint": "その人の課題は担当者なしになり、コメントはインポートを開始した人の名前で投稿されます。",
+			"notes": {
+				"content_unsupported": "Paca で表示できない内容（Jira へのリンクとして保持）",
+				"content_simplified": "簡略化して保持した内容",
+				"content_unresolved": "解決できなかったメンションやリンク",
+				"restricted_comment": "除外した制限付きコメント",
+				"issue_unavailable": "インポート中に削除または非表示になった課題",
+				"issue_failed": "Jira が送信できず除外した課題",
+				"issue_renumbered": "番号が既存の Paca タスクと重複し、新しい番号を付けた課題",
+				"link_outside_project": "除外した他プロジェクトの課題へのリンク",
+				"parent_outside_project": "除外した他プロジェクトの親課題",
+				"epic_parent_dropped": "除外したエピックの親課題",
+				"link_type_mapped": "「関連」としてインポートしたリンクタイプ",
+				"attachments_skipped": "このサーバーにファイルストレージがないため除外した添付ファイル",
+				"attachment_too_large": "5 GB を超えるため除外した添付ファイル",
+				"attachment_unavailable": "Jira から取得できなかった添付ファイル",
+				"field_skipped": "除外したカスタムフィールドの値",
+				"field_simplified": "時刻や書式を省いたカスタムフィールドの値",
+				"story_points_rounded": "整数に丸めたストーリーポイント",
+				"earlier_sprints": "複数のスプリントに含まれ、現在のスプリントのみ残した課題",
+				"security_dropped": "Jira で閲覧が制限されていて、プロジェクト全体に表示されるようになった課題",
+				"time_tracking_skipped": "見積もりと作業ログを除外した課題",
+				"watchers_skipped": "ウォッチャーを除外した課題",
+				"votes_skipped": "投票を除外した課題"
+			}
+		}
+	},
 	"membershipNotice": {
 		"title": "このプロジェクトのメンバーではありません",
 		"chat": "このプロジェクトのエージェントとチャットするには、プロジェクトのメンバーである必要があります。ワークスペースのロールでプロジェクトを閲覧できますが、スーパー管理者のフルアクセスを含むワークスペース全体のロールでは、メンバーにはなりません。",

@@ -29,6 +29,7 @@ import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_au
 import { Route as AuthenticatedProjectGroupsGroupIdRouteImport } from './routes/_authenticated/project-groups/$groupId'
 import { Route as AuthenticatedOauthConsentRouteImport } from './routes/_authenticated/oauth/consent'
 import { Route as AuthenticatedInitiativesInitiativeIdRouteImport } from './routes/_authenticated/initiatives/$initiativeId'
+import { Route as AuthenticatedImportJiraRouteImport } from './routes/_authenticated/import/jira'
 import { Route as AuthenticatedFilesTrashRouteImport } from './routes/_authenticated/files/trash'
 import { Route as AuthenticatedFilesStarredRouteImport } from './routes/_authenticated/files/starred'
 import { Route as AuthenticatedFilesRecentRouteImport } from './routes/_authenticated/files/recent'
@@ -187,6 +188,11 @@ const AuthenticatedInitiativesInitiativeIdRoute =
     path: '/initiatives/$initiativeId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedImportJiraRoute = AuthenticatedImportJiraRouteImport.update({
+  id: '/import/jira',
+  path: '/import/jira',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedFilesTrashRoute = AuthenticatedFilesTrashRouteImport.update({
   id: '/files/trash',
   path: '/files/trash',
@@ -495,6 +501,7 @@ export interface FileRoutesByFullPath {
   '/files/recent': typeof AuthenticatedFilesRecentRoute
   '/files/starred': typeof AuthenticatedFilesStarredRoute
   '/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/import/jira': typeof AuthenticatedImportJiraRoute
   '/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/project-groups/$groupId': typeof AuthenticatedProjectGroupsGroupIdRoute
@@ -561,6 +568,7 @@ export interface FileRoutesByTo {
   '/files/recent': typeof AuthenticatedFilesRecentRoute
   '/files/starred': typeof AuthenticatedFilesStarredRoute
   '/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/import/jira': typeof AuthenticatedImportJiraRoute
   '/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/project-groups/$groupId': typeof AuthenticatedProjectGroupsGroupIdRoute
@@ -629,6 +637,7 @@ export interface FileRoutesById {
   '/_authenticated/files/recent': typeof AuthenticatedFilesRecentRoute
   '/_authenticated/files/starred': typeof AuthenticatedFilesStarredRoute
   '/_authenticated/files/trash': typeof AuthenticatedFilesTrashRoute
+  '/_authenticated/import/jira': typeof AuthenticatedImportJiraRoute
   '/_authenticated/initiatives/$initiativeId': typeof AuthenticatedInitiativesInitiativeIdRoute
   '/_authenticated/oauth/consent': typeof AuthenticatedOauthConsentRoute
   '/_authenticated/project-groups/$groupId': typeof AuthenticatedProjectGroupsGroupIdRoute
@@ -699,6 +708,7 @@ export interface FileRouteTypes {
     | '/files/recent'
     | '/files/starred'
     | '/files/trash'
+    | '/import/jira'
     | '/initiatives/$initiativeId'
     | '/oauth/consent'
     | '/project-groups/$groupId'
@@ -765,6 +775,7 @@ export interface FileRouteTypes {
     | '/files/recent'
     | '/files/starred'
     | '/files/trash'
+    | '/import/jira'
     | '/initiatives/$initiativeId'
     | '/oauth/consent'
     | '/project-groups/$groupId'
@@ -832,6 +843,7 @@ export interface FileRouteTypes {
     | '/_authenticated/files/recent'
     | '/_authenticated/files/starred'
     | '/_authenticated/files/trash'
+    | '/_authenticated/import/jira'
     | '/_authenticated/initiatives/$initiativeId'
     | '/_authenticated/oauth/consent'
     | '/_authenticated/project-groups/$groupId'
@@ -1034,6 +1046,13 @@ declare module '@tanstack/react-router' {
       path: '/initiatives/$initiativeId'
       fullPath: '/initiatives/$initiativeId'
       preLoaderRoute: typeof AuthenticatedInitiativesInitiativeIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/import/jira': {
+      id: '/_authenticated/import/jira'
+      path: '/import/jira'
+      fullPath: '/import/jira'
+      preLoaderRoute: typeof AuthenticatedImportJiraRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/files/trash': {
@@ -1520,6 +1539,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedFilesRecentRoute: typeof AuthenticatedFilesRecentRoute
   AuthenticatedFilesStarredRoute: typeof AuthenticatedFilesStarredRoute
   AuthenticatedFilesTrashRoute: typeof AuthenticatedFilesTrashRoute
+  AuthenticatedImportJiraRoute: typeof AuthenticatedImportJiraRoute
   AuthenticatedInitiativesInitiativeIdRoute: typeof AuthenticatedInitiativesInitiativeIdRoute
   AuthenticatedOauthConsentRoute: typeof AuthenticatedOauthConsentRoute
   AuthenticatedProjectGroupsGroupIdRoute: typeof AuthenticatedProjectGroupsGroupIdRoute
@@ -1550,6 +1570,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedFilesRecentRoute: AuthenticatedFilesRecentRoute,
   AuthenticatedFilesStarredRoute: AuthenticatedFilesStarredRoute,
   AuthenticatedFilesTrashRoute: AuthenticatedFilesTrashRoute,
+  AuthenticatedImportJiraRoute: AuthenticatedImportJiraRoute,
   AuthenticatedInitiativesInitiativeIdRoute:
     AuthenticatedInitiativesInitiativeIdRoute,
   AuthenticatedOauthConsentRoute: AuthenticatedOauthConsentRoute,

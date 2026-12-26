@@ -18,6 +18,7 @@ This directory is the main documentation home for Paca.
 - [guides/design-system.md](guides/design-system.md): visual language, component patterns, and interaction conventions for the web UI.
 - [guides/iam-authorization.md](guides/iam-authorization.md): start here for authorization: principals, roles, attachments, how a request is decided, the full actions/resources/conditions reference, built-in roles, guard rails, the web UI and troubleshooting.
 - [guides/roles-and-policies.md](guides/roles-and-policies.md): writing roles and policies, the Simple and Advanced editors, and worked examples (read-only, per-project developer, restricting an agent, sprint-limited access).
+- [guides/import-from-jira.md](guides/import-from-jira.md): bringing a Jira Cloud project into Paca: what you need, the steps, what comes across and what stays in Jira.
 - [guides/sso-oidc.md](guides/sso-oidc.md): letting users sign in with an OpenID Connect identity provider (Google, Entra ID, Okta, Keycloak, …).
 - [api/README.md](api/README.md): API and event contract documentation index.
 - [api/http-design.md](api/http-design.md): HTTP API paths, endpoint responsibilities, and future resource design.
