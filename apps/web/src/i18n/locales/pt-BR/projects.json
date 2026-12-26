@@ -3454,12 +3454,14 @@
 				"sprints": "Sprints",
 				"links": "Vínculos",
 				"attachments": "Anexos",
+				"fields": "Campos personalizados",
 				"members": "Membros adicionados"
 			}
 		},
 		"report": {
 			"title": "Relatório",
-			"empty": "Tudo foi importado.",
+			"empty": "Nada para revisar.",
+			"never": "Nunca são importados: histórico de alterações, links da web e branches ou pull requests vinculados. Eles continuam no Jira.",
 			"unmatched": "Não associadas a um usuário do Paca",
 			"unmatchedHint": "Os itens delas ficam sem responsável, e os comentários são publicados com o nome de quem iniciou a importação.",
 			"notes": {
@@ -3468,13 +3470,23 @@
 				"content_unresolved": "Menções ou links que não puderam ser resolvidos",
 				"restricted_comment": "Comentários restritos não importados",
 				"issue_unavailable": "Itens excluídos ou ocultados durante a importação",
+				"issue_failed": "Itens que o Jira não conseguiu enviar, não importados",
+				"issue_renumbered": "Itens com um número novo, porque uma tarefa do Paca já usava o deles",
 				"link_outside_project": "Vínculos com itens de outros projetos não importados",
 				"parent_outside_project": "Itens pai de outros projetos não importados",
 				"epic_parent_dropped": "Itens pai de épicos não importados",
 				"link_type_mapped": "Tipos de vínculo importados como \"relacionado a\"",
 				"attachments_skipped": "Anexos ignorados: este servidor não tem armazenamento de arquivos",
 				"attachment_too_large": "Anexos com mais de 5 GB ignorados",
-				"attachment_unavailable": "Anexos que o Jira não forneceu"
+				"attachment_unavailable": "Anexos que o Jira não forneceu",
+				"field_skipped": "Valores de campos personalizados não importados",
+				"field_simplified": "Valores de campos personalizados sem a hora ou a formatação",
+				"story_points_rounded": "Story points arredondados para números inteiros",
+				"earlier_sprints": "Itens em vários sprints, mantidos apenas no atual",
+				"security_dropped": "Itens restritos no Jira, agora visíveis para todo o projeto",
+				"time_tracking_skipped": "Itens cujas estimativas e trabalho registrado não foram importados",
+				"watchers_skipped": "Itens cujos observadores não foram importados",
+				"votes_skipped": "Itens cujos votos não foram importados"
 			}
 		}
 	},

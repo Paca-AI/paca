@@ -3454,12 +3454,14 @@
 				"sprints": "Sprints",
 				"links": "Liens",
 				"attachments": "Pièces jointes",
+				"fields": "Champs personnalisés",
 				"members": "Membres ajoutés"
 			}
 		},
 		"report": {
 			"title": "Rapport",
-			"empty": "Tout a été importé.",
+			"empty": "Rien à vérifier.",
+			"never": "Jamais importés : l'historique des modifications, les liens web et les branches ou pull requests associées. Ils restent dans Jira.",
 			"unmatched": "Non associées à un utilisateur Paca",
 			"unmatchedHint": "Leurs tickets restent sans responsable, et leurs commentaires sont publiés sous le nom de la personne qui a lancé l'import.",
 			"notes": {
@@ -3468,13 +3470,23 @@
 				"content_unresolved": "Mentions ou liens non résolus",
 				"restricted_comment": "Commentaires restreints non repris",
 				"issue_unavailable": "Tickets supprimés ou masqués pendant l'import",
+				"issue_failed": "Tickets que Jira n'a pas pu envoyer, non repris",
+				"issue_renumbered": "Tickets renumérotés, car une tâche Paca avait déjà leur numéro",
 				"link_outside_project": "Liens vers des tickets d'autres projets non repris",
 				"parent_outside_project": "Parents situés dans d'autres projets non repris",
 				"epic_parent_dropped": "Parents d'epics non repris",
 				"link_type_mapped": "Types de lien importés comme « lié à »",
 				"attachments_skipped": "Pièces jointes ignorées : ce serveur n'a pas de stockage de fichiers",
 				"attachment_too_large": "Pièces jointes de plus de 5 Go ignorées",
-				"attachment_unavailable": "Pièces jointes que Jira n'a pas fournies"
+				"attachment_unavailable": "Pièces jointes que Jira n'a pas fournies",
+				"field_skipped": "Valeurs de champs personnalisés non reprises",
+				"field_simplified": "Valeurs de champs personnalisés sans leur heure ou leur mise en forme",
+				"story_points_rounded": "Story points arrondis à l'entier",
+				"earlier_sprints": "Tickets présents dans plusieurs sprints, gardés uniquement dans le sprint actuel",
+				"security_dropped": "Tickets à accès restreint dans Jira, désormais visibles par tout le projet",
+				"time_tracking_skipped": "Tickets dont les estimations et le temps consigné n'ont pas été repris",
+				"watchers_skipped": "Tickets dont les observateurs n'ont pas été repris",
+				"votes_skipped": "Tickets dont les votes n'ont pas été repris"
 			}
 		}
 	},

@@ -3453,12 +3453,14 @@
 				"sprints": "Sprints",
 				"links": "Links",
 				"attachments": "Attachments",
+				"fields": "Custom fields",
 				"members": "Members added"
 			}
 		},
 		"report": {
 			"title": "Report",
-			"empty": "Everything was imported.",
+			"empty": "Nothing to review.",
+			"never": "Never imported: change history, web links, and linked branches or pull requests. They stay in Jira.",
 			"unmatched": "Not matched to a Paca user",
 			"unmatchedHint": "Their issues are unassigned, and their comments are posted under the name of whoever started the import.",
 			"notes": {
@@ -3467,13 +3469,23 @@
 				"content_unresolved": "Mentions or links that couldn't be resolved",
 				"restricted_comment": "Restricted comments left out",
 				"issue_unavailable": "Issues deleted or hidden during the import",
+				"issue_failed": "Issues Jira could not send, left out",
+				"issue_renumbered": "Issues given a new number, because a Paca task already had theirs",
 				"link_outside_project": "Links to issues in other projects left out",
 				"parent_outside_project": "Parents in other projects left out",
 				"epic_parent_dropped": "Parents of epics left out",
 				"link_type_mapped": "Link types imported as \"relates to\"",
 				"attachments_skipped": "Attachments left out: no file storage on this server",
 				"attachment_too_large": "Attachments over 5 GB left out",
-				"attachment_unavailable": "Attachments Jira would not provide"
+				"attachment_unavailable": "Attachments Jira would not provide",
+				"field_skipped": "Custom field values left out",
+				"field_simplified": "Custom field values without their time or formatting",
+				"story_points_rounded": "Story points rounded to whole numbers",
+				"earlier_sprints": "Issues in several sprints, kept only in the current one",
+				"security_dropped": "Issues restricted in Jira, now visible to the whole project",
+				"time_tracking_skipped": "Issues whose estimates and logged work were left out",
+				"watchers_skipped": "Issues whose watchers were left out",
+				"votes_skipped": "Issues whose votes were left out"
 			}
 		}
 	},

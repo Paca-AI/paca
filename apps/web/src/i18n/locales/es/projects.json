@@ -3454,12 +3454,14 @@
 				"sprints": "Sprints",
 				"links": "Vínculos",
 				"attachments": "Adjuntos",
+				"fields": "Campos personalizados",
 				"members": "Miembros añadidos"
 			}
 		},
 		"report": {
 			"title": "Informe",
-			"empty": "Se importó todo.",
+			"empty": "Nada que revisar.",
+			"never": "Nunca se importan el historial de cambios, los enlaces web ni las ramas o pull requests vinculadas. Permanecen en Jira.",
 			"unmatched": "Sin emparejar con un usuario de Paca",
 			"unmatchedHint": "Sus incidencias quedan sin asignar, y sus comentarios se publican con el nombre de quien inició la importación.",
 			"notes": {
@@ -3468,13 +3470,23 @@
 				"content_unresolved": "Menciones o enlaces que no se pudieron resolver",
 				"restricted_comment": "Comentarios restringidos omitidos",
 				"issue_unavailable": "Incidencias eliminadas u ocultas durante la importación",
+				"issue_failed": "Incidencias que Jira no pudo enviar, omitidas",
+				"issue_renumbered": "Incidencias con un número nuevo, porque una tarea de Paca ya tenía el suyo",
 				"link_outside_project": "Vínculos a incidencias de otros proyectos omitidos",
 				"parent_outside_project": "Incidencias principales de otros proyectos omitidas",
 				"epic_parent_dropped": "Incidencias principales de épicas omitidas",
 				"link_type_mapped": "Tipos de vínculo importados como «relacionada con»",
 				"attachments_skipped": "Adjuntos omitidos: este servidor no tiene almacenamiento de archivos",
 				"attachment_too_large": "Adjuntos de más de 5 GB omitidos",
-				"attachment_unavailable": "Adjuntos que Jira no proporcionó"
+				"attachment_unavailable": "Adjuntos que Jira no proporcionó",
+				"field_skipped": "Valores de campos personalizados omitidos",
+				"field_simplified": "Valores de campos personalizados sin la hora o el formato",
+				"story_points_rounded": "Puntos de historia redondeados a números enteros",
+				"earlier_sprints": "Incidencias en varios sprints, conservadas solo en el actual",
+				"security_dropped": "Incidencias restringidas en Jira, ahora visibles para todo el proyecto",
+				"time_tracking_skipped": "Incidencias cuyas estimaciones y trabajo registrado se omitieron",
+				"watchers_skipped": "Incidencias cuyos observadores se omitieron",
+				"votes_skipped": "Incidencias cuyos votos se omitieron"
 			}
 		}
 	},

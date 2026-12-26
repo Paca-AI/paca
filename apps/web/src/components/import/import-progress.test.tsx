@@ -42,6 +42,7 @@ const base: ProjectImport = {
 		sprints: 2,
 		links: 0,
 		attachments: 17,
+		fields: 4,
 		members: 3,
 	},
 	report: {},
@@ -83,6 +84,8 @@ describe("ImportProgress", () => {
 				notes: [
 					{ code: "restricted_comment", count: 2 },
 					{ code: "link_type_mapped", detail: "Cloners", count: 1 },
+					{ code: "field_skipped", detail: "SLA", count: 9 },
+					{ code: "security_dropped", detail: "Staff only", count: 5 },
 				],
 				unmatched_people: [{ account_id: "acc-cy", name: "Cy Twombly" }],
 			},
@@ -91,12 +94,33 @@ describe("ImportProgress", () => {
 		expect(await screen.findByText("Done")).toBeVisible();
 		expect(screen.getByText("Restricted comments left out")).toBeVisible();
 		expect(screen.getByText("Cloners")).toBeVisible();
+		expect(screen.getByText("Custom field values left out")).toBeVisible();
+		expect(screen.getByText("SLA")).toBeVisible();
+		// Issues that became visible to more people are listed first.
+		expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(
+			"Issues restricted in Jira, now visible to the whole projectStaff only5",
+		);
+		expect(screen.getByText(/^Never imported: change history/)).toBeVisible();
 		expect(screen.getByText("Cy Twombly")).toBeVisible();
 		// A link styled as a button.
 		expect(screen.getByText("Open project").closest("a")).toHaveAttribute(
 			"href",
 			"/projects/p-1",
 		);
+	});
+
+	it("says when there is nothing to review", async () => {
+		getProjectImport.mockResolvedValue({
+			...base,
+			status: "completed",
+			phase: "done",
+		});
+		renderProgress();
+		expect(await screen.findByText("Nothing to review.")).toBeVisible();
+		expect(screen.getByText("Custom fields").closest("div")).toHaveTextContent(
+			"4",
+		);
+		expect(screen.queryAllByRole("listitem")).toHaveLength(0);
 	});
 
 	it("retries a failed import", async () => {

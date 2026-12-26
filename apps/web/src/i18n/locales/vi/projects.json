@@ -3451,12 +3451,14 @@
 				"sprints": "Sprint",
 				"links": "Liên kết",
 				"attachments": "Tệp đính kèm",
+				"fields": "Trường tùy chỉnh",
 				"members": "Thành viên đã thêm"
 			}
 		},
 		"report": {
 			"title": "Báo cáo",
-			"empty": "Đã nhập tất cả.",
+			"empty": "Không có gì cần xem lại.",
+			"never": "Không bao giờ được nhập: lịch sử thay đổi, liên kết web và các nhánh hoặc pull request được liên kết. Chúng vẫn ở trong Jira.",
 			"unmatched": "Chưa ghép với người dùng Paca",
 			"unmatchedHint": "Issue của họ không có người phụ trách, và bình luận của họ được đăng dưới tên người đã bắt đầu việc nhập.",
 			"notes": {
@@ -3465,13 +3467,23 @@
 				"content_unresolved": "Lượt nhắc hoặc liên kết không xác định được",
 				"restricted_comment": "Bình luận bị giới hạn đã bỏ qua",
 				"issue_unavailable": "Issue bị xóa hoặc ẩn trong lúc nhập",
+				"issue_failed": "Issue mà Jira không gửi được, đã bỏ qua",
+				"issue_renumbered": "Issue được đánh số mới vì một tác vụ Paca đã dùng số của chúng",
 				"link_outside_project": "Liên kết tới issue ở dự án khác đã bỏ qua",
 				"parent_outside_project": "Issue cha ở dự án khác đã bỏ qua",
 				"epic_parent_dropped": "Issue cha của epic đã bỏ qua",
 				"link_type_mapped": "Loại liên kết được nhập thành \"liên quan đến\"",
 				"attachments_skipped": "Tệp đính kèm bị bỏ qua: máy chủ này không có nơi lưu trữ tệp",
 				"attachment_too_large": "Tệp đính kèm trên 5 GB bị bỏ qua",
-				"attachment_unavailable": "Tệp đính kèm mà Jira không cung cấp"
+				"attachment_unavailable": "Tệp đính kèm mà Jira không cung cấp",
+				"field_skipped": "Giá trị trường tùy chỉnh đã bỏ qua",
+				"field_simplified": "Giá trị trường tùy chỉnh không còn giờ hoặc định dạng",
+				"story_points_rounded": "Story point được làm tròn thành số nguyên",
+				"earlier_sprints": "Issue thuộc nhiều sprint, chỉ giữ trong sprint hiện tại",
+				"security_dropped": "Issue bị hạn chế trong Jira, nay cả dự án đều thấy",
+				"time_tracking_skipped": "Issue có ước tính và thời gian ghi nhận bị bỏ qua",
+				"watchers_skipped": "Issue có người theo dõi bị bỏ qua",
+				"votes_skipped": "Issue có lượt bình chọn bị bỏ qua"
 			}
 		}
 	},

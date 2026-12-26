@@ -183,6 +183,7 @@ function Counts({ imp }: { imp: ProjectImport }) {
 		["sprints", p.sprints],
 		["links", p.links],
 		["attachments", p.attachments ?? 0],
+		["fields", p.fields ?? 0],
 		["members", p.members],
 	] as const;
 	return (
@@ -201,7 +202,12 @@ function Counts({ imp }: { imp: ProjectImport }) {
 
 function Report({ imp }: { imp: ProjectImport }) {
 	const { t } = useTranslation("projects");
-	const notes = imp.report.notes ?? [];
+	// Who can see an issue comes before how it looks.
+	const all = imp.report.notes ?? [];
+	const notes = [
+		...all.filter((n) => n.code === "security_dropped"),
+		...all.filter((n) => n.code !== "security_dropped"),
+	];
 	const unmatched = imp.report.unmatched_people ?? [];
 
 	return (
@@ -238,6 +244,9 @@ function Report({ imp }: { imp: ProjectImport }) {
 					</div>
 				</div>
 			) : null}
+			<p className="text-xs text-muted-foreground">
+				{t("import.report.never")}
+			</p>
 		</section>
 	);
 }

@@ -71,6 +71,7 @@ export interface ProjectImportProgress {
 	sprints: number;
 	links: number;
 	attachments: number;
+	fields: number;
 	members: number;
 }
 
@@ -80,13 +81,23 @@ export type ImportNoteCode =
 	| "content_unresolved"
 	| "restricted_comment"
 	| "issue_unavailable"
+	| "issue_failed"
+	| "issue_renumbered"
 	| "link_outside_project"
 	| "parent_outside_project"
 	| "epic_parent_dropped"
 	| "link_type_mapped"
 	| "attachments_skipped"
 	| "attachment_too_large"
-	| "attachment_unavailable";
+	| "attachment_unavailable"
+	| "field_skipped"
+	| "field_simplified"
+	| "story_points_rounded"
+	| "earlier_sprints"
+	| "security_dropped"
+	| "time_tracking_skipped"
+	| "watchers_skipped"
+	| "votes_skipped";
 
 export interface ImportNote {
 	code: ImportNoteCode;

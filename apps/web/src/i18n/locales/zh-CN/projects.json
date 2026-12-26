@@ -3451,12 +3451,14 @@
 				"sprints": "冲刺",
 				"links": "链接",
 				"attachments": "附件",
+				"fields": "自定义字段",
 				"members": "新增成员"
 			}
 		},
 		"report": {
 			"title": "报告",
-			"empty": "已全部导入。",
+			"empty": "没有需要检查的内容。",
+			"never": "更改历史、网页链接以及关联的分支或拉取请求不会导入，仍保留在 Jira 中。",
 			"unmatched": "未匹配到 Paca 用户",
 			"unmatchedHint": "他们的事务没有经办人，评论会以发起导入者的名义发布。",
 			"notes": {
@@ -3465,13 +3467,23 @@
 				"content_unresolved": "无法解析的提及或链接",
 				"restricted_comment": "已跳过的受限评论",
 				"issue_unavailable": "导入期间被删除或隐藏的事务",
+				"issue_failed": "Jira 无法发送而未导入的事务",
+				"issue_renumbered": "因编号已被 Paca 任务占用而重新编号的事务",
 				"link_outside_project": "已跳过的指向其他项目事务的链接",
 				"parent_outside_project": "已跳过的其他项目中的父事务",
 				"epic_parent_dropped": "已跳过的史诗的父事务",
 				"link_type_mapped": "以“相关”导入的链接类型",
 				"attachments_skipped": "因此服务器没有文件存储而未导入的附件",
 				"attachment_too_large": "因超过 5 GB 而未导入的附件",
-				"attachment_unavailable": "Jira 未提供的附件"
+				"attachment_unavailable": "Jira 未提供的附件",
+				"field_skipped": "未导入的自定义字段值",
+				"field_simplified": "去掉了时间或格式的自定义字段值",
+				"story_points_rounded": "四舍五入为整数的故事点",
+				"earlier_sprints": "属于多个冲刺、仅保留在当前冲刺中的事务",
+				"security_dropped": "在 Jira 中受限、现在对整个项目可见的事务",
+				"time_tracking_skipped": "未导入估算和工作日志的事务",
+				"watchers_skipped": "未导入关注者的事务",
+				"votes_skipped": "未导入投票的事务"
 			}
 		}
 	},

@@ -3453,12 +3453,14 @@
 				"sprints": "衝刺",
 				"links": "連結",
 				"attachments": "附件",
+				"fields": "自訂欄位",
 				"members": "新增成員"
 			}
 		},
 		"report": {
 			"title": "報告",
-			"empty": "已全部匯入。",
+			"empty": "沒有需要檢查的內容。",
+			"never": "變更歷史、網頁連結以及關聯的分支或 Pull Request 不會匯入，仍保留在 Jira 中。",
 			"unmatched": "未配對到 Paca 使用者",
 			"unmatchedHint": "他們的議題沒有負責人，留言會以發起匯入者的名義發佈。",
 			"notes": {
@@ -3467,13 +3469,23 @@
 				"content_unresolved": "無法解析的提及或連結",
 				"restricted_comment": "已略過的受限留言",
 				"issue_unavailable": "匯入期間被刪除或隱藏的議題",
+				"issue_failed": "Jira 無法傳送而未匯入的議題",
+				"issue_renumbered": "因編號已被 Paca 任務占用而重新編號的議題",
 				"link_outside_project": "已略過的指向其他專案議題的連結",
 				"parent_outside_project": "已略過的其他專案中的上層議題",
 				"epic_parent_dropped": "已略過的長篇故事的上層議題",
 				"link_type_mapped": "以「相關」匯入的連結類型",
 				"attachments_skipped": "因此伺服器沒有檔案儲存空間而未匯入的附件",
 				"attachment_too_large": "因超過 5 GB 而未匯入的附件",
-				"attachment_unavailable": "Jira 未提供的附件"
+				"attachment_unavailable": "Jira 未提供的附件",
+				"field_skipped": "未匯入的自訂欄位值",
+				"field_simplified": "去掉了時間或格式的自訂欄位值",
+				"story_points_rounded": "四捨五入為整數的故事點數",
+				"earlier_sprints": "屬於多個衝刺、僅保留在目前衝刺中的議題",
+				"security_dropped": "在 Jira 中受限、現在對整個專案可見的議題",
+				"time_tracking_skipped": "未匯入預估和工作記錄的議題",
+				"watchers_skipped": "未匯入關注者的議題",
+				"votes_skipped": "未匯入投票的議題"
 			}
 		}
 	},

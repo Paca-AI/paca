@@ -3453,12 +3453,14 @@
 				"sprints": "Sprintek",
 				"links": "Kapcsolatok",
 				"attachments": "Mellékletek",
+				"fields": "Egyéni mezők",
 				"members": "Hozzáadott tagok"
 			}
 		},
 		"report": {
 			"title": "Jelentés",
-			"empty": "Minden átkerült.",
+			"empty": "Nincs mit átnézni.",
+			"never": "Soha nem kerül át: a módosítási előzmények, a webes hivatkozások és a kapcsolt ágak vagy pull requestek. Ezek a Jirában maradnak.",
 			"unmatched": "Paca-felhasználóval nem párosítva",
 			"unmatchedHint": "A feladataik felelős nélkül maradnak, megjegyzéseik pedig annak a nevén jelennek meg, aki az importálást indította.",
 			"notes": {
@@ -3467,13 +3469,23 @@
 				"content_unresolved": "Fel nem oldható említések vagy hivatkozások",
 				"restricted_comment": "Kihagyott korlátozott megjegyzések",
 				"issue_unavailable": "Az importálás közben törölt vagy elrejtett feladatok",
+				"issue_failed": "Feladatok, amelyeket a Jira nem tudott elküldeni, kihagyva",
+				"issue_renumbered": "Új számot kapott feladatok, mert a számukat már egy Paca-feladat használta",
 				"link_outside_project": "Más projektek feladataira mutató, kihagyott kapcsolatok",
 				"parent_outside_project": "Más projektekben lévő, kihagyott szülőfeladatok",
 				"epic_parent_dropped": "Eposzok kihagyott szülőfeladatai",
 				"link_type_mapped": "„Kapcsolódik ehhez” típusként importált kapcsolattípusok",
 				"attachments_skipped": "Kihagyott mellékletek: ezen a kiszolgálón nincs fájltároló",
 				"attachment_too_large": "Kihagyott, 5 GB-nál nagyobb mellékletek",
-				"attachment_unavailable": "Mellékletek, amelyeket a Jira nem adott ki"
+				"attachment_unavailable": "Mellékletek, amelyeket a Jira nem adott ki",
+				"field_skipped": "Kihagyott egyéni mezőértékek",
+				"field_simplified": "Egyéni mezőértékek az időpontjuk vagy formázásuk nélkül",
+				"story_points_rounded": "Egész számra kerekített story pointok",
+				"earlier_sprints": "Több sprintben is szereplő feladatok, csak az aktuálisban megtartva",
+				"security_dropped": "A Jirában korlátozott feladatok, amelyeket mostantól az egész projekt lát",
+				"time_tracking_skipped": "Feladatok, amelyek becslései és rögzített munkaideje kimaradt",
+				"watchers_skipped": "Feladatok, amelyek figyelői kimaradtak",
+				"votes_skipped": "Feladatok, amelyek szavazatai kimaradtak"
 			}
 		}
 	},

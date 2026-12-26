@@ -3451,12 +3451,14 @@
 				"sprints": "스프린트",
 				"links": "링크",
 				"attachments": "첨부 파일",
+				"fields": "사용자 정의 필드",
 				"members": "추가된 멤버"
 			}
 		},
 		"report": {
 			"title": "보고서",
-			"empty": "모두 가져왔습니다.",
+			"empty": "검토할 항목이 없습니다.",
+			"never": "변경 기록, 웹 링크, 연결된 브랜치나 풀 리퀘스트는 가져오지 않으며 Jira에 그대로 남습니다.",
 			"unmatched": "Paca 사용자와 연결되지 않은 사람",
 			"unmatchedHint": "이들의 이슈는 담당자 없이 남고, 댓글은 가져오기를 시작한 사람의 이름으로 게시됩니다.",
 			"notes": {
@@ -3465,13 +3467,23 @@
 				"content_unresolved": "확인할 수 없었던 멘션이나 링크",
 				"restricted_comment": "제외한 제한된 댓글",
 				"issue_unavailable": "가져오는 동안 삭제되었거나 숨겨진 이슈",
+				"issue_failed": "Jira가 보내지 못해 제외한 이슈",
+				"issue_renumbered": "번호를 이미 Paca 작업이 사용 중이어서 새 번호를 받은 이슈",
 				"link_outside_project": "제외한 다른 프로젝트 이슈로의 링크",
 				"parent_outside_project": "제외한 다른 프로젝트의 상위 이슈",
 				"epic_parent_dropped": "제외한 에픽의 상위 이슈",
 				"link_type_mapped": "'관련됨'으로 가져온 링크 유형",
 				"attachments_skipped": "이 서버에 파일 저장소가 없어 제외된 첨부 파일",
 				"attachment_too_large": "5GB를 초과하여 제외된 첨부 파일",
-				"attachment_unavailable": "Jira에서 제공하지 않은 첨부 파일"
+				"attachment_unavailable": "Jira에서 제공하지 않은 첨부 파일",
+				"field_skipped": "제외한 사용자 정의 필드 값",
+				"field_simplified": "시간이나 서식을 뺀 사용자 정의 필드 값",
+				"story_points_rounded": "정수로 반올림한 스토리 포인트",
+				"earlier_sprints": "여러 스프린트에 있어 현재 스프린트에만 남긴 이슈",
+				"security_dropped": "Jira에서 접근이 제한되었으나 이제 프로젝트 전체에 표시되는 이슈",
+				"time_tracking_skipped": "추정치와 작업 기록을 제외한 이슈",
+				"watchers_skipped": "지켜보는 사람을 제외한 이슈",
+				"votes_skipped": "투표를 제외한 이슈"
 			}
 		}
 	},
