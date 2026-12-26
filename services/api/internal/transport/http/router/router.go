@@ -1464,7 +1464,9 @@ func New(deps Deps) http.Handler {
 			// token (X-Webhook-Token header) checked inline by the handler
 			// rather than router-level session/API-key middleware.
 			if deps.Automation != nil {
-				r.Post("/webhooks/automations/{nodeId}", deps.Automation.ReceiveWebhook)
+				// Per client IP, in its own budget: high enough for a CI
+				// system sending bursts from one address.
+				r.With(authLimit(60*deps.AuthRateLimit)).Post("/webhooks/automations/{nodeId}", deps.Automation.ReceiveWebhook)
 			}
 
 			// Git platform webhooks — public for the same reason: the caller

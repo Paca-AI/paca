@@ -140,7 +140,20 @@ type e2eEnv struct {
 	pgDSN          string        // of db
 }
 
-func newE2EEnv(t *testing.T) *e2eEnv {
+// e2eOptions are the settings a test may change from the suite's defaults.
+type e2eOptions struct {
+	// authRateLimit is AUTH_RATE_LIMIT_PER_MINUTE; 0 disables the limits.
+	authRateLimit int
+	// ssoPrivateHosts is SSO_PRIVATE_HOSTS. The stand-in identity providers
+	// listen on loopback, so that is listed by default.
+	ssoPrivateHosts []string
+}
+
+func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
+	opts := e2eOptions{ssoPrivateHosts: []string{"127.0.0.1"}}
+	for _, m := range mutate {
+		m(&opts)
+	}
 	if os.Getenv("PACA_E2E") != "1" {
 		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
 	}
@@ -317,6 +330,8 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	// Host, i.e. this test server's own address.
 	ssoService := ssosvc.New(pgRepo.NewSSORepository(db), redisRepo.NewSSOStateStore(redisClient, 10*time.Minute),
 		userRepo, userService, authService, log).WithEncryptor(encryptor).WithIPCheck(mfaService).WithPasswordPolicy(mfaService)
+	ssoPrivateHosts, _ := ssosvc.NewPrivateHosts(opts.ssoPrivateHosts)
+	ssoService.WithPrivateHosts(ssoPrivateHosts)
 	mfaService.WithSSOProviders(ssoService)
 	ssoHandler := handler.NewSSOHandler(ssoService, authHandler, "")
 	// The OAuth server for remote MCP, wired as in bootstrap/app.go. Its
@@ -330,6 +345,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	}
 	oauthClients := pgRepo.NewOAuthClientRepository(db)
 	engine := router.New(router.Deps{
+		AuthRateLimit:       opts.authRateLimit,
 		TokenManager:        tm,
 		APIKeyAuth:          httpmw.WithOAuth(apiKeyService, oauthsvc.NewAuthenticator(oauthProvider, userRepo, e2eOAuthPublicURL)),
 		OAuthRegister:       handler.NewOAuthRegisterHandler(oauthClients, func(context.Context) []string { return nil }),

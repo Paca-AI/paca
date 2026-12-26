@@ -328,6 +328,7 @@ services:
       PLUGIN_FETCH_ALLOW_CGNAT: ${PLUGIN_FETCH_ALLOW_CGNAT:-false}
       PLUGIN_SMTP_ALLOWED_PORTS: ${PLUGIN_SMTP_ALLOWED_PORTS:-}
       JEV_PRIVATE_HOSTS: ${JEV_PRIVATE_HOSTS:-}
+      SSO_PRIVATE_HOSTS: ${SSO_PRIVATE_HOSTS:-}
       # Where the API calls into agent-runner's internal-only routes
       # (/agent-bridge/status, /agent-bridge/disconnect, /llm/models). The
       # env var keeps its historical AI_AGENT_* name (the Go
