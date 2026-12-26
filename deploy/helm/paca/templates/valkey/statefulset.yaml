@@ -21,6 +21,11 @@ spec:
       labels:
         {{- include "paca.componentLabels" (dict "root" . "component" "valkey") | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- include "paca.podSecurityContext" (dict) | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -28,8 +33,17 @@ spec:
       containers:
         - name: valkey
           image: "{{ .Values.valkey.image.repository }}:{{ .Values.valkey.image.tag }}"
+          {{- if include "paca.podSecurity" . }}
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict "add" (list "CHOWN" "DAC_OVERRIDE" "FOWNER" "SETGID" "SETUID")) | nindent 12 }}
+          {{- end }}
           # Password via env, not argv, so it stays out of the process list.
+          {{- if include "paca.podSecurity" . }}
+          # Through the image's entrypoint, which drops to the valkey user.
+          command: ["sh", "-c", 'exec docker-entrypoint.sh valkey-server --appendonly yes --requirepass "$VALKEY_PASSWORD"']
+          {{- else }}
           command: ["sh", "-c", 'exec valkey-server --appendonly yes --requirepass "$VALKEY_PASSWORD"']
+          {{- end }}
           env:
             - name: VALKEY_PASSWORD
               valueFrom:

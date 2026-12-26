@@ -22,6 +22,11 @@ spec:
       labels:
         {{- include "paca.componentLabels" (dict "root" . "component" "realtime") | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- include "paca.podSecurityContext" (dict "uid" 1000 "gid" 1000) | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -30,6 +35,10 @@ spec:
         - name: realtime
           image: "{{ .Values.realtime.image.repository }}:{{ .Values.realtime.image.tag }}"
           imagePullPolicy: {{ .Values.realtime.image.pullPolicy }}
+          {{- if include "paca.podSecurity" . }}
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict) | nindent 12 }}
+          {{- end }}
           ports:
             - containerPort: 3001
               name: http

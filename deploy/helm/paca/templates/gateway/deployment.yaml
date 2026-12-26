@@ -20,6 +20,16 @@ spec:
         # against its admin API does.
         checksum/caddyfile: {{ .Files.Get "files/Caddyfile" | sha256sum }}
     spec:
+      automountServiceAccountToken: false
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- include "paca.podSecurityContext" (dict "uid" 100 "gid" 101) | nindent 8 }}
+        # Lets the non-root Caddy listen on 80 and 443, also with a gateway
+        # image whose binary has no cap_net_bind_service.
+        sysctls:
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "0"
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -28,6 +38,10 @@ spec:
         - name: gateway
           image: "{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag }}"
           imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
+          {{- if include "paca.podSecurity" . }}
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict "add" (list "NET_BIND_SERVICE")) | nindent 12 }}
+          {{- end }}
           ports:
             - containerPort: 80
               name: http
@@ -94,6 +108,8 @@ spec:
             {{- end }}
             - name: caddy-data
               mountPath: /data
+            - name: caddy-config
+              mountPath: /config
           readinessProbe:
             tcpSocket:
               port: http
@@ -121,4 +137,6 @@ spec:
         # demand. Use a PVC here instead if avoiding that re-issuance on
         # every rollout matters to you.
         - name: caddy-data
+          emptyDir: {}
+        - name: caddy-config
           emptyDir: {}
