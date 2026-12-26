@@ -148,6 +148,9 @@ const (
 	resUser                  = "user/{userId}"
 	resGlobalAgent           = "agent/{agentId}"
 	resServiceAccount        = "service_account/{serviceAccountId}"
+	resPlugin                = "plugin/{pluginId}"
+	resPluginInBody          = "plugin/{plugin_id of the body}"
+	resGitIdentity           = "git_identity/{identityId}"
 	resInitiative            = "initiative/{initiativeId}"
 	resProjectGroup          = "project_group/{groupId}"
 	// Where a project is put (see ProjectCreate and ProjectMove).
@@ -418,6 +421,12 @@ func actionChecks(res httpmw.ResourceResolver, actions []iam.Action) []httpmw.Ac
 // resource is the template reported to the coverage test.
 func (g guards) PlatformEntity(root, idParam, resource string, actions ...iam.Action) func(http.Handler) http.Handler {
 	return markGate(resource, g.actions(httpmw.PlatformChildResource(root, idParam), actions))
+}
+
+// PluginInBody requires the actions on the plugin the body's plugin_id names,
+// for the plugin route that does not carry the id in its URL.
+func (g guards) PluginInBody(actions ...iam.Action) func(http.Handler) http.Handler {
+	return markGate(resPluginInBody, g.actions(httpmw.BodyPlugin(), actions))
 }
 
 // Initiative requires every action on one initiative
