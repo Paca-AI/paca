@@ -828,6 +828,95 @@ func TestE2EAutomationEngine_CronTriggerFiresOnSchedule(t *testing.T) {
 	waitForAutomationAssignee(t, env, ownerClient, ownerToken, projID, taskID, memberID, 20*time.Second)
 }
 
+// An occurrence that passed while the automation was off, or before its
+// schedule was changed, was never due: switching the automation on or editing
+// the schedule must not run it at once.
+func TestE2EAutomationEngine_CronTriggerSkipsOccurrencesBeforeItsScheduleStarted(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	consumer := startAutomationConsumer(t, env)
+
+	ownerUsername := "automation-cron-off-" + uuid.NewString()
+	seedTaskMemberUser(t, env, ownerUsername, "automationcronoff1")
+	ownerClient, ownerToken := taskMemberLogin(t, env, ownerUsername, "automationcronoff1")
+	projID := createProjectForTasksViaAPI(t, env, ownerClient, ownerToken)
+	task := createTaskViaAPIWithBody(t, env, ownerClient, ownerToken, projID, map[string]any{"title": "Cron Target Task"})
+
+	// A daily schedule whose last occurrence was the given number of hours ago.
+	now := time.Now().UTC()
+	dailyHoursAgo := func(hours int) map[string]any {
+		at := now.Add(-time.Duration(hours) * time.Hour)
+		return map[string]any{
+			"cron_expression": fmt.Sprintf("%d %d * * *", at.Minute(), at.Hour()),
+			"timezone":        "UTC",
+			"target_task_id":  task["id"],
+		}
+	}
+	// newCron adds an inactive automation whose schedule was last looked at two days ago.
+	newCron := func(name string, config map[string]any) (automationID, triggerID string) {
+		automationID = createAutomationViaAPI(t, env, ownerClient, ownerToken, projID, name)
+		trigger := addAutomationNodeViaAPI(t, env, ownerClient, ownerToken, projID, automationID, "trigger", "cron", config)
+		action := addAutomationNodeViaAPI(t, env, ownerClient, ownerToken, projID, automationID,
+			"action", "update_task", map[string]any{"update": map[string]any{"title": name}})
+		triggerID, _ = trigger["id"].(string)
+		actionID, _ := action["id"].(string)
+		addAutomationEdgeViaAPI(t, env, ownerClient, ownerToken, projID, automationID, triggerID, actionID)
+		return automationID, triggerID
+	}
+	missedSince := func(automationID, triggerID string, since time.Time) {
+		t.Helper()
+		if err := env.automationRepo.RecordCronFire(env.ctx, uuid.MustParse(automationID), uuid.MustParse(triggerID), since); err != nil {
+			t.Fatalf("seed cron fire: %v", err)
+		}
+	}
+
+	twoDaysAgo := time.Now().Add(-48 * time.Hour)
+	switchedOn, trigger := newCron("Switched on", dailyHoursAgo(1))
+	missedSince(switchedOn, trigger, twoDaysAgo)
+	activateAutomationViaAPI(t, env, ownerClient, ownerToken, projID, switchedOn)
+
+	rescheduled, trigger := newCron("Rescheduled", dailyHoursAgo(3))
+	activateAutomationViaAPI(t, env, ownerClient, ownerToken, projID, rescheduled)
+	missedSince(rescheduled, trigger, time.Now().Add(-3*time.Hour))
+	updateAutomationNodeConfigViaAPIExpect(t, env, ownerClient, ownerToken, projID, rescheduled, trigger, dailyHoursAgo(1), http.StatusOK)
+
+	// Missed while the scheduler was down, not the automation: this one is caught
+	// up on, which also shows when a tick has passed. Activating it again, or
+	// saving the same schedule, changes nothing.
+	missed, trigger := newCron("Missed", dailyHoursAgo(1))
+	activateAutomationViaAPI(t, env, ownerClient, ownerToken, projID, missed)
+	missedSince(missed, trigger, twoDaysAgo)
+	activateAutomationViaAPI(t, env, ownerClient, ownerToken, projID, missed)
+	updateAutomationNodeConfigViaAPIExpect(t, env, ownerClient, ownerToken, projID, missed, trigger, dailyHoursAgo(1), http.StatusOK)
+
+	scheduler := worker.NewCronScheduler(env.redisClient, consumer, slog.New(slog.NewTextHandler(os.Stdout, nil))).
+		WithInterval(200 * time.Millisecond).
+		WithLeaderKey("e2e." + uuid.NewString())
+	scheduler.Start(env.ctx)
+
+	runs := func(automationID string) int {
+		t.Helper()
+		var n int
+		if err := env.db.GetContext(env.ctx, &n, `SELECT COUNT(*) FROM automation_runs WHERE automation_id = $1`, automationID); err != nil {
+			t.Fatalf("count runs: %v", err)
+		}
+		return n
+	}
+	for deadline := time.Now().Add(20 * time.Second); runs(missed) == 0 && time.Now().Before(deadline); {
+		time.Sleep(100 * time.Millisecond)
+	}
+	scheduler.Stop() // waits for the tick in progress
+	if got := runs(missed); got != 1 {
+		t.Errorf("missed while the scheduler was down: %d runs, want 1", got)
+	}
+	if got := runs(switchedOn); got != 0 {
+		t.Errorf("switched on after the occurrence: %d runs, want 0", got)
+	}
+	if got := runs(rescheduled); got != 0 {
+		t.Errorf("rescheduled to a time earlier today: %d runs, want 0", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Engine: api_trigger — webhook token lifecycle and dispatch
 // ---------------------------------------------------------------------------
