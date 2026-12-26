@@ -141,6 +141,46 @@ test.describe("what a member's socket receives", () => {
 		expect(chainProblems(probe, ack.head)).toEqual([]);
 	});
 
+	test("a removed member gets no more heartbeats or resets about the project", async ({
+		request,
+		playwright,
+	}) => {
+		test.setTimeout(90_000);
+		await authRequest(request);
+		const projectId = await createProject(request, name("removed"));
+		const bob = await memberWith(
+			request,
+			playwright,
+			projectId,
+			"bob",
+			readAll(projectId, "tasks"),
+		);
+		const { probe } = await memberProbe(playwright, bob.username, projectId);
+		const admin = await syncProbe(request, projectId);
+		await expect
+			.poll(() => probe.heartbeats.length, { timeout: 30_000 })
+			.toBeGreaterThan(0);
+
+		const removed = await request.delete(
+			`${API_URL}/projects/${projectId}/members/${bob.memberId}`,
+		);
+		expect(removed.ok(), await removed.text()).toBeTruthy();
+		await expect
+			.poll(() => probe.changes.length, { timeout: 15_000 })
+			.toBeGreaterThan(0);
+		const since = Date.now();
+		await createTask(request, projectId, name("after"));
+
+		// Two more of the admin's heartbeats: bob's socket had its turn twice.
+		const seen = admin.probe.heartbeats.length;
+		await expect
+			.poll(() => admin.probe.heartbeats.length, { timeout: 45_000 })
+			.toBeGreaterThan(seen + 1);
+		expect(probe.heartbeats.filter((h) => h.at >= since)).toEqual([]);
+		expect(probe.resets.filter((r) => r.at >= since)).toEqual([]);
+		expect(allChanges(probe, since)).toEqual([]);
+	});
+
 	test("a Deny on one task, one doc, one sprint and one view hides exactly those", async ({
 		request,
 		playwright,

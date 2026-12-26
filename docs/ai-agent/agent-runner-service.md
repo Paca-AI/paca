@@ -192,7 +192,7 @@ A `failed` or `stopped` non-chat conversation can be re-run with services/api's 
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/agent-bridge/ws` | WebSocket endpoint `paca agent bridge` connects to for `acp`-type agent dispatch. Its `hello` frame carries the agent's bridge `token`, or a `ticket` from `POST /api/v1/agents/me/bridge-ticket` |
+| `GET` | `/agent-bridge/ws` | WebSocket endpoint `paca agent bridge` connects to for `acp`-type agent dispatch. Its `hello` frame carries the agent's bridge `token`, or a `ticket` from `POST /api/v1/agents/me/bridge-ticket`, which opens one connection |
 | `GET` | `/agent-bridge/status/{agentId}` | Internal — is this agent's bridge daemon currently connected? Proxied by `services/api` |
 | `POST` | `/agent-bridge/disconnect/{agentId}` | Internal — force-disconnect an agent's bridge daemon. Proxied by `services/api` |
 | `GET` | `/llm/models` | Static provider/model catalog (`data/llm_models.json`), proxied by `services/api`'s `GetLLMModels` |

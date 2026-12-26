@@ -180,7 +180,10 @@ func (s *Server) authenticateHello(ctx context.Context, hello helloFrame, agentI
 	if s.InternalToken == "" {
 		return nil, nil
 	}
-	grantID, err := verifyBridgeTicket([]byte(s.InternalToken), hello.Ticket, agentID)
+	opened, grantID, err := verifyBridgeTicket([]byte(s.InternalToken), hello.Ticket, agentID)
+	if err == nil {
+		err = s.Registry.consumeTicket(ctx, opened)
+	}
 	if err != nil {
 		s.Log.Warn("acpbridge: bridge ticket refused", "agent_id", agentID, "error", err)
 		return nil, nil
