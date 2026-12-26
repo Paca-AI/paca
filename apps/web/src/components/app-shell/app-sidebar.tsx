@@ -1479,6 +1479,7 @@ function NavItem({
 	badge,
 	exact,
 	alsoUnder,
+	alsoAt,
 }: {
 	to: string;
 	icon: ComponentType<{ className?: string }>;
@@ -1490,13 +1491,17 @@ function NavItem({
 	exact?: boolean;
 	/** Another path whose sub-routes belong to this item. */
 	alsoUnder?: string;
+	/** Further paths that belong to this item, for when `exact` is too narrow. */
+	alsoAt?: RegExp;
 }) {
 	const location = useRouterState({ select: (s) => s.location.pathname });
-	const isActive = exact
-		? location === to
-		: location === to ||
-			location.startsWith(`${to}/`) ||
-			(!!alsoUnder && location.startsWith(`${alsoUnder}/`));
+	const isActive =
+		!!alsoAt?.test(location) ||
+		(exact
+			? location === to
+			: location === to ||
+				location.startsWith(`${to}/`) ||
+				(!!alsoUnder && location.startsWith(`${alsoUnder}/`)));
 
 	return (
 		<SidebarMenuItem>
@@ -2611,6 +2616,9 @@ export function AppSidebar() {
 										{canAccessPlugins ? (
 											<NavItem
 												to="/admin/plugins"
+												// A plugin's own page, but not the pages plugins add
+												// to the sidebar, which are one level deeper.
+												alsoAt={/^\/admin\/plugins\/[^/]+\/?$/}
 												icon={Puzzle}
 												label={t("nav.plugins")}
 												exact

@@ -47,7 +47,8 @@
 					"sensitiveField": "the secret data in {{field}}",
 					"anyHost": "sending data to any host on the internet",
 					"sendEmail": "sending email through any mail server it chooses",
-					"passwordSetToken": "creating tokens that set a user's password"
+					"passwordSetToken": "creating tokens that set a user's password",
+					"wildcardHost": "sending data to any host matching {{pattern}}"
 				}
 			}
 		}
@@ -68,6 +69,76 @@
 			"projectPage": "Project Page",
 			"adminPage": "Admin Page",
 			"userSettingsTab": "User Settings Tab"
+		}
+	},
+	"outboundHosts": {
+		"description": "Servers a plugin may call beyond the ones it was published with, such as a self-hosted GitLab. Approve only hosts you trust: the plugin can send data to them.",
+		"pending": "Waiting for approval",
+		"reason": "Reason given by the plugin: {{reason}}",
+		"approve": "Approve",
+		"approveLabel": "Approve {{host}}",
+		"reject": "Reject",
+		"rejectLabel": "Reject {{host}}",
+		"remove": "Remove",
+		"removeLabel": "Remove {{host}}",
+		"add": "Add host",
+		"hostLabel": "Host name",
+		"error": "The change could not be saved.",
+		"addError": "The host could not be added. Enter a host name only, without https://, a port or a path."
+	},
+	"manage": {
+		"emptyInstalled": "No plugins installed yet.",
+		"browse": "Browse marketplace",
+		"back": "All plugins",
+		"notFound": "This plugin is not installed and not in the marketplace.",
+		"enabled": "Enabled",
+		"disabled": "Disabled",
+		"needsApproval": "Needs approval",
+		"hostsToApprove": "Hosts to approve: {{count}}",
+		"uninstallTitle": "Uninstall {{plugin}}?",
+		"uninstallDescription": "Its features stop working, and its approved permissions and hosts are removed.",
+		"tabOverview": "Overview",
+		"tabSettings": "Settings",
+		"tabAccess": "Access",
+		"adds": "What it adds",
+		"addsGit": "A Git provider",
+		"addsPlaces": "Appears in: {{places}}",
+		"addsPermissions": "Permissions for roles: {{names}}",
+		"places": {
+			"taskDetail": "task details",
+			"projectSettings": "project settings",
+			"projectPage": "project pages",
+			"adminPage": "administration",
+			"userSettings": "account preferences",
+			"sidebar": "the sidebar",
+			"view": "project views"
+		},
+		"settingsGit": "Connections are set up in each project's settings, under Git.",
+		"settingsProject": "Set up in each project's settings.",
+		"settingsUser": "Each person sets this up in their account preferences.",
+		"settingsNone": "This plugin has no settings.",
+		"settingsDisabled": "Enable the plugin to see its settings.",
+		"openPreferences": "Open account preferences",
+		"network": "Network",
+		"fromPlugin": "Listed by the plugin",
+		"noHosts": "This plugin lists no outside hosts.",
+		"permissions": "Permissions",
+		"noPermissions": "No permissions requested.",
+		"approved": "Approved by an administrator",
+		"declared": "Declared by the plugin",
+		"about": "About",
+		"statInstalled": "Installed: {{count}}",
+		"statUpdates": "Updates available: {{count}}",
+		"statAttention": "Need attention: {{count}}",
+		"columnPlugin": "Plugin",
+		"columnVersion": "Version",
+		"columnStatus": "Status",
+		"noMatch": "No plugins match.",
+		"filter": {
+			"all": "All statuses",
+			"enabled": "Enabled",
+			"disabled": "Disabled",
+			"attention": "Need attention"
 		}
 	}
 }

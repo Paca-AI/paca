@@ -6,7 +6,9 @@
 // The request's query selects the call:
 //
 //	fn          log | db_exec | permission_check | event_emit |
-//	            activity_record | fetch
+//	            activity_record | fetch | outbound_host_request
+//	host        outbound_host_request's host; the host's envelope is the
+//	            response body
 //	url         fetch's target; the host's envelope is the response body
 //	ptr, len    passed to the host function unchanged; by default they
 //	            describe a small valid string
@@ -45,6 +47,9 @@ func hostActivityRecord(payloadPtr, payloadLen uint64) uint32
 
 //go:wasmimport paca fetch
 func hostFetch(reqPtr, reqLen, resPtrPtr, resLenPtr uint64)
+
+//go:wasmimport paca outbound_host_request
+func hostOutboundHostRequest(reqPtr, reqLen, resPtrPtr, resLenPtr uint64)
 
 var (
 	arena      [1 << 20]byte
@@ -100,6 +105,13 @@ func handleRequest(reqPtr, reqLen uint32) uint64 {
 		in, _ := json.Marshal(map[string]string{"method": "GET", "url": req.Query["url"]})
 		var resPtr, resLen uint32
 		hostFetch(uint64(addr(&in[0])), uint64(len(in)),
+			uint64(uintptr(unsafe.Pointer(&resPtr))),
+			uint64(uintptr(unsafe.Pointer(&resLen))))
+		fetched = unsafe.Slice((*byte)(unsafe.Pointer(uintptr(resPtr))), int(resLen))
+	case "outbound_host_request":
+		in, _ := json.Marshal(map[string]string{"host": req.Query["host"], "reason": "for the test"})
+		var resPtr, resLen uint32
+		hostOutboundHostRequest(uint64(addr(&in[0])), uint64(len(in)),
 			uint64(uintptr(unsafe.Pointer(&resPtr))),
 			uint64(uintptr(unsafe.Pointer(&resLen))))
 		fetched = unsafe.Slice((*byte)(unsafe.Pointer(uintptr(resPtr))), int(resLen))

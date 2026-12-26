@@ -30,6 +30,9 @@ function requestedCapabilities(manifest: PluginManifest): string[] {
 		...(backend.allowedOutboundDomains ?? [])
 			.filter((d) => d.trim() === "*")
 			.map(() => "outbound:*"),
+		...(backend.allowedOutboundDomains ?? [])
+			.filter((d) => d.trim().startsWith("*."))
+			.map((d) => `outbound:${d.trim().toLowerCase()}`),
 		...permissions.filter(
 			(p) => p === "email.send" || p === "users.password_set_token.issue",
 		),

@@ -417,14 +417,11 @@
 	},
 	"plugins": {
 		"title": "外掛設定",
-		"description": "管理適用於所有使用者的全系統外掛面板排序與顯示設定。",
+		"description": "安裝外掛程式並管理它們可以做什麼。",
 		"tabs": {
 			"marketplace": "市集",
-			"layout": "擴充點版面配置"
-		},
-		"marketplace": {
-			"title": "市集",
-			"description": "從公開的 paca-plugins 目錄安裝或解除安裝外掛。"
+			"layout": "擴充點版面配置",
+			"installed": "已安裝"
 		},
 		"layout": {
 			"title": "擴充點版面配置",

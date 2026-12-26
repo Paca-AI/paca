@@ -50,8 +50,11 @@ func (m PluginManifest) RestrictedCapabilities() []string {
 			add(SensitiveFieldCapability(field))
 		}
 		for _, domain := range b.AllowedOutboundDomains {
-			if strings.TrimSpace(domain) == "*" {
+			switch {
+			case strings.TrimSpace(domain) == "*":
 				add(CapabilityAnyHost)
+			case strings.HasPrefix(strings.TrimSpace(domain), "*."):
+				add(WildcardCapability(domain))
 			}
 		}
 	}

@@ -989,7 +989,7 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusUnauthorized
 	case apierr.CodeAPIKeyNameInvalid, apierr.CodeAPIKeyNameTooLong:
 		return http.StatusBadRequest
-	case apierr.CodePluginNotFound:
+	case apierr.CodePluginNotFound, apierr.CodePluginOutboundHostNotFound:
 		return http.StatusNotFound
 	case apierr.CodePluginNameTaken,
 		apierr.CodePluginPermissionApprovalRequired,
