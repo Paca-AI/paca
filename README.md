@@ -431,6 +431,8 @@ claude mcp add --transport http paca https://your-paca-host/mcp
 
 **Claude (custom connector)** — add `https://your-paca-host/mcp` as a custom connector and choose automatic registration. Paca signs you in with OAuth.
 
+**Other hosted clients that use OAuth (such as Gemini Apps)** — an admin has to allow the client's redirect URI first. See [Allow clients other than Claude](docs/deployment/README.md#allow-clients-other-than-claude).
+
 **Any client with a bearer token** — send your API key (Settings → API Keys) as `Authorization: Bearer <key>`:
 
 ```bash
