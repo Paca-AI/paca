@@ -1015,5 +1015,61 @@ test.describe("Automation nodes — fields, subtasks, links, comments and notifi
 				)
 				.toEqual(["added", "existing"]);
 		});
+
+		test("a schedule does not run for a time that passed before it was switched on", async ({
+			request,
+		}) => {
+			test.setTimeout(240_000);
+			const scheduled = async (id: string, cronExpression: string) => {
+				const trigger = await addNode(request, projectId, id, {
+					kind: "trigger",
+					type: "cron",
+					config: { cron_expression: cronExpression, timezone: "UTC" },
+				});
+				const action = await addNode(request, projectId, id, {
+					kind: "action",
+					type: "wait",
+					config: { wait_minutes: 1 },
+				});
+				await addEdge(request, projectId, id, trigger, action);
+			};
+			const runs = async (id: string) =>
+				(
+					await api(
+						request,
+						"get",
+						`/projects/${projectId}/automations/${id}/runs`,
+					)
+				).items as unknown[];
+
+			// Daily at the next full minute, which passes before it is switched on.
+			const next = new Date(Math.ceil((Date.now() + 5_000) / 60_000) * 60_000);
+			await scheduled(
+				automationId,
+				`${next.getUTCMinutes()} ${next.getUTCHours()} * * *`,
+			);
+			// Runs every minute: its first run shows that the scheduler has looked.
+			const everyMinute = await createAutomation(
+				request,
+				projectId,
+				`${automationName}_EVERY_MINUTE`,
+			);
+			await scheduled(everyMinute, "* * * * *");
+
+			await expect
+				.poll(() => Date.now(), { timeout: 70_000 })
+				.toBeGreaterThan(next.getTime());
+			await activate(request, projectId, automationId);
+			await activate(request, projectId, everyMinute);
+
+			await expect
+				.poll(async () => (await runs(everyMinute)).length, {
+					timeout: 150_000,
+				})
+				.toBeGreaterThan(0);
+			// One check starts every due automation in turn, so let it finish.
+			await new Promise((resolve) => setTimeout(resolve, 3_000));
+			expect(await runs(automationId)).toHaveLength(0);
+		});
 	});
 });

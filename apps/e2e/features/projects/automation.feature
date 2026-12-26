@@ -193,6 +193,15 @@ Feature: Workflow automation
       And the active/inactive toggle should be disabled
 
   @authenticated
+  Rule: A schedule starts when its automation is switched on
+
+    Scenario: A time that passed while the automation was inactive does not run it
+      Given an inactive automation with a daily cron trigger
+      And today's scheduled time passes while it is inactive
+      When the user activates the automation
+      Then it has no run after the scheduler's next check
+
+  @authenticated
   Rule: Building the automation graph — palette, nodes, and run history
 
     Background:
