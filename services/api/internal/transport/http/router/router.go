@@ -447,6 +447,12 @@ func New(deps Deps) http.Handler {
 					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/acp-bridge-token", deps.Agent.GenerateGlobalACPBridgeToken)
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/acp-bridge-status", deps.Agent.GetGlobalACPBridgeStatus)
 					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/mcp-agent-key", deps.Agent.GenerateGlobalAgentMCPKey)
+					// Approving `paca agent login` hands out the same access as
+					// the two credentials above, so it has the same gates.
+					if deps.OAuthConsent != nil {
+						r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Get("/agents/{agentId}/oauth-consent", deps.OAuthConsent.ShowAgent)
+						r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/oauth-consent", deps.OAuthConsent.DecideAgent)
+					}
 
 					// Avatar
 					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/avatar/initiate-upload", deps.Agent.InitiateGlobalAvatarUpload)
@@ -651,6 +657,10 @@ func New(deps Deps) http.Handler {
 					// global agent to populate its own permission map.
 					r.Get("/me/global-permissions", deps.Agent.GetMyGlobalPermissions)
 					r.Get("/me/projects", deps.Agent.GetMyInvitedProjects)
+					// Who the calling agent is, and (only for one signed in
+					// with `paca agent login`) a ticket to connect its bridge.
+					r.Get("/me", deps.Agent.GetMe)
+					r.With(httpmw.RequireAgentSignIn()).Post("/me/bridge-ticket", deps.Agent.BridgeTicket)
 
 					// Agent self-service reads of a conversation by ID (any
 					// project, or global) — the read_conversation MCP tool's
@@ -1177,6 +1187,10 @@ func New(deps Deps) http.Handler {
 						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/acp-bridge-token", deps.Agent.GenerateACPBridgeToken)
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/acp-bridge-status", deps.Agent.GetACPBridgeStatus)
 						r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/mcp-agent-key", deps.Agent.GenerateAgentMCPKey)
+						if deps.OAuthConsent != nil {
+							r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Get("/{agentId}/oauth-consent", deps.OAuthConsent.ShowAgent)
+							r.With(httpmw.RequireJWTAuth(), require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/oauth-consent", deps.OAuthConsent.DecideAgent)
+						}
 
 						// Provider CLI — Write, not Read: it runs a live probe inside the
 						// agent's environment and persists cli_login_verified_at.

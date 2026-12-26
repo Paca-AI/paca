@@ -430,8 +430,8 @@
 			"panelDescription": "在您自己的电脑上运行该智能体的 ACP 服务器，并在此处连接。",
 			"statusConnected": "已连接",
 			"statusDisconnected": "未连接",
-			"step1Title": "安装 ACP 桥接",
-			"step1Description": "将预编译的二进制文件下载到你的 PATH 中 — 无需 Python、uv 或 Go。",
+			"step1Title": "安装 Paca CLI",
+			"step1Description": "将 paca 命令下载到你的 PATH。无需 Go、Python 或 uv；编码 CLI 需要 Node.js 22 或更高版本。",
 			"step2Title": "运行本地桥接",
 			"step2Description": "生成一个令牌，然后在您的项目文件夹中运行此命令。",
 			"noTokenYet": "生成令牌以显示运行命令。",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "请立即复制 — 它不会再次显示，并且之前的密钥将立即失效。",
 			"step4GenericHint": "注册 MCP 服务器的具体步骤因 CLI 而异 — {{provider}} 通常会从自己的配置文件中读取。请使用此命令作为参考：",
 			"customProviderLabel": "您的自定义 ACP 服务器",
-			"done": "完成"
+			"done": "完成",
+			"providerAuthTitle": "登录你的编码 CLI",
+			"providerAuthDescription": "使用你的 {{provider}} 账户代替 API 密钥。如果已经登录，可跳过此步。",
+			"providerAuthCustomDescription": "继续之前，请按照其文档登录 {{provider}}。",
+			"connectTitle": "连接此电脑",
+			"connectDescription": "在项目文件夹中运行。第一条会打开浏览器让你授权；第二条运行代理并为它提供 Paca 工具，无需令牌或 API 密钥。",
+			"optionalSkillLabel": "可选：安装 Paca 技能：",
+			"useToken": "改用令牌和 API 密钥",
+			"useSignIn": "改用 OAuth 登录"
 		},
 		"detail": {
 			"tabs": {

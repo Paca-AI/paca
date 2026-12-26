@@ -430,8 +430,8 @@
 			"panelDescription": "在您自己的機器上執行此代理人的 ACP 伺服器，並在此連接。",
 			"statusConnected": "已連線",
 			"statusDisconnected": "未連線",
-			"step1Title": "安裝 ACP 橋接器",
-			"step1Description": "將預先建置的二進位檔下載到您的 PATH——無需 Python、uv 或 Go。",
+			"step1Title": "安裝 Paca CLI",
+			"step1Description": "將 paca 指令下載到你的 PATH。不需要 Go、Python 或 uv；編碼 CLI 需要 Node.js 22 以上版本。",
 			"step2Title": "執行本機橋接器",
 			"step2Description": "產生權杖，然後在您的專案資料夾中執行這個指令。",
 			"noTokenYet": "產生權杖以顯示執行指令。",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "請立即複製——此金鑰不會再次顯示，且先前的金鑰會立即失效。",
 			"step4GenericHint": "註冊 MCP 伺服器的確切步驟因 CLI 而異——{{provider}} 通常會從其自身的設定檔讀取。請以此指令作為參考：",
 			"customProviderLabel": "您的自訂 ACP 伺服器",
-			"done": "完成"
+			"done": "完成",
+			"providerAuthTitle": "登入你的編碼 CLI",
+			"providerAuthDescription": "使用你的 {{provider}} 帳戶代替 API 金鑰。若已登入，可略過此步驟。",
+			"providerAuthCustomDescription": "繼續之前，請依其文件登入 {{provider}}。",
+			"connectTitle": "連接這台電腦",
+			"connectDescription": "在專案資料夾中執行。第一個指令會開啟瀏覽器讓你授權；第二個會執行代理並提供 Paca 工具，不需要權杖或 API 金鑰。",
+			"optionalSkillLabel": "選用：安裝 Paca 技能：",
+			"useToken": "改用權杖與 API 金鑰",
+			"useSignIn": "改用 OAuth 登入"
 		},
 		"detail": {
 			"tabs": {

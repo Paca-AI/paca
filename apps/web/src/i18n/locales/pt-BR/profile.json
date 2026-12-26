@@ -273,6 +273,23 @@
 				"load": "Não foi possível carregar seus dispositivos conectados.",
 				"generic": "Algo deu errado. Tente novamente."
 			}
+		},
+		"connectedApps": {
+			"title": "Aplicativos conectados",
+			"description": "Aplicativos que você autorizou a usar o Paca com OAuth: clientes MCP, a CLI do Paca e agentes executados nos seus computadores.",
+			"empty": "Nenhum aplicativo conectado.",
+			"asAgent": "como o agente {{agent}}",
+			"connected": "Conectado em {{date}}",
+			"lastUsed": "Último uso em {{date}}",
+			"revoke": "Desconectar",
+			"revokeLabel": "Desconectar {{name}}",
+			"revokeTitle": "Desconectar este aplicativo?",
+			"revokeDescription": "{{name}} perde o acesso imediatamente e precisará ser aprovado novamente.",
+			"confirm": "Desconectar",
+			"errors": {
+				"load": "Não foi possível carregar os aplicativos conectados.",
+				"revoke": "Não foi possível desconectar o aplicativo. Tente novamente."
+			}
 		}
 	}
 }

@@ -430,8 +430,8 @@
 			"panelDescription": "Futtassa az agent ACP-szerverét a saját gépén, és csatlakoztassa ide.",
 			"statusConnected": "Csatlakoztatva",
 			"statusDisconnected": "Nincs csatlakoztatva",
-			"step1Title": "Az ACP bridge telepítése",
-			"step1Description": "Egy előre lefordított binárist tölt le a PATH-ra – nincs szükség Pythonra, uv-re vagy Góra.",
+			"step1Title": "A Paca CLI telepítése",
+			"step1Description": "Letölti a paca parancsot a PATH-ra. Nem kell Go, Python vagy uv; a kódoló CLI-hez Node.js 22 vagy újabb szükséges.",
 			"step2Title": "A helyi bridge futtatása",
 			"step2Description": "Hozzon létre egy tokent, majd futtassa ezt a projektmappájában.",
 			"noTokenYet": "A futtatási parancs megjelenítéséhez hozzon létre egy tokent.",
@@ -461,7 +461,15 @@
 			"step4KeyWarning": "Másolja ki most – később nem jelenik meg újra, és minden korábbi kulcs azonnal érvényét veszti.",
 			"step4GenericHint": "Az MCP-szerver regisztrálásának pontos lépései CLI-nként eltérnek – ezt jellemzően a saját konfigurációs fájljából olvassa ki: {{provider}}. Használja ezt a parancsot kiindulásként:",
 			"customProviderLabel": "saját egyéni ACP-szerver",
-			"done": "Kész"
+			"done": "Kész",
+			"providerAuthTitle": "Jelentkezzen be a kódoló CLI-be",
+			"providerAuthDescription": "Használja a(z) {{provider}} fiókját API-kulcs helyett. Hagyja ki, ha már be van jelentkezve.",
+			"providerAuthCustomDescription": "A folytatás előtt jelentkezzen be a(z) {{provider}} eszközbe a dokumentációja szerint.",
+			"connectTitle": "Csatlakoztassa ezt a számítógépet",
+			"connectDescription": "Futtassa ezeket a projekt mappájában. Az első megnyitja a böngészőt a jóváhagyáshoz; a második elindítja az ügynököt, és megadja neki a Paca eszközeit, token és API-kulcs nélkül.",
+			"optionalSkillLabel": "Nem kötelező: telepítse a Paca skillt:",
+			"useToken": "Token és API-kulcs használata helyette",
+			"useSignIn": "Bejelentkezés OAuth-tal helyette"
 		},
 		"detail": {
 			"tabs": {

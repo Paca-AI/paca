@@ -109,10 +109,16 @@
 #     PACA_REMOTE_MCP              yes/no                                 (default: yes, or what a kept
 #                                  .env records). yes sets MCP_REMOTE=on and OAUTH_ENABLED=true,
 #                                  generates an OAUTH_HMAC_SECRET if there is none and runs the
-#                                  mcp-http service; no sets them off, keeps the secret and scales
+#                                  mcp-http service; no turns it off, keeps the secret and scales
 #                                  mcp-http to 0. It stays off, with a warning, when PUBLIC_URL is
 #                                  not https (http only on localhost), the secret is under 32
 #                                  bytes, or the release has no mcp-http service.
+#
+#   OAuth sign-in (the paca CLI, agents on people's own computers)
+#     PACA_OAUTH                   yes/no                                 (default: yes). On wherever
+#                                  PUBLIC_URL is https (or http on localhost), with or without
+#                                  remote MCP, which needs it. no keeps it off (API keys still
+#                                  work) when remote MCP is off.
 #
 #   PACA_WEB, PACA_AGENT_RUNNER and PACA_REMOTE_MCP are also written to `.env`
 #   verbatim (see "Web app" / "Agent Runner" / "Remote MCP" below), so upgrade.sh can read the choice back.
@@ -195,6 +201,11 @@
 #                                  leaves it off with a warning; PACA_REMOTE_MCP=yes stops
 #                                  instead. no turns it off but keeps the secret. Recorded in
 #                                  .env as PACA_REMOTE_MCP so upgrade.sh keeps to it.
+#
+#   OAuth sign-in (the paca CLI, agents on people's own computers)
+#     PACA_OAUTH                   yes/no                                 (default: yes). On wherever
+#                                  PUBLIC_URL is https (or http on localhost); no keeps it off
+#                                  when remote MCP is off too.
 #
 #   PACA_WEB, PACA_AGENT_RUNNER and PACA_REMOTE_MCP are also written to .env, so upgrade.sh
 #   can read the choice back and keep these services scaled to 0 automatically
@@ -413,12 +424,12 @@ mcp_compose_ok() {
     grep -q '^  mcp-http:' "$1"
 }
 
-# mcp_blocker URL ENVFILE COMPOSEFILE
-# Prints why remote MCP cannot be turned on here, or nothing when it can. The
-# API refuses to start with OAuth on a PUBLIC_URL that is not an https origin
-# (http only on a loopback host) or with a secret under 32 bytes, so these are
+# oauth_blocker URL ENVFILE
+# Prints why OAuth cannot be turned on here, or nothing when it can. The API
+# refuses to start with OAuth on a PUBLIC_URL that is not an https origin (http
+# only on a loopback host) or with a secret under 32 bytes, so these are
 # checked before anything is written. Never prints the URL or the secret.
-mcp_blocker() {
+oauth_blocker() {
     local https_re='^https://[^/?#@[:space:]]+/?$'
     local loopback_re='^http://(localhost|127(\.[0-9]+){3}|\[::1\])(:[0-9]+)?/?$'
     local secret=""
@@ -431,33 +442,66 @@ mcp_blocker() {
         printf 'OAUTH_HMAC_SECRET in .env is shorter than 32 bytes, which the API rejects (replace it with openssl rand -base64 48, or remove the line to have one generated)'
         return 0
     fi
+    return 0
+}
+
+# mcp_blocker URL ENVFILE COMPOSEFILE
+# The same for remote MCP, which also needs its service in the compose file.
+mcp_blocker() {
+    local why
+    why="$(oauth_blocker "$1" "$2")"
+    if [[ -n "$why" ]]; then
+        printf '%s' "$why"
+        return 0
+    fi
     mcp_compose_ok "$3" || printf "this release's docker-compose.yml has no mcp-http service"
     return 0
+}
+
+# oauth_on FILE
+# Turns OAuth sign-in on, with a new secret when there is none.
+oauth_on() {
+    env_put "$1" OAUTH_ENABLED true
+    if [[ -z "$(mcp_val "$1" OAUTH_HMAC_SECRET)" ]]; then
+        env_put "$1" OAUTH_HMAC_SECRET "$(rand_hex 64)"
+        info "OAuth sign-in: a new OAUTH_HMAC_SECRET was generated and saved in .env. It is not shown here."
+    fi
 }
 
 # mcp_apply FILE yes|no
 # Writes the choice and what the gateway and API need for it, together:
 # PACA_REMOTE_MCP, MCP_REMOTE and OAUTH_ENABLED, plus an OAUTH_HMAC_SECRET when
-# turning it on and there is none. An existing secret is kept even when turning
-# it off, so turning it on again does not break connections that already exist.
-# Running it again changes nothing.
+# OAuth is turned on and there is none. An existing secret is kept even when
+# turning it off, so turning it on again does not break connections that
+# already exist. Running it again changes nothing.
+#
+# OAuth is also how the paca command line and agents on people's own computers
+# sign in, so without remote MCP it is still on wherever it can work, unless
+# PACA_OAUTH=no (from the environment, then recorded in FILE). Remote MCP needs
+# it, and turns it on whatever PACA_OAUTH says.
 mcp_apply() {
-    local f="$1" choice="$2" api
+    local f="$1" choice="$2" api oauth
     if ! grep -q '^PACA_REMOTE_MCP=' "$f"; then
         [[ -z "$(tail -c1 "$f")" ]] || echo >> "$f"
         printf '\n# Remote MCP for Claude connectors (yes/no), also kept in MCP_REMOTE and OAUTH_ENABLED.\n' >> "$f"
     fi
     env_put "$f" PACA_REMOTE_MCP "$choice"
+    oauth="$(printf '%s' "${PACA_OAUTH:-}" | tr '[:upper:]' '[:lower:]')"
+    case "$oauth" in
+        y|yes) oauth="yes"; env_put "$f" PACA_OAUTH yes ;;
+        n|no)  oauth="no"; env_put "$f" PACA_OAUTH no ;;
+        *)     oauth="$(mcp_val "$f" PACA_OAUTH)" ;;
+    esac
     if [[ "$choice" == "yes" ]]; then
         env_put "$f" MCP_REMOTE on
-        env_put "$f" OAUTH_ENABLED true
-        if [[ -z "$(mcp_val "$f" OAUTH_HMAC_SECRET)" ]]; then
-            env_put "$f" OAUTH_HMAC_SECRET "$(rand_hex 64)"
-            info "Remote MCP: a new OAUTH_HMAC_SECRET was generated and saved in .env. It is not shown here."
-        fi
+        oauth_on "$f"
     else
         env_put "$f" MCP_REMOTE off
-        env_put "$f" OAUTH_ENABLED false
+        if [[ "$oauth" != "no" && -z "$(oauth_blocker "$(mcp_val "$f" PUBLIC_URL)" "$f")" ]]; then
+            oauth_on "$f"
+        else
+            env_put "$f" OAUTH_ENABLED false
+        fi
     fi
     if ! grep -q '^PACA_MCP_IMAGE=' "$f"; then
         api="$(get_env_var "$f" PACA_API_IMAGE)"

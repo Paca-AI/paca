@@ -541,7 +541,7 @@ export function useEnvironmentPicker(
 	// locked regardless of agent type.
 	const environmentDisabled = disabled || agent?.agent_type === "provider_cli";
 	// An ACP agent runs entirely through the user's own local ACP client
-	// (apps/acp-bridge) — it never attaches to one of this project's static
+	// (apps/cli) — it never attaches to one of this project's static
 	// environments, so both pickers are hidden outright instead of merely
 	// disabled (same `!isAcp` gate agent-detail.tsx's Environment section
 	// already uses).

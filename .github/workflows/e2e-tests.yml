@@ -3,7 +3,7 @@ name: e2e-tests
 # Runs the Playwright specs in apps/e2e against the dedicated E2E docker stack
 # (deploy/docker-compose.e2e.yml). Manual trigger only: the stack builds every
 # service from source, so a run takes a while. Each selected browser runs as
-# its own parallel job with its own stack.
+# its own parallel job with its own stack, and so do the `paca` CLI specs.
 on:
   workflow_dispatch:
     inputs:
@@ -20,7 +20,7 @@ on:
         required: false
         default: "2"
       build_agent_server:
-        description: "Also build the paca-agent-server-goose:e2e sandbox image (large, only needed for real agent runs)"
+        description: "Also build the paca-agent-server-goose:e2e sandbox image for the browser jobs (large, only needed for real agent runs; the CLI job always builds it)"
         type: boolean
         required: false
         default: true
@@ -143,7 +143,8 @@ jobs:
         # E2E_SPECS is left unquoted on purpose so several paths split into args.
         run: |
           PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/$E2E_BROWSER" PLAYWRIGHT_HTML_OPEN=never \
-            bunx playwright test --project="$E2E_BROWSER" --output="test-results/$E2E_BROWSER" $E2E_SPECS
+            bunx playwright test --project="$E2E_BROWSER" --output="test-results/$E2E_BROWSER" \
+            ${E2E_SPECS:+--pass-with-no-tests} $E2E_SPECS
 
       - name: Dump stack logs
         if: failure()
@@ -165,8 +166,118 @@ jobs:
         if: always()
         run: docker compose -f deploy/docker-compose.e2e.yml down -v
 
-  # The same specs in Chrome, with the app installed from deploy/helm/paca on a
-  # kind cluster. The specs about Kubernetes itself are in e2e-k8s.yml.
+  # tests/cli: the real `paca` binary against its own stack. No browser project
+  # includes these.
+  e2e-cli:
+    name: Playwright (CLI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      # tests/cli also runs `node` itself: the MCP server and a stand-in coding CLI.
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Setup Go (tests/cli builds and runs apps/cli)
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.23"
+
+      - name: Cache Bun packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('apps/e2e/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        working-directory: apps/e2e
+        run: bun install --frozen-lockfile
+
+      - name: Build the MCP server (`paca doc edit` runs it)
+        working-directory: apps/mcp
+        run: bun install --frozen-lockfile && bun run build
+
+      # The consent pages are answered, and results checked, in Chrome.
+      - name: Install Chromium
+        working-directory: apps/e2e
+        run: |
+          # See the e2e job: Microsoft's apt repository can abort --with-deps.
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm
+          bunx playwright install --with-deps chromium
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # The environment commands start real sandboxes.
+      - name: Build agent-server sandbox image
+        run: |
+          docker build \
+            -f services/agent-server/Dockerfile \
+            -t paca-agent-server-goose:e2e \
+            services/agent-server
+
+      - name: Start E2E stack
+        run: |
+          # The plugin stores are gitignored; create them so the bind mounts
+          # are owned by the runner user rather than created as root by Docker.
+          mkdir -p plugins/local/{backend,frontend,mcp,skills}
+          docker compose -f deploy/docker-compose.e2e.yml up -d --build --wait
+
+      - name: Run Playwright tests
+        working-directory: apps/e2e
+        env:
+          CI: "true"
+          E2E_BASE_URL: http://localhost
+          E2E_WORKERS: ${{ inputs.workers }}
+          E2E_SPECS: ${{ inputs.specs }}
+        # E2E_SPECS is left unquoted on purpose so several paths split into args.
+        # With every spec run, cli-coverage (which runs tests/cli first) also
+        # checks that each command of the CLI was among them.
+        run: |
+          project=cli-coverage
+          if [ -n "$E2E_SPECS" ]; then project=cli; fi
+          PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/cli" PLAYWRIGHT_HTML_OPEN=never \
+            bunx playwright test --project="$project" --output="test-results/cli" \
+            ${E2E_SPECS:+--pass-with-no-tests} $E2E_SPECS
+
+      - name: Dump stack logs
+        if: failure()
+        run: docker compose -f deploy/docker-compose.e2e.yml logs --no-color > e2e-stack.log 2>&1 || true
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report-cli
+          path: |
+            apps/e2e/playwright-report/
+            apps/e2e/test-results/
+            e2e-stack.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Tear down E2E stack
+        if: always()
+        run: docker compose -f deploy/docker-compose.e2e.yml down -v
+
+  # The same specs in Chrome, and the CLI ones, with the app installed from
+  # deploy/helm/paca on a kind cluster. The specs about Kubernetes itself are in
+  # e2e-k8s.yml.
   e2e-k8s:
     name: Playwright (chromium, k8s)
     runs-on: ubuntu-latest
@@ -177,6 +288,18 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
+
+      # tests/cli also runs `node` itself: the MCP server and a stand-in coding CLI.
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Setup Go (tests/cli builds and runs apps/cli)
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -227,7 +350,7 @@ jobs:
         # E2E_SPECS is left unquoted on purpose so several paths split into args.
         run: |
           PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/chromium" PLAYWRIGHT_HTML_OPEN=never \
-            bunx playwright test --project=chromium --output="test-results/chromium" $E2E_SPECS
+            bunx playwright test --project=chromium --project=cli --output="test-results/chromium" $E2E_SPECS
 
       - name: Dump cluster state
         if: failure()

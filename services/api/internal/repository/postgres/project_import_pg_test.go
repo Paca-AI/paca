@@ -366,13 +366,13 @@ func TestProjectImportRepository_PG(t *testing.T) {
 	}
 }
 
-// TestProjectsImportGrant_PG runs migration 000119's grant over custom roles:
+// TestProjectsImportGrant_PG runs migration 000120's grant over custom roles:
 // a statement that names projects:create gains projects:import, once, and
 // nothing else changes. One about project groups only does not: an import
 // creates its project outside any group.
 func TestProjectsImportGrant_PG(t *testing.T) {
 	db := newIAMPGTestDB(t)
-	raw, err := migrations.FS.ReadFile("000119_add_project_imports.sql")
+	raw, err := migrations.FS.ReadFile("000120_add_project_imports.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

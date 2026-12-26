@@ -1,0 +1,856 @@
+{
+ "paragraph": {
+  "markdown": "Hello **bold** and *italic* and ~~gone~~ `code` [link](https://example.com).",
+  "blocks": [
+   {
+    "type": "paragraph",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Hello ",
+      "styles": {}
+     },
+     {
+      "type": "text",
+      "text": "bold",
+      "styles": {
+       "bold": true
+      }
+     },
+     {
+      "type": "text",
+      "text": " and ",
+      "styles": {}
+     },
+     {
+      "type": "text",
+      "text": "italic",
+      "styles": {
+       "italic": true
+      }
+     },
+     {
+      "type": "text",
+      "text": " and ",
+      "styles": {}
+     },
+     {
+      "type": "text",
+      "text": "gone",
+      "styles": {
+       "strike": true
+      }
+     },
+     {
+      "type": "text",
+      "text": " ",
+      "styles": {}
+     },
+     {
+      "type": "text",
+      "text": "code",
+      "styles": {
+       "code": true
+      }
+     },
+     {
+      "type": "text",
+      "text": " ",
+      "styles": {}
+     },
+     {
+      "type": "link",
+      "href": "https://example.com",
+      "content": [
+       {
+        "type": "text",
+        "text": "link",
+        "styles": {}
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": ".",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "headings": {
+  "markdown": "# One\n\n## Two\n\n### Three\n\n#### Four",
+  "blocks": [
+   {
+    "type": "heading",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "level": 1,
+     "isToggleable": false
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "One",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "heading",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "level": 2,
+     "isToggleable": false
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Two",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "heading",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "level": 3,
+     "isToggleable": false
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Three",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "heading",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "level": 4,
+     "isToggleable": false
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Four",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "lists": {
+  "markdown": "- a\n- b\n  - nested\n\n1. one\n2. two\n\n3. three",
+  "blocks": [
+   {
+    "type": "bulletListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "a",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "bulletListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "b",
+      "styles": {}
+     }
+    ],
+    "children": [
+     {
+      "type": "bulletListItem",
+      "props": {
+       "backgroundColor": "default",
+       "textColor": "default",
+       "textAlignment": "left"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "nested",
+        "styles": {}
+       }
+      ],
+      "children": []
+     }
+    ]
+   },
+   {
+    "type": "numberedListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "one",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "numberedListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "two",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "numberedListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "three",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "start": {
+  "markdown": "5. five\n6. six",
+  "blocks": [
+   {
+    "type": "numberedListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "start": 5
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "five",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "numberedListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "six",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "checks": {
+  "markdown": "- [ ] todo\n- [x] done",
+  "blocks": [
+   {
+    "type": "checkListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "checked": false
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "todo",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "checkListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "checked": true
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "done",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "quote": {
+  "markdown": "> quoted **text**\n> second line",
+  "blocks": [
+   {
+    "type": "quote",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "quoted ",
+      "styles": {}
+     },
+     {
+      "type": "text",
+      "text": "text",
+      "styles": {
+       "bold": true
+      }
+     },
+     {
+      "type": "text",
+      "text": " second line",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "code": {
+  "markdown": "```go\nfunc main() {}\n```\n\n```\nplain\n```",
+  "blocks": [
+   {
+    "type": "codeBlock",
+    "props": {
+     "language": "go"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "func main() {}",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "codeBlock",
+    "props": {
+     "language": "text"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "plain",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "table": {
+  "markdown": "| A | B |\n|---|:-:|\n| 1 | `x` |\n| 2 \\| 3 |  |",
+  "blocks": [
+   {
+    "type": "table",
+    "props": {
+     "textColor": "default"
+    },
+    "content": {
+     "type": "tableContent",
+     "columnWidths": [
+      null,
+      null
+     ],
+     "headerRows": 1,
+     "rows": [
+      {
+       "cells": [
+        {
+         "type": "tableCell",
+         "content": [
+          {
+           "type": "text",
+           "text": "A",
+           "styles": {}
+          }
+         ],
+         "props": {
+          "colspan": 1,
+          "rowspan": 1,
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+         }
+        },
+        {
+         "type": "tableCell",
+         "content": [
+          {
+           "type": "text",
+           "text": "B",
+           "styles": {}
+          }
+         ],
+         "props": {
+          "colspan": 1,
+          "rowspan": 1,
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+         }
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "type": "tableCell",
+         "content": [
+          {
+           "type": "text",
+           "text": "1",
+           "styles": {}
+          }
+         ],
+         "props": {
+          "colspan": 1,
+          "rowspan": 1,
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+         }
+        },
+        {
+         "type": "tableCell",
+         "content": [
+          {
+           "type": "text",
+           "text": "x",
+           "styles": {
+            "code": true
+           }
+          }
+         ],
+         "props": {
+          "colspan": 1,
+          "rowspan": 1,
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+         }
+        }
+       ]
+      },
+      {
+       "cells": [
+        {
+         "type": "tableCell",
+         "content": [
+          {
+           "type": "text",
+           "text": "2 | 3",
+           "styles": {}
+          }
+         ],
+         "props": {
+          "colspan": 1,
+          "rowspan": 1,
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+         }
+        },
+        {
+         "type": "tableCell",
+         "content": [],
+         "props": {
+          "colspan": 1,
+          "rowspan": 1,
+          "backgroundColor": "default",
+          "textColor": "default",
+          "textAlignment": "left"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "children": []
+   }
+  ]
+ },
+ "divider": {
+  "markdown": "a\n\n---\n\nb",
+  "blocks": [
+   {
+    "type": "paragraph",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "a",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "divider",
+    "props": {},
+    "children": []
+   },
+   {
+    "type": "paragraph",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "b",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "nested": {
+  "markdown": "- item\n\n  paragraph in item\n\n  ```js\n  x\n  ```\n\n- next",
+  "blocks": [
+   {
+    "type": "bulletListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "item",
+      "styles": {}
+     }
+    ],
+    "children": [
+     {
+      "type": "paragraph",
+      "props": {
+       "backgroundColor": "default",
+       "textColor": "default",
+       "textAlignment": "left"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "paragraph in item",
+        "styles": {}
+       }
+      ],
+      "children": []
+     },
+     {
+      "type": "codeBlock",
+      "props": {
+       "language": "js"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "styles": {}
+       }
+      ],
+      "children": []
+     }
+    ]
+   },
+   {
+    "type": "bulletListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "next",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "angle": {
+  "markdown": "Use <store> and a < b, `<tag>` stays. https://example.com/<id>",
+  "blocks": [
+   {
+    "type": "paragraph",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Use <store> and a < b, ",
+      "styles": {}
+     },
+     {
+      "type": "text",
+      "text": "<tag>",
+      "styles": {
+       "code": true
+      }
+     },
+     {
+      "type": "text",
+      "text": " stays. ",
+      "styles": {}
+     },
+     {
+      "type": "link",
+      "href": "https://example.com/",
+      "content": [
+       {
+        "type": "text",
+        "text": "https://example.com/",
+        "styles": {}
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": "<id>",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "nestedstyles": {
+  "markdown": "**bold _and italic_** and [**bold link**](https://x.io \"t\")",
+  "blocks": [
+   {
+    "type": "paragraph",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "bold ",
+      "styles": {
+       "bold": true
+      }
+     },
+     {
+      "type": "text",
+      "text": "and italic",
+      "styles": {
+       "bold": true,
+       "italic": true
+      }
+     },
+     {
+      "type": "text",
+      "text": " and ",
+      "styles": {}
+     },
+     {
+      "type": "link",
+      "href": "https://x.io",
+      "content": [
+       {
+        "type": "text",
+        "text": "bold link",
+        "styles": {
+         "bold": true
+        }
+       }
+      ]
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "autolink": {
+  "markdown": "see https://example.com/path and <https://example.org>",
+  "blocks": [
+   {
+    "type": "paragraph",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "see ",
+      "styles": {}
+     },
+     {
+      "type": "link",
+      "href": "https://example.com/path",
+      "content": [
+       {
+        "type": "text",
+        "text": "https://example.com/path",
+        "styles": {}
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": " and ",
+      "styles": {}
+     },
+     {
+      "type": "link",
+      "href": "https://example.org",
+      "content": [
+       {
+        "type": "text",
+        "text": "https://example.org",
+        "styles": {}
+       }
+      ]
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "escapes": {
+  "markdown": "\\*not italic\\* &amp; &lt; 1\\. no list",
+  "blocks": [
+   {
+    "type": "paragraph",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "*not italic* & < 1. no list",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ },
+ "lazy": {
+  "markdown": "- [ ] loose\n\n- [ ] items",
+  "blocks": [
+   {
+    "type": "checkListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "checked": false
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "loose",
+      "styles": {}
+     }
+    ],
+    "children": []
+   },
+   {
+    "type": "checkListItem",
+    "props": {
+     "backgroundColor": "default",
+     "textColor": "default",
+     "textAlignment": "left",
+     "checked": false
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "items",
+      "styles": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ }
+}

@@ -50,7 +50,7 @@ func acpSkillTrigger(acpProvider string) string {
 }
 
 // BuildACPMessage builds the message sent to trigger an ACP agent — mirrors
-// prompt.py's build_acp_message exactly: apps/acp-bridge's ConversationRunner
+// prompt.py's build_acp_message exactly: apps/cli's ConversationRunner
 // only ever calls conversation.send_message(message) on a plain local
 // Conversation, with no separate system-suffix channel (unlike the
 // LLM/sandbox path's AgentContext.system_message_suffix), so project and

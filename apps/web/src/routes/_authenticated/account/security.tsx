@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { ChangePasswordCard } from "@/components/profile/ChangePasswordCard";
+import { ConnectedAppsCard } from "@/components/profile/ConnectedAppsCard";
 import { MfaCard } from "@/components/profile/mfa/MfaCard";
 import { PasskeysCard } from "@/components/profile/mfa/PasskeysCard";
 import { SessionsCard } from "@/components/profile/SessionsCard";
@@ -28,6 +29,7 @@ function SecurityPage() {
 			<PasskeysCard />
 			<ChangePasswordCard mustChange={user?.must_change_password ?? false} />
 			<SessionsCard />
+			<ConnectedAppsCard />
 		</div>
 	);
 }

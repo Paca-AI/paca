@@ -148,7 +148,9 @@ type Repository interface {
 	ListCronCandidates(ctx context.Context) ([]CronCandidate, error)
 	// RecordCronFire upserts nodeID's last-fired-at timestamp — cron is
 	// recurring, so (unlike RecordDueDateFire) this is a single row per
-	// node kept current, not an append-only log.
+	// node kept current, not an append-only log. Activating an automation or
+	// changing a schedule sets it too, so the scheduler only looks for
+	// occurrences after that moment.
 	RecordCronFire(ctx context.Context, automationID, nodeID uuid.UUID, firedAt time.Time) error
 
 	// --- Webhook trigger tokens -------------------------------------------------

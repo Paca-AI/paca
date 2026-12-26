@@ -1035,3 +1035,21 @@ func TestValidateTriggerConfig_FieldChanged(t *testing.T) {
 		t.Fatal("strict mode needs a field")
 	}
 }
+
+func TestSameSchedule(t *testing.T) {
+	saved := `{"cron_expression":"0 9 * * *","timezone":"UTC"}`
+	for name, c := range map[string]struct {
+		config string
+		want   bool
+	}{
+		"unchanged":          {saved, true},
+		"other field":        {`{"cron_expression":"0 9 * * *","timezone":"UTC","target_task_id":"7f6c2f0e-6a52-4c8e-9f0b-0d5f3f1c2a11"}`, true},
+		"surrounding spaces": {`{"cron_expression":" 0 9 * * * ","timezone":"UTC"}`, true},
+		"other time":         {`{"cron_expression":"0 8 * * *","timezone":"UTC"}`, false},
+		"other zone":         {`{"cron_expression":"0 9 * * *","timezone":"Europe/Berlin"}`, false},
+	} {
+		if got := sameSchedule(json.RawMessage(saved), json.RawMessage(c.config)); got != c.want {
+			t.Errorf("%s: sameSchedule = %v, want %v", name, got, c.want)
+		}
+	}
+}

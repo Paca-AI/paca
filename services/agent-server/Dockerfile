@@ -18,7 +18,7 @@
 # `ghcr.io/v2/aaif-goose/goose/manifests/1.51.0` returned this OCI image
 # index's Docker-Content-Digest, and the image was pulled and run against
 # that exact digest — `--version` reports 1.51.0 and `acp --help` still runs
-# (the ACP server subcommand Paca launches via apps/acp-bridge's provider
+# (the ACP server subcommand Paca launches via apps/cli's provider
 # registry).
 #
 # The E2E suite's raw-upstream-image subset (needs only this digest, no

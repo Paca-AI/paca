@@ -388,7 +388,7 @@ func principalProbe(w http.ResponseWriter, req *http.Request) {
 	actor, _ := ActorIDFromContext(req.Context())
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"ok": ok, "account_id": p.AccountID.String(), "kind": string(p.Kind), "method": p.Method,
-		"agent_ok": agentOK, "agent_id": agentID.String(), "actor": actor.String(),
+		"agent_ok": agentOK, "agent_id": agentID.String(), "actor": actor.String(), "grant_id": p.GrantID,
 	})
 }
 
@@ -400,6 +400,7 @@ type probeResp struct {
 	AgentOK   bool   `json:"agent_ok"`
 	AgentID   string `json:"agent_id"`
 	Actor     string `json:"actor"`
+	GrantID   string `json:"grant_id"`
 }
 
 func probe(t *testing.T, h http.Handler, req *http.Request) (int, probeResp) {

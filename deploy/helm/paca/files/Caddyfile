@@ -308,7 +308,7 @@
 	# -- Agent Runner local ACP bridge ---------------------------------------------
 	#
 	# The only part of agent-runner exposed publicly: the WebSocket a user's
-	# local `paca-acp-bridge` daemon connects to (see
+	# local `paca agent bridge` daemon connects to (see
 	# internal/acpbridge/server.go's handleWS — the Go replacement for the
 	# old services/ai-agent's routes/bridge.py). WebSocket upgrades are
 	# proxied automatically, same as the realtime service above.

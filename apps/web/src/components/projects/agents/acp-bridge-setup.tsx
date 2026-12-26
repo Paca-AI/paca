@@ -15,16 +15,33 @@ import {
 	globalAcpBridgeStatusQueryOptions,
 } from "@/lib/agent-api";
 import { copyToClipboard } from "@/lib/clipboard";
+import { oauthEnabledQueryOptions } from "@/lib/oauth-api";
 
 // Fixed commands for the setup steps that don't depend on any
-// server-generated value — only the bridge run command comes back from the
-// API, since it embeds the freshly generated token. Installs a prebuilt
-// binary (see scripts/install-acp-bridge.sh, uploaded to every GitHub
-// release alongside the binaries themselves) — no Go toolchain, Python, or
-// uv required on the end user's machine, only Node.js for the `npx`-launched
-// ACP CLI itself.
-const BRIDGE_INSTALL_COMMAND =
-	"curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install-acp-bridge.sh | bash";
+// server-generated value — only the token's bridge run command comes back
+// from the API, since it embeds the freshly generated token. Installs a
+// prebuilt `paca` binary (see scripts/install-cli.sh, uploaded to every
+// GitHub release alongside the binaries themselves) — no Go toolchain,
+// Python, or uv required on the end user's machine, only Node.js for the
+// `npx`-launched ACP CLI and MCP server.
+const CLI_INSTALL_COMMAND =
+	"curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install-cli.sh | bash";
+
+// The commands that need no secret: sign in as the agent (approved in the
+// browser), then run it.
+function agentLoginCommand(agentId: string, projectId?: string): string {
+	const project = projectId ? ` --project ${projectId}` : "";
+	return `paca agent login ${agentId}${project} --server ${window.location.origin}`;
+}
+
+function agentBridgeCommand(agentId: string): string {
+	return `paca agent bridge ${agentId} --server ${window.location.origin}`;
+}
+
+// The coding CLIs `paca agent auth` can sign in with the user's own account.
+function providerAuthCommand(provider: ACPProvider): string | null {
+	return provider === "custom" ? null : `paca agent auth ${provider}`;
+}
 
 // Claude Code's CLI needs its own one-time interactive login, separate from
 // (and prior to) authenticating the bridge to Paca — the bridge invokes
@@ -249,6 +266,9 @@ function buildMcpConnectCommand(
 }
 
 type CopyField =
+	| "providerAuth"
+	| "login"
+	| "bridge"
 	| "install"
 	| "run"
 	| "runPowershell"
@@ -373,6 +393,14 @@ export function AcpBridgeSetup({
 	const [revealed, setRevealed] = useState<AcpBridgeToken | null>(initialToken);
 	const [generatedKey, setGeneratedKey] = useState<string | null>(initialKey);
 	const [copiedField, setCopiedField] = useState<CopyField | null>(null);
+	// With OAuth on the server, signing in is the way in; a token and an API
+	// key stay available for who prefers them (and are all there is without).
+	const { data: oauthEnabled } = useQuery(oauthEnabledQueryOptions);
+	const [preferToken, setPreferToken] = useState(initialToken !== null);
+	const signIn = oauthEnabled === true && !preferToken;
+	const authCommand = providerAuthCommand(acpProvider);
+	const loginCommand = agentLoginCommand(agentId, projectId);
+	const bridgeCommand = agentBridgeCommand(agentId);
 	const hasAnyToken = hasToken || revealed !== null;
 	const hasAnyKey = hasKey || generatedKey !== null;
 	const isClaudeCode = acpProvider === "claude-code";
@@ -400,12 +428,13 @@ export function AcpBridgeSetup({
 				? { file: "~/.config/goose/config.yaml", section: "extensions" }
 				: null;
 
+	const watchStatus = signIn || hasAnyToken;
 	const { data: status } = useQuery(
 		projectId
 			? acpBridgeStatusQueryOptions(projectId, agentId, {
-					enabled: hasAnyToken,
+					enabled: watchStatus,
 				})
-			: globalAcpBridgeStatusQueryOptions(agentId, { enabled: hasAnyToken }),
+			: globalAcpBridgeStatusQueryOptions(agentId, { enabled: watchStatus }),
 	);
 
 	const generateMutation = useMutation({
@@ -456,7 +485,7 @@ export function AcpBridgeSetup({
 				</span>
 			</div>
 
-			{/* Step 1 — install the bridge */}
+			{/* Step 1 — install the CLI */}
 			<div className="space-y-1.5">
 				<StepHeading index={1} title={t("agents.acpSetup.step1Title")} />
 				<p className="text-xs text-muted-foreground pl-7">
@@ -464,209 +493,292 @@ export function AcpBridgeSetup({
 				</p>
 				<div className="pl-7">
 					<CommandBox
-						command={BRIDGE_INSTALL_COMMAND}
+						command={CLI_INSTALL_COMMAND}
 						copied={copiedField === "install"}
-						onCopy={() => copy("install", BRIDGE_INSTALL_COMMAND)}
+						onCopy={() => copy("install", CLI_INSTALL_COMMAND)}
 					/>
 				</div>
 			</div>
 
-			{/* Step 2 — install the Paca skill & connect the MCP server: one
+			{signIn ? (
+				<>
+					<div className="space-y-1.5">
+						<StepHeading
+							index={2}
+							title={t("agents.acpSetup.providerAuthTitle")}
+						/>
+						<p className="text-xs text-muted-foreground pl-7">
+							{t(
+								authCommand
+									? "agents.acpSetup.providerAuthDescription"
+									: "agents.acpSetup.providerAuthCustomDescription",
+								{ provider: providerLabel(acpProvider, t) },
+							)}
+						</p>
+						{authCommand && (
+							<div className="pl-7">
+								<CommandBox
+									command={authCommand}
+									copied={copiedField === "providerAuth"}
+									onCopy={() => copy("providerAuth", authCommand)}
+								/>
+							</div>
+						)}
+					</div>
+
+					<div className="space-y-1.5">
+						<StepHeading index={3} title={t("agents.acpSetup.connectTitle")} />
+						<p className="text-xs text-muted-foreground pl-7">
+							{t("agents.acpSetup.connectDescription")}
+						</p>
+						<div className="pl-7 space-y-2">
+							<CommandBox
+								command={loginCommand}
+								copied={copiedField === "login"}
+								onCopy={() => copy("login", loginCommand)}
+							/>
+							<CommandBox
+								command={bridgeCommand}
+								copied={copiedField === "bridge"}
+								onCopy={() => copy("bridge", bridgeCommand)}
+							/>
+							{canAutoInstallSkill && (
+								<div className="space-y-1">
+									<p className="text-xs text-muted-foreground">
+										{t("agents.acpSetup.optionalSkillLabel")}
+									</p>
+									<CommandBox
+										command={skillInstallCommand()}
+										copied={copiedField === "skill"}
+										onCopy={() => copy("skill", skillInstallCommand())}
+									/>
+								</div>
+							)}
+						</div>
+					</div>
+
+					<Button
+						variant="link"
+						size="sm"
+						className="h-auto p-0"
+						onClick={() => setPreferToken(true)}
+					>
+						{t("agents.acpSetup.useToken")}
+					</Button>
+				</>
+			) : (
+				<>
+					{/* Step 2 — install the Paca skill & connect the MCP server: one
 			    generate action for both, since they need the same key, but
 			    shown as two separate commands (a single chained `&&` line got
 			    too long to read/copy comfortably) */}
-			<div className="space-y-1.5">
-				<StepHeading index={2} title={t("agents.acpSetup.stepSkillMcpTitle")} />
-				<p className="text-xs text-muted-foreground pl-7">
-					{t("agents.acpSetup.stepSkillMcpDescription")}
-				</p>
-				{!canAutoInstallSkill && (
-					<p className="text-xs text-muted-foreground rounded-md bg-muted/40 px-3 py-2 mx-7">
-						{t("agents.acpSetup.step3NotAvailable", {
-							provider: providerLabel(acpProvider, t),
-						})}{" "}
-						<a
-							href={SKILL_CONTENT_URL}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="underline hover:text-foreground"
-						>
-							{t("agents.acpSetup.step3ViewContent")}
-						</a>
-					</p>
-				)}
-				{!isClaudeCode && (
-					<p className="text-xs text-muted-foreground pl-7">
-						{t("agents.acpSetup.step4GenericHint", {
-							provider: providerLabel(acpProvider, t),
-						})}
-					</p>
-				)}
-				<div className="pl-7 space-y-2">
-					{!hasAnyKey && (
-						<p className="text-xs text-muted-foreground">
-							{t("agents.acpSetup.step4NoKeyYet")}
+					<div className="space-y-1.5">
+						<StepHeading
+							index={2}
+							title={t("agents.acpSetup.stepSkillMcpTitle")}
+						/>
+						<p className="text-xs text-muted-foreground pl-7">
+							{t("agents.acpSetup.stepSkillMcpDescription")}
 						</p>
-					)}
-					{generateKeyMutation.isError && (
-						<p className="text-xs text-destructive">
-							{t("agents.acpSetup.step4GenerateFailed")}
-						</p>
-					)}
-					{(skillCommand || mcpCommand) && (
-						<div className="space-y-2">
-							<p className="text-xs text-warning">
-								{t("agents.acpSetup.step4KeyWarning")}
+						{!canAutoInstallSkill && (
+							<p className="text-xs text-muted-foreground rounded-md bg-muted/40 px-3 py-2 mx-7">
+								{t("agents.acpSetup.step3NotAvailable", {
+									provider: providerLabel(acpProvider, t),
+								})}{" "}
+								<a
+									href={SKILL_CONTENT_URL}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="underline hover:text-foreground"
+								>
+									{t("agents.acpSetup.step3ViewContent")}
+								</a>
 							</p>
-							{skillCommand && (
-								<div className="space-y-1">
-									<p className="text-xs text-muted-foreground">
-										{t("agents.acpSetup.stepSkillMcpSkillLabel")}
-									</p>
-									<CommandBox
-										command={skillCommand}
-										copied={copiedField === "skill"}
-										onCopy={() => copy("skill", skillCommand)}
-									/>
-								</div>
-							)}
-							{mcpCommand && (
-								<div className="space-y-1">
-									<p className="text-xs text-muted-foreground">
-										{mcpConfigFile
-											? t(
-													"agents.acpSetup.stepSkillMcpConnectLabelConfig",
-													mcpConfigFile,
-												)
-											: t("agents.acpSetup.stepSkillMcpConnectLabel")}
-									</p>
-									<CommandBox
-										command={mcpCommand}
-										copied={copiedField === "mcp"}
-										onCopy={() => copy("mcp", mcpCommand)}
-									/>
-								</div>
-							)}
-						</div>
-					)}
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => generateKeyMutation.mutate()}
-						disabled={!canWrite || generateKeyMutation.isPending}
-					>
-						{generateKeyMutation.isPending ? (
-							<>
-								<Spinner aria-hidden="true" className="mr-1.5" />
-								{t("agents.acpSetup.step4Generating")}
-							</>
-						) : hasAnyKey ? (
-							t("agents.acpSetup.step4RegenerateButton")
-						) : (
-							t("agents.acpSetup.step4GenerateButton")
 						)}
-					</Button>
-				</div>
-			</div>
-
-			{/* Step 3 — run the bridge (last: it starts the CLI process that
-			    depends on the skill/MCP config from the step above) */}
-			<div className="space-y-1.5">
-				<StepHeading index={3} title={t("agents.acpSetup.step2Title")} />
-				<p className="text-xs text-muted-foreground pl-7">
-					{t("agents.acpSetup.step2Description")}
-				</p>
-				<div className="pl-7 space-y-2">
-					{isClaudeCode ? (
-						<div className="space-y-1.5 pb-1">
-							<p className="text-xs text-muted-foreground">
-								{t("agents.acpSetup.claudeSetupTokenHint")}
+						{!isClaudeCode && (
+							<p className="text-xs text-muted-foreground pl-7">
+								{t("agents.acpSetup.step4GenericHint", {
+									provider: providerLabel(acpProvider, t),
+								})}
 							</p>
-							<CommandBox
-								command={CLAUDE_SETUP_TOKEN_COMMAND}
-								copied={copiedField === "claudeSetupToken"}
-								onCopy={() =>
-									copy("claudeSetupToken", CLAUDE_SETUP_TOKEN_COMMAND)
-								}
-							/>
-							<p className="text-xs text-muted-foreground">
-								{t("agents.acpSetup.claudeOauthExportHint")}
-							</p>
-							<CommandBox
-								command={CLAUDE_OAUTH_EXPORT_COMMAND}
-								copied={copiedField === "claudeOauthExport"}
-								onCopy={() =>
-									copy("claudeOauthExport", CLAUDE_OAUTH_EXPORT_COMMAND)
-								}
-							/>
-						</div>
-					) : (
-						localAuthExport && (
-							<div className="space-y-1.5 pb-1">
+						)}
+						<div className="pl-7 space-y-2">
+							{!hasAnyKey && (
 								<p className="text-xs text-muted-foreground">
-									{t("agents.acpSetup.localAuthExportHint", {
-										provider: providerLabel(acpProvider, t),
-									})}
+									{t("agents.acpSetup.step4NoKeyYet")}
 								</p>
-								<CommandBox
-									command={localAuthExport}
-									copied={copiedField === "localAuthExport"}
-									onCopy={() => copy("localAuthExport", localAuthExport)}
-								/>
-							</div>
-						)
-					)}
-					{!hasAnyToken && (
-						<p className="text-xs text-muted-foreground">
-							{t("agents.acpSetup.noTokenYet")}
-						</p>
-					)}
-					{generateMutation.isError && (
-						<p className="text-xs text-destructive">
-							{t("agents.acpSetup.generateFailed")}
-						</p>
-					)}
-					{revealed && (
-						<div className="space-y-1.5">
-							<p className="text-xs text-warning">
-								{t("agents.acpSetup.tokenWarning")}
-							</p>
-							<CommandBox
-								command={revealed.run_command}
-								copied={copiedField === "run"}
-								onCopy={() => copy("run", revealed.run_command)}
-							/>
-							<p className="text-xs text-muted-foreground">
-								{t("agents.acpSetup.powershellHint")}
-							</p>
-							<CommandBox
-								command={revealed.run_command_powershell}
-								copied={copiedField === "runPowershell"}
-								onCopy={() =>
-									copy("runPowershell", revealed.run_command_powershell)
-								}
-							/>
+							)}
+							{generateKeyMutation.isError && (
+								<p className="text-xs text-destructive">
+									{t("agents.acpSetup.step4GenerateFailed")}
+								</p>
+							)}
+							{(skillCommand || mcpCommand) && (
+								<div className="space-y-2">
+									<p className="text-xs text-warning">
+										{t("agents.acpSetup.step4KeyWarning")}
+									</p>
+									{skillCommand && (
+										<div className="space-y-1">
+											<p className="text-xs text-muted-foreground">
+												{t("agents.acpSetup.stepSkillMcpSkillLabel")}
+											</p>
+											<CommandBox
+												command={skillCommand}
+												copied={copiedField === "skill"}
+												onCopy={() => copy("skill", skillCommand)}
+											/>
+										</div>
+									)}
+									{mcpCommand && (
+										<div className="space-y-1">
+											<p className="text-xs text-muted-foreground">
+												{mcpConfigFile
+													? t(
+															"agents.acpSetup.stepSkillMcpConnectLabelConfig",
+															mcpConfigFile,
+														)
+													: t("agents.acpSetup.stepSkillMcpConnectLabel")}
+											</p>
+											<CommandBox
+												command={mcpCommand}
+												copied={copiedField === "mcp"}
+												onCopy={() => copy("mcp", mcpCommand)}
+											/>
+										</div>
+									)}
+								</div>
+							)}
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => generateKeyMutation.mutate()}
+								disabled={!canWrite || generateKeyMutation.isPending}
+							>
+								{generateKeyMutation.isPending ? (
+									<>
+										<Spinner aria-hidden="true" className="mr-1.5" />
+										{t("agents.acpSetup.step4Generating")}
+									</>
+								) : hasAnyKey ? (
+									t("agents.acpSetup.step4RegenerateButton")
+								) : (
+									t("agents.acpSetup.step4GenerateButton")
+								)}
+							</Button>
 						</div>
+					</div>
+
+					{/* Step 3 — run the bridge (last: it starts the CLI process that
+			    depends on the skill/MCP config from the step above) */}
+					<div className="space-y-1.5">
+						<StepHeading index={3} title={t("agents.acpSetup.step2Title")} />
+						<p className="text-xs text-muted-foreground pl-7">
+							{t("agents.acpSetup.step2Description")}
+						</p>
+						<div className="pl-7 space-y-2">
+							{isClaudeCode ? (
+								<div className="space-y-1.5 pb-1">
+									<p className="text-xs text-muted-foreground">
+										{t("agents.acpSetup.claudeSetupTokenHint")}
+									</p>
+									<CommandBox
+										command={CLAUDE_SETUP_TOKEN_COMMAND}
+										copied={copiedField === "claudeSetupToken"}
+										onCopy={() =>
+											copy("claudeSetupToken", CLAUDE_SETUP_TOKEN_COMMAND)
+										}
+									/>
+									<p className="text-xs text-muted-foreground">
+										{t("agents.acpSetup.claudeOauthExportHint")}
+									</p>
+									<CommandBox
+										command={CLAUDE_OAUTH_EXPORT_COMMAND}
+										copied={copiedField === "claudeOauthExport"}
+										onCopy={() =>
+											copy("claudeOauthExport", CLAUDE_OAUTH_EXPORT_COMMAND)
+										}
+									/>
+								</div>
+							) : (
+								localAuthExport && (
+									<div className="space-y-1.5 pb-1">
+										<p className="text-xs text-muted-foreground">
+											{t("agents.acpSetup.localAuthExportHint", {
+												provider: providerLabel(acpProvider, t),
+											})}
+										</p>
+										<CommandBox
+											command={localAuthExport}
+											copied={copiedField === "localAuthExport"}
+											onCopy={() => copy("localAuthExport", localAuthExport)}
+										/>
+									</div>
+								)
+							)}
+							{!hasAnyToken && (
+								<p className="text-xs text-muted-foreground">
+									{t("agents.acpSetup.noTokenYet")}
+								</p>
+							)}
+							{generateMutation.isError && (
+								<p className="text-xs text-destructive">
+									{t("agents.acpSetup.generateFailed")}
+								</p>
+							)}
+							{revealed && (
+								<div className="space-y-1.5">
+									<p className="text-xs text-warning">
+										{t("agents.acpSetup.tokenWarning")}
+									</p>
+									<CommandBox
+										command={revealed.run_command}
+										copied={copiedField === "run"}
+										onCopy={() => copy("run", revealed.run_command)}
+									/>
+									<p className="text-xs text-muted-foreground">
+										{t("agents.acpSetup.powershellHint")}
+									</p>
+									<CommandBox
+										command={revealed.run_command_powershell}
+										copied={copiedField === "runPowershell"}
+										onCopy={() =>
+											copy("runPowershell", revealed.run_command_powershell)
+										}
+									/>
+								</div>
+							)}
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => generateMutation.mutate()}
+								disabled={!canWrite || generateMutation.isPending}
+							>
+								{generateMutation.isPending ? (
+									<>
+										<Spinner aria-hidden="true" className="mr-1.5" />
+										{t("agents.acpSetup.generating")}
+									</>
+								) : hasAnyToken ? (
+									t("agents.acpSetup.regenerateToken")
+								) : (
+									t("agents.acpSetup.generateToken")
+								)}
+							</Button>
+						</div>
+					</div>
+					{oauthEnabled && (
+						<Button
+							variant="link"
+							size="sm"
+							className="h-auto p-0"
+							onClick={() => setPreferToken(false)}
+						>
+							{t("agents.acpSetup.useSignIn")}
+						</Button>
 					)}
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => generateMutation.mutate()}
-						disabled={!canWrite || generateMutation.isPending}
-					>
-						{generateMutation.isPending ? (
-							<>
-								<Spinner aria-hidden="true" className="mr-1.5" />
-								{t("agents.acpSetup.generating")}
-							</>
-						) : hasAnyToken ? (
-							t("agents.acpSetup.regenerateToken")
-						) : (
-							t("agents.acpSetup.generateToken")
-						)}
-					</Button>
-				</div>
-			</div>
+				</>
+			)}
 		</div>
 	);
 }

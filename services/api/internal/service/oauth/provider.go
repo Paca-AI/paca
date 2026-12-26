@@ -13,13 +13,14 @@ import (
 	"github.com/ory/fosite/handler/pkce"
 
 	"github.com/Paca-AI/api/internal/config"
+	oauthdom "github.com/Paca-AI/api/internal/domain/oauth"
 )
 
-// Scopes: "mcp" acts as the user through MCP; "offline_access" also gets a
-// refresh token.
+// Scopes, as oauthdom declares them.
 const (
-	ScopeMCP           = "mcp"
-	ScopeOfflineAccess = "offline_access"
+	ScopeMCP           = oauthdom.ScopeMCP
+	ScopeOfflineAccess = oauthdom.ScopeOfflineAccess
+	ScopeAgent         = oauthdom.ScopeAgent
 )
 
 // authorizeCodeTTL is how long an authorization code may wait for /token.

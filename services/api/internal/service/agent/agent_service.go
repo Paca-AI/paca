@@ -1356,7 +1356,7 @@ func (s *Service) removeAvatar(ctx context.Context, a *agentdom.Agent) (*agentdo
 // variable mutations targeting an ACP-type agent (renamed from
 // requireNonACPAgent — the name now reflects what it actually permits, not
 // just what it excludes). ACP agents run entirely in the user's own local
-// CLI via paca-acp-bridge; services/ai-agent's acp_dispatch.py never reads
+// CLI via paca agent bridge; services/ai-agent's acp_dispatch.py never reads
 // any of these tables when dispatching an ACP turn, so accepting the write
 // here would silently no-op rather than have any effect — better to reject
 // it outright.
@@ -2490,7 +2490,7 @@ func (s *Service) resolveWorkdirForConversation(ctx context.Context, projectID u
 // ACP-type agents get the same treatment even once a conversation goes
 // terminal (finished/failed/stopped): unlike an LLM agent's cloud sandbox,
 // which is gone for good once its chat conversation ends, an ACP agent's
-// local bridge daemon (apps/acp-bridge) keeps the underlying Conversation
+// local bridge daemon (apps/cli) keeps the underlying Conversation
 // object alive in memory for as long as the daemon keeps running. So a reply
 // can always continue the *same* conversation_id, no matter how long ago it
 // went terminal — see runner.ConversationRunner.start_turn's resume branch.

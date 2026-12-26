@@ -12,7 +12,7 @@ const AgentScopeGlobal = "global"
 // can't import that package directly, same reason ContextItemRef keeps its
 // own byte-identical copy — see that type's doc comment). agent_type=acp
 // has no constant here at all: those agents stay entirely on
-// apps/acp-bridge and never reach this service (see
+// apps/cli and never reach this service (see
 // postgres.AgentRepository.FindByID's ErrNotLLMAgent gate).
 const (
 	AgentTypeLLM         = "llm"
@@ -30,7 +30,7 @@ const (
 // llm-type or provider_cli-type conversation — both execute through the
 // exact same goose-serve-over-ACP path (buildAgentContainerEnv branches on
 // AgentType for the rest). agent-runner never handles acp-type agents
-// (those stay on apps/acp-bridge), so ACPProvider/ACPCommand and friends
+// (those stay on apps/cli), so ACPProvider/ACPCommand and friends
 // are intentionally omitted here.
 type Config struct {
 	ID     uuid.UUID
