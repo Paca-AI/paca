@@ -310,6 +310,12 @@ api:
     # Comma-separated ports plugins may send mail to (paca.send_email).
     # Empty means 25,465,587,2525; a value replaces that list.
     smtpAllowedPorts: ""
+    # Per-plugin quotas; "0" removes a limit. Cache entries and bytes held at
+    # once, bytes in key-value storage, and log lines per second.
+    cacheMaxBytes: "67108864"
+    cacheMaxKeys: "10000"
+    storageMaxBytes: "104857600"
+    logMaxLinesPerSecond: "100"
     # Comma-separated plugin names approved in advance to read ENCRYPTION_KEY.
     # Empty by default: an administrator approves each plugin when installing it.
     encryptionKeyAllowlist: ""
