@@ -279,11 +279,8 @@
   },
   "martllm": {
     "models": [
-      "anthropic/claude-haiku-5.5",
-      "anthropic/claude-opus-5.6",
-      "anthropic/claude-sonnet-5.6",
       "deepseek/deepseek-v4-pro",
-      "google/gemini-3.1-pro",
+      "google/gemini-3.1-pro-preview",
       "moonshotai/kimi-k3.1-pro",
       "qwen/qwen3.7-max",
       "x-ai/grok-4.6",
