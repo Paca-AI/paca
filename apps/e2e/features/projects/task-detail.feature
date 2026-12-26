@@ -415,6 +415,19 @@ Feature: Task detail
       And the user clicks the delete button for attachment "old-file.docx"
       Then "old-file.docx" should be removed from the attachments section
 
+    Scenario: Uploading and deleting an attachment are listed in the activity log
+      When the user opens the task detail for "E2E_ATTACH_TASK"
+      And the user chooses "All activity" in the activity pane
+      And the user uploads a file named "mockup.png" through the attachments section
+      Then the activity log should show "added attachment: mockup.png"
+      When the user clicks the delete button for attachment "mockup.png"
+      Then the activity log should show "removed attachment: mockup.png"
+
+    Scenario: A file attached elsewhere appears on the open task without a reload
+      Given the user has opened the task detail for "E2E_ATTACH_TASK"
+      When another client attaches a file named "from-elsewhere.txt" to "E2E_ATTACH_TASK"
+      Then the attachments section should list "from-elsewhere.txt" without a page reload
+
     Scenario: A user without write permission cannot delete attachments
       Given the task "E2E_ATTACH_TASK" has an attachment named "protected-file.pdf"
       And the user does not have the "Edit Tasks" project permission in "E2E_ATTACH_PROJECT"

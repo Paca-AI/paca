@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/Paca-AI/api/internal/apierr"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
@@ -16,12 +18,15 @@ import (
 
 // AttachmentHandler handles task-attachment endpoints.
 type AttachmentHandler struct {
-	svc attachmentdom.Service
+	svc      attachmentdom.Service
+	activity taskdom.ActivityRecorder
 }
 
-// NewAttachmentHandler returns an AttachmentHandler wired to the attachment service.
-func NewAttachmentHandler(svc attachmentdom.Service) *AttachmentHandler {
-	return &AttachmentHandler{svc: svc}
+// NewAttachmentHandler returns an AttachmentHandler wired to the attachment
+// service and to the task activity log, which gets an entry for every
+// attachment added or removed.
+func NewAttachmentHandler(svc attachmentdom.Service, activity taskdom.ActivityRecorder) *AttachmentHandler {
+	return &AttachmentHandler{svc: svc, activity: activity}
 }
 
 // InitiateUpload handles POST /projects/:projectId/tasks/:taskId/attachments/initiate-upload.
@@ -121,6 +126,8 @@ func (h *AttachmentHandler) CompleteUpload(w http.ResponseWriter, r *http.Reques
 		presenter.Error(w, r, err)
 		return
 	}
+
+	h.recordActivity(r, projectID, taskID, taskdom.ActivityTypeAttachmentAdded, attachment)
 
 	presenter.Created(w, r, dto.TaskAttachmentFromEntity(attachment))
 }
@@ -280,15 +287,43 @@ func (h *AttachmentHandler) DeleteTaskAttachment(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// Read first: the activity entry names the file.
+	attachment, err := h.svc.GetTaskAttachment(r.Context(), projectID, taskID, attachmentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
 	if err := h.svc.DeleteTaskAttachment(r.Context(), projectID, taskID, attachmentID); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
 
+	h.recordActivity(r, projectID, taskID, taskdom.ActivityTypeAttachmentRemoved, attachment)
+
 	presenter.NoContent(w)
 }
 
 // --- helpers ---------------------------------------------------------------
+
+// recordActivity adds an entry to the task's activity log (best-effort). The
+// same entry starts "attachment added" automations and refreshes open clients.
+func (h *AttachmentHandler) recordActivity(r *http.Request, projectID, taskID uuid.UUID, activityType taskdom.ActivityType, a *attachmentdom.TaskAttachment) {
+	actorID, ok := middleware.ActorIDFromContext(r.Context())
+	if !ok {
+		return
+	}
+	var content json.RawMessage
+	if a.File != nil {
+		content, _ = json.Marshal(map[string]any{"file_name": a.File.FileName, "file_size": a.File.FileSize})
+	}
+	_ = h.activity.RecordActivity(r.Context(), taskdom.RecordActivityInput{
+		TaskID:       taskID,
+		ProjectID:    projectID,
+		ActorID:      &actorID,
+		ActivityType: activityType,
+		Content:      content,
+	})
+}
 
 func parseAttachmentID(r *http.Request) (uuid.UUID, error) {
 	id, err := uuid.Parse(chi.URLParam(r, "attachmentId"))

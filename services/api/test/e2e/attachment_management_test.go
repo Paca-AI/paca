@@ -1,6 +1,7 @@
 package e2e_test
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -56,6 +57,25 @@ func createTaskForAttachmentsViaAPI(t *testing.T, env *e2eEnv, client *http.Clie
 
 func attachmentPath(base, projectID, taskID, suffix string) string {
 	return fmt.Sprintf("%s/api/v1/projects/%s/tasks/%s/attachments%s", base, projectID, taskID, suffix)
+}
+
+// attachFileViaAPI uploads a small file to a task the way the web app does and
+// returns the attachment id.
+func attachFileViaAPI(t *testing.T, env *e2eEnv, client *http.Client, token, projectID, taskID, fileName, content string) string {
+	t.Helper()
+	path := fmt.Sprintf("/api/v1/projects/%s/tasks/%s/attachments", projectID, taskID)
+	session := apiJSON(t, env, client, token, http.MethodPost, path+"/initiate-upload",
+		map[string]any{"file_name": fileName, "content_type": "text/plain", "file_size": len(content)}, http.StatusCreated)
+	uploadURL, _ := session["upload_url"].(string)
+	req := mustRequest(env.ctx, t, http.MethodPut, uploadURL, bytes.NewBufferString(content))
+	req.Header.Set("Content-Type", "text/plain")
+	resp := mustDo(t, &http.Client{Timeout: 30 * time.Second}, req)
+	defer func() { _ = resp.Body.Close() }()
+	assertStatus(t, resp, http.StatusOK)
+	attachment := apiJSON(t, env, client, token, http.MethodPost, path+"/complete-upload",
+		map[string]any{"file_id": session["file_id"]}, http.StatusCreated)
+	id, _ := attachment["id"].(string)
+	return id
 }
 
 // ---------------------------------------------------------------------------
