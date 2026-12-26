@@ -319,11 +319,14 @@ test.describe("The import's page", () => {
 				issues_done: 120,
 				comments: 340,
 				attachments: 58,
+				fields: 7,
 			},
 			report: {
 				notes: [
 					{ code: "attachment_too_large", count: 1 },
 					{ code: "attachment_unavailable", count: 2 },
+					{ code: "field_skipped", detail: "SLA", count: 14 },
+					{ code: "security_dropped", detail: "Staff only", count: 3 },
 				],
 				unmatched_people: [{ account_id: "acc-9", name: "Eva Marin" }],
 			},
@@ -335,6 +338,17 @@ test.describe("The import's page", () => {
 		await expect(count(page, "Issues")).toHaveText("120");
 		await expect(count(page, "Comments")).toHaveText("340");
 		await expect(count(page, "Attachments")).toHaveText("58");
+		await expect(count(page, "Custom fields")).toHaveText("7");
+		// Issues that more people can see now come first.
+		const report = page.getByRole("main").getByRole("listitem");
+		await expect(report.first()).toContainText(
+			"Issues restricted in Jira, now visible to the whole project",
+		);
+		await expect(report.first()).toContainText("Staff only");
+		await expect(
+			report.filter({ hasText: "Custom field values left out" }),
+		).toContainText("SLA");
+		await expect(page.getByText("Never imported: change history")).toBeVisible();
 		await expect(
 			page
 				.getByRole("listitem")

@@ -57,10 +57,12 @@ Feature: Importing a Jira Cloud project
   Rule: The import's page
 
     Scenario: A finished import shows its counts and what was left out
-      Given a finished import with attachments that were left out
+      Given a finished import with attachments and custom field values that were left out
+      And issues that only some people could see in Jira
       When the admin opens its page
-      Then it shows how much was imported, attachments included
-      And the report lists what was left out and who wasn't matched
+      Then it shows how much was imported, attachments and custom fields included
+      And the report starts with the issues more people can see now
+      And it lists what was left out, what is never imported and who wasn't matched
       And "Open project" leads to the new project
 
     Scenario: Retrying a failed import

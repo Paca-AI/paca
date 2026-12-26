@@ -795,12 +795,16 @@ An import reads a project from another tool into a **new** Paca project. Jira Cl
 
 What is imported:
 
-- **Issues** become tasks with the same number (`OPS-12` is task 12), title, description, type, status, priority (as importance), assignee, reporter, labels (as tags), story points, start and due dates, sprint, parent and links. Created and updated times are Jira's. Rich text goes through the Atlassian Document Format converter.
+- **Issues** become tasks with the same number (`OPS-12` is task 12; a number a task made in the project meanwhile already has is replaced by a new one, `issue_renumbered`), title, description, type, status, priority (as importance), assignee, reporter, labels (as tags), story points, start and due dates, sprint, parent and links. Created and updated times are Jira's. Rich text goes through the Atlassian Document Format converter.
 - **Comments** keep their author and times. Comments restricted to a group or role, and internal service desk notes, are left out.
 - **Statuses and types** map by name onto the project's own (`To Do` is `Todo`); the others are created. Jira's epics become Paca epics.
 - **People** are matched to Paca users: first by the `people` map in the request (Jira account id to user id), then by email address where Jira shows it. Matched users are added to the project with the `Editor` role. The others are listed in the report; their assignments are left empty and their comments are posted by whoever started the import, starting with their name.
 - **Attachments** are copied to the file storage and attached to their task, with their name, author and time. Images and files shown in a description or comment point at the copies. Files over 5 GiB, and those Jira will not give out, are left out and counted in the report.
-- **Not yet:** custom fields other than story points, sprint and start date, and Confluence.
+- **Custom fields** are created when the first issue with a value for them is read, so fields the project never uses are not. Text, paragraph, URL, number, date, select, cascading select (`Parent / Child`), multi-select, checkboxes, labels, people, group, project, version and team fields are imported, and so are Jira's own components, fix versions, affects versions, resolution and environment. Select options are added as they come up. Dates lose their time and rich text becomes Markdown (`field_simplified`); a value with no matching type, such as an SLA, is left out (`field_skipped`).
+- **Counted in the report, not imported:** estimates and logged work, watchers, votes, security levels and issue restrictions (the task is visible to the whole project), and every sprint of an issue but the current one.
+- **Not read at all:** change history, web links, linked branches and pull requests, boards, filters, workflows and automation rules, and Confluence.
+
+The [import guide](../guides/import-from-jira.md) says the same for the people who run an import.
 
 Imported tasks and comments are written directly, not through the task service, so no notification, plugin event or automation fires for them.
 
@@ -820,7 +824,7 @@ Errors from Jira answer `422` with `IMPORT_SOURCE_INVALID` (not a Jira Cloud sit
   "source_key": "OPS",
   "status": "completed",
   "phase": "done",
-  "progress": {"issues_total": 120, "issues_done": 120, "comments": 340, "sprints": 6, "links": 41, "attachments": 58, "members": 5},
+  "progress": {"issues_total": 120, "issues_done": 120, "comments": 340, "sprints": 6, "links": 41, "attachments": 58, "fields": 7, "members": 5},
   "report": {
     "notes": [
       {"code": "restricted_comment", "count": 2},
@@ -835,7 +839,7 @@ Errors from Jira answer `422` with `IMPORT_SOURCE_INVALID` (not a Jira Cloud sit
 }
 ```
 
-`status` is one of `pending`, `processing`, `completed`, `failed`. A `failed` import carries an `error_message` that says what to do next; the underlying cause is only logged. The credentials are never returned. Note codes: `content_unsupported`, `content_simplified`, `content_unresolved`, `restricted_comment`, `issue_unavailable`, `link_outside_project`, `parent_outside_project`, `epic_parent_dropped`, `link_type_mapped`, `attachment_too_large`, `attachment_unavailable`, `attachments_skipped`.
+`status` is one of `pending`, `processing`, `completed`, `failed`. A `failed` import carries an `error_message` that says what to do next; the underlying cause is only logged. The credentials are never returned. Note codes: `content_unsupported`, `content_simplified`, `content_unresolved`, `restricted_comment`, `issue_unavailable`, `issue_failed`, `issue_renumbered`, `link_outside_project`, `parent_outside_project`, `epic_parent_dropped`, `link_type_mapped`, `attachment_too_large`, `attachment_unavailable`, `attachments_skipped`, `field_skipped`, `field_simplified`, `story_points_rounded`, `earlier_sprints`, `security_dropped`, `time_tracking_skipped`, `watchers_skipped`, `votes_skipped`.
 
 ## Sprint Lifecycle Contracts
 
