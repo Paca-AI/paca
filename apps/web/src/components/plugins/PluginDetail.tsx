@@ -112,7 +112,9 @@ export function PluginDetail({
 	const { t } = useTranslation("plugins");
 	const installedQuery = useQuery(pluginsQueryOptions);
 	const marketplaceQuery = useQuery(marketplacePluginsQueryOptions);
-	const { data: hosts = [] } = useQuery(pluginOutboundHostsQueryOptions);
+	const { data: hosts = [], isLoading: hostsLoading } = useQuery(
+		pluginOutboundHostsQueryOptions,
+	);
 	const actions = usePluginActions();
 	const [confirming, setConfirming] = useState(false);
 
@@ -282,7 +284,7 @@ export function PluginDetail({
 			)}
 			{plugin?.legacy_permissions ? <LegacyNotice /> : null}
 
-			{plugin ? (
+			{plugin && hostsLoading ? null : plugin ? (
 				<Tabs
 					defaultValue={waiting > 0 ? "access" : "overview"}
 					orientation="vertical"

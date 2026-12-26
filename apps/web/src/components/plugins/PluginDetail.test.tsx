@@ -161,4 +161,41 @@ describe("PluginDetail", () => {
 		await waitFor(() => expect(onRemoved).toHaveBeenCalled());
 		expect(mocks.uninstall.mock.calls[0]?.[0]).toBe("p1");
 	});
+
+	it("opens on Access when a waiting host loads after the plugin", async () => {
+		mocks.hosts.mockImplementation(
+			() =>
+				new Promise((resolve) =>
+					setTimeout(() => resolve([host("new.example.com", "pending")]), 50),
+				),
+		);
+		renderDetail();
+
+		expect(
+			await screen.findByRole("button", { name: "Approve new.example.com" }),
+		).toBeInTheDocument();
+	});
+
+	it("marks only the wildcards nobody approved", async () => {
+		mocks.list.mockResolvedValue([
+			plugin({
+				manifest: {
+					id: NAME,
+					displayName: "Local",
+					version: "1.0.0",
+					backend: {
+						allowedOutboundDomains: ["*.approved.com", "*.waiting.com"],
+					},
+				},
+				granted_config_keys: ["outbound:*.approved.com"],
+			}),
+		]);
+		renderDetail();
+
+		await click("tab", "Access");
+
+		const row = (entry: string) => screen.getByText(entry).closest("li");
+		expect(row("*.waiting.com")).toHaveTextContent("Waiting for approval");
+		expect(row("*.approved.com")).not.toHaveTextContent("Waiting for approval");
+	});
 });

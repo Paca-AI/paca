@@ -24,6 +24,12 @@ function NetworkAccess({ plugin }: { plugin: Plugin }) {
 	const { data: all = [] } = useQuery(pluginOutboundHostsQueryOptions);
 	const hosts = all.filter((h) => h.plugin_id === plugin.id);
 	const listed = plugin.manifest.backend?.allowedOutboundDomains ?? [];
+	// "*" and "*.domain" entries do nothing until an administrator approves them.
+	const unapproved = (entry: string) =>
+		entry.trim().startsWith("*") &&
+		!plugin.granted_config_keys?.includes(
+			`outbound:${entry.trim().toLowerCase()}`,
+		);
 	const [host, setHost] = useState("");
 
 	const refresh = () =>
@@ -110,6 +116,11 @@ function NetworkAccess({ plugin }: { plugin: Plugin }) {
 								<span className="min-w-0 flex-1 truncate font-mono text-sm">
 									{name}
 								</span>
+								{unapproved(name) && (
+									<Badge variant="secondary">
+										{t("outboundHosts.pending")}
+									</Badge>
+								)}
 								<span className="text-xs text-muted-foreground">
 									{t("manage.fromPlugin")}
 								</span>
