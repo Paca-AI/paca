@@ -139,7 +139,11 @@ def check_argv(test, script):
         fake = Path(tmp) / "valkey-server"
         fake.write_text(FAKE_SERVER)
         fake.chmod(0o755)
-        env = {"PATH": f"{tmp}:{os.environ['PATH']}", "OUT": tmp, "VALKEY_PASSWORD": PASSWORD}
+        # A script may start the server through the image's entrypoint.
+        entrypoint = Path(tmp) / "docker-entrypoint.sh"
+        entrypoint.write_text('#!/bin/sh\nexec "$@"\n')
+        entrypoint.chmod(0o755)
+        env ={"PATH": f"{tmp}:{os.environ['PATH']}", "OUT": tmp, "VALKEY_PASSWORD": PASSWORD}
         out = run("sh", "-c", script, env=env)
         test.assertEqual(out.returncode, 0, out.stderr)
         argv = (Path(tmp) / "argv").read_text()
