@@ -3,15 +3,19 @@ package k8s
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/utils/ptr"
 
@@ -938,5 +942,235 @@ func TestPacaInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
 		if !found {
 			t.Errorf("pacaInfraEnvKeys is missing %s", want)
 		}
+	}
+}
+
+// roundTripFunc stands in for goose serve's /status, which a fake clientset's
+// Pod IPs can't answer.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func answerStatus(t *testing.T) {
+	t.Helper()
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	http.DefaultTransport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	})
+}
+
+// managerWithRunningEnvironment returns a Manager whose cluster holds name's
+// Deployment, never attached to an agent (no GOOSE_PROVIDER), with one Running
+// Pod. onRollout runs in its own goroutine once the Pod template is patched, in
+// place of the Deployment controller.
+func managerWithRunningEnvironment(t *testing.T, name string, onRollout func(*fake.Clientset)) *Manager {
+	t.Helper()
+	const namespace = "paca"
+	clientset := fake.NewClientset()
+	dep := deploymentFixtureWithEnv(name, nil)
+	dep.Namespace = namespace
+	dep.Generation = 1
+	dep.Status = appsv1.DeploymentStatus{ObservedGeneration: 1, Replicas: 1, UpdatedReplicas: 1}
+	if _, err := clientset.AppsV1().Deployments(namespace).Create(t.Context(), dep, metav1.CreateOptions{}); err != nil {
+		t.Fatalf("create deployment: %v", err)
+	}
+	if _, err := clientset.CoreV1().Pods(namespace).Create(t.Context(), envPodFixture(name+"-old", name, corev1.PodRunning, "10.0.0.1"), metav1.CreateOptions{}); err != nil {
+		t.Fatalf("create pod: %v", err)
+	}
+	clientset.PrependReactor("patch", "deployments", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		if !strings.Contains(string(action.(k8stesting.PatchAction).GetPatch()), "template") {
+			return false, nil, nil
+		}
+		// The API server bumps the generation on a spec change; the fake doesn't.
+		gvr := appsv1.SchemeGroupVersion.WithResource("deployments")
+		obj, err := clientset.Tracker().Get(gvr, namespace, name)
+		if err != nil {
+			return true, nil, err
+		}
+		patched := obj.(*appsv1.Deployment).DeepCopy()
+		patched.Generation++
+		if err := clientset.Tracker().Update(gvr, patched, namespace); err != nil {
+			return true, nil, err
+		}
+		if onRollout != nil {
+			go onRollout(clientset)
+		}
+		return false, nil, nil
+	})
+	return &Manager{clientset: clientset, namespace: namespace}
+}
+
+// TestStartEnvironment_ReturnsThePodThatStays is a regression test for #1182:
+// the first attach patches the Pod template, and until the Deployment
+// controller acts on that the old Pod is still Running and answers /status.
+// StartEnvironment must not settle for it, nor return while the new Pod is not
+// yet Running, since the caller's next exec would find no running Pod.
+func TestStartEnvironment_ReturnsThePodThatStays(t *testing.T) {
+	answerStatus(t)
+	synctest.Test(t, func(t *testing.T) {
+		const name = "paca-env-rollout"
+		ctx := t.Context()
+		m := managerWithRunningEnvironment(t, name, func(c *fake.Clientset) {
+			deployments, pods := c.AppsV1().Deployments("paca"), c.CoreV1().Pods("paca")
+			setStatus := func(replicas, updated int32) {
+				dep, err := deployments.Get(ctx, name, metav1.GetOptions{})
+				if err != nil {
+					t.Errorf("get deployment: %v", err)
+					return
+				}
+				dep.Status = appsv1.DeploymentStatus{ObservedGeneration: dep.Generation, Replicas: replicas, UpdatedReplicas: updated}
+				if _, err := deployments.UpdateStatus(ctx, dep, metav1.UpdateOptions{}); err != nil {
+					t.Errorf("update deployment status: %v", err)
+				}
+			}
+			// The Recreate strategy: the old Pod goes first, then the new one comes.
+			time.Sleep(time.Second)
+			setStatus(1, 0)
+			time.Sleep(time.Second)
+			if err := pods.Delete(ctx, name+"-old", metav1.DeleteOptions{}); err != nil {
+				t.Errorf("delete old pod: %v", err)
+			}
+			setStatus(0, 0)
+			time.Sleep(time.Second)
+			next := envPodFixture(name+"-new", name, corev1.PodPending, "10.0.0.2")
+			if _, err := pods.Create(ctx, next, metav1.CreateOptions{}); err != nil {
+				t.Errorf("create new pod: %v", err)
+			}
+			setStatus(1, 1)
+			time.Sleep(time.Second)
+			next.Status.Phase = corev1.PodRunning
+			if _, err := pods.UpdateStatus(ctx, next, metav1.UpdateOptions{}); err != nil {
+				t.Errorf("update new pod: %v", err)
+			}
+		})
+
+		handle, err := m.StartEnvironment(ctx, name, sandbox.EnvironmentConfig{Env: map[string]string{"GOOSE_PROVIDER": "anthropic"}})
+		if err != nil {
+			t.Fatalf("StartEnvironment: %v", err)
+		}
+		if want := sandbox.GooseURL("10.0.0.2", sandbox.GooseServePort); handle.BaseURL != want {
+			t.Errorf("BaseURL = %q, want the new pod's %q", handle.BaseURL, want)
+		}
+		if got, err := m.podNameForEnvironment(ctx, name); err != nil || got != name+"-new" {
+			t.Errorf("podNameForEnvironment right after StartEnvironment = %q, %v; want %q", got, err, name+"-new")
+		}
+		time.Sleep(10 * time.Second) // let the simulated controller finish
+	})
+}
+
+// TestStartEnvironment_FailsWhenTheRolloutNeverHappens keeps the wait bounded:
+// the old Pod still answers, but handing it out would be the bug above.
+func TestStartEnvironment_FailsWhenTheRolloutNeverHappens(t *testing.T) {
+	answerStatus(t)
+	synctest.Test(t, func(t *testing.T) {
+		const name = "paca-env-stuck"
+		m := managerWithRunningEnvironment(t, name, nil)
+		m.podReadyTimeout = time.Minute
+
+		start := time.Now()
+		_, err := m.StartEnvironment(t.Context(), name, sandbox.EnvironmentConfig{Env: map[string]string{"GOOSE_PROVIDER": "anthropic"}})
+		if err == nil || !strings.Contains(err.Error(), "after 1m0s") {
+			t.Fatalf("StartEnvironment error = %v, want a timeout after 1m0s", err)
+		}
+		if elapsed := time.Since(start); elapsed > time.Minute+podReadyPollEvery {
+			t.Errorf("StartEnvironment gave up after %s, want about 1m0s", elapsed)
+		}
+	})
+}
+
+// TestStartEnvironment_AlreadyRunningReturnsAtOnce: attaching to an environment
+// that needs no patch must not wait for a rollout that isn't coming.
+func TestStartEnvironment_AlreadyRunningReturnsAtOnce(t *testing.T) {
+	answerStatus(t)
+	synctest.Test(t, func(t *testing.T) {
+		const name = "paca-env-warm"
+		m := managerWithRunningEnvironment(t, name, nil)
+
+		start := time.Now()
+		handle, err := m.StartEnvironment(t.Context(), name, sandbox.EnvironmentConfig{})
+		if err != nil {
+			t.Fatalf("StartEnvironment: %v", err)
+		}
+		if want := sandbox.GooseURL("10.0.0.1", sandbox.GooseServePort); handle.BaseURL != want {
+			t.Errorf("BaseURL = %q, want %q", handle.BaseURL, want)
+		}
+		if elapsed := time.Since(start); elapsed != 0 {
+			t.Errorf("StartEnvironment took %s for a running environment, want no wait", elapsed)
+		}
+	})
+}
+
+// lateRunningPod stands in for a cluster whose new Pod has an IP, and so
+// answers /status, a second before the kubelet reports it as Running.
+func lateRunningPod(t *testing.T, c *fake.Clientset, name string) {
+	t.Helper()
+	pods := c.CoreV1().Pods("paca")
+	time.Sleep(time.Second)
+	pod := envPodFixture(name+"-new", name, corev1.PodPending, "10.0.0.2")
+	if _, err := pods.Create(t.Context(), pod, metav1.CreateOptions{}); err != nil {
+		t.Errorf("create pod: %v", err)
+	}
+	time.Sleep(time.Second)
+	pod.Status.Phase = corev1.PodRunning
+	if _, err := pods.UpdateStatus(t.Context(), pod, metav1.UpdateOptions{}); err != nil {
+		t.Errorf("update pod: %v", err)
+	}
+}
+
+// TestEnvironment_PodIsRunningOnReturn: whichever way an environment comes up,
+// an exec right after it must find its Pod (#1182).
+func TestEnvironment_PodIsRunningOnReturn(t *testing.T) {
+	answerStatus(t)
+	cfg := sandbox.EnvironmentConfig{EnvironmentID: "late"}
+	name := environmentName(cfg.EnvironmentID)
+	for label, tc := range map[string]struct {
+		prepare func(*testing.T, *fake.Clientset)
+		run     func(*Manager, context.Context) (*sandbox.EnvironmentHandle, error)
+	}{
+		"created": {
+			prepare: func(*testing.T, *fake.Clientset) {},
+			run: func(m *Manager, ctx context.Context) (*sandbox.EnvironmentHandle, error) {
+				return m.CreateEnvironment(ctx, cfg)
+			},
+		},
+		"started after a stop": {
+			prepare: func(t *testing.T, c *fake.Clientset) {
+				if _, err := c.AppsV1().Deployments("paca").Create(t.Context(), deploymentFixture(name, 0), metav1.CreateOptions{}); err != nil {
+					t.Fatalf("create deployment: %v", err)
+				}
+			},
+			run: func(m *Manager, ctx context.Context) (*sandbox.EnvironmentHandle, error) {
+				return m.StartEnvironment(ctx, name, cfg)
+			},
+		},
+		"recreated from its volume": {
+			prepare: func(t *testing.T, c *fake.Clientset) {
+				pvc := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: name}}
+				if _, err := c.CoreV1().PersistentVolumeClaims("paca").Create(t.Context(), pvc, metav1.CreateOptions{}); err != nil {
+					t.Fatalf("create pvc: %v", err)
+				}
+			},
+			run: func(m *Manager, ctx context.Context) (*sandbox.EnvironmentHandle, error) {
+				return m.StartEnvironment(ctx, name, cfg)
+			},
+		},
+	} {
+		t.Run(label, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				clientset := fake.NewClientset()
+				tc.prepare(t, clientset)
+				m := &Manager{clientset: clientset, namespace: "paca", agentServerImage: "img"}
+				go lateRunningPod(t, clientset, name)
+
+				if _, err := tc.run(m, t.Context()); err != nil {
+					t.Fatalf("environment did not come up: %v", err)
+				}
+				if got, err := m.podNameForEnvironment(t.Context(), name); err != nil || got != name+"-new" {
+					t.Errorf("podNameForEnvironment = %q, %v; want %q", got, err, name+"-new")
+				}
+				time.Sleep(10 * time.Second) // let the simulated cluster finish
+			})
+		})
 	}
 }
