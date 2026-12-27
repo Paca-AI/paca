@@ -60,6 +60,7 @@ type Deps struct {
 	NotificationHealth *handler.NotificationHealthHandler
 	APIKey             *handler.APIKeyHandler
 	Plugin             *handler.PluginHandler
+	PluginOutboundHost *handler.PluginOutboundHostHandler
 	Skills             *handler.SkillsHandler
 	// PluginAssets streams plugin bundle files out of the plugin store; optional.
 	PluginAssets *handler.PluginAssetsHandler
@@ -1451,6 +1452,11 @@ func New(deps Deps) http.Handler {
 					r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Patch("/{pluginId}", deps.Plugin.UpdatePlugin)
 					r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Post("/{pluginId}/upgrade", deps.Plugin.UpgradeMarketplacePlugin)
 					r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Delete("/{pluginId}", deps.Plugin.DeletePlugin)
+					if deps.PluginOutboundHost != nil {
+						r.With(require.Global(iam.ActionPluginsRead)).Get("/outbound-hosts", deps.PluginOutboundHost.List)
+						r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Put("/{pluginId}/outbound-hosts/{host}", deps.PluginOutboundHost.Approve)
+						r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Delete("/{pluginId}/outbound-hosts/{host}", deps.PluginOutboundHost.Delete)
+					}
 				})
 
 				// Admin extension settings

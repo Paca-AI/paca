@@ -13,6 +13,8 @@ export interface PluginRoute {
 export interface BackendManifest {
 	routes?: PluginRoute[];
 	eventSubscriptions?: string[];
+	/** Hosts paca.fetch may call; "*" and "*.domain" need approval. */
+	allowedOutboundDomains?: string[];
 }
 
 /** Translations of one manifest text, keyed by locale code ("hu", "pt-BR"). */
@@ -68,6 +70,10 @@ export interface PluginManifest {
 	frontend?: FrontendManifest;
 	permissions?: string[];
 	customPermissions?: PluginCustomPermission[];
+	/** Core features the plugin provides, such as "git-provider". */
+	capabilities?: string[];
+	mcp?: object;
+	skills?: object;
 }
 
 /**
@@ -197,6 +203,56 @@ export async function approvePluginConfigKeys(payload: {
 	return data.data;
 }
 
+export interface PluginOutboundHost {
+	plugin_id: string;
+	plugin_name: string;
+	host: string;
+	reason?: string;
+	status: "pending" | "approved";
+	requested_at: string;
+}
+
+export async function listPluginOutboundHosts(): Promise<PluginOutboundHost[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ hosts: PluginOutboundHost[] }>
+	>("/admin/plugins/outbound-hosts");
+	return data.data.hosts;
+}
+
+const outboundHostPath = (pluginId: string, host: string) =>
+	`/admin/plugins/${pluginId}/outbound-hosts/${encodeURIComponent(host)}`;
+
+/** Approves a requested host, or adds one the plugin never asked for. */
+export async function approvePluginOutboundHost(payload: {
+	pluginId: string;
+	host: string;
+}): Promise<void> {
+	await apiClient.instance.put(
+		outboundHostPath(payload.pluginId, payload.host),
+	);
+}
+
+/** Rejects a requested host or revokes an approved one. */
+export async function removePluginOutboundHost(payload: {
+	pluginId: string;
+	host: string;
+}): Promise<void> {
+	await apiClient.instance.delete(
+		outboundHostPath(payload.pluginId, payload.host),
+	);
+}
+
+export async function setPluginEnabled(payload: {
+	pluginId: string;
+	enabled: boolean;
+}): Promise<Plugin> {
+	const { data } = await apiClient.instance.patch<SuccessEnvelope<Plugin>>(
+		`/admin/plugins/${payload.pluginId}`,
+		{ enabled: payload.enabled },
+	);
+	return data.data;
+}
+
 export async function updatePluginExtensionSetting(payload: {
 	plugin_id: string;
 	extension_point: string;
@@ -214,6 +270,11 @@ export const pluginsQueryOptions = queryOptions({
 	queryKey: ["plugins"],
 	queryFn: listPlugins,
 	staleTime: 5 * 60 * 1000, // 5 min — plugins don't change often
+});
+
+export const pluginOutboundHostsQueryOptions = queryOptions({
+	queryKey: ["plugins", "outbound-hosts"],
+	queryFn: listPluginOutboundHosts,
 });
 
 export const marketplacePluginsQueryOptions = queryOptions({

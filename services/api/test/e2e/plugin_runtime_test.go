@@ -86,6 +86,7 @@ type pluginRuntimeE2EEnv struct {
 	// outboundDomains is the allowedOutboundDomains of plugins installed by
 	// installAndLoadWASM; nil declares none.
 	outboundDomains []string
+	approvedKeys    []string
 	base            string
 	client          *http.Client
 	env             *e2eEnv
@@ -151,6 +152,8 @@ func newPluginRuntimeE2EEnv(t *testing.T, limits pluginrt.ResourceLimits, config
 	services := pluginrt.HostServices{
 		DB: db.DB, Log: log, Publisher: messaging.NewPublisher(env.redisClient, log),
 	}
+	outboundHosts := pluginsvc.NewOutboundHostService(pgRepo.NewPluginOutboundHostRepository(db), pgRepo.NewPluginRepository(db))
+	services.OutboundHosts = outboundHosts
 	for _, apply := range configure {
 		apply(&services)
 	}
@@ -170,11 +173,12 @@ func newPluginRuntimeE2EEnv(t *testing.T, limits pluginrt.ResourceLimits, config
 		WithRouteAuth(tm, nil, authorizer)
 
 	engine := router.New(router.Deps{
-		TokenManager: tm,
-		IAM:          authorizer,
-		Health:       handler.NewHealthHandler(),
-		Plugin:       pluginHandler,
-		Log:          log,
+		TokenManager:       tm,
+		IAM:                authorizer,
+		Health:             handler.NewHealthHandler(),
+		Plugin:             pluginHandler,
+		PluginOutboundHost: handler.NewPluginOutboundHostHandler(outboundHosts),
+		Log:                log,
 	})
 
 	srv := httptest.NewServer(engine)
@@ -326,6 +330,7 @@ func (p *pluginRuntimeE2EEnv) installAndLoadWASM(t *testing.T, token, pluginName
 	}
 	payload := map[string]any{
 		"name": pluginName, "version": "1.0.0", "manifest": manifest, "enabled": enabled,
+		"approved_config_keys": p.approvedKeys,
 	}
 	resp := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", token, payload)
 	defer func() { _ = resp.Body.Close() }()

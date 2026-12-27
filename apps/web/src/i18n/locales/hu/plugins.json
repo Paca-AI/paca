@@ -47,7 +47,8 @@
 					"sensitiveField": "a(z) {{field}} titkos adatai",
 					"anyHost": "adatok küldése bármely internetes kiszolgálónak",
 					"sendEmail": "e-mail küldése tetszőleges levelezőszerveren keresztül",
-					"passwordSetToken": "felhasználói jelszót beállító tokenek létrehozása"
+					"passwordSetToken": "felhasználói jelszót beállító tokenek létrehozása",
+					"wildcardHost": "adatküldés bármely, a(z) {{pattern}} mintára illeszkedő hosztnak"
 				}
 			}
 		}
@@ -68,6 +69,76 @@
 			"projectPage": "Projektoldal",
 			"adminPage": "Adminisztrációs oldal",
 			"userSettingsTab": "Felhasználói beállítások lapja"
+		}
+	},
+	"outboundHosts": {
+		"description": "Szerverek, amelyeket egy bővítmény a közzétételkor megadottakon felül hívhat, például egy saját üzemeltetésű GitLab. Csak megbízható hosztot hagyj jóvá: a bővítmény adatot küldhet neki.",
+		"pending": "Jóváhagyásra vár",
+		"reason": "A bővítmény indoklása: {{reason}}",
+		"approve": "Jóváhagyás",
+		"approveLabel": "{{host}} jóváhagyása",
+		"reject": "Elutasítás",
+		"rejectLabel": "{{host}} elutasítása",
+		"remove": "Eltávolítás",
+		"removeLabel": "{{host}} eltávolítása",
+		"add": "Hoszt hozzáadása",
+		"hostLabel": "Hosztnév",
+		"error": "A módosítást nem sikerült menteni.",
+		"addError": "A hosztot nem sikerült hozzáadni. Csak a hosztnevet add meg, https://, port és útvonal nélkül."
+	},
+	"manage": {
+		"emptyInstalled": "Még nincs telepített bővítmény.",
+		"browse": "Piactér böngészése",
+		"back": "Minden bővítmény",
+		"notFound": "Ez a bővítmény nincs telepítve, és a piactéren sem található.",
+		"enabled": "Engedélyezve",
+		"disabled": "Letiltva",
+		"needsApproval": "Jóváhagyás szükséges",
+		"hostsToApprove": "Jóváhagyandó hosztok: {{count}}",
+		"uninstallTitle": "Eltávolítod ezt: {{plugin}}?",
+		"uninstallDescription": "A funkciói leállnak, a jóváhagyott engedélyei és hosztjai törlődnek.",
+		"tabOverview": "Áttekintés",
+		"tabSettings": "Beállítások",
+		"tabAccess": "Hozzáférés",
+		"adds": "Mit ad hozzá",
+		"addsGit": "Git-szolgáltató",
+		"addsPlaces": "Itt jelenik meg: {{places}}",
+		"addsPermissions": "Szerepkör-jogosultságok: {{names}}",
+		"places": {
+			"taskDetail": "feladatrészletek",
+			"projectSettings": "projektbeállítások",
+			"projectPage": "projektoldalak",
+			"adminPage": "adminisztráció",
+			"userSettings": "fiókbeállítások",
+			"sidebar": "oldalsáv",
+			"view": "projektnézetek"
+		},
+		"settingsGit": "A kapcsolatok az egyes projektek beállításaiban, a Git alatt állíthatók be.",
+		"settingsProject": "Az egyes projektek beállításaiban állítható be.",
+		"settingsUser": "Mindenki a saját fiókbeállításaiban állítja be.",
+		"settingsNone": "Ennek a bővítménynek nincsenek beállításai.",
+		"settingsDisabled": "A beállításokhoz engedélyezd a bővítményt.",
+		"openPreferences": "Fiókbeállítások megnyitása",
+		"network": "Hálózat",
+		"fromPlugin": "A bővítmény által megadva",
+		"noHosts": "Ez a bővítmény nem ad meg külső hosztot.",
+		"permissions": "Engedélyek",
+		"noPermissions": "Nem kér engedélyt.",
+		"approved": "Rendszergazda által jóváhagyva",
+		"declared": "A bővítmény által deklarálva",
+		"about": "Névjegy",
+		"statInstalled": "Telepítve: {{count}}",
+		"statUpdates": "Elérhető frissítések: {{count}}",
+		"statAttention": "Figyelmet igényel: {{count}}",
+		"columnPlugin": "Bővítmény",
+		"columnVersion": "Verzió",
+		"columnStatus": "Állapot",
+		"noMatch": "Nincs egyező bővítmény.",
+		"filter": {
+			"all": "Minden állapot",
+			"enabled": "Engedélyezve",
+			"disabled": "Letiltva",
+			"attention": "Figyelmet igényel"
 		}
 	}
 }

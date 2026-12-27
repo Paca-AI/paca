@@ -417,14 +417,11 @@
 	},
 	"plugins": {
 		"title": "Plugin Settings",
-		"description": "Manage system-wide plugin panel ordering and visibility for all users.",
+		"description": "Install plugins and manage what they can do.",
 		"tabs": {
 			"marketplace": "Marketplace",
-			"layout": "Extension Point Layout"
-		},
-		"marketplace": {
-			"title": "Marketplace",
-			"description": "Install or uninstall plugins from the public paca-plugins catalog."
+			"layout": "Extension Point Layout",
+			"installed": "Installed"
 		},
 		"layout": {
 			"title": "Extension Point Layout",

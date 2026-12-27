@@ -404,6 +404,7 @@ if [[ "$SKIP_INSTALL" = false ]]; then
         [ (if (.backend.allowedConfigKeys // [] | index("ENCRYPTION_KEY")) then "ENCRYPTION_KEY" else empty end),
           ((.backend.requestedSensitiveFields // [])[] | "sensitive_field:" + ascii_downcase),
           (if (.backend.allowedOutboundDomains // [] | map(trim) | index("*")) then "outbound:*" else empty end),
+          ((.backend.allowedOutboundDomains // [])[] | trim | select(startswith("*.")) | "outbound:" + ascii_downcase),
           ((.permissions // [])[] | select(. == "email.send" or . == "users.password_set_token.issue"))
         ] | unique' "$PLUGIN_DIR/plugin.json")
     APPROVED_KEYS='[]'

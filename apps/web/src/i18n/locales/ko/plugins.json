@@ -47,7 +47,8 @@
 					"sensitiveField": "{{field}}의 비밀 데이터",
 					"anyHost": "인터넷의 모든 호스트로 데이터 전송",
 					"sendEmail": "원하는 메일 서버를 통한 이메일 전송",
-					"passwordSetToken": "사용자 비밀번호를 설정하는 토큰 생성"
+					"passwordSetToken": "사용자 비밀번호를 설정하는 토큰 생성",
+					"wildcardHost": "{{pattern}}에 해당하는 모든 호스트로 데이터 전송"
 				}
 			}
 		}
@@ -68,6 +69,76 @@
 			"projectPage": "프로젝트 페이지",
 			"adminPage": "관리자 페이지",
 			"userSettingsTab": "사용자 설정 탭"
+		}
+	},
+	"outboundHosts": {
+		"description": "게시 시 지정된 것 외에 플러그인이 호출할 수 있는 서버입니다(예: 자체 호스팅 GitLab). 플러그인이 데이터를 보낼 수 있으므로 신뢰하는 호스트만 승인하세요.",
+		"pending": "승인 대기 중",
+		"reason": "플러그인이 밝힌 이유: {{reason}}",
+		"approve": "승인",
+		"approveLabel": "{{host}} 승인",
+		"reject": "거부",
+		"rejectLabel": "{{host}} 거부",
+		"remove": "제거",
+		"removeLabel": "{{host}} 제거",
+		"add": "호스트 추가",
+		"hostLabel": "호스트 이름",
+		"error": "변경 사항을 저장하지 못했습니다.",
+		"addError": "호스트를 추가하지 못했습니다. https://, 포트, 경로 없이 호스트 이름만 입력하세요."
+	},
+	"manage": {
+		"emptyInstalled": "설치된 플러그인이 없습니다.",
+		"browse": "마켓플레이스 둘러보기",
+		"back": "모든 플러그인",
+		"notFound": "이 플러그인은 설치되어 있지 않으며 마켓플레이스에도 없습니다.",
+		"enabled": "사용",
+		"disabled": "사용 안 함",
+		"needsApproval": "승인 필요",
+		"hostsToApprove": "승인할 호스트: {{count}}",
+		"uninstallTitle": "{{plugin}}을(를) 제거할까요?",
+		"uninstallDescription": "기능이 중지되고 승인된 권한과 호스트가 삭제됩니다.",
+		"tabOverview": "개요",
+		"tabSettings": "설정",
+		"tabAccess": "접근",
+		"adds": "추가되는 항목",
+		"addsGit": "Git 제공자",
+		"addsPlaces": "표시 위치: {{places}}",
+		"addsPermissions": "역할 권한: {{names}}",
+		"places": {
+			"taskDetail": "작업 세부 정보",
+			"projectSettings": "프로젝트 설정",
+			"projectPage": "프로젝트 페이지",
+			"adminPage": "관리",
+			"userSettings": "계정 환경설정",
+			"sidebar": "사이드바",
+			"view": "프로젝트 보기"
+		},
+		"settingsGit": "연결은 각 프로젝트 설정의 Git에서 구성합니다.",
+		"settingsProject": "각 프로젝트 설정에서 구성합니다.",
+		"settingsUser": "각 사용자가 계정 환경설정에서 구성합니다.",
+		"settingsNone": "이 플러그인에는 설정이 없습니다.",
+		"settingsDisabled": "설정을 보려면 플러그인을 사용하도록 설정하세요.",
+		"openPreferences": "계정 환경설정 열기",
+		"network": "네트워크",
+		"fromPlugin": "플러그인이 지정",
+		"noHosts": "이 플러그인은 외부 호스트를 지정하지 않습니다.",
+		"permissions": "권한",
+		"noPermissions": "요청한 권한이 없습니다.",
+		"approved": "관리자가 승인함",
+		"declared": "플러그인이 선언함",
+		"about": "소개",
+		"statInstalled": "설치됨: {{count}}",
+		"statUpdates": "업데이트 가능: {{count}}",
+		"statAttention": "확인 필요: {{count}}",
+		"columnPlugin": "플러그인",
+		"columnVersion": "버전",
+		"columnStatus": "상태",
+		"noMatch": "일치하는 플러그인이 없습니다.",
+		"filter": {
+			"all": "모든 상태",
+			"enabled": "사용",
+			"disabled": "사용 안 함",
+			"attention": "확인 필요"
 		}
 	}
 }
