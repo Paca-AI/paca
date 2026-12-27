@@ -539,6 +539,30 @@ func TestReadingEveryPageCanStartAtALaterOne(t *testing.T) {
 	require.Equal(t, exitOK, code, stderr)
 	assert.Equal(t, 1, strings.Count(out, "export-2"), out)
 	assert.Equal(t, 1, strings.Count(out, "export-3"), out)
+	assert.Len(t, paca.calls(exports), 2, "no request for a page after the last")
+}
+
+func TestReadingEveryPageStopsAtTheTotalCount(t *testing.T) {
+	paca, env := engineSetup(t)
+	exports := "GET /api/v1/projects/" + projectUUID + "/exports"
+	paca.on(exports, func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		page = max(page, 1)
+		items := []any{}
+		if page <= 2 {
+			items = append(items, map[string]any{"id": "export-" + strconv.Itoa(page)})
+		}
+		plainJSON(http.StatusOK, map[string]any{"success": true, "data": map[string]any{
+			"items": items, "page": page, "page_size": 1, "total_count": 2,
+		}})(w, r)
+	})
+
+	code, out, stderr := run(t, env, "export", "list", "-p", projectUUID, "--all")
+
+	require.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "export-1")
+	assert.Contains(t, out, "export-2")
+	assert.Len(t, paca.calls(exports), 2, "no request for a page after the last")
 }
 
 // The board ignores group_by and group_key, so it has no flags for them.
