@@ -237,6 +237,73 @@ test.describe("File manager", () => {
 		expect((await attachments.json()).data.items).toHaveLength(0);
 	});
 
+	test("restoring a deleted attachment from the trash puts it back on its task", async ({
+		page,
+		request,
+	}) => {
+		await authRequest(request);
+		const projectId = await createProject(request, uniqueName("restore"));
+		const task = await request.post(`${API_URL}/projects/${projectId}/tasks`, {
+			data: { title: "Restore my attachment" },
+		});
+		expect(task.ok()).toBeTruthy();
+		const taskId = (await task.json()).data.id as string;
+		await attachToTask(request, projectId, taskId, "plan.txt", "the plan");
+		const taskUrl = `${BASE_URL}/projects/${projectId}/tasks/${taskId}`;
+		const attachment = page.getByRole("button", { name: "Preview plan.txt" });
+
+		await signIn(page);
+		await page.goto(taskUrl);
+		await expect(attachment).toBeVisible();
+		await page.getByRole("button", { name: "Delete plan.txt" }).click();
+		await expect(attachment).toHaveCount(0);
+
+		await page.goto(filesUrl(projectId, "/trash"));
+		await item(page, "plan.txt").click({ button: "right" });
+		await page.getByRole("menuitem", { name: "Restore" }).click();
+		await expect(item(page, "plan.txt")).toHaveCount(0);
+
+		await page.goto(taskUrl);
+		await expect(attachment).toBeVisible();
+		await attachment.click();
+		await expect(page.getByText("the plan")).toBeVisible({ timeout: 30_000 });
+	});
+
+	test("a task keeps one folder when the project's task ID prefix changes", async ({
+		page,
+		request,
+	}) => {
+		await authRequest(request);
+		const projectId = await createProject(request, uniqueName("prefix"));
+		const task = await request.post(`${API_URL}/projects/${projectId}/tasks`, {
+			data: { title: "Two uploads" },
+		});
+		expect(task.ok()).toBeTruthy();
+		const { id: taskId, task_number: number } = (await task.json()).data as {
+			id: string;
+			task_number: number;
+		};
+		await attachToTask(request, projectId, taskId, "before.txt", "one");
+		const prefix = `N${Date.now().toString(36).slice(-6)}`.toUpperCase();
+		const renamed = await request.patch(`${API_URL}/projects/${projectId}`, {
+			data: { task_id_prefix: prefix },
+		});
+		expect(renamed.ok()).toBeTruthy();
+		await attachToTask(request, projectId, taskId, "after.txt", "two");
+
+		await signIn(page);
+		await page.goto(filesUrl(projectId));
+		await item(page, "Task attachments").dblclick();
+		await expect(
+			breadcrumb(page).getByText("Task attachments"),
+		).toBeVisible();
+		await expect(item(page, `${prefix}-${number}`)).toBeVisible();
+		await expect(page.locator("[data-file-id]")).toHaveCount(1);
+		await item(page, `${prefix}-${number}`).dblclick();
+		await expect(item(page, "before.txt")).toBeVisible();
+		await expect(item(page, "after.txt")).toBeVisible();
+	});
+
 	test("clicking a task attachment opens the in-app preview instead of downloading", async ({
 		page,
 		request,

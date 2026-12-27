@@ -12,7 +12,7 @@ Status: implemented — migration `000093`, the API, IAM, the trash purge worker
 ## Building blocks
 
 - The `files` table and the S3 `storage.Client` (presigned PUT/GET, multipart from 5 MiB) hold every upload: user uploads, task attachments, doc images and annotation screenshots.
-- `task_attachments` joins a file to a task. Storage key is `tasks/<taskId>/<fileId>/<name>`.
+- A task's attachments are the files of its folder (`Task attachments/<KEY-n>`). Storage key is `tasks/<taskId>/<fileId>/<name>`.
 - **Upload size limit: 5 GiB per file** (`attachmentdom.MaxUploadSize`), the same for the file manager, task attachments, document files and annotation screenshots. A larger declared `file_size` is refused at initiation with `413 FILE_TOO_LARGE`, before a row or a multipart upload is created. Uploads are split into 5 MiB parts, so the limit also bounds how many part URLs one request can ask for (1,024); the storage client additionally refuses anything over S3's 10,000 parts. Avatars and logos are limited to 5 MiB.
 - Doc folders (`doc_folders`) are a separate, docs-only tree and are left alone.
 - IAM is resource-based: gates in the router (`require.Project(action)`, `require.Global(action)`), actions in `iam/actions.go`, roots in `PlatformRootFor`, default roles in `bootstrap/defaultroles/policies`.
@@ -26,11 +26,13 @@ CREATE TABLE file_folders (
     id UUID PRIMARY KEY, project_id UUID REFERENCES projects ON DELETE CASCADE, -- NULL = general scope
     parent_id UUID REFERENCES file_folders ON DELETE CASCADE,                   -- NULL = scope root
     name TEXT NOT NULL, system_key TEXT,  -- task_attachments | task | docs | annotations
+    task_id UUID REFERENCES tasks ON DELETE SET NULL,  -- the task a `task` folder belongs to (000114)
     created_by, created_at, updated_at, deleted_at, deleted_by);
 
 ALTER TABLE files ADD COLUMN project_id UUID REFERENCES projects ON DELETE CASCADE,
                   ADD COLUMN folder_id  UUID REFERENCES file_folders ON DELETE CASCADE,
                   ADD COLUMN source TEXT NOT NULL DEFAULT 'other',  -- upload | task_attachment | doc | annotation | other
+                  ADD COLUMN attachment_id UUID,  -- id of an attachment from before 000115
                   ADD COLUMN deleted_at TIMESTAMPTZ, ADD COLUMN deleted_by UUID;
 ```
 
@@ -38,10 +40,13 @@ ALTER TABLE files ADD COLUMN project_id UUID REFERENCES projects ON DELETE CASCA
 - A file is **visible in the manager** when it is uploaded and either `source = 'upload'` or it has a `folder_id`. Pending uploads and unclassified rows stay hidden.
 - Names are **not unique** within a folder (Drive allows duplicates), which also suits doc images that are all called `image.png`.
 - **Default folders** per project, created by a trigger on `projects` (and backfilled): `Task attachments` (with one subfolder per task, `PACA-12`), `Document files`, `Annotation screenshots`. They carry a `system_key`, are locked (no rename, move or delete) and nothing can be created or moved into them.
-- A `BEFORE INSERT` trigger on `files` classifies a new row from its storage-key prefix (`tasks/`, `docs/`, `annotations/`, `files/`) and, for tasks and docs, resolves the project and default folder, so the existing upload services keep working unchanged. Annotation screenshots get their folder when attached to an annotation (trigger on `page_annotations`). Existing rows are backfilled.
-- **Task attachments** stay in `task_attachments`. Removing one from a task trashes its file, provided the file has a folder; a row without one (its task no longer exists) is not in `file_items`, so it is left alone rather than stamped as trashed where neither the trash list nor the purge could reach it.
+- A `BEFORE INSERT` trigger on `files` classifies a new row from its storage-key prefix (`tasks/`, `docs/`, `annotations/`, `files/`) and, for tasks and docs, resolves the project and default folder, so the existing upload services keep working unchanged. Annotation screenshots get their default folder when attached to an annotation (trigger on `page_annotations`). Existing rows are backfilled.
+- **Task attachments are the files of the task's folder**, subfolders included (migration `000114`). `file_folders.task_id` ties the folder to its task, so there is one per task and a change of the project's task ID prefix renames it. The attachment endpoints read the folder: an upload appears on the task once complete, and a file restored from the trash is back on its task.
+- **There is no attachment table** (dropped in migration `000115`). An attachment's id is its file id. One from before that migration keeps the id it had, in `files.attachment_id`, because saved links (`attachment://{projectId}/{taskId}/{attachmentId}`) use it.
+- Making a task from an annotation moves the annotation's screenshot into the task's folder. The annotation finds its screenshot by file id, so it keeps it.
+- Deleting an attachment from its task trashes the file. A screenshot goes back to `Annotation screenshots` instead, because its annotation still uses it.
 - **Locked files**: files inside a default folder can be previewed, downloaded and starred but not renamed or moved.
-- **Deleting files that something else uses.** A task attachment, a document file or an annotation screenshot is referenced by its owner (`task_attachments`, the document content, `page_annotations.screenshot_file_id`). Deleting one from the manager deletes it **for good**, and the web UI asks for confirmation first, naming what it is used by. It is not trashed: a trash entry would only postpone, silently, the moment the owner loses the file (when the 30-day retention ends). A task attachment is unlinked from its task first; a screenshot lets go of its annotation and task through the foreign keys on `files`. Plain uploads go to the trash as usual.
+- **Deleting files that something else uses.** A task attachment, a document file or an annotation screenshot is referenced by its owner (the task, the document content, `page_annotations.screenshot_file_id`). Deleting one from the manager deletes it **for good**, and the web UI asks for confirmation first, naming what it is used by. It is not trashed: a trash entry would only postpone, silently, the moment the owner loses the file (when the 30-day retention ends). A screenshot lets go of its annotation through the foreign key on `files`. Plain uploads go to the trash as usual.
 - **Trash** is `deleted_at` on the folder and every item in its subtree with one shared timestamp, so restore brings back exactly that subtree. A worker purges after 30 days and deletes the objects.
 - **Stars and recents** (`file_stars`, `file_recents`) are per-user and key on the item id, which is unique across both tables, so one query serves folders and files.
 - **Avatars and workspace logos are not in `files`.** Their bytes are re-encoded and stored under `avatar_key` columns, and the handshake row is deleted. They are left out; including them later means keeping a `files` row for the processed image, shown read-only in an `Avatars` folder.

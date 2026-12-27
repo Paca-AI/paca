@@ -37,8 +37,8 @@ type Service interface {
 	Reopen(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID) (*PageAnnotation, error)
 	AddComment(ctx context.Context, projectID, environmentID, portForwardID, annotationID, createdBy uuid.UUID, body string) (*AnnotationComment, error)
 	// CreateTaskFromAnnotation creates a real task pre-filled from the
-	// annotation's comment + captured context, links the annotation's
-	// already-uploaded screenshot into the new task's attachments without
+	// annotation's comment + captured context, moves the annotation's
+	// already-uploaded screenshot into the new task's folder without
 	// re-uploading it, and sets PageAnnotation.TaskID. Returns
 	// ErrAnnotationAlreadyHasTask if one already exists.
 	CreateTaskFromAnnotation(ctx context.Context, projectID, environmentID, portForwardID, annotationID uuid.UUID, in CreateTaskFromAnnotationInput) (*PageAnnotation, error)

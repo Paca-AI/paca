@@ -23,9 +23,8 @@ func TestAttachmentRepository_ListTaskAttachments_Pages(t *testing.T) {
 	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,1,'a'), ($3,$2,2,'b')`, task, project, otherTask)
 	add := func(taskID uuid.UUID, i int, at time.Time) uuid.UUID {
 		file, att := uuid.New(), uuid.New()
-		pgExec(t, db, `INSERT INTO files (id, storage_key, bucket, file_name, upload_status) VALUES ($1,$2,'b',$3,'uploaded')`,
-			file, fmt.Sprintf("k-%s", file), fmt.Sprintf("f%d.txt", i))
-		pgExec(t, db, `INSERT INTO task_attachments (id, task_id, file_id, created_at) VALUES ($1,$2,$3,$4)`, att, taskID, file, at)
+		pgExec(t, db, `INSERT INTO files (id, storage_key, bucket, file_name, upload_status, attachment_id, created_at) VALUES ($1,$2,'b',$3,'uploaded',$4,$5)`,
+			file, fmt.Sprintf("tasks/%s/%s/f.txt", taskID, file), fmt.Sprintf("f%d.txt", i), att, at)
 		return att
 	}
 	var want []uuid.UUID // oldest first
