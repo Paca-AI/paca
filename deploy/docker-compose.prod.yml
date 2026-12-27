@@ -197,9 +197,9 @@ services:
     # including each agent sandbox, which runs untrusted LLM-driven code —
     # can otherwise reach valkey:6379 and read/forge agent triggers,
     # environment commands and conversation events. The password goes in via
-    # the environment so it stays out of the command line (`ps`, and the
-    # command shown by `docker inspect`); the environment itself is still
-    # visible to anyone with Docker access. Must be URL-safe: it is embedded
+    # the environment and reaches valkey-server as config on stdin, so it
+    # stays out of command lines (`ps`, /proc, `docker inspect`); the
+    # environment itself is still visible to anyone with Docker access. Must be URL-safe: it is embedded
     # in REDIS_URL. Empty is accepted by Compose (so an external REDIS_URL
     # needs no value) but the container then refuses to start.
     environment:
@@ -209,7 +209,10 @@ services:
       - -c
       - |
         [ -n "$$VALKEY_PASSWORD" ] || { echo "VALKEY_PASSWORD is required (set it in .env)" >&2; exit 1; }
-        exec valkey-server --appendonly yes --requirepass "$$VALKEY_PASSWORD"
+        password=$$(printf '%s' "$$VALKEY_PASSWORD" | sed 's/[\\"]/\\&/g')
+        exec valkey-server - --appendonly yes <<EOF
+        requirepass "$$password"
+        EOF
     volumes:
       - valkey_data:/data
     healthcheck:

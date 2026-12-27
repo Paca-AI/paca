@@ -80,7 +80,7 @@ spec:
             - name: PACA_API_URL
               value: "http://{{ include "paca.fullname" . }}-api.{{ .Release.Namespace }}.svc:8080"
             - name: PACA_GATEWAY_URL
-              value: "http://{{ include "paca.fullname" . }}-gateway.{{ .Release.Namespace }}.svc:8080"
+              value: "http://{{ include "paca.fullname" . }}-gw-internal.{{ .Release.Namespace }}.svc:8080"
             - name: AGENT_SERVER_IMAGE
               value: "{{ .Values.agentRunner.sandbox.image.repository }}:{{ .Values.agentRunner.sandbox.image.tag }}"
             - name: SANDBOX_BACKEND
