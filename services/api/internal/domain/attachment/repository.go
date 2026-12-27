@@ -22,12 +22,20 @@ type FileRepository interface {
 
 // TaskAttachmentRepository defines persistence operations for task attachments.
 type TaskAttachmentRepository interface {
-	// ListTaskAttachments returns one page of the task's attachments with their
-	// file metadata, ordered by created_at then id ascending. cursorAfter is the
+	// ListTaskAttachments returns one page of the task's attachments (the files
+	// of its folder and subfolders) with their file metadata, ordered by
+	// created_at then id ascending. cursorAfter is the
 	// cursor from EncodeCursor (nil for the first page); hasMore reports whether
 	// more follow and total counts every attachment of the task.
 	ListTaskAttachments(ctx context.Context, taskID uuid.UUID, cursorAfter *string, limit int) (attachments []*TaskAttachment, hasMore bool, total int, err error)
-	FindTaskAttachmentByID(ctx context.Context, id uuid.UUID) (*TaskAttachment, error)
-	CreateTaskAttachment(ctx context.Context, a *TaskAttachment) error
-	DeleteTaskAttachment(ctx context.Context, id uuid.UUID) error
+	// FindTaskAttachment returns ErrAttachmentNotFound for an attachment of
+	// another task.
+	FindTaskAttachment(ctx context.Context, taskID, id uuid.UUID) (*TaskAttachment, error)
+	// MoveFileToTaskFolder attaches an existing file to the task by moving it into
+	// the task's folder. Returns ErrFileNotFound for an unknown file or task.
+	MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error
+	// DeleteTaskAttachment trashes the file; an annotation's screenshot goes back
+	// to the project's screenshot folder instead. Returns ErrAttachmentNotFound
+	// for an attachment of another task.
+	DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error
 }

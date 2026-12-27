@@ -15,6 +15,7 @@
 			"added": "Đã thêm {{subject}}",
 			"deleted": "Đã xóa {{subject}}",
 			"renamed": "Đã đổi tên {{subject}}",
+			"moved": "Đã chuyển {{subject}}",
 			"removed": "Đã gỡ {{subject}}",
 			"started": "Đã bắt đầu {{subject}}",
 			"stopped": "Đã dừng {{subject}}",
@@ -78,13 +79,15 @@
 				"memberRoles": "Vai trò thành viên",
 				"memberDescription": "Mô tả thành viên",
 				"generic": "Mục",
-				"initiative": "Sáng kiến"
+				"initiative": "Sáng kiến",
+				"projectGroup": "Nhóm dự án"
 			}
 		},
 		"copyFailed": "Không thể sao chép vào bộ nhớ tạm",
 		"errors": {
 			"taskBlockedByOpenTasks": "Chưa thể hoàn thành công việc này: đang bị chặn bởi {{tasks}}, vẫn còn mở.",
-			"taskLinkCycle": "Thao tác này sẽ tạo vòng lặp phụ thuộc: các công việc sẽ chặn lẫn nhau."
+			"taskLinkCycle": "Thao tác này sẽ tạo vòng lặp phụ thuộc: các công việc sẽ chặn lẫn nhau.",
+			"projectGroupHasMembers": "Nhóm này vẫn còn thành viên. Hãy xóa họ trước rồi mới xóa nhóm."
 		}
 	},
 	"dialog": {

@@ -1,6 +1,6 @@
 # Privacy Policy — Paca Browser Extension
 
-_Last updated: 2026-09-03_
+_Last updated: 2026-12-26_
 
 Paca is a browser extension that lets you comment directly on elements of
 your own self-hosted Paca instance's environment preview pages, and turn
@@ -13,7 +13,9 @@ The extension's scripts load on every page you visit — a technical
 requirement of how browser extensions work, not a choice to run everywhere
 — but on any page that isn't your own Paca instance's forwarded environment
 preview, all they do is check for a Paca-specific cookie and stop; nothing
-is captured or sent anywhere unless that check finds one. Only on a
+is sent anywhere unless that cookie points at a Paca instance you have
+approved in the extension's popup. The approved addresses are the only
+setting the extension stores, locally in your browser. Only on a
 forwarded preview page does the extension let you pin comments to page
 elements and send them directly to your own Paca instance's API.
 
@@ -23,18 +25,18 @@ elements and send them directly to your own Paca instance's API.
   screenshot of the element you clicked, a snapshot of that element (its
   tag name, a short excerpt of its text, its accessible name, and a
   sanitized excerpt of its outer HTML), and the comment text you type.
-- **Failed network requests, read-only, across your open tabs.** To attach
-  useful debugging context to a comment, the extension needs a short
+- **Failed network requests, read-only, on your Paca instance's hostname.** To
+  attach useful debugging context to a comment, the extension needs a short
   history of failed requests (HTTP 4xx/5xx responses or connection errors)
-  from *before* you started writing it — so this one part of the extension
-  necessarily runs in the background across all your open tabs, not just
-  Paca preview pages, buffering up to 50 recent failed requests per tab. It
-  never blocks, modifies, or redirects any request — it only observes.
-  This buffer is discarded per tab as soon as the extension determines
-  that tab isn't a Paca preview, discarded again on every new page
-  navigation, and discarded entirely when the tab closes; only the tab
-  you're actually commenting in ever has its buffer sent anywhere, and
-  only when you submit that comment.
+  from *before* you started writing it. The background worker is told about
+  requests from all your tabs (the browser cannot be asked for fewer without
+  knowing your instance's address in advance), but it discards them unless the
+  tab's page is on the same hostname as a Paca instance you have approved. It
+  then keeps up to 50 recent failures per tab, in memory, and drops them as soon
+  as the page turns out not to be an environment preview, on every new page
+  navigation, and when the tab closes. It never blocks, modifies, or redirects
+  any request. A tab's buffer is sent only when you submit a comment from that
+  tab.
 
 ## Data the extension does **not** collect
 

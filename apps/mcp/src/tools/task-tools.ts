@@ -315,11 +315,13 @@ export function getTaskTools(): Tool[] {
 					},
 					startDate: {
 						type: "string",
-						description: "The start date (ISO 8601 format)",
+						description:
+							"The start date as an RFC 3339 timestamp, e.g. 2026-10-31T00:00:00Z (a date-only value is rejected).",
 					},
 					dueDate: {
 						type: "string",
-						description: "The due date (ISO 8601 format)",
+						description:
+							"The due date as an RFC 3339 timestamp, e.g. 2026-10-31T00:00:00Z (a date-only value is rejected).",
 					},
 					customFields: {
 						type: "object",

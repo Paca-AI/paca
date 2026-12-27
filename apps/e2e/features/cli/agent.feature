@@ -1,0 +1,29 @@
+Feature: Running an agent on this computer
+  "paca agent bridge" runs a coding CLI for an ACP agent.
+
+  Scenario: Signed in with OAuth
+    Given an ACP agent
+    When this computer signs in as the agent and its bridge is started by handle
+    Then a chat with the agent gets the coding CLI's answer, also in the web app
+    And the coding CLI is given Paca's tools without any secret
+    When the sign-in is disconnected under connected apps
+    Then the agent's bridge is disconnected, says to sign in again and stops
+
+  Scenario: A bridge token from before
+    Given the environment variables of the old paca-acp-bridge program
+    When "paca agent bridge" is started
+    Then a chat with the agent gets the coding CLI's answer
+
+  Scenario: An agent's settings, tools, skills and variables
+    Given an agent that Paca runs
+    When it is edited, given a picture, an MCP server, a skill and a variable
+    Then each is listed by name, can be changed and removed
+    And a variable's value is never shown again
+    And the agent can be deleted
+
+  Scenario: The catalogs
+    Then the models, skill templates and coding CLI skills can be listed
+
+  Scenario: Signing a coding CLI in with an account
+    When "paca agent auth" is run for a provider
+    Then it lists the provider's sign-in methods and uses the account one

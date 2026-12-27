@@ -18,15 +18,19 @@ import (
 type stubOAuth struct {
 	token string
 	id    uuid.UUID
+	kind  accountdom.Kind // a user when empty
 	calls int
 }
 
-func (s *stubOAuth) AuthenticateAccessToken(_ context.Context, tok string) (uuid.UUID, error) {
+func (s *stubOAuth) AuthenticateAccessToken(_ context.Context, tok string) (uuid.UUID, accountdom.Kind, string, error) {
 	s.calls++
 	if tok != s.token {
-		return uuid.Nil, errors.New("invalid")
+		return uuid.Nil, "", "", errors.New("invalid")
 	}
-	return s.id, nil
+	if s.kind == "" {
+		return s.id, accountdom.KindUser, "grant-1", nil
+	}
+	return s.id, s.kind, "grant-1", nil
 }
 
 const oauthTok = "ory_at_abc.def"
@@ -56,6 +60,48 @@ func TestAuthn_OAuth_BearerTokenIsAUserWithTheOAuthMethod(t *testing.T) {
 	}
 	if got.AgentOK {
 		t.Fatal("an OAuth caller must not look like an agent")
+	}
+}
+
+func TestAuthn_OAuth_AgentTokenIsThatAgent(t *testing.T) {
+	id := uuid.New()
+	a := WithOAuth(&stubAPIKeyAuth{err: apikeydom.ErrNotFound}, &stubOAuth{token: oauthTok, id: id, kind: accountdom.KindAgent})
+	r := chi.NewRouter()
+	r.With(Authn(newTestTokenManager(), a)).Get("/p", principalProbe)
+
+	code, got := probe(t, r, oauthReq(t, nil))
+	if code != http.StatusOK {
+		t.Fatalf("code %d", code)
+	}
+	if got.Kind != string(accountdom.KindAgent) || got.Method != MethodOAuth || !got.AgentOK || got.GrantID != "grant-1" {
+		t.Fatalf("principal = %+v", got)
+	}
+}
+
+func TestRequireAgentSignIn(t *testing.T) {
+	id := uuid.New()
+	for name, tc := range map[string]struct {
+		p    Principal
+		want int
+	}{
+		"agent signed in":   {Principal{AccountID: id, Kind: accountdom.KindAgent, Method: MethodOAuth}, http.StatusNoContent},
+		"agent API key":     {Principal{AccountID: id, Kind: accountdom.KindAgent, Method: MethodAPIKey}, http.StatusForbidden},
+		"user via OAuth":    {Principal{AccountID: id, Kind: accountdom.KindUser, Method: MethodOAuth}, http.StatusForbidden},
+		"user session":      {Principal{AccountID: id, Kind: accountdom.KindUser, Method: MethodSession}, http.StatusForbidden},
+		"not authenticated": {Principal{}, http.StatusForbidden},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := RequireAgentSignIn()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+			if tc.p.AccountID != uuid.Nil {
+				req = req.WithContext(WithPrincipal(req.Context(), tc.p))
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+		})
 	}
 }
 

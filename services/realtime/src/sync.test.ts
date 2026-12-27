@@ -91,6 +91,7 @@ function setup(
 		log,
 		hub,
 		sent,
+		rooms,
 		setFail: (v: boolean) => {
 			failChecks = v;
 		},
@@ -299,5 +300,49 @@ describe("SyncHub pump", () => {
 		t.hub.notify(P);
 		await settle();
 		expect(t.batches()).toEqual([]);
+	});
+});
+
+describe("SyncHub after access is revoked", () => {
+	// The resync takes a removed member's socket out of the rooms; the
+	// subscription stays, and must not keep reporting the project's head.
+	async function joined() {
+		const t = setup();
+		t.log.entries = [entry(1)];
+		await t.hub.join("s1", P, {});
+		return t;
+	}
+
+	it("sends no heartbeat", async () => {
+		const t = await joined();
+		await t.hub["heartbeatAll"]();
+		expect(t.sent.map((s) => s.event)).toEqual(["sync:heartbeat"]);
+
+		t.rooms.clear();
+		t.sent.length = 0;
+		await t.hub["heartbeatAll"]();
+		expect(t.sent).toEqual([]);
+
+		t.rooms.add(`project:${P}:tasks`);
+		await t.hub["heartbeatAll"]();
+		expect(t.sent.map((s) => s.event)).toEqual(["sync:heartbeat"]);
+	});
+
+	it("sends no reset when the log is recreated", async () => {
+		const t = await joined();
+		t.rooms.clear();
+		t.log.epoch = 8;
+		t.hub.notify(P);
+		await settle();
+		expect(t.sent).toEqual([]);
+	});
+
+	it("sends no reset when its entries were trimmed", async () => {
+		const t = await joined();
+		t.rooms.clear();
+		t.log.entries = [entry(5), entry(6)];
+		t.hub.notify(P);
+		await settle();
+		expect(t.sent).toEqual([]);
 	});
 });

@@ -37,7 +37,9 @@ function valkey(...args: string[]): string | null {
 		return execFileSync(
 			"docker",
 			["exec", VALKEY_CONTAINER, "valkey-cli", ...args],
-			{ encoding: "utf8", timeout: 10_000 },
+			// The stream holds every event of the run: far past the 1 MB
+			// execFileSync allows by default.
+			{ encoding: "utf8", timeout: 10_000, maxBuffer: 64 * 1024 * 1024 },
 		).trim();
 	} catch {
 		return null;

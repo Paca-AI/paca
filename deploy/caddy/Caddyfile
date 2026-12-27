@@ -57,6 +57,28 @@
 # sync the way an earlier version of this feature had.
 # =============================================================================
 
+# -- Client address ---------------------------------------------------------------
+#
+# TRUSTED_PROXIES: space-separated IPs/CIDRs of the reverse proxies or load
+# balancers in front of this gateway (the keyword private_ranges also works).
+# Empty (the default) trusts none: the client is whoever opened the connection.
+# Behind a proxy, set it, or the API sees the proxy's address for every user and
+# they all share one sign-in rate limit. List only the proxies, never a range
+# clients connect from: anyone in it can claim any address.
+# trusted_proxies_strict reads X-Forwarded-For from the right, so entries a
+# client wrote itself are not believed. forward_client_ip hands the upstream
+# just the resulting address (the API reads the rightmost entry).
+{
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES}
+		trusted_proxies_strict
+	}
+}
+
+(forward_client_ip) {
+	header_up X-Forwarded-For {client_ip}
+}
+
 (plugin_mcp_skills_local) {
 	# -- MCP plugin bundles -------------------------------------------------------
 	#
@@ -129,12 +151,16 @@
 (plugin_mcp_skills_s3) {
 	handle_path /plugins-mcp/* {
 		rewrite * /api/v1/plugin-assets/mcp{path}
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 
 	handle_path /plugins-skills/* {
 		rewrite * /api/v1/plugin-assets/skills{path}
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 }
 
@@ -152,11 +178,13 @@
 (mcp_route_on) {
 	handle /mcp {
 		reverse_proxy {$MCP_UPSTREAM:mcp-http:3100} {
+			import forward_client_ip
 			flush_interval -1
 		}
 	}
 	handle /mcp/* {
 		reverse_proxy {$MCP_UPSTREAM:mcp-http:3100} {
+			import forward_client_ip
 			flush_interval -1
 		}
 	}
@@ -175,8 +203,27 @@
 (plugin_frontend_s3) {
 	handle_path /plugins/* {
 		rewrite * /api/v1/plugin-assets/frontend{path}
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
+}
+
+# -- Security headers ------------------------------------------------------------
+#
+# The Content-Security-Policy of the web app. What it is for: no inline script,
+# inline event handler or javascript: URL runs, so HTML that slips into a page
+# cannot act as the signed-in user. Keep new inline <script> tags out of the app.
+#   - script-src: the app's own files, plus CSP_SCRIPT_SOURCES for plugins whose
+#     remoteEntryUrl is on another host. The default "https:" allows any of
+#     them; list the hosts to tighten it, or set it empty to allow none.
+#   - img/media/connect-src: external images, S3 storage and WebSockets can
+#     live on any host, http included on plain-HTTP installs.
+#   - 'unsafe-eval': the HEIC preview decoder (heic2any) builds functions at
+#     runtime, in a worker that inherits this policy. It does not let markup
+#     run script.
+(web_security_headers) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' {$CSP_SCRIPT_SOURCES:https:}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: blob: https://fonts.gstatic.com; img-src 'self' data: blob: http: https:; media-src 'self' data: blob: http: https:; connect-src 'self' data: blob: http: https: ws: wss:; worker-src 'self' blob:; frame-src 'self' blob: https:; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'none'"
 }
 
 {$SITE_ADDRESS::80} {
@@ -195,6 +242,17 @@
 		-Server
 	}
 
+	# HSTS, only on a connection this gateway itself served over TLS: a
+	# plain-HTTP install never sends it. Behind a proxy that terminates TLS, add
+	# it there. Not on localhost, where it would pin every other local service to
+	# https. It covers the host on every port, so environment port previews on
+	# this host must be https too; HSTS_MAX_AGE=0 turns it off again.
+	@hsts {
+		protocol https
+		not host localhost *.localhost
+	}
+	header @hsts Strict-Transport-Security "max-age={$HSTS_MAX_AGE:31536000}"
+
 	# Reject oversized request bodies at the gateway before they reach
 	# upstreams. Object storage uploads (handled below) are exempt.
 	@notStorage not path /storage/*
@@ -212,7 +270,17 @@
 	# The API rewrites presigned URL hosts from "rustfs:9000" to
 	# STORAGE_PUBLIC_URL (e.g. "http://localhost/storage") before returning
 	# them to clients, so browsers always receive routable URLs.
+	# Browsers upload avatars and files with a PUT from the web app's origin,
+	# which can differ from STORAGE_PUBLIC_URL (e.g. the app at 127.0.0.1 while
+	# the public URL is localhost). The presigned URL is the credential, so
+	# storage answers CORS without cookies. ETag is exposed for multipart uploads.
 	handle_path /storage/* {
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Methods "GET, HEAD, PUT, POST, OPTIONS"
+		header Access-Control-Allow-Headers "*"
+		header Access-Control-Expose-Headers "ETag"
+		@preflight method OPTIONS
+		respond @preflight 204
 		reverse_proxy {$STORAGE_UPSTREAM:rustfs:9000} {
 			header_up Host {$STORAGE_UPSTREAM:rustfs:9000}
 		}
@@ -251,13 +319,18 @@
 	# OAuth discovery documents belong to the API. handle blocks are tried in
 	# file order, so the exact consent route must stay first.
 	handle /oauth/consent {
+		import web_security_headers
 		reverse_proxy {$WEB_UPSTREAM:web:3000}
 	}
 	handle /oauth/* {
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 	handle /.well-known/oauth-* {
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 
 	# -- API routes ---------------------------------------------------------------
@@ -266,13 +339,15 @@
 	#   /api/v1/users  →  /api/v1/users
 	#   /api/healthz   →  /api/healthz
 	handle /api/* {
-		reverse_proxy {$API_UPSTREAM:api:8080}
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			import forward_client_ip
+		}
 	}
 
 	# -- Agent Runner local ACP bridge ---------------------------------------------
 	#
 	# The only part of agent-runner exposed publicly: the WebSocket a user's
-	# local `paca-acp-bridge` daemon connects to (see
+	# local `paca agent bridge` daemon connects to (see
 	# internal/acpbridge/server.go's handleWS — the Go replacement for the
 	# old services/ai-agent's routes/bridge.py). WebSocket upgrades are
 	# proxied automatically, same as the realtime service above.
@@ -320,6 +395,7 @@
 	# WebSocket upgrades are detected and proxied automatically, so Vite HMR
 	# and any future realtime traffic through this path work unmodified.
 	handle {
+		import web_security_headers
 		reverse_proxy {$WEB_UPSTREAM:web:3000}
 	}
 }

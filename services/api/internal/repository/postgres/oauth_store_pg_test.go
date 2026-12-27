@@ -156,8 +156,11 @@ func TestOAuthStorePG_UsedCodeReturnsRequesterAndInvalidated(t *testing.T) {
 	if !errors.Is(err, fosite.ErrInvalidatedAuthorizeCode) || got == nil || got.GetID() != "req-code" {
 		t.Fatalf("used code: req = %v, err = %v", got, err)
 	}
-	if err := fx.store.InvalidateAuthorizeCodeSession(ctx, "unknown"); !errors.Is(err, fosite.ErrNotFound) {
-		t.Fatalf("unknown code: err = %v, want ErrNotFound", err)
+	// Consuming is single-use: neither a used code nor an unknown one can be.
+	for _, sig := range []string{"code-sig", "unknown"} {
+		if err := fx.store.InvalidateAuthorizeCodeSession(ctx, sig); !errors.Is(err, fosite.ErrInvalidatedAuthorizeCode) {
+			t.Fatalf("consume %q: err = %v, want ErrInvalidatedAuthorizeCode", sig, err)
+		}
 	}
 }
 

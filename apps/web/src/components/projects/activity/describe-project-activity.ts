@@ -134,12 +134,15 @@ export function describeProjectActivity(
 
 	switch (item.activity_type) {
 		case "member.added":
-			return c.role_name
-				? {
-						text,
-						detail: t("activityLog.detail.asRole", { role: str(c.role_name) }),
-					}
-				: { text };
+		case "member.removed": {
+			const detail = [
+				c.role_name &&
+					item.activity_type === "member.added" &&
+					t("activityLog.detail.asRole", { role: str(c.role_name) }),
+				c.via_group && t("activityLog.detail.viaGroup"),
+			].filter(Boolean);
+			return detail.length ? { text, detail: detail.join(" · ") } : { text };
+		}
 		case "member.role_changed":
 			return {
 				text,

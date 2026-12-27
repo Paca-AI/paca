@@ -318,6 +318,16 @@ above, and leave it out of roles that are meant to be restricted. The shipped
 `Editor` role has it. A member who should not have it needs a role without it:
 a `Deny` in one role does not override an `Allow` in another.
 
+## `call_api` secrets
+
+A `call_api` node's header values and body are secrets. They are encrypted at
+rest with `ENCRYPTION_KEY` (without it, saving them returns
+`503 ENCRYPTION_NOT_CONFIGURED`), and API responses carry `***` in their place,
+whatever the caller's role. Sending `***` back in an update keeps the stored
+value, unless the `url` changes: then the values have to be entered again. The
+method, URL and header names are readable with `workflows:read`, so do not put a
+credential in the URL.
+
 ## AI agent integration
 
 Workflow management is exposed to AI agents as ordinary MCP tools in the

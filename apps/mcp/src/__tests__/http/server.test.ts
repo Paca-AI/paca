@@ -1,9 +1,14 @@
+import type { IncomingMessage } from "node:http";
 import { type AddressInfo, connect as connectSocket } from "node:net";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createHttpServer, serveHttp } from "../../http/server.js";
+import {
+	clientAddress,
+	createHttpServer,
+	serveHttp,
+} from "../../http/server.js";
 
 // The Paca API is faked at the fetch boundary. Everything else is real: a
 // node:http server on a random port, the SDK's Streamable HTTP transport on
@@ -448,6 +453,35 @@ describe("unauthenticated initialize requests", () => {
 		api.release();
 		expect((await after).status).toBe(401);
 	});
+});
+
+describe("clientAddress", () => {
+	const from = (peer: string, forwarded?: string) =>
+		clientAddress({
+			headers: forwarded ? { "x-forwarded-for": forwarded } : {},
+			socket: { remoteAddress: peer },
+		} as unknown as IncomingMessage);
+
+	it.each([
+		"127.0.0.1",
+		"::1",
+		"10.1.2.3",
+		"172.18.0.5",
+		"192.168.1.9",
+		"100.64.0.1",
+		"::ffff:172.18.0.5",
+		"fd00::5",
+	])("believes what the proxy at %s wrote", (peer) => {
+		expect(from(peer, "203.0.113.9, 198.51.100.1")).toBe("198.51.100.1");
+		expect(from(peer)).toBe(peer);
+	});
+
+	it.each(["198.51.100.7", "::ffff:198.51.100.7", "2001:db8::7", "172.32.0.1"])(
+		"ignores what a client connecting from %s wrote",
+		(peer) => {
+			expect(from(peer, "10.0.0.1")).toBe(peer);
+		},
+	);
 });
 
 describe("sessions", () => {

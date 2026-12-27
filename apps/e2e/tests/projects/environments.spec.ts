@@ -27,6 +27,7 @@ import {
 } from "@playwright/test";
 import {
 	API_URL,
+	authRequest,
 	BASE_URL,
 	cleanupProjectsByPrefix,
 	cleanupUsersByPrefix,
@@ -235,12 +236,18 @@ test.describe("Creating an environment", () => {
 
 	test("The create dialog offers a name, a Docker access switch, and an Advanced section", async ({
 		page,
+		request,
 	}) => {
+		// A deployment that cannot run Docker in a sandbox (the kind stack) has
+		// no switch.
+		await authRequest(request);
+		const config = await request.get(`${API_URL}/environments/config`);
+		const switches = (await config.json()).data.docker_in_sandbox ? 1 : 0;
 		const dialog = await openCreateDialog(page);
 
 		await expect(dialog.getByRole("textbox", { name: /^Name/ })).toBeVisible();
-		await expect(dialog.getByText("Docker access")).toBeVisible();
-		await expect(dialog.getByRole("switch")).toBeVisible();
+		await expect(dialog.getByText("Docker access")).toHaveCount(switches);
+		await expect(dialog.getByRole("switch")).toHaveCount(switches);
 		await expect(
 			dialog.getByRole("button", { name: "Advanced" }),
 		).toBeVisible();

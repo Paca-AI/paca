@@ -19,14 +19,41 @@ spec:
       labels:
         {{- include "paca.componentLabels" (dict "root" . "component" "api") | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- include "paca.podSecurityContext" (dict "uid" 100 "gid" 101) | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if and (include "paca.podSecurity" .) (ne (.Values.api.plugins.store | default "local") "s3") }}
+      # A new volume is root-owned and the API runs as uid 100.
+      initContainers:
+        - name: plugins-permissions
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          command: ["sh", "-c", "chown -R 100:101 /plugins* && chmod -R u+rwX,go+rX /plugins*"]
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            runAsGroup: 0
+            {{- include "paca.containerSecurityContext" (dict "add" (list "CHOWN" "DAC_OVERRIDE" "FOWNER")) | nindent 12 }}
+          volumeMounts:
+            {{- include "paca.apiPluginMounts" . | nindent 12 }}
       {{- end }}
       containers:
         - name: api
           image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
           imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          {{- if include "paca.podSecurity" . }}
+          # Skips the image's entrypoint, which starts as root to fix volume
+          # ownership (the init container above does that here).
+          command: ["/app/api"]
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict) | nindent 12 }}
+          {{- end }}
           ports:
             - containerPort: 8080
               name: http
@@ -125,8 +152,11 @@ spec:
                   key: ENCRYPTION_KEY
             - name: PUBLIC_URL
               value: {{ .Values.publicUrl | quote }}
-            {{- if .Values.mcp.enabled }}
-            # Remote MCP sign-in (Claude connectors). Needs an https publicUrl.
+            - name: CORS_ORIGINS
+              value: {{ .Values.api.corsOrigins | default "" | quote }}
+            {{- if include "paca.oauthEnabled" . }}
+            # OAuth sign-in: remote MCP (Claude connectors), the paca CLI and
+            # agents. Needs an https publicUrl.
             - name: OAUTH_ENABLED
               value: "true"
             - name: OAUTH_HMAC_SECRET
@@ -167,6 +197,18 @@ spec:
               value: {{ .Values.api.plugins.fetchAllowCGNAT | quote }}
             - name: PLUGINS_ENCRYPTION_KEY_ALLOWLIST
               value: {{ .Values.api.plugins.encryptionKeyAllowlist | quote }}
+            - name: PLUGIN_SMTP_ALLOWED_PORTS
+              value: {{ .Values.api.plugins.smtpAllowedPorts | quote }}
+            - name: SSO_PRIVATE_HOSTS
+              value: {{ .Values.api.sso.privateHosts | quote }}
+            - name: PLUGINS_CACHE_MAX_BYTES
+              value: {{ .Values.api.plugins.cacheMaxBytes | quote }}
+            - name: PLUGINS_CACHE_MAX_KEYS
+              value: {{ .Values.api.plugins.cacheMaxKeys | quote }}
+            - name: PLUGINS_STORAGE_MAX_BYTES
+              value: {{ .Values.api.plugins.storageMaxBytes | quote }}
+            - name: PLUGINS_LOG_MAX_LINES_PER_SECOND
+              value: {{ .Values.api.plugins.logMaxLinesPerSecond | quote }}
             - name: JEV_PRIVATE_HOSTS
               value: {{ .Values.api.jev.privateHosts | quote }}
             {{- if .Values.agentRunner.enabled }}
@@ -202,18 +244,7 @@ spec:
             periodSeconds: 20
           {{- if ne (.Values.api.plugins.store | default "local") "s3" }}
           volumeMounts:
-            - name: plugins
-              mountPath: /plugins
-              subPath: backend
-            - name: plugins
-              mountPath: /plugins-frontend
-              subPath: frontend
-            - name: plugins
-              mountPath: /plugins-mcp
-              subPath: mcp
-            - name: plugins
-              mountPath: /plugins-skills
-              subPath: skills
+            {{- include "paca.apiPluginMounts" . | nindent 12 }}
           {{- end }}
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}

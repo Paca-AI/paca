@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -75,6 +76,8 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Project:             handler.NewProjectHandler(nil, iamAuth),
 		Task:                handler.NewTaskHandler(nil, nil, nil),
 		Initiative:          handler.NewInitiativeHandler(nil),
+		ProjectGroup:        handler.NewProjectGroupHandler(nil, iamAuth),
+		GroupRoles:          fixedRoles{},
 		Sprint:              handler.NewSprintHandler(nil, nil),
 		View:                handler.NewViewHandler(nil),
 		Attachment:          handler.NewAttachmentHandler(nil),
@@ -272,6 +275,17 @@ var initiativeRoutes = map[string]string{
 	"DELETE /api/v1/initiatives/{initiativeId}/tasks/{taskId}":                   resInitiative,
 }
 
+// projectGroupRoutes are the routes on one project group, and those that put a
+// project into one.
+var projectGroupRoutes = map[string]string{
+	"PATCH /api/v1/project-groups/{groupId}":                   resProjectGroup,
+	"DELETE /api/v1/project-groups/{groupId}":                  resProjectGroup,
+	"GET /api/v1/project-groups/{groupId}/members":             resProjectGroup,
+	"PUT /api/v1/project-groups/{groupId}/members/{accountId}": resProjectGroup,
+	"POST /api/v1/projects":                                    resProjectCreate,
+	"PUT /api/v1/projects/{projectId}/group":                   resProjectMove,
+}
+
 // globalChatRoutes are the routes of a chat with one global agent.
 var globalChatRoutes = map[string]string{
 	"GET /api/v1/agents/{agentId}/chat-sessions":                   resGlobalAgent,
@@ -287,7 +301,7 @@ var globalChatRoutes = map[string]string{
 	"DELETE /api/v1/agents/conversations/{conversationId}":         resConversationByID,
 }
 
-var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, globalChatRoutes, map[string]string{
+var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, projectGroupRoutes, globalChatRoutes, map[string]string{
 	"GET /api/v1/agents/me/conversations/{conversationId}":                                                                                    resConversationByID,
 	"GET /api/v1/agents/me/conversations/{conversationId}/events":                                                                             resConversationByID,
 	"GET /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions":                                                                         resAgent,
@@ -336,6 +350,18 @@ func entityRouteResource(pattern string) (string, bool) {
 		// An initiative route is authorized on the initiative, also when its
 		// path names a task to unlink (see initiativeRoutes).
 		return "", false
+	// Admin routes naming one entity. A user's login-security settings are
+	// the exception: settings.security has no per-user resource.
+	case strings.Contains(pattern, "/admin/users/{userId}") && !strings.HasSuffix(pattern, "/mfa") && !strings.HasSuffix(pattern, "/allowed-cidrs") && !strings.HasSuffix(pattern, "/roles"):
+		return resUser, true
+	case strings.Contains(pattern, "/admin/agents/{agentId}"):
+		return resGlobalAgent, true
+	case strings.Contains(pattern, "/admin/plugins/{pluginId}"):
+		return resPlugin, true
+	case strings.HasPrefix(pattern, "/api/v1/admin/plugin-extension-settings"):
+		return resPluginInBody, true
+	case strings.Contains(pattern, "/git/identities/{identityId}"):
+		return resGitIdentity, true
 	case strings.Contains(pattern, "/tasks/{taskId}"), strings.Contains(pattern, "/task-positions/{taskId}"), strings.Contains(pattern, "/tasks/by-number/"), strings.Contains(pattern, "/tasks/by-key/"):
 		return resTask, true
 	case strings.Contains(pattern, "/projects/{projectId}/agents/{agentId}"):
@@ -411,14 +437,15 @@ var assignGates = map[string]string{
 	"POST /api/v1/projects/{projectId}/members/":                  resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/agents/":                   resAssignProjectRoles,
 	"POST /api/v1/projects/{projectId}/config-bundles/apply":      resAssignProjectRoles,
+	"PUT /api/v1/project-groups/{groupId}/members/{accountId}":    resAssignGroupRoles,
 }
 
 // assignBody is a body naming one role, so the assignment gate has something
 // to authorize in the behavioural sweep.
 const assignBody = `{"role_ids":["11111111-1111-1111-1111-111111111111"]}`
 
-// fixedRoles is a lookup where no target holds a role and one role is the
-// default.
+// fixedRoles is a lookup where no target holds a role, except in a project group,
+// and one role is the default.
 type fixedRoles struct{}
 
 func (fixedRoles) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error) {
@@ -427,6 +454,25 @@ func (fixedRoles) AccountRoleIDs(context.Context, uuid.UUID) ([]uuid.UUID, error
 
 func (fixedRoles) MemberRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
 	return nil, nil
+}
+
+// groupRoleHeld is the role everybody holds in every project group. Only
+// groupAccount is in one, heldGroup.
+var (
+	groupRoleHeld = uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	heldGroup     = uuid.MustParse("33333333-3333-3333-3333-333333333333")
+	groupAccount  = uuid.MustParse("44444444-4444-4444-4444-444444444444")
+)
+
+func (fixedRoles) GroupRoleIDs(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return []uuid.UUID{groupRoleHeld}, nil
+}
+
+func (fixedRoles) GroupGrants(_ context.Context, accountID string) ([]iam.GroupGrant, error) {
+	if accountID != groupAccount.String() {
+		return nil, nil
+	}
+	return []iam.GroupGrant{{GroupID: heldGroup.String(), RoleID: groupRoleHeld.String()}}, nil
 }
 
 // The default role's policy is left nil, so no caller covers it by permissions.
@@ -458,11 +504,11 @@ func isAttrsGate(resource string) bool {
 	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems || resource == resTaskLinkTarget ||
 		resource == resTaskBulkChange || resource == resTaskBulkItems ||
 		resource == resViewAttrs || resource == resViewReorderItems || resource == resDocView ||
-		resource == resFileDocsArea || resource == resDocTree || resource == resConfigBundleExportAgents
+		resource == resFileDocsArea || resource == resDocTree || resource == resConfigBundleExport
 }
 
 func isAssignGate(resource string) bool {
-	return resource == resAssignRoles || resource == resAssignProjectRoles
+	return resource == resAssignRoles || resource == resAssignProjectRoles || resource == resAssignGroupRoles
 }
 
 // noEnvironment is a lookup for agents and sessions that have no environment.
@@ -1101,14 +1147,14 @@ func TestRouteCoverage_ConfigBundleExportGate(t *testing.T) {
 	for _, rt := range walkGates(t, coverageDeps(newTestIAM(&iamUserStore{}))) {
 		var got []string
 		for _, g := range rt.gates {
-			if g.resource == resConfigBundleExportAgents {
+			if g.resource == resConfigBundleExport {
 				got = append(got, g.resource)
 			}
 		}
 		if rt.key() == wantRoute {
 			seen = true
-			if len(got) != 1 || got[0] != resConfigBundleExportAgents {
-				t.Errorf("%s: config-bundle export gates %v, want [%s]", rt.key(), got, resConfigBundleExportAgents)
+			if len(got) != 1 || got[0] != resConfigBundleExport {
+				t.Errorf("%s: config-bundle export gates %v, want [%s]", rt.key(), got, resConfigBundleExport)
 			}
 		} else if len(got) > 0 {
 			t.Errorf("%s: unexpected config-bundle export gate %v", rt.key(), got)
@@ -1261,6 +1307,35 @@ func TestRouteCoverage_FileDocsGates(t *testing.T) {
 	for k := range fileDocsGates {
 		if !seen[k] {
 			t.Errorf("%q is not a registered route", k)
+		}
+	}
+}
+
+// A project conversation reaches its agent, and a message or retry reaches an
+// environment: every by-id conversation route gates on the agent, and those two
+// on the environment too (GHSA-q6g7-6rw4-r4ff MED-02).
+func TestRouteCoverage_ConversationGates(t *testing.T) {
+	const project = "/api/v1/projects/{projectId}/conversations/{conversationId}"
+	for _, rt := range walkGates(t, coverageDeps(newTestIAM(&iamUserStore{}))) {
+		var got []string
+		for _, g := range rt.gates {
+			switch g.resource {
+			case resConversationAgent, resConversationEnvironment, resRetryEnvironment:
+				got = append(got, g.resource)
+			}
+		}
+		var want []string
+		if strings.Contains(rt.pattern, project) || strings.Contains(rt.pattern, "/agents/me/conversations/") {
+			want = []string{resConversationAgent}
+		}
+		switch rt.key() {
+		case "POST " + project + "/messages":
+			want = append(want, resConversationEnvironment)
+		case "POST " + project + "/retry":
+			want = append(want, resRetryEnvironment)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: conversation gates %v, want %v", rt.key(), got, want)
 		}
 	}
 }

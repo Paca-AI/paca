@@ -115,14 +115,14 @@ func startJevWorkers(t *testing.T, env *e2eEnv, autofill, autoAssign bool) {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	plain := &http.Client{Timeout: 10 * time.Second}
 	if autofill {
-		c := worker.NewTaskAutofillConsumer(env.redisClient, env.taskSvc, env.taskRepo, env.projectSvc, env.activitySvc, nil, log).
+		c := worker.NewTaskAutofillConsumer(env.redisClient, env.taskSvc, env.taskRepo, env.projectSvc, env.activitySvc, e2eEncryptor(t), log).
 			WithHTTPClient(plain).
 			WithConsumerGroup("e2e.autofill." + uuid.NewString())
 		c.Start(env.ctx)
 		t.Cleanup(c.Stop)
 	}
 	if autoAssign {
-		c := worker.NewTaskAutoAssignConsumer(env.redisClient, env.taskSvc, env.projectRepo, env.projectSvc, env.activitySvc, nil, log).
+		c := worker.NewTaskAutoAssignConsumer(env.redisClient, env.taskSvc, env.projectRepo, env.projectSvc, env.activitySvc, e2eEncryptor(t), log).
 			WithHTTPClient(plain).
 			WithConsumerGroup("e2e.autoassign." + uuid.NewString())
 		c.Start(env.ctx)

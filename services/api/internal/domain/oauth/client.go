@@ -29,9 +29,24 @@ const (
 	ErrInvalidClientMetadata = "invalid_client_metadata"
 )
 
-// SupportedScopes are the scopes a client may register and request: "mcp"
-// (act as the user through MCP) and "offline_access" (get a refresh token).
-var SupportedScopes = []string{"mcp", "offline_access"}
+// Scopes a client may register and request.
+const (
+	// ScopeMCP acts as the user, as the MCP server does.
+	ScopeMCP = "mcp"
+	// ScopeOfflineAccess also gets a refresh token.
+	ScopeOfflineAccess = "offline_access"
+	// ScopeAgent acts as one agent instead of the user. The paca CLI asks for
+	// it to run that agent on the user's computer; approving it takes the same
+	// permission as minting the agent's API key.
+	ScopeAgent = "agent"
+)
+
+// SupportedScopes are the scopes a client may register and request.
+var SupportedScopes = []string{ScopeMCP, ScopeOfflineAccess, ScopeAgent}
+
+// defaultScopes are what a registration that names no scope gets. Never
+// ScopeAgent: a client has to ask for it.
+var defaultScopes = []string{ScopeMCP, ScopeOfflineAccess}
 
 var (
 	supportedGrantTypes  = []string{"authorization_code", "refresh_token"}
@@ -147,7 +162,7 @@ func ValidateRegistration(req RegistrationRequest, allowlist []string) (*Client,
 		return nil, badMetadata("unsupported token_endpoint_auth_method %q", c.TokenEndpointAuthMethod)
 	}
 	if len(c.Scopes) == 0 {
-		c.Scopes = slices.Clone(SupportedScopes)
+		c.Scopes = slices.Clone(defaultScopes)
 	}
 	for _, s := range c.Scopes {
 		if !slices.Contains(SupportedScopes, s) {

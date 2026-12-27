@@ -18,20 +18,24 @@ import type { Role } from "@/lib/role-api";
  * the account already holds it, so saving never drops a role it could not see.
  *
  * With a `projectId` the choices are the roles usable inside that project
- * (project templates included), so nothing is filtered out.
+ * (project templates included), so nothing is filtered out. `withTemplates`
+ * keeps the templates among the platform roles, for a project group, whose
+ * roles only reach its projects.
  */
 export function useRoleChoices(
 	open: boolean,
 	heldIds: string[],
 	projectId?: string,
+	{ withTemplates = false }: { withTemplates?: boolean } = {},
 ) {
 	const search = useRoleSearch(projectId, open);
 	const knownRoles = useRolesByIds(projectId, heldIds, open);
-	const roles = projectId
-		? search.roles
-		: search.roles.filter(
-				(r: Role) => !isProjectTemplate(r.policy) || heldIds.includes(r.id),
-			);
+	const roles =
+		projectId || withTemplates
+			? search.roles
+			: search.roles.filter(
+					(r: Role) => !isProjectTemplate(r.policy) || heldIds.includes(r.id),
+				);
 	const remote: RemoteRoleSearch = {
 		query: search.query,
 		onQueryChange: search.onQueryChange,

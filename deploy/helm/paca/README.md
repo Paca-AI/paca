@@ -61,7 +61,7 @@ Generate strong values yourself, e.g. `openssl rand -hex 32`.
 | `secrets.internalApiKey` | Pre-shared key authenticating `api` <-> `agent-runner`'s internal routes (only required when `agentRunner.enabled`) | `""` |
 | `secrets.postgresPassword` | PostgreSQL password | `""` |
 | `secrets.valkeyPassword` | Bundled Valkey password (required when `valkey.enabled`; with `existingSecret` use the `VALKEY_PASSWORD` key and a password-bearing `REDIS_URL`; URL-safe characters recommended; changing it rolls the Valkey, api, realtime and agent-runner pods, except with `existingSecret`, where you restart them yourself) | `""` |
-| `secrets.oauthHmacSecret` | Signs OAuth tokens; required when `mcp.enabled`, at least 32 bytes (`openssl rand -base64 48`). With `existingSecret` use the `OAUTH_HMAC_SECRET` key | `""` |
+| `secrets.oauthHmacSecret` | Signs OAuth tokens. With an `https` `publicUrl`, setting it turns on OAuth sign-in for the `paca` CLI and agents; required when `mcp.enabled`. At least 32 bytes (`openssl rand -base64 48`). With `existingSecret` put it under the `OAUTH_HMAC_SECRET` key and set `oauth.enabled` | `""` |
 | `secrets.oauthHmacSecretPrevious` | Comma-separated retired secrets (each at least 32 bytes) still accepted, for rotation. With `existingSecret` use the `OAUTH_HMAC_SECRET_PREVIOUS` key (optional) | `""` |
 | `secrets.storageAccessKeyId` | External S3 access key ID — only used when `rustfs.enabled: false`; the bundled RustFS uses `rustfs.secret.rustfs.access_key` instead. Leave both keys empty to use the AWS default credential chain (e.g. a node IAM role) | `""` |
 | `secrets.storageSecretAccessKey` | External S3 secret access key — same condition as above | `""` |
@@ -161,6 +161,7 @@ added.
 
 | Parameter | Description | Default |
 |---|---|---|
+| `oauth.enabled` | Turn on OAuth sign-in for the `paca` CLI and agents when the signing secret is in `secrets.existingSecret` (not needed with `secrets.oauthHmacSecret` or `mcp.enabled`). Needs an `https` `publicUrl` | `false` |
 | `mcp.enabled` | Run the remote MCP server (Claude connectors) at `<publicUrl>/mcp` and turn on the API's OAuth sign-in. The gateway's `/mcp` route is switched on with it (the OAuth routes are always served). Needs an `https` `publicUrl` (plain `http` only on a loopback host) and `secrets.oauthHmacSecret`; the install fails otherwise | `false` |
 | `mcp.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/paca-ai/paca-mcp` / `latest` / `IfNotPresent` |
 | `mcp.resources` | Requests/limits for the MCP Pod. It always runs one replica, since sessions live in the process | see `values.yaml` |
@@ -200,7 +201,9 @@ added.
 | `agentRunner.sandbox.imagePullSecrets` | Needed when `sandbox.image` is pulled from a private registry. Environments get them only for `sandbox.image` and `environments.allowedImages` | `[]` |
 | `agentRunner.sandbox.environments.allowedImages` | Custom images an environment may use (`repo/*`, a repository, or an exact reference). Empty allows any | `[]` |
 | `agentRunner.sandbox.environments.maxCpu` / `.maxMemory` / `.maxDiskGb` | Largest environment that can be created | `8` / `16Gi` / `100` |
-| `agentRunner.sandbox.networkPolicy.enabled` | Deny ingress to 2375, the DinD sidecar's unauthenticated API, on every sandbox Pod. Needs a CNI that enforces NetworkPolicy, and Kubernetes 1.25+ | `true` |
+| `agentRunner.sandbox.networkPolicy.enabled` | Isolate sandbox Pods: deny ingress to 2375 (the DinD sidecar's unauthenticated API) and limit egress. Needs a CNI that enforces NetworkPolicy, and Kubernetes 1.25+ | `true` |
+| `agentRunner.sandbox.networkPolicy.protectControlPlane` | Deny sandbox Pods access to Postgres, Valkey, RustFS and agent-runner | `true` |
+| `agentRunner.sandbox.networkPolicy.blockedCIDRs` | Addresses sandboxes may not reach. Add an external database or cache's range | cloud metadata endpoints |
 
 ### Gateway (Caddy reverse proxy)
 
@@ -209,9 +212,13 @@ added.
 | `gateway.replicaCount` | | `1` |
 | `gateway.image.repository` / `.tag` / `.pullPolicy` | | `caddy` / `2-alpine` / `IfNotPresent` |
 | `gateway.resources` | Requests/limits for the gateway Pod | see `values.yaml` |
-| `gateway.service.type` | `ClusterIP` (pair with `ingress.enabled`) or `LoadBalancer` (standalone, no ingress controller needed) | `ClusterIP` |
+| `gateway.service.type` | `ClusterIP` (pair with `ingress.enabled`) or `LoadBalancer` (standalone, no ingress controller needed). The internal plugin bundle port 8080 is published by `<release>-gw-internal`, always ClusterIP; the gateway Service itself carries it only while it is `ClusterIP`, so point any caller of your own at `-gw-internal` | `ClusterIP` |
 | `gateway.service.port` | | `80` |
+| `gateway.trustedProxies` | Space-separated IPs/CIDRs of the proxies in front of the gateway (ingress controller, load balancer); `private_ranges` also works. Set it whenever there is one, or all users share the proxy's address and one sign-in rate limit. List only proxies: a listed address can claim to be any client | `""` (trust none) |
 | `gateway.autoHttps` | Caddy automatic HTTPS for `publicUrl`'s host when `ingress.enabled` is false. Set `false` to serve plain HTTP behind external TLS termination (Istio, Gateway API, tunnel) with no Ingress; `publicUrl` and `api.cookieSecure` are unchanged, so the external proxy must terminate TLS (cookies stay `Secure`) | `true` |
+| `gateway.hstsMaxAge` | `Strict-Transport-Security` max-age, sent only when the gateway itself serves TLS; `0` makes browsers forget it. Behind an Ingress, set HSTS there | `31536000` |
+| `gateway.cspScriptSources` | CSP sources, besides the app's own host, plugin scripts may load from (a plugin whose `remoteEntryUrl` is on another host). Narrow it to those hosts, or `""` for none | `"https:"` |
+| `api.corsOrigins` | Comma-separated origins whose pages may call the API from a browser; `*` for any. The web app needs none | `""` |
 
 ### Ingress (optional)
 

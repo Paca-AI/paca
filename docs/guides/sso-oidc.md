@@ -9,8 +9,8 @@ Providers are managed under **Administration → Settings → Single sign-on (SS
 ## Before you start
 
 - Set `PUBLIC_URL` on the API to the address users reach Paca at (for example `https://paca.example.com`). The callback URL is built from it. Without it, the API falls back to the request's `Host` header (the bundled Caddy proxy preserves it); `X-Forwarded-Host` is ignored because clients can forge it.
-- Set `ENCRYPTION_KEY` so client secrets are encrypted at rest. Without it they are stored in plaintext, the same as every other secret in Paca.
-- The API server must be able to reach the IdP's issuer URL: it fetches the discovery document, signing keys, and token endpoint server-side.
+- Set `ENCRYPTION_KEY`. Client secrets are encrypted at rest with it, and without it a provider with a client secret cannot be saved.
+- The API server must be able to reach the IdP's issuer URL: it fetches the discovery document, signing keys, and token endpoint server-side. A provider that is not on a public address must also be listed in [`SSO_PRIVATE_HOSTS`](#providers-on-a-private-network).
 
 ## Setting up a provider
 
@@ -104,9 +104,24 @@ Unverified emails (neither `email_verified` nor Entra's `xms_edov` is `true`) ar
 
 Linking relies on the provider's `email_verified` (or `xms_edov`) claim, which is only as trustworthy as the provider itself. Point link-by-email providers at a single-tenant issuer URL.
 
-The API fetches each issuer's discovery document and signing keys itself. To keep an admin-entered issuer URL from reaching cloud metadata endpoints, it refuses link-local (`169.254.0.0/16`, `fe80::/10`), multicast and unspecified addresses; loopback and private addresses are allowed so a self-hosted IdP on the same network works.
+To keep an admin-entered issuer URL (and the endpoints its discovery document names) from reaching internal services, the API only connects to public addresses, unless the operator lists the host (below). The check runs on the address each connection actually resolves to, so it also covers redirects and DNS records that change.
 
-Like password login, `/auth/sso/{slug}/login` and `/callback` are rate-limited per client IP — `AUTH_RATE_LIMIT_PER_MINUTE`, default 20 per endpoint (the IP is the rightmost `X-Forwarded-For` entry, which the reverse proxy sets). The limit is per API instance.
+### Providers on a private network
+
+A self-hosted provider on your LAN or VPN, on the same host, or on the Docker or cluster network must be listed in `SSO_PRIVATE_HOSTS` (on Helm, `api.sso.privateHosts`), then the API restarted:
+
+```bash
+SSO_PRIVATE_HOSTS=keycloak.internal,10.0.0.5
+```
+
+- Comma-separated exact hostnames or IP addresses, without scheme, port or wildcard. Write an internationalized name in punycode.
+- List **every** host the server-side calls go to: the issuer, and the token, signing-key and userinfo endpoints if the discovery document puts them elsewhere.
+- A listed host may resolve to loopback, private (RFC 1918, IPv6 unique local) or CGNAT (`100.64.0.0/10`, such as Tailscale) addresses. Link-local (cloud metadata), multicast and unspecified addresses stay blocked.
+- Providers on public addresses need no setting.
+
+**Upgrading:** earlier versions connected to loopback and private addresses without this setting. An affected provider now fails with `provider_unavailable`; the API log names the host, both at startup and on each attempt. Password sign-in is not affected, but if [SSO-only mode](#sso-only-mode) is on, set the variable before upgrading.
+
+Like password login, `/auth/sso/{slug}/login` and `/callback` are rate-limited per client IP — `AUTH_RATE_LIMIT_PER_MINUTE`, default 20 per endpoint (the IP is the rightmost `X-Forwarded-For` entry, which the gateway sets; behind another proxy or load balancer, set [`TRUSTED_PROXIES`](../../deploy/README.md#behind-a-proxy-or-load-balancer)). The limit is per API instance.
 
 Deleting a Paca user keeps them out: user deletion is a soft delete, so their SSO link stays attached to the deleted account and they are not re-provisioned. (`user_identities.user_id` cascades on a hard delete, so if Paca ever gains a hard-delete path, the same identity could then provision a fresh account.) Deleting a provider removes its links but keeps the accounts.
 
@@ -123,7 +138,7 @@ When SSO sign-in fails, the user is sent back to the sign-in page with `?sso_err
 | Code | Meaning |
 | --- | --- |
 | `provider_not_found` | The provider was deleted or disabled. |
-| `provider_unavailable` | The API could not fetch the issuer's discovery document. |
+| `provider_unavailable` | The API could not fetch the issuer's discovery document. For a self-hosted provider, check [`SSO_PRIVATE_HOSTS`](#providers-on-a-private-network). |
 | `provider_denied` | The user cancelled, or the IdP refused, at the IdP. |
 | `state_invalid` | The sign-in took longer than 10 minutes, was replayed, or was finished in a different browser. |
 | `exchange_failed` | The code exchange or ID-token check failed. Usually a wrong client secret, or a redirect URI that doesn't match exactly. The API log has the details. |

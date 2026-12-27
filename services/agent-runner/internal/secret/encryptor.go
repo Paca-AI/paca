@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // ErrInvalidKeyLength is returned when the supplied key is not 32 bytes.
@@ -106,4 +107,21 @@ func (e *Encryptor) Decrypt(encoded string) (string, error) {
 	}
 
 	return string(plaintext), nil
+}
+
+// sealedPrefix matches services/api's: it marks an encrypted value in a place
+// that used to hold plaintext (MCP env and header values).
+const sealedPrefix = "enc:v1:"
+
+// Open returns the plaintext of a value services/api sealed. A value without
+// the prefix is a legacy plaintext one and is returned unchanged.
+func (e *Encryptor) Open(stored string) (string, error) {
+	enc, sealed := strings.CutPrefix(stored, sealedPrefix)
+	if !sealed {
+		return stored, nil
+	}
+	if e == nil {
+		return "", fmt.Errorf("secret: no encryptor for an encrypted value")
+	}
+	return e.Decrypt(enc)
 }

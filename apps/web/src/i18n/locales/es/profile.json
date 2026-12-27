@@ -273,6 +273,23 @@
 				"load": "No se pudieron cargar tus dispositivos con sesión iniciada.",
 				"generic": "Algo salió mal. Inténtalo de nuevo."
 			}
+		},
+		"connectedApps": {
+			"title": "Aplicaciones conectadas",
+			"description": "Aplicaciones a las que permitiste usar Paca con OAuth: clientes MCP, la CLI de Paca y agentes que se ejecutan en tus equipos.",
+			"empty": "No hay aplicaciones conectadas.",
+			"asAgent": "como el agente {{agent}}",
+			"connected": "Conectada el {{date}}",
+			"lastUsed": "Último uso el {{date}}",
+			"revoke": "Desconectar",
+			"revokeLabel": "Desconectar {{name}}",
+			"revokeTitle": "¿Desconectar esta aplicación?",
+			"revokeDescription": "{{name}} pierde el acceso de inmediato y tendrá que aprobarse de nuevo.",
+			"confirm": "Desconectar",
+			"errors": {
+				"load": "No se pudieron cargar las aplicaciones conectadas.",
+				"revoke": "No se pudo desconectar la aplicación. Inténtalo de nuevo."
+			}
 		}
 	}
 }

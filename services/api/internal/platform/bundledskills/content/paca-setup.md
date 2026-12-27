@@ -17,7 +17,7 @@ Walk the user through the setup interactively, step by step. Do not dump all ins
 Ask the user to confirm:
 - [ ] Paca is running (local: `http://localhost:8080`, or their hosted URL)
 - [ ] Node.js 18+ is installed (`node --version`)
-- [ ] They have a Paca API key (Settings → API Keys inside Paca UI)
+- [ ] They have a Paca API key (Account → API keys inside Paca UI)
 
 If any prerequisite is missing, guide the user to resolve it before continuing.
 
@@ -95,5 +95,5 @@ If the user has plugins enabled on their Paca instance that contribute their own
 
 | Variable | Required | Description |
 |---|---|---|
-| `PACA_API_KEY` | Yes | API key from Paca → Settings → API Keys |
+| `PACA_API_KEY` | Yes | API key from Paca → Account → API keys |
 | `PACA_API_URL` | No (default: `http://localhost:8080`) | Your Paca instance URL |

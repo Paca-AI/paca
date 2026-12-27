@@ -68,15 +68,18 @@ var (
 		"resource.id":          {scalar: "a.id"},
 		"agent.environment_id": {scalar: "a.default_environment_id"},
 	}
-	// The agent of a global chat conversation, and of a project membership.
-	globalConversationAgentScopeColumns = agentScopeColumnsOf("agent_conversations.agent_id")
-	memberAgentScopeColumns             = agentScopeColumnsOf("pm.account_id")
-	environmentScopeColumns             = scopeColumns{
+	// The agent of a conversation, and of a project membership.
+	conversationAgentScopeColumns = agentScopeColumnsOf("agent_conversations.agent_id")
+	memberAgentScopeColumns       = agentScopeColumnsOf("pm.account_id")
+	environmentScopeColumns       = scopeColumns{
 		"resource.id":      {scalar: "environments.id"},
 		"environment.type": {scalar: "environments.backend"},
 	}
 	initiativeScopeColumns = scopeColumns{
 		"resource.id": {scalar: "i.id"},
+	}
+	projectGroupScopeColumns = scopeColumns{
+		"resource.id": {scalar: "g.id"},
 	}
 	sprintScopeColumns = scopeColumns{
 		"resource.id": {scalar: "sprints.id"},

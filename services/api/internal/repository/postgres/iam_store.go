@@ -10,8 +10,8 @@ import (
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
-// IAMStore implements iam.Store (and iam.Invalidator) over the roles and
-// role_attachments tables. Parsed role policies are cached by role ID; a miss
+// IAMStore implements iam.Store (and iam.Invalidator) over the roles table and
+// the effective_role_attachments view. Parsed role policies are cached by role ID; a miss
 // re-reads the role, and Invalidate drops entries so an edit takes effect on
 // the next request.
 type IAMStore struct {
@@ -27,16 +27,19 @@ func NewIAMStore(db *sqlx.DB) *IAMStore {
 	return &IAMStore{db: db, cache: map[string]*iam.Policy{}}
 }
 
-// listGrantsSQL selects an account's effective attachments:
+// listGrantsSQL selects an account's effective attachments, given directly or
+// through a project's group:
 //   - the account must be alive (accounts.deleted_at IS NULL);
 //   - a project-owned role (roles.project_id) only counts when attached to that
 //     same project (never at platform scope or in another project);
 //   - platform attachments (project_id IS NULL) always count;
-//   - a project-scoped attachment counts only while the account has an
-//     active (deleted_at IS NULL) project_members row in that project.
+//   - a project-scoped attachment, also one through a group, counts only while
+//     the account has an active (deleted_at IS NULL) project_members row in that
+//     project.
 const listGrantsSQL = `
-SELECT ra.role_id::text AS role_id, COALESCE(ra.project_id::text, '') AS project_id
-FROM role_attachments ra
+SELECT ra.role_id::text AS role_id, COALESCE(ra.project_id::text, '') AS project_id,
+       ra.project_group_id IS NOT NULL AS via_group
+FROM effective_role_attachments ra
 WHERE ra.account_id = $1::uuid
   AND EXISTS (SELECT 1 FROM roles r WHERE r.id = ra.role_id AND (r.project_id IS NULL OR r.project_id = ra.project_id))
   AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = ra.account_id AND a.deleted_at IS NULL)
@@ -45,7 +48,7 @@ WHERE ra.account_id = $1::uuid
         WHERE pm.project_id = ra.project_id
           AND pm.deleted_at IS NULL
           AND pm.account_id = ra.account_id))
-ORDER BY ra.created_at, ra.id`
+ORDER BY ra.created_at, ra.role_id`
 
 // ListGrants implements iam.Store. A role whose stored policy does not parse
 // yields a Grant with a nil Policy (grants nothing); it is not an error.
@@ -53,6 +56,7 @@ func (s *IAMStore) ListGrants(ctx context.Context, p iam.Principal) ([]iam.Grant
 	var rows []struct {
 		RoleID    string `db:"role_id"`
 		ProjectID string `db:"project_id"`
+		ViaGroup  bool   `db:"via_group"`
 	}
 	if err := s.db.SelectContext(ctx, &rows, listGrantsSQL, p.ID); err != nil {
 		return nil, fmt.Errorf("iam store: list attachments: %w", err)
@@ -106,7 +110,7 @@ func (s *IAMStore) ListGrants(ctx context.Context, p iam.Principal) ([]iam.Grant
 
 	grants := make([]iam.Grant, 0, len(rows))
 	for _, r := range rows {
-		grants = append(grants, iam.Grant{RoleID: r.RoleID, ProjectID: r.ProjectID, Policy: policies[r.RoleID]})
+		grants = append(grants, iam.Grant{RoleID: r.RoleID, ProjectID: r.ProjectID, Policy: policies[r.RoleID], ViaGroup: r.ViaGroup})
 	}
 	return grants, nil
 }

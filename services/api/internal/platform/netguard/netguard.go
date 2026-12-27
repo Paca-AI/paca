@@ -9,6 +9,7 @@ package netguard
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -18,6 +19,10 @@ import (
 
 	"golang.org/x/net/idna"
 )
+
+// ErrBlockedAddress is wrapped by a dial refused because the destination
+// resolves to an address the guard does not allow.
+var ErrBlockedAddress = errors.New("private/internal IP address")
 
 var blockedCIDRs = mustParseCIDRs(
 	"0.0.0.0/8",      // RFC 1122 "this network" (routes to loopback on Linux)
@@ -187,7 +192,7 @@ func (d guardedDialer) dialContext(ctx context.Context, network, addr string) (n
 	var lastErr error
 	for _, ipAddr := range ips {
 		if hosts.Blocks(host, ipAddr.IP) {
-			lastErr = fmt.Errorf("safe dial: %q resolves to private/internal IP address: %s", host, ipAddr.IP.String())
+			lastErr = fmt.Errorf("safe dial: %q resolves to %w: %s", host, ErrBlockedAddress, ipAddr.IP.String())
 			continue
 		}
 		conn, dialErr := d.dial(ctx, network, net.JoinHostPort(ipAddr.IP.String(), port))
@@ -220,7 +225,7 @@ func NewSafeHTTPClient(timeout time.Duration) *http.Client {
 // NewSafeHTTPClientWithPrivateHosts is NewSafeHTTPClient with the exception
 // described on PrivateHosts. The dial stays pinned to the IP it just checked.
 // A nil or empty hosts behaves exactly like NewSafeHTTPClient. Only the
-// paca.fetch client and the Jev API client (whose per-project base URL the
+// paca.fetch client (NewPluginFetchClient) and the Jev API client (whose per-project base URL the
 // operator may host on an internal gateway, JEV_PRIVATE_HOSTS) should use
 // this: the exception is an operator opt-in for their traffic, not a general
 // relaxation of the guard.
@@ -232,6 +237,31 @@ func NewSafeHTTPClientWithPrivateHosts(timeout time.Duration, hosts *PrivateHost
 	transport := NewSafeHTTPTransport()
 	transport.DialContext = newGuardedDialer(hosts).dialContext
 	return &http.Client{Timeout: timeout, Transport: transport}
+}
+
+// NewPluginFetchClient is the client behind paca.fetch: that of
+// NewSafeHTTPClientWithPrivateHosts, always connecting directly. Through an
+// environment proxy (HTTP_PROXY, HTTPS_PROXY) the dial guard only sees the
+// proxy's address, while the proxy resolves and connects to the plugin's
+// target itself, internal addresses included.
+func NewPluginFetchClient(timeout time.Duration, hosts *PrivateHosts) *http.Client {
+	client := NewSafeHTTPClientWithPrivateHosts(timeout, hosts)
+	client.Transport.(*http.Transport).Proxy = nil
+	return client
+}
+
+// NewOperatorHostsClient is for a client whose destinations are all covered by
+// one operator-managed set, such as the SSO identity providers: every dial may
+// use the exception for the hosts listed in it. Like NewPluginFetchClient it
+// connects directly, so an environment proxy cannot resolve the target itself.
+func NewOperatorHostsClient(timeout time.Duration, hosts *PrivateHosts) *http.Client {
+	client := NewPluginFetchClient(timeout, hosts)
+	transport := client.Transport.(*http.Transport)
+	dial := transport.DialContext
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return dial(WithAllowedPrivateHosts(ctx, hosts), network, addr)
+	}
+	return client
 }
 
 type allowedPrivateHostsKey struct{}
@@ -254,8 +284,10 @@ func WithAllowedPrivateHosts(ctx context.Context, allowed *PrivateHosts) context
 //
 // A nil *PrivateHosts is valid and is the empty set.
 type PrivateHosts struct {
-	names      map[string]struct{}
-	allowCGNAT bool
+	names           map[string]struct{}
+	allowCGNAT      bool
+	allowLoopback   bool
+	allowIPLiterals bool
 }
 
 // PrivateHostsOption configures optional behavior on a PrivateHosts set.
@@ -267,6 +299,24 @@ type PrivateHostsOption func(*PrivateHosts)
 func WithAllowCGNAT(allow bool) PrivateHostsOption {
 	return func(p *PrivateHosts) {
 		p.allowCGNAT = allow
+	}
+}
+
+// WithAllowLoopback allows hosts in the set to resolve to loopback addresses.
+// Off by default: only for a set whose entries the operator alone chooses and
+// whose URLs only an administrator enters (SSO_PRIVATE_HOSTS).
+func WithAllowLoopback(allow bool) PrivateHostsOption {
+	return func(p *PrivateHosts) {
+		p.allowLoopback = allow
+	}
+}
+
+// WithAllowIPLiterals lets the set list IP addresses as well as hostnames, for
+// services that are addressed by IP. A listed address is still subject to
+// Blocks, so it never opens a link-local or unspecified one.
+func WithAllowIPLiterals(allow bool) PrivateHostsOption {
+	return func(p *PrivateHosts) {
+		p.allowIPLiterals = allow
 	}
 }
 
@@ -291,25 +341,30 @@ func isCGNAT(ip net.IP) bool {
 // set then holds exactly the names that are matched, and Names logs them as
 // the dialer will see them.
 func NewPrivateHosts(entries []string, opts ...PrivateHostsOption) (*PrivateHosts, []string) {
-	names := make(map[string]struct{}, len(entries))
+	p := &PrivateHosts{names: make(map[string]struct{}, len(entries))}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(p)
+		}
+	}
 	var rejected []string
 	for _, entry := range entries {
 		name := strings.ToLower(strings.TrimSpace(entry))
 		if name == "" {
 			continue
 		}
+		if p.allowIPLiterals {
+			if ip := net.ParseIP(strings.TrimSuffix(strings.TrimPrefix(name, "["), "]")); ip != nil {
+				p.names[ip.String()] = struct{}{}
+				continue
+			}
+		}
 		if net.ParseIP(name) != nil || strings.ContainsAny(name, "*/:[] \t") ||
 			strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".") || !isASCII(name) {
 			rejected = append(rejected, entry)
 			continue
 		}
-		names[name] = struct{}{}
-	}
-	p := &PrivateHosts{names: names}
-	for _, opt := range opts {
-		if opt != nil {
-			opt(p)
-		}
+		p.names[name] = struct{}{}
 	}
 	return p, rejected
 }
@@ -369,6 +424,10 @@ func (p *PrivateHosts) Contains(host string) bool {
 	if err != nil {
 		return false
 	}
+	// An address has several spellings; the set holds the canonical one.
+	if ip := net.ParseIP(name); ip != nil {
+		name = ip.String()
+	}
 	_, ok := p.names[name]
 	return ok
 }
@@ -385,7 +444,7 @@ func (p *PrivateHosts) Blocks(host string, ip net.IP) bool {
 	if !p.Contains(host) {
 		return true
 	}
-	if ip.IsPrivate() {
+	if ip.IsPrivate() || (p.allowLoopback && ip.IsLoopback()) {
 		return false
 	}
 	return !p.allowCGNAT || !isCGNAT(ip)

@@ -11,6 +11,7 @@ import type {
 	SuccessEnvelope,
 	UpdateFolderInput,
 } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { fileNameFromUrl } from "../utils/doc-files.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
@@ -296,7 +297,8 @@ export class PacaAPIDocClient {
 		try {
 			const res = await this.send(
 				"GET",
-				`/api/v1/projects/${projectId}/docs/by-path?path=${encodeURIComponent(path)}`,
+				apiPath`/api/v1/projects/${projectId}/docs/by-path` +
+					`?path=${encodeURIComponent(path)}`,
 			);
 			return {
 				status: "found",
@@ -326,7 +328,7 @@ export class PacaAPIDocClient {
 		try {
 			const res = await this.send(
 				"PUT",
-				`/api/v1/projects/${projectId}/docs/by-path`,
+				apiPath`/api/v1/projects/${projectId}/docs/by-path`,
 				input,
 				headers,
 			);
@@ -358,7 +360,7 @@ export class PacaAPIDocClient {
 		if (opts.ifMatch) headers["If-Match"] = opts.ifMatch;
 		const res = await this.send(
 			"PATCH",
-			`/api/v1/projects/${projectId}/docs/${docId}`,
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}`,
 			input,
 			headers,
 		);
@@ -388,7 +390,7 @@ export class PacaAPIDocClient {
 		try {
 			const res = await this.send(
 				"GET",
-				`/api/v1/projects/${projectId}/docs/changes${query}`,
+				apiPath`/api/v1/projects/${projectId}/docs/changes` + query,
 			);
 			return {
 				status: "ok",
@@ -414,7 +416,7 @@ export class PacaAPIDocClient {
 		try {
 			const res = await this.send(
 				"POST",
-				`/api/v1/projects/${projectId}/docs/batch-get`,
+				apiPath`/api/v1/projects/${projectId}/docs/batch-get`,
 				{ ids },
 			);
 			return { status: "ok", items: res.data?.items ?? [] };
@@ -439,7 +441,8 @@ export class PacaAPIDocClient {
 		return toPage<DocumentFolder>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/docs/folders?${filters.toString()}`,
+					apiPath`/api/v1/projects/${projectId}/docs/folders` +
+						`?${filters.toString()}`,
 					opts,
 				),
 			),
@@ -452,7 +455,7 @@ export class PacaAPIDocClient {
 		folderId: string,
 	): Promise<DocumentFolder[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/docs/folders/${folderId}/path`,
+			apiPath`/api/v1/projects/${projectId}/docs/folders/${folderId}/path`,
 		);
 		return Array.isArray(response) ? response : (response?.items ?? []);
 	}
@@ -461,7 +464,10 @@ export class PacaAPIDocClient {
 		projectId: string,
 		input: CreateFolderInput,
 	): Promise<DocumentFolder> {
-		return this.post(`/api/v1/projects/${projectId}/docs/folders`, input);
+		return this.post(
+			apiPath`/api/v1/projects/${projectId}/docs/folders`,
+			input,
+		);
 	}
 
 	async updateFolder(
@@ -470,13 +476,15 @@ export class PacaAPIDocClient {
 		input: UpdateFolderInput,
 	): Promise<DocumentFolder> {
 		return this.patch(
-			`/api/v1/projects/${projectId}/docs/folders/${folderId}`,
+			apiPath`/api/v1/projects/${projectId}/docs/folders/${folderId}`,
 			input,
 		);
 	}
 
 	async deleteFolder(projectId: string, folderId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/docs/folders/${folderId}`);
+		await this.delete(
+			apiPath`/api/v1/projects/${projectId}/docs/folders/${folderId}`,
+		);
 	}
 
 	// ==================== Document Snapshots ====================
@@ -488,7 +496,9 @@ export class PacaAPIDocClient {
 	): Promise<Page<DocumentSnapshot>> {
 		// One page, newest first; list items carry no body (getSnapshot returns it).
 		const { contentHash, ...paging } = opts;
-		const url = `/api/v1/projects/${projectId}/docs/${docId}/snapshots${contentHash ? `?content_hash=${encodeURIComponent(contentHash)}` : ""}`;
+		const url =
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}/snapshots` +
+			(contentHash ? `?content_hash=${encodeURIComponent(contentHash)}` : "");
 		return toPage<DocumentSnapshot>(await this.get(withPaging(url, paging)));
 	}
 
@@ -498,7 +508,7 @@ export class PacaAPIDocClient {
 		snapshotId: string,
 	): Promise<DocumentSnapshot> {
 		return this.get(
-			`/api/v1/projects/${projectId}/docs/${docId}/snapshots/${snapshotId}`,
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}/snapshots/${snapshotId}`,
 		);
 	}
 
@@ -513,7 +523,7 @@ export class PacaAPIDocClient {
 		return toPage<DocumentActivity>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/docs/${docId}/activities`,
+					apiPath`/api/v1/projects/${projectId}/docs/${docId}/activities`,
 					opts,
 				),
 			),
@@ -528,9 +538,12 @@ export class PacaAPIDocClient {
 		content: string,
 	): Promise<DocumentActivity> {
 		const contentBlocks = content ? markdownToBlocknote(content) : null;
-		return this.post(`/api/v1/projects/${projectId}/docs/${docId}/comments`, {
-			content: contentBlocks,
-		});
+		return this.post(
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}/comments`,
+			{
+				content: contentBlocks,
+			},
+		);
 	}
 
 	async updateDocumentComment(
@@ -541,7 +554,7 @@ export class PacaAPIDocClient {
 	): Promise<DocumentActivity> {
 		const contentBlocks = content ? markdownToBlocknote(content) : null;
 		return this.patch(
-			`/api/v1/projects/${projectId}/docs/${docId}/comments/${commentId}`,
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}/comments/${commentId}`,
 			{ content: contentBlocks },
 		);
 	}
@@ -552,7 +565,7 @@ export class PacaAPIDocClient {
 		commentId: string,
 	): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/docs/${docId}/comments/${commentId}`,
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}/comments/${commentId}`,
 		);
 	}
 
@@ -570,7 +583,7 @@ export class PacaAPIDocClient {
 		// apart from any other failure.
 		return uploadFile(
 			async (path, body) => (await this.send("POST", path, body)).data,
-			`/api/v1/projects/${projectId}/docs/${docId}/files`,
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}/files`,
 			input,
 		);
 	}
@@ -623,7 +636,7 @@ export class PacaAPIDocClient {
 		fileId: string,
 	): Promise<string> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/docs/${docId}/files/${fileId}/download-url`,
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}/files/${fileId}/download-url`,
 		);
 		return response.url || response.downloadUrl || "";
 	}
@@ -634,7 +647,7 @@ export class PacaAPIDocClient {
 		fileId: string,
 	): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/docs/${docId}/files/${fileId}`,
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}/files/${fileId}`,
 		);
 	}
 
@@ -648,7 +661,8 @@ export class PacaAPIDocClient {
 		limit = 20,
 	): Promise<DocumentSearchHit[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/docs/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+			apiPath`/api/v1/projects/${projectId}/docs/search` +
+				`?q=${encodeURIComponent(query)}&limit=${limit}`,
 		);
 		if (Array.isArray(response)) return response;
 		return response?.items ?? [];

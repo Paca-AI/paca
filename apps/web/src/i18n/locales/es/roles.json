@@ -71,6 +71,7 @@
 		"required": "Elige al menos un rol.",
 		"forbidden": "No tienes permiso para hacer esto.",
 		"internal": "Algo salió mal en el servidor. Inténtalo de nuevo.",
-		"generic": "Algo salió mal. Inténtalo de nuevo."
+		"generic": "Algo salió mal. Inténtalo de nuevo.",
+		"usedByProjectGroup": "Este rol se usa en un grupo de proyectos. Primero quítaselo a los miembros del grupo."
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/apierr"
+	accountdom "github.com/Paca-AI/api/internal/domain/account"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
@@ -75,6 +76,8 @@ type AgentHandler struct {
 	// guard strict — see WithJevPrivateHosts.
 	jevPrivateHosts *netguard.PrivateHosts
 	listScoper      ListScoper
+	identities      agentByIDReader
+	agentGrants     agentGrantRevoker
 }
 
 // NewAgentHandler returns an AgentHandler wired to the agent service.
@@ -90,6 +93,89 @@ func NewAgentHandler(svc agentdom.Service, aiAgentURL, aiAgentInternalKey, publi
 		publicURL:          publicURL,
 		httpClient:         &http.Client{Timeout: aiAgentHTTPTimeout},
 	}
+}
+
+// agentByIDReader reads the agent an agent caller is.
+type agentByIDReader interface {
+	FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
+}
+
+// agentGrantRevoker ends the OAuth grants that act as an agent.
+type agentGrantRevoker interface {
+	RevokeAgentGrants(ctx context.Context, agentID uuid.UUID) error
+}
+
+// WithIdentityReader sets what GET /agents/me reads.
+func (h *AgentHandler) WithIdentityReader(r agentByIDReader) *AgentHandler {
+	h.identities = r
+	return h
+}
+
+// WithAgentGrantRevoker sets what a new bridge token uses to also end the
+// agent's OAuth sign-ins (only wired when OAuth is enabled).
+func (h *AgentHandler) WithAgentGrantRevoker(r agentGrantRevoker) *AgentHandler {
+	h.agentGrants = r
+	return h
+}
+
+// GetMe handles GET /api/v1/agents/me: who the calling agent is.
+func (h *AgentHandler) GetMe(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	if h.identities == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "agent reader not available"))
+		return
+	}
+	a, err := h.identities.FindAgentByID(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	out := map[string]any{
+		"id": a.ID, "name": a.Name, "handle": a.Handle,
+		"agent_type": a.AgentType, "scope": a.AgentScope, "project_id": nil,
+	}
+	if a.ProjectID != uuid.Nil {
+		out["project_id"] = a.ProjectID
+	}
+	presenter.OK(w, r, out)
+}
+
+// bridgeTicketTTL is how long a bridge ticket opens a connection for. The
+// bridge asks for a new one each time it connects.
+const bridgeTicketTTL = 60 * time.Second
+
+// BridgeTicket handles POST /api/v1/agents/me/bridge-ticket: a signed-in
+// agent gets a short-lived ticket that authenticates its bridge connection to
+// agent-runner, in place of the long-lived bridge token. The ticket names the
+// sign-in, so that agent-runner can drop the connection once it is revoked.
+func (h *AgentHandler) BridgeTicket(w http.ResponseWriter, r *http.Request) {
+	p, ok := middleware.PrincipalFrom(r)
+	if !ok || p.Kind != accountdom.KindAgent || p.GrantID == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent sign-in required"))
+		return
+	}
+	if h.aiAgentInternalKey == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "the agent runner is not configured"))
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	presenter.OK(w, r, map[string]any{
+		"ticket":     mintBridgeTicket(h.aiAgentInternalKey, p.AccountID, p.GrantID, bridgeTicketTTL),
+		"expires_in": int(bridgeTicketTTL.Seconds()),
+	})
+}
+
+// revokeAgentGrants ends the agent's OAuth sign-ins along with a replaced
+// bridge token, so that "new token" cuts off every computer running it.
+func (h *AgentHandler) revokeAgentGrants(ctx context.Context, agentID uuid.UUID) error {
+	if h.agentGrants == nil {
+		return nil
+	}
+	return h.agentGrants.RevokeAgentGrants(ctx, agentID)
 }
 
 // WithListScoper limits agent listings to the agents the caller may read,
@@ -1969,6 +2055,9 @@ func (h *AgentHandler) GenerateACPBridgeToken(w http.ResponseWriter, r *http.Req
 		return
 	}
 	token, err := h.svc.GenerateACPBridgeToken(r.Context(), projectID, agentID)
+	if err == nil {
+		err = h.revokeAgentGrants(r.Context(), agentID)
+	}
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1978,14 +2067,22 @@ func (h *AgentHandler) GenerateACPBridgeToken(w http.ResponseWriter, r *http.Req
 	// Run in the background (own context, not r.Context()) so a slow or
 	// unreachable ai-agent doesn't add latency to token generation itself.
 	go h.disconnectACPBridge(agentID)
-	runCommand := fmt.Sprintf("paca-acp-bridge run --agent-id %s --token %s", agentID, token)
+	presenter.OK(w, r, h.acpBridgeTokenResponse(agentID, token))
+}
+
+// acpBridgeTokenResponse builds the commands that start the bridge. The token
+// goes in the environment, not in a flag, so it never shows in the process
+// list and the bridge keeps it from the agent it spawns.
+func (h *AgentHandler) acpBridgeTokenResponse(agentID uuid.UUID, token string) dto.GenerateACPBridgeTokenResponse {
+	run := fmt.Sprintf("paca agent bridge --agent-id %s", agentID)
 	if h.publicURL != "" {
-		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
+		run += fmt.Sprintf(" --server %s", h.publicURL)
 	}
-	presenter.OK(w, r, dto.GenerateACPBridgeTokenResponse{
-		Token:      token,
-		RunCommand: runCommand,
-	})
+	return dto.GenerateACPBridgeTokenResponse{
+		Token:                token,
+		RunCommand:           fmt.Sprintf("PACA_ACP_TOKEN=%s %s", token, run),
+		RunCommandPowerShell: fmt.Sprintf("$env:PACA_ACP_TOKEN='%s'; %s", token, run),
+	}
 }
 
 // --- Provider CLI ------------------------------------------------------------
@@ -2027,20 +2124,20 @@ func (h *AgentHandler) GenerateGlobalACPBridgeToken(w http.ResponseWriter, r *ht
 		return
 	}
 	token, err := h.svc.GenerateGlobalACPBridgeToken(r.Context(), agentID)
+	if err == nil {
+		err = h.revokeAgentGrants(r.Context(), agentID)
+	}
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
 	go h.disconnectACPBridge(agentID)
-	runCommand := fmt.Sprintf("paca-acp-bridge run --agent-id %s --token %s", agentID, token)
-	if h.publicURL != "" {
-		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
-	}
-	presenter.OK(w, r, dto.GenerateACPBridgeTokenResponse{
-		Token:      token,
-		RunCommand: runCommand,
-	})
+	presenter.OK(w, r, h.acpBridgeTokenResponse(agentID, token))
 }
+
+// DisconnectACPBridge is disconnectACPBridge for whoever else ends an agent's
+// access.
+func (h *AgentHandler) DisconnectACPBridge(agentID uuid.UUID) { h.disconnectACPBridge(agentID) }
 
 // disconnectACPBridge best-effort force-closes any bridge session currently
 // connected for agentID by calling ai-agent's internal POST
@@ -2384,7 +2481,12 @@ func (h *AgentHandler) ListAgentActivities(w http.ResponseWriter, r *http.Reques
 		f.EntityTypes = agentActivityEntityTypes
 	}
 
-	items, hasMore, err := h.activities.List(r.Context(), f, pageSize)
+	ctx, err := scopedContexts(r, h.listScoper, projectID, activityReads...)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items, hasMore, err := h.activities.List(ctx, f, pageSize)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

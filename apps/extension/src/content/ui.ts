@@ -85,7 +85,9 @@ export class PacaOverlay {
 	constructor() {
 		this.host = document.createElement("div");
 		this.host.setAttribute("data-paca-overlay", "");
-		this.shadow = this.host.attachShadow({ mode: "open" });
+		// Closed: this overlay lives in a page Paca doesn't control (the previewed
+		// app), which must not be able to reach in and press its buttons.
+		this.shadow = this.host.attachShadow({ mode: "closed" });
 
 		const style = document.createElement("style");
 		style.textContent = STYLES;
@@ -182,6 +184,8 @@ export class PacaOverlay {
 	};
 
 	private handleClick = (e: MouseEvent): void => {
+		// This listens on the page's own document, so only the user may pick.
+		if (!e.isTrusted) return;
 		const target = e.target;
 		if (this.isInsideOverlay(target)) return;
 		e.preventDefault();

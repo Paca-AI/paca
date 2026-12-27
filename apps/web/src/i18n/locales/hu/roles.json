@@ -71,6 +71,7 @@
 		"required": "Válasszon legalább egy szerepkört.",
 		"forbidden": "Ehhez nincs jogosultsága.",
 		"internal": "Hiba történt a kiszolgálón. Próbálja újra.",
-		"generic": "Hiba történt. Próbálja újra."
+		"generic": "Hiba történt. Próbálja újra.",
+		"usedByProjectGroup": "Ezt a szerepkört egy projektcsoport használja. Előbb vegye el a csoport tagjaitól."
 	}
 }

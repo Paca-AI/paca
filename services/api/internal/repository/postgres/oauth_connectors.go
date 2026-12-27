@@ -13,10 +13,11 @@ import (
 
 var _ oauthdom.ConnectorStore = (*OAuthStore)(nil)
 
-// ListConnectors returns the account's grants with a live token: an access
-// or refresh token that is still active and unexpired. Authorization codes
-// and PKCE rows are not grants yet, and a rotated-away refresh token is
-// inactive. Scopes come from the newest such row, the dates span the grant.
+// ListConnectors returns the grants the user holds, and the agent grants they
+// approved, with a live token: an access or refresh token that is still active
+// and unexpired. Authorization codes and PKCE rows are not grants yet, and a
+// rotated-away refresh token is inactive. Scopes come from the newest such
+// row, the dates span the grant.
 func (s *OAuthStore) ListConnectors(ctx context.Context, account uuid.UUID) ([]oauthdom.Connector, error) {
 	var rows []struct {
 		ClientID     string     `db:"client_id"`
@@ -25,18 +26,26 @@ func (s *OAuthStore) ListConnectors(ctx context.Context, account uuid.UUID) ([]o
 		Scopes       textArray  `db:"scopes"`
 		CreatedAt    time.Time  `db:"created_at"`
 		LastUsedAt   *time.Time `db:"last_used_at"`
+		AgentID      *uuid.UUID `db:"agent_id"`
+		AgentName    string     `db:"agent_name"`
 	}
 	err := sqlx.SelectContext(ctx, s.q(ctx), &rows, `
 		SELECT t.client_id, c.name, to_json(c.redirect_uris) AS redirect_uris,
-		       to_json(t.granted_scopes) AS scopes, t.created_at, t.last_used_at
+		       to_json(t.granted_scopes) AS scopes, t.created_at, t.last_used_at,
+		       t.agent_id, COALESCE(a.name, '') AS agent_name
 		FROM (
-			SELECT DISTINCT ON (client_id) client_id, granted_scopes,
-			       min(requested_at) OVER (PARTITION BY client_id) AS created_at,
-			       max(last_used_at) OVER (PARTITION BY client_id) AS last_used_at
+			SELECT DISTINCT ON (client_id, account_id) client_id, granted_scopes,
+			       CASE WHEN granted_by IS NOT NULL THEN account_id END AS agent_id,
+			       min(requested_at) OVER g AS created_at,
+			       max(last_used_at) OVER g AS last_used_at
 			FROM oauth_tokens
-			WHERE account_id = $1 AND kind IN ($2, $3) AND active AND expires_at > now()
-			ORDER BY client_id, requested_at DESC
+			WHERE ((account_id = $1 AND granted_by IS NULL) OR granted_by = $1)
+			  AND kind IN ($2, $3) AND active AND expires_at > now()
+			WINDOW g AS (PARTITION BY client_id, account_id)
+			ORDER BY client_id, account_id, requested_at DESC
 		) t JOIN oauth_clients c ON c.id = t.client_id
+		LEFT JOIN accounts a ON a.id = t.agent_id
+		WHERE a.deleted_at IS NULL
 		ORDER BY t.created_at DESC, t.client_id`,
 		account, oauthKindAccess, oauthKindRefresh)
 	if err != nil {
@@ -47,18 +56,35 @@ func (s *OAuthStore) ListConnectors(ctx context.Context, account uuid.UUID) ([]o
 		out = append(out, oauthdom.Connector{
 			ClientID: r.ClientID, ClientName: r.Name, RedirectURIs: r.RedirectURIs,
 			Scopes: r.Scopes, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt,
+			AgentID: r.AgentID, AgentName: r.AgentName,
 		})
 	}
 	return out, nil
 }
 
 // RevokeConnector deletes every token row (codes, PKCE, access, refresh) of
-// the account's grants to the client. The WHERE names the account, so a
-// client id guessed from someone else's list reaches none of their rows.
-func (s *OAuthStore) RevokeConnector(ctx context.Context, account uuid.UUID, clientID string) error {
+// the client that the user holds or approved, and returns the agents that lost
+// one. The WHERE names the user, so a client id guessed from someone else's
+// list reaches none of their rows.
+func (s *OAuthStore) RevokeConnector(ctx context.Context, account uuid.UUID, clientID string) ([]uuid.UUID, error) {
+	var agents []uuid.UUID
+	if err := sqlx.SelectContext(ctx, s.q(ctx), &agents, `
+		WITH gone AS (
+			DELETE FROM oauth_tokens
+			WHERE client_id = $2 AND (account_id = $1 OR granted_by = $1)
+			RETURNING account_id, granted_by
+		)
+		SELECT DISTINCT account_id FROM gone WHERE granted_by IS NOT NULL`, account, clientID); err != nil {
+		return nil, fmt.Errorf("oauth store: revoke connector: %w", err)
+	}
+	return agents, nil
+}
+
+// RevokeAgentGrants deletes every token of every grant that acts as the agent.
+func (s *OAuthStore) RevokeAgentGrants(ctx context.Context, agentID uuid.UUID) error {
 	if _, err := s.q(ctx).ExecContext(ctx,
-		`DELETE FROM oauth_tokens WHERE account_id = $1 AND client_id = $2`, account, clientID); err != nil {
-		return fmt.Errorf("oauth store: revoke connector: %w", err)
+		`DELETE FROM oauth_tokens WHERE account_id = $1 AND granted_by IS NOT NULL`, agentID); err != nil {
+		return fmt.Errorf("oauth store: revoke agent grants: %w", err)
 	}
 	return nil
 }

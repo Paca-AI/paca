@@ -6,10 +6,11 @@ Thanks for contributing to Paca.
 
 - `apps/web` — React + TanStack Start + shadcn/ui frontend.
 - `apps/mcp` — MCP server (`@paca-ai/paca-mcp` npm package).
+- `apps/cli` — the `paca` command line (Go), including the local bridge for `acp` agents.
 - `apps/e2e` — Playwright end-to-end test suite.
 - `services/api` — Go + Gin application backend.
 - `services/realtime` — Node.js + Socket.IO real-time event fan-out.
-- `services/agent-runner` — Go AI agent execution service (Goose over ACP; also brokers `acp`-type dispatch to `apps/acp-bridge`).
+- `services/agent-runner` — Go AI agent execution service (Goose over ACP; also brokers `acp`-type dispatch to `paca agent bridge`).
 - `services/agent-server` — Docker image for the Goose sandbox agent-runner spawns per conversation.
 - `docs` — architecture, guides, API, deployment, and plugin documentation.
 - `deploy` — Docker Compose files and environment templates.
@@ -77,7 +78,7 @@ Update the matching Gherkin file in `apps/e2e/features` too. Documentation-only 
 
 Before opening the pull request, run the tests **related to your change** and make sure they pass. You do not need to run the full suite. Related tests are the specs you added or edited, plus the existing specs for the area you touched.
 
-E2E tests need [Bun](https://bun.sh) and run against their own Docker stack, not the dev stack:
+E2E tests need [Bun](https://bun.sh) and run against their own Docker stack, not the dev stack (the `paca` CLI specs in `tests/cli` also need [Go](https://go.dev) and a build of `apps/mcp`):
 
 ```bash
 cd apps/e2e
@@ -88,7 +89,7 @@ bunx playwright test tests/<area>/<name>.spec.ts --project=chromium
 bun run stack:down                             # removes the e2e data
 ```
 
-Chromium is enough unless your change is specific to another browser or to mobile. List the specs you ran in the pull request description. See [apps/e2e/README.md](apps/e2e/README.md) for conventions, such as test data prefixes.
+Chromium is enough unless your change is specific to another browser or to mobile. The CLI specs are a project of their own: run them with `--project=cli`. A new CLI command needs one (`--project=cli-coverage` checks). List the specs you ran in the pull request description. See [apps/e2e/README.md](apps/e2e/README.md) for conventions, such as test data prefixes.
 
 ## Contribution Guidelines
 

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/ory/fosite"
 )
 
@@ -37,7 +38,44 @@ func CheckAuthorizeRequest(ar fosite.AuthorizeRequester, publicURL string) error
 	if len(res) != 1 || !sameResource(res[0], Resource(publicURL)) {
 		return errInvalidTarget("Send exactly one resource parameter naming this server's MCP endpoint.")
 	}
+	if ar.GetRequestedScopes().Has(ScopeAgent) {
+		if ar.GetRequestedScopes().Has(ScopeMCP) {
+			return fosite.ErrInvalidScope.WithHint("Ask for the agent scope or the mcp scope, not both.")
+		}
+		if _, ok := AgentRequest(ar); !ok {
+			return fosite.ErrInvalidRequest.WithHint("The agent scope needs one agent_id, and at most one project_id.")
+		}
+	}
 	return nil
+}
+
+// AgentGrant is the agent an authorize request asks to act as.
+type AgentGrant struct {
+	AgentID uuid.UUID
+	// ProjectID is set for a project's agent, nil for a global one.
+	ProjectID *uuid.UUID
+}
+
+// AgentRequest reads which agent the request names. ok is false unless the
+// request is well formed.
+func AgentRequest(ar fosite.AuthorizeRequester) (grant AgentGrant, ok bool) {
+	form := ar.GetRequestForm()
+	if !ar.GetRequestedScopes().Has(ScopeAgent) || len(form["agent_id"]) != 1 || len(form["project_id"]) > 1 {
+		return AgentGrant{}, false
+	}
+	id, err := uuid.Parse(form.Get("agent_id"))
+	if err != nil {
+		return AgentGrant{}, false
+	}
+	grant.AgentID = id
+	if raw, sent := form["project_id"]; sent {
+		pid, err := uuid.Parse(raw[0])
+		if err != nil {
+			return AgentGrant{}, false
+		}
+		grant.ProjectID = &pid
+	}
+	return grant, true
 }
 
 // sameResource compares a client's resource URI with the canonical one:

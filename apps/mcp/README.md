@@ -181,7 +181,7 @@ Generate it from the agent's setup page in the Paca UI (Project → Agents → t
 
 When `PACA_AGENT_ID` is not set:
 
-1. **Authentication**: Uses user's personal API key (from Settings → API Keys)
+1. **Authentication**: Uses user's personal API key (from Account → API keys)
 2. **No Impersonation**: Acts as the authenticated user directly
 
 **Configuration:**
@@ -291,12 +291,14 @@ A tree can be a single comparison or a group. Use `and` or `or` with at least tw
 
 Groups evaluate left to right and stop as soon as the result is known. The first matching branch wins, with `else` as the fallback. Run history records one `matched_handle` for the condition node. In the canvas, use **Add group** on an existing comparison, select **AND** or **OR**, and use **NOT** to negate a comparison or a group.
 
-### 📁 Project Management (6 tools)
+### 📁 Project Management (8 tools)
 - `list_projects` - List accessible projects (paged)
 - `get_project` - Get details of a specific project
-- `create_project` - Create a new project
+- `create_project` - Create a new project, optionally in a project group (`project_group_id`)
 - `update_project` - Update an existing project
 - `delete_project` - Delete a project
+- `list_project_groups` - List the visible project groups, by name, with their project counts
+- `move_project_to_group` - Move a project into a group, or remove it from its group (`project_group_id: null`)
 - `list_project_activities` - List what changed across a project (newest first, one page per call), filtered by entity type, actor, origin, activity type, time or text
 
 ### Initiatives (3 tools)
@@ -349,11 +351,11 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `apply_config_bundle` - Import a bundle in one transaction as new agents and inactive Automations; `roleIds` is required for agents and must be assignable by the caller (bundle roles are never mapped), `handleOverrides` resolves agent handle conflicts and `defaultEnvironmentId` is required for `provider_cli` agents
 
 ### 👥 Project Members (5 tools)
-- `list_project_members` - List the members of a project (paged)
+- `list_project_members` - List the members of a project (paged), with their roles in the project and through its project group
 - `add_project_member` - Add a member to a project
 - `get_my_project_permissions` - List the IAM actions (e.g. `tasks:write`) the caller may perform in a project
-- `update_project_member_role` - Replace the set of roles (`roleIds`) a member holds in the project
-- `remove_project_member` - Remove a member from a project
+- `update_project_member_role` - Replace the set of roles (`roleIds`) a member is given in the project itself
+- `remove_project_member` - Remove a member from a project (not one who is there through its project group)
 
 ### 🎭 Project Roles (4 tools)
 - `list_project_roles` - List the roles available in a project (its own roles plus attachable workspace roles)
@@ -462,16 +464,16 @@ Installed Paca plugins can contribute additional MCP tools. When the server star
 
 Plugin tools appear alongside core tools — there is no distinction from the AI client's perspective.
 
-To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](../../plugin-sdk-mcp/README.md) SDK.
+To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](https://github.com/Paca-AI/plugin-sdk-mcp) SDK.
 
 ## Remote mode (experimental)
 
-> **Experimental.** `paca serve-http` only runs when you start it, but the
+> **Experimental.** `paca-mcp serve-http` only runs when you start it, but the
 > Docker installer (`install.sh`, `upgrade.sh`) starts it for you by default;
 > `PACA_REMOTE_MCP=no` turns that off. Its interface may still change
 > ([#906](https://github.com/Paca-AI/paca/issues/906)).
 
-`paca serve-http` serves the same tools over MCP Streamable HTTP at `/mcp`,
+`paca-mcp serve-http` serves the same tools over MCP Streamable HTTP at `/mcp`,
 for clients that cannot launch a local process. There is no shared instance
 key: each caller sends their own Paca API key as
 `Authorization: Bearer <key>`, and every API call runs as that caller, so
@@ -507,7 +509,7 @@ the API's permission checks apply unchanged.
 | `PACA_MCP_MAX_SESSIONS_PER_KEY` | `10` | Sessions one key may hold open; past it, `429` |
 | `PACA_API_URL`, `PACA_GATEWAY_URL` | as above | Where the Paca API and plugin bundles are |
 
-Before a credential is accepted, at most 32 `initialize` requests are handled at once, 8 from one client address; past that the answer is `429`.
+Before a credential is accepted, at most 32 `initialize` requests are handled at once, 8 from one client address; past that the answer is `429`. The client address is the last `X-Forwarded-For` entry only when the connection comes from a loopback or private address (the reverse proxy); a connection from a public address counts as itself.
 
 `PACA_API_KEY` is not read in this mode.
 
@@ -1004,7 +1006,7 @@ To test with the MCP Inspector:
 npm run inspector
 ```
 
-For detailed information about the codebase structure, how to add new tools, and code style guidelines, see [DEVELOPMENT.md](./DEVELOPMENT.md).
+For the codebase structure and how to add new tools, see [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## License
 

@@ -38,6 +38,7 @@ import {
 	projectMembersInfiniteQueryOptions,
 	projectMembersKey,
 	projectQueryOptions,
+	projectsByGroupInfiniteQueryOptions,
 	projectsInfiniteQueryOptions,
 	projectsLookupInfiniteQueryOptions,
 	projectsQueryOptions,
@@ -69,6 +70,7 @@ const mockMember: ProjectMember = {
 	project_id: "p1",
 	user_id: "u1",
 	roles: [{ id: "r1", name: "Developer" }],
+	group_roles: [],
 	username: "alice",
 	full_name: "Alice Smith",
 	description: "",
@@ -305,6 +307,26 @@ describe("project-api", () => {
 				page_size: 50,
 			};
 			expect(opts.getNextPageParam?.(lastPage, [], 1, [])).toBe(2);
+		});
+
+		it("projectsByGroupInfiniteQueryOptions asks the server to sort by group", async () => {
+			const page = { items: [], total: 60, page: 2, page_size: 50 };
+			mockGet.mockResolvedValue({ data: { data: page } });
+			const opts = projectsByGroupInfiniteQueryOptions();
+			const queryFn = opts.queryFn as (ctx: {
+				pageParam: number;
+			}) => Promise<ProjectListResult>;
+			expect(await queryFn({ pageParam: 2 })).toEqual(page);
+			expect(mockGet).toHaveBeenCalledWith("/projects", {
+				params: {
+					page: 2,
+					page_size: 50,
+					sort: "group",
+					include: "open_task_count",
+				},
+			});
+			// Under the project lists, so a created or deleted project refreshes it.
+			expect(opts.queryKey.slice(0, 2)).toEqual(["projects", "all"]);
 		});
 
 		it("projectQueryOptions exposes correct key, fn, and staleTime", () => {

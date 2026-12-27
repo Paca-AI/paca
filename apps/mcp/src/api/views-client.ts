@@ -16,6 +16,7 @@ import type {
 	UploadSession,
 	View,
 } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
 import {
@@ -116,12 +117,13 @@ export class PacaAPIViewsClient {
 		sprintId?: string | null,
 	): Promise<View[]> {
 		const params: string[] = [];
-		if (context) params.push(`context=${context}`);
-		if (sprintId !== undefined) params.push(`sprint_id=${sprintId}`);
+		if (context) params.push(`context=${encodeURIComponent(context)}`);
+		if (sprintId !== undefined)
+			params.push(`sprint_id=${encodeURIComponent(String(sprintId))}`);
 		const queryString = params.length > 0 ? `?${params.join("&")}` : "";
 
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/views${queryString}`,
+			apiPath`/api/v1/projects/${projectId}/views` + queryString,
 		);
 		if (Array.isArray(response)) {
 			return response;
@@ -136,12 +138,13 @@ export class PacaAPIViewsClient {
 		sprintId?: string | null,
 	): Promise<View> {
 		const params: string[] = [];
-		if (context) params.push(`context=${context}`);
-		if (sprintId !== undefined) params.push(`sprint_id=${sprintId}`);
+		if (context) params.push(`context=${encodeURIComponent(context)}`);
+		if (sprintId !== undefined)
+			params.push(`sprint_id=${encodeURIComponent(String(sprintId))}`);
 		const queryString = params.length > 0 ? `?${params.join("&")}` : "";
 
 		return this.post(
-			`/api/v1/projects/${projectId}/views${queryString}`,
+			apiPath`/api/v1/projects/${projectId}/views` + queryString,
 			input,
 		);
 	}
@@ -153,18 +156,19 @@ export class PacaAPIViewsClient {
 		sprintId?: string | null,
 	): Promise<void> {
 		const params: string[] = [];
-		if (context) params.push(`context=${context}`);
-		if (sprintId !== undefined) params.push(`sprint_id=${sprintId}`);
+		if (context) params.push(`context=${encodeURIComponent(context)}`);
+		if (sprintId !== undefined)
+			params.push(`sprint_id=${encodeURIComponent(String(sprintId))}`);
 		const queryString = params.length > 0 ? `?${params.join("&")}` : "";
 
 		await this.put(
-			`/api/v1/projects/${projectId}/views/positions${queryString}`,
+			apiPath`/api/v1/projects/${projectId}/views/positions` + queryString,
 			{ view_ids: input.view_ids },
 		);
 	}
 
 	async getView(projectId: string, viewId: string): Promise<View> {
-		return this.get(`/api/v1/projects/${projectId}/views/${viewId}`);
+		return this.get(apiPath`/api/v1/projects/${projectId}/views/${viewId}`);
 	}
 
 	async updateView(
@@ -172,11 +176,14 @@ export class PacaAPIViewsClient {
 		viewId: string,
 		input: UpdateViewInput,
 	): Promise<View> {
-		return this.patch(`/api/v1/projects/${projectId}/views/${viewId}`, input);
+		return this.patch(
+			apiPath`/api/v1/projects/${projectId}/views/${viewId}`,
+			input,
+		);
 	}
 
 	async deleteView(projectId: string, viewId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/views/${viewId}`);
+		await this.delete(apiPath`/api/v1/projects/${projectId}/views/${viewId}`);
 	}
 
 	async listTaskPositions(
@@ -184,7 +191,7 @@ export class PacaAPIViewsClient {
 		viewId: string,
 	): Promise<TaskPosition[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/views/${viewId}/task-positions`,
+			apiPath`/api/v1/projects/${projectId}/views/${viewId}/task-positions`,
 		);
 		if (Array.isArray(response)) {
 			return response;
@@ -208,7 +215,7 @@ export class PacaAPIViewsClient {
 		}>,
 	): Promise<void> {
 		await this.put(
-			`/api/v1/projects/${projectId}/views/${viewId}/task-positions`,
+			apiPath`/api/v1/projects/${projectId}/views/${viewId}/task-positions`,
 			{ items },
 		);
 	}
@@ -220,7 +227,7 @@ export class PacaAPIViewsClient {
 		input: MoveTaskPositionInput,
 	): Promise<void> {
 		await this.put(
-			`/api/v1/projects/${projectId}/views/${viewId}/task-positions/${taskId}`,
+			apiPath`/api/v1/projects/${projectId}/views/${viewId}/task-positions/${taskId}`,
 			{ position: input.position, group_key: input.group_key ?? null },
 		);
 	}
@@ -239,7 +246,7 @@ export class PacaAPIViewsClient {
 		projectId: string,
 	): Promise<CustomFieldDefinition[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/custom-fields`,
+			apiPath`/api/v1/projects/${projectId}/custom-fields`,
 		);
 		if (Array.isArray(response)) {
 			return response;
@@ -257,14 +264,19 @@ export class PacaAPIViewsClient {
 		projectId: string,
 		fieldId: string,
 	): Promise<CustomFieldDefinition> {
-		return this.get(`/api/v1/projects/${projectId}/custom-fields/${fieldId}`);
+		return this.get(
+			apiPath`/api/v1/projects/${projectId}/custom-fields/${fieldId}`,
+		);
 	}
 
 	async createCustomFieldDefinition(
 		projectId: string,
 		input: CreateCustomFieldInput,
 	): Promise<CustomFieldDefinition> {
-		return this.post(`/api/v1/projects/${projectId}/custom-fields`, input);
+		return this.post(
+			apiPath`/api/v1/projects/${projectId}/custom-fields`,
+			input,
+		);
 	}
 
 	async updateCustomFieldDefinition(
@@ -273,7 +285,7 @@ export class PacaAPIViewsClient {
 		input: UpdateCustomFieldInput,
 	): Promise<CustomFieldDefinition> {
 		return this.patch(
-			`/api/v1/projects/${projectId}/custom-fields/${fieldId}`,
+			apiPath`/api/v1/projects/${projectId}/custom-fields/${fieldId}`,
 			input,
 		);
 	}
@@ -282,7 +294,9 @@ export class PacaAPIViewsClient {
 		projectId: string,
 		fieldId: string,
 	): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/custom-fields/${fieldId}`);
+		await this.delete(
+			apiPath`/api/v1/projects/${projectId}/custom-fields/${fieldId}`,
+		);
 	}
 
 	// ==================== Project Files ====================
@@ -295,7 +309,7 @@ export class PacaAPIViewsClient {
 		}: { parentId?: string; pageSize?: number; offset?: number } = {},
 	) {
 		return this.listFilePage(
-			`/api/v1/projects/${projectId}/files/nodes`,
+			apiPath`/api/v1/projects/${projectId}/files/nodes`,
 			paging,
 			parentId ? { parent_id: parentId } : {},
 		);
@@ -306,7 +320,7 @@ export class PacaAPIViewsClient {
 		paging: { pageSize?: number; offset?: number } = {},
 	) {
 		return this.listFilePage(
-			`/api/v1/projects/${projectId}/files/trash`,
+			apiPath`/api/v1/projects/${projectId}/files/trash`,
 			paging,
 		);
 	}
@@ -349,7 +363,8 @@ export class PacaAPIViewsClient {
 		fileId: string,
 	): Promise<ProjectFileDownload> {
 		return this.get(
-			`/api/v1/projects/${projectId}/files/nodes/${fileId}/download-url?download=true`,
+			apiPath`/api/v1/projects/${projectId}/files/nodes/${fileId}/download-url` +
+				`?download=true`,
 		);
 	}
 
@@ -358,7 +373,7 @@ export class PacaAPIViewsClient {
 		name: string,
 		parentId?: string,
 	): Promise<ProjectFileNode> {
-		return this.post(`/api/v1/projects/${projectId}/files/folders`, {
+		return this.post(apiPath`/api/v1/projects/${projectId}/files/folders`, {
 			parent_id: parentId ?? null,
 			name,
 		});
@@ -371,15 +386,20 @@ export class PacaAPIViewsClient {
 		{ name, parentId }: { name?: string; parentId?: string | null },
 	): Promise<ProjectFileNode> {
 		const move = parentId !== undefined;
-		return this.patch(`/api/v1/projects/${projectId}/files/nodes/${fileId}`, {
-			...(name !== undefined && { name }),
-			move,
-			...(move && { parent_id: parentId }),
-		});
+		return this.patch(
+			apiPath`/api/v1/projects/${projectId}/files/nodes/${fileId}`,
+			{
+				...(name !== undefined && { name }),
+				move,
+				...(move && { parent_id: parentId }),
+			},
+		);
 	}
 
 	async trashProjectFile(projectId: string, fileId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/files/nodes/${fileId}`);
+		await this.delete(
+			apiPath`/api/v1/projects/${projectId}/files/nodes/${fileId}`,
+		);
 	}
 
 	async restoreProjectFile(
@@ -387,7 +407,7 @@ export class PacaAPIViewsClient {
 		fileId: string,
 	): Promise<ProjectFileNode> {
 		return this.post(
-			`/api/v1/projects/${projectId}/files/nodes/${fileId}/restore`,
+			apiPath`/api/v1/projects/${projectId}/files/nodes/${fileId}/restore`,
 			{},
 		);
 	}
@@ -402,12 +422,15 @@ export class PacaAPIViewsClient {
 			parentId?: string;
 		},
 	): Promise<UploadSession> {
-		return this.post(`/api/v1/projects/${projectId}/files/uploads/initiate`, {
-			parent_id: input.parentId ?? null,
-			file_name: input.name,
-			content_type: input.contentType,
-			file_size: input.size,
-		});
+		return this.post(
+			apiPath`/api/v1/projects/${projectId}/files/uploads/initiate`,
+			{
+				parent_id: input.parentId ?? null,
+				file_name: input.name,
+				content_type: input.contentType,
+				file_size: input.size,
+			},
+		);
 	}
 
 	async completeProjectFileUpload(
@@ -418,16 +441,19 @@ export class PacaAPIViewsClient {
 			parts: Array<{ partNumber: number; etag: string }>;
 		},
 	): Promise<ProjectFileNode> {
-		return this.post(`/api/v1/projects/${projectId}/files/uploads/complete`, {
-			file_id: fileId,
-			...(multipart && {
-				upload_id: multipart.uploadId,
-				parts: multipart.parts.map((p) => ({
-					part_number: p.partNumber,
-					etag: p.etag,
-				})),
-			}),
-		});
+		return this.post(
+			apiPath`/api/v1/projects/${projectId}/files/uploads/complete`,
+			{
+				file_id: fileId,
+				...(multipart && {
+					upload_id: multipart.uploadId,
+					parts: multipart.parts.map((p) => ({
+						part_number: p.partNumber,
+						etag: p.etag,
+					})),
+				}),
+			},
+		);
 	}
 
 	// ==================== Attachments ====================
@@ -440,7 +466,7 @@ export class PacaAPIViewsClient {
 		return toPage<Attachment>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/tasks/${taskId}/attachments`,
+					apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/attachments`,
 					opts,
 				),
 			),
@@ -453,7 +479,7 @@ export class PacaAPIViewsClient {
 		attachmentId: string,
 	): Promise<Attachment> {
 		return this.get(
-			`/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}`,
 		);
 	}
 
@@ -463,7 +489,7 @@ export class PacaAPIViewsClient {
 		attachmentId: string,
 	): Promise<string> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}/download-url`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}/download-url`,
 		);
 		return response.url || response.downloadUrl || "";
 	}
@@ -474,7 +500,7 @@ export class PacaAPIViewsClient {
 		attachmentId: string,
 	): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}`,
 		);
 	}
 
@@ -494,7 +520,7 @@ export class PacaAPIViewsClient {
 		taskId: string,
 		attachmentId: string,
 	): Promise<{ buffer: ArrayBuffer; contentType?: string }> {
-		const url = `${this.config.baseURL}/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}/content`;
+		const url = `${this.config.baseURL}${apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}/content`}`;
 		const headers: Record<string, string> = {
 			...authHeader(this.config.apiKey),
 		};
@@ -522,7 +548,7 @@ export class PacaAPIViewsClient {
 	): Promise<Attachment> {
 		return uploadFile(
 			(path, body) => this.post(path, body),
-			`/api/v1/projects/${projectId}/tasks/${taskId}/attachments`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/attachments`,
 			input,
 		);
 	}

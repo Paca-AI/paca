@@ -110,9 +110,10 @@ func (s *Service) InitiateUpload(ctx context.Context, projectID uuid.UUID, in at
 	return session, nil
 }
 
-// CompleteUpload marks the file as uploaded and creates the TaskAttachment
-// join record.  For multipart uploads the caller must supply the completed
-// parts so the service can call CompleteMultipartUpload on the object store.
+// CompleteUpload marks the file as uploaded, which makes it an attachment: it is
+// already in the task's folder.  For multipart uploads the caller must supply
+// the completed parts so the service can call CompleteMultipartUpload on the
+// object store.
 func (s *Service) CompleteUpload(ctx context.Context, projectID uuid.UUID, in attachmentdom.CompleteUploadInput) (*attachmentdom.TaskAttachment, error) {
 	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, in.TaskID); err != nil {
 		return nil, err
@@ -162,21 +163,10 @@ func (s *Service) CompleteUpload(ctx context.Context, projectID uuid.UUID, in at
 		return nil, fmt.Errorf("attachment svc: update file status: %w", err)
 	}
 
-	now := time.Now()
-	a := &attachmentdom.TaskAttachment{
-		ID:        uuid.New(),
-		TaskID:    in.TaskID,
-		FileID:    in.FileID,
-		CreatedBy: &in.CreatedBy,
-		CreatedAt: now,
+	a, err := s.repo.FindTaskAttachment(ctx, in.TaskID, in.FileID)
+	if err != nil {
+		return nil, fmt.Errorf("attachment svc: load task attachment: %w", err)
 	}
-	if err := s.repo.CreateTaskAttachment(ctx, a); err != nil {
-		return nil, fmt.Errorf("attachment svc: create task attachment: %w", err)
-	}
-
-	// Populate the file field for the response.
-	f.UploadStatus = attachmentdom.UploadStatusUploaded
-	a.File = f
 	return a, nil
 }
 
@@ -192,12 +182,9 @@ func (s *Service) GetDownloadURL(ctx context.Context, projectID, taskID, attachm
 	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
 		return "", err
 	}
-	a, err := s.repo.FindTaskAttachmentByID(ctx, attachmentID)
+	a, err := s.repo.FindTaskAttachment(ctx, taskID, attachmentID)
 	if err != nil {
 		return "", err
-	}
-	if a.TaskID != taskID {
-		return "", attachmentdom.ErrAttachmentNotFound
 	}
 
 	f, err := s.repo.FindFileByID(ctx, a.FileID)
@@ -229,12 +216,9 @@ func (s *Service) GetAttachmentContent(ctx context.Context, projectID, taskID, a
 	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
 		return nil, "", err
 	}
-	a, err := s.repo.FindTaskAttachmentByID(ctx, attachmentID)
+	a, err := s.repo.FindTaskAttachment(ctx, taskID, attachmentID)
 	if err != nil {
 		return nil, "", err
-	}
-	if a.TaskID != taskID {
-		return nil, "", attachmentdom.ErrAttachmentNotFound
 	}
 
 	f, err := s.repo.FindFileByID(ctx, a.FileID)
@@ -274,14 +258,7 @@ func (s *Service) GetTaskAttachment(ctx context.Context, projectID, taskID, atta
 	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
 		return nil, err
 	}
-	a, err := s.repo.FindTaskAttachmentByID(ctx, attachmentID)
-	if err != nil {
-		return nil, err
-	}
-	if a.TaskID != taskID {
-		return nil, attachmentdom.ErrAttachmentNotFound
-	}
-	return a, nil
+	return s.repo.FindTaskAttachment(ctx, taskID, attachmentID)
 }
 
 // ListTaskAttachments returns one page of the attachments of the given task.
@@ -292,22 +269,14 @@ func (s *Service) ListTaskAttachments(ctx context.Context, projectID, taskID uui
 	return s.repo.ListTaskAttachments(ctx, taskID, cursorAfter, limit)
 }
 
-// DeleteTaskAttachment removes the task→file association only.
-// The underlying file record and object-store object are intentionally kept
-// so the file can be referenced by other tasks or restored later.
-// Verifies the attachment belongs to taskID before deleting.
+// DeleteTaskAttachment moves the attachment's file to the Files trash, from
+// where it can be restored onto the task. An annotation screenshot goes back to
+// the project's screenshot folder instead.
 func (s *Service) DeleteTaskAttachment(ctx context.Context, projectID, taskID, attachmentID uuid.UUID) error {
 	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
 		return err
 	}
-	a, err := s.repo.FindTaskAttachmentByID(ctx, attachmentID)
-	if err != nil {
-		return err
-	}
-	if a.TaskID != taskID {
-		return attachmentdom.ErrAttachmentNotFound
-	}
-	return s.repo.DeleteTaskAttachment(ctx, attachmentID)
+	return s.repo.DeleteTaskAttachment(ctx, taskID, attachmentID)
 }
 
 // sanitizeFileName strips directory components and replaces path-unsafe

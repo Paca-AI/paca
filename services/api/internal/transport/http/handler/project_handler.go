@@ -101,6 +101,10 @@ type ProjectHandler struct {
 	// members backs the "member" flag of GetMyProjectPermissions. Nil leaves
 	// the flag out of the response.
 	members projectMemberFinder
+	// openTasks backs include=open_task_count. Nil leaves the counts out.
+	openTasks openTaskCounter
+	// shortlist backs the star, opened and shortlist endpoints.
+	shortlist projectShortlist
 }
 
 // projectMemberFinder looks up the caller's active membership in a project.
@@ -230,6 +234,14 @@ func (h *ProjectHandler) toProjectResponse(ctx context.Context, p *projectdom.Pr
 	return resp
 }
 
+func (h *ProjectHandler) toProjectResponses(ctx context.Context, projects []*projectdom.Project) []dto.ProjectResponse {
+	resp := make([]dto.ProjectResponse, 0, len(projects))
+	for _, p := range projects {
+		resp = append(resp, h.toProjectResponse(ctx, p))
+	}
+	return resp
+}
+
 // ListProjects handles GET /projects.
 // Users with the global projects.read permission receive all projects.
 // All other authenticated users receive only the projects they are a member of.
@@ -239,6 +251,7 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
+	byGroup := r.URL.Query().Get("sort") == "group"
 
 	var (
 		projects []*projectdom.Project
@@ -256,9 +269,14 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if hasGlobalRead {
+	switch {
+	case byGroup && hasGlobalRead:
+		projects, total, err = h.svc.ListByGroup(r.Context(), nil, page, pageSize)
+	case byGroup:
+		projects, total, err = h.svc.ListByGroup(r.Context(), &accountID, page, pageSize)
+	case hasGlobalRead:
 		projects, total, err = h.svc.List(r.Context(), page, pageSize)
-	} else {
+	default:
 		projects, total, err = h.svc.ListAccessible(r.Context(), accountID, page, pageSize)
 	}
 	if err != nil {
@@ -266,9 +284,12 @@ func (h *ProjectHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := make([]dto.ProjectResponse, 0, len(projects))
-	for _, p := range projects {
-		resp = append(resp, h.toProjectResponse(r.Context(), p))
+	resp := h.toProjectResponses(r.Context(), projects)
+	if includesOpenTaskCount(r) {
+		if err := h.addOpenTaskCounts(r, resp); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
 	}
 	presenter.OK(w, r, map[string]any{"items": resp, "total": total, "page": page, "page_size": pageSize})
 }
@@ -459,11 +480,12 @@ func (h *ProjectHandler) CreateProject(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p, err := h.svc.Create(r.Context(), projectdom.CreateProjectInput{
-		Name:         req.Name,
-		Description:  req.Description,
-		TaskIDPrefix: req.TaskIDPrefix,
-		Settings:     req.Settings,
-		CreatedBy:    createdBy,
+		Name:           req.Name,
+		Description:    req.Description,
+		TaskIDPrefix:   req.TaskIDPrefix,
+		Settings:       req.Settings,
+		CreatedBy:      createdBy,
+		ProjectGroupID: req.ProjectGroupID,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -499,6 +521,29 @@ func (h *ProjectHandler) UpdateProject(w http.ResponseWriter, r *http.Request) {
 		TaskIDPrefix: req.TaskIDPrefix,
 		Settings:     req.Settings,
 	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toProjectResponse(r.Context(), p))
+}
+
+// MoveProject handles PUT /projects/:projectId/group.
+func (h *ProjectHandler) MoveProject(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.MoveProjectRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if !req.ProjectGroupID.Set {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "project_group_id is required (null for no group)"))
+		return
+	}
+	p, err := h.svc.MoveToGroup(r.Context(), id, req.ProjectGroupID.Value)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

@@ -92,7 +92,7 @@ func NewAutomationNodeResponse(n *automationdom.Node) AutomationNodeResponse {
 		AutomationID: n.AutomationID,
 		Kind:         string(n.Kind),
 		Type:         n.Type,
-		Config:       n.Config,
+		Config:       nodeConfig(n),
 		PosX:         n.PosX,
 		PosY:         n.PosY,
 	}
@@ -245,4 +245,19 @@ func NewWebhookTokenResponse(t *automationdom.WebhookToken) WebhookTokenResponse
 		CreatedAt:   t.CreatedAt,
 		LastUsedAt:  t.LastUsedAt,
 	}
+}
+
+// nodeConfig is n's config as API responses carry it: call_api header values
+// and body are never returned.
+func nodeConfig(n *automationdom.Node) json.RawMessage {
+	if n.Kind != automationdom.KindAction || automationdom.ActionType(n.Type) != automationdom.ActionCallAPI {
+		return n.Config
+	}
+	masked, err := automationdom.MapCallAPISecrets(n.Config, func(_, _ string) (string, error) {
+		return automationdom.MaskedValue, nil
+	})
+	if err != nil {
+		return json.RawMessage(`{}`)
+	}
+	return masked
 }

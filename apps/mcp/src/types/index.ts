@@ -75,6 +75,7 @@ export interface Project {
 	settings: Record<string, unknown>;
 	created_by?: string;
 	created_at: string;
+	project_group_id?: string | null;
 }
 
 export interface ProjectListResult {
@@ -88,12 +89,20 @@ export interface CreateProjectInput {
 	name: string;
 	description?: string;
 	task_id_prefix?: string;
+	project_group_id?: string;
 }
 
 export interface UpdateProjectInput {
 	name?: string;
 	description?: string;
 	task_id_prefix?: string;
+}
+
+export interface ProjectGroup {
+	id: string;
+	name: string;
+	project_count: number;
+	actions: string[];
 }
 
 // ==================== Initiative ====================
@@ -426,7 +435,10 @@ export interface ProjectMember {
 	id: string;
 	project_id: string;
 	user_id: string;
+	/** The roles given to the member in this very project. */
 	roles: MemberRoleSummary[];
+	/** The roles held through the project's group. */
+	group_roles?: MemberRoleSummary[];
 	username: string;
 	full_name: string;
 	joined_at?: string;

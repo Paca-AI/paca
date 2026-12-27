@@ -1,10 +1,11 @@
-// The workspace navigation's Conversations item follows conversations:read.
+// The workspace navigation: which items are listed, and which is the current one.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+const route = vi.hoisted(() => ({ pathname: "/home" }));
 vi.mock("@tanstack/react-router", async () => ({
 	...(await vi.importActual<typeof import("@tanstack/react-router")>(
 		"@tanstack/react-router",
@@ -26,7 +27,7 @@ vi.mock("@tanstack/react-router", async () => ({
 	useNavigate: () => vi.fn(),
 	useParams: () => ({}),
 	useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-		select({ location: { pathname: "/home" } }),
+		select({ location: route }),
 }));
 
 vi.mock("@/lib/api-client", () => ({
@@ -81,4 +82,17 @@ describe("the workspace Conversations item", () => {
 		expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
 		expect(item()).not.toBeInTheDocument();
 	});
+});
+
+it.each([
+	["/projects", "Projects"],
+	["/project-groups/g1", "Projects"],
+	["/home", "Home"],
+])("marks the item that %s belongs to", (pathname, name) => {
+	route.pathname = pathname;
+	renderSidebar([]);
+	const active = screen
+		.getAllByRole("link")
+		.filter((link) => link.hasAttribute("data-active"));
+	expect(active.map((link) => link.textContent)).toEqual([name]);
 });

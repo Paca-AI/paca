@@ -1,17 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePermissions } from "@/hooks/use-permissions";
-import type { User } from "@/lib/admin-api";
-import type { ChattableAgent } from "@/lib/agent-api";
-import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { invalidateMemberDirectory } from "@/lib/member-directory";
 import { addProjectMember, projectMembersKey } from "@/lib/project-api";
-import type { ServiceAccount } from "@/lib/service-account-api";
-import {
-	type AddMemberMode,
-	useAddMemberCandidates,
-} from "./use-add-member-candidates";
+import { addMemberErrorKey } from "./member-errors";
+import { useMemberSelection } from "./use-member-selection";
 
 interface AddMemberVariables {
 	roleIds: string[];
@@ -31,27 +24,13 @@ export function useAddMemberDialog({
 }) {
 	const { t } = useTranslation("projects");
 	const queryClient = useQueryClient();
-	const { hasPermission: can } = usePermissions();
-	const canReadUsers = can("users:read");
-	const canInviteServiceAccounts = can("service_accounts:read");
-
-	const [mode, setMode] = useState<AddMemberMode>("user");
-	const [selectedServiceAccount, setSelectedServiceAccount] =
-		useState<ServiceAccount | null>(null);
-	const [selectedUser, setSelectedUser] = useState<User | null>(null);
-	const [selectedAgent, setSelectedAgent] = useState<ChattableAgent | null>(
-		null,
-	);
-	const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
 	const [description, setDescription] = useState("");
 	const [error, setError] = useState<string | null>(null);
 
-	const candidates = useAddMemberCandidates({
+	const selection = useMemberSelection({
 		open,
-		mode,
 		projectId,
-		canReadUsers,
-		canInviteServiceAccounts,
+		onChange: () => setError(null),
 	});
 
 	const addMutation = useMutation({
@@ -85,114 +64,40 @@ export function useAddMemberDialog({
 			invalidateMemberDirectory(projectId);
 			handleClose();
 		},
-		onError: (err: unknown) => {
-			const code = getApiErrorCode(err);
-			setError(
-				code === ApiErrorCode.ProjectMemberAlreadyAdded
-					? t("team.addMemberDialog.errors.alreadyAdded")
-					: code === ApiErrorCode.ProjectAgentNotInvitable
-						? t("team.addMemberDialog.errors.agentNotInvitable")
-						: code === ApiErrorCode.AgentProjectNotAllowed
-							? t("team.addMemberDialog.errors.agentNotAllowed")
-							: code === ApiErrorCode.Forbidden
-								? t("team.addMemberDialog.errors.roleForbidden")
-								: code === ApiErrorCode.RoleNotAttachable ||
-										code === ApiErrorCode.RoleNotFound
-									? t("team.addMemberDialog.errors.roleNotFound")
-									: t("team.addMemberDialog.errors.addFailed"),
-			);
-		},
+		onError: (err: unknown) => setError(t(addMemberErrorKey(err) as never)),
 	});
 
-	function handleSelectUser(next: User | null) {
-		setSelectedUser(next);
-		setError(null);
-	}
-
-	function handleSelectAgent(next: ChattableAgent | null) {
-		setSelectedAgent(next);
-		setError(null);
-	}
-
-	function handleSelectServiceAccount(next: ServiceAccount | null) {
-		setSelectedServiceAccount(next);
-		setError(null);
-	}
-
-	function handleRoleChange(ids: string[]) {
-		setSelectedRoleIds(ids);
-		setError(null);
-	}
-
 	function handleSubmit() {
-		if (selectedRoleIds.length === 0) return;
-		if (mode === "service_account" && selectedServiceAccount) {
-			addMutation.mutate({
-				roleIds: selectedRoleIds,
-				serviceAccount: { id: selectedServiceAccount.id },
-			});
-			return;
-		}
-		if (mode === "agent" && selectedAgent) {
-			addMutation.mutate({
-				roleIds: selectedRoleIds,
-				agent: { id: selectedAgent.id },
-			});
-			return;
-		}
-		if (selectedUser) {
-			addMutation.mutate({
-				roleIds: selectedRoleIds,
-				user: { id: selectedUser.id, description: description.trim() },
-			});
-		}
+		const { mode, pickedId, roleIds } = selection;
+		if (roleIds.length === 0 || !pickedId) return;
+		const picked = { id: pickedId };
+		addMutation.mutate({
+			roleIds,
+			...(mode === "service_account"
+				? { serviceAccount: picked }
+				: mode === "agent"
+					? { agent: picked }
+					: { user: { ...picked, description: description.trim() } }),
+		});
 	}
 
 	function handleClose() {
-		setMode("user");
-		setSelectedUser(null);
-		setSelectedAgent(null);
-		setSelectedServiceAccount(null);
-		setSelectedRoleIds([]);
-		candidates.resetSearch();
+		selection.reset();
 		setDescription("");
 		setError(null);
 		onOpenChange(false);
 	}
 
-	function handleModeChange(next: AddMemberMode) {
-		setMode(next);
-		setSelectedUser(null);
-		setSelectedAgent(null);
-		setSelectedServiceAccount(null);
-		setError(null);
-	}
-
 	const canSubmit =
-		selectedRoleIds.length > 0 &&
-		!addMutation.isPending &&
-		(mode === "agent"
-			? !!selectedAgent
-			: mode === "service_account"
-				? !!selectedServiceAccount
-				: !!selectedUser);
+		selection.roleIds.length > 0 &&
+		!!selection.pickedId &&
+		!addMutation.isPending;
 
 	return {
-		mode,
-		handleModeChange,
-		selectedUser,
-		handleSelectUser,
-		selectedAgent,
-		handleSelectAgent,
-		selectedServiceAccount,
-		handleSelectServiceAccount,
-		selectedRoleIds,
-		handleRoleChange,
+		selection,
 		description,
 		setDescription,
 		error,
-		canInviteServiceAccounts,
-		candidates,
 		isSubmitting: addMutation.isPending,
 		handleSubmit,
 		canSubmit,

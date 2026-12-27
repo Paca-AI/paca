@@ -501,9 +501,15 @@ export async function getEnvironmentConfig(): Promise<EnvironmentDeploymentConfi
  * builds its own baseUrl the same way), so a deployment fronting previews
  * over TLS via a proxy on PORT_FORWARD_HOST would otherwise get a URL that
  * opens a failing plain-HTTP origin instead of the real one.
+ *
+ * path is a comment's page_path, stored as whoever made the comment sent it.
+ * Appended straight after the port, "@evil.example" would turn host:port into
+ * a username and open evil.example, so it always starts a path, query or
+ * fragment of its own.
  */
 export function portForwardUrl(host: string, port: number, path = ""): string {
-	return `${window.location.protocol}//${host}:${port}${path}`;
+	const rest = path === "" || /^[/?#]/.test(path) ? path : `/${path}`;
+	return `${window.location.protocol}//${host}:${port}${rest}`;
 }
 
 // Not project- or environment-scoped (the same deployment-wide values for

@@ -44,29 +44,31 @@ func (s *Service) WithHostVersion(v string) *Service {
 	return s
 }
 
-// WithPreapprovedPlugins names the plugins the operator lets read restricted
-// config keys without an administrator's approval.
+// WithPreapprovedPlugins names the plugins the operator lets read the
+// encryption key without an administrator's approval. It approves nothing else.
 func (s *Service) WithPreapprovedPlugins(names []string) *Service {
 	s.preapproved = names
 	return s
 }
 
-// PendingConfigKeys returns the restricted keys still waiting for approval.
+// PendingConfigKeys returns the privileged capabilities still waiting for
+// approval.
 func (s *Service) PendingConfigKeys(name string, manifest plugindom.PluginManifest, granted []string) []string {
+	return s.pending(name, manifest, granted, nil)
+}
+
+func (s *Service) pending(name string, manifest plugindom.PluginManifest, granted, approved []string) []string {
+	_, pending := manifest.ResolveCapabilities(granted, approved)
 	if slices.Contains(s.preapproved, name) {
-		return nil
+		pending = slices.DeleteFunc(pending, func(c string) bool { return c == plugindom.ConfigKeyEncryption })
 	}
-	_, pending := manifest.ResolveConfigKeys(granted, nil)
 	return pending
 }
 
-// CheckPermissions refuses a manifest that asks for a restricted key nobody has
-// approved.
+// CheckPermissions refuses a manifest that asks for a privileged capability
+// nobody has approved.
 func (s *Service) CheckPermissions(name string, manifest plugindom.PluginManifest, granted, approved []string) error {
-	if slices.Contains(s.preapproved, name) {
-		return nil
-	}
-	_, pending := manifest.ResolveConfigKeys(granted, approved)
+	pending := s.pending(name, manifest, granted, approved)
 	if len(pending) == 0 {
 		return nil
 	}
@@ -144,7 +146,7 @@ func (s *Service) InstallPlugin(ctx context.Context, input plugindom.InstallInpu
 	if err := s.CheckPermissions(input.Name, input.Manifest, nil, input.ApprovedConfigKeys); err != nil {
 		return nil, err
 	}
-	grant, _ := input.Manifest.ResolveConfigKeys(nil, input.ApprovedConfigKeys)
+	grant, _ := input.Manifest.ResolveCapabilities(nil, input.ApprovedConfigKeys)
 	now := time.Now()
 	p := &plugindom.Plugin{
 		ID:          uuid.New(),
@@ -191,7 +193,7 @@ func (s *Service) UpdatePlugin(ctx context.Context, id uuid.UUID, input plugindo
 		if err := s.CheckPermissions(p.Name, manifest, p.GrantedConfigKeys, input.ApprovedConfigKeys); err != nil {
 			return nil, err
 		}
-		p.GrantedConfigKeys, _ = manifest.ResolveConfigKeys(p.GrantedConfigKeys, input.ApprovedConfigKeys)
+		p.GrantedConfigKeys, _ = manifest.ResolveCapabilities(p.GrantedConfigKeys, input.ApprovedConfigKeys)
 	}
 	if input.Manifest != nil {
 		if err := input.Manifest.Validate(); err != nil {

@@ -60,11 +60,9 @@ type Agent struct {
 	// nil for llm-type agents.
 	ACPProvider *string
 	// ACPCommand is the command + args used to launch the ACP server. Only
-	// meaningful (and required) when ACPProvider == "custom" — the other
-	// built-in providers resolve a default command themselves: claude-code /
-	// codex / gemini-cli via the OpenHands SDK's own provider registry, goose
-	// via a small local override in apps/acp-bridge's runner.py (the SDK's
-	// registry doesn't know about goose).
+	// meaningful (and required) when ACPProvider == "custom" — the built-in
+	// providers have default commands, which apps/cli's provider package
+	// resolves.
 	ACPCommand []string
 	// ACPModel/ACPEffort optionally pin the model and reasoning effort the
 	// ACP agent runs with; empty means the provider's own default. Only
@@ -73,7 +71,7 @@ type Agent struct {
 	ACPEffort string
 	// CLIProvider is one of claude-code | codex | cursor-agent | gemini-cli;
 	// nil unless AgentType == provider_cli. Unlike ACPProvider (which names
-	// the ACP client the *user's own machine* runs via apps/acp-bridge),
+	// the ACP client the *user's own machine* runs via apps/cli),
 	// CLIProvider names which coding CLI Goose itself shells out to *inside*
 	// agent-runner's own sandbox/environment container, using Goose's "CLI
 	// providers" feature (GOOSE_PROVIDER=<CLIProvider>) — see

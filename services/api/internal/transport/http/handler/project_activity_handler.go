@@ -12,6 +12,7 @@ import (
 	activitydom "github.com/Paca-AI/api/internal/domain/activity"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
 )
@@ -21,10 +22,30 @@ type activityLister interface {
 	List(ctx context.Context, f activitydom.ListFilter, limit int) ([]*activitydom.Activity, bool, error)
 }
 
+// activityReads are the list scopes an activity log follows: an entry about an
+// entity is shown only to a caller who may read that entity.
+var activityReads = []scopedRead{
+	{iam.ActionTasksRead, "task"},
+	{iam.ActionDocsRead, "doc"},
+	{iam.ActionSprintsRead, "sprint"},
+	{iam.ActionViewsRead, "view"},
+	{iam.ActionWorkflowsRead, "workflow"},
+	{iam.ActionEnvironmentsRead, "environment"},
+	{iam.ActionAgentsRead, "agent"},
+}
+
 // ProjectActivityHandler serves the project-wide activity log.
 type ProjectActivityHandler struct {
-	svc       activityLister
-	avatarSvc attachmentdom.AvatarService
+	svc        activityLister
+	avatarSvc  attachmentdom.AvatarService
+	listScoper ListScoper
+}
+
+// WithListScoper limits the log to entries about entities the caller may read
+// (see activityReads).
+func (h *ProjectActivityHandler) WithListScoper(s ListScoper) *ProjectActivityHandler {
+	h.listScoper = s
+	return h
 }
 
 // NewProjectActivityHandler returns a handler over svc. avatarSvc may be nil,
@@ -90,7 +111,12 @@ func (h *ProjectActivityHandler) ListActivities(w http.ResponseWriter, r *http.R
 		f.ActorMemberIDs = append(f.ActorMemberIDs, id)
 	}
 
-	items, hasMore, err := h.svc.List(r.Context(), f, pageSize)
+	ctx, err := scopedContexts(r, h.listScoper, projectID, activityReads...)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items, hasMore, err := h.svc.List(ctx, f, pageSize)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

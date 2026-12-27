@@ -36,12 +36,20 @@
 			},
 			"permissions": {
 				"requests": "アクセスを要求: {{keys}}",
-				"pending": "{{keys}} の読み取りには承認が必要です",
+				"pending": "次の項目には承認が必要です: {{keys}}",
 				"approve": "承認",
-				"dialogTitle": "機密データへのアクセスを許可しますか？",
-				"dialogDescription": "{{plugin}} が {{keys}} の読み取りを求めています。このキーは、他のプラグインのトークンを含め、Paca が保存するシークレットを復号できます。プラグインの作者を信頼できる場合のみ許可してください。",
+				"dialogTitle": "これらの権限を許可しますか？",
+				"dialogDescription": "{{plugin}} は次の権限を要求しています。プラグインの作者を信頼できる場合のみ許可してください。",
 				"confirm": "許可",
-				"cancel": "キャンセル"
+				"cancel": "キャンセル",
+				"capabilities": {
+					"encryptionKey": "Paca が保存する機密情報を復号する鍵 (ENCRYPTION_KEY)",
+					"sensitiveField": "{{field}} の機密データ",
+					"anyHost": "インターネット上の任意のホストへのデータ送信",
+					"sendEmail": "任意のメールサーバーを経由したメール送信",
+					"passwordSetToken": "ユーザーのパスワードを設定するトークンの発行",
+					"wildcardHost": "{{pattern}} に一致する任意のホストへのデータ送信"
+				}
 			}
 		}
 	},
@@ -61,6 +69,76 @@
 			"projectPage": "プロジェクトページ",
 			"adminPage": "管理者ページ",
 			"userSettingsTab": "ユーザー設定タブ"
+		}
+	},
+	"outboundHosts": {
+		"description": "公開時に指定されたもの以外にプラグインが呼び出せるサーバーです（セルフホストの GitLab など）。プラグインはデータを送信できるため、信頼できるホストだけを承認してください。",
+		"pending": "承認待ち",
+		"reason": "プラグインが示した理由: {{reason}}",
+		"approve": "承認",
+		"approveLabel": "{{host}} を承認",
+		"reject": "拒否",
+		"rejectLabel": "{{host}} を拒否",
+		"remove": "削除",
+		"removeLabel": "{{host}} を削除",
+		"add": "ホストを追加",
+		"hostLabel": "ホスト名",
+		"error": "変更を保存できませんでした。",
+		"addError": "ホストを追加できませんでした。https://、ポート、パスを含めず、ホスト名のみを入力してください。"
+	},
+	"manage": {
+		"emptyInstalled": "インストール済みのプラグインはありません。",
+		"browse": "マーケットプレイスを見る",
+		"back": "すべてのプラグイン",
+		"notFound": "このプラグインはインストールされておらず、マーケットプレイスにもありません。",
+		"enabled": "有効",
+		"disabled": "無効",
+		"needsApproval": "承認が必要",
+		"hostsToApprove": "承認待ちホスト: {{count}}",
+		"uninstallTitle": "{{plugin}} をアンインストールしますか？",
+		"uninstallDescription": "機能は停止し、承認済みの権限とホストは削除されます。",
+		"tabOverview": "概要",
+		"tabSettings": "設定",
+		"tabAccess": "アクセス",
+		"adds": "追加される内容",
+		"addsGit": "Git プロバイダー",
+		"addsPlaces": "表示される場所: {{places}}",
+		"addsPermissions": "ロールの権限: {{names}}",
+		"places": {
+			"taskDetail": "タスク詳細",
+			"projectSettings": "プロジェクト設定",
+			"projectPage": "プロジェクトのページ",
+			"adminPage": "管理画面",
+			"userSettings": "アカウント設定",
+			"sidebar": "サイドバー",
+			"view": "プロジェクトのビュー"
+		},
+		"settingsGit": "接続は各プロジェクト設定の Git で行います。",
+		"settingsProject": "各プロジェクトの設定で行います。",
+		"settingsUser": "各ユーザーがアカウント設定で行います。",
+		"settingsNone": "このプラグインに設定はありません。",
+		"settingsDisabled": "設定を表示するにはプラグインを有効にしてください。",
+		"openPreferences": "アカウント設定を開く",
+		"network": "ネットワーク",
+		"fromPlugin": "プラグインが指定",
+		"noHosts": "このプラグインは外部ホストを指定していません。",
+		"permissions": "権限",
+		"noPermissions": "要求されている権限はありません。",
+		"approved": "管理者が承認済み",
+		"declared": "プラグインが宣言",
+		"about": "概要",
+		"statInstalled": "インストール済み：{{count}}",
+		"statUpdates": "更新あり：{{count}}",
+		"statAttention": "要対応：{{count}}",
+		"columnPlugin": "プラグイン",
+		"columnVersion": "バージョン",
+		"columnStatus": "ステータス",
+		"noMatch": "一致するプラグインはありません。",
+		"filter": {
+			"all": "すべてのステータス",
+			"enabled": "有効",
+			"disabled": "無効",
+			"attention": "要対応"
 		}
 	}
 }

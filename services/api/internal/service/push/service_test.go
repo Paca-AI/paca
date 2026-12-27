@@ -128,7 +128,7 @@ func notificationFor(acct uuid.UUID) *notificationdom.Notification {
 }
 
 func TestSubscribe_RejectsUnsafeOrMalformedSubscriptions(t *testing.T) {
-	svc := New(newFakePushRepo(), "")
+	svc := New(newFakePushRepo(), "").WithEncryptor(testEncryptor())
 	acct := uuid.New()
 	bad := map[string]notificationdom.PushSubscribeInput{
 		"plain http":    {Endpoint: "http://push.example/a", P256dh: "pk", Auth: "au"},
@@ -150,7 +150,7 @@ func TestSubscribe_RejectsUnsafeOrMalformedSubscriptions(t *testing.T) {
 
 func TestPreferences_DefaultToEnabled(t *testing.T) {
 	repo := newFakePushRepo()
-	svc := New(repo, "")
+	svc := New(repo, "").WithEncryptor(testEncryptor())
 	acct := uuid.New()
 	if err := svc.SetPreference(context.Background(), acct, notificationdom.NotificationTypeMentioned, false); err != nil {
 		t.Fatal(err)
@@ -222,7 +222,7 @@ func (s *sendScript) send(_ context.Context, _ []byte, sub *webpush.Subscription
 func serviceWithSubs(t *testing.T, endpoints ...string) (*Service, *fakePushRepo, uuid.UUID) {
 	t.Helper()
 	repo := newFakePushRepo()
-	svc := New(repo, "")
+	svc := New(repo, "").WithEncryptor(testEncryptor())
 	acct := uuid.New()
 	for _, e := range endpoints {
 		in := validInput()
@@ -398,7 +398,7 @@ func TestRenderPayload_TruncatesLongBodies(t *testing.T) {
 var noon = time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 
 func dndService(repo *fakePushRepo) *Service {
-	s := New(repo, "")
+	s := New(repo, "").WithEncryptor(testEncryptor())
 	s.now = func() time.Time { return noon }
 	return s
 }
@@ -541,7 +541,7 @@ func TestSend_VAPIDSubscriberClaimNotDoublePrefixed(t *testing.T) {
 				P256dh:    p256dh,
 				Auth:      auth,
 			})
-			svc := New(repo, tc.subscriber)
+			svc := New(repo, tc.subscriber).WithEncryptor(testEncryptor())
 			if svc.subscriberDefault != tc.wantDefault {
 				t.Fatalf("subscriberDefault = %v, want %v", svc.subscriberDefault, tc.wantDefault)
 			}

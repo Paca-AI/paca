@@ -39,7 +39,7 @@ func TestSameHostnameOrigin(t *testing.T) {
 // doc comment). auth/annotation-refresh, not auth/refresh, is the
 // extension's rotation endpoint — see domainauth.ScopeAnnotation.
 func TestCORSMiddleware_SameHostnameGetsCredentialedAccess(t *testing.T) {
-	mw := corsMiddleware(nil) // default allow-all config, as most deployments run
+	mw := corsMiddleware(nil) // default config, as most deployments run
 
 	paths := []string{
 		"/api/v1/auth/annotation-refresh",
@@ -106,19 +106,16 @@ func TestCORSMiddleware_SameHostnameNonExtensionRouteGetsNoCredentials(t *testin
 			if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "" {
 				t.Errorf("Allow-Credentials = %q, want empty (must never be set for a non-extension route)", got)
 			}
-			// Falls through to the default allow-all behavior instead — still
-			// no credentials, so still safe even though Allow-Origin is set.
-			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "*" {
-				t.Errorf("Allow-Origin = %q, want \"*\" (default allow-all, no credentials)", got)
+			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+				t.Errorf("Allow-Origin = %q, want empty", got)
 			}
 		})
 	}
 }
 
 // TestCORSMiddleware_UnrelatedOriginUnaffected confirms the new branch is
-// narrow: a request from a genuinely different domain still gets today's
-// unchanged behavior (wildcard echo, no credentials) rather than picking up
-// Allow-Credentials by accident.
+// narrow: by default a request from a genuinely different domain gets no CORS
+// grant at all.
 func TestCORSMiddleware_UnrelatedOriginUnaffected(t *testing.T) {
 	mw := corsMiddleware(nil)
 	handler := mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -131,8 +128,8 @@ func TestCORSMiddleware_UnrelatedOriginUnaffected(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
-	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "*" {
-		t.Errorf("Allow-Origin = %q, want \"*\"", got)
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Errorf("Allow-Origin = %q, want empty", got)
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "" {
 		t.Errorf("Allow-Credentials = %q, want empty (must never be set for an unrelated origin)", got)
@@ -159,5 +156,40 @@ func TestCORSMiddleware_AllowListedOriginUnaffected(t *testing.T) {
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "" {
 		t.Errorf("Allow-Credentials = %q, want empty", got)
+	}
+}
+
+func TestCORSMiddleware_Grants(t *testing.T) {
+	cases := []struct {
+		name    string
+		allowed []string
+		path    string
+		want    string
+	}{
+		{"default grants nothing", nil, "/api/v1/projects", ""},
+		{"explicit wildcard", []string{"*"}, "/api/v1/projects", "*"},
+		{"oauth protected resource metadata", nil, "/.well-known/oauth-protected-resource/mcp", "*"},
+		{"oauth server metadata", nil, "/.well-known/oauth-authorization-server", "*"},
+		{"oauth registration", nil, "/oauth/register", "*"},
+		{"oauth token", nil, "/oauth/token", "*"},
+		{"oauth revoke", nil, "/oauth/revoke", "*"},
+		{"oauth authorize is a navigation", nil, "/oauth/authorize", ""},
+		{"oauth lookalike", nil, "/api/v1/oauth/token", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := corsMiddleware(tc.allowed)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "http://paca.example.com"+tc.path, nil)
+			req.Header.Set("Origin", "https://evil.example.com")
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != tc.want {
+				t.Errorf("Allow-Origin = %q, want %q", got, tc.want)
+			}
+			if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "" {
+				t.Errorf("Allow-Credentials = %q, want empty", got)
+			}
+		})
 	}
 }

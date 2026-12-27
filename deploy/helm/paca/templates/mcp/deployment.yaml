@@ -24,6 +24,11 @@ spec:
       labels:
         {{- include "paca.componentLabels" (dict "root" . "component" "mcp") | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- include "paca.podSecurityContext" (dict "uid" 1000 "gid" 1000) | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -32,6 +37,10 @@ spec:
         - name: mcp
           image: "{{ .Values.mcp.image.repository }}:{{ .Values.mcp.image.tag }}"
           imagePullPolicy: {{ .Values.mcp.image.pullPolicy }}
+          {{- if include "paca.podSecurity" . }}
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict) | nindent 12 }}
+          {{- end }}
           ports:
             - containerPort: 3100
               name: http

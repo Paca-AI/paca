@@ -36,6 +36,15 @@ const EDITOR = {
 const docker = (args: string[]) =>
 	execFileSync("docker", args, { encoding: "utf8", timeout: 60_000 }).trim();
 
+function composeStackRunning(): boolean {
+	try {
+		docker(["inspect", "paca-e2e-realtime-1"]);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 function startReplicaB(): void {
 	try {
 		docker(["rm", "-f", REPLICA_B]);
@@ -179,6 +188,10 @@ async function until(fn: () => boolean, ms = 8_000) {
 
 test.describe("collaborative editing across replicas", () => {
 	test.describe.configure({ mode: "serial" });
+	test.skip(
+		!composeStackRunning(),
+		"starts a second replica with `docker`, next to the Compose stack's",
+	);
 	test.beforeAll(async () => {
 		startReplicaB();
 		await waitUp();

@@ -58,7 +58,14 @@ while (($#)); do
     *) shift ;;
   esac
 done
+digest() { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; }
 case "$url" in
+  */SHA256SUMS)
+    {
+      printf '%s  docker-compose.yml\n' "$(digest "$COMPOSE_SRC" | cut -d' ' -f1)"
+      printf '%s  Caddyfile\n' "$(digest "$PACA_SOURCE/deploy/caddy/Caddyfile" | cut -d' ' -f1)"
+    } > "$dest"
+    ;;
   */docker-compose.yml) cp "$COMPOSE_SRC" "$dest" ;;
   */Caddyfile) cp "$PACA_SOURCE/deploy/caddy/Caddyfile" "$dest" ;;
   *) echo "unexpected download" >&2; exit 1 ;;
@@ -173,6 +180,13 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.assertIn(old, text)
         self.env_file.write_text(text.replace(old, new, 1))
 
+    def replace_secret(self, value):
+        """Put an operator's own OAUTH_HMAC_SECRET where the install's is."""
+        self.edit_env(
+            f"OAUTH_HMAC_SECRET={self.value('OAUTH_HMAC_SECRET')}\n",
+            f"OAUTH_HMAC_SECRET={value}\n",
+        )
+
     def drop_env_line(self, name):
         self.env_file.write_text(
             "".join(
@@ -196,8 +210,9 @@ class RemoteMcpScriptTests(unittest.TestCase):
 
     def assert_mcp_off(self):
         self.assertEqual(self.value("MCP_REMOTE"), "off")
-        self.assertEqual(self.value("OAUTH_ENABLED"), "false")
         self.assertTrue(self.scaled_to_zero())
+        # OAuth is not part of that choice: the paca CLI signs in with it.
+        self.assertEqual(self.value("OAUTH_ENABLED"), "true")
 
     # -- defaults stay as they were ---------------------------------------
 
@@ -212,7 +227,6 @@ class RemoteMcpScriptTests(unittest.TestCase):
     def test_choosing_no_keeps_it_off_and_records_it(self):
         self.install()
         self.assert_mcp_off()
-        self.assertNotIn("OAUTH_HMAC_SECRET", self.keys())
         self.assertEqual(self.value("PACA_REMOTE_MCP"), "no")
         self.assertTrue(self.scaled_to_zero())
         self.assertEqual(self.services()["gateway"]["environment"]["MCP_REMOTE"], "off")
@@ -290,6 +304,47 @@ class RemoteMcpScriptTests(unittest.TestCase):
             [],
         )
 
+    # -- OAuth without remote MCP (the paca CLI) --------------------------
+
+    def test_oauth_is_on_without_remote_mcp(self):
+        out = self.install()
+        self.assertEqual(self.value("MCP_REMOTE"), "off")
+        self.assertEqual(self.value("OAUTH_ENABLED"), "true")
+        self.assertRegex(self.value("OAUTH_HMAC_SECRET"), SECRET)
+        self.assertNotIn(self.value("OAUTH_HMAC_SECRET"), out)
+        self.assertEqual(self.services()["api"]["environment"]["OAUTH_ENABLED"], "true")
+        self.assertNotIn("PACA_OAUTH", self.keys())
+
+    def test_paca_oauth_no_is_kept_by_later_runs(self):
+        self.install(PACA_OAUTH="no")
+        self.assertEqual(self.value("OAUTH_ENABLED"), "false")
+        self.assertEqual(self.value("PACA_OAUTH"), "no")
+        self.assertNotIn("OAUTH_HMAC_SECRET", self.keys())
+        before = self.env_file.read_bytes()
+        self.upgrade(PACA_REMOTE_MCP=None)
+        self.install(PACA_REMOTE_MCP=None)
+        self.assertEqual(self.env_file.read_bytes(), before)
+        self.upgrade(PACA_OAUTH="yes")
+        self.assertEqual(self.value("OAUTH_ENABLED"), "true")
+
+    def test_remote_mcp_needs_oauth_whatever_paca_oauth_says(self):
+        self.install(PACA_OAUTH="no", PACA_REMOTE_MCP="yes")
+        self.assert_mcp_on()
+        self.upgrade(PACA_REMOTE_MCP="no")
+        self.assertEqual(self.value("OAUTH_ENABLED"), "false")
+
+    def test_oauth_stays_off_where_it_cannot_work(self):
+        self.install(PACA_HTTPS="no")
+        self.assertEqual(self.value("OAUTH_ENABLED"), "false")
+        self.assertNotIn("OAUTH_HMAC_SECRET", self.keys())
+
+    def test_upgrade_turns_oauth_on_for_an_install_that_had_it_off(self):
+        self.install(PACA_OAUTH="no")
+        self.drop_env_line("PACA_OAUTH")
+        self.upgrade(PACA_REMOTE_MCP=None)
+        self.assertEqual(self.value("MCP_REMOTE"), "off")
+        self.assertEqual(self.value("OAUTH_ENABLED"), "true")
+
     # -- image pin (review bot on #993) -----------------------------------
 
     def test_install_pins_the_mcp_image(self):
@@ -350,7 +405,7 @@ class RemoteMcpScriptTests(unittest.TestCase):
     def test_enable_keeps_an_existing_secret(self):
         self.install()
         existing = "e" * 48
-        self.env_file.write_text(self.env_file.read_text() + f"OAUTH_HMAC_SECRET={existing}\n")
+        self.replace_secret(existing)
         self.upgrade(PACA_REMOTE_MCP="yes")
         self.assertEqual(self.value("OAUTH_HMAC_SECRET"), existing)
         self.assertEqual(self.value("OAUTH_ENABLED"), "true")
@@ -484,7 +539,6 @@ class RemoteMcpScriptTests(unittest.TestCase):
         self.env["COMPOSE_SRC"] = str(old)
         self.upgrade(PACA_REMOTE_MCP="no")
         self.assertEqual(self.value("MCP_REMOTE"), "off")
-        self.assertEqual(self.value("OAUTH_ENABLED"), "false")
         self.assertFalse(self.scaled_to_zero())
         self.assertIn("up -d", self.calls.read_text())
 
@@ -499,7 +553,7 @@ class RemoteMcpScriptTests(unittest.TestCase):
 
     def test_a_too_short_existing_secret_stays_off(self):
         self.install()
-        self.env_file.write_text(self.env_file.read_text() + "OAUTH_HMAC_SECRET=short\n")
+        self.replace_secret("short")
         before = self.env_file.read_bytes()
         out = self.upgrade(PACA_REMOTE_MCP="yes")
         self.assertIn("32 bytes", out)
@@ -517,10 +571,11 @@ class RemoteMcpScriptTests(unittest.TestCase):
                 comments = [l for l in self.env_file.read_text().splitlines() if l.startswith("#") and "Remote MCP" not in l]
                 self.upgrade(PACA_REMOTE_MCP="yes")
                 self.assert_mcp_on()
-                self.assertEqual(stat.S_IMODE(self.env_file.stat().st_mode), mode)
+                # upgrade.sh takes group and other access away from .env.
+                self.assertEqual(stat.S_IMODE(self.env_file.stat().st_mode), 0o600)
                 self.upgrade(PACA_REMOTE_MCP="no")
                 self.assert_mcp_off()
-                self.assertEqual(stat.S_IMODE(self.env_file.stat().st_mode), mode)
+                self.assertEqual(stat.S_IMODE(self.env_file.stat().st_mode), 0o600)
                 kept = [l for l in self.env_file.read_text().splitlines() if l.startswith("#") and "Remote MCP" not in l]
                 self.assertEqual(kept, comments)
 
@@ -579,7 +634,7 @@ class RemoteMcpScriptTests(unittest.TestCase):
     def test_a_quoted_existing_secret_is_kept(self):
         self.install()
         existing = "q" * 40
-        self.env_file.write_text(self.env_file.read_text() + f'OAUTH_HMAC_SECRET="{existing}"\n')
+        self.replace_secret(f'"{existing}"')
         self.upgrade(PACA_REMOTE_MCP="yes")
         # The value is left exactly as it was written, quotes included.
         self.assertEqual(self.value("OAUTH_HMAC_SECRET"), f'"{existing}"')

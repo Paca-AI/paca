@@ -10,6 +10,7 @@ const KEY_BY_CODE: Partial<Record<string, string>> = {
 	[ApiErrorCode.RoleIsSystem]: "isSystem",
 	[ApiErrorCode.RoleIsDefault]: "isDefault",
 	[ApiErrorCode.RoleLastFullAccess]: "lastFullAccess",
+	[ApiErrorCode.RoleUsedByProjectGroup]: "usedByProjectGroup",
 	[ApiErrorCode.RoleNotAttachable]: "notAttachable",
 	[ApiErrorCode.RoleNoDefault]: "noDefault",
 	[ApiErrorCode.RoleRequired]: "required",

@@ -15,6 +15,7 @@
 			"added": "{{subject}}: añadido correctamente",
 			"deleted": "{{subject}}: eliminado correctamente",
 			"renamed": "{{subject}}: renombrado correctamente",
+			"moved": "{{subject}}: movido correctamente",
 			"removed": "{{subject}}: quitado correctamente",
 			"started": "{{subject}}: iniciado correctamente",
 			"stopped": "{{subject}}: detenido correctamente",
@@ -78,13 +79,15 @@
 				"memberRoles": "Roles del miembro",
 				"memberDescription": "Descripción del miembro",
 				"generic": "Elemento",
-				"initiative": "Iniciativa"
+				"initiative": "Iniciativa",
+				"projectGroup": "Grupo de proyectos"
 			}
 		},
 		"copyFailed": "No se pudo copiar al portapapeles",
 		"errors": {
 			"taskBlockedByOpenTasks": "Aún no se puede completar esta tarea: la bloquea {{tasks}}, que sigue abierta.",
-			"taskLinkCycle": "Esto crearía un ciclo de dependencias: las tareas se bloquearían entre sí."
+			"taskLinkCycle": "Esto crearía un ciclo de dependencias: las tareas se bloquearían entre sí.",
+			"projectGroupHasMembers": "Este grupo aún tiene miembros. Elimínalos primero y después elimina el grupo."
 		}
 	},
 	"dialog": {

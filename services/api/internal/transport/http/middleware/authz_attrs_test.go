@@ -577,11 +577,18 @@ func TestRequireBulkTasks(t *testing.T) {
 	})
 }
 
-func TestRequireExportAgents(t *testing.T) {
+func TestRequireExportSelection(t *testing.T) {
 	project, devEnv, prodEnv := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	aAllowed, aAllowed2, aDeniedByID, aProdEnv := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	user := iam.User("00000000-0000-0000-0000-0000000000aa")
+	flowAllowed, flowDenied := uuid.NewString(), uuid.NewString()
 	grant := projectGrant(project,
+		iam.Statement{
+			Effect: iam.EffectAllow, Actions: []string{"workflows:read"}, Resources: []string{"project/*/workflow/*"},
+		},
+		iam.Statement{
+			Effect: iam.EffectDeny, Actions: []string{"workflows:read"}, Resources: []string{"project/" + project + "/workflow/" + flowDenied},
+		},
 		iam.Statement{
 			Effect: iam.EffectAllow, Actions: []string{"agents:read"}, Resources: []string{"project/*/agent/*"},
 		},
@@ -600,7 +607,7 @@ func TestRequireExportAgents(t *testing.T) {
 		aDeniedByID: {"agent.environment_id": {devEnv}},
 		aProdEnv:    {"agent.environment_id": {prodEnv}},
 	}})
-	gate := RequireExportAgents(a, iam.ActionAgentsRead, "projectId")
+	gate := RequireExportSelection(a, "projectId")
 	pattern := "/projects/{projectId}/config-bundles/export"
 	path := "/projects/" + project + "/config-bundles/export"
 	ids := func(vals ...string) string { return `{"agent_ids":["` + strings.Join(vals, `","`) + `"]}` }
@@ -617,6 +624,10 @@ func TestRequireExportAgents(t *testing.T) {
 		{"trailing JSON value is rejected with 400", ids(aAllowed) + ` ` + ids(aDeniedByID), 400},
 		{"non-object body is left to handler", `[1]`, 204},
 		{"malformed agent_ids is left to handler", `{"agent_ids":"nope"}`, 204},
+		{"allowed automation exports", `{"automation_ids":["` + flowAllowed + `"]}`, 204},
+		{"deny on one automation refuses whole export", `{"automation_ids":["` + flowAllowed + `","` + flowDenied + `"]}`, 403},
+		{"upper-case key still authorizes automation_ids", `{"Automation_IDs":["` + flowDenied + `"]}`, 403},
+		{"malformed automation_ids is left to handler", `{"automation_ids":7}`, 204},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if rec := serveBody(t, "POST", pattern, path, c.body, gate); rec.Code != c.want {

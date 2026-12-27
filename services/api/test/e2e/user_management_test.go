@@ -247,6 +247,22 @@ func TestUserManagement_SelfService(t *testing.T) {
 			t.Errorf("expected full_name='Updated Self', got %v", data["full_name"])
 		}
 	})
+
+	t.Run("update_me_without_a_name_keeps_it", func(t *testing.T) {
+		body := jsonBody(t, map[string]string{"email": "self@example.com"})
+		req := mustRequest(env.ctx, t, http.MethodPatch, env.base+"/api/v1/users/me", body)
+		req.Header.Set("Content-Type", "application/json")
+		resp := mustDo(t, env.client, req)
+		defer func() { _ = resp.Body.Close() }()
+		assertStatus(t, resp, http.StatusOK)
+
+		var envResp envelope
+		decodeJSON(t, resp, &envResp)
+		data := assertDataMap(t, envResp)
+		if data["full_name"] != "Updated Self" || data["email"] != "self@example.com" {
+			t.Errorf("expected the name to be kept and the email set, got %v and %v", data["full_name"], data["email"])
+		}
+	})
 }
 
 // ---------------------------------------------------------------------------

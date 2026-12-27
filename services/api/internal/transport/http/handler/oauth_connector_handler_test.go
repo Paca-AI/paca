@@ -29,18 +29,22 @@ func (f *fakeConnectors) ListConnectors(_ context.Context, a uuid.UUID) ([]oauth
 	return f.grants[a], f.err
 }
 
-func (f *fakeConnectors) RevokeConnector(_ context.Context, a uuid.UUID, clientID string) error {
+func (f *fakeConnectors) RevokeConnector(_ context.Context, a uuid.UUID, clientID string) ([]uuid.UUID, error) {
 	if f.err != nil {
-		return f.err
+		return nil, f.err
 	}
+	var agents []uuid.UUID
 	keep := f.grants[a][:0:0]
 	for _, c := range f.grants[a] {
+		if c.ClientID == clientID && c.AgentID != nil {
+			agents = append(agents, *c.AgentID)
+		}
 		if c.ClientID != clientID {
 			keep = append(keep, c)
 		}
 	}
 	f.grants[a] = keep
-	return nil
+	return agents, nil
 }
 
 func connectorsRoute(h *handler.OAuthConnectorHandler, p httpmw.Principal, method, path string) *httptest.ResponseRecorder {
@@ -149,5 +153,29 @@ func TestOAuthConnectors_StoreFailureIs500WithoutDetail(t *testing.T) {
 		if rec.Code != http.StatusInternalServerError || rec.Body.Len() == 0 || strings.Contains(rec.Body.String(), "secret detail") {
 			t.Errorf("%s = %d %s, want a generic 500", req[0], rec.Code, rec.Body)
 		}
+	}
+}
+
+// An agent grant is listed with its agent, and revoking it also ends the
+// agent's live bridge connection.
+func TestOAuthConnectors_AgentGrant(t *testing.T) {
+	me, agentID := uuid.New(), uuid.New()
+	store := &fakeConnectors{grants: map[uuid.UUID][]oauthdom.Connector{
+		me: {{ClientID: "cli", ClientName: "Paca CLI on laptop", AgentID: &agentID, AgentName: "Builder", CreatedAt: time.Now()}},
+	}}
+	var disconnected []uuid.UUID
+	h := handler.NewOAuthConnectorHandler(store).WithAgentDisconnect(func(id uuid.UUID) { disconnected = append(disconnected, id) })
+
+	rec := connectorsRoute(h, session(me), http.MethodGet, "/connectors")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"agentName":"Builder"`) ||
+		!strings.Contains(rec.Body.String(), `"agentId":"`+agentID.String()+`"`) {
+		t.Fatalf("list: status = %d, body %s", rec.Code, rec.Body)
+	}
+
+	if rec := connectorsRoute(h, session(me), http.MethodDelete, "/connectors/cli"); rec.Code != http.StatusNoContent {
+		t.Fatalf("revoke: status = %d, body %s", rec.Code, rec.Body)
+	}
+	if len(disconnected) != 1 || disconnected[0] != agentID {
+		t.Errorf("disconnected %v, want %s", disconnected, agentID)
 	}
 }

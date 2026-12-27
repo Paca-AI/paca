@@ -71,6 +71,7 @@
 		"required": "Choose at least one role.",
 		"forbidden": "You don't have permission to do this.",
 		"internal": "Something went wrong on the server. Try again.",
-		"generic": "Something went wrong. Try again."
+		"generic": "Something went wrong. Try again.",
+		"usedByProjectGroup": "This role is used in a project group. Take it away from the group's members first."
 	}
 }

@@ -63,6 +63,7 @@ type stubRefreshStore struct {
 	recordFirstUse  func(ctx context.Context, jti string, ttl time.Duration) (*time.Time, error)
 	revokeFamily    func(ctx context.Context, familyID string, ttl time.Duration) error
 	isFamilyRevoked func(ctx context.Context, familyID string) (bool, error)
+	revokeUser      func(ctx context.Context, userID string, ttl time.Duration) error
 }
 
 func (s *stubRefreshStore) RecordFirstUse(ctx context.Context, jti string, ttl time.Duration) (*time.Time, error) {
@@ -77,7 +78,13 @@ func (s *stubRefreshStore) RevokeFamily(ctx context.Context, familyID string, tt
 	}
 	return nil
 }
-func (s *stubRefreshStore) IsFamilyRevoked(ctx context.Context, familyID string) (bool, error) {
+func (s *stubRefreshStore) RevokeUser(ctx context.Context, userID string, ttl time.Duration) error {
+	if s.revokeUser != nil {
+		return s.revokeUser(ctx, userID, ttl)
+	}
+	return nil
+}
+func (s *stubRefreshStore) IsFamilyRevoked(ctx context.Context, _, familyID string) (bool, error) {
 	if s.isFamilyRevoked != nil {
 		return s.isFamilyRevoked(ctx, familyID)
 	}
@@ -1070,5 +1077,24 @@ func TestLogin_LockoutIsPerClientAddress(t *testing.T) {
 	// The real user, elsewhere, is not affected.
 	if _, err := svc.Login(ctx, domainauth.LoginInput{Username: "alice", Password: "correct12", ClientIP: "203.0.113.7"}); err != nil {
 		t.Fatalf("another address must still sign in: %v", err)
+	}
+}
+
+func TestRevokeAllSessions_CoversTheLongestSessionTTL(t *testing.T) {
+	userID := uuid.New()
+	var gotUser string
+	var gotTTL time.Duration
+	store := &stubRefreshStore{revokeUser: func(_ context.Context, id string, ttl time.Duration) error {
+		gotUser, gotTTL = id, ttl
+		return nil
+	}}
+	tm := jwttoken.New("secret", time.Minute, time.Hour)
+	svc := authsvc.New(&stubUserRepo{}, tm, store, time.Hour, 48*time.Hour)
+
+	if err := svc.RevokeAllSessions(context.Background(), userID); err != nil {
+		t.Fatalf("RevokeAllSessions: %v", err)
+	}
+	if gotUser != userID.String() || gotTTL != 48*time.Hour {
+		t.Errorf("revoked %q for %v, want %q for 48h", gotUser, gotTTL, userID)
 	}
 }

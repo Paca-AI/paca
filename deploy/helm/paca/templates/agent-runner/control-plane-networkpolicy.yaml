@@ -1,0 +1,56 @@
+{{/*
+Closes the data stores and agent-runner to sandbox Pods. Both allow every Pod
+outside the sandbox namespace, and every non-sandbox Pod inside it (it may be
+the release namespace). Kubelet probes are always admitted. api and gateway are
+not selected: sandboxes call them.
+
+NetworkPolicies only add up, so another policy that admits sandboxes to these
+Pods undoes this.
+*/}}
+{{- $policy := .Values.agentRunner.sandbox.networkPolicy }}
+{{- if and .Values.agentRunner.enabled (eq .Values.agentRunner.sandbox.backend "kubernetes") $policy.enabled $policy.protectControlPlane }}
+{{- $sandboxNamespace := include "paca.sandboxNamespace" . }}
+{{- $selectors := list
+  (dict "name" "control-plane" "labels" (dict "app.kubernetes.io/name" (include "paca.name" .)) "components" (list "postgres" "valkey" "agent-runner"))
+  (dict "name" "rustfs" "labels" (dict "app.kubernetes.io/name" (default "rustfs" .Values.rustfs.nameOverride)))
+}}
+{{- range $selectors }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "paca.fullname" $ }}-{{ .name }}-no-sandbox
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "paca.componentLabels" (dict "root" $ "component" "agent-runner") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      {{- toYaml .labels | nindent 6 }}
+    {{- with .components }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values:
+          {{- toYaml . | nindent 10 }}
+    {{- end }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: NotIn
+                values:
+                  - {{ $sandboxNamespace }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $sandboxNamespace }}
+          podSelector:
+            matchExpressions:
+              - key: paca.ai/managed-by
+                operator: DoesNotExist
+{{- end }}
+{{- end }}

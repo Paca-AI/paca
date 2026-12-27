@@ -127,6 +127,13 @@ var providerAPIKeyEnvVar = map[string]string{
 	// base_url without a path ("https://api.martllm.com") for OPENAI_HOST, so
 	// Goose's openai client calls {base_url}/v1/chat/completions.
 	"martllm": "OPENAI_API_KEY",
+	// "gmicloud" (GMI Cloud, docs.gmicloud.ai) is an OpenAI-compatible
+	// inference API. Same route as "fluxionai" above: OPENAI_API_KEY here,
+	// the "openai" alias below (gooseProviderID), and a data/llm_models.json
+	// base_url without a path ("https://api.gmi-serving.com") for
+	// OPENAI_HOST, so Goose's openai client calls
+	// {base_url}/v1/chat/completions.
+	"gmicloud": "OPENAI_API_KEY",
 	// "trustedrouter" (trustedrouter.com) is an OpenAI-compatible router for
 	// models from many vendors behind one key. Same route as "fluxionai"
 	// above: OPENAI_API_KEY here, the "openai" alias below (gooseProviderID),
@@ -194,6 +201,8 @@ var providerAPIKeyEnvVar = map[string]string{
 //     case as "fluxionai" above.
 //   - "martllm" -> "openai": same "route through Goose's own openai
 //     client" case as "fluxionai" above.
+//   - "gmicloud" -> "openai": same "route through Goose's own openai
+//     client" case as "fluxionai" above.
 //   - "trustedrouter" -> "openai": same "route through Goose's own openai
 //     client" case as "fluxionai" above.
 //   - "opencode" -> "opencode_zen": Goose's bundled OpenCode Zen
@@ -216,6 +225,7 @@ var gooseProviderID = map[string]string{
 	"runcrate":      "openai",
 	"aigrow":        "openai",
 	"martllm":       "openai",
+	"gmicloud":      "openai",
 	"trustedrouter": "openai",
 	"opencode":      "opencode_zen",
 	"bedrock":       "aws_bedrock",

@@ -158,3 +158,28 @@ func TestSMTPSendRequestValidate_RejectsHeaderInjectionAndNonBareAddresses(t *te
 		})
 	}
 }
+
+// GHSA-q6g7-6rw4-r4ff MED-11: a plugin names the destination, so only mail
+// ports may be dialed.
+func TestCheckSMTPPort(t *testing.T) {
+	defaults := &Runtime{}
+	for _, port := range []int{25, 465, 587, 2525} {
+		if err := defaults.checkSMTPPort(port); err != nil {
+			t.Errorf("default port %d refused: %v", port, err)
+		}
+	}
+	for _, port := range []int{-1, 22, 80, 443, 1025, 5432, 6379, 65536 + 25} {
+		if err := defaults.checkSMTPPort(port); err == nil {
+			t.Errorf("port %d allowed by default", port)
+		}
+	}
+
+	// The operator's list replaces the default one.
+	custom := &Runtime{services: HostServices{SMTPPorts: []int{1025}}}
+	if err := custom.checkSMTPPort(1025); err != nil {
+		t.Errorf("configured port refused: %v", err)
+	}
+	if err := custom.checkSMTPPort(587); err == nil {
+		t.Error("port 587 allowed though the operator did not list it")
+	}
+}

@@ -63,6 +63,17 @@ type ResourceLimits struct {
 	// maxFetchChunkHandles × maxFetchResponseBodySize per plugin (see
 	// newFetchChunkStore).  0 or 1 means one instance.
 	MaxInstances int
+	// MaxCacheBytes and MaxCacheKeys cap what one plugin keeps in the shared
+	// cache (paca.cache_set) at a time.  0 means "no limit".
+	MaxCacheBytes int64
+	MaxCacheKeys  int
+	// MaxStorageBytes caps what one plugin keeps through paca.storage_set.
+	// It does not cover the tables of the plugin's own schema.  0 means "no
+	// limit".
+	MaxStorageBytes int64
+	// LogLinesPerSecond caps the lines one plugin may write with paca.log.
+	// 0 means "no limit".
+	LogLinesPerSecond int
 }
 
 // DefaultResourceLimits returns conservative defaults for plugin execution.
@@ -72,6 +83,10 @@ func DefaultResourceLimits() ResourceLimits {
 		MaxMemoryPages:      1024,            // 64 MiB
 		MaxRequestBodyBytes: 1 * 1024 * 1024, // 1 MiB — keep in sync with plugin-sdk-go's mallocBuffer size
 		MaxInstances:        4,
+		MaxCacheBytes:       64 * 1024 * 1024,
+		MaxCacheKeys:        10_000,
+		MaxStorageBytes:     100 * 1024 * 1024,
+		LogLinesPerSecond:   100,
 	}
 }
 
@@ -121,6 +136,12 @@ type HostServices struct {
 	// function. May be nil, in which case password_set_token_issue always
 	// returns an error.
 	PasswordSetTokenIssuer PasswordSetTokenIssuer
+	// OutboundHosts holds the hosts an administrator approved beyond plugin
+	// manifests, and takes paca.outbound_host_request. May be nil.
+	OutboundHosts OutboundHosts
+	// SMTPPorts are the ports paca.send_email may dial. Empty means
+	// defaultSMTPPorts.
+	SMTPPorts []int
 }
 
 // SettingsReader resolves the workspace's current public branding for the
@@ -277,6 +298,10 @@ func instanceCount(p plugindom.Plugin, limits ResourceLimits) int {
 	}
 	return n
 }
+
+// compilationCache, when set, lets runtimes share compiled modules. Only the
+// tests set it: they load the same fixtures over and over.
+var compilationCache wazero.CompilationCache
 
 // Runtime manages the lifecycle of all installed plugin WASM modules.
 type Runtime struct {
@@ -440,6 +465,9 @@ func (r *Runtime) Load(ctx context.Context, p plugindom.Plugin) error {
 	rtCfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true)
 	if r.limits.MaxMemoryPages > 0 {
 		rtCfg = rtCfg.WithMemoryLimitPages(r.limits.MaxMemoryPages)
+	}
+	if compilationCache != nil {
+		rtCfg = rtCfg.WithCompilationCache(compilationCache)
 	}
 	wasmRT := wazero.NewRuntimeWithConfig(ctx, rtCfg)
 
@@ -981,11 +1009,13 @@ func (r *Runtime) LoadedNames() []string {
 func (r *Runtime) registerHostModule(ctx context.Context, rt wazero.Runtime, p plugindom.Plugin) error {
 	builder := rt.NewHostModuleBuilder("paca")
 
+	logs := newPluginLogger(r.log, p.Name, r.limits.LogLinesPerSecond)
+
 	// --- DB host functions (PLUG-BE-04) ------------------------------------
-	r.registerDBFunctions(builder, p)
+	r.registerDBFunctions(builder, p, logs)
 
 	// --- Cache host functions (Valkey/Redis-backed, TTL) --------------------
-	r.registerCacheFunctions(builder, p)
+	r.registerCacheFunctions(builder, p, logs)
 
 	// --- Core read-only functions (PLUG-BE-05) -----------------------------
 	r.registerCoreFunctions(builder, p)
@@ -995,9 +1025,10 @@ func (r *Runtime) registerHostModule(ctx context.Context, rt wazero.Runtime, p p
 
 	// --- Outbound fetch host function (PLUG-BE-08) -------------------------
 	r.registerFetchFunction(builder, p)
+	r.registerOutboundHostRequestFunction(builder, p)
 
 	// --- Event and utility functions (PLUG-BE-07) --------------------------
-	r.registerEventFunctions(builder, p)
+	r.registerEventFunctions(builder, p, logs)
 
 	// --- Workspace branding read-only function -------------------------------
 	r.registerSettingsFunction(builder, p)
@@ -1040,7 +1071,7 @@ type dbQueryResult struct {
 // existed; it never did (GHSA-g6mx-8g92-w9v5). Callers that need real
 // project scoping should use the fixed, host-written queries in
 // registerCoreFunctions instead of raw SQL.
-func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
+func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin, logs *pluginLogger) {
 	schema := schemaName(p.Name)
 
 	// paca.db_query(sqlPtr, sqlLen, paramsPtr, paramsLen, resultPtrPtr, resultLenPtr)
@@ -1191,11 +1222,14 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			key, _ := readString(m, stack[0], stack[1])
 			value, _ := readString(m, stack[2], stack[3])
-			_, err := r.services.DB.ExecContext(ctx,
-				`INSERT INTO `+schema+`.plugin_kv (key, value) VALUES ($1, $2)
-				 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, key, value)
+			stored, err := r.storageSet(ctx, schema, key, value)
 			if err != nil {
 				r.log.Error("paca.storage_set", "plugin", p.Name, "error", err)
+				stack[0] = 0
+				return
+			}
+			if !stored {
+				logs.write(ctx, slog.LevelWarn, "paca.storage_set refused: key, value or storage quota exceeded")
 				stack[0] = 0
 				return
 			}
@@ -1248,7 +1282,7 @@ func cacheKeyPrefix(pluginName string) string {
 // plugin's own Postgres schema with no expiry. Intended for recomputable
 // data (e.g. expensive query results) that can tolerate being briefly stale;
 // callers must treat a miss as "not cached" rather than "does not exist".
-func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
+func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin, logs *pluginLogger) {
 	prefix := cacheKeyPrefix(p.Name)
 
 	// paca.cache_get(keyPtr, keyLen, valuePtrPtr, valueLenPtr)
@@ -1284,7 +1318,8 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 		Export("cache_get")
 
 	// paca.cache_set(keyPtr, keyLen, valuePtr, valueLen, ttlSeconds i32) -> (ok i32)
-	// A ttlSeconds of 0 stores the value without expiry. A negative
+	// A ttlSeconds of 0, or above maxPluginCacheTTL, stores the value for
+	// maxPluginCacheTTL. A value over the plugin's quota is refused. A negative
 	// ttlSeconds is rejected (ok=0) rather than forwarded to Redis, which
 	// would otherwise reject it as an invalid expire time.
 	b.NewFunctionBuilder().
@@ -1298,8 +1333,28 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 			}
 
 			ttl := time.Duration(ttlSeconds) * time.Second
-			if err := r.services.Cache.Set(ctx, prefix+key, value, ttl); err != nil {
+			if ttl == 0 || ttl > maxPluginCacheTTL {
+				ttl = maxPluginCacheTTL
+			}
+			if len(key) > maxPluginKeyBytes || len(value) > maxPluginValueBytes {
+				if len(key) <= maxPluginKeyBytes {
+					// As with a refused quota, don't keep serving the older value.
+					if err := r.services.Cache.DeleteWithinQuota(ctx, prefix, key); err != nil {
+						r.log.Error("paca.cache_set", "plugin", p.Name, "error", err)
+					}
+				}
+				logs.write(ctx, slog.LevelWarn, "paca.cache_set refused: key or value too large")
+				stack[0] = 0
+				return
+			}
+			stored, err := r.services.Cache.SetWithinQuota(ctx, prefix, key, value, ttl, r.limits.MaxCacheKeys, r.limits.MaxCacheBytes)
+			if err != nil {
 				r.log.Error("paca.cache_set", "plugin", p.Name, "error", err)
+				stack[0] = 0
+				return
+			}
+			if !stored {
+				logs.write(ctx, slog.LevelWarn, "paca.cache_set refused: cache quota exceeded")
 				stack[0] = 0
 				return
 			}
@@ -1316,7 +1371,7 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 				stack[0] = 0
 				return
 			}
-			if err := r.services.Cache.Delete(ctx, prefix+key); err != nil {
+			if err := r.services.Cache.DeleteWithinQuota(ctx, prefix, key); err != nil {
 				r.log.Error("paca.cache_delete", "plugin", p.Name, "error", err)
 				stack[0] = 0
 				return
@@ -1489,13 +1544,15 @@ var coreSensitiveFields = map[string][]string{
 // by coreSensitiveFields as before — these tables have no sensitive value
 // column to redact, so an ordinary SELECT already returns everything.
 var alwaysBlockedWriteTables = map[string]struct{}{
-	"roles":               {},
-	"role_attachments":    {},
-	"project_members":     {},
-	"users":               {},
-	"accounts":            {},
-	"api_keys":            {},
-	"password_set_tokens": {},
+	"roles":                 {},
+	"role_attachments":      {},
+	"project_members":       {},
+	"project_groups":        {},
+	"project_group_members": {},
+	"users":                 {},
+	"accounts":              {},
+	"api_keys":              {},
+	"password_set_tokens":   {},
 	// Sign-in: a row here is a way into someone's account, or decides how
 	// accounts are signed in to (GHSA-75qh-5vr2-p56q).
 	"auth_security_settings": {},
@@ -1889,7 +1946,7 @@ func (r *Runtime) sensitiveTableColumns(callerSchema string, ref tableRef) (owne
 }
 
 // isRequestedSensitiveField reports whether caller's own manifest declares
-// wanting access to table.column, where owner is "" for a core field or the
+// wanting access to table.column, and an administrator approved it, where owner is "" for a core field or the
 // owning plugin's ID for a field declared sensitive in that plugin's own
 // SensitiveFields.
 func isRequestedSensitiveField(caller plugindom.Plugin, owner, table, col string) bool {
@@ -1904,7 +1961,7 @@ func isRequestedSensitiveField(caller plugindom.Plugin, owner, table, col string
 	}
 	for _, f := range caller.Manifest.Backend.RequestedSensitiveFields {
 		if strings.EqualFold(f, key) {
-			return true
+			return slices.Contains(caller.GrantedConfigKeys, plugindom.SensitiveFieldCapability(key))
 		}
 	}
 	return false
@@ -1999,7 +2056,7 @@ func (r *Runtime) checkWriteAllowed(caller plugindom.Plugin, sqlStr, funcName st
 			if isRequestedSensitiveField(caller, owner, ref.table, col) {
 				continue
 			}
-			return fmt.Errorf("%s: table %q has sensitive fields this plugin has not requested access to (declare requestedSensitiveFields in plugin.json)", funcName, ref.table)
+			return fmt.Errorf("%s: table %q has sensitive fields this plugin has no access to (declare requestedSensitiveFields in plugin.json and have an administrator approve them)", funcName, ref.table)
 		}
 	}
 	return nil
@@ -2254,9 +2311,10 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 			rows, err := r.services.DB.QueryContext(ctx,
 				`SELECT pm.id, u.username, ac.name AS full_name,
 				        COALESCE((SELECT string_agg(r.name, ', ' ORDER BY r.name)
-				                    FROM role_attachments ra JOIN roles r ON r.id = ra.role_id
-				                   WHERE ra.project_id = pm.project_id
-				                     AND ra.account_id = pm.account_id), '') AS role_name
+				                    FROM roles r
+				                   WHERE r.id IN (SELECT ra.role_id FROM effective_role_attachments ra
+				                                   WHERE ra.project_id = pm.project_id
+				                                     AND ra.account_id = pm.account_id)), '') AS role_name
 				 FROM project_members pm
 				 JOIN users u ON u.id = pm.account_id
 				 JOIN accounts ac ON ac.id = u.id
@@ -2492,7 +2550,7 @@ func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.
 // PLUG-BE-07: Event and utility functions
 // -------------------------------------------------------------------------
 
-func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
+func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin, logs *pluginLogger) {
 	// paca.event_emit(topicPtr, topicLen, payloadPtr, payloadLen) -> (ok i32)
 	// Refused (ok = 0) for a topic that is not the plugin's own, and for a
 	// payload naming another project than the request's — see hostscope.go.
@@ -2679,19 +2737,18 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 
 	// paca.log(level i32, msgPtr, msgLen)
 	b.NewFunctionBuilder().
-		WithGoModuleFunction(api.GoModuleFunc(func(_ context.Context, m api.Module, stack []uint64) {
-			level := int(stack[0])
-			msg, _ := readString(m, stack[1], stack[2])
-			switch level {
+		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
+			level := slog.LevelError
+			switch int(stack[0]) {
 			case 0:
-				r.log.Debug(msg, "plugin", p.Name)
+				level = slog.LevelDebug
 			case 1:
-				r.log.Info(msg, "plugin", p.Name)
+				level = slog.LevelInfo
 			case 2:
-				r.log.Warn(msg, "plugin", p.Name)
-			default:
-				r.log.Error(msg, "plugin", p.Name)
+				level = slog.LevelWarn
 			}
+			msg, _ := readString(m, stack[1], stack[2])
+			logs.write(ctx, level, msg)
 		}), []api.ValueType{api.ValueTypeI32, api.ValueTypeI64, api.ValueTypeI64}, nil).
 		Export("log")
 
@@ -2845,7 +2902,8 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 			}
 
 			// Validate the target domain against the plugin's allowlist.
-			if !isAllowedFetchDomain(ctx, req.URL, p.Manifest.Backend.AllowedOutboundDomains, r.services.FetchPrivateHosts) {
+			allowed := r.fetchAllowlist(ctx, p)
+			if !isAllowedFetchDomain(ctx, req.URL, allowed, r.services.FetchPrivateHosts) {
 				writeErr("fetch: domain not permitted by plugin manifest")
 				return
 			}
@@ -2855,7 +2913,7 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 			if httpClient == nil {
 				httpClient = &http.Client{Timeout: 30 * time.Second}
 			}
-			httpClient = withPrivateHostRedirectGuard(httpClient, p.Manifest.Backend.AllowedOutboundDomains, r.services.FetchPrivateHosts)
+			httpClient = withFetchRedirectGuard(httpClient, allowed, r.services.FetchPrivateHosts)
 
 			var bodyReader io.Reader
 			if req.Body != "" {
@@ -2870,7 +2928,7 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 
 			// The dialer is shared by all plugins; this tells it which private
 			// hosts this plugin's manifest names, so "*" never unlocks them.
-			dialCtx := netguard.WithAllowedPrivateHosts(ctx, manifestPrivateHosts(p.Manifest.Backend.AllowedOutboundDomains))
+			dialCtx := netguard.WithAllowedPrivateHosts(ctx, manifestPrivateHosts(allowed))
 			httpReq, err := http.NewRequestWithContext(dialCtx, method, req.URL, bodyReader)
 			if err != nil {
 				writeErr("fetch: build request: " + err.Error())
@@ -2885,6 +2943,10 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 
 			resp, err := httpClient.Do(httpReq)
 			if err != nil {
+				var refused *redirectRefusedError
+				if errors.As(err, &refused) {
+					err = refused
+				}
 				writeErr("fetch: " + err.Error())
 				return
 			}
@@ -3001,7 +3063,7 @@ func isAllowedFetchDomain(ctx context.Context, rawURL string, allowed []string, 
 	}
 
 	namedInManifest := manifestNamesHost(allowed, host)
-	if !namedInManifest && !manifestAllowsAnyHost(allowed) {
+	if !namedInManifest && !manifestAllowsAnyHost(allowed) && !matchesWildcard(allowed, host) {
 		return false
 	}
 	if !namedInManifest {
@@ -3065,40 +3127,6 @@ func manifestAllowsAnyHost(allowed []string) bool {
 		}
 	}
 	return false
-}
-
-// withPrivateHostRedirectGuard returns a client that applies the conditions of
-// the private host exception to redirects as well. isAllowedFetchDomain only
-// sees the first URL, so without this a public host could downgrade a listed
-// host to plain http. The dialer already refuses a listed host the manifest
-// does not name; checking it here too fails earlier, with a clearer error.
-//
-// With no private hosts configured the client is returned unchanged.
-func withPrivateHostRedirectGuard(client *http.Client, allowed []string, privateHosts *netguard.PrivateHosts) *http.Client {
-	if privateHosts.Empty() {
-		return client
-	}
-	guarded := *client
-	guarded.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		// The transport dials the IDNA form of the name, so the check must too,
-		// or "ｇｉｔｌａｂ.internal" would slip past a listed "gitlab.internal".
-		host, err := netguard.CanonicalHost(req.URL.Hostname())
-		if err != nil {
-			return fmt.Errorf("redirect to %q not permitted: %w", req.URL.Hostname(), err)
-		}
-		if privateHosts.Contains(host) && (!strings.EqualFold(req.URL.Scheme, "https") || !manifestNamesHost(allowed, host)) {
-			return fmt.Errorf("redirect to %q not permitted", host)
-		}
-		if client.CheckRedirect != nil {
-			return client.CheckRedirect(req, via)
-		}
-		// http.Client's default policy, which setting CheckRedirect replaces.
-		if len(via) >= 10 {
-			return errors.New("stopped after 10 redirects")
-		}
-		return nil
-	}
-	return &guarded
 }
 
 func normalizeFetchMethod(raw string) (string, bool) {
@@ -3253,6 +3281,31 @@ func writeErrorResult(ctx context.Context, m api.Module, err error) []uint64 {
 // -------------------------------------------------------------------------
 // Helpers
 // -------------------------------------------------------------------------
+
+// storageSet upserts one plugin_kv row, reporting false when the key, the value
+// or the plugin's storage quota refuses it. The quota counts what the plugin's
+// other rows hold, so it is checked in the same statement as the write.
+func (r *Runtime) storageSet(ctx context.Context, schema, key, value string) (bool, error) {
+	if len(key) > maxPluginKeyBytes || len(value) > maxPluginValueBytes {
+		return false, nil
+	}
+	quota := r.limits.MaxStorageBytes
+	if quota <= 0 {
+		quota = math.MaxInt64
+	}
+	res, err := r.services.DB.ExecContext(ctx,
+		`INSERT INTO `+schema+`.plugin_kv (key, value)
+		 SELECT $1::text, $2::text
+		 WHERE (SELECT COALESCE(SUM(octet_length(key) + octet_length(value) + $3::bigint), 0)
+		        FROM `+schema+`.plugin_kv WHERE key <> $1::text) <= $4::bigint
+		 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+		key, value, storageRowOverhead, quota-int64(len(key)+len(value)+storageRowOverhead))
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
 
 // schemaName converts a reverse-DNS plugin name to a valid PostgreSQL schema
 // name by replacing dots with underscores and prepending "plugin_data_".

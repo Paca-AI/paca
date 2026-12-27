@@ -21,6 +21,7 @@ import (
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/platform/messaging"
+	"github.com/Paca-AI/api/internal/platform/secret"
 	activitysvc "github.com/Paca-AI/api/internal/service/activity"
 )
 
@@ -44,6 +45,7 @@ type Service struct {
 	publisher      *messaging.Publisher
 	activity       activitysvc.Recorder
 	pluginResolver automationdom.PluginNodeResolver
+	encryptor      *secret.Encryptor
 }
 
 // New returns a Service backed by repo, taskRepo, and memberRepo.
@@ -233,6 +235,15 @@ func (s *Service) Activate(ctx context.Context, projectID, automationID uuid.UUI
 		return nil, err
 	}
 
+	if a.Status != automationdom.StatusActive {
+		for _, n := range nodes {
+			if isCronTrigger(n) {
+				if err := s.startSchedule(ctx, n); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	a.Status = automationdom.StatusActive
 	a.UpdatedAt = time.Now()
 	if err := s.repo.UpdateAutomation(ctx, a); err != nil {
@@ -243,6 +254,27 @@ func (s *Service) Activate(ctx context.Context, projectID, automationID uuid.UUI
 		"automation_id": a.ID.String(),
 	})
 	return a, nil
+}
+
+func isCronTrigger(n *automationdom.Node) bool {
+	return n.Kind == automationdom.KindTrigger && automationdom.TriggerType(n.Type) == automationdom.TriggerCron
+}
+
+// startSchedule makes now the point from which the cron scheduler looks for the
+// node's next occurrence. Without it, an occurrence that passed while the
+// automation was inactive, or before its schedule was changed, counts as missed
+// and fires on the next tick.
+func (s *Service) startSchedule(ctx context.Context, n *automationdom.Node) error {
+	return s.repo.RecordCronFire(ctx, n.AutomationID, n.ID, time.Now())
+}
+
+// sameSchedule reports whether two cron trigger configs fire at the same times.
+func sameSchedule(a, b json.RawMessage) bool {
+	var ca, cb automationdom.TriggerConfig
+	if json.Unmarshal(a, &ca) != nil || json.Unmarshal(b, &cb) != nil {
+		return false
+	}
+	return strings.TrimSpace(ca.CronExpression) == strings.TrimSpace(cb.CronExpression) && ca.Timezone == cb.Timezone
 }
 
 // Deactivate transitions an automation to inactive, stopping it from firing
@@ -278,13 +310,20 @@ func (s *Service) AddNode(ctx context.Context, projectID, automationID uuid.UUID
 		return nil, err
 	}
 
+	config := normalizeConfig(in.Config)
+	if isCallAPI(in.Kind, in.Type) {
+		if config, err = s.sealCallAPIConfig(config, nil); err != nil {
+			return nil, err
+		}
+	}
+
 	now := time.Now()
 	n := &automationdom.Node{
 		ID:           uuid.New(),
 		AutomationID: a.ID,
 		Kind:         in.Kind,
 		Type:         in.Type,
-		Config:       normalizeConfig(in.Config),
+		Config:       config,
 		PosX:         in.PosX,
 		PosY:         in.PosY,
 		CreatedAt:    now,
@@ -346,6 +385,16 @@ func (s *Service) UpdateNode(ctx context.Context, projectID, automationID, nodeI
 				return nil, err
 			}
 			if err := validateNoSelfParent(tentativeNodes, edges); err != nil {
+				return nil, err
+			}
+		}
+		if isCallAPI(n.Kind, n.Type) {
+			if newConfig, err = s.sealCallAPIConfig(newConfig, n.Config); err != nil {
+				return nil, err
+			}
+		}
+		if isCronTrigger(n) && !sameSchedule(n.Config, newConfig) {
+			if err := s.startSchedule(ctx, n); err != nil {
 				return nil, err
 			}
 		}

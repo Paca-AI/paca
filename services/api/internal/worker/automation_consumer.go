@@ -246,6 +246,12 @@ func (c *AutomationConsumer) WithJevProjectService(svc projectSettingsReader, en
 	return c
 }
 
+// WithEncryptor decrypts the header values and body of call_api nodes.
+func (c *AutomationConsumer) WithEncryptor(enc *secret.Encryptor) *AutomationConsumer {
+	c.encryptor = enc
+	return c
+}
+
 // WithHTTPClient overrides the client call_api uses to make outbound
 // requests. Defaults to an SSRF-safe client (netguard.NewSafeHTTPClient) —
 // override only for tests that need to reach a local httptest.Server
@@ -2438,7 +2444,11 @@ func (c *AutomationConsumer) applyCallAPI(ctx context.Context, cfg automationdom
 	// it's the request payload, not something that affects request
 	// routing/headers, so raw substitution there isn't a protocol-level risk.
 	reqURL := vartemplate.RenderEscaped(cfg.URL, vars, url.QueryEscape)
-	body := vartemplate.Render(cfg.Body, vars)
+	storedBody, err := c.encryptor.Open(cfg.Body)
+	if err != nil {
+		return false, nil, fmt.Errorf("call_api: decrypt body: %w", err)
+	}
+	body := vartemplate.Render(storedBody, vars)
 	var bodyReader io.Reader
 	if body != "" {
 		bodyReader = strings.NewReader(body)
@@ -2448,7 +2458,11 @@ func (c *AutomationConsumer) applyCallAPI(ctx context.Context, cfg automationdom
 		return false, nil, fmt.Errorf("call_api: build request: %w", err)
 	}
 	for k, v := range cfg.Headers {
-		req.Header.Set(k, vartemplate.RenderEscaped(v, vars, vartemplate.StripNewlines))
+		value, err := c.encryptor.Open(v)
+		if err != nil {
+			return false, nil, fmt.Errorf("call_api: decrypt header %q: %w", k, err)
+		}
+		req.Header.Set(k, vartemplate.RenderEscaped(value, vars, vartemplate.StripNewlines))
 	}
 
 	resp, err := c.httpClient.Do(req)

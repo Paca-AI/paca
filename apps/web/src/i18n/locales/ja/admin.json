@@ -346,6 +346,22 @@
 			"initiativesWrite": {
 				"label": "イニシアチブの管理",
 				"description": "イニシアチブの作成・編集・削除と作業のリンク"
+			},
+			"projectGroupsRead": {
+				"label": "プロジェクトグループの閲覧",
+				"description": "開けるプロジェクトがないグループも含め、すべてのプロジェクトグループとそのメンバーを閲覧します。グループのメンバーは、そのグループのプロジェクトにアクセスできます。"
+			},
+			"projectGroupsWrite": {
+				"label": "プロジェクトグループの管理",
+				"description": "プロジェクトグループの作成・名前の変更・削除を行います。グループのメンバーは、そのグループのプロジェクトにアクセスできるようになります。"
+			},
+			"projectGroupsManageMembers": {
+				"label": "グループメンバーの管理",
+				"description": "すべてのプロジェクトグループでメンバーを追加・削除し、自分自身を含めて任意のロールを割り当てます。メンバーはグループのプロジェクトにアクセスできるようになります。「プロジェクトグループの閲覧」と「プロジェクトグループの管理」も必要です。"
+			},
+			"projectGroupsCreateProjects": {
+				"label": "グループ内でのプロジェクトの作成",
+				"description": "任意のプロジェクトグループでプロジェクトを作成し、グループへプロジェクトを移動します。グループのメンバーは、それらのプロジェクトにアクセスできるようになります。"
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +373,8 @@
 			"settings": "設定",
 			"serviceAccounts": "サービスアカウント",
 			"git": "Git",
-			"initiatives": "イニシアチブ"
+			"initiatives": "イニシアチブ",
+			"projectGroups": "プロジェクトグループ"
 		},
 		"defaultDialog": {
 			"title": "既定のロールを設定",
@@ -383,14 +400,11 @@
 	},
 	"plugins": {
 		"title": "プラグイン設定",
-		"description": "全ユーザー向けのシステム全体のプラグインパネルの順序と表示設定を管理します。",
+		"description": "プラグインをインストールし、できることを管理します。",
 		"tabs": {
 			"marketplace": "マーケットプレイス",
-			"layout": "拡張ポイントレイアウト"
-		},
-		"marketplace": {
-			"title": "マーケットプレイス",
-			"description": "公開のpaca-pluginsカタログからプラグインをインストール・アンインストールします。"
+			"layout": "拡張ポイントレイアウト",
+			"installed": "インストール済み"
 		},
 		"layout": {
 			"title": "拡張ポイントレイアウト",

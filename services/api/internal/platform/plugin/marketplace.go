@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +53,47 @@ type MarketplacePluginArtifact struct {
 	ManifestTarGzURL   string `json:"manifest_tar_gz_url"`
 	MCPTarGzURL        string `json:"mcp_tar_gz_url,omitempty"`
 	SkillsTarGzURL     string `json:"skills_tar_gz_url,omitempty"`
+
+	// The SHA-256 of each archive, in hex. A catalog entry that gives any
+	// must give one for every archive it lists.
+	BackendTarGzSHA256    string `json:"backend_tar_gz_sha256,omitempty"`
+	FrontendTarGzSHA256   string `json:"frontend_tar_gz_sha256,omitempty"`
+	MigrationsTarGzSHA256 string `json:"migrations_tar_gz_sha256,omitempty"`
+	ManifestTarGzSHA256   string `json:"manifest_tar_gz_sha256,omitempty"`
+	MCPTarGzSHA256        string `json:"mcp_tar_gz_sha256,omitempty"`
+	SkillsTarGzSHA256     string `json:"skills_tar_gz_sha256,omitempty"`
+}
+
+var sha256Hex = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+
+// validateDigests checks the digests are SHA-256 and that they cover either
+// every archive or none, so dropping one cannot leave that archive unchecked.
+func (a MarketplacePluginArtifact) validateDigests() error {
+	listed, covered := 0, 0
+	for _, f := range []struct{ name, url, digest string }{
+		{"backend", a.BackendTarGzURL, a.BackendTarGzSHA256},
+		{"frontend", a.FrontendTarGzURL, a.FrontendTarGzSHA256},
+		{"migrations", a.MigrationsTarGzURL, a.MigrationsTarGzSHA256},
+		{"manifest", a.ManifestTarGzURL, a.ManifestTarGzSHA256},
+		{"mcp", a.MCPTarGzURL, a.MCPTarGzSHA256},
+		{"skills", a.SkillsTarGzURL, a.SkillsTarGzSHA256},
+	} {
+		if strings.TrimSpace(f.url) == "" {
+			continue
+		}
+		listed++
+		if f.digest == "" {
+			continue
+		}
+		covered++
+		if !sha256Hex.MatchString(f.digest) {
+			return fmt.Errorf("artifacts.%s_tar_gz_sha256 is not a SHA-256 in hex", f.name)
+		}
+	}
+	if covered != 0 && covered != listed {
+		return fmt.Errorf("artifacts give a SHA-256 for %d of %d archives", covered, listed)
+	}
+	return nil
 }
 
 // MarketplaceClient fetches the plugin catalog from a public URL.
@@ -105,6 +148,7 @@ func (c *MarketplaceClient) List(ctx context.Context) (*MarketplaceCatalog, erro
 		if err := validateMarketplacePlugin(ctx, catalog.Plugins[i]); err != nil {
 			return nil, fmt.Errorf("marketplace: invalid plugin entry %q: %w", catalog.Plugins[i].Name, err)
 		}
+		dropUnsafeLinks(&catalog.Plugins[i])
 	}
 
 	return &catalog, nil
@@ -163,7 +207,27 @@ func validateMarketplacePlugin(ctx context.Context, p MarketplacePlugin) error {
 			return fmt.Errorf("artifacts.skills_tar_gz_url: %w", err)
 		}
 	}
-	return nil
+	return p.Artifacts.validateDigests()
+}
+
+// dropUnsafeLinks blanks the URLs the web app hands to the browser when they are
+// not plain web addresses: the avatar is loaded as an image, so it must be
+// https, and the repository is a link. A bad one costs the entry that URL, not
+// the whole catalog.
+func dropUnsafeLinks(p *MarketplacePlugin) {
+	if !isWebURL(p.AvatarURL, "https") {
+		p.AvatarURL = ""
+	}
+	if !isWebURL(p.RepositoryURL, "https", "http") {
+		p.RepositoryURL = ""
+	}
+}
+
+// isWebURL reports whether raw is an absolute URL with one of the schemes, a
+// host and no embedded credentials.
+func isWebURL(raw string, schemes ...string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && slices.Contains(schemes, u.Scheme) && u.Hostname() != "" && u.User == nil
 }
 
 // validateMarketplaceURL validates that a URL is safe for marketplace operations.

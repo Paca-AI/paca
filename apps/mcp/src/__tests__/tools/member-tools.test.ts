@@ -152,6 +152,37 @@ describe("handleProjectMemberTool – list_project_members", () => {
 		expect(result.content[0].text).toContain("Member ID: m1");
 		expect(result.content[0].text).toContain("User ID: u1");
 	});
+
+	it("tells roles through the project group from those in the project", async () => {
+		const listed = async (over: Record<string, unknown>) => {
+			const items = [{ ...member, ...over }];
+			const result = await handleProjectMemberTool(
+				"list_project_members",
+				{ projectId: "p1" },
+				makeClient({
+					listProjectMembers: vi
+						.fn()
+						.mockResolvedValue({ items, nextCursor: null }),
+				}),
+			);
+			return result.content[0].text;
+		};
+		const group_roles = [
+			{ id: "r2", name: "Editor" },
+			{ id: "r3", name: "Viewer" },
+		];
+		expect(await listed({ roles: [], group_roles })).toContain(
+			"Roles: None\nRoles through the project group: Editor (r2), Viewer (r3)\n",
+		);
+		expect(await listed({ group_roles })).toContain(
+			"Roles: Developer (r1)\nRoles through the project group: Editor (r2)",
+		);
+		for (const none of [[], undefined]) {
+			expect(await listed({ group_roles: none })).not.toContain(
+				"project group",
+			);
+		}
+	});
 });
 
 // ---------------------------------------------------------------------------
@@ -232,6 +263,22 @@ describe("handleProjectMemberTool – update_project_member_role", () => {
 			makeClient(),
 		);
 		expect(result.content[0].text).toContain("updated successfully");
+	});
+
+	it("takes every direct role from a member who has roles through the group", async () => {
+		const client = makeClient();
+		vi.mocked(client.updateProjectMemberRole).mockResolvedValue([]);
+		const result = await handleProjectMemberTool(
+			"update_project_member_role",
+			{ projectId: "p1", memberId: "m1", roleIds: [] },
+			client,
+		);
+		expect(client.updateProjectMemberRole).toHaveBeenCalledWith("p1", "m1", {
+			role_ids: [],
+		});
+		expect(result.content[0].text).toContain(
+			"No role given in the project itself",
+		);
 	});
 });
 

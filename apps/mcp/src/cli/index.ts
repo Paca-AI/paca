@@ -117,7 +117,9 @@ export async function runCli(
 				force: values.force === true,
 				dryRun: values["dry-run"] === true,
 				client: env.PACA_CLIENT || "paca-cli",
-				server: baseURL,
+				// The server the document came from; `paca` sets it when it
+				// puts a local proxy in PACA_API_URL.
+				server: env.PACA_SERVER_URL || baseURL,
 			};
 			if (values.path) opts.path = values.path;
 			if (values.note !== undefined) opts.note = values.note;

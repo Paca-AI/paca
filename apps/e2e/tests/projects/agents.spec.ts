@@ -602,7 +602,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		await expect(continueButton).toBeEnabled();
 	});
 
-	test("Creating an ACP agent opens the bridge setup dialog with a token already generated", async ({
+	test("Creating an ACP agent opens the setup dialog with the sign-in commands and no secret", async ({
 		page,
 	}) => {
 		const agentName = `${PROJECT_PREFIX}ACP_CREATED_${RUN_ID}`;
@@ -624,21 +624,23 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		await expect(setup).toBeVisible();
 		await expect(setup.getByText(new RegExp(agentName))).toBeVisible();
 
-		await expect(setup.getByText("Install the ACP bridge")).toBeVisible();
+		await expect(setup.getByText("Install the Paca CLI")).toBeVisible();
+		await expect(setup.getByText("Sign your coding CLI in")).toBeVisible();
+		await expect(setup.getByText("paca agent auth claude-code")).toBeVisible();
+		await expect(setup.getByText("Connect this computer")).toBeVisible();
 		await expect(
-			setup.getByText("Install the skill & connect the MCP server"),
+			setup.getByText(/paca agent login \S+ --project \S+ --server /),
 		).toBeVisible();
-		await expect(setup.getByText("Run the local bridge")).toBeVisible();
+		await expect(
+			setup.getByText(/paca agent bridge \S+ --server /),
+		).toBeVisible();
 
-		// Token is generated as part of creation — it is shown immediately.
+		// The server has OAuth on, so no token or key was made for the agent.
 		await expect(
 			setup.getByText("Copy this now — it won't be shown again.", {
 				exact: true,
 			}),
-		).toBeVisible();
-		await expect(
-			setup.getByText(/paca-acp-bridge run --agent-id/),
-		).toBeVisible();
+		).not.toBeVisible();
 		await expect(setup.getByText("Not connected")).toBeVisible();
 
 		await setup.getByRole("button", { name: "Done" }).click();
@@ -646,7 +648,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		await expect(page.getByText(agentName, { exact: true })).toBeVisible();
 	});
 
-	test("The Local Bridge panel on an ACP agent's detail page walks through install, skill/MCP, and run steps", async ({
+	test("The Local Bridge panel on an ACP agent's detail page offers sign-in, and a token instead", async ({
 		page,
 		request,
 	}) => {
@@ -661,14 +663,22 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		await page.goto(`${agentsUrl(projectId)}/${agent.id}`);
 
 		await expect(page.getByText("Local Bridge", { exact: true })).toBeVisible();
-		await expect(page.getByText("Install the ACP bridge")).toBeVisible();
-		await expect(
-			page.getByText(/curl -fsSL .*install-acp-bridge\.sh/),
-		).toBeVisible();
+		await expect(page.getByText("Install the Paca CLI")).toBeVisible();
+		await expect(page.getByText(/curl -fsSL .*install-cli\.sh/)).toBeVisible();
+		await expect(page.getByText("Connect this computer")).toBeVisible();
+
+		await page
+			.getByRole("button", { name: "Use a token and API key instead" })
+			.click();
 		await expect(
 			page.getByText("Install the skill & connect the MCP server"),
 		).toBeVisible();
 		await expect(page.getByText("Run the local bridge")).toBeVisible();
+
+		await page
+			.getByRole("button", { name: "Sign in with OAuth instead" })
+			.click();
+		await expect(page.getByText("Connect this computer")).toBeVisible();
 	});
 
 	test("Generating a bridge token reveals a one-time run command", async ({
@@ -684,6 +694,9 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 
 		await signIn(page);
 		await page.goto(`${agentsUrl(projectId)}/${agent.id}`);
+		await page
+			.getByRole("button", { name: "Use a token and API key instead" })
+			.click();
 
 		await expect(
 			page.getByText("Generate a token to reveal the run command."),
@@ -695,9 +708,14 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 				exact: true,
 			}),
 		).toBeVisible();
+		// The token travels in the environment, never as a --token flag.
 		await expect(
-			page.getByText(/paca-acp-bridge run --agent-id/),
+			page.getByText(/^PACA_ACP_TOKEN=\S+ paca agent bridge --agent-id/),
 		).toBeVisible();
+		await expect(
+			page.getByText(/^\$env:PACA_ACP_TOKEN='[^']+'; paca agent bridge/),
+		).toBeVisible();
+		await expect(page.getByText(/--token/)).toHaveCount(0);
 		await expect(page.getByText("Not connected")).toBeVisible();
 	});
 
@@ -722,6 +740,9 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 
 		await signIn(page, username, RESTRICTED_PASSWORD);
 		await page.goto(`${agentsUrl(projectId)}/${agent.id}`);
+		await page
+			.getByRole("button", { name: "Use a token and API key instead" })
+			.click();
 
 		await expect(
 			page.getByRole("button", { name: "Generate token" }),

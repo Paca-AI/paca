@@ -127,11 +127,14 @@ func TestSSOOnlyMode(t *testing.T) {
 		if status >= 300 {
 			t.Fatalf("default super admin change: got %d %s", status, out.ErrorCode)
 		}
+		// The change signed every session of the account out, this one too.
+		adminClient = newLoggedInClient(t, env, "admin", password+"2")
 		status, out = doJSON(t, env, adminClient, http.MethodPatch, "/api/v1/users/me/password",
 			map[string]any{"current_password": password + "2", "new_password": password})
 		if status >= 300 {
 			t.Fatalf("default super admin change back: got %d %s", status, out.ErrorCode)
 		}
+		adminClient = newLoggedInClient(t, env, "admin", password)
 	})
 
 	t.Run("sso_sign_in_works_and_drops_an_unmeetable_password_change", func(t *testing.T) {

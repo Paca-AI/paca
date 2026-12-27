@@ -106,7 +106,8 @@ func (h *ProjectHandler) ListMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	var nextCursor *string
 	if hasMore && len(members) > 0 {
-		s := projectdom.EncodeMemberCursor(members[len(members)-1])
+		last := members[len(members)-1]
+		s := projectdom.EncodeMemberCursor(last.SortKey(), last.ID)
 		nextCursor = &s
 	}
 	presenter.OK(w, r, dto.CursorProjectMembersResponse{Items: items, PageSize: pageSize, NextCursor: nextCursor, TotalCount: total})

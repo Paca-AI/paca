@@ -1,12 +1,15 @@
 import {
 	captureScreenshot,
 	getFailedRequests,
-	setActiveState,
+	type PageStatus,
+	setCapture,
 } from "../shared/messages";
 import { PORT_COOKIE, readPacaPort, readPacaScheme } from "../shared/paca-port";
+import { isTrustedOrigin, whenOriginTrusted } from "../shared/trusted-origins";
 import type { ConsoleEntry, PageAnnotation } from "../shared/types";
 import * as api from "./api";
 import { copyToClipboard } from "./clipboard";
+import { consoleEntryFrom } from "./console-relay";
 import {
 	accessibleNameOf,
 	generateSelectors,
@@ -18,12 +21,12 @@ import { PacaOverlay } from "./ui";
 // Entry point for the isolated-world content script — declared statically
 // in manifest.json (matches: <all_urls>), so it runs on every http(s)
 // page. Stays completely dormant (no DOM changes, no network calls)
-// unless BOTH: (1) the paca_port cookie is present — cheap, synchronous,
-// checked before anything else — and (2) the port-forward resolve call
-// below actually confirms this exact host:port is a real forwarded
-// environment port the current user can see. Both checks matter: (1)
-// alone would fire on every page on the entire internet; (2) alone would
-// mean an unauthenticated request on every single page load, everywhere.
+// unless ALL of: (1) the paca_port cookie is present — cheap, synchronous,
+// checked before anything else; (2) the user has approved the Paca origin
+// that cookie points at (see shared/trusted-origins.ts for why the cookie
+// alone proves nothing); and (3) the port-forward resolve call below
+// confirms this exact host:port is a real forwarded environment port the
+// current user can see.
 
 const MAX_CONSOLE_ENTRIES = 20;
 const consoleBuffer: ConsoleEntry[] = [];
@@ -42,20 +45,9 @@ function log(...args: unknown[]): void {
 // window.postMessage — the isolated world can't see the page's own
 // console/window globals directly.
 window.addEventListener("message", (event) => {
-	if (event.source !== window) return;
-	const data = event.data as {
-		source?: string;
-		level?: string;
-		message?: string;
-		timestamp?: string;
-	};
-	if (data?.source !== "paca-console-hook") return;
 	if (consoleBuffer.length >= MAX_CONSOLE_ENTRIES) return;
-	consoleBuffer.push({
-		level: data.level ?? "error",
-		message: data.message ?? "",
-		timestamp: data.timestamp ?? new Date().toISOString(),
-	});
+	const entry = consoleEntryFrom(event);
+	if (entry) consoleBuffer.push(entry);
 });
 
 // Every comment action below (submit/resolve/reopen/reply/create-task) was
@@ -132,15 +124,23 @@ function approxRectFromBoundingBox(annotation: PageAnnotation): DOMRect {
 	);
 }
 
-async function main(): Promise<void> {
-	// Cleared up front, before either check below — the popup must never
-	// see a stale "active" left over from whatever page this tab was on
-	// before this navigation (e.g. leaving a forwarded preview for the Paca
-	// app's own tab, which has the same host-wide cookie but isn't one).
-	setActiveState(false);
+const status: PageStatus = { origin: null, trusted: false, active: false };
 
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+	if (message?.type === "PACA_GET_PAGE_STATUS") sendResponse(status);
+	return undefined;
+});
+
+// Back/forward cache restores a page without running this script again, and
+// the background worker has seen other pages in this tab since.
+window.addEventListener("pageshow", (event) => {
+	if (event.persisted) setCapture(status.active);
+});
+
+async function main(): Promise<void> {
 	const pacaPort = readPacaPort();
 	if (pacaPort === null) {
+		setCapture(false);
 		log(
 			`no ${PORT_COOKIE} cookie on this page — log into Paca at least once in this browser (it's set on every login/session refresh) so this preview page can find it.`,
 		);
@@ -149,13 +149,28 @@ async function main(): Promise<void> {
 	// This page's own hostname is the Paca app's too — the whole design
 	// rests on a forwarded preview and the Paca app sharing a hostname,
 	// differing by port and possibly scheme (see paca-port.ts's own doc
-	// comments) — so no separately-configured instance URL is needed at
-	// all; both come fresh from cookies every time, never trusted from an
-	// earlier point in time or assumed to match this page's own
-	// location.protocol (a project's dev server and the Paca app can each
+	// comments) — so no separately-typed instance URL is needed; the address
+	// comes fresh from cookies every time, never assumed to match this page's
+	// own location.protocol (a project's dev server and the Paca app can each
 	// independently be HTTP or HTTPS — nothing ties the two together).
 	const pacaScheme = readPacaScheme() ?? location.protocol.replace(":", "");
-	const baseUrl = `${pacaScheme}://${location.hostname}:${pacaPort}`;
+	const baseUrl = new URL(`${pacaScheme}://${location.hostname}:${pacaPort}`)
+		.origin;
+	status.origin = baseUrl;
+
+	if (!(await isTrustedOrigin(baseUrl))) {
+		setCapture(false);
+		log(
+			`${baseUrl} is not an approved Paca instance — if it is yours, approve it from the Paca extension's popup.`,
+		);
+		whenOriginTrusted(baseUrl, () => void activate(baseUrl));
+		return;
+	}
+	await activate(baseUrl);
+}
+
+async function activate(baseUrl: string): Promise<void> {
+	status.trusted = true;
 
 	let match: Awaited<ReturnType<typeof api.resolvePortForward>>;
 	try {
@@ -166,7 +181,8 @@ async function main(): Promise<void> {
 		// the environment isn't running yet, its port forward hasn't been
 		// assigned a host_port, the logged-in user isn't a member of the
 		// project it belongs to, or PORT_FORWARD_HOST for this deployment
-		// doesn't actually match the hostname configured (baseUrl) above.
+		// doesn't actually match the hostname in baseUrl above.
+		setCapture(false);
 		log(
 			`GET ${baseUrl}/api/v1/port-forwards/resolve?host_port=${currentHostPort()} failed — staying dormant.`,
 			err,
@@ -180,7 +196,8 @@ async function main(): Promise<void> {
 		"in project",
 		match.project_id,
 	);
-	setActiveState(true);
+	status.active = true;
+	setCapture(true);
 	const overlay = new PacaOverlay();
 
 	async function refreshAnnotations(): Promise<void> {

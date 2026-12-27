@@ -24,6 +24,8 @@ func NewOAuthMetadataHandler(publicURL string) *OAuthMetadataHandler {
 	// what the server implements is advertised: Authorization Code + PKCE S256,
 	// refresh rotation, revocation and Dynamic Client Registration.
 	authMethods := []string{"none", "client_secret_basic", "client_secret_post"}
+	// The "agent" scope is deliberately not advertised: MCP clients may ask
+	// for every listed scope, and it is only for `paca agent login`.
 	scopes := []string{"mcp", "offline_access"}
 
 	pr, _ := json.Marshal(map[string]any{

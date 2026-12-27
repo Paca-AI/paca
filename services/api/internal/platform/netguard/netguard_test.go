@@ -3,8 +3,10 @@ package netguard
 import (
 	"context"
 	"net"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestSafeDialContext_RejectsPrivateIPLiteral ensures the dial-time guard
@@ -137,5 +139,13 @@ func TestSafeDialContext_RejectsZeroNetworkAndSIIT(t *testing.T) {
 		if !strings.Contains(err.Error(), "private/internal IP") {
 			t.Fatalf("expected private/internal IP error for %s, got: %v", addr, err)
 		}
+	}
+}
+
+// Through a proxy the dial guard would only check the proxy's address.
+func TestNewPluginFetchClient_IgnoresEnvironmentProxy(t *testing.T) {
+	transport := NewPluginFetchClient(time.Second, nil).Transport.(*http.Transport)
+	if transport.Proxy != nil {
+		t.Error("plugin fetch client must connect directly")
 	}
 }

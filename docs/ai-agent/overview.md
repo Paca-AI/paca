@@ -77,7 +77,7 @@ Paca AI Agents are first-class project members, triggered by task assignment, co
 | Service | Responsibility |
 |---|---|
 | `services/api` | Owns agent configuration, triggers agent invocations, stores conversation summaries and replies, exposes control APIs. |
-| `services/agent-runner` | Executes `llm`-type agent conversations via Goose/ACP, manages Docker container lifecycle, streams events back; brokers `acp`-type dispatch to `apps/acp-bridge`. See [agent-runner-service.md](agent-runner-service.md). |
+| `services/agent-runner` | Executes `llm`-type agent conversations via Goose/ACP, manages Docker container lifecycle, streams events back; brokers `acp`-type dispatch to `paca agent bridge` (`apps/cli`). See [agent-runner-service.md](agent-runner-service.md). |
 | `services/realtime` | Delivers real-time conversation events to the web client via Socket.IO (same existing Valkey→Socket.IO fan-out). |
 | Docker host | Provides container isolation. Agent containers cannot reach other Paca service containers on the internal network by default. |
 
@@ -93,7 +93,7 @@ Every agent has an `agent_type` of `llm` (default) or `acp`, fixed at creation. 
 | LLM credential | `llm_api_key`, stored encrypted, managed by Paca | The user's own local CLI auth (e.g. `claude setup-token`, `OPENAI_API_KEY`) — Paca never sees, stores, or requests this |
 | MCP servers / skills / env vars | Configured on the agent in Paca, injected into the container at conversation start | Entirely the user's own local CLI configuration — Paca injects nothing |
 | Git / VCS access | Short-lived scoped token from a repository plugin (see [Repository Access & PR Creation](#repository-access--pr-creation)) | Whatever `git`/`gh` credentials are already configured on the user's machine |
-| Connection to Paca | N/A — the container is spawned and controlled by `services/agent-runner` directly | An authenticated WebSocket from the [`paca-acp-bridge`](../../apps/acp-bridge/README.md) daemon to `services/agent-runner`, using a per-agent bridge token generated in the Agents UI (`POST .../agents/:agentId/acp-bridge-token`) |
+| Connection to Paca | N/A — the container is spawned and controlled by `services/agent-runner` directly | An authenticated WebSocket from the [`paca agent bridge`](../../apps/cli/README.md) daemon to `services/agent-runner`, using the agent's OAuth sign-in (`paca agent login`) or a per-agent bridge token generated in the Agents UI (`POST .../agents/:agentId/acp-bridge-token`) |
 
 `acp` exists for users who already have a coding CLI configured the way they want (auth, MCP servers, skills, git access) and would rather point Paca at that setup than duplicate it in a sandboxed container. See [api-design.md](api-design.md) for the full field-level split between the two types, and the bridge's own README for its local setup and auth model.
 

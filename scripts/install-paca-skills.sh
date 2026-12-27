@@ -202,57 +202,135 @@ to_lower() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
 }
 
-# extract_host URL — the bare hostname (no scheme, userinfo, port, or path).
-# Handles bracketed IPv6 literals (e.g. "https://[::1]:8080/x" -> "[::1]").
-extract_host() {
-  local rest="${1#*://}"
-  rest="${rest#*@}"
-  rest="${rest%%/*}"
-  if [[ "${rest}" == \[* ]]; then
-    printf '%s' "${rest%%]*}]"
+# extract_origin URL — sets URL_SCHEME, URL_HOST (lowercase, no trailing dot)
+# and URL_PORT (empty for the scheme's default). Fails on anything that is not a
+# plain http(s) URL, so that the host checked here is the host curl connects to:
+# no userinfo, backslashes or percent-encoding in the authority.
+extract_origin() {
+  local url="$1" rest authority host port=""
+  [[ "${url}" == *://* && "${url}" != *\\* ]] || return 1
+  URL_SCHEME="$(to_lower "${url%%://*}")"
+  [[ "${URL_SCHEME}" == "http" || "${URL_SCHEME}" == "https" ]] || return 1
+  rest="${url#*://}"
+  authority="$(to_lower "${rest%%[/?#]*}")"
+  if [[ "${authority}" == \[*\]* ]]; then
+    host="${authority%%]*}]"
+    rest="${authority#*]}"
   else
-    printf '%s' "${rest%%:*}"
+    host="${authority%%:*}"
+    rest="${authority#"${host}"}"
+  fi
+  if [[ -n "${rest}" ]]; then
+    [[ "${rest}" =~ ^:[0-9]*$ ]] || return 1
+    port="${rest#:}"
+  fi
+  local LC_ALL=C
+  [[ "${host}" =~ ^([a-z0-9._-]+|\[[0-9a-f:.]+\])$ ]] || return 1
+  case "${URL_SCHEME}:${port}" in
+    http:80|https:443) port="" ;;
+  esac
+  URL_HOST="${host%.}"
+  URL_PORT="${port}"
+}
+
+# is_ipv4 HOST — a dotted quad in its canonical form.
+is_ipv4() {
+  local octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+  [[ "$1" =~ ^(${octet}\.){3}${octet}$ ]]
+}
+
+is_loopback_host() {
+  case "$1" in
+    localhost|\[::1\]) return 0 ;;
+    127.*) is_ipv4 "$1" ;;
+    *) return 1 ;;
+  esac
+}
+
+# is_public_host HOST — false for anything that names this machine or a private
+# network. IPv6 literals are refused outright, and so is every other spelling of
+# an IPv4 address (127.1, 2130706433, 0x7f000001).
+is_public_host() {
+  local host="$1" last="${1##*.}"
+  case "${host}" in
+    ""|\[*|localhost|*.localhost) return 1 ;;
+  esac
+  [[ "${last}" =~ ^([0-9]+|0x[0-9a-f]*)$ ]] || return 0
+  is_ipv4 "${host}" || return 1
+  case "${host}" in
+    0.*|10.*|127.*|169.254.*|192.168.*|192.0.0.*|198.18.*|198.19.*) return 1 ;;
+    172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 1 ;;
+    100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 1 ;;
+    22[4-9].*|2[3-5][0-9].*) return 1 ;;
+  esac
+  return 0
+}
+
+# plugin_url_allowed URL — the same rules apps/mcp/src/plugin-loader.ts's
+# resolveImportUrl applies to plugin URLs: a plugin manifest is admin-installed
+# but still untrusted, and what it points at here gets installed as a local
+# skill. The configured Paca instance is allowed; any other host must be a
+# public https one, or plain http between loopback addresses. This is a static
+# check: unlike the TypeScript guard it does not resolve DNS names.
+plugin_url_allowed() {
+  local url="$1" api="${PACA_API_URL%/}" scheme host port
+  # Under the configured URL, nothing after the slash can change the host.
+  [[ "${url}" == "${api}/"* ]] && return 0
+
+  extract_origin "${url}" || return 1
+  scheme="${URL_SCHEME}" host="${URL_HOST}" port="${URL_PORT}"
+  [[ "${api}" == *://* ]] || api="http://${api}"
+  # Userinfo in the operator's own URL is not part of its origin.
+  local api_rest="${api#*://}"
+  local api_authority="${api_rest%%/*}"
+  extract_origin "${api%%://*}://${api_authority##*@}" || return 1
+
+  [[ "${host}" == "${URL_HOST}" && "${port}" == "${URL_PORT}" ]] && return 0
+  if [[ "${scheme}" == "https" ]]; then
+    is_public_host "${host}"
+  else
+    is_loopback_host "${host}" && is_loopback_host "${URL_HOST}"
   fi
 }
 
-# plugin_baseurl_allowed URL API_HOST — mirrors the same-purpose SSRF guard
-# apps/mcp/src/plugin-loader.ts's resolveImportUrl already applies server-side
-# to this exact field (manifest.skills.baseUrl): a plugin manifest is
-# admin-installed but still
-# untrusted content, and what it points at here gets installed verbatim as a
-# local slash command — so an absolute baseUrl gets the same treatment here,
-# not just on the backends. https:// is rejected for loopback/private/
-# link-local hosts; http:// is allowed only for localhost/loopback or the
-# configured Paca instance's own host. This is a best-effort static check
-# (no DNS resolution, unlike the TypeScript guard it mirrors), but it stops
-# the obvious case: a plugin declaring an arbitrary external baseUrl.
-plugin_baseurl_allowed() {
-  local url="$1" api_host="$2"
-  local scheme host
-  scheme="${url%%://*}"
-  host="$(extract_host "${url}")"
-  host="$(to_lower "${host}")"
-
-  case "${scheme}" in
-    https)
-      case "${host}" in
-        localhost|127.*|10.*|169.254.*|0.0.0.0|::1|\[::1\])
-          return 1 ;;
-        172.1[6-9].*|172.2[0-9].*|172.3[01].*)
-          return 1 ;;
-        192.168.*)
-          return 1 ;;
-      esac
-      return 0
-      ;;
-    http)
-      [[ "${host}" == "localhost" || "${host}" == "127.0.0.1" || "${host}" == "::1" \
-        || "${host}" == "[::1]" || "${host}" == "${api_host}" ]]
-      ;;
-    *)
+# fetch_plugin_skill URL DEST — like fetch_optional without a key, but follows
+# redirects itself so that each hop passes plugin_url_allowed.
+fetch_plugin_skill() {
+  local url="$1" dest="$2" status next out log
+  for _ in 1 2 3 4 5 6; do
+    if ! plugin_url_allowed "${url}"; then
+      warn "Refusing to fetch '${url}': disallowed host"
       return 1
-      ;;
-  esac
+    fi
+    if command -v curl &>/dev/null; then
+      out="$(curl -gsS --max-time 30 -o "${dest}" -w '%{http_code} %{redirect_url}' "${url}")" || return 1
+      status="${out%% *}"
+      next="${out#* }"
+    else
+      log="$(mktemp)"
+      wget -S --max-redirect=0 --timeout=30 -O "${dest}" "${url}" 2>"${log}" || true
+      status="$(awk '$1 ~ /^HTTP\// { print $2; exit }' "${log}")"
+      next="$(awk 'tolower($1) == "location:" { print $2; exit }' "${log}" | tr -d '\r')"
+      rm -f "${log}"
+      if [[ "${next}" == /[!/]* ]]; then
+        out="${url#*://}"
+        next="${url%%://*}://${out%%[/?#]*}${next}"
+      fi
+    fi
+    case "${status}" in
+      2??) return 0 ;;
+      301|302|303|307|308) url="${next}" ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
+# valid_skill_name NAME — the pattern the API applies to skill names. The name
+# becomes a directory or file name under each tool's skills folder.
+valid_skill_name() {
+  local LC_ALL=C pattern='^[a-z0-9]+(-[a-z0-9]+)*$'
+  [[ "$1" =~ $pattern ]]
 }
 
 if ! command -v curl &>/dev/null && ! command -v wget &>/dev/null; then
@@ -579,7 +657,7 @@ if ! fetch_with_status "${PACA_API_URL%/}/api/v1/skills" "${skills_json}" "${PAC
   if [[ "${LAST_FETCH_STATUS}" == "401" ]]; then
     error "${PACA_API_URL}/api/v1/skills rejected the request (401 Unauthorized)."
     error "Either PACA_API_KEY is wrong, or this deployment requires authentication that wasn't provided."
-    error "Check the key (Paca → Settings → API Keys) and re-run."
+    error "Check the key (Paca → Account → API keys) and re-run."
   else
     error "Could not fetch skills from ${PACA_API_URL}/api/v1/skills (status: ${LAST_FETCH_STATUS})."
     error "Check the URL is correct and the instance is reachable, then re-run."
@@ -602,6 +680,10 @@ bundled_count=0
 while IFS= read -r skill_obj; do
   name="$(jq -r '.name' <<<"${skill_obj}")"
   [[ -z "${name}" || "${name}" == "null" ]] && continue
+  if ! valid_skill_name "${name}"; then
+    warn "Skipping a skill with an invalid name: ${name}"
+    continue
+  fi
   raw="$(mktemp)"
   # -j (join-output), not -r: -r appends its own trailing newline after the
   # value regardless of whether the string already ends in one, which used
@@ -644,23 +726,24 @@ FATAL_ERROR=""
 # only thing that can still go wrong here is the /api/v1/plugins call itself.
 info "Checking ${PACA_API_URL} for plugin-contributed skills..."
 plugins_json="$(mktemp)"
-API_HOST="$(to_lower "$(extract_host "${PACA_API_URL}")")"
 if fetch_with_status "${PACA_API_URL%/}/api/v1/plugins" "${plugins_json}" "${PACA_API_KEY}"; then
   plugin_skill_count=0
   while IFS=$'\t' read -r plugin_name base_url skill_name; do
     [[ -z "${skill_name}" ]] && continue
+    if ! valid_skill_name "${skill_name}"; then
+      warn "Plugin '${plugin_name}' declares an invalid skill name — skipping it."
+      continue
+    fi
     case "${base_url}" in
-      http://*|https://*)
-        if ! plugin_baseurl_allowed "${base_url}" "${API_HOST}"; then
-          warn "Plugin '${plugin_name}' declares skills baseUrl '${base_url}', which resolves to a disallowed host — skipping its skills"
-          continue
-        fi
-        resolved_base="${base_url}"
+      *://*) resolved_base="${base_url}" ;;
+      /*) resolved_base="${PACA_API_URL%/}${base_url}" ;;
+      *)
+        warn "Plugin '${plugin_name}' declares skills baseUrl '${base_url}', which is neither a URL nor a path — skipping its skills"
+        continue
         ;;
-      *) resolved_base="${PACA_API_URL%/}${base_url}" ;;
     esac
     skill_raw="$(mktemp)"
-    if fetch_optional "${resolved_base%/}/${skill_name}/SKILL.md" "${skill_raw}"; then
+    if fetch_plugin_skill "${resolved_base%/}/${skill_name}/SKILL.md" "${skill_raw}"; then
       install_one_skill "${skill_name}" "${skill_raw}" "plugin:${plugin_name}"
       plugin_skill_count=$((plugin_skill_count + 1))
     else
@@ -682,7 +765,7 @@ if fetch_with_status "${PACA_API_URL%/}/api/v1/plugins" "${plugins_json}" "${PAC
 elif [[ "${LAST_FETCH_STATUS}" == "401" ]]; then
   error "${PACA_API_URL}/api/v1/plugins rejected the request (401 Unauthorized)."
   error "Either PACA_API_KEY is wrong, or this deployment requires authentication that wasn't provided."
-  error "Check the key (Paca → Settings → API Keys) and re-run."
+  error "Check the key (Paca → Account → API keys) and re-run."
   FATAL_ERROR="Authentication to ${PACA_API_URL} failed (401) — plugin-contributed skills were not installed."
 else
   warn "Could not reach ${PACA_API_URL}/api/v1/plugins — skipping plugin-contributed skills."

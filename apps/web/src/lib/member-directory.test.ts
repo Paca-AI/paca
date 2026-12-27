@@ -183,17 +183,18 @@ describe("MemberDirectory", () => {
 		dir.subscribe(listener);
 		const roles = [{ id: "r1", name: "Admin" }];
 		const description = "Owns the billing service";
+		const group_roles = [{ id: "r2", name: "Viewer" }];
 		// What the API embeds in a task: no roles, description blanked.
 		const embed = (over: Partial<projectApi.ProjectMember> = {}) =>
-			member({ roles: [], description: "", ...over });
+			member({ roles: [], group_roles: [], description: "", ...over });
 
-		dir.seed([member({ roles, description })]);
+		dir.seed([member({ roles, group_roles, description })]);
 		expect(listener).toHaveBeenCalledTimes(1);
 		const full = dir.get("m1");
 
 		// Pages of tasks and pages of members keep arriving in turn.
 		dir.seedEmbedded([embed()]);
-		dir.seed([member({ roles, description })]);
+		dir.seed([member({ roles, group_roles, description })]);
 		dir.seedEmbedded([embed()]);
 		expect(listener).toHaveBeenCalledTimes(1);
 		expect(dir.get("m1")).toBe(full);
@@ -203,6 +204,7 @@ describe("MemberDirectory", () => {
 		expect(listener).toHaveBeenCalledTimes(2);
 		expect(dir.get("m1")?.full_name).toBe("Alice B");
 		expect(dir.get("m1")?.roles).toEqual(roles);
+		expect(dir.get("m1")?.group_roles).toEqual(group_roles);
 		expect(dir.get("m1")?.description).toBe(description);
 
 		// A member not known yet is taken as embedded.

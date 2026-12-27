@@ -190,6 +190,17 @@ func TestError_RoleDomainMapping(t *testing.T) {
 	}
 }
 
+// What a transaction adds to an error is not part of the message.
+func TestError_HidesTheTransactionPrefix(t *testing.T) {
+	w := httptest.NewRecorder()
+	Error(w, newTestRequest(""), fmt.Errorf("tx: %w", roledom.ErrUserNotFound))
+	var env envelope
+	_ = json.Unmarshal(w.Body.Bytes(), &env)
+	if env.Error != roledom.ErrUserNotFound.Error() {
+		t.Errorf("error = %q", env.Error)
+	}
+}
+
 func jsonHasKey(t *testing.T, body, key string) bool {
 	t.Helper()
 	var raw map[string]json.RawMessage

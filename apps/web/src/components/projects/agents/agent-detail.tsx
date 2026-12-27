@@ -98,6 +98,7 @@ import {
 	environmentQueryOptions,
 } from "@/lib/environment-api";
 import { notifyError } from "@/lib/notify";
+import { invalidateGroupAccess } from "@/lib/project-group-api";
 import { splitShellCommand } from "@/lib/shell-command";
 import { AgentGitTab } from "./AgentGitTab";
 import { AcpBridgeSetup } from "./acp-bridge-setup";
@@ -278,7 +279,7 @@ function OverviewTab({
 	const isAcp = agent.agent_type === "acp";
 	const isProviderCli = agent.agent_type === "provider_cli";
 	// Mirrors agentsvc.requiresSerialDispatch on the server exactly: an
-	// ACP-type agent (apps/acp-bridge's own session model rejects a second
+	// ACP-type agent (apps/cli's own session model rejects a second
 	// concurrent turn rather than queueing it) or any agent attached to a
 	// static environment (provider_cli always is) can never safely run more
 	// than one conversation at once, regardless of what parallelism_limit
@@ -407,6 +408,8 @@ function OverviewTab({
 		},
 		onSuccess: (updated) => {
 			invalidateAgentDirectory(projectId ?? null);
+			// Its allowed projects decide where it has access through a group.
+			if (!projectId) void invalidateGroupAccess(qc);
 			qc.setQueryData(
 				(projectId
 					? agentQueryOptions(projectId, agent.id)

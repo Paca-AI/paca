@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import * as Y from "yjs";
 import { AccessDecider, type Viewer } from "./access.ts";
-import type { checkAccess } from "./api-client.ts";
+import {
+	ApiRequestError,
+	type checkAccess,
+	type fetchDocLocked,
+} from "./api-client.ts";
 import { COLLAB_FRAGMENT, CollabHub, type CollabJoinResult } from "./collab.ts";
 import {
 	type ClusterBus,
@@ -98,6 +102,10 @@ class FakeSockets implements LocalSockets {
 		this.rooms.get(room)?.delete(id);
 	};
 	socketsIn = (room: string) => [...(this.rooms.get(room) ?? [])];
+	disconnected: string[] = [];
+	disconnect = (id: string) => {
+		this.disconnected.push(id);
+	};
 	connect(id: string) {
 		this.sockets.add(id);
 	}
@@ -117,12 +125,17 @@ function replica(
 	id: string,
 	valkey: FakeValkey,
 	bus: FakeBus,
-	opts: { rpcTimeoutMs?: number; check?: typeof checkAccess } = {},
+	opts: {
+		rpcTimeoutMs?: number;
+		check?: typeof checkAccess;
+		docLocked?: typeof fetchDocLocked;
+	} = {},
 ) {
 	const sockets = new FakeSockets();
 	const decider = new AccessDecider("http://api", {
 		check:
 			opts.check ?? (async (_url, _token, _project, q) => q.map(() => true)),
+		docLocked: opts.docLocked ?? (async () => false),
 	});
 	const cluster = new CollabCluster({
 		replicaId: id,
@@ -288,6 +301,46 @@ describe("CollabCluster", () => {
 		await a.cluster.recheck();
 		await settle();
 		expect(b.sockets.got("sb", "collab:revoked").length).toBe(1);
+	});
+
+	test("a remote member is refused a locked document, asked with its own token", async () => {
+		const asked: string[] = [];
+		const { bus, a, b } = await pair({
+			docLocked: async (_url, token) => {
+				asked.push(token);
+				return true;
+			},
+		});
+		okResult(await join(a, "sa"));
+		b.sockets.connect("sb");
+		const member = { userId: "u2", rawToken: "secret-jwt" };
+		b.sockets.viewers.set("sb", member);
+		a.decider.forgetLock(D);
+		const res = await b.cluster.join("sb", member, ref);
+		expect(res).toEqual({ ok: false, reason: "locked" });
+		expect(asked).toEqual(["secret-jwt"]);
+		expect(bus.wire.join("\n")).not.toContain("secret-jwt");
+		// The room, with the owner's own member, is gone.
+		expect(a.cluster.hub.roomCount).toBe(0);
+		expect(a.sockets.got("sa", "collab:locked")).toHaveLength(1);
+	});
+
+	test("a remote member with a rejected token is disconnected where its socket is", async () => {
+		let dead = false;
+		const { a, b } = await pair({
+			check: async (_url, _token, _project, queries) => {
+				if (dead) throw new ApiRequestError("expired", 401);
+				return queries.map(() => true);
+			},
+		});
+		okResult(await join(a, "sa"));
+		okResult(await join(b, "sb"));
+		dead = true;
+		a.decider.flush();
+		await a.cluster.recheck();
+		await settle();
+		expect(b.sockets.disconnected).toEqual(["sb"]);
+		expect(a.sockets.disconnected).toEqual([]);
 	});
 
 	test("a remote member whose access cannot be checked is not let in", async () => {

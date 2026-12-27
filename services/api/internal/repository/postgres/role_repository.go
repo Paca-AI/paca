@@ -151,11 +151,37 @@ func (r *RoleRepository) listRoles(ctx context.Context, where, countExpr, shared
 	return out, hasMore, total, err
 }
 
+// workspaceHoldersSQL counts a role's holders in the whole workspace: every
+// attachment, and everybody who holds it in a project group, once per group.
+const workspaceHoldersSQL = `((SELECT COUNT(*) FROM role_attachments ra WHERE ra.role_id = r.id)
+	+ (SELECT COUNT(*) FROM project_group_members gm WHERE gm.role_id = r.id))`
+
+// projectHoldersFrom selects who holds a role in the project given by param,
+// directly or through its group. Through the group only its members do: a deleted
+// user stays in the group, but joins no further projects.
+func projectHoldersFrom(param string) string {
+	return `FROM effective_role_attachments ra
+	WHERE ra.role_id = r.id AND ra.project_id = ` + param + `::uuid
+	  AND (ra.project_group_id IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+	       WHERE pm.project_id = ra.project_id AND pm.account_id = ra.account_id AND pm.deleted_at IS NULL))`
+}
+
+// projectHoldersSQL counts them.
+func projectHoldersSQL(param string) string {
+	return `(SELECT COUNT(DISTINCT ra.account_id) ` + projectHoldersFrom(param) + `)`
+}
+
+// holdersSQL counts a role's holders in the project given by param, or in the
+// whole workspace when that is NULL.
+func holdersSQL(param string) string {
+	return `(CASE WHEN ` + param + `::uuid IS NULL THEN ` + workspaceHoldersSQL + ` ELSE ` + projectHoldersSQL(param) + ` END)`
+}
+
 // ListPlatform implements roledom.Repository.
 func (r *RoleRepository) ListPlatform(ctx context.Context, filter roledom.RoleFilter, cursorAfter *string, limit int) ([]*roledom.Role, bool, int, error) {
 	sink := &argList{}
 	return r.listRoles(ctx, `r.project_id IS NULL`,
-		`(SELECT COUNT(*) FROM role_attachments ra WHERE ra.role_id = r.id)`,
+		workspaceHoldersSQL,
 		"", sink, filter, cursorAfter, limit)
 }
 
@@ -163,8 +189,8 @@ func (r *RoleRepository) ListPlatform(ctx context.Context, filter roledom.RoleFi
 func (r *RoleRepository) ListForProject(ctx context.Context, projectID uuid.UUID, filter roledom.RoleFilter, cursorAfter *string, limit int) ([]*roledom.Role, bool, int, error) {
 	sink := &argList{args: []any{projectID.String()}}
 	return r.listRoles(ctx, `(r.project_id = $1::uuid
-		   OR EXISTS (SELECT 1 FROM role_attachments ra WHERE ra.role_id = r.id AND ra.project_id = $1::uuid))`,
-		`(SELECT COUNT(*) FROM role_attachments ra WHERE ra.role_id = r.id AND ra.project_id = $1::uuid)`,
+		   OR EXISTS (SELECT 1 `+projectHoldersFrom("$1")+`))`,
+		projectHoldersSQL("$1"),
 		`r.project_id IS NULL`, sink, filter, cursorAfter, limit)
 }
 
@@ -172,9 +198,7 @@ func (r *RoleRepository) ListForProject(ctx context.Context, projectID uuid.UUID
 func (r *RoleRepository) FindByID(ctx context.Context, id uuid.UUID, countProject *uuid.UUID) (*roledom.Role, error) {
 	var rec roleRecord
 	err := r.db.GetContext(ctx, &rec, `
-		SELECT `+roleCols+`,
-		       (SELECT COUNT(*) FROM role_attachments ra
-		         WHERE ra.role_id = r.id AND ($2::uuid IS NULL OR ra.project_id = $2::uuid)) AS attachment_count
+		SELECT `+roleCols+`, `+holdersSQL("$2")+` AS attachment_count
 		FROM roles r WHERE r.id = $1::uuid`, id.String(), nullableUUID(countProject))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, roledom.ErrNotFound
@@ -299,8 +323,12 @@ func (r *RoleRepository) Delete(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		// role_attachments rows go with the role (ON DELETE CASCADE).
+		// role_attachments rows go with the role (ON DELETE CASCADE), a role held
+		// through a project group stays (ON DELETE RESTRICT).
 		if _, err := tx.ExecContext(ctx, `DELETE FROM roles WHERE id = $1::uuid`, id.String()); err != nil {
+			if isRoleUsedByProjectGroup(err) {
+				return roledom.ErrUsedByProjectGroup
+			}
 			return fmt.Errorf("role repo: delete: %w", err)
 		}
 		return checkWildcardHolders(ctx, tx, before)
@@ -386,9 +414,7 @@ func (r *RoleRepository) FindMember(ctx context.Context, projectID, memberID uui
 func (r *RoleRepository) ListAttached(ctx context.Context, accountID uuid.UUID, projectID *uuid.UUID) ([]*roledom.Role, error) {
 	var recs []roleRecord
 	err := r.db.SelectContext(ctx, &recs, `
-		SELECT `+roleCols+`,
-		       (SELECT COUNT(*) FROM role_attachments x
-		         WHERE x.role_id = r.id AND ($2::uuid IS NULL OR x.project_id = $2::uuid)) AS attachment_count
+		SELECT `+roleCols+`, `+holdersSQL("$2")+` AS attachment_count
 		FROM roles r
 		WHERE r.id IN (SELECT ra.role_id FROM role_attachments ra
 		                WHERE ra.account_id = $1::uuid
@@ -409,6 +435,8 @@ func (r *RoleRepository) ReplaceAttachments(ctx context.Context, in roledom.Repl
 			if err := lockKey(ctx, tx, lockWildcardHolders); err != nil {
 				return err
 			}
+		} else if err := lockMembershipTx(ctx, tx, *in.ProjectID, in.AccountID); err != nil {
+			return err
 		}
 		// The requested roles must exist and be attachable in this scope. FOR
 		// SHARE keeps them from being deleted while the attachments are written.
@@ -506,6 +534,25 @@ func (r *RoleRepository) ReplaceAttachments(ctx context.Context, in roledom.Repl
 		return nil, err
 	}
 	return changed, nil
+}
+
+// lockMembershipTx keeps the account's membership in the project as it is while
+// roles are attached to it. It is ErrMemberNotFound when the membership ended
+// since the caller looked it up: the roles would count for nothing.
+func lockMembershipTx(ctx context.Context, tx *sqlx.Tx, projectID, accountID uuid.UUID) error {
+	if err := lockProjectMembersTx(ctx, tx, projectID); err != nil {
+		return err
+	}
+	var ended bool
+	if err := tx.GetContext(ctx, &ended, `
+		SELECT COALESCE(bool_and(deleted_at IS NOT NULL), false) FROM project_members
+		WHERE project_id = $1 AND account_id = $2`, projectID, accountID); err != nil {
+		return fmt.Errorf("role repo: check member: %w", err)
+	}
+	if ended {
+		return roledom.ErrMemberNotFound
+	}
+	return nil
 }
 
 // RolePolicies implements roledom.Repository.

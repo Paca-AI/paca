@@ -3,7 +3,7 @@
 Go service that executes `llm`-type agent conversations using [Goose](https://github.com/block/goose)
 (driven over [ACP](https://agentclientprotocol.com/), the Agent Client Protocol) as the execution
 engine, and brokers `acp`-type agent conversations to a user's own local coding CLI via
-`apps/acp-bridge`. It consumes trigger events from a Valkey Stream, manages a dedicated Docker
+`apps/cli`. It consumes trigger events from a Valkey Stream, manages a dedicated Docker
 container per `llm`-type conversation, and streams conversation events back through Postgres and a
 `paca.events` Pub/Sub channel for `services/realtime`.
 
@@ -23,7 +23,7 @@ covers day-to-day orientation and local development instead.
   image), drive it over ACP, and persist/publish every `session/update` event.
 - Keep a paused chat conversation's sandbox alive between turns (`internal/chatsandbox`) instead of
   cold-starting a new container on every reply, reaped after an idle timeout.
-- Broker `acp`-type conversations to a user's locally-running `apps/acp-bridge` daemon over a
+- Broker `acp`-type conversations to a user's locally-running `apps/cli` daemon over a
   WebSocket connection (`internal/acpbridge`).
 - Never clone a repository itself — all git operations happen inside the sandbox via the agent's own
   tool calls against the Paca MCP server (`apps/mcp`).
@@ -122,7 +122,7 @@ The required ones, to get the service to actually start:
 
 See [`docs/ai-agent/agent-runner-service.md#environment-variables`](../../docs/ai-agent/agent-runner-service.md#environment-variables)
 for the full table, including optional ones (`PACA_MCP_DEV_SOURCE_DIR`,
-`PORT_POOL_START`/`PORT_POOL_SIZE`, `WORKER_CONCURRENCY`, `CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES`,
+`SANDBOX_NETWORK`, `PORT_POOL_START`/`PORT_POOL_SIZE`, `WORKER_CONCURRENCY`, `CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES`,
 `AGENT_EVENTS_STREAM_MAXLEN`,
 `HTTP_ADDR`, `LLM_MODELS_PATH`, `LOG_LEVEL`) — kept in one place so the two docs don't drift out of
 sync.

@@ -64,7 +64,7 @@ claude mcp add paca \
   -- npx -y @paca-ai/paca-mcp
 ```
 
-Replace `<your-api-key>` (from Paca → Settings → API Keys) and `<your-paca-url>` (e.g. `http://localhost:8080` or your hosted URL).
+Replace `<your-api-key>` (from Paca → Account → API keys) and `<your-paca-url>` (e.g. `http://localhost:8080` or your hosted URL).
 
 ### Project-level setup (recommended for teams)
 
@@ -279,7 +279,7 @@ Interactive setup wizard. Walks you through connecting Claude Code to your Paca 
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `PACA_API_KEY` | Yes | — | API key (Paca → Settings → API Keys) |
+| `PACA_API_KEY` | Yes | — | API key (Paca → Account → API keys) |
 | `PACA_API_URL` | No | `http://localhost:8080` | Your Paca instance URL |
 
 ## Make Paca the default for your project

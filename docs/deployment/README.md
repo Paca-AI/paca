@@ -40,9 +40,28 @@ The production compose file is intentionally self-hostable:
 
 That makes it a better open-source baseline: users can run the full platform immediately, while operators with managed infrastructure can still swap the bundled services for externally hosted equivalents by changing the connection settings.
 
+## Verifying release downloads
+
+Each release publishes `SHA256SUMS`, covering `install.sh`, `upgrade.sh`, `install-cli.sh` (also published as `install-acp-bridge.sh`), `docker-compose.yml`, `Caddyfile`, `.env.production.example` (listed as `default.env.production.example`), the `paca_*` command line archives and `paca-extension.zip`. The release workflow signs it with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) (keyless).
+
+`install.sh`, `upgrade.sh` and `install-cli.sh` check every file they download against it, and check the signature too when cosign 3 or later is installed. They stop without installing on a mismatch. A release published before this has no `SHA256SUMS`; set `PACA_SKIP_CHECKSUMS=1` to install one unverified.
+
+To check a file you downloaded yourself, including the script you are about to run:
+
+```bash
+base=https://github.com/Paca-AI/paca/releases/latest/download
+curl -fsSLO "$base/SHA256SUMS" -O "$base/SHA256SUMS.sigstore.json"
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/Paca-AI/paca/\.github/workflows/cd\.yml@refs/tags/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+Piping a script straight from `curl` into `bash` skips this check for the script itself.
+
 ## Remote MCP for Claude connectors
 
-The remote MCP server (`paca serve-http`) lets a client such as Claude connect to `https://<your-host>/mcp` and sign in through Paca. It is tracked in [#906](https://github.com/Paca-AI/paca/issues/906). `install.sh` and `upgrade.sh` turn it on by default, as they do for the other optional services (bundled database, Valkey, storage, Agent Runner), and you can turn it off with one setting. It needs a public https address, because the API refuses OAuth over plain http (except on localhost).
+The remote MCP server (`paca-mcp serve-http`) lets a client such as Claude connect to `https://<your-host>/mcp` and sign in through Paca. It is tracked in [#906](https://github.com/Paca-AI/paca/issues/906). `install.sh` and `upgrade.sh` turn it on by default, as they do for the other optional services (bundled database, Valkey, storage, Agent Runner), and you can turn it off with one setting. It needs a public https address, because the API refuses OAuth over plain http (except on localhost).
 
 `mcp-http` is a normal Compose service, switched on and off with `--scale` like `web`, `agent-runner`, `postgres` and `valkey`: the scripts pass `--scale mcp-http=0` whenever remote MCP is off. "On" means three settings in `.env`: `MCP_REMOTE=on` (the gateway routes `/mcp` to the service), `OAUTH_ENABLED=true` and an `OAUTH_HMAC_SECRET` (the API signs Claude in). The scripts set them together and record the choice as `PACA_REMOTE_MCP=yes` or `no`, next to `PACA_WEB` and `PACA_AGENT_RUNNER`, so later upgrades keep to it.
 
@@ -73,9 +92,13 @@ PACA_YES=1 PACA_REMOTE_MCP=yes bash upgrade.sh
 PACA_YES=1 PACA_REMOTE_MCP=no bash upgrade.sh
 ```
 
-Yes sets `MCP_REMOTE=on` and `OAUTH_ENABLED=true`, and generates `OAUTH_HMAC_SECRET` if `.env` has none (the secret is never printed). No sets `MCP_REMOTE=off` and `OAUTH_ENABLED=false`, scales `mcp-http` to 0 (which also stops a container an earlier run started), and keeps the secret, so turning it on again does not break connections that already exist. Delete the line yourself to rotate it. Running either again changes nothing.
+Yes sets `MCP_REMOTE=on` and `OAUTH_ENABLED=true`, and generates `OAUTH_HMAC_SECRET` if `.env` has none (the secret is never printed). No sets `MCP_REMOTE=off`, scales `mcp-http` to 0 (which also stops a container an earlier run started), and keeps the secret, so turning it on again does not break connections that already exist. Delete the line yourself to rotate it. Running either again changes nothing.
 
 Remote MCP stays off when it cannot work on the host: the public URL is plain http on a real host, an existing `OAUTH_HMAC_SECRET` is shorter than 32 bytes, or the release has no `mcp-http` service. The scripts print why and carry on. They record nothing in that case, even with `PACA_REMOTE_MCP=yes`, so the next run asks again once the cause is fixed. They never turn OAuth on in a state where the API would refuse to start.
+
+### OAuth sign-in without remote MCP
+
+OAuth is also how the [`paca` command line](../../apps/cli/README.md) and agents running on people's own computers sign in. So with remote MCP off, the scripts still set `OAUTH_ENABLED=true` (and generate the secret) wherever `PUBLIC_URL` is https or a loopback address. `PACA_OAUTH=no` turns it off and is recorded in `.env`; API keys and bridge tokens keep working. Remote MCP needs OAuth and turns it on whatever `PACA_OAUTH` says.
 
 Both scripts also pin `PACA_MCP_IMAGE` next to the other images, so the MCP image follows the version you install or upgrade to.
 
@@ -117,9 +140,31 @@ Things to know:
 - **No published port.** `mcp-http` has no `ports:` entry; only the gateway reaches it. Do not add one.
 - **Gateway switch.** `MCP_REMOTE` must be `on` or `off`. The Compose file defaults it to `off`, so an empty value is also safe there. If you run your own Caddy, any other value, including an empty one, stops it from starting.
 - **Check this first if the API will not start.** With `OAUTH_ENABLED=true`, a `PUBLIC_URL` that is plain http on a real host, or a secret shorter than 32 bytes, stops the API.
-- **Turn it off by hand.** Set `MCP_REMOTE=off` and `OAUTH_ENABLED=false` in `.env` (and `PACA_REMOTE_MCP=no`), then run `docker compose --env-file .env up -d --scale mcp-http=0`. Without `--scale`, a plain `docker compose up -d` starts the service again, as it does for every other service. The scripts do all of this for you.
-- **Helm.** The Helm gateway keeps the route off. A Helm install of this feature is not available yet.
+- **Turn it off by hand.** Set `MCP_REMOTE=off` in `.env` (and `PACA_REMOTE_MCP=no`; add `OAUTH_ENABLED=false` and `PACA_OAUTH=no` to turn OAuth off too), then run `docker compose --env-file .env up -d --scale mcp-http=0`. Without `--scale`, a plain `docker compose up -d` starts the service again, as it does for every other service. The scripts do all of this for you.
+- **Helm.** Set `mcp.enabled=true`; see [Remote MCP server](../../deploy/helm/paca/README.md#remote-mcp-server-optional) in the chart's README.
 - **Development.** `docker-compose.dev.yml` still keeps `mcp-http` behind the `remote-mcp` profile (there are no install scripts in development), so start it with `--profile remote-mcp`. It runs the build written by the `mcp` watcher, and needs `docker compose restart mcp-http` after a rebuild.
+
+### Allow clients other than Claude
+
+A client that signs in with OAuth registers itself first, and Paca only accepts redirect URIs it knows. These work without any setup:
+
+| Client | Redirect URI |
+|---|---|
+| Claude connectors | `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` |
+| Clients on your own machine, such as Claude Code | Any loopback address (`localhost`, `127.0.0.1`) |
+
+Any other hosted client is refused with `invalid_redirect_uri` ("is not on this server's allow-list") until you add its redirect URI:
+
+1. Find the exact redirect URI in the client's documentation. Gemini Apps use `https://oauth-redirect.googleusercontent.com/r/<client-id>`.
+2. Sign in to Paca with an account that has `settings:write`, and open **Admin → Settings → MCP OAuth clients**.
+3. Select **Add URI**, paste the redirect URI, and select **Save changes**. Leave the Claude entries in place if you use Claude connectors.
+4. Connect the client again. The change applies at once, with no restart.
+
+The URI must use https and match exactly, including any trailing slash. Wildcards are not accepted. Add only clients you trust: Paca sends the sign-in code to that address.
+
+Removing a URI stops new registrations only. A client that has already registered keeps working.
+
+You can also change the default list with `OAUTH_REDIRECT_URI_ALLOWLIST` (comma-separated) in `.env`, or `mcp.oauth.redirectUriAllowlist` with Helm. It replaces the built-in list, so include the two Claude URIs to keep them. After changing `.env`, run `docker compose --env-file .env up -d`; a plain `restart` does not read the new value. A list saved in the settings page takes priority over it; **Reset to server default** removes the saved list.
 
 ## Upgrading to IAM authorization (migrations 000064-000068)
 
@@ -185,6 +230,17 @@ SELECT id, name FROM projects WHERE is_public AND deleted_at IS NULL;
 ```
 
 The `is_public` field is gone from the project create/update/read API (clients that still send it are ignored). A `Deny` (for example `tasks:read`) on a project is now honoured for tasks fetched by id and their activities, links and attachments; workspace-wide `projects:read` still lists and opens projects but no longer reads their contents.
+
+## Upgrading: admin routes on one entity, and configuration warnings
+
+**Permissions.** An admin route that names one user, global agent, plugin or Git identity is now checked on that entity (`user/<id>`, `agent/<id>`, `plugin/<id>`, `git_identity/<id>`) instead of the whole collection. Roles that allow the collection (`user/*` and so on) or `*` work as before. Two things change:
+
+- A `Deny` on one of these entities now applies on the admin routes. Before, it was ignored there.
+- A role that allows only some of these entities now reaches them there. Before, it was refused.
+
+Lists, and creating or installing, are still checked on the collection, so a list still shows an entity the role denies. A user's login-security settings (`settings.security:write`) have no per-user resource.
+
+**Configuration.** The API logs a warning starting with `insecure configuration:` for each credential that is an example value published in this repository or a placeholder, for a `JWT_SECRET` shorter than 32 characters, and for `COOKIE_SECURE=false` with an https `PUBLIC_URL`. It still starts. Each message says how to fix it. For a new installation, `deploy/.env.production.example` no longer fills in any credential, so Compose stops until you set them. An existing `.env` needs no change.
 
 ## Object Storage
 

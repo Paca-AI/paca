@@ -1,3 +1,4 @@
+import { readTrustedOrigins } from "../shared/trusted-origins";
 import type { FailedRequest } from "../shared/types";
 
 // The background service worker's whole job: things only a privileged
@@ -6,21 +7,76 @@ import type { FailedRequest } from "../shared/types";
 // doc comment for the full division of responsibility. Both content
 // scripts are declared statically in manifest.json (matches: <all_urls>),
 // so unlike an earlier version of this file there's no per-host
-// registration to manage here: every page gets the script, and the
-// paca_port cookie check inside it (see content/index.ts) is what decides
-// whether it actually does anything on a given page.
+// registration to manage here: every page gets the script, and the checks
+// inside it (see content/index.ts) are what decide whether it actually does
+// anything on a given page.
 
 // --- Failed-request capture (chrome.webRequest is background-only) -------
+//
+// The listeners have to cover <all_urls>, because an instance's hostname isn't
+// known at build time, but they keep nothing unless the tab's page is on the
+// hostname of a Paca instance the user approved (a forwarded preview shares it,
+// see shared/paca-port.ts). The content script then has the last word: it stops
+// the capture on a page that turns out not to be a preview.
 
 const MAX_BUFFERED_REQUESTS_PER_TAB = 50;
-const failedRequestsByTab = new Map<number, FailedRequest[]>();
+const CAPTURE_TABS_KEY = "captureTabs";
+
+interface Capture {
+	host: string;
+	requests: FailedRequest[];
+}
+
+const captures = new Map<number, Capture>();
+let trustedHosts = new Set<string>();
+
+async function loadTrustedHosts(): Promise<void> {
+	const origins = await readTrustedOrigins();
+	trustedHosts = new Set(origins.map((o) => new URL(o).hostname));
+}
+
+// Chrome stops this worker when it is idle. Which tabs are being captured is
+// kept in session storage, so failures after a restart are still recorded.
+async function restoreCaptures(): Promise<void> {
+	const stored = (await chrome.storage.session.get(CAPTURE_TABS_KEY))[
+		CAPTURE_TABS_KEY
+	] as Record<string, string> | undefined;
+	for (const [tabId, host] of Object.entries(stored ?? {})) {
+		captures.set(Number(tabId), { host, requests: [] });
+	}
+}
+
+function saveCaptures(): void {
+	void chrome.storage.session.set({
+		[CAPTURE_TABS_KEY]: Object.fromEntries(
+			[...captures].map(([tabId, { host }]) => [tabId, host]),
+		),
+	});
+}
+
+function startCapture(tabId: number, host: string): void {
+	captures.set(tabId, { host, requests: [] });
+	saveCaptures();
+}
+
+function stopCapture(tabId: number): void {
+	if (captures.delete(tabId)) saveCaptures();
+}
+
+// Every event waits for the two loads above, and runs in the order it arrived.
+const ready = Promise.all([loadTrustedHosts(), restoreCaptures()]);
+
+function whenReady(run: () => void): void {
+	void ready.then(run);
+}
 
 function recordFailure(tabId: number, entry: FailedRequest): void {
-	if (tabId < 0) return; // not associated with a real tab (e.g. a service worker's own fetch)
-	const list = failedRequestsByTab.get(tabId) ?? [];
-	list.push(entry);
-	if (list.length > MAX_BUFFERED_REQUESTS_PER_TAB) list.shift();
-	failedRequestsByTab.set(tabId, list);
+	whenReady(() => {
+		const list = captures.get(tabId)?.requests;
+		if (!list) return;
+		list.push(entry);
+		if (list.length > MAX_BUFFERED_REQUESTS_PER_TAB) list.shift();
+	});
 }
 
 chrome.webRequest.onBeforeRequest.addListener(
@@ -28,9 +84,12 @@ chrome.webRequest.onBeforeRequest.addListener(
 		// A new top-level navigation starts a fresh page — the previous
 		// page's failures are no longer relevant to a comment made on this
 		// one.
-		if (details.type === "main_frame") {
-			failedRequestsByTab.set(details.tabId, []);
-		}
+		if (details.type !== "main_frame") return undefined;
+		whenReady(() => {
+			const host = new URL(details.url).hostname;
+			if (trustedHosts.has(host)) startCapture(details.tabId, host);
+			else stopCapture(details.tabId);
+		});
 		return undefined;
 	},
 	{ urls: ["<all_urls>"] },
@@ -61,17 +120,20 @@ chrome.webRequest.onErrorOccurred.addListener(
 	{ urls: ["<all_urls>"] },
 );
 
-// --- Per-tab "is this an activated Paca preview" state --------------------
-// Reported by the content script itself (see content/index.ts and
-// shared/messages.ts's SetActiveStateRequest) rather than derived here from
-// the paca_port cookie, since that cookie is host-wide and so also present
-// on the Paca app's own tabs — only the content script knows whether
-// resolvePortForward actually found a match on this exact page.
-const activeByTab = new Map<number, boolean>();
+// --- Cleanup ---------------------------------------------------------------
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-	failedRequestsByTab.delete(tabId);
-	activeByTab.delete(tabId);
+	whenReady(() => stopCapture(tabId));
+});
+
+chrome.storage.onChanged.addListener((_changes, area) => {
+	if (area !== "local") return;
+	whenReady(async () => {
+		await loadTrustedHosts();
+		for (const [tabId, { host }] of captures) {
+			if (!trustedHosts.has(host)) stopCapture(tabId);
+		}
+	});
 });
 
 // --- Message handling ------------------------------------------------------
@@ -100,35 +162,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 		}
 		case "PACA_GET_FAILED_REQUESTS": {
 			const tabId = sender.tab?.id;
-			sendResponse({
-				requests:
-					tabId !== undefined ? (failedRequestsByTab.get(tabId) ?? []) : [],
+			whenReady(() => {
+				sendResponse({
+					requests:
+						tabId === undefined ? [] : (captures.get(tabId)?.requests ?? []),
+				});
 			});
-			return undefined;
+			return true; // async response
 		}
-		case "PACA_SET_ACTIVE_STATE": {
+		case "PACA_SET_CAPTURE": {
 			const tabId = sender.tab?.id;
-			if (tabId !== undefined) {
-				const active = message.active === true;
-				activeByTab.set(tabId, active);
-				// The content script calls this with false almost immediately on
-				// every non-Paca page (see content/index.ts's main()), right after
-				// the cheap synchronous paca_port cookie check fails — as soon as
-				// we know that, there's no reason to go on holding this tab's
-				// buffered request URLs/statuses (onBeforeRequest/onCompleted/
-				// onErrorOccurred below have to listen on <all_urls> to have any
-				// history ready *before* a comment can be made, so this is what
-				// bounds how long a non-preview tab's data sticks around instead
-				// of just relying on tab-close).
-				if (!active) failedRequestsByTab.delete(tabId);
-			}
-			return undefined;
-		}
-		case "PACA_GET_ACTIVE_STATE": {
-			const tabId = message.tabId;
-			sendResponse({
-				active:
-					typeof tabId === "number" ? (activeByTab.get(tabId) ?? false) : false,
+			const url = sender.url;
+			if (tabId === undefined || !url) return undefined;
+			whenReady(() => {
+				if (!message.capture) stopCapture(tabId);
+				// Keeps what was already buffered while this page loaded.
+				else if (!captures.has(tabId)) {
+					startCapture(tabId, new URL(url).hostname);
+				}
 			});
 			return undefined;
 		}

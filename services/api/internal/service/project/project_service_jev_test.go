@@ -40,21 +40,19 @@ func TestUpdateJevConfig_NilFieldsLeaveValuesUnchanged(t *testing.T) {
 	}
 }
 
-func TestUpdateJevConfig_TrimsAndStoresPlaintextWithoutEncryptor(t *testing.T) {
+// GHSA-q6g7-6rw4-r4ff MED-03: without ENCRYPTION_KEY the key is refused, and
+// nothing about the config changes.
+func TestUpdateJevConfig_KeyWithoutEncryptorIsRefused(t *testing.T) {
 	repo := newFakeProjectRepo()
 	id := seedJevProject(repo)
 	svc := New(repo, nil, nil)
 
-	p, err := svc.UpdateJevConfig(context.Background(), id, strPtr("  new-key  "), strPtr(" https://new.example "), strPtr(" m2 "))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	_, err := svc.UpdateJevConfig(context.Background(), id, strPtr("new-key"), nil, nil)
+	if !errors.Is(err, secret.ErrNotConfigured) {
+		t.Fatalf("err = %v, want secret.ErrNotConfigured", err)
 	}
-	if p.JevAPIKeySecret != "new-key" || p.JevBaseURL != "https://new.example" || p.JevModel != "m2" {
-		t.Errorf("unexpected returned config: %+v", p)
-	}
-	stored := repo.projects[id]
-	if stored.JevAPIKeySecret != "new-key" || stored.JevBaseURL != "https://new.example" || stored.JevModel != "m2" {
-		t.Errorf("unexpected stored config: %+v", stored)
+	if stored := repo.projects[id].JevAPIKeySecret; stored != "old-key" {
+		t.Errorf("stored key = %q, want it unchanged", stored)
 	}
 }
 

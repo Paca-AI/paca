@@ -6,11 +6,13 @@ import { NoPermissionState } from "@/components/shared/no-permission-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProjectMember } from "@/lib/project-api";
+import type { ProjectGroup } from "@/lib/project-group-api";
 import type { Role } from "@/lib/role-api";
 import { MemberRow } from "./member-row";
 
 export function TeamMembersContent({
 	projectId,
+	group,
 	noPermission,
 	isLoading,
 	members,
@@ -36,6 +38,7 @@ export function TeamMembersContent({
 	onRemove,
 }: {
 	projectId: string;
+	group: ProjectGroup | undefined;
 	noPermission: boolean;
 	isLoading: boolean;
 	members: ProjectMember[] | undefined;
@@ -151,6 +154,7 @@ export function TeamMembersContent({
 									key={member.id}
 									member={member}
 									projectId={projectId}
+									group={group}
 									roles={roles}
 									canManage={canManageMembers}
 									canAssignRoles={canAssignRoles}

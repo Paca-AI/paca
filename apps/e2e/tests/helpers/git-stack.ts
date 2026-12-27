@@ -15,7 +15,7 @@ const COMPOSE_FILE =
 /** The stream core appends Git automation events to, and plugins' own events. */
 const TRIGGER_STREAM = "paca.plugin_trigger_events";
 
-function compose(args: string[]): string {
+export function compose(args: string[]): string {
 	return execFileSync("docker", ["compose", "-f", COMPOSE_FILE, ...args], {
 		encoding: "utf8",
 		timeout: 30_000,

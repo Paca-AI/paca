@@ -31,4 +31,6 @@ type PasswordSetTokenRepository interface {
 	// if it had not already been claimed. The bool reports whether this
 	// call won the claim; false means another redemption already used it.
 	MarkUsed(ctx context.Context, id uuid.UUID) (bool, error)
+	// InvalidateByUserID voids every unused token of the user.
+	InvalidateByUserID(ctx context.Context, userID uuid.UUID) error
 }

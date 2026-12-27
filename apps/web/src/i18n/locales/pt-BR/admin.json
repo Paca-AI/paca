@@ -346,6 +346,22 @@
 			"initiativesWrite": {
 				"label": "Gerenciar iniciativas",
 				"description": "Criar, editar e excluir iniciativas e vincular trabalho a elas"
+			},
+			"projectGroupsRead": {
+				"label": "Ver grupos de projetos",
+				"description": "Ver todos os grupos de projetos e seus membros, inclusive os grupos sem nenhum projeto que você possa abrir. Os membros de um grupo têm acesso aos projetos dele."
+			},
+			"projectGroupsWrite": {
+				"label": "Gerenciar grupos de projetos",
+				"description": "Criar, renomear e excluir grupos de projetos. Os membros de um grupo passam a ter acesso aos projetos dele."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Gerenciar membros de grupos",
+				"description": "Adicionar e remover membros de todos os grupos de projetos e dar a eles qualquer papel, inclusive a você. Os membros passam a ter acesso aos projetos do grupo. Também exige \"Ver grupos de projetos\" e \"Gerenciar grupos de projetos\"."
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Criar projetos em grupos",
+				"description": "Criar projetos em qualquer grupo de projetos e mover projetos para ele. Os membros do grupo passam a ter acesso a esses projetos."
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +373,8 @@
 			"settings": "Configurações",
 			"serviceAccounts": "Contas de serviço",
 			"git": "Git",
-			"initiatives": "Iniciativas"
+			"initiatives": "Iniciativas",
+			"projectGroups": "Grupos de projetos"
 		},
 		"defaultDialog": {
 			"title": "Definir função padrão",
@@ -383,14 +400,11 @@
 	},
 	"plugins": {
 		"title": "Configurações de Plugins",
-		"description": "Gerencie a ordenação e a visibilidade dos painéis de plugins de todo o sistema para todos os usuários.",
+		"description": "Instale plugins e gerencie o que eles podem fazer.",
 		"tabs": {
 			"marketplace": "Marketplace",
-			"layout": "Layout de Pontos de Extensão"
-		},
-		"marketplace": {
-			"title": "Marketplace",
-			"description": "Instale ou desinstale plugins do catálogo público paca-plugins."
+			"layout": "Layout de Pontos de Extensão",
+			"installed": "Instalados"
 		},
 		"layout": {
 			"title": "Layout de Pontos de Extensão",

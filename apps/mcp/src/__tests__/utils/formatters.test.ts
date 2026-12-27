@@ -177,6 +177,13 @@ describe("formatProject", () => {
 		);
 	});
 
+	it("includes the project group id, or 'None' without a group", () => {
+		expect(
+			formatProject({ ...baseProject, project_group_id: "grp-1" }),
+		).toContain("Project Group ID: grp-1");
+		expect(formatProject(baseProject)).toContain("Project Group ID: None");
+	});
+
 	it("includes created_at", () => {
 		expect(formatProject(baseProject)).toContain(
 			"Created: 2024-01-01T00:00:00Z",
