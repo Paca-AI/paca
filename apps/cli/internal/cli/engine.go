@@ -236,23 +236,15 @@ func (a *App) runOp(cmd *cobra.Command, o op, values *opValues, got []string) er
 			body[s.key] = v
 			continue
 		}
-		if saysNone(s, values) {
-			ids, _ := v.([]string)
-			key, ok := nullFilters[s.key]
-			switch {
-			case !ok:
-				return fmt.Errorf("--%s: \"none\" is not supported in this filter", s.name)
-			case len(ids) > 0 && s.key != "assignee_ids":
-				return fmt.Errorf("--%s: \"none\" does not combine with other values", s.name)
-			}
-			query.Set(key, "null")
-			if len(ids) == 0 {
-				continue
-			}
+		ids, _ := v.([]string)
+		if err := filterNone(query, s, saysNone(s, values), ids); err != nil {
+			return fmt.Errorf("--%s: %w", s.name, err)
 		}
 		switch list := v.(type) {
 		case []string:
-			query.Set(s.key, strings.Join(list, ","))
+			if len(list) > 0 {
+				query.Set(s.key, strings.Join(list, ","))
+			}
 		case json.RawMessage:
 			query.Set(s.key, string(list))
 		case nil:
@@ -313,6 +305,25 @@ var nullFilters = map[string]string{
 	"assignee_id": "assignee_id", "assignee_ids": "assignee_id",
 	"task_type_ids": "task_type_id",
 	"epic_id":       "epic_id",
+}
+
+// filterNone puts a filter's "none" in the query. The API matches either only
+// for assignees: with names next to "none" it would drop one of the two.
+func filterNone(query url.Values, s flagSpec, none bool, ids []string) error {
+	key, ok := nullFilters[s.key]
+	given := query.Get(key)
+	either := s.key == "assignee_ids"
+	switch {
+	case none && !ok:
+		return errors.New(`"none" is not supported in this filter`)
+	case none && given != "" && given != "null",
+		none && len(ids) > 0 && !either,
+		given == "null" && len(ids) > 0 && !either:
+		return errors.New(`"none" does not combine with other values`)
+	case none:
+		query.Set(key, "null")
+	}
+	return nil
 }
 
 // saysNone reports whether a flag that names something was given "none".
