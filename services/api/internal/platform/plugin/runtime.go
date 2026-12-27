@@ -296,6 +296,10 @@ func instanceCount(p plugindom.Plugin, limits ResourceLimits) int {
 	return n
 }
 
+// compilationCache, when set, lets runtimes share compiled modules. Only the
+// tests set it: they load the same fixtures over and over.
+var compilationCache wazero.CompilationCache
+
 // Runtime manages the lifecycle of all installed plugin WASM modules.
 type Runtime struct {
 	store    Store
@@ -458,6 +462,9 @@ func (r *Runtime) Load(ctx context.Context, p plugindom.Plugin) error {
 	rtCfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true)
 	if r.limits.MaxMemoryPages > 0 {
 		rtCfg = rtCfg.WithMemoryLimitPages(r.limits.MaxMemoryPages)
+	}
+	if compilationCache != nil {
+		rtCfg = rtCfg.WithCompilationCache(compilationCache)
 	}
 	wasmRT := wazero.NewRuntimeWithConfig(ctx, rtCfg)
 
