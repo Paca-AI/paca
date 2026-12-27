@@ -1,14 +1,15 @@
 import {
 	captureScreenshot,
-	discardFailedRequests,
 	getFailedRequests,
 	type PageStatus,
+	setCapture,
 } from "../shared/messages";
 import { PORT_COOKIE, readPacaPort, readPacaScheme } from "../shared/paca-port";
 import { isTrustedOrigin, whenOriginTrusted } from "../shared/trusted-origins";
 import type { ConsoleEntry, PageAnnotation } from "../shared/types";
 import * as api from "./api";
 import { copyToClipboard } from "./clipboard";
+import { consoleEntryFrom } from "./console-relay";
 import {
 	accessibleNameOf,
 	generateSelectors,
@@ -44,20 +45,9 @@ function log(...args: unknown[]): void {
 // window.postMessage — the isolated world can't see the page's own
 // console/window globals directly.
 window.addEventListener("message", (event) => {
-	if (event.source !== window) return;
-	const data = event.data as {
-		source?: string;
-		level?: string;
-		message?: string;
-		timestamp?: string;
-	};
-	if (data?.source !== "paca-console-hook") return;
 	if (consoleBuffer.length >= MAX_CONSOLE_ENTRIES) return;
-	consoleBuffer.push({
-		level: data.level ?? "error",
-		message: data.message ?? "",
-		timestamp: data.timestamp ?? new Date().toISOString(),
-	});
+	const entry = consoleEntryFrom(event);
+	if (entry) consoleBuffer.push(entry);
 });
 
 // Every comment action below (submit/resolve/reopen/reply/create-task) was
@@ -141,13 +131,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 	return undefined;
 });
 
-async function main(): Promise<void> {
-	// Cleared up front: whatever was buffered before this page loaded has no
-	// business on it.
-	discardFailedRequests();
+// Back/forward cache restores a page without running this script again, and
+// the background worker has seen other pages in this tab since.
+window.addEventListener("pageshow", (event) => {
+	if (event.persisted) setCapture(status.active);
+});
 
+async function main(): Promise<void> {
 	const pacaPort = readPacaPort();
 	if (pacaPort === null) {
+		setCapture(false);
 		log(
 			`no ${PORT_COOKIE} cookie on this page — log into Paca at least once in this browser (it's set on every login/session refresh) so this preview page can find it.`,
 		);
@@ -166,6 +159,7 @@ async function main(): Promise<void> {
 	status.origin = baseUrl;
 
 	if (!(await isTrustedOrigin(baseUrl))) {
+		setCapture(false);
 		log(
 			`${baseUrl} is not an approved Paca instance — if it is yours, approve it from the Paca extension's popup.`,
 		);
@@ -188,6 +182,7 @@ async function activate(baseUrl: string): Promise<void> {
 		// assigned a host_port, the logged-in user isn't a member of the
 		// project it belongs to, or PORT_FORWARD_HOST for this deployment
 		// doesn't actually match the hostname in baseUrl above.
+		setCapture(false);
 		log(
 			`GET ${baseUrl}/api/v1/port-forwards/resolve?host_port=${currentHostPort()} failed — staying dormant.`,
 			err,
@@ -202,6 +197,7 @@ async function activate(baseUrl: string): Promise<void> {
 		match.project_id,
 	);
 	status.active = true;
+	setCapture(true);
 	const overlay = new PacaOverlay();
 
 	async function refreshAnnotations(): Promise<void> {

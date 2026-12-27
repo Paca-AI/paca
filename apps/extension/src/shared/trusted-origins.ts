@@ -10,20 +10,20 @@
 
 const KEY = "trustedPacaOrigins";
 
-async function readOrigins(): Promise<string[]> {
+export async function readTrustedOrigins(): Promise<string[]> {
 	const stored = (await chrome.storage.local.get(KEY))[KEY];
 	return Array.isArray(stored) ? (stored as string[]) : [];
 }
 
 export async function isTrustedOrigin(origin: string): Promise<boolean> {
-	return (await readOrigins()).includes(origin);
+	return (await readTrustedOrigins()).includes(origin);
 }
 
 export async function setOriginTrusted(
 	origin: string,
 	trusted: boolean,
 ): Promise<void> {
-	const others = (await readOrigins()).filter((o) => o !== origin);
+	const others = (await readTrustedOrigins()).filter((o) => o !== origin);
 	await chrome.storage.local.set({
 		[KEY]: trusted ? [...others, origin] : others,
 	});

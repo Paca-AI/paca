@@ -41,7 +41,15 @@ export class FakeBridge {
 					: credential),
 			}),
 		);
-		await bridge.next("hello_ack");
+		// A refused hello is answered by closing the socket, not by a message.
+		let onClose: ((event: { code: number }) => void) | undefined;
+		const refused = new Promise<never>((_, reject) => {
+			onClose = (event) =>
+				reject(new Error(`bridge closed with ${event.code}`));
+			socket.addEventListener("close", onClose, { once: true });
+		});
+		await Promise.race([bridge.next("hello_ack"), refused]);
+		if (onClose) socket.removeEventListener("close", onClose);
 		// The server drops a bridge whose presence key (45 s TTL) is not
 		// refreshed; the real daemon pings every 20 s.
 		bridge.pingTimer = setInterval(

@@ -23,6 +23,17 @@ spec:
       {{- if eq .Values.agentRunner.sandbox.backend "kubernetes" }}
       serviceAccountName: {{ include "paca.fullname" . }}-agent-runner
       {{- end }}
+      {{- if ne .Values.agentRunner.sandbox.backend "kubernetes" }}
+      automountServiceAccountToken: false
+      {{- end }}
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- if eq .Values.agentRunner.sandbox.backend "kubernetes" }}
+        {{- include "paca.podSecurityContext" (dict "uid" 10001 "gid" 10001) | nindent 8 }}
+        {{- else }}
+        {{- include "paca.podSecurityContext" (dict) | nindent 8 }}
+        {{- end }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -31,6 +42,10 @@ spec:
         - name: agent-runner
           image: "{{ .Values.agentRunner.image.repository }}:{{ .Values.agentRunner.image.tag }}"
           imagePullPolicy: {{ .Values.agentRunner.image.pullPolicy }}
+          {{- if include "paca.podSecurity" . }}
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict) | nindent 12 }}
+          {{- end }}
           ports:
             - containerPort: 8080
               name: http
@@ -65,7 +80,7 @@ spec:
             - name: PACA_API_URL
               value: "http://{{ include "paca.fullname" . }}-api.{{ .Release.Namespace }}.svc:8080"
             - name: PACA_GATEWAY_URL
-              value: "http://{{ include "paca.fullname" . }}-gateway.{{ .Release.Namespace }}.svc:8080"
+              value: "http://{{ include "paca.fullname" . }}-gw-internal.{{ .Release.Namespace }}.svc:8080"
             - name: AGENT_SERVER_IMAGE
               value: "{{ .Values.agentRunner.sandbox.image.repository }}:{{ .Values.agentRunner.sandbox.image.tag }}"
             - name: SANDBOX_BACKEND

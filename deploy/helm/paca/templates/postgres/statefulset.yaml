@@ -17,6 +17,11 @@ spec:
       labels:
         {{- include "paca.componentLabels" (dict "root" . "component" "postgres") | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- include "paca.podSecurityContext" (dict) | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -24,6 +29,10 @@ spec:
       containers:
         - name: postgres
           image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          {{- if include "paca.podSecurity" . }}
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict "add" (list "CHOWN" "DAC_OVERRIDE" "FOWNER" "SETGID" "SETUID")) | nindent 12 }}
+          {{- end }}
           ports:
             - containerPort: 5432
               name: postgres

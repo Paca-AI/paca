@@ -197,9 +197,9 @@ services:
     # including each agent sandbox, which runs untrusted LLM-driven code —
     # can otherwise reach valkey:6379 and read/forge agent triggers,
     # environment commands and conversation events. The password goes in via
-    # the environment so it stays out of the command line (`ps`, and the
-    # command shown by `docker inspect`); the environment itself is still
-    # visible to anyone with Docker access. Must be URL-safe: it is embedded
+    # the environment and reaches valkey-server as config on stdin, so it
+    # stays out of command lines (`ps`, /proc, `docker inspect`); the
+    # environment itself is still visible to anyone with Docker access. Must be URL-safe: it is embedded
     # in REDIS_URL. Empty is accepted by Compose (so an external REDIS_URL
     # needs no value) but the container then refuses to start.
     environment:
@@ -209,7 +209,10 @@ services:
       - -c
       - |
         [ -n "$$VALKEY_PASSWORD" ] || { echo "VALKEY_PASSWORD is required (set it in .env)" >&2; exit 1; }
-        exec valkey-server --appendonly yes --requirepass "$$VALKEY_PASSWORD"
+        password=$$(printf '%s' "$$VALKEY_PASSWORD" | sed 's/[\\"]/\\&/g')
+        exec valkey-server - --appendonly yes <<EOF
+        requirepass "$$password"
+        EOF
     volumes:
       - valkey_data:/data
     healthcheck:
@@ -327,7 +330,13 @@ services:
       PLUGIN_FETCH_PRIVATE_HOSTS: ${PLUGIN_FETCH_PRIVATE_HOSTS:-}
       PLUGIN_FETCH_ALLOW_CGNAT: ${PLUGIN_FETCH_ALLOW_CGNAT:-false}
       PLUGIN_SMTP_ALLOWED_PORTS: ${PLUGIN_SMTP_ALLOWED_PORTS:-}
+      # Per-plugin quotas; 0 removes a limit.
+      PLUGINS_CACHE_MAX_BYTES: ${PLUGINS_CACHE_MAX_BYTES:-67108864}
+      PLUGINS_CACHE_MAX_KEYS: ${PLUGINS_CACHE_MAX_KEYS:-10000}
+      PLUGINS_STORAGE_MAX_BYTES: ${PLUGINS_STORAGE_MAX_BYTES:-104857600}
+      PLUGINS_LOG_MAX_LINES_PER_SECOND: ${PLUGINS_LOG_MAX_LINES_PER_SECOND:-100}
       JEV_PRIVATE_HOSTS: ${JEV_PRIVATE_HOSTS:-}
+      SSO_PRIVATE_HOSTS: ${SSO_PRIVATE_HOSTS:-}
       # Where the API calls into agent-runner's internal-only routes
       # (/agent-bridge/status, /agent-bridge/disconnect, /llm/models). The
       # env var keeps its historical AI_AGENT_* name (the Go

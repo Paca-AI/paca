@@ -142,21 +142,20 @@ curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/docker-compo
 curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/Caddyfile         -o caddy/Caddyfile
 ```
 
-Download the example environment file and edit it:
-
-```bash
-curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/docker-compose.yml -o docker-compose.yml
-# Or use the .env.production.example from the repo as a reference:
-# https://github.com/Paca-AI/paca/blob/master/deploy/.env.production.example
-```
-
-Create a `.env` with the required variables:
+Create a `.env` for the bundled PostgreSQL, Valkey and RustFS services.
+Replace each placeholder with a separate value. See
+[the production example](.env.production.example) for other storage providers.
 
 ```bash
 # Required: generate with 'openssl rand -hex 32'
 JWT_SECRET=<strong-random-secret>
 ADMIN_PASSWORD=<strong-password>
 POSTGRES_PASSWORD=<strong-random-password>
+VALKEY_PASSWORD=<strong-random-password>
+# For RustFS, generate the access key with 'openssl rand -hex 16'
+# and the secret key with 'openssl rand -hex 32'.
+STORAGE_ACCESS_KEY_ID=<rustfs-access-key>
+STORAGE_SECRET_ACCESS_KEY=<rustfs-secret-key>
 # Required even if you don't plan to use Agent Runner (--scale agent-runner=0) —
 # the api service itself refuses to start without this set, since it's also
 # used to authenticate the api → agent-runner internal status/control calls.
@@ -169,7 +168,15 @@ INTERNAL_API_KEY=<strong-random-secret>
 # Generate with: openssl rand -hex 32
 ENCRYPTION_KEY=<64-char-hex>
 PUBLIC_URL=http://your-domain-or-ip
+STORAGE_PUBLIC_URL=http://your-domain-or-ip/storage
 ```
+
+Open Paca at the exact `PUBLIC_URL`. With bundled RustFS, set
+`STORAGE_PUBLIC_URL` to the same scheme, host and port followed by `/storage`.
+For example, with `GATEWAY_PORT=88`, use `http://localhost:88` and
+`http://localhost:88/storage`. Opening `http://127.0.0.1:88` instead changes
+the browser origin. The page can load but the browser can block the upload
+`PUT` to the presigned URL, including when you change an avatar.
 
 Start the full stack (bundled PostgreSQL + RustFS):
 
@@ -184,6 +191,7 @@ handles certificates automatically, choosing the right kind for what you give it
 # In .env: set SITE_ADDRESS to your domain/IP, and PUBLIC_URL/COOKIE_SECURE to match.
 SITE_ADDRESS=paca.example.com
 PUBLIC_URL=https://paca.example.com
+STORAGE_PUBLIC_URL=https://paca.example.com/storage
 COOKIE_SECURE=true
 ```
 
@@ -391,6 +399,8 @@ Plugins can't reach private addresses by default. To connect one to a service on
 Plugins that send mail (the `email.send` permission) may connect only to ports 25, 465, 587 and 2525. If your mail server listens elsewhere, set `PLUGIN_SMTP_ALLOWED_PORTS` in `.env` (on Helm, `api.plugins.smtpAllowedPorts`) to the full comma-separated list you want; it replaces the default. Private addresses stay blocked.
 
 The Jev client (autofill, auto-assign, automations, and the config test) has the same guard: a project's Jev base URL can't point at a private address. If you host a Jev-compatible gateway on your LAN, VPN or inside the cluster's network, set `JEV_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames. On Helm, set `api.jev.privateHosts`. Every other private address stays blocked; only list hosts whose exposure to project admins is acceptable, since any project's Jev base URL can then name them — requests still carry the project's own API key.
+Single sign-on has the guard too: by default Paca only connects to identity providers on public addresses. **If your provider is on your LAN, VPN, this host or the Docker or cluster network, set `SSO_PRIVATE_HOSTS` in `.env` before upgrading**, or SSO sign-in stops working. See [the SSO guide](../docs/guides/sso-oidc.md#providers-on-a-private-network).
+
 ### What agent sandboxes can reach
 
 Agent sandboxes and environments run code an LLM wrote. In

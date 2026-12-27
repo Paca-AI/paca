@@ -77,6 +77,8 @@ Global: `GET /files/roots` returns `[{kind:"general"}, {kind:"project", project_
 
 Storage key: `files/<project-or-general>/<fileId>/<safeName>`.
 
+The browser uploads directly to the presigned URL. For bundled RustFS, keep uploads on the [same origin as the web app](../../deploy/README.md#manual-setup). If the object store has a separate origin, configure its CORS policy to allow `PUT` with `Content-Type` from the web origin and expose the `ETag` response header for multipart uploads.
+
 ## Preview
 
 Most types are shown by **[file-viewer](https://github.com/flyfish-dev/file-viewer)** (`@file-viewer/*`, Apache-2.0). [`preview-kind.ts`](../../apps/web/src/components/files/preview/preview-kind.ts) decides what each file gets; [`file-preview.tsx`](../../apps/web/src/components/files/file-preview.tsx) is the full-screen dialog around it.
@@ -96,7 +98,7 @@ Most types are shown by **[file-viewer](https://github.com/flyfish-dev/file-view
 - The presigned URL is fetched for the file being shown only (not the whole folder), through a `resolveUrl` the caller can supply. The file manager uses `download-url`; task attachments and description files use the task attachment API, so access follows the task and not `files:read`.
 - The viewers are loaded with `React.lazy` only when a preview opens.
 - Workers, WASM and fonts are served from our own origin, so previews work offline and under a strict CSP. `bun run assets` (part of `dev` and `build`) copies them to `public/file-viewer/`, only for the renderers we ship.
-- The object store must allow the web origin on GET (CORS), because the viewers `fetch` the presigned URL.
+- For cross-origin previews, the object store must also allow `GET` from the web origin because the viewers `fetch` the presigned URL.
 - Files over 50 MiB skip the viewer and show a download prompt.
 - Office documents are rendered client-side and are approximate for complex layouts. The fallback, if that proves insufficient, is a server-side PDF conversion (Gotenberg) behind the same URL resolver; nothing else would change.
 - file-viewer requires Safari 27 or later on desktop (18.4 on iOS), Chrome 113, Edge 111 or Firefox 114.

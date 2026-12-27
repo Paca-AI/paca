@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -340,7 +339,9 @@ func newTestService(t *testing.T, users *fakeUsers) (*Service, *fakeRepo, *fakeS
 	repo := newFakeRepo()
 	sessions := &fakeSessions{}
 	svc := New(repo, &fakeStates{m: map[string]*ssodom.AuthAttempt{}}, users, fakeCreator{users}, sessions,
-		slog.New(slog.NewTextHandler(io.Discard, nil))).WithEncryptor(testEncryptor())
+		slog.New(slog.NewTextHandler(io.Discard, nil))).WithEncryptor(testEncryptor()).
+		// The stand-in identity providers listen on loopback.
+		WithPrivateHosts(privateHosts("127.0.0.1"))
 	return svc, repo, sessions
 }
 
@@ -839,24 +840,6 @@ func TestFlexBool(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(`{"email_verified":false}`), &c); err != nil || bool(c.EmailVerified) {
 		t.Fatalf("bool false: %v %v", c.EmailVerified, err)
-	}
-}
-
-func TestBlockedProviderIP(t *testing.T) {
-	for addr, want := range map[string]bool{
-		"169.254.169.254":        true,
-		"fe80::1":                true,
-		"0.0.0.0":                true,
-		"224.0.0.1":              true,
-		"127.0.0.1":              false,
-		"10.1.2.3":               false,
-		"93.184.216.34":          false,
-		"fe80::1%eth0":           true,
-		"::ffff:169.254.169.254": true,
-	} {
-		if got := blockedProviderIP(netip.MustParseAddr(addr)); got != want {
-			t.Errorf("blockedProviderIP(%s) = %v, want %v", addr, got, want)
-		}
 	}
 }
 

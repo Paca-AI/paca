@@ -350,6 +350,18 @@ func entityRouteResource(pattern string) (string, bool) {
 		// An initiative route is authorized on the initiative, also when its
 		// path names a task to unlink (see initiativeRoutes).
 		return "", false
+	// Admin routes naming one entity. A user's login-security settings are
+	// the exception: settings.security has no per-user resource.
+	case strings.Contains(pattern, "/admin/users/{userId}") && !strings.HasSuffix(pattern, "/mfa") && !strings.HasSuffix(pattern, "/allowed-cidrs") && !strings.HasSuffix(pattern, "/roles"):
+		return resUser, true
+	case strings.Contains(pattern, "/admin/agents/{agentId}"):
+		return resGlobalAgent, true
+	case strings.Contains(pattern, "/admin/plugins/{pluginId}"):
+		return resPlugin, true
+	case strings.HasPrefix(pattern, "/api/v1/admin/plugin-extension-settings"):
+		return resPluginInBody, true
+	case strings.Contains(pattern, "/git/identities/{identityId}"):
+		return resGitIdentity, true
 	case strings.Contains(pattern, "/tasks/{taskId}"), strings.Contains(pattern, "/task-positions/{taskId}"), strings.Contains(pattern, "/tasks/by-number/"), strings.Contains(pattern, "/tasks/by-key/"):
 		return resTask, true
 	case strings.Contains(pattern, "/projects/{projectId}/agents/{agentId}"):

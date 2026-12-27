@@ -39,8 +39,9 @@ ENV PACA_VERSION=$PACA_VERSION
 
 RUN apk add --no-cache ca-certificates tzdata su-exec
 
-# Create a dedicated non-root user and group for running the API
-RUN addgroup -S app && adduser -S app -G app
+# Create a dedicated non-root user and group for running the API. The ids are
+# fixed: the Helm chart runs the API as 100:101 and existing volumes use them.
+RUN addgroup -S -g 101 app && adduser -S -u 100 app -G app
 
 WORKDIR /app
 

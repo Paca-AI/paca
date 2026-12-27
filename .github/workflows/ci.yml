@@ -29,13 +29,17 @@ jobs:
       web: ${{ steps.detect.outputs.web }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           # The merge commit and its first parent (the base branch).
           fetch-depth: 2
 
       - name: Test the CI scripts
         run: python3 scripts/tests/test_ci_scripts.py
+
+      # Here rather than in scripts-pr-ci so that any workflow change runs it.
+      - name: Check the workflows for script injection and unpinned actions
+        run: python3 scripts/tests/test_workflow_security.py
 
       - name: Detect changed areas
         id: detect

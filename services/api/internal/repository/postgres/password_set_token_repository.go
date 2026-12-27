@@ -92,3 +92,13 @@ func (r *PasswordSetTokenRepository) MarkUsed(ctx context.Context, id uuid.UUID)
 	}
 	return affected == 1, nil
 }
+
+// InvalidateByUserID marks every unused token of the user as used.
+func (r *PasswordSetTokenRepository) InvalidateByUserID(ctx context.Context, userID uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE password_set_tokens SET used_at = $1 WHERE user_id = $2 AND used_at IS NULL`,
+		time.Now().UTC(), userID.String())
+	if err != nil {
+		return fmt.Errorf("password set token repo: invalidate by user: %w", err)
+	}
+	return nil
+}

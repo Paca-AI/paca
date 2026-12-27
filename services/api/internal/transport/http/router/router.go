@@ -371,10 +371,10 @@ func New(deps Deps) http.Handler {
 				r.With(require.Global(iam.ActionUsersRead)).Get("/users", deps.User.ListUsers)
 				r.With(require.Global(iam.ActionUsersRead)).Get("/users/cursor", deps.User.ListUsersByCursor)
 				r.With(require.Global(iam.ActionUsersWrite), require.GrantDefaultRole()).Post("/users", deps.User.CreateUser)
-				r.With(require.Global(iam.ActionUsersRead)).Get("/users/{userId}", deps.User.GetUserByID)
-				r.With(require.Global(iam.ActionUsersWrite), require.ControlForEmail("userId")).Patch("/users/{userId}", deps.User.AdminUpdateUser)
-				r.With(require.Global(iam.ActionUsersWrite), require.Control("userId")).Patch("/users/{userId}/password", deps.User.ResetPassword)
-				r.With(require.Global(iam.ActionUsersDelete)).Delete("/users/{userId}", deps.User.DeleteUser)
+				r.With(require.PlatformEntity("user", "userId", resUser, iam.ActionUsersRead)).Get("/users/{userId}", deps.User.GetUserByID)
+				r.With(require.PlatformEntity("user", "userId", resUser, iam.ActionUsersWrite), require.ControlForEmail("userId")).Patch("/users/{userId}", deps.User.AdminUpdateUser)
+				r.With(require.PlatformEntity("user", "userId", resUser, iam.ActionUsersWrite), require.Control("userId")).Patch("/users/{userId}/password", deps.User.ResetPassword)
+				r.With(require.PlatformEntity("user", "userId", resUser, iam.ActionUsersDelete)).Delete("/users/{userId}", deps.User.DeleteUser)
 
 				// IAM roles and attachments (platform roles, project_id NULL).
 				// Reads and writes are gated on the role named in the URL
@@ -430,50 +430,55 @@ func New(deps Deps) http.Handler {
 				// same "invite a member" flow used for humans (POST
 				// /projects/{projectId}/members with agent_id set — see below).
 				if deps.Agent != nil {
+					// A route that names one agent is authorized on "agent/{agentId}",
+					// so a Deny on it, or a role limited to some agents, applies.
+					agentRead := require.PlatformEntity("agent", "agentId", resGlobalAgent, iam.ActionAgentsRead)
+					agentWrite := require.PlatformEntity("agent", "agentId", resGlobalAgent, iam.ActionAgentsWrite)
+
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents", deps.Agent.ListGlobalAgents)
 					r.With(require.Global(iam.ActionAgentsWrite), require.GrantDefaultRole()).Post("/agents", deps.Agent.CreateGlobalAgent)
-					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}", deps.Agent.GetGlobalAgent)
+					r.With(agentRead).Get("/agents/{agentId}", deps.Agent.GetGlobalAgent)
 					// Whoever edits an agent controls what it does, so every edit asks for
 					// control, a new name as well as a new allow-list.
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}", deps.Agent.UpdateGlobalAgent)
-					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}", deps.Agent.DeleteGlobalAgent)
+					r.With(agentWrite, require.Control("agentId")).Patch("/agents/{agentId}", deps.Agent.UpdateGlobalAgent)
+					r.With(agentWrite).Delete("/agents/{agentId}", deps.Agent.DeleteGlobalAgent)
 
 					// An agent's roles are replaced through PUT /agents/{agentId}/roles
 					// (roles:assign on top of agents:write), registered with the role routes.
 
 					// ACP local bridge
-					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/acp-bridge-token", deps.Agent.GenerateGlobalACPBridgeToken)
-					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/acp-bridge-status", deps.Agent.GetGlobalACPBridgeStatus)
-					r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/mcp-agent-key", deps.Agent.GenerateGlobalAgentMCPKey)
+					r.With(httpmw.RequireJWTAuth(), agentWrite, require.Control("agentId")).Post("/agents/{agentId}/acp-bridge-token", deps.Agent.GenerateGlobalACPBridgeToken)
+					r.With(agentRead).Get("/agents/{agentId}/acp-bridge-status", deps.Agent.GetGlobalACPBridgeStatus)
+					r.With(httpmw.RequireJWTAuth(), agentWrite, require.Control("agentId")).Post("/agents/{agentId}/mcp-agent-key", deps.Agent.GenerateGlobalAgentMCPKey)
 					// Approving `paca agent login` hands out the same access as
 					// the two credentials above, so it has the same gates.
 					if deps.OAuthConsent != nil {
-						r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Get("/agents/{agentId}/oauth-consent", deps.OAuthConsent.ShowAgent)
-						r.With(httpmw.RequireJWTAuth(), require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/oauth-consent", deps.OAuthConsent.DecideAgent)
+						r.With(httpmw.RequireJWTAuth(), agentWrite, require.Control("agentId")).Get("/agents/{agentId}/oauth-consent", deps.OAuthConsent.ShowAgent)
+						r.With(httpmw.RequireJWTAuth(), agentWrite, require.Control("agentId")).Post("/agents/{agentId}/oauth-consent", deps.OAuthConsent.DecideAgent)
 					}
 
 					// Avatar
-					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/avatar/initiate-upload", deps.Agent.InitiateGlobalAvatarUpload)
-					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/avatar/complete-upload", deps.Agent.CompleteGlobalAvatarUpload)
-					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}/avatar", deps.Agent.DeleteGlobalAvatar)
+					r.With(agentWrite).Post("/agents/{agentId}/avatar/initiate-upload", deps.Agent.InitiateGlobalAvatarUpload)
+					r.With(agentWrite).Post("/agents/{agentId}/avatar/complete-upload", deps.Agent.CompleteGlobalAvatarUpload)
+					r.With(agentWrite).Delete("/agents/{agentId}/avatar", deps.Agent.DeleteGlobalAvatar)
 
 					// MCP servers
-					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/mcp-servers", deps.Agent.ListGlobalAgentMCPServers)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/mcp-servers", deps.Agent.AddGlobalAgentMCPServer)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}/mcp-servers/{serverId}", deps.Agent.UpdateGlobalAgentMCPServer)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/agents/{agentId}/mcp-servers/{serverId}", deps.Agent.DeleteGlobalAgentMCPServer)
+					r.With(agentRead).Get("/agents/{agentId}/mcp-servers", deps.Agent.ListGlobalAgentMCPServers)
+					r.With(agentWrite, require.Control("agentId")).Post("/agents/{agentId}/mcp-servers", deps.Agent.AddGlobalAgentMCPServer)
+					r.With(agentWrite, require.Control("agentId")).Patch("/agents/{agentId}/mcp-servers/{serverId}", deps.Agent.UpdateGlobalAgentMCPServer)
+					r.With(agentWrite, require.Control("agentId")).Delete("/agents/{agentId}/mcp-servers/{serverId}", deps.Agent.DeleteGlobalAgentMCPServer)
 
 					// Skills
-					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/skills", deps.Agent.ListGlobalAgentSkills)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/skills", deps.Agent.AddGlobalAgentSkill)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}/skills/{skillId}", deps.Agent.UpdateGlobalAgentSkill)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/agents/{agentId}/skills/{skillId}", deps.Agent.DeleteGlobalAgentSkill)
+					r.With(agentRead).Get("/agents/{agentId}/skills", deps.Agent.ListGlobalAgentSkills)
+					r.With(agentWrite, require.Control("agentId")).Post("/agents/{agentId}/skills", deps.Agent.AddGlobalAgentSkill)
+					r.With(agentWrite, require.Control("agentId")).Patch("/agents/{agentId}/skills/{skillId}", deps.Agent.UpdateGlobalAgentSkill)
+					r.With(agentWrite, require.Control("agentId")).Delete("/agents/{agentId}/skills/{skillId}", deps.Agent.DeleteGlobalAgentSkill)
 
 					// Environment variables
-					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/env-vars", deps.Agent.ListGlobalAgentEnvVars)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Post("/agents/{agentId}/env-vars", deps.Agent.AddGlobalAgentEnvVar)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.UpdateGlobalAgentEnvVar)
-					r.With(require.Global(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.DeleteGlobalAgentEnvVar)
+					r.With(agentRead).Get("/agents/{agentId}/env-vars", deps.Agent.ListGlobalAgentEnvVars)
+					r.With(agentWrite, require.Control("agentId")).Post("/agents/{agentId}/env-vars", deps.Agent.AddGlobalAgentEnvVar)
+					r.With(agentWrite, require.Control("agentId")).Patch("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.UpdateGlobalAgentEnvVar)
+					r.With(agentWrite, require.Control("agentId")).Delete("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.DeleteGlobalAgentEnvVar)
 				}
 
 				// Workspace branding (logo/favicon/primary color) — a
@@ -1444,13 +1449,13 @@ func New(deps Deps) http.Handler {
 					r.With(require.Global(iam.ActionPluginsRead)).Get("/marketplace", deps.Plugin.ListMarketplacePlugins)
 					r.With(require.Global(iam.ActionPluginsWrite)).Post("/marketplace/install", deps.Plugin.InstallMarketplacePlugin)
 					r.With(require.Global(iam.ActionPluginsWrite)).Post("/", deps.Plugin.InstallPlugin)
-					r.With(require.Global(iam.ActionPluginsWrite)).Patch("/{pluginId}", deps.Plugin.UpdatePlugin)
-					r.With(require.Global(iam.ActionPluginsWrite)).Post("/{pluginId}/upgrade", deps.Plugin.UpgradeMarketplacePlugin)
-					r.With(require.Global(iam.ActionPluginsWrite)).Delete("/{pluginId}", deps.Plugin.DeletePlugin)
+					r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Patch("/{pluginId}", deps.Plugin.UpdatePlugin)
+					r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Post("/{pluginId}/upgrade", deps.Plugin.UpgradeMarketplacePlugin)
+					r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Delete("/{pluginId}", deps.Plugin.DeletePlugin)
 					if deps.PluginOutboundHost != nil {
 						r.With(require.Global(iam.ActionPluginsRead)).Get("/outbound-hosts", deps.PluginOutboundHost.List)
-						r.With(require.Global(iam.ActionPluginsWrite)).Put("/{pluginId}/outbound-hosts/{host}", deps.PluginOutboundHost.Approve)
-						r.With(require.Global(iam.ActionPluginsWrite)).Delete("/{pluginId}/outbound-hosts/{host}", deps.PluginOutboundHost.Delete)
+						r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Put("/{pluginId}/outbound-hosts/{host}", deps.PluginOutboundHost.Approve)
+						r.With(require.PlatformEntity("plugin", "pluginId", resPlugin, iam.ActionPluginsWrite)).Delete("/{pluginId}/outbound-hosts/{host}", deps.PluginOutboundHost.Delete)
 					}
 				})
 
@@ -1458,7 +1463,7 @@ func New(deps Deps) http.Handler {
 				r.Route("/admin/plugin-extension-settings", func(r chi.Router) {
 					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
 					r.Use(httpmw.RequireFreshPassword())
-					r.Use(require.Global(iam.ActionPluginsWrite))
+					r.Use(require.PluginInBody(iam.ActionPluginsWrite))
 					r.Patch("/", deps.Plugin.UpdateExtensionSetting)
 				})
 			}
@@ -1470,7 +1475,9 @@ func New(deps Deps) http.Handler {
 			// token (X-Webhook-Token header) checked inline by the handler
 			// rather than router-level session/API-key middleware.
 			if deps.Automation != nil {
-				r.Post("/webhooks/automations/{nodeId}", deps.Automation.ReceiveWebhook)
+				// Per client IP, in its own budget: high enough for a CI
+				// system sending bursts from one address.
+				r.With(authLimit(60*deps.AuthRateLimit)).Post("/webhooks/automations/{nodeId}", deps.Automation.ReceiveWebhook)
 			}
 
 			// Git platform webhooks — public for the same reason: the caller
@@ -1495,7 +1502,7 @@ func New(deps Deps) http.Handler {
 					r.With(manage).Get("/git/identities", deps.Git.ListIdentities)
 					r.With(manage).Post("/git/identities/setup", deps.Git.BeginSetup)
 					r.With(manage).Post("/git/identities/setup/complete", deps.Git.CompleteSetup)
-					r.With(manage).Delete("/git/identities/{identityId}", deps.Git.DeleteIdentity)
+					r.With(require.PlatformEntity("git_identity", "identityId", resGitIdentity, iam.ActionGitIdentitiesManage)).Delete("/git/identities/{identityId}", deps.Git.DeleteIdentity)
 				})
 			}
 		})
