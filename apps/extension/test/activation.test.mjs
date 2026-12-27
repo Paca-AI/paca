@@ -122,6 +122,8 @@ const hasOverlay = (page) =>
 async function open(url) {
 	const page = await context.newPage();
 	await page.goto(url);
+	// A request still failing when the reload starts would be counted twice.
+	await page.waitForLoadState("networkidle");
 	// The cookie is planted by the page itself, so the content script (which
 	// runs at document_start) only sees it from the second load on.
 	await page.reload();
