@@ -378,8 +378,8 @@ func (h *UserHandler) ChangeMyPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Revoke the current session so old tokens cannot be reused after the
-	// password change. The client must re-authenticate with the new password.
+	// The service has signed the account out everywhere; this also ends the
+	// current session on its own. The client must re-authenticate.
 	if h.authSvc != nil {
 		if err := h.authSvc.Logout(r.Context(), middleware.ClaimsFrom(r).FamilyID); err != nil {
 			presenter.Error(w, r, err)

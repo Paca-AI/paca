@@ -129,7 +129,7 @@ agent.
 config of the old bridge.
 
 - With an agent sign-in, each connect exchanges the token for a bridge ticket
-  (`POST /api/v1/agents/me/bridge-ticket`) that lasts 60 seconds, signed like
+  (`POST /api/v1/agents/me/bridge-ticket`) that opens one connection within 60 seconds, signed like
   the terminal tickets, which `agent-runner` verifies.
 - `agent-runner` checks every 30 seconds that a connected bridge's sign-in or
   token still stands, so revoking it takes effect even if the API's disconnect

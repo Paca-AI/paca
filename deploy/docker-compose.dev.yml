@@ -165,6 +165,8 @@ services:
       AI_AGENT_INTERNAL_KEY: dev-internal-key-change-in-production
       # Public base URL used by plugins to generate callback/webhook URLs.
       PUBLIC_URL: ${PUBLIC_HOST:-http://localhost}
+      # SSO identity providers on a private address (see docs/guides/sso-oidc.md).
+      SSO_PRIVATE_HOSTS: ${SSO_PRIVATE_HOSTS:-}
       # OAuth sign-in: remote MCP (Claude connectors, #906), the paca CLI and
       # agents. Off unless OAUTH_ENABLED=true (install.sh and upgrade.sh set it).
       # OAUTH_HMAC_SECRET has no default on purpose: generate one per install

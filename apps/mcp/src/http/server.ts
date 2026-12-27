@@ -5,6 +5,7 @@ import {
 	type Server,
 	type ServerResponse,
 } from "node:http";
+import { BlockList, isIP } from "node:net";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { authHeader } from "../api/auth-header.js";
@@ -422,17 +423,37 @@ async function verifyKey(
 	}
 }
 
+// Where a reverse proxy in front of this server connects from: the same host or
+// a private network. BlockList matches IPv4-mapped IPv6 against the IPv4 rules.
+const proxyPeers = new BlockList();
+proxyPeers.addSubnet("127.0.0.0", 8);
+proxyPeers.addSubnet("10.0.0.0", 8);
+proxyPeers.addSubnet("172.16.0.0", 12);
+proxyPeers.addSubnet("192.168.0.0", 16);
+proxyPeers.addSubnet("100.64.0.0", 10);
+proxyPeers.addSubnet("169.254.0.0", 16);
+proxyPeers.addAddress("::1", "ipv6");
+proxyPeers.addSubnet("fc00::", 7, "ipv6");
+proxyPeers.addSubnet("fe80::", 10, "ipv6");
+
 /**
  * The address the gateway saw. Caddy sets X-Forwarded-For, replacing what an
- * untrusted client sent, so its last entry is the one to believe.
+ * untrusted client sent, so its last entry is the one to believe. A peer with a
+ * public address is a client connecting directly, which could write anything
+ * there, so its header is ignored.
  */
-function clientAddress(req: IncomingMessage): string {
+export function clientAddress(req: IncomingMessage): string {
+	const peer = req.socket.remoteAddress ?? "";
+	const family = isIP(peer);
+	if (!family || !proxyPeers.check(peer, family === 6 ? "ipv6" : "ipv4")) {
+		return peer;
+	}
 	const header = req.headers["x-forwarded-for"];
 	const forwarded = (Array.isArray(header) ? header.join(",") : header)
 		?.split(",")
 		.pop()
 		?.trim();
-	return forwarded || req.socket.remoteAddress || "";
+	return forwarded || peer;
 }
 
 async function readJson(req: IncomingMessage): Promise<unknown> {

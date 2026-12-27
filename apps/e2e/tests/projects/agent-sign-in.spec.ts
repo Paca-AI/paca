@@ -194,6 +194,10 @@ test.describe("Signing a computer in as an agent", () => {
 			const { ticket } = (await res.json()).data;
 			bridge = await FakeBridge.connect(agent.id, { ticket });
 			await expect.poll(() => bridgeConnected(request, agent)).toBe(true);
+			// The ticket is spent: it opens no second connection.
+			await expect(FakeBridge.connect(agent.id, { ticket })).rejects.toThrow(
+				/closed.*4401/,
+			);
 
 			await page.goto(`${BASE_URL}/account/security`);
 			await expect(page.getByText(`as agent ${agent.name}`)).toBeVisible();

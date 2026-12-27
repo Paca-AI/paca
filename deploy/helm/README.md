@@ -387,6 +387,34 @@ forward still applies here (same UI, same button, for cross-backend
 consistency), but on `kubernetes` it completes instantly with zero
 downtime rather than actually restarting anything.
 
+## Pod security
+
+The chart's own workloads run with `allowPrivilegeEscalation: false`, all
+capabilities dropped unless listed, and the `RuntimeDefault` seccomp profile.
+
+| Workload | User | Added capabilities |
+|---|---|---|
+| api | 100:101 | none |
+| gateway | 100:101 (reads the plugin files the api writes) | `NET_BIND_SERVICE` |
+| web | 10001 | `NET_BIND_SERVICE` |
+| realtime, mcp | 1000 | none |
+| agent-runner | 10001; the image's root with `sandbox.backend: docker`, for the socket | none |
+| postgres, valkey | start as root, then the image's entrypoint drops to its own user | `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID` |
+| api `plugins-permissions` init container (`plugins.store: local`) | root | `CHOWN`, `DAC_OVERRIDE`, `FOWNER` |
+
+Only agent-runner with the `kubernetes` backend gets a ServiceAccount token.
+These settings do not apply to sandbox and environment Pods, which run as root
+by design (Docker-enabled ones also need a privileged sidecar).
+
+Upgrading needs no manual step: the api init container and the postgres and
+valkey entrypoints fix the ownership of existing volumes. The gateway sets the
+`net.ipv4.ip_unprivileged_port_start` sysctl, which Kubernetes counts as safe
+since 1.22.
+
+If a cluster rejects the fixed user ids or the sysctl, or a replacement image
+cannot run this way, set `podSecurity.enabled: false`. ServiceAccount tokens
+stay unmounted.
+
 ## Verifying before you install
 
 ```bash

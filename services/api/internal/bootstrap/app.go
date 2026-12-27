@@ -103,6 +103,9 @@ type App struct {
 // New builds all dependencies and returns a ready-to-run App.
 func New(cfg *config.Config) (*App, error) {
 	log := logger.New(cfg.Env)
+	for _, warning := range cfg.Warnings() {
+		log.Warn("insecure configuration: " + warning)
+	}
 
 	// --- Platform -----------------------------------------------------------
 	db, err := database.Open(database.Config{
@@ -211,6 +214,7 @@ func New(cfg *config.Config) (*App, error) {
 	// So signing a device out also ends the access token it already holds.
 	tokenManager.WithRevocationCheck(refreshStore.IsFamilyRevoked)
 	userService := usersvc.New(userRepo, permissionStore).
+		WithSessionRevoker(authService).
 		WithPasswordSetTokenRepo(passwordSetTokenRepo).
 		WithEventPublishing(publisher).
 		WithGrantsNotifier(iamNotifier)
@@ -314,6 +318,19 @@ func New(cfg *config.Config) (*App, error) {
 	ssoService := ssosvc.New(pgRepo.NewSSORepository(db), redisRepo.NewSSOStateStore(redisClient, 10*time.Minute),
 		userRepo, userService, authService, log).WithEncryptor(encryptor).WithIPCheck(mfaService).
 		WithPasswordPolicy(mfaService)
+	ssoPrivateHosts, rejectedSSOHosts := ssosvc.NewPrivateHosts(cfg.SSO.PrivateHosts)
+	for _, entry := range rejectedSSOHosts {
+		log.Warn("SSO_PRIVATE_HOSTS: ignoring entry, only exact ASCII hostnames and IP addresses are accepted", "entry", entry)
+	}
+	if !ssoPrivateHosts.Empty() {
+		log.Warn("SSO may reach private network addresses for these hosts", "hosts", ssoPrivateHosts.Names())
+	}
+	ssoService.WithPrivateHosts(ssoPrivateHosts)
+	go func() {
+		warnCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		ssoService.WarnUnreachableProviders(warnCtx)
+	}()
 	// SSO-only mode: turning it on needs an enabled provider, and password
 	// set/reset/change is refused to the accounts it keeps off passwords.
 	mfaService.WithSSOProviders(ssoService)
@@ -544,6 +561,10 @@ func New(cfg *config.Config) (*App, error) {
 		MaxMemoryPages:      cfg.Plugins.Limits.MaxMemoryPages,
 		MaxRequestBodyBytes: cfg.Plugins.Limits.MaxRequestBodyBytes,
 		MaxInstances:        cfg.Plugins.Limits.MaxInstances,
+		MaxCacheBytes:       cfg.Plugins.Limits.MaxCacheBytes,
+		MaxCacheKeys:        cfg.Plugins.Limits.MaxCacheKeys,
+		MaxStorageBytes:     cfg.Plugins.Limits.MaxStorageBytes,
+		LogLinesPerSecond:   cfg.Plugins.Limits.LogLinesPerSecond,
 	}, log)
 	marketplaceClient := pluginrt.NewMarketplaceClient(cfg.Plugins.MarketplaceCatalogURL, cfg.Plugins.MarketplaceTimeout)
 	installerHTTPClient := &http.Client{Timeout: cfg.Plugins.MarketplaceTimeout}

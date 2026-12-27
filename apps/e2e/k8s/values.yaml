@@ -38,6 +38,9 @@ gateway:
 api:
   cookieSecure: false
   authRateLimitPerMinute: 0
+  # The mock OpenID Connect provider (mock-oidc.yaml) is on the cluster network.
+  sso:
+    privateHosts: mock-oidc
   image:
     repository: paca-api
     tag: k8s-e2e

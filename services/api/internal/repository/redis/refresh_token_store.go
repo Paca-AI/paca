@@ -4,7 +4,10 @@ package redis
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -12,6 +15,7 @@ import (
 const (
 	refreshUsedPrefix   = "refresh:used:"
 	refreshFamilyPrefix = "refresh:family:"
+	refreshUserPrefix   = "refresh:user:"
 )
 
 // RefreshTokenStore manages refresh-token rotation state in Redis.
@@ -67,15 +71,46 @@ func (s *RefreshTokenStore) RevokeFamily(ctx context.Context, familyID string, t
 	return nil
 }
 
-// IsFamilyRevoked returns true when the family has been revoked.
-func (s *RefreshTokenStore) IsFamilyRevoked(ctx context.Context, familyID string) (bool, error) {
-	key := refreshFamilyPrefix + familyID + ":revoked"
-	err := s.client.Get(ctx, key).Err()
-	if err == redis.Nil {
-		return false, nil
+// RevokeUser revokes every session the user started up to now, including ones
+// the session registry does not know about. Sessions started afterwards are
+// unaffected. ttl must cover the longest-lived token of an existing session.
+func (s *RefreshTokenStore) RevokeUser(ctx context.Context, userID string, ttl time.Duration) error {
+	if err := s.client.Set(ctx, userCutoffKey(userID), time.Now().UnixMilli(), ttl).Err(); err != nil {
+		return fmt.Errorf("refresh store: revoke user %q: %w", userID, err)
 	}
+	return nil
+}
+
+// IsFamilyRevoked returns true when the family has been revoked, on its own or
+// with all the user's sessions (RevokeUser).
+func (s *RefreshTokenStore) IsFamilyRevoked(ctx context.Context, userID, familyID string) (bool, error) {
+	vals, err := s.client.MGet(ctx, refreshFamilyPrefix+familyID+":revoked", userCutoffKey(userID)).Result()
 	if err != nil {
 		return false, fmt.Errorf("refresh store: check family %q: %w", familyID, err)
 	}
-	return true, nil
+	if vals[0] != nil {
+		return true, nil
+	}
+	raw, ok := vals[1].(string)
+	if !ok {
+		return false, nil
+	}
+	cutoff, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return false, fmt.Errorf("refresh store: check family %q: bad user cutoff: %w", familyID, err)
+	}
+	return familyStartedAt(familyID) <= cutoff, nil
+}
+
+func userCutoffKey(userID string) string { return refreshUserPrefix + userID + ":revoked_before" }
+
+// familyStartedAt reads the sign-in time, in Unix milliseconds, from a UUIDv7
+// family id. Any other id predates UUIDv7 family ids, so it counts as oldest.
+func familyStartedAt(familyID string) int64 {
+	id, err := uuid.Parse(familyID)
+	if err != nil || id.Version() != 7 {
+		return 0
+	}
+	sec, nsec := id.Time().UnixTime()
+	return time.Unix(sec, nsec).UnixMilli()
 }

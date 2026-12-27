@@ -492,8 +492,8 @@ describe("handleTaskTool – create_task", () => {
 				importance: 3,
 				storyPoints: 5,
 				tags: ["bug"],
-				startDate: "2024-01-01",
-				dueDate: "2024-01-15",
+				startDate: "2024-01-01T00:00:00Z",
+				dueDate: "2024-01-15T00:00:00Z",
 				customFields: { severity: "critical", effort: 3 },
 			},
 			client,
@@ -510,10 +510,19 @@ describe("handleTaskTool – create_task", () => {
 			importance: 3,
 			story_points: 5,
 			tags: ["bug"],
-			start_date: "2024-01-01",
-			due_date: "2024-01-15",
+			start_date: "2024-01-01T00:00:00Z",
+			due_date: "2024-01-15T00:00:00Z",
 			custom_fields: { severity: "critical", effort: 3 },
 		});
+	});
+
+	it("advertises RFC 3339 timestamps (not ISO 8601) for startDate and dueDate", () => {
+		const createTask = getTaskTools().find((t) => t.name === "create_task");
+		const props = createTask?.inputSchema.properties as any;
+		expect(props.startDate.description).toMatch(/RFC 3339/);
+		expect(props.dueDate.description).toMatch(/RFC 3339/);
+		expect(props.startDate.description).not.toMatch(/ISO 8601/);
+		expect(props.dueDate.description).not.toMatch(/ISO 8601/);
 	});
 
 	it("includes 'created successfully' in response", async () => {
