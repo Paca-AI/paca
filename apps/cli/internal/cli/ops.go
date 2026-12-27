@@ -151,12 +151,12 @@ var ops = []op{
 	{cmd: "task comment edit", route: "PATCH /projects/{project}/tasks/{task}/activities/comments/{comment}", short: "Change a comment", flags: "body=content:md!"},
 	{cmd: "task comment delete", route: "DELETE /projects/{project}/tasks/{task}/activities/comments/{comment}", short: "Delete a comment"},
 
-	{cmd: "task link list", route: "GET /projects/{project}/tasks/{task}/links", short: "Links of a task", cols: "display_link_type:LINK,linked_task.task_number:NUMBER,linked_task.title:TITLE,id:ID"},
+	{cmd: "task link list", route: "GET /projects/{project}/tasks/{task}/links", short: "Links of a task", flags: cursorFlags, cols: "display_link_type:LINK,linked_task.task_number:NUMBER,linked_task.title:TITLE,id:ID"},
 	{cmd: "task link add", route: "POST /projects/{project}/tasks/{task}/links", short: "Link a task to another", flags: "to=target_task_id:task!,type=link_type!"},
 	{cmd: "task link remove", route: "DELETE /projects/{project}/tasks/{task}/links/{link}", short: "Remove a link"},
-	{cmd: "task link all", route: "GET /projects/{project}/task-links", short: "Every link of one type between the project's tasks", flags: "?type=link_type!"},
+	{cmd: "task link all", route: "GET /projects/{project}/task-links", short: "Every link of one type between the project's tasks", flags: "?type=link_type!," + cursorFlags},
 
-	{cmd: "task attachment list", route: "GET /projects/{project}/tasks/{task}/attachments", short: "Files attached to a task", cols: "file.file_name:NAME,file.file_size:SIZE,file.content_type:TYPE,id:ID"},
+	{cmd: "task attachment list", route: "GET /projects/{project}/tasks/{task}/attachments", short: "Files attached to a task", flags: cursorFlags, cols: "file.file_name:NAME,file.file_size:SIZE,file.content_type:TYPE,id:ID"},
 	{cmd: "task attachment view", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}", short: "Show an attachment"},
 	{cmd: "task attachment url", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}/download-url", short: "A download link"},
 	{cmd: "task attachment read", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}/content", short: "Print an attachment"},
@@ -218,7 +218,7 @@ var ops = []op{
 	{cmd: "member permissions", route: "GET /projects/{project}/members/me/permissions", short: "Your permissions in the project"},
 	{cmd: "member check", route: "POST /projects/{project}/members/me/permissions/check", short: "Check whether you may do something", flags: "checks:j!"},
 
-	{cmd: "role list", route: "GET /projects/{project}/roles", short: "List project roles", cols: "name:NAME,description:DESCRIPTION,id:ID"},
+	{cmd: "role list", route: "GET /projects/{project}/roles", short: "List project roles", flags: cursorFlags, cols: "name:NAME,description:DESCRIPTION,id:ID"},
 	{cmd: "role view", route: "GET /projects/{project}/roles/{role}", short: "Show a role"},
 	{cmd: "role create", route: "POST /projects/{project}/roles", short: "Create a role", flags: roleBody},
 	{cmd: "role edit", route: "PUT /projects/{project}/roles/{role}", short: "Change a role", flags: "name,description,policy:j",
@@ -263,7 +263,7 @@ var ops = []op{
 	{cmd: "doc folder create", route: "POST /projects/{project}/docs/folders", short: "Create a folder", flags: "name!,parent=parent_id"},
 	{cmd: "doc folder edit", route: "PATCH /projects/{project}/docs/folders/{folder}", short: "Rename or move a folder", flags: "name,parent=parent_id,position:i"},
 	{cmd: "doc folder delete", route: "DELETE /projects/{project}/docs/folders/{folder}", short: "Delete a folder"},
-	{cmd: "doc history list", route: "GET /projects/{project}/docs/{doc}/snapshots", short: "Versions of a document", cols: "created_at:WHEN,title:TITLE,id:ID"},
+	{cmd: "doc history list", route: "GET /projects/{project}/docs/{doc}/snapshots", short: "Versions of a document", flags: cursorFlags, cols: "created_at:WHEN,title:TITLE,id:ID"},
 	{cmd: "doc history view", route: "GET /projects/{project}/docs/{doc}/snapshots/{snapshot}", short: "Show a version"},
 	{cmd: "doc activity", route: "GET /projects/{project}/docs/{doc}/activities", short: "Comments and history of a document", flags: cursorFlags, cols: activityCols},
 	{cmd: "doc comment add", route: "POST /projects/{project}/docs/{doc}/comments", short: "Comment on a document", flags: "body=content:md!"},
@@ -281,11 +281,11 @@ var ops = []op{
 	{cmd: "file mkdir", route: "POST /projects/{project}/files/folders", short: "Create a folder", flags: "name!,parent=parent_id"},
 	{cmd: "file edit", route: "PATCH /projects/{project}/files/nodes/{node}", short: "Rename or move (--move with --parent)", flags: "name,move:b,parent=parent_id"},
 	{cmd: "file trash", route: "DELETE /projects/{project}/files/nodes/{node}", short: "Move a file to the trash"},
-	{cmd: "file trashed", route: "GET /projects/{project}/files/trash", short: "Files in the trash", cols: fileCols},
+	{cmd: "file trashed", route: "GET /projects/{project}/files/trash", short: "Files in the trash", flags: offsetFlags, cols: fileCols},
 	{cmd: "file restore", route: "POST /projects/{project}/files/nodes/{node}/restore", short: "Restore from the trash"},
 	{cmd: "file purge", route: "DELETE /projects/{project}/files/nodes/{node}/permanent", short: "Delete for good"},
 	{cmd: "file star", route: "PUT /projects/{project}/files/nodes/{node}/star", short: "Star or unstar", flags: "starred:b!"},
-	{cmd: "file starred", route: "GET /projects/{project}/files/starred", short: "Starred files", cols: fileCols},
+	{cmd: "file starred", route: "GET /projects/{project}/files/starred", short: "Starred files", flags: offsetFlags, cols: fileCols},
 	{cmd: "file recent", route: "GET /projects/{project}/files/recent", short: "Recently opened files", cols: fileCols},
 	{cmd: "file opened", route: "POST /projects/{project}/files/nodes/{node}/open", short: "Record that you opened a file"},
 
@@ -299,11 +299,11 @@ var ops = []op{
 	{cmd: "workspace-file mkdir", route: "POST /files/folders", short: "Create a folder", flags: "name!,parent=parent_id"},
 	{cmd: "workspace-file edit", route: "PATCH /files/nodes/{node}", short: "Rename or move", flags: "name,move:b,parent=parent_id"},
 	{cmd: "workspace-file trash", route: "DELETE /files/nodes/{node}", short: "Move to the trash"},
-	{cmd: "workspace-file trashed", route: "GET /files/trash", short: "Files in the trash", cols: fileCols},
+	{cmd: "workspace-file trashed", route: "GET /files/trash", short: "Files in the trash", flags: offsetFlags, cols: fileCols},
 	{cmd: "workspace-file restore", route: "POST /files/nodes/{node}/restore", short: "Restore from the trash"},
 	{cmd: "workspace-file purge", route: "DELETE /files/nodes/{node}/permanent", short: "Delete for good"},
 	{cmd: "workspace-file star", route: "PUT /files/nodes/{node}/star", short: "Star or unstar", flags: "starred:b!"},
-	{cmd: "workspace-file starred", route: "GET /files/starred", short: "Starred files", cols: fileCols},
+	{cmd: "workspace-file starred", route: "GET /files/starred", short: "Starred files", flags: offsetFlags, cols: fileCols},
 	{cmd: "workspace-file recent", route: "GET /files/recent", short: "Recently opened files", cols: fileCols},
 	{cmd: "workspace-file opened", route: "POST /files/nodes/{node}/open", short: "Record that you opened a file"},
 
@@ -320,7 +320,7 @@ var ops = []op{
 	{cmd: "initiative task remove", route: "DELETE /initiatives/{initiative}/tasks/{id}", short: "Remove a task"},
 
 	// Agents.
-	{cmd: "agent list", route: "GET /projects/{project}/agents", short: "List project agents", cols: agentCols},
+	{cmd: "agent list", route: "GET /projects/{project}/agents", short: "List project agents", flags: cursorFlags, cols: agentCols},
 	{cmd: "agent view", route: "GET /projects/{project}/agents/{agent}", short: "Show an agent"},
 	{cmd: "agent create", route: "POST /projects/{project}/agents", short: "Create an agent", flags: "name!,handle!," + agentFields + "," + agentType + "," + agentCLI + "," + agentPlace + ",role=role_ids:roles!"},
 	{cmd: "agent edit", route: "PATCH /projects/{project}/agents/{agent}", short: "Change an agent", flags: "name,handle," + agentFields + "," + agentCLI + "," + agentPlace + "," + agentReach},
@@ -366,7 +366,7 @@ var ops = []op{
 	{cmd: "conversation delete", route: "DELETE /projects/{project}/conversations/{conversation}", short: "Delete a conversation"},
 
 	// Chat with global agents, outside a project.
-	{cmd: "global-chat agents", route: "GET /agents", short: "Global agents you can pick", flags: "?chattable:b", cols: agentCols},
+	{cmd: "global-chat agents", route: "GET /agents", short: "Global agents you can pick", flags: "?chattable:b," + cursorFlags, cols: agentCols},
 	{cmd: "global-chat resolve-agent", route: "POST /agents/resolve-auto", short: "Which agent would answer a message", flags: "message:text!"},
 	{cmd: "global-chat list", route: "GET /agents/{agent}/chat-sessions", short: "Your chats with a global agent", cols: chatCols},
 	{cmd: "global-chat start", route: "POST /agents/{agent}/chat-sessions", short: "Start a chat", flags: startBody},
@@ -393,7 +393,7 @@ var ops = []op{
 
 	// Environments.
 	{cmd: "environment config", route: "GET /environments/config", short: "Preview domain and SSH host"},
-	{cmd: "environment list", route: "GET /projects/{project}/environments", short: "List environments", cols: "name:NAME,status:STATUS,id:ID"},
+	{cmd: "environment list", route: "GET /projects/{project}/environments", short: "List environments", flags: cursorFlags, cols: "name:NAME,status:STATUS,id:ID"},
 	{cmd: "environment view", route: "GET /projects/{project}/environments/{environment}", short: "Show an environment"},
 	{cmd: "environment create", route: "POST /projects/{project}/environments", short: "Create an environment", flags: "name!,image,cpu=cpu_limit,memory=memory_limit,disk-gb=disk_limit_gb:i,docker=docker_enabled:b"},
 	{cmd: "environment edit", route: "PATCH /projects/{project}/environments/{environment}", short: "Change an environment", flags: "name,idle-timeout-minutes:i"},
@@ -404,13 +404,13 @@ var ops = []op{
 	{cmd: "environment keep-alive", route: "POST /projects/{project}/environments/{environment}/heartbeat", short: "Keep it running"},
 	{cmd: "environment cli-login verify", route: "POST /projects/{project}/environments/{environment}/verify-cli-login", short: "Check a coding CLI's login", flags: "?provider=cli_provider!"},
 	{cmd: "environment browse", route: "GET /projects/{project}/environments/{environment}/browse", short: "List a directory", flags: "?path"},
-	{cmd: "environment folder list", route: "GET /projects/{project}/environments/{environment}/folders", short: "Working folders", cols: "path:PATH,id:ID"},
+	{cmd: "environment folder list", route: "GET /projects/{project}/environments/{environment}/folders", short: "Working folders", flags: cursorFlags, cols: "path:PATH,id:ID"},
 	{cmd: "environment folder add", route: "POST /projects/{project}/environments/{environment}/folders", short: "Add a folder", flags: "path!"},
 	{cmd: "environment folder remove", route: "DELETE /projects/{project}/environments/{environment}/folders/{folder}", short: "Remove a folder"},
-	{cmd: "environment ssh-key list", route: "GET /projects/{project}/environments/{environment}/ssh-keys", short: "SSH keys", cols: "label:LABEL,fingerprint:FINGERPRINT,id:ID"},
+	{cmd: "environment ssh-key list", route: "GET /projects/{project}/environments/{environment}/ssh-keys", short: "SSH keys", flags: cursorFlags, cols: "label:LABEL,fingerprint:FINGERPRINT,id:ID"},
 	{cmd: "environment ssh-key add", route: "POST /projects/{project}/environments/{environment}/ssh-keys", short: "Add a public key", flags: "label!,key=public_key:text!"},
 	{cmd: "environment ssh-key remove", route: "DELETE /projects/{project}/environments/{environment}/ssh-keys/{sshkey}", short: "Remove a key"},
-	{cmd: "environment port list", route: "GET /projects/{project}/environments/{environment}/port-forwards", short: "Forwarded ports", cols: "label:LABEL,container_port:PORT,host_port:HOST PORT,id:ID"},
+	{cmd: "environment port list", route: "GET /projects/{project}/environments/{environment}/port-forwards", short: "Forwarded ports", flags: cursorFlags, cols: "label:LABEL,container_port:PORT,host_port:HOST PORT,id:ID"},
 	{cmd: "environment port view", route: "GET /projects/{project}/environments/{environment}/port-forwards/{port}", short: "Show a port forward"},
 	{cmd: "environment port add", route: "POST /projects/{project}/environments/{environment}/port-forwards", short: "Forward a port", flags: "label!,port=container_port:i!"},
 	{cmd: "environment port remove", route: "DELETE /projects/{project}/environments/{environment}/port-forwards/{port}", short: "Stop forwarding"},
@@ -478,7 +478,7 @@ var ops = []op{
 
 	// Exports.
 	{cmd: "export request", route: "POST /projects/{project}/exports", short: "Ask for a project export"},
-	{cmd: "export list", route: "GET /projects/{project}/exports", short: "List exports", cols: "created_at:CREATED,status:STATUS,id:ID"},
+	{cmd: "export list", route: "GET /projects/{project}/exports", short: "List exports", flags: pageFlags, cols: "created_at:CREATED,status:STATUS,id:ID"},
 	{cmd: "export view", route: "GET /projects/{project}/exports/{export}", short: "Show an export"},
 	{cmd: "export download", route: "GET /projects/{project}/exports/{export}/download", short: "Download it (use -o)"},
 
@@ -516,7 +516,7 @@ var ops = []op{
 	{cmd: "admin user set-networks", route: "PUT /admin/users/{user}/allowed-cidrs", short: "Replace them", flags: "cidr=allowed_cidrs:ss!"},
 	{cmd: "admin user reset-mfa", route: "DELETE /admin/users/{user}/mfa", short: "Remove a user's second factors"},
 
-	{cmd: "admin role list", route: "GET /admin/roles", short: "List global roles", cols: "name:NAME,description:DESCRIPTION,id:ID"},
+	{cmd: "admin role list", route: "GET /admin/roles", short: "List global roles", flags: cursorFlags, cols: "name:NAME,description:DESCRIPTION,id:ID"},
 	{cmd: "admin role view", route: "GET /admin/roles/{role}", short: "Show a role"},
 	{cmd: "admin role create", route: "POST /admin/roles", short: "Create a role", flags: roleBody},
 	{cmd: "admin role edit", route: "PUT /admin/roles/{role}", short: "Change a role", flags: "name,description,policy:j",
@@ -528,7 +528,7 @@ var ops = []op{
 	{cmd: "admin role validate", route: "POST /roles/validate", short: "Check a policy", flags: "policy:j!"},
 	{cmd: "admin role simulate", route: "POST /roles/simulate", short: "What a policy would allow", flags: "policy:j,principal:j,action!,resource!,attributes:j"},
 
-	{cmd: "admin service-account list", route: "GET /admin/service-accounts", short: "List service accounts", cols: "name:NAME,description:DESCRIPTION,id:ID"},
+	{cmd: "admin service-account list", route: "GET /admin/service-accounts", short: "List service accounts", flags: cursorFlags, cols: "name:NAME,description:DESCRIPTION,id:ID"},
 	{cmd: "admin service-account view", route: "GET /admin/service-accounts/{account}", short: "Show one"},
 	{cmd: "admin service-account create", route: "POST /admin/service-accounts", short: "Create one", flags: "name!,description"},
 	{cmd: "admin service-account edit", route: "PATCH /admin/service-accounts/{account}", short: "Change one", flags: "name,description"},
@@ -537,7 +537,7 @@ var ops = []op{
 	{cmd: "admin service-account set-roles", route: "PUT /admin/service-accounts/{account}/roles", short: "Replace them", flags: "role=role_ids:roles!"},
 	{cmd: "admin service-account avatar remove", route: "DELETE /admin/service-accounts/{account}/avatar", short: "Remove its picture"},
 
-	{cmd: "admin agent list", route: "GET /admin/agents", short: "List global agents", cols: agentCols},
+	{cmd: "admin agent list", route: "GET /admin/agents", short: "List global agents", flags: cursorFlags, cols: agentCols},
 	{cmd: "admin agent view", route: "GET /admin/agents/{agent}", short: "Show a global agent"},
 	{cmd: "admin agent create", route: "POST /admin/agents", short: "Create a global agent", flags: "name!,handle!," + agentFields + "," + agentType + "," + agentReach},
 	{cmd: "admin agent edit", route: "PATCH /admin/agents/{agent}", short: "Change one", flags: "name,handle," + agentFields + "," + agentCLI + "," + agentPlace + "," + agentReach},

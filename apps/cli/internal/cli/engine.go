@@ -411,7 +411,10 @@ func more(o op, data json.RawMessage) string {
 	}
 	next, _ := meta["next_cursor"].(string)
 	previous, _ := meta["prev_cursor"].(string)
-	total, _ := meta["total"].(float64)
+	total, ok := meta["total"].(float64)
+	if !ok {
+		total, _ = meta["total_count"].(float64)
+	}
 	page, _ := meta["page"].(float64)
 	size, _ := meta["page_size"].(float64)
 	offset, _ := meta["offset"].(float64)
