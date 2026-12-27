@@ -211,6 +211,7 @@ func New(cfg *config.Config) (*App, error) {
 	// So signing a device out also ends the access token it already holds.
 	tokenManager.WithRevocationCheck(refreshStore.IsFamilyRevoked)
 	userService := usersvc.New(userRepo, permissionStore).
+		WithSessionRevoker(authService).
 		WithPasswordSetTokenRepo(passwordSetTokenRepo).
 		WithEventPublishing(publisher).
 		WithGrantsNotifier(iamNotifier)

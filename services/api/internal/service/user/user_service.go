@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -30,6 +31,12 @@ type PasswordPolicy interface {
 	CheckPasswordAllowed(ctx context.Context, u *userdom.User) error
 }
 
+// SessionRevoker signs an account out everywhere. *authsvc.Service implements
+// it.
+type SessionRevoker interface {
+	RevokeAllSessions(ctx context.Context, userID uuid.UUID) error
+}
+
 // GlobalPermissionReader resolves global permissions for a user.
 type GlobalPermissionReader interface {
 	ListGlobalPermissions(ctx context.Context, userID uuid.UUID) ([]iam.Action, error)
@@ -42,6 +49,9 @@ type Service struct {
 	avatarSvc              attachmentdom.AvatarService
 	tokenRepo              userdom.PasswordSetTokenRepository
 	publisher              *messaging.Publisher
+	// sessions ends an account's sign-ins when its password changes or it is
+	// deleted. Nil: sessions are left alone.
+	sessions SessionRevoker
 	// grants is told when an account's access is revoked (see accessRevoked).
 	// Nil is valid: nothing is announced.
 	grants events.PolicyInvalidator
@@ -95,9 +105,16 @@ func (s *Service) WithEventPublishing(publisher *messaging.Publisher) *Service {
 	return s
 }
 
+// WithSessionRevoker makes a password change or reset, and deletion, sign the
+// account out everywhere.
+func (s *Service) WithSessionRevoker(r SessionRevoker) *Service {
+	s.sessions = r
+	return s
+}
+
 // WithGrantsNotifier wires in the policy cache invalidation called after an
-// account loses its access (a deleted user). *iam.Authorizer, wrapped by
-// events.NotifyIAMChanges, implements it.
+// account loses its access (a deleted user, a revoked session).
+// *iam.Authorizer, wrapped by events.NotifyIAMChanges, implements it.
 func (s *Service) WithGrantsNotifier(inv events.PolicyInvalidator) *Service {
 	s.grants = inv
 	return s
@@ -124,6 +141,31 @@ func (s *Service) accessRevoked() {
 	if s.grants != nil {
 		s.grants.Invalidate()
 	}
+}
+
+// revokeSessions signs the account out everywhere, then has open realtime
+// sockets re-checked so the ones on a revoked token are closed now.
+func (s *Service) revokeSessions(ctx context.Context, id uuid.UUID) error {
+	if s.sessions == nil {
+		return nil
+	}
+	if err := s.sessions.RevokeAllSessions(ctx, id); err != nil {
+		return fmt.Errorf("user svc: revoke sessions: %w", err)
+	}
+	s.accessRevoked()
+	return nil
+}
+
+// savePassword persists u's new password and voids any password-set link
+// issued before it, which could otherwise still replace that password.
+func (s *Service) savePassword(ctx context.Context, u *userdom.User) error {
+	if err := s.repo.Update(ctx, u); err != nil {
+		return err
+	}
+	if s.tokenRepo == nil {
+		return nil
+	}
+	return s.tokenRepo.InvalidateByUserID(ctx, u.ID)
 }
 
 // GetByID returns a user by primary key.
@@ -375,12 +417,13 @@ func (s *Service) ResetPassword(ctx context.Context, id uuid.UUID, newPassword s
 	u.MustChangePassword = true // admin reset — force the user to set a new password
 	u.UpdatedAt = time.Now()
 
-	if err := s.repo.Update(ctx, u); err != nil {
+	if err := s.savePassword(ctx, u); err != nil {
 		return err
 	}
 
+	// After savePassword, so the link a subscriber asks for stays valid.
 	s.publishUserIdentityEvent(ctx, events.TopicUserPasswordReset, u)
-	return nil
+	return s.revokeSessions(ctx, id)
 }
 
 // ChangeMyPassword lets a user change their own password. It verifies
@@ -407,7 +450,10 @@ func (s *Service) ChangeMyPassword(ctx context.Context, id uuid.UUID, currentPas
 	u.MustChangePassword = false
 	u.UpdatedAt = time.Now()
 
-	return s.repo.Update(ctx, u)
+	if err := s.savePassword(ctx, u); err != nil {
+		return err
+	}
+	return s.revokeSessions(ctx, id)
 }
 
 // IssuePasswordSetToken creates a single-use token letting userID set their
@@ -512,7 +558,10 @@ func (s *Service) SetPasswordWithToken(ctx context.Context, rawToken, newPasswor
 	u.PasswordHash = string(hash)
 	u.MustChangePassword = false
 	u.UpdatedAt = time.Now()
-	return s.repo.Update(ctx, u)
+	if err := s.savePassword(ctx, u); err != nil {
+		return err
+	}
+	return s.revokeSessions(ctx, u.ID)
 }
 
 // hashPasswordSetToken derives the storage/lookup hash for a raw
@@ -531,8 +580,17 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if err := s.repo.Delete(ctx, id); err != nil {
 		return err
 	}
+	// The account is gone either way (and a retry would be a 404), so a
+	// failed revocation is only logged: refresh already fails for a deleted
+	// user, and its access tokens expire on their own.
+	if s.sessions != nil {
+		if err := s.sessions.RevokeAllSessions(ctx, id); err != nil {
+			slog.Error("deleted user's sessions not revoked", "user_id", id, "error", err)
+		}
+	}
 	// A deleted account has no grants (the IAM store skips it), so open
-	// realtime sockets of that user must be re-checked now, not at token expiry.
+	// realtime sockets of that user must be re-checked now, not at token
+	// expiry. After the revocation, so the re-check sees it.
 	s.accessRevoked()
 	return nil
 }

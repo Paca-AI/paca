@@ -130,3 +130,5 @@ func TestSessionHandler_RevokeOthersKeepsCaller(t *testing.T) {
 		t.Fatalf("body: %s", w.Body)
 	}
 }
+
+func (f *fakeSessionSvc) RevokeAllSessions(context.Context, uuid.UUID) error { return nil }
