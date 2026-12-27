@@ -238,12 +238,18 @@ func (a *App) runOp(cmd *cobra.Command, o op, values *opValues, got []string) er
 		}
 		switch list := v.(type) {
 		case []string:
-			query.Set(s.key, strings.Join(list, ","))
+			if len(list) > 0 {
+				query.Set(s.key, strings.Join(list, ","))
+			}
 		case json.RawMessage:
 			query.Set(s.key, string(list))
 		case nil:
 		default:
 			query.Set(s.key, fmt.Sprint(list))
+		}
+		ids, _ := v.([]string)
+		if err := filterNone(query, s, saysNone(s, values), ids); err != nil {
+			return fmt.Errorf("--%s: %w", s.name, err)
 		}
 	}
 	for _, kv := range values.fields {
@@ -289,6 +295,47 @@ func (a *App) runOp(cmd *cobra.Command, o op, values *opValues, got []string) er
 		return err
 	}
 	return a.show(r, res, o)
+}
+
+// nullFilters are the filters that can ask for what has no such thing, with the
+// query parameter that takes "null" for it. "none" is an error in the others:
+// left out of the query, it would match everything.
+var nullFilters = map[string]string{
+	"sprint_id": "sprint_id", "sprint_ids": "sprint_id",
+	"assignee_id": "assignee_id", "assignee_ids": "assignee_id",
+	"task_type_ids": "task_type_id",
+	"epic_id":       "epic_id",
+}
+
+// filterNone puts a filter's "none" in the query. The API matches either only
+// for assignees: with names next to "none" it would drop one of the two.
+func filterNone(query url.Values, s flagSpec, none bool, ids []string) error {
+	key, ok := nullFilters[s.key]
+	given := query.Get(key)
+	either := s.key == "assignee_ids"
+	switch {
+	case none && !ok:
+		return errors.New(`"none" is not supported in this filter`)
+	case none && either && given != "" && given != "null":
+		// "none" takes the parameter that --assignee is in, so the member joins the list.
+		query.Set(s.key, strings.Join(append([]string{given}, ids...), ","))
+		query.Set(key, "null")
+	case none && given != "" && given != "null",
+		none && len(ids) > 0 && !either,
+		given == "null" && len(ids) > 0 && !either:
+		return errors.New(`"none" does not combine with other values`)
+	case none:
+		query.Set(key, "null")
+	}
+	return nil
+}
+
+// saysNone reports whether a flag that names something was given "none".
+func saysNone(s flagSpec, values *opValues) bool {
+	if list, ok := values.lists[s.name]; ok {
+		return s.kind != "ss" && slices.Contains(*list, "none")
+	}
+	return clearable[s.kind] && *values.raw[s.name] == "none"
 }
 
 // keepCurrent adds to body the fields that the command does not set, as the
@@ -511,6 +558,12 @@ func (a *App) readValue(v string) (string, error) {
 	return string(raw), err
 }
 
+// clearable are the kinds of flag that "none" clears: a reference or a date.
+var clearable = map[string]bool{
+	"date": true, "status": true, "tasktype": true, "sprint": true, "task": true,
+	"member": true, "environment": true, "group": true, "agent": true,
+}
+
 func (a *App) flagValue(r *resolver, s flagSpec, values *opValues) (any, error) {
 	switch s.kind {
 	case "ss":
@@ -537,9 +590,7 @@ func (a *App) flagValue(r *resolver, s flagSpec, values *opValues) (any, error) 
 	}
 
 	v := *values.raw[s.name]
-	// "none" clears a reference or a date.
-	clearable := s.kind == "date" || s.kind == "status" || s.kind == "tasktype" || s.kind == "sprint" || s.kind == "task" || s.kind == "member" || s.kind == "environment" || s.kind == "group" || s.kind == "agent"
-	if clearable && (v == "none" || v == "") {
+	if clearable[s.kind] && (v == "none" || v == "") {
 		return nil, nil
 	}
 	switch s.kind {

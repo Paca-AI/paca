@@ -62,7 +62,8 @@ paca api GET /users/me                # any endpoint, like `gh api`
 
 Where a command names something, type its name: a task number or `PACA-12`, a
 document path, a status, sprint, member, role or agent. An id always works.
-`edit` also answers to `update`.
+`edit` also answers to `update`. `none` clears a field in an edit, and lists the
+tasks without a sprint, assignee, type or epic: `paca task list --assignee none`.
 
 `paca --help` lists every command. `--json` prints the API's data. A command
 with a body also takes `--field key=value` and `--data @file`, so no API field

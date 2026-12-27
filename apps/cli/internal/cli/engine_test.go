@@ -367,6 +367,57 @@ func TestJSONFiltersAndBooleansArriveAsWritten(t *testing.T) {
 	}
 }
 
+// Left out of the query, "none" would list everything, as if it were the answer.
+func TestNoneInAFilterAsksForWhatHasNoSuchThing(t *testing.T) {
+	paca, env := engineSetup(t)
+	base := "/api/v1/projects/" + projectUUID
+	for _, route := range []string{"/tasks", "/tasks/count", "/views", "/conversations", "/annotations"} {
+		paca.data("GET "+base+route, map[string]any{"items": []any{}})
+	}
+
+	for _, c := range []struct{ args, route, query string }{
+		{"task list --assignee none", "/tasks", "assignee_id=null"},
+		{"task list --assignees none", "/tasks", "assignee_id=null"},
+		{"task list --assignees none," + agentUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
+		{"task list --sprint none", "/tasks", "sprint_id=null"},
+		{"task list --assignee none --assignees " + agentUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
+		{"task list --assignee " + agentUUID + " --assignees none", "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
+		{"task list --assignee " + agentUUID + " --assignees none," + projectUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID + "%2C" + projectUUID},
+		{"task list --sprints none", "/tasks", "sprint_id=null"},
+		{"task list --sprint none --sprints none", "/tasks", "sprint_id=null"},
+		{"task list --type none", "/tasks", "task_type_id=null"},
+		{"task list --epic none", "/tasks", "epic_id=null"},
+		{"task count --assignee none", "/tasks/count", "assignee_id=null"},
+		{"task list --tags none --search none", "/tasks", "search=none&tags=none"},
+		{"task list --assignee=", "/tasks", ""},
+		{"view list --sprint none", "/views", "context=backlog"},
+	} {
+		code, _, stderr := run(t, env, append(strings.Fields(c.args), "-p", projectUUID)...)
+		require.Equal(t, exitOK, code, "%s: %s", c.args, stderr)
+		calls := paca.calls("GET " + base + c.route)
+		assert.Equal(t, c.query, calls[len(calls)-1].Query, c.args)
+	}
+
+	// The server can't answer these, so the command must not pretend to.
+	for _, c := range []struct{ args, route string }{
+		{"task list --parent none", "/tasks"},
+		{"task list --status none", "/tasks"},
+		{"task list --reporters none", "/tasks"},
+		{"task list --type none," + agentUUID, "/tasks"},
+		{"task list --sprints none," + agentUUID, "/tasks"},
+		{"task list --sprint none --sprints " + agentUUID, "/tasks"},
+		{"task list --sprint " + agentUUID + " --sprints none", "/tasks"},
+		{"conversation list --agent none", "/conversations"},
+		{"annotation list --environment none", "/annotations"},
+	} {
+		before := len(paca.calls("GET " + base + c.route))
+		code, _, stderr := run(t, env, append(strings.Fields(c.args), "-p", projectUUID)...)
+		assert.NotEqual(t, exitOK, code, c.args)
+		assert.Contains(t, stderr, `"none"`, c.args)
+		assert.Len(t, paca.calls("GET "+base+c.route), before, c.args)
+	}
+}
+
 func TestNotificationSettingsShowWhatIsOn(t *testing.T) {
 	paca, env := engineSetup(t)
 	paca.data("GET /api/v1/users/me/push", map[string]any{
