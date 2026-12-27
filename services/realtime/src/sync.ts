@@ -249,11 +249,7 @@ export class SyncHub {
 				const head = await this.deps.reader.head(projectId);
 				if (!head) continue;
 				for (const sub of subs.values()) {
-					this.deps.emit(sub.socketId, "sync:heartbeat", {
-						projectId,
-						epoch: head.epoch,
-						head: head.seq,
-					});
+					this.announce(projectId, sub, "sync:heartbeat", head);
 				}
 			} catch (err) {
 				this.deps.logger.warn({ projectId, err }, "sync heartbeat failed");
@@ -279,11 +275,7 @@ export class SyncHub {
 						// The log was recreated: the cursor means nothing now.
 						sub.epoch = head.epoch;
 						sub.cursor = head.seq;
-						this.deps.emit(sub.socketId, "sync:reset", {
-							projectId,
-							epoch: head.epoch,
-							head: head.seq,
-						});
+						this.announce(projectId, sub, "sync:reset", head);
 						continue;
 					}
 				}
@@ -337,7 +329,21 @@ export class SyncHub {
 	) {
 		sub.cursor = head.seq;
 		sub.epoch = head.epoch;
-		this.deps.emit(sub.socketId, "sync:reset", {
+		this.announce(projectId, sub, "sync:reset", head);
+	}
+
+	// announce tells a subscriber where the project's log stands. The head says
+	// how active the project is, so it goes only to a socket that may still
+	// read something there: a subscription outlives a revoked membership (the
+	// resync only takes the socket out of its rooms).
+	private announce(
+		projectId: string,
+		sub: Sub,
+		event: "sync:heartbeat" | "sync:reset",
+		head: { seq: number; epoch: number },
+	) {
+		if (!this.deps.socket(sub.socketId)?.inProject(projectId)) return;
+		this.deps.emit(sub.socketId, event, {
 			projectId,
 			epoch: head.epoch,
 			head: head.seq,

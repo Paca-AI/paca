@@ -142,7 +142,11 @@ func seedAgentGrants(t *testing.T, env *e2eEnv, agentID uuid.UUID) func(grantID 
 
 // bridgeTicket signs a ticket the way services/api does.
 func bridgeTicket(agentID uuid.UUID, grantID string) string {
-	payload := "bridge|" + agentID.String() + "|" + strconv.FormatInt(time.Now().Add(time.Minute).Unix(), 10) + "|" + grantID
+	payload := "bridge|" + agentID.String() + "|" + strconv.FormatInt(time.Now().Add(time.Minute).Unix(), 10) + "|" + grantID + "|" + uuid.NewString()
+	return signTicket(payload)
+}
+
+func signTicket(payload string) string {
 	mac := hmac.New(sha256.New, []byte(acpDispatchInternalToken))
 	mac.Write([]byte(payload))
 	return base64.RawURLEncoding.EncodeToString([]byte(payload + "|" + hex.EncodeToString(mac.Sum(nil))))
