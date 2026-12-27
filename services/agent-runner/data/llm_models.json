@@ -256,6 +256,17 @@
     ],
     "base_url": "https://generativelanguage.googleapis.com"
   },
+  "gmicloud": {
+    "models": [
+      "MiniMaxAI/MiniMax-M4",
+      "Qwen/Qwen4-Max",
+      "deepseek-ai/DeepSeek-V4-Pro",
+      "deepseek-ai/DeepSeek-V4.1-Flash",
+      "moonshotai/kimi-k3.1-pro",
+      "zai-org/GLM-5.4"
+    ],
+    "base_url": "https://api.gmi-serving.com"
+  },
   "groq": {
     "models": [
       "llama-3.1-8b-instant",
