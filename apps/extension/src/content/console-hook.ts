@@ -37,15 +37,8 @@ function installConsoleHook(): void {
 			})
 			.join(" ")
 			.slice(0, 2000);
-		window.postMessage(
-			{
-				source: "paca-console-hook",
-				level,
-				message,
-				timestamp: new Date().toISOString(),
-			},
-			"*",
-		);
+		// "/": deliver only while this window still has the sender's origin.
+		window.postMessage({ source: "paca-console-hook", level, message }, "/");
 	}
 
 	const originalError = console.error.bind(console);
