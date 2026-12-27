@@ -20,6 +20,10 @@ const {
 	mockApprovePluginConfigKeys: vi.fn(),
 }));
 
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
+}));
+
 vi.mock("@/lib/plugin-api", async () => {
 	const actual =
 		await vi.importActual<typeof import("@/lib/plugin-api")>(
@@ -47,7 +51,7 @@ vi.mock("@/lib/plugin-api", async () => {
 });
 
 import type { MarketplacePlugin } from "@/lib/plugin-api";
-import { PluginMarketplacePanel } from "./PluginMarketplacePanel";
+import { PluginMarketplaceGrid } from "./PluginMarketplaceGrid";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -81,14 +85,14 @@ const examplePlugin: MarketplacePlugin = {
 function renderPanel() {
 	render(
 		<Wrapper>
-			<PluginMarketplacePanel />
+			<PluginMarketplaceGrid />
 		</Wrapper>,
 	);
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
-describe("PluginMarketplacePanel", () => {
+describe("PluginMarketplaceGrid", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockListMarketplacePlugins.mockResolvedValue([examplePlugin]);
@@ -359,58 +363,6 @@ describe("PluginMarketplacePanel", () => {
 				"email.send",
 				"users.password_set_token.issue",
 			]);
-		});
-
-		it("approves an installed plugin the catalog does not list", async () => {
-			mockListPlugins.mockResolvedValue([
-				{
-					id: "p1",
-					name: "com.example.local",
-					version: "1.0.0",
-					manifest: {},
-					pending_config_keys: ["ENCRYPTION_KEY"],
-				},
-			]);
-			mockApprovePluginConfigKeys.mockResolvedValue({});
-			renderPanel();
-
-			await userEvent.click(
-				await screen.findByRole("button", { name: "Approve" }),
-			);
-			await userEvent.click(screen.getByRole("button", { name: "Allow" }));
-
-			await waitFor(() => {
-				expect(mockApprovePluginConfigKeys).toHaveBeenCalled();
-			});
-			expect(mockApprovePluginConfigKeys.mock.calls[0][0]).toEqual({
-				pluginId: "p1",
-				approved_config_keys: ["ENCRYPTION_KEY"],
-			});
-		});
-
-		it("shows why approving an unlisted plugin failed", async () => {
-			mockListPlugins.mockResolvedValue([
-				{
-					id: "p1",
-					name: "com.example.local",
-					version: "1.0.0",
-					manifest: {},
-					pending_config_keys: ["ENCRYPTION_KEY"],
-				},
-			]);
-			mockApprovePluginConfigKeys.mockRejectedValue({
-				response: { data: { error: "approval went wrong" } },
-			});
-			renderPanel();
-
-			await userEvent.click(
-				await screen.findByRole("button", { name: "Approve" }),
-			);
-			await userEvent.click(screen.getByRole("button", { name: "Allow" }));
-
-			expect(
-				await screen.findByText("approval went wrong"),
-			).toBeInTheDocument();
 		});
 	});
 });

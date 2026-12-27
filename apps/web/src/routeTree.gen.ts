@@ -57,6 +57,7 @@ import { Route as AuthenticatedProjectsProjectIdAutomationIndexRouteImport } fro
 import { Route as AuthenticatedProjectsProjectIdAgentsIndexRouteImport } from './routes/_authenticated/projects/$projectId/agents/index'
 import { Route as AuthenticatedProjectsProjectIdActivityIndexRouteImport } from './routes/_authenticated/projects/$projectId/activity/index'
 import { Route as AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport } from './routes/_authenticated/admin/service-accounts/$serviceAccountId/index'
+import { Route as AuthenticatedAdminPluginsPluginIdIndexRouteImport } from './routes/_authenticated/admin/plugins/$pluginId/index'
 import { Route as AuthenticatedAdminAgentsAgentIdIndexRouteImport } from './routes/_authenticated/admin/agents/$agentId/index'
 import { Route as AuthenticatedProjectsProjectIdTasksTaskIdRouteImport } from './routes/_authenticated/projects/$projectId/tasks/$taskId'
 import { Route as AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport } from './routes/_authenticated/projects/$projectId/interactions/timeline'
@@ -354,6 +355,12 @@ const AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute =
     path: '/admin/service-accounts/$serviceAccountId/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAdminPluginsPluginIdIndexRoute =
+  AuthenticatedAdminPluginsPluginIdIndexRouteImport.update({
+    id: '/admin/plugins/$pluginId/',
+    path: '/admin/plugins/$pluginId/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedAdminAgentsAgentIdIndexRoute =
   AuthenticatedAdminAgentsAgentIdIndexRouteImport.update({
     id: '/admin/agents/$agentId/',
@@ -528,6 +535,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/interactions/timeline': typeof AuthenticatedProjectsProjectIdInteractionsTimelineRoute
   '/projects/$projectId/tasks/$taskId': typeof AuthenticatedProjectsProjectIdTasksTaskIdRoute
   '/admin/agents/$agentId/': typeof AuthenticatedAdminAgentsAgentIdIndexRoute
+  '/admin/plugins/$pluginId/': typeof AuthenticatedAdminPluginsPluginIdIndexRoute
   '/admin/service-accounts/$serviceAccountId/': typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute
   '/projects/$projectId/activity/': typeof AuthenticatedProjectsProjectIdActivityIndexRoute
   '/projects/$projectId/agents/': typeof AuthenticatedProjectsProjectIdAgentsIndexRoute
@@ -592,6 +600,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/interactions/timeline': typeof AuthenticatedProjectsProjectIdInteractionsTimelineRoute
   '/projects/$projectId/tasks/$taskId': typeof AuthenticatedProjectsProjectIdTasksTaskIdRoute
   '/admin/agents/$agentId': typeof AuthenticatedAdminAgentsAgentIdIndexRoute
+  '/admin/plugins/$pluginId': typeof AuthenticatedAdminPluginsPluginIdIndexRoute
   '/admin/service-accounts/$serviceAccountId': typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute
   '/projects/$projectId/activity': typeof AuthenticatedProjectsProjectIdActivityIndexRoute
   '/projects/$projectId/agents': typeof AuthenticatedProjectsProjectIdAgentsIndexRoute
@@ -662,6 +671,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$projectId/interactions/timeline': typeof AuthenticatedProjectsProjectIdInteractionsTimelineRoute
   '/_authenticated/projects/$projectId/tasks/$taskId': typeof AuthenticatedProjectsProjectIdTasksTaskIdRoute
   '/_authenticated/admin/agents/$agentId/': typeof AuthenticatedAdminAgentsAgentIdIndexRoute
+  '/_authenticated/admin/plugins/$pluginId/': typeof AuthenticatedAdminPluginsPluginIdIndexRoute
   '/_authenticated/admin/service-accounts/$serviceAccountId/': typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute
   '/_authenticated/projects/$projectId/activity/': typeof AuthenticatedProjectsProjectIdActivityIndexRoute
   '/_authenticated/projects/$projectId/agents/': typeof AuthenticatedProjectsProjectIdAgentsIndexRoute
@@ -732,6 +742,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/interactions/timeline'
     | '/projects/$projectId/tasks/$taskId'
     | '/admin/agents/$agentId/'
+    | '/admin/plugins/$pluginId/'
     | '/admin/service-accounts/$serviceAccountId/'
     | '/projects/$projectId/activity/'
     | '/projects/$projectId/agents/'
@@ -796,6 +807,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/interactions/timeline'
     | '/projects/$projectId/tasks/$taskId'
     | '/admin/agents/$agentId'
+    | '/admin/plugins/$pluginId'
     | '/admin/service-accounts/$serviceAccountId'
     | '/projects/$projectId/activity'
     | '/projects/$projectId/agents'
@@ -865,6 +877,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$projectId/interactions/timeline'
     | '/_authenticated/projects/$projectId/tasks/$taskId'
     | '/_authenticated/admin/agents/$agentId/'
+    | '/_authenticated/admin/plugins/$pluginId/'
     | '/_authenticated/admin/service-accounts/$serviceAccountId/'
     | '/_authenticated/projects/$projectId/activity/'
     | '/_authenticated/projects/$projectId/agents/'
@@ -1232,6 +1245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/admin/plugins/$pluginId/': {
+      id: '/_authenticated/admin/plugins/$pluginId/'
+      path: '/admin/plugins/$pluginId'
+      fullPath: '/admin/plugins/$pluginId/'
+      preLoaderRoute: typeof AuthenticatedAdminPluginsPluginIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/admin/agents/$agentId/': {
       id: '/_authenticated/admin/agents/$agentId/'
       path: '/admin/agents/$agentId'
@@ -1540,6 +1560,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdminUsersIndexRoute: typeof AuthenticatedAdminUsersIndexRoute
   AuthenticatedAdminPluginsPluginIdSlugRoute: typeof AuthenticatedAdminPluginsPluginIdSlugRoute
   AuthenticatedAdminAgentsAgentIdIndexRoute: typeof AuthenticatedAdminAgentsAgentIdIndexRoute
+  AuthenticatedAdminPluginsPluginIdIndexRoute: typeof AuthenticatedAdminPluginsPluginIdIndexRoute
   AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute: typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute
 }
 
@@ -1578,6 +1599,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedAdminPluginsPluginIdSlugRoute,
   AuthenticatedAdminAgentsAgentIdIndexRoute:
     AuthenticatedAdminAgentsAgentIdIndexRoute,
+  AuthenticatedAdminPluginsPluginIdIndexRoute:
+    AuthenticatedAdminPluginsPluginIdIndexRoute,
   AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute:
     AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute,
 }

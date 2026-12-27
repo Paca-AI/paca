@@ -47,7 +47,8 @@
 					"sensitiveField": "{{field}} 中的機密資料",
 					"anyHost": "將資料傳送到網際網路上的任何主機",
 					"sendEmail": "透過其選擇的任何郵件伺服器寄送電子郵件",
-					"passwordSetToken": "建立可設定使用者密碼的權杖"
+					"passwordSetToken": "建立可設定使用者密碼的權杖",
+					"wildcardHost": "將資料傳送到任何符合 {{pattern}} 的主機"
 				}
 			}
 		}
@@ -68,6 +69,76 @@
 			"projectPage": "專案頁面",
 			"adminPage": "管理頁面",
 			"userSettingsTab": "使用者設定分頁"
+		}
+	},
+	"outboundHosts": {
+		"description": "除了發布時宣告的主機外，外掛程式還可呼叫的伺服器，例如自行架設的 GitLab。外掛程式可以將資料傳送到這些主機，請只核准您信任的主機。",
+		"pending": "等待核准",
+		"reason": "外掛程式提供的理由：{{reason}}",
+		"approve": "核准",
+		"approveLabel": "核准 {{host}}",
+		"reject": "拒絕",
+		"rejectLabel": "拒絕 {{host}}",
+		"remove": "移除",
+		"removeLabel": "移除 {{host}}",
+		"add": "新增主機",
+		"hostLabel": "主機名稱",
+		"error": "無法儲存變更。",
+		"addError": "無法新增主機。請只輸入主機名稱，不要包含 https://、連接埠或路徑。"
+	},
+	"manage": {
+		"emptyInstalled": "尚未安裝任何外掛程式。",
+		"browse": "瀏覽市集",
+		"back": "所有外掛程式",
+		"notFound": "此外掛程式未安裝，市集中也沒有。",
+		"enabled": "已啟用",
+		"disabled": "已停用",
+		"needsApproval": "需要核准",
+		"hostsToApprove": "待核准主機：{{count}}",
+		"uninstallTitle": "要解除安裝 {{plugin}} 嗎？",
+		"uninstallDescription": "其功能將停止運作，已核准的權限和主機會被移除。",
+		"tabOverview": "總覽",
+		"tabSettings": "設定",
+		"tabAccess": "存取權限",
+		"adds": "新增內容",
+		"addsGit": "Git 供應商",
+		"addsPlaces": "顯示位置：{{places}}",
+		"addsPermissions": "角色權限：{{names}}",
+		"places": {
+			"taskDetail": "任務詳情",
+			"projectSettings": "專案設定",
+			"projectPage": "專案頁面",
+			"adminPage": "管理後台",
+			"userSettings": "帳戶偏好設定",
+			"sidebar": "側邊欄",
+			"view": "專案檢視"
+		},
+		"settingsGit": "連線請在各專案設定的 Git 中設定。",
+		"settingsProject": "在各專案設定中設定。",
+		"settingsUser": "每位使用者在帳戶偏好設定中設定。",
+		"settingsNone": "此外掛程式沒有設定項目。",
+		"settingsDisabled": "啟用外掛程式後即可查看設定。",
+		"openPreferences": "開啟帳戶偏好設定",
+		"network": "網路",
+		"fromPlugin": "外掛程式宣告",
+		"noHosts": "此外掛程式未宣告任何外部主機。",
+		"permissions": "權限",
+		"noPermissions": "未要求任何權限。",
+		"approved": "管理員已核准",
+		"declared": "外掛程式宣告的權限",
+		"about": "關於",
+		"statInstalled": "已安裝：{{count}}",
+		"statUpdates": "可更新：{{count}}",
+		"statAttention": "需要處理：{{count}}",
+		"columnPlugin": "外掛程式",
+		"columnVersion": "版本",
+		"columnStatus": "狀態",
+		"noMatch": "沒有符合的外掛程式。",
+		"filter": {
+			"all": "所有狀態",
+			"enabled": "已啟用",
+			"disabled": "已停用",
+			"attention": "需要處理"
 		}
 	}
 }

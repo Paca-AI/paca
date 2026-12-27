@@ -1,8 +1,8 @@
 @admin @plugins
 Feature: Plugin settings
   The Plugins page (Admin > Plugins, route /admin/plugins) is titled "Plugin
-  Settings" and has two tabs: "Marketplace" (shown by default) and
-  "Extension Point Layout". The Marketplace tab lists plugins from the public
+  Settings" and has three tabs: "Installed" (shown by default),
+  "Marketplace" and "Extension Point Layout". The Marketplace tab lists plugins from the public
   paca-plugins catalog (GET /api/v1/admin/plugins/marketplace) as cards with
   name, version, description, feature badges and an Install / Uninstall
   action, and has a "Search plugins" box that filters by name, display name
@@ -33,7 +33,7 @@ Feature: Plugin settings
       Given a user exists whose global role grants "plugins:write"
       When that user signs in and navigates to the Plugins page
       Then the "Plugin Settings" heading should be displayed
-      And the "Marketplace" and "Extension Point Layout" tabs should be displayed
+      And the "Installed", "Marketplace" and "Extension Point Layout" tabs should be displayed
 
   @authenticated
   Rule: Marketplace tab
@@ -44,16 +44,16 @@ Feature: Plugin settings
       And no plugins are installed
       And the user has navigated to the Plugins page
 
-    Scenario: The Marketplace tab is shown by default
-      Then the "Plugin Settings" heading should be displayed
-      And the Marketplace card description should be displayed
-      And the marketplace should list "Time Logging" and "Release Notes"
+    Scenario: The Installed tab is shown by default
+      Then the page says no plugins are installed
+      And "Browse marketplace" opens the Marketplace tab
 
-    Scenario: A marketplace card shows its version, description and feature badges
+    Scenario: A marketplace card shows its version and description and links to the plugin's page
       Then the "Time Logging" card should display its version "1.2.0"
       And the "Time Logging" card should display its description
-      And the "Time Logging" card should display the "Backend" and "Frontend" feature badges
-      And the "Time Logging" card should offer an "Install" button
+      When the user opens "Time Logging"
+      Then its page should display the "Backend" and "Frontend" feature badges
+      And its page should offer an "Install" button
 
     Scenario: Searching the marketplace filters the plugin list
       When the user types "release" into the "Search plugins" box
@@ -70,27 +70,26 @@ Feature: Plugin settings
       Then the marketplace should display "No marketplace plugins found."
 
   @authenticated
-  Rule: Installed plugins are reflected on marketplace cards
+  Rule: An installed plugin is listed and has a page of its own
 
-    Background:
-      Given the user already has a stored authenticated session
-      And the marketplace catalog contains the plugin "Time Logging" at version "1.2.0"
+    Scenario: The list can be searched and filtered by status
+      Given an installed, enabled "Time Logging" plugin
+      When the user searches for a name no plugin has
+      Then the page says no plugins match
+      And filtering by "Disabled" hides "Time Logging"
 
-    Scenario: An installed plugin shows the Installed badge and an Uninstall button
-      Given the plugin "Time Logging" is installed at version "1.2.0"
-      When the user navigates to the Plugins page
+    Scenario: An installed plugin is marked on its marketplace card
       Then the "Time Logging" card should display the "Installed" badge
-      And the "Time Logging" card should offer an "Uninstall" button
       And the "Time Logging" card should not offer an "Install" button
-      And the "Time Logging" card should not display the "Update available" badge
 
-    Scenario: An installed plugin with a newer marketplace version offers an upgrade
-      Given the plugin "Time Logging" is installed at version "1.0.0"
-      When the user navigates to the Plugins page
-      Then the "Time Logging" card should display the "Update available" badge
-      And the "Time Logging" card should offer an "Upgrade to 1.2.0" button
+    Scenario: Its page offers to uninstall it, and asks first
+      When the user opens the installed plugin and clicks "Uninstall"
+      Then a confirmation is shown, and cancelling keeps the plugin
 
-  @authenticated
+    Scenario: A newer marketplace version offers an upgrade
+      Then the installed plugin's row should display "Update available"
+      And its page should offer an "Upgrade to 1.2.0" button
+
   Rule: A plugin gets the encryption key only when an administrator allows it
 
     Background:
@@ -152,3 +151,28 @@ Feature: Plugin settings
       When the user navigates to "/admin/plugins/no-such-plugin/no-such-page"
       Then the "Not Found" page should be displayed
       And the "Plugin Settings" heading should not be displayed
+
+  Rule: An administrator decides which other hosts a plugin may call
+
+    Scenario: Adding a host approves it, and removing it takes it away
+      Given a plugin with a backend is installed
+      When the administrator adds a host name for it
+      Then the host is listed as approved
+      When the administrator removes it
+      Then the host is gone
+
+    Scenario: A URL in place of a host name is refused
+      Given a plugin with a backend is installed
+      When the administrator adds "https://gitlab.example.com/api"
+      Then the page says to enter a host name only
+      And no host is added
+
+  Rule: A plugin is switched on and off from its page
+
+    Scenario: A disabled plugin can be enabled, then uninstalled
+      Given a disabled plugin is installed
+      When the administrator switches it on from its page
+      Then the plugin is enabled
+      When the administrator uninstalls it and confirms
+      Then the plugin is gone
+

@@ -47,7 +47,8 @@
 					"sensitiveField": "{{field}} 中的机密数据",
 					"anyHost": "向互联网上的任意主机发送数据",
 					"sendEmail": "通过其选择的任意邮件服务器发送电子邮件",
-					"passwordSetToken": "创建可设置用户密码的令牌"
+					"passwordSetToken": "创建可设置用户密码的令牌",
+					"wildcardHost": "向任何匹配 {{pattern}} 的主机发送数据"
 				}
 			}
 		}
@@ -68,6 +69,76 @@
 			"projectPage": "项目页面",
 			"adminPage": "管理页面",
 			"userSettingsTab": "用户设置标签页"
+		}
+	},
+	"outboundHosts": {
+		"description": "除发布时声明的主机外，插件还可以调用的服务器，例如自托管的 GitLab。插件可以向这些主机发送数据，请只批准您信任的主机。",
+		"pending": "等待批准",
+		"reason": "插件给出的理由：{{reason}}",
+		"approve": "批准",
+		"approveLabel": "批准 {{host}}",
+		"reject": "拒绝",
+		"rejectLabel": "拒绝 {{host}}",
+		"remove": "移除",
+		"removeLabel": "移除 {{host}}",
+		"add": "添加主机",
+		"hostLabel": "主机名",
+		"error": "无法保存更改。",
+		"addError": "无法添加主机。请只输入主机名，不要包含 https://、端口或路径。"
+	},
+	"manage": {
+		"emptyInstalled": "尚未安装任何插件。",
+		"browse": "浏览插件市场",
+		"back": "所有插件",
+		"notFound": "该插件未安装，市场中也没有。",
+		"enabled": "已启用",
+		"disabled": "已停用",
+		"needsApproval": "需要批准",
+		"hostsToApprove": "待批准主机：{{count}}",
+		"uninstallTitle": "要卸载 {{plugin}} 吗？",
+		"uninstallDescription": "其功能将停止工作，已批准的权限和主机会被移除。",
+		"tabOverview": "概览",
+		"tabSettings": "设置",
+		"tabAccess": "访问权限",
+		"adds": "新增内容",
+		"addsGit": "Git 提供方",
+		"addsPlaces": "显示位置：{{places}}",
+		"addsPermissions": "角色权限：{{names}}",
+		"places": {
+			"taskDetail": "任务详情",
+			"projectSettings": "项目设置",
+			"projectPage": "项目页面",
+			"adminPage": "管理后台",
+			"userSettings": "账户偏好设置",
+			"sidebar": "侧边栏",
+			"view": "项目视图"
+		},
+		"settingsGit": "连接在各项目设置的 Git 中配置。",
+		"settingsProject": "在各项目设置中配置。",
+		"settingsUser": "每位用户在账户偏好设置中配置。",
+		"settingsNone": "此插件没有设置项。",
+		"settingsDisabled": "启用插件后可查看设置。",
+		"openPreferences": "打开账户偏好设置",
+		"network": "网络",
+		"fromPlugin": "插件声明",
+		"noHosts": "此插件未声明任何外部主机。",
+		"permissions": "权限",
+		"noPermissions": "未请求任何权限。",
+		"approved": "管理员已批准",
+		"declared": "插件声明的权限",
+		"about": "关于",
+		"statInstalled": "已安装：{{count}}",
+		"statUpdates": "可更新：{{count}}",
+		"statAttention": "需要处理：{{count}}",
+		"columnPlugin": "插件",
+		"columnVersion": "版本",
+		"columnStatus": "状态",
+		"noMatch": "没有匹配的插件。",
+		"filter": {
+			"all": "所有状态",
+			"enabled": "已启用",
+			"disabled": "已停用",
+			"attention": "需要处理"
 		}
 	}
 }

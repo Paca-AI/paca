@@ -69,6 +69,7 @@ Some things a `plugin.json` can ask for need an administrator's approval. Asking
 | `ENCRYPTION_KEY` in `backend.allowedConfigKeys` | `ENCRYPTION_KEY` | Decrypting the secrets Paca stores |
 | each `backend.requestedSensitiveFields` entry | `sensitive_field:<entry, lowercase>` | Reading and writing that secret column |
 | `"*"` in `backend.allowedOutboundDomains` | `outbound:*` | Sending data to any public host |
+| each `"*.example.com"` entry of `backend.allowedOutboundDomains` | `outbound:*.example.com` (lowercase) | Sending data to any public host under `example.com` |
 | `email.send` in `permissions` | `email.send` | Sending mail through any server the plugin names |
 | `users.password_set_token.issue` in `permissions` | `users.password_set_token.issue` | Creating tokens that set a user's password |
 
@@ -81,7 +82,7 @@ Some things a `plugin.json` can ask for need an administrator's approval. Asking
 
 Whatever the catalog says, the downloaded `plugin.json` decides what needs approval.
 
-Hosts named in `allowedOutboundDomains` need no approval.
+Hosts named in full in `allowedOutboundDomains` need no approval. Hosts a plugin [asks for after it is installed](backend-plugin-system.md#hosts-added-after-installation) are approved one by one.
 
 ## Artifact checksums
 

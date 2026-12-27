@@ -424,6 +424,8 @@ const (
 
 	// CodePluginNotFound indicates the requested plugin does not exist.
 	CodePluginNotFound Code = "PLUGIN_NOT_FOUND"
+	// CodePluginOutboundHostNotFound indicates the plugin has no record of the outbound host.
+	CodePluginOutboundHostNotFound Code = "PLUGIN_OUTBOUND_HOST_NOT_FOUND"
 	// CodePluginNameTaken indicates a plugin with the same reverse-DNS name is already installed.
 	CodePluginNameTaken Code = "PLUGIN_NAME_TAKEN"
 	// CodePluginPermissionApprovalRequired indicates the plugin manifest asks

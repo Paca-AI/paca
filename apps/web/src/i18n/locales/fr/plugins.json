@@ -47,7 +47,8 @@
 					"sensitiveField": "les données secrètes de {{field}}",
 					"anyHost": "envoyer des données à n'importe quel hôte sur Internet",
 					"sendEmail": "envoyer des e-mails via le serveur de messagerie de son choix",
-					"passwordSetToken": "créer des jetons qui définissent le mot de passe d'un utilisateur"
+					"passwordSetToken": "créer des jetons qui définissent le mot de passe d'un utilisateur",
+					"wildcardHost": "envoyer des données à tout hôte correspondant à {{pattern}}"
 				}
 			}
 		}
@@ -68,6 +69,76 @@
 			"projectPage": "Page du Projet",
 			"adminPage": "Page d'Administration",
 			"userSettingsTab": "Onglet Paramètres Utilisateur"
+		}
+	},
+	"outboundHosts": {
+		"description": "Serveurs qu'un plugin peut appeler en plus de ceux déclarés à sa publication, par exemple un GitLab auto-hébergé. N'approuvez que des hôtes de confiance : le plugin peut leur envoyer des données.",
+		"pending": "En attente d'approbation",
+		"reason": "Raison indiquée par le plugin : {{reason}}",
+		"approve": "Approuver",
+		"approveLabel": "Approuver {{host}}",
+		"reject": "Refuser",
+		"rejectLabel": "Refuser {{host}}",
+		"remove": "Retirer",
+		"removeLabel": "Retirer {{host}}",
+		"add": "Ajouter l'hôte",
+		"hostLabel": "Nom d'hôte",
+		"error": "La modification n'a pas pu être enregistrée.",
+		"addError": "Impossible d'ajouter l'hôte. Saisissez uniquement le nom d'hôte, sans https://, port ni chemin."
+	},
+	"manage": {
+		"emptyInstalled": "Aucun plugin installé.",
+		"browse": "Parcourir la place de marché",
+		"back": "Tous les plugins",
+		"notFound": "Ce plugin n'est ni installé ni présent sur la place de marché.",
+		"enabled": "Activé",
+		"disabled": "Désactivé",
+		"needsApproval": "Approbation requise",
+		"hostsToApprove": "Hôtes à approuver : {{count}}",
+		"uninstallTitle": "Désinstaller {{plugin}} ?",
+		"uninstallDescription": "Ses fonctions cessent de marcher et ses autorisations et hôtes approuvés sont supprimés.",
+		"tabOverview": "Aperçu",
+		"tabSettings": "Paramètres",
+		"tabAccess": "Accès",
+		"adds": "Ce qu'il ajoute",
+		"addsGit": "Un fournisseur Git",
+		"addsPlaces": "Apparaît dans : {{places}}",
+		"addsPermissions": "Autorisations pour les rôles : {{names}}",
+		"places": {
+			"taskDetail": "le détail des tâches",
+			"projectSettings": "les paramètres du projet",
+			"projectPage": "les pages du projet",
+			"adminPage": "l'administration",
+			"userSettings": "les préférences du compte",
+			"sidebar": "la barre latérale",
+			"view": "les vues du projet"
+		},
+		"settingsGit": "Les connexions se configurent dans les paramètres de chaque projet, sous Git.",
+		"settingsProject": "Se configure dans les paramètres de chaque projet.",
+		"settingsUser": "Chacun le configure dans les préférences de son compte.",
+		"settingsNone": "Ce plugin n'a aucun paramètre.",
+		"settingsDisabled": "Activez le plugin pour voir ses paramètres.",
+		"openPreferences": "Ouvrir les préférences du compte",
+		"network": "Réseau",
+		"fromPlugin": "Déclaré par le plugin",
+		"noHosts": "Ce plugin ne déclare aucun hôte externe.",
+		"permissions": "Autorisations",
+		"noPermissions": "Aucune autorisation demandée.",
+		"approved": "Approuvé par un administrateur",
+		"declared": "Déclaré par le plugin",
+		"about": "À propos",
+		"statInstalled": "Installés : {{count}}",
+		"statUpdates": "Mises à jour disponibles : {{count}}",
+		"statAttention": "À vérifier : {{count}}",
+		"columnPlugin": "Plugin",
+		"columnVersion": "Version",
+		"columnStatus": "État",
+		"noMatch": "Aucun plugin ne correspond.",
+		"filter": {
+			"all": "Tous les états",
+			"enabled": "Activés",
+			"disabled": "Désactivés",
+			"attention": "À vérifier"
 		}
 	}
 }

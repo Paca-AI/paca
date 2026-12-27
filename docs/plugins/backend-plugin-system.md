@@ -462,11 +462,26 @@ With Helm, step 2 needs the plugins volume still mounted, so run it before setti
 
 ## Outbound Requests
 
-`paca.fetch` checks the request URL against `backend.allowedOutboundDomains`. Matching is exact and case-insensitive; the literal entry `"*"` allows any host, once an administrator approves it (see [Permissions](marketplace.md#permissions), which also covers `requestedSensitiveFields`, `email.send` and `users.password_set_token.issue`). Whatever the manifest says, the URL must be `https` and the host must not resolve to a private or internal address. The address check runs before the request, and again at dial time on the address actually connected to, so a DNS answer that changes in between (rebinding) is still refused.
+`paca.fetch` checks the request URL against `backend.allowedOutboundDomains`. Matching is exact and case-insensitive; a `"*.example.com"` entry covers every subdomain of `example.com` (not `example.com` itself), and the literal entry `"*"` allows any host, both once an administrator approves them (see [Permissions](marketplace.md#permissions), which also covers `requestedSensitiveFields`, `email.send` and `users.password_set_token.issue`). Whatever the manifest says, the URL must be `https` and the host must not resolve to a private or internal address. The address check runs before the request, and again at dial time on the address actually connected to, so a DNS answer that changes in between (rebinding) is still refused.
 
 Redirects are held to the same rules: every hop must be an `https` URL whose host the manifest allows, or the request fails. Declare each host an API redirects between. The one exception is log downloads that an API serves from separate storage through a signed URL: a `GET` or `HEAD` answered by `api.github.com` with a redirect to `productionresultssa*.blob.core.windows.net`, or by `api.bitbucket.org` with a redirect to `*.amazonaws.com` S3, is followed with only the `Accept` and `Range` headers.
 
 `paca.fetch` connects directly and ignores `HTTP_PROXY` and `HTTPS_PROXY`: through a proxy, the address check would apply to the proxy and not to the target.
+
+A wildcard must be the whole first label of a name with at least one dot, and not a registry suffix such as `*.co.uk`. Use one only when the host names vary, and name the narrowest suffix: `*.blob.core.windows.net` lets the plugin send data to anyone's storage account.
+
+### Hosts added after installation
+
+Some hosts are only known once a plugin is set up, such as a self-hosted GitLab. A plugin asks for one with the `paca.outbound_host_request` host function (`plugin.RequestOutboundHost` in the Go SDK):
+
+```go
+status, err := plugin.RequestOutboundHost("gitlab.example.com", "Your GitLab server")
+// status is "pending" until an administrator approves the host, then "approved".
+```
+
+The request grants nothing. Administrators approve or reject it under the **Access** tab of the plugin's page under **Admin → Plugins**, where they can also add a host the plugin never asked for, so a plugin that does not call the function can still be given one. The API is `GET /api/v1/admin/plugins/outbound-hosts`, and `PUT` or `DELETE /api/v1/admin/plugins/{pluginId}/outbound-hosts/{host}`.
+
+An approved host counts as one the manifest names, including for [private network](#hosts-on-a-private-network) access. It is an exact host name (no wildcard, IP literal or port), applies at once on every API replica, is kept across upgrades and is removed with the plugin. A plugin can have 20 requests waiting at a time. A plugin that imports the function does not load on an older Paca, so set `minPacaVersion`.
 
 ### Hosts on a private network
 
@@ -479,7 +494,7 @@ PLUGIN_FETCH_PRIVATE_HOSTS=gitlab.internal,git.corp.example
 A request to a private address then needs all of the following:
 
 - The hostname is in `PLUGIN_FETCH_PRIVATE_HOSTS`. Entries are exact ASCII names: IP literals, wildcards, URLs, `host:port` values, names with a leading or trailing dot and non-ASCII names are ignored, with a warning in the API log at startup. Write an internationalized name in its punycode form (`xn--...`).
-- The plugin's manifest names the host in `allowedOutboundDomains`. `"*"` does not count, because plugins that use it call user-supplied URLs. A plugin whose manifest does not name a listed host cannot call it at all, whatever it resolves to, and the dialer checks the manifest again on new connections. So neither a DNS answer that changes after the first check nor a pooled connection opened for another plugin opens a listed host to a `"*"` plugin.
+- The plugin's manifest names the host in `allowedOutboundDomains`, or an administrator [approved it](#hosts-added-after-installation) for that plugin. A wildcard or `"*"` does not count, because plugins that use it call user-supplied URLs. A plugin whose manifest does not name a listed host cannot call it at all, whatever it resolves to, and the dialer checks the manifest again on new connections. So neither a DNS answer that changes after the first check nor a pooled connection opened for another plugin opens a listed host to a `"*"` plugin.
 - The URL is `https`, and the certificate is trusted by the API container. For an internal CA, mount a bundle holding the system roots and your CA into the `api` service and set `SSL_CERT_FILE` to its path, in a Compose override or the Helm chart's pod spec.
 - The address is in `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, or `fc00::/7` — or in `100.64.0.0/10` (CGNAT, e.g. Tailscale) if `PLUGIN_FETCH_ALLOW_CGNAT=true` is also set (`false` by default).
 

@@ -400,14 +400,11 @@
 	},
 	"plugins": {
 		"title": "插件设置",
-		"description": "为所有用户管理系统级插件面板的排序和可见性。",
+		"description": "安装插件并管理它们可以做什么。",
 		"tabs": {
 			"marketplace": "插件市场",
-			"layout": "扩展点布局"
-		},
-		"marketplace": {
-			"title": "插件市场",
-			"description": "从公开的 paca-plugins 目录安装或卸载插件。"
+			"layout": "扩展点布局",
+			"installed": "已安装"
 		},
 		"layout": {
 			"title": "扩展点布局",

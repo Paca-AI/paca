@@ -136,6 +136,9 @@ type HostServices struct {
 	// function. May be nil, in which case password_set_token_issue always
 	// returns an error.
 	PasswordSetTokenIssuer PasswordSetTokenIssuer
+	// OutboundHosts holds the hosts an administrator approved beyond plugin
+	// manifests, and takes paca.outbound_host_request. May be nil.
+	OutboundHosts OutboundHosts
 	// SMTPPorts are the ports paca.send_email may dial. Empty means
 	// defaultSMTPPorts.
 	SMTPPorts []int
@@ -295,6 +298,10 @@ func instanceCount(p plugindom.Plugin, limits ResourceLimits) int {
 	}
 	return n
 }
+
+// compilationCache, when set, lets runtimes share compiled modules. Only the
+// tests set it: they load the same fixtures over and over.
+var compilationCache wazero.CompilationCache
 
 // Runtime manages the lifecycle of all installed plugin WASM modules.
 type Runtime struct {
@@ -458,6 +465,9 @@ func (r *Runtime) Load(ctx context.Context, p plugindom.Plugin) error {
 	rtCfg := wazero.NewRuntimeConfig().WithCloseOnContextDone(true)
 	if r.limits.MaxMemoryPages > 0 {
 		rtCfg = rtCfg.WithMemoryLimitPages(r.limits.MaxMemoryPages)
+	}
+	if compilationCache != nil {
+		rtCfg = rtCfg.WithCompilationCache(compilationCache)
 	}
 	wasmRT := wazero.NewRuntimeWithConfig(ctx, rtCfg)
 
@@ -1015,6 +1025,7 @@ func (r *Runtime) registerHostModule(ctx context.Context, rt wazero.Runtime, p p
 
 	// --- Outbound fetch host function (PLUG-BE-08) -------------------------
 	r.registerFetchFunction(builder, p)
+	r.registerOutboundHostRequestFunction(builder, p)
 
 	// --- Event and utility functions (PLUG-BE-07) --------------------------
 	r.registerEventFunctions(builder, p, logs)
@@ -2891,7 +2902,8 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 			}
 
 			// Validate the target domain against the plugin's allowlist.
-			if !isAllowedFetchDomain(ctx, req.URL, outboundDomains(p), r.services.FetchPrivateHosts) {
+			allowed := r.fetchAllowlist(ctx, p)
+			if !isAllowedFetchDomain(ctx, req.URL, allowed, r.services.FetchPrivateHosts) {
 				writeErr("fetch: domain not permitted by plugin manifest")
 				return
 			}
@@ -2901,7 +2913,7 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 			if httpClient == nil {
 				httpClient = &http.Client{Timeout: 30 * time.Second}
 			}
-			httpClient = withFetchRedirectGuard(httpClient, outboundDomains(p), r.services.FetchPrivateHosts)
+			httpClient = withFetchRedirectGuard(httpClient, allowed, r.services.FetchPrivateHosts)
 
 			var bodyReader io.Reader
 			if req.Body != "" {
@@ -2916,7 +2928,7 @@ func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.
 
 			// The dialer is shared by all plugins; this tells it which private
 			// hosts this plugin's manifest names, so "*" never unlocks them.
-			dialCtx := netguard.WithAllowedPrivateHosts(ctx, manifestPrivateHosts(p.Manifest.Backend.AllowedOutboundDomains))
+			dialCtx := netguard.WithAllowedPrivateHosts(ctx, manifestPrivateHosts(allowed))
 			httpReq, err := http.NewRequestWithContext(dialCtx, method, req.URL, bodyReader)
 			if err != nil {
 				writeErr("fetch: build request: " + err.Error())
@@ -3051,7 +3063,7 @@ func isAllowedFetchDomain(ctx context.Context, rawURL string, allowed []string, 
 	}
 
 	namedInManifest := manifestNamesHost(allowed, host)
-	if !namedInManifest && !manifestAllowsAnyHost(allowed) {
+	if !namedInManifest && !manifestAllowsAnyHost(allowed) && !matchesWildcard(allowed, host) {
 		return false
 	}
 	if !namedInManifest {
@@ -3081,19 +3093,6 @@ func isAllowedFetchDomain(ctx context.Context, rawURL string, allowed []string, 
 // fetchLookupIPAddr is a seam for tests, which need hostnames that resolve to
 // private addresses.
 var fetchLookupIPAddr = net.DefaultResolver.LookupIPAddr
-
-// outboundDomains is the fetch allowlist p may use: its manifest's, without
-// "*" unless an administrator approved calling any host.
-func outboundDomains(p plugindom.Plugin) []string {
-	if p.Manifest.Backend == nil {
-		return nil
-	}
-	allowed := p.Manifest.Backend.AllowedOutboundDomains
-	if slices.Contains(p.GrantedConfigKeys, plugindom.CapabilityAnyHost) {
-		return allowed
-	}
-	return slices.DeleteFunc(slices.Clone(allowed), func(a string) bool { return strings.TrimSpace(a) == "*" })
-}
 
 // manifestNamesHost reports whether allowed names host. host must already be
 // canonical (netguard.CanonicalHost); manifest entries are canonicalized here,

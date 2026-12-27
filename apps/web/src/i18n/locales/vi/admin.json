@@ -400,14 +400,11 @@
 	},
 	"plugins": {
 		"title": "Cài đặt Plugin",
-		"description": "Quản lý thứ tự và khả năng hiển thị bảng plugin trên toàn hệ thống cho tất cả người dùng.",
+		"description": "Cài plugin và quản lý những gì chúng được làm.",
 		"tabs": {
 			"marketplace": "Chợ Plugin",
-			"layout": "Bố cục điểm mở rộng"
-		},
-		"marketplace": {
-			"title": "Chợ Plugin",
-			"description": "Cài đặt hoặc gỡ cài đặt plugin từ danh mục công khai paca-plugins."
+			"layout": "Bố cục điểm mở rộng",
+			"installed": "Đã cài"
 		},
 		"layout": {
 			"title": "Bố cục điểm mở rộng",

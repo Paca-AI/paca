@@ -529,6 +529,8 @@ func New(cfg *config.Config) (*App, error) {
 	// unkeyed call_api request reuse it and skip the dial check — resolveJevAnswer
 	// uses the per-project client's own transport, so no shared client is needed.
 
+	outboundHostService := pluginsvc.NewOutboundHostService(pgRepo.NewPluginOutboundHostRepository(db), pluginRepo)
+
 	pluginRuntime := pluginrt.NewRuntime(pluginStore, pluginrt.HostServices{
 		DB:        sqlDB,
 		Log:       log,
@@ -546,6 +548,7 @@ func New(cfg *config.Config) (*App, error) {
 		// listed hosts only, for this client only; the pin stays.
 		HTTPClient:             netguard.NewPluginFetchClient(30*time.Second, fetchPrivateHosts),
 		FetchPrivateHosts:      fetchPrivateHosts,
+		OutboundHosts:          outboundHostService,
 		SMTPPorts:              cfg.Plugins.SMTPAllowedPorts,
 		Authorizer:             authorizer,
 		Cache:                  cacheStore,
@@ -806,6 +809,7 @@ func New(cfg *config.Config) (*App, error) {
 		Skills:             handler.NewSkillsHandler(pluginService, pluginStore),
 		PluginAssets:       handler.NewPluginAssetsHandler(pluginStore),
 		Plugin:             pluginHandler,
+		PluginOutboundHost: handler.NewPluginOutboundHostHandler(outboundHostService),
 		Agent:              agentHandler,
 		ConfigBundle:       configBundleHandler,
 		Environment:        environmentHandler,
