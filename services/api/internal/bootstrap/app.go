@@ -103,6 +103,9 @@ type App struct {
 // New builds all dependencies and returns a ready-to-run App.
 func New(cfg *config.Config) (*App, error) {
 	log := logger.New(cfg.Env)
+	for _, warning := range cfg.Warnings() {
+		log.Warn("insecure configuration: " + warning)
+	}
 
 	// --- Platform -----------------------------------------------------------
 	db, err := database.Open(database.Config{

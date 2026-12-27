@@ -77,11 +77,14 @@ project/<id>/<kind>/<id>            a project child; kinds: task, sprint, doc, v
                                     environment, role, plugin
 project_group/<id>                  a project group
 user/<id>  role/<id>  agent/<id>  plugin/<id>  settings  sso     platform level, outside any project
+service_account/<id>  git_identity/<id>  initiative/<id>
 ```
 
 `iam.ParseResource` splits a name into kind, id and project. Anything with an empty segment, or whose root is not one of `project`, `project_group`, `user`, `role`, `plugin`, `agent`, `settings`, `sso`, is rejected on save.
 
 Project-level actions (`tasks:read`, `docs:write`, ...) are checked on `project/<id>` for a collection-level request (list, create) and on `project/<id>/<kind>/<id>` for a request about one entity. Platform actions are checked on their *platform root* (`iam.PlatformRootFor`): `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` and `conversations` (chat with a global agent) on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`, `project_groups` on `project_group/*`, `files` on `file/*`, `initiatives` on `initiative/*`. An action with no platform root is checked on `*`, so only a `*` holder passes (fail closed).
+
+A platform route that names one entity is checked on that entity (`user/<id>`, `agent/<id>`, `plugin/<id>`, ...), not on the root, so a `Deny` on it and a role limited to it apply. Use `require.PlatformEntity` (or `require.PluginInBody` when the body names the plugin), never `require.Global`, on such a route. The exception is a user's login-security settings, which are checked on `sso`.
 
 A statement on `*` or a platform root applies at platform level. A *named* action granted on a platform root does not open a project (this is the fix for GHSA-hjcj-373w-vq8m): only `*` on `*`, or a grant on `project/...`, reaches inside projects.
 

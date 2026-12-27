@@ -231,6 +231,17 @@ SELECT id, name FROM projects WHERE is_public AND deleted_at IS NULL;
 
 The `is_public` field is gone from the project create/update/read API (clients that still send it are ignored). A `Deny` (for example `tasks:read`) on a project is now honoured for tasks fetched by id and their activities, links and attachments; workspace-wide `projects:read` still lists and opens projects but no longer reads their contents.
 
+## Upgrading: admin routes on one entity, and configuration warnings
+
+**Permissions.** An admin route that names one user, global agent, plugin or Git identity is now checked on that entity (`user/<id>`, `agent/<id>`, `plugin/<id>`, `git_identity/<id>`) instead of the whole collection. Roles that allow the collection (`user/*` and so on) or `*` work as before. Two things change:
+
+- A `Deny` on one of these entities now applies on the admin routes. Before, it was ignored there.
+- A role that allows only some of these entities now reaches them there. Before, it was refused.
+
+Lists, and creating or installing, are still checked on the collection, so a list still shows an entity the role denies. A user's login-security settings (`settings.security:write`) have no per-user resource.
+
+**Configuration.** The API logs a warning starting with `insecure configuration:` for each credential that is an example value published in this repository or a placeholder, for a `JWT_SECRET` shorter than 32 characters, and for `COOKIE_SECURE=false` with an https `PUBLIC_URL`. It still starts. Each message says how to fix it. For a new installation, `deploy/.env.production.example` no longer fills in any credential, so Compose stops until you set them. An existing `.env` needs no change.
+
 ## Object Storage
 
 All environments ship with [RustFS](https://rustfs.com), an S3-compatible object store, so file attachments work out of the box without an AWS account. The API service is storage-provider-agnostic: switching to AWS S3 only requires changing a handful of environment variables, and switching the self-hosted backend itself (as happened when this project moved off MinIO — see below) only ever requires changing the bundled container, never application code.
