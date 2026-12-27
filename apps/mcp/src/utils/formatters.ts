@@ -5,6 +5,7 @@ import type {
 	Document,
 	LinkedTaskSummary,
 	Project,
+	ProjectGroup,
 	ProjectMember,
 	Sprint,
 	Task,
@@ -362,8 +363,21 @@ export function formatProject(project: Project): string {
 ID: ${project.id}
 Description: ${project.description || "No description"}
 Task ID Prefix: ${project.task_id_prefix || "None"}
+Project Group ID: ${project.project_group_id || "None"}
 Created by: ${project.created_by || "Unknown"}
 Created: ${project.created_at}`;
+}
+
+/**
+ * Formats a project group into a readable string.
+ * @param group - The project group to format
+ * @returns Formatted project group string
+ */
+export function formatProjectGroup(group: ProjectGroup): string {
+	return `Project Group: ${group.name}
+ID: ${group.id}
+Projects: ${group.project_count}
+Your actions: ${group.actions.join(", ") || "None"}`;
 }
 
 /**

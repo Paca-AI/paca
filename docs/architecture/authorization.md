@@ -49,6 +49,7 @@ Built-in actions:
 | `users` | `read`, `write`, `delete` |
 | `roles` | `read`, `write`, `assign` |
 | `projects` | `read`, `write`, `create`, `delete` |
+| `project_groups` | `read`, `write` |
 | `project.members` | `read`, `write` |
 | `project.activities` | `read` |
 | `project` | `export` |
@@ -74,14 +75,20 @@ project/<id>                        a project
 project/<id>/<kind>/<id>            a project child; kinds: task, sprint, doc, view,
                                     workflow, annotation, conversation, agent,
                                     environment, role, plugin
+project_group/<id>                  a project group
 user/<id>  role/<id>  agent/<id>  plugin/<id>  settings  sso     platform level, outside any project
+service_account/<id>  git_identity/<id>  initiative/<id>
 ```
 
-`iam.ParseResource` splits a name into kind, id and project. Anything with an empty segment, or whose root is not one of `project`, `user`, `role`, `plugin`, `agent`, `settings`, `sso`, is rejected on save.
+`iam.ParseResource` splits a name into kind, id and project. Anything with an empty segment, or whose root is not one of `project`, `project_group`, `user`, `role`, `plugin`, `agent`, `settings`, `sso`, is rejected on save.
 
-Project-level actions (`tasks:read`, `docs:write`, ...) are checked on `project/<id>` for a collection-level request (list, create) and on `project/<id>/<kind>/<id>` for a request about one entity. Platform actions are checked on their *platform root* (`iam.PlatformRootFor`): `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` and `conversations` (chat with a global agent) on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`, `files` on `file/*`, `initiatives` on `initiative/*`. An action with no platform root is checked on `*`, so only a `*` holder passes (fail closed).
+Project-level actions (`tasks:read`, `docs:write`, ...) are checked on `project/<id>` for a collection-level request (list, create) and on `project/<id>/<kind>/<id>` for a request about one entity. Platform actions are checked on their *platform root* (`iam.PlatformRootFor`): `users` on `user/*`, `roles` on `role/*`, `plugins` on `plugin/*`, `agents` and `conversations` (chat with a global agent) on `agent/*`, `settings` on `settings`, `settings.sso` on `sso`, `projects` on `project`, `project_groups` on `project_group/*`, `files` on `file/*`, `initiatives` on `initiative/*`. An action with no platform root is checked on `*`, so only a `*` holder passes (fail closed).
+
+A platform route that names one entity is checked on that entity (`user/<id>`, `agent/<id>`, `plugin/<id>`, ...), not on the root, so a `Deny` on it and a role limited to it apply. Use `require.PlatformEntity` (or `require.PluginInBody` when the body names the plugin), never `require.Global`, on such a route. The exception is a user's login-security settings, which are checked on `sso`.
 
 A statement on `*` or a platform root applies at platform level. A *named* action granted on a platform root does not open a project (this is the fix for GHSA-hjcj-373w-vq8m): only `*` on `*`, or a grant on `project/...`, reaches inside projects.
+
+`projects:create` is checked on two roots: on `project` for a project without a group, and on `project_group/<id>` for one that is created in a group or moved into it. A grant on `project` alone does not reach into a group. A grant on `project_group/...` gives nothing inside the projects of the group. `roles:assign` is checked there too, on `project_group/<id>/role/<roleId>`, for the roles that [members of a group](project-groups.md#members) get.
 
 ### Conditions
 
@@ -114,7 +121,8 @@ Creates and moves are judged on the attributes the request carries: `AuthorizeCr
 - `project_id NULL`: a **platform-wide** attachment.
 - `project_id` set: the role applies only inside that project.
 - A principal can hold **several roles** at once; permissions are the union of what each role allows, each after its own `Deny` statements. This holds for every kind of account: platform roles, and for project members roles scoped to the project.
-- `project_members` rows keep membership identity (assignees, chat sessions) but carry no role. A member with no attached role sees nothing.
+- `project_members` rows keep membership identity (assignees, chat sessions) but carry no role. A member with no role, attached or through the project's group, sees nothing.
+- **Through a project group.** `project_group_members` gives an account roles in every project of a group. The view `effective_role_attachments` is `role_attachments` plus these, one row per project, and is what the policy loader, `Control` and the member and holder lists read. `role_attachments` itself holds direct roles only, so code that writes or replaces attachments keeps using the table, and code that asks what somebody may do has to use the view. See [project groups](project-groups.md#members).
 - A role named in a request must be attachable in that scope: a platform role anywhere, a project-owned role only inside its project (`422 ROLE_NOT_ATTACHABLE` otherwise).
 - **Project-owned roles name only their project.** A role with an owning project may only name `project/<ownId>` or `project/<ownId>/...`; create, update and validate (`projectResourceIssues` in the role service) reject anything else with `422 ROLE_POLICY_INVALID` and an issue at `statements[i].resources[j]`. A platform role may name any resource, including specific projects or `project/*`. Migration 000067 rewrote existing project-owned roles to comply.
 - A **project-role template** is a role with no owning project whose policy resources *all* have a wildcard project segment (`project/*`, `project/*/task/*`; `PolicyIsProjectTemplate`). It can only be attached per project (as a member or project agent). Attaching it platform-wide (`PUT /admin/users/{id}/roles`, `PUT /admin/agents/{id}/roles`, user creation) or making it the default role is refused with `ROLE_NOT_ATTACHABLE`, because it would grant the template's powers in every project. The workspace role pickers hide templates. A platform role that names specific projects (`project/<id>/*`) is not a template: it can be attached platform-wide and reaches exactly those projects.
@@ -126,7 +134,7 @@ Attachments are managed as *replace-sets* (`PUT .../roles` with `role_ids`), see
 
 `internal/bootstrap/defaultroles` embeds the shipped policies. Platform roles `SUPER_ADMIN` (`*` on `*`), `ADMIN` and `USER` are `is_system`. Startup seeding creates any of them that is missing and **reconciles** an existing one to the shipped policy and description, rewriting it whenever they differ, so the built-in roles always match the release. System roles **can be edited** by anyone allowed to write roles, but such an edit lasts only until the next restart; for a custom policy, create a role with another name. They **cannot be deleted** (`409 ROLE_IS_SYSTEM`). Migrations that change a shipped platform policy also set it in the database (e.g. 000104 for `ADMIN`), so the migrated policy equals the shipped one. Reconciliation is by name, so the roles migration 000064 converted keep their ids and holders. Project templates (`Admin`, `Analyst`, `Editor`, `Viewer`) are instantiated into every new project as project-owned roles (`PROJECT_ID` replaced by the real id); the project `Admin` is `is_system`.
 
-`ADMIN` has everything except managing users and workspace roles: `*` on projects (`project`, `project/*`), global agents, plugins, workspace settings, git identities, general files and initiatives, and read-only access to users, service accounts and workspace roles. It does not hold `users:write`, `users:delete`, `roles:write` or `roles:assign` on the platform roots, nor `service_accounts:write`, `settings.sso:write` and `settings.security:write`; the last two are root-equivalent and would let it get around those limits. `USER` has `users:read` on the platform roots, and `conversations:read` and `conversations:write` on `agent/*`, which let every account with the default role chat with global agents. `ADMIN` is written as Allow statements only (no Deny), because a Deny would also bind a person who holds ADMIN together with SUPER_ADMIN. Its project access is an explicit `project/*` grant, not a side effect of a platform-root grant (see GHSA-hjcj-373w-vq8m above).
+`ADMIN` has everything except managing users and workspace roles: `*` on projects (`project`, `project/*`), global agents, plugins, workspace settings, git identities, general files, initiatives and project groups, and read-only access to users, service accounts and workspace roles. It does not hold `users:write`, `users:delete`, `roles:write` or `roles:assign` on the platform roots, nor `service_accounts:write`, `settings.sso:write` and `settings.security:write`; the last two are root-equivalent and would let it get around those limits. `USER` has `users:read` on the platform roots, and `conversations:read` and `conversations:write` on `agent/*`, which let every account with the default role chat with global agents. `ADMIN` is written as Allow statements only (no Deny), because a Deny would also bind a person who holds ADMIN together with SUPER_ADMIN. Its project access is an explicit `project/*` grant, not a side effect of a platform-root grant (see GHSA-hjcj-373w-vq8m above).
 
 ### Root-equivalent actions
 
@@ -158,15 +166,32 @@ Assignment follows `iam:PassRole`. A caller holding `roles:assign` may assign **
 - *Affected roles* are the symmetric difference of the roles the target holds now and the request's `role_ids`: added roles and removed roles need the permission; unchanged ones need nothing. Clearing with `role_ids: []` needs it for each role removed. The current set is read through a small lookup (`RoleLookup`, implemented by the role repository: `AccountRoleIDs` and `MemberRoleIDs`).
 - Ids that name no role are checked like any other and, once allowed, reach the service, which answers `422 ROLE_NOT_ATTACHABLE`. A body that does not decode passes through for the handler's `400`. `POST /members` and `POST /agents` without `role_ids` assign nothing and need no `roles:assign` (only their own gate).
 - The gate sits next to the route's other gates, it does not replace them: global agent roles still need `agents:write` on `agent/<id>`, project agent creation still needs `agents:write` and `project.members:write`, and adding a project member still needs `project.members:write`. Changing an existing project member's roles (`PUT .../members/{memberId}/roles`) is only role assignment: `roles:assign` per role, nothing else. Migration 000068 added `roles:assign` next to `project.members:write` in existing Allow statements that reach role resources, so roles that could change member roles before still can. Fail closed: a lookup or authorizer error is `500`, a refusal `403 FORBIDDEN`.
+- `PUT /project-groups/{groupId}/members/{accountId}` passes the same gate with the resource `project_group/<groupId>/role/<roleId>`, next to `project_groups:read` and `project_groups:write` on the group; its answer shows the member with all their roles there. It is one route for adding, changing and removing (`role_ids: []`), so taking a role is checked as well as giving one. `roles:assign` on `project/...` or `role/...` does not reach it, and a grant on `project_group/...` assigns nothing in a single project. Whoever may assign a role in a group may give it to themselves, in all of the group's projects.
 - Shipped roles: the project `Admin` (`*` on `project/<id>/*`) can assign any role inside its project; `Editor` and `Viewer` hold no `roles:assign`; workspace `ADMIN` does not hold it; `SUPER_ADMIN` holds everything.
 - A request that changes nothing (every `role_ids` entry unchanged) needs no `roles:assign`, but still passes through the route's other gates.
 
+### Moving a project between groups
+
+`PUT /projects/{projectId}/group` needs `projects:write` on the project and passes the `ProjectMove` gate, which asks for:
+
+1. `roles:assign` on **every** role inside the project, `project/<projectId>/role/*`, with no `Deny` in the way;
+2. `projects:create` on the target group, `project_group/<groupId>`. Taking a project out of its group needs only the first.
+
+The first rule cannot be asked with `Authorize`, which answers for one resource. `Authorizer.AuthorizeAll` answers whether a role covers a whole resource pattern. A conditional `Allow` does not count and a conditional `Deny` does, so it errs towards refusing. The project `Admin` and workspace `ADMIN` roles pass. Someone who may assign only some of the project's roles does not. See [project groups](project-groups.md#moving-a-project).
+
 ### Controlling an account
 
-A user, an agent and a service account are all **accounts**, and one rule covers them. Whoever can act as an account can use its roles, so an operation that would let the caller do that needs more than its own action: it needs **control** of the account (`require.Control("<id param>")`, `iam.Authorizer.Controls`). For every role the account holds, platform-wide or in any project, the caller
+A user, an agent and a service account are all **accounts**, and one rule covers them. Whoever can act as an account can use its roles, so an operation that would let the caller do that needs more than its own action: it needs **control** of the account (`require.Control("<id param>")`, `iam.Authorizer.Controls`). For every role the account holds platform-wide or directly in a project, the caller
 
 - holds that role: it is attached to them in that scope (or platform-wide), or their other roles allow everything it allows there, or
 - may `roles:assign` it there.
+
+Roles held through a **project group** are judged once for each role in each group, not in the projects that give them today. The group can get any project later, and whoever controls an agent can widen its allow-list (`allowed_project_ids`). So these roles count also while the group has no project, or the allow-list names none of its projects. For every one of them the caller
+
+- holds that role, or roles that allow everything it allows in any project, platform-wide or in the same group (an agent as the caller: platform-wide only, as its own allow-list can keep the roles of its groups from it), or
+- may `roles:assign` it in that group (`project_group/<id>/role/<roleId>`) or in every project (`project/*/role/<roleId>`).
+
+Holding or assigning the role only in the projects the group has now is not enough.
 
 No role is exempt, the default one included. An account holding no roles needs nothing extra, and an account always controls itself.
 
@@ -222,6 +247,9 @@ r.With(require.Environment(iam.ActionEnvironmentsConnect)).Post("/ssh-keys", h.A
 | `Environment(a...)` | `project/{projectId}/environment/{environmentId}` |
 | `AgentUse(a...)` | `project/{projectId}/agent/{agentId}` (chat sessions of an agent) |
 | `ChatEnvironment()`, `SessionEnvironment()` | `environments:read` on the environment a chat will run in |
+| `ConversationAgent(a)` | `project/{projectId}/agent/{agentId}` of the project conversation the URL names, on every by-id conversation route |
+| `ConversationEnvironment()`, `RetryEnvironment()` | `environments:read` on the environment a message to a conversation drives, or a retry will run in (the agent's default) |
+| `ConfigBundleExport()` | `agents:read` and `workflows:read` on each agent and automation a bundle export names |
 | `PlatformEntity(root, idParam, ...)` | `user/{userId}`, `role/{roleId}`, `agent/{agentId}` |
 | `ConversationByID(idParam, a...)` | the conversation the URL names without a project: `project/<P>/conversation/<C>`, or `agent/<A>` for a global chat |
 | `GlobalChatSession(idParam, a...)` | `agent/<A>`, the agent of the global chat session the URL names |
@@ -231,7 +259,7 @@ r.With(require.Environment(iam.ActionEnvironmentsConnect)).Post("/ssh-keys", h.A
 | `TaskPositionItems` | `tasks:write` on each task named in the items of a bulk task-position update |
 | `TaskBulkChange` | `tasks:write` on each task named in `task_ids` of a bulk update, plus the sprint, status, type and assignees the body sets, before and after, on each task (as `TaskChange`). `add_assignee_ids` is checked as the task's current assignees plus the added ones |
 | `TaskBulkItems` | `tasks:delete` on each task named in `task_ids` of a bulk delete |
-| `Control(idParam)`, `ControlForEmail(idParam)` | every role the account holds, in any project (see [Controlling an account](#controlling-an-account)) |
+| `Control(idParam)`, `ControlForEmail(idParam)` | every role the account holds, in any project or project group (see [Controlling an account](#controlling-an-account)) |
 | `GrantDefaultRole` | the default role, which a new user or global agent starts with (same section) |
 | `AssignRoles(idParam)` | `roles:assign` on `role/{roleId}` for each role the request adds or removes |
 | `AssignMemberRoles`, `AssignNewProjectPrincipalRoles` | `roles:assign` on `project/{projectId}/role/{roleId}` for each role the request adds or removes |
@@ -250,6 +278,12 @@ Other middleware add conditions on top of a gate, never instead of it: `RequireF
 
 A route gate on `project/<p>` cannot hide individual children. List endpoints therefore ask `Authorizer.ListScope(principal, action, projectID, kind)`, which compiles the principal's grants into a predicate tree (`iam.Node`: `True`, `False`, `And`, `Or`, `Not`, attribute conditions) over resources of that kind. Handlers attach it with `scopedContext` and the repository translates it to SQL **inside the list query**, so filtering happens before pagination, counts and sums, never on a fetched page. `Unrestricted()` skips the clause, `DeniesAll()` returns an empty page without querying, and an error fails the request closed. Kinds scoped this way: `agent`, `environment`, `task`, `doc`, `sprint`, `view`, `workflow`, `conversation`, `annotation` (including "assigned to me" task lists). Each kind has a column map in `repository/postgres/iam_scope.go` naming the SQL behind every attribute the schema declares for it; annotations declare none, so only `resource.id` (an Allow or Deny naming one annotation) is expressible and any other key fails the request closed. Callers outside a request (workers, internal services) carry no scope and are unrestricted.
 
+Some queries show several kinds at once, or an entity reached through another, and take more than one scope:
+
+- **Activity logs** (`GET /projects/{projectId}/activities` and an agent's `.../activities`). An entry about a task, document, sprint, view, automation, environment or agent is listed only if the caller may read that entity (`activity_scope.go`). Entries about members, roles and the project follow the route's gate alone. When a condition reads an attribute of an entity that no longer exists, its entries are left out.
+- **Conversations.** The project list is scoped by conversation and by the conversation's agent, so a `Deny` on an agent hides its conversations, as the by-id gates refuse them.
+- **Configuration bundle export.** The route gate authorizes the agents and automations the request names. An automation that travels with a named agent is left out unless the caller may read it, and an export that would have to include an agent the caller may not read is refused.
+
 Two more reads follow the task scope because they expose tasks indirectly:
 
 - **Task positions.** `GET /projects/{projectId}/views/{viewId}/task-positions` (and the `view_id` lookup inside the task list) returns only the manual positions of tasks the caller may read (`tasks:read`), filtered in the query. The bulk write `PUT .../task-positions` names its tasks in the body, so the `TaskPositionItems` gate checks `tasks:write` on every named task and refuses the whole request if any is denied.
@@ -263,6 +297,7 @@ Annotation by-id routes (`/annotations/{id}` and every route nested under a port
 ### What is not decided in the router
 
 - **Which results a caller sees** beyond the list scoping above. `GET /projects`, `GET /projects/workspace-stats` and `GET /projects/workspace-trend` are open to every authenticated user and return every project to a holder of `projects:read` on `project`, and only the caller's own projects otherwise (a data-scoping query inside the handler). The workspace open-task count and its history are further limited to the tasks the caller may read in each project, and the agent count to the agents they may read (see the list scoping above).
+- **Project groups.** `GET /project-groups` is open to every authenticated user. It returns a group only to a caller who sees a project in it (the rule of `GET /projects`), or who holds `project_groups:read`, `project_groups:write` or `projects:create` on it. `roles:assign` on a group is listed in its `actions` but does not make it visible. Being a member of a group that has no project shows nothing. The filter runs in the query, and `project_count` counts only projects the caller sees. `GET /users/me/project-shortlist` is open as well and holds only projects `GET /projects` would list.
 - **Picking a global agent.** `GET /agents` lists the global agents to every authenticated user, with only what is needed to pick one, also when the caller may not chat with them: the project "add member" dialog uses it too. With `chattable=true` it is scoped like the lists above, to the agents the caller holds `conversations:write` on. `GET /agents/llm-models`, `GET /agents/skill-templates` and an agent's own `GET /agents/me/global-permissions` and `/me/projects` are open as well.
 - **Workspace search.** `GET /search` is open to every authenticated user and decides what it returns inside the handler, from the same project set: projects the caller holds `projects:read` on; tasks they may read in each project (the list scoping above); and people who are live members of a project whose member list the caller may read (`project.members:read`), so a regular user finds only their teammates. A user admin (platform-wide `users:write`) finds every user. `users:read` does not lift the team limit, because the built-in default role (`USER`) gives it to everyone. The per-project checks are answered with one `Authorizer.AuthorizeMany` call; an authorizer error is a `500`, never a wider result.
 - **Plugin routes.** A plugin declares its middleware policy in its manifest, applied when the request arrives (`PluginHandler.applyPluginRouteMiddlewares`, `requireActions`).
@@ -322,6 +357,7 @@ cd services/api && go test ./internal/... ./test/integration/
 
 - **An agent's key is in its sandbox.** `services/agent-runner` sets `PACA_API_KEY` in the sandbox environment and the key is stable until revoked, so anyone who can make the agent run a command, or open a shell (`environments:connect`) on its environment, can likely read and keep it. Short-lived per-run tokens would close this; they are not built.
 - **Using an agent lends its authority.** A caller with `conversations:write` on an agent can have it do anything the agent's roles allow. A run is not intersected with the person's permissions.
+- **Automations run as the system.** `workflows:write` lets its holder have the engine change tasks and sprints, start any agent in the project and send HTTP requests, whatever else their roles allow or deny. No node is checked against the author, the activator or whoever fired the trigger. It is not root-equivalent, but it is a powerful action: see [Automation workflows](automation-workflows.md#what-workflowswrite-lets-someone-do).
 - **Control is checked when the change is made.** Configuration added to an agent before it was given a role still runs afterwards: whoever assigns a role to an agent vouches for its current setup.
 - **No account-wide block.** A `Deny` limits its own role only.
 - **Global chat with one agent.** A role that allows `conversations:*` only on `agent/<id>` can chat with that agent through the by-id routes, but `GET /agents/conversations` and `POST /agents/resolve-auto` need the action on `agent/*` and refuse it, and `GET /users/me/global-permissions` does not list the actions. To allow some agents only, allow `agent/*` and deny the others by id in the same role.

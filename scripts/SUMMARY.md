@@ -10,9 +10,6 @@ I've created a complete solution for building, installing, and removing Paca plu
 4. **`scripts/uninstall-plugin.sh`** - Lightweight wrapper for removal
 5. **`scripts/README.md`** - Comprehensive documentation
 6. **`scripts/QUICK_START.md`** - Quick reference guide
-7. **`scripts/REMOVE_PLUGIN_GUIDE.md`** - Plugin removal documentation
-8. **`scripts/API_KEY_GUIDE.md`** - API key creation and management
-9. **`scripts/CHANGES.md`** - Recent changes and migration guide
 
 ## Quick Start
 
@@ -114,7 +111,7 @@ source ~/.bashrc
 - Bun package manager (for building frontend)
 - jq (for JSON parsing)
 - curl (for API calls)
-- Paca API key (required - see [API_KEY_GUIDE.md](./API_KEY_GUIDE.md))
+- Paca API key (required - see [Getting an API Key](./README.md#getting-an-api-key))
 - Paca services running and accessible
 
 ## Adding to Your Shell
@@ -140,7 +137,7 @@ Common issues:
 - **API connection failed**: Ensure Paca services are running
 - **Build failed**: Install dependencies manually in backend/frontend directories
 - **Authentication failed**: Verify API key is valid and not revoked
-- **How to get API key**: Log in to Paca → Settings → API Keys → Create new key (see [API_KEY_GUIDE.md](./API_KEY_GUIDE.md))
+- **How to get API key**: Log in to Paca → avatar → Account → API keys → New key (see [Getting an API Key](./README.md#getting-an-api-key))
 
 ## Documentation
 

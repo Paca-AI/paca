@@ -29,6 +29,9 @@ var (
 	// in the requested scope (a project-owned role outside its project, or
 	// anywhere platform-wide).
 	ErrNotAttachable = errors.New("role: role cannot be attached here")
+	// ErrUsedByProjectGroup means people hold the role through a project group.
+	// Unlike a role given directly it is not taken from them with the role.
+	ErrUsedByProjectGroup = errors.New("role: people hold this role through a project group")
 	// ErrUserNotFound means the user does not exist or is deleted.
 	ErrUserNotFound = errors.New("role: user not found")
 	// ErrServiceAccountNotFound means the service account does not exist or is deleted.

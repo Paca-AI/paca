@@ -46,6 +46,18 @@ import (
 // something worth blocking capacity over.
 const sessionInfoTimeout = 10 * time.Second
 
+// maxBufferedReplyBytes is the most reply text held before it is persisted
+// without waiting for a paragraph to end.
+const maxBufferedReplyBytes = 64 << 10
+
+// replyDue reports whether the buffered reply text, buffered bytes long and
+// ending in chunk, should be persisted now. "\n\n" is the paragraph boundary
+// Markdown itself uses; the size limit is for a reply that never has one,
+// which would otherwise accumulate for the whole turn.
+func replyDue(buffered int, chunk string) bool {
+	return buffered >= maxBufferedReplyBytes || strings.Contains(chunk, "\n\n")
+}
+
 // sessionCloseTimeout bounds the best-effort ACP session/close call after a
 // turn attached to a static environment ends. It is independent of the
 // turn's own (often already-expired) context: closing the session is what
@@ -498,11 +510,7 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 				return
 			}
 			chunkBuf.WriteString(chunk.Content.Text)
-			// "\n\n" is the paragraph boundary — the same one Markdown
-			// itself uses to separate blocks, so this lines up with how
-			// the reply actually reads once rendered, not an arbitrary
-			// chunk-count or byte-length cutoff.
-			if strings.Contains(chunk.Content.Text, "\n\n") {
+			if replyDue(chunkBuf.Len(), chunk.Content.Text) {
 				flushChunkBuf()
 			}
 			return

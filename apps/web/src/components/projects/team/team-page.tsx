@@ -24,6 +24,7 @@ import {
 	projectQueryOptions,
 	removeProjectMember,
 } from "@/lib/project-api";
+import { projectGroupsQueryOptions } from "@/lib/project-group-api";
 import { projectRolesInfiniteQueryOptions } from "@/lib/role-api";
 import { AddMemberDialog } from "./add-member-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
@@ -46,6 +47,11 @@ export function TeamPage({ projectId }: { projectId: string }) {
 	const isPermissionsLoading =
 		isGlobalPermissionsLoading || isProjectPermissionsLoading;
 	const { data: project } = useQuery(projectQueryOptions(projectId));
+	const groupId = project?.project_group_id;
+	const { data: groups } = useQuery({
+		...projectGroupsQueryOptions,
+		enabled: !!groupId,
+	});
 	const canReadMembers =
 		hasPermission("project.members:read") ||
 		hasProjectPermission("project.members:read");
@@ -103,7 +109,11 @@ export function TeamPage({ projectId }: { projectId: string }) {
 	const roles = useRolesByIds(
 		projectId,
 		[
-			...new Set((members ?? []).flatMap((m) => m.roles.map((r) => r.id))),
+			...new Set(
+				(members ?? []).flatMap((m) =>
+					[...m.roles, ...m.group_roles].map((r) => r.id),
+				),
+			),
 		].slice(0, 100),
 	);
 	const clearFilters = () => {
@@ -118,12 +128,13 @@ export function TeamPage({ projectId }: { projectId: string }) {
 			if (!removingMember) return Promise.resolve();
 			return removeProjectMember(projectId, removingMember.id);
 		},
-		onSuccess: async () => {
+		// Also after an error: the member may have joined the project's group.
+		onSettled: async (_data, error) => {
 			await queryClient.invalidateQueries({
 				queryKey: projectMembersKey(projectId),
 			});
 			invalidateMemberDirectory(projectId);
-			setRemovingMember(null);
+			if (!error) setRemovingMember(null);
 		},
 	});
 
@@ -164,6 +175,7 @@ export function TeamPage({ projectId }: { projectId: string }) {
 
 			<TeamMembersContent
 				projectId={projectId}
+				group={groups?.find((g) => g.id === groupId)}
 				noPermission={noPermission}
 				isLoading={isLoading}
 				members={members}
@@ -207,8 +219,11 @@ export function TeamPage({ projectId }: { projectId: string }) {
 				member={removingMember}
 				projectName={project?.name}
 				isPending={removeMutation.isPending}
-				isError={removeMutation.isError}
-				onClose={() => setRemovingMember(null)}
+				error={removeMutation.error}
+				onClose={() => {
+					setRemovingMember(null);
+					removeMutation.reset();
+				}}
 				onRemove={() => removeMutation.mutate()}
 			/>
 		</div>

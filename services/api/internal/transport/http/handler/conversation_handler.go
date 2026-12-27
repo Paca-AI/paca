@@ -214,7 +214,9 @@ func (h *ConversationHandler) ListConversations(w http.ResponseWriter, r *http.R
 	filter.ProjectID = &projectID
 	filter.ViewerMemberID = &memberID
 
-	ctx, err := scopedContext(r, h.listScoper, iam.ActionConversationsRead, projectID, "conversation")
+	ctx, err := scopedContexts(r, h.listScoper, projectID,
+		scopedRead{iam.ActionConversationsRead, "conversation"},
+		scopedRead{iam.ActionConversationsRead, "agent"})
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

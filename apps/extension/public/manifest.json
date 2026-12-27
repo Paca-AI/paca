@@ -23,7 +23,7 @@
     "service_worker": "background/index.js",
     "type": "module"
   },
-  "permissions": ["webRequest"],
+  "permissions": ["webRequest", "storage"],
   "host_permissions": ["<all_urls>"],
   "content_scripts": [
     {

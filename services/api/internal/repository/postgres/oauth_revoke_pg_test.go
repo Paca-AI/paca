@@ -143,7 +143,7 @@ func TestOAuthConnectorsPG_RevokeEndsTheClientsTokensImmediately(t *testing.T) {
 	}
 
 	for i := 0; i < 2; i++ {
-		if err := fx.store.RevokeConnector(t.Context(), account, fx.clientID); err != nil {
+		if _, err := fx.store.RevokeConnector(t.Context(), account, fx.clientID); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -324,6 +324,7 @@ func (m *Manager) buildEnvironmentDeployment(name string, cfg sandbox.Environmen
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
 				Spec: corev1.PodSpec{
 					AutomountServiceAccountToken:  ptr.To(false),
+					EnableServiceLinks:            ptr.To(false),
 					TerminationGracePeriodSeconds: &terminationGrace,
 					ImagePullSecrets:              m.pullSecretsFor(image),
 					Containers:                    containers,
@@ -1025,9 +1026,9 @@ func (m *Manager) CopyToEnvironment(ctx context.Context, backendRef, destPath st
 	if err != nil {
 		return err
 	}
-	var stderr bytes.Buffer
+	stderr := sandbox.NewOutputBuffer(maxExecStderrBytes, nil)
 	cmd := []string{"tar", "-xf", "-", "-C", destPath}
-	if err := m.streamExec(ctx, podName, containerName, cmd, tarContent, io.Discard, &stderr); err != nil {
+	if err := m.streamExec(ctx, podName, containerName, cmd, tarContent, io.Discard, stderr); err != nil {
 		return fmt.Errorf("sandbox/k8s: copy to environment pod %s: %w (stderr: %s)", podName, err, stderr.String())
 	}
 	return nil
@@ -1043,15 +1044,16 @@ func (m *Manager) ExecEnvironment(ctx context.Context, backendRef string, cmd []
 	if err != nil {
 		return "", 0, err
 	}
-	var buf bytes.Buffer
-	execErr := m.streamExec(ctx, podName, containerName, cmd, nil, &buf, &buf)
+	output, execErr := sandbox.CollectOutput(ctx, sandbox.MaxExecOutputBytes, func(ctx context.Context, out io.Writer) error {
+		return m.streamExec(ctx, podName, containerName, cmd, nil, out, out)
+	})
 	if execErr == nil {
-		return buf.String(), 0, nil
+		return output, 0, nil
 	}
 	if code, ok := exitCodeFromExecErr(execErr); ok {
-		return buf.String(), code, nil
+		return output, code, nil
 	}
-	return buf.String(), 0, fmt.Errorf("sandbox/k8s: exec in environment pod %s: %w", podName, execErr)
+	return output, 0, fmt.Errorf("sandbox/k8s: exec in environment pod %s: %w", podName, execErr)
 }
 
 // StreamExecEnvironment runs an interactive PTY session (cmd, typically

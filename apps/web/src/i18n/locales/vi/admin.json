@@ -346,6 +346,22 @@
 			"initiativesWrite": {
 				"label": "Quản lý sáng kiến",
 				"description": "Tạo, sửa, xóa sáng kiến và liên kết công việc vào đó"
+			},
+			"projectGroupsRead": {
+				"label": "Xem nhóm dự án",
+				"description": "Xem mọi nhóm dự án và thành viên của nhóm, kể cả nhóm không có dự án nào bạn mở được. Thành viên của nhóm có quyền truy cập các dự án của nhóm."
+			},
+			"projectGroupsWrite": {
+				"label": "Quản lý nhóm dự án",
+				"description": "Tạo, đổi tên và xóa nhóm dự án. Thành viên của nhóm được quyền truy cập các dự án của nhóm."
+			},
+			"projectGroupsManageMembers": {
+				"label": "Quản lý thành viên nhóm",
+				"description": "Thêm và xóa thành viên trong mọi nhóm dự án và gán cho họ bất kỳ vai trò nào, kể cả cho chính bạn. Thành viên được quyền truy cập các dự án của nhóm. Cần có thêm quyền \"Xem nhóm dự án\" và \"Quản lý nhóm dự án\"."
+			},
+			"projectGroupsCreateProjects": {
+				"label": "Tạo dự án trong nhóm",
+				"description": "Tạo dự án trong bất kỳ nhóm dự án nào và chuyển dự án vào đó. Thành viên của nhóm được quyền truy cập các dự án này."
 			}
 		},
 		"permissionGroups": {
@@ -357,7 +373,8 @@
 			"settings": "Cài đặt",
 			"serviceAccounts": "Tài khoản dịch vụ",
 			"git": "Git",
-			"initiatives": "Sáng kiến"
+			"initiatives": "Sáng kiến",
+			"projectGroups": "Nhóm dự án"
 		},
 		"defaultDialog": {
 			"title": "Đặt vai trò mặc định",
@@ -383,14 +400,11 @@
 	},
 	"plugins": {
 		"title": "Cài đặt Plugin",
-		"description": "Quản lý thứ tự và khả năng hiển thị bảng plugin trên toàn hệ thống cho tất cả người dùng.",
+		"description": "Cài plugin và quản lý những gì chúng được làm.",
 		"tabs": {
 			"marketplace": "Chợ Plugin",
-			"layout": "Bố cục điểm mở rộng"
-		},
-		"marketplace": {
-			"title": "Chợ Plugin",
-			"description": "Cài đặt hoặc gỡ cài đặt plugin từ danh mục công khai paca-plugins."
+			"layout": "Bố cục điểm mở rộng",
+			"installed": "Đã cài"
 		},
 		"layout": {
 			"title": "Bố cục điểm mở rộng",

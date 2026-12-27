@@ -12,10 +12,10 @@
  * plugin tools with core tools and route tool calls.
  */
 
-import { resolve4, resolve6 } from "node:dns/promises";
 import { isIPv4, isIPv6 } from "node:net";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { authHeader } from "./api/auth-header.js";
+import { fetchModuleSource } from "./plugin-fetch.js";
 import type { PacaConfig } from "./types/index.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -357,24 +357,21 @@ async function loadPluginEntry(
 }
 
 /**
- * Resolve a plugin entry URL to a form that Node.js `import()` can consume,
- * while enforcing URL safety rules:
+ * Fetch a plugin entry and return it in a form that Node.js `import()` can
+ * consume (a `data:` URL: Node can't import() remote URLs), while enforcing URL
+ * safety rules. The URL comes from the server, and what it names runs in this
+ * process:
  *
  * - Relative / path-only URLs (e.g. `/plugins-mcp/<id>/mcp.js`) are resolved
- *   against `baseURL` so that Node's `import()` receives an absolute URL.
- * - Only `https://`, `file://`, and `http://` (localhost-only or baseURL host)
- *   URLs are accepted.  Any other scheme is rejected.
- * - For `https://` URLs the hostname is resolved via DNS and the function
- *   throws if any resolved address falls inside a private / internal IP range
- *   (SSRF protection, similar to the API marketplace URL validator) — except
- *   when the hostname is `baseURL`'s own host, which the operator configured
- *   and which may legitimately resolve to a LAN address (split-horizon DNS).
- *   The source is then fetched and re-exposed as a `data:` URL, because Node's
- *   default ESM loader cannot `import()` a remote URL of any scheme (network
- *   imports were experimental and removed in Node 22).
- * - For `http://` URLs the hostname must be localhost, a loopback address, or
- *   the same hostname as `baseURL` (trusted operator-configured gateway).
- *   The source is fetched and re-exposed as a `data:` URL for the same reason.
+ *   against `baseURL`.
+ * - Only `https://` and `http://` are accepted. `file://` is not: it would let
+ *   the server pick a file on this machine to execute.
+ * - `baseURL`'s own host and port is trusted: the operator configured it, and
+ *   on a LAN it may legitimately resolve to a private address.
+ * - Any other `https://` host must not be, or resolve to, a private / internal
+ *   address. The check is made on the address actually connected to.
+ * - Any other `http://` URL is allowed only for a loopback host while `baseURL`
+ *   is loopback too, i.e. a plugin dev server next to a local Paca.
  */
 export async function resolveImportUrl(
 	url: string,
@@ -393,89 +390,50 @@ export async function resolveImportUrl(
 	}
 
 	const scheme = resolved.protocol; // includes trailing ':', e.g. "https:"
-
-	if (scheme === "file:") {
-		return resolved.href;
+	if (scheme !== "https:" && scheme !== "http:") {
+		throw new Error(
+			`Plugin entry URL scheme "${scheme.replace(":", "")}" is not allowed. ` +
+				`Only https:// and http:// (localhost or the gateway) are permitted.`,
+		);
 	}
 
-	// The operator-configured base/gateway host is trusted for both schemes:
-	// the http:// branch below already allows it, and an https:// plugin
-	// entry on that same host must not be rejected just because the host
-	// resolves to a private IP — the normal situation for a LAN / split-
-	// horizon-DNS deployment (e.g. paca.example.lan → 192.168.x.x), where
-	// every plugin's `/plugins-mcp/<id>/mcp.js` resolves against exactly
-	// this host and would otherwise never load.
-	//
 	// Compared as `host` (hostname + effective port), not `hostname` alone:
 	// trusting every port on the base host would let a manifest reach other
-	// TLS services on that machine that the guard otherwise blocks. Not
-	// compared as full `origin` either — the scheme is already fixed by the
-	// branch below, and `URL.host` omits a default port, so
-	// `https://paca.example.lan` and a path-only entry resolved against it
-	// compare equal while `https://paca.example.lan:8443` does not.
-	let baseURLHost: string | undefined;
+	// services on that machine. Not compared as full `origin` either —
+	// `URL.host` omits a default port, so `https://paca.example.lan` and a
+	// path-only entry resolved against it compare equal while
+	// `https://paca.example.lan:8443` does not.
+	let base: URL | undefined;
 	try {
-		baseURLHost = new URL(baseURL).host;
+		base = new URL(baseURL);
 	} catch {
 		// ignore — baseURL may be invalid; fall through to the strict checks
 	}
-	const isBaseURLHost =
-		baseURLHost !== undefined && resolved.host === baseURLHost;
 
-	if (scheme === "https:") {
-		// Guard against SSRF: reject hostnames that resolve to private IPs —
-		// unless it is the configured base/gateway host itself (see above).
-		if (!isBaseURLHost) {
-			await assertNotPrivateHost(resolved.hostname);
-		}
-		// Node's default ESM loader can't import() an https:// URL either —
-		// network imports were experimental and removed in Node 22 — so fetch
-		// the source and evaluate it via a data: URL, same as http:// below.
-		return fetchAsDataUrl(resolved.href);
-	}
-
-	if (scheme === "http:") {
-		// http:// is allowed for localhost/loopback OR the operator-configured
-		// baseURL host (e.g. an internal Docker gateway service, port included).
-		const isTrustedHost = isLocalhostHostname(resolved.hostname) || isBaseURLHost;
-		if (!isTrustedHost) {
+	let isBlockedAddress: ((ip: string) => boolean) | undefined;
+	if (resolved.host !== base?.host) {
+		if (scheme === "https:") {
+			// A literal address is never looked up, so check it here.
+			const host = stripIPv6Brackets(resolved.hostname);
+			if ((isIPv4(host) || isIPv6(host)) && isPrivateIP(host)) {
+				throw new Error(
+					`Plugin entry URL hostname "${host}" is a private/internal IP address`,
+				);
+			}
+			isBlockedAddress = isPrivateIP;
+		} else if (
+			!isLocalhostHostname(resolved.hostname) ||
+			!base ||
+			!isLocalhostHostname(base.hostname)
+		) {
 			throw new Error(
 				`http:// plugin URLs are only allowed for localhost or the configured gateway host. ` +
 					`Got "${resolved.hostname}" — use https:// for remote plugins.`,
 			);
 		}
-
-		// Node.js cannot import() http:// URLs — fetch source and wrap in a
-		// data: URL so import() can evaluate it without network restrictions.
-		return fetchAsDataUrl(resolved.href);
 	}
 
-	throw new Error(
-		`Plugin entry URL scheme "${scheme.replace(":", "")}" is not allowed. ` +
-			`Only https://, http:// (localhost only), and file:// are permitted.`,
-	);
-}
-
-/**
- * Fetches JavaScript source over http(s) and returns it as a base64 `data:`
- * URL that Node's default ESM loader can import(). Neither http:// nor
- * https:// URLs are importable directly — network imports were experimental
- * and removed in Node 22 — so both schemes route through here.
- */
-async function fetchAsDataUrl(url: string): Promise<string> {
-	// redirect: "error" is load-bearing for SSRF safety: assertNotPrivateHost
-	// only validated the *initial* URL's host, so following a redirect could
-	// land on an internal address (cloud metadata 169.254.169.254, RFC-1918,
-	// …) that the guard never re-checked. Plugin modules are served directly
-	// from the operator's gateway and shouldn't redirect, so reject any
-	// redirect outright rather than re-validating each hop.
-	const response = await fetch(url, { redirect: "error" });
-	if (!response.ok) {
-		throw new Error(
-			`Failed to fetch plugin module from ${url}: ${response.status} ${response.statusText}`,
-		);
-	}
-	const source = await response.text();
+	const source = await fetchModuleSource(resolved.href, isBlockedAddress);
 	// base64 to avoid issues with special characters in the source
 	const b64 = Buffer.from(source, "utf8").toString("base64");
 	return `data:text/javascript;base64,${b64}`;
@@ -517,51 +475,6 @@ function isLocalhostHostname(hostname: string): boolean {
 		}
 	}
 	return false;
-}
-
-/**
- * Throws if `hostname` is an IP in a private / internal range, or if it
- * resolves via DNS to such an IP.  Mirrors the Go `IsPrivateOrInternalIP`
- * helper used by the API marketplace URL validator.
- *
- * Note: like the Go implementation this is susceptible to DNS rebinding.
- * For production deployments consider an egress proxy with allowlist filtering.
- */
-async function assertNotPrivateHost(hostname: string): Promise<void> {
-	// URL.hostname keeps brackets around IPv6 literals (e.g. "[::1]"), which
-	// net.isIPv6 rejects; strip them before checking whether it is a bare IP.
-	const bareHost = stripIPv6Brackets(hostname);
-	if (isIPv4(bareHost) || isIPv6(bareHost)) {
-		if (isPrivateIP(bareHost)) {
-			throw new Error(
-				`Plugin entry URL hostname "${bareHost}" is a private/internal IP address`,
-			);
-		}
-		return;
-	}
-
-	// Resolve the hostname and check every resulting IP.
-	const ips: string[] = [];
-	const [v4Result, v6Result] = await Promise.allSettled([
-		resolve4(hostname),
-		resolve6(hostname),
-	]);
-	if (v4Result.status === "fulfilled") ips.push(...v4Result.value);
-	if (v6Result.status === "fulfilled") ips.push(...v6Result.value);
-
-	if (ips.length === 0) {
-		throw new Error(
-			`Failed to resolve plugin entry URL hostname "${hostname}"`,
-		);
-	}
-
-	for (const ip of ips) {
-		if (isPrivateIP(ip)) {
-			throw new Error(
-				`Plugin entry URL hostname "${hostname}" resolves to private/internal IP "${ip}"`,
-			);
-		}
-	}
 }
 
 function formatIPv4(a: number, b: number, c: number, d: number): string {

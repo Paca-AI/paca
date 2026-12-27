@@ -2,6 +2,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { PacaAPIExtendedClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
+import type { MemberRoleSummary, ProjectMember } from "../types/index.js";
 import { formatList } from "../utils/index.js";
 
 const ListProjectMembersSchema = z.object({
@@ -22,7 +23,8 @@ const GetMyProjectPermissionsSchema = z.object({
 const UpdateProjectMemberRoleSchema = z.object({
 	projectId: z.string(),
 	memberId: z.string(),
-	roleIds: z.array(z.string()).min(1),
+	// Empty is fine: somebody with roles through the project group needs none here.
+	roleIds: z.array(z.string()),
 });
 
 const RemoveProjectMemberSchema = z.object({
@@ -78,7 +80,7 @@ export function getProjectMemberTools(): Tool[] {
 		{
 			name: "list_project_members",
 			description:
-				"List the members of a project, one page at a time. When more remain, the reply says so and gives a cursor to pass to the next call.",
+				"List the members of a project, one page at a time. 'Roles' are given in the project itself, 'Roles through the project group' come from its group. When more remain, the reply says so and gives a cursor to pass to the next call.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -137,7 +139,7 @@ export function getProjectMemberTools(): Tool[] {
 		{
 			name: "update_project_member_role",
 			description:
-				"Replace the set of roles a project member holds in the project",
+				"Replace the set of roles a member is given in the project itself. The roles they have through the project group stay. An empty list takes away every role given in the project; without a role through the group the member can then do nothing there, so use remove_project_member instead.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -163,7 +165,8 @@ export function getProjectMemberTools(): Tool[] {
 		},
 		{
 			name: "remove_project_member",
-			description: "Remove a member from a project",
+			description:
+				"Remove a member from a project. The API refuses this for a member with roles through the project group; they can only be removed from the group.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -326,7 +329,11 @@ export function getProjectRoleTools(): Tool[] {
 	];
 }
 
-function formatProjectMember(member: any): string {
+function formatRoleNames(roles: MemberRoleSummary[] = []): string {
+	return roles.map((r) => `${r.name} (${r.id})`).join(", ");
+}
+
+function formatProjectMember(member: ProjectMember): string {
 	// Member ID (member.id) is what task/automation assignment tools expect
 	// (assigneeId, trigger_ai_agent's member_id, ...) — it is NOT the same
 	// value as User ID, and only agent members even have a User ID. Every
@@ -335,9 +342,10 @@ function formatProjectMember(member: any): string {
 	return `Member: ${member.username} (${member.full_name})
 Member ID: ${member.id}
 User ID: ${member.user_id}
-Roles: ${
-		(member.roles ?? []).map((r: any) => `${r.name} (${r.id})`).join(", ") ||
-		"None"
+Roles: ${formatRoleNames(member.roles) || "None"}${
+		member.group_roles?.length
+			? `\nRoles through the project group: ${formatRoleNames(member.group_roles)}`
+			: ""
 	}
 Joined: ${member.joined_at || "N/A"}`;
 }
@@ -417,7 +425,7 @@ export async function handleProjectMemberTool(
 				content: [
 					{
 						type: "text",
-						text: `Member roles updated successfully:\n\n${formatList(roles, formatProjectRole)}`,
+						text: `Member roles updated successfully:\n\n${formatList(roles, formatProjectRole) || "No role given in the project itself"}`,
 					},
 				],
 			};

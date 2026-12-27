@@ -1,13 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServer } from "../server.js";
 import { getAllTools } from "../tools/index.js";
 import { LOCAL_ONLY_TOOL_NAMES } from "../tools/remote-safety.js";
+
+const { moduleSource } = vi.hoisted(() => ({ moduleSource: vi.fn() }));
+vi.mock("../plugin-fetch.js", () => ({ fetchModuleSource: moduleSource }));
 
 // Every core tool that is safe to serve to a remote MCP client: none of these
 // reads or writes the MCP server's own disk or a local git workspace. A new
@@ -19,6 +18,8 @@ const REVIEWED_REMOTE_SAFE = new Set([
 	"create_project",
 	"update_project",
 	"delete_project",
+	"list_project_groups",
+	"move_project_to_group",
 	"list_project_activities",
 	"list_initiatives",
 	"get_initiative",
@@ -701,16 +702,12 @@ describe("createServer in remote mode", () => {
 });
 
 describe("plugin tools in remote mode", () => {
-	let dir: string;
 	const fetchMock = vi.fn();
 
 	beforeEach(() => {
-		// A real plugin module on disk, loaded the way production loads one
-		// (a file:// entry is import()ed as-is), contributing one tool.
-		dir = mkdtempSync(join(tmpdir(), "paca-plugin-"));
-		const entry = join(dir, "mcp.mjs");
-		writeFileSync(
-			entry,
+		// A real plugin module, loaded the way production loads one, contributing
+		// one tool.
+		moduleSource.mockResolvedValue(
 			`export default {
 				tools: [{ name: "plugin_echo", description: "echo", inputSchema: { type: "object" } }],
 				async handleToolCall() {
@@ -729,7 +726,9 @@ describe("plugin tools in remote mode", () => {
 									name: "com.example.echo",
 									enabled: true,
 									manifest: {
-										mcp: { remoteEntryUrl: pathToFileURL(entry).href },
+										mcp: {
+											remoteEntryUrl: "/plugins-mcp/com.example.echo/mcp.js",
+										},
 									},
 								},
 							],
@@ -744,7 +743,7 @@ describe("plugin tools in remote mode", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		fetchMock.mockReset();
-		rmSync(dir, { recursive: true, force: true });
+		moduleSource.mockReset();
 	});
 
 	it("does not list plugin tools remotely", async () => {

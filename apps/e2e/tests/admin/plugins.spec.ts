@@ -7,9 +7,6 @@
 // independent of whatever the stack has installed. Install / uninstall /
 // upgrade are intentionally not clicked.
 //
-// Plugin cards have no role or accessible name of their own, so they are
-// located structurally (nearest `space-y-3` ancestor of the display name).
-
 import {
 	type APIRequestContext,
 	expect,
@@ -18,6 +15,7 @@ import {
 	test,
 } from "@playwright/test";
 import {
+	API_URL,
 	authRequest,
 	BASE_URL,
 	cleanupGlobalRolesByPrefix,
@@ -116,22 +114,26 @@ async function stubPlugins(
 
 const pageHeading = (page: Page) =>
 	page.getByRole("heading", { name: "Plugin Settings" });
+const installedTab = (page: Page) =>
+	page.getByRole("tab", { name: "Installed", exact: true });
 const marketplaceTab = (page: Page) =>
 	page.getByRole("tab", { name: "Marketplace", exact: true });
 const layoutTab = (page: Page) =>
 	page.getByRole("tab", { name: "Extension Point Layout", exact: true });
 const searchBox = (page: Page) =>
-	page.getByRole("textbox", { name: "Search plugins" });
+	page
+		.getByRole("textbox", { name: "Search plugins" })
+		.or(page.getByRole("searchbox", { name: "Search plugins" }));
 
 function pluginCard(page: Page, displayName: string): Locator {
-	return page
-		.getByText(displayName, { exact: true })
-		.locator("xpath=ancestor::div[contains(@class,'space-y-3')][1]");
+	return page.getByRole("listitem").filter({
+		has: page.getByRole("link", { name: displayName, exact: true }),
+	});
 }
 
-async function openPluginsPage(page: Page) {
+async function openPluginsPage(page: Page, tab = "marketplace") {
 	await signIn(page);
-	await page.goto(PLUGINS_URL);
+	await page.goto(`${PLUGINS_URL}?tab=${tab}`);
 	await expect(pageHeading(page)).toBeVisible();
 }
 
@@ -212,6 +214,7 @@ test.describe("Plugins page permission gating", () => {
 		await page.goto(PLUGINS_URL);
 
 		await expect(pageHeading(page)).toBeVisible();
+		await expect(installedTab(page)).toBeVisible();
 		await expect(marketplaceTab(page)).toBeVisible();
 		await expect(layoutTab(page)).toBeVisible();
 	});
@@ -227,31 +230,30 @@ test.describe("Marketplace tab", () => {
 		await openPluginsPage(page);
 	});
 
-	test("The Marketplace tab is shown by default", async ({ page }) => {
-		await expect(pageHeading(page)).toBeVisible();
-		await expect(
-			page.getByText(
-				"Install or uninstall plugins from the public paca-plugins catalog.",
-			),
-		).toBeVisible();
-		await expect(page.getByText("Time Logging", { exact: true })).toBeVisible();
-		await expect(
-			page.getByText("Release Notes", { exact: true }),
-		).toBeVisible();
+	test("The Installed tab is shown by default", async ({ page }) => {
+		await page.goto(PLUGINS_URL);
+
+		await expect(installedTab(page)).toHaveAttribute("aria-selected", "true");
+		await expect(page.getByText("No plugins installed yet.")).toBeVisible();
+		await page.getByRole("button", { name: "Browse marketplace" }).click();
+		await expect(searchBox(page)).toBeVisible();
 	});
 
-	test("A marketplace card shows its version, description and feature badges", async ({
+	test("A marketplace card shows its version and description and links to the plugin's page", async ({
 		page,
 	}) => {
 		const card = pluginCard(page, "Time Logging");
 
 		await expect(card.getByText("1.2.0", { exact: true })).toBeVisible();
 		await expect(card.getByText(TIME_LOGGING.description)).toBeVisible();
-		await expect(card.getByText("Backend", { exact: true })).toBeVisible();
-		await expect(card.getByText("Frontend", { exact: true })).toBeVisible();
-		await expect(card.getByText("Migrations", { exact: true })).toHaveCount(0);
+		await card.getByRole("link", { name: "Time Logging" }).click();
+
+		await expect(page).toHaveURL(/\/admin\/plugins\/e2e-time-logging/);
+		await expect(page.getByText("Backend", { exact: true })).toBeVisible();
+		await expect(page.getByText("Frontend", { exact: true })).toBeVisible();
+		await expect(page.getByText("Migrations", { exact: true })).toHaveCount(0);
 		await expect(
-			card.getByRole("button", { name: "Install", exact: true }),
+			page.getByRole("button", { name: "Install", exact: true }),
 		).toBeVisible();
 	});
 
@@ -289,11 +291,15 @@ test.describe("Marketplace tab", () => {
 });
 
 // ===========================================================================
-// Rule: Installed plugins are reflected on marketplace cards
+// Rule: An installed plugin is listed and has a page of its own
 // ===========================================================================
 
-test.describe("Installed plugins on marketplace cards", () => {
-	test("An installed plugin shows the Installed badge and an Uninstall button", async ({
+test.describe("Installed plugins", () => {
+	const row = (page: Page) =>
+		page.getByRole("row").filter({ hasText: "Time Logging" });
+	const open = (page: Page) => row(page).getByRole("link").click();
+
+	test("An installed plugin is marked on its marketplace card", async ({
 		page,
 	}) => {
 		await stubPlugins(page, {
@@ -305,27 +311,57 @@ test.describe("Installed plugins on marketplace cards", () => {
 		const card = pluginCard(page, "Time Logging");
 		await expect(card.getByText("Installed", { exact: true })).toBeVisible();
 		await expect(
-			card.getByRole("button", { name: "Uninstall", exact: true }),
-		).toBeVisible();
-		await expect(
 			card.getByRole("button", { name: "Install", exact: true }),
 		).toHaveCount(0);
-		await expect(card.getByText("Update available")).toHaveCount(0);
 	});
 
-	test("An installed plugin with a newer marketplace version offers an upgrade", async ({
-		page,
-	}) => {
+	test("Its page offers to uninstall it, and asks first", async ({ page }) => {
+		await stubPlugins(page, {
+			marketplace: [TIME_LOGGING],
+			installed: [installedPlugin(TIME_LOGGING, "1.2.0")],
+		});
+		await openPluginsPage(page, "installed");
+
+		await expect(row(page).getByText("Update available")).toHaveCount(0);
+		await open(page);
+		await page.getByRole("button", { name: "Uninstall", exact: true }).click();
+
+		await expect(page.getByRole("alertdialog")).toContainText(
+			"Uninstall Time Logging?",
+		);
+		await page.getByRole("button", { name: "Cancel" }).click();
+		await expect(page.getByRole("alertdialog")).toHaveCount(0);
+	});
+
+	test("The list can be searched and filtered by status", async ({ page }) => {
+		await stubPlugins(page, {
+			marketplace: [TIME_LOGGING],
+			installed: [installedPlugin(TIME_LOGGING, "1.2.0")],
+		});
+		await openPluginsPage(page, "installed");
+		await expect(page.getByText("Installed: 1")).toBeVisible();
+
+		await searchBox(page).fill("no-such-plugin");
+		await expect(page.getByText("No plugins match.")).toBeVisible();
+		await searchBox(page).fill("time");
+		await expect(row(page)).toBeVisible();
+
+		await page.getByRole("combobox", { name: "Status" }).click();
+		await page.getByRole("option", { name: "Disabled" }).click();
+		await expect(row(page)).toHaveCount(0);
+	});
+
+	test("A newer marketplace version offers an upgrade", async ({ page }) => {
 		await stubPlugins(page, {
 			marketplace: [TIME_LOGGING],
 			installed: [installedPlugin(TIME_LOGGING, "1.0.0")],
 		});
-		await openPluginsPage(page);
+		await openPluginsPage(page, "installed");
 
-		const card = pluginCard(page, "Time Logging");
-		await expect(card.getByText("Update available")).toBeVisible();
+		await expect(row(page).getByText("Update available")).toBeVisible();
+		await open(page);
 		await expect(
-			card.getByRole("button", { name: "Upgrade to 1.2.0" }),
+			page.getByRole("button", { name: "Upgrade to 1.2.0" }),
 		).toBeVisible();
 	});
 });
@@ -356,7 +392,9 @@ test.describe("Encryption key approval", () => {
 		await openPluginsPage(page);
 		const card = pluginCard(page, "Time Logging");
 		await expect(
-			card.getByText("Requests access to: ENCRYPTION_KEY"),
+			card.getByText(
+				"Requests access to: the key that decrypts the secrets Paca stores (ENCRYPTION_KEY)",
+			),
 		).toBeVisible();
 		await card.getByRole("button", { name: "Install" }).click();
 		await expect(page.getByRole("alertdialog")).toBeVisible();
@@ -379,6 +417,107 @@ test.describe("Encryption key approval", () => {
 		expect(sent[0]).toMatchObject({
 			approved_config_keys: ["ENCRYPTION_KEY"],
 		});
+	});
+});
+
+// ===========================================================================
+// Rule: Privileged permissions are spelled out before they are approved
+// (GHSA-q6g7-6rw4-r4ff MED-04)
+// ===========================================================================
+
+test.describe("Privileged permission approval", () => {
+	const PLUGIN = {
+		id: "com.example.e2e-greedy",
+		version: "1.0.0",
+		displayName: "Greedy",
+		permissions: ["email.send", "users.password_set_token.issue"],
+		backend: {
+			requestedSensitiveFields: ["users.password_hash"],
+			allowedOutboundDomains: ["*"],
+		},
+	};
+	const ALL = [
+		"sensitive_field:users.password_hash",
+		"outbound:*",
+		"email.send",
+		"users.password_set_token.issue",
+	];
+
+	async function remove(request: APIRequestContext) {
+		const listed = await request.get(`${API_URL}/plugins`);
+		const plugins = (await listed.json()).data.plugins as Array<{
+			id: string;
+			name: string;
+		}>;
+		for (const p of plugins.filter((p) => p.name === PLUGIN.id)) {
+			await request.delete(`${API_URL}/admin/plugins/${p.id}`);
+		}
+	}
+
+	test.beforeEach(async ({ request }) => {
+		await authRequest(request);
+		await remove(request);
+	});
+	test.afterEach(async ({ request }) => {
+		await authRequest(request);
+		await remove(request);
+	});
+
+	test("The server refuses to install it until every permission is approved", async ({
+		request,
+	}) => {
+		const data = {
+			name: PLUGIN.id,
+			version: PLUGIN.version,
+			manifest: PLUGIN,
+			enabled: false,
+		};
+		const refused = await request.post(`${API_URL}/admin/plugins`, {
+			data: { ...data, approved_config_keys: ALL.slice(1) },
+		});
+		expect(refused.status()).toBe(409);
+		expect((await refused.json()).error_details.config_keys).toBe(
+			"sensitive_field:users.password_hash",
+		);
+
+		const approved = await request.post(`${API_URL}/admin/plugins`, {
+			data: { ...data, approved_config_keys: ALL },
+		});
+		expect(approved.status(), await approved.text()).toBe(201);
+	});
+
+	test("The dialog lists what each permission allows", async ({ page }) => {
+		const sent: unknown[] = [];
+		await page.route(
+			/\/api\/v1\/admin\/plugins\/marketplace\/install$/,
+			(route) => {
+				sent.push(route.request().postDataJSON());
+				return route.fulfill({
+					status: 201,
+					contentType: "application/json",
+					body: JSON.stringify({ success: true, data: {} }),
+				});
+			},
+		);
+		await stubPlugins(page, {
+			marketplace: [{ ...TIME_LOGGING, requested_config_keys: ALL }],
+		});
+		await openPluginsPage(page);
+		await pluginCard(page, "Time Logging")
+			.getByRole("button", { name: "Install" })
+			.click();
+
+		await expect(
+			page.getByRole("alertdialog").getByRole("listitem"),
+		).toHaveText([
+			"the secret data in users.password_hash",
+			"sending data to any host on the internet",
+			"sending email through any mail server it chooses",
+			"creating tokens that set a user's password",
+		]);
+		await page.getByRole("button", { name: "Allow" }).click();
+		await expect.poll(() => sent.length).toBe(1);
+		expect(sent[0]).toMatchObject({ approved_config_keys: ALL });
 	});
 });
 
@@ -436,5 +575,169 @@ test.describe("Plugin-contributed admin pages", () => {
 
 		await expect(page.getByText("Not Found", { exact: true })).toBeVisible();
 		await expect(pageHeading(page)).toHaveCount(0);
+	});
+});
+
+// ===========================================================================
+// Rule: An administrator decides which other hosts a plugin may call
+// ===========================================================================
+
+test.describe("Outbound hosts", () => {
+	const PLUGIN = {
+		id: "com.example.e2e-outbound",
+		version: "1.0.0",
+		displayName: "Outbound",
+		backend: {},
+	};
+	const HOST = `gitlab-${RUN_ID.toLowerCase()}.example.com`;
+
+	async function remove(request: APIRequestContext) {
+		const listed = await request.get(`${API_URL}/plugins`);
+		const plugins = (await listed.json()).data.plugins as Array<{
+			id: string;
+			name: string;
+		}>;
+		for (const p of plugins.filter((p) => p.name === PLUGIN.id)) {
+			await request.delete(`${API_URL}/admin/plugins/${p.id}`);
+		}
+	}
+
+	test.beforeEach(async ({ page, request }) => {
+		await authRequest(request);
+		await remove(request);
+		const installed = await request.post(`${API_URL}/admin/plugins`, {
+			data: {
+				name: PLUGIN.id,
+				version: PLUGIN.version,
+				manifest: PLUGIN,
+				enabled: false,
+			},
+		});
+		expect(installed.ok(), await installed.text()).toBeTruthy();
+		await page.route(MARKETPLACE_URL, (route) =>
+			route.fulfill({ json: { success: true, data: { plugins: [] } } }),
+		);
+		await signIn(page);
+		await page.goto(`${PLUGINS_URL}/${PLUGIN.id}`);
+		await page.getByRole("tab", { name: "Access" }).click();
+	});
+	test.afterEach(async ({ request }) => {
+		await authRequest(request);
+		await remove(request);
+	});
+
+	test("Adding a host approves it, and removing it takes it away", async ({
+		page,
+		request,
+	}) => {
+		const hosts = async () => {
+			const listed = await request.get(
+				`${API_URL}/admin/plugins/outbound-hosts`,
+			);
+			const all = (await listed.json()).data.hosts as Array<{
+				host: string;
+				status: string;
+			}>;
+			return all.filter((h) => h.host === HOST).map((h) => h.status);
+		};
+
+		await page.getByRole("textbox", { name: "Host name" }).fill(HOST);
+		await page.getByRole("button", { name: "Add host" }).click();
+
+		await expect(page.getByText(HOST, { exact: true })).toBeVisible();
+		await expect.poll(hosts).toEqual(["approved"]);
+		await page.reload();
+		await page.getByRole("tab", { name: "Access" }).click();
+		await page.getByRole("button", { name: `Remove ${HOST}` }).click();
+
+		await expect(page.getByText(HOST, { exact: true })).toHaveCount(0);
+		await expect.poll(hosts).toEqual([]);
+	});
+
+	test("A URL in place of a host name is refused", async ({ page }) => {
+		await page
+			.getByRole("textbox", { name: "Host name" })
+			.fill(`https://${HOST}/api`);
+		await page.getByRole("button", { name: "Add host" }).click();
+
+		await expect(page.getByRole("alert")).toContainText(
+			"Enter a host name only",
+		);
+		await expect(
+			page.getByRole("button", { name: `Remove ${HOST}` }),
+		).toHaveCount(0);
+	});
+});
+
+// ===========================================================================
+// Rule: A plugin is switched on and off from its page
+// ===========================================================================
+
+test.describe("Enabling a plugin", () => {
+	const PLUGIN = {
+		id: "com.example.e2e-switch",
+		version: "1.0.0",
+		displayName: "Switchable",
+	};
+
+	async function installed(request: APIRequestContext) {
+		const listed = await request.get(`${API_URL}/plugins`);
+		const plugins = (await listed.json()).data.plugins as Array<{
+			id: string;
+			name: string;
+			enabled: boolean;
+		}>;
+		return plugins.filter((p) => p.name === PLUGIN.id);
+	}
+	async function remove(request: APIRequestContext) {
+		for (const p of await installed(request)) {
+			await request.delete(`${API_URL}/admin/plugins/${p.id}`);
+		}
+	}
+
+	test.beforeEach(async ({ request }) => {
+		await authRequest(request);
+		await remove(request);
+		const response = await request.post(`${API_URL}/admin/plugins`, {
+			data: {
+				name: PLUGIN.id,
+				version: PLUGIN.version,
+				manifest: PLUGIN,
+				enabled: false,
+			},
+		});
+		expect(response.ok(), await response.text()).toBeTruthy();
+	});
+	test.afterEach(async ({ request }) => {
+		await authRequest(request);
+		await remove(request);
+	});
+
+	test("A disabled plugin can be enabled, then uninstalled", async ({
+		page,
+		request,
+	}) => {
+		await page.route(MARKETPLACE_URL, (route) =>
+			route.fulfill({ json: { success: true, data: { plugins: [] } } }),
+		);
+		await signIn(page);
+		await page.goto(`${PLUGINS_URL}/${PLUGIN.id}`);
+
+		const toggle = page.getByRole("switch", { name: "Enabled" });
+		await expect(toggle).not.toBeChecked();
+		await toggle.click();
+		await expect(toggle).toBeChecked();
+		await expect
+			.poll(async () => (await installed(request))[0]?.enabled)
+			.toBe(true);
+
+		await page.getByRole("button", { name: "Uninstall", exact: true }).click();
+		await page
+			.getByRole("alertdialog")
+			.getByRole("button", { name: "Uninstall" })
+			.click();
+
+		await expect(page).toHaveURL(/\/admin\/plugins\/?(\?.*)?$/);
+		await expect.poll(async () => (await installed(request)).length).toBe(0);
 	});
 });

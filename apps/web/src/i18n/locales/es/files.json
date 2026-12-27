@@ -167,7 +167,8 @@
 		"download": "Descargar",
 		"previous": "Archivo anterior",
 		"next": "Archivo siguiente",
-		"close": "Cerrar"
+		"close": "Cerrar",
+		"unsupported": "Este tipo de archivo no se puede previsualizar. Descárgalo para abrirlo."
 	},
 	"toast": {
 		"folderCreated": "Carpeta creada",

@@ -98,6 +98,7 @@ import {
 	environmentQueryOptions,
 } from "@/lib/environment-api";
 import { notifyError } from "@/lib/notify";
+import { invalidateGroupAccess } from "@/lib/project-group-api";
 import { splitShellCommand } from "@/lib/shell-command";
 import { AgentGitTab } from "./AgentGitTab";
 import { AcpBridgeSetup } from "./acp-bridge-setup";
@@ -198,6 +199,23 @@ function OverviewTab({
 	const [assignedCommentWindow, setAssignedCommentWindow] = useState(
 		agent.assigned_comment_window_minutes,
 	);
+	// Which trigger types may start a conversation for this agent — all on by
+	// default (see Agent's trigger switches in agent-api.ts).
+	const [triggerTaskAssigned, setTriggerTaskAssigned] = useState(
+		agent.trigger_task_assigned,
+	);
+	const [triggerCommentMention, setTriggerCommentMention] = useState(
+		agent.trigger_comment_mention,
+	);
+	const [triggerDescriptionWrite, setTriggerDescriptionWrite] = useState(
+		agent.trigger_description_write,
+	);
+	const [triggerAutomationMessage, setTriggerAutomationMessage] = useState(
+		agent.trigger_automation_message,
+	);
+	const [triggerChatMessage, setTriggerChatMessage] = useState(
+		agent.trigger_chat_message,
+	);
 	const savedAllowedProjects = agent.allowed_project_ids ?? null;
 	const [allowedProjects, setAllowedProjects] = useState(savedAllowedProjects);
 	// Order is irrelevant; null (unrestricted) differs from an empty list.
@@ -261,7 +279,7 @@ function OverviewTab({
 	const isAcp = agent.agent_type === "acp";
 	const isProviderCli = agent.agent_type === "provider_cli";
 	// Mirrors agentsvc.requiresSerialDispatch on the server exactly: an
-	// ACP-type agent (apps/acp-bridge's own session model rejects a second
+	// ACP-type agent (apps/cli's own session model rejects a second
 	// concurrent turn rather than queueing it) or any agent attached to a
 	// static environment (provider_cli always is) can never safely run more
 	// than one conversation at once, regardless of what parallelism_limit
@@ -301,6 +319,11 @@ function OverviewTab({
 		effectiveParallelismLimit !== agent.parallelism_limit ||
 		assignedCommentTrigger !== agent.assigned_comment_trigger ||
 		assignedCommentWindow !== agent.assigned_comment_window_minutes ||
+		triggerTaskAssigned !== agent.trigger_task_assigned ||
+		triggerCommentMention !== agent.trigger_comment_mention ||
+		triggerDescriptionWrite !== agent.trigger_description_write ||
+		triggerAutomationMessage !== agent.trigger_automation_message ||
+		triggerChatMessage !== agent.trigger_chat_message ||
 		(isAcp
 			? acpProviderSelect !== (agent.acp_provider ?? "claude-code") ||
 				acpCommandParts.join(" ") !== (agent.acp_command ?? []).join(" ") ||
@@ -332,6 +355,11 @@ function OverviewTab({
 				parallelism_limit: effectiveParallelismLimit,
 				assigned_comment_trigger: assignedCommentTrigger,
 				assigned_comment_window_minutes: assignedCommentWindow,
+				trigger_task_assigned: triggerTaskAssigned,
+				trigger_comment_mention: triggerCommentMention,
+				trigger_description_write: triggerDescriptionWrite,
+				trigger_automation_message: triggerAutomationMessage,
+				trigger_chat_message: triggerChatMessage,
 				...(isAcp
 					? {
 							acp_provider: acpProviderSelect,
@@ -380,6 +408,8 @@ function OverviewTab({
 		},
 		onSuccess: (updated) => {
 			invalidateAgentDirectory(projectId ?? null);
+			// Its allowed projects decide where it has access through a group.
+			if (!projectId) void invalidateGroupAccess(qc);
 			qc.setQueryData(
 				(projectId
 					? agentQueryOptions(projectId, agent.id)
@@ -500,6 +530,47 @@ function OverviewTab({
 						</p>
 					</div>
 				)}
+			</div>
+
+			<div className="space-y-3">
+				<p className="text-sm font-medium">
+					{t("agents.detail.overview.triggersTitle")}
+				</p>
+				<TriggerSwitch
+					label={t("agents.detail.overview.triggerTaskAssignedLabel")}
+					hint={t("agents.detail.overview.triggerTaskAssignedHint")}
+					checked={triggerTaskAssigned}
+					onCheckedChange={setTriggerTaskAssigned}
+					disabled={!canWrite}
+				/>
+				<TriggerSwitch
+					label={t("agents.detail.overview.triggerCommentMentionLabel")}
+					hint={t("agents.detail.overview.triggerCommentMentionHint")}
+					checked={triggerCommentMention}
+					onCheckedChange={setTriggerCommentMention}
+					disabled={!canWrite}
+				/>
+				<TriggerSwitch
+					label={t("agents.detail.overview.triggerDescriptionWriteLabel")}
+					hint={t("agents.detail.overview.triggerDescriptionWriteHint")}
+					checked={triggerDescriptionWrite}
+					onCheckedChange={setTriggerDescriptionWrite}
+					disabled={!canWrite}
+				/>
+				<TriggerSwitch
+					label={t("agents.detail.overview.triggerAutomationMessageLabel")}
+					hint={t("agents.detail.overview.triggerAutomationMessageHint")}
+					checked={triggerAutomationMessage}
+					onCheckedChange={setTriggerAutomationMessage}
+					disabled={!canWrite}
+				/>
+				<TriggerSwitch
+					label={t("agents.detail.overview.triggerChatMessageLabel")}
+					hint={t("agents.detail.overview.triggerChatMessageHint")}
+					checked={triggerChatMessage}
+					onCheckedChange={setTriggerChatMessage}
+					disabled={!canWrite}
+				/>
 			</div>
 
 			{!projectId && agent.agent_scope === "global" && (
@@ -2275,6 +2346,38 @@ export function AgentDetailView({
 					)}
 				</TabsContent>
 			</Tabs>
+		</div>
+	);
+}
+
+// TriggerSwitch is one row of the trigger-switch list: a label, its hint, and
+// the switch itself — the shape the assigned-comment toggle uses, kept in one
+// place so the five trigger switches stay identical.
+function TriggerSwitch({
+	label,
+	hint,
+	checked,
+	onCheckedChange,
+	disabled,
+}: {
+	label: string;
+	hint: string;
+	checked: boolean;
+	onCheckedChange: (checked: boolean) => void;
+	disabled: boolean;
+}) {
+	return (
+		<div className="flex items-center justify-between gap-3">
+			<div>
+				<p className="text-sm font-medium">{label}</p>
+				<p className="text-xs text-muted-foreground">{hint}</p>
+			</div>
+			<Switch
+				checked={checked}
+				onCheckedChange={onCheckedChange}
+				disabled={disabled}
+				aria-label={label}
+			/>
 		</div>
 	);
 }

@@ -77,17 +77,26 @@ Backed by the host's shared Valkey/Redis instance, keyed under a per-plugin name
 
 | Function | Description |
 |---|---|
-| `paca.tasks_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List tasks for the authorised project(s) with filter options. |
-| `paca.task_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get a single task by ID (project scope enforced). |
+| `paca.tasks_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List a project's tasks. |
+| `paca.task_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get a single task by ID. |
 | `paca.project_get(req_ptr, req_len, resp_ptr, max_len) → resp_len` | Get project metadata. |
 | `paca.members_list(req_ptr, req_len, resp_ptr, max_len) → resp_len` | List project members. |
+
+While a plugin serves a request on a route with a project-scoped `requireActions` gate, these four return that project's data only. Elsewhere (event handlers, automation nodes, global routes) the plugin names the project: plugins are trusted with data across projects.
 
 #### Event System
 
 | Function | Description |
 |---|---|
 | `paca.event_subscribe(event_ptr, event_len) → ok` | Subscribe to a named core domain event (e.g., `task.created`, `sprint.closed`). Events are delivered at plugin startup based on manifest declarations. |
-| `paca.event_emit(req_ptr, req_len) → ok` | Emit a plugin-namespaced event (e.g., `com.paca.bdd.scenario_created`) to the Valkey Stream for consumption by the realtime service or other listeners. |
+| `paca.event_emit(req_ptr, req_len) → ok` | Emit a plugin-namespaced event (e.g., `com.paca.bdd.scenario_created`) to the realtime channel and, when it is an automation trigger's `eventTopic`, to the automation engine. |
+| `paca.activity_record(payload_ptr, payload_len) → ok` | Record an activity on a task of the request's project, attributed to the caller. |
+
+What a plugin may emit or record is limited; a refused call returns `ok = 0` and is logged:
+
+- An event topic starts with the plugin's ID (`com.paca.example.`) or its short namespace, the ID's last segment in snake_case (`time_logging.` for `com.paca.time-logging`). The first segment cannot be one the core uses (`task`, `doc`, `notification`, `iam`, `agent`, `git`, ...), and a plugin cannot emit another plugin's trigger topic.
+- In a project request, a `project_id` in the event payload must be that project.
+- An activity type is either a topic of the plugin's own or a `task.` type the core does not use, such as `task.checklist.created`. `task.created`, `task.updated`, `task.comment.*`, `task.link.*`, `task.attachment.*` and `comment` are refused.
 
 #### HTTP Response (used inside route handlers)
 
@@ -385,6 +394,12 @@ Limits are configurable via environment variables (see `services/api/.env.exampl
 | `PLUGINS_MAX_MEMORY_PAGES` | `1024` (64 MiB) | Max WASM linear-memory pages per module instance |
 | `PLUGINS_MAX_REQUEST_BODY_BYTES` | `1048576` (1 MiB) | Max inbound HTTP request body / event payload size |
 | `PLUGINS_MAX_INSTANCES` | `4` | Max WASM instances per plugin, capping `backend.concurrency`; `1` turns concurrent plugin calls off |
+| `PLUGINS_CACHE_MAX_BYTES` | `67108864` (64 MiB) | Max bytes of keys and values one plugin holds in the cache; `0` removes the limit |
+| `PLUGINS_CACHE_MAX_KEYS` | `10000` | Max entries one plugin holds in the cache; `0` removes the limit |
+| `PLUGINS_STORAGE_MAX_BYTES` | `104857600` (100 MiB) | Max bytes one plugin keeps in key-value storage; `0` removes the limit |
+| `PLUGINS_LOG_MAX_LINES_PER_SECOND` | `100` | Max log lines per plugin per second, with a burst of ten seconds' worth; `0` removes the limit |
+
+Some bounds are fixed: a cache or storage key is at most 1 KiB and a value at most 1 MiB; a cache entry lives at most 30 days (also when the plugin asks for no expiry); a log line is cut at 8 KiB. A `cache_set` or `storage_set` over a limit returns `0`, and a refused `cache_set` also drops the key's older value. The storage quota covers `storage_set` only, not the tables a plugin creates in its own schema.
 
 ### Concurrent calls (`backend.concurrency`)
 
@@ -447,9 +462,26 @@ With Helm, step 2 needs the plugins volume still mounted, so run it before setti
 
 ## Outbound Requests
 
-`paca.fetch` checks the request URL against `backend.allowedOutboundDomains`. Matching is exact and case-insensitive; the literal entry `"*"` allows any host. Whatever the manifest says, the URL must be `https` and the host must not resolve to a private or internal address. The address check runs before the request, and again at dial time on the address actually connected to, so a DNS answer that changes in between (rebinding) is still refused.
+`paca.fetch` checks the request URL against `backend.allowedOutboundDomains`. Matching is exact and case-insensitive; a `"*.example.com"` entry covers every subdomain of `example.com` (not `example.com` itself), and the literal entry `"*"` allows any host, both once an administrator approves them (see [Permissions](marketplace.md#permissions), which also covers `requestedSensitiveFields`, `email.send` and `users.password_set_token.issue`). Whatever the manifest says, the URL must be `https` and the host must not resolve to a private or internal address. The address check runs before the request, and again at dial time on the address actually connected to, so a DNS answer that changes in between (rebinding) is still refused.
 
-Redirects are followed. Only the dial-time address check applies to them: a redirect target does not have to be in the manifest and may use `http`, as long as it does not resolve to a private or internal address.
+Redirects are held to the same rules: every hop must be an `https` URL whose host the manifest allows, or the request fails. Declare each host an API redirects between. The one exception is log downloads that an API serves from separate storage through a signed URL: a `GET` or `HEAD` answered by `api.github.com` with a redirect to `productionresultssa*.blob.core.windows.net`, or by `api.bitbucket.org` with a redirect to `*.amazonaws.com` S3, is followed with only the `Accept` and `Range` headers.
+
+`paca.fetch` connects directly and ignores `HTTP_PROXY` and `HTTPS_PROXY`: through a proxy, the address check would apply to the proxy and not to the target.
+
+A wildcard must be the whole first label of a name with at least one dot, and not a registry suffix such as `*.co.uk`. Use one only when the host names vary, and name the narrowest suffix: `*.blob.core.windows.net` lets the plugin send data to anyone's storage account.
+
+### Hosts added after installation
+
+Some hosts are only known once a plugin is set up, such as a self-hosted GitLab. A plugin asks for one with the `paca.outbound_host_request` host function (`plugin.RequestOutboundHost` in the Go SDK):
+
+```go
+status, err := plugin.RequestOutboundHost("gitlab.example.com", "Your GitLab server")
+// status is "pending" until an administrator approves the host, then "approved".
+```
+
+The request grants nothing. Administrators approve or reject it under the **Access** tab of the plugin's page under **Admin → Plugins**, where they can also add a host the plugin never asked for, so a plugin that does not call the function can still be given one. The API is `GET /api/v1/admin/plugins/outbound-hosts`, and `PUT` or `DELETE /api/v1/admin/plugins/{pluginId}/outbound-hosts/{host}`.
+
+An approved host counts as one the manifest names, including for [private network](#hosts-on-a-private-network) access. It is an exact host name (no wildcard, IP literal or port), applies at once on every API replica, is kept across upgrades and is removed with the plugin. A plugin can have 20 requests waiting at a time. A plugin that imports the function does not load on an older Paca, so set `minPacaVersion`.
 
 ### Hosts on a private network
 
@@ -462,15 +494,21 @@ PLUGIN_FETCH_PRIVATE_HOSTS=gitlab.internal,git.corp.example
 A request to a private address then needs all of the following:
 
 - The hostname is in `PLUGIN_FETCH_PRIVATE_HOSTS`. Entries are exact ASCII names: IP literals, wildcards, URLs, `host:port` values, names with a leading or trailing dot and non-ASCII names are ignored, with a warning in the API log at startup. Write an internationalized name in its punycode form (`xn--...`).
-- The plugin's manifest names the host in `allowedOutboundDomains`. `"*"` does not count, because plugins that use it call user-supplied URLs. A plugin whose manifest does not name a listed host cannot call it at all, whatever it resolves to, and the dialer checks the manifest again on new connections. So neither a DNS answer that changes after the first check nor a pooled connection opened for another plugin opens a listed host to a `"*"` plugin.
+- The plugin's manifest names the host in `allowedOutboundDomains`, or an administrator [approved it](#hosts-added-after-installation) for that plugin. A wildcard or `"*"` does not count, because plugins that use it call user-supplied URLs. A plugin whose manifest does not name a listed host cannot call it at all, whatever it resolves to, and the dialer checks the manifest again on new connections. So neither a DNS answer that changes after the first check nor a pooled connection opened for another plugin opens a listed host to a `"*"` plugin.
 - The URL is `https`, and the certificate is trusted by the API container. For an internal CA, mount a bundle holding the system roots and your CA into the `api` service and set `SSL_CERT_FILE` to its path, in a Compose override or the Helm chart's pod spec.
 - The address is in `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, or `fc00::/7` — or in `100.64.0.0/10` (CGNAT, e.g. Tailscale) if `PLUGIN_FETCH_ALLOW_CGNAT=true` is also set (`false` by default).
 
-A redirect to a listed host must meet the same conditions; redirects to other hosts follow the rule above. Hostnames are compared in the IDNA (punycode) form that is actually dialed, so a Unicode spelling of a listed name counts as that name. The connection stays pinned to the checked address. Everything else stays blocked even for a listed host: loopback, link-local (including `169.254.169.254` and other cloud metadata endpoints), the CGNAT range `100.64.0.0/10` unless `PLUGIN_FETCH_ALLOW_CGNAT=true` is set, and IPv6 transition addresses, whatever IPv4 address they carry.
+Redirects must meet the same conditions. Hostnames are compared in the IDNA (punycode) form that is actually dialed, so a Unicode spelling of a listed name counts as that name. The connection stays pinned to the checked address. Everything else stays blocked even for a listed host: loopback, link-local (including `169.254.169.254` and other cloud metadata endpoints), the CGNAT range `100.64.0.0/10` unless `PLUGIN_FETCH_ALLOW_CGNAT=true` is set, and IPv6 transition addresses, whatever IPv4 address they carry.
 
 > **Security:** listing a host lets the plugins that name it reach that internal service, and the API sends them its responses. List only hosts those plugins are meant to talk to, keep the list short, and treat a change to it like a firewall change. The list also trusts whoever controls the DNS records of those names: they can point a listed name at any other private address, so use names from DNS you control. `PLUGIN_FETCH_ALLOW_CGNAT=true` only opens `100.64.0.0/10` for hosts already in `PLUGIN_FETCH_PRIVATE_HOSTS`, and stays off by default because some cloud metadata endpoints live in that range.
 
+## Outbound Mail
+
+`paca.send_email` opens an SMTP connection to the host and port in the plugin's request, for plugins that declare the `email.send` permission. Loopback, link-local and private addresses are blocked, and the port must be 25, 465, 587 or 2525. An operator can replace that list with `PLUGIN_SMTP_ALLOWED_PORTS` (comma-separated) on the API service. The host is not restricted: a plugin with this permission can send to any public mail server.
+
 ## Security Considerations
+
+- **Route responses are never active content.** They share the app's origin, so the host adds `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'` and `X-Content-Type-Options: nosniff` to every response, serves JavaScript content types as `text/plain`, and drops a plugin's own CSP, `Service-Worker-Allowed` and `Clear-Site-Data` headers. JSON and file downloads work as before; an HTML response renders without scripts, styles or images. Ship UI in the frontend bundle instead.
 
 - WASM modules have **no filesystem access** (wazero's WASI filesystem is not mounted).
 - WASM modules have **no raw network access**; all external communication must go through host functions.

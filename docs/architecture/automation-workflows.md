@@ -285,6 +285,49 @@ The shipped project roles carry them: `Admin` (everything), `Editor`
 `internal/bootstrap/defaultroles`. Projects that existed before the IAM
 migration (`000064_iam_roles.sql`) kept the grants their old project roles had.
 
+### What `workflows:write` lets someone do
+
+**An automation does not run with its author's permissions.** The engine runs
+it as the system: no role is consulted when a node runs, whoever wrote it,
+activated it or caused it to fire. Treat `workflows:write` as permission to do
+everything the nodes can do, anywhere in the project:
+
+- change, create, link and comment on tasks, and send notifications;
+- update and complete sprints;
+- start any agent in the project with instructions of the author's choosing.
+  The agent acts with its own roles, and neither `conversations:write` on it
+  nor `environments:read` on its environment is checked, because a run has no
+  member behind it (`internal/transport/triggergate`);
+- send HTTP requests from the server (`call_api`), which can carry task and
+  sprint fields in the URL, headers or body. No other permission covers this;
+- run the actions that installed plugins add.
+
+So a role with `workflows:write` but without `tasks:write` can still change
+tasks, and a `Deny` on a task, sprint, agent or environment does not stop an
+automation. The same applies in these cases:
+
+- Granting `workflows:write` on one workflow limits which graph can be edited,
+  not what that graph can do.
+- Anyone who may write a workflow can change what someone else's active
+  workflow does.
+- A workflow stays active after its author loses access or leaves the project.
+  Deactivate it if that is not wanted.
+
+Grant `workflows:write` only to people and agents you trust with all of the
+above, and leave it out of roles that are meant to be restricted. The shipped
+`Editor` role has it. A member who should not have it needs a role without it:
+a `Deny` in one role does not override an `Allow` in another.
+
+## `call_api` secrets
+
+A `call_api` node's header values and body are secrets. They are encrypted at
+rest with `ENCRYPTION_KEY` (without it, saving them returns
+`503 ENCRYPTION_NOT_CONFIGURED`), and API responses carry `***` in their place,
+whatever the caller's role. Sending `***` back in an update keeps the stored
+value, unless the `url` changes: then the values have to be entered again. The
+method, URL and header names are readable with `workflows:read`, so do not put a
+credential in the URL.
+
 ## AI agent integration
 
 Workflow management is exposed to AI agents as ordinary MCP tools in the

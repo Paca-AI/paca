@@ -14,6 +14,7 @@ import type {
 	UpdateAutomationInput,
 	UpdateAutomationNodeInput,
 } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
@@ -105,7 +106,7 @@ export class PacaAPIAutomationClient {
 		return toPage<Automation>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/automations${queryString}`,
+					apiPath`/api/v1/projects/${projectId}/automations` + queryString,
 					opts,
 				),
 			),
@@ -117,7 +118,7 @@ export class PacaAPIAutomationClient {
 		automationId: string,
 	): Promise<AutomationGraph> {
 		return this.get(
-			`/api/v1/projects/${projectId}/automations/${automationId}`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}`,
 		);
 	}
 
@@ -125,7 +126,7 @@ export class PacaAPIAutomationClient {
 		projectId: string,
 		input: CreateAutomationInput,
 	): Promise<Automation> {
-		return this.post(`/api/v1/projects/${projectId}/automations`, input);
+		return this.post(apiPath`/api/v1/projects/${projectId}/automations`, input);
 	}
 
 	async updateAutomation(
@@ -134,7 +135,7 @@ export class PacaAPIAutomationClient {
 		input: UpdateAutomationInput,
 	): Promise<Automation> {
 		return this.patch(
-			`/api/v1/projects/${projectId}/automations/${automationId}`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}`,
 			input,
 		);
 	}
@@ -144,7 +145,7 @@ export class PacaAPIAutomationClient {
 		automationId: string,
 	): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/automations/${automationId}`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}`,
 		);
 	}
 
@@ -153,7 +154,7 @@ export class PacaAPIAutomationClient {
 		automationId: string,
 	): Promise<Automation> {
 		return this.post(
-			`/api/v1/projects/${projectId}/automations/${automationId}/activate`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}/activate`,
 		);
 	}
 
@@ -162,7 +163,7 @@ export class PacaAPIAutomationClient {
 		automationId: string,
 	): Promise<Automation> {
 		return this.post(
-			`/api/v1/projects/${projectId}/automations/${automationId}/deactivate`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}/deactivate`,
 		);
 	}
 
@@ -174,7 +175,7 @@ export class PacaAPIAutomationClient {
 		input: AddAutomationNodeInput,
 	): Promise<AutomationNode> {
 		return this.post(
-			`/api/v1/projects/${projectId}/automations/${automationId}/nodes`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}/nodes`,
 			input,
 		);
 	}
@@ -186,7 +187,7 @@ export class PacaAPIAutomationClient {
 		input: UpdateAutomationNodeInput,
 	): Promise<AutomationNode> {
 		return this.patch(
-			`/api/v1/projects/${projectId}/automations/${automationId}/nodes/${nodeId}`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}/nodes/${nodeId}`,
 			input,
 		);
 	}
@@ -197,7 +198,7 @@ export class PacaAPIAutomationClient {
 		nodeId: string,
 	): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/automations/${automationId}/nodes/${nodeId}`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}/nodes/${nodeId}`,
 		);
 	}
 
@@ -209,7 +210,7 @@ export class PacaAPIAutomationClient {
 		input: AddAutomationEdgeInput,
 	): Promise<AutomationEdge> {
 		return this.post(
-			`/api/v1/projects/${projectId}/automations/${automationId}/edges`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}/edges`,
 			input,
 		);
 	}
@@ -220,7 +221,7 @@ export class PacaAPIAutomationClient {
 		edgeId: string,
 	): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/automations/${automationId}/edges/${edgeId}`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}/edges/${edgeId}`,
 		);
 	}
 
@@ -235,7 +236,7 @@ export class PacaAPIAutomationClient {
 		return toPage<AutomationRun>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/automations/${automationId}/runs`,
+					apiPath`/api/v1/projects/${projectId}/automations/${automationId}/runs`,
 					opts,
 				),
 			),
@@ -248,7 +249,7 @@ export class PacaAPIAutomationClient {
 		runId: string,
 	): Promise<AutomationRunStep[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/automations/${automationId}/runs/${runId}/steps`,
+			apiPath`/api/v1/projects/${projectId}/automations/${automationId}/runs/${runId}/steps`,
 		);
 		if (Array.isArray(response)) {
 			return response;

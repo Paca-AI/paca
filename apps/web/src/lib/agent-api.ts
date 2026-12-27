@@ -159,7 +159,7 @@ export type ACPProvider =
 // agent-runner's own sandbox/environment container (Goose's "CLI providers"
 // feature, GOOSE_PROVIDER=<CLIProvider>) — a distinct concept from
 // ACPProvider, which names the ACP client the *user's own machine* runs via
-// apps/acp-bridge. Only meaningful for agent_type === "provider_cli".
+// apps/cli. Only meaningful for agent_type === "provider_cli".
 export type CLIProvider =
 	| "claude-code"
 	| "codex"
@@ -236,6 +236,15 @@ export interface Agent {
 	// conversation, 0 means immediately.
 	assigned_comment_trigger: boolean;
 	assigned_comment_window_minutes: number;
+	// Which trigger types may start a conversation for this agent, one switch
+	// per trigger_type (see ConversationTriggerType). All on by default; a
+	// type that is off makes its trigger a no-op — no conversation, no
+	// dispatch, and no error.
+	trigger_task_assigned: boolean;
+	trigger_comment_mention: boolean;
+	trigger_description_write: boolean;
+	trigger_automation_message: boolean;
+	trigger_chat_message: boolean;
 	// Static environment this agent attaches to by default when starting a
 	// new conversation, instead of the ephemeral per-conversation sandbox —
 	// see environment-api.ts / environment-detail.tsx. Null for a global
@@ -451,6 +460,12 @@ export async function createAgent(
 		parallelism_limit?: number;
 		assigned_comment_trigger?: boolean;
 		assigned_comment_window_minutes?: number;
+		// Trigger switches; omitted means on (the server default).
+		trigger_task_assigned?: boolean;
+		trigger_comment_mention?: boolean;
+		trigger_description_write?: boolean;
+		trigger_automation_message?: boolean;
+		trigger_chat_message?: boolean;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 		role_ids: string[];
@@ -489,6 +504,12 @@ export async function updateAgent(
 		parallelism_limit?: number;
 		assigned_comment_trigger?: boolean;
 		assigned_comment_window_minutes?: number;
+		// Trigger switches; omitted leaves them unchanged.
+		trigger_task_assigned?: boolean;
+		trigger_comment_mention?: boolean;
+		trigger_description_write?: boolean;
+		trigger_automation_message?: boolean;
+		trigger_chat_message?: boolean;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 	},
@@ -545,6 +566,12 @@ export interface CreateGlobalAgentPayload {
 	parallelism_limit?: number;
 	assigned_comment_trigger?: boolean;
 	assigned_comment_window_minutes?: number;
+	// Trigger switches; omitted means on (the server default).
+	trigger_task_assigned?: boolean;
+	trigger_comment_mention?: boolean;
+	trigger_description_write?: boolean;
+	trigger_automation_message?: boolean;
+	trigger_chat_message?: boolean;
 	// Always omitted in practice — a global agent has no project to default
 	// an environment from, and the UI never shows this field at global scope
 	// (see agent-detail.tsx's OverviewTab). Kept here only for type parity
@@ -588,6 +615,12 @@ export interface UpdateGlobalAgentPayload {
 	parallelism_limit?: number;
 	assigned_comment_trigger?: boolean;
 	assigned_comment_window_minutes?: number;
+	// Trigger switches; omitted leaves them unchanged.
+	trigger_task_assigned?: boolean;
+	trigger_comment_mention?: boolean;
+	trigger_description_write?: boolean;
+	trigger_automation_message?: boolean;
+	trigger_chat_message?: boolean;
 	// See CreateGlobalAgentPayload.default_environment_id above — unused at
 	// global scope, kept only for DTO type parity.
 	default_environment_id?: string | null;
@@ -697,10 +730,10 @@ export async function sendGlobalChatMessage(
 		contextItems?: ContextItem[];
 		on_busy?: "queue" | "force";
 	},
-): Promise<AgentConversation> {
+): Promise<AgentConversation | null> {
 	const { contextItems, ...rest } = payload;
 	const { data } = await apiClient.instance.post<
-		SuccessEnvelope<{ conversation: AgentConversation }>
+		SuccessEnvelope<{ conversation: AgentConversation | null }>
 	>(
 		`/agents/chat-sessions/${sessionId}/messages`,
 		withContextItems(rest, contextItems),
@@ -861,6 +894,7 @@ export async function sendGlobalConversationMessage(
 export interface AcpBridgeToken {
 	token: string;
 	run_command: string;
+	run_command_powershell: string;
 }
 
 export async function generateAcpBridgeToken(
@@ -986,9 +1020,9 @@ export async function writeTaskDescriptionWithAI(
 	projectId: string,
 	taskId: string,
 	agentId: string,
-): Promise<AgentConversation> {
+): Promise<AgentConversation | null> {
 	const { data } = await apiClient.instance.post<
-		SuccessEnvelope<{ conversation: AgentConversation }>
+		SuccessEnvelope<{ conversation: AgentConversation | null }>
 	>(`/projects/${projectId}/tasks/${taskId}/write-with-ai`, {
 		agent_id: agentId,
 	});
@@ -1615,8 +1649,10 @@ export async function resolveAutoAgent(
 }
 
 export interface StartChatSessionResponse {
-	session: AgentChatSession;
-	conversation: AgentConversation;
+	// Null when the agent's chat_message trigger switch is off: the server
+	// no-ops instead of starting a session (see Agent's trigger switches).
+	session: AgentChatSession | null;
+	conversation: AgentConversation | null;
 }
 
 export async function startChatSession(
@@ -1660,10 +1696,10 @@ export async function sendChatMessage(
 		contextItems?: ContextItem[];
 		on_busy?: "queue" | "force";
 	},
-): Promise<AgentConversation> {
+): Promise<AgentConversation | null> {
 	const { contextItems, ...rest } = payload;
 	const { data } = await apiClient.instance.post<
-		SuccessEnvelope<{ conversation: AgentConversation }>
+		SuccessEnvelope<{ conversation: AgentConversation | null }>
 	>(
 		`/projects/${projectId}/agents/${agentId}/chat-sessions/${sessionId}/messages`,
 		withContextItems(rest, contextItems),

@@ -9,7 +9,7 @@ Paca is a single open-source monorepo with a small set of clearly separated runt
 - `apps/e2e` — the end-to-end test suite built with Playwright; not a deployed runtime, but an external verifier of the full stack.
 - `services/api` — the main application backend built with Go, Chi, and sqlx.
 - `services/realtime` — the real-time delivery service built with Node.js and Socket.IO.
-- `services/agent-runner` — the AI agent execution runtime built with Go, driving Goose over ACP for `llm`-type agents and brokering `acp`-type dispatch to `apps/acp-bridge`.
+- `services/agent-runner` — the AI agent execution runtime built with Go, driving Goose over ACP for `llm`-type agents and brokering `acp`-type dispatch to `apps/cli`.
 
 ## Platform Dependencies
 

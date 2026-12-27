@@ -263,16 +263,10 @@ func (s *Service) record(ctx context.Context, env *environmentdom.Environment, t
 	})
 }
 
-// encryptSecret/decryptSecret fall back to plaintext when no encryptor is
-// configured — same posture as agentsvc.Service.encryptKey (see its doc
-// comment): not fatal, since some self-hosted deployments have no
-// ENCRYPTION_KEY set at all, but the value is never silently lost either
-// way.
+// encryptSecret refuses without an encryptor; decryptSecret still returns a
+// value stored before secrets required one.
 func (s *Service) encryptSecret(plaintext string) (string, error) {
-	if s.encryptor == nil {
-		return plaintext, nil
-	}
-	return s.encryptor.Encrypt(plaintext)
+	return s.encryptor.Protect(plaintext)
 }
 
 func (s *Service) decryptSecret(stored string) (string, error) {

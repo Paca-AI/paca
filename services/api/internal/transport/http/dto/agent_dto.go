@@ -87,6 +87,14 @@ type AgentResponse struct {
 	// agentdom.Agent's fields of the same names.
 	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes int  `json:"assigned_comment_window_minutes"`
+
+	// Per-trigger-type switches, all on by default — see agentdom.Agent's
+	// fields of the same names.
+	TriggerTaskAssigned      bool `json:"trigger_task_assigned"`
+	TriggerCommentMention    bool `json:"trigger_comment_mention"`
+	TriggerDescriptionWrite  bool `json:"trigger_description_write"`
+	TriggerAutomationMessage bool `json:"trigger_automation_message"`
+	TriggerChatMessage       bool `json:"trigger_chat_message"`
 }
 
 // ChattableAgentResponse is what any signed-in caller may see of a global
@@ -181,6 +189,14 @@ type CreateAgentRequest struct {
 	// means immediate. See agentdom.Agent's fields of the same names.
 	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes *int `json:"assigned_comment_window_minutes"`
+
+	// Trigger switches: omitted means on (the default) — see agentdom.Agent's
+	// fields of the same names.
+	TriggerTaskAssigned      *bool `json:"trigger_task_assigned"`
+	TriggerCommentMention    *bool `json:"trigger_comment_mention"`
+	TriggerDescriptionWrite  *bool `json:"trigger_description_write"`
+	TriggerAutomationMessage *bool `json:"trigger_automation_message"`
+	TriggerChatMessage       *bool `json:"trigger_chat_message"`
 }
 
 // UpdateAgentRequest is the body for PATCH /projects/:projectId/agents/:agentId
@@ -231,6 +247,14 @@ type UpdateAgentRequest struct {
 	// unchanged.
 	AssignedCommentTrigger       *bool `json:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes *int  `json:"assigned_comment_window_minutes"`
+
+	// Trigger switches: nil means unchanged — see agentdom.Agent's fields of
+	// the same names.
+	TriggerTaskAssigned      *bool `json:"trigger_task_assigned"`
+	TriggerCommentMention    *bool `json:"trigger_comment_mention"`
+	TriggerDescriptionWrite  *bool `json:"trigger_description_write"`
+	TriggerAutomationMessage *bool `json:"trigger_automation_message"`
+	TriggerChatMessage       *bool `json:"trigger_chat_message"`
 }
 
 // CreateGlobalAgentRequest is the body for POST /admin/agents. Mirrors
@@ -264,6 +288,13 @@ type CreateGlobalAgentRequest struct {
 	// See CreateAgentRequest's fields of the same names.
 	AssignedCommentTrigger       bool `json:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes *int `json:"assigned_comment_window_minutes"`
+
+	// See CreateAgentRequest's fields of the same names.
+	TriggerTaskAssigned      *bool `json:"trigger_task_assigned"`
+	TriggerCommentMention    *bool `json:"trigger_comment_mention"`
+	TriggerDescriptionWrite  *bool `json:"trigger_description_write"`
+	TriggerAutomationMessage *bool `json:"trigger_automation_message"`
+	TriggerChatMessage       *bool `json:"trigger_chat_message"`
 }
 
 // AssignedCommentWindowOrDefault returns the window a create request asked
@@ -279,8 +310,9 @@ func AssignedCommentWindowOrDefault(v *int) int {
 // /projects/:projectId/agents/:agentId/acp-bridge-token. Token is shown once
 // and cannot be retrieved again — only its hash is persisted.
 type GenerateACPBridgeTokenResponse struct {
-	Token      string `json:"token"`
-	RunCommand string `json:"run_command"`
+	Token                string `json:"token"`
+	RunCommand           string `json:"run_command"`
+	RunCommandPowerShell string `json:"run_command_powershell"`
 }
 
 // GenerateMCPAgentKeyResponse is the body returned for POST
@@ -349,6 +381,12 @@ func AgentFromEntity(a *agentdom.Agent) AgentResponse {
 
 		AssignedCommentTrigger:       a.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: a.AssignedCommentWindowMinutes,
+
+		TriggerTaskAssigned:      a.TriggerTaskAssigned,
+		TriggerCommentMention:    a.TriggerCommentMention,
+		TriggerDescriptionWrite:  a.TriggerDescriptionWrite,
+		TriggerAutomationMessage: a.TriggerAutomationMessage,
+		TriggerChatMessage:       a.TriggerChatMessage,
 	}
 	if a.ProjectID != uuid.Nil {
 		id := a.ProjectID

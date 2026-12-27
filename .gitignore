@@ -54,3 +54,5 @@ deploy/helm/*.values.yaml
 # Plugin specs copied in by apps/e2e/scripts/plugin-e2e.sh
 apps/e2e/plugin-tests/
 apps/e2e/.certs/
+# kubeconfig of the kind cluster made by apps/e2e/scripts/k8s-up.sh
+apps/e2e/.k8s/

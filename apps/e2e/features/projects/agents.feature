@@ -265,3 +265,28 @@ Feature: AI agent management
       And the user clicks "Delete"
       And the user cancels the delete confirmation
       Then "E2E_AGENTS_TO_DELETE" should still appear on the Agents page
+
+  @authenticated
+  Rule: Per-agent trigger switches
+
+    Background:
+      Given the user already has a stored authenticated session
+      And a project named "E2E_AGENTS_TRIGGERS_PROJECT" exists
+      And the user has the "agents:write" project permission in "E2E_AGENTS_TRIGGERS_PROJECT"
+      And "E2E_AGENTS_TRIGGERS_PROJECT" has an agent named "E2E_AGENTS_TRIGGER_BOT"
+
+    Scenario: A new agent starts with every trigger type enabled
+      When the user opens the detail page of "E2E_AGENTS_TRIGGER_BOT"
+      Then every trigger switch on the agent should be on
+
+    Scenario: Switching a trigger off is saved
+      When the user opens the detail page of "E2E_AGENTS_TRIGGER_BOT"
+      And the user switches off the "Chat message" trigger
+      And the user clicks "Save changes"
+      Then the "Chat message" trigger should be off
+      And the agent "E2E_AGENTS_TRIGGER_BOT" should have the "chat_message" trigger disabled
+
+    Scenario: A switched-off chat trigger starts no conversation
+      Given the agent "E2E_AGENTS_TRIGGER_BOT" has the "chat_message" trigger disabled
+      When a chat message is sent to "E2E_AGENTS_TRIGGER_BOT"
+      Then no conversation should be started for "E2E_AGENTS_TRIGGER_BOT"

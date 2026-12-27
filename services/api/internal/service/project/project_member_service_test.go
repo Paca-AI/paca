@@ -28,6 +28,14 @@ func (m *memberServiceRepoMock) ListAccessible(_ context.Context, _ uuid.UUID, _
 	return nil, 0, nil
 }
 
+func (m *memberServiceRepoMock) ListByGroup(context.Context, *uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+	return nil, 0, nil
+}
+
+func (m *memberServiceRepoMock) MoveToGroup(context.Context, uuid.UUID, *uuid.UUID) (bool, error) {
+	return false, nil
+}
+
 func (m *memberServiceRepoMock) FindByID(ctx context.Context, id uuid.UUID) (*projectdom.Project, error) {
 	if m.findByID != nil {
 		return m.findByID(ctx, id)

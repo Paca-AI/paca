@@ -273,6 +273,23 @@
 				"load": "Couldn't load your signed-in devices.",
 				"generic": "Something went wrong. Please try again."
 			}
+		},
+		"connectedApps": {
+			"title": "Connected apps",
+			"description": "Apps you let use Paca with OAuth: MCP clients, the Paca CLI and agents running on your computers.",
+			"empty": "No apps are connected.",
+			"asAgent": "as agent {{agent}}",
+			"connected": "Connected {{date}}",
+			"lastUsed": "Last used {{date}}",
+			"revoke": "Disconnect",
+			"revokeLabel": "Disconnect {{name}}",
+			"revokeTitle": "Disconnect this app?",
+			"revokeDescription": "{{name}} loses access immediately and has to be approved again.",
+			"confirm": "Disconnect",
+			"errors": {
+				"load": "Couldn't load your connected apps.",
+				"revoke": "Couldn't disconnect the app. Please try again."
+			}
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/apierr"
 	accountdom "github.com/Paca-AI/api/internal/domain/account"
@@ -15,13 +16,22 @@ import (
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
 )
 
-// OAuthConnectorHandler lets a signed-in user see and end the MCP clients
-// they authorized: GET and DELETE /api/v1/users/me/oauth-connectors. Both
-// are for a human's own web session only, so a connector (or a leaked API
-// key) can neither list its siblings nor re-create itself after being
-// revoked. They answer in Paca's usual envelope.
+// OAuthConnectorHandler lets a signed-in user see and end the clients they
+// authorized, for their own account or for an agent: GET and DELETE
+// /api/v1/users/me/oauth-connectors. Both are for a human's own web session
+// only, so a connector (or a leaked API key) can neither list its siblings
+// nor re-create itself after being revoked. They answer in Paca's usual
+// envelope.
 type OAuthConnectorHandler struct {
-	store oauthdom.ConnectorStore
+	store           oauthdom.ConnectorStore
+	disconnectAgent func(uuid.UUID)
+}
+
+// WithAgentDisconnect sets what ends an agent's live bridge when its grant is
+// revoked, and returns the handler.
+func (h *OAuthConnectorHandler) WithAgentDisconnect(disconnect func(uuid.UUID)) *OAuthConnectorHandler {
+	h.disconnectAgent = disconnect
+	return h
 }
 
 // NewOAuthConnectorHandler returns a handler over store.
@@ -41,12 +51,15 @@ func connectorCaller(w http.ResponseWriter, r *http.Request) (httpmw.Principal, 
 }
 
 type connectorView struct {
-	ClientID     string   `json:"clientId"`
-	ClientName   string   `json:"clientName"`
-	RedirectHost string   `json:"redirectHost"`
-	Scopes       []string `json:"scopes"`
-	CreatedAt    string   `json:"createdAt"`
-	LastUsedAt   *string  `json:"lastUsedAt"`
+	ClientID   string `json:"clientId"`
+	ClientName string `json:"clientName"`
+	// AgentID and AgentName are set when the grant acts as an agent.
+	AgentID      *uuid.UUID `json:"agentId,omitempty"`
+	AgentName    string     `json:"agentName,omitempty"`
+	RedirectHost string     `json:"redirectHost"`
+	Scopes       []string   `json:"scopes"`
+	CreatedAt    string     `json:"createdAt"`
+	LastUsedAt   *string    `json:"lastUsedAt"`
 }
 
 // List handles GET /api/v1/users/me/oauth-connectors.
@@ -65,6 +78,7 @@ func (h *OAuthConnectorHandler) List(w http.ResponseWriter, r *http.Request) {
 	for _, c := range cs {
 		v := connectorView{
 			ClientID: c.ClientID, ClientName: c.ClientName, Scopes: append([]string{}, c.Scopes...),
+			AgentID: c.AgentID, AgentName: c.AgentName,
 			CreatedAt: c.CreatedAt.UTC().Format(time.RFC3339),
 		}
 		if len(c.RedirectURIs) > 0 {
@@ -92,10 +106,17 @@ func (h *OAuthConnectorHandler) Revoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	clientID := chi.URLParam(r, "clientId")
-	if err := h.store.RevokeConnector(r.Context(), p.AccountID, clientID); err != nil {
+	agents, err := h.store.RevokeConnector(r.Context(), p.AccountID, clientID)
+	if err != nil {
 		slog.Error("oauth connectors: revoke", "error", err)
 		presenter.Error(w, r, err)
 		return
+	}
+	// A bridge stays connected after its token is gone, so end it now.
+	if h.disconnectAgent != nil {
+		for _, id := range agents {
+			h.disconnectAgent(id)
+		}
 	}
 	slog.Info("oauth connector revoked", "client_id", clientID, "account_id", p.AccountID)
 	presenter.NoContent(w)

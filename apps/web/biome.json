@@ -15,6 +15,7 @@
 			"!**/src/routeTree.gen.ts",
 			"!**/src/styles.css",
 			"!**/coverage/**/*",
+			"!**/__fixtures__/*.html",
 			"!**/dist"
 		]
 	},

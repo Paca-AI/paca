@@ -158,10 +158,18 @@ function DescriptionSectionInner({
 
 	const writeWithAIMutation = useMutation({
 		meta: { silent: true },
-		mutationFn: () => {
+		mutationFn: async () => {
 			if (!projectId || !taskId || !selectedAgentId)
 				throw new Error("missing context");
-			return writeTaskDescriptionWithAI(projectId, taskId, selectedAgentId);
+			const conversation = await writeTaskDescriptionWithAI(
+				projectId,
+				taskId,
+				selectedAgentId,
+			);
+			// The agent has the description_write trigger switched off: the
+			// server no-ops, so there is no conversation to show.
+			if (!conversation) throw new Error(t("agents.triggerDisabled"));
+			return conversation;
 		},
 		onSuccess: () => {
 			aiWriteRef.current = true;

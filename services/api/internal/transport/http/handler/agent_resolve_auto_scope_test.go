@@ -67,7 +67,7 @@ func TestGlobalChatCollections_AttachThePlatformAgentScope(t *testing.T) {
 			{"scoper error fails closed before querying", &fakeScoper{err: errors.New("db down")}, http.StatusInternalServerError, false},
 		} {
 			t.Run(rt.path+"/"+c.name, func(t *testing.T) {
-				svc := &scopeRecordingAgentSvc{agents: []*agentdom.Agent{{ID: allowedID, Name: "Helper", Handle: "helper"}}}
+				svc := &scopeRecordingAgentSvc{agents: []*agentdom.Agent{{ID: allowedID, Name: "Helper", Handle: "helper", TriggerChatMessage: true}}}
 				r := chi.NewRouter()
 				r.Use(claimsMiddleware(userID.String()))
 				r.Post("/agents/resolve-auto", handler.NewAgentHandler(svc, "", "", "").WithListScoper(c.scoper).ResolveGlobalAutoAgent)
@@ -150,7 +150,7 @@ func TestResolveAutoAgent_AttachesScopeForTheRepository(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			svc := &scopeRecordingAgentSvc{
-				agents: []*agentdom.Agent{{ID: allowedID, Name: "Helper", Handle: "helper"}},
+				agents: []*agentdom.Agent{{ID: allowedID, Name: "Helper", Handle: "helper", TriggerChatMessage: true}},
 			}
 			h := handler.NewAgentHandler(svc, "", "", "").WithListScoper(c.scoper)
 			r := chi.NewRouter()

@@ -31,6 +31,12 @@ const (
 	CodeMFAAlreadyEnabled Code = "MFA_ALREADY_ENABLED"
 	// CodeMFANotEnabled means the operation needs MFA to be enabled.
 	CodeMFANotEnabled Code = "MFA_NOT_ENABLED"
+	// CodeEncryptionNotConfigured means the request holds a secret and the
+	// server cannot encrypt it (ENCRYPTION_KEY unset).
+	CodeEncryptionNotConfigured Code = "ENCRYPTION_NOT_CONFIGURED"
+	// CodeAutomationSecretsReentryRequired means a call_api URL change without
+	// the stored header values and body.
+	CodeAutomationSecretsReentryRequired Code = "AUTOMATION_SECRETS_REENTRY_REQUIRED"
 	// CodeMFAUnavailable means the server cannot store TOTP secrets
 	// (ENCRYPTION_KEY unset).
 	CodeMFAUnavailable Code = "MFA_UNAVAILABLE"
@@ -117,6 +123,8 @@ const (
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"
 	// CodeProjectMemberAlreadyAdded indicates the user is already a member of the project.
 	CodeProjectMemberAlreadyAdded Code = "PROJECT_MEMBER_ALREADY_ADDED"
+	// CodeProjectMemberFromGroup indicates an attempt to remove a member who has access through the project's group.
+	CodeProjectMemberFromGroup Code = "PROJECT_MEMBER_FROM_GROUP"
 	// CodeProjectAgentNotInvitable indicates only global-scope agents can be
 	// invited into a project; a project-scoped agent already belongs to one.
 	CodeProjectAgentNotInvitable Code = "PROJECT_AGENT_NOT_INVITABLE"
@@ -137,6 +145,13 @@ const (
 	CodeInitiativeStatusInvalid Code = "INITIATIVE_STATUS_INVALID"
 	// CodeInitiativeDatesInvalid indicates a start date after the target date.
 	CodeInitiativeDatesInvalid Code = "INITIATIVE_DATES_INVALID"
+
+	// CodeProjectGroupNotFound indicates the requested project group does not exist.
+	CodeProjectGroupNotFound Code = "PROJECT_GROUP_NOT_FOUND"
+	// CodeProjectGroupNameInvalid indicates an empty or too long project group name.
+	CodeProjectGroupNameInvalid Code = "PROJECT_GROUP_NAME_INVALID"
+	// CodeProjectGroupHasMembers indicates an attempt to delete a project group that people are still in.
+	CodeProjectGroupHasMembers Code = "PROJECT_GROUP_HAS_MEMBERS"
 
 	// CodeTaskNotFound indicates the requested task does not exist.
 	CodeTaskNotFound Code = "TASK_NOT_FOUND"
@@ -409,6 +424,8 @@ const (
 
 	// CodePluginNotFound indicates the requested plugin does not exist.
 	CodePluginNotFound Code = "PLUGIN_NOT_FOUND"
+	// CodePluginOutboundHostNotFound indicates the plugin has no record of the outbound host.
+	CodePluginOutboundHostNotFound Code = "PLUGIN_OUTBOUND_HOST_NOT_FOUND"
 	// CodePluginNameTaken indicates a plugin with the same reverse-DNS name is already installed.
 	CodePluginNameTaken Code = "PLUGIN_NAME_TAKEN"
 	// CodePluginPermissionApprovalRequired indicates the plugin manifest asks
@@ -713,6 +730,8 @@ const (
 	CodeRoleIsSystem Code = "ROLE_IS_SYSTEM"
 	// CodeRoleIsDefault indicates an attempt to delete the default role.
 	CodeRoleIsDefault Code = "ROLE_IS_DEFAULT"
+	// CodeRoleUsedByProjectGroup indicates an attempt to delete a role that people hold through a project group.
+	CodeRoleUsedByProjectGroup Code = "ROLE_USED_BY_PROJECT_GROUP"
 	// CodeRoleLastAdmin indicates the change would leave no platform-wide
 	// full-access ("*" on "*") attachment.
 	CodeRoleLastAdmin Code = "ROLE_LAST_FULL_ACCESS"

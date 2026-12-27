@@ -76,6 +76,28 @@ agent-runner submits next: an environment created while it was still
 docker-enabled keeps its existing privileged Deployment until that environment
 is deleted.
 
+### What agent sandboxes can reach
+
+With `agentRunner.sandbox.networkPolicy.enabled` (the default), sandbox Pods
+reach DNS, `api`, `gateway`, other Pods in the cluster and the internet, but not
+`postgres`, `valkey`, `rustfs` or `agent-runner`, and not the cloud instance
+metadata endpoints in `networkPolicy.blockedCIDRs`. This needs a CNI that
+enforces NetworkPolicy (Amazon VPC CNI and Flannel do not by default).
+
+Check these before upgrading:
+
+- **External database or cache** (RDS, ElastiCache, ...): add its address range
+  to `blockedCIDRs`. The chart cannot know it.
+- **Agents that used instance metadata for cloud credentials** now can't. Remove
+  the range from `blockedCIDRs` to allow it again.
+- **A hostNetwork ingress controller or a node-level client** connecting straight
+  to RustFS, Postgres or Valkey is refused, as it is not a Pod. Set
+  `networkPolicy.protectControlPlane=false` if you need that.
+- **Your own NetworkPolicies** that admit sandbox Pods to those services still
+  do: policies only add up.
+
+Sandboxes can still reach each other and other workloads in the cluster.
+
 If an agent has `docker_enabled: true` in the database, its sandbox Pod
 additionally gets a privileged `docker:dind` sidecar so it can run Docker
 commands. The sidecar's Engine API has no authentication, so it listens on the
@@ -148,6 +170,16 @@ Then either point DNS at your ingress controller and set
 `ingress.enabled: true` with `ingress.host`, or set
 `gateway.service.type: LoadBalancer` to expose the gateway directly without
 an Ingress controller at all.
+
+Behind an Ingress, load balancer or mesh, also set `gateway.trustedProxies` to
+that proxy's address range (for an ingress controller, usually its Pod CIDR).
+Otherwise every user appears to come from it and they all share one sign-in
+rate limit. See [Behind a proxy or load balancer](../README.md#behind-a-proxy-or-load-balancer).
+
+```yaml
+gateway:
+  trustedProxies: "10.244.0.0/16"
+```
 
 If you don't have a domain yet and leave `publicUrl` empty for a
 ClusterIP/NodePort-only deployment, the gateway has nothing to
@@ -354,6 +386,34 @@ port list is a live operation that never touches the Pod at all. Clicking
 forward still applies here (same UI, same button, for cross-backend
 consistency), but on `kubernetes` it completes instantly with zero
 downtime rather than actually restarting anything.
+
+## Pod security
+
+The chart's own workloads run with `allowPrivilegeEscalation: false`, all
+capabilities dropped unless listed, and the `RuntimeDefault` seccomp profile.
+
+| Workload | User | Added capabilities |
+|---|---|---|
+| api | 100:101 | none |
+| gateway | 100:101 (reads the plugin files the api writes) | `NET_BIND_SERVICE` |
+| web | 10001 | `NET_BIND_SERVICE` |
+| realtime, mcp | 1000 | none |
+| agent-runner | 10001; the image's root with `sandbox.backend: docker`, for the socket | none |
+| postgres, valkey | start as root, then the image's entrypoint drops to its own user | `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID` |
+| api `plugins-permissions` init container (`plugins.store: local`) | root | `CHOWN`, `DAC_OVERRIDE`, `FOWNER` |
+
+Only agent-runner with the `kubernetes` backend gets a ServiceAccount token.
+These settings do not apply to sandbox and environment Pods, which run as root
+by design (Docker-enabled ones also need a privileged sidecar).
+
+Upgrading needs no manual step: the api init container and the postgres and
+valkey entrypoints fix the ownership of existing volumes. The gateway sets the
+`net.ipv4.ip_unprivileged_port_start` sysctl, which Kubernetes counts as safe
+since 1.22.
+
+If a cluster rejects the fixed user ids or the sysctl, or a replacement image
+cannot run this way, set `podSecurity.enabled: false`. ServiceAccount tokens
+stay unmounted.
 
 ## Verifying before you install
 

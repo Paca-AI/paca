@@ -86,6 +86,14 @@ type agentRecord struct {
 	AssignedCommentTrigger       bool `db:"assigned_comment_trigger"`
 	AssignedCommentWindowMinutes int  `db:"assigned_comment_window_minutes"`
 
+	// Per-trigger-type switches — see agentdom.Agent's fields of the same
+	// names (migration 000114).
+	TriggerTaskAssigned      bool `db:"trigger_task_assigned"`
+	TriggerCommentMention    bool `db:"trigger_comment_mention"`
+	TriggerDescriptionWrite  bool `db:"trigger_description_write"`
+	TriggerAutomationMessage bool `db:"trigger_automation_message"`
+	TriggerChatMessage       bool `db:"trigger_chat_message"`
+
 	AllowedProjectIDs []byte `db:"allowed_project_ids"`
 }
 
@@ -211,6 +219,8 @@ const agentSelectColsBase = `a.id, a.project_id,
 	a.system_prompt,
 	a.max_iterations, a.timeout_minutes, a.parallelism_limit,
 	a.assigned_comment_trigger, a.assigned_comment_window_minutes,
+	a.trigger_task_assigned, a.trigger_comment_mention, a.trigger_description_write,
+	a.trigger_automation_message, a.trigger_chat_message,
 	a.git_committer_name, a.git_committer_email, a.docker_enabled, a.default_environment_id, a.default_folder_id, ac.created_by, ac.created_at, ac.updated_at, ac.deleted_at,
 	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description, a.allowed_project_ids`
 
@@ -626,7 +636,9 @@ const insertAgentsSQL = `
 		  max_iterations, timeout_minutes, parallelism_limit,
 		  git_committer_name, git_committer_email, docker_enabled, default_environment_id, default_folder_id,
 		  cli_provider, cli_model, cli_auth_mode, cli_api_key_secret, cli_login_verified_at,
-		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes, allowed_project_ids)
+		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes,
+		  trigger_task_assigned, trigger_comment_mention, trigger_description_write,
+		  trigger_automation_message, trigger_chat_message, allowed_project_ids)
 	VALUES `
 
 // agentRow is a's values in insertAgentsSQL's column order.
@@ -647,7 +659,9 @@ func agentRow(a *agentdom.Agent) ([]any, error) {
 		rec.MaxIterations, rec.TimeoutMinutes, rec.ParallelismLimit,
 		rec.GitCommitterName, rec.GitCommitterEmail, rec.DockerEnabled, rec.DefaultEnvironmentID, rec.DefaultFolderID,
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
-		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes, allowlist,
+		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes,
+		rec.TriggerTaskAssigned, rec.TriggerCommentMention, rec.TriggerDescriptionWrite,
+		rec.TriggerAutomationMessage, rec.TriggerChatMessage, allowlist,
 	}, nil
 }
 
@@ -673,8 +687,11 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			  default_environment_id=$13, default_folder_id=$14,
 			  cli_provider=$15, cli_model=$16, cli_auth_mode=$17, parallelism_limit=$18,
 			  acp_model=$19, acp_effort=$20,
-			  assigned_comment_trigger=$21, assigned_comment_window_minutes=$22
-			WHERE id=$23`,
+			  assigned_comment_trigger=$21, assigned_comment_window_minutes=$22,
+			  trigger_task_assigned=$23, trigger_comment_mention=$24,
+			  trigger_description_write=$25, trigger_automation_message=$26,
+			  trigger_chat_message=$27
+			WHERE id=$28`,
 			a.Handle, a.LLMProvider, a.LLMModel, a.LLMBaseURL,
 			rec.ACPProvider, rec.ACPCommand,
 			a.SystemPrompt,
@@ -683,7 +700,10 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			rec.DefaultEnvironmentID, rec.DefaultFolderID,
 			rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, a.ParallelismLimit,
 			rec.ACPModel, rec.ACPEffort,
-			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes, a.ID.String(),
+			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes,
+			a.TriggerTaskAssigned, a.TriggerCommentMention,
+			a.TriggerDescriptionWrite, a.TriggerAutomationMessage,
+			a.TriggerChatMessage, a.ID.String(),
 		)
 		if err != nil {
 			if isAgentHandleViolation(err) {
@@ -718,16 +738,30 @@ func allowlistJSON(ids *[]uuid.UUID) (any, error) {
 	return string(b), nil
 }
 
-// SetAllowedProjectIDs replaces a global agent's project allowlist.
+// SetAllowedProjectIDs replaces a global agent's project allowlist. The agent
+// leaves and joins the projects of its groups accordingly.
 func (r *AgentRepository) SetAllowedProjectIDs(ctx context.Context, agentID uuid.UUID, ids *[]uuid.UUID) error {
 	v, err := allowlistJSON(ids)
 	if err != nil {
 		return err
 	}
-	_, err = r.db.ExecContext(ctx,
-		`UPDATE agents SET allowed_project_ids=$1::jsonb WHERE id=$2 AND project_id IS NULL`,
-		v, agentID.String())
-	return err
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		// The account before its groups, as when somebody is put into one. That
+		// also keeps the agent from joining another group meanwhile.
+		if _, err := tx.ExecContext(ctx, `SELECT 1 FROM accounts WHERE id = $1 FOR NO KEY UPDATE`, agentID); err != nil {
+			return err
+		}
+		groups, err := lockGroupsOfTx(ctx, tx, agentID)
+		if err != nil {
+			return err
+		}
+		return changeGroupAccessTx(ctx, tx, accessOfAccount, agentID, groups, func() error {
+			_, err := tx.ExecContext(ctx,
+				`UPDATE agents SET allowed_project_ids=$1::jsonb WHERE id=$2 AND project_id IS NULL`,
+				v, agentID.String())
+			return err
+		})
+	})
 }
 
 // SoftDeleteAgent marks the agent's account deleted.
@@ -946,13 +980,24 @@ func (r *AgentRepository) LiveHandlesTaken(ctx context.Context, handles []string
 // four queries. An agent not visible in the project has no entry.
 func (r *AgentRepository) FindVisibleAgentsInProject(ctx context.Context, projectID uuid.UUID, agentIDs []uuid.UUID) (map[uuid.UUID]*agentdom.Agent, error) {
 	ids := uuidStrings(agentIDs)
-	var rows []agentRecord
-	if err := r.db.SelectContext(ctx, &rows, `
-		SELECT `+agentSelectCols+`
-		FROM `+agentFrom+`
+	query := `
+		SELECT ` + agentSelectCols + `
+		FROM ` + agentFrom + `
 		JOIN project_members pm ON pm.account_id = a.id AND pm.deleted_at IS NULL AND pm.project_id = $1
-		WHERE a.id = ANY($2::uuid[]) AND ac.deleted_at IS NULL`,
-		projectID.String(), ids); err != nil {
+		WHERE a.id = ANY($2::uuid[]) AND ac.deleted_at IS NULL`
+	sink := &argList{args: []any{projectID.String(), ids}}
+	clause, none, err := scopeSQL(ctx, "agent", agentScopeColumns, sink)
+	if err != nil {
+		return nil, err
+	}
+	if none {
+		return map[uuid.UUID]*agentdom.Agent{}, nil
+	}
+	if clause != "" {
+		query += " AND " + clause
+	}
+	var rows []agentRecord
+	if err := r.db.SelectContext(ctx, &rows, query, sink.args...); err != nil {
 		return nil, err
 	}
 	out := make(map[uuid.UUID]*agentdom.Agent, len(rows))
@@ -1081,12 +1126,15 @@ func (r *AgentRepository) SoftDeleteGlobalAgentCascade(ctx context.Context, agen
 			WHERE id=$2 AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM agents WHERE id=$2 AND project_id IS NULL)`, now, agentID.String()); err != nil {
 			return err
 		}
+		if err := leaveGroupsTx(ctx, tx, agentID); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE project_members SET deleted_at=$1
 			WHERE account_id=$2 AND deleted_at IS NULL`, now, agentID.String()); err != nil {
 			return err
 		}
-		// Every role the agent held, platform-wide and in each project.
+		// Every role given to the agent, platform-wide and in each project.
 		_, err := tx.ExecContext(ctx, `
 			DELETE FROM role_attachments WHERE account_id = $1::uuid`, agentID.String())
 		return err
@@ -1339,7 +1387,7 @@ func (r *AgentRepository) DeleteEnvVar(ctx context.Context, id uuid.UUID) error 
 // all. 'tool_call' is what both of today's live runtimes count as one
 // "iteration": services/agent-runner's native Go ACP path
 // (internal/handler/handler.go, for llm-type/Goose conversations) and
-// apps/acp-bridge's own Go daemon (for acp-type conversations) both persist
+// apps/cli's own Go daemon (for acp-type conversations) both persist
 // the raw ACP SessionUpdateKind directly, with no OpenHands SDK underneath
 // either one — see executor.go's maxToolCalls, the same cap
 // agent_service.go's MaxIterations applies against this count.
@@ -1353,7 +1401,7 @@ func (r *AgentRepository) DeleteEnvVar(ctx context.Context, id uuid.UUID) error 
 // live rather than stored, for the identical reason iteration_count is, and
 // from the identical two origins: services/agent-runner's handler.Handler
 // (llm-type/Goose conversations, see its own doc comment) and
-// apps/acp-bridge's runner package (acp-type conversations, see
+// apps/cli's runner package (acp-type conversations, see
 // runner.emitTurnUsage) each persist one 'turn_usage' event per turn with a
 // JSON payload of {input_tokens, output_tokens, total_tokens, cost_usd} —
 // the first three are that turn's own token counts (ACP's
@@ -1407,11 +1455,23 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 		if clause != "" {
 			b.whereClauses = append(b.whereClauses, clause)
 		}
+		// And the agent each one belongs to, when a scope for agents is
+		// attached: a Deny on an agent closes its conversations.
+		clause, none, err = scopeSQL(ctx, "agent", conversationAgentScopeColumns, b)
+		if err != nil {
+			return nil, false, err
+		}
+		if none {
+			return []*agentdom.AgentConversation{}, false, nil
+		}
+		if clause != "" {
+			b.whereClauses = append(b.whereClauses, clause)
+		}
 	} else if in.GlobalOnly {
 		b.whereClauses = append(b.whereClauses, "project_id IS NULL")
 		// A global chat is authorized on its agent ("agent/<id>"), so the scope
 		// attached for agents applies to the agent of each conversation.
-		clause, none, err := scopeSQL(ctx, "agent", globalConversationAgentScopeColumns, b)
+		clause, none, err := scopeSQL(ctx, "agent", conversationAgentScopeColumns, b)
 		if err != nil {
 			return nil, false, err
 		}
@@ -2294,6 +2354,12 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 
 		AssignedCommentTrigger:       row.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: row.AssignedCommentWindowMinutes,
+
+		TriggerTaskAssigned:      row.TriggerTaskAssigned,
+		TriggerCommentMention:    row.TriggerCommentMention,
+		TriggerDescriptionWrite:  row.TriggerDescriptionWrite,
+		TriggerAutomationMessage: row.TriggerAutomationMessage,
+		TriggerChatMessage:       row.TriggerChatMessage,
 	}
 	if row.AllowedProjectIDs != nil {
 		// A list that cannot be read must fail, never read as unrestricted.
@@ -2386,6 +2452,12 @@ func agentToRecord(a *agentdom.Agent) (agentRecord, error) {
 
 		AssignedCommentTrigger:       a.AssignedCommentTrigger,
 		AssignedCommentWindowMinutes: a.AssignedCommentWindowMinutes,
+
+		TriggerTaskAssigned:      a.TriggerTaskAssigned,
+		TriggerCommentMention:    a.TriggerCommentMention,
+		TriggerDescriptionWrite:  a.TriggerDescriptionWrite,
+		TriggerAutomationMessage: a.TriggerAutomationMessage,
+		TriggerChatMessage:       a.TriggerChatMessage,
 	}
 	if a.CreatedBy != nil {
 		s := a.CreatedBy.String()

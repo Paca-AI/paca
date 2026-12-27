@@ -17,6 +17,8 @@
     "pages/**/*",
     "global-setup.ts",
     "plugin-harness/**/*",
+    "k8s/**/*",
+    "playwright.k8s.config.ts",
     "playwright.plugin.config.ts",
     "playwright.config.ts"
   ]

@@ -26,3 +26,6 @@ package-lock.json
 
 # Testing coverage
 coverage
+
+# Copied from node_modules by `bun run assets`
+public/file-viewer

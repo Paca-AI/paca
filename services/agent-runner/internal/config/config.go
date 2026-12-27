@@ -39,6 +39,11 @@ type Settings struct {
 	PacaAPIURL     string
 	PacaGatewayURL string
 
+	// SandboxNetwork is the Docker network sandboxes join, apart from the one
+	// holding Postgres and Valkey. Read only by the "docker" backend, when
+	// this process runs in a container.
+	SandboxNetwork string
+
 	// PortPoolStart/PortPoolSize size the local-dev host-port pool (see
 	// internal/sandbox/docker.Manager).
 	PortPoolStart int
@@ -226,6 +231,7 @@ func Load() (Settings, error) {
 		AgentServerImage:                os.Getenv("AGENT_SERVER_IMAGE"),
 		PacaAPIURL:                      os.Getenv("PACA_API_URL"),
 		PacaGatewayURL:                  os.Getenv("PACA_GATEWAY_URL"),
+		SandboxNetwork:                  os.Getenv("SANDBOX_NETWORK"),
 		PortPoolStart:                   envInt("PORT_POOL_START", 10000),
 		PortPoolSize:                    envInt("PORT_POOL_SIZE", 100),
 		WorkerConcurrency:               envInt("WORKER_CONCURRENCY", 5),

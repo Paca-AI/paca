@@ -427,6 +427,39 @@ func TestCreateTaskFromAnnotation_TransientSetTaskIDFailure_RecoversWithoutDupli
 	}
 }
 
+type fakeMover struct {
+	moved map[uuid.UUID]uuid.UUID // file -> task
+	err   error
+}
+
+func (m *fakeMover) MoveFileToTaskFolder(_ context.Context, taskID, fileID uuid.UUID) error {
+	m.moved[fileID] = taskID
+	return m.err
+}
+
+// The task made from an annotation gets its screenshot, and is still made when
+// the screenshot cannot be moved.
+func TestCreateTaskFromAnnotation_MovesTheScreenshot(t *testing.T) {
+	for name, moveErr := range map[string]error{"moved": nil, "move fails": errors.New("no")} {
+		t.Run(name, func(t *testing.T) {
+			projectID, annotationID, fileID := uuid.New(), uuid.New(), uuid.New()
+			repo := &fakeAnnotationRepo{annotations: map[uuid.UUID]*annotationdom.PageAnnotation{
+				annotationID: {ID: annotationID, ProjectID: projectID, Body: "fix this", ScreenshotFileID: &fileID},
+			}}
+			mover := &fakeMover{moved: map[uuid.UUID]uuid.UUID{}, err: moveErr}
+			svc := New(repo, nil, &fakeTaskCreator{}, mover, nil, nil, "test-bucket")
+
+			a, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a.TaskID == nil || mover.moved[fileID] != *a.TaskID {
+				t.Fatalf("moved = %v, want the screenshot %s to task %v", mover.moved, fileID, a.TaskID)
+			}
+		})
+	}
+}
+
 func TestNestedAnnotationOperations_RejectWrongEnvironmentOrPortForward(t *testing.T) {
 	projectID := uuid.New()
 	envID := uuid.New()

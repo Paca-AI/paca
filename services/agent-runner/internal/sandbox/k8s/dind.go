@@ -25,7 +25,6 @@
 package k8s
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -147,8 +146,8 @@ func (m *Manager) requireDockerInSandboxAllowed(enabled bool) error {
 func (m *Manager) waitForDindReady(ctx context.Context, podName string) error {
 	deadline := time.Now().Add(dindReadyTimeout)
 	for time.Now().Before(deadline) {
-		var out bytes.Buffer
-		if err := m.streamExec(ctx, podName, dindContainerName, []string{"docker", "info"}, nil, &out, &out); err == nil {
+		out := sandbox.NewOutputBuffer(maxExecStderrBytes, nil)
+		if err := m.streamExec(ctx, podName, dindContainerName, []string{"docker", "info"}, nil, out, out); err == nil {
 			return nil
 		}
 		select {

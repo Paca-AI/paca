@@ -19,6 +19,7 @@ import {
 	newRunId,
 	signIn,
 } from "../helpers/e2e-api";
+import { closeSidebarOnPhone, openSidebarOnPhone } from "../helpers/sidebar";
 
 const PREFIX = "E2E_PLUGINI18N_";
 const RUN_ID = newRunId();
@@ -142,8 +143,9 @@ test.describe("Plugin texts in the user's language", () => {
 	}) => {
 		await signIn(page);
 		await page.goto(`${BASE_URL}/projects/${projectId}/tasks/${taskId}`);
-		await expect(pageLink(page, "Project time")).toBeVisible();
 		await expect(page.getByRole("tab")).toHaveText(["Activity", "Hours"]);
+		await openSidebarOnPhone(page);
+		await expect(pageLink(page, "Project time")).toBeVisible();
 		await page.evaluate(() => {
 			(window as { notReloaded?: boolean }).notReloaded = true;
 		});
@@ -157,6 +159,7 @@ test.describe("Plugin texts in the user's language", () => {
 
 		await expect(pageLink(page, "Projekt ideje")).toBeVisible();
 		await expect(pageLink(page, "Project time")).toHaveCount(0);
+		await closeSidebarOnPhone(page);
 		await expect(page.getByRole("tab")).toHaveText(["Tevékenység", "Órák"]);
 		expect(
 			await page.evaluate(
@@ -238,6 +241,7 @@ test.describe("Plugin texts in the user's language", () => {
 	]) {
 		test(title, async ({ page }) => {
 			await openIn(page, locale, `/projects/${projectId}`);
+			await openSidebarOnPhone(page);
 			await expect(pageLink(page, label)).toBeVisible();
 		});
 	}

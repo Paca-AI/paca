@@ -25,7 +25,8 @@ type CreateUserRequest struct {
 
 // UpdateProfileRequest is the body for PATCH /users/me (self-service update).
 type UpdateProfileRequest struct {
-	FullName string `json:"full_name" binding:"required"`
+	// FullName is left unchanged when omitted/empty.
+	FullName string `json:"full_name"`
 	// Email is left unchanged when omitted/empty.
 	Email string `json:"email" binding:"omitempty"`
 }

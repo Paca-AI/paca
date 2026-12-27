@@ -4,12 +4,14 @@ This document lists all MCP tools implemented for the Paca API server.
 
 ## Tool Categories
 
-### 1. Projects (6 tools)
+### 1. Projects (8 tools)
 - `list_projects` - List accessible projects (paged)
 - `get_project` - Get details of a specific project
-- `create_project` - Create a new project
+- `create_project` - Create a new project, optionally in a project group (`project_group_id`)
 - `update_project` - Update an existing project
 - `delete_project` - Delete a project
+- `list_project_groups` - List the visible project groups, by name, with their project counts
+- `move_project_to_group` - Move a project into a group, or remove it from its group (`project_group_id: null`)
 - `list_project_activities` - List what changed across a project (newest first, one page per call), filtered by entity type, actor, origin, activity type, time or text
 
 ### Initiatives (3 tools)
@@ -55,11 +57,11 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `search_tasks` - Keyword search over task title, `#number` and description text; returns excerpts
 
 ### 5. Project Members (5 tools)
-- `list_project_members` - List the members of a project (paged)
+- `list_project_members` - List the members of a project (paged), with their roles in the project and through its project group
 - `add_project_member` - Add a member to a project
 - `get_my_project_permissions` - Get the IAM actions the current user may perform in a project
-- `update_project_member_role` - Replace the set of roles a project member holds
-- `remove_project_member` - Remove a member from a project
+- `update_project_member_role` - Replace the set of roles a member is given in the project itself
+- `remove_project_member` - Remove a member from a project (not one who is there through its project group)
 
 ### 6. Project Roles (4 tools)
 - `list_project_roles` - List all roles in a project
@@ -168,7 +170,7 @@ Available when a Git provider is installed. Credentials are minted per command f
 
 ## Statistics
 
-- **Total Tools**: 89 MCP tools
+- **Total Tools**: 91 MCP tools
 - **Categories**: 17 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
@@ -181,6 +183,8 @@ Available when a Git provider is installed. Credentials are minted per command f
 - PATCH /api/v1/projects/:projectId
 - DELETE /api/v1/projects/:projectId
 - GET /api/v1/projects/:projectId/activities
+- GET /api/v1/project-groups
+- PUT /api/v1/projects/:projectId/group
 
 ### Tasks
 - GET /api/v1/projects/:projectId/tasks

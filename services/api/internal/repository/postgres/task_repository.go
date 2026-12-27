@@ -1647,6 +1647,35 @@ func (r *TaskRepository) CountOpenTasksByProjects(ctx context.Context, projectID
 	return count, nil
 }
 
+// CountOpenTasksPerProject returns the number of open tasks of each project in
+// projectIDs, counted as CountOpenTasksByProjects counts them; a project with
+// none is not in the map. It applies no task scope: ask only for projects whose
+// tasks the caller may all read.
+func (r *TaskRepository) CountOpenTasksPerProject(ctx context.Context, projectIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	counts := make(map[uuid.UUID]int64, len(projectIDs))
+	if len(projectIDs) == 0 {
+		return counts, nil
+	}
+	b := newQueryBuilder()
+	b.addInClause("tasks.project_id", uuidSliceToStrSlice(projectIDs))
+	var rows []struct {
+		ProjectID uuid.UUID `db:"project_id"`
+		Count     int64     `db:"count"`
+	}
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT tasks.project_id, COUNT(*) AS count FROM tasks
+		JOIN task_statuses ts ON ts.id = tasks.status_id
+		WHERE tasks.deleted_at IS NULL AND ts.category != 'done' AND `+
+		strings.Join(b.whereClauses, " AND ")+`
+		GROUP BY tasks.project_id`, b.args...); err != nil {
+		return nil, fmt.Errorf("task repo: count open tasks per project: %w", err)
+	}
+	for _, row := range rows {
+		counts[row.ProjectID] = row.Count
+	}
+	return counts, nil
+}
+
 // ListDistinctTags returns every distinct tag value used by any non-deleted
 // task in the project, sorted alphabetically. tags is stored as a JSONB
 // array of strings (see the tags column's containment filter above in

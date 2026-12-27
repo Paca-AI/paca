@@ -75,7 +75,7 @@ Concerns:
 
 - consumption of agent trigger events from the `paca:agent:triggers` Valkey Stream;
 - spawning and managing Docker containers running Goose (one container per active `llm`-type conversation), driven over ACP;
-- brokering `acp`-type agent dispatch to a user's own `apps/acp-bridge` daemon over WebSocket;
+- brokering `acp`-type agent dispatch to a user's own `apps/cli` daemon over WebSocket;
 - writing conversation status and events directly to Postgres (`agent_conversations`, `agent_conversation_events`) — see the Boundary Rule below;
 - publishing conversation events to the `paca:agent:events` Valkey Stream and the `paca.events` Pub/Sub channel for real-time delivery;
 - pause/resume/stop/heartbeat via control messages on `paca:agent:triggers`, not REST endpoints;

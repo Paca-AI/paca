@@ -23,6 +23,13 @@ gitWebhookPublicUrl: ""
 
 imagePullSecrets: []
 
+# Pod hardening: non-root users, no privilege escalation, dropped capabilities
+# and the RuntimeDefault seccomp profile. Turn it off only if a cluster or a
+# replacement image cannot run that way (see deploy/helm/README.md, "Pod
+# security").
+podSecurity:
+  enabled: true
+
 # ---------------------------------------------------------------------------
 # Secrets
 # ---------------------------------------------------------------------------
@@ -59,8 +66,9 @@ secrets:
   # that section's doc comment for why the two aren't unified into one.
   storageAccessKeyId: ""
   storageSecretAccessKey: ""
-  # Signs every OAuth token, code and refresh token for remote MCP sign-in.
-  # Required when mcp.enabled, at least 32 bytes (openssl rand -base64 48).
+  # Signs every OAuth token, code and refresh token. Setting it, with an https
+  # publicUrl, turns on OAuth sign-in for the paca CLI and agents; it is also
+  # required when mcp.enabled. At least 32 bytes (openssl rand -base64 48).
   # With existingSecret, put it under the OAUTH_HMAC_SECRET key.
   oauthHmacSecret: ""
   # Comma-separated retired secrets still accepted when verifying, so the
@@ -148,6 +156,14 @@ rustfs:
     distributed:
       enabled: false
   replicaCount: 1
+  # RustFS does not call the Kubernetes API.
+  serviceAccount:
+    automount: false
+  # Merged into the subchart's own user ids. Changing the pod also recreates it
+  # on upgrade, which drops the token an older release mounted.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   image:
     rustfs:
       repository: rustfs/rustfs
@@ -251,6 +267,9 @@ api:
       memory: 512Mi
   admin:
     username: admin
+  # Other origins whose pages may call the API from a browser, comma-separated.
+  # Empty: none (the web app is served from the API's own origin).
+  corsOrigins: ""
   jwt:
     accessTtl: 15m
     refreshTtl: 168h
@@ -265,7 +284,8 @@ api:
   cookieSecure: true
   # Requests per minute one client IP may make to each login / password-set
   # / SSO endpoint (token refresh gets 3x). 0 disables the limit. The client
-  # IP is the rightmost X-Forwarded-For entry, which the gateway sets.
+  # IP is the rightmost X-Forwarded-For entry, which the gateway sets (behind
+  # an ingress or load balancer, set gateway.trustedProxies too).
   authRateLimitPerMinute: 20
   # Reverse proxies in front of the API appending to X-Forwarded-For (0 = none).
   # Drives the client address used by IP allow-lists and rate limits.
@@ -302,6 +322,15 @@ api:
     # (100.64.0.0/10, e.g. Tailscale). Off by default because some cloud
     # metadata endpoints also live in this range.
     fetchAllowCGNAT: false
+    # Comma-separated ports plugins may send mail to (paca.send_email).
+    # Empty means 25,465,587,2525; a value replaces that list.
+    smtpAllowedPorts: ""
+    # Per-plugin quotas; "0" removes a limit. Cache entries and bytes held at
+    # once, bytes in key-value storage, and log lines per second.
+    cacheMaxBytes: "67108864"
+    cacheMaxKeys: "10000"
+    storageMaxBytes: "104857600"
+    logMaxLinesPerSecond: "100"
     # Comma-separated plugin names approved in advance to read ENCRYPTION_KEY.
     # Empty by default: an administrator approves each plugin when installing it.
     encryptionKeyAllowlist: ""
@@ -316,6 +345,12 @@ api:
     # automations / the config test) may reach on a private address — for a
     # Jev-compatible gateway hosted inside the cluster's network, which every
     # project's Jev base URL can point at. Empty blocks all private addresses.
+    privateHosts: ""
+
+  sso:
+    # Comma-separated exact hostnames or IP addresses of SSO identity providers
+    # that are not on a public address (LAN, VPN or cluster network). Empty
+    # limits SSO to public addresses.
     privateHosts: ""
 
 # ---------------------------------------------------------------------------
@@ -338,6 +373,15 @@ web:
       memory: 64Mi
     limits:
       memory: 256Mi
+
+# ---------------------------------------------------------------------------
+# OAuth sign-in for the paca CLI and agents. It is on by itself once
+# secrets.oauthHmacSecret is set and publicUrl is https. With
+# secrets.existingSecret the chart cannot tell whether your Secret holds
+# OAUTH_HMAC_SECRET, so turn it on here; the API pods need that key to start.
+# ---------------------------------------------------------------------------
+oauth:
+  enabled: false
 
 # ---------------------------------------------------------------------------
 # Remote MCP server (Claude connectors) — apps/mcp's serve-http, reachable at
@@ -458,12 +502,33 @@ agentRunner:
     # docker toggles. Read by both agent-runner and api, which report it on
     # GET /environments/config.
     dockerInSandbox: true
-    # NetworkPolicy on every sandbox Pod that denies ingress to 2375, the DinD
-    # sidecar's unauthenticated Engine API, and allows every other TCP/UDP port.
-    # It takes effect only if the cluster's CNI enforces NetworkPolicy, and it
-    # uses `endPort` (Kubernetes 1.25+).
+    # NetworkPolicies that isolate sandboxes. They take effect only if the
+    # cluster's CNI enforces NetworkPolicy, and use `endPort` and the
+    # `kubernetes.io/metadata.name` namespace label (Kubernetes 1.25+).
+    #
+    # On every sandbox Pod: ingress to 2375 (the DinD sidecar's unauthenticated
+    # Engine API) is denied, and egress is limited to DNS, Pods, and addresses
+    # outside blockedCIDRs.
+    # On postgres, valkey, rustfs and agent-runner: ingress from sandbox Pods
+    # is denied. So is ingress from anything that is not a Pod (a node, or a
+    # hostNetwork ingress controller in front of RustFS).
     networkPolicy:
       enabled: true
+      # Set false to leave the data stores and agent-runner reachable from any
+      # Pod, sandboxes included.
+      protectControlPlane: true
+      # Destinations outside the cluster that sandboxes may not reach, IPv4 or
+      # IPv6. The default is the cloud instance metadata endpoints, which hand
+      # out the node's credentials. Add the address ranges of an external
+      # database or cache (Amazon RDS, ElastiCache, ...), which the policies
+      # above know nothing about. Port 53 stays open to every address.
+      blockedCIDRs:
+        - 169.254.169.254/32
+        - 169.254.170.2/32
+        - 169.254.170.23/32
+        - 100.100.100.200/32
+        - fd00:ec2::254/128
+        - fd00:ec2::23/128
     image:
       repository: ghcr.io/paca-ai/paca-agent-server-goose
       tag: "latest"
@@ -619,6 +684,19 @@ gateway:
   # Ingress. Does not change publicUrl or api.cookieSecure. Ignored (HTTP is
   # used) when ingress.enabled is true.
   autoHttps: true
+  # IPs/CIDRs of the proxies in front of the gateway (ingress controller,
+  # load balancer, mesh), space-separated. Set it whenever there is one:
+  # otherwise every user appears to come from that proxy and all share one
+  # sign-in rate limit. For an Ingress this is usually the controller's Pod
+  # CIDR. List only proxies: any address listed here can claim to be any
+  # client. api.trustedProxyHops stays 1.
+  trustedProxies: ""
+  # Seconds browsers keep to https, sent only when the gateway itself serves TLS
+  # (behind an Ingress, set HSTS there). 0 makes them forget it.
+  hstsMaxAge: 31536000
+  # Hosts, besides Paca's own, the web app may load plugin scripts from, as CSP
+  # sources. "https:" allows any https host; "" allows none.
+  cspScriptSources: "https:"
 
 # ---------------------------------------------------------------------------
 # SSH access / Port forwarding host display — see agentRunner.sshBastion/

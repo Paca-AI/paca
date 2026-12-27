@@ -155,6 +155,9 @@ interface RoleBadgeProps {
 	/** Hover details (description and kind). Off inside buttons and menus,
 	 * where the surrounding control already explains itself. */
 	interactive?: boolean;
+	/** On a phone show the whole name, on several lines if needed: there is no
+	 * hover there to reveal a cut one. */
+	fullNameOnPhone?: boolean;
 	className?: string;
 }
 
@@ -166,6 +169,7 @@ interface RoleBadgeProps {
 export function RoleBadge({
 	role,
 	interactive = true,
+	fullNameOnPhone = false,
 	className,
 }: RoleBadgeProps) {
 	const { t } = useTranslation("shared");
@@ -177,6 +181,7 @@ export function RoleBadge({
 			className={cn(
 				"inline-flex min-w-0 max-w-40 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs font-medium leading-none",
 				KIND_CLASS[kind],
+				fullNameOnPhone && "max-sm:max-w-full max-sm:rounded-xl",
 				className,
 			)}
 		>
@@ -189,7 +194,15 @@ export function RoleBadge({
 					aria-hidden="true"
 				/>
 			) : null}
-			<span className="truncate">{role.name}</span>
+			<span
+				className={cn(
+					"truncate",
+					fullNameOnPhone &&
+						"max-sm:text-left max-sm:leading-tight max-sm:break-words max-sm:whitespace-normal",
+				)}
+			>
+				{role.name}
+			</span>
 		</span>
 	);
 	if (!interactive) return pill;
@@ -239,6 +252,8 @@ interface RoleBadgeListProps {
 	interactive?: boolean;
 	/** Shown when there are no roles. */
 	emptyLabel?: string;
+	/** On a phone put the badges below each other, with their whole names. */
+	fullNameOnPhone?: boolean;
 	className?: string;
 }
 
@@ -251,6 +266,7 @@ export function RoleBadgeList({
 	max = 2,
 	interactive = true,
 	emptyLabel,
+	fullNameOnPhone = false,
 	className,
 }: RoleBadgeListProps) {
 	const { t } = useTranslation("shared");
@@ -269,11 +285,17 @@ export function RoleBadgeList({
 		<span
 			className={cn(
 				"inline-flex min-w-0 max-w-full items-center gap-1",
+				fullNameOnPhone && "max-sm:flex-wrap",
 				className,
 			)}
 		>
 			{shown.map((role, i) => (
-				<RoleBadge key={key(role, i)} role={role} interactive={interactive} />
+				<RoleBadge
+					key={key(role, i)}
+					role={role}
+					interactive={interactive}
+					fullNameOnPhone={fullNameOnPhone}
+				/>
 			))}
 			{hidden.length > 0 ? (
 				interactive ? (

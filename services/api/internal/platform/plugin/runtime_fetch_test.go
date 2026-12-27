@@ -140,7 +140,17 @@ func fetchStart(t *testing.T, client *http.Client) (*http.Response, error) {
 	return client.Do(req)
 }
 
-func TestPrivateHostRedirectGuard(t *testing.T) {
+func stubRedirectDNS(t *testing.T) {
+	t.Helper()
+	stubFetchDNS(t, map[string][]string{
+		"public.example":    {"93.184.216.34"},
+		"elsewhere.example": {"93.184.216.35"},
+		"gitlab.internal":   {"10.0.0.5"},
+	})
+}
+
+func TestFetchRedirectGuard(t *testing.T) {
+	stubRedirectDNS(t)
 	listed := privateHosts(t, "gitlab.internal")
 	cases := []struct {
 		name     string
@@ -152,7 +162,10 @@ func TestPrivateHostRedirectGuard(t *testing.T) {
 		{"listed host not in manifest", "https://gitlab.internal/next", []string{"public.example"}, true},
 		{"listed host under wildcard", "https://gitlab.internal/next", []string{"*"}, true},
 		{"listed host, downgrade to http", "http://gitlab.internal/next", []string{"public.example", "gitlab.internal"}, true},
-		{"unlisted host keeps existing behaviour", "https://elsewhere.example/next", []string{"public.example"}, false},
+		{"undeclared public host", "https://elsewhere.example/next", []string{"public.example"}, true},
+		{"declared public host", "https://elsewhere.example/next", []string{"public.example", "elsewhere.example"}, false},
+		{"public host under wildcard", "https://elsewhere.example/next", []string{"*"}, false},
+		{"public host under wildcard, downgrade to http", "http://elsewhere.example/next", []string{"*"}, true},
 
 		// The transport dials the IDNA form of the Location host, so these
 		// spellings of "gitlab.internal" must be judged as that name.
@@ -167,7 +180,7 @@ func TestPrivateHostRedirectGuard(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			transport := &redirectingTransport{chain: []string{c.location}}
-			client := withPrivateHostRedirectGuard(&http.Client{Transport: transport}, c.manifest, listed)
+			client := withFetchRedirectGuard(&http.Client{Transport: transport}, c.manifest, listed)
 
 			resp, err := fetchStart(t, client)
 			if err == nil {
@@ -183,13 +196,14 @@ func TestPrivateHostRedirectGuard(t *testing.T) {
 	}
 }
 
-func TestPrivateHostRedirectGuard_KeepsDefaultRedirectLimit(t *testing.T) {
+func TestFetchRedirectGuard_KeepsDefaultRedirectLimit(t *testing.T) {
+	stubRedirectDNS(t)
 	chain := make([]string, 20)
 	for i := range chain {
 		chain[i] = "https://public.example/next"
 	}
 	transport := &redirectingTransport{chain: chain}
-	client := withPrivateHostRedirectGuard(&http.Client{Transport: transport}, []string{"public.example"}, privateHosts(t, "gitlab.internal"))
+	client := withFetchRedirectGuard(&http.Client{Transport: transport}, []string{"public.example"}, privateHosts(t, "gitlab.internal"))
 
 	resp, err := fetchStart(t, client)
 	if err == nil {
@@ -201,22 +215,13 @@ func TestPrivateHostRedirectGuard_KeepsDefaultRedirectLimit(t *testing.T) {
 	}
 }
 
-func TestPrivateHostRedirectGuard_NoHostsLeavesClientUntouched(t *testing.T) {
-	client := &http.Client{}
-	if got := withPrivateHostRedirectGuard(client, nil, nil); got != client {
-		t.Error("nil set should return the same client")
-	}
-	if got := withPrivateHostRedirectGuard(client, nil, privateHosts(t)); got != client {
-		t.Error("empty set should return the same client")
-	}
-}
-
-// TestPrivateHostRedirectGuard_IDNThroughRealTransport runs the redirect through
+// TestFetchRedirectGuard_IDNThroughRealTransport runs the redirect through
 // net/http's own transport, which maps the Location host with IDNA before
 // dialing. The stub dialer applies the guard's Blocks decision to the name it
 // receives, with the listed host resolving to 10.0.0.5, so a guard that judged
 // the raw spelling would let a wildcard plugin read the internal server.
-func TestPrivateHostRedirectGuard_IDNThroughRealTransport(t *testing.T) {
+func TestFetchRedirectGuard_IDNThroughRealTransport(t *testing.T) {
+	stubRedirectDNS(t)
 	internalTLS := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "internal-secret")
 	}))
@@ -266,7 +271,7 @@ func TestPrivateHostRedirectGuard_IDNThroughRealTransport(t *testing.T) {
 				return (&net.Dialer{}).DialContext(ctx, network, target)
 			}
 
-			resp, err := fetchStart(t, withPrivateHostRedirectGuard(client, []string{"*"}, listed))
+			resp, err := fetchStart(t, withFetchRedirectGuard(client, []string{"*"}, listed))
 			if err != nil {
 				return
 			}

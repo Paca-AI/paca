@@ -244,7 +244,7 @@ func (m *Manager) createAndStartEnvironmentContainer(ctx context.Context, image,
 	var ownNetName string
 	if insideDocker {
 		var err error
-		ownNetName, err = m.ownNetworkName(ctx)
+		ownNetName, err = m.sandboxNetwork(ctx)
 		if err != nil {
 			return "", "", err
 		}
@@ -819,6 +819,23 @@ func (m *Manager) StartEnvironment(ctx context.Context, backendRef string, cfg s
 		}
 	}
 
+	// A container created before SandboxNetwork was set is still on the
+	// control-plane network; move it before it runs again. A missing
+	// container is left to ContainerStart below, which recreates it.
+	if m.SandboxNetwork != "" && isInsideDocker() {
+		own, err := m.ownNetworks(ctx)
+		if err != nil {
+			return nil, err
+		}
+		controlPlane, err := controlPlaneNetworks(own, m.SandboxNetwork)
+		if err != nil {
+			return nil, err
+		}
+		if err := m.isolate(ctx, backendRef, controlPlane); err != nil && !cerrdefs.IsNotFound(err) {
+			return nil, err
+		}
+	}
+
 	if _, err := m.docker.ContainerStart(ctx, backendRef, client.ContainerStartOptions{}); err != nil {
 		if cerrdefs.IsNotFound(err) {
 			recreated, err := m.recreateGoneEnvironmentContainer(ctx, cfg)
@@ -851,7 +868,7 @@ func (m *Manager) StartEnvironment(ctx context.Context, backendRef string, cfg s
 	var hostPort int
 	if insideDocker {
 		var err error
-		ownNetName, err = m.ownNetworkName(ctx)
+		ownNetName, err = m.sandboxNetwork(ctx)
 		if err != nil {
 			return nil, err
 		}

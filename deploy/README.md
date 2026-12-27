@@ -99,8 +99,11 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | `PACA_ADDRESS` | Domain or IP Paca is reachable at | `localhost` |
 | `PACA_HTTPS` | `yes`/`no`; ignored when `PACA_ADDRESS=localhost` | `yes` |
 | `GATEWAY_PORT` | Only used when serving plain HTTP | `80` |
+| `TRUSTED_PROXIES` | IPs/CIDRs of proxies or load balancers in front of the gateway, space-separated. See [Behind a proxy or load balancer](#behind-a-proxy-or-load-balancer) | none trusted |
 | `PUBLIC_URL` | Full public URL, no trailing slash | derived from the above |
-| `CORS_ORIGINS` | Comma-separated origins whose pages may open the live-update WebSocket with the session cookie, besides the host the request was sent to. Set it (in `.env`) when a proxy in front of Paca rewrites the `Host` header or the web app is served from another origin; `*` is not accepted | `PUBLIC_URL` |
+| `CORS_ORIGINS` | Comma-separated origins whose pages may open the live-update WebSocket with the session cookie, besides the host the request was sent to. Set it (in `.env`) when a proxy in front of Paca rewrites the `Host` header or the web app is served from another origin. The API also answers cross-origin browser requests from these origins only (by default from none); `*` is not accepted by the realtime service | `PUBLIC_URL` |
+| `HSTS_MAX_AGE` | `Strict-Transport-Security` max-age, sent only when the gateway itself serves TLS. See [Security headers](#security-headers) | `31536000` |
+| `CSP_SCRIPT_SOURCES` | Hosts, besides Paca's own, the web app may load plugin scripts from. See [Security headers](#security-headers) | `https:` |
 | `GIT_WEBHOOK_PUBLIC_URL` | Optional origin Git providers deliver webhooks to, when it differs from `PUBLIC_URL`. Existing hooks retain their URL: update each GitHub App's webhook URL or unlink and relink each repository, and remove any stale hooks | `PUBLIC_URL` |
 | `PASSKEY_RP_ID` | Optional WebAuthn relying-party ID for passkeys; override only to share passkeys across subdomains (use a parent domain of `PUBLIC_URL`'s host). Passkeys are off when `PUBLIC_URL` is unset, and changing this invalidates every registered passkey | host of `PUBLIC_URL` |
 | `PACA_WEB` | `bundled`/`external` | `bundled` |
@@ -139,21 +142,20 @@ curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/docker-compo
 curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/Caddyfile         -o caddy/Caddyfile
 ```
 
-Download the example environment file and edit it:
-
-```bash
-curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/docker-compose.yml -o docker-compose.yml
-# Or use the .env.production.example from the repo as a reference:
-# https://github.com/Paca-AI/paca/blob/master/deploy/.env.production.example
-```
-
-Create a `.env` with the required variables:
+Create a `.env` for the bundled PostgreSQL, Valkey and RustFS services.
+Replace each placeholder with a separate value. See
+[the production example](.env.production.example) for other storage providers.
 
 ```bash
 # Required: generate with 'openssl rand -hex 32'
 JWT_SECRET=<strong-random-secret>
 ADMIN_PASSWORD=<strong-password>
 POSTGRES_PASSWORD=<strong-random-password>
+VALKEY_PASSWORD=<strong-random-password>
+# For RustFS, generate the access key with 'openssl rand -hex 16'
+# and the secret key with 'openssl rand -hex 32'.
+STORAGE_ACCESS_KEY_ID=<rustfs-access-key>
+STORAGE_SECRET_ACCESS_KEY=<rustfs-secret-key>
 # Required even if you don't plan to use Agent Runner (--scale agent-runner=0) —
 # the api service itself refuses to start without this set, since it's also
 # used to authenticate the api → agent-runner internal status/control calls.
@@ -166,7 +168,15 @@ INTERNAL_API_KEY=<strong-random-secret>
 # Generate with: openssl rand -hex 32
 ENCRYPTION_KEY=<64-char-hex>
 PUBLIC_URL=http://your-domain-or-ip
+STORAGE_PUBLIC_URL=http://your-domain-or-ip/storage
 ```
+
+Open Paca at the exact `PUBLIC_URL`. With bundled RustFS, set
+`STORAGE_PUBLIC_URL` to the same scheme, host and port followed by `/storage`.
+For example, with `GATEWAY_PORT=88`, use `http://localhost:88` and
+`http://localhost:88/storage`. Opening `http://127.0.0.1:88` instead changes
+the browser origin. The page can load but the browser can block the upload
+`PUT` to the presigned URL, including when you change an avatar.
 
 Start the full stack (bundled PostgreSQL + RustFS):
 
@@ -181,6 +191,7 @@ handles certificates automatically, choosing the right kind for what you give it
 # In .env: set SITE_ADDRESS to your domain/IP, and PUBLIC_URL/COOKIE_SECURE to match.
 SITE_ADDRESS=paca.example.com
 PUBLIC_URL=https://paca.example.com
+STORAGE_PUBLIC_URL=https://paca.example.com/storage
 COOKIE_SECURE=true
 ```
 
@@ -201,6 +212,51 @@ Either way, certificates persist in the `caddy_data` volume across restarts.
 Without `SITE_ADDRESS` (or set to a bare port like `:80`), the gateway serves plain
 HTTP — the simplest option, and the right one when another proxy or load balancer in
 front of this server already terminates TLS.
+
+### Security headers
+
+The gateway sends a `Content-Security-Policy` with the web app: it runs the app's
+own scripts and no inline ones.
+
+- A plugin whose `remoteEntryUrl` is on another host loads from there. By default
+  any `https` host is allowed; name the hosts in `CSP_SCRIPT_SOURCES`
+  (`https://cdn.example.com`), or set it empty if all plugins are installed
+  locally (Helm: `gateway.cspScriptSources`).
+- When the gateway itself serves HTTPS it also sends
+  `Strict-Transport-Security`, except on `localhost`. Browsers apply it to that
+  host on **every port**, so environment port previews and other services on the
+  same host must be reachable over `https` too. `HSTS_MAX_AGE=0` makes browsers
+  drop it on their next visit (Helm: `gateway.hstsMaxAge`). A plain-HTTP install
+  never sends it, and behind a proxy that terminates TLS, set it on the proxy.
+- If you host the web app yourself instead of behind the gateway, send these
+  headers from that host.
+
+The `Caddyfile` is what sends them, so an existing install gets them when it
+takes the new one.
+
+### Behind a proxy or load balancer
+
+The API limits sign-in attempts per client IP, and IP allow-lists use the same
+address. By default the gateway takes it from the connection and ignores any
+`X-Forwarded-For` a client sends. Behind a load balancer, CDN, tunnel or another
+reverse proxy, that is the proxy's address for every user, so they all share one
+limit. Name the proxies in `.env` (Helm: `gateway.trustedProxies`):
+
+```bash
+TRUSTED_PROXIES=10.0.0.5 192.168.10.0/24
+```
+
+The gateway then reads `X-Forwarded-For` from the right, skipping those
+addresses, and passes the API the first one that is left (`TRUSTED_PROXY_HOPS`
+stays `1`). The proxy must append the address it saw to that header.
+
+- List only the proxies, never a range clients connect from: a client in a listed
+  range can claim any address.
+- `private_ranges` trusts every private address. Use it only if nothing but the
+  proxy reaches the gateway from one.
+- A load balancer that rewrites the source address without adding
+  `X-Forwarded-For` (plain TCP forwarding) is not helped by this setting; have it
+  preserve the source address instead.
 
 **With SSH access** (optional, off by default): lets a user `ssh` directly
 into a running static environment's own real sshd for pair programming —
@@ -340,7 +396,40 @@ docker compose --env-file .env up -d --scale postgres=0 --scale rustfs=0
 
 Plugins can't reach private addresses by default. To connect one to a service on your LAN or VPN, such as a self-hosted GitLab, set `PLUGIN_FETCH_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames and add the same host to the plugin's `allowedOutboundDomains`. On Helm, set `api.plugins.fetchPrivateHosts`. If the service is only reachable over a CGNAT range (`100.64.0.0/10`, such as Tailscale), also set `PLUGIN_FETCH_ALLOW_CGNAT=true` (or `api.plugins.fetchAllowCGNAT: true` on Helm); it stays off by default because some cloud metadata endpoints live in that range, and only applies to hosts already listed in `PLUGIN_FETCH_PRIVATE_HOSTS`. The service must use `https` with a certificate the API container trusts. Loopback and link-local addresses, including cloud metadata endpoints, stay blocked. Read the requirements and security notes in [`docs/plugins/backend-plugin-system.md`](../docs/plugins/backend-plugin-system.md#hosts-on-a-private-network) first.
 
+Plugins that send mail (the `email.send` permission) may connect only to ports 25, 465, 587 and 2525. If your mail server listens elsewhere, set `PLUGIN_SMTP_ALLOWED_PORTS` in `.env` (on Helm, `api.plugins.smtpAllowedPorts`) to the full comma-separated list you want; it replaces the default. Private addresses stay blocked.
+
 The Jev client (autofill, auto-assign, automations, and the config test) has the same guard: a project's Jev base URL can't point at a private address. If you host a Jev-compatible gateway on your LAN, VPN or inside the cluster's network, set `JEV_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames. On Helm, set `api.jev.privateHosts`. Every other private address stays blocked; only list hosts whose exposure to project admins is acceptable, since any project's Jev base URL can then name them — requests still carry the project's own API key.
+Single sign-on has the guard too: by default Paca only connects to identity providers on public addresses. **If your provider is on your LAN, VPN, this host or the Docker or cluster network, set `SSO_PRIVATE_HOSTS` in `.env` before upgrading**, or SSO sign-in stops working. See [the SSO guide](../docs/guides/sso-oidc.md#providers-on-a-private-network).
+
+### What agent sandboxes can reach
+
+Agent sandboxes and environments run code an LLM wrote. In
+`docker-compose.prod.yml` they join a separate `sandbox` network: they reach
+`api`, `gateway`, `agent-runner` and the internet (Git hosts, LLM providers,
+package registries, your LAN), but not Postgres, Valkey or object storage.
+
+If your agents call another service **by its Compose name**, such as a local LLM
+or a Git server in the same project, add it to both networks in your
+`docker-compose.yml`:
+
+```yaml
+  ollama:
+    networks: [default, sandbox]
+```
+
+This does not cover ports published on the host, which a sandbox can still reach
+through the host's address (the development Compose file publishes Postgres and
+Valkey), or your cloud provider's instance metadata endpoint
+(`169.254.169.254`), which needs a host firewall rule, for example in the
+`DOCKER-USER` chain. Sandboxes on one host can also reach each other.
+
+**Upgrading:** replace `docker-compose.yml` (`upgrade.sh` does) and restart.
+`agent-runner` then moves existing environments onto the `sandbox` network,
+running ones included, which drops their open connections. A customised Compose
+file needs the `sandbox` network and `SANDBOX_NETWORK` from
+`docker-compose.prod.yml`; without them `agent-runner` logs a warning and
+sandboxes keep sharing its network.
+
 ### Upgrading to a new version
 
 The production Compose file has no default database or object store
@@ -348,6 +437,17 @@ credentials: set `POSTGRES_PASSWORD` (not needed with `DATABASE_URL`),
 `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` in `.env`.
 `upgrade.sh` fills in missing ones. A database created with the old default keeps
 the password `changeme` until you rotate it; the script warns about this.
+
+**Stored secrets need `ENCRYPTION_KEY`.** Without it, the API starts and still
+reads what earlier versions stored, but refuses to save a new secret
+(`503 ENCRYPTION_NOT_CONFIGURED`). `upgrade.sh` adds a key to `.env` when there
+is none; if you upgrade by hand, add one yourself (`openssl rand -hex 32`), and
+never replace an existing one. With a key set, the API encrypts plaintext values
+left in the database each time it starts, including MCP server env and header
+values and `call_api` header values and bodies. Upgrade `api` and `agent-runner`
+together: an older agent-runner cannot read the encrypted MCP values and would
+send the ciphertext to the MCP server. For the same reason, after rolling back
+to an older release, enter MCP values and `call_api` headers and bodies again.
 
 **Recommended: upgrade script.** From the directory where your `docker-compose.yml` and
 `.env` live, run the same upgrade script published with each release. It backs up
@@ -505,19 +605,21 @@ idle (well under 1MB RSS, 0% CPU observed) between runs and can't compete for
 host resources during the brief dump window either. Raise the memory limit in
 `docker-compose.yml` directly if you have an unusually large database.
 
-Dumps are written by the container's root user, so deleting or moving them
-directly on the host may require `sudo`.
+Dumps are written by the container's root user with mode `600`, because each one
+holds the whole database. Reading, copying or deleting them on the host takes
+`sudo`; a job that ships them off the host has to run as root. The container
+also narrows dumps left by earlier releases when it starts.
 
 **Restore** (bundled PostgreSQL container):
 
 ```bash
-gunzip -c backups/paca-<timestamp>.sql.gz | docker compose exec -T postgres psql -U ${POSTGRES_USER:-paca} -d ${POSTGRES_DB:-paca}
+sudo gunzip -c backups/paca-<timestamp>.sql.gz | docker compose exec -T postgres psql -U ${POSTGRES_USER:-paca} -d ${POSTGRES_DB:-paca}
 ```
 
 **Restore** (external PostgreSQL, using `DATABASE_URL`):
 
 ```bash
-gunzip -c backups/paca-<timestamp>.sql.gz | psql "$DATABASE_URL"
+sudo gunzip -c backups/paca-<timestamp>.sql.gz | psql "$DATABASE_URL"
 ```
 
 Disable automated backups (e.g. if a managed database already handles this):
@@ -616,7 +718,7 @@ docker compose -f deploy/docker-compose.dev.yml logs -f db-backup
 Restore a dump into the local dev database:
 
 ```bash
-gunzip -c deploy/backups/paca-<timestamp>.sql.gz | docker compose -f deploy/docker-compose.dev.yml exec -T postgres psql -U paca -d paca
+sudo gunzip -c deploy/backups/paca-<timestamp>.sql.gz | docker compose -f deploy/docker-compose.dev.yml exec -T postgres psql -U paca -d paca
 ```
 
 Stop the development stack:

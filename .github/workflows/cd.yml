@@ -33,10 +33,11 @@ name: cd
 #     docker-compose.yml — standalone compose (no source tree required)
 #     Caddyfile          — Caddy gateway configuration
 #     .env.production.example — environment variable template
-#     install-acp-bridge.sh — installs the paca-acp-bridge binary below
-#     paca-acp-bridge_<version>_<os>_<arch>.{tar.gz,zip} — ACP bridge local
-#       daemon (Go binary; end users run this on their own machine, so it
-#       ships as release assets rather than a Docker image)
+#     install-cli.sh     — installs the paca binary below (also uploaded as
+#       install-acp-bridge.sh, the name older instructions use)
+#     paca_<version>_<os>_<arch>.{tar.gz,zip} — the paca command line,
+#       local ACP bridge included (Go binary; end users run this on their
+#       own machine, so it ships as release assets rather than a Docker image)
 #     paca-extension.zip — pre-built Chrome extension (unpacked); not on the
 #       Chrome Web Store (see build-extension job below for why), so this
 #       fixed-name zip is what apps/extension/README.md's install steps
@@ -72,39 +73,67 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
+  # Scripts read the tag from here. Never write it as ${{ }} inside `run:`: the
+  # expression is pasted into the script before the shell parses it, so a tag
+  # holding $(...) or a quote would run as code.
+  TAG_NAME: ${{ github.event.release.tag_name }}
 
 jobs:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Release tag check
+  #
+  # Every other job depends on this one. The tag also ends up in image tags,
+  # asset names, sed expressions and the version written into install.sh, so
+  # anything but vMAJOR.MINOR.PATCH[-prerelease] stops the release here.
+  # ─────────────────────────────────────────────────────────────────────────────
+  validate-tag:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Check the tag is a semantic version
+        run: |
+          set -euo pipefail
+          pattern='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          if [[ ! "$TAG_NAME" =~ $pattern ]]; then
+            printf 'Release tag %q is not vMAJOR.MINOR.PATCH[-prerelease]\n' "$TAG_NAME" >&2
+            exit 1
+          fi
+
   # ─────────────────────────────────────────────────────────────────────────────
   # API service image
   # ─────────────────────────────────────────────────────────────────────────────
   api-image:
     name: Build and push API image
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to DockerHub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-api
@@ -116,7 +145,7 @@ jobs:
             latest=false
 
       - name: Build and push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: services/api
           platforms: linux/amd64,linux/arm64
@@ -136,32 +165,33 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   realtime-image:
     name: Build and push Realtime image
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to DockerHub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-realtime
@@ -173,7 +203,7 @@ jobs:
             latest=false
 
       - name: Build and push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: services/realtime
           platforms: linux/amd64,linux/arm64
@@ -188,32 +218,33 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   mcp-image:
     name: Build and push MCP image
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to DockerHub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-mcp
@@ -225,7 +256,7 @@ jobs:
             latest=false
 
       - name: Build and push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: apps/mcp
           platforms: linux/amd64,linux/arm64
@@ -243,32 +274,33 @@ jobs:
   # from window.location.origin at runtime.
   web-image:
     name: Build and push Web image
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to DockerHub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-web
@@ -280,7 +312,7 @@ jobs:
             latest=false
 
       - name: Build and push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: apps/web
           platforms: linux/amd64,linux/arm64
@@ -295,32 +327,33 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   agent-runner-image:
     name: Build and push Agent Runner image
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to DockerHub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-agent-runner
@@ -332,7 +365,7 @@ jobs:
             latest=false
 
       - name: Build and push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: services/agent-runner
           file: services/agent-runner/Dockerfile
@@ -351,32 +384,33 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   agent-server-goose-image:
     name: Build and push Agent Server (Goose) image
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to DockerHub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-agent-server-goose
@@ -388,7 +422,7 @@ jobs:
             latest=false
 
       - name: Build and push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: services/agent-server
           file: services/agent-server/Dockerfile
@@ -419,6 +453,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   helm-chart:
     name: Package and push Helm chart
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -431,10 +466,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Helm
-        uses: azure/setup-helm@v5
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
 
       # Chart.yaml declares rustfs (https://charts.rustfs.com) as a real
       # dependency (see that file's own comment) — fetches it into
@@ -459,12 +494,12 @@ jobs:
       # Chart.yaml's own version/appVersion stay at their checked-in
       # placeholders for local dev (helm lint/template need no release tag to
       # run) — this release's real version is stamped on here instead, the
-      # same way build-acp-bridge/publish-mcp strip the leading "v" from the
+      # same way build-cli/publish-mcp strip the leading "v" from the
       # tag rather than editing a checked-in version field.
       - name: Package chart
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="$TAG_NAME"
           VERSION="${VERSION#v}"
 
           # Pin the paca-built images to this release before
@@ -489,7 +524,7 @@ jobs:
       - name: Push chart
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="$TAG_NAME"
           VERSION="${VERSION#v}"
           helm push "dist/paca-${VERSION}.tgz" oci://${{ env.REGISTRY }}/paca-ai/charts
 
@@ -500,7 +535,7 @@ jobs:
       # "artifacthub.io" tag that Artifact Hub looks for, separate from
       # the chart's own version tags above.
       - name: Set up oras
-        uses: oras-project/setup-oras@v2
+        uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
 
       # oras reads credentials from the Docker config, not Helm's registry
       # config that "Log in to GitHub Container Registry" above wrote to —
@@ -517,7 +552,7 @@ jobs:
       - name: Resolve chart digest
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="$TAG_NAME"
           VERSION="${VERSION#v}"
           DIGEST=$(oras resolve "${{ env.REGISTRY }}/paca-ai/charts/paca:${VERSION}")
           echo "digest=${DIGEST}" >> "$GITHUB_ENV"
@@ -542,13 +577,13 @@ jobs:
       # installer that still expects a .sig file 404s trying to fetch one.
       # No floating @v4 tag exists yet for this action, only exact ones.
       - name: Install cosign
-        uses: sigstore/cosign-installer@v4.1.2
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: "v3.1.3"
 
       - name: Sign chart with cosign
         run: |
-          cosign sign --yes "${{ env.REGISTRY }}/paca-ai/charts/paca@${{ env.digest }}"
+          cosign sign --yes "${{ env.REGISTRY }}/paca-ai/charts/paca@${digest}"
 
       - name: Push Artifact Hub repository metadata
         run: |
@@ -561,6 +596,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   publish-mcp:
     name: Publish MCP package
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -573,15 +609,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.2.23"
 
       - name: Cache Bun packages
-        uses: actions/cache@v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: ${{ runner.os }}-bun-mcp-${{ hashFiles('apps/mcp/bun.lock') }}
@@ -596,14 +632,14 @@ jobs:
       # Must run BEFORE build so the version is baked into build/package.json.
       - name: Set package version
         run: |
-          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="$TAG_NAME"
           npm version "${VERSION#v}" --no-git-tag-version
 
       - name: Build
         run: bun run build
 
       - name: Setup Node.js with npm registry
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
@@ -621,7 +657,7 @@ jobs:
       # --tag to avoid accidentally tagging as "latest".
       - name: Publish to npm
         run: |
-          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="$TAG_NAME"
           CLEAN_VERSION="${VERSION#v}"
           if [[ "$CLEAN_VERSION" == *"-"* ]]; then
             PRERELEASE_LABEL=$(echo "$CLEAN_VERSION" | sed 's/[^-]*-\([a-zA-Z]*\).*/\1/')
@@ -631,19 +667,19 @@ jobs:
           fi
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # ACP bridge Go binary → GitHub Release assets
+  # paca command line (Go binary) → GitHub Release assets
   #
-  # apps/acp-bridge is a CLI end users run on their own machine, not a
-  # service Paca deploys — unlike every Docker-image job above, it ships as
+  # apps/cli is a program end users run on their own machine, not a service
+  # Paca deploys — unlike every Docker-image job above, it ships as
   # cross-compiled binaries attached directly to this release rather than a
-  # container. scripts/install-acp-bridge.sh (built and uploaded by the
-  # "Deployment assets" job below, right alongside install.sh/upgrade.sh)
-  # is what the "Install the ACP bridge" step in Paca's Agents UI actually
+  # container. scripts/install-cli.sh (uploaded by the "Deployment assets" job
+  # below, right alongside install.sh/upgrade.sh) is what Paca's Agents UI
   # tells users to run; it detects the caller's OS/arch and downloads
   # whichever archive this job produced matches.
   # ─────────────────────────────────────────────────────────────────────────────
-  build-acp-bridge:
-    name: Build ACP bridge (${{ matrix.goos }}/${{ matrix.goarch }})
+  build-cli:
+    name: Build CLI (${{ matrix.goos }}/${{ matrix.goarch }})
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -651,7 +687,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/acp-bridge
+        working-directory: apps/cli
 
     strategy:
       matrix:
@@ -669,16 +705,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26.4"
-          cache-dependency-path: apps/acp-bridge/go.sum
+          cache-dependency-path: apps/cli/go.sum
 
       # Strip the leading 'v' from the release tag (v1.2.3 → 1.2.3) so the
-      # binary's own `paca-acp-bridge version` output — and the archive name
+      # binary's own `paca --version` output — and the archive name
       # below — matches every other artefact's version format.
       - name: Build binary
         env:
@@ -687,15 +723,15 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="$TAG_NAME"
           VERSION="${VERSION#v}"
-          BINARY="paca-acp-bridge"
+          BINARY="paca"
           if [ "${{ matrix.goos }}" = "windows" ]; then
-            BINARY="paca-acp-bridge.exe"
+            BINARY="paca.exe"
           fi
           mkdir -p dist
           go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
-            -o "dist/${BINARY}" ./cmd/paca-acp-bridge
+            -o "dist/${BINARY}" ./cmd/paca
 
       # tar.gz for macOS/Linux, zip for Windows — matches what each
       # platform's users actually expect to extract.
@@ -703,24 +739,24 @@ jobs:
         id: package
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="$TAG_NAME"
           VERSION="${VERSION#v}"
-          NAME="paca-acp-bridge_${VERSION}_${{ matrix.goos }}_${{ matrix.goarch }}"
+          NAME="paca_${VERSION}_${{ matrix.goos }}_${{ matrix.goarch }}"
           cd dist
           if [ "${{ matrix.goos }}" = "windows" ]; then
-            zip "../${NAME}.zip" paca-acp-bridge.exe
+            zip "../${NAME}.zip" paca.exe
             echo "asset=${NAME}.zip" >> "$GITHUB_OUTPUT"
           else
-            tar -czf "../${NAME}.tar.gz" paca-acp-bridge
+            tar -czf "../${NAME}.tar.gz" paca
             echo "asset=${NAME}.tar.gz" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload archive to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ASSET: ${{ steps.package.outputs.asset }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
-            "${{ steps.package.outputs.asset }}" --clobber
+          gh release upload "$TAG_NAME" "$ASSET" --clobber
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Browser extension → GitHub Release asset
@@ -737,6 +773,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   build-extension:
     name: Build browser extension
+    needs: validate-tag
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -748,10 +785,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -777,7 +814,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
+          gh release upload "$TAG_NAME" \
             paca-extension.zip --clobber
 
   # ─────────────────────────────────────────────────────────────────────────────
@@ -813,15 +850,21 @@ jobs:
         agent-server-goose-image,
         helm-chart,
         publish-mcp,
-        build-acp-bridge,
+        build-cli,
         build-extension,
       ]
     permissions:
       contents: write
+      id-token: write # keyless cosign signature of SHA256SUMS
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: "v3.1.3"
 
       - name: Prepare assets
         run: |
@@ -831,34 +874,59 @@ jobs:
           cp deploy/.env.production.example        .env.production.example
           cp scripts/install.sh                    install.sh
           cp scripts/upgrade.sh                    upgrade.sh
-          cp scripts/install-acp-bridge.sh         install-acp-bridge.sh
-          chmod +x install.sh upgrade.sh install-acp-bridge.sh
+          cp scripts/install-cli.sh                install-cli.sh
+          cp scripts/install-cli.sh                install-acp-bridge.sh
+          chmod +x install.sh upgrade.sh install-cli.sh install-acp-bridge.sh
 
           # Stamp this release's own tag as the scripts' default version. A
           # plain `bash install.sh` / `bash upgrade.sh` / `bash
-          # install-acp-bridge.sh` downloaded from this release then pins to
+          # install-cli.sh` downloaded from this release then pins to
           # a version that's guaranteed to exist, instead of the floating
           # :latest tag, which promote-release only updates once this job
           # has already succeeded. Targets the single
           # `PACA_DEFAULT_VERSION="latest"` line each script keeps for
           # exactly this purpose — see the comment above it in install.sh /
-          # upgrade.sh / install-acp-bridge.sh before changing this pattern.
-          VERSION="${{ github.event.release.tag_name }}"
+          # upgrade.sh / install-cli.sh before changing this pattern.
+          VERSION="$TAG_NAME"
           sed -i "s/^PACA_DEFAULT_VERSION=\"latest\"$/PACA_DEFAULT_VERSION=\"${VERSION}\"/" \
-            install.sh upgrade.sh install-acp-bridge.sh
+            install.sh upgrade.sh install-cli.sh install-acp-bridge.sh
 
       - name: Upload assets to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
+          gh release upload "$TAG_NAME" \
             install.sh \
             upgrade.sh \
+            install-cli.sh \
             install-acp-bridge.sh \
             docker-compose.yml \
             Caddyfile \
             .env.production.example \
             --clobber
+
+      # One signed list of checksums covering everything users download from
+      # the release: the files above, the paca command line archives and the extension
+      # zip. The installers check it before using a file.
+      - name: Publish signed checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir checksums
+          gh release download "$TAG_NAME" --repo "${{ github.repository }}" --dir checksums \
+            --pattern 'paca_*' --pattern paca-extension.zip
+          cp install.sh upgrade.sh install-cli.sh install-acp-bridge.sh docker-compose.yml Caddyfile checksums/
+          cp .env.production.example checksums/
+          cd checksums
+          # A release download name never starts with a dot: GitHub renames
+          # .env.production.example to default.env.production.example.
+          mv .env.production.example default.env.production.example
+          sha256sum -- * > ../SHA256SUMS
+          cd ..
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          gh release upload "$TAG_NAME" --repo "${{ github.repository }}" \
+            SHA256SUMS SHA256SUMS.sigstore.json --clobber
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Promote release to "Latest"
@@ -891,7 +959,7 @@ jobs:
         agent-server-goose-image,
         helm-chart,
         publish-mcp,
-        build-acp-bridge,
+        build-cli,
         build-extension,
         release-assets,
       ]
@@ -901,17 +969,17 @@ jobs:
 
     steps:
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to DockerHub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -919,7 +987,7 @@ jobs:
       - name: Retag images as :latest
         run: |
           set -euo pipefail
-          VERSION="${{ github.event.release.tag_name }}"
+          VERSION="$TAG_NAME"
           TAG="${VERSION#v}"
           # ghcr.io repository paths must be lowercase. github.repository_owner
           # preserves the org's display casing (Paca-AI), which fails here, so
@@ -937,5 +1005,4 @@ jobs:
       - name: Mark release as "Latest"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.event.release.tag_name }}
         run: gh release edit "$TAG_NAME" --repo "${{ github.repository }}" --latest

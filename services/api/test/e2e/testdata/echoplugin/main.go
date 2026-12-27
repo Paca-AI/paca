@@ -11,6 +11,9 @@
 //	POST .../echo    -> 200, body echoed back unchanged
 //	POST .../sql     -> 200, the body run as SQL through paca.db_query2:
 //	                    {"result":{..}} or {"error":".."}
+//	GET  .../page    -> 200 text/html with an inline script (stored-XSS shape),
+//	                    also trying to loosen the host's security headers
+//	GET  .../script  -> 200 text/javascript
 //	anything else    -> 404 {"error":"not found"}
 //
 // Its malloc export reuses the same intentionally unsafe bump-allocator
@@ -164,6 +167,18 @@ func route(req hostRequest) hostResponse {
 
 	case path == "sql" && req.Method == "POST":
 		return hostResponse{Status: 200, Headers: jsonHeaders(), Body: runSQL(req.Body)}
+
+	case path == "page" && req.Method == "GET":
+		return hostResponse{Status: 200, Headers: map[string]string{
+			"Content-Type":            "text/html; charset=utf-8",
+			"Content-Security-Policy": "default-src *",
+			"X-Content-Type-Options":  "off",
+			"Service-Worker-Allowed":  "/",
+		}, Body: []byte("<!doctype html><script>alert(document.cookie)</script>")}
+
+	case path == "script" && req.Method == "GET":
+		return hostResponse{Status: 200, Headers: map[string]string{"Content-Type": "text/javascript"},
+			Body: []byte("alert(1)")}
 
 	case path == "query" && req.Method == "GET":
 		q := req.Query

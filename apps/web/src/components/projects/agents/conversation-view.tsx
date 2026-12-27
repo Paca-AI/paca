@@ -440,6 +440,13 @@ export function ConversationView({
 							}),
 				busyHooks,
 			);
+			// The agent has the chat_message trigger switched off: the server
+			// no-ops, so there is no conversation to follow.
+			if (!result) {
+				optimistic.discard();
+				setSendError(t("agents.triggerDisabled"));
+				return;
+			}
 			useContextInjectionStore.getState().clear();
 			// The previous conversation may have already ended (explicitly
 			// stopped, or reaped after 3 minutes with no heartbeat) — replying

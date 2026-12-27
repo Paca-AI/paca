@@ -308,6 +308,15 @@ func (s *Service) Apply(ctx context.Context, projectID uuid.UUID, data []byte, o
 			CreatedBy:            opts.ActorID,
 			CreatedAt:            now,
 			UpdatedAt:            now,
+
+			// Trigger switches are not part of the bundle (it carries no agent
+			// behavior toggles at all), so an imported agent starts with every
+			// trigger type enabled — the agents table's own default.
+			TriggerTaskAssigned:      true,
+			TriggerCommentMention:    true,
+			TriggerDescriptionWrite:  true,
+			TriggerAutomationMessage: true,
+			TriggerChatMessage:       true,
 		}
 		switch r.Spec.AgentType {
 		case "llm":

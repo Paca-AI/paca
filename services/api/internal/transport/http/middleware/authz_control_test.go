@@ -11,13 +11,23 @@ import (
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
+// groupRoles is a lookup of the project group roles of each account.
+type groupRoles struct {
+	grants map[string][]iam.GroupGrant
+	err    error
+}
+
+func (g groupRoles) GroupGrants(_ context.Context, accountID string) ([]iam.GroupGrant, error) {
+	return g.grants[accountID], g.err
+}
+
 func TestRequireControl(t *testing.T) {
 	agentID, userID, role := uuid.New(), uuid.New(), uuid.New()
 	target := iam.Principal{Type: iam.PrincipalAgent, ID: agentID.String()}
 	user := iam.Principal{Type: iam.PrincipalUser, ID: userID.String()}
 
-	run := func(a *iam.Authorizer) int {
-		gate := RequireControl(a, "agentId")
+	run := func(a *iam.Authorizer, groups iam.GroupRoles) int {
+		gate := RequireControl(a, groups, "agentId")
 		rec, _ := serveChat(t, "/agents/{agentId}/env-vars", "/agents/"+agentID.String()+"/env-vars", `{}`, asCaller(userID, uuid.Nil), gate)
 		return rec.Code
 	}
@@ -28,17 +38,21 @@ func TestRequireControl(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		name string
-		a    *iam.Authorizer
-		want int
+		name   string
+		a      *iam.Authorizer
+		groups iam.GroupRoles
+		want   int
 	}{
-		{"agents:write alone", withGrants([]iam.Grant{platformGrant([]string{"agents:write"}, []string{"*"})}), http.StatusForbidden},
-		{"may assign the agent's role", withGrants(assignGrant("role/*")), http.StatusNoContent},
-		{"holds the agent's role", withGrants([]iam.Grant{{RoleID: role.String()}}), http.StatusNoContent},
-		{"store error", newFakeIAM(&fakeIAMStore{err: errors.New("db")}), http.StatusInternalServerError},
-		{"no authorizer", nil, http.StatusInternalServerError},
+		{"agents:write alone", withGrants([]iam.Grant{platformGrant([]string{"agents:write"}, []string{"*"})}), groupRoles{}, http.StatusForbidden},
+		{"may assign the agent's role", withGrants(assignGrant("role/*")), groupRoles{}, http.StatusNoContent},
+		{"holds the agent's role", withGrants([]iam.Grant{{RoleID: role.String()}}), groupRoles{}, http.StatusNoContent},
+		{"a role in a group they cannot assign", withGrants(assignGrant("role/*")), groupRoles{grants: map[string][]iam.GroupGrant{agentID.String(): {{GroupID: "g", RoleID: role.String()}}}}, http.StatusForbidden},
+		{"store error", newFakeIAM(&fakeIAMStore{err: errors.New("db")}), groupRoles{}, http.StatusInternalServerError},
+		{"group lookup error", withGrants(assignGrant("role/*")), groupRoles{err: errors.New("db")}, http.StatusInternalServerError},
+		{"no group lookup", withGrants(assignGrant("role/*")), nil, http.StatusInternalServerError},
+		{"no authorizer", nil, groupRoles{}, http.StatusInternalServerError},
 	} {
-		if got := run(tc.a); got != tc.want {
+		if got := run(tc.a, tc.groups); got != tc.want {
 			t.Errorf("%s: status = %d, want %d", tc.name, got, tc.want)
 		}
 	}
@@ -49,7 +63,7 @@ func TestRequireControlForEmail(t *testing.T) {
 	a := newFakeIAM(&fakeIAMStore{grants: map[iam.Principal][]iam.Grant{
 		{Type: iam.PrincipalUser, ID: targetID.String()}: {{RoleID: role.String()}},
 	}})
-	gate := RequireControlForEmail(a, "userId")
+	gate := RequireControlForEmail(a, groupRoles{}, "userId")
 	for body, want := range map[string]int{
 		`{"full_name":"New"}`:             http.StatusNoContent,
 		`{"full_name":"New","email":""}`:  http.StatusNoContent,

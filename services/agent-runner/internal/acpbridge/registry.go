@@ -2,7 +2,7 @@
 // (this file), routes/bridge.py (server.go), and agent/acp_dispatch.py
 // (dispatch.go) — the trigger-routing path for acp-type agents. An
 // acp-type agent's "sandbox" is a WebSocket connection from a daemon the
-// user runs on their own machine (apps/acp-bridge), not a Docker
+// user runs on their own machine (apps/cli), not a Docker
 // container this process manages.
 //
 // Presence and dispatch both go through Valkey, using the exact same key

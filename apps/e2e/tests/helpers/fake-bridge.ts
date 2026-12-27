@@ -3,7 +3,7 @@ import { BASE_URL } from "./e2e-api";
 
 type BridgeMessage = Record<string, unknown> & { type: string };
 
-/** A minimal stand-in for the local paca-acp-bridge daemon. */
+/** A minimal stand-in for `paca agent bridge`. */
 export class FakeBridge {
 	private socket: WebSocket;
 	private received: BridgeMessage[] = [];
@@ -16,7 +16,11 @@ export class FakeBridge {
 		});
 	}
 
-	static async connect(agentId: string, token: string): Promise<FakeBridge> {
+	/** Connects with the agent's bridge token, or with a bridge ticket. */
+	static async connect(
+		agentId: string,
+		credential: string | { ticket: string },
+	): Promise<FakeBridge> {
 		const url = `${BASE_URL.replace(/^http/, "ws")}/agent-bridge/ws`;
 		const socket = new WebSocket(url);
 		await new Promise<void>((resolve, reject) => {
@@ -28,8 +32,24 @@ export class FakeBridge {
 			);
 		});
 		const bridge = new FakeBridge(socket);
-		socket.send(JSON.stringify({ type: "hello", agent_id: agentId, token }));
-		await bridge.next("hello_ack");
+		socket.send(
+			JSON.stringify({
+				type: "hello",
+				agent_id: agentId,
+				...(typeof credential === "string"
+					? { token: credential }
+					: credential),
+			}),
+		);
+		// A refused hello is answered by closing the socket, not by a message.
+		let onClose: ((event: { code: number }) => void) | undefined;
+		const refused = new Promise<never>((_, reject) => {
+			onClose = (event) =>
+				reject(new Error(`bridge closed with ${event.code}`));
+			socket.addEventListener("close", onClose, { once: true });
+		});
+		await Promise.race([bridge.next("hello_ack"), refused]);
+		if (onClose) socket.removeEventListener("close", onClose);
 		// The server drops a bridge whose presence key (45 s TTL) is not
 		// refreshed; the real daemon pings every 20 s.
 		bridge.pingTimer = setInterval(

@@ -161,6 +161,14 @@ Feature: Project management
       And the user clicks "Save changes"
       Then the project description should reflect "Updated description"
 
+    Scenario: Clearing the description removes it
+      Given the project has the description "Old description"
+      When the user clicks "General" in the settings sidebar
+      And the user clears the description
+      And the user clicks "Save changes"
+      Then the description should be empty
+      And after a page reload the description should still be empty
+
     Scenario: Clearing the project name disables "Save changes"
       When the user clicks "General" in the settings sidebar
       And the user clears the project name

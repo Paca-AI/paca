@@ -167,7 +167,8 @@
 		"download": "Download",
 		"previous": "Previous file",
 		"next": "Next file",
-		"close": "Close"
+		"close": "Close",
+		"unsupported": "This type of file cannot be previewed. Download it to open it."
 	},
 	"toast": {
 		"folderCreated": "Folder created",

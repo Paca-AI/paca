@@ -12,12 +12,18 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { decideConsent, getConsent, isHttpUrl } from "@/lib/oauth-api";
+import {
+	decideConsent,
+	getConsent,
+	isAgentRequest,
+	isHttpUrl,
+} from "@/lib/oauth-api";
 
 // Scopes the server can grant; anything else is shown as the raw name.
 const SCOPE_LABEL_KEYS = {
 	mcp: "oauthConsent.scopes.mcp",
 	offline_access: "oauthConsent.scopes.offline_access",
+	agent: "oauthConsent.scopes.agent",
 } as const;
 
 function ErrorAlert({ message }: { message: string }) {
@@ -28,9 +34,19 @@ function ErrorAlert({ message }: { message: string }) {
 	);
 }
 
+/** Why an agent sign-in could not be shown, by the API's answer. */
+function agentErrorKey(error: unknown) {
+	const status = (error as { response?: { status?: number } } | null)?.response
+		?.status;
+	if (status === 403) return "oauthConsent.errors.agentForbidden" as const;
+	if (status === 404) return "oauthConsent.errors.agentNotFound" as const;
+	return "oauthConsent.errors.invalidRequest" as const;
+}
+
 /**
- * Asks the signed-in user to approve or deny an OAuth client (a remote MCP
- * client such as Claude). `search` is the query string `/oauth/authorize`
+ * Asks the signed-in user to approve or deny an OAuth client: a remote MCP
+ * client such as Claude, the paca CLI, or `paca agent login` asking to run as
+ * one agent. `search` is the query string `/oauth/authorize`
  * forwarded here. Server error text is never shown, only fixed messages.
  */
 export function ConsentPage({ search }: { search: string }) {
@@ -63,8 +79,32 @@ export function ConsentPage({ search }: { search: string }) {
 	// ask for another code.
 	const busy = decide.isPending || (decide.isSuccess && !decisionError);
 
+	const forAgent = isAgentRequest(search);
+
 	let body: React.ReactNode;
-	if (!hasQuery || info.isError) {
+	if (hasQuery && info.isError && forAgent) {
+		// The app is still waiting for an answer: let the user send one.
+		body = (
+			<>
+				<CardContent className="space-y-4">
+					<ErrorAlert message={t(agentErrorKey(info.error))} />
+					{decisionError && <ErrorAlert message={decisionError} />}
+				</CardContent>
+				<CardFooter className="justify-end">
+					<Button
+						variant="outline"
+						disabled={busy}
+						onClick={() => {
+							setDecisionError(null);
+							decide.mutate(false);
+						}}
+					>
+						{t("oauthConsent.deny")}
+					</Button>
+				</CardFooter>
+			</>
+		);
+	} else if (!hasQuery || info.isError) {
 		body = <ErrorAlert message={t("oauthConsent.errors.invalidRequest")} />;
 	} else if (!info.data) {
 		body = (
@@ -77,15 +117,26 @@ export function ConsentPage({ search }: { search: string }) {
 			</div>
 		);
 	} else {
-		const { clientName, redirectHost, loopbackOnly, scopes } = info.data;
+		const { clientName, redirectHost, loopbackOnly, scopes, agent } = info.data;
+		const names = {
+			client: clientName,
+			agent: agent?.name ?? "",
+			handle: agent?.handle ?? "",
+		};
 		body = (
 			<>
 				<CardHeader>
 					<CardTitle>
-						<h1>{t("oauthConsent.title", { client: clientName })}</h1>
+						<h1>
+							{agent
+								? t("oauthConsent.agentTitle", names)
+								: t("oauthConsent.title", names)}
+						</h1>
 					</CardTitle>
 					<CardDescription>
-						{t("oauthConsent.description", { client: clientName })}
+						{agent
+							? t("oauthConsent.agentDescription", names)
+							: t("oauthConsent.description", names)}
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">

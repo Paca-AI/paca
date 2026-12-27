@@ -128,7 +128,7 @@ func run(log *slog.Logger) error {
 		messaging.WithEventStreamMaxLen(settings.EventStreamMaxLen),
 		messaging.WithStatusStreamMaxLen(settings.StatusStreamMaxLen),
 	)
-	agentRepo := postgres.NewAgentRepository(db)
+	agentRepo := postgres.NewAgentRepository(db).WithEncryptor(encryptor)
 
 	acpRegistry := acpbridge.New(redisClient, publisher, log)
 	acpDispatcher := &acpbridge.Dispatcher{
@@ -270,6 +270,12 @@ func newSandboxBackend(settings config.Settings) (sandbox.FullBackend, error) {
 		// construction time, so it's set directly on the returned *Manager
 		// instead.
 		mgr.AgentServerImage = settings.AgentServerImage
+		mgr.SandboxNetwork = settings.SandboxNetwork
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := mgr.IsolateSandboxes(ctx); err != nil {
+			return nil, err
+		}
 		return mgr, nil
 	default:
 		return nil, fmt.Errorf("main: unknown SANDBOX_BACKEND %q", settings.SandboxBackend)
@@ -767,7 +773,7 @@ const orphanedConversationMessage = "agent-runner restarted while this turn was 
 // orphanedACPConversationMessage is orphanedConversationMessage for an acp
 // turn, which runs in the user's own bridge daemon rather than in a sandbox.
 const orphanedACPConversationMessage = "agent-runner lost track of this ACP turn, most likely because it restarted, and " +
-	"the local bridge never reported a result. Check that `paca-acp-bridge run` is still running, then retry."
+	"the local bridge never reported a result. Check that `paca agent bridge` is still running, then retry."
 
 // reconcileRunningConversationsOnStartup is reconcileEnvironmentsOnStartup's
 // counterpart for conversations, and closes the one gap that used to freeze

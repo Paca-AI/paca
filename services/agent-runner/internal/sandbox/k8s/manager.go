@@ -372,6 +372,7 @@ func (m *Manager) Start(ctx context.Context, cfg sandbox.Config) (*sandbox.Handl
 				Spec: corev1.PodSpec{
 					RestartPolicy:                 corev1.RestartPolicyNever,
 					AutomountServiceAccountToken:  ptr.To(false),
+					EnableServiceLinks:            ptr.To(false),
 					TerminationGracePeriodSeconds: &terminationGrace,
 					ImagePullSecrets:              m.imagePullSecrets,
 					Containers:                    containers,
@@ -566,9 +567,9 @@ func (m *Manager) CopyToContainer(ctx context.Context, containerID, destPath str
 	if err != nil {
 		return err
 	}
-	var stderr bytes.Buffer
+	stderr := sandbox.NewOutputBuffer(maxExecStderrBytes, nil)
 	cmd := []string{"tar", "-xf", "-", "-C", destPath}
-	if err := m.streamExec(ctx, podName, containerName, cmd, tarContent, io.Discard, &stderr); err != nil {
+	if err := m.streamExec(ctx, podName, containerName, cmd, tarContent, io.Discard, stderr); err != nil {
 		return fmt.Errorf("sandbox/k8s: copy to pod %s: %w (stderr: %s)", podName, err, stderr.String())
 	}
 	return nil
@@ -585,16 +586,20 @@ func (m *Manager) Exec(ctx context.Context, containerID string, cmd []string) (o
 	if err != nil {
 		return "", 0, err
 	}
-	var buf bytes.Buffer
-	execErr := m.streamExec(ctx, podName, containerName, cmd, nil, &buf, &buf)
+	output, execErr := sandbox.CollectOutput(ctx, sandbox.MaxExecOutputBytes, func(ctx context.Context, out io.Writer) error {
+		return m.streamExec(ctx, podName, containerName, cmd, nil, out, out)
+	})
 	if execErr == nil {
-		return buf.String(), 0, nil
+		return output, 0, nil
 	}
 	if code, ok := exitCodeFromExecErr(execErr); ok {
-		return buf.String(), code, nil
+		return output, code, nil
 	}
-	return buf.String(), 0, fmt.Errorf("sandbox/k8s: exec in pod %s: %w", podName, execErr)
+	return output, 0, fmt.Errorf("sandbox/k8s: exec in pod %s: %w", podName, execErr)
 }
+
+// maxExecStderrBytes caps the stderr kept for an error message.
+const maxExecStderrBytes = 64 << 10
 
 // exitCodeFromExecErr extracts a nonzero-exit process's exit code from the
 // error remotecommand.Executor.StreamWithContext returns for it — pulled

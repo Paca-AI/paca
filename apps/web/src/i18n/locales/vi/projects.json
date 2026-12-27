@@ -269,6 +269,7 @@
 		}
 	},
 	"agents": {
+		"triggerDisabled": "Tác nhân này đã tắt loại trình kích hoạt này nên không có gì được bắt đầu.",
 		"configBundle": {
 			"importButton": "Nhập",
 			"export": "Xuất",
@@ -429,8 +430,8 @@
 			"panelDescription": "Chạy máy chủ ACP của agent này trên máy của bạn và kết nối tại đây.",
 			"statusConnected": "Đã kết nối",
 			"statusDisconnected": "Chưa kết nối",
-			"step1Title": "Cài đặt ACP bridge",
-			"step1Description": "Tải xuống một binary dựng sẵn vào PATH của bạn — không cần Python, uv hoặc Go.",
+			"step1Title": "Cài đặt Paca CLI",
+			"step1Description": "Tải lệnh paca vào PATH. Không cần Go, Python hay uv; CLI lập trình cần Node.js 22 trở lên.",
 			"step2Title": "Chạy bridge cục bộ",
 			"step2Description": "Tạo một token, sau đó chạy lệnh này trong thư mục dự án của bạn.",
 			"noTokenYet": "Tạo một token để hiển thị lệnh chạy.",
@@ -439,6 +440,8 @@
 			"generating": "Đang tạo…",
 			"generateFailed": "Không thể tạo token. Vui lòng thử lại.",
 			"tokenWarning": "Hãy sao chép ngay bây giờ — nó sẽ không hiển thị lại lần nữa.",
+			"insecureWarning": "Hệ thống này dùng HTTP không mã hóa nên cầu nối sẽ từ chối kết nối. Hãy thiết lập HTTPS, hoặc thêm {{flag}} vào cuối lệnh nếu bạn chấp nhận rằng người khác trong mạng có thể đọc token và các cuộc trò chuyện của bạn.",
+			"powershellHint": "Trên PowerShell của Windows, hãy chạy lệnh sau:",
 			"claudeSetupTokenHint": "Claude Code cũng cần đăng nhập một lần riêng — hãy chạy lệnh này trước khi khởi động cầu nối bên dưới, nếu không cầu nối sẽ không có gì để xác thực:",
 			"claudeOauthExportHint": "Lệnh này chỉ in ra token — hãy sao chép và export nó để cầu nối có thể thực sự sử dụng:",
 			"localAuthExportHint": "{{provider}} cũng cần xác thực cục bộ riêng trước khi cầu nối khởi động, nếu không sẽ không có gì để xác thực:",
@@ -459,7 +462,15 @@
 			"step4KeyWarning": "Hãy sao chép ngay bây giờ — nó sẽ không hiển thị lại, và khóa trước đó sẽ ngừng hoạt động ngay lập tức.",
 			"step4GenericHint": "Các bước chính xác để đăng ký máy chủ MCP khác nhau tùy theo CLI — {{provider}} thường đọc thông tin này từ tệp cấu hình riêng. Hãy dùng lệnh này để tham khảo:",
 			"customProviderLabel": "máy chủ ACP tùy chỉnh của bạn",
-			"done": "Xong"
+			"done": "Xong",
+			"providerAuthTitle": "Đăng nhập CLI lập trình",
+			"providerAuthDescription": "Dùng tài khoản {{provider}} thay cho API key. Bỏ qua nếu đã đăng nhập.",
+			"providerAuthCustomDescription": "Trước khi tiếp tục, hãy đăng nhập {{provider}} theo tài liệu của nó.",
+			"connectTitle": "Kết nối máy này",
+			"connectDescription": "Chạy trong thư mục dự án. Lệnh đầu mở trình duyệt để bạn chấp thuận; lệnh sau chạy agent và cấp cho nó công cụ Paca, không cần token hay API key.",
+			"optionalSkillLabel": "Tùy chọn: cài skill của Paca:",
+			"useToken": "Dùng token và API key thay thế",
+			"useSignIn": "Đăng nhập bằng OAuth thay thế"
 		},
 		"detail": {
 			"tabs": {
@@ -529,6 +540,17 @@
 				"parallelismLimitFixedHint": "Cố định ở mức 1 cho agent này — nó làm việc trong một thư mục dùng chung duy nhất (bản checkout cục bộ của agent ACP, hoặc một môi trường mặc định tĩnh), nên chỉ một cuộc hội thoại có thể chạy an toàn tại một thời điểm.",
 				"assignedCommentTriggerLabel": "Phản hồi bình luận trên các tác vụ được giao",
 				"assignedCommentTriggerHint": "Tắt theo mặc định. Khi bật, bình luận của một người trên tác vụ được giao cho tác nhân này sẽ bắt đầu một cuộc hội thoại cho nó mà không cần @nhắc. Bình luận của tác nhân hoặc tự động hóa không bao giờ được tính, và bình luận đã nhắc đến tác nhân sẽ kích hoạt như bình thường. Bình luận nhắc đến người hoặc tác nhân khác là dành cho họ và không bắt đầu cuộc hội thoại nào.",
+				"triggersTitle": "Trình kích hoạt",
+				"triggerTaskAssignedLabel": "Giao tác vụ",
+				"triggerTaskAssignedHint": "Bật theo mặc định. Khi tắt, việc giao tác vụ cho tác nhân này (hoặc một tự động hóa nhắm tới nó) sẽ không làm gì.",
+				"triggerCommentMentionLabel": "Nhắc đến trong bình luận",
+				"triggerCommentMentionHint": "Bật theo mặc định. Khi tắt, việc @-nhắc đến tác nhân này trong bình luận tác vụ hoặc tài liệu sẽ không làm gì.",
+				"triggerDescriptionWriteLabel": "Viết bằng AI",
+				"triggerDescriptionWriteHint": "Bật theo mặc định. Khi tắt, việc yêu cầu tác nhân này viết mô tả tác vụ sẽ không làm gì.",
+				"triggerAutomationMessageLabel": "Tin nhắn tự động hóa",
+				"triggerAutomationMessageHint": "Bật theo mặc định. Khi tắt, các tự động hóa và sự kiện Git gửi tin nhắn trực tiếp cho tác nhân này sẽ không làm gì.",
+				"triggerChatMessageLabel": "Tin nhắn trò chuyện",
+				"triggerChatMessageHint": "Bật theo mặc định. Khi tắt, trò chuyện với tác nhân này sẽ không bắt đầu cuộc hội thoại nào.",
 				"assignedCommentWindowLabel": "Khoảng gom bình luận (phút)",
 				"assignedCommentWindowHint": "Thời gian gom thêm các bình luận trên cùng tác vụ trước khi bắt đầu hội thoại, để một loạt bình luận trở thành một lượt chứa tất cả. 0 bắt đầu ngay lập tức.",
 				"environmentSection": "Môi trường",
@@ -1763,7 +1785,8 @@
 			"searchAgentsPlaceholder": "Tìm theo tên hoặc handle…",
 			"noAgentsMatch": "Không có agent nào khớp với tìm kiếm.",
 			"searchServiceAccountsPlaceholder": "Tìm theo tên hoặc mô tả…",
-			"noServiceAccountsMatch": "Không có tài khoản dịch vụ nào khớp với tìm kiếm."
+			"noServiceAccountsMatch": "Không có tài khoản dịch vụ nào khớp với tìm kiếm.",
+			"noUserAccess": "Bạn không có quyền xem người dùng của không gian làm việc nên không thể chọn người dùng tại đây. Hãy nhờ quản trị viên thêm thành viên."
 		},
 		"roleChip": {
 			"changeRole": "Đổi vai trò",
@@ -1775,13 +1798,17 @@
 				"roleForbidden": "Bạn không có quyền gán hoặc gỡ một trong các vai trò này.",
 				"roleNotFound": "Vai trò đó không còn tồn tại.",
 				"changeFailed": "Đổi vai trò thất bại."
-			}
+			},
+			"dialogDescriptionInGroup": "Chọn các vai trò mà {{name}} có trực tiếp trong dự án này. Các vai trò có được qua nhóm vẫn giữ nguyên."
 		},
 		"memberRow": {
 			"removeMember": "Xóa thành viên",
 			"agentBadge": "Tác nhân",
 			"actions": "Thao tác với thành viên",
-			"serviceAccountBadge": "Tài khoản dịch vụ"
+			"serviceAccountBadge": "Tài khoản dịch vụ",
+			"fromGroup": "Có quyền truy cập qua nhóm dự án \"{{group}}\" và chỉ có thể xóa tại đó.",
+			"fromHiddenGroup": "Có quyền truy cập qua nhóm của dự án và chỉ người quản lý nhóm đó mới có thể xóa.",
+			"openGroupMembers": "Mở danh sách thành viên nhóm"
 		},
 		"removeDialog": {
 			"title": "Xóa thành viên",
@@ -1790,7 +1817,8 @@
 			"confirmSuffix": "? Họ sẽ mất quyền truy cập ngay lập tức.",
 			"removeFailed": "Xóa thành viên thất bại. Vui lòng thử lại.",
 			"cancel": "Hủy",
-			"remove": "Xóa"
+			"remove": "Xóa",
+			"fromGroup": "Thành viên này hiện có quyền truy cập qua nhóm của dự án và chỉ có thể xóa tại đó."
 		},
 		"noPermission": {
 			"title": "You don't have permission to view members",
@@ -1816,7 +1844,9 @@
 			"title": "Không có thành viên phù hợp",
 			"description": "Hãy thử từ khóa hoặc bộ lọc vai trò khác.",
 			"clear": "Xóa bộ lọc"
-		}
+		},
+		"groupRoles": "Qua nhóm:",
+		"noDirectRole": "Không có vai trò trực tiếp"
 	},
 	"aiChat": {
 		"chatWithAgent": "Trò chuyện với AI Agent",
@@ -3023,6 +3053,7 @@
 				"headerKeyPlaceholder": "Tên tiêu đề",
 				"headerValuePlaceholder": "Giá trị",
 				"addHeader": "Thêm tiêu đề",
+				"secretsHint": "Giá trị header và nội dung body đã lưu được ẩn và hiển thị là ***. Giữ nguyên *** để giữ lại chúng. Khi đổi URL, bạn phải nhập lại.",
 				"bodyLabel": "Nội dung",
 				"waitMinutesLabel": "Thời gian chờ (phút)",
 				"waitMinutesHint": "Thời gian tạm dừng tại đây trước khi tiếp tục sang node kế tiếp.",
@@ -3265,7 +3296,8 @@
 			"asRole": "với vai trò {{role}}",
 			"roleChange": "{{from}} → {{to}}",
 			"renamedFrom": "tên cũ “{{name}}”",
-			"member": "cho {{name}}"
+			"member": "cho {{name}}",
+			"viaGroup": "qua nhóm của dự án"
 		},
 		"projectFields": {
 			"name": "Tên",
@@ -3273,7 +3305,8 @@
 			"task_id_prefix": "Tiền tố ID công việc",
 			"is_public": "Chế độ hiển thị",
 			"settings": "Cài đặt",
-			"jev_config": "Cấu hình Jev"
+			"jev_config": "Cấu hình Jev",
+			"project_group": "Nhóm dự án"
 		},
 		"types": {
 			"sprint_created": "đã tạo sprint",
@@ -3341,5 +3374,91 @@
 		"comment": "Để bình luận, bạn cần là thành viên dự án. Vai trò trong không gian làm việc cho phép bạn xem dự án, nhưng một vai trò trên toàn không gian làm việc, kể cả quyền truy cập đầy đủ của quản trị viên cấp cao, không biến bạn thành thành viên.",
 		"openTeam": "Thêm bản thân ở trang Nhóm",
 		"askAdmin": "Hãy nhờ quản trị viên dự án thêm bạn vào dự án."
+	},
+	"projectGroups": {
+		"title": "Dự án",
+		"subtitle": "Tất cả dự án bạn có quyền truy cập",
+		"newGroup": "Nhóm mới",
+		"newProject": "Dự án mới",
+		"starred": "Có gắn dấu sao",
+		"allProjects": "Tất cả dự án",
+		"noGroup": "Không có nhóm",
+		"loadError": "Không tải được các dự án.",
+		"retry": "Thử lại",
+		"empty": "Chưa có dự án nào",
+		"emptyHintCreate": "Tạo dự án đầu tiên để bắt đầu.",
+		"emptyHintAsk": "Dự án sẽ xuất hiện tại đây khi có người thêm bạn vào.",
+		"emptyGroup": "Nhóm này không có dự án nào bạn mở được.",
+		"emptyGroupHint": "Chưa có dự án nào trong nhóm này. Hãy tạo mới hoặc chuyển một dự án vào đây từ menu của dự án.",
+		"groupActions": "Thao tác với nhóm {{name}}",
+		"rename": "Đổi tên",
+		"delete": "Xóa",
+		"cancel": "Hủy",
+		"nameLabel": "Tên nhóm",
+		"namePlaceholder": "vd: Ứng dụng di động",
+		"createDialog": {
+			"title": "Nhóm dự án mới",
+			"description": "Gom các dự án liên quan lại với nhau, ví dụ các dự án của cùng một khách hàng hoặc sản phẩm.",
+			"submit": "Tạo nhóm"
+		},
+		"renameDialog": {
+			"title": "Đổi tên nhóm dự án",
+			"description": "Mọi người thấy nhóm này sẽ thấy tên mới.",
+			"submit": "Đổi tên"
+		},
+		"deleteDialog": {
+			"title": "Xóa nhóm dự án?",
+			"description": "\"{{name}}\" sẽ bị xóa. Các dự án trong nhóm được giữ lại và chỉ không còn thuộc nhóm, kể cả những dự án bạn không xem được.",
+			"submit": "Xóa nhóm"
+		},
+		"card": {
+			"star": "Gắn dấu sao cho {{name}}",
+			"moreActions": "Thao tác khác cho {{name}}",
+			"openTasks_one": "<n>{{count}}</n> nhiệm vụ đang mở",
+			"openTasks_other": "<n>{{count}}</n> nhiệm vụ đang mở"
+		},
+		"move": {
+			"label": "Chuyển vào nhóm",
+			"failed": "Không chuyển được dự án",
+			"forbidden": "Bạn cần có quyền gán mọi vai trò trong dự án này và quyền tạo dự án trong nhóm.",
+			"notAllowed": "Bạn không thể chuyển dự án này. Cần có quyền chỉnh sửa dự án và gán các vai trò của dự án.",
+			"confirm": {
+				"title": "Chuyển \"{{name}}\" vào \"{{group}}\"?",
+				"titleOut": "Đưa \"{{name}}\" ra khỏi nhóm?",
+				"gain": "Thành viên của nhóm mới sẽ có quyền truy cập dự án này, với các vai trò họ có trong nhóm.",
+				"lose": "Thành viên của nhóm hiện tại sẽ mất quyền truy cập mà họ có qua nhóm đó.",
+				"directRoles": "Các vai trò được gán trực tiếp trong dự án này vẫn giữ nguyên.",
+				"submit": "Chuyển dự án",
+				"submitOut": "Đưa ra khỏi nhóm"
+			}
+		},
+		"members": "Thành viên",
+		"membersPage": {
+			"subtitle": "Thành viên của nhóm dự án này có vai trò của mình trong mọi dự án của nhóm, kể cả các dự án được thêm sau này.",
+			"loadError": "Không tải được thành viên của nhóm.",
+			"notFound": "Nhóm dự án này không tồn tại hoặc bạn không xem được.",
+			"back": "Quay lại danh sách dự án",
+			"noPermission": "Bạn không có quyền xem thành viên của nhóm này",
+			"emptyHint": "Thêm người dùng, agent hoặc tài khoản dịch vụ để cấp cho họ quyền truy cập mọi dự án của nhóm này cùng một lúc.",
+			"limited": "Bị giới hạn",
+			"limitedHint": "Agent này chỉ được phép trong một số dự án của nhóm. Agent không có quyền truy cập các dự án còn lại qua nhóm.",
+			"deleted": "Đã xóa",
+			"addDescription": "Chọn người tham gia nhóm này và vai trò của họ trong các dự án của nhóm.",
+			"noRoleAccess": "Bạn không có quyền xem các vai trò của không gian làm việc nên không thể chọn vai trò tại đây. Hãy nhờ quản trị viên hỗ trợ.",
+			"roleDescription": "Chọn vai trò của {{name}} trong các dự án của nhóm này. Thành viên luôn giữ ít nhất một vai trò.",
+			"directRoles": "Các vai trò được gán trực tiếp trong một dự án vẫn giữ nguyên.",
+			"agentProjects": "Agent chỉ có quyền truy cập các dự án cho phép agent đó.",
+			"impact": {
+				"add": "Thành viên mới sẽ có quyền truy cập mọi dự án trong nhóm này, kể cả các dự án được thêm sau này.",
+				"change": "Thay đổi áp dụng cho mọi dự án trong nhóm này, kể cả các dự án được thêm sau này.",
+				"remove": "{{name}} sẽ mất quyền truy cập qua nhóm này vào mọi dự án của nhóm và không có quyền truy cập các dự án được thêm sau này.",
+				"projects_one": "Nhóm có {{count}} dự án.",
+				"projects_other": "Nhóm có {{count}} dự án.",
+				"noProjects": "Nhóm chưa có dự án nào.",
+				"hiddenProjects": "Nhóm cũng có thể có những dự án bạn không xem được."
+			},
+			"removeTitle": "Xóa khỏi nhóm?",
+			"removeDeleted": "Tài khoản của {{name}} đã bị xóa và không có quyền truy cập. Thao tác này đưa tài khoản ra khỏi nhóm."
+		}
 	}
 }

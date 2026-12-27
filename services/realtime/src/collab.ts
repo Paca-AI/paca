@@ -12,11 +12,18 @@
 //   collab:awareness { room, update }  cursors / presence, relayed to peers
 //   collab:leave  { room }
 //   collab:revoked { room }            server -> client: access was lost
+//   collab:locked  { room }            server -> client: removed, the document
+//                                      was locked
 //
 // Authorization: joining and every update require `docs:write` / `tasks:write`
 // on the exact resource, asked of the API's IAM engine through the shared
 // AccessDecider (cached for a few seconds, flushed when IAM changes). Only
-// editors join, so everyone in a room may read and write it.
+// editors join, so everyone in a room may read and write it. A token the API
+// rejects (401) disconnects its socket, which reconnects with a fresh one.
+//
+// Locked managed copies (documents.source_locked) refuse every content edit
+// made here, so they have no room: joins and updates are refused, and locking
+// a document drops its room and what was not saved.
 //
 // Persistence: none here. The room is a live relay; the REST API stays the
 // source of truth. A client saves the block JSON through the normal REST route
@@ -50,6 +57,7 @@ import {
 } from "y-protocols/awareness";
 import * as Y from "yjs";
 import type { AccessDecider, Viewer } from "./access.ts";
+import { ApiRequestError } from "./api-client.ts";
 import { type MergeResult, mergeExternalChange } from "./collab-blocks.ts";
 
 export type CollabKind = "doc" | "task";
@@ -75,7 +83,10 @@ export type CollabJoinResult =
 			stateVector: Uint8Array;
 			awareness: Uint8Array | null;
 	  }
-	| { ok: false; reason: "invalid" | "forbidden" | "unavailable" | "full" };
+	| {
+			ok: false;
+			reason: "invalid" | "forbidden" | "locked" | "unavailable" | "full";
+	  };
 
 // Why the hub dropped a client's update. The client reacts by re-syncing.
 export type CollabErrorReason =
@@ -106,6 +117,10 @@ export const MAX_PENDING_UPDATES = 100;
 // Per-socket message budget (updates + awareness): a burst, then a steady rate.
 export const RATE_BURST = 200;
 export const RATE_PER_SEC = 100;
+// Awareness is a cursor and a name. A tab announces one client id per room; a
+// few more cover an editor recreated on the same socket.
+export const MAX_AWARENESS_IDS = 4;
+export const MAX_AWARENESS_BYTES = 16 * 1024;
 const DESTROY_GRACE_MS = 30_000;
 // How long a socket that left a room is still recognised as an editor of it
 // when its save comes back (see Room.departed).
@@ -150,20 +165,18 @@ const CONTENT_EVENTS: Record<
 	"task.updated": { kind: "task", idKey: "task_id", field: "description" },
 };
 
-// parseContentChange reads the old and new content out of a doc.updated /
-// task.updated payload: `content` is a JSON string `{"changes":[{field, old,
-// new}]}`. Undefined when the event is about something else.
-export function parseContentChange(
-	type: string,
+// parseFieldChange finds one field's change in a doc.updated / task.updated
+// payload, whose `content` is a JSON string `{"changes":[{field, old, new}]}`.
+function parseFieldChange(
+	kind: CollabKind,
+	idKey: string,
+	field: string,
 	payload: Record<string, unknown>,
-	meta: ContentChangeMeta = {},
-): ContentChange | undefined {
-	const spec = CONTENT_EVENTS[type];
-	if (!spec) return undefined;
+): { ref: CollabRoomRef; old?: unknown; new?: unknown } | undefined {
 	const ref = parseRoomRef({
 		projectId: payload.project_id,
-		kind: spec.kind,
-		id: payload[spec.idKey],
+		kind,
+		id: payload[idKey],
 	});
 	if (!ref || typeof payload.content !== "string") return undefined;
 	let changes: unknown;
@@ -175,10 +188,21 @@ export function parseContentChange(
 	if (!Array.isArray(changes)) return undefined;
 	const change = changes.find(
 		(c) =>
-			c &&
-			typeof c === "object" &&
-			(c as { field?: unknown }).field === spec.field,
+			c && typeof c === "object" && (c as { field?: unknown }).field === field,
 	) as { old?: unknown; new?: unknown } | undefined;
+	return change && { ref, old: change.old, new: change.new };
+}
+
+// parseContentChange reads the old and new content out of a doc.updated /
+// task.updated payload. Undefined when the event is about something else.
+export function parseContentChange(
+	type: string,
+	payload: Record<string, unknown>,
+	meta: ContentChangeMeta = {},
+): ContentChange | undefined {
+	const spec = CONTENT_EVENTS[type];
+	if (!spec) return undefined;
+	const change = parseFieldChange(spec.kind, spec.idKey, spec.field, payload);
 	if (!change) return undefined;
 	const asBlocks = (v: unknown): unknown[] | undefined =>
 		v === null || v === undefined ? [] : Array.isArray(v) ? v : undefined;
@@ -186,13 +210,30 @@ export function parseContentChange(
 	const newBlocks = asBlocks(change.new);
 	if (!oldBlocks || !newBlocks) return undefined;
 	return {
-		ref,
+		ref: change.ref,
 		actorId:
 			typeof payload.actor_id === "string" ? payload.actor_id : undefined,
 		collabSocket: meta.collabSocket,
 		old: oldBlocks,
 		new: newBlocks,
 	};
+}
+
+// parseLockChange reads a document being locked or unlocked out of a
+// doc.updated payload.
+export function parseLockChange(
+	type: string,
+	payload: Record<string, unknown>,
+): { ref: CollabRoomRef; locked: boolean } | undefined {
+	if (type !== "doc.updated") return undefined;
+	const change = parseFieldChange(
+		"doc",
+		"document_id",
+		"source_locked",
+		payload,
+	);
+	if (!change || typeof change.new !== "boolean") return undefined;
+	return { ref: change.ref, locked: change.new };
 }
 
 export function roomName(ref: CollabRoomRef): string {
@@ -255,6 +296,12 @@ export interface CollabTransport {
 	): void;
 	// Tell one socket it was removed from the room.
 	revoke(socketId: string, room: string): void;
+	// The same, because the document was locked. Its own event: the lock
+	// reaches the page by itself, and an editor told that its access is gone
+	// would turn read-only ahead of it and report a saved edit as lost.
+	lock(socketId: string, room: string): void;
+	// End one socket: the API no longer accepts its token.
+	disconnect(socketId: string): void;
 	// Tell one socket it must now write the stored content into the room.
 	grantSeed(socketId: string, room: string): void;
 	// Tell one socket its seed grant moved to someone else: stop writing.
@@ -324,9 +371,10 @@ export class CollabHub {
 	): Promise<CollabJoinResult> {
 		const ref = parseRoomRef(req);
 		if (!ref) return { ok: false, reason: "invalid" };
-		const allowed = await this.canWrite(viewer, ref);
-		if (allowed === undefined) return { ok: false, reason: "unavailable" };
-		if (!allowed) return { ok: false, reason: "forbidden" };
+		const access = await this.access(socketId, viewer, ref);
+		if (access === undefined) return { ok: false, reason: "unavailable" };
+		if (access === "locked") this.dropLocked(roomName(ref));
+		if (access !== "ok") return { ok: false, reason: access };
 		if (hooks.isAlive && !hooks.isAlive()) {
 			return { ok: false, reason: "unavailable" };
 		}
@@ -398,15 +446,19 @@ export class CollabHub {
 			const room = this.rooms.get(name);
 			const member = room?.members.get(socketId);
 			if (!room || !member) return;
-			const allowed = await this.canWrite(member.viewer, ref);
-			if (allowed === undefined) {
+			const access = await this.access(socketId, member.viewer, ref);
+			if (access === undefined) {
 				// Not a denial: keep the editor in the room, drop only this
 				// update, and let the client re-sync it.
 				this.transport.error(socketId, name, "unavailable");
 				return;
 			}
-			if (!allowed) {
+			if (access === "forbidden") {
 				this.evict(room, socketId);
+				return;
+			}
+			if (access === "locked") {
+				this.dropLocked(name);
 				return;
 			}
 			if (!room.members.has(socketId)) return;
@@ -444,14 +496,21 @@ export class CollabHub {
 		const member = room?.members.get(socketId);
 		if (!room || !member) return;
 		if (!this.takeToken(socketId)) return;
-		const ids = awarenessClientIds(update);
-		if (!ids) return;
-		// A socket may only speak for awareness ids it announced itself.
-		for (const id of ids) {
+		if (update.byteLength > MAX_AWARENESS_BYTES) return;
+		const entries = awarenessEntries(update);
+		if (!entries) return;
+		// A socket may only speak for awareness ids it announced itself, and
+		// for a few of them: each one is state the room holds.
+		const ids = new Set(member.awarenessIds);
+		for (const { id, removal } of entries) {
 			const owner = room.awarenessOwners.get(id);
 			if (owner !== undefined && owner !== socketId) return;
+			// Removing an id nobody announced would only claim it.
+			if (owner === undefined && removal) return;
+			ids.add(id);
 		}
-		for (const id of ids) {
+		if (ids.size > MAX_AWARENESS_IDS) return;
+		for (const { id } of entries) {
 			room.awarenessOwners.set(id, socketId);
 			member.awarenessIds.add(id);
 		}
@@ -474,6 +533,13 @@ export class CollabHub {
 		payload: Record<string, unknown>,
 		meta: ContentChangeMeta = {},
 	): Promise<void> {
+		// Ahead of the content merges: a locked document has no room to merge
+		// into.
+		const lock = parseLockChange(type, payload);
+		if (lock) {
+			this.decider.forgetLock(lock.ref.id);
+			if (lock.locked) this.dropLocked(roomName(lock.ref));
+		}
 		const change = parseContentChange(type, payload, meta);
 		if (!change) return Promise.resolve();
 		// One chain per room, so two writes merge in the order they arrived.
@@ -593,17 +659,18 @@ export class CollabHub {
 		}
 	}
 
-	// recheck re-asks IAM for every member; run after the API announced an IAM
-	// change (the decider cache has been flushed by then).
+	// recheck re-asks the API about every member; run periodically, and after
+	// it announced an IAM change (the decider cache has been flushed by then).
 	async recheck(): Promise<void> {
 		const jobs: Promise<void>[] = [];
 		for (const room of [...this.rooms.values()]) {
 			for (const [socketId, member] of [...room.members]) {
 				jobs.push(
-					this.canWrite(member.viewer, room.ref).then((ok) => {
+					this.access(socketId, member.viewer, room.ref).then((access) => {
 						// undefined: the check failed, which proves nothing. The
 						// next pass (or the next update) asks again.
-						if (ok === false) this.evict(room, socketId);
+						if (access === "forbidden") this.evict(room, socketId);
+						if (access === "locked") this.dropLocked(room.name);
 					}),
 				);
 			}
@@ -618,23 +685,48 @@ export class CollabHub {
 
 	// ── internals ──────────────────────────────────────────────────────────
 
-	// canWrite answers true / false, or undefined when the access check itself
-	// failed (API unreachable). Callers that grant access treat undefined as
-	// "no"; callers that would revoke it must not, or one API blip would evict
-	// every editor.
-	private async canWrite(
+	// access answers whether the viewer may edit the resource here, or
+	// undefined when the check itself failed. Callers that grant access treat
+	// undefined as "no"; callers that would revoke it must not, or one API blip
+	// would evict every editor. A rejected token (401) is not a blip: it ends
+	// the socket, which would otherwise keep receiving the room's content.
+	private async access(
+		socketId: string,
 		viewer: Viewer,
 		ref: CollabRoomRef,
-	): Promise<boolean | undefined> {
+	): Promise<"ok" | "forbidden" | "locked" | undefined> {
 		try {
-			return await this.decider.can(viewer, ref.projectId, {
+			const allowed = await this.decider.can(viewer, ref.projectId, {
 				action: ACTIONS[ref.kind].write,
 				resource: resourceOf(ref),
 			});
+			if (!allowed) return "forbidden";
+			if (
+				ref.kind === "doc" &&
+				(await this.decider.locked(viewer, ref.projectId, ref.id))
+			) {
+				return "locked";
+			}
+			return "ok";
 		} catch (err) {
 			this.onError(err, "access check");
+			if (err instanceof ApiRequestError && err.status === 401) {
+				this.transport.disconnect(socketId);
+			}
 			return undefined;
 		}
+	}
+
+	// dropLocked removes every editor of a locked document and the room with
+	// its unsaved state, so none of it reaches whoever edits after an unlock.
+	private dropLocked(name: string): void {
+		const room = this.rooms.get(name);
+		if (!room) return;
+		for (const socketId of room.members.keys()) {
+			this.transport.lock(socketId, name);
+		}
+		room.members.clear();
+		this.dropRoom(room);
 	}
 
 	private takeToken(socketId: string): boolean {
@@ -708,17 +800,20 @@ export class CollabHub {
 		const ids = [...member.awarenessIds].filter((id) =>
 			room.awareness.getStates().has(id),
 		);
-		for (const id of member.awarenessIds) {
-			if (room.awarenessOwners.get(id) === socketId) {
-				room.awarenessOwners.delete(id);
-			}
-		}
 		if (ids.length) {
 			removeAwarenessStates(room.awareness, ids, socketId);
 			this.transport.broadcast(room.name, socketId, "collab:awareness", {
 				room: room.ref,
 				update: encodeAwarenessUpdate(room.awareness, ids),
 			});
+		}
+		// Forgotten only now: encoding the removal above needs their clocks,
+		// which the library otherwise keeps for as long as the room lives.
+		for (const id of member.awarenessIds) {
+			if (room.awarenessOwners.get(id) === socketId) {
+				room.awarenessOwners.delete(id);
+				room.awareness.meta.delete(id);
+			}
 		}
 		if (room.members.size === 0) {
 			room.destroyTimer = setTimeout(() => {
@@ -847,20 +942,22 @@ function hasContent(node: XmlNode): boolean {
 	return node instanceof Y.XmlHook;
 }
 
-// awarenessClientIds reads the client ids out of an awareness update without
+// awarenessEntries reads the client ids out of an awareness update without
 // applying it (y-protocols' wire format: count, then id/clock/state per entry).
-function awarenessClientIds(update: Uint8Array): number[] | undefined {
+function awarenessEntries(
+	update: Uint8Array,
+): { id: number; removal: boolean }[] | undefined {
 	try {
 		const d = decoding.createDecoder(update);
 		const n = decoding.readVarUint(d);
 		if (n > 1_000) return undefined;
-		const ids: number[] = [];
+		const entries: { id: number; removal: boolean }[] = [];
 		for (let i = 0; i < n; i++) {
-			ids.push(decoding.readVarUint(d));
+			const id = decoding.readVarUint(d);
 			decoding.readVarUint(d);
-			decoding.readVarString(d);
+			entries.push({ id, removal: decoding.readVarString(d) === "null" });
 		}
-		return ids;
+		return entries;
 	} catch {
 		return undefined;
 	}

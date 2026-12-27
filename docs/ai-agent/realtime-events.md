@@ -68,7 +68,7 @@ Sent by `services/api` when an agent begins a session on a task; it is also reco
 
 ### `agent.acp_bridge.status`
 
-A local bridge (`apps/acp-bridge`) connected or disconnected. Payload: `agent_id`, `connected`. It carries no conversation content, so it goes to the `tasks` room as a project-wide read.
+A local bridge (`paca agent bridge`) connected or disconnected. Payload: `agent_id`, `connected`. It carries no conversation content, so it goes to the `tasks` room as a project-wide read.
 
 ### Related, not agent events
 

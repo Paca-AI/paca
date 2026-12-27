@@ -6,10 +6,15 @@ The package version follows the main Paca repository release and is published on
 
 ## [Unreleased]
 
+### Added
+- Project groups: the `list_project_groups` and `move_project_to_group` tools, an optional `project_group_id` on `create_project`, and the group ID in project output ([#1165](https://github.com/Paca-AI/paca/issues/1165)).
+- `list_project_members` shows the roles a member has through the project's group, apart from those given in the project itself, and `update_project_member_role` accepts an empty list for them ([#897](https://github.com/Paca-AI/paca/discussions/897)).
+
 ### Changed
 - A locked managed copy can be unlocked or edited (a push, or an update with `source_locked: false`) only by the account that locked it or a role with `docs:lock`. Anyone else gets a 403 `DOC_LOCK_FORBIDDEN` whose details name the locker (`locked_by`); naming the same `source.repository` is no longer enough on its own, and existing locks were assigned to the document's last editor ([#967](https://github.com/Paca-AI/paca/issues/967)).
 
 ### Fixed
+- An ID in a tool argument is now encoded as one segment of the API path, and `.`, `..` and empty values are refused. Before, a value such as `../..` or one containing `?` or `#` sent the request, with the API key, to a different route.
 - `update_automation` can now pause an automation and `get_automation` can list paused automations. Use `status: "inactive"` for both and `status: "active"` to resume or list active automations. Both tools now reject `draft` and `archived`, which the API does not support.
 - The automation tools say how a condition compares a multi-select custom field: `equals` is true when the task has that one option, `not_equals` when it does not. The API never matched such a field before.
 - The `create_automation` and `update_automation` node descriptions list every built-in type, including the four sprint triggers, and the config of `wait`, `update_sprint` and `complete_sprint`; they name all five actions that do not need a task, and `create_automation` points to these descriptions instead of `get_automation`, which does not list config shapes.

@@ -76,6 +76,13 @@ func (e *Executor) attachDiffs(ctx context.Context, handle *sandbox.Handle, onEv
 	}
 }
 
+// What one tool call update, and one turn, may spend on diffs.
+const (
+	maxDiffLocations = 50
+	maxDiffBytes     = 8 << 20
+	maxBaselineBytes = 32 << 20
+)
+
 func (e *Executor) enrichToolCallUpdateWithDiffs(ctx context.Context, containerID string, raw json.RawMessage, turnBaseline map[string]string) json.RawMessage {
 	var shape toolCallUpdateShape
 	if err := json.Unmarshal(raw, &shape); err != nil || shape.Status != "completed" || len(shape.Locations) == 0 {
@@ -84,11 +91,18 @@ func (e *Executor) enrichToolCallUpdateWithDiffs(ctx context.Context, containerI
 
 	seen := make(map[string]bool, len(shape.Locations))
 	var diffBlocks []json.RawMessage
+	diffBytes, reads := 0, 0
 	for _, loc := range shape.Locations {
 		if loc.Path == "" || seen[loc.Path] {
 			continue
 		}
 		seen[loc.Path] = true
+		// The locations come from the sandbox too: each one costs up to
+		// three Execs, and every diff is held in memory and persisted.
+		if reads == maxDiffLocations {
+			break
+		}
+		reads++
 
 		oldText, newText, ok := e.gitDiffForPath(ctx, containerID, loc.Path, turnBaseline)
 		if !ok || (oldText != nil && *oldText == newText) {
@@ -97,9 +111,10 @@ func (e *Executor) enrichToolCallUpdateWithDiffs(ctx context.Context, containerI
 		block, err := json.Marshal(diffContentBlock{
 			Type: "diff", Path: loc.Path, OldText: oldText, NewText: newText,
 		})
-		if err != nil {
+		if err != nil || diffBytes+len(block) > maxDiffBytes {
 			continue
 		}
+		diffBytes += len(block)
 		diffBlocks = append(diffBlocks, block)
 	}
 	if len(diffBlocks) == 0 {
@@ -175,7 +190,7 @@ func (e *Executor) gitDiffForPath(ctx context.Context, containerID, path string,
 	}
 
 	oldContent, exitCode, err := e.sandboxMgr.Exec(ctx, containerID, []string{"git", "-C", root, "show", "HEAD:" + rel})
-	turnBaseline[path] = newContent
+	setTurnBaseline(turnBaseline, path, newContent)
 	if err != nil || exitCode != 0 {
 		// No HEAD version — a file the agent created this turn, not one it
 		// modified. Still a valid diff (an all-additions one), just with a
@@ -204,6 +219,23 @@ func turnBaselineOldText(path, newContent string, turnBaseline map[string]string
 	if !seenThisTurn {
 		return nil, false
 	}
-	turnBaseline[path] = newContent
+	setTurnBaseline(turnBaseline, path, newContent)
 	return &prev, true
+}
+
+// setTurnBaseline records content as path's baseline, unless that would take
+// the turn's baselines past maxBaselineBytes. Without a baseline the path's
+// next diff is against git HEAD again.
+func setTurnBaseline(turnBaseline map[string]string, path, content string) {
+	total := len(content)
+	for p, c := range turnBaseline {
+		if p != path {
+			total += len(c)
+		}
+	}
+	if total > maxBaselineBytes {
+		delete(turnBaseline, path)
+		return
+	}
+	turnBaseline[path] = content
 }

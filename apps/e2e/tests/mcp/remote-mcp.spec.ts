@@ -166,7 +166,7 @@ test.describe("Remote MCP", () => {
 				expect(challenge).toContain('Bearer realm="paca"');
 				// How an OAuth-capable client finds the authorization server.
 				expect(challenge).toContain(
-					'resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp"',
+					`resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource/mcp"`,
 				);
 			}
 		} finally {
@@ -207,6 +207,57 @@ test.describe("Remote MCP", () => {
 			expect(refused.result?.content?.[0]?.text).toContain(
 				"not available over a remote connection",
 			);
+			await closeSession(client, key.key, session);
+		} finally {
+			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
+			await client.dispose();
+		}
+	});
+
+	// GHSA-q6g7-6rw4-r4ff MED-09: an id is written by a model, which can be
+	// steered by what it has read. It must not move the request to another route.
+	test("an id in a tool's arguments cannot reach another API route", async ({
+		request,
+		playwright,
+	}) => {
+		const client = await playwright.request.newContext();
+		await authRequest(request);
+		const projectName = `${PREFIX}path_${newRunId()}`;
+		const projectId = await createProject(request, projectName);
+		const key = await createKey(request, `${PREFIX}paths`);
+		try {
+			const session = await openSession(client, key.key);
+			const getProject = async (id: string) => {
+				const reply = await call(client, key.key, session, "tools/call", {
+					name: "get_project",
+					arguments: { projectId: id },
+				});
+				// A refused call comes back as a JSON-RPC error for some tools
+				// and as an isError result for others.
+				return {
+					isError: Boolean(reply.error ?? reply.result?.isError),
+					text: reply.error?.message ?? reply.result?.content?.[0]?.text ?? "",
+				};
+			};
+
+			expect((await getProject(projectId)).text).toContain(projectName);
+
+			// Each of these, put into the path as is, reads the project above
+			// through a route the tool was not written for.
+			for (const id of [
+				`${projectId}/../${projectId}`,
+				`../projects/${projectId}`,
+				`${projectId}?x=1`,
+				`${projectId}#x`,
+			]) {
+				const reply = await getProject(id);
+				expect(reply.isError, `${id}: ${reply.text}`).toBe(true);
+				expect(reply.text, id).not.toContain(projectName);
+			}
+
+			const dots = await getProject("..");
+			expect(dots.isError).toBe(true);
+			expect(dots.text).toContain("Invalid id in request");
 			await closeSession(client, key.key, session);
 		} finally {
 			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);

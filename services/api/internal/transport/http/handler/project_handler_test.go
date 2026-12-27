@@ -37,6 +37,8 @@ import (
 type mockProjectSvc struct {
 	list                    func(ctx context.Context, page, pageSize int) ([]*projectdom.Project, int64, error)
 	listAccessible          func(ctx context.Context, userID uuid.UUID, page, pageSize int) ([]*projectdom.Project, int64, error)
+	listByGroup             func(ctx context.Context, accountID *uuid.UUID, page, pageSize int) ([]*projectdom.Project, int64, error)
+	moveToGroup             func(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*projectdom.Project, error)
 	getByID                 func(ctx context.Context, id uuid.UUID) (*projectdom.Project, error)
 	create                  func(ctx context.Context, in projectdom.CreateProjectInput) (*projectdom.Project, error)
 	update                  func(ctx context.Context, id uuid.UUID, in projectdom.UpdateProjectInput) (*projectdom.Project, error)
@@ -63,6 +65,20 @@ func (m *mockProjectSvc) ListAccessible(ctx context.Context, userID uuid.UUID, p
 		return m.listAccessible(ctx, userID, page, pageSize)
 	}
 	return []*projectdom.Project{}, 0, nil
+}
+
+func (m *mockProjectSvc) ListByGroup(ctx context.Context, accountID *uuid.UUID, page, pageSize int) ([]*projectdom.Project, int64, error) {
+	if m.listByGroup != nil {
+		return m.listByGroup(ctx, accountID, page, pageSize)
+	}
+	return []*projectdom.Project{}, 0, nil
+}
+
+func (m *mockProjectSvc) MoveToGroup(ctx context.Context, id uuid.UUID, groupID *uuid.UUID) (*projectdom.Project, error) {
+	if m.moveToGroup != nil {
+		return m.moveToGroup(ctx, id, groupID)
+	}
+	return nil, projectdom.ErrNotFound
 }
 
 func (m *mockProjectSvc) GetByID(ctx context.Context, id uuid.UUID) (*projectdom.Project, error) {
@@ -598,8 +614,8 @@ func TestUpdateProject_PreservesOmittedFields(t *testing.T) {
 		update: func(_ context.Context, id uuid.UUID, in projectdom.UpdateProjectInput) (*projectdom.Project, error) {
 			// Simulate service PATCH semantics: only overwrite description when provided.
 			desc := existingDesc
-			if strings.TrimSpace(in.Description) != "" {
-				desc = strings.TrimSpace(in.Description)
+			if in.Description != nil {
+				desc = *in.Description
 			}
 			return &projectdom.Project{ID: id, Name: in.Name, Description: desc}, nil
 		},
@@ -791,7 +807,7 @@ func TestListMembers_Paged_PassesFiltersAndReturnsNextCursor(t *testing.T) {
 	if len(resp.Data.Items) != 1 || resp.Data.NextCursor == nil {
 		t.Fatalf("response = %s", w.Body.String())
 	}
-	if want := projectdom.EncodeMemberCursor(last); *resp.Data.NextCursor != want {
+	if want := projectdom.EncodeMemberCursor(last.SortKey(), last.ID); *resp.Data.NextCursor != want {
 		t.Errorf("next_cursor = %q, want %q", *resp.Data.NextCursor, want)
 	}
 }

@@ -108,8 +108,8 @@ func New(repo notificationdom.PushRepository, subscriber string) *Service {
 	}
 }
 
-// WithEncryptor encrypts the VAPID private key at rest. Without one it is
-// stored as-is, like the other secrets in this codebase.
+// WithEncryptor encrypts the VAPID private key at rest. Without one no key
+// pair is generated; one stored as-is by an earlier version still works.
 func (s *Service) WithEncryptor(enc *secret.Encryptor) *Service {
 	s.enc = enc
 	return s
@@ -131,11 +131,9 @@ func (s *Service) keys(ctx context.Context) (public, private string, err error) 
 		if genErr != nil {
 			return "", "", fmt.Errorf("push: generate vapid keys: %w", genErr)
 		}
-		stored := genPriv
-		if s.enc != nil {
-			if stored, err = s.enc.Encrypt(genPriv); err != nil {
-				return "", "", fmt.Errorf("push: encrypt vapid key: %w", err)
-			}
+		stored, err := s.enc.Protect(genPriv)
+		if err != nil {
+			return "", "", fmt.Errorf("push: encrypt vapid key: %w", err)
 		}
 		// Another replica may have generated first: use whatever is stored.
 		if pub, priv, err = s.repo.SaveVAPIDKeys(ctx, genPub, stored); err != nil {

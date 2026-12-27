@@ -18,7 +18,7 @@
 # `ghcr.io/v2/aaif-goose/goose/manifests/1.51.0` returned this OCI image
 # index's Docker-Content-Digest, and the image was pulled and run against
 # that exact digest — `--version` reports 1.51.0 and `acp --help` still runs
-# (the ACP server subcommand Paca launches via apps/acp-bridge's provider
+# (the ACP server subcommand Paca launches via apps/cli's provider
 # registry).
 #
 # The E2E suite's raw-upstream-image subset (needs only this digest, no
@@ -39,8 +39,8 @@ FROM ghcr.io/aaif-goose/goose@sha256:7f149151c51f204b11d9609354d59703847b85bb7c9
 # The base image has no Node.js at all (confirmed directly: `node`/`npm` are
 # both "not found") — needed because the Paca MCP server executor.go spawns
 # for every conversation runs via `npx -y @paca-ai/paca-mcp`. Installed from
-# NodeSource since Debian bookworm's own apt repos only carry a much older
-# Node than @paca-ai/paca-mcp's package.json requires.
+# the official Node image since Debian bookworm's own apt repos only carry a
+# much older Node than @paca-ai/paca-mcp's package.json requires.
 #
 # Also pre-installs the Paca MCP server globally so `npx -y @paca-ai/paca-mcp`
 # resolves from the local install instead of downloading the package on
@@ -65,17 +65,20 @@ FROM ghcr.io/aaif-goose/goose@sha256:7f149151c51f204b11d9609354d59703847b85bb7c9
 # not a shared or long-lived host, so the usual reasons to run a service
 # unprivileged don't carry the same weight here.
 USER root
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ca-certificates gnupg docker.io \
-    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
+# Under /usr, so npm's global prefix is /usr: agent-runner calls /usr/bin/paca
+# and /usr/bin/node by absolute path.
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/bin/node
+COPY --from=node:22-bookworm-slim /usr/local/include/node /usr/include/node
+COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/bin/npx \
+    && ln -s ../lib/node_modules/corepack/dist/corepack.js /usr/bin/corepack \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates docker.io \
     && npm install -g @paca-ai/paca-mcp \
     && rm -rf /home/goose/.npm \
-    && apt-get purge -y gnupg \
-    && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
-# curl is deliberately kept (not purged above like gnupg is) — it's also
-# one of the general-purpose tools this next layer exists to provide.
+# curl is also one of the general-purpose tools this next layer provides.
 
 # General-purpose developer tools an agent commonly reaches for mid-task
 # that the base image (and the layer above, which only covers what Node/the
@@ -140,19 +143,18 @@ RUN apt-get update \
 # every image rebuild; re-verify package names specifically (not just that
 # `npm install` succeeds) if this layer is ever revisited after a long gap.
 #
-# cursor-agent has no npm package — Cursor's own installer
-# (https://cursor.com/install, confirmed directly by fetching and reading
-# it, then actually running it in the verification build above) downloads a
-# platform-specific tarball to $HOME/.local/share/cursor-agent and symlinks
-# the binary into $HOME/.local/bin/cursor-agent. HOME is pinned to
-# /home/goose explicitly here (not assumed inherited) so that install — and
-# every CLI's own config-dir resolution at runtime — lands exactly where
-# syncProviderCLIConfig's symlink bootstrap expects it
-# ($HOME/.claude, $HOME/.codex, $HOME/.cursor, $HOME/.gemini — see
-# executor.go's sandboxWorkdir doc comment for why /home/goose is this
-# image's real $HOME even while running as root). The installer's own
-# symlink is then re-linked onto /usr/local/bin so cursor-agent resolves
-# via PATH the same way the three npm-installed CLIs already do.
+# cursor-agent has no npm package. Its release tarball is downloaded directly
+# and checked against the SHA-256 pinned below, instead of piping
+# https://cursor.com/install into a shell. To update: read the version from
+# that script, then take each arch's digest from
+# https://downloads.cursor.com/lab/<version>/linux/<x64|arm64>/agent-cli-package.tar.gz.sha256
+# The layout matches the installer's ($HOME/.local/share/cursor-agent, linked
+# onto PATH). HOME is pinned to /home/goose explicitly here (not assumed
+# inherited) so that install — and every CLI's own config-dir resolution at
+# runtime — lands exactly where syncProviderCLIConfig's symlink bootstrap
+# expects it ($HOME/.claude, $HOME/.codex, $HOME/.cursor, $HOME/.gemini — see
+# executor.go's sandboxWorkdir doc comment for why /home/goose is this image's
+# real $HOME even while running as root).
 #
 # @agentclientprotocol/claude-agent-acp and @agentclientprotocol/codex-acp
 # are two more npm packages, not a replacement for @anthropic-ai/claude-code/
@@ -183,10 +185,28 @@ RUN apt-get update \
 # codex-acp/pi-acp exist), so they stay on the raw CLI-providers path below,
 # unchanged.
 ENV HOME=/home/goose
+ARG CURSOR_VERSION=2026.12.23-045d656
+ARG CURSOR_SHA256_AMD64=a3e30342107d18925ec8f0caaddfdaea187ea05b7d8498259c34e3bbb5635094
+ARG CURSOR_SHA256_ARM64=9e4036633c7f34754a335156876a5bd257c97387e8f2de39277205ecbaaa004d
+ARG TARGETARCH
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) arch=x64; sha="$CURSOR_SHA256_AMD64" ;; \
+      arm64) arch=arm64; sha="$CURSOR_SHA256_ARM64" ;; \
+      *) echo "unsupported architecture: ${TARGETARCH:-unknown}" >&2; exit 1 ;; \
+    esac; \
+    dir="/home/goose/.local/share/cursor-agent/versions/$CURSOR_VERSION"; \
+    curl -fsSL --proto '=https' -o /tmp/cursor.tar.gz \
+      "https://downloads.cursor.com/lab/$CURSOR_VERSION/linux/$arch/agent-cli-package.tar.gz"; \
+    echo "$sha  /tmp/cursor.tar.gz" | sha256sum -c -; \
+    mkdir -p "$dir" /home/goose/.local/bin; \
+    tar --strip-components=1 -xzf /tmp/cursor.tar.gz -C "$dir"; \
+    rm /tmp/cursor.tar.gz; \
+    ln -s "$dir/cursor-agent" /home/goose/.local/bin/cursor-agent; \
+    ln -s /home/goose/.local/bin/cursor-agent /usr/local/bin/cursor-agent; \
+    cursor-agent --version
 RUN npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli \
-       @agentclientprotocol/claude-agent-acp @agentclientprotocol/codex-acp \
-    && curl -fsSL https://cursor.com/install | bash \
-    && ln -sf /home/goose/.local/bin/cursor-agent /usr/local/bin/cursor-agent
+       @agentclientprotocol/claude-agent-acp @agentclientprotocol/codex-acp
 
 # Provider-CLI login state must live on the environment's persistent volume
 # (/home/paca/workspaces is the only path that survives a container/Pod
@@ -212,7 +232,7 @@ ENV CLAUDE_CONFIG_DIR=/home/paca/workspaces/.cli-home/claude-code
 # fails the build if an installer put real content there), and every link is
 # verified afterwards.
 #
-# Cursor's installer now writes default settings and a feature-flag cache into
+# Running cursor-agent can write default settings and a feature-flag cache into
 # ~/.cursor. The symlink below hides that directory anyway, so those two files
 # are deleted by name; anything else there still fails the build.
 RUN set -e; \

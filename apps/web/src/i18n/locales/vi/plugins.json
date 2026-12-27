@@ -36,12 +36,20 @@
 			},
 			"permissions": {
 				"requests": "Yêu cầu quyền truy cập: {{keys}}",
-				"pending": "Cần bạn chấp thuận để đọc: {{keys}}",
+				"pending": "Cần bạn phê duyệt: {{keys}}",
 				"approve": "Chấp thuận",
-				"dialogTitle": "Cho phép truy cập dữ liệu nhạy cảm?",
-				"dialogDescription": "{{plugin}} yêu cầu đọc {{keys}}. Khóa này giải mã các bí mật mà Paca lưu trữ, bao gồm cả token của plugin khác. Chỉ cho phép nếu bạn tin tưởng tác giả plugin.",
+				"dialogTitle": "Cho phép các quyền này?",
+				"dialogDescription": "{{plugin}} yêu cầu những quyền sau. Chỉ cho phép nếu bạn tin tưởng tác giả plugin.",
 				"confirm": "Cho phép",
-				"cancel": "Hủy"
+				"cancel": "Hủy",
+				"capabilities": {
+					"encryptionKey": "khóa giải mã các bí mật mà Paca lưu trữ (ENCRYPTION_KEY)",
+					"sensitiveField": "dữ liệu bí mật trong {{field}}",
+					"anyHost": "gửi dữ liệu đến bất kỳ máy chủ nào trên internet",
+					"sendEmail": "gửi email qua bất kỳ máy chủ thư nào plugin chọn",
+					"passwordSetToken": "tạo mã để đặt mật khẩu của người dùng",
+					"wildcardHost": "gửi dữ liệu đến mọi máy chủ khớp với {{pattern}}"
+				}
 			}
 		}
 	},
@@ -61,6 +69,76 @@
 			"projectPage": "Trang dự án",
 			"adminPage": "Trang quản trị",
 			"userSettingsTab": "Tab cài đặt người dùng"
+		}
+	},
+	"outboundHosts": {
+		"description": "Các máy chủ mà plugin được gọi ngoài những máy chủ đã khai báo khi phát hành, ví dụ GitLab tự triển khai. Chỉ phê duyệt máy chủ bạn tin cậy: plugin có thể gửi dữ liệu đến đó.",
+		"pending": "Đang chờ phê duyệt",
+		"reason": "Lý do plugin đưa ra: {{reason}}",
+		"approve": "Phê duyệt",
+		"approveLabel": "Phê duyệt {{host}}",
+		"reject": "Từ chối",
+		"rejectLabel": "Từ chối {{host}}",
+		"remove": "Gỡ",
+		"removeLabel": "Gỡ {{host}}",
+		"add": "Thêm máy chủ",
+		"hostLabel": "Tên máy chủ",
+		"error": "Không thể lưu thay đổi.",
+		"addError": "Không thể thêm máy chủ. Chỉ nhập tên máy chủ, không kèm https://, cổng hay đường dẫn."
+	},
+	"manage": {
+		"emptyInstalled": "Chưa cài plugin nào.",
+		"browse": "Xem chợ plugin",
+		"back": "Tất cả plugin",
+		"notFound": "Plugin này chưa được cài và không có trên chợ.",
+		"enabled": "Đang bật",
+		"disabled": "Đang tắt",
+		"needsApproval": "Cần phê duyệt",
+		"hostsToApprove": "Máy chủ chờ duyệt: {{count}}",
+		"uninstallTitle": "Gỡ cài đặt {{plugin}}?",
+		"uninstallDescription": "Tính năng của plugin sẽ ngừng hoạt động, quyền và máy chủ đã duyệt bị xoá.",
+		"tabOverview": "Tổng quan",
+		"tabSettings": "Cài đặt",
+		"tabAccess": "Quyền truy cập",
+		"adds": "Plugin bổ sung gì",
+		"addsGit": "Nhà cung cấp Git",
+		"addsPlaces": "Xuất hiện tại: {{places}}",
+		"addsPermissions": "Quyền cho vai trò: {{names}}",
+		"places": {
+			"taskDetail": "chi tiết công việc",
+			"projectSettings": "cài đặt dự án",
+			"projectPage": "trang dự án",
+			"adminPage": "trang quản trị",
+			"userSettings": "tuỳ chọn tài khoản",
+			"sidebar": "thanh bên",
+			"view": "chế độ xem dự án"
+		},
+		"settingsGit": "Kết nối được thiết lập trong cài đặt của từng dự án, mục Git.",
+		"settingsProject": "Thiết lập trong cài đặt của từng dự án.",
+		"settingsUser": "Mỗi người tự thiết lập trong tuỳ chọn tài khoản.",
+		"settingsNone": "Plugin này không có cài đặt.",
+		"settingsDisabled": "Bật plugin để xem cài đặt.",
+		"openPreferences": "Mở tuỳ chọn tài khoản",
+		"network": "Mạng",
+		"fromPlugin": "Do plugin khai báo",
+		"noHosts": "Plugin này không khai báo máy chủ ngoài.",
+		"permissions": "Quyền",
+		"noPermissions": "Không yêu cầu quyền nào.",
+		"approved": "Đã được quản trị viên phê duyệt",
+		"declared": "Plugin khai báo",
+		"about": "Giới thiệu",
+		"statInstalled": "Đã cài: {{count}}",
+		"statUpdates": "Có bản cập nhật: {{count}}",
+		"statAttention": "Cần chú ý: {{count}}",
+		"columnPlugin": "Plugin",
+		"columnVersion": "Phiên bản",
+		"columnStatus": "Trạng thái",
+		"noMatch": "Không có plugin nào khớp.",
+		"filter": {
+			"all": "Mọi trạng thái",
+			"enabled": "Đang bật",
+			"disabled": "Đang tắt",
+			"attention": "Cần chú ý"
 		}
 	}
 }

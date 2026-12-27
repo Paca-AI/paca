@@ -5,6 +5,7 @@ import type {
 	PacaConfig,
 	SuccessEnvelope,
 } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
 
@@ -108,7 +109,7 @@ export class PacaAPIConversationClient {
 	}
 
 	async getConversation(conversationId: string): Promise<AgentConversation> {
-		return this.get(`/api/v1/agents/me/conversations/${conversationId}`);
+		return this.get(apiPath`/api/v1/agents/me/conversations/${conversationId}`);
 	}
 
 	async listConversationEvents(
@@ -117,7 +118,7 @@ export class PacaAPIConversationClient {
 	): Promise<ConversationEventPage> {
 		const query = this.buildEventWindowQuery(window);
 		const response = await this.get(
-			`/api/v1/agents/me/conversations/${conversationId}/events${query}`,
+			apiPath`/api/v1/agents/me/conversations/${conversationId}/events` + query,
 		);
 		return this.toEventPage(response);
 	}

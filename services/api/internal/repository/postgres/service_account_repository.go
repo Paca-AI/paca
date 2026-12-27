@@ -181,7 +181,7 @@ func (r *ServiceAccountRepository) Update(ctx context.Context, a *accountdom.Acc
 }
 
 // Delete implements accountdom.ServiceAccountRepository. It is a soft delete
-// that detaches roles and memberships; restoring a service account is not
+// that detaches roles, groups and memberships; restoring a service account is not
 // supported.
 func (r *ServiceAccountRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	now := time.Now().UTC()
@@ -194,6 +194,9 @@ func (r *ServiceAccountRepository) Delete(ctx context.Context, id uuid.UUID) err
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
 			return accountdom.ErrServiceAccountNotFound
+		}
+		if err := leaveGroupsTx(ctx, tx, id); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE project_members SET deleted_at = $1 WHERE account_id = $2 AND deleted_at IS NULL`, now, id.String()); err != nil {
 			return fmt.Errorf("service account repo: delete memberships: %w", err)

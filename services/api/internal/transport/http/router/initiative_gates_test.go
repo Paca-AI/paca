@@ -14,7 +14,6 @@ import (
 // Linking a task needs initiatives:write on the initiative AND tasks:read on
 // that task; unlinking needs initiatives:write alone.
 func TestInitiativeLinkGates(t *testing.T) {
-	token := issueAccessTokenForRouterTests(t)
 	project, task, initiative := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	writer := platformRole(allow([]string{"initiatives:read", "initiatives:write"}, "initiative/*"))
 	reader := platformRole(allow([]string{"initiatives:read"}, "initiative/*"))
@@ -52,24 +51,30 @@ func TestInitiativeLinkGates(t *testing.T) {
 		{"reader denied that task", []iam.Grant{reader, hidden}, http.MethodGet, forTask, http.StatusForbidden},
 	}
 	for _, c := range cases {
-		routes := walkGates(t, coverageDeps(newTestIAM(&iamUserStore{grants: c.grants})))
-		found := false
-		for _, rt := range routes {
-			if rt.method != c.method || !patternMatches(rt.pattern, c.path) {
-				continue
-			}
-			found = true
-			req := httptest.NewRequestWithContext(t.Context(), c.method, c.path, nil)
-			req.Header.Set("Authorization", "Bearer "+token)
-			rec := httptest.NewRecorder()
-			rt.handler.ServeHTTP(rec, req)
-			if rec.Code != c.want {
-				t.Errorf("%s: got %d, want %d", c.name, rec.Code, c.want)
-			}
+		t.Run(c.name, func(t *testing.T) { checkGate(t, c.grants, c.method, c.path, "", c.want) })
+	}
+}
+
+// checkGate sends a request to the gates of its route as a user with grants, and
+// expects want. A request that passes them all answers 204.
+func checkGate(t *testing.T, grants []iam.Grant, method, path, body string, want int) {
+	t.Helper()
+	found := false
+	for _, rt := range walkGates(t, coverageDeps(newTestIAM(&iamUserStore{grants: grants}))) {
+		if rt.method != method || !patternMatches(rt.pattern, path) {
+			continue
 		}
-		if !found {
-			t.Errorf("%s: no route for %s %s", c.name, c.method, c.path)
+		found = true
+		req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+issueAccessTokenForRouterTests(t))
+		rec := httptest.NewRecorder()
+		rt.handler.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("got %d, want %d (%s)", rec.Code, want, rec.Body)
 		}
+	}
+	if !found {
+		t.Errorf("no route for %s %s", method, path)
 	}
 }
 

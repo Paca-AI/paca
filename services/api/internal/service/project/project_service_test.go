@@ -82,6 +82,22 @@ func (r *fakeProjectRepo) List(_ context.Context, _, _ int) ([]*projectdom.Proje
 func (r *fakeProjectRepo) ListAccessible(_ context.Context, _ uuid.UUID, _, _ int) ([]*projectdom.Project, int64, error) {
 	return nil, 0, nil
 }
+func (r *fakeProjectRepo) ListByGroup(context.Context, *uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+	return nil, 0, nil
+}
+func (r *fakeProjectRepo) MoveToGroup(_ context.Context, id uuid.UUID, groupID *uuid.UUID) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.projects[id]
+	if !ok {
+		return false, projectdom.ErrNotFound
+	}
+	if p.ProjectGroupID == groupID {
+		return false, nil
+	}
+	p.ProjectGroupID = groupID
+	return true, nil
+}
 func (r *fakeProjectRepo) FindByID(_ context.Context, id uuid.UUID) (*projectdom.Project, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -473,6 +489,36 @@ func TestUpdate_PrefixUpdated(t *testing.T) {
 	}
 	if updated.TaskIDPrefix != "XYZ" {
 		t.Errorf("expected prefix XYZ after update, got %q", updated.TaskIDPrefix)
+	}
+}
+
+func TestUpdate_Description(t *testing.T) {
+	text := func(s string) *string { return &s }
+	for name, c := range map[string]struct {
+		in   *string
+		want string
+	}{
+		"omitted is unchanged": {nil, "Old text"},
+		"empty clears it":      {text(""), ""},
+		"blank clears it":      {text("  "), ""},
+		"new text is trimmed":  {text(" New text "), "New text"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			svc := New(newFakeProjectRepo(), nil, nil)
+			p, _ := svc.Create(ctx, projectdom.CreateProjectInput{Name: "MyProj", Description: "Old text"})
+
+			if _, err := svc.Update(ctx, p.ID, projectdom.UpdateProjectInput{Name: "MyProj", Description: c.in}); err != nil {
+				t.Fatalf("Update error: %v", err)
+			}
+			stored, err := svc.GetByID(ctx, p.ID)
+			if err != nil {
+				t.Fatalf("GetByID error: %v", err)
+			}
+			if stored.Description != c.want {
+				t.Errorf("description = %q, want %q", stored.Description, c.want)
+			}
+		})
 	}
 }
 

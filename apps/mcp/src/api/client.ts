@@ -13,6 +13,7 @@ import type {
 	Project,
 	ProjectActivity,
 	ProjectActivityFilters,
+	ProjectGroup,
 	Sprint,
 	SuccessEnvelope,
 	Task,
@@ -21,6 +22,7 @@ import type {
 	UpdateSprintInput,
 	UpdateTaskInput,
 } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
 import {
@@ -114,6 +116,10 @@ export class PacaAPIClient {
 		return this.request("POST", path, body);
 	}
 
+	private async put(path: string, body: any): Promise<any> {
+		return this.request("PUT", path, body);
+	}
+
 	private async patch(path: string, body: any): Promise<any> {
 		return this.request("PATCH", path, body);
 	}
@@ -140,14 +146,14 @@ export class PacaAPIClient {
 	}
 
 	async getInitiative(initiativeId: string): Promise<Initiative> {
-		return this.get(`/api/v1/initiatives/${initiativeId}`);
+		return this.get(apiPath`/api/v1/initiatives/${initiativeId}`);
 	}
 
 	async listInitiativeTasks(
 		initiativeId: string,
 		opts: PageOptions = {},
 	): Promise<Page<InitiativeTask>> {
-		const path = `/api/v1/initiatives/${initiativeId}/tasks`;
+		const path = apiPath`/api/v1/initiatives/${initiativeId}/tasks`;
 		return toPage(await this.get(withPaging(path, opts)));
 	}
 
@@ -178,7 +184,7 @@ export class PacaAPIClient {
 	}
 
 	async getProject(projectId: string): Promise<Project> {
-		return this.get(`/api/v1/projects/${projectId}`);
+		return this.get(apiPath`/api/v1/projects/${projectId}`);
 	}
 
 	async createProject(input: CreateProjectInput): Promise<Project> {
@@ -189,11 +195,27 @@ export class PacaAPIClient {
 		projectId: string,
 		input: UpdateProjectInput,
 	): Promise<Project> {
-		return this.patch(`/api/v1/projects/${projectId}`, input);
+		return this.patch(apiPath`/api/v1/projects/${projectId}`, input);
 	}
 
 	async deleteProject(projectId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}`);
+		await this.delete(apiPath`/api/v1/projects/${projectId}`);
+	}
+
+	/** Every project group the caller can see, ordered by name (not paged). */
+	async listProjectGroups(): Promise<ProjectGroup[]> {
+		const response = await this.get("/api/v1/project-groups");
+		return response.items ?? [];
+	}
+
+	/** Moves a project into a group; null removes it from its group. */
+	async moveProjectToGroup(
+		projectId: string,
+		projectGroupId: string | null,
+	): Promise<Project> {
+		return this.put(apiPath`/api/v1/projects/${projectId}/group`, {
+			project_group_id: projectGroupId,
+		});
 	}
 
 	/** One page of the project's activity log, newest first. */
@@ -217,7 +239,8 @@ export class PacaAPIClient {
 		return toPage<ProjectActivity>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/activities${query ? `?${query}` : ""}`,
+					apiPath`/api/v1/projects/${projectId}/activities` +
+						(query ? `?${query}` : ""),
 					options,
 				),
 			),
@@ -260,21 +283,31 @@ export class PacaAPIClient {
 		if (options.cursor)
 			params.push(`cursor=${encodeURIComponent(options.cursor)}`);
 		if (options.sprintId !== undefined)
-			params.push(`sprint_id=${options.sprintId}`);
+			params.push(`sprint_id=${encodeURIComponent(String(options.sprintId))}`);
 		if (options.statusId !== undefined)
-			params.push(`status_id=${options.statusId}`);
+			params.push(`status_id=${encodeURIComponent(String(options.statusId))}`);
 		if (options.assigneeId !== undefined)
-			params.push(`assignee_id=${options.assigneeId}`);
+			params.push(
+				`assignee_id=${encodeURIComponent(String(options.assigneeId))}`,
+			);
 		if (options.reporterIds && options.reporterIds.length > 0)
-			params.push(`reporter_ids=${options.reporterIds.join(",")}`);
+			params.push(
+				`reporter_ids=${options.reporterIds.map(encodeURIComponent).join(",")}`,
+			);
 		if (options.taskTypeIds && options.taskTypeIds.length > 0)
-			params.push(`task_type_ids=${options.taskTypeIds.join(",")}`);
+			params.push(
+				`task_type_ids=${options.taskTypeIds.map(encodeURIComponent).join(",")}`,
+			);
 		if (options.parentTaskId !== undefined)
-			params.push(`parent_task_id=${options.parentTaskId}`);
+			params.push(`parent_task_id=${encodeURIComponent(options.parentTaskId)}`);
 		if (options.statusIds && options.statusIds.length > 0)
-			params.push(`status_ids=${options.statusIds.join(",")}`);
+			params.push(
+				`status_ids=${options.statusIds.map(encodeURIComponent).join(",")}`,
+			);
 		if (options.assigneeIds && options.assigneeIds.length > 0)
-			params.push(`assignee_ids=${options.assigneeIds.join(",")}`);
+			params.push(
+				`assignee_ids=${options.assigneeIds.map(encodeURIComponent).join(",")}`,
+			);
 		// Encode each tag so "&", "#", "+" and "%" survive. The API splits the
 		// decoded list on commas, so a tag containing a comma can't be sent.
 		if (options.tags && options.tags.length > 0)
@@ -287,7 +320,8 @@ export class PacaAPIClient {
 			["story_points_min", options.storyPointsMin],
 			["story_points_max", options.storyPointsMax],
 		] as const) {
-			if (value !== undefined) params.push(`${param}=${value}`);
+			if (value !== undefined)
+				params.push(`${param}=${encodeURIComponent(value)}`);
 		}
 		if (options.search) {
 			params.push(`search=${encodeURIComponent(options.search)}`);
@@ -296,7 +330,7 @@ export class PacaAPIClient {
 
 		const queryString = params.length > 0 ? `?${params.join("&")}` : "";
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/tasks${queryString}`,
+			apiPath`/api/v1/projects/${projectId}/tasks` + queryString,
 		);
 		if (Array.isArray(response)) {
 			return { items: response, nextCursor: null };
@@ -310,12 +344,12 @@ export class PacaAPIClient {
 	}
 
 	async getTask(projectId: string, taskId: string): Promise<Task> {
-		return this.get(`/api/v1/projects/${projectId}/tasks/${taskId}`);
+		return this.get(apiPath`/api/v1/projects/${projectId}/tasks/${taskId}`);
 	}
 
 	async getTaskByNumber(projectId: string, taskNumber: number): Promise<Task> {
 		return this.get(
-			`/api/v1/projects/${projectId}/tasks/by-number/${taskNumber}`,
+			apiPath`/api/v1/projects/${projectId}/tasks/by-number/${taskNumber}`,
 		);
 	}
 
@@ -347,7 +381,7 @@ export class PacaAPIClient {
 		if (input.custom_fields !== undefined)
 			body.custom_fields = input.custom_fields;
 
-		return this.post(`/api/v1/projects/${input.project_id}/tasks`, body);
+		return this.post(apiPath`/api/v1/projects/${input.project_id}/tasks`, body);
 	}
 
 	async updateTask(
@@ -381,11 +415,14 @@ export class PacaAPIClient {
 		if (input.custom_fields !== undefined)
 			body.custom_fields = input.custom_fields;
 
-		return this.patch(`/api/v1/projects/${projectId}/tasks/${taskId}`, body);
+		return this.patch(
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}`,
+			body,
+		);
 	}
 
 	async deleteTask(projectId: string, taskId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/tasks/${taskId}`);
+		await this.delete(apiPath`/api/v1/projects/${projectId}/tasks/${taskId}`);
 	}
 
 	// ==================== Sprint Methods ====================
@@ -401,7 +438,7 @@ export class PacaAPIClient {
 		return toPage<Sprint>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/sprints${qs ? `?${qs}` : ""}`,
+					apiPath`/api/v1/projects/${projectId}/sprints` + (qs ? `?${qs}` : ""),
 					opts,
 				),
 			),
@@ -409,7 +446,7 @@ export class PacaAPIClient {
 	}
 
 	async getSprint(projectId: string, sprintId: string): Promise<Sprint> {
-		return this.get(`/api/v1/projects/${projectId}/sprints/${sprintId}`);
+		return this.get(apiPath`/api/v1/projects/${projectId}/sprints/${sprintId}`);
 	}
 
 	async createSprint(input: CreateSprintInput): Promise<Sprint> {
@@ -423,7 +460,10 @@ export class PacaAPIClient {
 		if (input.goal !== undefined) body.goal = input.goal;
 		if (input.status !== undefined) body.status = input.status;
 
-		return this.post(`/api/v1/projects/${input.project_id}/sprints`, body);
+		return this.post(
+			apiPath`/api/v1/projects/${input.project_id}/sprints`,
+			body,
+		);
 	}
 
 	async updateSprint(
@@ -439,13 +479,15 @@ export class PacaAPIClient {
 		if (input.status !== undefined) body.status = input.status;
 
 		return this.patch(
-			`/api/v1/projects/${projectId}/sprints/${sprintId}`,
+			apiPath`/api/v1/projects/${projectId}/sprints/${sprintId}`,
 			body,
 		);
 	}
 
 	async deleteSprint(projectId: string, sprintId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/sprints/${sprintId}`);
+		await this.delete(
+			apiPath`/api/v1/projects/${projectId}/sprints/${sprintId}`,
+		);
 	}
 
 	async completeSprint(
@@ -454,7 +496,7 @@ export class PacaAPIClient {
 		input: CompleteSprintInput = {},
 	): Promise<Sprint> {
 		return this.post(
-			`/api/v1/projects/${projectId}/sprints/${sprintId}/complete`,
+			apiPath`/api/v1/projects/${projectId}/sprints/${sprintId}/complete`,
 			input,
 		);
 	}
@@ -480,7 +522,7 @@ export class PacaAPIClient {
 		return toPage<Document>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/docs${qs ? `?${qs}` : ""}`,
+					apiPath`/api/v1/projects/${projectId}/docs` + (qs ? `?${qs}` : ""),
 					opts,
 				),
 			),
@@ -488,7 +530,7 @@ export class PacaAPIClient {
 	}
 
 	async getDocument(projectId: string, docId: string): Promise<Document> {
-		return this.get(`/api/v1/projects/${projectId}/docs/${docId}`);
+		return this.get(apiPath`/api/v1/projects/${projectId}/docs/${docId}`);
 	}
 
 	async createDocument(input: CreateDocumentInput): Promise<Document> {
@@ -509,7 +551,7 @@ export class PacaAPIClient {
 		if (input.client) body.client = input.client;
 		if (input.task) body.task = input.task;
 
-		return this.post(`/api/v1/projects/${input.project_id}/docs`, body);
+		return this.post(apiPath`/api/v1/projects/${input.project_id}/docs`, body);
 	}
 
 	async updateDocument(
@@ -526,11 +568,14 @@ export class PacaAPIClient {
 		if (input.folder_id !== undefined) body.folder_id = input.folder_id;
 		if (input.position !== undefined) body.position = input.position;
 
-		return this.patch(`/api/v1/projects/${projectId}/docs/${docId}`, body);
+		return this.patch(
+			apiPath`/api/v1/projects/${projectId}/docs/${docId}`,
+			body,
+		);
 	}
 
 	async deleteDocument(projectId: string, docId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/docs/${docId}`);
+		await this.delete(apiPath`/api/v1/projects/${projectId}/docs/${docId}`);
 	}
 
 	// ==================== Git Methods ====================
@@ -539,7 +584,7 @@ export class PacaAPIClient {
 
 	async listGitRepositories(projectId: string): Promise<GitRepository[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/git/repositories`,
+			apiPath`/api/v1/projects/${projectId}/git/repositories`,
 		);
 		return Array.isArray(response) ? response : [];
 	}
@@ -564,7 +609,10 @@ export class PacaAPIClient {
 			if (v !== undefined && v !== "") params.set(k, String(v));
 		}
 		const qs = params.toString();
-		const url = `/api/v1/projects/${encodeURIComponent(projectId)}/git/repositories/${encodeURIComponent(repoId)}${path}${qs ? `?${qs}` : ""}`;
+		const url =
+			apiPath`/api/v1/projects/${projectId}/git/repositories/${repoId}` +
+			path +
+			(qs ? `?${qs}` : "");
 		return this.request(
 			method,
 			url,
@@ -579,7 +627,7 @@ export class PacaAPIClient {
 		access: "read" | "write",
 	): Promise<GitCredential | undefined> {
 		return this.post(
-			`/api/v1/projects/${projectId}/git/repositories/${repoId}/credential/${access}`,
+			apiPath`/api/v1/projects/${projectId}/git/repositories/${repoId}/credential/${access}`,
 			{},
 		);
 	}

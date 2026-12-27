@@ -5,6 +5,9 @@ import "errors"
 var (
 	// ErrNotFound means the repository, identity, endpoint or change request does not exist.
 	ErrNotFound = errors.New("git: not found")
+	// ErrTriggerDisabled means the agent's automation_message trigger switch
+	// is off, so a Git event no-ops instead of starting a run.
+	ErrTriggerDisabled = errors.New("git: agent trigger disabled")
 	// ErrAlreadyLinked means the project already linked this repository.
 	ErrAlreadyLinked = errors.New("git: repository is already linked to this project")
 	// ErrNoIdentity means no identity can act on the repository (the platform is not set up for it).

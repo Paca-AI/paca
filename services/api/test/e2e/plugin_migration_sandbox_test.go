@@ -78,7 +78,11 @@ func TestE2EPluginMigrationsAreSandboxed(t *testing.T) {
 	if n := count("SELECT count(*) FROM pg_class WHERE relnamespace = " + schema + " AND relname IN ('v', 'stolen')"); n != 0 {
 		t.Errorf("%d rejected relations were left behind", n)
 	}
-	if n := count("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'paca\\_mig\\_%' AND rolcanlogin"); n != 0 {
+	// Roles belong to the whole cluster, which other tests share: only the ones
+	// holding something in this test's database are its own.
+	if n := count(`SELECT count(*) FROM pg_roles r WHERE r.rolname LIKE 'paca\_mig\_%' AND r.rolcanlogin
+		AND EXISTS (SELECT 1 FROM pg_shdepend d JOIN pg_database db ON db.oid = d.dbid
+			WHERE d.refclassid = 'pg_authid'::regclass AND d.refobjid = r.oid AND db.datname = current_database())`); n != 0 {
 		t.Errorf("%d migration roles can still log in", n)
 	}
 	// The application owns the plugin's table again.

@@ -296,13 +296,15 @@ existing Socket.IO connection (`src/collab.ts`):
 
 | Event (client → server) | Meaning |
 |---|---|
-| `collab:join` `{projectId, kind: "doc"\|"task", id, stateVector}` (ack) | Join; requires `docs:write` / `tasks:write` on the resource. The ack carries the missing state and `seed` |
+| `collab:join` `{projectId, kind: "doc"\|"task", id, stateVector}` (ack) | Join; requires `docs:write` / `tasks:write` on the resource, and a document that is not a locked managed copy. The ack carries the missing state and `seed` |
 | `collab:update` / `collab:awareness` `{room, update}` | Document / cursor updates, relayed to the other members |
 | `collab:leave` `{room}` | Leave |
 
-Server → client: `collab:update`, `collab:awareness`, `collab:revoked` (access lost), `collab:seed-cancel` (the seed grant moved on: stop writing), `collab:error` `{room, reason}` (an update was dropped: `unavailable`, `rate`, `too_large` or `backlog`; the client re-joins to resync).
+Server → client: `collab:update`, `collab:awareness`, `collab:revoked` (access lost), `collab:locked` (removed because the document was locked), `collab:seed-cancel` (the seed grant moved on: stop writing), `collab:error` `{room, reason}` (an update was dropped: `unavailable`, `rate`, `too_large` or `backlog`; the client re-joins to resync).
 
-Limits: 5 MB per update, 64 MB of accepted updates per room, a per-socket message rate limit, 100 updates waiting on an access check per socket+room, 10 rooms per account. An access check that *fails* (API unreachable) never evicts an editor; only an explicit denial does.
+Limits: 5 MB per update, 64 MB of accepted updates per room, a per-socket message rate limit, 100 updates waiting on an access check per socket+room, 10 rooms per account. Awareness (cursors) is capped at 4 client ids per member of a room and 16 KB per update, and what a member announced is freed when it leaves. An access check that *fails* (API unreachable) never evicts an editor; an explicit denial does, and a 401 (the token expired or its session was signed out) disconnects the socket, which reconnects with a fresh one.
+
+A **locked managed copy** (`source_locked`) is read-only in Paca, so it has no room: `collab:join` answers `{ok: false, reason: "locked"}`, and locking a document that is being edited (the `doc.updated` event's `source_locked` change, with the per-update check as a backstop) removes every editor (`collab:locked`) and drops the room with its unsaved state. It is not `collab:revoked`: the page learns of the lock from `doc.updated`, and turning the editor read-only ahead of that would report a saved edit as lost. The hub reads the flag from `GET /projects/:projectId/docs/:docId` with the member's token and keeps an "unlocked" answer for `ACCESS_CACHE_TTL_MS`.
 
 - **Authorization**: every update is checked against IAM through the shared `AccessDecider`; IAM changes re-check all members, and a periodic pass (60 s) covers a missed announcement.
 - **Persistence**: none in this service. Clients still save block JSON through the REST API, so MCP, search and exports are unchanged. An empty room is dropped 30 s after its last editor leaves, or at once when the stored content changes while it is empty (a `doc.updated` / `task.updated` content write), and the next editor re-seeds it from the stored content.

@@ -13,7 +13,7 @@ import (
 	bundledom "github.com/Paca-AI/api/internal/domain/configbundle"
 )
 
-func (s *Service) collectExportGraphs(ctx context.Context, projectID uuid.UUID, explicitIDs []uuid.UUID, agents map[uuid.UUID]*agentdom.Agent, includeDependent bool) ([]*automationdom.Graph, error) {
+func (s *Service) collectExportGraphs(ctx context.Context, projectID uuid.UUID, explicitIDs []uuid.UUID, agents map[uuid.UUID]*agentdom.Agent) ([]*automationdom.Graph, error) {
 	if s.automations == nil {
 		if len(explicitIDs) > 0 {
 			return nil, fmt.Errorf("export: automation export is not configured")
@@ -26,7 +26,7 @@ func (s *Service) collectExportGraphs(ctx context.Context, projectID uuid.UUID, 
 			memberSet[*a.MemberID] = struct{}{}
 		}
 	}
-	if len(explicitIDs) == 0 && (!includeDependent || len(memberSet) == 0) {
+	if len(explicitIDs) == 0 && len(memberSet) == 0 {
 		return nil, nil
 	}
 	all, err := s.automations.ListAllAutomations(ctx, projectID, nil)
@@ -58,7 +58,7 @@ func (s *Service) collectExportGraphs(ctx context.Context, projectID uuid.UUID, 
 			return nil, err
 		}
 	}
-	if includeDependent && len(memberSet) > 0 {
+	if len(memberSet) > 0 {
 		for _, a := range all {
 			if selected[a.ID] {
 				continue

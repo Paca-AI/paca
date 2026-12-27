@@ -138,6 +138,7 @@ func TestPlatformRoles(t *testing.T) {
 		"ReadServiceAccounts": {[]string{"service_accounts:read"}, []string{"service_account", "service_account/*"}},
 		"ReadRoles":           {[]string{"roles:read"}, []string{"role", "role/*", "user/*", "agent/*", "service_account/*"}},
 		"Initiatives":         {[]string{"initiatives:read", "initiatives:write"}, []string{"initiative/*"}},
+		"ProjectGroups":       {all, []string{"project_group", "project_group/*"}},
 	}
 	if len(got) != len(want) {
 		t.Errorf("ADMIN statements = %v, want %v", got, want)

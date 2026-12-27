@@ -36,12 +36,20 @@
 			},
 			"permissions": {
 				"requests": "Solicita acesso a: {{keys}}",
-				"pending": "Precisa da sua aprovação para ler: {{keys}}",
+				"pending": "Precisa da sua aprovação para: {{keys}}",
 				"approve": "Aprovar",
-				"dialogTitle": "Permitir acesso a dados sensíveis?",
-				"dialogDescription": "{{plugin}} pede para ler {{keys}}. Essa chave descriptografa os segredos armazenados pelo Paca, incluindo tokens de outros plugins. Permita apenas se você confia no autor do plugin.",
+				"dialogTitle": "Permitir estas permissões?",
+				"dialogDescription": "{{plugin}} solicita o seguinte. Permita somente se você confiar no autor do plugin.",
 				"confirm": "Permitir",
-				"cancel": "Cancelar"
+				"cancel": "Cancelar",
+				"capabilities": {
+					"encryptionKey": "a chave que descriptografa os segredos armazenados pelo Paca (ENCRYPTION_KEY)",
+					"sensitiveField": "os dados secretos de {{field}}",
+					"anyHost": "enviar dados a qualquer host na internet",
+					"sendEmail": "enviar e-mails por qualquer servidor de e-mail que escolher",
+					"passwordSetToken": "criar tokens que definem a senha de um usuário",
+					"wildcardHost": "enviar dados a qualquer host que corresponda a {{pattern}}"
+				}
 			}
 		}
 	},
@@ -61,6 +69,76 @@
 			"projectPage": "Página do Projeto",
 			"adminPage": "Página de Administração",
 			"userSettingsTab": "Aba de configurações do usuário"
+		}
+	},
+	"outboundHosts": {
+		"description": "Servidores que um plugin pode chamar além dos declarados na publicação, como um GitLab auto-hospedado. Aprove apenas hosts confiáveis: o plugin pode enviar dados a eles.",
+		"pending": "Aguardando aprovação",
+		"reason": "Motivo informado pelo plugin: {{reason}}",
+		"approve": "Aprovar",
+		"approveLabel": "Aprovar {{host}}",
+		"reject": "Rejeitar",
+		"rejectLabel": "Rejeitar {{host}}",
+		"remove": "Remover",
+		"removeLabel": "Remover {{host}}",
+		"add": "Adicionar host",
+		"hostLabel": "Nome do host",
+		"error": "Não foi possível salvar a alteração.",
+		"addError": "Não foi possível adicionar o host. Informe apenas o nome do host, sem https://, porta ou caminho."
+	},
+	"manage": {
+		"emptyInstalled": "Nenhum plugin instalado ainda.",
+		"browse": "Explorar o marketplace",
+		"back": "Todos os plugins",
+		"notFound": "Este plugin não está instalado nem no marketplace.",
+		"enabled": "Ativado",
+		"disabled": "Desativado",
+		"needsApproval": "Precisa de aprovação",
+		"hostsToApprove": "Hosts a aprovar: {{count}}",
+		"uninstallTitle": "Desinstalar {{plugin}}?",
+		"uninstallDescription": "Os recursos param de funcionar, e as permissões e os hosts aprovados são removidos.",
+		"tabOverview": "Visão geral",
+		"tabSettings": "Configurações",
+		"tabAccess": "Acesso",
+		"adds": "O que ele adiciona",
+		"addsGit": "Um provedor Git",
+		"addsPlaces": "Aparece em: {{places}}",
+		"addsPermissions": "Permissões para funções: {{names}}",
+		"places": {
+			"taskDetail": "detalhes da tarefa",
+			"projectSettings": "configurações do projeto",
+			"projectPage": "páginas do projeto",
+			"adminPage": "administração",
+			"userSettings": "preferências da conta",
+			"sidebar": "barra lateral",
+			"view": "visualizações do projeto"
+		},
+		"settingsGit": "As conexões são configuradas nas configurações de cada projeto, em Git.",
+		"settingsProject": "Configurado nas configurações de cada projeto.",
+		"settingsUser": "Cada pessoa configura nas preferências da própria conta.",
+		"settingsNone": "Este plugin não tem configurações.",
+		"settingsDisabled": "Ative o plugin para ver as configurações.",
+		"openPreferences": "Abrir preferências da conta",
+		"network": "Rede",
+		"fromPlugin": "Informado pelo plugin",
+		"noHosts": "Este plugin não informa hosts externos.",
+		"permissions": "Permissões",
+		"noPermissions": "Nenhuma permissão solicitada.",
+		"approved": "Aprovado por um administrador",
+		"declared": "Declarado pelo plugin",
+		"about": "Sobre",
+		"statInstalled": "Instalados: {{count}}",
+		"statUpdates": "Atualizações disponíveis: {{count}}",
+		"statAttention": "Exigem atenção: {{count}}",
+		"columnPlugin": "Plugin",
+		"columnVersion": "Versão",
+		"columnStatus": "Status",
+		"noMatch": "Nenhum plugin encontrado.",
+		"filter": {
+			"all": "Todos os status",
+			"enabled": "Ativados",
+			"disabled": "Desativados",
+			"attention": "Exigem atenção"
 		}
 	}
 }

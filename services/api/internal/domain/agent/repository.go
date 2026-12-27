@@ -56,7 +56,8 @@ type AgentRepository interface {
 	CreateAgent(ctx context.Context, a *Agent) error
 	// SetAllowedProjectIDs replaces a global agent's project allowlist (nil:
 	// unrestricted). It is deliberately not part of UpdateAgent, which
-	// project-level routes also reach.
+	// project-level routes also reach. It can start and end memberships through
+	// the agent's groups: call it inside GroupAccess.Change (package projectsvc).
 	SetAllowedProjectIDs(ctx context.Context, agentID uuid.UUID, ids *[]uuid.UUID) error
 	UpdateAgent(ctx context.Context, a *Agent) error
 	SoftDeleteAgent(ctx context.Context, id uuid.UUID) error

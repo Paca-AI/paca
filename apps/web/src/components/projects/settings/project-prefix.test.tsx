@@ -26,8 +26,8 @@ vi.mock("@/lib/project-api", async () => ({
 	updateProject,
 }));
 
+import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { projectQueryOptions } from "@/lib/project-api";
-import { CreateProjectDialog } from "@/routes/_authenticated/home/index";
 import { GeneralSettings } from "./GeneralSettings";
 
 const conflict = {

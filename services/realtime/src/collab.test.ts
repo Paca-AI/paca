@@ -4,13 +4,17 @@ import { blocksToYDoc } from "@blocknote/core/yjs";
 import { Awareness, encodeAwarenessUpdate } from "y-protocols/awareness";
 import * as Y from "yjs";
 import type { AccessDecider } from "./access.ts";
+import { ApiRequestError } from "./api-client.ts";
 import {
 	COLLAB_FRAGMENT,
 	CollabHub,
 	DEPARTED_TTL_MS,
 	isEmpty,
+	MAX_AWARENESS_BYTES,
+	MAX_AWARENESS_IDS,
 	MAX_ROOM_BYTES,
 	parseContentChange,
+	parseLockChange,
 	parseRoomRef,
 } from "./collab.ts";
 
@@ -21,6 +25,7 @@ const ref = { projectId: P, kind: "doc" as const, id: D };
 function setup(
 	allowed: () => boolean | Promise<boolean> = () => true,
 	seedDeadlineMs = 10_000,
+	locked: () => boolean = () => false,
 ) {
 	const granted: string[] = [];
 	const cancelled: string[] = [];
@@ -32,8 +37,12 @@ function setup(
 		payload: unknown;
 	}[] = [];
 	const revoked: string[] = [];
+	const disconnected: string[] = [];
+	const locks: string[] = [];
 	const decider = {
 		can: async () => allowed(),
+		locked: async () => locked(),
+		forgetLock: () => {},
 	} as unknown as AccessDecider;
 	const hub = new CollabHub(
 		decider,
@@ -41,6 +50,8 @@ function setup(
 			broadcast: (room, except, event, payload) =>
 				sent.push({ room, except, event, payload }),
 			revoke: (id) => revoked.push(id),
+			lock: (id) => locks.push(id),
+			disconnect: (id) => disconnected.push(id),
 			grantSeed: (id) => granted.push(id),
 			cancelSeed: (id) => cancelled.push(id),
 			error: (id, _room, reason) => errors.push({ id, reason }),
@@ -48,7 +59,16 @@ function setup(
 		undefined,
 		seedDeadlineMs,
 	);
-	return { hub, sent, revoked, granted, cancelled, errors };
+	return {
+		hub,
+		sent,
+		revoked,
+		locks,
+		granted,
+		cancelled,
+		errors,
+		disconnected,
+	};
 }
 
 const viewer = { userId: "u", rawToken: "t" };
@@ -715,5 +735,199 @@ describe("external writes (agent / REST) into a live room", () => {
 			event(stored, [para("a", "alpha"), para("b", "bravo by agent")]),
 		);
 		expect(sent).toHaveLength(0);
+	});
+});
+
+const lockEvent = (locked: boolean) => ({
+	project_id: P,
+	document_id: D,
+	content: JSON.stringify({
+		changes: [{ field: "source_locked", old: !locked, new: locked }],
+	}),
+});
+
+describe("CollabHub locked documents", () => {
+	test("reads a lock change out of doc.updated only", () => {
+		expect(parseLockChange("doc.updated", lockEvent(true))).toEqual({
+			ref,
+			locked: true,
+		});
+		expect(parseLockChange("task.updated", lockEvent(true))).toBeUndefined();
+		expect(
+			parseLockChange("doc.updated", { project_id: P, document_id: D }),
+		).toBeUndefined();
+	});
+
+	test("a locked document cannot be joined", async () => {
+		const { hub } = setup(undefined, undefined, () => true);
+		const res = await hub.join("a", viewer, ref);
+		expect(res).toEqual({ ok: false, reason: "locked" });
+		expect(hub.roomCount).toBe(0);
+	});
+
+	test("locking drops the room, its editors and their unsaved state", async () => {
+		let locked = false;
+		const { hub, sent, locks } = setup(undefined, undefined, () => locked);
+		await hub.join("a", viewer, ref);
+		await hub.join("b", viewer, ref);
+		hub.update("a", ref, contentUpdate());
+		await tick();
+
+		locked = true;
+		await hub.handleContentEvent("doc.updated", lockEvent(true));
+		expect(locks).toEqual(["a", "b"]);
+		expect(hub.roomCount).toBe(0);
+
+		sent.length = 0;
+		hub.update("a", ref, contentUpdate());
+		await tick();
+		expect(sent).toHaveLength(0);
+
+		locked = false;
+		await hub.handleContentEvent("doc.updated", lockEvent(false));
+		const again = await hub.join("c", viewer, ref);
+		// Seeded from the stored content, not from what was in the old room.
+		expect(again.ok && again.seed).toBe(true);
+		hub.close();
+	});
+
+	test("an update or a recheck finds a lock whose event was missed", async () => {
+		for (const act of ["update", "recheck"]) {
+			let locked = false;
+			const { hub, sent, locks } = setup(undefined, undefined, () => locked);
+			await hub.join("a", viewer, ref);
+			await hub.join("b", viewer, ref);
+			locked = true;
+			if (act === "update") hub.update("a", ref, contentUpdate());
+			else await hub.recheck();
+			await tick();
+			expect(locks).toEqual(["a", "b"]);
+			expect(sent.filter((s) => s.event === "collab:update")).toHaveLength(0);
+			expect(hub.roomCount).toBe(0);
+		}
+	});
+});
+
+describe("CollabHub rejected tokens", () => {
+	const reject = (status: number) => {
+		let dead = false;
+		const hubs = setup(() => {
+			if (dead) throw new ApiRequestError("no", status);
+			return true;
+		});
+		return {
+			...hubs,
+			kill: () => {
+				dead = true;
+			},
+		};
+	};
+
+	test("a 401 on join, update or recheck disconnects the socket", async () => {
+		for (const act of ["join", "update", "recheck"]) {
+			const { hub, disconnected, sent, kill } = reject(401);
+			if (act !== "join") await hub.join("a", viewer, ref);
+			kill();
+			if (act === "join") {
+				expect(await hub.join("a", viewer, ref)).toEqual({
+					ok: false,
+					reason: "unavailable",
+				});
+			} else if (act === "update") {
+				hub.update("a", ref, contentUpdate());
+				await tick();
+			} else await hub.recheck();
+			expect(disconnected).toEqual(["a"]);
+			expect(sent.filter((s) => s.event === "collab:update")).toHaveLength(0);
+			hub.close();
+		}
+	});
+
+	test("any other failure keeps the socket", async () => {
+		const { hub, disconnected, revoked, kill } = reject(503);
+		await hub.join("a", viewer, ref);
+		kill();
+		await hub.recheck();
+		hub.update("a", ref, contentUpdate());
+		await tick();
+		expect(disconnected).toEqual([]);
+		expect(revoked).toEqual([]);
+		hub.close();
+	});
+});
+
+describe("CollabHub awareness limits", () => {
+	function announce(clientId: number, state: unknown = { n: clientId }) {
+		const doc = new Y.Doc();
+		doc.clientID = clientId;
+		const awareness = new Awareness(doc);
+		awareness.setLocalState(state as Record<string, unknown>);
+		const update = encodeAwarenessUpdate(awareness, [clientId]);
+		awareness.destroy();
+		return update;
+	}
+	const roomOf = (hub: CollabHub) =>
+		// biome-ignore lint/suspicious/noExplicitAny: reading private state
+		[...(hub as any).rooms.values()][0] as {
+			awareness: Awareness;
+			awarenessOwners: Map<number, string>;
+		};
+
+	test("one socket holds only a few awareness ids", async () => {
+		const { hub, sent } = setup();
+		await hub.join("a", viewer, ref);
+		for (let i = 1; i <= MAX_AWARENESS_IDS * 10; i++) {
+			hub.awarenessUpdate("a", ref, announce(i));
+		}
+		const room = roomOf(hub);
+		expect(room.awareness.getStates().size).toBe(MAX_AWARENESS_IDS);
+		expect(room.awarenessOwners.size).toBe(MAX_AWARENESS_IDS);
+		expect(sent.filter((s) => s.event === "collab:awareness")).toHaveLength(
+			MAX_AWARENESS_IDS,
+		);
+		// An id it already holds still updates.
+		hub.awarenessUpdate("a", ref, announce(1, { n: "again" }));
+		expect(sent.filter((s) => s.event === "collab:awareness")).toHaveLength(
+			MAX_AWARENESS_IDS + 1,
+		);
+		hub.close();
+	});
+
+	test("an oversized state is ignored", async () => {
+		const { hub, sent } = setup();
+		await hub.join("a", viewer, ref);
+		hub.awarenessUpdate(
+			"a",
+			ref,
+			announce(1, { pad: "x".repeat(MAX_AWARENESS_BYTES) }),
+		);
+		expect(sent).toHaveLength(0);
+		expect(roomOf(hub).awarenessOwners.size).toBe(0);
+		hub.close();
+	});
+
+	test("removing an id nobody announced claims nothing", async () => {
+		const { hub, sent } = setup();
+		await hub.join("a", viewer, ref);
+		hub.awarenessUpdate("a", ref, announce(9, null));
+		expect(sent).toHaveLength(0);
+		expect(roomOf(hub).awarenessOwners.size).toBe(0);
+		hub.close();
+	});
+
+	test("leaving frees everything the socket announced", async () => {
+		const { hub } = setup();
+		await hub.join("keeper", viewer, ref);
+		for (let i = 0; i < 20; i++) {
+			await hub.join(`s${i}`, viewer, ref);
+			hub.awarenessUpdate(`s${i}`, ref, announce(100 + i));
+			hub.leave(`s${i}`, ref);
+		}
+		const room = roomOf(hub);
+		expect(room.awarenessOwners.size).toBe(0);
+		expect(room.awareness.getStates().size).toBe(0);
+		// Only the server's own (empty) entry remains.
+		expect(room.awareness.meta.size).toBeLessThanOrEqual(1);
+		hub.close();
 	});
 });

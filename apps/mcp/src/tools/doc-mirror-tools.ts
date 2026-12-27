@@ -265,7 +265,10 @@ export async function handleDocMirrorTool(
 			force: a.force,
 			dryRun: a.dryRun,
 			client: process.env.PACA_CLIENT || "paca-cli",
-			server: process.env.PACA_API_URL || "http://localhost:8080",
+			server:
+				process.env.PACA_SERVER_URL ||
+				process.env.PACA_API_URL ||
+				"http://localhost:8080",
 		};
 		if (a.path) opts.path = a.path;
 		if (a.note !== undefined) opts.note = a.note;

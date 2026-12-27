@@ -27,11 +27,21 @@ type RoleLookup interface {
 	DefaultRole(ctx context.Context) (iam.Grant, error)
 }
 
+// GroupRoleLookup reads the roles an account holds in a project group. Like
+// RoleLookup it returns none for a group or an account that does not exist.
+type GroupRoleLookup interface {
+	GroupRoleIDs(ctx context.Context, groupID, accountID uuid.UUID) ([]uuid.UUID, error)
+	iam.GroupRoles
+}
+
 // AssignTarget says whose roles a request changes and in which scope.
 type AssignTarget struct {
 	// ProjectParam is the URL parameter holding the project of a project-scope
-	// assignment; empty for a platform-scope one.
+	// assignment; empty for the other ones.
 	ProjectParam string
+	// GroupParam is the URL parameter holding the project group of an assignment
+	// in a group; empty for the other ones.
+	GroupParam string
 	// Current returns the ids of the roles the target holds now in that scope.
 	// A nil Current means the request creates the target (a new member or
 	// agent): it holds nothing yet, and a body without role_ids assigns
@@ -74,6 +84,25 @@ func NewProjectPrincipalTarget(projectParam string) AssignTarget {
 	return AssignTarget{ProjectParam: projectParam}
 }
 
+// GroupMemberRolesTarget is the roles of the account in accountParam inside the
+// project group in groupParam.
+func GroupMemberRolesTarget(l GroupRoleLookup, groupParam, accountParam string) AssignTarget {
+	return AssignTarget{GroupParam: groupParam, Current: func(r *http.Request) ([]uuid.UUID, error) {
+		gid, err := uuidParam(r, groupParam, "project group")
+		if err != nil {
+			return nil, err
+		}
+		aid, err := uuidParam(r, accountParam, "account")
+		if err != nil {
+			return nil, err
+		}
+		if l == nil {
+			return nil, apierr.New(apierr.CodeInternalError, "authorization not configured")
+		}
+		return l.GroupRoleIDs(r.Context(), gid, aid)
+	}}
+}
+
 func lookupOrFail(l RoleLookup, f func() ([]uuid.UUID, error)) ([]uuid.UUID, error) {
 	if l == nil {
 		return nil, apierr.New(apierr.CodeInternalError, "authorization not configured")
@@ -96,10 +125,11 @@ func uuidParam(r *http.Request, param, what string) (uuid.UUID, error) {
 // assigner may hand out is decided entirely by the resource of their
 // roles:assign statements ("role/*", "role/<id>", "project/<P>/role/*", ...).
 //
-// The resource is "role/<roleId>" for a platform-scope assignment and
+// The resource is "role/<roleId>" for a platform-scope assignment,
 // "project/<projectId>/role/<roleId>" for a project-scope one, for every role,
 // whoever owns it: the attachment lives in that project, so the role is judged
-// as seen inside it.
+// as seen inside it. In a project group it is
+// "project_group/<groupId>/role/<roleId>".
 //
 // The affected roles are the symmetric difference of the roles the target
 // holds now and the request's role_ids: unchanged roles need no permission,
@@ -128,6 +158,14 @@ func RequireAssignRoles(a *iam.Authorizer, t AssignTarget) func(http.Handler) ht
 					return
 				}
 				prefix = "project/" + pid + "/role/"
+			}
+			if t.GroupParam != "" {
+				gid, err := urlUUID(r, t.GroupParam, "project group")
+				if err != nil {
+					presenter.Error(w, r, err)
+					return
+				}
+				prefix = "project_group/" + gid + "/role/"
 			}
 			buf, err := peekBody(r)
 			if err != nil {

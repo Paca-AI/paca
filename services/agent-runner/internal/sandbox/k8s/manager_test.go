@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 	utilexec "k8s.io/client-go/util/exec"
 
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
@@ -121,6 +122,34 @@ func TestDockerInSandboxDisabled_RefusesBeforeSubmittingAnything(t *testing.T) {
 	}
 	if len(deployments.Items) != 0 {
 		t.Errorf("deployments created = %d, want 0 (the refusal must precede any API write)", len(deployments.Items))
+	}
+}
+
+// Service links put the address of every Service in the sandbox namespace into
+// the sandbox's environment, other environments' included.
+func TestStart_PodGetsNoServiceLinks(t *testing.T) {
+	m := managerWithPods("paca-sandbox")
+	m.podReadyTimeout = time.Millisecond
+	// No Pod ever appears, so Start fails; the Job it submitted is what counts.
+	_, _ = m.Start(context.Background(), sandbox.Config{ConversationID: "11111111-2222-3333-4444-555555555555"})
+
+	var created int
+	for _, action := range m.clientset.(*fake.Clientset).Actions() {
+		create, ok := action.(k8stesting.CreateAction)
+		if !ok {
+			continue
+		}
+		job, ok := create.GetObject().(*batchv1.Job)
+		if !ok {
+			continue
+		}
+		created++
+		if links := job.Spec.Template.Spec.EnableServiceLinks; links == nil || *links {
+			t.Errorf("EnableServiceLinks = %v, want false", links)
+		}
+	}
+	if created != 1 {
+		t.Fatalf("jobs created = %d, want 1", created)
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Paca-AI/api/internal/platform/messaging"
 	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
 	"github.com/Paca-AI/api/internal/platform/storage"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
@@ -82,14 +83,18 @@ func buildEchoPluginFixture(t *testing.T) string {
 // ---------------------------------------------------------------------------
 
 type pluginRuntimeE2EEnv struct {
-	base          string
-	client        *http.Client
-	env           *e2eEnv
-	pluginService plugindom.Service
-	runtime       *pluginrt.Runtime
-	wasmDir       string
-	store         pluginrt.Store
-	s3Mode        bool
+	// outboundDomains is the allowedOutboundDomains of plugins installed by
+	// installAndLoadWASM; nil declares none.
+	outboundDomains []string
+	approvedKeys    []string
+	base            string
+	client          *http.Client
+	env             *e2eEnv
+	pluginService   plugindom.Service
+	runtime         *pluginrt.Runtime
+	wasmDir         string
+	store           pluginrt.Store
+	s3Mode          bool
 }
 
 // newPluginE2EStore returns the plugin store the runtime loads binaries from:
@@ -134,7 +139,7 @@ func newPluginE2EStore(t *testing.T, ctx context.Context, wasmDir string) (plugi
 // the router, parameterized by limits so individual tests can configure a
 // small MaxRequestBodyBytes or MaxMemoryPages to exercise the size-limit and
 // allocator-recovery paths.
-func newPluginRuntimeE2EEnv(t *testing.T, limits pluginrt.ResourceLimits) *pluginRuntimeE2EEnv {
+func newPluginRuntimeE2EEnv(t *testing.T, limits pluginrt.ResourceLimits, configure ...func(*pluginrt.HostServices)) *pluginRuntimeE2EEnv {
 	t.Helper()
 
 	env := newE2EEnv(t)
@@ -144,7 +149,15 @@ func newPluginRuntimeE2EEnv(t *testing.T, limits pluginrt.ResourceLimits) *plugi
 	store, s3Mode := newPluginE2EStore(t, env.ctx, wasmDir)
 
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	runtime := pluginrt.NewRuntime(store, pluginrt.HostServices{DB: db.DB, Log: log}, limits, log)
+	services := pluginrt.HostServices{
+		DB: db.DB, Log: log, Publisher: messaging.NewPublisher(env.redisClient, log),
+	}
+	outboundHosts := pluginsvc.NewOutboundHostService(pgRepo.NewPluginOutboundHostRepository(db), pgRepo.NewPluginRepository(db))
+	services.OutboundHosts = outboundHosts
+	for _, apply := range configure {
+		apply(&services)
+	}
+	runtime := pluginrt.NewRuntime(store, services, limits, log)
 
 	authorizer := pgRepo.NewIAMAuthorizer(db)
 	pluginRepo := pgRepo.NewPluginRepository(db)
@@ -160,11 +173,12 @@ func newPluginRuntimeE2EEnv(t *testing.T, limits pluginrt.ResourceLimits) *plugi
 		WithRouteAuth(tm, nil, authorizer)
 
 	engine := router.New(router.Deps{
-		TokenManager: tm,
-		IAM:          authorizer,
-		Health:       handler.NewHealthHandler(),
-		Plugin:       pluginHandler,
-		Log:          log,
+		TokenManager:       tm,
+		IAM:                authorizer,
+		Health:             handler.NewHealthHandler(),
+		Plugin:             pluginHandler,
+		PluginOutboundHost: handler.NewPluginOutboundHostHandler(outboundHosts),
+		Log:                log,
 	})
 
 	srv := httptest.NewServer(engine)
@@ -311,8 +325,12 @@ func (p *pluginRuntimeE2EEnv) installAndLoadWASM(t *testing.T, token, pluginName
 			"routes": routes,
 		},
 	}
+	if p.outboundDomains != nil {
+		manifest["backend"].(map[string]any)["allowedOutboundDomains"] = p.outboundDomains
+	}
 	payload := map[string]any{
 		"name": pluginName, "version": "1.0.0", "manifest": manifest, "enabled": enabled,
+		"approved_config_keys": p.approvedKeys,
 	}
 	resp := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", token, payload)
 	defer func() { _ = resp.Body.Close() }()

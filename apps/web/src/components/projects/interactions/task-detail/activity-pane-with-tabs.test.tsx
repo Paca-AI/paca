@@ -73,7 +73,7 @@ function plugin(registrations: Registration[], hidden = false): Plugin {
 			displayName: "Sample",
 			version: "1.0.0",
 			frontend: {
-				remoteEntryUrl: "/remoteEntry.js",
+				remoteEntryUrl: "/plugins/com.example.sample/assets/remoteEntry.js",
 				extensionPoints: registrations.map((r) => ({
 					point: "task.detail.tab",
 					...r,

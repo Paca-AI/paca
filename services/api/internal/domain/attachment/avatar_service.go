@@ -29,8 +29,8 @@ const (
 )
 
 // AvatarService manages avatar uploads for users and agents. Unlike the task
-// attachment flow there is no join table and no client-visible "original" —
-// on completion the server re-encodes the upload into two fixed-size PNG
+// attachment flow there is no client-visible "original" — on completion the
+// server re-encodes the upload into two fixed-size PNG
 // variants (full + thumb) and the owner (user/agent service) persists their
 // storage keys directly on its own row. See service/attachment/avatar_service.go.
 type AvatarService interface {

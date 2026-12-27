@@ -179,6 +179,13 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 					message: text,
 					contextItems,
 				});
+				// The agent has the chat_message trigger switched off: the
+				// server no-ops, so there is no session and no conversation.
+				if (!result.conversation) {
+					optimistic.discard();
+					setSendError(t("agents.triggerDisabled"));
+					return;
+				}
 				useContextInjectionStore.getState().clear();
 				// Seed the cache before flipping conversationId so the Thread
 				// doesn't flash a "can't reply" state while the query resolves.
@@ -218,6 +225,13 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 				conversation.chat_session_id,
 				{ message: text, contextItems },
 			);
+			// See the start-session branch above: a switched-off chat_message
+			// trigger no-ops on the server.
+			if (!result) {
+				optimistic.discard();
+				setSendError(t("agents.triggerDisabled"));
+				return;
+			}
 			useContextInjectionStore.getState().clear();
 			// The previous conversation may have already ended (explicitly
 			// stopped, or reaped after 3 minutes with no heartbeat) — replying

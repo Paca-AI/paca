@@ -34,7 +34,8 @@ func openProjectRepoTestDB(t *testing.T) *sqlx.DB {
 			deleted_at   DATETIME,
 			jev_api_key_secret TEXT NOT NULL DEFAULT '',
 			jev_base_url TEXT NOT NULL DEFAULT '',
-			jev_model    TEXT NOT NULL DEFAULT ''
+			jev_model    TEXT NOT NULL DEFAULT '',
+			project_group_id TEXT
 		);`
 	if _, err := db.ExecContext(context.Background(), schema); err != nil {
 		t.Fatalf("create schema: %v", err)

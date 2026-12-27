@@ -11,6 +11,8 @@ type Grant struct {
 	RoleID    string
 	ProjectID string
 	Policy    *Policy
+	// ViaGroup marks a role held through the project's group.
+	ViaGroup bool
 }
 
 // Request is one authorization question. Attrs holds the condition-key

@@ -1,4 +1,5 @@
 import type { PacaConfig, SuccessEnvelope } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
 
@@ -171,7 +172,7 @@ export class PacaAPIConfigBundleClient {
 	}
 
 	private path(projectId: string, action: string): string {
-		return `/api/v1/projects/${projectId}/config-bundles/${action}`;
+		return apiPath`/api/v1/projects/${projectId}/config-bundles/${action}`;
 	}
 
 	async exportBundle(

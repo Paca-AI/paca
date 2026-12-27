@@ -183,9 +183,12 @@ func (c *Client) Initialize(ctx context.Context) error {
 		return fmt.Errorf("acp: initialize: unexpected status %d: %s", resp.StatusCode, msg)
 	}
 
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxMessageBytes+1))
 	if err != nil {
 		return fmt.Errorf("acp: initialize: reading response: %w", err)
+	}
+	if len(respBody) > maxMessageBytes {
+		return fmt.Errorf("acp: initialize: reading response: %w", errMessageTooLarge)
 	}
 	var frame rpcFrame
 	if err := json.Unmarshal(respBody, &frame); err != nil {
@@ -579,7 +582,7 @@ const maxRunActiveRetries = 2
 const cancelTimeout = 5 * time.Second
 
 // cancelRun asks goose to stop sessionID's in-flight run over
-// session/cancel, the same call apps/acp-bridge's Runner.Interrupt makes.
+// session/cancel, the same call apps/cli's Runner.Interrupt makes.
 // goose answers 202 immediately and unwinds the run on its own, ending it
 // with stopReason "cancelled"; cancelling a session with no active run is a
 // no-op there. Errors are only transport-level and, on every caller here,

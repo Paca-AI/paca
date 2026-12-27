@@ -15,6 +15,7 @@
 			"added": "{{subject}}을(를) 추가했습니다",
 			"deleted": "{{subject}}을(를) 삭제했습니다",
 			"renamed": "{{subject}}의 이름을 변경했습니다",
+			"moved": "{{subject}}을(를) 이동했습니다",
 			"removed": "{{subject}}을(를) 제거했습니다",
 			"started": "{{subject}}을(를) 시작했습니다",
 			"stopped": "{{subject}}을(를) 중지했습니다",
@@ -78,13 +79,15 @@
 				"memberRoles": "멤버 역할",
 				"memberDescription": "멤버 설명",
 				"generic": "항목",
-				"initiative": "이니셔티브"
+				"initiative": "이니셔티브",
+				"projectGroup": "프로젝트 그룹"
 			}
 		},
 		"copyFailed": "클립보드에 복사하지 못했습니다",
 		"errors": {
 			"taskBlockedByOpenTasks": "아직 이 작업을 완료할 수 없습니다: 열려 있는 {{tasks}}에 의해 차단되어 있습니다.",
-			"taskLinkCycle": "종속성 순환이 생깁니다: 작업들이 서로를 차단하게 됩니다."
+			"taskLinkCycle": "종속성 순환이 생깁니다: 작업들이 서로를 차단하게 됩니다.",
+			"projectGroupHasMembers": "이 그룹에는 아직 멤버가 있습니다. 먼저 멤버를 제거한 다음 그룹을 삭제하세요."
 		}
 	},
 	"dialog": {

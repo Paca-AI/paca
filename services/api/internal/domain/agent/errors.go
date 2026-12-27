@@ -30,7 +30,7 @@ var (
 	// ErrNotSupportedForACPAgent is returned when a caller tries to manage
 	// an MCP server, skill, or environment variable on an ACP-type agent.
 	// ACP agents run entirely in the user's own local CLI via the
-	// paca-acp-bridge daemon — Paca never forwards any of that
+	// paca agent bridge daemon — Paca never forwards any of that
 	// configuration into the ACP conversation (services/ai-agent's
 	// acp_dispatch.py never reads agent_mcp_servers/agent_skills/
 	// agent_environment_variables at all) — so accepting these calls for
@@ -52,7 +52,7 @@ var (
 	// parallelism_limit > 1 is requested for an agent that can't safely run
 	// more than one conversation at once — see
 	// agentsvc.requiresSerialDispatch's doc comment for the two cases this
-	// covers: an ACP-type agent (apps/acp-bridge's own Runner rejects a
+	// covers: an ACP-type agent (apps/cli's own Runner rejects a
 	// second concurrent turn sharing its session key rather than queueing
 	// it) and any agent (LLM or provider_cli) attached to a static
 	// DefaultEnvironmentID (its filesystem is shared across every

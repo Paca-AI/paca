@@ -74,12 +74,16 @@
 #                                MCP_REMOTE=on and OAUTH_ENABLED=true,
 #                                generates an OAUTH_HMAC_SECRET if there
 #                                is none and runs the mcp-http service; no
-#                                sets them off, keeps the secret and scales
+#                                turns it off, keeps the secret and scales
 #                                mcp-http to 0. It stays off, with a
 #                                warning and nothing recorded, when
 #                                PUBLIC_URL is not https (http only on
 #                                localhost), the secret is under 32 bytes,
 #                                or the release has no mcp-http service.
+#   PACA_OAUTH                  OAuth sign-in for the paca CLI and agents (default: what .env records,
+#                                (yes/no). On wherever PUBLIC_URL is     else yes)
+#                                https (or http on localhost); no keeps
+#                                it off when remote MCP is off too.
 #   PACA_ACKNOWLEDGE_STORAGE_MIGRATION   Proceed even though a real     (default: unset)
 #                                bundled MinIO container still exists (see
 #                                "Storage backend migration" below) — set to
@@ -194,6 +198,66 @@ download() {
     fi
 }
 
+# ── Release integrity ─────────────────────────────────────────────────────────
+# Each release publishes SHA256SUMS for the files these scripts download, signed
+# by the release workflow with cosign (keyless). The scripts each ship as their
+# own download, so this block is kept identical in all of them.
+
+SIGNER_IDENTITY='^https://github\.com/Paca-AI/paca/\.github/workflows/cd\.yml@refs/tags/'
+SIGNER_ISSUER='https://token.actions.githubusercontent.com'
+
+sha256_of() {
+    if command -v sha256sum &>/dev/null; then
+        sha256sum "$1" | cut -d' ' -f1
+    elif command -v shasum &>/dev/null; then
+        shasum -a 256 "$1" | cut -d' ' -f1
+    else
+        die "Neither sha256sum nor shasum found. Install one and retry."
+    fi
+}
+
+# verify_signature DIR
+# Checks DIR/SHA256SUMS against its signature when cosign 3 or later is here.
+verify_signature() {
+    local dir="$1" major=""
+    if command -v cosign &>/dev/null; then
+        major="$(cosign version 2>&1 | sed -n 's/^GitVersion:[[:space:]]*v\([0-9]*\)\..*/\1/p')"
+    fi
+    if [[ -z "$major" || "$major" -lt 3 ]]; then
+        warn "cosign 3 or later not found — checking checksums only, not who published them."
+        return 0
+    fi
+    download "${RELEASE_BASE}/SHA256SUMS.sigstore.json" "$dir/SHA256SUMS.sigstore.json" \
+        || die "Could not download the signature of SHA256SUMS."
+    cosign verify-blob --bundle "$dir/SHA256SUMS.sigstore.json" \
+        --certificate-identity-regexp "$SIGNER_IDENTITY" \
+        --certificate-oidc-issuer "$SIGNER_ISSUER" \
+        "$dir/SHA256SUMS" \
+        || die "SHA256SUMS is not signed by Paca's release workflow. Nothing was installed."
+}
+
+# download_asset NAME DEST
+# Downloads a release file and writes it to DEST only if its checksum matches.
+download_asset() {
+    local name="$1" dest="$2" dir expected actual
+    dir="$(mktemp -d)"
+    download "${RELEASE_BASE}/${name}" "$dir/asset" || die "Failed to download ${RELEASE_BASE}/${name}"
+    if [[ "${PACA_SKIP_CHECKSUMS:-}" == "1" ]]; then
+        warn "PACA_SKIP_CHECKSUMS=1: ${name} was not verified."
+    else
+        download "${RELEASE_BASE}/SHA256SUMS" "$dir/SHA256SUMS" \
+            || die "This release has no SHA256SUMS to verify ${name} with. Releases published before checksums have none; set PACA_SKIP_CHECKSUMS=1 to install one unverified."
+        verify_signature "$dir"
+        expected="$(awk -v name="$name" '$2 == name { print $1 }' "$dir/SHA256SUMS")"
+        actual="$(sha256_of "$dir/asset")"
+        if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+            die "Checksum of ${name} does not match SHA256SUMS. Nothing was installed."
+        fi
+    fi
+    cp "$dir/asset" "$dest"
+    rm -rf "$dir"
+}
+
 # set_env_var FILE VAR VALUE
 # Replaces an existing "VAR=..." line in FILE, or appends it if absent.
 # Goes through a temp file rather than `sed -i` to avoid GNU/BSD differences.
@@ -296,12 +360,12 @@ mcp_compose_ok() {
     grep -q '^  mcp-http:' "$1"
 }
 
-# mcp_blocker URL ENVFILE COMPOSEFILE
-# Prints why remote MCP cannot be turned on here, or nothing when it can. The
-# API refuses to start with OAuth on a PUBLIC_URL that is not an https origin
-# (http only on a loopback host) or with a secret under 32 bytes, so these are
+# oauth_blocker URL ENVFILE
+# Prints why OAuth cannot be turned on here, or nothing when it can. The API
+# refuses to start with OAuth on a PUBLIC_URL that is not an https origin (http
+# only on a loopback host) or with a secret under 32 bytes, so these are
 # checked before anything is written. Never prints the URL or the secret.
-mcp_blocker() {
+oauth_blocker() {
     local https_re='^https://[^/?#@[:space:]]+/?$'
     local loopback_re='^http://(localhost|127(\.[0-9]+){3}|\[::1\])(:[0-9]+)?/?$'
     local secret=""
@@ -314,33 +378,66 @@ mcp_blocker() {
         printf 'OAUTH_HMAC_SECRET in .env is shorter than 32 bytes, which the API rejects (replace it with openssl rand -base64 48, or remove the line to have one generated)'
         return 0
     fi
+    return 0
+}
+
+# mcp_blocker URL ENVFILE COMPOSEFILE
+# The same for remote MCP, which also needs its service in the compose file.
+mcp_blocker() {
+    local why
+    why="$(oauth_blocker "$1" "$2")"
+    if [[ -n "$why" ]]; then
+        printf '%s' "$why"
+        return 0
+    fi
     mcp_compose_ok "$3" || printf "this release's docker-compose.yml has no mcp-http service"
     return 0
+}
+
+# oauth_on FILE
+# Turns OAuth sign-in on, with a new secret when there is none.
+oauth_on() {
+    env_put "$1" OAUTH_ENABLED true
+    if [[ -z "$(mcp_val "$1" OAUTH_HMAC_SECRET)" ]]; then
+        env_put "$1" OAUTH_HMAC_SECRET "$(rand_hex 64)"
+        info "OAuth sign-in: a new OAUTH_HMAC_SECRET was generated and saved in .env. It is not shown here."
+    fi
 }
 
 # mcp_apply FILE yes|no
 # Writes the choice and what the gateway and API need for it, together:
 # PACA_REMOTE_MCP, MCP_REMOTE and OAUTH_ENABLED, plus an OAUTH_HMAC_SECRET when
-# turning it on and there is none. An existing secret is kept even when turning
-# it off, so turning it on again does not break connections that already exist.
-# Running it again changes nothing.
+# OAuth is turned on and there is none. An existing secret is kept even when
+# turning it off, so turning it on again does not break connections that
+# already exist. Running it again changes nothing.
+#
+# OAuth is also how the paca command line and agents on people's own computers
+# sign in, so without remote MCP it is still on wherever it can work, unless
+# PACA_OAUTH=no (from the environment, then recorded in FILE). Remote MCP needs
+# it, and turns it on whatever PACA_OAUTH says.
 mcp_apply() {
-    local f="$1" choice="$2" api
+    local f="$1" choice="$2" api oauth
     if ! grep -q '^PACA_REMOTE_MCP=' "$f"; then
         [[ -z "$(tail -c1 "$f")" ]] || echo >> "$f"
         printf '\n# Remote MCP for Claude connectors (yes/no), also kept in MCP_REMOTE and OAUTH_ENABLED.\n' >> "$f"
     fi
     env_put "$f" PACA_REMOTE_MCP "$choice"
+    oauth="$(printf '%s' "${PACA_OAUTH:-}" | tr '[:upper:]' '[:lower:]')"
+    case "$oauth" in
+        y|yes) oauth="yes"; env_put "$f" PACA_OAUTH yes ;;
+        n|no)  oauth="no"; env_put "$f" PACA_OAUTH no ;;
+        *)     oauth="$(mcp_val "$f" PACA_OAUTH)" ;;
+    esac
     if [[ "$choice" == "yes" ]]; then
         env_put "$f" MCP_REMOTE on
-        env_put "$f" OAUTH_ENABLED true
-        if [[ -z "$(mcp_val "$f" OAUTH_HMAC_SECRET)" ]]; then
-            env_put "$f" OAUTH_HMAC_SECRET "$(rand_hex 64)"
-            info "Remote MCP: a new OAUTH_HMAC_SECRET was generated and saved in .env. It is not shown here."
-        fi
+        oauth_on "$f"
     else
         env_put "$f" MCP_REMOTE off
-        env_put "$f" OAUTH_ENABLED false
+        if [[ "$oauth" != "no" && -z "$(oauth_blocker "$(mcp_val "$f" PUBLIC_URL)" "$f")" ]]; then
+            oauth_on "$f"
+        else
+            env_put "$f" OAUTH_ENABLED false
+        fi
     fi
     if ! grep -q '^PACA_MCP_IMAGE=' "$f"; then
         api="$(get_env_var "$f" PACA_API_IMAGE)"
@@ -429,6 +526,13 @@ if [[ "$PROCEED" != "yes" ]]; then
     warn "Upgrade cancelled."
     exit 0
 fi
+
+# .env holds every secret: it and its backups are readable by the owner only.
+# Done before the backups below, which copy its mode.
+for _f in .env .env.bak.*; do
+    [[ -f "$_f" ]] || continue
+    chmod go-rwx "$_f" || warn "Could not restrict $_f, which holds secrets. Run: chmod go-rwx $_f"
+done
 
 # ── Storage backend migration ──────────────────────────────────────────────────
 # MinIO pulled its own images from Docker Hub and archived its open-source
@@ -545,16 +649,22 @@ heading "Backing up and refreshing infrastructure files"
 
 TS="$(date +%s)"
 
+# Both files are downloaded and verified before either installed one changes.
+STAGE_DIR="$(mktemp -d)"
+download_asset docker-compose.yml "$STAGE_DIR/docker-compose.yml"
+download_asset Caddyfile "$STAGE_DIR/Caddyfile"
+
 cp docker-compose.yml "docker-compose.yml.bak.${TS}"
 info "Backed up docker-compose.yml → docker-compose.yml.bak.${TS}"
-download "${RELEASE_BASE}/docker-compose.yml" docker-compose.yml
+cp "$STAGE_DIR/docker-compose.yml" docker-compose.yml
 info "Downloaded the latest docker-compose.yml."
 
 if [[ -f caddy/Caddyfile ]]; then
     cp caddy/Caddyfile "caddy/Caddyfile.bak.${TS}"
     info "Backed up caddy/Caddyfile → caddy/Caddyfile.bak.${TS}"
 fi
-download "${RELEASE_BASE}/Caddyfile" caddy/Caddyfile
+cp "$STAGE_DIR/Caddyfile" caddy/Caddyfile
+rm -rf "$STAGE_DIR"
 info "Downloaded the latest caddy/Caddyfile."
 
 ENV_BACKED_UP=0
@@ -742,6 +852,17 @@ if [[ -z "$(get_env_var .env VALKEY_PASSWORD)" ]]; then
     backup_env_once
     set_env_var .env VALKEY_PASSWORD "$(rand_hex 32)"
     info "Added VALKEY_PASSWORD to .env (the bundled Valkey now requires a password)."
+fi
+
+# Secrets (API keys, MCP and environment variable values, SSO client secrets)
+# are no longer stored in plaintext when there is no ENCRYPTION_KEY: they are
+# refused. Installations without one get one, and the API encrypts what they had
+# stored when it starts. An existing key is never replaced.
+if [[ -z "$(get_env_var .env ENCRYPTION_KEY | tr -d "\"'")" ]]; then
+    backup_env_once
+    _key="$(get_env_var .env GITHUB_ENCRYPTION_KEY)"
+    set_env_var .env ENCRYPTION_KEY "${_key:-$(rand_hex 64)}"
+    info "Added ENCRYPTION_KEY to .env. Back it up with your database: stored secrets cannot be read without it."
 fi
 
 # The compose file no longer falls back to known database or object store

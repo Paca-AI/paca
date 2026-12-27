@@ -162,6 +162,20 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config: PLUGINS_MAX_INSTANCES: must be a positive integer")
 	}
 
+	var pluginQuotas [4]int64
+	for i, q := range []struct{ name, def string }{
+		{"PLUGINS_CACHE_MAX_BYTES", "67108864"},
+		{"PLUGINS_CACHE_MAX_KEYS", "10000"},
+		{"PLUGINS_STORAGE_MAX_BYTES", "104857600"},
+		{"PLUGINS_LOG_MAX_LINES_PER_SECOND", "100"},
+	} {
+		n, err := parseInt64(env(q.name, q.def))
+		if err != nil || n < 0 {
+			return nil, fmt.Errorf("config: %s: must be 0 (no limit) or a positive integer", q.name)
+		}
+		pluginQuotas[i] = n
+	}
+
 	adminUser, err := requireEnv("ADMIN_USERNAME")
 	if err != nil {
 		errs = append(errs, err)
@@ -211,6 +225,15 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config: PLUGIN_FETCH_ALLOW_CGNAT: %w", err)
 	}
 
+	var pluginSMTPPorts []int
+	for _, raw := range parseCommaList(env("PLUGIN_SMTP_ALLOWED_PORTS", "")) {
+		port, err := strconv.Atoi(raw)
+		if err != nil || port < 1 || port > 65535 {
+			return nil, fmt.Errorf("config: PLUGIN_SMTP_ALLOWED_PORTS: invalid port %q", raw)
+		}
+		pluginSMTPPorts = append(pluginSMTPPorts, port)
+	}
+
 	// Required even though it authenticates only a handful of internal
 	// ai-agent routes: ai-agent's own INTERNAL_API_KEY is a required,
 	// non-empty pydantic field (see services/ai-agent/src/config.py), so an
@@ -253,7 +276,7 @@ func Load() (*Config, error) {
 			PublicURL:          env("PUBLIC_URL", ""),
 			WebhookPublicURL:   env("GIT_WEBHOOK_PUBLIC_URL", ""),
 			PasskeyRPID:        env("PASSKEY_RP_ID", ""),
-			CORSAllowedOrigins: parseCommaList(env("CORS_ORIGINS", "*")),
+			CORSAllowedOrigins: parseCommaList(env("CORS_ORIGINS", "")),
 			AuthRateLimit:      authRateLimit,
 			TrustedProxyHops:   proxyHops,
 		},
@@ -320,17 +343,25 @@ func Load() (*Config, error) {
 			FetchPrivateHosts:     parseCommaList(env("PLUGIN_FETCH_PRIVATE_HOSTS", "")),
 			EncryptionKeyPlugins:  parseCommaList(env("PLUGINS_ENCRYPTION_KEY_ALLOWLIST", "")),
 			FetchAllowCGNAT:       pluginFetchAllowCGNAT,
+			SMTPAllowedPorts:      pluginSMTPPorts,
 			Limits: PluginLimitsConfig{
 				MaxCallDuration:     pluginMaxCallDuration,
 				MaxMemoryPages:      pluginMaxMemoryPages,
 				MaxRequestBodyBytes: pluginMaxRequestBodyBytes,
 				MaxInstances:        pluginMaxInstances,
+				MaxCacheBytes:       pluginQuotas[0],
+				MaxCacheKeys:        int(pluginQuotas[1]),
+				MaxStorageBytes:     pluginQuotas[2],
+				LogLinesPerSecond:   int(pluginQuotas[3]),
 			},
 		},
 		Jev: JevConfig{
 			// JEV_PRIVATE_HOSTS relaxes the Jev client's SSRF guard for the
 			// listed hostnames only — see JevConfig.PrivateHosts.
 			PrivateHosts: parseCommaList(env("JEV_PRIVATE_HOSTS", "")),
+		},
+		SSO: SSOConfig{
+			PrivateHosts: parseCommaList(env("SSO_PRIVATE_HOSTS", "")),
 		},
 		Release: ReleaseConfig{
 			Version:      env("PACA_VERSION", "dev"),

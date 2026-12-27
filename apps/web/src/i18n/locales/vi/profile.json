@@ -273,6 +273,23 @@
 				"load": "Không thể tải danh sách thiết bị đang đăng nhập.",
 				"generic": "Đã xảy ra lỗi. Vui lòng thử lại."
 			}
+		},
+		"connectedApps": {
+			"title": "Ứng dụng đã kết nối",
+			"description": "Các ứng dụng bạn cho phép dùng Paca qua OAuth: ứng dụng MCP, Paca CLI và các agent chạy trên máy của bạn.",
+			"empty": "Chưa có ứng dụng nào được kết nối.",
+			"asAgent": "với tư cách agent {{agent}}",
+			"connected": "Kết nối ngày {{date}}",
+			"lastUsed": "Dùng lần cuối ngày {{date}}",
+			"revoke": "Ngắt kết nối",
+			"revokeLabel": "Ngắt kết nối {{name}}",
+			"revokeTitle": "Ngắt kết nối ứng dụng này?",
+			"revokeDescription": "{{name}} mất quyền truy cập ngay và phải được chấp thuận lại.",
+			"confirm": "Ngắt kết nối",
+			"errors": {
+				"load": "Không tải được danh sách ứng dụng đã kết nối.",
+				"revoke": "Không ngắt kết nối được ứng dụng. Vui lòng thử lại."
+			}
 		}
 	}
 }

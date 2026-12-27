@@ -577,12 +577,8 @@ type ActionConfig struct {
 	Link    *LinkAction    `json:"link,omitempty"`
 
 	// call_api: the outbound request to make when the walk reaches this
-	// node. Headers/Body are stored and returned verbatim like every other
-	// config field today (e.g. TaskFieldUpdate's CustomFields values) —
-	// anyone with project read access to the automation can see them,
-	// including any secret a user puts in an Authorization header. Not a
-	// new gap, but worth noting since this is the first action whose
-	// config plausibly holds a live secret.
+	// node. Header values and Body are secrets: stored encrypted (see
+	// MapCallAPISecrets) and masked in API responses. URL is not.
 	Method  string            `json:"method,omitempty"`  // call_api: GET/POST/PUT/PATCH/DELETE
 	URL     string            `json:"url,omitempty"`     // call_api
 	Headers map[string]string `json:"headers,omitempty"` // call_api

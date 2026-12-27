@@ -291,6 +291,16 @@ type CreateAgentInput struct {
 	// defaults an omitted window).
 	AssignedCommentTrigger       bool
 	AssignedCommentWindowMinutes int
+
+	// Trigger switches — see the Agent fields of the same names. nil means
+	// "not specified", which creates the agent with every trigger type
+	// enabled (the default); unlike the fields above these default to true,
+	// so a plain bool could not tell "left out" from "off".
+	TriggerTaskAssigned      *bool
+	TriggerCommentMention    *bool
+	TriggerDescriptionWrite  *bool
+	TriggerAutomationMessage *bool
+	TriggerChatMessage       *bool
 }
 
 // CreateGlobalAgentInput carries fields required to create a global agent.
@@ -325,6 +335,13 @@ type CreateGlobalAgentInput struct {
 	// See CreateAgentInput's fields of the same names.
 	AssignedCommentTrigger       bool
 	AssignedCommentWindowMinutes int
+
+	// See CreateAgentInput's fields of the same names.
+	TriggerTaskAssigned      *bool
+	TriggerCommentMention    *bool
+	TriggerDescriptionWrite  *bool
+	TriggerAutomationMessage *bool
+	TriggerChatMessage       *bool
 }
 
 // ProjectAllowlist is a requested value for Agent.AllowedProjectIDs.
@@ -387,6 +404,14 @@ type UpdateAgentInput struct {
 	// unchanged. See Agent's fields of the same names.
 	AssignedCommentTrigger       *bool
 	AssignedCommentWindowMinutes *int
+
+	// Trigger switches: nil means unchanged. See Agent's fields of the same
+	// names.
+	TriggerTaskAssigned      *bool
+	TriggerCommentMention    *bool
+	TriggerDescriptionWrite  *bool
+	TriggerAutomationMessage *bool
+	TriggerChatMessage       *bool
 }
 
 // AddMCPServerInput carries fields to add an MCP server.

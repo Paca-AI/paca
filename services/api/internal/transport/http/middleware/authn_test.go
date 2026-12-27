@@ -388,7 +388,7 @@ func principalProbe(w http.ResponseWriter, req *http.Request) {
 	actor, _ := ActorIDFromContext(req.Context())
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"ok": ok, "account_id": p.AccountID.String(), "kind": string(p.Kind), "method": p.Method,
-		"agent_ok": agentOK, "agent_id": agentID.String(), "actor": actor.String(),
+		"agent_ok": agentOK, "agent_id": agentID.String(), "actor": actor.String(), "grant_id": p.GrantID,
 	})
 }
 
@@ -400,6 +400,7 @@ type probeResp struct {
 	AgentOK   bool   `json:"agent_ok"`
 	AgentID   string `json:"agent_id"`
 	Actor     string `json:"actor"`
+	GrantID   string `json:"grant_id"`
 }
 
 func probe(t *testing.T, h http.Handler, req *http.Request) (int, probeResp) {
@@ -550,7 +551,7 @@ func TestActorIDFromContext(t *testing.T) {
 func TestAuthn_RevokedSessionAccessTokenRejected(t *testing.T) {
 	tm := newTestTokenManager()
 	revoked := map[string]bool{}
-	tm.WithRevocationCheck(func(_ context.Context, fid string) (bool, error) { return revoked[fid], nil })
+	tm.WithRevocationCheck(func(_ context.Context, _, fid string) (bool, error) { return revoked[fid], nil })
 
 	token, err := tm.IssueAccess(testUserID, "alice", "USER", "fam-1", false)
 	if err != nil {
@@ -577,7 +578,7 @@ func TestAuthn_RevokedSessionAccessTokenRejected(t *testing.T) {
 
 func TestAuthn_RevocationLookupFailureFailsOpen(t *testing.T) {
 	tm := newTestTokenManager()
-	tm.WithRevocationCheck(func(context.Context, string) (bool, error) { return false, errors.New("redis down") })
+	tm.WithRevocationCheck(func(context.Context, string, string) (bool, error) { return false, errors.New("redis down") })
 	token, _ := tm.IssueAccess(testUserID, "alice", "USER", "fam-1", false)
 
 	r := chi.NewRouter()

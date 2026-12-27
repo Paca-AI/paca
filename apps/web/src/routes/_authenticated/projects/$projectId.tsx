@@ -9,6 +9,7 @@ import { AlertCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AIChatFloat } from "@/components/projects/ai-chat-float";
 import { ReportIssueButton } from "@/components/report-issue-button";
+import { useMarkProjectOpened } from "@/hooks/use-mark-project-opened";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { useProjectRealtime } from "@/hooks/use-project-realtime";
 import { projectQueryOptions } from "@/lib/project-api";
@@ -37,6 +38,7 @@ function ProjectLayout() {
 	// Join realtime rooms for this project.  The hook subscribes on mount and
 	// leaves / cleans up on unmount (i.e. when navigating away from the project).
 	useProjectRealtime(projectId);
+	useMarkProjectOpened(projectId);
 
 	// The Conversations page has its own dedicated "New conversation" entry
 	// point in its header, so the floating chat launcher would just be a

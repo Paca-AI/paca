@@ -167,7 +167,8 @@
 		"download": "Letöltés",
 		"previous": "Előző fájl",
 		"next": "Következő fájl",
-		"close": "Bezárás"
+		"close": "Bezárás",
+		"unsupported": "Ez a fájltípus nem tekinthető meg előnézetben. Töltse le a megnyitásához."
 	},
 	"toast": {
 		"folderCreated": "Mappa létrehozva",

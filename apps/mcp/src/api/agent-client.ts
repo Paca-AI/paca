@@ -1,4 +1,5 @@
 import type { PacaConfig, SuccessEnvelope } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
@@ -58,7 +59,7 @@ export class PacaAPIAgentClient {
 		projectId: string,
 		opts: PageOptions & { search?: string } = {},
 	): Promise<Page<AgentSummary>> {
-		let path = `/api/v1/projects/${projectId}/agents`;
+		let path = apiPath`/api/v1/projects/${projectId}/agents`;
 		const search = opts.search?.trim();
 		if (search) {
 			path += `?search=${encodeURIComponent(search)}`;

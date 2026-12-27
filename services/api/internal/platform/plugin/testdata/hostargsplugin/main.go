@@ -5,9 +5,15 @@
 //
 // The request's query selects the call:
 //
-//	fn          log | db_exec | permission_check
+//	fn          log | db_exec | permission_check | event_emit |
+//	            activity_record | fetch | outbound_host_request
+//	host        outbound_host_request's host; the host's envelope is the
+//	            response body
+//	url         fetch's target; the host's envelope is the response body
 //	ptr, len    passed to the host function unchanged; by default they
 //	            describe a small valid string
+//	topic       event_emit's topic
+//	payload     event_emit's or activity_record's JSON payload
 //	malloc=fail makes paca_malloc return 0, so the host cannot write back
 //
 // A response of status 200 means the host function returned to the guest.
@@ -32,6 +38,18 @@ func hostDBExec(sqlPtr, sqlLen, paramsPtr, paramsLen, rowsPtr, errPtrPtr, errLen
 
 //go:wasmimport paca permission_check
 func hostPermissionCheck(actionPtr, actionLen uint64) uint32
+
+//go:wasmimport paca event_emit
+func hostEventEmit(topicPtr, topicLen, payloadPtr, payloadLen uint64) uint32
+
+//go:wasmimport paca activity_record
+func hostActivityRecord(payloadPtr, payloadLen uint64) uint32
+
+//go:wasmimport paca fetch
+func hostFetch(reqPtr, reqLen, resPtrPtr, resLenPtr uint64)
+
+//go:wasmimport paca outbound_host_request
+func hostOutboundHostRequest(reqPtr, reqLen, resPtrPtr, resLenPtr uint64)
 
 var (
 	arena      [1 << 20]byte
@@ -79,8 +97,24 @@ func handleRequest(reqPtr, reqLen uint32) uint64 {
 
 	// What the host writes back: rows affected, then error ptr and len.
 	var rows uint64
-	var errPtr, errLen uint32
+	var errPtr, errLen, ok uint32
+	topic, payload := []byte(req.Query["topic"]+"\x00"), []byte(req.Query["payload"]+"\x00")
+	var fetched []byte
 	switch req.Query["fn"] {
+	case "fetch":
+		in, _ := json.Marshal(map[string]string{"method": "GET", "url": req.Query["url"]})
+		var resPtr, resLen uint32
+		hostFetch(uint64(addr(&in[0])), uint64(len(in)),
+			uint64(uintptr(unsafe.Pointer(&resPtr))),
+			uint64(uintptr(unsafe.Pointer(&resLen))))
+		fetched = unsafe.Slice((*byte)(unsafe.Pointer(uintptr(resPtr))), int(resLen))
+	case "outbound_host_request":
+		in, _ := json.Marshal(map[string]string{"host": req.Query["host"], "reason": "for the test"})
+		var resPtr, resLen uint32
+		hostOutboundHostRequest(uint64(addr(&in[0])), uint64(len(in)),
+			uint64(uintptr(unsafe.Pointer(&resPtr))),
+			uint64(uintptr(unsafe.Pointer(&resLen))))
+		fetched = unsafe.Slice((*byte)(unsafe.Pointer(uintptr(resPtr))), int(resLen))
 	case "log":
 		hostLog(1, ptr, length)
 	case "db_exec":
@@ -90,10 +124,19 @@ func handleRequest(reqPtr, reqLen uint32) uint64 {
 			uint64(uintptr(unsafe.Pointer(&errLen))))
 	case "permission_check":
 		hostPermissionCheck(ptr, length)
+	case "event_emit":
+		ok = hostEventEmit(
+			uint64(addr(&topic[0])), uint64(len(topic)-1),
+			uint64(addr(&payload[0])), uint64(len(payload)-1))
+	case "activity_record":
+		ok = hostActivityRecord(uint64(addr(&payload[0])), uint64(len(payload)-1))
 	}
 	failMalloc = false
 
-	body, _ := json.Marshal(map[string]uint32{"error_len": errLen})
+	body, _ := json.Marshal(map[string]uint32{"error_len": errLen, "ok": ok})
+	if fetched != nil {
+		body = fetched
+	}
 	resp, _ := json.Marshal(map[string]any{
 		"status":  200,
 		"headers": map[string]string{"Content-Type": "application/json"},

@@ -458,7 +458,7 @@ func TestCreateEnvironment_QueuesCommand(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, "", "").WithPublisher(pub)
+	svc := New(repo, "", "").WithEncryptor(testEncryptor()).WithPublisher(pub)
 
 	projectID := uuid.New()
 	env, err := svc.CreateEnvironment(context.Background(), projectID, environmentdom.CreateEnvironmentInput{Name: "My Env"})
@@ -496,7 +496,7 @@ func TestCreateEnvironment_ReturnsErrorWhenPublishFails(t *testing.T) {
 			return errors.New("valkey unavailable")
 		},
 	}
-	svc := New(repo, "", "").WithPublisher(pub)
+	svc := New(repo, "", "").WithEncryptor(testEncryptor()).WithPublisher(pub)
 
 	env, err := svc.CreateEnvironment(context.Background(), uuid.New(), environmentdom.CreateEnvironmentInput{Name: "My Env"})
 
@@ -685,7 +685,7 @@ func TestCreateEnvironment_CPULimitTooSmall(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, "http://unused.invalid", "test-internal-key")
+	svc := New(repo, "http://unused.invalid", "test-internal-key").WithEncryptor(testEncryptor())
 
 	tiny := "1m"
 	_, err := svc.CreateEnvironment(context.Background(), uuid.New(), environmentdom.CreateEnvironmentInput{
@@ -709,7 +709,7 @@ func TestCreateEnvironment_MemoryLimitTooSmall(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, "http://unused.invalid", "test-internal-key")
+	svc := New(repo, "http://unused.invalid", "test-internal-key").WithEncryptor(testEncryptor())
 
 	tiny := "500m"
 	_, err := svc.CreateEnvironment(context.Background(), uuid.New(), environmentdom.CreateEnvironmentInput{
