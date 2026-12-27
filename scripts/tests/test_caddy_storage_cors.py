@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-FILES = ["deploy/caddy/Caddyfile", "deploy/helm/paca/files/Caddyfile"]
+FILES = ["deploy/caddy/Caddyfile", "deploy/caddy/Caddyfile.dev", "deploy/helm/paca/files/Caddyfile"]
 IMAGE = "caddy:2-alpine"
 PREFIX = f"paca-cors-{uuid.uuid4().hex[:8]}"
 ORIGIN = "http://app.test"
