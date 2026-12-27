@@ -50,6 +50,8 @@ jobs:
         run: python3 scripts/tests/test_compose_sandbox_network.py
       - name: Check the internal gateway port and the Valkey password stay private
         run: python3 scripts/tests/test_gateway_and_valkey_exposure.py
+      - name: Check chart workloads run non-root without API tokens
+        run: python3 scripts/tests/test_helm_pod_security.py
 
   caddy-mcp-route:
     name: Remote MCP gateway route is off by default
