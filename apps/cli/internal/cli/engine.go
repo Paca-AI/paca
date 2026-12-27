@@ -442,7 +442,7 @@ func (a *App) printAll(r *resolver, req client.Request, o op) error {
 	if req.Query.Get("page_size") == "" {
 		req.Query.Set("page_size", "100")
 	}
-	for page := 1; page <= maxPages; page++ {
+	for range maxPages {
 		res, err := r.c.Do(r.ctx, req)
 		if err != nil {
 			return err
@@ -464,8 +464,8 @@ func (a *App) printAll(r *resolver, req client.Request, o op) error {
 		}
 		size, _ := strconv.Atoi(fmt.Sprint(meta["page_size"]))
 		total, hasTotal := meta["total"].(float64)
-		if _, paged := meta["page"]; paged && len(items) > 0 && (size == 0 || len(items) >= size) && (!hasTotal || len(all) < int(total)) {
-			req.Query.Set("page", strconv.Itoa(page+1))
+		if page, paged := meta["page"].(float64); paged && len(items) > 0 && (size == 0 || len(items) >= size) && (!hasTotal || len(all) < int(total)) {
+			req.Query.Set("page", strconv.Itoa(int(page)+1))
 			continue
 		}
 		break

@@ -520,6 +520,27 @@ func TestViewsAreTheBacklogsUnlessASprintOrContextSaysOtherwise(t *testing.T) {
 	}
 }
 
+func TestReadingEveryPageCanStartAtALaterOne(t *testing.T) {
+	paca, env := engineSetup(t)
+	exports := "GET /api/v1/projects/" + projectUUID + "/exports"
+	paca.on(exports, func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		items := []any{}
+		if page <= 3 {
+			items = append(items, map[string]any{"id": "export-" + strconv.Itoa(page)})
+		}
+		plainJSON(http.StatusOK, map[string]any{"success": true, "data": map[string]any{
+			"items": items, "page": page, "page_size": 1, "total_count": 3,
+		}})(w, r)
+	})
+
+	code, out, stderr := run(t, env, "export", "list", "-p", projectUUID, "--page", "2", "--all")
+
+	require.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, 1, strings.Count(out, "export-2"), out)
+	assert.Equal(t, 1, strings.Count(out, "export-3"), out)
+}
+
 // The board ignores group_by and group_key, so it has no flags for them.
 func TestBoardGroupsByColumnsAndSwimlanes(t *testing.T) {
 	paca, env := engineSetup(t)
