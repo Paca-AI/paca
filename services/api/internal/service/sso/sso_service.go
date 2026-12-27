@@ -12,13 +12,11 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -31,6 +29,7 @@ import (
 	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
 	ssodom "github.com/Paca-AI/api/internal/domain/sso"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
+	"github.com/Paca-AI/api/internal/platform/netguard"
 	"github.com/Paca-AI/api/internal/platform/secret"
 )
 
@@ -92,16 +91,17 @@ func (s *Service) WithPasswordPolicy(p PasswordPolicy) *Service {
 
 // Service implements provider management and SSO sign-in.
 type Service struct {
-	repo       ssodom.Repository
-	states     ssodom.StateStore
-	users      userdom.Repository
-	creator    UserCreator
-	sessions   SessionIssuer
-	ipCheck    IPChecker
-	passwords  PasswordPolicy
-	encryptor  *secret.Encryptor
-	httpClient *http.Client
-	log        *slog.Logger
+	repo         ssodom.Repository
+	states       ssodom.StateStore
+	users        userdom.Repository
+	creator      UserCreator
+	sessions     SessionIssuer
+	ipCheck      IPChecker
+	passwords    PasswordPolicy
+	encryptor    *secret.Encryptor
+	httpClient   *http.Client
+	privateHosts *netguard.PrivateHosts
+	log          *slog.Logger
 
 	mu        sync.Mutex
 	discovery map[uuid.UUID]*cachedProvider
@@ -122,7 +122,7 @@ func New(repo ssodom.Repository, states ssodom.StateStore, users userdom.Reposit
 		users:      users,
 		creator:    creator,
 		sessions:   sessions,
-		httpClient: providerHTTPClient(),
+		httpClient: providerHTTPClient(nil),
 		log:        log,
 		discovery:  map[uuid.UUID]*cachedProvider{},
 	}
@@ -136,39 +136,66 @@ func (s *Service) WithEncryptor(enc *secret.Encryptor) *Service {
 }
 
 // providerHTTPClient returns the client used to reach identity providers.
-// Issuer URLs are admin-entered, so the server fetching them is an SSRF
-// vector: its dialer refuses link-local (cloud metadata endpoints such as
-// 169.254.169.254), multicast and unspecified addresses. Loopback and private
-// ranges stay reachable — a self-hosted IdP on the same network is a normal
-// setup.
-func providerHTTPClient() *http.Client {
-	dialer := &net.Dialer{
-		Timeout: 5 * time.Second,
-		Control: func(_, address string, _ syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
-			// netip, not net.ParseIP: the latter rejects a zoned IPv6
-			// address (fe80::1%eth0), which would skip the check. Anything
-			// unparseable is refused rather than let through.
-			ip, err := netip.ParseAddr(host)
-			if err != nil || blockedProviderIP(ip) {
-				return fmt.Errorf("%w: address %s is not allowed", ssodom.ErrDiscoveryFailed, host)
-			}
-			return nil
-		},
-	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.Proxy = nil // a proxy would dial on our behalf, bypassing the check
-	tr.DialContext = dialer.DialContext
-	return &http.Client{Timeout: 10 * time.Second, Transport: tr}
+// Issuer URLs are admin-entered and the discovery document chooses the other
+// endpoints, so the server fetching them is an SSRF vector: only public
+// addresses are dialed, except for the hosts the operator lists (see
+// WithPrivateHosts). The check runs on the resolved address of every
+// connection, redirects included.
+func providerHTTPClient(hosts *netguard.PrivateHosts) *http.Client {
+	return netguard.NewOperatorHostsClient(10*time.Second, hosts)
 }
 
-func blockedProviderIP(ip netip.Addr) bool {
-	ip = ip.WithZone("").Unmap()
-	return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+// NewPrivateHosts builds the set for WithPrivateHosts from raw entries
+// (SSO_PRIVATE_HOSTS) and returns those it refused. A self-hosted provider may
+// be addressed by name or IP, and may sit on loopback, a private range or
+// CGNAT, so all of these can be listed; link-local (cloud metadata) and
+// unspecified addresses stay blocked even then.
+func NewPrivateHosts(entries []string) (*netguard.PrivateHosts, []string) {
+	return netguard.NewPrivateHosts(entries,
+		netguard.WithAllowCGNAT(true), netguard.WithAllowLoopback(true), netguard.WithAllowIPLiterals(true))
+}
+
+// WithPrivateHosts lets the providers listed in hosts resolve to non-public
+// addresses.
+func (s *Service) WithPrivateHosts(hosts *netguard.PrivateHosts) *Service {
+	s.privateHosts = hosts
+	s.httpClient = providerHTTPClient(hosts)
+	return s
+}
+
+// WarnUnreachableProviders logs each enabled provider whose issuer host the
+// address guard would refuse, so that an operator whose self-hosted provider
+// is not listed learns it at startup rather than from a failed sign-in.
+func (s *Service) WarnUnreachableProviders(ctx context.Context) {
+	ps, err := s.ListEnabledProviders(ctx)
+	if err != nil {
+		s.log.Warn("sso: could not check provider addresses", "error", err)
+		return
+	}
+	for _, p := range ps {
+		u, err := url.Parse(p.IssuerURL)
+		if err != nil {
+			continue
+		}
+		ips, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
+		if err != nil || len(ips) == 0 {
+			continue
+		}
+		if !slices.ContainsFunc(ips, func(ip net.IPAddr) bool { return !s.privateHosts.Blocks(u.Hostname(), ip.IP) }) {
+			s.log.Warn("sso: sign-in through this provider is blocked because its issuer is not on a public address; "+
+				"if it is yours, add the host to SSO_PRIVATE_HOSTS", "provider", p.Slug, "host", u.Hostname())
+		}
+	}
+}
+
+// discoveryError wraps a failed discovery, pointing at the operator setting
+// when the address guard is what refused it.
+func discoveryError(err error) error {
+	if errors.Is(err, netguard.ErrBlockedAddress) {
+		return fmt.Errorf("%w: %v (if this is your own identity provider on a private network, "+
+			"the operator must add its host to SSO_PRIVATE_HOSTS)", ssodom.ErrDiscoveryFailed, err)
+	}
+	return fmt.Errorf("%w: %v", ssodom.ErrDiscoveryFailed, err)
 }
 
 // WithHTTPClient overrides the client used to reach providers (tests).
@@ -361,7 +388,7 @@ func (s *Service) checkDiscovery(ctx context.Context, p *ssodom.Provider) error 
 		return nil
 	}
 	if _, err := oidc.NewProvider(oidc.ClientContext(ctx, s.httpClient), p.IssuerURL); err != nil {
-		return fmt.Errorf("%w: %v", ssodom.ErrDiscoveryFailed, err)
+		return discoveryError(err)
 	}
 	return nil
 }
@@ -567,7 +594,7 @@ func (s *Service) discover(ctx context.Context, p *ssodom.Provider) (*oidc.Provi
 		op, err := oidc.NewProvider(oidc.ClientContext(context.WithoutCancel(ctx), s.httpClient), p.IssuerURL)
 		if err != nil {
 			s.log.Warn("sso: issuer discovery failed", "provider", p.Slug, "error", err)
-			return nil, fmt.Errorf("%w: %v", ssodom.ErrDiscoveryFailed, err)
+			return nil, discoveryError(err)
 		}
 		s.mu.Lock()
 		s.discovery[p.ID] = &cachedProvider{updatedAt: p.UpdatedAt, fetchedAt: time.Now(), provider: op}

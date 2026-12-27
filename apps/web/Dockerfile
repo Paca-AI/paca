@@ -26,6 +26,11 @@ COPY Caddyfile /etc/caddy/Caddyfile
 # Copy built assets from the build stage
 COPY --from=builder /build/dist /srv
 
+# Non-root: Caddy only needs its state directories. Numeric so Kubernetes can
+# verify runAsNonRoot.
+RUN chown -R 10001:10001 /config /data
+USER 10001:10001
+
 EXPOSE 3000
 
 CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

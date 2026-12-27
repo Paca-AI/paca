@@ -88,7 +88,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(bridgeMessageReadLimit)
 	ctx := r.Context()
 
-	if err := verifyTicket([]byte(s.InternalToken), ticketPurposeTerminal, r.URL.Query().Get("ticket"), environmentID); err != nil {
+	if err := s.useTicket(ctx, ticketPurposeTerminal, r.URL.Query().Get("ticket"), environmentID); err != nil {
 		s.Log.Warn("acpbridge: rejecting terminal connection with an invalid ticket", "environment_id", environmentID, "error", err)
 		_ = conn.Close(4401, "invalid or expired ticket")
 		return

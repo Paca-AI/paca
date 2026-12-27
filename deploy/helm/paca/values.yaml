@@ -23,6 +23,13 @@ gitWebhookPublicUrl: ""
 
 imagePullSecrets: []
 
+# Pod hardening: non-root users, no privilege escalation, dropped capabilities
+# and the RuntimeDefault seccomp profile. Turn it off only if a cluster or a
+# replacement image cannot run that way (see deploy/helm/README.md, "Pod
+# security").
+podSecurity:
+  enabled: true
+
 # ---------------------------------------------------------------------------
 # Secrets
 # ---------------------------------------------------------------------------
@@ -149,6 +156,14 @@ rustfs:
     distributed:
       enabled: false
   replicaCount: 1
+  # RustFS does not call the Kubernetes API.
+  serviceAccount:
+    automount: false
+  # Merged into the subchart's own user ids. Changing the pod also recreates it
+  # on upgrade, which drops the token an older release mounted.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   image:
     rustfs:
       repository: rustfs/rustfs
@@ -310,6 +325,12 @@ api:
     # Comma-separated ports plugins may send mail to (paca.send_email).
     # Empty means 25,465,587,2525; a value replaces that list.
     smtpAllowedPorts: ""
+    # Per-plugin quotas; "0" removes a limit. Cache entries and bytes held at
+    # once, bytes in key-value storage, and log lines per second.
+    cacheMaxBytes: "67108864"
+    cacheMaxKeys: "10000"
+    storageMaxBytes: "104857600"
+    logMaxLinesPerSecond: "100"
     # Comma-separated plugin names approved in advance to read ENCRYPTION_KEY.
     # Empty by default: an administrator approves each plugin when installing it.
     encryptionKeyAllowlist: ""
@@ -324,6 +345,12 @@ api:
     # automations / the config test) may reach on a private address — for a
     # Jev-compatible gateway hosted inside the cluster's network, which every
     # project's Jev base URL can point at. Empty blocks all private addresses.
+    privateHosts: ""
+
+  sso:
+    # Comma-separated exact hostnames or IP addresses of SSO identity providers
+    # that are not on a public address (LAN, VPN or cluster network). Empty
+    # limits SSO to public addresses.
     privateHosts: ""
 
 # ---------------------------------------------------------------------------

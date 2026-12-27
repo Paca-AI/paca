@@ -23,14 +23,30 @@ spec:
       targetPort: https
       name: https
     {{- end }}
-    # Internal-only mcp/skills bundle port — see the Caddyfile's own doc
-    # comment on why agent-runner/the MCP server fetch plugin bundles here
-    # instead of the public port above. Not meant to be reachable outside
-    # the cluster; this Service's own type (ClusterIP by default) already
-    # keeps it that way unless gateway.service.type is set to
-    # LoadBalancer/NodePort, in which case it's exposed alongside the
-    # public port — no worse than Compose's own default network, where
-    # every container on the same network can already reach it too.
+    # The internal plugin bundle port, for in-cluster callers that still use
+    # this Service's name. Never on a LoadBalancer/NodePort, which would
+    # publish it: use the -gw-internal Service below.
+    {{- if eq .Values.gateway.service.type "ClusterIP" }}
+    - port: 8080
+      targetPort: internal
+      name: internal
+    {{- end }}
+---
+# The plugin mcp/skills bundle port that agent-runner and the MCP server it
+# spawns fetch from (see the Caddyfile's :8080 block). ClusterIP whatever
+# gateway.service.type is.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "paca.fullname" . }}-gw-internal
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "paca.componentLabels" (dict "root" . "component" "gateway") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "paca.selectorLabels" (dict "root" . "component" "gateway") | nindent 4 }}
+  ports:
     - port: 8080
       targetPort: internal
       name: internal

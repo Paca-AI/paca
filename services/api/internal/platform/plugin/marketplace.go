@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -147,6 +148,7 @@ func (c *MarketplaceClient) List(ctx context.Context) (*MarketplaceCatalog, erro
 		if err := validateMarketplacePlugin(ctx, catalog.Plugins[i]); err != nil {
 			return nil, fmt.Errorf("marketplace: invalid plugin entry %q: %w", catalog.Plugins[i].Name, err)
 		}
+		dropUnsafeLinks(&catalog.Plugins[i])
 	}
 
 	return &catalog, nil
@@ -206,6 +208,26 @@ func validateMarketplacePlugin(ctx context.Context, p MarketplacePlugin) error {
 		}
 	}
 	return p.Artifacts.validateDigests()
+}
+
+// dropUnsafeLinks blanks the URLs the web app hands to the browser when they are
+// not plain web addresses: the avatar is loaded as an image, so it must be
+// https, and the repository is a link. A bad one costs the entry that URL, not
+// the whole catalog.
+func dropUnsafeLinks(p *MarketplacePlugin) {
+	if !isWebURL(p.AvatarURL, "https") {
+		p.AvatarURL = ""
+	}
+	if !isWebURL(p.RepositoryURL, "https", "http") {
+		p.RepositoryURL = ""
+	}
+}
+
+// isWebURL reports whether raw is an absolute URL with one of the schemes, a
+// host and no embedded credentials.
+func isWebURL(raw string, schemes ...string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && slices.Contains(schemes, u.Scheme) && u.Hostname() != "" && u.User == nil
 }
 
 // validateMarketplaceURL validates that a URL is safe for marketplace operations.

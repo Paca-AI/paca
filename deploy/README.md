@@ -399,6 +399,8 @@ Plugins can't reach private addresses by default. To connect one to a service on
 Plugins that send mail (the `email.send` permission) may connect only to ports 25, 465, 587 and 2525. If your mail server listens elsewhere, set `PLUGIN_SMTP_ALLOWED_PORTS` in `.env` (on Helm, `api.plugins.smtpAllowedPorts`) to the full comma-separated list you want; it replaces the default. Private addresses stay blocked.
 
 The Jev client (autofill, auto-assign, automations, and the config test) has the same guard: a project's Jev base URL can't point at a private address. If you host a Jev-compatible gateway on your LAN, VPN or inside the cluster's network, set `JEV_PRIVATE_HOSTS` in `.env` to a comma-separated list of exact hostnames. On Helm, set `api.jev.privateHosts`. Every other private address stays blocked; only list hosts whose exposure to project admins is acceptable, since any project's Jev base URL can then name them — requests still carry the project's own API key.
+Single sign-on has the guard too: by default Paca only connects to identity providers on public addresses. **If your provider is on your LAN, VPN, this host or the Docker or cluster network, set `SSO_PRIVATE_HOSTS` in `.env` before upgrading**, or SSO sign-in stops working. See [the SSO guide](../docs/guides/sso-oidc.md#providers-on-a-private-network).
+
 ### What agent sandboxes can reach
 
 Agent sandboxes and environments run code an LLM wrote. In

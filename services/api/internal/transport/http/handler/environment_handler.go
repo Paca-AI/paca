@@ -2,6 +2,7 @@ package handler
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -693,12 +694,15 @@ func (h *EnvironmentHandler) DeletePortForward(w http.ResponseWriter, r *http.Re
 // byte-for-byte against agent-runner's own round-trip tests):
 //
 //	base64url_nopad( purpose + "|" + environment_id + "|" + expires_unix_ts + "|" +
-//	  hex(hmac_sha256(AI_AGENT_INTERNAL_KEY, purpose + "|" + environment_id + "|" + expires_unix_ts)) )
+//	  nonce + "|" + hex(hmac_sha256(AI_AGENT_INTERNAL_KEY,
+//	  purpose + "|" + environment_id + "|" + expires_unix_ts + "|" + nonce)) )
 //
 // purpose is "terminal" or "stats"; environment_id is the canonical
 // lowercase UUID string (uuid.UUID.String() is already lowercase);
 // expires_unix_ts is decimal seconds-since-epoch; the HMAC payload is
-// exactly "<purpose>|<environment_id>|<expires_unix_ts>" (nothing else);
+// exactly "<purpose>|<environment_id>|<expires_unix_ts>|<nonce>" (nothing
+// else); nonce is 32 random hex characters. agent-runner accepts a ticket for
+// one connection only, so every connection needs its own;
 // the hex digest is lowercase; the final encoding is unpadded base64url
 // (base64.RawURLEncoding) — not standard padded base64, and not
 // base64.URLEncoding (which pads with '=').
@@ -777,14 +781,22 @@ func (h *EnvironmentHandler) StatsTicket(w http.ResponseWriter, r *http.Request)
 // environment_id+expiry tickets.
 func mintRunnerTicket(internalKey, purpose string, environmentID uuid.UUID, ttl time.Duration) string {
 	expiresAt := time.Now().Add(ttl).Unix()
-	return signRunnerTicket(internalKey, fmt.Sprintf("%s|%s|%d", purpose, environmentID.String(), expiresAt))
+	return signRunnerTicket(internalKey, fmt.Sprintf("%s|%s|%d|%s", purpose, environmentID.String(), expiresAt, ticketNonce()))
 }
 
 // mintBridgeTicket is a ticket for an agent's bridge connection, with the
-// OAuth grant it was asked for under as a fourth signed field.
+// OAuth grant it was asked for under as a signed field before the nonce.
 func mintBridgeTicket(internalKey string, agentID uuid.UUID, grantID string, ttl time.Duration) string {
 	expiresAt := time.Now().Add(ttl).Unix()
-	return signRunnerTicket(internalKey, fmt.Sprintf("%s|%s|%d|%s", ticketPurposeBridge, agentID.String(), expiresAt, grantID))
+	return signRunnerTicket(internalKey, fmt.Sprintf("%s|%s|%d|%s|%s", ticketPurposeBridge, agentID.String(), expiresAt, grantID, ticketNonce()))
+}
+
+// ticketNonce tells apart tickets minted for the same thing within the same
+// second, which would otherwise be one ticket and open only one connection.
+func ticketNonce() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // never fails
+	return hex.EncodeToString(b)
 }
 
 func signRunnerTicket(internalKey, payload string) string {

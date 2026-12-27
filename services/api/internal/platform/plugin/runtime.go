@@ -63,6 +63,17 @@ type ResourceLimits struct {
 	// maxFetchChunkHandles × maxFetchResponseBodySize per plugin (see
 	// newFetchChunkStore).  0 or 1 means one instance.
 	MaxInstances int
+	// MaxCacheBytes and MaxCacheKeys cap what one plugin keeps in the shared
+	// cache (paca.cache_set) at a time.  0 means "no limit".
+	MaxCacheBytes int64
+	MaxCacheKeys  int
+	// MaxStorageBytes caps what one plugin keeps through paca.storage_set.
+	// It does not cover the tables of the plugin's own schema.  0 means "no
+	// limit".
+	MaxStorageBytes int64
+	// LogLinesPerSecond caps the lines one plugin may write with paca.log.
+	// 0 means "no limit".
+	LogLinesPerSecond int
 }
 
 // DefaultResourceLimits returns conservative defaults for plugin execution.
@@ -72,6 +83,10 @@ func DefaultResourceLimits() ResourceLimits {
 		MaxMemoryPages:      1024,            // 64 MiB
 		MaxRequestBodyBytes: 1 * 1024 * 1024, // 1 MiB — keep in sync with plugin-sdk-go's mallocBuffer size
 		MaxInstances:        4,
+		MaxCacheBytes:       64 * 1024 * 1024,
+		MaxCacheKeys:        10_000,
+		MaxStorageBytes:     100 * 1024 * 1024,
+		LogLinesPerSecond:   100,
 	}
 }
 
@@ -984,11 +999,13 @@ func (r *Runtime) LoadedNames() []string {
 func (r *Runtime) registerHostModule(ctx context.Context, rt wazero.Runtime, p plugindom.Plugin) error {
 	builder := rt.NewHostModuleBuilder("paca")
 
+	logs := newPluginLogger(r.log, p.Name, r.limits.LogLinesPerSecond)
+
 	// --- DB host functions (PLUG-BE-04) ------------------------------------
-	r.registerDBFunctions(builder, p)
+	r.registerDBFunctions(builder, p, logs)
 
 	// --- Cache host functions (Valkey/Redis-backed, TTL) --------------------
-	r.registerCacheFunctions(builder, p)
+	r.registerCacheFunctions(builder, p, logs)
 
 	// --- Core read-only functions (PLUG-BE-05) -----------------------------
 	r.registerCoreFunctions(builder, p)
@@ -1000,7 +1017,7 @@ func (r *Runtime) registerHostModule(ctx context.Context, rt wazero.Runtime, p p
 	r.registerFetchFunction(builder, p)
 
 	// --- Event and utility functions (PLUG-BE-07) --------------------------
-	r.registerEventFunctions(builder, p)
+	r.registerEventFunctions(builder, p, logs)
 
 	// --- Workspace branding read-only function -------------------------------
 	r.registerSettingsFunction(builder, p)
@@ -1043,7 +1060,7 @@ type dbQueryResult struct {
 // existed; it never did (GHSA-g6mx-8g92-w9v5). Callers that need real
 // project scoping should use the fixed, host-written queries in
 // registerCoreFunctions instead of raw SQL.
-func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
+func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin, logs *pluginLogger) {
 	schema := schemaName(p.Name)
 
 	// paca.db_query(sqlPtr, sqlLen, paramsPtr, paramsLen, resultPtrPtr, resultLenPtr)
@@ -1194,11 +1211,14 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			key, _ := readString(m, stack[0], stack[1])
 			value, _ := readString(m, stack[2], stack[3])
-			_, err := r.services.DB.ExecContext(ctx,
-				`INSERT INTO `+schema+`.plugin_kv (key, value) VALUES ($1, $2)
-				 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, key, value)
+			stored, err := r.storageSet(ctx, schema, key, value)
 			if err != nil {
 				r.log.Error("paca.storage_set", "plugin", p.Name, "error", err)
+				stack[0] = 0
+				return
+			}
+			if !stored {
+				logs.write(ctx, slog.LevelWarn, "paca.storage_set refused: key, value or storage quota exceeded")
 				stack[0] = 0
 				return
 			}
@@ -1251,7 +1271,7 @@ func cacheKeyPrefix(pluginName string) string {
 // plugin's own Postgres schema with no expiry. Intended for recomputable
 // data (e.g. expensive query results) that can tolerate being briefly stale;
 // callers must treat a miss as "not cached" rather than "does not exist".
-func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
+func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin, logs *pluginLogger) {
 	prefix := cacheKeyPrefix(p.Name)
 
 	// paca.cache_get(keyPtr, keyLen, valuePtrPtr, valueLenPtr)
@@ -1287,7 +1307,8 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 		Export("cache_get")
 
 	// paca.cache_set(keyPtr, keyLen, valuePtr, valueLen, ttlSeconds i32) -> (ok i32)
-	// A ttlSeconds of 0 stores the value without expiry. A negative
+	// A ttlSeconds of 0, or above maxPluginCacheTTL, stores the value for
+	// maxPluginCacheTTL. A value over the plugin's quota is refused. A negative
 	// ttlSeconds is rejected (ok=0) rather than forwarded to Redis, which
 	// would otherwise reject it as an invalid expire time.
 	b.NewFunctionBuilder().
@@ -1301,8 +1322,28 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 			}
 
 			ttl := time.Duration(ttlSeconds) * time.Second
-			if err := r.services.Cache.Set(ctx, prefix+key, value, ttl); err != nil {
+			if ttl == 0 || ttl > maxPluginCacheTTL {
+				ttl = maxPluginCacheTTL
+			}
+			if len(key) > maxPluginKeyBytes || len(value) > maxPluginValueBytes {
+				if len(key) <= maxPluginKeyBytes {
+					// As with a refused quota, don't keep serving the older value.
+					if err := r.services.Cache.DeleteWithinQuota(ctx, prefix, key); err != nil {
+						r.log.Error("paca.cache_set", "plugin", p.Name, "error", err)
+					}
+				}
+				logs.write(ctx, slog.LevelWarn, "paca.cache_set refused: key or value too large")
+				stack[0] = 0
+				return
+			}
+			stored, err := r.services.Cache.SetWithinQuota(ctx, prefix, key, value, ttl, r.limits.MaxCacheKeys, r.limits.MaxCacheBytes)
+			if err != nil {
 				r.log.Error("paca.cache_set", "plugin", p.Name, "error", err)
+				stack[0] = 0
+				return
+			}
+			if !stored {
+				logs.write(ctx, slog.LevelWarn, "paca.cache_set refused: cache quota exceeded")
 				stack[0] = 0
 				return
 			}
@@ -1319,7 +1360,7 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 				stack[0] = 0
 				return
 			}
-			if err := r.services.Cache.Delete(ctx, prefix+key); err != nil {
+			if err := r.services.Cache.DeleteWithinQuota(ctx, prefix, key); err != nil {
 				r.log.Error("paca.cache_delete", "plugin", p.Name, "error", err)
 				stack[0] = 0
 				return
@@ -2498,7 +2539,7 @@ func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.
 // PLUG-BE-07: Event and utility functions
 // -------------------------------------------------------------------------
 
-func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
+func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin, logs *pluginLogger) {
 	// paca.event_emit(topicPtr, topicLen, payloadPtr, payloadLen) -> (ok i32)
 	// Refused (ok = 0) for a topic that is not the plugin's own, and for a
 	// payload naming another project than the request's — see hostscope.go.
@@ -2685,19 +2726,18 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 
 	// paca.log(level i32, msgPtr, msgLen)
 	b.NewFunctionBuilder().
-		WithGoModuleFunction(api.GoModuleFunc(func(_ context.Context, m api.Module, stack []uint64) {
-			level := int(stack[0])
-			msg, _ := readString(m, stack[1], stack[2])
-			switch level {
+		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
+			level := slog.LevelError
+			switch int(stack[0]) {
 			case 0:
-				r.log.Debug(msg, "plugin", p.Name)
+				level = slog.LevelDebug
 			case 1:
-				r.log.Info(msg, "plugin", p.Name)
+				level = slog.LevelInfo
 			case 2:
-				r.log.Warn(msg, "plugin", p.Name)
-			default:
-				r.log.Error(msg, "plugin", p.Name)
+				level = slog.LevelWarn
 			}
+			msg, _ := readString(m, stack[1], stack[2])
+			logs.write(ctx, level, msg)
 		}), []api.ValueType{api.ValueTypeI32, api.ValueTypeI64, api.ValueTypeI64}, nil).
 		Export("log")
 
@@ -3242,6 +3282,31 @@ func writeErrorResult(ctx context.Context, m api.Module, err error) []uint64 {
 // -------------------------------------------------------------------------
 // Helpers
 // -------------------------------------------------------------------------
+
+// storageSet upserts one plugin_kv row, reporting false when the key, the value
+// or the plugin's storage quota refuses it. The quota counts what the plugin's
+// other rows hold, so it is checked in the same statement as the write.
+func (r *Runtime) storageSet(ctx context.Context, schema, key, value string) (bool, error) {
+	if len(key) > maxPluginKeyBytes || len(value) > maxPluginValueBytes {
+		return false, nil
+	}
+	quota := r.limits.MaxStorageBytes
+	if quota <= 0 {
+		quota = math.MaxInt64
+	}
+	res, err := r.services.DB.ExecContext(ctx,
+		`INSERT INTO `+schema+`.plugin_kv (key, value)
+		 SELECT $1::text, $2::text
+		 WHERE (SELECT COALESCE(SUM(octet_length(key) + octet_length(value) + $3::bigint), 0)
+		        FROM `+schema+`.plugin_kv WHERE key <> $1::text) <= $4::bigint
+		 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+		key, value, storageRowOverhead, quota-int64(len(key)+len(value)+storageRowOverhead))
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
 
 // schemaName converts a reverse-DNS plugin name to a valid PostgreSQL schema
 // name by replacing dots with underscores and prepending "plugin_data_".

@@ -35,8 +35,11 @@ type RefreshTokenStore interface {
 	RecordFirstUse(ctx context.Context, jti string, ttl time.Duration) (*time.Time, error)
 	// RevokeFamily marks the entire token family as revoked.
 	RevokeFamily(ctx context.Context, familyID string, ttl time.Duration) error
-	// IsFamilyRevoked returns true when the family has been revoked.
-	IsFamilyRevoked(ctx context.Context, familyID string) (bool, error)
+	// RevokeUser revokes every session the user started up to now.
+	RevokeUser(ctx context.Context, userID string, ttl time.Duration) error
+	// IsFamilyRevoked returns true when the family has been revoked, on its
+	// own or with all the user's sessions.
+	IsFamilyRevoked(ctx context.Context, userID, familyID string) (bool, error)
 }
 
 // LoginGate vets a login whose password already checked out: IP allow-lists
@@ -284,7 +287,13 @@ func (s *Service) CompletePasskeyLogin(ctx context.Context, challenge string, re
 // The caller's address and User-Agent (domainauth.WithClientInfo) are recorded
 // with the session.
 func (s *Service) IssueSession(ctx context.Context, u *userdom.User, rememberMe bool) (*domainauth.TokenPair, error) {
-	familyID := uuid.NewString()
+	// UUIDv7: the id records when the session started, which is what
+	// RevokeAllSessions is compared against.
+	family, err := uuid.NewV7()
+	if err != nil {
+		return nil, fmt.Errorf("auth: new session id: %w", err)
+	}
+	familyID := family.String()
 	sub := u.ID.String()
 
 	refreshTTL := s.refreshTTL
@@ -372,7 +381,7 @@ func (s *Service) rotateRefreshToken(ctx context.Context, refreshToken, wantScop
 	}
 
 	// Fast path: reject immediately if the family was already invalidated.
-	revoked, err := s.refreshStore.IsFamilyRevoked(ctx, claims.FamilyID)
+	revoked, err := s.refreshStore.IsFamilyRevoked(ctx, claims.Subject, claims.FamilyID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -576,7 +585,7 @@ func (s *Service) ListSessions(ctx context.Context, userID uuid.UUID, currentID 
 	for _, sess := range list {
 		// Revoked sessions are deleted with their revocation; this only
 		// catches one whose delete failed.
-		if revoked, err := s.refreshStore.IsFamilyRevoked(ctx, sess.ID); err == nil && revoked {
+		if revoked, err := s.refreshStore.IsFamilyRevoked(ctx, userID.String(), sess.ID); err == nil && revoked {
 			continue
 		}
 		sess.Current = sess.ID == currentID
@@ -622,7 +631,7 @@ func (s *Service) RevokeOtherSessions(ctx context.Context, userID uuid.UUID, kee
 			continue
 		}
 		// An entry recreated by a refresh racing a revocation is already gone.
-		if revoked, err := s.refreshStore.IsFamilyRevoked(ctx, sess.ID); err == nil && revoked {
+		if revoked, err := s.refreshStore.IsFamilyRevoked(ctx, userID.String(), sess.ID); err == nil && revoked {
 			s.forgetSession(ctx, sess.ID)
 			continue
 		}
@@ -635,4 +644,25 @@ func (s *Service) RevokeOtherSessions(ctx context.Context, userID uuid.UUID, kee
 		n++
 	}
 	return n, errors.Join(errs...)
+}
+
+// RevokeAllSessions implements domainauth.SessionService. Unlike
+// RevokeOtherSessions it does not depend on the session registry.
+func (s *Service) RevokeAllSessions(ctx context.Context, userID uuid.UUID) error {
+	if err := s.refreshStore.RevokeUser(ctx, userID.String(), max(s.refreshTTL, s.refreshSessionTTL)); err != nil {
+		return fmt.Errorf("auth: revoke all sessions: %w", err)
+	}
+	if s.sessions == nil {
+		return nil
+	}
+	// Only tidies the listing: the sessions are revoked already.
+	list, err := s.sessions.ListByUser(ctx, userID)
+	if err != nil {
+		slog.Warn("listing revoked sessions failed", "error", err)
+		return nil
+	}
+	for _, sess := range list {
+		s.forgetSession(ctx, sess.ID)
+	}
+	return nil
 }
