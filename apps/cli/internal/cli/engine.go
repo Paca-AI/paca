@@ -450,6 +450,15 @@ func pages(o op, flag string) bool {
 	return slices.ContainsFunc(parseFlags(o.flags), func(s flagSpec) bool { return s.name == flag })
 }
 
+// totalOf is how many items a list has on all its pages, if the answer says.
+func totalOf(meta map[string]any) (float64, bool) {
+	if total, ok := meta["total"].(float64); ok {
+		return total, true
+	}
+	total, ok := meta["total_count"].(float64)
+	return total, ok
+}
+
 // more says how to read the rest of a list, in the command's own flags.
 func more(o op, data json.RawMessage) string {
 	items, meta, ok := listOf(data)
@@ -458,7 +467,7 @@ func more(o op, data json.RawMessage) string {
 	}
 	next, _ := meta["next_cursor"].(string)
 	previous, _ := meta["prev_cursor"].(string)
-	total, _ := meta["total"].(float64)
+	total, _ := totalOf(meta)
 	page, _ := meta["page"].(float64)
 	size, _ := meta["page_size"].(float64)
 	offset, _ := meta["offset"].(float64)
@@ -486,7 +495,7 @@ func (a *App) printAll(r *resolver, req client.Request, o op) error {
 	if req.Query.Get("page_size") == "" {
 		req.Query.Set("page_size", "100")
 	}
-	for page := 1; page <= maxPages; page++ {
+	for range maxPages {
 		res, err := r.c.Do(r.ctx, req)
 		if err != nil {
 			return err
@@ -507,9 +516,10 @@ func (a *App) printAll(r *resolver, req client.Request, o op) error {
 			continue
 		}
 		size, _ := strconv.Atoi(fmt.Sprint(meta["page_size"]))
-		total, hasTotal := meta["total"].(float64)
-		if _, paged := meta["page"]; paged && len(items) > 0 && (size == 0 || len(items) >= size) && (!hasTotal || len(all) < int(total)) {
-			req.Query.Set("page", strconv.Itoa(page+1))
+		total, hasTotal := totalOf(meta)
+		// The pages before the first one asked for count towards the total too.
+		if page, paged := meta["page"].(float64); paged && len(items) > 0 && (size == 0 || len(items) >= size) && (!hasTotal || max(len(all), int(page)*size) < int(total)) {
+			req.Query.Set("page", strconv.Itoa(int(page)+1))
 			continue
 		}
 		break
