@@ -341,6 +341,12 @@ api:
     # project's Jev base URL can point at. Empty blocks all private addresses.
     privateHosts: ""
 
+  sso:
+    # Comma-separated exact hostnames or IP addresses of SSO identity providers
+    # that are not on a public address (LAN, VPN or cluster network). Empty
+    # limits SSO to public addresses.
+    privateHosts: ""
+
 # ---------------------------------------------------------------------------
 # Web (React SPA served via Caddy)
 # ---------------------------------------------------------------------------

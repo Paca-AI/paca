@@ -15,6 +15,7 @@ type Config struct {
 	Security   SecurityConfig
 	Plugins    PluginsConfig
 	Jev        JevConfig
+	SSO        SSOConfig
 	Release    ReleaseConfig
 	Automation AutomationConfig
 	OAuth      OAuthConfig
@@ -300,6 +301,13 @@ type PluginLimitsConfig struct {
 	// MaxInstances caps the WASM instances per plugin that a manifest's
 	// backend.concurrency may request. 1 disables concurrent plugin calls.
 	MaxInstances int
+}
+
+// SSOConfig holds settings for SSO / OpenID Connect sign-in.
+type SSOConfig struct {
+	// PrivateHosts lists the hostnames or IP addresses of identity providers
+	// that are not on a public address (SSO_PRIVATE_HOSTS). Empty by default.
+	PrivateHosts []string
 }
 
 // JevConfig holds settings for the Jev decision-API client (platform/jev).

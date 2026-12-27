@@ -318,6 +318,19 @@ func New(cfg *config.Config) (*App, error) {
 	ssoService := ssosvc.New(pgRepo.NewSSORepository(db), redisRepo.NewSSOStateStore(redisClient, 10*time.Minute),
 		userRepo, userService, authService, log).WithEncryptor(encryptor).WithIPCheck(mfaService).
 		WithPasswordPolicy(mfaService)
+	ssoPrivateHosts, rejectedSSOHosts := ssosvc.NewPrivateHosts(cfg.SSO.PrivateHosts)
+	for _, entry := range rejectedSSOHosts {
+		log.Warn("SSO_PRIVATE_HOSTS: ignoring entry, only exact ASCII hostnames and IP addresses are accepted", "entry", entry)
+	}
+	if !ssoPrivateHosts.Empty() {
+		log.Warn("SSO may reach private network addresses for these hosts", "hosts", ssoPrivateHosts.Names())
+	}
+	ssoService.WithPrivateHosts(ssoPrivateHosts)
+	go func() {
+		warnCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		ssoService.WarnUnreachableProviders(warnCtx)
+	}()
 	// SSO-only mode: turning it on needs an enabled provider, and password
 	// set/reset/change is refused to the accounts it keeps off passwords.
 	mfaService.WithSSOProviders(ssoService)

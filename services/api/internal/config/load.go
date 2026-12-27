@@ -342,6 +342,9 @@ func Load() (*Config, error) {
 			// listed hostnames only — see JevConfig.PrivateHosts.
 			PrivateHosts: parseCommaList(env("JEV_PRIVATE_HOSTS", "")),
 		},
+		SSO: SSOConfig{
+			PrivateHosts: parseCommaList(env("SSO_PRIVATE_HOSTS", "")),
+		},
 		Release: ReleaseConfig{
 			Version:      env("PACA_VERSION", "dev"),
 			UpstreamRepo: env("RELEASE_UPSTREAM_REPO", "Paca-AI/paca"),

@@ -199,6 +199,8 @@ spec:
               value: {{ .Values.api.plugins.encryptionKeyAllowlist | quote }}
             - name: PLUGIN_SMTP_ALLOWED_PORTS
               value: {{ .Values.api.plugins.smtpAllowedPorts | quote }}
+            - name: SSO_PRIVATE_HOSTS
+              value: {{ .Values.api.sso.privateHosts | quote }}
             - name: JEV_PRIVATE_HOSTS
               value: {{ .Values.api.jev.privateHosts | quote }}
             {{- if .Values.agentRunner.enabled }}
