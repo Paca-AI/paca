@@ -381,6 +381,8 @@ func TestNoneInAFilterAsksForWhatHasNoSuchThing(t *testing.T) {
 		{"task list --assignees none," + agentUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
 		{"task list --sprint none", "/tasks", "sprint_id=null"},
 		{"task list --assignee none --assignees " + agentUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
+		{"task list --assignee " + agentUUID + " --assignees none", "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
+		{"task list --assignee " + agentUUID + " --assignees none," + projectUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID + "%2C" + projectUUID},
 		{"task list --sprints none", "/tasks", "sprint_id=null"},
 		{"task list --sprint none --sprints none", "/tasks", "sprint_id=null"},
 		{"task list --type none", "/tasks", "task_type_id=null"},
@@ -405,7 +407,6 @@ func TestNoneInAFilterAsksForWhatHasNoSuchThing(t *testing.T) {
 		{"task list --sprints none," + agentUUID, "/tasks"},
 		{"task list --sprint none --sprints " + agentUUID, "/tasks"},
 		{"task list --sprint " + agentUUID + " --sprints none", "/tasks"},
-		{"task list --assignee " + agentUUID + " --assignees none", "/tasks"},
 		{"conversation list --agent none", "/conversations"},
 		{"annotation list --environment none", "/annotations"},
 	} {

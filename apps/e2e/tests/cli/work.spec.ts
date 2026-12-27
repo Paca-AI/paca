@@ -136,6 +136,9 @@ test.describe("Working from the terminal", () => {
 			expect(await titles(...filter), filter.join(" ")).toEqual(["Beta"]);
 		}
 		expect(await titles("--assignees", `none,${USERNAME}`)).toEqual(both);
+		expect(
+			await titles("--assignee", USERNAME, "--assignees", "none"),
+		).toEqual(both);
 		// A filter that can't ask for "none" says so and lists nothing.
 		const refused = await cli.run(["task", "list", "--status", "none"]);
 		expect(refused.code, refused.stderr).toBe(1);

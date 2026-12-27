@@ -236,10 +236,6 @@ func (a *App) runOp(cmd *cobra.Command, o op, values *opValues, got []string) er
 			body[s.key] = v
 			continue
 		}
-		ids, _ := v.([]string)
-		if err := filterNone(query, s, saysNone(s, values), ids); err != nil {
-			return fmt.Errorf("--%s: %w", s.name, err)
-		}
 		switch list := v.(type) {
 		case []string:
 			if len(list) > 0 {
@@ -250,6 +246,10 @@ func (a *App) runOp(cmd *cobra.Command, o op, values *opValues, got []string) er
 		case nil:
 		default:
 			query.Set(s.key, fmt.Sprint(list))
+		}
+		ids, _ := v.([]string)
+		if err := filterNone(query, s, saysNone(s, values), ids); err != nil {
+			return fmt.Errorf("--%s: %w", s.name, err)
 		}
 	}
 	for _, kv := range values.fields {
@@ -316,6 +316,10 @@ func filterNone(query url.Values, s flagSpec, none bool, ids []string) error {
 	switch {
 	case none && !ok:
 		return errors.New(`"none" is not supported in this filter`)
+	case none && either && given != "" && given != "null":
+		// "none" takes the parameter that --assignee is in, so the member joins the list.
+		query.Set(s.key, strings.Join(append([]string{given}, ids...), ","))
+		query.Set(key, "null")
 	case none && given != "" && given != "null",
 		none && len(ids) > 0 && !either,
 		given == "null" && len(ids) > 0 && !either:
