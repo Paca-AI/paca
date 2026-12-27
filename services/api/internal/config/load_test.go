@@ -658,3 +658,36 @@ func TestLoad_PluginSMTPAllowedPorts(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_PluginQuotas(t *testing.T) {
+	setLoadDefaults(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	got := cfg.Plugins.Limits
+	if got.MaxCacheBytes != 64<<20 || got.MaxCacheKeys != 10_000 || got.MaxStorageBytes != 100<<20 || got.LogLinesPerSecond != 100 {
+		t.Fatalf("unexpected default plugin quotas: %+v", got)
+	}
+
+	t.Setenv("PLUGINS_CACHE_MAX_BYTES", "1000")
+	t.Setenv("PLUGINS_CACHE_MAX_KEYS", "5")
+	t.Setenv("PLUGINS_STORAGE_MAX_BYTES", "0")
+	t.Setenv("PLUGINS_LOG_MAX_LINES_PER_SECOND", "7")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	got = cfg.Plugins.Limits
+	if got.MaxCacheBytes != 1000 || got.MaxCacheKeys != 5 || got.MaxStorageBytes != 0 || got.LogLinesPerSecond != 7 {
+		t.Fatalf("unexpected plugin quotas: %+v", got)
+	}
+
+	for _, bad := range []string{"-1", "lots"} {
+		t.Setenv("PLUGINS_CACHE_MAX_BYTES", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("expected an error for PLUGINS_CACHE_MAX_BYTES=%q", bad)
+		}
+	}
+}

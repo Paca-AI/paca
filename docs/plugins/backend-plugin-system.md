@@ -394,6 +394,12 @@ Limits are configurable via environment variables (see `services/api/.env.exampl
 | `PLUGINS_MAX_MEMORY_PAGES` | `1024` (64 MiB) | Max WASM linear-memory pages per module instance |
 | `PLUGINS_MAX_REQUEST_BODY_BYTES` | `1048576` (1 MiB) | Max inbound HTTP request body / event payload size |
 | `PLUGINS_MAX_INSTANCES` | `4` | Max WASM instances per plugin, capping `backend.concurrency`; `1` turns concurrent plugin calls off |
+| `PLUGINS_CACHE_MAX_BYTES` | `67108864` (64 MiB) | Max bytes of keys and values one plugin holds in the cache; `0` removes the limit |
+| `PLUGINS_CACHE_MAX_KEYS` | `10000` | Max entries one plugin holds in the cache; `0` removes the limit |
+| `PLUGINS_STORAGE_MAX_BYTES` | `104857600` (100 MiB) | Max bytes one plugin keeps in key-value storage; `0` removes the limit |
+| `PLUGINS_LOG_MAX_LINES_PER_SECOND` | `100` | Max log lines per plugin per second, with a burst of ten seconds' worth; `0` removes the limit |
+
+Some bounds are fixed: a cache or storage key is at most 1 KiB and a value at most 1 MiB; a cache entry lives at most 30 days (also when the plugin asks for no expiry); a log line is cut at 8 KiB. A `cache_set` or `storage_set` over a limit returns `0`, and a refused `cache_set` also drops the key's older value. The storage quota covers `storage_set` only, not the tables a plugin creates in its own schema.
 
 ### Concurrent calls (`backend.concurrency`)
 

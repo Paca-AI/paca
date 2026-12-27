@@ -162,6 +162,20 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config: PLUGINS_MAX_INSTANCES: must be a positive integer")
 	}
 
+	var pluginQuotas [4]int64
+	for i, q := range []struct{ name, def string }{
+		{"PLUGINS_CACHE_MAX_BYTES", "67108864"},
+		{"PLUGINS_CACHE_MAX_KEYS", "10000"},
+		{"PLUGINS_STORAGE_MAX_BYTES", "104857600"},
+		{"PLUGINS_LOG_MAX_LINES_PER_SECOND", "100"},
+	} {
+		n, err := parseInt64(env(q.name, q.def))
+		if err != nil || n < 0 {
+			return nil, fmt.Errorf("config: %s: must be 0 (no limit) or a positive integer", q.name)
+		}
+		pluginQuotas[i] = n
+	}
+
 	adminUser, err := requireEnv("ADMIN_USERNAME")
 	if err != nil {
 		errs = append(errs, err)
@@ -335,6 +349,10 @@ func Load() (*Config, error) {
 				MaxMemoryPages:      pluginMaxMemoryPages,
 				MaxRequestBodyBytes: pluginMaxRequestBodyBytes,
 				MaxInstances:        pluginMaxInstances,
+				MaxCacheBytes:       pluginQuotas[0],
+				MaxCacheKeys:        int(pluginQuotas[1]),
+				MaxStorageBytes:     pluginQuotas[2],
+				LogLinesPerSecond:   int(pluginQuotas[3]),
 			},
 		},
 		Jev: JevConfig{

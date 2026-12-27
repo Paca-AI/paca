@@ -201,6 +201,14 @@ spec:
               value: {{ .Values.api.plugins.smtpAllowedPorts | quote }}
             - name: SSO_PRIVATE_HOSTS
               value: {{ .Values.api.sso.privateHosts | quote }}
+            - name: PLUGINS_CACHE_MAX_BYTES
+              value: {{ .Values.api.plugins.cacheMaxBytes | quote }}
+            - name: PLUGINS_CACHE_MAX_KEYS
+              value: {{ .Values.api.plugins.cacheMaxKeys | quote }}
+            - name: PLUGINS_STORAGE_MAX_BYTES
+              value: {{ .Values.api.plugins.storageMaxBytes | quote }}
+            - name: PLUGINS_LOG_MAX_LINES_PER_SECOND
+              value: {{ .Values.api.plugins.logMaxLinesPerSecond | quote }}
             - name: JEV_PRIVATE_HOSTS
               value: {{ .Values.api.jev.privateHosts | quote }}
             {{- if .Values.agentRunner.enabled }}
