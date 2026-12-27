@@ -16,6 +16,11 @@ spec:
       labels:
         {{- include "paca.componentLabels" (dict "root" . "component" "web") | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- include "paca.podSecurityContext" (dict "uid" 10001 "gid" 10001) | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -24,6 +29,10 @@ spec:
         - name: web
           image: "{{ .Values.web.image.repository }}:{{ .Values.web.image.tag }}"
           imagePullPolicy: {{ .Values.web.image.pullPolicy }}
+          {{- if include "paca.podSecurity" . }}
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict "add" (list "NET_BIND_SERVICE")) | nindent 12 }}
+          {{- end }}
           ports:
             - containerPort: 3000
               name: http
@@ -39,4 +48,15 @@ spec:
             periodSeconds: 20
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
+          # Caddy's state directories, root-owned in older images.
+          volumeMounts:
+            - name: caddy-data
+              mountPath: /data
+            - name: caddy-config
+              mountPath: /config
+      volumes:
+        - name: caddy-data
+          emptyDir: {}
+        - name: caddy-config
+          emptyDir: {}
 {{- end }}

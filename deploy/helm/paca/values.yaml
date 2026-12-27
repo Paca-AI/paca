@@ -23,6 +23,13 @@ gitWebhookPublicUrl: ""
 
 imagePullSecrets: []
 
+# Pod hardening: non-root users, no privilege escalation, dropped capabilities
+# and the RuntimeDefault seccomp profile. Turn it off only if a cluster or a
+# replacement image cannot run that way (see deploy/helm/README.md, "Pod
+# security").
+podSecurity:
+  enabled: true
+
 # ---------------------------------------------------------------------------
 # Secrets
 # ---------------------------------------------------------------------------
@@ -149,6 +156,14 @@ rustfs:
     distributed:
       enabled: false
   replicaCount: 1
+  # RustFS does not call the Kubernetes API.
+  serviceAccount:
+    automount: false
+  # Merged into the subchart's own user ids. Changing the pod also recreates it
+  # on upgrade, which drops the token an older release mounted.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
   image:
     rustfs:
       repository: rustfs/rustfs

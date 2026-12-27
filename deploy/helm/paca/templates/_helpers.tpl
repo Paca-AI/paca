@@ -52,6 +52,37 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{/*
+Pod hardening is on unless podSecurity.enabled is the boolean false. A release
+upgraded with --reuse-values has no podSecurity key and gets it too.
+*/}}
+{{- define "paca.podSecurity" -}}
+{{- if not (eq ((.Values.podSecurity | default dict).enabled | toString) "false") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/* Pod securityContext: (dict "uid" N "gid" N) runs non-root, (dict) keeps the image's user. */}}
+{{- define "paca.podSecurityContext" -}}
+{{- if .uid -}}
+runAsNonRoot: true
+runAsUser: {{ .uid }}
+runAsGroup: {{ .gid }}
+{{ end -}}
+seccompProfile:
+  type: RuntimeDefault
+{{- end -}}
+
+{{/* Container securityContext: every capability dropped except those in "add". */}}
+{{- define "paca.containerSecurityContext" -}}
+allowPrivilegeEscalation: false
+capabilities:
+  drop: ["ALL"]
+  {{- with .add }}
+  add: {{ toJson . }}
+  {{- end }}
+{{- end -}}
+
+{{/*
 Secret name every component's env reads from — either the chart's own
 generated Secret, or Values.secrets.existingSecret when the caller manages
 one themselves (see values.yaml's own doc comment on that field).
@@ -223,6 +254,22 @@ counts, so a null/unset value keeps automatic HTTPS.
 {{- else -}}
 :80
 {{- end -}}
+{{- end -}}
+
+{{/* The api's mounts of the plugins volume, shared with its init container. */}}
+{{- define "paca.apiPluginMounts" -}}
+- name: plugins
+  mountPath: /plugins
+  subPath: backend
+- name: plugins
+  mountPath: /plugins-frontend
+  subPath: frontend
+- name: plugins
+  mountPath: /plugins-mcp
+  subPath: mcp
+- name: plugins
+  mountPath: /plugins-skills
+  subPath: skills
 {{- end -}}
 
 {{/*
