@@ -44,6 +44,9 @@ var (
 // viewContext names the views meant: the server assumes a sprint's, which
 // needs the sprint, so without one this is the backlog.
 func viewContext(q url.Values) {
+	if q.Get("sprint_id") == "null" {
+		q.Del("sprint_id")
+	}
 	switch {
 	case q.Get("context") != "":
 	case q.Get("sprint_id") != "":

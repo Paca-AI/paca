@@ -129,6 +129,17 @@ test.describe("Working from the terminal", () => {
 		]) {
 			expect(await titles(...filter), filter.join(" ")).toEqual(onlyAlpha);
 		}
+		for (const filter of [
+			["--sprint", "none"],
+			["--assignee", "none"],
+		]) {
+			expect(await titles(...filter), filter.join(" ")).toEqual(["Beta"]);
+		}
+		expect(await titles("--assignees", `none,${USERNAME}`)).toEqual(both);
+		// A filter that can't ask for "none" says so and lists nothing.
+		const refused = await cli.run(["task", "list", "--status", "none"]);
+		expect(refused.code, refused.stderr).toBe(1);
+		expect(refused.stderr).toContain('"none"');
 		expect(await titles("--status", "Todo,Done")).toEqual(both);
 		expect(await cli.json("task", "count", "--status", "Done")).toEqual({
 			total_count: 1,

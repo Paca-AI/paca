@@ -7,6 +7,7 @@ Feature: Working from the terminal
   Scenario: A project is planned and filtered by name
     When a sprint and tasks are created with names for status, type and assignee
     Then each list filter leaves out what does not match it
+    And "none" finds the tasks without a sprint or an assignee
     And a task is shown and changed by its number
     And the web app shows the task, its status and its comment
 
