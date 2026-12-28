@@ -520,8 +520,15 @@ func (r *FileRepository) Restore(ctx context.Context, n *filedom.Node) error {
 			return err
 		}
 		if !n.IsFolder() {
-			_, err := tx.ExecContext(ctx, `UPDATE files SET deleted_at = NULL, deleted_by = NULL, updated_at = NOW() WHERE id = $1`, n.ID)
-			return err
+			res, err := tx.ExecContext(ctx, `UPDATE files SET deleted_at = NULL, deleted_by = NULL, updated_at = NOW() WHERE id = $1 AND deleted_at IS NOT NULL`, n.ID)
+			if err != nil {
+				return err
+			}
+			// Another request restored it since n was read.
+			if c, _ := res.RowsAffected(); c == 0 {
+				return filedom.ErrNodeNotTrashed
+			}
+			return nil
 		}
 		const sub = `WITH RECURSIVE sub AS (
 			SELECT id FROM file_folders WHERE id = $1
@@ -726,6 +733,32 @@ func (r *FileRepository) FileNodeArea(ctx context.Context, id uuid.UUID) (area s
 	return row.Area, row.Doc, nil
 }
 
+// fileFoldersUpCTE defines up, the folder that holds project file $2 and every
+// folder above it, with the task each one belongs to.
+const fileFoldersUpCTE = `
+		WITH RECURSIVE up AS (
+			SELECT d.parent_id, d.task_id FROM files f JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $2
+			UNION ALL
+			SELECT d.parent_id, d.task_id FROM file_folders d JOIN up ON d.id = up.parent_id
+		)`
+
+// AttachedTask returns the live task whose folder holds the file. It is not
+// limited to the tasks the caller may see: it says where an event belongs, not
+// what to show.
+func (r *FileRepository) AttachedTask(ctx context.Context, projectID, fileID uuid.UUID) (*uuid.UUID, error) {
+	var id uuid.UUID
+	err := r.db.GetContext(ctx, &id, fileFoldersUpCTE+`
+		SELECT t.id FROM up JOIN tasks t ON t.id = up.task_id
+		 WHERE t.project_id = $1 AND t.deleted_at IS NULL LIMIT 1`, projectID, fileID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("file repo: attached task: %w", err)
+	}
+	return &id, nil
+}
+
 // fileRelationsTaskQuery builds the scoped SQL query for the task a project
 // file is attached to: the owner of the task folder it is in. When skip is true,
 // the caller's task scope denies every task and the query must not be executed.
@@ -742,12 +775,7 @@ func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (q
 		scope = " AND (" + scope + ")"
 	}
 	// Table name "tasks" (unaliased) matches taskScopeColumns.
-	query = `
-		WITH RECURSIVE up AS (
-			SELECT d.parent_id, d.task_id FROM files f JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $2
-			UNION ALL
-			SELECT d.parent_id, d.task_id FROM file_folders d JOIN up ON d.id = up.parent_id
-		)
+	query = fileFoldersUpCTE + `
 		SELECT tasks.id, tasks.task_number, COALESCE(p.task_id_prefix, '') AS task_id_prefix, tasks.title
 		  FROM tasks
 		  JOIN projects p ON p.id = tasks.project_id

@@ -308,7 +308,7 @@ func (h *AttachmentHandler) recordActivity(r *http.Request, projectID, taskID uu
 	}
 	var content json.RawMessage
 	if a.File != nil {
-		content, _ = json.Marshal(map[string]any{"file_name": a.File.FileName, "file_size": a.File.FileSize})
+		content = taskdom.AttachmentContent(a.File.FileName, a.File.FileSize)
 	}
 	_ = h.activity.RecordActivity(r.Context(), taskdom.RecordActivityInput{
 		TaskID:       taskID,

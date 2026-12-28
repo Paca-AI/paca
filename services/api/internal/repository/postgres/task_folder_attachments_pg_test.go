@@ -296,3 +296,58 @@ func TestFileRepository_RelationsFollowTheTaskFolder(t *testing.T) {
 		t.Fatalf("relations outside the folder = %+v, %v; want no task", rel, err)
 	}
 }
+
+// AttachedTask is the live task whose folder holds the file, and Restore brings
+// a file back once: both decide what the task's activity log says.
+func TestFileRepository_AttachedTask(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	fx := newIAMFx(t, db)
+	repo := NewFileRepository(db)
+	project, elsewhere := fx.project(), fx.project()
+	task := uuid.New()
+	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,1,'a')`, task, project)
+	file := addUploadedFile(t, db, "tasks/"+task.String()+"/x/a.txt", "a.txt", "text/plain")
+	folder, _ := taskFolderOf(t, db, task)
+	sub, plain := uuid.New(), uuid.New()
+	pgExec(t, db, `INSERT INTO file_folders (id, project_id, parent_id, name) VALUES ($1,$2,$3,'Designs'), ($4,$2,NULL,'Plain')`, sub, project, folder, plain)
+
+	check := func(what string, inProject uuid.UUID, want *uuid.UUID) {
+		t.Helper()
+		got, err := repo.AttachedTask(t.Context(), inProject, file)
+		if err != nil || (got == nil) != (want == nil) || (got != nil && *got != *want) {
+			t.Fatalf("%s: task = %v, %v; want %v", what, got, err, want)
+		}
+	}
+	check("in the task's folder", project, &task)
+	check("asked for another project", elsewhere, nil)
+	pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, file, sub)
+	check("in a subfolder", project, &task)
+	pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, file, plain)
+	check("in an ordinary folder", project, nil)
+	pgExec(t, db, `UPDATE files SET folder_id = NULL WHERE id = $1`, file)
+	check("in no folder", project, nil)
+	pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, file, folder)
+	pgExec(t, db, `UPDATE tasks SET deleted_at = NOW() WHERE id = $1`, task)
+	check("the task is deleted", project, nil)
+}
+
+func TestFileRepository_RestoringAFileTwiceFails(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	fx := newIAMFx(t, db)
+	repo := NewFileRepository(db)
+	project := fx.project()
+	file := addUploadedFile(t, db, "files/"+project.String()+"/x/a.txt", "a.txt", "text/plain")
+	pgExec(t, db, `UPDATE files SET deleted_at = NOW() WHERE id = $1`, file)
+	trashed, err := repo.GetNode(t.Context(), file, uuid.Nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := repo.Restore(t.Context(), trashed); err != nil {
+		t.Fatal(err)
+	}
+	// The second request read the file while it was still in the trash.
+	if err := repo.Restore(t.Context(), trashed); !errors.Is(err, filedom.ErrNodeNotTrashed) {
+		t.Fatalf("second restore = %v, want ErrNodeNotTrashed", err)
+	}
+}

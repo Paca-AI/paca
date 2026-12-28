@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -300,6 +301,57 @@ func TestE2EAttachmentManagement_CRUD(t *testing.T) {
 			t.Fatalf("expected 0 attachments after delete, got %d", len(items))
 		}
 	})
+}
+
+// TestE2EAttachmentManagement_FilesAreaActivity deletes and restores a task's
+// files through the project's Files area, and expects the task's activity log to
+// say so with the person who did it.
+func TestE2EAttachmentManagement_FilesAreaActivity(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	if env.attachmentSvc == nil {
+		t.Skip("attachment service not available (RustFS container did not start)")
+	}
+	seedAttachmentUser(t, env, "attach-files-user", "attachpass1!")
+	client, token := attachmentUserLogin(t, env, "attach-files-user", "attachpass1!")
+	projID := createProjectForTasksViaAPI(t, env, client, token)
+	taskID := createTaskForAttachmentsViaAPI(t, env, client, token, projID)
+	deleted := attachFileViaAPI(t, env, client, token, projID, taskID, "deleted.txt", "one")
+	restored := attachFileViaAPI(t, env, client, token, projID, taskID, "restored.txt", "two")
+
+	// An attachment is a file, so it has the same id in the Files area.
+	send := func(method, path string, want int) {
+		t.Helper()
+		req := mustRequest(env.ctx, t, method, env.base+"/api/v1/projects/"+projID+path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp := mustDo(t, client, req)
+		defer func() { _ = resp.Body.Close() }()
+		assertStatus(t, resp, want)
+	}
+	send(http.MethodDelete, "/files/nodes/"+deleted, http.StatusNoContent)
+	send(http.MethodDelete, "/tasks/"+taskID+"/attachments/"+restored, http.StatusNoContent)
+	send(http.MethodPost, "/files/nodes/"+restored+"/restore", http.StatusOK)
+
+	var got []string
+	waitFor(t, 20*time.Second, "the attachment entries", func() bool {
+		got = nil
+		err := env.db.SelectContext(env.ctx, &got, `
+			SELECT a.activity_type || ' ' || (a.content->>'file_name') || ' ' || (m.id IS NOT NULL)
+			  FROM activities a LEFT JOIN project_members m ON m.id = a.actor_id
+			 WHERE a.entity_id = $1 AND a.activity_type LIKE 'task.attachment.%'
+			 ORDER BY a.created_at, a.id`, taskID)
+		return err == nil && len(got) >= 5
+	})
+	want := []string{
+		"task.attachment.added deleted.txt true",
+		"task.attachment.added restored.txt true",
+		"task.attachment.removed deleted.txt true",
+		"task.attachment.removed restored.txt true",
+		"task.attachment.added restored.txt true",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("activity log (entry, file, has an author) = %q, want %q", got, want)
+	}
 }
 
 func TestE2EAttachmentManagement_Unauthenticated(t *testing.T) {
