@@ -11,13 +11,16 @@ import {
 import {
 	API_URL,
 	BASE_URL,
+	cleanupGlobalAgentsByPrefix,
 	cleanupProjectsByPrefix,
 	cleanupUsersByPrefix,
+	createGlobalAgent,
 	createProject,
 	createProjectAgent,
 	createUserWithProjectPermissions,
 	handleFor,
 	newRunId,
+	projectRoleIdByName,
 	RESTRICTED_PASSWORD,
 	signIn,
 } from "../helpers/e2e-api";
@@ -708,6 +711,83 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 		await expect(
 			page.getByRole("button", { name: "Generate token" }),
 		).toBeDisabled();
+	});
+});
+
+// ===========================================================================
+// Rule: A global agent invited into the project
+// ===========================================================================
+
+test.describe("A global agent's page inside a project", () => {
+	const cleanupAll = async (request: APIRequestContext) => {
+		await cleanup(request);
+		await cleanupGlobalAgentsByPrefix(request, PROJECT_PREFIX);
+	};
+
+	test.beforeEach(async ({ request, context }) => {
+		await cleanupAll(request);
+		await context.clearCookies();
+	});
+
+	test.afterEach(async ({ request }) => {
+		await cleanupAll(request);
+	});
+
+	test("A project role edits the project's own agent but not a global one", async ({
+		page,
+		request,
+		playwright,
+	}) => {
+		const projectId = await createProject(
+			request,
+			`${PROJECT_PREFIX}GLOBAL_PROJECT_${RUN_ID}`,
+		);
+		const own = await createProjectAgent(
+			request,
+			projectId,
+			`${PROJECT_PREFIX}OWN_BOT_${RUN_ID}`,
+		);
+		const global = await createGlobalAgent(
+			request,
+			`${PROJECT_PREFIX}GLOBAL_BOT_${RUN_ID}`,
+		);
+		const invited = await request.post(
+			`${API_URL}/projects/${projectId}/members`,
+			{
+				data: {
+					agent_id: global.id,
+					role_ids: [await projectRoleIdByName(request, projectId, "Viewer")],
+				},
+			},
+		);
+		expect(invited.status(), await invited.text()).toBe(201);
+		const username = `${PROJECT_PREFIX}WRITER_${RUN_ID}`;
+		await createUserWithProjectPermissions(request, playwright, {
+			projectId,
+			username,
+			roleName: `${PROJECT_PREFIX}WRITE_${RUN_ID}`,
+			permissions: { "agents:read": true, "agents:write": true },
+		});
+		const description = page.getByPlaceholder("What is this agent for?");
+		const openServers = () =>
+			page.getByRole("tab", { name: "MCP Servers" }).click();
+		const addServer = page.getByRole("button", { name: "Add server" });
+		const noServers = page.getByText("No MCP servers");
+
+		await signIn(page, username, RESTRICTED_PASSWORD);
+		await page.goto(`${agentsUrl(projectId)}/${own.id}`);
+		await expect(description).toBeEnabled();
+		await openServers();
+		await expect(addServer).toBeVisible();
+
+		await page.goto(`${agentsUrl(projectId)}/${global.id}`);
+		// Everything is read-only until the permissions load. Export needs the
+		// project's agents:read, so it shows that the project's have loaded.
+		await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
+		await expect(description).toBeDisabled();
+		await openServers();
+		await expect(noServers).toBeVisible();
+		await expect(addServer).toBeHidden();
 	});
 });
 

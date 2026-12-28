@@ -244,6 +244,18 @@ Feature: AI agent management
       Then the "Generate token" button should be disabled
 
   @authenticated
+  Rule: A global agent invited into the project
+
+    Scenario: A project role edits the project's own agent but not a global one
+      Given a project with an agent of its own and an invited global agent
+      And the user has the "agents:write" permission in the project but not in the workspace
+      When the user opens the detail page of the project's own agent
+      Then the agent's settings can be edited
+      When the user opens the detail page of the global agent
+      Then the agent's settings are read-only
+      And adding an MCP server is not offered
+
+  @authenticated
   Rule: Deleting a project agent
 
     Background:
