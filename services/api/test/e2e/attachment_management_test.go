@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/Paca-AI/api/internal/events"
 )
 
 // ---------------------------------------------------------------------------
@@ -332,25 +335,46 @@ func TestE2EAttachmentManagement_FilesAreaActivity(t *testing.T) {
 	send(http.MethodDelete, "/tasks/"+taskID+"/attachments/"+restored, http.StatusNoContent)
 	send(http.MethodPost, "/files/nodes/"+restored+"/restore", http.StatusOK)
 
+	user, err := env.userRepo.FindByUsername(env.ctx, "attach-files-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := env.redisClient.XRange(env.ctx, events.StreamActivities, "-", "+").Result()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got []string
-	waitFor(t, 20*time.Second, "the attachment entries", func() bool {
-		got = nil
-		err := env.db.SelectContext(env.ctx, &got, `
-			SELECT a.activity_type || ' ' || (a.content->>'file_name') || ' ' || (m.id IS NOT NULL)
-			  FROM activities a LEFT JOIN project_members m ON m.id = a.actor_id
-			 WHERE a.entity_id = $1 AND a.activity_type LIKE 'task.attachment.%'
-			 ORDER BY a.created_at, a.id`, taskID)
-		return err == nil && len(got) >= 5
-	})
+	for _, entry := range entries {
+		topic := fmt.Sprint(entry.Values["type"])
+		if entry.Values["entity_id"] != taskID || !strings.HasPrefix(topic, "task.attachment.") {
+			continue
+		}
+		var payload struct {
+			Content string `json:"content"`
+		}
+		var content struct {
+			FileName string `json:"file_name"`
+		}
+		if err := json.Unmarshal([]byte(fmt.Sprint(entry.Values["payload"])), &payload); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(payload.Content), &content); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, topic+" "+content.FileName)
+		if entry.Values["actor_id"] != user.ID.String() {
+			t.Errorf("%s: actor = %v, want the account %s", topic, entry.Values["actor_id"], user.ID)
+		}
+	}
 	want := []string{
-		"task.attachment.added deleted.txt true",
-		"task.attachment.added restored.txt true",
-		"task.attachment.removed deleted.txt true",
-		"task.attachment.removed restored.txt true",
-		"task.attachment.added restored.txt true",
+		"task.attachment.added deleted.txt",
+		"task.attachment.added restored.txt",
+		"task.attachment.removed deleted.txt",
+		"task.attachment.removed restored.txt",
+		"task.attachment.added restored.txt",
 	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("activity log (entry, file, has an author) = %q, want %q", got, want)
+		t.Fatalf("activity = %q, want %q", got, want)
 	}
 }
 
