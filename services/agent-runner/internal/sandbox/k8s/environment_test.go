@@ -940,3 +940,28 @@ func TestPacaInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
 		}
 	}
 }
+
+// TestInfraEnvKeysFor_TrustedRouterHeadersFollowAgent: TrustedRouter shares
+// GOOSE_PROVIDER=openai with other gateways, so its app title is refreshed
+// when either side has it, and a user's own headers are never touched.
+func TestInfraEnvKeysFor_TrustedRouterHeadersFollowAgent(t *testing.T) {
+	const key = "OPENAI_CUSTOM_HEADERS"
+	cases := []struct {
+		name, attaching, existing string
+		want                      bool
+	}{
+		{"switch to TrustedRouter", sandbox.TrustedRouterHeaders, "", true},
+		{"switch away from TrustedRouter", "", sandbox.TrustedRouterHeaders, true},
+		{"user's own headers", "", "X-Team=a", false},
+	}
+	for _, c := range cases {
+		cfg := sandbox.EnvironmentConfig{Env: map[string]string{"GOOSE_PROVIDER": "openai", key: c.attaching}}
+		got := false
+		for _, k := range infraEnvKeysFor(cfg, map[string]string{"GOOSE_PROVIDER": "openai", key: c.existing}) {
+			got = got || k == key
+		}
+		if got != c.want {
+			t.Errorf("%s: %s refreshed = %v, want %v", c.name, key, got, c.want)
+		}
+	}
+}
