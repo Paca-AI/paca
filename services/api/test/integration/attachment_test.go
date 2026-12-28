@@ -295,7 +295,7 @@ func buildAttachmentTestRouter(attachRepo *fakeAttachmentRepo, store *fakeStorag
 		Task:         handler.NewTaskHandler(taskService, viewService, active),
 		Sprint:       handler.NewSprintHandler(sprintService, viewService),
 		View:         handler.NewViewHandler(viewService),
-		Attachment:   handler.NewAttachmentHandler(attachmentService),
+		Attachment:   handler.NewAttachmentHandler(attachmentService, active),
 		Log:          log,
 	})
 }

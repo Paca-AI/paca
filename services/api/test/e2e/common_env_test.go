@@ -399,7 +399,7 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 			WithDocChanges(docsvc.NewChangesService(docRepo)),
 		Environment: handler.NewEnvironmentHandler(environmentService, ""),
 		View:        handler.NewViewHandler(viewService),
-		Attachment:  handler.NewAttachmentHandler(attachmentService),
+		Attachment:  handler.NewAttachmentHandler(attachmentService, activityService),
 		DocFile:     handler.NewDocFileHandler(attachmentService),
 		File:        fileHandler,
 		FileAreas:   fileRepo,
