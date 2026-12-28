@@ -35,10 +35,16 @@ func (r *repeated) Read(p []byte) (int, error) {
 func TestSSEReader_RejectsOversizedEvents(t *testing.T) {
 	endless := 4 * maxMessageBytes
 	for name, stream := range map[string]io.Reader{
-		"one line":         io.MultiReader(strings.NewReader("data: "), &repeated{pattern: "x", n: endless}),
-		"many data lines":  &repeated{pattern: "data: xxxxxxxx\n", n: endless},
-		"empty data lines": &repeated{pattern: "data:\n", n: 2 * endless},
-		"comment line":     io.MultiReader(strings.NewReader(":"), &repeated{pattern: "x", n: endless}),
+		"one line":        io.MultiReader(strings.NewReader("data: "), &repeated{pattern: "x", n: endless}),
+		"many data lines": &repeated{pattern: "data: xxxxxxxx\n", n: endless},
+		// Starts just under the limit: reaching it one empty line at a time takes
+		// 16 million lines, most of a minute under the race detector.
+		"empty data lines": io.MultiReader(
+			strings.NewReader("data: "),
+			&repeated{pattern: "x", n: maxMessageBytes - 1024},
+			&repeated{pattern: "\ndata:", n: endless},
+		),
+		"comment line": io.MultiReader(strings.NewReader(":"), &repeated{pattern: "x", n: endless}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, err := newSSEReader(stream).Next()
