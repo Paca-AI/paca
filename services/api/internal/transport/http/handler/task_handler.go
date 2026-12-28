@@ -1450,7 +1450,9 @@ func (h *TaskHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 
 	// Record creation activity (best-effort).
 	if actorID, ok := middleware.ActorIDFromContext(r.Context()); ok {
-		content, _ := json.Marshal(map[string]any{"title": t.Title})
+		// assignment_mode: TaskAutoAssignConsumer starts a picked agent for the
+		// creator only when it was them who chose "auto".
+		content, _ := json.Marshal(map[string]any{"title": t.Title, "assignment_mode": t.AssignmentMode})
 		_ = h.activitySvc.RecordActivity(r.Context(), taskdom.RecordActivityInput{
 			TaskID:       t.ID,
 			ProjectID:    projectID,
