@@ -591,7 +591,11 @@ func purgeTx(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) ([]filedom.Stora
 			return nil, err
 		}
 	} else if n.Kind != filedom.KindDoc {
-		if err := tx.SelectContext(ctx, &files, `SELECT id, bucket, storage_key FROM files WHERE id = $1`, n.ID); err != nil {
+		// Only while it is still live or trashed, as when n was read: another
+		// request may have deleted, trashed or restored it since.
+		if err := tx.SelectContext(ctx, &files, `
+			SELECT id, bucket, storage_key FROM files
+			 WHERE id = $1 AND (deleted_at IS NOT NULL) = $2 FOR UPDATE`, n.ID, n.DeletedAt != nil); err != nil {
 			return nil, err
 		}
 	}
@@ -660,9 +664,10 @@ func (r *FileRepository) PurgeTrashedBefore(ctx context.Context, t time.Time, li
 		Kind      string     `db:"kind"`
 		ProjectID *uuid.UUID `db:"project_id"`
 		Area      string     `db:"area"`
+		DeletedAt *time.Time `db:"deleted_at"`
 	}
 	if err := r.db.SelectContext(ctx, &roots, `
-		SELECT n.id, n.kind, n.project_id, n.area FROM file_items n LEFT JOIN file_folders pn ON pn.id = n.parent_id
+		SELECT n.id, n.kind, n.project_id, n.area, n.deleted_at FROM file_items n LEFT JOIN file_folders pn ON pn.id = n.parent_id
 		WHERE n.deleted_at IS NOT NULL AND n.deleted_at < $1
 		  AND (n.parent_id IS NULL OR pn.deleted_at IS DISTINCT FROM n.deleted_at)
 		ORDER BY n.deleted_at LIMIT $2`, t, limit); err != nil {
@@ -672,7 +677,7 @@ func (r *FileRepository) PurgeTrashedBefore(ctx context.Context, t time.Time, li
 	var all []filedom.StorageObject
 	var errs []error
 	for _, root := range roots {
-		objs, err := r.PurgeSubtree(ctx, &filedom.Node{ID: root.ID, Kind: filedom.Kind(root.Kind), ProjectID: root.ProjectID, Area: root.Area})
+		objs, err := r.PurgeSubtree(ctx, &filedom.Node{ID: root.ID, Kind: filedom.Kind(root.Kind), ProjectID: root.ProjectID, Area: root.Area, DeletedAt: root.DeletedAt})
 		if err != nil {
 			errs = append(errs, err)
 			continue

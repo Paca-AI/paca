@@ -77,6 +77,7 @@ func (r *fakeRepo) Trash(_ context.Context, n *filedom.Node, _ uuid.UUID, _ time
 func (r *fakeRepo) Restore(context.Context, *filedom.Node) error { return nil }
 func (r *fakeRepo) PurgeSubtree(_ context.Context, n *filedom.Node) ([]filedom.StorageObject, error) {
 	r.purged = append(r.purged, n.ID)
+	delete(r.tasks, n.ID)
 	return r.purgeObjs, nil
 }
 func (r *fakeRepo) PurgeTrashedBefore(context.Context, time.Time, int) ([]filedom.StorageObject, error) {

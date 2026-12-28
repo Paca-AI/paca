@@ -44,6 +44,12 @@ func TestFilesAreaRecordsTaskAttachmentActivity(t *testing.T) {
 			want:  taskdom.ActivityTypeAttachmentRemoved,
 		},
 		{
+			name:  "trashing a plain upload that is in the task's folder",
+			setup: func(_ *fakeRepo, f *filedom.Node) { f.Source = filedom.SourceUpload },
+			do:    deleteFile,
+			want:  taskdom.ActivityTypeAttachmentRemoved,
+		},
+		{
 			name:  "restoring a task's file",
 			setup: func(_ *fakeRepo, f *filedom.Node) { f.DeletedAt = &deletedAt },
 			do:    restoreFile,

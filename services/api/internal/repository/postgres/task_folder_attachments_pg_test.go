@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -350,4 +351,117 @@ func TestFileRepository_RestoringAFileTwiceFails(t *testing.T) {
 	if err := repo.Restore(t.Context(), trashed); !errors.Is(err, filedom.ErrNodeNotTrashed) {
 		t.Fatalf("second restore = %v, want ErrNodeNotTrashed", err)
 	}
+}
+
+// A file is purged only in the state it was read in, so of two requests for the
+// same file one deletes it (and is the one the task's activity log names), and
+// none destroys a file that was trashed or restored in between.
+func TestFileRepository_PurgeLeavesAFileThatChangedSince(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	fx := newIAMFx(t, db)
+	files, attachments := NewFileRepository(db), NewAttachmentRepository(db)
+	project := fx.project()
+	task := uuid.New()
+	pgExec(t, db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,1,'a')`, task, project)
+	upload := func() *filedom.Node {
+		t.Helper()
+		id := addUploadedFile(t, db, "tasks/"+task.String()+"/"+uuid.NewString()+"/a.txt", "a.txt", "text/plain")
+		return getNode(t, files, id)
+	}
+
+	t.Run("trashed by the task's own delete", func(t *testing.T) {
+		n := upload()
+		if err := attachments.DeleteTaskAttachment(t.Context(), task, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		if objs, err := files.PurgeSubtree(t.Context(), n); err != nil || len(objs) != 0 {
+			t.Fatalf("purge = %v, %v; want nothing deleted", objs, err)
+		}
+		if got := getNode(t, files, n.ID); got.DeletedAt == nil {
+			t.Fatal("the file should still be in the trash")
+		}
+	})
+
+	t.Run("restored before the trash was emptied", func(t *testing.T) {
+		n := upload()
+		if err := attachments.DeleteTaskAttachment(t.Context(), task, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		trashed := getNode(t, files, n.ID)
+		if err := files.Restore(t.Context(), trashed); err != nil {
+			t.Fatal(err)
+		}
+		if objs, err := files.PurgeSubtree(t.Context(), trashed); err != nil || len(objs) != 0 {
+			t.Fatalf("purge = %v, %v; want nothing deleted", objs, err)
+		}
+		if got := getNode(t, files, n.ID); got.DeletedAt != nil {
+			t.Fatal("the restored file should still be live")
+		}
+	})
+
+	t.Run("deleted by a request that is not finished yet", func(t *testing.T) {
+		n := upload()
+		tx, err := db.BeginTxx(t.Context(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback() }()
+		if _, err := tx.ExecContext(t.Context(), `DELETE FROM files WHERE id = $1`, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		type result struct {
+			objs []filedom.StorageObject
+			err  error
+		}
+		done := make(chan result, 1)
+		go func() {
+			objs, err := files.PurgeSubtree(context.Background(), n)
+			done <- result{objs, err}
+		}()
+		waitForLockWaiter(t, db)
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if r := <-done; r.err != nil || len(r.objs) != 0 {
+			t.Fatalf("purge = %v, %v; want nothing deleted", r.objs, r.err)
+		}
+	})
+
+	t.Run("the trash is still emptied", func(t *testing.T) {
+		n := upload()
+		if err := attachments.DeleteTaskAttachment(t.Context(), task, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := files.PurgeTrashedBefore(t.Context(), time.Now().Add(time.Minute), 100); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := files.GetNode(t.Context(), n.ID, uuid.Nil); !errors.Is(err, filedom.ErrNodeNotFound) {
+			t.Fatalf("expired file = %v, want it gone", err)
+		}
+	})
+}
+
+func getNode(t *testing.T, files *FileRepository, id uuid.UUID) *filedom.Node {
+	t.Helper()
+	n, err := files.GetNode(t.Context(), id, uuid.Nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// waitForLockWaiter returns once a query of this database waits for a lock.
+func waitForLockWaiter(t *testing.T, db *sqlx.DB) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		var waiting int
+		if err := db.GetContext(t.Context(), &waiting, `
+			SELECT COUNT(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`); err != nil {
+			t.Fatal(err)
+		}
+		if waiting > 0 {
+			return
+		}
+	}
+	t.Fatal("no query ever waited for the lock")
 }
