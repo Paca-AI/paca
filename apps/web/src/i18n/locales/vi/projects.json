@@ -906,6 +906,8 @@
 		},
 		"permission": {
 			"title": "Cần cấp quyền: {{action}}",
+			"titleOnly": "Cần cấp quyền",
+			"noDetails": "CLI lập trình không cung cấp chi tiết về thao tác này.",
 			"waitingForOthers": "Người có quyền viết tại đây có thể trả lời.",
 			"sent": "Đã gửi câu trả lời. Nếu máy tính của agent ngoại tuyến, hãy trả lời lại khi máy kết nối trở lại.",
 			"answeredBy": "{{name}} đã chọn “{{option}}”.",

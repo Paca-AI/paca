@@ -907,6 +907,8 @@
 		},
 		"permission": {
 			"title": "需要權限：{{action}}",
+			"titleOnly": "需要權限",
+			"noDetails": "編碼 CLI 未提供此操作的詳細資訊。",
 			"waitingForOthers": "有權在此處發言的人可以回答。",
 			"sent": "已送出回答。如果代理人的電腦處於離線狀態，請在其恢復連線後再次回答。",
 			"answeredBy": "{{name}} 選擇了「{{option}}」。",

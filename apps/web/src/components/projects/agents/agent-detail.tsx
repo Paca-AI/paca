@@ -370,7 +370,11 @@ function OverviewTab({
 							acp_provider: acpProviderSelect,
 							acp_model: acpModel.trim(),
 							acp_effort: acpEffort,
-							acp_auto_approve: acpAutoApprove,
+							// Only when switched here: this page may be older than the last
+							// change, and saving a name must not turn it on again.
+							...(acpAutoApprove !== (agent.acp_auto_approve ?? true)
+								? { acp_auto_approve: acpAutoApprove }
+								: {}),
 							...(acpProviderSelect === "custom"
 								? { acp_command: acpCommandParts }
 								: {}),

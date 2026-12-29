@@ -907,6 +907,8 @@
 		},
 		"permission": {
 			"title": "Engedély szükséges: {{action}}",
+			"titleOnly": "Engedély szükséges",
+			"noDetails": "A kódoló CLI nem adott részleteket erről a műveletről.",
 			"waitingForOthers": "Az válaszolhat, akinek itt írási joga van.",
 			"sent": "A válasz elküldve. Ha az agent számítógépe nem elérhető, válaszoljon újra, amikor ismét kapcsolódik.",
 			"answeredBy": "{{name}} választása: „{{option}}”.",

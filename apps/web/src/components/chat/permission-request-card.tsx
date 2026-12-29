@@ -1,10 +1,10 @@
 import { ShieldCheckIcon, ShieldQuestionIcon, ShieldXIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChat } from "@/components/chat/chat-context";
+import { revealHidden } from "@/components/chat/reveal-hidden";
 import {
 	getToolDiffs,
-	ToolFallbackArgs,
 	ToolFallbackDiffs,
 } from "@/components/chat/tool-fallback";
 import type { ChatPermissionPart } from "@/components/chat/types";
@@ -19,11 +19,52 @@ const CONFIRMATION_WAIT_MS = 5000;
 const isRejection = (kind: string | undefined) =>
 	kind?.startsWith("reject") ?? false;
 
+/** The request as the agent sent it: everything, hidden characters included. */
+function PermissionDetails({ part }: { part: ChatPermissionPart }) {
+	const { t } = useTranslation("projects");
+	const diffs = getToolDiffs(part.artifact)?.map((d) => ({
+		path: d.path && revealHidden(d.path),
+		oldText: d.oldText && revealHidden(d.oldText),
+		newText: revealHidden(d.newText),
+	}));
+	const { command, input, text, paths } = part;
+	if (!command && !input && !text && !diffs && paths.length === 0) {
+		return <p>{t("agents.permission.noDetails")}</p>;
+	}
+	return (
+		<>
+			{text && (
+				<p className="break-words whitespace-pre-wrap">{revealHidden(text)}</p>
+			)}
+			{[command && `$ ${command}`, input].map(
+				(code) =>
+					code && (
+						<pre
+							key={code}
+							className="rounded-md bg-muted/50 p-2.5 text-xs break-words whitespace-pre-wrap text-foreground/90"
+						>
+							{revealHidden(code)}
+						</pre>
+					),
+			)}
+			{diffs && <ToolFallbackDiffs diffs={diffs} />}
+			{paths.length > 0 && (
+				<ul className="font-mono text-xs break-all text-muted-foreground">
+					{paths.map((path) => (
+						<li key={path}>{revealHidden(path)}</li>
+					))}
+				</ul>
+			)}
+		</>
+	);
+}
+
 /** An agent's request to do something, with the answers it offers. */
 export function PermissionRequestCard({ part }: { part: ChatPermissionPart }) {
 	const { t } = useTranslation("projects");
 	const { isRunning, permissions } = useChat();
 	const titleId = useId();
+	const cardRef = useRef<HTMLElement>(null);
 	const [sending, setSending] = useState(false);
 	const [sent, setSent] = useState(false);
 	const [confirming, setConfirming] = useState(false);
@@ -42,10 +83,11 @@ export function PermissionRequestCard({ part }: { part: ChatPermissionPart }) {
 			? part.options.find((o) => o.optionId === outcome.optionId)
 			: undefined;
 	const rejected = !waiting && (!chosen || isRejection(chosen.kind));
-	const diffs = getToolDiffs(part.artifact);
 
 	const answer = async (optionId: string) => {
 		if (!permissions) return;
+		// The buttons go away once it is answered; keep the focus with the card.
+		cardRef.current?.focus();
 		setSending(true);
 		try {
 			await permissions.answer(part.requestId, optionId);
@@ -75,10 +117,12 @@ export function PermissionRequestCard({ part }: { part: ChatPermissionPart }) {
 
 	return (
 		<section
+			ref={cardRef}
+			tabIndex={-1}
 			data-slot="permission-request"
 			aria-labelledby={titleId}
 			className={cn(
-				"my-1.5 flex w-full min-w-0 max-w-full flex-col gap-2 rounded-md border bg-muted/30 p-3 text-sm",
+				"my-1.5 flex w-full min-w-0 max-w-full flex-col gap-2 rounded-md border bg-muted/30 p-3 text-sm outline-none",
 				waiting ? "border-primary/50" : "border-border/50",
 			)}
 		>
@@ -91,21 +135,12 @@ export function PermissionRequestCard({ part }: { part: ChatPermissionPart }) {
 					)}
 				/>
 				<span className="min-w-0 break-words">
-					{t("agents.permission.title", { action: part.title })}
+					{part.title
+						? t("agents.permission.title", { action: revealHidden(part.title) })
+						: t("agents.permission.titleOnly")}
 				</span>
 			</p>
-			{diffs ? (
-				<ToolFallbackDiffs diffs={diffs} />
-			) : (
-				<ToolFallbackArgs argsText={part.argsText} />
-			)}
-			{!diffs && part.paths.length > 0 && (
-				<ul className="font-mono text-xs break-all text-muted-foreground">
-					{part.paths.map((path) => (
-						<li key={path}>{path}</li>
-					))}
-				</ul>
-			)}
+			<PermissionDetails part={part} />
 			{waiting && permissions?.canAnswer && (
 				<div className="flex min-w-0 flex-wrap gap-1.5">
 					{part.options.map((option) => (
@@ -113,12 +148,18 @@ export function PermissionRequestCard({ part }: { part: ChatPermissionPart }) {
 							key={option.optionId}
 							type="button"
 							size="sm"
-							variant={isRejection(option.kind) ? "outline" : "default"}
+							variant={
+								isRejection(option.kind)
+									? "outline"
+									: option.kind === "allow_always"
+										? "secondary"
+										: "default"
+							}
 							disabled={sending || confirming}
 							className="h-auto min-w-0 max-w-full py-1.5 text-start break-words whitespace-normal"
 							onClick={() => void answer(option.optionId)}
 						>
-							{option.name}
+							{revealHidden(option.name)}
 						</Button>
 					))}
 				</div>

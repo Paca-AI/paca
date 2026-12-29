@@ -208,7 +208,7 @@ function permissionOptions(raw: unknown): ChatPermissionOption[] {
 	if (!Array.isArray(raw)) return [];
 	return raw.flatMap((o) => {
 		const { optionId, name, kind } = (o ?? {}) as Record<string, unknown>;
-		if (typeof optionId !== "string") return [];
+		if (typeof optionId !== "string" || !optionId) return [];
 		return {
 			optionId,
 			name: typeof name === "string" && name ? name : optionId,
@@ -217,31 +217,62 @@ function permissionOptions(raw: unknown): ChatPermissionOption[] {
 	});
 }
 
+// What a permission request would do, from an ACP tool call's input and
+// content. A field the diff shows already is not repeated; all others are kept.
+function permissionDetails(
+	call: Record<string, unknown>,
+): Pick<
+	ChatPermissionPart,
+	"command" | "input" | "text" | "paths" | "artifact"
+> {
+	const diffs = extractDiffBlocks(call.content);
+	const inDiff = new Set(
+		diffs?.flatMap((d) => [d.path, d.oldText, d.newText]) ?? [],
+	);
+	let command: string | undefined;
+	let input = call.rawInput;
+	if (typeof input === "object" && input !== null && !Array.isArray(input)) {
+		const fields = { ...(input as Record<string, unknown>) };
+		if (typeof fields.command === "string" && fields.command.trim()) {
+			command = fields.command;
+			delete fields.command;
+		}
+		for (const [key, value] of Object.entries(fields)) {
+			if (typeof value === "string" && inDiff.has(value)) delete fields[key];
+		}
+		input = fields;
+	}
+	const locations = Array.isArray(call.locations) ? call.locations : [];
+	return {
+		...(command ? { command } : {}),
+		input: formatRawInput(input) ?? "",
+		text: extractToolCallUpdateText(call.content) ?? "",
+		paths: locations.flatMap((l) =>
+			typeof l?.path === "string" && !inDiff.has(l.path) ? [l.path] : [],
+		),
+		...(diffs ? { artifact: { diffs } } : {}),
+	};
+}
+
 // A permission_request's toolCall is an ACP ToolCallUpdate: only its id is
-// certain, and an agent that announced the call before asking may leave the
-// rest out. `announced` is that earlier tool_call, if it is still open.
+// certain. An agent that announced the call before asking may leave the rest
+// out, and only then is it taken from `announced`, the payload of that
+// tool_call: details of the two are never mixed.
 function permissionPart(
 	payload: Record<string, unknown>,
-	announced: MutableToolCallPart | undefined,
+	announced: Record<string, unknown> | undefined,
 ): ChatPermissionPart | null {
 	if (typeof payload.requestId !== "string") return null;
 	const call = (payload.toolCall ?? {}) as Record<string, unknown>;
-	const diffs = extractDiffBlocks(call.content) ?? announced?.artifact?.diffs;
-	const locations = Array.isArray(call.locations) ? call.locations : [];
+	const hasDetails = [call.rawInput, call.content, call.locations].some(
+		(v) => v !== undefined && v !== null,
+	);
+	const shown = hasDetails ? call : { ...announced, ...call };
 	return {
 		type: "permission",
 		requestId: payload.requestId,
-		title:
-			(typeof call.title === "string" && call.title) ||
-			announced?.toolName ||
-			"tool",
-		argsText:
-			formatRawInput(call.rawInput) ??
-			(announced?.argsText || extractToolCallUpdateText(call.content) || ""),
-		paths: locations.flatMap((l) =>
-			typeof l?.path === "string" ? [l.path] : [],
-		),
-		...(diffs ? { artifact: { diffs } } : {}),
+		title: typeof shown.title === "string" ? shown.title : "",
+		...permissionDetails(shown),
 		options: permissionOptions(payload.options),
 	};
 }
@@ -284,6 +315,9 @@ interface InProgressMessage {
 	// How many tool-call parts have already been started under each raw
 	// tool_call_id in this message — see nextToolCallId's own doc comment.
 	toolCallStarts: Map<string, number>;
+	// The newest unfinished tool call under each raw tool_call_id, as its events
+	// describe it: what a permission request that names only the id is about.
+	announcedCalls: Map<string, Record<string, unknown>>;
 }
 
 function startAssistantMessage(id: string, createdAt: Date): InProgressMessage {
@@ -293,6 +327,7 @@ function startAssistantMessage(id: string, createdAt: Date): InProgressMessage {
 		parts: [],
 		openToolCalls: new Map(),
 		toolCallStarts: new Map(),
+		announcedCalls: new Map(),
 	};
 }
 
@@ -527,6 +562,10 @@ export function eventsToThreadMessages(
 			// neither is dropped.
 			if (!text && contextItems.length === 0) continue;
 			flushCurrent();
+			// The conversation went on, so whatever asked before is gone (its
+			// computer restarted, say). The API refuses an answer then, too.
+			for (const asked of permissions.values())
+				asked.outcome ??= { type: "cancelled" };
 			messages.push({
 				id: ev.id,
 				role: "user",
@@ -593,6 +632,7 @@ export function eventsToThreadMessages(
 			const queue = current.openToolCalls.get(toolCallId);
 			if (queue) queue.push(part);
 			else current.openToolCalls.set(toolCallId, [part]);
+			current.announcedCalls.set(toolCallId, p);
 			continue;
 		}
 
@@ -600,6 +640,13 @@ export function eventsToThreadMessages(
 			const toolCallId =
 				typeof p.toolCallId === "string" ? p.toolCallId : undefined;
 			const status = typeof p.status === "string" ? p.status : null;
+			if (toolCallId && current) {
+				const announced = current.announcedCalls.get(toolCallId);
+				if (status === "completed" || status === "failed")
+					current.announcedCalls.delete(toolCallId);
+				else if (announced)
+					current.announcedCalls.set(toolCallId, { ...announced, ...p });
+			}
 			const resultText = extractToolCallUpdateText(p.content);
 			// agent-runner appends {type:"diff",...} content blocks for
 			// completed edit-type tool calls itself — see
@@ -661,7 +708,7 @@ export function eventsToThreadMessages(
 			const part = permissionPart(
 				p,
 				typeof callId === "string"
-					? current.openToolCalls.get(callId)?.[0]
+					? current.announcedCalls.get(callId)
 					: undefined,
 			);
 			if (part && !permissions.has(part.requestId)) {

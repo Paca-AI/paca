@@ -8,7 +8,9 @@ const PART: ChatPermissionPart = {
 	type: "permission",
 	requestId: "r1",
 	title: "Remove build",
-	argsText: '{"command":"rm -rf build"}',
+	command: "rm -rf build",
+	input: '{ "sandbox": false }',
+	text: "The old build is in the way.",
 	paths: ["/repo/build"],
 	options: [
 		{ optionId: "yes", name: "Allow once", kind: "allow_once" },
@@ -49,18 +51,59 @@ const allow = () => screen.getByRole("button", { name: "Allow once" });
 describe("PermissionRequestCard", () => {
 	afterEach(() => vi.useRealTimers());
 
-	it("shows the full command and the files, and sends the chosen option", async () => {
+	it("shows all the request says, and sends the chosen option", async () => {
 		const answer = renderCard();
 		expect(
 			screen.getByRole("region", { name: "Permission needed: Remove build" }),
 		).toBeInTheDocument();
 		expect(screen.getByText("$ rm -rf build")).toBeInTheDocument();
+		expect(screen.getByText('{ "sandbox": false }')).toBeInTheDocument();
+		expect(
+			screen.getByText("The old build is in the way."),
+		).toBeInTheDocument();
 		expect(screen.getByText("/repo/build")).toBeInTheDocument();
 
 		await act(async () =>
 			fireEvent.click(screen.getByRole("button", { name: "Reject" })),
 		);
 		expect(answer).toHaveBeenCalledExactlyOnceWith("r1", "no");
+		expect(screen.getByRole("region")).toHaveFocus();
+	});
+
+	it("shows a file change next to the command, not instead of it", () => {
+		renderCard({
+			part: {
+				artifact: { diffs: [{ path: "a.txt", oldText: "a", newText: "b" }] },
+			},
+		});
+		expect(screen.getByText("a.txt")).toBeInTheDocument();
+		expect(screen.getByText("$ rm -rf build")).toBeInTheDocument();
+	});
+
+	it("writes out characters that could disguise the request", () => {
+		renderCard({
+			part: {
+				title: "List\u202e files",
+				command: "ls\u200b\r; rm -rf ~\n\tls",
+				paths: ["/repo/\u2066a"],
+			},
+		});
+		expect(screen.getByRole("region")).toHaveAccessibleName(
+			"Permission needed: List\\u{202e} files",
+		);
+		expect(screen.getByText(/^\$ ls/).textContent).toBe(
+			"$ ls\\u{200b}\\u{d}; rm -rf ~\n\tls",
+		);
+		expect(screen.getByText("/repo/\\u{2066}a")).toBeInTheDocument();
+	});
+
+	it("says so when the request has no details", () => {
+		renderCard({
+			part: { title: "", command: undefined, input: "", text: "", paths: [] },
+		});
+		expect(
+			screen.getByRole("region", { name: "Permission needed" }),
+		).toHaveTextContent("The coding CLI gave no details about this action.");
 	});
 
 	it("can be answered again when the agent's computer does not confirm", async () => {

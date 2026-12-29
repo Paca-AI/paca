@@ -65,6 +65,18 @@ describe("AgentDetailView auto-approve", () => {
 		expect(patch.mock.calls[0][1]).toMatchObject({ acp_auto_approve: false });
 	});
 
+	it("leaves the setting alone when something else is saved", async () => {
+		await openAgent({ acp_auto_approve: true });
+		await userEvent.type(
+			screen.getByPlaceholderText("What is this agent for?"),
+			"Fixes bugs",
+		);
+		await userEvent.click(screen.getByRole("button", { name: /^save/i }));
+		await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+		expect(patch.mock.calls[0][1]).toMatchObject({ description: "Fixes bugs" });
+		expect(patch.mock.calls[0][1]).not.toHaveProperty("acp_auto_approve");
+	});
+
 	it("shows an agent that asks first, and is read-only without agents:write", async () => {
 		const autoApprove = await openAgent({ acp_auto_approve: false }, []);
 		expect(autoApprove).not.toBeChecked();

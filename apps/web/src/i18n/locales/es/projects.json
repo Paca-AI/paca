@@ -908,6 +908,8 @@
 		},
 		"permission": {
 			"title": "Se necesita permiso: {{action}}",
+			"titleOnly": "Se necesita permiso",
+			"noDetails": "La CLI de programación no dio detalles sobre esta acción.",
 			"waitingForOthers": "Puede responder alguien con permiso para escribir aquí.",
 			"sent": "Respuesta enviada. Si el ordenador del agente está desconectado, responde de nuevo cuando vuelva.",
 			"answeredBy": "{{name}} eligió «{{option}}».",

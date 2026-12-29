@@ -906,6 +906,8 @@
 		},
 		"permission": {
 			"title": "권한 필요: {{action}}",
+			"titleOnly": "권한 필요",
+			"noDetails": "코딩 CLI가 이 작업에 대한 세부 정보를 제공하지 않았습니다.",
 			"waitingForOthers": "이 대화에 쓸 권한이 있는 사람이 답할 수 있습니다.",
 			"sent": "답변을 보냈습니다. 에이전트의 컴퓨터가 오프라인이면 다시 연결된 후 한 번 더 답해 주세요.",
 			"answeredBy": "{{name}} 님이 “{{option}}”을(를) 선택했습니다.",

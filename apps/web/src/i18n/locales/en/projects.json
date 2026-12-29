@@ -907,6 +907,8 @@
 		},
 		"permission": {
 			"title": "Permission needed: {{action}}",
+			"titleOnly": "Permission needed",
+			"noDetails": "The coding CLI gave no details about this action.",
 			"waitingForOthers": "Someone with permission to reply here can answer this.",
 			"sent": "Answer sent. If the agent's computer is offline, answer again once it is back.",
 			"answeredBy": "{{name}} chose “{{option}}”.",

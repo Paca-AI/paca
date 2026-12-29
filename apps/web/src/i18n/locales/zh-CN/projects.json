@@ -906,6 +906,8 @@
 		},
 		"permission": {
 			"title": "需要权限：{{action}}",
+			"titleOnly": "需要权限",
+			"noDetails": "编码 CLI 未提供此操作的详细信息。",
 			"waitingForOthers": "有权在此处发言的人可以回答。",
 			"sent": "已发送回答。如果智能体的计算机处于离线状态，请在其恢复连接后再次回答。",
 			"answeredBy": "{{name}} 选择了“{{option}}”。",
