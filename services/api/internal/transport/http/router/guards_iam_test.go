@@ -242,6 +242,21 @@ func (o oneConversation) FindConversationByID(context.Context, uuid.UUID) (*agen
 	return o.c, nil
 }
 
+// A Through that reaches nothing leaves the resource itself still checked.
+func TestGuardsIAM_ThroughReachingNothingStillChecksTheResource(t *testing.T) {
+	p := uuid.NewString()
+	runIAMGateCases(t, p, []iamGateCase{
+		{name: "no grant", authenticated: true, want: http.StatusForbidden},
+		{name: "granted", grants: []iam.Grant{projectRole(p, allow([]string{"tasks:read"}, "project/"+p+"/*"))}, authenticated: true, want: http.StatusNoContent},
+	}, func(g guards) func(http.Handler) http.Handler {
+		return httpmw.RequireActions(g.iam, httpmw.ActionCheck{
+			Action:   iam.ActionTasksRead,
+			Resource: func(*http.Request) (string, error) { return "project/" + p, nil },
+			Through:  func(*http.Request) (string, error) { return "", httpmw.ErrNoResource },
+		})
+	})
+}
+
 // Without an authorizer every gate fails closed with 500.
 func TestGuardsIAM_NoAuthorizerFailsClosed(t *testing.T) {
 	g := newGuards(Deps{})

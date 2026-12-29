@@ -15,7 +15,7 @@ type ActionCheck struct {
 	Resource ResourceResolver
 	// Through names a resource the request also reaches, on which the role
 	// that allows Resource must hold no Deny (iam.Authorizer.AuthorizeThrough).
-	// ErrNoResource from it skips the check.
+	// ErrNoResource from it leaves Resource checked alone.
 	Through ResourceResolver
 }
 
@@ -110,16 +110,6 @@ func authorizeAll(r *http.Request, a *iam.Authorizer, checks []ActionCheck) (boo
 		if c.Resource == nil {
 			return false, apierr.New(apierr.CodeInternalError, "authorization not configured")
 		}
-		if c.Through != nil {
-			reached, err := c.Through(r)
-			if errors.Is(err, ErrNoResource) {
-				continue // nothing is reached, so there is nothing to check
-			}
-			if err != nil {
-				return false, resourceError{err: err}
-			}
-			through[i] = reached
-		}
 		res, err := c.Resource(r)
 		if errors.Is(err, ErrNoResource) {
 			continue // nothing to authorize for this check on this request
@@ -128,6 +118,17 @@ func authorizeAll(r *http.Request, a *iam.Authorizer, checks []ActionCheck) (boo
 			return false, resourceError{err: err}
 		}
 		resources[i] = res
+		if c.Through == nil {
+			continue
+		}
+		reached, err := c.Through(r)
+		if errors.Is(err, ErrNoResource) {
+			continue // nothing is reached: resource is checked alone
+		}
+		if err != nil {
+			return false, resourceError{err: err}
+		}
+		through[i] = reached
 	}
 	for i, c := range checks {
 		if resources[i] == "" {

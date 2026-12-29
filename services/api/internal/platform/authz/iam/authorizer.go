@@ -136,16 +136,7 @@ func (a *Authorizer) AuthorizeThrough(ctx context.Context, p Principal, action, 
 	if err != nil {
 		return Result{}, fmt.Errorf("iam: list grants: %w", err)
 	}
-	req, found, err := a.request(ctx, grants, p, action, resource, nil)
-	if err != nil || !found {
-		return Result{}, err
-	}
-	other, found, err := a.request(ctx, grants, p, action, through, nil)
-	if err != nil || !found {
-		return Result{}, err
-	}
-	req.Through = &Through{Resource: through, Attrs: other.Attrs}
-	return Evaluate(grants, req), nil
+	return a.evaluateThrough(ctx, grants, p, action, resource, through, nil)
 }
 
 // Query is one action-on-resource question for AuthorizeMany.
@@ -153,6 +144,9 @@ type Query struct {
 	Action, Resource string
 	// Attrs overrides attributes of the resource's own kind, as WithAttrs does.
 	Attrs map[string][]string
+	// Through names a resource also reached, as AuthorizeThrough does; "" for
+	// none.
+	Through string
 }
 
 // AuthorizeMany answers several Authorize questions for one principal,
@@ -169,7 +163,12 @@ func (a *Authorizer) AuthorizeMany(ctx context.Context, p Principal, queries []Q
 		return nil, fmt.Errorf("iam: list grants: %w", err)
 	}
 	for i, q := range queries {
-		if out[i], err = a.evaluate(ctx, grants, p, q.Action, q.Resource, q.Attrs); err != nil {
+		if q.Through != "" {
+			out[i], err = a.evaluateThrough(ctx, grants, p, q.Action, q.Resource, q.Through, q.Attrs)
+		} else {
+			out[i], err = a.evaluate(ctx, grants, p, q.Action, q.Resource, q.Attrs)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -269,6 +268,20 @@ func (a *Authorizer) evaluate(ctx context.Context, grants []Grant, p Principal, 
 	if err != nil || !found {
 		return Result{}, err // a resource not found is a deny, not an error
 	}
+	return Evaluate(grants, req), nil
+}
+
+// evaluateThrough is evaluate for a request that also reaches through.
+func (a *Authorizer) evaluateThrough(ctx context.Context, grants []Grant, p Principal, action, resource, through string, over map[string][]string) (Result, error) {
+	req, found, err := a.request(ctx, grants, p, action, resource, over)
+	if err != nil || !found {
+		return Result{}, err
+	}
+	other, found, err := a.request(ctx, grants, p, action, through, nil)
+	if err != nil || !found {
+		return Result{}, err
+	}
+	req.Through = &Through{Resource: through, Attrs: other.Attrs}
 	return Evaluate(grants, req), nil
 }
 

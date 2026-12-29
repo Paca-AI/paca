@@ -7,6 +7,7 @@ package e2e_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -213,6 +214,20 @@ func TestE2ESecondaryIAM_ConversationRoutes(t *testing.T) {
 		}
 		if len(listed) == 0 {
 			t.Errorf("the list is empty, want the allowed agent's conversations")
+		}
+	})
+
+	t.Run("the permission probe realtime asks refuses the denied agent's conversations", func(t *testing.T) {
+		resource := func(url string) string {
+			return "project/" + f.projectID + "/conversation/" + url[strings.LastIndex(url, "/")+1:]
+		}
+		body := map[string]any{"checks": []map[string]any{
+			{"action": "conversations:read", "resource": resource(conversation(open, "task_assigned", "failed", nil))},
+			{"action": "conversations:read", "resource": resource(conversation(secret, "task_assigned", "failed", nil))},
+		}}
+		data := assertDataMap(t, mustDoJSON(t, f.env, client, http.MethodPost, f.base+"/members/me/permissions/check", body, http.StatusOK))
+		if got := fmt.Sprint(data["allowed"]); got != "[true false]" {
+			t.Errorf("allowed = %s, want [true false]", got)
 		}
 	})
 

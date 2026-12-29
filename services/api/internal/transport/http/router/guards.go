@@ -389,7 +389,7 @@ func (g guards) SessionEnvironment() func(http.Handler) http.Handler {
 func (g guards) ConversationAgent(action iam.Action) func(http.Handler) http.Handler {
 	return markGate(resConversationAgent, httpmw.RequireActions(g.iam, httpmw.ActionCheck{
 		Action:   action,
-		Resource: httpmw.ConversationResource(g.conversations, "conversationId"),
+		Resource: httpmw.ProjectConversationResource(g.conversations, "conversationId"),
 		Through:  httpmw.ConversationAgentResource(g.conversations, "conversationId"),
 	}))
 }

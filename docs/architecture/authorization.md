@@ -281,7 +281,7 @@ A route gate on `project/<p>` cannot hide individual children. List endpoints th
 Some queries show several kinds at once, or an entity reached through another, and take more than one scope:
 
 - **Activity logs** (`GET /projects/{projectId}/activities` and an agent's `.../activities`). An entry about a task, document, sprint, view, automation, environment or agent is listed only if the caller may read that entity (`activity_scope.go`). Entries about members, roles and the project follow the route's gate alone. When a condition reads an attribute of an entity that no longer exists, its entries are left out.
-- **Conversations.** A role needs no `Allow` on the agent, but its `Deny` on an agent closes that agent's conversations: the by-id gates use `AuthorizeThrough`, and the project list `ListScopeThrough`, which folds the agent `Deny`s into the conversation scope. A `Deny` with a `conversation.*` condition is judged on the conversation only.
+- **Conversations.** A role needs no `Allow` on the agent, but its `Deny` on an agent closes that agent's conversations: the by-id gates use `AuthorizeThrough`, and the project list `ListScopeThrough`, which folds the agent `Deny`s into the conversation scope. The permission probe realtime asks before delivering an event judges a conversation the same way. A `Deny` with a `conversation.*` condition is judged on the conversation only.
 - **Configuration bundle export.** The route gate authorizes the agents and automations the request names. An automation that travels with a named agent is left out unless the caller may read it, and an export that would have to include an agent the caller may not read is refused.
 
 Two more reads follow the task scope because they expose tasks indirectly:
