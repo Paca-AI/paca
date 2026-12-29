@@ -45,6 +45,9 @@ var noCommand = map[string]string{
 	"* /admin/agents/{}/mcp-agent-key":          "agent keys are web-only; use paca agent login",
 	"* /projects/{}/agents/{}/acp-bridge-token": "agent keys are web-only; use paca agent login",
 	"* /projects/{}/agents/{}/mcp-agent-key":    "agent keys are web-only; use paca agent login",
+	// An agent could use the sign-in of the computer it runs on to answer itself.
+	"POST /agents/conversations/{}/permission-requests/{}/answer":      "answering an agent's permission request is web-only",
+	"POST /projects/{}/conversations/{}/permission-requests/{}/answer": "answering an agent's permission request is web-only",
 	// Not for people or agents at a command line.
 	"PUT /projects/{}/opened":       "the web app notes what you opened, to order its home page",
 	"* /.well-known/*":              "OAuth discovery, read by paca auth login",

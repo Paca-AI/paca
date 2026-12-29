@@ -484,6 +484,12 @@ const (
 	CodeAgentConversationNotRunning Code = "AGENT_CONVERSATION_NOT_RUNNING"
 	// CodeAgentConversationAlreadyStopped indicates the conversation is already stopped/finished.
 	CodeAgentConversationAlreadyStopped Code = "AGENT_CONVERSATION_ALREADY_STOPPED"
+	// CodeAgentPermissionRequestNotFound indicates the conversation has no such permission request.
+	CodeAgentPermissionRequestNotFound Code = "AGENT_PERMISSION_REQUEST_NOT_FOUND"
+	// CodeAgentPermissionRequestClosed indicates the permission request was already answered or cancelled.
+	CodeAgentPermissionRequestClosed Code = "AGENT_PERMISSION_REQUEST_CLOSED"
+	// CodeAgentPermissionOptionInvalid indicates the answer is not one of the options the agent offered.
+	CodeAgentPermissionOptionInvalid Code = "AGENT_PERMISSION_OPTION_INVALID"
 	// CodeAgentConversationBusy indicates a chat reply was sent while the agent is still responding to the previous one.
 	CodeAgentConversationBusy Code = "AGENT_CONVERSATION_BUSY"
 	// CodeAgentConversationNotRetryable indicates the conversation can't be

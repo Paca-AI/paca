@@ -1,6 +1,8 @@
 package messaging
 
 import (
+	"errors"
+
 	"github.com/google/uuid"
 )
 
@@ -17,12 +19,17 @@ const (
 	ControlPause ControlType = "agent.pause"
 	// ControlHeartbeat extends a paused chat sandbox's idle timeout.
 	ControlHeartbeat ControlType = "agent.heartbeat"
+	// ControlPermissionAnswer carries a person's answer to a permission
+	// request of an acp agent.
+	ControlPermissionAnswer ControlType = "agent.permission_answer"
 )
 
 var controlTypes = map[string]ControlType{
 	string(ControlStop):      ControlStop,
 	string(ControlPause):     ControlPause,
 	string(ControlHeartbeat): ControlHeartbeat,
+
+	string(ControlPermissionAnswer): ControlPermissionAnswer,
 }
 
 // Control is a decoded stop/pause/heartbeat directive. Published with only
@@ -37,6 +44,16 @@ type Control struct {
 	// targeting a global-chat conversation — same convention as
 	// agent.Trigger.ProjectID.
 	ProjectID uuid.UUID
+	// Answer is set for ControlPermissionAnswer only.
+	Answer PermissionAnswer
+}
+
+// PermissionAnswer is the option a person chose for one permission request.
+type PermissionAnswer struct {
+	RequestID string
+	OptionID  string
+	// AnsweredBy is the project member who chose it, empty in a global chat.
+	AnsweredBy string
 }
 
 func decodeControl(controlType ControlType, values map[string]interface{}) (Control, error) {
@@ -45,5 +62,14 @@ func decodeControl(controlType ControlType, values map[string]interface{}) (Cont
 		return Control{}, err
 	}
 	projectID, _ := optionalUUID(values, "project_id")
-	return Control{Type: controlType, ConversationID: conversationID, ProjectID: projectID}, nil
+	control := Control{Type: controlType, ConversationID: conversationID, ProjectID: projectID}
+	if controlType == ControlPermissionAnswer {
+		control.Answer.RequestID, _ = values["request_id"].(string)
+		control.Answer.OptionID, _ = values["option_id"].(string)
+		control.Answer.AnsweredBy, _ = values["answered_by"].(string)
+		if control.Answer.RequestID == "" || control.Answer.OptionID == "" {
+			return Control{}, errors.New("permission answer without a request_id or option_id")
+		}
+	}
+	return control, nil
 }

@@ -335,6 +335,7 @@ POST /api/v1/agents/chat-sessions/{sessionId}/messages
 POST /api/v1/agents/conversations/{conversationId}/heartbeat
 POST /api/v1/agents/conversations/{conversationId}/messages
 POST /api/v1/agents/conversations/{conversationId}/pause
+POST /api/v1/agents/conversations/{conversationId}/permission-requests/{requestId}/answer
 POST /api/v1/agents/conversations/{conversationId}/stop
 POST /api/v1/agents/me/bridge-ticket
 POST /api/v1/agents/resolve-auto
@@ -393,6 +394,7 @@ POST /api/v1/projects/{projectId}/config-bundles/preview
 POST /api/v1/projects/{projectId}/conversations/{conversationId}/heartbeat
 POST /api/v1/projects/{projectId}/conversations/{conversationId}/messages
 POST /api/v1/projects/{projectId}/conversations/{conversationId}/pause
+POST /api/v1/projects/{projectId}/conversations/{conversationId}/permission-requests/{requestId}/answer
 POST /api/v1/projects/{projectId}/conversations/{conversationId}/retry
 POST /api/v1/projects/{projectId}/conversations/{conversationId}/stop
 POST /api/v1/projects/{projectId}/custom-fields/

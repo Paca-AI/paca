@@ -85,7 +85,11 @@ Create a new agent. This also creates the corresponding `project_members` row wi
 }
 ```
 
-`acp_provider` (one of `claude-code`, `codex`, `gemini-cli`, `goose`, `opencode`, `custom`) is required when `agent_type` is `acp`. `acp_command` is required only when `acp_provider` is `custom` — built-in providers resolve a default launch command themselves, via a small registry in the bridge daemon itself (`apps/cli/internal/provider`, e.g. `"goose"` → `["goose", "acp"]`), not anything Paca's own backend knows about. `acp_model` and `acp_effort` are optional strings (`acp` agents only; accepted on create and update, project-scoped and global, and returned on the agent when non-empty). The bridge passes each to the agent exactly as stored when it starts a session, so they take effect on the next session rather than one already running; Paca trims both and rejects a value longer than 200 bytes or containing control characters with `400` and code `AGENT_ACP_MODEL_INVALID`, but does not check that the provider supports it: a value the agent rejects is logged by the bridge and the provider default is used. An empty string clears a value on update. None of the `llm_*` fields apply to `acp` agents, nor do `system_prompt`, `git_committer_name`, or `git_committer_email` — the local ACP client owns its own system prompt and git identity, so Paca rejects a non-empty value for any of those fields on a non-`llm` agent (create and update, project-scoped and global) with `400` and code `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`. The message and `error_details.fields` (comma-separated) name the offending fields, e.g. `field not supported for this agent type: system_prompt, git_committer_email`. Empty values are accepted, so clients that echo defaults keep working. The same applies to `provider_cli` agents (project-scoped only).
+`acp_provider` (one of `claude-code`, `codex`, `gemini-cli`, `goose`, `opencode`, `custom`) is required when `agent_type` is `acp`. `acp_command` is required only when `acp_provider` is `custom` — built-in providers resolve a default launch command themselves, via a small registry in the bridge daemon itself (`apps/cli/internal/provider`, e.g. `"goose"` → `["goose", "acp"]`), not anything Paca's own backend knows about. `acp_model` and `acp_effort` are optional strings (`acp` agents only; accepted on create and update, project-scoped and global, and returned on the agent when non-empty). The bridge passes each to the agent exactly as stored when it starts a session, so they take effect on the next session rather than one already running; Paca trims both and rejects a value longer than 200 bytes or containing control characters with `400` and code `AGENT_ACP_MODEL_INVALID`, but does not check that the provider supports it: a value the agent rejects is logged by the bridge and the provider default is used. An empty string clears a value on update.
+
+`acp_auto_approve` (`acp` agents only, on create and update, default `true`) decides who answers the permission requests of the coding CLI. When it is `true`, the bridge approves them itself. When it is `false`, the bridge leaves the CLI in a mode that asks, each request appears in the conversation as a [`permission_request` event](realtime-events.md), and the turn waits until a person [answers it](#post-apiv1projectsprojectidconversationsconversationidpermission-requestsrequestidanswer) or stops the turn. It applies from the next turn; if it changed, the bridge restarts the CLI first. A turn fails if the connected bridge is too old to ask, or if the CLI will not switch to a mode that asks. The setting controls what the CLI asks, not what it may do: rules and modes in the user's own CLI configuration can still allow things unasked, and an account or agent with `agents:write` can switch it back on.
+
+None of the `llm_*` fields apply to `acp` agents, nor do `system_prompt`, `git_committer_name`, or `git_committer_email` — the local ACP client owns its own system prompt and git identity, so Paca rejects a non-empty value for any of those fields on a non-`llm` agent (create and update, project-scoped and global) with `400` and code `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`. The message and `error_details.fields` (comma-separated) name the offending fields, e.g. `field not supported for this agent type: system_prompt, git_committer_email`. Empty values are accepted, so clients that echo defaults keep working. The same applies to `provider_cli` agents (project-scoped only).
 
 **Response:** `201 Created` with the created agent object.
 
@@ -461,6 +465,22 @@ Interrupt the in-flight turn without tearing anything down — for `llm` agents 
 
 ---
 
+### `POST /api/v1/projects/:projectId/conversations/:conversationId/permission-requests/:requestId/answer`
+
+Answer a permission request of an `acp` agent whose `acp_auto_approve` is off. `requestId` and the options come from the conversation's `permission_request` event. There is no time limit: the time a turn waits for an answer does not count towards the agent's `timeout_minutes`, and the request survives a lost connection of the bridge.
+
+Requires `conversations:write` and a signed-in browser session. API keys and OAuth tokens are refused: the agent runs as the user of its computer and could read the ones saved there, so with those it could approve its own request.
+
+```json
+{ "option_id": "allow_once" }
+```
+
+**Response:** `202 Accepted`. The bridge takes the first answer that reaches it and reports it as a `permission_resolved` event. If the bridge is not connected, the request stays open and can be answered again. If the bridge was restarted in the meantime, the agent is gone and the answer ends the conversation as `failed`.
+
+**Errors:** `404 AGENT_PERMISSION_REQUEST_NOT_FOUND`; `400 AGENT_PERMISSION_OPTION_INVALID` (not one of the offered options); `409 AGENT_PERMISSION_REQUEST_CLOSED` (already answered or cancelled); `409 AGENT_CONVERSATION_NOT_RUNNING` (the turn is over).
+
+---
+
 ### `POST /api/v1/projects/:projectId/conversations/:conversationId/stop`
 
 Permanently stop a conversation. For `llm` agents this also destroys the container; for `acp` agents a `stop_turn` message is forwarded to the bridge instead.
@@ -545,6 +565,7 @@ Chatting with a global agent outside any project. The routes mirror the project 
 | `GET /api/v1/agents/conversations` | `conversations:read` on `agent/*` |
 | `GET /api/v1/agents/conversations/:conversationId`, `GET .../events`, `POST .../heartbeat` | `conversations:read` on the conversation's agent |
 | `POST /api/v1/agents/conversations/:conversationId/stop`, `.../pause`, `.../messages` | `conversations:write` on the conversation's agent |
+| `POST /api/v1/agents/conversations/:conversationId/permission-requests/:requestId/answer` | `conversations:write` on the conversation's agent, signed-in session only |
 | `PATCH`, `DELETE /api/v1/agents/conversations/:conversationId` | `conversations:write` on the conversation's agent |
 | `POST /api/v1/agents/resolve-auto` | `conversations:write` on `agent/*` |
 

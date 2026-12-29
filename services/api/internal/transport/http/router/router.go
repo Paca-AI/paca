@@ -693,6 +693,8 @@ func New(deps Deps) http.Handler {
 						r.With(readConversation).Get("/conversations/{conversationId}/events", deps.Conversation.GetGlobalConversationEvents)
 						r.With(writeConversation).Post("/conversations/{conversationId}/stop", deps.Conversation.StopGlobalConversation)
 						r.With(writeConversation).Post("/conversations/{conversationId}/pause", deps.Conversation.PauseGlobalConversation)
+						// Session only, see the project route.
+						r.With(httpmw.RequireJWTAuth(), writeConversation).Post("/conversations/{conversationId}/permission-requests/{requestId}/answer", deps.Conversation.AnswerGlobalPermissionRequest)
 						r.With(readConversation).Post("/conversations/{conversationId}/heartbeat", deps.Conversation.GlobalConversationHeartbeat)
 						r.With(writeConversation).Post("/conversations/{conversationId}/messages", deps.Conversation.SendGlobalConversationMessage)
 						r.With(writeConversation).Patch("/conversations/{conversationId}", deps.Conversation.UpdateGlobalConversation)
@@ -1384,6 +1386,11 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead), require.ConversationAgent(iam.ActionConversationsRead)).Get("/{conversationId}/events", deps.Conversation.ListConversationEvents)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite), require.ConversationAgent(iam.ActionConversationsWrite)).Post("/{conversationId}/stop", deps.Conversation.StopConversation)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite), require.ConversationAgent(iam.ActionConversationsWrite)).Post("/{conversationId}/pause", deps.Conversation.PauseConversation)
+						// A person's web session only. The agent that asks runs as
+						// the user of its computer and can read the sign-ins and API
+						// keys saved there, its own and that user's, so with any of
+						// those it could approve its own request.
+						r.With(httpmw.RequireJWTAuth(), require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite), require.ConversationAgent(iam.ActionConversationsWrite)).Post("/{conversationId}/permission-requests/{requestId}/answer", deps.Conversation.AnswerPermissionRequest)
 						// Write, like stop/pause: a retry dispatches a real
 						// agent turn.
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite), require.ConversationAgent(iam.ActionConversationsWrite), require.RetryEnvironment()).Post("/{conversationId}/retry", deps.Conversation.RetryConversation)

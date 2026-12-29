@@ -1,6 +1,6 @@
 // Package bridge is the WebSocket client half of the daemon: it connects to
 // Paca's ACP bridge endpoint, reconnects with backoff, and dispatches
-// start_turn/stop_turn/pause_turn messages to a Handler. Port of the old
+// start_turn/stop_turn/pause_turn/permission_answer messages to a Handler. Port of the old
 // Python bridge's bridge_client.py — none of this depends on OpenHands or
 // even on ACP; it's purely the wire protocol described in
 // services/agent-runner/internal/acpbridge/server.go.
@@ -62,7 +62,17 @@ type Handler interface {
 	// the resulting "finished" status; false for stop_turn, which the API has
 	// already recorded as "stopped".
 	Interrupt(conversationID string, pause bool)
+	// AnswerPermission hands over a person's answer to a permission request
+	// the Handler reported.
+	AnswerPermission(msg map[string]any)
+	// Waiting names the conversations whose agent waits for such an answer.
+	Waiting() []string
 }
+
+// capabilities tells the server what this bridge can do beyond the first
+// version of the protocol. "permission_requests": it honors
+// start_turn's acp_auto_approve and reports what the agent asks.
+var capabilities = []string{"permission_requests"}
 
 // Credential returns the fields that prove who is connecting, for the hello
 // frame of one connection.
@@ -194,11 +204,14 @@ func (c *Client) RunForever(ctx context.Context) error {
 func (c *Client) connectOnce(ctx context.Context) error {
 	// Before dialing: the server gives a new connection only a few seconds
 	// to say who it is.
-	hello, err := c.credential(ctx)
+	credential, err := c.credential(ctx)
 	if err != nil {
 		return fmt.Errorf("credential: %w", err)
 	}
-	hello["type"], hello["agent_id"] = "hello", c.agentID
+	hello := map[string]any{"type": "hello", "agent_id": c.agentID, "capabilities": capabilities}
+	for name, value := range credential {
+		hello[name] = value
+	}
 	c.log.Info("bridge: connecting", "url", c.url)
 	conn, _, err := websocket.Dial(ctx, c.url, &websocket.DialOptions{
 		HTTPClient: dialClient(c.AllowInsecure),
@@ -222,6 +235,13 @@ func (c *Client) connectOnce(ctx context.Context) error {
 	c.conn.Store(conn)
 	defer c.conn.Store(nil)
 	c.log.Info("bridge: connected — serving ACP conversations", "workspace", c.workspace)
+	// Not only at the next heartbeat: a turn that was stopped while the bridge
+	// was away keeps its session busy until the server repeats the stop.
+	if len(c.handler.Waiting()) > 0 {
+		if err := c.ping(ctx, conn); err != nil {
+			return fmt.Errorf("sending ping: %w", err)
+		}
+	}
 
 	heartbeatCtx, cancelHeartbeat := context.WithCancel(ctx)
 	defer cancelHeartbeat()
@@ -242,13 +262,22 @@ func (c *Client) heartbeatLoop(ctx context.Context, conn *websocket.Conn) {
 	for {
 		select {
 		case <-ticker.C:
-			if err := wsjson.Write(ctx, conn, map[string]string{"type": "ping"}); err != nil {
+			if err := c.ping(ctx, conn); err != nil {
 				return
 			}
 		case <-ctx.Done():
 			return
 		}
 	}
+}
+
+func (c *Client) ping(ctx context.Context, conn *websocket.Conn) error {
+	msg := map[string]any{"type": "ping"}
+	// The server answers with a stop for a turn whose stop got lost.
+	if waiting := c.handler.Waiting(); len(waiting) > 0 {
+		msg["waiting"] = waiting
+	}
+	return wsjson.Write(ctx, conn, msg)
 }
 
 func (c *Client) handleMessage(ctx context.Context, msg map[string]any) {
@@ -259,6 +288,8 @@ func (c *Client) handleMessage(ctx context.Context, msg map[string]any) {
 	case "stop_turn", "pause_turn":
 		convID, _ := msg["conversation_id"].(string)
 		c.handler.Interrupt(convID, msgType == "pause_turn")
+	case "permission_answer":
+		c.handler.AnswerPermission(msg)
 	case "pong":
 		// no-op
 	default:

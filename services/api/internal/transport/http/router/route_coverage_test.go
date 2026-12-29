@@ -304,6 +304,7 @@ var globalChatRoutes = map[string]string{
 var iamResourceRoutes = mergeRoutes(roleRoutes, initiativeRoutes, projectGroupRoutes, globalChatRoutes, map[string]string{
 	"GET /api/v1/agents/me/conversations/{conversationId}":                                                                                    resConversationByID,
 	"GET /api/v1/agents/me/conversations/{conversationId}/events":                                                                             resConversationByID,
+	"POST /api/v1/agents/conversations/{conversationId}/permission-requests/{requestId}/answer":                                               resConversationByID,
 	"GET /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions":                                                                         resAgent,
 	"POST /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions":                                                                        resAgent,
 	"POST /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions/{sessionId}/messages":                                                   resAgent,

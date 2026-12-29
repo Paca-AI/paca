@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -376,6 +377,17 @@ func recordFakeMethod(method string) {
 	_, _ = f.WriteString(method + "\n")
 }
 
+// withFakeModes adds the session modes of a Codex-like agent to a session/new or
+// session/load result when PACA_FAKE_AGENT_CURRENT_MODE names the current one.
+func withFakeModes(result map[string]any) map[string]any {
+	if current := os.Getenv("PACA_FAKE_AGENT_CURRENT_MODE"); current != "" {
+		result["modes"] = map[string]any{"currentModeId": current, "availableModes": []map[string]any{
+			{"id": "read-only"}, {"id": "agent"}, {"id": "agent-full-access"},
+		}}
+	}
+	return result
+}
+
 func runFakeACPAgent(behavior string) {
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 64*1024), 1<<20)
@@ -402,7 +414,7 @@ func runFakeACPAgent(behavior string) {
 				continue // never respond, simulating a slow npx cold start
 			}
 			result := map[string]any{"protocolVersion": 1}
-			if behavior == "load" || behavior == "load_fail" {
+			if behavior == "load" || behavior == "load_fail" || behavior == "permission" {
 				result["agentCapabilities"] = map[string]any{"loadSession": true}
 			}
 			write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID), "result": result})
@@ -419,14 +431,81 @@ func runFakeACPAgent(behavior string) {
 				"update": map[string]any{"sessionUpdate": "agent_message_chunk",
 					"content": map[string]any{"type": "text", "text": "REPLAYED"}},
 			}})
-			write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID), "result": map[string]any{}})
+			write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID), "result": withFakeModes(map[string]any{})})
 		case "session/new":
 			recordFakeMethod(msg.Method)
 			write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID),
-				"result": map[string]any{"sessionId": "sess-1"}})
+				"result": withFakeModes(map[string]any{"sessionId": "sess-1"})})
 		case "session/set_mode":
+			var req struct {
+				Params struct {
+					ModeID string `json:"modeId"`
+				} `json:"params"`
+			}
+			_ = json.Unmarshal(in.Bytes(), &req)
+			recordFakeMethod("mode:" + req.Params.ModeID)
+			if os.Getenv("PACA_FAKE_AGENT_SET_MODE_FAILS") == "1" {
+				write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID),
+					"error": map[string]any{"code": -32603, "message": "no"}})
+				continue
+			}
 			write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID), "result": map[string]any{}})
 		case "session/prompt":
+			if behavior == "permission" {
+				// Ask before acting, then say what the answer was. The outcome is
+				// the whole point, so nothing is written until it arrives.
+				write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{
+					"sessionId": "sess-1",
+					"update": map[string]any{"sessionUpdate": "agent_message_chunk",
+						"content": map[string]any{"type": "text", "text": "Let me clean up."}},
+				}})
+				write(map[string]any{"jsonrpc": "2.0", "id": 900, "method": "session/request_permission",
+					"params": map[string]any{
+						"sessionId": "sess-1",
+						"toolCall":  map[string]any{"toolCallId": "tc-1", "title": "rm -rf build"},
+						"options": []map[string]any{
+							{"optionId": "yes", "name": "Allow once", "kind": "allow_once"},
+							{"optionId": "no", "name": "Reject", "kind": "reject_once"},
+						},
+					}})
+				var reply struct {
+					ID     int `json:"id"`
+					Result struct {
+						Outcome struct {
+							Outcome  string `json:"outcome"`
+							OptionID string `json:"optionId"`
+						} `json:"outcome"`
+					} `json:"result"`
+				}
+				cancelled := false
+				for in.Scan() {
+					if strings.Contains(in.Text(), "session/cancel") {
+						cancelled = true
+					}
+					if json.Unmarshal(in.Bytes(), &reply) == nil && reply.ID == 900 {
+						break
+					}
+				}
+				stopReason := "end_turn"
+				if reply.Result.Outcome.Outcome == "cancelled" {
+					if !cancelled {
+						// As strict as an agent may be: ACP answers "cancelled"
+						// only after session/cancel.
+						write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID),
+							"error": map[string]any{"code": -32603, "message": "cancelled out of the blue"}})
+						continue
+					}
+					stopReason = "cancelled"
+				}
+				write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{
+					"sessionId": "sess-1",
+					"update": map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{
+						"type": "text", "text": "answer=" + reply.Result.Outcome.Outcome + ":" + reply.Result.Outcome.OptionID}},
+				}})
+				write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(msg.ID),
+					"result": map[string]any{"stopReason": stopReason}})
+				continue
+			}
 			if behavior == "cancel" {
 				// Wait for the client to actually send session/cancel
 				// before answering, so the test's Interrupt call is what

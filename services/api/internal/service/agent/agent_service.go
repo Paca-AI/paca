@@ -352,6 +352,8 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 		TriggerDescriptionWrite:  triggerEnabledOrDefault(in.TriggerDescriptionWrite),
 		TriggerAutomationMessage: triggerEnabledOrDefault(in.TriggerAutomationMessage),
 		TriggerChatMessage:       triggerEnabledOrDefault(in.TriggerChatMessage),
+
+		ACPAutoApprove: in.ACPAutoApprove == nil || *in.ACPAutoApprove,
 	}
 
 	switch agentType {
@@ -575,6 +577,9 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 		}
 		if in.ACPCommand != nil {
 			a.ACPCommand = in.ACPCommand
+		}
+		if in.ACPAutoApprove != nil {
+			a.ACPAutoApprove = *in.ACPAutoApprove
 		}
 		if in.ACPModel != nil || in.ACPEffort != nil {
 			model, effort := a.ACPModel, a.ACPEffort
@@ -844,6 +849,8 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 		TriggerDescriptionWrite:  triggerEnabledOrDefault(in.TriggerDescriptionWrite),
 		TriggerAutomationMessage: triggerEnabledOrDefault(in.TriggerAutomationMessage),
 		TriggerChatMessage:       triggerEnabledOrDefault(in.TriggerChatMessage),
+
+		ACPAutoApprove: in.ACPAutoApprove == nil || *in.ACPAutoApprove,
 	}
 
 	if agentType == agentdom.AgentTypeACP {
@@ -983,6 +990,9 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		}
 		if in.ACPCommand != nil {
 			a.ACPCommand = in.ACPCommand
+		}
+		if in.ACPAutoApprove != nil {
+			a.ACPAutoApprove = *in.ACPAutoApprove
 		}
 		if in.ACPModel != nil || in.ACPEffort != nil {
 			model, effort := a.ACPModel, a.ACPEffort
@@ -1943,6 +1953,40 @@ func (s *Service) PauseConversation(ctx context.Context, projectID, conversation
 	})
 }
 
+// AnswerPermissionRequest implements agentdom.Service.AnswerPermissionRequest.
+func (s *Service) AnswerPermissionRequest(ctx context.Context, projectID, conversationID, memberID uuid.UUID, requestID, optionID string) error {
+	c, err := s.GetConversation(ctx, projectID, conversationID, memberID)
+	if err != nil {
+		return err
+	}
+	return s.answerPermissionRequest(ctx, c, requestID, optionID, map[string]any{
+		"project_id":  projectID.String(),
+		"answered_by": memberID.String(),
+	})
+}
+
+// answerPermissionRequest is AnswerPermissionRequest's and
+// AnswerGlobalPermissionRequest's shared body, on a conversation the caller may
+// act on. Nothing is written here: only the bridge knows whether the agent is
+// still waiting, so of two people answering at once it takes the first.
+func (s *Service) answerPermissionRequest(ctx context.Context, c *agentdom.AgentConversation, requestID, optionID string, payload map[string]any) error {
+	req, err := s.repo.FindPermissionRequest(ctx, c.ID, requestID)
+	if err != nil {
+		return err
+	}
+	if err := req.CheckAnswer(optionID); err != nil {
+		return err
+	}
+	// A turn that ended without its bridge left the request open.
+	if agentdom.ConversationStatus(c.Status) != agentdom.ConversationStatusRunning {
+		return agentdom.ErrConversationNotRunning
+	}
+	payload["conversation_id"] = c.ID.String()
+	payload["request_id"] = requestID
+	payload["option_id"] = optionID
+	return s.publishTrigger(ctx, events.TopicAgentPermissionAnswer, payload)
+}
+
 // Heartbeat refreshes a chat conversation's idle timer. Fires on a ~30s
 // interval per open browser tab (see apps/web) — deliberately does not touch
 // Postgres; ai-agent cross-checks project_id in-memory before honoring it
@@ -2222,6 +2266,15 @@ func (s *Service) PauseGlobalConversation(ctx context.Context, conversationID, a
 	return s.publishTrigger(ctx, events.TopicAgentPause, map[string]any{
 		"conversation_id": conversationID.String(),
 	})
+}
+
+// AnswerGlobalPermissionRequest implements agentdom.Service.AnswerGlobalPermissionRequest.
+func (s *Service) AnswerGlobalPermissionRequest(ctx context.Context, conversationID, actorAccountID uuid.UUID, requestID, optionID string) error {
+	c, err := s.GetGlobalConversation(ctx, conversationID, actorAccountID)
+	if err != nil {
+		return err
+	}
+	return s.answerPermissionRequest(ctx, c, requestID, optionID, map[string]any{})
 }
 
 // GlobalHeartbeat refreshes a global conversation's idle timer.

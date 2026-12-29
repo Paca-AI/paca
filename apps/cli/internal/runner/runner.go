@@ -77,6 +77,12 @@ type conversationState struct {
 	// applied once after session/new.
 	model  string
 	effort string
+	// autoApprove is the agent's setting for the current turn. When it is off,
+	// a person answers the agent's permission requests (see permission.go).
+	// sessionAutoApprove is the value client was started with. Written before
+	// runTurn's goroutine starts, like command.
+	autoApprove        bool
+	sessionAutoApprove bool
 
 	// key is the session key (see Runner.sessionKeyFor) this state is stored
 	// under; set once at creation and used to persist/restore the ACP
@@ -163,6 +169,10 @@ type conversationState struct {
 	// update for this turn instead of buffering it into a later turn. Reset
 	// at the start of every turn. Guarded by mu.
 	turnFinalized bool
+
+	// permissions holds the current turn's unanswered permission requests by
+	// request id. Guarded by mu.
+	permissions map[string]*pendingPermission
 
 	// outbound is this conversation's own local queue of not-yet-delivered
 	// bridge messages (events and turn_status), drained in order by a
@@ -396,6 +406,10 @@ func (r *Runner) StartTurn(ctx context.Context, msg map[string]any) {
 	// conversation's retained state and should see the agent's latest values.
 	state.model, _ = msg["acp_model"].(string)
 	state.effort, _ = msg["acp_effort"].(string)
+	// A server that does not send the setting predates it and expects the
+	// requests to be approved.
+	autoApprove, ok := msg["acp_auto_approve"].(bool)
+	state.autoApprove = autoApprove || !ok
 
 	state.turnRunning = true
 	state.currentConversationID = conversationID
@@ -427,6 +441,9 @@ func (r *Runner) Interrupt(conversationID string, pause bool) {
 	}
 	r.mu.Unlock()
 	if state == nil {
+		if pause {
+			r.reportLostTurn(conversationID, "finished", "")
+		}
 		return
 	}
 
@@ -471,6 +488,13 @@ func (r *Runner) Interrupt(conversationID string, pause bool) {
 	if err := client.Cancel(sessionID); err != nil {
 		r.log.Warn("runner: failed to send session/cancel", "conversation_id", conversationID, "error", err)
 	}
+	// After session/cancel, as ACP asks: an agent that hears "cancelled" first
+	// could take it for a failure of the turn.
+	state.mu.Lock()
+	if state.turnDone == done { // still the turn that is being stopped
+		r.cancelPermissionsLocked(state)
+	}
+	state.mu.Unlock()
 
 	go func() {
 		select {
@@ -609,8 +633,19 @@ func (r *Runner) ensureSession(
 	state.mu.Lock()
 	client := state.client
 	sessionID := state.sessionID
+	if client != nil && state.sessionAutoApprove != state.autoApprove {
+		// Whether the agent asks is decided when its session starts, so a
+		// changed setting needs a new one. An agent that can load sessions
+		// keeps its history.
+		state.client, state.sessionID = nil, ""
+	}
+	restart := client != nil && state.client == nil
 	state.mu.Unlock()
-	if client != nil {
+	if restart {
+		r.log.Info("runner: restarting the ACP session: auto-approve changed",
+			"conversation_id", conversationID, "auto_approve", state.autoApprove)
+		_ = client.Close()
+	} else if client != nil {
 		return client, sessionID, nil
 	}
 
@@ -620,6 +655,9 @@ func (r *Runner) ensureSession(
 	// flight from state at each callback instead, so every event is
 	// attributed to the right Paca conversation thread.
 	env := append(append([]string{}, r.env...), provider.ModelEnv(state.acpProvider, state.model)...)
+	if !state.autoApprove {
+		env = append(env, provider.AskEnv(state.acpProvider)...)
+	}
 	client, err := acpclient.Spawn(state.command, r.workspace, env, func(u acpclient.Update) {
 		if state.loading.Load() {
 			return // history replay from session/load
@@ -629,6 +667,12 @@ func (r *Runner) ensureSession(
 	}, r.log)
 	if err != nil {
 		return nil, "", fmt.Errorf("spawning %v: %w", state.command, err)
+	}
+
+	if !state.autoApprove {
+		client.SetPermissionHandler(func(req acpclient.PermissionRequest) string {
+			return r.requestPermission(state, req)
+		})
 	}
 
 	if err := client.Initialize(ctx); err != nil {
@@ -675,7 +719,13 @@ func (r *Runner) ensureSession(
 	r.sessions.set(state.acpProvider, state.key, info.SessionID)
 	sessionID, modes := info.SessionID, info.Modes
 
-	if mode := provider.PermissionMode(state.acpProvider); mode != "" && modes.Offers(mode) {
+	mode := provider.PermissionMode(state.acpProvider)
+	if !state.autoApprove {
+		if err := enterAskMode(ctx, client, state.acpProvider, sessionID, modes); err != nil {
+			_ = client.Close()
+			return nil, "", err
+		}
+	} else if mode != "" && modes.Offers(mode) {
 		if err := client.SetMode(ctx, sessionID, mode); err != nil {
 			r.log.Warn("runner: failed to set permission-bypass session mode",
 				"conversation_id", conversationID, "mode", mode, "error", err)
@@ -687,8 +737,27 @@ func (r *Runner) ensureSession(
 	state.mu.Lock()
 	state.client = client
 	state.sessionID = sessionID
+	state.sessionAutoApprove = state.autoApprove
 	state.mu.Unlock()
 	return client, sessionID, nil
+}
+
+// enterAskMode makes a session ask that starts in a mode in which acpProvider's
+// agent acts unasked, or that does not say which mode it is in. That is Codex's
+// default, and also the mode it restores a session in if auto-approve was on
+// when that last ran. A mode the user configured is left alone. An error means
+// the agent may act without asking, so the turn must not run.
+func enterAskMode(
+	ctx context.Context, client *acpclient.Client, acpProvider, sessionID string, modes *acpclient.SessionModeState,
+) error {
+	ask := provider.AskMode(acpProvider)
+	if ask == "" || modes != nil && !provider.ActsUnasked(acpProvider, modes.CurrentModeID) {
+		return nil
+	}
+	if err := client.SetMode(ctx, sessionID, ask); err != nil {
+		return fmt.Errorf("auto-approve is off, but the agent would not switch to its %q mode: %w", ask, err)
+	}
+	return nil
 }
 
 // authenticate completes the ACP authentication step when the agent
@@ -914,6 +983,11 @@ func (r *Runner) awaitLateOutput(ctx context.Context, state *conversationState) 
 func (s *conversationState) turnInterrupted() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.interruptedLocked()
+}
+
+// interruptedLocked is turnInterrupted for a caller that holds s.mu.
+func (s *conversationState) interruptedLocked() bool {
 	if s.turnInterruptCh == nil {
 		return false
 	}
@@ -936,6 +1010,7 @@ func (r *Runner) finalizeTurn(state *conversationState, conversationID, projectI
 	state.turnFinalized = true
 	producedOutput := state.turnProducedOutput
 	r.flushChunks(state, conversationID, projectID)
+	r.cancelPermissionsLocked(state)
 	return producedOutput
 }
 

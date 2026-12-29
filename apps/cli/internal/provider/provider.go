@@ -8,7 +8,10 @@
 // source of truth).
 package provider
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // info is one built-in provider's static metadata.
 type info struct {
@@ -24,6 +27,15 @@ type info struct {
 	// individually (which happens unconditionally regardless of mode, so
 	// nothing hangs either way).
 	permissionMode string
+	// askMode is the session mode that asks a person before the agent edits a
+	// file or runs a command. Empty when unknown.
+	askMode string
+	// unaskedModes are the session modes, besides permissionMode, that the
+	// agent picks by itself and that do either without asking.
+	unaskedModes []string
+	// askEnv is added to the environment of an agent that has to be told at
+	// startup to ask before it acts.
+	askEnv []string
 }
 
 // registry mirrors ACP_PROVIDERS in the OpenHands SDK reference
@@ -42,10 +54,14 @@ var registry = map[string]info{
 	"claude-code": {
 		defaultCommand: []string{"npx", "-y", "@agentclientprotocol/claude-agent-acp@0.107.0"},
 		permissionMode: "bypassPermissions",
+		askMode:        "default",
 	},
 	"codex": {
 		defaultCommand: []string{"npx", "-y", "@agentclientprotocol/codex-acp@1.1.2"},
 		permissionMode: "agent-full-access",
+		askMode:        "read-only",
+		// The default. It asks only to leave the workspace or use the network.
+		unaskedModes: []string{"agent"},
 	},
 	"gemini-cli": {
 		defaultCommand: []string{"npx", "-y", "@google/gemini-cli@0.46.0", "--acp"},
@@ -53,6 +69,7 @@ var registry = map[string]info{
 	},
 	"goose": {
 		defaultCommand: []string{"goose", "acp"},
+		askEnv:         []string{"GOOSE_MODE=approve"},
 	},
 	"opencode": {
 		defaultCommand: []string{"opencode", "acp"},
@@ -97,4 +114,23 @@ func ModelEnv(acpProvider, model string) []string {
 // regardless.
 func PermissionMode(acpProvider string) string {
 	return registry[acpProvider].permissionMode
+}
+
+// AskMode returns the session mode in which acpProvider's agent asks before it
+// acts, or "" if none is known.
+func AskMode(acpProvider string) string {
+	return registry[acpProvider].askMode
+}
+
+// ActsUnasked reports whether acpProvider's agent acts without asking in mode
+// although its user did not choose that.
+func ActsUnasked(acpProvider, mode string) bool {
+	p := registry[acpProvider]
+	return p.askMode != "" && (mode == p.permissionMode || slices.Contains(p.unaskedModes, mode))
+}
+
+// AskEnv returns the KEY=VALUE environment entries that make acpProvider's
+// agent ask before it acts, or nil if it needs none.
+func AskEnv(acpProvider string) []string {
+	return registry[acpProvider].askEnv
 }

@@ -17,7 +17,9 @@ package acpbridge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -84,7 +86,10 @@ type Conn interface {
 type connEntry struct {
 	conn      Conn
 	sessionID string
-	cancel    context.CancelFunc
+	// presence is the presence key's value while this connection is up; see
+	// presenceValue.
+	presence string
+	cancel   context.CancelFunc
 	// done is closed once both the forwarder and eviction-watcher
 	// goroutines have actually exited — Unregister waits on it before
 	// returning, mirroring Python's `task.cancel(); await task`: without
@@ -149,6 +154,19 @@ func New(redisClient *redis.Client, publisher *messaging.Publisher, log Logger) 
 	}
 }
 
+// CapabilityPermissionRequests is what a bridge says in its hello when it
+// honors start_turn's acp_auto_approve. An older bridge approves everything.
+const CapabilityPermissionRequests = "permission_requests"
+
+// presenceValue is what the presence key holds, so that every replica can tell
+// what the connected bridge is capable of.
+func presenceValue(capabilities []string) string {
+	if slices.Contains(capabilities, CapabilityPermissionRequests) {
+		return CapabilityPermissionRequests
+	}
+	return "1"
+}
+
 func presenceKey(agentID uuid.UUID) string     { return presencePrefix + agentID.String() }
 func dispatchChannel(agentID uuid.UUID) string { return dispatchPrefix + agentID.String() }
 func controlChannel(agentID uuid.UUID) string  { return controlPrefix + agentID.String() }
@@ -156,6 +174,8 @@ func controlChannel(agentID uuid.UUID) string  { return controlPrefix + agentID.
 // Register marks agentID's local bridge as connected on this process.
 // Publishes an "agent.acp_bridge.status" realtime event so the frontend can
 // react immediately instead of polling the status endpoint.
+//
+// capabilities is what the bridge's hello said it can do; see AsksPermission.
 //
 // Returns a sessionID the caller (server.go) must pass back to Unregister —
 // it's how a stale disconnect (a connection that just lost an eviction race
@@ -165,7 +185,7 @@ func controlChannel(agentID uuid.UUID) string  { return controlPrefix + agentID.
 // (tracked by presence, so this catches a connection on a different
 // replica — or the other service — too), it is evicted. Only one bridge
 // session per agent is allowed at a time.
-func (r *Registry) Register(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID, conn Conn) (string, error) {
+func (r *Registry) Register(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID, conn Conn, capabilities ...string) (string, error) {
 	unlock := r.registerLocks.Lock(agentID)
 	defer unlock()
 
@@ -176,12 +196,13 @@ func (r *Registry) Register(ctx context.Context, agentID uuid.UUID, projectID *u
 	alreadyOnline := n > 0
 
 	sessionID := uuid.New().String()
-	if err := r.redis.Set(ctx, presenceKey(agentID), "1", presenceTTL).Err(); err != nil {
+	presence := presenceValue(capabilities)
+	if err := r.redis.Set(ctx, presenceKey(agentID), presence, presenceTTL).Err(); err != nil {
 		return "", fmt.Errorf("acpbridge: set presence for agent %s: %w", agentID, err)
 	}
 
 	connCtx, cancel := context.WithCancel(context.Background())
-	entry := &connEntry{conn: conn, sessionID: sessionID, cancel: cancel, done: make(chan struct{})}
+	entry := &connEntry{conn: conn, sessionID: sessionID, presence: presence, cancel: cancel, done: make(chan struct{})}
 
 	r.mu.Lock()
 	prev, hadPrev := r.connections[agentID]
@@ -331,7 +352,7 @@ func (r *Registry) Heartbeat(ctx context.Context, agentID uuid.UUID, sessionID s
 	}
 
 	// NX: never overwrite a key a concurrent Register has just set.
-	restored, err := r.redis.SetNX(ctx, presenceKey(agentID), "1", presenceTTL).Result()
+	restored, err := r.redis.SetNX(ctx, presenceKey(agentID), entry.presence, presenceTTL).Result()
 	if err != nil {
 		return fmt.Errorf("acpbridge: restore presence for agent %s: %w", agentID, err)
 	}
@@ -352,7 +373,17 @@ func (r *Registry) IsOnline(ctx context.Context, agentID uuid.UUID) (bool, error
 	return n > 0, nil
 }
 
-// Dispatch publishes a message (start_turn/stop_turn/pause_turn) to
+// AsksPermission reports whether agentID's connected bridge can put the
+// agent's permission requests to a person.
+func (r *Registry) AsksPermission(ctx context.Context, agentID uuid.UUID) (bool, error) {
+	value, err := r.redis.Get(ctx, presenceKey(agentID)).Result()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return false, fmt.Errorf("acpbridge: read presence for agent %s: %w", agentID, err)
+	}
+	return value == CapabilityPermissionRequests, nil
+}
+
+// Dispatch publishes a message (start_turn/stop_turn/pause_turn/permission_answer) to
 // agentID's bridge. Returns false without publishing if the agent isn't
 // currently connected (checked first — Valkey Pub/Sub drops messages with
 // no subscriber rather than queuing them, so callers must not rely on

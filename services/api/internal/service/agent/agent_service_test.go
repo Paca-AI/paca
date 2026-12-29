@@ -113,6 +113,7 @@ type mockAgentRepo struct {
 	updateConversationStatus             func(ctx context.Context, id uuid.UUID, status string) error
 	updateConversationTitle              func(ctx context.Context, id uuid.UUID, title string) error
 	softDeleteConversation               func(ctx context.Context, id uuid.UUID) error
+	findPermissionRequest                func(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error)
 	claimConversationStatus              func(ctx context.Context, id uuid.UUID, fromStatus, toStatus string) (bool, error)
 	claimQueuedForDispatch               func(ctx context.Context, conversationID, agentID uuid.UUID, limit int) (claimed, atCapacity bool, err error)
 	updateConversation                   func(ctx context.Context, conv *agentdom.AgentConversation) error
@@ -474,6 +475,13 @@ func (m *mockAgentRepo) UpdateConversationTitle(ctx context.Context, id uuid.UUI
 		return m.updateConversationTitle(ctx, id, title)
 	}
 	return nil
+}
+
+func (m *mockAgentRepo) FindPermissionRequest(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error) {
+	if m.findPermissionRequest != nil {
+		return m.findPermissionRequest(ctx, conversationID, requestID)
+	}
+	return nil, agentdom.ErrPermissionRequestNotFound
 }
 
 func (m *mockAgentRepo) SoftDeleteConversation(ctx context.Context, id uuid.UUID) error {

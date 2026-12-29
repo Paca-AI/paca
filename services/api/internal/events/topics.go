@@ -206,6 +206,9 @@ const (
 	// replied to again.
 	TopicAgentStop  = "agent.stop"
 	TopicAgentPause = "agent.pause"
+	// TopicAgentPermissionAnswer carries a person's answer to a permission
+	// request of an acp agent.
+	TopicAgentPermissionAnswer = "agent.permission_answer"
 	// TopicAgentHeartbeat refreshes a chat conversation's idle timer; fired
 	// periodically by the frontend while a conversation is loaded in a tab.
 	TopicAgentHeartbeat = "agent.heartbeat"

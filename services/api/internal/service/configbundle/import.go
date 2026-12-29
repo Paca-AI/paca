@@ -317,6 +317,8 @@ func (s *Service) Apply(ctx context.Context, projectID uuid.UUID, data []byte, o
 			TriggerDescriptionWrite:  true,
 			TriggerAutomationMessage: true,
 			TriggerChatMessage:       true,
+
+			ACPAutoApprove: true,
 		}
 		switch r.Spec.AgentType {
 		case "llm":

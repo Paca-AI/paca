@@ -146,6 +146,10 @@ type ConversationService interface {
 	// PauseConversation interrupts the in-flight turn only — the sandbox
 	// stays alive and the conversation can be replied to again once it pauses.
 	PauseConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) error
+	// AnswerPermissionRequest hands a person's choice for a permission request
+	// of an acp agent to the agent's bridge. The bridge takes the first answer
+	// it gets and records it as a permission_resolved event.
+	AnswerPermissionRequest(ctx context.Context, projectID, conversationID, memberID uuid.UUID, requestID, optionID string) error
 	// RetryConversation re-runs a failed or stopped non-chat conversation:
 	// it creates a new conversation (RetryOfConversationID = conversationID)
 	// with the same agent and trigger, and dispatches it through the agent's
@@ -195,6 +199,8 @@ type ConversationService interface {
 	GetGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) (*AgentConversation, error)
 	StopGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) error
 	PauseGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) error
+	// AnswerGlobalPermissionRequest is AnswerPermissionRequest for a global chat.
+	AnswerGlobalPermissionRequest(ctx context.Context, conversationID, actorAccountID uuid.UUID, requestID, optionID string) error
 	// UpdateGlobalConversationTitle/DeleteGlobalConversation are
 	// UpdateConversationTitle/DeleteConversation's global-chat siblings —
 	// see those doc comments.
@@ -249,6 +255,8 @@ type CreateAgentInput struct {
 	ACPCommand  []string
 	ACPModel    string
 	ACPEffort   string
+	// ACPAutoApprove: nil means on. See Agent.ACPAutoApprove.
+	ACPAutoApprove *bool
 	// CLIProvider is one of claude-code | codex | cursor-agent | gemini-cli
 	// — required (and the fields below meaningful) only when AgentType is
 	// "provider_cli". See Agent.CLIProvider's doc comment.
@@ -323,6 +331,7 @@ type CreateGlobalAgentInput struct {
 	ACPCommand        []string
 	ACPModel          string
 	ACPEffort         string
+	ACPAutoApprove    *bool
 	SystemPrompt      string
 	MaxIterations     int
 	TimeoutMinutes    int
@@ -365,6 +374,7 @@ type UpdateAgentInput struct {
 	ACPCommand        []string
 	ACPModel          *string
 	ACPEffort         *string
+	ACPAutoApprove    *bool
 	// CLIProvider/CLIModel/CLIAuthMode/CLIAPIKey mirror CreateAgentInput's
 	// fields — nil means "unchanged" (same convention as every other
 	// pointer field here); only meaningful for an existing provider_cli

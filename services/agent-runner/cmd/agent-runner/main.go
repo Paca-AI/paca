@@ -21,7 +21,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Paca-AI/agent-runner/internal/acpbridge"
@@ -200,7 +199,9 @@ func run(log *slog.Logger) error {
 	// doc comment for why blocking here used to be a crash-loop risk.
 	go reconcileEnvironmentsOnStartup(ctx, envRepo, encryptor, acpServer, settings.MCPDevSourceDir, log)
 	go reconcileRunningConversationsOnStartup(ctx, convRepo, sandboxBackend, publisher, log)
-	go reapStaleConversations(ctx, convRepo, publisher, acpDispatcher.Watching, log)
+	go reapStaleConversations(ctx, convRepo, publisher, func(conv postgres.RunningConversation) bool {
+		return acpDispatcher.Watching(conv.ID) || acpDispatcher.AwaitingAnswer(ctx, conv.ID)
+	}, log)
 	go reapIdleChatSandboxes(ctx, h, chatSandboxes, inFlight, settings.ChatSandboxIdleTimeout, log)
 	go reapIdleProviderCLIClients(ctx, h, providerCLIEnvClients, inFlight, settings.ChatSandboxIdleTimeout, log)
 	go reapIdleEnvironments(ctx, envRepo, sandboxBackend, log)
@@ -882,13 +883,15 @@ func failOrphanedRunningConversation(
 // its process dies the row ages past reconcileConversationGrace (or, for acp,
 // acpOrphanedAfter) and is failed here. The periodic pass (not startup) owns
 // these rows so an undispatched trigger waiting in the stream can first be
-// read and heartbeated. watchedACP reports whether this process still has a
-// watchdog on an acp conversation, see acpbridge.Dispatcher.Watching.
+// read and heartbeated. liveACP reports whether an acp conversation is still
+// accounted for: this process has a watchdog on it, or it waits for a person to
+// answer a permission request (see acpbridge.Dispatcher's Watching and
+// AwaitingAnswer).
 func reapStaleConversations(
 	ctx context.Context,
 	convRepo *postgres.ConversationRepository,
 	publisher *messaging.Publisher,
-	watchedACP func(uuid.UUID) bool,
+	liveACP func(postgres.RunningConversation) bool,
 	log *slog.Logger,
 ) {
 	ticker := time.NewTicker(conversationReconcileInterval)
@@ -898,7 +901,7 @@ func reapStaleConversations(
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
-			reapStaleConversationsOnce(ctx, convRepo, publisher, watchedACP, log, now)
+			reapStaleConversationsOnce(ctx, convRepo, publisher, liveACP, log, now)
 		}
 	}
 }
@@ -908,7 +911,7 @@ func reapStaleConversationsOnce(
 	ctx context.Context,
 	convRepo *postgres.ConversationRepository,
 	publisher *messaging.Publisher,
-	watchedACP func(uuid.UUID) bool,
+	liveACP func(postgres.RunningConversation) bool,
 	log *slog.Logger,
 	now time.Time,
 ) {
@@ -924,7 +927,7 @@ func reapStaleConversationsOnce(
 		switch {
 		case shouldReapStaleEnvironmentConversation(conv, now):
 			staleBefore, errorMessage = now.Add(-reconcileConversationGrace), orphanedConversationMessage
-		case shouldReapStaleACPConversation(conv, now) && !watchedACP(conv.ID):
+		case shouldReapStaleACPConversation(conv, now) && !liveACP(conv):
 			staleBefore, errorMessage = now.Add(-acpOrphanedAfter(conv)), orphanedACPConversationMessage
 		default:
 			continue
