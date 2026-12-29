@@ -70,13 +70,19 @@ type fakeQuestionConvs struct {
 	conv    *agentdom.AgentConversation
 	agent   *agentdom.Agent
 	request *agentdom.PermissionRequest
+	// closesAfterFirstLook makes the request open only once.
+	closesAfterFirstLook bool
 }
 
 func (f fakeQuestionConvs) FindPermissionRequest(context.Context, uuid.UUID, string) (*agentdom.PermissionRequest, error) {
 	if f.request == nil {
 		return nil, agentdom.ErrPermissionRequestNotFound
 	}
-	return f.request, nil
+	seen := *f.request
+	if f.closesAfterFirstLook {
+		f.request.Resolved = true
+	}
+	return &seen, nil
 }
 
 func (f fakeQuestionConvs) FindConversationByID(context.Context, uuid.UUID) (*agentdom.AgentConversation, error) {
@@ -228,6 +234,21 @@ func TestQuestionConsumer_ALatePermissionRequestIsNotAnnouncedOnceClosed(t *test
 		if want := strings.Repeat("é", 200) + "…"; !closed && svc.got.Question != want {
 			t.Errorf("question = %q, want it cut at 200 characters", svc.got.Question)
 		}
+	}
+}
+
+// Another replica can handle the end of a request while this one is announcing
+// it, before there is a notification to mark read.
+func TestQuestionConsumer_ARequestClosedWhileItIsAnnouncedEndsUpRead(t *testing.T) {
+	svc := &failingQuestionSvc{}
+	c, client, msg := questionFx(t, svc)
+	convs := c.repo.(fakeQuestionConvs)
+	convs.request, convs.closesAfterFirstLook = &agentdom.PermissionRequest{}, true
+	c.repo = convs
+	c.handle(permissionEvent(msg, "permission_request", `{"requestId":"r1"}`))
+	want := [2]uuid.UUID{notificationdom.PermissionRequestNotificationID(convs.conv.ID, "r1"), *convs.conv.ActorAccountID}
+	if svc.calls != 1 || len(svc.read) != 1 || svc.read[0] != want || pendingQuestions(t, client) != 0 {
+		t.Fatalf("calls=%d read=%v pending=%d, want it announced and marked read", svc.calls, svc.read, pendingQuestions(t, client))
 	}
 }
 

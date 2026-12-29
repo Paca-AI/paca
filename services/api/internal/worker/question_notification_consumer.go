@@ -269,20 +269,14 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 		c.ack(ctx, msg.ID)
 		return
 	}
-	var id uuid.UUID
-	if requestID != "" {
-		id = notificationdom.PermissionRequestNotificationID(conv.ID, requestID)
-	}
-	if eventType == "permission_resolved" {
+	switch {
+	case eventType == "permission_resolved":
 		// Answered, by anyone, or cancelled: nothing waits for the owner any more.
-		err = c.notificationSvc.MarkAsRead(ctx, id, recipient)
-		if errors.Is(err, notificationdom.ErrNotificationNotFound) {
-			err = nil
-		}
-	} else if closed, findErr := c.requestClosed(ctx, conv.ID, requestID); findErr != nil {
-		err = findErr
-	} else if !closed {
-		err = c.notify(ctx, conv, recipient, id, question)
+		err = c.markRead(ctx, conv.ID, requestID, recipient)
+	case requestID != "":
+		err = c.notifyRequest(ctx, conv, recipient, requestID, question)
+	default:
+		err = c.notify(ctx, conv, recipient, uuid.Nil, question)
 	}
 	if err != nil {
 		// Not acked: the reclaimer redelivers it and dead-letters it if it keeps
@@ -293,12 +287,34 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 	c.ack(ctx, msg.ID)
 }
 
-// requestClosed reports whether the permission request of an event has been
-// answered or cancelled since, as when the event is read late or once more.
-func (c *QuestionNotificationConsumer) requestClosed(ctx context.Context, conversationID uuid.UUID, requestID string) (bool, error) {
-	if requestID == "" {
-		return false, nil // a question
+// notifyRequest tells the owner about a permission request, unless it is closed
+// by now: the event may be read late, or once more.
+func (c *QuestionNotificationConsumer) notifyRequest(ctx context.Context, conv *agentdom.AgentConversation, recipient uuid.UUID, requestID, action string) error {
+	closed, err := c.requestClosed(ctx, conv.ID, requestID)
+	if err != nil || closed {
+		return err
 	}
+	if err := c.notify(ctx, conv, recipient, notificationdom.PermissionRequestNotificationID(conv.ID, requestID), action); err != nil {
+		return err
+	}
+	// Another replica may have handled its end in between, and found no
+	// notification to mark read.
+	if closed, err = c.requestClosed(ctx, conv.ID, requestID); err != nil || !closed {
+		return err
+	}
+	return c.markRead(ctx, conv.ID, requestID, recipient)
+}
+
+func (c *QuestionNotificationConsumer) markRead(ctx context.Context, conversationID uuid.UUID, requestID string, recipient uuid.UUID) error {
+	err := c.notificationSvc.MarkAsRead(ctx, notificationdom.PermissionRequestNotificationID(conversationID, requestID), recipient)
+	if errors.Is(err, notificationdom.ErrNotificationNotFound) {
+		return nil
+	}
+	return err
+}
+
+// requestClosed reports whether a permission request was answered or cancelled.
+func (c *QuestionNotificationConsumer) requestClosed(ctx context.Context, conversationID uuid.UUID, requestID string) (bool, error) {
 	req, err := c.repo.FindPermissionRequest(ctx, conversationID, requestID)
 	if errors.Is(err, agentdom.ErrPermissionRequestNotFound) {
 		return false, nil
