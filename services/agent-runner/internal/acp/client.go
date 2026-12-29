@@ -111,6 +111,8 @@ type Client struct {
 	streamCtx     context.Context
 	cancelStreams context.CancelFunc
 
+	permissionGate *PermissionGate
+
 	nextID atomic.Int64
 }
 
@@ -654,7 +656,15 @@ func (c *Client) awaitTurn(
 					onEvent(Event{Kind: note.Update.Kind, Raw: note.Update.raw})
 				}
 
-			case frame.isResponse() && frame.ID != nil && *frame.ID == id:
+			case isIncomingRequest(frame):
+				if err := c.handleServerRequest(ctx, frame, id, toolCalls); err != nil {
+					if ctx.Err() != nil {
+						return "", nil, ctx.Err()
+					}
+					return "", nil, fmt.Errorf("acp: replying to %s: %w", frame.Method, err)
+				}
+
+			case frame.isResponse() && frame.ID != nil && frame.ID.equalNumber(id):
 				if frame.Error != nil {
 					return "", nil, fmt.Errorf("%w", frame.Error)
 				}
@@ -747,7 +757,7 @@ func (c *Client) awaitResponse(ctx context.Context, id int64, stream *frameStrea
 			if !ok {
 				return rpcFrame{}, fmt.Errorf("connection stream ended before a response for id=%d: %w", id, stream.Err())
 			}
-			if frame.isResponse() && frame.ID != nil && *frame.ID == id {
+			if frame.isResponse() && frame.ID != nil && frame.ID.equalNumber(id) {
 				return frame, nil
 			}
 			// Not expected on a fresh connection stream with exactly one

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"path"
 	"sort"
@@ -19,6 +20,7 @@ import (
 	"github.com/Paca-AI/agent-runner/internal/agent"
 	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
 	"github.com/Paca-AI/agent-runner/internal/executor/providercli"
+	"github.com/Paca-AI/agent-runner/internal/hooks"
 	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
 	"github.com/Paca-AI/agent-runner/internal/secret"
@@ -431,6 +433,7 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 	}
 
 	client := acp.NewClient(handle.BaseURL, handle.SecretKey, nil)
+	e.configurePermissionGate(client, cfg, trigger, handle.ContainerID, false)
 	if err := client.Initialize(turnCtx); err != nil {
 		return handle, nil, "", fmt.Errorf("executor: acp initialize: %w", err)
 	}
@@ -448,6 +451,86 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 	}
 
 	return handle, client, sessionID, nil
+}
+
+// configurePermissionGate installs tool.call.before hooks on client for llm
+// agents. provider_cli runs Goose with GOOSE_MODE=auto and is intentionally
+// excluded until it gets its own blocking design.
+func (e *Executor) configurePermissionGate(
+	client *acp.Client,
+	cfg agent.Config,
+	trigger agent.Trigger,
+	containerID string,
+	environment bool,
+) {
+	if cfg.AgentType != agent.AgentTypeLLM || len(cfg.Hooks) == 0 {
+		return
+	}
+	var backend hooks.SandboxExecutor
+	if environment {
+		environmentBackend, ok := e.sandboxMgr.(environmentInputExecutor)
+		if !ok {
+			return
+		}
+		backend = environmentSandboxAdapter{
+			executor:   environmentBackend,
+			backendRef: containerID,
+		}
+	} else {
+		sandboxBackend, ok := e.sandboxMgr.(hooks.SandboxExecutor)
+		if !ok {
+			return
+		}
+		backend = sandboxBackend
+	}
+	workdir := sandboxWorkdir
+	if trigger.Workdir != nil && *trigger.Workdir != "" {
+		workdir = *trigger.Workdir
+	}
+	projectID := ""
+	if trigger.ProjectID != uuid.Nil {
+		projectID = trigger.ProjectID.String()
+	}
+	client.SetPermissionGate(acp.PermissionGate{
+		Executor: hooks.NewExecutor(hooks.SandboxRunner{
+			Backend:     backend,
+			ContainerID: containerID,
+		}),
+		Hooks:          cfg.Hooks,
+		AgentID:        cfg.ID.String(),
+		ProjectID:      projectID,
+		ConversationID: trigger.ConversationID.String(),
+		Workdir:        workdir,
+	})
+}
+
+type environmentInputExecutor interface {
+	ExecEnvironmentWithInput(
+		ctx context.Context,
+		backendRef string,
+		workdir string,
+		cmd []string,
+		stdin io.Reader,
+		stdout io.Writer,
+		stderr io.Writer,
+	) (int, error)
+}
+
+type environmentSandboxAdapter struct {
+	executor   environmentInputExecutor
+	backendRef string
+}
+
+func (a environmentSandboxAdapter) ExecWithInput(
+	ctx context.Context,
+	_ string,
+	workdir string,
+	cmd []string,
+	stdin io.Reader,
+	stdout io.Writer,
+	stderr io.Writer,
+) (int, error) {
+	return a.executor.ExecEnvironmentWithInput(ctx, a.backendRef, workdir, cmd, stdin, stdout, stderr)
 }
 
 // addMCPEnv folds the stdio MCP servers' env into the container env.
@@ -504,6 +587,13 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 			containerEnv["OPENAI_HOST"] = cfg.LLMBaseURL
 		}
 	}
+	if needsPermissionRequests(cfg.Hooks) {
+		// Goose's default GOOSE_MODE=auto never emits
+		// session/request_permission, so tool.call.before hooks would never
+		// run. Manual approval makes Goose ask before every tool call; the
+		// ACP client answers each request through the hook gate.
+		containerEnv["GOOSE_MODE"] = "approve"
+	}
 
 	for _, ev := range cfg.EnvVars {
 		if shadowsBaseURL(cfg, ev.Key) {
@@ -518,6 +608,15 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 		containerEnv[ev.Key] = val
 	}
 	return containerEnv, nil
+}
+
+func needsPermissionRequests(hookList []hooks.Hook) bool {
+	for _, hook := range hookList {
+		if hook.Enabled && hook.Event == hooks.EventToolCallBefore {
+			return true
+		}
+	}
+	return false
 }
 
 // buildProviderCLIContainerEnv is buildAgentContainerEnv's provider_cli
@@ -911,6 +1010,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	}
 
 	client := acp.NewClient(handle.BaseURL, secretKey, nil)
+	e.configurePermissionGate(client, cfg, trigger, handle.BackendRef, true)
 	if err := client.Initialize(turnCtx); err != nil {
 		return nil, "", "", fmt.Errorf("executor: acp initialize (environment %s): %w", environmentID, err)
 	}

@@ -76,12 +76,13 @@ type closeSessionParams struct {
 }
 
 // rpcFrame is one `data:` line from the SSE response body, decoded loosely
-// enough to tell a notification (Method set, ID nil) apart from the
-// terminal response (ID set, Method empty) without committing to either
-// shape up front.
+// enough to tell a notification (Method set, ID nil), a response (ID set,
+// Method empty), and a server-initiated request (ID and Method set) apart
+// without committing to either shape up front. Goose uses both numeric and
+// string request ids, so rpcID preserves whichever form arrived.
 type rpcFrame struct {
 	JSONRPC string          `json:"jsonrpc"`
-	ID      *int64          `json:"id,omitempty"`
+	ID      *rpcID          `json:"id,omitempty"`
 	Method  string          `json:"method,omitempty"`
 	Params  json.RawMessage `json:"params,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
@@ -89,7 +90,7 @@ type rpcFrame struct {
 }
 
 func (f rpcFrame) isNotification() bool { return f.ID == nil && f.Method != "" }
-func (f rpcFrame) isResponse() bool     { return f.ID != nil }
+func (f rpcFrame) isResponse() bool     { return f.ID != nil && f.Method == "" }
 
 type rpcError struct {
 	Code    int    `json:"code"`

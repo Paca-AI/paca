@@ -1,6 +1,10 @@
 package agent
 
-import "github.com/google/uuid"
+import (
+	"github.com/google/uuid"
+
+	"github.com/Paca-AI/agent-runner/internal/hooks"
+)
 
 // AgentScopeGlobal is the Config.AgentScope value for a global agent (mirrors
 // services/api's agentdom.AgentScopeGlobal — see Config.AgentScope's doc
@@ -99,6 +103,8 @@ type Config struct {
 	MCPServers []MCPServer
 	Skills     []Skill
 	EnvVars    []EnvVar
+	// Hooks are populated by repository wiring; llm agents only for now.
+	Hooks []hooks.Hook
 }
 
 // MCPServer mirrors agentdom.AgentMCPServer.
