@@ -2241,32 +2241,37 @@ func (r *TaskRepository) BulkMoveSprintTasks(ctx context.Context, projectID, sou
 		s := targetSprintID.String()
 		targetSprintStr = &s
 	}
-	var recs []taskRecord
-	err := r.db.SelectContext(ctx, &recs, `
-		WITH moved AS (
-		  UPDATE tasks SET sprint_id=$1, updated_at=$2
-		  WHERE project_id=$3 AND sprint_id=$4
-		    AND (status_id IS NULL OR status_id NOT IN (
-		      SELECT id FROM task_statuses WHERE project_id=$3 AND category=$5
-		    ))
-		  RETURNING *
-		)
-		SELECT `+taskCols+` FROM moved WHERE deleted_at IS NULL ORDER BY task_number`,
-		targetSprintStr, time.Now(), projectID.String(), sourceSprintID.String(), string(taskdom.StatusCategoryDone),
-	)
+	var moved []*taskdom.Task
+	// In one transaction: were the tasks moved but not returned, nobody could
+	// tell any more which ones they were.
+	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		var recs []taskRecord
+		if err := tx.SelectContext(ctx, &recs, `
+			WITH moved AS (
+			  UPDATE tasks SET sprint_id=$1, updated_at=$2
+			  WHERE project_id=$3 AND sprint_id=$4
+			    AND (status_id IS NULL OR status_id NOT IN (
+			      SELECT id FROM task_statuses WHERE project_id=$3 AND category=$5
+			    ))
+			  RETURNING *
+			)
+			SELECT `+taskCols+` FROM moved WHERE deleted_at IS NULL ORDER BY task_number`,
+			targetSprintStr, time.Now(), projectID.String(), sourceSprintID.String(), string(taskdom.StatusCategoryDone),
+		); err != nil {
+			return err
+		}
+		for i := range recs {
+			t, err := toTaskEntity(&recs[i])
+			if err != nil {
+				return err
+			}
+			moved = append(moved, t)
+		}
+		// Outside tx, as in UpdateTaskAtomic: the row locks keep it stable.
+		return r.attachAssigneeIDs(ctx, moved)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("task repo: bulk move sprint tasks: %w", err)
-	}
-	moved := make([]*taskdom.Task, 0, len(recs))
-	for i := range recs {
-		t, err := toTaskEntity(&recs[i])
-		if err != nil {
-			return nil, err
-		}
-		moved = append(moved, t)
-	}
-	if err := r.attachAssigneeIDs(ctx, moved); err != nil {
-		return nil, err
 	}
 	return moved, nil
 }
