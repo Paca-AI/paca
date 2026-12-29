@@ -8,6 +8,7 @@ import {
 	ToolFallbackDiffs,
 } from "@/components/chat/tool-fallback";
 import type { ChatPermissionPart } from "@/components/chat/types";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -27,8 +28,8 @@ function PermissionDetails({ part }: { part: ChatPermissionPart }) {
 		oldText: d.oldText && revealHidden(d.oldText),
 		newText: revealHidden(d.newText),
 	}));
-	const { command, input, text, paths } = part;
-	if (!command && !input && !text && !diffs && paths.length === 0) {
+	const { text, command, input, rest, paths } = part;
+	if (!(text || command || input || rest || diffs || paths.length)) {
 		return <p>{t("agents.permission.noDetails")}</p>;
 	}
 	return (
@@ -36,7 +37,7 @@ function PermissionDetails({ part }: { part: ChatPermissionPart }) {
 			{text && (
 				<p className="break-words whitespace-pre-wrap">{revealHidden(text)}</p>
 			)}
-			{[command && `$ ${command}`, input].map(
+			{[command && `$ ${command}`, input, rest].map(
 				(code) =>
 					code && (
 						<pre
@@ -102,7 +103,7 @@ export function PermissionRequestCard({ part }: { part: ChatPermissionPart }) {
 
 	const outcomeText = () => {
 		if (outcome?.type !== "selected") return t("agents.permission.closed");
-		const option = chosen?.name ?? outcome.optionId;
+		const option = revealHidden(chosen?.name ?? outcome.optionId);
 		const name = outcome.answeredBy && permissions?.nameOf(outcome.answeredBy);
 		return name
 			? t("agents.permission.answeredBy", { name, option })
@@ -126,7 +127,7 @@ export function PermissionRequestCard({ part }: { part: ChatPermissionPart }) {
 				waiting ? "border-primary/50" : "border-border/50",
 			)}
 		>
-			<p id={titleId} className="flex items-start gap-2 font-medium">
+			<div className="flex items-start gap-2 font-medium">
 				<Icon
 					aria-hidden="true"
 					className={cn(
@@ -134,12 +135,18 @@ export function PermissionRequestCard({ part }: { part: ChatPermissionPart }) {
 						waiting ? "text-primary" : "text-muted-foreground",
 					)}
 				/>
-				<span className="min-w-0 break-words">
+				<span
+					id={titleId}
+					className="min-w-0 flex-1 break-words whitespace-pre-wrap"
+				>
 					{part.title
 						? t("agents.permission.title", { action: revealHidden(part.title) })
 						: t("agents.permission.titleOnly")}
 				</span>
-			</p>
+				{part.kind && (
+					<Badge variant="outline">{revealHidden(part.kind)}</Badge>
+				)}
+			</div>
 			<PermissionDetails part={part} />
 			{waiting && permissions?.canAnswer && (
 				<div className="flex min-w-0 flex-wrap gap-1.5">

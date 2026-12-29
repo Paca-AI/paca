@@ -23,16 +23,21 @@ export type ChatToolCallPart = {
 export type ChatPermissionPart = {
 	type: "permission";
 	requestId: string;
-	/** What the agent wants to do, in its own words; "" when it says nothing. */
+	// The fields up to `artifact` hold everything the request says, "" or empty
+	// where it says nothing: a person decides on what they show, so nothing may
+	// be left out without a word.
+	/** What the agent wants to do, in its own words. */
 	title: string;
-	// Together the fields below hold everything the request says: a person
-	// decides on what they show, so nothing may be left out without a word.
-	/** The shell command it would run. */
-	command?: string;
-	/** Every other field of the tool's input, as JSON. */
-	input: string;
+	/** ACP's category of the action: edit, delete, execute, ... */
+	kind: string;
 	/** Text the agent added, such as its reason. */
 	text: string;
+	/** The shell command it would run. */
+	command: string;
+	/** The other fields of the tool's input, as JSON. */
+	input: string;
+	/** Content that has no place of its own, as JSON. */
+	rest: string;
 	/** Files the action touches. */
 	paths: readonly string[];
 	artifact?: ToolCallArtifact;

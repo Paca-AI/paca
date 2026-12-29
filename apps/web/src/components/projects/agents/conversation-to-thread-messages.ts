@@ -1,8 +1,4 @@
-import type {
-	ChatMessage,
-	ChatPermissionOption,
-	ChatPermissionPart,
-} from "@/components/chat/types";
+import type { ChatMessage, ChatPermissionPart } from "@/components/chat/types";
 import type {
 	AgentConversation,
 	AgentConversationEvent,
@@ -14,6 +10,14 @@ import {
 	isForbiddenError,
 } from "@/lib/api-error";
 import { parseContextItems } from "@/lib/context-items";
+import {
+	extractAcpBlockText,
+	extractDiffBlocks,
+	extractToolCallUpdateText,
+	formatRawInput,
+	type ToolDiffBlock,
+} from "./acp-content";
+import { permissionPart, withoutNulls } from "./permission-request";
 
 // Literal union, not a plain string, so callers can pass this straight into
 // react-i18next's `t()` — its typed key argument rejects a widened `string`
@@ -88,72 +92,6 @@ export function extractContentText(content: unknown): string | null {
 	return null;
 }
 
-// Extracts text from a single ACP ContentBlock object ({type, text} — not
-// an array, unlike extractContentText's inputs). agent-runner (services/
-// agent-runner/internal/acp/types.go) writes this shape directly as
-// agent_message_chunk's `content` field and, wrapped one level deeper, as
-// each entry of tool_call_update's `content` array.
-function extractAcpBlockText(block: unknown): string | null {
-	if (typeof block !== "object" || block === null) return null;
-	const text = (block as Record<string, unknown>).text;
-	return typeof text === "string" && text.length > 0 ? text : null;
-}
-
-// tool_call_update's `content` is an array of {type, content: ContentBlock}
-// wrapper objects (ToolCallUpdate.Content in the Go source) — mirrors that
-// struct's own Text() helper.
-function extractToolCallUpdateText(content: unknown): string | null {
-	if (!Array.isArray(content)) return null;
-	const parts = (content as Array<unknown>)
-		.map((c) => {
-			if (typeof c !== "object" || c === null) return null;
-			return extractAcpBlockText((c as Record<string, unknown>).content);
-		})
-		.filter((t): t is string => t !== null);
-	return parts.length > 0 ? parts.join("") : null;
-}
-
-export interface ToolDiffBlock {
-	path?: string;
-	oldText: string | null;
-	newText: string;
-}
-
-// ACP-spec edit tools (Claude Code / Codex / Gemini CLI) report file changes as
-// `{type: "diff", path, old_text, new_text}` content blocks rather than
-// exposing before/after text through `raw_input` directly — see
-// ACPToolCallEvent.is_patch_edit in the SDK. `old_text` is snake_case as
-// written by the backend's `model_dump(mode="json")` (no alias), but ACP's own
-// JSON wire format uses camelCase, so both are checked for robustness.
-function extractDiffBlocks(content: unknown): ToolDiffBlock[] | null {
-	if (!Array.isArray(content)) return null;
-	const diffs: ToolDiffBlock[] = [];
-	for (const block of content) {
-		if (typeof block !== "object" || block === null) continue;
-		const b = block as Record<string, unknown>;
-		if (b.type !== "diff") continue;
-		const newText =
-			typeof b.new_text === "string"
-				? b.new_text
-				: typeof b.newText === "string"
-					? b.newText
-					: null;
-		if (newText === null) continue;
-		const oldText =
-			typeof b.old_text === "string"
-				? b.old_text
-				: typeof b.oldText === "string"
-					? b.oldText
-					: null;
-		diffs.push({
-			path: typeof b.path === "string" ? b.path : undefined,
-			oldText,
-			newText,
-		});
-	}
-	return diffs.length > 0 ? diffs : null;
-}
-
 // Native OpenHands SDK `file_editor` tool (regular, non-ACP agent
 // conversations) reports edits via `old_content`/`new_content` on the
 // FileEditorObservation that follows the ActionEvent, not through a
@@ -189,92 +127,6 @@ function extractFileEditorDiff(
 	}
 
 	return null;
-}
-
-// ACP tool_call/tool_call_update carry the tool's input as `rawInput` (any
-// JSON value, often absent on the initial tool_call and filled in by a later
-// update). Rendered as pretty JSON, or verbatim when already a string, so the
-// tool card can show exactly what was run.
-function formatRawInput(rawInput: unknown): string | null {
-	if (rawInput === undefined || rawInput === null) return null;
-	if (typeof rawInput === "string")
-		return rawInput.length > 0 ? rawInput : null;
-	if (typeof rawInput === "object" && Object.keys(rawInput).length === 0)
-		return null;
-	return JSON.stringify(rawInput, null, 2);
-}
-
-function permissionOptions(raw: unknown): ChatPermissionOption[] {
-	if (!Array.isArray(raw)) return [];
-	return raw.flatMap((o) => {
-		const { optionId, name, kind } = (o ?? {}) as Record<string, unknown>;
-		if (typeof optionId !== "string" || !optionId) return [];
-		return {
-			optionId,
-			name: typeof name === "string" && name ? name : optionId,
-			...(typeof kind === "string" ? { kind } : {}),
-		};
-	});
-}
-
-// What a permission request would do, from an ACP tool call's input and
-// content. A field the diff shows already is not repeated; all others are kept.
-function permissionDetails(
-	call: Record<string, unknown>,
-): Pick<
-	ChatPermissionPart,
-	"command" | "input" | "text" | "paths" | "artifact"
-> {
-	const diffs = extractDiffBlocks(call.content);
-	const inDiff = new Set(
-		diffs?.flatMap((d) => [d.path, d.oldText, d.newText]) ?? [],
-	);
-	let command: string | undefined;
-	let input = call.rawInput;
-	if (typeof input === "object" && input !== null && !Array.isArray(input)) {
-		const fields = { ...(input as Record<string, unknown>) };
-		if (typeof fields.command === "string" && fields.command.trim()) {
-			command = fields.command;
-			delete fields.command;
-		}
-		for (const [key, value] of Object.entries(fields)) {
-			if (typeof value === "string" && inDiff.has(value)) delete fields[key];
-		}
-		input = fields;
-	}
-	const locations = Array.isArray(call.locations) ? call.locations : [];
-	return {
-		...(command ? { command } : {}),
-		input: formatRawInput(input) ?? "",
-		text: extractToolCallUpdateText(call.content) ?? "",
-		paths: locations.flatMap((l) =>
-			typeof l?.path === "string" && !inDiff.has(l.path) ? [l.path] : [],
-		),
-		...(diffs ? { artifact: { diffs } } : {}),
-	};
-}
-
-// A permission_request's toolCall is an ACP ToolCallUpdate: only its id is
-// certain. An agent that announced the call before asking may leave the rest
-// out, and only then is it taken from `announced`, the payload of that
-// tool_call: details of the two are never mixed.
-function permissionPart(
-	payload: Record<string, unknown>,
-	announced: Record<string, unknown> | undefined,
-): ChatPermissionPart | null {
-	if (typeof payload.requestId !== "string") return null;
-	const call = (payload.toolCall ?? {}) as Record<string, unknown>;
-	const hasDetails = [call.rawInput, call.content, call.locations].some(
-		(v) => v !== undefined && v !== null,
-	);
-	const shown = hasDetails ? call : { ...announced, ...call };
-	return {
-		type: "permission",
-		requestId: payload.requestId,
-		title: typeof shown.title === "string" ? shown.title : "",
-		...permissionDetails(shown),
-		options: permissionOptions(payload.options),
-	};
 }
 
 type MutableToolCallPart = {
@@ -645,7 +497,10 @@ export function eventsToThreadMessages(
 				if (status === "completed" || status === "failed")
 					current.announcedCalls.delete(toolCallId);
 				else if (announced)
-					current.announcedCalls.set(toolCallId, { ...announced, ...p });
+					current.announcedCalls.set(toolCallId, {
+						...announced,
+						...withoutNulls(p),
+					});
 			}
 			const resultText = extractToolCallUpdateText(p.content);
 			// agent-runner appends {type:"diff",...} content blocks for

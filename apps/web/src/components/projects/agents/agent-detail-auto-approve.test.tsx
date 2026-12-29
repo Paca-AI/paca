@@ -1,6 +1,7 @@
 // The auto-approve switch of an ACP agent's settings.
 
-import { screen, waitFor } from "@testing-library/react";
+import type { QueryClient } from "@tanstack/react-query";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,8 +28,11 @@ import { AgentDetailView } from "./agent-detail";
 const P = "p1";
 const A = "a1";
 
+let client: QueryClient;
+
 function openAgent(settings: Partial<Agent>, actions = ["agents:write"]) {
-	const { client, rerender } = renderWithQueries(<div />);
+	const view = renderWithQueries(<div />);
+	client = view.client;
 	client.setQueryData(myProjectAccessQueryOptions(P).queryKey, {
 		actions: ["agents:read", ...actions],
 	} as MyProjectAccess);
@@ -44,7 +48,7 @@ function openAgent(settings: Partial<Agent>, actions = ["agents:write"]) {
 		...settings,
 	} as Agent);
 	client.setQueryData(agentMCPServersQueryOptions(P, A).queryKey, []);
-	rerender(<AgentDetailView projectId={P} agentId={A} />);
+	view.rerender(<AgentDetailView projectId={P} agentId={A} />);
 	return screen.findByRole("switch", {
 		name: "Auto-approve permission requests",
 	});
@@ -65,8 +69,14 @@ describe("AgentDetailView auto-approve", () => {
 		expect(patch.mock.calls[0][1]).toMatchObject({ acp_auto_approve: false });
 	});
 
-	it("leaves the setting alone when something else is saved", async () => {
-		await openAgent({ acp_auto_approve: true });
+	it("leaves the setting alone when something else is saved, also after someone else changed it", async () => {
+		const autoApprove = await openAgent({ acp_auto_approve: true });
+		act(() => {
+			client.setQueryData(agentQueryOptions(P, A).queryKey, (old) =>
+				old ? { ...old, acp_auto_approve: false } : old,
+			);
+		});
+		await waitFor(() => expect(autoApprove).not.toBeChecked());
 		await userEvent.type(
 			screen.getByPlaceholderText("What is this agent for?"),
 			"Fixes bugs",

@@ -115,6 +115,16 @@ function getToolDiffs(artifact: unknown): ToolFallbackDiffBlock[] | undefined {
 	return result.length > 0 ? result : undefined;
 }
 
+/** Whether a diff is too long to be drawn. */
+export function isDiffTooLarge(diff: {
+	oldText: string | null;
+	newText: string;
+}): boolean {
+	return [diff.oldText ?? "", diff.newText].some(
+		(text) => text.split("\n").length > MAX_DIFF_LINES_PER_SIDE,
+	);
+}
+
 function ToolFallbackDiffBlockView({ diff }: { diff: ToolFallbackDiffBlock }) {
 	const { t } = useTranslation("shared");
 	const oldLines = useMemo(
@@ -122,9 +132,7 @@ function ToolFallbackDiffBlockView({ diff }: { diff: ToolFallbackDiffBlock }) {
 		[diff.oldText],
 	);
 	const newLines = useMemo(() => diff.newText.split("\n"), [diff.newText]);
-	const isTooLarge =
-		oldLines.length > MAX_DIFF_LINES_PER_SIDE ||
-		newLines.length > MAX_DIFF_LINES_PER_SIDE;
+	const isTooLarge = isDiffTooLarge(diff);
 	const lines = useMemo(
 		() => (isTooLarge ? [] : computeLineDiff(oldLines, newLines)),
 		[isTooLarge, oldLines, newLines],

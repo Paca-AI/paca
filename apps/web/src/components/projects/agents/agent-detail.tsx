@@ -267,9 +267,12 @@ function OverviewTab({
 	);
 	const [acpModel, setAcpModel] = useState(agent.acp_model ?? "");
 	const [acpEffort, setAcpEffort] = useState(agent.acp_effort ?? "");
-	const [acpAutoApprove, setAcpAutoApprove] = useState(
-		agent.acp_auto_approve ?? true,
+	// Null until someone uses the switch here: this decides whether the agent
+	// asks before it acts, so saving anything else must not send an old value.
+	const [autoApproveChoice, setAutoApproveChoice] = useState<boolean | null>(
+		null,
 	);
+	const acpAutoApprove = autoApproveChoice ?? agent.acp_auto_approve ?? true;
 	const [cliProviderSelect, setCliProviderSelect] = useState<CLIProvider>(
 		agent.cli_provider ?? "claude-code",
 	);
@@ -370,10 +373,8 @@ function OverviewTab({
 							acp_provider: acpProviderSelect,
 							acp_model: acpModel.trim(),
 							acp_effort: acpEffort,
-							// Only when switched here: this page may be older than the last
-							// change, and saving a name must not turn it on again.
-							...(acpAutoApprove !== (agent.acp_auto_approve ?? true)
-								? { acp_auto_approve: acpAutoApprove }
+							...(autoApproveChoice !== null
+								? { acp_auto_approve: autoApproveChoice }
 								: {}),
 							...(acpProviderSelect === "custom"
 								? { acp_command: acpCommandParts }
@@ -428,6 +429,7 @@ function OverviewTab({
 				updated,
 			);
 			setLlmApiKey("");
+			setAutoApproveChoice(null);
 		},
 	});
 
@@ -767,7 +769,7 @@ function OverviewTab({
 						<AcpAutoApproveField
 							id="agent-detail-acp-auto-approve"
 							checked={acpAutoApprove}
-							onChange={setAcpAutoApprove}
+							onChange={setAutoApproveChoice}
 							disabled={!canWrite}
 						/>
 					</div>

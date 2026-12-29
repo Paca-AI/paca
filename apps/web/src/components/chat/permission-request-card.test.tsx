@@ -8,8 +8,10 @@ const PART: ChatPermissionPart = {
 	type: "permission",
 	requestId: "r1",
 	title: "Remove build",
+	kind: "delete",
 	command: "rm -rf build",
 	input: '{ "sandbox": false }',
+	rest: '[{ "type": "resource_link" }]',
 	text: "The old build is in the way.",
 	paths: ["/repo/build"],
 	options: [
@@ -57,7 +59,11 @@ describe("PermissionRequestCard", () => {
 			screen.getByRole("region", { name: "Permission needed: Remove build" }),
 		).toBeInTheDocument();
 		expect(screen.getByText("$ rm -rf build")).toBeInTheDocument();
+		expect(screen.getByText("delete")).toBeInTheDocument();
 		expect(screen.getByText('{ "sandbox": false }')).toBeInTheDocument();
+		expect(
+			screen.getByText('[{ "type": "resource_link" }]'),
+		).toBeInTheDocument();
 		expect(
 			screen.getByText("The old build is in the way."),
 		).toBeInTheDocument();
@@ -85,9 +91,13 @@ describe("PermissionRequestCard", () => {
 			part: {
 				title: "List\u202e files",
 				command: "ls\u200b\r; rm -rf ~\n\tls",
+				input: "a\u3164b\ufe0fc\u2800d",
 				paths: ["/repo/\u2066a"],
 			},
 		});
+		expect(
+			screen.getByText("a\\u{3164}b\\u{fe0f}c\\u{2800}d"),
+		).toBeInTheDocument();
 		expect(screen.getByRole("region")).toHaveAccessibleName(
 			"Permission needed: List\\u{202e} files",
 		);
@@ -99,7 +109,14 @@ describe("PermissionRequestCard", () => {
 
 	it("says so when the request has no details", () => {
 		renderCard({
-			part: { title: "", command: undefined, input: "", text: "", paths: [] },
+			part: {
+				title: "",
+				text: "",
+				command: "",
+				input: "",
+				rest: "",
+				paths: [],
+			},
 		});
 		expect(
 			screen.getByRole("region", { name: "Permission needed" }),
