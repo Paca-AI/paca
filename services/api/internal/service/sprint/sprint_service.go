@@ -3,6 +3,7 @@ package sprintsvc
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -22,12 +23,22 @@ type Service struct {
 	taskRepo  taskdom.TaskRepository
 	publisher *messaging.Publisher
 	activity  activitysvc.Recorder
+	// taskActivity is where the tasks a completed sprint moves get their
+	// history entry; see WithTaskActivity.
+	taskActivity taskdom.ActivityRecorder
 }
 
 // New returns a configured sprint service. publisher may be nil; real-time
 // events are then skipped silently.
 func New(repo sprintdom.SprintRepository, taskRepo taskdom.TaskRepository, publisher *messaging.Publisher) *Service {
 	return &Service{repo: repo, taskRepo: taskRepo, publisher: publisher, activity: activitysvc.NewRecorder(publisher)}
+}
+
+// WithTaskActivity sets where the history of a task learns that completing its
+// sprint moved it. Without it nothing is recorded there.
+func (s *Service) WithTaskActivity(rec taskdom.ActivityRecorder) *Service {
+	s.taskActivity = rec
+	return s
 }
 
 // record fans a sprint change out to realtime and the activity log. The
@@ -248,7 +259,8 @@ func (s *Service) DeleteSprint(ctx context.Context, projectID, id uuid.UUID) err
 
 // CompleteSprint bulk-moves all non-done tasks out of the sprint and marks
 // the sprint as completed in two sequential writes.  Tasks whose status
-// has category "done" are left in place.  Verifies the sprint belongs to projectID.
+// has category "done" are left in place.  Every moved task gets a history entry.
+// Verifies the sprint belongs to projectID.
 func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, in sprintdom.CompleteSprintInput) (*sprintdom.Sprint, error) {
 	sp, err := s.repo.FindSprintByID(ctx, id)
 	if err != nil {
@@ -280,9 +292,13 @@ func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, i
 	// in its original state (retrying the complete is then still possible).
 	// The move is idempotent, so two concurrent completes both running it is
 	// harmless; the status flip below is the serialized step and only one wins.
-	if err := s.taskRepo.BulkMoveSprintTasks(ctx, sp.ProjectID, id, in.MoveToSprintID); err != nil {
+	moved, err := s.taskRepo.BulkMoveSprintTasks(ctx, sp.ProjectID, id, in.MoveToSprintID)
+	if err != nil {
 		return nil, err
 	}
+	// Recorded here and not after the status flip: the tasks have moved even if
+	// the flip fails, and a retry finds none of them left to record.
+	s.recordMoves(ctx, sp, moved, in)
 
 	sp, err = s.repo.UpdateSprintAtomic(ctx, id, func(cur *sprintdom.Sprint) error {
 		if cur.Status == sprintdom.SprintStatusCompleted {
@@ -298,6 +314,32 @@ func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, i
 	s.record(ctx, events.TopicSprintCompleted, sp)
 	s.publishSprintActivity(ctx, "sprint_completed", sp)
 	return sp, nil
+}
+
+// recordMoves adds to the history of each moved task that its sprint changed,
+// as the task's own update endpoint does (best-effort). It also starts "sprint
+// changed" automations.
+func (s *Service) recordMoves(ctx context.Context, from *sprintdom.Sprint, taskIDs []uuid.UUID, in sprintdom.CompleteSprintInput) {
+	if s.taskActivity == nil || len(taskIDs) == 0 {
+		return
+	}
+	to := ""
+	if in.MoveToSprintID != nil {
+		to = in.MoveToSprintID.String()
+	}
+	content, _ := json.Marshal(map[string]any{
+		"changes": []taskdom.FieldChange{{Field: "sprint", Old: from.ID.String(), New: to}},
+	})
+	for _, id := range taskIDs {
+		_ = s.taskActivity.RecordActivity(ctx, taskdom.RecordActivityInput{
+			TaskID:       id,
+			ProjectID:    from.ProjectID,
+			ActorID:      in.ActorID,
+			ActivityType: taskdom.ActivityTypeTaskUpdated,
+			Content:      content,
+			Origin:       in.Origin,
+		})
+	}
 }
 
 // endsBeforeStart reports whether both dates are set and end is earlier than

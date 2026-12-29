@@ -277,6 +277,7 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 	apiKeyService := apikeysvc.New(apiKeyRepo)
 	activityLog := activitysvc.New(pgRepo.NewActivityRepository(db), projectRepo, activitysvc.NewRecorder(publisher))
 	activityService := tasksvc.NewActivityService(activityLog, taskRepo, projectRepo)
+	sprintService.WithTaskActivity(activityService)
 	docRepo := pgRepo.NewDocumentRepository(db)
 	docService := docsvc.New(docRepo, projectRepo).WithViews(viewRepo)
 	docActivityService := docsvc.NewActivityService(activityLog, docRepo)

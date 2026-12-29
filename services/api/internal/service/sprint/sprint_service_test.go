@@ -3,6 +3,7 @@ package sprintsvc_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -263,10 +264,11 @@ func (r *fakeTaskRepo) ListDistinctTags(_ context.Context, _ uuid.UUID) ([]strin
 	return nil, nil
 }
 
-func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) error {
+func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) ([]uuid.UUID, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.bulkMoveCalls++
+	var moved []uuid.UUID
 	for _, t := range r.tasks {
 		if t.ProjectID != projectID || t.DeletedAt != nil {
 			continue
@@ -281,8 +283,9 @@ func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceS
 			}
 		}
 		t.SprintID = targetSprintID
+		moved = append(moved, t.ID)
 	}
-	return nil
+	return moved, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -727,6 +730,98 @@ func TestCompleteSprint_SkipsDoneTasks(t *testing.T) {
 	incomplete, _ := taskRepo.FindTaskByID(ctx, incompleteTaskID)
 	if incomplete.SprintID != nil {
 		t.Errorf("expected incomplete task to be in backlog, got sprint=%v", incomplete.SprintID)
+	}
+}
+
+type recordedTaskActivity struct {
+	mu      sync.Mutex
+	entries []taskdom.RecordActivityInput
+}
+
+func (r *recordedTaskActivity) RecordActivity(_ context.Context, in taskdom.RecordActivityInput) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.entries = append(r.entries, in)
+	return nil
+}
+
+// Completing a sprint changes the sprint of its open tasks, so each of them
+// gets the history entry that changing the sprint by hand gives it. That entry
+// is also what starts "sprint changed" automations.
+func TestCompleteSprint_RecordsTheMoveInEachTask(t *testing.T) {
+	ctx := context.Background()
+	projectID, actor := uuid.New(), uuid.New()
+
+	for name, toSprint := range map[string]bool{"to the backlog": false, "to another sprint": true} {
+		t.Run(name, func(t *testing.T) {
+			taskRepo, activity := newFakeTaskRepo(), &recordedTaskActivity{}
+			svc := sprintsvc.New(newFakeSprintRepo(), taskRepo, nil).WithTaskActivity(activity)
+			source, _ := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{ProjectID: projectID, Name: "Source", Status: sprintdom.SprintStatusActive})
+			next, _ := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{ProjectID: projectID, Name: "Next"})
+			done := uuid.New()
+			_ = taskRepo.CreateStatus(ctx, &taskdom.TaskStatus{ID: done, ProjectID: projectID, Category: taskdom.StatusCategoryDone})
+			open1, open2 := uuid.New(), uuid.New()
+			for _, task := range []*taskdom.Task{
+				{ID: open1, SprintID: &source.ID},
+				{ID: open2, SprintID: &source.ID},
+				{ID: uuid.New(), SprintID: &source.ID, StatusID: &done},
+				{ID: uuid.New(), SprintID: &next.ID},
+				{ID: uuid.New()},
+			} {
+				task.ProjectID = projectID
+				_ = taskRepo.CreateTask(ctx, task)
+			}
+
+			in := sprintdom.CompleteSprintInput{ActorID: &actor}
+			want := taskdom.FieldChange{Field: "sprint", Old: source.ID.String(), New: ""}
+			if toSprint {
+				in.MoveToSprintID, want.New = &next.ID, next.ID.String()
+			}
+			if _, err := svc.CompleteSprint(ctx, projectID, source.ID, in); err != nil {
+				t.Fatal(err)
+			}
+
+			got := map[uuid.UUID]int{}
+			for _, e := range activity.entries {
+				got[e.TaskID]++
+				if e.ActivityType != taskdom.ActivityTypeTaskUpdated || e.ProjectID != projectID || e.ActorID == nil || *e.ActorID != actor {
+					t.Errorf("entry %+v, want a task.updated by %s in the project", e, actor)
+				}
+				var content struct {
+					Changes []taskdom.FieldChange `json:"changes"`
+				}
+				if err := json.Unmarshal(e.Content, &content); err != nil || len(content.Changes) != 1 || content.Changes[0] != want {
+					t.Errorf("content %s (%v), want one change %+v", e.Content, err, want)
+				}
+			}
+			if len(got) != 2 || got[open1] != 1 || got[open2] != 1 {
+				t.Errorf("entries per task = %v, want one for each open task of the sprint", got)
+			}
+
+			// Completing it again is refused and moves nothing.
+			if _, err := svc.CompleteSprint(ctx, projectID, source.ID, in); !errors.Is(err, sprintdom.ErrSprintAlreadyComplete) {
+				t.Errorf("second complete: %v", err)
+			}
+			if len(activity.entries) != 2 {
+				t.Errorf("%d entries after a refused second complete, want 2", len(activity.entries))
+			}
+		})
+	}
+}
+
+func TestCompleteSprint_KeepsTheOriginOfAnAutomation(t *testing.T) {
+	ctx := context.Background()
+	projectID := uuid.New()
+	taskRepo, activity := newFakeTaskRepo(), &recordedTaskActivity{}
+	svc := sprintsvc.New(newFakeSprintRepo(), taskRepo, nil).WithTaskActivity(activity)
+	sp, _ := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{ProjectID: projectID, Name: "Source", Status: sprintdom.SprintStatusActive})
+	_ = taskRepo.CreateTask(ctx, &taskdom.Task{ID: uuid.New(), ProjectID: projectID, SprintID: &sp.ID})
+
+	if _, err := svc.CompleteSprint(ctx, projectID, sp.ID, sprintdom.CompleteSprintInput{Origin: taskdom.OriginAutomation}); err != nil {
+		t.Fatal(err)
+	}
+	if len(activity.entries) != 1 || activity.entries[0].Origin != taskdom.OriginAutomation || activity.entries[0].ActorID != nil {
+		t.Fatalf("entries = %+v, want one with the automation's origin and no actor", activity.entries)
 	}
 }
 

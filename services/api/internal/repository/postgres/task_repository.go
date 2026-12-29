@@ -2233,25 +2233,31 @@ func (r *TaskRepository) DeleteTask(ctx context.Context, id uuid.UUID) error {
 }
 
 // BulkMoveSprintTasks reassigns all non-done tasks that belong to sourceSprintID
-// to targetSprintID (nil = backlog) in a single UPDATE statement.
-func (r *TaskRepository) BulkMoveSprintTasks(ctx context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) error {
+// to targetSprintID (nil = backlog) in a single UPDATE statement, and returns
+// the ids of those that are not deleted.
+func (r *TaskRepository) BulkMoveSprintTasks(ctx context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) ([]uuid.UUID, error) {
 	var targetSprintStr *string
 	if targetSprintID != nil {
 		s := targetSprintID.String()
 		targetSprintStr = &s
 	}
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE tasks SET sprint_id=$1, updated_at=$2
-		WHERE project_id=$3 AND sprint_id=$4
-		  AND (status_id IS NULL OR status_id NOT IN (
-		    SELECT id FROM task_statuses WHERE project_id=$3 AND category=$5
-		  ))`,
+	var moved []uuid.UUID
+	err := r.db.SelectContext(ctx, &moved, `
+		WITH moved AS (
+		  UPDATE tasks SET sprint_id=$1, updated_at=$2
+		  WHERE project_id=$3 AND sprint_id=$4
+		    AND (status_id IS NULL OR status_id NOT IN (
+		      SELECT id FROM task_statuses WHERE project_id=$3 AND category=$5
+		    ))
+		  RETURNING id, task_number, deleted_at
+		)
+		SELECT id FROM moved WHERE deleted_at IS NULL ORDER BY task_number`,
 		targetSprintStr, time.Now(), projectID.String(), sourceSprintID.String(), string(taskdom.StatusCategoryDone),
 	)
 	if err != nil {
-		return fmt.Errorf("task repo: bulk move sprint tasks: %w", err)
+		return nil, fmt.Errorf("task repo: bulk move sprint tasks: %w", err)
 	}
-	return nil
+	return moved, nil
 }
 
 // --- Entity converters ------------------------------------------------------

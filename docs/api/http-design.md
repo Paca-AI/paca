@@ -863,7 +863,8 @@ Function:
 
 - transition an `active` sprint to `completed`;
 - move all tasks in this sprint whose status category is not `done` to the sprint identified by `move_to_sprint_id`, or to no sprint if `move_to_sprint_id` is `null`;
-- tasks whose status category is `done` remain on the completed sprint for record-keeping.
+- tasks whose status category is `done` remain on the completed sprint for record-keeping;
+- each moved task gets a `task.updated` activity with its `sprint` change, as if it was moved on its own, so "field changed: sprint" automations run for it (not when an automation completed the sprint).
 
 Request body:
 

@@ -541,9 +541,10 @@ func (r *fakeTaskRepo) DeleteTask(_ context.Context, id uuid.UUID) error {
 }
 
 // BulkMoveSprintTasks moves non-done tasks in sourceSprintID to targetSprintID.
-func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) error {
+func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) ([]uuid.UUID, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	var moved []uuid.UUID
 	for _, t := range r.tasks {
 		if t.ProjectID != projectID || t.DeletedAt != nil {
 			continue
@@ -558,8 +559,9 @@ func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceS
 			}
 		}
 		t.SprintID = targetSprintID
+		moved = append(moved, t.ID)
 	}
-	return nil
+	return moved, nil
 }
 
 // ---------------------------------------------------------------------------

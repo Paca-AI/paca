@@ -3019,7 +3019,10 @@ func (c *AutomationConsumer) applyCompleteSprint(ctx context.Context, projectID 
 	if target.Status == sprintdom.SprintStatusCompleted {
 		return false, nil
 	}
-	updated, err := c.sprintSvc.CompleteSprint(ctx, projectID, target.ID, sprintdom.CompleteSprintInput{MoveToSprintID: moveToSprintID})
+	updated, err := c.sprintSvc.CompleteSprint(ctx, projectID, target.ID, sprintdom.CompleteSprintInput{
+		MoveToSprintID: moveToSprintID,
+		Origin:         taskdom.OriginAutomation,
+	})
 	if err != nil {
 		return false, fmt.Errorf("complete_sprint: %w", err)
 	}
