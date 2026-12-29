@@ -138,6 +138,13 @@ var (
 	ErrConversationNotFound       = errors.New("conversation not found")
 	ErrConversationNotRunning     = errors.New("conversation is not running")
 	ErrConversationAlreadyStopped = errors.New("conversation is already stopped")
+
+	// The three below answer a permission request of an acp agent, see
+	// Service.AnswerPermissionRequest.
+	ErrPermissionRequestNotFound = errors.New("permission request not found")
+	ErrPermissionRequestClosed   = errors.New("permission request was already answered or cancelled")
+	ErrPermissionOptionInvalid   = errors.New("option_id is not one of the request's options")
+
 	// ErrConversationBusy is returned when a chat reply is sent while the
 	// session's current conversation is still mid-turn (status "running").
 	ErrConversationBusy = errors.New("agent is still responding to the previous message")

@@ -8,12 +8,32 @@ const [, , log] = process.argv;
 const send = (message) =>
 	process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
 
+const say = (sessionId, text) =>
+	send({
+		method: "session/update",
+		params: {
+			sessionId,
+			update: {
+				sessionUpdate: "agent_message_chunk",
+				content: { type: "text", text },
+			},
+		},
+	});
+
 let held;
+let asking;
 
 createInterface({ input: process.stdin }).on("line", (line) => {
-	const { id, method, params } = JSON.parse(line);
+	const { id, method, params, result } = JSON.parse(line);
 	if (log) appendFileSync(log, `${line}\n`);
-	if (method === "initialize") {
+	if (id === "ask" && method === undefined) {
+		// The answer to the permission request below.
+		const { outcome, optionId } = result.outcome;
+		say(asking.sessionId, `The answer was: ${optionId ?? outcome}.`);
+		const stopReason = outcome === "cancelled" ? "cancelled" : "end_turn";
+		send({ id: asking.id, result: { stopReason } });
+		asking = undefined;
+	} else if (method === "initialize") {
 		// With STAND_IN_SIGN_IN set it has an account to sign in to, for
 		// `paca agent auth`.
 		const authMethods = process.env.STAND_IN_SIGN_IN
@@ -30,23 +50,28 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 		JSON.stringify(params.prompt).includes("Wait for me")
 	) {
 		held = id; // a turn that goes on until it is stopped
+	} else if (
+		method === "session/prompt" &&
+		JSON.stringify(params.prompt).includes("Ask me first")
+	) {
+		asking = { id, sessionId: params.sessionId };
+		send({
+			id: "ask",
+			method: "session/request_permission",
+			params: {
+				sessionId: params.sessionId,
+				toolCall: { toolCallId: "call-1", title: "rm -rf build" },
+				options: [
+					{ optionId: "yes", name: "Allow once", kind: "allow_once" },
+					{ optionId: "no", name: "Reject", kind: "reject_once" },
+				],
+			},
+		});
 	} else if (method === "session/cancel" && held !== undefined) {
 		send({ id: held, result: { stopReason: "cancelled" } });
 		held = undefined;
 	} else if (method === "session/prompt") {
-		send({
-			method: "session/update",
-			params: {
-				sessionId: params.sessionId,
-				update: {
-					sessionUpdate: "agent_message_chunk",
-					content: {
-						type: "text",
-						text: "Hello from the stand-in coding CLI.",
-					},
-				},
-			},
-		});
+		say(params.sessionId, "Hello from the stand-in coding CLI.");
 		send({ id, result: { stopReason: "end_turn" } });
 	} else if (id !== undefined) {
 		send({ id, result: {} });

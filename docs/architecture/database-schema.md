@@ -38,6 +38,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000118_project_group_members.sql` | Adds `project_group_members` (the roles an account has in every project of a group) and the view `effective_role_attachments` (direct roles and roles through a group). See [members of a project group](project-groups.md#members). |
 | `000119_oauth_agent_grants.sql` | Lets an OAuth grant act as an agent (`paca agent login`): `oauth_tokens.account_id` may name any account, and the new `granted_by` names the user who approved the grant. See [the CLI](cli.md). |
 | `000120_grandfather_plugin_capabilities.sql` | Keeps the capabilities that now need approval for installed `com.paca.*` plugins. |
+| `000121_add_acp_auto_approve.sql` | Adds `agents.acp_auto_approve` (default `true`): whether the bridge approves an ACP agent's permission requests itself or a person answers them. |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -550,6 +551,7 @@ Table agents {
   acp_command jsonb [not null, default: '[]', note: 'JSON array of the launch command + args. Only meaningful when acp_provider = custom.']
   acp_model text [not null, default: '', note: 'Optional model id the bridge requests after session/new. Empty = provider default.']
   acp_effort text [not null, default: '', note: 'Optional reasoning-effort value the bridge requests after session/new. Empty = provider default.']
+  acp_auto_approve boolean [not null, default: true, note: 'Whether the bridge approves the permission requests of the coding CLI itself. false = a person answers each in the conversation.']
   acp_bridge_token_hash varchar [null, note: 'SHA-256 hex digest of the current local-bridge auth token. The plaintext is shown once, never persisted.']
   system_prompt text [not null, default: '']
   max_iterations integer [not null, default: 50]

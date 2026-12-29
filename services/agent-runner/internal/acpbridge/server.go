@@ -156,6 +156,8 @@ type helloFrame struct {
 	AgentID string `json:"agent_id"`
 	Token   string `json:"token"`
 	Ticket  string `json:"ticket"`
+	// Capabilities is missing in the hello of an older bridge.
+	Capabilities []string `json:"capabilities"`
 }
 
 // authenticateHello returns the agent the hello proves to be, or nil, and how
@@ -261,7 +263,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// TODO: cover this raise with a post-auth frame above helloReadLimit
 	// (the e2e fake bridge currently sends only a small event payload).
 
-	sessionID, err := s.Registry.Register(r.Context(), agentID, cfg.ProjectID, wsConn{conn})
+	sessionID, err := s.Registry.Register(r.Context(), agentID, cfg.ProjectID, wsConn{conn}, hello.Capabilities...)
 	if err != nil {
 		s.Log.Error("acpbridge: failed to register bridge connection", "agent_id", agentID, "error", err)
 		_ = conn.Close(websocket.StatusInternalError, "registration failed")
@@ -308,10 +310,46 @@ func (s *Server) relayMessages(ctx context.Context, conn *websocket.Conn, agentI
 			if err := wsjson.Write(ctx, conn, map[string]string{"type": "pong"}); err != nil {
 				return
 			}
+			if err := s.stopAbandonedTurns(ctx, conn, agentID, msg["waiting"]); err != nil {
+				return
+			}
 		default:
 			s.Log.Warn("acpbridge: unknown bridge message type", "agent_id", agentID, "type", msgType)
 		}
 	}
+}
+
+// maxWaitingPerPing bounds the lookups one ping can cause.
+const maxWaitingPerPing = 100
+
+// stopAbandonedTurns repeats a stop that the bridge missed. waiting is what its
+// ping says: the conversations whose agent waits for a person's answer. A stop
+// goes over Valkey Pub/Sub, so one sent while the bridge was away is lost, and
+// a turn that waits would never end by itself: it would keep its session, and
+// with it every other conversation on the same task, busy for good.
+func (s *Server) stopAbandonedTurns(ctx context.Context, conn *websocket.Conn, agentID uuid.UUID, waiting any) error {
+	ids, _ := waiting.([]any)
+	for _, raw := range ids[:min(len(ids), maxWaitingPerPing)] {
+		text, _ := raw.(string)
+		convID, err := uuid.Parse(text)
+		if err != nil {
+			continue
+		}
+		running, err := s.ConvRepo.IsRunning(ctx, convID, agentID)
+		if err != nil {
+			s.Log.Warn("acpbridge: failed to check a waiting conversation", "conversation_id", convID, "error", err)
+			continue
+		}
+		if running {
+			continue
+		}
+		s.Log.Info("acpbridge: stopping a turn that waits although its conversation is over",
+			"conversation_id", convID, "agent_id", agentID)
+		if err := wsjson.Write(ctx, conn, map[string]string{"type": "stop_turn", "conversation_id": convID.String()}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Server) handleEventMessage(ctx context.Context, agentID uuid.UUID, msg map[string]any) {
@@ -378,6 +416,14 @@ func (s *Server) handleEventMessage(ctx context.Context, agentID uuid.UUID, msg 
 	}
 	if err := s.Publisher.PublishEvent(ctx, convID, projectID, eventType, eventSource, eventIndex, payload, "running"); err != nil {
 		s.Log.Warn("acpbridge: failed to publish bridge event", "conversation_id", convID, "error", err)
+	}
+	if eventType == "permission_resolved" {
+		// The agent goes on now, possibly long after its turn began. Without
+		// this, reconciliation would take the age of a turn that no watchdog
+		// covers any more for that of an orphan.
+		if err := s.ConvRepo.TouchRunningConversation(ctx, convID); err != nil {
+			s.Log.Warn("acpbridge: failed to refresh conversation", "conversation_id", convID, "error", err)
+		}
 	}
 	if eventType == "turn_usage" {
 		// Durably persisted/streamed above (so services/api's

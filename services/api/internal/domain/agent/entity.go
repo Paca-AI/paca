@@ -69,6 +69,10 @@ type Agent struct {
 	// meaningful for acp-type agents.
 	ACPModel  string
 	ACPEffort string
+	// ACPAutoApprove makes the bridge approve every permission request of an
+	// acp agent. When it is off, each request waits in the conversation until a
+	// person answers it (see AnswerPermissionRequest). True for a new agent.
+	ACPAutoApprove bool
 	// CLIProvider is one of claude-code | codex | cursor-agent | gemini-cli;
 	// nil unless AgentType == provider_cli. Unlike ACPProvider (which names
 	// the ACP client the *user's own machine* runs via apps/cli),

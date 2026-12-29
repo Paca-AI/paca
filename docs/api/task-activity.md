@@ -46,8 +46,8 @@ Indexes: `(task_id, created_at)` for efficient chronological listing.
 | `task.created`                | Task created                              |
 | `task.updated`                | Task fields changed                       |
 | `task.deleted`                | Task soft-deleted                         |
-| `task.attachment.added`       | Attachment linked                         |
-| `task.attachment.removed`     | Attachment unlinked                       |
+| `task.attachment.added`       | File attached to the task                 |
+| `task.attachment.removed`     | File removed from the task                |
 | `task.link.added`             | Task link created                         |
 | `task.link.removed`           | Task link deleted                         |
 | `comment`                     | User comment (user-created)               |

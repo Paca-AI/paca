@@ -886,6 +886,13 @@ func (h *Handler) failDisallowed(ctx context.Context, trigger agent.Trigger) err
 // or unresolvable conversation, letting HandleControl's caller continue to
 // its own next fallback.
 func (h *Handler) dispatchACPControl(ctx context.Context, conversationID uuid.UUID, messageType string) bool {
+	return h.dispatchToACPBridge(ctx, conversationID, map[string]any{"type": messageType})
+}
+
+// dispatchToACPBridge sends message, completed with the conversation's id, to
+// the bridge of the conversation's agent. It reports whether that is an acp
+// agent with a connected bridge.
+func (h *Handler) dispatchToACPBridge(ctx context.Context, conversationID uuid.UUID, message map[string]any) bool {
 	agentID, agentType, err := h.ConvRepo.GetConversationAgentType(ctx, conversationID)
 	if err != nil {
 		return false
@@ -893,13 +900,11 @@ func (h *Handler) dispatchACPControl(ctx context.Context, conversationID uuid.UU
 	if agentType != "acp" {
 		return false
 	}
-	dispatched, err := h.ACPRegistry.Dispatch(ctx, agentID, map[string]any{
-		"type":            messageType,
-		"conversation_id": conversationID.String(),
-	})
+	message["conversation_id"] = conversationID.String()
+	dispatched, err := h.ACPRegistry.Dispatch(ctx, agentID, message)
 	if err != nil {
 		h.Log.Warn("agent-runner: failed to dispatch control message to acp bridge",
-			"conversation_id", conversationID, "agent_id", agentID, "type", messageType, "error", err)
+			"conversation_id", conversationID, "agent_id", agentID, "type", message["type"], "error", err)
 		return false
 	}
 	return dispatched
@@ -1084,6 +1089,19 @@ func (h *Handler) HandleControl(ctx context.Context, c messaging.Control) error 
 		// other case: no chat sandbox for this conversation, or a mismatched
 		// project_id (Touch's own cross-check).
 		h.ChatSandboxes.Touch(c.ConversationID, c.ProjectID)
+
+	case messaging.ControlPermissionAnswer:
+		// The request stays open when the bridge is away: it is the bridge
+		// that closes it, so the person can answer again.
+		if !h.dispatchToACPBridge(ctx, c.ConversationID, map[string]any{
+			"type":        "permission_answer",
+			"request_id":  c.Answer.RequestID,
+			"option_id":   c.Answer.OptionID,
+			"answered_by": c.Answer.AnsweredBy,
+		}) {
+			h.Log.Warn("agent-runner: permission answer not delivered: the agent's bridge is not connected",
+				"conversation_id", c.ConversationID)
+		}
 	}
 	return nil
 }

@@ -51,6 +51,7 @@ var notRealtimeTopics = map[string]string{
 	"agent.automation_message":     "agent trigger stream",
 	"agent.stop":                   "agent trigger stream",
 	"agent.pause":                  "agent trigger stream",
+	"agent.permission_answer":      "agent trigger stream",
 	"agent.heartbeat":              "agent trigger stream",
 	"agent.conversation.started":   "published by ai-agent; checked per conversation",
 	"agent.conversation.finished":  "published by ai-agent; checked per conversation",

@@ -18,6 +18,13 @@ const (
 		"project folder (the agent's page shows how to set it up), then try again."
 	timeoutMessage = "ACP turn timed out waiting for a result from the local bridge. Check " +
 		"that `paca agent bridge` is still running and reachable, then retry."
+	cannotAskMessage = "Auto-approve is off for this agent, but the connected bridge is too old to " +
+		"ask for permission: it would approve everything. Update the paca command line on the " +
+		"machine that runs `paca agent bridge`, start the bridge again, then retry."
+
+	// permissionRecheckInterval is how often the watchdog looks again at a turn
+	// that is waiting for a person.
+	permissionRecheckInterval = time.Minute
 )
 
 // Dispatcher routes triggers for acp-type agents to their connected local
@@ -59,6 +66,17 @@ func (d *Dispatcher) DispatchTrigger(ctx context.Context, trigger agent.Trigger,
 			"agent_id", cfg.ID, "conversation_id", trigger.ConversationID)
 		return d.failOffline(ctx, trigger)
 	}
+	if !cfg.ACPAutoApprove {
+		asks, err := d.Registry.AsksPermission(ctx, cfg.ID)
+		if err != nil {
+			return err
+		}
+		if !asks {
+			d.Log.Info("acpbridge: bridge cannot ask for permission; failing conversation",
+				"agent_id", cfg.ID, "conversation_id", trigger.ConversationID)
+			return d.failUndispatched(ctx, trigger, cannotAskMessage, agent.InterruptError)
+		}
+	}
 
 	if err := d.ConvRepo.UpdateStatus(ctx, trigger.ConversationID, "running", nil); err != nil {
 		return err
@@ -88,6 +106,9 @@ func (d *Dispatcher) DispatchTrigger(ctx context.Context, trigger agent.Trigger,
 		"acp_command":   cfg.ACPCommand,
 		"acp_model":     cfg.ACPModel,
 		"acp_effort":    cfg.ACPEffort,
+		// Always sent: the bridge reads a missing key as "older server" and
+		// approves every request.
+		"acp_auto_approve": cfg.ACPAutoApprove,
 		// Task/comment/chat linkage the bridge uses to group conversations
 		// into per-task (or per-chat) sessions. Empty when the trigger has no
 		// such link (e.g. project-global chat, or an automation message with
@@ -126,8 +147,12 @@ func (d *Dispatcher) Watching(conversationID uuid.UUID) bool {
 }
 
 func (d *Dispatcher) failOffline(ctx context.Context, trigger agent.Trigger) error {
-	errMsg := offlineMessage
-	if err := d.ConvRepo.UpdateStatusInterrupted(ctx, trigger.ConversationID, "failed", &errMsg, agent.InterruptBridgeOffline); err != nil {
+	return d.failUndispatched(ctx, trigger, offlineMessage, agent.InterruptBridgeOffline)
+}
+
+// failUndispatched fails a conversation whose turn never reached a bridge.
+func (d *Dispatcher) failUndispatched(ctx context.Context, trigger agent.Trigger, errMsg, reason string) error {
+	if err := d.ConvRepo.UpdateStatusInterrupted(ctx, trigger.ConversationID, "failed", &errMsg, reason); err != nil {
 		return err
 	}
 	d.publishQueueStatus(ctx, trigger.ConversationID, "failed")
@@ -148,13 +173,23 @@ func (d *Dispatcher) failOffline(ctx context.Context, trigger agent.Trigger) err
 // already reached a terminal status or been paused by the user. Race-safe against a legitimate late
 // turn_status via ConvRepo.FailIfNotTerminal's conditional UPDATE.
 //
+// Time spent waiting for a person to answer a permission request does not count
+// towards timeout; see timeLeft.
+//
 // Runs detached from the request that scheduled it (mirrors
 // asyncio.create_task, not tied to the caller's own context) — a long-lived
 // timer that must survive after DispatchTrigger itself has already
 // returned.
 func (d *Dispatcher) watchdog(conversationID, projectID uuid.UUID, timeout time.Duration, actorAccountID *uuid.UUID, gen uint64) {
-	time.Sleep(timeout)
 	ctx := context.Background()
+	dispatched := time.Now()
+	for left := timeout; left > 0; {
+		time.Sleep(left)
+		if current, ok := d.dispatchGen.Load(conversationID); !ok || current != gen {
+			break
+		}
+		left = d.timeLeft(ctx, conversationID, dispatched, timeout)
+	}
 	// A newer dispatch (the user resumed the conversation) owns the turn now
 	// and armed its own watchdog; leave it alone.
 	if !d.dispatchGen.CompareAndDelete(conversationID, gen) {
@@ -177,6 +212,41 @@ func (d *Dispatcher) watchdog(conversationID, projectID uuid.UUID, timeout time.
 		d.Log.Warn("acpbridge: failed to publish realtime status",
 			"conversation_id", conversationID, "error", err)
 	}
+}
+
+// timeLeft is how long a turn dispatched at the given time may still run before
+// it counts as stuck, which is never while one of its permission requests is
+// unanswered. Whether the bridge is connected right now makes no difference: its
+// agent goes on waiting through a lost connection or a closed laptop.
+func (d *Dispatcher) timeLeft(ctx context.Context, conversationID uuid.UUID, dispatched time.Time, timeout time.Duration) time.Duration {
+	waited, open, err := d.ConvRepo.PermissionWait(ctx, conversationID, dispatched)
+	if err != nil {
+		d.Log.Warn("acpbridge: watchdog failed to read permission requests; checking again later",
+			"conversation_id", conversationID, "error", err)
+		return permissionRecheckInterval
+	}
+	return turnTimeLeft(timeout, time.Since(dispatched), waited, open)
+}
+
+// turnTimeLeft is timeLeft's decision.
+func turnTimeLeft(timeout, elapsed, waited time.Duration, open bool) time.Duration {
+	left := timeout + waited - elapsed
+	if open {
+		return max(permissionRecheckInterval, left)
+	}
+	return left
+}
+
+// AwaitingAnswer reports whether a running conversation waits for a person to
+// answer a permission request, which reconciliation must not mistake for a turn
+// nobody runs.
+func (d *Dispatcher) AwaitingAnswer(ctx context.Context, conversationID uuid.UUID) bool {
+	_, open, err := d.ConvRepo.PermissionWait(ctx, conversationID, time.Time{})
+	if err != nil {
+		d.Log.Warn("acpbridge: failed to read permission requests", "conversation_id", conversationID, "error", err)
+		return true // Not knowing is no reason to fail the turn; the next pass asks again.
+	}
+	return open
 }
 
 // publishQueueStatus tells services/api's AgentQueueConsumer that an ACP

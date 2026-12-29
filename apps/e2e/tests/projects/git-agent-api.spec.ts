@@ -6,9 +6,11 @@ import {
 	API_URL,
 	assignGlobalRoles,
 	authRequest,
+	cleanupGlobalAgentsByPrefix,
 	cleanupGlobalRolesByPrefix,
 	cleanupProjectsByPrefix,
 	cleanupUsersByPrefix,
+	createGlobalAgent,
 	createGlobalRole,
 	createProject,
 	createProjectAgent,
@@ -37,6 +39,7 @@ interface Trigger {
 async function cleanup(request: APIRequestContext) {
 	await cleanupProjectsByPrefix(request, PREFIX);
 	await cleanupUsersByPrefix(request, PREFIX);
+	await cleanupGlobalAgentsByPrefix(request, PREFIX);
 	await cleanupGlobalRolesByPrefix(request, PREFIX);
 }
 
@@ -289,6 +292,175 @@ test.describe("Agent Git API", () => {
 			});
 		});
 	}
+
+	const gitOf = (project: string, agent: string, path: string) =>
+		`${API_URL}/projects/${project}/agents/${agent}/git${path}`;
+
+	/** Invites a global agent into a project with a read-only role; returns the member id. */
+	async function invite(
+		request: APIRequestContext,
+		project: string,
+		agent: string,
+		label: string,
+	): Promise<string> {
+		const roleId = await projectRoleFrom(
+			request,
+			project,
+			`${PREFIX}INVITED_${label}_${RUN_ID}`,
+			allow(["agents:read"], [`project/${project}`]),
+		);
+		const invited = await request.post(
+			`${API_URL}/projects/${project}/members`,
+			{ data: { agent_id: agent, role_ids: [roleId] } },
+		);
+		expect(invited.status(), await invited.text()).toBe(201);
+		return (await dataOf<{ id: string }>(invited)).id;
+	}
+
+	test("An invited global agent has Git triggers and an identity", async ({
+		request,
+	}) => {
+		await authRequest(request);
+		const agent = await createGlobalAgent(
+			request,
+			`${PREFIX}GLOBAL_READ_${RUN_ID}`,
+		);
+		await invite(request, projectId, agent.id, "READ");
+
+		const triggers = await dataOf<Trigger[]>(
+			await request.get(gitOf(projectId, agent.id, "/triggers")),
+		);
+		expect(triggers.map((t) => t.kind)).toContain("mention");
+		expect(
+			await dataOf<unknown[]>(
+				await request.get(gitOf(projectId, agent.id, "/identity")),
+			),
+		).toEqual([]);
+
+		// The agent is found, so the answer is about the provider.
+		const setup = await request.post(
+			gitOf(projectId, agent.id, "/identity/setup"),
+			{ data: { provider_id: "com.example.none", host: "git.example.test" } },
+		);
+		expect(setup.status()).toBe(503);
+		expect(await errorCode(setup)).toBe("GIT_PROVIDER_UNAVAILABLE");
+	});
+
+	test("A global agent's triggers are shared by its projects", async ({
+		request,
+	}) => {
+		await authRequest(request);
+		const secondId = await createProject(request, `${PREFIX}SECOND_${RUN_ID}`);
+		const agent = await createGlobalAgent(
+			request,
+			`${PREFIX}GLOBAL_SHARED_${RUN_ID}`,
+		);
+		await invite(request, projectId, agent.id, "SHARED");
+		await invite(request, secondId, agent.id, "SHARED");
+
+		const off = await request.put(
+			gitOf(projectId, agent.id, "/triggers/mention"),
+			{ data: { enabled: false } },
+		);
+		expect(off.status(), await off.text()).toBe(200);
+		const seen = await dataOf<Trigger[]>(
+			await request.get(gitOf(secondId, agent.id, "/triggers")),
+		);
+		expect(seen.find((t) => t.kind === "mention")).toMatchObject({
+			enabled: false,
+			explicit: true,
+		});
+	});
+
+	test("A project role cannot change a global agent's Git settings", async ({
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		const agent = await createGlobalAgent(
+			request,
+			`${PREFIX}GLOBAL_GUARD_${RUN_ID}`,
+		);
+		await invite(request, projectId, agent.id, "GUARD");
+
+		// ALL may change every one of these on the project's own agent.
+		await asUser(playwright, users.get("ALL") as string, async (api) => {
+			for (const path of ["/triggers", "/identity"]) {
+				const read = await api.get(gitOf(projectId, agent.id, path));
+				expect(read.status(), path).toBe(200);
+			}
+			const provider = { provider_id: "com.example.none" };
+			const changes = [
+				await api.put(gitOf(projectId, agent.id, "/triggers/mention"), {
+					data: { enabled: false },
+				}),
+				await api.post(gitOf(projectId, agent.id, "/identity/setup"), {
+					data: provider,
+				}),
+				await api.delete(
+					gitOf(projectId, agent.id, "/identity?provider_id=com.example.none"),
+				),
+				await api.post(gitOf(projectId, agent.id, "/identity/access/begin"), {
+					data: provider,
+				}),
+			];
+			for (const response of changes) {
+				expect(response.status(), response.url()).toBe(403);
+			}
+		});
+
+		// agents:write on the global agent itself is what was missing.
+		const keeper = await memberWith(
+			request,
+			playwright,
+			projectId,
+			PREFIX,
+			RUN_ID,
+			"KEEPER",
+			["agents:read"],
+		);
+		const roleName = `${PREFIX}WS_KEEPER_${RUN_ID}`;
+		await createGlobalRole(
+			request,
+			roleName,
+			policyOf(
+				allow(["git.identities:manage"], ["git_identity/*"]),
+				allow(["agents:write"], ["agent/*"]),
+			),
+		);
+		await assignGlobalRoles(request, keeper.userId, [roleName]);
+		await asUser(playwright, keeper.username, async (api) => {
+			const setup = await api.post(
+				gitOf(projectId, agent.id, "/identity/setup"),
+				{ data: { provider_id: "com.example.none" } },
+			);
+			expect(setup.status(), await setup.text()).toBe(503);
+		});
+	});
+
+	test("A global agent outside the project is not reachable", async ({
+		request,
+	}) => {
+		await authRequest(request);
+		const agent = await createGlobalAgent(
+			request,
+			`${PREFIX}GLOBAL_OUT_${RUN_ID}`,
+		);
+		const expectStatus = async (status: number) => {
+			for (const path of ["/triggers", "/identity"]) {
+				const response = await request.get(gitOf(projectId, agent.id, path));
+				expect(response.status(), path).toBe(status);
+			}
+		};
+		await expectStatus(404);
+		const memberId = await invite(request, projectId, agent.id, "OUT");
+		await expectStatus(200);
+		const removed = await request.delete(
+			`${API_URL}/projects/${projectId}/members/${memberId}`,
+		);
+		expect(removed.ok()).toBeTruthy();
+		await expectStatus(404);
+	});
 
 	test("Identity setup without a provider plugin is a 503 GIT_PROVIDER_UNAVAILABLE", async ({
 		request,

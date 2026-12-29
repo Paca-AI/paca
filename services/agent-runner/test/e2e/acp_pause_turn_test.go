@@ -81,7 +81,7 @@ func TestACPPauseTurn(t *testing.T) {
 		TriggerType:    agent.TriggerChatMessage,
 	}
 	if err := dispatcher.DispatchTrigger(ctx, trigger, &agent.ACPConfig{
-		ID: agentID, ACPProvider: "claude-code", TimeoutMinutes: 1,
+		ID: agentID, ACPProvider: "claude-code", ACPAutoApprove: true, TimeoutMinutes: 1,
 	}); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}

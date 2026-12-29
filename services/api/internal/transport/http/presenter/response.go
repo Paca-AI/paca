@@ -645,6 +645,12 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeAgentConversationNotRunning
 	case errors.Is(err, agentdom.ErrConversationAlreadyStopped):
 		return http.StatusConflict, apierr.CodeAgentConversationAlreadyStopped
+	case errors.Is(err, agentdom.ErrPermissionRequestNotFound):
+		return http.StatusNotFound, apierr.CodeAgentPermissionRequestNotFound
+	case errors.Is(err, agentdom.ErrPermissionRequestClosed):
+		return http.StatusConflict, apierr.CodeAgentPermissionRequestClosed
+	case errors.Is(err, agentdom.ErrPermissionOptionInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentPermissionOptionInvalid
 	case errors.Is(err, agentdom.ErrConversationBusy):
 		return http.StatusConflict, apierr.CodeAgentConversationBusy
 	case errors.Is(err, agentdom.ErrConversationNotRetryable):

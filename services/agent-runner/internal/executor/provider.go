@@ -134,6 +134,13 @@ var providerAPIKeyEnvVar = map[string]string{
 	// OPENAI_HOST, so Goose's openai client calls
 	// {base_url}/v1/chat/completions.
 	"gmicloud": "OPENAI_API_KEY",
+	// "voight" (voight.xyz) is an OpenAI-compatible gateway with one key for
+	// open and commercial models. Same route as "fluxionai" above:
+	// OPENAI_API_KEY here, the "openai" alias below (gooseProviderID), and a
+	// data/llm_models.json base_url without a path
+	// ("https://gateway.voight.xyz") for OPENAI_HOST, so Goose's openai client
+	// calls {base_url}/v1/chat/completions.
+	"voight": "OPENAI_API_KEY",
 	// "opencode" (OpenCode Zen) and "opencode_go" (OpenCode Go) are
 	// Goose-native declarative providers (definitions opencode_zen.json /
 	// opencode_go.json, both on Goose's openai engine) — both read the same
@@ -195,6 +202,8 @@ var providerAPIKeyEnvVar = map[string]string{
 //     client" case as "fluxionai" above.
 //   - "gmicloud" -> "openai": same "route through Goose's own openai
 //     client" case as "fluxionai" above.
+//   - "voight" -> "openai": same "route through Goose's own openai
+//     client" case as "fluxionai" above.
 //   - "opencode" -> "opencode_zen": Goose's bundled OpenCode Zen
 //     definition registers under "opencode_zen", not the catalog/provider
 //     name "opencode" users know. "opencode_go" already matches Goose's
@@ -216,6 +225,7 @@ var gooseProviderID = map[string]string{
 	"aigrow":       "openai",
 	"martllm":      "openai",
 	"gmicloud":     "openai",
+	"voight":       "openai",
 	"opencode":     "opencode_zen",
 	"bedrock":      "aws_bedrock",
 }

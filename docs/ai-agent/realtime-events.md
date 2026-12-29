@@ -47,6 +47,8 @@ One message for every event written to `agent_conversation_events`; `<event_type
 | `agent_thought_chunk` | agent | Streamed piece of the agent's reasoning text |
 | `tool_call` | agent | A new tool call the agent has started |
 | `tool_call_update` | agent | Status change for an existing tool call |
+| `permission_request` | agent | An `acp` agent with auto-approve off asks a person before it acts, and the turn waits. Payload: `requestId`, `toolCall` (ACP's tool call: title, command or file), `options` (`optionId`, `name`, `kind`) |
+| `permission_resolved` | system | That request is closed. Payload: `requestId` and `outcome`: `selected` with `optionId` and, in a project, `answeredBy` (a member ID), or `cancelled` when the turn was stopped or ended |
 | `turn_end` | system | The turn finished; the payload carries the stop reason |
 
 A conversation from before the move to ACP can still have legacy OpenHands-shaped rows in its history (`MessageEvent`, `ActionEvent`, `ObservationEvent`, ...); `apps/web`'s `conversation-to-thread-messages.ts` still renders them, but no agent produces them any more.

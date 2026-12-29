@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -536,5 +537,41 @@ func TestConfigOptionForPrefersCategoryOverIDFallback(t *testing.T) {
 	}
 	if got, ok := info.ConfigOptionFor("other", "effort"); !ok || got.ID != "effort" {
 		t.Fatalf("id fallback: got %+v, %v", got, ok)
+	}
+}
+
+func TestPermissionHandlerDecidesTheOutcome(t *testing.T) {
+	for _, tc := range []struct{ answer, want string }{
+		{"reject-once", `{"outcome":{"optionId":"reject-once","outcome":"selected"}}`},
+		{"", `{"outcome":{"outcome":"cancelled"}}`},
+	} {
+		c, peer := newTestClient(t, nil)
+		seen := make(chan PermissionRequest, 1)
+		c.SetPermissionHandler(func(req PermissionRequest) string {
+			seen <- req
+			return tc.answer
+		})
+		peer.write(map[string]any{"jsonrpc": "2.0", "id": 7, "method": "session/request_permission",
+			"params": map[string]any{
+				"sessionId": "sess-1",
+				"toolCall":  map[string]any{"toolCallId": "tc-1", "title": "rm -rf build"},
+				"options": []map[string]any{
+					{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"},
+					{"optionId": "reject-once", "name": "Reject once", "kind": "reject_once"},
+				},
+			}})
+		var reply struct {
+			Result json.RawMessage `json:"result"`
+		}
+		if err := json.Unmarshal(peer.rawLine(), &reply); err != nil {
+			t.Fatal(err)
+		}
+		if string(reply.Result) != tc.want {
+			t.Errorf("answer %q: result = %s, want %s", tc.answer, reply.Result, tc.want)
+		}
+		req := <-seen
+		if len(req.Options) != 2 || req.Options[1].Kind != "reject_once" || !strings.Contains(string(req.ToolCall), "rm -rf build") {
+			t.Errorf("handler got %+v, toolCall %s", req, req.ToolCall)
+		}
 	}
 }

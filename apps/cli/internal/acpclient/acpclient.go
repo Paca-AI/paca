@@ -16,8 +16,8 @@
 // The connection is bidirectional: besides the requests this client sends
 // (initialize, session/new, session/prompt, ...), the agent process calls
 // back into methods this client must answer — most importantly
-// session/request_permission, which this client always auto-approves (a
-// headless daemon has no user to prompt), and fs/*/terminal/*, which it
+// session/request_permission, which this client approves by itself unless
+// SetPermissionHandler gave it someone to ask, and fs/*/terminal/*, which it
 // declines (every built-in provider does its own file/terminal I/O
 // natively; advertising support for those would be a lie the agent might
 // act on).
@@ -274,6 +274,8 @@ type Client struct {
 	authMethods []AuthMethod
 	// mcpServers is sent with session/new and session/load. Guarded by mu.
 	mcpServers []MCPServer
+	// onPermission is SetPermissionHandler's argument. Guarded by mu.
+	onPermission PermissionHandler
 
 	mu      sync.Mutex
 	pending map[int64]chan inMessage
@@ -786,33 +788,72 @@ func (c *Client) handleNotification(msg inMessage) {
 	}
 }
 
-// permissionOption is the subset of PermissionOption this client needs.
-type permissionOption struct {
+// PermissionOption is one answer the agent offers for a permission request.
+type PermissionOption struct {
 	OptionID string `json:"optionId"`
+	Name     string `json:"name"`
+	// Kind is the spec's hint for what the option does: "allow_once",
+	// "allow_always", "reject_once" or "reject_always".
+	Kind string `json:"kind"`
 }
 
-type requestPermissionParams struct {
-	Options []permissionOption `json:"options"`
+// PermissionRequest is one session/request_permission call.
+type PermissionRequest struct {
+	// ToolCall is the raw toolCall object: what the agent wants to do.
+	ToolCall json.RawMessage    `json:"toolCall"`
+	Options  []PermissionOption `json:"options"`
+}
+
+// PermissionHandler answers a permission request with the id of one of its
+// options, or with "" when nobody will answer it, which the agent is told as
+// "cancelled". It runs on its own goroutine and may block for as long as the
+// answer takes.
+type PermissionHandler func(PermissionRequest) string
+
+// SetPermissionHandler makes h answer the permission requests that arrive from
+// now on. Without a handler the client approves each of them by itself.
+func (c *Client) SetPermissionHandler(h PermissionHandler) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.onPermission = h
+}
+
+func (c *Client) permissionHandler() PermissionHandler {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.onPermission
+}
+
+// permissionOutcome is the result of a session/request_permission call that was
+// answered with optionID ("" = cancelled).
+func permissionOutcome(optionID string) map[string]any {
+	if optionID == "" {
+		return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
+	}
+	return map[string]any{"outcome": map[string]any{"outcome": "selected", "optionId": optionID}}
 }
 
 func (c *Client) handleIncomingRequest(msg inMessage) {
 	switch msg.Method {
 	case "session/request_permission":
-		var params requestPermissionParams
-		_ = json.Unmarshal(msg.Params, &params)
-		// Always auto-approve the first offered option ("usually allow
-		// once") — there is no user in the loop for a headless daemon, and
-		// the alternative is the agent hanging forever waiting for a
-		// decision. Mirrors OpenHands SDK's ACPAgent.request_permission,
-		// the reference implementation the old bridge relied on for this
-		// exact behavior.
+		var params PermissionRequest
+		if err := json.Unmarshal(msg.Params, &params); err != nil {
+			c.log.Warn("acpclient: malformed session/request_permission", "error", err)
+		}
+		if ask := c.permissionHandler(); ask != nil {
+			c.writeResponse(msg.ID, permissionOutcome(ask(params)), nil)
+			return
+		}
+		// Nobody to ask: take the first offered option ("usually allow
+		// once"), because the alternative is the agent hanging forever
+		// waiting for a decision. Mirrors OpenHands SDK's
+		// ACPAgent.request_permission, the reference implementation the old
+		// bridge relied on for this exact behavior.
 		optionID := "allow_once"
 		if len(params.Options) > 0 {
 			optionID = params.Options[0].OptionID
 		}
-		c.writeResponse(msg.ID, map[string]any{
-			"outcome": map[string]any{"outcome": "selected", "optionId": optionID},
-		}, nil)
+		c.writeResponse(msg.ID, permissionOutcome(optionID), nil)
 
 	default:
 		// fs/*, terminal/*, and anything else this client didn't advertise

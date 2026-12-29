@@ -113,6 +113,7 @@ type mockAgentRepo struct {
 	updateConversationStatus             func(ctx context.Context, id uuid.UUID, status string) error
 	updateConversationTitle              func(ctx context.Context, id uuid.UUID, title string) error
 	softDeleteConversation               func(ctx context.Context, id uuid.UUID) error
+	findPermissionRequest                func(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error)
 	claimConversationStatus              func(ctx context.Context, id uuid.UUID, fromStatus, toStatus string) (bool, error)
 	claimQueuedForDispatch               func(ctx context.Context, conversationID, agentID uuid.UUID, limit int) (claimed, atCapacity bool, err error)
 	updateConversation                   func(ctx context.Context, conv *agentdom.AgentConversation) error
@@ -474,6 +475,13 @@ func (m *mockAgentRepo) UpdateConversationTitle(ctx context.Context, id uuid.UUI
 		return m.updateConversationTitle(ctx, id, title)
 	}
 	return nil
+}
+
+func (m *mockAgentRepo) FindPermissionRequest(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error) {
+	if m.findPermissionRequest != nil {
+		return m.findPermissionRequest(ctx, conversationID, requestID)
+	}
+	return nil, agentdom.ErrPermissionRequestNotFound
 }
 
 func (m *mockAgentRepo) SoftDeleteConversation(ctx context.Context, id uuid.UUID) error {
@@ -2145,6 +2153,62 @@ func TestSendConversationMessage_ACPResumesAnyTriggerType(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, status, claimedFrom)
 			assert.Equal(t, "running", claimedTo)
+		})
+	}
+}
+
+// The bridge files an agent session under the task named in the trigger, so a
+// reply must name the same one as the conversation's first turn.
+func TestSendConversationMessage_ACPResumeKeepsTask(t *testing.T) {
+	projectID, taskID, commentID := uuid.New(), uuid.New(), uuid.New()
+
+	cases := []struct {
+		name            string
+		triggerType     string
+		taskID, comment *uuid.UUID
+		want            map[string]string
+	}{
+		{"task assigned", "task_assigned", &taskID, nil, map[string]string{"task_id": taskID.String()}},
+		{"task comment", "comment_mention", &taskID, &commentID, map[string]string{"task_id": taskID.String(), "comment_id": commentID.String()}},
+		{"document comment", "comment_mention", nil, &commentID, map[string]string{"comment_id": commentID.String()}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+			defer client.Close()
+			publisher := messaging.NewPublisher(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+			conversation := &agentdom.AgentConversation{
+				ID: uuid.New(), ProjectID: projectID, TriggerType: tc.triggerType,
+				TaskID: tc.taskID, CommentID: tc.comment, Status: "finished",
+			}
+			repo := &mockAgentRepo{
+				findAgentByID: findAgentByIDReturning(agentdom.AgentTypeACP),
+				findConversationByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentConversation, error) {
+					return conversation, nil
+				},
+				claimConversationStatus: func(_ context.Context, _ uuid.UUID, _, _ string) (bool, error) {
+					return true, nil
+				},
+			}
+			svc := New(repo, &mockProjectRepo{}, publisher, &mockPluginRepo{})
+
+			ctx := context.Background()
+			if err := svc.SendConversationMessage(ctx, projectID, conversation.ID, "keep going", uuid.New(), nil, ""); err != nil {
+				t.Fatalf("SendConversationMessage: %v", err)
+			}
+
+			entries, err := client.XRange(ctx, events.StreamAgentTriggers, "-", "+").Result()
+			if err != nil || len(entries) != 1 {
+				t.Fatalf("triggers = %v, %v; want one", entries, err)
+			}
+			got := map[string]string{}
+			for _, key := range []string{"task_id", "comment_id"} {
+				if v, ok := entries[0].Values[key].(string); ok {
+					got[key] = v
+				}
+			}
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

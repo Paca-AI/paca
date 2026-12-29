@@ -226,4 +226,133 @@ test.describe("Running an agent on this computer", () => {
 			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
 		}
 	});
+
+	test("with auto-approve off, a person answers what the coding CLI asks", async ({
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		const created = await request.post(`${API_URL}/users/me/api-keys`, {
+			data: { name: `${PREFIX}KEY_${newRunId()}` },
+		});
+		expect(created.ok(), await created.text()).toBeTruthy();
+		const key = (await created.json()).data as { id: string; key: string };
+		const person = new PacaCli({
+			PACA_API_URL: BASE_URL,
+			PACA_API_KEY: key.key,
+		});
+		const withKey = await playwright.request.newContext({
+			extraHTTPHeaders: { "X-API-Key": key.key },
+		});
+		try {
+			const { agent, projectId } = await newAgent(person, "ask");
+			const agentUrl = `${API_URL}/projects/${projectId}/agents/${agent.id}`;
+			const minted = await request.post(`${agentUrl}/acp-bridge-token`);
+			expect(minted.ok(), await minted.text()).toBeTruthy();
+			const { token } = (await minted.json()).data as { token: string };
+			person.start(["agent", "bridge"], {
+				PACA_ACP_AGENT_ID: agent.id,
+				PACA_ACP_TOKEN: token,
+				PACA_ACP_SERVER: BASE_URL,
+				PACA_API_KEY: key.key,
+			});
+			await expect
+				.poll(() => connected(person, agent.handle), { timeout: 30_000 })
+				.toBe(true);
+
+			interface Event {
+				event_type: string;
+				payload: Record<string, unknown>;
+			}
+			const ask = async () => {
+				const started = await person.json<{ conversation: { id: string } }>(
+					"chat",
+					"start",
+					agent.handle,
+					"--message",
+					"Ask me first",
+				);
+				return `${API_URL}/projects/${projectId}/conversations/${started.conversation.id}`;
+			};
+			const event = async (conversation: string, type: string) => {
+				const res = await request.get(`${conversation}/events`);
+				expect(res.ok(), await res.text()).toBeTruthy();
+				const { items } = (await res.json()).data as { items: Event[] };
+				return items.find((e) => e.event_type === type)?.payload;
+			};
+			const waitForEvent = async (conversation: string, type: string) => {
+				await expect
+					.poll(() => event(conversation, type), {
+						message: `a ${type} event`,
+						timeout: 30_000,
+					})
+					.toBeTruthy();
+				return (await event(conversation, type)) as Record<string, unknown>;
+			};
+
+			// Out of the box nobody is asked.
+			const approved = await ask();
+			await expect
+				.poll(
+					async () =>
+						JSON.stringify(await event(approved, "agent_message_chunk")),
+					{ timeout: 30_000 },
+				)
+				.toContain("The answer was: yes.");
+			expect(await event(approved, "permission_request")).toBeUndefined();
+
+			const off = await request.patch(agentUrl, {
+				data: { acp_auto_approve: false },
+			});
+			expect(off.ok(), await off.text()).toBeTruthy();
+			expect((await off.json()).data.acp_auto_approve).toBe(false);
+
+			const asked = await ask();
+			const shown = await waitForEvent(asked, "permission_request");
+			expect(shown.toolCall).toMatchObject({ title: "rm -rf build" });
+			expect(shown.options).toHaveLength(2);
+			const answerUrl = `${asked}/permission-requests/${shown.requestId}/answer`;
+
+			// The coding CLI could read this key, so it must not count.
+			const refused = await withKey.post(answerUrl, {
+				data: { option_id: "yes" },
+			});
+			expect(refused.status(), await refused.text()).toBe(403);
+			const unknown = await request.post(answerUrl, {
+				data: { option_id: "always" },
+			});
+			expect(unknown.status(), await unknown.text()).toBe(400);
+			expect(await event(asked, "permission_resolved")).toBeUndefined();
+
+			const rejected = await request.post(answerUrl, {
+				data: { option_id: "no" },
+			});
+			expect(rejected.status(), await rejected.text()).toBe(202);
+			expect(await waitForEvent(asked, "permission_resolved")).toMatchObject({
+				requestId: shown.requestId,
+				outcome: "selected",
+				optionId: "no",
+				answeredBy: expect.any(String),
+			});
+			expect(
+				JSON.stringify(await waitForEvent(asked, "agent_message_chunk")),
+			).toContain("The answer was: no.");
+			const again = await request.post(answerUrl, {
+				data: { option_id: "yes" },
+			});
+			expect(again.status(), await again.text()).toBe(409);
+
+			const stopped = await ask();
+			await waitForEvent(stopped, "permission_request");
+			const stop = await request.post(`${stopped}/stop`);
+			expect(stop.ok(), await stop.text()).toBeTruthy();
+			expect(await waitForEvent(stopped, "permission_resolved")).toMatchObject({
+				outcome: "cancelled",
+			});
+		} finally {
+			await withKey.dispose();
+			await person.dispose();
+			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
+		}
+	});
 });
