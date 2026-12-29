@@ -899,6 +899,21 @@
 			"effort_xhigh": "超高",
 			"effort_max": "最高",
 			"effortHint": "選用。僅在供應商支援所選等級時才會套用。"
+		},
+		"acpAutoApprove": {
+			"label": "自動核准權限請求",
+			"onHint": "編碼 CLI 的請求會在已連線的電腦上直接核准，不會詢問任何人。",
+			"offHint": "每當編碼 CLI 就某項操作請求確認時，代理人都會等待，直到有人在對話中回答。"
+		},
+		"permission": {
+			"title": "需要權限：{{action}}",
+			"titleOnly": "需要權限",
+			"noDetails": "編碼 CLI 未提供此操作的詳細資訊。",
+			"waitingForOthers": "有權在此處發言的人可以回答。",
+			"sent": "已送出回答。如果代理人的電腦處於離線狀態，請在其恢復連線後再次回答。",
+			"answeredBy": "{{name}} 選擇了「{{option}}」。",
+			"answered": "回答：「{{option}}」。",
+			"closed": "已關閉，無人回答。"
 		}
 	},
 	"environments": {

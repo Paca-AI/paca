@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@/components/chat/types";
+import type { ChatMessage, ChatPermissionPart } from "@/components/chat/types";
 import type {
 	AgentConversation,
 	AgentConversationEvent,
@@ -10,6 +10,14 @@ import {
 	isForbiddenError,
 } from "@/lib/api-error";
 import { parseContextItems } from "@/lib/context-items";
+import {
+	extractAcpBlockText,
+	extractDiffBlocks,
+	extractToolCallUpdateText,
+	formatRawInput,
+	type ToolDiffBlock,
+} from "./acp-content";
+import { permissionPart, withoutNulls } from "./permission-request";
 
 // Literal union, not a plain string, so callers can pass this straight into
 // react-i18next's `t()` — its typed key argument rejects a widened `string`
@@ -84,72 +92,6 @@ export function extractContentText(content: unknown): string | null {
 	return null;
 }
 
-// Extracts text from a single ACP ContentBlock object ({type, text} — not
-// an array, unlike extractContentText's inputs). agent-runner (services/
-// agent-runner/internal/acp/types.go) writes this shape directly as
-// agent_message_chunk's `content` field and, wrapped one level deeper, as
-// each entry of tool_call_update's `content` array.
-function extractAcpBlockText(block: unknown): string | null {
-	if (typeof block !== "object" || block === null) return null;
-	const text = (block as Record<string, unknown>).text;
-	return typeof text === "string" && text.length > 0 ? text : null;
-}
-
-// tool_call_update's `content` is an array of {type, content: ContentBlock}
-// wrapper objects (ToolCallUpdate.Content in the Go source) — mirrors that
-// struct's own Text() helper.
-function extractToolCallUpdateText(content: unknown): string | null {
-	if (!Array.isArray(content)) return null;
-	const parts = (content as Array<unknown>)
-		.map((c) => {
-			if (typeof c !== "object" || c === null) return null;
-			return extractAcpBlockText((c as Record<string, unknown>).content);
-		})
-		.filter((t): t is string => t !== null);
-	return parts.length > 0 ? parts.join("") : null;
-}
-
-export interface ToolDiffBlock {
-	path?: string;
-	oldText: string | null;
-	newText: string;
-}
-
-// ACP-spec edit tools (Claude Code / Codex / Gemini CLI) report file changes as
-// `{type: "diff", path, old_text, new_text}` content blocks rather than
-// exposing before/after text through `raw_input` directly — see
-// ACPToolCallEvent.is_patch_edit in the SDK. `old_text` is snake_case as
-// written by the backend's `model_dump(mode="json")` (no alias), but ACP's own
-// JSON wire format uses camelCase, so both are checked for robustness.
-function extractDiffBlocks(content: unknown): ToolDiffBlock[] | null {
-	if (!Array.isArray(content)) return null;
-	const diffs: ToolDiffBlock[] = [];
-	for (const block of content) {
-		if (typeof block !== "object" || block === null) continue;
-		const b = block as Record<string, unknown>;
-		if (b.type !== "diff") continue;
-		const newText =
-			typeof b.new_text === "string"
-				? b.new_text
-				: typeof b.newText === "string"
-					? b.newText
-					: null;
-		if (newText === null) continue;
-		const oldText =
-			typeof b.old_text === "string"
-				? b.old_text
-				: typeof b.oldText === "string"
-					? b.oldText
-					: null;
-		diffs.push({
-			path: typeof b.path === "string" ? b.path : undefined,
-			oldText,
-			newText,
-		});
-	}
-	return diffs.length > 0 ? diffs : null;
-}
-
 // Native OpenHands SDK `file_editor` tool (regular, non-ACP agent
 // conversations) reports edits via `old_content`/`new_content` on the
 // FileEditorObservation that follows the ActionEvent, not through a
@@ -187,19 +129,6 @@ function extractFileEditorDiff(
 	return null;
 }
 
-// ACP tool_call/tool_call_update carry the tool's input as `rawInput` (any
-// JSON value, often absent on the initial tool_call and filled in by a later
-// update). Rendered as pretty JSON, or verbatim when already a string, so the
-// tool card can show exactly what was run.
-function formatRawInput(rawInput: unknown): string | null {
-	if (rawInput === undefined || rawInput === null) return null;
-	if (typeof rawInput === "string")
-		return rawInput.length > 0 ? rawInput : null;
-	if (typeof rawInput === "object" && Object.keys(rawInput).length === 0)
-		return null;
-	return JSON.stringify(rawInput, null, 2);
-}
-
 type MutableToolCallPart = {
 	type: "tool-call";
 	toolCallId: string;
@@ -215,7 +144,8 @@ type MutableToolCallPart = {
 type MutablePart =
 	| { type: "text"; text: string }
 	| { type: "reasoning"; text: string }
-	| MutableToolCallPart;
+	| MutableToolCallPart
+	| ChatPermissionPart;
 
 interface InProgressMessage {
 	id: string;
@@ -237,6 +167,10 @@ interface InProgressMessage {
 	// How many tool-call parts have already been started under each raw
 	// tool_call_id in this message — see nextToolCallId's own doc comment.
 	toolCallStarts: Map<string, number>;
+	// The unfinished tool calls under each raw tool_call_id, oldest first, as
+	// their events describe them: a permission request that names only the id is
+	// about the newest. Updates go to the oldest, as in openToolCalls.
+	announcedCalls: Map<string, Record<string, unknown>[]>;
 }
 
 function startAssistantMessage(id: string, createdAt: Date): InProgressMessage {
@@ -246,6 +180,7 @@ function startAssistantMessage(id: string, createdAt: Date): InProgressMessage {
 		parts: [],
 		openToolCalls: new Map(),
 		toolCallStarts: new Map(),
+		announcedCalls: new Map(),
 	};
 }
 
@@ -287,15 +222,21 @@ function toThreadMessage(
 }
 
 /** How far a message part has grown: streamed chunks are appended to the last
- *  text or reasoning part instead of adding a part, and a tool call fills in
- *  its arguments and result in place. */
+ *  text or reasoning part instead of adding a part, a tool call fills in its
+ *  arguments and result in place, and a permission request its outcome. */
 function partSize(part: unknown): number {
 	if (!part || typeof part !== "object") return 0;
-	const p = part as { text?: unknown; argsText?: unknown; result?: unknown };
+	const p = part as {
+		text?: unknown;
+		argsText?: unknown;
+		result?: unknown;
+		outcome?: unknown;
+	};
 	let size = 0;
 	if (typeof p.text === "string") size += p.text.length;
 	if (typeof p.argsText === "string") size += p.argsText.length;
 	if (p.result !== undefined) size += 1;
+	if (p.outcome !== undefined) size += 1;
 	return size;
 }
 
@@ -417,6 +358,7 @@ export function eventsToThreadMessages(
 ): ChatMessage[] {
 	const messages: ChatMessage[] = [];
 	let current: InProgressMessage | null = null;
+	const permissions = new Map<string, ChatPermissionPart>();
 
 	const flushCurrent = () => {
 		if (current && current.parts.length > 0) {
@@ -473,6 +415,10 @@ export function eventsToThreadMessages(
 			// neither is dropped.
 			if (!text && contextItems.length === 0) continue;
 			flushCurrent();
+			// The conversation went on, so whatever asked before is gone (its
+			// computer restarted, say). The API refuses an answer then, too.
+			for (const asked of permissions.values())
+				asked.outcome ??= { type: "cancelled" };
 			messages.push({
 				id: ev.id,
 				role: "user",
@@ -539,6 +485,10 @@ export function eventsToThreadMessages(
 			const queue = current.openToolCalls.get(toolCallId);
 			if (queue) queue.push(part);
 			else current.openToolCalls.set(toolCallId, [part]);
+			current.announcedCalls.set(toolCallId, [
+				...(current.announcedCalls.get(toolCallId) ?? []),
+				withoutNulls(p),
+			]);
 			continue;
 		}
 
@@ -547,6 +497,17 @@ export function eventsToThreadMessages(
 				typeof p.toolCallId === "string" ? p.toolCallId : undefined;
 			const status = typeof p.status === "string" ? p.status : null;
 			const resultText = extractToolCallUpdateText(p.content);
+			if (toolCallId && current) {
+				const [oldest, ...newer] = current.announcedCalls.get(toolCallId) ?? [];
+				const ended =
+					status === "completed" ||
+					status === "failed" ||
+					(!!resultText && status !== "pending");
+				current.announcedCalls.set(
+					toolCallId,
+					ended ? newer : [{ ...oldest, ...withoutNulls(p) }, ...newer],
+				);
+			}
 			// agent-runner appends {type:"diff",...} content blocks for
 			// completed edit-type tool calls itself — see
 			// services/agent-runner/internal/executor/diff.go — since Goose's
@@ -593,6 +554,48 @@ export function eventsToThreadMessages(
 					...(status === "failed" ? { isError: true } : {}),
 					...(diffs ? { artifact: { diffs } } : {}),
 				});
+			}
+			continue;
+		}
+
+		// An acp agent with auto-approve off asks before it acts, and its turn
+		// waits until permission_resolved says how the request ended.
+		if (t === "permission_request") {
+			if (!current)
+				current = startAssistantMessage(ev.id, new Date(ev.created_at));
+			const callId = (p.toolCall as { toolCallId?: unknown } | undefined)
+				?.toolCallId;
+			const part = permissionPart(
+				p,
+				typeof callId === "string"
+					? current.announcedCalls.get(callId)?.at(-1)
+					: undefined,
+			);
+			if (part && !permissions.has(part.requestId)) {
+				permissions.set(part.requestId, part);
+				current.parts.push(part);
+			}
+			continue;
+		}
+
+		if (t === "permission_resolved") {
+			// Without its request (older than the loaded window) there is nothing
+			// to show it on.
+			const part =
+				typeof p.requestId === "string"
+					? permissions.get(p.requestId)
+					: undefined;
+			if (part) {
+				part.outcome =
+					p.outcome === "selected" && typeof p.optionId === "string"
+						? {
+								type: "selected",
+								optionId: p.optionId,
+								...(typeof p.answeredBy === "string"
+									? { answeredBy: p.answeredBy }
+									: {}),
+							}
+						: { type: "cancelled" };
 			}
 			continue;
 		}

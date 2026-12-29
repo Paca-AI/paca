@@ -309,7 +309,10 @@ test.describe("Running an agent on this computer", () => {
 
 			const asked = await ask();
 			const shown = await waitForEvent(asked, "permission_request");
-			expect(shown.toolCall).toMatchObject({ title: "rm -rf build" });
+			expect(shown.toolCall).toMatchObject({
+				title: "Remove the old build",
+				rawInput: { command: "rm -rf build" },
+			});
 			expect(shown.options).toHaveLength(2);
 			const answerUrl = `${asked}/permission-requests/${shown.requestId}/answer`;
 
@@ -372,6 +375,93 @@ test.describe("Running an agent on this computer", () => {
 			});
 		} finally {
 			await withKey.dispose();
+			await person.dispose();
+			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
+		}
+	});
+
+	test("the agent's settings turn asking on, and its conversation takes the answers", async ({
+		page,
+		request,
+	}) => {
+		await authRequest(request);
+		const created = await request.post(`${API_URL}/users/me/api-keys`, {
+			data: { name: `${PREFIX}KEY_${newRunId()}` },
+		});
+		expect(created.ok(), await created.text()).toBeTruthy();
+		const key = (await created.json()).data as { id: string; key: string };
+		const person = new PacaCli({
+			PACA_API_URL: BASE_URL,
+			PACA_API_KEY: key.key,
+		});
+		try {
+			const { agent, projectId } = await newAgent(person, "card");
+			const minted = await request.post(
+				`${API_URL}/projects/${projectId}/agents/${agent.id}/acp-bridge-token`,
+			);
+			expect(minted.ok(), await minted.text()).toBeTruthy();
+			const { token } = (await minted.json()).data as { token: string };
+			person.start(["agent", "bridge"], {
+				PACA_ACP_AGENT_ID: agent.id,
+				PACA_ACP_TOKEN: token,
+				PACA_ACP_SERVER: BASE_URL,
+				PACA_API_KEY: key.key,
+			});
+			await expect
+				.poll(() => connected(person, agent.handle), { timeout: 30_000 })
+				.toBe(true);
+
+			await signIn(page);
+			await page.goto(`${BASE_URL}/projects/${projectId}/agents/${agent.id}`);
+			const autoApprove = page.getByRole("switch", {
+				name: "Auto-approve permission requests",
+			});
+			await expect(autoApprove).toBeChecked({ timeout: 30_000 });
+			await autoApprove.click();
+			await page.getByRole("button", { name: "Save changes" }).click();
+			await expect(
+				page.getByText("Agent settings updated successfully"),
+			).toBeVisible();
+			await page.reload();
+			await expect(autoApprove).not.toBeChecked({ timeout: 30_000 });
+
+			const openRequest = async () => {
+				const started = await person.json<{ conversation: { id: string } }>(
+					"chat",
+					"start",
+					agent.handle,
+					"--message",
+					"Ask me first",
+				);
+				await page.goto(
+					`${BASE_URL}/projects/${projectId}/conversations/${started.conversation.id}`,
+				);
+				const card = page.getByRole("region", {
+					name: "Permission needed: Remove the old build",
+				});
+				await expect(card).toBeVisible({ timeout: 30_000 });
+				await expect(card.getByText("$ rm -rf build")).toBeVisible();
+				await expect(
+					card.getByRole("button", { name: "Allow once" }),
+				).toBeEnabled();
+				return card;
+			};
+
+			const answered = await openRequest();
+			await answered.getByRole("button", { name: "Reject" }).click();
+			await expect(answered.getByText(/ chose “Reject”\.$/)).toBeVisible({
+				timeout: 30_000,
+			});
+			await expect(answered.getByRole("button")).toHaveCount(0);
+			await expect(page.getByText("The answer was: no.")).toBeVisible();
+
+			const stopped = await openRequest();
+			await page.getByRole("button", { name: "Stop generating" }).click();
+			await expect(stopped.getByText("Closed without an answer.")).toBeVisible({
+				timeout: 30_000,
+			});
+			await expect(stopped.getByRole("button")).toHaveCount(0);
+		} finally {
 			await person.dispose();
 			await request.delete(`${API_URL}/users/me/api-keys/${key.id}`);
 		}

@@ -101,6 +101,7 @@ import { notifyError } from "@/lib/notify";
 import { invalidateGroupAccess } from "@/lib/project-group-api";
 import { splitShellCommand } from "@/lib/shell-command";
 import { AgentGitTab } from "./AgentGitTab";
+import { AcpAutoApproveField } from "./acp-auto-approve-field";
 import { AcpBridgeSetup } from "./acp-bridge-setup";
 import { AcpModelEffortFields } from "./acp-model-effort-fields";
 import { AgentActivityTab } from "./agent-activity-tab";
@@ -266,6 +267,12 @@ function OverviewTab({
 	);
 	const [acpModel, setAcpModel] = useState(agent.acp_model ?? "");
 	const [acpEffort, setAcpEffort] = useState(agent.acp_effort ?? "");
+	// Null until someone uses the switch here: this decides whether the agent
+	// asks before it acts, so saving anything else must not send an old value.
+	const [autoApproveChoice, setAutoApproveChoice] = useState<boolean | null>(
+		null,
+	);
+	const acpAutoApprove = autoApproveChoice ?? agent.acp_auto_approve ?? true;
 	const [cliProviderSelect, setCliProviderSelect] = useState<CLIProvider>(
 		agent.cli_provider ?? "claude-code",
 	);
@@ -328,7 +335,8 @@ function OverviewTab({
 			? acpProviderSelect !== (agent.acp_provider ?? "claude-code") ||
 				acpCommandParts.join(" ") !== (agent.acp_command ?? []).join(" ") ||
 				acpModel.trim() !== (agent.acp_model ?? "") ||
-				acpEffort !== (agent.acp_effort ?? "")
+				acpEffort !== (agent.acp_effort ?? "") ||
+				acpAutoApprove !== (agent.acp_auto_approve ?? true)
 			: isProviderCli
 				? cliProviderSelect !== (agent.cli_provider ?? "claude-code") ||
 					cliModel !== (agent.cli_model ?? "") ||
@@ -365,6 +373,9 @@ function OverviewTab({
 							acp_provider: acpProviderSelect,
 							acp_model: acpModel.trim(),
 							acp_effort: acpEffort,
+							...(autoApproveChoice !== null
+								? { acp_auto_approve: autoApproveChoice }
+								: {}),
 							...(acpProviderSelect === "custom"
 								? { acp_command: acpCommandParts }
 								: {}),
@@ -418,6 +429,7 @@ function OverviewTab({
 				updated,
 			);
 			setLlmApiKey("");
+			setAutoApproveChoice(null);
 		},
 	});
 
@@ -752,6 +764,12 @@ function OverviewTab({
 							effort={acpEffort}
 							onModelChange={setAcpModel}
 							onEffortChange={setAcpEffort}
+							disabled={!canWrite}
+						/>
+						<AcpAutoApproveField
+							id="agent-detail-acp-auto-approve"
+							checked={acpAutoApprove}
+							onChange={setAutoApproveChoice}
 							disabled={!canWrite}
 						/>
 					</div>
