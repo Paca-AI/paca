@@ -34,6 +34,7 @@ test.afterAll(async ({ request }) => {
 test("shell output is drawn and typing reaches the shell", async ({
 	page,
 	request,
+	isMobile,
 }) => {
 	await authRequest(request);
 	const projectId = await createProject(request, `${PREFIX}PROJECT_${RUN_ID}`);
@@ -90,7 +91,14 @@ test("shell output is drawn and typing reaches the shell", async ({
 		"position",
 		"absolute",
 	);
-	await expect.poll(() => sizes.at(-1)?.cols ?? 0).toBeGreaterThan(80);
+	// The terminal takes the size of its page, not xterm's default 80x24: wider
+	// on a desktop, narrower on a phone.
+	if (isMobile) {
+		await expect.poll(() => sizes.at(-1)?.cols ?? 80).toBeLessThan(80);
+		expect(sizes.at(-1)?.cols).toBeGreaterThan(20);
+	} else {
+		await expect.poll(() => sizes.at(-1)?.cols ?? 0).toBeGreaterThan(80);
+	}
 	expect(sizes.at(-1)?.rows).toBeGreaterThan(20);
 
 	await page.locator(".xterm-screen").click();
@@ -101,6 +109,13 @@ test("shell output is drawn and typing reaches the shell", async ({
 	await expect(screen).toContainText("hello-from-shell");
 
 	const wide = sizes.at(-1)?.cols ?? 0;
-	await page.setViewportSize({ width: 700, height: 600 });
+	// Narrower than now: a phone's screen is already below 700.
+	await page.setViewportSize({
+		width: Math.min(
+			700,
+			Math.round((page.viewportSize()?.width ?? 1280) * 0.7),
+		),
+		height: 600,
+	});
 	await expect.poll(() => sizes.at(-1)?.cols).toBeLessThan(wide);
 });
