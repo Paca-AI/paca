@@ -128,10 +128,9 @@
 		"deleteManaged": {
 			"title": "Supprimer définitivement ?",
 			"confirm": "Supprimer",
-			"taskAttachment": "{{name}} est joint à une tâche. La supprimer la retire de la tâche et ne peut pas être annulé.",
 			"doc": "{{name}} est utilisé dans un document. Le supprimer l’efface définitivement et le document affichera un fichier cassé. Cette action est irréversible.",
 			"annotation": "{{name}} est une capture d’écran d’un commentaire de page. La supprimer l’efface définitivement, du commentaire et de toute tâche à laquelle elle est jointe. Cette action est irréversible.",
-			"many": "{{count}} des fichiers sélectionnés sont utilisés par des tâches, des documents ou des commentaires de page. Les supprimer les retire de ces endroits définitivement. Cette action est irréversible."
+			"many": "{{count}} des fichiers sélectionnés sont utilisés par des documents ou des commentaires de page. Les supprimer les retire de ces endroits définitivement. Cette action est irréversible."
 		}
 	},
 	"details": {
@@ -192,6 +191,7 @@
 		"FILE_MOVE_INTO_SELF": "Un dossier ne peut pas être déplacé dans lui-même.",
 		"FILE_NODE_TRASHED": "Cet élément est dans la corbeille.",
 		"FILE_NODE_NOT_TRASHED": "Cet élément n’est pas dans la corbeille.",
+		"FILE_FOLDER_NOT_EMPTY": "Ce dossier contient encore des fichiers. Déplacez-les ou supprimez-les d’abord.",
 		"FILE_UPLOAD_INCOMPLETE": "L’importation ne s’est pas terminée.",
 		"FILE_TOO_LARGE": "Ce fichier est trop volumineux pour être importé.",
 		"FILE_TYPE_INVALID": "Filtre de type de fichier inconnu.",

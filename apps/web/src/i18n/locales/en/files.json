@@ -128,10 +128,9 @@
 		"deleteManaged": {
 			"title": "Delete forever?",
 			"confirm": "Delete",
-			"taskAttachment": "{{name}} is attached to a task. Deleting it removes it from the task and cannot be undone.",
 			"doc": "{{name}} is used in a document. Deleting it removes it for good and the document will show a broken file. This cannot be undone.",
 			"annotation": "{{name}} is a screenshot from a page comment. Deleting it removes it for good, from the comment and from any task it is attached to. This cannot be undone.",
-			"many": "{{count}} of the selected files are used by tasks, documents or page comments. Deleting them removes them from there for good. This cannot be undone."
+			"many": "{{count}} of the selected files are used by documents or page comments. Deleting them removes them from there for good. This cannot be undone."
 		}
 	},
 	"details": {
@@ -192,6 +191,7 @@
 		"FILE_MOVE_INTO_SELF": "A folder cannot be moved into itself.",
 		"FILE_NODE_TRASHED": "That item is in the trash.",
 		"FILE_NODE_NOT_TRASHED": "That item is not in the trash.",
+		"FILE_FOLDER_NOT_EMPTY": "This folder still has files. Move or delete them first.",
 		"FILE_UPLOAD_INCOMPLETE": "The upload did not finish.",
 		"FILE_TOO_LARGE": "That file is too large to upload.",
 		"FILE_TYPE_INVALID": "Unknown file type filter.",

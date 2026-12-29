@@ -2,11 +2,13 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	applyFileChange,
+	deletesForGood,
 	fileCategory,
 	filesBase,
 	filesScopeKey,
 	formatFileSize,
 	GENERAL_SCOPE,
+	takesItems,
 } from "./files-api";
 
 describe("filesBase", () => {
@@ -17,6 +19,25 @@ describe("filesBase", () => {
 	it("keys caches per scope", () => {
 		expect(filesScopeKey({ projectId: "p1" })).toEqual(["files", "p1"]);
 		expect(filesScopeKey(GENERAL_SCOPE)).toEqual(["files", "general"]);
+	});
+});
+
+describe("a task's folder", () => {
+	it("sends its files to the trash, not a screenshot a page comment uses", () => {
+		const file = (source: string) => deletesForGood({ kind: "file", source });
+		expect(file("task_attachment")).toBe(false);
+		expect(file("upload")).toBe(false);
+		expect(file("annotation")).toBe(true);
+		expect(file("doc")).toBe(true);
+	});
+	it("takes new items, unlike the default folders around it", () => {
+		const folder = (system?: string, area?: string) =>
+			takesItems({ system, area, locked: !!system });
+		expect(folder("task")).toBe(true);
+		expect(folder()).toBe(true);
+		expect(folder("documentation", "docs")).toBe(true);
+		expect(folder("task_attachments")).toBe(false);
+		expect(folder("annotations")).toBe(false);
 	});
 });
 

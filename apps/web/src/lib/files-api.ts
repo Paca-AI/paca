@@ -601,14 +601,23 @@ export function applyFileChange(
 
 /**
  * Whether deleting the item removes it for good instead of trashing it: the
- * files that tasks, documents and annotations use. Mirrors the API.
+ * files that documents and annotations use. Mirrors the API.
  */
 export function deletesForGood(n: Pick<FileNode, "kind" | "source">): boolean {
+	return n.kind === "file" && (n.source === "doc" || n.source === "annotation");
+}
+
+/**
+ * Whether files and folders can be put into the folder. The default folders
+ * take none, except Documentation and a task's folder. Mirrors the API.
+ */
+export function takesItems(
+	folder: Pick<FileNode, "system" | "locked" | "area">,
+): boolean {
 	return (
-		n.kind === "file" &&
-		(n.source === "task_attachment" ||
-			n.source === "doc" ||
-			n.source === "annotation")
+		folder.area === "docs" ||
+		folder.system === "task" ||
+		!(folder.system || folder.locked)
 	);
 }
 

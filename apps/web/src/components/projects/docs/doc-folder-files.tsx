@@ -544,8 +544,9 @@ export function useDocFolderFileAdd({
 						</DialogHeader>
 						<FilePicker
 							projectId={projectId}
-							// Managed files (task attachments, document files) and
-							// anything already here cannot be moved in.
+							// Managed files (document files, screenshots) and anything
+							// already here cannot be moved in. A task's file can: it
+							// leaves its task.
 							accept={(n) => !n.locked && n.parent_id !== folderId}
 							onPick={(n) => pick.mutate(n.id)}
 						/>

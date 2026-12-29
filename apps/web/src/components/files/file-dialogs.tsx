@@ -39,6 +39,7 @@ import {
 	fileNodesQueryOptions,
 	fileRelationsQueryOptions,
 	formatFileSize,
+	takesItems,
 } from "@/lib/files-api";
 import { FileTypeIcon } from "./file-icon";
 
@@ -150,17 +151,18 @@ export function MoveDialog({
 	});
 
 	const movingIds = new Set(nodes.map((n) => n.id));
-	// The default folders take nothing in; a folder cannot go into itself.
+	// Most default folders take nothing in; a folder cannot go into itself.
 	const here = path.data?.at(-1);
 	const blocked =
-		(here && (here.system || here.locked) && here.area !== "docs") ||
+		(here && !takesItems(here)) ||
 		(path.data ?? []).some((p) => movingIds.has(p.id));
 	const unchanged = nodes.every((n) => (n.parent_id ?? null) === folderId);
 	const folders = (children.data ?? []).filter(
 		(n) =>
 			n.kind === "folder" &&
 			!movingIds.has(n.id) &&
-			(!n.system || n.area === "docs"),
+			// "Task attachments" takes nothing itself, but the tasks' folders are in it.
+			(takesItems(n) || n.system === "task_attachments"),
 	);
 
 	return (

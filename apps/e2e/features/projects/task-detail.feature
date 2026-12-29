@@ -449,6 +449,16 @@ Feature: Task detail
       Then the activity log should show a second "added attachment: plan.txt"
       And the attachments section should list "plan.txt"
 
+    Scenario: A task file can be sorted into a folder, which is not deleted while it has files
+      Given the task "E2E_ATTACH_TASK" has an attachment named "report.txt"
+      And the user has opened the task's folder in the project's Files
+      When the user creates the folder "Designs" there
+      And the user moves "report.txt" to "Designs"
+      And the user moves "Designs" to the trash
+      Then the user should be told that the folder still has files
+      And "Designs" should still be listed
+      And the attachments section of "E2E_ATTACH_TASK" should still list "report.txt"
+
     Scenario: A task keeps one attachments folder when the project's task ID prefix changes
       Given the task "E2E_ATTACH_TASK" has an attachment named "before.txt"
       And the project's task ID prefix is changed

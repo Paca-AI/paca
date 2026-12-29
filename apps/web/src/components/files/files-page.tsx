@@ -104,6 +104,7 @@ import {
 	restoreNode,
 	scopeOfNode,
 	setNodeStarred,
+	takesItems,
 	trashNode,
 } from "@/lib/files-api";
 import { showErrorToast } from "@/lib/notify";
@@ -137,7 +138,7 @@ export interface FilesSearch {
 	type?: string;
 }
 
-/** The warning for deleting files that tasks, documents or annotations use. */
+/** The warning for deleting files that documents or annotations use. */
 function deleteManagedBody(t: TFunction<"files">, nodes: FileNode[]): string {
 	const managed = nodes.filter(deletesForGood);
 	const only = managed.length === 1 && nodes.length === 1 ? managed[0] : null;
@@ -145,8 +146,6 @@ function deleteManagedBody(t: TFunction<"files">, nodes: FileNode[]): string {
 		return t("dialogs.deleteManaged.doc", { name: only.name });
 	if (only?.source === "annotation")
 		return t("dialogs.deleteManaged.annotation", { name: only.name });
-	if (only)
-		return t("dialogs.deleteManaged.taskAttachment", { name: only.name });
 	return t("dialogs.deleteManaged.many", { count: managed.length });
 }
 
@@ -521,7 +520,7 @@ export function FilesPage({
 		onSuccess: (items) => {
 			setDialog(null);
 			setSelected(new Set());
-			// Files that tasks, documents and annotations use are deleted for good,
+			// Files that documents and annotations use are deleted for good,
 			// so there is nothing to undo for them.
 			const undoable = items.filter((n) => !deletesForGood(n));
 			ok(
@@ -649,8 +648,8 @@ export function FilesPage({
 		buildFileActions(n, { t, inTrash, canWrite: canWriteNode(n) }, handlers);
 
 	// ── Upload (picker + drop) ───────────────────────────────────────────────
-	// Documentation takes new folders, files and documents (docs:write too);
-	// the other default folders and managed folders take nothing.
+	// Documentation takes new folders, files and documents (docs:write too), a
+	// task's folder files and folders (the API asks for tasks:write on the task).
 	const inDocs = currentFolder?.area === "docs";
 	// The Documentation folder is on the breadcrumb of everything inside it.
 	const docsRoot = path.find((n) => n.system === "documentation");
@@ -660,7 +659,7 @@ export function FilesPage({
 		canWriteScope(browseScope) &&
 		(inDocs
 			? canWriteDocs(browseScope)
-			: !(currentFolder?.system || currentFolder?.locked));
+			: !currentFolder || takesItems(currentFolder));
 	const startUpload = (entries: UploadEntry[]) => {
 		if (!browseScope || entries.length === 0) return;
 		enqueueUploads(
@@ -797,7 +796,7 @@ export function FilesPage({
 			key: p.id,
 			label: p.name,
 			onSelect: () => goToFolder(browseScope, p.id),
-			drop: p.locked && p.area !== "docs" ? undefined : dropOn(p.id),
+			drop: takesItems(p) ? dropOn(p.id) : undefined,
 		})),
 	];
 

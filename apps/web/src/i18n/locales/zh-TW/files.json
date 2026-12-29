@@ -128,10 +128,9 @@
 		"deleteManaged": {
 			"title": "要永久刪除嗎？",
 			"confirm": "刪除",
-			"taskAttachment": "{{name}} 已附加至某項任務。刪除後將從該任務中移除，且無法復原。",
 			"doc": "{{name}} 正用於某份文件中。刪除後將永久移除，該文件會顯示失效的檔案。此操作無法復原。",
 			"annotation": "{{name}} 是來自頁面留言的螢幕擷圖。刪除後將從留言及其附加的所有任務中永久移除。此操作無法復原。",
-			"many": "所選檔案中有 {{count}} 個正用於任務、文件或頁面留言。刪除後將從中永久移除。此操作無法復原。"
+			"many": "所選檔案中有 {{count}} 個正用於文件或頁面留言。刪除後將從中永久移除。此操作無法復原。"
 		}
 	},
 	"details": {
@@ -192,6 +191,7 @@
 		"FILE_MOVE_INTO_SELF": "資料夾無法移入自身之中。",
 		"FILE_NODE_TRASHED": "該項目已在垃圾桶中。",
 		"FILE_NODE_NOT_TRASHED": "該項目不在垃圾桶中。",
+		"FILE_FOLDER_NOT_EMPTY": "此資料夾中仍有檔案。請先移動或刪除這些檔案。",
 		"FILE_UPLOAD_INCOMPLETE": "上傳未完成。",
 		"FILE_TOO_LARGE": "該檔案過大，無法上傳。",
 		"FILE_TYPE_INVALID": "未知的檔案類型篩選條件。",

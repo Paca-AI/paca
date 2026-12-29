@@ -128,10 +128,9 @@
 		"deleteManaged": {
 			"title": "Excluir permanentemente?",
 			"confirm": "Excluir",
-			"taskAttachment": "{{name}} está anexado a uma tarefa. Excluí-lo o remove da tarefa e não pode ser desfeito.",
 			"doc": "{{name}} é usado em um documento. Excluí-lo o remove permanentemente e o documento mostrará um arquivo quebrado. Isso não pode ser desfeito.",
 			"annotation": "{{name}} é uma captura de tela de um comentário de página. Excluí-la a remove permanentemente, do comentário e de qualquer tarefa à qual esteja anexada. Isso não pode ser desfeito.",
-			"many": "{{count}} dos arquivos selecionados são usados por tarefas, documentos ou comentários de página. Excluí-los os remove de lá permanentemente. Isso não pode ser desfeito."
+			"many": "{{count}} dos arquivos selecionados são usados por documentos ou comentários de página. Excluí-los os remove de lá permanentemente. Isso não pode ser desfeito."
 		}
 	},
 	"details": {
@@ -192,6 +191,7 @@
 		"FILE_MOVE_INTO_SELF": "Uma pasta não pode ser movida para dentro dela mesma.",
 		"FILE_NODE_TRASHED": "Esse item está na lixeira.",
 		"FILE_NODE_NOT_TRASHED": "Esse item não está na lixeira.",
+		"FILE_FOLDER_NOT_EMPTY": "Esta pasta ainda contém arquivos. Mova-os ou exclua-os primeiro.",
 		"FILE_UPLOAD_INCOMPLETE": "O envio não foi concluído.",
 		"FILE_TOO_LARGE": "Esse arquivo é grande demais para enviar.",
 		"FILE_TYPE_INVALID": "Filtro de tipo de arquivo desconhecido.",

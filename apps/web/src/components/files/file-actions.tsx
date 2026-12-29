@@ -192,7 +192,7 @@ export function buildFileActions(
 		run: () => h.details(n),
 		separatorBefore: true,
 	});
-	// The default folders cannot go; files inside them can (the files that tasks,
+	// The default folders cannot go; files inside them can (the files that
 	// documents and annotations use are deleted for good, anything else goes to
 	// the trash).
 	if (canWrite && !n.system) {

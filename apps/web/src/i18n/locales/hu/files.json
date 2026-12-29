@@ -128,10 +128,9 @@
 		"deleteManaged": {
 			"title": "Véglegesen törli?",
 			"confirm": "Törlés",
-			"taskAttachment": "A(z) {{name}} egy feladathoz van csatolva. A törléssel a feladatból is eltűnik, és ez nem vonható vissza.",
 			"doc": "A(z) {{name}} egy dokumentumban szerepel. A törléssel véglegesen eltűnik, a dokumentumban pedig hibás fájl jelenik meg a helyén. Ez a művelet nem vonható vissza.",
 			"annotation": "A(z) {{name}} egy oldalhoz fűzött hozzászólás képernyőképe. A törléssel véglegesen eltűnik a hozzászólásból és minden feladatból, amelyhez csatolva van. Ez a művelet nem vonható vissza.",
-			"many": "A kijelölt fájlok közül {{count}} feladatban, dokumentumban vagy oldalhoz fűzött hozzászólásban szerepel. A törléssel onnan is véglegesen eltűnnek. Ez a művelet nem vonható vissza."
+			"many": "A kijelölt fájlok közül {{count}} dokumentumban vagy oldalhoz fűzött hozzászólásban szerepel. A törléssel onnan is véglegesen eltűnnek. Ez a művelet nem vonható vissza."
 		}
 	},
 	"details": {
@@ -192,6 +191,7 @@
 		"FILE_MOVE_INTO_SELF": "Mappa nem helyezhető át önmagába.",
 		"FILE_NODE_TRASHED": "Ez az elem a lomtárban van.",
 		"FILE_NODE_NOT_TRASHED": "Ez az elem nincs a lomtárban.",
+		"FILE_FOLDER_NOT_EMPTY": "Ebben a mappában még vannak fájlok. Előbb helyezze át vagy törölje őket.",
 		"FILE_UPLOAD_INCOMPLETE": "A feltöltés nem fejeződött be.",
 		"FILE_TOO_LARGE": "Ez a fájl túl nagy a feltöltéshez.",
 		"FILE_TYPE_INVALID": "Ismeretlen fájltípusszűrő.",
