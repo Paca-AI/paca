@@ -553,6 +553,11 @@ var pacaInfraEnvKeys = []string{
 	// goose's default, unpersisted session store forever. See that
 	// constant's own doc comment for the full story.
 	"GOOSE_PATH_ROOT",
+	// GOOSE_MODE must follow the attaching agent: llm agents need approve
+	// mode so tool.call.before hooks can observe permission requests, while
+	// provider_cli uses auto. Reconciling it also flips an environment that
+	// was attached earlier in a different mode.
+	"GOOSE_MODE",
 }
 
 // infraEnvKeysFor is pacaInfraEnvKeys plus the LLM keys that follow the

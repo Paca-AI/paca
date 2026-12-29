@@ -931,6 +931,19 @@ func TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers(t *testing.T
 // Conversation-scoped keys of the paca MCP server's env must be reconciled on
 // every attach to an existing environment (the container's own env is what the
 // MCP subprocess reads), or a later conversation sees the first one's value.
+func TestPacaInfraEnvKeys_IncludeGooseMode(t *testing.T) {
+	found := false
+	for _, k := range pacaInfraEnvKeys {
+		if k == "GOOSE_MODE" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Error("pacaInfraEnvKeys is missing GOOSE_MODE")
+	}
+}
+
 func TestPacaInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
 	for _, want := range []string{"PACA_WORKDIR", "PACA_REPO_PLUGIN_IDS", "PACA_OWNER_MEMBER_ID"} {
 		found := false

@@ -272,6 +272,14 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 	case resume != nil:
 		handle, client, sessionID = resume.Handle, resume.Client, resume.SessionID
 		message = trigger.Message
+		// A chat sandbox is long-lived: hooks may have been added or removed
+		// since it was cold-started. Refresh the gate on every resumed turn
+		// so the current hook list is what governs permission requests.
+		containerID := ""
+		if handle != nil {
+			containerID = handle.ContainerID
+		}
+		e.configurePermissionGate(client, cfg, trigger, containerID, false)
 	case trigger.EnvironmentID != nil:
 		// A static environment's conversations never populate ChatSandboxes
 		// in the first place (see handler.Handler.keepSandboxAlive's own
@@ -463,6 +471,9 @@ func (e *Executor) configurePermissionGate(
 	containerID string,
 	environment bool,
 ) {
+	// Always replace any previous gate: a resumed sandbox must not keep
+	// enforcing a hook list that the agent has since removed.
+	client.SetPermissionGate(acp.PermissionGate{})
 	if cfg.AgentType != agent.AgentTypeLLM || len(cfg.Hooks) == 0 {
 		return
 	}
@@ -587,15 +598,19 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 			containerEnv["OPENAI_HOST"] = cfg.LLMBaseURL
 		}
 	}
-	if needsPermissionRequests(cfg.Hooks) {
-		// Goose's default GOOSE_MODE=auto never emits
-		// session/request_permission, so tool.call.before hooks would never
-		// run. Manual approval makes Goose ask before every tool call; the
-		// ACP client answers each request through the hook gate.
-		containerEnv["GOOSE_MODE"] = "approve"
-	}
+	// Goose's default GOOSE_MODE=auto never emits session/request_permission,
+	// so tool.call.before hooks could never run. llm sandboxes always run in
+	// approve mode: the ACP client auto-approves when no hook matches, and
+	// hooks added while a long-lived chat sandbox is already running still
+	// take effect on the next turn.
+	containerEnv["GOOSE_MODE"] = "approve"
 
 	for _, ev := range cfg.EnvVars {
+		if ev.Key == "GOOSE_MODE" {
+			slog.Warn("executor: ignoring GOOSE_MODE environment variable; llm agents require approve mode for tool permission requests",
+				"variable", ev.Key)
+			continue
+		}
 		if shadowsBaseURL(cfg, ev.Key) {
 			slog.Warn("executor: ignoring environment variable that competes with the agent's base URL",
 				"variable", ev.Key)
@@ -608,15 +623,6 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 		containerEnv[ev.Key] = val
 	}
 	return containerEnv, nil
-}
-
-func needsPermissionRequests(hookList []hooks.Hook) bool {
-	for _, hook := range hookList {
-		if hook.Enabled && hook.Event == hooks.EventToolCallBefore {
-			return true
-		}
-	}
-	return false
 }
 
 // buildProviderCLIContainerEnv is buildAgentContainerEnv's provider_cli

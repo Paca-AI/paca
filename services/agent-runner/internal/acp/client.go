@@ -620,6 +620,7 @@ func (c *Client) awaitTurn(
 	onEvent func(Event),
 ) (stopReason string, usage *Usage, err error) {
 	toolCalls := 0
+	toolNames := make(map[string]gooseToolIdentity)
 	for {
 		// Checked at the top of every iteration, not only when a channel
 		// receive itself fails — mirrors the previous single-stream
@@ -646,6 +647,9 @@ func (c *Client) awaitTurn(
 				if err := json.Unmarshal(frame.Params, &note); err != nil {
 					return "", nil, fmt.Errorf("decoding session/update: %w", err)
 				}
+				if callID, identity := toolIdentityFromUpdate(note.Update.raw); callID != "" && identity.ToolName != "" {
+					toolNames[callID] = identity
+				}
 				if note.Update.Kind == UpdateToolCall {
 					toolCalls++
 					if maxToolCalls > 0 && toolCalls > maxToolCalls {
@@ -657,7 +661,7 @@ func (c *Client) awaitTurn(
 				}
 
 			case isIncomingRequest(frame):
-				if err := c.handleServerRequest(ctx, frame, id, toolCalls); err != nil {
+				if err := c.handleServerRequest(ctx, frame, id, toolCalls, toolNames); err != nil {
 					if ctx.Err() != nil {
 						return "", nil, ctx.Err()
 					}

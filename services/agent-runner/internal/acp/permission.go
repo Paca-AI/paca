@@ -52,13 +52,26 @@ type permissionToolCall struct {
 	RawInput   json.RawMessage `json:"rawInput"`
 }
 
-func (t permissionToolCall) context() hooks.ToolContext {
-	name := t.Name
-	if name == "" {
-		name = t.Title
-	}
-	if name == "" {
-		name = t.Kind
+func (t permissionToolCall) context(known gooseToolIdentity) (hooks.ToolContext, []string) {
+	candidates := make([]string, 0, 2)
+	name := known.canonicalName()
+	if name != "" {
+		candidates = append(candidates, name)
+		if known.ToolName != "" && known.ToolName != name {
+			candidates = append(candidates, known.ToolName)
+		}
+	} else {
+		switch {
+		case t.Name != "":
+			name = t.Name
+		case t.Title != "":
+			name = titleToolName(t.Title)
+		case t.Kind != "":
+			name = t.Kind
+		}
+		if name != "" {
+			candidates = append(candidates, name)
+		}
 	}
 	var args any
 	if len(t.RawInput) > 0 {
@@ -66,7 +79,7 @@ func (t permissionToolCall) context() hooks.ToolContext {
 			args = string(t.RawInput)
 		}
 	}
-	return hooks.ToolContext{Name: name, Args: args, Status: t.Status}
+	return hooks.ToolContext{Name: name, Args: args, Status: t.Status}, candidates
 }
 
 type rpcResponse struct {
@@ -128,7 +141,18 @@ func denyPermissionOutcome(options []permissionOption) map[string]any {
 	return cancelledOutcome()
 }
 
-func matchingPermissionHooks(all []hooks.Hook, toolName string) []hooks.Hook {
+func titleToolName(title string) string {
+	name := strings.TrimSpace(title)
+	if i := strings.Index(name, " · "); i > 0 {
+		name = name[:i]
+	}
+	if i := strings.LastIndex(name, ": "); i >= 0 {
+		name = name[i+2:]
+	}
+	return strings.TrimSpace(name)
+}
+
+func matchingPermissionHooks(all []hooks.Hook, toolNames []string) []hooks.Hook {
 	ordered := append([]hooks.Hook(nil), all...)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		return ordered[i].Position < ordered[j].Position
@@ -138,7 +162,7 @@ func matchingPermissionHooks(all []hooks.Hook, toolName string) []hooks.Hook {
 		if !hook.Enabled || hook.Event != hooks.EventToolCallBefore {
 			continue
 		}
-		if hook.Matcher != "" && hook.Matcher != "*" && hook.Matcher != toolName {
+		if !matcherMatchesTool(hook.Matcher, toolNames) {
 			continue
 		}
 		matched = append(matched, hook)
@@ -146,11 +170,24 @@ func matchingPermissionHooks(all []hooks.Hook, toolName string) []hooks.Hook {
 	return matched
 }
 
+func matcherMatchesTool(matcher string, toolNames []string) bool {
+	if matcher == "" || matcher == "*" {
+		return true
+	}
+	for _, name := range toolNames {
+		if matcher == name {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Client) permissionOutcome(
 	ctx context.Context,
 	frame rpcFrame,
 	turnID int64,
 	iteration int,
+	toolNames map[string]gooseToolIdentity,
 ) map[string]any {
 	var params permissionRequestParams
 	if err := json.Unmarshal(frame.Params, &params); err != nil {
@@ -162,8 +199,12 @@ func (c *Client) permissionOutcome(
 	}
 	var toolCall permissionToolCall
 	_ = json.Unmarshal(params.ToolCall, &toolCall)
-	tool := toolCall.context()
-	for _, hook := range matchingPermissionHooks(gate.Hooks, tool.Name) {
+	var known gooseToolIdentity
+	if toolCall.ToolCallID != "" {
+		known = toolNames[toolCall.ToolCallID]
+	}
+	tool, toolNamesForMatcher := toolCall.context(known)
+	for _, hook := range matchingPermissionHooks(gate.Hooks, toolNamesForMatcher) {
 		trigger := hooks.Trigger{
 			Event:          hooks.EventToolCallBefore,
 			HookID:         hook.ID,
@@ -190,12 +231,13 @@ func (c *Client) handleServerRequest(
 	frame rpcFrame,
 	turnID int64,
 	iteration int,
+	toolNames map[string]gooseToolIdentity,
 ) error {
 	var result any
 	var rpcErr *rpcError
 	switch frame.Method {
 	case "session/request_permission":
-		result = c.permissionOutcome(ctx, frame, turnID, iteration)
+		result = c.permissionOutcome(ctx, frame, turnID, iteration, toolNames)
 	default:
 		rpcErr = &rpcError{Code: -32601, Message: "Method not found: " + frame.Method}
 	}

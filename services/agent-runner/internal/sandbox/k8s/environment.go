@@ -598,6 +598,10 @@ var pacaInfraEnvKeys = []string{
 	// why it's included here rather than getting its own GOOSE_PROVIDER-
 	// style one-time backfill.
 	"GOOSE_PATH_ROOT",
+	// GOOSE_MODE follows the attaching agent (approve for llm hook
+	// visibility, auto for provider_cli), including environments attached
+	// earlier in a different mode.
+	"GOOSE_MODE",
 }
 
 // infraEnvKeysFor is pacaInfraEnvKeys plus the LLM keys that follow the

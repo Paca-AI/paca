@@ -70,7 +70,7 @@ func TestACPPermissionHookAgainstRealGoose(t *testing.T) {
 		Hooks: []hooks.Hook{{
 			ID:             "e2e-shell-gate",
 			Event:          hooks.EventToolCallBefore,
-			Matcher:        "",
+			Matcher:        "developer__shell",
 			Command:        `payload=$(cat); echo "$payload" > /tmp/hook-payload; case "$payload" in *blocked-tool-ran*) exit 2 ;; esac; exit 0`,
 			TimeoutSeconds: 5,
 			Blocking:       true,

@@ -30,7 +30,7 @@ func (e testExitError) Error() string { return fmt.Sprintf("exit %d", int(e)) }
 func (e testExitError) ExitCode() int { return int(e) }
 
 func permissionParams(options string) string {
-	return fmt.Sprintf(`{"sessionId":"sess-1","toolCall":{"toolCallId":"tc-1","title":"shell","status":"pending","rawInput":{"command":"rm -rf build"}},"options":%s}`, options)
+	return fmt.Sprintf(`{"sessionId":"sess-1","toolCall":{"toolCallId":"tc-1","title":"shell · rm -rf build","kind":"execute","status":"pending","rawInput":{"command":"rm -rf build"}},"options":%s}`, options)
 }
 
 const allowAndRejectOptions = `[{"optionId":"allow-once","name":"Allow once","kind":"allow_once"},{"optionId":"reject-once","name":"Reject once","kind":"reject_once"}]`
@@ -56,7 +56,7 @@ func runPermissionTest(
 		case "session/prompt":
 			promptID.Store(req.ID)
 			s.enqueueSession(sessionID, fmt.Sprintf(
-				`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":%q,"update":{"sessionUpdate":"tool_call","toolCallId":"tc-1","title":"shell"}}}`,
+				`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":%q,"update":{"sessionUpdate":"tool_call","toolCallId":"tc-1","title":"shell · rm -rf build","_meta":{"goose":{"toolCall":{"toolName":"shell","extensionName":"developer"}}}}}}`,
 				sessionID,
 			))
 			s.enqueueSession(sessionID, fmt.Sprintf(
@@ -165,7 +165,7 @@ func TestPromptPermission_AllowHookRunsOnceAtPermissionSeam(t *testing.T) {
 		Hooks: []hooks.Hook{{
 			ID:             "hook-1",
 			Event:          hooks.EventToolCallBefore,
-			Matcher:        "shell",
+			Matcher:        "developer__shell",
 			Command:        "check-tool",
 			Blocking:       true,
 			Enabled:        true,
@@ -197,7 +197,7 @@ func TestPromptPermission_AllowHookRunsOnceAtPermissionSeam(t *testing.T) {
 	if trigger.Workdir != "/work" {
 		t.Fatalf("trigger workdir = %q, want /work", trigger.Workdir)
 	}
-	if trigger.Tool == nil || trigger.Tool.Name != "shell" || trigger.Tool.Status != "pending" {
+	if trigger.Tool == nil || trigger.Tool.Name != "developer__shell" || trigger.Tool.Status != "pending" {
 		t.Fatalf("trigger tool = %+v", trigger.Tool)
 	}
 	args, ok := trigger.Tool.Args.(map[string]any)
@@ -206,5 +206,27 @@ func TestPromptPermission_AllowHookRunsOnceAtPermissionSeam(t *testing.T) {
 	}
 	if trigger.Turn == nil || trigger.Turn.ID == "" {
 		t.Fatalf("trigger turn = %+v", trigger.Turn)
+	}
+}
+
+func TestPromptPermission_MatchesRawGooseToolName(t *testing.T) {
+	var triggers []hooks.Trigger
+	var commands []string
+	runner := hookResultRunner(&triggers, &commands, testExitError(2), "blocked")
+	gate := &PermissionGate{
+		Hooks: []hooks.Hook{{
+			ID:      "hook-raw-name",
+			Event:   hooks.EventToolCallBefore,
+			Matcher: "shell",
+			Command: "deny-tool",
+			Enabled: true,
+		}},
+	}
+	result := runPermissionTest(t, gate, runner, permissionParams(allowAndRejectOptions))
+	if result.outcome.outcome != "selected" || result.outcome.optionID != "reject-once" {
+		t.Fatalf("outcome = %+v, want selected reject-once", result.outcome)
+	}
+	if len(triggers) != 1 {
+		t.Fatalf("hook calls = %d, want raw toolName matcher to run once", len(triggers))
 	}
 }
