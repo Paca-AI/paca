@@ -17,9 +17,29 @@ const dateOnly = z
 	.date("Use a date in the form YYYY-MM-DD.")
 	.optional();
 
+// The API's TaskCursor uses padded base64url. Agents sometimes drop the
+// trailing '=' when copying it. Only repair a complete task cursor, since
+// Buffer.from also accepts malformed input and unrelated opaque tokens.
+function restoreTaskCursorPadding(cursor: string): string {
+	const remainder = cursor.length % 4;
+	if (remainder < 2) return cursor;
+
+	const decoded = Buffer.from(cursor, "base64url");
+	if (decoded.toString("base64url") !== cursor.replace(/=$/, "")) return cursor;
+	try {
+		const task = JSON.parse(decoded.toString());
+		if (typeof task?.ca === "string" && typeof task.id === "string") {
+			return cursor + "=".repeat(4 - remainder);
+		}
+	} catch {
+		// Leave unrecognized cursors for the API to handle.
+	}
+	return cursor;
+}
+
 const ListTasksSchema = z.object({
 	projectId: z.string(),
-	cursor: z.string().optional(),
+	cursor: z.string().transform(restoreTaskCursorPadding).optional(),
 	pageSize: z.number().int().positive().max(200).optional(),
 	sprintId: z.string().nullable().optional(),
 	statusId: z.string().optional(),
@@ -470,7 +490,7 @@ export async function handleTaskTool(
 			// list, so a response-size limit can never cut the cursor off.
 			const header = `Tasks (${result.items.length} returned${totalNote}${hasMore ? ", more available" : ""}):`;
 			const cursorLine = hasMore
-				? `\nnext_cursor: ${result.nextCursor}\n(Pass next_cursor verbatim as the cursor argument of list_tasks to fetch the next page.)`
+				? `\nnext_cursor: ${result.nextCursor}\n(Call list_tasks again with the same projectId, filters (including statusId) and pageSize. Pass next_cursor verbatim as cursor, including any trailing '='.)`
 				: "";
 			return {
 				content: [
