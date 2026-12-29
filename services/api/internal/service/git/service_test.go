@@ -613,8 +613,8 @@ func TestHandleWebhook_FansOutAndIsIdempotent(t *testing.T) {
 	linked(st, p1, "acme/web")
 	linked(st, p2, "acme/web")
 	task := uuid.New()
-	st.tasks["paca-12"] = task
-	pr.events = []gitprovider.Event{prEvent("e1", "opened", "feat/PACA-12-login", "Add login"),
+	st.tasks["2wr-12"] = task
+	pr.events = []gitprovider.Event{prEvent("e1", "opened", "feat/2WR-12_login", "Add login"),
 		{ID: "e2", Kind: gitprovider.EventPush, Repo: gitprovider.RepoRef{Host: "git.example", FullPath: "other/repo"}}}
 
 	res, err := svc.HandleWebhook(ctx, "k", Delivery{Method: "POST", Body: []byte("{}")})
@@ -624,10 +624,10 @@ func TestHandleWebhook_FansOutAndIsIdempotent(t *testing.T) {
 	if res.Events != 2 || res.Stored != 2 || res.Unlinked != 1 || res.Replayed != 0 {
 		t.Fatalf("result = %+v", res)
 	}
-	if len(st.crs) != 2 || st.crs[0].HeadRef != "feat/PACA-12-login" || st.crs[0].State != "open" || st.crs[0].Title != "Add login" || st.crs[0].URL != "https://git.example/acme/web/pull/7" {
+	if len(st.crs) != 2 || st.crs[0].HeadRef != "feat/2WR-12_login" || st.crs[0].State != "open" || st.crs[0].Title != "Add login" || st.crs[0].URL != "https://git.example/acme/web/pull/7" {
 		t.Fatalf("change requests = %+v", st.crs)
 	}
-	if len(st.taskLinks) != 2 || st.branches[0] != "feat/PACA-12-login" {
+	if len(st.taskLinks) != 2 || st.branches[0] != "feat/2WR-12_login" {
 		t.Fatalf("task links=%v branches=%v", st.taskLinks, st.branches)
 	}
 
@@ -1082,6 +1082,14 @@ func TestFindTaskRefs(t *testing.T) {
 		in   string
 		want []taskRef
 	}{
+		{"fix-2WR-12", []taskRef{{"2WR", 12}}},
+		{"feat/2WR-12-login", []taskRef{{"2WR", 12}}},
+		{"PACA-12_login", []taskRef{{"PACA", 12}}},
+		{"feature_PACA-12", []taskRef{{"PACA", 12}}},
+		{"PACA-12_PACA-13", []taskRef{{"PACA", 12}, {"PACA", 13}}},
+		{"PACA-12a", nil},
+		{"PACA-12345678", nil},
+		{"VERYLONGKEY-12", nil},
 		{"feat/PACA-12-login", []taskRef{{"PACA", 12}}},
 		{"Fix PACA-12", []taskRef{{"PACA", 12}}},
 		{"paca/PACA-1", []taskRef{{"PACA", 1}}},
