@@ -287,19 +287,19 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 	c.ack(ctx, msg.ID)
 }
 
-// notifyRequest tells the owner about a permission request, unless it is closed
-// by now: the event may be read late, or once more.
+// notifyRequest tells the owner about a permission request. One that is closed
+// by now, because the event is read late or once more, is not announced.
 func (c *QuestionNotificationConsumer) notifyRequest(ctx context.Context, conv *agentdom.AgentConversation, recipient uuid.UUID, requestID, action string) error {
 	closed, err := c.requestClosed(ctx, conv.ID, requestID)
-	if err != nil || closed {
-		return err
+	if err == nil && !closed {
+		if err := c.notify(ctx, conv, recipient, notificationdom.PermissionRequestNotificationID(conv.ID, requestID), action); err != nil {
+			return err
+		}
+		// Another replica may have handled its end in between, and found no
+		// notification to mark read.
+		closed, err = c.requestClosed(ctx, conv.ID, requestID)
 	}
-	if err := c.notify(ctx, conv, recipient, notificationdom.PermissionRequestNotificationID(conv.ID, requestID), action); err != nil {
-		return err
-	}
-	// Another replica may have handled its end in between, and found no
-	// notification to mark read.
-	if closed, err = c.requestClosed(ctx, conv.ID, requestID); err != nil || !closed {
+	if err != nil || !closed {
 		return err
 	}
 	return c.markRead(ctx, conv.ID, requestID, recipient)

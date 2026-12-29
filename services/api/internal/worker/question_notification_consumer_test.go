@@ -231,6 +231,10 @@ func TestQuestionConsumer_ALatePermissionRequestIsNotAnnouncedOnceClosed(t *test
 		if notified := svc.calls == 1; notified == closed || pendingQuestions(t, client) != 0 {
 			t.Errorf("closed=%v: notified %v, pending %d", closed, notified, pendingQuestions(t, client))
 		}
+		// One that was announced before, and could not be marked read then, is now.
+		if read := len(svc.read) == 1; read != closed {
+			t.Errorf("closed=%v: marked %v read", closed, svc.read)
+		}
 		if want := strings.Repeat("é", 200) + "…"; !closed && svc.got.Question != want {
 			t.Errorf("question = %q, want it cut at 200 characters", svc.got.Question)
 		}
