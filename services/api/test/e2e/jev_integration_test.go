@@ -14,8 +14,10 @@ import (
 
 	"github.com/google/uuid"
 
+	userdom "github.com/Paca-AI/api/internal/domain/user"
 	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/platform/jev"
+	"github.com/Paca-AI/api/internal/platform/messaging"
 	"github.com/Paca-AI/api/internal/worker"
 )
 
@@ -122,7 +124,7 @@ func startJevWorkers(t *testing.T, env *e2eEnv, autofill, autoAssign bool) {
 		t.Cleanup(c.Stop)
 	}
 	if autoAssign {
-		c := worker.NewTaskAutoAssignConsumer(env.redisClient, env.taskSvc, env.projectRepo, env.projectSvc, env.activitySvc, e2eEncryptor(t), log).
+		c := worker.NewTaskAutoAssignConsumer(env.redisClient, env.taskSvc, env.projectRepo, env.projectSvc, env.activitySvc, messaging.NewPublisher(env.redisClient, log), e2eEncryptor(t), log).
 			WithHTTPClient(plain).
 			WithConsumerGroup("e2e.autoassign." + uuid.NewString())
 		c.Start(env.ctx)
@@ -550,6 +552,24 @@ func TestE2EJev_AutoAssignPicksConfidentCandidate(t *testing.T) {
 		t.Errorf("a Jev-made assignment should keep assignment_mode=auto, got %v", data["assignment_mode"])
 	}
 
+	// The creation entry says the creator chose "auto": a picked agent would be
+	// started for them, and only for whoever asked.
+	waitForStreamActivity(t, env, taskID, 5*time.Second, func(p map[string]any) bool {
+		content, _ := p["content"].(string)
+		return p["activity_type"] == "task.created" && strings.Contains(content, `"assignment_mode":"auto"`)
+	})
+
+	// The assignment is announced, which is what notifies the assignee.
+	var announced []map[string]string
+	waitFor(t, 10*time.Second, "assignment event", func() bool {
+		announced = assignmentEventsFor(t, env, taskID)
+		return len(announced) > 0
+	})
+	if len(announced) != 1 || announced[0]["new_assignee_member_id"] != backendMemberID ||
+		announced[0]["actor_id"] != userdom.SystemActorUserID.String() {
+		t.Errorf("expected one system-made assignment of %s, got %v", backendMemberID, announced)
+	}
+
 	req := fake.requestWithQuestion("assignee")
 	if req == nil {
 		t.Fatal("expected an assignee question")
@@ -561,6 +581,24 @@ func TestE2EJev_AutoAssignPicksConfidentCandidate(t *testing.T) {
 	if _, ok := criteria["__none__"]; !ok {
 		t.Error("expected a 'nobody' option among candidates")
 	}
+}
+
+// assignmentEventsFor returns the task-assignment stream entries for taskID.
+func assignmentEventsFor(t *testing.T, env *e2eEnv, taskID string) []map[string]string {
+	t.Helper()
+	msgs, err := env.redisClient.XRange(env.ctx, events.StreamTaskAssignments, "-", "+").Result()
+	if err != nil {
+		t.Fatalf("read task assignment stream: %v", err)
+	}
+	var found []map[string]string
+	for _, msg := range msgs {
+		raw, _ := msg.Values["payload"].(string)
+		var payload map[string]string
+		if json.Unmarshal([]byte(raw), &payload) == nil && payload["task_id"] == taskID {
+			found = append(found, payload)
+		}
+	}
+	return found
 }
 
 func TestE2EJev_AutoAssignLowConfidenceRevertsToManual(t *testing.T) {

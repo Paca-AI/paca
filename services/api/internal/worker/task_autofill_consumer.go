@@ -349,6 +349,7 @@ type taskActivityStreamPayload struct {
 	TaskID       string `json:"task_id"`
 	ProjectID    string `json:"project_id"`
 	ActivityType string `json:"activity_type"`
+	Content      string `json:"content"`
 }
 
 func (c *TaskAutofillConsumer) handle(msg redis.XMessage) {

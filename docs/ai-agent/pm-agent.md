@@ -131,6 +131,14 @@ Auto-assign (`worker/task_auto_assign_consumer.go`) also skips tasks in a
 refinement-category status. A draft left in assignment mode "auto" is assigned
 by the update that moves it out of Refinement.
 
+A person Jev picks is notified. An agent it picks is started for the author of
+the change that asked for it: the one that created the task in "auto", switched
+it to "auto" or moved its status. They need `conversations:write` on the agent
+and `environments:read` on its environment, as for a manual assignment.
+Otherwise the agent stays assigned and does not run. That is also the case when
+Jev could not answer at first and an unrelated edit, or a change with no author
+such as Jev autofill's, got the task assigned later.
+
 Not granted: `git:write`, `git:merge`, `git:approve`, any `project.settings.*`,
 `project.members:write`, `sprints:write`.
 

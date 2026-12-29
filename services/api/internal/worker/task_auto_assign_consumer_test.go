@@ -3,17 +3,31 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 
+	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	userdom "github.com/Paca-AI/api/internal/domain/user"
+	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/platform/jev"
+	"github.com/Paca-AI/api/internal/platform/messaging"
+	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
+	"github.com/Paca-AI/api/internal/transport/triggergate"
 )
 
 type fakeAutoAssignTaskService struct {
@@ -27,6 +41,9 @@ type fakeAutoAssignTaskService struct {
 	beforeDecide func(task *taskdom.Task)
 	// statuses backs GetTaskStatus; a status not listed is not found.
 	statuses map[uuid.UUID]*taskdom.TaskStatus
+	// updateErr, if set, fails UpdateTaskAtomic after decide has run, like a
+	// write or commit that does not go through: nothing is stored.
+	updateErr error
 }
 
 func (f *fakeAutoAssignTaskService) GetTaskStatus(_ context.Context, id uuid.UUID) (*taskdom.TaskStatus, error) {
@@ -50,7 +67,16 @@ func (f *fakeAutoAssignTaskService) UpdateTaskAtomic(_ context.Context, _, _ uui
 	if !ok {
 		return f.task, nil
 	}
+	if f.updateErr != nil {
+		return nil, f.updateErr
+	}
 	f.lastUpdate = &in
+	if in.AssigneeIDs != nil {
+		f.task.AssigneeIDs = *in.AssigneeIDs
+	}
+	if in.AssignmentMode != nil {
+		f.task.AssignmentMode = *in.AssignmentMode
+	}
 	return f.task, nil
 }
 
@@ -134,7 +160,7 @@ func TestProcessTask_NotEligibleWhenNotAutoMode(t *testing.T) {
 	project := projectWithSettings(t, map[string]any{})
 	c := newTestAutoAssignConsumer(taskSvc, &fakeMemberLister{}, &fakeProjectReader{project: project})
 
-	if err := c.processTask(context.Background(), uuid.New(), uuid.New()); err != nil {
+	if err := c.processTask(context.Background(), uuid.New(), uuid.New(), uuid.Nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if taskSvc.lastUpdate != nil {
@@ -152,7 +178,7 @@ func TestProcessTask_NotEligibleWhenAlreadyAssigned(t *testing.T) {
 	project := projectWithSettings(t, map[string]any{})
 	c := newTestAutoAssignConsumer(taskSvc, &fakeMemberLister{}, &fakeProjectReader{project: project})
 
-	if err := c.processTask(context.Background(), uuid.New(), uuid.New()); err != nil {
+	if err := c.processTask(context.Background(), uuid.New(), uuid.New(), uuid.Nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if taskSvc.lastUpdate != nil {
@@ -167,7 +193,7 @@ func TestProcessTask_UnconfiguredJevIsNoop(t *testing.T) {
 	project := &projectdom.Project{ID: uuid.New()}
 	c := newTestAutoAssignConsumer(taskSvc, &fakeMemberLister{}, &fakeProjectReader{project: project})
 
-	if err := c.processTask(context.Background(), uuid.New(), uuid.New()); err != nil {
+	if err := c.processTask(context.Background(), uuid.New(), uuid.New(), uuid.Nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if taskSvc.lastUpdate != nil {
@@ -206,7 +232,7 @@ func TestProcessTask_RecordsActivityOnSuccessfulAssignment(t *testing.T) {
 	c := newTestAutoAssignConsumer(taskSvc, memberLister, &fakeProjectReader{project: project})
 	c.activityRec = rec
 
-	if err := c.processTask(context.Background(), uuid.New(), taskID); err != nil {
+	if err := c.processTask(context.Background(), uuid.New(), taskID, uuid.Nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if taskSvc.lastUpdate == nil || len(*taskSvc.lastUpdate.AssigneeIDs) != 1 || (*taskSvc.lastUpdate.AssigneeIDs)[0] != memberID {
@@ -263,7 +289,7 @@ func TestProcessTask_LowConfidenceRevertsToManualAndRecordsActivity(t *testing.T
 	c := newTestAutoAssignConsumer(taskSvc, memberLister, &fakeProjectReader{project: project})
 	c.activityRec = rec
 
-	if err := c.processTask(context.Background(), uuid.New(), taskID); err != nil {
+	if err := c.processTask(context.Background(), uuid.New(), taskID, uuid.Nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -322,7 +348,7 @@ func TestProcessTask_NoSuitableCandidateLeavesUnassigned(t *testing.T) {
 	c := newTestAutoAssignConsumer(taskSvc, memberLister, &fakeProjectReader{project: project})
 	c.activityRec = rec
 
-	if err := c.processTask(context.Background(), uuid.New(), taskID); err != nil {
+	if err := c.processTask(context.Background(), uuid.New(), taskID, uuid.Nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if taskSvc.lastUpdate == nil || taskSvc.lastUpdate.AssigneeIDs != nil ||
@@ -378,7 +404,7 @@ func TestProcessTask_DoesNotOverwriteConcurrentHumanAssignment(t *testing.T) {
 	c := newTestAutoAssignConsumer(taskSvc, memberLister, &fakeProjectReader{project: project})
 	c.activityRec = rec
 
-	if err := c.processTask(context.Background(), uuid.New(), taskID); err != nil {
+	if err := c.processTask(context.Background(), uuid.New(), taskID, uuid.Nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if taskSvc.lastUpdate != nil {
@@ -416,7 +442,7 @@ func TestProcessTask_SkipsDraftsInRefinement(t *testing.T) {
 	project := &projectdom.Project{ID: uuid.New(), JevAPIKeySecret: "test-key", JevBaseURL: srv.URL}
 	c := newTestAutoAssignConsumer(taskSvc, members, &fakeProjectReader{project: project})
 
-	if err := c.processTask(context.Background(), uuid.New(), task.ID); err != nil {
+	if err := c.processTask(context.Background(), uuid.New(), task.ID, uuid.Nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if taskSvc.lastUpdate != nil {
@@ -424,5 +450,295 @@ func TestProcessTask_SkipsDraftsInRefinement(t *testing.T) {
 	}
 	if jevCalls != 0 {
 		t.Errorf("expected no Jev call for a draft, got %d", jevCalls)
+	}
+}
+
+// autoAssignRun is a consumer on a real (in-memory) Valkey, with a task in
+// auto mode and one candidate that a fake Jev answers about.
+type autoAssignRun struct {
+	consumer  *TaskAutoAssignConsumer
+	client    *redis.Client
+	taskSvc   *fakeAutoAssignTaskService
+	projectID uuid.UUID
+	memberID  uuid.UUID
+}
+
+// newAutoAssignRun returns a run where Jev answers choice with confidence; an
+// empty choice means "pick the candidate".
+func newAutoAssignRun(t *testing.T, member *projectdom.ProjectMember, choice string, confidence float64) *autoAssignRun {
+	t.Helper()
+	if choice == "" {
+		choice = member.ID.String()
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(jev.Response{Answers: map[string]jev.Answer{
+			"assignee": {Type: jev.TypeChoice, Choice: choice, Confidence: &confidence},
+		}})
+	}))
+	t.Cleanup(srv.Close)
+	mr := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+
+	taskSvc := &fakeAutoAssignTaskService{task: &taskdom.Task{ID: uuid.New(), AssignmentMode: taskdom.AssignmentModeAuto}}
+	project := &projectdom.Project{ID: uuid.New(), JevAPIKeySecret: "test-key", JevBaseURL: srv.URL}
+	c := newTestAutoAssignConsumer(taskSvc, &fakeMemberLister{members: []*projectdom.ProjectMember{member}}, &fakeProjectReader{project: project})
+	c.client = client
+	c.groupName = taskAutoAssignConsumerGroup
+	c.publisher = messaging.NewPublisher(client, discardLogger())
+	return &autoAssignRun{consumer: c, client: client, taskSvc: taskSvc, projectID: project.ID, memberID: member.ID}
+}
+
+const setToAuto = `{"changes":[{"field":"assignment_mode","old":"manual","new":"auto"}]}`
+
+// deliver hands the consumer the task.updated entry that switched the run's task
+// to auto, with attribution ("actor_id", "origin") beside the payload as on the
+// real stream.
+func (r *autoAssignRun) deliver(t *testing.T, attribution ...map[string]any) {
+	t.Helper()
+	r.deliverEntry(t, taskdom.ActivityTypeTaskUpdated, setToAuto, attribution...)
+}
+
+func (r *autoAssignRun) deliverEntry(t *testing.T, activityType taskdom.ActivityType, content string, attribution ...map[string]any) {
+	t.Helper()
+	raw, err := json.Marshal(taskActivityStreamPayload{
+		TaskID:       r.taskSvc.task.ID.String(),
+		ProjectID:    r.projectID.String(),
+		ActivityType: string(activityType),
+		Content:      content,
+	})
+	if err != nil {
+		t.Fatalf("marshal payload: %v", err)
+	}
+	values := map[string]any{"payload": string(raw)}
+	for _, a := range attribution {
+		maps.Copy(values, a)
+	}
+	r.consumer.handle(redis.XMessage{ID: "1-1", Values: values})
+}
+
+func (r *autoAssignRun) assignments(t *testing.T) []redis.XMessage {
+	t.Helper()
+	msgs, err := r.client.XRange(context.Background(), events.StreamTaskAssignments, "-", "+").Result()
+	if err != nil {
+		t.Fatalf("read assignment stream: %v", err)
+	}
+	return msgs
+}
+
+func TestProcessTask_PublishesOneAssignmentEvent(t *testing.T) {
+	r := newAutoAssignRun(t, &projectdom.ProjectMember{ID: uuid.New(), MemberType: "human", FullName: "Alice"}, "", 0.9)
+
+	r.deliver(t)
+	// The same entry again, as after a crash before the ack: the task already
+	// has its assignee, so nobody is told twice.
+	r.deliver(t)
+
+	msgs := r.assignments(t)
+	if len(msgs) != 1 {
+		t.Fatalf("expected exactly one assignment event, got %d", len(msgs))
+	}
+	var got map[string]string
+	if err := json.Unmarshal([]byte(msgs[0].Values["payload"].(string)), &got); err != nil {
+		t.Fatalf("decode payload: %v", err)
+	}
+	want := map[string]string{
+		"task_id":                r.taskSvc.task.ID.String(),
+		"project_id":             r.projectID.String(),
+		"new_assignee_member_id": r.memberID.String(),
+		"actor_id":               userdom.SystemActorUserID.String(),
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("payload = %v, want %v", got, want)
+	}
+}
+
+func TestProcessTask_PublishesNothingWhenNobodyIsAssigned(t *testing.T) {
+	cases := []struct {
+		name       string
+		choice     string
+		confidence float64
+		arrange    func(*fakeAutoAssignTaskService)
+	}{
+		{name: "low confidence", confidence: 0.2},
+		{name: "no suitable candidate", choice: noneChoiceKey, confidence: 0.9},
+		{name: "unknown choice", choice: uuid.NewString(), confidence: 0.9},
+		{name: "a human assigned it meanwhile", confidence: 0.9, arrange: func(f *fakeAutoAssignTaskService) {
+			f.beforeDecide = func(task *taskdom.Task) { task.AssigneeIDs = []uuid.UUID{uuid.New()} }
+		}},
+		{name: "the write failed", confidence: 0.9, arrange: func(f *fakeAutoAssignTaskService) {
+			f.updateErr = errors.New("commit failed")
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newAutoAssignRun(t, &projectdom.ProjectMember{ID: uuid.New(), MemberType: "human", FullName: "Alice"}, tc.choice, tc.confidence)
+			if tc.arrange != nil {
+				tc.arrange(r.taskSvc)
+			}
+
+			r.deliver(t)
+
+			if msgs := r.assignments(t); len(msgs) != 0 {
+				t.Errorf("expected no assignment event, got %v", msgs)
+			}
+		})
+	}
+}
+
+// autoAssignMembers is the member lookup the real notification service needs.
+type autoAssignMembers struct{ *fakeMemberReader }
+
+func (autoAssignMembers) ListAllMembers(context.Context, uuid.UUID) ([]*projectdom.ProjectMember, error) {
+	return nil, nil
+}
+
+type createdNotifications struct {
+	notificationdom.Repository
+	created []*notificationdom.Notification
+}
+
+func (r *createdNotifications) Create(_ context.Context, n *notificationdom.Notification) error {
+	r.created = append(r.created, n)
+	return nil
+}
+
+type fixedChecker bool
+
+func (c fixedChecker) Authorize(context.Context, iam.Principal, string, string, ...iam.AuthzOption) (iam.Result, error) {
+	return iam.Result{Allowed: bool(c)}, nil
+}
+
+// gateTriggers is what the real trigger gate decorates here; only task
+// assignment is ever called.
+type gateTriggers struct {
+	triggergate.Triggers
+	run *fakeAgentTaskTrigger
+}
+
+func (g gateTriggers) TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, by *uuid.UUID, note string) (*agentdom.AgentConversation, error) {
+	return g.run.TriggerTaskAssigned(ctx, projectID, agentID, taskID, by, note)
+}
+
+type noDefaultEnvironment struct{}
+
+func (noDefaultEnvironment) DefaultEnvironmentID(context.Context, uuid.UUID, uuid.UUID) (*uuid.UUID, error) {
+	return nil, nil
+}
+
+// The two ends together: what auto-assign puts on the stream, read by the real
+// notification consumer, service and trigger gate.
+func TestProcessTask_AssignmentReachesTheNotificationConsumer(t *testing.T) {
+	agentID, actorAccountID := uuid.New(), uuid.New()
+	person := &projectdom.ProjectMember{ID: uuid.New(), AccountID: actorAccountID, MemberType: "human", FullName: "Alice"}
+	agent := &projectdom.ProjectMember{ID: uuid.New(), AccountID: agentID, MemberType: "agent", AgentID: &agentID, AgentName: "Dev"}
+	byActor := map[string]any{"actor_id": actorAccountID.String(), "origin": "user"}
+
+	cases := []struct {
+		name       string
+		picked     *projectdom.ProjectMember
+		source     map[string]any
+		mayRun     bool
+		wantNotice bool
+		wantRun    bool
+		// wantNoEvent: nothing may even reach the notification consumer.
+		wantNoEvent bool
+	}{
+		{name: "a person who switched their own task to auto is notified", picked: person, source: byActor, wantNotice: true},
+		{name: "a person picked with no usable actor is notified", picked: person, source: map[string]any{"actor_id": "nonsense"}, wantNotice: true},
+		{name: "an agent runs on behalf of an actor who may use it", picked: agent, source: byActor, mayRun: true, wantRun: true},
+		{name: "an agent is not started for an actor who may not use it", picked: agent, source: byActor},
+		{name: "an automation event without an actor", picked: agent, source: map[string]any{"origin": "automation"}, mayRun: true, wantNoEvent: true},
+		{name: "a jev event without an actor", picked: agent, source: map[string]any{"origin": "jev"}, mayRun: true, wantNoEvent: true},
+		{name: "an event without attribution", picked: agent, mayRun: true, wantNoEvent: true},
+		{name: "a malformed actor", picked: agent, source: map[string]any{"actor_id": "nonsense", "origin": "user"}, mayRun: true, wantNoEvent: true},
+		{name: "a nil actor", picked: agent, source: map[string]any{"actor_id": uuid.Nil.String(), "origin": "user"}, mayRun: true, wantNoEvent: true},
+		{name: "the system actor claimed by a request", picked: agent, source: map[string]any{"actor_id": userdom.SystemActorUserID.String(), "origin": "user"}, mayRun: true, wantNoEvent: true},
+		{name: "an actor who is not a project member", picked: agent, source: map[string]any{"actor_id": uuid.NewString(), "origin": "user"}, mayRun: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newAutoAssignRun(t, tc.picked, "", 0.9)
+			actor := &projectdom.ProjectMember{ID: person.ID, ProjectID: r.projectID, AccountID: actorAccountID, MemberType: "human"}
+			members := &fakeMemberReader{
+				byID: map[uuid.UUID]*projectdom.ProjectMember{actor.ID: actor, tc.picked.ID: tc.picked},
+				byUserProject: func(accountID, _ uuid.UUID) (*projectdom.ProjectMember, error) {
+					if accountID == actorAccountID {
+						return actor, nil
+					}
+					return nil, projectdom.ErrMemberNotFound
+				},
+			}
+			repo := &createdNotifications{}
+			run := &fakeAgentTaskTrigger{}
+			gate := triggergate.New(gateTriggers{run: run}, fixedChecker(tc.mayRun), members, noDefaultEnvironment{})
+			notifications := newTestNotificationConsumerWithNotificationSvc(t,
+				notificationsvc.New(repo, autoAssignMembers{members}, nil), members, gate)
+
+			r.deliver(t, tc.source)
+			for _, msg := range r.assignments(t) {
+				notifications.handle(msg)
+			}
+
+			if got := r.taskSvc.task.AssigneeIDs; len(got) != 1 || got[0] != tc.picked.ID {
+				t.Fatalf("assignees = %v, want the picked member", got)
+			}
+			if tc.wantNotice != (len(repo.created) == 1) {
+				t.Errorf("notifications = %d, want one: %v", len(repo.created), tc.wantNotice)
+			}
+			if run.called != tc.wantRun {
+				t.Fatalf("agent run started = %v, want %v", run.called, tc.wantRun)
+			}
+			if tc.wantNoEvent && len(r.assignments(t)) != 0 {
+				t.Error("an agent that must not start was announced")
+			}
+			if !tc.wantRun {
+				return
+			}
+			if run.gotTriggeredByMemberID == nil || *run.gotTriggeredByMemberID != actor.ID {
+				t.Errorf("triggering member = %v, want the actor %s", run.gotTriggeredByMemberID, actor.ID)
+			}
+		})
+	}
+}
+
+// Any later change can be what gets an "auto" task assigned, when Jev failed the
+// first time or its queue is behind. Only the one that asked for the assignment
+// lends its author's rights to a picked agent.
+func TestProcessTask_AgentRunsOnlyForWhoAskedForTheAssignment(t *testing.T) {
+	agentID, author := uuid.New(), uuid.New()
+	for _, tc := range []struct {
+		name         string
+		activityType taskdom.ActivityType
+		content      string
+		want         bool
+	}{
+		{"created in auto", taskdom.ActivityTypeTaskCreated, `{"title":"a","assignment_mode":"auto"}`, true},
+		{"switched to auto", taskdom.ActivityTypeTaskUpdated, setToAuto, true},
+		{"moved to another status", taskdom.ActivityTypeTaskUpdated, `{"changes":[{"field":"status","old":"Refinement","new":"To Do"}]}`, true},
+		{"created in manual, switched to auto by someone else since", taskdom.ActivityTypeTaskCreated, `{"title":"a","assignment_mode":"manual"}`, false},
+		{"edited the title", taskdom.ActivityTypeTaskUpdated, `{"changes":[{"field":"title","old":"a","new":"b"}]}`, false},
+		{"switched to manual, and to auto by someone else since", taskdom.ActivityTypeTaskUpdated, `{"changes":[{"field":"assignment_mode","old":"auto","new":"manual"}]}`, false},
+		{"unreadable content", taskdom.ActivityTypeTaskUpdated, `nonsense`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newAutoAssignRun(t, &projectdom.ProjectMember{ID: uuid.New(), AccountID: agentID, MemberType: "agent", AgentID: &agentID, AgentName: "Dev"}, "", 0.9)
+
+			r.deliverEntry(t, tc.activityType, tc.content, map[string]any{"actor_id": author.String(), "origin": "user"})
+
+			if got := r.taskSvc.task.AssigneeIDs; len(got) != 1 {
+				t.Fatalf("assignees = %v, want the agent either way", got)
+			}
+			msgs := r.assignments(t)
+			if !tc.want {
+				if len(msgs) != 0 {
+					t.Fatalf("announced %v, want nothing", msgs)
+				}
+				return
+			}
+			if len(msgs) != 1 || !strings.Contains(fmt.Sprint(msgs[0].Values["payload"]), author.String()) {
+				t.Fatalf("announced %v, want it once for the author %s", msgs, author)
+			}
+		})
 	}
 }

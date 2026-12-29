@@ -185,12 +185,12 @@ jobs:
         # worker.AutomationConsumer.WithConsumerGroup /
         # CronScheduler.WithLeaderKey) — so the whole package is safe to run
         # with -parallel, cutting wall-clock time roughly 4-5x versus fully
-        # sequential. 450s still leaves headroom over the ~100-110s this
-        # takes locally, plus the 60-90s testcontainer/migration startup on
-        # cold CI runners.
+        # sequential. It takes ~100-110s locally, but slow CI runners have
+        # needed the full 450s this used to allow, and then the run panics
+        # with no failed test. The job's own 20 minute limit still applies.
         env:
           PACA_E2E: "1"
-        run: go test -v -timeout 450s -parallel 8 ./test/e2e/...
+        run: go test -v -timeout 600s -parallel 8 ./test/e2e/...
 
       - name: Run plugin runtime E2E tests against the S3 plugin store
         # The same plugin scenarios again, with plugins stored in the RustFS
