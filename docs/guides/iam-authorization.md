@@ -154,6 +154,7 @@ Examples:
 | `projects` | `projects:read` | See a project and the project list. |
 | | `projects:write` | Edit project settings. |
 | | `projects:create` | Create projects. On `project`: projects without a group. On `project_group/<id>`: projects in that group, and one of the rights needed to move a project into it. |
+| | `projects:import` | Import a project from another tool, such as Jira. Every import creates a new project without a group, so it needs `projects:create` on `project` too. |
 | | `projects:delete` | Delete projects. |
 | `project_groups` | `project_groups:read` | See a project group, also when it holds no project you can see, and its members. |
 | | `project_groups:write` | Create, rename and delete project groups. Checked on `project_group/<id>`, and on `project_group/*` to create one. Changing the members of a group also takes `project_groups:read` on it and `roles:assign` on `project_group/<id>/role/<roleId>` for each role given or taken. |

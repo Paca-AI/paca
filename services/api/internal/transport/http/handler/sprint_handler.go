@@ -239,9 +239,11 @@ func (h *SprintHandler) CompleteSprint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s, err := h.svc.CompleteSprint(r.Context(), projectID, sprintID, sprintdom.CompleteSprintInput{
-		MoveToSprintID: req.MoveToSprintID,
-	})
+	in := sprintdom.CompleteSprintInput{MoveToSprintID: req.MoveToSprintID}
+	if actorID, ok := middleware.ActorIDFromContext(r.Context()); ok {
+		in.ActorID = &actorID
+	}
+	s, err := h.svc.CompleteSprint(r.Context(), projectID, sprintID, in)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

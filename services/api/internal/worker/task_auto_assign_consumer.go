@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,8 +17,10 @@ import (
 
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	userdom "github.com/Paca-AI/api/internal/domain/user"
 	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/platform/jev"
+	"github.com/Paca-AI/api/internal/platform/messaging"
 	"github.com/Paca-AI/api/internal/platform/netguard"
 	"github.com/Paca-AI/api/internal/platform/secret"
 )
@@ -91,6 +94,7 @@ type TaskAutoAssignConsumer struct {
 	memberLister  projectMemberLister
 	projectSvc    projectSettingsReader
 	activityRec   taskActivityRecorder
+	publisher     *messaging.Publisher
 	encryptor     *secret.Encryptor
 	jevHTTPClient *http.Client
 	// jevPrivateHosts is the operator's JEV_PRIVATE_HOSTS set — the hostnames
@@ -132,8 +136,9 @@ func (c *TaskAutoAssignConsumer) WithJevPrivateHosts(hosts *netguard.PrivateHost
 // immediately. activityRec may be nil (activity recording is then skipped)
 // but should normally be set — this consumer calls taskService.UpdateTask
 // directly rather than going through TaskHandler, which is the only place
-// activity recording otherwise happens (see processTask).
-func NewTaskAutoAssignConsumer(client *redis.Client, taskService taskAutoAssignTaskService, memberLister projectMemberLister, projectSvc projectSettingsReader, activityRec taskActivityRecorder, encryptor *secret.Encryptor, log *slog.Logger) *TaskAutoAssignConsumer {
+// activity recording otherwise happens (see processTask). The same goes for
+// publisher and the assignment event (see publishAssignment); nil skips it.
+func NewTaskAutoAssignConsumer(client *redis.Client, taskService taskAutoAssignTaskService, memberLister projectMemberLister, projectSvc projectSettingsReader, activityRec taskActivityRecorder, publisher *messaging.Publisher, encryptor *secret.Encryptor, log *slog.Logger) *TaskAutoAssignConsumer {
 	hostname, err := os.Hostname()
 	if err != nil || hostname == "" {
 		hostname = uuid.New().String()
@@ -144,6 +149,7 @@ func NewTaskAutoAssignConsumer(client *redis.Client, taskService taskAutoAssignT
 		memberLister: memberLister,
 		projectSvc:   projectSvc,
 		activityRec:  activityRec,
+		publisher:    publisher,
 		encryptor:    encryptor,
 		log:          log,
 		groupName:    taskAutoAssignConsumerGroup,
@@ -303,7 +309,11 @@ func (c *TaskAutoAssignConsumer) handle(msg redis.XMessage) {
 		return
 	}
 
-	if err := c.processTask(ctx, projectID, taskID); err != nil {
+	agentActor := uuid.Nil
+	if asksForAssignment(p) {
+		agentActor = agentRunActor(msg.Values)
+	}
+	if err := c.processTask(ctx, projectID, taskID, agentActor); err != nil {
 		c.log.Error("task auto-assign consumer: failed to process task", "id", msg.ID, "task_id", taskID, "err", err)
 		// Do not ack — retried via processPending on next restart.
 		return
@@ -311,13 +321,52 @@ func (c *TaskAutoAssignConsumer) handle(msg redis.XMessage) {
 	c.ack(ctx, msg.ID)
 }
 
+// asksForAssignment reports whether the entry is itself what put the task up for
+// auto-assign: it created the task in "auto", switched it to "auto", or moved its
+// status (which is how a draft leaves Refinement). Any entry can be the one that
+// gets an "auto" task assigned, but an agent must not run with the rights of
+// someone who only edited the title while another person asked for it.
+func asksForAssignment(p taskActivityStreamPayload) bool {
+	var content struct {
+		AssignmentMode string                `json:"assignment_mode"`
+		Changes        []taskdom.FieldChange `json:"changes"`
+	}
+	if json.Unmarshal([]byte(p.Content), &content) != nil {
+		return false
+	}
+	if p.ActivityType == string(taskdom.ActivityTypeTaskCreated) {
+		return content.AssignmentMode == taskdom.AssignmentModeAuto
+	}
+	return slices.ContainsFunc(content.Changes, func(ch taskdom.FieldChange) bool {
+		return ch.Field == "status" || (ch.Field == "assignment_mode" && ch.New == taskdom.AssignmentModeAuto)
+	})
+}
+
+// agentRunActor returns the account behind a stream entry: an agent picked
+// because of the entry runs on that member's behalf, and the notification
+// consumer checks their right to use it, as for a manual assignment. uuid.Nil
+// means the agent must not be started: the entry names nobody (Jev autofill's,
+// whose write can be what retries a person's "auto" task, or an automation's),
+// or its actor_id is malformed or the system actor, which would run the agent
+// unattended with nothing checked.
+func agentRunActor(values map[string]any) uuid.UUID {
+	raw, _ := values["actor_id"].(string)
+	id, err := uuid.Parse(raw)
+	if err != nil || id == userdom.SystemActorUserID {
+		return uuid.Nil
+	}
+	return id
+}
+
 // processTask resolves an assignee for taskID via Jev when eligible. Not
 // eligible — Jev unconfigured, AssignmentMode isn't "auto", AssigneeIDs
 // already non-empty, or no candidates to choose from — is always a clean
 // no-op, never an error. Low confidence reverts AssignmentMode to "manual"
 // (see the type's own doc comment); a Jev call failure leaves the task as
-// "auto" so it's retried on the next event instead.
-func (c *TaskAutoAssignConsumer) processTask(ctx context.Context, projectID, taskID uuid.UUID) error {
+// "auto" so it's retried on the next event instead. agentActor is the account
+// a picked agent runs for, uuid.Nil when it must not be started (see
+// asksForAssignment and agentRunActor).
+func (c *TaskAutoAssignConsumer) processTask(ctx context.Context, projectID, taskID, agentActor uuid.UUID) error {
 	project, err := c.projectSvc.GetByID(ctx, projectID)
 	if err != nil {
 		return fmt.Errorf("load project: %w", err)
@@ -455,6 +504,7 @@ func (c *TaskAutoAssignConsumer) processTask(ctx context.Context, projectID, tas
 		})
 	case assigned != nil:
 		c.recordActivity(ctx, projectID, taskID, assigned.ID)
+		c.publishAssignment(ctx, projectID, taskID, assigned, agentActor)
 	}
 	return nil
 }
@@ -490,6 +540,32 @@ func (c *TaskAutoAssignConsumer) recordActivity(ctx context.Context, projectID, 
 	}
 }
 
+// publishAssignment announces a committed assignment on the task-assignment
+// stream, which is what notifies a person and starts an agent.
+//
+// A person is announced as picked by the system actor, so they are notified
+// even if they switched the task to "auto" themselves. An agent is announced
+// with agentActor, so that starting it takes the same conversations:write and
+// environments:read a manual assignment does; without a usable actor it stays
+// assigned and is not announced.
+//
+// Delivery of the source event again never publishes twice, since the task
+// then has an assignee and processTask stops early. The other side of that:
+// a crash or a failed append between the commit and here loses the event.
+func (c *TaskAutoAssignConsumer) publishAssignment(ctx context.Context, projectID, taskID uuid.UUID, assignee *projectdom.ProjectMember, agentActor uuid.UUID) {
+	actorID := userdom.SystemActorUserID
+	if assignee.IsAgent() {
+		if agentActor == uuid.Nil {
+			c.log.Warn("task auto-assign consumer: no actor to run the agent for, not starting it", "task_id", taskID, "project_id", projectID)
+			return
+		}
+		actorID = agentActor
+	}
+	if err := events.PublishAssignmentChanged(ctx, c.publisher, taskID, projectID, assignee.ID, nil, actorID, nil); err != nil {
+		c.log.Warn("task auto-assign consumer: failed to publish assignment", "task_id", taskID, "err", err)
+	}
+}
+
 // recordSkippedActivity records that auto-assign ran but deliberately left
 // the task unassigned, so the activity feed carries a visible trace instead
 // of total silence — see ActivityTypeAutoAssignSkipped's own doc comment.
@@ -520,10 +596,9 @@ func (c *TaskAutoAssignConsumer) recordSkippedActivity(ctx context.Context, proj
 // assigneeCandidates lists the project members auto-assign may choose from,
 // filtered to human-only when the project's JevSettings.AutoAssignScope is
 // JevAutoAssignScopeHuman ("all", the default, includes agent members too —
-// they can already be assigned a task manually, see
-// notification_consumer.go's IsAgent() branch, which this reuses for free
-// once a resolved agent lands in AssigneeIDs through the normal update
-// path).
+// they can already be assigned a task manually, and a picked agent is started
+// by the assignment event under the same permission check, see
+// publishAssignment).
 func (c *TaskAutoAssignConsumer) assigneeCandidates(ctx context.Context, projectID uuid.UUID, scope string) ([]*projectdom.ProjectMember, error) {
 	members, err := c.memberLister.ListAllMembers(ctx, projectID)
 	if err != nil {

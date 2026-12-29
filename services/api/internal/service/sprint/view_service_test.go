@@ -88,8 +88,8 @@ func (permissiveTaskRepo) UpdateTaskAtomic(_ context.Context, id uuid.UUID, deci
 	return next, nil
 }
 func (permissiveTaskRepo) DeleteTask(context.Context, uuid.UUID) error { return nil }
-func (permissiveTaskRepo) BulkMoveSprintTasks(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID) error {
-	return nil
+func (permissiveTaskRepo) BulkMoveSprintTasks(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID) ([]*taskdom.Task, error) {
+	return nil, nil
 }
 func (permissiveTaskRepo) ListAssignedTasks(context.Context, []uuid.UUID, int, *string) ([]*taskdom.Task, bool, error) {
 	return nil, false, nil

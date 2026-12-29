@@ -37,6 +37,7 @@ import {
 } from "./agents/conversation-to-thread-messages";
 import { useConversationEventWindow } from "./agents/use-conversation-event-window";
 import { useOptimisticUserMessage } from "./agents/use-optimistic-user-message";
+import { usePermissionAnswers } from "./agents/use-permission-answers";
 
 interface AIChatFloatProps {
 	projectId: string;
@@ -283,6 +284,8 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 		!notMember &&
 		(!conversationId || canReplyToConversation(conversation, isACP));
 
+	const permissions = usePermissionAnswers(projectId, conversationId);
+
 	const showFailedBanner =
 		!!conversationId &&
 		isTerminal &&
@@ -412,6 +415,7 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 									onSend={onNew}
 									sendDisabled={(!conversationId && !agentId) || isSubmitting}
 									onCancel={onCancel}
+									permissions={permissions}
 									components={THREAD_COMPONENTS}
 									environmentReady={environmentReady}
 									// A chat_message trigger always persists the user's own

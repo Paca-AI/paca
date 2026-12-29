@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -66,8 +67,22 @@ func TestAskedQuestion(t *testing.T) {
 }
 
 type fakeQuestionConvs struct {
-	conv  *agentdom.AgentConversation
-	agent *agentdom.Agent
+	conv    *agentdom.AgentConversation
+	agent   *agentdom.Agent
+	request *agentdom.PermissionRequest
+	// closesAfterFirstLook makes the request open only once.
+	closesAfterFirstLook bool
+}
+
+func (f fakeQuestionConvs) FindPermissionRequest(context.Context, uuid.UUID, string) (*agentdom.PermissionRequest, error) {
+	if f.request == nil {
+		return nil, agentdom.ErrPermissionRequestNotFound
+	}
+	seen := *f.request
+	if f.closesAfterFirstLook {
+		f.request.Resolved = true
+	}
+	return &seen, nil
 }
 
 func (f fakeQuestionConvs) FindConversationByID(context.Context, uuid.UUID) (*agentdom.AgentConversation, error) {
@@ -87,6 +102,14 @@ type failingQuestionSvc struct {
 	err   error
 	calls int
 	got   notificationdom.NotifyQuestionInput
+
+	readErr error
+	read    [][2]uuid.UUID // notification, account
+}
+
+func (s *failingQuestionSvc) MarkAsRead(_ context.Context, id, account uuid.UUID) error {
+	s.read = append(s.read, [2]uuid.UUID{id, account})
+	return s.readErr
 }
 
 func (s *failingQuestionSvc) NotifyQuestion(_ context.Context, in notificationdom.NotifyQuestionInput) error {
@@ -163,5 +186,119 @@ func TestQuestionConsumer_DescribesTheQuestion(t *testing.T) {
 
 	if svc.got.AgentName != "Builder" || svc.got.ConversationTitle != title || svc.got.Question != "Which color?" {
 		t.Fatalf("unexpected input: %+v", svc.got)
+	}
+}
+
+// permissionEvent turns msg into the event the bridge reports for a permission
+// request ("" for payload fields left out).
+func permissionEvent(msg redis.XMessage, eventType, payload string) redis.XMessage {
+	msg.Values["event_type"], msg.Values["payload"] = eventType, payload
+	return msg
+}
+
+func TestQuestionConsumer_APermissionRequestNotifiesTheOwner(t *testing.T) {
+	svc := &failingQuestionSvc{}
+	c, client, msg := questionFx(t, svc)
+	conv := c.repo.(fakeQuestionConvs).conv
+
+	c.handle(permissionEvent(msg, "permission_request",
+		`{"requestId":"r1","toolCall":{"toolCallId":"c1","title":"Remove the old build","rawInput":{"command":"rm -rf build"}},"options":[]}`))
+
+	if svc.calls != 1 || pendingQuestions(t, client) != 0 {
+		t.Fatalf("calls=%d pending=%d, want one notification and an ack", svc.calls, pendingQuestions(t, client))
+	}
+	if svc.got.RecipientAccountID != *conv.ActorAccountID || svc.got.ConversationID != conv.ID || svc.got.Question != "Remove the old build" {
+		t.Errorf("unexpected input: %+v", svc.got)
+	}
+	// The same request read again must be the same notification, and another
+	// request or conversation another one.
+	want := notificationdom.PermissionRequestNotificationID(conv.ID, "r1")
+	if svc.got.ID != want || want == uuid.Nil ||
+		want == notificationdom.PermissionRequestNotificationID(conv.ID, "r2") ||
+		want == notificationdom.PermissionRequestNotificationID(uuid.New(), "r1") {
+		t.Errorf("notification id = %s, want %s and unique to the request", svc.got.ID, want)
+	}
+}
+
+func TestQuestionConsumer_ALatePermissionRequestIsNotAnnouncedOnceClosed(t *testing.T) {
+	for _, closed := range []bool{true, false} {
+		svc := &failingQuestionSvc{}
+		c, client, msg := questionFx(t, svc)
+		convs := c.repo.(fakeQuestionConvs)
+		convs.request = &agentdom.PermissionRequest{Resolved: closed}
+		c.repo = convs
+		c.handle(permissionEvent(msg, "permission_request", `{"requestId":"r1","toolCall":{"title":"`+strings.Repeat("é", 300)+`"}}`))
+		if notified := svc.calls == 1; notified == closed || pendingQuestions(t, client) != 0 {
+			t.Errorf("closed=%v: notified %v, pending %d", closed, notified, pendingQuestions(t, client))
+		}
+		// One that was announced before, and could not be marked read then, is now.
+		if read := len(svc.read) == 1; read != closed {
+			t.Errorf("closed=%v: marked %v read", closed, svc.read)
+		}
+		if want := strings.Repeat("é", 200) + "…"; !closed && svc.got.Question != want {
+			t.Errorf("question = %q, want it cut at 200 characters", svc.got.Question)
+		}
+	}
+}
+
+// Another replica can handle the end of a request while this one is announcing
+// it, before there is a notification to mark read.
+func TestQuestionConsumer_ARequestClosedWhileItIsAnnouncedEndsUpRead(t *testing.T) {
+	svc := &failingQuestionSvc{}
+	c, client, msg := questionFx(t, svc)
+	convs := c.repo.(fakeQuestionConvs)
+	convs.request, convs.closesAfterFirstLook = &agentdom.PermissionRequest{}, true
+	c.repo = convs
+	c.handle(permissionEvent(msg, "permission_request", `{"requestId":"r1"}`))
+	want := [2]uuid.UUID{notificationdom.PermissionRequestNotificationID(convs.conv.ID, "r1"), *convs.conv.ActorAccountID}
+	if svc.calls != 1 || len(svc.read) != 1 || svc.read[0] != want || pendingQuestions(t, client) != 0 {
+		t.Fatalf("calls=%d read=%v pending=%d, want it announced and marked read", svc.calls, svc.read, pendingQuestions(t, client))
+	}
+}
+
+func TestQuestionConsumer_AClosedPermissionRequestMarksItsNotificationRead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err         error
+		wantPending int64
+	}{
+		"read":                 {nil, 0},
+		"there is none":        {notificationdom.ErrNotificationNotFound, 0},
+		"the database is down": {errors.New("db down"), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := &failingQuestionSvc{readErr: tc.err}
+			c, client, msg := questionFx(t, svc)
+			conv := c.repo.(fakeQuestionConvs).conv
+
+			c.handle(permissionEvent(msg, "permission_resolved", `{"requestId":"r1","outcome":"cancelled"}`))
+
+			want := [2]uuid.UUID{notificationdom.PermissionRequestNotificationID(conv.ID, "r1"), *conv.ActorAccountID}
+			if svc.calls != 0 || len(svc.read) != 1 || svc.read[0] != want {
+				t.Errorf("notified %d times, marked %v read, want %v", svc.calls, svc.read, want)
+			}
+			if got := pendingQuestions(t, client); got != tc.wantPending {
+				t.Errorf("pending = %d, want %d", got, tc.wantPending)
+			}
+		})
+	}
+}
+
+// Nobody can be told about the request of a run no person started, and an event
+// without a request id names no request.
+func TestQuestionConsumer_PermissionEventsWithNobodyToTellAreSkipped(t *testing.T) {
+	for name, payload := range map[string]string{"no owner": `{"requestId":"r1"}`, "no request": `{}`, "not JSON": `x`} {
+		for _, eventType := range []string{"permission_request", "permission_resolved"} {
+			t.Run(name+"/"+eventType, func(t *testing.T) {
+				svc := &failingQuestionSvc{}
+				c, client, msg := questionFx(t, svc)
+				if name == "no owner" {
+					c.repo.(fakeQuestionConvs).conv.ActorAccountID = nil
+				}
+				c.handle(permissionEvent(msg, eventType, payload))
+				if svc.calls != 0 || len(svc.read) != 0 || pendingQuestions(t, client) != 0 {
+					t.Errorf("calls=%d read=%v pending=%d, want nothing but an ack", svc.calls, svc.read, pendingQuestions(t, client))
+				}
+			})
+		}
 	}
 }

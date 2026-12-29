@@ -1,7 +1,7 @@
 // Tests for ConversationView's refusal states and the task link in its header.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AxiosError, type AxiosResponse } from "axios";
 import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,9 +81,11 @@ vi.mock("@/lib/agent-directory", () => ({
 	useAgentDirectory: () => () => undefined,
 }));
 
+const mockEvents = vi.hoisted(() => ({ current: [] as unknown[] }));
+
 vi.mock("./use-conversation-event-window", () => ({
 	useConversationEventWindow: () => ({
-		events: [],
+		events: mockEvents.current,
 		isLoading: false,
 		setFollowing: () => {},
 	}),
@@ -107,10 +109,12 @@ vi.mock("@/lib/agent-api", async () => {
 			queryFn: () => mockGetGlobalConversation(),
 		}),
 		heartbeatGlobalConversation: () => Promise.resolve(),
+		answerPermissionRequest: mockAnswer,
 	};
 });
 
 const mockGetGlobalConversation = vi.hoisted(() => vi.fn());
+const mockAnswer = vi.hoisted(() => vi.fn());
 
 import { ConversationTaskLink, ConversationView } from "./conversation-view";
 
@@ -210,6 +214,62 @@ describe("ConversationView in global chat", () => {
 		expect(await screen.findByText("Chat session")).toBeInTheDocument();
 		expect(composer()).not.toBeInTheDocument();
 		expect(stop()).not.toBeInTheDocument();
+	});
+
+	it("lets the caller answer a permission request, unless they may only read", async () => {
+		mockGetGlobalConversation.mockResolvedValue({
+			id: "c1",
+			agent_id: "agent-1",
+			chat_session_id: "session-1",
+			trigger_type: "chat_message",
+			status: "running",
+		});
+		mockEvents.current = [
+			{
+				id: "e1",
+				conversation_id: "c1",
+				event_index: 0,
+				event_type: "permission_request",
+				event_source: "agent",
+				created_at: "2026-01-01T00:00:00.000Z",
+				payload: {
+					requestId: "r1",
+					toolCall: { toolCallId: "tc-1", title: "rm -rf build" },
+					options: [{ optionId: "yes", name: "Allow once" }],
+				},
+			},
+		];
+		mockAnswer.mockResolvedValue(undefined);
+		try {
+			const { unmount } = render(<ConversationView conversationId="c1" />, {
+				wrapper,
+			});
+			fireEvent.click(
+				await screen.findByRole("button", { name: "Allow once" }),
+			);
+			await waitFor(() =>
+				expect(mockAnswer).toHaveBeenCalledExactlyOnceWith(
+					undefined,
+					"c1",
+					"r1",
+					"yes",
+				),
+			);
+			unmount();
+
+			mockAccess.actions = ["conversations:read"];
+			render(<ConversationView conversationId="c1" />, { wrapper });
+			expect(
+				await screen.findByRole("region", {
+					name: "Permission needed: rm -rf build",
+				}),
+			).toBeInTheDocument();
+			expect(
+				screen.queryByRole("button", { name: "Allow once" }),
+			).not.toBeInTheDocument();
+		} finally {
+			mockEvents.current = [];
+		}
 	});
 
 	it("keeps the loading state until the permissions are known", async () => {

@@ -64,6 +64,7 @@ import { LoadOlderEvents, TailFollowIndicator } from "./event-window-controls";
 import { InterruptReasonLabel } from "./interrupt-reason-label";
 import { useConversationEventWindow } from "./use-conversation-event-window";
 import { useOptimisticUserMessage } from "./use-optimistic-user-message";
+import { usePermissionAnswers } from "./use-permission-answers";
 
 // ── Task link ─────────────────────────────────────────────────────────────────
 
@@ -349,6 +350,7 @@ export function ConversationView({
 	const canReply = canControl && canReplyToConversation(conversation, isACP);
 	const { dialog: agentBusyDialog, send: sendWithBusyPrompt } =
 		useAgentBusyPrompt();
+	const permissions = usePermissionAnswers(projectId, conversationId);
 
 	const messages = useMemo(
 		() => eventsToThreadMessages(optimistic.events, isRunning),
@@ -740,6 +742,7 @@ export function ConversationView({
 					disabled={!canReply}
 					onSend={onNew}
 					onCancel={onCancel}
+					permissions={permissions}
 					turnAnchor="bottom"
 					environmentReady={environmentReady}
 					viewportHeader={

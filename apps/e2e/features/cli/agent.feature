@@ -18,12 +18,24 @@ Feature: Running an agent on this computer
     Given an ACP agent with auto-approve off and its bridge
     When the coding CLI asks for permission in a chat
     Then the conversation shows the command and the options, and the agent waits
+    And the person who started the chat gets a notification
     And neither the agent nor an API key can answer
     When a signed-in person rejects it
     Then the coding CLI is told so, and the conversation says who answered
+    And the notification is marked read
     And the request cannot be answered again
     When the coding CLI asks again and the turn is stopped
     Then the request is cancelled
+
+  Scenario: A permission request is answered on the conversation's page
+    Given an ACP agent and its bridge
+    When the user turns "Auto-approve permission requests" off in the agent's settings
+    And the coding CLI asks for permission in a chat
+    Then the conversation shows a request with the command, "Allow once" and "Reject"
+    When the user clicks "Reject"
+    Then the request says who chose "Reject", and the agent goes on
+    When the coding CLI asks again and the user stops the turn
+    Then the request says it was closed without an answer
 
   Scenario: Auto-approve is on
     Given an ACP agent with the default settings and its bridge

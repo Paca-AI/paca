@@ -267,6 +267,10 @@
 				"label": "프로젝트 생성",
 				"description": "새 프로젝트 생성"
 			},
+			"projectsImport": {
+				"label": "프로젝트 가져오기",
+				"description": "Jira 등 다른 도구에서 프로젝트 생성"
+			},
 			"projectsWrite": {
 				"label": "프로젝트 작성",
 				"description": "프로젝트 세부정보 업데이트"

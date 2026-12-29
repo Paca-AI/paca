@@ -87,6 +87,7 @@ import { oauthEnabledQueryOptions } from "@/lib/oauth-api";
 import type { Role } from "@/lib/role-api";
 import { splitShellCommand } from "@/lib/shell-command";
 import { cn } from "@/lib/utils";
+import { AcpAutoApproveField } from "./acp-auto-approve-field";
 import { AcpBridgeSetup, CommandBox } from "./acp-bridge-setup";
 import { AcpModelEffortFields } from "./acp-model-effort-fields";
 import { ProjectRolePicker } from "./project-role-picker";
@@ -221,6 +222,7 @@ export function CreateAgentDialog({
 	const [acpCommand, setAcpCommand] = useState("");
 	const [acpModel, setAcpModel] = useState("");
 	const [acpEffort, setAcpEffort] = useState("");
+	const [acpAutoApprove, setAcpAutoApprove] = useState(true);
 	const [cliProvider, setCliProvider] = useState<CLIProvider>("claude-code");
 	const [cliModel, setCliModel] = useState("");
 	const [copiedCliLoginCommand, setCopiedCliLoginCommand] = useState(false);
@@ -276,6 +278,7 @@ export function CreateAgentDialog({
 		setAcpCommand("");
 		setAcpModel("");
 		setAcpEffort("");
+		setAcpAutoApprove(true);
 		setCliProvider("claude-code");
 		setCliModel("");
 		setCopiedCliLoginCommand(false);
@@ -412,6 +415,7 @@ export function CreateAgentDialog({
 								acp_provider: acpProvider,
 								...(acpModel.trim() ? { acp_model: acpModel.trim() } : {}),
 								...(acpEffort ? { acp_effort: acpEffort } : {}),
+								...(acpAutoApprove ? {} : { acp_auto_approve: false }),
 								...(acpProvider === "custom"
 									? { acp_command: acpCommandParts }
 									: {}),
@@ -887,6 +891,11 @@ export function CreateAgentDialog({
 									effort={acpEffort}
 									onModelChange={setAcpModel}
 									onEffortChange={setAcpEffort}
+								/>
+								<AcpAutoApproveField
+									id="create-agent-acp-auto-approve"
+									checked={acpAutoApprove}
+									onChange={setAcpAutoApprove}
 								/>
 								<p className="text-xs text-muted-foreground rounded-md bg-muted/40 px-3 py-2">
 									{t("agents.createDialog.acpGuidance")}

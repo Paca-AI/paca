@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
 )
 
 // SprintService defines sprint use cases.
@@ -31,6 +33,12 @@ type SprintService interface {
 // MoveToSprintID, when nil, moves incomplete tasks to the backlog.
 type CompleteSprintInput struct {
 	MoveToSprintID *uuid.UUID
+	// ActorID is the account completing the sprint and Origin what it acts
+	// from. They attribute the history entry of every task that is moved.
+	// Both stay empty when no person or agent asked for it, except that an
+	// automation sets Origin, so that its own moves do not start it again.
+	ActorID *uuid.UUID
+	Origin  taskdom.Origin
 }
 
 // CreateSprintInput carries fields required to create a sprint.

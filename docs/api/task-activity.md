@@ -63,7 +63,7 @@ Indexes: `(task_id, created_at)` for efficient chronological listing.
 
 ### `task.created`
 ```json
-{ "title": "Implement login", "task_number": 42 }
+{ "title": "Implement login", "task_number": 42, "assignment_mode": "manual" }
 ```
 
 ### `task.updated`

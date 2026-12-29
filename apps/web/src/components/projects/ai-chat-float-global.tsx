@@ -34,6 +34,7 @@ import {
 } from "./agents/conversation-to-thread-messages";
 import { useConversationEventWindow } from "./agents/use-conversation-event-window";
 import { useOptimisticUserMessage } from "./agents/use-optimistic-user-message";
+import { usePermissionAnswers } from "./agents/use-permission-answers";
 
 // Global sibling of ai-chat-float.tsx's AIChatFloat — same floating-panel UX,
 // but for chatting with a global agent from the home page / admin pages,
@@ -239,6 +240,8 @@ export function GlobalAIChatFloat() {
 	const canReply =
 		!conversationId || canReplyToConversation(conversation, isACP);
 
+	const permissions = usePermissionAnswers(undefined, conversationId);
+
 	const showFailedBanner =
 		!!conversationId &&
 		isTerminal &&
@@ -338,6 +341,7 @@ export function GlobalAIChatFloat() {
 									onSend={onNew}
 									sendDisabled={(!conversationId && !agentId) || isSubmitting}
 									onCancel={onCancel}
+									permissions={permissions}
 									components={THREAD_COMPONENTS}
 									environmentReady={environmentReady}
 									// A chat_message trigger always persists the user's own

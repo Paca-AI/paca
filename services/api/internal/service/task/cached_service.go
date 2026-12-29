@@ -54,6 +54,16 @@ func customFieldsKey(projectID uuid.UUID) string {
 	return fmt.Sprintf("project:%s:custom-fields", projectID)
 }
 
+// ForgetSchema drops what is cached of a project's task types, statuses and
+// custom fields, for a writer that goes around this service: an import.
+func (c *CachedService) ForgetSchema(ctx context.Context, projectID uuid.UUID) {
+	for _, key := range []string{taskTypesKey(projectID), taskStatusesKey(projectID), customFieldsKey(projectID)} {
+		if err := c.st.Delete(ctx, key); err != nil {
+			c.log.WarnContext(ctx, "cache: ForgetSchema delete", "key", key, "err", err)
+		}
+	}
+}
+
 // --- Task Types --------------------------------------------------------------
 
 // ListTaskTypes returns task types for a project, reading from cache when

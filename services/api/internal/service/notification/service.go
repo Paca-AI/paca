@@ -343,8 +343,12 @@ func (s *Svc) NotifyQuestion(ctx context.Context, in notificationdom.NotifyQuest
 		return nil
 	}
 	conversationID := in.ConversationID
+	id := in.ID
+	if id == uuid.Nil {
+		id = uuid.New()
+	}
 	n := &notificationdom.Notification{
-		ID:                 uuid.New(),
+		ID:                 id,
 		RecipientAccountID: in.RecipientAccountID,
 		Type:               notificationdom.NotificationTypeQuestion,
 		ConversationID:     &conversationID,
@@ -356,7 +360,9 @@ func (s *Svc) NotifyQuestion(ctx context.Context, in notificationdom.NotifyQuest
 			n.ActorMemberID = &agentMember.ID
 		}
 	}
-	if err := s.repo.Create(ctx, n); err != nil {
+	if err := s.repo.Create(ctx, n); errors.Is(err, notificationdom.ErrNotificationExists) {
+		return nil // sent before
+	} else if err != nil {
 		return err
 	}
 	s.publishCreated(ctx, n, in.RecipientAccountID)

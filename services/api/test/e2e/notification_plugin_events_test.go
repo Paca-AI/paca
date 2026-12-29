@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
+	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
 	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/platform/messaging"
 	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
@@ -113,4 +114,77 @@ func TestE2EQuestionNotification_ReachesThePluginStream(t *testing.T) {
 		"message":        "Which color?",
 		"link_url":       notifyPublicURL + "/projects/" + projID + "/conversations/" + conversationID,
 	})
+}
+
+// A permission request of an agent reaches the conversation's owner like a
+// question, once however often the event is read, and is off their unread list
+// as soon as the request is closed.
+//
+// Not parallel: every QuestionNotificationConsumer reads through one consumer
+// group, so another test's would take some of these events.
+func TestE2EPermissionRequestNotification_LastsAsLongAsTheRequest(t *testing.T) {
+	env := newE2EEnv(t)
+	_, _, projID, agentID, memberID := seedConversationFixture(t, env)
+	conversationID := createConversationAt(t, env, projID, agentID, memberID, "running", time.Now())
+	owner, err := env.projectRepo.FindMemberByID(env.ctx, memberID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	svc := newPluginPublishingNotifier(env, log)
+	consumer := worker.NewQuestionNotificationConsumer(env.redisClient, env.agentRepo, env.projectRepo, svc, log)
+	consumer.Start(env.ctx)
+	t.Cleanup(consumer.Stop)
+
+	send := func(eventType, payload string) {
+		t.Helper()
+		if err := env.redisClient.XAdd(env.ctx, &redis.XAddArgs{Stream: events.StreamAgentEvents, Values: map[string]any{
+			"event_type": eventType, "conversation_id": conversationID, "payload": payload,
+		}}).Err(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// list returns the owner's notifications and how many are unread.
+	list := func() (all []*notificationdom.Notification, unread int64) {
+		t.Helper()
+		all, _, err := svc.ListNotifications(env.ctx, owner.AccountID, 10, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if unread, err = svc.UnreadCount(env.ctx, owner.AccountID); err != nil {
+			t.Fatal(err)
+		}
+		return all, unread
+	}
+
+	send("permission_request", `{"requestId":"r1","toolCall":{"toolCallId":"c1","title":"Remove the old build"},"options":[]}`)
+	assertPluginNotification(t, env, owner.AccountID, events.TopicNotificationQuestion, map[string]string{
+		"message":  "Remove the old build",
+		"link_url": notifyPublicURL + "/projects/" + projID + "/conversations/" + conversationID,
+	})
+	all, unread := list()
+	if len(all) != 1 || unread != 1 || all[0].Type != notificationdom.NotificationTypeQuestion || all[0].ConversationID.String() != conversationID {
+		t.Fatalf("notifications %+v (%d unread), want one unread question about the conversation", all, unread)
+	}
+
+	if err := svc.NotifyQuestion(env.ctx, notificationdom.NotifyQuestionInput{
+		ID: all[0].ID, ConversationID: *all[0].ConversationID, ProjectID: all[0].ProjectID, AgentID: agentID, RecipientAccountID: owner.AccountID,
+	}); err != nil {
+		t.Fatalf("the same request once more: %v", err)
+	}
+	// It is not sent again either.
+	assertPluginNotification(t, env, owner.AccountID, events.TopicNotificationQuestion, nil)
+	send("permission_request", `{"requestId":"r2","toolCall":{"title":"Push the branch"}}`)
+	send("permission_resolved", `{"requestId":"r1","outcome":"selected","optionId":"no"}`)
+	waitFor(t, 20*time.Second, "the first request's notification to be read", func() bool {
+		all, unread := list()
+		return len(all) == 2 && unread == 1
+	})
+	all, _ = list()
+	for _, n := range all {
+		closed := n.ID == notificationdom.PermissionRequestNotificationID(*n.ConversationID, "r1")
+		if closed != (n.ReadAt != nil) {
+			t.Errorf("notification %s: read at %v, want only the closed request's one read", n.ID, n.ReadAt)
+		}
+	}
 }

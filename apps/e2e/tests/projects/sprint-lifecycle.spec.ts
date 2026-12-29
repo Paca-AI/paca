@@ -215,6 +215,18 @@ async function openSprintPage(
 	);
 }
 
+/** The task's page with every activity entry listed, not only the comments. */
+async function openTaskActivity(
+	page: Page,
+	projectId: string,
+	taskId: string,
+): Promise<void> {
+	await page.goto(`${BASE_URL}/projects/${projectId}/tasks/${taskId}`);
+	await page
+		.getByRole("button", { name: "All activity", exact: true })
+		.click({ timeout: 30_000 });
+}
+
 async function signInAsMember(page: Page, username: string): Promise<void> {
 	await page.context().clearCookies();
 	await signIn(page, username, RESTRICTED_PASSWORD);
@@ -721,6 +733,32 @@ test.describe("Completing a sprint", () => {
 		expect((await getTask(request, projectId, taskIds.done)).sprint_id).toBe(
 			sprint.id,
 		);
+	});
+
+	test("A moved task says in its activity log which sprint it left and where it went", async ({
+		page,
+	}) => {
+		await signIn(page);
+		await openSprintPage(page, projectId, sprint);
+		await pageHeaderButton(page, "Complete sprint").click();
+		const completeModal = modal(page, "Complete sprint");
+		await completeModal.getByRole("radio", { name: /E2E_SPRINT_NEXT/ }).check();
+		await completeModal
+			.getByRole("button", { name: "Complete sprint", exact: true })
+			.click();
+		await expect(page).toHaveURL(/\/interactions\/backlog$/);
+
+		const moved = page.getByText(
+			`moved from sprint "${SPRINT_NAME}" to "${NEXT_NAME}"`,
+		);
+		await openTaskActivity(page, projectId, taskIds.one);
+		await expect(moved).toHaveCount(1, { timeout: 15_000 });
+
+		await openTaskActivity(page, projectId, taskIds.done);
+		await expect(page.getByText("created this task")).toBeVisible({
+			timeout: 15_000,
+		});
+		await expect(moved).toHaveCount(0);
 	});
 
 	test('A completed sprint moves to the collapsed "Completed Sprints" sidebar section', async ({

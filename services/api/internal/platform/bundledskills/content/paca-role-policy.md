@@ -47,7 +47,7 @@ Form `domain:verb`. Wildcards: `*` (every action) and `domain:*` (every action o
 - users: `users:read` `users:write` `users:delete`
 - service accounts: `service_accounts:read` `service_accounts:write` (`write` includes minting the account's API keys, so it is root-equivalent over what that account may do)
 - roles: `roles:read` `roles:write` `roles:assign`
-- projects: `projects:read` `projects:write` `projects:create` `projects:delete`
+- projects: `projects:read` `projects:write` `projects:create` `projects:import` `projects:delete`
 - project team and log: `project.members:read` `project.members:write` `project.activities:read` `project:export`
 - tasks: `tasks:read` `tasks:write` `tasks:comment` `tasks:delete` (write = create and edit tasks, attachments and links; comment = add comments and edit or delete one's own; delete = delete tasks. Write implies neither of the others)
 - project task schema: `project.settings.task_types:write` `project.settings.task_statuses:write` `project.settings.custom_fields:write`

@@ -143,7 +143,8 @@ func notificationFromRow(r notificationReadRow) *notificationdom.Notification {
 
 // --- Repository methods -----------------------------------------------------
 
-// Create persists a new notification.
+// Create persists a new notification. One that is there already, by id, is left
+// as it is and reported as ErrNotificationExists.
 func (r *NotificationRepository) Create(ctx context.Context, n *notificationdom.Notification) error {
 	var actorMemberID *string
 	if n.ActorMemberID != nil {
@@ -178,19 +179,26 @@ func (r *NotificationRepository) Create(ctx context.Context, n *notificationdom.
 	// notification must never exist without the delivery that announces it, or
 	// a lost announcement could not be retried.
 	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		if _, err := tx.ExecContext(ctx, `
+		res, err := tx.ExecContext(ctx, `
 			INSERT INTO notifications (id, recipient_account_id, actor_member_id, type, task_id, project_id, conversation_id, document_id, message, read_at, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			ON CONFLICT (id) DO NOTHING`,
 			n.ID.String(), n.RecipientAccountID.String(), actorMemberID,
 			string(n.Type), taskID, projectID, conversationID, documentID, message, n.ReadAt, n.CreatedAt,
-		); err != nil {
+		)
+		if err != nil {
 			return err
+		}
+		if added, err := res.RowsAffected(); err != nil {
+			return err
+		} else if added == 0 {
+			return notificationdom.ErrNotificationExists
 		}
 		// Not due immediately: the service publishes right after this commits and
 		// marks the delivery sent, so the dispatcher only needs to step in when
 		// that did not happen. The grace keeps it from racing the fast path into
 		// a duplicate chime.
-		_, err := tx.ExecContext(ctx, `
+		_, err = tx.ExecContext(ctx, `
 			INSERT INTO notification_deliveries (notification_id, channel, next_attempt_at)
 			VALUES ($1, $2, $3)`,
 			n.ID.String(), string(notificationdom.DeliveryChannelRealtime), time.Now().Add(realtimeDeliveryGrace),

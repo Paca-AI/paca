@@ -18,6 +18,9 @@ import (
 	"github.com/Paca-AI/api/internal/worker"
 )
 
+// taskSnapshot is dto.TaskSnapshot for the packages that cannot import it.
+func taskSnapshot(t *taskdom.Task) any { return dto.TaskSnapshot(t) }
+
 // newChangeReconciler wires the reconciler that announces database changes
 // whose realtime announcement was lost (see worker.ChangeReconciler). Without a
 // publisher (no Valkey) there is nothing to announce on, so it returns nil.
@@ -34,7 +37,7 @@ func newChangeReconciler(db *sqlx.DB, publisher *messaging.Publisher, tasks *pgR
 			if err != nil {
 				return worker.ChangeRepair{}, err
 			}
-			return worker.ChangeRepair{Found: true, Snapshot: dto.TaskSnapshot(t)}, nil
+			return worker.ChangeRepair{Found: true, Snapshot: taskSnapshot(t)}, nil
 		},
 		changeoutbox.EntitySprint: func(ctx context.Context, id uuid.UUID) (worker.ChangeRepair, error) {
 			sp, err := sprints.FindSprintByID(ctx, id)
