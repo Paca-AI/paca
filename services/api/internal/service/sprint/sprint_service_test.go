@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -264,11 +265,11 @@ func (r *fakeTaskRepo) ListDistinctTags(_ context.Context, _ uuid.UUID) ([]strin
 	return nil, nil
 }
 
-func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) ([]uuid.UUID, error) {
+func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) ([]*taskdom.Task, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.bulkMoveCalls++
-	var moved []uuid.UUID
+	var moved []*taskdom.Task
 	for _, t := range r.tasks {
 		if t.ProjectID != projectID || t.DeletedAt != nil {
 			continue
@@ -283,7 +284,8 @@ func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, projectID, sourceS
 			}
 		}
 		t.SprintID = targetSprintID
-		moved = append(moved, t.ID)
+		cp := *t
+		moved = append(moved, &cp)
 	}
 	return moved, nil
 }
@@ -755,7 +757,7 @@ func TestCompleteSprint_RecordsTheMoveInEachTask(t *testing.T) {
 	for name, toSprint := range map[string]bool{"to the backlog": false, "to another sprint": true} {
 		t.Run(name, func(t *testing.T) {
 			taskRepo, activity := newFakeTaskRepo(), &recordedTaskActivity{}
-			svc := sprintsvc.New(newFakeSprintRepo(), taskRepo, nil).WithTaskActivity(activity)
+			svc := sprintsvc.New(newFakeSprintRepo(), taskRepo, nil).WithTaskActivity(activity, func(t *taskdom.Task) any { return *t })
 			source, _ := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{ProjectID: projectID, Name: "Source", Status: sprintdom.SprintStatusActive})
 			next, _ := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{ProjectID: projectID, Name: "Next"})
 			done := uuid.New()
@@ -787,6 +789,9 @@ func TestCompleteSprint_RecordsTheMoveInEachTask(t *testing.T) {
 				if e.ActivityType != taskdom.ActivityTypeTaskUpdated || e.ProjectID != projectID || e.ActorID == nil || *e.ActorID != actor {
 					t.Errorf("entry %+v, want a task.updated by %s in the project", e, actor)
 				}
+				if after, ok := e.Snapshot.(taskdom.Task); !ok || after.ID != e.TaskID || !reflect.DeepEqual(after.SprintID, in.MoveToSprintID) {
+					t.Errorf("snapshot %+v, want task %s after the move", e.Snapshot, e.TaskID)
+				}
 				var content struct {
 					Changes []taskdom.FieldChange `json:"changes"`
 				}
@@ -813,7 +818,7 @@ func TestCompleteSprint_KeepsTheOriginOfAnAutomation(t *testing.T) {
 	ctx := context.Background()
 	projectID := uuid.New()
 	taskRepo, activity := newFakeTaskRepo(), &recordedTaskActivity{}
-	svc := sprintsvc.New(newFakeSprintRepo(), taskRepo, nil).WithTaskActivity(activity)
+	svc := sprintsvc.New(newFakeSprintRepo(), taskRepo, nil).WithTaskActivity(activity, func(t *taskdom.Task) any { return *t })
 	sp, _ := svc.CreateSprint(ctx, sprintdom.CreateSprintInput{ProjectID: projectID, Name: "Source", Status: sprintdom.SprintStatusActive})
 	_ = taskRepo.CreateTask(ctx, &taskdom.Task{ID: uuid.New(), ProjectID: projectID, SprintID: &sp.ID})
 

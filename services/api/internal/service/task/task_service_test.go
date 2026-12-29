@@ -533,7 +533,7 @@ func (r *fakeTaskRepo) SumTaskField(_ context.Context, projectID uuid.UUID, filt
 
 // BulkMoveSprintTasks is not exercised by task service tests but must satisfy
 // the taskdom.TaskRepository interface.
-func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, _, _ uuid.UUID, _ *uuid.UUID) ([]uuid.UUID, error) {
+func (r *fakeTaskRepo) BulkMoveSprintTasks(_ context.Context, _, _ uuid.UUID, _ *uuid.UUID) ([]*taskdom.Task, error) {
 	return nil, nil
 }
 

@@ -340,7 +340,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithNotificationService(notificationService).
 		WithAgentTrigger(triggerGate).
 		WithAssignedCommentTriggers(agentRepo, projectRepo, pgRepo.NewCommentTriggerRepository(db))
-	sprintServiceBase.WithTaskActivity(activityService)
+	sprintServiceBase.WithTaskActivity(activityService, taskSnapshot)
 	// Retries realtime announcements the creating request could not make. Only
 	// meaningful with a publisher; without Valkey there is no realtime channel.
 	var deliveryDispatcher *worker.NotificationDeliveryDispatcher

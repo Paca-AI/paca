@@ -24,8 +24,10 @@ type Service struct {
 	publisher *messaging.Publisher
 	activity  activitysvc.Recorder
 	// taskActivity is where the tasks a completed sprint moves get their
-	// history entry; see WithTaskActivity.
+	// history entry, and taskSnapshot what realtime clients patch their copy of
+	// the task with; see WithTaskActivity.
 	taskActivity taskdom.ActivityRecorder
+	taskSnapshot func(*taskdom.Task) any
 }
 
 // New returns a configured sprint service. publisher may be nil; real-time
@@ -35,9 +37,11 @@ func New(repo sprintdom.SprintRepository, taskRepo taskdom.TaskRepository, publi
 }
 
 // WithTaskActivity sets where the history of a task learns that completing its
-// sprint moved it. Without it nothing is recorded there.
-func (s *Service) WithTaskActivity(rec taskdom.ActivityRecorder) *Service {
-	s.taskActivity = rec
+// sprint moved it. Without it nothing is recorded there. snapshot renders a
+// task as the task routes return it (dto.TaskSnapshot), which this package
+// cannot import from the transport layer.
+func (s *Service) WithTaskActivity(rec taskdom.ActivityRecorder, snapshot func(*taskdom.Task) any) *Service {
+	s.taskActivity, s.taskSnapshot = rec, snapshot
 	return s
 }
 
@@ -298,7 +302,8 @@ func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, i
 	}
 	// Recorded here and not after the status flip: the tasks have moved even if
 	// the flip fails, and a retry finds none of them left to record.
-	s.recordMoves(ctx, sp, moved, in)
+	// For the same reason it goes on when the caller hangs up.
+	s.recordMoves(context.WithoutCancel(ctx), sp, moved, in)
 
 	sp, err = s.repo.UpdateSprintAtomic(ctx, id, func(cur *sprintdom.Sprint) error {
 		if cur.Status == sprintdom.SprintStatusCompleted {
@@ -319,8 +324,8 @@ func (s *Service) CompleteSprint(ctx context.Context, projectID, id uuid.UUID, i
 // recordMoves adds to the history of each moved task that its sprint changed,
 // as the task's own update endpoint does (best-effort). It also starts "sprint
 // changed" automations.
-func (s *Service) recordMoves(ctx context.Context, from *sprintdom.Sprint, taskIDs []uuid.UUID, in sprintdom.CompleteSprintInput) {
-	if s.taskActivity == nil || len(taskIDs) == 0 {
+func (s *Service) recordMoves(ctx context.Context, from *sprintdom.Sprint, tasks []*taskdom.Task, in sprintdom.CompleteSprintInput) {
+	if s.taskActivity == nil || len(tasks) == 0 {
 		return
 	}
 	to := ""
@@ -330,14 +335,15 @@ func (s *Service) recordMoves(ctx context.Context, from *sprintdom.Sprint, taskI
 	content, _ := json.Marshal(map[string]any{
 		"changes": []taskdom.FieldChange{{Field: "sprint", Old: from.ID.String(), New: to}},
 	})
-	for _, id := range taskIDs {
+	for _, t := range tasks {
 		_ = s.taskActivity.RecordActivity(ctx, taskdom.RecordActivityInput{
-			TaskID:       id,
+			TaskID:       t.ID,
 			ProjectID:    from.ProjectID,
 			ActorID:      in.ActorID,
 			ActivityType: taskdom.ActivityTypeTaskUpdated,
 			Content:      content,
 			Origin:       in.Origin,
+			Snapshot:     s.taskSnapshot(t),
 		})
 	}
 }

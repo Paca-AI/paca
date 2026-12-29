@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/messaging"
 )
 
 // sprintMoves lists the sprint changes published for a task, oldest first, each
@@ -53,6 +54,31 @@ func sprintMoves(t *testing.T, env *e2eEnv, taskID string) [][4]string {
 	return moves
 }
 
+// loggedTask is the task as the last change realtime clients got for it shows
+// it, or nil when that change did not carry it.
+func loggedTask(t *testing.T, env *e2eEnv, projectID, taskID string) map[string]any {
+	t.Helper()
+	_, stream := messaging.ChangeLogKeys(projectID)
+	entries, err := env.redisClient.XRevRange(env.ctx, stream, "+", "-").Result()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		raw, _ := entry.Values["payload"].(string)
+		var payload struct {
+			TaskID string `json:"task_id"`
+		}
+		if json.Unmarshal([]byte(raw), &payload) != nil || payload.TaskID != taskID {
+			continue
+		}
+		body, _ := entry.Values["entity"].(string)
+		var task map[string]any
+		_ = json.Unmarshal([]byte(body), &task)
+		return task
+	}
+	return nil
+}
+
 // Completing a sprint moves its open tasks. Each of them says so in its
 // history, as it does when a person moves it; the others say nothing.
 func TestE2ESprintComplete_RecordsTheMoveOfEachTask(t *testing.T) {
@@ -79,8 +105,13 @@ func TestE2ESprintComplete_RecordsTheMoveOfEachTask(t *testing.T) {
 	f.ok(http.MethodPost, "/sprints/"+source+"/complete", map[string]any{"move_to_sprint_id": next})
 	want := [][4]string{{source, next, string(events.OriginUser), f.ownerID}}
 	for name, id := range map[string]string{"open": open, "no status": noStatus} {
-		if got := f.get(id)["sprint_id"]; got != next {
+		task := f.get(id)
+		if got := task["sprint_id"]; got != next {
 			t.Errorf("%s task: sprint %v, want %s", name, got, next)
+		}
+		delete(task, "description") // left out of a change on purpose
+		if got := loggedTask(t, f.env, f.projID, id); !reflect.DeepEqual(got, task) {
+			t.Errorf("%s task: clients got %v, want %v", name, got, task)
 		}
 		if got := sprintMoves(t, f.env, id); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s task: moves %v, want %v", name, got, want)

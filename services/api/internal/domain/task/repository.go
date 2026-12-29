@@ -135,9 +135,9 @@ type TaskRepository interface {
 	FindTaskProjectIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	// BulkMoveSprintTasks reassigns all non-done tasks in sourceSprintID to
 	// targetSprintID. A nil targetSprintID moves tasks to the backlog (sprint_id = NULL).
-	// Tasks whose status has category "done" are not moved. It returns the ids of
-	// the tasks this call moved, without deleted ones.
-	BulkMoveSprintTasks(ctx context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) ([]uuid.UUID, error)
+	// Tasks whose status has category "done" are not moved. It returns the tasks
+	// this call moved, as they are now, without deleted ones.
+	BulkMoveSprintTasks(ctx context.Context, projectID, sourceSprintID uuid.UUID, targetSprintID *uuid.UUID) ([]*Task, error)
 	// ListAssignedTasks returns open (non-done) tasks assigned to any of
 	// memberIDs, across whatever projects those members belong to — each
 	// project_members.id already scopes a member to a single project, so no

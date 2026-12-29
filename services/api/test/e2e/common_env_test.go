@@ -33,6 +33,7 @@ import (
 	"github.com/testcontainers/testcontainers-go/wait"
 
 	"github.com/Paca-AI/api/internal/config"
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/platform/cache"
 	"github.com/Paca-AI/api/internal/platform/database"
@@ -62,6 +63,7 @@ import (
 	ssosvc "github.com/Paca-AI/api/internal/service/sso"
 	tasksvc "github.com/Paca-AI/api/internal/service/task"
 	usersvc "github.com/Paca-AI/api/internal/service/user"
+	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
 	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/router"
@@ -277,7 +279,7 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 	apiKeyService := apikeysvc.New(apiKeyRepo)
 	activityLog := activitysvc.New(pgRepo.NewActivityRepository(db), projectRepo, activitysvc.NewRecorder(publisher))
 	activityService := tasksvc.NewActivityService(activityLog, taskRepo, projectRepo)
-	sprintService.WithTaskActivity(activityService)
+	sprintService.WithTaskActivity(activityService, func(t *taskdom.Task) any { return dto.TaskSnapshot(t) })
 	docRepo := pgRepo.NewDocumentRepository(db)
 	docService := docsvc.New(docRepo, projectRepo).WithViews(viewRepo)
 	docActivityService := docsvc.NewActivityService(activityLog, docRepo)
