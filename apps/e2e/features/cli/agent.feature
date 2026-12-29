@@ -18,9 +18,11 @@ Feature: Running an agent on this computer
     Given an ACP agent with auto-approve off and its bridge
     When the coding CLI asks for permission in a chat
     Then the conversation shows the command and the options, and the agent waits
+    And the person who started the chat gets a notification
     And neither the agent nor an API key can answer
     When a signed-in person rejects it
     Then the coding CLI is told so, and the conversation says who answered
+    And the notification is marked read
     And the request cannot be answered again
     When the coding CLI asks again and the turn is stopped
     Then the request is cancelled

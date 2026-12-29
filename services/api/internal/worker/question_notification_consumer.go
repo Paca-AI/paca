@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -28,17 +29,25 @@ const (
 	// runtime does with the call's own input, so it is what is matched.
 	askResultPrefix = "Question shown to the user"
 	askResultFence  = "```paca-ask"
+
+	// maxActionRunes cuts what a permission request is about: some agents put
+	// the whole command in its title.
+	maxActionRunes = 200
 )
 
 type questionConversationFinder interface {
 	FindConversationByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentConversation, error)
 	FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
+	FindPermissionRequest(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error)
 }
 
-// QuestionNotificationConsumer watches the conversation event stream for an
-// agent's ask_user_question result and notifies the conversation's owner that
-// a question is waiting. It reads StreamAgentEvents through its own consumer
-// group (the realtime service has another), starting from new events only.
+// QuestionNotificationConsumer watches the conversation event stream for what
+// waits for the conversation's owner, and notifies them: an agent's
+// ask_user_question result, and the permission requests of an acp agent whose
+// auto-approve is off. The notification of a permission request is marked read
+// once the request is closed. It reads StreamAgentEvents through its own
+// consumer group (the realtime service has another), starting from new events
+// only.
 type QuestionNotificationConsumer struct {
 	client          *redis.Client
 	repo            questionConversationFinder
@@ -207,12 +216,40 @@ func findAskedQuestion(v any) string {
 	return ""
 }
 
+// permissionRequest reads a permission_request or permission_resolved event:
+// the request's id and, while it is asked, what the agent wants to do.
+func permissionRequest(payload string) (id, action string) {
+	var p struct {
+		RequestID string `json:"requestId"`
+		ToolCall  struct {
+			Title string `json:"title"`
+		} `json:"toolCall"`
+	}
+	if err := json.Unmarshal([]byte(payload), &p); err != nil {
+		return "", ""
+	}
+	action = strings.TrimSpace(p.ToolCall.Title)
+	if r := []rune(action); len(r) > maxActionRunes {
+		action = string(r[:maxActionRunes]) + "…"
+	}
+	return p.RequestID, action
+}
+
 func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 	ctx := context.Background()
 
 	eventType, _ := msg.Values["event_type"].(string)
 	payload, _ := msg.Values["payload"].(string)
-	if !isAskQuestionResult(eventType, payload) {
+	question, requestID := "", ""
+	switch {
+	case isAskQuestionResult(eventType, payload):
+		question = askedQuestion(payload)
+	case eventType == "permission_request" || eventType == "permission_resolved":
+		if requestID, question = permissionRequest(payload); requestID == "" {
+			c.ack(ctx, msg.ID)
+			return
+		}
+	default:
 		c.ack(ctx, msg.ID)
 		return
 	}
@@ -227,39 +264,99 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 		return // not acked — the reclaimer redelivers it, then dead-letters it if it keeps failing
 	}
 
-	var recipient uuid.UUID
-	switch {
-	case conv.ActorAccountID != nil:
-		recipient = *conv.ActorAccountID
-	case conv.TriggeredByMemberID != nil && c.memberRepo != nil:
-		if m, err := c.memberRepo.FindMemberByID(ctx, *conv.TriggeredByMemberID); err == nil {
-			recipient = m.AccountID
-		}
+	recipient := c.owner(ctx, conv)
+	if recipient == uuid.Nil {
+		c.ack(ctx, msg.ID)
+		return
 	}
-	if recipient != uuid.Nil {
-		// The name and title only describe the question to plugins, so a missing
-		// one doesn't hold the notification back.
-		agentName, title := "", ""
-		if agent, err := c.repo.FindAgentByID(ctx, conv.AgentID); err == nil {
-			agentName = agent.Name
-		}
-		if conv.Title != nil {
-			title = *conv.Title
-		}
-		if err := c.notificationSvc.NotifyQuestion(ctx, notificationdom.NotifyQuestionInput{
-			ConversationID:     conv.ID,
-			ProjectID:          conv.ProjectID,
-			AgentID:            conv.AgentID,
-			RecipientAccountID: recipient,
-			AgentName:          agentName,
-			ConversationTitle:  title,
-			Question:           askedQuestion(payload),
-		}); err != nil {
-			// Not acked: the reclaimer redelivers it and dead-letters it if it keeps
-			// failing, instead of dropping a question the owner never hears about.
-			c.log.Error("question notification consumer: notify", "conversation_id", convID, "err", err)
-			return
-		}
+	switch {
+	case eventType == "permission_resolved":
+		// Answered, by anyone, or cancelled: nothing waits for the owner any more.
+		err = c.markRead(ctx, conv.ID, requestID, recipient)
+	case requestID != "":
+		err = c.notifyRequest(ctx, conv, recipient, requestID, question)
+	default:
+		err = c.notify(ctx, conv, recipient, uuid.Nil, question)
+	}
+	if err != nil {
+		// Not acked: the reclaimer redelivers it and dead-letters it if it keeps
+		// failing, instead of dropping a question the owner never hears about.
+		c.log.Error("question notification consumer: notify", "conversation_id", convID, "event_type", eventType, "err", err)
+		return
 	}
 	c.ack(ctx, msg.ID)
+}
+
+// notifyRequest tells the owner about a permission request. One that is closed
+// by now, because the event is read late or once more, is not announced.
+func (c *QuestionNotificationConsumer) notifyRequest(ctx context.Context, conv *agentdom.AgentConversation, recipient uuid.UUID, requestID, action string) error {
+	closed, err := c.requestClosed(ctx, conv.ID, requestID)
+	if err == nil && !closed {
+		if err := c.notify(ctx, conv, recipient, notificationdom.PermissionRequestNotificationID(conv.ID, requestID), action); err != nil {
+			return err
+		}
+		// Another replica may have handled its end in between, and found no
+		// notification to mark read.
+		closed, err = c.requestClosed(ctx, conv.ID, requestID)
+	}
+	if err != nil || !closed {
+		return err
+	}
+	return c.markRead(ctx, conv.ID, requestID, recipient)
+}
+
+func (c *QuestionNotificationConsumer) markRead(ctx context.Context, conversationID uuid.UUID, requestID string, recipient uuid.UUID) error {
+	err := c.notificationSvc.MarkAsRead(ctx, notificationdom.PermissionRequestNotificationID(conversationID, requestID), recipient)
+	if errors.Is(err, notificationdom.ErrNotificationNotFound) {
+		return nil
+	}
+	return err
+}
+
+// requestClosed reports whether a permission request was answered or cancelled.
+func (c *QuestionNotificationConsumer) requestClosed(ctx context.Context, conversationID uuid.UUID, requestID string) (bool, error) {
+	req, err := c.repo.FindPermissionRequest(ctx, conversationID, requestID)
+	if errors.Is(err, agentdom.ErrPermissionRequestNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return req.Resolved, nil
+}
+
+// owner is the account of the person the conversation belongs to, or uuid.Nil
+// for a run that no person started.
+func (c *QuestionNotificationConsumer) owner(ctx context.Context, conv *agentdom.AgentConversation) uuid.UUID {
+	switch {
+	case conv.ActorAccountID != nil:
+		return *conv.ActorAccountID
+	case conv.TriggeredByMemberID != nil && c.memberRepo != nil:
+		if m, err := c.memberRepo.FindMemberByID(ctx, *conv.TriggeredByMemberID); err == nil {
+			return m.AccountID
+		}
+	}
+	return uuid.Nil
+}
+
+func (c *QuestionNotificationConsumer) notify(ctx context.Context, conv *agentdom.AgentConversation, recipient, id uuid.UUID, question string) error {
+	// The name and title only describe the question to plugins, so a missing
+	// one doesn't hold the notification back.
+	agentName, title := "", ""
+	if agent, err := c.repo.FindAgentByID(ctx, conv.AgentID); err == nil {
+		agentName = agent.Name
+	}
+	if conv.Title != nil {
+		title = *conv.Title
+	}
+	return c.notificationSvc.NotifyQuestion(ctx, notificationdom.NotifyQuestionInput{
+		ID:                 id,
+		ConversationID:     conv.ID,
+		ProjectID:          conv.ProjectID,
+		AgentID:            conv.AgentID,
+		RecipientAccountID: recipient,
+		AgentName:          agentName,
+		ConversationTitle:  title,
+		Question:           question,
+	})
 }
