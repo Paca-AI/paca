@@ -144,7 +144,7 @@ func notificationFromRow(r notificationReadRow) *notificationdom.Notification {
 // --- Repository methods -----------------------------------------------------
 
 // Create persists a new notification. One that is there already, by id, is left
-// as it is.
+// as it is and reported as ErrNotificationExists.
 func (r *NotificationRepository) Create(ctx context.Context, n *notificationdom.Notification) error {
 	var actorMemberID *string
 	if n.ActorMemberID != nil {
@@ -189,8 +189,10 @@ func (r *NotificationRepository) Create(ctx context.Context, n *notificationdom.
 		if err != nil {
 			return err
 		}
-		if added, err := res.RowsAffected(); err != nil || added == 0 {
+		if added, err := res.RowsAffected(); err != nil {
 			return err
+		} else if added == 0 {
+			return notificationdom.ErrNotificationExists
 		}
 		// Not due immediately: the service publishes right after this commits and
 		// marks the delivery sent, so the dispatcher only needs to step in when

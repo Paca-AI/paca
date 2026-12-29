@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -66,8 +67,16 @@ func TestAskedQuestion(t *testing.T) {
 }
 
 type fakeQuestionConvs struct {
-	conv  *agentdom.AgentConversation
-	agent *agentdom.Agent
+	conv    *agentdom.AgentConversation
+	agent   *agentdom.Agent
+	request *agentdom.PermissionRequest
+}
+
+func (f fakeQuestionConvs) FindPermissionRequest(context.Context, uuid.UUID, string) (*agentdom.PermissionRequest, error) {
+	if f.request == nil {
+		return nil, agentdom.ErrPermissionRequestNotFound
+	}
+	return f.request, nil
 }
 
 func (f fakeQuestionConvs) FindConversationByID(context.Context, uuid.UUID) (*agentdom.AgentConversation, error) {
@@ -202,6 +211,23 @@ func TestQuestionConsumer_APermissionRequestNotifiesTheOwner(t *testing.T) {
 		want == notificationdom.PermissionRequestNotificationID(conv.ID, "r2") ||
 		want == notificationdom.PermissionRequestNotificationID(uuid.New(), "r1") {
 		t.Errorf("notification id = %s, want %s and unique to the request", svc.got.ID, want)
+	}
+}
+
+func TestQuestionConsumer_ALatePermissionRequestIsNotAnnouncedOnceClosed(t *testing.T) {
+	for _, closed := range []bool{true, false} {
+		svc := &failingQuestionSvc{}
+		c, client, msg := questionFx(t, svc)
+		convs := c.repo.(fakeQuestionConvs)
+		convs.request = &agentdom.PermissionRequest{Resolved: closed}
+		c.repo = convs
+		c.handle(permissionEvent(msg, "permission_request", `{"requestId":"r1","toolCall":{"title":"`+strings.Repeat("é", 300)+`"}}`))
+		if notified := svc.calls == 1; notified == closed || pendingQuestions(t, client) != 0 {
+			t.Errorf("closed=%v: notified %v, pending %d", closed, notified, pendingQuestions(t, client))
+		}
+		if want := strings.Repeat("é", 200) + "…"; !closed && svc.got.Question != want {
+			t.Errorf("question = %q, want it cut at 200 characters", svc.got.Question)
+		}
 	}
 }
 

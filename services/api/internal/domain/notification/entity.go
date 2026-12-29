@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -199,7 +200,8 @@ func PermissionRequestNotificationID(conversationID uuid.UUID, requestID string)
 
 // NotifyQuestionInput carries data for a question notification.
 type NotifyQuestionInput struct {
-	// ID is the notification's id; uuid.Nil for a new one.
+	// ID is the notification's id, for one that must be sent only once;
+	// uuid.Nil for a new one.
 	ID             uuid.UUID
 	ConversationID uuid.UUID
 	// ProjectID is uuid.Nil for a global-chat conversation.
@@ -307,6 +309,10 @@ func RealtimeCreatedPayload(n *Notification) map[string]any {
 // ErrNotificationNotFound is returned when a notification does not exist or
 // does not belong to the requesting user.
 var ErrNotificationNotFound = errNotificationNotFound("notification not found")
+
+// ErrNotificationExists is returned when a notification with the same id was
+// stored before.
+var ErrNotificationExists = errors.New("notification exists already")
 
 type errNotificationNotFound string
 

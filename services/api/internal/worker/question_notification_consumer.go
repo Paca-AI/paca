@@ -29,11 +29,16 @@ const (
 	// runtime does with the call's own input, so it is what is matched.
 	askResultPrefix = "Question shown to the user"
 	askResultFence  = "```paca-ask"
+
+	// maxActionRunes cuts what a permission request is about: some agents put
+	// the whole command in its title.
+	maxActionRunes = 200
 )
 
 type questionConversationFinder interface {
 	FindConversationByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentConversation, error)
 	FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
+	FindPermissionRequest(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error)
 }
 
 // QuestionNotificationConsumer watches the conversation event stream for what
@@ -223,7 +228,11 @@ func permissionRequest(payload string) (id, action string) {
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		return "", ""
 	}
-	return p.RequestID, strings.TrimSpace(p.ToolCall.Title)
+	action = strings.TrimSpace(p.ToolCall.Title)
+	if r := []rune(action); len(r) > maxActionRunes {
+		action = string(r[:maxActionRunes]) + "…"
+	}
+	return p.RequestID, action
 }
 
 func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
@@ -270,7 +279,9 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 		if errors.Is(err, notificationdom.ErrNotificationNotFound) {
 			err = nil
 		}
-	} else {
+	} else if closed, findErr := c.requestClosed(ctx, conv.ID, requestID); findErr != nil {
+		err = findErr
+	} else if !closed {
 		err = c.notify(ctx, conv, recipient, id, question)
 	}
 	if err != nil {
@@ -280,6 +291,22 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 		return
 	}
 	c.ack(ctx, msg.ID)
+}
+
+// requestClosed reports whether the permission request of an event has been
+// answered or cancelled since, as when the event is read late or once more.
+func (c *QuestionNotificationConsumer) requestClosed(ctx context.Context, conversationID uuid.UUID, requestID string) (bool, error) {
+	if requestID == "" {
+		return false, nil // a question
+	}
+	req, err := c.repo.FindPermissionRequest(ctx, conversationID, requestID)
+	if errors.Is(err, agentdom.ErrPermissionRequestNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return req.Resolved, nil
 }
 
 // owner is the account of the person the conversation belongs to, or uuid.Nil

@@ -172,6 +172,8 @@ func TestE2EPermissionRequestNotification_LastsAsLongAsTheRequest(t *testing.T) 
 	}); err != nil {
 		t.Fatalf("the same request once more: %v", err)
 	}
+	// It is not sent again either.
+	assertPluginNotification(t, env, owner.AccountID, events.TopicNotificationQuestion, nil)
 	send("permission_request", `{"requestId":"r2","toolCall":{"title":"Push the branch"}}`)
 	send("permission_resolved", `{"requestId":"r1","outcome":"selected","optionId":"no"}`)
 	waitFor(t, 20*time.Second, "the first request's notification to be read", func() bool {
