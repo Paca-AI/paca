@@ -986,6 +986,68 @@ test.describe("Automation nodes — fields, subtasks, links, comments and notifi
 			}
 		});
 
+		test("a branch finds the tasks due in exactly three days", async ({
+			request,
+		}) => {
+			const inProgress = await statusId(request, projectId, "In Progress");
+			const trigger = await addNode(request, projectId, automationId, {
+				kind: "trigger",
+				type: "status_changed",
+				config: { status_id: inProgress },
+			});
+			const branches = [
+				["due", "equals"],
+				["not-due", "not_equals"],
+			] as const;
+			const condition = await addNode(request, projectId, automationId, {
+				kind: "condition",
+				type: "condition",
+				config: {
+					branches: branches.map(([handle, operator]) => ({
+						handle,
+						label: handle,
+						// What the editor saves for "Relative to today", 3 days.
+						tree: { field: "due_date", operator, value: "now+3d" },
+					})),
+				},
+			});
+			await addEdge(request, projectId, automationId, trigger, condition);
+			for (const [handle] of branches) {
+				const action = await addNode(request, projectId, automationId, {
+					kind: "action",
+					type: "update_task",
+					config: { update: { tags: [handle], tags_mode: "add" } },
+				});
+				await addEdge(
+					request,
+					projectId,
+					automationId,
+					condition,
+					action,
+					handle,
+				);
+			}
+			await activate(request, projectId, automationId);
+
+			for (const [days, tag] of [
+				[2, "not-due"],
+				[3, "due"],
+				[4, "not-due"],
+			] as const) {
+				const due = new Date();
+				due.setUTCDate(due.getUTCDate() + days);
+				const task = await createTask(request, projectId, {
+					title: `Due in ${days} days`,
+					// The value the task page's date picker saves.
+					due_date: `${due.toISOString().slice(0, 10)}T00:00:00Z`,
+				});
+				await setStatus(request, projectId, task, "In Progress");
+				await expect
+					.poll(async () => (await getTask(request, projectId, task)).tags)
+					.toEqual([tag]);
+			}
+		});
+
 		test("adding a tag keeps the existing ones", async ({ request }) => {
 			const inProgress = await statusId(request, projectId, "In Progress");
 			const trigger = await addNode(request, projectId, automationId, {
