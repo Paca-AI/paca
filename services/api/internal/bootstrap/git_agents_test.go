@@ -2,8 +2,10 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -121,8 +123,20 @@ func containsAll(s string, parts ...string) bool {
 }
 
 type fakeAgentFinder struct {
-	agents map[uuid.UUID]*agentdom.Agent
-	convs  map[uuid.UUID]*agentdom.AgentConversation
+	agents  map[uuid.UUID]*agentdom.Agent
+	convs   map[uuid.UUID]*agentdom.AgentConversation
+	members map[uuid.UUID][]uuid.UUID // project id to the agents that are members of it
+	err     error
+}
+
+func (f fakeAgentFinder) FindVisibleAgentInProject(ctx context.Context, projectID, agentID uuid.UUID) (*agentdom.Agent, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if !slices.Contains(f.members[projectID], agentID) {
+		return nil, agentdom.ErrAgentNotFound
+	}
+	return f.FindAgentByID(ctx, agentID)
 }
 
 func (f fakeAgentFinder) FindAgentByID(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
@@ -143,16 +157,34 @@ func TestGitAgentLookup(t *testing.T) {
 	project, other := uuid.New(), uuid.New()
 	mine := &agentdom.Agent{ID: uuid.New(), ProjectID: project, AgentScope: agentdom.AgentScopeProject, Name: "Dev"}
 	foreign := &agentdom.Agent{ID: uuid.New(), ProjectID: other, AgentScope: agentdom.AgentScopeProject, Name: "Other"}
-	global := &agentdom.Agent{ID: uuid.New(), AgentScope: agentdom.AgentScopeGlobal, Name: "Global"}
-	l := gitAgentLookup{repo: fakeAgentFinder{agents: map[uuid.UUID]*agentdom.Agent{mine.ID: mine, foreign.ID: foreign, global.ID: global}}}
+	invited := &agentdom.Agent{ID: uuid.New(), AgentScope: agentdom.AgentScopeGlobal, Name: "Global"}
+	elsewhere := &agentdom.Agent{ID: uuid.New(), AgentScope: agentdom.AgentScopeGlobal, Name: "Elsewhere"}
+	l := gitAgentLookup{repo: fakeAgentFinder{
+		agents:  map[uuid.UUID]*agentdom.Agent{mine.ID: mine, foreign.ID: foreign, invited.ID: invited, elsewhere.ID: elsewhere},
+		members: map[uuid.UUID][]uuid.UUID{project: {mine.ID, invited.ID}, other: {foreign.ID, elsewhere.ID}},
+	}}
 
-	if name, ok, err := l.AgentInProject(t.Context(), project, mine.ID); err != nil || !ok || name != "Dev" {
-		t.Errorf("own agent: %q %v %v", name, ok, err)
+	for _, a := range []*agentdom.Agent{mine, invited} {
+		if name, ok, err := l.AgentInProject(t.Context(), project, a.ID); err != nil || !ok || name != a.Name {
+			t.Errorf("%s must resolve: %q %v %v", a.Name, name, ok, err)
+		}
 	}
-	for label, id := range map[string]uuid.UUID{"another project's agent": foreign.ID, "a global agent": global.ID, "an unknown id": uuid.New()} {
+	for label, id := range map[string]uuid.UUID{
+		"another project's agent":                     foreign.ID,
+		"a global agent not invited into the project": elsewhere.ID,
+		"an unknown id":                               uuid.New(),
+	} {
 		if _, ok, err := l.AgentInProject(t.Context(), project, id); err != nil || ok {
 			t.Errorf("%s must not resolve: %v %v", label, ok, err)
 		}
+	}
+}
+
+func TestGitAgentLookup_ReportsAFailedLookup(t *testing.T) {
+	broken := errors.New("database is down")
+	l := gitAgentLookup{repo: fakeAgentFinder{err: broken}}
+	if _, ok, err := l.AgentInProject(t.Context(), uuid.New(), uuid.New()); !errors.Is(err, broken) || ok {
+		t.Errorf("got %v %v, want the lookup error", ok, err)
 	}
 }
 
