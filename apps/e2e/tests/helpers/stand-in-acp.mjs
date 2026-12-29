@@ -60,7 +60,11 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 			method: "session/request_permission",
 			params: {
 				sessionId: params.sessionId,
-				toolCall: { toolCallId: "call-1", title: "rm -rf build" },
+				toolCall: {
+					toolCallId: "call-1",
+					title: "Remove the old build",
+					rawInput: { command: "rm -rf build" },
+				},
 				options: [
 					{ optionId: "yes", name: "Allow once", kind: "allow_once" },
 					{ optionId: "no", name: "Reject", kind: "reject_once" },

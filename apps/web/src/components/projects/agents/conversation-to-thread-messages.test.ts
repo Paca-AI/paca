@@ -1213,6 +1213,121 @@ describe("eventsToThreadMessages", () => {
 		});
 	});
 
+	describe("permission requests", () => {
+		const event = (
+			event_type: string,
+			payload: Record<string, unknown>,
+		): AgentConversationEvent => ({
+			id: `evt-${nextIndex}`,
+			conversation_id: "conv-1",
+			event_index: nextIndex++,
+			event_type,
+			event_source: "agent",
+			payload,
+			created_at: "2026-01-01T00:00:03.000Z",
+		});
+		const options = [
+			{ optionId: "yes", name: "Allow once", kind: "allow_once" },
+			{ optionId: "no", name: "Reject", kind: "reject_once" },
+		];
+		const request = (toolCall: Record<string, unknown>, requestId = "r1") =>
+			event("permission_request", { requestId, toolCall, options });
+		const parts = (events: AgentConversationEvent[]) =>
+			eventsToThreadMessages(events, true).flatMap((m) => m.content);
+
+		it("shows a request with its command and options, open until it is resolved", () => {
+			const asked = [
+				userMessage("clean up"),
+				agentMessageChunk("Removing the old build."),
+				request({
+					toolCallId: "tc-1",
+					title: "Remove build",
+					rawInput: { command: "rm -rf build" },
+					locations: [{ path: "/repo/build" }],
+				}),
+			];
+			expect(parts(asked).at(-1)).toEqual({
+				type: "permission",
+				requestId: "r1",
+				title: "Remove build",
+				argsText: '{\n  "command": "rm -rf build"\n}',
+				paths: ["/repo/build"],
+				options,
+			});
+
+			const answered = parts([
+				...asked,
+				event("permission_resolved", {
+					requestId: "r1",
+					outcome: "selected",
+					optionId: "no",
+					answeredBy: "member-1",
+				}),
+			]);
+			expect(answered).toHaveLength(3);
+			expect(answered.at(-1)).toMatchObject({
+				requestId: "r1",
+				outcome: { type: "selected", optionId: "no", answeredBy: "member-1" },
+			});
+		});
+
+		it("takes what the request leaves out from the call the agent announced before", () => {
+			const [call, asked] = parts([
+				event("tool_call", {
+					toolCallId: "tc-1",
+					title: "Run the tests",
+					rawInput: { command: "make test" },
+				}),
+				request({ toolCallId: "tc-1" }),
+			]);
+			expect(call).toMatchObject({ type: "tool-call" });
+			expect(asked).toMatchObject({
+				type: "permission",
+				title: "Run the tests",
+				argsText: '{\n  "command": "make test"\n}',
+			});
+		});
+
+		it("carries the proposed change of a file", () => {
+			const [asked] = parts([
+				request({
+					toolCallId: "tc-1",
+					title: "Edit a.txt",
+					content: [
+						{ type: "diff", path: "a.txt", oldText: "a", newText: "b" },
+					],
+				}),
+			]);
+			expect(asked).toMatchObject({
+				artifact: { diffs: [{ path: "a.txt", oldText: "a", newText: "b" }] },
+			});
+		});
+
+		it("resolves only the request that was meant, and marks a cancelled one", () => {
+			const all = parts([
+				request({ title: "First" }, "r1"),
+				request({ title: "Second" }, "r2"),
+				event("permission_resolved", { requestId: "r2", outcome: "cancelled" }),
+				event("permission_resolved", { requestId: "r0", outcome: "cancelled" }),
+				event("permission_request", { toolCall: {}, options }),
+			]);
+			expect(all).toHaveLength(2);
+			expect(all[0]).not.toHaveProperty("outcome");
+			expect(all[1]).toMatchObject({ outcome: { type: "cancelled" } });
+		});
+
+		it("counts an outcome as a change of the newest message", () => {
+			const asked = [request({ title: "First" })];
+			const resolved = [
+				...asked,
+				event("permission_resolved", { requestId: "r1", outcome: "cancelled" }),
+			];
+			expect(threadTailKey(eventsToThreadMessages(resolved, true))).not.toBe(
+				threadTailKey(eventsToThreadMessages(asked, true)),
+			);
+		});
+	});
+
 	describe("context_items on a user_message event", () => {
 		it("maps payload.context_items (snake_case) into metadata.custom.contextItems (camelCase)", () => {
 			const events: AgentConversationEvent[] = [

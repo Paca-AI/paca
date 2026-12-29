@@ -899,6 +899,19 @@
 			"effort_xhigh": "Extra magas",
 			"effort_max": "Maximális",
 			"effortHint": "Nem kötelező. Csak akkor érvényesül, ha a szolgáltató támogatja a választott szintet."
+		},
+		"acpAutoApprove": {
+			"label": "Engedélykérések automatikus jóváhagyása",
+			"onHint": "A kódoló CLI kéréseit a csatlakoztatott számítógép jóváhagyja, senkit sem kérdez meg.",
+			"offHint": "Az agent minden olyan művelet előtt vár, amelyről a kódoló CLI kérdez, amíg valaki nem válaszol a beszélgetésben."
+		},
+		"permission": {
+			"title": "Engedély szükséges: {{action}}",
+			"waitingForOthers": "Az válaszolhat, akinek itt írási joga van.",
+			"sent": "A válasz elküldve. Ha az agent számítógépe nem elérhető, válaszoljon újra, amikor ismét kapcsolódik.",
+			"answeredBy": "{{name}} választása: „{{option}}”.",
+			"answered": "Válasz: „{{option}}”.",
+			"closed": "Válasz nélkül lezárva."
 		}
 	},
 	"environments": {

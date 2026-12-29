@@ -1,4 +1,8 @@
-import type { ChatMessage } from "@/components/chat/types";
+import type {
+	ChatMessage,
+	ChatPermissionOption,
+	ChatPermissionPart,
+} from "@/components/chat/types";
 import type {
 	AgentConversation,
 	AgentConversationEvent,
@@ -200,6 +204,48 @@ function formatRawInput(rawInput: unknown): string | null {
 	return JSON.stringify(rawInput, null, 2);
 }
 
+function permissionOptions(raw: unknown): ChatPermissionOption[] {
+	if (!Array.isArray(raw)) return [];
+	return raw.flatMap((o) => {
+		const { optionId, name, kind } = (o ?? {}) as Record<string, unknown>;
+		if (typeof optionId !== "string") return [];
+		return {
+			optionId,
+			name: typeof name === "string" && name ? name : optionId,
+			...(typeof kind === "string" ? { kind } : {}),
+		};
+	});
+}
+
+// A permission_request's toolCall is an ACP ToolCallUpdate: only its id is
+// certain, and an agent that announced the call before asking may leave the
+// rest out. `announced` is that earlier tool_call, if it is still open.
+function permissionPart(
+	payload: Record<string, unknown>,
+	announced: MutableToolCallPart | undefined,
+): ChatPermissionPart | null {
+	if (typeof payload.requestId !== "string") return null;
+	const call = (payload.toolCall ?? {}) as Record<string, unknown>;
+	const diffs = extractDiffBlocks(call.content) ?? announced?.artifact?.diffs;
+	const locations = Array.isArray(call.locations) ? call.locations : [];
+	return {
+		type: "permission",
+		requestId: payload.requestId,
+		title:
+			(typeof call.title === "string" && call.title) ||
+			announced?.toolName ||
+			"tool",
+		argsText:
+			formatRawInput(call.rawInput) ??
+			(announced?.argsText || extractToolCallUpdateText(call.content) || ""),
+		paths: locations.flatMap((l) =>
+			typeof l?.path === "string" ? [l.path] : [],
+		),
+		...(diffs ? { artifact: { diffs } } : {}),
+		options: permissionOptions(payload.options),
+	};
+}
+
 type MutableToolCallPart = {
 	type: "tool-call";
 	toolCallId: string;
@@ -215,7 +261,8 @@ type MutableToolCallPart = {
 type MutablePart =
 	| { type: "text"; text: string }
 	| { type: "reasoning"; text: string }
-	| MutableToolCallPart;
+	| MutableToolCallPart
+	| ChatPermissionPart;
 
 interface InProgressMessage {
 	id: string;
@@ -287,15 +334,21 @@ function toThreadMessage(
 }
 
 /** How far a message part has grown: streamed chunks are appended to the last
- *  text or reasoning part instead of adding a part, and a tool call fills in
- *  its arguments and result in place. */
+ *  text or reasoning part instead of adding a part, a tool call fills in its
+ *  arguments and result in place, and a permission request its outcome. */
 function partSize(part: unknown): number {
 	if (!part || typeof part !== "object") return 0;
-	const p = part as { text?: unknown; argsText?: unknown; result?: unknown };
+	const p = part as {
+		text?: unknown;
+		argsText?: unknown;
+		result?: unknown;
+		outcome?: unknown;
+	};
 	let size = 0;
 	if (typeof p.text === "string") size += p.text.length;
 	if (typeof p.argsText === "string") size += p.argsText.length;
 	if (p.result !== undefined) size += 1;
+	if (p.outcome !== undefined) size += 1;
 	return size;
 }
 
@@ -417,6 +470,7 @@ export function eventsToThreadMessages(
 ): ChatMessage[] {
 	const messages: ChatMessage[] = [];
 	let current: InProgressMessage | null = null;
+	const permissions = new Map<string, ChatPermissionPart>();
 
 	const flushCurrent = () => {
 		if (current && current.parts.length > 0) {
@@ -593,6 +647,48 @@ export function eventsToThreadMessages(
 					...(status === "failed" ? { isError: true } : {}),
 					...(diffs ? { artifact: { diffs } } : {}),
 				});
+			}
+			continue;
+		}
+
+		// An acp agent with auto-approve off asks before it acts, and its turn
+		// waits until permission_resolved says how the request ended.
+		if (t === "permission_request") {
+			if (!current)
+				current = startAssistantMessage(ev.id, new Date(ev.created_at));
+			const callId = (p.toolCall as { toolCallId?: unknown } | undefined)
+				?.toolCallId;
+			const part = permissionPart(
+				p,
+				typeof callId === "string"
+					? current.openToolCalls.get(callId)?.[0]
+					: undefined,
+			);
+			if (part && !permissions.has(part.requestId)) {
+				permissions.set(part.requestId, part);
+				current.parts.push(part);
+			}
+			continue;
+		}
+
+		if (t === "permission_resolved") {
+			// Without its request (older than the loaded window) there is nothing
+			// to show it on.
+			const part =
+				typeof p.requestId === "string"
+					? permissions.get(p.requestId)
+					: undefined;
+			if (part) {
+				part.outcome =
+					p.outcome === "selected" && typeof p.optionId === "string"
+						? {
+								type: "selected",
+								optionId: p.optionId,
+								...(typeof p.answeredBy === "string"
+									? { answeredBy: p.answeredBy }
+									: {}),
+							}
+						: { type: "cancelled" };
 			}
 			continue;
 		}

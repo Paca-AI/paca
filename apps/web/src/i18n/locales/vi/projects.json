@@ -898,6 +898,19 @@
 			"effort_xhigh": "Rất cao",
 			"effort_max": "Tối đa",
 			"effortHint": "Tùy chọn. Chỉ áp dụng nếu nhà cung cấp hỗ trợ mức đã chọn."
+		},
+		"acpAutoApprove": {
+			"label": "Tự động phê duyệt yêu cầu cấp quyền",
+			"onHint": "Yêu cầu của CLI lập trình được phê duyệt trên máy tính đang kết nối mà không hỏi ai.",
+			"offHint": "Agent chờ trước mỗi thao tác mà CLI lập trình hỏi, cho đến khi có người trả lời trong cuộc hội thoại."
+		},
+		"permission": {
+			"title": "Cần cấp quyền: {{action}}",
+			"waitingForOthers": "Người có quyền viết tại đây có thể trả lời.",
+			"sent": "Đã gửi câu trả lời. Nếu máy tính của agent ngoại tuyến, hãy trả lời lại khi máy kết nối trở lại.",
+			"answeredBy": "{{name}} đã chọn “{{option}}”.",
+			"answered": "Trả lời: “{{option}}”.",
+			"closed": "Đã đóng mà không có câu trả lời."
 		}
 	},
 	"environments": {

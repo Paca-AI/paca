@@ -19,7 +19,37 @@ export type ChatToolCallPart = {
 	artifact?: ToolCallArtifact;
 };
 
-export type ChatPart = ChatTextPart | ChatReasoningPart | ChatToolCallPart;
+/** An action the agent may only take once a person allows it. */
+export type ChatPermissionPart = {
+	type: "permission";
+	requestId: string;
+	/** What the agent wants to do, in its own words. */
+	title: string;
+	/** The tool's full input: the command, or the arguments as JSON. */
+	argsText: string;
+	/** Files the action touches. */
+	paths: readonly string[];
+	artifact?: ToolCallArtifact;
+	/** The answers the agent offers. */
+	options: readonly ChatPermissionOption[];
+	/** Unset while the request waits for an answer. */
+	outcome?:
+		| { type: "selected"; optionId: string; answeredBy?: string }
+		| { type: "cancelled" };
+};
+
+export type ChatPermissionOption = {
+	optionId: string;
+	name: string;
+	/** ACP's hint: allow_once, allow_always, reject_once or reject_always. */
+	kind?: string;
+};
+
+export type ChatPart =
+	| ChatTextPart
+	| ChatReasoningPart
+	| ChatToolCallPart
+	| ChatPermissionPart;
 
 export type ChatMessage = {
 	id: string;

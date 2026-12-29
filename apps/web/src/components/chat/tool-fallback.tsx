@@ -349,4 +349,9 @@ const ToolFallbackImpl = ({
 };
 
 export const ToolFallback = memo(ToolFallbackImpl);
-export { ToolFallbackArgs, ToolFallbackDiffs, ToolFallbackResult };
+export {
+	getToolDiffs,
+	ToolFallbackArgs,
+	ToolFallbackDiffs,
+	ToolFallbackResult,
+};

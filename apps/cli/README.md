@@ -222,9 +222,9 @@ bridge only adds Paca's server.
 The bridge starts the coding CLI as a local process in the workspace and speaks
 ACP to it over standard input and output. By default it asks for the session
 mode that skips permission prompts, and otherwise approves each request. When
-the agent's auto-approve is off, it leaves the coding CLI in a mode that asks,
-shows each request in the conversation and waits for a person to answer it
-there. What your own configuration of the coding CLI already allows is still
+"Auto-approve permission requests" is off in the agent's settings, it leaves the
+coding CLI in a mode that asks, shows each request in the conversation and waits
+for a person to answer it there. What your own configuration of the coding CLI already allows is still
 not asked. For this, Goose is started with `GOOSE_MODE=approve`, and Codex is
 switched from its default mode, which edits the workspace without asking, to
 `read-only`, in which it asks first. After the
