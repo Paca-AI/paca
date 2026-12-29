@@ -20,7 +20,8 @@ const (
 	// NotificationTypeMentioned is sent when a user is @mentioned in a comment.
 	NotificationTypeMentioned NotificationType = "mentioned"
 	// NotificationTypeQuestion is sent when an agent asks the owner of its
-	// conversation a question (the ask_user_question tool).
+	// conversation a question (the ask_user_question tool), or for permission
+	// to do something.
 	NotificationTypeQuestion NotificationType = "question"
 	// NotificationTypeAutomation is sent by an automation's notify action. It
 	// carries a free-text Message and, usually, the task it is about.
@@ -188,8 +189,18 @@ type NotifyDocCommentMentionedInput struct {
 	MentionedUserID uuid.UUID
 }
 
+// PermissionRequestNotificationID is the id of the notification about an
+// agent's permission request. It follows from the request, so that whoever sees
+// the request closed can find the notification, and one read twice from the
+// event stream is stored once.
+func PermissionRequestNotificationID(conversationID uuid.UUID, requestID string) uuid.UUID {
+	return uuid.NewSHA1(conversationID, []byte("permission_request/"+requestID))
+}
+
 // NotifyQuestionInput carries data for a question notification.
 type NotifyQuestionInput struct {
+	// ID is the notification's id; uuid.Nil for a new one.
+	ID             uuid.UUID
 	ConversationID uuid.UUID
 	// ProjectID is uuid.Nil for a global-chat conversation.
 	ProjectID uuid.UUID

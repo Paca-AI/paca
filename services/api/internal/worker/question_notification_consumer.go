@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -35,10 +36,13 @@ type questionConversationFinder interface {
 	FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
 }
 
-// QuestionNotificationConsumer watches the conversation event stream for an
-// agent's ask_user_question result and notifies the conversation's owner that
-// a question is waiting. It reads StreamAgentEvents through its own consumer
-// group (the realtime service has another), starting from new events only.
+// QuestionNotificationConsumer watches the conversation event stream for what
+// waits for the conversation's owner, and notifies them: an agent's
+// ask_user_question result, and the permission requests of an acp agent whose
+// auto-approve is off. The notification of a permission request is marked read
+// once the request is closed. It reads StreamAgentEvents through its own
+// consumer group (the realtime service has another), starting from new events
+// only.
 type QuestionNotificationConsumer struct {
 	client          *redis.Client
 	repo            questionConversationFinder
@@ -207,12 +211,36 @@ func findAskedQuestion(v any) string {
 	return ""
 }
 
+// permissionRequest reads a permission_request or permission_resolved event:
+// the request's id and, while it is asked, what the agent wants to do.
+func permissionRequest(payload string) (id, action string) {
+	var p struct {
+		RequestID string `json:"requestId"`
+		ToolCall  struct {
+			Title string `json:"title"`
+		} `json:"toolCall"`
+	}
+	if err := json.Unmarshal([]byte(payload), &p); err != nil {
+		return "", ""
+	}
+	return p.RequestID, strings.TrimSpace(p.ToolCall.Title)
+}
+
 func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 	ctx := context.Background()
 
 	eventType, _ := msg.Values["event_type"].(string)
 	payload, _ := msg.Values["payload"].(string)
-	if !isAskQuestionResult(eventType, payload) {
+	question, requestID := "", ""
+	switch {
+	case isAskQuestionResult(eventType, payload):
+		question = askedQuestion(payload)
+	case eventType == "permission_request" || eventType == "permission_resolved":
+		if requestID, question = permissionRequest(payload); requestID == "" {
+			c.ack(ctx, msg.ID)
+			return
+		}
+	default:
 		c.ack(ctx, msg.ID)
 		return
 	}
@@ -227,39 +255,65 @@ func (c *QuestionNotificationConsumer) handle(msg redis.XMessage) {
 		return // not acked — the reclaimer redelivers it, then dead-letters it if it keeps failing
 	}
 
-	var recipient uuid.UUID
-	switch {
-	case conv.ActorAccountID != nil:
-		recipient = *conv.ActorAccountID
-	case conv.TriggeredByMemberID != nil && c.memberRepo != nil:
-		if m, err := c.memberRepo.FindMemberByID(ctx, *conv.TriggeredByMemberID); err == nil {
-			recipient = m.AccountID
-		}
+	recipient := c.owner(ctx, conv)
+	if recipient == uuid.Nil {
+		c.ack(ctx, msg.ID)
+		return
 	}
-	if recipient != uuid.Nil {
-		// The name and title only describe the question to plugins, so a missing
-		// one doesn't hold the notification back.
-		agentName, title := "", ""
-		if agent, err := c.repo.FindAgentByID(ctx, conv.AgentID); err == nil {
-			agentName = agent.Name
+	var id uuid.UUID
+	if requestID != "" {
+		id = notificationdom.PermissionRequestNotificationID(conv.ID, requestID)
+	}
+	if eventType == "permission_resolved" {
+		// Answered, by anyone, or cancelled: nothing waits for the owner any more.
+		err = c.notificationSvc.MarkAsRead(ctx, id, recipient)
+		if errors.Is(err, notificationdom.ErrNotificationNotFound) {
+			err = nil
 		}
-		if conv.Title != nil {
-			title = *conv.Title
-		}
-		if err := c.notificationSvc.NotifyQuestion(ctx, notificationdom.NotifyQuestionInput{
-			ConversationID:     conv.ID,
-			ProjectID:          conv.ProjectID,
-			AgentID:            conv.AgentID,
-			RecipientAccountID: recipient,
-			AgentName:          agentName,
-			ConversationTitle:  title,
-			Question:           askedQuestion(payload),
-		}); err != nil {
-			// Not acked: the reclaimer redelivers it and dead-letters it if it keeps
-			// failing, instead of dropping a question the owner never hears about.
-			c.log.Error("question notification consumer: notify", "conversation_id", convID, "err", err)
-			return
-		}
+	} else {
+		err = c.notify(ctx, conv, recipient, id, question)
+	}
+	if err != nil {
+		// Not acked: the reclaimer redelivers it and dead-letters it if it keeps
+		// failing, instead of dropping a question the owner never hears about.
+		c.log.Error("question notification consumer: notify", "conversation_id", convID, "event_type", eventType, "err", err)
+		return
 	}
 	c.ack(ctx, msg.ID)
+}
+
+// owner is the account of the person the conversation belongs to, or uuid.Nil
+// for a run that no person started.
+func (c *QuestionNotificationConsumer) owner(ctx context.Context, conv *agentdom.AgentConversation) uuid.UUID {
+	switch {
+	case conv.ActorAccountID != nil:
+		return *conv.ActorAccountID
+	case conv.TriggeredByMemberID != nil && c.memberRepo != nil:
+		if m, err := c.memberRepo.FindMemberByID(ctx, *conv.TriggeredByMemberID); err == nil {
+			return m.AccountID
+		}
+	}
+	return uuid.Nil
+}
+
+func (c *QuestionNotificationConsumer) notify(ctx context.Context, conv *agentdom.AgentConversation, recipient, id uuid.UUID, question string) error {
+	// The name and title only describe the question to plugins, so a missing
+	// one doesn't hold the notification back.
+	agentName, title := "", ""
+	if agent, err := c.repo.FindAgentByID(ctx, conv.AgentID); err == nil {
+		agentName = agent.Name
+	}
+	if conv.Title != nil {
+		title = *conv.Title
+	}
+	return c.notificationSvc.NotifyQuestion(ctx, notificationdom.NotifyQuestionInput{
+		ID:                 id,
+		ConversationID:     conv.ID,
+		ProjectID:          conv.ProjectID,
+		AgentID:            conv.AgentID,
+		RecipientAccountID: recipient,
+		AgentName:          agentName,
+		ConversationTitle:  title,
+		Question:           question,
+	})
 }

@@ -324,6 +324,26 @@ test.describe("Running an agent on this computer", () => {
 			expect(unknown.status(), await unknown.text()).toBe(400);
 			expect(await event(asked, "permission_resolved")).toBeUndefined();
 
+			// The person who started the chat is told, as long as it waits.
+			const unread = async () => {
+				const res = await request.get(`${API_URL}/users/me/notifications`);
+				expect(res.ok(), await res.text()).toBeTruthy();
+				const { items } = (await res.json()).data as {
+					items: {
+						type: string;
+						conversation_id: string | null;
+						read_at: string | null;
+					}[];
+				};
+				return items.filter(
+					(n) =>
+						n.type === "question" &&
+						asked.endsWith(`/${n.conversation_id}`) &&
+						!n.read_at,
+				).length;
+			};
+			await expect.poll(unread, { timeout: 30_000 }).toBe(1);
+
 			const rejected = await request.post(answerUrl, {
 				data: { option_id: "no" },
 			});
@@ -337,6 +357,7 @@ test.describe("Running an agent on this computer", () => {
 			expect(
 				JSON.stringify(await waitForEvent(asked, "agent_message_chunk")),
 			).toContain("The answer was: no.");
+			await expect.poll(unread, { timeout: 30_000 }).toBe(0);
 			const again = await request.post(answerUrl, {
 				data: { option_id: "yes" },
 			});

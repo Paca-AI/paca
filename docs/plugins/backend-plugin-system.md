@@ -331,7 +331,7 @@ These events are addressed to one person: core publishes one per recipient, next
 | `notification.mentioned` | The recipient is @mentioned in a task comment | Task title | The task | - |
 | `notification.task_description_mentioned` | The recipient is @mentioned in a task's description | Task title | The task | - |
 | `notification.doc_mentioned` | The recipient is @mentioned in a document or a document comment | Document title | The document | - |
-| `notification.question` | An agent asks the recipient a question in their conversation | Conversation title | The conversation | The question |
+| `notification.question` | An agent asks the recipient a question in their conversation, or for permission to do something | Conversation title | The conversation | The question, or what the agent wants to do |
 | `notification.automation` | An automation's notify action messages the recipient | Task title | The task | The automation's message |
 
 Every payload has these string fields:

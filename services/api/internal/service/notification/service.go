@@ -343,8 +343,12 @@ func (s *Svc) NotifyQuestion(ctx context.Context, in notificationdom.NotifyQuest
 		return nil
 	}
 	conversationID := in.ConversationID
+	id := in.ID
+	if id == uuid.Nil {
+		id = uuid.New()
+	}
 	n := &notificationdom.Notification{
-		ID:                 uuid.New(),
+		ID:                 id,
 		RecipientAccountID: in.RecipientAccountID,
 		Type:               notificationdom.NotificationTypeQuestion,
 		ConversationID:     &conversationID,
