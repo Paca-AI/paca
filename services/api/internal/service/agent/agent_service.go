@@ -1816,6 +1816,9 @@ func (s *Service) UpdateHook(ctx context.Context, agentID, hookID uuid.UUID, in 
 	}
 	if in.Event != nil {
 		hook.Event = strings.TrimSpace(*in.Event)
+		if in.Blocking == nil {
+			hook.Blocking = hook.Event == agentdom.HookEventToolCallBefore
+		}
 	}
 	if in.Matcher != nil {
 		hook.Matcher = strings.TrimSpace(*in.Matcher)

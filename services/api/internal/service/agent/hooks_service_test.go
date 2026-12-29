@@ -154,6 +154,43 @@ func TestUpdateHook_PatchesAndRetainsIdentity(t *testing.T) {
 	assert.Equal(t, 4, got.Position)
 }
 
+func TestUpdateHook_EventChangeRecomputesBlocking(t *testing.T) {
+	tests := []struct {
+		name          string
+		startEvent    string
+		startBlocking bool
+		newEvent      string
+		wantBlocking  bool
+	}{
+		{name: "tool to turn", startEvent: agentdom.HookEventToolCallBefore, startBlocking: true, newEvent: agentdom.HookEventTurnEnd, wantBlocking: false},
+		{name: "turn to tool", startEvent: agentdom.HookEventTurnEnd, startBlocking: false, newEvent: agentdom.HookEventToolCallBefore, wantBlocking: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			agentID, hookID := uuid.New(), uuid.New()
+			hook := &agentdom.AgentHook{
+				ID: hookID, AgentID: agentID, Event: tt.startEvent,
+				Command: "exit 0", TimeoutSeconds: 10, Blocking: tt.startBlocking,
+				OnError: agentdom.HookOnErrorOpen, Enabled: true,
+			}
+			repo := &mockAgentRepo{
+				findAgentByID: findAgentByIDReturning(agentdom.AgentTypeLLM),
+				findHookByID: func(context.Context, uuid.UUID) (*agentdom.AgentHook, error) {
+					return hook, nil
+				},
+				updateHook: func(context.Context, *agentdom.AgentHook) error { return nil },
+			}
+			svc := newHookService(repo)
+			event := tt.newEvent
+
+			got, err := svc.UpdateHook(context.Background(), agentID, hookID, agentdom.UpdateHookInput{Event: &event})
+			require.NoError(t, err)
+			assert.Equal(t, tt.newEvent, got.Event)
+			assert.Equal(t, tt.wantBlocking, got.Blocking)
+		})
+	}
+}
+
 func TestUpdateHook_OwnershipMismatch(t *testing.T) {
 	hookID := uuid.New()
 	hook := &agentdom.AgentHook{ID: hookID, AgentID: uuid.New(), Event: agentdom.HookEventToolCallBefore}
