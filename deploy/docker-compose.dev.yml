@@ -70,6 +70,8 @@ services:
         cat > /usr/local/bin/run-backup.sh <<'EOS'
         #!/bin/sh
         set -e -o pipefail
+        # A dump holds the whole database: readable by its owner (root) only.
+        umask 077
         . /etc/backup.env
         ts="$$(date +%Y%m%d-%H%M%S)"
         tmp="/backups/.paca-$${ts}.sql.gz.tmp"
@@ -84,6 +86,8 @@ services:
         fi
         EOS
         chmod +x /usr/local/bin/run-backup.sh
+        # Dumps written before the umask above.
+        find /backups -maxdepth 1 -name 'paca-*.sql.gz' -exec chmod 600 {} + || true
 
         mkdir -p /var/spool/cron/crontabs
         echo "$$BACKUP_CRON /usr/local/bin/run-backup.sh >>/proc/1/fd/1 2>>/proc/1/fd/2" > /var/spool/cron/crontabs/root
@@ -161,6 +165,8 @@ services:
       AI_AGENT_INTERNAL_KEY: dev-internal-key-change-in-production
       # Public base URL used by plugins to generate callback/webhook URLs.
       PUBLIC_URL: ${PUBLIC_HOST:-http://localhost}
+      # SSO identity providers on a private address (see docs/guides/sso-oidc.md).
+      SSO_PRIVATE_HOSTS: ${SSO_PRIVATE_HOSTS:-}
       # OAuth sign-in: remote MCP (Claude connectors, #906), the paca CLI and
       # agents. Off unless OAUTH_ENABLED=true (install.sh and upgrade.sh set it).
       # OAUTH_HMAC_SECRET has no default on purpose: generate one per install

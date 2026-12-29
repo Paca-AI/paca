@@ -4,6 +4,7 @@ import type {
 	PageAnnotation,
 	SuccessEnvelope,
 } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
 
@@ -77,7 +78,7 @@ export class PacaAPIAnnotationClient {
 			params.push(`environment_id=${encodeURIComponent(opts.environmentId)}`);
 		if (opts.portForwardId)
 			params.push(`port_forward_id=${encodeURIComponent(opts.portForwardId)}`);
-		if (opts.status) params.push(`status=${opts.status}`);
+		if (opts.status) params.push(`status=${encodeURIComponent(opts.status)}`);
 		if (opts.cursor) params.push(`cursor=${encodeURIComponent(opts.cursor)}`);
 		// Always sent, defaulted here too (not just in the tool's Zod
 		// schema): the backend only applies a LIMIT when page_size is
@@ -86,7 +87,7 @@ export class PacaAPIAnnotationClient {
 		// annotation in the project unbounded.
 		params.push(`page_size=${opts.pageSize ?? 20}`);
 		const query = params.length > 0 ? `?${params.join("&")}` : "";
-		return this.get(`/api/v1/projects/${projectId}/annotations${query}`);
+		return this.get(apiPath`/api/v1/projects/${projectId}/annotations` + query);
 	}
 
 	async getAnnotation(
@@ -94,7 +95,7 @@ export class PacaAPIAnnotationClient {
 		annotationId: string,
 	): Promise<PageAnnotation> {
 		return this.get(
-			`/api/v1/projects/${projectId}/annotations/${annotationId}`,
+			apiPath`/api/v1/projects/${projectId}/annotations/${annotationId}`,
 		);
 	}
 }

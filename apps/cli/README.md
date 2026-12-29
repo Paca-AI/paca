@@ -22,6 +22,9 @@ go build -o paca ./cmd/paca
 `paca mcp`, `paca doc pull|push|edit|grep` and the built-in coding CLIs also
 need Node.js 22 or later.
 
+The installer checks the archive against the release's signed `SHA256SUMS`; see
+[Verifying release downloads](../../docs/deployment/README.md#verifying-release-downloads).
+
 ## Sign in
 
 ```sh
@@ -59,7 +62,8 @@ paca api GET /users/me                # any endpoint, like `gh api`
 
 Where a command names something, type its name: a task number or `PACA-12`, a
 document path, a status, sprint, member, role or agent. An id always works.
-`edit` also answers to `update`.
+`edit` also answers to `update`. `none` clears a field in an edit, and lists the
+tasks without a sprint, assignee, type or epic: `paca task list --assignee none`.
 
 `paca --help` lists every command. `--json` prints the API's data. A command
 with a body also takes `--field key=value` and `--data @file`, so no API field
@@ -139,6 +143,26 @@ yourself, with the agent's own API key, as the Agents page shows.
 `paca-acp-bridge`, the program this replaces, is installed as a link to `paca`
 and takes the same arguments.
 
+### Use HTTPS
+
+The connection carries your credential (bridge ticket or token), your task
+prompts, and everything the agent sends back. The bridge therefore connects to
+`https://` / `wss://` servers, and accepts unencrypted `http://` / `ws://` only
+for this machine (`localhost`, `127.0.0.0/8`, `[::1]`). This also applies to
+redirects.
+
+If your instance is served over plain HTTP, for example on a home or office
+network, set up HTTPS. If you can't, and you accept that anyone who can watch
+that network can steal the credential and read or alter the conversations, pass
+`--allow-insecure` or set `PACA_ACP_ALLOW_INSECURE=1`:
+
+```sh
+PACA_ACP_TOKEN=<token> paca agent bridge \
+  --agent-id <agent-id> --server http://192.168.1.10 --allow-insecure
+```
+
+It applies to every agent in the process, including with `--config`.
+
 ### Keeping the bridge token private
 
 The bridge takes `PACA_ACP_TOKEN` out of the environment of every process it
@@ -196,9 +220,18 @@ bridge only adds Paca's server.
 ### How it works
 
 The bridge starts the coding CLI as a local process in the workspace and speaks
-ACP to it over standard input and output. There is nobody to answer permission
-prompts, so it asks for the session mode that skips them, and otherwise
-approves each request. Replies, reasoning and tool calls stream back to Paca
+ACP to it over standard input and output. By default it asks for the session
+mode that skips permission prompts, and otherwise approves each request. When
+the agent's auto-approve is off, it leaves the coding CLI in a mode that asks,
+shows each request in the conversation and waits for a person to answer it
+there. What your own configuration of the coding CLI already allows is still
+not asked. For this, Goose is started with `GOOSE_MODE=approve`, and Codex is
+switched from its default mode, which edits the workspace without asking, to
+`read-only`, in which it asks first. After the
+setting changes, the next turn starts the coding CLI anew; one that cannot
+load an earlier session starts without its history.
+
+Replies, reasoning and tool calls stream back to Paca
 over an authenticated WebSocket (`/agent-bridge/ws`), where they are stored
 like any other conversation. Stop in the web app sends the CLI a
 `session/cancel`. The bridge reconnects on its own.

@@ -15,10 +15,11 @@ import (
 )
 
 // gitAgentLookup tells the Git handler whether an agent id from a URL is one of
-// that URL's project's agents (global agents are not).
+// that URL's project's agents: its own, or a global agent invited into it.
 type gitAgentLookup struct {
 	repo interface {
 		FindAgentByID(ctx context.Context, id uuid.UUID) (*agentdom.Agent, error)
+		FindVisibleAgentInProject(ctx context.Context, projectID, agentID uuid.UUID) (*agentdom.Agent, error)
 		FindConversationByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentConversation, error)
 	}
 }
@@ -39,15 +40,12 @@ func (l gitAgentLookup) OwnsConversation(ctx context.Context, projectID, agentID
 }
 
 func (l gitAgentLookup) AgentInProject(ctx context.Context, projectID, agentID uuid.UUID) (string, bool, error) {
-	a, err := l.repo.FindAgentByID(ctx, agentID)
+	a, err := l.repo.FindVisibleAgentInProject(ctx, projectID, agentID)
 	if err != nil {
 		if errors.Is(err, agentdom.ErrAgentNotFound) {
 			return "", false, nil
 		}
 		return "", false, err
-	}
-	if a.AgentScope == agentdom.AgentScopeGlobal || a.ProjectID != projectID {
-		return "", false, nil
 	}
 	return a.Name, true, nil
 }

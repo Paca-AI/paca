@@ -115,6 +115,11 @@ func (s *Service) buildAutomationImports(ctx context.Context, projectID uuid.UUI
 			if err != nil {
 				return nil, nil, fmt.Errorf("apply automation %q node %q: %w", r.Spec.Name, n.Key, err)
 			}
+			if n.Type == string(automationdom.ActionCallAPI) {
+				if config, err = automationdom.MapCallAPISecrets(config, s.sealImported); err != nil {
+					return nil, nil, fmt.Errorf("apply automation %q node %q: %w", r.Spec.Name, n.Key, err)
+				}
+			}
 			nodeID := s.newID()
 			nodeIDs[n.Key] = nodeID
 			nodes = append(nodes, &automationdom.Node{
@@ -158,6 +163,14 @@ func (s *Service) buildAutomationImports(ctx context.Context, projectID uuid.UUI
 		applied = append(applied, AppliedAutomation{ID: automationID, Name: automation.Name})
 	}
 	return imports, applied, nil
+}
+
+// sealImported encrypts one call_api secret a bundle carries.
+func (s *Service) sealImported(_, value string) (string, error) {
+	if s.encryptor == nil {
+		return "", fmt.Errorf("%w: call_api header values and body need encryption, which is not configured", ErrNotReady)
+	}
+	return s.encryptor.Seal(value)
 }
 
 func applyNodeReferences(resourceKey string, node *bundledom.AutomationNode, refs []bundledom.Reference, agentMembers map[string]uuid.UUID) (json.RawMessage, error) {

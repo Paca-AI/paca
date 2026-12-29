@@ -29,17 +29,17 @@ export interface GetFailedRequestsResponse {
 	requests: FailedRequest[];
 }
 
-// Sent by the content script on every page load: unless this page turns out to
-// be an activated preview, the background worker has no reason to keep the
-// failed requests it buffered for the tab.
-export interface DiscardFailedRequestsRequest {
-	type: "PACA_DISCARD_FAILED_REQUESTS";
+// Sent by the content script once it knows whether this page is an activated
+// preview: the background worker keeps failed requests only for those.
+export interface SetCaptureRequest {
+	type: "PACA_SET_CAPTURE";
+	capture: boolean;
 }
 
 export type ExtensionRequest =
 	| CaptureScreenshotRequest
 	| GetFailedRequestsRequest
-	| DiscardFailedRequestsRequest;
+	| SetCaptureRequest;
 
 // Asked by the popup, of the tab's content script (chrome.tabs.sendMessage).
 export interface PageStatusRequest {
@@ -69,10 +69,11 @@ export async function getFailedRequests(): Promise<FailedRequest[]> {
 
 // Fire-and-forget from the content script's side — the background worker
 // attributes it to sender.tab.id, so there's nothing to await here.
-export function discardFailedRequests(): void {
+export function setCapture(capture: boolean): void {
 	chrome.runtime
 		.sendMessage({
-			type: "PACA_DISCARD_FAILED_REQUESTS",
-		} satisfies DiscardFailedRequestsRequest)
+			type: "PACA_SET_CAPTURE",
+			capture,
+		} satisfies SetCaptureRequest)
 		.catch(() => {});
 }

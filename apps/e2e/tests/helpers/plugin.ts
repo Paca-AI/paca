@@ -14,6 +14,31 @@ export interface PluginManifest {
 	[key: string]: unknown;
 }
 
+/** The privileged capabilities the manifest asks an administrator to approve. */
+function requestedCapabilities(manifest: PluginManifest): string[] {
+	const backend = (manifest.backend ?? {}) as {
+		allowedConfigKeys?: string[];
+		requestedSensitiveFields?: string[];
+		allowedOutboundDomains?: string[];
+	};
+	const permissions = (manifest.permissions ?? []) as string[];
+	return [
+		...(backend.allowedConfigKeys ?? []).filter((k) => k === "ENCRYPTION_KEY"),
+		...(backend.requestedSensitiveFields ?? []).map(
+			(f) => `sensitive_field:${f.toLowerCase()}`,
+		),
+		...(backend.allowedOutboundDomains ?? [])
+			.filter((d) => d.trim() === "*")
+			.map(() => "outbound:*"),
+		...(backend.allowedOutboundDomains ?? [])
+			.filter((d) => d.trim().startsWith("*."))
+			.map((d) => `outbound:${d.trim().toLowerCase()}`),
+		...permissions.filter(
+			(p) => p === "email.send" || p === "users.password_set_token.issue",
+		),
+	];
+}
+
 export async function installPlugin(
 	request: APIRequestContext,
 	manifest: PluginManifest,
@@ -31,7 +56,7 @@ export async function installPlugin(
 		manifest,
 		enabled: true,
 		// The specs stand in for the administrator who approves the plugin.
-		approved_config_keys: ["ENCRYPTION_KEY"],
+		approved_config_keys: requestedCapabilities(manifest),
 	};
 	const response = existing
 		? await request.patch(`${API_URL}/admin/plugins/${existing.id}`, { data })

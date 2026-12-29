@@ -21,6 +21,7 @@ import (
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/platform/messaging"
+	"github.com/Paca-AI/api/internal/platform/secret"
 	activitysvc "github.com/Paca-AI/api/internal/service/activity"
 )
 
@@ -44,6 +45,7 @@ type Service struct {
 	publisher      *messaging.Publisher
 	activity       activitysvc.Recorder
 	pluginResolver automationdom.PluginNodeResolver
+	encryptor      *secret.Encryptor
 }
 
 // New returns a Service backed by repo, taskRepo, and memberRepo.
@@ -308,13 +310,20 @@ func (s *Service) AddNode(ctx context.Context, projectID, automationID uuid.UUID
 		return nil, err
 	}
 
+	config := normalizeConfig(in.Config)
+	if isCallAPI(in.Kind, in.Type) {
+		if config, err = s.sealCallAPIConfig(config, nil); err != nil {
+			return nil, err
+		}
+	}
+
 	now := time.Now()
 	n := &automationdom.Node{
 		ID:           uuid.New(),
 		AutomationID: a.ID,
 		Kind:         in.Kind,
 		Type:         in.Type,
-		Config:       normalizeConfig(in.Config),
+		Config:       config,
 		PosX:         in.PosX,
 		PosY:         in.PosY,
 		CreatedAt:    now,
@@ -376,6 +385,11 @@ func (s *Service) UpdateNode(ctx context.Context, projectID, automationID, nodeI
 				return nil, err
 			}
 			if err := validateNoSelfParent(tentativeNodes, edges); err != nil {
+				return nil, err
+			}
+		}
+		if isCallAPI(n.Kind, n.Type) {
+			if newConfig, err = s.sealCallAPIConfig(newConfig, n.Config); err != nil {
 				return nil, err
 			}
 		}

@@ -170,6 +170,38 @@ export async function checkAccess(
 	return allowed as boolean[];
 }
 
+// fetchDocLocked reports whether a document is a locked managed copy
+// (source_locked), read with the token's account. Anything but a clear answer
+// throws, like checkAccess.
+export async function fetchDocLocked(
+	apiUrl: string,
+	token: string,
+	projectId: string,
+	docId: string,
+): Promise<boolean> {
+	const res = await fetch(
+		`${apiUrl}/api/v1/projects/${encodeURIComponent(projectId)}/docs/${encodeURIComponent(docId)}`,
+		{
+			headers: { Authorization: `Bearer ${token}` },
+			signal: AbortSignal.timeout(8_000),
+		},
+	);
+	if (!res.ok) {
+		throw new ApiRequestError(
+			`API document lookup failed: HTTP ${res.status}`,
+			res.status,
+		);
+	}
+	const envelope = (await res.json()) as ApiEnvelope<{
+		source_locked?: unknown;
+	}>;
+	const locked = envelope.data?.source_locked;
+	if (typeof locked !== "boolean") {
+		throw new ApiRequestError("API document lookup: malformed answer", 502);
+	}
+	return locked;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------

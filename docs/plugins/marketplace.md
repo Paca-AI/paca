@@ -57,19 +57,41 @@ Optional but recommended:
 - `display_name`
 - `avatar_url`
 - `repository_url`
-- `requested_config_keys`: the restricted config keys the plugin asks for (today only `ENCRYPTION_KEY`), so the marketplace can show them before installing
+- `requested_config_keys`: the privileged permissions the plugin asks for (the identifiers under [Permissions](#permissions)), so the marketplace can show them before installing
+- `artifacts.<name>_sha256`: the SHA-256 of each archive (see [Artifact checksums](#artifact-checksums))
 
 ## Permissions
 
-A plugin that lists `ENCRYPTION_KEY` in `backend.allowedConfigKeys` in its `plugin.json` is asking for the key that decrypts the secrets Paca stores. Asking is not enough: an administrator has to approve it.
+Some things a `plugin.json` can ask for need an administrator's approval. Asking is not enough.
 
-- Installing or upgrading without approval fails with `PLUGIN_PERMISSION_APPROVAL_REQUIRED` before any file is written. `error_details.config_keys` lists the keys.
-- To approve, send `"approved_config_keys": ["ENCRYPTION_KEY"]` with the install, upgrade or update request. The web app asks for confirmation and sends it.
+| Manifest asks for | Identifier to approve | What it allows |
+|---|---|---|
+| `ENCRYPTION_KEY` in `backend.allowedConfigKeys` | `ENCRYPTION_KEY` | Decrypting the secrets Paca stores |
+| each `backend.requestedSensitiveFields` entry | `sensitive_field:<entry, lowercase>` | Reading and writing that secret column |
+| `"*"` in `backend.allowedOutboundDomains` | `outbound:*` | Sending data to any public host |
+| each `"*.example.com"` entry of `backend.allowedOutboundDomains` | `outbound:*.example.com` (lowercase) | Sending data to any public host under `example.com` |
+| `email.send` in `permissions` | `email.send` | Sending mail through any server the plugin names |
+| `users.password_set_token.issue` in `permissions` | `users.password_set_token.issue` | Creating tokens that set a user's password |
+
+- Installing, upgrading or updating without approval fails with `PLUGIN_PERMISSION_APPROVAL_REQUIRED` before any file is written. `error_details.config_keys` lists the identifiers, separated by commas.
+- To approve, send them as `"approved_config_keys"` with the install, upgrade or update request. The web app asks for confirmation and sends it.
 - The approval is stored with the plugin. It carries over to later versions, is dropped when a version stops asking, and is deleted when the plugin is uninstalled.
-- An installed plugin that asks for a key it was not given is marked in the marketplace, where an administrator can approve it.
-- Operators can approve plugins in advance with `PLUGINS_ENCRYPTION_KEY_ALLOWLIST` (empty by default).
+- An installed plugin that asks for something it was not given is marked in the marketplace, where an administrator can approve it. Until then the host refuses that one capability; the rest of the plugin works.
+- On upgrading Paca, the `com.paca.*` plugins already installed keep what their manifest asks for. Other installed plugins wait for approval.
+- Operators can approve `ENCRYPTION_KEY` (only) for named plugins in advance with `PLUGINS_ENCRYPTION_KEY_ALLOWLIST` (empty by default).
 
 Whatever the catalog says, the downloaded `plugin.json` decides what needs approval.
+
+Hosts named in full in `allowedOutboundDomains` need no approval. Hosts a plugin [asks for after it is installed](backend-plugin-system.md#hosts-added-after-installation) are approved one by one.
+
+## Artifact checksums
+
+A catalog entry may give a digest for each archive: `backend_tar_gz_sha256`, `frontend_tar_gz_sha256`, `migrations_tar_gz_sha256`, `manifest_tar_gz_sha256`, `mcp_tar_gz_sha256` and `skills_tar_gz_sha256`, as 64 hexadecimal characters.
+
+- Every archive is downloaded and checked before any installed file is changed. A mismatch fails the install or upgrade.
+- An entry that gives any digest must give one for every archive it lists.
+- An entry with no digests still installs, without this check.
+- A digest protects against an archive being replaced where it is hosted. It does not protect against someone who can also change the catalog.
 
 ## Install Flow
 

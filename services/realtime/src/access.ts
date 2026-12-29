@@ -18,6 +18,7 @@ import {
 	type AccessQuery,
 	ApiRequestError,
 	checkAccess,
+	fetchDocLocked,
 } from "./api-client.ts";
 
 const DEFAULT_TTL_MS = 30_000;
@@ -31,6 +32,8 @@ export interface Viewer {
 	// Set for a socket held by another replica: its token stays there (rawToken
 	// is empty here) and that replica asks the API (see collab-cluster.ts).
 	check?: (projectId: string, queries: AccessQuery[]) => Promise<boolean[]>;
+	// The same for a document's source lock.
+	locked?: (projectId: string, docId: string) => Promise<boolean>;
 	// Projects this socket receives through the sync protocol (see sync.ts).
 	// For those, a logged event reaches the socket as a "sync:changes" batch,
 	// not as a legacy "event".
@@ -57,6 +60,7 @@ interface Batch {
 export interface AccessDeciderOptions {
 	ttlMs?: number;
 	check?: typeof checkAccess;
+	docLocked?: typeof fetchDocLocked;
 }
 
 export class AccessDecider {
@@ -64,20 +68,31 @@ export class AccessDecider {
 	private readonly batches = new Map<string, Batch>();
 	private readonly ttlMs: number;
 	private readonly check: typeof checkAccess;
+	private readonly docLocked: typeof fetchDocLocked;
+	// Document id -> until when it is known to be unlocked. Only that answer
+	// is kept: it is a property of the document, so it serves every viewer,
+	// while a locked one is asked again so an unlock takes effect at once.
+	private readonly unlocked = new Map<string, number>();
+	// Bumped by forgetLock, so an answer asked before it is not cached.
+	private lockGeneration = 0;
+	// Tells apart the viewers whose token is held by another replica.
+	private readonly remoteViewers = new WeakMap<Viewer, number>();
+	private remoteViewerCount = 0;
 
 	constructor(
 		private readonly apiUrl: string,
-		{ ttlMs, check }: AccessDeciderOptions = {},
+		{ ttlMs, check, docLocked }: AccessDeciderOptions = {},
 	) {
 		this.ttlMs = ttlMs ?? DEFAULT_TTL_MS;
 		this.check = check ?? checkAccess;
+		this.docLocked = docLocked ?? fetchDocLocked;
 	}
 
 	// can resolves true only on a positive answer from the API. A failure is
 	// not cached, so the next event retries; it rejects so the caller can log
 	// it and fail closed.
 	can(viewer: Viewer, projectId: string, query: AccessQuery): Promise<boolean> {
-		const key = `${viewer.userId}\u0000${query.action}\u0000${query.resource}`;
+		const key = `${this.credential(viewer)}\u0000${query.action}\u0000${query.resource}`;
 		const now = Date.now();
 		const hit = this.cache.get(key);
 		if (hit && hit.expires > now) return hit.allowed;
@@ -108,6 +123,45 @@ export class AccessDecider {
 		return this.check(this.apiUrl, viewer.rawToken, projectId, queries);
 	}
 
+	// locked resolves true when the document is a locked managed copy, which
+	// refuses content edits. A failure rejects, like can.
+	async locked(
+		viewer: Viewer,
+		projectId: string,
+		docId: string,
+	): Promise<boolean> {
+		if ((this.unlocked.get(docId) ?? 0) > Date.now()) return false;
+		const generation = this.lockGeneration;
+		const locked = viewer.locked
+			? await viewer.locked(projectId, docId)
+			: await this.askLocked(viewer, projectId, docId);
+		if (!locked && generation === this.lockGeneration) {
+			const now = Date.now();
+			if (this.unlocked.size >= SWEEP_THRESHOLD) {
+				for (const [id, until] of this.unlocked) {
+					if (until <= now) this.unlocked.delete(id);
+				}
+			}
+			this.unlocked.set(docId, now + this.ttlMs);
+		}
+		return locked;
+	}
+
+	// askLocked is locked past the cache, like ask.
+	askLocked(
+		viewer: Viewer,
+		projectId: string,
+		docId: string,
+	): Promise<boolean> {
+		return this.docLocked(this.apiUrl, viewer.rawToken, projectId, docId);
+	}
+
+	// forgetLock drops what is known about a document's lock: it changed.
+	forgetLock(docId: string): void {
+		this.lockGeneration++;
+		this.unlocked.delete(docId);
+	}
+
 	// flush forgets every cached answer. Called when the API announces that a
 	// role or an attachment changed: the next event is checked afresh. A check
 	// already in flight still answers its own waiters, but is no longer cached.
@@ -115,8 +169,22 @@ export class AccessDecider {
 		this.cache.clear();
 	}
 
+	// credential is what an answer is cached and batched under: the account
+	// and the token the API was asked with. Sharing across an account's tokens
+	// would let a signed-out one ride on a live one's answer and never be
+	// found out.
+	private credential(viewer: Viewer): string {
+		if (!viewer.check) return `${viewer.userId}\u0000${viewer.rawToken}`;
+		let n = this.remoteViewers.get(viewer);
+		if (n === undefined) {
+			n = ++this.remoteViewerCount;
+			this.remoteViewers.set(viewer, n);
+		}
+		return `${viewer.userId}\u0000\u0000${n}`;
+	}
+
 	private enqueue(viewer: Viewer, projectId: string, waiter: Waiter): void {
-		const key = `${viewer.userId}\u0000${projectId}`;
+		const key = `${this.credential(viewer)}\u0000${projectId}`;
 		let batch = this.batches.get(key);
 		if (!batch) {
 			batch = { viewer, projectId, waiters: [] };

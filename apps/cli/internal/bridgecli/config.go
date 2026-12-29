@@ -19,8 +19,9 @@ type agentTarget struct {
 }
 
 type bridgeConfig struct {
-	server string
-	agents []agentTarget
+	server        string
+	agents        []agentTarget
+	allowInsecure bool
 }
 
 type configFile struct {

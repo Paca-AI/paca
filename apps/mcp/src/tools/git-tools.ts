@@ -1,5 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { PacaAPIClient } from "../api/index.js";
+import { seg } from "../utils/api-path.js";
 
 /**
  * Day-to-day Git work through core: read a pull/merge request, its diff,
@@ -417,10 +418,6 @@ function str(args: Record<string, any>, key: string): string {
 function opt(args: Record<string, any>, key: string): string | undefined {
 	const v = args[key];
 	return v === undefined || v === null || v === "" ? undefined : String(v);
-}
-
-function seg(v: string): string {
-	return encodeURIComponent(v);
 }
 
 /** Decodes a file result's base64 content into text, or says it is binary. */

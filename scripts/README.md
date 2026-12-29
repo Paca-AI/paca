@@ -51,7 +51,7 @@ export API_KEY=your-api-key-here
 - `--paca-dir DIR`: Path to Paca project directory (default: auto-detected)
 - `--api-url URL`: API base URL (default: http://localhost)
 - `--api-key KEY`: API key for authentication (required)
-- `--approve-encryption-key`: Let the plugin read `ENCRYPTION_KEY`, which decrypts stored secrets. Without it you are asked when the plugin needs it
+- `--approve-permissions` (or the older `--approve-encryption-key`): Approve every privileged permission the plugin asks for (see [Permissions](../docs/plugins/marketplace.md#permissions)). Without it you are asked when the plugin needs any
 - `--skip-build`: Skip building (only install via API)
 - `--skip-install`: Skip API installation (only build)
 - `--go-toolchain TOOL`: `tinygo` (default) or `go` — use `go` only if your plugin hits a TinyGo stdlib limitation
@@ -116,7 +116,7 @@ source ~/.bashrc
 
 ## What the Script Does
 
-1. **Validates the plugin directory** - Checks for `plugin.json`; `backend/`, `frontend/`, `mcp/` and `skills/` are each optional (e.g. a skills-only plugin needs just `plugin.json` and `skills/`)
+1. **Validates the plugin directory** - Checks for `plugin.json`; `backend/`, `frontend/`, `mcp/` and `skills/` are each optional (e.g. a skills-only plugin needs just `plugin.json` and `skills/`). The plugin ID must be dot-separated segments of letters, digits, `_` and `-`, and nothing that is copied may be a symbolic link
 2. **Extracts plugin metadata** - Reads plugin ID and version from `plugin.json`
 3. **Builds backend WASM** - Compiles Go backend to WASM using TinyGo (`tinygo build -target=wasip1 -buildmode=c-shared`) — requires TinyGo to be installed
 4. **Populates backend store** - Copies WASM binary, migrations, and manifest to `plugins/local/backend/<plugin-id>/`
@@ -188,7 +188,7 @@ Do you want to update the existing plugin? (y/N)
 
 - Ensure Paca services are running: `docker compose -f deploy/docker-compose.dev.yml up -d`
 - Verify the API URL is correct: `curl http://localhost/api/v1/health`
-- Check API key is valid and not revoked: see [API Key Guide](./API_KEY_GUIDE.md)
+- Check API key is valid and not revoked: see [Getting an API Key](#getting-an-api-key)
 
 ### Permissions
 
@@ -200,8 +200,19 @@ The script needs write permissions to the `plugins/local/` directory and its sub
 - **Bun** (for building frontend)
 - **jq** (for JSON parsing, used when checking existing plugins)
 - **curl** (for API calls)
-- **Paca API key** (required - see [API Key Guide](./API_KEY_GUIDE.md))
+- **Paca API key** (required - see [Getting an API Key](#getting-an-api-key))
 - Paca API services running and accessible
+
+## Getting an API Key
+
+1. Log in to Paca, click your avatar and choose **Account**.
+2. Open **API keys** (`/account/api-keys`) and click **New key**.
+3. Enter a name and, if you like, an expiration date, then click **Create key**.
+4. Copy the key right away. It is shown only once.
+
+Installing and removing plugins needs the `plugins:write` permission, so create the key with an account that has it. See [IAM authorization](../docs/guides/iam-authorization.md).
+
+Pass the key with `--api-key` or in the `API_KEY` environment variable. If a key leaks or is no longer needed, revoke it on the same page.
 
 ## Integration with Development Workflow
 
@@ -221,7 +232,7 @@ paca-remove com.paca.example
 
 ## Removing Plugins
 
-For detailed information about removing plugins, see [Plugin Removal Guide](./REMOVE_PLUGIN_GUIDE.md).
+Run `./scripts/remove-plugin.sh --help` for all options.
 
 ### Quick Examples
 
@@ -253,8 +264,6 @@ export API_KEY=your-api-key
 - Database tables created by plugin migrations
 - Data stored by the plugin
 - Plugin configuration (reused on reinstall)
-
-See [Plugin Removal Guide](./REMOVE_PLUGIN_GUIDE.md) for complete documentation.
 
 Then use:
 

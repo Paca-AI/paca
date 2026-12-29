@@ -130,3 +130,40 @@ func TestClaudeCodeDefaultUsesCurrentAdapter(t *testing.T) {
 		t.Fatalf("command = %v, want %v", cmd, want)
 	}
 }
+
+func TestAskSettings(t *testing.T) {
+	for name, want := range map[string]struct{ mode, env string }{
+		"claude-code": {mode: "default"},
+		"codex":       {mode: "read-only"},
+		"goose":       {env: "GOOSE_MODE=approve"},
+		"custom":      {},
+	} {
+		env := ""
+		if entries := AskEnv(name); len(entries) > 0 {
+			env = entries[0]
+		}
+		if AskMode(name) != want.mode || env != want.env {
+			t.Errorf("%s: mode %q, env %q; want %+v", name, AskMode(name), env, want)
+		}
+	}
+}
+
+func TestActsUnasked(t *testing.T) {
+	for _, tc := range []struct {
+		provider, mode string
+		want           bool
+	}{
+		{"codex", "agent-full-access", true},
+		{"codex", "agent", true}, // its default edits the workspace unasked
+		{"codex", "read-only", false},
+		{"claude-code", "bypassPermissions", true},
+		{"claude-code", "default", false},
+		{"claude-code", "acceptEdits", false}, // the user's own choice
+		{"gemini-cli", "default", false},
+		{"custom", "", false},
+	} {
+		if got := ActsUnasked(tc.provider, tc.mode); got != tc.want {
+			t.Errorf("ActsUnasked(%q, %q) = %v, want %v", tc.provider, tc.mode, got, tc.want)
+		}
+	}
+}

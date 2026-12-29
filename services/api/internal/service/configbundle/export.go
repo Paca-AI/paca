@@ -18,10 +18,6 @@ import (
 type ExportOptions struct {
 	AgentIDs      []uuid.UUID
 	AutomationIDs []uuid.UUID
-	// SkipAutomations is set by the HTTP layer when the caller lacks
-	// workflows:read: the bundle then contains Agents only and dependent
-	// Automations are not included.
-	SkipAutomations bool
 }
 
 // ErrAgentMemberUnresolved marks an Automation action that still targets a
@@ -44,9 +40,6 @@ func (s *Service) ExportBundle(ctx context.Context, projectID uuid.UUID, opts Ex
 	if len(agentIDs) == 0 && len(automationIDs) == 0 {
 		return nil, fmt.Errorf("export: select at least one agent or automation")
 	}
-	if opts.SkipAutomations && len(automationIDs) > 0 {
-		return nil, fmt.Errorf("export: automation export is not allowed for this caller")
-	}
 	if len(agentIDs) > bundledom.MaxResources || len(automationIDs) > bundledom.MaxResources {
 		return nil, fmt.Errorf("export: over the limit of %d resources", bundledom.MaxResources)
 	}
@@ -62,7 +55,7 @@ func (s *Service) ExportBundle(ctx context.Context, projectID uuid.UUID, opts Ex
 	}
 	agentOrder := append([]uuid.UUID{}, agentIDs...)
 
-	graphs, err := s.collectExportGraphs(ctx, projectID, automationIDs, agents, !opts.SkipAutomations)
+	graphs, err := s.collectExportGraphs(ctx, projectID, automationIDs, agents)
 	if err != nil {
 		return nil, err
 	}

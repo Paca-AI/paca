@@ -18,6 +18,7 @@ import (
 )
 
 type configBundleAuthorizer interface {
+	ListScoper
 	Authorize(ctx context.Context, p iam.Principal, action, resource string, opts ...iam.AuthzOption) (iam.Result, error)
 }
 
@@ -33,9 +34,10 @@ func NewConfigBundleHandler(svc *configbundlesvc.Service) *ConfigBundleHandler {
 	return &ConfigBundleHandler{svc: svc}
 }
 
-// WithAuthorizer lets the handler require workflow permissions only when a
-// request or bundle actually uses Automations, so agent-only bundles keep
-// working for roles without workflow permissions.
+// WithAuthorizer lets the handler limit an export to what the caller may read,
+// and require workflow write only when an applied bundle contains an
+// Automation, so agent-only bundles keep working for roles without workflow
+// permissions.
 func (h *ConfigBundleHandler) WithAuthorizer(a configBundleAuthorizer) *ConfigBundleHandler {
 	h.authz = a
 	return h
@@ -68,28 +70,23 @@ func (h *ConfigBundleHandler) ExportAgents(w http.ResponseWriter, r *http.Reques
 		presenter.Error(w, r, err)
 		return
 	}
-	opts := configbundlesvc.ExportOptions{
+	if h.authz == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
+		return
+	}
+	// The route gate authorizes what the request names. What travels along
+	// with it (dependent automations, the agents those target) is limited to
+	// what the caller may read by these scopes, inside the queries.
+	ctx, err := scopedContexts(r, h.authz, projectID,
+		scopedRead{iam.ActionWorkflowsRead, "workflow"},
+		scopedRead{iam.ActionAgentsRead, "agent"})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	b, err := h.svc.ExportBundle(ctx, projectID, configbundlesvc.ExportOptions{
 		AgentIDs: req.AgentIDs, AutomationIDs: req.AutomationIDs,
-	}
-	if len(req.AutomationIDs) > 0 {
-		allowed, err := h.allowed(r, projectID, iam.ActionWorkflowsRead)
-		if err != nil {
-			presenter.Error(w, r, err)
-			return
-		}
-		if !allowed {
-			presenter.Error(w, r, apierr.New(apierr.CodeForbidden, "insufficient permissions"))
-			return
-		}
-	} else if len(req.AgentIDs) > 0 {
-		allowed, err := h.allowed(r, projectID, iam.ActionWorkflowsRead)
-		if err != nil {
-			presenter.Error(w, r, err)
-			return
-		}
-		opts.SkipAutomations = !allowed
-	}
-	b, err := h.svc.ExportBundle(r.Context(), projectID, opts)
+	})
 	if err != nil {
 		presenter.Error(w, r, bundleError(err))
 		return

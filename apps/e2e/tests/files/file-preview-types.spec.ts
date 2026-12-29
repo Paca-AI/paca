@@ -134,6 +134,27 @@ test.describe("File preview types", () => {
 		});
 	}
 
+	// The HEIC decoder builds functions at runtime in a worker, which the
+	// gateway's Content-Security-Policy has to allow.
+	test("a HEIC photo is shown as a picture", async ({ page }) => {
+		const dialog = await preview(
+			page,
+			path.join(FIXTURES, "photo.heic") as unknown as ReturnType<typeof text>,
+			"photo.heic",
+		);
+		await expect
+			.poll(
+				() =>
+					dialog
+						.locator("img")
+						.first()
+						.evaluate((img: HTMLImageElement) => img.naturalWidth)
+						.catch(() => 0),
+				{ timeout: 30_000 },
+			)
+			.toBe(64);
+	});
+
 	test("a DXF drawing is shown as a picture", async ({ page }) => {
 		const dialog = await preview(page, text("plan.dxf", DXF), "plan.dxf");
 		await expect(dialog.locator("img").first()).toBeVisible({

@@ -493,6 +493,12 @@ func (m *Manager) deleteJob(ctx context.Context, name string) error {
 // Kubernetes has no built-in equivalent of for a Deployment's Pods) —
 // this function itself has no opinion on which label a caller selects by.
 func (m *Manager) waitForPodIP(ctx context.Context, selector string) (podName, podIP string, err error) {
+	return m.waitForPodIPWhen(ctx, selector, func(context.Context) bool { return true })
+}
+
+// waitForPodIPWhen is waitForPodIP, but ignores every Pod until settled reports
+// true. Both waits share the one timeout.
+func (m *Manager) waitForPodIPWhen(ctx context.Context, selector string, settled func(context.Context) bool) (podName, podIP string, err error) {
 	timeout := m.podReadyTimeout
 	if timeout == 0 {
 		timeout = defaultPodReadyTimeout
@@ -501,6 +507,13 @@ func (m *Manager) waitForPodIP(ctx context.Context, selector string) (podName, p
 	waitCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	for waitCtx.Err() == nil {
+		if !settled(waitCtx) {
+			select {
+			case <-waitCtx.Done():
+			case <-time.After(podReadyPollEvery):
+			}
+			continue
+		}
 		pods, listErr := m.clientset.CoreV1().Pods(m.namespace).List(waitCtx, metav1.ListOptions{LabelSelector: selector})
 		if listErr == nil {
 			for _, pod := range pods.Items {
@@ -567,9 +580,9 @@ func (m *Manager) CopyToContainer(ctx context.Context, containerID, destPath str
 	if err != nil {
 		return err
 	}
-	var stderr bytes.Buffer
+	stderr := sandbox.NewOutputBuffer(maxExecStderrBytes, nil)
 	cmd := []string{"tar", "-xf", "-", "-C", destPath}
-	if err := m.streamExec(ctx, podName, containerName, cmd, tarContent, io.Discard, &stderr); err != nil {
+	if err := m.streamExec(ctx, podName, containerName, cmd, tarContent, io.Discard, stderr); err != nil {
 		return fmt.Errorf("sandbox/k8s: copy to pod %s: %w (stderr: %s)", podName, err, stderr.String())
 	}
 	return nil
@@ -586,16 +599,20 @@ func (m *Manager) Exec(ctx context.Context, containerID string, cmd []string) (o
 	if err != nil {
 		return "", 0, err
 	}
-	var buf bytes.Buffer
-	execErr := m.streamExec(ctx, podName, containerName, cmd, nil, &buf, &buf)
+	output, execErr := sandbox.CollectOutput(ctx, sandbox.MaxExecOutputBytes, func(ctx context.Context, out io.Writer) error {
+		return m.streamExec(ctx, podName, containerName, cmd, nil, out, out)
+	})
 	if execErr == nil {
-		return buf.String(), 0, nil
+		return output, 0, nil
 	}
 	if code, ok := exitCodeFromExecErr(execErr); ok {
-		return buf.String(), code, nil
+		return output, code, nil
 	}
-	return buf.String(), 0, fmt.Errorf("sandbox/k8s: exec in pod %s: %w", podName, execErr)
+	return output, 0, fmt.Errorf("sandbox/k8s: exec in pod %s: %w", podName, execErr)
 }
+
+// maxExecStderrBytes caps the stderr kept for an error message.
+const maxExecStderrBytes = 64 << 10
 
 // exitCodeFromExecErr extracts a nonzero-exit process's exit code from the
 // error remotecommand.Executor.StreamWithContext returns for it — pulled

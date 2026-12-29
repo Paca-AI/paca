@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -340,7 +339,9 @@ func newTestService(t *testing.T, users *fakeUsers) (*Service, *fakeRepo, *fakeS
 	repo := newFakeRepo()
 	sessions := &fakeSessions{}
 	svc := New(repo, &fakeStates{m: map[string]*ssodom.AuthAttempt{}}, users, fakeCreator{users}, sessions,
-		slog.New(slog.NewTextHandler(io.Discard, nil)))
+		slog.New(slog.NewTextHandler(io.Discard, nil))).WithEncryptor(testEncryptor()).
+		// The stand-in identity providers listen on loopback.
+		WithPrivateHosts(privateHosts("127.0.0.1"))
 	return svc, repo, sessions
 }
 
@@ -569,7 +570,7 @@ func TestUpdateProvider_NilSecretKeepsStored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := repo.providers[p.ID]; got.ClientSecret != "shh" || got.DisplayName != "Renamed" {
+	if got := repo.providers[p.ID]; opened(t, got.ClientSecret) != "shh" || got.DisplayName != "Renamed" {
 		t.Fatalf("stored = %+v", got)
 	}
 }
@@ -842,24 +843,6 @@ func TestFlexBool(t *testing.T) {
 	}
 }
 
-func TestBlockedProviderIP(t *testing.T) {
-	for addr, want := range map[string]bool{
-		"169.254.169.254":        true,
-		"fe80::1":                true,
-		"0.0.0.0":                true,
-		"224.0.0.1":              true,
-		"127.0.0.1":              false,
-		"10.1.2.3":               false,
-		"93.184.216.34":          false,
-		"fe80::1%eth0":           true,
-		"::ffff:169.254.169.254": true,
-	} {
-		if got := blockedProviderIP(netip.MustParseAddr(addr)); got != want {
-			t.Errorf("blockedProviderIP(%s) = %v, want %v", addr, got, want)
-		}
-	}
-}
-
 func TestCreateProvider_DisplayNameLimitCountsCharacters(t *testing.T) {
 	svc, _, _ := newTestService(t, newFakeUsers())
 	in := ssodom.ProviderInput{Slug: "corp", IssuerURL: "https://idp.example", ClientID: "c"}
@@ -878,5 +861,23 @@ func TestCreateProvider_DisplayNameLimitCountsCharacters(t *testing.T) {
 	in.DisplayName = strings.Repeat("界", 101)
 	if _, err := svc.CreateProvider(context.Background(), in); !errors.Is(err, ssodom.ErrInvalidProvider) {
 		t.Fatalf("101-character display name: err = %v, want ErrInvalidProvider", err)
+	}
+}
+
+// An install without ENCRYPTION_KEY can still edit a provider whose secret an
+// earlier version stored in plaintext.
+func TestUpdateProvider_KeptSecretNeedsNoEncryptor(t *testing.T) {
+	svc, repo, _ := newTestService(t, newFakeUsers())
+	p := createCorp(t, svc, "https://idp.example", func(in *ssodom.ProviderInput) { in.Enabled = false })
+	repo.providers[p.ID].ClientSecret = "legacy"
+	svc.WithEncryptor(nil)
+
+	if _, err := svc.UpdateProvider(context.Background(), p.ID, ssodom.ProviderInput{
+		Slug: "corp", DisplayName: "Renamed", IssuerURL: "https://idp.example", ClientID: "paca-client",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := repo.providers[p.ID]; got.ClientSecret != "legacy" || got.DisplayName != "Renamed" {
+		t.Fatalf("stored = %+v", got)
 	}
 }

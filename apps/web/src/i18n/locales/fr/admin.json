@@ -404,14 +404,11 @@
 	},
 	"plugins": {
 		"title": "Paramètres des plugins",
-		"description": "Gérez l'ordre et la visibilité des panneaux de plugins à l'échelle du système pour tous les utilisateurs.",
+		"description": "Installez des plugins et gérez ce qu'ils peuvent faire.",
 		"tabs": {
 			"marketplace": "Marketplace",
-			"layout": "Disposition des points d'extension"
-		},
-		"marketplace": {
-			"title": "Marketplace",
-			"description": "Installez ou désinstallez des plugins depuis le catalogue public paca-plugins."
+			"layout": "Disposition des points d'extension",
+			"installed": "Installés"
 		},
 		"layout": {
 			"title": "Disposition des points d'extension",

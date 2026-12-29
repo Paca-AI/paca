@@ -7,6 +7,7 @@ import type {
 	TaskLink,
 	UpdateCommentInput,
 } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import {
 	formatApiRequestError,
 	linkTeamMentions,
@@ -104,7 +105,7 @@ export class PacaAPITaskExtendedClient {
 		return toPage<TaskActivity>(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/tasks/${taskId}/activities`,
+					apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/activities`,
 					opts,
 				),
 			),
@@ -127,7 +128,7 @@ export class PacaAPITaskExtendedClient {
 			for (let i = 0; i < 10; i++) {
 				const page = toPage<MentionableMember>(
 					await this.get(
-						withPaging(`/api/v1/projects/${projectId}/members`, {
+						withPaging(apiPath`/api/v1/projects/${projectId}/members`, {
 							cursor,
 							pageSize: 100,
 						}),
@@ -157,7 +158,7 @@ export class PacaAPITaskExtendedClient {
 		};
 
 		return this.post(
-			`/api/v1/projects/${projectId}/tasks/${taskId}/activities/comments`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/activities/comments`,
 			body,
 		);
 	}
@@ -177,7 +178,7 @@ export class PacaAPITaskExtendedClient {
 		};
 
 		return this.patch(
-			`/api/v1/projects/${projectId}/tasks/${taskId}/activities/comments/${commentId}`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/activities/comments/${commentId}`,
 			body,
 		);
 	}
@@ -188,7 +189,7 @@ export class PacaAPITaskExtendedClient {
 		commentId: string,
 	): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/tasks/${taskId}/activities/comments/${commentId}`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/activities/comments/${commentId}`,
 		);
 	}
 
@@ -200,7 +201,8 @@ export class PacaAPITaskExtendedClient {
 		return toPage(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/tasks?parent_task_id=${parentTaskId}`,
+					apiPath`/api/v1/projects/${projectId}/tasks` +
+						`?parent_task_id=${encodeURIComponent(parentTaskId)}`,
 					opts,
 				),
 			),
@@ -209,7 +211,7 @@ export class PacaAPITaskExtendedClient {
 
 	async listTaskStatuses(projectId: string): Promise<any[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/task-statuses`,
+			apiPath`/api/v1/projects/${projectId}/task-statuses`,
 		);
 		if (Array.isArray(response)) {
 			return response;
@@ -218,7 +220,9 @@ export class PacaAPITaskExtendedClient {
 	}
 
 	async listTaskTypes(projectId: string): Promise<any[]> {
-		const response = await this.get(`/api/v1/projects/${projectId}/task-types`);
+		const response = await this.get(
+			apiPath`/api/v1/projects/${projectId}/task-types`,
+		);
 		if (Array.isArray(response)) {
 			return response;
 		}
@@ -236,7 +240,7 @@ export class PacaAPITaskExtendedClient {
 		return toPage(
 			await this.get(
 				withPaging(
-					`/api/v1/projects/${projectId}/members${qs ? `?${qs}` : ""}`,
+					apiPath`/api/v1/projects/${projectId}/members` + (qs ? `?${qs}` : ""),
 					opts,
 				),
 			),
@@ -252,7 +256,10 @@ export class PacaAPITaskExtendedClient {
 	): Promise<Page<TaskLink>> {
 		return toPage<TaskLink>(
 			await this.get(
-				withPaging(`/api/v1/projects/${projectId}/tasks/${taskId}/links`, opts),
+				withPaging(
+					apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/links`,
+					opts,
+				),
 			),
 		);
 	}
@@ -263,7 +270,7 @@ export class PacaAPITaskExtendedClient {
 		input: CreateTaskLinkInput,
 	): Promise<TaskLink> {
 		return this.post(
-			`/api/v1/projects/${projectId}/tasks/${taskId}/links`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/links`,
 			input,
 		);
 	}
@@ -274,7 +281,7 @@ export class PacaAPITaskExtendedClient {
 		linkId: string,
 	): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/tasks/${taskId}/links/${linkId}`,
+			apiPath`/api/v1/projects/${projectId}/tasks/${taskId}/links/${linkId}`,
 		);
 	}
 }

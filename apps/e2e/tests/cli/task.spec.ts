@@ -151,6 +151,15 @@ test.describe("Tasks from the terminal", () => {
 		expect(fs.readFileSync(path.join(cli.home, "copy.csv"))).toEqual(bytes);
 		await cli.ok("task", "attachment", "delete", "1", attached.ID, "--yes");
 		expect(await cli.items("task", "attachment", "list", "1")).toEqual([]);
+
+		// A list longer than a page says so, and --all reads the rest.
+		for (const name of ["one.csv", "two.csv"]) {
+			fs.writeFileSync(path.join(cli.home, name), bytes);
+			await cli.ok("task", "attach", "1", name);
+		}
+		const paged = ["task", "attachment", "list", "1", "--limit", "1"];
+		expect((await cli.ok(...paged)).stderr).toContain("More: --cursor ");
+		expect(await cli.table(...paged, "--all")).toHaveLength(2);
 	});
 
 	test("are grouped as a board shows them, and can be written by an agent", async ({

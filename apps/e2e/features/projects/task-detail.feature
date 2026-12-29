@@ -415,6 +415,47 @@ Feature: Task detail
       And the user clicks the delete button for attachment "old-file.docx"
       Then "old-file.docx" should be removed from the attachments section
 
+    Scenario: Uploading and deleting an attachment are listed in the activity log
+      When the user opens the task detail for "E2E_ATTACH_TASK"
+      And the user chooses "All activity" in the activity pane
+      And the user uploads a file named "mockup.png" through the attachments section
+      Then the activity log should show "added attachment: mockup.png"
+      When the user clicks the delete button for attachment "mockup.png"
+      Then the activity log should show "removed attachment: mockup.png"
+
+    Scenario: A file attached elsewhere appears on the open task without a reload
+      Given the user has opened the task detail for "E2E_ATTACH_TASK"
+      When another client attaches a file named "from-elsewhere.txt" to "E2E_ATTACH_TASK"
+      Then the attachments section should list "from-elsewhere.txt" without a page reload
+
+    Scenario: Restoring a deleted attachment from the Files trash puts it back on the task
+      Given the task "E2E_ATTACH_TASK" has an attachment named "plan.txt"
+      And the user has deleted the attachment "plan.txt" from the task
+      When the user restores "plan.txt" from the project's Files trash
+      And the user opens the task detail for "E2E_ATTACH_TASK"
+      Then the attachments section should list "plan.txt"
+
+    Scenario: Deleting a task file in the Files area is listed in the activity log
+      Given the task "E2E_ATTACH_TASK" has an attachment named "report.txt"
+      And the user has opened the task detail for "E2E_ATTACH_TASK" with "All activity" shown
+      When "report.txt" is deleted from the project's Files
+      Then the activity log should show "removed attachment: report.txt"
+      And the attachments section should no longer list "report.txt"
+
+    Scenario: Restoring a deleted attachment from the Files trash is listed in the activity log
+      Given the attachment "plan.txt" was deleted from the task "E2E_ATTACH_TASK"
+      And the user has opened the task detail for "E2E_ATTACH_TASK" with "All activity" shown
+      When "plan.txt" is restored from the project's Files trash
+      Then the activity log should show a second "added attachment: plan.txt"
+      And the attachments section should list "plan.txt"
+
+    Scenario: A task keeps one attachments folder when the project's task ID prefix changes
+      Given the task "E2E_ATTACH_TASK" has an attachment named "before.txt"
+      And the project's task ID prefix is changed
+      When the user uploads "after.txt" to the task
+      Then "Task attachments" in the project's Files should hold one folder for the task, named after its new key
+      And that folder should contain "before.txt" and "after.txt"
+
     Scenario: A user without write permission cannot delete attachments
       Given the task "E2E_ATTACH_TASK" has an attachment named "protected-file.pdf"
       And the user does not have the "Edit Tasks" project permission in "E2E_ATTACH_PROJECT"

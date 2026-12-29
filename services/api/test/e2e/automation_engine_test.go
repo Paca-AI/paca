@@ -32,6 +32,7 @@ func startAutomationConsumer(t *testing.T, env *e2eEnv) *worker.AutomationConsum
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ac := worker.NewAutomationConsumer(env.redisClient, env.automationRepo, env.taskRepo, env.taskSvc, env.activitySvc, nil, log).
+		WithEncryptor(e2eEncryptor(t)).
 		// The production default is an SSRF-safe client that rejects private
 		// IPs — call_api e2e tests need to reach a local httptest.Server
 		// (127.0.0.1), which that client would otherwise reject. Safe here
@@ -50,7 +51,7 @@ func startAutomationConsumer(t *testing.T, env *e2eEnv) *worker.AutomationConsum
 		// Same wiring as bootstrap/app.go — lets jev_condition nodes build a
 		// per-project Jev client (a project without a key routes to else).
 		// Its Jev calls use WithJevHTTPClient's plain transport above.
-		WithJevProjectService(env.projectSvc, nil).
+		WithJevProjectService(env.projectSvc, e2eEncryptor(t)).
 		// Every test shares one physical Redis instance and stream (see
 		// TestMain), but each gets its own Postgres database — without a
 		// consumer group of its own, parallel tests (t.Parallel()) would

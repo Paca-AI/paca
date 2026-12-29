@@ -1,15 +1,20 @@
 package e2e_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/Paca-AI/api/internal/events"
 )
 
 // ---------------------------------------------------------------------------
@@ -56,6 +61,25 @@ func createTaskForAttachmentsViaAPI(t *testing.T, env *e2eEnv, client *http.Clie
 
 func attachmentPath(base, projectID, taskID, suffix string) string {
 	return fmt.Sprintf("%s/api/v1/projects/%s/tasks/%s/attachments%s", base, projectID, taskID, suffix)
+}
+
+// attachFileViaAPI uploads a small file to a task the way the web app does and
+// returns the attachment id.
+func attachFileViaAPI(t *testing.T, env *e2eEnv, client *http.Client, token, projectID, taskID, fileName, content string) string {
+	t.Helper()
+	path := fmt.Sprintf("/api/v1/projects/%s/tasks/%s/attachments", projectID, taskID)
+	session := apiJSON(t, env, client, token, http.MethodPost, path+"/initiate-upload",
+		map[string]any{"file_name": fileName, "content_type": "text/plain", "file_size": len(content)}, http.StatusCreated)
+	uploadURL, _ := session["upload_url"].(string)
+	req := mustRequest(env.ctx, t, http.MethodPut, uploadURL, bytes.NewBufferString(content))
+	req.Header.Set("Content-Type", "text/plain")
+	resp := mustDo(t, &http.Client{Timeout: 30 * time.Second}, req)
+	defer func() { _ = resp.Body.Close() }()
+	assertStatus(t, resp, http.StatusOK)
+	attachment := apiJSON(t, env, client, token, http.MethodPost, path+"/complete-upload",
+		map[string]any{"file_id": session["file_id"]}, http.StatusCreated)
+	id, _ := attachment["id"].(string)
+	return id
 }
 
 // ---------------------------------------------------------------------------
@@ -280,6 +304,78 @@ func TestE2EAttachmentManagement_CRUD(t *testing.T) {
 			t.Fatalf("expected 0 attachments after delete, got %d", len(items))
 		}
 	})
+}
+
+// TestE2EAttachmentManagement_FilesAreaActivity deletes and restores a task's
+// files through the project's Files area, and expects the task's activity log to
+// say so with the person who did it.
+func TestE2EAttachmentManagement_FilesAreaActivity(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	if env.attachmentSvc == nil {
+		t.Skip("attachment service not available (RustFS container did not start)")
+	}
+	seedAttachmentUser(t, env, "attach-files-user", "attachpass1!")
+	client, token := attachmentUserLogin(t, env, "attach-files-user", "attachpass1!")
+	projID := createProjectForTasksViaAPI(t, env, client, token)
+	taskID := createTaskForAttachmentsViaAPI(t, env, client, token, projID)
+	deleted := attachFileViaAPI(t, env, client, token, projID, taskID, "deleted.txt", "one")
+	restored := attachFileViaAPI(t, env, client, token, projID, taskID, "restored.txt", "two")
+
+	// An attachment is a file, so it has the same id in the Files area.
+	send := func(method, path string, want int) {
+		t.Helper()
+		req := mustRequest(env.ctx, t, method, env.base+"/api/v1/projects/"+projID+path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp := mustDo(t, client, req)
+		defer func() { _ = resp.Body.Close() }()
+		assertStatus(t, resp, want)
+	}
+	send(http.MethodDelete, "/files/nodes/"+deleted, http.StatusNoContent)
+	send(http.MethodDelete, "/tasks/"+taskID+"/attachments/"+restored, http.StatusNoContent)
+	send(http.MethodPost, "/files/nodes/"+restored+"/restore", http.StatusOK)
+
+	user, err := env.userRepo.FindByUsername(env.ctx, "attach-files-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := env.redisClient.XRange(env.ctx, events.StreamActivities, "-", "+").Result()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, entry := range entries {
+		topic := fmt.Sprint(entry.Values["type"])
+		if entry.Values["entity_id"] != taskID || !strings.HasPrefix(topic, "task.attachment.") {
+			continue
+		}
+		var payload struct {
+			Content string `json:"content"`
+		}
+		var content struct {
+			FileName string `json:"file_name"`
+		}
+		if err := json.Unmarshal([]byte(fmt.Sprint(entry.Values["payload"])), &payload); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(payload.Content), &content); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, topic+" "+content.FileName)
+		if entry.Values["actor_id"] != user.ID.String() {
+			t.Errorf("%s: actor = %v, want the account %s", topic, entry.Values["actor_id"], user.ID)
+		}
+	}
+	want := []string{
+		"task.attachment.added deleted.txt",
+		"task.attachment.added restored.txt",
+		"task.attachment.removed deleted.txt",
+		"task.attachment.removed restored.txt",
+		"task.attachment.added restored.txt",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("activity = %q, want %q", got, want)
+	}
 }
 
 func TestE2EAttachmentManagement_Unauthenticated(t *testing.T) {

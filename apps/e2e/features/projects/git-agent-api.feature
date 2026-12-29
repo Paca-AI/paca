@@ -36,5 +36,30 @@ Feature: An agent's Git triggers and identity (API)
       | DELETE git/identity                  | agents:write + git.identities:manage    |
       | POST  git/identity/access/begin      | agents:write + git:write                |
 
+  Scenario: An invited global agent has Git triggers and an identity
+    Given a global agent invited into the project
+    Then its triggers and identity can be read, like a project agent's
+    And setting up an identity for an unknown provider answers 503 GIT_PROVIDER_UNAVAILABLE
+
+  Scenario: A global agent's triggers are shared by its projects
+    Given a global agent invited into two projects
+    When the "mention" trigger is switched off in one project
+    Then it is off in the other project too
+
+  Scenario: A project role cannot change a global agent's Git settings
+    Given a global agent invited into the project
+    When a member with only project roles reads its triggers or identity
+    Then the read is allowed
+    When that member changes a trigger, or sets up, removes or installs an identity
+    Then the change is refused
+    When a member who may also configure global agents sets up an identity
+    Then the request passes the gate
+
+  Scenario: A global agent outside the project is not reachable
+    Given a global agent that is not a member of the project
+    Then its Git triggers and identity answer 404
+    When it is invited and then removed from the project
+    Then they answer 404 again
+
   Scenario: Identity setup without a provider plugin is unavailable
     Then setting up an identity for an unknown provider answers 503 GIT_PROVIDER_UNAVAILABLE

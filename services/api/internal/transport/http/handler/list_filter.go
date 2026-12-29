@@ -64,6 +64,25 @@ func scopedContext(r *http.Request, s ListScoper, action iam.Action, projectID u
 	return iam.WithScope(r.Context(), kind, n), nil
 }
 
+// scopedRead is one list scope a request needs: what action allows, on what kind.
+type scopedRead struct {
+	action iam.Action
+	kind   string
+}
+
+// scopedContexts is scopedContext for a query that shows entities of several
+// kinds: it attaches one scope per read.
+func scopedContexts(r *http.Request, s ListScoper, projectID uuid.UUID, reads ...scopedRead) (context.Context, error) {
+	ctx := r.Context()
+	for _, read := range reads {
+		var err error
+		if ctx, err = scopedContext(r.WithContext(ctx), s, read.action, projectID, read.kind); err != nil {
+			return nil, err
+		}
+	}
+	return ctx, nil
+}
+
 // platformScopedContext is scopedContext for a list of platform resources
 // ("agent/<id>"), which belong to no project.
 func platformScopedContext(r *http.Request, s ListScoper, action iam.Action, kind string) (context.Context, error) {

@@ -46,6 +46,18 @@ import (
 // something worth blocking capacity over.
 const sessionInfoTimeout = 10 * time.Second
 
+// maxBufferedReplyBytes is the most reply text held before it is persisted
+// without waiting for a paragraph to end.
+const maxBufferedReplyBytes = 64 << 10
+
+// replyDue reports whether the buffered reply text, buffered bytes long and
+// ending in chunk, should be persisted now. "\n\n" is the paragraph boundary
+// Markdown itself uses; the size limit is for a reply that never has one,
+// which would otherwise accumulate for the whole turn.
+func replyDue(buffered int, chunk string) bool {
+	return buffered >= maxBufferedReplyBytes || strings.Contains(chunk, "\n\n")
+}
+
 // sessionCloseTimeout bounds the best-effort ACP session/close call after a
 // turn attached to a static environment ends. It is independent of the
 // turn's own (often already-expired) context: closing the session is what
@@ -498,11 +510,7 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 				return
 			}
 			chunkBuf.WriteString(chunk.Content.Text)
-			// "\n\n" is the paragraph boundary — the same one Markdown
-			// itself uses to separate blocks, so this lines up with how
-			// the reply actually reads once rendered, not an arbitrary
-			// chunk-count or byte-length cutoff.
-			if strings.Contains(chunk.Content.Text, "\n\n") {
+			if replyDue(chunkBuf.Len(), chunk.Content.Text) {
 				flushChunkBuf()
 			}
 			return
@@ -878,6 +886,13 @@ func (h *Handler) failDisallowed(ctx context.Context, trigger agent.Trigger) err
 // or unresolvable conversation, letting HandleControl's caller continue to
 // its own next fallback.
 func (h *Handler) dispatchACPControl(ctx context.Context, conversationID uuid.UUID, messageType string) bool {
+	return h.dispatchToACPBridge(ctx, conversationID, map[string]any{"type": messageType})
+}
+
+// dispatchToACPBridge sends message, completed with the conversation's id, to
+// the bridge of the conversation's agent. It reports whether that is an acp
+// agent with a connected bridge.
+func (h *Handler) dispatchToACPBridge(ctx context.Context, conversationID uuid.UUID, message map[string]any) bool {
 	agentID, agentType, err := h.ConvRepo.GetConversationAgentType(ctx, conversationID)
 	if err != nil {
 		return false
@@ -885,13 +900,11 @@ func (h *Handler) dispatchACPControl(ctx context.Context, conversationID uuid.UU
 	if agentType != "acp" {
 		return false
 	}
-	dispatched, err := h.ACPRegistry.Dispatch(ctx, agentID, map[string]any{
-		"type":            messageType,
-		"conversation_id": conversationID.String(),
-	})
+	message["conversation_id"] = conversationID.String()
+	dispatched, err := h.ACPRegistry.Dispatch(ctx, agentID, message)
 	if err != nil {
 		h.Log.Warn("agent-runner: failed to dispatch control message to acp bridge",
-			"conversation_id", conversationID, "agent_id", agentID, "type", messageType, "error", err)
+			"conversation_id", conversationID, "agent_id", agentID, "type", message["type"], "error", err)
 		return false
 	}
 	return dispatched
@@ -1076,6 +1089,19 @@ func (h *Handler) HandleControl(ctx context.Context, c messaging.Control) error 
 		// other case: no chat sandbox for this conversation, or a mismatched
 		// project_id (Touch's own cross-check).
 		h.ChatSandboxes.Touch(c.ConversationID, c.ProjectID)
+
+	case messaging.ControlPermissionAnswer:
+		// The request stays open when the bridge is away: it is the bridge
+		// that closes it, so the person can answer again.
+		if !h.dispatchToACPBridge(ctx, c.ConversationID, map[string]any{
+			"type":        "permission_answer",
+			"request_id":  c.Answer.RequestID,
+			"option_id":   c.Answer.OptionID,
+			"answered_by": c.Answer.AnsweredBy,
+		}) {
+			h.Log.Warn("agent-runner: permission answer not delivered: the agent's bridge is not connected",
+				"conversation_id", c.ConversationID)
+		}
 	}
 	return nil
 }

@@ -3286,6 +3286,9 @@ function ActionConfigForm({
 						disabled={!canEdit}
 					/>
 				</div>
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.action.secretsHint")}
+				</p>
 				{canEdit && (
 					<SaveButton
 						saving={saving}

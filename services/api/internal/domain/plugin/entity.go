@@ -27,8 +27,8 @@ type Plugin struct {
 	Enabled     bool
 	InstalledAt time.Time
 	UpdatedAt   time.Time
-	// GrantedConfigKeys are the restricted config keys an administrator has
-	// approved for this plugin (see PluginManifest.RestrictedConfigKeys).
+	// GrantedConfigKeys are the privileged capabilities an administrator has
+	// approved for this plugin (see PluginManifest.RestrictedCapabilities).
 	GrantedConfigKeys []string
 }
 
@@ -144,6 +144,10 @@ func pluginKeyNamespace(pluginID string) string {
 	return strings.ReplaceAll(last, "-", "_")
 }
 
+// sensitiveFieldPattern is the shape of a requestedSensitiveFields entry. An
+// administrator reads and approves these, so nothing else is accepted.
+var sensitiveFieldPattern = regexp.MustCompile(`^([A-Za-z0-9._-]+:)?[A-Za-z0-9_]+\.[A-Za-z0-9_]+$`)
+
 // Validate checks manifest invariants that can't be expressed in the JSON
 // schema alone. In particular, it enforces that every declared custom
 // permission key is namespaced under the plugin's own ID, so a plugin cannot
@@ -153,6 +157,13 @@ func (m PluginManifest) Validate() error {
 	if m.MinCoreVersion != "" {
 		if _, err := ParseSemver(m.MinCoreVersion); err != nil {
 			return fmt.Errorf("minCoreVersion: %w", err)
+		}
+	}
+	if m.Backend != nil {
+		for _, field := range m.Backend.RequestedSensitiveFields {
+			if !sensitiveFieldPattern.MatchString(field) {
+				return fmt.Errorf("requestedSensitiveFields: %q must be \"table.column\" or \"pluginID:table.column\"", field)
+			}
 		}
 	}
 	namespace := pluginKeyNamespace(m.ID)
@@ -475,10 +486,13 @@ type BackendManifest struct {
 	EventSubscriptions []string `json:"eventSubscriptions,omitempty"`
 	// AllowedOutboundDomains is the list of hostnames the plugin is permitted to
 	// contact via paca.fetch. Matching is exact, case-insensitive hostname match,
-	// except for the literal entry "*" which permits any HTTPS host (still
-	// subject to the private/internal IP block). Requests to unlisted domains
-	// are rejected. A host in PLUGIN_FETCH_PRIVATE_HOSTS may resolve to a private
-	// address only if it is listed here by name; "*" does not count.
+	// except for "*.example.com", which covers the hosts below example.com, and
+	// "*", which permits any HTTPS host (both still subject to the
+	// private/internal IP block). Either wildcard form works only once an
+	// administrator approved it. Requests to other hosts are rejected unless an
+	// administrator approved the host itself. A host in
+	// PLUGIN_FETCH_PRIVATE_HOSTS may resolve to a private address only if it is
+	// named exactly, here or by that approval; a wildcard does not count.
 	AllowedOutboundDomains []string `json:"allowedOutboundDomains,omitempty"`
 	// AllowedConfigKeys is the list of host config keys the plugin may read via
 	// paca.config_get. Keys not listed here are not exposed to the plugin.

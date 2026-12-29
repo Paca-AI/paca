@@ -492,3 +492,95 @@ test.describe('Task detail – Attachments section – delete', () => {
     });
   });
 });
+
+// ===========================================================================
+// Rule: Attachments section — activity log and live refresh
+// ===========================================================================
+
+test.describe('Task detail – Attachments section – activity log and live refresh', () => {
+  let projectId: string;
+  let taskId: string;
+
+  test.beforeEach(async ({ request, context }) => {
+    await cleanupTestProjects(request);
+    projectId = await createProject(request, `${TEST_PROJECT_PREFIX}ACTIVITY_${RUN_ID}`);
+    const task = await createTask(request, projectId, `${TEST_PROJECT_PREFIX}ACTIVITY_TASK_${RUN_ID}`);
+    taskId = task.id;
+    await context.clearCookies();
+    await context.clearPermissions();
+  });
+
+  test.afterEach(async ({ request }) => {
+    await cleanupTestProjects(request);
+  });
+
+  test('Uploading and deleting an attachment are listed in the activity log', async ({ page }) => {
+    const fileName = path.basename(FIXTURE_FILE_1);
+    await signIn(page);
+    await openTaskDetail(page, projectId, taskId);
+    // The activity pane shows only comments by default. exact: the empty state has a "Show all activity" button.
+    await page.getByRole('button', { name: 'All activity', exact: true }).click();
+
+    const [fileChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Upload attachment' }).click(),
+    ]);
+    await fileChooser.setFiles(FIXTURE_FILE_1);
+    await expect(page.getByText(`added attachment: ${fileName}`)).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole('button', { name: `Delete ${fileName}` }).click();
+    await expect(page.getByText(`removed attachment: ${fileName}`)).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('Deleting a task file in the Files area is listed in the activity log', async ({ page, request }) => {
+    await authRequest(request);
+    // An attachment is a file, so it has the same id in the project's Files.
+    const { id } = await uploadAttachmentViaAPI(request, projectId, taskId, 'report.txt');
+    await signIn(page);
+    await openTaskDetail(page, projectId, taskId);
+    await page.getByRole('button', { name: 'All activity', exact: true }).click();
+    await expect(page.getByText('added attachment: report.txt')).toBeVisible({ timeout: 15_000 });
+
+    await authRequest(request);
+    const resp = await request.delete(`${BASE_URL}/api/v1/projects/${projectId}/files/nodes/${id}`);
+    expect(resp.status()).toBe(204);
+
+    await expect(page.getByText('removed attachment: report.txt')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Preview report.txt' })).toBeHidden();
+  });
+
+  test('Restoring a deleted attachment from the Files trash is listed in the activity log', async ({ page, request }) => {
+    await authRequest(request);
+    const { id } = await uploadAttachmentViaAPI(request, projectId, taskId, 'plan.txt');
+    const removed = await request.delete(
+      `${BASE_URL}/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${id}`,
+    );
+    expect(removed.status()).toBe(204);
+    await signIn(page);
+    await openTaskDetail(page, projectId, taskId);
+    await page.getByRole('button', { name: 'All activity', exact: true }).click();
+    await expect(page.getByText('removed attachment: plan.txt')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('added attachment: plan.txt')).toHaveCount(1);
+
+    await authRequest(request);
+    const restored = await request.post(`${BASE_URL}/api/v1/projects/${projectId}/files/nodes/${id}/restore`);
+    expect(restored.status()).toBe(200);
+
+    await expect(page.getByText('added attachment: plan.txt')).toHaveCount(2, { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Preview plan.txt' })).toBeVisible();
+  });
+
+  test('A file attached elsewhere appears on the open task without a reload', async ({ page, request }) => {
+    await signIn(page);
+    await openTaskDetail(page, projectId, taskId);
+    await expect(page.getByText('Drop your files here to upload')).toBeVisible();
+
+    // Another client (here the API) attaches a file while the page stays open.
+    await authRequest(request);
+    await uploadAttachmentViaAPI(request, projectId, taskId, 'from-elsewhere.txt');
+
+    await expect(page.getByRole('button', { name: 'Preview from-elsewhere.txt' })).toBeVisible({
+      timeout: 15_000,
+    });
+  });
+});

@@ -1,96 +1,76 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Puzzle } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PluginMarketplacePanel } from "@/components/plugins/PluginMarketplacePanel";
+import { PluginInstalledList } from "@/components/plugins/PluginInstalledList";
+import { PluginMarketplaceGrid } from "@/components/plugins/PluginMarketplaceGrid";
 import { PluginPreferencesPanel } from "@/components/plugins/PluginPreferencesPanel";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { requirePluginsWrite } from "@/components/plugins/require-plugins-write";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { myPermissionsQueryOptions } from "@/lib/admin-api";
-import { hasPermission } from "@/lib/permissions";
+
+const TABS = ["installed", "marketplace", "layout"] as const;
+type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/_authenticated/admin/plugins/")({
-	beforeLoad: async ({ context: { queryClient } }) => {
-		const permissions = await queryClient
-			.fetchQuery(myPermissionsQueryOptions)
-			.catch(() => [] as string[]);
-
-		// plugins.write replaced users.write as a rough "is this someone
-		// important" proxy once it got its own dedicated permission — see
-		// authz.PermissionPluginsRead's doc comment on the Go side. This
-		// gate was never updated when that happened.
-		if (!hasPermission(permissions, "plugins:write")) {
-			throw redirect({ to: "/home" });
-		}
-	},
+	validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({
+		tab: TABS.find((t) => t === search.tab),
+	}),
+	beforeLoad: ({ context: { queryClient } }) =>
+		requirePluginsWrite(queryClient),
 	component: PluginSettingsPage,
 });
 
 function PluginSettingsPage() {
 	const { t } = useTranslation("admin");
-	const [tab, setTab] = useState<"marketplace" | "layout">("marketplace");
+	const { tab = "installed" } = Route.useSearch();
+	const navigate = Route.useNavigate();
+	const setTab = (next: Tab) => void navigate({ search: { tab: next } });
 
 	return (
-		<div className="flex flex-col gap-6 p-6 max-w-3xl w-full mx-auto">
-			{/* Page header */}
+		<div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-6">
 			<div>
-				<div className="flex items-center gap-2">
-					<Puzzle className="size-5 text-primary" />
-					<h1 className="text-xl font-semibold">{t("plugins.title")}</h1>
+				<div className="mb-1 flex items-center gap-2.5">
+					<div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+						<Puzzle className="size-4" />
+					</div>
+					<h1 className="text-xl font-semibold tracking-tight">
+						{t("plugins.title")}
+					</h1>
 				</div>
-				<p className="mt-1 text-sm text-muted-foreground">
+				<p className="ml-10 text-sm text-muted-foreground">
 					{t("plugins.description")}
 				</p>
 			</div>
 
-			<Separator />
-
 			<Tabs
 				value={tab}
-				onValueChange={(v) => setTab(v as "marketplace" | "layout")}
+				onValueChange={(v) => setTab(v as Tab)}
+				className="gap-4"
 			>
 				<TabsList>
+					<TabsTrigger value="installed">
+						{t("plugins.tabs.installed")}
+					</TabsTrigger>
 					<TabsTrigger value="marketplace">
 						{t("plugins.tabs.marketplace")}
 					</TabsTrigger>
 					<TabsTrigger value="layout">{t("plugins.tabs.layout")}</TabsTrigger>
 				</TabsList>
+				<TabsContent value="installed">
+					<PluginInstalledList onBrowse={() => setTab("marketplace")} />
+				</TabsContent>
 				<TabsContent value="marketplace">
-					<Card>
-						<CardHeader>
-							<CardTitle className="text-base">
-								{t("plugins.marketplace.title")}
-							</CardTitle>
-							<CardDescription>
-								{t("plugins.marketplace.description")}
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<PluginMarketplacePanel />
-						</CardContent>
-					</Card>
+					<PluginMarketplaceGrid />
 				</TabsContent>
 				<TabsContent value="layout">
-					<Card>
-						<CardHeader>
-							<CardTitle className="text-base">
-								{t("plugins.layout.title")}
-							</CardTitle>
-							<CardDescription>
-								{t("plugins.layout.description")}
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<PluginPreferencesPanel />
-						</CardContent>
-					</Card>
+					<section className="rounded-xl border border-border/60 bg-card p-6">
+						<h2 className="font-[Syne] text-base font-semibold">
+							{t("plugins.layout.title")}
+						</h2>
+						<p className="mt-0.5 mb-4 text-sm text-muted-foreground">
+							{t("plugins.layout.description")}
+						</p>
+						<PluginPreferencesPanel />
+					</section>
 				</TabsContent>
 			</Tabs>
 		</div>

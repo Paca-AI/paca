@@ -602,7 +602,7 @@ func (h *PluginHandler) UpgradeMarketplacePlugin(w http.ResponseWriter, r *http.
 	runtimePlugin := *current
 	runtimePlugin.Version = newVersion
 	runtimePlugin.Manifest = manifest
-	runtimePlugin.GrantedConfigKeys, _ = manifest.ResolveConfigKeys(current.GrantedConfigKeys, req.ApprovedConfigKeys)
+	runtimePlugin.GrantedConfigKeys, _ = manifest.ResolveCapabilities(current.GrantedConfigKeys, req.ApprovedConfigKeys)
 	if runtimePlugin.Enabled && h.runtime != nil {
 		if err := h.runtime.Load(r.Context(), runtimePlugin); err != nil {
 			restoreArtifacts("runtime reload failure")

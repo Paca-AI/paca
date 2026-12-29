@@ -18,7 +18,7 @@ import (
 
 func TestBridgeTicketNamesItsGrant(t *testing.T) {
 	secret, agentID := []byte("internal-key"), uuid.New()
-	got, err := verifyBridgeTicket(secret, mintBridgeTicket(secret, agentID, "grant-1", time.Now().Add(time.Minute)), agentID)
+	_, got, err := verifyBridgeTicket(secret, mintBridgeTicket(secret, agentID, "grant-1", time.Now().Add(time.Minute)), agentID)
 	if err != nil || got != "grant-1" {
 		t.Fatalf("got (%q, %v), want grant-1", got, err)
 	}

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 
 	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/worker"
@@ -36,6 +35,7 @@ func nnStartConsumer(t *testing.T, env *e2eEnv) {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	notifier := newPluginPublishingNotifier(env, log)
 	ac := worker.NewAutomationConsumer(env.redisClient, env.automationRepo, env.taskRepo, env.taskSvc, env.activitySvc, nil, log).
+		WithEncryptor(e2eEncryptor(t)).
 		WithHTTPClient(http.DefaultClient).
 		// Jev must not share call_api's transport (see WithJevHTTPClient).
 		WithJevHTTPClient(http.DefaultClient).
@@ -662,7 +662,11 @@ func TestE2EAutomationNew_LinkAddedTriggerAndLinkTaskAction(t *testing.T) {
 func TestE2EAutomationNew_AttachmentAddedTriggerFires(t *testing.T) {
 	t.Parallel()
 	p := nnNewProject(t, "nn-attachment")
+	if p.env.attachmentSvc == nil {
+		t.Skip("attachment service not available (RustFS container did not start)")
+	}
 	task := p.task(t, map[string]any{"title": "With files"})
+	untouched := p.task(t, map[string]any{"title": "Without files"})
 
 	p.build(t, "Tag attached",
 		[]nnNode{
@@ -671,23 +675,11 @@ func TestE2EAutomationNew_AttachmentAddedTriggerFires(t *testing.T) {
 		},
 		[]nnEdge{{"t", "a", ""}})
 
-	// Uploading needs object storage, which this harness does not run, so put
-	// the event the attachment endpoint records onto the activity stream — the
-	// engine's input is that stream entry, whoever wrote it.
-	payload, _ := json.Marshal(map[string]any{
-		"id": uuid.NewString(), "task_id": task, "project_id": p.id,
-		"activity_type": "task.attachment.added", "content": "{}",
-	})
-	if err := p.env.redisClient.XAdd(p.env.ctx, &redis.XAddArgs{
-		Stream: events.StreamActivities,
-		Values: map[string]any{
-			"type": "task.attachment.added", "payload": string(payload), "project_id": p.id,
-			"origin": "user", "entity_type": "task", "task_id": task,
-		},
-	}).Err(); err != nil {
-		t.Fatalf("publish attachment event: %v", err)
-	}
+	attachFileViaAPI(t, p.env, p.client, p.token, p.id, task, "notes.txt", "hello")
 	p.wait(t, task, func(d map[string]any) bool { return nnSameSet(nnTags(d), []string{"has-file"}) })
+	if tags := nnTags(p.get(t, untouched)); len(tags) != 0 {
+		t.Fatalf("a task without a new attachment must not be tagged, got %v", tags)
+	}
 }
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,8 @@
 package oauthsvc
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -79,11 +81,42 @@ func NewProvider(publicURL string, cfg config.OAuthConfig, store Storage) (fosit
 		SendDebugMessagesToClients: false,
 		TokenURL:                   issuer + "/oauth/token",
 	}
-	return compose.Compose(fc, store, compose.NewOAuth2HMACStrategy(fc),
-		compose.OAuth2AuthorizeExplicitFactory,
-		compose.OAuth2RefreshTokenGrantFactory,
-		compose.OAuth2PKCEFactory,
-		compose.OAuth2TokenRevocationFactory,
-		compose.OAuth2TokenIntrospectionFactory,
-	), nil
+	return &provider{
+		OAuth2Provider: compose.Compose(fc, store, compose.NewOAuth2HMACStrategy(fc),
+			compose.OAuth2AuthorizeExplicitFactory,
+			compose.OAuth2RefreshTokenGrantFactory,
+			compose.OAuth2PKCEFactory,
+			compose.OAuth2TokenRevocationFactory,
+			compose.OAuth2TokenIntrospectionFactory,
+		),
+		store: store,
+	}, nil
+}
+
+// provider is fosite's provider with one gap closed: an authorization code
+// exchanged twice at the same time.
+type provider struct {
+	fosite.OAuth2Provider
+	store Storage
+}
+
+// NewAccessResponse treats an exchange that lost the race for its code like a
+// later replay (RFC 6749 4.1.2): invalid_grant, and the tokens issued from the
+// code are revoked. fosite does that itself only when it reads the code as
+// already used; losing at the consume step it reports as server_error. The
+// loser's transaction is rolled back by then, and the winner's is committed.
+func (p *provider) NewAccessResponse(ctx context.Context, ar fosite.AccessRequester) (fosite.AccessResponder, error) {
+	resp, err := p.OAuth2Provider.NewAccessResponse(ctx, ar)
+	if !errors.Is(err, fosite.ErrInvalidatedAuthorizeCode) {
+		return resp, err
+	}
+	// A client that hangs up must not skip the revocation.
+	ctx = context.WithoutCancel(ctx)
+	if revErr := errors.Join(
+		p.store.RevokeAccessToken(ctx, ar.GetID()),
+		p.store.RevokeRefreshToken(ctx, ar.GetID()),
+	); revErr != nil {
+		return nil, fosite.ErrServerError.WithWrap(revErr)
+	}
+	return nil, fosite.ErrInvalidGrant.WithHint("The authorization code has already been used.")
 }

@@ -404,14 +404,11 @@
 	},
 	"plugins": {
 		"title": "プラグイン設定",
-		"description": "全ユーザー向けのシステム全体のプラグインパネルの順序と表示設定を管理します。",
+		"description": "プラグインをインストールし、できることを管理します。",
 		"tabs": {
 			"marketplace": "マーケットプレイス",
-			"layout": "拡張ポイントレイアウト"
-		},
-		"marketplace": {
-			"title": "マーケットプレイス",
-			"description": "公開のpaca-pluginsカタログからプラグインをインストール・アンインストールします。"
+			"layout": "拡張ポイントレイアウト",
+			"installed": "インストール済み"
 		},
 		"layout": {
 			"title": "拡張ポイントレイアウト",

@@ -123,7 +123,7 @@ services:
   # Scheduling is delegated to crond, which blocks until the next due minute
   # (no polling loop), and the container is capped under resources.limits — so
   # it stays near-idle on CPU/memory except for the brief daily dump window.
-  # Restore: gunzip -c <file>.sql.gz | docker compose exec -T postgres psql -U ${POSTGRES_USER:-paca} -d ${POSTGRES_DB:-paca}
+  # Restore: sudo gunzip -c <file>.sql.gz | docker compose exec -T postgres psql -U ${POSTGRES_USER:-paca} -d ${POSTGRES_DB:-paca}
   db-backup:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -153,6 +153,8 @@ services:
         cat > /usr/local/bin/run-backup.sh <<'EOS'
         #!/bin/sh
         set -e -o pipefail
+        # A dump holds the whole database: readable by its owner (root) only.
+        umask 077
         . /etc/backup.env
         ts="$$(date +%Y%m%d-%H%M%S)"
         tmp="/backups/.paca-$${ts}.sql.gz.tmp"
@@ -167,6 +169,8 @@ services:
         fi
         EOS
         chmod +x /usr/local/bin/run-backup.sh
+        # Dumps written before the umask above.
+        find /backups -maxdepth 1 -name 'paca-*.sql.gz' -exec chmod 600 {} + || true
 
         mkdir -p /var/spool/cron/crontabs
         echo "$$BACKUP_CRON /usr/local/bin/run-backup.sh >>/proc/1/fd/1 2>>/proc/1/fd/2" > /var/spool/cron/crontabs/root
@@ -193,9 +197,9 @@ services:
     # including each agent sandbox, which runs untrusted LLM-driven code —
     # can otherwise reach valkey:6379 and read/forge agent triggers,
     # environment commands and conversation events. The password goes in via
-    # the environment so it stays out of the command line (`ps`, and the
-    # command shown by `docker inspect`); the environment itself is still
-    # visible to anyone with Docker access. Must be URL-safe: it is embedded
+    # the environment and reaches valkey-server as config on stdin, so it
+    # stays out of command lines (`ps`, /proc, `docker inspect`); the
+    # environment itself is still visible to anyone with Docker access. Must be URL-safe: it is embedded
     # in REDIS_URL. Empty is accepted by Compose (so an external REDIS_URL
     # needs no value) but the container then refuses to start.
     environment:
@@ -205,7 +209,10 @@ services:
       - -c
       - |
         [ -n "$$VALKEY_PASSWORD" ] || { echo "VALKEY_PASSWORD is required (set it in .env)" >&2; exit 1; }
-        exec valkey-server --appendonly yes --requirepass "$$VALKEY_PASSWORD"
+        password=$$(printf '%s' "$$VALKEY_PASSWORD" | sed 's/[\\"]/\\&/g')
+        exec valkey-server - --appendonly yes <<EOF
+        requirepass "$$password"
+        EOF
     volumes:
       - valkey_data:/data
     healthcheck:
@@ -289,13 +296,17 @@ services:
       STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID?STORAGE_ACCESS_KEY_ID is required — set it in your .env file (openssl rand -hex 16)}
       STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY?STORAGE_SECRET_ACCESS_KEY is required — set it in your .env file (openssl rand -hex 32)}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
-      # 64-char hex string for encrypting plugin secrets at rest.
+      # 64-char hex string for encrypting stored secrets. Without it the API refuses
+      # to save them.
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       # Plugins approved in advance to read ENCRYPTION_KEY. Empty by default:
       # an administrator approves each plugin when installing it.
       PLUGINS_ENCRYPTION_KEY_ALLOWLIST: ${PLUGINS_ENCRYPTION_KEY_ALLOWLIST:-}
       # Public base URL used by plugins for callback / webhook URLs.
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # Other origins whose pages may call the API from a browser. Empty: none
+      # (the web app is served from the API's own origin and needs no CORS).
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       # OAuth sign-in: remote MCP (Claude connectors, #906), the paca CLI and
       # agents. Off unless OAUTH_ENABLED=true (install.sh and upgrade.sh set it).
       # OAUTH_HMAC_SECRET has no default on purpose: generate one per install
@@ -318,7 +329,14 @@ services:
       PLUGINS_SKILLS_DIR: /plugins-skills
       PLUGIN_FETCH_PRIVATE_HOSTS: ${PLUGIN_FETCH_PRIVATE_HOSTS:-}
       PLUGIN_FETCH_ALLOW_CGNAT: ${PLUGIN_FETCH_ALLOW_CGNAT:-false}
+      PLUGIN_SMTP_ALLOWED_PORTS: ${PLUGIN_SMTP_ALLOWED_PORTS:-}
+      # Per-plugin quotas; 0 removes a limit.
+      PLUGINS_CACHE_MAX_BYTES: ${PLUGINS_CACHE_MAX_BYTES:-67108864}
+      PLUGINS_CACHE_MAX_KEYS: ${PLUGINS_CACHE_MAX_KEYS:-10000}
+      PLUGINS_STORAGE_MAX_BYTES: ${PLUGINS_STORAGE_MAX_BYTES:-104857600}
+      PLUGINS_LOG_MAX_LINES_PER_SECOND: ${PLUGINS_LOG_MAX_LINES_PER_SECOND:-100}
       JEV_PRIVATE_HOSTS: ${JEV_PRIVATE_HOSTS:-}
+      SSO_PRIVATE_HOSTS: ${SSO_PRIVATE_HOSTS:-}
       # Where the API calls into agent-runner's internal-only routes
       # (/agent-bridge/status, /agent-bridge/disconnect, /llm/models). The
       # env var keeps its historical AI_AGENT_* name (the Go
@@ -439,6 +457,12 @@ services:
       # IPs/CIDRs of proxies or load balancers in front of this gateway,
       # space-separated. Empty trusts none. See .env.production.example.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # Seconds browsers keep to https, sent only when this gateway serves TLS.
+      # 0 makes them forget it.
+      HSTS_MAX_AGE: ${HSTS_MAX_AGE:-31536000}
+      # Hosts, besides Paca's own, the web app may load plugin scripts from. No
+      # colon: set it empty to allow none.
+      CSP_SCRIPT_SOURCES: ${CSP_SCRIPT_SOURCES-https:}
     volumes:
       # Caddyfile must exist alongside this docker-compose.yml.
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro

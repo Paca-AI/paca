@@ -416,7 +416,7 @@ Any client that speaks MCP works. Typical configuration:
 
 | Variable | Required | Default | Description |
 |:--|:--|:--|:--|
-| `PACA_API_KEY` | Yes | — | API key from your Paca instance (Settings → API Keys) |
+| `PACA_API_KEY` | Yes | — | API key from your Paca instance (Account → API keys) |
 | `PACA_API_URL` | No | `http://localhost:8080` | URL of your Paca API |
 
 ### Remote MCP
@@ -433,7 +433,7 @@ claude mcp add --transport http paca https://your-paca-host/mcp
 
 **Other hosted clients that use OAuth (such as Gemini Apps)** — an admin has to allow the client's redirect URI first. See [Allow clients other than Claude](docs/deployment/README.md#allow-clients-other-than-claude).
 
-**Any client with a bearer token** — send your API key (Settings → API Keys) as `Authorization: Bearer <key>`:
+**Any client with a bearer token** — send your API key (Account → API keys) as `Authorization: Bearer <key>`:
 
 ```bash
 claude mcp add --transport http paca https://your-paca-host/mcp \

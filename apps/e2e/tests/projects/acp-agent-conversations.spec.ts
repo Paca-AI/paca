@@ -146,4 +146,42 @@ test.describe("Conversations with an ACP agent", () => {
 		// catches up on the page's periodic reconcile.
 		await expect(headerBadge(page)).toHaveText("Stopped", { timeout: 15_000 });
 	});
+
+	test("A reply in a finished task conversation names the same task to the bridge", async ({
+		page,
+		request,
+	}) => {
+		const members = await request.get(
+			`${API_URL}/projects/${projectId}/members`,
+		);
+		expect(members.ok()).toBeTruthy();
+		const memberId = (await members.json()).data.items.find(
+			(m: { agent_id?: string }) => m.agent_id === agentId,
+		).id;
+		const taskResponse = await request.post(
+			`${API_URL}/projects/${projectId}/tasks`,
+			{ data: { title: "Add a login page", assignee_ids: [memberId] } },
+		);
+		expect(taskResponse.ok()).toBeTruthy();
+		const taskId = (await taskResponse.json()).data.id;
+
+		const first = await bridge.next("start_turn");
+		expect(first.task_id).toBe(taskId);
+		const id = first.conversation_id as string;
+		bridge.reportTurnStatus(id, "finished");
+		await expect
+			.poll(() => conversationStatus(request, projectId, id))
+			.toBe("finished");
+
+		await signIn(page);
+		await page.goto(`${BASE_URL}/projects/${projectId}/conversations/${id}`);
+		await page
+			.getByRole("textbox", { name: "Message input" })
+			.fill("now also add a test");
+		await page.getByRole("button", { name: "Send message" }).click();
+
+		const reply = await bridge.next("start_turn", id);
+		expect(reply.message).toContain("now also add a test");
+		expect(reply.task_id).toBe(taskId);
+	});
 });

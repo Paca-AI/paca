@@ -14,6 +14,22 @@ Feature: Running an agent on this computer
     When "paca agent bridge" is started
     Then a chat with the agent gets the coding CLI's answer
 
+  Scenario: Auto-approve is off
+    Given an ACP agent with auto-approve off and its bridge
+    When the coding CLI asks for permission in a chat
+    Then the conversation shows the command and the options, and the agent waits
+    And neither the agent nor an API key can answer
+    When a signed-in person rejects it
+    Then the coding CLI is told so, and the conversation says who answered
+    And the request cannot be answered again
+    When the coding CLI asks again and the turn is stopped
+    Then the request is cancelled
+
+  Scenario: Auto-approve is on
+    Given an ACP agent with the default settings and its bridge
+    When the coding CLI asks for permission in a chat
+    Then it is approved without asking anybody
+
   Scenario: An agent's settings, tools, skills and variables
     Given an agent that Paca runs
     When it is edited, given a picture, an MCP server, a skill and a variable

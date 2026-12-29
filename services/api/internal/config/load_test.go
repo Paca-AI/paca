@@ -612,3 +612,82 @@ func TestLoad_OAuth(t *testing.T) {
 		}
 	})
 }
+
+func TestLoad_CORSOrigins(t *testing.T) {
+	for k, v := range map[string]string{
+		"JWT_SECRET": "secret", "DATABASE_URL": "postgres://test", "REDIS_URL": "redis://localhost:6379/0",
+		"ADMIN_USERNAME": "admin", "ADMIN_PASSWORD": "password",
+		"STORAGE_ACCESS_KEY_ID": "access-key", "STORAGE_SECRET_ACCESS_KEY": "secret-key",
+		"AI_AGENT_INTERNAL_KEY": "internal-key", "CORS_ORIGINS": "",
+	} {
+		t.Setenv(k, v)
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(cfg.Server.CORSAllowedOrigins) != 0 {
+		t.Fatalf("CORSAllowedOrigins = %q, want none by default", cfg.Server.CORSAllowedOrigins)
+	}
+}
+
+func TestLoad_PluginSMTPAllowedPorts(t *testing.T) {
+	setLoadDefaults(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(cfg.Plugins.SMTPAllowedPorts) != 0 {
+		t.Fatalf("expected no configured ports by default, got %v", cfg.Plugins.SMTPAllowedPorts)
+	}
+
+	t.Setenv("PLUGIN_SMTP_ALLOWED_PORTS", "587, 1025")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := cfg.Plugins.SMTPAllowedPorts; len(got) != 2 || got[0] != 587 || got[1] != 1025 {
+		t.Fatalf("unexpected ports: %v", got)
+	}
+
+	for _, bad := range []string{"0", "65536", "smtp"} {
+		t.Setenv("PLUGIN_SMTP_ALLOWED_PORTS", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("%q: expected an error", bad)
+		}
+	}
+}
+
+func TestLoad_PluginQuotas(t *testing.T) {
+	setLoadDefaults(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	got := cfg.Plugins.Limits
+	if got.MaxCacheBytes != 64<<20 || got.MaxCacheKeys != 10_000 || got.MaxStorageBytes != 100<<20 || got.LogLinesPerSecond != 100 {
+		t.Fatalf("unexpected default plugin quotas: %+v", got)
+	}
+
+	t.Setenv("PLUGINS_CACHE_MAX_BYTES", "1000")
+	t.Setenv("PLUGINS_CACHE_MAX_KEYS", "5")
+	t.Setenv("PLUGINS_STORAGE_MAX_BYTES", "0")
+	t.Setenv("PLUGINS_LOG_MAX_LINES_PER_SECOND", "7")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	got = cfg.Plugins.Limits
+	if got.MaxCacheBytes != 1000 || got.MaxCacheKeys != 5 || got.MaxStorageBytes != 0 || got.LogLinesPerSecond != 7 {
+		t.Fatalf("unexpected plugin quotas: %+v", got)
+	}
+
+	for _, bad := range []string{"-1", "lots"} {
+		t.Setenv("PLUGINS_CACHE_MAX_BYTES", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("expected an error for PLUGINS_CACHE_MAX_BYTES=%q", bad)
+		}
+	}
+}

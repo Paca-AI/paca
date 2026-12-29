@@ -87,6 +87,7 @@ type MembersCacheInvalidator interface {
 // importer fills them in).
 type SecretEncryptor interface {
 	Encrypt(plaintext string) (string, error)
+	Seal(plaintext string) (string, error)
 }
 
 // Service implements bundle export, preview and apply.

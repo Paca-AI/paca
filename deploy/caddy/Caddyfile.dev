@@ -175,7 +175,17 @@
 		max_size 10MB
 	}
 
+	# Browsers upload avatars and files with a PUT from the web app's origin,
+	# which can differ from STORAGE_PUBLIC_URL. The presigned URL is the
+	# credential, so storage answers CORS without cookies. ETag is exposed for
+	# multipart uploads.
 	handle_path /storage/* {
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Methods "GET, HEAD, PUT, POST, OPTIONS"
+		header Access-Control-Allow-Headers "*"
+		header Access-Control-Expose-Headers "ETag"
+		@preflight method OPTIONS
+		respond @preflight 204
 		reverse_proxy rustfs:9000 {
 			header_up Host rustfs:9000
 		}

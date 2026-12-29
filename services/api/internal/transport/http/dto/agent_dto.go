@@ -36,18 +36,20 @@ type AgentResponse struct {
 	// AvatarURL/AvatarThumbURL are presigned GET URLs, populated by the
 	// handler (not this mapper) via attachmentdom.AvatarService — nil when
 	// no avatar has been uploaded.
-	AvatarURL         *string  `json:"avatar_url,omitempty"`
-	AvatarThumbURL    *string  `json:"avatar_thumb_url,omitempty"`
-	AgentType         string   `json:"agent_type"`
-	LLMProvider       string   `json:"llm_provider"`
-	LLMModel          string   `json:"llm_model"`
-	LLMBaseURL        string   `json:"llm_base_url"`
-	ACPProvider       *string  `json:"acp_provider,omitempty"`
-	ACPCommand        []string `json:"acp_command,omitempty"`
-	ACPModel          string   `json:"acp_model,omitempty"`
-	ACPEffort         string   `json:"acp_effort,omitempty"`
-	HasACPBridgeToken bool     `json:"has_acp_bridge_token"`
-	HasMCPAPIKey      bool     `json:"has_mcp_api_key"`
+	AvatarURL      *string  `json:"avatar_url,omitempty"`
+	AvatarThumbURL *string  `json:"avatar_thumb_url,omitempty"`
+	AgentType      string   `json:"agent_type"`
+	LLMProvider    string   `json:"llm_provider"`
+	LLMModel       string   `json:"llm_model"`
+	LLMBaseURL     string   `json:"llm_base_url"`
+	ACPProvider    *string  `json:"acp_provider,omitempty"`
+	ACPCommand     []string `json:"acp_command,omitempty"`
+	ACPModel       string   `json:"acp_model,omitempty"`
+	ACPEffort      string   `json:"acp_effort,omitempty"`
+	// ACPAutoApprove is set for acp agents only.
+	ACPAutoApprove    *bool `json:"acp_auto_approve,omitempty"`
+	HasACPBridgeToken bool  `json:"has_acp_bridge_token"`
+	HasMCPAPIKey      bool  `json:"has_mcp_api_key"`
 	// CLIProvider/CLIModel/CLIAuthMode/HasCLIAPIKey/CLILoginVerifiedAt are
 	// provider_cli-only, empty/nil for other agent types — see
 	// agentdom.Agent.CLIProvider's doc comment. HasCLIAPIKey mirrors
@@ -153,6 +155,8 @@ type CreateAgentRequest struct {
 	ACPCommand  []string `json:"acp_command"`
 	ACPModel    string   `json:"acp_model"`
 	ACPEffort   string   `json:"acp_effort"`
+	// ACPAutoApprove defaults to true.
+	ACPAutoApprove *bool `json:"acp_auto_approve"`
 	// CLIProvider/CLIModel/CLIAuthMode/CLIAPIKey are required (and the
 	// fields above meaningless) when agent_type is "provider_cli" — see
 	// agentdom.Agent.CLIProvider's doc comment. CLIAuthMode defaults to
@@ -217,6 +221,7 @@ type UpdateAgentRequest struct {
 	ACPCommand        []string        `json:"acp_command"`
 	ACPModel          *string         `json:"acp_model"`
 	ACPEffort         *string         `json:"acp_effort"`
+	ACPAutoApprove    *bool           `json:"acp_auto_approve"`
 	// CLIProvider/CLIModel/CLIAuthMode/CLIAPIKey: nil means "unchanged",
 	// same convention as every other pointer field here — only meaningful
 	// for an existing provider_cli agent.
@@ -277,6 +282,7 @@ type CreateGlobalAgentRequest struct {
 	ACPCommand        []string     `json:"acp_command"`
 	ACPModel          string       `json:"acp_model"`
 	ACPEffort         string       `json:"acp_effort"`
+	ACPAutoApprove    *bool        `json:"acp_auto_approve"`
 	SystemPrompt      string       `json:"system_prompt"`
 	MaxIterations     int          `json:"max_iterations"`
 	TimeoutMinutes    int          `json:"timeout_minutes"`
@@ -359,6 +365,7 @@ func AgentFromEntity(a *agentdom.Agent) AgentResponse {
 		ACPCommand:           a.ACPCommand,
 		ACPModel:             a.ACPModel,
 		ACPEffort:            a.ACPEffort,
+		ACPAutoApprove:       acpAutoApprove(a),
 		HasACPBridgeToken:    a.HasACPBridgeToken,
 		HasMCPAPIKey:         a.HasMCPAPIKey,
 		CLIProvider:          a.CLIProvider,
@@ -894,4 +901,19 @@ func (r UpdateAgentRequest) ProjectAllowlist() (*agentdom.ProjectAllowlist, erro
 		return nil, err
 	}
 	return &list, nil
+}
+
+// acpAutoApprove is the setting of an acp agent; other agent types have none.
+func acpAutoApprove(a *agentdom.Agent) *bool {
+	if a.AgentType != agentdom.AgentTypeACP {
+		return nil
+	}
+	return &a.ACPAutoApprove
+}
+
+// AnswerPermissionRequest is the body of
+// POST .../conversations/:conversationId/permission-requests/:requestId/answer.
+type AnswerPermissionRequest struct {
+	// OptionID is one of the options the agent offered.
+	OptionID string `json:"option_id"`
 }

@@ -32,6 +32,8 @@ import (
 // ---------------------------------------------------------------------------
 
 type mockAgentSvc struct {
+	answerPermissionRequest       func(ctx context.Context, projectID, conversationID, memberID uuid.UUID, requestID, optionID string) error
+	answerGlobalPermissionRequest func(ctx context.Context, conversationID, actorAccountID uuid.UUID, requestID, optionID string) error
 	retryConversation             func(ctx context.Context, projectID, conversationID, memberID uuid.UUID) (*agentdom.AgentConversation, error)
 	sendChatMessage               func(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID) (*agentdom.AgentConversation, error)
 	getAgent                      func(ctx context.Context, projectID, agentID uuid.UUID) (*agentdom.Agent, error)
@@ -169,6 +171,12 @@ func (m *mockAgentSvc) ListConversationEvents(ctx context.Context, conversationI
 }
 func (m *mockAgentSvc) StopConversation(_ context.Context, _, _, _ uuid.UUID) error  { return nil }
 func (m *mockAgentSvc) PauseConversation(_ context.Context, _, _, _ uuid.UUID) error { return nil }
+func (m *mockAgentSvc) AnswerPermissionRequest(ctx context.Context, projectID, conversationID, memberID uuid.UUID, requestID, optionID string) error {
+	return m.answerPermissionRequest(ctx, projectID, conversationID, memberID, requestID, optionID)
+}
+func (m *mockAgentSvc) AnswerGlobalPermissionRequest(ctx context.Context, conversationID, actorAccountID uuid.UUID, requestID, optionID string) error {
+	return m.answerGlobalPermissionRequest(ctx, conversationID, actorAccountID, requestID, optionID)
+}
 func (m *mockAgentSvc) RetryConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) (*agentdom.AgentConversation, error) {
 	if m.retryConversation != nil {
 		return m.retryConversation(ctx, projectID, conversationID, memberID)

@@ -13,6 +13,7 @@ import (
 
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	filedom "github.com/Paca-AI/api/internal/domain/file"
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/storage"
 )
 
@@ -37,6 +38,7 @@ type Service struct {
 	now    func() time.Time
 
 	realtime realtimeSink
+	activity taskdom.ActivityRecorder
 }
 
 var _ filedom.Service = (*Service)(nil)
@@ -263,17 +265,24 @@ func (s *Service) Trash(ctx context.Context, scope filedom.Scope, actor, id uuid
 	if n.SystemKey != "" {
 		return filedom.ErrNodeLocked
 	}
+	// Asked before the row that ties the file to its task is gone.
+	task := s.attachedTask(ctx, n)
 	if n.DeletedForGood() {
-		if err := s.deleteReferencedFile(ctx, n); err != nil {
+		deleted, err := s.deleteReferencedFile(ctx, n)
+		if err != nil {
 			return err
 		}
 		s.announce(ctx, scope, changeDeleted, n, n.ParentID)
+		if deleted {
+			s.recordAttachment(ctx, taskdom.ActivityTypeAttachmentRemoved, task, actor, n)
+		}
 		return nil
 	}
 	if err := s.repo.Trash(ctx, n, actor, s.now()); err != nil {
 		return err
 	}
 	s.announce(ctx, scope, changeTrashed, n, n.ParentID)
+	s.recordAttachment(ctx, taskdom.ActivityTypeAttachmentRemoved, task, actor, n)
 	return nil
 }
 
@@ -281,16 +290,16 @@ func (s *Service) Trash(ctx context.Context, scope filedom.Scope, actor, id uuid
 // uses, for good, and the bytes with it. These files are never trashed: the
 // owner would lose the file when the retention period ended, with nothing
 // having told the user so when they asked for the delete (the web UI confirms
-// it up front). The repository unlinks a task attachment in the same
-// transaction as the delete, so the task loses it too; an annotation screenshot's row also detaches from its annotation and task
-// through the foreign keys on files.
-func (s *Service) deleteReferencedFile(ctx context.Context, n *filedom.Node) error {
+// it up front). The task loses it with the row; an annotation lets go of its
+// screenshot through the foreign key on files. It reports false when another
+// request had already deleted the file.
+func (s *Service) deleteReferencedFile(ctx context.Context, n *filedom.Node) (bool, error) {
 	objs, err := s.repo.PurgeSubtree(ctx, n)
 	if err != nil {
-		return err
+		return false, err
 	}
 	s.deleteObjects(ctx, objs)
-	return nil
+	return len(objs) > 0, nil
 }
 
 // Restore brings a trashed node back.
@@ -317,6 +326,7 @@ func (s *Service) Restore(ctx context.Context, scope filedom.Scope, actor, id uu
 	} else {
 		s.announce(ctx, scope, changeRestored, restored, restored.ParentID)
 	}
+	s.recordAttachment(ctx, taskdom.ActivityTypeAttachmentAdded, s.attachedTask(ctx, restored), actor, restored)
 	return restored, nil
 }
 

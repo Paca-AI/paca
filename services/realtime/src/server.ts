@@ -246,6 +246,10 @@ export function createSocketServer(
 			undefined,
 			(info, msg) => logger.info(info, msg),
 		);
+	const removeFromRoom = (socketId: string, room: string, event: string) => {
+		io.in(socketId).socketsLeave(room);
+		io.to(socketId).emit(event, { room });
+	};
 	const localTransport: CollabTransport = {
 		broadcast: (room, except, event, payload) => {
 			const target = io.to(room);
@@ -260,10 +264,15 @@ export function createSocketServer(
 		error: (socketId, room, reason) => {
 			io.to(socketId).emit("collab:error", { room, reason });
 		},
+		disconnect: (socketId) => {
+			io.in(socketId).disconnectSockets(true);
+		},
 		revoke: (socketId, room) => {
 			logger.info({ socketId, room }, "collab access revoked");
-			io.in(socketId).socketsLeave(room);
-			io.to(socketId).emit("collab:revoked", { room });
+			removeFromRoom(socketId, room, "collab:revoked");
+		},
+		lock: (socketId, room) => {
+			removeFromRoom(socketId, room, "collab:locked");
 		},
 	};
 	const collab: CollabFacade = collabNet
@@ -286,6 +295,9 @@ export function createSocketServer(
 					},
 					leave: (id, room) => {
 						io.sockets.sockets.get(id)?.leave(room);
+					},
+					disconnect: (id) => {
+						io.sockets.sockets.get(id)?.disconnect(true);
 					},
 					socketsIn: (room) => [...(io.sockets.adapter.rooms.get(room) ?? [])],
 				},

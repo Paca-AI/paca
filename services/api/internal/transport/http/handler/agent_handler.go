@@ -448,6 +448,7 @@ func (h *AgentHandler) CreateAgent(w http.ResponseWriter, r *http.Request) {
 		ACPCommand:           req.ACPCommand,
 		ACPModel:             req.ACPModel,
 		ACPEffort:            req.ACPEffort,
+		ACPAutoApprove:       req.ACPAutoApprove,
 		CLIProvider:          req.CLIProvider,
 		CLIModel:             req.CLIModel,
 		CLIAuthMode:          req.CLIAuthMode,
@@ -509,6 +510,7 @@ func (h *AgentHandler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		ACPCommand:           req.ACPCommand,
 		ACPModel:             req.ACPModel,
 		ACPEffort:            req.ACPEffort,
+		ACPAutoApprove:       req.ACPAutoApprove,
 		CLIProvider:          req.CLIProvider,
 		CLIModel:             req.CLIModel,
 		CLIAuthMode:          req.CLIAuthMode,
@@ -690,6 +692,7 @@ func (h *AgentHandler) CreateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		ACPCommand:        req.ACPCommand,
 		ACPModel:          req.ACPModel,
 		ACPEffort:         req.ACPEffort,
+		ACPAutoApprove:    req.ACPAutoApprove,
 		SystemPrompt:      req.SystemPrompt,
 		MaxIterations:     req.MaxIterations,
 		TimeoutMinutes:    req.TimeoutMinutes,
@@ -746,6 +749,7 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		ACPCommand:        req.ACPCommand,
 		ACPModel:          req.ACPModel,
 		ACPEffort:         req.ACPEffort,
+		ACPAutoApprove:    req.ACPAutoApprove,
 		SystemPrompt:      req.SystemPrompt,
 		MaxIterations:     req.MaxIterations,
 		TimeoutMinutes:    req.TimeoutMinutes,
@@ -2481,7 +2485,12 @@ func (h *AgentHandler) ListAgentActivities(w http.ResponseWriter, r *http.Reques
 		f.EntityTypes = agentActivityEntityTypes
 	}
 
-	items, hasMore, err := h.activities.List(r.Context(), f, pageSize)
+	ctx, err := scopedContexts(r, h.listScoper, projectID, activityReads...)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	items, hasMore, err := h.activities.List(ctx, f, pageSize)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

@@ -118,9 +118,9 @@ const banner = (page: Page) =>
 	page.getByRole("alert").filter({ hasText: /Plugins? needs? an update/ });
 
 function pluginCard(page: Page, displayName: string): Locator {
-	return page
-		.getByText(displayName, { exact: true })
-		.locator("xpath=ancestor::div[contains(@class,'space-y-3')][1]");
+	return page.getByRole("listitem").filter({
+		has: page.getByRole("link", { name: displayName, exact: true }),
+	});
 }
 
 async function cleanup(request: APIRequestContext) {
@@ -260,9 +260,7 @@ test.describe("The marketplace card of a plugin on old permissions", () => {
 		await expect(
 			page.getByRole("heading", { name: "Plugin Settings" }),
 		).toBeVisible();
-		await page
-			.getByRole("tab", { name: "Marketplace", exact: true })
-			.click();
+		await page.getByRole("tab", { name: "Marketplace", exact: true }).click();
 	}
 
 	test("An installed legacy plugin carries an 'Uses old permissions' badge and an explanation", async ({

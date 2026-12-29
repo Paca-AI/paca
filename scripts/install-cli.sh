@@ -15,6 +15,7 @@
 # Environment variables (all optional):
 #   PACA_CLI_VERSION       Release tag to install (default: latest)
 #   PACA_CLI_INSTALL_DIR   Directory to install into (default: ~/.local/bin)
+#   PACA_SKIP_CHECKSUMS    1 installs a release that has no SHA256SUMS
 # The bridge installer's PACA_ACP_BRIDGE_VERSION and
 # PACA_ACP_BRIDGE_INSTALL_DIR are read when these are unset.
 
@@ -43,6 +44,68 @@ PACA_DEFAULT_VERSION="latest"
 VERSION="${PACA_CLI_VERSION:-${PACA_ACP_BRIDGE_VERSION:-$PACA_DEFAULT_VERSION}}"
 INSTALL_DIR="${PACA_CLI_INSTALL_DIR:-${PACA_ACP_BRIDGE_INSTALL_DIR:-$HOME/.local/bin}}"
 
+download() { curl -fsSL --retry 3 "$1" -o "$2"; }
+
+# ── Release integrity ─────────────────────────────────────────────────────────
+# Each release publishes SHA256SUMS for the files these scripts download, signed
+# by the release workflow with cosign (keyless). The scripts each ship as their
+# own download, so this block is kept identical in all of them.
+
+SIGNER_IDENTITY='^https://github\.com/Paca-AI/paca/\.github/workflows/cd\.yml@refs/tags/'
+SIGNER_ISSUER='https://token.actions.githubusercontent.com'
+
+sha256_of() {
+    if command -v sha256sum &>/dev/null; then
+        sha256sum "$1" | cut -d' ' -f1
+    elif command -v shasum &>/dev/null; then
+        shasum -a 256 "$1" | cut -d' ' -f1
+    else
+        die "Neither sha256sum nor shasum found. Install one and retry."
+    fi
+}
+
+# verify_signature DIR
+# Checks DIR/SHA256SUMS against its signature when cosign 3 or later is here.
+verify_signature() {
+    local dir="$1" major=""
+    if command -v cosign &>/dev/null; then
+        major="$(cosign version 2>&1 | sed -n 's/^GitVersion:[[:space:]]*v\([0-9]*\)\..*/\1/p')"
+    fi
+    if [[ -z "$major" || "$major" -lt 3 ]]; then
+        warn "cosign 3 or later not found — checking checksums only, not who published them."
+        return 0
+    fi
+    download "${RELEASE_BASE}/SHA256SUMS.sigstore.json" "$dir/SHA256SUMS.sigstore.json" \
+        || die "Could not download the signature of SHA256SUMS."
+    cosign verify-blob --bundle "$dir/SHA256SUMS.sigstore.json" \
+        --certificate-identity-regexp "$SIGNER_IDENTITY" \
+        --certificate-oidc-issuer "$SIGNER_ISSUER" \
+        "$dir/SHA256SUMS" \
+        || die "SHA256SUMS is not signed by Paca's release workflow. Nothing was installed."
+}
+
+# download_asset NAME DEST
+# Downloads a release file and writes it to DEST only if its checksum matches.
+download_asset() {
+    local name="$1" dest="$2" dir expected actual
+    dir="$(mktemp -d)"
+    download "${RELEASE_BASE}/${name}" "$dir/asset" || die "Failed to download ${RELEASE_BASE}/${name}"
+    if [[ "${PACA_SKIP_CHECKSUMS:-}" == "1" ]]; then
+        warn "PACA_SKIP_CHECKSUMS=1: ${name} was not verified."
+    else
+        download "${RELEASE_BASE}/SHA256SUMS" "$dir/SHA256SUMS" \
+            || die "This release has no SHA256SUMS to verify ${name} with. Releases published before checksums have none; set PACA_SKIP_CHECKSUMS=1 to install one unverified."
+        verify_signature "$dir"
+        expected="$(awk -v name="$name" '$2 == name { print $1 }' "$dir/SHA256SUMS")"
+        actual="$(sha256_of "$dir/asset")"
+        if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+            die "Checksum of ${name} does not match SHA256SUMS. Nothing was installed."
+        fi
+    fi
+    cp "$dir/asset" "$dest"
+    rm -rf "$dir"
+}
+
 # ── OS/arch detection ──────────────────────────────────────────────────────────
 
 case "$(uname -s)" in
@@ -67,7 +130,7 @@ if [[ "$VERSION" == "latest" ]]; then
 fi
 
 ARCHIVE="paca_${VERSION#v}_${GOOS}_${GOARCH}.tar.gz"
-URL="https://github.com/Paca-AI/paca/releases/download/${VERSION}/${ARCHIVE}"
+RELEASE_BASE="https://github.com/Paca-AI/paca/releases/download/${VERSION}"
 
 # ── Download and install ────────────────────────────────────────────────────────
 
@@ -76,9 +139,7 @@ bold "Installing paca (${GOOS}/${GOARCH}, ${VERSION})"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-if ! curl -fsSL "$URL" -o "$TMP_DIR/$ARCHIVE"; then
-    die "Failed to download $URL — check that $VERSION is a real release tag."
-fi
+download_asset "$ARCHIVE" "$TMP_DIR/$ARCHIVE"
 tar -xzf "$TMP_DIR/$ARCHIVE" -C "$TMP_DIR"
 
 mkdir -p "$INSTALL_DIR"

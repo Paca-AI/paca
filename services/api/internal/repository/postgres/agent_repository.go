@@ -47,6 +47,7 @@ type agentRecord struct {
 	ACPCommand         []byte  `db:"acp_command"`
 	ACPModel           string  `db:"acp_model"`
 	ACPEffort          string  `db:"acp_effort"`
+	ACPAutoApprove     bool    `db:"acp_auto_approve"`
 	ACPBridgeTokenHash *string `db:"acp_bridge_token_hash"`
 	// HasMCPAPIKey is derived: the agent has an active person-generated key
 	// (an api_keys row named 'MCP key'); keys the agent-runner derives for the
@@ -214,7 +215,7 @@ func NewAgentRepository(db *sqlx.DB) *AgentRepository {
 const agentSelectColsBase = `a.id, a.project_id,
 	CASE WHEN a.project_id IS NULL THEN 'global' ELSE 'project' END AS agent_scope,
 	ac.name, a.handle, ac.avatar_key, ac.avatar_thumb_key, a.agent_type, a.llm_provider, a.llm_model,
-	a.llm_api_key_secret, a.llm_base_url, a.acp_provider, a.acp_command, a.acp_model, a.acp_effort, a.acp_bridge_token_hash,
+	a.llm_api_key_secret, a.llm_base_url, a.acp_provider, a.acp_command, a.acp_model, a.acp_effort, a.acp_auto_approve, a.acp_bridge_token_hash,
 	EXISTS (SELECT 1 FROM api_keys k WHERE k.account_id = a.id AND k.name = 'MCP key' AND k.revoked_at IS NULL) AS has_mcp_api_key,
 	a.system_prompt,
 	a.max_iterations, a.timeout_minutes, a.parallelism_limit,
@@ -638,7 +639,7 @@ const insertAgentsSQL = `
 		  cli_provider, cli_model, cli_auth_mode, cli_api_key_secret, cli_login_verified_at,
 		  acp_model, acp_effort, assigned_comment_trigger, assigned_comment_window_minutes,
 		  trigger_task_assigned, trigger_comment_mention, trigger_description_write,
-		  trigger_automation_message, trigger_chat_message, allowed_project_ids)
+		  trigger_automation_message, trigger_chat_message, allowed_project_ids, acp_auto_approve)
 	VALUES `
 
 // agentRow is a's values in insertAgentsSQL's column order.
@@ -661,7 +662,7 @@ func agentRow(a *agentdom.Agent) ([]any, error) {
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
 		rec.ACPModel, rec.ACPEffort, rec.AssignedCommentTrigger, rec.AssignedCommentWindowMinutes,
 		rec.TriggerTaskAssigned, rec.TriggerCommentMention, rec.TriggerDescriptionWrite,
-		rec.TriggerAutomationMessage, rec.TriggerChatMessage, allowlist,
+		rec.TriggerAutomationMessage, rec.TriggerChatMessage, allowlist, rec.ACPAutoApprove,
 	}, nil
 }
 
@@ -690,8 +691,8 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			  assigned_comment_trigger=$21, assigned_comment_window_minutes=$22,
 			  trigger_task_assigned=$23, trigger_comment_mention=$24,
 			  trigger_description_write=$25, trigger_automation_message=$26,
-			  trigger_chat_message=$27
-			WHERE id=$28`,
+			  trigger_chat_message=$27, acp_auto_approve=$28
+			WHERE id=$29`,
 			a.Handle, a.LLMProvider, a.LLMModel, a.LLMBaseURL,
 			rec.ACPProvider, rec.ACPCommand,
 			a.SystemPrompt,
@@ -703,7 +704,7 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			a.AssignedCommentTrigger, a.AssignedCommentWindowMinutes,
 			a.TriggerTaskAssigned, a.TriggerCommentMention,
 			a.TriggerDescriptionWrite, a.TriggerAutomationMessage,
-			a.TriggerChatMessage, a.ID.String(),
+			a.TriggerChatMessage, rec.ACPAutoApprove, a.ID.String(),
 		)
 		if err != nil {
 			if isAgentHandleViolation(err) {
@@ -980,13 +981,24 @@ func (r *AgentRepository) LiveHandlesTaken(ctx context.Context, handles []string
 // four queries. An agent not visible in the project has no entry.
 func (r *AgentRepository) FindVisibleAgentsInProject(ctx context.Context, projectID uuid.UUID, agentIDs []uuid.UUID) (map[uuid.UUID]*agentdom.Agent, error) {
 	ids := uuidStrings(agentIDs)
-	var rows []agentRecord
-	if err := r.db.SelectContext(ctx, &rows, `
-		SELECT `+agentSelectCols+`
-		FROM `+agentFrom+`
+	query := `
+		SELECT ` + agentSelectCols + `
+		FROM ` + agentFrom + `
 		JOIN project_members pm ON pm.account_id = a.id AND pm.deleted_at IS NULL AND pm.project_id = $1
-		WHERE a.id = ANY($2::uuid[]) AND ac.deleted_at IS NULL`,
-		projectID.String(), ids); err != nil {
+		WHERE a.id = ANY($2::uuid[]) AND ac.deleted_at IS NULL`
+	sink := &argList{args: []any{projectID.String(), ids}}
+	clause, none, err := scopeSQL(ctx, "agent", agentScopeColumns, sink)
+	if err != nil {
+		return nil, err
+	}
+	if none {
+		return map[uuid.UUID]*agentdom.Agent{}, nil
+	}
+	if clause != "" {
+		query += " AND " + clause
+	}
+	var rows []agentRecord
+	if err := r.db.SelectContext(ctx, &rows, query, sink.args...); err != nil {
 		return nil, err
 	}
 	out := make(map[uuid.UUID]*agentdom.Agent, len(rows))
@@ -1444,11 +1456,23 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 		if clause != "" {
 			b.whereClauses = append(b.whereClauses, clause)
 		}
+		// And the agent each one belongs to, when a scope for agents is
+		// attached: a Deny on an agent closes its conversations.
+		clause, none, err = scopeSQL(ctx, "agent", conversationAgentScopeColumns, b)
+		if err != nil {
+			return nil, false, err
+		}
+		if none {
+			return []*agentdom.AgentConversation{}, false, nil
+		}
+		if clause != "" {
+			b.whereClauses = append(b.whereClauses, clause)
+		}
 	} else if in.GlobalOnly {
 		b.whereClauses = append(b.whereClauses, "project_id IS NULL")
 		// A global chat is authorized on its agent ("agent/<id>"), so the scope
 		// attached for agents applies to the agent of each conversation.
-		clause, none, err := scopeSQL(ctx, "agent", globalConversationAgentScopeColumns, b)
+		clause, none, err := scopeSQL(ctx, "agent", conversationAgentScopeColumns, b)
 		if err != nil {
 			return nil, false, err
 		}
@@ -1716,6 +1740,37 @@ func (r *AgentRepository) UpdateConversationTitle(ctx context.Context, id uuid.U
 		`UPDATE agent_conversations SET title=$1, title_set_by_user=true, updated_at=$2 WHERE id=$3`,
 		title, time.Now(), id.String())
 	return err
+}
+
+// FindPermissionRequest implements
+// agentdom.ConversationRepository.FindPermissionRequest. A later message counts
+// as an end too: the bridge of the turn that asked crashed before it could
+// report one, and the conversation went on without it.
+func (r *AgentRepository) FindPermissionRequest(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error) {
+	var row struct {
+		OptionIDs []byte `db:"option_ids"`
+		Resolved  bool   `db:"resolved"`
+	}
+	err := r.db.GetContext(ctx, &row, `
+		SELECT COALESCE(jsonb_path_query_array(q.payload, '$.options[*].optionId'), '[]'::jsonb) AS option_ids,
+		       EXISTS (SELECT 1 FROM agent_conversation_events a
+		                WHERE a.conversation_id = q.conversation_id
+		                  AND (a.event_type = 'permission_resolved' AND a.payload->>'requestId' = q.payload->>'requestId'
+		                    OR a.event_type = 'user_message' AND a.event_index > q.event_index)) AS resolved
+		FROM agent_conversation_events q
+		WHERE q.conversation_id = $1 AND q.event_type = 'permission_request' AND q.payload->>'requestId' = $2
+		LIMIT 1`, conversationID.String(), requestID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, agentdom.ErrPermissionRequestNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	req := &agentdom.PermissionRequest{Resolved: row.Resolved}
+	if err := json.Unmarshal(row.OptionIDs, &req.OptionIDs); err != nil {
+		return nil, fmt.Errorf("permission request %s: options: %w", requestID, err)
+	}
+	return req, nil
 }
 
 // SoftDeleteConversation marks a conversation deleted — see this method's
@@ -2349,6 +2404,7 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 	}
 	a.ACPModel = row.ACPModel
 	a.ACPEffort = row.ACPEffort
+	a.ACPAutoApprove = row.ACPAutoApprove
 	if len(row.ACPCommand) > 0 {
 		var cmd []string
 		if err := json.Unmarshal(row.ACPCommand, &cmd); err != nil {
@@ -2412,6 +2468,7 @@ func agentToRecord(a *agentdom.Agent) (agentRecord, error) {
 		ACPCommand:         cmdJSON,
 		ACPModel:           a.ACPModel,
 		ACPEffort:          a.ACPEffort,
+		ACPAutoApprove:     a.ACPAutoApprove,
 		CLIProvider:        a.CLIProvider,
 		CLIModel:           a.CLIModel,
 		CLIAuthMode:        cliAuthModeOrDefault(a.CLIAuthMode),

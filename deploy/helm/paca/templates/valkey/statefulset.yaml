@@ -21,6 +21,11 @@ spec:
       labels:
         {{- include "paca.componentLabels" (dict "root" . "component" "valkey") | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
+      {{- if include "paca.podSecurity" . }}
+      securityContext:
+        {{- include "paca.podSecurityContext" (dict) | nindent 8 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -28,8 +33,24 @@ spec:
       containers:
         - name: valkey
           image: "{{ .Values.valkey.image.repository }}:{{ .Values.valkey.image.tag }}"
-          # Password via env, not argv, so it stays out of the process list.
-          command: ["sh", "-c", 'exec valkey-server --appendonly yes --requirepass "$VALKEY_PASSWORD"']
+          {{- if include "paca.podSecurity" . }}
+          securityContext:
+            {{- include "paca.containerSecurityContext" (dict "add" (list "CHOWN" "DAC_OVERRIDE" "FOWNER" "SETGID" "SETUID")) | nindent 12 }}
+          {{- end }}
+          # The password reaches valkey-server as config on stdin, so it is never
+          # in a command line (`ps`, /proc), not even while the server starts.
+          command:
+            - sh
+            - -c
+            - |
+              password=$(printf '%s' "$VALKEY_PASSWORD" | sed 's/[\\"]/\\&/g')
+              {{- if include "paca.podSecurity" . }}
+              exec docker-entrypoint.sh valkey-server - --appendonly yes <<EOF
+              {{- else }}
+              exec valkey-server - --appendonly yes <<EOF
+              {{- end }}
+              requirepass "$password"
+              EOF
           env:
             - name: VALKEY_PASSWORD
               valueFrom:

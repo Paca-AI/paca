@@ -229,3 +229,67 @@ describe("deliverToReaders", () => {
 		expect(errors.sort()).toEqual(["expired", "flaky"]);
 	});
 });
+
+describe("AccessDecider document locks", () => {
+	const setup = () => {
+		const state = { locked: false, asked: [] as string[] };
+		const d = new AccessDecider("http://api", {
+			ttlMs: 60_000,
+			docLocked: async (_url, token) => {
+				state.asked.push(token);
+				return state.locked;
+			},
+		});
+		return { d, state };
+	};
+
+	it("keeps an unlocked answer until the lock changes", async () => {
+		const { d, state } = setup();
+		expect(await d.locked(viewer("u1"), "p", "d1")).toBe(false);
+		expect(await d.locked(viewer("u2"), "p", "d1")).toBe(false);
+		expect(state.asked).toEqual(["tok-u1"]);
+		state.locked = true;
+		d.forgetLock("d1");
+		expect(await d.locked(viewer("u1"), "p", "d1")).toBe(true);
+	});
+
+	it("asks again about a locked document, so an unlock is seen at once", async () => {
+		const { d, state } = setup();
+		state.locked = true;
+		expect(await d.locked(viewer("u1"), "p", "d1")).toBe(true);
+		state.locked = false;
+		expect(await d.locked(viewer("u1"), "p", "d1")).toBe(false);
+	});
+
+	it("does not keep an answer asked before the lock changed", async () => {
+		let answer: (locked: boolean) => void = () => {};
+		let calls = 0;
+		const d = new AccessDecider("http://api", {
+			docLocked: () => {
+				calls++;
+				return new Promise<boolean>((resolve) => {
+					answer = resolve;
+				});
+			},
+		});
+		const first = d.locked(viewer("u1"), "p", "d1");
+		d.forgetLock("d1");
+		answer(false);
+		await first;
+		void d.locked(viewer("u1"), "p", "d1");
+		expect(calls).toBe(2);
+	});
+});
+
+describe("AccessDecider tokens", () => {
+	it("does not answer one token from another token's cache or request", async () => {
+		const r = recorder((_q, token) => token === "live");
+		const d = new AccessDecider("http://api", { check: r.check });
+		const [live, dead] = await Promise.all([
+			d.can({ userId: "u1", rawToken: "live" }, "p", q("t1")),
+			d.can({ userId: "u1", rawToken: "dead" }, "p", q("t1")),
+		]);
+		expect([live, dead]).toEqual([true, false]);
+		expect(r.calls.map((c) => c[0])).toEqual(["live", "dead"]);
+	});
+});

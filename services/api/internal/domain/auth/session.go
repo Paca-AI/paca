@@ -78,6 +78,8 @@ type SessionService interface {
 	// RevokeOtherSessions signs out every session but keepID and reports how
 	// many it ended.
 	RevokeOtherSessions(ctx context.Context, userID uuid.UUID, keepID string) (int, error)
+	// RevokeAllSessions signs the account out everywhere.
+	RevokeAllSessions(ctx context.Context, userID uuid.UUID) error
 }
 
 // ParseUserAgent names the browser and operating system a User-Agent claims,

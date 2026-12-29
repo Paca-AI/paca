@@ -73,7 +73,7 @@ func TestImportJira_Attachments(t *testing.T) {
 	if len(h.store.attachments) != 2 {
 		t.Errorf("%d attachments, want 2", len(h.store.attachments))
 	}
-	if want := "tasks/" + task.ID.String() + "/" + log.FileID.String() + "/build_log.txt"; log.StorageKey != want {
+	if want := "tasks/" + task.ID.String() + "/" + log.ID.String() + "/build_log.txt"; log.StorageKey != want {
 		t.Errorf("key = %s, want %s", log.StorageKey, want)
 	}
 	if got := files.objects["bucket/"+log.StorageKey]; got != "a log" {

@@ -59,6 +59,7 @@ func TestGlobalChatRoutesNeedConversationsOnTheAgent(t *testing.T) {
 		{"POST", c + "/heartbeat", read, false},
 		{"POST", c + "/stop", write, false},
 		{"POST", c + "/pause", write, false},
+		{"POST", c + "/permission-requests/r-1/answer", write, false},
 		{"POST", c + "/messages", write, false},
 		{"PATCH", c, write, false},
 		{"DELETE", c, write, false},
@@ -119,7 +120,7 @@ func TestGlobalChatGatesOnMissingIDs(t *testing.T) {
 		{"POST", base + "/chat-sessions/" + uuid.NewString() + "/messages"},
 		{"POST", base + "/chat-sessions/" + projectSession.String() + "/messages"},
 		{"GET", c}, {"GET", c + "/events"}, {"POST", c + "/heartbeat"},
-		{"POST", c + "/stop"}, {"POST", c + "/pause"}, {"POST", c + "/messages"},
+		{"POST", c + "/stop"}, {"POST", c + "/pause"}, {"POST", c + "/messages"}, {"POST", c + "/permission-requests/r-1/answer"},
 		{"PATCH", c}, {"DELETE", c},
 		{"GET", me}, {"GET", me + "/events"},
 	} {

@@ -31,11 +31,15 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000066_unified_accounts.sql` | Introduces `accounts` (one row per user, agent or service account) as the single home for identity, name, avatar and soft-delete; `users` and `agents` become extension tables keyed by the account id; `role_attachments`, `project_members`, `api_keys` and the audit columns reference `accounts`; the duplicated and legacy columns are dropped. See [Accounts model](#accounts-model). |
 | `000096_documentation_in_files.sql` | One folder tree for Documentation and Files: documentation folders move into `file_folders` (same ids) under a locked per-project `documentation` system folder (`file_folders` gains `position`, `area`, `created_by_member`); `doc_folders` becomes an updatable view over that subtree; `documents.trashed_at` for restorable deletions; `file_items` gains documents (`<title>.md`, `text/markdown`) and `area`; deleting a documentation folder trashes its subtree. See `docs/product/unified-documentation-files.md`. |
 | `000108_add_initiatives.sql` | Adds `initiatives`, `initiative_projects` and `initiative_tasks` (workspace-level outcomes linking work in several projects) and grants `ADMIN` the `initiatives:*` actions. See [initiatives](initiatives.md). |
+| `000114_task_folder_owner.sql` | Ties a task's attachments folder to the task: `file_folders.task_id` (unique). Merges the folders a change of the project's task ID prefix had split, and renames them when the prefix changes. The attachment endpoints read the folder. See `docs/product/file-management.md`. |
+| `000115_drop_task_attachments.sql` | Drops `task_attachments`. The id an older attachment had there moves to `files.attachment_id`, and a file attached from outside the task's folder moves into it. |
 | `000116_project_groups.sql` | Adds `project_groups` and `projects.project_group_id` (a project is in at most one group). Grants `ADMIN` every action on project groups. See [project groups](project-groups.md). |
 | `000117_project_shortlist.sql` | Adds `project_shortlist`: the projects each account starred, and when it last opened one. |
 | `000118_project_group_members.sql` | Adds `project_group_members` (the roles an account has in every project of a group) and the view `effective_role_attachments` (direct roles and roles through a group). See [members of a project group](project-groups.md#members). |
 | `000119_oauth_agent_grants.sql` | Lets an OAuth grant act as an agent (`paca agent login`): `oauth_tokens.account_id` may name any account, and the new `granted_by` names the user who approved the grant. See [the CLI](cli.md). |
-| `000120_add_project_imports.sql` | Imports from other tools: `project_imports` (one run, its progress, report and encrypted source credentials) and `project_import_items` (what each thing read became). Grants `projects:import` to custom roles that name `projects:create`. See [Project Import Contracts](../api/http-design.md#project-import-contracts). |
+| `000120_grandfather_plugin_capabilities.sql` | Keeps the capabilities that now need approval for installed `com.paca.*` plugins. |
+| `000121_add_acp_auto_approve.sql` | Adds `agents.acp_auto_approve` (default `true`): whether the bridge approves an ACP agent's permission requests itself or a person answers them. |
+| `000122_add_project_imports.sql` | Imports from other tools: `project_imports` (one run, its progress, report and encrypted source credentials) and `project_import_items` (what each thing read became). Grants `projects:import` to custom roles that name `projects:create`. See [Project Import Contracts](../api/http-design.md#project-import-contracts). |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -57,7 +61,7 @@ Migration `000066` gives every actor (user, agent, service account) one `account
 | `role_attachments` | `account_id` replaces `principal_type` + `principal_id`, so the type is no longer stored twice and a deleted account can no longer leave orphans. It holds direct roles; those held through a project group are in `project_group_members`. Roles are the only source of permission: `users.role_id`, `agents.global_role_id`, `project_members.project_role_id` and the legacy role tables are gone. |
 | `project_members` | `account_id` replaces `user_id` + `agent_id` + `member_type`. `project_members.id` is unchanged, so tasks, activities, assignees, docs and conversations still reference it as the actor. Active membership is unique on `(project_id, account_id)`. |
 
-`users` and `agents` carry a constant `kind` column with a composite FK `(id, kind) -> accounts (id, kind)`, so an extension row can only point at an account of its own kind. Audit columns that name an actor (`files.uploaded_by`, `task_attachments.created_by`, `environments.created_by`, `page_annotations.created_by/resolved_by`, `project_exports.requested_by`, `workspace_settings.updated_by`, ...) now reference `accounts(id)`, because a service account can upload a file.
+`users` and `agents` carry a constant `kind` column with a composite FK `(id, kind) -> accounts (id, kind)`, so an extension row can only point at an account of its own kind. Audit columns that name an actor (`files.uploaded_by`, `environments.created_by`, `page_annotations.created_by/resolved_by`, `project_exports.requested_by`, `workspace_settings.updated_by`, ...) now reference `accounts(id)`, because a service account can upload a file.
 
 **Identifier uniqueness.** `users.username`, `users.email` and `agents.handle` must be unique among *live* accounts, but a partial index cannot read `accounts.deleted_at`, and copying the flag would make liveness two facts. One trigger function, `enforce_live_unique_identifiers`, rejects a row whose identifier is held by another live account (`handle` per project, or workspace-wide for a global agent), raising `unique_violation` with the old constraint names. Email is compared case-sensitively, as the old index did. A second trigger, `delete_owning_account`, removes the `accounts` row when a `users`/`agents` row is hard-deleted.
 
@@ -377,20 +381,10 @@ Table files {
   upload_status text [not null, default: 'pending', note: 'pending | uploaded | failed']
   multipart_upload_id text [null, note: 'Non-null only while a multipart upload is in progress']
   uploaded_by uuid [ref: > accounts.id, note: 'Any account (a service account can upload).']
+  // A task's attachments are the files of its folder (file_folders.task_id).
+  attachment_id uuid [null, note: 'Id the attachment had before 000115, which saved links use']
   created_at timestamp
   updated_at timestamp
-}
-
-Table task_attachments {
-  id uuid [primary key]
-  task_id uuid [not null, ref: > tasks.id]
-  file_id uuid [not null, ref: > files.id]
-  created_by uuid [ref: > accounts.id]
-  created_at timestamp [not null]
-
-  indexes {
-    (task_id, file_id) [unique]
-  }
 }
 
 // A task can have multiple assignees; task_assignees is the join table.
@@ -558,6 +552,7 @@ Table agents {
   acp_command jsonb [not null, default: '[]', note: 'JSON array of the launch command + args. Only meaningful when acp_provider = custom.']
   acp_model text [not null, default: '', note: 'Optional model id the bridge requests after session/new. Empty = provider default.']
   acp_effort text [not null, default: '', note: 'Optional reasoning-effort value the bridge requests after session/new. Empty = provider default.']
+  acp_auto_approve boolean [not null, default: true, note: 'Whether the bridge approves the permission requests of the coding CLI itself. false = a person answers each in the conversation.']
   acp_bridge_token_hash varchar [null, note: 'SHA-256 hex digest of the current local-bridge auth token. The plaintext is shown once, never persisted.']
   system_prompt text [not null, default: '']
   max_iterations integer [not null, default: 50]

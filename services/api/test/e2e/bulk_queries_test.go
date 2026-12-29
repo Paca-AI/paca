@@ -19,6 +19,7 @@ import (
 type bundleEncryptor struct{}
 
 func (bundleEncryptor) Encrypt(s string) (string, error) { return "enc:" + s, nil }
+func (bundleEncryptor) Seal(s string) (string, error)    { return "sealed:" + s, nil }
 
 func TestE2EBulkQueries(t *testing.T) {
 	t.Parallel()

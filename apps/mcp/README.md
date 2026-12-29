@@ -181,7 +181,7 @@ Generate it from the agent's setup page in the Paca UI (Project → Agents → t
 
 When `PACA_AGENT_ID` is not set:
 
-1. **Authentication**: Uses user's personal API key (from Settings → API Keys)
+1. **Authentication**: Uses user's personal API key (from Account → API keys)
 2. **No Impersonation**: Acts as the authenticated user directly
 
 **Configuration:**
@@ -464,7 +464,7 @@ Installed Paca plugins can contribute additional MCP tools. When the server star
 
 Plugin tools appear alongside core tools — there is no distinction from the AI client's perspective.
 
-To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](../../plugin-sdk-mcp/README.md) SDK.
+To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](https://github.com/Paca-AI/plugin-sdk-mcp) SDK.
 
 ## Remote mode (experimental)
 
@@ -509,7 +509,7 @@ the API's permission checks apply unchanged.
 | `PACA_MCP_MAX_SESSIONS_PER_KEY` | `10` | Sessions one key may hold open; past it, `429` |
 | `PACA_API_URL`, `PACA_GATEWAY_URL` | as above | Where the Paca API and plugin bundles are |
 
-Before a credential is accepted, at most 32 `initialize` requests are handled at once, 8 from one client address; past that the answer is `429`.
+Before a credential is accepted, at most 32 `initialize` requests are handled at once, 8 from one client address; past that the answer is `429`. The client address is the last `X-Forwarded-For` entry only when the connection comes from a loopback or private address (the reverse proxy); a connection from a public address counts as itself.
 
 `PACA_API_KEY` is not read in this mode.
 
@@ -1006,7 +1006,7 @@ To test with the MCP Inspector:
 npm run inspector
 ```
 
-For detailed information about the codebase structure, how to add new tools, and code style guidelines, see [DEVELOPMENT.md](./DEVELOPMENT.md).
+For the codebase structure and how to add new tools, see [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## License
 

@@ -289,3 +289,22 @@ Feature: Workflow automation
         | 2026-05-31 | before |
         | 2026-06-01 | on     |
         | 2026-06-02 | after  |
+
+  @authenticated
+  Rule: A date condition relative to today compares calendar days
+
+    Background:
+      Given an active automation runs when a task's status changes to "In Progress"
+      And its condition has a branch "Due date equals 3 days from today" that adds the tag "due"
+      And its condition has a branch "Due date not equals 3 days from today" that adds the tag "not-due"
+
+    Scenario Outline: The branch depends on the day the task is due
+      Given a task that is due in <days> days
+      When the task's status changes to "In Progress"
+      Then the task should have the tag "<tag>" and no other tag
+
+      Examples:
+        | days | tag     |
+        | 2    | not-due |
+        | 3    | due     |
+        | 4    | not-due |

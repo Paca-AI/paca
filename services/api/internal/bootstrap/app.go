@@ -105,6 +105,9 @@ type App struct {
 // New builds all dependencies and returns a ready-to-run App.
 func New(cfg *config.Config) (*App, error) {
 	log := logger.New(cfg.Env)
+	for _, warning := range cfg.Warnings() {
+		log.Warn("insecure configuration: " + warning)
+	}
 
 	// --- Platform -----------------------------------------------------------
 	db, err := database.Open(database.Config{
@@ -213,6 +216,7 @@ func New(cfg *config.Config) (*App, error) {
 	// So signing a device out also ends the access token it already holds.
 	tokenManager.WithRevocationCheck(refreshStore.IsFamilyRevoked)
 	userService := usersvc.New(userRepo, permissionStore).
+		WithSessionRevoker(authService).
 		WithPasswordSetTokenRepo(passwordSetTokenRepo).
 		WithEventPublishing(publisher).
 		WithGrantsNotifier(iamNotifier)
@@ -256,17 +260,16 @@ func New(cfg *config.Config) (*App, error) {
 	triggerGate := triggergate.New(agentService, authorizer, projectRepo, httpmw.AgentRepoLookups{Repo: agentRepo})
 	settingsService := settingssvc.New(settingsRepo)
 	// encryptor is reused, verbatim, for every at-rest secret in this
-	// codebase (agent LLM keys, environment secrets, and — see below —
-	// each project's own Jev API key): a nil encryptor (ENCRYPTION_KEY
-	// unset) is a valid, non-fatal state that every WithEncryptor-style
-	// caller falls back to storing/reading plaintext for.
+	// codebase. A nil encryptor (ENCRYPTION_KEY unset or invalid) is not fatal:
+	// every WithEncryptor-style caller then refuses to store a new secret, and
+	// still reads one an earlier version stored in plaintext.
 	var encryptor *secret.Encryptor
 	if cfg.Security.EncryptionKey != "" {
 		keyBytes, hexErr := secret.DecodeHexKey(cfg.Security.EncryptionKey)
 		if hexErr != nil {
-			log.Warn("agent LLM key encryption disabled: invalid ENCRYPTION_KEY", "error", hexErr)
+			log.Error("secrets cannot be stored: invalid ENCRYPTION_KEY (64 hex characters expected)", "error", hexErr)
 		} else if enc, encErr := secret.NewEncryptor(keyBytes); encErr != nil {
-			log.Warn("agent LLM key encryption disabled: encryptor init failed", "error", encErr)
+			log.Error("secrets cannot be stored: encryptor init failed", "error", encErr)
 		} else {
 			encryptor = enc
 			agentService = agentService.WithEncryptor(enc)
@@ -275,17 +278,16 @@ func New(cfg *config.Config) (*App, error) {
 			// agents.llm_api_key_secret (see migration 000042's own doc
 			// comment on that column, and environmentsvc.Service.WithEncryptor).
 			environmentService = environmentService.WithEncryptor(enc)
-			log.Info("agent LLM API key at-rest encryption enabled")
+			log.Info("at-rest secret encryption enabled")
 		}
 	} else {
-		// Not fatal — deployments using only ACP-type agents and no plugins
-		// with stored secrets have nothing to encrypt. But when this is
-		// unintentional, the effect is silent: encryptKey() falls back to
-		// storing the plaintext unchanged when no encryptor is configured, so
-		// LLM API keys, plugin secrets, and per-project Jev API keys end up
-		// in the database in plaintext with no error or signal anywhere.
-		// Surface it once at startup.
-		log.Warn("ENCRYPTION_KEY not set: agent LLM API keys, plugin secrets, and project Jev API keys will be stored in plaintext, not encrypted")
+		// Not fatal: deployments using only ACP-type agents have nothing to
+		// encrypt. Anything that would store a secret is refused.
+		log.Warn("ENCRYPTION_KEY not set: secrets (agent and project API keys, MCP and environment variable values, call_api headers and bodies, SSO client secrets) cannot be saved; set it with: openssl rand -hex 32")
+	}
+	// Before anything serves: values an earlier version stored in plaintext.
+	if err := pgRepo.EncryptStoredSecrets(context.Background(), db, encryptor, log); err != nil {
+		return nil, fmt.Errorf("bootstrap: %w", err)
 	}
 	// IP allow-lists and TOTP second factor, checked after the password. With
 	// no enrollments, CIDRs or policy configured (the default) it is a no-op.
@@ -318,6 +320,19 @@ func New(cfg *config.Config) (*App, error) {
 	ssoService := ssosvc.New(pgRepo.NewSSORepository(db), redisRepo.NewSSOStateStore(redisClient, 10*time.Minute),
 		userRepo, userService, authService, log).WithEncryptor(encryptor).WithIPCheck(mfaService).
 		WithPasswordPolicy(mfaService)
+	ssoPrivateHosts, rejectedSSOHosts := ssosvc.NewPrivateHosts(cfg.SSO.PrivateHosts)
+	for _, entry := range rejectedSSOHosts {
+		log.Warn("SSO_PRIVATE_HOSTS: ignoring entry, only exact ASCII hostnames and IP addresses are accepted", "entry", entry)
+	}
+	if !ssoPrivateHosts.Empty() {
+		log.Warn("SSO may reach private network addresses for these hosts", "hosts", ssoPrivateHosts.Names())
+	}
+	ssoService.WithPrivateHosts(ssoPrivateHosts)
+	go func() {
+		warnCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		ssoService.WarnUnreachableProviders(warnCtx)
+	}()
 	// SSO-only mode: turning it on needs an enabled provider, and password
 	// set/reset/change is refused to the accounts it keeps off passwords.
 	mfaService.WithSSOProviders(ssoService)
@@ -343,7 +358,7 @@ func New(cfg *config.Config) (*App, error) {
 	environmentConsumer := worker.NewEnvironmentCommandConsumer(redisClient, environmentService, log)
 	docService := docsvc.New(docRepo, projectRepo).WithRealtime(publisher).WithViews(viewRepo)
 	docActivityService := docsvc.NewActivityService(activityLog, docRepo).WithAgentTrigger(triggerGate, projectRepo).WithNotificationService(notificationService)
-	automationService := automationsvc.New(automationRepo, taskRepo, projectRepo, publisher)
+	automationService := automationsvc.New(automationRepo, taskRepo, projectRepo, publisher).WithEncryptor(encryptor)
 	automationConsumer := worker.NewAutomationConsumer(redisClient, automationRepo, taskRepo, taskService, activityService, publisher, log).WithNotifier(notificationService).WithUserSetRecorder(taskRepo)
 	taskAutofillConsumer := worker.NewTaskAutofillConsumer(redisClient, taskService, taskRepo, projectService, activityService, encryptor, log)
 	taskAutoAssignConsumer := worker.NewTaskAutoAssignConsumer(redisClient, taskService, projectRepo, projectService, activityService, encryptor, log)
@@ -372,7 +387,7 @@ func New(cfg *config.Config) (*App, error) {
 
 	attachmentService := attachmentsvc.New(attachmentRepo, attachmentsvc.NewTaskOwnerChecker(taskRepo), attachmentsvc.NewDocOwnerChecker(docRepo), storageClient, cfg.Storage.Bucket)
 	fileRepo := pgRepo.NewFileRepository(db)
-	fileService := filesvc.New(fileRepo, attachmentRepo, storageClient, cfg.Storage.Bucket).WithRealtime(publisher)
+	fileService := filesvc.New(fileRepo, attachmentRepo, storageClient, cfg.Storage.Bucket).WithRealtime(publisher).WithTaskActivity(activityService)
 	fileTrashPurger := worker.NewFileTrashPurger(redisClient, fileService, log)
 	// projectExportService builds asynchronous project exports (a zip of tasks,
 	// task comments/activities and docs):
@@ -389,8 +404,8 @@ func New(cfg *config.Config) (*App, error) {
 		userRepo, taskRepo, encryptor, publisher, log).WithFiles(storageClient, cfg.Storage.Bucket).WithSchemaCache(taskService)
 	projectImportConsumer := worker.NewProjectImportConsumer(redisClient, projectImportService, log)
 	// annotationService backs the Paca browser extension's on-page comments
-	// (apps/extension) — attachmentRepo satisfies TaskAttachmentLinker
-	// directly (its own CreateTaskAttachment), and taskService/
+	// (apps/extension) — attachmentRepo satisfies TaskFolderMover
+	// directly (its own MoveFileToTaskFolder), and taskService/
 	// environmentService/storageClient are the same instances already
 	// wired above, not new ones.
 	annotationService := annotationsvc.New(annotationRepo, environmentService, taskService, attachmentRepo, attachmentRepo, storageClient, cfg.Storage.Bucket).
@@ -524,6 +539,8 @@ func New(cfg *config.Config) (*App, error) {
 	// unkeyed call_api request reuse it and skip the dial check — resolveJevAnswer
 	// uses the per-project client's own transport, so no shared client is needed.
 
+	outboundHostService := pluginsvc.NewOutboundHostService(pgRepo.NewPluginOutboundHostRepository(db), pluginRepo)
+
 	pluginRuntime := pluginrt.NewRuntime(pluginStore, pluginrt.HostServices{
 		DB:        sqlDB,
 		Log:       log,
@@ -539,8 +556,10 @@ func New(cfg *config.Config) (*App, error) {
 		// netguard's own package doc says it was built for but never got
 		// wired up. PLUGIN_FETCH_PRIVATE_HOSTS relaxes the IP rule for the
 		// listed hosts only, for this client only; the pin stays.
-		HTTPClient:             netguard.NewSafeHTTPClientWithPrivateHosts(30*time.Second, fetchPrivateHosts),
+		HTTPClient:             netguard.NewPluginFetchClient(30*time.Second, fetchPrivateHosts),
 		FetchPrivateHosts:      fetchPrivateHosts,
+		OutboundHosts:          outboundHostService,
+		SMTPPorts:              cfg.Plugins.SMTPAllowedPorts,
 		Authorizer:             authorizer,
 		Cache:                  cacheStore,
 		SettingsReader:         settingsReader,
@@ -555,6 +574,10 @@ func New(cfg *config.Config) (*App, error) {
 		MaxMemoryPages:      cfg.Plugins.Limits.MaxMemoryPages,
 		MaxRequestBodyBytes: cfg.Plugins.Limits.MaxRequestBodyBytes,
 		MaxInstances:        cfg.Plugins.Limits.MaxInstances,
+		MaxCacheBytes:       cfg.Plugins.Limits.MaxCacheBytes,
+		MaxCacheKeys:        cfg.Plugins.Limits.MaxCacheKeys,
+		MaxStorageBytes:     cfg.Plugins.Limits.MaxStorageBytes,
+		LogLinesPerSecond:   cfg.Plugins.Limits.LogLinesPerSecond,
 	}, log)
 	marketplaceClient := pluginrt.NewMarketplaceClient(cfg.Plugins.MarketplaceCatalogURL, cfg.Plugins.MarketplaceTimeout)
 	installerHTTPClient := &http.Client{Timeout: cfg.Plugins.MarketplaceTimeout}
@@ -592,7 +615,7 @@ func New(cfg *config.Config) (*App, error) {
 	// creation/update (rejecting unrecognized types), automationConsumer.
 	// WithPluginRuntime dispatches plugin condition/action nodes mid-walk via
 	// the same EvaluateCondition/RunAction WASM bridge HandleRequest uses.
-	automationConsumer.WithJevProjectService(projectService, encryptor)
+	automationConsumer.WithJevProjectService(projectService, encryptor).WithEncryptor(encryptor)
 	// trigger_ai_agent starts an agent conversation without ever touching the
 	// task's assignee: task-bound, it dispatches straight to
 	// agentService.TriggerTaskAssigned; task-less (a cron/api_trigger/
@@ -730,7 +753,7 @@ func New(cfg *config.Config) (*App, error) {
 		User:                handler.NewUserHandler(userService, authService).WithAvatarService(attachmentService),
 		Role:                handler.NewRoleHandler(roleService),
 		Roles:               roleRepo,
-		ProjectActivity:     handler.NewProjectActivityHandler(activityLog, attachmentService),
+		ProjectActivity:     handler.NewProjectActivityHandler(activityLog, attachmentService).WithListScoper(authorizer),
 		ProjectExport:       handler.NewProjectExportHandler(projectExportService),
 		ProjectImport:       handler.NewProjectImportHandler(projectImportService),
 		Project: handler.NewProjectHandler(
@@ -777,7 +800,7 @@ func New(cfg *config.Config) (*App, error) {
 			handler.WithSprintDefaultTaskStatuses(taskService),
 		),
 		View:       handler.NewViewHandler(viewService).WithViewListScoper(authorizer),
-		Attachment: handler.NewAttachmentHandler(attachmentService),
+		Attachment: handler.NewAttachmentHandler(attachmentService, activityService),
 		Document: handler.NewDocumentHandler(docService, docActivityService).
 			WithPublicURL(cfg.Server.PublicURL).
 			WithDocListScoper(authorizer).
@@ -797,6 +820,7 @@ func New(cfg *config.Config) (*App, error) {
 		Skills:             handler.NewSkillsHandler(pluginService, pluginStore),
 		PluginAssets:       handler.NewPluginAssetsHandler(pluginStore),
 		Plugin:             pluginHandler,
+		PluginOutboundHost: handler.NewPluginOutboundHostHandler(outboundHostService),
 		Agent:              agentHandler,
 		ConfigBundle:       configBundleHandler,
 		Environment:        environmentHandler,

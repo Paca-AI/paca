@@ -48,6 +48,9 @@ var noCommand = map[string]string{
 	// An import takes a Jira API token and a choice of who each person is.
 	"* /imports/jira*":         "imports are set up in the web app's wizard",
 	"* /projects/{}/imports/*": "imports are watched and retried on their page in the web app",
+	// An agent could use the sign-in of the computer it runs on to answer itself.
+	"POST /agents/conversations/{}/permission-requests/{}/answer":      "answering an agent's permission request is web-only",
+	"POST /projects/{}/conversations/{}/permission-requests/{}/answer": "answering an agent's permission request is web-only",
 	// Not for people or agents at a command line.
 	"PUT /projects/{}/opened":       "the web app notes what you opened, to order its home page",
 	"* /.well-known/*":              "OAuth discovery, read by paca auth login",

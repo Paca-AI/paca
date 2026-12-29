@@ -97,7 +97,7 @@ func TestAgentBridgeTicket(t *testing.T) {
 		t.Fatal(err)
 	}
 	parts := strings.Split(string(raw), "|")
-	if len(parts) != 5 || parts[0] != "bridge" || parts[1] != agentID.String() || parts[3] != "grant-1" {
+	if len(parts) != 6 || parts[0] != "bridge" || parts[1] != agentID.String() || parts[3] != "grant-1" {
 		t.Fatalf("ticket = %q", raw)
 	}
 	expires, err := strconv.ParseInt(parts[2], 10, 64)
@@ -105,8 +105,8 @@ func TestAgentBridgeTicket(t *testing.T) {
 		t.Errorf("expires = %q", parts[2])
 	}
 	mac := hmac.New(sha256.New, []byte(key))
-	mac.Write([]byte(strings.Join(parts[:4], "|")))
-	if parts[4] != hex.EncodeToString(mac.Sum(nil)) {
+	mac.Write([]byte(strings.Join(parts[:5], "|")))
+	if parts[5] != hex.EncodeToString(mac.Sum(nil)) {
 		t.Error("bad signature")
 	}
 }

@@ -2150,13 +2150,9 @@ export function AgentDetailView({
 
 	// Both permission hooks are always called (never conditionally, per the
 	// rules of hooks) — useProjectPermissions no-ops its own query when
-	// projectId is falsy, so only the one matching the current scope
-	// actually fetches.
+	// projectId is falsy, so it only fetches inside a project.
 	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
 	const { hasPermission: hasGlobalPermission } = usePermissions();
-	const canWrite = projectId
-		? hasProjectPermission("agents:write")
-		: hasGlobalPermission("agents:write");
 	const canRead = projectId ? hasProjectPermission("agents:read") : false;
 
 	const { data: projectAgent } = useQuery({
@@ -2168,6 +2164,14 @@ export function AgentDetailView({
 		enabled: !projectId,
 	});
 	const agent = projectId ? projectAgent : globalAgentData;
+
+	// A global agent is shared by every project it is invited into, so the API
+	// takes a change to it only from someone with agents:write in the workspace,
+	// also when it is opened from one of those projects.
+	const canWrite =
+		projectId && agent?.agent_scope !== "global"
+			? hasProjectPermission("agents:write")
+			: hasGlobalPermission("agents:write");
 
 	const [activeTab, setActiveTab] = useState<Tab>(() => {
 		const hash = window.location.hash.slice(1);

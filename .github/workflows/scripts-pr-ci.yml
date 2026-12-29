@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# The upgrade smoke tests run this checkout's scripts against whatever release
+# is latest, which may predate SHA256SUMS. test_release_checksums.py covers the
+# verification itself.
+env:
+  PACA_SKIP_CHECKSUMS: "1"
+
 concurrency:
   group: scripts-pr-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -19,11 +25,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
       - name: Check connection preservation and service scaling
         run: python3 scripts/tests/test_external_valkey.py
+      - name: Check the installers verify release checksums
+        run: env -u PACA_SKIP_CHECKSUMS python3 scripts/tests/test_release_checksums.py
 
   helm-chart:
     name: Sandbox NetworkPolicy keeps DinD closed
@@ -31,7 +39,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
       - name: Render the Helm chart and check the sandbox NetworkPolicy
@@ -40,6 +48,10 @@ jobs:
         run: python3 scripts/tests/test_helm_oauth.py
       - name: Check Compose keeps sandboxes off the data stores' network
         run: python3 scripts/tests/test_compose_sandbox_network.py
+      - name: Check the internal gateway port and the Valkey password stay private
+        run: python3 scripts/tests/test_gateway_and_valkey_exposure.py
+      - name: Check chart workloads run non-root without API tokens
+        run: python3 scripts/tests/test_helm_pod_security.py
 
   caddy-mcp-route:
     name: Remote MCP gateway route is off by default
@@ -47,7 +59,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
       - name: Adapt the three Caddyfiles with MCP_REMOTE unset, off and on
@@ -69,7 +81,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
@@ -93,7 +105,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
@@ -178,7 +190,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
@@ -760,7 +772,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
 
@@ -886,8 +898,24 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
       - name: Check the image pin, enable, disable (--scale), reruns and refusals
         run: python3 scripts/tests/test_remote_mcp_scripts.py
+
+  script-safety:
+    name: Plugin paths, skill downloads and secret file modes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+      - name: Check the plugin scripts stay inside the plugin store
+        run: python3 scripts/tests/test_plugin_script_paths.py
+      - name: Check what the skills installer writes and fetches
+        run: python3 scripts/tests/test_skills_installer_fetch.py
+      - name: Check .env, its backups and database dumps are private
+        run: python3 scripts/tests/test_secret_file_modes.py

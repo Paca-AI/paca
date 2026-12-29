@@ -31,7 +31,7 @@
 // asked about, which is the single-replica behaviour this service always had.
 
 import type { AccessDecider, Viewer } from "./access.ts";
-import type { AccessQuery } from "./api-client.ts";
+import { type AccessQuery, ApiRequestError } from "./api-client.ts";
 import {
 	asBytes,
 	type CollabErrorReason,
@@ -87,6 +87,7 @@ export interface LocalSockets {
 		payload: unknown,
 	): void;
 	leave(socketId: string, room: string): void;
+	disconnect(socketId: string): void;
 	// socketsIn lists the local sockets in a room.
 	socketsIn(room: string): string[];
 }
@@ -110,6 +111,8 @@ export type ClusterMessage =
 			socketId: string;
 			projectId: string;
 			queries: AccessQuery[];
+			// Set to ask whether this document is locked instead.
+			lockedDoc?: string;
 	  }
 	// allowed is absent when the check could not be made.
 	| { type: "checkResult"; corr: string; allowed?: boolean[] }
@@ -123,7 +126,7 @@ export type ClusterMessage =
 	| { type: "leave"; from: string; socketId: string; room: unknown }
 	| { type: "leaveAll"; from: string; socketId: string }
 	| { type: "deliver"; socketId: string; event: string; payload: unknown }
-	| { type: "revoke"; socketId: string; room: string }
+	| { type: "revoke"; socketId: string; room: string; locked?: boolean }
 	| {
 			type: "broadcast";
 			room: string;
@@ -428,6 +431,7 @@ export class CollabCluster {
 		socketId: string,
 		projectId: string,
 		queries: AccessQuery[],
+		lockedDoc?: string,
 	): Promise<boolean[]> {
 		const allowed = await this.request(replica, (corr) => ({
 			type: "check",
@@ -436,8 +440,10 @@ export class CollabCluster {
 			socketId,
 			projectId,
 			queries,
+			lockedDoc,
 		}));
-		if (!Array.isArray(allowed) || allowed.length !== queries.length) {
+		const want = lockedDoc ? 1 : queries.length;
+		if (!Array.isArray(allowed) || allowed.length !== want) {
 			throw new Error(`replica ${replica} could not check access`);
 		}
 		return allowed as boolean[];
@@ -513,7 +519,11 @@ export class CollabCluster {
 			case "revoke":
 				this.local.leave(m.socketId, m.room);
 				this.untrackRemote(m.socketId, m.room);
-				this.local.emit(m.socketId, "collab:revoked", { room: m.room });
+				this.local.emit(
+					m.socketId,
+					m.locked ? "collab:locked" : "collab:revoked",
+					{ room: m.room },
+				);
 				return;
 			case "broadcast":
 				this.local.emitToRoom(
@@ -539,9 +549,15 @@ export class CollabCluster {
 		let allowed: boolean[] | undefined;
 		if (viewer) {
 			try {
-				allowed = await this.decider.ask(viewer, m.projectId, m.queries);
+				allowed = m.lockedDoc
+					? [await this.decider.askLocked(viewer, m.projectId, m.lockedDoc)]
+					: await this.decider.ask(viewer, m.projectId, m.queries);
 			} catch (err) {
 				this.logger.warn({ err }, "remote collab access check failed");
+				// The socket is held here, so its dead token ends it here.
+				if (err instanceof ApiRequestError && err.status === 401) {
+					this.local.disconnect(m.socketId);
+				}
 			}
 		}
 		this.send(m.from, { type: "checkResult", corr: m.corr, allowed });
@@ -563,6 +579,16 @@ export class CollabCluster {
 				rawToken: "",
 				check: (projectId, queries) =>
 					this.remoteCheck(m.from, m.socketId, projectId, queries),
+				locked: async (projectId, docId) => {
+					const [locked] = await this.remoteCheck(
+						m.from,
+						m.socketId,
+						projectId,
+						[],
+						docId,
+					);
+					return locked === true;
+				},
 			};
 			result = await this.hub.join(m.socketId, viewer, req, {
 				enter: () => {},
@@ -612,7 +638,24 @@ export class CollabCluster {
 				this.local.emit(socketId, event, payload);
 			}
 		};
+		const remove = (socketId: string, room: string, locked?: boolean) => {
+			const remote = this.remoteMembers.get(socketId);
+			if (remote) {
+				this.dropRemoteRoom(socketId, room);
+				this.send(remote.replica, { type: "revoke", socketId, room, locked });
+				return;
+			}
+			this.local.leave(socketId, room);
+			this.local.emit(socketId, locked ? "collab:locked" : "collab:revoked", {
+				room,
+			});
+		};
 		return {
+			revoke: (socketId, room) => remove(socketId, room),
+			lock: (socketId, room) => remove(socketId, room, true),
+			// Only for a socket held here: a remote one is ended where its
+			// token is checked (onCheck).
+			disconnect: (socketId) => this.local.disconnect(socketId),
 			broadcast: (room, except, event, payload) => {
 				this.local.emitToRoom(room, except, event, payload);
 				const replicas = new Set<string>();
@@ -628,16 +671,6 @@ export class CollabCluster {
 						payload: encodeBinary(payload),
 					});
 				}
-			},
-			revoke: (socketId, room) => {
-				const remote = this.remoteMembers.get(socketId);
-				if (remote) {
-					this.dropRemoteRoom(socketId, room);
-					this.send(remote.replica, { type: "revoke", socketId, room });
-					return;
-				}
-				this.local.leave(socketId, room);
-				this.local.emit(socketId, "collab:revoked", { room });
 			},
 			grantSeed: (socketId, room) => deliver(socketId, "collab:seed", { room }),
 			cancelSeed: (socketId, room) =>

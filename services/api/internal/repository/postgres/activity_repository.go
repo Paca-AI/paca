@@ -186,6 +186,13 @@ func (r *ActivityRepository) List(ctx context.Context, f activitydom.ListFilter,
 		args = append(args, f.Cursor.CreatedAt, f.Cursor.ID.String())
 		where = append(where, fmt.Sprintf("(a.created_at, a.id) < ($%d, $%d)", len(args)-1, len(args)))
 	}
+	sink := &argList{args: args}
+	scoped, err := activityScopeSQL(ctx, sink)
+	if err != nil {
+		return nil, false, err
+	}
+	where = append(where, scoped...)
+	args = sink.args
 	args = append(args, limit+1)
 	query := activitySelectSQL + " WHERE " + strings.Join(where, " AND ") +
 		fmt.Sprintf(" ORDER BY a.created_at DESC, a.id DESC LIMIT $%d", len(args))

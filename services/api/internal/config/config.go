@@ -15,6 +15,7 @@ type Config struct {
 	Security   SecurityConfig
 	Plugins    PluginsConfig
 	Jev        JevConfig
+	SSO        SSOConfig
 	Release    ReleaseConfig
 	Automation AutomationConfig
 	OAuth      OAuthConfig
@@ -134,9 +135,8 @@ type ServerConfig struct {
 	// across subdomains. Changing it invalidates every registered passkey.
 	PasskeyRPID string
 	// CORSAllowedOrigins is the allow-list of frontend origins permitted to
-	// make cross-origin requests. A single "*" (the default, for backward
-	// compatibility with existing deployments that don't set CORS_ORIGINS)
-	// reflects Access-Control-Allow-Origin: * for every request; any other
+	// make cross-origin requests. Empty (the default) allows none; a single
+	// "*" reflects Access-Control-Allow-Origin: * for every request; any other
 	// value is an exact-match allow-list. Configure via the comma-separated
 	// CORS_ORIGINS environment variable, e.g. "https://paca.example.com".
 	CORSAllowedOrigins []string
@@ -276,6 +276,10 @@ type PluginsConfig struct {
 	// endpoints also live in this range.
 	FetchAllowCGNAT bool
 
+	// SMTPAllowedPorts are the ports paca.send_email may dial
+	// (PLUGIN_SMTP_ALLOWED_PORTS). Empty means the standard mail ports.
+	SMTPAllowedPorts []int
+
 	// Limits holds resource limits enforced on plugin WASM execution.
 	Limits PluginLimitsConfig
 }
@@ -297,6 +301,23 @@ type PluginLimitsConfig struct {
 	// MaxInstances caps the WASM instances per plugin that a manifest's
 	// backend.concurrency may request. 1 disables concurrent plugin calls.
 	MaxInstances int
+	// MaxCacheBytes and MaxCacheKeys cap what one plugin keeps in the shared
+	// cache. 0 means "no limit".
+	MaxCacheBytes int64
+	MaxCacheKeys  int
+	// MaxStorageBytes caps what one plugin keeps in its key-value storage.
+	// 0 means "no limit".
+	MaxStorageBytes int64
+	// LogLinesPerSecond caps the log lines one plugin may write. 0 means "no
+	// limit".
+	LogLinesPerSecond int
+}
+
+// SSOConfig holds settings for SSO / OpenID Connect sign-in.
+type SSOConfig struct {
+	// PrivateHosts lists the hostnames or IP addresses of identity providers
+	// that are not on a public address (SSO_PRIVATE_HOSTS). Empty by default.
+	PrivateHosts []string
 }
 
 // JevConfig holds settings for the Jev decision-API client (platform/jev).

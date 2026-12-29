@@ -20,4 +20,8 @@ type ACPConfig struct {
 	ACPModel       string
 	ACPEffort      string
 	TimeoutMinutes int
+
+	// ACPAutoApprove false means a person answers the agent's permission
+	// requests in the conversation.
+	ACPAutoApprove bool
 }

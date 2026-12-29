@@ -14,7 +14,7 @@
 //
 // # Ticket format
 //
-//		base64url_nopad( purpose + "|" + environment_id + "|" + expires_unix_ts + "|" + hex(hmac_sha256(secret, purpose + "|" + environment_id + "|" + expires_unix_ts)) )
+//		base64url_nopad( purpose + "|" + environment_id + "|" + expires_unix_ts + "|" + nonce + "|" + hex(hmac_sha256(secret, purpose + "|" + environment_id + "|" + expires_unix_ts + "|" + nonce)) )
 //
 //	  - purpose: which endpoint this ticket is good for — "terminal" or
 //	    "stats" today. Binds a ticket to the one endpoint it was minted
@@ -30,42 +30,50 @@
 //	    form (uuid.UUID.String()).
 //	  - expires_unix_ts: decimal seconds-since-epoch (int64, base 10, no
 //	    leading zeros/sign), e.g. "1755878400".
+//	  - nonce: 32 random hex characters, so that no two tickets are the
+//	    same one (see "Single use" below).
 //	  - The HMAC-SHA256 is computed over the ASCII bytes of
-//	    "<purpose>|<environment_id>|<expires_unix_ts>" (that exact
-//	    three-field payload, pipe-separated — the signature does NOT cover
-//	    a fourth field), keyed by the raw bytes of the shared secret
-//	    string, and hex-lowercase encoded (64 hex characters).
-//	  - The four fields above are joined with "|" into one string and the
+//	    "<purpose>|<environment_id>|<expires_unix_ts>|<nonce>", keyed by the
+//	    raw bytes of the shared secret string, and hex-lowercase encoded (64
+//	    hex characters).
+//	  - The five fields above are joined with "|" into one string and the
 //	    whole thing is base64url-encoded WITHOUT padding (Go:
 //	    base64.RawURLEncoding; Node: Buffer.from(str).toString('base64url'),
 //	    which is unpadded by default).
 //
-// A bridge ticket carries a fourth signed field, the OAuth grant it was asked
-// for under: purpose|agent_id|expires_unix_ts|grant_id|signature. The
+// A bridge ticket carries one more signed field, the OAuth grant it was asked
+// for under: purpose|agent_id|expires_unix_ts|grant_id|nonce|signature. The
 // connection it opens is dropped once that grant is revoked (see recheck.go).
 //
-// Known, accepted limitation: a ticket is neither single-use nor
-// re-checked against the connecting user's current authorization at
-// connect time — only its own purpose, expiry, and signature are
-// verified. The blast radius is bounded by each minting endpoint's own
-// short TTL (60s for the terminal — see
-// services/api/internal/transport/http/handler/environment_handler.go —
-// and the same for stats), short enough that closing this fully (a shared
-// consumed-ticket store, or a live authorization re-check per connection)
-// isn't worth the added state for this phase.
+// # Single use
+//
+// A ticket opens one connection. The first replica to see it records its
+// signature in Valkey (SET NX, kept until the ticket has expired), and every
+// later attempt on any replica is refused; a client that reconnects asks for a
+// new ticket. If Valkey cannot be asked, the connection is refused.
+//
+// Known, accepted limitation: a ticket is not re-checked against the
+// connecting user's current authorization at connect time (a bridge ticket's
+// grant is). Each minting endpoint's short TTL (60s, see
+// services/api/internal/transport/http/handler/environment_handler.go)
+// bounds that.
 package acpbridge
 
 import (
+	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 )
 
 // ticketPurposeTerminal/ticketPurposeStats/ticketPurposeBridge are the only
@@ -85,7 +93,7 @@ const (
 // in production (services/api does), used directly only by this
 // package's own tests to generate a valid ticket to verify against.
 func mintTicket(secret []byte, purpose string, environmentID uuid.UUID, expiresAt time.Time) string {
-	payload := ticketPayload(purpose, environmentID.String(), expiresAt.Unix())
+	payload := ticketPayload(purpose, environmentID.String(), expiresAt.Unix()) + "|" + ticketNonce()
 	sig := ticketSignature(secret, payload)
 	raw := payload + "|" + sig
 	return base64.RawURLEncoding.EncodeToString([]byte(raw))
@@ -94,8 +102,14 @@ func mintTicket(secret []byte, purpose string, environmentID uuid.UUID, expiresA
 // mintBridgeTicket is mintTicket for a bridge ticket (see services/api's
 // function of the same name).
 func mintBridgeTicket(secret []byte, agentID uuid.UUID, grantID string, expiresAt time.Time) string {
-	payload := ticketPayload(ticketPurposeBridge, agentID.String(), expiresAt.Unix()) + "|" + grantID
+	payload := ticketPayload(ticketPurposeBridge, agentID.String(), expiresAt.Unix()) + "|" + grantID + "|" + ticketNonce()
 	return base64.RawURLEncoding.EncodeToString([]byte(payload + "|" + ticketSignature(secret, payload)))
+}
+
+func ticketNonce() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // never fails
+	return hex.EncodeToString(b)
 }
 
 func ticketPayload(purpose, environmentID string, expiresUnix int64) string {
@@ -108,66 +122,109 @@ func ticketSignature(secret []byte, payload string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+// openedTicket is a ticket that checks out but has not been used up yet.
+type openedTicket struct {
+	fields    []string
+	signature string
+	expiresAt time.Time
+}
+
 // verifyTicket checks ticket against secret, wantPurpose, and
 // wantEnvironmentID — see this file's package doc comment for the exact
 // wire format. Returns a non-nil error for any of: malformed
 // encoding/shape, a signature mismatch, a purpose that doesn't match
 // wantPurpose, an environment_id that doesn't match wantEnvironmentID, or
-// an expiry in the past.
-func verifyTicket(secret []byte, wantPurpose string, ticket string, wantEnvironmentID uuid.UUID) error {
-	_, err := openTicket(secret, wantPurpose, ticket, wantEnvironmentID, 3)
-	return err
+// an expiry in the past. It does not use the ticket up: see consumeTicket.
+func verifyTicket(secret []byte, wantPurpose string, ticket string, wantEnvironmentID uuid.UUID) (openedTicket, error) {
+	return openTicket(secret, wantPurpose, ticket, wantEnvironmentID, 4)
 }
 
-// verifyBridgeTicket is verifyTicket for a bridge ticket, and returns the
+// verifyBridgeTicket is verifyTicket for a bridge ticket, and also returns the
 // OAuth grant the ticket names.
-func verifyBridgeTicket(secret []byte, ticket string, agentID uuid.UUID) (grantID string, err error) {
-	fields, err := openTicket(secret, ticketPurposeBridge, ticket, agentID, 4)
+func verifyBridgeTicket(secret []byte, ticket string, agentID uuid.UUID) (openedTicket, string, error) {
+	opened, err := openTicket(secret, ticketPurposeBridge, ticket, agentID, 5)
 	if err != nil {
-		return "", err
+		return openedTicket{}, "", err
 	}
-	if fields[3] == "" {
-		return "", fmt.Errorf("acpbridge: ticket names no grant")
+	if opened.fields[3] == "" {
+		return openedTicket{}, "", fmt.Errorf("acpbridge: ticket names no grant")
 	}
-	return fields[3], nil
+	return opened, opened.fields[3], nil
 }
 
-// openTicket returns the signed fields of a ticket that has n of them and
-// checks out.
-func openTicket(secret []byte, wantPurpose, ticket string, wantID uuid.UUID, n int) ([]string, error) {
+// openTicket returns a ticket that has n signed fields and checks out.
+func openTicket(secret []byte, wantPurpose, ticket string, wantID uuid.UUID, n int) (openedTicket, error) {
 	if ticket == "" {
-		return nil, fmt.Errorf("acpbridge: missing ticket")
+		return openedTicket{}, fmt.Errorf("acpbridge: missing ticket")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(ticket)
 	if err != nil {
-		return nil, fmt.Errorf("acpbridge: malformed ticket encoding: %w", err)
+		return openedTicket{}, fmt.Errorf("acpbridge: malformed ticket encoding: %w", err)
 	}
 	parts := strings.Split(string(raw), "|")
 	if len(parts) != n+1 {
-		return nil, fmt.Errorf("acpbridge: malformed ticket shape")
+		return openedTicket{}, fmt.Errorf("acpbridge: malformed ticket shape")
 	}
 	fields, gotSig := parts[:n], parts[n]
 
 	expectedSig := ticketSignature(secret, strings.Join(fields, "|"))
 	if !hmac.Equal([]byte(gotSig), []byte(expectedSig)) {
-		return nil, fmt.Errorf("acpbridge: invalid ticket signature")
+		return openedTicket{}, fmt.Errorf("acpbridge: invalid ticket signature")
 	}
 
 	if fields[0] != wantPurpose {
-		return nil, fmt.Errorf("acpbridge: ticket purpose mismatch")
+		return openedTicket{}, fmt.Errorf("acpbridge: ticket purpose mismatch")
 	}
 
 	id, err := uuid.Parse(fields[1])
 	if err != nil || id != wantID {
-		return nil, fmt.Errorf("acpbridge: ticket environment_id mismatch")
+		return openedTicket{}, fmt.Errorf("acpbridge: ticket environment_id mismatch")
 	}
 
 	expiresUnix, err := strconv.ParseInt(fields[2], 10, 64)
 	if err != nil {
-		return nil, fmt.Errorf("acpbridge: malformed ticket expiry")
+		return openedTicket{}, fmt.Errorf("acpbridge: malformed ticket expiry")
 	}
 	if time.Now().Unix() > expiresUnix {
-		return nil, fmt.Errorf("acpbridge: ticket expired")
+		return openedTicket{}, fmt.Errorf("acpbridge: ticket expired")
 	}
-	return fields, nil
+	return openedTicket{fields: fields, signature: gotSig, expiresAt: time.Unix(expiresUnix, 0)}, nil
+}
+
+// usedTicketPrefix keys the tickets already used, by signature.
+const usedTicketPrefix = "paca:agent:ticket-used:"
+
+// usedTicketGrace keeps a used ticket recorded past its expiry, for a replica
+// whose clock runs behind.
+const usedTicketGrace = time.Minute
+
+var errTicketUsed = errors.New("acpbridge: ticket already used")
+
+// consumeTicket uses a verified ticket up. It succeeds once per ticket across
+// every replica sharing Valkey.
+func (r *Registry) consumeTicket(ctx context.Context, t openedTicket) error {
+	if r == nil || r.redis == nil {
+		return errors.New("acpbridge: no store to record used tickets in")
+	}
+	err := r.redis.SetArgs(ctx, usedTicketPrefix+t.signature, 1, redis.SetArgs{
+		Mode: "NX",
+		TTL:  max(time.Until(t.expiresAt), 0) + usedTicketGrace,
+	}).Err()
+	if errors.Is(err, redis.Nil) {
+		return errTicketUsed
+	}
+	if err != nil {
+		return fmt.Errorf("acpbridge: record used ticket: %w", err)
+	}
+	return nil
+}
+
+// useTicket is verifyTicket followed by consumeTicket: what a connection has to
+// pass to be let in.
+func (s *Server) useTicket(ctx context.Context, wantPurpose, ticket string, environmentID uuid.UUID) error {
+	opened, err := verifyTicket([]byte(s.InternalToken), wantPurpose, ticket, environmentID)
+	if err != nil {
+		return err
+	}
+	return s.Registry.consumeTicket(ctx, opened)
 }

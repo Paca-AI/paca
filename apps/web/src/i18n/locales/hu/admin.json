@@ -421,14 +421,11 @@
 	},
 	"plugins": {
 		"title": "Bővítménybeállítások",
-		"description": "A bővítménypanelek rendszerszintű sorrendjének és láthatóságának kezelése az összes felhasználó számára.",
+		"description": "Telepíts bővítményeket, és kezeld, mit tehetnek.",
 		"tabs": {
 			"marketplace": "Marketplace",
-			"layout": "Bővítési pontok elrendezése"
-		},
-		"marketplace": {
-			"title": "Marketplace",
-			"description": "Bővítmények telepítése és eltávolítása a nyilvános paca-plugins katalógusból."
+			"layout": "Bővítési pontok elrendezése",
+			"installed": "Telepítve"
 		},
 		"layout": {
 			"title": "Bővítési pontok elrendezése",

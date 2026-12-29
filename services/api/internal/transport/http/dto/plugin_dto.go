@@ -212,3 +212,19 @@ type InstallMarketplacePluginRequest struct {
 type UpgradeMarketplacePluginRequest struct {
 	ApprovedConfigKeys []string `json:"approved_config_keys,omitempty"`
 }
+
+// PluginOutboundHostResponse is one host a plugin asks to call, or may call,
+// beyond the ones its manifest names.
+type PluginOutboundHostResponse struct {
+	PluginID    string `json:"plugin_id"`
+	PluginName  string `json:"plugin_name"`
+	Host        string `json:"host"`
+	Reason      string `json:"reason,omitempty"`
+	Status      string `json:"status"`
+	RequestedAt string `json:"requested_at"`
+}
+
+// PluginOutboundHostListResponse is the list of every plugin's outbound hosts.
+type PluginOutboundHostListResponse struct {
+	Hosts []PluginOutboundHostResponse `json:"hosts"`
+}

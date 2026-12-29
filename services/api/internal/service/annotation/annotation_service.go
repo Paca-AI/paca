@@ -49,11 +49,11 @@ type TaskCreator interface {
 	CreateTask(ctx context.Context, in taskdom.CreateTaskInput) (*taskdom.Task, error)
 }
 
-// TaskAttachmentLinker is the minimal attachment-repository surface needed
-// to link an already-uploaded screenshot file into a newly created task's
-// own attachments, without re-uploading it.
-type TaskAttachmentLinker interface {
-	CreateTaskAttachment(ctx context.Context, a *attachmentdom.TaskAttachment) error
+// TaskFolderMover is the minimal attachment-repository surface needed
+// to move an already-uploaded screenshot file into a newly created task's
+// own folder, without re-uploading it.
+type TaskFolderMover interface {
+	MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error
 }
 
 // FileFinder is the minimal attachment-repository surface needed to look
@@ -119,7 +119,7 @@ type Service struct {
 	repo        annotationdom.Repository
 	envSvc      environmentdom.Service
 	tasks       TaskCreator
-	attach      TaskAttachmentLinker
+	attach      TaskFolderMover
 	files       FileFinder
 	store       ObjectStore
 	bucket      string
@@ -174,9 +174,10 @@ func truncateRunes(s string, n int) string {
 	return string(r[:n]) + "…"
 }
 
-// TaskActivityRecorder records the task.created activity for a task made
-// from an annotation. ActivitySvc fans that out to the activity stream,
-// plugins and realtime — the same path TaskHandler.CreateTask uses.
+// TaskActivityRecorder records the activity of a task made from an annotation:
+// that it was created and that its screenshot was attached. ActivitySvc fans
+// that out to the activity stream, plugins and realtime — the same path
+// TaskHandler.CreateTask uses.
 type TaskActivityRecorder interface {
 	RecordActivity(ctx context.Context, in taskdom.RecordActivityInput) error
 }
@@ -194,7 +195,7 @@ func (s *Service) WithActivityRecorder(r TaskActivityRecorder) *Service {
 // performs, reused here rather than duplicated. files/store are typically
 // the same *postgres.AttachmentRepository and *storage.S3Client instances
 // already wired for the attachment domain, not new ones.
-func New(repo annotationdom.Repository, envSvc environmentdom.Service, tasks TaskCreator, attach TaskAttachmentLinker, files FileFinder, store ObjectStore, bucket string) *Service {
+func New(repo annotationdom.Repository, envSvc environmentdom.Service, tasks TaskCreator, attach TaskFolderMover, files FileFinder, store ObjectStore, bucket string) *Service {
 	return &Service{repo: repo, envSvc: envSvc, tasks: tasks, attach: attach, files: files, store: store, bucket: bucket}
 }
 
@@ -443,7 +444,7 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 		_ = s.activity.RecordActivity(ctx, taskdom.RecordActivityInput{
 			TaskID:       task.ID,
 			ProjectID:    projectID,
-			ActorID:      &in.ReporterID,
+			ActorID:      &in.ActorID,
 			Origin:       taskdom.OriginAnnotation,
 			ActivityType: taskdom.ActivityTypeTaskCreated,
 			Content:      content,
@@ -451,18 +452,14 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 	}
 
 	if a.ScreenshotFileID != nil {
-		if err := s.attach.CreateTaskAttachment(ctx, &attachmentdom.TaskAttachment{
-			ID:        uuid.New(),
-			TaskID:    task.ID,
-			FileID:    *a.ScreenshotFileID,
-			CreatedBy: &in.ReporterID,
-			CreatedAt: time.Now(),
-		}); err != nil {
+		if err := s.attach.MoveFileToTaskFolder(ctx, task.ID, *a.ScreenshotFileID); err != nil {
 			// The task already exists at this point — a failed screenshot
-			// link shouldn't roll that back or fail the whole action; the
+			// move shouldn't roll that back or fail the whole action; the
 			// task is just missing the screenshot a user can still attach
 			// manually.
 			_ = err
+		} else {
+			s.recordScreenshotAttached(ctx, projectID, task.ID, *a.ScreenshotFileID, in.ActorID)
 		}
 	}
 
@@ -475,6 +472,26 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 		return nil, fmt.Errorf("annotation svc: link created task %s to annotation: %w", task.ID, err)
 	}
 	return s.repo.FindVisibleInProject(ctx, projectID, annotationID)
+}
+
+// recordScreenshotAttached adds the screenshot to the new task's activity log
+// (best-effort), as an upload to the task would.
+func (s *Service) recordScreenshotAttached(ctx context.Context, projectID, taskID, fileID, actorID uuid.UUID) {
+	if s.activity == nil {
+		return
+	}
+	var content json.RawMessage
+	if f, err := s.files.FindFileByID(ctx, fileID); err == nil {
+		content = taskdom.AttachmentContent(f.FileName, f.FileSize)
+	}
+	_ = s.activity.RecordActivity(ctx, taskdom.RecordActivityInput{
+		TaskID:       taskID,
+		ProjectID:    projectID,
+		ActorID:      &actorID,
+		Origin:       taskdom.OriginAnnotation,
+		ActivityType: taskdom.ActivityTypeAttachmentAdded,
+		Content:      content,
+	})
 }
 
 // setTaskIDCreationLinkRetries and setTaskIDRetryDelay bound the

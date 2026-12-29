@@ -67,8 +67,8 @@ func (r *run) copyAttachments(ctx context.Context, b *importdom.Batch, task *tas
 			r.notes.add(importdom.NoteAttachmentTooLarge, "", 1)
 			continue
 		}
-		fileID := uuid.NewSHA1(r.imp.ID, []byte("jira-attachment-file:"+a.ID))
-		key := fmt.Sprintf("tasks/%s/%s/%s", task.ID, fileID, objectName(a.Filename))
+		id := uuid.NewSHA1(r.imp.ID, []byte("jira-attachment:"+a.ID))
+		key := fmt.Sprintf("tasks/%s/%s/%s", task.ID, id, objectName(a.Filename))
 		contentType := strings.TrimSpace(a.MimeType)
 		if contentType == "" {
 			contentType = "application/octet-stream"
@@ -93,7 +93,7 @@ func (r *run) copyAttachments(ctx context.Context, b *importdom.Batch, task *tas
 			created = r.s.now()
 		}
 		att := importdom.Attachment{
-			ID: uuid.NewSHA1(r.imp.ID, []byte("jira-attachment:"+a.ID)), FileID: fileID, TaskID: task.ID,
+			ID: id, TaskID: task.ID,
 			StorageKey: key, Bucket: r.s.bucket, FileName: fileName(a.Filename), ContentType: contentType,
 			Size: size, AddedBy: addedBy, CreatedAt: created,
 		}

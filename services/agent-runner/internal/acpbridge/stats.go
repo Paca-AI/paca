@@ -87,7 +87,7 @@ func (s *Server) handleEnvironmentStatsWS(w http.ResponseWriter, r *http.Request
 	conn.SetReadLimit(bridgeMessageReadLimit)
 	ctx := r.Context()
 
-	if err := verifyTicket([]byte(s.InternalToken), ticketPurposeStats, r.URL.Query().Get("ticket"), environmentID); err != nil {
+	if err := s.useTicket(ctx, ticketPurposeStats, r.URL.Query().Get("ticket"), environmentID); err != nil {
 		s.Log.Warn("acpbridge: rejecting stats connection with an invalid ticket", "environment_id", environmentID, "error", err)
 		_ = conn.Close(4401, "invalid or expired ticket")
 		return

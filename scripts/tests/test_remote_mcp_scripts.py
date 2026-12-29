@@ -58,7 +58,14 @@ while (($#)); do
     *) shift ;;
   esac
 done
+digest() { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; }
 case "$url" in
+  */SHA256SUMS)
+    {
+      printf '%s  docker-compose.yml\n' "$(digest "$COMPOSE_SRC" | cut -d' ' -f1)"
+      printf '%s  Caddyfile\n' "$(digest "$PACA_SOURCE/deploy/caddy/Caddyfile" | cut -d' ' -f1)"
+    } > "$dest"
+    ;;
   */docker-compose.yml) cp "$COMPOSE_SRC" "$dest" ;;
   */Caddyfile) cp "$PACA_SOURCE/deploy/caddy/Caddyfile" "$dest" ;;
   *) echo "unexpected download" >&2; exit 1 ;;
@@ -564,10 +571,11 @@ class RemoteMcpScriptTests(unittest.TestCase):
                 comments = [l for l in self.env_file.read_text().splitlines() if l.startswith("#") and "Remote MCP" not in l]
                 self.upgrade(PACA_REMOTE_MCP="yes")
                 self.assert_mcp_on()
-                self.assertEqual(stat.S_IMODE(self.env_file.stat().st_mode), mode)
+                # upgrade.sh takes group and other access away from .env.
+                self.assertEqual(stat.S_IMODE(self.env_file.stat().st_mode), 0o600)
                 self.upgrade(PACA_REMOTE_MCP="no")
                 self.assert_mcp_off()
-                self.assertEqual(stat.S_IMODE(self.env_file.stat().st_mode), mode)
+                self.assertEqual(stat.S_IMODE(self.env_file.stat().st_mode), 0o600)
                 kept = [l for l in self.env_file.read_text().splitlines() if l.startswith("#") and "Remote MCP" not in l]
                 self.assertEqual(kept, comments)
 

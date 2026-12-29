@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -63,6 +65,10 @@ func (i *Installer) Install(ctx context.Context, item MarketplacePlugin, checkMa
 		return plugindom.PluginManifest{}, err
 	}
 
+	if err := item.Artifacts.validateDigests(); err != nil {
+		return plugindom.PluginManifest{}, err
+	}
+
 	tmpRoot, err := os.MkdirTemp("", "paca-plugin-install-*")
 	if err != nil {
 		return plugindom.PluginManifest{}, fmt.Errorf("create temp dir: %w", err)
@@ -76,21 +82,21 @@ func (i *Installer) Install(ctx context.Context, item MarketplacePlugin, checkMa
 	mcpExtract := filepath.Join(tmpRoot, "mcp")
 	skillsExtract := filepath.Join(tmpRoot, "skills")
 
-	if err := i.downloadAndExtractTarGz(ctx, item.Artifacts.ManifestTarGzURL, manifestExtract); err != nil {
+	if err := i.downloadAndExtractTarGz(ctx, item.Artifacts.ManifestTarGzURL, item.Artifacts.ManifestTarGzSHA256, manifestExtract); err != nil {
 		return plugindom.PluginManifest{}, fmt.Errorf("download manifest: %w", err)
 	}
 	if strings.TrimSpace(item.Artifacts.BackendTarGzURL) != "" {
-		if err := i.downloadAndExtractTarGz(ctx, item.Artifacts.BackendTarGzURL, backendExtract); err != nil {
+		if err := i.downloadAndExtractTarGz(ctx, item.Artifacts.BackendTarGzURL, item.Artifacts.BackendTarGzSHA256, backendExtract); err != nil {
 			return plugindom.PluginManifest{}, fmt.Errorf("download backend: %w", err)
 		}
 	}
 	if strings.TrimSpace(item.Artifacts.FrontendTarGzURL) != "" {
-		if err := i.downloadAndExtractTarGz(ctx, item.Artifacts.FrontendTarGzURL, frontendExtract); err != nil {
+		if err := i.downloadAndExtractTarGz(ctx, item.Artifacts.FrontendTarGzURL, item.Artifacts.FrontendTarGzSHA256, frontendExtract); err != nil {
 			return plugindom.PluginManifest{}, fmt.Errorf("download frontend: %w", err)
 		}
 	}
 	if strings.TrimSpace(item.Artifacts.MigrationsTarGzURL) != "" {
-		if err := i.downloadAndExtractTarGz(ctx, item.Artifacts.MigrationsTarGzURL, migrationsExtract); err != nil {
+		if err := i.downloadAndExtractTarGz(ctx, item.Artifacts.MigrationsTarGzURL, item.Artifacts.MigrationsTarGzSHA256, migrationsExtract); err != nil {
 			return plugindom.PluginManifest{}, fmt.Errorf("download migrations: %w", err)
 		}
 	}
@@ -130,6 +136,30 @@ func (i *Installer) Install(ctx context.Context, item MarketplacePlugin, checkMa
 		return plugindom.PluginManifest{}, err
 	}
 
+	// MCP and skills bundles — optional, each in its own store served at
+	// /plugins-mcp/ and /plugins-skills/. Fetched here with the others, so
+	// that every archive is checked before any installed file changes.
+	bundles := []struct {
+		kind    ArtifactKind
+		url     string
+		sha256  string
+		extract string
+	}{
+		{KindMCP, item.Artifacts.MCPTarGzURL, item.Artifacts.MCPTarGzSHA256, mcpExtract},
+		{KindSkills, item.Artifacts.SkillsTarGzURL, item.Artifacts.SkillsTarGzSHA256, skillsExtract},
+	}
+	for _, b := range bundles {
+		if strings.TrimSpace(b.url) == "" {
+			continue
+		}
+		if err := i.store.RequireKind(b.kind); err != nil {
+			return plugindom.PluginManifest{}, err
+		}
+		if err := i.downloadAndExtractTarGz(ctx, b.url, b.sha256, b.extract); err != nil {
+			return plugindom.PluginManifest{}, fmt.Errorf("download %s: %w", b.kind, err)
+		}
+	}
+
 	// Backend (WASM + manifest) and migrations — both optional.
 	var backend BackendBundle
 	if strings.TrimSpace(item.Artifacts.BackendTarGzURL) != "" {
@@ -167,24 +197,9 @@ func (i *Installer) Install(ctx context.Context, item MarketplacePlugin, checkMa
 		}
 	}
 
-	// MCP and skills bundles — optional, each in its own store served at
-	// /plugins-mcp/ and /plugins-skills/.
-	for _, b := range []struct {
-		kind    ArtifactKind
-		url     string
-		extract string
-	}{
-		{KindMCP, item.Artifacts.MCPTarGzURL, mcpExtract},
-		{KindSkills, item.Artifacts.SkillsTarGzURL, skillsExtract},
-	} {
+	for _, b := range bundles {
 		if strings.TrimSpace(b.url) == "" {
 			continue
-		}
-		if err := i.store.RequireKind(b.kind); err != nil {
-			return plugindom.PluginManifest{}, err
-		}
-		if err := i.downloadAndExtractTarGz(ctx, b.url, b.extract); err != nil {
-			return plugindom.PluginManifest{}, fmt.Errorf("download %s: %w", b.kind, err)
 		}
 		root, err := resolveSingleRootDir(b.extract)
 		if err != nil {
@@ -264,7 +279,9 @@ func safePluginDir(root, name string) (string, error) {
 	return target, nil
 }
 
-func (i *Installer) downloadAndExtractTarGz(ctx context.Context, url, dest string) error {
+// downloadAndExtractTarGz unpacks the archive at url into dest. When digest is
+// set, nothing is unpacked unless the archive's SHA-256 matches it.
+func (i *Installer) downloadAndExtractTarGz(ctx context.Context, url, digest, dest string) error {
 	if strings.TrimSpace(url) == "" {
 		return fmt.Errorf("artifact URL is empty")
 	}
@@ -289,9 +306,31 @@ func (i *Installer) downloadAndExtractTarGz(ctx context.Context, url, dest strin
 
 	// Limit download size to 100MB
 	const maxDownloadSize = 100 * 1024 * 1024
-	downloadLimitReader := io.LimitReader(resp.Body, maxDownloadSize)
+	archive, err := os.CreateTemp(filepath.Dir(dest), "archive-*.tar.gz")
+	if err != nil {
+		return fmt.Errorf("create archive file: %w", err)
+	}
+	defer func() {
+		_ = archive.Close()
+		_ = os.Remove(archive.Name())
+	}()
 
-	if err := untarGz(downloadLimitReader, dest, maxDownloadSize); err != nil {
+	sum := sha256.New()
+	size, err := io.Copy(io.MultiWriter(archive, sum), io.LimitReader(resp.Body, maxDownloadSize+1))
+	if err != nil {
+		return fmt.Errorf("download artifact: %w", err)
+	}
+	if size > maxDownloadSize {
+		return fmt.Errorf("artifact exceeds maximum size of %d bytes", maxDownloadSize)
+	}
+	if got := hex.EncodeToString(sum.Sum(nil)); digest != "" && !strings.EqualFold(got, digest) {
+		return fmt.Errorf("checksum mismatch: the catalog gives SHA-256 %s, the download is %s", digest, got)
+	}
+	if _, err := archive.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("read artifact: %w", err)
+	}
+
+	if err := untarGz(archive, dest, maxDownloadSize); err != nil {
 		return fmt.Errorf("extract artifact: %w", err)
 	}
 	return nil

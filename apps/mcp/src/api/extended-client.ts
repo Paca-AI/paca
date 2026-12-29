@@ -17,6 +17,7 @@ import type {
 	UpdateTaskStatusInput,
 	UpdateTaskTypeInput,
 } from "../types/index.js";
+import { apiPath } from "../utils/api-path.js";
 import { formatApiRequestError } from "../utils/index.js";
 import { authHeader } from "./auth-header.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
@@ -113,7 +114,7 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		opts: PageOptions & { search?: string } = {},
 	): Promise<Page<ProjectMember>> {
-		const path = `/api/v1/projects/${projectId}/members`;
+		const path = apiPath`/api/v1/projects/${projectId}/members`;
 		return toPage<ProjectMember>(
 			await this.get(
 				withPaging(
@@ -130,13 +131,13 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		input: AddMemberInput,
 	): Promise<ProjectMember> {
-		return this.post(`/api/v1/projects/${projectId}/members`, input);
+		return this.post(apiPath`/api/v1/projects/${projectId}/members`, input);
 	}
 
 	/** Returns the caller's effective IAM actions in the project. */
 	async getMyProjectPermissions(projectId: string): Promise<string[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/members/me/permissions`,
+			apiPath`/api/v1/projects/${projectId}/members/me/permissions`,
 		);
 		return response.actions || [];
 	}
@@ -148,7 +149,7 @@ export class PacaAPIExtendedClient {
 		input: ReplaceMemberRolesInput,
 	): Promise<ProjectRole[]> {
 		return this.put(
-			`/api/v1/projects/${projectId}/members/${memberId}/roles`,
+			apiPath`/api/v1/projects/${projectId}/members/${memberId}/roles`,
 			input,
 		);
 	}
@@ -157,7 +158,9 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		memberId: string,
 	): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/members/${memberId}`);
+		await this.delete(
+			apiPath`/api/v1/projects/${projectId}/members/${memberId}`,
+		);
 	}
 
 	// ==================== Project Roles ====================
@@ -166,7 +169,7 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		opts: PageOptions & { search?: string } = {},
 	): Promise<Page<ProjectRole>> {
-		const path = `/api/v1/projects/${projectId}/roles`;
+		const path = apiPath`/api/v1/projects/${projectId}/roles`;
 		return toPage<ProjectRole>(
 			await this.get(
 				withPaging(
@@ -183,14 +186,14 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		input: CreateRoleInput,
 	): Promise<ProjectRole> {
-		return this.post(`/api/v1/projects/${projectId}/roles`, input);
+		return this.post(apiPath`/api/v1/projects/${projectId}/roles`, input);
 	}
 
 	async getProjectRole(
 		projectId: string,
 		roleId: string,
 	): Promise<ProjectRole> {
-		return this.get(`/api/v1/projects/${projectId}/roles/${roleId}`);
+		return this.get(apiPath`/api/v1/projects/${projectId}/roles/${roleId}`);
 	}
 
 	async updateProjectRole(
@@ -198,17 +201,22 @@ export class PacaAPIExtendedClient {
 		roleId: string,
 		input: UpdateRoleInput,
 	): Promise<ProjectRole> {
-		return this.put(`/api/v1/projects/${projectId}/roles/${roleId}`, input);
+		return this.put(
+			apiPath`/api/v1/projects/${projectId}/roles/${roleId}`,
+			input,
+		);
 	}
 
 	async deleteProjectRole(projectId: string, roleId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/roles/${roleId}`);
+		await this.delete(apiPath`/api/v1/projects/${projectId}/roles/${roleId}`);
 	}
 
 	// ==================== Task Types ====================
 
 	async listTaskTypes(projectId: string): Promise<TaskType[]> {
-		const response = await this.get(`/api/v1/projects/${projectId}/task-types`);
+		const response = await this.get(
+			apiPath`/api/v1/projects/${projectId}/task-types`,
+		);
 		if (Array.isArray(response)) {
 			return response;
 		}
@@ -225,7 +233,7 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		input: CreateTaskTypeInput,
 	): Promise<TaskType> {
-		return this.post(`/api/v1/projects/${projectId}/task-types`, input);
+		return this.post(apiPath`/api/v1/projects/${projectId}/task-types`, input);
 	}
 
 	async updateTaskType(
@@ -234,13 +242,15 @@ export class PacaAPIExtendedClient {
 		input: UpdateTaskTypeInput,
 	): Promise<TaskType> {
 		return this.patch(
-			`/api/v1/projects/${projectId}/task-types/${typeId}`,
+			apiPath`/api/v1/projects/${projectId}/task-types/${typeId}`,
 			input,
 		);
 	}
 
 	async deleteTaskType(projectId: string, typeId: string): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/task-types/${typeId}`);
+		await this.delete(
+			apiPath`/api/v1/projects/${projectId}/task-types/${typeId}`,
+		);
 	}
 
 	async setDefaultTaskType(
@@ -248,7 +258,7 @@ export class PacaAPIExtendedClient {
 		typeId: string,
 	): Promise<TaskType> {
 		return this.put(
-			`/api/v1/projects/${projectId}/task-types/${typeId}/set-default`,
+			apiPath`/api/v1/projects/${projectId}/task-types/${typeId}/set-default`,
 			{},
 		);
 	}
@@ -257,7 +267,7 @@ export class PacaAPIExtendedClient {
 
 	async listTaskStatuses(projectId: string): Promise<TaskStatus[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/task-statuses`,
+			apiPath`/api/v1/projects/${projectId}/task-statuses`,
 		);
 		if (Array.isArray(response)) {
 			return response;
@@ -275,7 +285,10 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		input: CreateTaskStatusInput,
 	): Promise<TaskStatus> {
-		return this.post(`/api/v1/projects/${projectId}/task-statuses`, input);
+		return this.post(
+			apiPath`/api/v1/projects/${projectId}/task-statuses`,
+			input,
+		);
 	}
 
 	async updateTaskStatus(
@@ -284,14 +297,14 @@ export class PacaAPIExtendedClient {
 		input: UpdateTaskStatusInput,
 	): Promise<TaskStatus> {
 		return this.patch(
-			`/api/v1/projects/${projectId}/task-statuses/${statusId}`,
+			apiPath`/api/v1/projects/${projectId}/task-statuses/${statusId}`,
 			input,
 		);
 	}
 
 	async deleteTaskStatus(projectId: string, statusId: string): Promise<void> {
 		await this.delete(
-			`/api/v1/projects/${projectId}/task-statuses/${statusId}`,
+			apiPath`/api/v1/projects/${projectId}/task-statuses/${statusId}`,
 		);
 	}
 
@@ -300,7 +313,7 @@ export class PacaAPIExtendedClient {
 		statusId: string,
 	): Promise<TaskStatus> {
 		return this.put(
-			`/api/v1/projects/${projectId}/task-statuses/${statusId}/set-default`,
+			apiPath`/api/v1/projects/${projectId}/task-statuses/${statusId}/set-default`,
 			{},
 		);
 	}
@@ -311,7 +324,7 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 	): Promise<CustomFieldDefinition[]> {
 		const response = await this.get(
-			`/api/v1/projects/${projectId}/custom-fields`,
+			apiPath`/api/v1/projects/${projectId}/custom-fields`,
 		);
 		if (Array.isArray(response)) {
 			return response;
@@ -323,14 +336,19 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		fieldId: string,
 	): Promise<CustomFieldDefinition> {
-		return this.get(`/api/v1/projects/${projectId}/custom-fields/${fieldId}`);
+		return this.get(
+			apiPath`/api/v1/projects/${projectId}/custom-fields/${fieldId}`,
+		);
 	}
 
 	async createCustomFieldDefinition(
 		projectId: string,
 		input: CreateCustomFieldInput,
 	): Promise<CustomFieldDefinition> {
-		return this.post(`/api/v1/projects/${projectId}/custom-fields`, input);
+		return this.post(
+			apiPath`/api/v1/projects/${projectId}/custom-fields`,
+			input,
+		);
 	}
 
 	async updateCustomFieldDefinition(
@@ -339,7 +357,7 @@ export class PacaAPIExtendedClient {
 		input: UpdateCustomFieldInput,
 	): Promise<CustomFieldDefinition> {
 		return this.patch(
-			`/api/v1/projects/${projectId}/custom-fields/${fieldId}`,
+			apiPath`/api/v1/projects/${projectId}/custom-fields/${fieldId}`,
 			input,
 		);
 	}
@@ -348,6 +366,8 @@ export class PacaAPIExtendedClient {
 		projectId: string,
 		fieldId: string,
 	): Promise<void> {
-		await this.delete(`/api/v1/projects/${projectId}/custom-fields/${fieldId}`);
+		await this.delete(
+			apiPath`/api/v1/projects/${projectId}/custom-fields/${fieldId}`,
+		);
 	}
 }

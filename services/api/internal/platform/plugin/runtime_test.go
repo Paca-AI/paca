@@ -321,10 +321,16 @@ func TestMaxHTTPBodyBytes(t *testing.T) {
 }
 
 // callerPlugin builds a plugindom.Plugin for use as execQuery/execStatement's
-// caller argument, with an optional RequestedSensitiveFields declaration.
+// caller argument, with an optional RequestedSensitiveFields declaration that
+// an administrator has approved.
 func callerPlugin(name string, requested ...string) plugindom.Plugin {
+	var granted []string
+	for _, field := range requested {
+		granted = append(granted, plugindom.SensitiveFieldCapability(field))
+	}
 	return plugindom.Plugin{
-		Name: name,
+		Name:              name,
+		GrantedConfigKeys: granted,
 		Manifest: plugindom.PluginManifest{
 			Backend: &plugindom.BackendManifest{
 				RequestedSensitiveFields: requested,

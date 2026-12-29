@@ -113,6 +113,7 @@ type mockAgentRepo struct {
 	updateConversationStatus             func(ctx context.Context, id uuid.UUID, status string) error
 	updateConversationTitle              func(ctx context.Context, id uuid.UUID, title string) error
 	softDeleteConversation               func(ctx context.Context, id uuid.UUID) error
+	findPermissionRequest                func(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error)
 	claimConversationStatus              func(ctx context.Context, id uuid.UUID, fromStatus, toStatus string) (bool, error)
 	claimQueuedForDispatch               func(ctx context.Context, conversationID, agentID uuid.UUID, limit int) (claimed, atCapacity bool, err error)
 	updateConversation                   func(ctx context.Context, conv *agentdom.AgentConversation) error
@@ -476,6 +477,13 @@ func (m *mockAgentRepo) UpdateConversationTitle(ctx context.Context, id uuid.UUI
 	return nil
 }
 
+func (m *mockAgentRepo) FindPermissionRequest(ctx context.Context, conversationID uuid.UUID, requestID string) (*agentdom.PermissionRequest, error) {
+	if m.findPermissionRequest != nil {
+		return m.findPermissionRequest(ctx, conversationID, requestID)
+	}
+	return nil, agentdom.ErrPermissionRequestNotFound
+}
+
 func (m *mockAgentRepo) SoftDeleteConversation(ctx context.Context, id uuid.UUID) error {
 	if m.softDeleteConversation != nil {
 		return m.softDeleteConversation(ctx, id)
@@ -666,7 +674,7 @@ func TestGetAgent_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.GetAgent(context.Background(), projectID, agentID)
 
@@ -691,7 +699,7 @@ func TestGetAgent_WrongProject(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.GetAgent(context.Background(), projectID, agentID)
 
@@ -726,7 +734,7 @@ func TestGetAgent_ResolvesInvitedGlobalAgent(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	result, err := svc.GetAgent(context.Background(), projectID, agentID)
 
@@ -763,7 +771,7 @@ func TestListAgents_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, _, err := svc.ListAgents(context.Background(), projectID, agentdom.AgentFilter{}, nil, 30)
 
@@ -780,7 +788,7 @@ func TestListAgents_ScopeFilterPassedThrough(t *testing.T) {
 			return nil, false, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, _, err := svc.ListAgents(context.Background(), projectID, agentdom.AgentFilter{Scope: agentdom.AgentScopeProject}, nil, 30)
 
@@ -806,7 +814,7 @@ func TestCreateAgent_Success(t *testing.T) {
 	}
 	projRepo := projectRepoWithRole(projectID)
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:        "New Agent",
@@ -842,7 +850,7 @@ func TestCreateAgent_RoleNotAttachableFailsTheCreate(t *testing.T) {
 		},
 	}
 	projRepo := &mockProjectRepo{}
-	svc := New(repo, projRepo, nil, &mockPluginRepo{})
+	svc := New(repo, projRepo, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name: "Escalation Agent", Handle: "escalation-agent",
@@ -864,7 +872,7 @@ func TestCreateAgent_RequiresRoles(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), uuid.New(), agentdom.CreateAgentInput{
 		Name: "No Role Agent", Handle: "no-role-agent",
@@ -881,7 +889,7 @@ func TestCreateAgent_EmptyHandle(t *testing.T) {
 	repo := &mockAgentRepo{}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:    "New Agent",
@@ -900,7 +908,7 @@ func TestCreateAgent_EmptyName(t *testing.T) {
 	repo := &mockAgentRepo{}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:    "",
@@ -923,7 +931,7 @@ func TestCreateAgent_HandleTaken(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:    "New Agent",
@@ -962,7 +970,7 @@ func TestUpdateAgent_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	newName := "New Name"
 	newHandle := "new-handle"
@@ -1001,7 +1009,7 @@ func TestUpdateAgent_ACPAgentIgnoresLLMFields(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	newModel := "gpt-4"
 	newAPIKey := "sk-leaked-onto-acp-agent"
@@ -1035,7 +1043,7 @@ func TestUpdateAgent_ACPAgentRejectsLLMOnlyFields(t *testing.T) {
 		findAgentByID: func(_ context.Context, _ uuid.UUID) (*agentdom.Agent, error) { return agent, nil },
 		updateAgent:   func(_ context.Context, _ *agentdom.Agent) error { return nil },
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	prompt := "You are the Planner"
 	email := "x@example.com"
@@ -1055,7 +1063,7 @@ func TestUpdateAgent_ACPAgentRejectsLLMOnlyFields(t *testing.T) {
 }
 
 func TestCreateAgent_ACPRejectsLLMOnlyFields(t *testing.T) {
-	svc := New(&mockAgentRepo{}, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(&mockAgentRepo{}, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 	_, err := svc.CreateAgent(context.Background(), uuid.New(), agentdom.CreateAgentInput{
 		Name:         "ACP",
 		Handle:       "acp",
@@ -1086,7 +1094,7 @@ func TestUpdateAgent_LLMAgentIgnoresACPFields(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	newProvider := agentdom.ACPProviderCustom
 
@@ -1120,7 +1128,7 @@ func TestUpdateAgent_HandleTaken(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	newHandle := "new-handle"
 
@@ -1154,7 +1162,7 @@ func TestDeleteAgent_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.DeleteAgent(context.Background(), projectID, agentID)
 
@@ -1199,7 +1207,7 @@ func TestCreateGlobalAgent_Success(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	result, err := svc.CreateGlobalAgent(context.Background(), agentdom.CreateGlobalAgentInput{
 		Name:        "Global Bot",
@@ -1232,7 +1240,7 @@ func TestCreateGlobalAgent_HandleTaken(t *testing.T) {
 			return agentdom.ErrAgentHandleTaken
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateGlobalAgent(context.Background(), agentdom.CreateGlobalAgentInput{
 		Name:        "Global Bot",
@@ -1255,7 +1263,7 @@ func TestUpdateGlobalAgent_LeavesRolesAlone(t *testing.T) {
 			return &agentdom.Agent{ID: id, AgentScope: agentdom.AgentScopeGlobal, Roles: roles, Name: "Bot"}, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	result, err := svc.UpdateGlobalAgent(context.Background(), uuid.New(), agentdom.UpdateAgentInput{Name: &renamed})
 
@@ -1271,7 +1279,7 @@ func TestGetGlobalAgent_RejectsProjectScopedAgent(t *testing.T) {
 			return &agentdom.Agent{ID: agentID, ProjectID: uuid.New(), AgentScope: agentdom.AgentScopeProject}, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GetGlobalAgent(context.Background(), agentID)
 
@@ -1298,7 +1306,7 @@ func TestDeleteGlobalAgent_Success(t *testing.T) {
 		},
 	}
 	projRepo := &mockProjectRepo{}
-	svc := New(repo, projRepo, nil, &mockPluginRepo{})
+	svc := New(repo, projRepo, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.DeleteGlobalAgent(context.Background(), agentID)
 
@@ -1354,7 +1362,7 @@ func TestDeleteGlobalAgent_RejectsProjectScopedAgent(t *testing.T) {
 			return &agentdom.Agent{ID: agentID, ProjectID: uuid.New(), AgentScope: agentdom.AgentScopeProject}, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.DeleteGlobalAgent(context.Background(), agentID)
 
@@ -1380,7 +1388,7 @@ func TestStartGlobalChatSession_Success(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	session, conv, err := svc.StartGlobalChatSession(context.Background(), agentID, actorAccountID, "hello", nil, "")
 
@@ -1436,7 +1444,7 @@ func TestGlobalChat_RejectsProjectScopedAgent(t *testing.T) {
 			}, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.ListGlobalChatSessions(context.Background(), agentID, actorAccountID)
 	assert.ErrorIs(t, err, agentdom.ErrAgentNotFound)
@@ -1466,7 +1474,7 @@ func TestListMCPServers_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.ListMCPServers(context.Background(), agentID)
 
@@ -1490,7 +1498,7 @@ func TestAddMCPServer_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.AddMCPServer(context.Background(), agentID, agentdom.AddMCPServerInput{
 		ServerName: "Test Server",
@@ -1522,7 +1530,7 @@ func TestListSkills_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.ListSkills(context.Background(), agentID)
 
@@ -1544,7 +1552,7 @@ func TestAddSkill_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.AddSkill(context.Background(), agentID, agentdom.AddSkillInput{
 		SkillName:    "Test Skill",
@@ -1575,7 +1583,7 @@ func TestAddSkill_ReservedName_ReturnsError(t *testing.T) {
 			}
 			projRepo := &mockProjectRepo{}
 			pluginRepo := &mockPluginRepo{}
-			svc := New(repo, projRepo, nil, pluginRepo)
+			svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 			result, err := svc.AddSkill(context.Background(), agentID, agentdom.AddSkillInput{
 				SkillName:    name,
@@ -1616,7 +1624,7 @@ func TestAddSkill_InvalidName_ReturnsError(t *testing.T) {
 					return nil
 				},
 			}
-			svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+			svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 			result, err := svc.AddSkill(context.Background(), agentID, agentdom.AddSkillInput{
 				SkillName:    name,
@@ -1641,7 +1649,7 @@ func TestAddSkill_ValidNamesWithDotsAllowed(t *testing.T) {
 		findAgentByID: findAgentByIDReturning(agentdom.AgentTypeLLM),
 		createSkill:   func(_ context.Context, _ *agentdom.AgentSkill) error { return nil },
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	result, err := svc.AddSkill(context.Background(), agentID, agentdom.AddSkillInput{
 		SkillName:    "my-skill.v1.2",
@@ -1672,7 +1680,7 @@ func TestGetConversation_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.GetConversation(context.Background(), projectID, conversationID, memberID)
 
@@ -1699,7 +1707,7 @@ func TestGetConversation_WrongProject(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.GetConversation(context.Background(), projectID, conversationID, memberID)
 
@@ -1729,7 +1737,7 @@ func TestGetConversation_OwnerPrivate_OwnerAllowed(t *testing.T) {
 			return session, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	result, err := svc.GetConversation(context.Background(), projectID, conversationID, ownerMemberID)
 
@@ -1760,7 +1768,7 @@ func TestGetConversation_OwnerPrivate_WrongMember(t *testing.T) {
 			return session, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GetConversation(context.Background(), projectID, conversationID, otherMemberID)
 
@@ -1865,7 +1873,7 @@ func TestSendChatMessage_WrongMember(t *testing.T) {
 			return session, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, otherMemberID, "Hello", nil, "")
 
@@ -1883,7 +1891,7 @@ func TestSendChatMessage_SessionOfAnotherAgent_NotFound(t *testing.T) {
 			return session, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.SendChatMessage(context.Background(), projectID, urlAgent, sessionID, memberID, "Hello", nil, "")
 	assert.ErrorIs(t, err, agentdom.ErrChatSessionNotFound)
@@ -1903,7 +1911,7 @@ func TestGetGlobalConversation_Success(t *testing.T) {
 			return conversation, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	result, err := svc.GetGlobalConversation(context.Background(), conversationID, actorAccountID)
 
@@ -1932,7 +1940,7 @@ func TestGetGlobalConversation_WrongActor(t *testing.T) {
 			return conversation, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GetGlobalConversation(context.Background(), conversationID, attacker)
 
@@ -1959,7 +1967,7 @@ func TestGetGlobalConversation_RejectsProjectScopedConversation(t *testing.T) {
 			return conversation, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GetGlobalConversation(context.Background(), conversationID, actorAccountID)
 
@@ -1990,7 +1998,7 @@ func TestGlobalConversationMutators_RejectWrongActor(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	t.Run("stop", func(t *testing.T) {
 		err := svc.StopGlobalConversation(context.Background(), conversationID, attacker)
@@ -2027,7 +2035,7 @@ func TestListConversations_Success(t *testing.T) {
 			return convs, true, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	cursor := "some-cursor"
 	filter := agentdom.ListConversationsFilter{ProjectID: &projectID, AgentIDs: []uuid.UUID{agentID}, CursorAfter: &cursor}
@@ -2048,7 +2056,7 @@ func TestListConversations_PropagatesRepoError(t *testing.T) {
 			return nil, false, agentdom.ErrConversationInvalidCursor
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, hasMore, err := svc.ListConversations(context.Background(), agentdom.ListConversationsFilter{}, 20)
 
@@ -2073,7 +2081,7 @@ func TestSendConversationMessage_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "test message", uuid.New(), nil, "")
 
@@ -2097,7 +2105,7 @@ func TestSendConversationMessage_NotRunning(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "test message", uuid.New(), nil, "")
 
@@ -2138,13 +2146,69 @@ func TestSendConversationMessage_ACPResumesAnyTriggerType(t *testing.T) {
 			}
 			projRepo := &mockProjectRepo{}
 			pluginRepo := &mockPluginRepo{}
-			svc := New(repo, projRepo, nil, pluginRepo)
+			svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 			err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, status, claimedFrom)
 			assert.Equal(t, "running", claimedTo)
+		})
+	}
+}
+
+// The bridge files an agent session under the task named in the trigger, so a
+// reply must name the same one as the conversation's first turn.
+func TestSendConversationMessage_ACPResumeKeepsTask(t *testing.T) {
+	projectID, taskID, commentID := uuid.New(), uuid.New(), uuid.New()
+
+	cases := []struct {
+		name            string
+		triggerType     string
+		taskID, comment *uuid.UUID
+		want            map[string]string
+	}{
+		{"task assigned", "task_assigned", &taskID, nil, map[string]string{"task_id": taskID.String()}},
+		{"task comment", "comment_mention", &taskID, &commentID, map[string]string{"task_id": taskID.String(), "comment_id": commentID.String()}},
+		{"document comment", "comment_mention", nil, &commentID, map[string]string{"comment_id": commentID.String()}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+			defer client.Close()
+			publisher := messaging.NewPublisher(client, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+			conversation := &agentdom.AgentConversation{
+				ID: uuid.New(), ProjectID: projectID, TriggerType: tc.triggerType,
+				TaskID: tc.taskID, CommentID: tc.comment, Status: "finished",
+			}
+			repo := &mockAgentRepo{
+				findAgentByID: findAgentByIDReturning(agentdom.AgentTypeACP),
+				findConversationByID: func(_ context.Context, _ uuid.UUID) (*agentdom.AgentConversation, error) {
+					return conversation, nil
+				},
+				claimConversationStatus: func(_ context.Context, _ uuid.UUID, _, _ string) (bool, error) {
+					return true, nil
+				},
+			}
+			svc := New(repo, &mockProjectRepo{}, publisher, &mockPluginRepo{})
+
+			ctx := context.Background()
+			if err := svc.SendConversationMessage(ctx, projectID, conversation.ID, "keep going", uuid.New(), nil, ""); err != nil {
+				t.Fatalf("SendConversationMessage: %v", err)
+			}
+
+			entries, err := client.XRange(ctx, events.StreamAgentTriggers, "-", "+").Result()
+			if err != nil || len(entries) != 1 {
+				t.Fatalf("triggers = %v, %v; want one", entries, err)
+			}
+			got := map[string]string{}
+			for _, key := range []string{"task_id", "comment_id"} {
+				if v, ok := entries[0].Values[key].(string); ok {
+					got[key] = v
+				}
+			}
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }
@@ -2172,7 +2236,7 @@ func TestSendConversationMessage_ACPBusyWhenRunning(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "are you there?", uuid.New(), nil, "")
 
@@ -2198,7 +2262,7 @@ func TestSendConversationMessage_ACPBusyWhenQueued(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "are you there?", uuid.New(), nil, "")
 
@@ -2227,7 +2291,7 @@ func TestSendConversationMessage_ACPResumeRaceLoses(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, "")
 
@@ -2267,7 +2331,7 @@ func TestSendConversationMessage_ACPResumeBlockedAtCapacity(t *testing.T) {
 			return true, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, "")
 
@@ -2316,7 +2380,7 @@ func TestSendConversationMessage_ACPResumeQueuesAtCapacity(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, agentdom.OnBusyQueue)
 
@@ -2368,7 +2432,7 @@ func TestSendConversationMessage_EnvironmentAttachedResumeBlockedByFolderCapacit
 			return true, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, "")
 
@@ -2408,7 +2472,7 @@ func TestSendGlobalConversationMessage_ACPResumeBlockedAtCapacity(t *testing.T) 
 			return true, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.SendGlobalConversationMessage(context.Background(), conversationID, "keep going", actorAccountID, nil, "")
 
@@ -2440,7 +2504,7 @@ func TestStopConversation_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.StopConversation(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2473,7 +2537,7 @@ func TestStopConversation_PublishesRealtimeStopped(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, publisher, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, publisher, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 	ctx := context.Background()
 	sub := client.Subscribe(ctx, events.ChannelRealtime)
 	defer sub.Close()
@@ -2518,7 +2582,7 @@ func TestStopConversation_AlreadyStopped(t *testing.T) {
 			}
 			projRepo := &mockProjectRepo{}
 			pluginRepo := &mockPluginRepo{}
-			svc := New(repo, projRepo, nil, pluginRepo)
+			svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 			err := svc.StopConversation(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2552,7 +2616,7 @@ func TestUpdateConversationTitle_Success(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	updated, err := svc.UpdateConversationTitle(context.Background(), projectID, conversationID, uuid.Nil, "Fix the login bug")
 
@@ -2574,7 +2638,7 @@ func TestUpdateConversationTitle_NotFound(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.UpdateConversationTitle(context.Background(), uuid.New(), uuid.New(), uuid.Nil, "New name")
 
@@ -2612,7 +2676,7 @@ func TestDeleteConversation_AutoStopsRunningConversation(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.DeleteConversation(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2652,7 +2716,7 @@ func TestDeleteConversation_SkipsStopWhenAlreadyTerminal(t *testing.T) {
 					return nil
 				},
 			}
-			svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+			svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 			err := svc.DeleteConversation(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2676,7 +2740,7 @@ func TestGetConversation_DeletedReturnsNotFound(t *testing.T) {
 			return &agentdom.AgentConversation{ID: conversationID, ProjectID: projectID, DeletedAt: &deletedAt}, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GetConversation(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2704,7 +2768,7 @@ func TestPauseConversation_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.PauseConversation(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2730,7 +2794,7 @@ func TestPauseConversation_NotRunning(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.PauseConversation(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2759,7 +2823,7 @@ func TestHeartbeat_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.Heartbeat(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2786,7 +2850,7 @@ func TestHeartbeat_WrongProject(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.Heartbeat(context.Background(), projectID, conversationID, uuid.Nil)
 
@@ -2816,7 +2880,7 @@ func TestListChatSessions_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.ListChatSessions(context.Background(), uuid.Nil, agentID, memberID)
 
@@ -2842,7 +2906,7 @@ func TestListChatSessions_WrongProject_ReturnsNotFound(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.ListChatSessions(context.Background(), uuid.New(), agentID, memberID)
 
@@ -2873,7 +2937,7 @@ func TestStartChatSession_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	resultSession, resultConv, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "Hello", nil, nil, nil, "")
 
@@ -2907,7 +2971,7 @@ func TestStartChatSession_WrongProject_ReturnsNotFound(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, _, err := svc.StartChatSession(context.Background(), projectID, agentID, memberID, "Hello", nil, nil, nil, "")
 
@@ -2936,7 +3000,7 @@ func TestTriggerDescriptionWrite_WrongProject_ReturnsNotFound(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.TriggerDescriptionWrite(context.Background(), projectID, agentID, taskID, memberID)
 
@@ -2974,7 +3038,7 @@ func TestSendChatMessage_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello", nil, "")
 
@@ -3032,7 +3096,7 @@ func TestSendChatMessage_ResumesPausedConversation(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
 
@@ -3096,7 +3160,7 @@ func TestSendChatMessage_ACPResumesTerminalConversation(t *testing.T) {
 			}
 			projRepo := &mockProjectRepo{}
 			pluginRepo := &mockPluginRepo{}
-			svc := New(repo, projRepo, nil, pluginRepo)
+			svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 			resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
 
@@ -3147,7 +3211,7 @@ func TestSendChatMessage_ACPResumeRaceLoses(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
 
@@ -3211,7 +3275,7 @@ func TestSendChatMessage_LLMTerminalCreatesNewConversation(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello again", nil, "")
 
@@ -3280,7 +3344,7 @@ func TestSendChatMessage_EnvironmentBackedLLMResumesTerminalConversation(t *test
 			}
 			projRepo := &mockProjectRepo{}
 			pluginRepo := &mockPluginRepo{}
-			svc := New(repo, projRepo, nil, pluginRepo)
+			svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 			resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
 
@@ -3330,7 +3394,7 @@ func TestSendChatMessage_ResumeRaceLoses(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
 
@@ -3368,7 +3432,7 @@ func TestSendChatMessage_BusyWhenQueued(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	// A conversation that hasn't been dequeued yet must not let a second
 	// message create a duplicate conversation/sandbox for the same session.
@@ -3408,7 +3472,7 @@ func TestSendChatMessage_BusyWhenRunning(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Are you there?", nil, "")
 
@@ -3434,7 +3498,7 @@ func TestSendChatMessage_WrongProject(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello", nil, "")
 
@@ -3464,7 +3528,7 @@ func TestDeleteMCPServer_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	err := svc.DeleteMCPServer(context.Background(), agentID, serverID)
 
@@ -3495,7 +3559,7 @@ func TestUpdateSkill_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	newContent := "new content"
 
@@ -3523,7 +3587,7 @@ func TestTriggerTaskAssigned_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.TriggerTaskAssigned(context.Background(), projectID, agentID, taskID, &memberID, "")
 
@@ -3546,7 +3610,7 @@ func TestTriggerDirectMessage_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.TriggerDirectMessage(context.Background(), projectID, agentID, nil, "do the thing")
 
@@ -3573,7 +3637,7 @@ func TestTriggerCommentMention_Success(t *testing.T) {
 	}
 	projRepo := &mockProjectRepo{}
 	pluginRepo := &mockPluginRepo{}
-	svc := New(repo, projRepo, nil, pluginRepo)
+	svc := New(repo, projRepo, nil, pluginRepo).WithEncryptor(testEncryptor())
 
 	result, err := svc.TriggerCommentMention(context.Background(), projectID, agentID, taskID, commentID, memberID, "test comment")
 
@@ -3590,7 +3654,7 @@ func TestCreateAgent_ACPInvalidAgentType(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:      "Bad Agent",
@@ -3609,7 +3673,7 @@ func TestCreateAgent_ACPMissingProvider(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:      "ACP Agent",
@@ -3628,7 +3692,7 @@ func TestCreateAgent_ACPCustomProviderMissingCommand(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:        "Custom ACP Agent",
@@ -3780,7 +3844,7 @@ func TestGenerateACPBridgeToken_Success(t *testing.T) {
 		storedHash = hash
 		return nil
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	token, err := svc.GenerateACPBridgeToken(context.Background(), projectID, agentID)
 
@@ -3805,7 +3869,7 @@ func TestGenerateACPBridgeToken_NonACPAgent(t *testing.T) {
 			return agent, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GenerateACPBridgeToken(context.Background(), projectID, agentID)
 
@@ -3824,7 +3888,7 @@ func TestGenerateACPBridgeToken_WrongProject(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GenerateACPBridgeToken(context.Background(), projectID, agentID)
 
@@ -3861,7 +3925,7 @@ func TestGenerateAgentMCPKey_Success(t *testing.T) {
 		storedHash = hash
 		return nil
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	key, err := svc.GenerateAgentMCPKey(context.Background(), projectID, agentID)
 
@@ -3886,7 +3950,7 @@ func TestGenerateAgentMCPKey_NonACPAgent(t *testing.T) {
 			return agent, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GenerateAgentMCPKey(context.Background(), projectID, agentID)
 
@@ -3903,7 +3967,7 @@ func TestGenerateAgentMCPKey_WrongProject(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GenerateAgentMCPKey(context.Background(), projectID, agentID)
 
@@ -3933,7 +3997,7 @@ func TestGenerateGlobalAgentMCPKey_Success(t *testing.T) {
 		storedHash = hash
 		return nil
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	key, err := svc.GenerateGlobalAgentMCPKey(context.Background(), agentID)
 
@@ -3956,7 +4020,7 @@ func TestGenerateGlobalAgentMCPKey_NonACPAgent(t *testing.T) {
 			return agent, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GenerateGlobalAgentMCPKey(context.Background(), agentID)
 
@@ -3978,7 +4042,7 @@ func TestGenerateGlobalAgentMCPKey_NotGlobalScope(t *testing.T) {
 			return agent, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.GenerateGlobalAgentMCPKey(context.Background(), agentID)
 
@@ -4004,7 +4068,7 @@ func TestAddMCPServer_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.AddMCPServer(context.Background(), agentID, agentdom.AddMCPServerInput{
 		ServerName: "Test Server",
@@ -4033,7 +4097,7 @@ func TestUpdateMCPServer_MaskedValuesKeepStoredOnes(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.UpdateMCPServer(context.Background(), agentID, serverID, agentdom.UpdateMCPServerInput{
 		Env:     map[string]string{"DSN": agentdom.MaskedValue, "NEW": "added"},
@@ -4043,8 +4107,8 @@ func TestUpdateMCPServer_MaskedValuesKeepStoredOnes(t *testing.T) {
 	if !assert.NoError(t, err) {
 		return
 	}
-	assert.Equal(t, map[string]string{"DSN": "stored-dsn", "NEW": "added"}, saved.Env)
-	assert.Equal(t, map[string]string{"Cookie": "rotated"}, saved.Headers)
+	assert.Equal(t, map[string]string{"DSN": "stored-dsn", "NEW": "added"}, openAll(t, saved.Env))
+	assert.Equal(t, map[string]string{"Cookie": "rotated"}, openAll(t, saved.Headers))
 }
 
 func TestUpdateMCPServer_ACPAgent_ReturnsError(t *testing.T) {
@@ -4061,7 +4125,7 @@ func TestUpdateMCPServer_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.UpdateMCPServer(context.Background(), agentID, serverID, agentdom.UpdateMCPServerInput{})
 
@@ -4082,7 +4146,7 @@ func TestDeleteMCPServer_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.DeleteMCPServer(context.Background(), agentID, serverID)
 
@@ -4098,7 +4162,7 @@ func TestAddSkill_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.AddSkill(context.Background(), agentID, agentdom.AddSkillInput{
 		SkillName:    "Test Skill",
@@ -4123,7 +4187,7 @@ func TestUpdateSkill_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.UpdateSkill(context.Background(), agentID, skillID, agentdom.UpdateSkillInput{})
 
@@ -4144,7 +4208,7 @@ func TestDeleteSkill_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.DeleteSkill(context.Background(), agentID, skillID)
 
@@ -4160,7 +4224,7 @@ func TestAddEnvVar_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.AddEnvVar(context.Background(), agentID, agentdom.AddEnvVarInput{
 		Key:   "MY_VAR",
@@ -4184,7 +4248,7 @@ func TestUpdateEnvVar_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.UpdateEnvVar(context.Background(), agentID, envVarID, agentdom.UpdateEnvVarInput{Value: "new-secret"})
 
@@ -4205,7 +4269,7 @@ func TestDeleteEnvVar_ACPAgent_ReturnsError(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.DeleteEnvVar(context.Background(), agentID, envVarID)
 
@@ -4516,7 +4580,7 @@ func TestCreateAgent_ProviderCLI_InvalidProvider(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:        "CLI Agent",
@@ -4535,7 +4599,7 @@ func TestCreateAgent_ProviderCLI_RequiresDefaultEnvironment(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:        "CLI Agent",
@@ -4555,7 +4619,7 @@ func TestCreateAgent_ProviderCLI_InvalidAuthMode(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:        "CLI Agent",
@@ -4621,7 +4685,7 @@ func TestUpdateAgent_ProviderCLIAgentIgnoresLLMAndACPFields(t *testing.T) {
 		},
 		updateAgent: func(_ context.Context, _ *agentdom.Agent) error { return nil },
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	newModel := "gpt-4"
 	newAPIKey := "sk-leaked-onto-provider-cli-agent"
@@ -4658,7 +4722,7 @@ func TestUpdateAgent_ProviderCLI_UpdatesCLIFields(t *testing.T) {
 		findAgentByID: func(_ context.Context, _ uuid.UUID) (*agentdom.Agent, error) { return agent, nil },
 		updateAgent:   func(_ context.Context, _ *agentdom.Agent) error { return nil },
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	newModel := "opus"
 	newProvider := agentdom.CLIProviderCodex
@@ -4690,7 +4754,7 @@ func TestUpdateAgent_ProviderCLI_InvalidProvider(t *testing.T) {
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, _ uuid.UUID) (*agentdom.Agent, error) { return agent, nil },
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	badProvider := "not-a-real-cli"
 	_, err := svc.UpdateAgent(context.Background(), projectID, agentID, agentdom.UpdateAgentInput{
@@ -4715,7 +4779,7 @@ func TestUpdateAgent_ProviderCLI_ClearingDefaultEnvironmentFails(t *testing.T) {
 	repo := &mockAgentRepo{
 		findAgentByID: func(_ context.Context, _ uuid.UUID) (*agentdom.Agent, error) { return agent, nil },
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	// uuid.Nil is UpdateAgentInput.DefaultEnvironmentID's "clear it"
 	// sentinel (see that field's own doc comment) — a provider_cli agent
@@ -4734,7 +4798,7 @@ func TestCreateGlobalAgent_RejectsProviderCLI(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	// A global agent has no single project's environments to default to,
 	// so provider_cli (which requires one) is rejected outright — see
@@ -4758,7 +4822,7 @@ func TestVerifyCLILogin_NonProviderCLIAgent_ReturnsError(t *testing.T) {
 			return agent, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.VerifyCLILogin(context.Background(), projectID, agentID)
 
@@ -4784,7 +4848,7 @@ func TestVerifyCLILogin_NoEnvironmentService_ReturnsError(t *testing.T) {
 	}
 	// No WithEnvironmentService call — a self-hosted deployment that never
 	// wired one up must fail loudly here, not panic on a nil interface.
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.VerifyCLILogin(context.Background(), projectID, agentID)
 
@@ -4974,7 +5038,7 @@ func TestSendChatMessage_RejectsInvalidOnBusy(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.SendChatMessage(context.Background(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), "hi", nil, "explode")
 
@@ -4988,7 +5052,7 @@ func TestStartChatSession_RejectsInvalidOnBusy(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, _, err := svc.StartChatSession(context.Background(), uuid.New(), uuid.New(), uuid.New(), "hi", nil, nil, nil, "explode")
 
@@ -5002,7 +5066,7 @@ func TestStartGlobalChatSession_RejectsInvalidOnBusy(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, _, err := svc.StartGlobalChatSession(context.Background(), uuid.New(), uuid.New(), "hi", nil, "explode")
 
@@ -5016,7 +5080,7 @@ func TestSendGlobalChatMessage_RejectsInvalidOnBusy(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.SendGlobalChatMessage(context.Background(), uuid.New(), uuid.New(), "hi", nil, "explode")
 
@@ -5030,7 +5094,7 @@ func TestSendConversationMessage_RejectsInvalidOnBusy(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.SendConversationMessage(context.Background(), uuid.New(), uuid.New(), "hi", uuid.New(), nil, "explode")
 
@@ -5044,7 +5108,7 @@ func TestSendGlobalConversationMessage_RejectsInvalidOnBusy(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	err := svc.SendGlobalConversationMessage(context.Background(), uuid.New(), "hi", uuid.New(), nil, "explode")
 
@@ -5062,7 +5126,7 @@ func TestCreateAgent_RejectsParallelismLimitAboveOneForACP(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
 		Name:             "ACP Agent",
@@ -5155,7 +5219,7 @@ func TestAdvanceQueue_ClaimsConversationBeforeDispatch(t *testing.T) {
 			return true, false, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatched, err := svc.AdvanceQueue(context.Background(), agentID, 1)
 
@@ -5210,7 +5274,7 @@ func TestAdvanceQueue_SkipsPendingTriggerWhenClaimFails(t *testing.T) {
 			return conversationID != stoppedConvID, false, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatched, err := svc.AdvanceQueue(context.Background(), agentID, 2)
 
@@ -5244,7 +5308,7 @@ func TestCheckFolderCapacity(t *testing.T) {
 				return 0, nil
 			},
 		}
-		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 		ok, err := svc.checkFolderCapacity(context.Background(), envID, &folderID, "")
 
@@ -5258,7 +5322,7 @@ func TestCheckFolderCapacity(t *testing.T) {
 				return 1, nil
 			},
 		}
-		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 		ok, err := svc.checkFolderCapacity(context.Background(), envID, &folderID, "")
 
@@ -5275,7 +5339,7 @@ func TestCheckFolderCapacity(t *testing.T) {
 				return 1, nil
 			},
 		}
-		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 		ok, err := svc.checkFolderCapacity(context.Background(), envID, &folderID, agentdom.OnBusyQueue)
 
@@ -5290,7 +5354,7 @@ func TestCheckFolderCapacity(t *testing.T) {
 				return 1, nil
 			},
 		}
-		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 		ok, err := svc.checkFolderCapacity(context.Background(), envID, &folderID, agentdom.OnBusyForce)
 
@@ -5318,7 +5382,7 @@ func TestCheckDispatchCapacity_FolderBlocksEvenWithAgentCapacity(t *testing.T) {
 			return 1, nil // but the folder itself is taken
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatchNow, err := svc.checkDispatchCapacity(context.Background(), agentID, &envID, &folderID, agentdom.OnBusyQueue)
 
@@ -5350,7 +5414,7 @@ func TestClaimQueuedForDispatch_UsesEffectiveParallelismLimit(t *testing.T) {
 			return true, false, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	claimed, atCapacity, err := svc.claimQueuedForDispatch(context.Background(), agentID, convID)
 
@@ -5393,7 +5457,7 @@ func TestRevertFailedDispatch_RevertsToQueuedAndRecreatesTrigger(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	publishErr := errors.New("valkey unavailable")
 	payload := map[string]any{"conversation_id": convID.String(), "message": "hi"}
@@ -5432,7 +5496,7 @@ func TestRevertFailedDispatch_LeavesConversationAloneIfAlreadyMovedElsewhere(t *
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	publishErr := errors.New("valkey unavailable")
 	err := svc.revertFailedDispatch(context.Background(), agentID, convID, "agent.chat_message", map[string]any{}, nil, nil, publishErr)
@@ -5472,7 +5536,7 @@ func TestDeliverTrigger_AtCapacityRaceEnqueuesInsteadOfDropping(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	payload := map[string]any{"conversation_id": convID.String(), "message": "hi"}
 	err := svc.deliverTrigger(context.Background(), agentID, convID, true, true, "agent.chat_message", payload, &envID, &folderID)
@@ -5526,7 +5590,7 @@ func TestDispatchPendingTrigger_AtCapacityRequeuesPreservingIdentity(t *testing.
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatched, atCapacity, err := svc.dispatchPendingTrigger(context.Background(), pending)
 
@@ -5581,7 +5645,7 @@ func TestAdvanceQueue_StopsImmediatelyWhenCapacityLostMidCall(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatched, err := svc.AdvanceQueue(context.Background(), agentID, 3)
 
@@ -5649,7 +5713,7 @@ func TestAdvanceFolderQueue_ContinuesToNextItemWhenOneAgentIsAtCapacity(t *testi
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatchedOne, err := svc.AdvanceFolderQueue(context.Background(), envID, &folderID)
 
@@ -5715,7 +5779,7 @@ func TestAdvanceQueue_RequeuesFolderBlockedItemAndTriesNext(t *testing.T) {
 			return true, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatched, err := svc.AdvanceQueue(context.Background(), agentID, 1)
 
@@ -5766,7 +5830,7 @@ func TestAdvanceFolderQueue_DispatchesQueuedItemFromDifferentAgent(t *testing.T)
 			return true, false, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatchedOne, err := svc.AdvanceFolderQueue(context.Background(), envID, &folderID)
 
@@ -5811,7 +5875,7 @@ func TestAdvanceFolderQueue_RequeuesWhenItsAgentIsBusy(t *testing.T) {
 			return nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatchedOne, err := svc.AdvanceFolderQueue(context.Background(), envID, &folderID)
 
@@ -5881,7 +5945,7 @@ func TestAdvanceFolderQueue_ChecksEachCandidatesOwnFolderNotJustTheOneThatFreed(
 			return true, false, nil
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	dispatchedOne, err := svc.AdvanceFolderQueue(context.Background(), envID, &freedFolderID)
 
@@ -5899,7 +5963,7 @@ func TestCreateGlobalAgent_ACPRejectsLLMOnlyFields(t *testing.T) {
 			return nil, agentdom.ErrAgentNotFound
 		},
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	_, err := svc.CreateGlobalAgent(context.Background(), agentdom.CreateGlobalAgentInput{
 		Name:             "Global ACP",
@@ -5925,7 +5989,7 @@ func TestUpdateGlobalAgent_ACPRejectsLLMOnlyFields(t *testing.T) {
 		},
 		updateAgent: func(_ context.Context, _ *agentdom.Agent) error { return nil },
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	email := "x@example.com"
 	_, err := svc.UpdateGlobalAgent(context.Background(), uuid.New(), agentdom.UpdateAgentInput{GitCommitterEmail: &email})
@@ -5969,7 +6033,7 @@ func TestUpdateAgent_ProviderCLIRejectsLLMOnlyFields(t *testing.T) {
 		},
 		updateAgent: func(_ context.Context, _ *agentdom.Agent) error { return nil },
 	}
-	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{}).WithEncryptor(testEncryptor())
 
 	prompt := "role prompt"
 	_, err := svc.UpdateAgent(context.Background(), projectID, agentID, agentdom.UpdateAgentInput{SystemPrompt: &prompt})

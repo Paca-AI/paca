@@ -46,9 +46,10 @@ Options:
   --paca-dir DIR      Path to Paca project directory (default: auto-detected)
   --api-url URL       API base URL (default: http://localhost)
   --api-key KEY       API key for authentication (required)
-  --approve-encryption-key
-                      Let the plugin read ENCRYPTION_KEY, which decrypts stored
-                      secrets. Without it you are asked when the plugin needs it.
+  --approve-permissions
+                      Approve every privileged permission the plugin asks for
+                      (stored secrets, any outbound host, email, passwords).
+                      Without it you are asked when the plugin needs any.
   --skip-build        Skip building (only install)
   --skip-install      Skip installing (only build)
   --go-toolchain TOOL "tinygo" (default) or "go" — most plugins build with
@@ -84,10 +85,35 @@ EOF
     exit 0
 }
 
+# The same pattern the API applies to plugin names. The ID names directories in
+# the plugin store, so it must never contain a path.
+valid_plugin_id() {
+    local LC_ALL=C pattern='^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9][A-Za-z0-9_-]*)*$'
+    [[ "$1" =~ $pattern ]]
+}
+
+# refuse_links REL: a link inside a plugin would copy a file from outside it
+# into the store, which Paca serves.
+refuse_links() {
+    local path="$PLUGIN_DIR" rest="$1"
+    while [[ -n "$rest" ]]; do
+        path="$path/${rest%%/*}"
+        if [[ "$rest" == */* ]]; then rest="${rest#*/}"; else rest=""; fi
+        if [[ -L "$path" ]]; then
+            print_error "$path is a symbolic link; plugins must contain real files"
+            exit 1
+        fi
+    done
+    if [[ -d "$path" && -n "$(find "$path" -type l)" ]]; then
+        print_error "$path contains symbolic links; plugins must contain real files"
+        exit 1
+    fi
+}
+
 # Parse arguments
 SKIP_BUILD=false
 SKIP_INSTALL=false
-APPROVE_ENCRYPTION_KEY=false
+APPROVE_PERMISSIONS=false
 GO_TOOLCHAIN="${GO_TOOLCHAIN:-tinygo}"
 
 while [[ $# -gt 0 ]]; do
@@ -108,8 +134,8 @@ while [[ $# -gt 0 ]]; do
             API_KEY="$2"
             shift 2
             ;;
-        --approve-encryption-key)
-            APPROVE_ENCRYPTION_KEY=true
+        --approve-permissions|--approve-encryption-key)
+            APPROVE_PERMISSIONS=true
             shift
             ;;
         --skip-build)
@@ -180,6 +206,21 @@ if [[ -z "$PLUGIN_VERSION" ]]; then
     print_error "Could not extract plugin version from plugin.json"
     exit 1
 fi
+
+if ! valid_plugin_id "$PLUGIN_ID"; then
+    print_error "Invalid plugin ID in plugin.json: use dot-separated segments of letters, digits, '_' and '-'"
+    exit 1
+fi
+
+# The version is placed in the JSON body of the install request.
+if [[ ! "$PLUGIN_VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9.+_-]*$ ]]; then
+    print_error "Invalid plugin version in plugin.json: use letters, digits, '.', '+', '_' and '-'"
+    exit 1
+fi
+
+for path in plugin.json backend/backend.wasm backend/migrations frontend/dist mcp/dist/mcp.js skills; do
+    refuse_links "$path"
+done
 
 print_info "Plugin: $PLUGIN_ID"
 print_info "Version: $PLUGIN_VERSION"
@@ -349,7 +390,7 @@ if [[ "$SKIP_INSTALL" = false ]]; then
     if [[ -z "$API_KEY" ]]; then
         print_error "API key is required for authentication"
         print_info "Set API key via --api-key option or API_KEY environment variable"
-        print_info "See scripts/API_KEY_GUIDE.md for help creating an API key"
+        print_info "See \"Getting an API Key\" in scripts/README.md for help creating an API key"
         exit 1
     fi
 
@@ -357,15 +398,23 @@ if [[ "$SKIP_INSTALL" = false ]]; then
     AUTH_HEADER="X-API-Key: $API_KEY"
     print_success "Authenticated successfully"
 
-    # A plugin that asks for ENCRYPTION_KEY gets it only if you approve.
+    # A plugin gets its privileged permissions only if you approve them.
+    REQUESTED_KEYS=$(jq -c '
+        def trim: gsub("^\\s+|\\s+$"; "");
+        [ (if (.backend.allowedConfigKeys // [] | index("ENCRYPTION_KEY")) then "ENCRYPTION_KEY" else empty end),
+          ((.backend.requestedSensitiveFields // [])[] | "sensitive_field:" + ascii_downcase),
+          (if (.backend.allowedOutboundDomains // [] | map(trim) | index("*")) then "outbound:*" else empty end),
+          ((.backend.allowedOutboundDomains // [])[] | trim | select(startswith("*.")) | "outbound:" + ascii_downcase),
+          ((.permissions // [])[] | select(. == "email.send" or . == "users.password_set_token.issue"))
+        ] | unique' "$PLUGIN_DIR/plugin.json")
     APPROVED_KEYS='[]'
-    if jq -e '.backend.allowedConfigKeys // [] | index("ENCRYPTION_KEY")' "$PLUGIN_DIR/plugin.json" >/dev/null; then
-        if [[ "$APPROVE_ENCRYPTION_KEY" = false ]]; then
-            read -p "$PLUGIN_ID asks to read ENCRYPTION_KEY, which decrypts stored secrets. Allow it? (y/N) " -n 1 -r || true
+    if [[ "$REQUESTED_KEYS" != "[]" ]]; then
+        if [[ "$APPROVE_PERMISSIONS" = false ]]; then
+            read -p "$PLUGIN_ID asks for $REQUESTED_KEYS (stored secrets, unrestricted network or account access). Allow? (y/N) " -n 1 -r || true
             echo
-            [[ $REPLY =~ ^[Yy]$ ]] && APPROVE_ENCRYPTION_KEY=true
+            [[ $REPLY =~ ^[Yy]$ ]] && APPROVE_PERMISSIONS=true
         fi
-        [[ "$APPROVE_ENCRYPTION_KEY" = true ]] && APPROVED_KEYS='["ENCRYPTION_KEY"]'
+        [[ "$APPROVE_PERMISSIONS" = true ]] && APPROVED_KEYS="$REQUESTED_KEYS"
     fi
 
     # Check if plugin already exists

@@ -12,7 +12,7 @@ Status: implemented — migration `000093`, the API, IAM, the trash purge worker
 ## Building blocks
 
 - The `files` table and the S3 `storage.Client` (presigned PUT/GET, multipart from 5 MiB) hold every upload: user uploads, task attachments, doc images and annotation screenshots.
-- `task_attachments` joins a file to a task. Storage key is `tasks/<taskId>/<fileId>/<name>`.
+- A task's attachments are the files of its folder (`Task attachments/<KEY-n>`). Storage key is `tasks/<taskId>/<fileId>/<name>`.
 - **Upload size limit: 5 GiB per file** (`attachmentdom.MaxUploadSize`), the same for the file manager, task attachments, document files and annotation screenshots. A larger declared `file_size` is refused at initiation with `413 FILE_TOO_LARGE`, before a row or a multipart upload is created. Uploads are split into 5 MiB parts, so the limit also bounds how many part URLs one request can ask for (1,024); the storage client additionally refuses anything over S3's 10,000 parts. Avatars and logos are limited to 5 MiB.
 - Doc folders (`doc_folders`) are a separate, docs-only tree and are left alone.
 - IAM is resource-based: gates in the router (`require.Project(action)`, `require.Global(action)`), actions in `iam/actions.go`, roots in `PlatformRootFor`, default roles in `bootstrap/defaultroles/policies`.
@@ -26,11 +26,13 @@ CREATE TABLE file_folders (
     id UUID PRIMARY KEY, project_id UUID REFERENCES projects ON DELETE CASCADE, -- NULL = general scope
     parent_id UUID REFERENCES file_folders ON DELETE CASCADE,                   -- NULL = scope root
     name TEXT NOT NULL, system_key TEXT,  -- task_attachments | task | docs | annotations
+    task_id UUID REFERENCES tasks ON DELETE SET NULL,  -- the task a `task` folder belongs to (000114)
     created_by, created_at, updated_at, deleted_at, deleted_by);
 
 ALTER TABLE files ADD COLUMN project_id UUID REFERENCES projects ON DELETE CASCADE,
                   ADD COLUMN folder_id  UUID REFERENCES file_folders ON DELETE CASCADE,
                   ADD COLUMN source TEXT NOT NULL DEFAULT 'other',  -- upload | task_attachment | doc | annotation | other
+                  ADD COLUMN attachment_id UUID,  -- id of an attachment from before 000115
                   ADD COLUMN deleted_at TIMESTAMPTZ, ADD COLUMN deleted_by UUID;
 ```
 
@@ -38,10 +40,14 @@ ALTER TABLE files ADD COLUMN project_id UUID REFERENCES projects ON DELETE CASCA
 - A file is **visible in the manager** when it is uploaded and either `source = 'upload'` or it has a `folder_id`. Pending uploads and unclassified rows stay hidden.
 - Names are **not unique** within a folder (Drive allows duplicates), which also suits doc images that are all called `image.png`.
 - **Default folders** per project, created by a trigger on `projects` (and backfilled): `Task attachments` (with one subfolder per task, `PACA-12`), `Document files`, `Annotation screenshots`. They carry a `system_key`, are locked (no rename, move or delete) and nothing can be created or moved into them.
-- A `BEFORE INSERT` trigger on `files` classifies a new row from its storage-key prefix (`tasks/`, `docs/`, `annotations/`, `files/`) and, for tasks and docs, resolves the project and default folder, so the existing upload services keep working unchanged. Annotation screenshots get their folder when attached to an annotation (trigger on `page_annotations`). Existing rows are backfilled.
-- **Task attachments** stay in `task_attachments`. Removing one from a task trashes its file, provided the file has a folder; a row without one (its task no longer exists) is not in `file_items`, so it is left alone rather than stamped as trashed where neither the trash list nor the purge could reach it.
+- A `BEFORE INSERT` trigger on `files` classifies a new row from its storage-key prefix (`tasks/`, `docs/`, `annotations/`, `files/`) and, for tasks and docs, resolves the project and default folder, so the existing upload services keep working unchanged. Annotation screenshots get their default folder when attached to an annotation (trigger on `page_annotations`). Existing rows are backfilled.
+- **Task attachments are the files of the task's folder**, subfolders included (migration `000114`). `file_folders.task_id` ties the folder to its task, so there is one per task and a change of the project's task ID prefix renames it. The attachment endpoints read the folder: an upload appears on the task once complete, and a file restored from the trash is back on its task.
+- **There is no attachment table** (dropped in migration `000115`). An attachment's id is its file id. One from before that migration keeps the id it had, in `files.attachment_id`, because saved links (`attachment://{projectId}/{taskId}/{attachmentId}`) use it.
+- Making a task from an annotation moves the annotation's screenshot into the task's folder. The annotation finds its screenshot by file id, so it keeps it.
+- Deleting an attachment from its task trashes the file. A screenshot goes back to `Annotation screenshots` instead, because its annotation still uses it.
+- Whatever way a file joins or leaves a task, the task's activity log gets a `task.attachment.added` or `task.attachment.removed` entry with the person who did it: an upload or delete on the task, a delete or restore in the Files area, and a screenshot that comes along when a task is made from an annotation.
 - **Locked files**: files inside a default folder can be previewed, downloaded and starred but not renamed or moved.
-- **Deleting files that something else uses.** A task attachment, a document file or an annotation screenshot is referenced by its owner (`task_attachments`, the document content, `page_annotations.screenshot_file_id`). Deleting one from the manager deletes it **for good**, and the web UI asks for confirmation first, naming what it is used by. It is not trashed: a trash entry would only postpone, silently, the moment the owner loses the file (when the 30-day retention ends). A task attachment is unlinked from its task first; a screenshot lets go of its annotation and task through the foreign keys on `files`. Plain uploads go to the trash as usual.
+- **Deleting files that something else uses.** A task attachment, a document file or an annotation screenshot is referenced by its owner (the task, the document content, `page_annotations.screenshot_file_id`). Deleting one from the manager deletes it **for good**, and the web UI asks for confirmation first, naming what it is used by. It is not trashed: a trash entry would only postpone, silently, the moment the owner loses the file (when the 30-day retention ends). A screenshot lets go of its annotation through the foreign key on `files`. Plain uploads go to the trash as usual.
 - **Trash** is `deleted_at` on the folder and every item in its subtree with one shared timestamp, so restore brings back exactly that subtree. A worker purges after 30 days and deletes the objects.
 - **Stars and recents** (`file_stars`, `file_recents`) are per-user and key on the item id, which is unique across both tables, so one query serves folders and files.
 - **Avatars and workspace logos are not in `files`.** Their bytes are re-encoded and stored under `avatar_key` columns, and the handshake row is deleted. They are left out; including them later means keeping a `files` row for the processed image, shown read-only in an `Avatars` folder.
@@ -77,6 +83,8 @@ Global: `GET /files/roots` returns `[{kind:"general"}, {kind:"project", project_
 
 Storage key: `files/<project-or-general>/<fileId>/<safeName>`.
 
+The browser uploads directly to the presigned URL. For bundled RustFS, keep uploads on the [same origin as the web app](../../deploy/README.md#manual-setup). If the object store has a separate origin, configure its CORS policy to allow `PUT` with `Content-Type` from the web origin and expose the `ETag` response header for multipart uploads.
+
 ## Preview
 
 Most types are shown by **[file-viewer](https://github.com/flyfish-dev/file-viewer)** (`@file-viewer/*`, Apache-2.0). [`preview-kind.ts`](../../apps/web/src/components/files/preview/preview-kind.ts) decides what each file gets; [`file-preview.tsx`](../../apps/web/src/components/files/file-preview.tsx) is the full-screen dialog around it.
@@ -96,7 +104,7 @@ Most types are shown by **[file-viewer](https://github.com/flyfish-dev/file-view
 - The presigned URL is fetched for the file being shown only (not the whole folder), through a `resolveUrl` the caller can supply. The file manager uses `download-url`; task attachments and description files use the task attachment API, so access follows the task and not `files:read`.
 - The viewers are loaded with `React.lazy` only when a preview opens.
 - Workers, WASM and fonts are served from our own origin, so previews work offline and under a strict CSP. `bun run assets` (part of `dev` and `build`) copies them to `public/file-viewer/`, only for the renderers we ship.
-- The object store must allow the web origin on GET (CORS), because the viewers `fetch` the presigned URL.
+- For cross-origin previews, the object store must also allow `GET` from the web origin because the viewers `fetch` the presigned URL.
 - Files over 50 MiB skip the viewer and show a download prompt.
 - Office documents are rendered client-side and are approximate for complex layouts. The fallback, if that proves insufficient, is a server-side PDF conversion (Gotenberg) behind the same URL resolver; nothing else would change.
 - file-viewer requires Safari 27 or later on desktop (18.4 on iOS), Chrome 113, Edge 111 or Firefox 114.

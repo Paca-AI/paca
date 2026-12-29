@@ -55,8 +55,7 @@ type Comment struct {
 // Attachment is a file copied from the source and attached to a task. Its
 // object is stored before the batch is written; the batch records it.
 type Attachment struct {
-	ID          uuid.UUID // the task attachment
-	FileID      uuid.UUID
+	ID          uuid.UUID // the file, and so the attachment
 	TaskID      uuid.UUID
 	StorageKey  string
 	Bucket      string

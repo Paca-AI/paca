@@ -180,11 +180,21 @@ func (s *OAuthStore) GetAuthorizeCodeSession(ctx context.Context, signature stri
 	return req, nil
 }
 
-// InvalidateAuthorizeCodeSession marks a used authorization code so a replay is detected.
+// InvalidateAuthorizeCodeSession consumes an authorization code; the row is
+// kept, inactive, so a replay is detected. fosite checks the code before it
+// opens the transaction that calls this, so this update is what makes the code
+// single-use: only an active code can be consumed, and a concurrent exchange
+// that lost gets fosite.ErrInvalidatedAuthorizeCode and issues nothing.
 func (s *OAuthStore) InvalidateAuthorizeCodeSession(ctx context.Context, signature string) error {
 	res, err := s.q(ctx).ExecContext(ctx,
-		`UPDATE oauth_tokens SET active = FALSE WHERE kind = $1 AND signature = $2`, oauthKindCode, signature)
-	return affectedOrNotFound(res, err, "invalidate code")
+		`UPDATE oauth_tokens SET active = FALSE WHERE kind = $1 AND signature = $2 AND active`, oauthKindCode, signature)
+	if err != nil {
+		return fmt.Errorf("oauth store: invalidate code: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return fosite.ErrInvalidatedAuthorizeCode
+	}
+	return nil
 }
 
 // --- PKCE (pkce.PKCERequestStorage) ---------------------------------------
@@ -480,16 +490,6 @@ func (s *OAuthStore) deleteFamily(ctx context.Context, kind, requestID string) e
 	if _, err := s.q(ctx).ExecContext(ctx,
 		`DELETE FROM oauth_tokens WHERE kind = $1 AND request_id = $2`, kind, requestID); err != nil {
 		return fmt.Errorf("oauth store: revoke %s: %w", kind, err)
-	}
-	return nil
-}
-
-func affectedOrNotFound(res sql.Result, err error, op string) error {
-	if err != nil {
-		return fmt.Errorf("oauth store: %s: %w", op, err)
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return fosite.ErrNotFound
 	}
 	return nil
 }

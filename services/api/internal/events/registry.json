@@ -456,6 +456,7 @@
     "agent.message": "published by ai-agent; checked per conversation",
     "agent.observation": "published by ai-agent; checked per conversation",
     "agent.pause": "agent trigger stream",
+    "agent.permission_answer": "agent trigger stream",
     "agent.stop": "agent trigger stream",
     "agent.task_assigned": "agent trigger stream",
     "agent.thinking": "published by ai-agent; checked per conversation",

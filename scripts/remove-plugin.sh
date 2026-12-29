@@ -74,6 +74,13 @@ EOF
     exit 0
 }
 
+# The same pattern the API applies to plugin names. The ID names directories in
+# the plugin store, so it must never contain a path.
+valid_plugin_id() {
+    local LC_ALL=C pattern='^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9][A-Za-z0-9_-]*)*$'
+    [[ "$1" =~ $pattern ]]
+}
+
 # Parse arguments
 UNREGISTER_ONLY=false
 REMOVE_ARTIFACTS_ONLY=false
@@ -121,6 +128,11 @@ if [[ -z "$PLUGIN_ID" ]]; then
     show_usage
 fi
 
+if ! valid_plugin_id "$PLUGIN_ID"; then
+    print_error "Invalid plugin ID: use dot-separated segments of letters, digits, '_' and '-'"
+    exit 1
+fi
+
 # Validate options are not mutually exclusive
 if [[ "$UNREGISTER_ONLY" = true ]] && [[ "$REMOVE_ARTIFACTS_ONLY" = true ]]; then
     print_error "Cannot use both --unregister-only and --remove-artifacts-only together"
@@ -165,7 +177,7 @@ if [[ "$REMOVE_ARTIFACTS_ONLY" = false ]]; then
     if [[ -z "$API_KEY" ]]; then
         print_error "API key is required for authentication"
         print_info "Set API key via --api-key option or API_KEY environment variable"
-        print_info "See scripts/API_KEY_GUIDE.md for help creating an API key"
+        print_info "See \"Getting an API Key\" in scripts/README.md for help creating an API key"
         exit 1
     fi
 

@@ -152,6 +152,9 @@ type ConversationRepository interface {
 	FindLatestConversationByChatSession(ctx context.Context, chatSessionID uuid.UUID) (*AgentConversation, error)
 	CreateConversation(ctx context.Context, c *AgentConversation) error
 	UpdateConversationStatus(ctx context.Context, id uuid.UUID, status string) error
+	// FindPermissionRequest returns the permission request an acp agent
+	// reported in a conversation, or ErrPermissionRequestNotFound.
+	FindPermissionRequest(ctx context.Context, conversationID uuid.UUID, requestID string) (*PermissionRequest, error)
 	// UpdateConversationTitle sets a user-chosen title, marking it
 	// TitleSetByUser so agent-runner's own best-effort copy of goose's
 	// session title (see docs/ai-agent/agent-runner-service.md) never

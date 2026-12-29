@@ -427,6 +427,99 @@ func TestCreateTaskFromAnnotation_TransientSetTaskIDFailure_RecoversWithoutDupli
 	}
 }
 
+type fakeMover struct {
+	moved map[uuid.UUID]uuid.UUID // file -> task
+	err   error
+}
+
+func (m *fakeMover) MoveFileToTaskFolder(_ context.Context, taskID, fileID uuid.UUID) error {
+	m.moved[fileID] = taskID
+	return m.err
+}
+
+// The task made from an annotation gets its screenshot, and is still made when
+// the screenshot cannot be moved.
+func TestCreateTaskFromAnnotation_MovesTheScreenshot(t *testing.T) {
+	for name, moveErr := range map[string]error{"moved": nil, "move fails": errors.New("no")} {
+		t.Run(name, func(t *testing.T) {
+			projectID, annotationID, fileID := uuid.New(), uuid.New(), uuid.New()
+			repo := &fakeAnnotationRepo{annotations: map[uuid.UUID]*annotationdom.PageAnnotation{
+				annotationID: {ID: annotationID, ProjectID: projectID, Body: "fix this", ScreenshotFileID: &fileID},
+			}}
+			mover := &fakeMover{moved: map[uuid.UUID]uuid.UUID{}, err: moveErr}
+			svc := New(repo, nil, &fakeTaskCreator{}, mover, nil, nil, "test-bucket")
+
+			a, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID, annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a.TaskID == nil || mover.moved[fileID] != *a.TaskID {
+				t.Fatalf("moved = %v, want the screenshot %s to task %v", mover.moved, fileID, a.TaskID)
+			}
+		})
+	}
+}
+
+type fakeTaskActivity struct{ entries []taskdom.RecordActivityInput }
+
+func (r *fakeTaskActivity) RecordActivity(_ context.Context, in taskdom.RecordActivityInput) error {
+	r.entries = append(r.entries, in)
+	return nil
+}
+
+// The log of a task made from an annotation says who made it and that the
+// screenshot was attached. The recorder looks the actor up by account, so the
+// reporter's project member id would leave both entries without an author.
+func TestCreateTaskFromAnnotation_RecordsActivity(t *testing.T) {
+	created, added := taskdom.ActivityTypeTaskCreated, taskdom.ActivityTypeAttachmentAdded
+	for _, tc := range []struct {
+		name       string
+		screenshot bool
+		moveErr    error
+		want       []taskdom.ActivityType
+	}{
+		{"with a screenshot", true, nil, []taskdom.ActivityType{created, added}},
+		{"screenshot could not be moved", true, errors.New("no"), []taskdom.ActivityType{created}},
+		{"without a screenshot", false, nil, []taskdom.ActivityType{created}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			projectID, annotationID, fileID := uuid.New(), uuid.New(), uuid.New()
+			account, member := uuid.New(), uuid.New()
+			ann := &annotationdom.PageAnnotation{ID: annotationID, ProjectID: projectID, Body: "fix this"}
+			if tc.screenshot {
+				ann.ScreenshotFileID = &fileID
+			}
+			repo := &fakeAnnotationRepo{annotations: map[uuid.UUID]*annotationdom.PageAnnotation{annotationID: ann}}
+			files := &fakeFileFinder{files: map[uuid.UUID]*attachmentdom.File{fileID: {ID: fileID, FileName: "shot.png", FileSize: 512}}}
+			log := &fakeTaskActivity{}
+			svc := New(repo, nil, &fakeTaskCreator{}, &fakeMover{moved: map[uuid.UUID]uuid.UUID{}, err: tc.moveErr}, files, nil, "test-bucket").
+				WithActivityRecorder(log)
+
+			a, err := svc.CreateTaskFromAnnotation(context.Background(), projectID, uuid.Nil, uuid.Nil, annotationID,
+				annotationdom.CreateTaskFromAnnotationInput{ReporterID: member, ActorID: account})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(log.entries) != len(tc.want) {
+				t.Fatalf("recorded %+v, want %v", log.entries, tc.want)
+			}
+			for i, e := range log.entries {
+				if e.ActivityType != tc.want[i] || e.TaskID != *a.TaskID || e.ProjectID != projectID || e.Origin != taskdom.OriginAnnotation {
+					t.Errorf("entry %d = %+v, want %s on task %s", i, e, tc.want[i], a.TaskID)
+				}
+				if e.ActorID == nil || *e.ActorID != account {
+					t.Errorf("entry %d: actor = %v, want the account %s", i, e.ActorID, account)
+				}
+			}
+			if len(tc.want) == 2 {
+				if got := string(log.entries[1].Content); got != `{"file_name":"shot.png","file_size":512}` {
+					t.Errorf("content = %s", got)
+				}
+			}
+		})
+	}
+}
+
 func TestNestedAnnotationOperations_RejectWrongEnvironmentOrPortForward(t *testing.T) {
 	projectID := uuid.New()
 	envID := uuid.New()

@@ -522,6 +522,12 @@ type stubTokenRepo struct {
 	markUsedClaimed       *bool
 	createCalled          bool
 	created               *userdom.PasswordSetToken
+	invalidated           []uuid.UUID
+}
+
+func (r *stubTokenRepo) InvalidateByUserID(_ context.Context, id uuid.UUID) error {
+	r.invalidated = append(r.invalidated, id)
+	return nil
 }
 
 func (r *stubTokenRepo) Create(_ context.Context, t *userdom.PasswordSetToken) error {

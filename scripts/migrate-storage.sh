@@ -157,6 +157,12 @@ cd "$PACA_DIR"
     || die "No Paca installation here (missing docker-compose.yml and/or .env). Run from your install directory or set PACA_DIR."
 info "Installation directory: $(pwd)"
 
+# .env holds every secret: it and its backups are readable by the owner only.
+for _f in .env .env.bak.*; do
+    [[ -f "$_f" ]] || continue
+    chmod go-rwx "$_f" || warn "Could not restrict $_f, which holds secrets. Run: chmod go-rwx $_f"
+done
+
 RCLONE_IMAGE="${PACA_RCLONE_IMAGE:-rclone/rclone}"
 
 # ── Source (current .env) ─────────────────────────────────────────────────────

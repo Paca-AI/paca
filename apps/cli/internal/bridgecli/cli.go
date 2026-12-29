@@ -76,6 +76,12 @@ func envOr(fallback string, keys ...string) string {
 	return fallback
 }
 
+// envBool reports whether env var key is set to a true value ("1", "true", ...).
+func envBool(key string) bool {
+	v, err := strconv.ParseBool(os.Getenv(key))
+	return err == nil && v
+}
+
 // envIntOr returns the integer in env var key, or fallback if unset/invalid.
 func envIntOr(key string, fallback int) int {
 	if v := os.Getenv(key); v != "" {
@@ -127,6 +133,9 @@ func Main(ctx context.Context, args []string, opts Options) int {
 		"reclaim a session after this many idle minutes, 0 to never (or PACA_SESSION_IDLE_MINUTES)")
 	authMethod := fs.String("auth-method", os.Getenv("PACA_ACP_AUTH_METHOD"),
 		"ACP authentication method to use when the coding CLI offers several (or PACA_ACP_AUTH_METHOD)")
+	allowInsecure := fs.Bool("allow-insecure", envBool("PACA_ACP_ALLOW_INSECURE"),
+		"allow an unencrypted http:// or ws:// server on another machine, where the credentials and all "+
+			"conversation traffic can be read on the network (or PACA_ACP_ALLOW_INSECURE=1)")
 	noMCP := fs.Bool("no-mcp", false, "do not give the coding CLI the Paca MCP server")
 
 	// The agent id may come before the flags.
@@ -209,6 +218,15 @@ func Main(ctx context.Context, args []string, opts Options) int {
 	}
 
 	config.server = strings.TrimRight(config.server, "/")
+	if err := bridge.CheckServerURL(config.server, *allowInsecure); err != nil {
+		return fail("%v", err)
+	}
+	if bridge.CheckServerURL(config.server, false) != nil {
+		log.Warn("connecting without encryption: the credentials and all conversation traffic " +
+			"can be read by anyone on the network path")
+	}
+	config.allowInsecure = *allowInsecure
+
 	signed := opts.SignIn.Agents(config.server)
 	for i, agent := range config.agents {
 		if agent.token != "" || slices.Contains(signed, agent.id) {
@@ -272,6 +290,7 @@ func runBridges(ctx context.Context, config bridgeConfig, version string, settin
 				"session_scope", cfg.Scope, "session_idle_minutes", int(cfg.IdleTimeout/time.Minute))
 			client := bridge.New(config.server, agent.id, credential, agent.workspace, agentLog,
 				runner.New(agent.workspace, cfg, agentLog))
+			client.AllowInsecure = config.allowInsecure
 			if err := client.RunForever(ctx); err != nil && ctx.Err() == nil {
 				agentLog.Error("bridge exited with error", "error", err)
 				failed.Store(true)

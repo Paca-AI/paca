@@ -72,7 +72,8 @@ zip; install it as an unpacked extension:
 1. Download and unzip
    [`paca-extension.zip`](https://github.com/Paca-AI/paca/releases/latest/download/paca-extension.zip)
    — this always points at the newest release. You get a `paca-extension/`
-   folder.
+   folder. To check the zip first, see
+   [Verifying release downloads](../../docs/deployment/README.md#verifying-release-downloads).
 2. In Chrome, open `chrome://extensions`, enable Developer Mode (top-right
    toggle), and click "Load unpacked", pointing at that `paca-extension/`
    folder. Chrome will show an install-time prompt for reading/changing

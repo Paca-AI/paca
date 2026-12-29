@@ -6,12 +6,15 @@ import "errors"
 var (
 	ErrNotFound = errors.New("automation: not found")
 	// ErrInvalidCursor is returned when a run-list cursor cannot be decoded.
-	ErrInvalidCursor          = errors.New("automation: invalid pagination cursor")
-	ErrNameInvalid            = errors.New("automation: name is required")
-	ErrNodeNotFound           = errors.New("automation: node not found")
-	ErrNodeInvalidKind        = errors.New("automation: node kind must be trigger, condition, or action")
-	ErrNodeInvalidType        = errors.New("automation: unrecognized node type for its kind")
-	ErrNodeConfigInvalid      = errors.New("automation: node config is invalid")
+	ErrInvalidCursor     = errors.New("automation: invalid pagination cursor")
+	ErrNameInvalid       = errors.New("automation: name is required")
+	ErrNodeNotFound      = errors.New("automation: node not found")
+	ErrNodeInvalidKind   = errors.New("automation: node kind must be trigger, condition, or action")
+	ErrNodeInvalidType   = errors.New("automation: unrecognized node type for its kind")
+	ErrNodeConfigInvalid = errors.New("automation: node config is invalid")
+	// ErrSecretsReentryRequired: a call_api URL changed while keeping stored
+	// header values or body.
+	ErrSecretsReentryRequired = errors.New("automation: changing the URL requires entering the stored header values and body again")
 	ErrNodeCrossProject       = errors.New("automation: node config references an entity outside this automation's project")
 	ErrEdgeNotFound           = errors.New("automation: edge not found")
 	ErrRunNotFound            = errors.New("automation: run not found")

@@ -195,6 +195,7 @@
         "replicaCount": { "type": "integer", "minimum": 0 },
         "image": { "$ref": "#/definitions/image" },
         "resources": { "$ref": "#/definitions/resources" },
+        "corsOrigins": { "type": "string" },
         "admin": {
           "type": "object",
           "additionalProperties": true,
@@ -331,6 +332,8 @@
         "resources": { "$ref": "#/definitions/resources" },
         "autoHttps": { "type": "boolean" },
         "trustedProxies": { "type": "string" },
+        "hstsMaxAge": { "type": "integer", "minimum": 0 },
+        "cspScriptSources": { "type": "string" },
         "service": {
           "type": "object",
           "additionalProperties": true,

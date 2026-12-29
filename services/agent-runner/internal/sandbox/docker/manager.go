@@ -588,16 +588,18 @@ func (m *Manager) Exec(ctx context.Context, containerID string, cmd []string) (o
 	// arrive multiplexed on the one stream — stdcopy demultiplexes both into
 	// the same buffer since callers here only care about combined output,
 	// not which stream a line came from.
-	var buf bytes.Buffer
-	if _, err := stdcopy.StdCopy(&buf, &buf, attached.Reader); err != nil {
+	// Capped: the sandbox decides how much a command prints. Returning early
+	// closes the attachment (deferred above).
+	out := sandbox.NewOutputBuffer(sandbox.MaxExecOutputBytes, nil)
+	if _, err := stdcopy.StdCopy(out, out, attached.Reader); err != nil {
 		return "", 0, fmt.Errorf("sandbox/docker: exec read output: %w", err)
 	}
 
 	inspected, err := m.docker.ExecInspect(ctx, created.ID, client.ExecInspectOptions{})
 	if err != nil {
-		return buf.String(), 0, fmt.Errorf("sandbox/docker: exec inspect: %w", err)
+		return out.String(), 0, fmt.Errorf("sandbox/docker: exec inspect: %w", err)
 	}
-	return buf.String(), inspected.ExitCode, nil
+	return out.String(), inspected.ExitCode, nil
 }
 
 // ensureImage confirms ref is present on this Docker host, pulling it if

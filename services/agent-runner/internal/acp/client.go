@@ -183,9 +183,12 @@ func (c *Client) Initialize(ctx context.Context) error {
 		return fmt.Errorf("acp: initialize: unexpected status %d: %s", resp.StatusCode, msg)
 	}
 
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxMessageBytes+1))
 	if err != nil {
 		return fmt.Errorf("acp: initialize: reading response: %w", err)
+	}
+	if len(respBody) > maxMessageBytes {
+		return fmt.Errorf("acp: initialize: reading response: %w", errMessageTooLarge)
 	}
 	var frame rpcFrame
 	if err := json.Unmarshal(respBody, &frame); err != nil {

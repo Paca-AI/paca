@@ -127,7 +127,7 @@ func TestReconcileOrphanRealtimeRouting(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		reapStaleConversationsOnce(ctx, repo, messaging.NewPublisher(client), func(uuid.UUID) bool { return false }, slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now())
+		reapStaleConversationsOnce(ctx, repo, messaging.NewPublisher(client), func(postgres.RunningConversation) bool { return false }, slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now())
 		wait, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		msg, err := sub.ReceiveMessage(wait)
@@ -180,7 +180,7 @@ func TestReconcileOrphanRealtimeRouting(t *testing.T) {
 		}
 		log := slog.New(slog.NewTextHandler(io.Discard, nil))
 		reconcileRunningConversationsOnStartup(ctx, repo, emptySandbox{}, messaging.NewPublisher(client), log)
-		reapStaleConversationsOnce(ctx, repo, messaging.NewPublisher(client), func(id uuid.UUID) bool { return id == watched }, log, time.Now())
+		reapStaleConversationsOnce(ctx, repo, messaging.NewPublisher(client), func(conv postgres.RunningConversation) bool { return conv.ID == watched }, log, time.Now())
 
 		for id, want := range map[uuid.UUID]string{orphan: "failed", watched: "running", live: "running", paused: "paused"} {
 			var status string

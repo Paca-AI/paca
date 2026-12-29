@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"strconv"
+	"strings"
 
 	"bytes"
 	"context"
@@ -243,6 +244,85 @@ func ConversationResource(lookup ConversationLookup, idParam string) ResourceRes
 			return "agent/" + c.AgentID.String(), nil
 		}
 		return "project/" + c.ProjectID.String() + "/conversation/" + c.ID.String(), nil
+	}
+}
+
+// projectConversation is the project conversation the URL names, for the gates
+// that authorize what a conversation reaches (its agent, its environment).
+// There is nothing to check (ErrNoResource) for a missing conversation, a
+// global chat (gated on its agent already) or, on a route with a project in the
+// URL, another project's conversation: the handler answers 404 for those.
+func projectConversation(r *http.Request, lookup ConversationLookup, idParam string) (*agentdom.AgentConversation, error) {
+	id, err := urlUUID(r, idParam, "conversation")
+	if err != nil {
+		return nil, err
+	}
+	if lookup == nil {
+		return nil, apierr.New(apierr.CodeInternalError, "authorization not configured")
+	}
+	c, err := lookup.FindConversationByID(r.Context(), uuid.MustParse(id))
+	if errors.Is(err, agentdom.ErrConversationNotFound) {
+		return nil, ErrNoResource
+	}
+	if err != nil {
+		return nil, err
+	}
+	if c.ProjectID == uuid.Nil {
+		return nil, ErrNoResource
+	}
+	if p := chi.URLParam(r, "projectId"); p != "" && !strings.EqualFold(p, c.ProjectID.String()) {
+		return nil, ErrNoResource
+	}
+	return c, nil
+}
+
+// ConversationAgentResource names the agent of the project conversation in the
+// URL, "project/<P>/agent/<A>", so what a role says about an agent holds for
+// its conversations too.
+func ConversationAgentResource(lookup ConversationLookup, idParam string) ResourceResolver {
+	return func(r *http.Request) (string, error) {
+		c, err := projectConversation(r, lookup, idParam)
+		if err != nil {
+			return "", err
+		}
+		return "project/" + c.ProjectID.String() + "/agent/" + c.AgentID.String(), nil
+	}
+}
+
+// ConversationEnvironmentResource names the environment the conversation in the
+// URL runs in, which a message to it drives, or ErrNoResource when it has none.
+func ConversationEnvironmentResource(lookup ConversationLookup, idParam string) ResourceResolver {
+	return func(r *http.Request) (string, error) {
+		c, err := projectConversation(r, lookup, idParam)
+		if err != nil {
+			return "", err
+		}
+		if c.EnvironmentID == nil {
+			return "", ErrNoResource
+		}
+		return "project/" + c.ProjectID.String() + "/environment/" + c.EnvironmentID.String(), nil
+	}
+}
+
+// RetryEnvironmentResource names the environment a retry of the conversation in
+// the URL will run in: its agent's default, not the one the original ran in.
+func RetryEnvironmentResource(lookup ConversationLookup, envs AgentEnvironmentLookup, idParam string) ResourceResolver {
+	return func(r *http.Request) (string, error) {
+		c, err := projectConversation(r, lookup, idParam)
+		if err != nil {
+			return "", err
+		}
+		if envs == nil {
+			return "", apierr.New(apierr.CodeInternalError, "authorization not configured")
+		}
+		envID, err := envs.DefaultEnvironmentID(r.Context(), c.ProjectID, c.AgentID)
+		if err != nil {
+			return "", err
+		}
+		if envID == nil {
+			return "", ErrNoResource
+		}
+		return "project/" + c.ProjectID.String() + "/environment/" + envID.String(), nil
 	}
 }
 

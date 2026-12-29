@@ -15,6 +15,7 @@ import (
 
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	domainauth "github.com/Paca-AI/api/internal/domain/auth"
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
 	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
 )
@@ -27,25 +28,38 @@ type fakeAttachmentSvc struct {
 	contentData []byte
 	contentType string
 	contentErr  error
+	// attachment is the only attachment the task has; nil for none.
+	attachment  *attachmentdom.TaskAttachment
+	completeErr error
+	deleteErr   error
 }
 
 func (f *fakeAttachmentSvc) InitiateUpload(_ context.Context, _ uuid.UUID, _ attachmentdom.InitiateUploadInput) (*attachmentdom.UploadSession, error) {
 	return &attachmentdom.UploadSession{FileID: uuid.New()}, nil
 }
 func (f *fakeAttachmentSvc) CompleteUpload(_ context.Context, _ uuid.UUID, _ attachmentdom.CompleteUploadInput) (*attachmentdom.TaskAttachment, error) {
+	if f.completeErr != nil {
+		return nil, f.completeErr
+	}
+	if f.attachment != nil {
+		return f.attachment, nil
+	}
 	return &attachmentdom.TaskAttachment{}, nil
 }
 func (f *fakeAttachmentSvc) GetDownloadURL(_ context.Context, _, _, _ uuid.UUID, _ time.Duration, _ bool) (string, error) {
 	return "https://example.com/download", nil
 }
 func (f *fakeAttachmentSvc) GetTaskAttachment(_ context.Context, _, _, _ uuid.UUID) (*attachmentdom.TaskAttachment, error) {
-	return nil, attachmentdom.ErrAttachmentNotFound
+	if f.attachment == nil {
+		return nil, attachmentdom.ErrAttachmentNotFound
+	}
+	return f.attachment, nil
 }
 func (f *fakeAttachmentSvc) ListTaskAttachments(_ context.Context, _, _ uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	return nil, false, 0, nil
 }
 func (f *fakeAttachmentSvc) DeleteTaskAttachment(_ context.Context, _, _, _ uuid.UUID) error {
-	return nil
+	return f.deleteErr
 }
 func (f *fakeAttachmentSvc) GetAttachmentContent(_ context.Context, _, _, _ uuid.UUID) ([]byte, string, error) {
 	if f.contentErr != nil {
@@ -76,7 +90,7 @@ func injectAuthClaimsMiddleware(sub string) func(http.Handler) http.Handler {
 }
 
 func newAttachmentRouterWithAuth() chi.Router {
-	h := handler.NewAttachmentHandler(&fakeAttachmentSvc{})
+	h := handler.NewAttachmentHandler(&fakeAttachmentSvc{}, newFakeActivitySvc())
 	r := chi.NewRouter()
 	r.Use(injectAuthClaimsMiddleware(uuid.New().String()))
 	r.Route("/projects/{projectId}/tasks/{taskId}/attachments", func(r chi.Router) {
@@ -87,7 +101,7 @@ func newAttachmentRouterWithAuth() chi.Router {
 }
 
 func newAttachmentContentRouter(svc *fakeAttachmentSvc) chi.Router {
-	h := handler.NewAttachmentHandler(svc)
+	h := handler.NewAttachmentHandler(svc, newFakeActivitySvc())
 	r := chi.NewRouter()
 	r.Use(injectAuthClaimsMiddleware(uuid.New().String()))
 	r.Route("/projects/{projectId}/tasks/{taskId}/attachments", func(r chi.Router) {
@@ -209,5 +223,77 @@ func TestGetAttachmentContent_TooLarge_Returns413(t *testing.T) {
 	w := doAttachRequest(t, r, http.MethodGet, path, nil)
 	if w.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("expected 413, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Activity log
+// ---------------------------------------------------------------------------
+
+func TestAttachmentHandler_RecordsActivity(t *testing.T) {
+	projectID, taskID, actorID := uuid.New(), uuid.New(), uuid.New()
+	attached := &attachmentdom.TaskAttachment{
+		ID: uuid.New(), TaskID: taskID,
+		File: &attachmentdom.File{FileName: "screenshot.png", FileSize: 102400},
+	}
+	base := "/projects/" + projectID.String() + "/tasks/" + taskID.String() + "/attachments"
+	complete := func(t *testing.T, r chi.Router) *httptest.ResponseRecorder {
+		return doAttachRequest(t, r, http.MethodPost, base+"/complete-upload", map[string]any{"file_id": uuid.New()})
+	}
+	remove := func(t *testing.T, r chi.Router) *httptest.ResponseRecorder {
+		return doAttachRequest(t, r, http.MethodDelete, base+"/"+attached.ID.String(), nil)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		svc    *fakeAttachmentSvc
+		do     func(*testing.T, chi.Router) *httptest.ResponseRecorder
+		status int
+		want   taskdom.ActivityType // empty when nothing may be recorded
+	}{
+		{"upload", &fakeAttachmentSvc{attachment: attached}, complete, http.StatusCreated, taskdom.ActivityTypeAttachmentAdded},
+		{"delete", &fakeAttachmentSvc{attachment: attached}, remove, http.StatusNoContent, taskdom.ActivityTypeAttachmentRemoved},
+		{"failed upload", &fakeAttachmentSvc{completeErr: attachmentdom.ErrUploadNotPending}, complete, http.StatusConflict, ""},
+		{"delete of an unknown attachment", &fakeAttachmentSvc{}, remove, http.StatusNotFound, ""},
+		{"delete lost to another request", &fakeAttachmentSvc{attachment: attached, deleteErr: attachmentdom.ErrAttachmentNotFound}, remove, http.StatusNotFound, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			log := newFakeActivitySvc()
+			h := handler.NewAttachmentHandler(tc.svc, log)
+			r := chi.NewRouter()
+			r.Use(injectAuthClaimsMiddleware(actorID.String()))
+			r.Route("/projects/{projectId}/tasks/{taskId}/attachments", func(r chi.Router) {
+				r.Post("/complete-upload", h.CompleteUpload)
+				r.Delete("/{attachmentId}", h.DeleteTaskAttachment)
+			})
+
+			if w := tc.do(t, r); w.Code != tc.status {
+				t.Fatalf("expected %d, got %d: %s", tc.status, w.Code, w.Body.String())
+			}
+			got, _, _ := log.ListActivities(context.Background(), projectID, taskID, nil, 10)
+			if tc.want == "" {
+				if len(got) != 0 {
+					t.Fatalf("a failed request must not be recorded, got %s", got[0].ActivityType)
+				}
+				return
+			}
+			if len(got) != 1 || got[0].ActivityType != tc.want {
+				t.Fatalf("expected one %s activity, got %+v", tc.want, got)
+			}
+			if got[0].ActorID == nil || *got[0].ActorID != actorID {
+				t.Errorf("expected actor %s, got %v", actorID, got[0].ActorID)
+			}
+			// The content documented in docs/api/task-activity.md.
+			var content struct {
+				FileName string `json:"file_name"`
+				FileSize int64  `json:"file_size"`
+			}
+			if err := json.Unmarshal(got[0].Content, &content); err != nil {
+				t.Fatalf("decode content: %v", err)
+			}
+			if content.FileName != "screenshot.png" || content.FileSize != 102400 {
+				t.Errorf("unexpected content %s", got[0].Content)
+			}
+		})
 	}
 }

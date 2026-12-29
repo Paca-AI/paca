@@ -144,7 +144,7 @@ func TestProjectImportRepository_PG(t *testing.T) {
 	}
 	fileID := uuid.New()
 	attachment := importdom.Attachment{
-		ID: uuid.New(), FileID: fileID, TaskID: ids[1], StorageKey: "tasks/" + ids[1].String() + "/" + fileID.String() + "/a.png",
+		ID: fileID, TaskID: ids[1], StorageKey: "tasks/" + ids[1].String() + "/" + fileID.String() + "/a.png",
 		Bucket: "bucket", FileName: "a.png", ContentType: "image/png", Size: 42, AddedBy: &user, CreatedAt: created,
 	}
 	batch.Attachments = []importdom.Attachment{attachment}
@@ -366,13 +366,13 @@ func TestProjectImportRepository_PG(t *testing.T) {
 	}
 }
 
-// TestProjectsImportGrant_PG runs migration 000120's grant over custom roles:
+// TestProjectsImportGrant_PG runs migration 000122's grant over custom roles:
 // a statement that names projects:create gains projects:import, once, and
 // nothing else changes. One about project groups only does not: an import
 // creates its project outside any group.
 func TestProjectsImportGrant_PG(t *testing.T) {
 	db := newIAMPGTestDB(t)
-	raw, err := migrations.FS.ReadFile("000120_add_project_imports.sql")
+	raw, err := migrations.FS.ReadFile("000122_add_project_imports.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

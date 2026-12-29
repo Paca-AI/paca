@@ -125,11 +125,16 @@ const (
 	// resTaskBulkItems: a bulk task delete names its tasks in task_ids, and
 	// each one is authorized individually.
 	resTaskBulkItems = "tasks named in task_ids of a bulk task delete"
-	// resConfigBundleExportAgents: a config-bundle export names its agents in
-	// agent_ids, and each one is authorized individually.
-	resConfigBundleExportAgents = "agents named in agent_ids of a config bundle export"
-	resEnvironment              = "project/{projectId}/environment/{environmentId}"
-	resPlatform                 = "platform-root"
+	// resConfigBundleExport: a config-bundle export names its agents and
+	// automations in the body, and each one is authorized individually.
+	resConfigBundleExport = "agents and automations named in agent_ids and automation_ids of a config bundle export"
+	// resConversationAgent and the two environments name what a conversation
+	// route reaches beyond the conversation itself.
+	resConversationAgent       = "project/{projectId}/agent/{agent of the conversation}"
+	resConversationEnvironment = "project/{projectId}/environment/{environmentId of the conversation}"
+	resRetryEnvironment        = "project/{projectId}/environment/{default environment of the conversation's agent}"
+	resEnvironment             = "project/{projectId}/environment/{environmentId}"
+	resPlatform                = "platform-root"
 	// resChatEnvironment / resSessionEnvironment name the environment a chat
 	// runs in, resolved from the request (see ChatEnvironment/SessionEnvironment).
 	resChatEnvironment    = "project/{projectId}/environment/{environmentId from body, else the agent's default}"
@@ -143,6 +148,9 @@ const (
 	resUser                  = "user/{userId}"
 	resGlobalAgent           = "agent/{agentId}"
 	resServiceAccount        = "service_account/{serviceAccountId}"
+	resPlugin                = "plugin/{pluginId}"
+	resPluginInBody          = "plugin/{plugin_id of the body}"
+	resGitIdentity           = "git_identity/{identityId}"
 	resInitiative            = "initiative/{initiativeId}"
 	resProjectGroup          = "project_group/{groupId}"
 	// Where a project is put (see ProjectCreate and ProjectMove).
@@ -259,11 +267,10 @@ func (g guards) ViewReorderItems() func(http.Handler) http.Handler {
 	return markGate(resViewReorderItems, httpmw.RequireViewIDs(g.iam, iam.ActionViewsWrite, "projectId"))
 }
 
-// ConfigBundleExportAgents authorizes agents:read on every agent named in
-// agent_ids of a configuration bundle export. Declare it after the route's
-// action gate.
-func (g guards) ConfigBundleExportAgents() func(http.Handler) http.Handler {
-	return markGate(resConfigBundleExportAgents, httpmw.RequireExportAgents(g.iam, iam.ActionAgentsRead, "projectId"))
+// ConfigBundleExport authorizes every agent and automation a configuration
+// bundle export names. Declare it after the route's action gate.
+func (g guards) ConfigBundleExport() func(http.Handler) http.Handler {
+	return markGate(resConfigBundleExport, httpmw.RequireExportSelection(g.iam, "projectId"))
 }
 
 // DocCreate authorizes creating a document in the folder its body names.
@@ -374,6 +381,28 @@ func (g guards) SessionEnvironment() func(http.Handler) http.Handler {
 		httpmw.SessionEnvironmentResource(g.sessionEnv, "projectId", "agentId", "sessionId")))
 }
 
+// ConversationAgent requires the action on the agent of the project
+// conversation the URL names, so a Deny on an agent also closes its
+// conversations. Declare it after the conversation's own gate.
+func (g guards) ConversationAgent(action iam.Action) func(http.Handler) http.Handler {
+	return markGate(resConversationAgent, httpmw.RequireAction(g.iam, action,
+		httpmw.ConversationAgentResource(g.conversations, "conversationId")))
+}
+
+// ConversationEnvironment requires environments:read on the environment the
+// conversation in the URL runs in. Declare it after ConversationAgent.
+func (g guards) ConversationEnvironment() func(http.Handler) http.Handler {
+	return markGate(resConversationEnvironment, httpmw.RequireAction(g.iam, iam.ActionEnvironmentsRead,
+		httpmw.ConversationEnvironmentResource(g.conversations, "conversationId")))
+}
+
+// RetryEnvironment requires environments:read on the environment a retry of
+// the conversation in the URL will run in. Declare it after ConversationAgent.
+func (g guards) RetryEnvironment() func(http.Handler) http.Handler {
+	return markGate(resRetryEnvironment, httpmw.RequireAction(g.iam, iam.ActionEnvironmentsRead,
+		httpmw.RetryEnvironmentResource(g.conversations, g.agentEnvs, "conversationId")))
+}
+
 func (g guards) actions(res httpmw.ResourceResolver, actions []iam.Action) func(http.Handler) http.Handler {
 	return httpmw.RequireActions(g.iam, actionChecks(res, actions)...)
 }
@@ -392,6 +421,12 @@ func actionChecks(res httpmw.ResourceResolver, actions []iam.Action) []httpmw.Ac
 // resource is the template reported to the coverage test.
 func (g guards) PlatformEntity(root, idParam, resource string, actions ...iam.Action) func(http.Handler) http.Handler {
 	return markGate(resource, g.actions(httpmw.PlatformChildResource(root, idParam), actions))
+}
+
+// PluginInBody requires the actions on the plugin the body's plugin_id names,
+// for the plugin route that does not carry the id in its URL.
+func (g guards) PluginInBody(actions ...iam.Action) func(http.Handler) http.Handler {
+	return markGate(resPluginInBody, g.actions(httpmw.BodyPlugin(), actions))
 }
 
 // Initiative requires every action on one initiative

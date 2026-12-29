@@ -404,14 +404,11 @@
 	},
 	"plugins": {
 		"title": "플러그인 설정",
-		"description": "모든 사용자에 대한 시스템 전체 플러그인 패널 순서와 표시 여부를 관리하세요.",
+		"description": "플러그인을 설치하고 할 수 있는 작업을 관리합니다.",
 		"tabs": {
 			"marketplace": "마켓플레이스",
-			"layout": "확장 지점 레이아웃"
-		},
-		"marketplace": {
-			"title": "마켓플레이스",
-			"description": "공개 paca-plugins 카탈로그에서 플러그인을 설치하거나 제거하세요."
+			"layout": "확장 지점 레이아웃",
+			"installed": "설치됨"
 		},
 		"layout": {
 			"title": "확장 지점 레이아웃",

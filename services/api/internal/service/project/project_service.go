@@ -167,18 +167,11 @@ func (s *Service) WithEncryptor(enc *secret.Encryptor) *Service {
 	return s
 }
 
-// encryptJevKey mirrors agentsvc.Service.encryptKey exactly: a nil
-// encryptor (ENCRYPTION_KEY unset) falls back to storing the plaintext
-// unchanged rather than erroring, and an empty key is never encrypted —
-// there's nothing to protect and "" must stay recognizable as "not
-// configured" (see Project.JevConfigured). Decryption for actual use
-// against the Jev API happens at the call site via the same
-// *secret.Encryptor instance — see platform/jev.ClientForProject.
+// encryptJevKey mirrors agentsvc.Service.encryptKey: an empty key stays empty,
+// and without an encryptor a key is refused (secret.ErrNotConfigured). A key
+// stored before that is still read — see platform/jev.ClientForProject.
 func (s *Service) encryptJevKey(plaintext string) (string, error) {
-	if s.encryptor == nil || plaintext == "" {
-		return plaintext, nil
-	}
-	return s.encryptor.Encrypt(plaintext)
+	return s.encryptor.Protect(plaintext)
 }
 
 // UpdateJevConfig sets a project's Jev credentials. Each of apiKey/baseURL/

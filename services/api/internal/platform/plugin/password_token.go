@@ -69,8 +69,8 @@ func (r *Runtime) registerPasswordSetTokenFunction(b wazero.HostModuleBuilder, p
 				writeBack(writeJSONResult(ctx, m, passwordSetTokenIssueResult{Error: msg}))
 			}
 
-			if !hasPermission(p.Manifest.Permissions, "users.password_set_token.issue") {
-				writeErr("password_set_token_issue: plugin manifest does not declare the users.password_set_token.issue permission")
+			if !hasApprovedPermission(p, plugindom.PermissionPasswordSetToken) {
+				writeErr("password_set_token_issue: the users.password_set_token.issue permission is not declared in the plugin manifest or not approved by an administrator")
 				return
 			}
 			if r.services.PasswordSetTokenIssuer == nil {

@@ -520,8 +520,15 @@ func (r *FileRepository) Restore(ctx context.Context, n *filedom.Node) error {
 			return err
 		}
 		if !n.IsFolder() {
-			_, err := tx.ExecContext(ctx, `UPDATE files SET deleted_at = NULL, deleted_by = NULL, updated_at = NOW() WHERE id = $1`, n.ID)
-			return err
+			res, err := tx.ExecContext(ctx, `UPDATE files SET deleted_at = NULL, deleted_by = NULL, updated_at = NOW() WHERE id = $1 AND deleted_at IS NOT NULL`, n.ID)
+			if err != nil {
+				return err
+			}
+			// Another request restored it since n was read.
+			if c, _ := res.RowsAffected(); c == 0 {
+				return filedom.ErrNodeNotTrashed
+			}
+			return nil
 		}
 		const sub = `WITH RECURSIVE sub AS (
 			SELECT id FROM file_folders WHERE id = $1
@@ -584,7 +591,11 @@ func purgeTx(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) ([]filedom.Stora
 			return nil, err
 		}
 	} else if n.Kind != filedom.KindDoc {
-		if err := tx.SelectContext(ctx, &files, `SELECT id, bucket, storage_key FROM files WHERE id = $1`, n.ID); err != nil {
+		// Only while it is still live or trashed, as when n was read: another
+		// request may have deleted, trashed or restored it since.
+		if err := tx.SelectContext(ctx, &files, `
+			SELECT id, bucket, storage_key FROM files
+			 WHERE id = $1 AND (deleted_at IS NOT NULL) = $2 FOR UPDATE`, n.ID, n.DeletedAt != nil); err != nil {
 			return nil, err
 		}
 	}
@@ -607,11 +618,6 @@ func purgeTx(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) ([]filedom.Stora
 		return nil, err
 	}
 	if len(files) > 0 {
-		// A file a task still lists as an attachment is unlinked in the same
-		// transaction, so the task and the file never end up half-deleted.
-		if _, err := tx.ExecContext(ctx, `DELETE FROM task_attachments WHERE file_id = ANY($1::uuid[])`, fileIDStrings(files, func(f fileObj) uuid.UUID { return f.ID })); err != nil {
-			return nil, err
-		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM files WHERE id = ANY($1::uuid[])`, fileIDStrings(files, func(f fileObj) uuid.UUID { return f.ID })); err != nil {
 			return nil, err
 		}
@@ -658,9 +664,10 @@ func (r *FileRepository) PurgeTrashedBefore(ctx context.Context, t time.Time, li
 		Kind      string     `db:"kind"`
 		ProjectID *uuid.UUID `db:"project_id"`
 		Area      string     `db:"area"`
+		DeletedAt *time.Time `db:"deleted_at"`
 	}
 	if err := r.db.SelectContext(ctx, &roots, `
-		SELECT n.id, n.kind, n.project_id, n.area FROM file_items n LEFT JOIN file_folders pn ON pn.id = n.parent_id
+		SELECT n.id, n.kind, n.project_id, n.area, n.deleted_at FROM file_items n LEFT JOIN file_folders pn ON pn.id = n.parent_id
 		WHERE n.deleted_at IS NOT NULL AND n.deleted_at < $1
 		  AND (n.parent_id IS NULL OR pn.deleted_at IS DISTINCT FROM n.deleted_at)
 		ORDER BY n.deleted_at LIMIT $2`, t, limit); err != nil {
@@ -670,7 +677,7 @@ func (r *FileRepository) PurgeTrashedBefore(ctx context.Context, t time.Time, li
 	var all []filedom.StorageObject
 	var errs []error
 	for _, root := range roots {
-		objs, err := r.PurgeSubtree(ctx, &filedom.Node{ID: root.ID, Kind: filedom.Kind(root.Kind), ProjectID: root.ProjectID, Area: root.Area})
+		objs, err := r.PurgeSubtree(ctx, &filedom.Node{ID: root.ID, Kind: filedom.Kind(root.Kind), ProjectID: root.ProjectID, Area: root.Area, DeletedAt: root.DeletedAt})
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -731,9 +738,35 @@ func (r *FileRepository) FileNodeArea(ctx context.Context, id uuid.UUID) (area s
 	return row.Area, row.Doc, nil
 }
 
+// fileFoldersUpCTE defines up, the folder that holds project file $2 and every
+// folder above it, with the task each one belongs to.
+const fileFoldersUpCTE = `
+		WITH RECURSIVE up AS (
+			SELECT d.parent_id, d.task_id FROM files f JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $2
+			UNION ALL
+			SELECT d.parent_id, d.task_id FROM file_folders d JOIN up ON d.id = up.parent_id
+		)`
+
+// AttachedTask returns the live task whose folder holds the file. It is not
+// limited to the tasks the caller may see: it says where an event belongs, not
+// what to show.
+func (r *FileRepository) AttachedTask(ctx context.Context, projectID, fileID uuid.UUID) (*uuid.UUID, error) {
+	var id uuid.UUID
+	err := r.db.GetContext(ctx, &id, fileFoldersUpCTE+`
+		SELECT t.id FROM up JOIN tasks t ON t.id = up.task_id
+		 WHERE t.project_id = $1 AND t.deleted_at IS NULL LIMIT 1`, projectID, fileID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("file repo: attached task: %w", err)
+	}
+	return &id, nil
+}
+
 // fileRelationsTaskQuery builds the scoped SQL query for the task a project
-// file is attached to. When skip is true, the caller's task scope denies every
-// task and the query must not be executed.
+// file is attached to: the owner of the task folder it is in. When skip is true,
+// the caller's task scope denies every task and the query must not be executed.
 func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (query string, args []any, skip bool, err error) {
 	sink := &argList{args: []any{projectID, fileID}}
 	scope, none, err := scopeSQL(ctx, "task", taskScopeColumns, sink)
@@ -746,16 +779,14 @@ func fileRelationsTaskQuery(ctx context.Context, projectID, fileID uuid.UUID) (q
 	if scope != "" {
 		scope = " AND (" + scope + ")"
 	}
-	// Table name "tasks" (unaliased) matches taskScopeColumns; alias
-	// task_attachments as "att" so it cannot shadow task_assignees "ta" inside
-	// taskScopeColumns["task.assignee_id"].
-	query = `
+	// Table name "tasks" (unaliased) matches taskScopeColumns.
+	query = fileFoldersUpCTE + `
 		SELECT tasks.id, tasks.task_number, COALESCE(p.task_id_prefix, '') AS task_id_prefix, tasks.title
-		  FROM task_attachments att
-		  JOIN tasks ON tasks.id = att.task_id AND tasks.deleted_at IS NULL
+		  FROM tasks
 		  JOIN projects p ON p.id = tasks.project_id
-		 WHERE tasks.project_id = $1 AND att.file_id = $2` + scope + `
-		 ORDER BY att.created_at LIMIT 1`
+		 WHERE tasks.project_id = $1 AND tasks.deleted_at IS NULL
+		   AND tasks.id IN (SELECT task_id FROM up)` + scope + `
+		 ORDER BY tasks.task_number LIMIT 1`
 	return query, sink.args, false, nil
 }
 

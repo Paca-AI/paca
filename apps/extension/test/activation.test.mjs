@@ -122,6 +122,8 @@ const hasOverlay = (page) =>
 async function open(url) {
 	const page = await context.newPage();
 	await page.goto(url);
+	// A request still failing when the reload starts would be counted twice.
+	await page.waitForLoadState("networkidle");
 	// The cookie is planted by the page itself, so the content script (which
 	// runs at document_start) only sees it from the second load on.
 	await page.reload();
@@ -250,5 +252,95 @@ test("approving in the popup activates the open preview; revoking stops it", asy
 	await page.waitForTimeout(500);
 	assert.equal(await hasOverlay(page), false);
 	assert.equal(paca.got.resolve, 1);
+	await page.close();
+});
+
+/** Writes a comment on the preview and returns what Paca received. */
+async function comment(page, paca) {
+	await startCommenting(page);
+	await page.mouse.click(100, 100);
+	assert.notEqual(await composer(page), null);
+	await page.keyboard.type("broken");
+	await page.keyboard.press("Enter");
+	await page.waitForTimeout(2000);
+	assert.equal(paca.got.annotations.length, 1);
+	return paca.got.annotations[0];
+}
+
+test("a comment carries the page's console errors and failed requests", async () => {
+	const paca = await serve();
+	const preview = await serve(
+		() => `${plantCookie(paca.port)}
+		<script>
+			console.error("boom", { code: 1 });
+			fetch("http://127.0.0.1:1/unreachable").catch(() => {});
+		</script>`,
+	);
+	await trust(paca.url);
+	const page = await open(preview.url);
+
+	const annotation = await comment(page, paca);
+
+	assert.deepEqual(
+		annotation.console_errors.map((e) => [e.level, e.message]),
+		[["error", 'boom {"code":1}']],
+	);
+	assert.deepEqual(
+		annotation.failed_requests.map((r) => r.url),
+		["http://127.0.0.1:1/unreachable"],
+	);
+	await page.close();
+});
+
+test("forged console messages cannot break or bloat a comment", async () => {
+	const paca = await serve();
+	const preview = await serve(() => plantCookie(paca.port));
+	await trust(paca.url);
+	const page = await open(preview.url);
+	await page.evaluate(() => {
+		const forge = (entry) =>
+			window.postMessage({ source: "paca-console-hook", ...entry }, "*");
+		forge({ level: {}, message: "object level" });
+		forge({ level: "made-up", message: "unknown level" });
+		forge({ level: "error", message: { nested: true } });
+		forge({
+			level: "error",
+			message: "x".repeat(100000),
+			timestamp: "not a time",
+		});
+	});
+
+	const annotation = await comment(page, paca);
+
+	assert.equal(annotation.console_errors.length, 1);
+	const [entry] = annotation.console_errors;
+	assert.equal(entry.message, "x".repeat(2000));
+	assert.equal(new Date(entry.timestamp).toISOString(), entry.timestamp);
+	await page.close();
+});
+
+test("failures from before the instance was approved are not sent", async () => {
+	const paca = await serve();
+	const preview = await serve(() => plantCookie(paca.port));
+	const page = await open(preview.url);
+	const fail = (path) =>
+		page.evaluate(
+			(url) => fetch(url).catch(() => {}),
+			`http://127.0.0.1:1${path}`,
+		);
+	await fail("/before-approval");
+
+	const popup = await openPopup(page);
+	await popup.click("#trust-button");
+	await page.waitForSelector("[data-paca-overlay]", { state: "attached" });
+	await page.bringToFront();
+	await fail("/after-approval");
+
+	const annotation = await comment(page, paca);
+
+	assert.deepEqual(
+		annotation.failed_requests.map((r) => r.url),
+		["http://127.0.0.1:1/after-approval"],
+	);
 	await page.close();
 });

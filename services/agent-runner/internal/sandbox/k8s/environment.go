@@ -32,6 +32,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/utils/ptr"
@@ -455,6 +456,12 @@ func (m *Manager) CreateEnvironment(ctx context.Context, cfg sandbox.Environment
 		}
 	}
 
+	if err := m.waitForRunningPod(ctx, name, podName); err != nil {
+		diag := m.diagnoseUnreadyEnvironment(context.Background(), name)
+		cleanup()
+		return nil, fmt.Errorf("%w (%s)", err, diag)
+	}
+
 	return &sandbox.EnvironmentHandle{BackendRef: name, BaseURL: baseURL, Backend: "kubernetes", VolumeRef: name}, nil
 }
 
@@ -799,6 +806,12 @@ func (m *Manager) recreateGoneEnvironmentDeployment(ctx context.Context, cfg san
 		}
 	}
 
+	if err := m.waitForRunningPod(ctx, name, podName); err != nil {
+		diag := m.diagnoseUnreadyEnvironment(context.Background(), name)
+		cleanup()
+		return nil, fmt.Errorf("%w (%s)", err, diag)
+	}
+
 	return &sandbox.EnvironmentHandle{BackendRef: name, BaseURL: baseURL, Backend: "kubernetes", VolumeRef: name}, nil
 }
 
@@ -858,7 +871,9 @@ func (m *Manager) StartEnvironment(ctx context.Context, backendRef string, cfg s
 	}
 
 	selector := environmentLabel + "=" + backendRef
-	podName, podIP, err := m.waitForPodIP(ctx, selector)
+	podName, podIP, err := m.waitForPodIPWhen(ctx, selector, func(ctx context.Context) bool {
+		return m.rolledOut(ctx, backendRef)
+	})
 	if err != nil {
 		diag := m.diagnoseUnreadyEnvironment(context.Background(), backendRef)
 		return nil, fmt.Errorf("%w (%s)", err, diag)
@@ -881,7 +896,41 @@ func (m *Manager) StartEnvironment(ctx context.Context, backendRef string, cfg s
 		}
 	}
 
+	if err := m.waitForRunningPod(ctx, backendRef, podName); err != nil {
+		diag := m.diagnoseUnreadyEnvironment(context.Background(), backendRef)
+		return nil, fmt.Errorf("%w (%s)", err, diag)
+	}
+
 	return &sandbox.EnvironmentHandle{BackendRef: backendRef, BaseURL: baseURL}, nil
+}
+
+// rolledOut reports whether backendRef's Deployment has acted on its latest spec
+// and has no Pod of an older template left. StartEnvironment may just have
+// patched that template (ensureEnvironmentEnv, ensureEnvironmentInfraEnv,
+// ensureEnvironmentDindArgs). Until the Deployment controller reacts, the old
+// Pod has no DeletionTimestamp and still answers /status, so waitForPodIP and
+// WaitForReady would accept it moments before it is killed.
+func (m *Manager) rolledOut(ctx context.Context, backendRef string) bool {
+	dep, err := m.clientset.AppsV1().Deployments(m.namespace).Get(ctx, backendRef, metav1.GetOptions{})
+	return err == nil && dep.Status.ObservedGeneration >= dep.Generation && dep.Status.Replicas == dep.Status.UpdatedReplicas
+}
+
+// podRunningTimeout is short because waitForRunningPod only bridges the
+// kubelet's status report: by then every container has answered.
+const podRunningTimeout = 15 * time.Second
+
+// waitForRunningPod waits until podNameForEnvironment resolves to podName. goose
+// can answer /status slightly before the kubelet reports the Pod as Running, and
+// the caller's next exec would then find no running Pod.
+func (m *Manager) waitForRunningPod(ctx context.Context, backendRef, podName string) error {
+	err := wait.PollUntilContextTimeout(ctx, podReadyPollEvery, podRunningTimeout, true, func(ctx context.Context) (bool, error) {
+		current, err := m.podNameForEnvironment(ctx, backendRef)
+		return err == nil && current == podName, nil
+	})
+	if err != nil && ctx.Err() == nil {
+		return fmt.Errorf("sandbox/k8s: pod %s of environment %s answered but was not reported running after %s", podName, backendRef, podRunningTimeout)
+	}
+	return err
 }
 
 // StopEnvironment scales backendRef's Deployment to 0 replicas —
@@ -1026,9 +1075,9 @@ func (m *Manager) CopyToEnvironment(ctx context.Context, backendRef, destPath st
 	if err != nil {
 		return err
 	}
-	var stderr bytes.Buffer
+	stderr := sandbox.NewOutputBuffer(maxExecStderrBytes, nil)
 	cmd := []string{"tar", "-xf", "-", "-C", destPath}
-	if err := m.streamExec(ctx, podName, containerName, cmd, tarContent, io.Discard, &stderr); err != nil {
+	if err := m.streamExec(ctx, podName, containerName, cmd, tarContent, io.Discard, stderr); err != nil {
 		return fmt.Errorf("sandbox/k8s: copy to environment pod %s: %w (stderr: %s)", podName, err, stderr.String())
 	}
 	return nil
@@ -1044,15 +1093,16 @@ func (m *Manager) ExecEnvironment(ctx context.Context, backendRef string, cmd []
 	if err != nil {
 		return "", 0, err
 	}
-	var buf bytes.Buffer
-	execErr := m.streamExec(ctx, podName, containerName, cmd, nil, &buf, &buf)
+	output, execErr := sandbox.CollectOutput(ctx, sandbox.MaxExecOutputBytes, func(ctx context.Context, out io.Writer) error {
+		return m.streamExec(ctx, podName, containerName, cmd, nil, out, out)
+	})
 	if execErr == nil {
-		return buf.String(), 0, nil
+		return output, 0, nil
 	}
 	if code, ok := exitCodeFromExecErr(execErr); ok {
-		return buf.String(), code, nil
+		return output, code, nil
 	}
-	return buf.String(), 0, fmt.Errorf("sandbox/k8s: exec in environment pod %s: %w", podName, execErr)
+	return output, 0, fmt.Errorf("sandbox/k8s: exec in environment pod %s: %w", podName, execErr)
 }
 
 // StreamExecEnvironment runs an interactive PTY session (cmd, typically

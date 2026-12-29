@@ -73,6 +73,21 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 // answers every request with a body of bodySize bytes.
 func loadFetchPlugin(t *testing.T, bodySize *int) *pluginInstance {
 	t.Helper()
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader(patternBody(*bodySize))),
+			Header:     http.Header{},
+			Request:    r,
+		}, nil
+	})}
+	return loadFetchPluginWith(t, client, []string{fetchTestHost})
+}
+
+// loadFetchPluginWith loads the fetch fixture with the given HTTP client and
+// manifest allowlist.
+func loadFetchPluginWith(t *testing.T, client *http.Client, allowed []string) *pluginInstance {
+	t.Helper()
 	wasmBytes, err := os.ReadFile(buildFetchFixture(t))
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
@@ -86,21 +101,13 @@ func loadFetchPlugin(t *testing.T, bodySize *int) *pluginInstance {
 		t.Fatalf("write wasm: %v", err)
 	}
 
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Body:       io.NopCloser(strings.NewReader(patternBody(*bodySize))),
-			Header:     http.Header{},
-			Request:    r,
-		}, nil
-	})}
 	store := newLocalStore(StoreConfig{WASMDir: dir})
 	rt := NewRuntime(store, HostServices{HTTPClient: client}, DefaultResourceLimits(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	p := plugindom.Plugin{
 		Name:    fetchPluginName,
 		Enabled: true,
 		Manifest: plugindom.PluginManifest{
-			Backend: &plugindom.BackendManifest{AllowedOutboundDomains: []string{fetchTestHost}},
+			Backend: &plugindom.BackendManifest{AllowedOutboundDomains: allowed},
 		},
 	}
 	ctx := context.Background()

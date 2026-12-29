@@ -31,6 +31,12 @@ const (
 	CodeMFAAlreadyEnabled Code = "MFA_ALREADY_ENABLED"
 	// CodeMFANotEnabled means the operation needs MFA to be enabled.
 	CodeMFANotEnabled Code = "MFA_NOT_ENABLED"
+	// CodeEncryptionNotConfigured means the request holds a secret and the
+	// server cannot encrypt it (ENCRYPTION_KEY unset).
+	CodeEncryptionNotConfigured Code = "ENCRYPTION_NOT_CONFIGURED"
+	// CodeAutomationSecretsReentryRequired means a call_api URL change without
+	// the stored header values and body.
+	CodeAutomationSecretsReentryRequired Code = "AUTOMATION_SECRETS_REENTRY_REQUIRED"
 	// CodeMFAUnavailable means the server cannot store TOTP secrets
 	// (ENCRYPTION_KEY unset).
 	CodeMFAUnavailable Code = "MFA_UNAVAILABLE"
@@ -418,6 +424,8 @@ const (
 
 	// CodePluginNotFound indicates the requested plugin does not exist.
 	CodePluginNotFound Code = "PLUGIN_NOT_FOUND"
+	// CodePluginOutboundHostNotFound indicates the plugin has no record of the outbound host.
+	CodePluginOutboundHostNotFound Code = "PLUGIN_OUTBOUND_HOST_NOT_FOUND"
 	// CodePluginNameTaken indicates a plugin with the same reverse-DNS name is already installed.
 	CodePluginNameTaken Code = "PLUGIN_NAME_TAKEN"
 	// CodePluginPermissionApprovalRequired indicates the plugin manifest asks
@@ -476,6 +484,12 @@ const (
 	CodeAgentConversationNotRunning Code = "AGENT_CONVERSATION_NOT_RUNNING"
 	// CodeAgentConversationAlreadyStopped indicates the conversation is already stopped/finished.
 	CodeAgentConversationAlreadyStopped Code = "AGENT_CONVERSATION_ALREADY_STOPPED"
+	// CodeAgentPermissionRequestNotFound indicates the conversation has no such permission request.
+	CodeAgentPermissionRequestNotFound Code = "AGENT_PERMISSION_REQUEST_NOT_FOUND"
+	// CodeAgentPermissionRequestClosed indicates the permission request was already answered or cancelled.
+	CodeAgentPermissionRequestClosed Code = "AGENT_PERMISSION_REQUEST_CLOSED"
+	// CodeAgentPermissionOptionInvalid indicates the answer is not one of the options the agent offered.
+	CodeAgentPermissionOptionInvalid Code = "AGENT_PERMISSION_OPTION_INVALID"
 	// CodeAgentConversationBusy indicates a chat reply was sent while the agent is still responding to the previous one.
 	CodeAgentConversationBusy Code = "AGENT_CONVERSATION_BUSY"
 	// CodeAgentConversationNotRetryable indicates the conversation can't be

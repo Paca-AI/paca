@@ -11,6 +11,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/Paca-AI/agent-runner/internal/secret"
 )
 
 // ErrNotLLMAgent is returned by FindByID for an agent that exists but isn't
@@ -76,7 +77,27 @@ type envVarRecord struct {
 // boundaries.md's Boundary Rule); this service only ever reads what it
 // needs to run a conversation.
 type AgentRepository struct {
-	db *sqlx.DB
+	db        *sqlx.DB
+	encryptor *secret.Encryptor
+}
+
+// WithEncryptor decrypts the MCP env and header values services/api stores
+// encrypted.
+func (r *AgentRepository) WithEncryptor(enc *secret.Encryptor) *AgentRepository {
+	r.encryptor = enc
+	return r
+}
+
+// openValues decrypts every value of an MCP server's env or headers.
+func (r *AgentRepository) openValues(values map[string]string) error {
+	for name, stored := range values {
+		plain, err := r.encryptor.Open(stored)
+		if err != nil {
+			return fmt.Errorf("decrypt %q: %w", name, err)
+		}
+		values[name] = plain
+	}
+	return nil
 }
 
 // NewAgentRepository builds an AgentRepository backed by db.
@@ -169,6 +190,11 @@ func (r *AgentRepository) listMCPServers(ctx context.Context, agentID uuid.UUID)
 		_ = json.Unmarshal(rec.Env, &env)
 		var headers map[string]string
 		_ = json.Unmarshal(rec.Headers, &headers)
+		for _, values := range []map[string]string{env, headers} {
+			if err := r.openValues(values); err != nil {
+				return nil, fmt.Errorf("postgres: mcp server %q of agent %s: %w", rec.ServerName, agentID, err)
+			}
+		}
 		out = append(out, agent.MCPServer{
 			ServerName: rec.ServerName,
 			Transport:  rec.Transport,
@@ -237,6 +263,7 @@ type acpAgentRecord struct {
 	ACPCommand     json.RawMessage `db:"acp_command"`
 	ACPModel       string          `db:"acp_model"`
 	ACPEffort      string          `db:"acp_effort"`
+	ACPAutoApprove bool            `db:"acp_auto_approve"`
 	TimeoutMinutes int             `db:"timeout_minutes"`
 }
 
@@ -251,7 +278,7 @@ type acpAgentRecord struct {
 func (r *AgentRepository) FindByBridgeTokenHash(ctx context.Context, tokenHash string) (*agent.ACPConfig, error) {
 	var rec acpAgentRecord
 	err := r.db.GetContext(ctx, &rec, `
-		SELECT a.id, a.project_id, a.acp_provider, a.acp_command, a.acp_model, a.acp_effort, a.timeout_minutes
+		SELECT a.id, a.project_id, a.acp_provider, a.acp_command, a.acp_model, a.acp_effort, a.acp_auto_approve, a.timeout_minutes
 		FROM agents a
 		JOIN accounts ac ON ac.id = a.id AND ac.deleted_at IS NULL
 		WHERE a.acp_bridge_token_hash = $1 AND a.agent_type = 'acp'
@@ -296,7 +323,7 @@ func (r *AgentRepository) AgentGrantLive(ctx context.Context, agentID uuid.UUID,
 func (r *AgentRepository) FindACPByID(ctx context.Context, id uuid.UUID) (*agent.ACPConfig, error) {
 	var rec acpAgentRecord
 	err := r.db.GetContext(ctx, &rec, `
-		SELECT a.id, a.project_id, a.acp_provider, a.acp_command, a.acp_model, a.acp_effort, a.timeout_minutes
+		SELECT a.id, a.project_id, a.acp_provider, a.acp_command, a.acp_model, a.acp_effort, a.acp_auto_approve, a.timeout_minutes
 		FROM agents a
 		JOIN accounts ac ON ac.id = a.id AND ac.deleted_at IS NULL
 		WHERE a.id = $1 AND a.agent_type = 'acp'
@@ -321,6 +348,7 @@ func (rec acpAgentRecord) toACPConfig() (*agent.ACPConfig, error) {
 		ACPCommand:     acpCommand,
 		ACPModel:       rec.ACPModel,
 		ACPEffort:      rec.ACPEffort,
+		ACPAutoApprove: rec.ACPAutoApprove,
 		TimeoutMinutes: rec.TimeoutMinutes,
 	}, nil
 }

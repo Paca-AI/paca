@@ -47,15 +47,18 @@ type Repository interface {
 	// the scope root when the parent is still trashed.
 	Trash(ctx context.Context, n *Node, by uuid.UUID, at time.Time) error
 	Restore(ctx context.Context, n *Node) error
-	// PurgeSubtree permanently removes the node (and a folder's contents),
-	// unlinking any task attachment that uses a file in the same transaction, and
-	// returns the objects to delete from the object store.
+	// PurgeSubtree permanently removes the node (and a folder's contents) and
+	// returns the objects to delete from the object store. A file that another
+	// request deleted, trashed or restored since n was read is left alone.
 	PurgeSubtree(ctx context.Context, n *Node) ([]StorageObject, error)
 	// PurgeTrashedBefore does the same for every trashed subtree older than t.
 	PurgeTrashedBefore(ctx context.Context, t time.Time, limit int) ([]StorageObject, error)
 	SetStarred(ctx context.Context, userID, itemID uuid.UUID, starred bool) error
 	// Relations returns the task and documents that use a project file.
 	Relations(ctx context.Context, projectID, fileID uuid.UUID) (*Relations, error)
+	// AttachedTask returns the task a project file is attached to: the live task
+	// whose folder, or a subfolder of it, holds the file. Nil when there is none.
+	AttachedTask(ctx context.Context, projectID, fileID uuid.UUID) (*uuid.UUID, error)
 	// Touch records that the user opened the item.
 	Touch(ctx context.Context, userID, itemID uuid.UUID) error
 }

@@ -367,6 +367,57 @@ func TestJSONFiltersAndBooleansArriveAsWritten(t *testing.T) {
 	}
 }
 
+// Left out of the query, "none" would list everything, as if it were the answer.
+func TestNoneInAFilterAsksForWhatHasNoSuchThing(t *testing.T) {
+	paca, env := engineSetup(t)
+	base := "/api/v1/projects/" + projectUUID
+	for _, route := range []string{"/tasks", "/tasks/count", "/views", "/conversations", "/annotations"} {
+		paca.data("GET "+base+route, map[string]any{"items": []any{}})
+	}
+
+	for _, c := range []struct{ args, route, query string }{
+		{"task list --assignee none", "/tasks", "assignee_id=null"},
+		{"task list --assignees none", "/tasks", "assignee_id=null"},
+		{"task list --assignees none," + agentUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
+		{"task list --sprint none", "/tasks", "sprint_id=null"},
+		{"task list --assignee none --assignees " + agentUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
+		{"task list --assignee " + agentUUID + " --assignees none", "/tasks", "assignee_id=null&assignee_ids=" + agentUUID},
+		{"task list --assignee " + agentUUID + " --assignees none," + projectUUID, "/tasks", "assignee_id=null&assignee_ids=" + agentUUID + "%2C" + projectUUID},
+		{"task list --sprints none", "/tasks", "sprint_id=null"},
+		{"task list --sprint none --sprints none", "/tasks", "sprint_id=null"},
+		{"task list --type none", "/tasks", "task_type_id=null"},
+		{"task list --epic none", "/tasks", "epic_id=null"},
+		{"task count --assignee none", "/tasks/count", "assignee_id=null"},
+		{"task list --tags none --search none", "/tasks", "search=none&tags=none"},
+		{"task list --assignee=", "/tasks", ""},
+		{"view list --sprint none", "/views", "context=backlog"},
+	} {
+		code, _, stderr := run(t, env, append(strings.Fields(c.args), "-p", projectUUID)...)
+		require.Equal(t, exitOK, code, "%s: %s", c.args, stderr)
+		calls := paca.calls("GET " + base + c.route)
+		assert.Equal(t, c.query, calls[len(calls)-1].Query, c.args)
+	}
+
+	// The server can't answer these, so the command must not pretend to.
+	for _, c := range []struct{ args, route string }{
+		{"task list --parent none", "/tasks"},
+		{"task list --status none", "/tasks"},
+		{"task list --reporters none", "/tasks"},
+		{"task list --type none," + agentUUID, "/tasks"},
+		{"task list --sprints none," + agentUUID, "/tasks"},
+		{"task list --sprint none --sprints " + agentUUID, "/tasks"},
+		{"task list --sprint " + agentUUID + " --sprints none", "/tasks"},
+		{"conversation list --agent none", "/conversations"},
+		{"annotation list --environment none", "/annotations"},
+	} {
+		before := len(paca.calls("GET " + base + c.route))
+		code, _, stderr := run(t, env, append(strings.Fields(c.args), "-p", projectUUID)...)
+		assert.NotEqual(t, exitOK, code, c.args)
+		assert.Contains(t, stderr, `"none"`, c.args)
+		assert.Len(t, paca.calls("GET "+base+c.route), before, c.args)
+	}
+}
+
 func TestNotificationSettingsShowWhatIsOn(t *testing.T) {
 	paca, env := engineSetup(t)
 	paca.data("GET /api/v1/users/me/push", map[string]any{
@@ -520,6 +571,51 @@ func TestViewsAreTheBacklogsUnlessASprintOrContextSaysOtherwise(t *testing.T) {
 	}
 }
 
+func TestReadingEveryPageCanStartAtALaterOne(t *testing.T) {
+	paca, env := engineSetup(t)
+	exports := "GET /api/v1/projects/" + projectUUID + "/exports"
+	paca.on(exports, func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		items := []any{}
+		if page <= 3 {
+			items = append(items, map[string]any{"id": "export-" + strconv.Itoa(page)})
+		}
+		plainJSON(http.StatusOK, map[string]any{"success": true, "data": map[string]any{
+			"items": items, "page": page, "page_size": 1, "total_count": 3,
+		}})(w, r)
+	})
+
+	code, out, stderr := run(t, env, "export", "list", "-p", projectUUID, "--page", "2", "--all")
+
+	require.Equal(t, exitOK, code, stderr)
+	assert.Equal(t, 1, strings.Count(out, "export-2"), out)
+	assert.Equal(t, 1, strings.Count(out, "export-3"), out)
+	assert.Len(t, paca.calls(exports), 2, "no request for a page after the last")
+}
+
+func TestReadingEveryPageStopsAtTheTotalCount(t *testing.T) {
+	paca, env := engineSetup(t)
+	exports := "GET /api/v1/projects/" + projectUUID + "/exports"
+	paca.on(exports, func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		page = max(page, 1)
+		items := []any{}
+		if page <= 2 {
+			items = append(items, map[string]any{"id": "export-" + strconv.Itoa(page)})
+		}
+		plainJSON(http.StatusOK, map[string]any{"success": true, "data": map[string]any{
+			"items": items, "page": page, "page_size": 1, "total_count": 2,
+		}})(w, r)
+	})
+
+	code, out, stderr := run(t, env, "export", "list", "-p", projectUUID, "--all")
+
+	require.Equal(t, exitOK, code, stderr)
+	assert.Contains(t, out, "export-1")
+	assert.Contains(t, out, "export-2")
+	assert.Len(t, paca.calls(exports), 2, "no request for a page after the last")
+}
+
 // The board ignores group_by and group_key, so it has no flags for them.
 func TestBoardGroupsByColumnsAndSwimlanes(t *testing.T) {
 	paca, env := engineSetup(t)
@@ -606,4 +702,99 @@ func TestGroupMembersAreNamedAndNoneTakesThemOut(t *testing.T) {
 	require.Len(t, calls, 2)
 	assert.JSONEq(t, `{"role_ids":["`+agentUUID+`"]}`, calls[0].Body)
 	assert.JSONEq(t, `{"role_ids":[]}`, calls[1].Body)
+}
+
+// Every list here is paged by the API, so none may stop silently at its first
+// page: each says how to read on, and reads everything with --all.
+func TestAListTheAPIPagesIsReadToItsEnd(t *testing.T) {
+	const (
+		byCursor = "cursor"
+		byPage   = "page"
+		byOffset = "offset"
+	)
+	project := "/api/v1/projects/" + projectUUID
+	task := project + "/tasks/" + agentUUID
+	environment := project + "/environments/" + agentUUID
+	for _, tc := range []struct {
+		cmd, path, paging string
+		args              []string
+	}{
+		{cmd: "task attachment list", args: []string{agentUUID}, path: task + "/attachments", paging: byCursor},
+		{cmd: "task link list", args: []string{agentUUID}, path: task + "/links", paging: byCursor},
+		{cmd: "task link all", args: []string{"--type", "blocks"}, path: project + "/task-links", paging: byCursor},
+		{cmd: "doc history list", args: []string{agentUUID}, path: project + "/docs/" + agentUUID + "/snapshots", paging: byCursor},
+		{cmd: "role list", path: project + "/roles", paging: byCursor},
+		{cmd: "agent list", path: project + "/agents", paging: byCursor},
+		{cmd: "global-chat agents", path: "/api/v1/agents", paging: byCursor},
+		{cmd: "environment list", path: project + "/environments", paging: byCursor},
+		{cmd: "environment folder list", args: []string{agentUUID}, path: environment + "/folders", paging: byCursor},
+		{cmd: "environment ssh-key list", args: []string{agentUUID}, path: environment + "/ssh-keys", paging: byCursor},
+		{cmd: "environment port list", args: []string{agentUUID}, path: environment + "/port-forwards", paging: byCursor},
+		{cmd: "admin role list", path: "/api/v1/admin/roles", paging: byCursor},
+		{cmd: "admin service-account list", path: "/api/v1/admin/service-accounts", paging: byCursor},
+		{cmd: "admin agent list", path: "/api/v1/admin/agents", paging: byCursor},
+		{cmd: "export list", path: project + "/exports", paging: byPage},
+		{cmd: "file trashed", path: project + "/files/trash", paging: byOffset},
+		{cmd: "file starred", path: project + "/files/starred", paging: byOffset},
+		{cmd: "workspace-file trashed", path: "/api/v1/files/trash", paging: byOffset},
+		{cmd: "workspace-file starred", path: "/api/v1/files/starred", paging: byOffset},
+	} {
+		t.Run(tc.cmd, func(t *testing.T) {
+			paca, env := engineSetup(t)
+			// Two items, a page each, answered as the API's handlers answer.
+			paca.on("GET "+tc.path, func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				items := []any{map[string]any{"id": "item-one"}}
+				answer := map[string]any{"page_size": 1}
+				switch tc.paging {
+				case byCursor:
+					if q.Get("cursor") == "c2" {
+						items = []any{map[string]any{"id": "item-two"}}
+						answer["next_cursor"] = nil
+					} else {
+						answer["next_cursor"] = "c2"
+					}
+				case byPage:
+					page, _ := strconv.Atoi(q.Get("page"))
+					page = max(page, 1)
+					switch page {
+					case 2:
+						items = []any{map[string]any{"id": "item-two"}}
+					case 3:
+						items = []any{}
+					}
+					answer["page"], answer["total_count"] = page, 2
+				case byOffset:
+					offset, _ := strconv.Atoi(q.Get("offset"))
+					if offset == 1 {
+						items = []any{map[string]any{"id": "item-two"}}
+					}
+					answer["offset"], answer["has_more"], answer["total_count"] = offset, offset == 0, 2
+				}
+				answer["items"] = items
+				plainJSON(http.StatusOK, map[string]any{"success": true, "data": answer})(w, r)
+			})
+			args := append(strings.Fields(tc.cmd), tc.args...)
+			if !strings.HasPrefix(tc.cmd, "admin ") && !strings.HasPrefix(tc.cmd, "workspace-file ") && !strings.HasPrefix(tc.cmd, "global-chat ") {
+				args = append(args, "-p", projectUUID)
+			}
+
+			code, out, stderr := run(t, env, args...)
+			require.Equal(t, exitOK, code, stderr)
+			assert.Contains(t, out, "item-one")
+			switch tc.paging {
+			case byCursor:
+				assert.Contains(t, stderr, "More: --cursor c2 (or --all)")
+			case byPage:
+				assert.Contains(t, stderr, "More: --page 2 (or --all)")
+			case byOffset:
+				assert.Contains(t, stderr, "More: --offset 1 (or --all)")
+			}
+
+			code, out, stderr = run(t, env, append(args, "--all")...)
+			require.Equal(t, exitOK, code, stderr)
+			assert.Contains(t, out, "item-one")
+			assert.Contains(t, out, "item-two")
+		})
+	}
 }

@@ -171,6 +171,50 @@ func (r *ConversationRepository) FailStaleRunningConversation(ctx context.Contex
 	return n == 1, nil
 }
 
+// PermissionWait reports how long the turn of a running conversation has waited
+// for a person to answer the agent's permission requests, and whether one is
+// still unanswered. Only requests from since on count, and only those after the
+// last user_message: a bridge that crashed leaves the requests of its turn open,
+// and a conversation only goes on with a new message. Requests that were open at
+// the same time count separately, which only makes the wait look longer. A
+// conversation that is not running waits for nothing.
+func (r *ConversationRepository) PermissionWait(ctx context.Context, id uuid.UUID, since time.Time) (waited time.Duration, open bool, err error) {
+	var row struct {
+		Seconds float64 `db:"seconds"`
+		Open    bool    `db:"open"`
+	}
+	err = r.db.GetContext(ctx, &row, `
+		SELECT COALESCE(SUM(EXTRACT(EPOCH FROM COALESCE(a.created_at, now()) - q.created_at)), 0)::float8 AS seconds,
+		       COALESCE(BOOL_OR(a.id IS NULL), false) AS open
+		FROM agent_conversations c
+		JOIN agent_conversation_events q
+		  ON q.conversation_id = c.id AND q.event_type = 'permission_request' AND q.created_at >= $2
+		LEFT JOIN agent_conversation_events a
+		  ON a.conversation_id = c.id AND a.event_type = 'permission_resolved'
+		 AND a.payload->>'requestId' = q.payload->>'requestId'
+		WHERE c.id = $1 AND c.status = 'running' AND c.deleted_at IS NULL
+		  AND q.event_index > COALESCE((SELECT MAX(m.event_index) FROM agent_conversation_events m
+		                                 WHERE m.conversation_id = c.id AND m.event_type = 'user_message'), -1)
+	`, id, since)
+	if err != nil {
+		return 0, false, fmt.Errorf("postgres: permission wait of conversation %s: %w", id, err)
+	}
+	return time.Duration(row.Seconds * float64(time.Second)), row.Open, nil
+}
+
+// IsRunning reports whether a conversation of agentID is running.
+func (r *ConversationRepository) IsRunning(ctx context.Context, id, agentID uuid.UUID) (bool, error) {
+	var running bool
+	err := r.db.GetContext(ctx, &running, `
+		SELECT EXISTS (SELECT 1 FROM agent_conversations
+		                WHERE id = $1 AND agent_id = $2 AND status = 'running' AND deleted_at IS NULL)
+	`, id, agentID)
+	if err != nil {
+		return false, fmt.Errorf("postgres: is conversation %s running: %w", id, err)
+	}
+	return running, nil
+}
+
 // NextEventIndex mirrors get_next_event_index: event_index is unique per
 // conversation and spans its entire lifetime (not just the current turn),
 // so a resumed chat conversation's next turn must continue numbering from

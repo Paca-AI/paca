@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
 	ApiRequestError,
 	checkAccess,
+	fetchDocLocked,
 	fetchProjectPermissions,
 } from "./api-client.ts";
 import {
@@ -138,5 +139,25 @@ describe("namespace permissions", () => {
 		expect(eventNamespace("project.custom_field.created")).toBe("tasks");
 		// agent.* stays conversation content, not agent configuration.
 		expect(eventNamespace("agent.message")).toBe("conversations");
+	});
+});
+
+describe("fetchDocLocked", () => {
+	it("reads source_locked from the document", async () => {
+		const seen: string[] = [];
+		mockFetch(200, { data: { source_locked: true } }, seen);
+		expect(await fetchDocLocked("http://api", "tok", "p1", "d1")).toBe(true);
+		expect(seen[0]).toEndWith("/projects/p1/docs/d1");
+	});
+
+	it("throws rather than guessing", async () => {
+		mockFetch(401, {});
+		await expect(
+			fetchDocLocked("http://api", "tok", "p1", "d1"),
+		).rejects.toMatchObject({ status: 401 });
+		mockFetch(200, { data: {} });
+		await expect(
+			fetchDocLocked("http://api", "tok", "p1", "d1"),
+		).rejects.toBeInstanceOf(ApiRequestError);
 	});
 });

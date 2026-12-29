@@ -209,6 +209,8 @@ func TestConditionLeaf_Evaluate_CustomFieldDate(t *testing.T) {
 		{day(1), OpLessThan, "now", false},
 		{day(1), OpGreaterThan, "now", true},
 		{day(1), OpLessThan, "now+3d", true},
+		{day(3), OpEquals, "now+3d", true},
+		{day(3), OpNotEquals, "now+3d", false},
 		{"2026-11-24T00:00:00Z", OpLessThan, "soon", false},
 		{"v2", OpLessThan, "2026-12-25", false},
 		{nil, OpLessThan, "2026-12-25", false},
@@ -532,5 +534,32 @@ func TestCompareChildCountAndNumericStrings(t *testing.T) {
 	}
 	if err := (&ConditionLeaf{Field: FieldChildCount, Operator: OpContains}).Validate(); err == nil {
 		t.Fatal("contains is not valid for child_count")
+	}
+}
+
+// A picked due date is UTC midnight, while a relative value has the time of day
+// at which the automation runs.
+func TestCompareDueDate_RelativeDayEquals(t *testing.T) {
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+	for _, c := range []struct {
+		dueIn int
+		value string
+		same  bool
+	}{
+		{0, "now", true},
+		{1, "now", false},
+		{-1, "now-1d", true},
+		{2, "now+3d", false},
+		{3, "now+3d", true},
+		{4, "now+3d", false},
+	} {
+		due := today.AddDate(0, 0, c.dueIn)
+		task := &taskdom.Task{DueDate: &due}
+		if got := leaf(FieldDueDate, OpEquals, c.value).Evaluate(task, nil); got != c.same {
+			t.Errorf("due in %d days equals %s: got %v, want %v", c.dueIn, c.value, got, c.same)
+		}
+		if got := leaf(FieldDueDate, OpNotEquals, c.value).Evaluate(task, nil); got == c.same {
+			t.Errorf("due in %d days not_equals %s: got %v, want %v", c.dueIn, c.value, got, !c.same)
+		}
 	}
 }

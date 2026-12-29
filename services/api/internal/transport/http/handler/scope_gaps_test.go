@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
@@ -112,6 +113,46 @@ func TestAnnotationLists_WithoutScoperLeaveContextUnscoped(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/projects/"+uuid.NewString()+"/annotations/", nil))
 	if rec.Code != http.StatusOK || svc.hasIt {
 		t.Fatalf("status %d, scope attached = %v", rec.Code, svc.hasIt)
+	}
+}
+
+// taskFromAnnotationSvc records what the handler asks for.
+type taskFromAnnotationSvc struct {
+	annotationdom.Service
+	in annotationdom.CreateTaskFromAnnotationInput
+}
+
+func (s *taskFromAnnotationSvc) CreateTaskFromAnnotation(_ context.Context, _, _, _, _ uuid.UUID, in annotationdom.CreateTaskFromAnnotationInput) (*annotationdom.PageAnnotation, error) {
+	s.in = in
+	return &annotationdom.PageAnnotation{ID: uuid.New()}, nil
+}
+
+// A task's reporter is a project member, but the activity log looks the author
+// up by account.
+func TestCreateTaskFromAnnotation_PassesMemberAndAccount(t *testing.T) {
+	account, member, projectID := uuid.New(), uuid.New(), uuid.New()
+	svc := &taskFromAnnotationSvc{}
+	h := handler.NewAnnotationHandler(svc).WithMemberRepo(&fakeMemberRepo{
+		findMember: func(_ context.Context, _, accountID uuid.UUID) (*projectdom.ProjectMember, error) {
+			if accountID != account {
+				return nil, projectdom.ErrMemberNotFound
+			}
+			return &projectdom.ProjectMember{ID: member}, nil
+		},
+	})
+	r := chi.NewRouter()
+	r.Use(claimsMiddleware(account.String()))
+	r.Post("/projects/{projectId}/environments/{environmentId}/port-forwards/{portForwardId}/annotations/{annotationId}/create-task", h.CreateTask)
+	path := "/projects/" + projectID.String() + "/environments/" + uuid.NewString() + "/port-forwards/" + uuid.NewString() + "/annotations/" + uuid.NewString() + "/create-task"
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodPost, path, strings.NewReader(`{}`)))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if svc.in.ReporterID != member || svc.in.ActorID != account {
+		t.Fatalf("reporter = %s, actor = %s; want member %s and account %s", svc.in.ReporterID, svc.in.ActorID, member, account)
 	}
 }
 

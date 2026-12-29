@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/apierr"
@@ -214,7 +215,9 @@ func (h *ConversationHandler) ListConversations(w http.ResponseWriter, r *http.R
 	filter.ProjectID = &projectID
 	filter.ViewerMemberID = &memberID
 
-	ctx, err := scopedContext(r, h.listScoper, iam.ActionConversationsRead, projectID, "conversation")
+	ctx, err := scopedContexts(r, h.listScoper, projectID,
+		scopedRead{iam.ActionConversationsRead, "conversation"},
+		scopedRead{iam.ActionConversationsRead, "agent"})
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -605,6 +608,38 @@ func (h *ConversationHandler) PauseConversation(w http.ResponseWriter, r *http.R
 	presenter.OK(w, r, map[string]any{"message": "conversation pause requested"})
 }
 
+// AnswerPermissionRequest handles POST
+// /projects/:projectId/conversations/:conversationId/permission-requests/:requestId/answer.
+// 202, because the agent's bridge has the last word: the answer that counted
+// shows up as the conversation's permission_resolved event.
+func (h *ConversationHandler) AnswerPermissionRequest(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AnswerPermissionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid request body"))
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.AnswerPermissionRequest(r.Context(), projectID, convID, memberID, chi.URLParam(r, "requestId"), req.OptionID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Accepted(w, r, map[string]any{"message": "answer sent to the agent"})
+}
+
 // Heartbeat handles POST /projects/:projectId/conversations/:conversationId/heartbeat.
 func (h *ConversationHandler) Heartbeat(w http.ResponseWriter, r *http.Request) {
 	projectID, err := parseProjectID(r)
@@ -807,6 +842,31 @@ func (h *ConversationHandler) PauseGlobalConversation(w http.ResponseWriter, r *
 		return
 	}
 	presenter.OK(w, r, map[string]any{"message": "conversation pause requested"})
+}
+
+// AnswerGlobalPermissionRequest handles POST
+// /agents/conversations/:conversationId/permission-requests/:requestId/answer.
+func (h *ConversationHandler) AnswerGlobalPermissionRequest(w http.ResponseWriter, r *http.Request) {
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AnswerPermissionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid request body"))
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.AnswerGlobalPermissionRequest(r.Context(), convID, accountID, chi.URLParam(r, "requestId"), req.OptionID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Accepted(w, r, map[string]any{"message": "answer sent to the agent"})
 }
 
 // GlobalConversationHeartbeat handles POST /agents/conversations/:conversationId/heartbeat.

@@ -23,6 +23,7 @@ func (f fakeEnv) FindEnvironmentByID(_ context.Context, _ uuid.UUID) (*environme
 type fakeEncryptor struct{}
 
 func (fakeEncryptor) Encrypt(plaintext string) (string, error) { return "enc:" + plaintext, nil }
+func (fakeEncryptor) Seal(plaintext string) (string, error)    { return "sealed:" + plaintext, nil }
 
 type fakeAgents struct {
 	agents         map[uuid.UUID]*agentdom.Agent

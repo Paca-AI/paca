@@ -63,3 +63,22 @@ func repeat(s string, n int) string {
 	}
 	return out
 }
+
+// TestOpenValueSealedByAPIService pins the sealed format services/api writes
+// for MCP env and header values, and that a legacy plaintext value still reads.
+func TestOpenValueSealedByAPIService(t *testing.T) {
+	key, err := DecodeHexKey(repeat("ab", 32))
+	if err != nil {
+		t.Fatalf("DecodeHexKey: %v", err)
+	}
+	enc, err := NewEncryptor(key)
+	if err != nil {
+		t.Fatalf("NewEncryptor: %v", err)
+	}
+	const sealedByAPIService = "enc:v1:QolMMs5qcVcJ90nod9XPYdyr6dkN6t6FHZuMACVVDScRkH0LxgratMY+naI="
+	for stored, want := range map[string]string{sealedByAPIService: "Bearer mcp-token", "plain": "plain", "": ""} {
+		if got, err := enc.Open(stored); err != nil || got != want {
+			t.Errorf("Open(%q) = %q, %v, want %q", stored, got, err, want)
+		}
+	}
+}
