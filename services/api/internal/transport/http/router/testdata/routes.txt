@@ -1,6 +1,7 @@
 DELETE /api/v1/admin/agents/{agentId}
 DELETE /api/v1/admin/agents/{agentId}/avatar
 DELETE /api/v1/admin/agents/{agentId}/env-vars/{envVarId}
+DELETE /api/v1/admin/agents/{agentId}/hooks/{hookId}
 DELETE /api/v1/admin/agents/{agentId}/mcp-servers/{serverId}
 DELETE /api/v1/admin/agents/{agentId}/skills/{skillId}
 DELETE /api/v1/admin/plugins/{pluginId}
@@ -28,6 +29,7 @@ DELETE /api/v1/projects/{projectId}/agents/{agentId}
 DELETE /api/v1/projects/{projectId}/agents/{agentId}/avatar
 DELETE /api/v1/projects/{projectId}/agents/{agentId}/env-vars/{envVarId}
 DELETE /api/v1/projects/{projectId}/agents/{agentId}/git/identity
+DELETE /api/v1/projects/{projectId}/agents/{agentId}/hooks/{hookId}
 DELETE /api/v1/projects/{projectId}/agents/{agentId}/mcp-servers/{serverId}
 DELETE /api/v1/projects/{projectId}/agents/{agentId}/skills/{skillId}
 DELETE /api/v1/projects/{projectId}/automations/{automationId}
@@ -75,6 +77,7 @@ GET /api/v1/admin/agents
 GET /api/v1/admin/agents/{agentId}
 GET /api/v1/admin/agents/{agentId}/acp-bridge-status
 GET /api/v1/admin/agents/{agentId}/env-vars
+GET /api/v1/admin/agents/{agentId}/hooks
 GET /api/v1/admin/agents/{agentId}/mcp-servers
 GET /api/v1/admin/agents/{agentId}/oauth-consent
 GET /api/v1/admin/agents/{agentId}/roles
@@ -147,6 +150,7 @@ GET /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions
 GET /api/v1/projects/{projectId}/agents/{agentId}/env-vars
 GET /api/v1/projects/{projectId}/agents/{agentId}/git/identity
 GET /api/v1/projects/{projectId}/agents/{agentId}/git/triggers
+GET /api/v1/projects/{projectId}/agents/{agentId}/hooks
 GET /api/v1/projects/{projectId}/agents/{agentId}/mcp-servers
 GET /api/v1/projects/{projectId}/agents/{agentId}/oauth-consent
 GET /api/v1/projects/{projectId}/agents/{agentId}/skills
@@ -266,6 +270,7 @@ GET /api/v1/version
 GET /oauth/authorize
 PATCH /api/v1/admin/agents/{agentId}
 PATCH /api/v1/admin/agents/{agentId}/env-vars/{envVarId}
+PATCH /api/v1/admin/agents/{agentId}/hooks/{hookId}
 PATCH /api/v1/admin/agents/{agentId}/mcp-servers/{serverId}
 PATCH /api/v1/admin/agents/{agentId}/skills/{skillId}
 PATCH /api/v1/admin/plugin-extension-settings/
@@ -282,6 +287,7 @@ PATCH /api/v1/project-groups/{groupId}
 PATCH /api/v1/projects/{projectId}/
 PATCH /api/v1/projects/{projectId}/agents/{agentId}
 PATCH /api/v1/projects/{projectId}/agents/{agentId}/env-vars/{envVarId}
+PATCH /api/v1/projects/{projectId}/agents/{agentId}/hooks/{hookId}
 PATCH /api/v1/projects/{projectId}/agents/{agentId}/mcp-servers/{serverId}
 PATCH /api/v1/projects/{projectId}/agents/{agentId}/skills/{skillId}
 PATCH /api/v1/projects/{projectId}/automations/{automationId}
@@ -313,6 +319,7 @@ POST /api/v1/admin/agents/{agentId}/acp-bridge-token
 POST /api/v1/admin/agents/{agentId}/avatar/complete-upload
 POST /api/v1/admin/agents/{agentId}/avatar/initiate-upload
 POST /api/v1/admin/agents/{agentId}/env-vars
+POST /api/v1/admin/agents/{agentId}/hooks
 POST /api/v1/admin/agents/{agentId}/mcp-agent-key
 POST /api/v1/admin/agents/{agentId}/mcp-servers
 POST /api/v1/admin/agents/{agentId}/oauth-consent
@@ -375,6 +382,7 @@ POST /api/v1/projects/{projectId}/agents/{agentId}/chat-sessions/{sessionId}/mes
 POST /api/v1/projects/{projectId}/agents/{agentId}/env-vars
 POST /api/v1/projects/{projectId}/agents/{agentId}/git/identity/access/begin
 POST /api/v1/projects/{projectId}/agents/{agentId}/git/identity/setup
+POST /api/v1/projects/{projectId}/agents/{agentId}/hooks
 POST /api/v1/projects/{projectId}/agents/{agentId}/mcp-agent-key
 POST /api/v1/projects/{projectId}/agents/{agentId}/mcp-servers
 POST /api/v1/projects/{projectId}/agents/{agentId}/oauth-consent

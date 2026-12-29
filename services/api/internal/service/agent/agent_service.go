@@ -1730,6 +1730,140 @@ func (s *Service) DeleteEnvVar(ctx context.Context, agentID, envVarID uuid.UUID)
 }
 
 // -------------------------------------------------------------------------
+// Hooks
+// -------------------------------------------------------------------------
+
+// requireLLMHookAgent verifies the agent exists and can own hooks. Local ACP
+// agents are unsupported; provider_cli is rejected until it gets its own
+// blocking seam because GOOSE_MODE=auto never emits permission requests.
+func (s *Service) requireLLMHookAgent(ctx context.Context, agentID uuid.UUID) (*agentdom.Agent, error) {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	if agent.AgentType != agentdom.AgentTypeLLM {
+		return nil, agentdom.ErrHookNotSupportedForAgentType
+	}
+	return agent, nil
+}
+
+// ListHooks returns all hooks for the given agent.
+func (s *Service) ListHooks(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentHook, error) {
+	return s.repo.ListHooks(ctx, agentID)
+}
+
+// AddHook creates a new hook for the given llm agent.
+func (s *Service) AddHook(ctx context.Context, agentID uuid.UUID, in agentdom.AddHookInput) (*agentdom.AgentHook, error) {
+	if _, err := s.requireLLMHookAgent(ctx, agentID); err != nil {
+		return nil, err
+	}
+	event := strings.TrimSpace(in.Event)
+	timeout := agentdom.DefaultHookTimeoutSeconds
+	if in.TimeoutSeconds != nil {
+		timeout = *in.TimeoutSeconds
+	}
+	blocking := event == agentdom.HookEventToolCallBefore
+	if in.Blocking != nil {
+		blocking = *in.Blocking
+	}
+	onError := strings.TrimSpace(in.OnError)
+	if onError == "" {
+		onError = agentdom.HookOnErrorOpen
+	}
+	enabled := true
+	if in.Enabled != nil {
+		enabled = *in.Enabled
+	}
+	position := 0
+	if in.Position != nil {
+		position = *in.Position
+	}
+	now := time.Now()
+	hook := &agentdom.AgentHook{
+		ID:             uuid.New(),
+		AgentID:        agentID,
+		Event:          event,
+		Matcher:        strings.TrimSpace(in.Matcher),
+		Command:        strings.TrimSpace(in.Command),
+		TimeoutSeconds: timeout,
+		Blocking:       blocking,
+		OnError:        onError,
+		Enabled:        enabled,
+		Position:       position,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	}
+	if err := agentdom.ValidateHook(hook); err != nil {
+		return nil, err
+	}
+	if err := s.repo.CreateHook(ctx, hook); err != nil {
+		return nil, err
+	}
+	return hook, nil
+}
+
+// UpdateHook patches mutable fields of an existing hook.
+func (s *Service) UpdateHook(ctx context.Context, agentID, hookID uuid.UUID, in agentdom.UpdateHookInput) (*agentdom.AgentHook, error) {
+	hook, err := s.repo.FindHookByID(ctx, hookID)
+	if err != nil {
+		return nil, err
+	}
+	if hook.AgentID != agentID {
+		return nil, agentdom.ErrHookNotFound
+	}
+	if _, err := s.requireLLMHookAgent(ctx, agentID); err != nil {
+		return nil, err
+	}
+	if in.Event != nil {
+		hook.Event = strings.TrimSpace(*in.Event)
+	}
+	if in.Matcher != nil {
+		hook.Matcher = strings.TrimSpace(*in.Matcher)
+	}
+	if in.Command != nil {
+		hook.Command = strings.TrimSpace(*in.Command)
+	}
+	if in.TimeoutSeconds != nil {
+		hook.TimeoutSeconds = *in.TimeoutSeconds
+	}
+	if in.Blocking != nil {
+		hook.Blocking = *in.Blocking
+	}
+	if in.OnError != nil {
+		hook.OnError = strings.TrimSpace(*in.OnError)
+	}
+	if in.Enabled != nil {
+		hook.Enabled = *in.Enabled
+	}
+	if in.Position != nil {
+		hook.Position = *in.Position
+	}
+	if err := agentdom.ValidateHook(hook); err != nil {
+		return nil, err
+	}
+	hook.UpdatedAt = time.Now()
+	if err := s.repo.UpdateHook(ctx, hook); err != nil {
+		return nil, err
+	}
+	return hook, nil
+}
+
+// DeleteHook removes a hook after verifying ownership.
+func (s *Service) DeleteHook(ctx context.Context, agentID, hookID uuid.UUID) error {
+	hook, err := s.repo.FindHookByID(ctx, hookID)
+	if err != nil {
+		return err
+	}
+	if hook.AgentID != agentID {
+		return agentdom.ErrHookNotFound
+	}
+	if _, err := s.requireLLMHookAgent(ctx, agentID); err != nil {
+		return err
+	}
+	return s.repo.DeleteHook(ctx, hookID)
+}
+
+// -------------------------------------------------------------------------
 // Conversations
 // -------------------------------------------------------------------------
 

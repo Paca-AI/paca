@@ -1399,6 +1399,141 @@ func (h *AgentHandler) DeleteEnvVar(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, map[string]any{"message": "environment variable deleted"})
 }
 
+// --- Hooks ------------------------------------------------------------------
+
+func validateAddHookRequest(req dto.AddHookRequest) error {
+	event := strings.TrimSpace(req.Event)
+	timeout := agentdom.DefaultHookTimeoutSeconds
+	if req.TimeoutSeconds != nil {
+		timeout = *req.TimeoutSeconds
+	}
+	blocking := event == agentdom.HookEventToolCallBefore
+	if req.Blocking != nil {
+		blocking = *req.Blocking
+	}
+	onError := strings.TrimSpace(req.OnError)
+	if onError == "" {
+		onError = agentdom.HookOnErrorOpen
+	}
+	position := 0
+	if req.Position != nil {
+		position = *req.Position
+	}
+	return agentdom.ValidateHook(&agentdom.AgentHook{
+		Event:          event,
+		Command:        req.Command,
+		TimeoutSeconds: timeout,
+		Blocking:       blocking,
+		OnError:        onError,
+		Position:       position,
+	})
+}
+
+// ListHooks handles GET /projects/:projectId/agents/:agentId/hooks.
+func (h *AgentHandler) ListHooks(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hooks, err := h.svc.ListHooks(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentHookResponse, 0, len(hooks))
+	for _, hook := range hooks {
+		resp = append(resp, dto.HookFromEntity(hook))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// AddHook handles POST /projects/:projectId/agents/:agentId/hooks.
+func (h *AgentHandler) AddHook(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AddHookRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := validateAddHookRequest(req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hook, err := h.svc.AddHook(r.Context(), agentID, agentdom.AddHookInput{
+		Event:          req.Event,
+		Matcher:        req.Matcher,
+		Command:        req.Command,
+		TimeoutSeconds: req.TimeoutSeconds,
+		Blocking:       req.Blocking,
+		OnError:        req.OnError,
+		Enabled:        req.Enabled,
+		Position:       req.Position,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.HookFromEntity(hook))
+}
+
+// UpdateHook handles PATCH /projects/:projectId/agents/:agentId/hooks/:hookId.
+func (h *AgentHandler) UpdateHook(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hookID, err := parseParamUUID(r, "hookId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateHookRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hook, err := h.svc.UpdateHook(r.Context(), agentID, hookID, agentdom.UpdateHookInput{
+		Event:          req.Event,
+		Matcher:        req.Matcher,
+		Command:        req.Command,
+		TimeoutSeconds: req.TimeoutSeconds,
+		Blocking:       req.Blocking,
+		OnError:        req.OnError,
+		Enabled:        req.Enabled,
+		Position:       req.Position,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.HookFromEntity(hook))
+}
+
+// DeleteHook handles DELETE /projects/:projectId/agents/:agentId/hooks/:hookId.
+func (h *AgentHandler) DeleteHook(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hookID, err := parseParamUUID(r, "hookId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteHook(r.Context(), agentID, hookID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "hook deleted"})
+}
+
 // --- Global Agent Environment Variables (admin) ------------------------------
 
 // ListGlobalAgentEnvVars handles GET /admin/agents/:agentId/env-vars.
@@ -1499,6 +1634,113 @@ func (h *AgentHandler) DeleteGlobalAgentEnvVar(w http.ResponseWriter, r *http.Re
 		return
 	}
 	presenter.OK(w, r, map[string]any{"message": "environment variable deleted"})
+}
+
+// --- Global Agent Hooks (admin) ----------------------------------------------
+
+// ListGlobalAgentHooks handles GET /admin/agents/:agentId/hooks.
+func (h *AgentHandler) ListGlobalAgentHooks(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hooks, err := h.svc.ListHooks(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentHookResponse, 0, len(hooks))
+	for _, hook := range hooks {
+		resp = append(resp, dto.HookFromEntity(hook))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// AddGlobalAgentHook handles POST /admin/agents/:agentId/hooks.
+func (h *AgentHandler) AddGlobalAgentHook(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AddHookRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := validateAddHookRequest(req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hook, err := h.svc.AddHook(r.Context(), agentID, agentdom.AddHookInput{
+		Event:          req.Event,
+		Matcher:        req.Matcher,
+		Command:        req.Command,
+		TimeoutSeconds: req.TimeoutSeconds,
+		Blocking:       req.Blocking,
+		OnError:        req.OnError,
+		Enabled:        req.Enabled,
+		Position:       req.Position,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.HookFromEntity(hook))
+}
+
+// UpdateGlobalAgentHook handles PATCH /admin/agents/:agentId/hooks/:hookId.
+func (h *AgentHandler) UpdateGlobalAgentHook(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hookID, err := parseParamUUID(r, "hookId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateHookRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hook, err := h.svc.UpdateHook(r.Context(), agentID, hookID, agentdom.UpdateHookInput{
+		Event:          req.Event,
+		Matcher:        req.Matcher,
+		Command:        req.Command,
+		TimeoutSeconds: req.TimeoutSeconds,
+		Blocking:       req.Blocking,
+		OnError:        req.OnError,
+		Enabled:        req.Enabled,
+		Position:       req.Position,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.HookFromEntity(hook))
+}
+
+// DeleteGlobalAgentHook handles DELETE /admin/agents/:agentId/hooks/:hookId.
+func (h *AgentHandler) DeleteGlobalAgentHook(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hookID, err := parseParamUUID(r, "hookId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteHook(r.Context(), agentID, hookID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "hook deleted"})
 }
 
 // --- Chat Sessions ----------------------------------------------------------

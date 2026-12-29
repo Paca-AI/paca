@@ -13,6 +13,7 @@ type Repository interface {
 	MCPServerRepository
 	SkillRepository
 	EnvVarRepository
+	HookRepository
 	ConversationRepository
 	ChatSessionRepository
 }
@@ -134,6 +135,15 @@ type EnvVarRepository interface {
 	CreateEnvVar(ctx context.Context, v *AgentEnvironmentVariable) error
 	UpdateEnvVar(ctx context.Context, v *AgentEnvironmentVariable) error
 	DeleteEnvVar(ctx context.Context, id uuid.UUID) error
+}
+
+// HookRepository defines storage for agent lifecycle hooks.
+type HookRepository interface {
+	ListHooks(ctx context.Context, agentID uuid.UUID) ([]*AgentHook, error)
+	FindHookByID(ctx context.Context, id uuid.UUID) (*AgentHook, error)
+	CreateHook(ctx context.Context, h *AgentHook) error
+	UpdateHook(ctx context.Context, h *AgentHook) error
+	DeleteHook(ctx context.Context, id uuid.UUID) error
 }
 
 // ConversationRepository defines storage for agent conversations.

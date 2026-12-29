@@ -84,6 +84,7 @@ type AgentResponse struct {
 	MCPServers      []AgentMCPServerResponse `json:"mcp_servers,omitempty"`
 	Skills          []AgentSkillResponse     `json:"skills,omitempty"`
 	EnvVars         []AgentEnvVarResponse    `json:"env_vars,omitempty"`
+	Hooks           []AgentHookResponse      `json:"hooks,omitempty"`
 
 	// AssignedCommentTrigger/AssignedCommentWindowMinutes — see
 	// agentdom.Agent's fields of the same names.
@@ -417,6 +418,12 @@ func AgentFromEntity(a *agentdom.Agent) AgentResponse {
 			resp.EnvVars = append(resp.EnvVars, EnvVarFromEntity(v))
 		}
 	}
+	if len(a.Hooks) > 0 {
+		resp.Hooks = make([]AgentHookResponse, 0, len(a.Hooks))
+		for _, h := range a.Hooks {
+			resp.Hooks = append(resp.Hooks, HookFromEntity(h))
+		}
+	}
 	return resp
 }
 
@@ -544,6 +551,68 @@ func SkillFromEntity(s *agentdom.AgentSkill) AgentSkillResponse {
 		Triggers:     triggers,
 		IsEnabled:    s.IsEnabled,
 		CreatedAt:    s.CreatedAt,
+	}
+}
+
+// =========================================================================
+// Hook DTOs
+// =========================================================================
+
+// AgentHookResponse is the public view of an agent lifecycle hook.
+type AgentHookResponse struct {
+	ID             uuid.UUID `json:"id"`
+	AgentID        uuid.UUID `json:"agent_id"`
+	Event          string    `json:"event"`
+	Matcher        string    `json:"matcher"`
+	Command        string    `json:"command"`
+	TimeoutSeconds int       `json:"timeout_seconds"`
+	Blocking       bool      `json:"blocking"`
+	OnError        string    `json:"on_error"`
+	Enabled        bool      `json:"enabled"`
+	Position       int       `json:"position"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+// AddHookRequest is the body for POST /agents/:agentId/hooks.
+type AddHookRequest struct {
+	Event          string `json:"event" binding:"required"`
+	Matcher        string `json:"matcher"`
+	Command        string `json:"command" binding:"required"`
+	TimeoutSeconds *int   `json:"timeout_seconds"`
+	Blocking       *bool  `json:"blocking"`
+	OnError        string `json:"on_error"`
+	Enabled        *bool  `json:"enabled"`
+	Position       *int   `json:"position"`
+}
+
+// UpdateHookRequest is the body for PATCH /agents/:agentId/hooks/:hookId.
+type UpdateHookRequest struct {
+	Event          *string `json:"event"`
+	Matcher        *string `json:"matcher"`
+	Command        *string `json:"command"`
+	TimeoutSeconds *int    `json:"timeout_seconds"`
+	Blocking       *bool   `json:"blocking"`
+	OnError        *string `json:"on_error"`
+	Enabled        *bool   `json:"enabled"`
+	Position       *int    `json:"position"`
+}
+
+// HookFromEntity maps an AgentHook entity to its DTO.
+func HookFromEntity(h *agentdom.AgentHook) AgentHookResponse {
+	return AgentHookResponse{
+		ID:             h.ID,
+		AgentID:        h.AgentID,
+		Event:          h.Event,
+		Matcher:        h.Matcher,
+		Command:        h.Command,
+		TimeoutSeconds: h.TimeoutSeconds,
+		Blocking:       h.Blocking,
+		OnError:        h.OnError,
+		Enabled:        h.Enabled,
+		Position:       h.Position,
+		CreatedAt:      h.CreatedAt,
+		UpdatedAt:      h.UpdatedAt,
 	}
 }
 

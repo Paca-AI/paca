@@ -478,6 +478,22 @@ const (
 	CodeAgentSkillNameInvalid Code = "AGENT_SKILL_NAME_INVALID"
 	// CodeAgentNotSupportedForACPAgent indicates an MCP server/skill/env var operation was attempted on an ACP-type agent.
 	CodeAgentNotSupportedForACPAgent Code = "AGENT_NOT_SUPPORTED_FOR_ACP_AGENT"
+	// CodeAgentHookNotFound indicates the requested agent hook does not exist.
+	CodeAgentHookNotFound Code = "AGENT_HOOK_NOT_FOUND"
+	// CodeAgentHookCommandRequired indicates a hook command is empty.
+	CodeAgentHookCommandRequired Code = "AGENT_HOOK_COMMAND_REQUIRED"
+	// CodeAgentHookEventInvalid indicates the hook event is not supported.
+	CodeAgentHookEventInvalid Code = "AGENT_HOOK_EVENT_INVALID"
+	// CodeAgentHookTimeoutInvalid indicates timeout_seconds is outside 1..60.
+	CodeAgentHookTimeoutInvalid Code = "AGENT_HOOK_TIMEOUT_INVALID"
+	// CodeAgentHookOnErrorInvalid indicates on_error is not open or closed.
+	CodeAgentHookOnErrorInvalid Code = "AGENT_HOOK_ON_ERROR_INVALID"
+	// CodeAgentHookPositionInvalid indicates position is negative.
+	CodeAgentHookPositionInvalid Code = "AGENT_HOOK_POSITION_INVALID"
+	// CodeAgentHookBlockingInvalid indicates blocking disagrees with the hook event.
+	CodeAgentHookBlockingInvalid Code = "AGENT_HOOK_BLOCKING_INVALID"
+	// CodeAgentHookNotSupportedForAgentType indicates hooks were configured on a non-llm agent.
+	CodeAgentHookNotSupportedForAgentType Code = "AGENT_HOOK_NOT_SUPPORTED_FOR_AGENT_TYPE"
 	// CodeAgentConversationNotFound indicates the requested conversation does not exist.
 	CodeAgentConversationNotFound Code = "AGENT_CONVERSATION_NOT_FOUND"
 	// CodeAgentConversationNotRunning indicates the conversation is not in a runnable state.

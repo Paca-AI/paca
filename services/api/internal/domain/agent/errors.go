@@ -121,6 +121,18 @@ var (
 	ErrSkillNameInvalid = errors.New("skill name must not be empty, \".\", \"..\", or contain \"/\" or \"\\\"")
 )
 
+// Hook errors
+var (
+	ErrHookNotFound                 = errors.New("agent hook not found")
+	ErrHookCommandRequired          = errors.New("hook command is required")
+	ErrHookEventInvalid             = errors.New("event must be one of: session.start, turn.start, tool.call.before, tool.call.after, turn.end")
+	ErrHookTimeoutInvalid           = errors.New("timeout_seconds must be between 1 and 60")
+	ErrHookOnErrorInvalid           = errors.New("on_error must be one of: open, closed")
+	ErrHookPositionInvalid          = errors.New("position must be zero or positive")
+	ErrHookBlockingInvalid          = errors.New("blocking must be true for tool.call.before and false for other events")
+	ErrHookNotSupportedForAgentType = errors.New("agent hooks are only supported for llm agents")
+)
+
 // Environment variable errors
 var (
 	ErrEnvVarNotFound    = errors.New("environment variable not found")

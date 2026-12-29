@@ -14,6 +14,7 @@ type Service interface {
 	MCPServerService
 	SkillService
 	EnvVarService
+	HookService
 	ConversationService
 	ChatSessionService
 }
@@ -115,6 +116,14 @@ type EnvVarService interface {
 	AddEnvVar(ctx context.Context, agentID uuid.UUID, in AddEnvVarInput) (*AgentEnvironmentVariable, error)
 	UpdateEnvVar(ctx context.Context, agentID, envVarID uuid.UUID, in UpdateEnvVarInput) (*AgentEnvironmentVariable, error)
 	DeleteEnvVar(ctx context.Context, agentID, envVarID uuid.UUID) error
+}
+
+// HookService defines agent lifecycle hook CRUD use cases.
+type HookService interface {
+	ListHooks(ctx context.Context, agentID uuid.UUID) ([]*AgentHook, error)
+	AddHook(ctx context.Context, agentID uuid.UUID, in AddHookInput) (*AgentHook, error)
+	UpdateHook(ctx context.Context, agentID, hookID uuid.UUID, in UpdateHookInput) (*AgentHook, error)
+	DeleteHook(ctx context.Context, agentID, hookID uuid.UUID) error
 }
 
 // ConversationService defines conversation management use cases.
@@ -470,4 +479,30 @@ type UpdateSkillInput struct {
 	SkillContent *string
 	Triggers     []string
 	IsEnabled    *bool
+}
+
+// AddHookInput carries fields to add a hook. Omitted optional fields receive
+// the contract defaults: timeout 10s, blocking true only for tool.call.before,
+// on_error open, enabled true, position 0.
+type AddHookInput struct {
+	Event          string
+	Matcher        string
+	Command        string
+	TimeoutSeconds *int
+	Blocking       *bool
+	OnError        string
+	Enabled        *bool
+	Position       *int
+}
+
+// UpdateHookInput carries mutable hook fields; nil leaves a field unchanged.
+type UpdateHookInput struct {
+	Event          *string
+	Matcher        *string
+	Command        *string
+	TimeoutSeconds *int
+	Blocking       *bool
+	OnError        *string
+	Enabled        *bool
+	Position       *int
 }
