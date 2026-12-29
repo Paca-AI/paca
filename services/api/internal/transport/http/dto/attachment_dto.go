@@ -18,6 +18,14 @@ type InitiateUploadRequest struct {
 	FileSize    int64  `json:"file_size"    binding:"required,min=1"`
 }
 
+// InitiateAttachmentUploadRequest is the body for POST .../tasks/{id}/attachments/initiate-upload.
+type InitiateAttachmentUploadRequest struct {
+	InitiateUploadRequest
+	// FolderID is a folder inside the task's folder; absent means the task's
+	// folder itself.
+	FolderID *uuid.UUID `json:"folder_id"`
+}
+
 // CompleteUploadRequest is the body for POST .../attachments/complete-upload.
 type CompleteUploadRequest struct {
 	FileID uuid.UUID `json:"file_id"   binding:"required"`
@@ -71,6 +79,10 @@ type TaskAttachmentResponse struct {
 	CreatedBy *uuid.UUID    `json:"created_by,omitempty"`
 	CreatedAt time.Time     `json:"created_at"`
 	File      *FileResponse `json:"file,omitempty"`
+	// FolderID is the folder the file is in, and FolderPath the folders from the
+	// task's own folder (not included) down to it.
+	FolderID   *uuid.UUID             `json:"folder_id,omitempty"`
+	FolderPath []attachmentdom.Folder `json:"folder_path"`
 }
 
 // DownloadURLResponse wraps a short-lived presigned download URL.
@@ -112,10 +124,13 @@ func TaskAttachmentFromEntity(a *attachmentdom.TaskAttachment) TaskAttachmentRes
 		FileID:    a.FileID,
 		CreatedBy: a.CreatedBy,
 		CreatedAt: a.CreatedAt,
+		// Never null: a file directly in the task's folder has an empty path.
+		FolderPath: append([]attachmentdom.Folder{}, a.FolderPath...),
 	}
 	if a.File != nil {
 		f := fileFromEntity(a.File)
 		resp.File = &f
+		resp.FolderID = a.File.FolderID
 	}
 	return resp
 }

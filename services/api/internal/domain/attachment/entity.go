@@ -60,4 +60,13 @@ type TaskAttachment struct {
 	CreatedAt time.Time
 	// Eagerly-loaded file details (populated by ListTaskAttachments).
 	File *File
+	// FolderPath leads from the task's folder down to File.FolderID, and is empty
+	// for a file directly in the task's folder.
+	FolderPath []Folder
+}
+
+// Folder names a folder inside a task's folder.
+type Folder struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }

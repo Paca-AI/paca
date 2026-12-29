@@ -174,7 +174,7 @@ func TestTaskAttachments_DeleteTrashesAndRestoreBringsBack(t *testing.T) {
 		if err != nil || node.DeletedAt == nil {
 			t.Fatalf("file of a deleted attachment = %+v, %v; want it in the trash", node, err)
 		}
-		if err := files.Restore(t.Context(), node); err != nil {
+		if _, err := files.Restore(t.Context(), node); err != nil {
 			t.Fatal(err)
 		}
 		if a, err := repo.FindTaskAttachment(t.Context(), task, id); err != nil || a.FileID != file {
@@ -298,9 +298,8 @@ func TestFileRepository_RelationsFollowTheTaskFolder(t *testing.T) {
 	}
 }
 
-// AttachedTask is the live task whose folder holds the file, and Restore brings
-// a file back once: both decide what the task's activity log says.
-func TestFileRepository_AttachedTask(t *testing.T) {
+// TaskFolder decides who may change an item and whose activity log says so.
+func TestFileRepository_TaskFolder(t *testing.T) {
 	db := newIAMPGTestDB(t)
 	fx := newIAMFx(t, db)
 	repo := NewFileRepository(db)
@@ -312,24 +311,38 @@ func TestFileRepository_AttachedTask(t *testing.T) {
 	sub, plain := uuid.New(), uuid.New()
 	pgExec(t, db, `INSERT INTO file_folders (id, project_id, parent_id, name) VALUES ($1,$2,$3,'Designs'), ($4,$2,NULL,'Plain')`, sub, project, folder, plain)
 
-	check := func(what string, inProject uuid.UUID, want *uuid.UUID) {
+	of := &filedom.TaskFolder{ID: folder, TaskID: task, Live: true}
+	checkNode := func(what string, inProject, node uuid.UUID, want *filedom.TaskFolder) {
 		t.Helper()
-		got, err := repo.AttachedTask(t.Context(), inProject, file)
+		got, err := repo.TaskFolder(t.Context(), inProject, node)
 		if err != nil || (got == nil) != (want == nil) || (got != nil && *got != *want) {
-			t.Fatalf("%s: task = %v, %v; want %v", what, got, err, want)
+			t.Fatalf("%s: folder = %+v, %v; want %+v", what, got, err, want)
 		}
 	}
-	check("in the task's folder", project, &task)
+	check := func(what string, inProject uuid.UUID, want *filedom.TaskFolder) {
+		t.Helper()
+		checkNode(what, inProject, file, want)
+	}
+	checkNode("the task's folder itself", project, folder, of)
+	checkNode("a subfolder", project, sub, of)
+	checkNode("an ordinary folder", project, plain, nil)
+	checkNode("an unknown id", project, uuid.New(), nil)
+	check("in the task's folder", project, of)
 	check("asked for another project", elsewhere, nil)
+	pgExec(t, db, `UPDATE files SET upload_status = 'pending' WHERE id = $1`, file)
+	check("still uploading", project, of)
+	pgExec(t, db, `UPDATE files SET upload_status = 'uploaded', deleted_at = NOW() WHERE id = $1`, file)
+	check("in the trash", project, of)
+	pgExec(t, db, `UPDATE files SET deleted_at = NULL WHERE id = $1`, file)
 	pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, file, sub)
-	check("in a subfolder", project, &task)
+	check("in a subfolder", project, of)
 	pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, file, plain)
 	check("in an ordinary folder", project, nil)
 	pgExec(t, db, `UPDATE files SET folder_id = NULL WHERE id = $1`, file)
 	check("in no folder", project, nil)
 	pgExec(t, db, `UPDATE files SET folder_id = $2 WHERE id = $1`, file, folder)
 	pgExec(t, db, `UPDATE tasks SET deleted_at = NOW() WHERE id = $1`, task)
-	check("the task is deleted", project, nil)
+	check("the task is deleted", project, &filedom.TaskFolder{ID: folder, TaskID: task})
 }
 
 func TestFileRepository_RestoringAFileTwiceFails(t *testing.T) {
@@ -344,11 +357,11 @@ func TestFileRepository_RestoringAFileTwiceFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := repo.Restore(t.Context(), trashed); err != nil {
+	if _, err := repo.Restore(t.Context(), trashed); err != nil {
 		t.Fatal(err)
 	}
 	// The second request read the file while it was still in the trash.
-	if err := repo.Restore(t.Context(), trashed); !errors.Is(err, filedom.ErrNodeNotTrashed) {
+	if _, err := repo.Restore(t.Context(), trashed); !errors.Is(err, filedom.ErrNodeNotTrashed) {
 		t.Fatalf("second restore = %v, want ErrNodeNotTrashed", err)
 	}
 }
@@ -388,7 +401,7 @@ func TestFileRepository_PurgeLeavesAFileThatChangedSince(t *testing.T) {
 			t.Fatal(err)
 		}
 		trashed := getNode(t, files, n.ID)
-		if err := files.Restore(t.Context(), trashed); err != nil {
+		if _, err := files.Restore(t.Context(), trashed); err != nil {
 			t.Fatal(err)
 		}
 		if objs, err := files.PurgeSubtree(t.Context(), trashed); err != nil || len(objs) != 0 {

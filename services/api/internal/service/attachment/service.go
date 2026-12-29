@@ -60,6 +60,9 @@ func (s *Service) InitiateUpload(ctx context.Context, projectID uuid.UUID, in at
 	if in.FileSize > attachmentdom.MaxUploadSize {
 		return nil, attachmentdom.ErrFileTooLarge
 	}
+	if err := s.requireFolder(ctx, in.TaskID, in.FolderID); err != nil {
+		return nil, err
+	}
 
 	fileID := uuid.New()
 	// Build a storage key that is unique per file and organised by task.
@@ -76,6 +79,7 @@ func (s *Service) InitiateUpload(ctx context.Context, projectID uuid.UUID, in at
 		FileSize:     in.FileSize,
 		UploadStatus: attachmentdom.UploadStatusPending,
 		UploadedBy:   &in.UploadedBy,
+		FolderID:     in.FolderID,
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	}
@@ -110,6 +114,22 @@ func (s *Service) InitiateUpload(ctx context.Context, projectID uuid.UUID, in at
 	return session, nil
 }
 
+// requireFolder refuses a folder that is not in the task's folder: the caller may
+// change this task's attachments, not another's or the project's files.
+func (s *Service) requireFolder(ctx context.Context, taskID uuid.UUID, folderID *uuid.UUID) error {
+	if folderID == nil {
+		return nil
+	}
+	ok, err := s.repo.TaskHasFolder(ctx, taskID, *folderID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return attachmentdom.ErrFolderNotInTask
+	}
+	return nil
+}
+
 // CompleteUpload marks the file as uploaded, which makes it an attachment: it is
 // already in the task's folder.  For multipart uploads the caller must supply
 // the completed parts so the service can call CompleteMultipartUpload on the
@@ -127,6 +147,10 @@ func (s *Service) CompleteUpload(ctx context.Context, projectID uuid.UUID, in at
 	}
 	if f.UploadStatus != attachmentdom.UploadStatusPending {
 		return nil, attachmentdom.ErrUploadNotPending
+	}
+	// The folder may have been trashed, or moved off the task, while the bytes uploaded.
+	if err := s.requireFolder(ctx, in.TaskID, f.FolderID); err != nil {
+		return nil, err
 	}
 
 	switch {

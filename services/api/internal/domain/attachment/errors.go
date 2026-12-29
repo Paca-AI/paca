@@ -6,6 +6,9 @@ import "errors"
 var (
 	ErrFileNotFound       = errors.New("file not found")
 	ErrAttachmentNotFound = errors.New("attachment not found")
+	// ErrFolderNotInTask is returned for an upload into a folder that is not (or
+	// no longer) inside the task's folder.
+	ErrFolderNotInTask = errors.New("the folder is not in the task's folder")
 	// ErrInvalidCursor reports a malformed pagination cursor.
 	ErrInvalidCursor    = errors.New("attachment: invalid cursor")
 	ErrUploadNotPending = errors.New("file upload is not in pending state")

@@ -86,6 +86,9 @@ type Deps struct {
 	// FileAreas tells which file manager nodes sit in a project's Documentation
 	// subtree, so those routes also require the docs action.
 	FileAreas httpmw.FileAreaLookup
+	// FileTasks tells which file manager nodes are in a task's folder, so that
+	// changing those also requires tasks:write on the task.
+	FileTasks httpmw.FileTaskLookup
 	// DocTrees reads what a documentation folder holds, so that moving,
 	// trashing or purging one is authorized on its documents.
 	DocTrees         httpmw.DocTreeLookup
@@ -585,7 +588,7 @@ func New(deps Deps) http.Handler {
 				if deps.File != nil {
 					r.Route("/files", func(r chi.Router) {
 						r.Get("/roots", deps.File.Roots)
-						mountFileRoutes(r, deps.File, require.Global(iam.ActionFilesRead), require.Global(iam.ActionFilesWrite), nil, nil, nil)
+						mountFileRoutes(r, deps.File, require.Global(iam.ActionFilesRead), require.Global(iam.ActionFilesWrite), nil, nil, nil, nil, nil)
 					})
 				}
 			})
@@ -1142,7 +1145,7 @@ func New(deps Deps) http.Handler {
 				// the default folders for task attachments, doc files and screenshots.
 				if deps.File != nil {
 					r.Route("/files", func(r chi.Router) {
-						mountFileRoutes(r, deps.File, require.Project(iam.ActionFilesRead), require.Project(iam.ActionFilesWrite), require.FileDocs, require.DocTree, require.Project(iam.ActionTasksRead))
+						mountFileRoutes(r, deps.File, require.Project(iam.ActionFilesRead), require.Project(iam.ActionFilesWrite), require.FileDocs, require.FileTask, require.FileIntoTask, require.DocTree, require.Project(iam.ActionTasksRead))
 					})
 				}
 
@@ -1692,7 +1695,7 @@ func sameHostnameOrigin(origin, host string) bool {
 // mountFileRoutes registers the file manager routes of one scope. read and
 // write are that scope's gates (a project's files:*, or the general scope's
 // platform-root files:*). Starring is per-user state, so it only needs read.
-func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http.Handler) http.Handler, docs func(iam.Action, ...httpmw.FileTarget) func(http.Handler) http.Handler, docTree func(httpmw.DocTreeOp, string) func(http.Handler) http.Handler, tasksRead func(http.Handler) http.Handler) {
+func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http.Handler) http.Handler, docs, task func(iam.Action, ...httpmw.FileTarget) func(http.Handler) http.Handler, intoTask func(string) func(http.Handler) http.Handler, docTree func(httpmw.DocTreeOp, string) func(http.Handler) http.Handler, tasksRead func(http.Handler) http.Handler) {
 	// Relations names the task a file is attached to, so a project also needs
 	// tasks:read for it. tasksRead is nil for the general scope.
 	if tasksRead == nil {
@@ -1713,6 +1716,22 @@ func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http
 		}
 		return docs(iam.ActionDocsWrite, targets...)
 	}
+	// What is in a task's folder is the task's attachments, so changing it needs
+	// tasks:write on that task, as the task's own attachment routes do. task is
+	// nil for the general scope, which has no tasks.
+	taskWrite := func(targets ...httpmw.FileTarget) func(http.Handler) http.Handler {
+		if task == nil {
+			return func(next http.Handler) http.Handler { return next }
+		}
+		return task(iam.ActionTasksWrite, targets...)
+	}
+	// A file moved onto a task can be read there with tasks:read, so moving one in
+	// needs files:read too. intoTask is nil for the general scope.
+	if intoTask == nil {
+		intoTask = func(string) func(http.Handler) http.Handler {
+			return func(next http.Handler) http.Handler { return next }
+		}
+	}
 	// Acting on a documentation folder is also authorized on everything in it.
 	tree := func(op httpmw.DocTreeOp) func(http.Handler) http.Handler {
 		if docTree == nil {
@@ -1721,6 +1740,8 @@ func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http
 		return docTree(op, "nodeId")
 	}
 	node := httpmw.FileURLNode("nodeId")
+	parent := httpmw.FileBodyField("parent_id")
+	upload := httpmw.FileBodyField("file_id")
 
 	r.With(read, docsRead(httpmw.FileQueryParent)).Get("/nodes", h.List)
 	r.With(read, docsRead(node)).Get("/nodes/{nodeId}", h.Get)
@@ -1733,13 +1754,13 @@ func mountFileRoutes(r chi.Router, h *handler.FileHandler, read, write func(http
 	r.With(read).Get("/recent", h.ListRecent)
 	r.With(read).Get("/trash", h.ListTrash)
 
-	r.With(write, docsWrite(httpmw.FileBodyField("parent_id"))).Post("/folders", h.CreateFolder)
-	r.With(write, docsWrite(node, httpmw.FileBodyField("parent_id")), tree(httpmw.DocTreeFileMove)).Patch("/nodes/{nodeId}", h.Update)
-	r.With(write, docsWrite(node), tree(httpmw.DocTreeTrash)).Delete("/nodes/{nodeId}", h.Trash)
-	r.With(write, docsWrite(node), tree(httpmw.DocTreeRestore)).Post("/nodes/{nodeId}/restore", h.Restore)
-	r.With(write, docsWrite(node), tree(httpmw.DocTreePurge)).Delete("/nodes/{nodeId}/permanent", h.DeletePermanently)
-	r.With(write, docsWrite(httpmw.FileBodyField("parent_id"))).Post("/uploads/initiate", h.InitiateUpload)
-	r.With(write, docsWrite(httpmw.FileBodyField("file_id"))).Post("/uploads/complete", h.CompleteUpload)
+	r.With(write, docsWrite(parent), taskWrite(parent)).Post("/folders", h.CreateFolder)
+	r.With(write, docsWrite(node, parent), taskWrite(node, parent), intoTask("nodeId"), tree(httpmw.DocTreeFileMove)).Patch("/nodes/{nodeId}", h.Update)
+	r.With(write, docsWrite(node), taskWrite(node), tree(httpmw.DocTreeTrash)).Delete("/nodes/{nodeId}", h.Trash)
+	r.With(write, docsWrite(node), taskWrite(node), tree(httpmw.DocTreeRestore)).Post("/nodes/{nodeId}/restore", h.Restore)
+	r.With(write, docsWrite(node), taskWrite(node), tree(httpmw.DocTreePurge)).Delete("/nodes/{nodeId}/permanent", h.DeletePermanently)
+	r.With(write, docsWrite(parent), taskWrite(parent)).Post("/uploads/initiate", h.InitiateUpload)
+	r.With(write, docsWrite(upload), taskWrite(upload)).Post("/uploads/complete", h.CompleteUpload)
 }
 
 // mountInitiativeRoutes declares /initiatives. A link's path carries the

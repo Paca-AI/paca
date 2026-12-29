@@ -27,6 +27,9 @@ var (
 	// ErrNodeNotTrashed is returned by restore and permanent delete of a node
 	// that is not in the trash.
 	ErrNodeNotTrashed = errors.New("file node is not in the trash")
+	// ErrFolderNotEmpty is returned when a folder of a task that still has files
+	// is deleted without force.
+	ErrFolderNotEmpty = errors.New("this folder still has files; delete it with force to delete them too")
 	// ErrUploadNotComplete is returned when a file's bytes were never uploaded.
 	ErrUploadNotComplete = errors.New("file upload is not complete")
 	// ErrUploadScopeMismatch is returned when a file being completed was

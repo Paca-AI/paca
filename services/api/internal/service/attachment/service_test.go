@@ -3,6 +3,7 @@ package attachmentsvc
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -35,6 +36,7 @@ var _ attachmentdom.DocOwnerChecker = fakeDocChecker{}
 type fakeRepo struct {
 	files       map[uuid.UUID]*attachmentdom.File
 	attachments map[uuid.UUID]*attachmentdom.TaskAttachment
+	folders     []uuid.UUID // the task's folder and its subfolders
 }
 
 func (r *fakeRepo) CreateFile(_ context.Context, f *attachmentdom.File) error {
@@ -62,6 +64,9 @@ func (r *fakeRepo) FindTaskAttachment(_ context.Context, _, id uuid.UUID) (*atta
 		return nil, attachmentdom.ErrAttachmentNotFound
 	}
 	return a, nil
+}
+func (r *fakeRepo) TaskHasFolder(_ context.Context, _, folder uuid.UUID) (bool, error) {
+	return slices.Contains(r.folders, folder), nil
 }
 func (r *fakeRepo) MoveFileToTaskFolder(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 func (r *fakeRepo) DeleteTaskAttachment(_ context.Context, _, id uuid.UUID) error {
@@ -145,6 +150,31 @@ func newTestService(actualObjectBytes []byte, declaredFileSize int64) (svc *Serv
 	store := &fakeStore{objectBytes: actualObjectBytes}
 	svc = New(repo, fakeTaskChecker{}, fakeDocChecker{}, store, "test-bucket")
 	return svc, taskID, attachmentID
+}
+
+// Who may change one task may not put files into another's folder, or into the
+// project's Files, by naming the folder in an upload.
+func TestUploadIntoAFolderOutsideTheTaskIsRefused(t *testing.T) {
+	task, mine, elsewhere, user := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	repo := &fakeRepo{files: map[uuid.UUID]*attachmentdom.File{}, folders: []uuid.UUID{mine}}
+	svc := New(repo, fakeTaskChecker{}, fakeDocChecker{}, &fakeStore{}, "b")
+	in := attachmentdom.InitiateUploadInput{TaskID: task, FileName: "a.txt", ContentType: "text/plain", FileSize: 1, UploadedBy: user, FolderID: &elsewhere}
+	if _, err := svc.InitiateUpload(t.Context(), uuid.New(), in); !errors.Is(err, attachmentdom.ErrFolderNotInTask) || len(repo.files) != 0 {
+		t.Fatalf("start = %v with %d files, want ErrFolderNotInTask and none", err, len(repo.files))
+	}
+
+	// The folder was moved off the task, or trashed, after the upload started.
+	id := uuid.New()
+	repo.files[id] = &attachmentdom.File{ID: id, StorageKey: "tasks/" + task.String() + "/x/a.txt", UploadStatus: attachmentdom.UploadStatusPending, FolderID: &elsewhere}
+	repo.attachments = map[uuid.UUID]*attachmentdom.TaskAttachment{id: {ID: id}}
+	done := attachmentdom.CompleteUploadInput{FileID: id, TaskID: task}
+	if _, err := svc.CompleteUpload(t.Context(), uuid.New(), done); !errors.Is(err, attachmentdom.ErrFolderNotInTask) {
+		t.Fatalf("finish = %v, want ErrFolderNotInTask", err)
+	}
+	repo.files[id].FolderID = &mine
+	if _, err := svc.CompleteUpload(t.Context(), uuid.New(), done); err != nil {
+		t.Fatalf("finish in the task's folder: %v", err)
+	}
 }
 
 func TestGetAttachmentContent_ReturnsBytesWhenWithinLimit(t *testing.T) {

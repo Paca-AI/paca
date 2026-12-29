@@ -42,7 +42,7 @@ func TestDocNodesAreReadOnlyInTheFileManager(t *testing.T) {
 	}
 	// They do go to the trash, with their contents, like a file.
 	for _, n := range []*filedom.Node{doc, folder} {
-		if err := s.Trash(ctx, scope, actor, n.ID); err != nil {
+		if err := s.Trash(ctx, scope, actor, n.ID, false); err != nil {
 			t.Errorf("trash %s = %v", n.Name, err)
 		}
 	}
@@ -52,7 +52,7 @@ func TestDocNodesAreReadOnlyInTheFileManager(t *testing.T) {
 	// The Documentation folder itself stays.
 	root := &filedom.Node{ID: uuid.New(), ProjectID: &project, Kind: filedom.KindFolder, Name: "Documentation", SystemKey: filedom.SystemKeyDocumentation, Area: "docs"}
 	repo.nodes[root.ID] = root
-	if err := s.Trash(ctx, scope, actor, root.ID); !errors.Is(err, filedom.ErrNodeLocked) {
+	if err := s.Trash(ctx, scope, actor, root.ID, false); !errors.Is(err, filedom.ErrNodeLocked) {
 		t.Errorf("trash Documentation = %v, want ErrNodeLocked", err)
 	}
 

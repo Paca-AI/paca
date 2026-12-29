@@ -75,7 +75,7 @@ func TestFileRepository_DefaultFoldersAndClassification(t *testing.T) {
 		t.Fatalf("task folders = %v (err %v), want one PACA-12 folder", namesOf(taskFolders), err)
 	}
 	inTask, _, _ := repo.List(t.Context(), filedom.ListParams{Scope: scope, UserID: user, ParentID: &taskFolders[0].ID})
-	if len(inTask) != 1 || inTask[0].ID != taskFile || inTask[0].Source != filedom.SourceTaskAttachment || !inTask[0].Locked() {
+	if len(inTask) != 1 || inTask[0].ID != taskFile || inTask[0].Source != filedom.SourceTaskAttachment || inTask[0].Locked() {
 		t.Fatalf("task folder = %+v, want the uploaded attachment only (pending files stay hidden)", inTask)
 	}
 	inDocs, _, _ := repo.List(t.Context(), filedom.ListParams{Scope: scope, UserID: user, ParentID: &docsRoot})
@@ -149,7 +149,7 @@ func TestFileRepository_FoldersMoveTrashRestorePurge(t *testing.T) {
 	if err := repo.Rename(t.Context(), f2, "renamed.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.Move(t.Context(), f2, &a.ID); err != nil {
+	if _, err := repo.Move(t.Context(), f2, &a.ID); err != nil {
 		t.Fatal(err)
 	}
 	inA, total, _ := repo.List(t.Context(), filedom.ListParams{Scope: scope, UserID: user, ParentID: &a.ID})
@@ -174,7 +174,7 @@ func TestFileRepository_FoldersMoveTrashRestorePurge(t *testing.T) {
 	}
 
 	// Trashing a folder takes its subtree; only the top shows in the trash.
-	if err := repo.Trash(t.Context(), a, user, now); err != nil {
+	if _, err := repo.Trash(t.Context(), a, user, now, false); err != nil {
 		t.Fatal(err)
 	}
 	if rootItems, _, _ := repo.List(t.Context(), filedom.ListParams{Scope: scope, UserID: user, Type: filedom.TypeDocument}); len(rootItems) != 1 {
@@ -186,7 +186,7 @@ func TestFileRepository_FoldersMoveTrashRestorePurge(t *testing.T) {
 	}
 
 	trashedA, _ := repo.GetNode(t.Context(), a.ID, user)
-	if err := repo.Restore(t.Context(), trashedA); err != nil {
+	if _, err := repo.Restore(t.Context(), trashedA); err != nil {
 		t.Fatal(err)
 	}
 	back, _ := repo.GetNode(t.Context(), f1.ID, user)

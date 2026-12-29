@@ -356,12 +356,47 @@ func (r *FileRepository) Path(ctx context.Context, id uuid.UUID) ([]*filedom.Nod
 	return append(ancestors, self), nil
 }
 
+// lockFolders makes the writes that decide what a scope's folders hold (create,
+// move, trash, restore) wait for each other until the transaction ends. Else one
+// could put a file into a folder that another is trashing, where nobody would
+// find it before the trash is emptied. Take it before any row.
+func lockFolders(ctx context.Context, tx *sqlx.Tx, projectID *uuid.UUID) error {
+	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('file_folders:' || $1::text, 0))`,
+		filedom.Scope{ProjectID: projectID}.Key())
+	return err
+}
+
+// requireLiveFolder checks a destination again under lockFolders: it may have
+// been trashed since the request looked at it. Nil is the scope root.
+func requireLiveFolder(ctx context.Context, tx *sqlx.Tx, id *uuid.UUID) error {
+	if id == nil {
+		return nil
+	}
+	var live bool
+	if err := tx.GetContext(ctx, &live, `SELECT EXISTS (SELECT 1 FROM file_folders WHERE id = $1 AND deleted_at IS NULL)`, *id); err != nil {
+		return err
+	}
+	if !live {
+		return filedom.ErrNodeTrashed
+	}
+	return nil
+}
+
 // CreateFolder inserts a folder.
 func (r *FileRepository) CreateFolder(ctx context.Context, n *filedom.Node) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO file_folders (id, project_id, parent_id, name, created_by, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		n.ID, n.ProjectID, n.ParentID, n.Name, n.CreatedBy, n.CreatedAt, n.UpdatedAt)
+	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockFolders(ctx, tx, n.ProjectID); err != nil {
+			return err
+		}
+		if err := requireLiveFolder(ctx, tx, n.ParentID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO file_folders (id, project_id, parent_id, name, created_by, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			n.ID, n.ProjectID, n.ParentID, n.Name, n.CreatedBy, n.CreatedAt, n.UpdatedAt)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("file repo: create folder: %w", err)
 	}
@@ -370,12 +405,12 @@ func (r *FileRepository) CreateFolder(ctx context.Context, n *filedom.Node) erro
 
 // updateNode runs a folder statement or a file statement according to kind;
 // both take $1 = value, $2 = id.
-func (r *FileRepository) updateNode(ctx context.Context, n *filedom.Node, folderSQL, fileSQL string, value any) error {
+func updateNode(ctx context.Context, db sqlx.ExecerContext, n *filedom.Node, folderSQL, fileSQL string, value any) error {
 	q := fileSQL
 	if n.IsFolder() {
 		q = folderSQL
 	}
-	res, err := r.db.ExecContext(ctx, q, value, n.ID)
+	res, err := db.ExecContext(ctx, q, value, n.ID)
 	if err != nil {
 		return fmt.Errorf("file repo: update %s: %w", n.Kind, err)
 	}
@@ -387,25 +422,104 @@ func (r *FileRepository) updateNode(ctx context.Context, n *filedom.Node, folder
 
 // Rename changes the name of a folder or file.
 func (r *FileRepository) Rename(ctx context.Context, n *filedom.Node, name string) error {
-	return r.updateNode(ctx, n,
+	return updateNode(ctx, r.db, n,
 		`UPDATE file_folders SET name = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`,
 		`UPDATE files SET file_name = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`, name)
 }
 
 // Move reparents a folder or file (nil: the scope root).
-func (r *FileRepository) Move(ctx context.Context, n *filedom.Node, parentID *uuid.UUID) error {
-	return r.updateNode(ctx, n,
-		`UPDATE file_folders SET parent_id = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`,
-		`UPDATE files SET folder_id = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`, parentID)
+func (r *FileRepository) Move(ctx context.Context, n *filedom.Node, parentID *uuid.UUID) (change filedom.AttachmentChange, err error) {
+	err = WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockFolders(ctx, tx, n.ProjectID); err != nil {
+			return err
+		}
+		if err := requireLiveFolder(ctx, tx, parentID); err != nil {
+			return err
+		}
+		// Another move may have put the destination into this folder.
+		if n.IsFolder() && parentID != nil {
+			inside, err := isSelfOrDescendant(ctx, tx, n.ID, *parentID)
+			if err != nil {
+				return err
+			}
+			if inside {
+				return filedom.ErrMoveIntoSelf
+			}
+		}
+		from, err := taskFolder(ctx, tx, n.ProjectID, n.ID)
+		if err != nil {
+			return err
+		}
+		if err := updateNode(ctx, tx, n,
+			`UPDATE file_folders SET parent_id = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`,
+			`UPDATE files SET folder_id = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`, parentID); err != nil {
+			return err
+		}
+		to, err := taskFolder(ctx, tx, n.ProjectID, n.ID)
+		if err != nil {
+			return err
+		}
+		left, joined := from.LiveTask(), to.LiveTask()
+		if (left == nil && joined == nil) || (left != nil && joined != nil && *left == *joined) {
+			return nil
+		}
+		change = filedom.AttachmentChange{From: left, To: joined, Files: []*filedom.Node{n}}
+		if !n.IsFolder() {
+			return nil
+		}
+		var files []changedFile
+		if err := tx.SelectContext(ctx, &files, `
+			WITH RECURSIVE sub AS (
+				SELECT id FROM file_folders WHERE id = $1
+				UNION
+				SELECT c.id FROM file_folders c JOIN sub s ON c.parent_id = s.id WHERE c.deleted_at IS NULL
+			)
+			SELECT `+changedFileCols+` FROM files
+			 WHERE folder_id = ANY (ARRAY(SELECT id FROM sub)) AND deleted_at IS NULL`, n.ID); err != nil {
+			return err
+		}
+		change.Files = uploadedNodes(files, n.ProjectID)
+		return nil
+	})
+	return change, err
+}
+
+// changedFile is what an attachment change says about a file.
+type changedFile struct {
+	ID       uuid.UUID `db:"id"`
+	Name     string    `db:"file_name"`
+	Size     int64     `db:"file_size"`
+	Uploaded bool      `db:"uploaded"`
+}
+
+const changedFileCols = `id, file_name, file_size, upload_status = 'uploaded' AS uploaded`
+
+// uploadedNodes leaves out the uploads that never finished: nobody saw them.
+func uploadedNodes(files []changedFile, projectID *uuid.UUID) []*filedom.Node {
+	var out []*filedom.Node
+	for _, f := range files {
+		if f.Uploaded {
+			out = append(out, &filedom.Node{ID: f.ID, ProjectID: projectID, Kind: filedom.KindFile, Name: f.Name, Size: f.Size})
+		}
+	}
+	return out
 }
 
 // IsSelfOrDescendant reports whether candidate is the folder or lies below it.
 func (r *FileRepository) IsSelfOrDescendant(ctx context.Context, folder, candidate uuid.UUID) (bool, error) {
+	return isSelfOrDescendant(ctx, r.db, folder, candidate)
+}
+
+// isSelfOrDescendant and the queries below that trash or purge a folder use
+// UNION, not UNION ALL: two moves at once could once leave folders inside each
+// other, which UNION ALL would follow for ever. (Restore takes the folder out of
+// its trashed parent first.)
+func isSelfOrDescendant(ctx context.Context, q sqlx.QueryerContext, folder, candidate uuid.UUID) (bool, error) {
 	var ok bool
-	err := r.db.GetContext(ctx, &ok, `
+	err := sqlx.GetContext(ctx, q, &ok, `
 		WITH RECURSIVE up AS (
 			SELECT id, parent_id FROM file_folders WHERE id = $1
-			UNION ALL
+			UNION
 			SELECT p.id, p.parent_id FROM file_folders p JOIN up ON p.id = up.parent_id
 		) SELECT EXISTS (SELECT 1 FROM up WHERE id = $2)`, candidate, folder)
 	if err != nil {
@@ -415,9 +529,13 @@ func (r *FileRepository) IsSelfOrDescendant(ctx context.Context, folder, candida
 }
 
 // Trash marks the item, and a folder's live contents, trashed with one
-// shared timestamp.
-func (r *FileRepository) Trash(ctx context.Context, n *filedom.Node, by uuid.UUID, at time.Time) error {
-	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+// shared timestamp. An annotation still uses its screenshot, and the trash is
+// emptied, so a screenshot in the folder goes back to the project's screenshots.
+func (r *FileRepository) Trash(ctx context.Context, n *filedom.Node, by uuid.UUID, at time.Time, force bool) (change filedom.AttachmentChange, err error) {
+	err = WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockFolders(ctx, tx, n.ProjectID); err != nil {
+			return err
+		}
 		// Documents and documentation folders number their writes in the
 		// project's change feed: take its counter before any row (lockDocSeq).
 		if err := lockDocsOf(ctx, tx, n); err != nil {
@@ -433,6 +551,11 @@ func (r *FileRepository) Trash(ctx context.Context, n *filedom.Node, by uuid.UUI
 			}
 			return nil
 		}
+		folder, err := taskFolder(ctx, tx, n.ProjectID, n.ID)
+		if err != nil {
+			return err
+		}
+		change.From = folder.LiveTask()
 		if !n.IsFolder() {
 			res, err := tx.ExecContext(ctx, `UPDATE files SET deleted_at = $2, deleted_by = $3, updated_at = $2 WHERE id = $1 AND deleted_at IS NULL`, n.ID, at, by)
 			if err != nil {
@@ -441,12 +564,13 @@ func (r *FileRepository) Trash(ctx context.Context, n *filedom.Node, by uuid.UUI
 			if c, _ := res.RowsAffected(); c == 0 {
 				return filedom.ErrNodeNotFound
 			}
+			change.Files = []*filedom.Node{n}
 			return nil
 		}
 		res, err := tx.ExecContext(ctx, `
 			WITH RECURSIVE sub AS (
 				SELECT id FROM file_folders WHERE id = $1 AND deleted_at IS NULL
-				UNION ALL
+				UNION
 				SELECT c.id FROM file_folders c JOIN sub s ON c.parent_id = s.id WHERE c.deleted_at IS NULL
 			)
 			UPDATE file_folders SET deleted_at = $2, deleted_by = $3, updated_at = $2
@@ -464,11 +588,27 @@ func (r *FileRepository) Trash(ctx context.Context, n *filedom.Node, by uuid.UUI
 			WHERE deleted_at IS NULL AND folder_id IN (SELECT id FROM file_folders WHERE deleted_at = $1)`, at); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `
-			UPDATE files SET deleted_at = $1, deleted_by = $2, updated_at = $1
-			WHERE deleted_at IS NULL AND folder_id IN (SELECT id FROM file_folders WHERE deleted_at = $1)`, at, by)
-		return err
+		var files []changedFile
+		if err := tx.SelectContext(ctx, &files, `
+			UPDATE files
+			   SET updated_at = $1,
+			       deleted_at = CASE WHEN source <> 'annotation' THEN $1::timestamptz END,
+			       deleted_by = CASE WHEN source <> 'annotation' THEN $2::uuid END,
+			       folder_id  = CASE WHEN source <> 'annotation' THEN folder_id
+			                         ELSE file_ensure_system_folder(project_id, 'annotations', 'Annotation screenshots') END
+			 WHERE deleted_at IS NULL AND folder_id IN (SELECT id FROM file_folders WHERE deleted_at = $1)
+			RETURNING `+changedFileCols, at, by); err != nil {
+			return err
+		}
+		change.Files = uploadedNodes(files, n.ProjectID)
+		// Judged by the rows just written, so nothing can slip in between; the
+		// error undoes them.
+		if folder != nil && !force && len(change.Files) > 0 {
+			return filedom.ErrFolderNotEmpty
+		}
+		return nil
 	})
+	return change, err
 }
 
 // lockDocsOf takes the project's doc change counter when n is a document or a
@@ -482,35 +622,48 @@ func lockDocsOf(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) error {
 }
 
 // Restore brings back the item, and what was trashed together with it.
-func (r *FileRepository) Restore(ctx context.Context, n *filedom.Node) error {
+func (r *FileRepository) Restore(ctx context.Context, n *filedom.Node) (change filedom.AttachmentChange, err error) {
 	if n.DeletedAt == nil {
-		return filedom.ErrNodeNotTrashed
+		return change, filedom.ErrNodeNotTrashed
 	}
 	stamp := *n.DeletedAt
-	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+	err = WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		if err := lockFolders(ctx, tx, n.ProjectID); err != nil {
+			return err
+		}
 		if err := lockDocsOf(ctx, tx, n); err != nil {
 			return err
 		}
 		// An item whose parent folder is still in the trash goes back to the root
-		// (for a document, the top of Documentation).
+		// (for a document, the top of Documentation; for a task's file, the task's
+		// folder).
+		folder, err := taskFolder(ctx, tx, n.ProjectID, n.ID)
+		if err != nil {
+			return err
+		}
+		change.To = folder.LiveTask()
 		if n.ParentID != nil {
 			var parentTrashed bool
 			if err := tx.GetContext(ctx, &parentTrashed, `SELECT COALESCE((SELECT deleted_at IS NOT NULL FROM file_folders WHERE id = $1), TRUE)`, *n.ParentID); err != nil {
 				return err
 			}
 			if parentTrashed {
-				q := `UPDATE files SET folder_id = NULL WHERE id = $1`
+				var top *uuid.UUID
+				if folder != nil {
+					top = &folder.ID
+				}
+				q, args := `UPDATE files SET folder_id = $2 WHERE id = $1`, []any{n.ID, top}
 				switch {
 				case n.IsFolder() && n.Area == "docs":
 					// A documentation folder stays in Documentation: its top.
-					q = `UPDATE file_folders SET parent_id = (SELECT r.id FROM file_folders r
-						WHERE r.project_id = file_folders.project_id AND r.system_key = 'documentation') WHERE id = $1`
+					q, args = `UPDATE file_folders SET parent_id = (SELECT r.id FROM file_folders r
+						WHERE r.project_id = file_folders.project_id AND r.system_key = 'documentation') WHERE id = $1`, args[:1]
 				case n.IsFolder():
-					q = `UPDATE file_folders SET parent_id = NULL WHERE id = $1`
+					q = `UPDATE file_folders SET parent_id = $2 WHERE id = $1`
 				case n.Kind == filedom.KindDoc:
-					q = `UPDATE documents SET folder_id = NULL WHERE id = $1`
+					q, args = `UPDATE documents SET folder_id = NULL WHERE id = $1`, args[:1]
 				}
-				if _, err := tx.ExecContext(ctx, q, n.ID); err != nil {
+				if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 					return err
 				}
 			}
@@ -528,6 +681,7 @@ func (r *FileRepository) Restore(ctx context.Context, n *filedom.Node) error {
 			if c, _ := res.RowsAffected(); c == 0 {
 				return filedom.ErrNodeNotTrashed
 			}
+			change.Files = []*filedom.Node{n}
 			return nil
 		}
 		const sub = `WITH RECURSIVE sub AS (
@@ -540,16 +694,20 @@ func (r *FileRepository) Restore(ctx context.Context, n *filedom.Node) error {
 			WHERE trashed_at = $2 AND folder_id IN (SELECT id FROM sub)`, n.ID, stamp); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, sub+`
+		var files []changedFile
+		if err := tx.SelectContext(ctx, &files, sub+`
 			UPDATE files SET deleted_at = NULL, deleted_by = NULL, updated_at = NOW()
-			WHERE deleted_at = $2 AND folder_id IN (SELECT id FROM sub)`, n.ID, stamp); err != nil {
+			WHERE deleted_at = $2 AND folder_id IN (SELECT id FROM sub)
+			RETURNING `+changedFileCols, n.ID, stamp); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, sub+`
+		change.Files = uploadedNodes(files, n.ProjectID)
+		_, err = tx.ExecContext(ctx, sub+`
 			UPDATE file_folders SET deleted_at = NULL, deleted_by = NULL, updated_at = NOW()
 			WHERE id IN (SELECT id FROM sub)`, n.ID, stamp)
 		return err
 	})
+	return change, err
 }
 
 // purgeTx removes one item (and a folder's contents) inside tx and returns the
@@ -562,6 +720,9 @@ func purgeTx(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) ([]filedom.Stora
 	}
 	var files []fileObj
 	var folderIDs []uuid.UUID
+	if err := lockFolders(ctx, tx, n.ProjectID); err != nil {
+		return nil, err
+	}
 	// Erasing a document and deleting a documentation folder are numbered in the
 	// change feed: take its counter before any row.
 	if err := lockDocsOf(ctx, tx, n); err != nil {
@@ -574,12 +735,25 @@ func purgeTx(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) ([]filedom.Stora
 		docIDs = []uuid.UUID{n.ID}
 	}
 	if n.IsFolder() {
+		// Only the delete that n was read with: the folder may have been restored
+		// since, or restored and deleted again.
 		if err := tx.SelectContext(ctx, &folderIDs, `
 			WITH RECURSIVE sub AS (
-				SELECT id FROM file_folders WHERE id = $1
-				UNION ALL
+				SELECT id FROM file_folders WHERE id = $1 AND deleted_at IS NOT DISTINCT FROM $2
+				UNION
 				SELECT c.id FROM file_folders c JOIN sub s ON c.parent_id = s.id
-			) SELECT id FROM sub`, n.ID); err != nil {
+			) SELECT id FROM sub`, n.ID, n.DeletedAt); err != nil {
+			return nil, err
+		}
+		if len(folderIDs) == 0 {
+			return nil, nil
+		}
+		// An annotation still uses its screenshot (see Trash). None should be here.
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE files
+			   SET folder_id = file_ensure_system_folder(project_id, 'annotations', 'Annotation screenshots'),
+			       deleted_at = NULL, deleted_by = NULL, updated_at = NOW()
+			 WHERE source = 'annotation' AND folder_id = ANY($1::uuid[])`, uuidStrings(folderIDs)); err != nil {
 			return nil, err
 		}
 		if err := tx.SelectContext(ctx, &files,
@@ -738,30 +912,46 @@ func (r *FileRepository) FileNodeArea(ctx context.Context, id uuid.UUID) (area s
 	return row.Area, row.Doc, nil
 }
 
-// fileFoldersUpCTE defines up, the folder that holds project file $2 and every
-// folder above it, with the task each one belongs to.
+// fileFoldersUpCTE defines up: folder $2, or the folder that holds file $2, and
+// every folder above it, with the task each one belongs to.
 const fileFoldersUpCTE = `
 		WITH RECURSIVE up AS (
-			SELECT d.parent_id, d.task_id FROM files f JOIN file_folders d ON d.id = f.folder_id WHERE f.id = $2
-			UNION ALL
-			SELECT d.parent_id, d.task_id FROM file_folders d JOIN up ON d.id = up.parent_id
+			SELECT d.id, d.parent_id, d.project_id, d.system_key, d.task_id FROM file_folders d
+			 WHERE d.id = COALESCE((SELECT f.folder_id FROM files f WHERE f.id = $2), $2)
+			UNION
+			SELECT d.id, d.parent_id, d.project_id, d.system_key, d.task_id FROM file_folders d JOIN up ON d.id = up.parent_id
 		)`
 
-// AttachedTask returns the live task whose folder holds the file. It is not
-// limited to the tasks the caller may see: it says where an event belongs, not
-// what to show.
-func (r *FileRepository) AttachedTask(ctx context.Context, projectID, fileID uuid.UUID) (*uuid.UUID, error) {
-	var id uuid.UUID
-	err := r.db.GetContext(ctx, &id, fileFoldersUpCTE+`
-		SELECT t.id FROM up JOIN tasks t ON t.id = up.task_id
-		 WHERE t.project_id = $1 AND t.deleted_at IS NULL LIMIT 1`, projectID, fileID)
+// TaskFolder returns the task folder the item is, or lies in. It is not limited
+// to the tasks the caller may see: it says where an item belongs, not what to
+// show. It reads the tables rather than file_items so a pending upload (not yet
+// in the view) is found too.
+func (r *FileRepository) TaskFolder(ctx context.Context, projectID, nodeID uuid.UUID) (*filedom.TaskFolder, error) {
+	return taskFolder(ctx, r.db, &projectID, nodeID)
+}
+
+// taskFolder is TaskFolder, also inside a transaction. The general scope (nil)
+// has no tasks.
+func taskFolder(ctx context.Context, q sqlx.QueryerContext, projectID *uuid.UUID, nodeID uuid.UUID) (*filedom.TaskFolder, error) {
+	if projectID == nil {
+		return nil, nil
+	}
+	var f struct {
+		ID   uuid.UUID     `db:"id"`
+		Task uuid.NullUUID `db:"task_id"`
+		Live bool          `db:"live"`
+	}
+	err := sqlx.GetContext(ctx, q, &f, fileFoldersUpCTE+`
+		SELECT up.id, up.task_id, t.id IS NOT NULL AS live
+		  FROM up LEFT JOIN tasks t ON t.id = up.task_id AND t.deleted_at IS NULL
+		 WHERE up.project_id = $1 AND up.system_key = 'task' LIMIT 1`, *projectID, nodeID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("file repo: attached task: %w", err)
+		return nil, fmt.Errorf("file repo: task folder: %w", err)
 	}
-	return &id, nil
+	return &filedom.TaskFolder{ID: f.ID, TaskID: f.Task.UUID, Live: f.Live}, nil
 }
 
 // fileRelationsTaskQuery builds the scoped SQL query for the task a project

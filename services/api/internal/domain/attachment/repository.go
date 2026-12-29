@@ -31,6 +31,9 @@ type TaskAttachmentRepository interface {
 	// FindTaskAttachment returns ErrAttachmentNotFound for an attachment of
 	// another task.
 	FindTaskAttachment(ctx context.Context, taskID, id uuid.UUID) (*TaskAttachment, error)
+	// TaskHasFolder reports whether the folder is the task's folder or lies in it,
+	// and is not in the trash.
+	TaskHasFolder(ctx context.Context, taskID, folderID uuid.UUID) (bool, error)
 	// MoveFileToTaskFolder attaches an existing file to the task by moving it into
 	// the task's folder. Returns ErrFileNotFound for an unknown file or task.
 	MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error

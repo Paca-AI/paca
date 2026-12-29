@@ -56,10 +56,11 @@ type Service interface {
 	// Update renames and/or moves a node, validating both before writing either.
 	Update(ctx context.Context, scope Scope, actor, id uuid.UUID, name *string, move bool, parentID *uuid.UUID) (*Node, error)
 
-	// Trash moves an item to the trash. Files that a task, document or
-	// annotation uses (Node.DeletedForGood) are deleted for good instead, and
-	// leave their owner. The default folders cannot be deleted.
-	Trash(ctx context.Context, scope Scope, actor, id uuid.UUID) error
+	// Trash moves an item to the trash. Files that a document or annotation
+	// uses (Node.DeletedForGood) are deleted for good instead, and leave their
+	// owner. The default folders cannot be deleted, and a folder inside a
+	// task's folder that still has files only with force (ErrFolderNotEmpty).
+	Trash(ctx context.Context, scope Scope, actor, id uuid.UUID, force bool) error
 	Restore(ctx context.Context, scope Scope, actor, id uuid.UUID) (*Node, error)
 	// DeletePermanently removes a trashed node and its bytes for good.
 	DeletePermanently(ctx context.Context, scope Scope, id uuid.UUID) error

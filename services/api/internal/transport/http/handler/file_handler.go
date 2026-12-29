@@ -262,13 +262,14 @@ func (h *FileHandler) Update(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, dto.FileNodeFromEntity(n))
 }
 
-// Trash handles DELETE .../files/nodes/{nodeId}.
+// Trash handles DELETE .../files/nodes/{nodeId}. With ?force=true a folder of a
+// task goes even when it still has files.
 func (h *FileHandler) Trash(w http.ResponseWriter, r *http.Request) {
 	fr, ok := fileCtx(w, r, true)
 	if !ok {
 		return
 	}
-	if err := h.svc.Trash(r.Context(), fr.scope, fr.actor, fr.node); err != nil {
+	if err := h.svc.Trash(r.Context(), fr.scope, fr.actor, fr.node, r.URL.Query().Get("force") == "true"); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}

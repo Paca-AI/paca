@@ -242,7 +242,7 @@ const (
 	CodeFileNodeNotFound Code = "FILE_NODE_NOT_FOUND"
 	// CodeFileNameInvalid indicates an empty, too long or malformed file or folder name.
 	CodeFileNameInvalid Code = "FILE_NAME_INVALID"
-	// CodeFileNodeLocked indicates the item is managed by Paca (Task attachments) and cannot be changed.
+	// CodeFileNodeLocked indicates the item is managed by Paca (a default folder) and cannot be changed.
 	CodeFileNodeLocked Code = "FILE_NODE_LOCKED"
 	// CodeFileNotFolder indicates a folder was required.
 	CodeFileNotFolder Code = "FILE_NOT_FOLDER"
@@ -254,6 +254,8 @@ const (
 	CodeFileNodeTrashed Code = "FILE_NODE_TRASHED"
 	// CodeFileNodeNotTrashed indicates the item is not in the trash.
 	CodeFileNodeNotTrashed Code = "FILE_NODE_NOT_TRASHED"
+	// CodeFileFolderNotEmpty indicates a folder of a task still has files and was not deleted with force.
+	CodeFileFolderNotEmpty Code = "FILE_FOLDER_NOT_EMPTY"
 	// CodeFileUploadIncomplete indicates the file's upload never finished.
 	CodeFileUploadIncomplete Code = "FILE_UPLOAD_INCOMPLETE"
 	// CodeFileTooLarge indicates the file exceeds the maximum upload size.

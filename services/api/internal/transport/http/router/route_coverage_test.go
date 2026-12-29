@@ -18,6 +18,7 @@ import (
 	"github.com/Paca-AI/api/internal/config"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	filedom "github.com/Paca-AI/api/internal/domain/file"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
@@ -64,6 +65,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Conversations:       noConversations{},
 		ChatSessions:        noChatSessions{},
 		FileAreas:           noFileAreas{},
+		FileTasks:           noFileAreas{},
 		DocTrees:            noDocTrees{},
 		TaskNumbers:         noTaskNumbers{},
 		SessionEnvironments: noEnvironment{},
@@ -489,6 +491,11 @@ func (noFileAreas) FileNodeArea(context.Context, uuid.UUID) (string, bool, error
 	return "", false, nil
 }
 
+// TaskFolder places every node outside the tasks' folders.
+func (noFileAreas) TaskFolder(context.Context, uuid.UUID, uuid.UUID) (*filedom.TaskFolder, error) {
+	return nil, nil
+}
+
 // noDocTrees holds no documentation folder or document.
 type noDocTrees struct{}
 
@@ -506,7 +513,7 @@ func isAttrsGate(resource string) bool {
 	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems || resource == resTaskLinkTarget ||
 		resource == resTaskBulkChange || resource == resTaskBulkItems ||
 		resource == resViewAttrs || resource == resViewReorderItems || resource == resDocView ||
-		resource == resFileDocsArea || resource == resDocTree || resource == resConfigBundleExport
+		resource == resFileDocsArea || resource == resFileTask || resource == resFileIntoTask || resource == resDocTree || resource == resConfigBundleExport
 }
 
 func isAssignGate(resource string) bool {
@@ -1310,6 +1317,42 @@ func TestRouteCoverage_FileDocsGates(t *testing.T) {
 		if !seen[k] {
 			t.Errorf("%q is not a registered route", k)
 		}
+	}
+}
+
+// Changing what is in a task's folder changes the task's attachments, so every
+// project file route that writes also asks for the task.
+var fileTaskGates = []string{
+	"POST /api/v1/projects/{projectId}/files/folders",
+	"PATCH /api/v1/projects/{projectId}/files/nodes/{nodeId}",
+	"DELETE /api/v1/projects/{projectId}/files/nodes/{nodeId}",
+	"POST /api/v1/projects/{projectId}/files/nodes/{nodeId}/restore",
+	"DELETE /api/v1/projects/{projectId}/files/nodes/{nodeId}/permanent",
+	"POST /api/v1/projects/{projectId}/files/uploads/initiate",
+	"POST /api/v1/projects/{projectId}/files/uploads/complete",
+}
+
+func TestRouteCoverage_FileTaskGates(t *testing.T) {
+	var got, into []string
+	for _, rt := range walkGates(t, coverageDeps(newTestIAM(&iamUserStore{}))) {
+		for _, g := range rt.gates {
+			switch g.resource {
+			case resFileTask:
+				got = append(got, rt.key())
+			case resFileIntoTask:
+				into = append(into, rt.key())
+			}
+		}
+	}
+	want := slices.Clone(fileTaskGates)
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("routes with the task gate = %v, want %v", got, want)
+	}
+	// Only an update brings a file onto a task that was elsewhere before.
+	if want := []string{"PATCH /api/v1/projects/{projectId}/files/nodes/{nodeId}"}; !slices.Equal(into, want) {
+		t.Errorf("routes that ask for files:read into a task = %v, want %v", into, want)
 	}
 }
 

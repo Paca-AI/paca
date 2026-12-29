@@ -149,6 +149,10 @@ func (r *fakeAttachmentRepo) MoveFileToTaskFolder(context.Context, uuid.UUID, uu
 	return errors.New("an upload to a task must not be moved: it is already in the folder")
 }
 
+func (r *fakeAttachmentRepo) TaskHasFolder(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
 func (r *fakeAttachmentRepo) DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error {
 	if _, err := r.FindTaskAttachment(ctx, taskID, id); err != nil {
 		return err

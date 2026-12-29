@@ -44,7 +44,7 @@ func (h *AttachmentHandler) InitiateUpload(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	var req dto.InitiateUploadRequest
+	var req dto.InitiateAttachmentUploadRequest
 	if !middleware.BindJSON(w, r, &req) {
 		return
 	}
@@ -68,6 +68,7 @@ func (h *AttachmentHandler) InitiateUpload(w http.ResponseWriter, r *http.Reques
 		ContentType: req.ContentType,
 		FileSize:    req.FileSize,
 		UploadedBy:  uploaderID,
+		FolderID:    req.FolderID,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)

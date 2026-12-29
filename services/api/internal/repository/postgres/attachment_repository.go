@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -50,6 +51,8 @@ type taskAttachmentWithFileRow struct {
 	FileUploadedBy      *string   `db:"file_uploaded_by"`
 	FileCreatedAt       time.Time `db:"file_created_at"`
 	FileUpdatedAt       time.Time `db:"file_updated_at"`
+	FileFolderID        *string   `db:"file_folder_id"`
+	FolderPath          []byte    `db:"folder_path"`
 }
 
 // --- Repository ------------------------------------------------------------
@@ -77,6 +80,10 @@ func (r *AttachmentRepository) CreateFile(ctx context.Context, f *attachmentdom.
 		f.FileSize, string(f.UploadStatus), f.MultipartUploadID,
 		uuidPtrToStringPtr(f.UploadedBy), uuidPtrToStringPtr(f.ProjectID), uuidPtrToStringPtr(f.FolderID), f.CreatedAt, f.UpdatedAt,
 	)
+	// The trigger on files puts an upload for a task in the task's own folder.
+	if err == nil && f.FolderID != nil {
+		_, err = r.db.ExecContext(ctx, `UPDATE files SET folder_id = $2 WHERE id = $1 AND source = 'task_attachment'`, f.ID, *f.FolderID)
+	}
 	if err != nil {
 		return fmt.Errorf("attachment repo: create file: %w", err)
 	}
@@ -97,9 +104,10 @@ func (r *AttachmentRepository) FindFileByID(ctx context.Context, id uuid.UUID) (
 }
 
 // UpdateFileStatus updates the upload_status and multipart_upload_id of a file.
+// An upload whose folder was trashed meanwhile is not found.
 func (r *AttachmentRepository) UpdateFileStatus(ctx context.Context, id uuid.UUID, status attachmentdom.UploadStatus, multipartUploadID *string) error {
 	result, err := r.db.ExecContext(ctx, `
-		UPDATE files SET upload_status = $1, multipart_upload_id = $2, updated_at = $3 WHERE id = $4`,
+		UPDATE files SET upload_status = $1, multipart_upload_id = $2, updated_at = $3 WHERE id = $4 AND deleted_at IS NULL`,
 		string(status), multipartUploadID, time.Now(), id.String(),
 	)
 	if err != nil {
@@ -123,15 +131,16 @@ func (r *AttachmentRepository) DeleteFile(ctx context.Context, id uuid.UUID) err
 
 // --- Task attachments ------------------------------------------------------
 
-// taskFilesCTE defines task_files, the ids of the files attached to task $1:
-// everything in the task's folder and its subfolders. The deleted_at conditions
+// taskFilesCTE defines dirs, the folder of task $1 and its subfolders with the
+// path to each, and task_files, the ids of the files in them: the task's
+// attachments. The deleted_at conditions
 // and ANY (ARRAY(...)) let Postgres use the partial indexes on parent_id and
 // folder_id; an IN over the CTE reads all of files.
 const taskFilesCTE = `
 	WITH RECURSIVE dirs AS (
-		SELECT id FROM file_folders WHERE task_id = $1
+		SELECT id, '[]'::jsonb AS path FROM file_folders WHERE task_id = $1
 		UNION ALL
-		SELECT c.id FROM file_folders c JOIN dirs ON c.parent_id = dirs.id WHERE c.deleted_at IS NULL
+		SELECT c.id, dirs.path || jsonb_build_object('id', c.id, 'name', c.name) FROM file_folders c JOIN dirs ON c.parent_id = dirs.id WHERE c.deleted_at IS NULL
 	), task_files AS (
 		SELECT id FROM files WHERE folder_id = ANY (ARRAY(SELECT id FROM dirs)) AND deleted_at IS NULL
 	)`
@@ -153,7 +162,8 @@ const taskAttachmentSelectSQL = taskFilesCTE + `
 		f.file_name AS file_file_name, f.content_type AS file_content_type,
 		f.file_size AS file_file_size, f.upload_status AS file_upload_status,
 		f.multipart_upload_id AS file_multipart_upload_id, f.uploaded_by AS file_uploaded_by,
-		f.created_at AS file_created_at, f.updated_at AS file_updated_at` + taskAttachmentFromSQL
+		f.created_at AS file_created_at, f.updated_at AS file_updated_at,
+		f.folder_id AS file_folder_id, (SELECT path FROM dirs WHERE dirs.id = f.folder_id) AS folder_path` + taskAttachmentFromSQL
 
 // ListTaskAttachments returns one page of the task's attachments, with the
 // associated file metadata eagerly loaded, ordered by (created_at, id)
@@ -202,6 +212,16 @@ func (r *AttachmentRepository) FindTaskAttachment(ctx context.Context, taskID, i
 		return nil, fmt.Errorf("attachment repo: find task attachment: %w", err)
 	}
 	return taskAttachmentWithFileRowToEntity(&row), nil
+}
+
+// TaskHasFolder reports whether the folder is the task's folder or lies in it,
+// and is not in the trash.
+func (r *AttachmentRepository) TaskHasFolder(ctx context.Context, taskID, folderID uuid.UUID) (bool, error) {
+	var ok bool
+	if err := r.db.GetContext(ctx, &ok, taskFilesCTE+` SELECT EXISTS (SELECT 1 FROM dirs WHERE id = $2)`, taskID, folderID); err != nil {
+		return false, fmt.Errorf("attachment repo: task has folder: %w", err)
+	}
+	return ok, nil
 }
 
 // MoveFileToTaskFolder attaches an existing file to the task by moving it into
@@ -280,10 +300,13 @@ func taskAttachmentWithFileRowToEntity(row *taskAttachmentWithFileRow) *attachme
 		UploadStatus:      attachmentdom.UploadStatus(row.FileUploadStatus),
 		MultipartUploadID: row.FileMultipartUpload,
 		UploadedBy:        stringPtrToUUIDPtr(row.FileUploadedBy),
+		FolderID:          stringPtrToUUIDPtr(row.FileFolderID),
 		CreatedAt:         row.FileCreatedAt,
 		UpdatedAt:         row.FileUpdatedAt,
 	}
 	a.File = f
+	// Built by the query itself (taskFilesCTE).
+	_ = json.Unmarshal(row.FolderPath, &a.FolderPath)
 	return a
 }
 

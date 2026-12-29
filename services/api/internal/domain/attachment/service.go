@@ -86,6 +86,8 @@ type InitiateUploadInput struct {
 	ContentType string
 	FileSize    int64
 	UploadedBy  uuid.UUID // user performing the upload
+	// FolderID is a folder inside the task's folder; nil means the task's folder.
+	FolderID *uuid.UUID
 }
 
 // CompletedPart mirrors storage.CompletedPart for multipart completion.
