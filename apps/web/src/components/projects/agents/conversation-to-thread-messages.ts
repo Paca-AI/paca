@@ -167,9 +167,10 @@ interface InProgressMessage {
 	// How many tool-call parts have already been started under each raw
 	// tool_call_id in this message — see nextToolCallId's own doc comment.
 	toolCallStarts: Map<string, number>;
-	// The newest unfinished tool call under each raw tool_call_id, as its events
-	// describe it: what a permission request that names only the id is about.
-	announcedCalls: Map<string, Record<string, unknown>>;
+	// The unfinished tool calls under each raw tool_call_id, oldest first, as
+	// their events describe them: a permission request that names only the id is
+	// about the newest. Updates go to the oldest, as in openToolCalls.
+	announcedCalls: Map<string, Record<string, unknown>[]>;
 }
 
 function startAssistantMessage(id: string, createdAt: Date): InProgressMessage {
@@ -484,7 +485,10 @@ export function eventsToThreadMessages(
 			const queue = current.openToolCalls.get(toolCallId);
 			if (queue) queue.push(part);
 			else current.openToolCalls.set(toolCallId, [part]);
-			current.announcedCalls.set(toolCallId, p);
+			current.announcedCalls.set(toolCallId, [
+				...(current.announcedCalls.get(toolCallId) ?? []),
+				withoutNulls(p),
+			]);
 			continue;
 		}
 
@@ -492,17 +496,18 @@ export function eventsToThreadMessages(
 			const toolCallId =
 				typeof p.toolCallId === "string" ? p.toolCallId : undefined;
 			const status = typeof p.status === "string" ? p.status : null;
-			if (toolCallId && current) {
-				const announced = current.announcedCalls.get(toolCallId);
-				if (status === "completed" || status === "failed")
-					current.announcedCalls.delete(toolCallId);
-				else if (announced)
-					current.announcedCalls.set(toolCallId, {
-						...announced,
-						...withoutNulls(p),
-					});
-			}
 			const resultText = extractToolCallUpdateText(p.content);
+			if (toolCallId && current) {
+				const [oldest, ...newer] = current.announcedCalls.get(toolCallId) ?? [];
+				const ended =
+					status === "completed" ||
+					status === "failed" ||
+					(!!resultText && status !== "pending");
+				current.announcedCalls.set(
+					toolCallId,
+					ended ? newer : [{ ...oldest, ...withoutNulls(p) }, ...newer],
+				);
+			}
 			// agent-runner appends {type:"diff",...} content blocks for
 			// completed edit-type tool calls itself — see
 			// services/agent-runner/internal/executor/diff.go — since Goose's
@@ -563,7 +568,7 @@ export function eventsToThreadMessages(
 			const part = permissionPart(
 				p,
 				typeof callId === "string"
-					? current.announcedCalls.get(callId)
+					? current.announcedCalls.get(callId)?.at(-1)
 					: undefined,
 			);
 			if (part && !permissions.has(part.requestId)) {

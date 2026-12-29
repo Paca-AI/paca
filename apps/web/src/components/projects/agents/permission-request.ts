@@ -66,10 +66,11 @@ function otherInput(input: unknown, command: string, diffs: ToolDiffBlock[]) {
  * some agents use an id again for another call.
  */
 function askedCall(request: Fields, announced: Fields | undefined): Fields {
-	if (!announced || request.rawInput !== undefined) return request;
+	if (!announced || formatRawInput(request.rawInput) !== null) return request;
 	return {
 		...announced,
 		...request,
+		rawInput: announced.rawInput,
 		title: request.title || announced.title,
 		content: union(announced.content, request.content),
 		locations: union(announced.locations, request.locations),
@@ -121,10 +122,16 @@ export function permissionPart(
 		command,
 		input: formatRawInput(otherInput(call.rawInput, command, diffs)) ?? "",
 		rest: rest.length > 0 ? JSON.stringify(rest, null, 2) : "",
-		paths: asList(call.locations).flatMap((l) => {
-			const path = isFields(l) ? asString(l.path) : "";
-			return path && !diffs.some((d) => d.path === path) ? [path] : [];
-		}),
+		paths: [
+			...new Set(
+				asList(call.locations).flatMap((l) => {
+					const path = isFields(l) ? asString(l.path) : "";
+					if (!path || diffs.some((d) => d.path === path)) return [];
+					const { line } = l as Fields;
+					return typeof line === "number" ? `${path}:${line}` : path;
+				}),
+			),
+		],
 		...(diffs.length > 0 ? { artifact: { diffs } } : {}),
 		options: permissionOptions(payload.options),
 	};

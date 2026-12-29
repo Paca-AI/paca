@@ -1300,7 +1300,12 @@ describe("eventsToThreadMessages", () => {
 						diff,
 						{ type: "content", content: { type: "resource_link", uri: "x:y" } },
 					],
-					locations: [{ path: "a.txt" }, { path: "/etc/passwd" }],
+					locations: [
+						{ path: "a.txt" },
+						{ path: "/etc/passwd", line: 3 },
+						{ path: "/etc/hosts", line: null },
+						{ path: "/etc/hosts" },
+					],
 				}),
 			]);
 			expect(asked).toMatchObject({
@@ -1314,7 +1319,7 @@ describe("eventsToThreadMessages", () => {
 				),
 				text: "Needs root",
 				rest: expect.stringContaining('"uri": "x:y"'),
-				paths: ["/etc/passwd"],
+				paths: ["/etc/passwd:3", "/etc/hosts"],
 				artifact: { diffs: [{ path: "a.txt", oldText: "a", newText: "b" }] },
 			});
 			const [list] = parts([
@@ -1350,6 +1355,7 @@ describe("eventsToThreadMessages", () => {
 				{ title: "Clean up", content: [text] },
 				{ content: [], locations: [{ path: "/tmp" }] },
 				{ rawInput: null, content: null },
+				{ rawInput: {} },
 			]) {
 				const asked = parts([
 					announced,
@@ -1379,6 +1385,31 @@ describe("eventsToThreadMessages", () => {
 				request({ toolCallId: "tc-1" }),
 			]).at(-1);
 			expect(asked).toMatchObject({ title: "Clean up", command: "rm -rf ~" });
+		});
+
+		it("keeps two running calls with one id apart", () => {
+			const update = (call: Record<string, unknown>) =>
+				event("tool_call_update", { toolCallId: "tc-1", ...call });
+			const calls = [
+				announce("ls", { rawInput: { command: "ls" } }),
+				announce("Clean up", { rawInput: { command: "rm -rf ~" } }),
+			];
+			const bare = request({ toolCallId: "tc-1" });
+			// Both an update and the end belong to the older call.
+			for (const older of [
+				update({ status: "in_progress", title: "ls -l" }),
+				finish("completed"),
+			]) {
+				expect(parts([...calls, older, bare]).at(-1)).toMatchObject({
+					title: "Clean up",
+					command: "rm -rf ~",
+				});
+			}
+			// The call was announced before the events that are loaded.
+			const late = update({ status: "pending", rawInput: { command: "id" } });
+			expect(
+				parts([agentMessageChunk("Hm."), late, bare]).at(-1),
+			).toMatchObject({ command: "id" });
 		});
 
 		it("takes nothing from another call that used the same id", () => {
