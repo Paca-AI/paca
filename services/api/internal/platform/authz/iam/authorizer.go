@@ -125,6 +125,29 @@ func (a *Authorizer) Authorize(ctx context.Context, p Principal, action, resourc
 	return a.evaluate(ctx, grants, p, action, resource, o.attrs)
 }
 
+// AuthorizeThrough is Authorize for a request that also reaches another
+// resource: a role that allows resource still does not if one of its Deny
+// statements covers through. No Allow on through is needed.
+func (a *Authorizer) AuthorizeThrough(ctx context.Context, p Principal, action, resource, through string) (Result, error) {
+	if !p.valid() {
+		return Result{}, nil
+	}
+	grants, err := a.store.ListGrants(ctx, p)
+	if err != nil {
+		return Result{}, fmt.Errorf("iam: list grants: %w", err)
+	}
+	req, found, err := a.request(ctx, grants, p, action, resource, nil)
+	if err != nil || !found {
+		return Result{}, err
+	}
+	other, found, err := a.request(ctx, grants, p, action, through, nil)
+	if err != nil || !found {
+		return Result{}, err
+	}
+	req.Through = &Through{Resource: through, Attrs: other.Attrs}
+	return Evaluate(grants, req), nil
+}
+
 // Query is one action-on-resource question for AuthorizeMany.
 type Query struct {
 	Action, Resource string
@@ -240,9 +263,19 @@ func (a *Authorizer) loader(kind string) (AttributeLoader, bool) {
 	return l, ok
 }
 
-// evaluate runs Evaluate over already-fetched grants, loading exactly the
-// referenced attributes of the resource's kind that are not overridden.
+// evaluate runs Evaluate over already-fetched grants.
 func (a *Authorizer) evaluate(ctx context.Context, grants []Grant, p Principal, action, resource string, over map[string][]string) (Result, error) {
+	req, found, err := a.request(ctx, grants, p, action, resource, over)
+	if err != nil || !found {
+		return Result{}, err // a resource not found is a deny, not an error
+	}
+	return Evaluate(grants, req), nil
+}
+
+// request builds the question about resource, loading exactly the referenced
+// attributes of its kind that are not overridden. found is false when the
+// loader reports ErrResourceNotInProject.
+func (a *Authorizer) request(ctx context.Context, grants []Grant, p Principal, action, resource string, over map[string][]string) (req Request, found bool, err error) {
 	kind, id, projectID := ParseResource(resource)
 	attrs := map[string][]string{
 		"principal.id":   {p.ID},
@@ -267,14 +300,14 @@ func (a *Authorizer) evaluate(ctx context.Context, grants []Grant, p Principal, 
 		if len(need) > 0 {
 			l, ok := a.loader(kind)
 			if !ok {
-				return Result{}, fmt.Errorf("iam: no attribute loader registered for kind %q", kind)
+				return Request{}, false, fmt.Errorf("iam: no attribute loader registered for kind %q", kind)
 			}
 			loaded, err := l.Load(ctx, id, projectID, need)
 			if errors.Is(err, ErrResourceNotInProject) {
-				return Result{}, nil // deny, not an error
+				return Request{}, false, nil
 			}
 			if err != nil {
-				return Result{}, fmt.Errorf("iam: load %s attributes: %w", kind, err)
+				return Request{}, false, fmt.Errorf("iam: load %s attributes: %w", kind, err)
 			}
 			for _, k := range need {
 				if v, ok := loaded[k]; ok {
@@ -290,7 +323,7 @@ func (a *Authorizer) evaluate(ctx context.Context, grants []Grant, p Principal, 
 			attrs[k] = v
 		}
 	}
-	return Evaluate(grants, Request{Action: action, Resource: resource, Attrs: attrs}), nil
+	return Request{Action: action, Resource: resource, Attrs: attrs}, true, nil
 }
 
 // ListScope compiles the principal's grants into a predicate over the
@@ -307,6 +340,19 @@ func (a *Authorizer) ListScope(ctx context.Context, p Principal, action, project
 		return nil, fmt.Errorf("iam: list grants: %w", err)
 	}
 	return CompileScope(grants, p, action, projectID, kind, a.schema), nil
+}
+
+// ListScopeThrough is ListScope for resources that each reach one of another
+// kind, as AuthorizeThrough judges them (see CompileScopeThrough).
+func (a *Authorizer) ListScopeThrough(ctx context.Context, p Principal, action, projectID, kind, through string, keys map[string]string) (*Node, error) {
+	if !p.valid() {
+		return False(), nil
+	}
+	grants, err := a.store.ListGrants(ctx, p)
+	if err != nil {
+		return nil, fmt.Errorf("iam: list grants: %w", err)
+	}
+	return CompileScopeThrough(grants, p, action, projectID, kind, through, keys, a.schema), nil
 }
 
 // ListPlatformScope is ListScope for the platform resources "<kind>/<id>",

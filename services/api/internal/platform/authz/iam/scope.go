@@ -174,18 +174,34 @@ func (n *Node) Eval(attrs map[string][]string) bool {
 // package does not implement never grants and, as a Deny, always applies.
 // schema classifies the keys; one it does not know is treated as absent.
 func CompileScope(grants []Grant, p Principal, action, projectID, kind string, schema *AttributeSchema) *Node {
-	return compileScope(grants, p, action, projectID, []string{"project", projectID, kind}, kind, schema)
+	return compileScope(grants, p, action, projectID, []string{"project", projectID, kind}, kind, nil, schema)
+}
+
+// CompileScopeThrough is CompileScope for resources of kind that each reach a
+// resource of the through kind (a conversation its agent): a role's Deny on the
+// reached resource also bars the role, as Request.Through does in Evaluate.
+// keys names, for each attribute of the through kind (and its resource.id), the
+// key of the listed row that holds it; one it lacks is left as it is, for the
+// repository to refuse.
+func CompileScopeThrough(grants []Grant, p Principal, action, projectID, kind, through string, keys map[string]string, schema *AttributeSchema) *Node {
+	return compileScope(grants, p, action, projectID, []string{"project", projectID, kind}, kind,
+		&throughKind{kind: through, keys: keys}, schema)
+}
+
+type throughKind struct {
+	kind string
+	keys map[string]string
 }
 
 // CompilePlatformScope is CompileScope for the platform resources
 // "<kind>/<id>", such as "initiative/<id>". A project role never reaches them.
 func CompilePlatformScope(grants []Grant, p Principal, action, kind string, schema *AttributeSchema) *Node {
-	return compileScope(grants, p, action, "", []string{kind}, kind, schema)
+	return compileScope(grants, p, action, "", []string{kind}, kind, nil, schema)
 }
 
 // compileScope compiles the grants that apply in projectID ("" for platform
 // resources) over the resources named parent/<id>.
-func compileScope(grants []Grant, p Principal, action, projectID string, parent []string, kind string, schema *AttributeSchema) *Node {
+func compileScope(grants []Grant, p Principal, action, projectID string, parent []string, kind string, through *throughKind, schema *AttributeSchema) *Node {
 	principalAttrs := map[string][]string{
 		"principal.id":   {p.ID},
 		"principal.type": {p.Type},
@@ -221,9 +237,52 @@ func compileScope(grants []Grant, p Principal, action, projectID string, parent 
 				allows = append(allows, node)
 			}
 		}
+		if through != nil {
+			denies = append(denies, throughDenies(g.Policy, action, projectID, kind, *through, principalAttrs, schema)...)
+		}
 		roles = append(roles, And(Or(allows...), Not(Or(denies...))))
 	}
 	return Or(roles...)
+}
+
+// throughDenies compiles the Deny statements of policy that cover the reached
+// resource, as deniesThrough picks them, over the listed rows' keys.
+func throughDenies(policy *Policy, action, projectID, kind string, through throughKind, principalAttrs map[string][]string, schema *AttributeSchema) []*Node {
+	var denies []*Node
+	for _, st := range policy.Statements {
+		if st.Effect != EffectDeny || conditionsUse(st.Conditions, kind+".") || !anyMatch(st.Actions, action, MatchAction) {
+			continue
+		}
+		ids := statementIDs(st.Resources, []string{"project", projectID, through.kind})
+		if ids.Kind == NodeFalse {
+			continue
+		}
+		cond, known := compileConditions(st.Conditions, principalAttrs, through.kind, schema)
+		if !known {
+			cond = True()
+		}
+		denies = append(denies, rekey(And(ids, cond), through.keys))
+	}
+	return denies
+}
+
+// rekey returns n with the attribute keys renamed by keys.
+func rekey(n *Node, keys map[string]string) *Node {
+	if n.Kind != NodeCond {
+		if len(n.Kids) == 0 {
+			return n
+		}
+		kids := make([]*Node, len(n.Kids))
+		for i, k := range n.Kids {
+			kids[i] = rekey(k, keys)
+		}
+		return &Node{Kind: n.Kind, Kids: kids}
+	}
+	out := *n
+	if to, ok := keys[n.Key]; ok {
+		out.Key = to
+	}
+	return &out
 }
 
 // statementIDs returns the predicate over resource.id that the statement's
