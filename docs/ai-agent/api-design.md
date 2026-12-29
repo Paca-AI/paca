@@ -97,7 +97,7 @@ None of the `llm_*` fields apply to `acp` agents, nor do `system_prompt`, `git_c
 
 ### `GET /api/v1/projects/:projectId/agents/:agentId`
 
-Get a single agent, including its MCP servers and skills.
+Get a single agent, including its MCP servers, skills, and hooks.
 
 **Response:**
 ```json
@@ -124,6 +124,20 @@ Get a single agent, including its MCP servers and skills.
       "skill_source": "inline",
       "triggers": ["implement", "fix", "refactor"],
       "is_enabled": true
+    }
+  ],
+  "hooks": [
+    {
+      "id": "uuid",
+      "agent_id": "uuid",
+      "event": "tool.call.before",
+      "matcher": "developer__shell",
+      "command": "exit 0",
+      "timeout_seconds": 10,
+      "blocking": true,
+      "on_error": "open",
+      "enabled": true,
+      "position": 0
     }
   ]
 }
@@ -278,6 +292,50 @@ Update or enable/disable a skill.
 ### `DELETE /api/v1/projects/:projectId/agents/:agentId/skills/:skillId`
 
 Remove a skill.
+
+---
+
+## Agent Hooks
+
+Lifecycle shell commands attached to an `llm` agent. Each enabled hook whose `event` matches runs inside the agent's sandbox with a JSON payload on stdin; `tool.call.before` hooks run at the ACP permission seam and can block the tool call. Hooks are not supported for `acp` or `provider_cli` agents. The same routes exist under `/api/v1/admin/agents/:agentId/hooks` for global agents.
+
+`event` is one of `session.start`, `turn.start`, `tool.call.before`, `tool.call.after`, or `turn.end`. `timeout_seconds` defaults to `10` and must be between `1` and `60`. `on_error` is `open` (default) or `closed`. `blocking` must be `true` for `tool.call.before` and `false` for every other event; on create it defaults from `event`, and on `PATCH` changing `event` recomputes it unless `blocking` is sent explicitly. `enabled` defaults to `true` and `position` defaults to `0`.
+
+### `GET /api/v1/projects/:projectId/agents/:agentId/hooks`
+
+List hooks attached to an agent, ordered by `(position, id)`. **Response:** `{"items": [...]}`.
+
+---
+
+### `POST /api/v1/projects/:projectId/agents/:agentId/hooks`
+
+Add a hook to an agent.
+
+**Request body:**
+```json
+{
+  "event": "tool.call.before",
+  "matcher": "developer__shell",
+  "command": "exit 0",
+  "timeout_seconds": 10,
+  "blocking": true,
+  "on_error": "open",
+  "enabled": true,
+  "position": 0
+}
+```
+
+---
+
+### `PATCH /api/v1/projects/:projectId/agents/:agentId/hooks/:hookId`
+
+Update or enable/disable a hook. Omitted fields keep their current values.
+
+---
+
+### `DELETE /api/v1/projects/:projectId/agents/:agentId/hooks/:hookId`
+
+Remove a hook.
 
 ---
 

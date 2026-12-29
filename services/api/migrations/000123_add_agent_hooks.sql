@@ -1,4 +1,4 @@
--- 000122_add_agent_hooks.sql
+-- 000123_add_agent_hooks.sql
 -- Durable lifecycle hook configuration for llm agents. Hooks are shell
 -- commands run by agent-runner against structured JSON stdin; see
 -- services/agent-runner/internal/hooks for the runtime contract.

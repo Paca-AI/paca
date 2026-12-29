@@ -14,7 +14,7 @@ For the full workspace-wide schema (users, projects, tasks, etc.), see [`docs/ar
 | `000020_drop_agent_clone_pr_permissions.sql` | Drops `agents.can_clone_repos`/`can_create_prs` — cloning and PR creation became runtime capabilities available to every agent, not a per-agent toggle. |
 | `000022_add_acp_agents.sql` | Adds ACP (Agent Client Protocol) agents: `agent_type` ('llm' \| 'acp'), `acp_provider`, `acp_command`, `acp_bridge_token_hash`. An ACP agent delegates to a coding CLI the user runs locally, connected over an authenticated bridge daemon, instead of running an LLM loop in Paca's own infrastructure. |
 | `000031_add_global_agents.sql` | Adds **global agents** — see below. |
-| `000122_add_agent_hooks.sql` | Adds `agent_hooks`: per-agent lifecycle shell commands run by agent-runner with JSON stdin; agent-scoped first (project-level inheritance is a follow-up). |
+| `000123_add_agent_hooks.sql` | Adds `agent_hooks`: per-agent lifecycle shell commands run by agent-runner with JSON stdin; agent-scoped first (project-level inheritance is a follow-up). |
 
 ---
 
@@ -164,7 +164,7 @@ Table agent_skills {
 }
 ```
 
-### `agent_hooks` (000122)
+### `agent_hooks` (000123)
 
 Lifecycle shell commands attached to an agent. Agent-runner reads enabled rows on every turn and runs matching `tool.call.before` hooks at the permission seam. Agent-scoped first; project-level inheritance is a follow-up.
 
