@@ -23,10 +23,12 @@ type fakeRepo struct {
 	touched   int
 	starred   map[uuid.UUID]bool
 	purgeObjs []filedom.StorageObject
+	tasks     map[uuid.UUID]uuid.UUID // file -> the task it is attached to
+	tasksErr  error
 }
 
 func newFakeRepo(nodes ...*filedom.Node) *fakeRepo {
-	r := &fakeRepo{nodes: map[uuid.UUID]*filedom.Node{}, moved: map[uuid.UUID]*uuid.UUID{}, starred: map[uuid.UUID]bool{}}
+	r := &fakeRepo{nodes: map[uuid.UUID]*filedom.Node{}, moved: map[uuid.UUID]*uuid.UUID{}, starred: map[uuid.UUID]bool{}, tasks: map[uuid.UUID]uuid.UUID{}}
 	for _, n := range nodes {
 		r.nodes[n.ID] = n
 	}
@@ -75,6 +77,7 @@ func (r *fakeRepo) Trash(_ context.Context, n *filedom.Node, _ uuid.UUID, _ time
 func (r *fakeRepo) Restore(context.Context, *filedom.Node) error { return nil }
 func (r *fakeRepo) PurgeSubtree(_ context.Context, n *filedom.Node) ([]filedom.StorageObject, error) {
 	r.purged = append(r.purged, n.ID)
+	delete(r.tasks, n.ID)
 	return r.purgeObjs, nil
 }
 func (r *fakeRepo) PurgeTrashedBefore(context.Context, time.Time, int) ([]filedom.StorageObject, error) {
@@ -86,6 +89,15 @@ func (r *fakeRepo) SetStarred(_ context.Context, _, item uuid.UUID, on bool) err
 }
 func (r *fakeRepo) Relations(context.Context, uuid.UUID, uuid.UUID) (*filedom.Relations, error) {
 	return &filedom.Relations{}, nil
+}
+func (r *fakeRepo) AttachedTask(_ context.Context, _, file uuid.UUID) (*uuid.UUID, error) {
+	if r.tasksErr != nil {
+		return nil, r.tasksErr
+	}
+	if task, ok := r.tasks[file]; ok {
+		return &task, nil
+	}
+	return nil, nil
 }
 func (r *fakeRepo) Touch(context.Context, uuid.UUID, uuid.UUID) error { r.touched++; return nil }
 

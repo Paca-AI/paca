@@ -435,6 +435,20 @@ Feature: Task detail
       And the user opens the task detail for "E2E_ATTACH_TASK"
       Then the attachments section should list "plan.txt"
 
+    Scenario: Deleting a task file in the Files area is listed in the activity log
+      Given the task "E2E_ATTACH_TASK" has an attachment named "report.txt"
+      And the user has opened the task detail for "E2E_ATTACH_TASK" with "All activity" shown
+      When "report.txt" is deleted from the project's Files
+      Then the activity log should show "removed attachment: report.txt"
+      And the attachments section should no longer list "report.txt"
+
+    Scenario: Restoring a deleted attachment from the Files trash is listed in the activity log
+      Given the attachment "plan.txt" was deleted from the task "E2E_ATTACH_TASK"
+      And the user has opened the task detail for "E2E_ATTACH_TASK" with "All activity" shown
+      When "plan.txt" is restored from the project's Files trash
+      Then the activity log should show a second "added attachment: plan.txt"
+      And the attachments section should list "plan.txt"
+
     Scenario: A task keeps one attachments folder when the project's task ID prefix changes
       Given the task "E2E_ATTACH_TASK" has an attachment named "before.txt"
       And the project's task ID prefix is changed

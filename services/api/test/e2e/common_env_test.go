@@ -312,7 +312,7 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 			t.Fatalf("ensure bucket: %v", err)
 		}
 		attachmentService = attachmentsvc.New(attachmentRepo, attachmentsvc.NewTaskOwnerChecker(taskRepo), attachmentsvc.NewDocOwnerChecker(docRepo), storageClient, attachBucket)
-		fileHandler = handler.NewFileHandler(filesvc.New(fileRepo, attachmentRepo, storageClient, attachBucket), projectService, authorizer).WithListScoper(authorizer)
+		fileHandler = handler.NewFileHandler(filesvc.New(fileRepo, attachmentRepo, storageClient, attachBucket).WithTaskActivity(activityService), projectService, authorizer).WithListScoper(authorizer)
 	}
 
 	cookieCfg := handler.CookieConfig{

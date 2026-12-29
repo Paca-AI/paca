@@ -389,6 +389,7 @@ func (h *AnnotationHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		StatusID:    req.StatusID,
 		AssigneeIDs: req.AssigneeIDs,
 		ReporterID:  reporterID,
+		ActorID:     callerID(r),
 	})
 	if err != nil {
 		presenter.Error(w, r, err)

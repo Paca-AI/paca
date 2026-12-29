@@ -105,7 +105,10 @@ type CreateTaskFromAnnotationInput struct {
 	TaskTypeID  *uuid.UUID
 	StatusID    *uuid.UUID
 	AssigneeIDs []uuid.UUID
-	ReporterID  uuid.UUID
+	// ReporterID is the caller's project member id, which tasks.reporter_id
+	// references; ActorID is their account id, which the activity log resolves.
+	ReporterID uuid.UUID
+	ActorID    uuid.UUID
 }
 
 // InitiateScreenshotUploadInput carries the client-supplied file metadata

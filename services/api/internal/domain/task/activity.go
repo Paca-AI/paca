@@ -160,6 +160,12 @@ type ActivityService interface {
 	DeleteComment(ctx context.Context, id uuid.UUID, projectID uuid.UUID, taskID uuid.UUID, actorID uuid.UUID) error
 }
 
+// AttachmentContent is the content of an attachment entry.
+func AttachmentContent(fileName string, fileSize int64) json.RawMessage {
+	content, _ := json.Marshal(map[string]any{"file_name": fileName, "file_size": fileSize})
+	return content
+}
+
 // ActivityRecorder is the minimal interface used to persist system-generated
 // activity entries.  It is embedded in ActivityService so a single concrete
 // implementation satisfies both.

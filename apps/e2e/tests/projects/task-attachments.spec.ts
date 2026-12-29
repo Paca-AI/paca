@@ -532,6 +532,44 @@ test.describe('Task detail – Attachments section – activity log and live ref
     await expect(page.getByText(`removed attachment: ${fileName}`)).toBeVisible({ timeout: 15_000 });
   });
 
+  test('Deleting a task file in the Files area is listed in the activity log', async ({ page, request }) => {
+    await authRequest(request);
+    // An attachment is a file, so it has the same id in the project's Files.
+    const { id } = await uploadAttachmentViaAPI(request, projectId, taskId, 'report.txt');
+    await signIn(page);
+    await openTaskDetail(page, projectId, taskId);
+    await page.getByRole('button', { name: 'All activity', exact: true }).click();
+    await expect(page.getByText('added attachment: report.txt')).toBeVisible({ timeout: 15_000 });
+
+    await authRequest(request);
+    const resp = await request.delete(`${BASE_URL}/api/v1/projects/${projectId}/files/nodes/${id}`);
+    expect(resp.status()).toBe(204);
+
+    await expect(page.getByText('removed attachment: report.txt')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Preview report.txt' })).toBeHidden();
+  });
+
+  test('Restoring a deleted attachment from the Files trash is listed in the activity log', async ({ page, request }) => {
+    await authRequest(request);
+    const { id } = await uploadAttachmentViaAPI(request, projectId, taskId, 'plan.txt');
+    const removed = await request.delete(
+      `${BASE_URL}/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${id}`,
+    );
+    expect(removed.status()).toBe(204);
+    await signIn(page);
+    await openTaskDetail(page, projectId, taskId);
+    await page.getByRole('button', { name: 'All activity', exact: true }).click();
+    await expect(page.getByText('removed attachment: plan.txt')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('added attachment: plan.txt')).toHaveCount(1);
+
+    await authRequest(request);
+    const restored = await request.post(`${BASE_URL}/api/v1/projects/${projectId}/files/nodes/${id}/restore`);
+    expect(restored.status()).toBe(200);
+
+    await expect(page.getByText('added attachment: plan.txt')).toHaveCount(2, { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Preview plan.txt' })).toBeVisible();
+  });
+
   test('A file attached elsewhere appears on the open task without a reload', async ({ page, request }) => {
     await signIn(page);
     await openTaskDetail(page, projectId, taskId);
