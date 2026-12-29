@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"path"
 	"sort"
@@ -19,6 +20,7 @@ import (
 	"github.com/Paca-AI/agent-runner/internal/agent"
 	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
 	"github.com/Paca-AI/agent-runner/internal/executor/providercli"
+	"github.com/Paca-AI/agent-runner/internal/hooks"
 	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
 	"github.com/Paca-AI/agent-runner/internal/secret"
@@ -270,6 +272,14 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 	case resume != nil:
 		handle, client, sessionID = resume.Handle, resume.Client, resume.SessionID
 		message = trigger.Message
+		// A chat sandbox is long-lived: hooks may have been added or removed
+		// since it was cold-started. Refresh the gate on every resumed turn
+		// so the current hook list is what governs permission requests.
+		containerID := ""
+		if handle != nil {
+			containerID = handle.ContainerID
+		}
+		e.configurePermissionGate(client, cfg, trigger, containerID, false)
 	case trigger.EnvironmentID != nil:
 		// A static environment's conversations never populate ChatSandboxes
 		// in the first place (see handler.Handler.keepSandboxAlive's own
@@ -431,6 +441,7 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 	}
 
 	client := acp.NewClient(handle.BaseURL, handle.SecretKey, nil)
+	e.configurePermissionGate(client, cfg, trigger, handle.ContainerID, false)
 	if err := client.Initialize(turnCtx); err != nil {
 		return handle, nil, "", fmt.Errorf("executor: acp initialize: %w", err)
 	}
@@ -448,6 +459,89 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 	}
 
 	return handle, client, sessionID, nil
+}
+
+// configurePermissionGate installs tool.call.before hooks on client for llm
+// agents. provider_cli runs Goose with GOOSE_MODE=auto and is intentionally
+// excluded until it gets its own blocking design.
+func (e *Executor) configurePermissionGate(
+	client *acp.Client,
+	cfg agent.Config,
+	trigger agent.Trigger,
+	containerID string,
+	environment bool,
+) {
+	// Always replace any previous gate: a resumed sandbox must not keep
+	// enforcing a hook list that the agent has since removed.
+	client.SetPermissionGate(acp.PermissionGate{})
+	if cfg.AgentType != agent.AgentTypeLLM || len(cfg.Hooks) == 0 {
+		return
+	}
+	var backend hooks.SandboxExecutor
+	if environment {
+		environmentBackend, ok := e.sandboxMgr.(environmentInputExecutor)
+		if !ok {
+			return
+		}
+		backend = environmentSandboxAdapter{
+			executor:   environmentBackend,
+			backendRef: containerID,
+		}
+	} else {
+		sandboxBackend, ok := e.sandboxMgr.(hooks.SandboxExecutor)
+		if !ok {
+			return
+		}
+		backend = sandboxBackend
+	}
+	workdir := sandboxWorkdir
+	if trigger.Workdir != nil && *trigger.Workdir != "" {
+		workdir = *trigger.Workdir
+	}
+	projectID := ""
+	if trigger.ProjectID != uuid.Nil {
+		projectID = trigger.ProjectID.String()
+	}
+	client.SetPermissionGate(acp.PermissionGate{
+		Executor: hooks.NewExecutor(hooks.SandboxRunner{
+			Backend:     backend,
+			ContainerID: containerID,
+		}),
+		Hooks:          cfg.Hooks,
+		AgentID:        cfg.ID.String(),
+		ProjectID:      projectID,
+		ConversationID: trigger.ConversationID.String(),
+		Workdir:        workdir,
+	})
+}
+
+type environmentInputExecutor interface {
+	ExecEnvironmentWithInput(
+		ctx context.Context,
+		backendRef string,
+		workdir string,
+		cmd []string,
+		stdin io.Reader,
+		stdout io.Writer,
+		stderr io.Writer,
+	) (int, error)
+}
+
+type environmentSandboxAdapter struct {
+	executor   environmentInputExecutor
+	backendRef string
+}
+
+func (a environmentSandboxAdapter) ExecWithInput(
+	ctx context.Context,
+	_ string,
+	workdir string,
+	cmd []string,
+	stdin io.Reader,
+	stdout io.Writer,
+	stderr io.Writer,
+) (int, error) {
+	return a.executor.ExecEnvironmentWithInput(ctx, a.backendRef, workdir, cmd, stdin, stdout, stderr)
 }
 
 // addMCPEnv folds the stdio MCP servers' env into the container env.
@@ -504,8 +598,19 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 			containerEnv["OPENAI_HOST"] = cfg.LLMBaseURL
 		}
 	}
+	// Goose's default GOOSE_MODE=auto never emits session/request_permission,
+	// so tool.call.before hooks could never run. llm sandboxes always run in
+	// approve mode: the ACP client auto-approves when no hook matches, and
+	// hooks added while a long-lived chat sandbox is already running still
+	// take effect on the next turn.
+	containerEnv["GOOSE_MODE"] = "approve"
 
 	for _, ev := range cfg.EnvVars {
+		if ev.Key == "GOOSE_MODE" {
+			slog.Warn("executor: ignoring GOOSE_MODE environment variable; llm agents require approve mode for tool permission requests",
+				"variable", ev.Key)
+			continue
+		}
 		if shadowsBaseURL(cfg, ev.Key) {
 			slog.Warn("executor: ignoring environment variable that competes with the agent's base URL",
 				"variable", ev.Key)
@@ -911,6 +1016,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	}
 
 	client := acp.NewClient(handle.BaseURL, secretKey, nil)
+	e.configurePermissionGate(client, cfg, trigger, handle.BackendRef, true)
 	if err := client.Initialize(turnCtx); err != nil {
 		return nil, "", "", fmt.Errorf("executor: acp initialize (environment %s): %w", environmentID, err)
 	}

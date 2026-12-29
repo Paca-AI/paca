@@ -9,6 +9,12 @@ import (
 	"github.com/moby/moby/client"
 )
 
+// ExecEnvironmentWithInput runs a command inside a static environment's
+// container with stdin, separate output streams, and a working directory.
+func (m *Manager) ExecEnvironmentWithInput(ctx context.Context, backendRef, workdir string, cmd []string, stdin io.Reader, stdout, stderr io.Writer) (exitCode int, err error) {
+	return m.ExecWithInput(ctx, backendRef, workdir, cmd, stdin, stdout, stderr)
+}
+
 // ExecWithInput runs a command with stdin, separate output streams, and a
 // working directory inside a conversation sandbox.
 func (m *Manager) ExecWithInput(ctx context.Context, containerID, workdir string, cmd []string, stdin io.Reader, stdout, stderr io.Writer) (exitCode int, err error) {

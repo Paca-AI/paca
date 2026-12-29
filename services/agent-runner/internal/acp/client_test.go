@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,15 +15,6 @@ import (
 )
 
 const testSecret = "spike-secret-test"
-
-func decodeBody(t *testing.T, r *http.Request) rpcRequest {
-	t.Helper()
-	var req rpcRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		t.Fatalf("decoding request body: %v", err)
-	}
-	return req
-}
 
 // acpMockServer is a minimal server-side mock of the new async ACP HTTP
 // transport every test in this file drives Client against: POST /acp
@@ -51,6 +43,9 @@ type acpMockServer struct {
 	// enqueueConn/enqueueSession. hdrSessionID is the request's
 	// Acp-Session-Id header, if any.
 	onPost func(s *acpMockServer, req rpcRequest, hdrSessionID string)
+	// onRawPost receives every non-initialize POST body as sent, including
+	// client responses to server-initiated requests.
+	onRawPost func(raw []byte, hdrSessionID string)
 }
 
 func newACPMockServer(t *testing.T) *acpMockServer {
@@ -95,7 +90,26 @@ func (s *acpMockServer) handlePost(w http.ResponseWriter, r *http.Request) {
 	if got := r.Header.Get("X-Secret-Key"); got != testSecret {
 		s.t.Errorf("POST X-Secret-Key = %q, want %q", got, testSecret)
 	}
-	req := decodeBody(s.t, r)
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		s.t.Fatalf("reading request body: %v", err)
+	}
+	var envelope struct {
+		JSONRPC string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id"`
+		Method  string          `json:"method"`
+		Params  json.RawMessage `json:"params"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		s.t.Fatalf("decoding request body: %v", err)
+	}
+	req := rpcRequest{JSONRPC: envelope.JSONRPC, Method: envelope.Method}
+	if len(envelope.ID) > 0 {
+		_ = json.Unmarshal(envelope.ID, &req.ID)
+	}
+	if len(envelope.Params) > 0 {
+		_ = json.Unmarshal(envelope.Params, &req.Params)
+	}
 	if req.Method == "initialize" {
 		if got := r.Header.Get("Acp-Connection-Id"); got != "" {
 			s.t.Errorf("initialize must not send Acp-Connection-Id — it's the response that establishes one")
@@ -110,8 +124,12 @@ func (s *acpMockServer) handlePost(w http.ResponseWriter, r *http.Request) {
 	if got := r.Header.Get("Acp-Connection-Id"); got != s.connID {
 		s.t.Errorf("POST %s Acp-Connection-Id = %q, want %q", req.Method, got, s.connID)
 	}
+	hdrSessionID := r.Header.Get("Acp-Session-Id")
 	if s.onPost != nil {
-		s.onPost(s, req, r.Header.Get("Acp-Session-Id"))
+		s.onPost(s, req, hdrSessionID)
+	}
+	if s.onRawPost != nil {
+		s.onRawPost(raw, hdrSessionID)
 	}
 	w.WriteHeader(http.StatusAccepted)
 }
