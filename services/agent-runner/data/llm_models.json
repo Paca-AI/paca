@@ -627,6 +627,15 @@
     ],
     "base_url": "https://ai-gateway.vercel.sh/v1"
   },
+  "voight": {
+    "models": [
+      "qwen/qwen3.8-27b",
+      "qwen/qwen4-35b-a3b",
+      "z-ai/glm-5.3-flash",
+      "z-ai/glm-5.4"
+    ],
+    "base_url": "https://gateway.voight.xyz"
+  },
   "xai": {
     "models": [
       "grok-2",
