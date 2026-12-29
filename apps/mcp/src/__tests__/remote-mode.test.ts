@@ -430,13 +430,24 @@ describe("createServer in remote mode", () => {
 			});
 		});
 
+		it("forces the delete of a task's folder that still has files only when told to", async () => {
+			const client = await connect(true);
+			fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+			const result = await client.callTool({
+				name: "trash_file",
+				arguments: { projectId, fileId: nodeId, force: true },
+			});
+			expect(result.isError).toBeFalsy();
+			expect(lastRequest().url).toBe(`${base}/nodes/${nodeId}?force=true`);
+		});
+
 		it("warns that trash_file can delete permanently and points documents to move_doc", async () => {
 			const client = await connect(true);
 			const { tools } = await client.listTools();
 			const trash = tools.find((t) => t.name === "trash_file");
 			expect(trash?.annotations?.destructiveHint).toBe(true);
 			expect(trash?.description).toMatch(/permanently/);
-			expect(trash?.description).toMatch(/task_attachment/);
+			expect(trash?.description).not.toMatch(/task_attachment/);
 			expect(trash?.description).toMatch(/list_files/);
 			expect(trash?.description).not.toMatch(/Reversible with/);
 			const update = tools.find((t) => t.name === "update_file");

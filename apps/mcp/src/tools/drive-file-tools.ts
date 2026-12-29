@@ -18,6 +18,10 @@ const FileNodeSchema = z.object({
 	fileId: z.string().uuid(),
 });
 
+const TrashFileSchema = FileNodeSchema.extend({
+	force: z.boolean().optional(),
+});
+
 const projectIdProperty = {
 	type: "string",
 	format: "uuid",
@@ -180,11 +184,19 @@ export function getDriveFileTools(): Tool[] {
 		{
 			name: "trash_file",
 			description:
-				"Delete a project Files item (file or folder). Folders and ordinary files go to the trash and can be restored with restore_file. Files used by a task, a document or an annotation (source task_attachment, doc or annotation in list_files) are deleted permanently and cannot be restored. Check the item's source with list_files first.",
+				"Delete a project Files item (file or folder). Folders and ordinary files go to the trash and can be restored with restore_file. Files used by a document or an annotation (source doc or annotation in list_files) are deleted permanently and cannot be restored. Check the item's source with list_files first. The items in a task's folder (Task attachments/<KEY-n>) are the task's attachments: a file deleted there leaves the task, and a folder that still has files is refused unless force is true.",
 			annotations: { readOnlyHint: false, destructiveHint: true },
 			inputSchema: {
 				type: "object",
-				properties: { projectId: projectIdProperty, fileId: nodeIdProperty },
+				properties: {
+					projectId: projectIdProperty,
+					fileId: nodeIdProperty,
+					force: {
+						type: "boolean",
+						description:
+							"Delete a folder in a task's folder together with the files in it.",
+					},
+				},
 				required: ["projectId", "fileId"],
 			},
 		},
@@ -345,8 +357,8 @@ export async function handleDriveFileTool(
 			return { content: [{ type: "text", text: JSON.stringify(updated) }] };
 		}
 		case "trash_file": {
-			const { projectId, fileId } = FileNodeSchema.parse(args);
-			await client.trashProjectFile(projectId, fileId);
+			const { projectId, fileId, force } = TrashFileSchema.parse(args);
+			await client.trashProjectFile(projectId, fileId, force);
 			return {
 				content: [
 					{
@@ -354,7 +366,7 @@ export async function handleDriveFileTool(
 						text: JSON.stringify({
 							deleted: true,
 							id: fileId,
-							note: "Moved to the trash, or deleted permanently if the file is used by a task, document or annotation. Use list_trashed_files to check.",
+							note: "Moved to the trash, or deleted permanently if the file is used by a document or annotation. Use list_trashed_files to check.",
 						}),
 					},
 				],

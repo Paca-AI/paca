@@ -396,10 +396,13 @@ export class PacaAPIViewsClient {
 		);
 	}
 
-	async trashProjectFile(projectId: string, fileId: string): Promise<void> {
-		await this.delete(
-			apiPath`/api/v1/projects/${projectId}/files/nodes/${fileId}`,
-		);
+	async trashProjectFile(
+		projectId: string,
+		fileId: string,
+		force = false,
+	): Promise<void> {
+		const path = apiPath`/api/v1/projects/${projectId}/files/nodes/${fileId}`;
+		await this.delete(force ? `${path}?force=true` : path);
 	}
 
 	async restoreProjectFile(

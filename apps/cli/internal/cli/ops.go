@@ -283,7 +283,7 @@ var ops = []op{
 	{cmd: "file relations", route: "GET /projects/{project}/files/nodes/{node}/relations", short: "Where a file is used"},
 	{cmd: "file mkdir", route: "POST /projects/{project}/files/folders", short: "Create a folder", flags: "name!,parent=parent_id"},
 	{cmd: "file edit", route: "PATCH /projects/{project}/files/nodes/{node}", short: "Rename or move (--move with --parent)", flags: "name,move:b,parent=parent_id"},
-	{cmd: "file trash", route: "DELETE /projects/{project}/files/nodes/{node}", short: "Move a file to the trash"},
+	{cmd: "file trash", route: "DELETE /projects/{project}/files/nodes/{node}", short: "Move a file to the trash (--force for a task's folder that still has files)", flags: "?force:b"},
 	{cmd: "file trashed", route: "GET /projects/{project}/files/trash", short: "Files in the trash", flags: offsetFlags, cols: fileCols},
 	{cmd: "file restore", route: "POST /projects/{project}/files/nodes/{node}/restore", short: "Restore from the trash"},
 	{cmd: "file purge", route: "DELETE /projects/{project}/files/nodes/{node}/permanent", short: "Delete for good"},
