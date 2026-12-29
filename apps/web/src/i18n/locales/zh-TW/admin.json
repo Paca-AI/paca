@@ -284,6 +284,10 @@
 				"label": "建立專案",
 				"description": "建立新專案"
 			},
+			"projectsImport": {
+				"label": "匯入專案",
+				"description": "從 Jira 等其他工具建立專案"
+			},
 			"projectsWrite": {
 				"label": "寫入專案",
 				"description": "更新專案詳細資料"

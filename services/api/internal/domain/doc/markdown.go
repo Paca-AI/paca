@@ -38,10 +38,10 @@ func SafeFileSegment(name string) string {
 // MarkdownFileName is the name a document downloads as: its title and ".md".
 func MarkdownFileName(title string) string { return SafeFileSegment(title) + ".md" }
 
-// bodyMarkdown converts a document body with BlockNote's own Markdown algorithm
+// BodyMarkdown converts a document body with BlockNote's own Markdown algorithm
 // (github.com/Paca-AI/go-blocknote2md). A body that isn't a block array renders
 // as empty, so one odd document never fails an export.
-func bodyMarkdown(content []byte, origin string) string {
+func BodyMarkdown(content []byte, origin string) string {
 	var blocks []any
 	if err := json.Unmarshal(content, &blocks); err != nil {
 		return ""
@@ -118,8 +118,8 @@ func RenderMarkdown(title string, content []byte, origin string) string {
 		"props":   map[string]any{"level": 1},
 		"content": []any{map[string]any{"type": "text", "text": title, "styles": map[string]any{}}},
 	}})
-	out := bodyMarkdown(heading, origin)
-	if md := bodyMarkdown(content, origin); md != "" {
+	out := BodyMarkdown(heading, origin)
+	if md := BodyMarkdown(content, origin); md != "" {
 		out += "\n" + md
 	}
 	return out

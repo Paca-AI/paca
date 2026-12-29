@@ -78,6 +78,17 @@ export const agentApiErrorCodes = {
 	ProjectExportInProgress: "PROJECT_EXPORT_IN_PROGRESS",
 	ProjectExportNotReady: "PROJECT_EXPORT_NOT_READY",
 	ProjectExportExpired: "PROJECT_EXPORT_EXPIRED",
+	// Project import errors — see import-api.ts and the Jira import wizard.
+	ProjectImportNotFound: "PROJECT_IMPORT_NOT_FOUND",
+	ProjectImportNotRetryable: "PROJECT_IMPORT_NOT_RETRYABLE",
+	// Sent when the server has no ENCRYPTION_KEY to keep credentials with.
+	ProjectImportUnavailable: "PROJECT_IMPORT_UNAVAILABLE",
+	// Errors from the source tool: the site, the credentials, the project, or
+	// the tool being unreachable.
+	ImportSourceInvalid: "IMPORT_SOURCE_INVALID",
+	ImportSourceUnauthorized: "IMPORT_SOURCE_UNAUTHORIZED",
+	ImportSourceNotFound: "IMPORT_SOURCE_NOT_FOUND",
+	ImportSourceUnavailable: "IMPORT_SOURCE_UNAVAILABLE",
 
 	// Sent from start/stop/restart when the environment is already
 	// mid-transition — see environment-detail.tsx's header actions and

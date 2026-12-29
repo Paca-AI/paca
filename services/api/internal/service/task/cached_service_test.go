@@ -462,6 +462,34 @@ func TestCachedTask_ReorderTaskStatuses_InvalidatesList(t *testing.T) {
 	}
 }
 
+func TestCachedTask_ForgetSchema(t *testing.T) {
+	ctx := context.Background()
+	projectID, other := uuid.New(), uuid.New()
+	stub := &stubTaskSvc{}
+	svc := tasksvc.NewCachedService(stub, newCacheStore(t), 5*time.Minute, discardLogger())
+	read := func() {
+		t.Helper()
+		for _, id := range []uuid.UUID{projectID, other} {
+			if _, err := svc.ListTaskTypes(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.ListTaskStatuses(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.ListCustomFieldDefinitions(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	read()
+	svc.ForgetSchema(ctx, projectID)
+	read()
+	// Two first reads, and one more for the project that was forgotten.
+	if stub.listTypesCalls != 3 || stub.listStatusCalls != 3 || stub.listFieldsCalls != 3 {
+		t.Errorf("calls = %d types, %d statuses, %d fields, want 3 each", stub.listTypesCalls, stub.listStatusCalls, stub.listFieldsCalls)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // ListCustomFieldDefinitions
 // ---------------------------------------------------------------------------

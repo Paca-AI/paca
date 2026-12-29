@@ -1,0 +1,35 @@
+{"type":"doc","version":1,"content":[
+ {"type":"extension","attrs":{"extensionType":"com.atlassian.confluence.macro.core","extensionKey":"toc","parameters":{"macroMetadata":{"title":"Table of Contents"}}}},
+ {"type":"heading","attrs":{"level":1},"marks":[{"type":"alignment","attrs":{"align":"center"}}],"content":[{"type":"text","text":"Release runbook"}]},
+ {"type":"paragraph","content":[{"type":"text","text":"Owner: "},{"type":"mention","attrs":{"id":"acc-1","text":"@Ana Pop"}},{"type":"text","text":" and "},{"type":"mention","attrs":{"id":"acc-2","text":"@Dan"}},{"type":"text","text":", due "},{"type":"date","attrs":{"timestamp":"1767225600000"}},{"type":"text","text":" "},{"type":"status","attrs":{"text":"IN REVIEW","color":"yellow","localId":"s"}},{"type":"text","text":" "},{"type":"emoji","attrs":{"shortName":":rocket:","text":"🚀"}}]},
+ {"type":"panel","attrs":{"panelType":"warning"},"content":[
+  {"type":"paragraph","content":[{"type":"text","text":"Freeze the "},{"type":"text","text":"main","marks":[{"type":"code"}]},{"type":"text","text":" branch first."}]},
+  {"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Announce it"}]}]}]}]},
+ {"type":"orderedList","attrs":{"order":3},"content":[
+  {"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Build"}]},{"type":"codeBlock","attrs":{"language":"Bash"},"content":[{"type":"text","text":"make build\nmake test"}]}]},
+  {"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"Deploy"}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"staging"}]}]}]}]}]},
+ {"type":"taskList","attrs":{"localId":"t"},"content":[
+  {"type":"taskItem","attrs":{"localId":"1","state":"DONE"},"content":[{"type":"text","text":"Changelog"}]},
+  {"type":"taskList","attrs":{"localId":"u"},"content":[{"type":"taskItem","attrs":{"localId":"2","state":"TODO"},"content":[{"type":"text","text":"Screenshots"}]}]}]},
+ {"type":"decisionList","attrs":{"localId":"d"},"content":[{"type":"decisionItem","attrs":{"localId":"1","state":"DECIDED"},"content":[{"type":"text","text":"Ship on Monday"}]}]},
+ {"type":"table","attrs":{"layout":"default"},"content":[
+  {"type":"tableRow","content":[
+   {"type":"tableHeader","attrs":{"colwidth":[120]},"content":[{"type":"paragraph","content":[{"type":"text","text":"Step"}]}]},
+   {"type":"tableHeader","attrs":{"colspan":2,"colwidth":[200,90],"background":"#deebff"},"content":[{"type":"paragraph","content":[{"type":"text","text":"Details"}]}]}]},
+  {"type":"tableRow","content":[
+   {"type":"tableCell","attrs":{"rowspan":2},"content":[{"type":"paragraph","content":[{"type":"text","text":"1"}]}]},
+   {"type":"tableCell","attrs":{},"content":[{"type":"paragraph","content":[{"type":"text","text":"Check:"}]},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"logs","marks":[{"type":"strong"}]}]}]}]}]},
+   {"type":"tableCell","attrs":{},"content":[{"type":"mediaSingle","attrs":{"layout":"center"},"content":[{"type":"media","attrs":{"type":"file","id":"m-1","collection":"c","alt":"graph.png"}}]}]}]},
+  {"type":"tableRow","content":[{"type":"tableCell","attrs":{},"content":[{"type":"paragraph"}]}]}]},
+ {"type":"mediaSingle","attrs":{"layout":"center","width":400,"widthType":"pixel"},"content":[
+  {"type":"media","attrs":{"type":"file","id":"m-1","collection":"c","alt":"graph.png"}},
+  {"type":"caption","content":[{"type":"text","text":"Error rate"}]}]},
+ {"type":"mediaGroup","content":[{"type":"media","attrs":{"type":"file","id":"m-2","collection":"c","alt":"spec.pdf"}},{"type":"media","attrs":{"type":"file","id":"m-3","collection":"c","alt":"lost.zip"}}]},
+ {"type":"expand","attrs":{"title":"Rollback"},"content":[{"type":"paragraph","content":[{"type":"text","text":"See "},{"type":"inlineCard","attrs":{"url":"https://acme.atlassian.net/browse/OPS-7"}},{"type":"text","text":" or "},{"type":"text","text":"the old guide","marks":[{"type":"link","attrs":{"href":"/wiki/spaces/OPS/pages/2"}},{"type":"strong"}]},{"type":"hardBreak"},{"type":"text","text":"then retry."}]}]},
+ {"type":"layoutSection","content":[
+  {"type":"layoutColumn","attrs":{"width":50},"content":[{"type":"paragraph","content":[{"type":"text","text":"Left"}]}]},
+  {"type":"layoutColumn","attrs":{"width":50},"content":[{"type":"paragraph","content":[{"type":"text","text":"Right"}]}]}]},
+ {"type":"rule"},
+ {"type":"extension","attrs":{"extensionType":"com.atlassian.confluence.macro.core","extensionKey":"children","parameters":{"macroMetadata":{"title":"Child pages"}}}},
+ {"type":"blockquote","content":[{"type":"paragraph","content":[{"type":"text","text":"Done is better than perfect.","marks":[{"type":"em"},{"type":"textColor","attrs":{"color":"#6554c0"}}]}]}]}
+]}

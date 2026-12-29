@@ -45,6 +45,9 @@ var noCommand = map[string]string{
 	"* /admin/agents/{}/mcp-agent-key":          "agent keys are web-only; use paca agent login",
 	"* /projects/{}/agents/{}/acp-bridge-token": "agent keys are web-only; use paca agent login",
 	"* /projects/{}/agents/{}/mcp-agent-key":    "agent keys are web-only; use paca agent login",
+	// An import takes a Jira API token and a choice of who each person is.
+	"* /imports/jira*":         "imports are set up in the web app's wizard",
+	"* /projects/{}/imports/*": "imports are watched and retried on their page in the web app",
 	// An agent could use the sign-in of the computer it runs on to answer itself.
 	"POST /agents/conversations/{}/permission-requests/{}/answer":      "answering an agent's permission request is web-only",
 	"POST /projects/{}/conversations/{}/permission-requests/{}/answer": "answering an agent's permission request is web-only",

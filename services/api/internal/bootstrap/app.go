@@ -41,6 +41,7 @@ import (
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
 	filesvc "github.com/Paca-AI/api/internal/service/file"
 	gitsvc "github.com/Paca-AI/api/internal/service/git"
+	importsvc "github.com/Paca-AI/api/internal/service/importer"
 	initiativesvc "github.com/Paca-AI/api/internal/service/initiative"
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
@@ -81,6 +82,7 @@ type App struct {
 	pluginEventConsumer    *worker.PluginEventConsumer
 	environmentConsumer    *worker.EnvironmentCommandConsumer
 	projectExportConsumer  *worker.ProjectExportConsumer
+	projectImportConsumer  *worker.ProjectImportConsumer
 	automationConsumer     *worker.AutomationConsumer
 	taskAutofillConsumer   *worker.TaskAutofillConsumer
 	taskAutoAssignConsumer *worker.TaskAutoAssignConsumer
@@ -393,6 +395,14 @@ func New(cfg *config.Config) (*App, error) {
 	// runs them and uploads the file to the same object store attachments use.
 	projectExportService := exportsvc.New(pgRepo.NewProjectExportRepository(db), projectRepo, projectRepo, taskRepo, sprintRepo, docRepo, pgRepo.NewActivityRepository(db), storageClient, cfg.Storage.Bucket, publisher, log).WithPublicURL(cfg.Server.PublicURL)
 	projectExportConsumer := worker.NewProjectExportConsumer(redisClient, projectExportService, log)
+	// projectImportService reads a project from another tool (Jira Cloud)
+	// into a new project: the handler creates the project and queues the
+	// import, projectImportConsumer runs it a batch at a time. The source
+	// credentials are kept with the encryptor; without one, imports are
+	// refused.
+	projectImportService := importsvc.New(pgRepo.NewProjectImportRepository(db), projectService, projectService, projectRepo,
+		userRepo, taskRepo, encryptor, publisher, log).WithFiles(storageClient, cfg.Storage.Bucket).WithSchemaCache(taskService)
+	projectImportConsumer := worker.NewProjectImportConsumer(redisClient, projectImportService, log)
 	// annotationService backs the Paca browser extension's on-page comments
 	// (apps/extension) — attachmentRepo satisfies TaskFolderMover
 	// directly (its own MoveFileToTaskFolder), and taskService/
@@ -745,6 +755,7 @@ func New(cfg *config.Config) (*App, error) {
 		Roles:               roleRepo,
 		ProjectActivity:     handler.NewProjectActivityHandler(activityLog, attachmentService).WithListScoper(authorizer),
 		ProjectExport:       handler.NewProjectExportHandler(projectExportService),
+		ProjectImport:       handler.NewProjectImportHandler(projectImportService),
 		Project: handler.NewProjectHandler(
 			projectService,
 			authorizer,
@@ -860,7 +871,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, commentConsumer: commentConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, automationRunPurger: automationRunPurger, oauthCleaner: oauthCleaner, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, deliveryDispatcher: deliveryDispatcher, pushDispatcher: pushDispatcher, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, projectImportConsumer: projectImportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, commentConsumer: commentConsumer, dueDateScheduler: dueDateScheduler, fileTrashPurger: fileTrashPurger, automationRunPurger: automationRunPurger, oauthCleaner: oauthCleaner, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -905,6 +916,7 @@ func (a *App) Run() error {
 	a.pluginEventConsumer.Start(context.Background())
 	a.environmentConsumer.Start(context.Background())
 	a.projectExportConsumer.Start(context.Background())
+	a.projectImportConsumer.Start(context.Background())
 	a.automationConsumer.Start(context.Background())
 	a.taskAutofillConsumer.Start(context.Background())
 	a.taskAutoAssignConsumer.Start(context.Background())
@@ -945,6 +957,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.pluginEventConsumer.Stop()
 	a.environmentConsumer.Stop()
 	a.projectExportConsumer.Stop()
+	a.projectImportConsumer.Stop()
 	a.automationConsumer.Stop()
 	a.taskAutofillConsumer.Stop()
 	a.taskAutoAssignConsumer.Stop()
