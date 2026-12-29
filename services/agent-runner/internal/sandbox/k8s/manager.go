@@ -493,6 +493,12 @@ func (m *Manager) deleteJob(ctx context.Context, name string) error {
 // Kubernetes has no built-in equivalent of for a Deployment's Pods) —
 // this function itself has no opinion on which label a caller selects by.
 func (m *Manager) waitForPodIP(ctx context.Context, selector string) (podName, podIP string, err error) {
+	return m.waitForPodIPWhen(ctx, selector, func(context.Context) bool { return true })
+}
+
+// waitForPodIPWhen is waitForPodIP, but ignores every Pod until settled reports
+// true. Both waits share the one timeout.
+func (m *Manager) waitForPodIPWhen(ctx context.Context, selector string, settled func(context.Context) bool) (podName, podIP string, err error) {
 	timeout := m.podReadyTimeout
 	if timeout == 0 {
 		timeout = defaultPodReadyTimeout
@@ -501,6 +507,13 @@ func (m *Manager) waitForPodIP(ctx context.Context, selector string) (podName, p
 	waitCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	for waitCtx.Err() == nil {
+		if !settled(waitCtx) {
+			select {
+			case <-waitCtx.Done():
+			case <-time.After(podReadyPollEvery):
+			}
+			continue
+		}
 		pods, listErr := m.clientset.CoreV1().Pods(m.namespace).List(waitCtx, metav1.ListOptions{LabelSelector: selector})
 		if listErr == nil {
 			for _, pod := range pods.Items {
