@@ -21,7 +21,9 @@ type memberLister interface {
 // reads back through text-only clients such as the MCP server, which agents
 // copy verbatim — and the short "@username" form. Group 1 is the leading
 // boundary (so e-mail addresses are left alone), 2 the uuid, 3 the username.
-var mentionPattern = regexp.MustCompile(`(^|[^\w@])@(?:[^@\n()]{1,80}?\s*\(id:\s*([0-9a-fA-F-]{36})\)|([\w.-]+))`)
+// A name stops at "#", "📄" and "[", which start a task, document or comment
+// reference with an id of its own: "@admin see #Login (id: <uuid>)".
+var mentionPattern = regexp.MustCompile(`(^|[^\w@])@(?:[^@#📄\[\n]{1,80}?\s*\(id:\s*([0-9a-fA-F-]{36})\)|([\w.-]+))`)
 
 // linkMentions turns plain-text @mentions of project members in a BlockNote
 // comment into structured teamMention chips, so they render as badges and

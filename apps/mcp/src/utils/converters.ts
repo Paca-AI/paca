@@ -425,9 +425,10 @@ export interface MentionableMember {
 // `@Full Name (id: <uuid>)` is how teamMention chips read back (see
 // convertMentionsToText), so agents copy it verbatim; `@username` is the
 // short form. Preceded by start/whitespace/opening punctuation so e-mail
-// addresses are left alone.
+// addresses are left alone. A name stops at `#`, `📄` and `[`, which start a task,
+// document or comment reference with an id of its own (`@admin see #Login (id: …)`).
 const MENTION_PATTERN =
-	/(?<![\w@])@(?:[^@\n()]{1,80}?\s*\(id:\s*([0-9a-fA-F-]{36})\)|([\w.-]+))/g;
+	/(?<![\w@])@(?:[^@#📄[\n]{1,80}?\s*\(id:\s*([0-9a-fA-F-]{36})\)|([\w.-]+))/gu;
 
 function findMember(
 	members: MentionableMember[],

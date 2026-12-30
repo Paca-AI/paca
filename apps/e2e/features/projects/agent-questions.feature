@@ -28,6 +28,11 @@ Feature: Agent questions and mentions
       Then the stored comment should contain a mention of the admin
       And the text "@nobody_here" should stay plain text
 
+    Scenario: A task reference after a username stays plain text
+      When a task comment mentions "@admin" followed by a task title and its id
+      Then the stored comment should contain a mention of the admin
+      And the task title and id should stay plain text
+
     Scenario: "@Name (id: ...)" in a task comment becomes a mention
       When a task comment "@someone (id: <the admin's member id>) please look" is posted over the API
       Then the stored comment should contain a mention of the admin
