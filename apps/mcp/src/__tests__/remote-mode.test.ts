@@ -452,6 +452,9 @@ describe("createServer in remote mode", () => {
 			expect(trash?.description).not.toMatch(/Reversible with/);
 			const update = tools.find((t) => t.name === "update_file");
 			expect(update?.description).toMatch(/move_doc/);
+			expect(update?.description).toMatch(
+				/only between the folders of the same task/,
+			);
 		});
 
 		it("does not tell the agent a trash_file call went to the trash", async () => {

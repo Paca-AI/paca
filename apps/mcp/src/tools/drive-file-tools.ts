@@ -163,7 +163,7 @@ export function getDriveFileTools(): Tool[] {
 		{
 			name: "update_file",
 			description:
-				'Rename and/or move a project Files item (file or folder). Set name to rename. Set parentId to a folder UUID to move into it, or null to move to the root. Provide at least one. Cannot rename or move documents (kind "doc") or Documentation folders; use move_doc for those.',
+				'Rename and/or move a project Files item (file or folder). Set name to rename. Set parentId to a folder UUID to move into it, or null to move to the root. Provide at least one. Items in the folder of a task (Task attachments/<KEY-n>) are its attachments: they move only between the folders of the same task, and nothing moves in from elsewhere. Cannot rename or move documents (kind "doc") or Documentation folders; use move_doc for those.',
 			annotations: { readOnlyHint: false, destructiveHint: false },
 			inputSchema: {
 				type: "object",
