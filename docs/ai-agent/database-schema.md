@@ -14,6 +14,7 @@ For the full workspace-wide schema (users, projects, tasks, etc.), see [`docs/ar
 | `000020_drop_agent_clone_pr_permissions.sql` | Drops `agents.can_clone_repos`/`can_create_prs` — cloning and PR creation became runtime capabilities available to every agent, not a per-agent toggle. |
 | `000022_add_acp_agents.sql` | Adds ACP (Agent Client Protocol) agents: `agent_type` ('llm' \| 'acp'), `acp_provider`, `acp_command`, `acp_bridge_token_hash`. An ACP agent delegates to a coding CLI the user runs locally, connected over an authenticated bridge daemon, instead of running an LLM loop in Paca's own infrastructure. |
 | `000031_add_global_agents.sql` | Adds **global agents** — see below. |
+| `000123_add_agent_hooks.sql` | Adds `agent_hooks`: per-agent lifecycle shell commands run by agent-runner with JSON stdin; agent-scoped first (project-level inheritance is a follow-up). |
 
 ---
 
@@ -163,6 +164,31 @@ Table agent_skills {
 }
 ```
 
+### `agent_hooks` (000123)
+
+Lifecycle shell commands attached to an agent. Agent-runner reads enabled rows on every turn and runs matching `tool.call.before` hooks at the permission seam. Agent-scoped first; project-level inheritance is a follow-up.
+
+```dbml
+Table agent_hooks {
+  id uuid [primary key]
+  agent_id uuid [not null, ref: > agents.id, note: 'ON DELETE CASCADE']
+  event text [not null, note: 'session.start | turn.start | tool.call.before | tool.call.after | turn.end']
+  matcher text [not null, default: '']
+  command text [not null]
+  timeout_seconds integer [not null, default: 10, note: '1..60']
+  blocking boolean [not null, default: true, note: 'true only for tool.call.before']
+  on_error text [not null, default: 'open', note: 'open | closed']
+  enabled boolean [not null, default: true]
+  position integer [not null, default: 0]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (agent_id, position, id)
+  }
+}
+```
+
 ### `agent_chat_sessions`
 
 Persistent chat sessions between a human and an agent. Each session accumulates messages across possibly-many conversations and can be resumed.
@@ -307,6 +333,7 @@ Ref: project_members.agent_id > agents.id [note: 'null for human members']
 Ref: agent_mcp_servers.agent_id > agents.id [delete: cascade]
 Ref: agent_skills.agent_id > agents.id [delete: cascade]
 Ref: agent_environment_variables.agent_id > agents.id [delete: cascade]
+Ref: agent_hooks.agent_id > agents.id [delete: cascade]
 
 // Conversations reference the agent and, for a project conversation, the
 // project/task/triggering member; a global-chat conversation instead
@@ -337,6 +364,7 @@ Ref: agent_chat_sessions.actor_account_id > accounts.id
 |---|---|
 | `agents` | `(project_id, handle)` partial unique (project agents), `(handle)` partial unique (global agents), `(agent_scope)`, `(global_role_id)` partial |
 | `agent_environment_variables` | `(agent_id, key)` unique |
+| `agent_hooks` | `(agent_id, position, id)` |
 | `agent_conversations` | `(agent_id, status)`, `(task_id)`, `(chat_session_id)`, `(actor_account_id)` partial |
 | `agent_conversation_events` | `(conversation_id, event_index)` unique, `(conversation_id, event_type)` |
 | `agent_chat_sessions` | `(agent_id, member_id)`, `(project_id, member_id)`, `(agent_id, actor_account_id)` partial |

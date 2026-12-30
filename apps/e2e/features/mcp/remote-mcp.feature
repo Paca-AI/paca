@@ -25,6 +25,13 @@ Feature: Remote MCP over HTTP
     When each user's key calls list_projects
     Then only the admin's session shows the project
 
+  Scenario: A caller drops the padding from a task cursor
+    Given two finished tasks and one open task
+    When the caller lists finished tasks one at a time with list_tasks
+    And requests the next page with the same statusId and pageSize but no trailing "=" on the cursor
+    Then the two pages contain both finished tasks and no open task
+    And the second page has no next cursor
+
   Scenario: A session id is not a credential
     Given a session opened with one user's key
     When another user's key presents that session id

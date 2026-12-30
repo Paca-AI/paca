@@ -232,7 +232,8 @@ func New(cfg *config.Config) (*App, error) {
 	roleService = roleService.WithMembersCache(projectService)
 	groupAccess := projectsvc.NewGroupAccess(projectRepo, projectService, iamNotifier, activityRecorder)
 	taskService := tasksvc.NewCachedService(tasksvc.New(taskRepo).WithAutomationStatusChecker(rawAutomationRepo).WithReferenceLookups(sprintRepo, projectRepo).WithActivityRecorder(activityRecorder), cacheStore, cfg.Cache.ConfigTTL, log)
-	sprintService := sprintsvc.NewCachedSprintService(sprintsvc.New(sprintRepo, taskRepo, publisher), cacheStore, cfg.Cache.SprintTTL, log)
+	sprintServiceBase := sprintsvc.New(sprintRepo, taskRepo, publisher)
+	sprintService := sprintsvc.NewCachedSprintService(sprintServiceBase, cacheStore, cfg.Cache.SprintTTL, log)
 	viewService := sprintsvc.NewCachedViewService(sprintsvc.NewViewService(viewRepo, sprintRepo, taskRepo, publisher), cacheStore, cfg.Cache.SprintTTL, log)
 	notificationService := notificationsvc.New(notificationRepo, projectRepo, publisher).
 		WithEventPublishing(userRepo, cfg.Server.PublicURL).
@@ -341,6 +342,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithNotificationService(notificationService).
 		WithAgentTrigger(triggerGate).
 		WithAssignedCommentTriggers(agentRepo, projectRepo, pgRepo.NewCommentTriggerRepository(db))
+	sprintServiceBase.WithTaskActivity(activityService, taskSnapshot)
 	// Retries realtime announcements the creating request could not make. Only
 	// meaningful with a publisher; without Valkey there is no realtime channel.
 	var deliveryDispatcher *worker.NotificationDeliveryDispatcher

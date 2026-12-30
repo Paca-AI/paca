@@ -101,6 +101,8 @@ var (
 		"resource.id":                 {scalar: "agent_conversations.id"},
 		"conversation.environment_id": {scalar: "agent_conversations.environment_id"},
 		"conversation.agent_id":       {scalar: "agent_conversations.agent_id"},
+		// A Deny on the conversation's agent, folded into the same scope.
+		"agent.environment_id": agentScopeColumnsOf("agent_conversations.agent_id")["agent.environment_id"],
 	}
 )
 

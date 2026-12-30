@@ -239,6 +239,30 @@ beforeEach(() => {
 	agentApi.generateGlobalAgentMCPKey.mockResolvedValue({ token: "k" });
 });
 
+describe("CreateAgentDialog — auto-approve of an ACP agent", () => {
+	it.each([
+		["leaves it to the server's default", false, undefined],
+		["turns it off", true, false],
+	])("%s", async (_, toggle, sent) => {
+		const user = userEvent.setup();
+		renderDialog({ permissions: [] });
+		await chooseAcpAndName(user);
+		await user.click(button(/continue/i));
+		const autoApprove = screen.getByRole("switch", {
+			name: "Auto-approve permission requests",
+		});
+		expect(autoApprove).toBeChecked();
+		if (toggle) await user.click(autoApprove);
+		await user.click(button(/create agent/i));
+		await waitFor(() =>
+			expect(agentApi.createGlobalAgent).toHaveBeenCalledTimes(1),
+		);
+		expect(agentApi.createGlobalAgent.mock.calls[0][0].acp_auto_approve).toBe(
+			sent,
+		);
+	});
+});
+
 describe("CreateAgentDialog — default LLM model", () => {
 	// claude-sonnet-4-5-20250929 retires on the Anthropic API on 2026-11-30.
 	it("creates an LLM agent with the same default model as the presets", async () => {

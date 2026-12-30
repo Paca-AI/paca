@@ -26,11 +26,13 @@ import {
 	cleanupUsersByPrefix,
 	createProject,
 	newRunId,
+	uniqueHandleFor,
 } from "../helpers/e2e-api";
 import {
 	cleanupEnvironmentsInProjectsByPrefix,
 	createEnvironment,
 } from "../helpers/environments";
+import { FakeBridge } from "../helpers/fake-bridge";
 import {
 	allow,
 	createDoc,
@@ -1246,12 +1248,112 @@ test.describe("Environment events", () => {
 // ─── Conversations ───────────────────────────────────────────────────────────
 
 test.describe("Conversation events", () => {
-	// The e2e stack has no LLM credentials, so no agent ever replies. What the
-	// checks must cover once one can: a conversation event reaches only
-	// accounts holding conversations:read on THAT conversation, an owner-private
-	// conversation reaches its owner alone, and agent.session.started refreshes
-	// task boards without carrying any content.
-	test.fixme("deliver a conversation's events only to members who may read it", async () => {});
+	// The e2e stack has no LLM credentials, so a fake bridge speaks for an ACP
+	// agent. Still to cover: an owner-private conversation reaches its owner
+	// alone, and agent.session.started refreshes task boards without carrying
+	// any content.
+	test("hold back the events of a conversation whose agent the member is denied", async ({
+		request,
+		playwright,
+	}) => {
+		await authRequest(request);
+		const projectId = await createProject(request, name("conv"));
+		const agentRole = await projectRoleFrom(
+			request,
+			projectId,
+			name("role_agent"),
+			allow(["tasks:read"], [`${res(projectId)}/*`]),
+		);
+		const bridges: FakeBridge[] = [];
+		/** An ACP agent with a connected bridge and a task run assigned to it. */
+		const run = async (label: string) => {
+			const created = await request.post(
+				`${API_URL}/projects/${projectId}/agents`,
+				{
+					data: {
+						name: name(label),
+						handle: uniqueHandleFor(name(label)),
+						role_ids: [agentRole],
+						agent_type: "acp",
+						acp_provider: "claude-code",
+					},
+				},
+			);
+			expect(created.ok(), await created.text()).toBeTruthy();
+			const agentId = (await created.json()).data.id as string;
+			const token = await request.post(
+				`${API_URL}/projects/${projectId}/agents/${agentId}/acp-bridge-token`,
+			);
+			expect(token.ok()).toBeTruthy();
+			const bridge = await FakeBridge.connect(
+				agentId,
+				(await token.json()).data.token,
+			);
+			bridges.push(bridge);
+			const members = await request.get(
+				`${API_URL}/projects/${projectId}/members?page_size=100`,
+			);
+			const memberId = (
+				(await members.json()).data.items as Array<{
+					id: string;
+					agent_id?: string;
+				}>
+			).find((m) => m.agent_id === agentId)?.id;
+			const task = await request.post(
+				`${API_URL}/projects/${projectId}/tasks`,
+				{ data: { title: name(label), assignee_ids: [memberId] } },
+			);
+			expect(task.ok(), await task.text()).toBeTruthy();
+			const conversationId = (await bridge.next("start_turn"))
+				.conversation_id as string;
+			const say = () =>
+				bridge.sendEvent(
+					conversationId,
+					projectId,
+					"agent_message_chunk",
+					"agent",
+					"hello",
+				);
+			return { agentId, conversationId, say };
+		};
+
+		try {
+			const open = await run("open");
+			const secret = await run("secret");
+			const bob = await memberWith(
+				request,
+				playwright,
+				projectId,
+				"bob",
+				readAll(projectId, "conversations"),
+				deny(
+					["conversations:read"],
+					[`${res(projectId)}/agent/${secret.agentId}`],
+				),
+			);
+			const { probe, namespaces } = await connectAs(
+				playwright,
+				bob.username,
+				projectId,
+			);
+			expect(namespaces).toContain("conversations");
+			const admin = await adminProbe(request, projectId);
+
+			let since = Date.now();
+			open.say();
+			await expect
+				.poll(() => probe.eventsAbout(open.conversationId, since).length)
+				.toBeGreaterThan(0);
+
+			since = Date.now();
+			secret.say();
+			await afterControl(admin, secret.conversationId, since);
+			expect(probe.eventsAbout(secret.conversationId, since)).toEqual([]);
+		} finally {
+			for (const bridge of bridges) bridge.close();
+		}
+	});
+
 	test.fixme("keep an owner-private conversation to its owner", async () => {});
 	test.fixme("refresh task boards on agent.session.started without its content", async () => {});
 });

@@ -135,6 +135,21 @@ type agentSkillRecord struct {
 	UpdatedAt    time.Time `db:"updated_at"`
 }
 
+type agentHookRecord struct {
+	ID             string    `db:"id"`
+	AgentID        string    `db:"agent_id"`
+	Event          string    `db:"event"`
+	Matcher        string    `db:"matcher"`
+	Command        string    `db:"command"`
+	TimeoutSeconds int       `db:"timeout_seconds"`
+	Blocking       bool      `db:"blocking"`
+	OnError        string    `db:"on_error"`
+	Enabled        bool      `db:"enabled"`
+	Position       int       `db:"position"`
+	CreatedAt      time.Time `db:"created_at"`
+	UpdatedAt      time.Time `db:"updated_at"`
+}
+
 type agentConversationRecord struct {
 	ID                  string  `db:"id"`
 	AgentID             string  `db:"agent_id"`
@@ -530,9 +545,14 @@ func (r *AgentRepository) FindAgentByID(ctx context.Context, id uuid.UUID) (*age
 	if err != nil {
 		return nil, err
 	}
+	hooks, err := r.ListHooks(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	agent.MCPServers = mcpServers
 	agent.Skills = skills
 	agent.EnvVars = envVars
+	agent.Hooks = hooks
 	if agent.AgentScope == agentdom.AgentScopeGlobal {
 		if err := r.loadGlobalAgentRoles(ctx, []*agentdom.Agent{agent}); err != nil {
 			return nil, err
@@ -576,9 +596,14 @@ func (r *AgentRepository) FindVisibleAgentInProject(ctx context.Context, project
 	if err != nil {
 		return nil, err
 	}
+	hooks, err := r.ListHooks(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
 	agent.MCPServers = mcpServers
 	agent.Skills = skills
 	agent.EnvVars = envVars
+	agent.Hooks = hooks
 	return agent, nil
 }
 
@@ -1046,6 +1071,16 @@ func (r *AgentRepository) FindVisibleAgentsInProject(ctx context.Context, projec
 			a.EnvVars = append(a.EnvVars, v)
 		}
 	}
+	var hooks []agentHookRecord
+	if err := r.db.SelectContext(ctx, &hooks, `SELECT `+hookCols+` FROM agent_hooks WHERE agent_id = ANY($1::uuid[]) ORDER BY position, id`, ids); err != nil {
+		return nil, err
+	}
+	for _, rec := range hooks {
+		h := hookFromRecord(rec)
+		if a := out[h.AgentID]; a != nil {
+			a.Hooks = append(a.Hooks, h)
+		}
+	}
 	return out, nil
 }
 
@@ -1304,6 +1339,67 @@ func (r *AgentRepository) DeleteSkill(ctx context.Context, id uuid.UUID) error {
 }
 
 // -------------------------------------------------------------------------
+// Hooks
+// -------------------------------------------------------------------------
+
+const hookCols = `id, agent_id, event, matcher, command, timeout_seconds, blocking, on_error, enabled, position, created_at, updated_at`
+
+// ListHooks returns all hook records for the given agent, ordered for
+// execution.
+func (r *AgentRepository) ListHooks(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentHook, error) {
+	var recs []agentHookRecord
+	if err := r.db.SelectContext(ctx, &recs, `SELECT `+hookCols+` FROM agent_hooks WHERE agent_id = $1 ORDER BY position, id`, agentID.String()); err != nil {
+		return nil, err
+	}
+	result := make([]*agentdom.AgentHook, 0, len(recs))
+	for _, rec := range recs {
+		result = append(result, hookFromRecord(rec))
+	}
+	return result, nil
+}
+
+// FindHookByID returns a single hook by its primary key.
+func (r *AgentRepository) FindHookByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentHook, error) {
+	var rec agentHookRecord
+	if err := r.db.GetContext(ctx, &rec, `SELECT `+hookCols+` FROM agent_hooks WHERE id = $1`, id.String()); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, agentdom.ErrHookNotFound
+		}
+		return nil, err
+	}
+	return hookFromRecord(rec), nil
+}
+
+// CreateHook inserts a new hook record.
+func (r *AgentRepository) CreateHook(ctx context.Context, h *agentdom.AgentHook) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO agent_hooks (id, agent_id, event, matcher, command, timeout_seconds, blocking, on_error, enabled, position, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+		h.ID.String(), h.AgentID.String(), h.Event, h.Matcher, h.Command,
+		h.TimeoutSeconds, h.Blocking, h.OnError, h.Enabled, h.Position, h.CreatedAt, h.UpdatedAt,
+	)
+	return err
+}
+
+// UpdateHook saves the mutable hook fields.
+func (r *AgentRepository) UpdateHook(ctx context.Context, h *agentdom.AgentHook) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE agent_hooks SET agent_id=$1, event=$2, matcher=$3, command=$4,
+		  timeout_seconds=$5, blocking=$6, on_error=$7, enabled=$8, position=$9, updated_at=$10
+		WHERE id=$11`,
+		h.AgentID.String(), h.Event, h.Matcher, h.Command,
+		h.TimeoutSeconds, h.Blocking, h.OnError, h.Enabled, h.Position, h.UpdatedAt, h.ID.String(),
+	)
+	return err
+}
+
+// DeleteHook permanently removes a hook record.
+func (r *AgentRepository) DeleteHook(ctx context.Context, id uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM agent_hooks WHERE id = $1`, id.String())
+	return err
+}
+
+// -------------------------------------------------------------------------
 // Environment Variables
 // -------------------------------------------------------------------------
 
@@ -1447,18 +1543,6 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 		// The caller's IAM scope narrows the query itself, ahead of the cursor
 		// and LIMIT.
 		clause, none, err := scopeSQL(ctx, "conversation", conversationScopeColumns, b)
-		if err != nil {
-			return nil, false, err
-		}
-		if none {
-			return []*agentdom.AgentConversation{}, false, nil
-		}
-		if clause != "" {
-			b.whereClauses = append(b.whereClauses, clause)
-		}
-		// And the agent each one belongs to, when a scope for agents is
-		// attached: a Deny on an agent closes its conversations.
-		clause, none, err = scopeSQL(ctx, "agent", conversationAgentScopeColumns, b)
 		if err != nil {
 			return nil, false, err
 		}
@@ -2608,6 +2692,23 @@ func skillToRecord(s *agentdom.AgentSkill) (agentSkillRecord, error) {
 		CreatedAt:    s.CreatedAt,
 		UpdatedAt:    s.UpdatedAt,
 	}, nil
+}
+
+func hookFromRecord(rec agentHookRecord) *agentdom.AgentHook {
+	return &agentdom.AgentHook{
+		ID:             mustParseUUID(rec.ID),
+		AgentID:        mustParseUUID(rec.AgentID),
+		Event:          rec.Event,
+		Matcher:        rec.Matcher,
+		Command:        rec.Command,
+		TimeoutSeconds: rec.TimeoutSeconds,
+		Blocking:       rec.Blocking,
+		OnError:        rec.OnError,
+		Enabled:        rec.Enabled,
+		Position:       rec.Position,
+		CreatedAt:      rec.CreatedAt,
+		UpdatedAt:      rec.UpdatedAt,
+	}
 }
 
 func envVarFromRecord(rec agentEnvVarRecord) *agentdom.AgentEnvironmentVariable {

@@ -206,6 +206,10 @@ export interface Agent {
 	acp_command?: string[];
 	acp_model?: string;
 	acp_effort?: string;
+	/** acp agents only. When true (the default), the bridge approves the coding
+	 *  CLI's permission requests itself; when false, a person answers them in the
+	 *  conversation. */
+	acp_auto_approve?: boolean;
 	has_acp_bridge_token: boolean;
 	has_mcp_api_key: boolean;
 	// cli_provider/cli_model/cli_auth_mode/has_cli_api_key/
@@ -449,6 +453,7 @@ export async function createAgent(
 		acp_command?: string[];
 		acp_model?: string;
 		acp_effort?: string;
+		acp_auto_approve?: boolean;
 		cli_provider?: CLIProvider;
 		cli_model?: string;
 		cli_auth_mode?: CLIAuthMode;
@@ -493,6 +498,7 @@ export async function updateAgent(
 		acp_command?: string[];
 		acp_model?: string;
 		acp_effort?: string;
+		acp_auto_approve?: boolean;
 		cli_provider?: CLIProvider;
 		cli_model?: string;
 		cli_auth_mode?: CLIAuthMode;
@@ -559,6 +565,7 @@ export interface CreateGlobalAgentPayload {
 	acp_command?: string[];
 	acp_model?: string;
 	acp_effort?: string;
+	acp_auto_approve?: boolean;
 	system_prompt?: string;
 	git_committer_name?: string;
 	git_committer_email?: string;
@@ -608,6 +615,7 @@ export interface UpdateGlobalAgentPayload {
 	acp_command?: string[];
 	acp_model?: string;
 	acp_effort?: string;
+	acp_auto_approve?: boolean;
 	system_prompt?: string;
 	git_committer_name?: string;
 	git_committer_email?: string;
@@ -839,6 +847,22 @@ export async function stopGlobalConversation(
 	conversationId: string,
 ): Promise<void> {
 	await apiClient.instance.post(`/agents/conversations/${conversationId}/stop`);
+}
+
+/** Answers a permission request of an acp agent's conversation; without a
+ *  project, of a global chat. Accepted means on its way to the agent: the
+ *  answer that counted comes back as a permission_resolved event. */
+export async function answerPermissionRequest(
+	projectId: string | undefined,
+	conversationId: string,
+	requestId: string,
+	optionId: string,
+): Promise<void> {
+	const scope = projectId ? `/projects/${projectId}` : "/agents";
+	await apiClient.instance.post(
+		`${scope}/conversations/${conversationId}/permission-requests/${encodeURIComponent(requestId)}/answer`,
+		{ option_id: optionId },
+	);
 }
 
 export async function pauseGlobalConversation(

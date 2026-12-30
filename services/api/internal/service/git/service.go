@@ -403,7 +403,7 @@ func (s *Service) HandleWebhook(ctx context.Context, endpointKey string, d Deliv
 	return res, nil
 }
 
-var taskRefRE = regexp.MustCompile(`(?i)\b([a-z][a-z0-9]{0,9})-(\d{1,7})\b`)
+var taskRefRE = regexp.MustCompile(`([A-Za-z0-9]{1,10})-(\d{1,7})(?:[^A-Za-z0-9]|$)`)
 
 // taskRef is a task key (project prefix and number) found in free text.
 type taskRef struct {
@@ -421,6 +421,11 @@ type taskRef struct {
 func findTaskRefs(text string) []taskRef {
 	var refs []taskRef
 	for _, m := range taskRefRE.FindAllStringSubmatchIndex(text, -1) {
+		// Underscores delimit task keys, but a longer alphanumeric prefix
+		// must not be shortened to its last ten characters.
+		if m[0] > 0 && isASCIIAlnum(text[m[0]-1]) {
+			continue
+		}
 		if m[0] > 0 && text[m[0]-1] == '-' && upperSegmentBefore(text, m[0]-1) {
 			continue
 		}

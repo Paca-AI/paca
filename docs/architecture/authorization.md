@@ -247,7 +247,7 @@ r.With(require.Environment(iam.ActionEnvironmentsConnect)).Post("/ssh-keys", h.A
 | `Environment(a...)` | `project/{projectId}/environment/{environmentId}` |
 | `AgentUse(a...)` | `project/{projectId}/agent/{agentId}` (chat sessions of an agent) |
 | `ChatEnvironment()`, `SessionEnvironment()` | `environments:read` on the environment a chat will run in |
-| `ConversationAgent(a)` | `project/{projectId}/agent/{agentId}` of the project conversation the URL names, on every by-id conversation route |
+| `ConversationAgent(a)` | the project conversation the URL names, reached through its agent: the role that allows it must not `Deny` `project/{projectId}/agent/{agentId}`; on every by-id conversation route |
 | `ConversationEnvironment()`, `RetryEnvironment()` | `environments:read` on the environment a message to a conversation drives, or a retry will run in (the agent's default) |
 | `ConfigBundleExport()` | `agents:read` and `workflows:read` on each agent and automation a bundle export names |
 | `PlatformEntity(root, idParam, ...)` | `user/{userId}`, `role/{roleId}`, `agent/{agentId}` |
@@ -281,7 +281,7 @@ A route gate on `project/<p>` cannot hide individual children. List endpoints th
 Some queries show several kinds at once, or an entity reached through another, and take more than one scope:
 
 - **Activity logs** (`GET /projects/{projectId}/activities` and an agent's `.../activities`). An entry about a task, document, sprint, view, automation, environment or agent is listed only if the caller may read that entity (`activity_scope.go`). Entries about members, roles and the project follow the route's gate alone. When a condition reads an attribute of an entity that no longer exists, its entries are left out.
-- **Conversations.** The project list is scoped by conversation and by the conversation's agent, so a `Deny` on an agent hides its conversations, as the by-id gates refuse them.
+- **Conversations.** A role needs no `Allow` on the agent, but its `Deny` on an agent closes that agent's conversations: the by-id gates use `AuthorizeThrough`, and the project list `ListScopeThrough`, which folds the agent `Deny`s into the conversation scope. The permission probe realtime asks before delivering an event judges a conversation the same way. A `Deny` with a `conversation.*` condition is judged on the conversation only.
 - **Configuration bundle export.** The route gate authorizes the agents and automations the request names. An automation that travels with a named agent is left out unless the caller may read it, and an export that would have to include an agent the caller may not read is refused.
 
 Two more reads follow the task scope because they expose tasks indirectly:

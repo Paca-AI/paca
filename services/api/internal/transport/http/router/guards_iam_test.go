@@ -12,6 +12,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
+	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	domainauth "github.com/Paca-AI/api/internal/domain/auth"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
@@ -198,6 +199,62 @@ func TestGuardsIAM_AgentUseIsResourceScoped(t *testing.T) {
 		}, authenticated: true, want: http.StatusForbidden},
 		{name: "project-level only grant does not reach the agent", grants: []iam.Grant{projectRole(p, allow([]string{"conversations:write"}, "project/"+p))}, authenticated: true, want: http.StatusForbidden},
 	}, func(g guards) func(http.Handler) http.Handler { return g.AgentUse(iam.ActionConversationsWrite) })
+}
+
+// ConversationAgent needs no Allow on the agent, so a role limited by
+// conversation.agent_id still reads its conversations, and refuses on a Deny.
+func TestGuardsIAM_ConversationAgentNeedsOnlyNoDeny(t *testing.T) {
+	p, agentID := uuid.New(), uuid.New()
+	conv := &agentdom.AgentConversation{ID: uuid.New(), ProjectID: p, AgentID: agentID}
+	project := "project/" + p.String()
+	for _, c := range []struct {
+		name string
+		sts  []iam.Statement
+		want int
+	}{
+		{"allowed on the conversation only", []iam.Statement{allow([]string{"conversations:read"}, project+"/conversation/*")}, http.StatusNoContent},
+		{"Deny on its agent", []iam.Statement{
+			allow([]string{"conversations:read"}, project+"/*"),
+			deny([]string{"conversations:read"}, project+"/agent/"+agentID.String()),
+		}, http.StatusForbidden},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newGuards(Deps{IAM: newTestIAM(&iamUserStore{grants: []iam.Grant{projectRole(p.String(), c.sts...)}}), Conversations: oneConversation{conv}})
+			tokens := jwttoken.New("test-secret", 15*time.Minute, 24*time.Hour)
+			r := chi.NewRouter()
+			r.With(httpmw.OptionalAuthn(tokens), g.ConversationAgent(iam.ActionConversationsRead)).
+				Get("/projects/{projectId}/conversations/{conversationId}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
+				"/projects/"+p.String()+"/conversations/"+conv.ID.String(), nil)
+			req.Header.Set("Authorization", "Bearer "+issueAccessTokenForRouterTests(t))
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			if rec.Code != c.want {
+				t.Fatalf("got %d, want %d: %s", rec.Code, c.want, rec.Body)
+			}
+		})
+	}
+}
+
+type oneConversation struct{ c *agentdom.AgentConversation }
+
+func (o oneConversation) FindConversationByID(context.Context, uuid.UUID) (*agentdom.AgentConversation, error) {
+	return o.c, nil
+}
+
+// A Through that reaches nothing leaves the resource itself still checked.
+func TestGuardsIAM_ThroughReachingNothingStillChecksTheResource(t *testing.T) {
+	p := uuid.NewString()
+	runIAMGateCases(t, p, []iamGateCase{
+		{name: "no grant", authenticated: true, want: http.StatusForbidden},
+		{name: "granted", grants: []iam.Grant{projectRole(p, allow([]string{"tasks:read"}, "project/"+p+"/*"))}, authenticated: true, want: http.StatusNoContent},
+	}, func(g guards) func(http.Handler) http.Handler {
+		return httpmw.RequireActions(g.iam, httpmw.ActionCheck{
+			Action:   iam.ActionTasksRead,
+			Resource: func(*http.Request) (string, error) { return "project/" + p, nil },
+			Through:  func(*http.Request) (string, error) { return "", httpmw.ErrNoResource },
+		})
+	})
 }
 
 // Without an authorizer every gate fails closed with 500.

@@ -276,6 +276,19 @@ func projectConversation(r *http.Request, lookup ConversationLookup, idParam str
 	return c, nil
 }
 
+// ProjectConversationResource is ConversationResource for the gates that judge
+// a project conversation together with what it reaches: ErrNoResource where
+// ConversationAgentResource has none.
+func ProjectConversationResource(lookup ConversationLookup, idParam string) ResourceResolver {
+	return func(r *http.Request) (string, error) {
+		c, err := projectConversation(r, lookup, idParam)
+		if err != nil {
+			return "", err
+		}
+		return "project/" + c.ProjectID.String() + "/conversation/" + c.ID.String(), nil
+	}
+}
+
 // ConversationAgentResource names the agent of the project conversation in the
 // URL, "project/<P>/agent/<A>", so what a role says about an agent holds for
 // its conversations too.

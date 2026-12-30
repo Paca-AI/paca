@@ -21,6 +21,38 @@ type ListScoper interface {
 	ListScopes(ctx context.Context, p iam.Principal, action string, projectIDs []string, kind string) (map[string]*iam.Node, error)
 }
 
+// ConversationListScoper is a ListScoper that can also scope conversations,
+// which each reach an agent.
+type ConversationListScoper interface {
+	ListScoper
+	ListScopeThrough(ctx context.Context, p iam.Principal, action, projectID, kind, through string, keys map[string]string) (*iam.Node, error)
+}
+
+// conversationAgentKeys names the conversation attribute holding each agent
+// attribute a Deny on a conversation's agent may test.
+var conversationAgentKeys = map[string]string{
+	"resource.id":          "conversation.agent_id",
+	"agent.environment_id": "agent.environment_id",
+}
+
+// conversationScopedContext is scopedContext for a project's conversations,
+// which a Deny on their agent hides too.
+func conversationScopedContext(r *http.Request, s ConversationListScoper, projectID uuid.UUID) (context.Context, error) {
+	if s == nil {
+		return r.Context(), nil
+	}
+	principal, err := middleware.IAMPrincipalFrom(r)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.ListScopeThrough(r.Context(), principal, string(iam.ActionConversationsRead), projectID.String(),
+		"conversation", "agent", conversationAgentKeys)
+	if err != nil {
+		return nil, err
+	}
+	return iam.WithScope(r.Context(), "conversation", n), nil
+}
+
 // projectScopesContext returns r's context carrying one scope per project in
 // projectIDs, resolved with one batched authorizer query. A nil scoper leaves
 // the context unchanged. An authorizer error is returned so the request fails

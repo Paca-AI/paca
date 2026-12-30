@@ -168,6 +168,13 @@ Feature: Sprint lifecycle management
       And the user clicks "Complete sprint" in the modal
       Then "E2E_SPRINT_DONE_TASK" should still belong to "E2E_SPRINT_COMPLETE_ME"
 
+    Scenario: A moved task says in its activity log which sprint it left and where it went
+      When the user clicks "Complete sprint" in the page header
+      And the user selects "E2E_SPRINT_NEXT" as the destination
+      And the user clicks "Complete sprint" in the modal
+      Then the activity log of "E2E_SPRINT_TASK_1" should say it was moved from sprint "E2E_SPRINT_COMPLETE_ME" to "E2E_SPRINT_NEXT"
+      And the activity log of "E2E_SPRINT_DONE_TASK" should not say that it was moved
+
     Scenario: A completed sprint moves to the collapsed "Completed Sprints" sidebar section
       When the user clicks "Complete sprint" in the page header
       And the user clicks "Complete sprint" in the modal

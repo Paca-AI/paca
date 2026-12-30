@@ -63,6 +63,9 @@ var noCommand = map[string]string{
 	"POST /projects/{}/environments/{}/port-forwards/{}/annotations/{}/complete-upload": "the browser extension uploads screenshots",
 	"POST /projects/{}/environments/{}/terminal-ticket":                                 "the web terminal; at a command line use SSH",
 	"POST /projects/{}/environments/{}/stats-ticket":                                    "live graphs of the web app",
+	// Agent hooks have no CLI or web client yet.
+	"* /admin/agents/{}/hooks*":       "hooks have no CLI or web client yet",
+	"* /projects/{}/agents/{}/hooks*": "hooks have no CLI or web client yet",
 }
 
 var anyParam = regexp.MustCompile(`\{[^}]*\}`)

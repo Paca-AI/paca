@@ -900,6 +900,21 @@
 			"effort_xhigh": "Très élevé",
 			"effort_max": "Maximal",
 			"effortHint": "Facultatif. Appliqué uniquement si le fournisseur prend en charge le niveau choisi."
+		},
+		"acpAutoApprove": {
+			"label": "Approuver automatiquement les demandes d'autorisation",
+			"onHint": "Les demandes de la CLI de programmation sont approuvées sur l'ordinateur connecté sans consulter personne.",
+			"offHint": "L'agent attend avant chaque action pour laquelle la CLI de programmation demande une autorisation, jusqu'à ce que quelqu'un réponde dans la conversation."
+		},
+		"permission": {
+			"title": "Autorisation requise : {{action}}",
+			"titleOnly": "Autorisation requise",
+			"noDetails": "La CLI de programmation n'a donné aucun détail sur cette action.",
+			"waitingForOthers": "Une personne autorisée à écrire ici peut répondre.",
+			"sent": "Réponse envoyée. Si l'ordinateur de l'agent est hors ligne, répondez à nouveau à son retour.",
+			"answeredBy": "{{name}} a choisi « {{option}} ».",
+			"answered": "Réponse : « {{option}} ».",
+			"closed": "Fermée sans réponse."
 		}
 	},
 	"environments": {

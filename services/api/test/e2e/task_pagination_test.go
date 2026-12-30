@@ -191,17 +191,23 @@ func TestE2EListTaskPagination_CursorBased(t *testing.T) {
 		assertErrorCode(t, resp, "BAD_REQUEST")
 	})
 
-	t.Run("invalid_cursor_returns_error", func(t *testing.T) {
-		q := url.Values{"cursor": {"not-a-valid-base64-cursor"}}
-		reqURL := fmt.Sprintf("%s/api/v1/projects/%s/tasks?%s", env.base, projID, q.Encode())
-		req := mustRequest(env.ctx, t, http.MethodGet, reqURL, nil)
-		req.Header.Set("Authorization", "Bearer "+token)
-		resp := mustDo(t, client, req)
-		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode == http.StatusOK {
-			t.Errorf("expected a non-200 error response for invalid cursor, got 200")
-		}
-	})
+	for _, tc := range []struct {
+		name string
+		path string
+	}{
+		{"project", "/projects/" + projID + "/tasks"},
+		{"assigned", "/users/me/tasks"},
+	} {
+		t.Run("invalid_cursor_returns_bad_request/"+tc.name, func(t *testing.T) {
+			q := url.Values{"cursor": {"not-a-valid-base64-cursor"}}
+			req := mustRequest(env.ctx, t, http.MethodGet, env.base+"/api/v1"+tc.path+"?"+q.Encode(), nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			resp := mustDo(t, client, req)
+			defer func() { _ = resp.Body.Close() }()
+			assertStatus(t, resp, http.StatusBadRequest)
+			assertErrorCode(t, resp, "BAD_REQUEST")
+		})
+	}
 }
 
 // ---------------------------------------------------------------------------

@@ -399,6 +399,7 @@ func TestE2EAuthz_ConfiguringAnAgentNeedsControl(t *testing.T) {
 		{"env var", http.MethodPost, "/env-vars", map[string]any{"key": "TOKEN", "value": "x"}, http.StatusOK, false},
 		{"mcp server", http.MethodPost, "/mcp-servers", map[string]any{"server_name": "tools", "transport": "http", "url": "https://example.com/mcp"}, http.StatusCreated, false},
 		{"skill", http.MethodPost, "/skills", map[string]any{"skill_name": "review", "skill_source": "inline", "skill_content": "# Review"}, http.StatusCreated, false},
+		{"hook", http.MethodPost, "/hooks", map[string]any{"event": "tool.call.before", "matcher": "developer__shell", "command": "exit 0"}, http.StatusCreated, false},
 		{"settings", http.MethodPatch, "", map[string]any{"system_prompt": "do something else"}, http.StatusOK, false},
 		{"api key", http.MethodPost, "/mcp-agent-key", nil, http.StatusOK, true},
 	}

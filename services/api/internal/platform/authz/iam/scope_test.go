@@ -151,3 +151,66 @@ func TestCompileScope_DenyStaysInItsRole(t *testing.T) {
 		t.Error("a Deny-only role adds nothing")
 	}
 }
+
+// A role limited to conversations by conversation.agent_id needs no grant on
+// the agent, while its Deny on an agent closes that agent's conversations. The
+// compiled scope must judge every conversation as Evaluate does.
+func TestThrough_MatchesBetweenEvaluateAndScope(t *testing.T) {
+	const action, project = "conversations:read", "project/p1/*"
+	allow := func(c Conditions) Statement {
+		return Statement{Effect: EffectAllow, Actions: []string{action}, Resources: []string{project}, Conditions: c}
+	}
+	deny := func(resource string, c Conditions) Statement {
+		return Statement{Effect: EffectDeny, Actions: []string{action}, Resources: []string{resource}, Conditions: c}
+	}
+	grant := func(sts ...Statement) Grant { return Grant{Policy: &Policy{Statements: sts}} }
+	ownOnly := Conditions{"StringEquals": {"conversation.agent_id": {"a1"}}}
+	cases := map[string]struct {
+		grants []Grant
+		want   map[string]bool // conversation of agent a1 (environment e1), a2 (e2)
+	}{
+		"limited by conversation.agent_id": {
+			[]Grant{grant(allow(ownOnly))}, map[string]bool{"a1": true, "a2": false},
+		},
+		"Deny on one agent": {
+			[]Grant{grant(allow(nil), deny("project/p1/agent/a1", nil))}, map[string]bool{"a1": false, "a2": true},
+		},
+		"Deny on agents by environment": {
+			[]Grant{grant(allow(nil), deny("project/p1/agent/*", Conditions{"StringEquals": {"agent.environment_id": {"e2"}}}))},
+			map[string]bool{"a1": true, "a2": false},
+		},
+		"negated conversation condition stays on the conversation": {
+			[]Grant{grant(allow(nil), deny(project, Conditions{"StringNotEquals": {"conversation.agent_id": {"a1"}}}))},
+			map[string]bool{"a1": true, "a2": false},
+		},
+		"unknown operator on the agent": {
+			[]Grant{grant(allow(nil), deny("project/p1/agent/a2", Conditions{"Nope": {"agent.environment_id": {"e2"}}}))},
+			map[string]bool{"a1": true, "a2": false},
+		},
+		"another role still shows it": {
+			[]Grant{grant(allow(nil), deny("project/p1/agent/a1", nil)), grant(allow(ownOnly))},
+			map[string]bool{"a1": true, "a2": true},
+		},
+		"Allow on the agent alone gives nothing": {
+			[]Grant{grant(Statement{Effect: EffectAllow, Actions: []string{action}, Resources: []string{"project/p1/agent/*"}})},
+			map[string]bool{"a1": false, "a2": false},
+		},
+	}
+	keys := map[string]string{"resource.id": "conversation.agent_id", "agent.environment_id": "agent.environment_id"}
+	environments := map[string]string{"a1": "e1", "a2": "e2"}
+	for name, c := range cases {
+		scope := CompileScopeThrough(c.grants, User("u1"), action, "p1", "conversation", "agent", keys, NewAttributeSchema())
+		for agent, want := range c.want {
+			conv, env := "c-"+agent, []string{environments[agent]}
+			got := Evaluate(c.grants, Request{
+				Action: action, Resource: "project/p1/conversation/" + conv,
+				Attrs:   map[string][]string{"resource.id": {conv}, "conversation.agent_id": {agent}},
+				Through: &Through{Resource: "project/p1/agent/" + agent, Attrs: map[string][]string{"resource.id": {agent}, "agent.environment_id": env}},
+			}).Allowed
+			listed := scope.Eval(map[string][]string{"resource.id": {conv}, "conversation.agent_id": {agent}, "agent.environment_id": env})
+			if got != want || listed != want {
+				t.Errorf("%s, %s: evaluate = %v, scope = %v, want %v", name, agent, got, listed, want)
+			}
+		}
+	}
+}

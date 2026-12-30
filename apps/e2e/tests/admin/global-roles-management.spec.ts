@@ -324,6 +324,7 @@ test.describe('Global Roles Management', () => {
       await page.getByRole('textbox', { name: 'Role Name' }).fill(roleName);
       await permSwitch(page, 'Read All Projects').click();
       await permSwitch(page, 'Create Projects').click();
+      await permSwitch(page, 'Import Projects').click();
       await permSwitch(page, 'Write Projects').click();
       await permSwitch(page, 'Delete Projects').click();
       await page.getByRole('button', { name: 'Create role' }).click();
@@ -348,6 +349,7 @@ test.describe('Global Roles Management', () => {
       await permSwitch(page, 'Delete Users').click();
       await permSwitch(page, 'Read All Projects').click();
       await permSwitch(page, 'Create Projects').click();
+      await permSwitch(page, 'Import Projects').click();
       await permSwitch(page, 'Write Projects').click();
       await permSwitch(page, 'Delete Projects').click();
       await page.getByRole('button', { name: 'Create role' }).click();
@@ -418,6 +420,7 @@ test.describe('Global Roles Management', () => {
         'Remove user accounts',
         'View all projects in the workspace',
         'Create new projects',
+        'Create projects from other tools, such as Jira',
         'Update project details',
         'Permanently delete projects',
         'View workspace-level AI agents',

@@ -72,13 +72,13 @@ func parseCreatedBeforeBound(raw string) (*time.Time, bool) {
 type ConversationHandler struct {
 	svc        agentdom.Service
 	memberRepo projectdom.MemberRepository
-	listScoper ListScoper
+	listScoper ConversationListScoper
 }
 
 // WithConversationListScoper limits the project and global conversation lists
 // to the conversations the caller may read, inside the query (see
 // scopedContext and platformScopedContext).
-func (h *ConversationHandler) WithConversationListScoper(s ListScoper) *ConversationHandler {
+func (h *ConversationHandler) WithConversationListScoper(s ConversationListScoper) *ConversationHandler {
 	h.listScoper = s
 	return h
 }
@@ -215,9 +215,7 @@ func (h *ConversationHandler) ListConversations(w http.ResponseWriter, r *http.R
 	filter.ProjectID = &projectID
 	filter.ViewerMemberID = &memberID
 
-	ctx, err := scopedContexts(r, h.listScoper, projectID,
-		scopedRead{iam.ActionConversationsRead, "conversation"},
-		scopedRead{iam.ActionConversationsRead, "agent"})
+	ctx, err := conversationScopedContext(r, h.listScoper, projectID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

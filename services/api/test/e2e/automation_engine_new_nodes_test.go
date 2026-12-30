@@ -40,6 +40,7 @@ func nnStartConsumer(t *testing.T, env *e2eEnv) {
 		// Jev must not share call_api's transport (see WithJevHTTPClient).
 		WithJevHTTPClient(http.DefaultClient).
 		WithNotifier(notifier).
+		WithSprintService(env.sprintRepo, env.sprintSvc).
 		WithConsumerGroup("e2e." + uuid.NewString())
 	ac.Start(env.ctx)
 	t.Cleanup(ac.Stop)

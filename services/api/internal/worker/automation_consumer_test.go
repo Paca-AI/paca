@@ -2470,6 +2470,10 @@ func TestApplyCompleteSprint_CompletesAndMutatesInPlace(t *testing.T) {
 	if updater.lastComplete.MoveToSprintID == nil || *updater.lastComplete.MoveToSprintID != moveTo {
 		t.Fatalf("expected MoveToSprintID threaded through, got %v", updater.lastComplete.MoveToSprintID)
 	}
+	// Without it, the tasks the sprint moves could start this automation again.
+	if updater.lastComplete.Origin != taskdom.OriginAutomation || updater.lastComplete.ActorID != nil {
+		t.Fatalf("expected the automation's origin and no actor, got %+v", updater.lastComplete)
+	}
 	if sprint.Status != sprintdom.SprintStatusCompleted {
 		t.Fatalf("expected the in-memory sprint mutated to completed, got %v", sprint.Status)
 	}

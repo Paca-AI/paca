@@ -898,6 +898,21 @@
 			"effort_xhigh": "超高",
 			"effort_max": "最大",
 			"effortHint": "可选。仅当提供方支持所选级别时才会应用。"
+		},
+		"acpAutoApprove": {
+			"label": "自动批准权限请求",
+			"onHint": "编码 CLI 的请求会在已连接的计算机上直接批准，不询问任何人。",
+			"offHint": "每当编码 CLI 就某项操作请求确认时，智能体都会等待，直到有人在对话中回答。"
+		},
+		"permission": {
+			"title": "需要权限：{{action}}",
+			"titleOnly": "需要权限",
+			"noDetails": "编码 CLI 未提供此操作的详细信息。",
+			"waitingForOthers": "有权在此处发言的人可以回答。",
+			"sent": "已发送回答。如果智能体的计算机处于离线状态，请在其恢复连接后再次回答。",
+			"answeredBy": "{{name}} 选择了“{{option}}”。",
+			"answered": "回答：“{{option}}”。",
+			"closed": "已关闭，无人回答。"
 		}
 	},
 	"environments": {

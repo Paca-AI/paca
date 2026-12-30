@@ -403,12 +403,17 @@ func (g guards) SessionEnvironment() func(http.Handler) http.Handler {
 		httpmw.SessionEnvironmentResource(g.sessionEnv, "projectId", "agentId", "sessionId")))
 }
 
-// ConversationAgent requires the action on the agent of the project
-// conversation the URL names, so a Deny on an agent also closes its
-// conversations. Declare it after the conversation's own gate.
+// ConversationAgent refuses the action when the role that allows the project
+// conversation the URL names denies it on the conversation's agent, so a Deny
+// on an agent also closes its conversations. No Allow on the agent is needed:
+// a role may be limited to conversations by conversation.agent_id alone.
+// Declare it after the conversation's own gate.
 func (g guards) ConversationAgent(action iam.Action) func(http.Handler) http.Handler {
-	return markGate(resConversationAgent, httpmw.RequireAction(g.iam, action,
-		httpmw.ConversationAgentResource(g.conversations, "conversationId")))
+	return markGate(resConversationAgent, httpmw.RequireActions(g.iam, httpmw.ActionCheck{
+		Action:   action,
+		Resource: httpmw.ProjectConversationResource(g.conversations, "conversationId"),
+		Through:  httpmw.ConversationAgentResource(g.conversations, "conversationId"),
+	}))
 }
 
 // ConversationEnvironment requires environments:read on the environment the

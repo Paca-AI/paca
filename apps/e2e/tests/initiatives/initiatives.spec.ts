@@ -439,7 +439,14 @@ test.describe("Timelines", () => {
 		);
 		const web = await createProject(request, name("TLWEB"));
 		const api = await createProject(request, name("TLAPI"));
-		const dates = { start_date: day(10), due_date: day(14) };
+		// The chart opens centred on today, so the bars start there. A fixed
+		// day of the month can sit under the sticky task column, where the
+		// press lands on the title and opens the task instead of dragging.
+		const fromToday = (days: number) => {
+			const date = new Date(Date.now() + days * 86_400_000);
+			return `${date.toISOString().slice(0, 10)}T00:00:00Z`;
+		};
+		const dates = { start_date: fromToday(0), due_date: fromToday(4) };
 		const moved = await createTaskWith(request, web, {
 			title: name("MOVED"),
 			...dates,
@@ -480,9 +487,11 @@ test.describe("Timelines", () => {
 			return (await response.json()).data.start_date as string;
 		};
 		expect(Date.parse(await startOf(web, moved.id))).toBeGreaterThan(
-			Date.parse(day(10)),
+			Date.parse(dates.start_date),
 		);
-		expect(Date.parse(await startOf(api, still.id))).toBe(Date.parse(day(10)));
+		expect(Date.parse(await startOf(api, still.id))).toBe(
+			Date.parse(dates.start_date),
+		);
 	});
 
 	test("The portfolio timeline shows each initiative as a bar", async ({

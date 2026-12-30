@@ -642,6 +642,22 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAgentSkillNameInvalid
 	case errors.Is(err, agentdom.ErrNotSupportedForACPAgent):
 		return http.StatusBadRequest, apierr.CodeAgentNotSupportedForACPAgent
+	case errors.Is(err, agentdom.ErrHookNotFound):
+		return http.StatusNotFound, apierr.CodeAgentHookNotFound
+	case errors.Is(err, agentdom.ErrHookCommandRequired):
+		return http.StatusBadRequest, apierr.CodeAgentHookCommandRequired
+	case errors.Is(err, agentdom.ErrHookEventInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentHookEventInvalid
+	case errors.Is(err, agentdom.ErrHookTimeoutInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentHookTimeoutInvalid
+	case errors.Is(err, agentdom.ErrHookOnErrorInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentHookOnErrorInvalid
+	case errors.Is(err, agentdom.ErrHookPositionInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentHookPositionInvalid
+	case errors.Is(err, agentdom.ErrHookBlockingInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentHookBlockingInvalid
+	case errors.Is(err, agentdom.ErrHookNotSupportedForAgentType):
+		return http.StatusBadRequest, apierr.CodeAgentHookNotSupportedForAgentType
 	case errors.Is(err, agentdom.ErrConversationNotFound):
 		return http.StatusNotFound, apierr.CodeAgentConversationNotFound
 	case errors.Is(err, agentdom.ErrConversationNotRunning):
@@ -1012,6 +1028,7 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAgentTypeNotFound,
 		apierr.CodeAgentMCPServerNotFound,
 		apierr.CodeAgentSkillNotFound,
+		apierr.CodeAgentHookNotFound,
 		apierr.CodeAgentConversationNotFound,
 		apierr.CodeAgentChatSessionNotFound,
 		apierr.CodeAgentEnvVarNotFound:
@@ -1035,6 +1052,13 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAgentSkillNameReserved,
 		apierr.CodeAgentSkillNameInvalid,
 		apierr.CodeAgentNotSupportedForACPAgent,
+		apierr.CodeAgentHookCommandRequired,
+		apierr.CodeAgentHookEventInvalid,
+		apierr.CodeAgentHookTimeoutInvalid,
+		apierr.CodeAgentHookOnErrorInvalid,
+		apierr.CodeAgentHookPositionInvalid,
+		apierr.CodeAgentHookBlockingInvalid,
+		apierr.CodeAgentHookNotSupportedForAgentType,
 		apierr.CodeAgentConversationInvalidCursor,
 		apierr.CodeAgentDefaultEnvironmentInvalid,
 		apierr.CodeAgentDefaultFolderInvalid,

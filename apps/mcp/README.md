@@ -350,6 +350,12 @@ A note view holds one document (a note) instead of a folder of them: it is not p
 - `preview_config_bundle` - Validate a bundle and report schema, handle conflict, model availability, environment, parallelism and Automation graph errors, warnings for MCP servers, custom LLM endpoints, missing LLM keys, `call_api` outbound requests and inactive Automation nodes, and required secrets without writing. Role assignability is checked at apply: an invalid or unassignable role can pass preview and is refused there. `roleIds` is required only when the bundle contains agents
 - `apply_config_bundle` - Import a bundle in one transaction as new agents and inactive Automations; `roleIds` is required for agents and must be assignable by the caller (bundle roles are never mapped), `handleOverrides` resolves agent handle conflicts and `defaultEnvironmentId` is required for `provider_cli` agents
 
+### Conversation transcripts
+
+`read_conversation` lets an agent with `conversations:read` follow a project-shared conversation. Private chats stay private.
+
+ACP permission requests and decisions appear on separate lines with the same request ID. A request may have been answered on a later page. When the request and decision are on the same page, the transcript shows the selected option's kind (for example, `reject_once`) if available. Otherwise it shows the option ID. A cancelled request is marked `cancelled`.
+
 ### 👥 Project Members (5 tools)
 - `list_project_members` - List the members of a project (paged), with their roles in the project and through its project group
 - `add_project_member` - Add a member to a project

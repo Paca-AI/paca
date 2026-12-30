@@ -899,6 +899,21 @@
 			"effort_xhigh": "Extra high",
 			"effort_max": "Max",
 			"effortHint": "Optional. Applied only if the provider supports the chosen level."
+		},
+		"acpAutoApprove": {
+			"label": "Auto-approve permission requests",
+			"onHint": "The coding CLI's requests are approved on the connected computer without asking anyone.",
+			"offHint": "The agent waits before each action the coding CLI asks about, until someone answers in the conversation."
+		},
+		"permission": {
+			"title": "Permission needed: {{action}}",
+			"titleOnly": "Permission needed",
+			"noDetails": "The coding CLI gave no details about this action.",
+			"waitingForOthers": "Someone with permission to reply here can answer this.",
+			"sent": "Answer sent. If the agent's computer is offline, answer again once it is back.",
+			"answeredBy": "{{name}} chose “{{option}}”.",
+			"answered": "Answered: “{{option}}”.",
+			"closed": "Closed without an answer."
 		}
 	},
 	"environments": {

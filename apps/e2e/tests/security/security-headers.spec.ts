@@ -132,7 +132,7 @@ test.describe("Security headers", () => {
 	// Storage (S3), avatars and images in Markdown can live on any host.
 	test("images and requests to other hosts are allowed", async ({ page }) => {
 		const png = Buffer.from(
-			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpQGQAAAABJRU5ErkJggg==",
+			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=",
 			"base64",
 		);
 		const hosts = [

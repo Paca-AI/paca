@@ -635,7 +635,13 @@ test.describe("Removing access altogether", () => {
 			`${API_URL}/admin/users/${s.member.userId}`,
 		);
 		expect(deleted.ok(), await deleted.text()).toBeTruthy();
-		await changeMatching(s.bob.probe, t, (ns) => ns.length === 0);
+		// Deleting an account ends its sessions, so there is no socket left to
+		// tell about rooms: the server closes it.
+		await expect
+			.poll(() => s.bob.probe.disconnects.map((d) => d.reason), {
+				timeout: 10_000,
+			})
+			.toContain("io server disconnect");
 		const since = Date.now();
 		await patchTask(request, s.projectId, task, name("x"));
 		await expectHeldBack(s.bob.probe, admin, task, since);

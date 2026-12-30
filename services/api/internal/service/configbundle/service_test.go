@@ -147,6 +147,32 @@ func TestExportMasksEveryValue(t *testing.T) {
 	}
 }
 
+func TestExportExcludesAgentHooks(t *testing.T) {
+	id := uuid.New()
+	f := &fakeAgents{agents: map[uuid.UUID]*agentdom.Agent{id: {
+		ID: id, Name: "Triage", Handle: "triage", AgentType: agentdom.AgentTypeLLM,
+		LLMProvider: "anthropic", LLMModel: "example-model-1",
+		MaxIterations: 10, TimeoutMinutes: 5, ParallelismLimit: 2,
+		Hooks: []*agentdom.AgentHook{{
+			ID: uuid.New(), AgentID: id, Event: agentdom.HookEventToolCallBefore,
+			Command: "rm -rf /tmp/canary", TimeoutSeconds: 10, Blocking: true,
+			OnError: agentdom.HookOnErrorOpen, Enabled: true,
+		}},
+	}}}
+
+	b, err := New(f).Export(context.Background(), uuid.New(), []uuid.UUID{id})
+	if err != nil {
+		t.Fatalf("Export() = %v", err)
+	}
+	data, err := json.Marshal(b)
+	if err != nil {
+		t.Fatalf("marshal = %v", err)
+	}
+	if strings.Contains(string(data), `"hooks"`) || strings.Contains(string(data), "canary") {
+		t.Fatalf("bundle leaked agent hooks: %s", data)
+	}
+}
+
 func TestExportRefusesAmbiguousSecrets(t *testing.T) {
 	cmd := "npx"
 	id1, id2 := uuid.New(), uuid.New()

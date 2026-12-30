@@ -20,12 +20,16 @@ import {
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { ChatProvider } from "@/components/chat/chat-context";
+import {
+	type ChatPermissions,
+	ChatProvider,
+} from "@/components/chat/chat-context";
 import {
 	ContextInjectionRow,
 	ContextItemReadOnlyRow,
 } from "@/components/chat/context-injection";
 import { MarkdownText } from "@/components/chat/markdown-text";
+import { PermissionRequestCard } from "@/components/chat/permission-request-card";
 import { ReasoningGroup } from "@/components/chat/reasoning";
 import { ToolFallback } from "@/components/chat/tool-fallback";
 import { ToolGroup } from "@/components/chat/tool-group";
@@ -33,6 +37,7 @@ import { TooltipIconButton } from "@/components/chat/tooltip-icon-button";
 import {
 	type ChatMessage,
 	type ChatPart,
+	type ChatPermissionPart,
 	type ChatToolCallPart,
 	toolCallStatus,
 } from "@/components/chat/types";
@@ -95,6 +100,8 @@ export type ThreadProps = {
 	/** Sends the typed text as the user's next message. */
 	onSend: (text: string) => Promise<void> | void;
 	onCancel?: (() => Promise<void> | void) | undefined;
+	/** Lets the viewer answer the agent's permission requests. */
+	permissions?: ChatPermissions | undefined;
 	components?: ThreadComponents | undefined;
 	/** Rendered inside the viewport, above the messages. */
 	viewportHeader?: ReactNode | undefined;
@@ -122,6 +129,7 @@ export const Thread: FC<ThreadProps> = ({
 	sendDisabled = false,
 	onSend,
 	onCancel,
+	permissions,
 	components,
 	viewportHeader,
 	viewportOverlay,
@@ -139,8 +147,8 @@ export const Thread: FC<ThreadProps> = ({
 
 	const lastMessageId = messages[messages.length - 1]?.id;
 	const chat = useMemo(
-		() => ({ isRunning, lastMessageId, send: onSend }),
-		[isRunning, lastMessageId, onSend],
+		() => ({ isRunning, lastMessageId, send: onSend, permissions }),
+		[isRunning, lastMessageId, onSend, permissions],
 	);
 
 	return (
@@ -443,7 +451,8 @@ type PartBlock =
 			key: string;
 			running: boolean;
 	  }
-	| { kind: "ask"; part: ChatToolCallPart; key: string };
+	| { kind: "ask"; part: ChatToolCallPart; key: string }
+	| { kind: "permission"; part: ChatPermissionPart; key: string };
 
 /** An ask_user_question call is a prompt for the user, not background work: it
  * stays outside the collapsible tool group so its answer buttons are visible
@@ -478,6 +487,8 @@ function groupParts(
 					streaming: messageRunning && isTail,
 				});
 			}
+		} else if (part.type === "permission") {
+			blocks.push({ kind: "permission", part, key: `p${part.requestId}` });
 		} else if (isAskPart(part)) {
 			blocks.push({ kind: "ask", part, key: part.toolCallId });
 		} else if (last?.kind === "tools") {
@@ -542,6 +553,10 @@ const AssistantMessage: FC<{
 									status={toolCallStatus(block.part, running)}
 									isLastMessage={isLast}
 								/>
+							);
+						case "permission":
+							return (
+								<PermissionRequestCard key={block.key} part={block.part} />
 							);
 						case "tools":
 							return (
