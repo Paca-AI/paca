@@ -165,6 +165,8 @@ test.describe("Signing a computer in as an agent", () => {
 		request,
 		playwright,
 	}) => {
+		// The account page is slow late in a run, see below.
+		test.slow();
 		const agent = await newAgent(request, "CONNECT");
 		await signIn(page);
 		const { accessToken, clientName } = await approve(page, request, agent);
@@ -200,7 +202,11 @@ test.describe("Signing a computer in as an agent", () => {
 			);
 
 			await page.goto(`${BASE_URL}/account/security`);
-			await expect(page.getByText(`as agent ${agent.name}`)).toBeVisible();
+			// The admin has one session per sign-in of the whole run, and WebKit
+			// takes seconds to draw that list before the rest of the page.
+			await expect(page.getByText(`as agent ${agent.name}`)).toBeVisible({
+				timeout: 15_000,
+			});
 			await page
 				.getByRole("button", { name: `Disconnect ${clientName}` })
 				.click();
