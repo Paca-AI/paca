@@ -258,9 +258,10 @@ func (s *Service) DeleteSprint(ctx context.Context, projectID, id uuid.UUID, act
 	if err != nil {
 		return err
 	}
-	// It goes on when the caller hangs up: the sprint is gone, so there is no
-	// second try that could still record this.
-	s.recordMoves(context.WithoutCancel(ctx), tasks, taskdom.FieldChange{Field: "sprint", Old: id.String(), New: "", OldName: sp.Name}, taskdom.RecordActivityInput{ActorID: actorID})
+	// The sprint is gone, so there is no second try that could still record this:
+	// it goes on when the caller hangs up.
+	ctx = context.WithoutCancel(ctx)
+	s.recordMoves(ctx, tasks, taskdom.FieldChange{Field: "sprint", Old: id.String(), New: "", OldName: sp.Name}, taskdom.RecordActivityInput{ActorID: actorID})
 	s.record(ctx, events.TopicSprintDeleted, sp)
 	s.publishSprintActivity(ctx, "sprint_deleted", sp)
 	return nil

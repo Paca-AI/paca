@@ -65,8 +65,7 @@ type ChangeLoader func(ctx context.Context, id uuid.UUID) (ChangeRepair, error)
 // no actor, no diff and no activity entry: it repairs delivery to live clients,
 // not the activity log. A client that gets one refetches what a change of that
 // entity could have moved, which is what it does for any change it cannot
-// place. It also makes visible changes no code path announces one by one, such
-// as the tasks a deleted sprint leaves without one.
+// place. It also makes visible changes no code path announces one by one.
 type ChangeReconciler struct {
 	outbox  changeoutbox.Repository
 	log     ChangeLogReader

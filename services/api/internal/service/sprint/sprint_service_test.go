@@ -28,6 +28,7 @@ type fakeSprintRepo struct {
 	// What DeleteSprint returns.
 	tasksOfDeleted []*taskdom.Task
 	deleteErr      error
+	onDelete       func()
 }
 
 func newFakeSprintRepo() *fakeSprintRepo {
@@ -104,6 +105,9 @@ func (r *fakeSprintRepo) DeleteSprint(_ context.Context, id uuid.UUID) ([]*taskd
 		return nil, r.deleteErr
 	}
 	delete(r.sprints, id)
+	if r.onDelete != nil {
+		r.onDelete()
+	}
 	return r.tasksOfDeleted, nil
 }
 
@@ -746,7 +750,10 @@ type recordedTaskActivity struct {
 	entries []taskdom.RecordActivityInput
 }
 
-func (r *recordedTaskActivity) RecordActivity(_ context.Context, in taskdom.RecordActivityInput) error {
+func (r *recordedTaskActivity) RecordActivity(ctx context.Context, in taskdom.RecordActivityInput) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.entries = append(r.entries, in)
@@ -854,8 +861,10 @@ func TestDeleteSprint_RecordsItInEachTask(t *testing.T) {
 		t.Fatalf("recorded %+v for a sprint that is still there", activity.entries)
 	}
 
-	repo.deleteErr = nil
-	if err := svc.DeleteSprint(context.Background(), projectID, sp.ID, &actor); err != nil {
+	// The sprint is gone, so it is recorded even if the caller hangs up now.
+	ctx, hangUp := context.WithCancel(context.Background())
+	repo.deleteErr, repo.onDelete = nil, hangUp
+	if err := svc.DeleteSprint(ctx, projectID, sp.ID, &actor); err != nil {
 		t.Fatal(err)
 	}
 	content, _ := json.Marshal(map[string]any{"changes": []map[string]string{{"field": "sprint", "old": sp.ID.String(), "new": "", "old_name": "Sprint 7"}}})

@@ -141,6 +141,17 @@ Created: 2026-01-02T03:04:05Z`);
 		);
 	});
 
+	it("names a sprint that was deleted, whose ID leads nowhere", async () => {
+		const text = await textFor({
+			content: {
+				changes: [
+					{ field: "sprint", old: "s-gone", new: "", old_name: "Sprint 7" },
+				],
+			},
+		});
+		expect(text).toContain("Summary: sprint: Sprint 7 → None");
+	});
+
 	it("shows rich text changes as text, not raw blocks", async () => {
 		const block = (text: string) => [
 			{ type: "paragraph", content: [{ type: "text", text, styles: {} }] },
