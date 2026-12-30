@@ -105,6 +105,10 @@ type AgentSpec struct {
 	Skills       []Skill     `json:"skills,omitempty"`
 	EnvVars      []EnvVar    `json:"env_vars,omitempty"`
 	RoleNames    []string    `json:"role_names,omitempty"`
+	// Agent hooks deliberately do not travel in paca.config/v1: they are
+	// arbitrary shell commands, and importing a bundle must never enable
+	// command execution silently. Export omits hooks; Parse rejects a
+	// "hooks" field.
 }
 
 // Limits mirrors the Agent limits that travel with the configuration. The

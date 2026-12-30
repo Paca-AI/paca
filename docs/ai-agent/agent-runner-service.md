@@ -149,6 +149,10 @@ See [git-agent-workflow.md](git-agent-workflow.md) for the tools, the credential
 
 `internal/executor/executor.go`'s `buildMCPServers` sends the agent's own configured `agent_mcp_servers` rows first, then always appends the built-in Paca MCP server last (so it can't be shadowed by a same-named user entry) whenever `PACA_API_URL` is configured. The server authenticates as the agent itself: `internal/repository/postgres/agent_key_repository.go` provides the agent's own API key (an `api_keys` row of its account; derived from `ENCRYPTION_KEY` and the agent id, so it is stable across conversations and only its hash is stored). The wire shape is ACP's real schema (a `type`-discriminated stdio/http/sse enum, `env` as an array of `{name, value}` pairs) — verified against the spec directly after a hand-guessed shape omitting both made `session/new` hang. `oauth`-transport servers (a value the DB schema allows) have no ACP equivalent yet and are skipped.
 
+### Hooks
+
+`internal/repository/postgres/agent_repository.go` loads an agent's `agent_hooks` rows ordered by `(position, id)` into `agent.Config.Hooks` on every turn (the trigger payload carries only IDs; the runner reads Postgres directly). For `llm` agents, `executor.configurePermissionGate` installs matching enabled `tool.call.before` hooks at the ACP `session/request_permission` seam; the hook command receives the JSON trigger on stdin and its exit code decides allow/block (see `internal/hooks`). Other lifecycle events are stored for later phases and are not executed yet.
+
 ---
 
 ## Pause / Resume / Stop / Heartbeat

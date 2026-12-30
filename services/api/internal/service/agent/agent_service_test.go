@@ -106,6 +106,11 @@ type mockAgentRepo struct {
 	createEnvVar                         func(ctx context.Context, v *agentdom.AgentEnvironmentVariable) error
 	updateEnvVar                         func(ctx context.Context, v *agentdom.AgentEnvironmentVariable) error
 	deleteEnvVar                         func(ctx context.Context, id uuid.UUID) error
+	listHooks                            func(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentHook, error)
+	findHookByID                         func(ctx context.Context, id uuid.UUID) (*agentdom.AgentHook, error)
+	createHook                           func(ctx context.Context, hook *agentdom.AgentHook) error
+	updateHook                           func(ctx context.Context, hook *agentdom.AgentHook) error
+	deleteHook                           func(ctx context.Context, id uuid.UUID) error
 	listConversations                    func(ctx context.Context, filter agentdom.ListConversationsFilter, limit int) ([]*agentdom.AgentConversation, bool, error)
 	findConversationByID                 func(ctx context.Context, id uuid.UUID) (*agentdom.AgentConversation, error)
 	findLatestConversationBySession      func(ctx context.Context, chatSessionID uuid.UUID) (*agentdom.AgentConversation, error)
@@ -431,6 +436,41 @@ func (m *mockAgentRepo) UpdateEnvVar(ctx context.Context, v *agentdom.AgentEnvir
 func (m *mockAgentRepo) DeleteEnvVar(ctx context.Context, id uuid.UUID) error {
 	if m.deleteEnvVar != nil {
 		return m.deleteEnvVar(ctx, id)
+	}
+	return nil
+}
+
+func (m *mockAgentRepo) ListHooks(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentHook, error) {
+	if m.listHooks != nil {
+		return m.listHooks(ctx, agentID)
+	}
+	return nil, nil
+}
+
+func (m *mockAgentRepo) FindHookByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentHook, error) {
+	if m.findHookByID != nil {
+		return m.findHookByID(ctx, id)
+	}
+	return nil, agentdom.ErrHookNotFound
+}
+
+func (m *mockAgentRepo) CreateHook(ctx context.Context, hook *agentdom.AgentHook) error {
+	if m.createHook != nil {
+		return m.createHook(ctx, hook)
+	}
+	return nil
+}
+
+func (m *mockAgentRepo) UpdateHook(ctx context.Context, hook *agentdom.AgentHook) error {
+	if m.updateHook != nil {
+		return m.updateHook(ctx, hook)
+	}
+	return nil
+}
+
+func (m *mockAgentRepo) DeleteHook(ctx context.Context, id uuid.UUID) error {
+	if m.deleteHook != nil {
+		return m.deleteHook(ctx, id)
 	}
 	return nil
 }

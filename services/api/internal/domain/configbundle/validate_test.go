@@ -66,6 +66,7 @@ func TestParseRejectsShape(t *testing.T) {
 		{"unknown top-level field", `{"schema":"paca.config/v1","resources":[],"extra":1}`, "extra: unknown field"},
 		{"env value field", `{"schema":"paca.config/v1","resources":[{"key":"agent/a","kind":"agent","spec":{"name":"A","handle":"a","agent_type":"llm","env_vars":[{"key":"K","value":"x"}]}}]}`, "env_vars[0].value: unknown field"},
 		{"limits max_tokens", `{"schema":"paca.config/v1","resources":[{"key":"agent/a","kind":"agent","spec":{"name":"A","handle":"a","agent_type":"llm","limits":{"max_tokens":20}}}]}`, "limits.max_tokens: unknown field"},
+		{"agent hooks excluded", `{"schema":"paca.config/v1","resources":[{"key":"agent/a","kind":"agent","spec":{"name":"A","handle":"a","agent_type":"llm","hooks":[]}}]}`, "hooks: unknown field"},
 		{"sensitive field with value", `{"schema":"paca.config/v1","resources":[],"access_token":"abc"}`, "access_token"},
 		{"not an object", `[]`, "must be a JSON object"},
 		{"trailing data", `{"schema":"paca.config/v1","resources":[]} {}`, "trailing data"},

@@ -143,6 +143,17 @@ func (m *mockAgentSvc) UpdateEnvVar(_ context.Context, _, _ uuid.UUID, _ agentdo
 	return nil, errors.New("not found")
 }
 func (m *mockAgentSvc) DeleteEnvVar(_ context.Context, _, _ uuid.UUID) error { return nil }
+func (m *mockAgentSvc) ListHooks(_ context.Context, _ uuid.UUID) ([]*agentdom.AgentHook, error) {
+	return nil, nil
+}
+func (m *mockAgentSvc) AddHook(_ context.Context, _ uuid.UUID, _ agentdom.AddHookInput) (*agentdom.AgentHook, error) {
+	return &agentdom.AgentHook{ID: uuid.New()}, nil
+}
+func (m *mockAgentSvc) UpdateHook(_ context.Context, _, _ uuid.UUID, _ agentdom.UpdateHookInput) (*agentdom.AgentHook, error) {
+	return nil, errors.New("not found")
+}
+func (m *mockAgentSvc) DeleteHook(_ context.Context, _, _ uuid.UUID) error { return nil }
+
 func (m *mockAgentSvc) ListConversations(ctx context.Context, filter agentdom.ListConversationsFilter, limit int) ([]*agentdom.AgentConversation, bool, error) {
 	if m.listConversations != nil {
 		return m.listConversations(ctx, filter, limit)
@@ -367,6 +378,7 @@ func newAgentRouter(svc agentdom.Service) chi.Router {
 		r.Route("/agents/{agentId}", func(r chi.Router) {
 			r.Post("/mcp-servers", h.AddMCPServer)
 			r.Post("/skills", h.AddSkill)
+			r.Post("/hooks", h.AddHook)
 			r.Post("/chat-sessions", h.StartChatSession)
 			r.Get("/acp-bridge-status", h.GetACPBridgeStatus)
 			r.Post("/verify-cli-login", h.VerifyCLILogin)

@@ -40,6 +40,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000120_grandfather_plugin_capabilities.sql` | Keeps the capabilities that now need approval for installed `com.paca.*` plugins. |
 | `000121_add_acp_auto_approve.sql` | Adds `agents.acp_auto_approve` (default `true`): whether the bridge approves an ACP agent's permission requests itself or a person answers them. |
 | `000122_add_project_imports.sql` | Imports from other tools: `project_imports` (one run, its progress, report and encrypted source credentials) and `project_import_items` (what each thing read became). Grants `projects:import` to custom roles that name `projects:create`. See [Project Import Contracts](../api/http-design.md#project-import-contracts). |
+| `000123_add_agent_hooks.sql` | Adds `agent_hooks`: per-agent lifecycle shell commands run by agent-runner with JSON stdin; agent-scoped first (project-level inheritance is a follow-up). |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -613,6 +614,26 @@ Table agent_skills {
 
   indexes {
     (agent_id, skill_name) [unique]
+  }
+}
+
+// Per-agent lifecycle hooks run by agent-runner with JSON stdin (000123).
+Table agent_hooks {
+  id uuid [primary key]
+  agent_id uuid [not null, ref: > agents.id]
+  event text [not null, note: 'session.start | turn.start | tool.call.before | tool.call.after | turn.end']
+  matcher text [not null, default: '']
+  command text [not null]
+  timeout_seconds integer [not null, default: 10, note: '1..60']
+  blocking boolean [not null, default: true, note: 'true only for tool.call.before']
+  on_error text [not null, default: 'open', note: 'open | closed']
+  enabled boolean [not null, default: true]
+  position integer [not null, default: 0]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (agent_id, position, id)
   }
 }
 

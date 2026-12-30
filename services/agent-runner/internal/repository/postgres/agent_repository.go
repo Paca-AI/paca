@@ -11,6 +11,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/Paca-AI/agent-runner/internal/hooks"
 	"github.com/Paca-AI/agent-runner/internal/secret"
 )
 
@@ -72,6 +73,18 @@ type envVarRecord struct {
 	EncryptedValue string `db:"encrypted_value"`
 }
 
+type hookRecord struct {
+	ID             string `db:"id"`
+	Event          string `db:"event"`
+	Matcher        string `db:"matcher"`
+	Command        string `db:"command"`
+	TimeoutSeconds int    `db:"timeout_seconds"`
+	Blocking       bool   `db:"blocking"`
+	OnError        string `db:"on_error"`
+	Enabled        bool   `db:"enabled"`
+	Position       int    `db:"position"`
+}
+
 // AgentRepository reads llm-type agent configuration. Read-only — agent
 // CRUD stays owned by services/api (see docs/architecture/service-
 // boundaries.md's Boundary Rule); this service only ever reads what it
@@ -106,8 +119,8 @@ func NewAgentRepository(db *sqlx.DB) *AgentRepository {
 }
 
 // FindByID loads one agent's full llm-type or provider_cli-type
-// conversation config — the base row plus its MCP servers, skills, and
-// environment variables (the same three tables, and the same rows,
+// conversation config — the base row plus its MCP servers, skills,
+// environment variables, and hooks (the same tables, and the same rows,
 // regardless of which of those two types the agent is — see
 // agent.Config.MCPServers' doc comment on why). Returns ErrNotLLMAgent for
 // an acp-type agent and sql.ErrNoRows (via the underlying Get) for a
@@ -145,6 +158,10 @@ func (r *AgentRepository) FindByID(ctx context.Context, id uuid.UUID) (*agent.Co
 	if err != nil {
 		return nil, err
 	}
+	agentHooks, err := r.listHooks(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 
 	return &agent.Config{
 		ID:                rec.ID,
@@ -169,6 +186,7 @@ func (r *AgentRepository) FindByID(ctx context.Context, id uuid.UUID) (*agent.Co
 		MCPServers:        mcpServers,
 		Skills:            skills,
 		EnvVars:           envVars,
+		Hooks:             agentHooks,
 	}, nil
 }
 
@@ -231,6 +249,38 @@ func (r *AgentRepository) listSkills(ctx context.Context, agentID uuid.UUID) ([]
 		})
 	}
 	return out, nil
+}
+
+func (r *AgentRepository) listHooks(ctx context.Context, agentID uuid.UUID) ([]hooks.Hook, error) {
+	var recs []hookRecord
+	err := r.db.SelectContext(ctx, &recs, `
+		SELECT id::text, event, matcher, command, timeout_seconds, blocking, on_error, enabled, position
+		FROM agent_hooks WHERE agent_id = $1
+		ORDER BY position, id
+	`, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list hooks for agent %s: %w", agentID, err)
+	}
+
+	out := make([]hooks.Hook, 0, len(recs))
+	for _, rec := range recs {
+		out = append(out, hookFromRecord(rec))
+	}
+	return out, nil
+}
+
+func hookFromRecord(rec hookRecord) hooks.Hook {
+	return hooks.Hook{
+		ID:             rec.ID,
+		Event:          hooks.Event(rec.Event),
+		Matcher:        rec.Matcher,
+		Command:        rec.Command,
+		TimeoutSeconds: rec.TimeoutSeconds,
+		Blocking:       rec.Blocking,
+		OnError:        hooks.OnError(rec.OnError),
+		Enabled:        rec.Enabled,
+		Position:       rec.Position,
+	}
 }
 
 func (r *AgentRepository) listEnvVars(ctx context.Context, agentID uuid.UUID) ([]agent.EnvVar, error) {

@@ -481,6 +481,12 @@ func New(deps Deps) http.Handler {
 					r.With(agentWrite, require.Control("agentId")).Post("/agents/{agentId}/env-vars", deps.Agent.AddGlobalAgentEnvVar)
 					r.With(agentWrite, require.Control("agentId")).Patch("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.UpdateGlobalAgentEnvVar)
 					r.With(agentWrite, require.Control("agentId")).Delete("/agents/{agentId}/env-vars/{envVarId}", deps.Agent.DeleteGlobalAgentEnvVar)
+
+					// Hooks
+					r.With(agentRead).Get("/agents/{agentId}/hooks", deps.Agent.ListGlobalAgentHooks)
+					r.With(agentWrite, require.Control("agentId")).Post("/agents/{agentId}/hooks", deps.Agent.AddGlobalAgentHook)
+					r.With(agentWrite, require.Control("agentId")).Patch("/agents/{agentId}/hooks/{hookId}", deps.Agent.UpdateGlobalAgentHook)
+					r.With(agentWrite, require.Control("agentId")).Delete("/agents/{agentId}/hooks/{hookId}", deps.Agent.DeleteGlobalAgentHook)
 				}
 
 				// Workspace branding (logo/favicon/primary color) — a
@@ -1228,6 +1234,12 @@ func New(deps Deps) http.Handler {
 						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/env-vars", deps.Agent.AddEnvVar)
 						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/{agentId}/env-vars/{envVarId}", deps.Agent.UpdateEnvVar)
 						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/{agentId}/env-vars/{envVarId}", deps.Agent.DeleteEnvVar)
+
+						// Hooks
+						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/hooks", deps.Agent.ListHooks)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Post("/{agentId}/hooks", deps.Agent.AddHook)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Patch("/{agentId}/hooks/{hookId}", deps.Agent.UpdateHook)
+						r.With(require.AgentManage(iam.ActionAgentsWrite), require.Control("agentId")).Delete("/{agentId}/hooks/{hookId}", deps.Agent.DeleteHook)
 
 						// Chat sessions. A session's messages ARE a conversation, so
 						// these are gated on conversations:read/write, not agents.*

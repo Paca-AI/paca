@@ -186,6 +186,7 @@ type Agent struct {
 	MCPServers []*AgentMCPServer
 	Skills     []*AgentSkill
 	EnvVars    []*AgentEnvironmentVariable
+	Hooks      []*AgentHook
 
 	// AssignedCommentTrigger, off by default, makes a comment by a person on
 	// a task this agent is assigned to start a comment_mention conversation
@@ -358,6 +359,22 @@ type AgentEnvironmentVariable struct {
 	AgentID        uuid.UUID
 	Key            string
 	EncryptedValue string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// AgentHook is a shell command bound to a lifecycle event for an agent.
+type AgentHook struct {
+	ID             uuid.UUID
+	AgentID        uuid.UUID
+	Event          string
+	Matcher        string
+	Command        string
+	TimeoutSeconds int
+	Blocking       bool
+	OnError        string
+	Enabled        bool
+	Position       int
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }

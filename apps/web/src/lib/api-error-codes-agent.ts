@@ -33,6 +33,15 @@ export const agentApiErrorCodes = {
 	// this agent (usually a stale member picker) — see agent-detail.tsx's
 	// AccessTab.
 	AgentAccessGrantExists: "AGENT_ACCESS_GRANT_EXISTS",
+	// Agent hook configuration errors — see agent hook CRUD routes.
+	AgentHookNotFound: "AGENT_HOOK_NOT_FOUND",
+	AgentHookCommandRequired: "AGENT_HOOK_COMMAND_REQUIRED",
+	AgentHookEventInvalid: "AGENT_HOOK_EVENT_INVALID",
+	AgentHookTimeoutInvalid: "AGENT_HOOK_TIMEOUT_INVALID",
+	AgentHookOnErrorInvalid: "AGENT_HOOK_ON_ERROR_INVALID",
+	AgentHookPositionInvalid: "AGENT_HOOK_POSITION_INVALID",
+	AgentHookBlockingInvalid: "AGENT_HOOK_BLOCKING_INVALID",
+	AgentHookNotSupportedForAgentType: "AGENT_HOOK_NOT_SUPPORTED_FOR_AGENT_TYPE",
 	// Sent instead of dispatching a new chat turn when the agent is already
 	// at parallelism_limit running conversations and the request didn't opt
 	// into on_busy: "queue" | "force" — error_details carries "running"/
