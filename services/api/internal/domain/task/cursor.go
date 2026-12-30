@@ -3,8 +3,9 @@ package taskdom
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // TaskCursor holds the stable ordering fields for keyset-based pagination.
@@ -86,15 +87,40 @@ func EncodeTaskCursor(t *Task, sort TaskSort) string {
 	return base64.URLEncoding.EncodeToString(b)
 }
 
-// DecodeTaskCursor parses a cursor token produced by EncodeTaskCursor.
+// DecodeTaskCursor parses a token produced by EncodeTaskCursor.
+// Malformed tokens return ErrInvalidCursor so both task lists report a client error.
 func DecodeTaskCursor(s string) (*TaskCursor, error) {
 	b, err := base64.URLEncoding.DecodeString(s)
 	if err != nil {
-		return nil, fmt.Errorf("decode cursor base64: %w", err)
+		return nil, ErrInvalidCursor
 	}
 	var c TaskCursor
 	if err := json.Unmarshal(b, &c); err != nil {
-		return nil, fmt.Errorf("decode cursor json: %w", err)
+		return nil, ErrInvalidCursor
+	}
+	// The encoder writes a hyphenated UUID. Validate also accepts UUID URNs,
+	// which PostgreSQL cannot use in the keyset comparison.
+	if c.CreatedAt.IsZero() || len(c.ID) != 36 || uuid.Validate(c.ID) != nil {
+		return nil, ErrInvalidCursor
+	}
+	if c.SortTimeVal != nil {
+		// Custom fields can also contain RFC3339 timestamps. Compare the
+		// calendar day as stored, just like customFieldDateExpr in the query.
+		day, err := time.Parse(time.DateOnly, *c.SortTimeVal)
+		if err != nil {
+			day, err = time.Parse(time.RFC3339, *c.SortTimeVal)
+		}
+		if err != nil || day.Year() == 0 {
+			return nil, ErrInvalidCursor
+		}
+		value := day.Format(time.DateOnly)
+		c.SortTimeVal = &value
+	}
+	// These two sorts always have a value. Other sorts allow NULL, and
+	// cursors predating sort support have no sort key at all.
+	if (c.SortBy == "importance" && c.SortNumVal == nil) ||
+		(c.SortBy == "title" && c.SortStrVal == nil) {
+		return nil, ErrInvalidCursor
 	}
 	c.CreatedAt = c.CreatedAt.UTC()
 	return &c, nil

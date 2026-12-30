@@ -1364,7 +1364,7 @@ func (r *TaskRepository) ListTasks(ctx context.Context, projectID uuid.UUID, fil
 	if filter.CursorAfter != nil {
 		cur, err := taskdom.DecodeTaskCursor(*filter.CursorAfter)
 		if err != nil {
-			return nil, false, fmt.Errorf("task repo: invalid cursor: %w", err)
+			return nil, false, err
 		}
 		applyCursorWhere(b, cur, sort)
 	}
@@ -1475,7 +1475,7 @@ func (r *TaskRepository) ListAssignedTasks(ctx context.Context, memberIDs []uuid
 	if cursorAfter != nil {
 		cur, err := taskdom.DecodeTaskCursor(*cursorAfter)
 		if err != nil {
-			return nil, false, fmt.Errorf("task repo: invalid cursor: %w", err)
+			return nil, false, err
 		}
 		applyCursorWhere(b, cur, sort)
 	}
