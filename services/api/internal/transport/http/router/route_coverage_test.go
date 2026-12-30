@@ -82,7 +82,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		GroupRoles:          fixedRoles{},
 		Sprint:              handler.NewSprintHandler(nil, nil),
 		View:                handler.NewViewHandler(nil),
-		Attachment:          handler.NewAttachmentHandler(nil, nil),
+		Attachment:          handler.NewAttachmentHandler(nil, nil, nil),
 		Document:            handler.NewDocumentHandler(nil, nil),
 		DocFile:             handler.NewDocFileHandler(nil),
 		File:                handler.NewFileHandler(nil, nil, nil),

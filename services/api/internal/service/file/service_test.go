@@ -123,6 +123,14 @@ func (r *fakeRepo) TaskFolder(_ context.Context, _, node uuid.UUID) (*filedom.Ta
 	}
 	return nil, nil
 }
+func (r *fakeRepo) TaskFolders(context.Context, uuid.UUID, uuid.UUID) (*filedom.TaskFolders, error) {
+	return &filedom.TaskFolders{}, nil
+}
+func (r *fakeRepo) EnsureTaskFolder(_ context.Context, p, task uuid.UUID) (uuid.UUID, error) {
+	root := folder("PACA-9", filedom.SystemKeyTask, &p)
+	r.nodes[root.ID], r.tasks[root.ID] = root, task
+	return root.ID, nil
+}
 func (r *fakeRepo) Touch(context.Context, uuid.UUID, uuid.UUID) error { r.touched++; return nil }
 
 type fakeFiles struct {
@@ -377,6 +385,52 @@ func TestUpdateRenamesAndMovesInOneStep(t *testing.T) {
 	repo.moveErr = nil
 	if n, err := svc.Update(t.Context(), scope, actor, f.ID, &name, true, &dst.ID); err != nil || n.Name != name || repo.moved[f.ID] != &dst.ID {
 		t.Fatalf("update = %+v, %v, moved to %v", n, err, repo.moved[f.ID])
+	}
+}
+
+// The task's own route makes folders in that task only, and tells open clients as
+// Files does.
+func TestCreateTaskFolder(t *testing.T) {
+	task := uuid.New()
+	mine, sub := folder("PACA-1", filedom.SystemKeyTask, &project), folder("Designs", "", &project)
+	theirs, plain, trashed := folder("PACA-2", filedom.SystemKeyTask, &project), folder("Specs", "", &project), folder("Old", "", &project)
+	file := fileNode("a.txt", filedom.SourceTaskAttachment, mine)
+	now := time.Now()
+	trashed.DeletedAt = &now
+	repo := newFakeRepo(mine, sub, theirs, plain, trashed, file)
+	repo.tasks = map[uuid.UUID]uuid.UUID{mine.ID: task, sub.ID: task, trashed.ID: task, file.ID: task, theirs.ID: uuid.New()}
+	svc, _, _ := newSvc(repo)
+	sink := &recordingSink{}
+	svc.WithRealtime(sink)
+
+	for what, parent := range map[string]uuid.UUID{"another task's folder": theirs.ID, "a project folder": plain.ID,
+		"a trashed folder": trashed.ID, "a file": file.ID, "an unknown folder": uuid.New()} {
+		if _, err := svc.CreateTaskFolder(t.Context(), project, task, actor, &parent, "New"); !errors.Is(err, attachmentdom.ErrFolderNotInTask) {
+			t.Errorf("in %s = %v, want ErrFolderNotInTask", what, err)
+		}
+	}
+	before := len(repo.nodes)
+	if _, err := svc.CreateTaskFolder(t.Context(), project, task, actor, nil, "a/b"); !errors.Is(err, filedom.ErrNameInvalid) || len(repo.nodes) != before {
+		t.Errorf("bad name = %v with %d new folders, want ErrNameInvalid and none", err, len(repo.nodes)-before)
+	}
+	if len(sink.msgs) != 0 {
+		t.Fatalf("announced %+v for folders that were not made", sink.msgs)
+	}
+
+	n, err := svc.CreateTaskFolder(t.Context(), project, task, actor, &sub.ID, "  Drafts ")
+	if err != nil || n.Name != "Drafts" || *n.ParentID != sub.ID {
+		t.Fatalf("in a subfolder = %+v, %v", n, err)
+	}
+	if len(sink.msgs) != 1 || sink.msgs[0].Payload["change"] != changeCreated || folderIDs(t, sink.msgs[0])[0] != sub.ID.String() {
+		t.Fatalf("announced %+v, want one folder made in %s", sink.msgs, sub.ID)
+	}
+	if n, err = svc.CreateTaskFolder(t.Context(), project, task, actor, nil, "Top"); err != nil || repo.nodes[*n.ParentID].SystemKey != filedom.SystemKeyTask {
+		t.Fatalf("without a parent = %+v, %v; want it in the task's own folder", n, err)
+	}
+
+	repo.tasksGone = true
+	if _, err := svc.CreateTaskFolder(t.Context(), project, task, actor, &sub.ID, "New"); !errors.Is(err, attachmentdom.ErrTaskNotInProject) {
+		t.Errorf("on a deleted task = %v, want ErrTaskNotInProject", err)
 	}
 }
 

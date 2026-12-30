@@ -57,8 +57,9 @@ type Service interface {
 
 	// ListTaskAttachments returns one page of the attachments of the given task;
 	// see TaskAttachmentRepository.ListTaskAttachments for the paging contract.
-	// Verifies taskID belongs to projectID before proceeding.
-	ListTaskAttachments(ctx context.Context, projectID, taskID uuid.UUID, cursorAfter *string, limit int) ([]*TaskAttachment, bool, int, error)
+	// Verifies taskID belongs to projectID before proceeding, and answers
+	// ErrFolderNotInTask for a folderID outside the task's folder.
+	ListTaskAttachments(ctx context.Context, projectID, taskID uuid.UUID, folderID *uuid.UUID, cursorAfter *string, limit int) ([]*TaskAttachment, bool, int, error)
 
 	// DeleteTaskAttachment moves the attachment's file to the trash (an
 	// annotation screenshot goes back to the project's screenshot folder).

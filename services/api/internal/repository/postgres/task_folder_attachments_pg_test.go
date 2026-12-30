@@ -17,7 +17,7 @@ import (
 
 func attachmentIDs(t *testing.T, repo *AttachmentRepository, task uuid.UUID) []uuid.UUID {
 	t.Helper()
-	page, _, total, err := repo.ListTaskAttachments(t.Context(), task, nil, 50)
+	page, _, total, err := repo.ListTaskAttachments(t.Context(), task, nil, nil, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestTaskAttachments_AreTheFilesOfTheTaskFolder(t *testing.T) {
 	var paged []uuid.UUID
 	var cursor *string
 	for range 10 {
-		page, more, _, err := repo.ListTaskAttachments(t.Context(), task, cursor, 1)
+		page, more, _, err := repo.ListTaskAttachments(t.Context(), task, nil, cursor, 1)
 		if err != nil {
 			t.Fatal(err)
 		}

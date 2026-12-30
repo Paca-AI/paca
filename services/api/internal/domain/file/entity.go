@@ -175,6 +175,23 @@ type TaskFolder struct {
 	Live bool
 }
 
+// TaskFolders is the folders a task's attachments are sorted into.
+type TaskFolders struct {
+	// RootID is the task's own folder; nil while the task has none.
+	RootID *uuid.UUID
+	// Folders are all folders below it, by name.
+	Folders []TaskSubfolder
+}
+
+// TaskSubfolder is a folder inside a task's folder.
+type TaskSubfolder struct {
+	ID       uuid.UUID
+	ParentID uuid.UUID
+	Name     string
+	// FileCount counts the files directly in it.
+	FileCount int
+}
+
 // LiveTask is the folder's task, or nil when there is no folder or the task is
 // deleted.
 func (f *TaskFolder) LiveTask() *uuid.UUID {

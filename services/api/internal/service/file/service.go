@@ -3,6 +3,7 @@ package filesvc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -167,6 +168,45 @@ func (s *Service) CreateFolder(ctx context.Context, scope filedom.Scope, actor u
 	}
 	s.announce(ctx, scope, changeCreated, n, parentID)
 	return s.repo.GetNode(ctx, n.ID, actor)
+}
+
+// TaskFolders lists the folders a task's attachments are sorted into.
+func (s *Service) TaskFolders(ctx context.Context, projectID, taskID uuid.UUID) (*filedom.TaskFolders, error) {
+	return s.repo.TaskFolders(ctx, projectID, taskID)
+}
+
+// CreateTaskFolder is CreateFolder inside a task's folder, for a caller who may
+// change the task: any other parent is refused as not being in the task.
+func (s *Service) CreateTaskFolder(ctx context.Context, projectID, taskID, actor uuid.UUID, parentID *uuid.UUID, name string) (*filedom.Node, error) {
+	// Checked here too, so that a bad name leaves no empty task folder behind.
+	name, err := validateName(name)
+	if err != nil {
+		return nil, err
+	}
+	if parentID == nil {
+		root, err := s.repo.EnsureTaskFolder(ctx, projectID, taskID)
+		if err != nil {
+			return nil, err
+		}
+		parentID = &root
+	} else {
+		in, err := s.repo.TaskFolder(ctx, projectID, *parentID)
+		if err != nil {
+			return nil, err
+		}
+		if in == nil || in.TaskID != taskID {
+			return nil, attachmentdom.ErrFolderNotInTask
+		}
+		if !in.Live {
+			return nil, attachmentdom.ErrTaskNotInProject
+		}
+	}
+	n, err := s.CreateFolder(ctx, filedom.Scope{ProjectID: &projectID}, actor, parentID, name)
+	// A file, or a folder that is in the trash.
+	if errors.Is(err, filedom.ErrNotFolder) || errors.Is(err, filedom.ErrNodeTrashed) || errors.Is(err, filedom.ErrNodeNotFound) {
+		return nil, attachmentdom.ErrFolderNotInTask
+	}
+	return n, err
 }
 
 // Rename renames a node.

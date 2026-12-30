@@ -128,7 +128,7 @@ func (r *fakeAttachmentRepo) taskFiles(taskID uuid.UUID) map[uuid.UUID]*attachme
 	return out
 }
 
-func (r *fakeAttachmentRepo) ListTaskAttachments(_ context.Context, taskID uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
+func (r *fakeAttachmentRepo) ListTaskAttachments(_ context.Context, taskID uuid.UUID, _ *uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := slices.Collect(maps.Values(r.taskFiles(taskID)))
@@ -299,7 +299,7 @@ func buildAttachmentTestRouter(attachRepo *fakeAttachmentRepo, store *fakeStorag
 		Task:         handler.NewTaskHandler(taskService, viewService, active),
 		Sprint:       handler.NewSprintHandler(sprintService, viewService),
 		View:         handler.NewViewHandler(viewService),
-		Attachment:   handler.NewAttachmentHandler(attachmentService, active),
+		Attachment:   handler.NewAttachmentHandler(attachmentService, nil, active),
 		Log:          log,
 	})
 }

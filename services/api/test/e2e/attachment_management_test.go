@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"slices"
@@ -457,6 +458,76 @@ func TestE2EAttachmentManagement_Subfolders(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("activity = %q, want %q", got, want)
+	}
+}
+
+// TestE2EAttachmentManagement_FoldersOnTheTask makes and lists a task's folders
+// as somebody who may change tasks but has no access to the project's files.
+func TestE2EAttachmentManagement_FoldersOnTheTask(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	if env.attachmentSvc == nil {
+		t.Skip("attachment service not available (RustFS container did not start)")
+	}
+	owner := newOwner(t, env)
+	projID := createProject(t, env, owner, "Task folders")
+	project := "/api/v1/projects/" + projID
+	addMember(t, env, owner, projID, newUser(t, env, "tasks-only"), createRole(t, env, owner, project+"/roles", "Tasks only",
+		projectRolePolicy(projID, "projects:read", "tasks:read", "tasks:write")))
+	addMember(t, env, owner, projID, newUser(t, env, "reader"), createRole(t, env, owner, project+"/roles", "Reader",
+		projectRolePolicy(projID, "projects:read", "tasks:read")))
+	client, reader := newLoggedInClient(t, env, "tasks-only", rulesPassword), newLoggedInClient(t, env, "reader", rulesPassword)
+	newTask := func(title string) (path string) {
+		t.Helper()
+		return project + "/tasks/" + createdID(t, mustDoJSON(t, env, owner, http.MethodPost, project+"/tasks", map[string]any{"title": title}, http.StatusCreated)) + "/attachments"
+	}
+	task, other := newTask("a"), newTask("b")
+	list := func(c *http.Client, path string) (root any, folders []any) {
+		t.Helper()
+		data := assertDataMap(t, mustDoJSON(t, env, c, http.MethodGet, path+"/folders", nil, http.StatusOK))
+		folders, ok := data["folders"].([]any)
+		if !ok {
+			t.Fatalf("folders = %v, want a list", data["folders"])
+		}
+		return data["root_id"], folders
+	}
+	refused := func(c *http.Client, method, path string, body any, status int, code string) {
+		t.Helper()
+		if got, e := doJSON(t, env, c, method, path, body); got != status || (code != "" && e.ErrorCode != code) {
+			t.Errorf("%s %s %v = %d %s, want %d %s", method, path, body, got, e.ErrorCode, status, code)
+		}
+	}
+
+	if root, folders := list(client, task); root != nil || len(folders) != 0 {
+		t.Fatalf("a task nobody attached anything to = %v %v, want null and an empty list", root, folders)
+	}
+	designs := assertDataMap(t, mustDoJSON(t, env, client, http.MethodPost, task+"/folders", map[string]any{"name": "Designs"}, http.StatusCreated))
+	root, folders := list(reader, task)
+	if root == nil || designs["parent_id"] != root || designs["name"] != "Designs" || designs["file_count"] != float64(0) || len(folders) != 1 || !maps.Equal(folders[0].(map[string]any), designs) {
+		t.Fatalf("made %v; the list says root %v and %v", designs, root, folders)
+	}
+	sub := createdID(t, mustDoJSON(t, env, client, http.MethodPost, task+"/folders", map[string]any{"name": "Old", "parent_id": designs["id"]}, http.StatusCreated))
+
+	foreign := createdID(t, mustDoJSON(t, env, client, http.MethodPost, other+"/folders", map[string]any{"name": "Theirs"}, http.StatusCreated))
+	refused(client, http.MethodPost, task+"/folders", map[string]any{"name": "x", "parent_id": foreign}, http.StatusNotFound, "FILE_NODE_NOT_FOUND")
+	refused(client, http.MethodGet, task+"?folder_id="+foreign, nil, http.StatusNotFound, "FILE_NODE_NOT_FOUND")
+	refused(client, http.MethodGet, task+"?folder_id=nope", nil, http.StatusBadRequest, "")
+	refused(client, http.MethodPost, task+"/folders", map[string]any{"name": "a/b"}, http.StatusBadRequest, "FILE_NAME_INVALID")
+	refused(reader, http.MethodPost, task+"/folders", map[string]any{"name": "x"}, http.StatusForbidden, "")
+	refused(client, http.MethodGet, project+"/tasks/"+uuid.NewString()+"/attachments/folders", nil, http.StatusNotFound, "TASK_NOT_FOUND")
+
+	for _, folder := range []any{designs["id"], sub} {
+		session := assertDataMap(t, mustDoJSON(t, env, client, http.MethodPost, task+"/initiate-upload",
+			map[string]any{"file_name": "a.txt", "content_type": "text/plain", "file_size": 1, "folder_id": folder}, http.StatusCreated))
+		mustDoJSON(t, env, client, http.MethodPost, task+"/complete-upload", map[string]any{"file_id": session["file_id"]}, http.StatusCreated)
+	}
+	for path, want := range map[string]float64{task: 2, task + "?folder_id=" + sub: 1, task + "?folder_id=" + root.(string): 0} {
+		if data := assertDataMap(t, mustDoJSON(t, env, reader, http.MethodGet, path, nil, http.StatusOK)); data["total_count"] != want || float64(len(data["items"].([]any))) != want {
+			t.Errorf("%s: %v files, total %v; want %v", path, len(data["items"].([]any)), data["total_count"], want)
+		}
+	}
+	if _, folders := list(reader, task); len(folders) != 2 || folders[0].(map[string]any)["file_count"] != float64(1) {
+		t.Errorf("folders = %v, want two with one file each", folders)
 	}
 }
 

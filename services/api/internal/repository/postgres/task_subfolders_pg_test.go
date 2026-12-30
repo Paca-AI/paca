@@ -313,6 +313,84 @@ func TestTaskSubfolders_TrashDoesNotLoseAFileThatArrivesMeanwhile(t *testing.T) 
 	})
 }
 
+// The task card reads the folders with what the task may show, not through Files.
+func TestTaskSubfolders_ListForTheTask(t *testing.T) {
+	f := newTaskFilesFx(t)
+	bare := uuid.New()
+	pgExec(t, f.db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,3,'c')`, bare, f.project)
+	zebra, apple := f.mkdir("zebra", &f.folder), f.mkdir("Apple", &f.folder)
+	mid := f.mkdir("mid", &zebra)
+	gone := f.mkdir("Gone", &f.folder)
+	if _, err := f.trash(gone, false); err != nil {
+		t.Fatal(err)
+	}
+	f.mkdir("Elsewhere", &f.otherFiles)
+	one, two := f.attach("one.txt", mid), f.attach("two.txt", mid)
+	top := f.attach("top.txt", f.folder)
+	pgExec(t, f.db, `UPDATE files SET upload_status = 'pending' WHERE id = $1`, f.attach("pending.txt", mid))
+	pgExec(t, f.db, `UPDATE files SET deleted_at = NOW() WHERE id = $1`, f.attach("gone.txt", mid))
+
+	got, err := f.files.TaskFolders(t.Context(), f.project, f.task)
+	if err != nil || got.RootID == nil || *got.RootID != f.folder {
+		t.Fatalf("folders = %+v, %v; want root %s", got, err, f.folder)
+	}
+	want := []filedom.TaskSubfolder{
+		{ID: apple, ParentID: f.folder, Name: "Apple"},
+		{ID: mid, ParentID: zebra, Name: "mid", FileCount: 2},
+		{ID: zebra, ParentID: f.folder, Name: "zebra"},
+	}
+	if !slices.Equal(got.Folders, want) {
+		t.Fatalf("folders = %+v, want %+v", got.Folders, want)
+	}
+
+	for what, tc := range map[string]struct {
+		folder uuid.UUID
+		files  []uuid.UUID
+	}{"a folder": {mid, []uuid.UUID{one, two}}, "the task's own folder": {f.folder, []uuid.UUID{top}}, "an empty one": {zebra, nil}} {
+		page, more, total, err := f.attachments.ListTaskAttachments(t.Context(), f.task, &tc.folder, nil, 1)
+		if err != nil || total != len(tc.files) || more != (len(tc.files) > 1) || len(page) != min(1, len(tc.files)) {
+			t.Fatalf("%s: %d of %d files, more %v, %v; want %d", what, len(page), total, more, err, len(tc.files))
+		}
+		for _, a := range page {
+			if !slices.Contains(tc.files, a.FileID) {
+				t.Errorf("%s: lists %s", what, a.File.FileName)
+			}
+		}
+		if more {
+			cursor := attachmentdom.EncodeCursor(page[0])
+			if page, more, total, err = f.attachments.ListTaskAttachments(t.Context(), f.task, &tc.folder, &cursor, 1); err != nil || len(page) != 1 || more || total != len(tc.files) {
+				t.Errorf("%s, next page: %d files, more %v, total %d, %v", what, len(page), more, total, err)
+			}
+		}
+	}
+
+	// A task nobody attached anything to has no folder until it is needed.
+	if got, err := f.files.TaskFolders(t.Context(), f.project, bare); err != nil || got.RootID != nil || len(got.Folders) != 0 {
+		t.Fatalf("folders of a task with none = %+v, %v", got, err)
+	}
+	root, err := f.files.EnsureTaskFolder(t.Context(), f.project, bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := f.files.EnsureTaskFolder(t.Context(), f.project, bare); err != nil || again != root {
+		t.Fatalf("second time = %s, %v; want the same folder %s", again, err, root)
+	}
+	if got, err := f.files.TaskFolders(t.Context(), f.project, bare); err != nil || got.RootID == nil || *got.RootID != root {
+		t.Fatalf("folders after that = %+v, %v; want root %s", got, err, root)
+	}
+
+	// Not through another project, and not for a deleted task.
+	pgExec(t, f.db, `UPDATE tasks SET deleted_at = NOW() WHERE id = $1`, f.other)
+	for what, ids := range map[string][2]uuid.UUID{"another project": {uuid.New(), f.task}, "a deleted task": {f.project, f.other}, "an unknown task": {f.project, uuid.New()}} {
+		if _, err := f.files.TaskFolders(t.Context(), ids[0], ids[1]); !errors.Is(err, attachmentdom.ErrTaskNotInProject) {
+			t.Errorf("%s: list = %v, want ErrTaskNotInProject", what, err)
+		}
+		if _, err := f.files.EnsureTaskFolder(t.Context(), ids[0], ids[1]); !errors.Is(err, attachmentdom.ErrTaskNotInProject) {
+			t.Errorf("%s: ensure = %v, want ErrTaskNotInProject", what, err)
+		}
+	}
+}
+
 // An upload on the task can go straight into one of its subfolders, and each
 // attachment says which folder it is in, so that a client can draw the tree.
 func TestTaskSubfolders_UploadIntoOne(t *testing.T) {

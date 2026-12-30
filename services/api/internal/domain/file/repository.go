@@ -65,6 +65,12 @@ type Repository interface {
 	// TaskFolder returns the task folder that a file or folder of the project
 	// is, or lies in, trashed or not. Nil when there is none.
 	TaskFolder(ctx context.Context, projectID, nodeID uuid.UUID) (*TaskFolder, error)
+	// TaskFolders lists the live folders of a task of the project, and
+	// EnsureTaskFolder returns the task's own, made if it has none yet. Both
+	// answer attachmentdom.ErrTaskNotInProject for a task that is deleted or not
+	// in the project.
+	TaskFolders(ctx context.Context, projectID, taskID uuid.UUID) (*TaskFolders, error)
+	EnsureTaskFolder(ctx context.Context, projectID, taskID uuid.UUID) (uuid.UUID, error)
 	// Touch records that the user opened the item.
 	Touch(ctx context.Context, userID, itemID uuid.UUID) error
 }

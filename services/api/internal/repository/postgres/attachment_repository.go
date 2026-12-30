@@ -167,23 +167,28 @@ const taskAttachmentSelectSQL = taskFilesCTE + `
 
 // ListTaskAttachments returns one page of the task's attachments, with the
 // associated file metadata eagerly loaded, ordered by (created_at, id)
-// ascending. The total counts every attachment of the task.
-func (r *AttachmentRepository) ListTaskAttachments(ctx context.Context, taskID uuid.UUID, cursorAfter *string, limit int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
+// ascending. With folderID only the files directly in that folder of the task are
+// listed. The total counts every attachment of the task, or of the folder.
+func (r *AttachmentRepository) ListTaskAttachments(ctx context.Context, taskID uuid.UUID, folderID *uuid.UUID, cursorAfter *string, limit int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	if limit <= 0 {
 		limit = 30
 	}
+	sink := &argList{args: []any{taskID.String()}}
+	inFolder := ` WHERE TRUE`
+	if folderID != nil {
+		inFolder = ` WHERE f.folder_id = ` + sink.addArg(*folderID)
+	}
 	var total int
-	if err := r.db.GetContext(ctx, &total, taskFilesCTE+` SELECT COUNT(*)`+taskAttachmentFromSQL, taskID.String()); err != nil {
+	if err := r.db.GetContext(ctx, &total, taskFilesCTE+` SELECT COUNT(*)`+taskAttachmentFromSQL+inFolder, sink.args...); err != nil {
 		return nil, false, 0, fmt.Errorf("attachment repo: count task attachments: %w", err)
 	}
-	q := taskAttachmentSelectSQL
-	sink := &argList{args: []any{taskID.String()}}
+	q := taskAttachmentSelectSQL + inFolder
 	if cursorAfter != nil {
 		at, id, err := attachmentdom.DecodeCursor(*cursorAfter)
 		if err != nil {
 			return nil, false, 0, err
 		}
-		q += ` WHERE (f.created_at, ` + taskAttachmentIDSQL + `) > (` + sink.addArg(at) + `, ` + sink.addArg(id.String()) + `::uuid)`
+		q += ` AND (f.created_at, ` + taskAttachmentIDSQL + `) > (` + sink.addArg(at) + `, ` + sink.addArg(id.String()) + `::uuid)`
 	}
 	q += ` ORDER BY f.created_at, ` + taskAttachmentIDSQL + ` LIMIT ` + sink.addArg(limit+1)
 	var rows []taskAttachmentWithFileRow

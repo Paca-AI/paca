@@ -159,7 +159,9 @@ var ops = []op{
 	{cmd: "task link remove", route: "DELETE /projects/{project}/tasks/{task}/links/{link}", short: "Remove a link"},
 	{cmd: "task link all", route: "GET /projects/{project}/task-links", short: "Every link of one type between the project's tasks", flags: "?type=link_type!," + cursorFlags},
 
-	{cmd: "task attachment list", route: "GET /projects/{project}/tasks/{task}/attachments", short: "Files attached to a task", flags: cursorFlags, cols: "file.file_name:NAME,file.file_size:SIZE,file.content_type:TYPE,id:ID"},
+	{cmd: "task attachment list", route: "GET /projects/{project}/tasks/{task}/attachments", short: "Files attached to a task, or in one of its folders", flags: "?folder=folder_id," + cursorFlags, cols: "file.file_name:NAME,file.file_size:SIZE,file.content_type:TYPE,id:ID"},
+	{cmd: "task attachment folders", route: "GET /projects/{project}/tasks/{task}/attachments/folders", short: "The folders of a task's attachments"},
+	{cmd: "task attachment mkdir", route: "POST /projects/{project}/tasks/{task}/attachments/folders", short: "Create a folder for a task's attachments", flags: "name!,parent=parent_id"},
 	{cmd: "task attachment view", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}", short: "Show an attachment"},
 	{cmd: "task attachment url", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}/download-url", short: "A download link"},
 	{cmd: "task attachment read", route: "GET /projects/{project}/tasks/{task}/attachments/{attachment}/content", short: "Print an attachment"},

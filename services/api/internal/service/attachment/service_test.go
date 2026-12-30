@@ -55,7 +55,7 @@ func (r *fakeRepo) UpdateFileStatus(_ context.Context, _ uuid.UUID, _ attachment
 }
 func (r *fakeRepo) DeleteFile(_ context.Context, _ uuid.UUID) error { return nil }
 
-func (r *fakeRepo) ListTaskAttachments(_ context.Context, _ uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
+func (r *fakeRepo) ListTaskAttachments(_ context.Context, _ uuid.UUID, _ *uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	return nil, false, 0, nil
 }
 func (r *fakeRepo) FindTaskAttachment(_ context.Context, _, id uuid.UUID) (*attachmentdom.TaskAttachment, error) {
@@ -153,8 +153,8 @@ func newTestService(actualObjectBytes []byte, declaredFileSize int64) (svc *Serv
 }
 
 // Who may change one task may not put files into another's folder, or into the
-// project's Files, by naming the folder in an upload.
-func TestUploadIntoAFolderOutsideTheTaskIsRefused(t *testing.T) {
+// project's Files, by naming the folder; nor list what is there.
+func TestAFolderOutsideTheTaskIsRefused(t *testing.T) {
 	task, mine, elsewhere, user := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	repo := &fakeRepo{files: map[uuid.UUID]*attachmentdom.File{}, folders: []uuid.UUID{mine}}
 	svc := New(repo, fakeTaskChecker{}, fakeDocChecker{}, &fakeStore{}, "b")
@@ -163,7 +163,14 @@ func TestUploadIntoAFolderOutsideTheTaskIsRefused(t *testing.T) {
 		t.Fatalf("start = %v with %d files, want ErrFolderNotInTask and none", err, len(repo.files))
 	}
 
-	// The folder was moved off the task, or trashed, after the upload started.
+	if _, _, _, err := svc.ListTaskAttachments(t.Context(), uuid.New(), task, &elsewhere, nil, 10); !errors.Is(err, attachmentdom.ErrFolderNotInTask) {
+		t.Fatalf("list = %v, want ErrFolderNotInTask", err)
+	}
+	if _, _, _, err := svc.ListTaskAttachments(t.Context(), uuid.New(), task, &mine, nil, 10); err != nil {
+		t.Fatalf("list the task's own folder: %v", err)
+	}
+
+	// The folder was trashed after the upload started.
 	id := uuid.New()
 	repo.files[id] = &attachmentdom.File{ID: id, StorageKey: "tasks/" + task.String() + "/x/a.txt", UploadStatus: attachmentdom.UploadStatusPending, FolderID: &elsewhere}
 	repo.attachments = map[uuid.UUID]*attachmentdom.TaskAttachment{id: {ID: id}}

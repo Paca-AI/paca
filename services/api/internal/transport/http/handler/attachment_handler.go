@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Paca-AI/api/internal/apierr"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	filedom "github.com/Paca-AI/api/internal/domain/file"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/middleware"
@@ -19,14 +21,22 @@ import (
 // AttachmentHandler handles task-attachment endpoints.
 type AttachmentHandler struct {
 	svc      attachmentdom.Service
+	folders  taskFolders
 	activity taskdom.ActivityRecorder
 }
 
+// taskFolders is the part of the file manager that keeps the folders a task's
+// attachments are sorted into.
+type taskFolders interface {
+	TaskFolders(ctx context.Context, projectID, taskID uuid.UUID) (*filedom.TaskFolders, error)
+	CreateTaskFolder(ctx context.Context, projectID, taskID, actor uuid.UUID, parentID *uuid.UUID, name string) (*filedom.Node, error)
+}
+
 // NewAttachmentHandler returns an AttachmentHandler wired to the attachment
-// service and to the task activity log, which gets an entry for every
-// attachment added or removed.
-func NewAttachmentHandler(svc attachmentdom.Service, activity taskdom.ActivityRecorder) *AttachmentHandler {
-	return &AttachmentHandler{svc: svc, activity: activity}
+// service, to the file manager for the folders, and to the task activity log,
+// which gets an entry for every attachment added or removed.
+func NewAttachmentHandler(svc attachmentdom.Service, folders taskFolders, activity taskdom.ActivityRecorder) *AttachmentHandler {
+	return &AttachmentHandler{svc: svc, folders: folders, activity: activity}
 }
 
 // InitiateUpload handles POST /projects/:projectId/tasks/:taskId/attachments/initiate-upload.
@@ -127,7 +137,58 @@ func (h *AttachmentHandler) CompleteUpload(w http.ResponseWriter, r *http.Reques
 	presenter.Created(w, r, dto.TaskAttachmentFromEntity(attachment))
 }
 
+// ListFolders handles GET /projects/:projectId/tasks/:taskId/attachments/folders:
+// every folder the task's attachments are sorted into, as a flat list.
+func (h *AttachmentHandler) ListFolders(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	folders, err := h.folders.TaskFolders(r.Context(), projectID, taskID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.TaskFoldersFromEntity(folders))
+}
+
+// CreateFolder handles POST /projects/:projectId/tasks/:taskId/attachments/folders.
+// Without a parent_id the folder goes into the task's own folder.
+func (h *AttachmentHandler) CreateFolder(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.CreateFileFolderRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	actorID, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+	folder, err := h.folders.CreateTaskFolder(r.Context(), projectID, taskID, actorID, req.ParentID, req.Name)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.TaskFolderResponse{ID: folder.ID, ParentID: *folder.ParentID, Name: folder.Name})
+}
+
 // ListTaskAttachments handles GET /projects/:projectId/tasks/:taskId/attachments.
+// With ?folder_id= only the files directly in that folder of the task are listed.
 func (h *AttachmentHandler) ListTaskAttachments(w http.ResponseWriter, r *http.Request) {
 	projectID, err := parseProjectID(r)
 	if err != nil {
@@ -145,8 +206,17 @@ func (h *AttachmentHandler) ListTaskAttachments(w http.ResponseWriter, r *http.R
 		presenter.Error(w, r, err)
 		return
 	}
+	var folderID *uuid.UUID
+	if raw := r.URL.Query().Get("folder_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid folder_id"))
+			return
+		}
+		folderID = &id
+	}
 	cursor := parseCursorParam(r)
-	attachments, hasMore, total, err := h.svc.ListTaskAttachments(r.Context(), projectID, taskID, cursor, pageSize)
+	attachments, hasMore, total, err := h.svc.ListTaskAttachments(r.Context(), projectID, taskID, folderID, cursor, pageSize)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

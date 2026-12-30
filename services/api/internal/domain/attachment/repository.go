@@ -26,8 +26,9 @@ type TaskAttachmentRepository interface {
 	// of its folder and subfolders) with their file metadata, ordered by
 	// created_at then id ascending. cursorAfter is the
 	// cursor from EncodeCursor (nil for the first page); hasMore reports whether
-	// more follow and total counts every attachment of the task.
-	ListTaskAttachments(ctx context.Context, taskID uuid.UUID, cursorAfter *string, limit int) (attachments []*TaskAttachment, hasMore bool, total int, err error)
+	// more follow and total counts every attachment of the task. With folderID
+	// both cover only the files directly in that folder.
+	ListTaskAttachments(ctx context.Context, taskID uuid.UUID, folderID *uuid.UUID, cursorAfter *string, limit int) (attachments []*TaskAttachment, hasMore bool, total int, err error)
 	// FindTaskAttachment returns ErrAttachmentNotFound for an attachment of
 	// another task.
 	FindTaskAttachment(ctx context.Context, taskID, id uuid.UUID) (*TaskAttachment, error)

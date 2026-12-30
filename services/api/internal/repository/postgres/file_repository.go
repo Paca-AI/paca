@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
+	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	filedom "github.com/Paca-AI/api/internal/domain/file"
 )
 
@@ -937,6 +938,57 @@ func taskFolder(ctx context.Context, q sqlx.QueryerContext, projectID *uuid.UUID
 		return nil, fmt.Errorf("file repo: task folder: %w", err)
 	}
 	return &filedom.TaskFolder{ID: f.ID, TaskID: f.Task.UUID, Live: f.Live}, nil
+}
+
+// TaskFolders lists the live folders below the task's folder by name, each with
+// the number of files directly in it.
+func (r *FileRepository) TaskFolders(ctx context.Context, projectID, taskID uuid.UUID) (*filedom.TaskFolders, error) {
+	root, err := r.ownTaskFolder(ctx, `(SELECT d.id FROM file_folders d WHERE d.task_id = t.id)`, projectID, taskID)
+	if err != nil {
+		return nil, err
+	}
+	out := &filedom.TaskFolders{}
+	if !root.Valid {
+		return out, nil
+	}
+	out.RootID = &root.UUID
+	var rows []struct {
+		ID        uuid.UUID `db:"id"`
+		ParentID  uuid.UUID `db:"parent_id"`
+		Name      string    `db:"name"`
+		FileCount int       `db:"file_count"`
+	}
+	if err := r.db.SelectContext(ctx, &rows, taskFilesCTE+`
+		SELECT d.id, d.parent_id, d.name,
+		       (SELECT COUNT(*) FROM files f
+		         WHERE f.folder_id = d.id AND f.upload_status = 'uploaded' AND f.deleted_at IS NULL) AS file_count
+		  FROM dirs JOIN file_folders d ON d.id = dirs.id
+		 WHERE d.task_id IS NULL
+		 ORDER BY lower(d.name), d.id`, taskID); err != nil {
+		return nil, fmt.Errorf("file repo: task folders: %w", err)
+	}
+	for _, f := range rows {
+		out.Folders = append(out.Folders, filedom.TaskSubfolder(f))
+	}
+	return out, nil
+}
+
+// EnsureTaskFolder returns the task's own folder, which is made if needed.
+func (r *FileRepository) EnsureTaskFolder(ctx context.Context, projectID, taskID uuid.UUID) (uuid.UUID, error) {
+	root, err := r.ownTaskFolder(ctx, `file_ensure_task_folder(t.id)`, projectID, taskID)
+	return root.UUID, err
+}
+
+func (r *FileRepository) ownTaskFolder(ctx context.Context, expr string, projectID, taskID uuid.UUID) (uuid.NullUUID, error) {
+	var id uuid.NullUUID
+	err := r.db.GetContext(ctx, &id, `SELECT `+expr+` FROM tasks t WHERE t.id = $1 AND t.project_id = $2 AND t.deleted_at IS NULL`, taskID, projectID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return id, attachmentdom.ErrTaskNotInProject
+	}
+	if err != nil {
+		return id, fmt.Errorf("file repo: task's folder: %w", err)
+	}
+	return id, nil
 }
 
 // fileRelationsTaskQuery builds the scoped SQL query for the task a project

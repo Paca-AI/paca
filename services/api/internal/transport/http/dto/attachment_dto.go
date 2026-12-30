@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	filedom "github.com/Paca-AI/api/internal/domain/file"
 	"github.com/Paca-AI/api/internal/platform/storage"
 )
 
@@ -85,6 +86,22 @@ type TaskAttachmentResponse struct {
 	FolderPath []attachmentdom.Folder `json:"folder_path"`
 }
 
+// TaskFolderResponse is one folder inside a task's folder.
+type TaskFolderResponse struct {
+	ID       uuid.UUID `json:"id"`
+	ParentID uuid.UUID `json:"parent_id"`
+	Name     string    `json:"name"`
+	// FileCount counts the files directly in the folder.
+	FileCount int `json:"file_count"`
+}
+
+// TaskFoldersResponse is the answer of GET .../attachments/folders. RootID is
+// the task's own folder, null while the task has none.
+type TaskFoldersResponse struct {
+	RootID  *uuid.UUID           `json:"root_id"`
+	Folders []TaskFolderResponse `json:"folders"`
+}
+
 // DownloadURLResponse wraps a short-lived presigned download URL.
 type DownloadURLResponse struct {
 	URL string `json:"url"`
@@ -133,6 +150,16 @@ func TaskAttachmentFromEntity(a *attachmentdom.TaskAttachment) TaskAttachmentRes
 		resp.FolderID = a.File.FolderID
 	}
 	return resp
+}
+
+// TaskFoldersFromEntity maps a task's folders to a response, whose list is never
+// null.
+func TaskFoldersFromEntity(f *filedom.TaskFolders) TaskFoldersResponse {
+	out := TaskFoldersResponse{RootID: f.RootID, Folders: make([]TaskFolderResponse, 0, len(f.Folders))}
+	for _, d := range f.Folders {
+		out.Folders = append(out.Folders, TaskFolderResponse(d))
+	}
+	return out
 }
 
 // FileFromEntity maps an attachmentdom.File to a FileResponse DTO.

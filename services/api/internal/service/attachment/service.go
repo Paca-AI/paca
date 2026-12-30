@@ -115,7 +115,7 @@ func (s *Service) InitiateUpload(ctx context.Context, projectID uuid.UUID, in at
 }
 
 // requireFolder refuses a folder that is not in the task's folder: the caller may
-// change this task's attachments, not another's or the project's files.
+// see or change this task's attachments, not another's or the project's files.
 func (s *Service) requireFolder(ctx context.Context, taskID uuid.UUID, folderID *uuid.UUID) error {
 	if folderID == nil {
 		return nil
@@ -148,7 +148,7 @@ func (s *Service) CompleteUpload(ctx context.Context, projectID uuid.UUID, in at
 	if f.UploadStatus != attachmentdom.UploadStatusPending {
 		return nil, attachmentdom.ErrUploadNotPending
 	}
-	// The folder may have been trashed, or moved off the task, while the bytes uploaded.
+	// The folder may have been trashed while the bytes uploaded.
 	if err := s.requireFolder(ctx, in.TaskID, f.FolderID); err != nil {
 		return nil, err
 	}
@@ -285,12 +285,16 @@ func (s *Service) GetTaskAttachment(ctx context.Context, projectID, taskID, atta
 	return s.repo.FindTaskAttachment(ctx, taskID, attachmentID)
 }
 
-// ListTaskAttachments returns one page of the attachments of the given task.
-func (s *Service) ListTaskAttachments(ctx context.Context, projectID, taskID uuid.UUID, cursorAfter *string, limit int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
+// ListTaskAttachments returns one page of the attachments of the given task, or
+// of one folder of it.
+func (s *Service) ListTaskAttachments(ctx context.Context, projectID, taskID uuid.UUID, folderID *uuid.UUID, cursorAfter *string, limit int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
 		return nil, false, 0, err
 	}
-	return s.repo.ListTaskAttachments(ctx, taskID, cursorAfter, limit)
+	if err := s.requireFolder(ctx, taskID, folderID); err != nil {
+		return nil, false, 0, err
+	}
+	return s.repo.ListTaskAttachments(ctx, taskID, folderID, cursorAfter, limit)
 }
 
 // DeleteTaskAttachment moves the attachment's file to the Files trash, from

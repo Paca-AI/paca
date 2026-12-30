@@ -51,6 +51,12 @@ type Service interface {
 	Path(ctx context.Context, scope Scope, id uuid.UUID) ([]*Node, error)
 
 	CreateFolder(ctx context.Context, scope Scope, actor uuid.UUID, parentID *uuid.UUID, name string) (*Node, error)
+	// TaskFolders and CreateTaskFolder are for a task's own routes, whose caller
+	// may change the task but perhaps not the project's files. A nil parentID is
+	// the task's folder, which is made if needed; one outside the task is
+	// attachmentdom.ErrFolderNotInTask.
+	TaskFolders(ctx context.Context, projectID, taskID uuid.UUID) (*TaskFolders, error)
+	CreateTaskFolder(ctx context.Context, projectID, taskID, actor uuid.UUID, parentID *uuid.UUID, name string) (*Node, error)
 	Rename(ctx context.Context, scope Scope, actor, id uuid.UUID, name string) (*Node, error)
 	Move(ctx context.Context, scope Scope, actor, id uuid.UUID, parentID *uuid.UUID) (*Node, error)
 	// Update renames and/or moves a node, validating both before writing either.
