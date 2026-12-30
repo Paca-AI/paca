@@ -193,7 +193,7 @@ test.describe("File manager", () => {
 		await expect(item(page, "notes.txt")).toBeVisible();
 	});
 
-	test("a task attachment appears in the task's default folder and is deleted with it", async ({
+	test("a task attachment appears in the task's default folder and is trashed from there", async ({
 		page,
 		request,
 	}) => {
@@ -224,17 +224,22 @@ test.describe("File manager", () => {
 		await taskFolder.dblclick();
 		await expect(item(page, "spec.txt")).toBeVisible();
 
-		// The file is managed: it cannot be renamed, but deleting it is permanent.
+		// A file in a task's folder can be renamed, and goes to the trash like
+		// any other.
 		await item(page, "spec.txt").click({ button: "right" });
-		await expect(page.getByRole("menuitem", { name: "Rename" })).toHaveCount(0);
-		await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-		await page.getByRole("button", { name: "Delete", exact: true }).click();
+		await expect(
+			page.getByRole("menuitem", { name: "Rename" }),
+		).toBeVisible();
+		await page.getByRole("menuitem", { name: "Move to trash" }).click();
 		await expect(item(page, "spec.txt")).toHaveCount(0);
 
 		const attachments = await request.get(
 			`${API_URL}/projects/${projectId}/tasks/${taskId}/attachments`,
 		);
 		expect((await attachments.json()).data.items).toHaveLength(0);
+
+		await page.goto(filesUrl(projectId, "/trash"));
+		await expect(item(page, "spec.txt")).toBeVisible();
 	});
 
 	test("restoring a deleted attachment from the trash puts it back on its task", async ({

@@ -9,6 +9,7 @@ Feature: Tasks from the terminal
     When a file is attached to a task
     Then it is listed with its name and size, and downloads unchanged
     And a list of them longer than a page says so, and can be read to its end
+    And a file can be moved into a folder made on the task, and stays attached
 
   Scenario: The board, and writing with an agent
     Then tasks can be grouped as a board shows them

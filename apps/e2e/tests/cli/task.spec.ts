@@ -160,6 +160,26 @@ test.describe("Tasks from the terminal", () => {
 		const paged = ["task", "attachment", "list", "1", "--limit", "1"];
 		expect((await cli.ok(...paged)).stderr).toContain("More: --cursor ");
 		expect(await cli.table(...paged, "--all")).toHaveLength(2);
+
+		// A file can be moved into a folder of the task, and stays attached.
+		const mkdir = (...args: string[]) =>
+			cli.json<{ id: string }>("task", "attachment", "mkdir", "1", ...args);
+		const specs = await mkdir("--name", "Specs");
+		const drafts = await mkdir("--name", "Drafts", "--parent", specs.id);
+		expect(
+			await cli.json("task", "attachment", "folders", "1"),
+		).toMatchObject({
+			folders: [
+				{ name: "Drafts", parent_id: specs.id, file_count: 0 },
+				{ name: "Specs", file_count: 0 },
+			],
+		});
+		const [moved] = await attachments();
+		await cli.ok("file", "edit", moved.ID, "--move", "--parent", drafts.id);
+		expect(
+			await cli.table("task", "attachment", "list", "1", "--folder", drafts.id),
+		).toMatchObject([{ ID: moved.ID }]);
+		expect(await attachments()).toHaveLength(2);
 	});
 
 	test("are grouped as a board shows them, and can be written by an agent", async ({
