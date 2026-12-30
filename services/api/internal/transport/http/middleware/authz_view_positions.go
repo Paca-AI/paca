@@ -61,8 +61,9 @@ func RequireViewIDs(a *iam.Authorizer, action iam.Action, projectParam string) f
 					continue
 				}
 				seen[id] = struct{}{}
-				res, err := a.Authorize(r.Context(), p, string(action), "project/"+projectID+"/view/"+id.String())
-				if !proceedIfAllowed(w, r, res.Allowed, err) {
+				resource := "project/" + projectID + "/view/" + id.String()
+				res, err := a.Authorize(r.Context(), p, string(action), resource)
+				if !proceedWithResult(w, r, string(action), resource, p, res, err) {
 					return
 				}
 			}

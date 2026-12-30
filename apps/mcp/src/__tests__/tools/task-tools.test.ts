@@ -695,7 +695,7 @@ describe("handleTaskTool – update_task", () => {
 				{ projectId: "p1", taskId: "t1", statusId: "bad-id" },
 				client403,
 			),
-		).rejects.toThrow("list_task_statuses");
+		).rejects.toThrow(/^Permission denied: insufficient permissions$/);
 	});
 
 	it("does not append list_task_statuses hint when statusId is omitted", async () => {

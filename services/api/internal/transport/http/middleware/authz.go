@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -47,16 +48,18 @@ func proceedWithResult(w http.ResponseWriter, r *http.Request, action, resource 
 	if res.Allowed {
 		return true
 	}
-	logAuthzDeny(r, action, resource, p, res)
+	LogAuthzDeny(r.Context(), action, resource, p, res)
 	if res.InvalidAttribute != "" {
-		presenter.Error(w, r, invalidAttributeError(res))
+		presenter.Error(w, r, InvalidAttributeError(res))
 		return false
 	}
 	presenter.Error(w, r, apierr.New(apierr.CodeForbidden, "insufficient permissions"))
 	return false
 }
 
-func invalidAttributeError(res iam.Result) error {
+// InvalidAttributeError converts an IAM invalid-attribute rejection into a 400
+// apierr naming the offending request field.
+func InvalidAttributeError(res iam.Result) error {
 	field := res.InvalidAttribute
 	if _, after, ok := strings.Cut(field, "."); ok {
 		field = after
@@ -67,13 +70,15 @@ func invalidAttributeError(res iam.Result) error {
 	return apierr.New(apierr.CodeBadRequest, fmt.Sprintf("%s not found in project", field))
 }
 
-func logAuthzDeny(r *http.Request, action, resource string, p iam.Principal, res iam.Result) {
+// LogAuthzDeny emits a debug log with the denied action, resource, principal,
+// request_id, and any invalid attribute details.
+func LogAuthzDeny(ctx context.Context, action, resource string, p iam.Principal, res iam.Result) {
 	attrs := []any{
 		"action", action,
 		"resource", resource,
 		"principal_type", p.Type,
 		"principal_id", p.ID,
-		"request_id", httpx.RequestIDFromContext(r.Context()),
+		"request_id", httpx.RequestIDFromContext(ctx),
 	}
 	if res.InvalidAttribute != "" {
 		attrs = append(attrs, "invalid_attribute", res.InvalidAttribute)
@@ -81,5 +86,5 @@ func logAuthzDeny(r *http.Request, action, resource string, p iam.Principal, res
 			attrs = append(attrs, "invalid_value", res.InvalidValue)
 		}
 	}
-	slog.DebugContext(r.Context(), "authz denied", attrs...)
+	slog.DebugContext(ctx, "authz denied", attrs...)
 }

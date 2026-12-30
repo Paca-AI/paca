@@ -53,8 +53,9 @@ func RequireDocView(a *iam.Authorizer, action iam.Action, projectParam string) f
 				presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "authorization not configured"))
 				return
 			}
-			res, err := a.Authorize(r.Context(), p, string(action), "project/"+projectID+"/view/"+viewID.String())
-			if proceedIfAllowed(w, r, res.Allowed, err) {
+			resource := "project/" + projectID + "/view/" + viewID.String()
+			res, err := a.Authorize(r.Context(), p, string(action), resource)
+			if proceedWithResult(w, r, string(action), resource, p, res, err) {
 				next.ServeHTTP(w, r)
 			}
 		})

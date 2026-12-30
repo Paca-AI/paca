@@ -66,7 +66,7 @@ func RequireItemTasks(a *iam.Authorizer, action iam.Action, projectParam string)
 				ids = append(ids, it.TaskID)
 			}
 			res, err := a.AuthorizeBulk(r.Context(), p, string(action), projectID, "task", distinctIDStrings(ids), iam.BulkChange{})
-			if !proceedIfAllowed(w, r, res.Allowed, err) {
+			if !proceedWithResult(w, r, string(action), "project/"+projectID+"/task/*", p, res, err) {
 				return
 			}
 			next.ServeHTTP(w, r)

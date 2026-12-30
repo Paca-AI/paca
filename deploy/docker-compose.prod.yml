@@ -267,6 +267,7 @@ services:
     environment:
       ENV: ${ENVIRONMENT:-production}
       PORT: 8080
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       # Defaults to the bundled postgres. Set DATABASE_URL explicitly when using
       # an external database (and scale postgres to 0).
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}

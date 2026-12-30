@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -196,26 +194,23 @@ func (h *DocumentHandler) authorizeDocWrite(ctx context.Context, p iam.Principal
 	if folderID != nil {
 		attrs["doc.folder_id"] = []string{folderID.String()}
 	}
+	var resource string
 	var res iam.Result
 	var err error
 	if existing == nil {
-		res, err = h.authz.AuthorizeCreate(ctx, p, string(iam.ActionDocsWrite), "project/"+projectID.String()+"/doc/*", attrs)
+		resource = "project/" + projectID.String() + "/doc/*"
+		res, err = h.authz.AuthorizeCreate(ctx, p, string(iam.ActionDocsWrite), resource, attrs)
 	} else {
-		res, err = h.authz.AuthorizeChange(ctx, p, string(iam.ActionDocsWrite), docResource(projectID, existing.ID), attrs)
+		resource = docResource(projectID, existing.ID)
+		res, err = h.authz.AuthorizeChange(ctx, p, string(iam.ActionDocsWrite), resource, attrs)
 	}
 	if err != nil {
 		return err
 	}
 	if !res.Allowed {
+		middleware.LogAuthzDeny(ctx, string(iam.ActionDocsWrite), resource, p, res)
 		if res.InvalidAttribute != "" {
-			field := res.InvalidAttribute
-			if _, after, ok := strings.Cut(field, "."); ok {
-				field = after
-			}
-			if res.InvalidValue != "" {
-				return apierr.New(apierr.CodeBadRequest, fmt.Sprintf("%s %s not found in project", field, res.InvalidValue))
-			}
-			return apierr.New(apierr.CodeBadRequest, fmt.Sprintf("%s not found in project", field))
+			return middleware.InvalidAttributeError(res)
 		}
 		return apierr.New(apierr.CodeForbidden, "insufficient permissions")
 	}

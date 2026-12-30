@@ -62,6 +62,8 @@ spec:
               value: "production"
             - name: PORT
               value: "8080"
+            - name: LOG_LEVEL
+              value: {{ .Values.api.logLevel | quote }}
             # Same value agent-runner reads: this service only echoes it on
             # GET /environments/config so the UI can hide the docker toggles.
             - name: SANDBOX_DOCKER_IN_SANDBOX

@@ -463,13 +463,12 @@ export function getTaskTools(): Tool[] {
 
 /**
  * Appends a hint pointing to list_task_statuses when a create_task or
- * update_task call with statusId fails due to a rejected status_id (or a 403
- * from an older API server).
+ * update_task call with statusId fails due to a rejected status_id.
  */
 function withStatusIdHint(err: unknown, statusId: string | undefined): unknown {
 	if (!statusId || !(err instanceof Error)) return err;
 	const msg = err.message;
-	if (!msg.includes("status_id") && !msg.startsWith("Permission denied")) {
+	if (!msg.includes("status_id")) {
 		return err;
 	}
 	if (msg.includes("list_task_statuses")) return err;
