@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/platform/messaging"
 	"github.com/Paca-AI/api/internal/platform/storage"
 	activitysvc "github.com/Paca-AI/api/internal/service/activity"
 )
@@ -126,6 +128,11 @@ type Service struct {
 	publicURL   string
 	activity    TaskActivityRecorder
 	activityLog activitysvc.Recorder
+	// What a task made from an annotation announces besides its history; see
+	// WithTaskAnnouncements.
+	publisher    *messaging.Publisher
+	userSet      UserSetFieldRecorder
+	taskSnapshot func(*taskdom.Task) any
 }
 
 // Activity topics for page annotations. They are recorded against the
@@ -186,6 +193,22 @@ type TaskActivityRecorder interface {
 // TaskActivityRecorder). Without it no activity is recorded (e.g. in tests).
 func (s *Service) WithActivityRecorder(r TaskActivityRecorder) *Service {
 	s.activity = r
+	return s
+}
+
+// UserSetFieldRecorder records which fields of a task a person chose, so that
+// autofill leaves them alone. taskdom.AutofillRepository satisfies it.
+type UserSetFieldRecorder interface {
+	RecordUserSetFields(ctx context.Context, taskID uuid.UUID, fieldKeys []string) error
+}
+
+// WithTaskAnnouncements makes a task created from an annotation known in the
+// way TaskHandler.CreateTask does: publisher tells each assignee (and starts an
+// assigned agent), userSet keeps a chosen task type from autofill, and snapshot
+// renders the task for realtime clients (dto.TaskSnapshot, which this package
+// cannot import from the transport layer). Without it none of that happens.
+func (s *Service) WithTaskAnnouncements(publisher *messaging.Publisher, userSet UserSetFieldRecorder, snapshot func(*taskdom.Task) any) *Service {
+	s.publisher, s.userSet, s.taskSnapshot = publisher, userSet, snapshot
 	return s
 }
 
@@ -439,16 +462,26 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 	if err != nil {
 		return nil, fmt.Errorf("annotation svc: create task: %w", err)
 	}
+	// Before the activity entry, which is what makes autofill look at the task.
+	if s.userSet != nil && in.TaskTypeID != nil {
+		if err := s.userSet.RecordUserSetFields(ctx, task.ID, []string{"task_type_id"}); err != nil {
+			slog.Warn("annotation svc: failed to record user-set fields", "task_id", task.ID, "err", err)
+		}
+	}
 	if s.activity != nil {
 		content, _ := json.Marshal(map[string]any{"title": task.Title})
-		_ = s.activity.RecordActivity(ctx, taskdom.RecordActivityInput{
+		entry := taskdom.RecordActivityInput{
 			TaskID:       task.ID,
 			ProjectID:    projectID,
 			ActorID:      &in.ActorID,
 			Origin:       taskdom.OriginAnnotation,
 			ActivityType: taskdom.ActivityTypeTaskCreated,
 			Content:      content,
-		})
+		}
+		if s.taskSnapshot != nil {
+			entry.Snapshot = s.taskSnapshot(task)
+		}
+		_ = s.activity.RecordActivity(ctx, entry)
 	}
 
 	if a.ScreenshotFileID != nil {
@@ -461,6 +494,13 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 		} else {
 			s.recordScreenshotAttached(ctx, projectID, task.ID, *a.ScreenshotFileID, in.ActorID)
 		}
+	}
+
+	// Each assignee is notified, and an assigned agent starts (best-effort).
+	// Only now, because an agent reads the task at once and needs the
+	// screenshot; and not after the link below, which can still fail.
+	for _, memberID := range in.AssigneeIDs {
+		_ = events.PublishAssignmentChanged(ctx, s.publisher, task.ID, projectID, memberID, nil, in.ActorID, nil)
 	}
 
 	// The task now exists — a handful of in-process retries on the last,
