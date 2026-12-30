@@ -267,8 +267,9 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 	var sessionID string
 	var message string
 	// containerRef/environment name the sandbox lifecycle hooks run in;
-	// isNewSession is false only for a resumed chat sandbox, whose session
-	// already started on an earlier turn.
+	// isNewSession is false when the session already started on an earlier
+	// turn (a resumed chat sandbox, or a static environment whose stored
+	// session was loaded instead of recreated).
 	var containerRef string
 	var environment bool
 	isNewSession := resume == nil
@@ -314,10 +315,15 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 		var err error
 		var envNote string
 		environment = true
-		client, sessionID, containerRef, envNote, err = e.coldStartEnvironment(ctx, attachCtx, cfg, trigger)
+		var created bool
+		client, sessionID, containerRef, envNote, created, err = e.coldStartEnvironment(ctx, attachCtx, cfg, trigger)
 		if err != nil {
 			return Result{}, err
 		}
+		// A static environment re-attaches every turn; only a turn where
+		// attachEnvironmentSession had to mint a new session rather than
+		// session/load the stored one counts as a session start.
+		isNewSession = created
 		var cancelPrompt context.CancelFunc
 		turnCtx, cancelPrompt = timeoutFor()
 		defer cancelPrompt()
@@ -345,15 +351,16 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 	// only for a session created by this turn, turn.start on every turn.
 	// Their stdout becomes part of the prompt message, the same channel
 	// buildInitialMessage uses for skills and trigger context. Hook
-	// failures never affect the turn (see runLifecycleHooks).
+	// failures never affect the turn (see runLifecycleHooks). Turn context
+	// is only known for tool events inside the ACP client, so these events
+	// carry no turn object.
 	lifecycleExec, hasLifecycleHooks := e.lifecycleHookExecutor(cfg, trigger, containerRef, environment)
-	turnHookContext := &hooks.TurnContext{Iteration: 1}
 	var hookNote string
 	if hasLifecycleHooks {
 		if isNewSession {
-			hookNote += e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventSessionStart, nil, turnHookContext)
+			hookNote += e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventSessionStart, nil)
 		}
-		hookNote += e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventTurnStart, nil, turnHookContext)
+		hookNote += e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventTurnStart, nil)
 	}
 	message = applyHookOutput(message, hookNote)
 
@@ -380,10 +387,7 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 		return result, fmt.Errorf("executor: acp session/prompt: %w", err)
 	}
 	if hasLifecycleHooks {
-		e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventTurnEnd, nil, &hooks.TurnContext{
-			Iteration:  1,
-			StopReason: stopReason,
-		})
+		e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventTurnEnd, nil)
 	}
 	return result, nil
 }
@@ -521,6 +525,7 @@ func (e *Executor) configurePermissionGate(
 		ProjectID:      hookProjectID(trigger),
 		ConversationID: trigger.ConversationID.String(),
 		Workdir:        hookWorkdir(trigger),
+		Log:            e.log,
 	})
 }
 
@@ -746,21 +751,21 @@ func environmentReadyToStart(env *postgres.Environment) bool {
 // case) rather than written to any file — that content is never part of
 // the sandbox's filesystem at all, so it never runs into the
 // cwd/git-checkout problem above.
-func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.Config, trigger agent.Trigger) (*acp.Client, string, string, string, error) {
+func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.Config, trigger agent.Trigger) (*acp.Client, string, string, string, bool, error) {
 	if e.envRepo == nil {
-		return nil, "", "", "", fmt.Errorf("executor: no environment repository configured")
+		return nil, "", "", "", false, fmt.Errorf("executor: no environment repository configured")
 	}
 	if trigger.EnvironmentID == nil {
-		return nil, "", "", "", fmt.Errorf("executor: coldStartEnvironment called without an environment_id")
+		return nil, "", "", "", false, fmt.Errorf("executor: coldStartEnvironment called without an environment_id")
 	}
 	if trigger.Workdir == nil || *trigger.Workdir == "" {
-		return nil, "", "", "", fmt.Errorf("executor: environment %s attach requires a workdir", *trigger.EnvironmentID)
+		return nil, "", "", "", false, fmt.Errorf("executor: environment %s attach requires a workdir", *trigger.EnvironmentID)
 	}
 	environmentID := *trigger.EnvironmentID
 
 	env, err := e.envRepo.FindEnvironmentByID(ctx, environmentID)
 	if err != nil {
-		return nil, "", "", "", fmt.Errorf("executor: find environment %s: %w", environmentID, err)
+		return nil, "", "", "", false, fmt.Errorf("executor: find environment %s: %w", environmentID, err)
 	}
 	// No lazy creation here — see the doc comment above. A never-created
 	// (BackendRef nil) or explicitly broken (error/deleting) environment
@@ -775,7 +780,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	// or simply the user's next message) finds status "stopped" instead
 	// and proceeds normally.
 	if !environmentReadyToStart(env) {
-		return nil, "", "", "", fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", environmentID, env.Status)
+		return nil, "", "", "", false, fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", environmentID, env.Status)
 	}
 
 	// Fetched once, here, and reused below for both StartEnvironment's own
@@ -806,12 +811,12 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 
 	secretKey, err := e.encryptor.Decrypt(env.SecretKeyEncrypted)
 	if err != nil {
-		return nil, "", "", "", fmt.Errorf("executor: decrypt environment %s secret key: %w", environmentID, err)
+		return nil, "", "", "", false, fmt.Errorf("executor: decrypt environment %s secret key: %w", environmentID, err)
 	}
 
 	containerEnv, err := e.buildAgentContainerEnv(cfg)
 	if err != nil {
-		return nil, "", "", "", err
+		return nil, "", "", "", false, err
 	}
 
 	// See environmentGooseDataDir's own doc comment. Set unconditionally
@@ -866,7 +871,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	// simultaneously fixing to a stuck "error" status.
 	release, err := e.envRepo.LockEnvironmentForStart(ctx, environmentID)
 	if err != nil {
-		return nil, "", "", "", fmt.Errorf("executor: acquire start lock for environment %s: %w", environmentID, err)
+		return nil, "", "", "", false, fmt.Errorf("executor: acquire start lock for environment %s: %w", environmentID, err)
 	}
 	defer release()
 
@@ -892,10 +897,10 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	// BackendRef.
 	env, err = e.envRepo.FindEnvironmentByID(ctx, environmentID)
 	if err != nil {
-		return nil, "", "", "", fmt.Errorf("executor: re-check environment %s after acquiring start lock: %w", environmentID, err)
+		return nil, "", "", "", false, fmt.Errorf("executor: re-check environment %s after acquiring start lock: %w", environmentID, err)
 	}
 	if !environmentReadyToStart(env) {
-		return nil, "", "", "", fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", environmentID, env.Status)
+		return nil, "", "", "", false, fmt.Errorf("executor: environment is not ready (environment_id=%s, status=%s)", environmentID, env.Status)
 	}
 
 	// Always calls StartEnvironment, even if env.Status already says
@@ -930,7 +935,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 			e.log.Warn("executor: failed to record environment error status",
 				"environment_id", environmentID, "error", updErr)
 		}
-		return nil, "", "", "", sandboxStartError{fmt.Errorf("executor: start environment %s: %w", environmentID, err)}
+		return nil, "", "", "", false, sandboxStartError{fmt.Errorf("executor: start environment %s: %w", environmentID, err)}
 	}
 
 	// handle.BackendRef only differs from *env.BackendRef when the docker
@@ -974,7 +979,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 		// reads its config lazily on invocation (each turn, when Goose
 		// shells out to it) rather than at goose serve startup.
 		if err := e.syncProviderCLIConfig(ctx, handle.BackendRef, cfg, trigger); err != nil {
-			return nil, "", "", "", fmt.Errorf("executor: sync provider-cli config (environment %s): %w", environmentID, err)
+			return nil, "", "", "", false, fmt.Errorf("executor: sync provider-cli config (environment %s): %w", environmentID, err)
 		}
 	} else {
 		// Written before Initialize/NewSession, same ordering and reasoning
@@ -986,11 +991,11 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 		fileSkills := prepareFileSkills(cfg.Skills)
 		skillsTar, err := buildSkillsTar(fileSkills)
 		if err != nil {
-			return nil, "", "", "", fmt.Errorf("executor: build skills tar: %w", err)
+			return nil, "", "", "", false, fmt.Errorf("executor: build skills tar: %w", err)
 		}
 		if skillsTar != nil {
 			if err := e.sandboxMgr.CopyToEnvironment(ctx, handle.BackendRef, sandboxWorkdir, skillsTar); err != nil {
-				return nil, "", "", "", fmt.Errorf("executor: write skills to environment %s: %w", environmentID, err)
+				return nil, "", "", "", false, fmt.Errorf("executor: write skills to environment %s: %w", environmentID, err)
 			}
 		}
 	}
@@ -998,19 +1003,19 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	client := acp.NewClient(handle.BaseURL, secretKey, nil)
 	e.configurePermissionGate(client, cfg, trigger, handle.BackendRef, true)
 	if err := client.Initialize(turnCtx); err != nil {
-		return nil, "", "", "", fmt.Errorf("executor: acp initialize (environment %s): %w", environmentID, err)
+		return nil, "", "", "", false, fmt.Errorf("executor: acp initialize (environment %s): %w", environmentID, err)
 	}
 
-	sessionID, err := e.attachEnvironmentSession(turnCtx, client, trigger.ConversationID, *trigger.Workdir, mcpServers)
+	sessionID, created, err := e.attachEnvironmentSession(turnCtx, client, trigger.ConversationID, *trigger.Workdir, mcpServers)
 	if err != nil {
 		// Same reasoning as coldStart's matching branch: Initialize above
 		// already started client's connection-scoped SSE reader goroutine,
 		// so it must be closed here rather than dropped.
 		client.Close()
-		return nil, "", "", "", fmt.Errorf("executor: acp session attach (environment %s): %w", environmentID, err)
+		return nil, "", "", "", false, fmt.Errorf("executor: acp session attach (environment %s): %w", environmentID, err)
 	}
 
-	return client, sessionID, handle.BackendRef, envNote, nil
+	return client, sessionID, handle.BackendRef, envNote, created, nil
 }
 
 // cliHomeBootstrapScript returns the idempotent sh script that makes
@@ -1195,7 +1200,7 @@ func persistedCLIEntries(adapter providercli.Adapter, files []providercli.FileEn
 // id is different and NOT treated this way — see the error branch below —
 // since silently minting a fresh session there would overwrite a real,
 // still-resumable one.
-func (e *Executor) attachEnvironmentSession(ctx context.Context, client *acp.Client, conversationID uuid.UUID, workdir string, mcpServers []acp.MCPServerConfig) (string, error) {
+func (e *Executor) attachEnvironmentSession(ctx context.Context, client *acp.Client, conversationID uuid.UUID, workdir string, mcpServers []acp.MCPServerConfig) (string, bool, error) {
 	if e.convRepo != nil {
 		stored, err := e.convRepo.GetACPSessionID(ctx, conversationID)
 		if err != nil {
@@ -1208,11 +1213,11 @@ func (e *Executor) attachEnvironmentSession(ctx context.Context, client *acp.Cli
 			// resumable history the moment it happened to race a DB
 			// hiccup. Fail the turn instead — it's retryable, and nothing
 			// has been overwritten yet.
-			return "", fmt.Errorf("executor: look up stored acp session id: %w", err)
+			return "", false, fmt.Errorf("executor: look up stored acp session id: %w", err)
 		}
 		if stored != "" {
 			if loadErr := client.LoadSession(ctx, stored, workdir, mcpServers); loadErr == nil {
-				return stored, nil
+				return stored, false, nil
 			} else {
 				e.log.Warn("executor: failed to resume stored acp session, starting a fresh session",
 					"conversation_id", conversationID, "session_id", stored, "error", loadErr)
@@ -1222,7 +1227,7 @@ func (e *Executor) attachEnvironmentSession(ctx context.Context, client *acp.Cli
 
 	sessionID, err := client.NewSession(ctx, workdir, mcpServers)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if e.convRepo != nil {
 		if err := e.convRepo.SetACPSessionID(ctx, conversationID, sessionID); err != nil {
@@ -1230,7 +1235,7 @@ func (e *Executor) attachEnvironmentSession(ctx context.Context, client *acp.Cli
 				"conversation_id", conversationID, "session_id", sessionID, "error", err)
 		}
 	}
-	return sessionID, nil
+	return sessionID, true, nil
 }
 
 // pacaMCPBinPath is the absolute path to the Paca MCP server's own

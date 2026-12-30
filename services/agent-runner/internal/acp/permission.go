@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 
@@ -23,6 +24,9 @@ type PermissionGate struct {
 	ConversationID string
 	// Workdir is the sandbox working directory passed to each hook.
 	Workdir string
+	// Log receives hook failure warnings for observational events
+	// (tool.call.after); nil disables logging.
+	Log *slog.Logger
 }
 
 // SetPermissionGate configures hooks used for tool permission requests.

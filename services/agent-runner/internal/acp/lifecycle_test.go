@@ -3,7 +3,9 @@ package acp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -86,6 +88,25 @@ func TestToolCallAfterSkippedWithoutGate(t *testing.T) {
 	client.runToolCallAfterHooks(context.Background(), json.RawMessage(`{"toolCallId":"tc-1","status":"completed"}`), 1, 1, nil, payloads)
 	if len(payloads) != 0 {
 		t.Fatalf("fired without gate: %v", payloads)
+	}
+}
+
+func TestToolCallAfterLogsHookFailure(t *testing.T) {
+	failure := errors.New("boom")
+	runner := hooks.CommandRunnerFunc(func(context.Context, string, string, io.Reader, io.Writer, io.Writer) error {
+		return failure
+	})
+	var logged strings.Builder
+	client := &Client{}
+	client.SetPermissionGate(PermissionGate{
+		Executor: hooks.NewExecutor(runner),
+		Hooks:    []hooks.Hook{{ID: "broken", Event: hooks.EventToolCallAfter, Enabled: true}},
+		Log:      slog.New(slog.NewTextHandler(&logged, nil)),
+	})
+	fired := map[string]bool{}
+	client.runToolCallAfterHooks(context.Background(), json.RawMessage(`{"toolCallId":"tc-1","status":"completed"}`), 1, 1, nil, fired)
+	if !strings.Contains(logged.String(), "tool.call.after hook failed") || !strings.Contains(logged.String(), "broken") {
+		t.Fatalf("log = %q", logged.String())
 	}
 }
 

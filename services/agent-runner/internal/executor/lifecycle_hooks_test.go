@@ -45,7 +45,7 @@ func TestRunLifecycleHooksCollectsStdoutAndSkipsToolMatchers(t *testing.T) {
 
 	note := lifecycleTestExecutor(discardLogger()).runLifecycleHooks(
 		context.Background(), hooks.NewExecutor(runner), cfg, trigger,
-		hooks.EventTurnStart, nil, &hooks.TurnContext{ID: "1", Iteration: 1},
+		hooks.EventTurnStart, nil,
 	)
 
 	if len(payloads) != 2 || payloads[0].HookID != "first" || payloads[1].HookID != "later" {
@@ -55,7 +55,7 @@ func TestRunLifecycleHooksCollectsStdoutAndSkipsToolMatchers(t *testing.T) {
 		t.Fatalf("note = %q", note)
 	}
 	for _, payload := range payloads {
-		if payload.Event != hooks.EventTurnStart || payload.Tool != nil {
+		if payload.Event != hooks.EventTurnStart || payload.Tool != nil || payload.Turn != nil {
 			t.Fatalf("payload = %+v", payload)
 		}
 		if payload.AgentID != cfg.ID.String() || payload.ProjectID != trigger.ProjectID.String() ||
@@ -75,7 +75,7 @@ func TestRunLifecycleHooksSwallowsErrorsAndEmptyOutput(t *testing.T) {
 	trigger := agent.Trigger{ConversationID: uuid.New()}
 	note := lifecycleTestExecutor(discardLogger()).runLifecycleHooks(
 		context.Background(), hooks.NewExecutor(broken), cfg, trigger,
-		hooks.EventSessionStart, nil, &hooks.TurnContext{ID: "1", Iteration: 1},
+		hooks.EventSessionStart, nil,
 	)
 	if note != "" {
 		t.Fatalf("note = %q, want empty", note)
@@ -84,7 +84,7 @@ func TestRunLifecycleHooksSwallowsErrorsAndEmptyOutput(t *testing.T) {
 	// No matching hooks at all also yields an empty note.
 	note = lifecycleTestExecutor(discardLogger()).runLifecycleHooks(
 		context.Background(), hooks.NewExecutor(broken), agent.Config{ID: uuid.New()}, trigger,
-		hooks.EventSessionStart, nil, &hooks.TurnContext{ID: "1", Iteration: 1},
+		hooks.EventSessionStart, nil,
 	)
 	if note != "" {
 		t.Fatalf("note = %q, want empty", note)

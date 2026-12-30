@@ -71,11 +71,8 @@ type ToolContext struct {
 
 // TurnContext describes the turn associated with a trigger.
 type TurnContext struct {
-	ID string `json:"id"`
-	// Iteration is the tool-call count at the point the hook fired.
-	Iteration int `json:"iteration"`
-	// StopReason is set only for turn.end, once the prompt has finished.
-	StopReason string `json:"stop_reason,omitempty"`
+	ID        string `json:"id"`
+	Iteration int    `json:"iteration"`
 }
 
 // Decision is the hook runner's allow or block result.

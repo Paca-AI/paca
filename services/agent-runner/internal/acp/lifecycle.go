@@ -64,6 +64,11 @@ func (c *Client) runToolCallAfterHooks(
 			},
 			Workdir: gate.Workdir,
 		}
-		gate.Executor.Execute(ctx, hook, trigger)
+		result := gate.Executor.Execute(ctx, hook, trigger)
+		if gate.Log != nil && (result.Error != "" || result.TimedOut) {
+			gate.Log.Warn("acp: tool.call.after hook failed",
+				"hook_id", hook.ID, "exit_code", result.ExitCode,
+				"timed_out", result.TimedOut, "error", result.Error)
+		}
 	}
 }

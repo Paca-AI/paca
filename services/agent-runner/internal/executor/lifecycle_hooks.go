@@ -91,7 +91,6 @@ func (e *Executor) runLifecycleHooks(
 	trigger agent.Trigger,
 	event hooks.Event,
 	tool *hooks.ToolContext,
-	turn *hooks.TurnContext,
 ) string {
 	var note strings.Builder
 	for _, hook := range hooks.MatchingHooks(cfg.Hooks, event, nil) {
@@ -102,7 +101,6 @@ func (e *Executor) runLifecycleHooks(
 			ProjectID:      hookProjectID(trigger),
 			ConversationID: trigger.ConversationID.String(),
 			Tool:           tool,
-			Turn:           turn,
 			Workdir:        hookWorkdir(trigger),
 		}
 		result := executor.Execute(ctx, hook, hookTrigger)
