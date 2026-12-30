@@ -177,6 +177,7 @@ export const coreApiErrorCodes = {
 	FileMoveIntoSelf: "FILE_MOVE_INTO_SELF",
 	FileNodeTrashed: "FILE_NODE_TRASHED",
 	FileNodeNotTrashed: "FILE_NODE_NOT_TRASHED",
+	FileFolderNotEmpty: "FILE_FOLDER_NOT_EMPTY",
 	FileUploadIncomplete: "FILE_UPLOAD_INCOMPLETE",
 	FileTooLarge: "FILE_TOO_LARGE",
 	FileTypeInvalid: "FILE_TYPE_INVALID",

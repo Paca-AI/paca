@@ -2022,6 +2022,11 @@
 		"attachments": {
 			"title": "Anexos",
 			"uploadLabel": "Enviar anexo",
+			"uploadTo": "Enviar para {{name}}",
+			"newFolderIn": "Nova pasta em {{name}}",
+			"fileCount_one": "{{count}} arquivo",
+			"fileCount_other": "{{count}} arquivos",
+			"folderEmpty": "Esta pasta está vazia.",
 			"dropZoneTitle": "Solte seus arquivos aqui para enviar",
 			"dropZoneSubtitle": "ou clique para navegar",
 			"previewLabel": "Visualizar {{fileName}}",
@@ -2035,7 +2040,9 @@
 				"invalid": "Não é possível enviar esse arquivo. Escolha outro arquivo.",
 				"uploadFailed": "Falha ao enviar o arquivo. Tente novamente.",
 				"notFound": "Este anexo já foi excluído.",
-				"deleteFailed": "Falha ao excluir o anexo. Tente novamente."
+				"deleteFailed": "Falha ao excluir o anexo. Tente novamente.",
+				"folderFailed": "Falha ao criar a pasta. Tente novamente.",
+				"loadFailed": "Não foi possível carregar estes arquivos."
 			}
 		},
 		"addFieldDialog": {

@@ -1,31 +1,34 @@
-import {
-	useInfiniteQuery,
-	useMutation,
-	useQueryClient,
-} from "@tanstack/react-query";
-import { Paperclip, Upload } from "lucide-react";
-import { lazy, Suspense, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FolderPlus, Paperclip, Upload } from "lucide-react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
+import { NameDialog } from "@/components/files/file-dialogs";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import {
-	attachmentAsFileNode,
+	type AttachmentFolder,
+	attachmentFoldersQueryOptions,
+	createAttachmentFolder,
 	deleteTaskAttachment,
-	getAttachmentDownloadURL,
-	taskAttachmentsQueryOptions,
+	taskAttachmentsKey,
 	uploadAttachment,
 } from "@/lib/attachment-api";
 import { notifyError } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { AttachmentItem } from "./attachment-item";
-
-// The viewer (and its heavy document libraries) is fetched only when a preview opens.
-const FilePreview = lazy(() => import("@/components/files/file-preview"));
+import {
+	AttachmentFiles,
+	AttachmentFolderRow,
+	type AttachmentTree,
+} from "./attachment-folder";
 
 interface AttachmentsSectionProps {
 	projectId: string;
 	taskId: string;
 	canEdit?: boolean;
+}
+
+/** The open "New folder" dialog; without a parent the folder goes to the top. */
+interface NewFolder {
+	parent: AttachmentFolder | null;
 }
 
 export function AttachmentsSection({
@@ -34,33 +37,36 @@ export function AttachmentsSection({
 	canEdit = true,
 }: AttachmentsSectionProps) {
 	const { t } = useTranslation("projects");
+	const { t: tFiles } = useTranslation("files");
 	const qc = useQueryClient();
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	// Where the files of the open file picker go; null is the top.
+	const pickTarget = useRef<AttachmentFolder | null>(null);
 	const [isDragOver, setIsDragOver] = useState(false);
+	const [newFolder, setNewFolder] = useState<NewFolder | null>(null);
+	const refresh = () =>
+		void qc.invalidateQueries({
+			queryKey: taskAttachmentsKey(projectId, taskId),
+		});
 
 	// ── Query ──────────────────────────────────────────────────────────────
-	const attachmentsQuery = useInfiniteQuery(
-		taskAttachmentsQueryOptions(projectId, taskId),
+	const foldersQuery = useQuery(
+		attachmentFoldersQueryOptions(projectId, taskId),
 	);
-	const attachments =
-		attachmentsQuery.data?.pages.flatMap((p) => p.items) ?? [];
-
-	// ── Preview ────────────────────────────────────────────────────────────
-	const [previewId, setPreviewId] = useState<string | null>(null);
-	const previewFiles = attachments.map((a) =>
-		attachmentAsFileNode(a, projectId),
-	);
-	const previewIndex = previewFiles.findIndex((f) => f.id === previewId);
+	const rootId = foldersQuery.data?.root_id ?? null;
+	const folders = foldersQuery.data?.folders ?? [];
 
 	// ── Upload mutation ────────────────────────────────────────────────────
 	const uploadMutation = useMutation({
 		meta: { success: "added", subject: "attachment" },
-		mutationFn: (file: File) => uploadAttachment(projectId, taskId, file),
-		onSuccess: () => {
-			qc.invalidateQueries({
-				queryKey: ["projects", projectId, "tasks", taskId, "attachments"],
-			});
-		},
+		mutationFn: ({
+			file,
+			folder,
+		}: {
+			file: File;
+			folder: AttachmentFolder | null;
+		}) => uploadAttachment(projectId, taskId, file, { folderId: folder?.id }),
+		onSettled: refresh,
 		onError: (err: unknown) => {
 			notifyError(
 				err,
@@ -76,11 +82,7 @@ export function AttachmentsSection({
 		meta: { success: "removed", subject: "attachment" },
 		mutationFn: (attachmentId: string) =>
 			deleteTaskAttachment(projectId, taskId, attachmentId),
-		onSuccess: () => {
-			qc.invalidateQueries({
-				queryKey: ["projects", projectId, "tasks", taskId, "attachments"],
-			});
-		},
+		onSettled: refresh,
 		onError: (err: unknown) => {
 			notifyError(
 				err,
@@ -91,23 +93,59 @@ export function AttachmentsSection({
 		},
 	});
 
-	const addFiles = (files: File[]) => {
+	// ── New folder mutation ────────────────────────────────────────────────
+	const folderMutation = useMutation({
+		meta: { success: "created", subject: "folder" },
+		mutationFn: ({ name, dialog }: { name: string; dialog: NewFolder }) =>
+			createAttachmentFolder(projectId, taskId, name, dialog.parent?.id),
+		// Unless the dialog was closed and opened for another folder meanwhile.
+		onSuccess: (_folder, { dialog }) =>
+			setNewFolder((open) => (open === dialog ? null : open)),
+		onSettled: refresh,
+		onError: (err: unknown) => {
+			const code = getApiErrorCode(err);
+			notifyError(
+				err,
+				code === ApiErrorCode.FileNameInvalid ||
+					code === ApiErrorCode.FileNodeNotFound
+					? tFiles(`errors.${code}`)
+					: t("taskDetail.attachments.errors.folderFailed"),
+			);
+		},
+	});
+
+	const addFiles = (files: File[], folder: AttachmentFolder | null) => {
 		if (!canEdit) return;
 		for (const file of files) {
-			uploadMutation.mutate(file);
+			uploadMutation.mutate({ file, folder });
 		}
+	};
+	const pickFiles = (folder: AttachmentFolder | null) => {
+		pickTarget.current = folder;
+		fileInputRef.current?.click();
 	};
 
 	const handleFileDrop = (e: React.DragEvent) => {
 		e.preventDefault();
 		setIsDragOver(false);
 		if (!canEdit) return;
-		addFiles(Array.from(e.dataTransfer.files));
+		addFiles(Array.from(e.dataTransfer.files), null);
 	};
 
 	const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-		addFiles(Array.from(e.target.files ?? []));
+		addFiles(Array.from(e.target.files ?? []), pickTarget.current);
 		if (e.target) e.target.value = "";
+	};
+
+	const tree: AttachmentTree = {
+		projectId,
+		taskId,
+		canEdit,
+		folders,
+		onPickFiles: pickFiles,
+		onDropFiles: addFiles,
+		onNewFolder: (parent) => setNewFolder({ parent }),
+		onDelete: (id) => deleteMutation.mutate(id),
 	};
 
 	return (
@@ -118,10 +156,20 @@ export function AttachmentsSection({
 					<div className="flex-1 h-px bg-linear-to-r from-border/40 to-transparent" />
 				</h3>
 				{canEdit && (
-					<>
+					<div className="flex items-center gap-1">
 						<button
 							type="button"
-							onClick={() => fileInputRef.current?.click()}
+							onClick={() => setNewFolder({ parent: null })}
+							// Without the folders a new one would not be shown.
+							disabled={!foldersQuery.data}
+							className="flex size-7 items-center justify-center rounded-lg text-muted-foreground/90 hover:text-foreground hover:bg-muted/50 transition-all duration-150 disabled:opacity-50"
+							aria-label={tFiles("dialogs.newFolder.title")}
+						>
+							<FolderPlus className="size-3.5" />
+						</button>
+						<button
+							type="button"
+							onClick={() => pickFiles(null)}
 							className="flex size-7 items-center justify-center rounded-lg text-muted-foreground/90 hover:text-foreground hover:bg-muted/50 transition-all duration-150"
 							aria-label={t("taskDetail.attachments.uploadLabel")}
 						>
@@ -134,54 +182,41 @@ export function AttachmentsSection({
 							className="sr-only"
 							onChange={handleFileInput}
 						/>
-					</>
+					</div>
 				)}
 			</div>
 
-			{/* Attachment list */}
-			{attachments.length > 0 && (
-				<div className="space-y-2">
-					{attachments.map((att) => (
-						<AttachmentItem
-							key={att.id}
-							attachment={att}
-							projectId={projectId}
-							taskId={taskId}
-							canDelete={canEdit}
-							onDelete={(id) => deleteMutation.mutate(id)}
-							onPreview={(a) => setPreviewId(a.id)}
-						/>
-					))}
-					<LoadMoreSentinel
-						hasMore={!!attachmentsQuery.hasNextPage}
-						isLoadingMore={attachmentsQuery.isFetchingNextPage}
-						isError={attachmentsQuery.isFetchNextPageError}
-						onLoadMore={() => void attachmentsQuery.fetchNextPage()}
-					/>
+			{/* Folders first, then the files next to them. If the folders cannot
+			    be loaded, every file is listed, so none is hidden. */}
+			{(foldersQuery.data || foldersQuery.failureCount > 0) && (
+				<div className="space-y-2 empty:hidden">
+					{folders
+						.filter((f) => f.parent_id === rootId)
+						.map((f) => (
+							<AttachmentFolderRow key={f.id} tree={tree} folder={f} />
+						))}
+					<AttachmentFiles tree={tree} folderId={rootId} />
 				</div>
 			)}
 
-			{previewIndex >= 0 && (
-				<Suspense fallback={null}>
-					<FilePreview
-						files={previewFiles}
-						index={previewIndex}
-						scope={{ projectId }}
-						onIndexChange={(i) => setPreviewId(previewFiles[i]?.id ?? null)}
-						onClose={() => setPreviewId(null)}
-						resolveUrl={(f) =>
-							getAttachmentDownloadURL(projectId, taskId, f.id)
-						}
-						onDownload={(f) =>
-							void getAttachmentDownloadURL(projectId, taskId, f.id, {
-								download: true,
-							}).then((url) =>
-								window.open(url, "_blank", "noopener,noreferrer"),
-							)
-						}
-					/>
-				</Suspense>
-			)}
+			<NameDialog
+				open={!!newFolder}
+				title={
+					newFolder?.parent
+						? t("taskDetail.attachments.newFolderIn", {
+								name: newFolder.parent.name,
+							})
+						: tFiles("dialogs.newFolder.title")
+				}
+				label={tFiles("dialogs.newFolder.label")}
+				initial=""
+				submitLabel={tFiles("dialogs.newFolder.create")}
+				pending={folderMutation.isPending}
+				onSubmit={(name) =>
+					newFolder && folderMutation.mutate({ name, dialog: newFolder })
+				}
+				onClose={() => setNewFolder(null)}
+			/>
 
 			{/* Drop zone */}
 			{canEdit && (
@@ -193,7 +228,7 @@ export function AttachmentsSection({
 					}}
 					onDragLeave={() => setIsDragOver(false)}
 					onDrop={handleFileDrop}
-					onClick={() => fileInputRef.current?.click()}
+					onClick={() => pickFiles(null)}
 					className={cn(
 						"w-full rounded-xl border-2 border-dashed p-8 text-center transition-all duration-200 cursor-pointer group/drop",
 						isDragOver

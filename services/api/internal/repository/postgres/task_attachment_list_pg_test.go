@@ -36,7 +36,7 @@ func TestAttachmentRepository_ListTaskAttachments_Pages(t *testing.T) {
 	var got []uuid.UUID
 	var cursor *string
 	for range 10 {
-		page, hasMore, total, err := repo.ListTaskAttachments(t.Context(), task, cursor, 2)
+		page, hasMore, total, err := repo.ListTaskAttachments(t.Context(), task, nil, cursor, 2)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +59,7 @@ func TestAttachmentRepository_ListTaskAttachments_Pages(t *testing.T) {
 		t.Fatalf("paged attachments = %v, want %v", got, want)
 	}
 	bad := "!!"
-	if _, _, _, err := repo.ListTaskAttachments(t.Context(), task, &bad, 2); !errors.Is(err, attachmentdom.ErrInvalidCursor) {
+	if _, _, _, err := repo.ListTaskAttachments(t.Context(), task, nil, &bad, 2); !errors.Is(err, attachmentdom.ErrInvalidCursor) {
 		t.Fatalf("bad cursor err = %v", err)
 	}
 }

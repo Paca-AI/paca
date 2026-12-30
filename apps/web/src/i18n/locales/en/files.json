@@ -116,7 +116,8 @@
 			"title": "Move {{name}}",
 			"titleMany": "Move {{count}} items",
 			"here": "Move here",
-			"noFolders": "No folders here"
+			"noFolders": "No folders here",
+			"oneTask": "The files of a task can only be moved inside that task. Select items of one task at a time."
 		},
 		"deleteForever": {
 			"title": "Delete forever?",
@@ -124,14 +125,19 @@
 			"bodyMany": "{{count}} items will be permanently deleted. This cannot be undone.",
 			"confirm": "Delete forever"
 		},
+		"forceTrash": {
+			"title": "Delete a folder that has files?",
+			"body": "{{name}} still has files. If you delete it, they go to the trash with it and are no longer attached to the task.",
+			"bodyMany": "{{count}} folders still have files. If you delete them, the files go to the trash with them and are no longer attached to the task.",
+			"confirm": "Force delete"
+		},
 		"cancel": "Cancel",
 		"deleteManaged": {
 			"title": "Delete forever?",
 			"confirm": "Delete",
-			"taskAttachment": "{{name}} is attached to a task. Deleting it removes it from the task and cannot be undone.",
 			"doc": "{{name}} is used in a document. Deleting it removes it for good and the document will show a broken file. This cannot be undone.",
 			"annotation": "{{name}} is a screenshot from a page comment. Deleting it removes it for good, from the comment and from any task it is attached to. This cannot be undone.",
-			"many": "{{count}} of the selected files are used by tasks, documents or page comments. Deleting them removes them from there for good. This cannot be undone."
+			"many": "{{count}} of the selected files are used by documents or page comments. Deleting them removes them from there for good. This cannot be undone."
 		}
 	},
 	"details": {
@@ -192,6 +198,7 @@
 		"FILE_MOVE_INTO_SELF": "A folder cannot be moved into itself.",
 		"FILE_NODE_TRASHED": "That item is in the trash.",
 		"FILE_NODE_NOT_TRASHED": "That item is not in the trash.",
+		"FILE_FOLDER_NOT_EMPTY": "This folder still has files. Move or delete them first.",
 		"FILE_UPLOAD_INCOMPLETE": "The upload did not finish.",
 		"FILE_TOO_LARGE": "That file is too large to upload.",
 		"FILE_TYPE_INVALID": "Unknown file type filter.",

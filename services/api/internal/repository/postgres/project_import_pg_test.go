@@ -247,7 +247,7 @@ func TestProjectImportRepository_PG(t *testing.T) {
 
 	// The attachment, written once, reads back as an uploaded one and is in
 	// the task's folder of the file manager.
-	atts, _, _, err := NewAttachmentRepository(db).ListTaskAttachments(ctx, ids[1], nil, 10)
+	atts, _, _, err := NewAttachmentRepository(db).ListTaskAttachments(ctx, ids[1], nil, nil, 10)
 	if err != nil || len(atts) != 1 {
 		t.Fatalf("attachments = %+v, %v", atts, err)
 	}

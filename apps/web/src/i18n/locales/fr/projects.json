@@ -2022,6 +2022,11 @@
 		"attachments": {
 			"title": "Pièces jointes",
 			"uploadLabel": "Téléverser une pièce jointe",
+			"uploadTo": "Téléverser dans {{name}}",
+			"newFolderIn": "Nouveau dossier dans {{name}}",
+			"fileCount_one": "{{count}} fichier",
+			"fileCount_other": "{{count}} fichiers",
+			"folderEmpty": "Ce dossier est vide.",
 			"dropZoneTitle": "Déposez vos fichiers ici pour les téléverser",
 			"dropZoneSubtitle": "ou cliquez pour parcourir",
 			"previewLabel": "Aperçu de {{fileName}}",
@@ -2035,7 +2040,9 @@
 				"invalid": "Ce fichier ne peut pas être téléversé. Veuillez choisir un autre fichier.",
 				"uploadFailed": "Échec du téléversement du fichier. Veuillez réessayer.",
 				"notFound": "Cette pièce jointe a déjà été supprimée.",
-				"deleteFailed": "Échec de la suppression de la pièce jointe. Veuillez réessayer."
+				"deleteFailed": "Échec de la suppression de la pièce jointe. Veuillez réessayer.",
+				"folderFailed": "Échec de la création du dossier. Veuillez réessayer.",
+				"loadFailed": "Impossible de charger ces fichiers."
 			}
 		},
 		"addFieldDialog": {

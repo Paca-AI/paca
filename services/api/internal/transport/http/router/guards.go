@@ -50,6 +50,8 @@ type guards struct {
 	chatSessions httpmw.ChatSessionLookup
 	// fileAreas tells which file manager nodes are in the Documentation subtree.
 	fileAreas httpmw.FileAreaLookup
+	// fileTasks tells which file manager nodes are in a task's folder.
+	fileTasks httpmw.FileTaskLookup
 	// docTrees reads what an operation on a documentation folder reaches.
 	docTrees httpmw.DocTreeLookup
 }
@@ -57,7 +59,7 @@ type guards struct {
 func newGuards(deps Deps) guards {
 	return guards{
 		iam: deps.IAM, agentEnvs: deps.AgentEnvironments, agentScopes: deps.AgentScopes,
-		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, groupRoles: deps.GroupRoles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, chatSessions: deps.ChatSessions, fileAreas: deps.FileAreas, docTrees: deps.DocTrees,
+		sessionEnv: deps.SessionEnvironments, roles: deps.Roles, groupRoles: deps.GroupRoles, members: deps.MemberPrincipals, taskNumbers: deps.TaskNumbers, conversations: deps.Conversations, chatSessions: deps.ChatSessions, fileAreas: deps.FileAreas, fileTasks: deps.FileTasks, docTrees: deps.DocTrees,
 	}
 }
 
@@ -107,6 +109,9 @@ const (
 	// resFileDocsArea: a file manager request that touches the Documentation
 	// subtree also needs the docs action on the project.
 	resFileDocsArea = "project/{projectId} (docs action) when the node the request names is in Documentation"
+	// resFileTask: a file manager request that changes what is in a task's folder
+	// also needs the action on that task.
+	resFileTask = "project/{projectId}/task/{task} when the node the request names is in the task's folder"
 	// resDocTree: an operation on a documentation folder (or a document a
 	// folder operation could reach) is authorized on everything in it.
 	resDocTree = "every document and folder in the documentation node the request acts on"
@@ -291,6 +296,12 @@ func (g guards) DocView() func(http.Handler) http.Handler {
 // targets name. Declare it after the route's files gate.
 func (g guards) FileDocs(action iam.Action, targets ...httpmw.FileTarget) func(http.Handler) http.Handler {
 	return markGate(resFileDocsArea, httpmw.RequireFileDocsArea(g.iam, g.fileAreas, action, "projectId", targets...))
+}
+
+// FileTask adds the action on the task when the node the target names is in a
+// task's folder (see RequireFileTask). Declare it after the route's files gate.
+func (g guards) FileTask(action iam.Action, target httpmw.FileTarget) func(http.Handler) http.Handler {
+	return markGate(resFileTask, httpmw.RequireFileTask(g.iam, g.fileTasks, action, "projectId", target))
 }
 
 // DocTree authorizes op on the documentation folder or document the URL

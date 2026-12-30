@@ -2021,6 +2021,11 @@
 		"attachments": {
 			"title": "附件",
 			"uploadLabel": "上傳附件",
+			"uploadTo": "上傳到「{{name}}」",
+			"newFolderIn": "在「{{name}}」中新增資料夾",
+			"fileCount_one": "{{count}} 個檔案",
+			"fileCount_other": "{{count}} 個檔案",
+			"folderEmpty": "此資料夾是空的。",
 			"dropZoneTitle": "將檔案拖放到此處即可上傳",
 			"dropZoneSubtitle": "或點擊以瀏覽",
 			"previewLabel": "預覽 {{fileName}}",
@@ -2034,7 +2039,9 @@
 				"invalid": "無法上傳該檔案。請選擇其他檔案。",
 				"uploadFailed": "檔案上傳失敗，請再試一次。",
 				"notFound": "此附件已被刪除。",
-				"deleteFailed": "刪除附件失敗，請再試一次。"
+				"deleteFailed": "刪除附件失敗，請再試一次。",
+				"folderFailed": "資料夾建立失敗，請再試一次。",
+				"loadFailed": "無法載入這些檔案。"
 			}
 		},
 		"addFieldDialog": {

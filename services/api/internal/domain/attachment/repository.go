@@ -26,13 +26,18 @@ type TaskAttachmentRepository interface {
 	// of its folder and subfolders) with their file metadata, ordered by
 	// created_at then id ascending. cursorAfter is the
 	// cursor from EncodeCursor (nil for the first page); hasMore reports whether
-	// more follow and total counts every attachment of the task.
-	ListTaskAttachments(ctx context.Context, taskID uuid.UUID, cursorAfter *string, limit int) (attachments []*TaskAttachment, hasMore bool, total int, err error)
+	// more follow and total counts every attachment of the task. With folderID
+	// both cover only the files directly in that folder.
+	ListTaskAttachments(ctx context.Context, taskID uuid.UUID, folderID *uuid.UUID, cursorAfter *string, limit int) (attachments []*TaskAttachment, hasMore bool, total int, err error)
 	// FindTaskAttachment returns ErrAttachmentNotFound for an attachment of
 	// another task.
 	FindTaskAttachment(ctx context.Context, taskID, id uuid.UUID) (*TaskAttachment, error)
+	// TaskHasFolder reports whether the folder is the task's folder or lies in it,
+	// and is not in the trash.
+	TaskHasFolder(ctx context.Context, taskID, folderID uuid.UUID) (bool, error)
 	// MoveFileToTaskFolder attaches an existing file to the task by moving it into
-	// the task's folder. Returns ErrFileNotFound for an unknown file or task.
+	// the task's folder. Returns ErrFileNotFound for an unknown file or task, and
+	// for a file that is on a task already.
 	MoveFileToTaskFolder(ctx context.Context, taskID, fileID uuid.UUID) error
 	// DeleteTaskAttachment trashes the file; an annotation's screenshot goes back
 	// to the project's screenshot folder instead. Returns ErrAttachmentNotFound

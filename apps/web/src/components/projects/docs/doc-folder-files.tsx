@@ -546,6 +546,7 @@ export function useDocFolderFileAdd({
 							projectId={projectId}
 							// Managed files (task attachments, document files) and
 							// anything already here cannot be moved in.
+							hideTaskFiles
 							accept={(n) => !n.locked && n.parent_id !== folderId}
 							onPick={(n) => pick.mutate(n.id)}
 						/>

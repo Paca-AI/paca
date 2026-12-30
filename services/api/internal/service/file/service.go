@@ -3,6 +3,7 @@ package filesvc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -85,10 +86,20 @@ func (s *Service) destination(ctx context.Context, scope filedom.Scope, actor uu
 	if !p.IsFolder() {
 		return nil, filedom.ErrNotFolder
 	}
-	// Nothing is created or moved into the task attachment tree: it mirrors
-	// the tasks' own attachments. Documentation takes new folders and files.
-	if p.SystemKey != "" && p.SystemKey != filedom.SystemKeyDocumentation {
+	// Of the default folders, Documentation and the tasks' folders take new
+	// folders and files.
+	if p.SystemKey != "" && p.SystemKey != filedom.SystemKeyDocumentation && p.SystemKey != filedom.SystemKeyTask {
 		return nil, filedom.ErrNodeLocked
+	}
+	// A deleted task's folder takes nothing: nobody would see it on the task.
+	if p.ProjectID != nil {
+		task, err := s.repo.TaskFolder(ctx, *p.ProjectID, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		if task != nil && !task.Live {
+			return nil, filedom.ErrNodeLocked
+		}
 	}
 	return p, nil
 }
@@ -159,6 +170,45 @@ func (s *Service) CreateFolder(ctx context.Context, scope filedom.Scope, actor u
 	return s.repo.GetNode(ctx, n.ID, actor)
 }
 
+// TaskFolders lists the folders a task's attachments are sorted into.
+func (s *Service) TaskFolders(ctx context.Context, projectID, taskID uuid.UUID) (*filedom.TaskFolders, error) {
+	return s.repo.TaskFolders(ctx, projectID, taskID)
+}
+
+// CreateTaskFolder is CreateFolder inside a task's folder, for a caller who may
+// change the task: any other parent is refused as not being in the task.
+func (s *Service) CreateTaskFolder(ctx context.Context, projectID, taskID, actor uuid.UUID, parentID *uuid.UUID, name string) (*filedom.Node, error) {
+	// Checked here too, so that a bad name leaves no empty task folder behind.
+	name, err := validateName(name)
+	if err != nil {
+		return nil, err
+	}
+	if parentID == nil {
+		root, err := s.repo.EnsureTaskFolder(ctx, projectID, taskID)
+		if err != nil {
+			return nil, err
+		}
+		parentID = &root
+	} else {
+		in, err := s.repo.TaskFolder(ctx, projectID, *parentID)
+		if err != nil {
+			return nil, err
+		}
+		if in == nil || in.TaskID != taskID {
+			return nil, attachmentdom.ErrFolderNotInTask
+		}
+		if !in.Live {
+			return nil, attachmentdom.ErrTaskNotInProject
+		}
+	}
+	n, err := s.CreateFolder(ctx, filedom.Scope{ProjectID: &projectID}, actor, parentID, name)
+	// A file, or a folder that is in the trash.
+	if errors.Is(err, filedom.ErrNotFolder) || errors.Is(err, filedom.ErrNodeTrashed) || errors.Is(err, filedom.ErrNodeNotFound) {
+		return nil, attachmentdom.ErrFolderNotInTask
+	}
+	return n, err
+}
+
 // Rename renames a node.
 func (s *Service) Rename(ctx context.Context, scope filedom.Scope, actor, id uuid.UUID, name string) (*filedom.Node, error) {
 	name, err := validateName(name)
@@ -210,15 +260,16 @@ func (s *Service) Update(ctx context.Context, scope filedom.Scope, actor, id uui
 			}
 		}
 	}
-	if name != nil {
-		if err := s.repo.Rename(ctx, n, newName); err != nil {
-			return nil, err
-		}
+	switch {
+	case move && name != nil:
+		err = s.repo.Move(ctx, n, parentID, &newName)
+	case move:
+		err = s.repo.Move(ctx, n, parentID, nil)
+	case name != nil:
+		err = s.repo.Rename(ctx, n, newName)
 	}
-	if move {
-		if err := s.repo.Move(ctx, n, parentID); err != nil {
-			return nil, err
-		}
+	if err != nil {
+		return nil, err
 	}
 	// n.ParentID is where it was; the listings of both folders changed.
 	s.announce(ctx, scope, changeUpdated, n, n.ParentID, parentIDIf(move, parentID, n.ParentID))
@@ -246,16 +297,17 @@ func (s *Service) Move(ctx context.Context, scope filedom.Scope, actor, id uuid.
 			return nil, filedom.ErrMoveIntoSelf
 		}
 	}
-	if err := s.repo.Move(ctx, n, parentID); err != nil {
+	if err := s.repo.Move(ctx, n, parentID, nil); err != nil {
 		return nil, err
 	}
 	s.announce(ctx, scope, changeMoved, n, n.ParentID, parentID)
 	return s.repo.GetNode(ctx, id, actor)
 }
 
-// Trash moves an item to the trash. Files that a task, document or annotation
-// uses are deleted for good instead (see deleteReferencedFile).
-func (s *Service) Trash(ctx context.Context, scope filedom.Scope, actor, id uuid.UUID) error {
+// Trash moves an item to the trash. Files that a document or annotation uses
+// are deleted for good instead (see deleteReferencedFile). A folder of a task
+// that still has files only goes with force.
+func (s *Service) Trash(ctx context.Context, scope filedom.Scope, actor, id uuid.UUID, force bool) error {
 	n, err := s.liveNode(ctx, scope, actor, id)
 	if err != nil {
 		return err
@@ -265,9 +317,9 @@ func (s *Service) Trash(ctx context.Context, scope filedom.Scope, actor, id uuid
 	if n.SystemKey != "" {
 		return filedom.ErrNodeLocked
 	}
-	// Asked before the row that ties the file to its task is gone.
-	task := s.attachedTask(ctx, n)
 	if n.DeletedForGood() {
+		// Asked before the row that ties the file to its task is gone.
+		task := s.attachedTask(ctx, n)
 		deleted, err := s.deleteReferencedFile(ctx, n)
 		if err != nil {
 			return err
@@ -278,16 +330,17 @@ func (s *Service) Trash(ctx context.Context, scope filedom.Scope, actor, id uuid
 		}
 		return nil
 	}
-	if err := s.repo.Trash(ctx, n, actor, s.now()); err != nil {
+	change, err := s.repo.Trash(ctx, n, actor, s.now(), force)
+	if err != nil {
 		return err
 	}
 	s.announce(ctx, scope, changeTrashed, n, n.ParentID)
-	s.recordAttachment(ctx, taskdom.ActivityTypeAttachmentRemoved, task, actor, n)
+	s.recordAttachments(ctx, taskdom.ActivityTypeAttachmentRemoved, actor, change)
 	return nil
 }
 
-// deleteReferencedFile deletes a file that a task, document or annotation
-// uses, for good, and the bytes with it. These files are never trashed: the
+// deleteReferencedFile deletes a file that a document or annotation uses, for
+// good, and the bytes with it. These files are never trashed: the
 // owner would lose the file when the retention period ended, with nothing
 // having told the user so when they asked for the delete (the web UI confirms
 // it up front). The task loses it with the row; an annotation lets go of its
@@ -311,9 +364,11 @@ func (s *Service) Restore(ctx context.Context, scope filedom.Scope, actor, id uu
 	if n.DeletedAt == nil {
 		return nil, filedom.ErrNodeNotTrashed
 	}
-	if err := s.repo.Restore(ctx, n); err != nil {
+	change, err := s.repo.Restore(ctx, n)
+	if err != nil {
 		return nil, err
 	}
+	s.recordAttachments(ctx, taskdom.ActivityTypeAttachmentAdded, actor, change)
 	restored, err := s.repo.GetNode(ctx, id, actor)
 	if err != nil {
 		return nil, err
@@ -326,7 +381,6 @@ func (s *Service) Restore(ctx context.Context, scope filedom.Scope, actor, id uu
 	} else {
 		s.announce(ctx, scope, changeRestored, restored, restored.ParentID)
 	}
-	s.recordAttachment(ctx, taskdom.ActivityTypeAttachmentAdded, s.attachedTask(ctx, restored), actor, restored)
 	return restored, nil
 }
 
@@ -491,6 +545,7 @@ func (s *Service) CompleteUpload(ctx context.Context, scope filedom.Scope, actor
 		return nil, err
 	}
 	s.announce(ctx, scope, changeCreated, node, node.ParentID)
+	s.recordAttachment(ctx, taskdom.ActivityTypeAttachmentAdded, s.attachedTask(ctx, node), actor, node)
 	return node, nil
 }
 

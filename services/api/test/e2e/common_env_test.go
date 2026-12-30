@@ -297,6 +297,7 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 	projectService.WithEncryptor(encryptor)
 	var attachmentService *attachmentsvc.Service
 	fileRepo := pgRepo.NewFileRepository(db)
+	var fileService *filesvc.Service
 	var fileHandler *handler.FileHandler
 	if sharedStorageEndpoint != "" {
 		storageEndpoint := sharedStorageEndpoint
@@ -315,7 +316,8 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 			t.Fatalf("ensure bucket: %v", err)
 		}
 		attachmentService = attachmentsvc.New(attachmentRepo, attachmentsvc.NewTaskOwnerChecker(taskRepo), attachmentsvc.NewDocOwnerChecker(docRepo), storageClient, attachBucket)
-		fileHandler = handler.NewFileHandler(filesvc.New(fileRepo, attachmentRepo, storageClient, attachBucket).WithTaskActivity(activityService), projectService, authorizer).WithListScoper(authorizer)
+		fileService = filesvc.New(fileRepo, attachmentRepo, storageClient, attachBucket).WithTaskActivity(activityService)
+		fileHandler = handler.NewFileHandler(fileService, projectService, authorizer).WithListScoper(authorizer)
 	}
 
 	cookieCfg := handler.CookieConfig{
@@ -402,10 +404,11 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 			WithDocChanges(docsvc.NewChangesService(docRepo)),
 		Environment: handler.NewEnvironmentHandler(environmentService, ""),
 		View:        handler.NewViewHandler(viewService),
-		Attachment:  handler.NewAttachmentHandler(attachmentService, activityService),
+		Attachment:  handler.NewAttachmentHandler(attachmentService, fileService, activityService),
 		DocFile:     handler.NewDocFileHandler(attachmentService),
 		File:        fileHandler,
 		FileAreas:   fileRepo,
+		FileTasks:   fileRepo,
 		DocTrees:    fileRepo,
 		APIKey:      handler.NewAPIKeyHandler(apiKeyService),
 		Automation:  handler.NewAutomationHandler(automationService),

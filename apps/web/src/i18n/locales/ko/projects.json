@@ -2020,6 +2020,11 @@
 		"attachments": {
 			"title": "첨부 파일",
 			"uploadLabel": "첨부 파일 업로드",
+			"uploadTo": "{{name}}에 업로드",
+			"newFolderIn": "{{name}}에 새 폴더",
+			"fileCount_one": "파일 {{count}}개",
+			"fileCount_other": "파일 {{count}}개",
+			"folderEmpty": "이 폴더는 비어 있습니다.",
 			"dropZoneTitle": "업로드할 파일을 여기에 끌어다 놓으세요",
 			"dropZoneSubtitle": "또는 클릭하여 찾아보기",
 			"previewLabel": "{{fileName}} 미리보기",
@@ -2033,7 +2038,9 @@
 				"invalid": "이 파일은 업로드할 수 없습니다. 다른 파일을 선택해 주세요.",
 				"uploadFailed": "파일 업로드에 실패했습니다. 다시 시도해 주세요.",
 				"notFound": "이 첨부 파일은 이미 삭제되었습니다.",
-				"deleteFailed": "첨부 파일 삭제에 실패했습니다. 다시 시도해 주세요."
+				"deleteFailed": "첨부 파일 삭제에 실패했습니다. 다시 시도해 주세요.",
+				"folderFailed": "폴더를 만들지 못했습니다. 다시 시도해 주세요.",
+				"loadFailed": "이 파일들을 불러오지 못했습니다."
 			}
 		},
 		"addFieldDialog": {

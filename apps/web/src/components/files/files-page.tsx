@@ -104,7 +104,9 @@ import {
 	restoreNode,
 	scopeOfNode,
 	setNodeStarred,
-	trashNode,
+	takesItems,
+	taskFolderOn,
+	trashNodes,
 } from "@/lib/files-api";
 import { showErrorToast } from "@/lib/notify";
 import { projectQueryOptions } from "@/lib/project-api";
@@ -137,7 +139,7 @@ export interface FilesSearch {
 	type?: string;
 }
 
-/** The warning for deleting files that tasks, documents or annotations use. */
+/** The warning for deleting files that documents or annotations use. */
 function deleteManagedBody(t: TFunction<"files">, nodes: FileNode[]): string {
 	const managed = nodes.filter(deletesForGood);
 	const only = managed.length === 1 && nodes.length === 1 ? managed[0] : null;
@@ -145,8 +147,6 @@ function deleteManagedBody(t: TFunction<"files">, nodes: FileNode[]): string {
 		return t("dialogs.deleteManaged.doc", { name: only.name });
 	if (only?.source === "annotation")
 		return t("dialogs.deleteManaged.annotation", { name: only.name });
-	if (only)
-		return t("dialogs.deleteManaged.taskAttachment", { name: only.name });
 	return t("dialogs.deleteManaged.many", { count: managed.length });
 }
 
@@ -444,6 +444,7 @@ export function FilesPage({
 		| { kind: "rename"; node: FileNode }
 		| { kind: "move"; nodes: FileNode[] }
 		| { kind: "trash"; nodes: FileNode[] }
+		| { kind: "forceTrash"; nodes: FileNode[] }
 		| { kind: "deleteForever"; nodes: FileNode[] }
 		| null
 	>(null);
@@ -514,14 +515,17 @@ export function FilesPage({
 		onSettled: () => refresh(sectionScopes),
 	});
 	const trashM = useMutation({
-		mutationFn: async (items: FileNode[]) => {
-			for (const n of items) await trashNode(scopeOfNode(n), n.id);
-			return items;
-		},
-		onSuccess: (items) => {
-			setDialog(null);
+		mutationFn: ({ items, force }: { items: FileNode[]; force?: boolean }) =>
+			trashNodes(items, force),
+		onSuccess: ({ trashed: items, withFiles, error }) => {
+			if (error) fail(error);
+			// Folders of a task that still have files: ask before those go too.
+			setDialog(
+				withFiles.length > 0 ? { kind: "forceTrash", nodes: withFiles } : null,
+			);
+			if (items.length === 0) return;
 			setSelected(new Set());
-			// Files that tasks, documents and annotations use are deleted for good,
+			// Files that documents and annotations use are deleted for good,
 			// so there is nothing to undo for them.
 			const undoable = items.filter((n) => !deletesForGood(n));
 			ok(
@@ -542,7 +546,7 @@ export function FilesPage({
 			);
 		},
 		onError: fail,
-		onSettled: (_d, _e, items) => refresh((items ?? []).map(scopeOfNode)),
+		onSettled: (_d, _e, { items }) => refresh(items.map(scopeOfNode)),
 	});
 	const restoreM = useMutation({
 		mutationFn: async (items: FileNode[]) => {
@@ -624,12 +628,12 @@ export function FilesPage({
 	 * good. Every path to "trash" goes through here, so the Delete key, the
 	 * selection bar and the menus submit the same set.
 	 */
-	const trashNodes = (items: FileNode[]) => {
+	const requestTrash = (items: FileNode[]) => {
 		const deletable = items.filter((n) => !n.system && canWriteNode(n));
 		if (deletable.length === 0) return;
 		if (deletable.some(deletesForGood))
 			setDialog({ kind: "trash", nodes: deletable });
-		else trashM.mutate(deletable);
+		else trashM.mutate({ items: deletable });
 	};
 
 	const handlers: FileActionHandlers = {
@@ -639,7 +643,7 @@ export function FilesPage({
 		rename: (n) => setDialog({ kind: "rename", node: n }),
 		move: (n) => setDialog({ kind: "move", nodes: targetsFor(n) }),
 		details: (n) => setDetailsNode(n),
-		trash: (n) => trashNodes(targetsFor(n)),
+		trash: (n) => requestTrash(targetsFor(n)),
 		restore: (n) => restoreM.mutate(targetsFor(n)),
 		deleteForever: (n) =>
 			setDialog({ kind: "deleteForever", nodes: targetsFor(n) }),
@@ -649,8 +653,8 @@ export function FilesPage({
 		buildFileActions(n, { t, inTrash, canWrite: canWriteNode(n) }, handlers);
 
 	// ── Upload (picker + drop) ───────────────────────────────────────────────
-	// Documentation takes new folders, files and documents (docs:write too);
-	// the other default folders and managed folders take nothing.
+	// Documentation takes new folders, files and documents (docs:write too), a
+	// task's folder files and folders (the API asks for tasks:write on the task).
 	const inDocs = currentFolder?.area === "docs";
 	// The Documentation folder is on the breadcrumb of everything inside it.
 	const docsRoot = path.find((n) => n.system === "documentation");
@@ -660,7 +664,7 @@ export function FilesPage({
 		canWriteScope(browseScope) &&
 		(inDocs
 			? canWriteDocs(browseScope)
-			: !(currentFolder?.system || currentFolder?.locked));
+			: !currentFolder || takesItems(currentFolder));
 	const startUpload = (entries: UploadEntry[]) => {
 		if (!browseScope || entries.length === 0) return;
 		enqueueUploads(
@@ -742,7 +746,7 @@ export function FilesPage({
 			picked.length > 0 &&
 			!inTrash
 		) {
-			trashNodes(picked);
+			requestTrash(picked);
 		}
 	};
 
@@ -769,6 +773,8 @@ export function FilesPage({
 		writableHere
 			? { mime: FILE_DRAG_MIME, onDrop: (ids: string[]) => moveByDrag(ids, id) }
 			: undefined;
+	// A task's files stay in the task, so they are not dropped on the top level.
+	const dropOnTop = taskFolderOn(path) ? undefined : dropOn(null);
 	const showScope = !projectId && !!browseScope;
 	const crumbs: PathCrumb[] = [
 		...(showScope
@@ -782,7 +788,7 @@ export function FilesPage({
 						key: "scope",
 						label: browseScope ? scopeName(browseScope) : "",
 						onSelect: () => goToFolder(browseScope, null),
-						drop: dropOn(null),
+						drop: dropOnTop,
 					},
 				]
 			: [
@@ -790,14 +796,14 @@ export function FilesPage({
 						key: "scope",
 						label: rootLabel,
 						onSelect: () => goToFolder(browseScope, null),
-						drop: dropOn(null),
+						drop: dropOnTop,
 					},
 				]),
 		...path.map((p) => ({
 			key: p.id,
 			label: p.name,
 			onSelect: () => goToFolder(browseScope, p.id),
-			drop: p.locked && p.area !== "docs" ? undefined : dropOn(p.id),
+			drop: takesItems(p) ? dropOn(p.id) : undefined,
 		})),
 	];
 
@@ -1039,7 +1045,7 @@ export function FilesPage({
 										<Button
 											size="sm"
 											variant="outline"
-											onClick={() => trashNodes(picked)}
+											onClick={() => requestTrash(picked)}
 										>
 											<Trash2 className="size-4" />
 											{t("actions.trash")}
@@ -1159,7 +1165,7 @@ export function FilesPage({
 					scope={scopeOfNode(dialog.nodes[0])}
 					scopeName={scopeName(scopeOfNode(dialog.nodes[0]))}
 					nodes={dialog.nodes}
-					startFolderId={folderId}
+					startFolderId={dialog.nodes[0].parent_id}
 					pending={moveM.isPending}
 					onMove={(parentId) => moveM.mutate({ items: dialog.nodes, parentId })}
 					onClose={() => setDialog(null)}
@@ -1174,7 +1180,27 @@ export function FilesPage({
 				confirmLabel={t("dialogs.deleteManaged.confirm")}
 				pending={trashM.isPending}
 				onConfirm={() =>
-					dialog?.kind === "trash" && trashM.mutate(dialog.nodes)
+					dialog?.kind === "trash" && trashM.mutate({ items: dialog.nodes })
+				}
+				onClose={() => setDialog(null)}
+			/>
+			<ConfirmDialog
+				open={dialog?.kind === "forceTrash"}
+				title={t("dialogs.forceTrash.title")}
+				body={
+					dialog?.kind === "forceTrash"
+						? dialog.nodes.length === 1
+							? t("dialogs.forceTrash.body", { name: dialog.nodes[0].name })
+							: t("dialogs.forceTrash.bodyMany", {
+									count: dialog.nodes.length,
+								})
+						: ""
+				}
+				confirmLabel={t("dialogs.forceTrash.confirm")}
+				pending={trashM.isPending}
+				onConfirm={() =>
+					dialog?.kind === "forceTrash" &&
+					trashM.mutate({ items: dialog.nodes, force: true })
 				}
 				onClose={() => setDialog(null)}
 			/>

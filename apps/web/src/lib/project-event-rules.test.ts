@@ -12,6 +12,7 @@ function route(
 		invalidateQueries: vi.fn(),
 		setQueryData: vi.fn(),
 		setQueriesData: vi.fn(),
+		getQueriesData: () => [],
 		removeQueries: vi.fn(),
 		getQueryCache: () => ({ findAll: () => [] }),
 	} as unknown as QueryClient;

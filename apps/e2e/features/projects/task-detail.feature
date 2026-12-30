@@ -449,6 +449,34 @@ Feature: Task detail
       Then the activity log should show a second "added attachment: plan.txt"
       And the attachments section should list "plan.txt"
 
+    Scenario: A folder on the task takes uploads and shows its files in place
+      Given the task "E2E_ATTACH_TASK" has an attachment named "report.txt"
+      When the user opens the task detail for "E2E_ATTACH_TASK"
+      And the user creates the folder "Designs" in the attachments section
+      Then the attachments section should list the folder "Designs" with 0 files
+      When the user uploads a file named "mockup.png" to "Designs"
+      Then "Designs" should be open, count 1 file and list "mockup.png"
+      When the user creates the folder "Old versions" in "Designs"
+      And the user closes "Designs"
+      Then the attachments section should list "Designs" and "report.txt" only
+
+    Scenario: A folder made in Files appears on the open task without a reload
+      Given the user has opened the task detail for "E2E_ATTACH_TASK"
+      When the folder "From Files" is created in the task's folder in the project's Files
+      Then the attachments section should list the folder "From Files" without a page reload
+
+    Scenario: A task file is sorted into a folder in Files, and the folder is only deleted with its files by force
+      Given the task "E2E_ATTACH_TASK" has an attachment named "report.txt"
+      And the user has opened the task's folder in the project's Files
+      When the user creates the folder "Designs" there
+      And the user moves "report.txt", which only offers the task's own folders, to "Designs"
+      And the user moves "Designs" to the trash
+      Then the user should be asked whether to delete a folder that has files
+      When the user cancels
+      Then the folder "Designs" of "E2E_ATTACH_TASK" should still list "report.txt"
+      When the user moves "Designs" to the trash again and chooses "Force delete"
+      Then the attachments section of "E2E_ATTACH_TASK" should list neither
+
     Scenario: A task keeps one attachments folder when the project's task ID prefix changes
       Given the task "E2E_ATTACH_TASK" has an attachment named "before.txt"
       And the project's task ID prefix is changed

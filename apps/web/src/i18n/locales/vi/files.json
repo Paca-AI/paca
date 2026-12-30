@@ -116,7 +116,8 @@
 			"title": "Di chuyển {{name}}",
 			"titleMany": "Di chuyển {{count}} mục",
 			"here": "Di chuyển vào đây",
-			"noFolders": "Không có thư mục nào ở đây"
+			"noFolders": "Không có thư mục nào ở đây",
+			"oneTask": "Tệp của một công việc chỉ có thể di chuyển trong công việc đó. Hãy chọn các mục của từng công việc một."
 		},
 		"deleteForever": {
 			"title": "Xóa vĩnh viễn?",
@@ -124,14 +125,19 @@
 			"bodyMany": "{{count}} mục sẽ bị xóa vĩnh viễn. Không thể hoàn tác.",
 			"confirm": "Xóa vĩnh viễn"
 		},
+		"forceTrash": {
+			"title": "Xóa thư mục vẫn còn tệp?",
+			"body": "{{name}} vẫn còn tệp. Nếu bạn xóa, các tệp đó sẽ vào thùng rác cùng thư mục và không còn đính kèm với công việc.",
+			"bodyMany": "{{count}} thư mục vẫn còn tệp. Nếu bạn xóa, các tệp đó sẽ vào thùng rác cùng thư mục và không còn đính kèm với công việc.",
+			"confirm": "Buộc xóa"
+		},
 		"cancel": "Hủy",
 		"deleteManaged": {
 			"title": "Xóa vĩnh viễn?",
 			"confirm": "Xóa",
-			"taskAttachment": "{{name}} đang được đính kèm vào một công việc. Xóa sẽ gỡ nó khỏi công việc và không thể hoàn tác.",
 			"doc": "{{name}} đang được dùng trong một tài liệu. Xóa sẽ xóa vĩnh viễn và tài liệu sẽ hiển thị tệp bị lỗi. Không thể hoàn tác.",
 			"annotation": "{{name}} là ảnh chụp màn hình từ một bình luận trên trang. Xóa sẽ xóa vĩnh viễn khỏi bình luận và mọi công việc mà nó được đính kèm. Không thể hoàn tác.",
-			"many": "{{count}} trong số các tệp đã chọn đang được công việc, tài liệu hoặc bình luận trên trang sử dụng. Xóa sẽ gỡ chúng khỏi đó vĩnh viễn. Không thể hoàn tác."
+			"many": "{{count}} trong số các tệp đã chọn đang được tài liệu hoặc bình luận trên trang sử dụng. Xóa sẽ gỡ chúng khỏi đó vĩnh viễn. Không thể hoàn tác."
 		}
 	},
 	"details": {
@@ -191,6 +197,7 @@
 		"FILE_MOVE_INTO_SELF": "Không thể di chuyển thư mục vào chính nó.",
 		"FILE_NODE_TRASHED": "Mục này đang ở trong thùng rác.",
 		"FILE_NODE_NOT_TRASHED": "Mục này không ở trong thùng rác.",
+		"FILE_FOLDER_NOT_EMPTY": "Thư mục này vẫn còn tệp. Hãy di chuyển hoặc xóa các tệp đó trước.",
 		"FILE_UPLOAD_INCOMPLETE": "Quá trình tải lên chưa hoàn tất.",
 		"FILE_TOO_LARGE": "Tệp này quá lớn để tải lên.",
 		"FILE_TYPE_INVALID": "Bộ lọc loại tệp không hợp lệ.",

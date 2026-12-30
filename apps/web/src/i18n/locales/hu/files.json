@@ -116,7 +116,8 @@
 			"title": "Áthelyezés: {{name}}",
 			"titleMany": "{{count}} elem áthelyezése",
 			"here": "Áthelyezés ide",
-			"noFolders": "Itt nincs mappa"
+			"noFolders": "Itt nincs mappa",
+			"oneTask": "Egy feladat fájljai csak az adott feladaton belül helyezhetők át. Egyszerre csak egy feladat elemeit jelölje ki."
 		},
 		"deleteForever": {
 			"title": "Véglegesen törli?",
@@ -124,14 +125,19 @@
 			"bodyMany": "{{count}} elem véglegesen törlődik. Ez a művelet nem vonható vissza.",
 			"confirm": "Végleges törlés"
 		},
+		"forceTrash": {
+			"title": "Töröl egy fájlokat tartalmazó mappát?",
+			"body": "A(z) {{name}} mappában még vannak fájlok. Ha törli, azok is a lomtárba kerülnek, és többé nem lesznek a feladathoz csatolva.",
+			"bodyMany": "{{count}} mappában még vannak fájlok. Ha törli őket, a fájlok is a lomtárba kerülnek, és többé nem lesznek a feladathoz csatolva.",
+			"confirm": "Törlés mindenképp"
+		},
 		"cancel": "Mégse",
 		"deleteManaged": {
 			"title": "Véglegesen törli?",
 			"confirm": "Törlés",
-			"taskAttachment": "A(z) {{name}} egy feladathoz van csatolva. A törléssel a feladatból is eltűnik, és ez nem vonható vissza.",
 			"doc": "A(z) {{name}} egy dokumentumban szerepel. A törléssel véglegesen eltűnik, a dokumentumban pedig hibás fájl jelenik meg a helyén. Ez a művelet nem vonható vissza.",
 			"annotation": "A(z) {{name}} egy oldalhoz fűzött hozzászólás képernyőképe. A törléssel véglegesen eltűnik a hozzászólásból és minden feladatból, amelyhez csatolva van. Ez a művelet nem vonható vissza.",
-			"many": "A kijelölt fájlok közül {{count}} feladatban, dokumentumban vagy oldalhoz fűzött hozzászólásban szerepel. A törléssel onnan is véglegesen eltűnnek. Ez a művelet nem vonható vissza."
+			"many": "A kijelölt fájlok közül {{count}} dokumentumban vagy oldalhoz fűzött hozzászólásban szerepel. A törléssel onnan is véglegesen eltűnnek. Ez a művelet nem vonható vissza."
 		}
 	},
 	"details": {
@@ -192,6 +198,7 @@
 		"FILE_MOVE_INTO_SELF": "Mappa nem helyezhető át önmagába.",
 		"FILE_NODE_TRASHED": "Ez az elem a lomtárban van.",
 		"FILE_NODE_NOT_TRASHED": "Ez az elem nincs a lomtárban.",
+		"FILE_FOLDER_NOT_EMPTY": "Ebben a mappában még vannak fájlok. Előbb helyezze át vagy törölje őket.",
 		"FILE_UPLOAD_INCOMPLETE": "A feltöltés nem fejeződött be.",
 		"FILE_TOO_LARGE": "Ez a fájl túl nagy a feltöltéshez.",
 		"FILE_TYPE_INVALID": "Ismeretlen fájltípusszűrő.",

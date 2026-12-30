@@ -2061,6 +2061,13 @@
 		"attachments": {
 			"title": "Вложения",
 			"uploadLabel": "Загрузить вложение",
+			"uploadTo": "Загрузить в «{{name}}»",
+			"newFolderIn": "Новая папка в «{{name}}»",
+			"fileCount_one": "{{count}} файл",
+			"fileCount_few": "{{count}} файла",
+			"fileCount_many": "{{count}} файлов",
+			"fileCount_other": "{{count}} файла",
+			"folderEmpty": "Эта папка пуста.",
 			"dropZoneTitle": "Перетащите файлы сюда для загрузки",
 			"dropZoneSubtitle": "или нажмите для выбора",
 			"previewLabel": "Предпросмотр {{fileName}}",
@@ -2076,7 +2083,9 @@
 				"invalid": "Этот файл нельзя загрузить. Выберите другой файл.",
 				"uploadFailed": "Не удалось загрузить файл. Попробуйте еще раз.",
 				"notFound": "Это вложение уже удалено.",
-				"deleteFailed": "Не удалось удалить вложение. Попробуйте еще раз."
+				"deleteFailed": "Не удалось удалить вложение. Попробуйте еще раз.",
+				"folderFailed": "Не удалось создать папку. Попробуйте еще раз.",
+				"loadFailed": "Не удалось загрузить эти файлы."
 			}
 		},
 		"addFieldDialog": {

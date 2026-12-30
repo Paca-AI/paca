@@ -1,8 +1,12 @@
-import { infiniteQueryOptions } from "@tanstack/react-query";
+import {
+	infiniteQueryOptions,
+	type QueryClient,
+	queryOptions,
+} from "@tanstack/react-query";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
 import { createLimiter, mapPool } from "./concurrency";
-import type { FileNode } from "./files-api";
+import type { FileChangedPayload, FileNode } from "./files-api";
 
 // ── API shapes ────────────────────────────────────────────────────────────────
 
@@ -21,6 +25,20 @@ export interface TaskAttachment {
 	created_by?: string | null;
 	created_at: string;
 	file: AttachmentFile;
+}
+
+/** A folder inside a task's folder. `file_count` is the files directly in it. */
+export interface AttachmentFolder {
+	id: string;
+	parent_id: string;
+	name: string;
+	file_count: number;
+}
+
+/** Every folder of a task, flat. `root_id` is null until the task has a folder. */
+export interface AttachmentFolders {
+	root_id: string | null;
+	folders: AttachmentFolder[];
 }
 
 /**
@@ -99,11 +117,42 @@ export async function listTaskAttachments(
 	projectId: string,
 	taskId: string,
 	cursor?: string,
+	folderId?: string | null,
 ): Promise<AttachmentListResult> {
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<AttachmentListResult>
 	>(`/projects/${projectId}/tasks/${taskId}/attachments`, {
-		params: { page_size: TASK_ATTACHMENTS_PAGE_SIZE, cursor },
+		params: {
+			page_size: TASK_ATTACHMENTS_PAGE_SIZE,
+			cursor,
+			folder_id: folderId ?? undefined,
+		},
+	});
+	return data.data;
+}
+
+export async function listAttachmentFolders(
+	projectId: string,
+	taskId: string,
+): Promise<AttachmentFolders> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<AttachmentFolders>
+	>(`/projects/${projectId}/tasks/${taskId}/attachments/folders`);
+	return data.data;
+}
+
+/** Without `parentId` the folder goes to the top of the task's attachments. */
+export async function createAttachmentFolder(
+	projectId: string,
+	taskId: string,
+	name: string,
+	parentId?: string | null,
+): Promise<AttachmentFolder> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<AttachmentFolder>
+	>(`/projects/${projectId}/tasks/${taskId}/attachments/folders`, {
+		name,
+		parent_id: parentId ?? undefined,
 	});
 	return data.data;
 }
@@ -111,7 +160,12 @@ export async function listTaskAttachments(
 async function initiateUpload(
 	projectId: string,
 	taskId: string,
-	payload: { file_name: string; content_type: string; file_size: number },
+	payload: {
+		file_name: string;
+		content_type: string;
+		file_size: number;
+		folder_id?: string;
+	},
 ): Promise<UploadSession> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<UploadSession>
@@ -178,22 +232,27 @@ export async function deleteTaskAttachment(
 
 // ── Upload orchestration ──────────────────────────────────────────────────────
 
+interface UploadOptions {
+	/** A folder of the task; without it the file goes to the top. */
+	folderId?: string | null;
+	/** Receives the bytes uploaded so far. */
+	onProgress?: (loaded: number, total: number) => void;
+}
+
 /**
  * Uploads a single File directly to the object store via a presigned URL,
  * then confirms with the API.  Handles both single-part (< 5 MiB) and
  * multipart (≥ 5 MiB) uploads transparently.
- *
- * @param onProgress Optional callback receiving bytes uploaded so far.
  */
 export function uploadAttachment(
 	projectId: string,
 	taskId: string,
 	file: File,
-	onProgress?: (loaded: number, total: number) => void,
+	options: UploadOptions = {},
 ): Promise<TaskAttachment> {
 	// Files are uploaded a few at a time across the whole app; the rest wait.
 	return limitFileUploads(() =>
-		uploadAttachmentNow(projectId, taskId, file, onProgress),
+		uploadAttachmentNow(projectId, taskId, file, options),
 	);
 }
 
@@ -201,13 +260,14 @@ async function uploadAttachmentNow(
 	projectId: string,
 	taskId: string,
 	file: File,
-	onProgress?: (loaded: number, total: number) => void,
+	{ folderId, onProgress }: UploadOptions,
 ): Promise<TaskAttachment> {
 	// 1. Initiate upload — get presigned URL(s) from the server.
 	const session = await initiateUpload(projectId, taskId, {
 		file_name: file.name,
 		content_type: file.type || "application/octet-stream",
 		file_size: file.size,
+		folder_id: folderId ?? undefined,
 	});
 
 	if (session.is_multipart && session.multipart) {
@@ -294,16 +354,75 @@ async function uploadAttachmentNow(
 
 // ── React Query options ───────────────────────────────────────────────────────
 
+/** Prefix of everything cached about a task's attachments, for invalidation. */
+export const taskAttachmentsKey = (projectId: string, taskId: string) =>
+	["projects", projectId, "tasks", taskId, "attachments"] as const;
+
+/** With `folderId` only the files directly in that folder, else all of them. */
 export const taskAttachmentsQueryOptions = (
 	projectId: string,
 	taskId: string,
+	folderId: string | null = null,
 ) =>
 	infiniteQueryOptions({
-		queryKey: ["projects", projectId, "tasks", taskId, "attachments"] as const,
+		queryKey: [
+			...taskAttachmentsKey(projectId, taskId),
+			"files",
+			folderId,
+		] as const,
 		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
-			listTaskAttachments(projectId, taskId, pageParam),
+			listTaskAttachments(projectId, taskId, pageParam, folderId),
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 		enabled: !!projectId && !!taskId,
 		staleTime: 30_000,
 	});
+
+export const attachmentFoldersQueryOptions = (
+	projectId: string,
+	taskId: string,
+) =>
+	queryOptions({
+		queryKey: [...taskAttachmentsKey(projectId, taskId), "folders"] as const,
+		queryFn: () => listAttachmentFolders(projectId, taskId),
+		enabled: !!projectId && !!taskId,
+		staleTime: 30_000,
+	});
+
+/**
+ * Refreshes the open tasks that changes in the project's files belong to: a
+ * task's folders can be made, renamed, moved and deleted there. Uploads and
+ * deletes of its files arrive as `task.attachment.*` events of their own.
+ */
+export function refreshAttachmentsForChanges(
+	qc: QueryClient,
+	projectId: string,
+	changes: readonly FileChangedPayload[],
+): void {
+	const touched = new Set(
+		changes.flatMap((c) => [...(c.folder_ids ?? []), c.node_id]),
+	);
+	const madeFolder = changes.some(
+		(c) => c.kind === "folder" && c.change === "created",
+	);
+	const cached = qc.getQueriesData<AttachmentFolders>({
+		predicate: ({ queryKey: k }) =>
+			k[0] === "projects" &&
+			k[1] === projectId &&
+			k[2] === "tasks" &&
+			k[4] === "attachments" &&
+			k[5] === "folders",
+	});
+	for (const [key, data] of cached) {
+		if (!data) continue;
+		// A task without a folder cannot tell whether the new one is its own.
+		const isIts = data.root_id
+			? touched.has(data.root_id) || data.folders.some((f) => touched.has(f.id))
+			: madeFolder;
+		if (isIts) {
+			void qc.invalidateQueries({
+				queryKey: taskAttachmentsKey(projectId, String(key[3])),
+			});
+		}
+	}
+}

@@ -66,10 +66,9 @@ type FileNodeResponse struct {
 	// Area is "docs" for the Documentation folder, what is inside it, and the
 	// documents there: the docs actions apply as well as the files ones.
 	Area string `json:"area,omitempty"`
-	// Locked nodes cannot be renamed or moved; deleting one removes a task
-	// attachment for good rather than trashing it. A document is not locked
-	// here: it is renamed and moved through the docs API (the file routes
-	// still refuse it).
+	// Locked nodes cannot be renamed or moved. A document is not locked here:
+	// it is renamed and moved through the docs API (the file routes still
+	// refuse it).
 	Locked bool `json:"locked"`
 }
 

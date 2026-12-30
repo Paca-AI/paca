@@ -137,31 +137,75 @@ func (n *Node) IsFolder() bool { return n.Kind == KindFolder }
 
 // Locked reports whether the node belongs to the product-managed default
 // folders and so cannot be renamed or moved: the default folders themselves
-// and everything inside them. A file there can still be downloaded, starred
+// and everything inside them, except in a task's folder, whose contents are
+// ordinary files and folders. A locked file can still be downloaded, starred
 // and deleted (see Service.Trash).
 func (n *Node) Locked() bool {
 	// A file inside the Documentation subtree can still be renamed and moved:
 	// only the folders (and the documents) there are managed by docs.
 	// A file directly in the Documentation folder is an ordinary file; the
 	// folders and documents there belong to docs.
-	return n.SystemKey != "" || (n.ParentSystemKey != "" && n.ParentSystemKey != SystemKeyDocumentation) ||
-		n.Kind == KindDoc || (n.IsFolder() && n.Area != "")
+	managedParent := n.ParentSystemKey != "" && n.ParentSystemKey != SystemKeyDocumentation && n.ParentSystemKey != SystemKeyTask
+	return n.SystemKey != "" || managedParent || n.Kind == KindDoc || (n.IsFolder() && n.Area != "")
 }
 
 // DeletedForGood reports whether deleting the item removes it permanently
 // instead of moving it to the trash: the files other parts of the product
-// reference (task attachments, document files, annotation screenshots). A
-// restorable trash entry would only postpone detaching them from their owner,
-// silently, when the retention period ends.
+// reference (document files, annotation screenshots). A restorable trash entry
+// would only postpone detaching them from their owner, silently, when the
+// retention period ends. A task's attachment is not one of them: the task loses
+// it at once, and has it back when it is restored.
 func (n *Node) DeletedForGood() bool {
 	if n.IsFolder() {
 		return false
 	}
 	switch n.Source {
-	case SourceTaskAttachment, SourceDoc, SourceAnnotation:
+	case SourceDoc, SourceAnnotation:
 		return true
 	}
 	return false
+}
+
+// TaskFolder is the folder that holds a task's attachments.
+type TaskFolder struct {
+	ID uuid.UUID
+	// TaskID is uuid.Nil when the task's row is gone.
+	TaskID uuid.UUID
+	// Live is false when the task is deleted: its files stay, nobody sees them on it.
+	Live bool
+}
+
+// TaskFolders is the folders a task's attachments are sorted into.
+type TaskFolders struct {
+	// RootID is the task's own folder; nil while the task has none.
+	RootID *uuid.UUID
+	// Folders are all folders below it, by name.
+	Folders []TaskSubfolder
+}
+
+// TaskSubfolder is a folder inside a task's folder.
+type TaskSubfolder struct {
+	ID       uuid.UUID
+	ParentID uuid.UUID
+	Name     string
+	// FileCount counts the files directly in it.
+	FileCount int
+}
+
+// LiveTask is the folder's task, or nil when there is no folder or the task is
+// deleted.
+func (f *TaskFolder) LiveTask() *uuid.UUID {
+	if f == nil || !f.Live {
+		return nil
+	}
+	return &f.TaskID
+}
+
+// AttachmentChange is the files that a trash took off a task or a restore put
+// back on it. Task is nil when they were in no (live) task's folder.
+type AttachmentChange struct {
+	Task  *uuid.UUID
+	Files []*Node
 }
 
 // StorageObject names an object to delete from the object store.

@@ -2020,6 +2020,11 @@
 		"attachments": {
 			"title": "Tệp đính kèm",
 			"uploadLabel": "Tải lên tệp đính kèm",
+			"uploadTo": "Tải lên {{name}}",
+			"newFolderIn": "Thư mục mới trong {{name}}",
+			"fileCount_one": "{{count}} tệp",
+			"fileCount_other": "{{count}} tệp",
+			"folderEmpty": "Thư mục này trống.",
 			"dropZoneTitle": "Thả tệp của bạn vào đây để tải lên",
 			"dropZoneSubtitle": "hoặc nhấp để chọn",
 			"previewLabel": "Xem trước {{fileName}}",
@@ -2033,7 +2038,9 @@
 				"invalid": "Không thể tải lên tệp này. Vui lòng chọn tệp khác.",
 				"uploadFailed": "Không thể tải lên tệp. Vui lòng thử lại.",
 				"notFound": "Tệp đính kèm này đã bị xóa.",
-				"deleteFailed": "Không thể xóa tệp đính kèm. Vui lòng thử lại."
+				"deleteFailed": "Không thể xóa tệp đính kèm. Vui lòng thử lại.",
+				"folderFailed": "Không thể tạo thư mục. Vui lòng thử lại.",
+				"loadFailed": "Không thể tải các tệp này."
 			}
 		},
 		"addFieldDialog": {

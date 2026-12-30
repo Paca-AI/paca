@@ -26,6 +26,7 @@ export function FilePicker({
 	projectId,
 	categories,
 	accept,
+	hideTaskFiles = false,
 	onPick,
 	className,
 }: {
@@ -34,6 +35,8 @@ export function FilePicker({
 	categories?: readonly FileCategory[];
 	/** Narrows the files offered further (folders are always shown). */
 	accept?: (file: FileNode) => boolean;
+	/** Leaves out the tasks' attachments, which cannot be moved elsewhere. */
+	hideTaskFiles?: boolean;
 	onPick: (file: FileNode) => void;
 	className?: string;
 }) {
@@ -61,6 +64,10 @@ export function FilePicker({
 
 	const accepted = (n: FileNode) =>
 		n.kind !== "doc" &&
+		!(
+			hideTaskFiles &&
+			(n.system === "task_attachments" || n.source === "task_attachment")
+		) &&
 		(n.kind === "folder" || !accept || accept(n)) &&
 		(n.kind === "folder" ||
 			!categories ||

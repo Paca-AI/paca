@@ -241,6 +241,7 @@ GET /api/v1/projects/{projectId}/tasks/view
 GET /api/v1/projects/{projectId}/tasks/{taskId}
 GET /api/v1/projects/{projectId}/tasks/{taskId}/activities/
 GET /api/v1/projects/{projectId}/tasks/{taskId}/attachments/
+GET /api/v1/projects/{projectId}/tasks/{taskId}/attachments/folders
 GET /api/v1/projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}
 GET /api/v1/projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}/content
 GET /api/v1/projects/{projectId}/tasks/{taskId}/attachments/{attachmentId}/download-url
@@ -473,6 +474,7 @@ POST /api/v1/projects/{projectId}/tasks/bulk-delete
 POST /api/v1/projects/{projectId}/tasks/bulk-update
 POST /api/v1/projects/{projectId}/tasks/{taskId}/activities/comments
 POST /api/v1/projects/{projectId}/tasks/{taskId}/attachments/complete-upload
+POST /api/v1/projects/{projectId}/tasks/{taskId}/attachments/folders
 POST /api/v1/projects/{projectId}/tasks/{taskId}/attachments/initiate-upload
 POST /api/v1/projects/{projectId}/tasks/{taskId}/git/branches
 POST /api/v1/projects/{projectId}/tasks/{taskId}/git/branches/new

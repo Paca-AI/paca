@@ -802,7 +802,7 @@ func New(cfg *config.Config) (*App, error) {
 			handler.WithSprintDefaultTaskStatuses(taskService),
 		),
 		View:       handler.NewViewHandler(viewService).WithViewListScoper(authorizer),
-		Attachment: handler.NewAttachmentHandler(attachmentService, activityService),
+		Attachment: handler.NewAttachmentHandler(attachmentService, fileService, activityService),
 		Document: handler.NewDocumentHandler(docService, docActivityService).
 			WithPublicURL(cfg.Server.PublicURL).
 			WithDocListScoper(authorizer).
@@ -813,6 +813,7 @@ func New(cfg *config.Config) (*App, error) {
 		DocFile:            handler.NewDocFileHandler(attachmentService),
 		File:               handler.NewFileHandler(fileService, projectService, authorizer).WithListScoper(authorizer),
 		FileAreas:          fileRepo,
+		FileTasks:          fileRepo,
 		DocTrees:           fileRepo,
 		Notification:       handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
 		Push:               handler.NewPushHandler(pushService),

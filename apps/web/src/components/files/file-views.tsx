@@ -18,6 +18,7 @@ import {
 	type FileSortKey,
 	fileCategory,
 	formatFileSize,
+	takesItems,
 } from "@/lib/files-api";
 import { cn } from "@/lib/utils";
 import {
@@ -61,7 +62,7 @@ function useItemDnd(
 	p: Pick<FileViewProps, "canDrag" | "onDragItems" | "onDropOnFolder">,
 ) {
 	const [over, setOver] = useState(false);
-	const droppable = n.kind === "folder" && (!n.system || n.area === "docs");
+	const droppable = n.kind === "folder" && takesItems(n);
 	return {
 		over,
 		props: {

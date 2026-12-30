@@ -13,6 +13,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	filedom "github.com/Paca-AI/api/internal/domain/file"
 )
 
 // =============================================================================
@@ -370,10 +371,26 @@ func lockDocSeq(ctx context.Context, tx *sqlx.Tx, projectID string) error {
 	return err
 }
 
+// lockDocFolders takes both locks a write to documentation folders needs, in the
+// order FileRepository takes them: Files moves files and folders into the same
+// folders (lockFolders), then the change counter.
+func lockDocFolders(ctx context.Context, tx *sqlx.Tx, projectID uuid.UUID) error {
+	if err := lockFolders(ctx, tx, &projectID); err != nil {
+		return err
+	}
+	return lockDocSeq(ctx, tx, projectID.String())
+}
+
 // CreateFolder persists a new folder.
 func (r *DocumentRepository) CreateFolder(ctx context.Context, f *docdom.DocFolder) error {
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		if err := lockDocSeq(ctx, tx, f.ProjectID.String()); err != nil {
+		if err := lockDocFolders(ctx, tx, f.ProjectID); err != nil {
+			return err
+		}
+		// The parent may have been deleted since the request looked at it.
+		if err := requireLiveFolder(ctx, tx, f.ParentID); errors.Is(err, filedom.ErrNodeTrashed) {
+			return docdom.ErrFolderNotFound
+		} else if err != nil {
 			return err
 		}
 		return insertFolder(ctx, tx, f)
@@ -397,14 +414,14 @@ func insertFolder(ctx context.Context, ex sqlx.ExecerContext, f *docdom.DocFolde
 func (r *DocumentRepository) UpdateFolderAtomic(ctx context.Context, id uuid.UUID, decide func(current *docdom.DocFolder, find func(id uuid.UUID) (*docdom.DocFolder, error)) error) (*docdom.DocFolder, error) {
 	var result *docdom.DocFolder
 	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		var projectID string
+		var projectID uuid.UUID
 		if err := tx.GetContext(ctx, &projectID, `SELECT project_id FROM doc_folders WHERE id = $1`, id.String()); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return docdom.ErrFolderNotFound
 			}
 			return err
 		}
-		if err := lockDocSeq(ctx, tx, projectID); err != nil {
+		if err := lockDocFolders(ctx, tx, projectID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('doc_folders:' || $1::text, 0))`, projectID); err != nil {
@@ -451,14 +468,14 @@ func (r *DocumentRepository) UpdateFolderAtomic(ctx context.Context, id uuid.UUI
 // DeleteFolder permanently deletes a folder.
 func (r *DocumentRepository) DeleteFolder(ctx context.Context, id uuid.UUID) error {
 	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		var projectID string
+		var projectID uuid.UUID
 		if err := tx.GetContext(ctx, &projectID, `SELECT project_id FROM doc_folders WHERE id = $1`, id.String()); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil // already gone
 			}
 			return err
 		}
-		if err := lockDocSeq(ctx, tx, projectID); err != nil {
+		if err := lockDocFolders(ctx, tx, projectID); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM doc_folders WHERE id = $1`, id.String())

@@ -2021,6 +2021,11 @@
 		"attachments": {
 			"title": "Mellékletek",
 			"uploadLabel": "Melléklet feltöltése",
+			"uploadTo": "Feltöltés ide: {{name}}",
+			"newFolderIn": "Új mappa itt: {{name}}",
+			"fileCount_one": "{{count}} fájl",
+			"fileCount_other": "{{count}} fájl",
+			"folderEmpty": "Ez a mappa üres.",
 			"dropZoneTitle": "Húzza ide a fájlokat a feltöltéshez",
 			"dropZoneSubtitle": "vagy kattintson a tallózáshoz",
 			"previewLabel": "Előnézet: {{fileName}}",
@@ -2034,7 +2039,9 @@
 				"invalid": "Ez a fájl nem tölthető fel. Válasszon másik fájlt.",
 				"uploadFailed": "Nem sikerült feltölteni a fájlt. Próbálja újra.",
 				"notFound": "Ezt a mellékletet már törölték.",
-				"deleteFailed": "Nem sikerült törölni a mellékletet. Próbálja újra."
+				"deleteFailed": "Nem sikerült törölni a mellékletet. Próbálja újra.",
+				"folderFailed": "Nem sikerült létrehozni a mappát. Próbálja újra.",
+				"loadFailed": "Nem sikerült betölteni ezeket a fájlokat."
 			}
 		},
 		"addFieldDialog": {

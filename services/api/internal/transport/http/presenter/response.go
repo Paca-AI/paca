@@ -451,11 +451,12 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeCustomFieldTypeInvalid
 	case errors.Is(err, taskdom.ErrCustomFieldNameInvalid):
 		return http.StatusBadRequest, apierr.CodeCustomFieldNameInvalid
-	case errors.Is(err, filedom.ErrNodeNotFound), errors.Is(err, filedom.ErrUploadScopeMismatch):
+	case errors.Is(err, filedom.ErrNodeNotFound), errors.Is(err, filedom.ErrUploadScopeMismatch),
+		errors.Is(err, attachmentdom.ErrFolderNotInTask):
 		return http.StatusNotFound, apierr.CodeFileNodeNotFound
 	case errors.Is(err, filedom.ErrNameInvalid):
 		return http.StatusBadRequest, apierr.CodeFileNameInvalid
-	case errors.Is(err, filedom.ErrNodeLocked):
+	case errors.Is(err, filedom.ErrNodeLocked), errors.Is(err, filedom.ErrMoveAcrossTask):
 		return http.StatusConflict, apierr.CodeFileNodeLocked
 	case errors.Is(err, filedom.ErrNotFolder):
 		return http.StatusBadRequest, apierr.CodeFileNotFolder
@@ -467,6 +468,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeFileNodeTrashed
 	case errors.Is(err, filedom.ErrNodeNotTrashed):
 		return http.StatusConflict, apierr.CodeFileNodeNotTrashed
+	case errors.Is(err, filedom.ErrFolderNotEmpty):
+		return http.StatusConflict, apierr.CodeFileFolderNotEmpty
 	case errors.Is(err, filedom.ErrUploadNotComplete):
 		return http.StatusConflict, apierr.CodeFileUploadIncomplete
 	case errors.Is(err, filedom.ErrFileTooLarge):

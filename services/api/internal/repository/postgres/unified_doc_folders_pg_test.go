@@ -383,7 +383,7 @@ func TestUnifiedDocFolders_TrashRestorePurge(t *testing.T) {
 	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Microsecond)
 
 	// A single document.
-	if err := repo.Trash(ctx, node(loose), user, at); err != nil {
+	if _, err := repo.Trash(ctx, node(loose), user, at, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := trashNames(); got != "Loose.md" {
@@ -392,7 +392,7 @@ func TestUnifiedDocFolders_TrashRestorePurge(t *testing.T) {
 	if _, err := docs.FindDocumentByID(ctx, loose); !errors.Is(err, docdom.ErrDocNotFound) {
 		t.Fatalf("a trashed document must be gone for docs, got %v", err)
 	}
-	if err := repo.Restore(ctx, node(loose)); err != nil {
+	if _, err := repo.Restore(ctx, node(loose)); err != nil {
 		t.Fatal(err)
 	}
 	if got := trashNames(); got != "" {
@@ -403,13 +403,13 @@ func TestUnifiedDocFolders_TrashRestorePurge(t *testing.T) {
 	}
 
 	// A folder with a document: only the folder is a trash root.
-	if err := repo.Trash(ctx, node(folder.ID), user, at); err != nil {
+	if _, err := repo.Trash(ctx, node(folder.ID), user, at, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := trashNames(); got != "Governance" {
 		t.Fatalf("trash = %q, want only the folder", got)
 	}
-	if err := repo.Restore(ctx, node(folder.ID)); err != nil {
+	if _, err := repo.Restore(ctx, node(folder.ID)); err != nil {
 		t.Fatal(err)
 	}
 	if d, err := docs.FindDocumentByID(ctx, inFolder); err != nil || d.FolderID == nil || *d.FolderID != folder.ID {
@@ -417,24 +417,24 @@ func TestUnifiedDocFolders_TrashRestorePurge(t *testing.T) {
 	}
 
 	// Restoring a document whose folder is still trashed puts it at the top.
-	if err := repo.Trash(ctx, node(inFolder), user, at); err != nil {
+	if _, err := repo.Trash(ctx, node(inFolder), user, at, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.Trash(ctx, node(folder.ID), user, at.Add(time.Minute)); err != nil {
+	if _, err := repo.Trash(ctx, node(folder.ID), user, at.Add(time.Minute), false); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.Restore(ctx, node(inFolder)); err != nil {
+	if _, err := repo.Restore(ctx, node(inFolder)); err != nil {
 		t.Fatal(err)
 	}
 	if d, err := docs.FindDocumentByID(ctx, inFolder); err != nil || d.FolderID != nil {
 		t.Fatalf("document restored out of a trashed folder = %+v, %v; want the top of Documentation", d, err)
 	}
-	if err := repo.Restore(ctx, node(folder.ID)); err != nil {
+	if _, err := repo.Restore(ctx, node(folder.ID)); err != nil {
 		t.Fatal(err)
 	}
 
 	// Purging erases the content and snapshots but keeps the tombstone.
-	if err := repo.Trash(ctx, node(inFolder), user, at); err != nil {
+	if _, err := repo.Trash(ctx, node(inFolder), user, at, false); err != nil {
 		t.Fatal(err)
 	}
 	objs, err := repo.PurgeTrashedBefore(ctx, time.Now(), 10)
@@ -508,16 +508,16 @@ func TestUnifiedDocFolders_UnscopedListsAndNestedRestore(t *testing.T) {
 		}
 		return n
 	}
-	if err := repo.Trash(ctx, node(child.ID), f.u, at); err != nil {
+	if _, err := repo.Trash(ctx, node(child.ID), f.u, at, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.Trash(ctx, node(parent.ID), f.u, at.Add(time.Minute)); err != nil {
+	if _, err := repo.Trash(ctx, node(parent.ID), f.u, at.Add(time.Minute), false); err != nil {
 		t.Fatal(err)
 	}
 	if got, _, err := repo.ListTrash(ctx, scope, f.u, 100, 0); err != nil || len(got) != 0 {
 		t.Fatalf("unscoped trash = %v, %v; want nothing", namesOf(got), err)
 	}
-	if err := repo.Restore(ctx, node(child.ID)); err != nil {
+	if _, err := repo.Restore(ctx, node(child.ID)); err != nil {
 		t.Fatal(err)
 	}
 	n := node(child.ID)
@@ -528,7 +528,7 @@ func TestUnifiedDocFolders_UnscopedListsAndNestedRestore(t *testing.T) {
 	if n.ParentID == nil || *n.ParentID != root || n.Area != "docs" {
 		t.Fatalf("restored folder parent = %v area %q; want the Documentation folder", n.ParentID, n.Area)
 	}
-	if err := repo.Restore(ctx, node(parent.ID)); err != nil {
+	if _, err := repo.Restore(ctx, node(parent.ID)); err != nil {
 		t.Fatal(err)
 	}
 }

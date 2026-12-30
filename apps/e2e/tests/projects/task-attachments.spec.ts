@@ -92,7 +92,7 @@ async function uploadAttachmentViaAPI(
   taskId: string,
   fileName: string,
   content = 'test attachment content',
-): Promise<{ id: string }> {
+): Promise<{ id: string; folder_id: string }> {
   const contentBytes = Buffer.from(content, 'utf-8');
 
   const initResp = await request.post(
@@ -111,7 +111,7 @@ async function uploadAttachmentViaAPI(
     `${BASE_URL}/api/v1/projects/${projectId}/tasks/${taskId}/attachments/complete-upload`,
     { data: { file_id: session.file_id } },
   );
-  return (await completeResp.json()).data as { id: string };
+  return (await completeResp.json()).data as { id: string; folder_id: string };
 }
 
 // ─── UI Helpers ───────────────────────────────────────────────────────────────
@@ -582,5 +582,122 @@ test.describe('Task detail – Attachments section – activity log and live ref
     await expect(page.getByRole('button', { name: 'Preview from-elsewhere.txt' })).toBeVisible({
       timeout: 15_000,
     });
+  });
+});
+
+// ===========================================================================
+// Rule: Attachments section — folders, on the task and in the project's Files
+// ===========================================================================
+
+test.describe('Task detail – Attachments section – folders', () => {
+  let projectId: string;
+  let taskId: string;
+  let taskFolderId: string;
+
+  test.beforeEach(async ({ request, context }) => {
+    await cleanupTestProjects(request);
+    projectId = await createProject(request, `${TEST_PROJECT_PREFIX}FOLDERS_${RUN_ID}`);
+    taskId = (await createTask(request, projectId, `${TEST_PROJECT_PREFIX}FOLDERS_TASK_${RUN_ID}`)).id;
+    taskFolderId = (await uploadAttachmentViaAPI(request, projectId, taskId, 'report.txt')).folder_id;
+    await context.clearCookies();
+    await context.clearPermissions();
+  });
+
+  test.afterEach(async ({ request }) => {
+    await cleanupTestProjects(request);
+  });
+
+  test('A folder on the task takes uploads and shows its files in place', async ({ page }) => {
+    const fileName = path.basename(FIXTURE_FILE_1);
+    const folder = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}\\s*\\d+ files?$`) });
+    const createFolder = async (name: string) => {
+      await page.getByLabel('Folder name').fill(name);
+      await page.getByRole('button', { name: 'Create', exact: true }).click();
+    };
+    await signIn(page);
+    await openTaskDetail(page, projectId, taskId);
+    await expect(page.getByRole('button', { name: 'Preview report.txt' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'New folder', exact: true }).click();
+    await createFolder('Designs');
+    await expect(folder('Designs')).toContainText('0 files');
+
+    await folder('Designs').hover();
+    const [fileChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Upload to Designs' }).click(),
+    ]);
+    await fileChooser.setFiles(FIXTURE_FILE_1);
+    await expect(folder('Designs')).toContainText('1 file', { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: `Preview ${fileName}` })).toBeVisible();
+
+    await page.getByRole('button', { name: 'New folder in Designs' }).click();
+    await createFolder('Old versions');
+    await expect(folder('Old versions')).toBeVisible();
+
+    // Closing the folder hides what is in it, not the files next to it.
+    await folder('Designs').click();
+    await expect(page.getByRole('button', { name: `Preview ${fileName}` })).toBeHidden();
+    await expect(folder('Old versions')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Preview report.txt' })).toBeVisible();
+  });
+
+  test('A folder made in Files appears on the open task without a reload', async ({ page, request }) => {
+    await signIn(page);
+    await openTaskDetail(page, projectId, taskId);
+    await expect(page.getByRole('button', { name: 'Preview report.txt' })).toBeVisible();
+
+    await authRequest(request);
+    const resp = await request.post(`${BASE_URL}/api/v1/projects/${projectId}/files/folders`, {
+      data: { name: 'From Files', parent_id: taskFolderId },
+    });
+    expect(resp.status()).toBe(201);
+
+    await expect(page.getByRole('button', { name: /^From Files/ })).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('A task file is sorted into a folder in Files, and the folder is only deleted with its files by force', async ({
+    page,
+  }) => {
+    const row = (name: string) => page.locator('[data-file-id]').filter({ hasText: name }).first();
+    await signIn(page);
+    await page.goto(`${BASE_URL}/projects/${projectId}/files?folder=${taskFolderId}`);
+    await expect(row('report.txt')).toBeVisible();
+
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'New folder' }).click();
+    await page.getByLabel('Folder name').fill('Designs');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(row('Designs')).toBeVisible();
+
+    // The destinations are the task's own folders: its files stay in the task.
+    await row('report.txt').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Move to…' }).click();
+    const moveDialog = page.getByRole('dialog');
+    await expect(moveDialog.getByRole('button', { name: 'Designs' })).toBeVisible();
+    await expect(moveDialog.getByRole('button', { name: 'Task attachments' })).toHaveCount(0);
+    await moveDialog.getByRole('button', { name: 'Designs' }).click();
+    await moveDialog.getByRole('button', { name: 'Move here' }).click();
+    await expect(row('report.txt')).toBeHidden();
+
+    const trashDesigns = async () => {
+      await row('Designs').click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Move to trash' }).click();
+      await expect(page.getByRole('alertdialog')).toContainText('Designs still has files.');
+    };
+    await trashDesigns();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(row('Designs')).toBeVisible();
+    await openTaskDetail(page, projectId, taskId);
+    await page.getByRole('button', { name: /^Designs/ }).click();
+    await expect(page.getByRole('button', { name: 'Preview report.txt' })).toBeVisible();
+
+    await page.goto(`${BASE_URL}/projects/${projectId}/files?folder=${taskFolderId}`);
+    await trashDesigns();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Force delete' }).click();
+    await expect(row('Designs')).toBeHidden();
+    await openTaskDetail(page, projectId, taskId);
+    await expect(page.getByText('Drop your files here to upload')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Designs/ })).toHaveCount(0);
   });
 });

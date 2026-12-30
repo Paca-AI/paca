@@ -39,16 +39,22 @@ type Repository interface {
 	CreateFolder(ctx context.Context, n *Node) error
 	// Rename and Move change a folder or a file (n.Kind says which).
 	Rename(ctx context.Context, n *Node, name string) error
-	Move(ctx context.Context, n *Node, parentID *uuid.UUID) error
+	// Move also renames when name is set; it does both or neither. It answers
+	// ErrMoveAcrossTask for a move into, out of or between tasks' folders,
+	// ErrNodeTrashed for a destination that was trashed meanwhile, and
+	// ErrMoveIntoSelf for one that was moved into the folder.
+	Move(ctx context.Context, n *Node, parentID *uuid.UUID, name *string) error
 	// IsSelfOrDescendant reports whether candidate is the folder or lies below it.
 	IsSelfOrDescendant(ctx context.Context, folder, candidate uuid.UUID) (bool, error)
 	// Trash marks the node, and for a folder everything below it, trashed
-	// with one shared timestamp; Restore reverses it. Restore reparents to
-	// the scope root when the parent is still trashed.
-	Trash(ctx context.Context, n *Node, by uuid.UUID, at time.Time) error
-	Restore(ctx context.Context, n *Node) error
+	// with one shared timestamp; Restore reverses it. A folder inside a task's
+	// folder that still has files is refused with ErrFolderNotEmpty unless
+	// force is set. Restore reparents to the task's folder, or else the scope
+	// root, when the parent is still trashed.
+	Trash(ctx context.Context, n *Node, by uuid.UUID, at time.Time, force bool) (AttachmentChange, error)
+	Restore(ctx context.Context, n *Node) (AttachmentChange, error)
 	// PurgeSubtree permanently removes the node (and a folder's contents) and
-	// returns the objects to delete from the object store. A file that another
+	// returns the objects to delete from the object store. An item that another
 	// request deleted, trashed or restored since n was read is left alone.
 	PurgeSubtree(ctx context.Context, n *Node) ([]StorageObject, error)
 	// PurgeTrashedBefore does the same for every trashed subtree older than t.
@@ -56,9 +62,15 @@ type Repository interface {
 	SetStarred(ctx context.Context, userID, itemID uuid.UUID, starred bool) error
 	// Relations returns the task and documents that use a project file.
 	Relations(ctx context.Context, projectID, fileID uuid.UUID) (*Relations, error)
-	// AttachedTask returns the task a project file is attached to: the live task
-	// whose folder, or a subfolder of it, holds the file. Nil when there is none.
-	AttachedTask(ctx context.Context, projectID, fileID uuid.UUID) (*uuid.UUID, error)
+	// TaskFolder returns the task folder that a file or folder of the project
+	// is, or lies in, trashed or not. Nil when there is none.
+	TaskFolder(ctx context.Context, projectID, nodeID uuid.UUID) (*TaskFolder, error)
+	// TaskFolders lists the live folders of a task of the project, and
+	// EnsureTaskFolder returns the task's own, made if it has none yet. Both
+	// answer attachmentdom.ErrTaskNotInProject for a task that is deleted or not
+	// in the project.
+	TaskFolders(ctx context.Context, projectID, taskID uuid.UUID) (*TaskFolders, error)
+	EnsureTaskFolder(ctx context.Context, projectID, taskID uuid.UUID) (uuid.UUID, error)
 	// Touch records that the user opened the item.
 	Touch(ctx context.Context, userID, itemID uuid.UUID) error
 }

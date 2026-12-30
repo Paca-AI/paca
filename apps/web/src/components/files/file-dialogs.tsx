@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, FolderInput } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -39,6 +39,8 @@ import {
 	fileNodesQueryOptions,
 	fileRelationsQueryOptions,
 	formatFileSize,
+	takesItems,
+	taskFolderOn,
 } from "@/lib/files-api";
 import { FileTypeIcon } from "./file-icon";
 
@@ -117,7 +119,10 @@ export function NameDialog({
 
 // ── Move ──────────────────────────────────────────────────────────────────────
 
-/** Folder picker: browse folders of one scope and pick the destination. */
+/**
+ * Folder picker: browse folders of one scope and pick the destination. Items of
+ * a task's folder are offered the folders of that task only.
+ */
 export function MoveDialog({
 	open,
 	scope,
@@ -143,24 +148,39 @@ export function MoveDialog({
 		if (open) setFolderId(startFolderId);
 	}, [open, startFolderId]);
 
-	const children = useFolderChildren(scope, folderId, open);
-	const path = useQuery({
-		...fileNodePathQueryOptions(scope, folderId ?? ""),
-		enabled: open && !!folderId,
+	// Where the items are now: more than one place when they come from a search.
+	const parentIds = [...new Set(nodes.map((n) => n.parent_id ?? null))];
+	const parentPaths = useQueries({
+		queries: parentIds.map((id) => ({
+			...fileNodePathQueryOptions(scope, id ?? ""),
+			enabled: open && !!id,
+		})),
 	});
+	const locating = parentPaths.some((q) => q.isLoading);
+	const taskFolders = parentPaths.map((q) => taskFolderOn(q.data));
+	const taskFolder = taskFolders[0];
+	const mixed = taskFolders.some((f) => f?.id !== taskFolder?.id);
+	const hereId = folderId ?? taskFolder?.id ?? null;
+	const children = useFolderChildren(scope, hereId, open && !locating);
+	const path = useQuery({
+		...fileNodePathQueryOptions(scope, hereId ?? ""),
+		enabled: open && !!hereId,
+	});
+	const crumbs = (path.data ?? []).slice(
+		taskFolder
+			? (path.data ?? []).findIndex((p) => p.id === taskFolder.id) + 1
+			: 0,
+	);
 
 	const movingIds = new Set(nodes.map((n) => n.id));
-	// The default folders take nothing in; a folder cannot go into itself.
+	// Most default folders take nothing in; a folder cannot go into itself.
 	const here = path.data?.at(-1);
 	const blocked =
-		(here && (here.system || here.locked) && here.area !== "docs") ||
+		(here && !takesItems(here)) ||
 		(path.data ?? []).some((p) => movingIds.has(p.id));
-	const unchanged = nodes.every((n) => (n.parent_id ?? null) === folderId);
+	const unchanged = nodes.every((n) => (n.parent_id ?? null) === hereId);
 	const folders = (children.data ?? []).filter(
-		(n) =>
-			n.kind === "folder" &&
-			!movingIds.has(n.id) &&
-			(!n.system || n.area === "docs"),
+		(n) => n.kind === "folder" && !movingIds.has(n.id) && takesItems(n),
 	);
 
 	return (
@@ -182,9 +202,9 @@ export function MoveDialog({
 						className="rounded px-1 hover:bg-muted"
 						onClick={() => setFolderId(null)}
 					>
-						{scopeName}
+						{taskFolder?.name ?? scopeName}
 					</button>
-					{(path.data ?? []).map((p) => (
+					{crumbs.map((p) => (
 						<span key={p.id} className="flex items-center gap-1">
 							<ChevronRight className="size-3 text-muted-foreground" />
 							<button
@@ -198,10 +218,14 @@ export function MoveDialog({
 					))}
 				</nav>
 				<ScrollArea className="h-64 rounded-md border">
-					{children.isLoading ? (
+					{locating || children.isLoading ? (
 						<div className="flex h-full items-center justify-center p-8">
 							<Spinner />
 						</div>
+					) : mixed ? (
+						<p className="p-6 text-center text-sm text-muted-foreground">
+							{t("dialogs.move.oneTask")}
+						</p>
 					) : folders.length === 0 ? (
 						<p className="p-6 text-center text-sm text-muted-foreground">
 							{t("dialogs.move.noFolders")}
@@ -228,8 +252,8 @@ export function MoveDialog({
 						{t("dialogs.cancel")}
 					</Button>
 					<Button
-						disabled={!!blocked || unchanged || pending}
-						onClick={() => onMove(folderId)}
+						disabled={!!blocked || unchanged || pending || locating || mixed}
+						onClick={() => onMove(hereId)}
 					>
 						{pending ? (
 							<Spinner className="size-4" />

@@ -116,7 +116,8 @@
 			"title": "移动 {{name}}",
 			"titleMany": "移动 {{count}} 个项目",
 			"here": "移动到此处",
-			"noFolders": "此处没有文件夹"
+			"noFolders": "此处没有文件夹",
+			"oneTask": "任务的文件只能在该任务内移动。请每次只选择一个任务中的项目。"
 		},
 		"deleteForever": {
 			"title": "永久删除？",
@@ -124,14 +125,19 @@
 			"bodyMany": "{{count}} 个项目将被永久删除，且无法撤销。",
 			"confirm": "永久删除"
 		},
+		"forceTrash": {
+			"title": "删除仍有文件的文件夹？",
+			"body": "“{{name}}”中仍有文件。删除后，这些文件会随文件夹一起移入回收站，不再是任务的附件。",
+			"bodyMany": "{{count}} 个文件夹中仍有文件。删除后，这些文件会随文件夹一起移入回收站，不再是任务的附件。",
+			"confirm": "强制删除"
+		},
 		"cancel": "取消",
 		"deleteManaged": {
 			"title": "永久删除？",
 			"confirm": "删除",
-			"taskAttachment": "{{name}} 已附加到任务。删除后将从任务中移除，且无法撤销。",
 			"doc": "{{name}} 正在文档中使用。删除后将被永久移除，文档中会显示损坏的文件。此操作无法撤销。",
 			"annotation": "{{name}} 是页面评论中的截图。删除后将从评论及其附加的所有任务中永久移除。此操作无法撤销。",
-			"many": "所选文件中有 {{count}} 个正被任务、文档或页面评论使用。删除后将从这些位置永久移除。此操作无法撤销。"
+			"many": "所选文件中有 {{count}} 个正被文档或页面评论使用。删除后将从这些位置永久移除。此操作无法撤销。"
 		}
 	},
 	"details": {
@@ -191,6 +197,7 @@
 		"FILE_MOVE_INTO_SELF": "文件夹不能移动到自身内部。",
 		"FILE_NODE_TRASHED": "该项目在回收站中。",
 		"FILE_NODE_NOT_TRASHED": "该项目不在回收站中。",
+		"FILE_FOLDER_NOT_EMPTY": "此文件夹中仍有文件。请先移动或删除这些文件。",
 		"FILE_UPLOAD_INCOMPLETE": "上传未完成。",
 		"FILE_TOO_LARGE": "文件过大，无法上传。",
 		"FILE_TYPE_INVALID": "未知的文件类型筛选。",

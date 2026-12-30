@@ -1,12 +1,18 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { apiClient } from "./api-client";
 import {
 	applyFileChange,
+	deletesForGood,
+	type FileNode,
 	fileCategory,
 	filesBase,
 	filesScopeKey,
 	formatFileSize,
 	GENERAL_SCOPE,
+	takesItems,
+	taskFolderOn,
+	trashNodes,
 } from "./files-api";
 
 describe("filesBase", () => {
@@ -17,6 +23,34 @@ describe("filesBase", () => {
 	it("keys caches per scope", () => {
 		expect(filesScopeKey({ projectId: "p1" })).toEqual(["files", "p1"]);
 		expect(filesScopeKey(GENERAL_SCOPE)).toEqual(["files", "general"]);
+	});
+});
+
+describe("a task's folder", () => {
+	it("sends its files to the trash, not a screenshot a page comment uses", () => {
+		const file = (source: string) => deletesForGood({ kind: "file", source });
+		expect(file("task_attachment")).toBe(false);
+		expect(file("upload")).toBe(false);
+		expect(file("annotation")).toBe(true);
+		expect(file("doc")).toBe(true);
+	});
+	it("takes new items, unlike the default folders around it", () => {
+		const folder = (system?: string, area?: string) =>
+			takesItems({ system, area, locked: !!system });
+		expect(folder("task")).toBe(true);
+		expect(folder()).toBe(true);
+		expect(folder("documentation", "docs")).toBe(true);
+		expect(folder("task_attachments")).toBe(false);
+		expect(folder("annotations")).toBe(false);
+	});
+	it("is found on the way to anything in it", () => {
+		const node = (id: string, system?: string) => ({ id, system }) as FileNode;
+		const task = node("task", "task");
+		const all = node("all", "task_attachments");
+		expect(taskFolderOn([all, task, node("a")])).toBe(task);
+		expect(taskFolderOn([all])).toBeUndefined();
+		expect(taskFolderOn([node("a")])).toBeUndefined();
+		expect(taskFolderOn(undefined)).toBeUndefined();
 	});
 });
 
@@ -140,5 +174,50 @@ describe("applyFileChange", () => {
 			vi.advanceTimersByTime(300);
 			expect(stale()).toContain("b");
 		});
+	});
+});
+
+describe("trashNodes", () => {
+	const node = (id: string) => ({ id, project_id: "p" }) as FileNode;
+	const refused = (code: string) => ({
+		isAxiosError: true,
+		response: { status: 409, data: { success: false, error_code: code } },
+	});
+	const serve = (answers: Record<string, unknown>) =>
+		vi
+			.spyOn(apiClient.instance, "delete")
+			.mockImplementation(async (url: string) => {
+				const answer = answers[url.split("/").at(-1) as string];
+				if (answer) throw answer;
+				return { data: null };
+			});
+	const ids = (nodes: FileNode[]) => nodes.map((n) => n.id);
+
+	it("goes on after a folder that has files and names it", async () => {
+		serve({ b: refused("FILE_FOLDER_NOT_EMPTY") });
+		const r = await trashNodes(["a", "b", "c"].map(node));
+		expect([ids(r.trashed), ids(r.withFiles)]).toEqual([["a", "c"], ["b"]]);
+		expect(r.error).toBeUndefined();
+	});
+
+	it("stops at any other error and still says what it did", async () => {
+		const locked = refused("FILE_NODE_LOCKED");
+		const del = serve({ b: refused("FILE_FOLDER_NOT_EMPTY"), c: locked });
+		del.mockClear();
+		const r = await trashNodes(["a", "b", "c", "d"].map(node));
+		expect([ids(r.trashed), ids(r.withFiles)]).toEqual([["a"], ["b"]]);
+		expect(r.error).toBe(locked);
+		expect(del).toHaveBeenCalledTimes(3);
+	});
+
+	it("asks for force only when told to", async () => {
+		const del = serve({});
+		del.mockClear();
+		await trashNodes([node("a")]);
+		await trashNodes([node("a")], true);
+		expect(del.mock.calls.map(([, config]) => config?.params)).toEqual([
+			undefined,
+			{ force: true },
+		]);
 	});
 });

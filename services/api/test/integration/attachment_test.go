@@ -128,7 +128,7 @@ func (r *fakeAttachmentRepo) taskFiles(taskID uuid.UUID) map[uuid.UUID]*attachme
 	return out
 }
 
-func (r *fakeAttachmentRepo) ListTaskAttachments(_ context.Context, taskID uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
+func (r *fakeAttachmentRepo) ListTaskAttachments(_ context.Context, taskID uuid.UUID, _ *uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := slices.Collect(maps.Values(r.taskFiles(taskID)))
@@ -147,6 +147,10 @@ func (r *fakeAttachmentRepo) FindTaskAttachment(_ context.Context, taskID, id uu
 
 func (r *fakeAttachmentRepo) MoveFileToTaskFolder(context.Context, uuid.UUID, uuid.UUID) error {
 	return errors.New("an upload to a task must not be moved: it is already in the folder")
+}
+
+func (r *fakeAttachmentRepo) TaskHasFolder(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
 }
 
 func (r *fakeAttachmentRepo) DeleteTaskAttachment(ctx context.Context, taskID, id uuid.UUID) error {
@@ -295,7 +299,7 @@ func buildAttachmentTestRouter(attachRepo *fakeAttachmentRepo, store *fakeStorag
 		Task:         handler.NewTaskHandler(taskService, viewService, active),
 		Sprint:       handler.NewSprintHandler(sprintService, viewService),
 		View:         handler.NewViewHandler(viewService),
-		Attachment:   handler.NewAttachmentHandler(attachmentService, active),
+		Attachment:   handler.NewAttachmentHandler(attachmentService, nil, active),
 		Log:          log,
 	})
 }

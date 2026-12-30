@@ -2022,6 +2022,11 @@
 		"attachments": {
 			"title": "Archivos adjuntos",
 			"uploadLabel": "Subir archivo adjunto",
+			"uploadTo": "Subir a {{name}}",
+			"newFolderIn": "Carpeta nueva en {{name}}",
+			"fileCount_one": "{{count}} archivo",
+			"fileCount_other": "{{count}} archivos",
+			"folderEmpty": "Esta carpeta está vacía.",
 			"dropZoneTitle": "Suelta tus archivos aquí para subirlos",
 			"dropZoneSubtitle": "o haz clic para explorar",
 			"previewLabel": "Vista previa de {{fileName}}",
@@ -2035,7 +2040,9 @@
 				"invalid": "No se puede subir ese archivo. Elige otro archivo.",
 				"uploadFailed": "No se pudo subir el archivo. Inténtalo de nuevo.",
 				"notFound": "Este archivo adjunto ya fue eliminado.",
-				"deleteFailed": "No se pudo eliminar el archivo adjunto. Inténtalo de nuevo."
+				"deleteFailed": "No se pudo eliminar el archivo adjunto. Inténtalo de nuevo.",
+				"folderFailed": "No se pudo crear la carpeta. Inténtalo de nuevo.",
+				"loadFailed": "No se pudieron cargar estos archivos."
 			}
 		},
 		"addFieldDialog": {

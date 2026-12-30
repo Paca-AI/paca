@@ -2020,6 +2020,11 @@
 		"attachments": {
 			"title": "添付ファイル",
 			"uploadLabel": "添付ファイルをアップロード",
+			"uploadTo": "{{name}} にアップロード",
+			"newFolderIn": "{{name}} に新しいフォルダ",
+			"fileCount_one": "{{count}} 個のファイル",
+			"fileCount_other": "{{count}} 個のファイル",
+			"folderEmpty": "このフォルダは空です。",
 			"dropZoneTitle": "ここにファイルをドロップしてアップロード",
 			"dropZoneSubtitle": "またはクリックして選択",
 			"previewLabel": "{{fileName}}をプレビュー",
@@ -2033,7 +2038,9 @@
 				"invalid": "そのファイルはアップロードできません。別のファイルを選択してください。",
 				"uploadFailed": "ファイルのアップロードに失敗しました。もう一度お試しください。",
 				"notFound": "この添付ファイルはすでに削除されています。",
-				"deleteFailed": "添付ファイルの削除に失敗しました。もう一度お試しください。"
+				"deleteFailed": "添付ファイルの削除に失敗しました。もう一度お試しください。",
+				"folderFailed": "フォルダを作成できませんでした。もう一度お試しください。",
+				"loadFailed": "これらのファイルを読み込めませんでした。"
 			}
 		},
 		"addFieldDialog": {

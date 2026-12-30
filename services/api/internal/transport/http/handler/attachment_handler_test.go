@@ -55,7 +55,7 @@ func (f *fakeAttachmentSvc) GetTaskAttachment(_ context.Context, _, _, _ uuid.UU
 	}
 	return f.attachment, nil
 }
-func (f *fakeAttachmentSvc) ListTaskAttachments(_ context.Context, _, _ uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
+func (f *fakeAttachmentSvc) ListTaskAttachments(_ context.Context, _, _ uuid.UUID, _ *uuid.UUID, _ *string, _ int) ([]*attachmentdom.TaskAttachment, bool, int, error) {
 	return nil, false, 0, nil
 }
 func (f *fakeAttachmentSvc) DeleteTaskAttachment(_ context.Context, _, _, _ uuid.UUID) error {
@@ -90,7 +90,7 @@ func injectAuthClaimsMiddleware(sub string) func(http.Handler) http.Handler {
 }
 
 func newAttachmentRouterWithAuth() chi.Router {
-	h := handler.NewAttachmentHandler(&fakeAttachmentSvc{}, newFakeActivitySvc())
+	h := handler.NewAttachmentHandler(&fakeAttachmentSvc{}, nil, newFakeActivitySvc())
 	r := chi.NewRouter()
 	r.Use(injectAuthClaimsMiddleware(uuid.New().String()))
 	r.Route("/projects/{projectId}/tasks/{taskId}/attachments", func(r chi.Router) {
@@ -101,7 +101,7 @@ func newAttachmentRouterWithAuth() chi.Router {
 }
 
 func newAttachmentContentRouter(svc *fakeAttachmentSvc) chi.Router {
-	h := handler.NewAttachmentHandler(svc, newFakeActivitySvc())
+	h := handler.NewAttachmentHandler(svc, nil, newFakeActivitySvc())
 	r := chi.NewRouter()
 	r.Use(injectAuthClaimsMiddleware(uuid.New().String()))
 	r.Route("/projects/{projectId}/tasks/{taskId}/attachments", func(r chi.Router) {
@@ -259,7 +259,7 @@ func TestAttachmentHandler_RecordsActivity(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			log := newFakeActivitySvc()
-			h := handler.NewAttachmentHandler(tc.svc, log)
+			h := handler.NewAttachmentHandler(tc.svc, nil, log)
 			r := chi.NewRouter()
 			r.Use(injectAuthClaimsMiddleware(actorID.String()))
 			r.Route("/projects/{projectId}/tasks/{taskId}/attachments", func(r chi.Router) {

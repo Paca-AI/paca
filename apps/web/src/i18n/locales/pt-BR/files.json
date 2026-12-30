@@ -116,7 +116,8 @@
 			"title": "Mover {{name}}",
 			"titleMany": "Mover {{count}} itens",
 			"here": "Mover para cá",
-			"noFolders": "Não há pastas aqui"
+			"noFolders": "Não há pastas aqui",
+			"oneTask": "Os arquivos de uma tarefa só podem ser movidos dentro dessa tarefa. Selecione itens de uma tarefa por vez."
 		},
 		"deleteForever": {
 			"title": "Excluir permanentemente?",
@@ -124,14 +125,19 @@
 			"bodyMany": "{{count}} itens serão excluídos permanentemente. Isso não pode ser desfeito.",
 			"confirm": "Excluir permanentemente"
 		},
+		"forceTrash": {
+			"title": "Excluir uma pasta que tem arquivos?",
+			"body": "{{name}} ainda contém arquivos. Se você a excluir, eles irão com ela para a lixeira e deixarão de estar anexados à tarefa.",
+			"bodyMany": "{{count}} pastas ainda contêm arquivos. Se você as excluir, os arquivos irão com elas para a lixeira e deixarão de estar anexados à tarefa.",
+			"confirm": "Forçar exclusão"
+		},
 		"cancel": "Cancelar",
 		"deleteManaged": {
 			"title": "Excluir permanentemente?",
 			"confirm": "Excluir",
-			"taskAttachment": "{{name}} está anexado a uma tarefa. Excluí-lo o remove da tarefa e não pode ser desfeito.",
 			"doc": "{{name}} é usado em um documento. Excluí-lo o remove permanentemente e o documento mostrará um arquivo quebrado. Isso não pode ser desfeito.",
 			"annotation": "{{name}} é uma captura de tela de um comentário de página. Excluí-la a remove permanentemente, do comentário e de qualquer tarefa à qual esteja anexada. Isso não pode ser desfeito.",
-			"many": "{{count}} dos arquivos selecionados são usados por tarefas, documentos ou comentários de página. Excluí-los os remove de lá permanentemente. Isso não pode ser desfeito."
+			"many": "{{count}} dos arquivos selecionados são usados por documentos ou comentários de página. Excluí-los os remove de lá permanentemente. Isso não pode ser desfeito."
 		}
 	},
 	"details": {
@@ -192,6 +198,7 @@
 		"FILE_MOVE_INTO_SELF": "Uma pasta não pode ser movida para dentro dela mesma.",
 		"FILE_NODE_TRASHED": "Esse item está na lixeira.",
 		"FILE_NODE_NOT_TRASHED": "Esse item não está na lixeira.",
+		"FILE_FOLDER_NOT_EMPTY": "Esta pasta ainda contém arquivos. Mova-os ou exclua-os primeiro.",
 		"FILE_UPLOAD_INCOMPLETE": "O envio não foi concluído.",
 		"FILE_TOO_LARGE": "Esse arquivo é grande demais para enviar.",
 		"FILE_TYPE_INVALID": "Filtro de tipo de arquivo desconhecido.",

@@ -116,7 +116,8 @@
 			"title": "Mover {{name}}",
 			"titleMany": "Mover {{count}} elementos",
 			"here": "Mover aquí",
-			"noFolders": "No hay carpetas aquí"
+			"noFolders": "No hay carpetas aquí",
+			"oneTask": "Los archivos de una tarea solo se pueden mover dentro de esa tarea. Selecciona elementos de una sola tarea a la vez."
 		},
 		"deleteForever": {
 			"title": "¿Eliminar definitivamente?",
@@ -124,14 +125,19 @@
 			"bodyMany": "{{count}} elementos se eliminarán definitivamente. No se puede deshacer.",
 			"confirm": "Eliminar definitivamente"
 		},
+		"forceTrash": {
+			"title": "¿Eliminar una carpeta que tiene archivos?",
+			"body": "{{name}} todavía contiene archivos. Si la eliminas, irán con ella a la papelera y dejarán de estar adjuntos a la tarea.",
+			"bodyMany": "{{count}} carpetas todavía contienen archivos. Si las eliminas, los archivos irán con ellas a la papelera y dejarán de estar adjuntos a la tarea.",
+			"confirm": "Forzar eliminación"
+		},
 		"cancel": "Cancelar",
 		"deleteManaged": {
 			"title": "¿Eliminar definitivamente?",
 			"confirm": "Eliminar",
-			"taskAttachment": "{{name}} está adjunto a una tarea. Al eliminarlo se quita de la tarea y no se puede deshacer.",
 			"doc": "{{name}} se usa en un documento. Al eliminarlo se borra definitivamente y el documento mostrará un archivo roto. No se puede deshacer.",
 			"annotation": "{{name}} es una captura de pantalla de un comentario de página. Al eliminarla se borra definitivamente, del comentario y de cualquier tarea a la que esté adjunta. No se puede deshacer.",
-			"many": "{{count}} de los archivos seleccionados se usan en tareas, documentos o comentarios de página. Al eliminarlos se quitan de allí definitivamente. No se puede deshacer."
+			"many": "{{count}} de los archivos seleccionados se usan en documentos o comentarios de página. Al eliminarlos se quitan de allí definitivamente. No se puede deshacer."
 		}
 	},
 	"details": {
@@ -192,6 +198,7 @@
 		"FILE_MOVE_INTO_SELF": "Una carpeta no se puede mover dentro de sí misma.",
 		"FILE_NODE_TRASHED": "Ese elemento está en la papelera.",
 		"FILE_NODE_NOT_TRASHED": "Ese elemento no está en la papelera.",
+		"FILE_FOLDER_NOT_EMPTY": "Esta carpeta todavía contiene archivos. Muévelos o elimínalos primero.",
 		"FILE_UPLOAD_INCOMPLETE": "La subida no se completó.",
 		"FILE_TOO_LARGE": "Ese archivo es demasiado grande para subirlo.",
 		"FILE_TYPE_INVALID": "Filtro de tipo de archivo desconocido.",
