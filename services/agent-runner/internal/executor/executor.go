@@ -358,9 +358,9 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 	var hookNote string
 	if hasLifecycleHooks {
 		if isNewSession {
-			hookNote += e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventSessionStart, nil)
+			hookNote += e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventSessionStart, nil, "")
 		}
-		hookNote += e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventTurnStart, nil)
+		hookNote += e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventTurnStart, nil, "")
 	}
 	message = applyHookOutput(message, hookNote)
 
@@ -387,7 +387,7 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 		return result, fmt.Errorf("executor: acp session/prompt: %w", err)
 	}
 	if hasLifecycleHooks {
-		e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventTurnEnd, nil)
+		e.runLifecycleHooks(turnCtx, lifecycleExec, cfg, trigger, hooks.EventTurnEnd, nil, stopReason)
 	}
 	return result, nil
 }

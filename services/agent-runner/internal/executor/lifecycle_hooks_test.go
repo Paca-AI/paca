@@ -45,7 +45,7 @@ func TestRunLifecycleHooksCollectsStdoutAndSkipsToolMatchers(t *testing.T) {
 
 	note := lifecycleTestExecutor(discardLogger()).runLifecycleHooks(
 		context.Background(), hooks.NewExecutor(runner), cfg, trigger,
-		hooks.EventTurnStart, nil,
+		hooks.EventTurnStart, nil, "",
 	)
 
 	if len(payloads) != 2 || payloads[0].HookID != "first" || payloads[1].HookID != "later" {
@@ -75,7 +75,7 @@ func TestRunLifecycleHooksSwallowsErrorsAndEmptyOutput(t *testing.T) {
 	trigger := agent.Trigger{ConversationID: uuid.New()}
 	note := lifecycleTestExecutor(discardLogger()).runLifecycleHooks(
 		context.Background(), hooks.NewExecutor(broken), cfg, trigger,
-		hooks.EventSessionStart, nil,
+		hooks.EventSessionStart, nil, "",
 	)
 	if note != "" {
 		t.Fatalf("note = %q, want empty", note)
@@ -84,10 +84,40 @@ func TestRunLifecycleHooksSwallowsErrorsAndEmptyOutput(t *testing.T) {
 	// No matching hooks at all also yields an empty note.
 	note = lifecycleTestExecutor(discardLogger()).runLifecycleHooks(
 		context.Background(), hooks.NewExecutor(broken), agent.Config{ID: uuid.New()}, trigger,
-		hooks.EventSessionStart, nil,
+		hooks.EventSessionStart, nil, "",
 	)
 	if note != "" {
 		t.Fatalf("note = %q, want empty", note)
+	}
+}
+
+func TestRunLifecycleHooksCarriesStopReasonOnlyForTurnEnd(t *testing.T) {
+	var payloads []hooks.Trigger
+	runner := hooks.CommandRunnerFunc(func(_ context.Context, _ string, _ string, stdin io.Reader, _ io.Writer, _ io.Writer) error {
+		var payload hooks.Trigger
+		if err := json.NewDecoder(stdin).Decode(&payload); err != nil {
+			return err
+		}
+		payloads = append(payloads, payload)
+		return nil
+	})
+	cfg := agent.Config{ID: uuid.New(), Hooks: []hooks.Hook{
+		{ID: "end", Event: hooks.EventTurnEnd, Command: "x", Enabled: true},
+		{ID: "start", Event: hooks.EventTurnStart, Command: "x", Enabled: true},
+	}}
+	trigger := agent.Trigger{ConversationID: uuid.New()}
+	e := lifecycleTestExecutor(discardLogger())
+	e.runLifecycleHooks(context.Background(), hooks.NewExecutor(runner), cfg, trigger, hooks.EventTurnStart, nil, "")
+	e.runLifecycleHooks(context.Background(), hooks.NewExecutor(runner), cfg, trigger, hooks.EventTurnEnd, nil, "end_turn")
+
+	if len(payloads) != 2 {
+		t.Fatalf("payloads = %+v", payloads)
+	}
+	if payloads[0].Event != hooks.EventTurnStart || payloads[0].StopReason != "" || payloads[0].Turn != nil {
+		t.Fatalf("turn.start payload = %+v", payloads[0])
+	}
+	if payloads[1].Event != hooks.EventTurnEnd || payloads[1].StopReason != "end_turn" || payloads[1].Turn != nil {
+		t.Fatalf("turn.end payload = %+v", payloads[1])
 	}
 }
 

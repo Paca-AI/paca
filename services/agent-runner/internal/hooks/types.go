@@ -59,7 +59,9 @@ type Trigger struct {
 	ConversationID string       `json:"conversation_id"`
 	Tool           *ToolContext `json:"tool,omitempty"`
 	Turn           *TurnContext `json:"turn,omitempty"`
-	Workdir        string       `json:"workdir"`
+	// StopReason is set only for turn.end, from the prompt's stop reason.
+	StopReason string `json:"stop_reason,omitempty"`
+	Workdir    string `json:"workdir"`
 }
 
 // ToolContext describes the tool call associated with a trigger.
