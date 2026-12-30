@@ -132,6 +132,7 @@ The UI follows Google Drive, not the docs tree. There is **no folder tree** in a
   - **Grid and list views**; list has sortable Name, Owner, Last modified, Size columns.
   - Double click opens a folder or the preview; single click, Ctrl/Cmd and Shift click select. Default folders show a lock.
   - Right-click and the "⋮" button open the context menu: Open or Preview, Download, Star, Rename, Move to…, Details (a side sheet), Move to trash (Delete for files that something else uses, with a confirmation).
+  - Items in a task's folder are offered that task's folders only in Move to…, and cannot be moved together with other items. Move to trash asks before it deletes a task's folder that still has files; "Force delete" trashes it with them.
   - Drop files or folders from the desktop to upload into the current folder; drag items onto a folder or breadcrumb segment to move them. Upload progress is shown in the shared toast (one loading toast per batch, with Cancel).
   - Name search across the scope with a file-type filter (documents, spreadsheets, presentations, PDFs, images, video, audio, archives).
   - Full-screen preview with previous/next across the folder's files.
@@ -141,6 +142,7 @@ The UI follows Google Drive, not the docs tree. There is **no folder tree** in a
 
 ## Integrations
 
+- **Folders in a task's attachments.** The Attachments section lists the task's folders first, then the files next to them. A folder opens in place and shows its own folders and files. Whoever may edit the task can make a folder, also in another one, and upload into one with its button or by dropping files on it. Renaming, moving and deleting folders is done in Files. An open task follows folder changes made there. If the folders cannot be loaded, the section lists all of the task's files.
 - **Task detail.** Clicking a task attachment, an inline image or a file block in the description opens the preview instead of downloading, with previous/next across the description's media. Files from the project's Files are stored in a block as `files://{projectId}/{fileId}` and resolved to a fresh URL when shown (`attachment://` is the existing scheme for task attachments).
 - **Description editor.** The file panel of image, video, audio and file blocks is replaced by one that matches the app: **Upload**, **From files** (a compact browser of the project's Files, narrowed to the block's type; shown only with `files:read`) and **Embed link**.
 
