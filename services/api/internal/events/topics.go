@@ -131,6 +131,12 @@ const (
 	// notify action messages a member. Both also carry the text as message.
 	TopicNotificationQuestion   = "notification.question"
 	TopicNotificationAutomation = "notification.automation"
+	// TopicNotificationAccess* are about a request to be let into a project: the
+	// first goes to those who can decide, with what the person wrote as message,
+	// the other two to the person who asked.
+	TopicNotificationAccessRequested = "notification.access_requested"
+	TopicNotificationAccessApproved  = "notification.access_approved"
+	TopicNotificationAccessDeclined  = "notification.access_declined"
 
 	// --- Task events --------------------------------------------------------
 	TopicTaskCreated = "task.created"

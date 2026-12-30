@@ -27,6 +27,7 @@ vi.mock("@tanstack/react-router", async () => ({
 }));
 const http = vi.hoisted(() => ({
 	get: vi.fn(),
+	post: vi.fn(),
 	put: vi.fn(),
 	patch: vi.fn(),
 	delete: vi.fn(),
@@ -61,6 +62,7 @@ let api: {
 	groups: { id: string; name: string; actions: string[] }[];
 	members: ReturnType<typeof member>[];
 	actions: string[];
+	requests: { user_id: string; username: string; message: string }[];
 };
 
 function answer(url: string): unknown {
@@ -76,6 +78,14 @@ function answer(url: string): unknown {
 			return { items: api.groups };
 		case "/projects/p1/members":
 			return page(api.members);
+		case "/projects/p1/access-requests":
+			return {
+				items: api.requests.map((r) => ({
+					full_name: "",
+					created_at: new Date().toISOString(),
+					...r,
+				})),
+			};
 		case "/projects/p1/roles":
 			return page([EDITOR, VIEWER]);
 		case "/users/me/global-permissions":
@@ -102,6 +112,7 @@ beforeEach(() => {
 			"roles:assign",
 			"roles:read",
 		],
+		requests: [],
 	};
 	http.get.mockImplementation(async (url: string) => ({
 		data: { data: answer(url) },
@@ -193,6 +204,107 @@ describe("roles", () => {
 		const noor = await row("noor");
 		expect(await throughGroup(noor)).toEqual(["Viewer"]);
 		expect(noor.queryByRole("button")).not.toBeInTheDocument();
+	});
+});
+
+describe("access requests", () => {
+	const section = () =>
+		screen.findByRole("region", { name: "Access requests" });
+
+	beforeEach(() => {
+		api.requests = [
+			{ user_id: "ann", username: "ann", message: "I review the designs" },
+			{ user_id: "bob", username: "bob", message: "" },
+		];
+		// Either decision settles the request.
+		http.post.mockImplementation(async (_url, body: { user_id: string }) => {
+			api.requests = api.requests.filter((r) => r.user_id !== body.user_id);
+			return { data: { data: {} } };
+		});
+		http.delete.mockImplementation(async (url: string) => {
+			api.requests = api.requests.filter((r) => !url.endsWith(r.user_id));
+			return { data: {} };
+		});
+	});
+
+	it("lets someone in with the chosen role", async () => {
+		const user = renderPage();
+		expect(await section()).toHaveTextContent("I review the designs");
+		await user.click(
+			await screen.findByRole("button", { name: "Approve ann" }),
+		);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Give ann access",
+		});
+		const approve = within(dialog).getByRole("button", { name: "Approve" });
+		expect(approve).toBeDisabled();
+		await waitFor(() => within(dialog).getByRole("combobox"));
+		await toggleRole(/Viewer/);
+		await user.click(approve);
+
+		await waitFor(() =>
+			expect(http.post).toHaveBeenCalledWith("/projects/p1/members", {
+				user_id: "ann",
+				role_ids: ["r2"],
+			}),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		expect(await section()).not.toHaveTextContent("@ann");
+	});
+
+	it("keeps the dialog open and says why someone could not be let in", async () => {
+		http.post.mockRejectedValue({
+			response: {
+				status: 409,
+				data: { error_code: "PROJECT_MEMBER_ALREADY_ADDED" },
+			},
+		});
+		const user = renderPage();
+		await user.click(
+			await screen.findByRole("button", { name: "Approve ann" }),
+		);
+		await waitFor(() => screen.getByRole("combobox", { name: /Role/ }));
+		await toggleRole(/Viewer/, /Role/);
+		await user.click(screen.getByRole("button", { name: "Approve" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"already a member",
+		);
+	});
+
+	it("declines a request and hides the section after the last one", async () => {
+		const user = renderPage();
+		for (const name of ["ann", "bob"]) {
+			await user.click(
+				await screen.findByRole("button", { name: `Decline ${name}` }),
+			);
+			expect(http.delete).toHaveBeenCalledWith(
+				`/projects/p1/access-requests/${name}`,
+			);
+		}
+		await waitFor(() =>
+			expect(screen.queryByRole("region")).not.toBeInTheDocument(),
+		);
+	});
+
+	it("offers only declining without the right to assign roles", async () => {
+		api.actions = ["project.members:read", "project.members:write"];
+		renderPage();
+		await section();
+		expect(
+			screen.getByRole("button", { name: "Decline ann" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Approve ann" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("does not ask for them for someone who cannot decide", async () => {
+		api.actions = ["project.members:read"];
+		renderPage();
+		await row("dana");
+		expect(http.get).not.toHaveBeenCalledWith("/projects/p1/access-requests");
 	});
 });
 

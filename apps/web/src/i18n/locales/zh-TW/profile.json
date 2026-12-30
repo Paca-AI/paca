@@ -148,7 +148,10 @@
 				"assigned": "指派給我的任務",
 				"mentioned": "提及",
 				"question": "來自代理人的問題",
-				"automation": "自動化警示"
+				"automation": "自動化警示",
+				"access_requested": "對我的專案的存取申請",
+				"access_approved": "專案存取權限已授予",
+				"access_declined": "專案存取申請遭拒絕"
 			},
 			"errors": {
 				"load": "無法載入推播通知設定。",

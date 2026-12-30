@@ -26,7 +26,7 @@ Feature: Access through a project group
     Given a member of the group who also holds a role in one of the projects itself
     And they have the other project open
     When the administrator removes them from the group
-    Then the open project says that it does not exist or access is denied
+    Then the open project says that they have no access, and offers to ask for it
     And their Projects page lists the project with the role of its own, and no other
 
   Scenario: The Team page tells the roles through the group apart

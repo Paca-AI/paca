@@ -878,6 +878,14 @@ func New(deps Deps) http.Handler {
 					}
 				})
 
+				// Access requests. Anyone signed in may ask: whoever does cannot
+				// open the project, and the answer never says whether it exists.
+				// Granting one is adding the member, above; seeing and declining
+				// them takes the same project.members:write.
+				r.Post("/access-requests", deps.Project.RequestAccess)
+				r.With(require.Project(iam.ActionProjectMembersWrite)).Get("/access-requests", deps.Project.ListAccessRequests)
+				r.With(require.Project(iam.ActionProjectMembersWrite)).Delete("/access-requests/{userId}", deps.Project.DeclineAccessRequest)
+
 				// IAM roles owned by the project (plus, for listing and reading, the
 				// platform roles that may be attached here). Resources:
 				// "project/{projectId}/role/*" (list, create) and

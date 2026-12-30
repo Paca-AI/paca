@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}} megemlítette Önt itt: #{{taskNumber}} – {{taskTitle}}",
 			"question": "{{actor}} kérdést tett fel Önnek itt: {{title}}",
 			"mentionedInDoc": "{{actor}} megemlítette Önt a következő dokumentumban: {{title}}",
-			"automation": "Automatizálás: {{message}} (#{{taskNumber}} – {{taskTitle}})"
+			"automation": "Automatizálás: {{message}} (#{{taskNumber}} – {{taskTitle}})",
+			"accessRequested": "{{actor}} hozzáférést kér ehhez: {{project}}",
+			"accessApproved": "{{actor}} hozzáférést adott Önnek ehhez: {{project}}",
+			"accessDeclined": "Elutasították a projekthez való hozzáférési kérelmét"
 		},
 		"untitledConversation": "Névtelen beszélgetés",
 		"globalChat": "Globális csevegés",

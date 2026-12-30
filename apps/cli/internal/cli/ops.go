@@ -220,6 +220,9 @@ var ops = []op{
 	{cmd: "member remove", route: "DELETE /projects/{project}/members/{member}", short: "Remove a member"},
 	{cmd: "member roles", route: "GET /projects/{project}/members/{member}/roles", short: "Roles of a member"},
 	{cmd: "member set-roles", route: "PUT /projects/{project}/members/{member}/roles", short: "Replace the roles of a member", flags: "role=role_ids:roles!"},
+	{cmd: "member request", route: "POST /projects/{project}/access-requests", short: "Ask to be let into a project, by its id", flags: "message"},
+	{cmd: "member requests", route: "GET /projects/{project}/access-requests", short: "Who asks to be let in; accept with \"member add\"", cols: "username:USERNAME,full_name:NAME,message:MESSAGE,user_id:ID"},
+	{cmd: "member decline", route: "DELETE /projects/{project}/access-requests/{user}", short: "Decline a request to be let in"},
 	{cmd: "member permissions", route: "GET /projects/{project}/members/me/permissions", short: "Your permissions in the project"},
 	{cmd: "member check", route: "POST /projects/{project}/members/me/permissions/check", short: "Check whether you may do something", flags: "checks:j!"},
 

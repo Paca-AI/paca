@@ -28,7 +28,11 @@ import {
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
-import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
+import {
+	ApiErrorCode,
+	getApiErrorCode,
+	isForbiddenError,
+} from "@/lib/api-error";
 import { formatDate } from "@/lib/format-date";
 import {
 	completeSprint,
@@ -59,7 +63,8 @@ export const Route = createFileRoute(
 		const user = queryClient.getQueryData(["auth", "me-optional"]);
 		await queryClient
 			.ensureQueryData(sprintQueryOptions(projectId, sprintId))
-			.catch(() => {
+			.catch((error) => {
+				if (isForbiddenError(error)) return; // the page says so
 				throw redirect(
 					user
 						? {

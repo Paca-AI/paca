@@ -63,6 +63,10 @@ func NewNotificationRepository(db *sqlx.DB) *NotificationRepository {
 
 // --- Helpers ----------------------------------------------------------------
 
+// notificationProjectNameSQL is the project's name, except for somebody whose
+// request to be let into the project was declined.
+const notificationProjectNameSQL = `CASE WHEN n.type <> 'access_declined' THEN p.name END`
+
 const notificationReadCols = `
 	n.id, n.recipient_account_id, n.actor_member_id, n.type,
 	n.task_id, n.project_id, n.conversation_id, n.document_id, n.message, n.read_at, n.created_at,
@@ -76,7 +80,7 @@ const notificationReadCols = `
 	ag.acp_provider AS actor_agent_acp_provider,
 	ag.cli_provider AS actor_agent_cli_provider,
 	t.title AS task_title, t.task_number,
-	p.name AS project_name,
+	` + notificationProjectNameSQL + ` AS project_name,
 	c.title AS conversation_title,
 	d.title AS document_title`
 
@@ -180,11 +184,11 @@ func (r *NotificationRepository) Create(ctx context.Context, n *notificationdom.
 	// a lost announcement could not be retried.
 	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO notifications (id, recipient_account_id, actor_member_id, type, task_id, project_id, conversation_id, document_id, message, read_at, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			INSERT INTO notifications (id, recipient_account_id, actor_member_id, type, task_id, project_id, conversation_id, document_id, message, read_at, created_at, actor_account_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 			ON CONFLICT (id) DO NOTHING`,
 			n.ID.String(), n.RecipientAccountID.String(), actorMemberID,
-			string(n.Type), taskID, projectID, conversationID, documentID, message, n.ReadAt, n.CreatedAt,
+			string(n.Type), taskID, projectID, conversationID, documentID, message, n.ReadAt, n.CreatedAt, n.ActorAccountID,
 		)
 		if err != nil {
 			return err
@@ -300,11 +304,11 @@ func (r *NotificationRepository) LeaseDue(ctx context.Context, channel notificat
 			       n.recipient_account_id, n.actor_member_id, n.type, n.task_id,
 			       n.conversation_id, n.document_id, n.project_id, n.created_at, n.message,
 			       aac.name AS actor_full_name, t.title AS task_title, t.task_number,
-			       p.name AS project_name, c.title AS conversation_title, doc.title AS document_title
+			       `+notificationProjectNameSQL+` AS project_name, c.title AS conversation_title, doc.title AS document_title
 			FROM notification_deliveries d
 			JOIN notifications n ON n.id = d.notification_id
 			LEFT JOIN project_members pm ON pm.id = n.actor_member_id
-			LEFT JOIN accounts aac ON aac.id = pm.account_id
+			LEFT JOIN accounts aac ON aac.id = COALESCE(pm.account_id, n.actor_account_id)
 			LEFT JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
 			LEFT JOIN agent_conversations c ON c.id = n.conversation_id
 			LEFT JOIN documents doc ON doc.id = n.document_id AND doc.deleted_at IS NULL
@@ -456,9 +460,9 @@ func (r *NotificationRepository) ListForUser(ctx context.Context, userID uuid.UU
 		SELECT ` + notificationReadCols + `
 		FROM notifications n
 		LEFT JOIN project_members pm ON pm.id = n.actor_member_id
-		LEFT JOIN accounts aac ON aac.id = pm.account_id
-		LEFT JOIN users u ON u.id = pm.account_id
-		LEFT JOIN agents ag ON ag.id = pm.account_id
+		LEFT JOIN accounts aac ON aac.id = COALESCE(pm.account_id, n.actor_account_id)
+		LEFT JOIN users u ON u.id = aac.id
+		LEFT JOIN agents ag ON ag.id = aac.id
 		LEFT JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
 		LEFT JOIN agent_conversations c ON c.id = n.conversation_id
 		LEFT JOIN documents d ON d.id = n.document_id AND d.deleted_at IS NULL

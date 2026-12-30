@@ -151,6 +151,14 @@ var openRouteGroups = []struct {
 		},
 	},
 	{
+		reason: "asking to be let into a project: by definition for callers who hold " +
+			"nothing in it. It only files a request for those who can decide, and " +
+			"answers the same for a project that does not exist",
+		routes: []string{
+			"POST /api/v1/projects/{projectId}/access-requests",
+		},
+	},
+	{
 		reason: "IAM role editor helpers: pure functions over the action registry " +
 			"and attribute schema, no workspace data; any authenticated caller " +
 			"(a simulation naming a principal additionally needs roles:read, " +

@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}} vous a mentionné dans #{{taskNumber}} — {{taskTitle}}",
 			"question": "{{actor}} vous a posé une question dans {{title}}",
 			"mentionedInDoc": "{{actor}} vous a mentionné dans le document {{title}}",
-			"automation": "Automatisation : {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "Automatisation : {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"accessRequested": "{{actor}} demande l'accès à {{project}}",
+			"accessApproved": "{{actor}} vous a donné accès à {{project}}",
+			"accessDeclined": "Votre demande d'accès à un projet a été refusée"
 		},
 		"untitledConversation": "Conversation sans titre",
 		"globalChat": "Chat global",

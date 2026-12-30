@@ -333,6 +333,43 @@ func (s *Svc) NotifyAutomation(ctx context.Context, in notificationdom.NotifyAut
 	return nil
 }
 
+// NotifyAccess tells somebody about an access request: those who can decide
+// that there is one, and the person who asked what became of it. The recipient
+// or the actor may have no membership, so neither is looked up as a member. The
+// plugin event of a declined request has no entity_title and no actor_name: the
+// project's name and members are not for the person who was turned down.
+func (s *Svc) NotifyAccess(ctx context.Context, in notificationdom.NotifyAccessInput) error {
+	n := &notificationdom.Notification{
+		ID:                 uuid.New(),
+		RecipientAccountID: in.RecipientAccountID,
+		ActorAccountID:     in.ActorAccountID,
+		Type:               in.Type,
+		ProjectID:          in.ProjectID,
+		CreatedAt:          time.Now(),
+	}
+	if err := s.createWithRetry(ctx, n); err != nil {
+		return err
+	}
+	s.publishCreated(ctx, n, in.RecipientAccountID)
+
+	var topic, title string
+	link := fmt.Sprintf("%s/projects/%s", strings.TrimRight(s.publicURL, "/"), in.ProjectID)
+	switch in.Type {
+	case notificationdom.NotificationTypeAccessRequested:
+		topic, title, link = events.TopicNotificationAccessRequested, in.ProjectName, link+"/team"
+	case notificationdom.NotificationTypeAccessApproved:
+		topic, title = events.TopicNotificationAccessApproved, in.ProjectName
+	default: // declined
+		topic = events.TopicNotificationAccessDeclined
+	}
+	actorName := ""
+	if in.ActorAccountID != nil {
+		actorName = s.resolveUserName(ctx, *in.ActorAccountID)
+	}
+	s.publishNotificationEvent(ctx, topic, in.RecipientAccountID, actorName, link, title, in.Message)
+	return nil
+}
+
 // NotifyQuestion tells the owner of an agent conversation that the agent asked
 // them a question. The actor is the agent's project membership when the
 // conversation belongs to a project (a global chat has no project, so no

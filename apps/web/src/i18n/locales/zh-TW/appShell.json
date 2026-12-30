@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}} 在 #{{taskNumber}} — {{taskTitle}} 中提及了您",
 			"question": "{{actor}} 在 {{title}} 中向您提出問題",
 			"mentionedInDoc": "{{actor}} 在文件 {{title}} 中提及了您",
-			"automation": "自動化：{{message}}（#{{taskNumber}} — {{taskTitle}}）"
+			"automation": "自動化：{{message}}（#{{taskNumber}} — {{taskTitle}}）",
+			"accessRequested": "{{actor}} 申請存取 {{project}}",
+			"accessApproved": "{{actor}} 已授予您 {{project}} 的存取權限",
+			"accessDeclined": "您的專案存取申請已被拒絕"
 		},
 		"untitledConversation": "未命名對話",
 		"globalChat": "全域聊天",

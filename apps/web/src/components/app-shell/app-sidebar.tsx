@@ -116,7 +116,11 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import type { ThemeMode } from "@/hooks/use-theme-mode";
 import { useThemeMode } from "@/hooks/use-theme-mode";
-import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
+import {
+	ApiErrorCode,
+	getApiErrorCode,
+	isForbiddenError,
+} from "@/lib/api-error";
 import { currentUserQueryOptions } from "@/lib/auth-api";
 import { saveTaskOptimistically } from "@/lib/cache-patch";
 import {
@@ -2448,7 +2452,14 @@ export function AppSidebar() {
 	const { state: sidebarState, isMobile } = useSidebar();
 	const sidebarPane = usePaneWidth(SIDEBAR_PANE);
 	const { hasPermission } = usePermissions();
-	const { projectId } = useParams({ strict: false });
+	const { projectId: routeProjectId } = useParams({ strict: false });
+	const { error: projectError } = useQuery({
+		...projectQueryOptions(routeProjectId ?? ""),
+		enabled: !!routeProjectId,
+		retryOnMount: false,
+	});
+	// The menu of a project the user may not open would lead nowhere.
+	const projectId = isForbiddenError(projectError) ? undefined : routeProjectId;
 	const { data: user } = useQuery(currentUserQueryOptions);
 	const { getNavItems } = usePluginRegistry();
 

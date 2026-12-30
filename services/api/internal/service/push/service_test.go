@@ -375,6 +375,12 @@ func TestRenderPayload(t *testing.T) {
 			"Someone asked you a question in Plan", "/conversations/" + conv.String()},
 		{"automation", notificationdom.Notification{Type: notificationdom.NotificationTypeAutomation, Message: "Due soon", TaskID: &task, TaskNumber: 3, TaskTitle: "Ship", ProjectID: project},
 			"Due soon #3 — Ship", "/projects/" + project.String() + "/tasks/" + task.String()},
+		{"access requested", notificationdom.Notification{Type: notificationdom.NotificationTypeAccessRequested, ActorFullName: "Ann", ProjectID: project},
+			"Ann asks for access to this project", "/projects/" + project.String() + "/team"},
+		{"access approved", notificationdom.Notification{Type: notificationdom.NotificationTypeAccessApproved, ActorFullName: "Ann", ProjectID: project},
+			"Ann gave you access to this project", "/projects/" + project.String()},
+		{"access declined", notificationdom.Notification{Type: notificationdom.NotificationTypeAccessDeclined, ProjectID: project},
+			"Your request for access to a project was declined", "/projects/" + project.String()},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

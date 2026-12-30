@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}} đã nhắc đến bạn trong #{{taskNumber}} — {{taskTitle}}",
 			"question": "{{actor}} đã đặt câu hỏi cho bạn trong {{title}}",
 			"mentionedInDoc": "{{actor}} đã nhắc đến bạn trong tài liệu {{title}}",
-			"automation": "Tự động hóa: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "Tự động hóa: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"accessRequested": "{{actor}} yêu cầu quyền truy cập vào {{project}}",
+			"accessApproved": "{{actor}} đã cấp cho bạn quyền truy cập vào {{project}}",
+			"accessDeclined": "Yêu cầu truy cập dự án của bạn đã bị từ chối"
 		},
 		"untitledConversation": "Cuộc trò chuyện chưa đặt tên",
 		"globalChat": "Trò chuyện chung",

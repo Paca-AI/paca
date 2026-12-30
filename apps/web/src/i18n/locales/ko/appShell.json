@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}}님이 #{{taskNumber}} — {{taskTitle}}에서 회원님을 멘션했습니다",
 			"question": "{{actor}}님이 {{title}}에서 질문했습니다",
 			"mentionedInDoc": "{{actor}}님이 문서 {{title}}에서 회원님을 멘션했습니다",
-			"automation": "자동화: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "자동화: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"accessRequested": "{{actor}}님이 {{project}}에 대한 액세스를 요청했습니다",
+			"accessApproved": "{{actor}}님이 {{project}}에 대한 액세스 권한을 부여했습니다",
+			"accessDeclined": "프로젝트 액세스 요청이 거절되었습니다"
 		},
 		"untitledConversation": "제목 없는 대화",
 		"globalChat": "글로벌 채팅",

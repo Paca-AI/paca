@@ -148,7 +148,10 @@
 				"assigned": "Les tâches qui me sont assignées",
 				"mentioned": "Les mentions",
 				"question": "Les questions des agents",
-				"automation": "Les alertes d'automatisation"
+				"automation": "Les alertes d'automatisation",
+				"access_requested": "Demandes d'accès à mes projets",
+				"access_approved": "Accès à un projet accordé",
+				"access_declined": "Accès à un projet refusé"
 			},
 			"errors": {
 				"load": "Impossible de charger les paramètres push.",

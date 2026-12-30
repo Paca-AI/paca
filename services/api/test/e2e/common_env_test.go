@@ -54,6 +54,7 @@ import (
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
 	filesvc "github.com/Paca-AI/api/internal/service/file"
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
+	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
 	oauthsvc "github.com/Paca-AI/api/internal/service/oauth"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
 	projectgroupsvc "github.com/Paca-AI/api/internal/service/projectgroup"
@@ -269,7 +270,11 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 	publisher := messaging.NewPublisher(redisClient, log)
 	activityRecorder := activitysvc.NewRecorder(publisher)
 	projectService = projectService.WithActivityRecorder(activityRecorder)
-	groupAccess := projectsvc.NewGroupAccess(projectRepo, noopMemberCacheInvalidator{}, authorizer, activityRecorder)
+	notificationService := notificationsvc.New(pgRepo.NewNotificationRepository(db), projectRepo, publisher)
+	accessRequests := projectsvc.NewAccessRequests(pgRepo.NewProjectAccessRequestRepository(db), projectRepo, authorizer, notificationService)
+	projectService.WithMemberAddedHook(accessRequests.MemberAdded)
+	groupAccess := projectsvc.NewGroupAccess(projectRepo, noopMemberCacheInvalidator{}, authorizer, activityRecorder).
+		WithMemberAddedHook(accessRequests.MemberAdded)
 	sprintRepo := pgRepo.NewSprintRepository(db)
 	sprintService := sprintsvc.New(sprintRepo, taskRepo, publisher)
 	viewRepo := pgRepo.NewViewRepository(db)
@@ -383,6 +388,7 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 			handler.WithProjectStatsServices(taskService, userService),
 			handler.WithProjectOpenTaskCounts(taskRepo),
 			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
+			handler.WithProjectAccessRequests(accessRequests),
 			handler.WithProjectsScoper(authorizer)),
 		ProjectGroup: handler.NewProjectGroupHandler(
 			projectgroupsvc.New(pgRepo.NewProjectGroupRepository(db), noProjectCache{}, activityRecorder, groupAccess), authorizer),
@@ -426,6 +432,7 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 		ProjectExport: handler.NewProjectExportHandler(exportsvc.New(
 			pgRepo.NewProjectExportRepository(db), projectRepo, projectRepo, taskRepo, sprintRepo,
 			docRepo, pgRepo.NewActivityRepository(db), nil, "", publisher, log)),
+		Notification:    handler.NewNotificationHandler(notificationService),
 		ProjectActivity: handler.NewProjectActivityHandler(activityLog, attachmentService).WithListScoper(authorizer),
 		ServiceAccount: handler.NewServiceAccountHandler(
 			serviceaccountsvc.New(pgRepo.NewServiceAccountRepository(db)), apiKeyService),

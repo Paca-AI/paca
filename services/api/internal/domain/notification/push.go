@@ -33,6 +33,9 @@ var AllNotificationTypes = []NotificationType{
 	NotificationTypeMentioned,
 	NotificationTypeQuestion,
 	NotificationTypeAutomation,
+	NotificationTypeAccessRequested,
+	NotificationTypeAccessApproved,
+	NotificationTypeAccessDeclined,
 }
 
 // IsKnownType reports whether t is a notification type.

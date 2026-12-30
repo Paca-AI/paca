@@ -38,6 +38,7 @@ import {
 	isNotificationSoundMuted,
 	setNotificationSoundMuted,
 } from "@/lib/notification-sound";
+import { accessRequestsQueryOptions } from "@/lib/project-api";
 import { pushSettingsQueryOptions } from "@/lib/push-api";
 import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
 import { cn } from "@/lib/utils";
@@ -182,6 +183,15 @@ export function NotificationBell() {
 				}
 			} else if (!n.project_id) {
 				return;
+			} else if (n.type === "access_requested") {
+				// The page may be open already, with the list from before.
+				void queryClient.invalidateQueries({
+					queryKey: accessRequestsQueryOptions(n.project_id).queryKey,
+				});
+				navigate({
+					to: "/projects/$projectId/team",
+					params: { projectId: n.project_id },
+				});
 			} else if (n.document_id) {
 				navigate({
 					to: "/projects/$projectId/docs/$docId",
@@ -199,7 +209,7 @@ export function NotificationBell() {
 				});
 			}
 		},
-		[globalChatDenied, markRead, navigate],
+		[globalChatDenied, markRead, navigate, queryClient],
 	);
 
 	// Opening something closes the list, so the page it opens is not left

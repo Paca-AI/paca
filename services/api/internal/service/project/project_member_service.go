@@ -105,6 +105,9 @@ func (s *Service) AddMember(ctx context.Context, projectID uuid.UUID, in project
 		return nil, err
 	}
 	s.record(ctx, projectID, events.EntityMember, added.ID, TopicMemberAdded, memberPayload(added))
+	if s.onMemberAdded != nil {
+		s.onMemberAdded(ctx, projectID, in.UserID)
+	}
 	return added, nil
 }
 

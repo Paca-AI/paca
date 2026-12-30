@@ -148,7 +148,10 @@
 				"assigned": "Tareas asignadas a mí",
 				"mentioned": "Menciones",
 				"question": "Preguntas de agentes",
-				"automation": "Alertas de automatización"
+				"automation": "Alertas de automatización",
+				"access_requested": "Solicitudes de acceso a mis proyectos",
+				"access_approved": "Acceso a un proyecto concedido",
+				"access_declined": "Acceso a un proyecto rechazado"
 			},
 			"errors": {
 				"load": "No se pudo cargar la configuración de push.",

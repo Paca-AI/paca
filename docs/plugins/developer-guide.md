@@ -105,7 +105,7 @@ declared with `requireActions` and IAM actions (`<domain>:<verb>`, e.g.
 Use explicit `middlewares` when you need different behavior (for example,
 webhook endpoints that must accept anonymous requests).
 
-**`eventSubscriptions`:** The core events your backend receives, by exact topic name (wildcards don't match). To deliver a person's notifications outside Paca, subscribe to the `notification.*` topics you need: `notification.assigned`, `notification.mentioned`, `notification.task_description_mentioned`, `notification.doc_mentioned`, `notification.question` (an agent asked them something) and `notification.automation` (an automation messaged them). See [Notification events](backend-plugin-system.md#notification-events) for the payloads.
+**`eventSubscriptions`:** The core events your backend receives, by exact topic name (wildcards don't match). To deliver a person's notifications outside Paca, subscribe to the `notification.*` topics you need: `notification.assigned`, `notification.mentioned`, `notification.task_description_mentioned`, `notification.doc_mentioned`, `notification.question` (an agent asked them something), `notification.automation` (an automation messaged them), and `notification.access_requested`, `notification.access_approved` and `notification.access_declined` (someone asked to be let into a project, and what became of it). See [Notification events](backend-plugin-system.md#notification-events) for the payloads.
 
 **Translations:** The app shows your `label`s and permission descriptions before your code runs. Add `labels` (and `descriptions`) next to them to translate them, e.g. `"labels": { "hu": "Idő" }`. See [Translating labels and descriptions](frontend-plugin-system.md#translating-labels-and-descriptions).
 

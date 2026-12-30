@@ -8,23 +8,39 @@ import {
 import { AlertCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AIChatFloat } from "@/components/projects/ai-chat-float";
+import { RequestAccess } from "@/components/projects/request-access";
 import { ReportIssueButton } from "@/components/report-issue-button";
 import { useMarkProjectOpened } from "@/hooks/use-mark-project-opened";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { useProjectRealtime } from "@/hooks/use-project-realtime";
+import { isForbiddenError } from "@/lib/api-error";
 import { projectQueryOptions } from "@/lib/project-api";
 
 export const Route = createFileRoute("/_authenticated/projects/$projectId")({
 	loader: async ({ context: { queryClient }, params: { projectId } }) => {
-		const user = queryClient.getQueryData(["auth", "me-optional"]);
 		await queryClient
 			.ensureQueryData(projectQueryOptions(projectId))
-			.catch(() => {
-				throw redirect({ to: user ? "/home" : "/" });
+			.catch((error) => {
+				if (isForbiddenError(error)) return; // ProjectRoute offers to ask
+				throw redirect({ to: "/home" });
 			});
 	},
-	component: ProjectLayout,
+	component: ProjectRoute,
 });
+
+function ProjectRoute() {
+	const { projectId } = Route.useParams();
+	// The loader has just asked; asking again would only blank the page.
+	const { error } = useQuery({
+		...projectQueryOptions(projectId),
+		retryOnMount: false,
+	});
+	return isForbiddenError(error) ? (
+		<RequestAccess key={projectId} projectId={projectId} />
+	) : (
+		<ProjectLayout />
+	);
+}
 
 function ProjectLayout() {
 	const { t } = useTranslation("projects");

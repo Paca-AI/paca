@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}} упомянул(а) вас в #{{taskNumber}} — {{taskTitle}}",
 			"question": "{{actor}} задал(а) вам вопрос в «{{title}}»",
 			"mentionedInDoc": "{{actor}} упомянул(а) вас в документе «{{title}}»",
-			"automation": "Автоматизация: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "Автоматизация: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"accessRequested": "{{actor}} запрашивает доступ к проекту «{{project}}»",
+			"accessApproved": "{{actor}} предоставил(а) вам доступ к проекту «{{project}}»",
+			"accessDeclined": "Ваш запрос на доступ к проекту отклонён"
 		},
 		"untitledConversation": "Беседа без названия",
 		"globalChat": "Общий чат",

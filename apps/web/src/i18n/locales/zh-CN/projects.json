@@ -1861,7 +1861,16 @@
 			"clear": "清除筛选"
 		},
 		"groupRoles": "通过群组：",
-		"noDirectRole": "无直接角色"
+		"noDirectRole": "无直接角色",
+		"accessRequests": {
+			"title": "访问申请",
+			"approve": "批准",
+			"approveName": "批准 {{name}}",
+			"decline": "拒绝",
+			"declineName": "拒绝 {{name}}",
+			"dialogTitle": "授予 {{name}} 访问权限",
+			"dialogDescription": "选择其在此项目中可以执行的操作。"
+		}
 	},
 	"aiChat": {
 		"chatWithAgent": "与 AI 智能体聊天",
@@ -3611,5 +3620,16 @@
 			"removeTitle": "从群组中移除？",
 			"removeDeleted": "{{name}} 的账号已删除，没有访问权限。此操作会将其移出群组。"
 		}
+	},
+	"requestAccess": {
+		"title": "您没有此项目的访问权限",
+		"description": "请向项目管理者申请加入。",
+		"messageLabel": "留言（可选）",
+		"messagePlaceholder": "您为什么需要访问权限？",
+		"submit": "申请访问权限",
+		"failed": "无法发送申请，请重试。",
+		"sentTitle": "申请已发送",
+		"sentDescription": "有人作出决定后，您会收到通知。",
+		"backHome": "返回首页"
 	}
 }

@@ -41,6 +41,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000121_add_acp_auto_approve.sql` | Adds `agents.acp_auto_approve` (default `true`): whether the bridge approves an ACP agent's permission requests itself or a person answers them. |
 | `000122_add_project_imports.sql` | Imports from other tools: `project_imports` (one run, its progress, report and encrypted source credentials) and `project_import_items` (what each thing read became). Grants `projects:import` to custom roles that name `projects:create`. See [Project Import Contracts](../api/http-design.md#project-import-contracts). |
 | `000123_add_agent_hooks.sql` | Adds `agent_hooks`: per-agent lifecycle shell commands run by agent-runner with JSON stdin; agent-scoped first (project-level inheritance is a follow-up). |
+| `000124_project_access_requests.sql` | Adds `project_access_requests`: who asks to be let into which project, until someone decides (the row is then deleted). Adds `notifications.actor_account_id`, for an actor who is not a member of the project, and the three `access_*` notification types. |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -485,7 +486,8 @@ Table notifications {
   id                uuid [primary key]
   recipient_account_id uuid [not null, ref: > accounts.id, note: 'The account that receives the notification']
   actor_member_id   uuid [null, ref: > project_members.id, note: 'The project member who triggered the notification']
-  type              varchar [not null, note: 'assigned | mentioned']
+  actor_account_id  uuid [null, ref: > accounts.id, note: 'Who triggered an access_* notification: they need not be a member']
+  type              varchar [not null, note: 'assigned | mentioned | question | automation | access_requested | access_approved | access_declined']
   task_id           uuid [null, ref: > tasks.id]
   project_id        uuid [not null, ref: > projects.id]
   read_at           timestamp [null, note: 'When the notification was marked as read']

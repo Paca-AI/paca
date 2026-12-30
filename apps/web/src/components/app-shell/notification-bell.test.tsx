@@ -119,6 +119,55 @@ beforeEach(() => {
 });
 
 describe("NotificationBell", () => {
+	it.each([
+		{
+			type: "access_requested",
+			actor_full_name: "Ann Lee",
+			project_name: "Alpha",
+			text: "Ann Lee asks for access to Alpha",
+			to: "/projects/$projectId/team",
+		},
+		{
+			type: "access_approved",
+			actor_full_name: "Ann Lee",
+			project_name: "Alpha",
+			text: "Ann Lee gave you access to Alpha",
+			to: "/projects/$projectId",
+		},
+		{
+			type: "access_declined",
+			actor_full_name: "",
+			project_name: "",
+			text: "Your request for access to a project was declined",
+			to: "/projects/$projectId",
+		},
+	] as const)("tells about $type and opens the right page", async (c) => {
+		mocks.listNotificationsMock.mockResolvedValue({
+			items: [
+				makeNotification({
+					type: c.type,
+					actor_full_name: c.actor_full_name,
+					task_id: null,
+					project_name: c.project_name,
+				}),
+			],
+			page_size: 20,
+			next_cursor: null,
+			unread_count: 1,
+		});
+		await renderAndOpen();
+		const item = await screen.findByRole("button", {
+			name: new RegExp(c.text),
+		});
+		// A declined request has a project, but must not pass for a global chat.
+		expect(item).not.toHaveTextContent("Global chat");
+		await userEvent.click(item);
+		expect(mocks.navigateMock).toHaveBeenCalledWith({
+			to: c.to,
+			params: { projectId: "proj-a" },
+		});
+	});
+
 	it("opens the document for a mention in a document comment", async () => {
 		mocks.listNotificationsMock.mockResolvedValue({
 			items: [

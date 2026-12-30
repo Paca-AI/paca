@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import {
 	AtSign,
 	Check,
+	KeyRound,
 	MessageCircleQuestion,
 	UserPlus,
 	Zap,
@@ -37,6 +38,21 @@ export function notificationText(
 			taskTitle: n.task_title,
 		});
 	}
+	if (n.type === "access_requested") {
+		return t("notifications.text.accessRequested", {
+			actor: n.actor_full_name,
+			project: n.project_name,
+		});
+	}
+	if (n.type === "access_approved") {
+		return t("notifications.text.accessApproved", {
+			actor: n.actor_full_name,
+			project: n.project_name,
+		});
+	}
+	if (n.type === "access_declined") {
+		return t("notifications.text.accessDeclined");
+	}
 	if (n.document_id) {
 		return t("notifications.text.mentionedInDoc", {
 			actor: n.actor_full_name,
@@ -51,13 +67,15 @@ export function notificationText(
 }
 
 function Leading({ n }: { n: Notification }) {
-	if (n.type === "automation") {
+	// Neither has an actor. Who declined a request is not told.
+	if (n.type === "automation" || n.type === "access_declined") {
+		const Icon = n.type === "automation" ? Zap : KeyRound;
 		return (
 			<span
 				aria-hidden="true"
 				className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground"
 			>
-				<Zap className="size-4" />
+				<Icon className="size-4" />
 			</span>
 		);
 	}
@@ -78,6 +96,8 @@ function Leading({ n }: { n: Notification }) {
 						<UserPlus />
 					) : n.type === "question" ? (
 						<MessageCircleQuestion />
+					) : n.type.startsWith("access_") ? (
+						<KeyRound />
 					) : (
 						<AtSign />
 					)}
@@ -132,10 +152,15 @@ export function NotificationItem({
 						{notificationText(n, t)}
 					</p>
 					<p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-						<span className="truncate">
-							{n.project_name || t("notifications.globalChat")}
-						</span>
-						<span aria-hidden="true">·</span>
+						{/* A declined request for access does not name its project. */}
+						{n.type !== "access_declined" && (
+							<>
+								<span className="truncate">
+									{n.project_name || t("notifications.globalChat")}
+								</span>
+								<span aria-hidden="true">·</span>
+							</>
+						)}
 						<time dateTime={n.created_at} title={absolute} className="shrink-0">
 							{timeAgo(n.created_at, tCommon)}
 						</time>

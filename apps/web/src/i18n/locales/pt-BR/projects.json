@@ -1863,7 +1863,16 @@
 			"clear": "Limpar filtros"
 		},
 		"groupRoles": "Pelo grupo:",
-		"noDirectRole": "Nenhum papel direto"
+		"noDirectRole": "Nenhum papel direto",
+		"accessRequests": {
+			"title": "Pedidos de acesso",
+			"approve": "Aprovar",
+			"approveName": "Aprovar {{name}}",
+			"decline": "Recusar",
+			"declineName": "Recusar {{name}}",
+			"dialogTitle": "Dar acesso a {{name}}",
+			"dialogDescription": "Escolha o que essa pessoa poderá fazer neste projeto."
+		}
 	},
 	"aiChat": {
 		"chatWithAgent": "Conversar com o agente de IA",
@@ -3614,5 +3623,16 @@
 			"removeTitle": "Remover do grupo?",
 			"removeDeleted": "A conta de {{name}} foi excluída e não tem acesso. Esta ação a retira do grupo."
 		}
+	},
+	"requestAccess": {
+		"title": "Você não tem acesso a este projeto",
+		"description": "Peça a quem o gerencia para liberar sua entrada.",
+		"messageLabel": "Mensagem (opcional)",
+		"messagePlaceholder": "Por que você precisa de acesso?",
+		"submit": "Pedir acesso",
+		"failed": "Não foi possível enviar seu pedido. Tente novamente.",
+		"sentTitle": "Pedido enviado",
+		"sentDescription": "Você receberá uma notificação quando alguém decidir.",
+		"backHome": "Voltar ao início"
 	}
 }

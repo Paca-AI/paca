@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}}さんが #{{taskNumber}} — {{taskTitle}} であなたにメンションしました",
 			"question": "{{actor}} が {{title}} で質問しました",
 			"mentionedInDoc": "{{actor}} がドキュメント {{title}} であなたをメンションしました",
-			"automation": "自動化: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "自動化: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"accessRequested": "{{actor}}さんが{{project}}へのアクセスを求めています",
+			"accessApproved": "{{actor}}さんが{{project}}へのアクセスを許可しました",
+			"accessDeclined": "プロジェクトへのアクセス申請は却下されました"
 		},
 		"untitledConversation": "無題の会話",
 		"globalChat": "グローバルチャット",

@@ -20,17 +20,19 @@ type pluginEventFx struct {
 	project   uuid.UUID
 	recipient uuid.UUID
 	member    uuid.UUID
+	actor     uuid.UUID
 }
 
 func newPluginEventFx(t *testing.T, repo notificationdom.Repository) *pluginEventFx {
 	t.Helper()
 	f := &pluginEventFx{
 		members: newFakeMemberRepo(), pub: &fakePublisher{},
-		project: uuid.New(), recipient: uuid.New(), member: uuid.New(),
+		project: uuid.New(), recipient: uuid.New(), member: uuid.New(), actor: uuid.New(),
 	}
 	email := "alice@example.com"
 	users := newFakeUserRepo()
 	users.byID[f.recipient] = &userdom.User{ID: f.recipient, FullName: "Alice", Email: &email}
+	users.byID[f.actor] = &userdom.User{ID: f.actor, FullName: "Ann"}
 	f.members.add(&projectdom.ProjectMember{ID: f.member, ProjectID: f.project, UserID: f.recipient, AccountID: f.recipient, Username: "alice"})
 	// The trailing slash must not end up doubled in the links.
 	f.svc = New(repo, f.members, f.pub).
@@ -103,6 +105,50 @@ func TestNotifyQuestion_PublishesPluginEvent(t *testing.T) {
 				"entity_title":         "Login page",
 				"message":              "Which color?",
 			})
+		})
+	}
+}
+
+// Neither the recipient nor the actor has to be a member of the project, and a
+// declined request, which has no actor, does not tell the project's name.
+func TestNotifyAccess_StoresAndPublishes(t *testing.T) {
+	for _, tc := range []struct {
+		typ                         notificationdom.NotificationType
+		actor, message, title, path string
+	}{
+		{notificationdom.NotificationTypeAccessRequested, "Ann", "I review the designs", "Secret", "/team"},
+		{notificationdom.NotificationTypeAccessApproved, "Ann", "", "Secret", ""},
+		{notificationdom.NotificationTypeAccessDeclined, "", "", "", ""},
+	} {
+		t.Run(string(tc.typ), func(t *testing.T) {
+			repo := newFakeNotificationRepo()
+			f := newPluginEventFx(t, repo)
+			f.svc.memberRepo = newFakeMemberRepo()
+			var actor *uuid.UUID
+			if tc.actor != "" {
+				actor = &f.actor
+			}
+			if err := f.svc.NotifyAccess(context.Background(), notificationdom.NotifyAccessInput{
+				Type: tc.typ, ProjectID: f.project, ProjectName: "Secret", RecipientAccountID: f.recipient, ActorAccountID: actor, Message: tc.message,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]any{
+				"recipient_account_id": f.recipient,
+				"recipient_email":      "alice@example.com",
+				"recipient_name":       "Alice",
+				"actor_name":           tc.actor,
+				"link_url":             "https://paca.example/projects/" + f.project.String() + tc.path,
+				"entity_title":         tc.title,
+			}
+			if tc.message != "" {
+				want["message"] = tc.message
+			}
+			f.wantEvent(t, "notification."+string(tc.typ), want)
+			items, _, err := repo.ListForUser(context.Background(), f.recipient, 10, nil)
+			if err != nil || len(items) != 1 || items[0].Type != tc.typ || items[0].ActorAccountID != actor || items[0].ProjectID != f.project {
+				t.Fatalf("stored %+v, %v", items, err)
+			}
 		})
 	}
 }

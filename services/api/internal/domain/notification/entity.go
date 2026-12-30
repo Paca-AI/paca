@@ -27,6 +27,15 @@ const (
 	// NotificationTypeAutomation is sent by an automation's notify action. It
 	// carries a free-text Message and, usually, the task it is about.
 	NotificationTypeAutomation NotificationType = "automation"
+	// NotificationTypeAccessRequested is sent to those who can add members to a
+	// project when somebody asks to be let into it.
+	NotificationTypeAccessRequested NotificationType = "access_requested"
+	// NotificationTypeAccessApproved tells the person who asked that they were
+	// added to the project.
+	NotificationTypeAccessApproved NotificationType = "access_approved"
+	// NotificationTypeAccessDeclined tells the person who asked that they were
+	// not let in. It never carries the project's name, which they may not know.
+	NotificationTypeAccessDeclined NotificationType = "access_declined"
 )
 
 // Notification is a single notification entry.
@@ -37,6 +46,9 @@ type Notification struct {
 	// ActorMemberID is the project_members.id of the user who triggered the
 	// notification.  Nil when the actor account has been deleted.
 	ActorMemberID *uuid.UUID
+	// ActorAccountID names the actor by account instead, for a notification
+	// whose actor need not be a member of the project (access requests).
+	ActorAccountID *uuid.UUID
 	// ActorFullName and ActorUsername are denormalised from the actor's user record.
 	ActorFullName string
 	ActorUsername string
@@ -165,6 +177,21 @@ type NotifyAutomationInput struct {
 	ProjectID         uuid.UUID
 	TaskID            uuid.UUID
 	Message           string
+}
+
+// NotifyAccessInput carries data for a notification about an access request.
+// Like NotifyAutomationInput it is delivered by the concrete service.
+type NotifyAccessInput struct {
+	// Type is one of the NotificationTypeAccess* constants.
+	Type               NotificationType
+	ProjectID          uuid.UUID
+	ProjectName        string
+	RecipientAccountID uuid.UUID
+	// ActorAccountID is who asked, or let the person in. It is nil for a declined
+	// request, whose recipient must not learn who is in the project.
+	ActorAccountID *uuid.UUID
+	// Message is what the person wrote with the request, if anything.
+	Message string
 }
 
 // NotifyAssignedInput carries data for an assignment notification.

@@ -148,7 +148,10 @@
 				"assigned": "Hozzám rendelt feladatok",
 				"mentioned": "Említések",
 				"question": "Agentek kérdései",
-				"automation": "Automatizálási riasztások"
+				"automation": "Automatizálási riasztások",
+				"access_requested": "Hozzáférési kérelmek a projektjeimhez",
+				"access_approved": "Projekthez való hozzáférés megadva",
+				"access_declined": "Projekthez való hozzáférés elutasítva"
 			},
 			"errors": {
 				"load": "Nem sikerült betölteni a push értesítések beállításait.",

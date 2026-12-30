@@ -271,7 +271,9 @@ test("Leaving the group ends the access in a tab that is already open", async ({
 
 		// No reload: the open tab learns it from the server.
 		await expect(
-			tab.getByText("Project not found or access denied."),
+			tab.getByRole("heading", {
+				name: "You don't have access to this project",
+			}),
 		).toBeVisible();
 	} finally {
 		await theirs.close();

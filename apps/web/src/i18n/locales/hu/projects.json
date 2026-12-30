@@ -1862,7 +1862,16 @@
 			"clear": "Szűrők törlése"
 		},
 		"groupRoles": "A csoporton keresztül:",
-		"noDirectRole": "Nincs közvetlen szerepkör"
+		"noDirectRole": "Nincs közvetlen szerepkör",
+		"accessRequests": {
+			"title": "Hozzáférési kérelmek",
+			"approve": "Jóváhagyás",
+			"approveName": "{{name}} jóváhagyása",
+			"decline": "Elutasítás",
+			"declineName": "{{name}} elutasítása",
+			"dialogTitle": "Hozzáférés megadása: {{name}}",
+			"dialogDescription": "Válassza ki, mit tehet ebben a projektben."
+		}
 	},
 	"aiChat": {
 		"chatWithAgent": "Csevegés AI-agenttel",
@@ -3613,5 +3622,16 @@
 			"removeTitle": "Eltávolítja a csoportból?",
 			"removeDeleted": "{{name}} fiókja törölve van, és nincs hozzáférése. Ez a művelet kiveszi a csoportból."
 		}
+	},
+	"requestAccess": {
+		"title": "Nincs hozzáférése ehhez a projekthez",
+		"description": "Kérje meg a projekt kezelőit, hogy engedjék be.",
+		"messageLabel": "Üzenet (nem kötelező)",
+		"messagePlaceholder": "Miért van szüksége hozzáférésre?",
+		"submit": "Hozzáférés kérése",
+		"failed": "Nem sikerült elküldeni a kérelmet. Próbálja újra.",
+		"sentTitle": "Kérelem elküldve",
+		"sentDescription": "Értesítést kap, amint valaki döntött.",
+		"backHome": "Vissza a kezdőlapra"
 	}
 }
