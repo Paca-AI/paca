@@ -122,6 +122,7 @@ Feature: Global roles management
       And the user fills the role name with "PROJECTS_WILDCARD_ROLE"
       And the user enables the "Read All Projects" permission
       And the user enables the "Create Projects" permission
+      And the user enables the "Import Projects" permission
       And the user enables the "Write Projects" permission
       And the user enables the "Delete Projects" permission
       And the user clicks "Create role"
@@ -140,6 +141,7 @@ Feature: Global roles management
       And the user enables the "Delete Users" permission
       And the user enables the "Read All Projects" permission
       And the user enables the "Create Projects" permission
+      And the user enables the "Import Projects" permission
       And the user enables the "Write Projects" permission
       And the user enables the "Delete Projects" permission
       And the user clicks "Create role"
@@ -179,7 +181,7 @@ Feature: Global roles management
 
     Scenario: Each group in the Projects domain is labelled correctly
       When the user clicks the "New Role" button
-      Then the "Projects" group should contain "Read All Projects", "Create Projects", "Write Projects", and "Delete Projects" permissions
+      Then the "Projects" group should contain "Read All Projects", "Create Projects", "Import Projects", "Write Projects", and "Delete Projects" permissions
 
     Scenario: Each permission switch shows a label and description
       When the user clicks the "New Role" button
@@ -191,6 +193,7 @@ Feature: Global roles management
       And the "Delete Users" permission should show description "Remove user accounts"
       And the "Read All Projects" permission should show description "View all projects in the workspace"
       And the "Create Projects" permission should show description "Create new projects"
+      And the "Import Projects" permission should show description "Create projects from other tools, such as Jira"
       And the "Write Projects" permission should show description "Update project details"
       And the "Delete Projects" permission should show description "Permanently delete projects"
 
@@ -204,6 +207,7 @@ Feature: Global roles management
       And the "Delete Users" permission switch should be off
       And the "Read All Projects" permission switch should be off
       And the "Create Projects" permission switch should be off
+      And the "Import Projects" permission switch should be off
       And the "Write Projects" permission switch should be off
       And the "Delete Projects" permission switch should be off
 
