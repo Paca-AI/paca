@@ -184,3 +184,9 @@ Feature: Documentation
       And the user types "Keyboard shortcut test" in the comment input
       And the user presses Ctrl+Enter
       Then the comment should be submitted and the input should be cleared
+
+  Rule: Markdown imports use valid document titles
+
+    Scenario: Upload a Markdown file with a slash in the heading
+      When I upload "pipeline.md" starting with "# CI/CD" to Documentation
+      Then a document named "pipeline" should keep the heading in its body

@@ -22,6 +22,16 @@ describe("markdownToDocument", () => {
 		expect((blocks[0] as { type: string }).type).toBe("paragraph");
 	});
 
+	it("keeps a heading with a slash in the body and uses the file name", () => {
+		const { title, blocks } = markdownToDocument(
+			"# CI/CD\n\nSteps",
+			"guide.md",
+		);
+		expect(title).toBe("guide");
+		expect(blocks).toHaveLength(2);
+		expect(blocks[0]).toMatchObject({ type: "heading" });
+	});
+
 	it("titles a file without a leading heading by its name", () => {
 		const { title, blocks } = markdownToDocument(
 			"Just text\n\n## Sub\n",
