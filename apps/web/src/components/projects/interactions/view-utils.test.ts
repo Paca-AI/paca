@@ -13,6 +13,7 @@ import type {
 import type { TaskStatus } from "@/lib/project-api";
 import {
 	buildColumnByOptions,
+	buildColumnDropUpdate,
 	buildDynamicGroupDefs,
 	defaultCreateStatusId,
 	getColumnGroupDefs,
@@ -454,5 +455,54 @@ describe("buildColumnByOptions", () => {
 
 	it("leaves grouping by sprint out for a user who may not read them", () => {
 		expect(keys(false)).toEqual(keys(true).filter((key) => key !== "sprint"));
+	});
+});
+
+describe("buildColumnDropUpdate", () => {
+	const t = ((k: string) => k) as never;
+	const field = (field_type: string) =>
+		({
+			field_key: "labels",
+			field_type,
+			options: [{ value: "frontend" }, { value: "backend" }],
+		}) as never;
+
+	it("puts a card dropped on a multi-select column in that column", () => {
+		const customFields = [field("multi_select")];
+		const ctx = { statuses: [], taskTypes: [], members: [], customFields };
+		for (const column of getColumnGroupDefs("labels", ctx, t)) {
+			const update = buildColumnDropUpdate(
+				"labels",
+				column.fieldValue,
+				customFields,
+			);
+			expect(
+				getTaskColumnKeys(
+					makeTask({ custom_fields: update.custom_fields }),
+					"labels",
+					ctx,
+				),
+			).toEqual([column.key]);
+		}
+	});
+
+	it("writes a list of options for a multi-select field", () => {
+		const customFields = [field("multi_select")];
+		expect(buildColumnDropUpdate("labels", "backend", customFields)).toEqual({
+			custom_fields: { labels: ["backend"] },
+		});
+		expect(buildColumnDropUpdate("labels", null, customFields)).toEqual({
+			custom_fields: { labels: [] },
+		});
+	});
+
+	it("writes the plain option for a select field", () => {
+		const customFields = [field("select")];
+		expect(buildColumnDropUpdate("labels", "backend", customFields)).toEqual({
+			custom_fields: { labels: "backend" },
+		});
+		expect(buildColumnDropUpdate("labels", null, customFields)).toEqual({
+			custom_fields: { labels: null },
+		});
 	});
 });

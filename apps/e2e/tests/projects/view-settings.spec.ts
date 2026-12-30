@@ -1153,6 +1153,94 @@ test.describe("Personal view settings — member without views.write", () => {
 });
 
 // ===========================================================================
+// Rule: Dragging tasks between columns updates the underlying field value
+// ===========================================================================
+
+test.describe("Dragging between the columns of a custom field", () => {
+	let projectId: string;
+
+	test.beforeEach(async ({ request }) => {
+		await cleanupTestProjects(request);
+		projectId = await createProject(
+			request,
+			`${TEST_PROJECT_PREFIX}DRAG_${RUN_ID}`,
+		);
+	});
+
+	test.afterEach(async ({ request }) => {
+		await cleanupTestProjects(request);
+	});
+
+	test("A card dragged to another multi-select column stays there", async ({
+		page,
+		request,
+		isMobile,
+	}) => {
+		test.skip(isMobile, "Drag and drop is not applicable on mobile browsers");
+		const project = `${BASE_URL}/api/v1/projects/${projectId}`;
+		await createCustomField(request, projectId, {
+			display_name: "Labels",
+			field_type: "multi_select",
+			options: ["frontend", "backend"],
+		});
+		const created = await request.post(`${project}/tasks`, {
+			data: {
+				title: "E2E_DRAG_LABEL",
+				custom_fields: { labels: ["frontend"] },
+			},
+		});
+		expect(created.ok(), await created.text()).toBeTruthy();
+		const taskId = (await created.json()).data.id as string;
+		const view = await request.post(`${project}/views?context=backlog`, {
+			data: {
+				name: "Labels board",
+				view_type: "board",
+				config: { column_by: "labels", filters: {} },
+			},
+		});
+		expect(view.ok(), await view.text()).toBeTruthy();
+
+		const labels = async () => {
+			const resp = await request.get(`${project}/tasks/${taskId}`);
+			expect(resp.ok()).toBeTruthy();
+			return (await resp.json()).data.custom_fields.labels;
+		};
+		const column = (key: string) =>
+			page.locator(`[data-drag-zone^="${key}|"]`);
+		const card = (key: string) =>
+			column(key)
+				.locator("[data-task-id]")
+				.filter({ hasText: "E2E_DRAG_LABEL" });
+		const openBoard = () =>
+			page.getByRole("button", { name: "Labels board", exact: true }).click();
+		const drag = async (from: string, to: string) => {
+			const saved = page.waitForResponse(
+				(r) => r.request().method() === "PATCH" && r.url().includes("/tasks/"),
+			);
+			await card(from).dragTo(column(to));
+			expect((await saved).ok()).toBeTruthy();
+		};
+
+		await signIn(page);
+		await navigateToBacklog(page, projectId);
+		await openBoard();
+
+		await drag("frontend", "backend");
+		expect(await labels()).toEqual(["backend"]);
+		await expect(card("backend")).toBeVisible();
+		await page.reload();
+		await openBoard();
+		await expect(card("backend")).toBeVisible();
+		await expect(card("frontend")).toHaveCount(0);
+		await expect(card("__none")).toHaveCount(0);
+
+		await drag("backend", "__none");
+		expect(await labels()).toEqual([]);
+		await expect(card("__none")).toBeVisible();
+	});
+});
+
+// ===========================================================================
 // Rule: View API access control (API-only, no browser)
 // ===========================================================================
 
