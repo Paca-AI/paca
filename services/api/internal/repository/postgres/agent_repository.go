@@ -1456,18 +1456,6 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 		if clause != "" {
 			b.whereClauses = append(b.whereClauses, clause)
 		}
-		// And the agent each one belongs to, when a scope for agents is
-		// attached: a Deny on an agent closes its conversations.
-		clause, none, err = scopeSQL(ctx, "agent", conversationAgentScopeColumns, b)
-		if err != nil {
-			return nil, false, err
-		}
-		if none {
-			return []*agentdom.AgentConversation{}, false, nil
-		}
-		if clause != "" {
-			b.whereClauses = append(b.whereClauses, clause)
-		}
 	} else if in.GlobalOnly {
 		b.whereClauses = append(b.whereClauses, "project_id IS NULL")
 		// A global chat is authorized on its agent ("agent/<id>"), so the scope

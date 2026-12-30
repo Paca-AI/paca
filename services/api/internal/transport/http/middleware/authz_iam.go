@@ -13,6 +13,10 @@ import (
 type ActionCheck struct {
 	Action   iam.Action
 	Resource ResourceResolver
+	// Through names a resource the request also reaches, on which the role
+	// that allows Resource must hold no Deny (iam.Authorizer.AuthorizeThrough).
+	// ErrNoResource from it leaves Resource checked alone.
+	Through ResourceResolver
 }
 
 // RequireAction admits the caller when the IAM authorizer allows action on
@@ -101,6 +105,7 @@ func authorizeAll(r *http.Request, a *iam.Authorizer, checks []ActionCheck) (boo
 		return false, nil // a gate with nothing to check admits no one
 	}
 	resources := make([]string, len(checks))
+	through := make([]string, len(checks))
 	for i, c := range checks {
 		if c.Resource == nil {
 			return false, apierr.New(apierr.CodeInternalError, "authorization not configured")
@@ -113,12 +118,28 @@ func authorizeAll(r *http.Request, a *iam.Authorizer, checks []ActionCheck) (boo
 			return false, resourceError{err: err}
 		}
 		resources[i] = res
+		if c.Through == nil {
+			continue
+		}
+		reached, err := c.Through(r)
+		if errors.Is(err, ErrNoResource) {
+			continue // nothing is reached: resource is checked alone
+		}
+		if err != nil {
+			return false, resourceError{err: err}
+		}
+		through[i] = reached
 	}
 	for i, c := range checks {
 		if resources[i] == "" {
 			continue // skipped via ErrNoResource
 		}
-		result, err := a.Authorize(r.Context(), p, string(c.Action), resources[i])
+		var result iam.Result
+		if through[i] != "" {
+			result, err = a.AuthorizeThrough(r.Context(), p, string(c.Action), resources[i], through[i])
+		} else {
+			result, err = a.Authorize(r.Context(), p, string(c.Action), resources[i])
+		}
 		if err != nil {
 			return false, err
 		}

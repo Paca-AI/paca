@@ -89,6 +89,11 @@ agentRunner:
     # second sandbox never gets scheduled, and the specs time out waiting.
     cpuLimit: "100m"
     memoryLimit: "128Mi"
+    # Environments request what they are capped at too, and default to 2 CPUs:
+    # none would be scheduled here. A maximum lowers the default to itself.
+    environments:
+      maxCpu: "100m"
+      maxMemory: "256Mi"
   portForward:
     portRangeStart: 30300
     portRangeEnd: 30304

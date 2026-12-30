@@ -22,6 +22,17 @@ type Request struct {
 	Action   string
 	Resource string
 	Attrs    map[string][]string
+	// Through is a resource the request reaches along the way, such as the
+	// agent of a conversation. A role needs no Allow on it, but a Deny of the
+	// role that covers it bars the role from the request.
+	Through *Through
+}
+
+// Through is the resource a Request reaches along the way, with the values of
+// its own condition keys.
+type Through struct {
+	Resource string
+	Attrs    map[string][]string
 }
 
 // MatchedStatement identifies a statement that matched a request.
@@ -54,7 +65,7 @@ func Evaluate(grants []Grant, req Request) Result {
 		if g.Policy == nil || (g.ProjectID != "" && !inProject(g.ProjectID, req.Resource)) {
 			continue
 		}
-		allow, deny := false, false
+		allow, deny := false, req.Through != nil && deniesThrough(g.Policy, req)
 		for i, st := range g.Policy.Statements {
 			if !anyMatch(st.Actions, req.Action, MatchAction) || !anyMatch(st.Resources, req.Resource, MatchResource) {
 				continue
@@ -78,6 +89,36 @@ func Evaluate(grants []Grant, req Request) Result {
 		res.Allowed = res.Allowed || (allow && !deny)
 	}
 	return res
+}
+
+// deniesThrough reports whether a Deny of policy covers req.Through. A Deny
+// with a condition on an attribute of the requested resource's own kind is
+// about that resource, not the one reached through it, where the attribute is
+// absent and a negated condition would always hold.
+func deniesThrough(policy *Policy, req Request) bool {
+	own := ResourceKindOf(req.Resource) + "."
+	for _, st := range policy.Statements {
+		if st.Effect != EffectDeny || conditionsUse(st.Conditions, own) ||
+			!anyMatch(st.Actions, req.Action, MatchAction) || !anyMatch(st.Resources, req.Through.Resource, MatchResource) {
+			continue
+		}
+		// An unknown operator fails closed: the Deny applies.
+		if holds, known := conditionsHold(st.Conditions, req.Through.Attrs); holds || !known {
+			return true
+		}
+	}
+	return false
+}
+
+func conditionsUse(c Conditions, prefix string) bool {
+	for _, kv := range c {
+		for key := range kv {
+			if strings.HasPrefix(key, prefix) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func anyMatch(patterns []string, v string, m func(p, v string) bool) bool {

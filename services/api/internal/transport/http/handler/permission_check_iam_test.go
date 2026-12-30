@@ -50,7 +50,7 @@ func TestCheckMyAccess_AnswersPerResourceAsTheCaller(t *testing.T) {
 				ctx := context.WithValue(req.Context(), httpmw.ClaimsContextKey(), claims)
 				next.ServeHTTP(w, req.WithContext(httpmw.WithPrincipal(ctx, principal)))
 			})
-		}, httpmw.ProbeAccess(authz, "projectId")).Post("/projects/{projectId}/members/me/permissions/check", h.CheckMyAccess)
+		}, httpmw.ProbeAccess(authz, "projectId", nil)).Post("/projects/{projectId}/members/me/permissions/check", h.CheckMyAccess)
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
 			"/projects/"+projectID.String()+"/members/me/permissions/check", strings.NewReader(body)))

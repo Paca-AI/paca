@@ -334,7 +334,12 @@ test.describe("Project activity log", () => {
 				projectId,
 				username,
 				roleName: uniqueName("READER_ROLE"),
-				permissions: { "tasks:read": true, "project.activities:read": true },
+				// The log only lists entries about things the reader may read.
+				permissions: {
+					"tasks:read": true,
+					"sprints:read": true,
+					"project.activities:read": true,
+				},
 			});
 
 			await signIn(page, username, RESTRICTED_PASSWORD);

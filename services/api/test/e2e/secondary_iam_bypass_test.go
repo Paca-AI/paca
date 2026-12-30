@@ -7,6 +7,7 @@ package e2e_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -54,6 +55,12 @@ func (f *bypassFx) member(username string, denies ...map[string]any) (*http.Clie
 		allow([]string{"projects:read"}, "project/"+f.projectID),
 		allow([]string{"*"}, "project/"+f.projectID+"/*"),
 	}, denies...)
+	return f.memberWith(username, statements...)
+}
+
+// memberWith is member for a role made of exactly statements.
+func (f *bypassFx) memberWith(username string, statements ...map[string]any) (*http.Client, string) {
+	f.t.Helper()
 	role := createRole(f.t, f.env, f.owner, f.base+"/roles", "role-"+username, policyOf(statements...))
 	userID := newUser(f.t, f.env, username)
 	memberID := addMember(f.t, f.env, f.owner, f.projectID, userID, role)
@@ -207,6 +214,44 @@ func TestE2ESecondaryIAM_ConversationRoutes(t *testing.T) {
 		}
 		if len(listed) == 0 {
 			t.Errorf("the list is empty, want the allowed agent's conversations")
+		}
+	})
+
+	t.Run("the permission probe realtime asks refuses the denied agent's conversations", func(t *testing.T) {
+		resource := func(url string) string {
+			return "project/" + f.projectID + "/conversation/" + url[strings.LastIndex(url, "/")+1:]
+		}
+		body := map[string]any{"checks": []map[string]any{
+			{"action": "conversations:read", "resource": resource(conversation(open, "task_assigned", "failed", nil))},
+			{"action": "conversations:read", "resource": resource(conversation(secret, "task_assigned", "failed", nil))},
+		}}
+		data := assertDataMap(t, mustDoJSON(t, f.env, client, http.MethodPost, f.base+"/members/me/permissions/check", body, http.StatusOK))
+		if got := fmt.Sprint(data["allowed"]); got != "[true false]" {
+			t.Errorf("allowed = %s, want [true false]", got)
+		}
+	})
+
+	t.Run("a role limited by conversation.agent_id reads that agent's conversations", func(t *testing.T) {
+		own := allow([]string{"conversations:read"}, "project/"+f.projectID+"/*")
+		own["conditions"] = map[string]any{"StringEquals": map[string]any{"conversation.agent_id": open}}
+		// The list route's gate is on the project itself, which has no agent
+		// for the condition to match, so it takes a grant of its own.
+		reader, _ := f.memberWith("own-agent-reader",
+			allow([]string{"projects:read", "conversations:read"}, "project/"+f.projectID), own)
+
+		chat := conversation(open, "task_assigned", "failed", nil)
+		expectStatus(t, f.env, reader, http.MethodGet, chat, nil, http.StatusOK)
+		expectStatus(t, f.env, reader, http.MethodGet, conversation(secret, "task_assigned", "failed", nil), nil, http.StatusForbidden)
+
+		data := assertDataMap(t, mustDoJSON(t, f.env, reader, http.MethodGet, f.base+"/conversations", nil, http.StatusOK))
+		listed, _ := data["items"].([]any)
+		if len(listed) == 0 {
+			t.Errorf("the list is empty, want open-agent's conversations")
+		}
+		for _, item := range listed {
+			if m, _ := item.(map[string]any); m["agent_id"] != open {
+				t.Errorf("the list shows another agent's conversation: %v", m["id"])
+			}
 		}
 	})
 

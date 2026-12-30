@@ -43,6 +43,10 @@ func (f *fakeScoper) ListScope(_ context.Context, p iam.Principal, action, proje
 	return f.node, f.err
 }
 
+func (f *fakeScoper) ListScopeThrough(ctx context.Context, p iam.Principal, action, projectID, kind, _ string, _ map[string]string) (*iam.Node, error) {
+	return f.ListScope(ctx, p, action, projectID, kind)
+}
+
 func (f *fakeScoper) ListPlatformScope(_ context.Context, p iam.Principal, action, kind string) (*iam.Node, error) {
 	f.gotPrincipal, f.gotAction, f.gotProject, f.gotKind = p, action, "", kind
 	return f.node, f.err

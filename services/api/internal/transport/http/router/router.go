@@ -857,7 +857,7 @@ func New(deps Deps) http.Handler {
 					// Batch form of the line above for per-event authorization in
 					// services/realtime: the middleware evaluates each pair as the
 					// caller, the handler writes the answers. Gates nothing.
-					r.With(httpmw.ProbeAccess(deps.IAM, "projectId")).Post("/me/permissions/check", deps.Project.CheckMyAccess)
+					r.With(httpmw.ProbeAccess(deps.IAM, "projectId", deps.Conversations)).Post("/me/permissions/check", deps.Project.CheckMyAccess)
 					r.With(require.Project(iam.ActionProjectMembersWrite)).Patch("/{memberId}", deps.Project.UpdateMember)
 					r.With(require.Project(iam.ActionProjectMembersWrite)).Delete("/{memberId}", deps.Project.RemoveMember)
 					if deps.Role != nil {
