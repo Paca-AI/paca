@@ -149,18 +149,16 @@ func TestFilesAreaWorksWhenTheTaskIsUnknown(t *testing.T) {
 	}
 }
 
-// Every file that joins or leaves a task is in that task's log, also when it was
-// moved, or came with its folder.
+// Every file that joins or leaves a task is in that task's log, also when it went
+// with its folder.
 func TestFilesAreaRecordsEveryFileThatChangesTask(t *testing.T) {
-	one, two := uuid.New(), uuid.New()
+	task := uuid.New()
 	deletedAt := time.Now()
-	to := func(id uuid.UUID) *uuid.UUID { return &id }
 	type fx struct {
-		svc                *Service
-		repo               *fakeRepo
-		files              *fakeFiles
-		inOne, inTwo       *filedom.Node // the tasks' folders
-		file, sub, outside *filedom.Node // the first two are in inOne
+		svc               *Service
+		repo              *fakeRepo
+		files             *fakeFiles
+		folder, file, sub *filedom.Node // the task's folder and two items in it
 	}
 	added, removed := string(taskdom.ActivityTypeAttachmentAdded), string(taskdom.ActivityTypeAttachmentRemoved)
 
@@ -169,48 +167,38 @@ func TestFilesAreaRecordsEveryFileThatChangesTask(t *testing.T) {
 		do   func(f fx) error
 		want []string
 	}{
-		{"moving a file to another task", func(f fx) error {
-			_, err := f.svc.Move(t.Context(), scope, actor, f.file.ID, &f.inTwo.ID)
+		{"moving a file within the task", func(f fx) error {
+			_, err := f.svc.Move(t.Context(), scope, actor, f.file.ID, &f.sub.ID)
 			return err
-		}, []string{removed + " a.txt one", added + " a.txt two"}},
-		{"moving a project file onto a task under a new name", func(f fx) error {
-			name := "new.txt"
-			_, err := f.svc.Update(t.Context(), scope, actor, f.outside.ID, &name, true, &f.inTwo.ID)
-			return err
-		}, []string{added + " new.txt two"}},
-		{"moving a folder out", func(f fx) error {
-			_, err := f.svc.Update(t.Context(), scope, actor, f.sub.ID, nil, true, nil)
-			return err
-		}, []string{removed + " b.txt one", removed + " c.txt one"}},
+		}, nil},
 		{"renaming a file", func(f fx) error {
 			_, err := f.svc.Rename(t.Context(), scope, actor, f.file.ID, "x.txt")
 			return err
 		}, nil},
 		{"deleting a folder with files", func(f fx) error {
 			return f.svc.Trash(t.Context(), scope, actor, f.sub.ID, true)
-		}, []string{removed + " b.txt one", removed + " c.txt one"}},
+		}, []string{removed + " b.txt", removed + " c.txt"}},
 		{"restoring it", func(f fx) error {
 			f.repo.nodes[f.sub.ID].DeletedAt = &deletedAt
 			_, err := f.svc.Restore(t.Context(), scope, actor, f.sub.ID)
 			return err
-		}, []string{added + " b.txt one", added + " c.txt one"}},
+		}, []string{added + " b.txt", added + " c.txt"}},
 		{"uploading into the folder", func(f fx) error {
 			id := uuid.New()
 			f.files.files[id] = &attachmentdom.File{ID: id, StorageKey: "files/" + project.String() + "/" + id.String() + "/up.txt",
-				UploadStatus: attachmentdom.UploadStatusPending, UploadedBy: &actor, ProjectID: &project, FolderID: &f.inTwo.ID}
-			f.repo.nodes[id] = &filedom.Node{ID: id, ProjectID: &project, ParentID: &f.inTwo.ID, Kind: filedom.KindFile, Name: "up.txt"}
-			f.repo.tasks[id] = two
+				UploadStatus: attachmentdom.UploadStatusPending, UploadedBy: &actor, ProjectID: &project, FolderID: &f.folder.ID}
+			f.repo.nodes[id] = &filedom.Node{ID: id, ProjectID: &project, ParentID: &f.folder.ID, Kind: filedom.KindFile, Name: "up.txt"}
+			f.repo.tasks[id] = task
 			_, err := f.svc.CompleteUpload(t.Context(), scope, actor, filedom.CompleteInput{FileID: id})
 			return err
-		}, []string{added + " up.txt two"}},
+		}, []string{added + " up.txt"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := fx{inOne: folder("PACA-1", filedom.SystemKeyTask, &project), inTwo: folder("PACA-2", filedom.SystemKeyTask, &project),
-				sub: folder("Designs", "", &project), outside: fileNode("plan.txt", filedom.SourceUpload, nil)}
-			f.file = fileNode("a.txt", filedom.SourceTaskAttachment, f.inOne)
-			f.sub.ParentID = to(f.inOne.ID)
-			f.repo = newFakeRepo(f.inOne, f.inTwo, f.file, f.sub, f.outside)
-			f.repo.tasks = map[uuid.UUID]uuid.UUID{f.inOne.ID: one, f.inTwo.ID: two, f.file.ID: one, f.sub.ID: one}
+			f := fx{folder: folder("PACA-1", filedom.SystemKeyTask, &project), sub: folder("Designs", "", &project)}
+			f.file = fileNode("a.txt", filedom.SourceTaskAttachment, f.folder)
+			f.sub.ParentID = &f.folder.ID
+			f.repo = newFakeRepo(f.folder, f.file, f.sub)
+			f.repo.tasks = map[uuid.UUID]uuid.UUID{f.folder.ID: task, f.file.ID: task, f.sub.ID: task}
 			f.repo.contents = []*filedom.Node{fileNode("b.txt", filedom.SourceUpload, f.sub), fileNode("c.txt", filedom.SourceUpload, f.sub)}
 			log := &recordedActivity{}
 			f.svc, f.files, _ = newSvc(f.repo)
@@ -226,10 +214,10 @@ func TestFilesAreaRecordsEveryFileThatChangesTask(t *testing.T) {
 				if err := json.Unmarshal(e.Content, &content); err != nil {
 					t.Fatal(err)
 				}
-				if e.ActorID == nil || *e.ActorID != actor || e.ProjectID != project {
-					t.Errorf("recorded by %v in %s, want %s in %s", e.ActorID, e.ProjectID, actor, project)
+				if e.ActorID == nil || *e.ActorID != actor || e.ProjectID != project || e.TaskID != task {
+					t.Errorf("recorded by %v on %s in %s, want %s on %s in %s", e.ActorID, e.TaskID, e.ProjectID, actor, task, project)
 				}
-				got = append(got, string(e.ActivityType)+" "+content.FileName+" "+map[uuid.UUID]string{one: "one", two: "two"}[e.TaskID])
+				got = append(got, string(e.ActivityType)+" "+content.FileName)
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("recorded %q, want %q", got, tc.want)

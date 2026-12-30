@@ -29,12 +29,10 @@ func (s *Service) attachedTask(ctx context.Context, n *filedom.Node) *uuid.UUID 
 	return folder.LiveTask()
 }
 
-// recordAttachments adds an entry for every file of the change to the log of the
-// task it left and of the one it joined.
-func (s *Service) recordAttachments(ctx context.Context, actor uuid.UUID, change filedom.AttachmentChange) {
+// recordAttachments adds an entry for every file of the change to the task's log.
+func (s *Service) recordAttachments(ctx context.Context, activity taskdom.ActivityType, actor uuid.UUID, change filedom.AttachmentChange) {
 	for _, f := range change.Files {
-		s.recordAttachment(ctx, taskdom.ActivityTypeAttachmentRemoved, change.From, actor, f)
-		s.recordAttachment(ctx, taskdom.ActivityTypeAttachmentAdded, change.To, actor, f)
+		s.recordAttachment(ctx, activity, change.Task, actor, f)
 	}
 }
 

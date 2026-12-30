@@ -220,18 +220,16 @@ func (s *Service) Update(ctx context.Context, scope filedom.Scope, actor, id uui
 			}
 		}
 	}
-	if name != nil {
-		if err := s.repo.Rename(ctx, n, newName); err != nil {
-			return nil, err
-		}
-		n.Name = newName
+	switch {
+	case move && name != nil:
+		err = s.repo.Move(ctx, n, parentID, &newName)
+	case move:
+		err = s.repo.Move(ctx, n, parentID, nil)
+	case name != nil:
+		err = s.repo.Rename(ctx, n, newName)
 	}
-	if move {
-		change, err := s.repo.Move(ctx, n, parentID)
-		if err != nil {
-			return nil, err
-		}
-		s.recordAttachments(ctx, actor, change)
+	if err != nil {
+		return nil, err
 	}
 	// n.ParentID is where it was; the listings of both folders changed.
 	s.announce(ctx, scope, changeUpdated, n, n.ParentID, parentIDIf(move, parentID, n.ParentID))
@@ -259,11 +257,9 @@ func (s *Service) Move(ctx context.Context, scope filedom.Scope, actor, id uuid.
 			return nil, filedom.ErrMoveIntoSelf
 		}
 	}
-	change, err := s.repo.Move(ctx, n, parentID)
-	if err != nil {
+	if err := s.repo.Move(ctx, n, parentID, nil); err != nil {
 		return nil, err
 	}
-	s.recordAttachments(ctx, actor, change)
 	s.announce(ctx, scope, changeMoved, n, n.ParentID, parentID)
 	return s.repo.GetNode(ctx, id, actor)
 }
@@ -299,7 +295,7 @@ func (s *Service) Trash(ctx context.Context, scope filedom.Scope, actor, id uuid
 		return err
 	}
 	s.announce(ctx, scope, changeTrashed, n, n.ParentID)
-	s.recordAttachments(ctx, actor, change)
+	s.recordAttachments(ctx, taskdom.ActivityTypeAttachmentRemoved, actor, change)
 	return nil
 }
 
@@ -332,7 +328,7 @@ func (s *Service) Restore(ctx context.Context, scope filedom.Scope, actor, id uu
 	if err != nil {
 		return nil, err
 	}
-	s.recordAttachments(ctx, actor, change)
+	s.recordAttachments(ctx, taskdom.ActivityTypeAttachmentAdded, actor, change)
 	restored, err := s.repo.GetNode(ctx, id, actor)
 	if err != nil {
 		return nil, err

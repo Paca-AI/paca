@@ -26,8 +26,9 @@ type fakeRepo struct {
 	tasks     map[uuid.UUID]uuid.UUID // node -> the task whose folder it is, or is in
 	tasksGone bool                    // those tasks are deleted
 	tasksErr  error
-	contents  []*filedom.Node // what a folder that is moved, trashed or restored holds
+	contents  []*filedom.Node // what a folder that is trashed or restored holds
 	forced    bool
+	moveErr   error
 }
 
 func newFakeRepo(nodes ...*filedom.Node) *fakeRepo {
@@ -68,34 +69,35 @@ func (r *fakeRepo) Rename(_ context.Context, n *filedom.Node, name string) error
 }
 
 // change is what a real write would report: n, or what the folder n holds.
-func (r *fakeRepo) change(n *filedom.Node, from, to *uuid.UUID) filedom.AttachmentChange {
+func (r *fakeRepo) change(n *filedom.Node) filedom.AttachmentChange {
+	c := filedom.AttachmentChange{Files: []*filedom.Node{n}}
 	if n.IsFolder() {
-		return filedom.AttachmentChange{From: from, To: to, Files: r.contents}
+		c.Files = r.contents
 	}
-	return filedom.AttachmentChange{From: from, To: to, Files: []*filedom.Node{n}}
+	if task, ok := r.tasks[n.ID]; ok {
+		c.Task = &task
+	}
+	return c
 }
-func (r *fakeRepo) taskOf(id *uuid.UUID) *uuid.UUID {
-	if id == nil {
-		return nil
+func (r *fakeRepo) Move(_ context.Context, n *filedom.Node, parent *uuid.UUID, name *string) error {
+	if r.moveErr != nil {
+		return r.moveErr
 	}
-	if task, ok := r.tasks[*id]; ok {
-		return &task
+	r.moved[n.ID] = parent
+	if name != nil {
+		r.nodes[n.ID].Name = *name
 	}
 	return nil
-}
-func (r *fakeRepo) Move(_ context.Context, n *filedom.Node, parent *uuid.UUID) (filedom.AttachmentChange, error) {
-	r.moved[n.ID] = parent
-	return r.change(n, r.taskOf(&n.ID), r.taskOf(parent)), nil
 }
 func (r *fakeRepo) IsSelfOrDescendant(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	return r.descends, nil
 }
 func (r *fakeRepo) Trash(_ context.Context, n *filedom.Node, _ uuid.UUID, _ time.Time, force bool) (filedom.AttachmentChange, error) {
 	r.trashed, r.forced = append(r.trashed, n.ID), force
-	return r.change(n, r.taskOf(&n.ID), nil), nil
+	return r.change(n), nil
 }
 func (r *fakeRepo) Restore(_ context.Context, n *filedom.Node) (filedom.AttachmentChange, error) {
-	return r.change(n, nil, r.taskOf(&n.ID)), nil
+	return r.change(n), nil
 }
 func (r *fakeRepo) PurgeSubtree(_ context.Context, n *filedom.Node) ([]filedom.StorageObject, error) {
 	r.purged = append(r.purged, n.ID)
@@ -294,15 +296,14 @@ func TestATasksFolderIsOpen(t *testing.T) {
 	sub := folder("Designs", "", &project)
 	sub.ParentID, sub.ParentSystemKey = &taskFolder.ID, taskFolder.SystemKey
 	att := fileNode("spec.pdf", filedom.SourceTaskAttachment, taskFolder)
-	plain := fileNode("plan.txt", filedom.SourceUpload, nil)
-	repo := newFakeRepo(taskFolder, sub, att, plain)
+	repo := newFakeRepo(taskFolder, sub, att)
 	repo.tasks[taskFolder.ID], repo.tasks[sub.ID] = uuid.New(), uuid.New()
 	svc, _, _ := newSvc(repo)
 	into := func(dst uuid.UUID) map[string]error {
 		_, folderErr := svc.CreateFolder(t.Context(), scope, actor, &dst, "New")
 		_, uploadErr := svc.InitiateUpload(t.Context(), scope, actor, filedom.UploadInput{ParentID: &dst, FileName: "a.txt", FileSize: 1})
-		_, moveErr := svc.Move(t.Context(), scope, actor, plain.ID, &dst)
-		_, updateErr := svc.Update(t.Context(), scope, actor, plain.ID, nil, true, &dst)
+		_, moveErr := svc.Move(t.Context(), scope, actor, att.ID, &dst)
+		_, updateErr := svc.Update(t.Context(), scope, actor, att.ID, nil, true, &dst)
 		return map[string]error{"create a folder in": folderErr, "upload into": uploadErr, "move into": moveErr, "update into": updateErr}
 	}
 
@@ -319,9 +320,6 @@ func TestATasksFolderIsOpen(t *testing.T) {
 		if _, err := svc.Rename(t.Context(), scope, actor, id, "renamed"); err != nil {
 			t.Errorf("rename: %v", err)
 		}
-		if _, err := svc.Move(t.Context(), scope, actor, id, nil); err != nil {
-			t.Errorf("move out: %v", err)
-		}
 	}
 	for _, dst := range []uuid.UUID{taskFolder.ID, sub.ID} {
 		for what, err := range into(dst) {
@@ -337,9 +335,6 @@ func TestATasksFolderIsOpen(t *testing.T) {
 				t.Errorf("%s a deleted task's folder = %v, want ErrNodeLocked", what, err)
 			}
 		}
-	}
-	if _, err := svc.Move(t.Context(), scope, actor, att.ID, &plain.ID); !errors.Is(err, filedom.ErrNotFolder) {
-		t.Errorf("move into a file = %v, want ErrNotFolder", err)
 	}
 	if err := svc.Trash(t.Context(), scope, actor, sub.ID, true); err != nil || !repo.forced {
 		t.Errorf("force delete a subfolder = %v, forced %v", err, repo.forced)
@@ -362,6 +357,26 @@ func TestMoveRules(t *testing.T) {
 	}
 	if _, err := svc.Move(t.Context(), scope, actor, f.ID, &f.ID); !errors.Is(err, filedom.ErrNotFolder) {
 		t.Fatalf("moving into a file = %v, want not-a-folder", err)
+	}
+}
+
+// A refused move must not leave the new name behind.
+func TestUpdateRenamesAndMovesInOneStep(t *testing.T) {
+	f, dst := fileNode("a.txt", filedom.SourceUpload, nil), folder("Specs", "", &project)
+	repo := newFakeRepo(f, dst)
+	svc, _, _ := newSvc(repo)
+	name := "b.txt"
+
+	repo.moveErr = filedom.ErrMoveAcrossTask
+	if _, err := svc.Update(t.Context(), scope, actor, f.ID, &name, true, &dst.ID); !errors.Is(err, filedom.ErrMoveAcrossTask) {
+		t.Fatalf("refused move = %v, want ErrMoveAcrossTask", err)
+	}
+	if got := repo.nodes[f.ID].Name; got != "a.txt" {
+		t.Fatalf("name after a refused move = %q, want it unchanged", got)
+	}
+	repo.moveErr = nil
+	if n, err := svc.Update(t.Context(), scope, actor, f.ID, &name, true, &dst.ID); err != nil || n.Name != name || repo.moved[f.ID] != &dst.ID {
+		t.Fatalf("update = %+v, %v, moved to %v", n, err, repo.moved[f.ID])
 	}
 }
 

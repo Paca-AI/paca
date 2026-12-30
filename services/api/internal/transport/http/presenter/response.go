@@ -456,7 +456,7 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeFileNodeNotFound
 	case errors.Is(err, filedom.ErrNameInvalid):
 		return http.StatusBadRequest, apierr.CodeFileNameInvalid
-	case errors.Is(err, filedom.ErrNodeLocked):
+	case errors.Is(err, filedom.ErrNodeLocked), errors.Is(err, filedom.ErrMoveAcrossTask):
 		return http.StatusConflict, apierr.CodeFileNodeLocked
 	case errors.Is(err, filedom.ErrNotFolder):
 		return http.StatusBadRequest, apierr.CodeFileNotFolder

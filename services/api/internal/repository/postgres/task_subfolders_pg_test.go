@@ -11,7 +11,6 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
 	filedom "github.com/Paca-AI/api/internal/domain/file"
 )
 
@@ -57,13 +56,17 @@ func (f *taskFilesFx) attach(name string, folder uuid.UUID) uuid.UUID {
 	return id
 }
 
-func (f *taskFilesFx) move(id uuid.UUID, to *uuid.UUID) filedom.AttachmentChange {
+// upload adds a file to the project's Files, in a folder or at the root (nil).
+func (f *taskFilesFx) upload(name string, folder *uuid.UUID) uuid.UUID {
 	f.t.Helper()
-	c, err := f.files.Move(f.t.Context(), f.node(id), to)
-	if err != nil {
-		f.t.Fatal(err)
-	}
-	return c
+	id := addUploadedFile(f.t, f.db, "files/"+f.project.String()+"/"+uuid.NewString()+"/"+name, name, "text/plain")
+	pgExec(f.t, f.db, `UPDATE files SET project_id = $2, folder_id = $3 WHERE id = $1`, id, f.project, folder)
+	return id
+}
+
+func (f *taskFilesFx) move(id uuid.UUID, to *uuid.UUID) error {
+	f.t.Helper()
+	return f.files.Move(context.Background(), f.node(id), to, nil)
 }
 
 func (f *taskFilesFx) trash(id uuid.UUID, force bool) (filedom.AttachmentChange, error) {
@@ -80,55 +83,74 @@ func (f *taskFilesFx) wantAttached(what string, task uuid.UUID, want ...uuid.UUI
 	}
 }
 
-func (f *taskFilesFx) wantChange(what string, got filedom.AttachmentChange, from, to *uuid.UUID, names ...string) {
+func (f *taskFilesFx) wantChange(what string, got filedom.AttachmentChange, task *uuid.UUID, names ...string) {
 	f.t.Helper()
 	files := namesOf(got.Files)
 	slices.Sort(files)
-	same := func(a, b *uuid.UUID) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
-	if !same(got.From, from) || !same(got.To, to) || !slices.Equal(files, names) {
-		f.t.Fatalf("%s: %v -> %v %q, want %v -> %v %q", what, got.From, got.To, files, from, to, names)
+	if (got.Task == nil) != (task == nil) || (task != nil && *got.Task != *task) || !slices.Equal(files, names) {
+		f.t.Fatalf("%s: task %v %q, want %v %q", what, got.Task, files, task, names)
 	}
 }
 
 func compareUUID(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) }
 
-// Moving a file or a folder with files changes whose attachments they are, and
-// Move reports it for the tasks' activity logs.
-func TestTaskSubfolders_Move(t *testing.T) {
+// A task's attachments are what was uploaded to it, so what is in its folder
+// moves only between its own folders.
+func TestTaskSubfolders_MoveStaysInTheTask(t *testing.T) {
 	f := newTaskFilesFx(t)
-	sub := f.mkdir("Designs", &f.folder)
+	designs, old := f.mkdir("Designs", &f.folder), f.mkdir("Old", &f.folder)
 	file := f.attach("a.txt", f.folder)
+	specs, drafts := f.mkdir("Specs", nil), f.mkdir("Drafts", nil)
+	plain := f.upload("plan.txt", &specs)
 
-	f.wantChange("within the task", f.move(file, &sub), nil, nil)
+	for _, to := range []uuid.UUID{designs, f.folder, old} {
+		if err := f.move(file, &to); err != nil {
+			t.Fatalf("within the task: %v", err)
+		}
+		if n := f.node(file); *n.ParentID != to {
+			t.Fatalf("file is in %v, want %v", n.ParentID, to)
+		}
+	}
+	if err := f.move(old, &designs); err != nil {
+		t.Fatalf("a folder within the task: %v", err)
+	}
 	f.wantAttached("within the task", f.task, file)
-	f.wantChange("to another task", f.move(file, &f.otherFiles), &f.task, &f.other, "a.txt")
-	f.wantAttached("the task it left", f.task)
-	f.wantAttached("the task it joined", f.other, file)
-
-	f.wantChange("out to the project root", f.move(file, nil), &f.other, nil, "a.txt")
-	f.wantAttached("moved out", f.other)
-	root, _, err := f.files.List(t.Context(), filedom.ListParams{Scope: filedom.Scope{ProjectID: &f.project}})
-	if err != nil || !slices.Contains(namesOf(root), "a.txt") {
-		t.Fatalf("project root = %q, %v; want the file moved there", namesOf(root), err)
+	if err := f.move(plain, &drafts); err != nil {
+		t.Fatalf("between project folders: %v", err)
 	}
 
-	// A project folder with files, one of them in a subfolder. A pending upload
-	// and a file in the trash are no attachments.
-	specs := f.mkdir("Specs", nil)
-	deep := f.mkdir("Old", &specs)
-	f.move(file, &specs)
-	nested := f.attach("b.txt", deep)
-	gone, pending := f.attach("gone.txt", specs), f.attach("pending.txt", specs)
-	pgExec(t, f.db, `UPDATE files SET deleted_at = NOW() WHERE id = $1`, gone)
-	pgExec(t, f.db, `UPDATE files SET upload_status = 'pending' WHERE id = $1`, pending)
-	f.wantChange("a folder in", f.move(specs, &f.folder), nil, &f.task, "a.txt", "b.txt")
-	f.wantAttached("a folder in", f.task, file, nested)
-	f.wantChange("a folder out", f.move(specs, nil), &f.task, nil, "a.txt", "b.txt")
-	f.wantAttached("a folder out", f.task)
+	for _, tc := range []struct {
+		what string
+		id   uuid.UUID
+		to   *uuid.UUID
+	}{
+		{"a file to another task", file, &f.otherFiles},
+		{"a file to a project folder", file, &specs},
+		{"a file to the project's root", file, nil},
+		{"a folder to another task", designs, &f.otherFiles},
+		{"a folder to the project's root", designs, nil},
+		{"a project file onto a task", plain, &f.folder},
+		{"a project file into a subfolder", plain, &designs},
+		{"a project folder onto a task", specs, &f.folder},
+	} {
+		before := f.node(tc.id)
+		name := "renamed"
+		if err := f.files.Move(t.Context(), before, tc.to, &name); !errors.Is(err, filedom.ErrMoveAcrossTask) {
+			t.Errorf("%s = %v, want ErrMoveAcrossTask", tc.what, err)
+		}
+		if after := f.node(tc.id); after.Name != before.Name || (after.ParentID == nil) != (before.ParentID == nil) || (after.ParentID != nil && *after.ParentID != *before.ParentID) {
+			t.Errorf("%s: now %q in %v, want it untouched", tc.what, after.Name, after.ParentID)
+		}
+	}
 
-	// Nobody sees a deleted task's log.
-	pgExec(t, f.db, `UPDATE tasks SET deleted_at = NOW() WHERE id = $1`, f.other)
-	f.wantChange("into a deleted task's folder", f.move(file, &f.otherFiles), nil, nil)
+	// A move that goes through renames in the same step.
+	name := "b.txt"
+	if err := f.files.Move(t.Context(), f.node(file), &f.folder, &name); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.node(file); n.Name != name || *n.ParentID != f.folder {
+		t.Fatalf("moved to %v as %q, want the task's folder and %q", n.ParentID, n.Name, name)
+	}
 }
 
 // A folder of a task that still has files is only deleted when forced, and
@@ -145,7 +167,7 @@ func TestTaskSubfolders_TrashAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("empty folder: %v", err)
 	}
-	f.wantChange("empty folder", c, &f.task, nil)
+	f.wantChange("empty folder", c, &f.task)
 	if _, err := f.files.Restore(t.Context(), f.node(sub)); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +186,7 @@ func TestTaskSubfolders_TrashAndRestore(t *testing.T) {
 	if c, err = f.trash(sub, true); err != nil {
 		t.Fatal(err)
 	}
-	f.wantChange("forced", c, &f.task, nil, "a.txt", "shot.png")
+	f.wantChange("forced", c, &f.task, "a.txt", "shot.png")
 	f.wantAttached("forced", f.task)
 	if n := f.node(file); n.DeletedAt == nil {
 		t.Fatal("the file should be in the trash with its folder")
@@ -177,16 +199,16 @@ func TestTaskSubfolders_TrashAndRestore(t *testing.T) {
 	if c, err = f.files.Restore(t.Context(), f.node(sub)); err != nil {
 		t.Fatal(err)
 	}
-	f.wantChange("restored", c, nil, &f.task, "a.txt")
+	f.wantChange("restored", c, &f.task, "a.txt")
 	f.wantAttached("restored", f.task, file)
 
 	// Outside the tasks a folder goes to the trash with its files, as ever.
 	specs := f.mkdir("Specs", nil)
-	f.move(file, &specs)
+	f.upload("plan.txt", &specs)
 	if c, err = f.trash(specs, false); err != nil {
 		t.Fatalf("project folder with files: %v", err)
 	}
-	f.wantChange("project folder", c, nil, nil, "a.txt")
+	f.wantChange("project folder", c, nil, "plan.txt")
 }
 
 // A file goes back to its task even when its subfolder was deleted too.
@@ -267,7 +289,7 @@ func TestTaskSubfolders_TrashDoesNotLoseAFileThatArrivesMeanwhile(t *testing.T) 
 	})
 	t.Run("the folder is being deleted", func(t *testing.T) {
 		sub, file := f.mkdir("Out", &f.folder), f.node(f.attach("out.txt", f.folder))
-		err := f.during(true, func() error { _, err := f.files.Move(context.Background(), file, &sub); return err },
+		err := f.during(true, func() error { return f.files.Move(context.Background(), file, &sub, nil) },
 			`UPDATE file_folders SET deleted_at = NOW() WHERE id = $1`, sub)
 		if !errors.Is(err, filedom.ErrNodeTrashed) {
 			t.Fatalf("move = %v, want ErrNodeTrashed", err)
@@ -356,7 +378,7 @@ func TestFolders_WritesLookAgainOnceTheyHaveTheLock(t *testing.T) {
 
 	t.Run("two folders moved into each other", func(t *testing.T) {
 		a, b := f.mkdir("A", &f.folder), f.node(f.mkdir("B", &f.folder))
-		err := f.during(true, func() error { _, err := f.files.Move(context.Background(), b, &a); return err },
+		err := f.during(true, func() error { return f.files.Move(context.Background(), b, &a, nil) },
 			`UPDATE file_folders SET parent_id = $2 WHERE id = $1`, a, b.ID)
 		if !errors.Is(err, filedom.ErrMoveIntoSelf) {
 			t.Fatalf("second move = %v, want ErrMoveIntoSelf", err)
@@ -451,42 +473,4 @@ func TestFolders_ALoopCanBeDeleted(t *testing.T) {
 	if _, err := f.files.GetNode(ctx, b, uuid.Nil); !errors.Is(err, filedom.ErrNodeNotFound) {
 		t.Fatalf("B after the purge = %v, want it gone", err)
 	}
-}
-
-// A page comment keeps its screenshot whichever way the folder it was moved to
-// is deleted.
-func TestScreenshot_SurvivesTheDeleteOfItsFolder(t *testing.T) {
-	f := newTaskFilesFx(t)
-	shot := f.attach("shot.png", f.folder)
-	pgExec(t, f.db, `UPDATE files SET source = 'annotation' WHERE id = $1`, shot)
-	wantBack := func(how string) {
-		t.Helper()
-		n, err := f.files.GetNode(t.Context(), shot, uuid.Nil)
-		if err != nil || n.DeletedAt != nil || n.ParentSystemKey != filedom.SystemKeyAnnotations {
-			t.Fatalf("%s: screenshot = %+v, %v; want it back with the screenshots", how, n, err)
-		}
-	}
-
-	docs := &docdom.DocFolder{ID: uuid.New(), ProjectID: f.project, Name: "Guides", CreatedAt: time.Now(), UpdatedAt: time.Now()}
-	repo := NewDocumentRepository(f.db)
-	if err := repo.CreateFolder(t.Context(), docs); err != nil {
-		t.Fatal(err)
-	}
-	f.move(shot, &docs.ID)
-	other := f.attach("other.txt", docs.ID)
-	if err := repo.DeleteFolder(t.Context(), docs.ID); err != nil {
-		t.Fatal(err)
-	}
-	wantBack("deleted in Documentation")
-	if n := f.node(other); n.DeletedAt == nil {
-		t.Fatal("the other file should be in the trash with the folder")
-	}
-
-	// In the trash before this was so: the purge is the last chance.
-	pgExec(t, f.db, `UPDATE files SET folder_id = $2, deleted_at = (SELECT deleted_at FROM file_folders WHERE id = $2) WHERE id = $1`, shot, docs.ID)
-	objs, err := f.files.PurgeSubtree(t.Context(), f.node(docs.ID))
-	if err != nil || len(objs) != 1 {
-		t.Fatalf("purge = %v, %v; want only the other file", objs, err)
-	}
-	wantBack("purged")
 }

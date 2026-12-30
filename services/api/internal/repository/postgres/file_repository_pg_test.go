@@ -149,7 +149,7 @@ func TestFileRepository_FoldersMoveTrashRestorePurge(t *testing.T) {
 	if err := repo.Rename(t.Context(), f2, "renamed.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.Move(t.Context(), f2, &a.ID); err != nil {
+	if err := repo.Move(t.Context(), f2, &a.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	inA, total, _ := repo.List(t.Context(), filedom.ListParams{Scope: scope, UserID: user, ParentID: &a.ID})

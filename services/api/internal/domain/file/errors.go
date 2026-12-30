@@ -21,6 +21,10 @@ var (
 	// ErrMoveIntoSelf is returned when a folder is moved into itself or one of
 	// its descendants.
 	ErrMoveIntoSelf = errors.New("a folder cannot be moved into itself")
+	// ErrMoveAcrossTask is returned when a move would take something out of a
+	// task's folder, or put something there: a task's attachments are what was
+	// uploaded to it.
+	ErrMoveAcrossTask = errors.New("a task's files can only be moved between the task's own folders")
 	// ErrNodeTrashed is returned when a trashed node is used as a parent or
 	// target of an operation that needs a live one.
 	ErrNodeTrashed = errors.New("file node is in the trash")

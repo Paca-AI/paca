@@ -406,28 +406,29 @@ func TestE2EAttachmentManagement_Subfolders(t *testing.T) {
 	plain := createdID(t, mustDoJSON(t, env, filesOnly, http.MethodPost, folders, map[string]any{"name": "Mine"}, http.StatusCreated))
 	into := map[string]any{"move": true, "parent_id": sub}
 	expectStatus(t, env, filesOnly, http.MethodPatch, nodes+top, map[string]any{"name": "x.txt"}, http.StatusForbidden)
-	expectStatus(t, env, filesOnly, http.MethodPatch, nodes+top, map[string]any{"move": true}, http.StatusForbidden)
-	expectStatus(t, env, filesOnly, http.MethodPatch, nodes+plain, into, http.StatusForbidden)
+	expectStatus(t, env, filesOnly, http.MethodPatch, nodes+top, into, http.StatusForbidden)
+	expectStatus(t, env, filesOnly, http.MethodPatch, nodes+plain, into, http.StatusConflict)
 	expectStatus(t, env, filesOnly, http.MethodDelete, nodes+top, nil, http.StatusForbidden)
 	expectStatus(t, env, filesOnly, http.MethodDelete, nodes+sub+"?force=true", nil, http.StatusForbidden)
 	expectStatus(t, env, filesOnly, http.MethodPost, folders, map[string]any{"name": "x", "parent_id": folder}, http.StatusForbidden)
 	expectStatus(t, env, filesOnly, http.MethodPost, project+"/files/uploads/initiate",
 		map[string]any{"file_name": "x.txt", "file_size": 1, "parent_id": sub}, http.StatusForbidden)
 
-	// Nor may a role without files:read read a project file by moving it onto a
-	// task it may read.
-	addMember(t, env, client, projID, newUser(t, env, "no-files-read"),
-		createProjectRoleViaAPI(t, env, client, token, projID, "No files read", "files:write", "tasks:read", "tasks:write"))
-	noRead := newLoggedInClient(t, env, "no-files-read", rulesPassword)
-	expectStatus(t, env, noRead, http.MethodGet, nodes+plain, nil, http.StatusForbidden)
-	expectStatus(t, env, noRead, http.MethodPatch, nodes+plain, into, http.StatusForbidden)
-	expectStatus(t, env, noRead, http.MethodPatch, nodes+top, into, http.StatusOK)
-	send(http.MethodPatch, nodes+top, map[string]any{"move": true, "parent_id": folder}, http.StatusOK)
-
-	// Out to the project's root, where Files must still list it, and back in.
-	send(http.MethodPatch, nodes+top, map[string]any{"move": true}, http.StatusOK)
-	if got, _ := attached(taskID); got != "Designs/sub.txt " {
-		t.Fatalf("after moving a file out = %q", got)
+	// What is in the task's folder moves between its own folders only.
+	mine := send(http.MethodPost, folders, map[string]any{"name": "Project folder"}, http.StatusCreated)["id"].(string)
+	for what, move := range map[string][2]any{
+		"a file off the task":      {top, mine},
+		"a file to the root":       {top, nil},
+		"a file to another task":   {top, otherFolder},
+		"a folder onto the task":   {mine, sub},
+		"a folder to another task": {sub, otherFolder},
+	} {
+		if e := send(http.MethodPatch, nodes+move[0].(string), map[string]any{"name": "moved", "move": true, "parent_id": move[1]}, http.StatusConflict); e["error_code"] != "FILE_NODE_LOCKED" {
+			t.Errorf("%s = %v, want FILE_NODE_LOCKED", what, e)
+		}
+	}
+	if got, _ := attached(taskID); got != "top.txt Designs/sub.txt " {
+		t.Fatalf("after the refused moves = %q", got)
 	}
 	send(http.MethodPatch, nodes+top, into, http.StatusOK)
 
@@ -451,7 +452,6 @@ func TestE2EAttachmentManagement_Subfolders(t *testing.T) {
 	}
 	want := []string{
 		"task.attachment.added top.txt", "task.attachment.added sub.txt",
-		"task.attachment.removed top.txt", "task.attachment.added top.txt",
 		"task.attachment.removed sub.txt", "task.attachment.removed top.txt",
 		"task.attachment.added sub.txt", "task.attachment.added top.txt",
 	}

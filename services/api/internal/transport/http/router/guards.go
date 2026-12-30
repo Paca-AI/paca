@@ -112,9 +112,6 @@ const (
 	// resFileTask: a file manager request that changes what is in a task's folder
 	// also needs the action on that task.
 	resFileTask = "project/{projectId}/task/{task} when the node the request names is in the task's folder"
-	// resFileIntoTask: moving a file into a task's folder shows it to whoever may
-	// read the task, so it needs files:read as well.
-	resFileIntoTask = "project/{projectId} (files:read) when a file moves into a task's folder it is not in yet"
 	// resDocTree: an operation on a documentation folder (or a document a
 	// folder operation could reach) is authorized on everything in it.
 	resDocTree = "every document and folder in the documentation node the request acts on"
@@ -301,18 +298,10 @@ func (g guards) FileDocs(action iam.Action, targets ...httpmw.FileTarget) func(h
 	return markGate(resFileDocsArea, httpmw.RequireFileDocsArea(g.iam, g.fileAreas, action, "projectId", targets...))
 }
 
-// FileTask adds the action on the task wherever the file manager request touches
-// a task's folder, through the nodes the targets name (see RequireFileTask).
-// Declare it after the route's files gate.
-func (g guards) FileTask(action iam.Action, targets ...httpmw.FileTarget) func(http.Handler) http.Handler {
-	return markGate(resFileTask, httpmw.RequireFileTask(g.iam, g.fileTasks, action, "projectId", targets...))
-}
-
-// FileIntoTask adds files:read on the project when an update moves the file or
-// folder nodeParam names into a task's folder (see RequireFileIntoTask).
-// Declare it after the route's files gate.
-func (g guards) FileIntoTask(nodeParam string) func(http.Handler) http.Handler {
-	return markGate(resFileIntoTask, httpmw.RequireFileIntoTask(g.iam, g.fileTasks, iam.ActionFilesRead, "projectId", nodeParam))
+// FileTask adds the action on the task when the node the target names is in a
+// task's folder (see RequireFileTask). Declare it after the route's files gate.
+func (g guards) FileTask(action iam.Action, target httpmw.FileTarget) func(http.Handler) http.Handler {
+	return markGate(resFileTask, httpmw.RequireFileTask(g.iam, g.fileTasks, action, "projectId", target))
 }
 
 // DocTree authorizes op on the documentation folder or document the URL

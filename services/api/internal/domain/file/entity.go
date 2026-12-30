@@ -184,11 +184,11 @@ func (f *TaskFolder) LiveTask() *uuid.UUID {
 	return &f.TaskID
 }
 
-// AttachmentChange is what a write did to the attachments of tasks: Files left
-// the task From and joined the task To. Nil means no (live) task on that side.
+// AttachmentChange is the files that a trash took off a task or a restore put
+// back on it. Task is nil when they were in no (live) task's folder.
 type AttachmentChange struct {
-	From, To *uuid.UUID
-	Files    []*Node
+	Task  *uuid.UUID
+	Files []*Node
 }
 
 // StorageObject names an object to delete from the object store.

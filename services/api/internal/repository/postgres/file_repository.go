@@ -422,14 +422,19 @@ func updateNode(ctx context.Context, db sqlx.ExecerContext, n *filedom.Node, fol
 
 // Rename changes the name of a folder or file.
 func (r *FileRepository) Rename(ctx context.Context, n *filedom.Node, name string) error {
-	return updateNode(ctx, r.db, n,
+	return renameNode(ctx, r.db, n, name)
+}
+
+func renameNode(ctx context.Context, db sqlx.ExecerContext, n *filedom.Node, name string) error {
+	return updateNode(ctx, db, n,
 		`UPDATE file_folders SET name = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`,
 		`UPDATE files SET file_name = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`, name)
 }
 
-// Move reparents a folder or file (nil: the scope root).
-func (r *FileRepository) Move(ctx context.Context, n *filedom.Node, parentID *uuid.UUID) (change filedom.AttachmentChange, err error) {
-	err = WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+// Move reparents a folder or file (nil: the scope root), and renames it in the
+// same step when name is set.
+func (r *FileRepository) Move(ctx context.Context, n *filedom.Node, parentID *uuid.UUID, name *string) error {
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
 		if err := lockFolders(ctx, tx, n.ProjectID); err != nil {
 			return err
 		}
@@ -446,42 +451,30 @@ func (r *FileRepository) Move(ctx context.Context, n *filedom.Node, parentID *uu
 				return filedom.ErrMoveIntoSelf
 			}
 		}
+		// A task's attachments are what was uploaded to it: nothing else joins its
+		// folder, and nothing leaves it.
 		from, err := taskFolder(ctx, tx, n.ProjectID, n.ID)
 		if err != nil {
 			return err
 		}
-		if err := updateNode(ctx, tx, n,
+		var to *filedom.TaskFolder
+		if parentID != nil {
+			if to, err = taskFolder(ctx, tx, n.ProjectID, *parentID); err != nil {
+				return err
+			}
+		}
+		if (from == nil) != (to == nil) || (from != nil && from.ID != to.ID) {
+			return filedom.ErrMoveAcrossTask
+		}
+		if name != nil {
+			if err := renameNode(ctx, tx, n, *name); err != nil {
+				return err
+			}
+		}
+		return updateNode(ctx, tx, n,
 			`UPDATE file_folders SET parent_id = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`,
-			`UPDATE files SET folder_id = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`, parentID); err != nil {
-			return err
-		}
-		to, err := taskFolder(ctx, tx, n.ProjectID, n.ID)
-		if err != nil {
-			return err
-		}
-		left, joined := from.LiveTask(), to.LiveTask()
-		if (left == nil && joined == nil) || (left != nil && joined != nil && *left == *joined) {
-			return nil
-		}
-		change = filedom.AttachmentChange{From: left, To: joined, Files: []*filedom.Node{n}}
-		if !n.IsFolder() {
-			return nil
-		}
-		var files []changedFile
-		if err := tx.SelectContext(ctx, &files, `
-			WITH RECURSIVE sub AS (
-				SELECT id FROM file_folders WHERE id = $1
-				UNION
-				SELECT c.id FROM file_folders c JOIN sub s ON c.parent_id = s.id WHERE c.deleted_at IS NULL
-			)
-			SELECT `+changedFileCols+` FROM files
-			 WHERE folder_id = ANY (ARRAY(SELECT id FROM sub)) AND deleted_at IS NULL`, n.ID); err != nil {
-			return err
-		}
-		change.Files = uploadedNodes(files, n.ProjectID)
-		return nil
+			`UPDATE files SET folder_id = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`, parentID)
 	})
-	return change, err
 }
 
 // changedFile is what an attachment change says about a file.
@@ -555,7 +548,7 @@ func (r *FileRepository) Trash(ctx context.Context, n *filedom.Node, by uuid.UUI
 		if err != nil {
 			return err
 		}
-		change.From = folder.LiveTask()
+		change.Task = folder.LiveTask()
 		if !n.IsFolder() {
 			res, err := tx.ExecContext(ctx, `UPDATE files SET deleted_at = $2, deleted_by = $3, updated_at = $2 WHERE id = $1 AND deleted_at IS NULL`, n.ID, at, by)
 			if err != nil {
@@ -641,7 +634,7 @@ func (r *FileRepository) Restore(ctx context.Context, n *filedom.Node) (change f
 		if err != nil {
 			return err
 		}
-		change.To = folder.LiveTask()
+		change.Task = folder.LiveTask()
 		if n.ParentID != nil {
 			var parentTrashed bool
 			if err := tx.GetContext(ctx, &parentTrashed, `SELECT COALESCE((SELECT deleted_at IS NOT NULL FROM file_folders WHERE id = $1), TRUE)`, *n.ParentID); err != nil {
@@ -747,14 +740,6 @@ func purgeTx(ctx context.Context, tx *sqlx.Tx, n *filedom.Node) ([]filedom.Stora
 		}
 		if len(folderIDs) == 0 {
 			return nil, nil
-		}
-		// An annotation still uses its screenshot (see Trash). None should be here.
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE files
-			   SET folder_id = file_ensure_system_folder(project_id, 'annotations', 'Annotation screenshots'),
-			       deleted_at = NULL, deleted_by = NULL, updated_at = NOW()
-			 WHERE source = 'annotation' AND folder_id = ANY($1::uuid[])`, uuidStrings(folderIDs)); err != nil {
-			return nil, err
 		}
 		if err := tx.SelectContext(ctx, &files,
 			`SELECT id, bucket, storage_key FROM files WHERE folder_id = ANY($1::uuid[])`, uuidStrings(folderIDs)); err != nil {

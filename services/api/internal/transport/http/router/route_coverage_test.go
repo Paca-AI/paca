@@ -513,7 +513,7 @@ func isAttrsGate(resource string) bool {
 	return resource == resTaskAttrs || resource == resDocAttrs || resource == resTaskPositionItems || resource == resTaskLinkTarget ||
 		resource == resTaskBulkChange || resource == resTaskBulkItems ||
 		resource == resViewAttrs || resource == resViewReorderItems || resource == resDocView ||
-		resource == resFileDocsArea || resource == resFileTask || resource == resFileIntoTask || resource == resDocTree || resource == resConfigBundleExport
+		resource == resFileDocsArea || resource == resFileTask || resource == resDocTree || resource == resConfigBundleExport
 }
 
 func isAssignGate(resource string) bool {
@@ -1333,14 +1333,11 @@ var fileTaskGates = []string{
 }
 
 func TestRouteCoverage_FileTaskGates(t *testing.T) {
-	var got, into []string
+	var got []string
 	for _, rt := range walkGates(t, coverageDeps(newTestIAM(&iamUserStore{}))) {
 		for _, g := range rt.gates {
-			switch g.resource {
-			case resFileTask:
+			if g.resource == resFileTask {
 				got = append(got, rt.key())
-			case resFileIntoTask:
-				into = append(into, rt.key())
 			}
 		}
 	}
@@ -1349,10 +1346,6 @@ func TestRouteCoverage_FileTaskGates(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("routes with the task gate = %v, want %v", got, want)
-	}
-	// Only an update brings a file onto a task that was elsewhere before.
-	if want := []string{"PATCH /api/v1/projects/{projectId}/files/nodes/{nodeId}"}; !slices.Equal(into, want) {
-		t.Errorf("routes that ask for files:read into a task = %v, want %v", into, want)
 	}
 }
 
