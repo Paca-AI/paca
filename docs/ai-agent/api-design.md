@@ -297,7 +297,7 @@ Remove a skill.
 
 ## Agent Hooks
 
-Lifecycle shell commands attached to an `llm` agent. `tool.call.before` hooks run inside the agent's sandbox with a JSON payload on stdin at the ACP permission seam and can block the tool call. The other events (`session.start`, `turn.start`, `tool.call.after`, `turn.end`) are accepted and stored for later phases but are not executed by agent-runner yet. Hooks are not supported for `acp` or `provider_cli` agents. The same routes exist under `/api/v1/admin/agents/:agentId/hooks` for global agents.
+Lifecycle shell commands attached to an `llm` agent. `tool.call.before` hooks run inside the agent's sandbox with a JSON payload on stdin at the ACP permission seam and can block the tool call. The other events (`session.start`, `turn.start`, `tool.call.after`, `turn.end`) also run inside the sandbox but are observational: hook errors never fail the turn, and `session.start`/`turn.start` stdout is prepended to the prompt message. Hooks are not supported for `acp` or `provider_cli` agents. The same routes exist under `/api/v1/admin/agents/:agentId/hooks` for global agents.
 
 `event` is one of `session.start`, `turn.start`, `tool.call.before`, `tool.call.after`, or `turn.end`. `timeout_seconds` defaults to `10` and must be between `1` and `60`. `on_error` is `open` (default) or `closed`. `blocking` must be `true` for `tool.call.before` and `false` for every other event; on create it defaults from `event`, and on `PATCH` changing `event` recomputes it unless `blocking` is sent explicitly. `enabled` defaults to `true` and `position` defaults to `0`.
 

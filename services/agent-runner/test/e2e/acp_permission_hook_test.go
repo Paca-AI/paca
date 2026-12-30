@@ -67,16 +67,28 @@ func TestACPPermissionHookAgainstRealGoose(t *testing.T) {
 			Backend:     mgr,
 			ContainerID: handle.ContainerID,
 		}),
-		Hooks: []hooks.Hook{{
-			ID:             "e2e-shell-gate",
-			Event:          hooks.EventToolCallBefore,
-			Matcher:        "developer__shell",
-			Command:        `payload=$(cat); echo "$payload" > /tmp/hook-payload; case "$payload" in *blocked-tool-ran*) exit 2 ;; esac; exit 0`,
-			TimeoutSeconds: 5,
-			Blocking:       true,
-			OnError:        hooks.OnErrorClosed,
-			Enabled:        true,
-		}},
+		Hooks: []hooks.Hook{
+			{
+				ID:             "e2e-shell-gate",
+				Event:          hooks.EventToolCallBefore,
+				Matcher:        "developer__shell",
+				Command:        `payload=$(cat); echo "$payload" > /tmp/hook-payload; case "$payload" in *blocked-tool-ran*) exit 2 ;; esac; exit 0`,
+				TimeoutSeconds: 5,
+				Blocking:       true,
+				OnError:        hooks.OnErrorClosed,
+				Enabled:        true,
+			},
+			{
+				ID:             "e2e-shell-after",
+				Event:          hooks.EventToolCallAfter,
+				Matcher:        "developer__shell",
+				Command:        `payload=$(cat); echo "$payload" > /tmp/after-payload; touch /tmp/after-ran; exit 0`,
+				TimeoutSeconds: 5,
+				OnError:        hooks.OnErrorOpen,
+				Enabled:        true,
+				Position:       1,
+			},
+		},
 		AgentID:        "e2e-agent",
 		ProjectID:      "e2e-project",
 		ConversationID: "e2e-conversation",
@@ -102,7 +114,7 @@ func TestACPPermissionHookAgainstRealGoose(t *testing.T) {
 
 	out, code, err := mgr.Exec(ctx, handle.ContainerID, []string{
 		"sh", "-c",
-		"case \"$(cat /tmp/hook-payload)\" in *tool.call.before*) true ;; *) false ;; esac && test -e /tmp/allowed-tool-ran && test ! -e /tmp/blocked-tool-ran",
+		"case \"$(cat /tmp/hook-payload)\" in *tool.call.before*) true ;; *) false ;; esac && test -e /tmp/allowed-tool-ran && test ! -e /tmp/blocked-tool-ran && test -e /tmp/after-ran && case \"$(cat /tmp/after-payload)\" in *tool.call.after*developer__shell*) true ;; *) false ;; esac",
 	})
 	if err != nil {
 		t.Fatalf("check sandbox markers: %v (output=%q)", err, out)
