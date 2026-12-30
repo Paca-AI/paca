@@ -32,6 +32,7 @@ export function getConversationTools(): Tool[] {
 				"Read the transcript of a conversation that is visible to the whole project — for example the run of an agent you delegated a task to. " +
 				"Requires the conversations.read permission. A chat with a person is private to its owner and cannot be read this way, including the one you're currently in (and a chat attached as context). " +
 				"Returns a condensed, skimmable transcript ('User: ...' / 'Agent: ...' lines, plus one-line '[tool: name] ...' summaries for tool calls — not full arguments or results) rather than a pixel-perfect replay of the UI. " +
+				"ACP permission requests and decisions are separate events. A decision may appear on a later page. " +
 				"Events are paginated: the response reports how many of the conversation's total events are shown, and — if more exist — which cursor to pass back (after/before) on a follow-up call to read further.",
 			inputSchema: {
 				type: "object",
@@ -124,6 +125,20 @@ function extractToolCallUpdateText(content: unknown): string | null {
 	return parts.length > 0 ? parts.join("") : null;
 }
 
+function permissionOptionKinds(options: unknown): Map<string, string> {
+	const kinds = new Map<string, string>();
+	if (!Array.isArray(options)) return kinds;
+	for (const option of options) {
+		if (
+			typeof option?.optionId === "string" &&
+			typeof option.kind === "string"
+		) {
+			kinds.set(option.optionId, condense(option.kind));
+		}
+	}
+	return kinds;
+}
+
 // Non-user-visible bookkeeping events, never rendered as a transcript line.
 const SKIPPED_EVENT_TYPES = new Set([
 	"ConversationStateUpdateEvent",
@@ -148,6 +163,9 @@ export function formatTranscriptLines(
 	// update/observation event can append its result to that same line
 	// instead of appearing as an unrelated entry further down.
 	const openToolCalls = new Map<string, number>();
+	// ACP option IDs are local to a request. Only the request carries their
+	// meaning, and a page can start with the answer to an earlier request.
+	const permissionKinds = new Map<string, Map<string, string>>();
 
 	const flushAgent = () => {
 		if (agentBuf) {
@@ -194,6 +212,31 @@ export function formatTranscriptLines(
 		if (t === "agent_thought_chunk") {
 			const text = extractBlockText(p.content);
 			if (text) thoughtBuf += text;
+			continue;
+		}
+
+		if (t === "permission_request" || t === "permission_resolved") {
+			flushAll();
+			const id = typeof p.requestId === "string" ? p.requestId : "";
+			const prefix = id ? `[permission: ${condense(id)}]` : "[permission]";
+			if (t === "permission_request") {
+				const call = p.toolCall as { title?: unknown } | null;
+				const title =
+					typeof call?.title === "string" ? condense(call.title) : "";
+				lines.push(`${prefix} requested${title ? `: ${title}` : ""}`);
+				if (id) permissionKinds.set(id, permissionOptionKinds(p.options));
+			} else if (p.outcome === "cancelled") {
+				lines.push(`${prefix} cancelled`);
+			} else if (p.outcome === "selected" && typeof p.optionId === "string") {
+				const kind = permissionKinds.get(id)?.get(p.optionId);
+				lines.push(
+					kind
+						? `${prefix} selected: ${kind}`
+						: `${prefix} selected option: ${condense(p.optionId)}`,
+				);
+			} else {
+				lines.push(`${prefix} resolved`);
+			}
 			continue;
 		}
 
