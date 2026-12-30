@@ -107,6 +107,47 @@ func TestNotifyQuestion_PublishesPluginEvent(t *testing.T) {
 	}
 }
 
+// Neither the recipient nor the actor has to be a member of the project, and a
+// declined request does not tell the project's name.
+func TestNotifyAccess_StoresAndPublishes(t *testing.T) {
+	actor := uuid.New()
+	for _, tc := range []struct {
+		typ                  notificationdom.NotificationType
+		message, title, path string
+	}{
+		{notificationdom.NotificationTypeAccessRequested, "I review the designs", "Secret", "/team"},
+		{notificationdom.NotificationTypeAccessApproved, "", "Secret", ""},
+		{notificationdom.NotificationTypeAccessDeclined, "", "", ""},
+	} {
+		t.Run(string(tc.typ), func(t *testing.T) {
+			repo := newFakeNotificationRepo()
+			f := newPluginEventFx(t, repo)
+			f.svc.memberRepo = newFakeMemberRepo()
+			if err := f.svc.NotifyAccess(context.Background(), notificationdom.NotifyAccessInput{
+				Type: tc.typ, ProjectID: f.project, ProjectName: "Secret", RecipientAccountID: f.recipient, ActorAccountID: &actor, Message: tc.message,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]any{
+				"recipient_account_id": f.recipient,
+				"recipient_email":      "alice@example.com",
+				"recipient_name":       "Alice",
+				"actor_name":           "",
+				"link_url":             "https://paca.example/projects/" + f.project.String() + tc.path,
+				"entity_title":         tc.title,
+			}
+			if tc.message != "" {
+				want["message"] = tc.message
+			}
+			f.wantEvent(t, "notification."+string(tc.typ), want)
+			items, _, err := repo.ListForUser(context.Background(), f.recipient, 10, nil)
+			if err != nil || len(items) != 1 || items[0].Type != tc.typ || *items[0].ActorAccountID != actor || items[0].ProjectID != f.project {
+				t.Fatalf("stored %+v, %v", items, err)
+			}
+		})
+	}
+}
+
 // A kind with no text of its own keeps the payload it always had.
 func TestNotifyAssigned_PluginEventHasNoMessage(t *testing.T) {
 	f := newPluginEventFx(t, newFakeNotificationRepo())

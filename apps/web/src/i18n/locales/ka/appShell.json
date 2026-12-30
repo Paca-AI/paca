@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}}-მა მოგიხსენიათ #{{taskNumber}}-ში — {{taskTitle}}",
 			"question": "{{actor}}-მა შეკითხვა დაგისვათ: {{title}}",
 			"mentionedInDoc": "{{actor}}-მა მოგიხსენიათ დოკუმენტში {{title}}",
-			"automation": "ავტომატიზაცია: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "ავტომატიზაცია: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"accessRequested": "{{actor}} ითხოვს წვდომას: {{project}}",
+			"accessApproved": "{{actor}}-მა მოგცათ წვდომა: {{project}}",
+			"accessDeclined": "პროექტზე წვდომის თქვენი მოთხოვნა უარყოფილია"
 		},
 		"untitledConversation": "უსათაურო საუბარი",
 		"globalChat": "საერთო ჩატი",

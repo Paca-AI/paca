@@ -1861,7 +1861,16 @@
 			"clear": "필터 지우기"
 		},
 		"groupRoles": "그룹을 통해:",
-		"noDirectRole": "직접 할당된 역할 없음"
+		"noDirectRole": "직접 할당된 역할 없음",
+		"accessRequests": {
+			"title": "액세스 요청",
+			"approve": "승인",
+			"approveName": "{{name}}님 승인",
+			"decline": "거절",
+			"declineName": "{{name}}님 거절",
+			"dialogTitle": "{{name}}님에게 액세스 권한 부여",
+			"dialogDescription": "이 프로젝트에서 할 수 있는 작업을 선택하세요."
+		}
 	},
 	"aiChat": {
 		"chatWithAgent": "AI 에이전트와 채팅",
@@ -3604,5 +3613,16 @@
 			"removeTitle": "그룹에서 제거할까요?",
 			"removeDeleted": "{{name}}의 계정은 삭제되어 접근 권한이 없습니다. 이 작업은 해당 계정을 그룹에서 제거합니다."
 		}
+	},
+	"requestAccess": {
+		"title": "이 프로젝트에 액세스할 수 없습니다",
+		"description": "프로젝트 관리자에게 액세스를 요청하세요.",
+		"messageLabel": "메시지(선택 사항)",
+		"messagePlaceholder": "액세스가 필요한 이유는 무엇인가요?",
+		"submit": "액세스 요청",
+		"failed": "요청을 보내지 못했습니다. 다시 시도해 주세요.",
+		"sentTitle": "요청을 보냈습니다",
+		"sentDescription": "결정이 내려지면 알림을 받게 됩니다.",
+		"backHome": "홈으로 돌아가기"
 	}
 }

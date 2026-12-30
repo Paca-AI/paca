@@ -333,6 +333,9 @@ These events are addressed to one person: core publishes one per recipient, next
 | `notification.doc_mentioned` | The recipient is @mentioned in a document or a document comment | Document title | The document | - |
 | `notification.question` | An agent asks the recipient a question in their conversation, or for permission to do something | Conversation title | The conversation | The question, or what the agent wants to do (this can be a command, cut at 200 characters) |
 | `notification.automation` | An automation's notify action messages the recipient | Task title | The task | The automation's message |
+| `notification.access_requested` | Someone asks to be let into a project the recipient may add members to | Project name | The project's Team page | What they wrote, if anything |
+| `notification.access_approved` | The recipient asked to be let into a project and was added | Project name | The project | - |
+| `notification.access_declined` | The recipient asked to be let into a project and was turned down | Empty: they may not know the project's name | The project | - |
 
 Every payload has these string fields:
 
@@ -345,7 +348,7 @@ Every payload has these string fields:
 | `link_url` | A direct link, built from the instance's public URL |
 | `entity_title` | See the table above. Empty when the title can't be resolved, or when a conversation has no title yet |
 
-`notification.question` and `notification.automation` also carry `message`. The key is missing when a question's text can't be read, so handle that case. The question comes from a private conversation and an automation's message is free text: send them only to the recipient.
+`notification.question`, `notification.automation` and `notification.access_requested` also carry `message`. The key is missing when a question's text can't be read, or when someone asked for access without a message, so handle that case. The question comes from a private conversation and the other two are free text: send them only to the recipient.
 
 ### Shutdown / Cleanup
 

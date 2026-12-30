@@ -148,7 +148,10 @@
 				"assigned": "Tasks assigned to me",
 				"mentioned": "Mentions",
 				"question": "Questions from agents",
-				"automation": "Automation alerts"
+				"automation": "Automation alerts",
+				"access_requested": "Requests for access to my projects",
+				"access_approved": "Access to a project granted",
+				"access_declined": "Access to a project declined"
 			},
 			"errors": {
 				"load": "Couldn't load push settings.",

@@ -1861,7 +1861,16 @@
 			"clear": "フィルターをクリア"
 		},
 		"groupRoles": "グループ経由：",
-		"noDirectRole": "直接のロールなし"
+		"noDirectRole": "直接のロールなし",
+		"accessRequests": {
+			"title": "アクセス申請",
+			"approve": "承認",
+			"approveName": "{{name}}さんを承認",
+			"decline": "却下",
+			"declineName": "{{name}}さんを却下",
+			"dialogTitle": "{{name}}さんにアクセスを許可",
+			"dialogDescription": "このプロジェクトでできることを選択してください。"
+		}
 	},
 	"aiChat": {
 		"chatWithAgent": "AIエージェントとチャット",
@@ -3604,5 +3613,16 @@
 			"removeTitle": "グループから削除しますか？",
 			"removeDeleted": "{{name}} のアカウントは削除されており、アクセス権はありません。この操作でグループから外します。"
 		}
+	},
+	"requestAccess": {
+		"title": "このプロジェクトへのアクセス権がありません",
+		"description": "プロジェクトの管理者にアクセスを申請してください。",
+		"messageLabel": "メッセージ（任意）",
+		"messagePlaceholder": "アクセスが必要な理由",
+		"submit": "アクセスを申請",
+		"failed": "申請を送信できませんでした。もう一度お試しください。",
+		"sentTitle": "申請を送信しました",
+		"sentDescription": "結果が決まると通知が届きます。",
+		"backHome": "ホームに戻る"
 	}
 }

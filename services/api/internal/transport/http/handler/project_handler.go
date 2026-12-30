@@ -105,6 +105,8 @@ type ProjectHandler struct {
 	openTasks openTaskCounter
 	// shortlist backs the star, opened and shortlist endpoints.
 	shortlist projectShortlist
+	// accessRequests backs the access request endpoints.
+	accessRequests projectAccessRequests
 }
 
 // projectMemberFinder looks up the caller's active membership in a project.

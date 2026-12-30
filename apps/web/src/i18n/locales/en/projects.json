@@ -1862,7 +1862,16 @@
 			"clear": "Clear filters"
 		},
 		"groupRoles": "Through the group:",
-		"noDirectRole": "No direct role"
+		"noDirectRole": "No direct role",
+		"accessRequests": {
+			"title": "Access requests",
+			"approve": "Approve",
+			"approveName": "Approve {{name}}",
+			"decline": "Decline",
+			"declineName": "Decline {{name}}",
+			"dialogTitle": "Give {{name}} access",
+			"dialogDescription": "Choose what they can do in this project."
+		}
 	},
 	"aiChat": {
 		"chatWithAgent": "Chat with AI Agent",
@@ -3606,5 +3615,16 @@
 			"removeTitle": "Remove from the group?",
 			"removeDeleted": "The account of {{name}} is deleted and has no access. This takes it out of the group."
 		}
+	},
+	"requestAccess": {
+		"title": "You don't have access to this project",
+		"description": "Ask the people who manage it to let you in.",
+		"messageLabel": "Message (optional)",
+		"messagePlaceholder": "Why do you need access?",
+		"submit": "Request access",
+		"failed": "Couldn't send your request. Please try again.",
+		"sentTitle": "Request sent",
+		"sentDescription": "You'll get a notification once someone has decided.",
+		"backHome": "Back to home"
 	}
 }

@@ -1861,7 +1861,16 @@
 			"clear": "Xóa bộ lọc"
 		},
 		"groupRoles": "Qua nhóm:",
-		"noDirectRole": "Không có vai trò trực tiếp"
+		"noDirectRole": "Không có vai trò trực tiếp",
+		"accessRequests": {
+			"title": "Yêu cầu truy cập",
+			"approve": "Phê duyệt",
+			"approveName": "Phê duyệt {{name}}",
+			"decline": "Từ chối",
+			"declineName": "Từ chối {{name}}",
+			"dialogTitle": "Cấp quyền truy cập cho {{name}}",
+			"dialogDescription": "Chọn những gì họ có thể làm trong dự án này."
+		}
 	},
 	"aiChat": {
 		"chatWithAgent": "Trò chuyện với AI Agent",
@@ -3604,5 +3613,16 @@
 			"removeTitle": "Xóa khỏi nhóm?",
 			"removeDeleted": "Tài khoản của {{name}} đã bị xóa và không có quyền truy cập. Thao tác này đưa tài khoản ra khỏi nhóm."
 		}
+	},
+	"requestAccess": {
+		"title": "Bạn không có quyền truy cập dự án này",
+		"description": "Hãy đề nghị người quản lý dự án cho bạn tham gia.",
+		"messageLabel": "Tin nhắn (không bắt buộc)",
+		"messagePlaceholder": "Vì sao bạn cần quyền truy cập?",
+		"submit": "Yêu cầu quyền truy cập",
+		"failed": "Không thể gửi yêu cầu. Vui lòng thử lại.",
+		"sentTitle": "Đã gửi yêu cầu",
+		"sentDescription": "Bạn sẽ nhận được thông báo khi có quyết định.",
+		"backHome": "Về trang chủ"
 	}
 }

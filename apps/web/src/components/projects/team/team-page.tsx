@@ -26,6 +26,7 @@ import {
 } from "@/lib/project-api";
 import { projectGroupsQueryOptions } from "@/lib/project-group-api";
 import { projectRolesInfiniteQueryOptions } from "@/lib/role-api";
+import { AccessRequests } from "./access-requests";
 import { AddMemberDialog } from "./add-member-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 import { TeamMembersContent } from "./team-members-content";
@@ -172,6 +173,10 @@ export function TeamPage({ projectId }: { projectId: string }) {
 					) : null}
 				</div>
 			</div>
+
+			{canManageMembers && (
+				<AccessRequests projectId={projectId} canApprove={canAddMembers} />
+			)}
 
 			<TeamMembersContent
 				projectId={projectId}

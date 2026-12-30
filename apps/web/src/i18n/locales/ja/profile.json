@@ -148,7 +148,10 @@
 				"assigned": "自分に割り当てられたタスク",
 				"mentioned": "メンション",
 				"question": "エージェントからの質問",
-				"automation": "自動化のアラート"
+				"automation": "自動化のアラート",
+				"access_requested": "自分のプロジェクトへのアクセス申請",
+				"access_approved": "プロジェクトへのアクセスの許可",
+				"access_declined": "プロジェクトへのアクセスの却下"
 			},
 			"errors": {
 				"load": "プッシュ設定を読み込めませんでした。",

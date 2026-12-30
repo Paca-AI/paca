@@ -9,7 +9,10 @@ export type NotificationType =
 	| "assigned"
 	| "mentioned"
 	| "question"
-	| "automation";
+	| "automation"
+	| "access_requested"
+	| "access_approved"
+	| "access_declined";
 
 export interface Notification {
 	id: string;

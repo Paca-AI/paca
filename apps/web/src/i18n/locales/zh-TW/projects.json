@@ -1862,7 +1862,16 @@
 			"clear": "清除所有篩選"
 		},
 		"groupRoles": "透過群組：",
-		"noDirectRole": "無直接角色"
+		"noDirectRole": "無直接角色",
+		"accessRequests": {
+			"title": "存取申請",
+			"approve": "核准",
+			"approveName": "核准 {{name}}",
+			"decline": "拒絕",
+			"declineName": "拒絕 {{name}}",
+			"dialogTitle": "授予 {{name}} 存取權限",
+			"dialogDescription": "選擇其在此專案中可以執行的操作。"
+		}
 	},
 	"aiChat": {
 		"chatWithAgent": "與 AI 代理人對話",
@@ -3606,5 +3615,16 @@
 			"removeTitle": "要從群組中移除嗎？",
 			"removeDeleted": "{{name}} 的帳號已刪除，沒有存取權限。此操作會將其移出群組。"
 		}
+	},
+	"requestAccess": {
+		"title": "您沒有此專案的存取權限",
+		"description": "請向專案管理者申請加入。",
+		"messageLabel": "留言（選填）",
+		"messagePlaceholder": "您為什麼需要存取權限？",
+		"submit": "申請存取權限",
+		"failed": "無法傳送申請，請再試一次。",
+		"sentTitle": "申請已傳送",
+		"sentDescription": "有人做出決定後，您會收到通知。",
+		"backHome": "返回首頁"
 	}
 }

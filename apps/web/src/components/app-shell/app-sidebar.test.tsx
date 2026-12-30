@@ -3,9 +3,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const route = vi.hoisted(() => ({ pathname: "/home" }));
+const route = vi.hoisted(() => ({
+	pathname: "/home",
+	params: {} as { projectId?: string },
+}));
+const http = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@tanstack/react-router", async () => ({
 	...(await vi.importActual<typeof import("@tanstack/react-router")>(
 		"@tanstack/react-router",
@@ -25,17 +29,20 @@ vi.mock("@tanstack/react-router", async () => ({
 		</a>
 	),
 	useNavigate: () => vi.fn(),
-	useParams: () => ({}),
+	useParams: () => route.params,
 	useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
 		select({ location: route }),
 }));
 
 vi.mock("@/lib/api-client", () => ({
-	apiClient: { instance: { get: () => new Promise(() => {}) } },
+	apiClient: { instance: http },
 }));
 
 vi.mock("@/lib/plugins/registry", () => ({
-	usePluginRegistry: () => ({ getNavItems: () => [] }),
+	usePluginRegistry: () => ({
+		getNavItems: () => [],
+		getRegistrations: () => [],
+	}),
 }));
 vi.mock("@/lib/plugins/extension-point", () => ({
 	ExtensionPoint: () => null,
@@ -66,6 +73,11 @@ function renderSidebar(actions: string[]) {
 	);
 }
 
+beforeEach(() => {
+	route.params = {};
+	http.get.mockReset().mockImplementation(() => new Promise(() => {}));
+});
+
 const item = () => screen.queryByRole("link", { name: "Conversations" });
 
 describe("the workspace Conversations item", () => {
@@ -95,4 +107,16 @@ it.each([
 		.getAllByRole("link")
 		.filter((link) => link.hasAttribute("data-active"));
 	expect(active.map((link) => link.textContent)).toEqual([name]);
+});
+
+it("shows the workspace menu for a project the user may not open", async () => {
+	route.params = { projectId: "p1" };
+	http.get.mockImplementation((url: string) =>
+		url === "/projects/p1"
+			? Promise.reject({ response: { status: 403 } })
+			: new Promise(() => {}),
+	);
+	renderSidebar(["conversations:read"]);
+	expect(await screen.findByRole("link", { name: "Home" })).toBeInTheDocument();
+	expect(item()).toHaveAttribute("href", "/conversations");
 });

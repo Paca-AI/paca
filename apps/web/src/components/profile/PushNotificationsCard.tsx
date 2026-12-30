@@ -30,6 +30,9 @@ const TYPE_ORDER: NotificationType[] = [
 	"mentioned",
 	"question",
 	"automation",
+	"access_requested",
+	"access_approved",
+	"access_declined",
 ];
 
 const deviceQueryKey = ["push", "device"] as const;

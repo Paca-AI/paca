@@ -25,6 +25,7 @@ DELETE /api/v1/initiatives/{initiativeId}/tasks/{taskId}
 DELETE /api/v1/plugins/{pluginId}/*
 DELETE /api/v1/project-groups/{groupId}
 DELETE /api/v1/projects/{projectId}/
+DELETE /api/v1/projects/{projectId}/access-requests/{userId}
 DELETE /api/v1/projects/{projectId}/agents/{agentId}
 DELETE /api/v1/projects/{projectId}/agents/{agentId}/avatar
 DELETE /api/v1/projects/{projectId}/agents/{agentId}/env-vars/{envVarId}
@@ -141,6 +142,7 @@ GET /api/v1/projects
 GET /api/v1/projects/workspace-stats
 GET /api/v1/projects/workspace-trend
 GET /api/v1/projects/{projectId}/
+GET /api/v1/projects/{projectId}/access-requests
 GET /api/v1/projects/{projectId}/activities
 GET /api/v1/projects/{projectId}/agents/
 GET /api/v1/projects/{projectId}/agents/{agentId}
@@ -376,6 +378,7 @@ POST /api/v1/oauth/consent
 POST /api/v1/plugins/{pluginId}/*
 POST /api/v1/project-groups
 POST /api/v1/projects
+POST /api/v1/projects/{projectId}/access-requests
 POST /api/v1/projects/{projectId}/agents/
 POST /api/v1/projects/{projectId}/agents/resolve-auto
 POST /api/v1/projects/{projectId}/agents/{agentId}/acp-bridge-token

@@ -148,7 +148,10 @@
 				"assigned": "分配给我的任务",
 				"mentioned": "提及",
 				"question": "智能体的提问",
-				"automation": "自动化提醒"
+				"automation": "自动化提醒",
+				"access_requested": "对我的项目的访问申请",
+				"access_approved": "项目访问权限已授予",
+				"access_declined": "项目访问申请被拒绝"
 			},
 			"errors": {
 				"load": "无法加载推送设置。",

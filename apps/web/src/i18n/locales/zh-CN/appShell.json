@@ -90,7 +90,10 @@
 			"mentioned": "{{actor}} 在 #{{taskNumber}} — {{taskTitle}} 中提到了您",
 			"question": "{{actor}} 在 {{title}} 中向你提问",
 			"mentionedInDoc": "{{actor}} 在文档 {{title}} 中提到了你",
-			"automation": "自动化：{{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "自动化：{{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"accessRequested": "{{actor}} 申请访问 {{project}}",
+			"accessApproved": "{{actor}} 已授予您对 {{project}} 的访问权限",
+			"accessDeclined": "您的项目访问申请已被拒绝"
 		},
 		"untitledConversation": "未命名对话",
 		"globalChat": "全局聊天",

@@ -148,7 +148,10 @@
 				"assigned": "Công việc được giao cho tôi",
 				"mentioned": "Lượt nhắc đến",
 				"question": "Câu hỏi từ tác tử",
-				"automation": "Cảnh báo tự động hóa"
+				"automation": "Cảnh báo tự động hóa",
+				"access_requested": "Yêu cầu truy cập các dự án của tôi",
+				"access_approved": "Quyền truy cập dự án được cấp",
+				"access_declined": "Quyền truy cập dự án bị từ chối"
 			},
 			"errors": {
 				"load": "Không thể tải cài đặt thông báo đẩy.",

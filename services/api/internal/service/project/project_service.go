@@ -92,6 +92,9 @@ type Service struct {
 	// onDelete runs after a project is deleted, to release what other services
 	// hold for it (Git connections). Best effort: the project is gone either way.
 	onDelete func(ctx context.Context, id uuid.UUID)
+	// onMemberAdded runs after a person is added to a project, to settle their
+	// access request.
+	onMemberAdded func(ctx context.Context, projectID, accountID uuid.UUID, addedBy *uuid.UUID)
 }
 
 // RoleInvalidator drops cached role policies; *iam.Authorizer implements it.
@@ -109,6 +112,12 @@ func (s *Service) WithRoleInvalidator(inv RoleInvalidator) *Service {
 // WithDeleteHook sets a callback run after a project is deleted.
 func (s *Service) WithDeleteHook(fn func(ctx context.Context, id uuid.UUID)) *Service {
 	s.onDelete = fn
+	return s
+}
+
+// WithMemberAddedHook sets a callback run after a person is added to a project.
+func (s *Service) WithMemberAddedHook(fn func(ctx context.Context, projectID, accountID uuid.UUID, addedBy *uuid.UUID)) *Service {
+	s.onMemberAdded = fn
 	return s
 }
 

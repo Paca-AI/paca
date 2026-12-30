@@ -9,13 +9,16 @@ import path from "node:path";
 import { expect } from "@playwright/test";
 import { cleanupProjects, newProject, test } from "../helpers/cli-test";
 import {
+	API_URL,
 	allowPolicy,
 	authRequest,
+	BASE_URL,
 	cleanupUsersByPrefix,
 	createUserWithPassword,
 	newRunId,
 } from "../helpers/e2e-api";
-import type { PacaCli } from "../helpers/paca-cli";
+import { asUser } from "../helpers/iam";
+import { PacaCli } from "../helpers/paca-cli";
 
 const USERS = "E2E_CLIPROJ_";
 /** The smallest PNG there is: one grey pixel. */
@@ -391,6 +394,34 @@ test.describe("A project from the terminal", () => {
 		).toBeTruthy();
 		await cli.ok("member", "remove", username, "--yes");
 		expect((await cli.ok("member", "list")).stdout).not.toContain(username);
+
+		// Removed, they can ask to be let in again.
+		const key = await asUser(playwright, username, async (api) => {
+			const created = await api.post(`${API_URL}/users/me/api-keys`, {
+				data: { name: "e2e" },
+			});
+			expect(created.ok(), await created.text()).toBeTruthy();
+			return (await created.json()).data.key as string;
+		});
+		const theirs = new PacaCli({ PACA_API_URL: BASE_URL, PACA_API_KEY: key });
+		try {
+			await theirs.ok(
+				...["--project", project.id, "member", "request"],
+				...["--message", "Back again"],
+			);
+		} finally {
+			await theirs.dispose();
+		}
+		expect(await cli.table("member", "requests")).toEqual([
+			expect.objectContaining({
+				USERNAME: username,
+				NAME: "Morgan Member",
+				MESSAGE: "Back again",
+			}),
+		]);
+		await cli.ok("member", "decline", username, "--yes");
+		expect(await cli.items("member", "requests")).toEqual([]);
+
 		await cli.ok("role", "delete", "Readers", "--yes");
 		expect(await names(cli, "role", "list")).not.toContain("Readers");
 	});

@@ -148,7 +148,10 @@
 				"assigned": "내게 할당된 작업",
 				"mentioned": "멘션",
 				"question": "에이전트의 질문",
-				"automation": "자동화 알림"
+				"automation": "자동화 알림",
+				"access_requested": "내 프로젝트에 대한 액세스 요청",
+				"access_approved": "프로젝트 액세스 승인",
+				"access_declined": "프로젝트 액세스 거절"
 			},
 			"errors": {
 				"load": "푸시 설정을 불러오지 못했습니다.",

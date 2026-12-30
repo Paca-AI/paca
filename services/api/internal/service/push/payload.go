@@ -50,6 +50,12 @@ func RenderPayload(n *notificationdom.Notification) Payload {
 		if task != "" {
 			body = strings.TrimSpace(fmt.Sprintf("%s %s", n.Message, task))
 		}
+	case notificationdom.NotificationTypeAccessRequested:
+		body = fmt.Sprintf("%s asks for access to this project", actor)
+	case notificationdom.NotificationTypeAccessApproved:
+		body = fmt.Sprintf("%s gave you access to this project", actor)
+	case notificationdom.NotificationTypeAccessDeclined:
+		body = "Your request for access to a project was declined"
 	default: // mentioned
 		if n.DocumentID != nil {
 			title := n.DocumentTitle
@@ -83,6 +89,8 @@ func notificationURL(n *notificationdom.Notification) string {
 		return fmt.Sprintf("/conversations/%s", n.ConversationID)
 	case n.ProjectID == uuid.Nil:
 		return "/"
+	case n.Type == notificationdom.NotificationTypeAccessRequested:
+		return fmt.Sprintf("/projects/%s/team", n.ProjectID)
 	case n.DocumentID != nil:
 		return fmt.Sprintf("/projects/%s/docs/%s", n.ProjectID, n.DocumentID)
 	case n.TaskID != nil:

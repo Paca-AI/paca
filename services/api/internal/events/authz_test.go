@@ -42,6 +42,9 @@ var notRealtimeTopics = map[string]string{
 	"notification.task_description_mentioned": "plugin stream; recipient-routed",
 	"notification.question":                   "plugin stream; recipient-routed",
 	"notification.automation":                 "plugin stream; recipient-routed",
+	"notification.access_requested":           "plugin stream; recipient-routed",
+	"notification.access_approved":            "plugin stream; recipient-routed",
+	"notification.access_declined":            "plugin stream; recipient-routed",
 	"notification.created":                    "routed to the recipient's own room",
 
 	"agent.task_assigned":          "agent trigger stream",

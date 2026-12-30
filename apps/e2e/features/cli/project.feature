@@ -16,3 +16,4 @@ Feature: Projects and what they are made of, from the terminal
   Scenario: Members and roles
     When a role is written, checked and tried out
     Then a member can be added with it, changed and removed
+    And someone outside can ask to be let in, which is listed and declined

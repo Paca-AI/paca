@@ -262,6 +262,48 @@ export async function removeProjectMember(
 	await apiClient.instance.delete(`/projects/${projectId}/members/${memberId}`);
 }
 
+/** The longest message the API takes with a request for access. */
+export const MAX_ACCESS_REQUEST_MESSAGE = 500;
+
+/** Someone who asks to be let into a project. */
+export interface AccessRequest {
+	user_id: string;
+	username: string;
+	full_name: string;
+	avatar_thumb_url?: string | null;
+	message: string;
+	created_at: string;
+}
+
+/** Asks to be let into a project. Succeeds whether or not it exists. */
+export async function requestProjectAccess(
+	projectId: string,
+	message: string,
+): Promise<void> {
+	await apiClient.instance.post(`/projects/${projectId}/access-requests`, {
+		message,
+	});
+}
+
+export async function listAccessRequests(
+	projectId: string,
+): Promise<AccessRequest[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: AccessRequest[] }>
+	>(`/projects/${projectId}/access-requests`);
+	return data.data.items;
+}
+
+/** Turns a request down. To grant one, add the person with addProjectMember. */
+export async function declineAccessRequest(
+	projectId: string,
+	userId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/access-requests/${userId}`,
+	);
+}
+
 export interface MyProjectAccess {
 	/** The caller's effective actions in the project. */
 	actions: string[];
@@ -779,6 +821,14 @@ export const existingMemberIdsQueryOptions = (
  *  totals, id lookups) — invalidate it after members change. */
 export const projectMembersKey = (projectId: string) =>
 	["projects", projectId, "members"] as const;
+
+/** Who asks to be let into a project. Under projectMembersKey, as adding
+ *  someone settles their request. */
+export const accessRequestsQueryOptions = (projectId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "members", "access-requests"],
+		queryFn: () => listAccessRequests(projectId),
+	});
 
 /** The caller's actions and membership in a project: one request and one
  *  cache entry, shared by myProjectPermissionsQueryOptions and

@@ -98,6 +98,8 @@ func TestPushHandler_Settings(t *testing.T) {
 	svc := &fakePushSvc{prefs: map[notificationdom.NotificationType]bool{
 		notificationdom.NotificationTypeAssigned: true, notificationdom.NotificationTypeMentioned: false,
 		notificationdom.NotificationTypeQuestion: true, notificationdom.NotificationTypeAutomation: true,
+		notificationdom.NotificationTypeAccessRequested: true, notificationdom.NotificationTypeAccessApproved: true,
+		notificationdom.NotificationTypeAccessDeclined: true,
 	}}
 	w := doNotifRequestWithActor(pushRouter(svc), http.MethodGet, "/users/me/push", nil, uuid.New())
 	if w.Code != http.StatusOK {
@@ -112,7 +114,7 @@ func TestPushHandler_Settings(t *testing.T) {
 		} `json:"preferences"`
 	}
 	mustUnmarshal(t, data, &got)
-	if got.PublicKey != "PUBKEY" || len(got.Preferences) != 4 {
+	if got.PublicKey != "PUBKEY" || len(got.Preferences) != 7 {
 		t.Fatalf("unexpected settings: %+v", got)
 	}
 	for _, p := range got.Preferences {

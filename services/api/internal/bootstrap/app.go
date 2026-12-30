@@ -238,6 +238,8 @@ func New(cfg *config.Config) (*App, error) {
 	notificationService := notificationsvc.New(notificationRepo, projectRepo, publisher).
 		WithEventPublishing(userRepo, cfg.Server.PublicURL).
 		WithTitleLookup(taskRepo, docRepo)
+	accessRequests := projectsvc.NewAccessRequests(pgRepo.NewProjectAccessRequestRepository(db), projectRepo, authorizer, notificationService)
+	projectServiceBase.WithMemberAddedHook(accessRequests.MemberAdded)
 	agentService := agentsvc.New(agentRepo, projectService, publisher, pluginRepo)
 	// environmentService calls agent-runner via the same AI_AGENT_URL/
 	// AI_AGENT_INTERNAL_KEY pair AgentHandler already uses for its fast
@@ -767,6 +769,7 @@ func New(cfg *config.Config) (*App, error) {
 			handler.WithProjectWorkspaceTrend(pgRepo.NewWorkspaceTrendRepository(db)),
 			handler.WithProjectOpenTaskCounts(taskRepo),
 			handler.WithProjectShortlist(pgRepo.NewProjectShortlistRepository(db)),
+			handler.WithProjectAccessRequests(accessRequests),
 			handler.WithProjectSearch(pgRepo.NewSearchRepository(db)),
 			handler.WithProjectAvatarService(attachmentService),
 			// projectService, the cached wrapper — not projectServiceBase.
