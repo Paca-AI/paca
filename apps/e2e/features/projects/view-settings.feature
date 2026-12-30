@@ -713,6 +713,17 @@ Feature: View settings — dynamic fields, grouping, sorting, and aggregation
     When the user drags "E2E_DRAG_SEV" to the "High" column
     Then the task's "Severity" custom field should be updated to "High"
 
+  Scenario: Dragging a task between custom multi-select field columns updates the field
+    Given the project has a custom field "Labels" of type "multi_select" with options "frontend,backend"
+    And the view is configured with "Column by: Labels"
+    And the user has the "tasks:write" project permission
+    And the interaction has a task "E2E_DRAG_LABEL" with custom field "Labels" set to "frontend"
+    When the user drags "E2E_DRAG_LABEL" to the "backend" column
+    Then the task's "Labels" custom field should be the list "backend"
+    And "E2E_DRAG_LABEL" should be in the "backend" column, also after a reload
+    When the user drags "E2E_DRAG_LABEL" to the "None" column
+    Then the task's "Labels" custom field should be an empty list
+
   ═══════════════════════════════════════════════════════════════════════════
   Rule: Newly added custom fields appear in all view setting dropdowns
   ═══════════════════════════════════════════════════════════════════════════

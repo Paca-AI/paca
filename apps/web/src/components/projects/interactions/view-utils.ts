@@ -742,6 +742,12 @@ export function buildColumnDropUpdate(
 
 	const cf = customFields.find((f) => f.field_key === columnBy);
 	if (cf) {
+		// A multi-select value is a list, so the column's option becomes its only
+		// entry, as with the assignee columns.
+		if (cf.field_type === "multi_select") {
+			const options = columnFieldValue ? [columnFieldValue] : [];
+			return { custom_fields: { [cf.field_key]: options } };
+		}
 		return { custom_fields: { [cf.field_key]: columnFieldValue } };
 	}
 
