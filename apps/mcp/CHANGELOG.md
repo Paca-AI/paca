@@ -16,6 +16,7 @@ The package version follows the main Paca repository release and is published on
 
 ### Fixed
 - An ID in a tool argument is now encoded as one segment of the API path, and `.`, `..` and empty values are refused. Before, a value such as `../..` or one containing `?` or `#` sent the request, with the API key, to a different route.
+- Tasks, documents and comments with a mention, a task reference or a document reference inside a table cell can be read and edited. Every tool that shows the text (`get_task`, `list_tasks`, `read_doc`, `edit_doc`, `pull` and others) failed on them with `node type teamMention not found in schema`.
 - `update_automation` can now pause an automation and `get_automation` can list paused automations. Use `status: "inactive"` for both and `status: "active"` to resume or list active automations. Both tools now reject `draft` and `archived`, which the API does not support.
 - The automation tools say how a condition compares a multi-select custom field: `equals` is true when the task has that one option, `not_equals` when it does not. The API never matched such a field before.
 - The `create_automation` and `update_automation` node descriptions list every built-in type, including the four sprint triggers, and the config of `wait`, `update_sprint` and `complete_sprint`; they name all five actions that do not need a task, and `create_automation` points to these descriptions instead of `get_automation`, which does not list config shapes.

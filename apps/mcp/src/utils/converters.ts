@@ -126,6 +126,15 @@ function convertMentionsToText(content: any): any {
 			result.children = convertMentionsToText(result.children);
 		}
 
+		// A table's content is an object with rows of cells.
+		if (result.rows) {
+			result.rows = convertMentionsToText(result.rows);
+		}
+
+		if (result.cells) {
+			result.cells = convertMentionsToText(result.cells);
+		}
+
 		return result;
 	}
 
@@ -195,6 +204,15 @@ function hasMentionsInContent(content: any): boolean {
 		}
 
 		if (content.children && hasMentions(content.children)) {
+			return true;
+		}
+
+		// A table's content is an object with rows of cells.
+		if (content.rows && hasMentionsInContent(content.rows)) {
+			return true;
+		}
+
+		if (content.cells && hasMentionsInContent(content.cells)) {
 			return true;
 		}
 	}
@@ -302,11 +320,13 @@ export function blocknoteToMarkdown(
 	}
 	if (blocks.length === 0) return "";
 
-	let _blocksToConvert = escapeTablePipes(normalizeMalformedLinks(blocks));
+	let _blocksToConvert = normalizeMalformedLinks(blocks);
 
 	if (hasMentions(_blocksToConvert)) {
 		_blocksToConvert = convertMentionsToText(_blocksToConvert);
 	}
+	// After the mentions: a referenced task's title can hold a pipe too.
+	_blocksToConvert = escapeTablePipes(_blocksToConvert);
 
 	const e = getEditor();
 	return (e as any)._exportManager.blocksToMarkdownLossy(_blocksToConvert);

@@ -112,6 +112,56 @@ describe("blocknoteToMarkdown", () => {
 		expect(result).toContain("📄 Design Doc (id: doc-1)");
 	});
 
+	it.each([
+		["tableCell objects", (content: any[]) => ({ type: "tableCell", content })],
+		["plain arrays", (content: any[]) => content],
+	])("converts mentions and references in table cells (%s)", (_, cell) => {
+		const text = (t: string) => [{ type: "text", text: t, styles: {} }];
+		const chip = (type: string, props: Record<string, string>) => [
+			{ type, props },
+		];
+		const blocks = [
+			{
+				id: "1",
+				type: "table",
+				props: {},
+				content: {
+					type: "tableContent",
+					headerRows: 1,
+					rows: [
+						{ cells: [cell(text("What")), cell(text("Link"))] },
+						{
+							cells: [
+								cell(text("Owner")),
+								cell(chip("teamMention", { name: "Alice", id: "user-1" })),
+							],
+						},
+						{
+							cells: [
+								cell(text("Task")),
+								cell(chip("taskReference", { title: "Fix a|b", id: "task-1" })),
+							],
+						},
+						{
+							cells: [
+								cell(text("Doc")),
+								cell(chip("docReference", { title: "Plan", id: "doc-1" })),
+							],
+						},
+					],
+				},
+				children: [],
+			},
+		];
+		const rows = blocknoteToMarkdown(blocks)
+			.split("\n")
+			.map((line) => line.replace(/\s+/g, " ").trim());
+		expect(rows).toContain("| Owner | @Alice (id: user-1) |");
+		// A pipe in the title stays inside its cell.
+		expect(rows).toContain("| Task | #Fix a\\|b (id: task-1) |");
+		expect(rows).toContain("| Doc | 📄 Plan (id: doc-1) |");
+	});
+
 	it("handles teamMention with no id gracefully", () => {
 		const blocks = [
 			{
