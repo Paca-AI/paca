@@ -318,7 +318,7 @@ func TestTaskSubfolders_ListForTheTask(t *testing.T) {
 	f := newTaskFilesFx(t)
 	bare := uuid.New()
 	pgExec(t, f.db, `INSERT INTO tasks (id, project_id, task_number, title) VALUES ($1,$2,3,'c')`, bare, f.project)
-	zebra, apple := f.mkdir("zebra", &f.folder), f.mkdir("Apple", &f.folder)
+	zebra, apple := f.mkdir("Zebra", &f.folder), f.mkdir("apple", &f.folder)
 	mid := f.mkdir("mid", &zebra)
 	gone := f.mkdir("Gone", &f.folder)
 	if _, err := f.trash(gone, false); err != nil {
@@ -335,9 +335,9 @@ func TestTaskSubfolders_ListForTheTask(t *testing.T) {
 		t.Fatalf("folders = %+v, %v; want root %s", got, err, f.folder)
 	}
 	want := []filedom.TaskSubfolder{
-		{ID: apple, ParentID: f.folder, Name: "Apple"},
+		{ID: apple, ParentID: f.folder, Name: "apple"},
 		{ID: mid, ParentID: zebra, Name: "mid", FileCount: 2},
-		{ID: zebra, ParentID: f.folder, Name: "zebra"},
+		{ID: zebra, ParentID: f.folder, Name: "Zebra"},
 	}
 	if !slices.Equal(got.Folders, want) {
 		t.Fatalf("folders = %+v, want %+v", got.Folders, want)
