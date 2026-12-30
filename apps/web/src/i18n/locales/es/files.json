@@ -124,6 +124,12 @@
 			"bodyMany": "{{count}} elementos se eliminarán definitivamente. No se puede deshacer.",
 			"confirm": "Eliminar definitivamente"
 		},
+		"forceTrash": {
+			"title": "¿Eliminar una carpeta que tiene archivos?",
+			"body": "{{name}} todavía contiene archivos. Si la eliminas, irán con ella a la papelera y dejarán de estar adjuntos a la tarea.",
+			"bodyMany": "{{count}} carpetas todavía contienen archivos. Si las eliminas, los archivos irán con ellas a la papelera y dejarán de estar adjuntos a la tarea.",
+			"confirm": "Forzar eliminación"
+		},
 		"cancel": "Cancelar",
 		"deleteManaged": {
 			"title": "¿Eliminar definitivamente?",

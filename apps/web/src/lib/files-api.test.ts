@@ -3,12 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	applyFileChange,
 	deletesForGood,
+	type FileNode,
 	fileCategory,
 	filesBase,
 	filesScopeKey,
 	formatFileSize,
 	GENERAL_SCOPE,
 	takesItems,
+	taskFolderOn,
 } from "./files-api";
 
 describe("filesBase", () => {
@@ -38,6 +40,15 @@ describe("a task's folder", () => {
 		expect(folder("documentation", "docs")).toBe(true);
 		expect(folder("task_attachments")).toBe(false);
 		expect(folder("annotations")).toBe(false);
+	});
+	it("is found on the way to anything in it", () => {
+		const node = (id: string, system?: string) => ({ id, system }) as FileNode;
+		const task = node("task", "task");
+		const all = node("all", "task_attachments");
+		expect(taskFolderOn([all, task, node("a")])).toBe(task);
+		expect(taskFolderOn([all])).toBeUndefined();
+		expect(taskFolderOn([node("a")])).toBeUndefined();
+		expect(taskFolderOn(undefined)).toBeUndefined();
 	});
 });
 

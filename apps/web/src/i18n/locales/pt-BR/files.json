@@ -124,6 +124,12 @@
 			"bodyMany": "{{count}} itens serão excluídos permanentemente. Isso não pode ser desfeito.",
 			"confirm": "Excluir permanentemente"
 		},
+		"forceTrash": {
+			"title": "Excluir uma pasta que tem arquivos?",
+			"body": "{{name}} ainda contém arquivos. Se você a excluir, eles irão com ela para a lixeira e deixarão de estar anexados à tarefa.",
+			"bodyMany": "{{count}} pastas ainda contêm arquivos. Se você as excluir, os arquivos irão com elas para a lixeira e deixarão de estar anexados à tarefa.",
+			"confirm": "Forçar exclusão"
+		},
 		"cancel": "Cancelar",
 		"deleteManaged": {
 			"title": "Excluir permanentemente?",

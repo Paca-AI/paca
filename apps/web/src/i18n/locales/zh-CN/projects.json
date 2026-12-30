@@ -2020,6 +2020,11 @@
 		"attachments": {
 			"title": "附件",
 			"uploadLabel": "上传附件",
+			"uploadTo": "上传到“{{name}}”",
+			"newFolderIn": "在“{{name}}”中新建文件夹",
+			"fileCount_one": "{{count}} 个文件",
+			"fileCount_other": "{{count}} 个文件",
+			"folderEmpty": "此文件夹为空。",
 			"dropZoneTitle": "将文件拖放到此处上传",
 			"dropZoneSubtitle": "或点击浏览",
 			"previewLabel": "预览 {{fileName}}",
@@ -2033,7 +2038,8 @@
 				"invalid": "该文件无法上传，请选择其他文件。",
 				"uploadFailed": "文件上传失败，请重试。",
 				"notFound": "该附件已被删除。",
-				"deleteFailed": "删除附件失败，请重试。"
+				"deleteFailed": "删除附件失败，请重试。",
+				"folderFailed": "文件夹创建失败，请重试。"
 			}
 		},
 		"addFieldDialog": {

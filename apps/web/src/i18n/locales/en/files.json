@@ -124,6 +124,12 @@
 			"bodyMany": "{{count}} items will be permanently deleted. This cannot be undone.",
 			"confirm": "Delete forever"
 		},
+		"forceTrash": {
+			"title": "Delete a folder that has files?",
+			"body": "{{name}} still has files. If you delete it, they go to the trash with it and are no longer attached to the task.",
+			"bodyMany": "{{count}} folders still have files. If you delete them, the files go to the trash with them and are no longer attached to the task.",
+			"confirm": "Force delete"
+		},
 		"cancel": "Cancel",
 		"deleteManaged": {
 			"title": "Delete forever?",

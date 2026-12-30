@@ -2021,6 +2021,11 @@
 		"attachments": {
 			"title": "Attachments",
 			"uploadLabel": "Upload attachment",
+			"uploadTo": "Upload to {{name}}",
+			"newFolderIn": "New folder in {{name}}",
+			"fileCount_one": "{{count}} file",
+			"fileCount_other": "{{count}} files",
+			"folderEmpty": "This folder is empty.",
 			"dropZoneTitle": "Drop your files here to upload",
 			"dropZoneSubtitle": "or click to browse",
 			"previewLabel": "Preview {{fileName}}",
@@ -2034,7 +2039,8 @@
 				"invalid": "That file can't be uploaded. Please choose a different file.",
 				"uploadFailed": "Failed to upload the file. Please try again.",
 				"notFound": "This attachment was already deleted.",
-				"deleteFailed": "Failed to delete the attachment. Please try again."
+				"deleteFailed": "Failed to delete the attachment. Please try again.",
+				"folderFailed": "Failed to create the folder. Please try again."
 			}
 		},
 		"addFieldDialog": {

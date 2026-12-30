@@ -105,6 +105,7 @@ import {
 	scopeOfNode,
 	setNodeStarred,
 	takesItems,
+	taskFolderOn,
 	trashNode,
 } from "@/lib/files-api";
 import { showErrorToast } from "@/lib/notify";
@@ -443,6 +444,7 @@ export function FilesPage({
 		| { kind: "rename"; node: FileNode }
 		| { kind: "move"; nodes: FileNode[] }
 		| { kind: "trash"; nodes: FileNode[] }
+		| { kind: "forceTrash"; nodes: FileNode[] }
 		| { kind: "deleteForever"; nodes: FileNode[] }
 		| null
 	>(null);
@@ -513,12 +515,33 @@ export function FilesPage({
 		onSettled: () => refresh(sectionScopes),
 	});
 	const trashM = useMutation({
-		mutationFn: async (items: FileNode[]) => {
-			for (const n of items) await trashNode(scopeOfNode(n), n.id);
-			return items;
+		mutationFn: async ({
+			items,
+			force,
+		}: {
+			items: FileNode[];
+			force?: boolean;
+		}) => {
+			const trashed: FileNode[] = [];
+			// Folders of a task that still have files: ask before those go too.
+			const withFiles: FileNode[] = [];
+			for (const n of items) {
+				try {
+					await trashNode(scopeOfNode(n), n.id, force);
+					trashed.push(n);
+				} catch (error) {
+					if (getApiErrorCode(error) !== ApiErrorCode.FileFolderNotEmpty)
+						throw error;
+					withFiles.push(n);
+				}
+			}
+			return { trashed, withFiles };
 		},
-		onSuccess: (items) => {
-			setDialog(null);
+		onSuccess: ({ trashed: items, withFiles }) => {
+			setDialog(
+				withFiles.length > 0 ? { kind: "forceTrash", nodes: withFiles } : null,
+			);
+			if (items.length === 0) return;
 			setSelected(new Set());
 			// Files that documents and annotations use are deleted for good,
 			// so there is nothing to undo for them.
@@ -541,7 +564,7 @@ export function FilesPage({
 			);
 		},
 		onError: fail,
-		onSettled: (_d, _e, items) => refresh((items ?? []).map(scopeOfNode)),
+		onSettled: (_d, _e, { items }) => refresh(items.map(scopeOfNode)),
 	});
 	const restoreM = useMutation({
 		mutationFn: async (items: FileNode[]) => {
@@ -628,7 +651,7 @@ export function FilesPage({
 		if (deletable.length === 0) return;
 		if (deletable.some(deletesForGood))
 			setDialog({ kind: "trash", nodes: deletable });
-		else trashM.mutate(deletable);
+		else trashM.mutate({ items: deletable });
 	};
 
 	const handlers: FileActionHandlers = {
@@ -768,6 +791,8 @@ export function FilesPage({
 		writableHere
 			? { mime: FILE_DRAG_MIME, onDrop: (ids: string[]) => moveByDrag(ids, id) }
 			: undefined;
+	// A task's files stay in the task, so they are not dropped on the top level.
+	const dropOnTop = taskFolderOn(path) ? undefined : dropOn(null);
 	const showScope = !projectId && !!browseScope;
 	const crumbs: PathCrumb[] = [
 		...(showScope
@@ -781,7 +806,7 @@ export function FilesPage({
 						key: "scope",
 						label: browseScope ? scopeName(browseScope) : "",
 						onSelect: () => goToFolder(browseScope, null),
-						drop: dropOn(null),
+						drop: dropOnTop,
 					},
 				]
 			: [
@@ -789,7 +814,7 @@ export function FilesPage({
 						key: "scope",
 						label: rootLabel,
 						onSelect: () => goToFolder(browseScope, null),
-						drop: dropOn(null),
+						drop: dropOnTop,
 					},
 				]),
 		...path.map((p) => ({
@@ -1158,7 +1183,7 @@ export function FilesPage({
 					scope={scopeOfNode(dialog.nodes[0])}
 					scopeName={scopeName(scopeOfNode(dialog.nodes[0]))}
 					nodes={dialog.nodes}
-					startFolderId={folderId}
+					startFolderId={dialog.nodes[0].parent_id}
 					pending={moveM.isPending}
 					onMove={(parentId) => moveM.mutate({ items: dialog.nodes, parentId })}
 					onClose={() => setDialog(null)}
@@ -1173,7 +1198,27 @@ export function FilesPage({
 				confirmLabel={t("dialogs.deleteManaged.confirm")}
 				pending={trashM.isPending}
 				onConfirm={() =>
-					dialog?.kind === "trash" && trashM.mutate(dialog.nodes)
+					dialog?.kind === "trash" && trashM.mutate({ items: dialog.nodes })
+				}
+				onClose={() => setDialog(null)}
+			/>
+			<ConfirmDialog
+				open={dialog?.kind === "forceTrash"}
+				title={t("dialogs.forceTrash.title")}
+				body={
+					dialog?.kind === "forceTrash"
+						? dialog.nodes.length === 1
+							? t("dialogs.forceTrash.body", { name: dialog.nodes[0].name })
+							: t("dialogs.forceTrash.bodyMany", {
+									count: dialog.nodes.length,
+								})
+						: ""
+				}
+				confirmLabel={t("dialogs.forceTrash.confirm")}
+				pending={trashM.isPending}
+				onConfirm={() =>
+					dialog?.kind === "forceTrash" &&
+					trashM.mutate({ items: dialog.nodes, force: true })
 				}
 				onClose={() => setDialog(null)}
 			/>

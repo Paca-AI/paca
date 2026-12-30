@@ -124,6 +124,12 @@
 			"bodyMany": "{{count}} elem véglegesen törlődik. Ez a művelet nem vonható vissza.",
 			"confirm": "Végleges törlés"
 		},
+		"forceTrash": {
+			"title": "Töröl egy fájlokat tartalmazó mappát?",
+			"body": "A(z) {{name}} mappában még vannak fájlok. Ha törli, azok is a lomtárba kerülnek, és többé nem lesznek a feladathoz csatolva.",
+			"bodyMany": "{{count}} mappában még vannak fájlok. Ha törli őket, a fájlok is a lomtárba kerülnek, és többé nem lesznek a feladathoz csatolva.",
+			"confirm": "Törlés mindenképp"
+		},
 		"cancel": "Mégse",
 		"deleteManaged": {
 			"title": "Véglegesen törli?",

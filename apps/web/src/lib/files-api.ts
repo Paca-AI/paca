@@ -201,8 +201,18 @@ export async function moveNode(
 	return data.data;
 }
 
-export async function trashNode(scope: FileScope, id: string): Promise<void> {
-	await apiClient.instance.delete(`${filesBase(scope)}/nodes/${id}`);
+/**
+ * A folder of a task that still has files is refused (`FILE_FOLDER_NOT_EMPTY`)
+ * unless `force` is set, which trashes its files with it.
+ */
+export async function trashNode(
+	scope: FileScope,
+	id: string,
+	force = false,
+): Promise<void> {
+	await apiClient.instance.delete(`${filesBase(scope)}/nodes/${id}`, {
+		params: force ? { force: true } : undefined,
+	});
 }
 
 export async function restoreNode(
@@ -620,6 +630,13 @@ export function takesItems(
 		!(folder.system || folder.locked)
 	);
 }
+
+/**
+ * The task's folder on a breadcrumb, if there is one. What is in a task's folder
+ * is the task's attachments: it moves between the folders in it, not in or out.
+ */
+export const taskFolderOn = (path: readonly FileNode[] | undefined) =>
+	path?.find((n) => n.system === "task");
 
 /** The scope a node belongs to (nodes carry their project id). */
 export function scopeOfNode(n: FileNode): FileScope {

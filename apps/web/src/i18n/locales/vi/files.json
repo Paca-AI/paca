@@ -124,6 +124,12 @@
 			"bodyMany": "{{count}} mục sẽ bị xóa vĩnh viễn. Không thể hoàn tác.",
 			"confirm": "Xóa vĩnh viễn"
 		},
+		"forceTrash": {
+			"title": "Xóa thư mục vẫn còn tệp?",
+			"body": "{{name}} vẫn còn tệp. Nếu bạn xóa, các tệp đó sẽ vào thùng rác cùng thư mục và không còn đính kèm với công việc.",
+			"bodyMany": "{{count}} thư mục vẫn còn tệp. Nếu bạn xóa, các tệp đó sẽ vào thùng rác cùng thư mục và không còn đính kèm với công việc.",
+			"confirm": "Buộc xóa"
+		},
 		"cancel": "Hủy",
 		"deleteManaged": {
 			"title": "Xóa vĩnh viễn?",

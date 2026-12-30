@@ -124,6 +124,12 @@
 			"bodyMany": "{{count}} éléments seront supprimés définitivement. Cette action est irréversible.",
 			"confirm": "Supprimer définitivement"
 		},
+		"forceTrash": {
+			"title": "Supprimer un dossier qui contient des fichiers ?",
+			"body": "{{name}} contient encore des fichiers. Si vous le supprimez, ils iront avec lui dans la corbeille et ne seront plus joints à la tâche.",
+			"bodyMany": "{{count}} dossiers contiennent encore des fichiers. Si vous les supprimez, ces fichiers iront avec eux dans la corbeille et ne seront plus joints à la tâche.",
+			"confirm": "Forcer la suppression"
+		},
 		"cancel": "Annuler",
 		"deleteManaged": {
 			"title": "Supprimer définitivement ?",
