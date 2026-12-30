@@ -7,8 +7,17 @@
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { cleanupProjects, newProject, test } from "../helpers/cli-test";
-import { BASE_URL, newRunId, signIn } from "../helpers/e2e-api";
+import {
+	API_URL,
+	authRequest,
+	BASE_URL,
+	createProjectAgent,
+	newRunId,
+	signIn,
+} from "../helpers/e2e-api";
+import { createAgentKey } from "../helpers/iam";
 import { PacaCli, signInWithBrowser } from "../helpers/paca-cli";
+import { openMcpWithKey } from "../helpers/plugin";
 
 const STAND_IN = path.resolve(__dirname, "../helpers/stand-in-acp.mjs");
 const REPLY = "Hello from the stand-in coding CLI.";
@@ -164,6 +173,92 @@ test.describe("Talking to agents from the terminal", () => {
 		expect((await cli.items("conversation", "list")).map((c) => c.id)).toEqual([
 			work,
 		]);
+	});
+
+	test("read_conversation shows an ACP permission request and the person's choice", async ({
+		cli,
+		request,
+	}) => {
+		const project = await newProject(cli, "C");
+		const handle = newHandle("ask");
+		const agent = await cli.json<{ id: string }>(
+			"agent",
+			"create",
+			...standIn(computer, handle),
+			"--role",
+			"Editor",
+		);
+		await authRequest(request);
+		const base = `${API_URL}/projects/${project.id}`;
+		const off = await request.patch(`${base}/agents/${agent.id}`, {
+			data: { acp_auto_approve: false },
+		});
+		expect(off.ok(), await off.text()).toBeTruthy();
+		const minted = await request.post(
+			`${base}/agents/${agent.id}/acp-bridge-token`,
+		);
+		expect(minted.ok(), await minted.text()).toBeTruthy();
+		cli.start(["agent", "bridge"], {
+			PACA_ACP_AGENT_ID: agent.id,
+			PACA_ACP_TOKEN: (await minted.json()).data.token,
+			PACA_ACP_SERVER: BASE_URL,
+		});
+		await expect
+			.poll(async () => cli.json("agent", "status", handle), slow)
+			.toMatchObject({ connected: true });
+
+		// A task run is shared with the project. A private chat isn't readable by MCP.
+		await cli.ok("task", "create", "--title", "Write me");
+		await cli.ok("task", "write-with-ai", "1", "--agent", handle);
+		const [{ id }] = await cli.items("conversation", "list");
+		await expect.poll(status(cli, "conversation", id), slow).toBe("finished");
+		await cli.ok("conversation", "send", id, "--message", "Ask me first");
+
+		const reader = await createProjectAgent(
+			request,
+			project.id,
+			newHandle("reader"),
+			"acp",
+		);
+		const mcp = await openMcpWithKey(
+			await createAgentKey(request, reader.id, project.id),
+		);
+		try {
+			const read = async () => {
+				const reply = await mcp.callTool("read_conversation", {
+					conversationId: id,
+				});
+				expect(reply.isError).not.toBe(true);
+				return reply.content?.[0]?.text ?? "";
+			};
+			const conversation = `${base}/conversations/${id}`;
+			const pending = async () => {
+				const res = await request.get(`${conversation}/events`);
+				const { items } = (await res.json()).data;
+				return items.find(
+					(e: { event_type: string }) => e.event_type === "permission_request",
+				)?.payload.requestId;
+			};
+			await expect.poll(pending, slow).toBeTruthy();
+			const requestId = await pending();
+			const transcript = await read();
+			expect(transcript).toContain(
+				`[permission: ${requestId}] requested: Remove the old build`,
+			);
+			expect(transcript).not.toContain("rm -rf build");
+			const answered = await request.post(
+				`${conversation}/permission-requests/${requestId}/answer`,
+				{
+					data: { option_id: "no" },
+				},
+			);
+			expect(answered.status()).toBe(202);
+			await expect
+				.poll(read, slow)
+				.toContain(`[permission: ${requestId}] selected: reject_once`);
+		} finally {
+			await mcp.close();
+		}
 	});
 
 	test("work that no computer picked up can be queued again", async ({

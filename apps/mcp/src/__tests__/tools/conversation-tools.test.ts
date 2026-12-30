@@ -167,6 +167,82 @@ describe("formatTranscriptLines", () => {
 		expect(lines).toEqual(["User: Hi there"]);
 	});
 
+	it("keeps permission events in order and pairs options by request, not by tool", () => {
+		const ask = (requestId: string, kind: string) =>
+			ev({
+				event_type: "permission_request",
+				payload: {
+					requestId,
+					toolCall: { title: "Run\n tests", rawInput: { command: "private" } },
+					options: [{ optionId: "1", kind }],
+				},
+			});
+		const lines = formatTranscriptLines([
+			ev({
+				event_type: "agent_message_chunk",
+				payload: { content: { text: "Before" } },
+			}),
+			ask("a", "reject_once"),
+			ask("b", "allow_once"),
+			ev({
+				event_type: "permission_resolved",
+				payload: {
+					requestId: "a",
+					outcome: "selected",
+					optionId: "1",
+					answeredBy: "member",
+				},
+			}),
+			ev({
+				event_type: "permission_resolved",
+				payload: { requestId: "b", outcome: "cancelled" },
+			}),
+			ev({
+				event_type: "agent_message_chunk",
+				payload: { content: { text: "After" } },
+			}),
+		]);
+		expect(lines).toEqual([
+			"Agent: Before",
+			"[permission: a] requested: Run tests",
+			"[permission: b] requested: Run tests",
+			"[permission: a] selected: reject_once",
+			"[permission: b] cancelled",
+			"Agent: After",
+		]);
+	});
+
+	it("keeps a sparse request readable without guessing what an option means", () => {
+		const lines = formatTranscriptLines([
+			ev({
+				event_type: "permission_request",
+				payload: {
+					requestId: "r",
+					toolCall: { toolCallId: "call-1" },
+					options: [null, { optionId: "1" }],
+				},
+			}),
+			ev({
+				event_type: "permission_resolved",
+				payload: { requestId: "r", outcome: "selected", optionId: "1" },
+			}),
+		]);
+		expect(lines).toEqual([
+			"[permission: r] requested",
+			"[permission: r] selected option: 1",
+		]);
+	});
+
+	it("shows the selected option ID when the request is on an earlier page", () => {
+		const lines = formatTranscriptLines([
+			ev({
+				event_type: "permission_resolved",
+				payload: { requestId: "a", outcome: "selected", optionId: "choice-2" },
+			}),
+		]);
+		expect(lines).toEqual(["[permission: a] selected option: choice-2"]);
+	});
+
 	it("merges consecutive agent_message_chunk events into one Agent line", () => {
 		const lines = formatTranscriptLines([
 			ev({

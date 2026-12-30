@@ -119,7 +119,18 @@ export async function openMcp(
 		id: string;
 		key: string;
 	};
+	const client = await openMcpWithKey(key);
+	return {
+		...client,
+		async close() {
+			await client.close();
+			await request.delete(`${API_URL}/users/me/api-keys/${id}`);
+		},
+	};
+}
 
+/** Use an existing key, e.g. an agent's own key for read_conversation. */
+export async function openMcpWithKey(key: string): Promise<McpClient> {
 	const server = spawn("node", [MCP_ENTRY], {
 		env: {
 			...process.env,
@@ -173,7 +184,6 @@ export async function openMcp(
 		callTool: (name, args) => send("tools/call", { name, arguments: args }),
 		async close() {
 			server.kill();
-			await request.delete(`${API_URL}/users/me/api-keys/${id}`);
 		},
 	};
 }
