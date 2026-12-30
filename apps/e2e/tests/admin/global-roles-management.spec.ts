@@ -420,6 +420,7 @@ test.describe('Global Roles Management', () => {
         'Remove user accounts',
         'View all projects in the workspace',
         'Create new projects',
+        'Create projects from other tools, such as Jira',
         'Update project details',
         'Permanently delete projects',
         'View workspace-level AI agents',
