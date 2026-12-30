@@ -462,6 +462,9 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 	if err != nil {
 		return nil, fmt.Errorf("annotation svc: create task: %w", err)
 	}
+	// The task exists, so the rest is done even if the caller hangs up.
+	ctx = context.WithoutCancel(ctx)
+
 	// Before the activity entry, which is what makes autofill look at the task.
 	if s.userSet != nil && in.TaskTypeID != nil {
 		if err := s.userSet.RecordUserSetFields(ctx, task.ID, []string{"task_type_id"}); err != nil {
@@ -496,13 +499,6 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 		}
 	}
 
-	// Each assignee is notified, and an assigned agent starts (best-effort).
-	// Only now, because an agent reads the task at once and needs the
-	// screenshot; and not after the link below, which can still fail.
-	for _, memberID := range in.AssigneeIDs {
-		_ = events.PublishAssignmentChanged(ctx, s.publisher, task.ID, projectID, memberID, nil, in.ActorID, nil)
-	}
-
 	// The task now exists — a handful of in-process retries on the last,
 	// otherwise-transient step (a single UPDATE on a row we just read)
 	// meaningfully shrinks the window in which a client-side timeout here
@@ -510,6 +506,14 @@ func (s *Service) CreateTaskFromAnnotation(ctx context.Context, projectID, envir
 	// actually prevents a duplicate task on such a retry).
 	if err := s.setTaskIDWithRetry(ctx, annotationID, task.ID); err != nil {
 		return nil, fmt.Errorf("annotation svc: link created task %s to annotation: %w", task.ID, err)
+	}
+
+	// Each assignee is notified, and an assigned agent starts (best-effort).
+	// Last, because an agent reads the task at once and needs the screenshot,
+	// and because a caller whose link failed tries again, which makes another
+	// task: the agent must not start on both.
+	for _, memberID := range in.AssigneeIDs {
+		_ = events.PublishAssignmentChanged(ctx, s.publisher, task.ID, projectID, memberID, nil, in.ActorID, nil)
 	}
 	return s.repo.FindVisibleInProject(ctx, projectID, annotationID)
 }

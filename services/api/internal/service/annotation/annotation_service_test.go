@@ -581,7 +581,11 @@ func newNewTaskFixture(t *testing.T) *newTaskFixture {
 }
 
 func (f *newTaskFixture) createTask(in annotationdom.CreateTaskFromAnnotationInput) (*annotationdom.PageAnnotation, error) {
-	return f.svc.CreateTaskFromAnnotation(context.Background(), f.projectID, uuid.Nil, uuid.Nil, f.annotationID, in)
+	return f.createTaskCtx(context.Background(), in)
+}
+
+func (f *newTaskFixture) createTaskCtx(ctx context.Context, in annotationdom.CreateTaskFromAnnotationInput) (*annotationdom.PageAnnotation, error) {
+	return f.svc.CreateTaskFromAnnotation(ctx, f.projectID, uuid.Nil, uuid.Nil, f.annotationID, in)
 }
 
 // assignments are the payloads on the stream that notifies assignees and
@@ -657,14 +661,29 @@ func TestCreateTaskFromAnnotation_AnnouncesAfterTheScreenshot(t *testing.T) {
 	}
 }
 
-// The task exists even when the annotation cannot be linked to it, and nobody
-// makes it again, so its assignee still hears of it.
-func TestCreateTaskFromAnnotation_AnnouncesWhenTheLinkFails(t *testing.T) {
+// Without the link the call fails, and a second try makes another task. Its
+// assignee hears of that one only, so an agent does not do the work twice.
+func TestCreateTaskFromAnnotation_AnnouncesNothingWhenTheLinkFails(t *testing.T) {
 	f := newNewTaskFixture(t)
 	f.repo.setTaskIDFailures = setTaskIDCreationLinkRetries
 	in := annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New(), ActorID: uuid.New(), AssigneeIDs: []uuid.UUID{uuid.New()}}
 	if _, err := f.createTask(in); err == nil {
 		t.Fatal("want the link's error")
+	}
+	if got := f.assignments(t); len(got) != 0 {
+		t.Errorf("announced %v, want nothing", got)
+	}
+}
+
+// From the moment the task exists the rest is done too, whether or not the
+// caller still waits for it.
+func TestCreateTaskFromAnnotation_FinishesWhenTheCallerHangsUp(t *testing.T) {
+	f := newNewTaskFixture(t)
+	ctx, hangUp := context.WithCancel(context.Background())
+	f.mover.onMove = hangUp
+	in := annotationdom.CreateTaskFromAnnotationInput{ReporterID: uuid.New(), ActorID: uuid.New(), AssigneeIDs: []uuid.UUID{uuid.New()}}
+	if _, err := f.createTaskCtx(ctx, in); err != nil {
+		t.Fatal(err)
 	}
 	if got := f.assignments(t); len(got) != 1 {
 		t.Errorf("announced %v, want the assignee", got)
