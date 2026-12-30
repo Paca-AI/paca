@@ -174,8 +174,14 @@ export function AttachmentFolderRow({
 						<Folder className="size-5" />
 					</span>
 					<span className="min-w-0 flex-1">
-						<span className="block truncate text-sm font-medium text-foreground">
-							{folder.name}
+						<span className="flex items-center gap-1 text-sm font-medium text-foreground">
+							<span className="truncate">{folder.name}</span>
+							<ChevronRight
+								className={cn(
+									"size-4 shrink-0 text-muted-foreground transition-transform duration-150",
+									open && "rotate-90",
+								)}
+							/>
 						</span>
 						<span className="mt-0.5 block text-xs text-muted-foreground/90">
 							{t("taskDetail.attachments.fileCount", {
@@ -183,12 +189,6 @@ export function AttachmentFolderRow({
 							})}
 						</span>
 					</span>
-					<ChevronRight
-						className={cn(
-							"size-4 shrink-0 text-muted-foreground transition-transform duration-150",
-							open && "rotate-90",
-						)}
-					/>
 				</CollapsibleTrigger>
 				{tree.canEdit && (
 					<div className="flex items-center gap-1 opacity-0 transition-opacity duration-150 group-focus-within/folder:opacity-100 group-hover/folder:opacity-100 pointer-coarse:opacity-100">
