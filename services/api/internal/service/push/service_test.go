@@ -379,7 +379,7 @@ func TestRenderPayload(t *testing.T) {
 			"Ann asks for access to this project", "/projects/" + project.String() + "/team"},
 		{"access approved", notificationdom.Notification{Type: notificationdom.NotificationTypeAccessApproved, ActorFullName: "Ann", ProjectID: project},
 			"Ann gave you access to this project", "/projects/" + project.String()},
-		{"access declined", notificationdom.Notification{Type: notificationdom.NotificationTypeAccessDeclined, ActorFullName: "Ann", ProjectID: project},
+		{"access declined", notificationdom.Notification{Type: notificationdom.NotificationTypeAccessDeclined, ProjectID: project},
 			"Your request for access to a project was declined", "/projects/" + project.String()},
 	}
 	for _, c := range cases {

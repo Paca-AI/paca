@@ -187,7 +187,8 @@ type NotifyAccessInput struct {
 	ProjectID          uuid.UUID
 	ProjectName        string
 	RecipientAccountID uuid.UUID
-	// ActorAccountID is who asked or decided; nil when unknown.
+	// ActorAccountID is who asked, or let the person in. It is nil for a declined
+	// request, whose recipient must not learn who is in the project.
 	ActorAccountID *uuid.UUID
 	// Message is what the person wrote with the request, if anything.
 	Message string

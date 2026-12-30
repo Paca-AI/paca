@@ -273,7 +273,8 @@ func newE2EEnv(t *testing.T, mutate ...func(*e2eOptions)) *e2eEnv {
 	notificationService := notificationsvc.New(pgRepo.NewNotificationRepository(db), projectRepo, publisher)
 	accessRequests := projectsvc.NewAccessRequests(pgRepo.NewProjectAccessRequestRepository(db), projectRepo, authorizer, notificationService)
 	projectService.WithMemberAddedHook(accessRequests.MemberAdded)
-	groupAccess := projectsvc.NewGroupAccess(projectRepo, noopMemberCacheInvalidator{}, authorizer, activityRecorder)
+	groupAccess := projectsvc.NewGroupAccess(projectRepo, noopMemberCacheInvalidator{}, authorizer, activityRecorder).
+		WithMemberAddedHook(accessRequests.MemberAdded)
 	sprintRepo := pgRepo.NewSprintRepository(db)
 	sprintService := sprintsvc.New(sprintRepo, taskRepo, publisher)
 	viewRepo := pgRepo.NewViewRepository(db)

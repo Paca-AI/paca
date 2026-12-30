@@ -92,9 +92,9 @@ type Service struct {
 	// onDelete runs after a project is deleted, to release what other services
 	// hold for it (Git connections). Best effort: the project is gone either way.
 	onDelete func(ctx context.Context, id uuid.UUID)
-	// onMemberAdded runs after a person is added to a project, to settle their
-	// access request.
-	onMemberAdded func(ctx context.Context, projectID, accountID uuid.UUID, addedBy *uuid.UUID)
+	// onMemberAdded runs after somebody became a member of a project, to settle
+	// their access request.
+	onMemberAdded memberAddedHook
 }
 
 // RoleInvalidator drops cached role policies; *iam.Authorizer implements it.
@@ -115,8 +115,12 @@ func (s *Service) WithDeleteHook(fn func(ctx context.Context, id uuid.UUID)) *Se
 	return s
 }
 
-// WithMemberAddedHook sets a callback run after a person is added to a project.
-func (s *Service) WithMemberAddedHook(fn func(ctx context.Context, projectID, accountID uuid.UUID, addedBy *uuid.UUID)) *Service {
+// memberAddedHook is told that an account became a member of a project.
+type memberAddedHook func(ctx context.Context, projectID, accountID uuid.UUID)
+
+// WithMemberAddedHook sets a callback run after a person is added to a project,
+// and for every member that comes with a group a project is put into.
+func (s *Service) WithMemberAddedHook(fn memberAddedHook) *Service {
 	s.onMemberAdded = fn
 	return s
 }
@@ -470,7 +474,7 @@ func (s *Service) groupAccessChanged(ctx context.Context, projectID uuid.UUID, b
 		slog.WarnContext(ctx, "changes of project group access not recorded", "project_id", projectID, "error", err)
 		return
 	}
-	recordGroupAccess(ctx, s.activity, before, after)
+	recordGroupAccess(ctx, s.activity, s.onMemberAdded, before, after)
 }
 
 // projectChangedFields lists the fields an update touched, for the activity

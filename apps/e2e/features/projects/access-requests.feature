@@ -14,11 +14,16 @@ Feature: Requests for access to a project
     Then the user is a member and the request is gone
     And the user gets a notification that opens the project
 
-  Scenario: A declined request does not name the project, and can be repeated
+  Scenario: A declined request names neither the project nor who declined, and can be repeated
     Given a user who has asked for access to a project
     When the admin declines the request
-    Then the user gets a notification that does not name the project
+    Then the user gets a notification that names neither the project nor the admin
     And they can ask again
+
+  Scenario: A link to any page of the project offers to ask
+    Given a user who is not a member of a project
+    When they open a link to its settings, or to an agent, automation, environment, sprint or task in it
+    Then they are told that they have no access, and can ask for it
 
   Scenario: A project that does not exist looks the same
     When a user opens a link to a project that does not exist

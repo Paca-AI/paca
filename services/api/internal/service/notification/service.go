@@ -336,8 +336,8 @@ func (s *Svc) NotifyAutomation(ctx context.Context, in notificationdom.NotifyAut
 // NotifyAccess tells somebody about an access request: those who can decide
 // that there is one, and the person who asked what became of it. The recipient
 // or the actor may have no membership, so neither is looked up as a member. The
-// plugin event of a declined request has no entity_title: the project's name is
-// not for the person who was turned down.
+// plugin event of a declined request has no entity_title and no actor_name: the
+// project's name and members are not for the person who was turned down.
 func (s *Svc) NotifyAccess(ctx context.Context, in notificationdom.NotifyAccessInput) error {
 	n := &notificationdom.Notification{
 		ID:                 uuid.New(),

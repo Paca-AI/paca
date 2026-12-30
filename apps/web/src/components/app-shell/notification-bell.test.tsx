@@ -122,18 +122,21 @@ describe("NotificationBell", () => {
 	it.each([
 		{
 			type: "access_requested",
+			actor_full_name: "Ann Lee",
 			project_name: "Alpha",
 			text: "Ann Lee asks for access to Alpha",
 			to: "/projects/$projectId/team",
 		},
 		{
 			type: "access_approved",
+			actor_full_name: "Ann Lee",
 			project_name: "Alpha",
 			text: "Ann Lee gave you access to Alpha",
 			to: "/projects/$projectId",
 		},
 		{
 			type: "access_declined",
+			actor_full_name: "",
 			project_name: "",
 			text: "Your request for access to a project was declined",
 			to: "/projects/$projectId",
@@ -143,7 +146,7 @@ describe("NotificationBell", () => {
 			items: [
 				makeNotification({
 					type: c.type,
-					actor_full_name: "Ann Lee",
+					actor_full_name: c.actor_full_name,
 					task_id: null,
 					project_name: c.project_name,
 				}),

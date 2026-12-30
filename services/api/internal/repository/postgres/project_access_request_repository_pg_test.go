@@ -72,8 +72,9 @@ func TestProjectAccessRequests_PG(t *testing.T) {
 	create("deleted project", project, f.user(false), false)
 }
 
-// The actor of these notifications is named by account, as they are not a
-// member, and the project's name is kept from somebody who was turned down.
+// The actor of these notifications is named by account, as they need not be a
+// member. Somebody who was turned down gets neither an actor nor the project's
+// name.
 func TestAccessNotifications_PG(t *testing.T) {
 	f := newProjectGroupFx(t)
 	repo := NewNotificationRepository(f.db)
@@ -81,14 +82,18 @@ func TestAccessNotifications_PG(t *testing.T) {
 	recipient, actor := f.user(false), f.user(false)
 	pgExec(t, f.db, `UPDATE accounts SET name = 'Ann Actor' WHERE id = $1`, actor)
 
-	for typ, wantProject := range map[notificationdom.NotificationType]string{
-		notificationdom.NotificationTypeAccessRequested: "Secret",
-		notificationdom.NotificationTypeAccessApproved:  "Secret",
-		notificationdom.NotificationTypeAccessDeclined:  "",
+	for typ, want := range map[notificationdom.NotificationType]struct {
+		actor                *uuid.UUID
+		actorName, actorKind string
+		project              string
+	}{
+		notificationdom.NotificationTypeAccessRequested: {&actor, "Ann Actor", "human", "Secret"},
+		notificationdom.NotificationTypeAccessApproved:  {&actor, "Ann Actor", "human", "Secret"},
+		notificationdom.NotificationTypeAccessDeclined:  {},
 	} {
 		pgExec(t, f.db, `DELETE FROM notifications`)
 		if err := repo.Create(t.Context(), &notificationdom.Notification{
-			ID: uuid.New(), RecipientAccountID: recipient, ActorAccountID: &actor, Type: typ, ProjectID: project, CreatedAt: time.Now(),
+			ID: uuid.New(), RecipientAccountID: recipient, ActorAccountID: want.actor, Type: typ, ProjectID: project, CreatedAt: time.Now(),
 		}); err != nil {
 			t.Fatal(typ, err)
 		}
@@ -96,14 +101,14 @@ func TestAccessNotifications_PG(t *testing.T) {
 		if err != nil || len(items) != 1 {
 			t.Fatalf("%s: %d items, %v", typ, len(items), err)
 		}
-		if n := items[0]; n.ActorFullName != "Ann Actor" || n.ActorUsername == "" || n.ActorMemberType != "human" || n.ProjectName != wantProject || n.ProjectID != project {
+		if n := items[0]; n.ActorFullName != want.actorName || (n.ActorUsername == "") != (want.actor == nil) || n.ActorMemberType != want.actorKind || n.ProjectName != want.project || n.ProjectID != project {
 			t.Errorf("%s: %+v", typ, n)
 		}
 		pending, err := repo.LeaseDue(t.Context(), notificationdom.DeliveryChannelRealtime, time.Now().Add(time.Hour), 10, time.Minute)
 		if err != nil || len(pending) != 1 {
 			t.Fatalf("%s: %d deliveries, %v", typ, len(pending), err)
 		}
-		if n := pending[0].Notification; n.ActorFullName != "Ann Actor" || n.ProjectName != wantProject {
+		if n := pending[0].Notification; n.ActorFullName != want.actorName || n.ProjectName != want.project {
 			t.Errorf("%s delivery: %+v", typ, n)
 		}
 	}

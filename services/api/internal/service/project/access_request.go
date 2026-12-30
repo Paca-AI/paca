@@ -8,6 +8,7 @@ import (
 
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
@@ -32,7 +33,8 @@ type accessRequestNotifier interface {
 
 // AccessRequests lets people ask for access to a project. There is no approve
 // operation: a request is granted by adding the person to the project
-// (MemberAdded, see WithMemberAddedHook), so the one way in keeps its checks.
+// or to its group (MemberAdded, see the two WithMemberAddedHook), so the ways in
+// keep their checks.
 type AccessRequests struct {
 	repo       accessRequestRepo
 	projects   accessRequestProjects
@@ -82,27 +84,27 @@ func (s *AccessRequests) List(ctx context.Context, projectID uuid.UUID) ([]*proj
 	return s.repo.List(ctx, projectID)
 }
 
-// Decline drops accountID's request and tells them. Declining one that is gone
-// does nothing.
-func (s *AccessRequests) Decline(ctx context.Context, projectID, accountID, actorID uuid.UUID) error {
+// Decline drops accountID's request and tells them, but not who declined: they
+// may not know who is in the project. Declining one that is gone does nothing.
+func (s *AccessRequests) Decline(ctx context.Context, projectID, accountID uuid.UUID) error {
 	deleted, err := s.repo.Delete(ctx, projectID, accountID)
 	if err != nil || !deleted {
 		return err
 	}
-	s.notify(ctx, notificationdom.NotificationTypeAccessDeclined, projectID, accountID, &actorID, "")
+	s.notify(ctx, notificationdom.NotificationTypeAccessDeclined, projectID, accountID, nil, "")
 	return nil
 }
 
-// MemberAdded settles the request of a person who was just added to the
+// MemberAdded settles the request of a person who just became a member of the
 // project, if there is one, and tells them they are in.
-func (s *AccessRequests) MemberAdded(ctx context.Context, projectID, accountID uuid.UUID, addedBy *uuid.UUID) {
+func (s *AccessRequests) MemberAdded(ctx context.Context, projectID, accountID uuid.UUID) {
 	deleted, err := s.repo.Delete(ctx, projectID, accountID)
 	if err != nil {
 		slog.WarnContext(ctx, "access request: settling the request of a new member", "project_id", projectID, "account_id", accountID, "error", err)
 		return
 	}
 	if deleted {
-		s.notify(ctx, notificationdom.NotificationTypeAccessApproved, projectID, accountID, addedBy, "")
+		s.notify(ctx, notificationdom.NotificationTypeAccessApproved, projectID, accountID, events.RequestActorID(ctx), "")
 	}
 }
 

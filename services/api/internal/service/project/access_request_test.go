@@ -10,6 +10,7 @@ import (
 
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 )
 
@@ -104,35 +105,33 @@ func TestAccessRequests_TellsThoseWhoCanDecide(t *testing.T) {
 func TestAccessRequests_TellsWhoAskedOnce(t *testing.T) {
 	f, svc := newAccessRequestFake()
 	asker, admin := uuid.New(), uuid.New()
-	last := func() notificationdom.NotificationType {
+	ctx := events.WithRequestActor(t.Context(), admin, events.OriginUser)
+	told := func(typ notificationdom.NotificationType, by *uuid.UUID) {
 		t.Helper()
-		if assert.Len(t, f.sent, 1) {
-			assert.Equal(t, asker, f.sent[0].RecipientAccountID)
-			assert.Equal(t, &admin, f.sent[0].ActorAccountID)
-			return f.sent[0].Type
-		}
-		return ""
+		assert.Equal(t, []notificationdom.NotifyAccessInput{{
+			Type: typ, ProjectID: f.project, ProjectName: "Secret", RecipientAccountID: asker, ActorAccountID: by,
+		}}, f.sent)
 	}
 
-	svc.MemberAdded(t.Context(), f.project, asker, &admin)
+	svc.MemberAdded(ctx, f.project, asker)
 	assert.Empty(t, f.sent, "added without having asked")
 
 	f.pending[asker] = true
-	svc.MemberAdded(t.Context(), f.project, asker, &admin)
-	assert.Equal(t, notificationdom.NotificationTypeAccessApproved, last())
+	svc.MemberAdded(ctx, f.project, asker)
+	told(notificationdom.NotificationTypeAccessApproved, &admin)
 
 	f.sent = nil
-	assert.NoError(t, svc.Decline(t.Context(), f.project, asker, admin), "already decided")
+	assert.NoError(t, svc.Decline(ctx, f.project, asker), "already decided")
 	assert.Empty(t, f.sent)
 
 	f.pending[asker], f.sendErr = true, errors.New("no inbox")
-	assert.NoError(t, svc.Decline(t.Context(), f.project, asker, admin), "a lost notification does not undo the decision")
-	assert.Equal(t, notificationdom.NotificationTypeAccessDeclined, last())
+	assert.NoError(t, svc.Decline(ctx, f.project, asker), "a lost notification does not undo the decision")
+	told(notificationdom.NotificationTypeAccessDeclined, nil) // not who declined
 	assert.Empty(t, f.pending)
 }
 
 func TestAddMember_RunsTheMemberAddedHook(t *testing.T) {
-	projectID, userID, admin := uuid.New(), uuid.New(), uuid.New()
+	projectID, userID := uuid.New(), uuid.New()
 	added := false
 	addErr := errors.New("no such role")
 	repo := &memberServiceRepoMock{
@@ -151,11 +150,11 @@ func TestAddMember_RunsTheMemberAddedHook(t *testing.T) {
 		},
 	}
 	calls := 0
-	svc := New(repo, nil, nil).WithMemberAddedHook(func(_ context.Context, p, a uuid.UUID, by *uuid.UUID) {
+	svc := New(repo, nil, nil).WithMemberAddedHook(func(_ context.Context, p, a uuid.UUID) {
 		calls++
-		assert.Equal(t, []uuid.UUID{projectID, userID, admin}, []uuid.UUID{p, a, *by})
+		assert.Equal(t, []uuid.UUID{projectID, userID}, []uuid.UUID{p, a})
 	})
-	in := projectdom.AddMemberInput{UserID: userID, RoleIDs: []uuid.UUID{uuid.New()}, CreatedBy: &admin}
+	in := projectdom.AddMemberInput{UserID: userID, RoleIDs: []uuid.UUID{uuid.New()}}
 
 	_, err := svc.AddMember(t.Context(), projectID, in)
 	assert.ErrorIs(t, err, addErr)

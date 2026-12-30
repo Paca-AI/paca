@@ -22,7 +22,7 @@ import (
 type projectAccessRequests interface {
 	Request(ctx context.Context, projectID, accountID uuid.UUID, message string) error
 	List(ctx context.Context, projectID uuid.UUID) ([]*projectdom.AccessRequest, error)
-	Decline(ctx context.Context, projectID, accountID, actorID uuid.UUID) error
+	Decline(ctx context.Context, projectID, accountID uuid.UUID) error
 }
 
 // WithProjectAccessRequests wires the access request endpoints.
@@ -77,7 +77,7 @@ func (h *ProjectHandler) ListAccessRequests(w http.ResponseWriter, r *http.Reque
 
 // DeclineAccessRequest handles DELETE /projects/:projectId/access-requests/:userId.
 func (h *ProjectHandler) DeclineAccessRequest(w http.ResponseWriter, r *http.Request) {
-	actorID, projectID, ok := h.accessRequestTarget(w, r)
+	_, projectID, ok := h.accessRequestTarget(w, r)
 	if !ok {
 		return
 	}
@@ -86,7 +86,7 @@ func (h *ProjectHandler) DeclineAccessRequest(w http.ResponseWriter, r *http.Req
 		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid user id"))
 		return
 	}
-	if err := h.accessRequests.Decline(r.Context(), projectID, accountID, actorID); err != nil {
+	if err := h.accessRequests.Decline(r.Context(), projectID, accountID); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}

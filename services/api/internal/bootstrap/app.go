@@ -240,6 +240,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithTitleLookup(taskRepo, docRepo)
 	accessRequests := projectsvc.NewAccessRequests(pgRepo.NewProjectAccessRequestRepository(db), projectRepo, authorizer, notificationService)
 	projectServiceBase.WithMemberAddedHook(accessRequests.MemberAdded)
+	groupAccess.WithMemberAddedHook(accessRequests.MemberAdded)
 	agentService := agentsvc.New(agentRepo, projectService, publisher, pluginRepo)
 	// environmentService calls agent-runner via the same AI_AGENT_URL/
 	// AI_AGENT_INTERNAL_KEY pair AgentHandler already uses for its fast

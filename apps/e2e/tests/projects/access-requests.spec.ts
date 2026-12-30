@@ -134,7 +134,7 @@ test.describe("Requests for access to a project", () => {
 		).toHaveCount(0);
 	});
 
-	test("a declined request does not name the project, and can be repeated", async ({
+	test("a declined request names neither the project nor who declined, and can be repeated", async ({
 		page,
 		browser,
 		request,
@@ -160,6 +160,16 @@ test.describe("Requests for access to a project", () => {
 				"Your request for access to a project was declined",
 			);
 			await expect(theirs.getByText(project)).toHaveCount(0);
+			await asUser(playwright, username, async (api) => {
+				const inbox = await api.get(`${API_URL}/users/me/notifications`);
+				const [declined] = (await inbox.json()).data.items;
+				expect(declined).toMatchObject({
+					type: "access_declined",
+					actor_full_name: "",
+					actor_username: "",
+					project_name: "",
+				});
+			});
 			await item.click();
 			await expect(noAccess(theirs)).toBeVisible();
 			await theirs.getByRole("button", { name: "Request access" }).click();
@@ -172,6 +182,27 @@ test.describe("Requests for access to a project", () => {
 
 		await page.reload();
 		await expect(requests(page)).toContainText(`@${username}`);
+	});
+
+	test("a link to any page of the project offers to ask", async ({
+		page,
+		request,
+		playwright,
+	}) => {
+		const projectId = await createProject(request, name("Secret"));
+		const { username } = await createPerson(request, playwright, name("eve"));
+		await signIn(page, username, RESTRICTED_PASSWORD);
+		for (const path of [
+			"settings",
+			`agents/${randomUUID()}`,
+			`automation/${randomUUID()}`,
+			`environments/${randomUUID()}`,
+			`interactions/sprints/${randomUUID()}`,
+			`tasks/${randomUUID()}`,
+		]) {
+			await page.goto(`${BASE_URL}/projects/${projectId}/${path}`);
+			await expect(noAccess(page), path).toBeVisible();
+		}
 	});
 
 	test("a project that does not exist looks the same", async ({

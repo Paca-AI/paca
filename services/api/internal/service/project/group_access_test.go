@@ -43,7 +43,7 @@ func (f *groupAccessFake) InvalidateMembersCache(ctx context.Context, projectID 
 }
 
 func groupMembership(direct, viaGroup string) *projectdom.ProjectMember {
-	m := &projectdom.ProjectMember{ID: uuid.New(), ProjectID: uuid.New(), MemberType: "human", FullName: "Ann"}
+	m := &projectdom.ProjectMember{ID: uuid.New(), ProjectID: uuid.New(), AccountID: uuid.New(), MemberType: "human", FullName: "Ann"}
 	if direct != "" {
 		m.Roles = []roledom.Summary{{ID: uuid.New(), Name: direct}}
 	}
@@ -61,6 +61,23 @@ func with(m *projectdom.ProjectMember, viaGroup string) *projectdom.ProjectMembe
 		other.GroupRoles = []roledom.Summary{{ID: uuid.New(), Name: viaGroup}}
 	}
 	return &other
+}
+
+// addedMembers records the calls of a member-added hook.
+type addedMembers [][2]uuid.UUID
+
+func (a *addedMembers) hook(ctx context.Context, projectID, accountID uuid.UUID) {
+	if ctx.Err() == nil {
+		*a = append(*a, [2]uuid.UUID{projectID, accountID})
+	}
+}
+
+// check expects one call, for the member that joined.
+func (a addedMembers) check(t *testing.T, joined *projectdom.ProjectMember) {
+	t.Helper()
+	if want := (addedMembers{{joined.ProjectID, joined.AccountID}}); !slices.Equal(a, want) {
+		t.Errorf("member-added hook called for %v, want %v", a, want)
+	}
 }
 
 // checkGroupEntries expects one entry that left and one that joined.
@@ -92,9 +109,9 @@ func TestGroupAccessChange_FollowsUp(t *testing.T) {
 		{left, kept, direct, elsewhere},
 		{joined, with(kept, "Editor"), with(direct, "Editor"), elsewhere},
 	}}
-	inv, entries := &countingInvalidator{}, recordedEntries{}
+	inv, entries, added := &countingInvalidator{}, recordedEntries{}, addedMembers{}
 	ctx, cancel := context.WithCancel(t.Context())
-	if err := NewGroupAccess(f, f, inv, &entries).Change(ctx, uuid.New(), func() error { cancel(); return nil }); err != nil {
+	if err := NewGroupAccess(f, f, inv, &entries).WithMemberAddedHook(added.hook).Change(ctx, uuid.New(), func() error { cancel(); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if want := []uuid.UUID{left.ProjectID, kept.ProjectID, joined.ProjectID, direct.ProjectID}; !slices.Equal(f.dropped, want) {
@@ -104,6 +121,7 @@ func TestGroupAccessChange_FollowsUp(t *testing.T) {
 		t.Errorf("%d announcements, want one", inv.calls)
 	}
 	checkGroupEntries(t, entries, left, joined)
+	added.check(t, joined)
 }
 
 func TestGroupAccessChange_Failures(t *testing.T) {
@@ -148,12 +166,13 @@ func TestMoveToGroup_RecordsWhoCameAndWent(t *testing.T) {
 	repo := groupedProjectRepo{newFakeProjectRepo(), members}
 	project := &projectdom.Project{ID: uuid.New(), Name: "Website"}
 	repo.projects[project.ID] = project
-	inv, entries, group := &countingInvalidator{}, recordedEntries{}, uuid.New()
-	svc := New(repo, nil, nil).WithActivityRecorder(&entries).WithRoleInvalidator(inv)
+	inv, entries, added, group := &countingInvalidator{}, recordedEntries{}, addedMembers{}, uuid.New()
+	svc := New(repo, nil, nil).WithActivityRecorder(&entries).WithRoleInvalidator(inv).WithMemberAddedHook(added.hook)
 	if _, err := svc.MoveToGroup(t.Context(), project.ID, &group); err != nil || inv.calls != 1 || len(entries) != 3 {
 		t.Fatalf("move: %v, %d announcements, entries %+v", err, inv.calls, entries)
 	}
 	checkGroupEntries(t, entries[1:], left, joined)
+	added.check(t, joined)
 
 	if _, err := svc.MoveToGroup(t.Context(), project.ID, &group); err != nil || inv.calls != 1 || len(entries) != 3 {
 		t.Errorf("no move: %v, %d announcements, %d entries", err, inv.calls, len(entries))

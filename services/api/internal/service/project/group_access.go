@@ -30,11 +30,20 @@ type GroupAccess struct {
 	members     membersCache
 	roles       RoleInvalidator
 	activity    activitysvc.Recorder
+	// onMemberAdded is as in Service.
+	onMemberAdded memberAddedHook
 }
 
 // NewGroupAccess returns a GroupAccess.
 func NewGroupAccess(memberships accountMemberships, members membersCache, roles RoleInvalidator, activity activitysvc.Recorder) *GroupAccess {
 	return &GroupAccess{memberships: memberships, members: members, roles: roles, activity: activity}
+}
+
+// WithMemberAddedHook sets a callback run for every project the account became a
+// member of.
+func (g *GroupAccess) WithMemberAddedHook(fn memberAddedHook) *GroupAccess {
+	g.onMemberAdded = fn
+	return g
 }
 
 // Change runs change, which stores a new set of group roles or a new allow-list
@@ -63,15 +72,16 @@ func (g *GroupAccess) Change(ctx context.Context, accountID uuid.UUID, change fu
 		slog.WarnContext(ctx, "changes of project group access not recorded", "account_id", accountID, "error", err)
 		return nil
 	}
-	recordGroupAccess(ctx, g.activity, before, after)
+	recordGroupAccess(ctx, g.activity, g.onMemberAdded, before, after)
 	return nil
 }
 
 // recordGroupAccess records who became a member of a project, or stopped being
 // one, because of a group: the difference between before and after, without the
-// members that were given a role in the project itself.
-func recordGroupAccess(ctx context.Context, rec activitysvc.Recorder, before, after []*projectdom.ProjectMember) {
-	recordOnlyIn := func(topic string, members, others []*projectdom.ProjectMember) {
+// members that were given a role in the project itself. It calls onAdded, unless
+// nil, for those who became one.
+func recordGroupAccess(ctx context.Context, rec activitysvc.Recorder, onAdded memberAddedHook, before, after []*projectdom.ProjectMember) {
+	recordOnlyIn := func(topic string, members, others []*projectdom.ProjectMember) (recorded []*projectdom.ProjectMember) {
 		ids := make(map[uuid.UUID]bool, len(others))
 		for _, m := range others {
 			ids[m.ID] = true
@@ -91,8 +101,14 @@ func recordGroupAccess(ctx context.Context, rec activitysvc.Recorder, before, af
 			rec.Record(ctx, activitysvc.Entry{
 				ProjectID: m.ProjectID, EntityType: events.EntityMember, EntityID: m.ID, Topic: topic, Payload: payload,
 			})
+			recorded = append(recorded, m)
 		}
+		return recorded
 	}
 	recordOnlyIn(TopicMemberRemoved, before, after)
-	recordOnlyIn(TopicMemberAdded, after, before)
+	for _, m := range recordOnlyIn(TopicMemberAdded, after, before) {
+		if onAdded != nil {
+			onAdded(ctx, m.ProjectID, m.AccountID)
+		}
+	}
 }

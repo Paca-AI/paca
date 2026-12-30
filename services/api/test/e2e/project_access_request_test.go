@@ -7,14 +7,18 @@ import (
 	"github.com/google/uuid"
 )
 
-// accessNotifications returns the type and project name of the caller's
+// accessNotifications returns the type, project name and actor of the caller's
 // notifications, newest first.
-func accessNotifications(t *testing.T, env *e2eEnv, client *http.Client) [][2]string {
+func accessNotifications(t *testing.T, env *e2eEnv, client *http.Client) [][3]string {
 	t.Helper()
-	got := [][2]string{}
+	got := [][3]string{}
 	for _, n := range itemsOf(t, mustDoJSON(t, env, client, http.MethodGet, "/api/v1/users/me/notifications", nil, http.StatusOK), "items") {
 		name, _ := n["project_name"].(string)
-		got = append(got, [2]string{n["type"].(string), name})
+		actor, _ := n["actor_username"].(string)
+		if full, _ := n["actor_full_name"].(string); (full == "") != (actor == "") {
+			t.Errorf("notification names its actor halfway: %v", n)
+		}
+		got = append(got, [3]string{n["type"].(string), name, actor})
 	}
 	return got
 }
@@ -56,7 +60,7 @@ func TestE2EAccessRequest_AskDeclineAskApprove(t *testing.T) {
 	ask(annClient)
 	ask(viewerClient) // a member already
 	pending("ann")
-	if got := accessNotifications(t, env, owner); len(got) != 1 || got[0] != [2]string{"access_requested", "Secret"} {
+	if got := accessNotifications(t, env, owner); len(got) != 1 || got[0] != [3]string{"access_requested", "Secret", "ann"} {
 		t.Errorf("owner's notifications: %v", got)
 	}
 	if got := accessNotifications(t, env, viewerClient); len(got) != 0 {
@@ -74,18 +78,51 @@ func TestE2EAccessRequest_AskDeclineAskApprove(t *testing.T) {
 		expectStatus(t, env, owner, http.MethodDelete, requests+"/"+ann.String(), nil, http.StatusNoContent)
 	}
 	pending()
-	if got := accessNotifications(t, env, annClient); len(got) != 1 || got[0] != [2]string{"access_declined", ""} {
-		t.Errorf("after declining: %v, want one that does not name the project", got)
+	if got := accessNotifications(t, env, annClient); len(got) != 1 || got[0] != [3]string{"access_declined", "", ""} {
+		t.Errorf("after declining: %v, want one that names neither the project nor who declined", got)
 	}
 
 	ask(annClient)
 	pending("ann")
 	addMember(t, env, owner, projectID, ann, viewerRole)
 	pending()
-	if got := accessNotifications(t, env, annClient); len(got) != 2 || got[0] != [2]string{"access_approved", "Secret"} {
+	if got := accessNotifications(t, env, annClient); len(got) != 2 || got[0] != [3]string{"access_approved", "Secret", "owner"} {
 		t.Errorf("after approving: %v", got)
 	}
 	expectStatus(t, env, annClient, http.MethodGet, project, nil, http.StatusOK)
+}
+
+// Joining a project through its group settles a request too, whether the person
+// joins the group or the project does.
+func TestE2EAccessRequest_SettledByAProjectGroup(t *testing.T) {
+	t.Parallel()
+	env := newE2EEnv(t)
+	owner := newOwner(t, env)
+	group := createGroup(t, env, owner, "Clients")
+	inGroup, outside := createProjectIn(t, env, owner, "In group", group), createProject(t, env, owner, "Outside")
+	reader := createRole(t, env, owner, adminRolesPath, "Group reader", policyOf(allow([]string{"projects:read"}, "project/*")))
+	ann := newUser(t, env, "ann")
+	client := newLoggedInClient(t, env, "ann", rulesPassword)
+	for _, id := range []string{inGroup, outside} {
+		mustDoJSON(t, env, client, http.MethodPost, "/api/v1/projects/"+id+"/access-requests", map[string]any{}, http.StatusNoContent)
+	}
+
+	mustDoJSON(t, env, owner, http.MethodPut, groupMemberPath(group, ann), roleSet(reader), http.StatusOK)
+	if got := accessNotifications(t, env, client); len(got) != 1 || got[0] != [3]string{"access_approved", "In group", "owner"} {
+		t.Errorf("after joining the group: %v", got)
+	}
+	mustDoJSON(t, env, owner, http.MethodPut, "/api/v1/projects/"+outside+"/group", moveTo(group), http.StatusOK)
+	if got := accessNotifications(t, env, client); len(got) != 2 || got[0] != [3]string{"access_approved", "Outside", "owner"} {
+		t.Errorf("after the project joined the group: %v", got)
+	}
+
+	// Leaving again does not bring the old requests back.
+	mustDoJSON(t, env, owner, http.MethodPut, groupMemberPath(group, ann), roleSet(), http.StatusNoContent)
+	for _, id := range []string{inGroup, outside} {
+		if items := itemsOf(t, mustDoJSON(t, env, owner, http.MethodGet, "/api/v1/projects/"+id+"/access-requests", nil, http.StatusOK), "items"); len(items) != 0 {
+			t.Errorf("pending after leaving the group: %v", items)
+		}
+	}
 }
 
 func TestE2EAccessRequest_Refusals(t *testing.T) {

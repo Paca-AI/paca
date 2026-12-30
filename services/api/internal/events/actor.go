@@ -32,6 +32,16 @@ func RequestOrigin(ctx context.Context) Origin {
 	return a.origin
 }
 
+// RequestActorID returns the account of the request's caller, or nil when ctx
+// carries none (a background job).
+func RequestActorID(ctx context.Context) *uuid.UUID {
+	a, _ := ctx.Value(requestActorKey{}).(requestActor)
+	if a.accountID == uuid.Nil {
+		return nil
+	}
+	return &a.accountID
+}
+
 // withContextActor fills an event's actor and origin from the request context
 // when its producer left both unset. A producer that sets either — the task
 // and doc activity services, which carry an explicit origin — is left
@@ -44,10 +54,7 @@ func withContextActor(ctx context.Context, e Event) Event {
 	if !ok {
 		return e
 	}
-	if a.accountID != uuid.Nil {
-		accountID := a.accountID
-		e.ActorID = &accountID
-	}
+	e.ActorID = RequestActorID(ctx)
 	e.Origin = a.origin
 	return e
 }

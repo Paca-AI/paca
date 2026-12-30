@@ -67,13 +67,15 @@ export function notificationText(
 }
 
 function Leading({ n }: { n: Notification }) {
-	if (n.type === "automation") {
+	// Neither has an actor. Who declined a request is not told.
+	if (n.type === "automation" || n.type === "access_declined") {
+		const Icon = n.type === "automation" ? Zap : KeyRound;
 		return (
 			<span
 				aria-hidden="true"
 				className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground"
 			>
-				<Zap className="size-4" />
+				<Icon className="size-4" />
 			</span>
 		);
 	}

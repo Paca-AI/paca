@@ -334,7 +334,7 @@ These events are addressed to one person: core publishes one per recipient, next
 | `notification.question` | An agent asks the recipient a question in their conversation, or for permission to do something | Conversation title | The conversation | The question, or what the agent wants to do (this can be a command, cut at 200 characters) |
 | `notification.automation` | An automation's notify action messages the recipient | Task title | The task | The automation's message |
 | `notification.access_requested` | Someone asks to be let into a project the recipient may add members to | Project name | The project's Team page | What they wrote, if anything |
-| `notification.access_approved` | The recipient asked to be let into a project and was added | Project name | The project | - |
+| `notification.access_approved` | The recipient asked to be let into a project and became a member, directly or through a project group | Project name | The project | - |
 | `notification.access_declined` | The recipient asked to be let into a project and was turned down | Empty: they may not know the project's name | The project | - |
 
 Every payload has these string fields:
@@ -344,7 +344,7 @@ Every payload has these string fields:
 | `recipient_account_id` | The recipient's account ID |
 | `recipient_email` | The recipient's email address, empty when they have none |
 | `recipient_name` | The recipient's full name |
-| `actor_name` | The person or agent behind the notification. Empty for `notification.automation`, and when the name can't be resolved |
+| `actor_name` | The person or agent behind the notification. Empty for `notification.automation` and `notification.access_declined`, and when the name can't be resolved |
 | `link_url` | A direct link, built from the instance's public URL |
 | `entity_title` | See the table above. Empty when the title can't be resolved, or when a conversation has no title yet |
 
