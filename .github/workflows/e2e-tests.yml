@@ -57,7 +57,9 @@ jobs:
     name: Playwright (${{ matrix.browser }})
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # A full browser run takes up to 80 minutes, and a slow apt mirror has
+    # added another hour to "Install Playwright browsers".
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:

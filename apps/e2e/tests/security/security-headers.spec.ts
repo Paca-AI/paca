@@ -75,6 +75,8 @@ test.describe("Security headers", () => {
 	});
 
 	test("the app's pages raise no violation", async ({ page, request }) => {
+		// Twelve page loads, each waiting for the network to go quiet.
+		test.slow();
 		await authRequest(request);
 		const projectId = await createProject(
 			request,
